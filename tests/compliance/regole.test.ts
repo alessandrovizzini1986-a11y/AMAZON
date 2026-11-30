@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { attivoNelMese, giorniA, scadenzaInterna, scadenzaPortale } from "@/domain/compliance/scadenze";
-import { chiusa, mia, puoSpuntare, puoTogliereSpunta, scaduta, soloCompliance } from "@/domain/compliance/stato";
+import { chiusa, colorePortale, mia, puoSpuntare, puoTogliereSpunta, scaduta, soloCompliance } from "@/domain/compliance/stato";
 import { ARRETRATI, FAC_SIMILE, STATO_INIZIALE, TEMPLATE } from "@/domain/compliance/seed";
 import { daIndirizzo, differenze, mancanti, perIndirizzo } from "@/domain/compliance/importa";
-import { mailRichiesta, mailto } from "@/domain/compliance/mail";
+import { daChiedereOra, linkTeams, mailRichiesta, mailto, messaggioRapido, tempoRimasto } from "@/domain/compliance/mail";
 import { can } from "@/lib/rbac";
 
 describe("scadenze (casi della specifica)", () => {
@@ -138,6 +138,32 @@ describe("righe che nel registro mancano", () => {
   it("chi ha già la riga non viene creato di nuovo", () => {
     const reg = [{ id: "x", entita: "PS", area: "Giuslavoro", anno: 2026, mese: 9, folder: "Visura camerale", stato: "DA_RICHIEDERE" as const, scadenzaPortale: null }];
     expect(mancanti([p("Visura camerale", "OPEN")], reg, tpl).daCreare).toEqual([]);
+  });
+});
+
+describe("messaggi rapidi", () => {
+  const r = (folder: string, stato: string, scad: string | null, mese = 10, extra = {}) => ({ entita: "PS", anno: 2026, mese, folder, stato, scadenzaPortale: scad, motivoRifiuto: null, usato: true, ...extra });
+  it("entrano solo le righe da chiedere adesso, in ordine di scadenza", () => {
+    const q = daChiedereOra([r("DM10", "DA_RICHIEDERE", "2026-12-15"), r("F24", "CARICATO", "2026-11-30"), r("Visura", "RICHIESTO", "2026-11-30"), r("Futuro", "DA_RICHIEDERE", "2027-01-31", 12), r("Dilazioni", "DA_RICHIEDERE", "2026-11-30", 10, { usato: false }), r("LUL", "RESPINTO", "2027-02-28", 8), r("TRC", "DA_RICHIEDERE", null, 10), r("TRC dopo", "DA_RICHIEDERE", null, 11)], "2026-11-30");
+    expect(q.map((x) => x.folder)).toEqual(["Visura", "DM10", "LUL", "TRC"]);
+  });
+  it("dice quanto tempo resta", () => {
+    expect(tempoRimasto("2026-11-30", "2026-11-30")).toBe("chiude OGGI alle 23:59");
+    expect(tempoRimasto("2026-12-01", "2026-11-30")).toBe("chiude DOMANI");
+    expect(tempoRimasto("2026-12-15", "2026-11-30")).toBe("chiude il 15/12/2026, mancano 15 giorni");
+    expect(tempoRimasto("2026-11-20", "2026-11-30")).toBe("scaduto il 20/11/2026");
+    expect(tempoRimasto(null, "2026-11-30")).toBe("senza scadenza sul portale");
+  });
+  it("il messaggio saluta per nome e resta corto", () => {
+    const t = messaggioRapido({ owner: "Mario Rossi / Anna Bianchi", entita: "ADECCO", oggi: "2026-11-30", righe: [r("DM10 virtuale", "DA_RICHIEDERE", "2026-12-15"), r("UNIEMENS", "RESPINTO", "2026-12-01", 9, { motivoRifiuto: "altra società" })] });
+    expect(t.split("\n")[0]).toBe("Ciao Mario, ciao Anna, per il Compliance Tool Amazon (Adecco S.p.a.-Prof) mi mancano ancora questi 2 documenti:");
+    expect(t).toContain("• DM10 virtuale – ottobre 2026: chiude il 15/12/2026, mancano 15 giorni");
+    expect(t).toContain("• UNIEMENS – settembre 2026: RESPINTO da Amazon (altra società), chiude DOMANI");
+    expect(t.split("\n").at(-1)).toBe("Riesci a mandarmeli oggi? Grazie!");
+    expect(linkTeams("a@x.it / b@x.it", "ciao")).toBe("https://teams.microsoft.com/l/chat/0/0?users=a%40x.it%2Cb%40x.it&message=ciao");
+  });
+  it("i colori sono quelli del portale", () => {
+    expect([colorePortale("DA_RICHIEDERE", true), colorePortale("RESPINTO", true), colorePortale("CARICATO", true), colorePortale("VALIDATO", true), colorePortale("CARICATO", false), colorePortale("NON_APPLICABILE", true)]).toEqual(["ROSSO", "ROSSO", "GIALLO", "VERDE", "VERDE_PIENO", "GRIGIO"]);
   });
 });
 

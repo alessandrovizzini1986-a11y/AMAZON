@@ -31,3 +31,15 @@ export function mia(owner: string, utente: { nome: string; cognome: string }): b
 
 /** Percorsi aperti al ruolo Compliance: il registro, le sue chiamate e il proprio account. */
 export const soloCompliance = (percorso: string) => ["/compliance", "/api/compliance", "/account"].some((p) => percorso === p || percorso.startsWith(`${p}/`));
+
+/**
+ * Il colore che la riga ha sul portale Compliance Tool, per riconoscerla a colpo d'occhio: rosso = non caricato o respinto,
+ * giallo = caricato e in validazione, verde chiaro = validato, verde pieno = caricato in un folder senza validazione.
+ */
+export type ColorePortale = "ROSSO" | "GIALLO" | "VERDE" | "VERDE_PIENO" | "GRIGIO";
+export function colorePortale(stato: string, workflow: boolean): ColorePortale {
+  if (stato === "NON_APPLICABILE") return "GRIGIO";
+  if (stato === "VALIDATO") return workflow ? "VERDE" : "VERDE_PIENO";
+  if (stato === "CARICATO") return workflow ? "GIALLO" : "VERDE_PIENO";
+  return "ROSSO";
+}
