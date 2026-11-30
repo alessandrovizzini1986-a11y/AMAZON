@@ -10,12 +10,12 @@ import { FAC_SIMILE } from "@/domain/compliance/seed";
 import { mailRichiesta, mailSollecito, mailto, nomeEntita } from "@/domain/compliance/mail";
 import { daIndirizzo, type DaCreare, type Differenza } from "@/domain/compliance/importa";
 import { SmistaFile } from "./SmistaFile";
-import { Portale } from "./Portale";
+import { Cruscotto } from "./Cruscotto";
 import { MessaggiRapidi } from "./MessaggiRapidi";
 import { anteprimaImport, applicaImport, cambiaStato, generaMeseAzione, salvaTemplate, segnaRichiesti, spunta, togliSpunta } from "./actions";
 
 type Tpl = { id: string; entita: string; area: string; folder: string; documento: string; formato: string; nomeFileStandard: string; regolaScadenza: string; mesiAttivi: string; owner: string; ownerEmail: string; usato: boolean };
-type Vista = "OGGI" | "PORTALE" | "MESE" | "TRE" | "SCADENZE" | "SMISTA" | "FAC" | "MAIL" | "GESTIONE";
+type Vista = "HOME" | "OGGI" | "MESE" | "TRE" | "SCADENZE" | "SMISTA" | "FAC" | "MAIL" | "GESTIONE";
 type Props = { righe: RigaVista[]; oggi: string; admin: boolean; io: { id: string; nome: string; cognome: string }; template: Tpl[] };
 
 const ora = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
@@ -39,7 +39,7 @@ function Mancano({ data, oggi }: { data: string | null; oggi: string }) {
 
 export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
   const router = useRouter();
-  const [vista, setVista] = useState<Vista>("OGGI");
+  const [vista, setVista] = useState<Vista>("HOME");
   const [soloMie, setSoloMie] = useState(false);
   const [entita, setEntita] = useState<"TUTTE" | "PS" | "ADECCO">("TUTTE");
   const mesi = useMemo(() => [...new Set(righe.map((r) => `${r.anno}-${String(r.mese).padStart(2, "0")}`))].sort(), [righe]);
@@ -64,8 +64,6 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
 
   const filtrate = righe.filter((r) => (entita === "TUTTE" || r.entita === entita) && (!soloMie || mia(r.owner, io)));
   const aperte = filtrate.filter((r) => !chiusa(r.stato, r.workflow)).sort((a, b) => (a.scadenzaInterna ?? "9999").localeCompare(b.scadenzaInterna ?? "9999") || a.entita.localeCompare(b.entita));
-  const tutteAperte = righe.filter((r) => !chiusa(r.stato, r.workflow));
-  const conta = { scaduti: tutteAperte.filter((r) => scaduta(r, r.workflow, oggi)).length, sette: tutteAperte.filter((r) => r.scadenzaPortale && !scaduta(r, r.workflow, oggi) && giorniA(r.scadenzaPortale, oggi) <= 7).length, respinti: tutteAperte.filter((r) => r.stato === "RESPINTO").length };
 
   const spuntaRiga = (r: RigaVista) => { const n = window.prompt(`Nome del file caricato sul portale (facoltativo)\n${r.nomeFileStandard ? `Standard: ${r.nomeFileStandard}` : ""}`, ""); if (n === null) return; fai(() => spunta(r.id, n)); };
 
@@ -108,22 +106,29 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-3 gap-2 md:gap-3">
-        {([["Scaduti", conta.scaduti, "text-red-700"], ["Entro 7 giorni", conta.sette, "text-orange-700"], ["Respinti", conta.respinti, "text-red-900"]] as const).map(([t, n, c]) => <div key={t} className="card p-3"><div className="text-xs text-ink-muted">{t}</div><div className={`text-2xl font-semibold ${n ? c : "text-ink-faint"}`}>{n}</div></div>)}
-      </div>
-      <nav className="flex flex-wrap gap-2" aria-label="Viste del registro">
-        {([["OGGI", "Cosa fare oggi"], ["PORTALE", "Come sul portale"], ["MESE", "Mese"], ["TRE", "3 mesi"], ["SCADENZE", "Scadenze"], ["SMISTA", "Dove va questo file?"], ["FAC", "Fac-simile"], ...(admin ? [["MAIL", "Messaggi e solleciti"], ["GESTIONE", "Gestione"]] : [])] as [Vista, string][]).map(([v, n]) => <button key={v} type="button" onClick={() => setVista(v)} aria-current={vista === v ? "page" : undefined} className={`h-10 rounded-full border px-4 text-sm font-semibold ${vista === v ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink"}`}>{n}</button>)}
+      <nav className="flex flex-col gap-2" aria-label="Viste del registro">
+        <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+          {([["HOME", "Situazione", "cosa manca, mese per mese"], ["SMISTA", "Dove va questo file?", "trascina un documento"], ...(admin ? [["MAIL", "Messaggi", "pronti per i referenti"]] : []), ["FAC", "Fac-simile", "gli esempi di Amazon"]] as [Vista, string, string][]).map(([v, n, d]) => (
+            <button key={v} type="button" onClick={() => setVista(v)} aria-current={vista === v ? "page" : undefined} className={`flex min-h-[56px] flex-col items-start justify-center rounded-control border-2 px-4 py-2 text-left md:min-w-[190px] ${vista === v ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink"}`}>
+              <span className="text-[15px] font-semibold leading-tight">{n}</span><span className={`text-xs ${vista === v ? "text-white/80" : "text-ink-muted"}`}>{d}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
+          <span className="text-ink-muted">Altre viste:</span>
+          {([["OGGI", "Elenco delle righe aperte"], ["MESE", "Tabella del mese"], ["TRE", "3 mesi"], ["SCADENZE", "Scadenze"], ...(admin ? [["GESTIONE", "Gestione"]] : [])] as [Vista, string][]).map(([v, n]) => <button key={v} type="button" onClick={() => setVista(v)} aria-current={vista === v ? "page" : undefined} className={`min-h-[36px] rounded-full px-3 ${vista === v ? "bg-brand font-semibold text-white" : "text-brand underline"}`}>{n}</button>)}
+        </div>
       </nav>
       {vista !== "FAC" && vista !== "GESTIONE" && vista !== "SMISTA" && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {(["TUTTE", "PS", "ADECCO"] as const).map((e) => <button key={e} type="button" onClick={() => setEntita(e)} className={entita === e ? "btn-primary" : "btn-secondary"}>{e === "TUTTE" ? "Tutte" : e === "PS" ? "Professional Solutions" : "Adecco"}</button>)}
           {(vista === "OGGI" || vista === "SCADENZE") && <label className="ml-1 flex min-h-[40px] items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={soloMie} onChange={(e) => setSoloMie(e.target.checked)} />Solo le mie</label>}
-          {(vista === "MESE" || vista === "TRE" || vista === "PORTALE") && <select className="input h-10 w-auto" aria-label="Mese di competenza" value={meseSel} onChange={(e) => setMeseSel(e.target.value)}>{mesi.map((m) => <option key={m} value={m}>{nomeMese(Number(m.slice(0, 4)), Number(m.slice(5)))}</option>)}</select>}
+          {(vista === "MESE" || vista === "TRE" || vista === "HOME") && <select className="input h-10 w-auto" aria-label="Mese di competenza" value={meseSel} onChange={(e) => setMeseSel(e.target.value)}>{mesi.map((m) => <option key={m} value={m}>{nomeMese(Number(m.slice(0, 4)), Number(m.slice(5)))}</option>)}</select>}
         </div>
       )}
       {errore && <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800">{errore}</p>}
 
-      {vista === "PORTALE" && <Portale righe={righe} oggi={oggi} meseSel={meseSel} setMeseSel={setMeseSel} entita={entita} />}
+      {vista === "HOME" && <Cruscotto righe={righe} oggi={oggi} meseSel={meseSel} setMeseSel={setMeseSel} entita={entita} io={io} attesa={attesa} spunta={spuntaRiga} />}
 
       {vista === "SMISTA" && <SmistaFile righe={righe} oggi={oggi} attesa={attesa} fai={fai} />}
 
