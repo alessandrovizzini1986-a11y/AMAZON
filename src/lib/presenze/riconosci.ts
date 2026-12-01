@@ -22,6 +22,8 @@ export type FileLocale = {
   tipo?: "SIC" | "STD";
   /** mesi coperti "AAAA-MM" */
   mesi: string[];
+  /** tracking: mesi presenti solo in parte (meno di 15 giorni nel foglio di quel mese). Non valgono come mese coperto: si avvisa. */
+  parziali?: MeseParziale[];
   /** CSV Amazon: righe per station e giorno */
   giorniFlex?: { station: Station; data: string; righe: number }[];
   righe: number;
@@ -30,6 +32,8 @@ export type FileLocale = {
   /** CSV Amazon già letto */
   flexRows?: FlexRow[];
 };
+
+export type MeseParziale = { mese: string; foglio: string; giorni: number; dal: string; al: string };
 
 export async function sha256(buf: ArrayBuffer): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", buf);
@@ -64,8 +68,9 @@ const vicino = (a: { anno: number; mese: number }, delta: number) => {
  * tiene quello i cui giorni coincidono esattamente con le colonne (trappola
  * DLZ2: foglio "08.26" che contiene settembre).
  */
-function mesiTracking(sheets: SheetGrid[], fileName: string): string[] {
+function mesiTracking(sheets: SheetGrid[], fileName: string): { mesi: string[]; parziali: MeseParziale[] } {
   const mesi = new Set<string>();
+  const parziali: MeseParziale[] = [];
   const oggi = new Date();
   const anno = oggi.getFullYear();
   const pref = /^(\d{2})_/.exec(fileName);
@@ -88,6 +93,10 @@ function mesiTracking(sheets: SheetGrid[], fileName: string): string[] {
         const conta = new Map<string, number>();
         for (const d of ts.dayCols) conta.set(d.date.slice(0, 7), (conta.get(d.date.slice(0, 7)) ?? 0) + 1);
         for (const [m, n] of conta) if (n >= 15) mesi.add(m);
+        // il foglio porta il nome di un mese ma ne contiene solo qualche giorno (es. "Novembre" con la sola ultima settimana):
+        // non lo si conta come mese coperto, ma lo si ricorda per dirlo a chi cerca quel tracking
+        const suo = hint ? `${hint.anno}-${String(hint.mese).padStart(2, "0")}` : null, nSuo = suo ? conta.get(suo) ?? 0 : 0;
+        if (suo && nSuo > 0 && nSuo < 15) { const gg = ts.dayCols.map((d) => d.date).filter((d) => d.startsWith(suo)).sort(); parziali.push({ mese: suo, foglio: g.name, giorni: nSuo, dal: gg[0], al: gg[gg.length - 1] }); }
         break;
       }
       const key = `${t.anno}-${String(t.mese).padStart(2, "0")}`;
@@ -98,7 +107,7 @@ function mesiTracking(sheets: SheetGrid[], fileName: string): string[] {
     const scelto = esatti.find((k) => prefMese && Number(k.slice(5)) === prefMese) ?? esatti[0] ?? fallback;
     if (scelto) mesi.add(scelto);
   }
-  return [...mesi].sort();
+  return { mesi: [...mesi].sort(), parziali: parziali.filter((p) => !mesi.has(p.mese)) };
 }
 
 /** Legge e classifica un file. Lancia un errore con il motivo se non è riconosciuto. */
@@ -145,8 +154,8 @@ export async function riconosci(file: File): Promise<FileLocale> {
   if (!sheets.some((g) => g.rows.slice(0, 8).some((r) => (r ?? []).some((v) => String(v ?? "").trim().toLowerCase() === "tipo")))) {
     throw new Error('riga di intestazione con "Tipo" assente: non sembra un tracking');
   }
-  const mesi = mesiTracking(sheets, file.name);
-  if (!mesi.length) throw new Error("nessun foglio del mese riconosciuto (date o nome foglio tipo 10.26 / Ottobre)");
+  const { mesi, parziali } = mesiTracking(sheets, file.name);
+  if (!mesi.length) throw new Error(parziali.length ? `il foglio "${parziali[0].foglio}" contiene solo ${parziali[0].giorni} giorni del mese (dal ${parziali[0].dal.slice(8)}/${parziali[0].dal.slice(5, 7)} al ${parziali[0].al.slice(8)}/${parziali[0].al.slice(5, 7)}): serve il tracking con il mese intero` : "nessun foglio del mese riconosciuto (date o nome foglio tipo 10.26 / Ottobre)");
   const righe = sheets.reduce((s, g) => s + g.rows.length, 0);
-  return { ...base, kind: "TRACKING", station, tipo, mesi, righe, buffer };
+  return { ...base, kind: "TRACKING", station, tipo, mesi, righe, buffer, ...(parziali.length ? { parziali } : {}) };
 }

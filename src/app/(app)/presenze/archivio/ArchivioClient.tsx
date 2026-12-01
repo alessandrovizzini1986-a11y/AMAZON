@@ -55,7 +55,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
         metas.push(...metasDi(r));
         const cosa = r.kind === "FLEX"
           ? `CSV Amazon: ${new Set(r.giorniFlex!.map((g) => g.station)).size} station, ${new Set(r.giorniFlex!.map((g) => g.data)).size} giorni, ${r.righe} righe`
-          : `${KIND_LABEL[r.kind]}${r.tipo ? " " + r.tipo : ""} ${r.station} · mesi ${r.mesi.join(", ")}`;
+          : `${KIND_LABEL[r.kind]}${r.tipo ? " " + r.tipo : ""} ${r.station} · mesi ${r.mesi.join(", ")}${r.parziali?.length ? ` · ATTENZIONE: ${r.parziali.map((p) => `${p.mese} ha solo ${p.giorni} giorni (dal ${p.dal.slice(8)}/${p.dal.slice(5, 7)} al ${p.al.slice(8)}/${p.al.slice(5, 7)}), non vale per il controllo`).join("; ")}` : ""}`;
         setStati((s) => s.map((x, j) => (j === i ? { ...x, esito: "ok", msg: cosa } : x)));
       } catch (e) {
         setStati((s) => s.map((x, j) => (j === i ? { ...x, esito: "errore", msg: e instanceof Error ? e.message : "non leggibile" } : x)));
@@ -185,7 +185,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
                     <td className="max-w-[320px] truncate" title={f.nome}>{f.nome}</td>
                     <td>{KIND_LABEL[f.kind]}{f.tipo ? ` ${f.tipo}` : ""}</td>
                     <td className="font-mono">{f.station ?? (f.giorniFlex ? [...new Set(f.giorniFlex.map((g) => g.station))].join(" ") : "—")}</td>
-                    <td>{f.mesi.join(", ")}</td>
+                    <td>{f.mesi.join(", ")}{f.parziali?.map((p) => <div key={p.mese} className="text-xs font-semibold text-warn">{p.mese}: solo {p.giorni} giorni (dal {p.dal.slice(8)}/{p.dal.slice(5, 7)} al {p.al.slice(8)}/{p.al.slice(5, 7)}), non vale per il controllo</div>)}</td>
                     <td className="tabular-nums">{f.righe}</td>
                     <td className="whitespace-nowrap">{dt(f.caricatoIl)}</td>
                     <td><button type="button" className="text-xs font-semibold text-danger hover:underline" onClick={() => rimuovi(f.hash)}>Rimuovi</button></td>

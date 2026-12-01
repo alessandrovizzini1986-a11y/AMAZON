@@ -47,6 +47,18 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
     progress?.(`Lettura tracking ${i + 1}/${trk.length}: ${f.nome}`);
     tracking.push({ station: f.station!, tipo: f.tipo!, fileName: f.nome, sheets: await grids(f) });
   }
+  // file che hanno il mese solo in parte: non entrano nel controllo, e va detto chiaro (altrimenti si legge "manca il tracking"
+  // oppure, peggio, si usa un file vecchio)
+  const itg = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+  for (const f of files.filter((x) => x.kind === "TRACKING" && !x.mesi.includes(mese)).sort(recenti)) {
+    const p = f.parziali?.find((x) => x.mese === mese);
+    if (!p) continue;
+    const usato = tracking.find((t) => t.station === f.station && t.tipo === f.tipo);
+    // se per quel mese si sta già leggendo un file caricato dopo questo, il file parziale è solo un vecchio avanzo: niente avviso
+    const fileUsato = usato ? files.find((x) => x.kind === "TRACKING" && x.nome === usato.fileName && x.station === f.station && x.tipo === f.tipo && x.mesi.includes(mese)) : undefined;
+    if (fileUsato && fileUsato.caricatoIl > f.caricatoIl) continue;
+    avvisi.push(`${f.station} ${f.tipo}: nel file ${f.nome} il foglio "${p.foglio}" contiene solo ${p.giorni} giorni (dal ${itg(p.dal)} al ${itg(p.al)}), non il mese intero: non lo uso. ${usato ? `Sto leggendo ${usato.fileName}, che è più vecchio: ` : ""}Fatti rimandare il tracking con tutto il mese.`);
+  }
   const zucchetti: DatiMese["zucchetti"] = [];
   for (const f of files.filter((x) => x.kind === "ZUCCHETTI" && x.mesi.includes(mese)).sort(recenti)) {
     if (zucchetti.some((z) => z.station === f.station)) continue;
