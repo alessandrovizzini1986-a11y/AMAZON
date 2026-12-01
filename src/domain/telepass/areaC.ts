@@ -83,7 +83,7 @@ export function controllaAreaC(righe: RigaAreaC[], mezzi: MezzoAreaC[], stationD
   for (const r of nostre) {
     const m = perTarga.get(r.targa) ?? null;
     if (m && !FUORI.has(m.stato)) { if (r.attiva) inFlottaAttive++; else voci.push(voce("FLOTTA_SPENTA", r.targa, r, m, null)); }
-    else if (r.attiva && m) voci.push(voce("RESTITUITO_ATTIVA", r.targa, r, m, inFlotta.find((x) => !nelFile.has(x.targa) && unaLettera(x.targa, r.targa))?.targa ?? null));
+    else if (r.attiva && m) voci.push(voce("RESTITUITO_ATTIVA", r.targa, r, m, inFlotta.find((x) => stationAreaC.includes(x.station) && !nelFile.has(x.targa) && unaLettera(x.targa, r.targa))?.targa ?? null));
     else if (r.attiva) voci.push(voce("SCONOSCIUTA_ATTIVA", r.targa, r, null, targheSito.find((t) => unaLettera(t, r.targa)) ?? null));
   }
   for (const m of inFlotta) if (stationAreaC.includes(m.station) && !nelFile.has(m.targa)) voci.push(voce("SENZA_DISPOSITIVO", m.targa, null, m, fuoriFlottaNelFile.find((t) => unaLettera(t, m.targa)) ?? null));
