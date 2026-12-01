@@ -168,3 +168,49 @@ export function addebitiPerPersona(a: Addebito[]) {
   }
   return [...m.values()].map((y) => ({ ...y, mesi: [...y.mesi].sort(), righe: y.righe.sort((p, q) => p.mese.localeCompare(q.mese)) })).sort((p, q) => q.totale - p.totale);
 }
+
+// ── Ferie, ROL ed ex festività: ad oggi e a fine anno ──
+export type RateiCompleti = RateiPersona & { rolMatur: number | null; exfestMatur: number | null };
+export type VoceFineAnno = { oggi: number | null; mensile: number | null; fineAnno: number | null };
+export type FineAnno = { mesiMancanti: number; stimato: boolean; ferie: VoceFineAnno; rol: VoceFineAnno; exfest: VoceFineAnno };
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const meseDopo = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; };
+
+/**
+ * Quanto matura una persona in un mese: media delle ultime differenze (al massimo 3) del "maturato nell'anno" tra due buste
+ * di mesi consecutivi dello stesso anno. Così part-time, livello e data di assunzione sono già contati, senza conoscere
+ * le percentuali del contratto. null se non ci sono due buste consecutive (assunto da poco, o prima busta dell'anno).
+ */
+export function maturatoMensile(storia: { mese: string; matur: number | null }[]): number | null {
+  const s = [...storia].sort((a, b) => a.mese.localeCompare(b.mese)), d: number[] = [];
+  for (let i = 1; i < s.length; i++) {
+    const p = s[i - 1], q = s[i];
+    if (p.matur === null || q.matur === null || meseDopo(p.mese) !== q.mese || p.mese.slice(0, 4) !== q.mese.slice(0, 4)) continue;
+    if (q.matur - p.matur >= 0) d.push(q.matur - p.matur);
+  }
+  const ultime = d.slice(-3);
+  return ultime.length ? r3(ultime.reduce((a, x) => a + x, 0) / ultime.length) : null;
+}
+
+/**
+ * Per ogni persona dell'ultima busta: saldo di oggi (la stima con il tracking, se c'è, altrimenti la busta) e saldo al 31/12,
+ * cioè oggi + quello che maturerà nei mesi che mancano. È quanto va programmato per chiudere l'anno a zero.
+ * La storia segue la persona anche se cambia station (stesso gruppo e codice). Chiave del risultato: station|gruppo|codice.
+ */
+export function fineAnno(tutti: RateiCompleti[], ultime: RateiPersona[], stime: Record<string, { ferie: number | null; rol: number | null; exfest: number | null }>): Record<string, FineAnno> {
+  const chi = (x: { station: string; gruppo: string; codice: string }) => `${x.station === "GLS" ? "GLS" : x.gruppo}|${x.codice}`;
+  const storie = new Map<string, RateiCompleti[]>();
+  for (const x of tutti) storie.set(chi(x), [...(storie.get(chi(x)) ?? []), x]);
+  const out: Record<string, FineAnno> = {};
+  for (const u of ultime) {
+    const k = `${u.station}|${u.gruppo}|${u.codice}`, st = (storie.get(chi(u)) ?? []).filter((x) => x.mese <= u.mese && x.mese.slice(0, 4) === u.mese.slice(0, 4)), e = stime[k];
+    const mesiMancanti = 12 - Number(u.mese.slice(5));
+    const voce = (saldo: number | null, stima: number | null | undefined, campo: "ferieMatur" | "rolMatur" | "exfestMatur"): VoceFineAnno => {
+      const oggi = stima ?? saldo, mensile = maturatoMensile(st.map((x) => ({ mese: x.mese, matur: x[campo] })));
+      return { oggi, mensile, fineAnno: oggi === null ? null : mesiMancanti === 0 ? oggi : mensile === null ? null : r3(oggi + mensile * mesiMancanti) };
+    };
+    out[k] = { mesiMancanti, stimato: !!e, ferie: voce(u.ferieSaldo, e?.ferie, "ferieMatur"), rol: voce(u.rolSaldo, e?.rol, "rolMatur"), exfest: voce(u.exfestSaldo, e?.exfest, "exfestMatur") };
+  }
+  return out;
+}

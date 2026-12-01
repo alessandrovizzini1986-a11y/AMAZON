@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { feriePerStation, orePerStation, ultimiRatei, type Gruppo, type TipoAddebito, type OrePersona, type RateiPersona } from "@/domain/personale/buste";
+import { feriePerStation, fineAnno, orePerStation, ultimiRatei, type Gruppo, type TipoAddebito, type OrePersona, type RateiCompleti } from "@/domain/personale/buste";
 import { BusteClient, type DatiBuste } from "./BusteClient";
 import { Incroci } from "./Incroci";
 import { Confronto } from "./Confronto";
@@ -27,7 +27,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
     db.personaleAddebito.findMany({ where: { station: dove }, orderBy: { mese: "asc" } }),
   ]);
   const o = ore as OrePersona[];
-  const r = ratei.map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiPersona[];
+  const r = ratei.map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];
   const ultime = ultimiRatei(r);
   const stime = await stimeSaldi(ultime);
   const rateiF = gls ? [] : await rateiFerie();
@@ -37,7 +37,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
     oreStation: orePerStation(o),
     oreStr: o.filter((x) => x.oreStr > 0).map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo, codice: x.codice, nome: x.nome, oreLav: x.oreLav, oreStr: x.oreStr })),
     ferieStation: feriePerStation(r),
-    stime, rateiFerie: rateiF,
+    stime, rateiFerie: rateiF, fineAnno: fineAnno(r, ultime, stime),
     ferieUltime: ultime.map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo, codice: x.codice, nome: x.nome, qualifica: x.qualifica, ferieUnita: x.ferieUnita, ferieSaldo: x.ferieSaldo, ferieMatur: x.ferieMatur, ferieGoduto: x.ferieGoduto, rolSaldo: x.rolSaldo, exfestSaldo: x.exfestSaldo })),
     addebiti: addebiti.map((a) => ({ mese: a.mese, station: a.station, gruppo: a.gruppo as Gruppo, codice: a.codice, nome: a.nome, tipo: a.tipo as TipoAddebito, voce: a.voce, importo: a.importo })),
     rotte: rotte.filter((x) => x.rotte !== null).map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo as Gruppo, rotte: x.rotte! })),
