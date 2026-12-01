@@ -9,6 +9,7 @@ import { chiaveLezione, statoLezioni, vista } from "@/domain/corsi/corsi";
 import { VademecumContent } from "../../../vademecum/VademecumContent";
 import { progresso } from "../../dati";
 import { TrackingFinto } from "@/components/TrackingFinto";
+import { FacSimile } from "@/components/FacSimile";
 import { Esercizi } from "./Esercizi";
 import { TrackingVero } from "./TrackingVero";
 
@@ -44,6 +45,15 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
             <p className="text-sm text-ink-muted">È un tracking disegnato come quello vero, con nomi inventati. Le righe e l&apos;ordine sono gli stessi del file Excel.</p>
           </div>
           {l.figure.map((f, k) => <div key={k} className="flex flex-col gap-1"><TrackingFinto t={f.tracking} /><p className="text-sm">{f.didascalia}</p></div>)}
+        </section>
+      )}
+      {l.facSimile && can(user, "compliance.view") && (
+        <section className="card flex flex-col gap-6 p-4 md:p-6" aria-label="I fac-simile del portale">
+          <div>
+            <h2 className="text-[19px] font-semibold">I fac-simile del portale</h2>
+            <p className="text-sm text-ink-muted">Sono gli esempi che il Compliance Tool mette accanto a ogni folder: mostrano com&apos;è fatto il documento che Amazon si aspetta. I dati dentro sono di esempio.</p>
+          </div>
+          {l.facSimile.map((f) => <div key={f.file} className="flex flex-col gap-2"><h3 className="font-semibold">{f.titolo}</h3><p className="text-sm"><b>Cosa guardare:</b> {f.guarda}</p><FacSimile file={f.file} titolo={f.titolo} /></div>)}
         </section>
       )}
       {l.approfondisci && (

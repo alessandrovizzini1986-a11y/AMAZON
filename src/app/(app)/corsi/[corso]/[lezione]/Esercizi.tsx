@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NESSUN_ERRORE, numero, type Esito, type EsercizioVista, type Risposta } from "@/domain/corsi/corsi";
 import { TrackingFinto } from "@/components/TrackingFinto";
+import { FacSimile } from "@/components/FacSimile";
 import { consegna } from "../../actions";
 
 /**
@@ -51,6 +52,7 @@ export function Esercizi({ corso, slug, esercizi, variante, conta, dopo, tentati
           return (
             <li key={e.id} className={`rounded-control border p-4 ${r ? (r.ok ? "border-ok bg-ok-soft" : "border-danger bg-danger-soft") : "border-line"}`}>
               <p className="font-medium"><span className="mr-2 text-ink-muted">{n + 1}.</span>{e.domanda}</p>
+              {e.tipo === "scelta" && e.facSimile && <div className="mt-3"><FacSimile file={e.facSimile} titolo="guardalo prima di rispondere" alto={420} /></div>}
               {e.tipo !== "cella" && e.tracking && <div className="mt-3"><TrackingFinto t={e.tracking} /></div>}
               {e.tipo === "cella" && (
                 <div className="mt-3 flex flex-col gap-2">
