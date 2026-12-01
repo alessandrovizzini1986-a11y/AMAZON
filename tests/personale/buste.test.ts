@@ -39,9 +39,9 @@ describe("ferie residue", () => {
     const u = ultimiRatei([r({ mese: "2026-09" }), r({}), r({ gruppo: "STD", mese: "2026-09", ferieUnita: "ORE" }), r({ station: "GLS", mese: "2026-08" })]);
     expect(u.map((x) => `${x.station}${x.gruppo}${x.mese}`)).toEqual(["DER2SIC2026-10", "DER2STD2026-09", "GLSSIC2026-08"]);
   });
-  it("conta chi supera la soglia e chi è in negativo, nella sua unità", () => {
+  it("conta chi supera la soglia e chi è in negativo, nella sua unità; i saldi negativi non abbassano la somma", () => {
     const [s] = feriePerStation([r({ ferieSaldo: 20 }), r({ codice: "2", ferieSaldo: -3 }), r({ codice: "3", ferieSaldo: null })]);
-    expect(s).toMatchObject({ persone: 3, ferie: 17, oltre: 1, negativi: 1, unita: "GG" });
+    expect(s).toMatchObject({ persone: 3, ferie: 20, oltre: 1, negativi: 1, unita: "GG" });
   });
 });
 

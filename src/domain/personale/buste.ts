@@ -138,13 +138,14 @@ export function ultimiRatei(r: RateiPersona[]) {
   return r.filter((x) => x.mese === ultimo.get(x.station === "GLS" ? "GLS" : x.gruppo));
 }
 
-/** Ferie residue per station e mese: somma dei saldi (nella loro unità) e persone oltre soglia. */
+/** Ferie residue per station e mese: somma dei saldi positivi (nella loro unità), persone oltre soglia e persone con saldo negativo. */
 export function feriePerStation(r: RateiPersona[]) {
   const m = new Map<string, { mese: string; station: string; gruppo: Gruppo; unita: "GG" | "ORE"; persone: number; ferie: number; rol: number; exfest: number; oltre: number; negativi: number }>();
   for (const x of r) {
     const k = `${x.mese}|${x.station}|${x.gruppo}`;
     const y = m.get(k) ?? { mese: x.mese, station: x.station, gruppo: x.gruppo, unita: x.ferieUnita, persone: 0, ferie: 0, rol: 0, exfest: 0, oltre: 0, negativi: 0 };
-    y.persone++; y.ferie += x.ferieSaldo ?? 0; y.rol += x.rolSaldo ?? 0; y.exfest += x.exfestSaldo ?? 0;
+    // solo i saldi positivi: chi è sotto zero non deve abbassare il residuo da smaltire degli altri (si conta a parte in "negativi")
+    y.persone++; y.ferie += Math.max(0, x.ferieSaldo ?? 0); y.rol += Math.max(0, x.rolSaldo ?? 0); y.exfest += Math.max(0, x.exfestSaldo ?? 0);
     if ((x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita]) y.oltre++;
     if ((x.ferieSaldo ?? 0) < 0) y.negativi++;
     m.set(k, y);

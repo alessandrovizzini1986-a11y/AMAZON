@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
   const fs = feriePerStation(ratei);
   for (const g of gruppi) {
     const mesi = [...new Set(fs.filter((x) => x.gruppo === g).map((x) => x.mese))].sort();
-    ws5.addRow([`${g} · ferie residue totali per station (saldo di fine busta)`]).font = { bold: true };
+    ws5.addRow([`${g} · ferie residue totali per station (saldo di fine busta, solo saldi positivi)`]).font = { bold: true };
     intest(ws5, ["Station", ...mesi.map(mb)]);
     for (const s of stations) { const r = ws5.addRow([s, ...mesi.map((m) => fs.find((x) => x.gruppo === g && x.station === s && x.mese === m)?.ferie ?? null)]); r.eachCell((c, i) => { if (i > 1) c.numFmt = "#,##0"; }); }
     ws5.addRow([]);
