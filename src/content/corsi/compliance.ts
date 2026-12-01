@@ -1,0 +1,305 @@
+/**
+ * Corso "Il Compliance Tool": i documenti che Amazon chiede ogni mese sul portale esterno, dalla richiesta al caricamento.
+ * Qui ci sono solo i ruoli (referente Adecco, referente Professional Solutions…): i nomi veri stanno nel registro del sito.
+ */
+import type { Corso, Esercizio, Gruppo } from "@/domain/corsi/corsi";
+
+const scelta = (domanda: string, opzioni: string[], giusta: number, perche: string): Esercizio => ({ tipo: "scelta", domanda, opzioni, giusta, perche });
+const g = (id: string, ...alternative: Esercizio[]): Gruppo => ({ id, alternative });
+const REGISTRO = { href: "/compliance", label: "Apri il Compliance Tool" };
+
+export const CORSO_COMPLIANCE: Corso = {
+  id: "compliance-tool",
+  titolo: "Il Compliance Tool",
+  descrizione: "I documenti che Amazon chiede ogni mese sul portale Compliance: quali sono, entro quando, chi li manda, come si caricano e cosa fare se vengono respinti.",
+  perChi: "Chi segue i caricamenti sul portale Compliance al posto del titolare o insieme a lui.",
+  lezioni: [
+    {
+      slug: "cosa-e", titolo: "Cos'è il Compliance Tool", minuti: 6,
+      obiettivo: "Sapere cosa vuole Amazon, per quali due aziende, e cosa fa (e non fa) il sito.",
+      testo: `Amazon vuole la prova che chi lavora per lei è **pagato e in regola**: contributi versati, buste paga fatte, assicurazione attiva. Per questo ogni mese chiede una serie di documenti su un sito esterno, il **Compliance Tool**.
+
+**Due aziende, due elenchi**
+
+I driver sono di due tipi, gli stessi dei tracking. Sul portale ognuno ha la sua pagina.
+
+| Sigla | Chi sono | Azienda che prepara i documenti |
+|---|---|---|
+| **SIC** | I dipendenti | Professional Solutions |
+| **STD** | I somministrati | Adecco |
+
+I documenti di Adecco li chiediamo ad Adecco, quelli di Professional Solutions al nostro ufficio paghe. Sul portale però li carichiamo sempre noi.
+
+**Il portale e il sito sono due cose diverse**
+
+| | Portale Compliance Tool | FleetDSP (questo sito) |
+|---|---|---|
+| A cosa serve | Si caricano i documenti, Amazon li controlla | È il **registro**: chi ha caricato cosa, cosa manca, entro quando |
+| Documenti | Stanno lì | **Non ci sono**: nessun PDF viene salvato |
+| Collegamento | — | **Nessuno**: il sito non entra mai nel portale |
+
+Quindi ogni cosa si fa **due volte**: carichi il file sul portale, poi lo segni nel registro. Se salti la seconda, il registro dice che manca ancora.
+
+**Dove sta il registro.** Menu **Amazon → Compliance Tool**. Si apre sulla vista **Situazione**: le urgenze in alto, un anello per ogni mese e tre colonne (manca, in validazione, a posto).
+
+**Le password.** Utente e password del portale non si scrivono nel sito, non si mandano in chat e non si mettono nelle mail. Ognuno entra con le sue.
+
+**Regola da ricordare:** il portale è dove si carica, il sito è dove si tiene il conto.`,
+      esercizi: [
+        g("a", scelta("Perché Amazon chiede questi documenti?", ["Per sapere quanti pacchi consegniamo", "Per avere la prova che i lavoratori sono pagati e in regola", "Per calcolare le fatture"], 1, "I documenti dimostrano contributi versati, buste paga fatte e assicurazione attiva.")),
+        g("b", scelta("Serve un documento dei somministrati (STD). A chi lo chiedi?", ["Ad Adecco", "All'ufficio paghe di Professional Solutions", "Ad Amazon"], 0, "Gli STD sono lavoratori di Adecco: i loro documenti li prepara Adecco."),
+          scelta("Serve un documento dei dipendenti (SIC). A chi lo chiedi?", ["Ad Adecco", "Al referente di Professional Solutions", "Al portale"], 1, "I SIC sono dipendenti di Professional Solutions: i documenti li prepara il nostro ufficio paghe.")),
+        g("c", scelta("Hai caricato un PDF sul portale. Il registro del sito si aggiorna da solo?", ["Sì, subito", "No: il sito non è collegato al portale, lo devi segnare tu", "Sì, il giorno dopo"], 1, "Il sito non entra mai nel portale: dopo ogni caricamento va messa la spunta nel registro.")),
+        g("d", scelta("Dove restano salvati i PDF dei documenti?", ["Sul portale Compliance Tool", "Nel sito FleetDSP", "In tutti e due"], 0, "Il sito è solo un registro e non conserva nessun documento."),
+          scelta("Un collega ti chiede in chat la password del portale. Cosa fai?", ["Gliela scrivo in chat", "La scrivo in una nota del registro", "Non la mando: ognuno entra con le proprie credenziali"], 2, "Le credenziali del portale non si scrivono nel sito, in chat o nelle mail.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
+      slug: "folder-e-scadenze", titolo: "Folder, mese di competenza e scadenze", minuti: 9,
+      obiettivo: "Leggere un folder: di che mese è, ogni quanto si carica ed entro quando.",
+      testo: `Sul portale ogni documento ha la sua cartellina, il **folder**: «DM10 virtuale», «UNIEMENS», «LUL»… I folder sono raggruppati per **mese**.
+
+**Il mese è quello di competenza**, cioè il mese a cui il documento si riferisce, non quello in cui lo carichi. I contributi di ottobre si pagano a novembre: la quietanza va comunque nel folder di **ottobre**.
+
+**Le tre scadenze**
+
+| Regola | Folder | Esempio: competenza ottobre |
+|---|---|---|
+| **Fine del mese dopo** | F24 INPS IRPEF, INAIL, F24 Premio INAIL, Cassetto Previdenziale, Visura, LUL | 30 novembre |
+| **15 del secondo mese dopo** | DM10 virtuale, UNIEMENS | 15 dicembre |
+| **20 del mese dopo** | Varie – WHC | 20 novembre |
+
+**Folder senza scadenza sul portale.** TRC payroll file, Elenco del Personale e Attestazioni di pagamento delle retribuzioni sul portale non hanno una data. Nel registro abbiamo messo noi un obiettivo: il **15 del secondo mese dopo**, come il DM10.
+
+**Non tutti i folder sono mensili**
+
+| Ogni quanto | Esempi |
+|---|---|
+| Ogni mese | DM10, UNIEMENS, F24, LUL, TRC |
+| Ogni tre mesi | Cassetto Previdenziale, Visura camerale, EBILOG |
+| Ogni sei mesi | SANILOG |
+| Una volta l'anno | Autorizzazione Ministeriale, INAIL di Professional Solutions |
+| Quando scade | D.U.R.C., DURF: si ricarica quello nuovo prima che scada il vecchio |
+| Solo se c'è | Dilazioni e F24 Dilazioni |
+
+**Le Dilazioni non le carichiamo:** non ne abbiamo. Nel registro sono segnate «Non applicabile» anche se il portale le elenca nei promemoria.
+
+**L'INAIL di Adecco è trimestrale** anche se il folder c'è ogni mese: dentro va la denuncia dell'ultimo trimestre pagato.
+
+**I promemoria.** Il primo del mese il portale manda in chat l'elenco di quello che manca, con le date. Confrontalo sempre con il registro: se non coincidono, uno dei due è rimasto indietro.`,
+      esercizi: [
+        g("a", scelta("La quietanza F24 dei contributi di ottobre viene pagata a novembre. In che folder va?", ["Ottobre", "Novembre", "Dicembre"], 0, "Conta il mese di competenza: i contributi sono di ottobre, anche se pagati dopo."),
+          scelta("I cedolini di novembre arrivano a metà dicembre. In che mese li carichi?", ["Dicembre, perché li ho ricevuti a dicembre", "Novembre, il mese a cui si riferiscono", "Gennaio"], 1, "Il folder è quello del mese di competenza: novembre.")),
+        g("b", scelta("Competenza novembre: entro quando va caricato il DM10 virtuale?", ["31 dicembre", "15 gennaio", "20 dicembre"], 1, "DM10 e UNIEMENS scadono il 15 del secondo mese dopo: novembre → 15 gennaio."),
+          scelta("Competenza ottobre: entro quando va caricato l'UNIEMENS?", ["30 novembre", "20 novembre", "15 dicembre"], 2, "DM10 e UNIEMENS scadono il 15 del secondo mese dopo: ottobre → 15 dicembre.")),
+        g("c", scelta("Competenza novembre: entro quando va caricato l'F24 INPS IRPEF?", ["31 dicembre", "15 gennaio", "30 novembre"], 0, "Gli F24 scadono a fine del mese dopo: novembre → 31 dicembre."),
+          scelta("Competenza novembre: entro quando va caricato il WHC (folder Varie)?", ["31 dicembre", "20 dicembre", "15 gennaio"], 1, "Il WHC scade il 20 del mese dopo: novembre → 20 dicembre.")),
+        g("d", scelta("Il promemoria del portale elenca «Dilazioni» tra i folder da caricare. Cosa fai?", ["Chiedo il documento ad Adecco", "Niente: non abbiamo dilazioni, nel registro è «Non applicabile»", "Carico un PDF vuoto"], 1, "Le Dilazioni si caricano solo se esistono: noi non ne abbiamo.")),
+        g("e", scelta("Il TRC payroll file sul portale non ha scadenza. Che data usiamo noi?", ["Nessuna, si carica quando capita", "Il 15 del secondo mese dopo", "La fine del mese dopo"], 1, "Per i folder senza scadenza il registro usa un obiettivo interno: il 15 del secondo mese dopo.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
+      slug: "colori-e-stati", titolo: "Colori del portale e stati del registro", minuti: 7,
+      obiettivo: "Capire a colpo d'occhio a che punto è un folder, sul portale e nel sito.",
+      testo: `Sul portale ogni folder ha un **colore**. Nel sito ogni riga ha uno **stato**. Dicono la stessa cosa, il sito con più dettaglio.
+
+**I colori del portale**
+
+| Colore | Cosa vuol dire |
+|---|---|
+| **Rosso** | Non c'è niente, oppure quello che c'era è stato respinto |
+| **Giallo** | Caricato: Amazon lo sta controllando |
+| **Verde chiaro** | Validato: Amazon l'ha accettato |
+| **Verde pieno** | Caricato in un folder **senza controllo** |
+
+**Folder con e senza controllo.** Quasi tutti i folder passano da un controllo di Amazon (giallo, poi verde o rosso). Alcuni no: sul portale hanno scritto **«No workflow»** accanto al nome (TRC, Elenco del Personale, LUL di Adecco, Attestazioni, WHC). Per questi caricare basta: diventano subito verde pieno.
+
+**Gli stati del registro**
+
+| Stato | Quando | Colore sul portale |
+|---|---|---|
+| **Da richiedere** | Nessuno ha ancora chiesto il documento | Rosso |
+| **Richiesto** | L'hai chiesto, aspetti che arrivi | Rosso |
+| **Ricevuto** | Ce l'hai, non l'hai ancora caricato | Rosso |
+| **Caricato** | È sul portale | Giallo (verde pieno se No workflow) |
+| **Validato** | Amazon l'ha accettato | Verde |
+| **Respinto** | Amazon l'ha rifiutato: va corretto | Rosso |
+| **Non applicabile** | Quel folder non ci riguarda | — |
+
+Sul portale i primi tre sono tutti rossi: è il registro che ti dice **se il documento è già in viaggio** o se nessuno l'ha ancora chiesto.
+
+**Quando un folder è chiuso.** Con controllo: quando è **Validato**. Senza controllo: già da **Caricato**. Finché non è chiuso resta tra le cose da seguire.
+
+**Giallo non vuol dire finito.** Un folder caricato può ancora essere respinto: finché non diventa verde va tenuto d'occhio.
+
+**Scaduto.** Se la data è passata e il folder non è chiuso, nel sito compare tra le urgenze. Lo stato resta quello che era.`,
+      esercizi: [
+        g("a", scelta("Sul portale il folder UNIEMENS è giallo. Cosa vuol dire?", ["Manca il documento", "È caricato e Amazon lo sta controllando", "È stato accettato"], 1, "Giallo = caricato, in attesa del controllo di Amazon."),
+          scelta("Sul portale il folder F24 è verde chiaro. Cosa vuol dire?", ["Amazon l'ha accettato", "È stato respinto", "È ancora da caricare"], 0, "Verde chiaro = validato.")),
+        g("b", scelta("Hai caricato il TRC, che è un folder «No workflow». Devi aspettare la validazione?", ["Sì, come tutti gli altri", "No: nessuno lo controlla, è chiuso appena caricato", "Sì, ma solo il primo mese"], 1, "I folder No workflow non hanno controllo: diventano verde pieno appena caricati.")),
+        g("c", scelta("Hai mandato la richiesta ad Adecco ma il file non è ancora arrivato. Che stato metti?", ["Da richiedere", "Richiesto", "Ricevuto"], 1, "Richiesto = l'hai chiesto e aspetti."),
+          scelta("Il PDF è arrivato per mail ma non l'hai ancora messo sul portale. Che stato è?", ["Ricevuto", "Caricato", "Richiesto"], 0, "Ricevuto = ce l'hai in mano, ma sul portale non c'è ancora.")),
+        g("d", scelta("Un folder con controllo è «Caricato» da tre giorni. È chiuso?", ["Sì, non devo più guardarlo", "No: è chiuso solo quando diventa Validato", "Sì, se è passata la scadenza"], 1, "Un folder con controllo può ancora essere respinto: si chiude solo da Validato.")),
+        g("e", scelta("Sul portale due folder sono rossi. Come capisci quale è già stato chiesto?", ["Dal colore del portale", "Dal registro: uno è «Da richiedere», l'altro «Richiesto»", "Non si può sapere"], 1, "Il portale mostra solo rosso: il dettaglio su richieste e arrivi è nel registro.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
+      slug: "chi-manda-cosa", titolo: "Chi manda cosa e come si chiede", minuti: 8,
+      obiettivo: "Sapere a chi chiedere ogni documento e usare i messaggi già pronti.",
+      testo: `Nessun documento nasce da noi, tranne due. Il lavoro è **chiedere in tempo** alla persona giusta.
+
+**Chi prepara cosa**
+
+| Documento | Chi lo prepara |
+|---|---|
+| Documenti di Adecco (DM10, UNIEMENS, F24, INAIL, Visura, Attestazioni, cedolini) | Il referente di Adecco |
+| **TRC payroll file di Adecco** | L'ufficio payroll di Adecco: è una persona diversa dal referente |
+| Documenti di Professional Solutions (DM10, UNIEMENS, F24, Cassetto, cedolone, SANILOG, EBILOG, TRC, Attestazioni) | Il referente di Professional Solutions |
+| **Elenco del Personale** (di tutte e due) | Il titolare |
+| **WHC** | Il titolare |
+
+I nomi veri sono nel registro: ogni riga ha scritto di chi è.
+
+**I cedolini non si caricano così come arrivano.** Le buste paga contengono dati che Amazon non deve vedere. Prima vanno **ripulite**: via codici fiscali, IBAN, trattenute sindacali, pignoramenti e addizionali. Netto e IRPEF restano. Lo si fa ogni mese con la procedura apposita: sul portale va **solo** il file che nel nome finisce con **_redacted**.
+
+**Come si chiede**
+
+Nel registro c'è la vista **Messaggi**: un messaggio già scritto per ogni referente, con l'elenco di quello che manca e le date. Lo copi e lo mandi su Teams o per mail. Non serve riscriverlo ogni volta.
+
+Dopo averlo mandato, porta le righe a **Richiesto**: così chi apre il registro sa che il documento è già in viaggio.
+
+**Quando chiedere**
+
+| Momento | Cosa fai |
+|---|---|
+| Primo del mese | Arriva il promemoria del portale: lo confronti con il registro e mandi le richieste |
+| Una settimana prima della scadenza | Sollecito per quello che non è arrivato |
+| Quando arriva un rifiuto | Subito: i folder respinti hanno pochi giorni |
+
+**Un mese alla volta, ma senza dimenticare gli arretrati.** A inizio dicembre si chiede novembre, ma DM10 e UNIEMENS di **ottobre** scadono il 15 dicembre: vanno nella stessa richiesta.
+
+**Regola da ricordare:** chiedi presto, e chiedi tutto in un messaggio solo.`,
+      esercizi: [
+        g("a", scelta("Manca il TRC payroll file di Adecco. A chi lo chiedi?", ["Al referente di Adecco che manda gli altri documenti", "All'ufficio payroll di Adecco", "Al referente di Professional Solutions"], 1, "Il TRC di Adecco lo prepara il payroll, non il referente degli altri documenti."),
+          scelta("Manca l'Elenco del Personale di Adecco. Chi lo prepara?", ["Adecco", "Il titolare", "Amazon"], 1, "Elenco del Personale e WHC li prepara il titolare, per tutte e due le aziende.")),
+        g("b", scelta("Sono arrivati i cedolini di Adecco. Puoi caricarli subito nel folder LUL?", ["Sì, così come sono", "No: prima vanno ripuliti, sul portale va solo il file _redacted", "Sì, basta rinominarli"], 1, "I cedolini hanno dati personali che vanno tolti prima: si carica solo la versione ripulita.")),
+        g("c", scelta("Nel cedolino ripulito, quale di questi dati resta visibile?", ["Il codice fiscale", "L'IBAN", "Il netto in busta"], 2, "Si tolgono codici fiscali, IBAN, sindacato, pignoramenti e addizionali. Netto e IRPEF restano."),
+          scelta("Quale di questi dati va tolto dal cedolino prima di caricarlo?", ["Il netto in busta", "La trattenuta sindacale", "L'IRPEF"], 1, "La trattenuta sindacale è un dato riservato e va tolta. Netto e IRPEF restano.")),
+        g("d", scelta("Hai appena mandato la richiesta al referente. Cosa fai nel registro?", ["Niente, aspetto il file", "Porto le righe a «Richiesto»", "Le segno «Caricato»"], 1, "Richiesto dice a chi apre il registro che il documento è già stato chiesto.")),
+        g("e", scelta("È il 1° dicembre. Oltre ai documenti di novembre, cosa metti nella richiesta?", ["Niente altro", "DM10 e UNIEMENS di ottobre, che scadono il 15 dicembre", "I documenti di dicembre"], 1, "DM10 e UNIEMENS scadono il 15 del secondo mese dopo: a dicembre quelli di ottobre sono ancora aperti.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
+      slug: "caricare", titolo: "Arriva un file: dove va e come si carica", minuti: 9,
+      obiettivo: "Mettere ogni file nel folder giusto, con il nome giusto, e segnarlo nel registro.",
+      testo: `Arriva una mail con cinque allegati dai nomi strani. Dove vanno?
+
+**«Dove va questo file?»**
+
+Nel registro c'è una vista con questo nome. Trascini lì il file e il sito ti dice:
+
+- in che **azienda**, **mese** e **folder** va;
+- che **nome** deve avere;
+- se c'è qualcosa che non torna (per esempio un cedolino non ripulito).
+
+Il file **non viene salvato**: il sito lo legge, ti risponde e te lo ridà rinominato.
+
+**Sul portale**
+
+| Passo | Cosa fai |
+|---|---|
+| 1 | Scegli l'azienda giusta (Adecco o Professional Solutions) |
+| 2 | Clicchi l'anello del **mese di competenza** |
+| 3 | Apri il folder |
+| 4 | **Seleziona i file** e scegli il PDF |
+| 5 | Premi **Invia**: senza Invia il file resta in bozza e Amazon non lo vede |
+
+Accanto a ogni folder c'è il **fac-simile**: un esempio di come deve essere il documento. Se hai un dubbio, aprilo. Sotto il pulsante il portale scrive i formati accettati e il peso massimo del file.
+
+**Nel sito, subito dopo**
+
+Sulla riga del folder premi **«L'ho caricato sul portale»**. La riga diventa Caricato, con il tuo nome e l'ora.
+
+**Documenti che ingannano**
+
+| Documento | A cosa stare attenti |
+|---|---|
+| **DM10 virtuale** | Serve la versione con il **protocollo INPS definitivo**: quella provvisoria viene respinta |
+| **INAIL** | Un solo PDF: la **denuncia** e, come seconda pagina, l'**Anagrafica Aziende** del portale INAIL |
+| **Anagrafica INAIL** | Deve essere **dell'azienda del folder**: nel folder di Adecco va quella di Adecco |
+| **F24** | Serve la **quietanza** (pagato), non la delega da pagare |
+| **LUL** | Solo cedolini ripuliti, un PDF per station |
+| **Cedolone di Professional Solutions** | Insieme va l'elenco degli iscritti EBILOG degli stessi dipendenti |
+
+**Azienda sbagliata, errore più comune.** I documenti di Adecco e di Professional Solutions hanno spesso lo stesso nome. Guarda sempre l'intestazione e il codice fiscale prima di caricare.
+
+**Regola da ricordare:** folder giusto, mese giusto, azienda giusta. Poi Invia, poi la spunta.`,
+      esercizi: [
+        g("a", scelta("Hai selezionato il PDF sul portale ma non hai premuto «Invia». Cosa succede?", ["Amazon lo controlla lo stesso", "Resta in bozza: Amazon non lo vede", "Viene cancellato subito"], 1, "Senza Invia il folder resta in bozza e il documento non parte.")),
+        g("b", scelta("Ti arriva un PDF e non sai in che folder va. Cosa usi?", ["Lo carico nel folder Varie", "La vista «Dove va questo file?» del registro", "Chiedo ad Amazon"], 1, "Il sito legge il file e ti dice azienda, mese, folder e nome corretto."),
+          scelta("Trascini un PDF in «Dove va questo file?». Il sito lo conserva?", ["Sì, nell'archivio", "No: lo legge, ti risponde e te lo ridà rinominato", "Sì, per 30 giorni"], 1, "Il sito non salva nessun documento della compliance.")),
+        g("c", scelta("Per il folder INAIL di Adecco ti arriva l'Anagrafica Aziende intestata a Professional Solutions. Va bene?", ["Sì, è lo stesso gruppo", "No: serve quella intestata ad Adecco", "Sì, se la data è recente"], 1, "L'anagrafica deve essere dell'azienda del folder: Amazon respinge quella sbagliata."),
+          scelta("Cosa va nel PDF del folder INAIL?", ["Solo la quietanza F24", "La denuncia e, come seconda pagina, l'Anagrafica Aziende", "Solo l'Anagrafica Aziende"], 1, "È un unico PDF: denuncia più anagrafica. La quietanza va nel folder F24 Premio INAIL.")),
+        g("d", scelta("Ti mandano il DM10 virtuale senza protocollo INPS definitivo. Cosa fai?", ["Lo carico: è comunque il DM10", "Chiedo la versione con il protocollo definitivo", "Lo carico nel folder UNIEMENS"], 1, "Amazon vuole il protocollo definitivo: la versione provvisoria viene respinta.")),
+        g("e", scelta("Hai premuto Invia sul portale. Cosa manca?", ["Niente", "La spunta «L'ho caricato sul portale» nel registro", "Una mail ad Amazon"], 1, "Il sito non è collegato al portale: il caricamento va segnato a mano nel registro."),
+          scelta("Per il folder F24 ti arriva la delega ancora da pagare. Va bene?", ["Sì", "No: serve la quietanza, cioè la prova del pagamento", "Sì, se l'importo è giusto"], 1, "Il folder chiede la quietanza: la delega non dimostra che è stato pagato.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
+      slug: "rifiuti", titolo: "Quando Amazon respinge un documento", minuti: 8,
+      obiettivo: "Leggere il motivo di un rifiuto, correggere e ricaricare senza perdere giorni.",
+      testo: `Un rifiuto non è un guaio: è un documento da sistemare. Diventa un guaio se **nessuno se ne accorge**.
+
+**Come te ne accorgi**
+
+- il folder sul portale torna **rosso**, con un contatore dei giorni rimasti;
+- dentro, il file è **barrato** e nella colonna «Note controller» c'è scritto il motivo (spesso solo «FileNonConforme»);
+- nella **Chat** del portale chi controlla spiega cosa non va.
+
+La spiegazione vera è quasi sempre in chat: **leggila prima di fare qualsiasi cosa**.
+
+**Cosa fai, in ordine**
+
+| Passo | Cosa fai | Dove |
+|---|---|---|
+| 1 | Leggi il motivo in chat | Portale |
+| 2 | Porti la riga a **Respinto** e scrivi il motivo | Registro |
+| 3 | Chiedi il documento corretto al referente, citando le parole di Amazon | Teams o mail |
+| 4 | Ricarichi il file corretto e premi **Invia** | Portale |
+| 5 | Rispondi in chat spiegando cosa hai cambiato | Portale |
+| 6 | Metti di nuovo la spunta **Caricato** | Registro |
+
+**I motivi più frequenti**
+
+| Motivo | Cosa serve |
+|---|---|
+| Documento dell'azienda sbagliata | Lo stesso documento, intestato all'azienda giusta |
+| Manca un pezzo (es. l'elenco iscritti insieme al cedolone) | Il pezzo mancante, riferito agli stessi dipendenti |
+| Gli importi di due documenti non coincidono | Una spiegazione scritta e, se la chiedono, un prospetto |
+| Versione provvisoria | Quella definitiva, con il protocollo |
+
+**Quando i numeri non tornano.** A volte la differenza è giusta: per esempio un F24 più alto della denuncia perché comprende anche arretrati di altri periodi. In quel caso non c'è niente da correggere: va **spiegato in chat**, con gli importi. La spiegazione però deve darla chi ha fatto il conto, cioè il referente: non si inventa.
+
+**Il tempo.** Un folder respinto resta aperto pochi giorni. Chiedi la correzione **lo stesso giorno**.
+
+**Tenere il registro allineato.** Se hai un dubbio che registro e portale dicano cose diverse, c'è l'**import dal portale**: legge i colori di tutti i folder e mostra le differenze prima di applicarle. Non cancella niente. Lo può fare solo l'amministratore del registro: se non sei tu, chiedilo a lui.
+
+**Regola da ricordare:** prima leggi la chat, poi segna Respinto, poi chiedi.`,
+      esercizi: [
+        g("a", scelta("Un folder è tornato rosso con scritto «FileNonConforme». Qual è la prima cosa da fare?", ["Ricaricare lo stesso file", "Leggere in chat il motivo del rifiuto", "Aspettare il promemoria del mese dopo"], 1, "«FileNonConforme» non dice cosa non va: la spiegazione è nella chat del portale.")),
+        g("b", scelta("Hai letto il motivo del rifiuto. Cosa fai nel registro?", ["Lascio «Caricato»", "Porto la riga a «Respinto» e scrivo il motivo", "Cancello la riga"], 1, "Respinto con il motivo: così chiunque apra il registro sa cosa serve."),
+          scelta("Hai ricaricato il documento corretto e premuto Invia. Che stato metti?", ["Respinto", "Validato", "Caricato"], 2, "È di nuovo sul portale in attesa di controllo: Caricato. Validato lo diventa solo quando Amazon lo accetta.")),
+        g("c", scelta("Amazon dice che l'F24 è più alto del premio della denuncia. Il referente spiega che l'F24 comprende arretrati. Cosa fai?", ["Chiedo un F24 con l'importo più basso", "Scrivo la spiegazione in chat, con gli importi", "Non rispondo: è giusto così"], 1, "Se la differenza è corretta non si cambia il documento: si spiega in chat.")),
+        g("d", scelta("Non sai perché due importi sono diversi. Cosa scrivi ad Amazon?", ["Una spiegazione plausibile", "Niente finché il referente non mi dà la spiegazione vera", "Che è un errore del portale"], 1, "La spiegazione la dà chi ha fatto il conto: non si inventa."),
+          scelta("Un folder è stato respinto oggi. Quando chiedi la correzione?", ["Oggi stesso", "Con le richieste del mese prossimo", "Quando arriva il promemoria"], 0, "I folder respinti restano aperti pochi giorni: la richiesta parte subito.")),
+        g("e", scelta("Temi che il registro non sia allineato al portale. Cosa usi?", ["Riscrivo tutte le righe a mano", "L'import dal portale: mostra le differenze e poi decido se applicarle", "Cancello il mese e ricomincio"], 1, "L'import legge i colori del portale e mostra le differenze prima di applicarle, senza cancellare niente.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+  ],
+};
