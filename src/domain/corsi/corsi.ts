@@ -47,7 +47,8 @@ export type Lezione = {
   /** in fondo alla lezione: "guarda un driver vero dal tuo archivio" (i file restano sul PC di chi studia) */
   trackingVero?: boolean;
   /** fac-simile del Compliance Tool mostrati sotto il testo: cosa sono e cosa guardare */
-  facSimile?: { file: string; titolo: string; guarda: string }[];
+  /** `nostro` = un documento nostro, caricato davvero, da mostrare sotto il fac-simile (src/domain/compliance/esempi.ts) */
+  facSimile?: { file: string; titolo: string; guarda: string; nostro?: { file: string; nota: string }[] }[];
 };
 export type Corso = { id: string; titolo: string; descrizione: string; perChi: string; lezioni: Lezione[] };
 
