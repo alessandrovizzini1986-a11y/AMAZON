@@ -82,7 +82,7 @@ export function controllaAreaC(righe: RigaAreaC[], mezzi: MezzoAreaC[], stationD
   let inFlottaAttive = 0;
   for (const r of nostre) {
     const m = perTarga.get(r.targa) ?? null;
-    if (m && !FUORI.has(m.stato)) { if (r.attiva) inFlottaAttive++; else voci.push(voce("FLOTTA_SPENTA", r.targa, r, m, null)); }
+    if (m && !FUORI.has(m.stato)) { if (r.attiva) inFlottaAttive++; else if (!stationAreaC.length || stationAreaC.includes(m.station)) voci.push(voce("FLOTTA_SPENTA", r.targa, r, m, null)); }
     else if (r.attiva && m) voci.push(voce("RESTITUITO_ATTIVA", r.targa, r, m, inFlotta.find((x) => stationAreaC.includes(x.station) && !nelFile.has(x.targa) && unaLettera(x.targa, r.targa))?.targa ?? null));
     else if (r.attiva) voci.push(voce("SCONOSCIUTA_ATTIVA", r.targa, r, null, targheSito.find((t) => unaLettera(t, r.targa)) ?? null));
   }
@@ -93,9 +93,9 @@ export function controllaAreaC(righe: RigaAreaC[], mezzi: MezzoAreaC[], stationD
 }
 
 export const TITOLI: Record<TipoVoce, { titolo: string; fare: string }> = {
-  RESTITUITO_ATTIVA: { titolo: "Mezzi restituiti con l'Area C ancora attiva", fare: "Sul portale Telepass togli la targa dall'Area C. Se il dispositivo è su un altro furgone, metti la targa giusta." },
-  FLOTTA_SPENTA: { titolo: "Mezzi in flotta con l'Area C spenta", fare: "Attivala se il mezzo entra a Milano: senza, l'ingresso diventa una multa." },
-  SENZA_DISPOSITIVO: { titolo: "Mezzi che entrano a Milano senza una riga nello scarico", fare: "Non hanno un Telepass con la loro targa: controlla se il dispositivo c'è e con che targa è registrato." },
+  RESTITUITO_ATTIVA: { titolo: "Mezzi restituiti con l'Area C ancora attiva", fare: "Sul portale Telepass togli la targa dall'Area C: il posto che si libera sul dispositivo serve per un mezzo che ne è senza. È normale che il dispositivo sia di un'altra station: la targa si attiva dove c'è posto." },
+  FLOTTA_SPENTA: { titolo: "Mezzi che entrano a Milano con l'Area C spenta", fare: "La targa è su un dispositivo ma l'Area C non è attiva: attivala, senza l'ingresso diventa una multa. I mezzi delle altre station non compaiono: non entrano in Area C." },
+  SENZA_DISPOSITIVO: { titolo: "Mezzi che entrano a Milano senza una riga nello scarico", fare: "La targa non è su nessun dispositivo: attivala su uno che ha posto, anche di un'altra station (per esempio al posto di un mezzo restituito)." },
   SCONOSCIUTA_ATTIVA: { titolo: "Area C attiva su targhe che il sito non conosce", fare: "Capire di chi sono: auto della sede, un mezzo mai inserito nel sito o una targa scritta male." },
 };
 

@@ -5,16 +5,16 @@ const H = "Targa;Area C;Stato dispositivo;Dispositivo;Centro di costo;Modello;Ev
 const riga = (t: string, a: boolean, d: string, cdc = "5569") => `"${t}";"${a ? "ATTIVA" : "NON ATTIVA"}";"Attivo";"${d}";"${cdc}";"FIAT DUCATO";"x"`;
 const m = (targa: string, station: string, stato = "ATTIVO"): MezzoAreaC => ({ targa, stato, station, noleggiatore: "ALD", fineContratto: stato === "DISMESSO" ? "2026-05-12" : null });
 // DLO4: 6 mezzi in flotta, 5 con Area C attiva → è una station che entra in Area C. DER1 no.
-const flotta = [m("AA001AA", "DLO4"), m("AA002AA", "DLO4"), m("AA003AA", "DLO4"), m("AA004AA", "DLO4"), m("AA005AA", "DLO4"), m("GV384ZV", "DLO4"), m("BB001BB", "DER1"), m("CC001CC", "DLO4", "DISMESSO"), m("CC001CD", "DER1"), m("AA001AA", "DLO4", "DISMESSO")];
+const flotta = [m("AA001AA", "DLO4"), m("AA002AA", "DLO4"), m("AA003AA", "DLO4"), m("AA004AA", "DLO4"), m("AA005AA", "DLO4"), m("GV384ZV", "DLO4"), m("AA006AA", "DLO4"), m("BB001BB", "DER1"), m("CC001CC", "DLO4", "DISMESSO"), m("CC001CD", "DER1"), m("AA001AA", "DLO4", "DISMESSO")];
 const file = [H, riga("AA001AA", true, "1"), riga("AA002AA", true, "2"), riga("AA003AA", true, "3"), riga("AA004AA", true, "4"), riga("AA005AA", true, "5"),
-  riga("BB001BB", false, "6"), riga("CC001CC", true, "7"), riga("GV384ZF", true, "8"), riga("ZZ999ZZ", true, "9", "5534"), riga("YY111YY", false, "10", "")].join("\r\n");
+  riga("BB001BB", false, "6"), riga("AA006AA", false, "11"), riga("CC001CC", true, "7"), riga("GV384ZF", true, "8"), riga("ZZ999ZZ", true, "9", "5534"), riga("YY111YY", false, "10", "")].join("\r\n");
 
 describe("Area C", () => {
   it("riconosce e legge lo scarico", () => {
     expect(isAreaC("﻿" + file)).toBe(true);
     expect(isAreaC("ID Transazione;ID Codificato")).toBe(false);
     const r = leggiAreaC(file);
-    expect(r).toHaveLength(10);
+    expect(r).toHaveLength(11);
     expect(r[0]).toEqual({ targa: "AA001AA", attiva: true, statoDispositivo: "Attivo", dispositivo: "1", centroCosto: "5569", modello: "FIAT DUCATO" });
     expect(() => leggiAreaC("a;b\n1;2")).toThrow(/Area C/);
   });
@@ -28,7 +28,7 @@ describe("Area C", () => {
     // CC001CD è in flotta senza riga, ma a DER1 che non entra in Area C: le targhe in sequenza non sono errori di battitura
     expect(c.voci.find((v) => v.targa === "CC001CC")?.simile).toBeNull();
     expect(c.voci.find((v) => v.targa === "CC001CC")).toMatchObject({ stationDispositivo: "DLO2", fineContratto: "2026-05-12" });
-    expect(per("FLOTTA_SPENTA")).toEqual(["BB001BB"]);
+    expect(per("FLOTTA_SPENTA")).toEqual(["AA006AA"]); // BB001BB è spenta ma a DER1, che non entra in Area C
     expect(per("SENZA_DISPOSITIVO")).toEqual(["GV384ZV"]);
     expect(per("SCONOSCIUTA_ATTIVA")).toEqual(["GV384ZF"]);
     // errore di battitura segnalato dalle due parti

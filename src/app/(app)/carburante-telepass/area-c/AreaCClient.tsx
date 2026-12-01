@@ -55,7 +55,7 @@ export function AreaCClient({ canEdit, controllo, ultimo }: { canEdit: boolean; 
         <>
           <p className="text-sm text-ink-muted">
             Scarico <b>{ultimo.nomeFile}</b>, caricato da {ultimo.da} il {quando(ultimo.il)}. {controllo.righe} dispositivi con una targa, di cui {controllo.ignorate} di altri centri di costo (ignorati).
-            {" "}Station che entrano in Area C: <b>{controllo.stationAreaC.join(", ") || "nessuna"}</b> (almeno metà della flotta ha l&apos;Area C attiva).
+            {" "}Station che entrano in Area C: <b>{controllo.stationAreaC.join(", ") || "nessuna"}</b> (almeno metà della flotta ha l&apos;Area C attiva): i controlli sui mezzi in flotta guardano solo queste.
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="card p-3"><div className="text-xs text-ink-muted">In flotta con Area C attiva</div><div className="text-2xl font-semibold text-green-700">{controllo.inFlottaAttive}</div><div className="text-xs text-ink-muted">a posto</div></div>
@@ -78,7 +78,7 @@ export function AreaCClient({ canEdit, controllo, ultimo }: { canEdit: boolean; 
                       {t !== "SCONOSCIUTA_ATTIVA" && <><td>{v.stationMezzo}{v.statoMezzo && !["ATTIVO", "DISMESSO"].includes(v.statoMezzo) ? ` (${v.statoMezzo.toLowerCase().replace("_", " ")})` : ""}</td><td>{v.noleggiatore ?? "—"}</td></>}
                       {t === "RESTITUITO_ATTIVA" && <td>{giorno(v.fineContratto)}</td>}
                       {t === "SCONOSCIUTA_ATTIVA" && <><td>{v.centroCosto || "—"}</td><td>{v.modello || "—"}</td></>}
-                      <td>{v.simile ? <span className="text-amber-800">quasi uguale a <b className="font-mono">{v.simile}</b>: errore di battitura?</span> : t === "FLOTTA_SPENTA" && v.stationAreaC ? <span className="text-red-700">la sua station entra in Area C</span> : ""}</td>
+                      <td>{v.simile ? <span className="text-amber-800">quasi uguale a <b className="font-mono">{v.simile}</b>: errore di battitura?</span> : ""}</td>
                     </tr>
                   ))}
                 </tbody>
