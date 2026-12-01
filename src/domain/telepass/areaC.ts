@@ -95,7 +95,7 @@ export function controllaAreaC(righe: RigaAreaC[], mezzi: MezzoAreaC[], stationD
 export const TITOLI: Record<TipoVoce, { titolo: string; fare: string }> = {
   RESTITUITO_ATTIVA: { titolo: "Mezzi restituiti con l'Area C ancora attiva", fare: "Sul portale Telepass togli la targa dall'Area C: il posto che si libera sul dispositivo serve per un mezzo che ne è senza. È normale che il dispositivo sia di un'altra station: la targa si attiva dove c'è posto." },
   FLOTTA_SPENTA: { titolo: "Mezzi che entrano a Milano con l'Area C spenta", fare: "La targa è su un dispositivo ma l'Area C non è attiva: attivala, senza l'ingresso diventa una multa. I mezzi delle altre station non compaiono: non entrano in Area C." },
-  SENZA_DISPOSITIVO: { titolo: "Mezzi che entrano a Milano senza una riga nello scarico", fare: "La targa non è su nessun dispositivo: attivala su uno che ha posto, anche di un'altra station (per esempio al posto di un mezzo restituito)." },
+  SENZA_DISPOSITIVO: { titolo: "Mezzi che entrano a Milano con la targa non registrata su nessun Telepass", fare: "Nel file di Telepass questa targa non c'è, quindi il mezzo non ha l'Area C: attivala su uno che ha posto, anche di un'altra station (per esempio al posto di un mezzo restituito)." },
   SCONOSCIUTA_ATTIVA: { titolo: "Area C attiva su targhe che il sito non conosce", fare: "Capire di chi sono: auto della sede, un mezzo mai inserito nel sito o una targa scritta male." },
 };
 
