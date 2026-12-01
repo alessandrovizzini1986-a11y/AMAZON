@@ -5,6 +5,8 @@
 import type { Corso, Esercizio, Gruppo } from "@/domain/corsi/corsi";
 
 const scelta = (domanda: string, opzioni: string[], giusta: number, perche: string): Esercizio => ({ tipo: "scelta", domanda, opzioni, giusta, perche });
+/** Domanda a scelta con un fac-simile del portale da guardare prima di rispondere. */
+const conFac = (file: string, domanda: string, opzioni: string[], giusta: number, perche: string): Esercizio => ({ tipo: "scelta", domanda, opzioni, giusta, perche, facSimile: file });
 const g = (id: string, ...alternative: Esercizio[]): Gruppo => ({ id, alternative });
 const REGISTRO = { href: "/compliance", label: "Apri il Compliance Tool" };
 
@@ -251,6 +253,62 @@ Sulla riga del folder premi **«L'ho caricato sul portale»**. La riga diventa C
       approfondisci: [REGISTRO],
     },
     {
+      slug: "i-fac-simile", titolo: "I fac-simile: riconoscere i documenti", minuti: 10,
+      obiettivo: "Riconoscere a colpo d'occhio i documenti più importanti e sapere quale dato controllare su ognuno.",
+      testo: `Accanto a ogni folder il portale mette un **fac-simile**: un esempio del documento che Amazon si aspetta. Li trovi tutti anche nel registro, vista **Fac-simile**, e qui sotto ci sono i più importanti.
+
+Servono a una cosa sola: quando arriva un file, lo metti accanto al fac-simile e ti chiedi **«è lo stesso tipo di documento?»**.
+
+**Cosa controllare, documento per documento**
+
+| Documento | Come lo riconosci | Il dato che conta |
+|---|---|---|
+| **DM10 virtuale** | Titolo «Attestazione della denuncia contributiva relativa al periodo» | Il **Numero di Pratica** in alto: se manca, non è definitivo |
+| **UNIEMENS** | Ricevuta INPS con «Trasmissione n.» | **Codice fiscale e ragione sociale** dell'azienda, e il periodo |
+| **F24** | Quietanza scaricata dal Cassetto Fiscale | Deve risultare **pagato**, con i contributi del mese giusto |
+| **D.U.R.C.** | Una pagina con scritto «risulta regolare» | La **scadenza di validità**: vale 120 giorni |
+| **Cassetto Previdenziale** | Un unico PDF di molte pagine | Le **sei estrazioni**, tutte |
+| **LUL e Riepilogo LUL** | Cedolino e, dopo, una tabella di voci con i totali | Il **riepilogo** con il numero di dipendenti |
+| **Attestazioni di pagamento** | Distinta dei bonifici degli stipendi | Lo **stato** del bonifico: eseguito |
+
+**Le sei estrazioni del Cassetto Previdenziale**
+
+1. Dati sintetici
+2. DM10 trasmessi
+3. Pagamenti F24, con il dettaglio mensile
+4. Crediti e inadempienze
+5. E-mens trasmessi
+6. Dilazioni amministrative
+
+Se ne manca una, Amazon respinge e chiede di integrare.
+
+**Due folder hanno un modello Excel, non un PDF.** Per **TRC payroll file** ed **Elenco del Personale** il portale dà un file .xlsx da compilare. L'Elenco del Personale ha regole rigide: un solo file con tutti i dipendenti, **nessuna colonna aggiunta, spostata o rinominata**, il periodo scritto come 2026-11, le date come gg/mm/aaaa. Se cambi il modello, il portale non lo accetta.
+
+**I dati nei fac-simile sono di esempio.** Periodi, importi e nomi sono vecchi e inventati: guarda la **forma** del documento, non i numeri.
+
+**Regola da ricordare:** prima di caricare, confronta con il fac-simile e controlla azienda e periodo.`,
+      facSimile: [
+        { file: "01_DM10 virtuale_fac-simile.pdf", titolo: "DM10 virtuale", guarda: "il titolo «Attestazione della denuncia contributiva», il periodo, e in alto la riga con Data di Presentazione e Numero di Pratica." },
+        { file: "02_UNIEMENS_fac-simile.pdf", titolo: "UNIEMENS", guarda: "codice fiscale e ragione sociale dell'azienda, «Trasmissione n.», il periodo e il numero di denunce individuali." },
+        { file: "05_Cassetto Previdenziale INPS_fac-simile.pdf", titolo: "Cassetto Previdenziale INPS", guarda: "la prima pagina elenca le sei estrazioni richieste; le pagine dopo mostrano da dove si scarica ognuna." },
+        { file: "11_LUL_Riepilogo LUL_fac-simile.pdf", titolo: "LUL e Riepilogo LUL", guarda: "la prima pagina è un cedolino, la seconda è il riepilogo: una tabella di voci con, a destra, il numero di dipendenti." },
+        { file: "04_DURC_fac-simile.pdf", titolo: "D.U.R.C. online", guarda: "la frase «risulta regolare» e la data di scadenza della validità." },
+        { file: "15_Elenco del Personale_istruzioni.pdf", titolo: "Elenco del Personale: le istruzioni", guarda: "le regole numerate: un solo file .xlsx, modello non modificabile, campi obbligatori e formato delle date." },
+      ],
+      esercizi: [
+        g("a", conFac("01_DM10 virtuale_fac-simile.pdf", "Guarda il fac-simile del DM10 virtuale. Quale dato dice che la denuncia è stata presentata in modo definitivo?", ["Il numero di dipendenti", "Il Numero di Pratica, accanto alla Data di Presentazione", "La somma a debito"], 1, "Il DM10 definitivo ha il Numero di Pratica: senza, Amazon lo respinge.")),
+        g("b", conFac("02_UNIEMENS_fac-simile.pdf", "Guarda il fac-simile UNIEMENS. Quali dati controlli per essere sicura che la ricevuta sia dell'azienda del folder?", ["Codice fiscale e ragione sociale", "Il totale a credito", "Il numero di denunce eliminate"], 0, "Adecco e Professional Solutions hanno ricevute uguali nella forma: le distingui da codice fiscale e ragione sociale."),
+          conFac("02_UNIEMENS_fac-simile.pdf", "Guarda il fac-simile UNIEMENS. Oltre all'azienda, cosa controlli prima di caricarlo nel folder di ottobre?", ["Che il periodo sia ottobre", "Che il totale a debito sia zero", "Che ci sia la firma"], 0, "La ricevuta riporta il periodo: deve essere il mese di competenza del folder.")),
+        g("c", conFac("05_Cassetto Previdenziale INPS_fac-simile.pdf", "Guarda la prima pagina del fac-simile del Cassetto Previdenziale. Quante estrazioni chiede?", ["Due", "Quattro", "Sei"], 2, "Sono sei: dati sintetici, DM10 trasmessi, pagamenti F24, crediti e inadempienze, e-mens, dilazioni."),
+          conFac("05_Cassetto Previdenziale INPS_fac-simile.pdf", "Ti arriva un Cassetto Previdenziale con i soli dati sintetici. Guarda il fac-simile: va bene?", ["Sì, basta la prima estrazione", "No: mancano le altre cinque estrazioni", "Sì, se è dell'anno giusto"], 1, "Il fac-simile chiede sei estrazioni in un unico PDF: con una sola Amazon respinge.")),
+        g("d", conFac("11_LUL_Riepilogo LUL_fac-simile.pdf", "Guarda il fac-simile del LUL di Professional Solutions. Cosa c'è nella seconda pagina?", ["Un altro cedolino", "Il riepilogo: le voci del mese con il numero di dipendenti", "L'F24"], 1, "Il folder vuole i cedolini e anche il riepilogo (il «cedolone»): la tabella delle voci con i totali.")),
+        g("e", conFac("15_Elenco del Personale_istruzioni.pdf", "Leggi le istruzioni dell'Elenco del Personale. Puoi aggiungere una colonna al modello?", ["Sì, in fondo", "No: ogni modifica al modello blocca l'invio", "Sì, se la colori"], 1, "Le istruzioni lo dicono al punto 3: nessuna colonna aggiunta, spostata o rinominata."),
+          conFac("15_Elenco del Personale_istruzioni.pdf", "Leggi le istruzioni dell'Elenco del Personale. Come si scrive il periodo di riferimento di novembre 2026?", ["11/2026", "2026-11", "novembre 2026"], 1, "Il formato è aaaa-mm: 2026-11.")),
+        g("f", conFac("04_DURC_fac-simile.pdf", "Guarda il fac-simile del D.U.R.C. Quale data ti dice quando serve quello nuovo?", ["La data della richiesta", "La scadenza di validità", "La data di stampa"], 1, "Il DURC vale 120 giorni: prima della scadenza va caricato quello nuovo.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
       slug: "rifiuti", titolo: "Quando Amazon respinge un documento", minuti: 8,
       obiettivo: "Leggere il motivo di un rifiuto, correggere e ricaricare senza perdere giorni.",
       testo: `Un rifiuto non è un guaio: è un documento da sistemare. Diventa un guaio se **nessuno se ne accorge**.
@@ -298,6 +356,65 @@ La spiegazione vera è quasi sempre in chat: **leggila prima di fare qualsiasi c
         g("d", scelta("Non sai perché due importi sono diversi. Cosa scrivi ad Amazon?", ["Una spiegazione plausibile", "Niente finché il referente non mi dà la spiegazione vera", "Che è un errore del portale"], 1, "La spiegazione la dà chi ha fatto il conto: non si inventa."),
           scelta("Un folder è stato respinto oggi. Quando chiedi la correzione?", ["Oggi stesso", "Con le richieste del mese prossimo", "Quando arriva il promemoria"], 0, "I folder respinti restano aperti pochi giorni: la richiesta parte subito.")),
         g("e", scelta("Temi che il registro non sia allineato al portale. Cosa usi?", ["Riscrivo tutte le righe a mano", "L'import dal portale: mostra le differenze e poi decido se applicarle", "Cancello il mese e ricomincio"], 1, "L'import legge i colori del portale e mostra le differenze prima di applicarle, senza cancellare niente.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
+      slug: "richieste-particolari", titolo: "Le richieste particolari di Amazon", minuti: 9,
+      obiettivo: "Conoscere le richieste meno ovvie che Amazon ha già fatto, per non farsele ripetere.",
+      testo: `Queste richieste non sono scritte accanto ai folder: le abbiamo imparate **dai rifiuti**. Ognuna è costata qualche giorno. Sono qui perché non succeda due volte.
+
+**1. Il documento è dell'altra azienda**
+
+È il rifiuto più frequente. Adecco e Professional Solutions mandano documenti con lo stesso nome e la stessa forma. È già successo con la **ricevuta UNIEMENS** e con l'**Anagrafica INAIL**: caricata quella di un'azienda nel folder dell'altra.
+*Cosa fare:* prima di caricare, leggi ragione sociale e codice fiscale.
+
+**2. INAIL di Adecco: quale trimestre**
+
+L'INAIL di Adecco si paga ogni tre mesi. Nel folder di un mese Amazon vuole il **trimestre pagato in quel periodo**, non l'ultimo uscito. Per settembre ha voluto il **secondo** trimestre (pagato ad agosto), non il terzo.
+*Cosa fare:* nella richiesta ad Adecco scrivi quale trimestre serve. Denuncia e quietanza F24 devono essere dello stesso trimestre.
+
+**3. Premio INAIL e F24 devono coincidere**
+
+Amazon confronta il premio della denuncia con l'importo pagato. Se sono diversi chiede di **correggere o spiegare**. Da noi l'F24 era più alto perché comprendeva arretrati.
+*Cosa fare:* chiedi la spiegazione al referente e scrivila in chat, con gli importi.
+
+**4. Cassetto Previdenziale incompleto**
+
+Respinto con: «da integrare con storico inquadramento, lista DM10, lista F24 estesa per mese».
+*Cosa fare:* controlla che ci siano tutte e sei le estrazioni del fac-simile, con gli F24 **mese per mese**.
+
+**5. LUL di Professional Solutions: non bastano i cedolini**
+
+Amazon ha chiesto di integrare con il **riepilogo paga** (il cedolone) e con l'**elenco degli iscritti EBILOG degli stessi dipendenti**, del mese o del trimestre.
+*Cosa fare:* chiedi i tre pezzi insieme: cedolini, cedolone, elenco EBILOG.
+
+**6. F24 INPS: deve contenere i contributi di quel mese**
+
+Respinto perché la quietanza caricata non mostrava i contributi DM10 del mese del folder. Quella giusta è pagata il **16 del mese dopo**.
+*Cosa fare:* sulla quietanza cerca il periodo di riferimento, non la data di pagamento.
+
+**7. DM10: serve il Numero di Pratica**
+
+La versione senza numero è provvisoria e viene respinta.
+
+**Come nascono queste regole.** Ogni volta che Amazon chiede qualcosa di nuovo, scrivi il motivo nel registro, sulla riga respinta. Dopo qualche mese quella nota vale più del fac-simile.
+
+**Regola da ricordare:** azienda giusta, periodo giusto, tutti i pezzi. Tre controlli prima di ogni caricamento.`,
+      facSimile: [
+        { file: "06_INAIL autoliquidazione_fac-simile.pdf", titolo: "INAIL", guarda: "l'intestazione: ragione sociale e codice fiscale devono essere dell'azienda del folder. È il controllo che ha fatto respingere il nostro." },
+        { file: "16_Attestazioni pagamento retribuzioni_fac-simile.pdf", titolo: "Attestazioni di pagamento delle retribuzioni", guarda: "la distinta dei bonifici con, per ogni riga, lo stato e la data di esecuzione." },
+      ],
+      esercizi: [
+        g("a", scelta("Nel folder UNIEMENS di Adecco è stata caricata la ricevuta di Professional Solutions. Cosa succede?", ["Va bene, sono dello stesso gruppo", "Amazon respinge: è un documento di un'altra società", "Amazon la sposta nel folder giusto"], 1, "È già successo: la ricevuta deve essere dell'azienda del folder, con il suo numero di trasmissione."),
+          scelta("Prima di caricare un documento, cosa controlli per non sbagliare azienda?", ["Il nome del file", "Ragione sociale e codice fiscale scritti nel documento", "La data della mail"], 1, "I nomi dei file si assomigliano: l'azienda si legge dentro il documento.")),
+        g("b", scelta("Folder INAIL di Adecco di settembre. Quale trimestre ha voluto Amazon?", ["Il terzo, appena chiuso", "Il secondo, pagato ad agosto", "Il primo"], 1, "Vale il trimestre pagato in quel periodo: per settembre il secondo, versato ad agosto.")),
+        g("c", scelta("Amazon respinge il Cassetto Previdenziale: «integrare con lista DM10 e lista F24 estesa per mese». Cosa chiedi al referente?", ["Lo stesso PDF, rinominato", "Il Cassetto completo: tutte le estrazioni, con gli F24 mese per mese", "Solo il DM10 del mese"], 1, "Il fac-simile chiede sei estrazioni: mancavano quelle su DM10 e F24 mensili."),
+          scelta("Per il folder LUL di Professional Solutions sono arrivati solo i cedolini. Cosa manca?", ["Niente", "Il riepilogo paga e l'elenco iscritti EBILOG degli stessi dipendenti", "L'F24"], 1, "Amazon ha chiesto tutti e tre: cedolini, cedolone ed elenco EBILOG.")),
+        g("d", scelta("La quietanza F24 dei contributi di settembre: quando risulta pagata?", ["Il 16 settembre", "Il 16 ottobre", "Il 30 novembre"], 1, "I contributi di un mese si versano il 16 del mese dopo: va nel folder di settembre anche se pagata a ottobre."),
+          scelta("Su una quietanza F24, cosa ti dice in che folder va?", ["La data di pagamento", "Il periodo di riferimento dei contributi", "L'importo"], 1, "Conta il mese a cui i contributi si riferiscono, non il giorno in cui sono stati pagati.")),
+        g("e", scelta("Amazon fa una richiesta che non avevi mai visto. Dove la scrivi perché non si ripeta?", ["Da nessuna parte", "Nel registro, sulla riga respinta, con il motivo", "In un foglio sul mio PC"], 1, "Il motivo scritto sulla riga resta per chi caricherà quel folder il mese dopo.")),
+        g("f", conFac("16_Attestazioni pagamento retribuzioni_fac-simile.pdf", "Guarda il fac-simile delle Attestazioni di pagamento. Cosa deve risultare per ogni stipendio?", ["Solo l'importo", "Lo stato del bonifico e la data di esecuzione", "Il codice fiscale del lavoratore"], 1, "È la prova che gli stipendi sono stati pagati davvero: serve lo stato e la data di esecuzione.")),
       ],
       approfondisci: [REGISTRO],
     },

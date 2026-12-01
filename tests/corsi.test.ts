@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { CORSI } from "@/content/corsi";
+import { FAC_SIMILE } from "@/domain/compliance/seed";
 import { alternativa, correggi, numero, problemiCorso, statoLezioni, vista, type Risposta } from "@/domain/corsi/corsi";
 
 const giuste = (l: (typeof CORSI)[number]["lezioni"][number], t: number): Record<string, Risposta> =>
@@ -28,6 +29,16 @@ describe("corsi: contenuti", () => {
     for (const c of CORSI) for (const l of c.lezioni) for (const g of l.esercizi) {
       const v = JSON.stringify(vista(g, 0));
       expect(v).not.toContain("giusta"); expect(v).not.toContain("valore"); expect(v).not.toContain("perche");
+    }
+  });
+});
+
+describe("corsi: fac-simile del Compliance Tool", () => {
+  it("ogni fac-simile citato esiste nell'elenco del registro", () => {
+    const noti = new Set(Object.values(FAC_SIMILE).flat().map((f) => f.file));
+    for (const c of CORSI) for (const l of c.lezioni) {
+      for (const f of l.facSimile ?? []) expect(noti.has(f.file), `${l.slug}: ${f.file}`).toBe(true);
+      for (const g of l.esercizi) for (const e of g.alternative) if (e.tipo === "scelta" && e.facSimile) expect(noti.has(e.facSimile), `${l.slug}/${g.id}: ${e.facSimile}`).toBe(true);
     }
   });
 });

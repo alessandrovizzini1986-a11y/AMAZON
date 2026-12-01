@@ -26,7 +26,8 @@ export const GIORNI_DEMO = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 /** Totali = somma delle quattro righe del lavoro (i testi e i valori impossibili non si sommano). */
 export const totaliDemo = (t: TrackingDemo): number[] => GIORNI_DEMO.map((_, i) => RIGHE_LAVORO.reduce((s, r) => { const v = t.righe[r as Exclude<RigaTracking, "Totali">]?.[i]; return s + (typeof v === "number" && v <= 24 ? v : 0); }, 0));
 
-export type Scelta = { tipo: "scelta"; domanda: string; opzioni: string[]; giusta: number; perche: string; tracking?: TrackingDemo };
+/** `facSimile` = nome del file di un fac-simile del Compliance Tool da mostrare sopra le risposte. */
+export type Scelta = { tipo: "scelta"; domanda: string; opzioni: string[]; giusta: number; perche: string; tracking?: TrackingDemo; facSimile?: string };
 export type Numeri = { tipo: "numeri"; domanda: string; campi: { nome: string; valore: number }[]; perche: string; tracking?: TrackingDemo };
 /**
  * "Clicca la cella sbagliata": `giuste` = celle accettate, scritte "Riga|giorno" (giorno 0 = lunedì);
@@ -45,6 +46,8 @@ export type Lezione = {
   figure?: { tracking: TrackingDemo; didascalia: string }[];
   /** in fondo alla lezione: "guarda un driver vero dal tuo archivio" (i file restano sul PC di chi studia) */
   trackingVero?: boolean;
+  /** fac-simile del Compliance Tool mostrati sotto il testo: cosa sono e cosa guardare */
+  facSimile?: { file: string; titolo: string; guarda: string }[];
 };
 export type Corso = { id: string; titolo: string; descrizione: string; perChi: string; lezioni: Lezione[] };
 
@@ -55,13 +58,13 @@ export const alternativa = (g: Gruppo, tentativo: number): Esercizio => g.altern
 
 /** Esercizio senza soluzione, da mandare al browser. */
 export type EsercizioVista =
-  | { id: string; tipo: "scelta"; domanda: string; opzioni: string[]; tracking?: TrackingDemo }
+  | { id: string; tipo: "scelta"; domanda: string; opzioni: string[]; tracking?: TrackingDemo; facSimile?: string }
   | { id: string; tipo: "numeri"; domanda: string; campi: string[]; tracking?: TrackingDemo }
   | { id: string; tipo: "cella"; domanda: string; tracking: TrackingDemo };
 export function vista(g: Gruppo, tentativo: number): EsercizioVista {
   const e = alternativa(g, tentativo);
   const fig = e.tracking ? { tracking: e.tracking } : {};
-  return e.tipo === "scelta" ? { id: g.id, tipo: "scelta", domanda: e.domanda, opzioni: e.opzioni, ...fig }
+  return e.tipo === "scelta" ? { id: g.id, tipo: "scelta", domanda: e.domanda, opzioni: e.opzioni, ...fig, ...(e.facSimile ? { facSimile: e.facSimile } : {}) }
     : e.tipo === "numeri" ? { id: g.id, tipo: "numeri", domanda: e.domanda, campi: e.campi.map((c) => c.nome), ...fig }
     : { id: g.id, tipo: "cella", domanda: e.domanda, tracking: e.tracking };
 }
