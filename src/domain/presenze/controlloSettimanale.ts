@@ -61,6 +61,8 @@ export type Categoria = "+1" | "-1" | "H" | "A" | "ORE" | "ACC" | "ok" | "?" | "
 /** Alert che non dipendono da Amazon (R2–R4): si aggiungono a qualsiasi esito del giorno. */
 export type AlertExtra = { cat: "ORE" | "ACC"; nota: string };
 export const SOGLIA_ORE_GIORNO = 10; // R2
+/** Un MOG in rotta con almeno queste ore (e meno di 4) ha fatto il suo turno corto: nessuna richiesta. */
+export const ORE_TURNO_CORTO_MOG = 3;
 
 /** Una riga driver × giorno (foglio Dettaglio). */
 export type RisultatoGiorno = {
@@ -617,6 +619,10 @@ function applicaRegoleNuove(x: {
       // same day: giro corto con poche ore e la rotta su Amazon, scritto nella riga RIPOSO o nel commento della cella (chiarito dagli OS il 25/11/2026)
       r.categoria = "";
       r.nota = `Same day${noteCella}: ${g(r.ore)} h con ${r.pacchi} pacchi, nessun alert`;
+    } else if (r.esitoBase === "ALERT -1" && r.categoriaBase.startsWith("D3.") && r.ore >= ORE_TURNO_CORTO_MOG && /\bmog\b/i.test(r.contratto)) {
+      // i somministrati MOG fanno turni corti (3–3,5 h con pochi pacchi): è il loro turno, non ore mancanti (deciso il 01/12/2026)
+      r.categoria = "";
+      r.nota = `Turno corto MOG: ${g(r.ore)} h con ${r.pacchi} pacchi, nessun alert`;
     } else if (r.esitoBase === "ALERT -1") {
       r.categoria = "-1";
       r.nota = r.notaBase;

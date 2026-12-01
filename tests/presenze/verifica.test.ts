@@ -328,6 +328,20 @@ describe("in rotta su Amazon con poche ore nel tracking", () => {
   });
 });
 
+describe("stesse ore senza rotta per più persone", () => {
+  it("da tre persone in su diventano una richiesta sola, con i nomi", async () => {
+    const { richiesteDaAmazon } = await import("@/domain/presenze/verifica");
+    const g = (driver: string, data: string, ore: number, tipo = "SIC") => ({ data, driver, driverId: driver, tipo, ore, pacchi: null, categoria: "H", nota: "", extra: [] });
+    const e = { station: "DER2", dettaglio: [g("Rossi Mario", "2026-11-12", 2), g("Verdi Anna", "2026-11-12", 2, "STD"), g("Bianchi Luca", "2026-11-12", 2), g("Neri Ugo", "2026-11-12", 4), g("Gialli Eva", "2026-11-09", 2), g("Blu Ada", "2026-11-09", 2)], nonInTracking: [], anomalie: [] };
+    const r = richiesteDaAmazon(e as never, "2026-11");
+    expect(r).toHaveLength(4); // una di gruppo, più Neri (ore diverse) e le due del 9/11 (solo due persone)
+    const gruppo = r.find((x) => x.driver === "3 persone")!;
+    expect(gruppo).toMatchObject({ tipo: "H", pop: "SIC+STD", rif: "2026-11-12", chiave: "2026-11|DER2|GRUPPO|2|H|2026-11-12" });
+    expect(gruppo.breve).toBe("2 h a tracking senza rotta per 3 persone: riunione o formazione? (Bianchi Luca, Rossi Mario, Verdi Anna)");
+    expect(r.filter((x) => x.driver !== "3 persone").map((x) => x.driver).sort()).toEqual(["Blu Ada", "Gialli Eva", "Neri Ugo"]);
+  });
+});
+
 describe("di chi è un ID: lo dice Amazon", () => {
   it("stessa persona anche con nome e cognome invertiti o un secondo nome; righe in breve", async () => {
     const { stessaPersona, righeInBreve } = await import("@/domain/presenze/controlloSettimanale");

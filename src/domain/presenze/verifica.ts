@@ -392,12 +392,29 @@ const CHIEDI: Record<"+1" | "-1" | "H" | "A", string> = {
 };
 
 /** Le anomalie del controllo tracking vs Amazon (+1, −1, H, A, ORE, ACC) come richieste, una per driver e giorno. */
+/** Da quante persone in su le stesse ore senza rotta, lo stesso giorno, diventano una richiesta sola (riunione, formazione). */
+export const MIN_GRUPPO = 3;
+
 export function richiesteDaAmazon(e: EsitoSettimanale, mese: string): Richiesta[] {
   const out: Richiesta[] = [];
+  // Attività di gruppo: più persone della station con le stesse ore senza rotta nello stesso giorno fanno una domanda sola,
+  // che si chiude con un clic, invece di dieci righe uguali (deciso il 01/12/2026).
+  const gruppi = new Map<string, typeof e.dettaglio>();
+  for (const r of e.dettaglio) if (alertDelGiorno(r).includes("H")) { const k = `${r.data}|${r.ore}`; gruppi.set(k, [...(gruppi.get(k) ?? []), r]); }
+  const inGruppo = new Set<typeof e.dettaglio[number]>();
+  for (const [, rs] of [...gruppi.entries()].sort()) {
+    if (rs.length < MIN_GRUPPO) continue;
+    for (const r of rs) inGruppo.add(r);
+    const r0 = rs[0], pop = [...new Set(rs.map((r) => r.tipo))].sort().join("+"), nomi = rs.map((r) => r.driver).sort((a, b) => a.localeCompare(b)).join(", ");
+    out.push({ chiave: `${mese}|${e.station}|GRUPPO|${r0.ore}|H|${r0.data}`, mese, station: e.station, pop, driver: `${rs.length} persone`, tipo: "H", rif: r0.data, periodo: ddmm(r0.data),
+      testo: `il ${ddmm(r0.data)} ${rs.length} persone hanno ${it(r0.ore)} h nel tracking senza essere su Amazon: riunione o formazione? Sono ${nomi}.`,
+      breve: `${it(r0.ore)} h a tracking senza rotta per ${rs.length} persone: riunione o formazione? (${nomi})` });
+  }
   for (const r of e.dettaglio) {
     const chi = r.driverId.startsWith("NOID|") ? normName(r.driver) : r.driverId;
     for (const cat of alertDelGiorno(r)) {
       const tipo = cat as TipoRichiesta;
+      if (tipo === "H" && inGruppo.has(r)) continue;
       // L'Accordo di domenica dei somministrati non diventa una richiesta per gli OS: lo guarda Alessandro (deciso il 24/11/2026).
       if (tipo === "ACC") continue;
       const nota = tipo === "ORE" ? r.extra.find((x) => x.cat === tipo)?.nota ?? "" : r.nota;
