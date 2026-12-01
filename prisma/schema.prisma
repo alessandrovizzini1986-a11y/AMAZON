@@ -649,6 +649,22 @@ model TelepassDispositivo {
   @@index([station])
 }
 
+// Ultimo scarico "Area C" dal portale Telepass (targa per dispositivo e se l'Area C è attiva).
+// Le righe si sostituiscono tutte a ogni caricamento: è una fotografia, non uno storico.
+model TelepassAreaC {
+  dispositivo      String   @id
+  targa            String
+  attiva           Boolean
+  statoDispositivo String   @default("")
+  centroCosto      String   @default("")
+  modello          String   @default("")
+  nomeFile         String
+  caricatoDa       String
+  caricatoIl       DateTime @default(now())
+
+  @@index([targa])
+}
+
 // Censimento fuel card Q8 (foglio Carte Q8 Flotte). Nome diverso da FuelCard,
 // che esiste già (carte legate ai veicoli per le FuelTransaction).
 model CartaCarburante {

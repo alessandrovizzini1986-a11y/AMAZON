@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/carburante-telepass", label: "Stato del mese", exact: true },
   { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass" },
+  { href: "/carburante-telepass/area-c", label: "Area C" },
   { href: "/carburante-telepass/telepass", label: "Telepass" },
   { href: "/carburante-telepass/q8", label: "Carburante Q8" },
   { href: "/carburante-telepass/storico", label: "File già elaborati" },
