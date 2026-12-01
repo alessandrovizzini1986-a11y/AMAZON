@@ -376,11 +376,14 @@ export function verificaOre(persone: Persona[], coperti: Map<string, Set<string>
 /** gli stessi punti in poche parole, per la tabellina */
 const IN_BREVE = {
   "+1": () => "Trasferta senza rotta Amazon: cosa ha fatto?",
-  "-1": (ore: number, pacchi: number | null) => `In rotta su Amazon${pacchi ? ` (${pacchi} pacchi)` : ""}, 0 ore a tracking: manca la giornata?`,
+  // se nel tracking qualche ora c'è (turno corto), non si può scrivere "0 ore": si chiede se sono complete
+  "-1": (ore: number, pacchi: number | null) => `In rotta su Amazon${pacchi ? ` (${pacchi} pacchi)` : ""}, ${ore > 0 ? `solo ${it(ore)} h a tracking: le ore sono complete?` : "0 ore a tracking: manca la giornata?"}`,
   H: (ore: number) => `${it(ore)} h a tracking, non è su Amazon: cosa ha fatto?`,
   A: (ore: number, pacchi: number | null) => `In rotta su Amazon${pacchi ? ` (${pacchi} pacchi)` : ""}, non è nei tracking: prestito, nuovo assunto o errore?`,
 };
 
+/** Amazon lo vede in rotta e nel tracking ci sono meno di 4 ore: non manca la giornata, si chiede se le ore sono tutte */
+const POCHE_ORE = "Amazon lo vede in rotta ma nel tracking ha poche ore: sono complete?";
 const CHIEDI: Record<"+1" | "-1" | "H" | "A", string> = {
   "+1": "ha la trasferta ma Amazon non lo vede in rotta: cosa ha fatto?",
   "-1": "Amazon lo vede in rotta ma nel tracking ha 0 ore: manca la giornata",
@@ -398,7 +401,7 @@ export function richiesteDaAmazon(e: EsitoSettimanale, mese: string): Richiesta[
       // L'Accordo di domenica dei somministrati non diventa una richiesta per gli OS: lo guarda Alessandro (deciso il 24/11/2026).
       if (tipo === "ACC") continue;
       const nota = tipo === "ORE" ? r.extra.find((x) => x.cat === tipo)?.nota ?? "" : r.nota;
-      const base = tipo === "+1" || tipo === "-1" || tipo === "H" ? CHIEDI[tipo] : "";
+      const base = tipo === "-1" && r.ore > 0 ? POCHE_ORE : tipo === "+1" || tipo === "-1" || tipo === "H" ? CHIEDI[tipo] : "";
       out.push({ chiave: `${mese}|${e.station}|${r.tipo}|${chi}|${tipo}|${r.data}`, mese, station: e.station, pop: r.tipo, driver: r.driver, tipo, rif: r.data, periodo: ddmm(r.data),
         // +1, −1, H: frase diretta con i numeri tra parentesi; ORE: la nota del controllo (ore del giorno o valore anomalo)
         testo: base ? `il ${ddmm(r.data)} ${base} (tracking ${it(r.ore)} h${r.pacchi !== null && r.pacchi !== undefined ? `, Amazon ${r.pacchi} pacchi` : ""}).` : `il ${ddmm(r.data)}: ${nota}`,

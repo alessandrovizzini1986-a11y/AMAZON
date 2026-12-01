@@ -316,6 +316,18 @@ describe("ID di un altro driver nel blocco", () => {
   });
 });
 
+describe("in rotta su Amazon con poche ore nel tracking", () => {
+  it("non scrive \"0 ore\" se le ore ci sono: chiede se sono complete", async () => {
+    const { richiesteDaAmazon } = await import("@/domain/presenze/verifica");
+    const giorno = (data: string, ore: number, pacchi: number) => ({ data, driver: "Rossi Mario", driverId: "AAA", tipo: "STD", ore, pacchi, categoria: "-1", nota: "", extra: [] });
+    const e = { station: "DVN1", dettaglio: [giorno("2026-11-23", 3.5, 18), giorno("2026-11-30", 0, 21)], nonInTracking: [], anomalie: [] };
+    const r = richiesteDaAmazon(e as never, "2026-11").filter((x) => x.tipo === "-1");
+    expect(r.map((x) => x.breve)).toEqual(["In rotta su Amazon (18 pacchi), solo 3,5 h a tracking: le ore sono complete?", "In rotta su Amazon (21 pacchi), 0 ore a tracking: manca la giornata?"]);
+    expect(r[0].testo).toBe("il 23/11 Amazon lo vede in rotta ma nel tracking ha poche ore: sono complete? (tracking 3,5 h, Amazon 18 pacchi).");
+    expect(r[1].testo).toContain("nel tracking ha 0 ore");
+  });
+});
+
 describe("di chi è un ID: lo dice Amazon", () => {
   it("stessa persona anche con nome e cognome invertiti o un secondo nome; righe in breve", async () => {
     const { stessaPersona, righeInBreve } = await import("@/domain/presenze/controlloSettimanale");

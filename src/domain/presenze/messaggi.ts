@@ -110,6 +110,8 @@ export function breveDaTesto(testo: string): string {
     if (m) return `${m[1]}: «${m[2]}» senza ore: inserire le ore nella riga ${m[3]}`;
     m = /^il (\d\d\/\d\d) ha la trasferta ma Amazon non lo vede in rotta/i.exec(x);
     if (m) return `${m[1]}: Trasferta senza rotta Amazon: cosa ha fatto?`;
+    m = /^il (\d\d\/\d\d) Amazon lo vede in rotta ma nel tracking ha poche ore.*?\(tracking ([\d,.]+ h)(?:, Amazon (\d+) pacchi)?/i.exec(x);
+    if (m) return `${m[1]}: In rotta su Amazon${m[3] ? ` (${m[3]} pacchi)` : ""}, solo ${m[2]} a tracking: le ore sono complete?`;
     m = /^il (\d\d\/\d\d) Amazon lo vede in rotta ma nel tracking ha 0 ore.*?(?:Amazon (\d+) pacchi)?\)?$/i.exec(x);
     if (m) return `${m[1]}: In rotta su Amazon${m[2] ? ` (${m[2]} pacchi)` : ""}, 0 ore a tracking: manca la giornata?`;
     m = /^il (\d\d\/\d\d) ha ore nel tracking ma non è su Amazon.*?\(tracking ([\d,.]+ h)/i.exec(x);
