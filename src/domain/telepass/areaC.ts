@@ -94,13 +94,17 @@ export function controllaAreaC(righe: RigaAreaC[], mezzi: MezzoAreaC[], stationD
 
 export const TITOLI: Record<TipoVoce, { titolo: string; fare: string }> = {
   RESTITUITO_ATTIVA: { titolo: "Mezzi restituiti con l'Area C ancora attiva", fare: "Sul portale Telepass togli la targa dall'Area C: il posto che si libera sul dispositivo serve per un mezzo che ne è senza. È normale che il dispositivo sia di un'altra station: la targa si attiva dove c'è posto." },
-  FLOTTA_SPENTA: { titolo: "Mezzi che entrano a Milano con l'Area C spenta", fare: "La targa è su un dispositivo ma l'Area C non è attiva: attivala, senza l'ingresso diventa una multa. I mezzi delle altre station non compaiono: non entrano in Area C." },
-  SENZA_DISPOSITIVO: { titolo: "Mezzi che entrano a Milano con la targa non registrata su nessun Telepass", fare: "Nel file di Telepass questa targa non c'è, quindi il mezzo non ha l'Area C: attivala su uno che ha posto, anche di un'altra station (per esempio al posto di un mezzo restituito)." },
+  FLOTTA_SPENTA: { titolo: "Mezzi in flotta con l'Area C spenta", fare: "La targa è su un dispositivo ma l'Area C non è attiva: attivala, senza l'ingresso diventa una multa. I mezzi delle altre station non compaiono: non entrano in Area C." },
+  SENZA_DISPOSITIVO: { titolo: "Mezzi in flotta con la targa non registrata su nessun Telepass", fare: "Nel file di Telepass questa targa non c'è, quindi il mezzo non ha l'Area C: attivala su uno che ha posto, anche di un'altra station (per esempio al posto di un mezzo restituito)." },
   SCONOSCIUTA_ATTIVA: { titolo: "Area C attiva su targhe che il sito non conosce", fare: "Capire di chi sono: auto della sede, un mezzo mai inserito nel sito o una targa scritta male." },
 };
 
+/** Il titolo dice di quali station si parla: i controlli sui mezzi in flotta guardano solo quelle che entrano in Area C. */
+export const titoloVoce = (t: TipoVoce, stationAreaC: string[]) =>
+  stationAreaC.length && (t === "FLOTTA_SPENTA" || t === "SENZA_DISPOSITIVO") ? TITOLI[t].titolo.replace("in flotta", `di ${stationAreaC.join(", ")}`) : TITOLI[t].titolo;
+
 export function csvAreaC(c: ControlloAreaC): string {
   const r = [["Cosa fare", "Targa", "Targa simile", "Dispositivo", "Station del dispositivo", "Stato del mezzo", "Station del mezzo", "Noleggiatore", "Fine contratto", "Centro di costo", "Modello"]];
-  for (const v of c.voci) r.push([TITOLI[v.tipo].titolo, v.targa, v.simile ?? "", v.dispositivo ?? "", v.stationDispositivo ?? "", v.statoMezzo ?? "non nel sito", v.stationMezzo ?? "", v.noleggiatore ?? "", v.fineContratto ?? "", v.centroCosto, v.modello]);
+  for (const v of c.voci) r.push([titoloVoce(v.tipo, c.stationAreaC), v.targa, v.simile ?? "", v.dispositivo ?? "", v.stationDispositivo ?? "", v.statoMezzo ?? "non nel sito", v.stationMezzo ?? "", v.noleggiatore ?? "", v.fineContratto ?? "", v.centroCosto, v.modello]);
   return "﻿" + r.map((x) => x.map((y) => (/[;"\n]/.test(y) ? `"${y.replace(/"/g, '""')}"` : y)).join(";")).join("\r\n");
 }
