@@ -288,10 +288,13 @@ Se ne manca una, Amazon respinge e chiede di integrare.
 
 **Regola da ricordare:** prima di caricare, confronta con il fac-simile e controlla azienda e periodo.`,
       facSimile: [
-        { file: "01_DM10 virtuale_fac-simile.pdf", titolo: "DM10 virtuale", guarda: "il titolo «Attestazione della denuncia contributiva», il periodo, e in alto la riga con Data di Presentazione e Numero di Pratica." },
-        { file: "02_UNIEMENS_fac-simile.pdf", titolo: "UNIEMENS", guarda: "codice fiscale e ragione sociale dell'azienda, «Trasmissione n.», il periodo e il numero di denunce individuali." },
-        { file: "05_Cassetto Previdenziale INPS_fac-simile.pdf", titolo: "Cassetto Previdenziale INPS", guarda: "la prima pagina elenca le sei estrazioni richieste; le pagine dopo mostrano da dove si scarica ognuna." },
-        { file: "11_LUL_Riepilogo LUL_fac-simile.pdf", titolo: "LUL e Riepilogo LUL", guarda: "la prima pagina è un cedolino, la seconda è il riepilogo: una tabella di voci con, a destra, il numero di dipendenti." },
+        { file: "01_DM10 virtuale_fac-simile.pdf", titolo: "DM10 virtuale", guarda: "il titolo «Attestazione della denuncia contributiva», il periodo, e in alto la riga con Data di Presentazione e Numero di Pratica.", nostro: [
+          { file: "nostro_DM10_definitivo.pdf", nota: "DM10 di Adecco di settembre 2026: accanto alla data di presentazione c'è il Numero di Pratica. Questo è quello buono." },
+          { file: "nostro_DM10_provvisorio.pdf", nota: "DM10 di Adecco di ottobre 2026, come è arrivato la prima volta: al posto del numero c'è scritto «Da Generare». Così Amazon lo respinge: va chiesta la versione definitiva." },
+        ] },
+        { file: "02_UNIEMENS_fac-simile.pdf", titolo: "UNIEMENS", guarda: "codice fiscale e ragione sociale dell'azienda, «Trasmissione n.», il periodo e il numero di denunce individuali.", nostro: [{ file: "nostro_UNIEMENS.pdf", nota: "Ricevuta di Adecco, periodo 2026-09. La forma è diversa dal fac-simile (è più recente), ma i dati da controllare sono gli stessi: ragione sociale, codice fiscale, periodo. La riga coperta in nero è il codice fiscale di chi ha trasmesso: l'abbiamo tolto solo qui nel corso." }] },
+        { file: "05_Cassetto Previdenziale INPS_fac-simile.pdf", titolo: "Cassetto Previdenziale INPS", guarda: "la prima pagina elenca le sei estrazioni richieste; le pagine dopo mostrano da dove si scarica ognuna.", nostro: [{ file: "nostro_Cassetto_Previdenziale.pdf", nota: "Cassetto di Adecco di ottobre 2026: 22 pagine. Scorrilo e cerca i titoli delle estrazioni (Dati Sintetici, Lista DM10, Lista F24…): devono esserci tutte." }] },
+        { file: "11_LUL_Riepilogo LUL_fac-simile.pdf", titolo: "LUL e Riepilogo LUL", guarda: "la prima pagina è un cedolino, la seconda è il riepilogo: una tabella di voci con, a destra, il numero di dipendenti.", nostro: [{ file: "nostro_Riepilogo_LUL.pdf", nota: "Il «cedolone» di Professional Solutions di ottobre 2026: è il riepilogo generale, con i totali di tutti i dipendenti e nessun nome. I cedolini dei singoli lavoratori qui non li mostriamo." }] },
         { file: "04_DURC_fac-simile.pdf", titolo: "D.U.R.C. online", guarda: "la frase «risulta regolare» e la data di scadenza della validità." },
         { file: "15_Elenco del Personale_istruzioni.pdf", titolo: "Elenco del Personale: le istruzioni", guarda: "le regole numerate: un solo file .xlsx, modello non modificabile, campi obbligatori e formato delle date." },
       ],
@@ -304,6 +307,10 @@ Se ne manca una, Amazon respinge e chiede di integrare.
         g("d", conFac("11_LUL_Riepilogo LUL_fac-simile.pdf", "Guarda il fac-simile del LUL di Professional Solutions. Cosa c'è nella seconda pagina?", ["Un altro cedolino", "Il riepilogo: le voci del mese con il numero di dipendenti", "L'F24"], 1, "Il folder vuole i cedolini e anche il riepilogo (il «cedolone»): la tabella delle voci con i totali.")),
         g("e", conFac("15_Elenco del Personale_istruzioni.pdf", "Leggi le istruzioni dell'Elenco del Personale. Puoi aggiungere una colonna al modello?", ["Sì, in fondo", "No: ogni modifica al modello blocca l'invio", "Sì, se la colori"], 1, "Le istruzioni lo dicono al punto 3: nessuna colonna aggiunta, spostata o rinominata."),
           conFac("15_Elenco del Personale_istruzioni.pdf", "Leggi le istruzioni dell'Elenco del Personale. Come si scrive il periodo di riferimento di novembre 2026?", ["11/2026", "2026-11", "novembre 2026"], 1, "Il formato è aaaa-mm: 2026-11.")),
+        g("g", conFac("nostro_DM10_provvisorio.pdf", "Questo è un DM10 nostro, arrivato da Adecco. Guarda la riga in alto con il Numero di Pratica: lo carichi?", ["Sì, è il DM10 del mese", "No: c'è scritto «Da Generare», serve la versione definitiva", "Sì, ma nel folder UNIEMENS"], 1, "«Da Generare» vuol dire che la pratica non ha ancora il numero: Amazon lo respinge."),
+          conFac("nostro_DM10_definitivo.pdf", "Questo è un DM10 nostro, arrivato da Adecco. Guarda la riga in alto con il Numero di Pratica: lo carichi?", ["Sì: il Numero di Pratica c'è", "No, manca il numero", "No, è un UNIEMENS"], 0, "Accanto alla data di presentazione c'è il Numero di Pratica: è la versione definitiva.")),
+        g("h", conFac("nostro_UNIEMENS.pdf", "Questa è una ricevuta UNIEMENS nostra. In quale folder va?", ["Professional Solutions, settembre", "Adecco, settembre", "Adecco, ottobre"], 1, "Ragione sociale Adecco Italia e periodo 2026-09: folder UNIEMENS di Adecco, settembre."),
+          conFac("nostro_UNIEMENS.pdf", "Questa è una ricevuta UNIEMENS nostra. Di quale azienda è?", ["Professional Solutions", "Adecco Italia", "Amazon"], 1, "Lo dicono la ragione sociale e il codice fiscale scritti in alto.")),
         g("f", conFac("04_DURC_fac-simile.pdf", "Guarda il fac-simile del D.U.R.C. Quale data ti dice quando serve quello nuovo?", ["La data della richiesta", "La scadenza di validità", "La data di stampa"], 1, "Il DURC vale 120 giorni: prima della scadenza va caricato quello nuovo.")),
       ],
       approfondisci: [REGISTRO],
@@ -402,7 +409,8 @@ La versione senza numero è provvisoria e viene respinta.
 
 **Regola da ricordare:** azienda giusta, periodo giusto, tutti i pezzi. Tre controlli prima di ogni caricamento.`,
       facSimile: [
-        { file: "06_INAIL autoliquidazione_fac-simile.pdf", titolo: "INAIL", guarda: "l'intestazione: ragione sociale e codice fiscale devono essere dell'azienda del folder. È il controllo che ha fatto respingere il nostro." },
+        { file: "03_F24 INPS IRPEF_fac-simile.pdf", titolo: "F24 INPS IRPEF", guarda: "il fac-simile spiega come scaricare la quietanza dal Cassetto Fiscale; nella quietanza conta il periodo di riferimento dei contributi.", nostro: [{ file: "nostro_F24_INPS.pdf", nota: "Quietanza di Professional Solutions: versata il 16/11/2026, ma le righe INPS DM10 dicono 10 2026. Va nel folder di ottobre." }] },
+        { file: "06_INAIL autoliquidazione_fac-simile.pdf", titolo: "INAIL", guarda: "l'intestazione: ragione sociale e codice fiscale devono essere dell'azienda del folder. È il controllo che ha fatto respingere il nostro.", nostro: [{ file: "nostro_INAIL.pdf", nota: "Quello di Adecco del secondo trimestre 2026, come l'abbiamo ricaricato dopo il rifiuto: prima pagina la denuncia con il premio, seconda pagina l'Anagrafica Aziende intestata ad Adecco." }] },
         { file: "16_Attestazioni pagamento retribuzioni_fac-simile.pdf", titolo: "Attestazioni di pagamento delle retribuzioni", guarda: "la distinta dei bonifici con, per ogni riga, lo stato e la data di esecuzione." },
       ],
       esercizi: [
@@ -414,6 +422,7 @@ La versione senza numero è provvisoria e viene respinta.
         g("d", scelta("La quietanza F24 dei contributi di settembre: quando risulta pagata?", ["Il 16 settembre", "Il 16 ottobre", "Il 30 novembre"], 1, "I contributi di un mese si versano il 16 del mese dopo: va nel folder di settembre anche se pagata a ottobre."),
           scelta("Su una quietanza F24, cosa ti dice in che folder va?", ["La data di pagamento", "Il periodo di riferimento dei contributi", "L'importo"], 1, "Conta il mese a cui i contributi si riferiscono, non il giorno in cui sono stati pagati.")),
         g("e", scelta("Amazon fa una richiesta che non avevi mai visto. Dove la scrivi perché non si ripeta?", ["Da nessuna parte", "Nel registro, sulla riga respinta, con il motivo", "In un foglio sul mio PC"], 1, "Il motivo scritto sulla riga resta per chi caricherà quel folder il mese dopo.")),
+        g("g", conFac("nostro_F24_INPS.pdf", "Questa è una quietanza F24 nostra. Guarda le righe INPS con scritto DM10: di che mese sono i contributi?", ["Novembre 2026, la data del versamento", "Ottobre 2026, il periodo di riferimento", "Settembre 2026"], 1, "Le righe INPS DM10 riportano 10 2026: è la quietanza di ottobre, anche se pagata il 16 novembre.")),
         g("f", conFac("16_Attestazioni pagamento retribuzioni_fac-simile.pdf", "Guarda il fac-simile delle Attestazioni di pagamento. Cosa deve risultare per ogni stipendio?", ["Solo l'importo", "Lo stato del bonifico e la data di esecuzione", "Il codice fiscale del lavoratore"], 1, "È la prova che gli stipendi sono stati pagati davvero: serve lo stato e la data di esecuzione.")),
       ],
       approfondisci: [REGISTRO],

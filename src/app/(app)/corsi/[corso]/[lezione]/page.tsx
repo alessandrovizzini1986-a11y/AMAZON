@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
+import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { renderMarkdown } from "@/lib/vademecum";
 import { corso } from "@/content/corsi";
@@ -30,6 +31,9 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
   // lezione da superare: la variante degli esercizi segue i tentativi salvati; ripasso: quella chiesta dalla pagina
   const tentativi = mio.get(chiaveLezione(c.id, l.slug))?.tentativi ?? 0;
   const variante = stato === "aperta" ? tentativi : Math.max(0, Number(q.v) || 0);
+  // i documenti di esempio si mostrano solo se sono davvero nel database
+  const mostraFac = !!l.facSimile && can(user, "compliance.view");
+  const presenti = new Set(mostraFac ? (await db.complianceFacSimile.findMany({ select: { file: true } }).catch(() => [])).map((f) => f.file) : []);
   const dopo = c.lezioni[i + 1], prima = c.lezioni[i - 1];
 
   return (
@@ -47,13 +51,25 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
           {l.figure.map((f, k) => <div key={k} className="flex flex-col gap-1"><TrackingFinto t={f.tracking} /><p className="text-sm">{f.didascalia}</p></div>)}
         </section>
       )}
-      {l.facSimile && can(user, "compliance.view") && (
+      {l.facSimile && mostraFac && (
         <section className="card flex flex-col gap-6 p-4 md:p-6" aria-label="I fac-simile del portale">
           <div>
             <h2 className="text-[19px] font-semibold">I fac-simile del portale</h2>
-            <p className="text-sm text-ink-muted">Sono gli esempi che il Compliance Tool mette accanto a ogni folder: mostrano com&apos;è fatto il documento che Amazon si aspetta. I dati dentro sono di esempio.</p>
+            <p className="text-sm text-ink-muted">Il <b>fac-simile</b> è l&apos;esempio che il Compliance Tool mette accanto a ogni folder, con dati inventati. Dove c&apos;è, sotto trovi anche <b>un documento nostro</b>, caricato davvero sul portale: è così che arriva a te.</p>
           </div>
-          {l.facSimile.map((f) => <div key={f.file} className="flex flex-col gap-2"><h3 className="font-semibold">{f.titolo}</h3><p className="text-sm"><b>Cosa guardare:</b> {f.guarda}</p><FacSimile file={f.file} titolo={f.titolo} /></div>)}
+          {l.facSimile.map((f) => (
+            <div key={f.file} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
+              <h3 className="font-semibold">{f.titolo}</h3>
+              <p className="text-sm"><b>Cosa guardare:</b> {f.guarda}</p>
+              <FacSimile file={f.file} titolo={`${f.titolo}, fac-simile del portale`} />
+              {(f.nostro ?? []).filter((n) => presenti.has(n.file)).map((n) => (
+                <div key={n.file} className="mt-2 flex flex-col gap-2 rounded-control bg-brand-light p-3">
+                  <p className="text-sm"><b className="text-brand">Il nostro, caricato davvero.</b> {n.nota}</p>
+                  <FacSimile file={n.file} titolo={`${f.titolo}, documento nostro`} />
+                </div>
+              ))}
+            </div>
+          ))}
         </section>
       )}
       {l.approfondisci && (
