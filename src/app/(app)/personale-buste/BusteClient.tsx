@@ -1,14 +1,15 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { addebitiPerPersona, NOME_ADDEBITO, type Addebito, type TipoAddebito, CATEGORIE, COEFF_COSTO_AZIENDA, COEFF_SENZA_RATEI_FERIE, COEFF_FONTE, type RateoFerie, costo, piuStraordinari, SOGLIA_FERIE, type Gruppo, type OrePersona, type RateiPersona, type TotaleMese, type VoceMese } from "@/domain/personale/buste";
+import { addebitiPerPersona, type FineAnno, NOME_ADDEBITO, type Addebito, type TipoAddebito, CATEGORIE, COEFF_COSTO_AZIENDA, COEFF_SENZA_RATEI_FERIE, COEFF_FONTE, type RateoFerie, costo, piuStraordinari, SOGLIA_FERIE, type Gruppo, type OrePersona, type RateiPersona, type TotaleMese, type VoceMese } from "@/domain/personale/buste";
+import { FerieFineAnno } from "./FerieFineAnno";
 
 type OreStation = { mese: string; station: string; gruppo: Gruppo; persone: number; oreLav: number; oreStr: number; oreMagg: number; conStr: number };
 type FerieStation = { mese: string; station: string; gruppo: Gruppo; unita: "GG" | "ORE"; persone: number; ferie: number; rol: number; exfest: number; oltre: number; negativi: number };
 export type DatiBuste = {
   totali: TotaleMese[]; voci: VoceMese[]; oreStation: OreStation[];
   oreStr: Pick<OrePersona, "mese" | "station" | "gruppo" | "codice" | "nome" | "oreLav" | "oreStr">[];
-  ferieStation: FerieStation[]; addebiti: Addebito[]; ferieUltime: RateiPersona[]; rateiFerie: RateoFerie[]; stime: Record<string, { mese: string; ferie: number | null; rol: number | null; exfest: number | null }>; rotte: { mese: string; station: string; gruppo: Gruppo; rotte: number }[];
+  ferieStation: FerieStation[]; addebiti: Addebito[]; ferieUltime: RateiPersona[]; fineAnno: Record<string, FineAnno>; rateiFerie: RateoFerie[]; stime: Record<string, { mese: string; ferie: number | null; rol: number | null; exfest: number | null }>; rotte: { mese: string; station: string; gruppo: Gruppo; rotte: number }[];
 };
 type Scheda = "COSTO" | "VOCI" | "ORE" | "FERIE" | "MULTE";
 type Misura = "STIMATO" | "LORDO" | "TESTA" | "ROTTA" | "TESTE";
@@ -185,6 +186,7 @@ export function BusteClient({ dati, gls }: { dati: DatiBuste; gls: boolean }) {
               <Tessera titolo="ROL residui" valore={`${n0(tot("rolSaldo"))} h`} />
               <Tessera titolo="Ex festività residue" valore={`${n0(tot("exfestSaldo"))} h`} />
             </div>
+            <FerieFineAnno persone={ult} fineAnno={dati.fineAnno} stations={stations.filter((s) => station === "TUTTE" || s === station)} unita={u} />
             <Riquadro titolo="Ferie residue per station" sotto={`Saldo a fine busta: residuo dell'anno prima + maturato − goduto. Ferie in ${u === "GG" ? "giorni" : "ore"}, ROL ed ex festività in ore, come in busta.${g === "STD" ? " Per gli STD l'agenzia paga ogni mese 13ª, 14ª, ROL ed ex festività: le ferie non godute le fattura a fine missione." : ""}`}>
               <Tab>
                 <thead><tr><th className={th}>Station</th>{mesiF.map((m) => <th key={m} className={thn}>{mb(m)}</th>)}<th className={thn}>Persone</th><th className={thn}>Media</th><th className={thn}>Oltre soglia</th><th className={thn}>Saldo negativo</th></tr></thead>
