@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { csvAreaC, leggiAreaC, TITOLI, type ControlloAreaC, type TipoVoce } from "@/domain/telepass/areaC";
+import { csvAreaC, leggiAreaC, TITOLI, titoloVoce, type ControlloAreaC, type TipoVoce } from "@/domain/telepass/areaC";
 import { Dropzone } from "@/components/Dropzone";
 import { caricaAreaC } from "./actions";
 
@@ -60,13 +60,13 @@ export function AreaCClient({ canEdit, controllo, ultimo }: { canEdit: boolean; 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="card p-3"><div className="text-xs text-ink-muted">In flotta con Area C attiva</div><div className="text-2xl font-semibold text-green-700">{controllo.inFlottaAttive}</div><div className="text-xs text-ink-muted">a posto</div></div>
             {TIPI.map((t) => { const n = controllo.voci.filter((v) => v.tipo === t).length; return (
-              <a key={t} href={`#${t}`} className="card p-3 hover:border-brand"><div className="text-xs text-ink-muted">{TITOLI[t].titolo}</div><div className={`text-2xl font-semibold ${n ? COLORE[t] : "text-green-700"}`}>{n}</div></a>
+              <a key={t} href={`#${t}`} className="card p-3 hover:border-brand"><div className="text-xs text-ink-muted">{titoloVoce(t, controllo.stationAreaC)}</div><div className={`text-2xl font-semibold ${n ? COLORE[t] : "text-green-700"}`}>{n}</div></a>
             ); })}
           </div>
           <div><button type="button" className="btn-secondary text-sm" onClick={scarica} disabled={!controllo.voci.length}>Scarica l&apos;elenco (CSV)</button></div>
           {TIPI.map((t) => { const voci = controllo.voci.filter((v) => v.tipo === t); if (!voci.length) return null; return (
             <section key={t} id={t} className="card overflow-x-auto p-3">
-              <h2 className="font-semibold">{TITOLI[t].titolo} <span className="font-normal text-ink-muted">({voci.length})</span></h2>
+              <h2 className="font-semibold">{titoloVoce(t, controllo.stationAreaC)} <span className="font-normal text-ink-muted">({voci.length})</span></h2>
               <p className="mb-2 text-sm text-ink-muted">{TITOLI[t].fare}</p>
               <table className="table-base text-sm">
                 <thead><tr><th>Targa</th>{t !== "SENZA_DISPOSITIVO" && <><th>Dispositivo</th><th>Station del dispositivo</th></>}{t !== "SCONOSCIUTA_ATTIVA" && <><th>Station del mezzo</th><th>Noleggiatore</th></>}{t === "RESTITUITO_ATTIVA" && <th>Fine contratto</th>}{t === "SCONOSCIUTA_ATTIVA" && <><th>Centro di costo</th><th>Modello</th></>}<th>Nota</th></tr></thead>

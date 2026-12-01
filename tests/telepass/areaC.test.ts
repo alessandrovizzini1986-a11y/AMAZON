@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { controllaAreaC, csvAreaC, isAreaC, leggiAreaC, type MezzoAreaC } from "@/domain/telepass/areaC";
+import { controllaAreaC, csvAreaC, titoloVoce, isAreaC, leggiAreaC, type MezzoAreaC } from "@/domain/telepass/areaC";
 
 const H = "Targa;Area C;Stato dispositivo;Dispositivo;Centro di costo;Modello;Evidenza";
 const riga = (t: string, a: boolean, d: string, cdc = "5569") => `"${t}";"${a ? "ATTIVA" : "NON ATTIVA"}";"Attivo";"${d}";"${cdc}";"FIAT DUCATO";"x"`;
@@ -34,6 +34,9 @@ describe("Area C", () => {
     // errore di battitura segnalato dalle due parti
     expect(c.voci.find((v) => v.targa === "GV384ZV")?.simile).toBe("GV384ZF");
     expect(c.voci.find((v) => v.targa === "GV384ZF")?.simile).toBe("GV384ZV");
+    expect(titoloVoce("SENZA_DISPOSITIVO", c.stationAreaC)).toBe("Mezzi di DLO4 con la targa non registrata su nessun Telepass");
+    expect(titoloVoce("FLOTTA_SPENTA", [])).toBe("Mezzi in flotta con l'Area C spenta");
+    expect(titoloVoce("RESTITUITO_ATTIVA", ["DLO4"])).toBe("Mezzi restituiti con l'Area C ancora attiva");
     expect(csvAreaC(c).split("\r\n")).toHaveLength(5);
   });
 });
