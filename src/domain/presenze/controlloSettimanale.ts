@@ -22,6 +22,7 @@ import {
   SOGLIA_ORE,
   SOGLIA_PACCHI,
   type Station,
+  type StationCsv,
   CODICI_SAME,
 } from "./regole";
 import { cellNote, findTrackingSheet, headerCol, isFormula, trackingBlocks, type TrackingSheet } from "./tracking";
@@ -513,7 +514,9 @@ const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Ore lavorate per driver e giorno in un tracking qualsiasi (per i prestiti tra station). */
 type PresenzaAltrove = { station: Station; tipo: string; ore: number };
 
-function indiceAltriTracking(altri: TrackingInput[], da: string, a: string): { byId: Map<string, PresenzaAltrove[]>; byName: Map<string, PresenzaAltrove[]> } {
+function indiceAltriTracking(altri: TrackingInput[], da: string, a: string): { byId: Map<string, PresenzaAltrove[]>; byName: Map<string, PresenzaAltrove[]>; membri: Map<string, Station> } {
+  /** chi è scritto in un altro tracking (per ID e per nome), anche senza ore: è la sua station di appartenenza */
+  const membri = new Map<string, Station>();
   const byId = new Map<string, PresenzaAltrove[]>();
   const byName = new Map<string, PresenzaAltrove[]>();
   const push = (m: Map<string, PresenzaAltrove[]>, k: string, v: PresenzaAltrove) => {
@@ -529,6 +532,8 @@ function indiceAltriTracking(altri: TrackingInput[], da: string, a: string): { b
       continue; // un tracking illeggibile non blocca il controllo della station
     }
     for (const [k, inf] of res.info) {
+      if (!inf.id.startsWith("NOID|") && !membri.has(inf.id)) membri.set(inf.id, t.station);
+      if (!membri.has(normName(inf.nome))) membri.set(normName(inf.nome), t.station);
       for (const [d, rec] of res.rows.get(k) ?? []) {
         if (d < da || d > a || (rec.ore_lav ?? 0) <= 0) continue;
         const v = { station: t.station, tipo: t.tipo, ore: rec.ore_lav ?? 0 };
@@ -537,7 +542,7 @@ function indiceAltriTracking(altri: TrackingInput[], da: string, a: string): { b
       }
     }
   }
-  return { byId, byName };
+  return { byId, byName, membri };
 }
 
 const isDispatcher = (contratto: string, nome: string, dispatcher: Set<string>) =>
@@ -567,8 +572,9 @@ function applicaRegoleNuove(x: {
   const dispatcher = new Set((x.p.dispatcher ?? []).map(normName));
   const altri = indiceAltriTracking(x.altriTracking.filter((t) => t.station !== x.st), x.p.da, x.p.a);
   // rotte Amazon nelle ALTRE station, per ID e per nome
-  const rottaAltrove = new Map<string, Station[]>();
-  const presenteAltrove = new Map<string, Set<Station>>();
+  const rottaAltrove = new Map<string, StationCsv[]>();
+  const pacchiAltrove = new Map<string, number>();
+  const presenteAltrove = new Map<string, Set<StationCsv>>();
   for (const r of x.flex) {
     if (r.station === x.st || r.data < x.p.da || r.data > x.p.a) continue;
     if (!presenteAltrove.has(r.driverId)) presenteAltrove.set(r.driverId, new Set());
@@ -576,6 +582,7 @@ function applicaRegoleNuove(x: {
     if (r.pacchi <= x.sogliaPacchi) continue;
     for (const k of [`${r.driverId}|${r.data}`, `${normName(r.nome)}|${r.data}`]) {
       rottaAltrove.set(k, [...(rottaAltrove.get(k) ?? []), r.station]);
+      pacchiAltrove.set(k, (pacchiAltrove.get(k) ?? 0) + r.pacchi);
     }
   }
 
@@ -597,9 +604,19 @@ function applicaRegoleNuove(x: {
     if (!x.p.senzaAccordoDomenica && r.tipo.includes("STD") && weekday(r.data) === 6 && r.oreAccordo > 0) {
       r.extra.push({ cat: "ACC", nota: `Accordo di domenica (STD): ${g(r.oreAccordo)} h nella riga Accordo, cancellare` });
     }
+    // Ha fatto una rotta Amazon in un'altra DS e qui non ha ore: il problema è della station di appartenenza (questa), anche se manca il suo CSV
+    const kAltrove = rottaAltrove.has(`${r.driverId}|${r.data}`) ? `${r.driverId}|${r.data}` : `${normName(r.driver)}|${r.data}`;
+    const fuori = rottaAltrove.get(kAltrove);
+    if (fuori && r.ore === 0 && r.pacchi === null) {
+      const dove = [...new Set(fuori)].join(", ");
+      if (r.oreMalattia > 0) { r.categoria = ""; r.nota = `Malattia batte il lavorato: ${g(r.oreMalattia)} h di malattia/infortunio nel tracking, rotta Amazon su ${dove}`; }
+      else { r.categoria = "-1"; r.nota = `Ha lavorato in altra DS: rotta Amazon su ${dove} (${pacchiAltrove.get(kAltrove)} pacchi), nel tracking di ${x.st} 0 ore. Scrivere ore e trasferta` + (r.riposo ? ` | riga RIPOSO: ${r.riposo}` : ""); }
+      promuoviExtra(r);
+      continue;
+    }
     if (r.esitoBase === "N/D") {
-      r.categoria = "?";
-      r.nota = "CSV Amazon mancante per questo giorno";
+      r.categoria = fuori ? "" : "?";
+      r.nota = fuori ? `Rotta Amazon su ${[...new Set(fuori)].join(", ")}: prestito ad altra station` : "CSV Amazon mancante per questo giorno";
       promuoviExtra(r);
       continue;
     }
@@ -649,6 +666,9 @@ function applicaRegoleNuove(x: {
       n.nota = `Prestito da ${prest.map((v) => `${v.station} ${v.tipo}`).join(", ")}: nel tracking con ${prest.map((v) => g(v.ore)).join("+")} h quel giorno`;
       continue;
     }
+    // è scritto nel tracking di un'altra nostra station ma quel giorno lì non ha ore: lo segnala la sua station, qui niente
+    const casa = altri.membri.get(n.driverId) ?? altri.membri.get(normName(n.driver));
+    if (casa) { n.categoria = ""; n.nota = `È di ${casa}: segnalato tra i problemi di ${casa} (ha lavorato in altra DS, senza ore nel suo tracking)`; continue; }
     n.categoria = "A";
     const other = [...(presenteAltrove.get(n.driverId) ?? [])].sort();
     n.nota = other.length ? `presente in Amazon anche su: ${other.join(", ")} → probabile prestito` : "nuovo assunto, dimesso o nome diverso nel tracking?";

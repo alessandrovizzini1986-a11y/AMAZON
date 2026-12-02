@@ -124,6 +124,24 @@ describe("controllo settimanale: categorie per gli Ops", () => {
   it("A con nota sull'altra station, niente A sotto soglia", () => {
     expect(e.nonInTracking.filter((n) => n.categoria === "A").map((n) => [n.driver, n.nota])).toEqual([["Sconosciuto Tizio", "presente in Amazon anche su: DLO2 → probabile prestito"]]);
   });
+  it("ha lavorato in altra DS senza ore nel suo tracking: lo segnala la station di appartenenza, non quella dove ha lavorato", () => {
+    const dlo2: TrackingInput = { station: "DLO2", tipo: "SIC", fileName: "SIC_DLO2.xlsx", sheets: [grid("10.26", [hdr, ...blocco("Gialli Ugo", "ID9", [0, 8, 0], [0, 0, 0]), ...blocco("Viola Rita", "ID8", [0, 0, 0], [0, 0, 0])])] };
+    const fx = [...flex, f("DLO4", "2026-10-05", "Ugo Gialli", "ID9", 130), f("DLO4", "2026-10-06", "Ugo Gialli", "ID9", 140),
+      ...parseFlexRows([["Data", "Nome dell’addetto alla consegna", "ID addetto alle consegne", "Pacchi consegnati", "Pacchi spediti"], ["2026-10-07", "Rita Viola", "ID8", "95", "95"]], "DLZ3_07_10_26.csv").rows];
+    const p = { da: "2026-10-05", a: "2026-10-07", giustificativi: ["MEZZI"], dispatcher: [] };
+    const dlo2Std: TrackingInput = { station: "DLO2", tipo: "STD", fileName: "STD_DLO2.xlsx", sheets: [grid("10.26", [hdr, ...blocco("Blu Ada", "ID7", [0, 0, 0], [0, 0, 0])])] };
+    const casa = controlloSettimanale([dlo2, dlo2Std], fx, { station: "DLO2", ...p }, [...trk, dlo2]);
+    const r = (nome: string, d: string) => casa.dettaglio.find((x) => x.driver === nome && x.data === d)!;
+    expect(r("Gialli Ugo", "2026-10-05").categoria).toBe("-1");
+    expect(r("Gialli Ugo", "2026-10-05").nota).toMatch(/Ha lavorato in altra DS: rotta Amazon su DLO4 \(130 pacchi\), nel tracking di DLO2 0 ore/);
+    expect(r("Gialli Ugo", "2026-10-06").categoria).toBe(""); // quel giorno le ore ci sono: prestito, nessun alert
+    expect(r("Viola Rita", "2026-10-07").nota).toMatch(/rotta Amazon su DLZ3/); // station non nostra: basta il suo CSV
+    const fuori = controlloSettimanale(trk, fx, { station: "DLO4", ...p }, [...trk, dlo2]);
+    const n = fuori.nonInTracking.filter((x) => x.driver === "Ugo Gialli");
+    expect(n.map((x) => x.categoria)).toEqual(["", ""]);
+    expect(n[0].nota).toMatch(/È di DLO2: segnalato tra i problemi di DLO2/);
+    expect(n[1].nota).toMatch(/Prestito da DLO2/);
+  });
   it("righe per driver con giorni da verificare", () => {
     const r = righePerDriver(e).find((x) => x.driver === "Bianchi Luca")!;
     expect(r.daVerificare).toBe("5(-1), 6(H)");

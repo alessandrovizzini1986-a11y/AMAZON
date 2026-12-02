@@ -5,6 +5,8 @@
  */
 import { righePerDriver, type EsitoSettimanale, type RigaDriver, type TrackingInput } from "./controlloSettimanale";
 
+/** Dalla nota del −1 "Ha lavorato in altra DS": dove e quanti pacchi. */
+const altraDs = (nota: string) => { const m = nota.match(/^Ha lavorato in altra DS: rotta Amazon su (.+?) \((\d+) pacchi\)/); return m ? { dove: m[1], pacchi: `${m[2]} su ${m[1]}` } : null; };
 const ALERT_CAT = ["+1", "-1", "H", "A", "ORE", "ACC"] as const;
 import { leggiLavoratori, oreLavoro } from "./lavoratori";
 import { controlloDomenica } from "./domeniche";
@@ -98,7 +100,7 @@ export function messaggioSettimanale(e: EsitoSettimanale, referente: string | nu
   };
   const sezioni: Sezione[] = [
     { titolo: TESTI.piu1, colonne: ["Driver", "Giorni", "Ore", "Cosa chiediamo"], righe: per("+1").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => g(r.ore)).join(", "), TESTI.chiedi.piu1]) },
-    { titolo: TESTI.meno1, colonne: ["Driver", "Giorni", "Pacchi Amazon", "Cosa chiediamo"], righe: per("-1").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => String(r.pacchi ?? "")).join(", "), TESTI.chiedi.meno1]) },
+    { titolo: TESTI.meno1, colonne: ["Driver", "Giorni", "Pacchi Amazon", "Cosa chiediamo"], righe: per("-1").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => r.pacchi !== null ? String(r.pacchi) : altraDs(r.nota)?.pacchi ?? "").join(", "), rs.some((r) => altraDs(r.nota)) ? `ha lavorato in altra DS (${[...new Set(rs.flatMap((r) => altraDs(r.nota)?.dove ?? []))].join(", ")}): inserite la giornata nel vostro tracking` : TESTI.chiedi.meno1]) },
     { titolo: TESTI.h, colonne: ["Driver", "Giorni", "Ore", "Cosa chiediamo"], righe: per("H").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => g(r.ore)).join(", "), TESTI.chiedi.h]) },
     { titolo: TESTI.a, colonne: ["Driver", "ID", "Giorni", "Pacchi", "Nota"], righe: per("A").map((rs) => [rs[0].driver, rs[0].driverId, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => String(r.pacchi ?? "")).join(", "), rs[0].nota]) },
     { titolo: TESTI.ore, colonne: ["Driver", "Giorni", "Cosa abbiamo letto", "Cosa chiediamo"], righe: per("ORE").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => `${ddmm(r.data)}: ${r.nota.replace(/: verificare e correggere il tracking$/, "")}`).join("; "), TESTI.chiedi.ore]) },
