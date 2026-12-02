@@ -222,7 +222,7 @@ export function GlsClient(p: Props) {
         </ul>
       </section>
 
-      <Dropzone titolo="File GLS del mese" aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
+      <Dropzone riservato titolo="File GLS del mese" aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
         testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>, l&apos;export <b>Badgebox</b> e (se c&apos;è) i <b>Costi del personale</b> del mese. Il tipo si riconosce dal contenuto.</>} />
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {errore && <p role="alert" className="text-sm text-danger">{errore}</p>}

@@ -102,7 +102,7 @@ export function VerificaGlsClient() {
   return (
     <div className="flex flex-col gap-6">
       <Dropzone
-        titolo="File GLS del mese" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} archivio={false}
+        titolo="File GLS del mese" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} riservato
         testo={<>Quattro file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) <b>log giornaliero</b> (<code className="break-all">GLS_Log_Giornaliero.xlsx</code>, foglio LOG_GIORNALIERO) e <b>timbrature</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri aggiungono i loro controlli.</>}
       />
       {errori.map((e) => <p key={e} role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800 [overflow-wrap:anywhere]">{e}</p>)}

@@ -66,7 +66,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     testo: [
       ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati, e i PIN. I PIN sono sempre nascosti, li legge solo un Admin con Mostra."] : []),
       ...(v.has("/spedizioni-gls") ? ["Spedizioni GLS: il portale con utente e sede pronti e il bollettino compilato a video, in PDF."] : []),
-      "Archivio file: i file che hai trascinato nel sito (quelli delle Presenze li vedono anche gli altri PC).",
+      "Archivio file: i file trascinati nelle pagine da te e dai colleghi, con chi li ha caricati e quando.",
     ],
     quando: "Quando ti serve un dato o devi spedire, non a scadenza.",
   }),

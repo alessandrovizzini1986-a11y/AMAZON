@@ -7,6 +7,7 @@ import { caricaParteCondivisa, elencoCondivisi, togliCondiviso } from "./condivi
 import { eliminaFile, salvaFile, tuttiIFile } from "./archivioLocale";
 import { sha256, type FileLocale } from "./riconosci";
 import { daCondividere, dividi, unisci } from "@/domain/presenze/condivisi";
+import { comprimi, comprimibile, decomprimi } from "@/lib/compressione";
 
 export type SulSito = { hash: string; nome: string; caricatoDa: string; caricatoIl: string; scadeIl: string };
 export type EsitoSync = { scaricati: number; caricati: number; tolti: number; sito: SulSito[]; errore?: string };
@@ -15,12 +16,6 @@ const vuoto = (errore: string): EsitoSync => ({ scaricati: 0, caricati: 0, tolti
 const schede = (file: { hash: string; nome: string; caricatoDa: string; caricatoIl: string; scadeIl: string }[]): SulSito[] =>
   file.map(({ hash, nome, caricatoDa, caricatoIl, scadeIl }) => ({ hash, nome, caricatoDa, caricatoIl, scadeIl }));
 
-const comprimibile = () => typeof CompressionStream !== "undefined" && typeof DecompressionStream !== "undefined";
-
-async function trasforma(b: Uint8Array, s: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const out = new Response(new Blob([b as BlobPart]).stream().pipeThrough(s));
-  return new Uint8Array(await out.arrayBuffer());
-}
 
 let ultima = 0;
 let ultimoEsito: EsitoSync | null = null;
@@ -56,7 +51,7 @@ async function esegui(progress?: (msg: string) => void): Promise<EsitoSync> {
         if (!r.ok) throw new Error(`parte ${n + 1}: ${r.status}`);
         parti.push(new Uint8Array(await r.arrayBuffer()));
       }
-      const dati = await trasforma(unisci(parti), new DecompressionStream("gzip"));
+      const dati = await decomprimi(unisci(parti));
       const meta = f.meta as Omit<FileLocale, "buffer" | "flexRows">;
       const loc: FileLocale = { ...meta, hash: f.hash, nome: f.nome, caricatoIl: f.caricatoIl };
       if (f.formato === "FILE") {
@@ -94,7 +89,7 @@ async function esegui(progress?: (msg: string) => void): Promise<EsitoSync> {
 async function manda(f: FileLocale): Promise<boolean> {
   const { buffer, flexRows, ...meta } = f;
   const grezzo = buffer ? new Uint8Array(buffer) : new TextEncoder().encode(JSON.stringify(flexRows ?? []));
-  const compresso = await trasforma(grezzo, new CompressionStream("gzip"));
+  const compresso = await comprimi(grezzo);
   const parti = dividi(compresso);
   const testata = JSON.stringify({
     hash: f.hash, nome: f.nome, kind: f.kind, station: f.station ?? null, tipo: f.tipo ?? null, mesi: f.mesi,

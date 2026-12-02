@@ -74,7 +74,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/telefoni", label: "Telefoni e SIM", icon: "settings", perm: "telefoni.view", descr: "a chi sono assegnati, PIN e PUK" },
       { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", descr: "portale GLS e bollettino in PDF" },
       { href: "/divise-dpi", label: "Divise e DPI", icon: "orders", perm: "spedizioni.view", descr: "giacenze dal form di inventario e ordini" },
-      { href: "/archivio", label: "Archivio file", icon: "import", perm: "home.view", descr: "i file trascinati nel sito" },
+      { href: "/archivio", label: "Archivio file", icon: "import", perm: "home.view", descr: "i file trascinati, chi li ha caricati" },
       { href: "/segnalibri", label: "Segnalibri", icon: "wrench", perm: "home.view", descr: "pulsanti per i preferiti del browser, da usare sui portali" },
     ],
   },
@@ -248,4 +248,15 @@ export function cercaPagine(q: string, pagine: Pagina[], max = 8): Pagina[] {
     return parole.reduce((s, w) => s + (titolo.split(/[\s:,]+/).some((t) => t.startsWith(w)) ? 3 : titolo.includes(w) ? 2 : 1), 0);
   };
   return pagine.map((p, i) => ({ p, s: punteggio(p), i })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, max).map((x) => x.p);
+}
+
+/**
+ * Chi può aprire una pagina: il permesso della voce di menu a cui appartiene, non nascosta a quell'utente.
+ * Serve a decidere chi vede i file caricati da quella pagina. Le pagine fuori menu le vedono tutti.
+ */
+export function puoAprire(user: { role: Role; nascosti?: string[] }, pathname: string): boolean {
+  if (bloccato(pathname, user.nascosti ?? [])) return false;
+  let voce: Voce | null = null;
+  for (const g of GRUPPI) for (const v of g.voci) if (!v.href.includes("?") && (pathname === v.href || pathname.startsWith(`${v.href}/`)) && (!voce || v.href.length > voce.href.length)) voce = v;
+  return !voce || can(user, voce.perm);
 }

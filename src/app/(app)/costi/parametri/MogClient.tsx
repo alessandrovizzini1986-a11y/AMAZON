@@ -51,7 +51,7 @@ export function MogClient() {
   const per = dati ? dati.righe.reduce<Record<string, number>>((m, r) => { m[r.station ?? `? ${r.sito}`] = (m[r.station ?? `? ${r.sito}`] ?? 0) + 1; return m; }, {}) : {};
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo="Trascina qui il file MOG di Adecco" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="costi.mog"
+      <Dropzone riservato titolo="Trascina qui il file MOG di Adecco" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="costi.mog"
         testo={<><code>ADECCO_PS_AAAA_MM.xlsx</code> (foglio PS) che manda Erika ogni mese: si legge nel browser, al sito vanno solo CF, nome, sito, contratto e ore MOG.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
@@ -147,7 +147,7 @@ export function AumentiMog({ contratti }: { contratti: ContrattoMog[] }) {
   };
   return (
     <div className="mt-3">
-      <Dropzone titolo="Trascina qui gli aumenti MOG (PDF e/o Excel)" accept=".pdf,.xlsx" multiple lavoro={lavoro} onFiles={leggi} aiuto="costi.mog.aumenti"
+      <Dropzone riservato titolo="Trascina qui gli aumenti MOG (PDF e/o Excel)" accept=".pdf,.xlsx" multiple lavoro={lavoro} onFiles={leggi} aiuto="costi.mog.aumenti"
         testo={<>PDF <code>Mog_Cambio_Lavoratore_AAAA_MM_PS.pdf</code> e Excel <code>Aumenti MOG PS.xlsx</code>, anche insieme: si leggono nel browser e non si salvano.</>} />
       {errore && <p className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
       {fatto && <p className="mt-2 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{fatto}</p>}

@@ -463,7 +463,7 @@ Negli esercizi clicchi **una cella del giorno** che chiederesti all'OS. Va bene 
 
 **I quattro passi**
 
-1. **File.** In *Archivio file* trascini i CSV di Amazon e i tracking SIC e STD di tutte le station. I file restano sul tuo computer: usa sempre lo stesso PC e lo stesso browser.
+1. **File.** In *Archivio file* trascini i CSV di Amazon e i tracking SIC e STD di tutte le station. I file vanno anche sul sito per qualche settimana: da un altro PC li ritrovi senza ricaricarli.
 2. **Verifica.** Scegli fino a che giorno (di solito l'ultima domenica) e premi **Fai la verifica**. Il riquadro «Cosa ho letto» ti dice cosa manca, in rosso.
 3. **Chiedi.** Per ogni station copi il messaggio già pronto, lo incolli in Teams all'OS e premi **Segna come chieste**.
 4. **Chiudi.** Quando l'OS risponde e corregge il tracking, metti lo stato **OK, chiusa**.

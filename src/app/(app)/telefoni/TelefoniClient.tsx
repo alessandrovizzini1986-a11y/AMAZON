@@ -203,7 +203,7 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
       </>}
 
       {scheda === "carica" && puoCaricare && <>
-        <Dropzone titolo="File Wind e file delle station" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={leggi} aiuto="telefoni.file"
+        <Dropzone condividi={false} titolo="File Wind e file delle station" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={leggi} aiuto="telefoni.file"
           testo={<>Trascina insieme il <b>file Wind ufficiale</b> del mese (fogli Mobile Ricaricabile e terminali) e i file locali: <b>&lt;DS&gt;_GESTIONE_BYOD</b>, QUERY_BYOD, planning_DEVICE. Se un file è protetto, aprilo e salvalo senza password prima di trascinarlo.</>} />
         {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
         {err && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{err}</p>}

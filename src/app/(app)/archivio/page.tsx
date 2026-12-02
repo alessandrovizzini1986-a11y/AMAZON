@@ -1,16 +1,19 @@
 import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { ArchivioClient } from "./ArchivioClient";
+import { SulSito } from "./SulSito";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Archivio file — FleetDSP" };
 
 export default async function ArchivioPage() {
-  await requireUser();
+  const user = await requireUser();
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Strumenti" title="Archivio file di questo PC"
-        subtitle="Tutti i file che hai trascinato nelle pagine restano qui, nel browser di questo PC: non vanno ritrascinati dopo un aggiornamento della pagina e si riprendono da ogni sezione con il pulsante “Dall'archivio di questo PC”. Al sito non arriva nessun file, tranne quelli delle Presenze (tracking, Zucchetti, CSV Amazon): restano sul sito qualche settimana, così li trovano anche gli altri PC." />
+      <PageHeader eyebrow="Strumenti" title="Archivio file"
+        subtitle="I file trascinati nelle pagine vanno anche sul sito per 90 giorni: i colleghi vedono chi ha caricato cosa e li riprendono con “Dall'archivio”, senza ricaricarli. Una copia resta nel browser di questo PC per 120 giorni. I file con password (Portali) non vanno da nessuna parte." />
+      <SulSito superAdmin={!!user.superAdmin} />
+      <h2 className="text-[19px] font-semibold">Su questo PC</h2>
       <ArchivioClient />
     </div>
   );
