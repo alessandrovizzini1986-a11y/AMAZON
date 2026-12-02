@@ -78,7 +78,7 @@ export function AreaCClient({ canEdit, controllo, ultimo }: { canEdit: boolean; 
                       {t !== "SCONOSCIUTA_ATTIVA" && <><td>{v.stationMezzo}{v.statoMezzo && !["ATTIVO", "DISMESSO"].includes(v.statoMezzo) ? ` (${v.statoMezzo.toLowerCase().replace("_", " ")})` : ""}</td><td>{v.noleggiatore ?? "—"}</td></>}
                       {t === "RESTITUITO_ATTIVA" && <td>{giorno(v.fineContratto)}</td>}
                       {t === "SCONOSCIUTA_ATTIVA" && <><td>{v.centroCosto || "—"}</td><td>{v.modello || "—"}</td></>}
-                      <td>{v.simile ? <span className="text-amber-800">quasi uguale a <b className="font-mono">{v.simile}</b>: errore di battitura?</span> : ""}</td>
+                      <td>{v.simile ? <span className="text-amber-800">quasi uguale a <b className="font-mono">{v.simile}</b>: da controllare</span> : ""}</td>
                     </tr>
                   ))}
                 </tbody>

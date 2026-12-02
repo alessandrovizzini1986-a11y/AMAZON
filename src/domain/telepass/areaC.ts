@@ -47,7 +47,7 @@ export type VoceAreaC = {
   statoMezzo: string | null; stationMezzo: string | null; noleggiatore: string | null; fineContratto: string | null;
   /** la station del mezzo entra di solito in Area C: per i mezzi in flotta è la riga che conta */
   stationAreaC: boolean;
-  /** targa quasi uguale (una lettera di differenza) dall'altra parte: probabile errore di battitura */
+  /** targa quasi uguale (una lettera di differenza) dall'altra parte: da controllare, può essere un errore o un altro mezzo vero (targhe consecutive) */
   simile: string | null;
 };
 export type ControlloAreaC = { voci: VoceAreaC[]; stationAreaC: string[]; righe: number; nostre: number; ignorate: number; inFlottaAttive: number };
@@ -96,7 +96,7 @@ export const TITOLI: Record<TipoVoce, { titolo: string; fare: string }> = {
   RESTITUITO_ATTIVA: { titolo: "Mezzi restituiti con l'Area C ancora attiva", fare: "Sul portale Telepass togli la targa dall'Area C: il posto che si libera sul dispositivo serve per un mezzo che ne è senza. È normale che il dispositivo sia di un'altra station: la targa si attiva dove c'è posto." },
   FLOTTA_SPENTA: { titolo: "Mezzi in flotta con l'Area C spenta", fare: "La targa è su un dispositivo ma l'Area C non è attiva: attivala, senza l'ingresso diventa una multa. I mezzi delle altre station non compaiono: non entrano in Area C." },
   SENZA_DISPOSITIVO: { titolo: "Mezzi in flotta con la targa non registrata su nessun Telepass", fare: "Nel file di Telepass questa targa non c'è, quindi il mezzo non ha l'Area C: attivala su uno che ha posto, anche di un'altra station (per esempio al posto di un mezzo restituito)." },
-  SCONOSCIUTA_ATTIVA: { titolo: "Area C attiva su targhe che il sito non conosce", fare: "Capire di chi sono: auto della sede, un mezzo mai inserito nel sito o una targa scritta male." },
+  SCONOSCIUTA_ATTIVA: { titolo: "Area C attiva su targhe che il sito non conosce", fare: "Capire di chi sono: auto della sede, oppure un mezzo mai inserito nel sito. Una targa quasi uguale nel sito non vuol dire errore: spesso sono mezzi veri con targhe consecutive." },
 };
 
 /** Il titolo dice di quali station si parla: i controlli sui mezzi in flotta guardano solo quelle che entrano in Area C. */
