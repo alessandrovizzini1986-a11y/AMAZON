@@ -11,7 +11,6 @@ import { messaggioFineMese, nomeMese, risultatiFineMese, stationsConDati } from 
 import { ddmm, entroGiorniLavorativi } from "@/domain/presenze/messaggi";
 import type { Station } from "@/domain/presenze/regole";
 import { caricaDatiMese } from "@/lib/presenze/carica";
-import { excelFineMese } from "@/lib/presenze/excelFineMese";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaEsecuzione, salvaOreTracking } from "../actions";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
@@ -81,7 +80,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
   const seiDom = esito ? Object.entries(esito.tabellaSeiPiuDom).flatMap(([st, t]) => Object.entries(t ?? {}).flatMap(([dom, nomi]) => nomi.map((n) => ({ station: st, dom: Number(dom), nome: n })))) : [];
   const giorni = esito ? giorniDelMese(esito.anno, esito.mese) : [];
 
-  const excel = async () => { if (esito) await scarica(excelFineMese(esito), `Controllo_fine_mese_${mese}.xlsx`); };
+  const excel = async () => { if (esito) await scarica((await import("@/lib/presenze/excelFineMese")).excelFineMese(esito), `Controllo_fine_mese_${mese}.xlsx`); };
   const salva = async () => {
     if (!esito) return;
     const ultimo = giorni[giorni.length - 1];

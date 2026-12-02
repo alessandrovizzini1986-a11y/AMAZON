@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import Link from "next/link";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
@@ -42,7 +42,7 @@ export function BloccoMog({ mese, finoA, tracking, mog, modo, canSave }: { mese:
     return `MOG ${st}: ${x.length} lavoratori sotto proiezione (${x.map((e) => `${e.nome} ${h(e.oreMancanti)} h`).join(", ")}) — assegnare rotte entro fine mese.`;
   };
   const excel = async () => {
-    const wb = new ExcelJS.Workbook(); wb.creator = "FleetDSP";
+    const wb = new (await import("exceljs")).default.Workbook(); wb.creator = "FleetDSP";
     for (const st of stations) tabella(wb.addWorksheet(`MOG_${st}`), `MOG_${st}`, [{ name: "Lavoratore", width: 30 }, { name: "Ore MOG mese", numFmt: "0.0" }, { name: "% MOG" }, { name: "Fine contratto", date: true }, { name: "Ore lavorate", numFmt: "0.0" }, { name: "Assenze retribuite", numFmt: "0.0" }, { name: "Non retribuite", numFmt: "0.0" }, { name: "Computo", numFmt: "0.0" }, { name: "Gap", numFmt: "0.0" }, { name: "Stato", width: 18 }, { name: "Costo integrazione €", numFmt: "#,##0.00" }],
       esiti.filter((e) => e.station === st).map((e) => [e.nome, e.oreMog, e.pctMog, e.dataFine, e.oreLavorate, e.assenzeRetribuite, e.nonRetribuite, e.computo, e.gap, e.stato, e.costo]));
     await scarica(wb, `Controllo_MOG_${stations.length === 1 ? stations[0] : "tutte"}_${mese}.xlsx`);

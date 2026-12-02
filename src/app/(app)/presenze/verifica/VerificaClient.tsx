@@ -8,7 +8,6 @@ import { addDays, weekday } from "@/domain/presenze/grid";
 import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { ETICHETTA_STATO, ETICHETTA_TIPO, GRUPPI_TIPO, ORDINE_TIPO, gruppoDi, personeDelMese, richiesteDaAmazon, tettoAccordo, verificaOre, type EsitoVerifica, type Richiesta, type Stato, type TipoRichiesta } from "@/domain/presenze/verifica";
 import { caricaDatiMese } from "@/lib/presenze/carica";
-import { excelVerifica, leggiStatiExcel } from "@/lib/presenze/excelVerifica";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
 import { CopiaMessaggio } from "../CopiaMessaggio";
@@ -97,7 +96,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
   const caricaExcel = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const stati = await leggiStatiExcel(await f.arrayBuffer());
+      const stati = await (await import("@/lib/presenze/excelVerifica")).leggiStatiExcel(await f.arrayBuffer());
       const noti = new Map(righe.map((r) => [r.chiave, r]));
       // l'Excel può solo far avanzare una riga (da chiedere → chiesta → ok): un file vecchio non riporta indietro gli stati del sito
       const passo: Record<Stato, number> = { DA_FARE: 0, RICHIESTA: 1, OK: 2, RISOLTA: 2 };
@@ -127,7 +126,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
     return componiTabellina(st, TESTI.aperturaVerifica(TESTI.salutoNome(referenti[st] ?? null), st, `${p.mese.slice(5)}/${p.mese.slice(0, 4)}`, it(p.finoA).slice(0, 5), punti.length), punti);
   }).filter((m) => m.nAnomalie > 0);
 
-  const excel = () => scarica(excelVerifica({ mese: p.mese, finoA: p.finoA, utente, richieste: righe, verifica, avvisi }), `Verifica_tracking_${p.mese}_al_${p.finoA.slice(8)}.xlsx`);
+  const excel = async () => scarica((await import("@/lib/presenze/excelVerifica")).excelVerifica({ mese: p.mese, finoA: p.finoA, utente, richieste: righe, verifica, avvisi }), `Verifica_tracking_${p.mese}_al_${p.finoA.slice(8)}.xlsx`);
   const tile = (titolo: string, n: number, sotto: string, tono: string, onClick?: () => void) => (
     <button type="button" onClick={onClick} className={`card p-4 text-left ${tono}`}><div className="text-sm font-medium text-ink-muted">{titolo}</div><div className="text-3xl font-bold">{n}</div><div className="text-xs text-ink-muted">{sotto}</div></button>
   );

@@ -1,4 +1,5 @@
-import ExcelJS from "exceljs";
+// solo i tipi: la libreria (250 kB compressi) si scarica quando si legge davvero un file, non all'apertura della pagina
+import type ExcelJS from "exceljs";
 import type { Cell, SheetGrid } from "@/domain/presenze/grid";
 
 /** Valore di una cella ExcelJS → valore semplice (come openpyxl con data_only=True). */
@@ -53,7 +54,8 @@ export function worksheetToGrid(ws: ExcelJS.Worksheet): SheetGrid {
 
 /** Intero file Excel (.xlsx/.xlsm) → fogli in formato neutro. Le macro non vengono mai eseguite. */
 export async function workbookToGrids(data: ArrayBuffer | Uint8Array): Promise<SheetGrid[]> {
-  const wb = new ExcelJS.Workbook();
+  const { default: Excel } = await import("exceljs");
+  const wb = new Excel.Workbook();
   await wb.xlsx.load(data as ArrayBuffer);
   return wb.worksheets.map(worksheetToGrid);
 }

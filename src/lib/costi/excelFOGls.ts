@@ -22,9 +22,9 @@ export type InputFOGls = {
 };
 
 /** Nomi dei fogli del file F.O. GLS: luglio–settembre 2026 hanno uno spazio in fondo. */
-const CON_SPAZIO_FO = new Set(["2026-07", "2026-08", "2026-09"]);
+import { foglioFOGls } from "./stimaPersonale";
+export { foglioFOGls };
 const mm = (mese: string) => mese.slice(5, 7), aa = (mese: string) => mese.slice(2, 4);
-export const foglioFOGls = (mese: string) => `${mm(mese)}_${aa(mese)}${CON_SPAZIO_FO.has(mese) ? " " : ""}`;
 const meseMeno = (mese: string, n: number) => { const [a, m] = mese.split("-").map(Number); const d = new Date(Date.UTC(a, m - 1 - n, 1)); return d.toISOString().slice(0, 7); };
 
 /** Riga del foglio F.O. GLS per società di noleggio (riga 6 Arval; le società non previste vanno in 17 con nota). */

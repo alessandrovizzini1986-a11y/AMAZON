@@ -13,8 +13,7 @@ import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, type PresenzeGls } fr
 import type { Festivo } from "@/domain/costi/festivi";
 import type { ValorePerData } from "@/domain/costi/tariffe";
 import { ETICHETTE_META, NOME_FILE_STIMA, PERCORSO_FILE_STIMA, PERCORSO_PRESENZE_GLS, VOCI_COSTO, VOCI_META, costiOraBase, giorniDelMese, nomePresenzeGls, oreMetaGls, oreMetaStation, totaliMeta, type CostiOra, type OreMeta, type StimaMeta } from "@/domain/costi/metaMese";
-import { excelMetaMese, nomeFoglioMeta } from "@/lib/costi/excelMetaMese";
-import { STATION_ORDINE } from "@/lib/costi/excelStimaPersonale";
+import { nomeFoglioMeta, STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 
 type Props = { mese: string; oggi: string; canRun: boolean; tariffe: ValorePerData[]; festivi: Festivo[] };
 type Ris = { sic: Record<string, OreMeta>; std: Record<string, OreMeta>; glsSic: OreMeta | null; glsStd: OreMeta | null; sesto: number; giorno: number; mancano: string[] };
@@ -181,7 +180,7 @@ export function MetaMeseClient(p: Props) {
             </div>
             <p className="mt-2 text-sm text-ink-muted">Mese intero = totale fino al giorno ÷ {ris.giorno} × {gMese}. {ris.sesto > 0 && <>Festivo lavorato come 6° giorno: {ore(ris.sesto)} ore passate dal 50% al 65%.</>}</p>
             <div className="mt-3 flex flex-wrap gap-3">
-              <button type="button" className="btn btn-primary" onClick={() => scarica(excelMetaMese(stima), `Stima_Costi_${nomeFoglioMeta(p.mese)}_al_${String(ris.giorno).padStart(2, "0")}.xlsx`)}>Scarica il foglio {nomeFoglioMeta(p.mese)}</button>
+              <button type="button" className="btn btn-primary" onClick={async () => scarica((await import("@/lib/costi/excelMetaMese")).excelMetaMese(stima), `Stima_Costi_${nomeFoglioMeta(p.mese)}_al_${String(ris.giorno).padStart(2, "0")}.xlsx`)}>Scarica il foglio {nomeFoglioMeta(p.mese)}</button>
             </div>
             <div className="mt-4 rounded-control border border-line p-3 text-sm">
               <p className="font-semibold">Come metterlo nel file che si allega alla mail</p>

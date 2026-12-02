@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
 import { addGiorni, numeroSettimana } from "@/domain/forecast/settimane";
 import type { PuntoVersione, Precisione } from "@/domain/forecast/storico";
@@ -129,7 +129,7 @@ export function StoricoClient(p: Props) {
   const flottaDisp = (s: string) => (p.flotta[s]?.attivi ?? 0) + (p.flotta[s]?.sostitutivi ?? 0);
 
   const excel = async () => {
-    const wb = new ExcelJS.Workbook(); wb.creator = "FleetDSP";
+    const wb = new (await import("exceljs")).default.Workbook(); wb.creator = "FleetDSP";
     tabella(wb.addWorksheet("Tendenza"), "Tendenza", [{ name: "Settimana" }, { name: "Week" }, { name: "Versione" }, { name: "Versione wk" }, { name: "Anticipo" }, { name: "DS" }, { name: "Rotte" }, { name: "Rotte ND" }, { name: "Rotte SD" }, { name: "€ previsti", numFmt: "#,##0.00" }, { name: "€ ND", numFmt: "#,##0.00" }, { name: "€ SD", numFmt: "#,##0.00" }, { name: "Rotta max in un giorno" }, { name: "Furgoni" }, { name: "SWA simulate" }, { name: "Parziale" }, { name: "Fatturato €", numFmt: "#,##0.00" }],
       p.punti.map((x) => [x.settimana, x.week, x.versione, x.versioneWeek, x.anticipo, x.station, x.rotte, x.rotteND, x.rotteSD, x.eur, x.eurND, x.eurSD, Math.max(...x.giorniND.map((y, i) => y + x.giorniSD[i])), x.furgoni, x.swaSimulate, x.parziale ? "sì" : "", p.reale[`${x.station}|${x.settimana}`]?.eur ?? null]));
     tabella(wb.addWorksheet("Precisione"), "Precisione", [{ name: "DS" }, { name: "Anticipo (settimane)" }, { name: "Errore medio %" }, { name: "Settimane" }], p.precisione.map((x) => [x.station, x.anticipo === 3 ? "3+" : x.anticipo, x.errore, x.settimane]));

@@ -16,7 +16,8 @@ export type DatiForecast = {
 };
 
 /** Calibrazione, previsione delle settimane aperte e backtest delle settimane chiuse con forecast. */
-export async function calcolaForecast(n: number, oggi: string): Promise<DatiForecast> {
+/** `conBacktest: false` salta il confronto con le settimane chiuse (serve solo alla pagina Forecast; Costi a fine mese usa la stima). */
+export async function calcolaForecast(n: number, oggi: string, { conBacktest = true }: { conBacktest?: boolean } = {}): Promise<DatiForecast> {
   const [rotte, vers] = await Promise.all([db.forecastRoute.findMany({ select: { data: true, station: true, cycle: true, classe: true, routes: true, fileId: true } }), versioniForecast()]);
   // "ultimo" = per station, giorno e linea il file con versione più alta (settimana di emissione), poi caricato più tardi:
   // ricaricare un file vecchio non scavalca i nuovi e le classi sparite dalla versione nuova non sopravvivono
@@ -41,7 +42,7 @@ export async function calcolaForecast(n: number, oggi: string): Promise<DatiFore
   // backtest: per ogni settimana chiusa con forecast, tariffe dalla finestra che la precedeva
   const settChiuse = [...new Set(fc.map((r) => inizioSettimana(r.data)).filter((w) => chiusa(w, oggi)))].sort();
   const backtest: Backtest[] = [];
-  for (const w of settChiuse) {
+  for (const w of conBacktest ? settChiuse : []) {
     const calW = calibra(righe, finestra(righe, n, oggi, w));
     const rw: RigaForecast[] = fc.filter((r) => inizioSettimana(r.data) === w);
     backtest.push(...confronta(prevedi(rw, calW), righe));

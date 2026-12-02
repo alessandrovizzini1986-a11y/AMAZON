@@ -18,11 +18,9 @@ import { bustaLavoratore, bustaStation, lavoratoriSic, sicLordo, type BustaLavor
 import type { RigaCDL } from "@/domain/costi/anagrafica";
 import { testoTeams, type RigaTeams } from "@/domain/costi/teams";
 import { valoreAlla } from "@/domain/costi/tariffe";
-import { excelStima } from "@/lib/costi/excelStima";
 import { leggiFileZtl as leggiZtlFile } from "@/lib/telepass/ztl";
 import { caricaZtl } from "../../carburante-telepass/ztl";
-import { blocchiDaCalcolo, foglioStimaPersonale, nomeFoglio, tipoStd } from "@/lib/costi/excelStimaPersonale";
-import { excelFO } from "@/lib/costi/excelFO";
+import { blocchiDaCalcolo, nomeFoglio, tipoStd } from "@/lib/costi/stimaPersonale";
 import { foglioFO, mesePrima, noleggiFO, ztlDelMese, type PermessoZtl } from "@/domain/costi/fo";
 import type { DatiFO } from "../dati";
 import { scarica } from "@/lib/presenze/excelUtil";
@@ -236,6 +234,7 @@ export function FineMeseClient(p: Props) {
     for (const x of ris.sic?.lav.filter((y) => y.cfCorretto) ?? []) rett.push([`${x.station} ${x.nome}`, "codice fiscale con 0/O finale", "abbinato all'anagrafica con la correzione O↔0"]);
     for (const x of ris.sic?.nonTracciati ?? []) rett.push([`${x.station} ${x.nome}`, `in anagrafica CDL (${eur(x.cdl)} €)`, "non presente nel tracking SIC del mese: escluso"]);
     for (const st of stations) for (const a of avvisiStation(st)) rett.push([st, "controllo", a.testo]);
+    const { excelStima } = await import("@/lib/costi/excelStima");
     const wb = excelStima({
       mese: p.mese, stations, oreStd: ris.ore, stimeStd: ris.stime, tariffeStd: p.tariffeStd, meseTariffe: p.meseTariffe ?? "", aditDwh: p.aditDwh,
       parStd: { TRASF: tr, TRASFDOM: tr + ex, CTRB: p.tariffeStd?.CTRB_H ?? par.STD_CTRB_H ?? 0.1, ALTRO: par.STD_ALTRO_PCT ?? 0.002, GGMESE: par.STD_GG_MESE ?? 26, MOG: par.STD_MOG ?? 0 },
@@ -263,6 +262,7 @@ export function FineMeseClient(p: Props) {
     const per = (f: (b: BustaStation) => number) => (ps.length ? Object.fromEntries(ps.map((b) => [b.station, f(b)])) : null);
     const z = ztl ? ztlDelMese(ztl.permessi, p.mese) : null;
     const b = p.fo.bustaSic;
+    const { excelFO } = await import("@/lib/costi/excelFO");
     const wb = excelFO({
       mese: p.mese, carburante: p.fo.q8?.perStation ?? null, noleggi: noleggiFO(p.fo.mezzi, p.mese), telepass: p.fo.telepass?.perStation ?? null,
       ztl: z && z.permessi ? z : null, accStraord: per((x) => x.istituti - x.trasferte), accFerie: per((x) => -x.ferieGodute),
@@ -281,6 +281,7 @@ export function FineMeseClient(p: Props) {
     if (!ris || !p.tariffeStd) return;
     const primo = `${p.mese}-01`;
     const tr = valoreAlla(p.tariffe, "TRASFERTA", primo) ?? 0, ex = valoreAlla(p.tariffe, "TRASFERTA_DOM_EXTRA", primo) ?? 0;
+    const { foglioStimaPersonale } = await import("@/lib/costi/excelStimaPersonale");
     const wb = foglioStimaPersonale({
       mese: p.mese, blocchi: blocchiDaCalcolo({ sic: ris.sic?.lav ?? [], std: ris.ore, testeStd: ris.testeStd, altreStd: Object.fromEntries(ris.stime.map((s) => [s.station, s.nonTracking])) }), cdlBase: (ris.sic?.lav ?? []).reduce((a, y) => a + y.cdl, 0),
       tariffe: { trasf: tr, trasfDom: tr + ex, ...p.tariffeStd }, fonte: `tracking di ${it(p.mese)}, anagrafica CDL ${p.anagrafica ? it(p.anagrafica.mese) : "—"}, tariffe ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"}`,

@@ -1,4 +1,5 @@
-import ExcelJS from "exceljs";
+// solo i tipi: chi crea il file carica la libreria
+import type ExcelJS from "exceljs";
 
 export type Col = { name: string; width?: number; date?: boolean; numFmt?: string };
 type V = string | number | boolean | Date | null | undefined;

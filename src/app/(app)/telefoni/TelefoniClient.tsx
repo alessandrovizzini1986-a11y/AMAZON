@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
@@ -123,7 +123,7 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
   };
 
   const esporta = async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new (await import("exceljs")).default.Workbook();
     const foglio = (nome: string, col: string[], rows: (string | number | null)[][]) => {
       const ws = wb.addWorksheet(nome); ws.addRow(col).font = { bold: true }; rows.forEach((r) => ws.addRow(r)); ws.columns.forEach((c) => { c.width = 18; }); ws.views = [{ state: "frozen", ySplit: 1 }]; ws.autoFilter = { from: "A1", to: { row: 1, column: col.length } };
     };
