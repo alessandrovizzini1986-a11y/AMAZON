@@ -79,6 +79,7 @@ Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare 
 | +1 | trasferta pagata ma Amazon non lo vede in rotta quel giorno (o ha lavorato 4 ore o meno) | chiedere agli Ops cosa ha fatto; se mezzi, altra station o corso devono scriverlo nella riga RIPOSO |
 | −1 | Amazon lo vede in rotta ma nel tracking ha 0 ore | giornata mancante nel tracking: gli Ops la inseriscono |
 | H | ore nel tracking ma assente su Amazon, senza trasferta e senza giustificativo | chiedere cosa ha fatto (spesso mezzi o errore di compilazione) |
+| −1 "ha lavorato in altra DS" | il driver è nel tracking di questa station con 0 ore, ma quel giorno ha una rotta Amazon su un'altra DS (capita tra DER1 e DER2, DLO2 e DLO4, da DVN1 a DVN5/DVN6, da DLZ2 a DLZ3) | il problema è sempre della **station di appartenenza**: è lei che deve scrivere ore e trasferta. Nella station dove ha lavorato non compare tra gli A. Per DVN5, DVN6 e DLZ3 basta caricare anche il loro CSV Amazon |
 | A | su Amazon con rotta ma assente da tutti i tracking della station | la Nota dice se è "presente in Amazon anche su" un'altra station (prestito: cercarlo in quel tracking) oppure se è un nuovo assunto/dimesso non ancora inserito |
 | ORE | più di 10 ore lavorate nel giorno, oppure una cella con un valore oltre 24 (es. 78: errore di digitazione) | chiedere agli Ops di verificare e correggere le ore del giorno; il valore oltre 24 non viene usato per trasferta e rotta |
 | ? | manca il CSV Amazon di quel giorno | caricare il CSV e rilanciare |

@@ -3,10 +3,10 @@
  * CSV unito con la colonna Station). Parsing puro sul testo del file.
  */
 import { num } from "./grid";
-import { STATIONS, type Station } from "./regole";
+import { STATIONS_CSV, type StationCsv } from "./regole";
 
 export type FlexRow = {
-  station: Station;
+  station: StationCsv;
   data: string; // AAAA-MM-GG
   nome: string;
   driverId: string; // maiuscolo
@@ -14,7 +14,7 @@ export type FlexRow = {
   spediti: number;
 };
 
-export type FlexFile = { rows: FlexRow[]; stations: Station[]; giorni: string[] };
+export type FlexFile = { rows: FlexRow[]; stations: StationCsv[]; giorni: string[] };
 
 /** Intestazione del CSV Amazon (con o senza la colonna Station davanti). */
 export function isFlexHeader(cols: string[]): boolean {
@@ -24,9 +24,9 @@ export function isFlexHeader(cols: string[]): boolean {
 }
 
 /** Station dal nome file: DER1_26_10_26.csv, DER1_5.csv, cartella/DER1 … */
-export function stationFromCsvName(name: string): Station | null {
+export function stationFromCsvName(name: string): StationCsv | null {
   const up = name.toUpperCase();
-  return STATIONS.find((s) => new RegExp(`(^|[\\\\/_\\- ])${s}([_\\- .]|$)`).test(up)) ?? STATIONS.find((s) => up.includes(s)) ?? null;
+  return STATIONS_CSV.find((s) => new RegExp(`(^|[\\\\/_\\- ])${s}([_\\- .]|$)`).test(up)) ?? STATIONS_CSV.find((s) => up.includes(s)) ?? null;
 }
 
 /**
@@ -50,8 +50,8 @@ export function parseFlexRows(table: string[][], fileName: string): FlexFile {
   const rows: FlexRow[] = [];
   for (const r of table.slice(1)) {
     if (!r || r.every((v) => !v || !v.trim())) continue;
-    const st = (cStation >= 0 ? (r[cStation] ?? "").trim().toUpperCase() : fromName) as Station | null;
-    if (!st || !STATIONS.includes(st)) continue;
+    const st = (cStation >= 0 ? (r[cStation] ?? "").trim().toUpperCase() : fromName) as StationCsv | null;
+    if (!st || !STATIONS_CSV.includes(st)) continue;
     const data = (r[cData] ?? "").trim().slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) continue;
     const driverId = (r[cId] ?? "").trim().toUpperCase();

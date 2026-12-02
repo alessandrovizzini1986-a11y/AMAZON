@@ -18,7 +18,8 @@ const KIND_LABEL: Record<string, string> = { TRACKING: "Tracking", FLEX: "CSV Am
 function metasDi(f: FileLocale): FileMeta[] {
   const base = { nomeFile: f.nome, hashSha256: f.hash };
   if (f.kind === "FLEX") {
-    return (f.giorniFlex ?? []).map((g) => ({ ...base, tipo: "FLEX_CSV", station: g.station, anno: Number(g.data.slice(0, 4)), mese: Number(g.data.slice(5, 7)), giorno: Number(g.data.slice(8, 10)), righe: g.righe }));
+    // i CSV delle station non nostre (DVN5, DVN6, DLZ3) si usano nel controllo ma non entrano nel registro dei file
+    return (f.giorniFlex ?? []).flatMap((g) => { const st = STATIONS.find((x) => x === g.station); return st ? [{ ...base, tipo: "FLEX_CSV" as const, station: st, anno: Number(g.data.slice(0, 4)), mese: Number(g.data.slice(5, 7)), giorno: Number(g.data.slice(8, 10)), righe: g.righe }] : []; });
   }
   return f.mesi.map((m) => ({
     ...base, tipo: f.kind === "ZUCCHETTI" ? "ZUCCHETTI" : f.tipo === "SIC" ? "TRACKING_SIC" : "TRACKING_STD",

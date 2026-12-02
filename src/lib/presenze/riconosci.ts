@@ -5,7 +5,7 @@
 import Papa from "papaparse";
 import type { SheetGrid } from "@/domain/presenze/grid";
 import { isFlexHeader, parseFlexRows, type FlexRow } from "@/domain/presenze/flex";
-import { stationFromName, type Station } from "@/domain/presenze/regole";
+import { STATIONS, stationFromName, type Station, type StationCsv } from "@/domain/presenze/regole";
 import { findTrackingSheet, tipoFromName } from "@/domain/presenze/tracking";
 import { isZucchettiName, meseFromZucchettiName, stationFromZucchettiName } from "@/domain/presenze/controlloFineMese";
 import { workbookToGrids } from "./excelGrid";
@@ -25,7 +25,7 @@ export type FileLocale = {
   /** tracking: mesi presenti solo in parte (meno di 15 giorni nel foglio di quel mese). Non valgono come mese coperto: si avvisa. */
   parziali?: MeseParziale[];
   /** CSV Amazon: righe per station e giorno */
-  giorniFlex?: { station: Station; data: string; righe: number }[];
+  giorniFlex?: { station: StationCsv; data: string; righe: number }[];
   righe: number;
   /** Excel originale (rielaborato quando si lancia un controllo) */
   buffer?: ArrayBuffer;
@@ -123,7 +123,7 @@ export async function riconosci(file: File): Promise<FileLocale> {
     if (!table.length || !isFlexHeader(table[0])) throw new Error("CSV non riconosciuto: non è un export Amazon \"Addetti alla consegna\"");
     const f = parseFlexRows(table, file.name);
     if (!f.rows.length) throw new Error("CSV Amazon senza righe valide");
-    const per = new Map<string, { station: Station; data: string; righe: number }>();
+    const per = new Map<string, { station: StationCsv; data: string; righe: number }>();
     for (const r of f.rows) {
       const k = `${r.station}|${r.data}`;
       const x = per.get(k);
@@ -131,7 +131,7 @@ export async function riconosci(file: File): Promise<FileLocale> {
       else per.set(k, { station: r.station, data: r.data, righe: 1 });
     }
     const giorniFlex = [...per.values()].sort((a, b) => (a.station + a.data).localeCompare(b.station + b.data));
-    return { ...base, kind: "FLEX", mesi: [...new Set(f.giorni.map((d) => d.slice(0, 7)))].sort(), giorniFlex, righe: f.rows.length, flexRows: f.rows, station: f.stations.length === 1 ? f.stations[0] : undefined };
+    return { ...base, kind: "FLEX", mesi: [...new Set(f.giorni.map((d) => d.slice(0, 7)))].sort(), giorniFlex, righe: f.rows.length, flexRows: f.rows, station: f.stations.length === 1 ? STATIONS.find((x) => x === f.stations[0]) : undefined };
   }
 
   if (!/\.xls[xm]$/.test(lower)) throw new Error("formato non gestito: servono .xlsx, .xlsm o .csv");

@@ -4,6 +4,10 @@
  */
 export const STATIONS = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"] as const;
 export type Station = (typeof STATIONS)[number];
+/** Station non nostre dove i nostri driver possono essere mandati (DVN1 → DVN5/DVN6, DLZ2 → DLZ3): se ne legge il CSV Amazon, non hanno tracking. */
+export const STATIONS_ESTERNE = ["DVN5", "DVN6", "DLZ3"] as const;
+export type StationCsv = Station | (typeof STATIONS_ESTERNE)[number];
+export const STATIONS_CSV: readonly StationCsv[] = [...STATIONS, ...STATIONS_ESTERNE];
 
 /** Città nei nomi file Zucchetti → station */
 export const CITTA: Record<string, Station> = {
