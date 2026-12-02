@@ -85,8 +85,45 @@ export function leggiGrigliaGls(sheets: SheetGrid[], mese: string): { griglia: P
   throw new Error(`griglia del mese ${nomeMese.toLowerCase()} (intestazione "Codice Fiscale … Valore" con le date) non trovata`);
 }
 
+/**
+ * Ore lavorate di domenica o in un festivo (patrono compreso). Nel file il foglio del mese somma solo le ore
+ * feriali: quelle festive restano nel foglio "Presenze" (colonne "ordinaria festiva …" e "straordinario festivo …")
+ * e senza questo passaggio sparirebbero dal conto. Si aggiungono alla griglia, giorno per giorno, solo se non
+ * ci sono già (un file che le somma da solo non viene contato due volte). Restituisce le ore aggiunte.
+ */
+export function aggiungiOreFestive(sheets: SheetGrid[], mese: string, griglia: PersonaGrigliaGls[]): number {
+  const ws = sheets.find((w) => w.name.trim().toLowerCase() === "presenze");
+  if (!ws) return 0;
+  const hr = ws.rows.slice(0, 5).findIndex((r) => r.some((v) => s(v).toLowerCase() === "codice fiscale") && r.some((v) => s(v).toLowerCase().startsWith("ordinaria festiva")));
+  if (hr < 0) return 0;
+  const h = ws.rows[hr].map((v) => s(v).toLowerCase().replace(/\s+/g, " "));
+  const c = (n: string) => h.indexOf(n);
+  const k = { cf: c("codice fiscale"), data: c("data") };
+  // colonna festiva → voce della griglia, e colonna feriale già sommata in quella voce
+  const coppie = ([
+    { fest: c("ordinaria festiva diurna"), fer: c("ordinaria feriale diurna"), voce: "Ordinarie" }, { fest: c("ordinaria festiva notturna"), fer: c("ordinaria feriale notturna"), voce: "Notturno" },
+    { fest: c("straordinario festivo diurno"), fer: c("straordinario feriale diurno"), voce: "Straordinari" }, { fest: c("straordinario festivo notturno"), fer: c("straordinario feriale notturno"), voce: "Straordinari notturni" },
+  ] as { fest: number; fer: number; voce: VoceGls }[]).filter((x) => x.fest >= 0);
+  if (k.cf < 0 || k.data < 0 || !coppie.length) return 0;
+  const per = new Map(griglia.map((p) => [p.cf, p]));
+  let aggiunte = 0;
+  for (let r = hr + 1; r < ws.rows.length; r++) {
+    const p = per.get(normCf(s(at(ws, r, k.cf)))), d = isoData(at(ws, r, k.data));
+    if (!p || !d?.startsWith(mese)) continue;
+    for (const { fest, fer, voce } of coppie) {
+      const f = num(at(ws, r, fest)), feriali = fer >= 0 ? num(at(ws, r, fer)) : 0, ora = p.voci[voce]?.[d] ?? 0;
+      if (f <= 0 || ora >= feriali + f - 0.01) continue; // niente da aggiungere, o già dentro
+      (p.voci[voce] ??= {})[d] = Math.round((feriali + f) * 1e6) / 1e6;
+      aggiunte += feriali + f - ora;
+    }
+  }
+  return Math.round(aggiunte * 100) / 100;
+}
+
 export function leggiPresenzeGls(sheets: SheetGrid[], mese: string): PresenzeGls {
-  return { mese, anagrafica: leggiAnagraficaGls(sheets), ...leggiGrigliaGls(sheets, mese) };
+  const g = leggiGrigliaGls(sheets, mese);
+  aggiungiOreFestive(sheets, mese, g.griglia);
+  return { mese, anagrafica: leggiAnagraficaGls(sheets), ...g };
 }
 
 /** Totale di una voce di una persona nel mese. */

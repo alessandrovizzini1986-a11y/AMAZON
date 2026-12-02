@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Cell, SheetGrid } from "@/domain/presenze/grid";
+import { aggiungiOreFestive, type PersonaGrigliaGls } from "@/domain/gls/presenze";
 import { csvVerificaGls, isGiornalieroGls, isTimbrature, isZucchetti, leggiGiornalieroGls, leggiTimbrature, leggiZucchetti, minutiDi, oreTimbrate, riepilogoVerificaGls, senzaDoppie, verificaGls, type Timbratura } from "@/domain/gls/verifica";
 
 const grid = (name: string, rows: Cell[][]): SheetGrid => ({ name, rows, formulas: new Set(), notes: new Map() });
@@ -113,5 +114,21 @@ describe("GLS: verifica", () => {
   it("le chiavi delle righe sono stabili e uniche", () => {
     const e = verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11"), zucchetti: leggiZucchetti(Z), timbrature: leggiTimbrature(TB, "2026-11") });
     expect(new Set(e.richieste.map((r) => r.chiave)).size).toBe(e.richieste.length);
+  });
+});
+
+describe("GLS: ore lavorate nei festivi", () => {
+  const H = ["Data", "Codice fiscale", "ordinaria feriale diurna", "ordinaria festiva diurna", "straordinario feriale diurno", "straordinario festivo diurno"];
+  const foglio = [grid("Presenze", [[], H, [D(27), CF.A, 7.8, 0, 1, 0], [D(30), CF.A, 0, 7.8, 0, 1.2], [D(30), CF.B, 0, 6, 0, 0]])];
+  it("il foglio del mese somma solo le feriali: le festive si aggiungono dal foglio Presenze", () => {
+    const g: PersonaGrigliaGls[] = [{ cf: CF.A, nome: "A", mansione: "", voci: { Ordinarie: { "2026-11-27": 7.8 }, Straordinari: { "2026-11-27": 1 } } }, { cf: CF.B, nome: "B", mansione: "", voci: {} }];
+    expect(aggiungiOreFestive(foglio, "2026-11", g)).toBe(15);
+    expect(g[0].voci).toEqual({ Ordinarie: { "2026-11-27": 7.8, "2026-11-30": 7.8 }, Straordinari: { "2026-11-27": 1, "2026-11-30": 1.2 } });
+    expect(g[1].voci.Ordinarie).toEqual({ "2026-11-30": 6 });
+    // un file che le ha già nella griglia non si conta due volte
+    expect(aggiungiOreFestive(foglio, "2026-11", g)).toBe(0);
+  });
+  it("senza le colonne festive non cambia niente", () => {
+    expect(aggiungiOreFestive([grid("Presenze", [[], ["Data", "Codice fiscale"], [D(30), CF.A]])], "2026-11", [])).toBe(0);
   });
 });
