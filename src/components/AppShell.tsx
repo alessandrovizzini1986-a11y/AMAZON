@@ -10,6 +10,8 @@ import { MenuAttivoBarra } from "./MenuAttivo";
 import { MarcaScroll } from "./MarcaScroll";
 import { GuardiaStagista } from "./GuardiaStagista";
 import { TracciaUso } from "./TracciaUso";
+import { BarraCaricamento } from "./BarraCaricamento";
+import { Suspense } from "react";
 
 const ROLE_LABEL: Record<SessionUser["role"], string> = {
   ADMIN: "Fleet Manager",
@@ -81,6 +83,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
         </div>
       </header>
 
+      <Suspense fallback={null}><BarraCaricamento /></Suspense>
       <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-6 md:px-8 md:pb-16 md:pt-10 print:max-w-none print:p-0">{children}</main>
 
       <MarcaScroll />
