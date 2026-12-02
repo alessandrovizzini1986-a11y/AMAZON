@@ -151,7 +151,7 @@ Sul portale i primi tre sono tutti rossi: è il registro che ti dice **se il doc
     {
       slug: "chi-manda-cosa", titolo: "Chi manda cosa e come si chiede", minuti: 8,
       obiettivo: "Sapere a chi chiedere ogni documento e usare i messaggi già pronti.",
-      testo: `Nessun documento nasce da noi, tranne due. Il lavoro è **chiedere in tempo** alla persona giusta.
+      testo: `Quasi nessun documento nasce da noi. Il lavoro è **chiedere in tempo** alla persona giusta.
 
 **Chi prepara cosa**
 
@@ -160,7 +160,7 @@ Sul portale i primi tre sono tutti rossi: è il registro che ti dice **se il doc
 | Documenti di Adecco (DM10, UNIEMENS, F24, INAIL, Visura, Attestazioni, cedolini) | Il referente di Adecco |
 | **TRC payroll file di Adecco** | L'ufficio payroll di Adecco: è una persona diversa dal referente |
 | Documenti di Professional Solutions (DM10, UNIEMENS, F24, Cassetto, cedolone, SANILOG, EBILOG, TRC, Attestazioni) | Il referente di Professional Solutions |
-| **Elenco del Personale** (di tutte e due) | Il titolare |
+| **Elenco del Personale** (di tutte e due) | La stessa persona che manda il TRC di Adecco |
 | **WHC** | Il titolare |
 
 I nomi veri sono nel registro: ogni riga ha scritto di chi è.
@@ -186,7 +186,7 @@ Dopo averlo mandato, porta le righe a **Richiesto**: così chi apre il registro 
 **Regola da ricordare:** chiedi presto, e chiedi tutto in un messaggio solo.`,
       esercizi: [
         g("a", scelta("Manca il TRC payroll file di Adecco. A chi lo chiedi?", ["Al referente di Adecco che manda gli altri documenti", "All'ufficio payroll di Adecco", "Al referente di Professional Solutions"], 1, "Il TRC di Adecco lo prepara il payroll, non il referente degli altri documenti."),
-          scelta("Manca l'Elenco del Personale di Adecco. Chi lo prepara?", ["Adecco", "Il titolare", "Amazon"], 1, "Elenco del Personale e WHC li prepara il titolare, per tutte e due le aziende.")),
+          scelta("Manca il WHC di Professional Solutions. Chi lo prepara?", ["Adecco", "Il titolare", "Amazon"], 1, "Il WHC lo prepara il titolare.")),
         g("b", scelta("Sono arrivati i cedolini di Adecco. Puoi caricarli subito nel folder LUL?", ["Sì, così come sono", "No: prima vanno ripuliti, sul portale va solo il file _redacted", "Sì, basta rinominarli"], 1, "I cedolini hanno dati personali che vanno tolti prima: si carica solo la versione ripulita.")),
         g("c", scelta("Nel cedolino ripulito, quale di questi dati resta visibile?", ["Il codice fiscale", "L'IBAN", "Il netto in busta"], 2, "Si tolgono codici fiscali, IBAN, sindacato, pignoramenti e addizionali. Netto e IRPEF restano."),
           scelta("Quale di questi dati va tolto dal cedolino prima di caricarlo?", ["Il netto in busta", "La trattenuta sindacale", "L'IRPEF"], 1, "La trattenuta sindacale è un dato riservato e va tolta. Netto e IRPEF restano.")),
