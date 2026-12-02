@@ -76,7 +76,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5">
       <h2 className="text-[19px] font-semibold">Carica consuntivo</h2>
-      <Dropzone titolo="Trascina qui la fattura ADIT o i Costi del personale PS" aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
+      <Dropzone riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
         testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto, letti nel browser. Al sito vanno solo le righe CDC 5569; il file non viene salvato.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}

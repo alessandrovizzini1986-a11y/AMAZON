@@ -22,7 +22,7 @@ Il **terzo lunedì del mese**, dopo la [Verifica tracking](/vademecum/13-presenz
 
 | File | Dove si trova |
 |---|---|
-| Tracking SIC e STD delle 7 station, già verificati | Sono già nell'archivio di questo PC se hai fatto la Verifica tracking |
+| Tracking SIC e STD delle 7 station, già verificati | Sono già nell'archivio se tu o un collega avete fatto la Verifica tracking |
 | Presenze GLS del mese, **solo il file Delivery** | `Adecco › IT_ADECCO-Outsourcing_OPS-Industrial-Logistic - GLS - CASTEL MAGGIORE › 04-PRESENZE`, file `GLS Castel Maggiore - Presenze MESE_ANNO_Delivery` |
 
 **I passi**
@@ -58,7 +58,7 @@ Per impararlo passo per passo c'è il corso **La stima di metà mese** in [Corsi
 ### Il giorno di chiusura ([/costi/fine-mese](/costi/fine-mese))
 
 1. Scegli il **mese di competenza** e guarda il **semaforo**:
-   - i 14 tracking del mese (7 STD e 7 SIC) nell'archivio di questo PC, gli stessi del modulo Presenze: se mancano, trascinali lì;
+   - i 14 tracking del mese (7 STD e 7 SIC) nell'archivio, gli stessi del modulo Presenze (arrivano anche quelli caricati da un altro PC): se mancano, trascinali lì;
    - il controllo Zucchetti di fine mese fatto;
    - l'anagrafica CDL con al massimo 3 mesi;
    - l'ADIT del mese prima caricato, da cui si prendono le tariffe STD.

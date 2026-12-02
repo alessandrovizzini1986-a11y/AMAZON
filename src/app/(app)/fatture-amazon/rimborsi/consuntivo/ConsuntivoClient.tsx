@@ -56,7 +56,7 @@ export function ConsuntivoClient() {
   const mesi = [...new Set(righe.map((r) => r.mese))].sort((a, b) => a - b);
   return (
     <div className="flex flex-col gap-5">
-      <Dropzone titolo="Consuntivo contabile" aiuto="consuntivo.file" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
+      <Dropzone riservato titolo="Consuntivo contabile" aiuto="consuntivo.file" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
         testo={<>Trascina <b>consuntivo_costi_fatturato_AAAA.xlsx</b> (foglio SOLITO). Il file non si salva: il sito tiene solo i totali per mese, DS e voce.</>} />
       {msg && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{msg}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ {fatto} <Link className="underline" href="/fatture-amazon/rimborsi">Apri Rimborsi</Link></p>}

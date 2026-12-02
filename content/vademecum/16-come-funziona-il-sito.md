@@ -19,7 +19,7 @@ Il menu in alto è diviso per tema; ogni voce apre una tendina con le pagine e u
 | **Telematica** (solo admin) | Una voce sola: apre la sezione, con le schede Mappa · Giornata · Il mese · Carburante · Collegamento |
 | **Amazon** | Fatture · Fatturato · Rimborsi · Forecast (lo storico del forecast è una scheda dentro Forecast) |
 | **Spese mezzi** | Stato del mese · Telepass · Carburante Q8 · Fuel card e Telepass · File già elaborati |
-| **Strumenti** | Telefoni e SIM · Spedizioni GLS · [Archivio file](/archivio): i file trascinati nel sito |
+| **Strumenti** | Telefoni e SIM · Spedizioni GLS · [Archivio file](/archivio): i file trascinati, chi li ha caricati |
 | **Aiuto** | [Corsi](/corsi): lezioni ed esercizi · Vademecum · [Glossario](/vademecum/18-glossario) · Tour del sito · Training |
 | **Gestione** (solo admin) | Utenti · Uso del sito · Registro attività · Configurazione · Portali fornitori · Import iniziale |
 
@@ -43,7 +43,15 @@ Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: t
 
 I file originali (PDF, Excel, CSV) **non vengono mai salvati sul sito**: si leggono nel browser e al sito arrivano solo i dati che servono.
 
-**Archivio di questo PC.** Ogni file che trascini resta anche nell'archivio del browser per 120 giorni dall'ultimo uso: dopo un aggiornamento della pagina, o in un'altra sezione, premi **Dall'archivio di questo PC** sotto la zona di trascinamento e scegli il file invece di ritrascinarlo. In [Archivio file](/archivio) li vedi tutti, li riscarichi o li togli. Il file di Portali (credenziali) non entra mai nell'archivio.
+**Archivio file.** Ogni file che trascini va anche sul sito per 90 giorni e resta nel browser di questo PC per 120 giorni dall'ultimo uso. Sotto la zona di trascinamento leggi chi ha caricato gli ultimi file di quella pagina e quando; con **Dall'archivio** riprendi un file tuo o di un collega senza ritrascinarlo. In [Archivio file](/archivio) vedi tutti i file sul sito (con chi li ha caricati e fino a quando restano), li riscarichi o li togli.
+
+| File | Chi li vede sul sito |
+|---|---|
+| Fatture, forecast, Q8, Telepass, Area C, ZTL, RMPP, flotta | Chi può aprire la pagina da cui sono stati caricati |
+| 🔒 Riservati: costi del personale, anagrafica CDL, MOG, file GLS, consuntivo rimborsi, DPI | Solo il super admin e le persone che sceglie lui in Archivio file |
+| Telefoni (PIN e PUK) e Portali (credenziali) | Nessuno: i telefoni restano solo su questo PC, Portali da nessuna parte |
+
+Dopo 90 giorni il file si cancella dal sito; restano i riepiloghi che ogni pagina ha salvato (totali, righe, fatture).
 
 **Sigle.** Le sigle sottolineate a puntini (SIC, STD, CDC, F.O.…) mostrano il significato al passaggio del mouse e portano al [Glossario](/vademecum/18-glossario).
 

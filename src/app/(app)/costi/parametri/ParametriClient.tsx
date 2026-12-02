@@ -116,7 +116,7 @@ export function AnagraficaCDLClient() {
   const prima = dati?.ante.riepilogoPrima;
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo="Trascina qui l'anagrafica CDL" aiuto="costi.anagrafica" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
+      <Dropzone riservato titolo="Trascina qui l'anagrafica CDL" aiuto="costi.anagrafica" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
         testo={<><code>DB_CDL_base_MMAA_AmazonGLS_BO.xlsx</code>: si legge qui nel browser, al sito vanno solo le colonne del costo (CF, nome, station, contratto, CDL, saving).</>} />
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}

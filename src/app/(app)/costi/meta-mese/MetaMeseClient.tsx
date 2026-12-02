@@ -156,7 +156,7 @@ export function MetaMeseClient(p: Props) {
         <p className="mt-2 text-ink-muted">Il file presenze GLS è <b>{nomePresenzeGls(p.mese)}</b> e si trova qui: <span className="font-mono text-[13px]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>. Serve solo il file <b>Delivery</b>, non il Magazzino.</p>
       </section>
 
-      <Dropzone titolo="Tracking del mese e presenze GLS" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
+      <Dropzone riservato titolo="Tracking del mese e presenze GLS" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
         testo={<>Trascina qui i <b>tracking SIC e STD</b> già verificati (se li hai caricati in Presenze sono già qui) e il file <b>presenze GLS Delivery</b> di {it(p.mese)}. Il tipo si riconosce dal contenuto.</>} />
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
 

@@ -1811,3 +1811,36 @@ model PresenzeFileParte {
 
   @@id([hash, n])
 }
+
+// File trascinati nelle pagine (Dropzone), condivisi per 90 giorni: gli altri vedono chi ha caricato cosa
+// e possono riusarlo senza ricaricarlo. Contenuto compresso (gzip) in parti da 3 MB al massimo.
+// Un file "riservato" lo vedono solo il super admin e gli utenti scelti da lui (AppConfig archivio.riservati.utenti).
+model FileCondiviso {
+  hash         String    @id // sha256 del file originale
+  nome         String
+  tipo         String // tipo MIME
+  dimensione   Int // byte del file originale
+  sezione      String // titolo del riquadro dove è stato caricato
+  pagina       String // percorso della pagina: chi non può aprirla non vede il file
+  riservato    Boolean   @default(false)
+  size         Int // byte compressi
+  parti        Int
+  completo     Boolean   @default(false)
+  caricatoDaId String
+  caricatoDa   String
+  caricatoIl   DateTime  @default(now())
+  scadeIl      DateTime
+  contenuto    FileCondivisoParte[]
+
+  @@index([scadeIl])
+  @@index([pagina])
+}
+
+model FileCondivisoParte {
+  hash String
+  n    Int
+  dati Bytes
+  file FileCondiviso @relation(fields: [hash], references: [hash], onDelete: Cascade)
+
+  @@id([hash, n])
+}

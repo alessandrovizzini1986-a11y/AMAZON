@@ -16,6 +16,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Codici stazione che appartengono ad appalti diversi da Amazon (es. GLS) — usato per separare i subtotali per appalto in dashboard",
   },
+  "archivio.riservati.utenti": {
+    value: "[]",
+    type: "string[]",
+    description: "Utenti (id) che, oltre al super admin, vedono i file riservati dell'archivio condiviso (buste, costi del personale, telefoni, GLS)",
+  },
 };
 
 export async function getConfigRaw(key: string): Promise<string> {
