@@ -711,6 +711,37 @@ model RmppRiga {
   @@index([mese])
 }
 
+// Divise e DPI. Un form di inventario per riga (export di Microsoft Forms, chiave = Id del form):
+// la giacenza di una station è il suo ultimo form. quantita = { "PANTALONE|M": 214, "SCARPE|42": 11, ... }.
+model DpiInventario {
+  formId      Int      @id
+  station     String
+  data        String
+  compilatoIl String
+  compilatoDa String   @default("")
+  quantita    Json
+  nomeFile    String
+  caricatoDa  String
+  caricatoIl  DateTime @default(now())
+
+  @@index([station, data])
+}
+
+// Ordini di divise e DPI. stato: RICHIESTO, CONFERMATO, ARRIVATO, ANNULLATO. righe = [{ articolo, prodotto, taglia, qta, codice, prezzo }].
+model DpiOrdine {
+  id           String   @id @default(cuid())
+  numero       String   @default("")
+  data         String
+  destinazione String
+  fornitore    String   @default("")
+  stato        String   @default("RICHIESTO")
+  arrivatoIl   String?
+  note         String   @default("")
+  righe        Json
+  creatoDa     String
+  creatoIl     DateTime @default(now())
+}
+
 // Censimento fuel card Q8 (foglio Carte Q8 Flotte). Nome diverso da FuelCard,
 // che esiste già (carte legate ai veicoli per le FuelTransaction).
 model CartaCarburante {

@@ -41,3 +41,18 @@ Regola unica: **ogni ordine, su qualsiasi portale, diventa righe nel foglio `Ord
 | DER1 | 13/11/2024 | 469901/1159400 | 8181044 | 29/11/2024 | 12/12/2024 | 29 | FELPA | S | 18 | 14,60 | 262,80 |
 
 Un ordine con 5 taglie diverse = 5 righe, stessa DATA ORDINE e stesso N° ORDINE. Il foglio `ORDINI_2026` non si usa.
+
+## Giacenze nel sito: pagina Divise e DPI
+
+In **Strumenti → [Divise e DPI](/divise-dpi)** il sito tiene le giacenze di ogni station.
+
+| Cosa | Come |
+|---|---|
+| Giacenza | È l'**ultimo form di inventario** compilato dalla station (scarpe per numero, gilet, guanti, pantaloni, magliette, felpe e giacche per taglia). Il form è un conteggio: il più recente sostituisce i precedenti. |
+| Aggiornare | Ogni mese si scarica l'Excel da Microsoft Forms e lo si trascina nella pagina. Si può ricaricare lo stesso file: i form già salvati non si duplicano. |
+| Ordini | **Nuovo ordine**: si incolla la tabella dell'ordine (Articolo, Taglia, Qtà, Codice, Categoria, Prezzo) copiata da Excel o dalla mail. Lo stato passa da Richiesto a Confermato ad Arrivato. |
+| In arrivo | I pezzi degli ordini non ancora arrivati compaiono in blu accanto alla giacenza. Un ordine segnato **Arrivato** si somma alla giacenza finché la station non compila un form con data successiva. |
+| Da guardare nei form | Station senza form da più di 35 giorni, divise identiche per tre form di fila, lo stesso numero su tutte le taglie, divise passate a zero di colpo, due form lo stesso giorno. |
+| Prima di una scorta | Il riquadro «La scorta dell'ultimo ordine grande» confronta i pezzi ordinati con quelli ancora in giacenza: si ordina solo quello che è davvero uscito. |
+
+Regola: **prima di ordinare si guarda la pagina**, e se il form della station è vecchio lo si fa rifare.
