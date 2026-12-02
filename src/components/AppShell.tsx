@@ -64,6 +64,8 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
           </nav>
 
           <div data-tour="account" className="ml-auto flex items-center gap-2 md:ml-0">
+            {/* posto dell'albero di Natale (components/natale): vuoto e nascosto fuori stagione */}
+            <span data-albero-natale className="empty:hidden" />
             {pagine.length > 2 && <CercaPagine pagine={pagine} />}
             <Link
               href="/account"

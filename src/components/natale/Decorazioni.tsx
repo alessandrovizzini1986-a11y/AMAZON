@@ -6,42 +6,62 @@ import { avvisa } from "@/lib/avvisi";
 import { CHIAVE_BEFANA, type Periodo } from "./periodo";
 
 /**
- * Addobbi di Natale (scaricati solo in stagione, vedi ./Addobbi.tsx): lucine sotto la barra in alto, albero in basso
- * a destra, e il 7 gennaio la Befana che se lo porta via nel sacco. Solo SVG e CSS, niente immagini né librerie.
- * L'albero si nasconde per la giornata con la ×; con "riduci animazioni" le luci restano accese ferme e la Befana non vola.
+ * Addobbi di Natale (scaricati solo in stagione, vedi ./Addobbi.tsx): lucine sotto la barra in alto, albero nella barra
+ * accanto alla ricerca, cappello sul logo, e il 7 gennaio la Befana che si porta via l'albero nel sacco.
+ * Solo SVG e CSS, niente immagini né librerie. Con "riduci animazioni" le luci restano accese ferme e la Befana non vola.
  */
-const CHIAVE_NASCOSTO = "fleet:albero-nascosto";
-const oggiTesto = () => new Date().toLocaleDateString("sv-SE");
-
 /** soloLogo: nella pagina di accesso solo il cappello sul logo (la neve c'è già). */
 export function Decorazioni({ periodo, anno, soloLogo = false }: { periodo: Periodo; anno: number; soloLogo?: boolean }) {
   const [loghi, setLoghi] = useState<Element[]>([]);
-  useEffect(() => { if (periodo === "albero") setLoghi([...document.querySelectorAll("[data-logo-natale]")]); }, [periodo]);
-  const [nascosto, setNascosto] = useState(false);
+  // l'albero sta nella barra in alto, nel posto [data-albero-natale] accanto alla ricerca: non copre niente
+  const [posto, setPosto] = useState<Element | null>(null);
   const [festa, setFesta] = useState(false);
   const [fase, setFase] = useState<"albero" | "arriva" | "via" | "finito">(periodo === "befana" ? "arriva" : "albero");
   const [lucine, setLucine] = useState(0);
+  const [volo, setVolo] = useState<React.CSSProperties>({});
   const ridotto = useRef(false);
 
   useEffect(() => {
+    if (periodo === "albero") setLoghi([...document.querySelectorAll("[data-logo-natale]")]);
+    setPosto(document.querySelector("[data-albero-natale]"));
     ridotto.current = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    try { if (periodo === "albero" && localStorage.getItem(CHIAVE_NASCOSTO) === oggiTesto()) setNascosto(true); } catch { /* niente */ }
     const conta = () => setLucine(Math.ceil(window.innerWidth / 44));
     conta(); window.addEventListener("resize", conta);
     if (periodo !== "befana") return () => window.removeEventListener("resize", conta);
-    // la Befana: arriva (2,4 s), mette l'albero nel sacco, riparte (2,4 s)
+    // la Befana: arriva sotto l'albero (2,4 s), l'albero salta nel sacco, riparte (2,6 s)
     const fine = () => { try { localStorage.setItem(CHIAVE_BEFANA, String(anno)); } catch { /* niente */ } setFase("finito"); avvisa("La Befana si è portata via le feste. Ci vediamo a dicembre! 🧹", { tipo: "info", secondi: 6 }); };
     if (ridotto.current) { const t = setTimeout(fine, 800); return () => { clearTimeout(t); window.removeEventListener("resize", conta); }; }
-    const t1 = setTimeout(() => setFase("via"), 2600), t2 = setTimeout(fine, 5600);
+    const t1 = setTimeout(() => setFase("via"), 2600), t2 = setTimeout(fine, 5800);
     return () => { clearTimeout(t1); clearTimeout(t2); window.removeEventListener("resize", conta); };
   }, [periodo, anno]);
 
-  const nascondi = () => { try { localStorage.setItem(CHIAVE_NASCOSTO, oggiTesto()); } catch { /* niente */ } setNascosto(true); avvisa("Albero nascosto fino a domani", { tipo: "info", secondi: 2.5 }); };
+  // la Befana punta all'albero: si misura dopo che è comparso nella barra
+  useEffect(() => {
+    if (periodo !== "befana" || !posto) return;
+    const raf = requestAnimationFrame(() => {
+      const r = posto.querySelector(".natale-albero")?.getBoundingClientRect();
+      if (!r || !r.width) return;
+      const W = window.innerWidth < 768 ? 120 : 170, H = W * (114 / 170);
+      const bx = r.left + r.width / 2, by = r.top + r.height / 2;
+      const left = Math.max(8, Math.min(window.innerWidth - W - 8, bx - W * 0.32)), top = r.bottom + 18;
+      // il sacco è al 32% della larghezza e al 78% dell'altezza della Befana
+      setVolo({ ["--bl" as string]: `${left}px`, ["--bt" as string]: `${top}px`, ["--sx" as string]: `${left + W * 0.32 - bx}px`, ["--sy" as string]: `${top + H * 0.78 - by}px` });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [periodo, posto]);
+
   const auguri = () => { setFesta(true); setTimeout(() => setFesta(false), 2200); avvisa("Buone feste da FleetDSP! 🎄", { tipo: "info", secondi: 3 }); };
 
   const cappelli = loghi.map((el, i) => createPortal(<span className={`natale-cappello ${el.getAttribute("data-logo-natale") === "grande" ? "grande" : ""}`} aria-hidden><Cappello /></span>, el, `c${i}`));
   if (soloLogo) return <><style>{STILE}</style>{cappelli}</>;
   if (fase === "finito") return null;
+  const albero = (
+    <span className={`natale-albero ${festa ? "festa" : ""} ${fase === "via" ? "nel-sacco" : ""}`} style={volo}>
+      <button type="button" className="albero" onClick={auguri} aria-label="Albero di Natale: auguri" title="Buone feste!">
+        <Albero />
+      </button>
+    </span>
+  );
   return (
     <>
       <style>{STILE}</style>
@@ -51,16 +71,9 @@ export function Decorazioni({ periodo, anno, soloLogo = false }: { periodo: Peri
           {Array.from({ length: lucine }, (_, i) => <span key={i} style={{ left: `${(i + 0.5) * (100 / lucine)}%`, animationDelay: `${(i % 5) * 0.37}s` }} className={`lc lc${i % 5}`} />)}
         </div>
       )}
-      {!nascosto && (
-        <div className={`natale-albero ${festa ? "festa" : ""} ${fase === "via" ? "nel-sacco" : ""}`}>
-          <button type="button" className="albero" onClick={auguri} aria-label="Albero di Natale: auguri">
-            <Albero />
-          </button>
-          {periodo === "albero" && <button type="button" className="chiudi" onClick={nascondi} aria-label="Nascondi l'albero fino a domani" title="Nascondi fino a domani">×</button>}
-        </div>
-      )}
+      {posto && createPortal(albero, posto)}
       {periodo === "befana" && !ridotto.current && (
-        <div className={`natale-befana ${fase === "via" ? "riparte" : ""}`} aria-hidden>
+        <div className={`natale-befana ${fase === "via" ? "riparte" : ""}`} style={volo} aria-hidden>
           <Befana conAlbero={fase === "via"} />
         </div>
       )}
@@ -139,31 +152,26 @@ const STILE = `
 .natale-ghirlanda .lc::before{content:"";position:absolute;left:1px;top:-2px;width:4px;height:3px;background:#555;border-radius:1px}
 .lc0{background:#ff4d5e;--c:#ff4d5e}.lc1{background:#ffd34d;--c:#ffd34d}.lc2{background:#3ddc84;--c:#3ddc84}.lc3{background:#4cc9f0;--c:#4cc9f0}.lc4{background:#f72585;--c:#f72585}
 @keyframes lucina{0%{opacity:.35;box-shadow:none}100%{opacity:1;box-shadow:0 2px 8px 2px var(--c)}}
-.natale-albero{position:fixed;right:14px;bottom:14px;width:74px;height:98px;z-index:30;transition:transform .8s ease-in,opacity .8s}
-.natale-albero .albero{display:block;width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(15,23,42,.25));transition:transform .2s}
-.natale-albero .albero:hover{transform:translateY(-2px) rotate(-2deg)}
-.natale-albero .chiudi{position:absolute;top:-6px;right:-6px;width:22px;height:22px;min-width:0;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface-raised);color:var(--color-ink-muted);font-size:14px;line-height:1;opacity:0;transition:opacity .2s;cursor:pointer}
-.natale-albero:hover .chiudi,.natale-albero .chiudi:focus-visible{opacity:1}
+.natale-albero{display:block;width:34px;height:46px;margin-top:6px;transition:transform .7s cubic-bezier(.5,-0.4,.7,1),opacity .7s}
+.natale-albero .albero{display:block;width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(15,23,42,.2));transition:transform .2s}
+.natale-albero .albero:hover{transform:translateY(-2px) rotate(-3deg)}
 .natale-albero .palla{animation:palla 1.6s ease-in-out infinite alternate}
 .natale-albero .stella{transform-origin:50px 13px;animation:stella 2.4s ease-in-out infinite alternate}
 .natale-albero.festa .palla{animation-duration:.25s}
 .natale-albero.festa .stella{animation:giro 1s linear 2}
-.natale-albero.nel-sacco{transform:translate(-90px,-120px) scale(.15);opacity:0}
+.natale-albero.nel-sacco{transform:translate(var(--sx),var(--sy)) scale(.15);opacity:0}
 @keyframes palla{0%{opacity:.55}100%{opacity:1;filter:brightness(1.35)}}
 @keyframes stella{0%{filter:drop-shadow(0 0 1px #ffd34d)}100%{filter:drop-shadow(0 0 6px #ffd34d)}}
 @keyframes giro{to{transform:rotate(360deg)}}
 .natale-befana{position:fixed;z-index:31;width:170px;height:114px;pointer-events:none;left:-200px;top:30vh;animation:befana-arriva 2.4s cubic-bezier(.3,.7,.4,1) forwards}
 .natale-befana svg{animation:dondola .9s ease-in-out infinite alternate}
-.natale-befana.riparte{left:calc(100vw - 230px);top:calc(100vh - 230px);animation:befana-riparte 2.6s cubic-bezier(.6,0,.8,.6) .4s forwards}
-@keyframes befana-arriva{to{left:calc(100vw - 230px);top:calc(100vh - 230px)}}
-@keyframes befana-riparte{to{left:calc(100vw + 40px);top:-160px;transform:rotate(-12deg)}}
+.natale-befana.riparte{left:var(--bl);top:var(--bt);animation:befana-riparte 2.6s cubic-bezier(.6,0,.8,.6) .5s forwards}
+@keyframes befana-arriva{to{left:var(--bl);top:var(--bt)}}
+@keyframes befana-riparte{to{left:calc(100vw + 40px);top:40vh;transform:rotate(8deg)}}
 @keyframes dondola{from{transform:translateY(-4px) rotate(-3deg)}to{transform:translateY(4px) rotate(2deg)}}
 @media (max-width:767px){
-  .natale-albero{bottom:calc(76px + env(safe-area-inset-bottom));right:10px;width:50px;height:66px}
-  .natale-albero .chiudi{opacity:.9;width:26px;height:26px;top:-10px;right:-10px}
+  .natale-albero{width:28px;height:38px;margin-top:4px}
   .natale-befana{width:120px;height:80px}
-  .natale-befana.riparte{left:calc(100vw - 150px);top:calc(100vh - 220px)}
-  @keyframes befana-arriva{to{left:calc(100vw - 150px);top:calc(100vh - 220px)}}
 }
 @media (prefers-reduced-motion:reduce){.natale-ghirlanda .lc,.natale-albero .palla,.natale-albero .stella,.natale-befana svg{animation:none}.natale-ghirlanda .lc{opacity:1}}
 .natale-cappello{position:absolute;pointer-events:none;width:82%;top:-50%;right:-34%;transform:rotate(18deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,.25));animation:cappello .5s cubic-bezier(.3,1.6,.6,1) both}
