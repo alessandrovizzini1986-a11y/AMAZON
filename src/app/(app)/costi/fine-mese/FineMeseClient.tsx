@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
+import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
 import { riconosci } from "@/lib/presenze/riconosci";
 import { caricaDatiMese } from "@/lib/presenze/carica";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
@@ -70,7 +71,9 @@ export function FineMeseClient(p: Props) {
   const [salvata, setSalvata] = useState<string | null>(null);
   useAvvisoUscita(!!ris && (!salvata || (!!ris.sic && !salvataSic)));
 
-  const aggiorna = async () => {
+  // i tracking caricati da un altro PC arrivano dal sito; dopo un caricamento (forza) si mandano subito
+  const aggiorna = async (forza = false) => {
+    await sincronizzaCondivisi({ forza });
     const f = await elencoFile().catch(() => []);
     setArchivio(f.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, nome: x.nome })));
   };
@@ -83,7 +86,7 @@ export function FineMeseClient(p: Props) {
       try { const r = await riconosci(f); if (r.kind !== "TRACKING") throw new Error("non è un tracking"); await salvaFile(r); msg.push(`${f.name}: ${r.station} ${r.tipo}, mesi ${r.mesi.join(", ")}`); }
       catch (e) { msg.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
-    setAvvisi(msg); await aggiorna(); setLavoro(false);
+    setAvvisi(msg); await aggiorna(true); setLavoro(false);
   };
 
   const stdPresenti = new Set(archivio.filter((a) => a.tipo === "STD").map((a) => a.station));
@@ -310,12 +313,12 @@ export function FineMeseClient(p: Props) {
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Prerequisiti {it(p.mese)}</h2>
         <ul className="flex flex-col gap-1.5 text-sm">
-          <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio di questo PC: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
+          <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
           <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT")} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze → Fine mese)</>}</Semaforo>
           <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>Anagrafica CDL: {p.anagrafica ? <>versione {it(p.anagrafica.mese)} ({p.anagrafica.eta} mesi){p.anagrafica.eta > 3 && " — più di 3 mesi, chiedi a HR quella nuova"}</> : "nessuna (serve per la stima SIC)"}</Semaforo>
           <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
         </ul>
-        <div className="mt-4"><Dropzone titolo="Aggiungi tracking all'archivio di questo PC" aiuto="costi.tracking" accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
+        <div className="mt-4"><Dropzone titolo="Aggiungi tracking all'archivio" aiuto="costi.tracking" accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
           testo={<>Gli stessi file del modulo Presenze: se li hai già caricati lì non serve. Restano solo in questo browser.</>} /></div>
         {avvisi.length > 0 && <ul className="mt-3 text-sm text-ink-muted">{avvisi.map((a) => <li key={a}>• {a}</li>)}</ul>}
         {p.canRun && <><button type="button" className="btn-primary mt-4" disabled={lavoro || !p.tariffeStd || stdPresenti.size === 0} onClick={calcola}>Calcola costi</button> <Aiuto k="costi.calcola" /></>}

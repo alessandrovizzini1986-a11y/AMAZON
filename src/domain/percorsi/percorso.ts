@@ -67,7 +67,7 @@ export function percorsoPresenze(x: { settimana: string; runSettimana: boolean; 
   return {
     id: "presenze", titolo: "Controlli presenze",
     passi: stati([
-      { id: "archivio", titolo: "Carica CSV Amazon e tracking nell'archivio di questo PC", href: "/presenze/archivio", fatto: x.runSettimana, nota: "il sito non vede l'archivio del PC: questo passo risulta fatto quando salvi il controllo" },
+      { id: "archivio", titolo: "Carica CSV Amazon e tracking nell'archivio", href: "/presenze/archivio", fatto: x.runSettimana, nota: "questo passo risulta fatto quando salvi il controllo" },
       { id: "settimanale", titolo: `Esegui e salva il controllo della settimana del ${it(x.settimana)}`, href: "/presenze/settimanale", fatto: x.runSettimana },
       { id: "esiti", titolo: "Manda i messaggi agli Ops e segna gli esiti", href: "/presenze", fatto: x.runSettimana && x.esitiAperti === 0, nota: x.esitiAperti ? `${x.esitiAperti} anomalie ancora aperte` : undefined },
       { id: "fine-mese", titolo: `Controllo di fine mese ${it(x.mese)} (tracking vs Zucchetti)`, href: "/presenze/fine-mese", fatto: x.runFineMese },

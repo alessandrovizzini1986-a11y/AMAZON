@@ -12,7 +12,7 @@ export default async function PresenzeLayout({ children }: { children: React.Rea
   return (
     <div>
       <PresenzeTabs config={can(user, "presenze.config")} />
-      <PrimaVolta id="presenze" titolo="Presenze" passi={["Trascina in Archivio i CSV Amazon e i tracking: restano su questo PC.", "In Settimanale esegui il controllo, salvalo e manda i messaggi agli Ops.", "A fine mese fai il controllo con Zucchetti."]} />
+      <PrimaVolta id="presenze" titolo="Presenze" passi={["Trascina in Archivio i CSV Amazon e i tracking: li trovano anche gli altri PC.", "In Settimanale esegui il controllo, salvalo e manda i messaggi agli Ops.", "A fine mese fai il controllo con Zucchetti."]} />
       {percorso && <Percorso p={percorso} />}
       {children}
     </div>

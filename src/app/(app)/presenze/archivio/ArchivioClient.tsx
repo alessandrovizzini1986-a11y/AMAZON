@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { STATIONS } from "@/domain/presenze/regole";
 import { riconosci, type FileLocale } from "@/lib/presenze/riconosci";
 import { eliminaFile, elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
+import { sincronizzaCondivisi, type EsitoSync } from "@/lib/presenze/condivisi";
 import { registraFile, type FileMeta } from "../actions";
+import { togliCondiviso } from "@/lib/presenze/condivisiServer";
 import { Aiuto, DoveFinisce } from "@/components/Aiuto";
 
 export type Registrato = { tipo: string; station: string; giorno: number; nomeFile: string; caricatoDa: string; caricatoIl: string };
@@ -28,6 +30,7 @@ function metasDi(f: FileLocale): FileMeta[] {
 }
 
 // ora italiana fissa: server (UTC) e browser devono scrivere la stessa ora, altrimenti React segnala un errore di idratazione
+const giorno = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Rome" });
 const dt = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 
 export function ArchivioClient({ mese, registrati, canRun }: { mese: string; registrati: Registrato[]; canRun: boolean }) {
@@ -36,9 +39,15 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
   const [stati, setStati] = useState<Stato[]>([]);
   const [lavoro, setLavoro] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [sync, setSync] = useState<EsitoSync | null>(null);
+  const [sincro, setSincro] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
-  const ricarica = useCallback(async () => {
+  // prima prende dal sito i file caricati dagli altri PC (e manda quelli che ha solo questo), poi mostra l'archivio
+  const ricarica = useCallback(async (forza = false) => {
+    setSincro("Controllo i file sul sito…");
+    const r = await sincronizzaCondivisi({ forza, progress: setSincro });
+    setSync(r); setSincro("");
     try { setLocali(await elencoFile()); } catch { setLocali([]); }
   }, []);
   useEffect(() => { ricarica(); }, [ricarica]);
@@ -65,14 +74,20 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
     if (metas.length && canRun) {
       try { await registraFile(metas); } catch { /* il registro sul server è facoltativo: i file restano locali */ }
     }
-    await ricarica();
+    await ricarica(true);
     setLavoro(false);
     router.refresh();
   };
 
-  const rimuovi = async (hash: string) => {
-    await eliminaFile(hash);
-    await ricarica();
+  const sulSito = useMemo(() => new Map((sync?.sito ?? []).map((f) => [f.hash, f])), [sync]);
+  const rimuovi = async (f: Meta) => {
+    const condiviso = sulSito.get(f.hash);
+    if (condiviso) {
+      if (!window.confirm(`Tolgo "${f.nome}" anche dal sito: sparisce anche dagli altri PC. Va bene?`)) return;
+      try { await togliCondiviso(f.hash); } catch { window.alert("Non riesco a toglierlo dal sito: riprova tra poco."); return; }
+    }
+    await eliminaFile(f.hash);
+    await ricarica(true);
   };
 
   // griglia del mese: CSV Amazon per station e giorno (server + locali), badge tracking/Zucchetti
@@ -107,7 +122,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
           className={`card flex flex-col items-center gap-3 border-2 border-dashed p-8 text-center transition-colors ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}
         >
           <p className="text-lg font-semibold">Trascina qui i file</p>
-        <DoveFinisce tipo="PC" />
+        <DoveFinisce tipo="CONDIVISO" />
           <p className="max-w-xl text-sm text-ink-muted">.csv Amazon (singoli o uniti), tracking .xlsx/.xlsm SIC e STD, export Zucchetti <code>Amazon_AAAA_MM_Città_*.xlsm</code>. Puoi trascinarne quanti vuoi insieme.</p>
           <input ref={input} type="file" multiple accept=".csv,.xlsx,.xlsm" className="hidden" onChange={(e) => carica([...(e.target.files ?? [])])} />
           <button type="button" className="btn-primary" disabled={lavoro} onClick={() => input.current?.click()}>
@@ -169,17 +184,28 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-ink-faint">Rosso = giorno già passato senza CSV. I file &quot;caricati da un altro PC&quot; vanno ricaricati qui per poterli usare nei controlli.</p>
+        <p className="mt-2 text-[11px] text-ink-faint">Rosso = giorno già passato senza CSV. I file caricati da un altro PC arrivano da soli in questo archivio, se sono ancora sul sito.</p>
       </section>
 
       <section className="card p-4 md:p-6">
-        <h2 className="mb-3 text-[19px] font-semibold">File su questo PC ({locali.length})</h2>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[19px] font-semibold">File nell&apos;archivio ({locali.length})</h2>
+          <p className="text-xs text-ink-muted" aria-live="polite">
+            {sincro || (sync && (sync.errore && !sync.sito.length ? <span className="text-warn">Sito non raggiungibile: vedi solo i file di questo PC.</span> : <>
+              {sync.sito.length} sul sito, condivisi con gli altri PC
+              {sync.scaricati > 0 && ` · ${sync.scaricati} appena arrivati`}
+              {sync.caricati > 0 && ` · ${sync.caricati} appena mandati`}
+              {sync.tolti > 0 && ` · ${sync.tolti} tolti perché tolti dal sito`}
+              {sync.errore && <span className="text-warn"> · {sync.errore}</span>}
+            </>))}
+          </p>
+        </div>
         {locali.length === 0 ? (
-          <p className="text-sm text-ink-muted">Nessun file. Trascinali nel riquadro in alto.</p>
+          <p className="text-sm text-ink-muted">Nessun file, né qui né sul sito. Trascinali nel riquadro in alto.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="table-base text-sm">
-              <thead><tr><th>File</th><th>Tipo</th><th>Station</th><th>Mesi</th><th>Righe</th><th>Caricato</th><th></th></tr></thead>
+              <thead><tr><th>File</th><th>Tipo</th><th>Station</th><th>Mesi</th><th>Righe</th><th>Caricato</th><th>Sul sito</th><th></th></tr></thead>
               <tbody>
                 {locali.map((f) => (
                   <tr key={f.hash}>
@@ -189,7 +215,8 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
                     <td>{f.mesi.join(", ")}{f.parziali?.map((p) => <div key={p.mese} className="text-xs font-semibold text-warn">{p.mese}: solo {p.giorni} giorni (dal {p.dal.slice(8)}/{p.dal.slice(5, 7)} al {p.al.slice(8)}/{p.al.slice(5, 7)}), non vale per il controllo</div>)}</td>
                     <td className="tabular-nums">{f.righe}</td>
                     <td className="whitespace-nowrap">{dt(f.caricatoIl)}</td>
-                    <td><button type="button" className="text-xs font-semibold text-danger hover:underline" onClick={() => rimuovi(f.hash)}>Rimuovi</button></td>
+                    <td className="whitespace-nowrap text-xs">{(() => { const c = sulSito.get(f.hash); return c ? <span title={`Caricato da ${c.caricatoDa}; si cancella dal sito il ${giorno(c.scadeIl)}`}>✔ {c.caricatoDa} · fino al {giorno(c.scadeIl)}</span> : <span className="text-ink-muted">solo qui</span>; })()}</td>
+                    <td>{(canRun || !sulSito.has(f.hash)) && <button type="button" className="text-xs font-semibold text-danger hover:underline" onClick={() => rimuovi(f)}>Rimuovi</button>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -7,7 +7,7 @@ updated: "2026-11-22"
 
 Il **controllo presenze** confronta i tracking delle station con quello che vede Amazon (e, a fine mese, con Zucchetti). Serve a intercettare **prima della chiusura payroll** trasferte pagate non dovute, giornate lavorate non registrate nel tracking e driver nel tracking che Amazon non ha visto lavorare. Si fa tutto dal sito, nella sezione **Presenze**: trascini i file, il sito fa i conti e prepara i messaggi per gli Ops.
 
-I file restano **sul tuo PC**: il sito li legge nel browser e li tiene in un archivio locale; sul server vanno solo i nomi dei file e i risultati dei controlli. Usa quindi sempre lo stesso PC e lo stesso browser.
+I file stanno nell'archivio del browser e vanno **anche sul sito per qualche settimana**: chi apre le Presenze da un altro PC (per esempio il titolare che guarda il lavoro della stagista) li trova già pronti, senza ricaricarli. Un file resta sul sito finché serve ai controlli: un file di novembre fino al 15 gennaio, poi si cancella da solo. In Archivio la colonna **Sul sito** dice chi l'ha caricato e fino a quando resta; **Rimuovi** lo toglie anche agli altri PC.
 
 **Frequenza**: ogni lunedì sui giorni fino alla domenica precedente; entro il 25 del mese sul periodo 1–25 per i parziali; a inizio mese il controllo di fine mese sul mese chiuso.
 
@@ -109,7 +109,7 @@ Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare 
 - Driver con contratto scaduto che compare ancora su Amazon (es. Manfredi DLO4, 3/10): segnalarlo subito ad Alessandro, non agli Ops.
 - Tracking che sconfinano nel mese precedente o successivo (DLO4, DLO5, DVN1) o con colonne "totale" in mezzo alle date: il sito legge solo i giorni del periodo scelto; non modificare le date in intestazione.
 - Un foglio con un nome che non corrisponde al mese (es. "08.26" che contiene settembre): il sito guarda le date dentro il foglio, non il nome. Se il mese riconosciuto non torna, dillo ad Alessandro.
-- Archivio locale vuoto su un altro PC o dopo aver cancellato i dati del browser: ricarica i file del mese.
+- Archivio vuoto su un altro PC o dopo aver cancellato i dati del browser: apri Archivio, i file ancora sul sito arrivano da soli. Ricarica solo quelli che non ci sono più (scaduti o tolti).
 
 **Escalation**
 

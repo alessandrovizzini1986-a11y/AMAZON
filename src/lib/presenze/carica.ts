@@ -28,8 +28,12 @@ export const prefissoMese = (nome: string): number | null => { const m = /^(\d{2
 
 /** Tracking e Zucchetti che coprono il mese (AAAA-MM), CSV Amazon tutti (deduplicati). */
 export async function caricaDatiMese(mese: string, progress?: (msg: string) => void): Promise<DatiMese> {
+  // prima prende dal sito i file caricati da altri PC (e manda quelli che ha solo questo)
+  // import al momento: questo modulo si usa anche nei test, dove le azioni del server non si caricano
+  const sync = await (await import("./condivisi")).sincronizzaCondivisi({ progress });
   const files = await tuttiIFile();
   const avvisi: string[] = [];
+  if (sync.errore) avvisi.push(`File condivisi sul sito: ${sync.errore}. Il controllo usa i file di questo PC.`);
   const recenti = (a: FileLocale, b: FileLocale) => b.caricatoIl.localeCompare(a.caricatoIl);
   const tracking: TrackingInput[] = [];
   const visti = new Set<string>();

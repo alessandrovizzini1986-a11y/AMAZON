@@ -19,7 +19,7 @@ Il menu in alto è diviso per tema; ogni voce apre una tendina con le pagine e u
 | **Telematica** (solo admin) | Una voce sola: apre la sezione, con le schede Mappa · Giornata · Il mese · Carburante · Collegamento |
 | **Amazon** | Fatture · Fatturato · Rimborsi · Forecast (lo storico del forecast è una scheda dentro Forecast) |
 | **Spese mezzi** | Stato del mese · Telepass · Carburante Q8 · Fuel card e Telepass · File già elaborati |
-| **Strumenti** | Telefoni e SIM · Spedizioni GLS · [Archivio file](/archivio): i file trascinati su questo PC |
+| **Strumenti** | Telefoni e SIM · Spedizioni GLS · [Archivio file](/archivio): i file trascinati nel sito |
 | **Aiuto** | [Corsi](/corsi): lezioni ed esercizi · Vademecum · [Glossario](/vademecum/18-glossario) · Tour del sito · Training |
 | **Gestione** (solo admin) | Utenti · Uso del sito · Registro attività · Configurazione · Portali fornitori · Import iniziale |
 
@@ -37,6 +37,7 @@ Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: t
 |---|---|---|
 | **Salvato sul sito** | Il dato è nel database del sito. | Sì, anche da un altro PC; lo vede chi ha il permesso. |
 | **Solo su questo PC** | Il file resta nell'archivio di questo browser (succede con i file del modulo Presenze). | Sì, ma solo da questo PC e da questo browser. Non lo trovi da un altro PC; sparisce se cancelli i dati del browser. |
+| **Sul sito per qualche settimana** | Il file resta nell'archivio di questo browser e va anche sul sito (succede con i file del modulo Presenze). | Sì, anche da un altro PC, finché serve ai controlli; poi si cancella da solo. |
 | **Temporaneo: salva o scarica** | Il risultato esiste solo mentre la pagina è aperta. | No, se non premi **Salva** o non scarichi l'Excel. Se provi a uscire, il sito ti avvisa. |
 | **Scarichi un file** | Il file va nella cartella Download di questo PC. | Il sito non ne tiene copia: per riaverlo rifai il passo. |
 
