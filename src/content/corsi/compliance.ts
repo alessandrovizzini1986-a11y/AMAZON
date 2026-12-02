@@ -316,6 +316,60 @@ Se ne manca una, Amazon respinge e chiede di integrare.
       approfondisci: [REGISTRO],
     },
     {
+      slug: "trc-elenco-attestazioni", titolo: "TRC, Elenco del Personale e Attestazioni", minuti: 10,
+      obiettivo: "Controllare i tre file dei lavoratori prima di caricarli: nessuno li verifica dopo di te.",
+      testo: `Tre folder parlano dei **singoli lavoratori**: chi sono, quante ore hanno fatto, se sono stati pagati. Sono tutti **«No workflow»**: appena caricati diventano verdi e **nessuno li controlla subito**. Se sono sbagliati, lo scopri mesi dopo. Il controllo lo fai tu, prima.
+
+**Cosa sono**
+
+| Folder | Cos'è | Formato |
+|---|---|---|
+| **TRC payroll file** | Una riga per lavoratore: station, contratto, ore giorno per giorno, netto e lordo | Excel |
+| **Elenco del Personale** | L'anagrafica: chi era in forza nel mese, livello, part-time, tipo di contratto | Excel, modello del portale |
+| **Attestazioni di pagamento** | Le lettere della banca che certificano i bonifici degli stipendi | PDF |
+
+Ne arrivano **due di ognuno**: uno per i dipendenti (SIC, Professional Solutions) e uno per i somministrati (STD, Adecco). Vanno ciascuno nella pagina della sua azienda.
+
+**I cinque controlli prima di caricare**
+
+**1. Il file è pieno?** Aprilo. È già successo che arrivasse il modello **vuoto**: solo le intestazioni, nessun lavoratore. Il portale lo accetta lo stesso e diventa verde.
+
+**2. Il periodo è giusto?** Nell'Elenco la prima colonna deve dire il mese di competenza, scritto **2026-10**. Nel TRC le colonne dei giorni devono essere quelle del mese.
+
+**3. Il part-time è tra 1 e 100?** Un tempo pieno si scrive **100**, non 0. Le istruzioni del portale lo dicono chiaro, ed è l'errore che abbiamo trovato più spesso.
+
+**4. Le persone sono le stesse?** TRC ed Elenco della stessa azienda devono avere **lo stesso numero di persone**, station per station. Se il TRC ne ha 542 e l'Elenco 538, qualcuno manca o è scritto due volte: chiedi a chi li ha preparati.
+
+**5. Le station ci sono tutte?** Sette station: DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1.
+
+**Le Attestazioni di pagamento**
+
+Sono lettere della banca, più di una per station. Ogni riga è un bonifico: data, importo, nome del lavoratore e la **motivazione**, che deve dire lo stipendio del mese giusto (per esempio «STIPENDIO 10-2026»). Lo stipendio di ottobre viene pagato a **novembre**: il folder resta ottobre.
+L'importo di ogni bonifico deve essere uguale al **netto** scritto nel TRC per quella persona.
+
+**I dati personali.** Questi file hanno nomi, codici fiscali e stipendi. Non si girano in chat, non si lasciano sul desktop e nel sito non si caricano: vanno solo sul portale.
+
+**Regola da ricordare:** verde non vuol dire giusto. Su questi tre folder il controllo sei tu.`,
+      facSimile: [
+        { file: "14_TRC payroll file_template.xlsx", titolo: "TRC payroll file: il modello", guarda: "le colonne: station, date del contratto, percentuale part-time, livello, una colonna per ogni giorno del mese, poi i totali di ore, netto e lordo." },
+        { file: "15_Elenco del Personale_template.xlsx", titolo: "Elenco del Personale: il modello", guarda: "le 17 colonne, che non si possono spostare o rinominare, e i due fogli con l'elenco dei contratti." },
+        { file: "15_Elenco del Personale_istruzioni.pdf", titolo: "Elenco del Personale: le istruzioni", guarda: "la nota sul campo percentuale part-time: un numero tra 1 e 100, tempo pieno = 100." },
+        { file: "16_Attestazioni pagamento retribuzioni_fac-simile.pdf", titolo: "Attestazioni di pagamento delle retribuzioni", guarda: "una riga per ogni bonifico, con importo, stato e data di esecuzione." },
+      ],
+      esercizi: [
+        g("a", scelta("Hai caricato il TRC ed è diventato subito verde. Vuol dire che è corretto?", ["Sì, Amazon l'ha controllato", "No: è un folder senza controllo, diventa verde qualunque file carichi", "Sì, se pesa più di 1 MB"], 1, "I folder «No workflow» diventano verdi al caricamento: nessuno ha guardato il contenuto."),
+          scelta("Ti arriva un TRC di 15 KB con le sole intestazioni. Cosa fai?", ["Lo carico: il portale lo accetta", "Non lo carico: è il modello vuoto, chiedo quello compilato", "Lo carico nel folder Elenco del Personale"], 1, "È già successo: il portale accetta anche un file vuoto, ma dentro non c'è nessun lavoratore.")),
+        g("b", conFac("15_Elenco del Personale_istruzioni.pdf", "Leggi le istruzioni. Un lavoratore a tempo pieno: cosa va scritto in «percentuale part-time»?", ["0", "100", "Niente, si lascia vuoto"], 1, "Il campo vuole un numero tra 1 e 100: il tempo pieno è 100."),
+          conFac("15_Elenco del Personale_istruzioni.pdf", "Nell'Elenco 227 persone hanno 0 nella percentuale part-time. Leggi le istruzioni: va bene?", ["Sì, 0 vuol dire tempo pieno", "No: il numero deve essere tra 1 e 100, il tempo pieno è 100", "Sì, se sono a tempo indeterminato"], 1, "Le istruzioni chiedono un numero tra 1 e 100: lo 0 non è ammesso.")),
+        g("c", scelta("Il TRC dei somministrati ha 542 persone, l'Elenco del Personale 538. Cosa fai?", ["Carico tutti e due: è normale", "Chiedo a chi li ha preparati chi manca o chi è doppio, prima di caricare", "Cancello quattro righe dal TRC"], 1, "I due file descrivono le stesse persone: se i numeri non tornano c'è un errore da capire, non da correggere a mano."),
+          scelta("Come confronti in fretta TRC ed Elenco della stessa azienda?", ["Conto le persone, station per station", "Guardo solo il nome del file", "Controllo il colore sul portale"], 0, "Il conteggio per station fa saltare fuori subito chi manca e dove.")),
+        g("d", scelta("Le attestazioni della banca dicono «STIPENDIO 10-2026», pagato il 12 novembre. In che folder vanno?", ["Novembre", "Ottobre", "Dicembre"], 1, "Conta il mese dello stipendio, non il giorno del bonifico: ottobre."),
+          scelta("Su un'attestazione, a cosa deve essere uguale l'importo del bonifico?", ["Al lordo del TRC", "Al netto scritto nel TRC per quella persona", "Al costo aziendale"], 1, "Il bonifico è il netto in busta: lo stesso numero che c'è nel TRC.")),
+        g("e", scelta("Un collega ti chiede di mandargli il TRC su Teams per dargli un'occhiata. Cosa fai?", ["Glielo mando", "Non lo giro: ha nomi, codici fiscali e stipendi", "Lo carico nel sito così lo vede"], 1, "Questi file hanno dati personali: vanno solo sul portale.")),
+      ],
+      approfondisci: [REGISTRO],
+    },
+    {
       slug: "rifiuti", titolo: "Quando Amazon respinge un documento", minuti: 8,
       obiettivo: "Leggere il motivo di un rifiuto, correggere e ricaricare senza perdere giorni.",
       testo: `Un rifiuto non è un guaio: è un documento da sistemare. Diventa un guaio se **nessuno se ne accorge**.
