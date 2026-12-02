@@ -29,3 +29,23 @@ describe("assistente del sito", () => {
     expect(puoUsareAssistente("COMPLIANCE")).toBe(false);
   });
 });
+
+describe("assistente: tabelle e totali", async () => {
+  const { tabella, totali, meseValido, intervalloMese } = await import("@/domain/assistente");
+  const righe = [{ station: "DER1", nome: "Mario Rossi", ferie: 10.5 }, { station: "DER1", nome: "Anna Verdi", ferie: 2 }, { station: "DER2", nome: "Luca Bianchi", ferie: null }];
+  it("tabella compatta con i trattini per i vuoti", () => {
+    expect(tabella(righe)).toBe("station | nome | ferie\nDER1 | Mario Rossi | 10.50\nDER1 | Anna Verdi | 2\nDER2 | Luca Bianchi | —");
+    expect(tabella(righe, 1)).toContain("altre 2 righe non mostrate");
+    expect(tabella([])).toBe("Nessuna riga.");
+  });
+  it("i totali li fa il codice, per station e in tutto", () => {
+    const t = totali(righe, ["ferie"], "station");
+    expect(t).toContain("- DER1 (2 righe): ferie 12.50");
+    expect(t).toContain("- DER2 (1 righe): ferie 0");
+    expect(t).toContain("- TOTALE (3 righe): ferie 12.50");
+  });
+  it("mesi", () => {
+    expect(meseValido("2026-11")).toBe("2026-11"); expect(meseValido("2026-13")).toBeNull(); expect(meseValido("novembre")).toBeNull();
+    expect(intervalloMese("2026-12").lt.toISOString()).toBe("2027-01-01T00:00:00.000Z");
+  });
+});

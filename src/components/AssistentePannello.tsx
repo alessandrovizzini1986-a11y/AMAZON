@@ -10,15 +10,34 @@ type Msg = { ruolo: "utente" | "assistente"; testo: string; errore?: boolean };
 const CHIAVE = "fleet:assistente";
 const ESEMPI = ["Come si fa la fine mese delle presenze?", "Chi ha caricato file questa settimana?", "Quanti furgoni attivi ci sono per station?", "Cosa vuol dire 6° giorno di domenica?"];
 
+function Riga({ testo, chiudi }: { testo: string; chiudi: () => void }) {
+  return <>{pezziRisposta(testo).map((p, j) => p.tipo === "link"
+    ? <Link key={j} href={p.href} onClick={chiudi} className="font-semibold text-brand underline">{p.testo}</Link>
+    : p.tipo === "grassetto" ? <b key={j}>{p.testo}</b> : <span key={j}>{p.testo}</span>)}</>;
+}
+
+/** Risposta dell'assistente: paragrafi, elenchi, titoletti e tabelle markdown (righe che iniziano con "|"). */
 function Risposta({ testo, chiudi }: { testo: string; chiudi: () => void }) {
+  const blocchi: ({ tipo: "riga"; testo: string } | { tipo: "tabella"; righe: string[][] })[] = [];
+  for (const riga of testo.split("\n")) {
+    if (/^\s*\|/.test(riga)) {
+      if (/^[\s|:-]+$/.test(riga) && riga.includes("-")) continue; // riga di separazione |---|---|
+      const celle = riga.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const ultimo = blocchi.at(-1);
+      if (ultimo?.tipo === "tabella") ultimo.righe.push(celle); else blocchi.push({ tipo: "tabella", righe: [celle] });
+    } else blocchi.push({ tipo: "riga", testo: riga });
+  }
   return (
-    <>{testo.split("\n").map((riga, i) => (
-      <p key={i} className={riga.trim() ? "" : "h-2"}>
-        {pezziRisposta(riga).map((p, j) => p.tipo === "link"
-          ? <Link key={j} href={p.href} onClick={chiudi} className="font-semibold text-brand underline">{p.testo}</Link>
-          : p.tipo === "grassetto" ? <b key={j}>{p.testo}</b> : <span key={j}>{p.testo}</span>)}
-      </p>
-    ))}</>
+    <>{blocchi.map((b, i) => b.tipo === "tabella" ? (
+      <div key={i} className="my-2 overflow-x-auto">
+        <table className="w-full border-collapse text-xs">
+          <thead><tr>{b.righe[0].map((c, j) => <th key={j} className="border-b border-line px-1.5 py-1 text-left font-semibold">{c}</th>)}</tr></thead>
+          <tbody>{b.righe.slice(1).map((r, k) => <tr key={k} className="border-b border-[#eef1f4]">{r.map((c, j) => <td key={j} className="px-1.5 py-1 tabular-nums"><Riga testo={c} chiudi={chiudi} /></td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    ) : /^#{1,4}\s/.test(b.testo) ? <p key={i} className="mt-1 font-semibold"><Riga testo={b.testo.replace(/^#{1,4}\s/, "")} chiudi={chiudi} /></p>
+      : /^\s*[-*]\s/.test(b.testo) ? <p key={i} className="pl-3 -indent-2">• <Riga testo={b.testo.replace(/^\s*[-*]\s/, "")} chiudi={chiudi} /></p>
+      : <p key={i} className={b.testo.trim() ? "" : "h-2"}><Riga testo={b.testo} chiudi={chiudi} /></p>)}</>
   );
 }
 
@@ -53,7 +72,7 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
   return createPortal(
     <div className="fixed inset-0 z-[100] flex justify-end bg-black/20" onClick={chiudi}>
       <div role="dialog" aria-label="Assistente del sito" aria-modal="true" onClick={(e) => e.stopPropagation()}
-        className="flex h-[100dvh] w-full max-w-[440px] flex-col bg-surface-raised shadow-2xl">
+        className="flex h-[100dvh] w-full max-w-[600px] flex-col bg-surface-raised shadow-2xl">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <div><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="text-xs text-ink-muted">Legge vademecum e dati del sito con i tuoi permessi. Non cambia niente.</p></div>
           <div className="flex items-center gap-1">

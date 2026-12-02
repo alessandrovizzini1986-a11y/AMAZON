@@ -43,3 +43,38 @@ export function pezziRisposta(riga: string): Pezzo[] {
   if (i < riga.length) out.push({ tipo: "testo", testo: riga.slice(i) });
   return out;
 }
+
+/** Riga di una vista dei dati: colonne già con il nome in italiano. */
+export type Riga = Record<string, string | number | null>;
+
+const cella = (v: string | number | null) => (v === null ? "—" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : v.replace(/\s+/g, " ").trim());
+
+/** Tabella in testo compatto per il modello: intestazione e una riga per record, colonne separate da " | ". */
+export function tabella(righe: Riga[], max = 150): string {
+  if (!righe.length) return "Nessuna riga.";
+  const colonne = Object.keys(righe[0]);
+  const corpo = righe.slice(0, max).map((r) => colonne.map((c) => cella(r[c] ?? null)).join(" | "));
+  return [colonne.join(" | "), ...corpo, ...(righe.length > max ? [`… altre ${righe.length - max} righe non mostrate: restringi con station, mese o cerca.`] : [])].join("\n");
+}
+
+/** Totali delle colonne numeriche indicate, per gruppo (per esempio per station) e in tutto: li calcola il codice, non il modello. */
+export function totali(righe: Riga[], colonne: string[], per?: string): string {
+  if (!righe.length || !colonne.length) return "";
+  const somma = (rs: Riga[]) => colonne.map((c) => `${c} ${cella(rs.reduce((a, r) => a + (typeof r[c] === "number" ? (r[c] as number) : 0), 0))}`).join(", ");
+  const righeOut: string[] = [];
+  if (per) {
+    const gruppi = new Map<string, Riga[]>();
+    for (const r of righe) { const k = String(r[per] ?? "—"); gruppi.set(k, [...(gruppi.get(k) ?? []), r]); }
+    if (gruppi.size > 1) for (const [k, rs] of [...gruppi.entries()].sort()) righeOut.push(`- ${k} (${rs.length} righe): ${somma(rs)}`);
+  }
+  righeOut.push(`- TOTALE (${righe.length} righe): ${somma(righe)}`);
+  return `Totali calcolati dal sito:\n${righeOut.join("\n")}`;
+}
+
+/** Mese "AAAA-MM" valido o null. */
+export const meseValido = (m?: string | null) => (m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : null);
+/** Primo giorno del mese e del mese dopo (UTC), per filtrare le date. */
+export function intervalloMese(m: string): { gte: Date; lt: Date } {
+  const [a, mm] = m.split("-").map(Number);
+  return { gte: new Date(Date.UTC(a, mm - 1, 1)), lt: new Date(Date.UTC(a, mm, 1)) };
+}

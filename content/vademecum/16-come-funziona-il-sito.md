@@ -120,9 +120,11 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 
 | Cosa sa fare | Cosa non fa |
 |---|---|
-| Spiegare come si fa una cosa, cercando nel vademecum, con il link alla sezione | Cambiare dati: non salva, non cancella, non manda niente |
-| Dire in quale pagina si trova una cosa | Vedere quello che tu non puoi vedere: usa i tuoi stessi permessi |
-| Dire chi ha caricato quali file negli ultimi giorni | Rispondere a domande che non riguardano il sito |
-| Mezzi per station e dati di una targa (station, stato, noleggiatore, scadenze) | |
+| Rispondere con i dati del sito: ferie, ROL ed ex festività residui, assenze e infortuni, buste e voci (straordinari, trasferte), addebiti di multe e danni, organico HR, anomalie e controlli delle presenze, ore del tracking, stime e consuntivi dei costi, payroll Amazon e GLS, fatture, fatturato e forecast Amazon, Q8, Telepass, RMPP, ZTL, danni, officine, scadenze dei mezzi, sostitutivi, furgoni in arrivo, costo della flotta, chilometri della telematica, telefoni e SIM, giacenze e ordini DPI, Compliance Tool, file caricati | Cambiare dati: non salva, non cancella, non manda niente |
+| Spiegare come si fa una cosa, cercando nel vademecum, con il link alla sezione | Vedere quello che tu non puoi vedere: ogni dato lo legge solo se puoi aprire la pagina che lo mostra |
+| Dire in quale pagina si trova una cosa | Mostrare codici fiscali, PIN o PUK |
+| Fare i totali per station (li calcola il sito, non l'intelligenza artificiale) | Rispondere a domande che non riguardano il sito |
 
-Può sbagliare: apri sempre il link che ti dà per controllare. Al massimo 40 domande al giorno a persona. Le domande e i dati che legge vanno ad Anthropic, che con il servizio a pagamento non li usa per addestrare i suoi modelli.
+Se non dici il mese, usa l'ultimo caricato e te lo dice. Esempi: "ferie residue a DER2", "chi ha più straordinari a DLO4 a ottobre", "quanto abbiamo speso di Q8 a DVN1", "anomalie presenze ancora aperte", "giacche taglia L in magazzino".
+
+Può sbagliare: apri sempre il link che ti dà per controllare. Al massimo 40 domande al giorno a persona. Le domande e i dati che legge (anche nomi e saldi dei lavoratori, quando li chiedi) vanno ad Anthropic, che con il servizio a pagamento non li usa per addestrare i suoi modelli.
