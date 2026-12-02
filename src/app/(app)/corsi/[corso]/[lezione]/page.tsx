@@ -8,7 +8,7 @@ import { renderMarkdown } from "@/lib/vademecum";
 import { corso } from "@/content/corsi";
 import { chiaveLezione, statoLezioni, vista } from "@/domain/corsi/corsi";
 import { VademecumContent } from "../../../vademecum/VademecumContent";
-import { progresso } from "../../dati";
+import { corsiBloccati, progresso } from "../../dati";
 import { TrackingFinto } from "@/components/TrackingFinto";
 import { FacSimile } from "@/components/FacSimile";
 import { Esercizi } from "./Esercizi";
@@ -23,6 +23,7 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
   const c = corso(id), i = c?.lezioni.findIndex((l) => l.slug === slug) ?? -1;
   if (!c || i < 0) notFound();
   const l = c.lezioni[i];
+  if ((await corsiBloccati(user.id)).has(c.id)) redirect("/corsi"); // corso non ancora aperto a questa persona
   const mio = await progresso(user.id);
   const superate = new Set(c.lezioni.filter((x) => mio.get(chiaveLezione(c.id, x.slug))?.superataIl).map((x) => x.slug));
   const stato = statoLezioni(c, superate)[i];

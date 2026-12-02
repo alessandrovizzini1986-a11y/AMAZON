@@ -4,7 +4,8 @@ import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { CORSI } from "@/content/corsi";
 import { chiaveLezione, statoLezioni } from "@/domain/corsi/corsi";
-import { progresso, progressoDiTutti } from "./dati";
+import { corsiBloccati, progresso, progressoDiTutti, tuttiIBlocchi } from "./dati";
+import { BloccoCorso } from "./BloccoCorso";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Corsi — FleetDSP" };
@@ -14,13 +15,20 @@ const data = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { timeZo
 export default async function CorsiPage() {
   const user = await requireUser();
   const tutor = can(user, "training.admin");
-  const [mio, tutti] = await Promise.all([progresso(user.id), tutor ? progressoDiTutti() : Promise.resolve([])]);
+  const [mio, tutti, bloccati, blocchi] = await Promise.all([progresso(user.id), tutor ? progressoDiTutti() : Promise.resolve([]), corsiBloccati(user.id), user.superAdmin ? tuttiIBlocchi() : Promise.resolve(new Set<string>())]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Aiuto" title="Corsi" subtitle="Lezioni brevi, una regola alla volta, con gli esercizi. La lezione dopo si apre quando fai giusti tutti gli esercizi di quella prima. Quelle superate restano aperte per ripassare." />
 
       {CORSI.map((c) => {
+        if (bloccati.has(c.id)) return (
+          <section key={c.id} className="card flex flex-col gap-2 p-4 md:p-6" aria-disabled="true">
+            <h2 className="text-[22px] font-semibold text-ink-faint">{c.titolo}</h2>
+            <p className="text-sm text-ink-muted">{c.descrizione}</p>
+            <p className="rounded-control bg-surface-sunken px-3 py-2 text-sm"><b>Non ancora aperto.</b> Questo corso te lo apre il titolare quando è il momento.</p>
+          </section>
+        );
         const superate = new Set(c.lezioni.filter((l) => mio.get(chiaveLezione(c.id, l.slug))?.superataIl).map((l) => l.slug));
         const stati = statoLezioni(c, superate);
         const prossima = c.lezioni[stati.indexOf("aperta")];
@@ -66,10 +74,10 @@ export default async function CorsiPage() {
       {tutor && (
         <section className="card overflow-x-auto p-4 md:p-6">
           <h2 className="text-[19px] font-semibold">Avanzamento di tutti</h2>
-          <p className="mb-3 text-sm text-ink-muted">Lo vede solo chi fa da tutor. Il numero piccolo è quanti tentativi sono serviti.</p>
+          <p className="mb-3 text-sm text-ink-muted">Lo vede solo chi fa da tutor. Il numero piccolo è quanti tentativi sono serviti.{user.superAdmin ? " Nella colonna Accesso puoi tenere chiuso un corso a una persona finché non è il momento." : ""}</p>
           {CORSI.map((c) => (
             <table key={c.id} className="table-base text-sm">
-              <thead><tr><th>{c.titolo}</th><th>Ruolo</th>{c.lezioni.map((l, i) => <th key={l.slug} title={l.titolo} className="text-center">{i + 1}</th>)}<th className="text-right">Superate</th><th>Ultima attività</th></tr></thead>
+              <thead><tr><th>{c.titolo}</th><th>Ruolo</th>{c.lezioni.map((l, i) => <th key={l.slug} title={l.titolo} className="text-center">{i + 1}</th>)}<th className="text-right">Superate</th><th>Ultima attività</th>{user.superAdmin && <th>Accesso</th>}</tr></thead>
               <tbody>
                 {tutti.map((u) => {
                   const r = new Map(u.righe.map((x) => [x.lezione, x]));
@@ -80,6 +88,7 @@ export default async function CorsiPage() {
                       <td className="font-medium">{u.name}</td><td className="text-xs">{u.role}</td>
                       {c.lezioni.map((l) => { const x = r.get(chiaveLezione(c.id, l.slug)); return <td key={l.slug} className={`text-center ${x?.superataIl ? "bg-ok-soft text-ok" : x ? "bg-warn-soft text-warn" : ""}`} title={l.titolo}>{x?.superataIl ? "✓" : x ? "…" : ""}{x && x.tentativi > 1 ? <sup className="ml-0.5">{x.tentativi}</sup> : null}</td>; })}
                       <td className="text-right font-mono">{fatte}/{c.lezioni.length}</td><td className="text-xs">{ultima ? data(ultima) : "mai iniziato"}</td>
+                      {user.superAdmin && <td>{u.id === user.id ? "" : <BloccoCorso userId={u.id} corso={c.id} bloccato={blocchi.has(`${u.id}|${c.id}`)} nome={u.name} />}</td>}
                     </tr>
                   );
                 })}

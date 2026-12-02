@@ -1,0 +1,92 @@
+---
+title: "Verifica presenze GLS"
+order: 19
+category: "Personale"
+updated: "2026-12-02"
+---
+
+Per GLS (Castel Maggiore) non ci sono i CSV di Amazon. Il controllo si fa incrociando **quattro file** nella pagina [Presenze → GLS](/presenze/gls): il file presenze è quello che diventa busta paga, gli altri tre servono a capire se dice il vero.
+
+I file restano **nel tuo browser**: il sito li legge e non li conserva. Non vanno mandati in chat né salvati altrove: hanno nomi, codici fiscali e ore.
+
+## I quattro file
+
+| File | Cosa dice | Chi lo prepara |
+|---|---|---|
+| **Zucchetti** (foglio ORARI) | L'orario standard dei dipendenti, giorno per giorno | Noi, a inizio mese |
+| **File presenze** | Ore lavorate e giustificativi, per persona e giorno | La sede di Castel Maggiore |
+| **Log giornaliero** | Chi è uscito in giro, con quale mezzo, per quanto | La sede |
+| **Timbrature** | Entrate e uscite dei badge | Il lettore dei badge |
+
+Il sito riconosce i file dal contenuto: si possono trascinare tutti insieme, con qualsiasi nome. Basta il file presenze per cominciare; ogni file in più accende i suoi controlli. Un'area senza file **non ha controllato niente**: zero righe lì non vuol dire "tutto a posto".
+
+## Lo Zucchetti: ore standard
+
+Nello Zucchetti di GLS si scrive il **contratto**, non quello che è successo. Per ogni dipendente cinque righe: E1, U1, E2, U2 e TOTALE (formula, non si tocca).
+
+- **Tempo pieno:** lunedì–venerdì 08:00–12:00 e 13:00–16:48, cioè 7,8 ore al giorno e 39 a settimana.
+- **Part-time:** i giorni di contratto **si copiano dallo Zucchetti del mese prima**. Non si calcolano dalla percentuale: due persone con la stessa percentuale possono avere giorni diversi (verticale = alcuni giorni interi; orizzontale = tutti i giorni, meno ore).
+- **Nuovo part-time:** i giorni vanno chiesti, non si possono ricavare da nessun file.
+- **Festivi in settimana** (compreso il patrono, 30 novembre): si compilano come un giorno normale.
+
+## Il file presenze
+
+Tre fogli contano: **Presenze** (una riga per persona e giorno: è qui che si scrive), il foglio con il **nome del mese** (riepilogo, si calcola da solo) e **Anagrafica**.
+
+- **Regola del giorno:** in un giorno di contratto, ore lavorate più giustificativi devono fare le ore del contratto.
+- **Colonna con i due puntini:** sono gli «Altri giustificativi»; il nome compare nel foglio del mese.
+- **Ore nei festivi:** il foglio del mese somma **solo le ore feriali**. Le ore lavorate di domenica o in un festivo restano nel foglio Presenze, in colonne a parte. Il sito le legge da lì e le aggiunge.
+- **Maggiorazioni dei festivi (patrono compreso):** ore ordinarie **50%**, straordinario festivo **65%**.
+- **Anagrafica con due righe per la stessa persona** (ex dipendente tornato come somministrato): il foglio Presenze prende la prima. La riga vecchia va tolta, altrimenti la persona risulta nel gruppo sbagliato.
+
+## Cosa controlla il sito
+
+| Area | File che serve | Cosa segnala |
+|---|---|---|
+| **Presenze e orario di contratto** | Zucchetti | Giorno di contratto vuoto · ore sotto o sopra il contratto · part-time con ore in un giorno non suo · orario diverso · riposo da controllare |
+| **Zucchetti** | Zucchetti | Dipendente che manca nello Zucchetti o nel file presenze · percentuale part-time diversa |
+| **Log giornaliero** | Log | In giro senza ore · ore senza giro · ore nel file sopra o sotto la durata del giro · driver non riconosciuto |
+| **Timbrature** | Timbrature | Chi non timbra mai · giorni lavorati senza timbratura · timbrature senza ore · una sola timbratura · ore sopra o sotto il timbrato |
+
+In fondo alla pagina c'è la tabella di tutte le persone (ore del file, ore timbrate, giorni senza timbratura) e il pulsante per scaricare l'elenco in CSV.
+
+### Come vengono lette le timbrature
+
+- Entrata e uscita nello **stesso minuto** contano come un tocco solo.
+- Più entrate o più uscite di fila: vale la prima entrata e l'ultima uscita.
+- Un'uscita seguita subito da un'entrata, a inizio giornata, è un tasto sbagliato.
+- Le ore timbrate sono il tempo **tra entrata e uscita, pausa compresa**: è normale che siano un po' più di quelle del file (fino a un'ora di pausa più un quarto d'ora). Le ore del file non devono mai essere **più** di quelle timbrate.
+
+### Come viene letto il log
+
+Il log non ha il codice fiscale: il driver si riconosce dal nome, anche se scritto invertito, con una doppia in più o tagliato. Tra due nomi quasi uguali il sito guarda **in quali giorni hanno lavorato**; se non è sicuro non indovina e mette il driver tra i «non riconosciuti».
+
+Le ore senza giro vengono segnalate solo per chi nel log compare almeno una volta: chi fa coordinamento o magazzino non esce mai e non è un errore. Anche i primi giorni di un nuovo assunto (affiancamento) sono normali.
+
+## Da dove cominciare
+
+1. **In giro nel log, senza ore**: ha lavorato e non è pagato, o ha un giustificativo che non può essere vero.
+2. **Driver del log non riconosciuto**: può essere una persona che lavora per GLS con le ore contate su una station Amazon. Va cercata nei tracking Amazon.
+3. **Giorno di contratto vuoto** e **ore sotto il contratto**: manca un giustificativo.
+4. **Ore nel file più del timbrato o del giro**: ore scritte in più.
+5. **Chi non timbra mai**: si risolve una volta (badge mancante), non ogni mese.
+
+Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è quasi certa.
+
+## Il giro del mese
+
+| Passo | Cosa |
+|---|---|
+| 1 | Compilare lo Zucchetti del mese chiuso con le ore standard (part-time copiati dal mese prima) |
+| 2 | Raccogliere file presenze, log e timbrature dello stesso mese |
+| 3 | Trascinarli in [Presenze → GLS](/presenze/gls) e guardare le righe, nell'ordine sopra |
+| 4 | Mandare le domande alla sede: il file presenze **non si corregge da soli** |
+| 5 | Ricaricare il file corretto e rifare la verifica |
+
+## Altre cose da ricordare
+
+- **Straordinario a forfait:** coordinatori e autisti GLS con il forfait non devono avere straordinari pagati in busta. Le ore possono comparire, ma non diventare soldi.
+- **Persone tra GLS e Amazon:** chi passa da una parte all'altra nel mese deve avere le ore nel tracking giusto. Se un driver del log GLS non è nelle presenze GLS, controllare i tracking delle station.
+- **Omonimi:** capita che due persone abbiano nome e cognome scambiati. In questi casi fa fede il codice fiscale del file presenze.
+
+Per imparare con esempi ed esercizi c'è il corso [Il controllo di GLS](/corsi), in sei lezioni.

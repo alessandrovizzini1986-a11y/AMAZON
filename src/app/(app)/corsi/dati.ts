@@ -18,3 +18,13 @@ export async function progressoDiTutti() {
     return utenti.filter((u) => u.role !== "DRIVER" || conRighe.has(u.id)).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`, role: u.role as string, righe: righe.filter((r) => r.userId === u.id).map((r) => ({ lezione: r.lezione, tentativi: r.tentativi, superataIl: r.superataIl?.toISOString() ?? null, ultimoIl: r.ultimoIl.toISOString() })) }));
   } catch { return []; }
 }
+
+/** Corsi chiusi a questa persona dal titolare. */
+export async function corsiBloccati(userId: string): Promise<Set<string>> {
+  try { return new Set((await db.corsoBlocco.findMany({ where: { userId }, select: { corso: true } })).map((x) => x.corso)); } catch { return new Set(); }
+}
+
+/** Tutti i blocchi, per chi li gestisce: "userId|corso". */
+export async function tuttiIBlocchi(): Promise<Set<string>> {
+  try { return new Set((await db.corsoBlocco.findMany({ select: { userId: true, corso: true } })).map((x) => `${x.userId}|${x.corso}`)); } catch { return new Set(); }
+}
