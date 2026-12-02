@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" }] }];
   },
   experimental: {
+    // pagine preparate in anticipo (al passaggio del mouse) valide 1 minuto invece di 5: così non si vedono dati vecchi
+    staleTimes: { static: 60 },
     serverActions: {
       // gli import Excel/CSV possono superare il limite di default (1MB)
       bodySizeLimit: "10mb",

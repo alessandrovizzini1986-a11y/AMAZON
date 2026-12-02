@@ -1,5 +1,6 @@
 "use client";
 
+import { Aggiornato } from "@/components/Aggiornato";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
@@ -154,7 +155,7 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
         <Kpi k="telefoni.codici" titolo="PIN / PUK noti" valore={`${sim.filter((x) => x.haPin).length} / ${sim.filter((x) => x.haPuk).length}`} nota={`su ${sim.length} SIM; si leggono con "Mostra"`} />
       </div>
       {sim.length > 0 && <TabellaStation telefoni={telefoni} sim={sim} />}
-      <p className="text-xs text-ink-muted">Ultimo caricamento: {aggiornatoIl ? new Date(aggiornatoIl).toLocaleString("it-IT") : "mai"}.</p>
+      <p className="text-xs text-ink-muted">Ultimo caricamento: <Aggiornato il={aggiornatoIl} prefisso="" vecchioDopo={40} />.</p>
       <div className="flex flex-wrap gap-2">
         {[["sim", `SIM (${sim.length})`], ["tel", `Telefoni (${telefoni.length})`], ...(puoCaricare ? [["carica", "Carica i file"]] : [])].map(([k, l]) => (
           <button key={k} type="button" className={`min-h-[44px] rounded-full border px-4 text-sm font-semibold ${scheda === k ? "border-brand bg-brand text-white" : "border-line bg-surface-raised"}`} onClick={() => { setScheda(k as typeof scheda); setStato(""); setN(200); }}>{l}</button>

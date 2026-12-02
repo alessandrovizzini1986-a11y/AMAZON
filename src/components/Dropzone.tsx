@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAvvisoUscita } from "./Percorso";
-import { segnalaPronto } from "@/lib/avvisi";
+import { proponiNotifiche, segnalaPronto } from "@/lib/avvisi";
 import Link from "next/link";
 import { Aiuto, DoveFinisce } from "./Aiuto";
 import { AIUTO } from "@/content/aiuto";
@@ -25,6 +25,8 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   useAvvisoUscita(lavoro);
   const eraInLavoro = useRef(false);
   useEffect(() => { if (eraInLavoro.current && !lavoro) segnalaPronto(); eraInLavoro.current = lavoro; }, [lavoro]);
+  // lettura che dura più di 4 secondi: una volta sola si propone l'avviso del computer a fine lavoro
+  useEffect(() => { if (!lavoro) return; const t = setTimeout(proponiNotifiche, 4000); return () => clearTimeout(t); }, [lavoro]);
   const [elenco, setElenco] = useState<MetaArchiviato[] | null>(null);
   const [scelti, setScelti] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);

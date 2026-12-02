@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Aggiornato } from "@/components/Aggiornato";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { MESI, STATION_TELEPASS } from "@/domain/telepass/comune";
@@ -39,12 +40,12 @@ export default async function CarburanteTelepassPage() {
         <Link href="/carburante-telepass/anagrafiche" className="card p-4 hover:border-brand">
           <div className="text-sm font-medium text-ink-muted">Mappa dispositivi Telepass</div>
           <div className="text-2xl font-bold">{disp.filter((d) => !d.nonPiuInFile).length} dispositivi</div>
-          <div className="text-xs text-ink-muted">Ultimo import: {imp("TELEPASS") ? `${quando(imp("TELEPASS")!.eseguitoIl)} (${imp("TELEPASS")!.eseguitoDa})` : "mai"}{nonStd ? ` · ${nonStd} con STATION non standard` : ""}</div>
+          <div className="text-xs text-ink-muted">Ultimo import: {imp("TELEPASS") ? <><Aggiornato il={imp("TELEPASS")!.eseguitoIl} prefisso="" vecchioDopo={45} /> ({imp("TELEPASS")!.eseguitoDa})</> : "mai"}{nonStd ? ` · ${nonStd} con STATION non standard` : ""}</div>
         </Link>
         <Link href="/carburante-telepass/anagrafiche" className={`card p-4 hover:border-brand ${nonAttr ? "border-warn bg-warn-soft" : ""}`}>
           <div className="text-sm font-medium text-ink-muted">Censimento fuel card</div>
           <div className="text-2xl font-bold">{carte.filter((c) => !c.nonPiuInFile).length} carte</div>
-          <div className={`text-xs ${nonAttr ? "font-semibold text-warn" : "text-ink-muted"}`}>Ultimo import: {imp("FUELCARD") ? `${quando(imp("FUELCARD")!.eseguitoIl)} (${imp("FUELCARD")!.eseguitoDa})` : "mai"}{nonAttr ? ` · ${nonAttr} carte senza DS` : ""}</div>
+          <div className={`text-xs ${nonAttr ? "font-semibold text-warn" : "text-ink-muted"}`}>Ultimo import: {imp("FUELCARD") ? <><Aggiornato il={imp("FUELCARD")!.eseguitoIl} prefisso="" vecchioDopo={45} /> ({imp("FUELCARD")!.eseguitoDa})</> : "mai"}{nonAttr ? ` · ${nonAttr} carte senza DS` : ""}</div>
         </Link>
       </section>
 

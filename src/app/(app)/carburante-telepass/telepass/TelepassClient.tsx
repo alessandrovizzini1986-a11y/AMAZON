@@ -1,5 +1,6 @@
 "use client";
 
+import { Aggiornato } from "@/components/Aggiornato";
 import { avvisa } from "@/lib/avvisi";
 import { useState } from "react";
 import Link from "next/link";
@@ -109,7 +110,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
       )}
       {canRun && (
         <Dropzone titolo="File ZTL Rimini/Cesena (facoltativo)" aiuto="costi.ztl" accept=".xlsx" lavoro={false} onFiles={caricaFileZtl}
-          testo={ztl ? <>Salvato: <b>{ztl.nome}</b>, {ztl.permessi.length} permessi, caricato il {new Date(ztl.il).toLocaleDateString("it-IT")}. I permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel. Trascina il file aggiornato per sostituirlo.</> : <>TARGHE_ZTL_RIMINI_CESENA.xlsx: si carica una volta, resta salvato, e i permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel.</>} />
+          testo={ztl ? <>Salvato: <b>{ztl.nome}</b>, {ztl.permessi.length} permessi, caricato <Aggiornato il={ztl.il} prefisso="" />. I permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel. Trascina il file aggiornato per sostituirlo.</> : <>TARGHE_ZTL_RIMINI_CESENA.xlsx: si carica una volta, resta salvato, e i permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel.</>} />
       )}
       {msgZtl && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgZtl}</p>}
       {canRun && (

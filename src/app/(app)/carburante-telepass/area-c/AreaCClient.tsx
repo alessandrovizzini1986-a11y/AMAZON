@@ -1,5 +1,6 @@
 "use client";
 
+import { Aggiornato } from "@/components/Aggiornato";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { csvAreaC, leggiAreaC, TITOLI, titoloVoce, type ControlloAreaC, type TipoVoce } from "@/domain/telepass/areaC";
@@ -54,7 +55,7 @@ export function AreaCClient({ canEdit, controllo, ultimo }: { canEdit: boolean; 
       {controllo && ultimo && (
         <>
           <p className="text-sm text-ink-muted">
-            Scarico <b>{ultimo.nomeFile}</b>, caricato da {ultimo.da} il {quando(ultimo.il)}. {controllo.righe} dispositivi con una targa, di cui {controllo.ignorate} di altri centri di costo (ignorati).
+            Scarico <b>{ultimo.nomeFile}</b>, caricato da {ultimo.da}, <Aggiornato il={ultimo.il} prefisso="" vecchioDopo={30} />. {controllo.righe} dispositivi con una targa, di cui {controllo.ignorate} di altri centri di costo (ignorati).
             {" "}Station che entrano in Area C: <b>{controllo.stationAreaC.join(", ") || "nessuna"}</b> (almeno metà della flotta ha l&apos;Area C attiva): i controlli sui mezzi in flotta guardano solo queste.
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
