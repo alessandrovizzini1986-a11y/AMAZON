@@ -18,7 +18,7 @@ export function Neve() {
     void import("./neve/motore").then(({ avviaNeve }) => {
       if (annullato) return;
       ferma = avviaNeve({
-        fase, vivo: !!stato && stato.stagione === stagione && stato.vivo,
+        fase, oggi, vivo: !!stato && stato.stagione === stagione && stato.vivo,
         salva: (s) => { try { localStorage.setItem(CHIAVE_PUPAZZO, JSON.stringify({ stagione, vivo: s.vivo, volato: s.volato })); } catch { /* niente */ } },
       });
     });

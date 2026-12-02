@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { avvisa } from "@/lib/avvisi";
 import { CHIAVE_BEFANA, type Periodo } from "./periodo";
 
@@ -12,7 +13,10 @@ import { CHIAVE_BEFANA, type Periodo } from "./periodo";
 const CHIAVE_NASCOSTO = "fleet:albero-nascosto";
 const oggiTesto = () => new Date().toLocaleDateString("sv-SE");
 
-export function Decorazioni({ periodo, anno }: { periodo: Periodo; anno: number }) {
+/** soloLogo: nella pagina di accesso solo il cappello sul logo (la neve c'è già). */
+export function Decorazioni({ periodo, anno, soloLogo = false }: { periodo: Periodo; anno: number; soloLogo?: boolean }) {
+  const [loghi, setLoghi] = useState<Element[]>([]);
+  useEffect(() => { if (periodo === "albero") setLoghi([...document.querySelectorAll("[data-logo-natale]")]); }, [periodo]);
   const [nascosto, setNascosto] = useState(false);
   const [festa, setFesta] = useState(false);
   const [fase, setFase] = useState<"albero" | "arriva" | "via" | "finito">(periodo === "befana" ? "arriva" : "albero");
@@ -35,10 +39,13 @@ export function Decorazioni({ periodo, anno }: { periodo: Periodo; anno: number 
   const nascondi = () => { try { localStorage.setItem(CHIAVE_NASCOSTO, oggiTesto()); } catch { /* niente */ } setNascosto(true); avvisa("Albero nascosto fino a domani", { tipo: "info", secondi: 2.5 }); };
   const auguri = () => { setFesta(true); setTimeout(() => setFesta(false), 2200); avvisa("Buone feste da FleetDSP! 🎄", { tipo: "info", secondi: 3 }); };
 
+  const cappelli = loghi.map((el, i) => createPortal(<span className={`natale-cappello ${el.getAttribute("data-logo-natale") === "grande" ? "grande" : ""}`} aria-hidden><Cappello /></span>, el, `c${i}`));
+  if (soloLogo) return <><style>{STILE}</style>{cappelli}</>;
   if (fase === "finito") return null;
   return (
     <>
       <style>{STILE}</style>
+      {cappelli}
       {periodo === "albero" && (
         <div className="natale-ghirlanda" aria-hidden>
           {Array.from({ length: lucine }, (_, i) => <span key={i} style={{ left: `${(i + 0.5) * (100 / lucine)}%`, animationDelay: `${(i % 5) * 0.37}s` }} className={`lc lc${i % 5}`} />)}
@@ -58,6 +65,19 @@ export function Decorazioni({ periodo, anno }: { periodo: Periodo; anno: number 
         </div>
       )}
     </>
+  );
+}
+
+/** Cappello di Babbo Natale per il logo. */
+function Cappello() {
+  return (
+    <svg viewBox="0 0 64 52" width="100%" height="100%">
+      <path d="M8 40 Q14 14 34 8 Q50 4 56 18 Q52 14 46 16 Q40 22 44 40 Z" fill="#d62839" />
+      <path d="M34 8 Q50 4 56 18 Q52 14 46 16 Q42 12 34 8 Z" fill="#b51f30" />
+      <rect x="4" y="36" width="46" height="12" rx="6" fill="#fff" />
+      <circle cx="56" cy="20" r="6.5" fill="#fff" />
+      <path d="M10 40 h36" stroke="#e8eef5" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -146,5 +166,8 @@ const STILE = `
   @keyframes befana-arriva{to{left:calc(100vw - 150px);top:calc(100vh - 220px)}}
 }
 @media (prefers-reduced-motion:reduce){.natale-ghirlanda .lc,.natale-albero .palla,.natale-albero .stella,.natale-befana svg{animation:none}.natale-ghirlanda .lc{opacity:1}}
-@media print{.natale-ghirlanda,.natale-albero,.natale-befana{display:none}}
+.natale-cappello{position:absolute;pointer-events:none;width:82%;top:-50%;right:-34%;transform:rotate(18deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,.25));animation:cappello .5s cubic-bezier(.3,1.6,.6,1) both}
+.natale-cappello.grande{width:36%;top:7%;left:-1%;right:auto;transform:rotate(-16deg)}
+@keyframes cappello{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+@media print{.natale-ghirlanda,.natale-albero,.natale-befana,.natale-cappello{display:none}}
 `;

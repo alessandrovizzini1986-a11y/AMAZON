@@ -18,11 +18,13 @@ export function faseNeve(d: Date, s: StatoPupazzo | null): Fase | null {
   return null;
 }
 
-/** Per provarla fuori stagione: /login?neve=dicembre, ?neve=gennaio, ?neve=7gennaio, ?neve=ricomincia. */
+/** Per provarla fuori stagione: /login?neve=dicembre, ?neve=gennaio, ?neve=7gennaio, ?neve=ricomincia, oppure un giorno preciso: ?neve=25-12. */
 export function dataDiProva(v: string | null, oggi: Date): Date | null {
   const st = stagioneDi(oggi);
   if (v === "dicembre" || v === "ricomincia") return new Date(st, 11, 15, 12);
   if (v === "gennaio") return new Date(st + 1, 0, 3, 12);
   if (v === "7gennaio") return new Date(st + 1, 0, 7, 12);
+  const m = /^(\d{1,2})-(12|01)$/.exec(v ?? "");
+  if (m) return m[2] === "12" ? new Date(st, 11, Number(m[1]), 12) : new Date(st + 1, 0, Number(m[1]), 12);
   return null;
 }

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { loginAction } from "./actions";
 import { Neve } from "./Neve";
+import { Addobbi } from "@/components/natale/Addobbi";
 
 export default function LoginPage() {
   const [state, formAction, pending] = useActionState(loginAction, undefined);
@@ -11,13 +12,16 @@ export default function LoginPage() {
   return (
     <main className="auth-backdrop flex min-h-screen items-center justify-center p-4">
       <Neve />
+      <Addobbi soloLogo />
       <div className="w-full max-w-sm">
         {/* data-neve: la neve di dicembre si posa qui (./neve/motore.ts) */}
         <div className="card relative z-10 w-full p-8 shadow-lift" data-neve>
           <div className="mb-8 text-center">
             {/* logo generato dal Brand Kit Canva (design DAHOu9CU_-c) */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo.png" alt="FleetDSP" className="mx-auto -my-4 h-32 w-32 object-contain" />
+            <div className="relative mx-auto -my-4 h-32 w-32" data-logo-natale="grande">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo.png" alt="FleetDSP" className="h-32 w-32 object-contain" />
+            </div>
             <p className="mt-1 text-sm text-ink-muted">Gestionale flotta veicoli commerciali</p>
           </div>
           <form action={formAction} className="space-y-4">

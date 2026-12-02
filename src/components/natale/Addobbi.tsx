@@ -5,8 +5,8 @@ import type { ComponentType } from "react";
 import { CHIAVE_BEFANA, CHIAVE_PROVA, dataDiProvaNatale, periodoNatale, type Periodo } from "./periodo";
 
 /** Addobbi di Natale del sito: fuori stagione non scaricano niente, il resto arriva solo quando serve. */
-export function Addobbi() {
-  const [vista, setVista] = useState<{ C: ComponentType<{ periodo: Periodo; anno: number }>; periodo: Periodo; anno: number } | null>(null);
+export function Addobbi({ soloLogo = false }: { soloLogo?: boolean }) {
+  const [vista, setVista] = useState<{ C: ComponentType<{ periodo: Periodo; anno: number; soloLogo?: boolean }>; periodo: Periodo; anno: number } | null>(null);
   useEffect(() => {
     let prova: string | null = new URLSearchParams(location.search).get("natale");
     try {
@@ -19,10 +19,10 @@ export function Addobbi() {
     try { passata = Number(localStorage.getItem(CHIAVE_BEFANA)) || null; } catch { /* niente */ }
     if (prova === "befana") passata = null;
     const periodo = periodoNatale(oggi, passata);
-    if (!periodo) return;
+    if (!periodo || (soloLogo && periodo !== "albero")) return;
     let vivo = true;
     void import("./Decorazioni").then((m) => { if (vivo) setVista({ C: m.Decorazioni, periodo, anno: oggi.getFullYear() }); });
     return () => { vivo = false; };
-  }, []);
-  return vista ? <vista.C periodo={vista.periodo} anno={vista.anno} /> : null;
+  }, [soloLogo]);
+  return vista ? <vista.C periodo={vista.periodo} anno={vista.anno} soloLogo={soloLogo} /> : null;
 }

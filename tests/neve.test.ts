@@ -25,3 +25,14 @@ describe("neve della pagina di accesso", () => {
     expect(dataDiProva("altro", d(2026, 12, 2))).toBeNull();
   });
 });
+
+describe("feste del pupazzo", () => {
+  it("saluto del giorno solo nei giorni di festa", async () => {
+    const { festaDi } = await import("@/app/login/neve/feste");
+    expect(festaDi(d(2026, 12, 25))?.saluto).toMatch(/Natale/);
+    expect(festaDi(d(2027, 1, 6))?.saluto).toMatch(/Epifania/);
+    expect(festaDi(d(2026, 12, 10))).toBeNull();
+    expect(dataDiProva("25-12", d(2026, 12, 2))?.getDate()).toBe(25);
+    expect(dataDiProva("6-01", d(2026, 12, 2))?.getFullYear()).toBe(2027);
+  });
+});

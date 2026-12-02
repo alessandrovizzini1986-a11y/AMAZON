@@ -50,7 +50,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
         <Addobbi />
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-6 px-4 md:h-[68px] md:gap-8 md:px-8">
           <Link href="/" className="flex items-center gap-3">
-            <div className="brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[15px] font-bold md:h-9 md:w-9 md:text-[17px]">F</div>
+            <div className="brand-mark relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[15px] font-bold md:h-9 md:w-9 md:text-[17px]" data-logo-natale="piccolo">F</div>
             <div className="text-[17px] font-bold tracking-tight md:text-lg">FleetDSP</div>
           </Link>
 
