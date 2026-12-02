@@ -39,3 +39,40 @@ export function pallaGiocoliere(ms: number, i: number, periodo = 850): { dx: num
   const da = Math.floor(g) % 2 === 0 ? -1 : 1;
   return { dx: da * (1 - 2 * ph), su: Math.sin(ph * Math.PI) };
 }
+
+// ── scaletta per salire e scendere dal riquadro del login
+export const FRASI_SOPRA = ["Che vista da quassù! ❄", "Il re del login ☃", "Da quassù controllo chi entra ☃"];
+export const FRASI_SCENDO = ["Scendo un attimo ☃", "Giù dalla scaletta…", "Vado a fare un giro di sotto"];
+export const FRASI_SALGO = ["Torno su, si sta meglio ☃", "Su per la scaletta!", "Vado a vedere il panorama"];
+export const FRASI_NUOVA_SCALA = ["Tiro fuori la mia scaletta 🪜", "Per fortuna ho la scaletta!"];
+export const FRASI_BLOCCATO = ["La mia scaletta! E adesso come scendo?", "Ehi, chi ha buttato giù la scaletta?", "Sono bloccato quassù… portami giù tu?"];
+export const FRASI_SCAVO = ["Dov'era la mia scaletta… eccola!", "Scavo, scavo… ☃", "Neve dappertutto, la ritrovo io"];
+export const FRASI_CADUTA = ["Aaaah!", "Ehi! C'ero sopra io!", "Ahia… la prossima volta avvisa!"];
+
+/** Il pupazzo può stare sopra il riquadro solo se sopra c'è posto per tutta la sua altezza (sul telefono di solito no). */
+export const puoStareSopra = (riqTop: number, scala: number) => riqTop > 125 * scala + 20;
+
+/** Da che lato appoggiare la scaletta: dove c'è spazio (prima a sinistra), 0 se non c'è da nessuna parte. */
+export function latoScala(riq: { l: number; r: number }, W: number, spazio = 70): -1 | 0 | 1 {
+  if (riq.l > spazio) return -1;
+  if (W - riq.r > spazio) return 1;
+  return 0;
+}
+
+export type GeoScala = { xp: number; yp: number; xt: number; yt: number; L: number; a0: number };
+/** Scaletta appoggiata: piede sulla neve a 34 px dal riquadro, cima sul bordo. a0 = inclinazione dalla verticale. */
+export function geometriaScala(lato: -1 | 1, riq: { l: number; t: number; r: number }, yPiede: number): GeoScala {
+  const xp = lato < 0 ? riq.l - 34 : riq.r + 34, xt = lato < 0 ? riq.l - 4 : riq.r + 4, yt = riq.t - 2;
+  return { xp, yp: yPiede, xt, yt, L: Math.hypot(xt - xp, yPiede - yt), a0: Math.atan2(xt - xp, yPiede - yt) };
+}
+/** Cima della scaletta ruotata di `ang` sul piede (0 = in verticale, ±π/2 = sdraiata). */
+export const cimaScala = (g: GeoScala, ang: number) => ({ x: g.xp + Math.sin(ang) * g.L, y: g.yp - Math.cos(ang) * g.L });
+/** Dove sta in orizzontale un punto della scaletta in piedi a quell'altezza. */
+export const xSullaScala = (g: GeoScala, y: number) => g.xp + (g.xt - g.xp) * limita((g.yp - y) / (g.yp - g.yt), 0, 1);
+
+/** Distanza di un punto da un segmento: serve a capire se il clic ha preso la scaletta. */
+export function distanzaSegmento(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const u = l2 ? limita(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
+  return Math.hypot(px - (ax + u * dx), py - (ay + u * dy));
+}
