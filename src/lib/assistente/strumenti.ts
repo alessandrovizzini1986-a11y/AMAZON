@@ -6,7 +6,8 @@ import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { getSearchBlocks } from "@/lib/vademecum";
 import { cercaPagine, pagineCercabili, puoAprire } from "@/components/navModel";
-import { cercaBlocchi } from "@/domain/assistente";
+import { cercaBlocchi, meseValido, tabella, totali } from "@/domain/assistente";
+import { vistePer } from "./viste";
 import { getConfigStringArray } from "@/lib/config";
 import { vedeFile } from "@/domain/archivio/condivisi";
 
@@ -63,6 +64,51 @@ export function strumentiPer(user: SessionUser) {
       },
     }),
   ];
+  // tutti gli altri dati del sito: una vista per tipo di dato, solo quelle delle pagine che l'utente può aprire
+  const viste = vistePer(user);
+  if (viste.length) {
+    strumenti.push(betaTool({
+      name: "dati_del_sito",
+      description: `Legge i dati salvati nel sito (sola lettura, con i permessi di chi chiede). Usalo per OGNI domanda su numeri, persone, saldi, costi, fatture, spese, mezzi, stati: non mandare al vademecum quando il dato c'è qui.
+Parametri: vista (obbligatoria), station (codice, es. DER2), mese (AAAA-MM; se manca usa l'ultimo mese caricato e lo dice), cerca (testo: nome, targa, voce…).
+Restituisce una tabella con le righe, i totali calcolati dal sito e i mesi disponibili. Se servono confronti, chiamalo più volte (per esempio due mesi).
+Viste disponibili:
+${viste.map((v) => `- ${v.id}: ${v.titolo}. ${v.descr} Pagina: ${v.pagina}`).join("\n")}`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          vista: { type: "string", enum: viste.map((v) => v.id) },
+          station: { type: "string", description: "codice station, es. DER2 (facoltativo)" },
+          mese: { type: "string", description: "AAAA-MM (facoltativo)" },
+          cerca: { type: "string", description: "testo da cercare: nome, targa, voce (facoltativo)" },
+        },
+        required: ["vista"],
+        additionalProperties: false,
+      },
+      run: async ({ vista, station, mese, cerca }) => {
+        const v = viste.find((x) => x.id === vista);
+        if (!v) return "Vista non disponibile per questo utente.";
+        const st = station && /^[A-Za-z0-9]{3,6}$/.test(String(station)) ? String(station).toUpperCase() : null;
+        const chiesto = meseValido(mese ? String(mese) : null);
+        try {
+          const mesi = v.mesi ? await v.mesi() : null;
+          if (mesi && !mesi.length) return `${v.titolo}: nel sito non c'è ancora nessun dato. Pagina: ${v.pagina}`;
+          if (mesi && chiesto && !mesi.includes(chiesto)) return `${v.titolo}: per ${chiesto} non ci sono dati. Mesi disponibili: ${mesi.join(", ")}. Pagina: ${v.pagina}`;
+          const m = chiesto ?? mesi?.[0] ?? null;
+          const righe = await v.righe({ station: st, mese: m, cerca: cerca ? String(cerca).slice(0, 60) : null });
+          return [
+            `${v.titolo}${m ? ` — mese ${m}${!chiesto && mesi ? " (l'ultimo caricato)" : ""}` : ""}${st ? ` — station ${st}` : ""}${cerca ? ` — cerca "${String(cerca).slice(0, 60)}"` : ""}`,
+            `Pagina del sito: ${v.pagina}`,
+            ...(mesi ? [`Mesi disponibili: ${mesi.join(", ")}`] : []),
+            tabella(righe),
+            totali(righe, v.somma ?? [], v.per),
+          ].filter(Boolean).join("\n");
+        } catch {
+          return `Non riesco a leggere ${v.titolo} in questo momento.`;
+        }
+      },
+    }));
+  }
   if (vedeFlotta) {
     strumenti.push(
       betaTool({
