@@ -67,6 +67,27 @@ const FRASI = [
 let sacchetto: string[] = [];
 const prossimaFrase = () => { if (!sacchetto.length) sacchetto = [...FRASI].sort(() => Math.random() - 0.5); return sacchetto.pop()!; };
 
+/** Saluti all'apertura della pagina, in base all'ora; insieme alle frasi del sito danno sempre un'apertura diversa. */
+const SALUTI = {
+  mattina: ["Buongiorno! ☀️", "Buongiorno! Caffè già preso? ☕", "Si comincia! Buona giornata ❄", "Mattiniero oggi!"],
+  pomeriggio: ["Buon pomeriggio! ☃", "Ben tornato dalla pausa pranzo!", "Pomeriggio intenso? Forza! ❄"],
+  sera: ["Buonasera! Ancora al lavoro? 🌙", "Si fa tardi… ultimo giro? 🌙", "Buonasera! ☃"],
+  sempre: ["Bentornato! ☃", "Ehi, eccoti di nuovo! 👋", "Che piacere rivederti! ❄", "Sono ancora qui, al freddo ☃", "Ciao! Mi sei mancato ❄"],
+};
+const CHIAVE_APERTURA = "fleet:pupazzo-apertura";
+/** Frase d'apertura sempre diversa dall'ultima volta: un saluto dell'ora, o un promemoria sul sito. */
+function fraseApertura(extra: string[] = []): string {
+  const h = new Date().getHours();
+  const ora = h < 12 ? SALUTI.mattina : h < 18 ? SALUTI.pomeriggio : SALUTI.sera;
+  const tutte = [...ora, ...ora, ...SALUTI.sempre, ...extra, ...FRASI];
+  let ultima = "";
+  try { ultima = localStorage.getItem(CHIAVE_APERTURA) ?? ""; } catch { /* niente */ }
+  let f = ultima;
+  for (let i = 0; i < 20 && f === ultima; i++) f = tutte[Math.floor(Math.random() * tutte.length)];
+  try { localStorage.setItem(CHIAVE_APERTURA, f); } catch { /* niente */ }
+  return f;
+}
+
 export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s: { vivo: boolean; volato: boolean }) => void }): () => void {
   // nei giorni di festa il pupazzo saluta per la festa e dice prima le frasi del giorno
   const festa = festaDi(o.oggi);
@@ -385,8 +406,8 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   let pzX0 = pz.x;
   if (o.fase === "vola") parla("Devo andare: mi porto via la neve. Ci vediamo a dicembre! ❄", 3000);
   else if (festa && (o.vivo || o.fase === "saluta")) parla(festa.saluto, 5000);
-  else if (o.fase === "saluta") parla("Buon anno! Resto qui fino al 7 gennaio ☃", 5000);
-  else if (o.vivo) parla("Bentornato! ☃", 3500);
+  else if (o.fase === "saluta") parla(fraseApertura(["Buon anno! Resto qui fino al 7 gennaio ☃", "Ancora qualche giorno e volo via ❄", "Le feste finiscono, io resisto ☃"]), 5000);
+  else if (o.vivo) parla(fraseApertura(), 4500);
 
   const visibile = () => { cancelAnimationFrame(raf); if (!document.hidden && !pz.finito) { ultimo = tempoOra(); raf = requestAnimationFrame(passo); } };
   const ridimensiona = () => misura();
