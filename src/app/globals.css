@@ -427,3 +427,8 @@ main { transition: opacity 0.2s ease; }
 @keyframes avviso-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes avviso-tempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .avviso-entra { animation: none; } .avviso-tempo { animation: none; display: none; } }
+
+/* ── Riga appena salvata (components/Interfaccia.tsx) ── */
+.appena-salvato > td, li.appena-salvato { animation: appena-salvato 1.6s ease-out; }
+@keyframes appena-salvato { 0%, 25% { background-color: #fff3bf; } 100% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .appena-salvato > td, li.appena-salvato { animation-duration: 0.01s; } }

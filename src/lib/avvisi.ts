@@ -8,7 +8,7 @@
  * Li mostra components/Interfaccia.tsx.
  */
 export type TipoAvviso = "ok" | "errore" | "info";
-export type Avviso = { id: number; testo: string; tipo: TipoAvviso; durata: number; annulla?: () => void };
+export type Avviso = { id: number; testo: string; tipo: TipoAvviso; durata: number; annulla?: () => void; azione?: { etichetta: string; fai: () => void } };
 export const EV_AVVISO = "fleet:avviso";
 export const EV_PRONTO = "fleet:pronto";
 export const EV_NON_LETTI = "fleet:non-letti";
@@ -17,9 +17,9 @@ let prossimo = 1;
 const manda = (a: Avviso) => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Avviso>(EV_AVVISO, { detail: a })); };
 
 /** Messaggio a comparsa. Gli errori restano più a lungo. */
-export function avvisa(testo: string, opz: { tipo?: TipoAvviso; secondi?: number } = {}) {
+export function avvisa(testo: string, opz: { tipo?: TipoAvviso; secondi?: number; azione?: Avviso["azione"] } = {}) {
   const tipo = opz.tipo ?? "ok";
-  manda({ id: prossimo++, testo, tipo, durata: (opz.secondi ?? (tipo === "errore" ? 8 : 3.5)) * 1000 });
+  manda({ id: prossimo++, testo, tipo, durata: (opz.secondi ?? (tipo === "errore" ? 8 : 3.5)) * 1000, azione: opz.azione });
 }
 
 /**
@@ -46,8 +46,23 @@ let lavori = 0;
 export function segnaLavoro(d: number) { lavori = Math.max(0, lavori + d); }
 export const lavoroInCorso = () => lavori > 0;
 
-/** Elaborazione finita: se sei su un'altra scheda, il titolo diventa "✓ Pronto · …" finché torni. */
+/** Elaborazione finita: se sei su un'altra scheda, il titolo diventa "✓ Pronto · …" finché torni, e arriva la notifica del computer se l'hai permessa. */
 export function segnalaPronto() { if (typeof window !== "undefined") window.dispatchEvent(new Event(EV_PRONTO)); }
+
+// ── notifica del computer a fine lavoro (solo computer: Chrome per Android non le permette dalla pagina)
+const CHIAVE_NOTIFICHE = "fleet:notifiche-chieste";
+const notificheSupportate = () => typeof window !== "undefined" && "Notification" in window && !/Android|iPhone|iPad/i.test(navigator.userAgent);
+/** Durante un lavoro lungo propone, una volta sola, di attivare l'avviso del computer. */
+export function proponiNotifiche() {
+  if (!notificheSupportate() || Notification.permission !== "default") return;
+  try { if (localStorage.getItem(CHIAVE_NOTIFICHE)) return; localStorage.setItem(CHIAVE_NOTIFICHE, new Date().toISOString()); } catch { return; }
+  avvisa("Vuoi un avviso del computer quando un lavoro lungo finisce, anche se sei su un'altra finestra?", { tipo: "info", secondi: 12, azione: { etichetta: "Sì, avvisami", fai: () => { void Notification.requestPermission().then((r) => { if (r === "granted") avvisa("Fatto: ti avviso quando finisce"); }); } } });
+}
+/** Notifica del computer, solo se la scheda non è in vista e il permesso c'è. */
+export function notificaComputer(testo: string) {
+  if (!notificheSupportate() || Notification.permission !== "granted" || !document.hidden) return;
+  try { const n = new Notification("FleetDSP", { body: testo, icon: "/icon.png", tag: "fleet-pronto" }); n.onclick = () => { window.focus(); n.close(); }; } catch { /* non supportata */ }
+}
 
 /** Nasconde la riga (o la scheda) che contiene l'elemento e restituisce la funzione che la rimette. */
 export function nascondi(el: Element | null | undefined, cosa = "tr, li, article, section"): () => void {

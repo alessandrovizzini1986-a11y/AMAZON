@@ -35,3 +35,15 @@ describe("azioni con Annulla", () => {
   });
   it("il contatore dei lavori non scende sotto zero", () => { segnaLavoro(-5); expect(lavoroInCorso()).toBe(false); segnaLavoro(1); expect(lavoroInCorso()).toBe(true); segnaLavoro(-1); });
 });
+
+describe("aggiornato … fa", () => {
+  it("minuti, ore, ieri, giorni", async () => {
+    const { tempoFa } = await import("@/components/Aggiornato");
+    const ora = Date.parse("2026-12-02T12:00:00Z");
+    expect(tempoFa("2026-12-02T11:59:40Z", ora)).toBe("adesso");
+    expect(tempoFa("2026-12-02T11:55:00Z", ora)).toBe("5 minuti fa");
+    expect(tempoFa("2026-12-02T09:00:00Z", ora)).toBe("3 ore fa");
+    expect(tempoFa("2026-12-01T12:00:00Z", ora)).toBe("ieri");
+    expect(tempoFa("2026-11-20T12:00:00Z", ora)).toBe("12 giorni fa");
+  });
+});

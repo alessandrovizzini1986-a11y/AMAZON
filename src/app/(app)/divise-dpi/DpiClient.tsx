@@ -1,5 +1,6 @@
 "use client";
 
+import { Aggiornato } from "@/components/Aggiornato";
 import { avvisa, conAnnulla } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -54,7 +55,7 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
   return (
     <div className="flex flex-col gap-6">
       <Dropzone titolo="Trascina qui l'export del form di inventario" accept=".xlsx" lavoro={lavoro} onFiles={carica} aiuto="dpi.form"
-        testo={<>Inventario_DPI_e_DIVISE.xlsx, scaricato da Microsoft Forms. Il sito legge solo il foglio delle risposte e aggiunge i form nuovi: puoi ricaricare lo stesso file ogni mese. Salvati: {inventari.length} form{inventari.length ? `, l'ultimo del ${data(inventari[inventari.length - 1].data)}` : ""}.</>} />
+        testo={<>Inventario_DPI_e_DIVISE.xlsx, scaricato da Microsoft Forms. Il sito legge solo il foglio delle risposte e aggiunge i form nuovi: puoi ricaricare lo stesso file ogni mese. Salvati: {inventari.length} form{inventari.length ? <>, l&apos;ultimo compilato <Aggiornato il={[...inventari].sort((a, b) => a.compilatoIl.localeCompare(b.compilatoIl)).pop()!.compilatoIl} prefisso="" vecchioDopo={35} /></> : null}.</>} />
       {msg && <p className="rounded-control bg-brand-light px-4 py-3 text-sm">{msg}</p>}
 
       {avvisi.length > 0 && (
