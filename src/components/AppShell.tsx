@@ -12,6 +12,7 @@ import { GuardiaStagista } from "./GuardiaStagista";
 import { TracciaUso } from "./TracciaUso";
 import { BarraCaricamento } from "./BarraCaricamento";
 import { Interfaccia } from "./Interfaccia";
+import { Addobbi } from "./natale/Addobbi";
 import { Suspense } from "react";
 
 const ROLE_LABEL: Record<SessionUser["role"], string> = {
@@ -46,6 +47,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
       {user.role === "STAGISTA" && <GuardiaStagista />}
       <TracciaUso />
       <header className="sticky top-0 z-20 border-b border-line bg-surface-raised print:hidden">
+        <Addobbi />
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-6 px-4 md:h-[68px] md:gap-8 md:px-8">
           <Link href="/" className="flex items-center gap-3">
             <div className="brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[15px] font-bold md:h-9 md:w-9 md:text-[17px]">F</div>
