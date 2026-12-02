@@ -1154,6 +1154,31 @@ model CorsoProgresso {
   @@index([userId])
 }
 
+// Avvisi a una persona: compaiono al suo prossimo accesso e restano finché non preme "Ho letto".
+model NotificaUtente {
+  id        String    @id @default(cuid())
+  userId    String
+  titolo    String
+  testo     String
+  href      String? // dove porta il pulsante dell'avviso
+  etichetta String? // testo del pulsante
+  creataDa  String
+  creataIl  DateTime  @default(now())
+  lettaIl   DateTime?
+
+  @@index([userId, lettaIl])
+}
+
+// Corsi tenuti chiusi a una persona finché il titolare non li apre (Aiuto → Corsi, in fondo).
+model CorsoBlocco {
+  userId   String
+  corso    String // id del corso (src/content/corsi)
+  creatoDa String
+  creatoIl DateTime @default(now())
+
+  @@id([userId, corso])
+}
+
 // ───────────── Telefoni e SIM (Wind) ─────────────
 // SIM: chiave = numero (Service ID Wind). inWind = nel file Wind ufficiale (paghiamo il canone).
 // PIN e PUK: si leggono solo con "Mostra" (ADMIN), ogni lettura va nell'audit.

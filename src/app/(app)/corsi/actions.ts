@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
@@ -26,6 +27,7 @@ export async function consegna(x: z.infer<typeof input>): Promise<{ esiti: Esito
   const i = input.parse(x);
   const c = corso(i.corso), l = c?.lezioni.find((z1) => z1.slug === i.slug);
   if (!c || !l) throw new Error("Lezione inesistente");
+  if (await db.corsoBlocco.findUnique({ where: { userId_corso: { userId: user.id, corso: c.id } } }).catch(() => null)) throw new Error("Questo corso non ti è ancora stato aperto.");
   const righe = await db.corsoProgresso.findMany({ where: { userId: user.id, lezione: { startsWith: `${c.id}/` } } });
   const superate = new Set(righe.filter((r) => r.superataIl).map((r) => r.lezione.slice(c.id.length + 1)));
   const stato = statoLezioni(c, superate)[c.lezioni.indexOf(l)];
@@ -45,4 +47,16 @@ export async function consegna(x: z.infer<typeof input>): Promise<{ esiti: Esito
   // niente revalidatePath: ricaricherebbe la lezione (nuova variante degli esercizi) prima che si leggano le spiegazioni.
   // Le pagine dei corsi sono dinamiche: si aggiornano alla prossima apertura o quando si preme Riprova.
   return { ...esito, registrata: true };
+}
+
+/** Apre o chiude un corso a una persona. Lo fa solo il titolare; a se stesso non può chiuderlo. */
+export async function impostaBlocco(x: { userId: string; corso: string; bloccato: boolean }): Promise<void> {
+  const user = await requireUser();
+  if (!user.superAdmin) throw new Error("Solo il titolare può aprire o chiudere un corso");
+  const i = z.object({ userId: z.string().min(1).max(60), corso: z.string().min(1).max(40), bloccato: z.boolean() }).parse(x);
+  if (!corso(i.corso)) throw new Error("Corso inesistente");
+  if (i.bloccato) await db.corsoBlocco.upsert({ where: { userId_corso: { userId: i.userId, corso: i.corso } }, create: { userId: i.userId, corso: i.corso, creatoDa: user.name }, update: {} });
+  else await db.corsoBlocco.deleteMany({ where: { userId: i.userId, corso: i.corso } });
+  await audit({ userId: user.id, action: i.bloccato ? "corso.blocca" : "corso.apri", entity: "CorsoBlocco", entityId: i.userId, meta: { corso: i.corso } });
+  revalidatePath("/corsi");
 }
