@@ -19,9 +19,11 @@ import type { RigaCDL } from "@/domain/costi/anagrafica";
 import { testoTeams, type RigaTeams } from "@/domain/costi/teams";
 import { valoreAlla } from "@/domain/costi/tariffe";
 import { excelStima } from "@/lib/costi/excelStima";
+import { leggiFileZtl as leggiZtlFile } from "@/lib/telepass/ztl";
+import { caricaZtl } from "../../carburante-telepass/ztl";
 import { blocchiDaCalcolo, foglioStimaPersonale, nomeFoglio, tipoStd } from "@/lib/costi/excelStimaPersonale";
 import { excelFO } from "@/lib/costi/excelFO";
-import { foglioFO, leggiZtl, mesePrima, noleggiFO, ztlDelMese, type PermessoZtl } from "@/domain/costi/fo";
+import { foglioFO, mesePrima, noleggiFO, ztlDelMese, type PermessoZtl } from "@/domain/costi/fo";
 import type { DatiFO } from "../dati";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaStima } from "../actions";
@@ -37,6 +39,7 @@ type Props = {
   righeCdl: RigaCDL[]; aditDwh: { station: string; voce: string; quantita: number; costo: number; teste: number }[]; utente: string;
   mog: DatiMogClient;
   fo: DatiFO; fatturatoStimato: { totale: number; certo: number } | null;
+  ztlSalvato: { nome: string; permessi: PermessoZtl[] } | null;
 };
 
 type Sic = { lav: LavoratoreSic[]; busta: BustaLavoratore[]; perStation: BustaStation[]; lordo: SicLordo[]; nonTracciati: { nome: string; station: string; cdl: number }[]; par: ParametriSic };
@@ -244,19 +247,13 @@ export function FineMeseClient(p: Props) {
     await scarica(wb, `Stima_AMZ_${p.mese.slice(5)}_${p.mese.slice(2, 4)}.xlsx`);
   };
 
-  const [ztl, setZtl] = useState<{ nome: string; permessi: PermessoZtl[] } | null>(null);
+  const [ztl, setZtl] = useState<{ nome: string; permessi: PermessoZtl[] } | null>(p.ztlSalvato);
   const leggiFileZtl = async (files: File[]) => {
     const f = files[0]; if (!f) return;
-    const ExcelJS = (await import("exceljs")).default;
-    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer());
-    let permessi: PermessoZtl[] = [];
-    for (const ws of wb.worksheets) {
-      const righe: unknown[][] = [];
-      ws.eachRow({ includeEmpty: true }, (r, n) => { righe[n - 1] = (r.values as unknown[]).slice(1).map((v) => (v && typeof v === "object" && !(v instanceof Date) && "result" in v ? (v as { result: unknown }).result : v)); });
-      const p = leggiZtl(Array.from(righe, (r) => r ?? []));
-      if (p.length > permessi.length) permessi = p;
-    }
+    const permessi = await leggiZtlFile(f);
     setZtl({ nome: f.name, permessi });
+    // resta salvato: serve anche al foglio ztlrimini del Telepass e non va ricaricato ogni volta
+    if (permessi.length && p.canRun) await caricaZtl({ nomeFile: f.name, permessi }).catch(() => undefined);
   };
 
   /** Foglio "AMZ <Mmm> <AAAA>" del file Costi F.O., compilato dai dati del sito. */
@@ -404,7 +401,7 @@ export function FineMeseClient(p: Props) {
                 <li>Noleggi: {p.fo.mezzi.length} mezzi della flotta, canone pro-rata sui giorni, sostitutivi esclusi</li>
                 <li>Busta SIC pagata nel mese: {p.fo.bustaSic ? `${eur(p.fo.bustaSic.importo)} € ${p.fo.bustaSic.fonte === "payroll" ? "dal payroll del mese" : "dalla stima SIC salvata del mese prima"} (trasferte e straordinari del mese prima già dentro)` : <span className="text-warn">manca: carica il payroll del mese o salva la stima SIC del mese prima</span>}</li>
                 <li>Fatturato stimato: {p.fatturatoStimato ? `${eur(p.fatturatoStimato.totale)} €` : <span className="text-warn">non disponibile</span>}</li>
-                <li>ZTL Rimini/Cesena (DER2): {ztl ? (() => { const z = ztlDelMese(ztl.permessi, p.mese); return `${z.permessi} permessi richiesti nel mese = ${eur(z.importo)} € (${ztl.nome})`; })() : "carica il file TARGHE_ZTL qui sotto"}</li>
+                <li>ZTL Rimini/Cesena (DER2): {ztl ? (() => { const z = ztlDelMese(ztl.permessi, p.mese); return `${z.permessi} permessi richiesti nel mese = ${eur(z.importo)} € (${ztl.nome})`; })() : "carica il file TARGHE_ZTL qui sotto (resta salvato)"}</li>
               </ul>
               <div className="mt-2"><Dropzone titolo="File ZTL Rimini/Cesena (facoltativo)" testo={<>TARGHE_ZTL_RIMINI_CESENA.xlsx: conta i permessi con data di richiesta nel mese.</>} accept=".xlsx" lavoro={false} onFiles={leggiFileZtl} aiuto="costi.ztl" /></div>
             </div>

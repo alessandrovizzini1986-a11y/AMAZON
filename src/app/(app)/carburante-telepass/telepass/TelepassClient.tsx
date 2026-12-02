@@ -9,7 +9,10 @@ import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
 import { excelTelepass } from "@/lib/telepass/excelTelepass";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaTelepassRun } from "../actions";
-import type { RunRiga } from "../dati";
+import type { RunRiga, ZtlSalvato } from "../dati";
+import { caricaZtl } from "../ztl";
+import { leggiFileZtl } from "@/lib/telepass/ztl";
+import { ztlDelMese } from "@/domain/costi/fo";
 import { Dropzone } from "@/components/Dropzone";
 import { Griglia } from "../Griglia";
 import { Storico } from "../Storico";
@@ -18,13 +21,27 @@ import { Aiuto } from "@/components/Aiuto";
 
 const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function TelepassClient({ mappa, runs, canRun }: { mappa: Record<string, string>; runs: RunRiga[]; canRun: boolean }) {
+export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato }: { mappa: Record<string, string>; runs: RunRiga[]; canRun: boolean; ztl: ZtlSalvato | null }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState<React.ReactNode>(null);
   const [e, setE] = useState<(EsitoTelepass & { origine: string; hash: string }) | null>(null);
   const [salvata, setSalvata] = useState(false);
+  const [ztl, setZtl] = useState(ztlSalvato);
+  const [msgZtl, setMsgZtl] = useState("");
   const nMappa = Object.keys(mappa).length;
+  const caricaFileZtl = async (files: File[]) => {
+    const f = files[0]; if (!f) return;
+    setMsgZtl("");
+    try {
+      const permessi = await leggiFileZtl(f);
+      if (!permessi.length) { setMsgZtl(`${f.name}: non trovo la tabella dei permessi (servono le colonne ZTL e TARGA).`); return; }
+      await caricaZtl({ nomeFile: f.name, permessi });
+      setZtl({ nome: f.name, il: new Date().toISOString(), permessi });
+    } catch (x) { setMsgZtl(x instanceof Error ? x.message : String(x)); }
+  };
+  const meseIso = e ? `${e.anno}-${String(e.mese).padStart(2, "0")}` : null;
+  const ztlMese = ztl && meseIso ? ztl.permessi.filter((x) => x.richiesta?.startsWith(meseIso)) : [];
   const giaFatto = e ? runs.find((r) => r.anno === e.anno && r.mese === e.mese) : undefined;
 
   const carica = async (files: File[]) => {
@@ -45,7 +62,7 @@ export function TelepassClient({ mappa, runs, canRun }: { mappa: Record<string, 
     }
   };
 
-  const genera = async () => { if (e) { setLavoro(true); try { await scarica(excelTelepass(e), e.nomeFile); } finally { setLavoro(false); } } };
+  const genera = async () => { if (e) { setLavoro(true); try { await scarica(excelTelepass(e, ztlMese), e.nomeFile); } finally { setLavoro(false); } } };
   const salva = async () => {
     if (!e) return;
     await salvaTelepassRun({
@@ -66,6 +83,11 @@ export function TelepassClient({ mappa, runs, canRun }: { mappa: Record<string, 
         <Dropzone titolo="Trascina qui il CSV Telepass" aiuto="telepass.elabora" accept=".csv" lavoro={lavoro} onFiles={carica}
           testo={<>Telepass Business → Transazioni → Esporta CSV (<code>_lista_transazioni_….csv</code>). Mese e anno si leggono dalla colonna Data; mappa attuale: {nMappa} dispositivi.</>} />
       )}
+      {canRun && (
+        <Dropzone titolo="File ZTL Rimini/Cesena (facoltativo)" aiuto="costi.ztl" accept=".xlsx" lavoro={false} onFiles={caricaFileZtl}
+          testo={ztl ? <>Salvato: <b>{ztl.nome}</b>, {ztl.permessi.length} permessi, caricato il {new Date(ztl.il).toLocaleDateString("it-IT")}. I permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel. Trascina il file aggiornato per sostituirlo.</> : <>TARGHE_ZTL_RIMINI_CESENA.xlsx: si carica una volta, resta salvato, e i permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel.</>} />
+      )}
+      {msgZtl && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgZtl}</p>}
       {errore && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{errore}</p>}
 
       {e && (
@@ -97,7 +119,7 @@ export function TelepassClient({ mappa, runs, canRun }: { mappa: Record<string, 
             </div>
             {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT")} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
             <Griglia titolo="STATION" settimane={e.settimane} stazioni={e.stazioni} totali={e.totali} perStation={e.perStation} totale={e.totale} />
-            <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), i fogli ztlrimini e RMPP vuoti da compilare e le Anomalie.</p>
+            <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP vuoto da compilare e le Anomalie. Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>
           </section>
         </>
       )}

@@ -665,6 +665,23 @@ model TelepassAreaC {
   @@index([targa])
 }
 
+// Permessi ZTL Rimini/Cesena (file TARGHE_ZTL): l'ultimo file caricato sostituisce il precedente.
+// Date come testo AAAA-MM-GG, come le legge il file. Servono al foglio ztlrimini del Telepass e a Costi F.O.
+model ZtlPermesso {
+  id         String   @id @default(cuid())
+  ztl        String   @default("")
+  targa      String
+  richiesta  String?
+  dal        String?
+  al         String?
+  importo    Decimal? @db.Decimal(10, 2)
+  nomeFile   String
+  caricatoDa String
+  caricatoIl DateTime @default(now())
+
+  @@index([richiesta])
+}
+
 // Censimento fuel card Q8 (foglio Carte Q8 Flotte). Nome diverso da FuelCard,
 // che esiste già (carte legate ai veicoli per le FuelTransaction).
 model CartaCarburante {

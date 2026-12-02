@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import type { EsitoTelepass } from "@/domain/telepass/telepass";
+import type { PermessoZtl } from "@/domain/costi/fo";
 import { DS, weeknumExcel } from "@/domain/telepass/comune";
 import { L } from "@/lib/presenze/excelFineMese";
 
@@ -10,11 +11,12 @@ const LARGHEZZE: Record<string, number> = { A: 16.3, B: 15, C: 48.9, D: 24.6, E:
 
 /**
  * MM_Telepass_<Mese>_<AAAA>.xlsx come l'atteso: tabella Toll (STATION valore,
- * WEEK formula), PVT a formule SUMIFS, ztlrimini e RMPP vuoti, Anomalie.
+ * WEEK formula), PVT a formule SUMIFS, ztlrimini con i permessi richiesti nel mese
+ * (dal file TARGHE_ZTL salvato nel sito, importo su DER2), RMPP vuoto, Anomalie.
  * Le formule portano già il risultato calcolato, così il file si legge anche
  * prima del ricalcolo.
  */
-export function excelTelepass(e: EsitoTelepass): ExcelJS.Workbook {
+export function excelTelepass(e: EsitoTelepass, ztl: PermessoZtl[] = []): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = "FleetDSP";
   const ws = wb.addWorksheet(e.foglio);
@@ -48,12 +50,17 @@ export function excelTelepass(e: EsitoTelepass): ExcelJS.Workbook {
   pv.getCell(4, cT + 3).value = "ZTL";
   pv.getCell(4, cT + 4).value = "TOTALE";
   let r = 5;
+  const totZtl = r2(ztl.reduce((a, p) => a + (p.importo ?? 0), 0));
+  const ztlInPvt = e.stazioni.includes("DER2") ? totZtl : 0;
   const tot = (st: string) => e.perStation[st] ?? 0;
   for (const st of e.stazioni) {
     pv.getCell(r, 1).value = st;
     e.settimane.forEach((w, j) => (pv.getCell(r, 2 + j).value = f(`SUMIFS(Toll[Importo],Toll[STATION],$A${r},Toll[WEEK],${L(2 + j)}$4)`, e.totali[st]?.[w] ?? 0)));
     pv.getCell(r, cT).value = f(`SUM(B${r}:${L(cT - 1)}${r})`, r2(tot(st)));
-    pv.getCell(r, cT + 4).value = f(`-${L(cT)}${r}+${L(cT + 2)}${r}+${L(cT + 3)}${r}`, r2(-tot(st)));
+    // ZTL Rimini/Cesena: tutta su DER2, somma della colonna NOTE del foglio ztlrimini
+    const z = st === "DER2" && ztl.length ? totZtl : 0;
+    if (z) pv.getCell(r, cT + 3).value = f(`SUM(ztlrimini!F2:F${ztl.length + 1})`, z);
+    pv.getCell(r, cT + 4).value = f(`-${L(cT)}${r}+${L(cT + 2)}${r}+${L(cT + 3)}${r}`, r2(-tot(st) + z));
     r++;
   }
   pv.getCell(r, 1).value = "Totale complessivo";
@@ -63,8 +70,8 @@ export function excelTelepass(e: EsitoTelepass): ExcelJS.Workbook {
     pv.getCell(r, c).value = f(`SUM(${L(c)}5:${L(c)}${r - 1})`, r2(v));
   }
   pv.getCell(r, cT + 2).value = f(`SUM(${L(cT + 2)}5:${L(cT + 2)}${r - 1})`, 0);
-  pv.getCell(r, cT + 3).value = f(`SUM(${L(cT + 3)}5:${L(cT + 3)}${r - 1})`, 0);
-  pv.getCell(r, cT + 4).value = f(`-${L(cT)}${r}+${L(cT + 2)}${r}+${L(cT + 3)}${r}`, r2(-e.totale));
+  pv.getCell(r, cT + 3).value = f(`SUM(${L(cT + 3)}5:${L(cT + 3)}${r - 1})`, ztlInPvt);
+  pv.getCell(r, cT + 4).value = f(`-${L(cT)}${r}+${L(cT + 2)}${r}+${L(cT + 3)}${r}`, r2(-e.totale + ztlInPvt));
   for (let c = 1; c <= cT + 4; c++) pv.getCell(4, c).font = bold;
   pv.getCell(r, 1).font = bold;
   pv.getColumn(1).width = 24;
@@ -75,14 +82,23 @@ export function excelTelepass(e: EsitoTelepass): ExcelJS.Workbook {
   pv.getCell(r2r, 12).font = bold;
   let somma = 0;
   DS.forEach((st, j) => {
-    const v = e.stazioni.includes(st) ? r2(-tot(st)) : 0;
+    const v = e.stazioni.includes(st) ? r2(-tot(st) + (st === "DER2" ? ztlInPvt : 0)) : 0;
     somma += v;
     pv.getCell(r2r + 1, 5 + j).value = f(`IFERROR(INDEX(${L(cT + 4)}5:${L(cT + 4)}${r - 1},MATCH("${st}",A5:A${r - 1},0)),0)`, v);
   });
   pv.getCell(r2r + 1, 12).value = f(`SUM(E${r2r + 1}:K${r2r + 1})`, r2(somma));
 
-  // fogli manuali del mese: vuoti, stessa intestazione dell'esempio (li compila Alessandro)
-  wb.addWorksheet("ztlrimini").addRow(["ZTL", "TARGA", "DATA RICHIESTA ATTIVAZIONE", "DAL", "AL", "NOTE", "WEEK"]);
+  // ztlrimini: permessi con data di richiesta nel mese (NOTE = importo); RMPP resta vuoto, lo compila Alessandro
+  const zt = wb.addWorksheet("ztlrimini");
+  zt.addRow(["ZTL", "TARGA", "DATA RICHIESTA ATTIVAZIONE", "DAL", "AL", "NOTE", "WEEK"]);
+  const giorno = (iso: string | null) => (iso ? new Date(iso + "T00:00:00Z") : null);
+  ztl.forEach((p, i) => {
+    const d = giorno(p.richiesta);
+    zt.addRow([p.ztl, p.targa, d, giorno(p.dal), giorno(p.al), p.importo, d ? f(`WEEKNUM(C${i + 2})`, weeknumExcel(d)) : null]);
+    for (const c of [3, 4, 5]) zt.getCell(i + 2, c).numFmt = "dd/mm/yyyy";
+  });
+  zt.getRow(1).font = bold;
+  [22, 12, 28, 12, 12, 10, 8].forEach((w, i) => (zt.getColumn(i + 1).width = w));
   wb.addWorksheet("RMPP").addRow(["CODICE SOCIETA'", "DATA", "N. RAPPORTO", "TARGA", "DS", "CL.", "ENTRATA ", "ORA ENTRATA", "USCITA", "ORA USCITA", "IMPORTO", "IMPORTO VERSATO", "SPESE FISSE", "SPESE VISURA", "IMPORTO DOVUTO", "EVENTUALE NUMERO PROGRESSIVO"]);
   const an = wb.addWorksheet("Anomalie");
   an.addRow(["Tipo", "Chiave", "N. transazioni", "Nota"]);

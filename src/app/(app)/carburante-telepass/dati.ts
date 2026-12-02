@@ -52,3 +52,16 @@ export async function runQ8(): Promise<RunRiga[]> {
     return [];
   }
 }
+
+export type ZtlSalvato = { nome: string; il: string; permessi: { ztl: string; targa: string; richiesta: string | null; dal: string | null; al: string | null; importo: number | null }[] };
+
+/** Permessi ZTL Rimini/Cesena dell'ultimo file caricato (null se non è mai stato caricato). */
+export async function permessiZtl(): Promise<ZtlSalvato | null> {
+  try {
+    const d = await db.ztlPermesso.findMany({ orderBy: [{ richiesta: "asc" }, { targa: "asc" }] });
+    if (!d.length) return null;
+    return { nome: d[0].nomeFile, il: d[0].caricatoIl.toISOString(), permessi: d.map((x) => ({ ztl: x.ztl, targa: x.targa, richiesta: x.richiesta, dal: x.dal, al: x.al, importo: x.importo === null ? null : Number(x.importo) })) };
+  } catch {
+    return null;
+  }
+}
