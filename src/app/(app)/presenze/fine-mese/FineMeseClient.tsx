@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa } from "@/lib/avvisi";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { useState } from "react";
 import Link from "next/link";
@@ -90,6 +91,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
       risultati: risultatiFineMese(esito).map((r) => ({ ...r, oreTracking: Math.round(r.oreTracking * 100) / 100, nota: r.nota.slice(0, 2000) })),
     });
     setSalvata(id);
+    avvisa("Esecuzione di fine mese salvata");
     router.refresh();
   };
 

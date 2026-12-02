@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa, conAnnulla, nascondi } from "@/lib/avvisi";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -17,9 +18,9 @@ function useAzione() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [errore, setErrore] = useState<string | null>(null);
-  const esegui = (f: () => Promise<unknown>) => start(async () => {
+  const esegui = (f: () => Promise<unknown>, messaggio: string | null = "Salvato") => start(async () => {
     setErrore(null);
-    try { await f(); router.refresh(); } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); }
+    try { await f(); router.refresh(); if (messaggio) avvisa(messaggio); } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); }
   });
   return { pending, errore, esegui };
 }
@@ -72,7 +73,7 @@ export function NuovoFestivo({ stations }: { stations: string[] }) {
 
 export function EliminaFestivo({ id }: { id: string }) {
   const a = useAzione();
-  return <button type="button" className="text-xs text-danger underline" disabled={a.pending} onClick={() => { if (confirm("Eliminare questo festivo?")) a.esegui(() => eliminaFestivo(id)); }}>elimina</button>;
+  return <button type="button" className="text-xs text-danger underline" disabled={a.pending} onClick={(e) => { const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: "Festivo eliminato", ripristina: rimetti, esegui: async () => a.esegui(() => eliminaFestivo(id), null) }); }}>elimina</button>;
 }
 
 type Anteprima = Awaited<ReturnType<typeof anteprimaAnagrafica>>;

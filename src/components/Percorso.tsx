@@ -1,5 +1,7 @@
 "use client";
 
+import { segnaLavoro } from "@/lib/avvisi";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Percorso as P } from "@/domain/percorsi/percorso";
@@ -48,12 +50,14 @@ export function Percorso({ p }: { p: P }) {
   );
 }
 
-/** Avviso prima di lasciare la pagina quando c'è un risultato temporaneo non salvato. */
+/**
+ * Avviso prima di lasciare la pagina quando c'è un risultato temporaneo non salvato: chiudendo la scheda
+ * (avviso del browser) e cliccando un link interno (components/Interfaccia.tsx chiede conferma).
+ */
 export function useAvvisoUscita(attivo: boolean) {
   useEffect(() => {
     if (!attivo) return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
+    segnaLavoro(1);
+    return () => segnaLavoro(-1);
   }, [attivo]);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { conAnnulla, nascondi } from "@/lib/avvisi";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -114,7 +115,7 @@ export function GiornoClient(props: {
                 )}
                 {a.tipo === "check" && !props.admin && validated[a.id] && <span className="badge-ok ml-auto">validato</span>}
                 {a.extra && props.admin && (
-                  <button type="button" className="text-sm text-danger underline underline-offset-2" onClick={() => { if (confirm("Eliminare questa attività extra?")) start(async () => { await eliminaExtra({ id: a.id.slice(2) }); router.refresh(); }); }}>Elimina</button>
+                  <button type="button" className="text-sm text-danger underline underline-offset-2" onClick={(e) => { const rimetti = nascondi(e.currentTarget, "li"); conAnnulla({ testo: "Attività extra eliminata", ripristina: rimetti, esegui: () => eliminaExtra({ id: a.id.slice(2) }), dopo: () => start(() => router.refresh()) }); }}>Elimina</button>
                 )}
               </div>
             </li>

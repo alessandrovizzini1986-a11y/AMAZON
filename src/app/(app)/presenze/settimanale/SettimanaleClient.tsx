@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -115,6 +116,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
       risultati,
     });
     setSalvata(id);
+    avvisa("Esecuzione salvata");
     router.refresh();
   };
 

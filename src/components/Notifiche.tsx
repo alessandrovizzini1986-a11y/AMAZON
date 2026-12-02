@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { EV_NON_LETTI } from "@/lib/avvisi";
 import Link from "next/link";
 import { segnaLetta } from "@/app/(app)/notifiche/actions";
 
@@ -11,6 +12,7 @@ export function Notifiche({ notifiche }: { notifiche: Notifica[] }) {
   const [chiuse, setChiuse] = useState<string[]>([]);
   const [, avvia] = useTransition();
   const aperte = notifiche.filter((n) => !chiuse.includes(n.id));
+  useEffect(() => { window.dispatchEvent(new CustomEvent(EV_NON_LETTI, { detail: aperte.length })); }, [aperte.length]);
   if (!aperte.length) return null;
   const chiudi = (id: string) => { setChiuse((x) => [...x, id]); avvia(() => { void segnaLetta(id); }); };
   return (

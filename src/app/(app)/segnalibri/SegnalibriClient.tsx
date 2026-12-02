@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa, conAnnulla, nascondi } from "@/lib/avvisi";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Pulsante } from "@/domain/segnalibri/leggi";
@@ -11,7 +12,7 @@ export function SegnalibriClient({ segnalibri, admin }: { segnalibri: Scheda[]; 
   const router = useRouter();
   const [attesa, parti] = useTransition();
   const [msg, setMsg] = useState<{ testo: string; ok: boolean } | null>(null);
-  const fai = (f: () => Promise<string | void>) => parti(async () => { setMsg(null); try { const t = await f(); if (t) setMsg({ testo: t, ok: true }); router.refresh(); } catch (e) { setMsg({ testo: e instanceof Error ? e.message : "Operazione non riuscita", ok: false }); } });
+  const fai = (f: () => Promise<string | void>) => parti(async () => { setMsg(null); try { const t = await f(); if (t) { setMsg({ testo: t, ok: true }); avvisa(t); } router.refresh(); } catch (e) { setMsg({ testo: e instanceof Error ? e.message : "Operazione non riuscita", ok: false }); } });
   const carica = (file: File | undefined, id?: string) => { if (!file) return; fai(async () => { const f = new FormData(); f.set("file", file); if (id) f.set("id", id); const r = await caricaPagina(f); if ("errore" in r) throw new Error(r.errore); return `Caricato: ${r.pulsanti} ${r.pulsanti === 1 ? "pulsante" : "pulsanti"}.`; }); };
 
   return (
@@ -72,7 +73,7 @@ function SchedaSegnalibro({ s, admin, attesa, fai, carica, dire }: { s: Scheda; 
         <div className="flex flex-wrap gap-2 border-t border-line pt-3">
           <button type="button" className="btn-secondary" onClick={() => setMod(true)}>Modifica i testi</button>
           <label className="btn-secondary cursor-pointer">Sostituisci con un file nuovo<input type="file" accept=".html,.htm,text/html" className="sr-only" disabled={attesa} onChange={(e) => { carica(e.target.files?.[0], s.id); e.target.value = ""; }} /></label>
-          <button type="button" className="btn-secondary text-red-700" disabled={attesa} onClick={() => { if (window.confirm(`Eliminare "${s.titolo}"? Chi lo ha già nella barra dei preferiti continua ad averlo.`)) fai(async () => { await elimina(s.id); return "Eliminato."; }); }}>Elimina</button>
+          <button type="button" className="btn-secondary text-red-700" disabled={attesa} onClick={(e) => { const rimetti = nascondi(e.currentTarget, "article, section"); conAnnulla({ testo: `"${s.titolo}" eliminato (chi l'ha già nei preferiti continua ad averlo)`, ripristina: rimetti, esegui: () => elimina(s.id), dopo: () => fai(async () => {}) }); }}>Elimina</button>
         </div>
       )}
       {admin && mod && (

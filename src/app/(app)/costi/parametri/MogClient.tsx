@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa } from "@/lib/avvisi";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
@@ -43,7 +44,7 @@ export function MogClient() {
   const salva = async () => {
     if (!dati) return;
     setLavoro(true);
-    try { const r = await importaMog({ versione: dati.versione, nomeFile: dati.nome, righe: dati.righe }); setFatto(`File MOG del ${it(dati.versione)} salvato: ${r.righe} lavoratori.`); setDati(null); router.refresh(); }
+    try { const r = await importaMog({ versione: dati.versione, nomeFile: dati.nome, righe: dati.righe }); avvisa("File MOG salvato"); setFatto(`File MOG del ${it(dati.versione)} salvato: ${r.righe} lavoratori.`); setDati(null); router.refresh(); }
     catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
 
@@ -141,7 +142,7 @@ export function AumentiMog({ contratti }: { contratti: ContrattoMog[] }) {
     if (!dati) return; setLavoro(true);
     try {
       const r = await importaVariazioniMog({ file: dati.file, righe: validi.map((x) => ({ cf: x.cf!, nome: x.nome, pctNuova: x.pctNuova, validaDal: x.validaDal!, fonte: x.fonti.includes("pdf") ? `lettera Adecco (${dati.file.join(", ")})`.slice(0, 200) : `Excel (${dati.file.join(", ")})`.slice(0, 200) })) });
-      setFatto(`${r.righe} aumenti salvati.`); setDati(null); router.refresh();
+      setFatto(`${r.righe} aumenti salvati.`); avvisa(`${r.righe} aumenti salvati`); setDati(null); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
   return (
