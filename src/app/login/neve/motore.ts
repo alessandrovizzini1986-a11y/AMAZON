@@ -8,6 +8,7 @@
  * Il tutto si ferma quando la scheda non è in vista; con "riduci animazioni" i fiocchi sono pochi e lenti.
  */
 import type { Fase } from "./fase";
+import { festaDi } from "./feste";
 
 type Fiocco = { x: number; y: number; r: number; vx: number; vy: number; f: number; vicino: boolean };
 type Grano = { x: number; y: number; r: number; vx: number; vy: number; vita: number; risucchio: boolean };
@@ -66,7 +67,10 @@ const FRASI = [
 let sacchetto: string[] = [];
 const prossimaFrase = () => { if (!sacchetto.length) sacchetto = [...FRASI].sort(() => Math.random() - 0.5); return sacchetto.pop()!; };
 
-export function avviaNeve(o: { fase: Fase; vivo: boolean; salva: (s: { vivo: boolean; volato: boolean }) => void }): () => void {
+export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s: { vivo: boolean; volato: boolean }) => void }): () => void {
+  // nei giorni di festa il pupazzo saluta per la festa e dice prima le frasi del giorno
+  const festa = festaDi(o.oggi);
+  if (festa) sacchetto = [...FRASI].sort(() => Math.random() - 0.5).concat([...festa.frasi].sort(() => Math.random() - 0.5));
   const ridotto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tocco = matchMedia("(pointer: coarse)").matches;
   const cv = document.createElement("canvas");
@@ -277,7 +281,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; salva: (s: { vivo: boo
         palle.splice(k, 1);
         pz.pop[pz.tappe] = t; pz.tappe++;
         spruzzo(b.x1, b.y1, 10, 2.5);
-        if (pz.tappe >= 5 && !pz.vivo) { pz.vivo = true; o.salva({ vivo: true, volato: false }); parla("Ciao! Sono Fiocco ☃ Resto qui fino al 7 gennaio", 6000); }
+        if (pz.tappe >= 5 && !pz.vivo) { pz.vivo = true; o.salva({ vivo: true, volato: false }); parla(festa ? `Ciao! Sono Fiocco. ${festa.saluto}` : "Ciao! Sono Fiocco ☃ Resto qui fino al 7 gennaio", 6000); }
         scriviSuggerimento();
       }
     }
@@ -380,6 +384,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; salva: (s: { vivo: boo
   const partenza = tempoOra() + 3200;
   let pzX0 = pz.x;
   if (o.fase === "vola") parla("Devo andare: mi porto via la neve. Ci vediamo a dicembre! ❄", 3000);
+  else if (festa && (o.vivo || o.fase === "saluta")) parla(festa.saluto, 5000);
   else if (o.fase === "saluta") parla("Buon anno! Resto qui fino al 7 gennaio ☃", 5000);
   else if (o.vivo) parla("Bentornato! ☃", 3500);
 
