@@ -6,7 +6,6 @@ import { parseInvoice, type Fattura } from "@/domain/fatture/parser";
 import { deltaDaControllare, riepilogoDescrizioni, statiCaricamento, type EsitoFile, type Lettura } from "@/domain/fatture/importa";
 import { daRigaPdf, ordinaRighe, tsv, type RigaFatt } from "@/domain/fatture/righe";
 import { espandiFile, pagineDaPdf } from "@/lib/fatture/pdf";
-import { excelImport, nomeFileImport } from "@/lib/fatture/excelImport";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Dropzone } from "@/components/Dropzone";
 import { registraEsportazione, verificaNumeri, type FatturaDaRegistrare } from "./actions";
@@ -115,6 +114,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
         stato: e.motivo ? `${e.stato} (${e.motivo})` : e.stato, file: e.file,
       }));
       const scartate = esiti.filter((e) => e.stato !== "nuova" && e.stato !== "da sostituire").map((e) => ({ file: e.file, stato: e.stato, motivo: e.motivo }));
+      const { excelImport, nomeFileImport } = await import("@/lib/fatture/excelImport");
       await scarica(excelImport(righe, fatture, scartate, descrizioni), nomeFileImport());
     } catch (e) {
       setErrore(e instanceof Error ? e.message : String(e));

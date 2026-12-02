@@ -6,10 +6,10 @@
  */
 import ExcelJS from "exceljs";
 import { ETICHETTE_META, VOCI_COSTO, VOCI_META, type OreMeta, type StimaMeta, type VoceCosto } from "@/domain/costi/metaMese";
-import { STATION_ORDINE } from "./excelStimaPersonale";
+import { STATION_ORDINE } from "./stimaPersonale";
 
-const MESI = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Sett", "Ott", "Nov", "Dic"];
-export const nomeFoglioMeta = (mese: string) => `${MESI[Number(mese.slice(5, 7)) - 1]}_${mese.slice(2, 4)}`;
+import { nomeFoglioMeta } from "./stimaPersonale";
+export { nomeFoglioMeta };
 const COL = ["E", "F", "G", "H", "I", "J", "K"];
 
 export function excelMetaMese(s: StimaMeta): ExcelJS.Workbook {

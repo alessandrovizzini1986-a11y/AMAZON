@@ -20,7 +20,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
     tariffe(), parametri(), festivi(anno), versioniCDL(), zucchettiControllato(mese), ultimoAdit(mesePrec(mese)), ultimoAdit(mese), stimaSalvata(mesePrec(mese), "STD"), datiMog(),
   ]);
   // foglio F.O.: dati del sito del mese e fatturato stimato (fatture + forecast)
-  const [fo, fc] = await Promise.all([datiFO(mese), calcolaForecast(5, oggiIso()).catch(() => null)]);
+  const [fo, fc] = await Promise.all([datiFO(mese), calcolaForecast(5, oggiIso(), { conBacktest: false }).catch(() => null)]);
   const st = fc?.stima.filter((r) => r.mese === mese) ?? [];
   const fatturato = st.length ? { totale: st.reduce((a, r) => a + r.totale, 0), certo: st.reduce((a, r) => a + r.fatturato, 0) } : null;
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, Number(mese.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;

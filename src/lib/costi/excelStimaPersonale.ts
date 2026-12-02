@@ -6,14 +6,10 @@
  */
 import ExcelJS from "exceljs";
 import type { Bucket } from "@/domain/costi/sic";
+import { BUCKET_RIGA, STATION_ORDINE, nomeFoglio, type BloccoStation, type OreBlocco } from "./stimaPersonale";
+// i calcoli senza Excel stanno in ./stimaPersonale (le pagine li usano senza scaricare la libreria): qui restano anche col vecchio nome
+export { STATION_ORDINE, nomeFoglio, bloccoOre, tipoStd, blocchiDaCalcolo, type BloccoStation, type OreBlocco } from "./stimaPersonale";
 
-export type OreBlocco = { standardTot: number; magg: number; strTot: number; str65: number; suppTot: number; supp65: number; trasfTot: number; trasfDom: number };
-export type BloccoStation = {
-  station: string;
-  sic: (OreBlocco & { teste: Record<Bucket, number>; costoMedio: Record<Bucket, number> }) | null;
-  /** altre: voci ADIT non da ore (festività, ferie godute, carenza, CTRB, altro, integrazione MOG) come nella stima del sito */
-  std: (OreBlocco & { ft: number; pt: number; mog: number; altre: number }) | null;
-};
 export type InputStimaPersonale = {
   mese: string; blocchi: BloccoStation[]; cdlBase: number;
   tariffe: { trasf: number; trasfDom: number; STANDARD: number; STR30: number; SUPP18: number; MAGG50: number; STR65: number; SUPP65: number };
@@ -26,20 +22,16 @@ export type InputStimaPersonale = {
   note?: string[];
 };
 
-export const STATION_ORDINE = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
 export const NOTE_MODELLO = [
   "Riga 2: ogni station somma le proprie ore (nel modello da DER2 in poi sommava il blocco della station dopo).",
   "F6, F43, F45 e CORSO (C30, C31): DER2 inclusa (nel modello mancava).",
   "Straordinari STD: per tutte le station si inserisce il totale (riga 37) e il 65% (riga 39); il 30% è la differenza (in DER1 era il contrario).",
 ];
 
-const MESI = ["GEN", "FEB", "MAR", "APR", "MAG", "GIU", "LUG", "AGO", "SET", "OTT", "NOV", "DIC"];
 const MESI_LUNGHI = ["GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO", "LUGLIO", "AGOSTO", "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE"];
 const L = (n: number) => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
-const BUCKET_RIGA: [Bucket, number][] = [["CTI FT", 8], ["CTI PT", 9], ["CTI PT 32h", 10], ["DISPATCHER", 11]];
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export const nomeFoglio = (mese: string) => `AMZ_${MESI[Number(mese.slice(5, 7)) - 1]}_${mese.slice(2, 4)}`;
 
 export function foglioStimaPersonale(x: InputStimaPersonale): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
@@ -208,30 +200,3 @@ function vesti(ws: ExcelJS.Worksheet, nStation: number, base: (i: number) => num
   ws.getColumn(6).width = 14;
 }
 
-/** Ore di un blocco da somme già fatte (SIC: per lavoratore; STD: per station). */
-export const bloccoOre = (o: { standard: number; standardDF: number; straord: number; straordDom: number; suppl: number; supplDom: number; trasfGg: number; trasfDom: number }): OreBlocco => ({
-  standardTot: r2(o.standard), magg: r2(o.standardDF), strTot: r2(o.straord), str65: r2(o.straordDom), suppTot: r2(o.suppl), supp65: r2(o.supplDom), trasfTot: o.trasfGg, trasfDom: o.trasfDom,
-});
-
-/** STD: MOG se il contratto lo dice, altrimenti PT se c'è "PT", altrimenti FT. */
-export const tipoStd = (contratto: string): "ft" | "pt" | "mog" => { const c = contratto.toUpperCase(); return c.includes("MOG") ? "mog" : /\bPT\b|PART/.test(c) ? "pt" : "ft"; };
-
-/** Blocchi per station dai risultati di "Calcola costi" (SIC per lavoratore, STD per station + teste per tipo). */
-export function blocchiDaCalcolo(x: {
-  sic: { station: string; bucket: Bucket; cdl: number; standard: number; standardDF: number; straord: number; straordDom: number; suppl: number; supplDom: number; trasfGg: number; trasfDom: number }[];
-  std: { station: string; standard: number; standardDF: number; straord: number; straordDom: number; suppl: number; supplDom: number; trasfGg: number; trasfDom: number }[];
-  testeStd: Record<string, { ft: number; pt: number; mog: number }>;
-  /** € voci ADIT non da ore per station (stima STD: nonTracking) */
-  altreStd?: Record<string, number>;
-}): BloccoStation[] {
-  return STATION_ORDINE.map((station) => {
-    const l = x.sic.filter((y) => y.station === station);
-    const somma = (k: "standard" | "standardDF" | "straord" | "straordDom" | "suppl" | "supplDom" | "trasfGg" | "trasfDom") => l.reduce((a, y) => a + y[k], 0);
-    const teste = Object.fromEntries(BUCKET_RIGA.map(([b]) => [b, l.filter((y) => y.bucket === b).length])) as Record<Bucket, number>;
-    const costoMedio = Object.fromEntries(BUCKET_RIGA.map(([b]) => { const g = l.filter((y) => y.bucket === b); return [b, g.length ? g.reduce((a, y) => a + y.cdl, 0) / g.length : 0]; })) as Record<Bucket, number>;
-    const sic = l.length ? { ...bloccoOre({ standard: somma("standard"), standardDF: somma("standardDF"), straord: somma("straord"), straordDom: somma("straordDom"), suppl: somma("suppl"), supplDom: somma("supplDom"), trasfGg: somma("trasfGg"), trasfDom: somma("trasfDom") }), teste, costoMedio } : null;
-    const o = x.std.find((y) => y.station === station);
-    const std = o ? { ...bloccoOre(o), ...(x.testeStd[station] ?? { ft: 0, pt: 0, mog: 0 }), altre: x.altreStd?.[station] ?? 0 } : null;
-    return { station, sic, std };
-  });
-}

@@ -1,13 +1,13 @@
 "use client";
 
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { ETICHETTA_VOCE, type RecapVoce, type RigaClassificata, type SettimanaCarburante } from "@/domain/fatture/rimborsi";
 
 /** Excel per le contestazioni: recap mese × voce × DS e tutte le righe di fattura usate. */
 export function ExportRimborsi({ anno, righe, recap, settimane }: { anno: number; righe: RigaClassificata[]; recap: { mese: string; recap: RecapVoce[] }[]; settimane: SettimanaCarburante[] }) {
   const vai = async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new (await import("exceljs")).default.Workbook();
     const eur = "#,##0.00";
     const r = wb.addWorksheet("Recap");
     r.addRow(["Mese", "Voce", "DS", "Nostro costo / atteso", "Rimborsato", "Differenza", "Fatture", "Fonte del costo"]).font = { bold: true };

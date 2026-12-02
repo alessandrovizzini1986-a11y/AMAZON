@@ -7,7 +7,6 @@ import type { Carta } from "@/domain/telepass/anagrafiche";
 import { MESI } from "@/domain/telepass/comune";
 import { elaboraQ8, type EsitoQ8 } from "@/domain/telepass/q8";
 import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
-import { excelQ8 } from "@/lib/telepass/excelQ8";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { partiDaInviare, transazioniDaEsito, type Q8TransazioneIn } from "@/domain/carburante/q8Righe";
 import { salvaQ8Run, salvaTransazioniQ8, type EsitoParteQ8 } from "../actions";
@@ -62,7 +61,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
     }
   };
 
-  const genera = async () => { if (e) { setLavoro(true); try { await scarica(excelQ8(e, filtro), e.nomeFile); } finally { setLavoro(false); } } };
+  const genera = async () => { if (e) { setLavoro(true); try { await scarica((await import("@/lib/telepass/excelQ8")).excelQ8(e, filtro), e.nomeFile); } finally { setLavoro(false); } } };
   const salva = async () => {
     if (!e || salvando) return;
     setSalvando(true); setErroreSalva(null);

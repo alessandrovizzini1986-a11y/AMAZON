@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { MESI } from "@/domain/telepass/comune";
 import { elaboraTelepass, type EsitoTelepass } from "@/domain/telepass/telepass";
 import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
-import { excelTelepass } from "@/lib/telepass/excelTelepass";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaTelepassRun } from "../actions";
 import type { RmppSalvato, RunRiga, ZtlSalvato } from "../dati";
@@ -80,7 +79,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
     }
   };
 
-  const genera = async () => { if (e) { setLavoro(true); try { await scarica(excelTelepass(e, ztlMese, rmppMese?.righe ?? []), e.nomeFile); } finally { setLavoro(false); } } };
+  const genera = async () => { if (e) { setLavoro(true); try { await scarica((await import("@/lib/telepass/excelTelepass")).excelTelepass(e, ztlMese, rmppMese?.righe ?? []), e.nomeFile); } finally { setLavoro(false); } } };
   const salva = async () => {
     if (!e) return;
     await salvaTelepassRun({

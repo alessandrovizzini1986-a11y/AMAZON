@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { Aiuto } from "@/components/Aiuto";
@@ -18,8 +18,9 @@ import { valoreAlla, type ValorePerData } from "@/domain/costi/tariffe";
 import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, testeAttive, attivoNel, type PresenzeGls } from "@/domain/gls/presenze";
 import { controlloBadgebox, isBadgebox, leggiBadgebox, riepilogoBadgebox, type Badgebox } from "@/domain/gls/badgebox";
 import { accantonamentiGls, bustaGls, CDC_GLS, festiviGls, mesePrecGls, oreGls, stimaStdGls, testeStdGls } from "@/domain/gls/costo";
-import { excelFOGls, foglioFOGls, type CellaNoleggioGls } from "@/lib/costi/excelFOGls";
-import { bloccoOre, foglioStimaPersonale } from "@/lib/costi/excelStimaPersonale";
+import type { CellaNoleggioGls } from "@/lib/costi/excelFOGls";
+import { foglioFOGls } from "@/lib/costi/stimaPersonale";
+import { bloccoOre } from "@/lib/costi/stimaPersonale";
 import type { Bucket } from "@/domain/costi/sic";
 import { trovaCDL } from "@/domain/costi/anagrafica";
 import { salvaCostiGls, salvaPayrollGls } from "../actions";
@@ -122,6 +123,7 @@ export function GlsClient(p: Props) {
       : b ? [["Base CDL", b.base], ["Trasferte", b.trasferta], ["Straordinari", b.straordinari], ["Festività non godute", b.festivita], ["Malattia (netta carenza)", b.malattia], ["Assenze non pagate (PNR, 104, altri giustificativi)", b.altreAssenze], ["Ferie, ROL ed ExF godute", b.ferieGodute]].map(([etichetta, importo]) => ({ etichetta: etichetta as string, importo: importo as number })) : null;
     // stima: P58 = somma delle voci arrotondate, così il controllo della tabellina è 0
     const p58 = pay ? payTot : voci ? Math.round(voci.reduce((a, v) => a + Math.round(v.importo * 100) / 100, 0) * 100) / 100 : null;
+    const { excelFOGls } = await import("@/lib/costi/excelFOGls");
     const wb = excelFOGls({
       mese: p.mese, carburante: p.fo.carburante, elettrico: n(elettrico) || null, noleggi: p.fo.noleggi, danni: n(danni), autostrade: p.fo.autostrade, wind: n(wind), elmec: n(elmec),
       accStraord: ris.acc?.straord ?? null, accFerie: ris.acc?.ferie ?? null,
@@ -170,6 +172,7 @@ export function GlsClient(p: Props) {
     const trGls = valoreAlla(p.tariffe, "TRASFERTA_GLS", primo);
     const tr = trGls ?? valoreAlla(p.tariffe, "TRASFERTA", primo) ?? 0, ex = trGls !== null ? 0 : valoreAlla(p.tariffe, "TRASFERTA_DOM_EXTRA", primo) ?? 0;
     const nome = `GLS_${MESI3[Number(p.mese.slice(5, 7)) - 1]}_${p.mese.slice(2, 4)}`;
+    const { foglioStimaPersonale } = await import("@/lib/costi/excelStimaPersonale");
     const wb = foglioStimaPersonale({
       mese: p.mese, nome, stazioni: [{ codice: "GLS", etichetta: "GLS-CASTELMAGGIORE (BO)" }],
       blocchi: [{ station: "GLS", sic: { ...bloccoOre(ris.oreSic), teste, costoMedio }, std: { ...bloccoOre(ris.oreStd), ...ris.testeStd, altre: ris.std?.nonTracking ?? 0 } }],
@@ -187,7 +190,7 @@ export function GlsClient(p: Props) {
 
   const scaricaBadgebox = async () => {
     if (!ris?.esiti) return;
-    const wb = new ExcelJS.Workbook();
+    const wb = new (await import("exceljs")).default.Workbook();
     const ws = wb.addWorksheet(`Badgebox ${MESI3[Number(p.mese.slice(5, 7)) - 1]} ${p.mese.slice(0, 4)}`);
     ws.addRow(["Nome", "SIC/STD", "Ore file presenze", "Ore Badgebox", "Scarto (h)", "Mai timbrato", "Giorni lavorati senza timbratura", "Giorni con timbrature senza ore nel file", "Timbrature dispari (entrata senza uscita)", "Timbra ma non è nel file presenze (giorni)"]).font = { bold: true };
     for (const e of ris.esiti) ws.addRow([e.nome, e.tipo, e.oreFile, e.oreBadgebox, e.scarto, e.maiTimbra ? "SÌ" : "", e.giorniSenzaTimbratura.map(giorno).join(", "), e.giorniSenzaOre.map(giorno).join(", "), e.timbratureDispari.map(giorno).join(", "), e.nonNelFile || ""]);

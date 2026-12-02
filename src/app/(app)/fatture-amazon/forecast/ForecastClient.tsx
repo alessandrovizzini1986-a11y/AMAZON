@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
 import { text, type SheetGrid } from "@/domain/presenze/grid";
 import { classeForecast, lineaDaNome, type RegolaMappa } from "@/domain/forecast/mappa";
@@ -86,7 +86,7 @@ type Tab = { foglio: string; colonne: string[]; righe: (string | number | null)[
 /** Export delle viste del forecast: una tabella nativa per foglio. */
 export function ExportForecast({ tabelle, nome }: { tabelle: Tab[]; nome: string }) {
   const go = async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new (await import("exceljs")).default.Workbook();
     wb.creator = "FleetDSP";
     for (const [k, t] of tabelle.entries()) {
       const ws = wb.addWorksheet(t.foglio.slice(0, 31));

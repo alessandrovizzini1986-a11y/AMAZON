@@ -9,7 +9,6 @@ import { daysBetween, GG, weekday } from "@/domain/presenze/grid";
 import { entroGiorniLavorativi, ddmm } from "@/domain/presenze/messaggi";
 import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { caricaDatiMese } from "@/lib/presenze/carica";
-import { excelSettimanale } from "@/lib/presenze/excelSettimanale";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaEsecuzione } from "../actions";
 import { CopiaMessaggio } from "../CopiaMessaggio";
@@ -106,7 +105,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
   const domVisibili = dom.filter((d) => (vistaDom === "consec" ? d.oltre6 : vistaDom === "6dom" ? d.seiPiuDom.length > 0 : d.oltre6 || d.seiPiuDom.length > 0));
 
   const excel = async () => {
-    await scarica(excelSettimanale(esiti, dom, { da: p.da, a: p.a, utente, giustificativi, dispatcher: dispatcher.length }), `Controllo_settimanale_${p.da}_${p.a}.xlsx`);
+    await scarica((await import("@/lib/presenze/excelSettimanale")).excelSettimanale(esiti, dom, { da: p.da, a: p.a, utente, giustificativi, dispatcher: dispatcher.length }), `Controllo_settimanale_${p.da}_${p.a}.xlsx`);
   };
   const salva = async () => {
     const risultati = esiti.flatMap(risultatiDaSalvare);
