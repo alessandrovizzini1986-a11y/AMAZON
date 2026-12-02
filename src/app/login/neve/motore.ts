@@ -1,0 +1,353 @@
+/**
+ * Motore della neve della pagina di accesso: un solo <canvas> sopra la pagina (non blocca i clic), nessuna libreria.
+ * - I fiocchi cadono, il mouse o il dito li spingono, un clic o un tocco li fa schizzare via.
+ * - La neve si posa a terra e sul riquadro di accesso ([data-neve]): due "mappe delle altezze" a colonne da 4 px,
+ *   che si livellano da sole; dal bordo del riquadro ogni tanto scivola giù.
+ * - Toccando lo sfondo (non il riquadro) si lancia una palla di neve: cinque palle e il pupazzo prende vita.
+ * - Fase "vola": il pupazzo saluta e sale in cielo, risucchiando tutta la neve.
+ * Il tutto si ferma quando la scheda non è in vista; con "riduci animazioni" i fiocchi sono pochi e lenti.
+ */
+import type { Fase } from "./fase";
+
+type Fiocco = { x: number; y: number; r: number; vx: number; vy: number; f: number; vicino: boolean };
+type Grano = { x: number; y: number; r: number; vx: number; vy: number; vita: number; risucchio: boolean };
+type Palla = { x0: number; y0: number; x1: number; y1: number; t0: number; r: number };
+
+const COL = 4;
+const FRASI = ["Buon lavoro!", "Le fatture le hai caricate?", "Che freddo oggi…", "Ricordati il Telepass!", "Ciao! ☃", "Un caffè caldo?"];
+
+export function avviaNeve(o: { fase: Fase; vivo: boolean; salva: (s: { vivo: boolean; volato: boolean }) => void }): () => void {
+  const ridotto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tocco = matchMedia("(pointer: coarse)").matches;
+  const cv = document.createElement("canvas");
+  cv.setAttribute("aria-hidden", "true");
+  Object.assign(cv.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "5" });
+  document.body.appendChild(cv);
+  const g = cv.getContext("2d")!;
+  const suggerimento = document.createElement("div");
+  suggerimento.setAttribute("aria-live", "polite");
+  Object.assign(suggerimento.style, {
+    position: "fixed", left: "50%", bottom: "max(20px, 6vh)", transform: "translateX(-50%)", zIndex: "6", pointerEvents: "none",
+    background: "rgba(10, 30, 60, .72)", color: "#fff", font: "600 13px/1.3 'IBM Plex Sans', system-ui, sans-serif", padding: "8px 14px",
+    borderRadius: "999px", boxShadow: "0 6px 18px rgba(0,0,0,.25)", opacity: "0", transition: "opacity .6s", whiteSpace: "nowrap", maxWidth: "92vw",
+  });
+  document.body.appendChild(suggerimento);
+
+  let W = 0, H = 0, dpr = 1;
+  let terra = new Float32Array(1);
+  let riq = { l: 0, t: 0, r: 0, ok: false };
+  let suRiq = new Float32Array(1);
+  const maxTerra = () => Math.max(26, Math.min(64, H * 0.07));
+  const MAX_RIQ = 15;
+
+  const fiocchi: Fiocco[] = [];
+  const grani: Grano[] = [];
+  const palle: Palla[] = [];
+  const N = ridotto ? 35 : tocco ? 70 : 140;
+  let nevica = o.fase !== "vola";
+  let intensita = o.fase === "saluta" ? 0.35 : 1;
+
+  const nuovo = (alto: boolean): Fiocco => {
+    const vicino = Math.random() < 0.65;
+    const r = vicino ? 1.4 + Math.random() * 2 : 0.6 + Math.random() * 0.8;
+    return { x: Math.random() * W, y: alto ? -10 - Math.random() * 40 : Math.random() * H, r, vx: 0, vy: (0.75 + r * 0.42) * (ridotto ? 0.5 : 1), f: Math.random() * 6.28, vicino };
+  };
+
+  // ── pupazzo
+  const pz = { x: 0, s: 1, tappe: o.vivo ? 5 : 0, pop: [0, 0, 0, 0, 0] as number[], vivo: o.vivo, battito: 0, salto: 0, fumetto: "", fumettoFino: 0, voloT0: 0, voloY: 0, finito: false };
+  const tempoOra = () => performance.now();
+
+  function misura() {
+    dpr = Math.min(window.devicePixelRatio || 1, tocco ? 1.5 : 2);
+    const nW = window.innerWidth, nH = window.innerHeight;
+    const vecchia = terra;
+    W = nW; H = nH;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    terra = new Float32Array(Math.ceil(W / COL) + 2);
+    terra.set(vecchia.subarray(0, Math.min(vecchia.length, terra.length)));
+    leggiRiquadro(true);
+    pz.s = W >= 700 ? 1 : 0.72;
+    pz.x = W >= 700 ? Math.max(80, (riq.ok ? riq.l : W / 2) - 150) : W - 50;
+  }
+  function leggiRiquadro(nuovaMappa = false) {
+    const el = document.querySelector("[data-neve]");
+    if (!el) { riq.ok = false; return; }
+    const b = el.getBoundingClientRect();
+    const cambiato = Math.abs(b.width - (riq.r - riq.l)) > 1;
+    riq = { l: b.left, t: b.top, r: b.right, ok: b.width > 0 };
+    if (nuovaMappa || cambiato) { const v = suRiq; suRiq = new Float32Array(Math.ceil(b.width / COL) + 1); suRiq.set(v.subarray(0, Math.min(v.length, suRiq.length))); }
+  }
+  misura();
+  for (let i = 0; i < N; i++) fiocchi.push(nuovo(false));
+  // a terra c'è sempre una spolverata; chi torna a trovare il pupazzo trova già un po' di neve
+  for (let i = 0; i < terra.length; i++) terra[i] = 4 + Math.sin(i / 7) * 1.5;
+  if (o.vivo || o.fase !== "nevica") {
+    for (let i = 0; i < terra.length; i++) terra[i] = 10 + Math.sin(i / 9) * 3 + Math.random() * 2;
+    for (let i = 0; i < suRiq.length; i++) suRiq[i] = 5 + Math.sin(i / 6) * 1.5;
+  }
+
+  const hTerra = (x: number) => terra[Math.max(0, Math.min(terra.length - 1, Math.round(x / COL)))] || 0;
+
+  // ── puntatore
+  const p = { x: -999, y: -999, vx: 0, vy: 0, ultimo: 0 };
+  const muovi = (e: PointerEvent) => {
+    const t = tempoOra();
+    if (p.ultimo && t - p.ultimo < 100) { p.vx = p.vx * 0.6 + (e.clientX - p.x) * 0.4; p.vy = p.vy * 0.6 + (e.clientY - p.y) * 0.4; }
+    p.x = e.clientX; p.y = e.clientY; p.ultimo = t;
+  };
+  const via = () => { p.x = -999; p.y = -999; p.vx = 0; p.vy = 0; };
+
+  const spruzzo = (x: number, y: number, n: number, forza = 3) => {
+    for (let i = 0; i < n && grani.length < 450; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      grani.push({ x, y, r: 0.8 + Math.random() * 1.8, vx: Math.cos(a) * forza * Math.random(), vy: Math.sin(a) * forza * (0.5 + Math.random()), vita: 1, risucchio: false });
+    }
+  };
+  /** Toglie neve da una mappa intorno a x e la fa volare. */
+  const scava = (mappa: Float32Array, x0: number, cx: number, yBase: number, raggio: number, quanto: number) => {
+    let preso = 0;
+    for (let i = Math.max(0, Math.floor((cx - raggio - x0) / COL)); i <= Math.min(mappa.length - 1, Math.ceil((cx + raggio - x0) / COL)); i++) {
+      const d = Math.min(mappa[i], quanto * (1 - Math.abs(x0 + i * COL - cx) / (raggio + 1)));
+      if (d > 0) { mappa[i] -= d; preso += d; }
+    }
+    if (preso > 0.5) spruzzo(cx, yBase, Math.min(30, Math.round(preso / 2)), 3.5);
+    return preso;
+  };
+
+  const interattivo = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("[data-neve], form, a, button, input, label, select, textarea");
+  // centro di ogni palla del pupazzo, in base alla tappa (1 base, 2 corpo, 3 testa)
+  const parti = () => {
+    const s = pz.s, base = H - Math.min(hTerra(pz.x), 22) + 4 + pz.voloY - pz.salto;
+    const r0 = 30 * s, r1 = 22 * s, r2 = 16 * s;
+    const y0 = base - r0 * 0.9, y1 = y0 - r0 - r1 * 0.75, y2 = y1 - r1 - r2 * 0.75;
+    return [{ x: pz.x, y: y0, r: r0 }, { x: pz.x, y: y1, r: r1 }, { x: pz.x, y: y2, r: r2 }];
+  };
+  const parla = (testo: string, ms = 4500) => { pz.fumetto = testo; pz.fumettoFino = tempoOra() + ms; };
+  const scriviSuggerimento = () => {
+    if (pz.vivo || o.fase !== "nevica") { suggerimento.style.opacity = "0"; return; }
+    const manca = 5 - pz.tappe - palle.length;
+    suggerimento.textContent = pz.tappe === 0 && !palle.length
+      ? `❄ ${tocco ? "Tocca" : "Clicca"} lo schermo: con un po' di neve si dà vita a un pupazzo`
+      : manca > 0 ? `❄ Ancora ${manca} ${manca === 1 ? "palla" : "palle"} di neve…` : "❄ Ci siamo quasi…";
+    suggerimento.style.opacity = "1";
+  };
+  const timerSugg = setTimeout(scriviSuggerimento, 2500);
+
+  const giu = (e: PointerEvent) => {
+    muovi(e);
+    const x = e.clientX, y = e.clientY;
+    // la neve vicina schizza via
+    for (const f of fiocchi) { const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy); if (d < 150 && d > 0) { const k = (1 - d / 150) * 6; f.vx += (dx / d) * k; f.y += (dy / d) * k * 0.6; } }
+    if (y > H - hTerra(x) - 30) scava(terra, 0, x, H - hTerra(x), 28, 10);
+    if (riq.ok && x > riq.l && x < riq.r && Math.abs(y - (riq.t - 6)) < 18) scava(suRiq, riq.l, x, riq.t - 4, 26, 8);
+    // pupazzo vivo: se lo tocchi salta e parla
+    const pt = parti();
+    if (pz.vivo && pt.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + 6)) { pz.salto = 14; parla(FRASI[Math.floor(Math.random() * FRASI.length)], 2500); return; }
+    // costruzione: ogni tocco sullo sfondo lancia una palla di neve verso il pupazzo
+    if (o.fase === "nevica" && !pz.vivo && !interattivo(e.target) && pz.tappe + palle.length < 5) {
+      const i = Math.min(2, pz.tappe + palle.length);
+      const dest = pt[i];
+      palle.push({ x0: x, y0: y, x1: dest.x, y1: dest.y, t0: tempoOra(), r: Math.max(6, dest.r * 0.5) });
+      scriviSuggerimento();
+    }
+  };
+
+  // ── un fotogramma
+  let ultimo = tempoOra(), raf = 0, contaRiq = 0;
+  function passo(t: number) {
+    const dt = Math.min(3, (t - ultimo) / 16.67); ultimo = t;
+    if (++contaRiq % 20 === 0) leggiRiquadro();
+    const vento = Math.sin(t / 4000) * 0.35 + Math.sin(t / 1700) * 0.15;
+    const fermo = t - p.ultimo > 120;
+    if (fermo) { p.vx *= 0.85; p.vy *= 0.85; }
+    const R = tocco ? 70 : 95;
+
+    g.clearRect(0, 0, W, H);
+
+    // fiocchi
+    for (let k = 0; k < fiocchi.length; k++) {
+      const f = fiocchi[k];
+      f.f += 0.02 * dt;
+      const dx = f.x - p.x, dy = f.y - p.y, d2 = dx * dx + dy * dy;
+      if (!ridotto && d2 < R * R) { const d = Math.sqrt(d2) || 1, k2 = (1 - d / R); f.vx += ((dx / d) * k2 * 0.9 + p.vx * 0.05) * dt; f.y += ((dy / d) * k2 * 0.6 + p.vy * 0.03) * dt; }
+      if (pz.voloT0) { const c = parti()[1], ax = c.x - f.x, ay = c.y - f.y, d = Math.hypot(ax, ay) || 1; f.vx += (ax / d * 0.5 + ay / d * 0.8) * dt; f.y += (ay / d * 2.2 - ax / d * 0.4) * dt; if (d < 30) { fiocchi.splice(k--, 1); continue; } }
+      f.vx += (vento - f.vx) * 0.02 * dt;
+      const py = f.y;
+      f.x += (f.vx + Math.sin(f.f) * 0.3 * f.r * 0.5) * dt;
+      f.y += f.vy * dt * (pz.voloT0 ? 0.3 : 1);
+      if (f.x < -10) f.x = W + 8; else if (f.x > W + 10) f.x = -8;
+      // si posa sul riquadro (solo i fiocchi vicini: i lontani gli passano dietro)
+      if (f.vicino && riq.ok && f.x > riq.l && f.x < riq.r) {
+        const i = Math.floor((f.x - riq.l) / COL), top = riq.t - suRiq[i];
+        if (py < top && f.y >= top) {
+          if (suRiq[i] < MAX_RIQ) posa(suRiq, i, f.r * 1.6, MAX_RIQ); else if (i < 3 || i > suRiq.length - 4) grani.push({ x: f.x, y: top, r: f.r, vx: i < 3 ? -0.6 : 0.6, vy: 0.5, vita: 1, risucchio: false });
+          rinasci(f); continue;
+        }
+      }
+      // si posa a terra
+      const h = hTerra(f.x);
+      if (f.y >= H - h) { posa(terra, Math.round(f.x / COL), f.r * 1.8 * (f.vicino ? 1 : 0.6), maxTerra()); rinasci(f); continue; }
+      disegnaFiocco(f.x, f.y, f.r, f.vicino ? 0.9 : 0.5);
+    }
+    function rinasci(f: Fiocco) { if (nevica && Math.random() < intensita) Object.assign(f, nuovo(true)); else f.y = -9999; }
+    while (nevica && fiocchi.length < N) fiocchi.push(nuovo(true));
+
+    // la neve si livella; dal bordo del riquadro ogni tanto scivola giù
+    livella(terra, 1.6); livella(suRiq, 1.1);
+    if (riq.ok && Math.random() < 0.04 * dt) {
+      for (const lato of [0, suRiq.length - 1]) if (suRiq[lato] > 6) { suRiq[lato] -= 0.6; grani.push({ x: lato ? riq.r : riq.l, y: riq.t - 3, r: 1.2 + Math.random(), vx: lato ? 0.5 : -0.5, vy: 0.3, vita: 1, risucchio: false }); }
+    }
+    // mouse che passa veloce sulla neve: la spazza
+    if (!ridotto && Math.hypot(p.vx, p.vy) > 7) {
+      if (p.y > H - hTerra(p.x) - 8) scava(terra, 0, p.x, H - hTerra(p.x), 10, 1.2);
+      if (riq.ok && p.x > riq.l && p.x < riq.r && Math.abs(p.y - riq.t + 4) < 10) scava(suRiq, riq.l, p.x, riq.t - 4, 10, 1);
+    }
+
+    disegnaMappa(terra, 0, H, W);
+    if (riq.ok) disegnaMappa(suRiq, riq.l, riq.t, riq.r - riq.l);
+
+    // granelli (spruzzi, neve che scivola, neve risucchiata)
+    for (let k = grani.length - 1; k >= 0; k--) {
+      const q = grani[k];
+      if (q.risucchio || pz.voloT0) { const c = parti()[1], ax = c.x - q.x, ay = c.y - q.y, d = Math.hypot(ax, ay) || 1; q.vx = q.vx * 0.94 + (ax / d * 1.1 + ay / d * 1.6); q.vy = q.vy * 0.94 + (ay / d * 1.1 - ax / d * 1.6); if (d < 26) { grani.splice(k, 1); continue; } }
+      else q.vy += 0.12 * dt;
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      if (!q.risucchio && !pz.voloT0 && q.vy > 0 && q.y >= H - hTerra(q.x)) { const i = Math.round(q.x / COL); if (i >= 0 && i < terra.length && terra[i] < maxTerra()) terra[i] += q.r * 0.3; grani.splice(k, 1); continue; }
+      if (q.y > H + 20 || q.x < -30 || q.x > W + 30) { grani.splice(k, 1); continue; }
+      disegnaFiocco(q.x, q.y, q.r, 0.95);
+    }
+
+    // palle di neve in volo verso il pupazzo
+    for (let k = palle.length - 1; k >= 0; k--) {
+      const b = palle[k], u = Math.min(1, (t - b.t0) / 520), e = u * (2 - u);
+      const x = b.x0 + (b.x1 - b.x0) * e, y = b.y0 + (b.y1 - b.y0) * e - Math.sin(u * Math.PI) * 90;
+      palla(x, y, b.r * (0.6 + u * 0.4));
+      if (u >= 1) {
+        palle.splice(k, 1);
+        pz.pop[pz.tappe] = t; pz.tappe++;
+        spruzzo(b.x1, b.y1, 10, 2.5);
+        if (pz.tappe >= 5 && !pz.vivo) { pz.vivo = true; o.salva({ vivo: true, volato: false }); parla("Ciao! Sono Fiocco ☃ Resto qui fino al 7 gennaio", 6000); }
+        scriviSuggerimento();
+      }
+    }
+
+    disegnaPupazzo(t);
+    if (pz.fumetto && t < pz.fumettoFino) fumetto(t);
+
+    // fase "vola": prima saluta, poi sale portando via la neve
+    if (o.fase === "vola" && !pz.voloT0 && t > partenza) {
+      pz.voloT0 = t; nevica = false; pzX0 = pz.x;
+      for (const [mappa, x0, y0] of [[terra, 0, H], [suRiq, riq.l, riq.t]] as const) {
+        for (let i = 0; i < mappa.length; i++) { const n = Math.round(mappa[i] / 4); for (let j = 0; j < n && grani.length < 900; j++) grani.push({ x: x0 + i * COL, y: y0 - Math.random() * mappa[i], r: 1 + Math.random() * 1.6, vx: 0, vy: -Math.random(), vita: 1, risucchio: true }); mappa[i] = 0; }
+      }
+    }
+    if (pz.voloT0) {
+      const s = (t - pz.voloT0) / 1000;
+      pz.voloY = -((Math.max(0, s - 0.5)) ** 2) * 140;
+      pz.x = pzX0 + Math.sin(s * 3) * 18 * Math.min(1, s);
+      if (s > 1.2) cv.style.opacity = String(Math.max(0, 1 - (s - 4.5) / 1.5));
+      if (s > 6 || (parti()[2].y < -80 && !grani.length && !fiocchi.some((f) => f.y > -50 && f.y < H))) { pz.finito = true; o.salva({ vivo: true, volato: true }); ferma(); return; }
+    }
+    if (pz.salto > 0) pz.salto = Math.max(0, pz.salto - 1.2 * dt);
+    raf = requestAnimationFrame(passo);
+  }
+
+  /** Un fiocco che si posa allarga il mucchio su tre colonne. */
+  function posa(m: Float32Array, i: number, q: number, max: number) {
+    for (const [d, k] of [[0, 1], [-1, 0.55], [1, 0.55]] as const) { const j = i + d; if (j >= 0 && j < m.length && m[j] < max) m[j] = Math.min(max, m[j] + q * k); }
+  }
+  function livella(m: Float32Array, soglia: number) {
+    for (let i = 0; i < m.length - 1; i++) { const d = m[i] - m[i + 1]; if (Math.abs(d) > soglia) { const x = d * 0.25; m[i] -= x; m[i + 1] += x; } }
+  }
+  function disegnaFiocco(x: number, y: number, r: number, a: number) {
+    g.globalAlpha = a; g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.globalAlpha = 1;
+  }
+  function disegnaMappa(m: Float32Array, x0: number, base: number, larg: number) {
+    if (!m.some((v) => v > 0.3)) return;
+    g.beginPath(); g.moveTo(x0, base);
+    for (let i = 0; i < m.length; i++) { const x = Math.min(x0 + i * COL, x0 + larg); g.lineTo(x, base - m[i]); }
+    g.lineTo(x0 + larg, base); g.closePath();
+    const gr = g.createLinearGradient(0, base - 40, 0, base);
+    gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#dfe9f6");
+    g.fillStyle = gr; g.shadowColor = "rgba(140, 180, 230, .55)"; g.shadowBlur = 6; g.fill(); g.shadowBlur = 0;
+  }
+  function palla(x: number, y: number, r: number) {
+    const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+    gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#cfdcec");
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  function disegnaPupazzo(t: number) {
+    if (!pz.tappe) return;
+    const pt = parti(), s = pz.s;
+    const scala = (i: number) => { const u = Math.min(1, (t - pz.pop[i]) / 320); return pz.pop[i] ? 0.4 + 0.7 * u - 0.1 * Math.max(0, u - 0.7) / 0.3 : 1; };
+    for (let i = 0; i < Math.min(3, pz.tappe); i++) palla(pt[i].x, pt[i].y, pt[i].r * scala(i));
+    const [, corpo, testa] = pt;
+    if (pz.tappe >= 4) {
+      // occhi che guardano il puntatore, sbattono ogni tanto
+      const gx = p.x > -900 ? Math.max(-1.6, Math.min(1.6, (p.x - testa.x) / 120)) : 0, gy = p.y > -900 ? Math.max(-1.2, Math.min(1.2, (p.y - testa.y) / 160)) : 0;
+      const chiusi = pz.vivo && (t % 4200) < 140;
+      g.fillStyle = "#1f2937";
+      for (const dx of [-5.5, 5.5]) { if (chiusi) g.fillRect(testa.x + dx * s - 2 * s, testa.y - 3 * s, 4 * s, 1.2 * s); else { g.beginPath(); g.arc(testa.x + dx * s + gx * s, testa.y - 3 * s + gy * s, 1.9 * s, 0, 6.283); g.fill(); } }
+      for (let k = 0; k < 5; k++) { const a = Math.PI * (0.25 + k * 0.125); g.beginPath(); g.arc(testa.x + Math.cos(a) * 7.5 * s, testa.y + 2 * s + Math.sin(a) * 5 * s, 1 * s, 0, 6.283); g.fill(); }
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(corpo.x, corpo.y - 8 * s + k * 8 * s, 1.8 * s, 0, 6.283); g.fill(); }
+      // naso a carota
+      g.fillStyle = "#f08a24"; g.beginPath(); g.moveTo(testa.x, testa.y - 0.5 * s); g.lineTo(testa.x + 14 * s, testa.y + 1.5 * s); g.lineTo(testa.x, testa.y + 3 * s); g.closePath(); g.fill();
+    }
+    if (pz.tappe >= 5) {
+      // braccia di rametto: la destra saluta quando è vivo
+      g.strokeStyle = "#6b4423"; g.lineWidth = 2.2 * s; g.lineCap = "round";
+      const saluto = pz.vivo ? Math.sin(t / 180) * 0.45 : 0;
+      const braccio = (lato: number, ang: number) => {
+        const x0 = corpo.x + lato * corpo.r * 0.85, y0 = corpo.y - 4 * s, L = 26 * s;
+        const x1 = x0 + Math.cos(ang) * L * lato, y1 = y0 - Math.sin(ang) * L;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
+        g.moveTo(x0 + (x1 - x0) * 0.65, y0 + (y1 - y0) * 0.65); g.lineTo(x0 + (x1 - x0) * 0.65 + lato * 6 * s, y0 + (y1 - y0) * 0.65 - 7 * s); g.stroke();
+      };
+      braccio(-1, 0.35); braccio(1, 0.55 + saluto);
+      // sciarpa rossa
+      g.fillStyle = "#c0392b"; g.beginPath(); g.ellipse(testa.x, testa.y + testa.r * 0.92, testa.r * 0.95, 3.4 * s, 0, 0, 6.283); g.fill();
+      g.fillRect(testa.x + 4 * s, testa.y + testa.r * 0.92, 5 * s, 15 * s);
+      // cappello
+      g.fillStyle = "#1f2937"; g.fillRect(testa.x - 13 * s, testa.y - testa.r * 0.82, 26 * s, 3.5 * s); g.fillRect(testa.x - 8.5 * s, testa.y - testa.r * 0.82 - 15 * s, 17 * s, 15 * s);
+      g.fillStyle = "#c0392b"; g.fillRect(testa.x - 8.5 * s, testa.y - testa.r * 0.82 - 4.5 * s, 17 * s, 3 * s);
+    }
+  }
+  function fumetto(t: number) {
+    const testa = parti()[2];
+    g.font = "600 13px 'IBM Plex Sans', system-ui, sans-serif";
+    const w = Math.min(W - 16, g.measureText(pz.fumetto).width + 22), h = 30;
+    let x = testa.x - w / 2; x = Math.max(8, Math.min(W - w - 8, x));
+    const y = testa.y - testa.r - 30 * pz.s - h - 6;
+    const a = Math.min(1, (pz.fumettoFino - t) / 400);
+    g.globalAlpha = a; g.fillStyle = "#ffffff"; g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 8;
+    g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill();
+    g.beginPath(); g.moveTo(testa.x - 6, y + h - 1); g.lineTo(testa.x + 4, y + h + 8); g.lineTo(testa.x + 8, y + h - 1); g.fill();
+    g.shadowBlur = 0; g.fillStyle = "#123e73"; g.textBaseline = "middle"; g.fillText(pz.fumetto, x + 11, y + h / 2, w - 20); g.globalAlpha = 1;
+  }
+
+  // saluti all'arrivo
+  const partenza = tempoOra() + 3200;
+  let pzX0 = pz.x;
+  if (o.fase === "vola") parla("Devo andare: mi porto via la neve. Ci vediamo a dicembre! ❄", 3000);
+  else if (o.fase === "saluta") parla("Buon anno! Resto qui fino al 7 gennaio ☃", 5000);
+  else if (o.vivo) parla("Bentornato! ☃", 3500);
+
+  const visibile = () => { cancelAnimationFrame(raf); if (!document.hidden && !pz.finito) { ultimo = tempoOra(); raf = requestAnimationFrame(passo); } };
+  const ridimensiona = () => misura();
+  window.addEventListener("pointermove", muovi, { passive: true });
+  window.addEventListener("pointerdown", giu, { passive: true });
+  window.addEventListener("pointerleave", via);
+  document.addEventListener("pointerleave", via);
+  window.addEventListener("resize", ridimensiona);
+  document.addEventListener("visibilitychange", visibile);
+  raf = requestAnimationFrame(passo);
+
+  function ferma() {
+    cancelAnimationFrame(raf); clearTimeout(timerSugg);
+    window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerdown", giu); window.removeEventListener("pointerleave", via);
+    document.removeEventListener("pointerleave", via); window.removeEventListener("resize", ridimensiona); document.removeEventListener("visibilitychange", visibile);
+    cv.remove(); suggerimento.remove();
+  }
+  return ferma;
+}
