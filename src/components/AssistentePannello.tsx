@@ -84,7 +84,7 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void manda(testo); } }} />
             <button type="submit" className="btn-primary" disabled={attesa || !testo.trim()}>Invia</button>
           </div>
-          <p className="mt-1.5 text-[11px] text-ink-faint">Risponde un&apos;intelligenza artificiale (Claude Haiku): può sbagliare, apri sempre il link per controllare.</p>
+          <p className="mt-1.5 text-[11px] text-ink-faint">Risponde un&apos;intelligenza artificiale (Claude): può sbagliare, apri sempre il link per controllare.</p>
         </form>
       </div>
     </div>,

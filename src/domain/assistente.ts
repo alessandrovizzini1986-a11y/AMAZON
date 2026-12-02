@@ -1,7 +1,7 @@
 /** Assistente del sito: regole pure (testate). */
 
-/** Domande al giorno per persona: un tetto contro i costi imprevisti (Haiku costa frazioni di centesimo a domanda). */
-export const DOMANDE_AL_GIORNO = 80;
+/** Domande al giorno per persona: un tetto contro i costi imprevisti (con Opus una domanda costa qualche centesimo). */
+export const DOMANDE_AL_GIORNO = 40;
 /** Ultimi messaggi della conversazione mandati al modello. */
 export const MAX_STORIA = 12;
 

@@ -116,7 +116,7 @@ La prima volta che apri un modulo compare un riquadro **"Prima volta qui?"** con
 
 ## Assistente (prova)
 
-In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'intelligenza artificiale (Claude Haiku) che risponde a domande sul lavoro nel sito.
+In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'intelligenza artificiale (Claude Opus) che risponde a domande sul lavoro nel sito.
 
 | Cosa sa fare | Cosa non fa |
 |---|---|
@@ -125,4 +125,4 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 | Dire chi ha caricato quali file negli ultimi giorni | Rispondere a domande che non riguardano il sito |
 | Mezzi per station e dati di una targa (station, stato, noleggiatore, scadenze) | |
 
-Può sbagliare: apri sempre il link che ti dà per controllare. Al massimo 80 domande al giorno a persona. Le domande e i dati che legge vanno ad Anthropic, che con il servizio a pagamento non li usa per addestrare i suoi modelli.
+Può sbagliare: apri sempre il link che ti dà per controllare. Al massimo 40 domande al giorno a persona. Le domande e i dati che legge vanno ad Anthropic, che con il servizio a pagamento non li usa per addestrare i suoi modelli.
