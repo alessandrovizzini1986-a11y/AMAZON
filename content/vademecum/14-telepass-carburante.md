@@ -44,7 +44,7 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno at
 ### Passo 4 — Consegna
 
 1. Manda ad Alessandro i due Excel del mese.
-2. I fogli **ztlrimini** e **RMPP** dell'Excel Telepass sono vuoti di proposito: li compila **Alessandro** (ZTL Rimini e rapporti RMPP); le colonne RMPP e ZTL del foglio PVT si riempiono da lì.
+2. Il foglio **ztlrimini** si riempie da solo se nel sito è stato caricato il file `TARGHE_ZTL_RIMINI_CESENA.xlsx` (dalla pagina Telepass o da Costi a fine mese: si carica una volta e resta salvato, va ricaricato quando si aggiungono permessi). Ci finiscono i permessi con **data di richiesta nel mese**; il loro importo (colonna NOTE) va nella colonna ZTL del foglio PVT, su DER2. Il foglio **RMPP** resta vuoto: lo compila **Alessandro**.
 3. In [/carburante-telepass](/carburante-telepass) il mese deve risultare "fatto" per Telepass e Q8.
 
 **Cosa c'è negli Excel**

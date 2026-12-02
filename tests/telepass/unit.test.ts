@@ -62,6 +62,21 @@ describe("Telepass", () => {
     expect(e.intestazione[6]).toBe("STATION");
     expect(e.intestazione.at(-1)).toBe("WEEK");
   });
+  it("Excel: il foglio ztlrimini ha i permessi del mese e l'importo va nella colonna ZTL di DER2", async () => {
+    const { excelTelepass } = await import("@/lib/telepass/excelTelepass");
+    const e = elaboraTelepass([hdr, riga("01/10/2026", "-2,40", "1"), riga("02/10/2026", "-1,00", "3")], new Map([["1", "DER1"], ["3", "DER2"]]));
+    const wb = excelTelepass(e, [{ ztl: "RIMINI", targa: "AB123CD", richiesta: "2026-10-06", dal: "2026-10-07", al: "2026-11-06", importo: 31 }, { ztl: "CESENA", targa: "EF456GH", richiesta: "2026-10-20", dal: null, al: null, importo: 12.5 }]);
+    const z = wb.getWorksheet("ztlrimini")!;
+    expect([z.getCell("A2").value, z.getCell("B2").value, z.getCell("F2").value, z.getCell("B3").value]).toEqual(["RIMINI", "AB123CD", 31, "EF456GH"]);
+    expect((z.getCell("G2").value as { formula: string; result: number })).toMatchObject({ formula: "WEEKNUM(C2)", result: 41 });
+    const pv = wb.getWorksheet("PVT")!;
+    const rigaDer2 = [5, 6, 7].find((r) => pv.getCell(r, 1).value === "DER2")!;
+    const cZtl = [...Array(20).keys()].find((c) => pv.getCell(4, c + 1).value === "ZTL")! + 1;
+    expect(pv.getCell(rigaDer2, cZtl).value).toMatchObject({ formula: "SUM(ztlrimini!F2:F3)", result: 43.5 });
+    expect((pv.getCell(rigaDer2, cZtl + 1).value as { result: number }).result).toBe(44.5); // 1,00 di pedaggi + 43,50 di ZTL
+    // senza file ZTL il foglio resta con la sola intestazione
+    expect(excelTelepass(e).getWorksheet("ztlrimini")!.rowCount).toBe(1);
+  });
 });
 
 describe("Q8", () => {
