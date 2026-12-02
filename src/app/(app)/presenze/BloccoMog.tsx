@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import type ExcelJS from "exceljs";
 import Link from "next/link";
@@ -50,6 +51,7 @@ export function BloccoMog({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   const salva = async () => {
     await salvaEsitiMog({ mese, righe: esiti.map((e) => ({ station: e.station, cf: e.cf, nome: e.nome, oreLav: e.oreLavorate, oreAssRetrib: e.assenzeRetribuite, computo: e.computo, oreMog: e.oreMog, gap: e.gap, stato: e.stato, proiezioneFineMese: e.proiezione, costoIntegrazione: e.costo })) });
     setSalvato("Esiti MOG salvati: la riga Integrazione MOG dei costi li userà.");
+    avvisa("Esiti MOG salvati");
   };
   const riga = (e: EsitoMog) => (
     <tr key={`${e.station}|${e.cf}|${e.nome}`}>

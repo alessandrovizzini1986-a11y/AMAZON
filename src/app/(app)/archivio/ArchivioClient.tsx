@@ -1,5 +1,6 @@
 "use client";
 
+import { conAnnulla } from "@/lib/avvisi";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { elimina, scaricaArchiviato, svuota, tuttiMeta, LIMITI, type MetaArchiviato } from "@/lib/archivioFile";
@@ -28,7 +29,7 @@ export function ArchivioClient() {
           <select className="input h-10 w-72" value={filtro} onChange={(e) => setFiltro(e.target.value)}><option value="">Tutte ({file.length})</option>{sezioni.map((s) => <option key={s}>{s}</option>)}</select>
         </label>
         <span className="text-ink-muted">{file.length} file, {kb(tot)} · si tengono {LIMITI.giorni} giorni dall&apos;ultimo uso</span>
-        {file.length > 0 && <button type="button" className="btn-danger" onClick={async () => { if (window.confirm("Svuotare l'archivio di questo PC? I dati già salvati sul sito restano.")) { await svuota(); await ricarica(); } }}>Svuota archivio</button>}
+        {file.length > 0 && <button type="button" className="btn-danger" onClick={() => { const prima = file; conAnnulla({ testo: "Archivio di questo PC svuotato (i dati salvati sul sito restano)", prima: () => setFile([]), ripristina: () => setFile(prima), esegui: () => svuota(), dopo: () => void ricarica() }); }}>Svuota archivio</button>}
       </div>
       {presenze !== null && <p className="text-sm">I file delle presenze (tracking, CSV Amazon, Zucchetti) hanno il loro archivio: <Link className="text-brand underline" href="/presenze/archivio">{presenze} file in Presenze → Archivio</Link>.</p>}
       <section className="card overflow-x-auto p-4 md:p-5">

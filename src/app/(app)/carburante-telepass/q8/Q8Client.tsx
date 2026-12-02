@@ -1,5 +1,7 @@
 "use client";
 
+import { useAvvisoUscita } from "@/components/Percorso";
+import { avvisa } from "@/lib/avvisi";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,6 +39,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
   const [e, setE] = useState<(EsitoQ8 & { origine: string; hash: string }) | null>(null);
   const [filtro, setFiltro] = useState("GLS");
   const [salvata, setSalvata] = useState(false);
+  useAvvisoUscita(canRun && !!e && !salvata);
   const [salvando, setSalvando] = useState(false);
   const [erroreSalva, setErroreSalva] = useState<string | null>(null);
   const [tx, setTx] = useState<InvioTx | null>(null);
@@ -76,6 +79,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
       } catch { r = { errore: NON_RIUSCITO }; }
       if ("errore" in r) { setErroreSalva(r.errore); return; }
       setSalvata(true);
+      avvisa("Elaborazione Q8 salvata");
       router.refresh();
       await avviaTransazioni();
     } finally {

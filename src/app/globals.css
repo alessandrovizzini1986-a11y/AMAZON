@@ -420,3 +420,10 @@ main { transition: opacity 0.2s ease; }
   .barra-carica__riempi::after { display: none; }
 }
 @media print { .barra-carica { display: none; } }
+
+/* ── Messaggi a comparsa (components/Avvisi.tsx) ── */
+.avviso-entra { position: relative; overflow: hidden; animation: avviso-entra 0.22s ease-out; }
+.avviso-tempo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: rgba(158, 203, 255, 0.8); transform-origin: left; animation: avviso-tempo linear forwards; }
+@keyframes avviso-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes avviso-tempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .avviso-entra { animation: none; } .avviso-tempo { animation: none; display: none; } }

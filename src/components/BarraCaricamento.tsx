@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { lavoroInCorso } from "@/lib/avvisi";
 
 /**
  * Barra sottile in cima alla pagina mentre si apre una pagina nuova (come GitHub o YouTube).
@@ -42,11 +43,13 @@ export function BarraCaricamento() {
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
       if (url.pathname === location.pathname && url.search === location.search) return; // stessa pagina o solo #ancora
+      if (lavoroInCorso()) return; // decide components/Interfaccia.tsx: se confermi l'uscita manda "fleet:parti-barra"
       parti();
     };
     document.addEventListener("click", clic, true);
     window.addEventListener("popstate", parti);
-    return () => { document.removeEventListener("click", clic, true); window.removeEventListener("popstate", parti); pulisci(); };
+    window.addEventListener("fleet:parti-barra", parti);
+    return () => { document.removeEventListener("click", clic, true); window.removeEventListener("popstate", parti); window.removeEventListener("fleet:parti-barra", parti); pulisci(); };
   }, []);
 
   if (stato === "ferma") return null;

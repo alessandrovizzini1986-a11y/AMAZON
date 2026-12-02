@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
@@ -151,6 +152,7 @@ export function GlsClient(p: Props) {
         { voce: "ALTRI", importo: Math.round((n(elettrico) + n(wind) + n(elmec)) * 100) / 100, quantita: null },
       ] });
       setSalvato(`Costi GLS di ${it(p.mese)} salvati: li trovi nel Conto economico.`);
+      avvisa(`Costi GLS di ${it(p.mese)} salvati`);
     } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); }
   };
 

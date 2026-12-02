@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa, conAnnulla } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
@@ -36,6 +37,7 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
       const letto = leggiForm(await fogliDiFile(f));
       if (!letto?.inventari.length) { setMsg(`${f.name}: non trovo il foglio delle risposte del form (servono le colonne Id, DS, Data e Gilet).`); return; }
       const r = await caricaForm({ nomeFile: f.name, inventari: letto.inventari as Parameters<typeof caricaForm>[0]["inventari"] });
+      avvisa(r.nuovi ? `${r.nuovi} form nuovi salvati` : "Nessun form nuovo: erano già tutti salvati", { tipo: r.nuovi ? "ok" : "info" });
       setMsg(`${f.name}: ${r.totale} form letti dal foglio "${letto.foglio}", ${r.nuovi} nuovi.${letto.scartate.length ? ` Scartati: ${letto.scartate.join("; ")}.` : ""}`);
       router.refresh();
     } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } finally { setLavoro(false); }
@@ -171,14 +173,14 @@ function Ordini({ ordini, oggi, onFatto }: { ordini: Ordine[]; oggi: string; onF
     setErr("");
     try {
       await creaOrdine({ ...f, numero: f.numero || letto.numero, destinazione: f.destinazione as (typeof STATION_DPI)[number], righe: letto.righe });
-      setNuovo(false); setTesto(""); onFatto();
+      setNuovo(false); setTesto(""); onFatto(); avvisa("Ordine salvato");
     } catch (x) { setErr(x instanceof Error ? x.message : String(x)); }
   };
   const cambia = async (o: Ordine, stato: string) => {
     let arrivatoIl: string | null = null;
     if (stato === "ARRIVATO") { arrivatoIl = window.prompt("Data di arrivo (AAAA-MM-GG)", oggi); if (!arrivatoIl) return; }
-    if (stato === "ANNULLATO" && !window.confirm(`Annullare l'ordine ${o.numero || ""}?`)) return;
-    try { await statoOrdine({ id: o.id, stato, arrivatoIl }); onFatto(); } catch (x) { window.alert(x instanceof Error ? x.message : String(x)); }
+    if (stato === "ANNULLATO") { conAnnulla({ testo: `Ordine ${o.numero || ""} annullato`.replace("  ", " "), esegui: () => statoOrdine({ id: o.id, stato, arrivatoIl: null }), dopo: onFatto }); return; }
+    try { await statoOrdine({ id: o.id, stato, arrivatoIl }); onFatto(); avvisa(stato === "ARRIVATO" ? "Ordine segnato come arrivato" : "Ordine confermato"); } catch (x) { avvisa(x instanceof Error ? x.message : String(x), { tipo: "errore" }); }
   };
   return (
     <section className="card p-4 md:p-5">

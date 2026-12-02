@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAvvisoUscita } from "./Percorso";
+import { segnalaPronto } from "@/lib/avvisi";
 import Link from "next/link";
 import { Aiuto, DoveFinisce } from "./Aiuto";
 import { AIUTO } from "@/content/aiuto";
@@ -20,6 +22,9 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   archivio?: boolean;
 }) {
   const [drag, setDrag] = useState(false);
+  useAvvisoUscita(lavoro);
+  const eraInLavoro = useRef(false);
+  useEffect(() => { if (eraInLavoro.current && !lavoro) segnalaPronto(); eraInLavoro.current = lavoro; }, [lavoro]);
   const [elenco, setElenco] = useState<MetaArchiviato[] | null>(null);
   const [scelti, setScelti] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);

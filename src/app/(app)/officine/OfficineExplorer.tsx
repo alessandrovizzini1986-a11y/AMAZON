@@ -1,5 +1,6 @@
 "use client";
 
+import { conAnnulla } from "@/lib/avvisi";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -95,10 +96,9 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
   }, [centri, filtri, sort]);
 
   const reset = () => {
-    if (!window.confirm("Vuoi davvero resettare tutti i filtri?")) return;
-    // come il RESET dell'Excel: tendine vuote e caselle senza spunta
-    update({ ...DEFAULT_FILTRI, officina: false });
-    setSort(null);
+    // come il RESET dell'Excel: tendine vuote e caselle senza spunta; con Annulla tornano quelli di prima
+    const vecchi = filtri, vecchioSort = sort;
+    conAnnulla({ testo: "Filtri azzerati", avvisoUscita: false, esegui: async () => {}, prima: () => { update({ ...DEFAULT_FILTRI, officina: false }); setSort(null); }, ripristina: () => { update(vecchi); setSort(vecchioSort); } });
   };
 
   const attivi =

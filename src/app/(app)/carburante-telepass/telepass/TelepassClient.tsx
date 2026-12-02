@@ -1,5 +1,6 @@
 "use client";
 
+import { avvisa } from "@/lib/avvisi";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ import { Griglia } from "../Griglia";
 import { Storico } from "../Storico";
 import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
+import { useAvvisoUscita } from "@/components/Percorso";
 
 const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -27,6 +29,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
   const [errore, setErrore] = useState<React.ReactNode>(null);
   const [e, setE] = useState<(EsitoTelepass & { origine: string; hash: string }) | null>(null);
   const [salvata, setSalvata] = useState(false);
+  useAvvisoUscita(canRun && !!e && !salvata);
   const [ztl, setZtl] = useState(ztlSalvato);
   const [msgZtl, setMsgZtl] = useState("");
   const nMappa = Object.keys(mappa).length;
@@ -91,6 +94,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
       anomalie: e.anomalie.map((a) => ({ ...a })),
     });
     setSalvata(true);
+    avvisa("Elaborazione Telepass salvata");
     router.refresh();
   };
 

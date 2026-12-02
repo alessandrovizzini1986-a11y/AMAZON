@@ -1,5 +1,6 @@
 "use client";
 
+import { conAnnulla, nascondi } from "@/lib/avvisi";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aiuto } from "@/components/Aiuto";
@@ -87,7 +88,7 @@ export function PortaliClient({ portali }: { portali: Portale[] }) {
               <td className="break-all">{p.username}</td>
               <td><Mostra p={p} /></td>
               <td className="max-w-72 text-xs">{p.note}</td>
-              <td><button type="button" className="btn-secondary" onClick={async () => { if (confirm(`Eliminare ${p.portale}?`)) { await eliminaPortale(p.id); router.refresh(); } }}>Elimina</button></td>
+              <td><button type="button" className="btn-secondary" onClick={(e) => { const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></td>
             </tr>))}</tbody>
         </table></div>
         <p className="mt-2 text-xs text-ink-muted">La password resta visibile 30 secondi, poi si nasconde da sola. Ogni visualizzazione (e ogni tentativo sbagliato) è nel log di audit.</p>
