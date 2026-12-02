@@ -61,3 +61,27 @@ describe("pupazzo che si sposta e gioca", async () => {
     expect(new Set(tre.map((x) => x.toFixed(2))).size).toBe(3);
   });
 });
+
+describe("pupazzo e scaletta", async () => {
+  const { puoStareSopra, latoScala, geometriaScala, cimaScala, xSullaScala, distanzaSegmento } = await import("@/app/login/neve/gioco");
+  it("sopra il riquadro ci sta solo se c'è posto (sul telefono no)", () => {
+    expect(puoStareSopra(160, 1)).toBe(true);
+    expect(puoStareSopra(90, 0.72)).toBe(false);
+  });
+  it("la scaletta va dal lato dove c'è spazio", () => {
+    expect(latoScala({ l: 440, r: 840 }, 1280)).toBe(-1);
+    expect(latoScala({ l: 30, r: 700 }, 1280)).toBe(1);
+    expect(latoScala({ l: 16, r: 374 }, 390)).toBe(0);
+  });
+  it("appoggiata: il piede sta fuori, la cima tocca il bordo; sdraiata finisce a terra verso l'esterno", () => {
+    const g = geometriaScala(-1, { l: 440, t: 160, r: 840 }, 780);
+    expect(cimaScala(g, g.a0).x).toBeCloseTo(436); expect(cimaScala(g, g.a0).y).toBeCloseTo(158);
+    const giu = cimaScala(g, -Math.PI / 2);
+    expect(giu.y).toBeCloseTo(780); expect(giu.x).toBeLessThan(g.xp);
+    expect(xSullaScala(g, 780)).toBeCloseTo(g.xp); expect(xSullaScala(g, 158)).toBeCloseTo(g.xt);
+  });
+  it("il clic prende la scaletta solo se è vicino", () => {
+    expect(distanzaSegmento(5, 50, 0, 0, 0, 100)).toBe(5);
+    expect(distanzaSegmento(0, 130, 0, 0, 0, 100)).toBe(30);
+  });
+});

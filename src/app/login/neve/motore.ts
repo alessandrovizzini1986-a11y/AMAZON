@@ -10,7 +10,10 @@
 import type { Fase } from "./fase";
 import { festaDi } from "./feste";
 
-import { FRASI_ATTERRA, FRASI_CAPPELLO, FRASI_GRAZIE, FRASI_HMPF, FRASI_NOIA, FRASI_PASSI, FRASI_SCOCCIATO, FRASI_VOLO, aCaso, limita, pallaGiocoliere, posizioneLibera } from "./gioco";
+import {
+  FRASI_ATTERRA, FRASI_BLOCCATO, FRASI_CADUTA, FRASI_CAPPELLO, FRASI_GRAZIE, FRASI_HMPF, FRASI_NOIA, FRASI_NUOVA_SCALA, FRASI_PASSI, FRASI_SALGO, FRASI_SCAVO, FRASI_SCENDO,
+  FRASI_SCOCCIATO, FRASI_SOPRA, FRASI_VOLO, aCaso, cimaScala, distanzaSegmento, geometriaScala, latoScala, limita, pallaGiocoliere, posizioneLibera, puoStareSopra, xSullaScala, type GeoScala,
+} from "./gioco";
 
 type Fiocco = { x: number; y: number; r: number; vx: number; vy: number; f: number; vicino: boolean };
 type Grano = { x: number; y: number; r: number; vx: number; vy: number; vita: number; risucchio: boolean };
@@ -132,7 +135,14 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
 
   // ── pupazzo
   const pz = { x: 0, s: 1, tappe: o.vivo ? 5 : 0, pop: [0, 0, 0, 0, 0] as number[], vivo: o.vivo, battito: 0, salto: 0, fumetto: "", fumettoFino: 0, voloT0: 0, voloY: 0, finito: false,
-    alza: 0, vAlza: 0, incl: 0, scocciatoFino: 0 };
+    alza: 0, vAlza: 0, incl: 0, scocciatoFino: 0,
+    // dove sta: a terra, sopra il riquadro del login (xRel = distanza dal bordo sinistro), o sulla scaletta (yScala = altezza dei piedi)
+    posto: "terra" as "terra" | "riquadro" | "scala", xRel: 0, yScala: 0 };
+  // la scaletta: mai usata, appoggiata, che cade, a terra (la neve la seppellisce), che si rialza
+  // yTerra: altezza fissa del piede da quando cade (se seguisse la neve, la neve non la coprirebbe mai)
+  const scala = { lato: 0 as -1 | 0 | 1, stato: "via" as "via" | "su" | "cade" | "terra" | "alza", t0: 0, yTerra: 0 };
+  // una sequenza di azioni del pupazzo: scendere, salire, recuperare la scaletta
+  let missione: { fasi: string[]; t0: number } | null = null;
   // il cappello: in testa, in volo, a terra, o che torna in testa con un salto
   const cap = { stato: "testa" as "testa" | "cade" | "terra" | "torna", x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, t0: 0, x0: 0, y0: 0, r0: 0, aTerraDa: 0, chiesto: false, cadra: false, solo: false };
   // trascinamento (tieni premuto e sposta), passeggiata a saltelli, giochi da fermo
@@ -156,20 +166,32 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     pz.s = W >= 700 ? 1 : 0.72;
     pz.x = W >= 700 ? Math.max(80, (riq.ok ? riq.l : W / 2) - 150) : W - 50;
     // il posto dove l'hai lasciato l'ultima volta (in proporzione alla larghezza), mai dietro il riquadro
-    try { const f = Number(localStorage.getItem(CHIAVE_POSTO)); if (f > 0 && f < 1) pz.x = libera(f * W); } catch { /* niente */ }
+    try {
+      const raw = localStorage.getItem(CHIAVE_POSTO) ?? "";
+      const v = raw.startsWith("{") ? JSON.parse(raw) as { f?: number; sopra?: boolean; xRel?: number; lato?: number; scala?: string } : { f: Number(raw) };
+      if (v.f && v.f > 0 && v.f < 1) pz.x = libera(v.f * W);
+      if (v.lato === -1 || v.lato === 1) { scala.lato = v.lato; scala.stato = v.scala === "terra" ? "terra" : "su"; if (latoScala(riq, W) === 0) scala.stato = "via"; }
+      if (v.sopra && riq.ok && puoStareSopra(riq.t, pz.s)) { pz.posto = "riquadro"; pz.xRel = limita(v.xRel ?? 40, 22, riq.r - riq.l - 22); pz.x = riq.l + pz.xRel; }
+    } catch { /* niente */ }
   }
   /** Dietro il riquadro il pupazzo non si vede: conta solo se il riquadro arriva all'altezza del pupazzo. */
   function libera(x: number) {
     const alto = H - 125 * pz.s;
     return posizioneLibera(x, W, riq.ok && riq.b > alto ? riq : null, 40 * pz.s + 10, 30);
   }
-  const salvaPosto = () => { try { localStorage.setItem(CHIAVE_POSTO, (pz.x / W).toFixed(3)); } catch { /* niente */ } };
+  const salvaPosto = () => {
+    if (pz.posto === "riquadro") pz.xRel = pz.x - riq.l;
+    const v = { f: +(pz.x / W).toFixed(3), sopra: pz.posto === "riquadro", xRel: Math.round(pz.xRel), lato: scala.lato, scala: scala.stato === "terra" || scala.stato === "cade" ? "terra" : scala.stato === "via" ? "via" : "su" };
+    try { localStorage.setItem(CHIAVE_POSTO, JSON.stringify(v)); } catch { /* niente */ }
+  };
   function leggiRiquadro(nuovaMappa = false) {
     const el = document.querySelector("[data-neve]");
     if (!el) { riq.ok = false; return; }
     const b = el.getBoundingClientRect();
     const cambiato = Math.abs(b.width - (riq.r - riq.l)) > 1;
     riq = { l: b.left, t: b.top, r: b.right, b: b.bottom, ok: b.width > 0 };
+    // sopra il riquadro il pupazzo si sposta con lui (finestra ridimensionata)
+    if (pz.posto === "riquadro") { if (riq.ok && puoStareSopra(riq.t, pz.s)) pz.x = riq.l + limita(pz.xRel, 22, riq.r - riq.l - 22); else { pz.posto = "terra"; pz.x = libera(pz.x); } }
     if (nuovaMappa || cambiato) { const v = suRiq; suRiq = new Float32Array(Math.ceil(b.width / COL) + 1); suRiq.set(v.subarray(0, Math.min(v.length, suRiq.length))); }
   }
   misura();
@@ -209,10 +231,18 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     return preso;
   };
 
+  /** Altezza dei piedi: sulla neve a terra, sulla neve del riquadro, o sul gradino della scaletta. */
+  const suRiqA = (x: number) => suRiq[limita(Math.round((x - riq.l) / COL), 0, suRiq.length - 1)] || 0;
+  const cimaRiq = (x: number) => riq.t - Math.min(suRiqA(x), 12) + 3;
+  function basePiedi() {
+    if (pz.posto === "riquadro") return cimaRiq(pz.x);
+    if (pz.posto === "scala") return pz.yScala;
+    return H - Math.min(hTerra(pz.x), 22) + 4 - pz.alza;
+  }
   const interattivo = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("[data-neve], form, a, button, input, label, select, textarea");
   // centro di ogni palla del pupazzo, in base alla tappa (1 base, 2 corpo, 3 testa)
   const parti = () => {
-    const s = pz.s, base = H - Math.min(hTerra(pz.x), 22) + 4 + pz.voloY - pz.salto - pz.alza;
+    const s = pz.s, base = basePiedi() + pz.voloY - pz.salto;
     const r0 = 30 * s, r1 = 22 * s, r2 = 16 * s;
     const y0 = base - r0 * 0.9, y1 = y0 - r0 - r1 * 0.75, y2 = y1 - r1 - r2 * 0.75;
     return [{ x: pz.x, y: y0, r: r0 }, { x: pz.x, y: y1, r: r1 }, { x: pz.x, y: y2, r: r2 }];
@@ -233,6 +263,8 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (e.target === presa) return; // il pupazzo lo gestisce la sua presa (tocco breve o trascinamento)
     fermoDa = tempoOra();
     const x = e.clientX, y = e.clientY;
+    // la scaletta appoggiata: un clic e cade
+    if (scala.stato === "su") { const gs = geoScala(); if (gs && distanzaSegmento(x, y, gs.xp, gs.yp, gs.xt, gs.yt) < 16) { faiCadereScala(); return; } }
     // il cappello a terra: un tocco e torna in testa
     if (cap.stato === "terra" && Math.hypot(x - cap.x, y - (cap.y - 8 * pz.s)) < 30) { cappelloInTesta(false); return; }
     // la neve vicina schizza via
@@ -277,8 +309,10 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (!pz.vivo || pz.voloT0) return;
     e.preventDefault();
     try { presa.setPointerCapture(e.pointerId); } catch { /* niente */ }
-    fermoDa = tempoOra(); gioco = null; verso = null;
-    Object.assign(tr, { premuto: true, attivo: false, id: e.pointerId, t0: tempoOra(), x0: e.clientX, y0: e.clientY, dx: pz.x - e.clientX, dy: e.clientY - (baseTerra() - pz.alza), vx: 0, px: e.clientX });
+    fermoDa = tempoOra(); gioco = null; verso = null; missione = null;
+    const base = basePiedi();
+    if (pz.posto !== "terra") { pz.posto = "terra"; pz.alza = Math.max(0, baseTerra() - base); }
+    Object.assign(tr, { premuto: true, attivo: false, id: e.pointerId, t0: tempoOra(), x0: e.clientX, y0: e.clientY, dx: pz.x - e.clientX, dy: e.clientY - base, vx: 0, px: e.clientX });
   };
   const trascina = (e: PointerEvent) => {
     if (!tr.premuto || e.pointerId !== tr.id) return;
@@ -292,16 +326,20 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (!tr.attivo) return;
     tr.vx = tr.vx * 0.6 + (e.clientX - tr.px) * 0.4; tr.px = e.clientX;
     pz.x = limita(e.clientX + tr.dx, 24, W - 24);
-    pz.alza = limita(H - Math.min(hTerra(pz.x), 22) + 4 + tr.dy - e.clientY, 0, H * 0.75);
+    pz.alza = limita(H - Math.min(hTerra(pz.x), 22) + 4 + tr.dy - e.clientY, 0, H - 40);
     pz.vAlza = 0;
   };
   const lascia = (e: PointerEvent) => {
     if (!tr.premuto || e.pointerId !== tr.id) return;
     tr.premuto = false; presa.style.cursor = "grab"; fermoDa = tempoOra();
-    if (!tr.attivo) { tocca(); return; }
+    if (!tr.attivo) { if (pz.alza > 0) siPosa(); tocca(); return; }
     tr.attivo = false;
     if (pz.alza < 1) atterra();
   };
+  /** Tocco breve sul pupazzo che stava sopra il riquadro o sulla scaletta: torna dov'era senza cadere. */
+  function siPosa() {
+    if (riq.ok && puoStareSopra(riq.t, pz.s) && pz.x > riq.l + 10 && pz.x < riq.r - 10 && Math.abs(baseTerra() - pz.alza - cimaRiq(pz.x)) < 20) { pz.posto = "riquadro"; pz.alza = 0; pz.xRel = pz.x - riq.l; }
+  }
   function atterra() {
     pz.alza = 0; pz.vAlza = 0; cv.style.zIndex = "5";
     spruzzo(pz.x, H - hTerra(pz.x), 14, 3);
@@ -330,21 +368,36 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (tr.attivo) {
       tr.vx *= 0.92;
       if (cap.cadra && cap.stato === "testa" && (Math.abs(tr.vx) > 6 || t - tr.t0 > 900)) lanciaCappello();
-    } else if (pz.alza > 0) {
+    } else if (pz.posto === "terra" && pz.alza > 0) {
+      const prima = baseTerra() - pz.alza;
       pz.vAlza += 0.7 * dt; pz.alza -= pz.vAlza * dt;
-      if (pz.alza <= 0) atterra();
+      const ora2 = baseTerra() - Math.max(0, pz.alza), cima = cimaRiq(pz.x);
+      // lasciato più in alto del riquadro e dentro la sua larghezza: ci atterra sopra e ci resta
+      if (riq.ok && puoStareSopra(riq.t, pz.s) && pz.x > riq.l + 12 && pz.x < riq.r - 12 && prima <= cima && ora2 >= cima) {
+        pz.posto = "riquadro"; pz.alza = 0; pz.vAlza = 0; pz.xRel = pz.x - riq.l; cv.style.zIndex = "5";
+        scava(suRiq, riq.l, pz.x, riq.t - 4, 18, 3); salvaPosto();
+        if (cap.stato === "testa") parla(aCaso(FRASI_SOPRA), 2600);
+      } else if (pz.alza <= 0) atterra();
     }
+    muoviScala(t, dt);
     // cappello in volo, a terra, che torna
     if (cap.stato === "cade") {
       cap.vy += 0.35 * dt; cap.x += cap.vx * dt; cap.y += cap.vy * dt; cap.rot += cap.vr * dt;
       if (cap.x < 14 || cap.x > W - 14) { cap.x = limita(cap.x, 14, W - 14); cap.vx *= -0.5; }
-      const suolo = H - hTerra(cap.x) - 3 * pz.s; // la tesa appoggiata sulla neve
+      // la tesa appoggiata sulla neve: a terra, o sopra il riquadro se ci cade dall'alto
+      const sulRiq = riq.ok && cap.x > riq.l && cap.x < riq.r && cap.y < riq.t;
+      const suolo = sulRiq ? cimaRiq(cap.x) - 3 - 3 * pz.s : H - hTerra(cap.x) - 3 * pz.s;
       if (cap.vy > 0 && cap.y >= suolo) { cap.y = suolo; cap.stato = "terra"; cap.rot = (Math.random() - 0.5) * 0.6; cap.aTerraDa = t; spruzzo(cap.x, suolo - 2, 8, 2); }
     } else if (cap.stato === "terra") {
-      cap.y = H - hTerra(cap.x) - 3 * pz.s;
+      const capSopra = riq.ok && cap.x > riq.l && cap.x < riq.r && cap.y < riq.t + 4;
+      cap.y = capSopra ? cimaRiq(cap.x) - 3 - 3 * pz.s : H - hTerra(cap.x) - 3 * pz.s;
       if (!cap.chiesto && !tr.premuto && pz.alza === 0) { cap.chiesto = true; cap.aTerraDa = t; parla(`${aCaso(FRASI_CAPPELLO)} ${tocco ? "Toccalo" : "Cliccalo"} 🎩`, 5500); }
       // nessuno lo aiuta: va a prenderselo da solo
-      if (cap.chiesto && !tr.premuto && !verso && t - cap.aTerraDa > 8000) verso = { a: limita(cap.x, 24, W - 24), t0: t };
+      if (cap.chiesto && !tr.premuto && !verso && !missione && t - cap.aTerraDa > 8000) {
+        // stesso piano: va a prenderlo a saltelli; altrimenti lo richiama da dov'è, scocciato
+        if (capSopra === (pz.posto === "riquadro") && pz.posto !== "scala") verso = { a: pz.posto === "riquadro" ? limita(cap.x, riq.l + 22, riq.r - 22) : limita(cap.x, 24, W - 24), t0: t };
+        else cappelloInTesta(true);
+      }
     } else if (cap.stato === "torna") {
       const u = Math.min(1, (t - cap.t0) / 450);
       if (u >= 1) { cap.stato = "testa"; if (!cap.solo) pz.salto = 10; }
@@ -354,24 +407,160 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       const d = verso.a - pz.x, passo1 = Math.min(Math.abs(d), (ridotto ? 3 : 1.8) * dt);
       pz.x += Math.sign(d) * passo1;
       pz.salto = ridotto ? 0 : Math.abs(Math.sin((t - verso.t0) / 140)) * 9 * pz.s;
+      if (pz.posto === "riquadro") pz.xRel = pz.x - riq.l;
       if (Math.abs(d) < 1) {
         verso = null; pz.salto = 0; salvaPosto();
+        if (missione) { avanzaMissione(t); return; }
         if (cap.stato === "terra" && Math.abs(pz.x - cap.x) < 30) cappelloInTesta(true);
         else if (gioco?.tipo === "passi") { if (!gioco.ritorno) { gioco.ritorno = true; verso = { a: libera(gioco.da), t0: t }; } else { gioco = null; fermoDa = t; } }
       }
     }
     // da fermo troppo a lungo: fa qualcosa da solo, a turno
-    if (!ridotto && !gioco && !verso && !tr.premuto && cap.stato === "testa" && pz.alza === 0 && t - fermoDa > 25000) {
+    if (missione) faiMissione(t, dt);
+    if (!ridotto && !gioco && !verso && !missione && !tr.premuto && cap.stato === "testa" && pz.alza === 0 && pz.posto !== "scala" && t - fermoDa > 25000) {
       turnoGioco++;
-      if (turnoGioco % 2) { gioco = { tipo: "giocoliere", t0: t, fino: t + 7000, da: pz.x, ritorno: false }; parla(aCaso(FRASI_NOIA), 2600); }
+      const lato = scala.lato || latoScala(riq, W);
+      const sopra = pz.posto === "riquadro";
+      // sopra il riquadro: giocoliere o scende; a terra: giocoliere, due passi o sale (se c'è dove appoggiare la scaletta)
+      const giro = sopra ? turnoGioco % 2 : turnoGioco % 3;
+      if (giro === 1 || (giro === 2 && (!lato || !riq.ok || !puoStareSopra(riq.t, pz.s)))) { gioco = { tipo: "giocoliere", t0: t, fino: t + 7000, da: pz.x, ritorno: false }; parla(aCaso(FRASI_NOIA), 2600); }
+      else if (sopra) scendi(t);
+      else if (giro === 2) sali(t);
       else {
         const dir = pz.x > W / 2 ? -1 : 1, meta = libera(pz.x + dir * (70 + Math.random() * 60) * pz.s);
+        // (a terra) due passi a saltelli e ritorno
         if (Math.abs(meta - pz.x) > 20) { gioco = { tipo: "passi", t0: t, fino: t + 20000, da: pz.x, ritorno: false }; verso = { a: meta, t0: t }; parla(aCaso(FRASI_PASSI), 2200); }
         else fermoDa = t;
       }
     }
     if (gioco && t > gioco.fino) { if (gioco.tipo === "giocoliere") parla("Ta-dà! ☃", 1800); gioco = null; fermoDa = t; }
     aggiornaPresa();
+  }
+
+  // ── scaletta
+  const yPiedeOra = () => H - hTerra(scala.lato < 0 ? riq.l - 34 : riq.r + 34) + 2;
+  const geoScala = (): GeoScala | null => (scala.lato && riq.ok ? geometriaScala(scala.lato, riq, scala.stato !== "su" && scala.yTerra ? scala.yTerra : yPiedeOra()) : null);
+  /** Pezzo di terreno sotto la scaletta sdraiata (colonne della mappa della neve). */
+  function sottoScala(gs: GeoScala): [number, number] {
+    const c = cimaScala(gs, scala.lato * Math.PI / 2);
+    return [Math.max(0, Math.round(Math.min(gs.xp, c.x) / COL)), Math.min(terra.length - 1, Math.round(Math.max(gs.xp, c.x) / COL))];
+  }
+  /** Scaletta lasciata a terra in una visita precedente: la si ritrova già sepolta. */
+  function seppellisciSubito() {
+    if (scala.stato !== "terra" || !riq.ok) return;
+    scala.yTerra = yPiedeOra();
+    const gs = geoScala()!, [da, a] = sottoScala(gs);
+    for (let i = da; i <= a; i++) terra[i] = Math.min(maxTerra(), Math.max(terra[i], H - gs.yp + 27));
+  }
+  /** Angolo attuale della scaletta: appoggiata (a0), sdraiata verso l'esterno (±90°), o in mezzo mentre cade o si rialza. */
+  function angoloScala(gs: GeoScala, t: number) {
+    const giu = scala.lato * Math.PI / 2;
+    if (scala.stato === "su") return gs.a0;
+    if (scala.stato === "terra") return giu;
+    const u = Math.min(1, (t - scala.t0) / (scala.stato === "cade" ? 700 : 900));
+    return scala.stato === "cade" ? gs.a0 + (giu - gs.a0) * u * u : giu + (gs.a0 - giu) * (1 - (1 - u) * (1 - u));
+  }
+  function faiCadereScala() {
+    scala.yTerra = yPiedeOra(); scala.stato = "cade"; scala.t0 = tempoOra(); fermoDa = tempoOra();
+    if (pz.posto === "scala") {
+      // c'era sopra: cade anche lui
+      pz.posto = "terra"; pz.alza = Math.max(0, baseTerra() - pz.yScala); pz.vAlza = 0; missione = null; verso = null;
+      parla(aCaso(FRASI_CADUTA), 2500);
+    } else if (missione) missione = null;
+  }
+  function muoviScala(t: number, dt: number) {
+    const gs = geoScala();
+    if (!gs) return;
+    if ((scala.stato === "cade" || scala.stato === "alza") && t - scala.t0 > (scala.stato === "cade" ? 700 : 900)) {
+      if (scala.stato === "cade") { scala.stato = "terra"; const c = cimaScala(gs, scala.lato * Math.PI / 2); for (let k = 0; k <= 6; k++) spruzzo(gs.xp + (c.x - gs.xp) * k / 6, gs.yp - 4, 4, 2.5); }
+      else { scala.stato = "su"; if (missione) avanzaMissione(t); }
+      salvaPosto();
+    }
+    // sdraiata: la neve la copre piano piano (in circa un minuto non si vede più)
+    if (scala.stato === "terra" && nevica) {
+      const [da, a] = sottoScala(gs);
+      for (let i = da; i <= a; i++) if (H - terra[i] > gs.yp - 26 && terra[i] < maxTerra()) terra[i] += 0.008 * dt;
+    }
+  }
+  function disegnaScala(t: number) {
+    const gs = geoScala();
+    if (!gs || scala.stato === "via") return;
+    const ang = angoloScala(gs, t), c = cimaScala(gs, ang);
+    const lx = c.x - gs.xp, ly = c.y - gs.yp, L = Math.hypot(lx, ly) || 1, nx = -ly / L * 9, ny = lx / L * 9;
+    // sdraiata sta appoggiata sulla neve: si alza di un pelo perché la ringhiera di sotto non entri nel terreno
+    const su = scala.stato === "terra" ? -11 : 0;
+    g.strokeStyle = "#8a5a2b"; g.lineCap = "round"; g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(gs.xp + nx, gs.yp + ny + su); g.lineTo(c.x + nx, c.y + ny + su);
+    g.moveTo(gs.xp - nx, gs.yp - ny + su); g.lineTo(c.x - nx, c.y - ny + su);
+    g.stroke();
+    g.lineWidth = 2.2; g.beginPath();
+    for (let d = 14; d < L - 4; d += 22) { const x = gs.xp + lx * d / L, y = gs.yp + ly * d / L + su; g.moveTo(x + nx, y + ny); g.lineTo(x - nx, y - ny); }
+    g.stroke();
+  }
+  /** Scendere dal riquadro: va sul lato della scaletta e scende. Senza scaletta in piedi la tira fuori o resta bloccato. */
+  function scendi(t: number) {
+    const lato = scala.lato || latoScala(riq, W);
+    if (!lato) { fermoDa = t; return; }
+    if (scala.stato === "terra" || scala.stato === "cade") { parla(aCaso(FRASI_BLOCCATO), 4000); pz.scocciatoFino = t + 4000; fermoDa = t; return; }
+    scala.lato = lato;
+    parla(aCaso(FRASI_SCENDO), 2200);
+    missione = { fasi: ["bordo", "scala-giu", "giu"], t0: t };
+    verso = { a: lato < 0 ? riq.l + 22 : riq.r - 22, t0: t };
+  }
+  /** Salire sul riquadro: va al piede della scaletta (se è a terra la dissotterra e la rialza), poi sale. */
+  function sali(t: number) {
+    const lato = scala.lato || latoScala(riq, W);
+    if (!lato) { fermoDa = t; return; }
+    scala.lato = lato;
+    const gs = geoScala()!;
+    const fasi = scala.stato === "terra" ? ["piede", "scava", "rialza", "scala-su", "sopra"] : scala.stato === "via" ? ["piede", "nuova", "scala-su", "sopra"] : ["piede", "scala-su", "sopra"];
+    parla(aCaso(scala.stato === "terra" ? FRASI_SCAVO : FRASI_SALGO), 2600);
+    missione = { fasi, t0: t };
+    verso = { a: limita(gs.xp - scala.lato * 18, 24, W - 24), t0: t };
+  }
+  function avanzaMissione(t: number) {
+    if (!missione) return;
+    missione.fasi.shift(); missione.t0 = t;
+    const f = missione.fasi[0], gs = geoScala();
+    if (!f || !gs) { missione = null; fermoDa = t; salvaPosto(); return; }
+    if (f === "scala-giu") {
+      // non c'è ancora: la tira fuori, e quando è in piedi (fine di "alza") la missione riparte da qui
+      if (scala.stato === "via") { scala.yTerra = yPiedeOra(); scala.stato = "alza"; scala.t0 = t; parla(aCaso(FRASI_NUOVA_SCALA), 2200); missione.fasi.unshift("attesa"); return; }
+      pz.posto = "scala"; pz.yScala = cimaRiq(pz.x); pz.x = gs.xt;
+    } else if (f === "scala-su") { pz.posto = "scala"; pz.yScala = gs.yp; pz.x = gs.xp; }
+    else if (f === "nuova") { scala.yTerra = yPiedeOra(); scala.stato = "alza"; scala.t0 = t; parla(aCaso(FRASI_NUOVA_SCALA), 2200); }
+    else if (f === "rialza") { scala.stato = "alza"; scala.t0 = t; }
+  }
+  /** Ogni fotogramma della missione in corso (le camminate le fa `verso`). */
+  function faiMissione(t: number, dt: number) {
+    const f = missione!.fasi[0], gs = geoScala();
+    if (!gs) { missione = null; return; }
+    if (f === "scava") {
+      // scava sopra la scaletta sepolta: la neve schizza, la scaletta torna fuori
+      const c = cimaScala(gs, scala.lato * Math.PI / 2), u = (t - missione!.t0) / 2200;
+      const x = gs.xp + (c.x - gs.xp) * Math.min(1, u);
+      if (Math.random() < 0.4 * dt) scava(terra, 0, x, gs.yp, 26, 5);
+      pz.salto = Math.abs(Math.sin(t / 90)) * 4;
+      if (u >= 1) {
+        const [da, a] = sottoScala(gs);
+        for (let i = da; i <= a; i++) terra[i] = Math.min(terra[i], H - gs.yp + 2);
+        pz.salto = 0; avanzaMissione(t);
+      }
+      return;
+    }
+    if (f === "scala-su" || f === "scala-giu") {
+      // a gradini: un passo ogni 22 px, con un piccolo saltello
+      const fine = f === "scala-su" ? gs.yt + 2 : gs.yp, dir = Math.sign(fine - pz.yScala);
+      pz.yScala += dir * Math.min(Math.abs(fine - pz.yScala), 2.2 * dt);
+      pz.x = xSullaScala(gs, pz.yScala);
+      pz.salto = ridotto ? 0 : Math.abs(Math.sin((t - missione!.t0) / 160)) * 3;
+      if (Math.abs(fine - pz.yScala) < 0.5) {
+        pz.salto = 0;
+        if (f === "scala-su") { pz.posto = "riquadro"; pz.x = scala.lato < 0 ? riq.l + 22 : riq.r - 22; pz.xRel = pz.x - riq.l; avanzaMissione(t); verso = { a: scala.lato < 0 ? riq.l + 70 : riq.r - 70, t0: t }; }
+        else { pz.posto = "terra"; pz.alza = 0; pz.x = gs.xp; avanzaMissione(t); verso = { a: libera(gs.xp + scala.lato * 50), t0: t }; }
+      }
+    }
   }
 
   // ── un fotogramma
@@ -425,8 +614,10 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       if (riq.ok && p.x > riq.l && p.x < riq.r && Math.abs(p.y - riq.t + 4) < 10) scava(suRiq, riq.l, p.x, riq.t - 4, 10, 1);
     }
 
+    if (scala.stato === "terra") disegnaScala(t); // sdraiata: la neve a terra la copre
     disegnaMappa(terra, 0, H, W);
     if (riq.ok) disegnaMappa(suRiq, riq.l, riq.t, riq.r - riq.l);
+    if (scala.stato !== "terra") disegnaScala(t);
 
     // granelli (spruzzi, neve che scivola, neve risucchiata)
     for (let k = grani.length - 1; k >= 0; k--) {
@@ -614,6 +805,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   document.addEventListener("pointerleave", via);
   window.addEventListener("resize", ridimensiona);
   document.addEventListener("visibilitychange", visibile);
+  seppellisciSubito();
   raf = requestAnimationFrame(passo);
 
   function ferma() {
