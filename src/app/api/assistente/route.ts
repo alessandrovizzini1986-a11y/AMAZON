@@ -11,6 +11,10 @@ import { ISTRUZIONI, contesto } from "@/lib/assistente/prompt";
 // una domanda con qualche ricerca può durare più dei 10 secondi di default
 export const maxDuration = 60;
 
+/** Modello: Claude Opus 5.5; si può cambiare da Vercel con ASSISTENTE_MODELLO (claude-sonnet-5-5 o claude-haiku-5-5) senza toccare il codice. */
+const MODELLI = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
+const modello = (): (typeof MODELLI)[number] => MODELLI.find((m) => m === process.env.ASSISTENTE_MODELLO) ?? "claude-opus-5-5";
+
 const corpo = z.object({
   messaggi: z.array(z.object({ ruolo: z.enum(["utente", "assistente"]), testo: z.string().min(1).max(4000) })).min(1).max(MAX_STORIA),
   pagina: z.string().regex(/^\/[A-Za-z0-9/_-]*$/).max(200).nullable().optional(),
@@ -23,7 +27,7 @@ function inizioGiorno(): Date {
   return new Date(d.getTime() - (roma.getHours() * 3600 + roma.getMinutes() * 60 + roma.getSeconds()) * 1000);
 }
 
-/** Una domanda all'assistente (Claude Haiku 5.5): legge vademecum e dati con i permessi di chi chiede, non cambia niente. */
+/** Una domanda all'assistente (Claude Opus 5.5, o il modello in ASSISTENTE_MODELLO): legge vademecum e dati con i permessi di chi chiede, non cambia niente. */
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!puoUsareAssistente(user.role)) return NextResponse.json({ errore: "L'assistente non è disponibile per questo utente." }, { status: 403 });
@@ -37,21 +41,34 @@ export async function POST(req: Request) {
   if (oggi >= DOMANDE_AL_GIORNO) return NextResponse.json({ errore: `Hai fatto ${DOMANDE_AL_GIORNO} domande oggi: per stasera basta, riprova domani.` }, { status: 429 });
 
   const client = new Anthropic();
-  const inizio = Date.now();
+  const inizio = Date.now(), mod = modello();
   let entrata = 0, uscita = 0, giri = 0;
-  try {
+  // Opus e Sonnet: se il filtro di sicurezza rifiuta per sbaglio una domanda, l'API la ripassa da sola al modello di riserva
+  const conRiserva = mod !== "claude-haiku-5-5";
+  const chiedi = async (riserva: boolean) => {
     const runner = client.beta.messages.toolRunner({
-      model: "claude-haiku-5-5",
+      model: mod,
       max_tokens: 8000,
       max_iterations: 6,
       output_config: { effort: "low" },
+      ...(riserva ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       system: [{ type: "text", text: ISTRUZIONI, cache_control: { type: "ephemeral" } }, { type: "text", text: contesto(user, pagina ?? null) }],
       tools: strumentiPer(user),
       messages: messaggi.map((m) => ({ role: m.ruolo === "utente" ? ("user" as const) : ("assistant" as const), content: m.testo })),
     });
-    let ultimo: Anthropic.Beta.BetaMessage | null = null;
-    for await (const m of runner) { ultimo = m; giri++; entrata += m.usage.input_tokens + (m.usage.cache_read_input_tokens ?? 0) + (m.usage.cache_creation_input_tokens ?? 0); uscita += m.usage.output_tokens; }
-    await audit({ userId: user.id, action: "assistente.domanda", entity: "Assistente", meta: { pagina: pagina ?? null, giri, tokenEntrata: entrata, tokenUscita: uscita, ms: Date.now() - inizio } });
+    let fine: Anthropic.Beta.BetaMessage | null = null;
+    for await (const m of runner) { fine = m; giri++; entrata += m.usage.input_tokens + (m.usage.cache_read_input_tokens ?? 0) + (m.usage.cache_creation_input_tokens ?? 0); uscita += m.usage.output_tokens; }
+    return fine;
+  };
+  try {
+    let ultimo: Anthropic.Beta.BetaMessage | null;
+    try { ultimo = await chiedi(conRiserva); }
+    catch (e) {
+      // se il modello di riserva non è accettato in questa richiesta, si riprova senza
+      if (conRiserva && e instanceof Anthropic.BadRequestError) ultimo = await chiedi(false);
+      else throw e;
+    }
+    await audit({ userId: user.id, action: "assistente.domanda", entity: "Assistente", meta: { modello: mod, pagina: pagina ?? null, giri, tokenEntrata: entrata, tokenUscita: uscita, ms: Date.now() - inizio } });
     if (!ultimo) return NextResponse.json({ errore: "Nessuna risposta: riprova." }, { status: 502 });
     if (ultimo.stop_reason === "refusal") return NextResponse.json({ risposta: "Su questo non posso aiutarti. Chiedimi pure del lavoro sul sito." });
     const testo = ultimo.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
