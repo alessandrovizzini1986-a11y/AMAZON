@@ -17,6 +17,10 @@ Il file contiene Amazon (CDC 5569) e GLS (CDC 5565). Amazon va in `PayrollRiga` 
 
 Registro dei documenti da caricare sul portale esterno Compliance Tool (SD Worx, per Amazon). Il sito **non** si collega al portale e non conserva documenti: si segna chi ha caricato cosa. Anagrafica dei folder e stato iniziale sono in `src/domain/compliance/seed.ts` (letti dal portale il 27/11/2026, senza un secondo controllo: da una sessione cloud non c'è un browser in cui il titolare possa fare il login). Nel codice ci sono solo i ruoli ("Referente PS", …): i nomi veri dei referenti e i fac-simile del portale stanno nel database, non nel repo. Ruolo `COMPLIANCE` = vede solo `/compliance`. I cedolini ripuliti per i folder LUL non stanno nel sito: li prepara la sessione ogni mese (vedi sopra) e li consegna in chat.
 
+## Ogni mese: controllo dello straordinario forfettizzato
+
+Alcuni lavoratori (dispatcher e impiegati Amazon, coordinatori e autisti GLS) hanno lo **straordinario a forfait**: una cifra fissa al mese che copre gli straordinari, fatti o non fatti. In busta **non devono avere straordinari pagati**, né in Amazon né in GLS; le ore possono comparire nel LUL, ma non devono diventare soldi. Chi ha il forfait e di quanto è scritto nel file HR "DASH" (foglio SIC ATTIVI, colonna "STRAO A FORFAIT"): il file lo dà il titolare e resta fuori dal repo. A ogni caricamento delle buste: incrocia quell'elenco con le voci di straordinario pagate e segnala al titolare chi ne ha.
+
 ## Da ricordare alle prossime buste
 
 - **Buste di dicembre 2026 (SIC DER1):** nella busta di novembre un lavoratore di DER1 ha il saldo ROL a circa −63 ore (è l'unico saldo ROL così negativo della station). Il titolare ha chiesto a payroll di rettificare scambiando ROL e ferie, per avere un saldo meno negativo. Quando arriva la busta di dicembre controlla quella persona: saldo ROL e ferie prima e dopo, e dillo al titolare. Il nome è nella conversazione e nel database, non qui.
