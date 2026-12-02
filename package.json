@@ -17,6 +17,7 @@
     "prebuild": "node scripts/copia-pdf-worker.mjs && tsx --tsconfig tsconfig.json scripts/check-training.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@prisma/client": "^6.2.0",
     "bcryptjs": "^2.4.3",
     "exceljs": "^4.4.0",
