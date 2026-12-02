@@ -44,7 +44,7 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno at
 ### Passo 4 — Consegna
 
 1. Manda ad Alessandro i due Excel del mese.
-2. Il foglio **ztlrimini** si riempie da solo se nel sito è stato caricato il file `TARGHE_ZTL_RIMINI_CESENA.xlsx` (dalla pagina Telepass o da Costi a fine mese: si carica una volta e resta salvato, va ricaricato quando si aggiungono permessi). Ci finiscono i permessi con **data di richiesta nel mese**; il loro importo (colonna NOTE) va nella colonna ZTL del foglio PVT, su DER2. Il foglio **RMPP** resta vuoto: lo compila **Alessandro**.
+2. Il foglio **ztlrimini** si riempie da solo se nel sito è stato caricato il file `TARGHE_ZTL_RIMINI_CESENA.xlsx` (dalla pagina Telepass o da Costi a fine mese: si carica una volta e resta salvato, va ricaricato quando si aggiungono permessi). Ci finiscono i permessi con **data di richiesta nel mese**; il loro importo (colonna NOTE) va nella colonna ZTL del foglio PVT, su DER2. Il foglio **RMPP** si riempie allo stesso modo dal file `RMPP_<MESE>_<AA>.xlsx` caricato nella pagina Telepass (il mese si legge dal nome del file; si possono trascinare più mesi insieme, e ricaricare un mese lo sostituisce). Il costo va nel **mese del file**, non nella data del passaggio; l'importo è IMPORTO DOVUTO (se vuoto: importo + spese − versato) e finisce nella colonna RMPP del PVT per station. Le righe con una DS che non è una nostra station (`#N/D`, vuota) non vengono sommate: la pagina le elenca. Salvando l'elaborazione, gli RMPP entrano nel costo Telepass del mese.
 3. In [/carburante-telepass](/carburante-telepass) il mese deve risultare "fatto" per Telepass e Q8.
 
 **Cosa c'è negli Excel**

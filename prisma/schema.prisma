@@ -682,6 +682,35 @@ model ZtlPermesso {
   @@index([richiesta])
 }
 
+// Rapporti di mancato pagamento pedaggio (file RMPP_<MESE>_<AA>): il costo va nel mese del file.
+// Ricaricare un mese sostituisce le sue righe. station = DS del file ricondotta alle nostre (null se non si capisce).
+model RmppRiga {
+  id          String   @id @default(cuid())
+  mese        String
+  ordine      Int
+  data        String?
+  rapporto    String   @default("")
+  targa       String
+  dsFile      String   @default("")
+  station     String?
+  classe      String   @default("")
+  entrata     String   @default("")
+  oraEntrata  String   @default("")
+  uscita      String   @default("")
+  oraUscita   String   @default("")
+  importo     Decimal  @default(0) @db.Decimal(10, 2)
+  versato     Decimal  @default(0) @db.Decimal(10, 2)
+  speseFisse  Decimal  @default(0) @db.Decimal(10, 2)
+  speseVisura Decimal  @default(0) @db.Decimal(10, 2)
+  dovuto      Decimal  @default(0) @db.Decimal(10, 2)
+  progressivo String   @default("")
+  nomeFile    String
+  caricatoDa  String
+  caricatoIl  DateTime @default(now())
+
+  @@index([mese])
+}
+
 // Censimento fuel card Q8 (foglio Carte Q8 Flotte). Nome diverso da FuelCard,
 // che esiste già (carte legate ai veicoli per le FuelTransaction).
 model CartaCarburante {

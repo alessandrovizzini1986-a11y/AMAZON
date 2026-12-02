@@ -9,9 +9,10 @@ import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
 import { excelTelepass } from "@/lib/telepass/excelTelepass";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaTelepassRun } from "../actions";
-import type { RunRiga, ZtlSalvato } from "../dati";
-import { caricaZtl } from "../ztl";
-import { leggiFileZtl } from "@/lib/telepass/ztl";
+import type { RmppSalvato, RunRiga, ZtlSalvato } from "../dati";
+import { caricaRmpp, caricaZtl } from "../ztl";
+import { fogliDiFile, leggiFileZtl } from "@/lib/telepass/ztl";
+import { leggiRmpp, meseRmpp, riepilogoRmpp } from "@/domain/telepass/rmpp";
 import { ztlDelMese } from "@/domain/costi/fo";
 import { Dropzone } from "@/components/Dropzone";
 import { Griglia } from "../Griglia";
@@ -21,7 +22,7 @@ import { Aiuto } from "@/components/Aiuto";
 
 const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato }: { mappa: Record<string, string>; runs: RunRiga[]; canRun: boolean; ztl: ZtlSalvato | null }) {
+export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmppSalvato }: { mappa: Record<string, string>; runs: RunRiga[]; canRun: boolean; ztl: ZtlSalvato | null; rmpp: RmppSalvato[] }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState<React.ReactNode>(null);
@@ -40,8 +41,25 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato }: { mappa
       setZtl({ nome: f.name, il: new Date().toISOString(), permessi });
     } catch (x) { setMsgZtl(x instanceof Error ? x.message : String(x)); }
   };
+  const [rmpp, setRmpp] = useState(rmppSalvato);
+  const [msgRmpp, setMsgRmpp] = useState("");
+  const caricaFileRmpp = async (files: File[]) => {
+    setMsgRmpp("");
+    for (const f of files) {
+      try {
+        const letto = leggiRmpp(await fogliDiFile(f));
+        if (!letto?.righe.length) { setMsgRmpp(`${f.name}: non trovo la tabella dei rapporti (servono le colonne N. RAPPORTO e TARGA).`); continue; }
+        const mese = meseRmpp(f.name, letto.foglio);
+        if (!mese) { setMsgRmpp(`${f.name}: non capisco di che mese è. Il nome del file deve contenere mese e anno, per esempio RMPP_NOVEMBRE_26.xlsx.`); continue; }
+        const { righe } = await caricaRmpp({ mese, nomeFile: f.name, righe: letto.righe });
+        setRmpp((x) => [{ mese, nome: f.name, il: new Date().toISOString(), righe }, ...x.filter((y) => y.mese !== mese)].sort((a, b) => b.mese.localeCompare(a.mese)));
+      } catch (x) { setMsgRmpp(x instanceof Error ? x.message : String(x)); }
+    }
+  };
   const meseIso = e ? `${e.anno}-${String(e.mese).padStart(2, "0")}` : null;
   const ztlMese = ztl && meseIso ? ztl.permessi.filter((x) => x.richiesta?.startsWith(meseIso)) : [];
+  const rmppMese = rmpp.find((x) => x.mese === meseIso) ?? null;
+  const rieRmpp = rmppMese ? riepilogoRmpp(rmppMese.righe) : null;
   const giaFatto = e ? runs.find((r) => r.anno === e.anno && r.mese === e.mese) : undefined;
 
   const carica = async (files: File[]) => {
@@ -62,12 +80,15 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato }: { mappa
     }
   };
 
-  const genera = async () => { if (e) { setLavoro(true); try { await scarica(excelTelepass(e, ztlMese), e.nomeFile); } finally { setLavoro(false); } } };
+  const genera = async () => { if (e) { setLavoro(true); try { await scarica(excelTelepass(e, ztlMese, rmppMese?.righe ?? []), e.nomeFile); } finally { setLavoro(false); } } };
   const salva = async () => {
     if (!e) return;
     await salvaTelepassRun({
       nomeFile: e.origine, hash: e.hash, anno: e.anno, mese: e.mese, righe: e.righe.length, fuoriMese: e.fuoriMese,
-      nonMappati: e.nonMappati.length, ricondotti: e.ricondotti.length, totale: e.totale, totali: e.totali,
+      nonMappati: e.nonMappati.length, ricondotti: e.ricondotti.length,
+      // gli RMPP del mese si aggiungono ai pedaggi (negativi, chiave "RMPP"), come nei file storici
+      totale: Math.round((e.totale - (rieRmpp ? Object.values(rieRmpp.perStation).reduce((a, v) => a + v, 0) : 0)) * 100) / 100,
+      totali: rieRmpp ? Object.fromEntries([...new Set([...Object.keys(e.totali), ...Object.keys(rieRmpp.perStation)])].map((st) => [st, { ...(e.totali[st] ?? {}), ...(rieRmpp.perStation[st] ? { RMPP: -rieRmpp.perStation[st] } : {}) }])) : e.totali,
       anomalie: e.anomalie.map((a) => ({ ...a })),
     });
     setSalvata(true);
@@ -88,6 +109,11 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato }: { mappa
           testo={ztl ? <>Salvato: <b>{ztl.nome}</b>, {ztl.permessi.length} permessi, caricato il {new Date(ztl.il).toLocaleDateString("it-IT")}. I permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel. Trascina il file aggiornato per sostituirlo.</> : <>TARGHE_ZTL_RIMINI_CESENA.xlsx: si carica una volta, resta salvato, e i permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel.</>} />
       )}
       {msgZtl && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgZtl}</p>}
+      {canRun && (
+        <Dropzone titolo="File RMPP del mese (facoltativo)" aiuto="telepass.rmpp" accept=".xlsx" lavoro={false} onFiles={caricaFileRmpp}
+          testo={<>RMPP_&lt;MESE&gt;_&lt;AA&gt;.xlsx, anche più mesi insieme: il mese si legge dal nome del file. Resta salvato; ricaricare un mese lo sostituisce. {rmpp.length ? <>Salvati: {rmpp.slice(0, 6).map((x) => `${x.mese.slice(5)}/${x.mese.slice(0, 4)} (${x.righe.length})`).join(", ")}{rmpp.length > 6 ? "…" : ""}.</> : "Nessun mese salvato."}</>} />
+      )}
+      {msgRmpp && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgRmpp}</p>}
       {errore && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{errore}</p>}
 
       {e && (
@@ -119,7 +145,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato }: { mappa
             </div>
             {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT")} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
             <Griglia titolo="STATION" settimane={e.settimane} stazioni={e.stazioni} totali={e.totali} perStation={e.perStation} totale={e.totale} />
-            <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP vuoto da compilare e le Anomalie. Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>
+            <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP e le Anomalie. Foglio RMPP: {!rmppMese ? "vuoto, carica il file RMPP del mese qui sopra" : `${rmppMese.righe.length} rapporti = ${eur(rieRmpp!.totale)} € (${Object.entries(rieRmpp!.perStation).map(([st, v]) => `${st} ${eur(v)}`).join(", ")})`}.{rieRmpp && rieRmpp.senzaStation.length > 0 && <b className="text-warn"> {rieRmpp.senzaStation.length} rapporti senza station ({[...new Set(rieRmpp.senzaStation.map((x) => x.targa))].join(", ")}): nel PVT non vengono sommati, correggi la colonna DS nel file e ricaricalo.</b>}{rieRmpp && rieRmpp.doppi.length > 0 && <b className="text-warn"> Rapporti presenti due volte: {rieRmpp.doppi.join(", ")}.</b>} Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>
           </section>
         </>
       )}

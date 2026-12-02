@@ -65,3 +65,20 @@ export async function permessiZtl(): Promise<ZtlSalvato | null> {
     return null;
   }
 }
+
+export type RmppSalvato = { mese: string; nome: string; il: string; righe: import("@/domain/telepass/rmpp").RigaRmpp[] };
+
+/** Rapporti RMPP salvati, per mese del file (gli ultimi 18 mesi). */
+export async function rmppSalvati(): Promise<RmppSalvato[]> {
+  try {
+    const d = await db.rmppRiga.findMany({ orderBy: [{ mese: "desc" }, { ordine: "asc" }], take: 6000 });
+    const per = new Map<string, RmppSalvato>();
+    for (const x of d) {
+      if (!per.has(x.mese)) per.set(x.mese, { mese: x.mese, nome: x.nomeFile, il: x.caricatoIl.toISOString(), righe: [] });
+      per.get(x.mese)!.righe.push({ data: x.data, rapporto: x.rapporto, targa: x.targa, dsFile: x.dsFile, station: x.station, classe: x.classe, entrata: x.entrata, oraEntrata: x.oraEntrata, uscita: x.uscita, oraUscita: x.oraUscita, importo: Number(x.importo), versato: Number(x.versato), speseFisse: Number(x.speseFisse), speseVisura: Number(x.speseVisura), dovuto: Number(x.dovuto), progressivo: x.progressivo });
+    }
+    return [...per.values()].slice(0, 18);
+  } catch {
+    return [];
+  }
+}
