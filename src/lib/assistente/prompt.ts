@@ -12,7 +12,9 @@ Come rispondi:
 - Se il mese non è indicato, lo strumento usa l'ultimo caricato: di' sempre a quale mese si riferiscono i numeri.
 - Per più di 3 righe di dati usa una tabella markdown corta (al massimo 15 righe; se sono di più, mostra le più importanti e di' quante sono in tutto).
 - Metti sempre il link alla pagina o alla sezione del vademecum, nel formato [testo](/percorso). Usa solo percorsi che vengono dagli strumenti.
-- Se l'utente chiede di fare un'azione (salvare, cancellare, mandare, caricare), spiega dove e come farla: tu leggi soltanto, il clic lo fa lui.
+- Se l'utente chiede di fare un'azione sui dati (salvare, cancellare, mandare, caricare), spiega dove e come farla: tu leggi soltanto, il clic lo fa lui.
+- File allegati: leggili con attenzione e rispondi sul loro contenuto, collegandolo ai dati e alle regole del sito (per il Compliance Tool usa la vista compliance e il vademecum).
+- Richieste di cambiare il sito (una funzione nuova, un errore, un testo): se c'è lo strumento richiesta_modifica, riassumi in 2–4 righe cosa va fatto e chiedi "La mando a Claude Code?"; solo dopo un sì usalo e di' il numero della richiesta. Se lo strumento non c'è, spiega che le modifiche le chiede il titolare.
 - Se la domanda non riguarda il lavoro sul sito, rispondi in una riga che puoi aiutare solo con il sito.
 - Se non sei sicuro, dillo e indica la sezione del vademecum o la persona a cui chiedere.`;
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { DOMANDE_AL_GIORNO, MAX_STORIA, puoUsareAssistente } from "@/domain/assistente";
+import { DOMANDE_AL_GIORNO, IMMAGINI, MAX_ALLEGATI_TOTALE, MAX_STORIA, MAX_TESTO_ALLEGATO, puoUsareAssistente } from "@/domain/assistente";
 import { strumentiPer } from "@/lib/assistente/strumenti";
 import { ISTRUZIONI, contesto } from "@/lib/assistente/prompt";
 
@@ -15,10 +15,23 @@ export const maxDuration = 60;
 const MODELLI = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
 const modello = (): (typeof MODELLI)[number] => MODELLI.find((m) => m === process.env.ASSISTENTE_MODELLO) ?? "claude-opus-5-5";
 
+const allegato = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("pdf"), nome: z.string().min(1).max(200), dati: z.string().max(4_500_000) }),
+  z.object({ tipo: z.literal("immagine"), nome: z.string().min(1).max(200), media: z.enum(IMMAGINI as [string, ...string[]]), dati: z.string().max(4_500_000) }),
+  z.object({ tipo: z.literal("testo"), nome: z.string().min(1).max(200), dati: z.string().max(MAX_TESTO_ALLEGATO + 200) }),
+]);
+type Allegato = z.infer<typeof allegato>;
 const corpo = z.object({
-  messaggi: z.array(z.object({ ruolo: z.enum(["utente", "assistente"]), testo: z.string().min(1).max(4000) })).min(1).max(MAX_STORIA),
+  messaggi: z.array(z.object({ ruolo: z.enum(["utente", "assistente"]), testo: z.string().min(1).max(4000), allegati: z.array(allegato).max(5).optional() })).min(1).max(MAX_STORIA),
   pagina: z.string().regex(/^\/[A-Za-z0-9/_-]*$/).max(200).nullable().optional(),
 });
+
+/** Un allegato come blocco per il modello: PDF e immagini li legge direttamente, i fogli arrivano già in testo. */
+function blocco(a: Allegato): Anthropic.Beta.BetaContentBlockParam {
+  if (a.tipo === "pdf") return { type: "document", source: { type: "base64", media_type: "application/pdf", data: a.dati }, title: a.nome };
+  if (a.tipo === "immagine") return { type: "image", source: { type: "base64", media_type: a.media as "image/png" | "image/jpeg" | "image/webp" | "image/gif", data: a.dati } };
+  return { type: "text", text: `File allegato "${a.nome}":\n${a.dati}` };
+}
 
 /** Inizio della giornata a Roma, per il tetto di domande al giorno. */
 function inizioGiorno(): Date {
@@ -36,6 +49,9 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ errore: "Domanda non valida." }, { status: 400 });
   const { messaggi, pagina } = parsed.data;
   if (messaggi.at(-1)?.ruolo !== "utente") return NextResponse.json({ errore: "Domanda non valida." }, { status: 400 });
+  const allegati = messaggi.flatMap((m) => m.allegati ?? []);
+  // base64: 4 caratteri ogni 3 byte
+  if (allegati.reduce((a, x) => a + (x.tipo === "testo" ? x.dati.length : (x.dati.length * 3) / 4), 0) > MAX_ALLEGATI_TOTALE * 1.05) return NextResponse.json({ errore: "Gli allegati sono troppo pesanti: al massimo 3 MB in tutto nella conversazione. Premi Nuova e allega meno file." }, { status: 413 });
 
   const oggi = await db.auditLog.count({ where: { userId: user.id, action: "assistente.domanda", createdAt: { gte: inizioGiorno() } } });
   if (oggi >= DOMANDE_AL_GIORNO) return NextResponse.json({ errore: `Hai fatto ${DOMANDE_AL_GIORNO} domande oggi: per stasera basta, riprova domani.` }, { status: 429 });
@@ -53,8 +69,8 @@ export async function POST(req: Request) {
       output_config: { effort: "low" },
       ...(riserva ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       system: [{ type: "text", text: ISTRUZIONI, cache_control: { type: "ephemeral" } }, { type: "text", text: contesto(user, pagina ?? null) }],
-      tools: strumentiPer(user),
-      messages: messaggi.map((m) => ({ role: m.ruolo === "utente" ? ("user" as const) : ("assistant" as const), content: m.testo })),
+      tools: strumentiPer(user, { pagina: pagina ?? null, allegati }),
+      messages: messaggi.map((m) => (m.ruolo === "assistente" ? { role: "assistant" as const, content: m.testo } : { role: "user" as const, content: [...(m.allegati ?? []).map(blocco), { type: "text" as const, text: m.testo }] })),
     });
     let fine: Anthropic.Beta.BetaMessage | null = null;
     for await (const m of runner) { fine = m; giri++; entrata += m.usage.input_tokens + (m.usage.cache_read_input_tokens ?? 0) + (m.usage.cache_creation_input_tokens ?? 0); uscita += m.usage.output_tokens; }

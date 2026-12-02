@@ -125,6 +125,10 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 | Dire in quale pagina si trova una cosa | Mostrare codici fiscali, PIN o PUK |
 | Fare i totali per station (li calcola il sito, non l'intelligenza artificiale) | Rispondere a domande che non riguardano il sito |
 
+**Allegati.** Con la graffetta 📎 (o trascinando il file nella finestra) alleghi PDF, foto, Excel e CSV, fino a 3 MB: l'assistente li legge e risponde sul contenuto, per esempio "questo documento va bene per il Compliance Tool?".
+
+**Richieste di modifica (solo super admin).** Se scrivi cosa vorresti cambiare nel sito, l'assistente lo riassume e ti chiede se mandarlo: con un sì la richiesta, con gli allegati, finisce in [Richieste di modifica](/richieste), dove la legge Claude Code alla sessione di sviluppo. Lì vedi anche lo stato e il link alla modifica.
+
 Se non dici il mese, usa l'ultimo caricato e te lo dice. Esempi: "ferie residue a DER2", "chi ha più straordinari a DLO4 a ottobre", "quanto abbiamo speso di Q8 a DVN1", "anomalie presenze ancora aperte", "giacche taglia L in magazzino".
 
 Può sbagliare: apri sempre il link che ti dà per controllare. Al massimo 40 domande al giorno a persona. Le domande e i dati che legge (anche nomi e saldi dei lavoratori, quando li chiedi) vanno ad Anthropic, che con il servizio a pagamento non li usa per addestrare i suoi modelli.

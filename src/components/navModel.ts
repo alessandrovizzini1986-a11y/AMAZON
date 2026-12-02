@@ -93,6 +93,7 @@ export const GRUPPI: Gruppo[] = [
     id: "gestione", label: "Gestione", icon: "settings", voci: [
       { href: "/users", label: "Utenti", icon: "users", perm: "users.manage", descr: "chi entra, ruolo, password e voci che vede" },
       { href: "/uso", label: "Uso del sito", icon: "dashboard", perm: "users.manage", descr: "quali pagine si usano davvero, e quali no" },
+      { href: "/richieste", label: "Richieste di modifica", icon: "wrench", perm: "users.manage", descr: "chieste nella chat dell'assistente, per Claude Code" },
       { href: "/audit", label: "Registro attività", icon: "audit", perm: "audit.viewFull", descr: "chi ha fatto cosa, e quando" },
       { href: "/config", label: "Configurazione", icon: "settings", perm: "config.manage", descr: "impostazioni del sito" },
       { href: "/portali", label: "Portali fornitori", icon: "settings", perm: "users.manage", descr: "indirizzi e accessi di noleggiatori, Telepass, Q8" },
@@ -133,7 +134,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/uso", "/personale-assenze", "/personale-buste"];
+export const SOLO_SUPER = ["/uso", "/personale-assenze", "/personale-buste", "/richieste"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);
