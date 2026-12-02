@@ -391,3 +391,32 @@ body {
 .tour-scheda { animation: tour-entra 0.22s ease both; }
 @keyframes tour-entra { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tour-faro, .tour-barra { transition: none; } .tour-scheda { animation: none; } }
+
+/* ── Barra di caricamento tra una pagina e l'altra (components/BarraCaricamento.tsx) ── */
+.barra-carica { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 100; pointer-events: none; }
+.barra-carica__riempi {
+  height: 100%; width: 0; border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, var(--color-brand) 0%, #3b82f6 60%, #7cc4ff 100%);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.7), 0 0 4px rgba(59, 130, 246, 0.5);
+  animation: barra-avanza 12s cubic-bezier(0.08, 0.7, 0.2, 1) forwards;
+  position: relative; overflow: hidden;
+}
+/* riflesso che scorre sulla barra mentre aspetta */
+.barra-carica__riempi::after {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: barra-riflesso 1.1s ease-in-out infinite;
+}
+.barra-carica--fine .barra-carica__riempi { animation: none; width: 100%; transition: width 0.2s ease-out; }
+.barra-carica--fine { animation: barra-svanisce 0.25s 0.2s ease-out forwards; }
+@keyframes barra-avanza { 0% { width: 0; } 8% { width: 30%; } 40% { width: 65%; } 100% { width: 92%; } }
+@keyframes barra-riflesso { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@keyframes barra-svanisce { to { opacity: 0; } }
+/* attesa lunga: la pagina vecchia si attenua, così si capisce che sta per cambiare */
+html[data-carica] main { opacity: 0.55; transition: opacity 0.3s ease; }
+main { transition: opacity 0.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .barra-carica__riempi { animation: none; width: 70%; }
+  .barra-carica__riempi::after { display: none; }
+}
+@media print { .barra-carica { display: none; } }
