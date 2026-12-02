@@ -4,11 +4,12 @@
  * Le chiavi si usano con <Aiuto k="…" /> e <Dropzone aiuto="…" />; un test controlla
  * che ogni chiave usata esista qui e che ogni voce sia completa.
  */
-export type Dove = "SITO" | "PC" | "TEMP" | "FILE";
+export type Dove = "SITO" | "PC" | "CONDIVISO" | "TEMP" | "FILE";
 
 export const DOVE: Record<Dove, { etichetta: string; spiega: string; tono: "ok" | "info" | "warn" | "neutral" }> = {
   SITO: { etichetta: "Salvato sul sito", spiega: "Resta sul sito: lo ritrovi la volta dopo, anche da un altro PC, e lo vede chi ha il permesso.", tono: "ok" },
   PC: { etichetta: "Solo su questo PC", spiega: "Resta nell'archivio di questo browser, su questo PC: lo ritrovi la volta dopo qui, ma non da un altro PC o da un altro browser. Sparisce se cancelli i dati del browser.", tono: "info" },
+  CONDIVISO: { etichetta: "Sul sito per qualche settimana", spiega: "Il file resta in questo browser e va anche sul sito: gli altri PC che usano le Presenze lo prendono da soli, senza ricaricarlo. Resta sul sito finché serve ai controlli (un file di novembre fino al 15 gennaio), poi si cancella da solo.", tono: "info" },
   TEMP: { etichetta: "Temporaneo: salva o scarica", spiega: "Resta solo finché tieni aperta la pagina. Se esci senza salvare o scaricare, la volta dopo non c'è più.", tono: "warn" },
   FILE: { etichetta: "Scarichi un file", spiega: "Il file va nella cartella Download di questo PC. Il sito non ne tiene una copia: per riaverlo, rifai il passo.", tono: "neutral" },
 };
@@ -17,7 +18,7 @@ export type VoceAiuto = { fa: string; prima: string; dove: Dove; nota?: string }
 
 export const AIUTO: Record<string, VoceAiuto> = {
   // ── Presenze
-  "presenze.archivio": { fa: "Legge i file che trascini (CSV Amazon, tracking SIC e STD, export Zucchetti) e li riconosce dal contenuto: tipo, station e mese.", prima: "Scarica i file della settimana o del mese da Amazon, SharePoint e Zucchetti.", dove: "PC", nota: "Al sito non arriva nessun file: i controlli li leggono da qui." },
+  "presenze.archivio": { fa: "Legge i file che trascini (CSV Amazon, tracking SIC e STD, export Zucchetti) e li riconosce dal contenuto: tipo, station e mese.", prima: "Scarica i file della settimana o del mese da Amazon, SharePoint e Zucchetti.", dove: "CONDIVISO", nota: "Chi apre le Presenze da un altro PC trova gli stessi file senza ricaricarli. Rimuovi toglie il file anche per gli altri." },
   "presenze.settimanale.esegui": { fa: "Confronta i tracking con quello che vede Amazon, giorno per giorno, e trova trasferte e giornate da controllare.", prima: "Carica nell'archivio i CSV Amazon della settimana e i tracking SIC e STD.", dove: "TEMP", nota: "Il risultato resta finché non premi Salva esecuzione." },
   "presenze.settimanale.excel": { fa: "Scarica l'Excel con le anomalie per station, da mandare agli Ops.", prima: "Esegui prima il controllo.", dove: "FILE" },
   "presenze.salva": { fa: "Salva il controllo: le anomalie restano e potrai segnare gli esiti quando gli Ops rispondono.", prima: "Esegui il controllo e leggi le anomalie.", dove: "SITO" },
@@ -57,8 +58,8 @@ export const AIUTO: Record<string, VoceAiuto> = {
   "costi.tariffa": { fa: "Aggiunge una tariffa trasferta con la sua data di inizio.", prima: "Controlla il valore sull'accordo o sulla circolare.", dove: "SITO", nota: "Il calcolo usa da solo la tariffa valida in ogni giorno." },
   "costi.parametro": { fa: "Aggiunge un nuovo valore di un coefficiente, valido dalla data che scegli.", prima: "Le percentuali si scrivono in decimali (2,5 % = 0,025).", dove: "SITO" },
   "costi.festivo": { fa: "Aggiunge un festivo nazionale (station TUTTE) o un patrono.", prima: "Controlla che non ci sia già nell'elenco.", dove: "SITO" },
-  "costi.tracking": { fa: "Aggiunge i tracking del mese all'archivio di questo PC, lo stesso del modulo Presenze.", prima: "Se li hai già caricati in Presenze non serve.", dove: "PC" },
-  "costi.calcola": { fa: "Calcola la stima STD (competenza del mese) e SIC (busta del 27 del mese dopo) e i controlli, leggendo i tracking da questo PC.", prima: "Guarda il semaforo: servono i 14 tracking, l'ADIT del mese prima e l'anagrafica CDL.", dove: "TEMP", nota: "Il risultato resta finché non premi Salva stima." },
+  "costi.tracking": { fa: "Aggiunge i tracking del mese all'archivio, lo stesso del modulo Presenze: arrivano anche agli altri PC.", prima: "Se li hai già caricati in Presenze (tu o un collega) non serve.", dove: "CONDIVISO" },
+  "costi.calcola": { fa: "Calcola la stima STD (competenza del mese) e SIC (busta del 27 del mese dopo) e i controlli, leggendo i tracking dell'archivio (anche quelli caricati da altri PC).", prima: "Guarda il semaforo: servono i 14 tracking, l'ADIT del mese prima e l'anagrafica CDL.", dove: "TEMP", nota: "Il risultato resta finché non premi Salva stima." },
   "costi.salva.std": { fa: "Salva la stima STD del mese: entra nell'indice e servirà alla riconciliazione con l'ADIT.", prima: "Leggi i controlli rossi.", dove: "SITO" },
   "costi.salva.sic": { fa: "Salva la stima SIC del mese (busta del 27 del mese dopo) e le ore per il ricalcolo dei coefficienti.", prima: "Controlla i lavoratori con CDL stimato.", dove: "SITO" },
   "costi.excel": { fa: "Scarica l'Excel della stima: pagina a formule, Rettifiche, Parametri e i fogli DWH.", prima: "Calcola prima i costi.", dove: "FILE" },

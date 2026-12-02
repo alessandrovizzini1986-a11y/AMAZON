@@ -11,7 +11,7 @@ type Rett = { top: number; left: number; width: number; height: number };
 type Posto = { modo: "centro" } | { modo: "alto" } | { modo: "basso" } | { modo: "libero"; top: number; left: number };
 
 const MARGINE = 8, STRETTO = 640, LARGO_SCHEDA = 400;
-const IN_BREVE: Record<Dove, string> = { SITO: "lo ritrovi sempre, anche da un altro PC", PC: "resta in questo browser: da un altro PC non c'è", TEMP: "sparisce quando chiudi la pagina", FILE: "va nella cartella Download, il sito non ne tiene copia" };
+const IN_BREVE: Record<Dove, string> = { SITO: "lo ritrovi sempre, anche da un altro PC", PC: "resta in questo browser: da un altro PC non c'è", CONDIVISO: "va anche sul sito per qualche settimana: gli altri PC lo trovano già pronto", TEMP: "sparisce quando chiudi la pagina", FILE: "va nella cartella Download, il sito non ne tiene copia" };
 const TONO: Record<string, string> = { ok: "badge-ok", info: "badge-info", warn: "badge-warn", neutral: "badge-neutral" };
 
 /** Primo elemento visibile con quel data-tour (lo stesso nome sta su menu diversi per computer, tablet e telefono). */

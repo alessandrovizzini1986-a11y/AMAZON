@@ -6,6 +6,7 @@ import { durataMin, oreMinuti, piuGiorni } from "@/domain/telematica";
 import type { Giornata, RigaGiornata } from "@/lib/telematica/giornata";
 import type { FlexRow } from "@/domain/presenze/flex";
 import { tuttiIFile } from "@/lib/presenze/archivioLocale";
+import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
 import { segnaLuogoTelematica } from "../actions";
 
 const data = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -32,12 +33,13 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
   const [amazon, setAmazon] = useState<FlexRow[] | null>(null);
   const vai = (station: string, giorno: string) => router.push(`/telematica/giornata?station=${station}&giorno=${giorno}`);
 
-  // le rotte Amazon stanno nell'archivio di questo PC (i CSV "Addetti alla consegna"): si leggono qui, non sul server
+  // le rotte Amazon stanno nell'archivio del browser (i CSV "Addetti alla consegna"), che prende dal sito quelli caricati da altri PC
   useEffect(() => {
     let vivo = true;
     setAmazon(null);
     (async () => {
       try {
+        await sincronizzaCondivisi();
         const per = new Map<string, FlexRow>();
         for (const f of (await tuttiIFile()).filter((x) => x.kind === "FLEX").sort((a, b) => a.caricatoIl.localeCompare(b.caricatoIl))) for (const r of f.flexRows ?? []) if (r.station === dati.station && r.data === dati.giorno) per.set(r.driverId, r);
         if (vivo) setAmazon([...per.values()].sort((a, b) => b.pacchi - a.pacchi));
@@ -139,8 +141,8 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
 
           <section className="card flex flex-col gap-2 p-4">
             <h2 className="text-base font-semibold">Rotte Amazon del giorno</h2>
-            {amazon === null ? <p className="text-sm text-slate-500">Leggo l&apos;archivio di questo PC…</p> : amazon.length === 0 ? (
-              <p className="text-sm text-slate-600">Nell&apos;archivio di questo PC non c&apos;è il CSV «Addetti alla consegna» di {dati.station} per questo giorno. Caricalo dalle Presenze e ricompare qui.</p>
+            {amazon === null ? <p className="text-sm text-slate-500">Leggo l&apos;archivio…</p> : amazon.length === 0 ? (
+              <p className="text-sm text-slate-600">Nell&apos;archivio non c&apos;è il CSV «Addetti alla consegna» di {dati.station} per questo giorno. Caricalo dalle Presenze e ricompare qui.</p>
             ) : (
               <>
                 <p className="text-sm text-slate-600">{rotte.length} driver con una rotta, {amazon.length - rotte.length} con pochi pacchi (rescue o affiancamento). I portali di telematica non dicono chi guidava quale furgone: l&apos;elenco serve per confrontare i numeri.</p>

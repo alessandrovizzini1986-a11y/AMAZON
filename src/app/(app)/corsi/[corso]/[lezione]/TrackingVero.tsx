@@ -7,6 +7,7 @@ import { GIORNI_DEMO, type Cella, type TrackingDemo } from "@/domain/corsi/corsi
 import { addDays, weekday } from "@/domain/presenze/grid";
 import { leggiContratto, personeDelMese, ripartoAtteso, tettoAccordo, TOLLERANZA, type Persona } from "@/domain/presenze/verifica";
 import { tuttiIFile } from "@/lib/presenze/archivioLocale";
+import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
 import { caricaDatiMese } from "@/lib/presenze/carica";
 
 type Caso = { t: TrackingDemo; station: string; pop: string; settimana: string; tot: number; ass: number; atteso: { std: number; sup: number; acc: number; str: number }; reale: { std: number; sup: number; acc: number; str: number }; giorni: number; tetto: number; pt: boolean };
@@ -44,6 +45,7 @@ export function TrackingVero() {
   const carica = async () => {
     setBusy(true); setMsg("");
     try {
+      await sincronizzaCondivisi();
       const mesi = [...new Set((await tuttiIFile()).filter((f) => f.kind === "TRACKING").flatMap((f) => f.mesi))].sort();
       if (!mesi.length) { setMsg("Nell'archivio di questo computer non c'è ancora nessun tracking."); return; }
       const mese = mesi.at(-1)!;

@@ -53,7 +53,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
       const prima = await caricaDatiMese(mesePrima(p.mese), setMsg);
       const err = [...dati.avvisi];
       const stations = STATIONS.filter((s) => dati.tracking.some((t) => t.station === s));
-      if (!stations.length) { setAvvisi([`Nell'archivio di questo PC non c'è nessun tracking di ${p.mese.slice(5)}/${p.mese.slice(0, 4)}: caricali nel passo 1.`]); return; }
+      if (!stations.length) { setAvvisi([`Nell'archivio non c'è nessun tracking di ${p.mese.slice(5)}/${p.mese.slice(0, 4)}: caricali nel passo 1.`]); return; }
       if (!dati.flex.length) err.push("Nessun CSV Amazon nell'archivio: il controllo su chi ha lavorato davvero non si può fare. Caricali nel passo 1.");
       const trovate: Richiesta[] = [], stato: StatoFile[] = [];
       for (const st of stations) {

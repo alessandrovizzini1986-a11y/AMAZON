@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
+import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
 import { riconosci } from "@/lib/presenze/riconosci";
 import { caricaDatiMese } from "@/lib/presenze/carica";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
@@ -44,7 +45,9 @@ export function MetaMeseClient(p: Props) {
     try { const s = JSON.parse(localStorage.getItem(CHIAVE) ?? "null"); if (s) setCosti({ ...base, ...s, trasfOrd: base.trasfOrd, trasfDom: base.trasfDom, trasfGls: base.trasfGls }); else setCosti(base); } catch { setCosti(base); }
   }, [base]);
 
-  const aggiorna = async () => {
+  // i tracking caricati da un altro PC arrivano dal sito; dopo un caricamento (forza) si mandano subito
+  const aggiorna = async (forza = false) => {
+    await sincronizzaCondivisi({ forza });
     const f = await elencoFile().catch(() => []);
     setArchivio(f.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, nome: x.nome })));
   };
@@ -70,7 +73,7 @@ export function MetaMeseClient(p: Props) {
         }
       } catch (e) { out.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
-    setMsg(out); await aggiorna(); setLavoro(false);
+    setMsg(out); await aggiorna(true); setLavoro(false);
   };
 
   const presenti = (tipo: string) => new Set(archivio.filter((a) => a.tipo === tipo).map((a) => a.station));

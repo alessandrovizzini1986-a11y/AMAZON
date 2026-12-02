@@ -1776,3 +1776,38 @@ model Segnalibro {
   aggiornatoIl DateTime @default(now())
   aggiornatoDa String   @default("")
 }
+
+// File Presenze condivisi tra i PC (tracking, Zucchetti, CSV Amazon), tenuti per poco tempo:
+// chi carica un file lo rende disponibile agli altri senza doverlo ricaricare. Il contenuto è
+// compresso (gzip) e diviso in parti da 3 MB al massimo (limite di Vercel sulle richieste).
+model PresenzeFileCondiviso {
+  hash         String              @id // sha256 del file originale, come nell'archivio del browser
+  nome         String
+  kind         String // TRACKING | ZUCCHETTI | FLEX
+  station      String?
+  tipo         String? // SIC | STD (solo tracking)
+  mesi         String[]
+  meta         Json // la scheda del file nel browser, senza contenuto
+  formato      String // FILE = byte del file originale | RIGHE = righe del CSV Amazon in JSON
+  size         Int // byte compressi
+  parti        Int
+  completo     Boolean             @default(false)
+  caricatoDaId String
+  caricatoDa   String
+  caricatoIl   DateTime            @default(now())
+  scadeIl      DateTime
+  eliminatoIl  DateTime? // tolto dal sito: gli altri PC lo tolgono e non lo rimandano
+  eliminatoDa  String?
+  contenuto    PresenzeFileParte[]
+
+  @@index([scadeIl])
+}
+
+model PresenzeFileParte {
+  hash String
+  n    Int
+  dati Bytes
+  file PresenzeFileCondiviso @relation(fields: [hash], references: [hash], onDelete: Cascade)
+
+  @@id([hash, n])
+}
