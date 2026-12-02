@@ -14,7 +14,57 @@ type Grano = { x: number; y: number; r: number; vx: number; vy: number; vita: nu
 type Palla = { x0: number; y0: number; x1: number; y1: number; t0: number; r: number };
 
 const COL = 4;
-const FRASI = ["Buon lavoro!", "Le fatture le hai caricate?", "Che freddo oggi…", "Ricordati il Telepass!", "Ciao! ☃", "Un caffè caldo?"];
+/** Cosa dice il pupazzo se lo tocchi: promemoria sulle pagine del sito (la pagina di accesso è pubblica: niente dati). */
+const FRASI = [
+  "Buon lavoro!",
+  "Che freddo oggi…",
+  "Un caffè caldo? ☕",
+  "Ciao! ☃",
+  "Hai guardato il Da fare di oggi?",
+  "Margine positivo? Guarda il Conto economico",
+  "Quanti furgoni per station? 🚐",
+  "Dov'è finita quella targa?",
+  "Furgoni in arrivo: date confermate?",
+  "Officina o carrozzeria? C'è l'elenco",
+  "Confronta i listini prima di noleggiare",
+  "Lista Targhe nuova? Aggiorna i mezzi",
+  "Il tracking del lunedì l'hai controllato?",
+  "Fine mese: Zucchetti e tracking tornano?",
+  "GLS: log, timbrature e presenze ok?",
+  "La stima di metà mese è il terzo lunedì",
+  "Hai salvato la stima di fine mese?",
+  "Costi GLS nel conto economico? ✓",
+  "Assenze e infortuni: dato un'occhio?",
+  "Le buste del mese sono arrivate?",
+  "Straordinari a forfait: nessuno pagato?",
+  "Le fatture Amazon le hai caricate?",
+  "Fatturato per DS: chi è salito?",
+  "Rimborsi di pedaggi e parcheggi ok?",
+  "Forecast nuovo caricato? 📈",
+  "Compliance: cosa manca da caricare?",
+  "Ricordati il Telepass del mese!",
+  "Export Q8 elaborato? ⛽",
+  "Fuel card nuove nel censimento?",
+  "Area C: targhe restituite ancora attive?",
+  "RMPP del mese caricati?",
+  "Permessi ZTL nuovi da segnare?",
+  "Telefoni e SIM dei cessati ritirati?",
+  "Una spedizione GLS? C'è il bollettino",
+  "Divise: quante felpe M sono rimaste?",
+  "Il form DPI del mese l'hanno fatto tutti?",
+  "I segnalibri ti aprono i portali al volo",
+  "Un dubbio? C'è il Vademecum 📖",
+  "Una sigla strana? Prova il Glossario",
+  "Hai finito il corso? Bravo! 🎓",
+  "Rifai il tour quando vuoi",
+  "Chi ha fatto cosa? Registro attività",
+  "Quali pagine si usano davvero?",
+  "Il 7 gennaio volo via, ricordatelo ❄",
+  "Hai visto l'albero dall'8 dicembre? 🎄",
+];
+/** Frasi in ordine sparso, senza ripetere finché non le ha dette tutte. */
+let sacchetto: string[] = [];
+const prossimaFrase = () => { if (!sacchetto.length) sacchetto = [...FRASI].sort(() => Math.random() - 0.5); return sacchetto.pop()!; };
 
 export function avviaNeve(o: { fase: Fase; vivo: boolean; salva: (s: { vivo: boolean; volato: boolean }) => void }): () => void {
   const ridotto = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -143,7 +193,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; salva: (s: { vivo: boo
     if (riq.ok && x > riq.l && x < riq.r && Math.abs(y - (riq.t - 6)) < 18) scava(suRiq, riq.l, x, riq.t - 4, 26, 8);
     // pupazzo vivo: se lo tocchi salta e parla
     const pt = parti();
-    if (pz.vivo && pt.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + 6)) { pz.salto = 14; parla(FRASI[Math.floor(Math.random() * FRASI.length)], 2500); return; }
+    if (pz.vivo && pt.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + 6)) { pz.salto = 14; parla(prossimaFrase(), 3000); return; }
     // costruzione: ogni tocco sullo sfondo lancia una palla di neve verso il pupazzo
     if (o.fase === "nevica" && !pz.vivo && !interattivo(e.target) && pz.tappe + palle.length < 5) {
       const i = Math.min(2, pz.tappe + palle.length);
