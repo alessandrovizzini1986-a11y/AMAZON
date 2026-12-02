@@ -10,6 +10,8 @@
 import type { Fase } from "./fase";
 import { festaDi } from "./feste";
 
+import { FRASI_ATTERRA, FRASI_CAPPELLO, FRASI_GRAZIE, FRASI_HMPF, FRASI_NOIA, FRASI_PASSI, FRASI_SCOCCIATO, FRASI_VOLO, aCaso, limita, pallaGiocoliere, posizioneLibera } from "./gioco";
+
 type Fiocco = { x: number; y: number; r: number; vx: number; vy: number; f: number; vicino: boolean };
 type Grano = { x: number; y: number; r: number; vx: number; vy: number; vita: number; risucchio: boolean };
 type Palla = { x0: number; y0: number; x1: number; y1: number; t0: number; r: number };
@@ -110,7 +112,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
 
   let W = 0, H = 0, dpr = 1;
   let terra = new Float32Array(1);
-  let riq = { l: 0, t: 0, r: 0, ok: false };
+  let riq = { l: 0, t: 0, r: 0, b: 0, ok: false };
   let suRiq = new Float32Array(1);
   const maxTerra = () => Math.max(26, Math.min(64, H * 0.07));
   const MAX_RIQ = 15;
@@ -129,7 +131,16 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   };
 
   // ── pupazzo
-  const pz = { x: 0, s: 1, tappe: o.vivo ? 5 : 0, pop: [0, 0, 0, 0, 0] as number[], vivo: o.vivo, battito: 0, salto: 0, fumetto: "", fumettoFino: 0, voloT0: 0, voloY: 0, finito: false };
+  const pz = { x: 0, s: 1, tappe: o.vivo ? 5 : 0, pop: [0, 0, 0, 0, 0] as number[], vivo: o.vivo, battito: 0, salto: 0, fumetto: "", fumettoFino: 0, voloT0: 0, voloY: 0, finito: false,
+    alza: 0, vAlza: 0, incl: 0, scocciatoFino: 0 };
+  // il cappello: in testa, in volo, a terra, o che torna in testa con un salto
+  const cap = { stato: "testa" as "testa" | "cade" | "terra" | "torna", x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, t0: 0, x0: 0, y0: 0, r0: 0, aTerraDa: 0, chiesto: false, cadra: false, solo: false };
+  // trascinamento (tieni premuto e sposta), passeggiata a saltelli, giochi da fermo
+  const tr = { premuto: false, attivo: false, id: -1, t0: 0, x0: 0, y0: 0, dx: 0, dy: 0, vx: 0, px: 0 };
+  let verso: { a: number; t0: number } | null = null;
+  let gioco: { tipo: "giocoliere" | "passi"; t0: number; fino: number; da: number; ritorno: boolean } | null = null;
+  let fermoDa = performance.now(), turnoGioco = 0;
+  const CHIAVE_POSTO = "fleet:pupazzo-posto";
   const tempoOra = () => performance.now();
 
   function misura() {
@@ -144,13 +155,21 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     leggiRiquadro(true);
     pz.s = W >= 700 ? 1 : 0.72;
     pz.x = W >= 700 ? Math.max(80, (riq.ok ? riq.l : W / 2) - 150) : W - 50;
+    // il posto dove l'hai lasciato l'ultima volta (in proporzione alla larghezza), mai dietro il riquadro
+    try { const f = Number(localStorage.getItem(CHIAVE_POSTO)); if (f > 0 && f < 1) pz.x = libera(f * W); } catch { /* niente */ }
   }
+  /** Dietro il riquadro il pupazzo non si vede: conta solo se il riquadro arriva all'altezza del pupazzo. */
+  function libera(x: number) {
+    const alto = H - 125 * pz.s;
+    return posizioneLibera(x, W, riq.ok && riq.b > alto ? riq : null, 40 * pz.s + 10, 30);
+  }
+  const salvaPosto = () => { try { localStorage.setItem(CHIAVE_POSTO, (pz.x / W).toFixed(3)); } catch { /* niente */ } };
   function leggiRiquadro(nuovaMappa = false) {
     const el = document.querySelector("[data-neve]");
     if (!el) { riq.ok = false; return; }
     const b = el.getBoundingClientRect();
     const cambiato = Math.abs(b.width - (riq.r - riq.l)) > 1;
-    riq = { l: b.left, t: b.top, r: b.right, ok: b.width > 0 };
+    riq = { l: b.left, t: b.top, r: b.right, b: b.bottom, ok: b.width > 0 };
     if (nuovaMappa || cambiato) { const v = suRiq; suRiq = new Float32Array(Math.ceil(b.width / COL) + 1); suRiq.set(v.subarray(0, Math.min(v.length, suRiq.length))); }
   }
   misura();
@@ -193,7 +212,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   const interattivo = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("[data-neve], form, a, button, input, label, select, textarea");
   // centro di ogni palla del pupazzo, in base alla tappa (1 base, 2 corpo, 3 testa)
   const parti = () => {
-    const s = pz.s, base = H - Math.min(hTerra(pz.x), 22) + 4 + pz.voloY - pz.salto;
+    const s = pz.s, base = H - Math.min(hTerra(pz.x), 22) + 4 + pz.voloY - pz.salto - pz.alza;
     const r0 = 30 * s, r1 = 22 * s, r2 = 16 * s;
     const y0 = base - r0 * 0.9, y1 = y0 - r0 - r1 * 0.75, y2 = y1 - r1 - r2 * 0.75;
     return [{ x: pz.x, y: y0, r: r0 }, { x: pz.x, y: y1, r: r1 }, { x: pz.x, y: y2, r: r2 }];
@@ -211,14 +230,18 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
 
   const giu = (e: PointerEvent) => {
     muovi(e);
+    if (e.target === presa) return; // il pupazzo lo gestisce la sua presa (tocco breve o trascinamento)
+    fermoDa = tempoOra();
     const x = e.clientX, y = e.clientY;
+    // il cappello a terra: un tocco e torna in testa
+    if (cap.stato === "terra" && Math.hypot(x - cap.x, y - (cap.y - 8 * pz.s)) < 30) { cappelloInTesta(false); return; }
     // la neve vicina schizza via
     for (const f of fiocchi) { const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy); if (d < 150 && d > 0) { const k = (1 - d / 150) * 6; f.vx += (dx / d) * k; f.y += (dy / d) * k * 0.6; } }
     if (y > H - hTerra(x) - 30) scava(terra, 0, x, H - hTerra(x), 28, 10);
     if (riq.ok && x > riq.l && x < riq.r && Math.abs(y - (riq.t - 6)) < 18) scava(suRiq, riq.l, x, riq.t - 4, 26, 8);
     // pupazzo vivo: se lo tocchi salta e parla
     const pt = parti();
-    if (pz.vivo && pt.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + 6)) { pz.salto = 14; parla(prossimaFrase(), 3000); return; }
+    if (pz.vivo && pt.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + 6)) { tocca(); return; }
     // costruzione: ogni tocco sullo sfondo lancia una palla di neve verso il pupazzo
     if (o.fase === "nevica" && !pz.vivo && !interattivo(e.target) && pz.tappe + palle.length < 5) {
       const i = Math.min(2, pz.tappe + palle.length);
@@ -227,6 +250,129 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       scriviSuggerimento();
     }
   };
+
+  // ── presa invisibile sopra il pupazzo: col dito il trascinamento non fa scorrere la pagina
+  const presa = document.createElement("div");
+  presa.setAttribute("aria-hidden", "true");
+  Object.assign(presa.style, { position: "fixed", left: "0", top: "0", width: "0", height: "0", zIndex: "6", touchAction: "none", userSelect: "none", webkitUserSelect: "none", cursor: "grab", display: "none" });
+  presa.style.setProperty("-webkit-touch-callout", "none");
+  document.body.appendChild(presa);
+  let presaStile = "";
+  function aggiornaPresa() {
+    const su = pz.vivo && !pz.voloT0;
+    let st = "none";
+    if (su) { const [b, , te] = parti(); const l = Math.round(pz.x - b.r * 1.3), tp = Math.round(te.y - te.r - 22 * pz.s); st = `${l},${tp},${Math.round(b.r * 2.6)},${Math.round(b.y + b.r - tp)}`; }
+    if (st === presaStile) return;
+    presaStile = st;
+    if (st === "none") { presa.style.display = "none"; return; }
+    const [l, tp, w, h] = st.split(",");
+    Object.assign(presa.style, { display: "block", left: `${l}px`, top: `${tp}px`, width: `${w}px`, height: `${h}px` });
+  }
+  const baseTerra = () => H - Math.min(hTerra(pz.x), 22) + 4;
+  function tocca() {
+    if (tempoOra() < pz.scocciatoFino) { pz.salto = 6; parla(aCaso(FRASI_HMPF), 2200); return; }
+    gioco = null; pz.salto = 14; parla(prossimaFrase(), 3000);
+  }
+  const prendi = (e: PointerEvent) => {
+    if (!pz.vivo || pz.voloT0) return;
+    e.preventDefault();
+    try { presa.setPointerCapture(e.pointerId); } catch { /* niente */ }
+    fermoDa = tempoOra(); gioco = null; verso = null;
+    Object.assign(tr, { premuto: true, attivo: false, id: e.pointerId, t0: tempoOra(), x0: e.clientX, y0: e.clientY, dx: pz.x - e.clientX, dy: e.clientY - (baseTerra() - pz.alza), vx: 0, px: e.clientX });
+  };
+  const trascina = (e: PointerEvent) => {
+    if (!tr.premuto || e.pointerId !== tr.id) return;
+    muovi(e);
+    if (!tr.attivo && Math.hypot(e.clientX - tr.x0, e.clientY - tr.y0) > 6) {
+      tr.attivo = true; presa.style.cursor = "grabbing";
+      cv.style.zIndex = "11"; // mentre lo porti in giro passa davanti al riquadro del login, non dietro
+      cap.cadra = cap.stato === "testa" && Math.random() < 0.5; // a volte il cappello cade, a volte no
+      parla(aCaso(FRASI_VOLO), 1800);
+    }
+    if (!tr.attivo) return;
+    tr.vx = tr.vx * 0.6 + (e.clientX - tr.px) * 0.4; tr.px = e.clientX;
+    pz.x = limita(e.clientX + tr.dx, 24, W - 24);
+    pz.alza = limita(H - Math.min(hTerra(pz.x), 22) + 4 + tr.dy - e.clientY, 0, H * 0.75);
+    pz.vAlza = 0;
+  };
+  const lascia = (e: PointerEvent) => {
+    if (!tr.premuto || e.pointerId !== tr.id) return;
+    tr.premuto = false; presa.style.cursor = "grab"; fermoDa = tempoOra();
+    if (!tr.attivo) { tocca(); return; }
+    tr.attivo = false;
+    if (pz.alza < 1) atterra();
+  };
+  function atterra() {
+    pz.alza = 0; pz.vAlza = 0; cv.style.zIndex = "5";
+    spruzzo(pz.x, H - hTerra(pz.x), 14, 3);
+    const x = libera(pz.x);
+    if (Math.abs(x - pz.x) > 2) verso = { a: x, t0: tempoOra() };
+    else salvaPosto();
+    if (cap.stato === "testa") parla(aCaso(FRASI_ATTERRA), 2200);
+  }
+  function lanciaCappello() {
+    const te = parti()[2];
+    Object.assign(cap, { stato: "cade", x: te.x, y: te.y - te.r * 0.82, vx: tr.vx * 0.7 + (Math.random() - 0.5) * 3, vy: -3 - Math.random() * 2, rot: pz.incl, vr: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.1), chiesto: false, cadra: false });
+  }
+  /** Il cappello torna in testa con un salto: grazie se l'hai ridato tu, scocciato se è andato a prenderselo. */
+  function cappelloInTesta(daSolo: boolean) {
+    Object.assign(cap, { stato: "torna", t0: tempoOra(), x0: cap.x, y0: cap.y, r0: cap.rot, solo: daSolo });
+    verso = null; gioco = null; fermoDa = tempoOra();
+    if (daSolo) { pz.scocciatoFino = tempoOra() + 7000; pz.salto = 10; parla(aCaso(FRASI_SCOCCIATO), 3500); }
+    else parla(aCaso(FRASI_GRAZIE), 3000);
+  }
+  /** Ogni fotogramma: trascinamento, caduta, cappello, passeggiate e giochi da fermo. */
+  function muoviPupazzo(t: number, dt: number) {
+    if (!pz.vivo || pz.voloT0) return;
+    // dondola secondo la velocità mentre lo porti in giro
+    const verso2 = tr.attivo && !ridotto ? limita(-tr.vx * 0.05, -0.55, 0.55) : 0;
+    pz.incl += (verso2 - pz.incl) * 0.18 * dt;
+    if (tr.attivo) {
+      tr.vx *= 0.92;
+      if (cap.cadra && cap.stato === "testa" && (Math.abs(tr.vx) > 6 || t - tr.t0 > 900)) lanciaCappello();
+    } else if (pz.alza > 0) {
+      pz.vAlza += 0.7 * dt; pz.alza -= pz.vAlza * dt;
+      if (pz.alza <= 0) atterra();
+    }
+    // cappello in volo, a terra, che torna
+    if (cap.stato === "cade") {
+      cap.vy += 0.35 * dt; cap.x += cap.vx * dt; cap.y += cap.vy * dt; cap.rot += cap.vr * dt;
+      if (cap.x < 14 || cap.x > W - 14) { cap.x = limita(cap.x, 14, W - 14); cap.vx *= -0.5; }
+      const suolo = H - hTerra(cap.x) - 3 * pz.s; // la tesa appoggiata sulla neve
+      if (cap.vy > 0 && cap.y >= suolo) { cap.y = suolo; cap.stato = "terra"; cap.rot = (Math.random() - 0.5) * 0.6; cap.aTerraDa = t; spruzzo(cap.x, suolo - 2, 8, 2); }
+    } else if (cap.stato === "terra") {
+      cap.y = H - hTerra(cap.x) - 3 * pz.s;
+      if (!cap.chiesto && !tr.premuto && pz.alza === 0) { cap.chiesto = true; cap.aTerraDa = t; parla(`${aCaso(FRASI_CAPPELLO)} ${tocco ? "Toccalo" : "Cliccalo"} 🎩`, 5500); }
+      // nessuno lo aiuta: va a prenderselo da solo
+      if (cap.chiesto && !tr.premuto && !verso && t - cap.aTerraDa > 8000) verso = { a: limita(cap.x, 24, W - 24), t0: t };
+    } else if (cap.stato === "torna") {
+      const u = Math.min(1, (t - cap.t0) / 450);
+      if (u >= 1) { cap.stato = "testa"; if (!cap.solo) pz.salto = 10; }
+    }
+    // a saltelli verso una meta (lontano dal riquadro, dal cappello, o due passi da fermo)
+    if (verso && !tr.premuto && pz.alza === 0) {
+      const d = verso.a - pz.x, passo1 = Math.min(Math.abs(d), (ridotto ? 3 : 1.8) * dt);
+      pz.x += Math.sign(d) * passo1;
+      pz.salto = ridotto ? 0 : Math.abs(Math.sin((t - verso.t0) / 140)) * 9 * pz.s;
+      if (Math.abs(d) < 1) {
+        verso = null; pz.salto = 0; salvaPosto();
+        if (cap.stato === "terra" && Math.abs(pz.x - cap.x) < 30) cappelloInTesta(true);
+        else if (gioco?.tipo === "passi") { if (!gioco.ritorno) { gioco.ritorno = true; verso = { a: libera(gioco.da), t0: t }; } else { gioco = null; fermoDa = t; } }
+      }
+    }
+    // da fermo troppo a lungo: fa qualcosa da solo, a turno
+    if (!ridotto && !gioco && !verso && !tr.premuto && cap.stato === "testa" && pz.alza === 0 && t - fermoDa > 25000) {
+      turnoGioco++;
+      if (turnoGioco % 2) { gioco = { tipo: "giocoliere", t0: t, fino: t + 7000, da: pz.x, ritorno: false }; parla(aCaso(FRASI_NOIA), 2600); }
+      else {
+        const dir = pz.x > W / 2 ? -1 : 1, meta = libera(pz.x + dir * (70 + Math.random() * 60) * pz.s);
+        if (Math.abs(meta - pz.x) > 20) { gioco = { tipo: "passi", t0: t, fino: t + 20000, da: pz.x, ritorno: false }; verso = { a: meta, t0: t }; parla(aCaso(FRASI_PASSI), 2200); }
+        else fermoDa = t;
+      }
+    }
+    if (gioco && t > gioco.fino) { if (gioco.tipo === "giocoliere") parla("Ta-dà! ☃", 1800); gioco = null; fermoDa = t; }
+    aggiornaPresa();
+  }
 
   // ── un fotogramma
   let ultimo = tempoOra(), raf = 0, contaRiq = 0;
@@ -307,8 +453,9 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       }
     }
 
+    muoviPupazzo(t, dt);
     disegnaPupazzo(t);
-    if (pz.fumetto && t < pz.fumettoFino) fumetto(t);
+    fumetto(t);
 
     // fase "vola": prima saluta, poi sale portando via la neve
     if (o.fase === "vola" && !pz.voloT0 && t > partenza) {
@@ -324,7 +471,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       if (s > 1.2) cv.style.opacity = String(Math.max(0, 1 - (s - 4.5) / 1.5));
       if (s > 6 || (parti()[2].y < -80 && !grani.length && !fiocchi.some((f) => f.y > -50 && f.y < H))) { pz.finito = true; o.salva({ vivo: true, volato: true }); ferma(); return; }
     }
-    if (pz.salto > 0) pz.salto = Math.max(0, pz.salto - 1.2 * dt);
+    if (pz.salto > 0 && !verso) pz.salto = Math.max(0, pz.salto - 1.2 * dt);
     raf = requestAnimationFrame(passo);
   }
 
@@ -355,15 +502,25 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   function disegnaPupazzo(t: number) {
     if (!pz.tappe) return;
     const pt = parti(), s = pz.s;
+    const piede = pt[0].y + pt[0].r;
+    if (pz.incl) { g.save(); g.translate(pz.x, piede); g.rotate(pz.incl); g.translate(-pz.x, -piede); }
     const scala = (i: number) => { const u = Math.min(1, (t - pz.pop[i]) / 320); return pz.pop[i] ? 0.4 + 0.7 * u - 0.1 * Math.max(0, u - 0.7) / 0.3 : 1; };
     for (let i = 0; i < Math.min(3, pz.tappe); i++) palla(pt[i].x, pt[i].y, pt[i].r * scala(i));
     const [, corpo, testa] = pt;
     if (pz.tappe >= 4) {
       // occhi che guardano il puntatore, sbattono ogni tanto
-      const gx = p.x > -900 ? Math.max(-1.6, Math.min(1.6, (p.x - testa.x) / 120)) : 0, gy = p.y > -900 ? Math.max(-1.2, Math.min(1.2, (p.y - testa.y) / 160)) : 0;
+      // guarda il cappello caduto, altrimenti il puntatore
+      const mx = cap.stato === "terra" || cap.stato === "cade" ? cap.x : p.x, my = cap.stato === "terra" || cap.stato === "cade" ? cap.y : p.y;
+      const gx = mx > -900 ? Math.max(-1.6, Math.min(1.6, (mx - testa.x) / 120)) : 0, gy = my > -900 ? Math.max(-1.2, Math.min(1.2, (my - testa.y) / 160)) : 0;
       const chiusi = pz.vivo && (t % 4200) < 140;
       g.fillStyle = "#1f2937";
       for (const dx of [-5.5, 5.5]) { if (chiusi) g.fillRect(testa.x + dx * s - 2 * s, testa.y - 3 * s, 4 * s, 1.2 * s); else { g.beginPath(); g.arc(testa.x + dx * s + gx * s, testa.y - 3 * s + gy * s, 1.9 * s, 0, 6.283); g.fill(); } }
+      if (t < pz.scocciatoFino) {
+        // sopracciglia aggrottate: è un po' scocciato
+        g.strokeStyle = "#1f2937"; g.lineWidth = 1.4 * s; g.lineCap = "round"; g.beginPath();
+        g.moveTo(testa.x - 8.5 * s, testa.y - 8.5 * s); g.lineTo(testa.x - 3 * s, testa.y - 6.3 * s);
+        g.moveTo(testa.x + 3 * s, testa.y - 6.3 * s); g.lineTo(testa.x + 8.5 * s, testa.y - 8.5 * s); g.stroke();
+      }
       for (let k = 0; k < 5; k++) { const a = Math.PI * (0.25 + k * 0.125); g.beginPath(); g.arc(testa.x + Math.cos(a) * 7.5 * s, testa.y + 2 * s + Math.sin(a) * 5 * s, 1 * s, 0, 6.283); g.fill(); }
       for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(corpo.x, corpo.y - 8 * s + k * 8 * s, 1.8 * s, 0, 6.283); g.fill(); }
       // naso a carota
@@ -372,33 +529,67 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (pz.tappe >= 5) {
       // braccia di rametto: la destra saluta quando è vivo
       g.strokeStyle = "#6b4423"; g.lineWidth = 2.2 * s; g.lineCap = "round";
-      const saluto = pz.vivo ? Math.sin(t / 180) * 0.45 : 0;
+      const giocoliere = gioco?.tipo === "giocoliere";
+      const saluto = giocoliere ? 0 : tr.attivo ? 0.9 + Math.sin(t / 90) * 0.3 : pz.vivo ? Math.sin(t / 180) * 0.45 : 0;
       const braccio = (lato: number, ang: number) => {
         const x0 = corpo.x + lato * corpo.r * 0.85, y0 = corpo.y - 4 * s, L = 26 * s;
         const x1 = x0 + Math.cos(ang) * L * lato, y1 = y0 - Math.sin(ang) * L;
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
         g.moveTo(x0 + (x1 - x0) * 0.65, y0 + (y1 - y0) * 0.65); g.lineTo(x0 + (x1 - x0) * 0.65 + lato * 6 * s, y0 + (y1 - y0) * 0.65 - 7 * s); g.stroke();
       };
-      braccio(-1, 0.35); braccio(1, 0.55 + saluto);
+      if (giocoliere) {
+        // giocoliere: braccia su che si alternano, tre palle di neve in cascata
+        braccio(-1, 0.95 + Math.sin(t / 140) * 0.18); braccio(1, 0.95 - Math.sin(t / 140) * 0.18);
+        const mani = corpo.r * 0.85 + Math.cos(0.95) * 26 * s, yMani = corpo.y - 4 * s - Math.sin(0.95) * 26 * s;
+        for (let i = 0; i < 3; i++) { const b = pallaGiocoliere(t - gioco!.t0, i); palla(corpo.x + b.dx * mani, yMani - b.su * 62 * s, 5 * s); }
+      } else { braccio(-1, tr.attivo ? 0.9 - Math.sin(t / 90) * 0.3 : 0.35); braccio(1, 0.55 + saluto); }
       // sciarpa rossa
       g.fillStyle = "#c0392b"; g.beginPath(); g.ellipse(testa.x, testa.y + testa.r * 0.92, testa.r * 0.95, 3.4 * s, 0, 0, 6.283); g.fill();
       g.fillRect(testa.x + 4 * s, testa.y + testa.r * 0.92, 5 * s, 15 * s);
-      // cappello
-      g.fillStyle = "#1f2937"; g.fillRect(testa.x - 13 * s, testa.y - testa.r * 0.82, 26 * s, 3.5 * s); g.fillRect(testa.x - 8.5 * s, testa.y - testa.r * 0.82 - 15 * s, 17 * s, 15 * s);
-      g.fillStyle = "#c0392b"; g.fillRect(testa.x - 8.5 * s, testa.y - testa.r * 0.82 - 4.5 * s, 17 * s, 3 * s);
+      if (cap.stato === "testa") cappello(testa.x, testa.y - testa.r * 0.82, 0);
+    }
+    if (pz.incl) g.restore();
+    // cappello fuori dalla testa: in volo, a terra, o che torna con un salto
+    if (pz.tappe >= 5 && cap.stato !== "testa") {
+      if (cap.stato === "torna") {
+        const u = Math.min(1, (t - cap.t0) / 450), e = u * (2 - u), x1 = testa.x, y1 = testa.y - testa.r * 0.82;
+        cappello(cap.x0 + (x1 - cap.x0) * e, cap.y0 + (y1 - cap.y0) * e - Math.sin(u * Math.PI) * 70 * s, cap.r0 * (1 - u) + Math.sin(u * Math.PI) * 6.283 * (cap.solo ? 0 : 1));
+      } else cappello(cap.x, cap.y, cap.rot);
     }
   }
+  /** Cappello a cilindro con la tesa in (x, y). */
+  function cappello(x: number, y: number, rot: number) {
+    const s = pz.s;
+    if (rot) { g.save(); g.translate(x, y); g.rotate(rot); g.translate(-x, -y); }
+    g.fillStyle = "#1f2937"; g.fillRect(x - 13 * s, y, 26 * s, 3.5 * s); g.fillRect(x - 8.5 * s, y - 15 * s, 17 * s, 15 * s);
+    g.fillStyle = "#c0392b"; g.fillRect(x - 8.5 * s, y - 4.5 * s, 17 * s, 3 * s);
+    if (rot) g.restore();
+  }
+  /** Fumetto in HTML sopra tutto: sul telefono il pupazzo sta sotto il riquadro e un fumetto nel canvas finirebbe dietro. */
+  const fum = document.createElement("div");
+  fum.setAttribute("aria-live", "polite");
+  Object.assign(fum.style, {
+    position: "fixed", left: "0", top: "0", zIndex: "12", pointerEvents: "none", background: "#fff", color: "#123e73",
+    font: "600 13px/1.35 'IBM Plex Sans', system-ui, sans-serif", padding: "6px 11px", borderRadius: "12px",
+    boxShadow: "0 2px 8px rgba(0,0,0,.25)", opacity: "0", display: "none", width: "max-content",
+  });
+  const coda = document.createElement("div");
+  Object.assign(coda.style, { position: "fixed", zIndex: "12", pointerEvents: "none", width: "10px", height: "10px", background: "#fff", transform: "rotate(45deg)", display: "none" });
+  document.body.append(fum, coda);
+  let testoFum = "", larghFum = 0, altFum = 0, statoFum = "";
   function fumetto(t: number) {
+    const visibile = !!pz.fumetto && t < pz.fumettoFino && !pz.finito;
+    if (!visibile) { if (statoFum !== "no") { fum.style.display = coda.style.display = "none"; statoFum = "no"; } return; }
+    if (testoFum !== pz.fumetto) { testoFum = pz.fumetto; fum.textContent = testoFum; fum.style.maxWidth = `${Math.min(W - 16, 300)}px`; fum.style.display = "block"; larghFum = fum.offsetWidth; altFum = fum.offsetHeight; }
     const testa = parti()[2];
-    g.font = "600 13px 'IBM Plex Sans', system-ui, sans-serif";
-    const w = Math.min(W - 16, g.measureText(pz.fumetto).width + 22), h = 30;
-    let x = testa.x - w / 2; x = Math.max(8, Math.min(W - w - 8, x));
-    const y = testa.y - testa.r - 30 * pz.s - h - 6;
-    const a = Math.min(1, (pz.fumettoFino - t) / 400);
-    g.globalAlpha = a; g.fillStyle = "#ffffff"; g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 8;
-    g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill();
-    g.beginPath(); g.moveTo(testa.x - 6, y + h - 1); g.lineTo(testa.x + 4, y + h + 8); g.lineTo(testa.x + 8, y + h - 1); g.fill();
-    g.shadowBlur = 0; g.fillStyle = "#123e73"; g.textBaseline = "middle"; g.fillText(pz.fumetto, x + 11, y + h / 2, w - 20); g.globalAlpha = 1;
+    const x = Math.round(Math.max(8, Math.min(W - larghFum - 8, testa.x - larghFum / 2)));
+    const y = Math.round(testa.y - testa.r - 30 * pz.s - altFum - 6);
+    const a = Math.min(1, (pz.fumettoFino - t) / 400).toFixed(2);
+    const st = `${x},${y},${a},${Math.round(testa.x)}`;
+    if (st === statoFum) return;
+    statoFum = st;
+    Object.assign(fum.style, { display: "block", transform: `translate(${x}px, ${y}px)`, opacity: a });
+    Object.assign(coda.style, { display: "block", left: `${Math.round(testa.x) - 5}px`, top: `${y + altFum - 5}px`, opacity: a });
   }
 
   // saluti all'arrivo
@@ -413,6 +604,12 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   const ridimensiona = () => misura();
   window.addEventListener("pointermove", muovi, { passive: true });
   window.addEventListener("pointerdown", giu, { passive: true });
+  const noMenu = (e: Event) => e.preventDefault();
+  presa.addEventListener("pointerdown", prendi, { passive: false });
+  presa.addEventListener("pointermove", trascina, { passive: true });
+  presa.addEventListener("pointerup", lascia);
+  presa.addEventListener("pointercancel", lascia);
+  presa.addEventListener("contextmenu", noMenu);
   window.addEventListener("pointerleave", via);
   document.addEventListener("pointerleave", via);
   window.addEventListener("resize", ridimensiona);
@@ -423,7 +620,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     cancelAnimationFrame(raf); clearTimeout(timerSugg);
     window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerdown", giu); window.removeEventListener("pointerleave", via);
     document.removeEventListener("pointerleave", via); window.removeEventListener("resize", ridimensiona); document.removeEventListener("visibilitychange", visibile);
-    cv.remove(); suggerimento.remove();
+    cv.remove(); suggerimento.remove(); presa.remove(); fum.remove(); coda.remove();
   }
   return ferma;
 }
