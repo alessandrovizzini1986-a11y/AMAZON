@@ -8,6 +8,7 @@ const TABS = [
   { href: "/presenze/verifica", label: "2. Verifica tracking" },
   { href: "/presenze/settimanale", label: "Solo Amazon (dettaglio)" },
   { href: "/presenze/fine-mese", label: "3. Fine mese" },
+  { href: "/presenze/gls", label: "GLS" },
 ];
 
 export function PresenzeTabs({ config }: { config: boolean }) {

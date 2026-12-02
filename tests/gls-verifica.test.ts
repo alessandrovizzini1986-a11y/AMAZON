@@ -1,0 +1,117 @@
+import { describe, it, expect } from "vitest";
+import type { Cell, SheetGrid } from "@/domain/presenze/grid";
+import { csvVerificaGls, isGiornalieroGls, isTimbrature, isZucchetti, leggiGiornalieroGls, leggiTimbrature, leggiZucchetti, minutiDi, oreTimbrate, riepilogoVerificaGls, senzaDoppie, verificaGls, type Timbratura } from "@/domain/gls/verifica";
+
+const grid = (name: string, rows: Cell[][]): SheetGrid => ({ name, rows, formulas: new Set(), notes: new Map() });
+const D = (g: number) => new Date(Date.UTC(2026, 10, g));
+const ora = (h: number, m = 0) => new Date(Date.UTC(1899, 11, 30, h, m));
+// persone inventate: A tempo pieno, B part-time (mar-gio), C somministrato, D non nello Zucchetti
+const CF = { A: "AAAAAA80A01A000A", B: "BBBBBB80A01B000B", C: "CCCCCC80A01C000C", D: "DDDDDD80A01D000D", Z: "ZZZZZZ80A01Z000Z" };
+const TESTA = ["SIC/STD", "MAN.", "PT/FT", "Ore Giorno", "Giorno", "Data", "Codice fiscale", "NOME E COGNOME", "Progetto", "ENTRATA 1", "USCITA 1", "ENTRATA 1", "USCITA 1", "Ore lavorate", "ORE DECIMALE", "Ore riposo", "Giorni consecutivi di lavoro", "CHECK RIPOSO", "Giornata intera straordinaria", "Ore Ferie", "Ore Ex Fest.", "ROL", "Ore 104", "Permesso sindacale", "Ore MALATTIA", "PNR", "Permesso Visita medica", "Donazione Sangue", "..", "Ore Ferie+Rol+Exf", "Ore Extra", "Ore Ordinarie", "Ore tot.", "Ore in Notturna", "x", "Controllo", "Tipo Giorno quota Diurna", "y", "z", "w", "STATUS"];
+type R = { cf: string; tipo?: string; pct?: number; g: number; ore?: number; pieno?: boolean; ferie?: number; malattia?: number; altri?: number; extra?: number; riposo?: string; festivo?: boolean };
+const riga = (x: R): Cell[] => {
+  const r: Cell[] = TESTA.map(() => null);
+  const set = (n: string, v: Cell, quale = 0) => { let k = -1; for (let i = 0, q = 0; i < TESTA.length; i++) if (TESTA[i] === n && q++ === quale) { k = i; break; } r[k] = v; };
+  set("SIC/STD", x.tipo ?? "SIC"); set("MAN.", "Autista"); set("PT/FT", x.pct ?? 1); set("Ore Giorno", 7.8); set("Data", D(x.g)); set("Codice fiscale", x.cf); set("NOME E COGNOME", `Persona ${x.cf[0]}`);
+  if (x.ore) { set("ENTRATA 1", ora(8)); set("USCITA 1", ora(12)); set("ENTRATA 1", ora(13), 1); set("USCITA 1", ora(13 + Math.floor(x.ore - 4), Math.round(((x.ore - 4) % 1) * 60)), 1); }
+  set("ORE DECIMALE", x.ore ?? 0); set("Ore Ferie", x.ferie ?? null); set("Ore MALATTIA", x.malattia ?? null); set("..", x.altri ?? null); set("Ore Extra", x.extra ?? 0); set("CHECK RIPOSO", x.riposo ?? null);
+  set("Tipo Giorno quota Diurna", x.festivo ? "Festivo" : "Feriale"); set("STATUS", "Attivo");
+  return r;
+};
+// settimana 2–6 novembre 2026 (lun–ven)
+const presenze = (righe: R[]) => [grid("Presenze", [["ANAGRAFICA"], TESTA, ...righe.map(riga)]), grid("NOVEMBRE", [[null, null, null, null, D(2)]])];
+const zucchetti = (pers: { cf: string; pt: number; giorni: number[] }[]) => {
+  const giorni = [2, 3, 4, 5, 6, 7, 8];
+  const rows: Cell[][] = [[], ["AZIENDA", "MATR", "CODICE FISCALE", "COGNOME NOME", "%PT", "VERSO", ...giorni.map(D)]];
+  for (const p of pers) for (const [v, t] of [["E1", ora(8)], ["U1", ora(12)], ["E2", ora(13)], ["U2", ora(16, 48)], ["TOTALE", null]] as const)
+    rows.push([3000, `S${p.cf[0]}`, p.cf, `Persona ${p.cf[0]}`, p.pt, v, ...giorni.map((g) => (v !== "TOTALE" && p.giorni.includes(g) ? t : null))]);
+  return [grid("ORARI", rows)];
+};
+const timbrature = (t: [string, number, string, "E" | "U"][]) => [grid("Timbrature verticali", [[], [null, "Nome", "Cognome", "Codice", "Matricola", "D", "H", "V", "Tag", "Note"], ...t.map(([cf, g, h, v]) => [null, "P", cf[0], cf, "", `${String(g).padStart(2, "0")}/11/2026`, h, v, "", ""] as Cell[])])];
+const T = (...x: [number, "E" | "U"][]): Timbratura[] => x.map(([min, verso]) => ({ min, verso, nota: "" }));
+
+describe("GLS: lettori", () => {
+  it("riconosce i tre file", () => {
+    expect(isGiornalieroGls(presenze([{ cf: CF.A, g: 2, ore: 7.8 }]))).toBe(true);
+    expect(isZucchetti(zucchetti([{ cf: CF.A, pt: 100, giorni: [2] }]))).toBe(true);
+    expect(isTimbrature(timbrature([[CF.A, 2, "08:00", "E"]]))).toBe(true);
+    expect(isZucchetti(presenze([{ cf: CF.A, g: 2 }]))).toBe(false);
+  });
+  it("orari: orario di Excel, frazione di giorno e testo", () => {
+    expect([minutiDi(ora(16, 48)), minutiDi(0.5), minutiDi("09:36"), minutiDi(""), minutiDi(null)]).toEqual([1008, 720, 576, null, null]);
+  });
+  it("file presenze: ore, giustificativi (la colonna «..» è Altri giustificativi) e festivo", () => {
+    const g = leggiGiornalieroGls(presenze([{ cf: CF.A, g: 2, ore: 7.8 }, { cf: CF.A, g: 3, ferie: 7.8 }, { cf: CF.A, g: 4, altri: 7.8, festivo: true }]), "2026-11").giorni;
+    expect(g.map((x) => [x.data.slice(8), x.oreLavorate, x.giustificativi, x.festivo])).toEqual([["02", 7.8, {}, false], ["03", 0, { Ferie: 7.8 }, false], ["04", 0, { "Altri giustificativi": 7.8 }, true]]);
+    expect([g[0].e1, g[0].u1, g[0].e2, g[0].u2]).toEqual([480, 720, 780, 1008]);
+  });
+  it("Zucchetti: orario standard per giorno, part-time compreso", () => {
+    const z = leggiZucchetti(zucchetti([{ cf: CF.A, pt: 100, giorni: [2, 3, 4, 5, 6] }, { cf: CF.B, pt: 58.86, giorni: [3, 4, 5] }]));
+    expect(z.mese).toBe("2026-11");
+    expect(z.persone.map((p) => [p.cf, p.pct, Object.keys(p.giorni).length, p.giorni["2026-11-03"]?.ore])).toEqual([[CF.A, 1, 5, 7.8], [CF.B, 0.5886, 3, 7.8]]);
+  });
+  it("timbrature: doppie, tasto sbagliato, dispari", () => {
+    expect(senzaDoppie(T([660, "E"], [660, "E"], [1140, "U"], [1168, "U"])).map((x) => x.min)).toEqual([660, 1168]);
+    expect(oreTimbrate(T([515, "U"], [516, "E"], [996, "U"]))).toMatchObject({ ore: 8, dispari: false }); // uscita premuta per sbaglio prima di entrare
+    expect(oreTimbrate(T([1196, "U"]))).toMatchObject({ ore: null, dispari: true });
+    // entrata e uscita nello stesso minuto = un tocco solo: all'arrivo vale entrata, all'uscita vale uscita
+    expect(oreTimbrate(T([555, "E"], [555, "U"], [555, "U"], [1033, "E"], [1033, "U"], [1033, "U"]))).toMatchObject({ ore: 7.97, coppie: 1, dispari: false });
+    expect(oreTimbrate(T([506, "E"], [506, "U"], [891, "E"], [891, "U"], [986, "U"]))).toMatchObject({ ore: 8, coppie: 1 });
+    expect(oreTimbrate(T([1027, "E"], [1027, "U"]))).toMatchObject({ ore: null, dispari: true }); // un tocco solo in tutto il giorno
+    expect(oreTimbrate(T([480, "E"], [720, "U"], [780, "E"], [1008, "U"]))).toMatchObject({ ore: 7.8, coppie: 2 });
+    const t = leggiTimbrature(timbrature([[CF.A, 2, "16:48", "U"], [CF.A, 2, "08:00", "E"], [CF.A, 1, "08:00", "E"]]), "2026-11").persone[0];
+    expect(t.giorni["2026-11-02"].map((x) => x.verso)).toEqual(["E", "U"]);
+  });
+});
+
+describe("GLS: verifica", () => {
+  const P = presenze([
+    { cf: CF.A, g: 2, ore: 7.8 }, { cf: CF.A, g: 3 }, { cf: CF.A, g: 4, ore: 7 }, { cf: CF.A, g: 5, ferie: 7.8 }, { cf: CF.A, g: 6, ore: 7.8, malattia: 7.8 },
+    { cf: CF.B, g: 2, ore: 7.8, pct: 0.5886 }, { cf: CF.B, g: 3, ore: 7.8, pct: 0.5886 }, { cf: CF.B, g: 7, ore: 6, extra: 6, pct: 0.5886 },
+    { cf: CF.C, tipo: "STD", g: 2, ore: 7.8 }, { cf: CF.C, tipo: "STD", g: 3, ore: 7.8 },
+    { cf: CF.D, g: 2, ore: 7.8, riposo: "RIPOSO OBBLIGATORIO" },
+  ]);
+  const Z = zucchetti([{ cf: CF.A, pt: 100, giorni: [2, 3, 4, 5, 6] }, { cf: CF.B, pt: 61.54, giorni: [3, 4, 5] }, { cf: CF.Z, pt: 100, giorni: [2, 3] }]);
+  const TB = timbrature([
+    [CF.A, 2, "08:00", "E"], [CF.A, 2, "16:50", "U"], // 8,83 h lorde per 7,8 nel file: a posto
+    [CF.A, 4, "08:00", "E"], [CF.A, 4, "14:00", "U"], // 6 h timbrate per 7 nel file
+    [CF.A, 5, "08:00", "E"], [CF.A, 5, "16:00", "U"], // ferie, ma ha timbrato
+    [CF.A, 6, "08:00", "E"],
+    [CF.B, 2, "08:00", "E"], [CF.B, 2, "19:00", "U"], // 11 h timbrate per 7,8
+    [CF.D, 2, "08:00", "E"], [CF.D, 2, "16:50", "U"],
+  ]);
+  const cod = (e: ReturnType<typeof verificaGls>, cf: string) => e.richieste.filter((r) => r.cf === cf).map((r) => `${r.codice}${r.data ? ":" + r.data.slice(8) : ""}`).sort();
+
+  it("solo il file presenze: giustificativo e lavoro insieme, avviso di riposo", () => {
+    const e = verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11") });
+    expect(e.conZucchetti || e.conTimbrature).toBe(false);
+    expect(e.richieste.map((r) => `${r.cf[0]}:${r.codice}`).sort()).toEqual(["A:TROPPE", "D:RIPOSO"]);
+  });
+  it("con lo Zucchetti: orario di contratto, part-time fuori giorno, chi manca", () => {
+    const e = verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11"), zucchetti: leggiZucchetti(Z) });
+    expect(cod(e, CF.A)).toEqual(["MANCANO:04", "TROPPE:06", "VUOTO:03"]);
+    expect(cod(e, CF.B)).toEqual(["FUORI_CONTRATTO:02", "PT_DIVERSO"]); // lunedì non è suo; il sabato è già tutto extra
+    expect(cod(e, CF.C)).toEqual([]); // i somministrati non stanno nello Zucchetti
+    expect(cod(e, CF.D)).toEqual(["NON_IN_ZUCCHETTI", "RIPOSO:02"]);
+    expect(cod(e, CF.Z)).toEqual(["NON_IN_PRESENZE"]);
+    expect(e.richieste.find((r) => r.codice === "MANCANO")?.ore).toBeCloseTo(0.8, 5);
+  });
+  it("uno Zucchetti di un altro mese non conta", () => {
+    const z = { ...leggiZucchetti(Z), mese: "2026-10" };
+    expect(verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11"), zucchetti: z }).conZucchetti).toBe(false);
+  });
+  it("con le timbrature: chi non timbra mai, giorni senza timbratura, ore sopra e sotto", () => {
+    const e = verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11"), timbrature: leggiTimbrature(TB, "2026-11") });
+    expect(cod(e, CF.A)).toEqual(["DISPARI:06", "ORE_SOPRA:04", "TIMBRA_SENZA_ORE:05", "TROPPE:06"]);
+    expect(cod(e, CF.B)).toEqual(["NON_TIMBRA:03", "NON_TIMBRA:07", "ORE_SOTTO:02"]);
+    expect(cod(e, CF.C)).toEqual(["MAI_TIMBRA"]); // una riga sola, non una per giorno
+    const b = e.persone.find((p) => p.cf === CF.B)!;
+    expect([b.giorniLavorati, b.giorniTimbrati, b.giorniSenzaTimbratura, b.oreFile, b.oreTimbrate]).toEqual([3, 1, 2, 21.6, 11]);
+    expect(riepilogoVerificaGls(e).map((r) => r.codice)).toEqual(["TROPPE", "RIPOSO", "MAI_TIMBRA", "NON_TIMBRA", "TIMBRA_SENZA_ORE", "DISPARI", "ORE_SOPRA", "ORE_SOTTO"]);
+    expect(csvVerificaGls(e).split("\r\n")).toHaveLength(e.richieste.length + 1);
+  });
+  it("le chiavi delle righe sono stabili e uniche", () => {
+    const e = verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11"), zucchetti: leggiZucchetti(Z), timbrature: leggiTimbrature(TB, "2026-11") });
+    expect(new Set(e.richieste.map((r) => r.chiave)).size).toBe(e.richieste.length);
+  });
+});

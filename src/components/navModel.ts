@@ -210,6 +210,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/presenze/verifica", label: "Presenze: verifica tracking", descr: "passo 2, controllo giorno per giorno", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/settimanale", label: "Presenze: solo Amazon", descr: "dettaglio settimanale delle rotte Amazon", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
+  { href: "/presenze/gls", label: "Presenze: verifica GLS", descr: "presenze, Zucchetti e timbrature di Castel Maggiore", perm: "presenze.view", voce: "/presenze", parole: "gls zucchetti timbrature badge badgebox castel maggiore" },
   { href: "/presenze/configurazione", label: "Presenze: configurazione", descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze" },
   { href: "/costi/meta-mese", label: "Costi: stima di metà mese", descr: "quanto costa il personale a metà mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/fine-mese", label: "Costi: fine mese", descr: "stima completa del mese", perm: "costi.view", voce: "/costi" },
