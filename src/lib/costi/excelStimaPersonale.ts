@@ -87,7 +87,7 @@ export function foglioStimaPersonale(x: InputStimaPersonale): ExcelJS.Workbook {
     const c = (o: number) => col(i, o);
     const b = x.blocchi.find((y) => y.station === st);
     set(`${c(0)}2`, f(`=SUM(${c(1)}37:${c(2)}37,${c(1)}34:${c(2)}34,${c(1)}40:${c(2)}40)`), "#,##0.0");
-    set(`${c(0)}3`, etichetta); ws.getCell(`${c(0)}3`).font = { bold: true };
+    set(`${c(0)}3`, etichetta); ws.getCell(`${c(0)}3`).font = { name: "Calibri", size: 11, bold: true };
     set(`${c(0)}4`, f(`=+${c(4)}8+${c(4)}12+${c(4)}14`), "#,##0.00");
     set(`${c(0)}5`, f(`=+${c(4)}22+${c(4)}28+${c(4)}32`), "#,##0.00");
     set(`${c(1)}7`, "#teste/ore"); set(`${c(2)}7`, "Costo");
@@ -136,13 +136,13 @@ export function foglioStimaPersonale(x: InputStimaPersonale): ExcelJS.Workbook {
     set(`${c(3)}34`, "Strao"); set(`${c(4)}34`, f(`=+${c(3)}14+${c(3)}17`), "#,##0.00");
     set(`${c(3)}35`, "supp"); set(`${c(4)}35`, f(`=+${c(3)}15+${c(3)}18`), "#,##0.00");
     set(`${c(3)}36`, "magg"); set(`${c(4)}36`, f(`=+${c(3)}16`), "#,##0.00");
-    set(`${c(4)}37`, f(`=SUM(${c(4)}34:${c(4)}36)`), "#,##0.00");
+    set(`${c(3)}37`, "Strao tot"); set(`${c(4)}37`, f(`=SUM(${c(4)}34:${c(4)}36)`), "#,##0.00");
     set(`${c(3)}45`, "trasf tot"); set(`${c(4)}45`, f(`=+${c(1)}43+${c(2)}43`), "0");
   });
 
   // note sotto la tabella
   let r = 51;
-  set(`A${r++}`, `Compilato da FleetDSP (Costi a fine mese): ${x.fonte}. Celle gialle = dati dal sito; le altre sono formule.`);
+  set(`A${r++}`, `Compilato da FleetDSP (Costi a fine mese): ${x.fonte}. Dati dal sito: teste e costi medi (celle crema), tariffe (colonna D), ALTRE VOCI ADIT (riga 32) e ore delle righe Standard tot, magg 50%, Strao tot, STR 65%, Supp tot, SUPP 65%, Trasf. TOT e TRASFERTE DOM.; le altre sono formule.`);
   if (x.note) for (const n of x.note) set(`A${r++}`, n);
   else {
     set(`A${r++}`, "SIC: teste e costo medio per contratto dall'anagrafica CDL; ore e trasferte dal tracking SIC. STD: ore e trasferte dal tracking STD (Standard tot = ordinarie + domeniche/festivi).");
@@ -150,10 +150,62 @@ export function foglioStimaPersonale(x: InputStimaPersonale): ExcelJS.Workbook {
     set(`A${r++}`, "Rotte (riga 6) non compilate.");
     for (const n of NOTE_MODELLO) set(`A${r++}`, `Correzione rispetto al modello: ${n}`);
   }
-  ws.getColumn(1).width = 16; ws.getColumn(2).width = 16;
-  for (let i = 3; i <= base(ST.length - 1) + 4; i++) ws.getColumn(i).width = 11;
+  vesti(ws, ST.length, base);
   ws.views = [{ state: "frozen", xSplit: 6, ySplit: 3 }];
   return wb;
+}
+
+// ── aspetto: stessi colori, bordi e celle unite dei fogli AMZ_/GLS_ di Stima Costo personale.xlsx
+const CREMA = "FFFFF2CC", GIALLO = "FFFFFF00", AZZURRO = "FFBDD7EE", LILLA = "FFD9E1F2", GRIGIO = "FFD9D9D9", GRIGIO_CHIARO = "FFF2F2F2", GRIGIO_SCURO = "FFBFBFBF", BLU = "FF0070C0";
+const tinta = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+type Lato = "top" | "bottom" | "left" | "right";
+
+function vesti(ws: ExcelJS.Worksheet, nStation: number, base: (i: number) => number) {
+  const ultima = base(nStation - 1) + 4;
+  const cella = (r: number, c: number) => ws.getCell(r, c);
+  const zona = (r1: number, c1: number, r2: number, c2: number, fa: (c: ExcelJS.Cell, r: number, k: number) => void) => { for (let r = r1; r <= r2; r++) for (let k = c1; k <= c2; k++) fa(cella(r, k), r, k); };
+  const lato = (c: ExcelJS.Cell, l: Lato, style: ExcelJS.BorderStyle, argb = "FF000000") => { c.border = { ...c.border, [l]: { style, color: { argb } } }; };
+  // blocchi di colonne: A–F e poi 5 per station
+  const gruppi: [number, number][] = [[1, 6], ...Array.from({ length: nStation }, (_, i) => [base(i), base(i) + 4] as [number, number])];
+
+  // fondi
+  zona(4, 1, 5, ultima, (c) => { c.fill = tinta(GRIGIO_CHIARO); c.font = { name: "Calibri", size: 11, bold: true }; c.numFmt = "#,##0.00"; });
+  zona(6, 1, 6, ultima, (c) => { c.fill = tinta(GRIGIO_SCURO); c.font = { name: "Calibri", size: 11, bold: true }; });
+  zona(7, 1, 7, ultima, (c) => { c.font = { name: "Calibri", size: 11, bold: true }; c.alignment = { horizontal: "center" }; });
+  ws.getCell("F2").fill = tinta(LILLA); ws.getCell("F2").font = { name: "Calibri", size: 11, bold: true };
+  ws.getCell("A1").font = { name: "Calibri", size: 16 };
+  for (const [da, a] of gruppi) {
+    const stazione = da > 1;
+    // righe 19–21 (teste STD) e blocco STD 22–31 in azzurro; le teste restano crema
+    zona(19, da, 31, a, (c, r, k) => { if (!(stazione && r <= 21 && k === da + 1)) c.fill = tinta(AZZURRO); });
+    // costo medio per contratto: senza colore, come nel modello (crema solo le teste)
+    if (stazione) zona(8, da + 2, 11, da + 2, (c) => { c.fill = { type: "pattern", pattern: "none" }; });
+    // tariffe: gialle nei blocchi station, crema nel totale
+    zona(12, stazione ? da + 2 : 4, 18, stazione ? da + 2 : 4, (c) => { c.fill = tinta(stazione ? GIALLO : CREMA); });
+    // riepilogo ore in grigio, con le etichette dei totali in azzurro
+    zona(32, da, 45, a, (c) => { c.fill = tinta(GRIGIO); });
+    if (stazione) for (const r of [34, 37, 40, 43]) { const c = cella(r, da); c.fill = tinta(AZZURRO); c.border = { top: { style: "thin", color: { argb: BLU } }, bottom: { style: "thin", color: { argb: BLU } }, left: { style: "thin", color: { argb: BLU } }, right: { style: "thin", color: { argb: BLU } } }; }
+    if (stazione) { const c = cella(37, da + 3); c.fill = tinta(AZZURRO); c.border = cella(37, da).border; }
+    // griglia: sottile nel SIC, puntinata nello STD
+    zona(8, da, 18, a, (c) => { c.border = { top: { style: "thin" }, bottom: { style: "thin" }, left: { style: "thin" }, right: { style: "thin" } }; });
+    zona(19, da, 31, a, (c) => { c.border = { top: { style: "dotted" }, bottom: { style: "dotted" }, left: { style: "dotted" }, right: { style: "dotted" } }; });
+    // celle unite: titolo, totali di gruppo, etichette SIC/STD
+    const unisci = (r1: number, c1: number, r2: number, c2: number, al: Partial<ExcelJS.Alignment>) => { ws.mergeCells(r1, c1, r2, c2); cella(r1, c1).alignment = { vertical: "middle", ...al }; };
+    unisci(3, da, 3, a, { horizontal: "center" }); cella(3, da).font = { name: "Calibri", size: 11, bold: true };
+    if (stazione) { unisci(4, da, 4, a, { horizontal: "center" }); unisci(5, da, 5, a, { horizontal: "center" }); }
+    else { unisci(4, 2, 4, 6, { horizontal: "right" }); unisci(5, 2, 5, 6, { horizontal: "right" }); unisci(8, 1, 18, 1, { horizontal: "center" }); unisci(22, 1, 31, 1, { horizontal: "center" }); }
+    for (const [r1, r2] of [[8, 11], [12, 13], [14, 18], [22, 27], [28, 29]]) unisci(r1, a, r2, a, { horizontal: "right" });
+    // cornice blu del blocco (righe 3–31) e righe di separazione
+    for (let r = 3; r <= 31; r++) { lato(cella(r, da), "left", "medium", BLU); lato(cella(r, a), "right", "medium", BLU); }
+    for (let k = da; k <= a; k++) {
+      lato(cella(3, k), "top", "medium", BLU); lato(cella(3, k), "bottom", "medium", BLU);
+      lato(cella(18, k), "bottom", "medium", BLU); lato(cella(21, k), "bottom", "medium", BLU); lato(cella(31, k), "bottom", "medium", BLU);
+    }
+  }
+  ws.getColumn(1).width = 16; ws.getColumn(2).width = 17;
+  for (let i = 3; i <= ultima; i++) ws.getColumn(i).width = 12;
+  for (let i = 0; i < nStation; i++) ws.getColumn(base(i)).width = 16;
+  ws.getColumn(6).width = 14;
 }
 
 /** Ore di un blocco da somme già fatte (SIC: per lavoratore; STD: per station). */
