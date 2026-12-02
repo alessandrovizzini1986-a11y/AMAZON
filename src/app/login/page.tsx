@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { loginAction } from "./actions";
+import { Neve } from "./Neve";
 
 export default function LoginPage() {
   const [state, formAction, pending] = useActionState(loginAction, undefined);
@@ -9,8 +10,10 @@ export default function LoginPage() {
 
   return (
     <main className="auth-backdrop flex min-h-screen items-center justify-center p-4">
+      <Neve />
       <div className="w-full max-w-sm">
-        <div className="card w-full p-8 shadow-lift">
+        {/* data-neve: la neve di dicembre si posa qui (./neve/motore.ts) */}
+        <div className="card relative z-10 w-full p-8 shadow-lift" data-neve>
           <div className="mb-8 text-center">
             {/* logo generato dal Brand Kit Canva (design DAHOu9CU_-c) */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
