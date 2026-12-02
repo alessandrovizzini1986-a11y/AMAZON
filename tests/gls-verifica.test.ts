@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Cell, SheetGrid } from "@/domain/presenze/grid";
 import { aggiungiOreFestive, type PersonaGrigliaGls } from "@/domain/gls/presenze";
+import { abbinaLog, chiaveDriverLog, isLogGls, leggiLogGls } from "@/domain/gls/verifica";
 import { csvVerificaGls, isGiornalieroGls, isTimbrature, isZucchetti, leggiGiornalieroGls, leggiTimbrature, leggiZucchetti, minutiDi, oreTimbrate, riepilogoVerificaGls, senzaDoppie, verificaGls, type Timbratura } from "@/domain/gls/verifica";
 
 const grid = (name: string, rows: Cell[][]): SheetGrid => ({ name, rows, formulas: new Set(), notes: new Map() });
@@ -130,5 +131,53 @@ describe("GLS: ore lavorate nei festivi", () => {
   });
   it("senza le colonne festive non cambia niente", () => {
     expect(aggiungiOreFestive([grid("Presenze", [[], ["Data", "Codice fiscale"], [D(30), CF.A]])], "2026-11", [])).toBe(0);
+  });
+});
+
+describe("GLS: log giornaliero", () => {
+  const TESTA_LOG = ["DATA", "COD", "DRIVER", "TARGA", "COD.ZONA", "GIRO", "ENTRATA 1", "USCITA 1", "ENTRATA 2", "USCITA 2", "DURATA GIRO", "TEMPO IN GIRO", "TEMPO CARICO", "KM", "DIFF KM", "FULL", "1/2", "gz", "ASSENTE"];
+  const giro = (g: number, cod: number, driver: string, da = 9, a = 17, nota = ""): Cell[] => [D(g), cod, driver, "AA000AA", "Z1", 1, ora(da), ora(da + 1), ora(a - 1), ora(a), ora(a - da), null, null, 100, 10, null, null, null, nota];
+  const log = (righe: Cell[][]) => [grid("LOG_GIORNALIERO", [["GLS LOG"], [], TESTA_LOG, ...righe])];
+  const pers = (nome: string, cf: string, ...giorni: number[]) => ({ cf, nome, giorni: new Set(giorni.map((g) => `2026-11-${String(g).padStart(2, "0")}`)) });
+
+  it("riconosce il file e legge durata e note", () => {
+    const L = log([giro(2, 200, "ROSSI MARIO"), giro(2, 201, "BIANCHI ANNA", 8, 14, "aff 200"), [D(40), 1, "X"]]);
+    expect(isLogGls(L)).toBe(true);
+    const l = leggiLogGls(L, "2026-11");
+    expect(l.giri.map((x) => [x.driver, x.durata, x.e1, x.u2, x.nota])).toEqual([["ROSSI MARIO", 8, 540, 1020, ""], ["BIANCHI ANNA", 6, 480, 840, "aff 200"]]);
+  });
+  it("abbina i nomi scritti a mano: ordine diverso, una lettera, spazi, nome tagliato", () => {
+    const p = [pers("ROSSI MARIO", "R"), pers("GERARDI IVANO", "G"), pers("DE LUCA ANNA MARIA", "B"), pers("VERDI GIUSEPPE ANTONIO MARIA", "V")];
+    const g = (cod: string, driver: string) => ({ cod, driver, data: "2026-11-02" });
+    const giri = [g("1", "MARIO ROSSI"), g("2", "GHERARDI IVANO"), g("3", "DELUCA ANNAMARIA"), g("4", "VERDI GIUSEPPE ANT"), g("5", "NERI LUCA")];
+    const a = abbinaLog(giri, p);
+    expect(giri.map((x) => a.cf.get(chiaveDriverLog(x)) ?? null)).toEqual(["R", "G", "B", "V", null]);
+    expect(a.senza).toEqual(["NERI LUCA"]);
+  });
+  it("omonimi: decide chi ha lavorato negli stessi giorni; se non si capisce, non abbina", () => {
+    const p = [pers("ROSINI ALDO", "X", 2, 3, 4), pers("ROSSINI ALDO", "Y", 9, 10)];
+    const g = (cod: string, driver: string, giorno: number) => ({ cod, driver, data: `2026-11-${String(giorno).padStart(2, "0")}` });
+    const giri = [g("320", "ALDO ROSSINI", 2), g("320", "ALDO ROSSINI", 3), g("320", "ALDO ROSSINI", 4), g("982", "ROSINI ALDO", 9), g("982", "ROSINI ALDO", 10), g("7", "ALDO ROSINI", 20)];
+    const a = abbinaLog(giri, p);
+    expect([a.cf.get(chiaveDriverLog(giri[0])), a.cf.get(chiaveDriverLog(giri[3])), a.cf.get(chiaveDriverLog(giri[5]))]).toEqual(["X", "Y", undefined]);
+    // secondo nome diverso (Alberto / Maria): vale solo perché tornano i giorni
+    const q = [pers("BIANCHI CARLO MARIA", "C", 3, 4, 5)];
+    expect(abbinaLog([g("1", "BIANCHI CARLO ALBERTO", 3), g("1", "BIANCHI CARLO ALBERTO", 4)], q).cf.size).toBe(1);
+    expect(abbinaLog([g("1", "BIANCHI CARLO ALBERTO", 20)], q).senza).toEqual(["BIANCHI CARLO ALBERTO"]);
+  });
+  it("incrocio con le presenze: in giro senza ore, ore senza giro, durata", () => {
+    const P = presenze([
+      { cf: CF.A, g: 2, ore: 7.8 }, { cf: CF.A, g: 3, malattia: 7.8 }, { cf: CF.A, g: 4, ore: 7.8 }, { cf: CF.A, g: 5, ore: 7.8 }, { cf: CF.A, g: 6, ore: 4 },
+      { cf: CF.C, tipo: "STD", g: 2, ore: 7.8 },
+    ]);
+    const L = log([giro(2, 200, "Persona A"), giro(3, 200, "Persona A"), giro(5, 200, "Persona A", 9, 15), giro(6, 200, "Persona A", 8, 19), giro(4, 300, "SCONOSCIUTO TIZIO")]); // il 4 il log c'è, ma A non è in giro
+    const e = verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11"), log: leggiLogGls(L, "2026-11") });
+    expect(e.conLog).toBe(true);
+    expect(e.richieste.filter((r) => r.cf === CF.A).map((r) => `${r.codice}:${r.data?.slice(8)}`).sort()).toEqual(["LOG_ORE_SOPRA:05", "LOG_ORE_SOTTO:06", "LOG_SENZA_ORE:03", "ORE_SENZA_LOG:04"]);
+    // chi nel log non compare mai (magazzino, ufficio) non si segnala giorno per giorno
+    expect(e.richieste.filter((r) => r.cf === CF.C)).toEqual([]);
+    expect(e.richieste.filter((r) => r.codice === "LOG_SENZA_NOME").map((r) => r.nome)).toEqual(["SCONOSCIUTO TIZIO"]);
+    const a = e.persone.find((p) => p.cf === CF.A)!;
+    expect([a.giorniLog, a.oreLog]).toEqual([4, 33]);
   });
 });

@@ -5,8 +5,8 @@ import { Dropzone } from "@/components/Dropzone";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { mesePresenzeGls } from "@/domain/gls/presenze";
 import {
-  AREA, TITOLO, csvVerificaGls, isGiornalieroGls, isTimbrature, isZucchetti, leggiGiornalieroGls, leggiTimbrature, leggiZucchetti, riepilogoVerificaGls, verificaGls,
-  type AreaGls, type CodiceGls, type GiornalieroGls, type Timbrature, type Zucchetti,
+  AREA, TITOLO, csvVerificaGls, isGiornalieroGls, isLogGls, isTimbrature, isZucchetti, leggiGiornalieroGls, leggiLogGls, leggiTimbrature, leggiZucchetti, riepilogoVerificaGls, verificaGls,
+  type AreaGls, type CodiceGls, type GiornalieroGls, type LogGls, type Timbrature, type Zucchetti,
 } from "@/domain/gls/verifica";
 import type { SheetGrid } from "@/domain/presenze/grid";
 
@@ -17,6 +17,7 @@ const giorno = (iso: string) => `${["dom", "lun", "mar", "mer", "gio", "ven", "s
 const AREE: { id: AreaGls; titolo: string; cosa: string }[] = [
   { id: "PRESENZE", titolo: "Presenze e orario di contratto", cosa: "Le ore scritte nel file presenze, confrontate con l'orario standard dello Zucchetti." },
   { id: "ZUCCHETTI", titolo: "Zucchetti", cosa: "Chi manca da una parte o dall'altra e chi ha un part-time diverso tra i due file." },
+  { id: "LOG", titolo: "Log giornaliero", cosa: "Chi è uscito in giro e quanto, confrontato con le ore del file presenze. Il driver si riconosce dal nome." },
   { id: "TIMBRATURE", titolo: "Timbrature", cosa: "Chi non timbra, e dove le ore del file non corrispondono al tempo tra entrata e uscita." },
 ];
 /** Cosa fare per ogni tipo di riga, in una frase. */
@@ -30,6 +31,11 @@ const FARE: Record<CodiceGls, string> = {
   NON_IN_ZUCCHETTI: "Va aggiunto allo Zucchetti con il suo orario standard.",
   NON_IN_PRESENZE: "È nello Zucchetti ma non nel file presenze: è cessato o manca dal file?",
   PT_DIVERSO: "Uno dei due file ha la percentuale sbagliata: vale il contratto.",
+  LOG_SENZA_ORE: "Il log dice che quel giorno era in giro, ma nel file presenze non ha ore: se c'è un giustificativo, uno dei due è sbagliato.",
+  ORE_SENZA_LOG: "Nel file ha ore lavorate, ma nel log di quel giorno non compare: ha lavorato davvero, o manca la riga nel log?",
+  LOG_ORE_SOPRA: "Nel file ci sono più ore di quanto è durato il giro, dalla prima entrata all'ultima uscita.",
+  LOG_ORE_SOTTO: "Il giro è durato molto più delle ore scritte: straordinario non imputato?",
+  LOG_SENZA_NOME: "Nel log c'è un driver che nel file presenze non riconosco dal nome: controlla come è scritto.",
   MAI_TIMBRA: "Ha ore nel file ma in tutto il mese non ha mai timbrato.",
   NON_TIMBRA: "Quel giorno ha ore nel file ma nessuna timbratura.",
   TIMBRA_SENZA_ORE: "Ha timbrato, ma nel file quel giorno non ha ore lavorate.",
@@ -38,7 +44,7 @@ const FARE: Record<CodiceGls, string> = {
   ORE_SOTTO: "È rimasto timbrato molto più a lungo delle ore scritte: straordinario non imputato, o uscita timbrata tardi.",
 };
 
-type Caricati = { presenze?: { nome: string; dati: GiornalieroGls }; zucchetti?: { nome: string; dati: Zucchetti }; timbrature?: { nome: string; grids: SheetGrid[] } };
+type Caricati = { presenze?: { nome: string; dati: GiornalieroGls }; zucchetti?: { nome: string; dati: Zucchetti }; timbrature?: { nome: string; grids: SheetGrid[] }; log?: { nome: string; grids: SheetGrid[] } };
 
 export function VerificaGlsClient() {
   const [f, setF] = useState<Caricati>({});
@@ -68,7 +74,10 @@ export function VerificaGlsClient() {
         } else if (isTimbrature(g)) {
           nuovo = { ...nuovo, timbrature: { nome: file.name, grids: g } };
           out.push(`${file.name}: export delle timbrature`);
-        } else err.push(`${file.name}: non lo riconosco. Servono il file presenze GLS, lo Zucchetti (foglio ORARI) e l'export delle timbrature.`);
+        } else if (isLogGls(g)) {
+          nuovo = { ...nuovo, log: { nome: file.name, grids: g } };
+          out.push(`${file.name}: log giornaliero`);
+        } else err.push(`${file.name}: non lo riconosco. Servono il file presenze GLS, lo Zucchetti (foglio ORARI), il log giornaliero e l'export delle timbrature.`);
       } catch (e) { err.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
     setF(nuovo); setMsg(out); setErrori(err); setLavoro(false);
@@ -76,7 +85,8 @@ export function VerificaGlsClient() {
 
   const mese = f.presenze?.dati.mese ?? null;
   const timbrature = useMemo<Timbrature | null>(() => { try { return mese && f.timbrature ? leggiTimbrature(f.timbrature.grids, mese) : null; } catch { return null; } }, [f.timbrature, mese]);
-  const esito = useMemo(() => (f.presenze ? verificaGls({ giornaliero: f.presenze.dati, zucchetti: f.zucchetti?.dati, timbrature }) : null), [f.presenze, f.zucchetti, timbrature]);
+  const log = useMemo<LogGls | null>(() => { try { return mese && f.log ? leggiLogGls(f.log.grids, mese) : null; } catch { return null; } }, [f.log, mese]);
+  const esito = useMemo(() => (f.presenze ? verificaGls({ giornaliero: f.presenze.dati, zucchetti: f.zucchetti?.dati, timbrature, log }) : null), [f.presenze, f.zucchetti, timbrature, log]);
   const riepilogo = useMemo(() => (esito ? riepilogoVerificaGls(esito) : []), [esito]);
   const zAltroMese = !!f.zucchetti && !!mese && f.zucchetti.dati.mese !== mese;
 
@@ -93,13 +103,13 @@ export function VerificaGlsClient() {
     <div className="flex flex-col gap-6">
       <Dropzone
         titolo="File GLS del mese" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} archivio={false}
-        testo={<>Tre file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) e <b>timbrature</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri due aggiungono i loro controlli.</>}
+        testo={<>Quattro file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) <b>log giornaliero</b> (<code className="break-all">GLS_Log_Giornaliero.xlsx</code>, foglio LOG_GIORNALIERO) e <b>timbrature</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri aggiungono i loro controlli.</>}
       />
       {errori.map((e) => <p key={e} role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800 [overflow-wrap:anywhere]">{e}</p>)}
       {msg.length > 0 && <ul className="rounded-control bg-green-50 px-3 py-2 text-sm text-green-800 [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {([["presenze", "File presenze", "obbligatorio"], ["zucchetti", "Zucchetti", "orario di contratto"], ["timbrature", "Timbrature", "chi timbra e quanto"]] as const).map(([k, t, d]) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {([["presenze", "File presenze", "obbligatorio"], ["zucchetti", "Zucchetti", "orario di contratto"], ["log", "Log giornaliero", "chi è uscito in giro"], ["timbrature", "Timbrature", "chi timbra e quanto"]] as const).map(([k, t, d]) => (
           <div key={k} className="card min-w-0 p-3">
             <div className="text-xs text-ink-muted">{t} · {d}</div>
             <div className={`mt-1 text-sm font-semibold ${f[k] ? "text-green-700" : "text-ink-faint"}`}>{f[k] ? "caricato" : "manca"}</div>
@@ -108,6 +118,7 @@ export function VerificaGlsClient() {
         ))}
       </div>
       {zAltroMese && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Lo Zucchetti è di {it(f.zucchetti!.dati.mese)}, il file presenze di {it(mese!)}: i controlli sull&apos;orario di contratto non partono finché i mesi non coincidono.</p>}
+      {f.log && mese && (!log || !log.giri.length) && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Nel log giornaliero non trovo righe di {it(mese)}.</p>}
       {timbrature === null && f.timbrature && mese && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Non riesco a leggere le timbrature di {it(mese)} da questo file.</p>}
 
       {esito && (
@@ -120,13 +131,14 @@ export function VerificaGlsClient() {
             <p className="text-sm text-ink-muted">
               {esito.persone.length} persone nel file presenze.
               {" "}{esito.conZucchetti ? `Orario di contratto dallo Zucchetti per ${esito.persone.filter((p) => p.inZucchetti).length} dipendenti.` : "Senza Zucchetti non controllo l'orario di contratto."}
+              {" "}{esito.conLog ? `Log giornaliero: ${esito.persone.filter((p) => p.giorniLog > 0).length} driver riconosciuti.` : "Senza il log giornaliero non controllo chi è uscito in giro."}
               {" "}{esito.conTimbrature ? "Timbrature confrontate giorno per giorno." : "Senza l'export delle timbrature non controllo chi timbra."}
             </p>
           </section>
 
           {AREE.map((a) => {
             const voci = riepilogo.filter((r) => r.area === a.id);
-            const spenta = (a.id === "TIMBRATURE" && !esito.conTimbrature) || (a.id === "ZUCCHETTI" && !esito.conZucchetti);
+            const spenta = (a.id === "TIMBRATURE" && !esito.conTimbrature) || (a.id === "ZUCCHETTI" && !esito.conZucchetti) || (a.id === "LOG" && !esito.conLog);
             return (
               <section key={a.id} className="flex flex-col gap-2">
                 <div>

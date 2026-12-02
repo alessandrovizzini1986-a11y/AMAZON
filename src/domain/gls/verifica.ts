@@ -210,6 +210,91 @@ export function oreTimbrate(grezze: Timbratura[]): { ore: number | null; coppie:
   return { ore: dispari ? null : r2(ore), coppie, dispari, da: t[0].min, a: t[t.length - 1].min };
 }
 
+// ───────────────────────── Log giornaliero: chi è uscito in giro, giorno per giorno ─────────────────────────
+
+/** Una riga del log: un driver, un giorno, un giro. Il log non ha il codice fiscale: il driver si riconosce dal nome. */
+export type GiroLog = { data: string; cod: string; driver: string; giro: number; e1: number | null; u2: number | null; durata: number | null; nota: string };
+export type LogGls = { mese: string; giri: GiroLog[]; date: string[] };
+
+const foglioLog = (sheets: SheetGrid[]) => sheets.find((w) => w.name.trim().toUpperCase() === "LOG_GIORNALIERO") ?? sheets.find((w) => rigaTestataLog(w) >= 0);
+function rigaTestataLog(ws: SheetGrid) { return ws.rows.slice(0, 6).findIndex((r) => r.some((v) => s(v).toUpperCase() === "DRIVER") && r.some((v) => s(v).toUpperCase() === "DURATA GIRO")); }
+export const isLogGls = (sheets: SheetGrid[]) => sheets.some((w) => w.name.trim().toUpperCase() === "LOG_GIORNALIERO" && rigaTestataLog(w) >= 0);
+
+export function leggiLogGls(sheets: SheetGrid[], mese: string): LogGls {
+  const ws = foglioLog(sheets);
+  const hr = ws ? rigaTestataLog(ws) : -1;
+  if (!ws || hr < 0) throw new Error('nel log giornaliero manca il foglio "LOG_GIORNALIERO" con le colonne DRIVER e DURATA GIRO');
+  const h = ws.rows[hr].map((v) => s(v).toUpperCase());
+  const c = (n: string) => h.indexOf(n);
+  const k = { data: c("DATA"), cod: c("COD"), driver: c("DRIVER"), giro: c("GIRO"), e1: c("ENTRATA 1"), u1: c("USCITA 1"), e2: c("ENTRATA 2"), u2: c("USCITA 2"), durata: c("DURATA GIRO"), ass: c("ASSENTE"), chiusa: c("AZ.CHIUSA"), note: c("NOTE") };
+  const giri: GiroLog[] = [];
+  for (let r = hr + 1; r < ws.rows.length; r++) {
+    const data = isoData(at(ws, r, k.data)), driver = s(at(ws, r, k.driver)).replace(/\s+/g, " ");
+    if (!data?.startsWith(mese) || !driver) continue;
+    const e1 = minutiDi(at(ws, r, k.e1)), u2 = minutiDi(at(ws, r, k.u2)) ?? minutiDi(at(ws, r, k.e2)) ?? minutiDi(at(ws, r, k.u1));
+    const d = k.durata >= 0 ? minutiDi(at(ws, r, k.durata)) : null;
+    giri.push({
+      data, cod: s(at(ws, r, k.cod)), driver, giro: k.giro >= 0 ? num(at(ws, r, k.giro)) || 1 : 1, e1, u2,
+      durata: d !== null && d > 0 ? r2(d / 60) : e1 !== null && u2 !== null && u2 > e1 ? r2((u2 - e1) / 60) : null,
+      nota: [k.ass, k.chiusa, k.note].filter((i) => i >= 0).map((i) => s(at(ws, r, i))).filter(Boolean).join("; "),
+    });
+  }
+  return { mese, giri, date: [...new Set(giri.map((g) => g.data))].sort() };
+}
+
+/** Nome senza accenti, spazi doppi e segni: per riconoscere un driver del log (nome spesso tagliato o scritto diverso) nel file presenze. */
+export const nomeChiave = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z ]/g, " ").replace(/\s+/g, " ").trim();
+/** Parole del nome senza doppie ("ROSSINI" = "ROSINI"), in ordine alfabetico: due scritture della stessa persona danno la stessa chiave. */
+const paroleChiave = (n: string) => nomeChiave(n).split(" ").map((w) => w.replace(/(.)\1+/g, "$1")).sort();
+const unaDifferenza = (a: string, b: string) => {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++d > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return d + (a.length - i) + (b.length - j) <= 1;
+};
+/** Il nome del log può essere quello della persona? Stesse parole (anche in altro ordine o tagliato), o una lettera di differenza. */
+function nomiCompatibili(log: string, persona: string): "uguale" | "si" | "forse" | "no" {
+  const l = paroleChiave(log), p = paroleChiave(persona), lc = l.join(""), pc = p.join("");
+  if (lc === pc) return "uguale";
+  if (unaDifferenza(lc, pc)) return "si";
+  const ln = nomeChiave(log).replace(/ /g, ""), ordini = (() => { const w = nomeChiave(persona).split(" "); return [w.join(""), [...w.slice(1), w[0]].join(""), [w[w.length - 1], ...w.slice(0, -1)].join("")]; })();
+  if (ln.length >= 8 && ordini.some((o) => o.startsWith(ln) || ln.startsWith(o))) return "si"; // nome tagliato dal log
+  // stesso cognome e stesso primo nome, il resto diverso (un secondo nome scritto male): vale solo se tornano anche i giorni
+  const wl = nomeChiave(log).split(" "), wp = nomeChiave(persona).split(" ");
+  return wl.length >= 2 && wp.length >= 2 && wl[0] === wp[0] && wl[1] === wp[1] ? "forse" : "no";
+}
+/**
+ * Abbina i driver del log alle persone del file presenze. Il log non ha il codice fiscale e scrive i nomi a mano,
+ * quindi un driver è "un codice con un nome": si cerca chi ha un nome compatibile e, se sono più d'uno (omonimi) o il
+ * nome torna solo in parte, decide chi ha lavorato negli stessi giorni. Chi resta incerto non si controlla e si elenca.
+ */
+export function abbinaLog(giri: Pick<GiroLog, "cod" | "driver" | "data">[], persone: { cf: string; nome: string; giorni: Set<string> }[]): { cf: Map<string, string>; senza: string[] } {
+  const chiave = (g: Pick<GiroLog, "cod" | "driver">) => `${g.cod}|${paroleChiave(g.driver).join(" ")}`;
+  const gruppi = new Map<string, { driver: string; giorni: Set<string> }>();
+  for (const g of giri) { const k = chiave(g), x = gruppi.get(k) ?? { driver: g.driver.trim(), giorni: new Set<string>() }; x.giorni.add(g.data); gruppi.set(k, x); }
+  const cf = new Map<string, string>(), senza = new Set<string>();
+  for (const [k, x] of gruppi) {
+    const cand = persone.map((p) => ({ p, come: nomiCompatibili(x.driver, p.nome), comuni: [...x.giorni].filter((d) => p.giorni.has(d)).length })).filter((c) => c.come !== "no");
+    const uguali = cand.filter((c) => c.come === "uguale"), sicuri = uguali.length ? uguali : cand.filter((c) => c.come === "si");
+    let scelto: string | null = null;
+    if (sicuri.length === 1) scelto = sicuri[0].p.cf;
+    else {
+      // omonimi, o nome che torna solo in parte: vince chi ha lavorato in quasi tutti i giorni del log, se è uno solo
+      const rosa = (sicuri.length ? sicuri : cand).sort((a, b) => b.comuni - a.comuni);
+      if (rosa.length && rosa[0].comuni >= Math.max(1, Math.ceil(x.giorni.size * 0.8)) && (rosa.length === 1 || rosa[0].comuni > rosa[1].comuni)) scelto = rosa[0].p.cf;
+    }
+    if (scelto) cf.set(k, scelto); else senza.add(x.driver);
+  }
+  return { cf, senza: [...senza].sort() };
+}
+/** Chiave di un giro per cercare l'abbinamento fatto da `abbinaLog`. */
+export const chiaveDriverLog = (g: Pick<GiroLog, "cod" | "driver">) => `${g.cod}|${paroleChiave(g.driver).join(" ")}`;
+
 // ───────────────────────── La verifica ─────────────────────────
 
 export type CodiceGls =
@@ -222,17 +307,25 @@ export type CodiceGls =
   | "NON_IN_ZUCCHETTI" | "NON_IN_PRESENZE" | "PT_DIVERSO" // confronto con lo Zucchetti
   | "MAI_TIMBRA" | "NON_TIMBRA" | "TIMBRA_SENZA_ORE" | "DISPARI"
   | "ORE_SOPRA" // nel file più ore di quelle passate tra entrata e uscita
-  | "ORE_SOTTO"; // presenza timbrata molto più lunga delle ore nel file
-export type AreaGls = "PRESENZE" | "ZUCCHETTI" | "TIMBRATURE";
+  | "ORE_SOTTO" // presenza timbrata molto più lunga delle ore nel file
+  | "LOG_SENZA_ORE" // nel log è uscito in giro, nel file presenze quel giorno non ha ore
+  | "ORE_SENZA_LOG" // nel file ha ore, nel log quel giorno non c'è
+  | "LOG_ORE_SOPRA" // nel file più ore della durata del giro
+  | "LOG_ORE_SOTTO" // giro molto più lungo delle ore nel file
+  | "LOG_SENZA_NOME"; // driver del log che non si riconosce nel file presenze
+export type AreaGls = "PRESENZE" | "ZUCCHETTI" | "LOG" | "TIMBRATURE";
 export const AREA: Record<CodiceGls, AreaGls> = {
   VUOTO: "PRESENZE", MANCANO: "PRESENZE", TROPPE: "PRESENZE", FUORI_CONTRATTO: "PRESENZE", ORARIO: "PRESENZE", RIPOSO: "PRESENZE",
   NON_IN_ZUCCHETTI: "ZUCCHETTI", NON_IN_PRESENZE: "ZUCCHETTI", PT_DIVERSO: "ZUCCHETTI",
+  LOG_SENZA_ORE: "LOG", ORE_SENZA_LOG: "LOG", LOG_ORE_SOPRA: "LOG", LOG_ORE_SOTTO: "LOG", LOG_SENZA_NOME: "LOG",
   MAI_TIMBRA: "TIMBRATURE", NON_TIMBRA: "TIMBRATURE", TIMBRA_SENZA_ORE: "TIMBRATURE", DISPARI: "TIMBRATURE", ORE_SOPRA: "TIMBRATURE", ORE_SOTTO: "TIMBRATURE",
 };
 export const TITOLO: Record<CodiceGls, string> = {
   VUOTO: "Giorno di contratto vuoto", MANCANO: "Ore sotto l'orario di contratto", TROPPE: "Giustificativo e lavoro nello stesso giorno", FUORI_CONTRATTO: "Part-time in un giorno non di contratto",
   ORARIO: "Entrate e uscite incoerenti", RIPOSO: "Riposo da controllare", NON_IN_ZUCCHETTI: "Nel file presenze ma non nello Zucchetti", NON_IN_PRESENZE: "Nello Zucchetti ma non nel file presenze",
   PT_DIVERSO: "Percentuale part-time diversa", MAI_TIMBRA: "Non timbra mai", NON_TIMBRA: "Giorno lavorato senza timbrature", TIMBRA_SENZA_ORE: "Timbrature senza ore nel file",
+  LOG_SENZA_ORE: "In giro nel log, senza ore nel file presenze", ORE_SENZA_LOG: "Ore nel file presenze, ma nel log non c'è",
+  LOG_ORE_SOPRA: "Ore nel file più lunghe del giro", LOG_ORE_SOTTO: "Giro più lungo delle ore nel file", LOG_SENZA_NOME: "Driver del log non riconosciuto",
   DISPARI: "Manca un'entrata o un'uscita", ORE_SOPRA: "Ore imputate più di quelle timbrate", ORE_SOTTO: "Presenza timbrata più lunga delle ore imputate",
 };
 /** Una riga da controllare: per persona e (quasi sempre) per giorno. `chiave` è stabile, per spuntarla come fatta. */
@@ -240,8 +333,10 @@ export type RichiestaGls = { chiave: string; codice: CodiceGls; cf: string; nome
 export type PersonaVerifica = {
   cf: string; nome: string; tipo: string; pct: number | null; inZucchetti: boolean;
   giorniLavorati: number; oreFile: number; giorniTimbrati: number; oreTimbrate: number; giorniSenzaTimbratura: number;
+  /** giorni in cui il log lo dà in giro, e ore di giro (dalla prima entrata all'ultima uscita) */
+  giorniLog: number; oreLog: number;
 };
-export type EsitoVerificaGls = { mese: string; richieste: RichiestaGls[]; persone: PersonaVerifica[]; conZucchetti: boolean; conTimbrature: boolean };
+export type EsitoVerificaGls = { mese: string; richieste: RichiestaGls[]; persone: PersonaVerifica[]; conZucchetti: boolean; conTimbrature: boolean; conLog: boolean };
 
 export type OpzioniVerificaGls = {
   /** scarto tollerato tra ore del file e orario di contratto (h) */
@@ -258,7 +353,7 @@ const n1 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { 
 const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const totGiust = (g: GiornoGls) => Object.values(g.giustificativi).reduce((a, x) => a + (x ?? 0), 0);
 
-export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucchetti | null; timbrature?: Timbrature | null }, o: OpzioniVerificaGls = {}): EsitoVerificaGls {
+export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucchetti | null; timbrature?: Timbrature | null; log?: LogGls | null }, o: OpzioniVerificaGls = {}): EsitoVerificaGls {
   const tolOre = o.tolleranzaOre ?? 0.05, tolT = o.tolleranzaTimbrature ?? 0.25, pausa = o.pausaMin ?? 60, tolP = o.tolleranzaPresenza ?? 0.5;
   const { giornaliero: gio, zucchetti: zu, timbrature: ti } = x;
   const mese = gio.mese, out: RichiestaGls[] = [];
@@ -267,6 +362,19 @@ export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucche
   const zPer = new Map((zu?.mese === mese ? zu.persone : []).map((p) => [p.cf, p]));
   const tPer = new Map((ti?.persone ?? []).map((p) => [p.cf, p]));
   const conZ = !!zu && zu.mese === mese, conT = !!ti;
+  // log: giri per persona e giorno (un driver può fare due giri: si sommano)
+  const lg = x.log?.mese === mese ? x.log : null, conL = !!lg;
+  const abb = lg ? abbinaLog(lg.giri, [...perCf].map(([cf, r]) => ({ cf, nome: r[0].nome, giorni: new Set(r.filter((g) => g.oreLavorate > 0).map((g) => g.data)) }))) : { cf: new Map<string, string>(), senza: [] };
+  const senzaNome = new Set(abb.senza);
+  const logPer = new Map<string, Map<string, { ore: number | null; da: number | null; a: number | null; nota: string }>>();
+  for (const g of lg?.giri ?? []) {
+    const cf = abb.cf.get(chiaveDriverLog(g));
+    if (!cf) continue;
+    const m = logPer.get(cf) ?? new Map(), v = m.get(g.data);
+    m.set(g.data, v ? { ore: v.ore === null || g.durata === null ? v.ore ?? g.durata : r2(v.ore + g.durata), da: v.da, a: g.u2 ?? v.a, nota: [v.nota, g.nota].filter(Boolean).join("; ") } : { ore: g.durata, da: g.e1, a: g.u2, nota: g.nota });
+    logPer.set(cf, m);
+  }
+  const giorniLog = new Set(lg?.date ?? []);
   const persone: PersonaVerifica[] = [];
   const push = (codice: CodiceGls, p: { cf: string; nome: string; tipo: string }, data: string | null, breve: string, ore?: number) =>
     out.push({ chiave: `${mese}|GLS|${p.cf}|${codice}|${data ?? ""}`, codice, cf: p.cf, nome: p.nome, tipo: p.tipo, data, breve, ore });
@@ -298,6 +406,18 @@ export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucche
         push("ORARIO", p, g.data, `orari scritti: ${orari.map((m) => hhmm(m) || "—").join(" · ")} (${n1(g.oreLavorate)} h)`);
       if (/obblig/i.test(g.checkRiposo)) push("RIPOSO", p, g.data, g.checkRiposo.toLowerCase());
 
+      // ── Log giornaliero: chi è uscito in giro quel giorno
+      if (conL) {
+        const giro = logPer.get(cf)?.get(g.data);
+        if (giro && !g.oreLavorate) push("LOG_SENZA_ORE", p, g.data, `nel log è in giro${giro.da !== null ? ` (${hhmm(giro.da)}–${hhmm(giro.a)})` : ""}, nel file presenze 0 h${giust ? `: c'è scritto ${Object.keys(g.giustificativi).join(", ").toLowerCase()}` : ""}`, giro.ore ?? undefined);
+        else if (!giro && g.oreLavorate > 0 && giorniLog.has(g.data) && logPer.has(cf)) push("ORE_SENZA_LOG", p, g.data, `${n1(g.oreLavorate)} h nel file presenze, ma quel giorno nel log non c'è`, g.oreLavorate);
+        else if (giro && giro.ore !== null && g.oreLavorate > 0) {
+          const orari = `${hhmm(giro.da)}–${hhmm(giro.a)}`, pausaAttesa = giro.ore >= 6 ? pausa / 60 : 0;
+          if (g.oreLavorate > giro.ore + tolT) push("LOG_ORE_SOPRA", p, g.data, `${n1(g.oreLavorate)} h nel file, il giro è durato ${n1(giro.ore)} h (${orari}): ${n1(g.oreLavorate - giro.ore)} h in più`, r2(g.oreLavorate - giro.ore));
+          else if (giro.ore - pausaAttesa > g.oreLavorate + tolP) push("LOG_ORE_SOTTO", p, g.data, `giro di ${n1(giro.ore)} h (${orari}), nel file ${n1(g.oreLavorate)} h: anche tolta la pausa restano ${n1(giro.ore - pausaAttesa - g.oreLavorate)} h non imputate`, r2(giro.ore - pausaAttesa - g.oreLavorate));
+        }
+      }
+
       // ── Timbrature, giorno per giorno
       if (conT && t) {
         const tim = t.giorni[g.data] ?? [], ot = oreTimbrate(tim);
@@ -319,15 +439,17 @@ export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucche
     persone.push({
       cf, nome: p.nome, tipo: p.tipo, pct: righe[0].pct, inZucchetti: !!z, giorniLavorati: lavorati.length, oreFile: r2(lavorati.reduce((a, g) => a + g.oreLavorate, 0)),
       giorniTimbrati: conTimbr.length, oreTimbrate: r2(oreT), giorniSenzaTimbratura: conT ? lavorati.filter((g) => !(t?.giorni[g.data]?.length)).length : 0,
+      giorniLog: logPer.get(cf)?.size ?? 0, oreLog: r2([...(logPer.get(cf)?.values() ?? [])].reduce((a, v) => a + (v.ore ?? 0), 0)),
     });
   }
   if (conZ) for (const z of zPer.values()) if (!perCf.has(z.cf)) push("NON_IN_PRESENZE", { cf: z.cf, nome: z.nome, tipo: "SIC" }, null, `ha l'orario nello Zucchetti (${Object.keys(z.giorni).length} giorni), ma nel file presenze non c'è`);
+  for (const d of senzaNome) { const gg = (lg?.giri ?? []).filter((g) => g.driver.trim() === d && !abb.cf.has(chiaveDriverLog(g))); if (!gg.length) continue; push("LOG_SENZA_NOME", { cf: `LOG:${d}`, nome: d, tipo: "" }, null, `nel log ha ${gg.length} giri (dal ${gg[0].data.slice(8)}/${gg[0].data.slice(5, 7)}), ma nel file presenze non trovo con certezza chi è`, gg.length); }
   // chi non timbra mai ha già la sua riga: i suoi giorni senza timbratura non si ripetono uno per uno
   const mai = new Set(out.filter((r) => r.codice === "MAI_TIMBRA").map((r) => r.cf));
   const richieste = out.filter((r) => !(r.codice === "NON_TIMBRA" && mai.has(r.cf)));
   const ordine = Object.keys(AREA) as CodiceGls[];
   richieste.sort((a, b) => ordine.indexOf(a.codice) - ordine.indexOf(b.codice) || a.nome.localeCompare(b.nome) || (a.data ?? "").localeCompare(b.data ?? ""));
-  return { mese, richieste, persone: persone.sort((a, b) => a.nome.localeCompare(b.nome)), conZucchetti: conZ, conTimbrature: conT };
+  return { mese, richieste, persone: persone.sort((a, b) => a.nome.localeCompare(b.nome)), conZucchetti: conZ, conTimbrature: conT, conLog: conL };
 }
 
 /** Conteggi per codice, nell'ordine in cui si leggono. */
@@ -340,7 +462,7 @@ export function riepilogoVerificaGls(e: EsitoVerificaGls) {
 /** Elenco da mandare o da tenere: una riga per richiesta, apribile con Excel. */
 export function csvVerificaGls(e: EsitoVerificaGls): string {
   const r = [["Area", "Cosa", "Persona", "SIC/STD", "Giorno", "Dettaglio"]];
-  const AREE: Record<AreaGls, string> = { PRESENZE: "Presenze", ZUCCHETTI: "Zucchetti", TIMBRATURE: "Timbrature" };
+  const AREE: Record<AreaGls, string> = { PRESENZE: "Presenze", ZUCCHETTI: "Zucchetti", LOG: "Log giornaliero", TIMBRATURE: "Timbrature" };
   for (const x of e.richieste) r.push([AREE[AREA[x.codice]], TITOLO[x.codice], x.nome, x.tipo, x.data ? `${x.data.slice(8, 10)}/${x.data.slice(5, 7)}/${x.data.slice(0, 4)}` : "", x.breve]);
   return "﻿" + r.map((y) => y.map((v) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(";")).join("\r\n");
 }
