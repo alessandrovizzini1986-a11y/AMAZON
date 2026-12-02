@@ -1844,3 +1844,34 @@ model FileCondivisoParte {
 
   @@id([hash, n])
 }
+
+// Richieste di modifica al sito fatte dal super admin nella chat dell'assistente: le legge e le lavora
+// Claude Code in una sessione di sviluppo (stato, risposta e PR li aggiorna lui).
+model RichiestaSviluppo {
+  id          String   @id @default(cuid())
+  numero      Int      @default(autoincrement())
+  titolo      String
+  descrizione String
+  pagina      String? // pagina da cui è partita la richiesta
+  stato       String   @default("NUOVA") // NUOVA | IN_LAVORO | FATTA | SCARTATA
+  risposta    String? // cosa è stato fatto o perché no
+  pr          String? // link alla pull request
+  creatoDaId  String
+  creatoDa    String
+  creatoIl    DateTime @default(now())
+  aggiornatoIl DateTime @updatedAt
+  allegati    RichiestaSviluppoAllegato[]
+
+  @@index([stato])
+}
+
+model RichiestaSviluppoAllegato {
+  id          String            @id @default(cuid())
+  richiestaId String
+  nome        String
+  tipo        String // MIME
+  dati        Bytes // file com'era (o il testo estratto, per i fogli Excel)
+  richiesta   RichiestaSviluppo @relation(fields: [richiestaId], references: [id], onDelete: Cascade)
+
+  @@index([richiestaId])
+}

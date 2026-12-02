@@ -49,3 +49,20 @@ describe("assistente: tabelle e totali", async () => {
     expect(intervalloMese("2026-12").lt.toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 });
+
+describe("assistente: allegati", async () => {
+  const { tipoAllegato, fogliInTesto } = await import("@/domain/assistente");
+  it("riconosce i tipi", () => {
+    expect(tipoAllegato("modulo.PDF", "")).toBe("pdf");
+    expect(tipoAllegato("foto.jpg", "image/jpeg")).toBe("immagine");
+    expect(tipoAllegato("Inventario.xlsx", "")).toBe("foglio");
+    expect(tipoAllegato("dati.csv", "text/csv")).toBe("testo");
+    expect(tipoAllegato("programma.exe", "application/octet-stream")).toBeNull();
+    expect(tipoAllegato("vecchio.xls", "")).toBeNull();
+  });
+  it("foglio in testo, senza righe vuote, tagliato se lungo", () => {
+    const t = fogliInTesto([{ name: "DPI", rows: [["Articolo", "Qta"], [null, null], ["Giacca; L", 3], [new Date("2026-12-01"), null]] }]);
+    expect(t).toBe('### Foglio "DPI" (3 righe)\nArticolo;Qta\nGiacca  L;3\n2026-12-01');
+    expect(fogliInTesto([{ name: "A", rows: Array.from({ length: 500 }, (_, i) => [`riga ${i}`, "x".repeat(50)]) }], 1000)).toContain("file tagliato");
+  });
+});

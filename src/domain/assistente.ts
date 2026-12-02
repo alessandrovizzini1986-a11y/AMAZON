@@ -78,3 +78,34 @@ export function intervalloMese(m: string): { gte: Date; lt: Date } {
   const [a, mm] = m.split("-").map(Number);
   return { gte: new Date(Date.UTC(a, mm - 1, 1)), lt: new Date(Date.UTC(a, mm, 1)) };
 }
+
+// ── allegati della chat (PDF, immagini, fogli Excel/CSV, testo)
+/** Peso massimo di un allegato e di tutti gli allegati di una conversazione: una richiesta a Vercel non supera 4,5 MB. */
+export const MAX_ALLEGATO = 3 * 1024 * 1024;
+export const MAX_ALLEGATI_TOTALE = 3 * 1024 * 1024;
+/** Testo massimo di un foglio o file di testo (circa 15 000 parole). */
+export const MAX_TESTO_ALLEGATO = 60_000;
+export type TipoAllegato = "pdf" | "immagine" | "foglio" | "testo";
+export const IMMAGINI = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
+/** Che tipo di allegato è, dal nome e dal tipo MIME; null = non si può allegare. */
+export function tipoAllegato(nome: string, mime: string): TipoAllegato | null {
+  const n = nome.toLowerCase();
+  if (mime === "application/pdf" || n.endsWith(".pdf")) return "pdf";
+  if (IMMAGINI.includes(mime) || /\.(png|jpe?g|webp|gif)$/.test(n)) return "immagine";
+  if (/\.(xlsx|xlsm)$/.test(n)) return "foglio";
+  if (/\.(csv|txt|md|json)$/.test(n) || mime.startsWith("text/")) return "testo";
+  return null;
+}
+
+/** Un foglio Excel in testo per il modello: un blocco per foglio, celle separate da ";", righe vuote tolte, tagliato a `max` caratteri. */
+export function fogliInTesto(fogli: { name: string; rows: (string | number | boolean | Date | null)[][] }[], max = MAX_TESTO_ALLEGATO): string {
+  const cella = (c: string | number | boolean | Date | null) => (c === null ? "" : c instanceof Date ? c.toISOString().slice(0, 10) : String(c).replace(/[\r\n;]+/g, " ").trim());
+  let out = "";
+  for (const f of fogli) {
+    const righe = f.rows.map((r) => r.map(cella)).filter((r) => r.some((c) => c));
+    out += `### Foglio "${f.name}" (${righe.length} righe)\n${righe.map((r) => r.join(";").replace(/;+$/, "")).join("\n")}\n\n`;
+    if (out.length > max) break;
+  }
+  return out.length > max ? `${out.slice(0, max)}\n… (file tagliato: è troppo lungo per leggerlo tutto)` : out.trim();
+}

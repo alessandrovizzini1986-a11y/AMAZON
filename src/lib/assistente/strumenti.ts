@@ -4,6 +4,7 @@ import type { BetaRunnableTool } from "@anthropic-ai/sdk/lib/tools/BetaRunnableT
 import type { SessionUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
+import { audit } from "@/lib/audit";
 import { getSearchBlocks } from "@/lib/vademecum";
 import { cercaPagine, pagineCercabili, puoAprire } from "@/components/navModel";
 import { cercaBlocchi, meseValido, tabella, totali } from "@/domain/assistente";
@@ -18,7 +19,9 @@ const taglia = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` :
  * Strumenti dell'assistente: solo letture, sempre con i permessi di chi fa la domanda
  * (stesso controllo delle pagine: permesso del ruolo e voci di menu nascoste).
  */
-export function strumentiPer(user: SessionUser) {
+type AllegatoChat = { tipo: "pdf" | "immagine" | "testo"; nome: string; dati: string; media?: string };
+
+export function strumentiPer(user: SessionUser, ctx: { pagina: string | null; allegati: AllegatoChat[] } = { pagina: null, allegati: [] }) {
   const vedeFlotta = can(user, "vehicle.view") && puoAprire(user, "/vehicles");
   const soloStation = user.role === "ADMIN" ? undefined : user.stationId ?? "__nessuna__";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,6 +109,33 @@ ${viste.map((v) => `- ${v.id}: ${v.titolo}. ${v.descr} Pagina: ${v.pagina}`).joi
         } catch {
           return `Non riesco a leggere ${v.titolo} in questo momento.`;
         }
+      },
+    }));
+  }
+  // solo il super admin: richieste di modifica al sito, che lavora Claude Code
+  if (user.superAdmin) {
+    strumenti.push(betaTool({
+      name: "richiesta_modifica",
+      description: "Salva una richiesta di modifica al sito (una funzione nuova, un errore da correggere, un testo, un controllo) per Claude Code, che la legge e la lavora in una sessione di sviluppo. Usalo SOLO dopo che l'utente ha confermato il riassunto. Gli allegati della conversazione vengono salvati con la richiesta.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          titolo: { type: "string", description: "titolo breve, es. 'Ferie residue: export Excel per station'" },
+          descrizione: { type: "string", description: "cosa va cambiato e perché, con le pagine coinvolte e gli esempi dati dall'utente" },
+        },
+        required: ["titolo", "descrizione"],
+        additionalProperties: false,
+      },
+      run: async ({ titolo, descrizione }) => {
+        const r = await db.richiestaSviluppo.create({
+          data: {
+            titolo: String(titolo).slice(0, 200), descrizione: String(descrizione).slice(0, 8000), pagina: ctx.pagina, creatoDaId: user.id, creatoDa: user.name,
+            allegati: { create: ctx.allegati.map((a) => ({ nome: a.nome.slice(0, 200), tipo: a.tipo === "pdf" ? "application/pdf" : a.tipo === "immagine" ? (a.media ?? "image/png") : "text/plain", dati: a.tipo === "testo" ? Buffer.from(a.dati, "utf8") : Buffer.from(a.dati, "base64") })) },
+          },
+          select: { numero: true },
+        });
+        await audit({ userId: user.id, action: "richiesta.sviluppo", entity: "RichiestaSviluppo", entityId: String(r.numero), meta: { titolo: String(titolo).slice(0, 200), allegati: ctx.allegati.length } });
+        return `Richiesta n. ${r.numero} salvata${ctx.allegati.length ? ` con ${ctx.allegati.length} allegati` : ""}. La trovi in /richieste; Claude Code la lavora alla prossima sessione di sviluppo.`;
       },
     }));
   }
