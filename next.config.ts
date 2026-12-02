@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     "/vademecum/[slug]": ["./content/vademecum/**"],
     "/api/vademecum/search-index": ["./content/vademecum/**"],
     "/vademecum/img/[name]": ["./content/vademecum/img/**"],
+    "/api/assistente": ["./content/vademecum/*.md"],
   },
   // pdf.js (fatture Amazon) gira solo nel browser: il modulo "canvas" di Node non serve
   webpack: (config) => {

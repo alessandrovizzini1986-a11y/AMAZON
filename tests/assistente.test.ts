@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { cercaBlocchi, parole, pezziRisposta, puoUsareAssistente } from "@/domain/assistente";
+
+describe("assistente del sito", () => {
+  it("toglie le parole vuote e gli accenti", () => {
+    expect(parole("Come si fa la fine mese delle Presenze?")).toEqual(["fine", "mese", "presenze"]);
+    expect(parole("Cos'è il 6° giorno")).toContain("giorno");
+  });
+  it("cerca nel vademecum: conta di più il titolo", () => {
+    const blocchi = [
+      { page: "Presenze", section: "Fine mese", text: "Confronta tracking e Zucchetti." },
+      { page: "Multe", section: "Flusso", text: "La fine del mese si chiudono le multe." },
+      { page: "Glossario", section: "DPI", text: "Dispositivi di protezione." },
+    ];
+    expect(cercaBlocchi("fine mese presenze", blocchi).map((b) => b.section)).toEqual(["Fine mese", "Flusso"]);
+    expect(cercaBlocchi("il la di", blocchi)).toEqual([]);
+  });
+  it("nella risposta diventano link solo i percorsi interni", () => {
+    expect(pezziRisposta("Vai su [Archivio](/presenze/archivio) e **trascina** i file")).toEqual([
+      { tipo: "testo", testo: "Vai su " }, { tipo: "link", testo: "Archivio", href: "/presenze/archivio" },
+      { tipo: "testo", testo: " e " }, { tipo: "grassetto", testo: "trascina" }, { tipo: "testo", testo: " i file" },
+    ]);
+    expect(pezziRisposta("[clicca](https://esempio.it)")).toEqual([{ tipo: "testo", testo: "[clicca](https://esempio.it)" }]);
+    expect(pezziRisposta("[x](javascript:alert(1))")[0].tipo).toBe("testo");
+  });
+  it("non è per driver e Compliance", () => {
+    expect(puoUsareAssistente("ADMIN")).toBe(true);
+    expect(puoUsareAssistente("DRIVER")).toBe(false);
+    expect(puoUsareAssistente("COMPLIANCE")).toBe(false);
+  });
+});

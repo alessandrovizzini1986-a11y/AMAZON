@@ -5,6 +5,8 @@ import { BottomGruppoLink } from "./NavLink";
 import { NavIcon } from "./icons";
 import { GRUPPI_DESTRA, comeVoceMenu, menuPer, pagineCercabili, vociBarra } from "./navModel";
 import { CercaPagine } from "./CercaPagine";
+import { Assistente } from "./Assistente";
+import { puoUsareAssistente } from "@/domain/assistente";
 import { MenuMobile, GruppoMenu } from "./MenuMobile";
 import { MenuAttivoBarra } from "./MenuAttivo";
 import { MarcaScroll } from "./MarcaScroll";
@@ -66,6 +68,8 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
           <div data-tour="account" className="ml-auto flex items-center gap-2 md:ml-0">
             {/* posto dell'albero di Natale (components/natale): vuoto e nascosto fuori stagione */}
             <span data-albero-natale className="empty:hidden" />
+            {/* assistente con intelligenza artificiale: compare solo quando la chiave Anthropic è impostata sul server */}
+            {!!process.env.ANTHROPIC_API_KEY && puoUsareAssistente(user.role) && <Assistente />}
             {pagine.length > 2 && <CercaPagine pagine={pagine} />}
             <Link
               href="/account"
