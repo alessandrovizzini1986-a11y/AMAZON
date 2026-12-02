@@ -36,3 +36,28 @@ describe("feste del pupazzo", () => {
     expect(dataDiProva("6-01", d(2026, 12, 2))?.getFullYear()).toBe(2027);
   });
 });
+
+describe("pupazzo che si sposta e gioca", async () => {
+  const { posizioneLibera, pallaGiocoliere } = await import("@/app/login/neve/gioco");
+  it("resta dentro lo schermo", () => {
+    expect(posizioneLibera(-50, 1200, null)).toBe(30);
+    expect(posizioneLibera(5000, 1200, null)).toBe(1170);
+  });
+  it("lasciato dietro il riquadro del login, va dal lato più vicino", () => {
+    const riq = { l: 400, r: 800 };
+    expect(posizioneLibera(450, 1200, riq)).toBe(360);
+    expect(posizioneLibera(760, 1200, riq)).toBe(840);
+    expect(posizioneLibera(200, 1200, riq)).toBe(200);
+  });
+  it("se non c'è posto ai lati (telefono) resta dov'è", () => {
+    expect(posizioneLibera(200, 390, { l: 16, r: 374 })).toBe(200);
+  });
+  it("il giocoliere: le palle partono da una mano, salgono e arrivano all'altra", () => {
+    const a = pallaGiocoliere(0, 0), meta = pallaGiocoliere(425, 0), fine = pallaGiocoliere(849, 0);
+    expect(a.dx).toBeCloseTo(-1); expect(a.su).toBeCloseTo(0);
+    expect(meta.su).toBeCloseTo(1); expect(fine.dx).toBeGreaterThan(0.99);
+    // le tre palle non sono mai tutte nello stesso punto
+    const tre = [0, 1, 2].map((i) => pallaGiocoliere(300, i).dx);
+    expect(new Set(tre.map((x) => x.toFixed(2))).size).toBe(3);
+  });
+});
