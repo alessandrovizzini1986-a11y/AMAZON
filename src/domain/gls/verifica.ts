@@ -1,0 +1,348 @@
+/**
+ * Verifica del tracking GLS di Castel Maggiore, come la "Verifica tracking" di Amazon ma con i file di GLS:
+ *  - il file presenze ("GLS_Castel_Maggiore_-_Presenze_<MESE>_<AAAA>_Delivery.xlsx"), foglio "Presenze":
+ *    una riga per persona e giorno con entrate, uscite, ore lavorate e giustificativi;
+ *  - lo Zucchetti ("GLS_<AAAA>_<MM>_Castelmaggiore__Autisti.xlsm"), foglio "ORARI": l'orario standard di
+ *    ogni dipendente, giorno per giorno (E1, U1, E2, U2);
+ *  - l'export delle timbrature (Badgebox), fogli "Quantità verticali" e "Timbrature verticali".
+ * Tre domande: le ore scritte tornano con l'orario di contratto? chi non timbra e quando? le ore imputate
+ * sono quelle timbrate? Modulo puro: nessuna dipendenza dal server.
+ */
+import { at, isoOf, num, text, weekday, type Cell, type SheetGrid } from "@/domain/presenze/grid";
+import { normCf } from "@/domain/costi/anagrafica";
+import { MESI_IT, leggiAnagraficaGls } from "./presenze";
+
+const s = (v: Cell) => text(v).trim();
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const isoData = (v: Cell): string | null => {
+  if (v instanceof Date) return isoOf(v);
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s(v));
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return /^\d{4}-\d{2}-\d{2}/.test(s(v)) ? s(v).slice(0, 10) : null;
+};
+/** Ora di una cella Excel in minuti dalla mezzanotte: orario (Date), frazione di giorno o testo "HH:MM". */
+export function minutiDi(v: Cell): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  if (v instanceof Date) return v.getUTCHours() * 60 + v.getUTCMinutes();
+  if (typeof v === "number") return v >= 0 && v < 1 ? Math.round(v * 1440) : null;
+  const m = /^(\d{1,2})[:.](\d{2})/.exec(s(v));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+export const hhmm = (min: number | null) => (min === null ? "" : `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`);
+/** Ore tra entrata e uscita (se l'uscita è prima dell'entrata, è il giorno dopo). */
+const durata = (e: number, u: number) => ((u >= e ? u - e : u + 1440 - e) / 60);
+
+// ───────────────────────── File presenze: foglio "Presenze" (una riga per persona e giorno) ─────────────────────────
+
+export const GIUSTIFICATIVI_GLS = ["Ferie", "Ex festività", "ROL", "Legge 104", "Permesso sindacale", "Malattia", "PNR", "Visita medica", "Donazione sangue", "Altri giustificativi"] as const;
+export type GiustificativoGls = (typeof GIUSTIFICATIVI_GLS)[number];
+/** Intestazioni del foglio (minuscole) → giustificativo. La colonna senza nome ("..") è "Altri giustificativi", come nel foglio del mese. */
+const COL_GIUST: [RegExp, GiustificativoGls][] = [
+  [/^ore ferie$/, "Ferie"], [/^ore ex fest/, "Ex festività"], [/^rol$/, "ROL"], [/^ore 104$/, "Legge 104"], [/^permesso sindacale$/, "Permesso sindacale"],
+  [/^ore malattia$/, "Malattia"], [/^pnr$/, "PNR"], [/visita medica/, "Visita medica"], [/donazione sangue/, "Donazione sangue"], [/^\.+$|altri giustificativi/, "Altri giustificativi"],
+];
+
+export type GiornoGls = {
+  cf: string; nome: string; tipo: "SIC" | "STD" | ""; mansione: string; pct: number | null; oreGiorno: number; data: string;
+  /** entrate e uscite scritte nel file, in minuti dalla mezzanotte */
+  e1: number | null; u1: number | null; e2: number | null; u2: number | null;
+  oreLavorate: number; giustificativi: Partial<Record<GiustificativoGls, number>>; oreExtra: number; festivo: boolean; cessato: boolean; riga: number;
+  /** avviso scritto dal file nella colonna "CHECK RIPOSO" */
+  checkRiposo: string;
+};
+export type GiornalieroGls = { mese: string; giorni: GiornoGls[]; date: string[] };
+
+export const isGiornalieroGls = (sheets: SheetGrid[]) => sheets.some((w) => w.name.trim().toLowerCase() === "presenze" && w.rows.slice(0, 4).some((r) => r.some((v) => s(v).toLowerCase() === "ore lavorate")));
+
+export function leggiGiornalieroGls(sheets: SheetGrid[], mese: string): GiornalieroGls {
+  const ws = sheets.find((w) => w.name.trim().toLowerCase() === "presenze");
+  if (!ws) throw new Error('foglio "Presenze" non trovato nel file presenze GLS');
+  const hr = ws.rows.slice(0, 5).findIndex((r) => r.some((v) => s(v).toLowerCase() === "codice fiscale") && r.some((v) => s(v).toLowerCase() === "ore lavorate"));
+  if (hr < 0) throw new Error('nel foglio "Presenze" manca la riga delle intestazioni (Codice fiscale … Ore lavorate)');
+  const h = ws.rows[hr].map((v) => s(v).toLowerCase().replace(/\s+/g, " "));
+  const c = (...n: string[]) => h.findIndex((x) => n.includes(x));
+  const k = { tipo: c("sic/std"), mans: c("man.", "mansione"), pct: c("pt/ft"), og: c("ore giorno"), data: c("data"), cf: c("codice fiscale"), nome: c("nome e cognome"), dec: c("ore decimale"), extra: c("ore extra"), riposo: c("check riposo"), stato: c("status"), tg: c("tipo giorno quota diurna") };
+  const manca = (["data", "cf", "dec"] as const).filter((x) => k[x] < 0);
+  if (manca.length) throw new Error(`nel foglio "Presenze" mancano colonne (${manca.join(", ")})`);
+  // le quattro colonne orario si chiamano "ENTRATA 1, USCITA 1, ENTRATA 1, USCITA 1": valgono per posizione
+  const orari = h.map((x, i) => (/^(entrata|uscita)/.test(x) ? i : -1)).filter((i) => i >= 0).slice(0, 4);
+  if (orari.length < 4) throw new Error('nel foglio "Presenze" mancano le colonne di entrata e uscita');
+  const giust = h.map((x, i) => [i, COL_GIUST.find(([re]) => re.test(x))?.[1]] as const).filter((x): x is readonly [number, GiustificativoGls] => !!x[1] && x[0] > orari[3] && (k.extra < 0 || x[0] < k.extra));
+  // il nome nel foglio è una formula: quando non si legge, vale quello dell'Anagrafica
+  const anag = new Map<string, string>();
+  try { for (const a of leggiAnagraficaGls(sheets)) anag.set(a.cf, `${a.cognome} ${a.nome}`.trim()); } catch { /* file senza Anagrafica: restano i nomi del foglio */ }
+  const nomeDi = (cf: string, v: Cell) => { const t = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : ""; return anag.get(cf) || t || cf; };
+  const giorni: GiornoGls[] = [];
+  for (let r = hr + 1; r < ws.rows.length; r++) {
+    const cf = normCf(s(at(ws, r, k.cf))), data = isoData(at(ws, r, k.data));
+    if (!cf || !data?.startsWith(mese)) continue;
+    const [e1, u1, e2, u2] = orari.map((i) => minutiDi(at(ws, r, i)));
+    const g: Partial<Record<GiustificativoGls, number>> = {};
+    for (const [i, nome] of giust) { const v = num(at(ws, r, i)); if (v) g[nome] = r2((g[nome] ?? 0) + v); }
+    const tipo = s(at(ws, r, k.tipo)).toUpperCase(), pct = k.pct >= 0 && s(at(ws, r, k.pct)) !== "" ? num(at(ws, r, k.pct)) : null;
+    const riposo = k.riposo >= 0 ? s(at(ws, r, k.riposo)) : "";
+    giorni.push({
+      cf, nome: nomeDi(cf, k.nome >= 0 ? at(ws, r, k.nome) : null), tipo: tipo === "SIC" || tipo === "STD" ? tipo : "", mansione: k.mans >= 0 ? s(at(ws, r, k.mans)) : "",
+      pct: pct === null ? null : pct > 1 ? pct / 100 : pct, oreGiorno: k.og >= 0 ? num(at(ws, r, k.og)) : 0, data, e1, u1, e2, u2,
+      oreLavorate: r2(num(at(ws, r, k.dec))), giustificativi: g, oreExtra: k.extra >= 0 ? r2(num(at(ws, r, k.extra))) : 0,
+      festivo: k.tg >= 0 && s(at(ws, r, k.tg)).toLowerCase() === "festivo" && weekday(data) < 5, cessato: k.stato >= 0 && s(at(ws, r, k.stato)).toLowerCase() === "cessato", riga: r + 1,
+      checkRiposo: riposo.startsWith("#") ? "" : riposo,
+    });
+  }
+  if (!giorni.length) throw new Error(`nel foglio "Presenze" non ci sono righe di ${MESI_IT[Number(mese.slice(5)) - 1].toLowerCase()}`);
+  return { mese, giorni, date: [...new Set(giorni.map((x) => x.data))].sort() };
+}
+
+// ───────────────────────── Zucchetti: orario standard per dipendente e giorno ─────────────────────────
+
+export type GiornoStandard = { e1: number | null; u1: number | null; e2: number | null; u2: number | null; ore: number };
+export type PersonaZucchetti = { matricola: string; cf: string; nome: string; pct: number | null; giorni: Record<string, GiornoStandard> };
+export type Zucchetti = { mese: string; persone: PersonaZucchetti[]; date: string[] };
+
+const rigaTestataZ = (ws: SheetGrid) => ws.rows.slice(0, 6).findIndex((r) => r.some((v) => s(v).toUpperCase() === "MATR") && r.some((v) => s(v).toUpperCase() === "VERSO"));
+export const isZucchetti = (sheets: SheetGrid[]) => sheets.some((w) => rigaTestataZ(w) >= 0);
+
+export function leggiZucchetti(sheets: SheetGrid[]): Zucchetti {
+  const ws = sheets.find((w) => rigaTestataZ(w) >= 0);
+  if (!ws) throw new Error("non è uno Zucchetti: manca il foglio con le colonne MATR e VERSO");
+  const hr = rigaTestataZ(ws), h = ws.rows[hr];
+  const c = (n: string) => h.findIndex((v) => s(v).toUpperCase() === n);
+  const k = { matr: c("MATR"), cf: c("CODICE FISCALE"), nome: c("COGNOME NOME"), pt: c("%PT"), verso: c("VERSO") };
+  if (k.cf < 0) throw new Error('nello Zucchetti manca la colonna "CODICE FISCALE"');
+  const cols: { c: number; d: string }[] = [];
+  h.forEach((v, i) => { const d = i > k.verso ? isoData(v) : null; if (d) cols.push({ c: i, d }); });
+  if (!cols.length) throw new Error("nello Zucchetti mancano le colonne dei giorni");
+  const mese = cols[0].d.slice(0, 7);
+  const per = new Map<string, PersonaZucchetti & { versi: Record<string, (number | null)[]> }>();
+  for (let r = hr + 1; r < ws.rows.length; r++) {
+    const cf = normCf(s(at(ws, r, k.cf))), verso = s(at(ws, r, k.verso)).toUpperCase();
+    if (!cf || !["E1", "U1", "E2", "U2"].includes(verso)) continue;
+    const pt = k.pt >= 0 && s(at(ws, r, k.pt)) !== "" ? num(at(ws, r, k.pt)) : null;
+    const p = per.get(cf) ?? { matricola: s(at(ws, r, k.matr)), cf, nome: k.nome >= 0 ? s(at(ws, r, k.nome)) : "", pct: pt === null ? null : pt > 1 ? pt / 100 : pt, giorni: {}, versi: {} };
+    p.versi[verso] = cols.map((x) => minutiDi(at(ws, r, x.c)));
+    per.set(cf, p);
+  }
+  const persone = [...per.values()].map(({ versi, ...p }) => {
+    cols.forEach((x, i) => {
+      const [e1, u1, e2, u2] = ["E1", "U1", "E2", "U2"].map((v) => versi[v]?.[i] ?? null);
+      const ore = (e1 !== null && u1 !== null ? durata(e1, u1) : 0) + (e2 !== null && u2 !== null ? durata(e2, u2) : 0);
+      if (ore > 0) p.giorni[x.d] = { e1, u1, e2, u2, ore: r2(ore) };
+    });
+    return p;
+  });
+  return { mese, persone, date: cols.map((x) => x.d) };
+}
+
+// ───────────────────────── Timbrature: una riga per timbratura ─────────────────────────
+
+export type Timbratura = { min: number; verso: "E" | "U"; nota: string };
+export type PersonaTimbrature = { cf: string; nome: string; giorni: Record<string, Timbratura[]> };
+export type Timbrature = { mese: string; persone: PersonaTimbrature[] };
+
+const foglioTv = (sheets: SheetGrid[]) => sheets.find((w) => w.name.trim().toLowerCase().startsWith("timbrature vert"));
+export const isTimbrature = (sheets: SheetGrid[]) => !!foglioTv(sheets);
+
+/** Tutte le timbrature del mese, per codice fiscale (l'export contiene anche le station Amazon: si filtra dopo, per persona). */
+export function leggiTimbrature(sheets: SheetGrid[], mese: string): Timbrature {
+  const tv = foglioTv(sheets);
+  if (!tv) throw new Error('foglio "Timbrature verticali" non trovato nell\'export delle timbrature');
+  const th = tv.rows.slice(0, 15).findIndex((r) => r.some((v) => s(v).toLowerCase() === "codice") && r.some((v) => s(v).toLowerCase() === "v"));
+  if (th < 0) throw new Error('nel foglio "Timbrature verticali" manca la riga delle intestazioni (Codice, D, H, V)');
+  const h = tv.rows[th].map((v) => s(v).toLowerCase());
+  const k = { nome: h.indexOf("nome"), cog: h.indexOf("cognome"), cf: h.indexOf("codice"), d: h.indexOf("d"), h: h.indexOf("h"), v: h.indexOf("v"), nota: h.indexOf("note") };
+  const per = new Map<string, PersonaTimbrature>();
+  for (let r = th + 1; r < tv.rows.length; r++) {
+    const cf = normCf(s(at(tv, r, k.cf))), d = isoData(at(tv, r, k.d)), min = minutiDi(at(tv, r, k.h)), v = s(at(tv, r, k.v)).toUpperCase();
+    if (!cf || !d?.startsWith(mese) || min === null || (v !== "E" && v !== "U")) continue;
+    const p = per.get(cf) ?? { cf, nome: `${s(at(tv, r, k.cog))} ${s(at(tv, r, k.nome))}`.trim(), giorni: {} };
+    (p.giorni[d] ??= []).push({ min, verso: v, nota: k.nota >= 0 ? s(at(tv, r, k.nota)) : "" });
+    per.set(cf, p);
+  }
+  for (const p of per.values()) for (const d of Object.keys(p.giorni)) p.giorni[d].sort((a, b) => a.min - b.min || (a.verso === b.verso ? 0 : a.verso === "E" ? -1 : 1));
+  return { mese, persone: [...per.values()] };
+}
+
+/**
+ * Timbrature ripetute o sbagliate, sistemate prima di contare le ore:
+ *  - entrata e uscita nello stesso minuto sono un tocco solo (il lettore le registra tutte e due): vale come
+ *    entrata se la persona è fuori, come uscita se è dentro;
+ *  - un'uscita premuta per sbaglio subito prima dell'entrata si ignora;
+ *  - più entrate di fila contano come la prima, più uscite di fila come l'ultima.
+ */
+export function senzaDoppie(grezze: Timbratura[], sbaglioMin = 3): Timbratura[] {
+  type Tocco = { min: number; verso: "E" | "U" | "?"; nota: string };
+  const tocchi: Tocco[] = [];
+  for (let i = 0; i < grezze.length; i++) {
+    const x = grezze[i], y = grezze[i + 1];
+    if (x.verso === "E" && y?.verso === "U" && y.min - x.min <= 1) {
+      tocchi.push({ ...x, verso: "?" });
+      while (grezze[i + 1] && grezze[i + 1].min - x.min <= 1) i++; // tutte le registrazioni dello stesso tocco
+    }
+    else tocchi.push(x);
+  }
+  const out: Timbratura[] = [];
+  let dentro = false;
+  tocchi.forEach((x, i) => {
+    const dopo = tocchi[i + 1];
+    if (x.verso === "U" && !dentro && dopo && dopo.verso !== "U" && dopo.min - x.min <= sbaglioMin) return;
+    const verso = x.verso === "?" ? (dentro ? "U" : "E") : x.verso, u = out[out.length - 1];
+    if (u && u.verso === verso) { if (verso === "U") out[out.length - 1] = { ...x, verso }; }
+    else out.push({ ...x, verso });
+    dentro = verso === "E";
+  });
+  return out;
+}
+
+/**
+ * Ore timbrate in un giorno: somma delle coppie entrata → uscita, pause comprese se non sono timbrate ("lorde").
+ * `dispari` = manca un'entrata o un'uscita: le ore non si possono calcolare.
+ */
+export function oreTimbrate(grezze: Timbratura[]): { ore: number | null; coppie: number; dispari: boolean; da: number | null; a: number | null } {
+  const t = senzaDoppie(grezze);
+  if (!t.length) return { ore: null, coppie: 0, dispari: false, da: null, a: null };
+  let ore = 0, coppie = 0, aperta: number | null = null, dispari = false;
+  for (const x of t) {
+    if (x.verso === "E") { if (aperta !== null) dispari = true; aperta = x.min; }
+    else if (aperta === null) dispari = true;
+    else { ore += (x.min - aperta) / 60; coppie++; aperta = null; }
+  }
+  if (aperta !== null) dispari = true;
+  return { ore: dispari ? null : r2(ore), coppie, dispari, da: t[0].min, a: t[t.length - 1].min };
+}
+
+// ───────────────────────── La verifica ─────────────────────────
+
+export type CodiceGls =
+  | "VUOTO" // giorno di contratto senza ore e senza giustificativo
+  | "MANCANO" // ore lavorate + giustificativi sotto l'orario di contratto
+  | "TROPPE" // giustificativo intero e anche ore lavorate
+  | "FUORI_CONTRATTO" // part-time che lavora in un giorno non di contratto: il file le conta come ordinarie
+  | "ORARIO" // entrate e uscite incoerenti
+  | "RIPOSO" // avviso del file sul riposo
+  | "NON_IN_ZUCCHETTI" | "NON_IN_PRESENZE" | "PT_DIVERSO" // confronto con lo Zucchetti
+  | "MAI_TIMBRA" | "NON_TIMBRA" | "TIMBRA_SENZA_ORE" | "DISPARI"
+  | "ORE_SOPRA" // nel file più ore di quelle passate tra entrata e uscita
+  | "ORE_SOTTO"; // presenza timbrata molto più lunga delle ore nel file
+export type AreaGls = "PRESENZE" | "ZUCCHETTI" | "TIMBRATURE";
+export const AREA: Record<CodiceGls, AreaGls> = {
+  VUOTO: "PRESENZE", MANCANO: "PRESENZE", TROPPE: "PRESENZE", FUORI_CONTRATTO: "PRESENZE", ORARIO: "PRESENZE", RIPOSO: "PRESENZE",
+  NON_IN_ZUCCHETTI: "ZUCCHETTI", NON_IN_PRESENZE: "ZUCCHETTI", PT_DIVERSO: "ZUCCHETTI",
+  MAI_TIMBRA: "TIMBRATURE", NON_TIMBRA: "TIMBRATURE", TIMBRA_SENZA_ORE: "TIMBRATURE", DISPARI: "TIMBRATURE", ORE_SOPRA: "TIMBRATURE", ORE_SOTTO: "TIMBRATURE",
+};
+export const TITOLO: Record<CodiceGls, string> = {
+  VUOTO: "Giorno di contratto vuoto", MANCANO: "Ore sotto l'orario di contratto", TROPPE: "Giustificativo e lavoro nello stesso giorno", FUORI_CONTRATTO: "Part-time in un giorno non di contratto",
+  ORARIO: "Entrate e uscite incoerenti", RIPOSO: "Riposo da controllare", NON_IN_ZUCCHETTI: "Nel file presenze ma non nello Zucchetti", NON_IN_PRESENZE: "Nello Zucchetti ma non nel file presenze",
+  PT_DIVERSO: "Percentuale part-time diversa", MAI_TIMBRA: "Non timbra mai", NON_TIMBRA: "Giorno lavorato senza timbrature", TIMBRA_SENZA_ORE: "Timbrature senza ore nel file",
+  DISPARI: "Manca un'entrata o un'uscita", ORE_SOPRA: "Ore imputate più di quelle timbrate", ORE_SOTTO: "Presenza timbrata più lunga delle ore imputate",
+};
+/** Una riga da controllare: per persona e (quasi sempre) per giorno. `chiave` è stabile, per spuntarla come fatta. */
+export type RichiestaGls = { chiave: string; codice: CodiceGls; cf: string; nome: string; tipo: string; data: string | null; breve: string; ore?: number };
+export type PersonaVerifica = {
+  cf: string; nome: string; tipo: string; pct: number | null; inZucchetti: boolean;
+  giorniLavorati: number; oreFile: number; giorniTimbrati: number; oreTimbrate: number; giorniSenzaTimbratura: number;
+};
+export type EsitoVerificaGls = { mese: string; richieste: RichiestaGls[]; persone: PersonaVerifica[]; conZucchetti: boolean; conTimbrature: boolean };
+
+export type OpzioniVerificaGls = {
+  /** scarto tollerato tra ore del file e orario di contratto (h) */
+  tolleranzaOre?: number;
+  /** quanto le ore del file possono superare il tempo tra entrata e uscita prima di segnalarlo (h) */
+  tolleranzaTimbrature?: number;
+  /** pausa non timbrata che si considera normale in una giornata intera (minuti) */
+  pausaMin?: number;
+  /** oltre la pausa, quanto la presenza timbrata può superare le ore del file prima di segnalarlo (h) */
+  tolleranzaPresenza?: number;
+};
+
+const n1 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const totGiust = (g: GiornoGls) => Object.values(g.giustificativi).reduce((a, x) => a + (x ?? 0), 0);
+
+export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucchetti | null; timbrature?: Timbrature | null }, o: OpzioniVerificaGls = {}): EsitoVerificaGls {
+  const tolOre = o.tolleranzaOre ?? 0.05, tolT = o.tolleranzaTimbrature ?? 0.25, pausa = o.pausaMin ?? 60, tolP = o.tolleranzaPresenza ?? 0.5;
+  const { giornaliero: gio, zucchetti: zu, timbrature: ti } = x;
+  const mese = gio.mese, out: RichiestaGls[] = [];
+  const perCf = new Map<string, GiornoGls[]>();
+  for (const g of gio.giorni) perCf.set(g.cf, [...(perCf.get(g.cf) ?? []), g]);
+  const zPer = new Map((zu?.mese === mese ? zu.persone : []).map((p) => [p.cf, p]));
+  const tPer = new Map((ti?.persone ?? []).map((p) => [p.cf, p]));
+  const conZ = !!zu && zu.mese === mese, conT = !!ti;
+  const persone: PersonaVerifica[] = [];
+  const push = (codice: CodiceGls, p: { cf: string; nome: string; tipo: string }, data: string | null, breve: string, ore?: number) =>
+    out.push({ chiave: `${mese}|GLS|${p.cf}|${codice}|${data ?? ""}`, codice, cf: p.cf, nome: p.nome, tipo: p.tipo, data, breve, ore });
+
+  for (const [cf, righe] of perCf) {
+    righe.sort((a, b) => a.data.localeCompare(b.data));
+    const p = { cf, nome: righe[0].nome, tipo: righe[0].tipo }, z = zPer.get(cf), t = tPer.get(cf);
+    const attivo = righe.some((g) => g.oreLavorate > 0 || totGiust(g) > 0);
+    const lavorati = righe.filter((g) => g.oreLavorate > 0);
+
+    // ── Zucchetti: chi c'è e con che part-time (lo Zucchetti riguarda i dipendenti, non i somministrati)
+    if (conZ && p.tipo === "SIC" && !z && attivo) push("NON_IN_ZUCCHETTI", p, null, "ha ore o giustificativi nel file presenze, ma nello Zucchetti non c'è");
+    if (z && righe[0].pct !== null && z.pct !== null && Math.abs(righe[0].pct - z.pct) > 0.005) push("PT_DIVERSO", p, null, `part-time ${n1(righe[0].pct * 100)}% nel file presenze, ${n1(z.pct * 100)}% nello Zucchetti`);
+
+    for (const g of righe) {
+      const st = z?.giorni[g.data], giust = totGiust(g), tot = g.oreLavorate + giust;
+      // ── Presenze: orario di contratto (solo per chi è nello Zucchetti, dove l'orario è scritto giorno per giorno)
+      if (z && !g.cessato) {
+        if (st && !g.festivo) {
+          if (tot <= tolOre) push("VUOTO", p, g.data, `orario di contratto ${n1(st.ore)} h, nel file non c'è niente: manca un giustificativo?`, st.ore);
+          else if (tot < st.ore - tolOre) push("MANCANO", p, g.data, `${n1(tot)} h tra lavoro e giustificativi, l'orario di contratto è ${n1(st.ore)} h: mancano ${n1(st.ore - tot)} h`, r2(st.ore - tot));
+        }
+        if (!st && g.oreLavorate > 0 && weekday(g.data) < 5 && !g.festivo && (z.pct ?? 1) < 0.999 && g.oreExtra < g.oreLavorate - tolOre)
+          push("FUORI_CONTRATTO", p, g.data, `${n1(g.oreLavorate)} h in un giorno che non è di contratto: il file ne conta ${n1(g.oreLavorate - g.oreExtra)} come ordinarie`, r2(g.oreLavorate - g.oreExtra));
+      }
+      if (g.oreLavorate > 0 && giust >= g.oreGiorno - tolOre && g.oreGiorno > 0) push("TROPPE", p, g.data, `${n1(giust)} h di ${Object.keys(g.giustificativi).join(" + ").toLowerCase()} e anche ${n1(g.oreLavorate)} h lavorate`, g.oreLavorate);
+      const orari = [g.e1, g.u1, g.e2, g.u2];
+      if ((g.e1 === null) !== (g.u2 === null) || (g.u1 === null) !== (g.e2 === null) || (g.e1 !== null && g.u1 !== null && g.u1 < g.e1) || (g.u1 !== null && g.e2 !== null && g.e2 < g.u1) || g.oreLavorate > 13)
+        push("ORARIO", p, g.data, `orari scritti: ${orari.map((m) => hhmm(m) || "—").join(" · ")} (${n1(g.oreLavorate)} h)`);
+      if (/obblig/i.test(g.checkRiposo)) push("RIPOSO", p, g.data, g.checkRiposo.toLowerCase());
+
+      // ── Timbrature, giorno per giorno
+      if (conT && t) {
+        const tim = t.giorni[g.data] ?? [], ot = oreTimbrate(tim);
+        if (g.oreLavorate > 0 && !tim.length) push("NON_TIMBRA", p, g.data, `${n1(g.oreLavorate)} h nel file, nessuna timbratura`, g.oreLavorate);
+        else if (!g.oreLavorate && tim.length) push("TIMBRA_SENZA_ORE", p, g.data, `timbrature ${tim.map((y) => `${y.verso} ${hhmm(y.min)}`).join(", ")}, nel file 0 h${giust ? ` (${Object.keys(g.giustificativi).join(", ").toLowerCase()})` : ""}`);
+        else if (ot.dispari) push("DISPARI", p, g.data, `timbrature ${tim.map((y) => `${y.verso} ${hhmm(y.min)}`).join(", ")}: manca ${tim.filter((y) => y.verso === "E").length > tim.filter((y) => y.verso === "U").length ? "un'uscita" : "un'entrata"}`);
+        else if (ot.ore !== null && g.oreLavorate > 0) {
+          // le ore timbrate sono lorde (pausa compresa): nel file devono stare sotto, ma non troppo
+          const orari = `${hhmm(ot.da)}–${hhmm(ot.a)}`, pausaAttesa = ot.coppie === 1 && ot.ore >= 6 ? pausa / 60 : 0;
+          if (g.oreLavorate > ot.ore + tolT) push("ORE_SOPRA", p, g.data, `${n1(g.oreLavorate)} h nel file, ma tra entrata e uscita (${orari}) ci sono ${n1(ot.ore)} h: ${n1(g.oreLavorate - ot.ore)} h in più`, r2(g.oreLavorate - ot.ore));
+          else if (ot.ore - pausaAttesa > g.oreLavorate + tolP) push("ORE_SOTTO", p, g.data, `timbrate ${n1(ot.ore)} h (${orari}), nel file ${n1(g.oreLavorate)} h: anche tolta la pausa restano ${n1(ot.ore - pausaAttesa - g.oreLavorate)} h non imputate`, r2(ot.ore - pausaAttesa - g.oreLavorate));
+        }
+      }
+    }
+    // ── Timbrature: chi non timbra mai
+    const conTimbr = t ? Object.keys(t.giorni).filter((d) => d.startsWith(mese)) : [];
+    if (conT && lavorati.length && !conTimbr.length) push("MAI_TIMBRA", p, null, `${lavorati.length} giorni lavorati nel file (${n1(lavorati.reduce((a, g) => a + g.oreLavorate, 0))} h), nessuna timbratura nel mese`, lavorati.length);
+    let oreT = 0; for (const d of conTimbr) oreT += oreTimbrate(t!.giorni[d]).ore ?? 0;
+    persone.push({
+      cf, nome: p.nome, tipo: p.tipo, pct: righe[0].pct, inZucchetti: !!z, giorniLavorati: lavorati.length, oreFile: r2(lavorati.reduce((a, g) => a + g.oreLavorate, 0)),
+      giorniTimbrati: conTimbr.length, oreTimbrate: r2(oreT), giorniSenzaTimbratura: conT ? lavorati.filter((g) => !(t?.giorni[g.data]?.length)).length : 0,
+    });
+  }
+  if (conZ) for (const z of zPer.values()) if (!perCf.has(z.cf)) push("NON_IN_PRESENZE", { cf: z.cf, nome: z.nome, tipo: "SIC" }, null, `ha l'orario nello Zucchetti (${Object.keys(z.giorni).length} giorni), ma nel file presenze non c'è`);
+  // chi non timbra mai ha già la sua riga: i suoi giorni senza timbratura non si ripetono uno per uno
+  const mai = new Set(out.filter((r) => r.codice === "MAI_TIMBRA").map((r) => r.cf));
+  const richieste = out.filter((r) => !(r.codice === "NON_TIMBRA" && mai.has(r.cf)));
+  const ordine = Object.keys(AREA) as CodiceGls[];
+  richieste.sort((a, b) => ordine.indexOf(a.codice) - ordine.indexOf(b.codice) || a.nome.localeCompare(b.nome) || (a.data ?? "").localeCompare(b.data ?? ""));
+  return { mese, richieste, persone: persone.sort((a, b) => a.nome.localeCompare(b.nome)), conZucchetti: conZ, conTimbrature: conT };
+}
+
+/** Conteggi per codice, nell'ordine in cui si leggono. */
+export function riepilogoVerificaGls(e: EsitoVerificaGls) {
+  const per = new Map<CodiceGls, { righe: number; persone: Set<string> }>();
+  for (const r of e.richieste) { const x = per.get(r.codice) ?? { righe: 0, persone: new Set<string>() }; x.righe++; x.persone.add(r.cf); per.set(r.codice, x); }
+  return (Object.keys(AREA) as CodiceGls[]).filter((c) => per.has(c)).map((c) => ({ codice: c, area: AREA[c], titolo: TITOLO[c], righe: per.get(c)!.righe, persone: per.get(c)!.persone.size }));
+}
+
+/** Elenco da mandare o da tenere: una riga per richiesta, apribile con Excel. */
+export function csvVerificaGls(e: EsitoVerificaGls): string {
+  const r = [["Area", "Cosa", "Persona", "SIC/STD", "Giorno", "Dettaglio"]];
+  const AREE: Record<AreaGls, string> = { PRESENZE: "Presenze", ZUCCHETTI: "Zucchetti", TIMBRATURE: "Timbrature" };
+  for (const x of e.richieste) r.push([AREE[AREA[x.codice]], TITOLO[x.codice], x.nome, x.tipo, x.data ? `${x.data.slice(8, 10)}/${x.data.slice(5, 7)}/${x.data.slice(0, 4)}` : "", x.breve]);
+  return "﻿" + r.map((y) => y.map((v) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(";")).join("\r\n");
+}
+
+export { gg as giornoBreve };
