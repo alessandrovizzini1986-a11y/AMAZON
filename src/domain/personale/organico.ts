@@ -5,20 +5,25 @@
  * - organico contro anagrafica costi (CDL): chi manca e chi non c'è più → la stima SIC è sbagliata finché non si aggiorna.
  */
 export type Persona = { cf: string; matricola: string; cognome: string; nome: string; station: string; mansione: string; dataCessazione: Date | null; causaCessazione: string; scadenzaTd: Date | null; dataAssunzione: Date | null };
-export type Dispositivo = { tipo: "Telefono" | "SIM"; assegnatario: string | null; station: string | null; stato: string | null; cosa: string };
+export type Dispositivo = {
+  tipo: "Telefono" | "SIM"; assegnatario: string | null; station: string | null; stato: string | null; cosa: string;
+  /** situazione corretta a mano dalla pagina Telefoni e SIM (o dalla chat): vince sullo stato scritto nel file */
+  manuale?: string | null;
+};
 export type RigaCdl = { cf: string; cognome: string; nome: string; station: string };
 
 /** Nome senza accenti, apostrofi e ordine: "Rossi Mario" e "MARIO ROSSI" sono la stessa persona. */
 export const chiaveNome = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
 
 const GIORNO = 864e5;
-/** Un dispositivo reso o rotto non è più in mano alla persona. */
-const inMano = (stato: string | null) => !/RESTITUIT|ROTTO|ROTAZIONE|BACKUP|SMARRIT|FURTO/i.test(stato ?? "");
+/** Un dispositivo reso, rotto, a rotazione o di scorta non è più in mano alla persona. La correzione a mano vince sul file. */
+const inMano = (d: Pick<Dispositivo, "stato" | "manuale">) =>
+  d.manuale ? !["ROTAZIONE", "SCORTA", "DISMESSO"].includes(d.manuale) : !/RESTITUIT|ROTTO|ROTAZIONE|BACKUP|SMARRIT|FURTO/i.test(d.stato ?? "");
 
 export function controlliOrganico(organico: Persona[], dispositivi: Dispositivo[], cdl: RigaCdl[], oggi: Date, giorniTd = 60) {
   const perNome = new Map<string, Dispositivo[]>();
   for (const d of dispositivi) {
-    if (!d.assegnatario?.trim() || !inMano(d.stato)) continue;
+    if (!d.assegnatario?.trim() || !inMano(d)) continue;
     const k = chiaveNome(d.assegnatario);
     perNome.set(k, [...(perNome.get(k) ?? []), d]);
   }

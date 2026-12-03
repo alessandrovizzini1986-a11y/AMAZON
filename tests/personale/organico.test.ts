@@ -16,6 +16,13 @@ describe("incroci dell'organico", () => {
     expect(c.daRitirare[0].dispositivi.map((x) => x.tipo)).toEqual(["Telefono"]);
     expect(c.attivi).toBe(1);
   });
+  it("la correzione a mano vince sullo stato del file: a rotazione o di scorta non è più da ritirare", () => {
+    const org = [p({ dataCessazione: new Date("2026-11-15"), causaCessazione: "DIMISSIONI" })];
+    expect(controlliOrganico(org, [d({ manuale: "ROTAZIONE" })], [], oggi).daRitirare).toHaveLength(0);
+    expect(controlliOrganico(org, [d({ manuale: "SCORTA" }), d({ tipo: "SIM", manuale: "DISMESSO" })], [], oggi).daRitirare).toHaveLength(0);
+    // corretto a mano come ancora assegnato: resta da ritirare anche se il file dice "rotazione"
+    expect(controlliOrganico(org, [d({ stato: "ROTAZIONE", manuale: "ASSEGNATO" })], [], oggi).daRitirare).toHaveLength(1);
+  });
   it("contratti a termine: solo quelli che scadono entro i giorni dati, dal più vicino", () => {
     const c = controlliOrganico([p({ scadenzaTd: new Date("2027-01-10") }), p({ cf: "B", scadenzaTd: new Date("2026-12-05") }), p({ cf: "C", scadenzaTd: new Date("2027-06-01") })], [], [], oggi);
     expect(c.inScadenza.map((x) => [x.persona.cf, x.giorni])).toEqual([["B", 8], ["A", 44]]);

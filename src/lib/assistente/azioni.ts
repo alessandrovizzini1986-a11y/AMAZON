@@ -40,7 +40,7 @@ async function situazioneOra(tipo: "TEL" | "SIM", chiave: string, x: { inWind: b
 export const AZIONI: Azione[] = [
   {
     id: "telefono_situazione", pagina: "/telefoni", perm: "telefoni.manage",
-    descr: `Cambia la situazione di un telefono aziendale: ${SIT_DESCR}. La correzione resta anche quando si ricaricano i file delle station. Parametri: cerca (tag, IMEI, numero o nome dell'assegnatario), situazione.`,
+    descr: `Cambia la situazione di un telefono aziendale: ${SIT_DESCR}. La stessa situazione va anche alla SIM con lo stesso tag (quella dentro il telefono). La correzione resta anche quando si ricaricano i file delle station. Parametri: cerca (tag, IMEI, numero o nome dell'assegnatario), situazione.`,
     parametri: { cerca: { type: "string" }, situazione: { type: "string", enum: [...SITUAZIONI, "CALCOLATA"] } }, richiesti: ["cerca", "situazione"],
     prepara: async (p) => {
       const c = testo(p.cerca, 80);
@@ -50,9 +50,22 @@ export const AZIONI: Azione[] = [
       if (ts.length > 1) return `Ci sono ${ts.length} telefoni: ${elenco(ts.map((t) => `${t.tag ?? "senza tag"} ${t.modello ?? ""} ${t.station ?? ""} ${t.assegnatario ?? ""}`.trim()))}. Chiedi quale (meglio il tag).`;
       const t = ts[0], nuova = p.situazione === "CALCOLATA" ? null : (p.situazione as Situazione);
       const desc = `${t.tag ?? "senza tag"} · ${t.modello ?? "modello ?"} · ${t.station ?? "station ?"} · ${t.numero ?? "senza numero"} · assegnato a ${t.assegnatario ?? "nessuno"}`;
-      return { riassunto: `Telefono ${desc}`, prima: await situazioneOra("TEL", t.imei, t), dopo: nuova ? `${nuova} (corretta a mano)` : `${situazioneConWind(t)} (dai file, senza correzione)`, dati: { imei: t.imei, situazione: nuova } };
+      // la SIM con lo stesso tag è quella dentro il telefono: segue la stessa situazione
+      const sims = t.tag ? await db.sim.findMany({ where: { tag: { equals: t.tag, mode: "insensitive" } }, select: { numero: true, inWind: true, statoWind: true, stato: true, note: true, assegnatario: true } }) : [];
+      const primaSim = await Promise.all(sims.map(async (x) => `SIM …${x.numero.slice(-4)}: ${await situazioneOra("SIM", x.numero, x)}`));
+      return {
+        riassunto: `Telefono ${desc}${sims.length ? ` e ${sims.length === 1 ? "la sua SIM" : "le sue SIM"} (${sims.map((x) => `…${x.numero.slice(-4)}`).join(", ")}, stesso tag)` : ""}`,
+        prima: [`telefono: ${await situazioneOra("TEL", t.imei, t)}`, ...primaSim].join(" · "),
+        dopo: nuova ? `${nuova} (corretta a mano)${sims.length ? ", telefono e SIM" : ""}` : `${situazioneConWind(t)} (dai file, senza correzione)`,
+        dati: { imei: t.imei, situazione: nuova, sim: sims.map((x) => x.numero) },
+      };
     },
-    esegui: async (d) => { await impostaSituazione({ tipo: "TEL", chiave: String(d.imei), situazione: (d.situazione as Situazione | null) ?? null }); return "Situazione del telefono aggiornata."; },
+    esegui: async (d) => {
+      const sit = (d.situazione as Situazione | null) ?? null, sims = (d.sim as string[] | undefined) ?? [];
+      await impostaSituazione({ tipo: "TEL", chiave: String(d.imei), situazione: sit });
+      for (const n of sims) await impostaSituazione({ tipo: "SIM", chiave: n, situazione: sit });
+      return sims.length ? `Situazione del telefono e della SIM aggiornata.` : "Situazione del telefono aggiornata.";
+    },
   },
   {
     id: "sim_situazione", pagina: "/telefoni", perm: "telefoni.manage",
