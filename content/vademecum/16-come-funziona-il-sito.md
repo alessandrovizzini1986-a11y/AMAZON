@@ -116,7 +116,7 @@ La prima volta che apri un modulo compare un riquadro **"Prima volta qui?"** con
 
 ## Assistente (prova)
 
-In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'intelligenza artificiale (Claude Opus) che risponde a domande sul lavoro nel sito.
+In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'intelligenza artificiale (Claude Opus) che risponde a domande sul lavoro nel sito. Con **–** (o il tasto Esc) la chat si riduce a un'icona tonda in basso a destra, su tutte le pagine: toccandola si riapre con la conversazione. Se arriva una risposta mentre è ridotta, sull'icona compare un pallino rosso. Con **×** si chiude.
 
 | Cosa sa fare | Cosa non fa |
 |---|---|
