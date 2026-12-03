@@ -108,7 +108,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "organico_std", titolo: "Somministrati STD dal file dell'agenzia (Query STD-SL)", pagina: "/personale-buste",
-    descr: "Contratti di somministrazione di Amazon (per station) e GLS delivery Bologna (station GLS), dall'ultimo file dell'agenzia del mese: mansione, orario, inizio, prima fine, proroghe, fine attuale, motivo di uscita, tariffa oraria fatturata. fine 2078 = indeterminato con l'agenzia. Filtri: station, mese (del file), cerca (cognome o nome).",
+    descr: "Contratti di somministrazione di Amazon (per station) e GLS delivery Bologna (station GLS), dall'ultimo file dell'agenzia del mese: mansione, orario, inizio, prima fine, proroghe, fine attuale, motivo di uscita, costo orario (colonna Costo = ora ordinaria fatturata nell'ADIT) e tariffa (colonna Tariffa del file, circa l'8% più alta: non è quella dell'ADIT). fine 2078 = indeterminato con l'agenzia. Filtri: station, mese (del file), cerca (cognome o nome).",
     mesi: async () => distinti((await db.stdContratto.findMany({ distinct: ["versione"], select: { versione: true } })).map((r) => r.versione.slice(0, 7))),
     righe: async (f) => {
       const v = await db.stdContratto.findFirst({ where: { versione: { startsWith: f.mese! } }, orderBy: { versione: "desc" }, select: { versione: true } });
@@ -116,7 +116,7 @@ export const VISTE: Vista[] = [
       return (await db.stdContratto.findMany({
         where: { versione: v.versione, station: ST(f), ...(f.cerca ? { OR: [{ cognome: like(f.cerca) }, { nome: like(f.cerca) }] } : {}) },
         orderBy: [{ station: "asc" }, { cognome: "asc" }],
-      })).map((r) => ({ file_al: r.versione, station: r.station === "PIU_STATION" ? r.stationFile : r.station, persona: `${r.cognome} ${r.nome}`, mansione: r.mansione, orario: r.ftPt === "FT" ? "tempo pieno" : `${r.pctPt ?? ""}%`, ore_settimana: r.oreSettimana, inizio: r.dataInizio, prima_fine: r.primaFine, proroghe: r.numProroghe, fine: r.dataRealeFine, uscito: r.motivoCessazione, tipo: r.tipoContratto, tariffa_eur_ora: r.tariffa }));
+      })).map((r) => ({ file_al: r.versione, station: r.station === "PIU_STATION" ? r.stationFile : r.station, persona: `${r.cognome} ${r.nome}`, mansione: r.mansione, orario: r.ftPt === "FT" ? "tempo pieno" : `${r.pctPt ?? ""}%`, ore_settimana: r.oreSettimana, inizio: r.dataInizio, prima_fine: r.primaFine, proroghe: r.numProroghe, fine: r.dataRealeFine, uscito: r.motivoCessazione, tipo: r.tipoContratto, costo_eur_ora: r.costoOrario, tariffa_file_eur_ora: r.tariffa }));
     },
     per: "station",
   },

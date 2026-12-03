@@ -9,10 +9,10 @@ export async function ultimaQueryStd(): Promise<{ versione: string; caricatoIl: 
   return { versione: u.versione, caricatoIl: u.caricatoIl, contratti: xs.map(({ versione: _v, caricatoIl: _c, ...c }) => ({ ...c, cliente: c.cliente as ContrattoStd["cliente"] })) };
 }
 
-/** Tariffe orarie medie dell'ultimo file dell'agenzia, per station: confronto con le tariffe ricavate dall'ADIT. */
-export async function tariffeQueryStd(): Promise<{ versione: string; perStation: { station: string; tariffa: number | null; contratti: number }[] } | null> {
+/** Costo orario medio (colonna "Costo", quella che l'agenzia fattura nell'ADIT come ora ordinaria) dell'ultimo file, per station. */
+export async function tariffeQueryStd(): Promise<{ versione: string; perStation: { station: string; costo: number | null; tariffa: number | null; contratti: number }[] } | null> {
   const q = await ultimaQueryStd();
   if (!q) return null;
   const per = tariffeMedie(q.contratti.filter((c) => c.station && c.station !== "PIU_STATION"), q.versione, (c) => c.station!);
-  return { versione: q.versione, perStation: per.map((x) => ({ station: x.cliente, tariffa: x.tariffa, contratti: x.contratti })) };
+  return { versione: q.versione, perStation: per.map((x) => ({ station: x.cliente, costo: x.costo, tariffa: x.tariffa, contratti: x.contratti })) };
 }

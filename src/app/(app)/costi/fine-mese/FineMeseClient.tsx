@@ -36,7 +36,7 @@ type Props = {
   mese: string; fineMese: string; canRun: boolean; tariffe: ValorePerData[]; parametri: ValorePerData[]; versioneParametri: string | null;
   festivi: Festivo[]; tariffeStd: TariffeStd | null;
   /** tariffe medie per station dal file mensile dell'agenzia (Query STD-SL): solo confronto, la stima usa l'ADIT */
-  tariffeAgenzia?: { versione: string; perStation: { station: string; tariffa: number | null; contratti: number }[] } | null; meseTariffe: string | null; aditCtrl: AggregatoAdit; meseCtrl: string | null;
+  tariffeAgenzia?: { versione: string; perStation: { station: string; costo: number | null; tariffa: number | null; contratti: number }[] } | null; meseTariffe: string | null; aditCtrl: AggregatoAdit; meseCtrl: string | null;
   anagrafica: { mese: string; eta: number } | null; zucchetti: { il: string; da: string } | null; oreLavoroPrec: Record<string, number> | null;
   righeCdl: RigaCDL[]; aditDwh: { station: string; voce: string; quantita: number; costo: number; teste: number }[]; utente: string;
   mog: DatiMogClient;
@@ -319,7 +319,7 @@ export function FineMeseClient(p: Props) {
           <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT")} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze → Fine mese)</>}</Semaforo>
           <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>Anagrafica CDL: {p.anagrafica ? <>versione {it(p.anagrafica.mese)} ({p.anagrafica.eta} mesi){p.anagrafica.eta > 3 && " — più di 3 mesi, chiedi a HR quella nuova"}</> : "nessuna (serve per la stima SIC)"}</Semaforo>
           <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
-          {p.tariffeAgenzia && <li className="list-none pl-6 text-xs text-ink-muted">Confronto: tariffa oraria media dal file dell&apos;agenzia al {it(p.tariffeAgenzia.versione)} (contratti attivi, pesata sulle ore) · {p.tariffeAgenzia.perStation.map((x) => `${x.station === "GLS" ? "GLS Bologna" : x.station} ${eur(x.tariffa ?? 0)}`).join(" · ")} €/h{p.tariffeStd ? <> · Standard ADIT {eur(p.tariffeStd.STANDARD)} €/h</> : null}. La stima usa ancora l&apos;ADIT.</li>}
+          {p.tariffeAgenzia && <li className="list-none pl-6 text-xs text-ink-muted">Confronto: costo orario medio dal file dell&apos;agenzia al {it(p.tariffeAgenzia.versione)} (colonna Costo, contratti attivi, pesato sulle ore) · {p.tariffeAgenzia.perStation.map((x) => `${x.station === "GLS" ? "GLS Bologna" : x.station} ${eur(x.costo ?? 0)}`).join(" · ")} €/h{p.tariffeStd ? <> · Standard ADIT {eur(p.tariffeStd.STANDARD)} €/h</> : null}. La stima usa l&apos;ADIT, che ha anche maggiorazioni, festività e carenza.</li>}
         </ul>
         <div className="mt-4"><Dropzone condividi={false} titolo="Aggiungi tracking all'archivio" aiuto="costi.tracking" accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
           testo={<>Gli stessi file del modulo Presenze: se li hai già caricati lì non serve. Restano solo in questo browser.</>} /></div>
