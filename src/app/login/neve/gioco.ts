@@ -52,12 +52,34 @@ export const FRASI_CADUTA = ["Aaaah!", "Ehi! C'ero sopra io!", "Ahia… la pross
 /** Il pupazzo può stare sopra il riquadro solo se sopra c'è posto per tutta la sua altezza (sul telefono di solito no). */
 export const puoStareSopra = (riqTop: number, scala: number) => riqTop > 125 * scala + 20;
 
+/** C'è spazio per la scaletta su quel lato del riquadro? (sul telefono il riquadro occupa quasi tutta la larghezza) */
+export const spazioScala = (riq: { l: number; r: number }, W: number, lato: -1 | 0 | 1, spazio = 70) => (lato < 0 ? riq.l > spazio : lato > 0 ? W - riq.r > spazio : false);
 /** Da che lato appoggiare la scaletta: dove c'è spazio (prima a sinistra), 0 se non c'è da nessuna parte. */
 export function latoScala(riq: { l: number; r: number }, W: number, spazio = 70): -1 | 0 | 1 {
-  if (riq.l > spazio) return -1;
-  if (W - riq.r > spazio) return 1;
+  if (spazioScala(riq, W, -1, spazio)) return -1;
+  if (spazioScala(riq, W, 1, spazio)) return 1;
   return 0;
 }
+
+/**
+ * Scaletta pieghevole che si apre: u (0..1) del tempo di apertura → quanta lunghezza si vede (da ripiegata a tutta)
+ * e quanto sono ancora piegate le stanghe (zig-zag, 1 = chiusa).
+ */
+export function aperturaScala(u: number): { lungo: number; piega: number } {
+  const v = limita(u, 0, 1), e = 1 - (1 - v) * (1 - v);
+  return { lungo: 0.18 + 0.82 * e, piega: 1 - e };
+}
+
+/** Il cappello che torna per magia: spirale che si stringe mentre sale e scende sulla testa (u 0..1). */
+export function voloMagico(u: number, da: { x: number; y: number }, a: { x: number; y: number }, s = 1): { x: number; y: number; rot: number } {
+  const v = limita(u, 0, 1), e = v * v * (3 - 2 * v);
+  return { x: da.x + (a.x - da.x) * e + Math.sin(v * Math.PI * 4) * 34 * s * (1 - v), y: da.y + (a.y - da.y) * e - Math.sin(v * Math.PI) * 110 * s, rot: v * Math.PI * 4 };
+}
+
+export const FRASI_VADO_CAPPELLO = ["Va be', scendo a riprendermelo ☃", "Il mio cappello! Arrivo…", "Tiro fuori la scaletta e vado 🎩"];
+export const FRASI_SALGO_CAPPELLO = ["Il cappello è lassù… salgo!", "Su a riprendermi il cappello 🎩"];
+export const FRASI_MAGIA = ["Abracadabra… cappello, torna! ✨", "Per i poteri del freddo polare! ❄", "Sim sala bim, cappello a me! ✨"];
+export const FRASI_TADA = ["Ta-dà! Mago di neve 🎩", "Visto? Magia ✨", "E nessuno ha visto il trucco ☃"];
 
 export type GeoScala = { xp: number; yp: number; xt: number; yt: number; L: number; a0: number };
 /** Scaletta appoggiata: piede sulla neve a 34 px dal riquadro, cima sul bordo. a0 = inclinazione dalla verticale. */

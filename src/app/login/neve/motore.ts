@@ -12,7 +12,8 @@ import { festaDi } from "./feste";
 
 import {
   FRASI_ATTERRA, FRASI_BLOCCATO, FRASI_CADUTA, FRASI_CAPPELLO, FRASI_GRAZIE, FRASI_HMPF, FRASI_NOIA, FRASI_NUOVA_SCALA, FRASI_PASSI, FRASI_SALGO, FRASI_SCAVO, FRASI_SCENDO,
-  FRASI_SCOCCIATO, FRASI_SOPRA, FRASI_VOLO, aCaso, cimaScala, distanzaSegmento, geometriaScala, latoScala, limita, pallaGiocoliere, posizioneLibera, puoStareSopra, xSullaScala, type GeoScala,
+  FRASI_SCOCCIATO, FRASI_SOPRA, FRASI_VOLO, FRASI_VADO_CAPPELLO, FRASI_SALGO_CAPPELLO, FRASI_MAGIA, FRASI_TADA, aCaso, aperturaScala, cimaScala, distanzaSegmento, geometriaScala, latoScala,
+  limita, pallaGiocoliere, posizioneLibera, puoStareSopra, spazioScala, voloMagico, xSullaScala, type GeoScala,
 } from "./gioco";
 
 type Fiocco = { x: number; y: number; r: number; vx: number; vy: number; f: number; vicino: boolean };
@@ -135,16 +136,17 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
 
   // ── pupazzo
   const pz = { x: 0, s: 1, tappe: o.vivo ? 5 : 0, pop: [0, 0, 0, 0, 0] as number[], vivo: o.vivo, battito: 0, salto: 0, fumetto: "", fumettoFino: 0, voloT0: 0, voloY: 0, finito: false,
-    alza: 0, vAlza: 0, incl: 0, scocciatoFino: 0,
+    alza: 0, vAlza: 0, incl: 0, scocciatoFino: 0, magiaFino: 0,
     // dove sta: a terra, sopra il riquadro del login (xRel = distanza dal bordo sinistro), o sulla scaletta (yScala = altezza dei piedi)
     posto: "terra" as "terra" | "riquadro" | "scala", xRel: 0, yScala: 0 };
   // la scaletta: mai usata, appoggiata, che cade, a terra (la neve la seppellisce), che si rialza
   // yTerra: altezza fissa del piede da quando cade (se seguisse la neve, la neve non la coprirebbe mai)
-  const scala = { lato: 0 as -1 | 0 | 1, stato: "via" as "via" | "su" | "cade" | "terra" | "alza", t0: 0, yTerra: 0 };
+  // apre = scala pieghevole tirata fuori adesso (da sopra si apre verso il basso)
+  const scala = { lato: 0 as -1 | 0 | 1, stato: "via" as "via" | "su" | "cade" | "terra" | "alza", t0: 0, yTerra: 0, apre: false, daSopra: false };
   // una sequenza di azioni del pupazzo: scendere, salire, recuperare la scaletta
   let missione: { fasi: string[]; t0: number } | null = null;
   // il cappello: in testa, in volo, a terra, o che torna in testa con un salto
-  const cap = { stato: "testa" as "testa" | "cade" | "terra" | "torna", x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, t0: 0, x0: 0, y0: 0, r0: 0, aTerraDa: 0, chiesto: false, cadra: false, solo: false };
+  const cap = { stato: "testa" as "testa" | "cade" | "terra" | "torna", x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, t0: 0, x0: 0, y0: 0, r0: 0, aTerraDa: 0, chiesto: false, cadra: false, solo: false, magia: false, magiaDa: 0 };
   // trascinamento (tieni premuto e sposta), passeggiata a saltelli, giochi da fermo
   const tr = { premuto: false, attivo: false, id: -1, t0: 0, x0: 0, y0: 0, dx: 0, dy: 0, vx: 0, px: 0 };
   let verso: { a: number; t0: number } | null = null;
@@ -170,7 +172,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       const raw = localStorage.getItem(CHIAVE_POSTO) ?? "";
       const v = raw.startsWith("{") ? JSON.parse(raw) as { f?: number; sopra?: boolean; xRel?: number; lato?: number; scala?: string } : { f: Number(raw) };
       if (v.f && v.f > 0 && v.f < 1) pz.x = libera(v.f * W);
-      if (v.lato === -1 || v.lato === 1) { scala.lato = v.lato; scala.stato = v.scala === "terra" ? "terra" : "su"; if (latoScala(riq, W) === 0) scala.stato = "via"; }
+      if ((v.lato === -1 || v.lato === 1) && v.scala !== "via" && spazioScala(riq, W, v.lato)) { scala.lato = v.lato; scala.stato = v.scala === "terra" ? "terra" : "su"; }
       if (v.sopra && riq.ok && puoStareSopra(riq.t, pz.s)) { pz.posto = "riquadro"; pz.xRel = limita(v.xRel ?? 40, 22, riq.r - riq.l - 22); pz.x = riq.l + pz.xRel; }
     } catch { /* niente */ }
   }
@@ -192,6 +194,11 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     riq = { l: b.left, t: b.top, r: b.right, b: b.bottom, ok: b.width > 0 };
     // sopra il riquadro il pupazzo si sposta con lui (finestra ridimensionata)
     if (pz.posto === "riquadro") { if (riq.ok && puoStareSopra(riq.t, pz.s)) pz.x = riq.l + limita(pz.xRel, 22, riq.r - riq.l - 22); else { pz.posto = "terra"; pz.x = libera(pz.x); } }
+    // la finestra è cambiata e su quel lato non c'è più posto (telefono, finestra stretta): la scaletta si rimette via
+    if (scala.lato && riq.ok && W && !spazioScala(riq, W, scala.lato)) {
+      if (pz.posto === "scala") { pz.posto = "terra"; pz.alza = Math.max(0, H - pz.yScala); pz.vAlza = 0; missione = null; verso = null; }
+      scala.lato = 0; scala.stato = "via";
+    }
     if (nuovaMappa || cambiato) { const v = suRiq; suRiq = new Float32Array(Math.ceil(b.width / COL) + 1); suRiq.set(v.subarray(0, Math.min(v.length, suRiq.length))); }
   }
   misura();
@@ -351,12 +358,15 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   }
   function lanciaCappello() {
     const te = parti()[2];
-    Object.assign(cap, { stato: "cade", x: te.x, y: te.y - te.r * 0.82, vx: tr.vx * 0.7 + (Math.random() - 0.5) * 3, vy: -3 - Math.random() * 2, rot: pz.incl, vr: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.1), chiesto: false, cadra: false });
+    Object.assign(cap, { stato: "cade", x: te.x, y: te.y - te.r * 0.82, vx: tr.vx * 0.7 + (Math.random() - 0.5) * 3, vy: -3 - Math.random() * 2, rot: pz.incl, vr: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.1), chiesto: false, cadra: false, magia: false, magiaDa: 0 });
   }
   /** Il cappello torna in testa con un salto: grazie se l'hai ridato tu, scocciato se è andato a prenderselo. */
   function cappelloInTesta(daSolo: boolean) {
-    Object.assign(cap, { stato: "torna", t0: tempoOra(), x0: cap.x, y0: cap.y, r0: cap.rot, solo: daSolo });
-    verso = null; gioco = null; fermoDa = tempoOra();
+    Object.assign(cap, { stato: "torna", t0: tempoOra(), x0: cap.x, y0: cap.y, r0: cap.rot, solo: daSolo, magia: false, magiaDa: 0 });
+    // stava andando a prenderlo: se camminava verso il cappello si ferma, se era a metà scaletta finisce il giro
+    if (missione) { if (missione.fasi[0] === "cappello") { missione = null; verso = null; } else { missione.fasi = missione.fasi.filter((f) => f !== "cappello"); if (!missione.fasi.length) missione = null; } }
+    else verso = null;
+    gioco = null; fermoDa = tempoOra();
     if (daSolo) { pz.scocciatoFino = tempoOra() + 7000; pz.salto = 10; parla(aCaso(FRASI_SCOCCIATO), 3500); }
     else parla(aCaso(FRASI_GRAZIE), 3000);
   }
@@ -396,13 +406,17 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       if (!cap.chiesto && !tr.premuto && pz.alza === 0) { cap.chiesto = true; cap.aTerraDa = t; parla(`${aCaso(FRASI_CAPPELLO)} ${tocco ? "Toccalo" : "Cliccalo"} 🎩`, 5500); }
       // nessuno lo aiuta: va a prenderselo da solo
       if (cap.chiesto && !tr.premuto && !verso && !missione && t - cap.aTerraDa > 8000) {
-        // stesso piano: va a prenderlo a saltelli; altrimenti lo richiama da dov'è, scocciato
+        // stesso piano: va a prenderlo a saltelli; altrimenti ci va con la scaletta (o, se non può, la magia)
         if (capSopra === (pz.posto === "riquadro") && pz.posto !== "scala") verso = { a: pz.posto === "riquadro" ? limita(cap.x, riq.l + 22, riq.r - 22) : limita(cap.x, 24, W - 24), t0: t };
-        else cappelloInTesta(true);
+        else if (!cap.magiaDa) vaAlCappello(t);
       }
+      // bloccato sopra senza scaletta: dopo essersi lamentato, la magia
+      if (cap.magiaDa && t > cap.magiaDa && !tr.premuto) magia(t);
     } else if (cap.stato === "torna") {
-      const u = Math.min(1, (t - cap.t0) / 450);
-      if (u >= 1) { cap.stato = "testa"; if (!cap.solo) pz.salto = 10; }
+      const u = (t - cap.t0) / (cap.magia ? 1300 : 450);
+      // la magia lascia una scia di fiocchi
+      if (cap.magia && u > 0 && u < 1 && Math.random() < 0.7 * dt) { const c = capMagico(t); grani.push({ x: c.x + (Math.random() - 0.5) * 10, y: c.y - 6, r: 1 + Math.random() * 1.4, vx: (Math.random() - 0.5) * 1.6, vy: -Math.random() * 1.5, vita: 1, risucchio: false }); }
+      if (u >= 1) { cap.stato = "testa"; if (!cap.solo || cap.magia) pz.salto = 10; if (cap.magia) parla(aCaso(FRASI_TADA), 2600); cap.magia = false; }
     }
     // a saltelli verso una meta (lontano dal riquadro, dal cappello, o due passi da fermo)
     if (verso && !tr.premuto && pz.alza === 0) {
@@ -412,9 +426,10 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       if (pz.posto === "riquadro") pz.xRel = pz.x - riq.l;
       if (Math.abs(d) < 1) {
         verso = null; pz.salto = 0; salvaPosto();
+        const capSopra = riq.ok && cap.x > riq.l && cap.x < riq.r && cap.y < riq.t + 4;
+        if (cap.stato === "terra" && Math.abs(pz.x - cap.x) < 30 && pz.posto !== "scala" && capSopra === (pz.posto === "riquadro")) { missione = null; cappelloInTesta(true); return; }
         if (missione) { avanzaMissione(t); return; }
-        if (cap.stato === "terra" && Math.abs(pz.x - cap.x) < 30) cappelloInTesta(true);
-        else if (gioco?.tipo === "passi") { if (!gioco.ritorno) { gioco.ritorno = true; verso = { a: libera(gioco.da), t0: t }; } else { gioco = null; fermoDa = t; } }
+        else if (gioco?.tipo === "passi") { if (!gioco.ritorno) { gioco.ritorno = true; verso = { a: pz.posto === "riquadro" ? limita(gioco.da, riq.l + 22, riq.r - 22) : libera(gioco.da), t0: t }; } else { gioco = null; fermoDa = t; } }
       }
     }
     // da fermo troppo a lungo: fa qualcosa da solo, a turno
@@ -423,14 +438,14 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       turnoGioco++;
       const lato = scala.lato || latoScala(riq, W);
       const sopra = pz.posto === "riquadro";
-      // sopra il riquadro: giocoliere o scende; a terra: giocoliere, due passi o sale (se c'è dove appoggiare la scaletta)
-      const giro = sopra ? turnoGioco % 2 : turnoGioco % 3;
+      // a turno: due passi, giocoliere, scendere o salire (se c'è dove appoggiare la scaletta)
+      const giro = turnoGioco % 3;
       if (giro === 1 || (giro === 2 && (!lato || !riq.ok || !puoStareSopra(riq.t, pz.s)))) { gioco = { tipo: "giocoliere", t0: t, fino: t + 7000, da: pz.x, ritorno: false }; parla(aCaso(FRASI_NOIA), 2600); }
-      else if (sopra) scendi(t);
-      else if (giro === 2) sali(t);
+      else if (giro === 2) { if (sopra) scendi(t); else sali(t); }
       else {
-        const dir = pz.x > W / 2 ? -1 : 1, meta = libera(pz.x + dir * (70 + Math.random() * 60) * pz.s);
-        // (a terra) due passi a saltelli e ritorno
+        const centro = sopra ? (riq.l + riq.r) / 2 : W / 2, dir = pz.x > centro ? -1 : 1, lontano = pz.x + dir * (70 + Math.random() * 60) * pz.s;
+        const meta = sopra ? limita(lontano, riq.l + 22, riq.r - 22) : libera(lontano);
+        // due passi a saltelli e ritorno (a terra o sopra il riquadro)
         if (Math.abs(meta - pz.x) > 20) { gioco = { tipo: "passi", t0: t, fino: t + 20000, da: pz.x, ritorno: false }; verso = { a: meta, t0: t }; parla(aCaso(FRASI_PASSI), 2200); }
         else fermoDa = t;
       }
@@ -473,7 +488,8 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   function muoviScala(t: number, dt: number) {
     const gs = geoScala();
     if (!gs) return;
-    if ((scala.stato === "cade" || scala.stato === "alza") && t - scala.t0 > (scala.stato === "cade" ? 700 : 900)) {
+    if ((scala.stato === "cade" || scala.stato === "alza") && t - scala.t0 > (scala.stato === "cade" ? 700 : scala.apre ? 1100 : 900)) {
+      scala.apre = false;
       if (scala.stato === "cade") { scala.stato = "terra"; const c = cimaScala(gs, scala.lato * Math.PI / 2); for (let k = 0; k <= 6; k++) spruzzo(gs.xp + (c.x - gs.xp) * k / 6, gs.yp - 4, 4, 2.5); }
       else { scala.stato = "su"; if (missione) avanzaMissione(t); }
       salvaPosto();
@@ -487,37 +503,47 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   function disegnaScala(t: number) {
     const gs = geoScala();
     if (!gs || scala.stato === "via") return;
-    const ang = angoloScala(gs, t), c = cimaScala(gs, ang);
-    const lx = c.x - gs.xp, ly = c.y - gs.yp, L = Math.hypot(lx, ly) || 1, nx = -ly / L * 9, ny = lx / L * 9;
+    // pieghevole che si apre: appoggiata già inclinata, si allunga (da sopra verso il basso, da terra verso l'alto) e le stanghe si raddrizzano
+    const ap = scala.stato === "alza" && scala.apre ? aperturaScala((t - scala.t0) / 1100) : null;
+    const ang = ap ? gs.a0 : angoloScala(gs, t), cc = cimaScala(gs, ang);
+    let x0 = gs.xp, y0 = gs.yp, c = cc;
+    if (ap) { if (scala.daSopra) { x0 = cc.x; y0 = cc.y; c = { x: cc.x + (gs.xp - cc.x) * ap.lungo, y: cc.y + (gs.yp - cc.y) * ap.lungo }; } else c = { x: gs.xp + (cc.x - gs.xp) * ap.lungo, y: gs.yp + (cc.y - gs.yp) * ap.lungo }; }
+    const lx = c.x - x0, ly = c.y - y0, L = Math.hypot(lx, ly) || 1, nx = -ly / L * 9, ny = lx / L * 9;
     // sdraiata sta appoggiata sulla neve: si alza di un pelo perché la ringhiera di sotto non entri nel terreno
     const su = scala.stato === "terra" ? -11 : 0;
     g.strokeStyle = "#8a5a2b"; g.lineCap = "round"; g.lineWidth = 3;
     g.beginPath();
-    g.moveTo(gs.xp + nx, gs.yp + ny + su); g.lineTo(c.x + nx, c.y + ny + su);
-    g.moveTo(gs.xp - nx, gs.yp - ny + su); g.lineTo(c.x - nx, c.y - ny + su);
+    if (ap && ap.piega > 0.02) {
+      // stanghe ancora piegate a fisarmonica
+      const n = Math.max(2, Math.round(L / 11)), z = ap.piega * 6;
+      for (const lato2 of [1, -1]) for (let k = 0; k <= n; k++) { const q = k / n, w = lato2 + (k % 2 ? z / 9 : -z / 9); const x = x0 + lx * q + nx * w, y = y0 + ly * q + ny * w; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
+    } else {
+      g.moveTo(x0 + nx, y0 + ny + su); g.lineTo(c.x + nx, c.y + ny + su);
+      g.moveTo(x0 - nx, y0 - ny + su); g.lineTo(c.x - nx, c.y - ny + su);
+    }
     g.stroke();
     g.lineWidth = 2.2; g.beginPath();
-    for (let d = 14; d < L - 4; d += 22) { const x = gs.xp + lx * d / L, y = gs.yp + ly * d / L + su; g.moveTo(x + nx, y + ny); g.lineTo(x - nx, y - ny); }
+    for (let d = 14; d < L - 4; d += 22) { const x = x0 + lx * d / L, y = y0 + ly * d / L + su; g.moveTo(x + nx, y + ny); g.lineTo(x - nx, y - ny); }
     g.stroke();
   }
   /** Scendere dal riquadro: va sul lato della scaletta e scende. Senza scaletta in piedi la tira fuori o resta bloccato. */
-  function scendi(t: number) {
+  function scendi(t: number, frase?: string) {
     const lato = scala.lato || latoScala(riq, W);
     if (!lato) { fermoDa = t; return; }
     if (scala.stato === "terra" || scala.stato === "cade") { parla(aCaso(FRASI_BLOCCATO), 4000); pz.scocciatoFino = t + 4000; fermoDa = t; return; }
     scala.lato = lato;
-    parla(aCaso(FRASI_SCENDO), 2200);
+    parla(frase ?? aCaso(FRASI_SCENDO), 2400);
     missione = { fasi: ["bordo", "scala-giu", "giu"], t0: t };
     verso = { a: lato < 0 ? riq.l + 22 : riq.r - 22, t0: t };
   }
   /** Salire sul riquadro: va al piede della scaletta (se è a terra la dissotterra e la rialza), poi sale. */
-  function sali(t: number) {
+  function sali(t: number, frase?: string) {
     const lato = scala.lato || latoScala(riq, W);
     if (!lato) { fermoDa = t; return; }
     scala.lato = lato;
     const gs = geoScala()!;
     const fasi = scala.stato === "terra" ? ["piede", "scava", "rialza", "scala-su", "sopra"] : scala.stato === "via" ? ["piede", "nuova", "scala-su", "sopra"] : ["piede", "scala-su", "sopra"];
-    parla(aCaso(scala.stato === "terra" ? FRASI_SCAVO : FRASI_SALGO), 2600);
+    parla(frase ?? aCaso(scala.stato === "terra" ? FRASI_SCAVO : FRASI_SALGO), 2600);
     missione = { fasi, t0: t };
     verso = { a: limita(gs.xp - scala.lato * 18, 24, W - 24), t0: t };
   }
@@ -528,10 +554,15 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (!f || !gs) { missione = null; fermoDa = t; salvaPosto(); return; }
     if (f === "scala-giu") {
       // non c'è ancora: la tira fuori, e quando è in piedi (fine di "alza") la missione riparte da qui
-      if (scala.stato === "via") { scala.yTerra = yPiedeOra(); scala.stato = "alza"; scala.t0 = t; parla(aCaso(FRASI_NUOVA_SCALA), 2200); missione.fasi.unshift("attesa"); return; }
+      if (scala.stato === "via") { scala.yTerra = yPiedeOra(); scala.stato = "alza"; scala.t0 = t; scala.apre = true; scala.daSopra = true; parla(aCaso(FRASI_NUOVA_SCALA), 2200); missione.fasi.unshift("attesa"); return; }
       pz.posto = "scala"; pz.yScala = cimaRiq(pz.x); pz.x = gs.xt;
     } else if (f === "scala-su") { pz.posto = "scala"; pz.yScala = gs.yp; pz.x = gs.xp; }
-    else if (f === "nuova") { scala.yTerra = yPiedeOra(); scala.stato = "alza"; scala.t0 = t; parla(aCaso(FRASI_NUOVA_SCALA), 2200); }
+    else if (f === "nuova") { scala.yTerra = yPiedeOra(); scala.stato = "alza"; scala.t0 = t; scala.apre = true; scala.daSopra = false; parla(aCaso(FRASI_NUOVA_SCALA), 2200); }
+    else if (f === "cappello") {
+      // sceso o salito: cammina fino al cappello (se nel frattempo non gliel'ha già ridato nessuno)
+      if (cap.stato !== "terra") { missione = null; fermoDa = t; return; }
+      verso = { a: pz.posto === "riquadro" ? limita(cap.x, riq.l + 22, riq.r - 22) : limita(cap.x, 24, W - 24), t0: t };
+    }
     else if (f === "rialza") { scala.stato = "alza"; scala.t0 = t; }
   }
   /** Ogni fotogramma della missione in corso (le camminate le fa `verso`). */
@@ -575,7 +606,9 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (fermo) { p.vx *= 0.85; p.vy *= 0.85; }
     const R = tocco ? 70 : 95;
 
-    g.clearRect(0, 0, W, H);
+    // ogni volta da capo: se il telefono ricrea il disegno della pagina (schede in secondo piano) la scala si perde
+    // e una parte dello schermo non si pulirebbe più (neve a mezz'aria, righe bianche)
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // fiocchi
     for (let k = 0; k < fiocchi.length; k++) {
@@ -692,6 +725,26 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#cfdcec");
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
   }
+  /** Cappello lontano, su un altro piano: ci va a piedi con la scaletta; se non può (niente spazio, movimento ridotto) fa la magia. */
+  function vaAlCappello(t: number) {
+    const sopra = pz.posto === "riquadro", lato = scala.lato || latoScala(riq, W);
+    if (ridotto || pz.posto === "scala" || !lato || !riq.ok || !puoStareSopra(riq.t, pz.s)) { magia(t); return; }
+    // sopra con la scaletta caduta: si lamenta, poi la magia
+    if (sopra && (scala.stato === "terra" || scala.stato === "cade")) { parla(aCaso(FRASI_BLOCCATO), 2600); cap.magiaDa = t + 2800; return; }
+    if (sopra) scendi(t, aCaso(FRASI_VADO_CAPPELLO)); else sali(t, aCaso(FRASI_SALGO_CAPPELLO));
+    missione?.fasi.push("cappello");
+  }
+  /** Il gesto epico: braccia al cielo, una frase da mago, e il cappello torna in testa volando a spirale. */
+  function magia(t: number) {
+    cap.magiaDa = 0;
+    if (ridotto) { cappelloInTesta(true); return; }
+    Object.assign(cap, { stato: "torna", t0: t + 700, x0: cap.x, y0: cap.y, r0: cap.rot, solo: true, magia: true });
+    pz.magiaFino = t + 2000; gioco = null; fermoDa = t;
+    if (pz.posto !== "scala") { verso = null; missione = null; } // a metà scaletta finisce il giro
+    parla(aCaso(FRASI_MAGIA), 2600);
+  }
+  /** Dove sta il cappello che torna per magia. */
+  const capMagico = (t: number) => { const te = parti()[2]; return voloMagico((t - cap.t0) / 1300, { x: cap.x0, y: cap.y0 }, { x: te.x, y: te.y - te.r * 0.82 }, pz.s); };
   function disegnaPupazzo(t: number) {
     if (!pz.tappe) return;
     const pt = parti(), s = pz.s;
@@ -735,6 +788,9 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
         braccio(-1, 0.95 + Math.sin(t / 140) * 0.18); braccio(1, 0.95 - Math.sin(t / 140) * 0.18);
         const mani = corpo.r * 0.85 + Math.cos(0.95) * 26 * s, yMani = corpo.y - 4 * s - Math.sin(0.95) * 26 * s;
         for (let i = 0; i < 3; i++) { const b = pallaGiocoliere(t - gioco!.t0, i); palla(corpo.x + b.dx * mani, yMani - b.su * 62 * s, 5 * s); }
+      } else if (t < pz.magiaFino) {
+        // braccia al cielo che vibrano: sta facendo la magia
+        braccio(-1, 1.25 + Math.sin(t / 60) * 0.12); braccio(1, 1.25 - Math.sin(t / 60) * 0.12);
       } else { braccio(-1, tr.attivo ? 0.9 - Math.sin(t / 90) * 0.3 : 0.35); braccio(1, 0.55 + saluto); }
       // sciarpa rossa
       g.fillStyle = "#c0392b"; g.beginPath(); g.ellipse(testa.x, testa.y + testa.r * 0.92, testa.r * 0.95, 3.4 * s, 0, 0, 6.283); g.fill();
@@ -744,7 +800,8 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (pz.incl) g.restore();
     // cappello fuori dalla testa: in volo, a terra, o che torna con un salto
     if (pz.tappe >= 5 && cap.stato !== "testa") {
-      if (cap.stato === "torna") {
+      if (cap.stato === "torna" && cap.magia) { const c = capMagico(t); cappello(c.x, c.y, cap.r0 * (1 - limita((t - cap.t0) / 1300, 0, 1)) + c.rot); }
+      else if (cap.stato === "torna") {
         const u = Math.min(1, (t - cap.t0) / 450), e = u * (2 - u), x1 = testa.x, y1 = testa.y - testa.r * 0.82;
         cappello(cap.x0 + (x1 - cap.x0) * e, cap.y0 + (y1 - cap.y0) * e - Math.sin(u * Math.PI) * 70 * s, cap.r0 * (1 - u) + Math.sin(u * Math.PI) * 6.283 * (cap.solo ? 0 : 1));
       } else cappello(cap.x, cap.y, cap.rot);
