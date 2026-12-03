@@ -106,6 +106,20 @@ export const VISTE: Vista[] = [
     })).map((r) => ({ station: r.station, persona: `${r.cognome} ${r.nome}`, mansione: r.mansione, contratto: r.tipoContratto, part_time_pct: r.pctPt || null, assunto_il: d(r.dataAssunzione), cessato_il: d(r.dataCessazione), scadenza_td: d(r.scadenzaTd) })),
     per: "station",
   },
+  {
+    id: "organico_std", titolo: "Somministrati STD dal file dell'agenzia (Query STD-SL)", pagina: "/personale-buste",
+    descr: "Contratti di somministrazione di Amazon (per station) e GLS delivery Bologna (station GLS), dall'ultimo file dell'agenzia del mese: mansione, orario, inizio, prima fine, proroghe, fine attuale, motivo di uscita, tariffa oraria fatturata. fine 2078 = indeterminato con l'agenzia. Filtri: station, mese (del file), cerca (cognome o nome).",
+    mesi: async () => distinti((await db.stdContratto.findMany({ distinct: ["versione"], select: { versione: true } })).map((r) => r.versione.slice(0, 7))),
+    righe: async (f) => {
+      const v = await db.stdContratto.findFirst({ where: { versione: { startsWith: f.mese! } }, orderBy: { versione: "desc" }, select: { versione: true } });
+      if (!v) return [];
+      return (await db.stdContratto.findMany({
+        where: { versione: v.versione, station: ST(f), ...(f.cerca ? { OR: [{ cognome: like(f.cerca) }, { nome: like(f.cerca) }] } : {}) },
+        orderBy: [{ station: "asc" }, { cognome: "asc" }],
+      })).map((r) => ({ file_al: r.versione, station: r.station === "PIU_STATION" ? r.stationFile : r.station, persona: `${r.cognome} ${r.nome}`, mansione: r.mansione, orario: r.ftPt === "FT" ? "tempo pieno" : `${r.pctPt ?? ""}%`, ore_settimana: r.oreSettimana, inizio: r.dataInizio, prima_fine: r.primaFine, proroghe: r.numProroghe, fine: r.dataRealeFine, uscito: r.motivoCessazione, tipo: r.tipoContratto, tariffa_eur_ora: r.tariffa }));
+    },
+    per: "station",
+  },
   // ── presenze
   {
     id: "presenze_anomalie", titolo: "Anomalie del controllo presenze (richieste agli Ops)", pagina: "/presenze",

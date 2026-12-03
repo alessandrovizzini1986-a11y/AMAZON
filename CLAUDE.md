@@ -9,6 +9,10 @@ Quando il titolare carica i PDF delle buste del mese (SIC per station, GLS) e il
 3. I PDF, i testi estratti e i file con nomi o codici fiscali restano fuori dal repo.
 4. **Restituisci anche i cedolini SIC e STD ripuliti** (GLS non serve), uno zip con un PDF per station: `python3 scripts/pulisci_cedolini.py USCITA.pdf ENTRATA.pdf` (serve `pip install pymupdf`). Per DER1 aggiungi `--togli-cf <codice fiscale del titolare>`. Nomi dei file: `LUL_<MESE>_<STATION>_redacted.pdf`. Dopo, controlla che nel testo dei PDF non restino codici fiscali, IBAN, "sindacal", "pignoramento", "Addizionale": lo script toglie il testo davvero, non lo copre soltanto. Netto e IRPEF restano visibili, per scelta del titolare. Per gli STD (cedolini dell'agenzia) le regole sono state estese per analogia con i SIC, senza un esempio ripulito a mano: nomi `LUL_STD_<MESE>_<STATION>_redacted.pdf`.
 
+## Ogni mese: file dei somministrati (Query STD-SL)
+
+Il titolare carica da solo in Buste paga → "Somministrati STD" il file dell'agenzia "Query STD-SL al <data>" (tabella `StdContratto`, versione = data nel nome del file). Il sito tiene solo CDC 5569 (Amazon) e 5565 con progetto "GLS - Servizi di distribuzione Bologna", e non salva codici fiscali, indirizzi, email o cellulari. La stima STD in Costi usa ancora le tariffe dell'ADIT; le tariffe del file compaiono accanto, solo come confronto.
+
 ## Ogni mese: report "Costi del personale PS" (payroll)
 
 Il file contiene Amazon (CDC 5569) e GLS (CDC 5565). Amazon va in `PayrollRiga` (Costi → Consuntivo), con la station presa dall'anagrafica dei costi e, per chi manca, dall'organico HR. GLS va in `PayrollGlsRiga` (la pagina Costi GLS lo usa senza ricaricare il file). Dopo ogni report nuovo ricontrolla i coefficienti di `src/domain/personale/buste.ts` (stima del costo in Buste paga) contro il costo vero.

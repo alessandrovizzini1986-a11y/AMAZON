@@ -1,0 +1,123 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Dropzone } from "@/components/Dropzone";
+import { avvisa } from "@/lib/avvisi";
+import { fogliDiFile } from "@/lib/telepass/ztl";
+import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_STD, riepilogoStd, tariffeMedie, type ContrattoStd } from "@/domain/personale/std";
+import { caricaQueryStd } from "./actions";
+
+type Filtro = "SCADONO" | "ATTIVI" | "CESSATI" | "TUTTI";
+const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+const fine = (d: string | null) => (d && d >= "2070" ? "indeterminato" : it(d));
+const eur = (x: number | null) => (x === null ? "" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const nomeSt = (s: string | null) => (s ? NOME_STATION_STD[s] ?? s : "?");
+const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap";
+const thn = th + " text-right";
+const td = "px-2 py-1.5 border-b border-slate-100 whitespace-nowrap";
+const tdn = td + " text-right tabular-nums";
+
+/** Somministrati dal file mensile dell'agenzia ("Query STD-SL al <data>"): chi è attivo, chi è uscito, chi scade questo mese. */
+export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; contratti: ContrattoStd[] } | null; oggi: string; gls: boolean }) {
+  const router = useRouter();
+  const [lavoro, setLavoro] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [filtro, setFiltro] = useState<Filtro>("SCADONO");
+  const [station, setStation] = useState("TUTTE");
+  const cs = useMemo(() => (dati?.contratti ?? []).filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")), [dati, gls]);
+  const al = dati?.versione ?? oggi;
+  const riep = useMemo(() => riepilogoStd(cs, al, oggi), [cs, al, oggi]);
+  const scad = useMemo(() => new Set(inScadenzaNelMese(cs, oggi)), [cs, oggi]);
+  const medie = useMemo(() => tariffeMedie(cs, al).find((x) => x.cliente === (gls ? "GLS" : "AMAZON")), [cs, al, gls]);
+  const vecchio = dati && dati.versione.slice(0, 7) < new Date(Date.UTC(Number(oggi.slice(0, 4)), Number(oggi.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
+
+  const lista = cs
+    .filter((c) => station === "TUTTE" || c.station === station)
+    .filter((c) => filtro === "TUTTI" || (filtro === "SCADONO" ? scad.has(c) : filtro === "CESSATI" ? cessato(c, al) : !cessato(c, al)))
+    .sort((a, b) => (filtro === "SCADONO" ? (a.dataRealeFine ?? "").localeCompare(b.dataRealeFine ?? "") : 0) || `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`));
+  const tot = riep.reduce((s, r) => ({ attivi: s.attivi + r.attivi, cessati: s.cessati + r.cessati, scadono: s.scadono + r.scadono }), { attivi: 0, cessati: 0, scadono: 0 });
+
+  const carica = async (files: File[]) => {
+    const f = files[0]; if (!f) return;
+    setLavoro(true); setMsg("");
+    try {
+      const fogli = await fogliDiFile(f);
+      const letti = fogli.map((x) => ({ foglio: x.name, ...leggiQueryStd(x.rows) })).sort((a, b) => b.righe.length - a.righe.length)[0];
+      if (!letti?.righe.length) { setMsg(`${f.name}: ${letti?.mancano.length ? `mancano le colonne ${letti.mancano.join(", ")}` : "nessun somministrato Amazon (CDC 5569) o GLS delivery Bologna (CDC 5565)"}.`); return; }
+      const versione = dataDalNome(f.name) ?? oggi;
+      const r = await caricaQueryStd({ nomeFile: f.name, versione, righe: letti.righe });
+      avvisa(`${r.contratti} contratti STD salvati`, { tipo: "ok" });
+      setMsg(`${f.name}: dati al ${it(versione)}${dataDalNome(f.name) ? "" : " (data non trovata nel nome del file: uso oggi)"}. ${r.contratti} contratti di Amazon e GLS Bologna salvati, ${letti.scartate} righe di altri clienti scartate. Codici fiscali, indirizzi, email e cellulari non sono stati letti.`);
+      router.refresh();
+    } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } finally { setLavoro(false); }
+  };
+
+  return (
+    <section id="std" className="card flex flex-col gap-3 p-4 md:p-5" aria-labelledby="std-titolo">
+      <div>
+        <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}</h2>
+        <p className="text-sm text-ink-muted">
+          {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: {tot.attivi} attivi, {tot.cessati} usciti, <b>{tot.scadono} scadono questo mese</b>.</> : "Carica il file mensile dell'agenzia (Query STD-SL)."}
+          {medie?.tariffa ? <> Tariffa media {eur(medie.tariffa)} €/h, pesata sulle ore settimanali.</> : null}
+        </p>
+        {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato.</p>}
+      </div>
+      <Dropzone riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" accept=".xlsx" lavoro={lavoro} onFiles={carica}
+        testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
+      {msg && <p className="text-sm text-ink-muted">{msg}</p>}
+      {riep.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr><th className={th}>Station</th><th className={thn}>Attivi</th><th className={thn}>Tempo pieno</th><th className={thn}>Indeterminato</th><th className={thn}>Prorogati</th><th className={thn}>Scadono questo mese</th><th className={thn}>Usciti</th></tr></thead>
+            <tbody>{riep.map((r) => (
+              <tr key={r.station} className={`cursor-pointer hover:bg-slate-50 ${station === r.station ? "bg-slate-100" : ""}`} onClick={() => setStation(station === r.station ? "TUTTE" : r.station)}>
+                <td className={td + " font-medium"}>{nomeSt(r.station)}</td><td className={tdn}>{r.attivi}</td><td className={tdn}>{r.tempoPieno || ""}</td><td className={tdn}>{r.indeterminato || ""}</td><td className={tdn}>{r.prorogati || ""}</td><td className={tdn + (r.scadono ? " font-semibold" : "")}>{r.scadono || ""}</td><td className={tdn}>{r.cessati || ""}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {cs.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {([["SCADONO", "Scadono questo mese"], ["ATTIVI", "Attivi"], ["CESSATI", "Usciti"], ["TUTTI", "Tutti"]] as [Filtro, string][]).map(([k, l]) => (
+              <button key={k} type="button" className={filtro === k ? "btn-primary" : "btn-secondary"} onClick={() => setFiltro(k)}>{l}</button>
+            ))}
+            {!gls && (
+              <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station">
+                <option value="TUTTE">Tutte le station</option>
+                {riep.map((r) => <option key={r.station} value={r.station}>{nomeSt(r.station)}</option>)}
+              </select>
+            )}
+            <span className="text-ink-muted">{lista.length} contratti</span>
+          </div>
+          {lista.length === 0 ? <p className="text-sm text-ink-muted">Nessun contratto con questo filtro.</p> : (
+            <div className="max-h-[480px] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-white"><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Mansione</th><th className={thn}>Orario</th><th className={th}>Inizio</th><th className={th}>Prima fine</th><th className={thn}>Proroghe</th><th className={th}>Fine</th><th className={th}>Stato</th><th className={thn}>€/h</th></tr></thead>
+                <tbody>{lista.map((c) => {
+                  const uscito = cessato(c, al), s = scad.has(c);
+                  return (
+                    <tr key={`${c.matricola}|${c.contratto}`}>
+                      <td className={td + " font-medium"}>{c.cognome} {c.nome}</td>
+                      <td className={td}>{c.station === "PIU_STATION" ? c.stationFile : nomeSt(c.station)}</td>
+                      <td className={td}>{c.mansione}{c.livello ? ` · ${c.livello.replace(/[.-]+$/, "")}` : ""}</td>
+                      <td className={tdn}>{c.ftPt === "FT" ? "pieno" : c.pctPt ? `${Math.round(c.pctPt)}%` : c.ftPt ?? ""}{c.oreSettimana ? ` · ${c.oreSettimana.toLocaleString("it-IT")} h/sett` : ""}</td>
+                      <td className={td}>{it(c.dataInizio)}</td>
+                      <td className={td}>{fine(c.primaFine)}</td>
+                      <td className={tdn}>{c.numProroghe || ""}</td>
+                      <td className={td + (s ? " font-semibold" : "")}>{fine(c.dataRealeFine)}</td>
+                      <td className={td + (uscito ? " text-ink-muted" : s ? " text-warn" : "")}>{uscito ? c.motivoCessazione ?? "finito" : s ? (c.dataRealeFine! < oggi ? "scaduto: prorogato?" : "da prorogare?") : /indeterminato/i.test(c.tipoContratto ?? "") ? "indeterminato con l'agenzia" : "attivo"}</td>
+                      <td className={tdn}>{eur(c.tariffa)}</td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

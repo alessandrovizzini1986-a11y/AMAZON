@@ -7,6 +7,7 @@ import { calcolaForecast } from "../../fatture-amazon/forecast/dati";
 import { aditMese, anagraficaRighe, datiFO, datiMog, etaMesi, festivi, mesePrec, oggiIso, parametri, stimaSalvata, tariffe, ultimoAdit, utenteCosti, versioniCDL, zucchettiControllato } from "../dati";
 import { permessiZtl } from "../../carburante-telepass/dati";
 import { FineMeseClient } from "./FineMeseClient";
+import { tariffeQueryStd } from "@/lib/personale/std";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costi a fine mese — FleetDSP" };
@@ -19,6 +20,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
   const [tar, par, fest, versioni, zuc, meseTariffe, meseCtrl, prec, mog] = await Promise.all([
     tariffe(), parametri(), festivi(anno), versioniCDL(), zucchettiControllato(mese), ultimoAdit(mesePrec(mese)), ultimoAdit(mese), stimaSalvata(mesePrec(mese), "STD"), datiMog(),
   ]);
+  const tQuery = await tariffeQueryStd();
   // foglio F.O.: dati del sito del mese e fatturato stimato (fatture + forecast)
   const [fo, fc] = await Promise.all([datiFO(mese), calcolaForecast(5, oggiIso(), { conBacktest: false }).catch(() => null)]);
   const st = fc?.stima.filter((r) => r.mese === mese) ?? [];
@@ -39,7 +41,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} versioneParametri={versioneParametri(par, fineMese)}
         festivi={fest} tariffeStd={tStd} meseTariffe={meseTariffe} aditCtrl={ctrl} meseCtrl={meseCtrl}
-        anagrafica={anag ? { mese: anag.mese, eta: etaMesi(anag.mese, fineMese) } : null} zucchetti={zuc} oreLavoroPrec={oreLavoroPrec} righeCdl={righeCdl} aditDwh={aditDwh} utente={user.name} mog={mog} fo={fo} fatturatoStimato={fatturato} ztlSalvato={await permessiZtl()}
+        anagrafica={anag ? { mese: anag.mese, eta: etaMesi(anag.mese, fineMese) } : null} zucchetti={zuc} oreLavoroPrec={oreLavoroPrec} righeCdl={righeCdl} aditDwh={aditDwh} utente={user.name} mog={mog} fo={fo} fatturatoStimato={fatturato} tariffeAgenzia={tQuery} ztlSalvato={await permessiZtl()}
       />
     </div>
   );

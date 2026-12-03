@@ -9,6 +9,8 @@ import { Confronto } from "./Confronto";
 import { datiConfronto, stimeSaldi } from "@/lib/personale/confronto";
 import { rateiFerie, valoriAssenze } from "@/lib/personale/ratei";
 import { incrociOrganico } from "@/lib/personale/organico";
+import { ultimaQueryStd } from "@/lib/personale/std";
+import { Somministrati } from "./Somministrati";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,9 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const q = await searchParams;
   const gls = q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
   const confronto = gls ? null : await datiConfronto(q.confronto);
-  const [incroci, tot, voci, ore, ratei, rotte, addebiti] = await Promise.all([
+  const [incroci, std, tot, voci, ore, ratei, rotte, addebiti] = await Promise.all([
     gls ? Promise.resolve(null) : incrociOrganico(),
+    ultimaQueryStd(),
     db.personaleBustaMese.findMany({ where: { station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
     db.personaleBustaVoce.findMany({ where: { station: dove } }),
     db.personaleOrePersona.findMany({ where: { station: dove }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, qualifica: true, oreLav: true, ggLav: true, oreStr: true, oreMagg: true } }),
@@ -53,6 +56,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
       </div>
       {incroci && <Incroci d={incroci} />}
       {confronto && <Confronto d={confronto} />}
+      <Somministrati key={gls ? "std-gls" : "std"} dati={std} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />
       {tot.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora buste caricate.</p> : <BusteClient key={gls ? "gls" : "amazon"} dati={dati} gls={gls} />}
     </div>
   );

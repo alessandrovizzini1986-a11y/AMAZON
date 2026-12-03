@@ -1625,6 +1625,41 @@ model OrganicoPersona {
   @@index([versione, station])
 }
 
+// Somministrati (STD) dalla "Query STD-SL al <data>" dell'agenzia, caricata ogni mese in Buste paga.
+// Solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Niente codice fiscale, indirizzo, email o cellulare.
+model StdContratto {
+  versione           String // AAAA-MM-GG, data del file
+  matricola          String
+  contratto          String
+  cognome            String
+  nome               String
+  cliente            String // AMAZON | GLS
+  station            String? // DER1…, GLS, PIU_STATION (lavora su più station)
+  stationFile        String?
+  mansione           String?
+  qualifica          String?
+  livello            String?
+  ftPt               String?
+  pctPt              Float?
+  oreSettimana       Float?
+  dataInizio         String? // AAAA-MM-GG
+  primaFine          String?
+  fineProroga        String?
+  dataRealeFine      String?
+  numProroghe        Int?
+  numContratti       Int?
+  motivoCessazione   String?
+  tipoContratto      String?
+  ccnl               String?
+  tariffa            Float? // €/h fatturati dall'agenzia
+  costoOrario        Float?
+  retribuzioneOraria Float?
+  caricatoIl         DateTime @default(now())
+
+  @@id([versione, matricola, contratto])
+  @@index([versione, station])
+}
+
 // Ore del mese per persona come le ha scritte la station nel tracking (salvate dal "Fine mese" di Presenze).
 // Servono a stimare ferie e permessi goduti prima che arrivi la busta e a confrontare tracking e busta. Solo super admin.
 model TrackingPersonaMese {
