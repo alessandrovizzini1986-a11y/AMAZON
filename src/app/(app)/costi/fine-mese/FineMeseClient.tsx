@@ -36,7 +36,9 @@ type Props = {
   mese: string; fineMese: string; canRun: boolean; tariffe: ValorePerData[]; parametri: ValorePerData[]; versioneParametri: string | null;
   festivi: Festivo[]; tariffeStd: TariffeStd | null;
   /** tariffe medie per station dal file mensile dell'agenzia (Query STD-SL): solo confronto, la stima usa l'ADIT */
-  tariffeAgenzia?: { versione: string; perStation: { station: string; costo: number | null; tariffa: number | null; contratti: number }[] } | null; meseTariffe: string | null; aditCtrl: AggregatoAdit; meseCtrl: string | null;
+  tariffeAgenzia?: { versione: string; perStation: { station: string; costo: number | null; tariffa: number | null; contratti: number }[] } | null;
+  /** tariffe ADIT spostate in proporzione al costo orario del file dell'agenzia (prezzo dell'ora cambiato oltre l'1%) */
+  adeguamento?: { fattore: number; versione: string; costoFile: number; standardAdit: number } | null; meseTariffe: string | null; aditCtrl: AggregatoAdit; meseCtrl: string | null;
   anagrafica: { mese: string; eta: number } | null; zucchetti: { il: string; da: string } | null; oreLavoroPrec: Record<string, number> | null;
   righeCdl: RigaCDL[]; aditDwh: { station: string; voce: string; quantita: number; costo: number; teste: number }[]; utente: string;
   mog: DatiMogClient;
@@ -54,6 +56,7 @@ type ControlliStation = {
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const h1 = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const it = (m: string) => m.split("-").reverse().join("/");
+const pct = (f: number) => `${f > 1 ? "+" : ""}${((f - 1) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`;
 
 function Semaforo({ ok, warn, children }: { ok: boolean; warn?: boolean; children: React.ReactNode }) {
   const c = ok ? "bg-ok" : warn ? "bg-warn" : "bg-danger";
@@ -170,7 +173,7 @@ export function FineMeseClient(p: Props) {
           { station: s.station, voce: "TOTALE", quantita: null, tariffa: null, importo: s.totale },
         ];
       });
-      const r = await salvaStima({ mese: p.mese, popolazione: "STD", righe, versioneAnagrafica: null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}` });
+      const r = await salvaStima({ mese: p.mese, popolazione: "STD", righe, versioneAnagrafica: null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}${p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)} al file agenzia del ${it(p.adeguamento.versione)}` : ""}` });
       void r; setSalvata(`Stima STD ${it(p.mese)} salvata (${eur(totaleStime(ris.stime))} €).`); avvisa(`Stima STD di ${it(p.mese)} salvata`); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
@@ -194,7 +197,7 @@ export function FineMeseClient(p: Props) {
           .concat([{ station: b.station, voce: "TESTE", quantita: b.teste, tariffa: null, importo: 0 }, { station: b.station, voce: "CDL_STIMATI", quantita: b.cdlStimati, tariffa: null, importo: 0 }, { station: b.station, voce: "TOTALE", quantita: null, tariffa: null, importo: b.totale }])
           .concat(oreSicStation(b.station).map(([voce, q]) => ({ station: b.station, voce, quantita: q, tariffa: null, importo: 0 })));
       });
-      await salvaStima({ mese: p.mese, popolazione: "SIC", righe, versioneAnagrafica: p.anagrafica?.mese ?? null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}` });
+      await salvaStima({ mese: p.mese, popolazione: "SIC", righe, versioneAnagrafica: p.anagrafica?.mese ?? null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}${p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)} al file agenzia del ${it(p.adeguamento.versione)}` : ""}` });
       setSalvataSic(`Stima SIC ${it(p.mese)} (busta del 27 del mese dopo) salvata: ${eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €.`); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
@@ -290,7 +293,7 @@ export function FineMeseClient(p: Props) {
     const { foglioStimaPersonale } = await import("@/lib/costi/excelStimaPersonale");
     const wb = foglioStimaPersonale({
       mese: p.mese, blocchi: blocchiDaCalcolo({ sic: ris.sic?.lav ?? [], std: ris.ore, testeStd: ris.testeStd, altreStd: Object.fromEntries(ris.stime.map((s) => [s.station, s.nonTracking])) }), cdlBase: (ris.sic?.lav ?? []).reduce((a, y) => a + y.cdl, 0),
-      tariffe: { trasf: tr, trasfDom: tr + ex, ...p.tariffeStd }, fonte: `tracking di ${it(p.mese)}, anagrafica CDL ${p.anagrafica ? it(p.anagrafica.mese) : "—"}, tariffe ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"}`,
+      tariffe: { trasf: tr, trasfDom: tr + ex, ...p.tariffeStd }, fonte: `tracking di ${it(p.mese)}, anagrafica CDL ${p.anagrafica ? it(p.anagrafica.mese) : "—"}, tariffe ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"}${p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)} al file agenzia del ${it(p.adeguamento.versione)}` : ""}`,
     });
     await scarica(wb, `${nomeFoglio(p.mese)}_per_Stima_Costo_personale.xlsx`);
   };
@@ -318,8 +321,9 @@ export function FineMeseClient(p: Props) {
           <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
           <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT")} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze → Fine mese)</>}</Semaforo>
           <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>Anagrafica CDL: {p.anagrafica ? <>versione {it(p.anagrafica.mese)} ({p.anagrafica.eta} mesi){p.anagrafica.eta > 3 && " — più di 3 mesi, chiedi a HR quella nuova"}</> : "nessuna (serve per la stima SIC)"}</Semaforo>
-          <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
-          {p.tariffeAgenzia && <li className="list-none pl-6 text-xs text-ink-muted">Confronto: costo orario medio dal file dell&apos;agenzia al {it(p.tariffeAgenzia.versione)} (colonna Costo, contratti attivi, pesato sulle ore) · {p.tariffeAgenzia.perStation.map((x) => `${x.station === "GLS" ? "GLS Bologna" : x.station} ${eur(x.costo ?? 0)}`).join(" · ")} €/h{p.tariffeStd ? <> · Standard ADIT {eur(p.tariffeStd.STANDARD)} €/h</> : null}. La stima usa l&apos;ADIT, che ha anche maggiorazioni, festività e carenza.</li>}
+          <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)}{p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)}` : ""} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
+          {p.tariffeAgenzia && <li className="list-none pl-6 text-xs text-ink-muted">Confronto: costo orario medio dal file dell&apos;agenzia al {it(p.tariffeAgenzia.versione)} (colonna Costo, contratti attivi, pesato sulle ore) · {p.tariffeAgenzia.perStation.map((x) => `${x.station === "GLS" ? "GLS Bologna" : x.station} ${eur(x.costo ?? 0)}`).join(" · ")} €/h{p.tariffeStd ? <> · Standard ADIT {eur(p.adeguamento?.standardAdit ?? p.tariffeStd.STANDARD)} €/h</> : null}. La stima usa l&apos;ADIT, che ha anche maggiorazioni, festività e carenza{p.adeguamento ? null : <>; se il costo del file si scosta di più dell&apos;1% dall&apos;ora ordinaria dell&apos;ADIT, le tariffe si adeguano da sole</>}.</li>}
+          {p.adeguamento && <Semaforo ok={false} warn>Prezzo dell&apos;ora cambiato: il file dell&apos;agenzia del {it(p.adeguamento.versione)} ha {eur(p.adeguamento.costoFile)} €/h, l&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : ""} {eur(p.adeguamento.standardAdit)} €/h ({pct(p.adeguamento.fattore)}). La stima sposta tutte le tariffe a ore della stessa percentuale (carenza e contributo Dignità restano come sono).</Semaforo>}
         </ul>
         <div className="mt-4"><Dropzone condividi={false} titolo="Aggiungi tracking all'archivio" aiuto="costi.tracking" accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
           testo={<>Gli stessi file del modulo Presenze: se li hai già caricati lì non serve. Restano solo in questo browser.</>} /></div>
@@ -346,7 +350,7 @@ export function FineMeseClient(p: Props) {
                 return <tr key={l} className={l.startsWith("€ TOTALE") ? "font-semibold" : ""}><td>{l}</td>{v.map((x, i) => <td key={i} className="text-right font-mono">{fmt(x, u)}{l.startsWith("Trasferta") ? ` (${ris.ore[i].trasfDom})` : ""}</td>)}<td className="text-right font-mono">{fmt(tot, u)}</td></tr>;
               })}</tbody>
             </table></div>
-            <p className="mt-2 text-xs text-ink-muted">Tariffe dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "—"}; trasferta alla tariffa della data di ogni giorno; festività = ore Standard / 26 × festivi del mese della station (patrono incluso); parametri validi dal {p.versioneParametri ?? "—"}.</p>
+            <p className="mt-2 text-xs text-ink-muted">Tariffe dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "—"}{p.adeguamento ? <> adeguate {pct(p.adeguamento.fattore)} al file dell&apos;agenzia del {it(p.adeguamento.versione)}</> : null}; trasferta alla tariffa della data di ogni giorno; festività = ore Standard / 26 × festivi del mese della station (patrono incluso); parametri validi dal {p.versioneParametri ?? "—"}.</p>
           </section>
 
           <section className="card p-4 md:p-5">

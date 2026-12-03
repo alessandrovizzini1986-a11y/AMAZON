@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cessato, data, dataDalNome, inScadenzaNelMese, leggiQueryStd, numero, riepilogoStd, tariffeMedie } from "@/domain/personale/std";
+import { adeguaTariffe, cessato, costoPiuComune, data, dataDalNome, inScadenzaNelMese, leggiQueryStd, numero, riepilogoStd, tariffeMedie } from "@/domain/personale/std";
 
 // intestazione come nel file dell'agenzia (estratto), dati inventati
 const H = ["Codice Filiale", "Matricola", "Contratto", "CodiceFiscale", "Cognome", "Nome", "MansioneSpecifica", "Livello", "Tipo Contratto", "Percentuale", "Indirizzo", "CDC", "PROGETTO", "Progetto OF", "STATION/PLANT/PV", "Data Inizio Contratto", "Data prima Fine Contratto", "Data Fine Proroga 1", "DataReale Fine", "Numero Contratti Lavoratore presso il cliente", "Motivo Cessazione", "Costo", "Tariffa", "TipoContratto", "EmailLavoratore", "Cellulare", "NumProroga", "Orario Settimanale"];
@@ -46,5 +46,16 @@ describe("query STD dell'agenzia", () => {
       { station: "DER2", attivi: 2, tempoPieno: 1, indeterminato: 1, prorogati: 1, cessati: 1, scadono: 1 },
       { station: "GLS", attivi: 1, tempoPieno: 0, indeterminato: 0, prorogati: 1, cessati: 0, scadono: 1 },
     ]);
+  });
+  it("adegua le tariffe ADIT solo se il prezzo dell'ora del file cambia oltre l'1%", () => {
+    const l = leggiQueryStd([H.map(String), riga(base), riga({ ...base, Contratto: "C2" }), riga({ ...base, Contratto: "C3", Costo: "21,92", "Orario Settimanale": "40" }),
+      riga({ ...base, Contratto: "C4", Costo: "25", "Motivo Cessazione": "D1 Dimissioni" })]).righe;
+    expect(costoPiuComune(l, "2026-11-30")).toBe(20.86); // 48 ore a 20,86 contro 40 a 21,92; il cessato non conta
+    const t = { STANDARD: 20.86, MAGG50: 28.56, SUPP18: 18.25, STR30: 20.11, STR65: 25.52, SUPP65: 25.52, FESTIVITA: 15.4, FERIE_PERM_GOD: 4.63, CARENZA_PCT: 0.007, CTRB_H: 0.117 };
+    expect(adeguaTariffe(t, 20.9)).toEqual({ tariffe: t, fattore: null });
+    expect(adeguaTariffe(t, null).fattore).toBeNull();
+    const a = adeguaTariffe(t, 21.69);
+    expect(a.fattore).toBeCloseTo(1.0398, 3);
+    expect(a.tariffe).toMatchObject({ STANDARD: 21.69, MAGG50: 29.696, CARENZA_PCT: 0.007, CTRB_H: 0.117 });
   });
 });

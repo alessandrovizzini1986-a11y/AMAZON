@@ -11,7 +11,7 @@ Quando il titolare carica i PDF delle buste del mese (SIC per station, GLS) e il
 
 ## Ogni mese: file dei somministrati (Query STD-SL)
 
-Il titolare carica da solo in Buste paga → "Somministrati STD" il file dell'agenzia "Query STD-SL al <data>" (tabella `StdContratto`, versione = data nel nome del file). Il sito tiene solo CDC 5569 (Amazon) e 5565 con progetto "GLS - Servizi di distribuzione Bologna", e non salva codici fiscali, indirizzi, email o cellulari. La stima STD in Costi usa ancora le tariffe dell'ADIT; accanto compare il costo orario del file (colonna "Costo", uguale allo Standard dell'ADIT: 20,86 €/h a ottobre 2026; la colonna "Tariffa", circa +8%, non è quella fatturata), solo come confronto.
+Il titolare carica da solo in Buste paga → "Somministrati STD" il file dell'agenzia "Query STD-SL al <data>" (tabella `StdContratto`, versione = data nel nome del file). Il sito tiene solo CDC 5569 (Amazon) e 5565 con progetto "GLS - Servizi di distribuzione Bologna", e non salva codici fiscali, indirizzi, email o cellulari. La stima STD in Costi usa le tariffe dell'ADIT. Il costo orario del file (colonna "Costo", uguale allo Standard dell'ADIT: 20,86 €/h a ottobre 2026; la colonna "Tariffa", circa +8%, non è quella fatturata) fa da campanello: se il file è più recente dell'ADIT e il costo più diffuso tra gli Amazon si scosta di oltre l'1% dallo Standard, tutte le tariffe a ore si spostano della stessa percentuale (`adeguaTariffe` in `src/domain/personale/std.ts`) e Costi → Fine mese lo segnala.
 
 ## Ogni mese: report "Costi del personale PS" (payroll)
 
