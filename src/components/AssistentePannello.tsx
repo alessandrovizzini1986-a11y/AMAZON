@@ -64,7 +64,7 @@ function Risposta({ testo, chiudi }: { testo: string; chiudi: () => void }) {
 }
 
 /** Conversazione con l'assistente: finestra in basso a destra (telefono: dal basso, lascia vedere il sito sopra). Resta finché la scheda è aperta. */
-export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi: () => void }) {
+export function AssistentePannello({ aperto, chiudi, riduci, onRisposta }: { aperto: boolean; chiudi: () => void; riduci: () => void; onRisposta?: () => void }) {
   const pagina = usePathname();
   const [msg, setMsg] = useState<Msg[]>(() => { try { return JSON.parse(sessionStorage.getItem(CHIAVE) ?? "[]"); } catch { return []; } });
   const [testo, setTesto] = useState("");
@@ -81,9 +81,10 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
   useEffect(() => {
     if (!aperto) return;
     campo.current?.focus();
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") chiudi(); };
+    // Esc riduce a icona (la conversazione resta)
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") riduci(); };
     document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
-  }, [aperto, chiudi]);
+  }, [aperto, riduci]);
   const aggiungi = async (fs: File[]) => {
     setAvviso("");
     const nuovi: Allegato[] = [];
@@ -108,6 +109,7 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
     try {
       const r = await fetch("/api/assistente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messaggi: invio, pagina }) });
       const j = await r.json().catch(() => ({}));
+      onRisposta?.();
       setMsg((m) => [...m, j.risposta ? { ruolo: "assistente", testo: j.risposta, ...(Array.isArray(j.azioni) && j.azioni.length ? { azioni: j.azioni } : {}) } : { ruolo: "assistente", testo: j.errore ?? (r.status === 413 ? "Allegati troppo pesanti: premi Nuova e riprova con meno file." : "Non riesco a rispondere ora: riprova tra poco."), errore: true }]);
     } catch { setMsg((m) => [...m, { ruolo: "assistente", testo: "Sei offline o il sito non risponde: riprova tra poco.", errore: true }]); }
     setAttesa(false);
@@ -130,13 +132,14 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
   return createPortal(
     <div role="dialog" aria-label="Assistente del sito"
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void aggiungi([...e.dataTransfer.files]); }}
-      className={`fixed inset-x-0 bottom-0 z-[100] flex h-[72dvh] flex-col rounded-t-2xl border border-line bg-surface-raised shadow-2xl md:inset-x-auto md:bottom-4 md:right-4 md:rounded-2xl ${grande ? "md:h-[calc(100dvh-96px)] md:w-[min(720px,calc(100vw-32px))]" : "md:h-[min(620px,calc(100dvh-96px))] md:w-[420px]"}`}>
+      className={`fixed inset-0 z-[100] flex h-[100dvh] flex-col border-line bg-surface-raised shadow-2xl md:inset-auto md:bottom-4 md:right-4 md:rounded-2xl md:border ${grande ? "md:h-[calc(100dvh-96px)] md:w-[min(720px,calc(100vw-32px))]" : "md:h-[min(620px,calc(100dvh-96px))] md:w-[420px]"}`}>
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <div className="min-w-0"><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="truncate text-xs text-ink-muted">Legge vademecum, dati e file con i tuoi permessi. Cambia un dato solo se confermi.</p></div>
         <div className="flex shrink-0 items-center gap-1">
           {msg.length > 0 && <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => { setMsg([]); setPronti([]); }}>Nuova</button>}
           <button type="button" className="hidden h-9 w-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface md:flex" onClick={() => setGrande(!grande)} aria-label={grande ? "Rimpicciolisci" : "Ingrandisci"} title={grande ? "Rimpicciolisci" : "Ingrandisci"}>{grande ? "⤡" : "⤢"}</button>
-          <button type="button" className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-ink-muted hover:bg-surface" onClick={chiudi} aria-label="Chiudi">×</button>
+          <button type="button" className="flex h-10 w-10 items-center justify-center rounded-full text-2xl leading-none text-ink-muted hover:bg-surface" onClick={riduci} aria-label="Riduci a icona" title="Riduci a icona (Esc): la conversazione resta">–</button>
+          <button type="button" className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-ink-muted hover:bg-surface" onClick={chiudi} aria-label="Chiudi" title="Chiudi (la riapri con Chiedi)">×</button>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-3 text-sm leading-relaxed" aria-live="polite">
