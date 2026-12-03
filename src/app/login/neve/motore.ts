@@ -319,6 +319,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     muovi(e);
     if (!tr.attivo && Math.hypot(e.clientX - tr.x0, e.clientY - tr.y0) > 6) {
       tr.attivo = true; presa.style.cursor = "grabbing";
+      if (pz.posto !== "terra") { const base = basePiedi(); pz.posto = "terra"; pz.alza = Math.max(0, baseTerra() - base); }
       cv.style.zIndex = "11"; // mentre lo porti in giro passa davanti al riquadro del login, non dietro
       cap.cadra = cap.stato === "testa" && Math.random() < 0.5; // a volte il cappello cade, a volte no
       parla(aCaso(FRASI_VOLO), 1800);
@@ -368,7 +369,8 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (tr.attivo) {
       tr.vx *= 0.92;
       if (cap.cadra && cap.stato === "testa" && (Math.abs(tr.vx) > 6 || t - tr.t0 > 900)) lanciaCappello();
-    } else if (pz.posto === "terra" && pz.alza > 0) {
+    } else if (!tr.premuto && pz.posto === "terra" && pz.alza > 0) {
+      // (mentre lo tieni premuto non cade: prima che il dito si muova ricadrebbe sul riquadro e non si staccherebbe più)
       const prima = baseTerra() - pz.alza;
       pz.vAlza += 0.7 * dt; pz.alza -= pz.vAlza * dt;
       const ora2 = baseTerra() - Math.max(0, pz.alza), cima = cimaRiq(pz.x);
