@@ -59,7 +59,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
         <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}</h2>
         <p className="text-sm text-ink-muted">
           {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: {tot.attivi} attivi, {tot.cessati} usciti, <b>{tot.scadono} scadono questo mese</b>.</> : "Carica il file mensile dell'agenzia (Query STD-SL)."}
-          {medie?.tariffa ? <> Tariffa media {eur(medie.tariffa)} €/h, pesata sulle ore settimanali.</> : null}
+          {medie?.costo ? <> Costo orario medio {eur(medie.costo)} €/h (quello dell&apos;ADIT), pesato sulle ore settimanali.</> : null}
         </p>
         {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato.</p>}
       </div>
@@ -95,7 +95,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
           {lista.length === 0 ? <p className="text-sm text-ink-muted">Nessun contratto con questo filtro.</p> : (
             <div className="max-h-[480px] overflow-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-white"><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Mansione</th><th className={thn}>Orario</th><th className={th}>Inizio</th><th className={th}>Prima fine</th><th className={thn}>Proroghe</th><th className={th}>Fine</th><th className={th}>Stato</th><th className={thn}>€/h</th></tr></thead>
+                <thead className="sticky top-0 bg-white"><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Mansione</th><th className={thn}>Orario</th><th className={th}>Inizio</th><th className={th}>Prima fine</th><th className={thn}>Proroghe</th><th className={th}>Fine</th><th className={th}>Stato</th><th className={thn} title="Costo orario: quello che l'agenzia fattura nell'ADIT per un'ora ordinaria">Costo €/h</th></tr></thead>
                 <tbody>{lista.map((c) => {
                   const uscito = cessato(c, al), s = scad.has(c);
                   return (
@@ -109,7 +109,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
                       <td className={tdn}>{c.numProroghe || ""}</td>
                       <td className={td + (s ? " font-semibold" : "")}>{fine(c.dataRealeFine)}</td>
                       <td className={td + (uscito ? " text-ink-muted" : s ? " text-warn" : "")}>{uscito ? c.motivoCessazione ?? "finito" : s ? (c.dataRealeFine! < oggi ? "scaduto: prorogato?" : "da prorogare?") : /indeterminato/i.test(c.tipoContratto ?? "") ? "indeterminato con l'agenzia" : "attivo"}</td>
-                      <td className={tdn}>{eur(c.tariffa)}</td>
+                      <td className={tdn}>{eur(c.costoOrario)}</td>
                     </tr>
                   );
                 })}</tbody>
