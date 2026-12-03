@@ -8,6 +8,7 @@ import { aditMese, anagraficaRighe, datiFO, datiMog, etaMesi, festivi, mesePrec,
 import { permessiZtl } from "../../carburante-telepass/dati";
 import { FineMeseClient } from "./FineMeseClient";
 import { tariffeQueryStd } from "@/lib/personale/std";
+import { adeguaTariffe } from "@/domain/personale/std";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costi a fine mese — FleetDSP" };
@@ -20,14 +21,18 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
   const [tar, par, fest, versioni, zuc, meseTariffe, meseCtrl, prec, mog] = await Promise.all([
     tariffe(), parametri(), festivi(anno), versioniCDL(), zucchettiControllato(mese), ultimoAdit(mesePrec(mese)), ultimoAdit(mese), stimaSalvata(mesePrec(mese), "STD"), datiMog(),
   ]);
-  const tQuery = await tariffeQueryStd();
+  const tQuery = await tariffeQueryStd(mese);
   // foglio F.O.: dati del sito del mese e fatturato stimato (fatture + forecast)
   const [fo, fc] = await Promise.all([datiFO(mese), calcolaForecast(5, oggiIso(), { conBacktest: false }).catch(() => null)]);
   const st = fc?.stima.filter((r) => r.mese === mese) ?? [];
   const fatturato = st.length ? { totale: st.reduce((a, r) => a + r.totale, 0), certo: st.reduce((a, r) => a + r.fatturato, 0) } : null;
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, Number(mese.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
   const [aditT, aditC] = await Promise.all([meseTariffe ? aditMese(meseTariffe) : [], meseCtrl ? aditMese(meseCtrl) : []]);
-  const tStd = aditT.length ? tariffeDaAdit(aditT.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
+  const tAdit = aditT.length ? tariffeDaAdit(aditT.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
+  // se il file dell'agenzia è più recente dell'ADIT e il prezzo dell'ora è cambiato oltre l'1%, la stima segue il file
+  const adeg = tAdit && tQuery && meseTariffe && tQuery.versione.slice(0, 7) > meseTariffe ? adeguaTariffe(tAdit, tQuery.costoComune) : null;
+  const tStd = adeg?.fattore ? adeg.tariffe : tAdit;
+  const adeguamento = adeg?.fattore && tAdit && tQuery ? { fattore: adeg.fattore, versione: tQuery.versione, costoFile: tQuery.costoComune!, standardAdit: tAdit.STANDARD } : null;
   const ctrl = aggregaAdit(aditC.map((r) => ({ ...r, voce: r.voce as VoceAdit })));
   const anag = versioni[0] ?? null;
   const righeCdl = anag ? await anagraficaRighe(anag.mese) : [];
@@ -41,7 +46,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} versioneParametri={versioneParametri(par, fineMese)}
         festivi={fest} tariffeStd={tStd} meseTariffe={meseTariffe} aditCtrl={ctrl} meseCtrl={meseCtrl}
-        anagrafica={anag ? { mese: anag.mese, eta: etaMesi(anag.mese, fineMese) } : null} zucchetti={zuc} oreLavoroPrec={oreLavoroPrec} righeCdl={righeCdl} aditDwh={aditDwh} utente={user.name} mog={mog} fo={fo} fatturatoStimato={fatturato} tariffeAgenzia={tQuery} ztlSalvato={await permessiZtl()}
+        anagrafica={anag ? { mese: anag.mese, eta: etaMesi(anag.mese, fineMese) } : null} zucchetti={zuc} oreLavoroPrec={oreLavoroPrec} righeCdl={righeCdl} aditDwh={aditDwh} utente={user.name} mog={mog} fo={fo} fatturatoStimato={fatturato} tariffeAgenzia={tQuery} adeguamento={adeguamento} ztlSalvato={await permessiZtl()}
       />
     </div>
   );

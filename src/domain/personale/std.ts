@@ -4,6 +4,8 @@
  * Si salvano solo i dati di lavoro: niente codice fiscale, indirizzo, email o cellulare.
  */
 
+import type { TariffeStd } from "@/domain/costi/adit";
+
 export type ContrattoStd = {
   contratto: string; matricola: string; cognome: string; nome: string;
   cliente: "AMAZON" | "GLS"; station: string | null; stationFile: string | null;
@@ -117,4 +119,27 @@ export function tariffeMedie(cs: ContrattoStd[], alGiorno: string, chiave: (c: C
     const media = (f: "tariffa" | "costoOrario") => { let s = 0, p = 0; for (const c of xs) { if (c[f] === null) continue; const w = c.oreSettimana ?? 1; s += c[f]! * w; p += w; } return p ? Math.round((s / p) * 100) / 100 : null; };
     return { cliente: k, contratti: xs.length, tariffa: media("tariffa"), costo: media("costoOrario") };
   });
+}
+
+/** Costo orario più diffuso tra i contratti attivi di un cliente, pesato sulle ore settimanali (è il prezzo dell'ora ordinaria degli autisti). */
+export function costoPiuComune(cs: ContrattoStd[], alGiorno: string, cliente: ContrattoStd["cliente"] = "AMAZON"): number | null {
+  const peso = new Map<number, number>();
+  for (const c of cs) if (c.cliente === cliente && c.costoOrario !== null && !cessato(c, alGiorno)) peso.set(c.costoOrario, (peso.get(c.costoOrario) ?? 0) + (c.oreSettimana ?? 1));
+  return [...peso].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/** Voci a ore dell'ADIT che seguono il prezzo dell'ora: carenza (percentuale) e contributo Decreto Dignità restano come sono. */
+const VOCI_A_ORE = ["STANDARD", "MAGG50", "SUPP18", "STR30", "STR65", "SUPP65", "FESTIVITA", "FERIE_PERM_GOD"] as const;
+export const SOGLIA_ADEGUAMENTO = 0.01;
+/**
+ * Se il costo orario del file dell'agenzia si scosta dall'ora ordinaria dell'ADIT più della soglia (per esempio un aumento
+ * del contratto), le tariffe a ore si spostano tutte nella stessa proporzione. Sotto la soglia restano quelle dell'ADIT (fattore null).
+ */
+export function adeguaTariffe<T extends TariffeStd>(t: T, costoFile: number | null, soglia = SOGLIA_ADEGUAMENTO): { tariffe: T; fattore: number | null } {
+  if (!costoFile || !t.STANDARD) return { tariffe: t, fattore: null };
+  const f = costoFile / t.STANDARD;
+  if (Math.abs(f - 1) <= soglia) return { tariffe: t, fattore: null };
+  const out = { ...t };
+  for (const v of VOCI_A_ORE) out[v] = Math.round(t[v] * f * 1000) / 1000;
+  return { tariffe: out, fattore: f };
 }
