@@ -85,3 +85,26 @@ describe("pupazzo e scaletta", async () => {
     expect(distanzaSegmento(0, 130, 0, 0, 0, 100)).toBe(30);
   });
 });
+
+describe("scala pieghevole e cappello magico", async () => {
+  const { spazioScala, aperturaScala, voloMagico } = await import("@/app/login/neve/gioco");
+  it("la scaletta si appoggia solo dove c'è spazio (sul telefono no)", () => {
+    expect(spazioScala({ l: 440, r: 840 }, 1280, -1)).toBe(true);
+    expect(spazioScala({ l: 16, r: 396 }, 412, -1)).toBe(false);
+    expect(spazioScala({ l: 16, r: 396 }, 412, 1)).toBe(false);
+    expect(spazioScala({ l: 16, r: 396 }, 412, 0)).toBe(false);
+  });
+  it("si apre da ripiegata a tutta, con le stanghe che si raddrizzano", () => {
+    expect(aperturaScala(0)).toEqual({ lungo: 0.18, piega: 1 });
+    expect(aperturaScala(1)).toEqual({ lungo: 1, piega: 0 });
+    expect(aperturaScala(0.5).lungo).toBeGreaterThan(0.18 + 0.82 * 0.5);
+    expect(aperturaScala(-1)).toEqual(aperturaScala(0));
+  });
+  it("il cappello magico parte dal suolo, sale a spirale e finisce sulla testa", () => {
+    const da = { x: 100, y: 500 }, a = { x: 300, y: 380 };
+    expect(voloMagico(0, da, a)).toMatchObject({ x: 100, y: 500 });
+    const fine = voloMagico(1, da, a);
+    expect(fine.x).toBeCloseTo(300); expect(fine.y).toBeCloseTo(380);
+    expect(voloMagico(0.5, da, a).y).toBeLessThan(380);
+  });
+});
