@@ -9,6 +9,9 @@ import { getSearchBlocks } from "@/lib/vademecum";
 import { cercaPagine, pagineCercabili, puoAprire } from "@/components/navModel";
 import { cercaBlocchi, meseValido, tabella, totali } from "@/domain/assistente";
 import { vistePer } from "./viste";
+import { azioniPer } from "./azioni";
+
+export type Proposta = { id: string; riassunto: string; prima: string; dopo: string };
 import { getConfigStringArray } from "@/lib/config";
 import { vedeFile } from "@/domain/archivio/condivisi";
 
@@ -21,7 +24,7 @@ const taglia = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` :
  */
 type AllegatoChat = { tipo: "pdf" | "immagine" | "testo"; nome: string; dati: string; media?: string };
 
-export function strumentiPer(user: SessionUser, ctx: { pagina: string | null; allegati: AllegatoChat[] } = { pagina: null, allegati: [] }) {
+export function strumentiPer(user: SessionUser, ctx: { pagina: string | null; allegati: AllegatoChat[]; proposte?: Proposta[] } = { pagina: null, allegati: [] }) {
   const vedeFlotta = can(user, "vehicle.view") && puoAprire(user, "/vehicles");
   const soloStation = user.role === "ADMIN" ? undefined : user.stationId ?? "__nessuna__";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -108,6 +111,42 @@ ${viste.map((v) => `- ${v.id}: ${v.titolo}. ${v.descr} Pagina: ${v.pagina}`).joi
           ].filter(Boolean).join("\n");
         } catch {
           return `Non riesco a leggere ${v.titolo} in questo momento.`;
+        }
+      },
+    }));
+  }
+  // modifiche ai dati: l'assistente le prepara, l'utente le conferma con un pulsante (non si applicano da sole)
+  const azioni = azioniPer(user);
+  if (azioni.length) {
+    strumenti.push(betaTool({
+      name: "proponi_modifica",
+      description: `Prepara una modifica ai dati del sito. NON la applica: all'utente compare una scheda con com'è ora, come diventa e i pulsanti Conferma e Annulla. La modifica avviene solo se l'utente preme Conferma.
+Usalo quando l'utente chiede di cambiare un dato. Se lo strumento risponde con una domanda (più righe trovate, dato mancante), girala all'utente. Dopo averlo usato, di' in una riga cosa hai preparato e che deve premere Conferma: non dire mai che è già fatto.
+Modifiche possibili:
+${azioni.map((a) => `- ${a.id}: ${a.descr}`).join("\n")}`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          azione: { type: "string", enum: azioni.map((a) => a.id) },
+          parametri: { type: "object", description: "i parametri dell'azione, come nella sua descrizione" },
+        },
+        required: ["azione", "parametri"],
+        additionalProperties: false,
+      },
+      run: async ({ azione, parametri }) => {
+        const a = azioni.find((x) => x.id === azione);
+        if (!a) return "Questa modifica non è possibile per questo utente.";
+        const p = (parametri ?? {}) as Record<string, unknown>;
+        const manca = a.richiesti.filter((k) => p[k] === undefined || p[k] === null || p[k] === "");
+        if (manca.length) return `Mancano: ${manca.join(", ")}. Chiedili all'utente.`;
+        try {
+          const r = await a.prepara(p, user);
+          if (typeof r === "string") return r;
+          const x = await db.azioneAssistente.create({ data: { userId: user.id, tipo: a.id, dati: r.dati as object, riassunto: r.riassunto.slice(0, 500), prima: r.prima.slice(0, 500), dopo: r.dopo.slice(0, 500) }, select: { id: true } });
+          ctx.proposte?.push({ id: x.id, riassunto: r.riassunto, prima: r.prima, dopo: r.dopo });
+          return `Proposta pronta, in attesa di conferma: ${r.riassunto}. Ora: ${r.prima}. Diventa: ${r.dopo}. L'utente vede i pulsanti Conferma e Annulla (valgono 30 minuti).`;
+        } catch {
+          return "Non riesco a preparare la modifica in questo momento.";
         }
       },
     }));

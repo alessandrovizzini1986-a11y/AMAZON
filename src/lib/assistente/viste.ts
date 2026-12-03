@@ -3,6 +3,12 @@ import type { SessionUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { puoAprire } from "@/components/navModel";
 import { intervalloMese, type Riga } from "@/domain/assistente";
+import { situazioneConWind } from "@/domain/telefoni/censimento";
+
+/** Situazione come nella pagina Telefoni e SIM: quella corretta a mano vince su quella calcolata dai file. */
+async function manuali(tipo: "TEL" | "SIM") {
+  return new Map((await db.situazioneManuale.findMany({ where: { tipo }, select: { chiave: true, situazione: true } })).map((m) => [m.chiave, m.situazione]));
+}
 
 /**
  * Catalogo dei dati che l'assistente può leggere: una "vista" per tipo di dato, con la pagina del sito che la mostra.
@@ -300,16 +306,16 @@ export const VISTE: Vista[] = [
   // ── strumenti
   {
     id: "telefoni", titolo: "Telefoni aziendali", pagina: "/telefoni",
-    descr: "Telefoni: station, tag, modello, assegnatario, stato, numero. Filtri: station, cerca (assegnatario, numero o tag).",
-    righe: async (f) => (await db.telefono.findMany({ where: { station: ST(f), ...(f.cerca ? { OR: [{ assegnatario: like(f.cerca) }, { numero: like(f.cerca) }, { tag: like(f.cerca) }] } : {}) }, select: { station: true, tag: true, modello: true, assegnatario: true, stato: true, numero: true, statoWind: true }, orderBy: [{ station: "asc" }, { tag: "asc" }], take: 300 }))
-      .map((r) => ({ station: r.station, tag: r.tag, modello: r.modello, assegnatario: r.assegnatario, stato: r.stato, numero: r.numero, stato_wind: r.statoWind })),
+    descr: "Telefoni: station, tag, modello, assegnatario, situazione (come nella pagina: ASSEGNATO, ROTAZIONE, SCORTA, ATTIVO, DISMESSO; 'a mano' se corretta dalla pagina), stato scritto nel file, numero. Filtri: station, cerca (assegnatario, numero o tag).",
+    righe: async (f) => { const man = await manuali("TEL"); return (await db.telefono.findMany({ where: { station: ST(f), ...(f.cerca ? { OR: [{ assegnatario: like(f.cerca) }, { numero: like(f.cerca) }, { tag: like(f.cerca) }] } : {}) }, select: { imei: true, station: true, tag: true, modello: true, assegnatario: true, stato: true, note: true, numero: true, inWind: true, statoWind: true }, orderBy: [{ station: "asc" }, { tag: "asc" }], take: 300 }))
+      .map((r) => ({ station: r.station, tag: r.tag, modello: r.modello, assegnatario: r.assegnatario, situazione: man.get(r.imei) ? `${man.get(r.imei)} (a mano)` : situazioneConWind(r), stato_nel_file: r.stato, numero: r.numero, stato_wind: r.statoWind })); },
     per: "station",
   },
   {
     id: "sim", titolo: "SIM aziendali (senza PIN e PUK)", pagina: "/telefoni",
-    descr: "SIM: numero, station, tag, assegnatario, stato, piano. PIN e PUK non sono mai visibili qui. Filtri: station, cerca (assegnatario, numero o tag).",
-    righe: async (f) => (await db.sim.findMany({ where: { station: ST(f), ...(f.cerca ? { OR: [{ assegnatario: like(f.cerca) }, { numero: like(f.cerca) }, { tag: like(f.cerca) }] } : {}) }, select: { numero: true, station: true, tag: true, assegnatario: true, stato: true, piano: true, statoWind: true }, orderBy: [{ station: "asc" }, { numero: "asc" }], take: 300 }))
-      .map((r) => ({ numero: r.numero, station: r.station, tag: r.tag, assegnatario: r.assegnatario, stato: r.stato, piano: r.piano, stato_wind: r.statoWind })),
+    descr: "SIM: numero, station, tag, assegnatario, situazione (come nella pagina; 'a mano' se corretta), stato scritto nel file, piano. PIN e PUK non sono mai visibili qui. Filtri: station, cerca (assegnatario, numero o tag).",
+    righe: async (f) => { const man = await manuali("SIM"); return (await db.sim.findMany({ where: { station: ST(f), ...(f.cerca ? { OR: [{ assegnatario: like(f.cerca) }, { numero: like(f.cerca) }, { tag: like(f.cerca) }] } : {}) }, select: { numero: true, station: true, tag: true, assegnatario: true, stato: true, note: true, piano: true, inWind: true, statoWind: true }, orderBy: [{ station: "asc" }, { numero: "asc" }], take: 300 }))
+      .map((r) => ({ numero: r.numero, station: r.station, tag: r.tag, assegnatario: r.assegnatario, situazione: man.get(r.numero) ? `${man.get(r.numero)} (a mano)` : situazioneConWind(r), stato_nel_file: r.stato, piano: r.piano, stato_wind: r.statoWind })); },
     per: "station",
   },
   {

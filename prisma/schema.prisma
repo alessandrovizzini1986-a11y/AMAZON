@@ -1875,3 +1875,21 @@ model RichiestaSviluppoAllegato {
 
   @@index([richiestaId])
 }
+
+// Modifiche ai dati proposte dall'assistente nella chat: non toccano niente finché l'utente non preme Conferma
+// (entro 30 minuti, solo chi l'ha chiesta). L'esecuzione usa le stesse azioni delle pagine, con i permessi di chi conferma.
+model AzioneAssistente {
+  id         String    @id @default(cuid())
+  userId     String
+  tipo       String // id dell'azione (src/lib/assistente/azioni.ts)
+  dati       Json // parametri già controllati, pronti per l'esecuzione
+  riassunto  String
+  prima      String
+  dopo       String
+  stato      String    @default("PROPOSTA") // PROPOSTA | ESEGUITA | ANNULLATA | ERRORE
+  esito      String?
+  creataIl   DateTime  @default(now())
+  decisaIl   DateTime?
+
+  @@index([userId, stato])
+}

@@ -7,7 +7,8 @@ import { createPortal } from "react-dom";
 import { IMMAGINI, MAX_ALLEGATI_TOTALE, MAX_ALLEGATO, MAX_STORIA, MAX_TESTO_ALLEGATO, fogliInTesto, pezziRisposta, tipoAllegato } from "@/domain/assistente";
 
 type Allegato = { tipo: "pdf" | "immagine" | "testo"; nome: string; dati: string; media?: string };
-type Msg = { ruolo: "utente" | "assistente"; testo: string; errore?: boolean; allegati?: Allegato[] };
+type Proposta = { id: string; riassunto: string; prima: string; dopo: string; decisa?: "conferma" | "annulla"; esito?: string; inCorso?: boolean };
+type Msg = { ruolo: "utente" | "assistente"; testo: string; errore?: boolean; allegati?: Allegato[]; azioni?: Proposta[] };
 const CHIAVE = "fleet:assistente";
 const ESEMPI = ["Ferie residue per station", "Chi ha caricato file questa settimana?", "Anomalie presenze ancora aperte", "Come si fa la fine mese delle presenze?"];
 const ACCETTA = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.xlsx,.xlsm,.csv,.txt";
@@ -107,9 +108,22 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
     try {
       const r = await fetch("/api/assistente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messaggi: invio, pagina }) });
       const j = await r.json().catch(() => ({}));
-      setMsg((m) => [...m, j.risposta ? { ruolo: "assistente", testo: j.risposta } : { ruolo: "assistente", testo: j.errore ?? (r.status === 413 ? "Allegati troppo pesanti: premi Nuova e riprova con meno file." : "Non riesco a rispondere ora: riprova tra poco."), errore: true }]);
+      setMsg((m) => [...m, j.risposta ? { ruolo: "assistente", testo: j.risposta, ...(Array.isArray(j.azioni) && j.azioni.length ? { azioni: j.azioni } : {}) } : { ruolo: "assistente", testo: j.errore ?? (r.status === 413 ? "Allegati troppo pesanti: premi Nuova e riprova con meno file." : "Non riesco a rispondere ora: riprova tra poco."), errore: true }]);
     } catch { setMsg((m) => [...m, { ruolo: "assistente", testo: "Sei offline o il sito non risponde: riprova tra poco.", errore: true }]); }
     setAttesa(false);
+  };
+  /** Conferma o annulla una modifica proposta: l'esito resta nella scheda e nella conversazione (così l'assistente sa com'è andata). */
+  const decidi = async (iMsg: number, p: Proposta, scelta: "conferma" | "annulla") => {
+    const aggiorna = (patch: Partial<Proposta>) => setMsg((ms) => ms.map((m, i) => (i === iMsg ? { ...m, azioni: m.azioni?.map((a) => (a.id === p.id ? { ...a, ...patch } : a)) } : m)));
+    aggiorna({ inCorso: true });
+    let esito = "";
+    try {
+      const r = await fetch("/api/assistente/azione", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, scelta }) });
+      const j = await r.json().catch(() => ({}));
+      esito = j.esito ?? j.errore ?? "Non riesco a completare: riprova.";
+    } catch { esito = "Sei offline: riprova tra poco."; }
+    aggiorna({ inCorso: false, decisa: scelta, esito });
+    setMsg((ms) => [...ms, { ruolo: "assistente", testo: `${scelta === "conferma" ? "✔" : "✖"} ${p.riassunto}: ${esito}` }]);
   };
   if (!aperto) return null;
   // nel body, fuori dall'intestazione: così sta sopra la barra in basso del telefono
@@ -118,7 +132,7 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void aggiungi([...e.dataTransfer.files]); }}
       className={`fixed inset-x-0 bottom-0 z-[100] flex h-[72dvh] flex-col rounded-t-2xl border border-line bg-surface-raised shadow-2xl md:inset-x-auto md:bottom-4 md:right-4 md:rounded-2xl ${grande ? "md:h-[calc(100dvh-96px)] md:w-[min(720px,calc(100vw-32px))]" : "md:h-[min(620px,calc(100dvh-96px))] md:w-[420px]"}`}>
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-        <div className="min-w-0"><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="truncate text-xs text-ink-muted">Legge vademecum, dati e file con i tuoi permessi. Non cambia niente.</p></div>
+        <div className="min-w-0"><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="truncate text-xs text-ink-muted">Legge vademecum, dati e file con i tuoi permessi. Cambia un dato solo se confermi.</p></div>
         <div className="flex shrink-0 items-center gap-1">
           {msg.length > 0 && <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => { setMsg([]); setPronti([]); }}>Nuova</button>}
           <button type="button" className="hidden h-9 w-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface md:flex" onClick={() => setGrande(!grande)} aria-label={grande ? "Rimpicciolisci" : "Ingrandisci"} title={grande ? "Rimpicciolisci" : "Ingrandisci"}>{grande ? "⤡" : "⤢"}</button>
@@ -137,6 +151,20 @@ export function AssistentePannello({ aperto, chiudi }: { aperto: boolean; chiudi
             <div className={`max-w-[92%] rounded-2xl px-3 py-2 ${m.ruolo === "utente" ? "bg-brand text-white" : m.errore ? "bg-warn-soft text-warn" : "bg-surface"}`}>
               {m.allegati?.length ? <p className="mb-1 text-xs opacity-90">{m.allegati.map((a) => `📎 ${a.nome}`).join("  ")}</p> : null}
               {m.ruolo === "utente" ? m.testo : <Risposta testo={m.testo} chiudi={chiudi} />}
+              {m.azioni?.map((p) => (
+                <div key={p.id} className="mt-2 rounded-control border border-brand/40 bg-surface-raised p-2.5 text-xs">
+                  <p className="font-semibold">Modifica da confermare</p>
+                  <p className="mt-0.5">{p.riassunto}</p>
+                  <p className="mt-1"><span className="text-ink-muted">Ora:</span> {p.prima}</p>
+                  <p><span className="text-ink-muted">Diventa:</span> <b>{p.dopo}</b></p>
+                  {p.decisa ? <p className={`mt-1.5 font-semibold ${p.esito?.startsWith("Fatto") ? "text-ok" : "text-ink-muted"}`}>{p.esito}</p> : (
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" className="btn-primary px-3 py-1.5 text-xs" disabled={p.inCorso} onClick={() => decidi(i, p, "conferma")}>{p.inCorso ? "…" : "Conferma"}</button>
+                      <button type="button" className="btn-secondary px-3 py-1.5 text-xs" disabled={p.inCorso} onClick={() => decidi(i, p, "annulla")}>Annulla</button>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         ))}
