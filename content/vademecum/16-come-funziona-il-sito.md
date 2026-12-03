@@ -120,10 +120,12 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 
 | Cosa sa fare | Cosa non fa |
 |---|---|
-| Rispondere con i dati del sito: ferie, ROL ed ex festività residui, assenze e infortuni, buste e voci (straordinari, trasferte), addebiti di multe e danni, organico HR, anomalie e controlli delle presenze, ore del tracking, stime e consuntivi dei costi, payroll Amazon e GLS, fatture, fatturato e forecast Amazon, Q8, Telepass, RMPP, ZTL, danni, officine, scadenze dei mezzi, sostitutivi, furgoni in arrivo, costo della flotta, chilometri della telematica, telefoni e SIM, giacenze e ordini DPI, Compliance Tool, file caricati | Cambiare dati: non salva, non cancella, non manda niente |
+| Rispondere con i dati del sito: ferie, ROL ed ex festività residui, assenze e infortuni, buste e voci (straordinari, trasferte), addebiti di multe e danni, organico HR, anomalie e controlli delle presenze, ore del tracking, stime e consuntivi dei costi, payroll Amazon e GLS, fatture, fatturato e forecast Amazon, Q8, Telepass, RMPP, ZTL, danni, officine, scadenze dei mezzi, sostitutivi, furgoni in arrivo, costo della flotta, chilometri della telematica, telefoni e SIM, giacenze e ordini DPI, Compliance Tool, file caricati | Cambiare dati senza che tu confermi |
 | Spiegare come si fa una cosa, cercando nel vademecum, con il link alla sezione | Vedere quello che tu non puoi vedere: ogni dato lo legge solo se puoi aprire la pagina che lo mostra |
 | Dire in quale pagina si trova una cosa | Mostrare codici fiscali, PIN o PUK |
 | Fare i totali per station (li calcola il sito, non l'intelligenza artificiale) | Rispondere a domande che non riguardano il sito |
+
+**Modifiche con conferma.** Se chiedi di cambiare un dato, l'assistente prepara la modifica e ti mostra una scheda con com'è ora e come diventa: cambia solo se premi **Conferma** (entro 30 minuti), con i tuoi permessi, e resta nel registro attività. Per ora: situazione di telefoni e SIM (assegnato, a rotazione, scorta, attivo, dismesso; resta anche quando si ricaricano i file delle station), stato e nota delle anomalie presenze, stato dei documenti del Compliance Tool, stato degli ordini di divise e DPI. Esempio: "il telefono S292A mettilo a rotazione".
 
 **Allegati.** Con la graffetta 📎 (o trascinando il file nella finestra) alleghi PDF, foto, Excel e CSV, fino a 3 MB: l'assistente li legge e risponde sul contenuto, per esempio "questo documento va bene per il Compliance Tool?".
 

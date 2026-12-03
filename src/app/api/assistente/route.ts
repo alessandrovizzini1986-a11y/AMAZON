@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { DOMANDE_AL_GIORNO, IMMAGINI, MAX_ALLEGATI_TOTALE, MAX_STORIA, MAX_TESTO_ALLEGATO, puoUsareAssistente } from "@/domain/assistente";
-import { strumentiPer } from "@/lib/assistente/strumenti";
+import { strumentiPer, type Proposta } from "@/lib/assistente/strumenti";
 import { ISTRUZIONI, contesto } from "@/lib/assistente/prompt";
 
 // una domanda con qualche ricerca può durare più dei 10 secondi di default
@@ -56,6 +56,7 @@ export async function POST(req: Request) {
   const oggi = await db.auditLog.count({ where: { userId: user.id, action: "assistente.domanda", createdAt: { gte: inizioGiorno() } } });
   if (oggi >= DOMANDE_AL_GIORNO) return NextResponse.json({ errore: `Hai fatto ${DOMANDE_AL_GIORNO} domande oggi: per stasera basta, riprova domani.` }, { status: 429 });
 
+  const proposte: Proposta[] = [];
   const client = new Anthropic();
   const inizio = Date.now(), mod = modello();
   let entrata = 0, uscita = 0, giri = 0;
@@ -69,7 +70,7 @@ export async function POST(req: Request) {
       output_config: { effort: "low" },
       ...(riserva ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       system: [{ type: "text", text: ISTRUZIONI, cache_control: { type: "ephemeral" } }, { type: "text", text: contesto(user, pagina ?? null) }],
-      tools: strumentiPer(user, { pagina: pagina ?? null, allegati }),
+      tools: strumentiPer(user, { pagina: pagina ?? null, allegati, proposte }),
       messages: messaggi.map((m) => (m.ruolo === "assistente" ? { role: "assistant" as const, content: m.testo } : { role: "user" as const, content: [...(m.allegati ?? []).map(blocco), { type: "text" as const, text: m.testo }] })),
     });
     let fine: Anthropic.Beta.BetaMessage | null = null;
@@ -88,8 +89,8 @@ export async function POST(req: Request) {
     if (!ultimo) return NextResponse.json({ errore: "Nessuna risposta: riprova." }, { status: 502 });
     if (ultimo.stop_reason === "refusal") return NextResponse.json({ risposta: "Su questo non posso aiutarti. Chiedimi pure del lavoro sul sito." });
     const testo = ultimo.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
-    if (!testo) return NextResponse.json({ risposta: ultimo.stop_reason === "tool_use" ? "La domanda era troppo lunga da cercare: prova a dividerla in due." : "Non ho trovato una risposta: prova a riformulare." });
-    return NextResponse.json({ risposta: testo });
+    if (!testo && !proposte.length) return NextResponse.json({ risposta: ultimo.stop_reason === "tool_use" ? "La domanda era troppo lunga da cercare: prova a dividerla in due." : "Non ho trovato una risposta: prova a riformulare." });
+    return NextResponse.json({ risposta: testo || "Ho preparato la modifica: controlla e premi Conferma.", azioni: proposte });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return NextResponse.json({ errore: "La chiave Anthropic non è valida: va controllata nelle impostazioni del sito." }, { status: 503 });
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ errore: "L'assistente è occupato: riprova tra un minuto." }, { status: 429 });
