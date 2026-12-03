@@ -8,6 +8,8 @@ import { bloccato, menuPer } from "@/components/navModel";
 import { percorsiCosti, percorsoFattureSettimana, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
 import { incrociOrganico } from "@/lib/personale/organico";
+import { ultimaQueryStd } from "@/lib/personale/std";
+import { inScadenzaNelMese } from "@/domain/personale/std";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "../costi/dati";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +25,7 @@ export default async function HomePage() {
   // tutto in parallelo: percorsi, avvisi sui costi e incroci dell'organico non dipendono l'uno dall'altro
   const allerte = can(user, "costi.view") ? Promise.all([allerteTariffe(), versioniCDL(), versioniMog()]) : null;
   const incroci = user.superAdmin ? incrociOrganico() : null;
+  const std = user.superAdmin ? ultimaQueryStd() : null;
   const [costi, fatture, presenze, telepass] = await Promise.all([
     can(user, "costi.run") ? percorsiCosti() : Promise.resolve([] as Percorso[]),
     can(user, "fatture.import") ? percorsoFattureSettimana() : Promise.resolve(null),
@@ -50,6 +53,11 @@ export default async function HomePage() {
     if (inc?.daRitirare.length) avvisi.push({ testo: <><b>{inc.daRitirare.length} {inc.daRitirare.length === 1 ? "persona uscita ha" : "persone uscite hanno"}</b> ancora telefono o SIM a loro nome: da ritirare</>, href: "/personale-buste#incroci", grave: true });
     if (inc?.inScadenza.length) avvisi.push({ testo: <><b>{inc.inScadenza.length} {inc.inScadenza.length === 1 ? "contratto a termine scade" : "contratti a termine scadono"}</b> entro 60 giorni (il primo tra {inc.inScadenza[0].giorni} giorni)</>, href: "/personale-buste#incroci" });
     if (inc && inc.mancanoInCdl.length + inc.cdlDaTogliere.length > 0) avvisi.push({ testo: <>L&apos;anagrafica dei costi non combacia con l&apos;organico HR: {inc.mancanoInCdl.length} in forza senza costo, {inc.cdlDaTogliere.length} con costo ma non più in forza</>, href: "/personale-buste#incroci" });
+  }
+  if (std) {
+    const q = await std;
+    const scad = q ? inScadenzaNelMese(q.contratti, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })).length : 0;
+    if (scad) avvisi.push({ testo: <><b>{scad} {scad === 1 ? "contratto STD scade" : "contratti STD scadono"}</b> questo mese (file dell&apos;agenzia al {q!.versione.slice(8)}/{q!.versione.slice(5, 7)}): da prorogare o lasciar scadere</>, href: "/personale-buste#std" });
   }
   const avvisiVisti = avvisi.filter((a) => !nascosta(a.href));
   const gruppi = menuPer(user.role, user.nascosti).map((g) => (g.id === "home" ? { ...g, label: "Numeri", items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);
