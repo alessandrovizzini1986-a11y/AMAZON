@@ -41,11 +41,21 @@ export const VISTE: Vista[] = [
   // ── personale (Buste paga, Assenze): solo chi apre quelle pagine
   {
     id: "ferie_rol", titolo: "Ferie, ROL ed ex festività residui per persona", pagina: "/personale-buste",
-    descr: "Saldo di ferie, ROL ed ex festività di ogni lavoratore come da busta paga (mese = mese della busta). Unità ferie: GG giorni o ORE. Filtri: station, mese, cerca (nome).",
+    descr: "Saldo di ferie, ROL ed ex festività di ogni lavoratore come da busta paga (mese = mese della busta). Unità ferie: GG giorni o ORE. Per i totali usa le colonne *_positive/_positivi: contano solo i saldi positivi (un negativo vale zero) e tengono separate le ferie in giorni (ferie_positive_gg) e in ore (ferie_positive_ore), come la pagina Buste paga; ferie_residue, rol_residui_ore ed exfest_residue_ore sono le somme con i negativi; saldi_negativi conta quanti saldi sotto zero. I totali per station sono calcolati dal sito su tutte le righe, anche quelle non mostrate. Filtri: station, mese, cerca (nome).",
     mesi: async () => distinti((await db.personaleRateiPersona.findMany({ distinct: ["mese"], select: { mese: true } })).map((r) => r.mese)),
     righe: async (f) => (await db.personaleRateiPersona.findMany({ where: { mese: f.mese!, station: ST(f), nome: like(f.cerca) }, orderBy: [{ station: "asc" }, { nome: "asc" }] }))
-      .map((r) => ({ station: r.station, gruppo: r.gruppo, nome: r.nome, qualifica: r.qualifica, unita_ferie: r.ferieUnita, ferie_residue: r.ferieSaldo, ferie_maturate: r.ferieMatur, ferie_godute: r.ferieGoduto, rol_residui_ore: r.rolSaldo, rol_goduti_ore: r.rolGoduto, exfest_residue_ore: r.exfestSaldo })),
-    somma: ["ferie_residue", "rol_residui_ore", "exfest_residue_ore"], per: "station",
+      .map((r) => {
+        // i totali per station contano solo i saldi positivi (un negativo vale zero) e tengono separate ferie in giorni e in ore
+        const pos = (v: number | null) => (v !== null && v > 0 ? v : 0);
+        return {
+          station: r.station, gruppo: r.gruppo, nome: r.nome, qualifica: r.qualifica, unita_ferie: r.ferieUnita, ferie_residue: r.ferieSaldo, ferie_maturate: r.ferieMatur, ferie_godute: r.ferieGoduto,
+          rol_residui_ore: r.rolSaldo, rol_goduti_ore: r.rolGoduto, exfest_residue_ore: r.exfestSaldo,
+          ferie_positive_gg: r.ferieUnita === "GG" ? pos(r.ferieSaldo) : 0, ferie_positive_ore: r.ferieUnita === "ORE" ? pos(r.ferieSaldo) : 0,
+          rol_positivi_ore: pos(r.rolSaldo), exfest_positive_ore: pos(r.exfestSaldo),
+          saldi_negativi: [(r.ferieSaldo ?? 0) < 0, (r.rolSaldo ?? 0) < 0, (r.exfestSaldo ?? 0) < 0].filter(Boolean).length,
+        };
+      }),
+    somma: ["ferie_positive_gg", "ferie_positive_ore", "rol_positivi_ore", "exfest_positive_ore", "saldi_negativi", "ferie_residue", "rol_residui_ore", "exfest_residue_ore"], per: "station",
   },
   {
     id: "assenze_persone", titolo: "Giorni lavorati, malattia, infortunio e altre assenze per persona", pagina: "/personale-assenze",

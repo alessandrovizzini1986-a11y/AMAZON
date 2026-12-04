@@ -10,7 +10,7 @@ A fine mese il sito stima quanto costa il personale delle sette station (DER1, D
 Le popolazioni sono due:
 
 - **STD** (somministrati Adecco): costo di **competenza del mese M**. Si confronta con la fattura **ADIT di M**, che arriva circa 5 settimane dopo.
-- **SIC** (dipendenti interni): **busta che si paga il 27 del mese dopo** (M+1). Si confronta con i **Costi del personale PS** di M+1.
+- **SIC** (dipendenti interni): costo del mese M = **busta pagata il 27 di M**: base CDL del mese + istituti, assenze e ferie godute dei tracking del **mese prima** (M-1), perché si pagano un mese dopo. Si confronta con i **Costi del personale PS** di M. Le stime SIC salvate prima del 04/12/2026 erano la busta del mese dopo: il sito le legge ancora così.
 
 I file restano **sul tuo PC**: il sito li legge nel browser. Sul server vanno solo le righe che servono (CDC 5569) e i risultati. Il sito non fa nessuna chiamata a servizi esterni.
 
@@ -64,7 +64,7 @@ Per impararlo passo per passo c'è il corso **La stima di metà mese** in [Corsi
    - l'ADIT del mese prima caricato, da cui si prendono le tariffe STD.
 2. Premi **Calcola costi**. Escono due tabelle per station più il totale:
    - **STD competenza M**: ore per voce (MAGG50, STR65 e SUPP65 sono le ore di domenica o festivo della station), trasferte, voci non da tracking (festività, ferie godute, carenza, CTRB, altro, MOG) e teste;
-   - **SIC busta 27/M+1**: base CDL, istituti, assenze, ferie godute e totale, con quanti CDL sono stimati (persona senza CDL in anagrafica = media del suo contratto nella station).
+   - **SIC costo di M (busta del 27/M)**: base CDL di chi è nel tracking di M, poi istituti, assenze e ferie godute presi dai tracking di M-1 (il sito li cerca da solo nell'archivio), totale. Dice quanti CDL sono stimati (persona senza CDL in anagrafica = media del suo contratto nella station) e quante persone non c'erano il mese prima (assunti: solo la base). Se manca il tracking SIC di M-1 di una station, un riquadro rosso lo dice.
 3. Leggi i **controlli rossi**:
    - ore lette diverse dalla riga Totali del file;
    - ore stima/ADIT fuori 0,85–1,15;
@@ -83,7 +83,7 @@ Per impararlo passo per passo c'è il corso **La stima di metà mese** in [Corsi
 1. Trascina la fattura ADIT (`MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx`) o i Costi del personale PS (`Costi_del_Personale_PS_MMAA_*.xlsx`): il sito li riconosce dal contenuto. Controlla l'anteprima (CDC 5569, teste, componenti) e salva. Per il payroll verifica il **mese di paga**.
 2. Scegli il mese e leggi i **delta** per station:
    - **STD**: stima M contro ADIT M, con il delta scomposto in tariffe, ore, trasferte, voci non da tracking, voci non modellate e residui di altri mesi;
-   - **SIC**: stima M contro la paga del 27 di M+1.
+   - **SIC**: la paga del 27 di M+1 contro la stima di quella busta (stima SIC di M+1).
    
    Colori: entro ±5 % verde, entro ±15 % giallo, oltre rosso. **Salva riconciliazione** la conserva.
 3. **Aggiorna parametri** ricalcola i coefficienti SIC: €/h di straordinario, supplementare, domenica e malattia, carenza e moltiplicatore oneri. È la media degli ultimi 3 mesi di paga e vale dal mese successivo. Mostra prima/dopo: premilo **solo se Alessandro conferma**.

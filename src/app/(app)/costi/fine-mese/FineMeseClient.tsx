@@ -16,7 +16,7 @@ import { accordoDomenica, giorniOltre10, letturaFile, rapportiAdit, rapportoMese
 import { parametriAlla } from "@/domain/costi/parametri";
 import type { AggregatoAdit, TariffeStd } from "@/domain/costi/adit";
 import type { ValorePerData } from "@/domain/costi/tariffe";
-import { bustaLavoratore, bustaStation, lavoratoriSic, sicLordo, type BustaLavoratore, type BustaStation, type LavoratoreSic, type ParametriSic, type SicLordo } from "@/domain/costi/sic";
+import { abbinaMesePrima, bustaDelMese, bustaStationMese, lavoratoriSic, MARCA_SIC_MESE, sicLordo, type BustaLavoratore, type BustaStation, type LavoratoreSic, type ParametriSic, type SicLordo } from "@/domain/costi/sic";
 import type { RigaCDL } from "@/domain/costi/anagrafica";
 import { testoTeams, type RigaTeams } from "@/domain/costi/teams";
 import { valoreAlla } from "@/domain/costi/tariffe";
@@ -46,7 +46,8 @@ type Props = {
   ztlSalvato: { nome: string; permessi: PermessoZtl[] } | null;
 };
 
-type Sic = { lav: LavoratoreSic[]; busta: BustaLavoratore[]; perStation: BustaStation[]; lordo: SicLordo[]; nonTracciati: { nome: string; station: string; cdl: number }[]; par: ParametriSic };
+/** lav = chi è nel tracking del mese (base); prec = le stesse persone nei tracking del mese prima (istituti), con la station del mese */
+type Sic = { lav: LavoratoreSic[]; prec: LavoratoreSic[]; busta: BustaLavoratore[]; perStation: (BustaStation & { senzaMesePrima: number })[]; lordo: SicLordo[]; nonTracciati: { nome: string; station: string; cdl: number }[]; par: ParametriSic; stationSenzaPrec: string[] };
 
 type ControlliStation = {
   station: string; file: string; foglio: string; totaliFile: number; oreLette: number; trasfAMano: number; tetto: { nome: string; settimana: string; ore: number; tetto: number }[];
@@ -98,6 +99,8 @@ export function FineMeseClient(p: Props) {
   const sicPresenti = new Set(archivio.filter((a) => a.tipo === "SIC").map((a) => a.station));
   const nTracking = stdPresenti.size + sicPresenti.size;
 
+  // le voci "SIC mm/aaaa" della copertura sono i tracking del mese prima (istituti): si giudicano sul loro mese
+  const meseCopertura = (c: { tipo: string }) => (c.tipo.startsWith("SIC ") ? mesePrima(p.mese) : p.mese);
   const calcola = async () => {
     if (!p.tariffeStd) return;
     setLavoro(true); setErrore(null); setRis(null); setSalvata(null); setSalvataSic(null); setTeams(null);
@@ -112,7 +115,7 @@ export function FineMeseClient(p: Props) {
       const parStd = { CTRB_H: p.tariffeStd.CTRB_H ?? par.STD_CTRB_H ?? 0.1, ALTRO_PCT: par.STD_ALTRO_PCT ?? 0.002, GG_MESE: par.STD_GG_MESE ?? 26, MOG: par.STD_MOG ?? 0 };
       const testeStd: Record<string, { ft: number; pt: number; mog: number }> = {};
       // fin dove è compilato ogni tracking: se manca la fine del mese la stima conta solo i giorni scritti
-      const copertura: { station: string; tipo: string; fino: string | null }[] = [];
+      const copertura: { station: string; tipo: string; fino: string | null }[] = []; // tipo "SIC mm/aaaa" = tracking del mese prima
       for (const t of dati.tracking.filter((x) => x.tipo === "STD").sort((a, b) => a.station.localeCompare(b.station))) {
         setStato(`Calcolo ${t.station} STD…`);
         const { lavoratori } = leggiLavoratori(t.sheets, anno, mm);
@@ -150,11 +153,26 @@ export function FineMeseClient(p: Props) {
           copertura.push({ station: t.station, tipo: "SIC", fino: ultimoGiornoCompilato(lavoratori) });
           lav.push(...lavoratoriSic(t.station, lavoratori, idx, p.festivi, p.tariffe, festiviMese(anno, mm, t.station, p.festivi).map((f) => f.data)));
         }
+        // costo SIC del mese = busta del 27 del mese: base CDL di chi è nel tracking del mese + istituti, assenze e ferie
+        // godute dei tracking del mese prima (si pagano un mese dopo)
+        const mp = mesePrima(p.mese), [annoP, mmP] = mp.split("-").map(Number);
+        setStato(`Tracking SIC di ${it(mp)} per gli istituti…`);
+        const datiPrec = await caricaDatiMese(mp, setStato);
+        const trkPrec = datiPrec.tracking.filter((x) => x.tipo === "SIC");
+        const lavPrec: LavoratoreSic[] = [];
+        for (const t of trkPrec) {
+          const { lavoratori } = leggiLavoratori(t.sheets, annoP, mmP);
+          copertura.push({ station: t.station, tipo: `SIC ${it(mp)}`, fino: ultimoGiornoCompilato(lavoratori) });
+          lavPrec.push(...lavoratoriSic(t.station, lavoratori, idx, p.festivi, p.tariffe, festiviMese(annoP, mmP, t.station, p.festivi).map((f) => f.data)));
+        }
+        const abbinati = abbinaMesePrima(lav, lavPrec);
         const st = [...new Set(lav.map((x) => x.station))];
         const tracciati = new Set(lav.filter((x) => x.anag).map((x) => x.anag!.cf));
         sic = {
-          lav, busta: lav.map((x) => bustaLavoratore(x, parS)), par: parS,
-          perStation: st.map((s) => bustaStation(s, lav.filter((x) => x.station === s), parS)),
+          lav, prec: lav.flatMap((x) => { const y = abbinati.get(x); return y ? [{ ...y, station: x.station }] : []; }),
+          busta: lav.map((x) => bustaDelMese(x, abbinati.get(x) ?? null, parS)), par: parS,
+          perStation: st.map((s) => bustaStationMese(s, lav.filter((x) => x.station === s), abbinati, parS)),
+          stationSenzaPrec: st.filter((s) => !trkPrec.some((t) => t.station === s)),
           lordo: st.map((s) => sicLordo(s, lav.filter((x) => x.station === s), p.tariffeStd!, { dispatcherTrasferta: true })),
           nonTracciati: p.righeCdl.filter((r) => !tracciati.has(r.cf)).map((r) => ({ nome: `${r.cognome} ${r.nome}`, station: r.station, cdl: r.cdl })),
         };
@@ -183,8 +201,9 @@ export function FineMeseClient(p: Props) {
   };
 
   /** Ore per il ricalcolo dei coefficienti dal payroll del mese dopo (gruppo FT = FT + dispatcher). */
+  // ore degli istituti pagati nella busta del mese (tracking del mese prima): servono a ricalcolare i coefficienti dal payroll
   const oreSicStation = (st: string): [string, number][] => {
-    const l = ris!.sic!.lav.filter((x) => x.station === st);
+    const l = ris!.sic!.prec.filter((x) => x.station === st);
     const S = (f: (x: LavoratoreSic) => number, ll = l) => Math.round(ll.reduce((a, x) => a + f(x), 0) * 100) / 100;
     const ft = l.filter((x) => x.bucket === "CTI FT" || x.bucket === "DISPATCHER"), pt = l.filter((x) => !ft.includes(x));
     return [["ORE_STR_FT", S((x) => x.straord, ft)], ["ORE_STR_PT", S((x) => x.straord, pt)], ["ORE_SUPP", S((x) => x.suppl)], ["ORE_DOMFEST", S((x) => x.oreDomFest)], ["ORE_MALATTIA", S((x) => x.malattia + x.infortunio)]];
@@ -201,8 +220,8 @@ export function FineMeseClient(p: Props) {
           .concat([{ station: b.station, voce: "TESTE", quantita: b.teste, tariffa: null, importo: 0 }, { station: b.station, voce: "CDL_STIMATI", quantita: b.cdlStimati, tariffa: null, importo: 0 }, { station: b.station, voce: "TOTALE", quantita: null, tariffa: null, importo: b.totale }])
           .concat(oreSicStation(b.station).map(([voce, q]) => ({ station: b.station, voce, quantita: q, tariffa: null, importo: 0 })));
       });
-      await salvaStima({ mese: p.mese, popolazione: "SIC", righe, versioneAnagrafica: p.anagrafica?.mese ?? null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}${p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)} al file agenzia del ${it(p.adeguamento.versione)}` : ""}` });
-      setSalvataSic(`Stima SIC ${it(p.mese)} (busta del 27 del mese dopo) salvata: ${eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €.`); router.refresh();
+      await salvaStima({ mese: p.mese, popolazione: "SIC", righe, versioneAnagrafica: p.anagrafica?.mese ?? null, versioneParametri: `parametri ${p.versioneParametri ?? "—"} · tariffe ADIT ${p.meseTariffe}${p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)} al file agenzia del ${it(p.adeguamento.versione)}` : ""} · ${MARCA_SIC_MESE}` });
+      setSalvataSic(`Stima SIC ${it(p.mese)} (busta del 27/${it(p.mese)}: base del mese + istituti di ${it(mesePrima(p.mese))}) salvata: ${eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €.`); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
 
@@ -217,7 +236,7 @@ export function FineMeseClient(p: Props) {
       if (c.tetto.length) out.push({ peso: 2, testo: `${c.tetto.length} settimane oltre il tetto CCNL` });
       if (c.accDom.length) out.push({ peso: 2, testo: `${c.accDom.length} Accordo di domenica` });
     }
-    for (const c of ris!.copertura.filter((x) => x.station === st && trackingIncompleto(x.fino, p.mese))) out.push({ peso: 10, testo: `tracking ${c.tipo} compilato solo fino al ${c.fino ? it(c.fino) : "—"}` });
+    for (const c of ris!.copertura.filter((x) => x.station === st && trackingIncompleto(x.fino, meseCopertura(x)))) out.push({ peso: 10, testo: `tracking ${c.tipo} compilato solo fino al ${c.fino ? it(c.fino) : "—"}` });
     const b = ris!.sic?.perStation.find((x) => x.station === st);
     if (b?.cdlStimati) out.push({ peso: 6, testo: `${b.cdlStimati} SIC senza CDL (media bucket)` });
     const disp = ris!.sic?.lordo.find((x) => x.station === st)?.trasfDispatcherGg;
@@ -231,7 +250,7 @@ export function FineMeseClient(p: Props) {
   });
 
   const testo = async () => {
-    const t = testoTeams(p.mese, righeTeams(), [`STD = competenza del mese (tariffe ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"}); SIC = busta del 27 del mese successivo (anagrafica CDL ${p.anagrafica ? it(p.anagrafica.mese) : "—"}).`]);
+    const t = testoTeams(p.mese, righeTeams(), [`STD = competenza del mese (tariffe ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"}); SIC = busta del 27 del mese: base del mese + istituti del mese prima (anagrafica CDL ${p.anagrafica ? it(p.anagrafica.mese) : "—"}).`]);
     setTeams(t);
     try { await navigator.clipboard.writeText(t); } catch { /* copia a mano dal riquadro */ }
   };
@@ -341,10 +360,10 @@ export function FineMeseClient(p: Props) {
 
       {ris && (
         <>
-          {ris.copertura.some((c) => trackingIncompleto(c.fino, p.mese)) && (
+          {ris.copertura.some((c) => trackingIncompleto(c.fino, meseCopertura(c))) && (
             <section className="rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
               <p className="font-semibold">Tracking non compilati fino alla fine del mese: la stima conta solo i giorni scritti ed è più bassa del vero.</p>
-              <p className="mt-1">{ris.copertura.filter((c) => trackingIncompleto(c.fino, p.mese)).map((c) => `${c.station} ${c.tipo} fino al ${c.fino ? it(c.fino) : "—"}`).join(" · ")}</p>
+              <p className="mt-1">{ris.copertura.filter((c) => trackingIncompleto(c.fino, meseCopertura(c))).map((c) => `${c.station} ${c.tipo} fino al ${c.fino ? it(c.fino) : "—"}`).join(" · ")}</p>
               <p className="mt-1">Fatti mandare dalle station i tracking completi del mese, caricali e ricalcola prima di salvare.</p>
             </section>
           )}
@@ -387,18 +406,18 @@ export function FineMeseClient(p: Props) {
           {ris.sic ? (
             <section className="card p-4 md:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[19px] font-semibold">SIC busta 27 del mese dopo (tracking {it(p.mese)}) — {eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €</h2>
+                <h2 className="text-[19px] font-semibold">SIC costo di {it(p.mese)} (busta del 27): base del mese + istituti dei tracking di {it(mesePrima(p.mese))} — {eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €</h2>
                 {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro} onClick={salvaSic}>Salva stima SIC</button> <Aiuto k="costi.salva.sic" /></>}
               </div>
               {salvataSic && <p className="mb-3 rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{salvataSic}</p>}
               <div className="overflow-x-auto"><table className="table-base text-sm">
                 <thead><tr><th>Voce</th>{ris.sic.perStation.map((b) => <th key={b.station} className="text-right">{b.station}</th>)}<th className="text-right">Totale</th></tr></thead>
-                <tbody>{([["Teste", (b: BustaStation) => b.teste, "n"], ["di cui CDL stimati (media bucket)", (b: BustaStation) => b.cdlStimati, "n"], ["Base CDL", (b: BustaStation) => b.base, "€"], ["Trasferte (dispatcher esclusi)", (b: BustaStation) => b.trasferte, "€"],
+                <tbody>{([["Teste", (b: BustaStation) => b.teste, "n"], ["di cui CDL stimati (media bucket)", (b: BustaStation) => b.cdlStimati, "n"], ["di cui senza tracking del mese prima (nessun istituto)", (b: BustaStation) => (b as BustaStation & { senzaMesePrima: number }).senzaMesePrima, "n"], ["Base CDL", (b: BustaStation) => b.base, "€"], ["Trasferte (dispatcher esclusi)", (b: BustaStation) => b.trasferte, "€"],
                   ["Istituti (trasferta + lordi × oneri)", (b: BustaStation) => b.istituti, "€"], ["Assenze", (b: BustaStation) => b.assenze, "€"], ["Ferie/ROL/ExF godute", (b: BustaStation) => b.ferieGodute, "€"], ["TOTALE busta", (b: BustaStation) => b.totale, "€"]] as [string, (b: BustaStation) => number, string][]).map(([l, f, u]) => {
                   const v = ris.sic!.perStation.map(f);
                   return <tr key={l} className={l.startsWith("TOTALE") ? "font-semibold" : ""}><td>{l}</td>{v.map((x, i) => <td key={i} className={`text-right font-mono ${l.startsWith("di cui") && x ? "bg-warn-soft text-warn" : ""}`}>{fmt(x, u)}</td>)}<td className="text-right font-mono">{fmt(l.startsWith("TOTALE") ? ris.sic!.perStation.reduce((a, b) => a + b.totaleEsatto, 0) : v.reduce((a, x) => a + x, 0), u)}</td></tr>;
                 })}
-                  <tr><td colSpan={ris.sic.perStation.length + 2} className="bg-surface-sunken text-xs font-semibold uppercase text-ink-muted">Metodo del file Stima v2 (confronto)</td></tr>
+                  <tr><td colSpan={ris.sic.perStation.length + 2} className="bg-surface-sunken text-xs font-semibold uppercase text-ink-muted">Metodo del file Stima v2 (confronto, tracking di {it(p.mese)})</td></tr>
                   {([["SIC lordo (CDL + trasferte + ore × tariffe STD)", (l: SicLordo) => l.lordo], ["Saving ratei goduti", (l: SicLordo) => l.savingRatei], ["Festività non godute (potenziale max)", (l: SicLordo) => l.festNonGodute], ["Ore Accordo (esposte)", (l: SicLordo) => l.accordo], ["gg trasferta dispatcher nel tracking", (l: SicLordo) => l.trasfDispatcherGg]] as [string, (l: SicLordo) => number][]).map(([lab, f]) => {
                     const v = ris.sic!.lordo.map(f);
                     const u = lab.startsWith("Ore") || lab.startsWith("gg") ? "n" : "€";
@@ -406,7 +425,8 @@ export function FineMeseClient(p: Props) {
                   })}
                 </tbody>
               </table></div>
-              <p className="mt-2 text-xs text-ink-muted">Base = CDL dell&apos;anagrafica {p.anagrafica ? it(p.anagrafica.mese) : ""} (costo pieno mensile). Istituti del mese: trasferta (esente) + straordinario {ris.sic.par.STR_FT}/{ris.sic.par.STR_PT} €/h, supplementare {ris.sic.par.SUPP} €/h, ore dom/festivo {ris.sic.par.DOMFEST} €/h e festività non godute, × {ris.sic.par.MOLT_ONERI}. Assenze: malattia/infortunio {ris.sic.par.MALATTIA_H} €/h × {ris.sic.par.MOLT_ONERI} + carenza, permessi non retribuiti al costo orario. Dispatcher: nessuna trasferta.
+              {ris.sic.stationSenzaPrec.length > 0 && <p className="mb-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">Manca il tracking SIC di {it(mesePrima(p.mese))} per {ris.sic.stationSenzaPrec.join(", ")}: lì la busta ha solo la base, senza istituti, assenze e ferie godute. Carica quel tracking e ricalcola.</p>}
+              <p className="mt-2 text-xs text-ink-muted">Base = CDL dell&apos;anagrafica {p.anagrafica ? it(p.anagrafica.mese) : ""} (costo pieno mensile) di chi è nel tracking di {it(p.mese)}. Istituti, assenze e ferie godute vengono dai tracking di {it(mesePrima(p.mese))}, perché si pagano nella busta del mese dopo; chi non c&apos;era il mese prima (assunto nel mese) ha solo la base. Istituti: trasferta (esente) + straordinario {ris.sic.par.STR_FT}/{ris.sic.par.STR_PT} €/h, supplementare {ris.sic.par.SUPP} €/h, ore dom/festivo {ris.sic.par.DOMFEST} €/h e festività non godute, × {ris.sic.par.MOLT_ONERI}. Assenze: malattia/infortunio {ris.sic.par.MALATTIA_H} €/h × {ris.sic.par.MOLT_ONERI} + carenza, permessi non retribuiti al costo orario. Dispatcher: nessuna trasferta.
                 {ris.sic.nonTracciati.length > 0 && <> In anagrafica ma non nel tracking: {ris.sic.nonTracciati.length} persone ({eur(ris.sic.nonTracciati.reduce((a, x) => a + x.cdl, 0))} €), escluse.</>}</p>
             </section>
           ) : <p className="text-sm text-warn">{p.righeCdl.length ? "Nessun tracking SIC del mese nell'archivio: la stima SIC non è stata calcolata." : "Nessuna anagrafica CDL: la stima SIC non è stata calcolata."}</p>}

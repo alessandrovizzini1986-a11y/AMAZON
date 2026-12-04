@@ -3,7 +3,7 @@ import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { coefficientiMese, mediaMobile, riconciliaSic, riconciliaStd, type Colore } from "@/domain/costi/riconciliazione";
 import { parametriAlla, PARAMETRI } from "@/domain/costi/parametri";
-import { aditConfronto, anagraficaRighe, mesePrec, meseSucc, mesiAdit, mesiPayroll, parametri, payrollEuro, payrollPerStation, stimaSalvata, utenteCosti, versioniCDL } from "../dati";
+import { aditConfronto, anagraficaRighe, mesePrec, meseSucc, mesiAdit, mesiPayroll, parametri, payrollEuro, payrollPerStation, stimaSalvata, stimaSicPagataNel, utenteCosti, versioniCDL } from "../dati";
 import { AggiornaParametri, ConsuntivoClient, SalvaRiconciliazione } from "./ConsuntivoClient";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,8 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
   let std = null, sic = null, stimaStd = null, stimaSic = null, agg = null;
   if (mese) {
     const pagaM1 = meseSucc(mese);
-    const [sS, sC, a, p] = await Promise.all([stimaSalvata(mese, "STD"), stimaSalvata(mese, "SIC"), aditConfronto(mese), payrollPerStation(pagaM1)]);
+    // SIC: la stima della busta pagata il mese dopo (con la regola nuova è la stima SIC di M+1)
+    const [sS, sC, a, p] = await Promise.all([stimaSalvata(mese, "STD"), stimaSicPagataNel(pagaM1), aditConfronto(mese), payrollPerStation(pagaM1)]);
     stimaStd = sS; stimaSic = sC;
     if (sS && a.length) std = riconciliaStd(sS.righe, a);
     const molt = parametriAlla(par, `${mese}-28`).SIC_MOLT_ONERI ?? 1.434;
@@ -34,7 +35,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
     const paghe = pay.map((x) => x.mese).filter((m) => m <= pagaM1).sort().slice(-3);
     if (paghe.length) {
       const perMese = await Promise.all(paghe.map(async (pm) => {
-        const [e, s] = await Promise.all([payrollEuro(pm), stimaSalvata(mesePrec(pm), "SIC")]);
+        const [e, s] = await Promise.all([payrollEuro(pm), stimaSicPagataNel(pm)]);
         const q = (v: string) => s ? s.righe.filter((r) => r.voce === v).reduce((t, r) => t + (r.quantita ?? 0), 0) : 0;
         const c = e.componenti, i = e.istituti;
         const imponibile = (c.BASE ?? 0) + (c.ASSENZE ?? 0) + (c.STR_SUPP_MAGG ?? 0) + (c.FESTIVITA ?? 0) + (c.CARENZA_INTEGR ?? 0) + (c.INDENNITA_FISSE ?? 0);

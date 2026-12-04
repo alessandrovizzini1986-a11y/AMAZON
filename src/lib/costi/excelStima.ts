@@ -134,7 +134,7 @@ export function excelStima(x: InputExcel): ExcelJS.Workbook {
   const ST = x.stations;
   pg.getCell("A1").value = `${["GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO", "LUGLIO", "AGOSTO", "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE"][mm - 1]} ${anno} — stima costi del personale (tutto a formula: STD da DWH_Ore_STD, SIC da DWH_SIC/DWH_Ore_SIC, tariffe da Parametri)`;
   pg.getCell("A1").font = { bold: true, size: 13 };
-  pg.getCell("A2").value = `Anagrafica CDL ${x.versioneAnagrafica ?? "—"} · tariffe ADIT ${x.meseTariffe} · STD = competenza del mese; SIC busta = paga del 27 del mese successivo`;
+  pg.getCell("A2").value = `Anagrafica CDL ${x.versioneAnagrafica ?? "—"} · tariffe ADIT ${x.meseTariffe} · STD = competenza del mese; SIC busta = paga del 27 del mese (base del mese + istituti dei tracking del mese prima)`;
   pg.getRow(4).values = ["Voce", ...ST, "Totale"];
   pg.getRow(4).font = { bold: true };
   const OS = (c: string) => `DWH_Ore_STD!$${c}$2:$${c}$${nOs}`, OC = (c: string) => `DWH_Ore_SIC!$${c}$2:$${c}$${nOc}`;

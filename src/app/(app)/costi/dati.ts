@@ -1,4 +1,5 @@
 import "server-only";
+import { MARCA_SIC_MESE } from "@/domain/costi/sic";
 import { vociBusta } from "@/domain/costi/fo";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -82,6 +83,17 @@ export async function stimaSalvata(mese: string, popolazione: "STD" | "SIC") {
   if (!ultima) return null;
   const r = await db.stimaCosti.findMany({ where: { mese, popolazione, creataIl: ultima.creataIl } });
   return { creataIl: ultima.creataIl.toISOString(), righe: r.map((x) => ({ station: x.station, voce: x.voce, quantita: x.quantita === null ? null : Number(x.quantita), importo: Number(x.importo) })), versioneAnagrafica: r[0]?.versioneAnagrafica ?? null, versioneParametri: r[0]?.versioneParametri ?? null };
+}
+
+/**
+ * Stima della busta SIC pagata nel mese (27/M). Con la regola nuova è la stima SIC di M (base di M + istituti di M-1,
+ * versione marcata MARCA_SIC_MESE); le stime salvate prima erano "busta del mese dopo", quindi vale quella di M-1.
+ */
+export async function stimaSicPagataNel(mesePaga: string) {
+  const s = await stimaSalvata(mesePaga, "SIC");
+  if (s?.versioneParametri?.includes(MARCA_SIC_MESE)) return s;
+  const vecchia = await stimaSalvata(mesePrec(mesePaga), "SIC");
+  return vecchia && !vecchia.versioneParametri?.includes(MARCA_SIC_MESE) ? vecchia : null;
 }
 
 /** Righe dell'anagrafica CDL (versione più recente, o quella indicata). */
@@ -192,10 +204,10 @@ export async function datiFO(mese: string) {
       where: { OR: [{ stato: { not: "DISMESSO" } }, { contrattoDataFine: { gte: primo } }] },
       select: { stato: true, leasingCompany: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } } },
     }).catch(() => []),
-    stimaSalvata(mesePrec(mese), "SIC"),
+    stimaSicPagataNel(mese),
     db.payrollRiga.groupBy({ by: ["station", "componente"], where: { mesePaga: mese, componente: { notIn: ["RECLASS", "GLS"] } }, _sum: { importo: true } }).catch(() => []),
   ]);
-  // busta SIC pagata nel mese: payroll del mese se caricato, altrimenti la stima SIC salvata del mese prima (busta 27/M)
+  // busta SIC pagata nel mese: payroll del mese se caricato, altrimenti la stima della busta del 27/M (stimaSicPagataNel)
   const stimaPrec = prec ? prec.righe.filter((r) => r.voce === "TOTALE" && r.station !== "TOTALE").reduce((a, r) => a + r.importo, 0) : null;
   const bustaSic = pay.length ? { importo: pay.reduce((a, r) => a + Number(r._sum.importo ?? 0), 0), fonte: "payroll" as const, il: null, voci: vociBusta(pay.map((r) => ({ station: r.station ?? "", voce: r.componente, importo: Number(r._sum.importo ?? 0) })), "payroll") }
     : stimaPrec !== null ? { importo: stimaPrec, fonte: "stima" as const, il: prec!.creataIl, voci: vociBusta(prec!.righe, "stima") } : null;
