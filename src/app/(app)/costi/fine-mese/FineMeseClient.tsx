@@ -38,7 +38,9 @@ type Props = {
   /** tariffe medie per station dal file mensile dell'agenzia (Query STD-SL): solo confronto, la stima usa l'ADIT */
   tariffeAgenzia?: { versione: string; perStation: { station: string; costo: number | null; tariffa: number | null; contratti: number }[] } | null;
   /** tariffe ADIT spostate in proporzione al costo orario del file dell'agenzia (prezzo dell'ora cambiato oltre l'1%) */
-  adeguamento?: { fattore: number; versione: string; costoFile: number; standardAdit: number } | null; meseTariffe: string | null; aditCtrl: AggregatoAdit; meseCtrl: string | null;
+  adeguamento?: { fattore: number; versione: string; costoFile: number; standardAdit: number } | null;
+  /** stima SIC del mese prima salvata con la regola vecchia (fatta sui tracking del mese prima): voci per station */
+  sicMesePrima?: { mese: string; il: string; perStation: Record<string, Record<string, { importo: number; quantita: number | null }>> } | null; meseTariffe: string | null; aditCtrl: AggregatoAdit; meseCtrl: string | null;
   anagrafica: { mese: string; eta: number } | null; zucchetti: { il: string; da: string } | null; oreLavoroPrec: Record<string, number> | null;
   righeCdl: RigaCDL[]; aditDwh: { station: string; voce: string; quantita: number; costo: number; teste: number }[]; utente: string;
   mog: DatiMogClient;
@@ -47,7 +49,9 @@ type Props = {
 };
 
 /** lav = chi è nel tracking del mese (base); prec = le stesse persone nei tracking del mese prima (istituti), con la station del mese */
-type Sic = { lav: LavoratoreSic[]; prec: LavoratoreSic[]; busta: BustaLavoratore[]; perStation: (BustaStation & { senzaMesePrima: number })[]; lordo: SicLordo[]; nonTracciati: { nome: string; station: string; cdl: number }[]; par: ParametriSic; stationSenzaPrec: string[] };
+type Sic = { lav: LavoratoreSic[]; prec: LavoratoreSic[]; busta: BustaLavoratore[]; perStation: (BustaStation & { senzaMesePrima: number })[]; lordo: SicLordo[]; nonTracciati: { nome: string; station: string; cdl: number }[]; par: ParametriSic; stationSenzaPrec: string[];
+  /** station senza tracking del mese prima i cui istituti vengono dalla stima SIC del mese prima salvata */
+  daStimaSalvata: string[] };
 
 type ControlliStation = {
   station: string; file: string; foglio: string; totaliFile: number; oreLette: number; trasfAMano: number; tetto: { nome: string; settimana: string; ore: number; tetto: number }[];
@@ -78,8 +82,13 @@ export function FineMeseClient(p: Props) {
   useAvvisoUscita(!!ris && (!salvata || (!!ris.sic && !salvataSic)));
 
   // i tracking caricati da un altro PC arrivano dal sito; dopo un caricamento (forza) si mandano subito
+  // dal sito scarica solo i tracking del mese e del mese prima (SIC): sul telefono l'archivio parte vuoto
+  const soloTracking = { kind: "TRACKING", mesi: [p.mese, mesePrima(p.mese)] };
+  const [sync, setSync] = useState<{ testo: string; errore?: string } | null>(null);
   const aggiorna = async (forza = false) => {
-    await sincronizzaCondivisi({ forza });
+    setSync({ testo: "Cerco sul sito i tracking caricati da altri…" });
+    const e = await sincronizzaCondivisi({ forza, solo: soloTracking, progress: (m) => setSync({ testo: m }) });
+    setSync(e.errore ? { testo: "", errore: e.errore } : e.scaricati ? { testo: `${e.scaricati} file scaricati dal sito` } : null);
     const f = await elencoFile().catch(() => []);
     setArchivio(f.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, nome: x.nome })));
   };
@@ -106,7 +115,7 @@ export function FineMeseClient(p: Props) {
     setLavoro(true); setErrore(null); setRis(null); setSalvata(null); setSalvataSic(null); setTeams(null);
     try {
       const [anno, mm] = p.mese.split("-").map(Number);
-      const dati = await caricaDatiMese(p.mese, setStato);
+      const dati = await caricaDatiMese(p.mese, setStato, soloTracking);
       setAvvisi(dati.avvisi);
       const par = parametriAlla(p.parametri.map((x) => ({ chiave: x.voce, validaDal: x.validaDal, valore: x.valore })), p.fineMese);
       const ore: OreStation[] = [], stime: StimaStdStation[] = [], ctrl: ControlliStation[] = [];
@@ -157,7 +166,7 @@ export function FineMeseClient(p: Props) {
         // godute dei tracking del mese prima (si pagano un mese dopo)
         const mp = mesePrima(p.mese), [annoP, mmP] = mp.split("-").map(Number);
         setStato(`Tracking SIC di ${it(mp)} per gli istituti…`);
-        const datiPrec = await caricaDatiMese(mp, setStato);
+        const datiPrec = await caricaDatiMese(mp, setStato, soloTracking);
         const trkPrec = datiPrec.tracking.filter((x) => x.tipo === "SIC");
         const lavPrec: LavoratoreSic[] = [];
         for (const t of trkPrec) {
@@ -172,10 +181,21 @@ export function FineMeseClient(p: Props) {
           lav, prec: lav.flatMap((x) => { const y = abbinati.get(x); return y ? [{ ...y, station: x.station }] : []; }),
           busta: lav.map((x) => bustaDelMese(x, abbinati.get(x) ?? null, parS)), par: parS,
           perStation: st.map((s) => bustaStationMese(s, lav.filter((x) => x.station === s), abbinati, parS)),
-          stationSenzaPrec: st.filter((s) => !trkPrec.some((t) => t.station === s)),
+          stationSenzaPrec: [], daStimaSalvata: [],
           lordo: st.map((s) => sicLordo(s, lav.filter((x) => x.station === s), p.tariffeStd!, { dispatcherTrasferta: true })),
           nonTracciati: p.righeCdl.filter((r) => !tracciati.has(r.cf)).map((r) => ({ nome: `${r.cognome} ${r.nome}`, station: r.station, cdl: r.cdl })),
         };
+        // station senza il tracking del mese prima: istituti, assenze e ferie godute dalla stima SIC del mese prima salvata
+        // (regola vecchia = calcolata proprio su quei tracking), se c'è; altrimenti resta solo la base e lo si dice
+        for (const s of st.filter((x) => !trkPrec.some((t) => t.station === x))) {
+          const v = p.sicMesePrima?.perStation[s];
+          const b = sic.perStation.find((x) => x.station === s)!;
+          if (!v?.ISTITUTI) { sic.stationSenzaPrec.push(s); continue; }
+          const i = (k: string) => v[k]?.importo ?? 0;
+          Object.assign(b, { trasferte: i("TRASFERTA"), istituti: i("ISTITUTI"), straordinari: i("STRAORDINARI"), festivita: i("FESTIVITA"), assenze: i("ASSENZE"), malattia: i("MALATTIA"), altreAssenze: i("ALTRE_ASSENZE"), ferieGodute: i("FERIE_GODUTE"), senzaMesePrima: 0 });
+          b.totaleEsatto = b.base + b.istituti + b.assenze + b.ferieGodute; b.totale = Math.round(b.totaleEsatto * 100) / 100;
+          sic.daStimaSalvata.push(s);
+        }
       }
       setRis({ copertura, ore, stime, ctrl, sic, testeStd, mogPer });
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setStato(""); setLavoro(false); }
@@ -203,6 +223,8 @@ export function FineMeseClient(p: Props) {
   /** Ore per il ricalcolo dei coefficienti dal payroll del mese dopo (gruppo FT = FT + dispatcher). */
   // ore degli istituti pagati nella busta del mese (tracking del mese prima): servono a ricalcolare i coefficienti dal payroll
   const oreSicStation = (st: string): [string, number][] => {
+    const salvata = ris!.sic!.daStimaSalvata.includes(st) ? p.sicMesePrima?.perStation[st] : null;
+    if (salvata) return (["ORE_STR_FT", "ORE_STR_PT", "ORE_SUPP", "ORE_DOMFEST", "ORE_MALATTIA"] as const).map((k) => [k, salvata[k]?.quantita ?? 0]);
     const l = ris!.sic!.prec.filter((x) => x.station === st);
     const S = (f: (x: LavoratoreSic) => number, ll = l) => Math.round(ll.reduce((a, x) => a + f(x), 0) * 100) / 100;
     const ft = l.filter((x) => x.bucket === "CTI FT" || x.bucket === "DISPATCHER"), pt = l.filter((x) => !ft.includes(x));
@@ -342,7 +364,7 @@ export function FineMeseClient(p: Props) {
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Prerequisiti {it(p.mese)}</h2>
         <ul className="flex flex-col gap-1.5 text-sm">
-          <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
+          <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· non riesco a scaricare dal sito: {sync.errore}</span>}{nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
           <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT")} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze → Fine mese)</>}</Semaforo>
           <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>Anagrafica CDL: {p.anagrafica ? <>versione {it(p.anagrafica.mese)} ({p.anagrafica.eta} mesi){p.anagrafica.eta > 3 && " — più di 3 mesi, chiedi a HR quella nuova"}</> : "nessuna (serve per la stima SIC)"}</Semaforo>
           <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)}{p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)}` : ""} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
@@ -425,6 +447,7 @@ export function FineMeseClient(p: Props) {
                   })}
                 </tbody>
               </table></div>
+              {ris.sic.daStimaSalvata.length > 0 && <p className="mb-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">{ris.sic.daStimaSalvata.join(", ")}: il tracking SIC di {it(mesePrima(p.mese))} non è più nell&apos;archivio. Istituti, assenze e ferie godute vengono dalla stima SIC di {it(mesePrima(p.mese))} salvata il {new Date(p.sicMesePrima!.il).toLocaleDateString("it-IT")}, fatta proprio su quei tracking (totali per station, non persona per persona).</p>}
               {ris.sic.stationSenzaPrec.length > 0 && <p className="mb-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">Manca il tracking SIC di {it(mesePrima(p.mese))} per {ris.sic.stationSenzaPrec.join(", ")}: lì la busta ha solo la base, senza istituti, assenze e ferie godute. Carica quel tracking e ricalcola.</p>}
               <p className="mt-2 text-xs text-ink-muted">Base = CDL dell&apos;anagrafica {p.anagrafica ? it(p.anagrafica.mese) : ""} (costo pieno mensile) di chi è nel tracking di {it(p.mese)}. Istituti, assenze e ferie godute vengono dai tracking di {it(mesePrima(p.mese))}, perché si pagano nella busta del mese dopo; chi non c&apos;era il mese prima (assunto nel mese) ha solo la base. Istituti: trasferta (esente) + straordinario {ris.sic.par.STR_FT}/{ris.sic.par.STR_PT} €/h, supplementare {ris.sic.par.SUPP} €/h, ore dom/festivo {ris.sic.par.DOMFEST} €/h e festività non godute, × {ris.sic.par.MOLT_ONERI}. Assenze: malattia/infortunio {ris.sic.par.MALATTIA_H} €/h × {ris.sic.par.MOLT_ONERI} + carenza, permessi non retribuiti al costo orario. Dispatcher: nessuna trasferta.
                 {ris.sic.nonTracciati.length > 0 && <> In anagrafica ma non nel tracking: {ris.sic.nonTracciati.length} persone ({eur(ris.sic.nonTracciati.reduce((a, x) => a + x.cdl, 0))} €), escluse.</>}</p>

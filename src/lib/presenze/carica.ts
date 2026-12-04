@@ -28,10 +28,10 @@ export type DatiMese = {
 export const prefissoMese = (nome: string): number | null => { const m = /^(\d{2})_/.exec(nome); const n = m ? Number(m[1]) : 0; return n >= 1 && n <= 12 ? n : null; };
 
 /** Tracking e Zucchetti che coprono il mese (AAAA-MM), CSV Amazon tutti (deduplicati). */
-export async function caricaDatiMese(mese: string, progress?: (msg: string) => void): Promise<DatiMese> {
+export async function caricaDatiMese(mese: string, progress?: (msg: string) => void, solo?: import("./condivisi").SoloCondivisi): Promise<DatiMese> {
   // prima prende dal sito i file caricati da altri PC (e manda quelli che ha solo questo)
   // import al momento: questo modulo si usa anche nei test, dove le azioni del server non si caricano
-  const sync = await (await import("./condivisi")).sincronizzaCondivisi({ progress });
+  const sync = await (await import("./condivisi")).sincronizzaCondivisi({ progress, solo });
   const files = await tuttiIFile();
   const avvisi: string[] = [];
   if (sync.errore) avvisi.push(`File condivisi sul sito: ${sync.errore}. Il controllo usa i file di questo PC.`);
