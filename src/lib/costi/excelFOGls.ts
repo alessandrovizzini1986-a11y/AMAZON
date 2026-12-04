@@ -8,6 +8,7 @@
  *    b e c = teste attive × 129,25 / 37,42; d = 7 %; e = 6,5 %. P71 FATTURATO = totale del foglio _ft.
  */
 import ExcelJS from "exceljs";
+import { stileFO } from "./stileFO";
 
 export type CellaNoleggioGls = { riga: number; importo: number; mezzi: number; societa: string[] };
 export type InputFOGls = {
@@ -68,7 +69,7 @@ export function excelFOGls(x: InputFOGls): ExcelJS.Workbook {
   const ws = wb.addWorksheet(nomeFO);
   const prev = q(foglioFOGls(meseMeno(x.mese, 1)));
   const prev2 = q(foglioFOGls(meseMeno(x.mese, 2)));
-  const set = (w: ExcelJS.Worksheet, ref: string, v: ExcelJS.CellValue, fmt?: string, yel = false) => { const c = w.getCell(ref); c.value = v; if (fmt) c.numFmt = fmt; if (yel) c.fill = giallo; };
+  const set = (w: ExcelJS.Worksheet, ref: string, v: ExcelJS.CellValue, fmt?: string, yel = false) => { const c = w.getCell(ref); c.value = v; if (fmt) c.numFmt = fmt; if (yel && w !== ws) c.fill = giallo; };
   const f = (formula: string) => ({ formula });
   const S = (ref: string, v: ExcelJS.CellValue, fmt?: string, yel = false) => set(ws, ref, v, fmt, yel);
 
@@ -124,10 +125,10 @@ export function excelFOGls(x: InputFOGls): ExcelJS.Workbook {
     S(`C${rt + 1}`, "Controllo: Totale − P58 (deve essere 0)"); S(`D${rt + 1}`, f(`ROUND(D${rt}-P58,2)`), eur);
     ws.getCell(`C${rt}`).font = { bold: true }; ws.getCell(`D${rt}`).font = { bold: true };
   }
-  S("C75", "Compilato da FleetDSP (Costi GLS). Celle gialle = dati dal sito; le righe dei fornitori, multe, DPI e visite si compilano a mano.");
+  S("C75", "Compilato da FleetDSP (Costi GLS). Celle colorate = dati dal sito; le righe dei fornitori, multe, DPI e visite si compilano a mano.");
   ws.getColumn("B").width = 16; ws.getColumn("C").width = 42; ws.getColumn("D").width = 16; ws.getColumn("K").width = 60; ws.getColumn("M").width = 40;
   ws.getColumn("O").width = 22; ws.getColumn("P").width = 16; ws.getColumn("Q").width = 60;
-  ws.views = [{ state: "frozen", xSplit: 3, ySplit: 2 }];
+  stileFO(ws, { righeEvidenziate: [{ riga: 7, colore: "FFFF0000" }] });
 
   // ── foglio _ft
   const ft = wb.addWorksheet(nomeFt);
