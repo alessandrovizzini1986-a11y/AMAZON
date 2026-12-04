@@ -111,3 +111,18 @@ export function oreLavoro(l: Lavoratore, iso: string): number {
   return LAVORO.reduce((s, v) => s + (g[v] ?? 0), 0);
 }
 
+
+/** Ultimo giorno con almeno una voce, tra tutti i lavoratori del file: fin dove la station ha compilato il tracking. */
+export function ultimoGiornoCompilato(lavoratori: Pick<Lavoratore, "giorni">[]): string | null {
+  let max: string | null = null;
+  for (const l of lavoratori) for (const [d, g] of Object.entries(l.giorni)) if (Object.values(g).some((v) => v) && (!max || d > max)) max = d;
+  return max;
+}
+
+/** Tracking compilato solo in parte: manca più di un giorno alla fine del mese (AAAA-MM). */
+export function trackingIncompleto(fino: string | null, mese: string): boolean {
+  if (!fino) return true;
+  const [a, m] = mese.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return fino.slice(0, 7) === mese && Number(fino.slice(8)) < ultimo - 1;
+}

@@ -9,7 +9,7 @@ import { elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
 import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
 import { riconosci } from "@/lib/presenze/riconosci";
 import { caricaDatiMese } from "@/lib/presenze/carica";
-import { leggiLavoratori } from "@/domain/presenze/lavoratori";
+import { leggiLavoratori, trackingIncompleto, ultimoGiornoCompilato } from "@/domain/presenze/lavoratori";
 import { STATIONS_COSTI, festiviMese, type Festivo } from "@/domain/costi/festivi";
 import { oreStation, stimaStd, totaleStime, type OreStation, type StimaStdStation } from "@/domain/costi/std";
 import { accordoDomenica, giorniOltre10, letturaFile, rapportiAdit, rapportoMesePrec, sforamentiTetto, type Rapporto } from "@/domain/costi/controlli";
@@ -70,7 +70,7 @@ export function FineMeseClient(p: Props) {
   const [stato, setStato] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [avvisi, setAvvisi] = useState<string[]>([]);
-  const [ris, setRis] = useState<{ ore: OreStation[]; stime: StimaStdStation[]; ctrl: ControlliStation[]; sic: Sic | null; testeStd: Record<string, { ft: number; pt: number; mog: number }>; mogPer: Record<string, number> } | null>(null);
+  const [ris, setRis] = useState<{ copertura: { station: string; tipo: string; fino: string | null }[]; ore: OreStation[]; stime: StimaStdStation[]; ctrl: ControlliStation[]; sic: Sic | null; testeStd: Record<string, { ft: number; pt: number; mog: number }>; mogPer: Record<string, number> } | null>(null);
   const [salvataSic, setSalvataSic] = useState<string | null>(null);
   const [teams, setTeams] = useState<string | null>(null);
   const [salvata, setSalvata] = useState<string | null>(null);
@@ -111,9 +111,12 @@ export function FineMeseClient(p: Props) {
       // CTRB Decr. Dignità alla tariffa dell'ADIT (€ / ore fatturate); il parametro solo se l'ADIT non ha ore
       const parStd = { CTRB_H: p.tariffeStd.CTRB_H ?? par.STD_CTRB_H ?? 0.1, ALTRO_PCT: par.STD_ALTRO_PCT ?? 0.002, GG_MESE: par.STD_GG_MESE ?? 26, MOG: par.STD_MOG ?? 0 };
       const testeStd: Record<string, { ft: number; pt: number; mog: number }> = {};
+      // fin dove è compilato ogni tracking: se manca la fine del mese la stima conta solo i giorni scritti
+      const copertura: { station: string; tipo: string; fino: string | null }[] = [];
       for (const t of dati.tracking.filter((x) => x.tipo === "STD").sort((a, b) => a.station.localeCompare(b.station))) {
         setStato(`Calcolo ${t.station} STD…`);
         const { lavoratori } = leggiLavoratori(t.sheets, anno, mm);
+        copertura.push({ station: t.station, tipo: "STD", fino: ultimoGiornoCompilato(lavoratori) });
         const o = oreStation(t.station, lavoratori, p.festivi, p.tariffe);
         const ts = { ft: 0, pt: 0, mog: 0 };
         for (const l of lavoratori) if (Object.values(l.giorni).some((g) => Object.values(g).some((v) => v))) ts[tipoStd(l.contratto)]++;
@@ -144,6 +147,7 @@ export function FineMeseClient(p: Props) {
         for (const t of trkSic) {
           setStato(`Calcolo ${t.station} SIC…`);
           const { lavoratori } = leggiLavoratori(t.sheets, anno, mm);
+          copertura.push({ station: t.station, tipo: "SIC", fino: ultimoGiornoCompilato(lavoratori) });
           lav.push(...lavoratoriSic(t.station, lavoratori, idx, p.festivi, p.tariffe, festiviMese(anno, mm, t.station, p.festivi).map((f) => f.data)));
         }
         const st = [...new Set(lav.map((x) => x.station))];
@@ -155,7 +159,7 @@ export function FineMeseClient(p: Props) {
           nonTracciati: p.righeCdl.filter((r) => !tracciati.has(r.cf)).map((r) => ({ nome: `${r.cognome} ${r.nome}`, station: r.station, cdl: r.cdl })),
         };
       }
-      setRis({ ore, stime, ctrl, sic, testeStd, mogPer });
+      setRis({ copertura, ore, stime, ctrl, sic, testeStd, mogPer });
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setStato(""); setLavoro(false); }
   };
 
@@ -213,6 +217,7 @@ export function FineMeseClient(p: Props) {
       if (c.tetto.length) out.push({ peso: 2, testo: `${c.tetto.length} settimane oltre il tetto CCNL` });
       if (c.accDom.length) out.push({ peso: 2, testo: `${c.accDom.length} Accordo di domenica` });
     }
+    for (const c of ris!.copertura.filter((x) => x.station === st && trackingIncompleto(x.fino, p.mese))) out.push({ peso: 10, testo: `tracking ${c.tipo} compilato solo fino al ${c.fino ? it(c.fino) : "—"}` });
     const b = ris!.sic?.perStation.find((x) => x.station === st);
     if (b?.cdlStimati) out.push({ peso: 6, testo: `${b.cdlStimati} SIC senza CDL (media bucket)` });
     const disp = ris!.sic?.lordo.find((x) => x.station === st)?.trasfDispatcherGg;
@@ -336,6 +341,13 @@ export function FineMeseClient(p: Props) {
 
       {ris && (
         <>
+          {ris.copertura.some((c) => trackingIncompleto(c.fino, p.mese)) && (
+            <section className="rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
+              <p className="font-semibold">Tracking non compilati fino alla fine del mese: la stima conta solo i giorni scritti ed è più bassa del vero.</p>
+              <p className="mt-1">{ris.copertura.filter((c) => trackingIncompleto(c.fino, p.mese)).map((c) => `${c.station} ${c.tipo} fino al ${c.fino ? it(c.fino) : "—"}`).join(" · ")}</p>
+              <p className="mt-1">Fatti mandare dalle station i tracking completi del mese, caricali e ricalcola prima di salvare.</p>
+            </section>
+          )}
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[19px] font-semibold">STD competenza {it(p.mese)} — {eur(totaleStime(ris.stime))} €</h2>

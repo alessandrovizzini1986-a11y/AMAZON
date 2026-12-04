@@ -61,8 +61,27 @@ describe("busta SIC: festività, permessi INPS, cessati", async () => {
     expect(b.istitutiLordi).toBeCloseTo(50, 6); // 2200 × 0,5 / 22
     expect(b.assenze).toBeCloseTo(-4 * (1100 / (19.5 * 52 / 12)), 6);
   });
+  // un collega che lavora fino al 31: il tracking è compilato fino alla fine del mese
+  const collega = { ...lav({ "2026-08-31": { Standard: 4 } }), nome: "Collega Prova", cf: "" };
   it("nessuna voce nell'ultima settimana del mese: cessato, fuori dalla busta del mese dopo", () => {
-    const [x] = lavoratoriSic("DER1", [lav({ "2026-08-03": { Standard: 4 }, "2026-08-13": { Standard: 4 } }) as never], new Map([[CF, an]]) as never, [], [], ["2026-08-15"]);
+    const [x] = lavoratoriSic("DER1", [lav({ "2026-08-03": { Standard: 4 }, "2026-08-13": { Standard: 4 } }), collega] as never, new Map([[CF, an]]) as never, [], [], ["2026-08-15"]);
     expect([x.cessato, x.festNonGoduteGg, bustaLavoratore(x, P).totale]).toEqual([true, 0, 0]);
+  });
+  it("tracking compilato solo fino al 22: chi lavora fino al 22 non è cessato, chi si ferma prima del 16 sì", () => {
+    const fino22 = { ...lav({ "2026-11-20": { Standard: 4 } }), nome: "Collega Prova", cf: "" };
+    const [x, , z] = lavoratoriSic("DER1", [lav({ "2026-11-03": { Standard: 4 }, "2026-11-22": { Standard: 4 } }), fino22, { ...lav({ "2026-11-10": { Standard: 4 } }), nome: "Uscito Prova", cf: "" }] as never, new Map([[CF, an]]) as never, [], [], []);
+    expect([x.cessato, z.cessato]).toEqual([false, true]);
+    expect(bustaLavoratore(x, P).totale).toBeGreaterThan(0);
+  });
+});
+
+describe("tracking compilato fino a", async () => {
+  const { ultimoGiornoCompilato, trackingIncompleto } = await import("@/domain/presenze/lavoratori");
+  it("ultimo giorno con una voce tra tutti i lavoratori; incompleto se manca più di un giorno alla fine del mese", () => {
+    expect(ultimoGiornoCompilato([{ giorni: { "2026-11-20": { Standard: 8 }, "2026-11-25": { Standard: 0 } } }, { giorni: { "2026-11-22": { FERIE: 8 } } }] as never)).toBe("2026-11-22");
+    expect(trackingIncompleto("2026-11-22", "2026-11")).toBe(true);
+    expect(trackingIncompleto("2026-11-29", "2026-11")).toBe(false);
+    expect(trackingIncompleto("2026-11-30", "2026-11")).toBe(false);
+    expect(trackingIncompleto(null, "2026-11")).toBe(true);
   });
 });

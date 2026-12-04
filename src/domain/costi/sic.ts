@@ -42,6 +42,7 @@ export type LavoratoreSic = {
 /** Righe DWH_SIC della station: ore per lavoratore, join CDL (esatto, O↔0, poi media del bucket nella station). */
 export function lavoratoriSic(station: string, lavoratori: Lavoratore[], anag: Map<string, RigaCDL>, festivi: Festivo[], tariffe: ValorePerData[], festiviDelMese: string[]): LavoratoreSic[] {
   const out: LavoratoreSic[] = [];
+  const ultimiGiorni = new Map<LavoratoreSic, string>();
   for (const l of lavoratori) {
     const giorni = Object.keys(l.giorni).sort();
     if (!giorni.some((d) => Object.values(l.giorni[d]).some((v) => v))) continue;
@@ -67,11 +68,16 @@ export function lavoratoriSic(station: string, lavoratori: Lavoratore[], anag: M
     const attivi = giorni.filter((d) => Object.values(l.giorni[d]).some((v) => v));
     const primo = attivi[0] ?? "", ultimo = attivi.at(-1) ?? "";
     x.festNonGoduteGg = festiviDelMese.filter((d) => d >= primo && d <= ultimo && (isWeekend(d) || oreLavoro(l, d) > 0)).length;
-    x.cessato = !!ultimo && ultimo < menoGiorni(fineMese(ultimo), 6);
+    ultimiGiorni.set(x, ultimo);
     const hGg = a?.hSettim && a?.ggLavorativi ? a.hSettim / a.ggLavorativi : null;
     x.ggFerie = hGg ? x.ferie / hGg : 0;
     out.push(x);
   }
+  // cessato = nessuna voce nell'ultima settimana compilata del file (non del mese: le station spesso chiudono
+  // il tracking qualche giorno prima della fine del mese, e allora sembrerebbero cessati tutti)
+  const fineFile = [...ultimiGiorni.values()].reduce((m, d) => (d > m ? d : m), "");
+  const soglia = fineFile ? menoGiorni(fineFile, 6) : "";
+  for (const [x, u] of ultimiGiorni) x.cessato = !!u && u < soglia;
   // CDL mancante = media del bucket nella station
   for (const x of out.filter((y) => !y.inAnagrafica)) {
     const noti = out.filter((y) => y.inAnagrafica && y.bucket === x.bucket);
