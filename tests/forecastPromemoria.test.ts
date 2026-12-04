@@ -8,6 +8,9 @@ describe("promemoria forecast del venerdì", () => {
     expect([p.settimana, p.next, p.same, p.anno]).toEqual([50, "PROF_50_next", "PROF_50_same", 2026]);
     expect(promemoriaForecast(new Date("2026-11-20T09:00:00Z"))!.next).toBe("PROF_48_next");
     expect(p.testo).toContain("› 2026");
+    expect(p.testo).toContain("[DSP Forecast] Next Day WK50+ PROF");
+    expect(p.testo).toContain("[DSP Forecast] Sub Same Day WK50+ PROF");
+    expect(p.testo).toContain("13 settimane");
   });
   it("a cavallo d'anno la cartella è quella dell'anno della settimana", () => {
     const p = promemoriaForecast(new Date("2027-01-01T08:00:00Z"))!;

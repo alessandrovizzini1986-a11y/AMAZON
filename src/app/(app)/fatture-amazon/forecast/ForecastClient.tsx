@@ -10,6 +10,7 @@ import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { sha256 } from "@/lib/presenze/riconosci";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { aggiungiRigheForecast, concludiForecast, creaForecastFile } from "./actions";
+import { SETTIMANE_FORECAST } from "@/domain/forecast/promemoria";
 import { Aiuto } from "@/components/Aiuto";
 
 const COLONNE = ["week", "ofd_date", "station", "cycle", "service_type_scheduling", "routes_output"];
@@ -48,6 +49,8 @@ export function ForecastUpload({ regole }: { regole: RegolaMappa[] }) {
     for (let i = 0; i < righe.length; i += 500) await aggiungiRigheForecast(f.id, righe.slice(i, i + 500));
     const nm = righe.filter((r) => r.classe === "NON_MAPPATO");
     const settimane = [...new Set(righe.map((r) => r.week))].sort((a, b) => a - b);
+    // Amazon manda anche forecast più corti: servono quelli a 13 settimane ("forecast per le prossime 13 settimane")
+    if (settimane.length < SETTIMANE_FORECAST) setMsg((m) => [...m, `⚠ ${file.name}: copre solo ${settimane.length} settimane. Il forecast giusto è quello a ${SETTIMANE_FORECAST} settimane (nella mail: "forecast per le prossime 13 settimane"): controlla di aver scaricato quello.`]);
     await concludiForecast(f.id, { righe: righe.length, nonMappate: nm.length, settimane });
     setMsg((m) => [...m, `${file.name} (${linea}): ${righe.length} righe, settimane ${settimane.join(", ")}${nm.length ? ` · ${nm.length} righe NON_MAPPATO (${[...new Set(nm.map((x) => x.serviceType))].join(", ")}): aggiungi la regola nella mappa` : " · nessuna riga NON_MAPPATO"}`]);
   };
