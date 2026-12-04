@@ -61,7 +61,7 @@ I file restano in `docs/flotta-kit/esempi/`, che non va su git: contengono nomi,
 - Una riga per listino: Ayvens (dal passaggio di consegne), Europcar SUPERFLEX TOP, Amicoblu rinnovo 2026, Amicoblu elettrico, Hertz, Noleggiare, Locauto, Autovia, Nolo Experience, Torental.
 
 ## 4. Strumento ripetibile
-- `src/lib/flotta/leggi.ts` legge i file e restituisce le righe pulite per il dominio. Formati riconosciuti: Lista Targhe `Attivi`/`Cessati`, ALD YTD, Arval mese, Avis YTD, Europcar mese.
+- `src/lib/flotta/leggi.ts` legge i file e restituisce le righe pulite per il dominio. Formati riconosciuti: Lista Targhe `Attivi`/`Cessati`, ALD YTD, Arval mese, Avis YTD, Europcar mese, Hertz mese (foglio del mese), Noleggiare YTD. Nelle fatture il CDC 5565 copre anche altri clienti e lo STAFF: dove c’è il CODICE PROGETTO contano solo PS00009460 (Amazon) e PS00022667 (GLS). Un canone fatturato più di 2 mesi prima dell’ultimo mese del fornitore non si usa (fattura arretrata).
 - `scripts/riconcilia-flotta-neon.mts`:
   - legge i file e il DB del sito (sola lettura);
   - stampa il riepilogo;

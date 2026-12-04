@@ -4,13 +4,13 @@ import { useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
-import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiListaAttivi, leggiListaCessati, type Matrice } from "@/lib/flotta/leggi";
+import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiFattureHertz, leggiFattureNoleggiare, leggiListaAttivi, leggiListaCessati, type Matrice } from "@/lib/flotta/leggi";
 import type { CessatoRiga, FatturaRiga, ListaRiga } from "@/domain/flotta/riconcilia";
 import { anteprimaFlotta, applicaFlotta, salvaCanoniStimati, type AnteprimaFlotta } from "./actions";
 
 type Esito = Awaited<ReturnType<typeof applicaFlotta>>;
 const eur = (v: number | null) => (v === null ? "—" : v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-const LETTORI: [FatturaRiga["fornitore"], (m: Matrice) => FatturaRiga[]][] = [["ALD", leggiFattureAld], ["ARVAL", leggiFattureArval], ["AVIS", leggiFattureAvis], ["EUROPCAR", leggiFattureEuropcar]];
+const LETTORI: [FatturaRiga["fornitore"], (m: Matrice) => FatturaRiga[]][] = [["ALD", leggiFattureAld], ["ARVAL", leggiFattureArval], ["AVIS", leggiFattureAvis], ["EUROPCAR", leggiFattureEuropcar], ["HERTZ", leggiFattureHertz], ["NOLEGGIARE", leggiFattureNoleggiare]];
 
 function Tabella({ titolo, col, righe, vuoto }: { titolo: string; col: string[]; righe: (string | number | null)[][]; vuoto?: string }) {
   return (
@@ -101,7 +101,7 @@ export function AggiornaClient() {
       <section className="card p-4 md:p-5">
         <ol className="flex flex-col gap-1 text-sm">
           <li className={lista ? "text-ok" : ""}>{lista ? "✓" : "1."} Lista Targhe (fogli Attivi e Cessati){lista && ` — ${lista.nome}`}</li>
-          <li className={fatture.length ? "text-ok" : "text-ink-muted"}>{fatture.length ? "✓" : "2."} Fatture dei noleggiatori (facoltative: ALD YTD, Arval mese, Avis YTD, Europcar mese){fatture.length > 0 && ` — ${fatture.map((f) => `${f.fornitore} (${f.righe.length})`).join(", ")}`}</li>
+          <li className={fatture.length ? "text-ok" : "text-ink-muted"}>{fatture.length ? "✓" : "2."} Fatture dei noleggiatori (facoltative: ALD YTD, Arval mese, Avis YTD, Europcar mese, Hertz mese, Noleggiare YTD){fatture.length > 0 && ` — ${fatture.map((f) => `${f.fornitore} (${f.righe.length})`).join(", ")}`}</li>
         </ol>
         <label className="mt-3 flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1 h-4 w-4" checked={preferisciSito} onChange={(e) => setPreferisciSito(e.target.checked)} />

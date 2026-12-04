@@ -17,7 +17,7 @@ export type ListaRiga = {
 };
 export type CessatoRiga = { targa: string; station: string | null; inizio: string | null; fine: string | null; societa: string };
 export type FatturaRiga = {
-  fornitore: "ALD" | "ARVAL" | "AVIS" | "EUROPCAR"; fattura: string; targa: string; voce: string;
+  fornitore: "ALD" | "ARVAL" | "AVIS" | "EUROPCAR" | "HERTZ" | "NOLEGGIARE"; fattura: string; targa: string; voce: string;
   dal: string | null; al: string | null; mese: string | null; importo: number; mesePieno: boolean; cdc: string | null;
   gruppo?: string; giorni?: number;
 };
@@ -46,11 +46,22 @@ export function fornitoreFattura(societa: string | null): FatturaRiga["fornitore
   if (s.includes("ARVAL")) return "ARVAL";
   if (/AVIS|AMICOBLU|MAGGIORE/.test(s)) return "AVIS";
   if (s.includes("EUROPCAR")) return "EUROPCAR";
+  if (/HERTZ|HERZT/.test(s)) return "HERTZ";
+  if (s.includes("NOLEGGIARE")) return "NOLEGGIARE";
   return null;
 }
 
 /** CDC dei nostri progetti: 5569 Amazon (PS00009460), 5565 GLS (PS00022667). */
 export const CDC_NOSTRI = ["5569", "5565"];
+/** Il CDC 5565 nelle fatture copre anche altri clienti e lo STAFF: dove c'è il codice progetto vale quello. */
+export const PROGETTI_NOSTRI = ["PS00009460", "PS00022667"];
+/** CDC della riga solo se è davvero nostra: codice progetto nostro, oppure niente codice e non STAFF. */
+export function cdcNostro(cdc: string | null, codiceProgetto: string | null, progetto: string | null): string | null {
+  if (!cdc) return null;
+  const cod = (codiceProgetto ?? "").trim().toUpperCase();
+  if (cod) return PROGETTI_NOSTRI.includes(cod) ? cdc : null;
+  return /^STAFF$/i.test((progetto ?? "").trim()) ? null : cdc;
+}
 
 export type CanoneFatturato = { importo: number; mese: string; fornitore: FatturaRiga["fornitore"]; fattura: string; dal?: string | null };
 
@@ -59,6 +70,7 @@ export type CanoneFatturato = { importo: number; mese: string; fornitore: Fattur
  * del mese; Europcar ≥ 28 giorni riportati a 30). Più righe nello stesso mese si sommano
  * (es. canone + servizi a canone nella stessa fattura).
  */
+const PERIODI_30: FatturaRiga["fornitore"][] = ["EUROPCAR", "HERTZ", "NOLEGGIARE"];
 export function canoniFatturati(fatture: FatturaRiga[]): Map<string, CanoneFatturato> {
   const per = new Map<string, Map<string, CanoneFatturato>>();
   for (const f of fatture) {
@@ -67,9 +79,9 @@ export function canoniFatturati(fatture: FatturaRiga[]): Map<string, CanoneFattu
     const k = `${f.fornitore}|${f.targa}`;
     const m = per.get(k) ?? new Map<string, CanoneFatturato>();
     const prima = m.get(f.mese);
-    // Europcar: ogni riga è già un periodo di 30 giorni; due periodi che partono nello stesso mese
+    // Europcar, Hertz, Noleggiare: ogni riga è già un periodo di 30 giorni; due periodi che partono nello stesso mese
     // (1–31/10 e 31/10–30/11) non si sommano: vale quello che parte per ultimo
-    if (f.fornitore === "EUROPCAR") {
+    if (PERIODI_30.includes(f.fornitore)) {
       if (!prima || (f.dal ?? "") >= (prima.dal ?? "")) m.set(f.mese, { importo: Math.round(f.importo * 100) / 100, mese: f.mese, fornitore: f.fornitore, fattura: f.fattura, dal: f.dal });
     } else m.set(f.mese, { importo: Math.round(((prima?.importo ?? 0) + f.importo) * 100) / 100, mese: f.mese, fornitore: f.fornitore, fattura: f.fattura, dal: f.dal });
     per.set(k, m);
@@ -94,6 +106,7 @@ export type Esito = {
   anomalie: { tipo: string; targa: string; fornitore: string; mese: string | null; importo: number; dettaglio: string }[];
 };
 
+const mesiTra = (da: string, a: string) => (Number(a.slice(0, 4)) - Number(da.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(da.slice(5, 7));
 const r2 = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100);
 
 /**
@@ -125,7 +138,13 @@ export function riconcilia(x: { lista: ListaRiga[]; cessati: CessatoRiga[]; fatt
     } else vivi.set(t, v);
   }
   const canoni = canoniFatturati(x.fatture);
-  const fattDi = (r: ListaRiga) => { const f = fornitoreFattura(r.societa); return f ? canoni.get(`${f}|${r.targa}`) ?? null : null; };
+  // un canone fatturato più di 2 mesi prima dell'ultimo mese del fornitore è vecchio (fattura arretrata, spesso con extra): non vale
+  const ultimoFatt = new Map<string, string>();
+  for (const c of canoni.values()) if (c.mese > (ultimoFatt.get(c.fornitore) ?? "")) ultimoFatt.set(c.fornitore, c.mese);
+  const fattDi = (r: ListaRiga) => {
+    const f = fornitoreFattura(r.societa), c = f ? canoni.get(`${f}|${r.targa}`) ?? null : null;
+    return c && mesiTra(c.mese, ultimoFatt.get(c.fornitore)!) <= 2 ? c : null;
+  };
 
   const esito: Esito = { crea: [], riattiva: [], aggiorna: [], dismetti: [], daVerificare: [], canoni: [], anomalie: [] };
 
