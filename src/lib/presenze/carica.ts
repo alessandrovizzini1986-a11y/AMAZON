@@ -8,6 +8,7 @@ import type { Station } from "@/domain/presenze/regole";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 import { tuttiIFile } from "./archivioLocale";
 import { workbookToGrids } from "./excelGrid";
+import { leggiLavoratori, ultimoGiornoCompilato } from "@/domain/presenze/lavoratori";
 import type { FileLocale } from "./riconosci";
 
 const cache = new Map<string, Promise<SheetGrid[]>>();
@@ -42,6 +43,17 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   // i file con tutti i mesi dell'anno in fogli diversi (nome mai cambiato, es. "08_Tracking…" con dentro ottobre) non si giudicano dal nome
   const delMese = (f: FileLocale) => { const p = prefissoMese(f.nome); return p === Number(mese.slice(5)) ? 0 : p === null || f.mesi.length >= 3 ? 1 : 2; };
   const trk = files.filter((f) => f.kind === "TRACKING" && f.mesi.includes(mese)).sort((a, b) => delMese(a) - delMese(b) || recenti(a, b));
+  // più versioni dello stesso tracking (stessa station, tipo e priorità di nome): vince quella compilata più avanti nel mese,
+  // non la più recente (una copia vecchia caricata dopo non deve passare davanti a quella completa)
+  const fino = new Map<FileLocale, string>();
+  const [anno, mm] = mese.split("-").map(Number);
+  const pari = (a: FileLocale, b: FileLocale) => a.station === b.station && a.tipo === b.tipo && delMese(a) === delMese(b);
+  for (const f of trk) {
+    if (trk.filter((g) => pari(f, g)).length < 2) continue;
+    try { fino.set(f, ultimoGiornoCompilato(leggiLavoratori(await grids(f), anno, mm).lavoratori) ?? ""); } catch { fino.set(f, ""); }
+  }
+  const chiave = (f: FileLocale) => `${f.station}|${f.tipo}`;
+  trk.sort((a, b) => delMese(a) - delMese(b) || chiave(a).localeCompare(chiave(b)) || (fino.get(b) ?? "").localeCompare(fino.get(a) ?? "") || recenti(a, b));
   for (const [i, f] of trk.entries()) {
     const k = `${f.station}|${f.tipo}`;
     if (visti.has(k)) { avvisi.push(`${f.station} ${f.tipo}: più file per lo stesso mese, uso ${tracking.find((t) => t.station === f.station && t.tipo === f.tipo)?.fileName ?? "il più recente"} (ignoro ${f.nome})`); continue; }
