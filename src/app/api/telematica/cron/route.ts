@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { scaricoNotturno } from "@/lib/telematica/scarico";
+import { inviaPromemoriaForecast } from "@/lib/forecast/promemoria";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -7,10 +8,13 @@ export const maxDuration = 60;
 /**
  * Chiamata automatica della notte (vercel.json). Non richiede login: per questo fa una cosa sola e innocua,
  * scaricare un giorno che manca tra gli ultimi tre; se non manca niente non fa nulla. Se è impostata CRON_SECRET la pretende.
+ * Il venerdì manda anche il promemoria dei forecast (una volta per settimana, solo se i file non sono già sul sito).
  */
 export async function GET(req: NextRequest) {
   const segreto = process.env.CRON_SECRET;
   if (segreto && req.headers.get("authorization") !== `Bearer ${segreto}`) return NextResponse.json({ errore: "non autorizzato" }, { status: 401 });
+  // promemoria del venerdì (forecast): un'operazione piccola e ripetibile, che non deve fermare lo scarico
+  await inviaPromemoriaForecast().catch(() => 0);
   try {
     const e = await scaricoNotturno();
     return NextResponse.json("fatto" in e ? { fatto: false } : { giorno: e.giorno, mezzi: e.mezzi, errori: e.errori });

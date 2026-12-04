@@ -21,6 +21,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, vedono i file riservati dell'archivio condiviso (buste, costi del personale, telefoni, GLS)",
   },
+  "forecast.promemoria.utenti": {
+    value: "[]",
+    type: "string[]",
+    description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Fatture Amazon → Forecast",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",
