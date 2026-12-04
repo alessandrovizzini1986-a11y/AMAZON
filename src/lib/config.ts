@@ -21,6 +21,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, vedono i file riservati dell'archivio condiviso (buste, costi del personale, telefoni, GLS)",
   },
+  "richieste.utenti": {
+    value: "[]",
+    type: "string[]",
+    description: "Utenti (id) che, oltre al super admin, possono chiedere modifiche al sito dalla chat dell'assistente: le loro richieste aspettano l'approvazione del super admin",
+  },
 };
 
 export async function getConfigRaw(key: string): Promise<string> {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { getConfigStringArray } from "@/lib/config";
 import { DOMANDE_AL_GIORNO, IMMAGINI, MAX_ALLEGATI_TOTALE, MAX_STORIA, MAX_TESTO_ALLEGATO, puoUsareAssistente } from "@/domain/assistente";
 import { strumentiPer, type Proposta } from "@/lib/assistente/strumenti";
 import { ISTRUZIONI, contesto } from "@/lib/assistente/prompt";
@@ -57,6 +58,8 @@ export async function POST(req: Request) {
   if (oggi >= DOMANDE_AL_GIORNO) return NextResponse.json({ errore: `Hai fatto ${DOMANDE_AL_GIORNO} domande oggi: per stasera basta, riprova domani.` }, { status: 429 });
 
   const proposte: Proposta[] = [];
+  // chi oltre al super admin può chiedere modifiche al sito (le sue richieste aspettano l'approvazione)
+  const puoRichiedere = user.superAdmin || (await getConfigStringArray("richieste.utenti").catch(() => [] as string[])).includes(user.id);
   const client = new Anthropic();
   const inizio = Date.now(), mod = modello();
   let entrata = 0, uscita = 0, giri = 0;
@@ -70,7 +73,7 @@ export async function POST(req: Request) {
       output_config: { effort: "low" },
       ...(riserva ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       system: [{ type: "text", text: ISTRUZIONI, cache_control: { type: "ephemeral" } }, { type: "text", text: contesto(user, pagina ?? null) }],
-      tools: strumentiPer(user, { pagina: pagina ?? null, allegati, proposte }),
+      tools: strumentiPer(user, { pagina: pagina ?? null, allegati, proposte, puoRichiedere }),
       messages: messaggi.map((m) => (m.ruolo === "assistente" ? { role: "assistant" as const, content: m.testo } : { role: "user" as const, content: [...(m.allegati ?? []).map(blocco), { type: "text" as const, text: m.testo }] })),
     });
     let fine: Anthropic.Beta.BetaMessage | null = null;

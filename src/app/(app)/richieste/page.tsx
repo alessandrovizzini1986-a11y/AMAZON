@@ -1,11 +1,13 @@
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { Decidi } from "./Decidi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Richieste di modifica — FleetDSP" };
 
 const STATO: Record<string, { testo: string; classe: string }> = {
+  DA_APPROVARE: { testo: "Da approvare", classe: "badge-warn" },
   NUOVA: { testo: "Nuova", classe: "badge-info" },
   IN_LAVORO: { testo: "In lavoro", classe: "badge-warn" },
   FATTA: { testo: "Fatta", classe: "badge-ok" },
@@ -16,11 +18,13 @@ const quando = (d: Date) => d.toLocaleString("it-IT", { day: "2-digit", month: "
 /** Le richieste di modifica fatte nella chat dell'assistente: le lavora Claude Code e qui si vede a che punto sono. */
 export default async function RichiestePage() {
   await requireSuperAdmin();
-  const righe = await db.richiestaSviluppo.findMany({ orderBy: { creatoIl: "desc" }, take: 200, include: { allegati: { select: { id: true, nome: true } } } });
+  const tutte = await db.richiestaSviluppo.findMany({ orderBy: { creatoIl: "desc" }, take: 200, include: { allegati: { select: { id: true, nome: true } } } });
+  // prima quelle che aspettano una decisione
+  const righe = [...tutte.filter((r) => r.stato === "DA_APPROVARE"), ...tutte.filter((r) => r.stato !== "DA_APPROVARE")];
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Gestione" title="Richieste di modifica"
-        subtitle="Quelle che hai chiesto nella chat dell'assistente (✦ Chiedi). Le legge Claude Code alla sessione di sviluppo: qui vedi lo stato, la risposta e il link alla modifica." />
+        subtitle="Quelle chieste nella chat dell'assistente (✦ Chiedi). Quelle degli altri utenti aspettano la tua approvazione; le approvate le legge Claude Code alla sessione di sviluppo. Qui vedi lo stato, la risposta e il link alla modifica." />
       {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessuna richiesta. Nella chat scrivi cosa vorresti cambiare nel sito: l&apos;assistente riassume e, se confermi, la salva qui.</p> : (
         <div className="flex flex-col gap-3">
           {righe.map((r) => (
@@ -35,6 +39,7 @@ export default async function RichiestePage() {
               {r.allegati.length > 0 && (
                 <p className="flex flex-wrap gap-2 text-xs">Allegati: {r.allegati.map((a) => <a key={a.id} className="text-brand underline" href={`/api/richieste/${a.id}`}>{a.nome}</a>)}</p>
               )}
+              {r.stato === "DA_APPROVARE" && <Decidi id={r.id} />}
               {(r.risposta || r.pr) && (
                 <div className="rounded-control bg-surface px-3 py-2 text-sm">
                   {r.risposta && <p className="whitespace-pre-wrap">{r.risposta}</p>}
