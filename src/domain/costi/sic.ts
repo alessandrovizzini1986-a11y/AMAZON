@@ -144,3 +144,33 @@ export function bustaStation(station: string, l: LavoratoreSic[], p: ParametriSi
   const tot = S((y) => y.totale);
   return { station, teste: l.length, cdlStimati: l.filter((x) => x.cdlStimato).length, base: r2(S((y) => y.base)), trasferte: r2(S((y) => y.trasferta)), istituti: r2(S((y) => y.istituti)), straordinari: r2(S((y) => y.straordinari)), festivita: r2(S((y) => y.festivita)), assenze: r2(S((y) => y.assenze)), malattia: r2(S((y) => y.malattia)), altreAssenze: r2(S((y) => y.altreAssenze)), ferieGodute: r2(S((y) => y.ferieGodute)), totale: r2(tot), totaleEsatto: tot };
 }
+
+// ── Costo SIC del mese M = busta pagata il 27/M: base CDL di M + istituti, assenze e ferie godute dei tracking di M-1 ──
+/** Marca nella versione della stima salvata: da questa regola in poi la stima SIC di M è la busta pagata in M. */
+export const MARCA_SIC_MESE = "SIC: base del mese + istituti del mese prima";
+
+const nomeChiave = (s: string) => s.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z]/g, "");
+/** Per ogni lavoratore di M lo stesso lavoratore nei tracking di M-1 (per codice fiscale, poi per nome), o null (assunto in M). */
+export function abbinaMesePrima(lavM: LavoratoreSic[], lavPrec: LavoratoreSic[]): Map<LavoratoreSic, LavoratoreSic | null> {
+  const perCf = new Map(lavPrec.filter((x) => x.cf).map((x) => [x.cf, x]));
+  const perNome = new Map(lavPrec.map((x) => [nomeChiave(x.nome), x]));
+  return new Map(lavM.map((x) => [x, (x.cf && perCf.get(x.cf)) || perNome.get(nomeChiave(x.nome)) || null]));
+}
+
+/** Busta di M del lavoratore: base CDL (chi è nel tracking di M) + le voci variabili maturate in M-1. */
+export function bustaDelMese(x: LavoratoreSic, prec: LavoratoreSic | null, p: ParametriSic): BustaLavoratore {
+  const v = prec ? bustaLavoratore({ ...prec, cessato: false, cdl: 0 }, p) : bustaLavoratore({ ...x, cessato: false, cdl: 0, ...VUOTO }, p);
+  return { ...v, base: x.cdl, totale: x.cdl + v.istituti + v.assenze + v.ferieGodute };
+}
+const VUOTO = { standard: 0, standardDF: 0, straord: 0, straordDom: 0, suppl: 0, supplDom: 0, accordo: 0, oreDomFest: 0, ferie: 0, ggFerie: 0, rol: 0, exf: 0, malattia: 0, infortunio: 0, nonRetribuite: 0, permInps: 0, trasfGg: 0, trasfDom: 0, trasfEuro: 0, festNonGoduteGg: 0 };
+
+export function bustaStationMese(station: string, l: LavoratoreSic[], abbinati: Map<LavoratoreSic, LavoratoreSic | null>, p: ParametriSic): BustaStation & { senzaMesePrima: number } {
+  const b = l.map((x) => bustaDelMese(x, abbinati.get(x) ?? null, p));
+  const S = (f: (y: BustaLavoratore) => number) => b.reduce((s, y) => s + f(y), 0);
+  const tot = S((y) => y.totale);
+  return {
+    station, teste: l.length, cdlStimati: l.filter((x) => x.cdlStimato).length, base: r2(S((y) => y.base)), trasferte: r2(S((y) => y.trasferta)), istituti: r2(S((y) => y.istituti)), straordinari: r2(S((y) => y.straordinari)),
+    festivita: r2(S((y) => y.festivita)), assenze: r2(S((y) => y.assenze)), malattia: r2(S((y) => y.malattia)), altreAssenze: r2(S((y) => y.altreAssenze)), ferieGodute: r2(S((y) => y.ferieGodute)), totale: r2(tot), totaleEsatto: tot,
+    senzaMesePrima: l.filter((x) => !abbinati.get(x)).length,
+  };
+}
