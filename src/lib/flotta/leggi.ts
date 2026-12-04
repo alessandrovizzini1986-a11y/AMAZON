@@ -4,7 +4,7 @@
  * `src/domain/flotta/riconcilia.ts`. Nessun accesso a file o DB qui.
  */
 import type { FatturaRiga, ListaRiga, CessatoRiga } from "@/domain/flotta/riconcilia";
-import { normTarga } from "@/domain/flotta/riconcilia";
+import { cdcNostro, normTarga } from "@/domain/flotta/riconcilia";
 
 export type Cella = unknown;
 export type Matrice = Cella[][];
@@ -60,6 +60,13 @@ function intestazione(m: Matrice, etichette: string[], max = 15) {
     }
   }
   return null;
+}
+
+/** CDC della riga, tenuto solo se il progetto è nostro (colonne CODICE PROGETTO e PROGETTO, se il file le ha). */
+function cdcRiga(r: unknown[], h: { col: (e: string) => number }): string | null {
+  const iC = h.col("CDC"), iCod = h.col("CODICE PROGETTO"), iP = h.col("PROGETTO");
+  const cdc = iC >= 0 ? testo(r[iC] as Cella).replace(/\.0$/, "") : "";
+  return cdcNostro(/^\d+$/.test(cdc) ? cdc : null, iCod >= 0 ? testo(r[iCod] as Cella) : null, iP >= 0 ? testo(r[iP] as Cella) : null);
 }
 
 /** Codice station prima del trattino ("DLO2 - ORIGGIO" → "DLO2"). */
@@ -127,8 +134,7 @@ export function leggiFattureArval(m: Matrice): FatturaRiga[] {
     const importo = numero(r[c.imp]);
     if (!targa || importo === null) return [];
     const dal = dataIso(r[c.dal]), al = dataIso(r[c.al]);
-    const cdc = testo(r[c.cdc]).replace(/\.0$/, "");
-    return [{ fornitore: "ARVAL", fattura: testo(r[c.nf]), targa, voce: norm(testo(r[c.tip])), dal, al, mese: dal?.slice(0, 7) ?? null, importo, mesePieno: mesePieno(dal, al), cdc: /^\d+$/.test(cdc) ? cdc : null }];
+    return [{ fornitore: "ARVAL", fattura: testo(r[c.nf]), targa, voce: norm(testo(r[c.tip])), dal, al, mese: dal?.slice(0, 7) ?? null, importo, mesePieno: mesePieno(dal, al), cdc: cdcRiga(r, h) }];
   });
 }
 
@@ -161,5 +167,50 @@ export function leggiFattureEuropcar(m: Matrice): FatturaRiga[] {
     // canone a 30 giorni solo se i giorni fatturati coprono quasi tutto il mese
     const pieno = (gg ?? 0) >= 28;
     return [{ fornitore: "EUROPCAR", fattura: testo(r[c.nf]).replace(/\.0$/, ""), targa, voce: "CANONE", dal, al, mese: dal?.slice(0, 7) ?? null, importo: pieno && gg ? Math.round((base / gg) * 30 * 100) / 100 : base, mesePieno: pieno, cdc: null, gruppo: testo(r[c.gruppo]) || undefined, giorni: gg ?? undefined }];
+  });
+}
+
+/** Somma di più colonne numeriche (celle vuote = 0). */
+const somma = (r: unknown[], cols: number[]) => cols.reduce((t, c) => t + (c >= 0 ? numero(r[c] as Cella) ?? 0 : 0), 0);
+
+/**
+ * Fatture Noleggiare (YTD): TARGA (a volte due targhe "AA111AA, BB222BB": vale la prima, l'altra è un cambio mezzo),
+ * DAL, AL, GG FT, IMPONIBILE, CANONE (quando la riga ha anche i danni), TIPOLOGIA COSTO, CDC.
+ * Periodi di 30 giorni a cavallo del mese: canone riportato a 30 giorni se i giorni fatturati sono almeno 28.
+ */
+export function leggiFattureNoleggiare(m: Matrice): FatturaRiga[] {
+  const h = intestazione(m, ["Invoice number", "TARGA", "GG FT", "IMPONIBILE", "TIPOLOGIA COSTO"]);
+  if (!h) throw new Error("Noleggiare: intestazione non trovata");
+  const c = { nf: h.col("Invoice number"), targa: h.col("TARGA"), dal: h.col("DAL"), al: h.col("AL"), gg: h.col("GG FT"), imp: h.col("IMPONIBILE"), can: h.col("CANONE"), tip: h.col("TIPOLOGIA COSTO"), cdc: h.col("CDC") };
+  return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
+    const targa = normTarga(testo(r[c.targa]).split(/[,;/]/)[0]);
+    const tip = norm(testo(r[c.tip]));
+    if (!/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(targa) || !tip) return [];
+    const conDanni = tip.startsWith("CANONE +");
+    const voce = tip.startsWith("CANONE") ? "CANONE" : tip;
+    const importo = conDanni ? numero(r[c.can]) : numero(r[c.imp]);
+    if (importo === null) return [];
+    const gg = numero(r[c.gg]), dal = dataIso(r[c.dal]), al = dataIso(r[c.al]);
+    const pieno = voce === "CANONE" && (gg ?? 0) >= 28;
+    return [{ fornitore: "NOLEGGIARE", fattura: testo(r[c.nf]), targa, voce, dal, al, mese: dal?.slice(0, 7) ?? null, importo: pieno && gg ? Math.round((importo / gg) * 30 * 100) / 100 : importo, mesePieno: pieno, cdc: cdcRiga(r, h), giorni: gg ?? undefined }];
+  });
+}
+
+/**
+ * Fatture Hertz (foglio del mese): TARGA, Rented On (data e sede), giorni/settimane/mesi fatturati, Rental Total, CDC.
+ * Canone riportato a 30 giorni se il noleggio copre almeno 28 giorni (1 mese = 30).
+ */
+export function leggiFattureHertz(m: Matrice): FatturaRiga[] {
+  const h = intestazione(m, ["Invoice Number", "Rented On", "TARGA", "Rental Total"]);
+  if (!h) throw new Error("Hertz: intestazione non trovata");
+  const c = { nf: h.col("Invoice Number"), targa: h.col("TARGA"), dal: h.col("Rented On"), al: h.col("Returned On"), tot: h.col("Rental Total"), giorni: h.col("Days"), extra: h.col("Extra Days"), sett: h.col("Weeks"), mesi: h.col("Months"), cdc: h.col("CDC"), mod: h.col("Vehicle Description") };
+  return m.slice(h.riga + 1).flatMap((r): FatturaRiga[] => {
+    const targa = normTarga(testo(r[c.targa]));
+    const importo = numero(r[c.tot]);
+    if (!/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(targa) || importo === null) return [];
+    const gg = somma(r, [c.giorni, c.extra]) + somma(r, [c.sett]) * 7 + somma(r, [c.mesi]) * 30;
+    const dal = dataIso(r[c.dal]), al = dataIso(r[c.al]);
+    const pieno = gg >= 28;
+    return [{ fornitore: "HERTZ", fattura: testo(r[c.nf]), targa, voce: "CANONE", dal, al, mese: dal?.slice(0, 7) ?? null, importo: pieno ? Math.round((importo / gg) * 30 * 100) / 100 : importo, mesePieno: pieno, cdc: cdcRiga(r, h), gruppo: testo(r[c.mod]) || undefined, giorni: gg || undefined }];
   });
 }

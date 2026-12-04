@@ -11,7 +11,7 @@ import { applicaEsito, applicaStime, calcola, controlli, stimeCanoni } from "@/l
 const dati = z.object({
   lista: z.array(z.object({ targa: z.string().min(2).max(12), station: z.string().max(10) }).passthrough()).min(1).max(5000),
   cessati: z.array(z.object({ targa: z.string().max(12) }).passthrough()).max(20000),
-  fatture: z.array(z.object({ targa: z.string().max(12), fornitore: z.enum(["ALD", "ARVAL", "AVIS", "EUROPCAR"]) }).passthrough()).max(60000),
+  fatture: z.array(z.object({ targa: z.string().max(12), fornitore: z.enum(["ALD", "ARVAL", "AVIS", "EUROPCAR", "HERTZ", "NOLEGGIARE"]) }).passthrough()).max(60000),
   preferisciSito: z.boolean(),
   fonte: z.string().max(400),
 });

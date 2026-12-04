@@ -4,7 +4,7 @@
  *
  * Uso (dry-run, non scrive):
  *   NEON_URL=... npx tsx scripts/riconcilia-flotta-neon.mts --lista Lista_Targhe.xlsx \
- *     [--ald ALD.xlsx] [--arval ARVAL.xlsx] [--avis AVIS.xlsx] [--europcar EUROPCAR.xlsx] [--report out.xlsx]
+ *     [--ald ALD.xlsx] [--arval ARVAL.xlsx] [--avis AVIS.xlsx] [--europcar EUROPCAR.xlsx] [--hertz HERTZ.xlsx] [--noleggiare NOLEGGIARE.xlsx] [--report out.xlsx]
  * Con --applica scrive sul sito in una sola transazione e registra il riepilogo nel log di audit.
  * Con --preferisci-sito il canone già sul sito (es. preso da una fattura) non viene sostituito dalla tariffa della Lista.
  * La Lista si legge a flusso (matriceFoglio): ExcelJS non apre il file per i filtri delle tabelle.
@@ -16,7 +16,7 @@ import { ProxyAgent, setGlobalDispatcher } from "undici";
 import { datiDaLista, perStation, riconcilia, type FatturaRiga, type VeicoloSito } from "../src/domain/flotta/riconcilia";
 import { readFileSync } from "node:fs";
 import { matriceFoglio } from "../src/lib/fatture/xlsxStream";
-import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiListaAttivi, leggiListaCessati, type Matrice } from "../src/lib/flotta/leggi";
+import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiFattureHertz, leggiFattureNoleggiare, leggiListaAttivi, leggiListaCessati, type Matrice } from "../src/lib/flotta/leggi";
 
 if (process.env.HTTPS_PROXY) setGlobalDispatcher(new ProxyAgent(process.env.HTTPS_PROXY));
 if (!process.env.NEON_URL) throw new Error("NEON_URL mancante");
@@ -45,6 +45,9 @@ const fatture: FatturaRiga[] = [];
 if (arg("ald")) fatture.push(...leggiFattureAld(await primo(arg("ald")!)));
 if (arg("arval")) fatture.push(...leggiFattureArval(await primo(arg("arval")!)));
 if (arg("avis")) fatture.push(...leggiFattureAvis(await primo(arg("avis")!)));
+if (arg("noleggiare")) fatture.push(...leggiFattureNoleggiare(await primo(arg("noleggiare")!)));
+// Hertz: il foglio del mese (gli altri sono riepiloghi e multe)
+for (const f of (arg("hertz") ?? "").split(",").filter(Boolean)) { const m = await matrici(f); const k = Object.keys(m).find((n) => { try { return leggiFattureHertz(m[n]).length > 0; } catch { return false; } }); if (k) fatture.push(...leggiFattureHertz(m[k])); }
 // più file dello stesso fornitore separati da virgola (es. Europcar settembre,ottobre): vale l'ultimo mese pieno per targa
 for (const f of (arg("europcar") ?? "").split(",").filter(Boolean)) { const m = await matrici(f); fatture.push(...leggiFattureEuropcar(m["Professional Solution"] ?? Object.values(m)[0])); }
 
