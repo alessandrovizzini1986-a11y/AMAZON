@@ -8,6 +8,7 @@
  */
 import ExcelJS from "exceljs";
 import { DS_FO, foglioFO, mesePrima, type CellaNoleggio } from "@/domain/costi/fo";
+import { stileFO } from "./stileFO";
 
 export type InputFO = {
   mese: string;
@@ -49,9 +50,8 @@ export function excelFO(x: InputFO): ExcelJS.Workbook {
   wb.calcProperties.fullCalcOnLoad = true;
   const ws = wb.addWorksheet(foglioFO(x.mese));
   const prev = `'${foglioFO(mesePrima(x.mese))}'`;
-  const giallo: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } };
   const eur = "#,##0.00";
-  const set = (ref: string, v: ExcelJS.CellValue, fmt?: string, yel = false) => { const c = ws.getCell(ref); c.value = v; if (fmt) c.numFmt = fmt; if (yel) c.fill = giallo; };
+  const set = (ref: string, v: ExcelJS.CellValue, fmt?: string, _dalSito = false) => { const c = ws.getCell(ref); c.value = v; if (fmt) c.numFmt = fmt; };
   const f = (formula: string) => ({ formula });
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const perDs = (riga: number, valori: Record<string, number> | null, nota: string, colNota = "K") => {
@@ -119,10 +119,11 @@ export function excelFO(x: InputFO): ExcelJS.Workbook {
     for (const c of ["C", ...COL, "K", "L"]) ws.getCell(`${c}${rt}`).font = { bold: true };
   }
 
-  set("C75", "Compilato da FleetDSP (Costi a fine mese). Celle gialle = dati dal sito; le celle vuote nelle righe dei fornitori, multe, DPI, PDR e danni si compilano a mano.");
+  set("C75", "Compilato da FleetDSP (Costi a fine mese). Celle colorate = dati dal sito; le celle vuote nelle righe dei fornitori, multe, DPI, PDR e danni si compilano a mano.");
   set("C76", "Riga 17 nuova: altre società di noleggio (nel modello non c'era una riga). P62 MEZZI somma D6:J17.");
   ws.getColumn("B").width = 16; ws.getColumn("C").width = 42; for (const c of COL) ws.getColumn(c).width = 14;
   ws.getColumn("K").width = 60; ws.getColumn("O").width = 22; ws.getColumn("P").width = 16; ws.getColumn("Q").width = 60;
-  ws.views = [{ state: "frozen", xSplit: 3, ySplit: 2 }];
+  // grafica del file del titolare: Arval scaduti in rosso, "altri noleggi" (era NoloExpress) in arancione
+  stileFO(ws, { righeEvidenziate: [{ riga: 7, colore: "FFFF0000" }, { riga: 17, colore: "FFFFC000", soloVoce: true }] });
   return wb;
 }
