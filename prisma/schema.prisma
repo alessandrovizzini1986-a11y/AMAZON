@@ -1965,3 +1965,20 @@ model AzioneAssistente {
 
   @@index([userId, stato])
 }
+
+// Classifica arcade del mini gioco di Natale sulla pagina di accesso: sigla di 3 lettere e punti, nessun dato personale.
+// Si tengono solo i migliori della stagione (la stagione è l'anno del dicembre).
+model ArcadePunteggio {
+  id       String   @id @default(cuid())
+  stagione Int
+  sigla    String // 3 lettere maiuscole
+  punti    Int
+  pacchi   Int
+  consegne Int
+  multe    Int
+  voto     String
+  gettone  String   @unique // la partita da cui viene: ogni partita si salva una volta sola
+  creatoIl DateTime @default(now())
+
+  @@index([stagione, punti])
+}
