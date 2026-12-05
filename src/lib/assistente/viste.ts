@@ -4,6 +4,9 @@ import { db } from "@/lib/db";
 import { puoAprire } from "@/components/navModel";
 import { intervalloMese, type Riga } from "@/domain/assistente";
 import { situazioneConWind } from "@/domain/telefoni/censimento";
+import { fineAnno, ultimiRatei, type Gruppo, type RateiCompleti } from "@/domain/personale/buste";
+import { stimeSaldi } from "@/lib/personale/confronto";
+import { valoriAssenze } from "@/lib/personale/ratei";
 
 /** Situazione come nella pagina Telefoni e SIM: quella corretta a mano vince su quella calcolata dai file. */
 async function manuali(tipo: "TEL" | "SIM") {
@@ -56,6 +59,29 @@ export const VISTE: Vista[] = [
         };
       }),
     somma: ["ferie_positive_gg", "ferie_positive_ore", "rol_positivi_ore", "exfest_positive_ore", "saldi_negativi", "ferie_residue", "rol_residui_ore", "exfest_residue_ore"], per: "station",
+  },
+  {
+    id: "ferie_fine_anno", titolo: "Ferie, ROL ed ex festività: maturato al mese e proiezione al 31/12", pagina: "/personale-buste",
+    descr: "Per ogni lavoratore (SIC Amazon e GLS, ultima busta disponibile): saldo di oggi (stima con il tracking del mese se c'è, altrimenti busta), quanto matura al mese (media dell'aumento del maturato in busta negli ultimi 3 mesi dell'anno: è la regola del suo contratto e part-time), saldo previsto al 31/12 = oggi + maturato × mesi che mancano, e valore in euro al 31/12 (costo unitario dall'anagrafica CDL; solo SIC Amazon). Ferie in giorni (gg) per i SIC Amazon, in ore per gli altri; ROL ed ex festività in ore. null nel maturato = una sola busta nell'anno: al 31/12 vale il saldo di oggi. Usala per 'quante ferie avrà a fine anno X', 'quanto matura al mese', 'quanto vale il residuo'. Filtri: station, cerca (nome).",
+    righe: async (f) => {
+      const tutti = (await db.personaleRateiPersona.findMany({ where: { station: ST(f) } })).map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];
+      const ultime = ultimiRatei(tutti).filter((x) => !f.cerca || x.nome.toLowerCase().includes(f.cerca.toLowerCase()));
+      const [stime, valori] = await Promise.all([stimeSaldi(ultime), valoriAssenze(ultime)]);
+      const fa = fineAnno(tutti, ultime, stime);
+      const r1 = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100);
+      return ultime.sort((a, b) => a.station.localeCompare(b.station) || a.nome.localeCompare(b.nome)).map((u) => {
+        const k = `${u.station}|${u.gruppo}|${u.codice}`, x = fa[k], v = valori[k];
+        const fin = (c: "ferie" | "rol" | "exfest") => Math.max(0, x?.[c].fineAnno ?? x?.[c].oggi ?? 0);
+        return {
+          station: u.station, gruppo: u.gruppo, persona: u.nome, qualifica: u.qualifica, busta_di: u.mese, oggi_da: x?.stimato ? "stima con il tracking" : "busta", mesi_che_mancano: x?.mesiMancanti ?? null, unita_ferie: u.ferieUnita,
+          ferie_oggi: r1(x?.ferie.oggi ?? null), ferie_maturate_al_mese: r1(x?.ferie.mensile ?? null), ferie_al_31_12: r1(x?.ferie.fineAnno ?? null),
+          rol_oggi_h: r1(x?.rol.oggi ?? null), rol_al_mese_h: r1(x?.rol.mensile ?? null), rol_al_31_12_h: r1(x?.rol.fineAnno ?? null),
+          exfest_oggi_h: r1(x?.exfest.oggi ?? null), exfest_al_mese_h: r1(x?.exfest.mensile ?? null), exfest_al_31_12_h: r1(x?.exfest.fineAnno ?? null),
+          valore_al_31_12_eur: v ? Math.round(fin("ferie") * v.ferieGg + fin("rol") * v.rolH + fin("exfest") * v.exfH) : null,
+        };
+      });
+    },
+    somma: ["ferie_al_31_12", "rol_al_31_12_h", "exfest_al_31_12_h", "valore_al_31_12_eur"], per: "station",
   },
   {
     id: "assenze_persone", titolo: "Giorni lavorati, malattia, infortunio e altre assenze per persona", pagina: "/personale-assenze",
