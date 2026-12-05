@@ -250,3 +250,28 @@ export function rolExfDaGodere(ultime: RateiCompleti[], fa: Record<string, FineA
   }
   return out.sort((a, b) => b.rol + b.exfest - (a.rol + a.exfest));
 }
+
+/** Riepilogo per station dei ROL ed ex festività da far godere: righe, totale e testo/HTML da incollare in Teams. */
+export function recapRolExf(persone: (RolExfDaGodere & { valore: number | null })[], x: { anno: number; scadenza: string; mesiRestanti: number }) {
+  const mesi = Math.max(1, x.mesiRestanti);
+  const righe = [...new Set(persone.map((p) => p.station))].sort().map((station) => {
+    const ps = persone.filter((p) => p.station === station), S = (f: (p: (typeof ps)[number]) => number) => Math.round(ps.reduce((a, p) => a + f(p), 0) * 10) / 10;
+    const rol = S((p) => p.rol), exfest = S((p) => p.exfest);
+    return { station, persone: ps.length, rol, exfest, totale: Math.round((rol + exfest) * 10) / 10, alMese: Math.round(((rol + exfest) / mesi) * 10) / 10, valore: ps.some((p) => p.valore !== null) ? Math.round(S((p) => p.valore ?? 0)) : null };
+  });
+  const T = (k: "persone" | "rol" | "exfest" | "totale" | "alMese") => Math.round(righe.reduce((a, r) => a + r[k], 0) * 10) / 10;
+  const totale = { station: "Totale", persone: T("persone"), rol: T("rol"), exfest: T("exfest"), totale: T("totale"), alMese: T("alMese"), valore: righe.some((r) => r.valore !== null) ? righe.reduce((a, r) => a + (r.valore ?? 0), 0) : null };
+  const h = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const e = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("it-IT")} €`);
+  const data = `${x.scadenza.slice(8)}/${x.scadenza.slice(5, 7)}/${x.scadenza.slice(0, 4)}`;
+  const titolo = `ROL ed ex festività ${x.anno} da far godere entro il ${data}`;
+  const nota = `Quelli non goduti entro il ${data} si pagano nella busta di aprile. Ore da programmare al mese = totale diviso i mesi che mancano (${mesi}).`;
+  const col = ["Station", "Persone", "ROL (h)", "Ex fest. (h)", "Totale (h)", "Al mese fino a marzo (h)", "Valore"];
+  const valori = (r: typeof totale) => [r.station, String(r.persone), h(r.rol), h(r.exfest), h(r.totale), h(r.alMese), e(r.valore)];
+  const testo = [titolo, "", col.join("\t"), ...[...righe, totale].map((r) => valori(r).join("\t")), "", nota].join("\n");
+  const td = 'style="border:1px solid #999;padding:4px 8px"', tdn = 'style="border:1px solid #999;padding:4px 8px;text-align:right"';
+  const html = `<p><b>${titolo}</b></p><table style="border-collapse:collapse;font-family:Segoe UI,Arial,sans-serif;font-size:13px"><tr>${col.map((c) => `<th style="border:1px solid #999;padding:4px 8px;background:#dbe7f5">${c}</th>`).join("")}</tr>`
+    + [...righe, totale].map((r, i, a) => `<tr${i === a.length - 1 ? ' style="font-weight:bold"' : ""}>${valori(r).map((v, j) => `<td ${j ? tdn : td}>${v}</td>`).join("")}</tr>`).join("")
+    + `</table><p>${nota}</p>`;
+  return { righe, totale, testo, html };
+}
