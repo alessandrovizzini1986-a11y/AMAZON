@@ -1502,6 +1502,8 @@ model PersonaleAssenzaPersona {
   ggNonRetribuite  Int @default(0)
   ggIngiustificate Int @default(0)
   ggMalattiaFiglio Int @default(0)
+  // eventi di malattia del mese contati dal calendario del LUL (giorni di malattia di fila = un evento); null = non contati
+  eventiMalattia   Int?
 
   @@id([mese, station, gruppo, codice])
 }
