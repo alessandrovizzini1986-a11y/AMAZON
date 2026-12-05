@@ -59,7 +59,7 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita }: { 
       </div>
       {conEuro && (
         <p className="rounded-control bg-brand-light px-3 py-2 text-sm text-brand">
-          <b>Quanto vale:</b> al 31/12 il residuo vale in tutto <b>{eur(euroTot(righe, "fineAnno"))}</b> di costo azienda. Di questi, <b>{eur(euro(righe, "rol", "fineAnno") + euro(righe, "exfest", "fineAnno"))}</b> sono ROL ed ex festività: per il CCNL Trasporti e Logistica quelli non goduti entro marzo dell&apos;anno dopo vengono pagati. Il valore di un giorno e di un&apos;ora è quello dell&apos;anagrafica dei costi di ogni persona.
+          <b>Quanto vale:</b> al 31/12 il residuo vale in tutto <b>{eur(euroTot(righe, "fineAnno"))}</b> di costo azienda. Di questi, <b>{eur(euro(righe, "rol", "fineAnno") + euro(righe, "exfest", "fineAnno"))}</b> sono ROL ed ex festività: vanno fatti godere entro il 31 marzo dell&apos;anno dopo, altrimenti si pagano nella busta di aprile (paga del 27 aprile, LUL di marzo). Il valore di un giorno e di un&apos;ora è quello dell&apos;anagrafica dei costi di ogni persona.
         </p>
       )}
       {senza > 0 && <p className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">{senza} {senza === 1 ? "persona ha" : "persone hanno"} una sola busta nell&apos;anno: non so ancora quanto maturano al mese, quindi al 31/12 compare &quot;?&quot; e nei totali conta il saldo di oggi.</p>}

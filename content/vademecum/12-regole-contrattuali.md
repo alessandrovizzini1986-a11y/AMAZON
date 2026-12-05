@@ -23,7 +23,7 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 | Festività | 12 festività + patrono (BO 4/10, MI 7/12, RM 29/6, PD 13/6, BS 15/2); lavoro festivo +50%; festività che cade di sabato/domenica = una giornata in più retribuita | Calendario festivi per station; ore in riga Standard su un festivo = errore | CCNL art. 60 |
 | Semifestivi 24 e 31 dicembre | Per Amazon si lavora la giornata intera, solo volontari, pagata con maggiorazione festiva (+ straordinario se oltre orario) | A dicembre: chi lavora quei giorni deve stare in MAGG 50% | Accordo art. 10 |
 | Ferie | 22 giorni/anno; il sabato non è giorno lavorativo ai fini ferie; anno di ingresso/uscita per dodicesimi | Residui ferie nel Report Ferie vs tracking | CCNL art. 24 |
-| ROL ed ex festività | 4 festività abolite (art. 14) + 4,5 giorni di permesso retribuito per i viaggianti (art. 11 c.11); le ex festività non godute nell'anno decadono e si pagano entro aprile | A dicembre: ex festività residue > 0 = da pagare, segnala a payroll | CCNL art. 14, art. 11 c.11 |
+| ROL ed ex festività | 4 festività abolite (art. 14) + 4,5 giorni di permesso retribuito per i viaggianti (art. 11 c.11); ROL ed ex festività dell'anno vanno fatti godere entro il 31 marzo dell'anno dopo; quelli non goduti si pagano nella busta di aprile (paga del 27 aprile, LUL di marzo) | A dicembre: ROL ed ex festività residui > 0 = da far godere entro marzo, altrimenti a payroll vanno pagati ad aprile | CCNL art. 14, art. 11 c.11 |
 | Permessi | 20 h/anno a richiesta (10 retribuite per visite ed esami); lutto 3 gg (4 se fuori provincia) | Permessi oltre 20 h = verifica con Alessandro | CCNL art. 20 |
 | Malattia a ridosso del riposo | Dal 4° evento nell'anno che inizia il giorno prima/dopo un giorno non lavorativo, l'integrazione aziendale scende: 75%, 50%, 25%, poi 0. Non vale per ricoveri e prognosi iniziale ≥ 7 giorni | Contatore eventi "a ridosso del riposo" per driver: dal 3° avvisa Alessandro | CCNL art. 54 bis |
 | Comporto malattia | 245 giorni di calendario (anzianità ≤ 5 anni), 365 oltre | Assenze lunghe: segnala a Erika / payroll | CCNL art. 63 |
@@ -43,7 +43,7 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 | Part-time | in proporzione all'orario (per esempio circa 1,13 gg, 2,05 h e 1,64 h al mese) | | |
 
 - **Saldo al 31/12** = saldo di oggi + maturato al mese × mesi che mancano a fine anno. Il saldo di oggi è la stima fatta con il tracking del mese, se c'è, altrimenti l'ultima busta. È quanto va programmato per chiudere l'anno a zero.
-- **Valore in euro** = saldo al 31/12 × costo di un giorno di ferie e di un'ora di ROL ed ex festività di quella persona, preso dall'anagrafica CDL (colonne Saving FE, ROL, EXF).
+- **Valore in euro** = saldo al 31/12 × costo di un giorno di ferie e di un'ora di ROL ed ex festività di quella persona, preso dall'anagrafica CDL (colonne Saving FE, ROL, EXF). ROL ed ex festività rimasti al 31/12 vanno fatti godere entro il 31 marzo; quelli che restano si pagano nella busta del 27 aprile (LUL di marzo): sono un costo vero.
 - Chi ha una sola busta nell'anno non ha ancora un maturato al mese: al 31/12 vale il saldo di oggi.
 - Dove si vede: [Buste paga → Ferie residue](/personale-buste), riquadro della proiezione al 31/12, per station e per persona. Lo sa anche l'assistente (✦ Chiedi): "quante ferie avrà a fine anno Rossi?", "quanto matura al mese di ROL un part-time di DLO2?", "quanto vale il residuo di DVN1 al 31/12?".
 
