@@ -2,7 +2,7 @@
 title: "Regole contrattuali per i controlli"
 order: 12
 category: "Riferimenti"
-updated: "2026-10-27"
+updated: "2026-12-05"
 ---
 
 Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e l'**Accordo di secondo livello Assoespressi per Amazon** del 26/05/2025 (valido 01/05/2025 - 30/04/2028). Quando i due dicono cose diverse vale l'Accordo. I driver sono qualifica G, parametro 1; i dispatcher sono 3° livello (Accordo art. 2). Qui ci sono solo le regole che servono per fare i controlli, con l'articolo da citare se qualcuno chiede "perché".
@@ -34,6 +34,18 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 **Diaria di part time e MOG che fanno il same day.** È riproporzionata, cioè ridotta in proporzione all'orario: non spetta intera.
 
 **Ore con la virgola.** Nei tracking le ore sono numeri decimali: 7,8 = 7 ore e 48 minuti (0,8 × 60 = 48); al contrario 48 ÷ 60 = 0,8. 8 ore e 24 minuti = 8,4. Un 7,48 o un 8,24 sono quasi sempre errori di chi ha scritto i minuti dopo la virgola.
+
+**Quanto matura al mese e quanto resta al 31/12 (ferie, ROL, ex festività).** Il sito lo ricava dalle buste: per ogni persona prende l'aumento del "maturato" mese su mese negli ultimi 3 mesi dell'anno, quindi vale per il suo contratto e il suo part-time. Valori tipici delle buste SIC Amazon di novembre 2026:
+
+| | Ferie | ROL | Ex festività |
+|---|---|---|---|
+| Tempo pieno | 1,83 gg al mese (22 gg l'anno) | 3,33 h al mese (40 h l'anno) | 2,67 h al mese (32 h l'anno) |
+| Part-time | in proporzione all'orario (per esempio circa 1,13 gg, 2,05 h e 1,64 h al mese) | | |
+
+- **Saldo al 31/12** = saldo di oggi + maturato al mese × mesi che mancano a fine anno. Il saldo di oggi è la stima fatta con il tracking del mese, se c'è, altrimenti l'ultima busta. È quanto va programmato per chiudere l'anno a zero.
+- **Valore in euro** = saldo al 31/12 × costo di un giorno di ferie e di un'ora di ROL ed ex festività di quella persona, preso dall'anagrafica CDL (colonne Saving FE, ROL, EXF).
+- Chi ha una sola busta nell'anno non ha ancora un maturato al mese: al 31/12 vale il saldo di oggi.
+- Dove si vede: [Buste paga → Ferie residue](/personale-buste), riquadro della proiezione al 31/12, per station e per persona. Lo sa anche l'assistente (✦ Chiedi): "quante ferie avrà a fine anno Rossi?", "quanto matura al mese di ROL un part-time di DLO2?", "quanto vale il residuo di DVN1 al 31/12?".
 
 **Indennità e costo (stima costi, sezione 8)**
 
