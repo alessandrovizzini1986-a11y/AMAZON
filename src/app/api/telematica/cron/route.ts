@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { scaricoNotturno } from "@/lib/telematica/scarico";
 import { inviaPromemoriaForecast } from "@/lib/forecast/promemoria";
 import { inviaAvvisoRolExf } from "@/lib/personale/rolExf";
+import { avvisaNotti, puliziaCase, registraNotti } from "@/lib/telematica/notti";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -20,6 +22,12 @@ export async function GET(req: NextRequest) {
   await inviaAvvisoRolExf().catch(() => 0);
   try {
     const e = await scaricoNotturno();
+    // furgoni la notte a casa di un lavoratore: storico del giorno appena scaricato e, se è definitivo, avviso del mattino
+    if (!("fatto" in e)) {
+      await registraNotti(e.giorno).catch(() => 0);
+      if ((await db.telematicaScarico.findUnique({ where: { giorno: e.giorno } }))?.definitivo) await avvisaNotti(e.giorno).catch(() => 0);
+    }
+    await puliziaCase().catch(() => undefined);
     return NextResponse.json("fatto" in e ? { fatto: false } : { giorno: e.giorno, mezzi: e.mezzi, errori: e.errori });
   } catch { return NextResponse.json({ errore: "scarico non riuscito" }, { status: 500 }); }
 }

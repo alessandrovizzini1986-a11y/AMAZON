@@ -129,7 +129,7 @@ import { bloccato, menuPer, paginaIniziale } from "@/components/navModel";
 import { riservato } from "@/lib/telematica/riservato";
 
 describe("menu per utente (flag del super admin)", () => {
-  const TELE = ["/telematica", "/telematica/mappa", "/telematica/mese", "/telematica/giornata", "/telematica/carburante"];
+  const TELE = ["/telematica", "/telematica/mappa", "/telematica/mese", "/telematica/giornata", "/telematica/furgoni-casa", "/telematica/carburante"];
   it("le voci nascoste spariscono dal menu, le altre restano", () => {
     const tutte = menuPer("ADMIN").flatMap((g) => g.items.map((i) => i.href));
     const sue = menuPer("ADMIN", TELE).flatMap((g) => g.items.map((i) => i.href));

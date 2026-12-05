@@ -1411,6 +1411,43 @@ model TelematicaLuogo {
   @@unique([station, luogo])
 }
 
+// Casa dei lavoratori per il controllo "furgoni la notte a casa" (solo station in AppConfig telematica.case.station):
+// solo via e comune, senza numero civico, CAP o altri dati. Si toglie dal confronto quando la persona esce e si cancella dopo 30 giorni.
+model CasaLavoratore {
+  id           String    @id @default(cuid())
+  station      String
+  chiave       String // SIC:<codice busta> | STD:<matricola>
+  nome         String
+  luogo        String // "Via Roma, Rimini"
+  fonte        String // BUSTA | MANO
+  aggiornatoIl DateTime  @updatedAt
+  cessatoIl    DateTime?
+
+  @@unique([station, chiave])
+  @@index([station])
+}
+
+// Una notte in cui un furgone si è fermato la sera a casa di un lavoratore: lo storico per le recidive (24 mesi).
+model NotteFuoriBase {
+  id           String   @id @default(cuid())
+  giorno       String // AAAA-MM-GG della sera
+  station      String
+  targa        String
+  luogo        String
+  persona      String // chi abita lì (uno o più nomi)
+  autista      String? // chi guidava, se la telematica lo dice
+  dalle        String? // ultimo arrivo della sera
+  alle         String? // prima partenza del mattino dopo, se dallo stesso posto
+  stato        String   @default("DA_VERIFICARE") // DA_VERIFICARE | GIUSTIFICATO | CONFERMATO
+  nota         String?
+  aggiornatoDa String?
+  creatoIl     DateTime @default(now())
+
+  @@unique([giorno, targa])
+  @@index([station, giorno])
+  @@index([persona])
+}
+
 // Statistica d'uso del sito: una riga per giorno, persona e voce di menu (contatori, non la cronologia dei clic).
 // Serve a decidere, dati alla mano, cosa tenere, cosa ridurre e cosa togliere.
 model UsoPagina {

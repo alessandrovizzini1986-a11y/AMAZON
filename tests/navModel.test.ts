@@ -52,7 +52,7 @@ describe("barra del telefono", () => {
     }
     expect(vociBarra("ADMIN").barra.map((b) => b.label)).toEqual(["Home", "Flotta", "Personale", "Telematica"]);
     // chi non vede la telematica ha Amazon come quarto gruppo
-    expect(vociBarra("ADMIN", 4, ["/telematica/mappa", "/telematica/giornata", "/telematica/mese", "/telematica/carburante", "/telematica"]).barra.map((b) => b.label)).toEqual(["Home", "Flotta", "Personale", "Amazon"]);
+    expect(vociBarra("ADMIN", 4, ["/telematica/mappa", "/telematica/giornata", "/telematica/mese", "/telematica/carburante", "/telematica", "/telematica/furgoni-casa"]).barra.map((b) => b.label)).toEqual(["Home", "Flotta", "Personale", "Amazon"]);
     expect(vociBarra("CONTROLLO").barra.map((b) => b.label)).toEqual(["Home", "Personale", "Amazon", "Spese mezzi"]);
   });
   it("Menu attivo quando la pagina non è in un gruppo della barra", () => {

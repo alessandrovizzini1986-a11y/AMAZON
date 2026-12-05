@@ -2,7 +2,7 @@
 title: "Gestione mezzi e noleggiatori"
 order: 17
 category: "Base"
-updated: "2026-11-04"
+updated: "2026-12-05"
 ---
 
 Questa pagina riassume il passaggio di consegne sulla gestione dei mezzi (15/05/2026): cosa si fa e quando, con chi si parla, dove si trovano tariffe e portali. Le **password non sono qui**: i portali hanno account personali da chiedere (vedi *Portali*). Le multe hanno le loro pagine: [flusso](/vademecum/03-multe-flusso), [albero e template](/vademecum/04-multe-albero-template), [foglio 2026](/vademecum/05-multe-foglio-2026).
@@ -116,6 +116,30 @@ Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condi
 - Le proroghe dei lungo termine si preparano **un anno prima** della scadenza.
 - I verbali arrivati a casa del lavoratore si pagano tramite Tesoreria (Nicola Bellopede) e **poi** si addebitano al driver: è una procedura diversa dalle multe normali (vedi [flusso multe](/vademecum/03-multe-flusso)).
 - Controllo fatture: una targa riconsegnata non deve più comparire a canone il mese dopo. La riconciliazione del sito elenca le targhe **fatturate dopo la cessazione**, da contestare al noleggiatore.
+
+### Furgoni la notte a casa ([/telematica/furgoni-casa](/telematica/furgoni-casa), solo super admin)
+
+Ogni notte il sito scarica la telematica del giorno prima. Per le station scelte (impostazione *telematica.case.station*, oggi DER2 e GLS) guarda dove ogni furgone finisce la sera e lo confronta con le **case dei lavoratori**:
+
+- quelle segnate a mano nei luoghi della telematica (tipo CASA);
+- quelle prese dalle buste paga (tabella *CasaLavoratore*).
+
+Si confrontano solo **via e comune**, scritti in modo uniforme: *V.le* e *Viale* sono uguali, così come maiuscole, accenti e numero civico. Non si salvano numero civico, CAP o altri dati.
+
+- **Non sono casa** le officine segnate a mano e i centri autorizzati Ayvens (stessa via e stesso comune), e nemmeno i parcheggi della station.
+- **Storico**: ogni notte trovata resta salvata per 24 mesi, anche quando la telematica cancella le tappe (dopo 120 giorni). Ha giorno, targa, posto, di chi è la casa, chi guidava, l'ora di arrivo e l'ora di ripartenza la mattina dopo.
+- **Recidivo**: almeno 2 notti in 30 giorni oppure 3 in 90. Le notti giustificate non contano.
+- **Avviso del mattino**: tra le notifiche del sito, una volta al giorno e solo se c'è qualcosa. Ogni caso dice anche quante volte è già successo (es. *3ª volta in 30 giorni*).
+- **Giustifica / Conferma**: per ogni notte, con una nota (es. furgone autorizzato a casa, reperibilità). *Riapri* la rimette da verificare.
+- **Ricalcola dai dati della telematica**: rifà il controllo su tutti i giorni che hanno ancora le tappe. Serve dopo aver caricato o cambiato gli indirizzi; le notti già giustificate o confermate restano.
+- **Scarica Excel**: un foglio per persona e uno con tutte le notti.
+
+**Privacy.** Incrociare gli indirizzi di casa con la posizione dei furgoni è un trattamento di dati personali. Prima di usare questi dati per una contestazione, verifica con HR o il consulente due cose:
+
+- che l'informativa ai lavoratori copra questo uso;
+- che i localizzatori siano coperti da un accordo sindacale o da un'autorizzazione dell'Ispettorato del Lavoro (art. 4 dello Statuto dei lavoratori).
+
+Gli indirizzi non escono dal sito: nessun servizio esterno di mappe. Le case di chi è uscito si cancellano 30 giorni dopo la cessazione.
 
 ### Telefoni e SIM ([/telefoni](/telefoni), menu Strumenti)
 

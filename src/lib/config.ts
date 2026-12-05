@@ -26,6 +26,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Fatture Amazon → Forecast",
   },
+  "telematica.case.station": {
+    value: "[\"DER2\",\"GLS\"]",
+    type: "string[]",
+    description: "Station dove si controlla se i furgoni passano la notte a casa di un lavoratore (indirizzi da via e comune delle buste)",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",
