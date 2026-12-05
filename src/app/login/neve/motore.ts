@@ -96,7 +96,18 @@ function fraseApertura(extra: string[] = []): string {
   return f;
 }
 
-export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s: { vivo: boolean; volato: boolean }) => void }): () => void {
+/** berretto da corriere: premio del mini gioco (voto "Top DSP"), vedi ./consegna.ts */
+const CHIAVE_BERRETTO = "fleet:pupazzo-berretto";
+
+export function avviaNeve(o: {
+  fase: Fase; vivo: boolean; oggi: Date; salva: (s: { vivo: boolean; volato: boolean }) => void;
+  /** il pupazzo è vivo (subito, o appena costruito): la pagina mostra il pulsante del mini gioco */
+  quandoVivo?: () => void;
+  /** doppio tocco sul pupazzo: apre il mini gioco */
+  gioca?: () => void;
+}): () => void {
+  let berretto = false;
+  try { berretto = localStorage.getItem(CHIAVE_BERRETTO) === "1"; } catch { /* niente */ }
   // nei giorni di festa il pupazzo saluta per la festa e dice prima le frasi del giorno
   const festa = festaDi(o.oggi);
   if (festa) sacchetto = [...FRASI].sort(() => Math.random() - 0.5).concat([...festa.frasi].sort(() => Math.random() - 0.5));
@@ -317,6 +328,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     if (tempoOra() < pz.scocciatoFino) { pz.salto = 6; parla(aCaso(FRASI_HMPF), 2200); return; }
     gioco = null; pz.salto = 14; parla(prossimaFrase(), 3000);
   }
+  let ultimoTocco = 0;
   const prendi = (e: PointerEvent) => {
     if (!pz.vivo || pz.voloT0) return;
     e.preventDefault();
@@ -345,7 +357,12 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   const lascia = (e: PointerEvent) => {
     if (!tr.premuto || e.pointerId !== tr.id) return;
     tr.premuto = false; presa.style.cursor = "grab"; fermoDa = tempoOra();
-    if (!tr.attivo) { if (pz.alza > 0) siPosa(); tocca(); return; }
+    if (!tr.attivo) {
+      if (pz.alza > 0) siPosa();
+      // doppio tocco: "Mi accompagni nell'ultimo giro?" e si apre il mini gioco
+      if (o.gioca && tempoOra() - ultimoTocco < 380) { ultimoTocco = 0; parla("Mi accompagni nell'ultimo giro? 🚐", 1500); o.gioca(); return; }
+      ultimoTocco = tempoOra(); tocca(); return;
+    }
     tr.attivo = false;
     if (pz.alza < 1) atterra();
   };
@@ -682,7 +699,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
         palle.splice(k, 1);
         pz.pop[pz.tappe] = t; pz.tappe++;
         spruzzo(b.x1, b.y1, 10, 2.5);
-        if (pz.tappe >= 5 && !pz.vivo) { pz.vivo = true; o.salva({ vivo: true, volato: false }); parla(festa ? `Ciao! Sono Fiocco. ${festa.saluto}` : "Ciao! Sono Fiocco ☃ Resto qui fino al 7 gennaio", 6000); }
+        if (pz.tappe >= 5 && !pz.vivo) { pz.vivo = true; o.salva({ vivo: true, volato: false }); o.quandoVivo?.(); parla(festa ? `Ciao! Sono Fiocco. ${festa.saluto}` : "Ciao! Sono Fiocco ☃ Resto qui fino al 7 gennaio", 6000); }
         scriviSuggerimento();
       }
     }
@@ -828,8 +845,15 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   function cappello(x: number, y: number, rot: number) {
     const s = pz.s;
     if (rot) { g.save(); g.translate(x, y); g.rotate(rot); g.translate(-x, -y); }
-    g.fillStyle = "#1f2937"; g.fillRect(x - 13 * s, y, 26 * s, 3.5 * s); g.fillRect(x - 8.5 * s, y - 15 * s, 17 * s, 15 * s);
-    g.fillStyle = "#c0392b"; g.fillRect(x - 8.5 * s, y - 4.5 * s, 17 * s, 3 * s);
+    if (berretto) {
+      // berretto da corriere blu con la visiera (premio "Top DSP" del mini gioco)
+      g.fillStyle = "#123e73"; g.beginPath(); g.arc(x, y + 2 * s, 12 * s, Math.PI, 0); g.fill();
+      g.fillRect(x, y, 19 * s, 3.5 * s);
+      g.fillStyle = "#ffd34d"; g.fillRect(x - 4 * s, y - 6 * s, 8 * s, 3 * s);
+    } else {
+      g.fillStyle = "#1f2937"; g.fillRect(x - 13 * s, y, 26 * s, 3.5 * s); g.fillRect(x - 8.5 * s, y - 15 * s, 17 * s, 15 * s);
+      g.fillStyle = "#c0392b"; g.fillRect(x - 8.5 * s, y - 4.5 * s, 17 * s, 3 * s);
+    }
     if (rot) g.restore();
   }
   /** Fumetto in HTML sopra tutto: sul telefono il pupazzo sta sotto il riquadro e un fumetto nel canvas finirebbe dietro. */
@@ -888,6 +912,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   window.addEventListener("keydown", tasto, { passive: true });
   window.addEventListener("focusin", tasto);
   seppellisciSubito();
+  if (pz.vivo) o.quandoVivo?.();
   raf = requestAnimationFrame(passo);
 
   function ferma() {

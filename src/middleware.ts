@@ -14,6 +14,8 @@ const PUBLIC_PATHS = [
   "/robots.txt", // deve leggersi senza login: è lì che c'è scritto "non entrare"
   // scarico notturno della telematica: lo chiama Vercel senza sessione (vedi la route: fa solo uno scarico che manca)
   "/api/telematica/cron",
+  // classifica del mini gioco di Natale sulla pagina di accesso: solo sigle di 3 lettere e punti (vedi la route)
+  "/api/arcade",
 ];
 
 /** prosegue passando il percorso richiesto: serve a requireUser per bloccare le pagine nascoste a quell'utente */
