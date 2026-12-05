@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entraInClassifica, punteggioCredibile, siglaPulita, siglaValida, voto } from "@/domain/arcade";
+import { bonusLivello, entraInClassifica, nomeLivello, punteggioCredibile, quotaLivello, siglaPulita, siglaValida, voto } from "@/domain/arcade";
 
 describe("classifica arcade", () => {
   it("sigla di 3 lettere come nei cabinati", () => {
@@ -16,15 +16,20 @@ describe("classifica arcade", () => {
     expect(entraInClassifica(top, 551)).toBe(true);
     expect(entraInClassifica([], 0)).toBe(false);
   });
-  it("voti", () => {
-    expect([voto(0), voto(500), voto(1500), voto(3000)]).toEqual(["Rookie", "Corriere", "Veterano", "Top DSP"]);
+  it("livelli: quota, nomi, bonus, voto", () => {
+    expect([quotaLivello(1), quotaLivello(3)]).toEqual([5, 7]);
+    expect(nomeLivello(1)).toBe("VIA EMILIA");
+    expect(nomeLivello(6)).toBe("VIA EMILIA · GIRO 2");
+    expect(bonusLivello(2, 0, 3)).toBe(2560);
+    expect([voto(1), voto(2), voto(4), voto(6)]).toEqual(["Rookie", "Corriere", "Veterano", "Top DSP"]);
   });
   it("il server scarta punteggi non credibili", () => {
-    const ok = { punti: 1200, pacchi: 30, consegne: 8, multe: 2, trascorsiMs: 95_000 };
+    const ok = { punti: 3200, pacchi: 30, consegne: 8, multe: 2, livello: 2, trascorsiMs: 95_000 };
     expect(punteggioCredibile(ok)).toBeNull();
-    expect(punteggioCredibile({ ...ok, trascorsiMs: 20_000 })).toBe("partita troppo breve");
-    expect(punteggioCredibile({ ...ok, punti: 99_999 })).toBe("punteggio fuori scala");
-    expect(punteggioCredibile({ ...ok, punti: 9000, pacchi: 0, consegne: 0 })).toBe("punteggio incoerente");
+    expect(punteggioCredibile({ ...ok, trascorsiMs: 4_000 })).toBe("partita troppo breve");
+    expect(punteggioCredibile({ ...ok, punti: 999_999 })).toBe("punteggio fuori scala");
+    expect(punteggioCredibile({ ...ok, livello: 4 })).toBe("livello non raggiunto");
+    expect(punteggioCredibile({ ...ok, punti: 90_000 })).toBe("punteggio incoerente");
     expect(punteggioCredibile({ ...ok, consegne: 40 })).toBe("numeri incoerenti");
   });
 });
