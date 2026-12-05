@@ -25,6 +25,10 @@ Registro dei documenti da caricare sul portale esterno Compliance Tool (SD Worx,
 
 Alcuni lavoratori (dispatcher e impiegati Amazon, coordinatori e autisti GLS) hanno lo **straordinario a forfait**: una cifra fissa al mese che copre gli straordinari, fatti o non fatti. In busta **non devono avere straordinari pagati**, né in Amazon né in GLS; le ore possono comparire nel LUL, ma non devono diventare soldi. Chi ha il forfait e di quanto è scritto nel file HR "DASH" (foglio SIC ATTIVI, colonna "STRAO A FORFAIT"): il file lo dà il titolare e resta fuori dal repo. A ogni caricamento delle buste: incrocia quell'elenco con le voci di straordinario pagate e segnala al titolare chi ne ha.
 
+## Ogni mese: case dei lavoratori per la telematica
+
+Per le station in AppConfig `telematica.case.station` (oggi DER2 e GLS), dalle buste del mese aggiorna `CasaLavoratore`. Salva solo **via e comune**: usa `luogoDaIndirizzo` di `src/domain/telematicaCase.ts`, senza civico né CAP. La chiave è `SIC:<codice busta>` o `STD:<matricola>`, la fonte è `BUSTA`. Chi non c'è più va segnato `cessatoIl`. Poi, in `/telematica/furgoni-casa`, il titolare può premere "Ricalcola". Gli indirizzi della "Query STD-SL" dell'agenzia sono quelli del posto di lavoro, non di casa: non usarli.
+
 ## Da ricordare alle prossime buste
 
 - **Buste di dicembre 2026 (SIC DER1):** nella busta di novembre un lavoratore di DER1 ha il saldo ROL a circa −63 ore (è l'unico saldo ROL così negativo della station). Il titolare ha chiesto a payroll di rettificare scambiando ROL e ferie, per avere un saldo meno negativo. Quando arriva la busta di dicembre controlla quella persona: saldo ROL e ferie prima e dopo, e dillo al titolare. Il nome è nella conversazione e nel database, non qui.

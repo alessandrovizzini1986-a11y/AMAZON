@@ -2,6 +2,7 @@
  * Telematica: dalla risposta "percorso del giorno" dei portali alla riga del giorno (km, orari, tempi, soste, rifornimenti)
  * e dalle righe dei giorni al riepilogo del mese per targa. Solo calcoli, niente rete né database.
  */
+import { chiaveLuogo } from "./telematicaCase";
 /** una guida (G) o una sosta (S) della giornata. Per occupare poco spazio: orari "HH:MM" italiani e indirizzo tagliato a 60 caratteri */
 export type Tappa = { t: "G" | "S"; da: string; a: string; km: number; dove: string | null };
 export const GIORNI_TAPPE = 120; // dopo questi giorni le tappe si cancellano, restano i numeri del giorno
@@ -230,11 +231,14 @@ export function avvisiMezzo(x: { km: number; velMax: number | null; fermoMotoreA
   const a: Avviso[] = [];
   if (x.km < 1 || !g.partenza) return a;
   const conBasi = basiStation.length > 0;
-  const diChi = (l: string) => (case_[l] ? ` (${case_[l]})` : "");
-  if (g.finisceA && g.finisceA in case_) a.push({ codice: "CASA_DRIVER", testo: `La sera è a casa di un driver${diChi(g.finisceA)}: ${g.finisceA}` });
-  else if (g.finisceA && officine.includes(g.finisceA)) a.push({ codice: "OFFICINA", testo: `La sera è in officina (${g.finisceA})`, info: true });
+  // case e officine si riconoscono anche scritte in modo diverso (abbreviazioni, civico, maiuscole): chiave "via|comune"
+  const casa = (l: string | null) => (l === null ? undefined : case_[l] ?? case_[chiaveLuogo(l) ?? "\u0000"]);
+  const officina = (l: string | null) => !!l && (officine.includes(l) || officine.includes(chiaveLuogo(l) ?? "\u0000"));
+  const diChi = (l: string) => (casa(l) ? ` (${casa(l)})` : "");
+  if (g.finisceA && casa(g.finisceA) !== undefined) a.push({ codice: "CASA_DRIVER", testo: `La sera è a casa di un driver${diChi(g.finisceA)}: ${g.finisceA}` });
+  else if (g.finisceA && officina(g.finisceA)) a.push({ codice: "OFFICINA", testo: `La sera è in officina (${g.finisceA})`, info: true });
   else if (conBasi && g.finisceA && !basiStation.includes(g.finisceA)) a.push({ codice: "FUORI_BASE_SERA", testo: `La sera non è alla base: è fermo in ${g.finisceA}` });
-  if (conBasi && g.parteDa && !basiStation.includes(g.parteDa) && !officine.includes(g.parteDa)) a.push({ codice: "FUORI_BASE_MATTINA", testo: g.parteDa in case_ ? `Parte da casa di un driver${diChi(g.parteDa)}: ${g.parteDa}` : `Non parte dalla base: parte da ${g.parteDa}` });
+  if (conBasi && g.parteDa && !basiStation.includes(g.parteDa) && !officina(g.parteDa)) a.push({ codice: "FUORI_BASE_MATTINA", testo: casa(g.parteDa) !== undefined ? `Parte da casa di un driver${diChi(g.parteDa)}: ${g.parteDa}` : `Non parte dalla base: parte da ${g.parteDa}` });
   if (g.riparte) a.push({ codice: "RIPARTE", testo: `Dopo il rientro alla base riparte alle ${g.riparte.ora} e fa altri ${g.riparte.km.toLocaleString("it-IT")} km` });
   if ((x.velMax ?? 0) > VEL_MAX_AVVISO) a.push({ codice: "VELOCITA", testo: `Velocità massima ${x.velMax} km/h` });
   if (medianaKm >= 30 && x.km > medianaKm * 1.8 && x.km - medianaKm >= 60) a.push({ codice: "KM_ALTI", testo: `${Math.round(x.km)} km: quasi il doppio dei ${Math.round(medianaKm)} km tipici della giornata` });

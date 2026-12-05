@@ -2,6 +2,24 @@
 import { db } from "@/lib/db";
 import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Avviso, type Rifornimento, type Tappa } from "@/domain/telematica";
 import { targaPulita } from "./posizioni";
+import { chiaveLuogo } from "@/domain/telematicaCase";
+
+/**
+ * Case dei lavoratori della station (segnate a mano nei luoghi + quelle dalle buste, chi è ancora in forza) e officine
+ * (a mano + centri autorizzati del file Ayvens), con le chiavi "via|comune" per riconoscerle scritte in modo diverso.
+ */
+export async function caseEOfficine(station: string, luoghi: { luogo: string; tipo: string; nota: string | null }[]) {
+  const [case2, centri] = await Promise.all([
+    db.casaLavoratore.findMany({ where: { station, cessatoIl: null }, select: { luogo: true, nome: true } }),
+    db.serviceCenter.findMany({ select: { indirizzo: true, localita: true } }),
+  ]);
+  const case_: Record<string, string> = {};
+  const metti = (l: string, chi: string) => { for (const k of [l, chiaveLuogo(l)]) if (k) case_[k] = case_[k] && chi && !case_[k].includes(chi) ? `${case_[k]}, ${chi}` : case_[k] || chi; };
+  for (const l of luoghi.filter((x) => x.tipo === "CASA")) metti(l.luogo, l.nota ?? "");
+  for (const c of case2) metti(c.luogo, c.nome);
+  const officine = [...luoghi.filter((l) => l.tipo === "OFFICINA").flatMap((l) => [l.luogo, chiaveLuogo(l.luogo)]), ...centri.map((c) => chiaveLuogo(c.indirizzo, c.localita))].filter((x): x is string => !!x);
+  return { case_, officine };
+}
 
 export type RigaGiornata = {
   targa: string; fonte: string; km: number; partenza: string | null; rientro: string | null; fuoriMin: number; guidaMin: number; soste: number; sosteMin: number;
@@ -37,8 +55,7 @@ export async function datiGiornata(station: string, giorno: string): Promise<Gio
   const previste = ultimoForecast ? await db.forecastRoute.aggregate({ where: { station, data: new Date(`${giorno}T00:00:00Z`), fileId: ultimoForecast.fileId }, _sum: { routes: true } }) : null;
   const partenze = delMese.map((r) => { const t = tappeDelGiorno(r.tappe as Tappa[] | null); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
   // base = dove partono i furgoni nel mese + i parcheggi segnati a mano; le officine sono a parte
-  const officine = luoghi.filter((l) => l.tipo === "OFFICINA").map((l) => l.luogo);
-  const case_ = Object.fromEntries(luoghi.filter((l) => l.tipo === "CASA").map((l) => [l.luogo, l.nota ?? ""]));
+  const { case_, officine } = await caseEOfficine(station, luoghi);
   const basiStation = [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
   const medianaKm = mediana(delGiorno.filter((r) => r.km >= 1).map((r) => r.km));
   const righe: RigaGiornata[] = delGiorno.map((r) => {

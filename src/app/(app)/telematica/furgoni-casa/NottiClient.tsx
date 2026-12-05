@@ -1,0 +1,89 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { avvisa } from "@/lib/avvisi";
+import { ricalcolaNotti, segnaNotte } from "./actions";
+
+export type Notte = { id: string; giorno: string; station: string; targa: string; luogo: string; persona: string; autista: string | null; dalle: string | null; alle: string | null; stato: string; nota: string | null };
+export type Persona = { persona: string; station: string; notti: number; giustificate: number; n30: number; n90: number; recidivo: boolean; ultima: string; targhe: string; date: string[] };
+
+const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const STATO: Record<string, string> = { DA_VERIFICARE: "Da verificare", GIUSTIFICATO: "Giustificata", CONFERMATO: "Confermata" };
+const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap", thn = th + " text-right";
+const td = "px-2 py-1.5 border-b border-slate-100 align-top", tdn = td + " text-right tabular-nums";
+
+export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { persone: Persona[]; notti: Notte[]; giorno: string | null; primoGiorno: string | null; oggi: string }) {
+  const router = useRouter();
+  const [filtro, setFiltro] = useState<string>(giorno ? `g:${giorno}` : "TUTTE");
+  const [lavoro, setLavoro] = useState("");
+  const lista = notti.filter((n) => filtro === "TUTTE" || (filtro.startsWith("g:") ? n.giorno === filtro.slice(2) : filtro.startsWith("p:") ? n.persona === filtro.slice(2) : n.stato === filtro));
+  const segna = async (n: Notte, stato: "GIUSTIFICATO" | "CONFERMATO" | "DA_VERIFICARE") => {
+    const nota = stato === "DA_VERIFICARE" ? "" : window.prompt(stato === "GIUSTIFICATO" ? "Perché è giustificata? (es. autorizzato a portarlo a casa)" : "Nota (facoltativa)", n.nota ?? "");
+    if (nota === null) return;
+    await segnaNotte({ id: n.id, stato, nota }); router.refresh();
+  };
+  const ricalcola = async () => {
+    if (!primoGiorno) return;
+    const giorni: string[] = [];
+    for (let t = Date.parse(primoGiorno + "T12:00:00Z"); t < Date.parse(oggi + "T12:00:00Z"); t += 864e5) giorni.push(new Date(t).toISOString().slice(0, 10));
+    let n = 0;
+    try {
+      for (let i = 0; i < giorni.length; i += 5) { setLavoro(`Ricalcolo ${it(giorni[i])}… (${i}/${giorni.length} giorni)`); n += await ricalcolaNotti(giorni.slice(i, i + 5)); }
+      avvisa(`Ricalcolo finito: ${n} notti trovate`, { tipo: "ok" }); router.refresh();
+    } catch (e) { avvisa(e instanceof Error ? e.message : String(e), { tipo: "errore" }); } finally { setLavoro(""); }
+  };
+  const excel = async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const { scarica } = await import("@/lib/presenze/excelUtil");
+    const wb = new ExcelJS.Workbook();
+    const intest = (ws: import("exceljs").Worksheet, col: { h: string; w: number }[]) => { ws.columns = col.map((c) => ({ header: c.h, width: c.w })); ws.getRow(1).font = { bold: true }; ws.views = [{ state: "frozen", ySplit: 1 }]; ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: col.length } }; };
+    const wp = wb.addWorksheet("Per persona");
+    intest(wp, [{ h: "Persona", w: 28 }, { h: "Station", w: 10 }, { h: "Notti", w: 8 }, { h: "Ultimi 30 gg", w: 12 }, { h: "Ultimi 90 gg", w: 12 }, { h: "Recidivo", w: 10 }, { h: "Ultima", w: 12 }, { h: "Giustificate", w: 12 }, { h: "Targhe", w: 24 }, { h: "Date", w: 60 }]);
+    for (const p of persone) wp.addRow([p.persona, p.station, p.notti, p.n30, p.n90, p.recidivo ? "SI" : "", it(p.ultima), p.giustificate, p.targhe, p.date.map(it).join(", ")]);
+    const wn = wb.addWorksheet("Notti");
+    intest(wn, [{ h: "Giorno", w: 12 }, { h: "Station", w: 10 }, { h: "Targa", w: 10 }, { h: "Dove", w: 36 }, { h: "Casa di", w: 28 }, { h: "Guidava", w: 24 }, { h: "Dalle", w: 8 }, { h: "Alle", w: 8 }, { h: "Stato", w: 14 }, { h: "Nota", w: 40 }]);
+    for (const n of notti) wn.addRow([it(n.giorno), n.station, n.targa, n.luogo, n.persona, n.autista ?? "", n.dalle ?? "", n.alle ?? "", STATO[n.stato] ?? n.stato, n.nota ?? ""]);
+    await scarica(wb, `Furgoni_a_casa_${oggi}.xlsx`);
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn-secondary" onClick={excel} disabled={!notti.length}>Scarica Excel</button>
+        <button type="button" className="btn-secondary" onClick={ricalcola} disabled={!!lavoro || !primoGiorno}>Ricalcola dai dati della telematica{primoGiorno ? ` (dal ${it(primoGiorno)})` : ""}</button>
+        {lavoro && <span className="text-sm text-ink-muted">{lavoro}</span>}
+      </div>
+      <section className="card flex flex-col gap-2 p-4">
+        <h2 className="text-base font-semibold">Per persona: chi, quante volte, quando</h2>
+        {!persone.length ? <p className="text-sm text-ink-muted">Nessuna notte a casa trovata. Se le case dei lavoratori non sono ancora caricate, il controllo vede solo quelle segnate a mano nei luoghi della telematica.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-sm">
+            <thead><tr><th className={th}>Persona (casa)</th><th className={th}>Station</th><th className={thn}>Notti</th><th className={thn}>30 gg</th><th className={thn}>90 gg</th><th className={th}>Ultima</th><th className={th}>Targhe</th><th className={th}>Date</th></tr></thead>
+            <tbody>{persone.map((p) => (
+              <tr key={p.persona} className={p.recidivo ? "bg-danger-soft" : ""}><td className={td + " font-medium"}><button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setFiltro(`p:${p.persona}`)}>{p.persona}</button>{p.recidivo && <span className="ml-1 text-xs font-semibold text-danger">recidivo</span>}</td>
+                <td className={td}>{p.station}</td><td className={tdn}>{p.notti}{p.giustificate ? <span className="text-xs text-ink-muted"> (+{p.giustificate} giust.)</span> : null}</td><td className={tdn}>{p.n30}</td><td className={tdn}>{p.n90}</td><td className={td}>{it(p.ultima)}</td><td className={td}>{p.targhe}</td><td className={td + " text-xs"}>{p.date.slice(-8).map(it).join(", ")}</td></tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </section>
+      <section className="card flex flex-col gap-2 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold">Le notti</h2>
+          <select className="input w-auto" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtro">
+            <option value="TUTTE">Tutte</option><option value="DA_VERIFICARE">Da verificare</option><option value="CONFERMATO">Confermate</option><option value="GIUSTIFICATO">Giustificate</option>
+            {filtro.startsWith("g:") && <option value={filtro}>Del {it(filtro.slice(2))}</option>}
+            {filtro.startsWith("p:") && <option value={filtro}>Di {filtro.slice(2)}</option>}
+          </select>
+          <span className="text-sm text-ink-muted">{lista.length} notti</span>
+        </div>
+        <div className="max-h-[560px] overflow-auto"><table className="w-full text-sm">
+          <thead className="sticky top-0 bg-white"><tr><th className={th}>Giorno</th><th className={th}>Targa</th><th className={th}>Dove</th><th className={th}>Casa di</th><th className={th}>Guidava</th><th className={th}>Dalle–alle</th><th className={th}>Stato</th><th className={th} /></tr></thead>
+          <tbody>{lista.map((n) => (
+            <tr key={n.id}><td className={td}>{it(n.giorno)}<div className="text-xs text-ink-muted">{n.station}</div></td><td className={td + " font-mono"}>{n.targa}</td><td className={td}>{n.luogo}</td><td className={td}>{n.persona}</td><td className={td}>{n.autista ?? "—"}</td><td className={td}>{n.dalle ?? "?"}–{n.alle ?? "?"}</td>
+              <td className={td}>{STATO[n.stato] ?? n.stato}{n.nota && <div className="text-xs text-ink-muted">{n.nota}</div>}</td>
+              <td className={td + " whitespace-nowrap"}>{n.stato !== "GIUSTIFICATO" && <button type="button" className="btn-secondary h-8 px-2 text-xs" onClick={() => segna(n, "GIUSTIFICATO")}>Giustifica</button>} {n.stato !== "CONFERMATO" && <button type="button" className="btn-secondary h-8 px-2 text-xs" onClick={() => segna(n, "CONFERMATO")}>Conferma</button>} {n.stato !== "DA_VERIFICARE" && <button type="button" className="h-8 px-2 text-xs underline" onClick={() => segna(n, "DA_VERIFICARE")}>Riapri</button>}</td></tr>
+          ))}</tbody>
+        </table></div>
+      </section>
+    </div>
+  );
+}

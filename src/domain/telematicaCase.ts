@@ -1,0 +1,55 @@
+/**
+ * Furgoni la notte a casa di un lavoratore: confronto degli indirizzi e recidive.
+ * Il confronto è sul testo "via, comune" (niente geocodifica esterna: gli indirizzi non escono dal sito).
+ */
+
+const ABBREVIAZIONI: [RegExp, string][] = [
+  [/^v\.?\s*le\b\.?/, "viale"], [/^vle\b\.?/, "viale"], [/^v\.?\s*lo\b\.?/, "vicolo"], [/^p\.?\s*zz?a\b\.?/, "piazza"], [/^p\.?\s*le\b\.?/, "piazzale"], [/^c\.?\s*so\b\.?/, "corso"],
+  [/^str\b\.?/, "strada"], [/^loc\b\.?/, "localita"], [/^fraz\b\.?/, "frazione"], [/^v\b\.?/, "via"],
+];
+const senzaAccenti = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/** Via normalizzata: minuscole, senza accenti e punteggiatura, abbreviazioni sciolte, senza numero civico. */
+export function viaNormale(via: string): string {
+  let s = senzaAccenti(via.toLowerCase()).replace(/[’'`]/g, " ").trim();
+  for (const [re, pieno] of ABBREVIAZIONI) if (re.test(s)) { s = s.replace(re, pieno + " "); break; }
+  s = s.replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  // via il civico in fondo: "12", "12a", "12/b", "snc", "sn", "km 3"
+  s = s.replace(/\s+(n|nr|num)?\s*\d+\s*[a-z]?(\s*\d+)?$/, "").replace(/\s+(snc|sn)$/, "").trim();
+  return s;
+}
+export const comuneNormale = (c: string) => senzaAccenti(c.toLowerCase()).replace(/\(.*?\)/g, " ").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+
+/** Chiave di confronto di un luogo "via, comune" (come lo scrive la telematica) o di via e comune separati. */
+export function chiaveLuogo(luogo: string | null | undefined, comune?: string): string | null {
+  if (!luogo) return null;
+  const [via, com] = comune !== undefined ? [luogo, comune] : [luogo.split(",")[0] ?? "", luogo.split(",").slice(1).join(",")];
+  const v = viaNormale(via), c = comuneNormale(com);
+  return v && c ? `${v}|${c}` : null;
+}
+
+/**
+ * Indirizzo di una busta ("VIA ROMA 12", "RIMINI", oppure tutto insieme "VIA ROMA 12 47921 RIMINI RN") ridotto a
+ * "Via Roma, Rimini": niente civico, CAP o provincia.
+ */
+export function luogoDaIndirizzo(indirizzo: string, comune?: string | null): string | null {
+  let via = indirizzo.trim(), com = (comune ?? "").trim();
+  const cap = /^(.*?)\s+\d{5}\s+(.+?)(\s+\(?[A-Z]{2}\)?)?$/i.exec(via);
+  if (cap) { via = cap[1]; if (!com) com = cap[2]; }
+  com = com.replace(/\s+\(?[A-Z]{2}\)?$/, "");
+  const v = viaNormale(via), c = comuneNormale(com);
+  if (!v || !c) return null;
+  const titolo = (s: string) => s.replace(/\b[a-z]/g, (x) => x.toUpperCase());
+  return `${titolo(v)}, ${titolo(c)}`;
+}
+
+export type EventoNotte = { giorno: string; persona: string; stato: string };
+export const SOGLIE_RECIDIVA = { n30: 2, n90: 3 };
+/** Notti contate (giustificate escluse) negli ultimi 30 e 90 giorni fino a `giorno` compreso, e se è recidivo. */
+export function recidiva(eventi: EventoNotte[], persona: string, giorno: string, soglie = SOGLIE_RECIDIVA) {
+  const t = Date.parse(giorno + "T12:00:00Z");
+  const suoi = eventi.filter((e) => e.persona === persona && e.stato !== "GIUSTIFICATO" && e.giorno <= giorno).map((e) => e.giorno).sort();
+  const entro = (gg: number) => suoi.filter((d) => t - Date.parse(d + "T12:00:00Z") < gg * 864e5);
+  const n30 = entro(30).length, n90 = entro(90).length;
+  return { n30, n90, totale: suoi.length, recidivo: n30 >= soglie.n30 || n90 >= soglie.n90, ultime: suoi.slice(-4) };
+}
