@@ -1,0 +1,46 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { fineAnno, finestraRolExf, rolExfDaGodere, ultimiRatei, type Gruppo, type RateiCompleti, type RolExfDaGodere } from "@/domain/personale/buste";
+import { stimeSaldi } from "./confronto";
+import { valoriAssenze } from "./ratei";
+
+export type RolExfInScadenza = {
+  anno: number; scadenza: string; mesiRestanti: number;
+  persone: (RolExfDaGodere & { valore: number | null })[];
+  totali: { persone: number; rol: number; exfest: number; valore: number };
+};
+
+/** Dal 1° dicembre al 31 marzo: chi deve ancora godere ROL ed ex festività dell'anno, con il valore in euro (null fuori finestra). */
+export async function rolExfInScadenza(oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })): Promise<RolExfInScadenza | null> {
+  const fin = finestraRolExf(oggi);
+  if (!fin) return null;
+  const tutti = (await db.personaleRateiPersona.findMany({ where: { gruppo: "SIC" } })).map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];
+  const ultime = ultimiRatei(tutti);
+  const [stime, valori] = await Promise.all([stimeSaldi(ultime), valoriAssenze(ultime)]);
+  const lista = rolExfDaGodere(ultime as RateiCompleti[], fineAnno(tutti, ultime, stime), fin.anno).map((p) => {
+    const v = valori[`${p.station}|${p.gruppo}|${p.codice}`];
+    return { ...p, valore: v ? Math.round(p.rol * v.rolH + p.exfest * v.exfH) : null };
+  });
+  const S = (f: (p: (typeof lista)[number]) => number) => Math.round(lista.reduce((a, p) => a + f(p), 0) * 10) / 10;
+  return { ...fin, persone: lista, totali: { persone: lista.length, rol: S((p) => p.rol), exfest: S((p) => p.exfest), valore: Math.round(S((p) => p.valore ?? 0)) } };
+}
+
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+/**
+ * Promemoria di inizio mese (da dicembre a marzo) ai super admin: quanti ROL ed ex festività restano da far godere.
+ * Una volta per mese; parte dal primo giro notturno del mese.
+ */
+export async function inviaAvvisoRolExf(ora = new Date()): Promise<number> {
+  const oggi = ora.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  const r = await rolExfInScadenza(oggi);
+  if (!r?.totali.persone) return 0;
+  const titolo = `ROL ed ex festività da far godere: promemoria di ${MESI[Number(oggi.slice(5, 7)) - 1]}`;
+  const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
+  const gia = new Set((await db.notificaUtente.findMany({ where: { titolo, creataIl: { gte: new Date(ora.getTime() - 40 * 864e5) } }, select: { userId: true } })).map((n) => n.userId));
+  const nuovi = capi.filter((c) => !gia.has(c.id));
+  if (!nuovi.length) return 0;
+  const perStation = [...new Set(r.persone.map((p) => p.station))].sort().map((s) => { const xs = r.persone.filter((p) => p.station === s); return `${s} ${xs.length} (${Math.round(xs.reduce((a, p) => a + p.rol + p.exfest, 0))} h)`; }).join(", ");
+  const testo = `${r.totali.persone} persone hanno ancora ${r.totali.rol.toLocaleString("it-IT")} h di ROL e ${r.totali.exfest.toLocaleString("it-IT")} h di ex festività del ${r.anno}${r.totali.valore ? `, valore ${r.totali.valore.toLocaleString("it-IT")} €` : ""}. Vanno fatti godere entro il 31/03, altrimenti si pagano nella busta di aprile. Per station: ${perStation}. Il dettaglio persona per persona è in Buste paga.`;
+  await db.notificaUtente.createMany({ data: nuovi.map((c) => ({ userId: c.id, titolo, testo, href: "/personale-buste#rol-exf", etichetta: "Vedi chi", creataDa: "Promemoria di inizio mese" })) });
+  return nuovi.length;
+}

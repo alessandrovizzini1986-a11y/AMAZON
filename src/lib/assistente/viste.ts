@@ -7,6 +7,7 @@ import { situazioneConWind } from "@/domain/telefoni/censimento";
 import { fineAnno, ultimiRatei, type Gruppo, type RateiCompleti } from "@/domain/personale/buste";
 import { stimeSaldi } from "@/lib/personale/confronto";
 import { valoriAssenze } from "@/lib/personale/ratei";
+import { rolExfInScadenza } from "@/lib/personale/rolExf";
 
 /** Situazione come nella pagina Telefoni e SIM: quella corretta a mano vince su quella calcolata dai file. */
 async function manuali(tipo: "TEL" | "SIM") {
@@ -82,6 +83,18 @@ export const VISTE: Vista[] = [
       });
     },
     somma: ["ferie_al_31_12", "rol_al_31_12_h", "exfest_al_31_12_h", "valore_al_31_12_eur"], per: "station",
+  },
+  {
+    id: "rol_exf_da_godere", titolo: "ROL ed ex festività da far godere entro il 31 marzo", pagina: "/personale-buste",
+    descr: "Da dicembre a marzo: chi (SIC) ha ancora ROL o ex festività dell'anno da godere entro il 31/03; quelli rimasti si pagano nella busta di aprile (paga del 27 aprile, LUL di marzo). Fino alla busta di dicembre è il residuo previsto al 31/12, da gennaio il saldo in busta meno il maturato del nuovo anno. Ore, valore in euro (SIC Amazon) e ore da programmare al mese fino a marzo. Fuori da dicembre–marzo è vuota. Filtri: station, cerca (nome).",
+    righe: async (f) => {
+      const r = await rolExfInScadenza();
+      if (!r) return [];
+      const mesi = Math.max(1, r.mesiRestanti);
+      return r.persone.filter((p) => (!f.station || p.station === f.station) && (!f.cerca || p.nome.toLowerCase().includes(f.cerca.toLowerCase())))
+        .map((p) => ({ station: p.station, persona: p.nome, qualifica: p.qualifica, rol_h: p.rol, exfest_h: p.exfest, totale_h: Math.round((p.rol + p.exfest) * 100) / 100, al_mese_fino_a_marzo_h: Math.round(((p.rol + p.exfest) / mesi) * 100) / 100, valore_eur: p.valore, scadenza: r.scadenza, da: p.fonte }));
+    },
+    somma: ["rol_h", "exfest_h", "totale_h", "valore_eur"], per: "station",
   },
   {
     id: "assenze_persone", titolo: "Giorni lavorati, malattia, infortunio e altre assenze per persona", pagina: "/personale-assenze",

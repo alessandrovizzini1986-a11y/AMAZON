@@ -215,3 +215,38 @@ export function fineAnno(tutti: RateiCompleti[], ultime: RateiPersona[], stime: 
   }
   return out;
 }
+
+// ── ROL ed ex festività da far godere entro il 31 marzo (poi si pagano nella busta di aprile, LUL di marzo) ──
+/** Finestra del controllo: dal 1° dicembre dell'anno Y al 31 marzo di Y+1; fuori finestra null. `oggi` = AAAA-MM-GG. */
+export function finestraRolExf(oggi: string): { anno: number; scadenza: string; mesiRestanti: number } | null {
+  const a = Number(oggi.slice(0, 4)), m = Number(oggi.slice(5, 7));
+  if (m === 12) return { anno: a, scadenza: `${a + 1}-03-31`, mesiRestanti: 4 };
+  if (m <= 3) return { anno: a - 1, scadenza: `${a}-03-31`, mesiRestanti: 4 - m };
+  return null;
+}
+
+export type RolExfDaGodere = { station: string; gruppo: Gruppo; codice: string; nome: string; qualifica: string; rol: number; exfest: number; fonte: string };
+/**
+ * Chi ha ancora ROL o ex festività dell'anno `anno` da far godere (solo dipendenti: gli STD li paga l'agenzia ogni mese).
+ * Ultima busta dell'anno: residuo previsto al 31/12 (proiezione). Busta dell'anno dopo: il goduto in busta è cumulato da
+ * gennaio e si scala prima dal residuo vecchio, quindi resta saldo − maturato dell'anno nuovo.
+ */
+export function rolExfDaGodere(ultime: RateiCompleti[], fa: Record<string, FineAnno>, anno: number): RolExfDaGodere[] {
+  const out: RolExfDaGodere[] = [];
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  for (const u of ultime) {
+    if (u.gruppo !== "SIC") continue;
+    const k = `${u.station}|${u.gruppo}|${u.codice}`;
+    let rol = 0, exfest = 0, fonte = "";
+    if (u.mese.startsWith(`${anno + 1}-`)) {
+      rol = Math.max(0, (u.rolSaldo ?? 0) - (u.rolMatur ?? 0)); exfest = Math.max(0, (u.exfestSaldo ?? 0) - (u.exfestMatur ?? 0));
+      fonte = `busta ${u.mese}`;
+    } else if (u.mese.startsWith(`${anno}-`)) {
+      const f = fa[k];
+      rol = Math.max(0, f?.rol.fineAnno ?? f?.rol.oggi ?? u.rolSaldo ?? 0); exfest = Math.max(0, f?.exfest.fineAnno ?? f?.exfest.oggi ?? u.exfestSaldo ?? 0);
+      fonte = u.mese.endsWith("-12") ? `busta ${u.mese}` : `previsto al 31/12 (busta ${u.mese})`;
+    } else continue;
+    if (rol + exfest > 0.05) out.push({ station: u.station, gruppo: u.gruppo, codice: u.codice, nome: u.nome, qualifica: u.qualifica, rol: r2(rol), exfest: r2(exfest), fonte });
+  }
+  return out.sort((a, b) => b.rol + b.exfest - (a.rol + a.exfest));
+}
