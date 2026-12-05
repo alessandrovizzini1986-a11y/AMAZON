@@ -108,3 +108,20 @@ describe("scala pieghevole e cappello magico", async () => {
     expect(voloMagico(0.5, da, a).y).toBeLessThan(380);
   });
 });
+
+import { daFermare, daSaltare, MS_CALMO } from "@/app/login/neve/gioco";
+
+describe("ritmo della neve", () => {
+  it("al massimo 30 fotogrammi al secondo se nevica e basta, 60 se succede qualcosa (anche su schermi a 120/144 Hz)", () => {
+    // schermo a 120 Hz: un giro ogni 8,3 ms
+    const fatti = (vivace: boolean) => { let ultimo = 0, n = 0; for (let t = 8.33; t <= 1000; t += 8.33) if (!daSaltare(t, ultimo, vivace)) { ultimo = t; n++; } return n; };
+    expect(fatti(false)).toBeGreaterThanOrEqual(28); expect(fatti(false)).toBeLessThanOrEqual(31);
+    expect(fatti(true)).toBeGreaterThanOrEqual(58); expect(fatti(true)).toBeLessThanOrEqual(61);
+    expect(daSaltare(MS_CALMO, 0, false)).toBe(false);
+  });
+  it("si ferma dopo un minuto senza nessuno, ma non mentre succede qualcosa", () => {
+    expect(daFermare(61_000, 0, false)).toBe(true);
+    expect(daFermare(59_000, 0, false)).toBe(false);
+    expect(daFermare(61_000, 0, true)).toBe(false);
+  });
+});

@@ -11,7 +11,6 @@ export default function LoginPage() {
 
   return (
     <main className="auth-backdrop flex min-h-screen items-center justify-center p-4">
-      <Neve />
       <Addobbi soloLogo />
       <div className="w-full max-w-sm">
         {/* data-neve: la neve di dicembre si posa qui (./neve/motore.ts) */}
@@ -63,6 +62,8 @@ export default function LoginPage() {
           FleetDSP · 8 stazioni, una sola fonte di verità
         </p>
       </div>
+      {/* dopo il modulo: nel tab si arriva prima a email, password e Accedi, poi al pulsante della neve */}
+      <Neve />
     </main>
   );
 }

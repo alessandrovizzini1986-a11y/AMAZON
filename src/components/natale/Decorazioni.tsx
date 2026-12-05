@@ -9,6 +9,8 @@ import { CHIAVE_BEFANA, type Periodo } from "./periodo";
  * Addobbi di Natale (scaricati solo in stagione, vedi ./Addobbi.tsx): lucine sotto la barra in alto, albero nella barra
  * accanto alla ricerca, cappello sul logo, e il 7 gennaio la Befana che si porta via l'albero nel sacco.
  * Solo SVG e CSS, niente immagini né librerie. Con "riduci animazioni" le luci restano accese ferme e la Befana non vola.
+ * Luci, palline e stella brillano per meno di 5 secondi e poi restano accese (WCAG 2.2.2: niente lampeggi senza fine,
+ * e nessun lavoro per il browser per il resto della giornata); si anima solo l'opacità, l'alone è fisso.
  */
 /** soloLogo: nella pagina di accesso solo il cappello sul logo (la neve c'è già). */
 export function Decorazioni({ periodo, anno, soloLogo = false }: { periodo: Periodo; anno: number; soloLogo?: boolean }) {
@@ -148,20 +150,20 @@ function Befana({ conAlbero }: { conAlbero: boolean }) {
 const STILE = `
 .natale-ghirlanda{position:absolute;left:0;right:0;bottom:-11px;height:14px;pointer-events:none;z-index:1}
 .natale-ghirlanda::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;border-bottom:1.5px solid rgba(40,60,40,.55);border-radius:0 0 50% 50%/0 0 100% 100%}
-.natale-ghirlanda .lc{position:absolute;top:5px;width:6px;height:9px;margin-left:-3px;border-radius:50% 50% 45% 45%;animation:lucina 1.9s ease-in-out infinite alternate}
+.natale-ghirlanda .lc{position:absolute;top:5px;width:6px;height:9px;margin-left:-3px;border-radius:50% 50% 45% 45%;box-shadow:0 2px 8px 2px var(--c);animation:lucina 1.1s ease-in-out 3 alternate both}
 .natale-ghirlanda .lc::before{content:"";position:absolute;left:1px;top:-2px;width:4px;height:3px;background:#555;border-radius:1px}
 .lc0{background:#ff4d5e;--c:#ff4d5e}.lc1{background:#ffd34d;--c:#ffd34d}.lc2{background:#3ddc84;--c:#3ddc84}.lc3{background:#4cc9f0;--c:#4cc9f0}.lc4{background:#f72585;--c:#f72585}
-@keyframes lucina{0%{opacity:.35;box-shadow:none}100%{opacity:1;box-shadow:0 2px 8px 2px var(--c)}}
+@keyframes lucina{0%{opacity:.35}100%{opacity:1}}
 .natale-albero{display:block;width:34px;height:46px;margin-top:6px;transition:transform .7s cubic-bezier(.5,-0.4,.7,1),opacity .7s}
 .natale-albero .albero{display:block;width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(15,23,42,.2));transition:transform .2s}
 .natale-albero .albero:hover{transform:translateY(-2px) rotate(-3deg)}
-.natale-albero .palla{animation:palla 1.6s ease-in-out infinite alternate}
-.natale-albero .stella{transform-origin:50px 13px;animation:stella 2.4s ease-in-out infinite alternate}
-.natale-albero.festa .palla{animation-duration:.25s}
+.natale-albero .palla{animation:palla 1.1s ease-in-out 3 alternate both}
+.natale-albero .stella{transform-origin:50px 13px;filter:drop-shadow(0 0 3px #ffd34d);animation:palla 1.1s ease-in-out 3 alternate both}
+.natale-albero.festa .palla{animation:palla-festa .25s ease-in-out 8 alternate}
 .natale-albero.festa .stella{animation:giro 1s linear 2}
 .natale-albero.nel-sacco{transform:translate(var(--sx),var(--sy)) scale(.15);opacity:0}
-@keyframes palla{0%{opacity:.55}100%{opacity:1;filter:brightness(1.35)}}
-@keyframes stella{0%{filter:drop-shadow(0 0 1px #ffd34d)}100%{filter:drop-shadow(0 0 6px #ffd34d)}}
+@keyframes palla{0%{opacity:.55}100%{opacity:1}}
+@keyframes palla-festa{0%{opacity:.4}100%{opacity:1}}
 @keyframes giro{to{transform:rotate(360deg)}}
 .natale-befana{position:fixed;z-index:31;width:170px;height:114px;pointer-events:none;left:-200px;top:30vh;animation:befana-arriva 2.4s cubic-bezier(.3,.7,.4,1) forwards}
 .natale-befana svg{animation:dondola .9s ease-in-out infinite alternate}
