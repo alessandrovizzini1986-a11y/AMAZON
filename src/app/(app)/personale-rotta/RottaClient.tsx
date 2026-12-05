@@ -1,0 +1,120 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { perPersona, type RigaRotta } from "@/domain/personale/costoRotta";
+
+const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const nomeMese = (m: string) => `${MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap", thn = th + " text-right";
+const td = "px-2 py-1.5 border-b border-slate-100", tdn = td + " text-right tabular-nums";
+const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+type Ordine = "costoRotta" | "costoAssenze" | "rotte" | "ggAssenze";
+
+export function RottaClient({ righe, mesi, mesiPayroll, esclusi }: { righe: RigaRotta[]; mesi: string[]; mesiPayroll: string[]; esclusi: number }) {
+  const [mese, setMese] = useState(mesi[mesi.length - 1] ?? "");
+  const [station, setStation] = useState("");
+  const [ordine, setOrdine] = useState<Ordine>("costoRotta");
+  const [cerca, setCerca] = useState("");
+  const delPeriodo = useMemo(() => (mese === "TUTTI" ? perPersona(righe) : righe.filter((r) => r.mese === mese)), [righe, mese]);
+  const stations = useMemo(() => [...new Set(delPeriodo.map((r) => r.station).filter(Boolean))].sort(), [delPeriodo]);
+  const filtrate = useMemo(() => delPeriodo.filter((r) => (!station || r.station === station) && (!cerca || r.nome.toLowerCase().includes(cerca.toLowerCase()))), [delPeriodo, station, cerca]);
+  const ordinate = useMemo(() => [...filtrate].sort((a, b) =>
+    ordine === "costoAssenze" ? b.costoAssenze - a.costoAssenze : ordine === "rotte" ? a.rotte - b.rotte : ordine === "ggAssenze" ? b.ggAssenze - a.ggAssenze
+      : (b.costoRotta ?? Infinity) - (a.costoRotta ?? Infinity)), [filtrate, ordine]);
+  const somma = (l: RigaRotta[]) => {
+    const costo = l.reduce((s, r) => s + r.costo, 0), rotte = l.reduce((s, r) => s + r.rotte, 0), gg = l.reduce((s, r) => s + r.ggAssenze, 0), ass = l.reduce((s, r) => s + r.costoAssenze, 0);
+    return { driver: l.length, costo, rotte, gg, ass, costoRotta: rotte ? costo / rotte : null, senza: rotte + gg ? costo / (rotte + gg) : null, perse: rotte + gg ? gg / (rotte + gg) : 0 };
+  };
+  const tot = somma(filtrate);
+  const medFT = mediana(filtrate.filter((r) => !r.pctPt && r.costoRotta != null).map((r) => r.costoRotta!));
+  const medPT = mediana(filtrate.filter((r) => r.pctPt && r.costoRotta != null).map((r) => r.costoRotta!));
+  const perStation = useMemo(() => stations.map((s) => ({ s, ...somma(delPeriodo.filter((r) => r.station === s)) })).sort((a, b) => (b.costoRotta ?? 0) - (a.costoRotta ?? 0)), [delPeriodo, stations]);
+  const stimate = filtrate.filter((r) => r.rotteStimate).length;
+
+  const excel = async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const { tabella, scarica } = await import("@/lib/presenze/excelUtil");
+    const wb = new ExcelJS.Workbook();
+    const e = "#,##0.00";
+    tabella(wb.addWorksheet("Driver"), "Driver", [
+      { name: "Nome", width: 30 }, { name: "Matricola" }, { name: "Station" }, { name: "Part-time %" }, { name: "Mesi" }, { name: "Costo €", numFmt: e }, { name: "Rotte" }, { name: "Rotte stimate" },
+      { name: "Gg malattia" }, { name: "Gg infortunio" }, { name: "Gg altre assenze" }, { name: "Gg ferie e ROL" }, { name: "Costo per rotta €", numFmt: e }, { name: "Costo per rotta senza assenze €", numFmt: e }, { name: "Costo delle assenze €", numFmt: e },
+    ], ordinate.map((r) => [r.nome, r.matr, r.station, r.pctPt || 100, r.mese, r.costo, r.rotte, r.rotteStimate ? "SI" : "", r.ggMalattia, r.ggInfortunio, r.ggAltre, r.ggFerieRol, r.costoRotta, r.costoRottaSenzaAssenze, r.costoAssenze]));
+    tabella(wb.addWorksheet("Station"), "Station", [
+      { name: "Station" }, { name: "Driver" }, { name: "Costo €", numFmt: e }, { name: "Rotte" }, { name: "Costo per rotta €", numFmt: e }, { name: "Senza assenze €", numFmt: e }, { name: "Costo delle assenze €", numFmt: e }, { name: "Rotte perse %", numFmt: "0.0%" },
+    ], perStation.map((s) => [s.s, s.driver, s.costo, s.rotte, s.costoRotta, s.senza, s.ass, s.perse]));
+    await scarica(wb, `Costo_per_rotta_${mese === "TUTTI" ? "tutti" : mese}${station ? `_${station}` : ""}.xlsx`);
+  };
+
+  if (!mesi.length) return <p className="card p-4 text-sm text-slate-600">Serve almeno un mese di lavoro con il suo payroll e quello del mese dopo (payroll caricati: {mesiPayroll.join(", ") || "nessuno"}). Caricali in Costi → Consuntivo.</p>;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="card p-4 text-sm text-slate-700">
+        <p><b>Come si calcola.</b> Costo del mese di lavoro = parte fissa del suo payroll (paga base, ratei di 13ª/14ª, ferie, TFR, indennità fisse) + parte variabile del payroll del mese dopo (trasferte, straordinari, festività, carenza e integrazione, assenze trattenute), con gli oneri. Rotte = giornate lavorate (più di 4 ore) dal calendario delle buste.</p>
+        <p className="mt-1"><b>Costo delle assenze</b> = quanto si è pagato per le rotte non fatte per malattia, infortunio e tutte le altre assenze (anche quelle tutelate: sono comunque un costo). Ferie e ROL sono fisiologici: restano dentro il costo per rotta, ma non nel costo delle assenze. &quot;Senza assenze&quot; = quanto costerebbe la rotta se quei giorni li avesse lavorati.</p>
+        <p className="mt-1 text-slate-500">Mesi completi: {mesi.map(nomeMese).join(", ")} (payroll caricati: {mesiPayroll.map(nomeMese).join(", ")}: per ogni mese di lavoro servono il suo payroll e quello dopo). Solo driver: {esclusi} dispatcher e impiegati esclusi.{stimate ? ` Per ${stimate} driver le rotte sono stimate dalle ore lavorate (in busta non c'è il conteggio delle giornate).` : ""}</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select className="input w-auto" value={mese} onChange={(e) => setMese(e.target.value)} aria-label="Mese">
+          {mesi.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
+          {mesi.length > 1 && <option value="TUTTI">Tutti i mesi completi</option>}
+        </select>
+        <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station"><option value="">Tutte le station</option>{stations.map((s) => <option key={s}>{s}</option>)}</select>
+        <button type="button" className="btn-secondary ml-auto" onClick={excel}>Scarica Excel</button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {[
+          ["Costo per rotta", tot.costoRotta != null ? eur(tot.costoRotta) : "—", `${tot.rotte.toLocaleString("it-IT")} rotte, ${tot.driver} driver`],
+          ["Mediana full time", medFT != null ? eur(medFT) : "—", "costo per rotta"],
+          ["Mediana part-time", medPT != null ? eur(medPT) : "—", "costo per rotta"],
+          ["Costo delle assenze", eur(tot.ass), `${Math.round(tot.perse * 100)}% delle rotte possibili perse`],
+          ["Senza assenze", tot.senza != null ? eur(tot.senza) : "—", "costo per rotta se avessero lavorato"],
+        ].map(([t, v, s]) => (
+          <div key={t} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}</div><div className="mt-1 text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-ink-faint">{s}</div></div>
+        ))}
+      </div>
+
+      <section className="card flex flex-col gap-2 p-4">
+        <h2 className="text-base font-semibold">Per station</h2>
+        <div className="overflow-x-auto"><table className="w-full text-sm">
+          <thead><tr><th className={th}>Station</th><th className={thn}>Driver</th><th className={thn}>Costo</th><th className={thn}>Rotte</th><th className={thn}>Costo per rotta</th><th className={thn}>Senza assenze</th><th className={thn}>Costo delle assenze</th><th className={thn}>Rotte perse</th></tr></thead>
+          <tbody>{perStation.map((s) => (
+            <tr key={s.s} className={`cursor-pointer hover:bg-slate-50 ${station === s.s ? "bg-brand-light" : ""}`} onClick={() => setStation(station === s.s ? "" : s.s)}>
+              <td className={td + " font-medium"}>{s.s}</td><td className={tdn}>{s.driver}</td><td className={tdn}>{eur(s.costo)}</td><td className={tdn}>{s.rotte}</td>
+              <td className={tdn + " font-semibold"}>{s.costoRotta != null ? eur(s.costoRotta) : "—"}</td><td className={tdn}>{s.senza != null ? eur(s.senza) : "—"}</td><td className={tdn}>{eur(s.ass)}</td><td className={tdn}>{Math.round(s.perse * 100)}%</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </section>
+
+      <section className="card flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-2 text-base font-semibold">Driver</h2>
+          <select className="input w-auto" value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)} aria-label="Ordina per">
+            <option value="costoRotta">Costo per rotta più alto</option><option value="costoAssenze">Costo delle assenze più alto</option><option value="ggAssenze">Più giorni di assenza</option><option value="rotte">Meno rotte</option>
+          </select>
+          <input className="input w-48" placeholder="Cerca nome" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label="Cerca nome" />
+        </div>
+        <div className="max-h-[640px] overflow-auto"><table className="w-full text-sm">
+          <thead className="sticky top-0 bg-white"><tr>
+            <th className={th}>#</th><th className={th}>Driver</th><th className={th}>Station</th><th className={thn}>PT</th><th className={thn}>Costo</th><th className={thn}>Rotte</th>
+            <th className={thn} title="malattia + infortunio + altre assenze">Gg assenza</th><th className={thn}>Gg ferie/ROL</th><th className={thn}>Costo per rotta</th><th className={thn}>Senza assenze</th><th className={thn}>Costo assenze</th>
+          </tr></thead>
+          <tbody>{ordinate.map((r, i) => (
+            <tr key={r.matr + r.mese}>
+              <td className={td + " text-ink-muted"}>{i + 1}</td><td className={td + " font-medium"}>{r.nome}</td><td className={td}>{r.station}</td><td className={tdn}>{r.pctPt ? `${Math.round(r.pctPt)}%` : "FT"}</td>
+              <td className={tdn}>{eur(r.costo)}</td><td className={tdn}>{r.rotte}{r.rotteStimate && <span className="text-ink-faint" title="stimate dalle ore lavorate">*</span>}</td>
+              <td className={tdn} title={`malattia ${r.ggMalattia}, infortunio ${r.ggInfortunio}, altre ${r.ggAltre}`}>{r.ggAssenze || ""}</td><td className={tdn}>{r.ggFerieRol || ""}</td>
+              <td className={tdn + " font-semibold"}>{r.costoRotta != null ? eur(r.costoRotta) : <span className="text-danger">nessuna rotta</span>}</td>
+              <td className={tdn}>{r.costoRottaSenzaAssenze != null ? eur(r.costoRottaSenzaAssenze) : "—"}</td><td className={tdn}>{r.costoAssenze ? eur(r.costoAssenze) : ""}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+        <p className="text-xs text-ink-muted">* rotte stimate dalle ore lavorate. Passa il mouse sui giorni di assenza per il dettaglio.</p>
+      </section>
+    </div>
+  );
+}
