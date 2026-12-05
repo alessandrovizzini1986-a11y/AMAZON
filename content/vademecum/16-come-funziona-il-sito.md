@@ -2,7 +2,7 @@
 title: "Come funziona il sito"
 order: 16
 category: "Base"
-updated: "2026-11-22"
+updated: "2026-12-05"
 ---
 
 Questa pagina spiega in breve come si usa FleetDSP: dove finiscono i dati che carichi, come ti guida il sito e come usarlo da telefono.
@@ -120,7 +120,7 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 
 | Cosa sa fare | Cosa non fa |
 |---|---|
-| Rispondere con i dati del sito: ferie, ROL ed ex festività residui, assenze e infortuni, buste e voci (straordinari, trasferte), addebiti di multe e danni, organico HR, anomalie e controlli delle presenze, ore del tracking, stime e consuntivi dei costi, payroll Amazon e GLS, fatture, fatturato e forecast Amazon, Q8, Telepass, RMPP, ZTL, danni, officine, scadenze dei mezzi, sostitutivi, furgoni in arrivo, costo della flotta, chilometri della telematica, telefoni e SIM, giacenze e ordini DPI, Compliance Tool, file caricati | Cambiare dati senza che tu confermi |
+| Rispondere con i dati del sito: ferie, ROL ed ex festività residui (anche quanto maturano al mese e quanto resterà al 31/12, con il valore in euro), assenze e infortuni, buste e voci (straordinari, trasferte), addebiti di multe e danni, organico HR, anomalie e controlli delle presenze, ore del tracking, stime e consuntivi dei costi, payroll Amazon e GLS, fatture, fatturato e forecast Amazon, Q8, Telepass, RMPP, ZTL, danni, officine, scadenze dei mezzi, sostitutivi, furgoni in arrivo, costo della flotta, chilometri della telematica, telefoni e SIM, giacenze e ordini DPI, Compliance Tool, file caricati | Cambiare dati senza che tu confermi |
 | Spiegare come si fa una cosa, cercando nel vademecum, con il link alla sezione | Vedere quello che tu non puoi vedere: ogni dato lo legge solo se puoi aprire la pagina che lo mostra |
 | Dire in quale pagina si trova una cosa | Mostrare codici fiscali, PIN o PUK |
 | Fare i totali per station (li calcola il sito, non l'intelligenza artificiale) | Rispondere a domande che non riguardano il sito |
@@ -129,7 +129,7 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 
 **Allegati.** Con la graffetta 📎 (o trascinando il file nella finestra) alleghi PDF, foto, Excel e CSV, fino a 3 MB: l'assistente li legge e risponde sul contenuto, per esempio "questo documento va bene per il Compliance Tool?".
 
-**Richieste di modifica (solo super admin).** Se scrivi cosa vorresti cambiare nel sito, l'assistente lo riassume e ti chiede se mandarlo: con un sì la richiesta, con gli allegati, finisce in [Richieste di modifica](/richieste), dove la legge Claude Code alla sessione di sviluppo. Lì vedi anche lo stato e il link alla modifica.
+**Richieste di modifica.** Se scrivi cosa vorresti cambiare nel sito, l'assistente lo riassume e ti chiede se mandarlo: con un sì la richiesta, con gli allegati, finisce in [Richieste di modifica](/richieste), dove la legge Claude Code alla sessione di sviluppo. Le chiede il super admin; possono chiederle anche gli utenti scelti da lui (oggi Sara): le loro richieste arrivano al super admin come "da approvare", con un avviso, e lui le approva o le scarta con una nota. Chi l'ha chiesta riceve un avviso con l'esito.
 
 Se non dici il mese, usa l'ultimo caricato e te lo dice. Esempi: "ferie residue a DER2", "chi ha più straordinari a DLO4 a ottobre", "quanto abbiamo speso di Q8 a DVN1", "anomalie presenze ancora aperte", "giacche taglia L in magazzino".
 
