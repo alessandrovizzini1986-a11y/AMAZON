@@ -21,3 +21,15 @@ describe("ROL ed ex festività da far godere entro il 31 marzo", () => {
     expect(l.map((x) => [x.codice, x.rol, x.exfest])).toEqual([["1", 23.33, 12.67], ["2", 3, 0], ["4", 0, 1.67]]);
   });
 });
+
+describe("recap per Teams", async () => {
+  const { recapRolExf } = await import("@/domain/personale/buste");
+  it("righe per station, totale, testo e HTML", () => {
+    const p = (station: string, rol: number, exfest: number, valore: number | null) => ({ station, gruppo: "SIC" as const, codice: station + rol, nome: "Prova", qualifica: "", rol, exfest, fonte: "", valore });
+    const r = recapRolExf([p("DER1", 10, 5, 300), p("DER1", 2, 0, 40), p("DLO2", 8, 8, null)], { anno: 2026, scadenza: "2027-03-31", mesiRestanti: 4 });
+    expect(r.righe.map((x) => [x.station, x.persone, x.totale, x.alMese, x.valore])).toEqual([["DER1", 2, 17, 4.3, 340], ["DLO2", 1, 16, 4, null]]);
+    expect([r.totale.persone, r.totale.totale, r.totale.valore]).toEqual([3, 33, 340]);
+    expect(r.testo).toContain("entro il 31/03/2027");
+    expect(r.html).toContain("<table");
+  });
+});

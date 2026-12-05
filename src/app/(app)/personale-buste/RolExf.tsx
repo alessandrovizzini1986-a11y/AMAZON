@@ -1,4 +1,5 @@
 import type { RolExfInScadenza } from "@/lib/personale/rolExf";
+import { RolExfAzioni } from "./RolExfAzioni";
 
 const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
@@ -26,6 +27,7 @@ export function RolExf({ d, gls }: { d: RolExfInScadenza; gls: boolean }) {
           Fino alla busta di dicembre è il residuo previsto al 31/12; da gennaio è il saldo in busta meno il maturato del nuovo anno (il goduto si scala prima dal residuo vecchio).
         </p>
       </div>
+      <RolExfAzioni persone={persone} anno={d.anno} scadenza={d.scadenza} mesiRestanti={d.mesiRestanti} gls={gls} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr><th className={th}>Station</th><th className={thn}>Persone</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th><th className={thn}>Totale (h)</th><th className={thn}>Da programmare al mese (h)</th>{conValore && <th className={thn}>Valore</th>}</tr></thead>
