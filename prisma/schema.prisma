@@ -1976,7 +1976,8 @@ model ArcadePunteggio {
   pacchi   Int
   consegne Int
   multe    Int
-  livello  Int      @default(1) // livello raggiunto
+  livello  Int      @default(1) // livello (rotta) raggiunto
+  dcr      Float    @default(0) // pacchi consegnati / caricati, in %
   voto     String
   gettone  String   @unique // la partita da cui viene: ogni partita si salva una volta sola
   creatoIl DateTime @default(now())

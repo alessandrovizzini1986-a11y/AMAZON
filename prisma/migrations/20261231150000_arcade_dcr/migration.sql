@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "ArcadePunteggio" ADD COLUMN     "dcr" DOUBLE PRECISION NOT NULL DEFAULT 0;
+

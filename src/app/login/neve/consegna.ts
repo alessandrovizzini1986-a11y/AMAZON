@@ -1,14 +1,15 @@
 /**
  * Mini gioco di Natale "L'ultima consegna della Vigilia" (easter egg: doppio clic su Fiocco nella pagina di accesso).
- * Arcade anni '90 a un solo tasto: Fiocco sul tetto del furgone raccoglie i pacchi per strada e li consegna alle porte.
- * 3 vite, livelli con una quota di consegne (STAGE CLEAR e bonus), SERIE di consegne che moltiplica i punti,
+ * Arcade anni '90 a un solo tasto, come una rotta vera: si parte dalla station con il furgone carico, ogni porta è una
+ * fermata, a fine rotta si torna in station e si vede il DCR (consegnati / caricati). Sotto il 50% la rotta è bocciata.
+ * 3 vite, una rotta per livello (ROTTA COMPLETATA e bonus), SERIE di consegne che moltiplica i punti,
  * 1UP ogni 5.000 punti, GAME OVER e classifica con la sigla di 3 lettere (vedi /api/arcade).
  * Menu con opzioni (musica, effetti, vibrazione, scossa, righe CRT, suggerimenti, ritmo rilassato, tasto in più),
  * pausa, come si gioca, classifica. Musica ed effetti generati con Web Audio (./arcade/audio), vibrazione di
  * telefono e controller (./arcade/vibra), controller supportato (A = salta/consegna, Start = pausa).
  * Si scarica solo quando si apre (import dinamico da Neve.tsx): zero peso sulla pagina di accesso. Niente librerie né file.
  */
-import { PUNTI_VITA, VITE_INIZIALI, VITE_MAX, bonusLivello, entraInClassifica, nomeLivello, quotaLivello, siglaPulita, siglaValida, voto, type Riga } from "@/domain/arcade";
+import { DCR_MINIMO, PUNTI_VITA, VITE_INIZIALI, VITE_MAX, bonusRotta, dcr, entraInClassifica, fasciaDcr, nomeLivello, pacchiRotta, siglaPulita, siglaValida, voto, type Riga } from "@/domain/arcade";
 import { creaAudio, type Effetto } from "./arcade/audio";
 import { CHIAVE_OPZIONI, leggiOpzioni, nomeTasto, type Opzioni } from "./arcade/opzioni";
 import { vibra, vibrazioneDisponibile, type Scossa } from "./arcade/vibra";
@@ -21,13 +22,14 @@ const SERIE_MAX = 5, CAFFE_MS = 5000, BUFFER_MS = 130;
 const CIELI: [string, string, string][] = [["#061a36", "#123e73", "#1d4f8c"], ["#120a2e", "#3a1f5c", "#6b3a75"], ["#04121f", "#0d3b4f", "#1f6b75"], ["#0a1a12", "#1d4a36", "#4f7f6a"], ["#1a1f2b", "#4a5468", "#9aa6b8"]];
 
 type Ostacolo = { tipo: "cumulo" | "buca" | "velox" | "ztl"; x: number; fatto: boolean };
-type Oggetto = { tipo: "pacco" | "prime" | "caffe"; x: number; y: number; preso: boolean };
-type Porta = { x: number; servita: boolean; colore: string };
+type Oggetto = { tipo: "stella" | "caffe"; x: number; y: number; preso: boolean };
+/** una fermata della rotta: aspetta il pacco, consegnata (finestre verdi) o mancata (finestre spente, il pacco torna in station) */
+type Porta = { x: number; stato: "attesa" | "consegnata" | "mancata"; colore: string; prime: boolean };
 type Scritta = { x: number; y: number; testo: string; t0: number; colore: string; grande?: boolean };
 type Lancio = { x0: number; y0: number; x1: number; y1: number; t0: number };
 type Scintilla = { x: number; y: number; vx: number; vy: number; vita: number; colore: string; peso: number };
 type Rett = { x: number; y: number; w: number; h: number };
-type RigaTop = Riga & { voto?: string; livello?: number };
+type RigaTop = Riga & { voto?: string; livello?: number; dcr?: number };
 
 const tocca = (a: Rett, b: Rett) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const leggi = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -87,8 +89,12 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   type Fase = "intro" | "via" | "gioco" | "pausa" | "clear" | "gameover" | "fine";
   let fase: Fase = "intro", tg = 0, faseT0 = 0, dist = 0, vel = 0, ripresa = false;
   let ostacoli: Ostacolo[] = [], oggetti: Oggetto[] = [], porte: Porta[] = [], scritte: Scritta[] = [], lanci: Lancio[] = [], scintille: Scintilla[] = [];
-  let prossimo = 0, prossimaPorta = 0, punti = 0, serie = 1, scorta = 0, pacchi = 0, consegne = 0, multe = 0, caffeFino = 0, immuneFino = 0, scossa = 0, lampo = 0, fermoFino = 0;
-  let vite = VITE_INIZIALI, livello = 1, consegneLiv = 0, multeLiv = 0, prossimaVita = PUNTI_VITA, bonus = 0, record = Number(leggi(CHIAVE_RECORD)) || 0;
+  let prossimo = 0, prossimaPorta = 0, punti = 0, serie = 1, pacchi = 0, consegne = 0, multe = 0, caffeFino = 0, immuneFino = 0, scossa = 0, lampo = 0, fermoFino = 0;
+  let vite = VITE_INIZIALI, livello = 1, multeLiv = 0, prossimaVita = PUNTI_VITA, bonus = 0, record = Number(leggi(CHIAVE_RECORD)) || 0;
+  // la rotta: pacchi caricati in station, consegnati, mancati (tornano in station), danneggiati (colpi); porte ancora da incontrare
+  let caricati = 0, consegnati = 0, mancati = 0, danneggiati = 0, fermateDaFare = 0, dcrRotta = 0, bocciata = false;
+  let station: { x: number; ritorno: boolean } | null = null;
+  const aBordo = () => caricati - consegnati - mancati - danneggiati;
   const salto = { y: 0, vy: 0, t0: 0 };
   let tenuto = false, bufferFino = 0, qualita = 1, mediaMs = 16, rilassatoPartita = false;
   // codice Konami nel menu iniziale: Fiocco invincibile, ma la partita non va in classifica
@@ -106,15 +112,19 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   const inClassifica = () => !trucco && !rilassatoPartita;
 
   /** strada pulita per un livello che parte */
+  /** rotta nuova: si parte dalla station con il furgone carico */
   function pulisciStrada() {
     ostacoli = []; oggetti = []; porte = []; scritte = []; lanci = [];
-    prossimo = dist + 420; prossimaPorta = dist + 650;
+    prossimo = dist + 520; prossimaPorta = dist + 700;
     salto.y = 0; salto.vy = 0; tenuto = false; caffeFino = 0;
+    caricati = pacchiRotta(livello); consegnati = 0; mancati = 0; danneggiati = 0; fermateDaFare = caricati; multeLiv = 0; bocciata = false;
+    pacchi += caricati;
+    station = { x: X - 190, ritorno: false };
   }
   function nuovaPartita() {
     scintille = [];
-    tg = 0; dist = 0; punti = 0; serie = 1; scorta = 1; pacchi = 0; consegne = 0; multe = 0; immuneFino = 0;
-    vite = VITE_INIZIALI; livello = 1; consegneLiv = 0; multeLiv = 0; prossimaVita = PUNTI_VITA; rilassatoPartita = opz.rilassato;
+    tg = 0; dist = 0; punti = 0; serie = 1; pacchi = 0; consegne = 0; multe = 0; immuneFino = 0;
+    vite = VITE_INIZIALI; livello = 1; prossimaVita = PUNTI_VITA; rilassatoPartita = opz.rilassato;
     colora(); pulisciStrada();
     avviaConto(false);
     void prendiGettone();
@@ -123,7 +133,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     ripresa = dopoPausa; fase = "via"; faseT0 = performance.now(); ultimoBip = 4;
     pan.innerHTML = ""; pan.hidden = true; pausaBtn.hidden = false; menuIndietro = null;
     cv.focus({ preventScroll: true }); audio.abbassa(false);
-    if (!dopoPausa) { audio.daCapo(livello); annuncia(`Livello ${livello}, ${nomeLivello(livello)}: ${quotaLivello(livello)} consegne da fare. Vite: ${vite}.`); }
+    if (!dopoPausa) { audio.daCapo(livello); annuncia(`Rotta ${livello}, ${nomeLivello(livello)}: ${caricati} pacchi caricati. Vite: ${vite}.`); }
   }
 
   function aggiungiPunti(v: number) {
@@ -137,24 +147,24 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   const molt = () => serie * (tg < caffeFino ? 2 : 1);
 
   // ── un solo tasto: salta; davanti a una porta con lo zerbino acceso consegna. Tenuto premuto = salto più alto
-  const inZona = () => porte.find((p) => !p.servita && Math.abs(p.x + 20 - (X + LV / 2)) < 48);
+  /** la zona di consegna: davanti alla porta, larga quanto il furgone (si consegna anche in salto) */
+  const ZONA = 52;
+  const inZona = () => porte.find((p) => p.stato === "attesa" && Math.abs(p.x + 20 - (X + LV / 2)) < ZONA);
   function azione() {
     if (fase !== "gioco") return;
     const p = inZona();
-    if (p && scorta > 0) {
-      p.servita = true; scorta--; consegne++; consegneLiv++;
-      const perfetta = Math.abs(p.x + 20 - (X + LV / 2)) < 16;
-      const v = (perfetta ? 60 : 30) * molt();
+    if (p && aBordo() > 0) {
+      p.stato = "consegnata"; consegnati++; consegne++;
+      const perfetta = Math.abs(p.x + 20 - (X + LV / 2)) < 18;
+      const v = (perfetta ? 60 : 30) * (p.prime ? 2 : 1) * molt();
       aggiungiPunti(v);
       lanci.push({ x0: X + LV * 0.5, y0: SUOLO - salto.y - AV - 20, x1: p.x + 20, y1: SUOLO - 50, t0: tg });
-      scritte.push({ x: p.x + 20, y: SUOLO - 84, testo: perfetta ? `PERFETTA! +${v}` : `CONSEGNATO +${v}`, t0: tg, colore: "#ffd34d", grande: perfetta });
+      scritte.push({ x: p.x + 20, y: SUOLO - 84, testo: `${perfetta ? "PERFETTA!" : "CONSEGNATO"}${p.prime ? " PRIME" : ""} +${v}`, t0: tg, colore: p.prime ? "#4cc9f0" : "#ffd34d", grande: perfetta || p.prime });
       coriandoli(p.x + 20, SUOLO - 60, perfetta ? 26 : 12);
-      suono(perfetta ? "perfetta" : "consegna"); scuoti(perfetta ? "perfetta" : "consegna");
+      suono(perfetta ? "perfetta" : "consegna"); if (p.prime) suono("prime"); scuoti(perfetta ? "perfetta" : "consegna");
       serie = Math.min(SERIE_MAX, serie + 1);
-      if (consegneLiv >= quotaLivello(livello)) stageClear();
       return;
     }
-    if (p && scorta === 0) { scritte.push({ x: p.x + 20, y: SUOLO - 84, testo: "NIENTE PACCHI A BORDO!", t0: tg, colore: "#ff6b6b" }); suono("vuoto"); }
     if (salto.y <= 0.5) salta(); else bufferFino = tg + BUFFER_MS; // premuto un attimo prima di atterrare: salta appena tocca terra
   }
   function salta() { salto.vy = 10; salto.y = 0.6; salto.t0 = tg; bufferFino = 0; suono("salto"); scuoti("salto"); }
@@ -164,22 +174,27 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   const COLORI_PORTA = ["#c0392b", "#1d7a4b", "#7b2d8b", "#b5651d"];
   function genera() {
     const x = WL + 60;
-    if (dist >= prossimaPorta) { porte.push({ x, servita: false, colore: COLORI_PORTA[porte.length % 4] }); prossimaPorta = dist + 520 + Math.random() * 380; prossimo = Math.max(prossimo, dist + 180); return; }
-    if (dist < prossimo) return;
+    // le fermate della rotta; finite quelle, si torna in station
+    if (fermateDaFare > 0 && dist >= prossimaPorta) {
+      porte.push({ x, stato: "attesa", colore: COLORI_PORTA[porte.length % 4], prime: Math.random() < 0.2 });
+      fermateDaFare--; prossimaPorta = dist + 480 + Math.random() * 360; prossimo = Math.max(prossimo, dist + 180); return;
+    }
+    if (fermateDaFare === 0 && !station && !porte.some((p) => p.x + 20 > X - 10)) { station = { x: WL + 80, ritorno: true }; return; }
+    if (station?.ritorno || dist < prossimo) return;
     const r = Math.random();
     if (r < Math.min(0.6, 0.26 + livello * 0.07)) {
       const tipi: Ostacolo["tipo"][] = livello === 1 ? ["cumulo", "buca"] : livello === 2 ? ["cumulo", "buca", "velox"] : ["cumulo", "buca", "velox", "ztl", "ztl", "velox"];
       const tipo = tipi[Math.floor(Math.random() * tipi.length)];
       ostacoli.push({ tipo, x, fatto: false });
-      // un pacco sopra il cumulo: premia il salto
-      if (tipo === "cumulo" && Math.random() < 0.5) oggetti.push({ tipo: "pacco", x: x + 10, y: SUOLO - 150, preso: false });
+      // una stella sopra il cumulo: premia il salto
+      if (tipo === "cumulo" && Math.random() < 0.5) oggetti.push({ tipo: "stella", x: x + 10, y: SUOLO - 150, preso: false });
       // dal livello 4 a volte due ostacoli di fila
       if (livello >= 4 && Math.random() < 0.3) ostacoli.push({ tipo: Math.random() < 0.5 ? "buca" : "cumulo", x: x + 160 + vel * 10, fatto: false });
-    } else if (r < 0.8) {
-      const y = SUOLO - (Math.random() < 0.5 ? 72 : 125);
-      for (let k = 0; k < 3; k++) oggetti.push({ tipo: "pacco", x: x + k * 34, y, preso: false });
-    } else if (r < 0.93) oggetti.push({ tipo: "prime", x, y: SUOLO - 175 - Math.random() * 20, preso: false });
-    else oggetti.push({ tipo: "caffe", x, y: SUOLO - 110, preso: false });
+    } else if (r < 0.85) {
+      // stelle del feedback dei clienti: basse, a mezz'aria o in alto (salto lungo)
+      const y = SUOLO - [72, 125, 180][Math.floor(Math.random() * 3)];
+      for (let k = 0; k < 3; k++) oggetti.push({ tipo: "stella", x: x + k * 34, y, preso: false });
+    } else oggetti.push({ tipo: "caffe", x, y: SUOLO - 110, preso: false });
     prossimo = dist + Math.max(150, 250 - livello * 12) + vel * 18 + Math.random() * 150;
   }
 
@@ -197,39 +212,50 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     if (trucco) { scritte.push({ x: X + LV / 2, y: SUOLO - 120, testo: "★ INVINCIBILE ★", t0: tg, colore: "#ffd34d" }); immuneFino = tg + 600; return; }
     const multa = q.tipo === "velox" || q.tipo === "ztl";
     if (multa) { multe++; multeLiv++; }
-    vite--; serie = 1; scorta = Math.max(0, scorta - 1); immuneFino = tg + 1600;
+    vite--; serie = 1; immuneFino = tg + 1600;
+    // nell'urto un pacco si rompe: quella fermata salta e il DCR scende
+    const rotto = fermateDaFare > 0 && aBordo() > 0;
+    if (rotto) { danneggiati++; fermateDaFare--; }
     if (opz.scossa) scossa = 12;
     lampo = 1; fermoFino = performance.now() + 90; // un attimo di fermo: il colpo si sente
     scritte.push({ x: X + LV / 2, y: SUOLO - 120, testo: multa ? "📸 MULTA! −1 VITA" : "OUCH! −1 VITA", t0: tg, colore: multa ? "#ff6b6b" : "#ffffff", grande: true });
+    if (rotto) scritte.push({ x: X + LV / 2, y: SUOLO - 96, testo: "📦 PACCO DANNEGGIATO", t0: tg, colore: "#ffb36b" });
     suono(multa ? "multa" : "colpo"); if (multa) suono("colpo"); scuoti(multa ? "multa" : "colpo");
     if (vite <= 0) { fase = "gameover"; faseT0 = performance.now(); pausaBtn.hidden = true; audio.ferma(); suono("gameover"); scuoti("gameover"); annuncia(`Game over. Punti ${punti}, livello ${livello}.`); }
     else annuncia(`${multa ? "Multa! " : ""}Colpito: restano ${vite} vite`);
   }
 
-  /** quota di consegne fatta: STAGE CLEAR, bonus, fuochi, e si passa al livello dopo */
-  function stageClear() {
-    bonus = bonusLivello(livello, multeLiv, scorta);
-    aggiungiPunti(bonus);
-    fase = "clear"; faseT0 = performance.now(); pausaBtn.hidden = true;
-    for (let i = 0; i < 4; i++) fuochi();
-    audio.ferma(); suono("clear"); scuoti("clear");
-    annuncia(`Livello ${livello} completato! Bonus ${bonus}.`);
+  /** rientro in station: DCR della rotta, bonus, fuochi; sotto il 50% la rotta è bocciata (una vita in meno, si rifà) */
+  function fineRotta() {
+    dcrRotta = dcr(consegnati, caricati);
+    bocciata = dcrRotta < DCR_MINIMO;
+    bonus = bocciata ? 0 : bonusRotta(livello, dcrRotta, multeLiv);
+    if (bonus) aggiungiPunti(bonus);
+    fase = "clear"; faseT0 = performance.now(); pausaBtn.hidden = true; audio.ferma();
+    if (bocciata) { vite--; suono("gameover"); scuoti("colpo"); }
+    else { for (let i = 0; i < 4; i++) fuochi(); suono("clear"); scuoti("clear"); }
+    annuncia(`Rientro in station. DCR ${dcrRotta.toLocaleString("it-IT")} per cento, ${fasciaDcr(dcrRotta)}. ${bocciata ? `Rotta bocciata: restano ${vite} vite.` : `Bonus ${bonus}.`}`);
   }
   function prossimoLivello() {
-    livello++; consegneLiv = 0; multeLiv = 0; scorta = Math.max(scorta, 1);
+    if (bocciata && vite <= 0) { fase = "gameover"; faseT0 = performance.now(); suono("gameover"); scuoti("gameover"); return; }
+    if (!bocciata) livello++;
     colora(); pulisciStrada(); avviaConto(false);
   }
 
   function aggiorna(dt: number, ms: number) {
     tg += ms;
     // più veloce a ogni livello (e un po' anche dentro il livello); il ritmo rilassato va più piano
-    vel = Math.min(9.5, 3.8 + 0.55 * (livello - 1) + 0.12 * consegneLiv) * (rilassatoPartita || ridotto ? 0.8 : 1);
+    vel = Math.min(9.5, 3.8 + 0.55 * (livello - 1) + 0.08 * consegnati) * (rilassatoPartita || ridotto ? 0.8 : 1);
     const dx = vel * dt;
     dist += dx;
     for (const a of [ostacoli, oggetti, porte] as { x: number }[][]) for (const q of a) q.x -= dx;
+    if (station) { station.x -= dx; if (!station.ritorno && station.x < -400) station = null; else if (station.ritorno && station.x < X + LV - 30) { fineRotta(); return; } }
     ostacoli = ostacoli.filter((q) => q.x > -80); oggetti = oggetti.filter((q) => q.x > -40 && !q.preso);
-    // porta passata senza consegna con pacchi a bordo: la serie si azzera
-    for (const p of porte) if (!p.servita && p.x + 20 < X - 10) { p.servita = true; if (scorta > 0) { if (serie > 1) scritte.push({ x: X + 30, y: SUOLO - 110, testo: "PORTA SALTATA: SERIE ×1", t0: tg, colore: "#9fb3d1" }); serie = 1; } }
+    // fermata passata senza consegna: il pacco resta a bordo e torna in station (DCR più basso), la serie si azzera
+    for (const p of porte) if (p.stato === "attesa" && p.x + 20 < X + LV / 2 - ZONA) {
+      p.stato = "mancata"; mancati++; serie = 1;
+      scritte.push({ x: p.x + 20, y: SUOLO - 110, testo: "CONSEGNA MANCATA", t0: tg, colore: "#ff6b6b" }); suono("vuoto");
+    }
     porte = porte.filter((p) => p.x > -140);
     genera();
     // salto: tenendo premuto si sale più in alto; all'atterraggio, se avevi premuto un attimo prima, risalta
@@ -248,11 +274,10 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       if (q.preso || !(tocca({ x: q.x - 2, y: q.y - 2, w: 22, h: 20 }, fu) || tocca({ x: q.x - 2, y: q.y - 2, w: 22, h: 20 }, fi))) continue;
       q.preso = true;
       if (q.tipo === "caffe") { caffeFino = tg + CAFFE_MS; scritte.push({ x: q.x, y: q.y - 10, testo: "☕ PUNTI ×2", t0: tg, colore: "#ffd34d", grande: true }); suono("caffe"); scuoti("pacco"); continue; }
-      const prime = q.tipo === "prime";
-      const v = (prime ? 50 : 10) * molt();
-      aggiungiPunti(v); pacchi += prime ? 3 : 1; scorta = Math.min(9, scorta + (prime ? 2 : 1));
-      scritte.push({ x: q.x, y: q.y - 8, testo: prime ? `PRIME +${v}` : `+${v}`, t0: tg, colore: prime ? "#4cc9f0" : "#ffffff" });
-      suono(prime ? "prime" : "pacco", 1 + (serie - 1) * 0.06); scuoti("pacco");
+      const v = 10 * molt();
+      aggiungiPunti(v);
+      scritte.push({ x: q.x, y: q.y - 8, testo: `⭐ +${v}`, t0: tg, colore: "#ffd34d" });
+      suono("pacco", 1 + (serie - 1) * 0.06); scuoti("pacco");
     }
     scritte = scritte.filter((s) => tg - s.t0 < 1200); lanci = lanci.filter((l) => tg - l.t0 < 450);
   }
@@ -285,18 +310,25 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       g.fillStyle = "rgba(4, 14, 30, .55)"; g.fillRect(bx, SUOLO - 30 - h, 92, h + 30);
       if (qualita) { g.fillStyle = "#ffd98a"; for (let r = 0; r < h / 18 - 1; r++) for (let c = 0; c < 4; c++) if ((seme >> ((r * 4 + c) % 16)) & 1) g.fillRect(bx + 10 + c * 20, SUOLO - 20 - h + 10 + r * 18, 8, 9); }
     }
-    // case con la porta (alla velocità della strada)
+    if (station) disegnaStation(station.x, station.ritorno);
+    // case con la porta (alla velocità della strada): finestre gialle = aspetta il pacco, verdi = consegnato, spente = mancato
     for (const p of porte) {
       g.fillStyle = "#e9e4d8"; g.fillRect(p.x - 40, SUOLO - 130, 120, 130);
       g.fillStyle = "#8b3a2e"; g.beginPath(); g.moveTo(p.x - 50, SUOLO - 128); g.lineTo(p.x + 20, SUOLO - 170); g.lineTo(p.x + 90, SUOLO - 128); g.fill();
       g.fillStyle = "#fff"; g.fillRect(p.x - 50, SUOLO - 132, 140, 6);
       g.fillStyle = p.colore; g.fillRect(p.x + 6, SUOLO - 62, 28, 62);
       g.fillStyle = "#ffd34d"; g.beginPath(); g.arc(p.x + 29, SUOLO - 30, 2.2, 0, 6.283); g.fill();
-      g.fillStyle = p.servita ? "#3ddc84" : "#ffd98a"; g.fillRect(p.x - 26, SUOLO - 100, 20, 18); g.fillRect(p.x + 50, SUOLO - 100, 20, 18);
-      // zerbino che si illumina quando sei nel punto giusto (e il campanello che oscilla)
-      const z = !p.servita && Math.abs(p.x + 20 - (X + LV / 2)) < 48;
-      g.fillStyle = z ? (scorta > 0 ? "#ffd34d" : "#ff6b6b") : "#6b4423"; g.fillRect(p.x - 4, SUOLO - 3, 48, 4);
-      if (!p.servita) { g.font = "16px system-ui, sans-serif"; g.textAlign = "center"; g.save(); g.translate(p.x + 20, SUOLO - 150); g.rotate(z ? Math.sin(t / 60) * 0.4 : 0); g.fillText("🔔", 0, 0); g.restore(); }
+      g.fillStyle = p.stato === "consegnata" ? "#3ddc84" : p.stato === "mancata" ? "#2b3340" : "#ffd98a";
+      g.fillRect(p.x - 26, SUOLO - 100, 20, 18); g.fillRect(p.x + 50, SUOLO - 100, 20, 18);
+      if (p.stato === "consegnata") { g.fillStyle = "#3ddc84"; g.font = "bold 20px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("✓", p.x + 20, SUOLO - 74); }
+      if (p.stato === "mancata") { g.fillStyle = "#ff6b6b"; g.font = "bold 20px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("✗", p.x + 20, SUOLO - 74); }
+      if (p.stato !== "attesa") continue;
+      // zona di consegna sulla strada: si accende quando il furgone è nel punto giusto; campanello che suona
+      const z = Math.abs(p.x + 20 - (X + LV / 2)) < ZONA;
+      g.fillStyle = z ? "rgba(255, 211, 77, .35)" : "rgba(255, 211, 77, .12)"; g.fillRect(p.x + 20 - ZONA, SUOLO + 4, ZONA * 2, 24);
+      g.fillStyle = z ? "#ffd34d" : "#6b4423"; g.fillRect(p.x - 4, SUOLO - 3, 48, 4);
+      g.font = "16px system-ui, sans-serif"; g.textAlign = "center"; g.save(); g.translate(p.x + 20, SUOLO - 150); g.rotate(z ? Math.sin(t / 60) * 0.4 : 0); g.fillText("🔔", 0, 0); g.restore();
+      if (p.prime) { g.fillStyle = "#4cc9f0"; g.fillRect(p.x - 2, SUOLO - 196, 44, 16); g.fillStyle = "#061a36"; g.font = "bold 10px ui-monospace, monospace"; g.fillText("PRIME", p.x + 20, SUOLO - 184); }
     }
     // strada (fino in fondo allo schermo sul telefono in verticale)
     g.fillStyle = "#e8eef7"; g.fillRect(0, SUOLO - 4, WL, 6);
@@ -306,12 +338,8 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     if (H > W * 1.2) { g.fillStyle = "#9fb3d1"; g.font = "12px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("📱 Gira il telefono per vederlo più grande", WL / 2, ALTO + Math.min(60, oy / sc / 2)); }
     for (const q of ostacoli) disegnaOstacolo(q, t);
     for (const q of oggetti) {
+      if (q.tipo === "stella") { const bob = Math.sin((t + q.x * 20) / 220) * 2; stella(q.x + 9, q.y + 8 + bob, 9, "#ffd34d"); continue; }
       if (q.tipo === "caffe") { g.fillStyle = "#fff"; g.fillRect(q.x + 2, q.y + 2, 13, 14); g.fillStyle = "#6b4423"; g.fillRect(q.x + 2, q.y + 2, 13, 4); g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(q.x + 16, q.y + 9, 4, -1.4, 1.4); g.stroke(); g.fillStyle = "#ffd34d"; g.font = "bold 9px ui-monospace, monospace"; g.textAlign = "center"; g.fillText("×2", q.x + 9, q.y - 3); continue; }
-      const prime = q.tipo === "prime", bob = Math.sin((t + q.x * 20) / 220) * 2;
-      if (prime && qualita) { g.fillStyle = "rgba(76, 201, 240, .25)"; g.beginPath(); g.arc(q.x + 9, q.y + 8 + bob, 15, 0, 6.283); g.fill(); }
-      g.fillStyle = prime ? "#4cc9f0" : "#c8975a"; g.fillRect(q.x, q.y + bob, 18, 16);
-      g.fillStyle = prime ? "#123e73" : "#8a6232"; g.fillRect(q.x + 7, q.y + bob, 4, 16);
-      g.strokeStyle = prime ? "#123e73" : "#5e3b17"; g.lineWidth = 1.2; g.beginPath(); g.arc(q.x + 9, q.y + 9 + bob, 4, 0.3, 2.8); g.stroke();
     }
     disegnaFurgone(t);
     for (const l of lanci) { const u = (tg - l.t0) / 450, x = l.x0 + (l.x1 - l.x0) * u, y = l.y0 + (l.y1 - l.y0) * u - Math.sin(u * Math.PI) * 60; g.fillStyle = "#c8975a"; g.fillRect(x - 7, y - 6, 14, 12); }
@@ -346,16 +374,36 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       g.fillStyle = c; g.textAlign = "center"; g.fillText(s, cx, y);
     };
     g.globalAlpha = 0.85 + Math.sin(t / 120) * 0.15;
-    const p = porte.find((q) => !q.servita && q.x + 20 - (X + LV / 2) < 160 && q.x + 20 > X);
+    const p = porte.find((q) => q.stato === "attesa" && q.x + 20 - (X + LV / 2) < 170 && q.x + 20 > X);
     const q = ostacoli.find((o2) => !o2.fatto && o2.x > X + LV - 10 && o2.x < X + LV + 150);
     const alto = oggetti.find((o2) => !o2.preso && o2.y < SUOLO - 160 && o2.x > X + LV && o2.x < X + LV + 170);
-    if (p && inZona()) fumetto(scorta > 0 ? "PREMI ORA: CONSEGNA!" : "NIENTE PACCHI: RACCOGLILI!", p.x + 20, SUOLO - 180, scorta > 0 ? "#ffd34d" : "#ff6b6b");
-    else if (p && scorta > 0) fumetto("PORTA IN ARRIVO: PREMI SULLO ZERBINO", p.x + 20, SUOLO - 180, "#4cc9f0");
+    if (p && inZona()) fumetto("PREMI ORA: CONSEGNA!", p.x + 20, SUOLO - 212);
+    else if (p) fumetto("FERMATA IN ARRIVO: PREMI QUANDO LA STRADA SI ILLUMINA", p.x + 20, SUOLO - 212, "#4cc9f0");
     else if (q) fumetto("SALTA! ⬆", q.x + 10, SUOLO - 70);
     else if (alto) fumetto("TIENI PREMUTO = SALTO ALTO", alto.x + 9, alto.y - 14, "#4cc9f0");
     g.globalAlpha = 1;
   }
 
+  function stella(cx: number, cy: number, r: number, c: string) {
+    g.fillStyle = c; g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    g.closePath(); g.fill();
+  }
+  /** la station: capannone con le baie di carico (partenza a inizio rotta, arrivo alla fine) */
+  function disegnaStation(x: number, ritorno: boolean) {
+    g.fillStyle = "#5b6778"; g.fillRect(x, SUOLO - 150, 250, 150);
+    g.fillStyle = "#47515f"; g.fillRect(x - 6, SUOLO - 158, 262, 12);
+    g.fillStyle = "#1c2433"; g.fillRect(x + 50, SUOLO - 144, 150, 26);
+    g.fillStyle = "#ffd34d"; g.font = "900 16px ui-monospace, monospace"; g.textAlign = "center"; g.fillText("STATION", x + 125, SUOLO - 125);
+    for (let k = 0; k < 3; k++) {
+      const bx = x + 18 + k * 78;
+      g.fillStyle = "#c7cfdb"; g.fillRect(bx, SUOLO - 92, 62, 92);
+      g.fillStyle = "#9aa6b8"; for (let r = 0; r < 9; r++) g.fillRect(bx, SUOLO - 92 + r * 10, 62, 2);
+      g.fillStyle = "#ffd34d"; g.fillRect(bx, SUOLO - 98, 62, 5);
+    }
+    g.fillStyle = ritorno ? "#3ddc84" : "#4cc9f0"; g.font = "bold 12px ui-monospace, monospace";
+    g.fillText(ritorno ? "ARRIVO · FINE ROTTA" : `PARTENZA · ${caricati} PACCHI`, x + 125, SUOLO - 104);
+  }
   function disegnaOstacolo(q: Ostacolo, t: number) {
     if (q.tipo === "cumulo") { g.fillStyle = "#f4f8fd"; g.beginPath(); g.moveTo(q.x, SUOLO); g.quadraticCurveTo(q.x + 10, SUOLO - 30, q.x + 23, SUOLO - 24); g.quadraticCurveTo(q.x + 38, SUOLO - 30, q.x + 46, SUOLO); g.fill(); return; }
     if (q.tipo === "buca") { g.fillStyle = "#05080f"; g.beginPath(); g.ellipse(q.x + 23, SUOLO + 4, 20, 5, 0, 0, 6.283); g.fill(); g.strokeStyle = "#ffd34d"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(q.x + 2, SUOLO - 8); g.lineTo(q.x + 2, SUOLO); g.moveTo(q.x + 44, SUOLO - 8); g.lineTo(q.x + 44, SUOLO); g.stroke(); return; }
@@ -402,9 +450,9 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       g.beginPath(); g.moveTo(rx + Math.cos(a) * 6, y0 - 6 + Math.sin(a) * 6); g.lineTo(rx - Math.cos(a) * 6, y0 - 6 - Math.sin(a) * 6); g.stroke();
     }
     pupazzetto(X + LV * 0.38 + 13, y0 - AV, 1, t, true);
-    // pacchi a bordo, sul tetto: si vede quanti ne hai
+    // pacchi ancora a bordo, sul tetto (fino a 12 disegnati)
     g.fillStyle = "#c8975a";
-    for (let i = 0; i < Math.min(scorta, 9); i++) g.fillRect(X + 4 + (i % 3) * 11, y0 - AV - 9 - Math.floor(i / 3) * 9, 10, 8);
+    for (let i = 0; i < Math.min(aBordo(), 12); i++) g.fillRect(X + 2 + (i % 3) * 11, y0 - AV - 9 - Math.floor(i / 3) * 9, 10, 8);
     g.globalAlpha = 1;
   }
 
@@ -420,12 +468,18 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     g.textAlign = "left"; g.font = "bold 14px ui-monospace, monospace";
     g.fillStyle = "#ff6b6b"; g.fillText("1UP", 14, 22); g.fillStyle = "#fff"; g.fillText(cifre(punti), 50, 22);
     g.fillStyle = "#ff6b6b"; g.fillText("HI", 130, 22); g.fillStyle = "#ffd34d"; g.fillText(cifre(hiScore()), 152, 22);
-    // livello e quota di consegne con la barra
-    const q = quotaLivello(livello), fatte = Math.min(consegneLiv, q);
-    g.fillStyle = "#4cc9f0"; g.fillText(`LV ${livello}`, 14, 44); g.fillStyle = "#dbe7f5"; g.font = "bold 11px ui-monospace, monospace"; g.fillText(nomeLivello(livello), 60, 44);
-    g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(14, 52, 150, 8); g.fillStyle = "#3ddc84"; g.fillRect(14, 52, 150 * fatte / q, 8);
-    g.fillStyle = "#fff"; g.font = "bold 11px ui-monospace, monospace"; g.fillText(`🔔 CONSEGNE ${fatte}/${q}`, 170, 60);
-    g.fillText(`📦 A BORDO ${scorta}/9${multe ? `   📸 MULTE ${multe}` : ""}`, 14, 78);
+    // la rotta: barra dei pacchi (verde consegnati, rosso mancati o danneggiati), a bordo, DCR fin qui
+    g.fillStyle = "#4cc9f0"; g.fillText(`ROTTA ${livello}`, 14, 44); g.fillStyle = "#dbe7f5"; g.font = "bold 11px ui-monospace, monospace"; g.fillText(nomeLivello(livello), 92, 44);
+    const bw = 160, persi = mancati + danneggiati;
+    g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(14, 52, bw, 8);
+    g.fillStyle = "#3ddc84"; g.fillRect(14, 52, bw * consegnati / caricati, 8);
+    g.fillStyle = "#ff6b6b"; g.fillRect(14 + bw * consegnati / caricati, 52, bw * persi / caricati, 8);
+    const tentati = consegnati + persi;
+    g.fillStyle = "#fff"; g.font = "bold 11px ui-monospace, monospace";
+    g.fillText(`✓ ${consegnati}  ✗ ${persi}  📦 A BORDO ${aBordo()}/${caricati}`, 182, 60);
+    g.fillStyle = tentati === 0 || dcr(consegnati, tentati) >= 90 ? "#3ddc84" : dcr(consegnati, tentati) >= 75 ? "#ffd34d" : "#ff6b6b";
+    g.fillText(`DCR ${tentati ? dcr(consegnati, tentati).toLocaleString("it-IT") : "100"}%`, 14, 78);
+    if (multe) { g.fillStyle = "#ff6b6b"; g.fillText(`📸 MULTE ${multe}`, 110, 78); }
     if (rilassatoPartita) { g.fillStyle = "#9fb3d1"; g.fillText("RITMO RILASSATO · FUORI CLASSIFICA", 14, 94); }
     // vite in alto a destra (sotto i pulsanti)
     g.textAlign = "right"; g.font = "bold 11px ui-monospace, monospace"; g.fillStyle = "#dbe7f5"; g.fillText("VITE", WL - 14, 52);
@@ -440,19 +494,28 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       const n = 3 - Math.floor((t - faseT0) / 700);
       if (ripresa) titolo("PRONTI?", ALTO / 2 - 40, 28, "#4cc9f0");
       else {
-        titolo(`LIVELLO ${livello}`, ALTO / 2 - 62, 26, "#4cc9f0");
+        titolo(`ROTTA ${livello}`, ALTO / 2 - 62, 26, "#4cc9f0");
         g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center"; g.fillText(nomeLivello(livello), WL / 2, ALTO / 2 - 40);
-        g.fillText(`Consegne da fare: ${q}`, WL / 2, ALTO / 2 - 22);
+        g.fillText(`Caricati in station: ${caricati} pacchi · ${caricati} fermate`, WL / 2, ALTO / 2 - 22);
       }
       titolo(n > 0 ? String(n) : "VIA!", ALTO / 2 + 18, 40);
     }
     if (fase === "clear") {
-      titolo("STAGE CLEAR!", ALTO / 2 - 50, 32);
+      // riepilogo della rotta al rientro in station, con il DCR
+      g.fillStyle = "rgba(6,26,54,.82)"; g.fillRect(WL / 2 - 175, ALTO / 2 - 104, 350, 196);
+      titolo(bocciata ? "ROTTA BOCCIATA" : "ROTTA COMPLETATA!", ALTO / 2 - 74, 24, bocciata ? "#ff6b6b" : "#ffd34d");
       g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center";
-      g.fillText(`BONUS LIVELLO    ${cifre(1000 * livello, 5)}`, WL / 2, ALTO / 2 - 20);
-      g.fillText(multeLiv === 0 ? "NESSUNA MULTA    00500" : `MULTE ${multeLiv}          00000`, WL / 2, ALTO / 2);
-      g.fillText(`PACCHI A BORDO   ${cifre(20 * scorta, 5)}`, WL / 2, ALTO / 2 + 20);
-      g.fillStyle = "#ffd34d"; g.fillText(`TOTALE          +${cifre(bonus, 5)}`, WL / 2, ALTO / 2 + 44);
+      g.fillText(`CARICATI ${caricati} · CONSEGNATI ${consegnati}`, WL / 2, ALTO / 2 - 46);
+      g.fillText(`MANCATI (TORNANO IN STATION) ${mancati} · DANNEGGIATI ${danneggiati}`, WL / 2, ALTO / 2 - 28);
+      const f = fasciaDcr(dcrRotta);
+      g.font = "900 26px ui-monospace, monospace"; g.fillStyle = f === "FANTASTIC" ? "#3ddc84" : f === "GREAT" ? "#4cc9f0" : f === "FAIR" ? "#ffd34d" : "#ff6b6b";
+      g.fillText(`DCR ${dcrRotta.toLocaleString("it-IT")}% · ${f}`, WL / 2, ALTO / 2 + 6);
+      g.font = "bold 13px ui-monospace, monospace"; g.fillStyle = "#fff";
+      if (bocciata) g.fillText(`Sotto il ${DCR_MINIMO}%: −1 VITA, la rotta si rifà`, WL / 2, ALTO / 2 + 34);
+      else {
+        g.fillText(`${multeLiv === 0 ? "NESSUNA MULTA +500" : `MULTE ${multeLiv}`}${dcrRotta >= 100 ? " · 100% +1000" : ""}`, WL / 2, ALTO / 2 + 32);
+        g.fillStyle = "#ffd34d"; g.fillText(`BONUS ROTTA +${cifre(bonus, 5)}`, WL / 2, ALTO / 2 + 56);
+      }
     }
     if (fase === "gameover") titolo("GAME OVER", ALTO / 2 - 20, 40, "#ff6b6b");
   }
@@ -489,7 +552,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     fase = "intro"; pausaBtn.hidden = true; audio.abbassa(false);
     schermata(`
       <h2 class="ac-tit">L'ULTIMA CONSEGNA<br>DELLA VIGILIA</h2>
-      <p class="ac-sub">Raccogli i pacchi per strada e consegnali alle porte. Ogni livello ha la sua quota di consegne. Hai 3 vite.</p>
+      <p class="ac-sub">Parti dalla station con il furgone carico, consegna a ogni fermata e torna con il DCR più alto che puoi. Hai 3 vite.</p>
       <p class="ac-hi">HI-SCORE ${top[0] ? `${top[0].sigla} ${cifre(top[0].punti)}` : "------"}${record ? ` · TUO RECORD ${cifre(record)}` : ""}</p>
       ${trucco ? `<p class="ac-trucco">★ TRUCCO ATTIVO: FIOCCO INVINCIBILE (niente classifica) ★</p>` : ""}
       <div class="ac-menu">${tastoMenu("gioca", "▶ GIOCA", true)}${tastoMenu("aiuto", "❓ COME SI GIOCA")}${tastoMenu("opzioni", "⚙ OPZIONI")}${tastoMenu("classifica", "🏆 CLASSIFICA")}</div>
@@ -497,7 +560,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   }
   function menuPausa() {
     schermata(`<h2 class="ac-tit">PAUSA</h2>
-      <p class="ac-sub">LV ${livello} · ${cifre(punti)} punti · ${vite} ${vite === 1 ? "vita" : "vite"}</p>
+      <p class="ac-sub">Rotta ${livello} · ${cifre(punti)} punti · ${vite} ${vite === 1 ? "vita" : "vite"} · consegnati ${consegnati}/${caricati}</p>
       <div class="ac-menu">${tastoMenu("riprendi", "▶ RIPRENDI", true)}${tastoMenu("aiuto", "❓ COME SI GIOCA")}${tastoMenu("opzioni", "⚙ OPZIONI")}${tastoMenu("ricomincia", "↻ RICOMINCIA")}${tastoMenu("esci", "✕ ESCI AL LOGIN")}</div>`, riprendi);
   }
   function pausa() {
@@ -537,18 +600,18 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     schermata(`<h2 class="ac-tit">COME SI GIOCA</h2><div class="ac-help">
       <p><b>Un solo tasto</b>: Spazio (o ↑, Invio, il tasto scelto nelle opzioni, un tocco sullo schermo, A sul controller).<br>Serve a <b>saltare</b>; tienilo premuto per saltare più in alto. Davanti a una porta serve a <b>consegnare</b>.</p>
       <ol>
-        <li><b>Raccogli i pacchi 📦</b> lungo la strada, anche saltando: li vedi sul tetto del furgone (al massimo 9).</li>
-        <li><b>Consegna</b>: quando arriva una porta con il campanello 🔔 e lo zerbino diventa giallo, premi. Al centro dello zerbino è <b>PERFETTA</b> (punti doppi). Zerbino rosso = non hai pacchi.</li>
-        <li><b>Fai la quota</b> del livello (la barra verde in alto): STAGE CLEAR, bonus e livello dopo, più veloce.</li>
+        <li><b>Si parte dalla station</b> con il furgone carico: ogni rotta ha i suoi pacchi (10 nella prima, poi 2 in più a rotta), uno per fermata. Li vedi sul tetto e in alto a sinistra.</li>
+        <li><b>Consegna</b>: a ogni porta con il campanello 🔔 la strada davanti si illumina: premi in quel momento (anche in salto). Al centro è <b>PERFETTA</b> (punti doppi). Le porte <span class="ac-prime">PRIME</span> valgono il doppio. Finestre verdi ✓ = consegnato; spente ✗ = consegna mancata, il pacco torna in station.</li>
+        <li><b>Rientro in station</b>: il riepilogo della rotta con il tuo <b>DCR</b> (consegnati ÷ caricati): FANTASTIC dal 98%, GREAT dal 90%, FAIR dal 75%, sotto POOR. Sotto il ${DCR_MINIMO}% la rotta è bocciata: una vita in meno e la rifai.</li>
       </ol>
-      <p><b>SERIE ×1…×5</b>: ogni consegna di fila alza il moltiplicatore, che vale per <b>tutti</b> i punti (pacchi e consegne). Se ti colpiscono o salti una porta con pacchi a bordo, torna a ×1.</p>
-      <p><b>Ostacoli</b> (si saltano): cumulo di neve, buca, autovelox 📸, sbarra ZTL 📸. Se li prendi perdi una vita e un pacco; autovelox e ZTL danno anche la multa. Senza vite: GAME OVER.</p>
-      <p><b>Bonus</b>: <span class="ac-prime">Prime</span> = 50 punti e 2 pacchi · ☕ caffè = punti ×2 per 5 secondi · una vita in più ogni ${PUNTI_VITA.toLocaleString("it-IT")} punti (massimo ${VITE_MAX}).</p>
-      <p><b>Fine livello</b>: 1.000 × livello, +500 se nessuna multa, +20 per ogni pacco rimasto a bordo.</p>
+      <p><b>SERIE ×1…×5</b>: ogni consegna di fila alza il moltiplicatore, che vale per <b>tutti</b> i punti. Una consegna mancata o un colpo la riportano a ×1.</p>
+      <p><b>Ostacoli</b> (si saltano): cumulo di neve, buca, autovelox 📸, sbarra ZTL 📸. Se li prendi perdi una vita e un pacco si danneggia (DCR più basso); autovelox e ZTL danno anche la multa. Senza vite: GAME OVER.</p>
+      <p><b>Per strada</b>: ⭐ stelle del feedback dei clienti (punti, anche in alto: salto lungo) · ☕ caffè = punti ×2 per 5 secondi · una vita in più ogni ${PUNTI_VITA.toLocaleString("it-IT")} punti (massimo ${VITE_MAX}).</p>
+      <p><b>Fine rotta</b>: 1.000 × rotta in proporzione al DCR, +1.000 con il 100%, +500 senza multe.</p>
       <p><b>Pausa</b>: P o Esc (Start sul controller).</p>
       </div><div class="ac-menu">${tastoMenu("indietro", "← INDIETRO", true)}</div>`, indietro);
   }
-  const tabellaTop = (mio: number | null) => (top.length ? top.map((r, i) => `<tr class="${mio === i + 1 ? "ac-mio" : ""}"><td>${i + 1}°</td><td>${r.sigla}</td><td>${cifre(r.punti)}</td><td>LV ${r.livello ?? 1}</td></tr>`).join("") : `<tr><td colspan="4">Ancora nessuno: sii il primo!</td></tr>`);
+  const tabellaTop = (mio: number | null) => (top.length ? top.map((r, i) => `<tr class="${mio === i + 1 ? "ac-mio" : ""}"><td>${i + 1}°</td><td>${r.sigla}</td><td>${cifre(r.punti)}</td><td>LV ${r.livello ?? 1}</td><td>DCR ${(r.dcr ?? 0).toLocaleString("it-IT")}%</td></tr>`).join("") : `<tr><td colspan="5">Ancora nessuno: sii il primo!</td></tr>`);
   function menuClassifica(indietro: () => void) {
     schermata(`<h2 class="ac-tit">HIGH SCORES</h2><table class="ac-tab"><tbody>${tabellaTop(null)}</tbody></table>
       <p class="ac-aiuto">I 10 migliori della stagione · tuo record su questo computer: ${cifre(record)}</p>
@@ -565,7 +628,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     if (nuovoRecord) { record = punti; scrivi(CHIAVE_RECORD, String(punti)); }
     schermata(`
       <h2 class="ac-tit ac-rosso">GAME OVER</h2>
-      <div class="ac-stat"><div><b>${punti}</b><span>punti</span></div><div><b>${livello}</b><span>livello</span></div><div><b>${consegne}</b><span>consegne</span></div><div><b>${pacchi}</b><span>pacchi</span></div><div><b>${multe}</b><span>multe</span></div></div>
+      <div class="ac-stat"><div><b>${punti}</b><span>punti</span></div><div><b>${livello}</b><span>rotta</span></div><div><b>${consegne}/${pacchi}</b><span>consegnati</span></div><div><b>${dcr(consegne, pacchi).toLocaleString("it-IT")}%</b><span>DCR · ${fasciaDcr(dcr(consegne, pacchi))}</span></div><div><b>${multe}</b><span>multe</span></div></div>
       <p class="ac-voto">Voto: <b>${v}</b>${nuovoRecord ? " · nuovo record su questo computer!" : ""}</p>
       ${v === "Top DSP" && inClassifica() ? `<p class="ac-premio">🎁 Fiocco ha guadagnato il berretto da corriere!</p>` : ""}
       <div class="ac-dopo"></div>`, intro);
@@ -606,7 +669,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     sigla.attiva = false; suono("scegli");
     dove.innerHTML = `<p class="ac-aiuto">Salvo…</p>`;
     try {
-      const r = await fetch("/api/arcade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sigla: s, punti, pacchi, consegne, multe, livello, gettone }) });
+      const r = await fetch("/api/arcade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sigla: s, punti, pacchi, consegne, multe, livello, dcr: dcr(consegne, pacchi), gettone }) });
       const j = await r.json();
       if (r.ok) { top = j.top; mostraClassifica(dove, j.posizione || null, null); }
       else mostraClassifica(dove, null, j.errore ? `Non salvato: ${j.errore}.` : "Non salvato.");
@@ -697,7 +760,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       if (t - faseT0 > 2800) fase = "gioco";
     }
     if (fase === "gioco" && t >= fermoFino) aggiorna(dt, ms);
-    if (fase === "clear") { if (Math.random() < 0.06 * dt) fuochi(); if (t - faseT0 > (ridotto ? 2200 : 3400)) prossimoLivello(); }
+    if (fase === "clear") { if (!bocciata && Math.random() < 0.06 * dt) fuochi(); if (t - faseT0 > (ridotto ? 3000 : 4200)) prossimoLivello(); }
     if (fase === "gameover" && t - faseT0 > 2400) fine();
     for (const s of scintille) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += s.peso * dt; s.vita -= 0.014 * dt; }
     scintille = scintille.filter((s) => s.vita > 0);
@@ -778,6 +841,7 @@ const STILE = `
 .ac-tab td{padding:3px 12px;text-align:left}
 .ac-tab td:nth-child(3){text-align:right;color:#ffd34d}
 .ac-tab td:nth-child(4){color:#4cc9f0}
+.ac-tab td:nth-child(5){color:#3ddc84;font-size:13px}
 .ac-tab .ac-mio td{background:rgba(255,211,77,.18);color:#fff}
 .ac-opz{display:flex;flex-direction:column;gap:6px;text-align:left;font:14px system-ui,sans-serif}
 .ac-riga{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.05)}

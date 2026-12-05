@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bonusLivello, entraInClassifica, nomeLivello, punteggioCredibile, quotaLivello, siglaPulita, siglaValida, voto } from "@/domain/arcade";
+import { bonusRotta, dcr, entraInClassifica, fasciaDcr, nomeLivello, pacchiRotta, punteggioCredibile, siglaPulita, siglaValida, voto } from "@/domain/arcade";
 
 describe("classifica arcade", () => {
   it("sigla di 3 lettere come nei cabinati", () => {
@@ -16,16 +16,19 @@ describe("classifica arcade", () => {
     expect(entraInClassifica(top, 551)).toBe(true);
     expect(entraInClassifica([], 0)).toBe(false);
   });
-  it("livelli: quota, nomi, bonus, voto", () => {
-    expect([quotaLivello(1), quotaLivello(3)]).toEqual([5, 7]);
-    expect(nomeLivello(1)).toBe("VIA EMILIA");
+  it("rotte: pacchi caricati, DCR, fasce, bonus, voto", () => {
+    expect([pacchiRotta(1), pacchiRotta(3)]).toEqual([10, 14]);
+    expect([dcr(9, 10), dcr(2, 3), dcr(0, 0)]).toEqual([90, 66.7, 0]);
+    expect([fasciaDcr(100), fasciaDcr(92), fasciaDcr(80), fasciaDcr(60)]).toEqual(["FANTASTIC", "GREAT", "FAIR", "POOR"]);
+    expect(bonusRotta(2, 100, 0)).toBe(3500);
+    expect(bonusRotta(2, 50, 1)).toBe(1000);
     expect(nomeLivello(6)).toBe("VIA EMILIA · GIRO 2");
-    expect(bonusLivello(2, 0, 3)).toBe(2560);
     expect([voto(1), voto(2), voto(4), voto(6)]).toEqual(["Rookie", "Corriere", "Veterano", "Top DSP"]);
   });
   it("il server scarta punteggi non credibili", () => {
-    const ok = { punti: 3200, pacchi: 30, consegne: 8, multe: 2, livello: 2, trascorsiMs: 95_000 };
+    const ok = { punti: 3200, pacchi: 22, consegne: 18, multe: 2, livello: 2, dcr: 81.8, trascorsiMs: 95_000 };
     expect(punteggioCredibile(ok)).toBeNull();
+    expect(punteggioCredibile({ ...ok, dcr: 99 })).toBe("DCR incoerente");
     expect(punteggioCredibile({ ...ok, trascorsiMs: 4_000 })).toBe("partita troppo breve");
     expect(punteggioCredibile({ ...ok, punti: 999_999 })).toBe("punteggio fuori scala");
     expect(punteggioCredibile({ ...ok, livello: 4 })).toBe("livello non raggiunto");
