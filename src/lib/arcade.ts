@@ -26,18 +26,18 @@ export function leggiGettone(g: string): number | null {
 /** stagione = anno del dicembre (gennaio appartiene al dicembre prima) */
 export const stagioneOra = (d = new Date()) => (d.getMonth() === 11 ? d.getFullYear() : d.getFullYear() - 1);
 
-export async function classifica(stagione = stagioneOra()): Promise<(Riga & { voto: string })[]> {
-  const r = await db.arcadePunteggio.findMany({ where: { stagione }, orderBy: [{ punti: "desc" }, { creatoIl: "asc" }], take: POSTI_CLASSIFICA, select: { sigla: true, punti: true, voto: true } });
+export async function classifica(stagione = stagioneOra()): Promise<(Riga & { voto: string; livello: number })[]> {
+  const r = await db.arcadePunteggio.findMany({ where: { stagione }, orderBy: [{ punti: "desc" }, { creatoIl: "asc" }], take: POSTI_CLASSIFICA, select: { sigla: true, punti: true, voto: true, livello: true } });
   return r;
 }
 
-export async function salva(x: { sigla: string; punti: number; pacchi: number; consegne: number; multe: number; gettone: string }) {
+export async function salva(x: { sigla: string; punti: number; pacchi: number; consegne: number; multe: number; livello: number; gettone: string }) {
   const stagione = stagioneOra();
   // non più di 20 salvataggi al minuto in tutto: una pagina pubblica non deve poter riempire il database
   const recenti = await db.arcadePunteggio.count({ where: { creatoIl: { gte: new Date(Date.now() - 60_000) } } });
   if (recenti >= 20) return { errore: "troppe partite in questo momento, riprova tra un minuto" } as const;
   if (await db.arcadePunteggio.findUnique({ where: { gettone: x.gettone } })) return { errore: "partita già salvata" } as const;
-  await db.arcadePunteggio.create({ data: { stagione, sigla: x.sigla, punti: x.punti, pacchi: x.pacchi, consegne: x.consegne, multe: x.multe, voto: voto(x.punti), gettone: x.gettone } });
+  await db.arcadePunteggio.create({ data: { stagione, sigla: x.sigla, punti: x.punti, pacchi: x.pacchi, consegne: x.consegne, multe: x.multe, livello: x.livello, voto: voto(x.livello), gettone: x.gettone } });
   // si tengono i 50 migliori della stagione e le ultime due stagioni
   const tieni = await db.arcadePunteggio.findMany({ where: { stagione }, orderBy: [{ punti: "desc" }, { creatoIl: "asc" }], take: 50, select: { id: true } });
   await db.arcadePunteggio.deleteMany({ where: { OR: [{ stagione, id: { notIn: tieni.map((t) => t.id) } }, { stagione: { lt: stagione - 1 } }] } });

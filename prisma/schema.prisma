@@ -1976,6 +1976,7 @@ model ArcadePunteggio {
   pacchi   Int
   consegne Int
   multe    Int
+  livello  Int      @default(1) // livello raggiunto
   voto     String
   gettone  String   @unique // la partita da cui viene: ogni partita si salva una volta sola
   creatoIl DateTime @default(now())
