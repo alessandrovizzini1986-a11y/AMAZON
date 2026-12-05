@@ -1588,6 +1588,22 @@ model PersonaleBustaVoce {
   @@id([mese, station, gruppo, categoria, voce])
 }
 
+// Competenze di ogni busta per persona, divise per categoria (le stesse di PersonaleBustaVoce): servono al Costo per rotta
+// quando per quel mese non c'è il report payroll. Costo azienda = (competenze + TFR) × coefficiente tarato sul payroll.
+// Dati personali: li vede solo il super admin, non escono dal sito.
+model BustaCostoPersona {
+  meseBusta String // AAAA-MM della busta
+  station   String
+  gruppo    String // SIC
+  codice    String // matricola in busta
+  nome      String @default("")
+  categorie Json // { RETRIBUZIONE: 1850.2, TRASFERTE: 310, ASSENZE_NON_PAGATE: -140.5, ... } solo competenze e assenze trattenute
+  tfr       Float  @default(0) // quota TFR del mese
+
+  @@id([meseBusta, station, gruppo, codice])
+  @@index([meseBusta])
+}
+
 // Ore per persona e mese di busta: ore lavorate dal calendario (mese di lavoro), straordinari e maggiorazioni dalle voci. Nessun importo.
 model PersonaleOrePersona {
   mese       String

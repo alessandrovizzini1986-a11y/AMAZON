@@ -11,7 +11,7 @@ const td = "px-2 py-1.5 border-b border-slate-100", tdn = td + " text-right tabu
 const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 type Ordine = "costoRotta" | "costoAssenze" | "rotte" | "ggAssenze";
 
-export function RottaClient({ righe, mesi, mesiPayroll, esclusi }: { righe: RigaRotta[]; mesi: string[]; mesiPayroll: string[]; esclusi: number }) {
+export function RottaClient({ righe, mesi, mesiPayroll, mesiBuste, esclusi }: { righe: RigaRotta[]; mesi: string[]; mesiPayroll: string[]; mesiBuste: string[]; esclusi: number }) {
   const [mese, setMese] = useState(mesi[mesi.length - 1] ?? "");
   const [station, setStation] = useState("");
   const [ordine, setOrdine] = useState<Ordine>("costoRotta");
@@ -38,22 +38,23 @@ export function RottaClient({ righe, mesi, mesiPayroll, esclusi }: { righe: Riga
     const wb = new ExcelJS.Workbook();
     const e = "#,##0.00";
     tabella(wb.addWorksheet("Driver"), "Driver", [
-      { name: "Nome", width: 30 }, { name: "Matricola" }, { name: "Station" }, { name: "Part-time %" }, { name: "Mesi" }, { name: "Costo €", numFmt: e }, { name: "Rotte" }, { name: "Rotte stimate" },
+      { name: "Nome", width: 30 }, { name: "Matricola" }, { name: "Station" }, { name: "Fonte del costo" }, { name: "Part-time %" }, { name: "Mesi" }, { name: "Costo €", numFmt: e }, { name: "Rotte" }, { name: "Rotte stimate" },
       { name: "Gg malattia" }, { name: "Gg infortunio" }, { name: "Gg altre assenze" }, { name: "Gg ferie e ROL" }, { name: "Costo per rotta €", numFmt: e }, { name: "Costo per rotta senza assenze €", numFmt: e }, { name: "Costo delle assenze €", numFmt: e },
-    ], ordinate.map((r) => [r.nome, r.matr, r.station, r.pctPt || 100, r.mese, r.costo, r.rotte, r.rotteStimate ? "SI" : "", r.ggMalattia, r.ggInfortunio, r.ggAltre, r.ggFerieRol, r.costoRotta, r.costoRottaSenzaAssenze, r.costoAssenze]));
+    ], ordinate.map((r) => [r.nome, r.matr, r.station, r.fonte === "payroll" ? "payroll" : r.fonte === "buste" ? "buste (stima)" : "payroll + buste", r.pctPt || 100, r.mese, r.costo, r.rotte, r.rotteStimate ? "SI" : "", r.ggMalattia, r.ggInfortunio, r.ggAltre, r.ggFerieRol, r.costoRotta, r.costoRottaSenzaAssenze, r.costoAssenze]));
     tabella(wb.addWorksheet("Station"), "Station", [
       { name: "Station" }, { name: "Driver" }, { name: "Costo €", numFmt: e }, { name: "Rotte" }, { name: "Costo per rotta €", numFmt: e }, { name: "Senza assenze €", numFmt: e }, { name: "Costo delle assenze €", numFmt: e }, { name: "Rotte perse %", numFmt: "0.0%" },
     ], perStation.map((s) => [s.s, s.driver, s.costo, s.rotte, s.costoRotta, s.senza, s.ass, s.perse]));
     await scarica(wb, `Costo_per_rotta_${mese === "TUTTI" ? "tutti" : mese}${station ? `_${station}` : ""}.xlsx`);
   };
 
-  if (!mesi.length) return <p className="card p-4 text-sm text-slate-600">Serve almeno un mese di lavoro con il suo payroll e quello del mese dopo (payroll caricati: {mesiPayroll.join(", ") || "nessuno"}). Caricali in Costi → Consuntivo.</p>;
+  if (!mesi.length) return <p className="card p-4 text-sm text-slate-600">Serve almeno un mese di lavoro con il costo di quel mese e del mese dopo (dal payroll o dalle buste). Payroll caricati: {mesiPayroll.join(", ") || "nessuno"}.</p>;
   return (
     <div className="flex flex-col gap-5">
       <div className="card p-4 text-sm text-slate-700">
         <p><b>Come si calcola.</b> Costo del mese di lavoro = parte fissa del suo payroll (paga base, ratei di 13ª/14ª, ferie, TFR, indennità fisse) + parte variabile del payroll del mese dopo (trasferte, straordinari, festività, carenza e integrazione, assenze trattenute), con gli oneri. Rotte = giornate lavorate (più di 4 ore) dal calendario delle buste.</p>
         <p className="mt-1"><b>Costo delle assenze</b> = quanto si è pagato per le rotte non fatte per malattia, infortunio e tutte le altre assenze (anche quelle tutelate: sono comunque un costo). Ferie e ROL sono fisiologici: restano dentro il costo per rotta, ma non nel costo delle assenze. &quot;Senza assenze&quot; = quanto costerebbe la rotta se quei giorni li avesse lavorati.</p>
-        <p className="mt-1 text-slate-500">Mesi completi: {mesi.map(nomeMese).join(", ")} (payroll caricati: {mesiPayroll.map(nomeMese).join(", ")}: per ogni mese di lavoro servono il suo payroll e quello dopo). Solo driver: {esclusi} dispatcher e impiegati esclusi.{stimate ? ` Per ${stimate} driver le rotte sono stimate dalle ore lavorate (in busta non c'è il conteggio delle giornate).` : ""}</p>
+        <p className="mt-1"><b>Senza payroll</b> il costo viene dalle buste: (competenze + quota TFR) × 1,3, il coefficiente tarato sul payroll vero (contributi, INAIL e ratei compresi). Il payroll, dove c&apos;è, vince.</p>
+        <p className="mt-1 text-slate-500">Mesi completi: {mesi.map(nomeMese).join(", ")}. Costo dal payroll: {mesiPayroll.map(nomeMese).join(", ") || "nessun mese"}; dalle buste: {mesiBuste.map(nomeMese).join(", ") || "nessun mese"} (per ogni mese di lavoro servono quel mese e il dopo). Solo driver: {esclusi} dispatcher e impiegati esclusi.{stimate ? ` Per ${stimate} driver le rotte sono stimate dalle ore lavorate (in busta non c'è il conteggio delle giornate).` : ""}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -106,14 +107,14 @@ export function RottaClient({ righe, mesi, mesiPayroll, esclusi }: { righe: Riga
           <tbody>{ordinate.map((r, i) => (
             <tr key={r.matr + r.mese}>
               <td className={td + " text-ink-muted"}>{i + 1}</td><td className={td + " font-medium"}>{r.nome}</td><td className={td}>{r.station}</td><td className={tdn}>{r.pctPt ? `${Math.round(r.pctPt)}%` : "FT"}</td>
-              <td className={tdn}>{eur(r.costo)}</td><td className={tdn}>{r.rotte}{r.rotteStimate && <span className="text-ink-faint" title="stimate dalle ore lavorate">*</span>}</td>
+              <td className={tdn} title={r.fonte === "payroll" ? "dal payroll" : r.fonte === "buste" ? "stimato dalle buste" : "in parte dal payroll, in parte dalle buste"}>{eur(r.costo)}{r.fonte !== "payroll" && <span className="text-ink-faint">°</span>}</td><td className={tdn}>{r.rotte}{r.rotteStimate && <span className="text-ink-faint" title="stimate dalle ore lavorate">*</span>}</td>
               <td className={tdn} title={`malattia ${r.ggMalattia}, infortunio ${r.ggInfortunio}, altre ${r.ggAltre}`}>{r.ggAssenze || ""}</td><td className={tdn}>{r.ggFerieRol || ""}</td>
               <td className={tdn + " font-semibold"}>{r.costoRotta != null ? eur(r.costoRotta) : <span className="text-danger">nessuna rotta</span>}</td>
               <td className={tdn}>{r.costoRottaSenzaAssenze != null ? eur(r.costoRottaSenzaAssenze) : "—"}</td><td className={tdn}>{r.costoAssenze ? eur(r.costoAssenze) : ""}</td>
             </tr>
           ))}</tbody>
         </table></div>
-        <p className="text-xs text-ink-muted">* rotte stimate dalle ore lavorate. Passa il mouse sui giorni di assenza per il dettaglio.</p>
+        <p className="text-xs text-ink-muted">* rotte stimate dalle ore lavorate · ° costo stimato dalle buste (manca il payroll). Passa il mouse sui giorni di assenza per il dettaglio.</p>
       </section>
     </div>
   );

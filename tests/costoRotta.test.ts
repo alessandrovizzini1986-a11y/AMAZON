@@ -37,3 +37,26 @@ describe("costo per rotta", () => {
     expect(tot).toMatchObject({ rotte: 20, ggAssenze: 20 });
   });
 });
+
+describe("costo per rotta dalle buste, dove manca il payroll", () => {
+  it("competenze fisse della busta del mese + variabili della busta dopo, × coefficiente; il payroll vince dove c'è", () => {
+    const buste: { meseBusta: string; station: string; codice: string; nome: string; categorie: Record<string, number>; tfr: number }[] = [
+      { meseBusta: "2026-07", station: "DXX1", codice: "A", nome: "P A", categorie: { RETRIBUZIONE: 2000, TRASFERTE: 300, ANTICIPI_INPS: 500, MENSILITA: 999 }, tfr: 150 },
+      { meseBusta: "2026-08", station: "DXX1", codice: "A", nome: "P A", categorie: { RETRIBUZIONE: 2000, TRASFERTE: 200, STRAORDINARI: 100, ASSENZE_NON_PAGATE: -50 }, tfr: 150 },
+      // per settembre c'è il payroll: la busta di settembre si ignora
+      { meseBusta: "2026-09", station: "DXX1", codice: "A", nome: "P A", categorie: { RETRIBUZIONE: 9999 }, tfr: 0 },
+    ];
+    const payroll = [p("2026-09", "A", "BASE", 2000), p("2026-09", "A", "TRASFERTA", 250)];
+    const lavoro = [{ meseLavoro: "2026-07", codice: "A", oreOrdinarie: 168, ggFerie: 0, oreRol: 0, oreExf: 0 }, { meseLavoro: "2026-08", codice: "A", oreOrdinarie: 168, ggFerie: 0, oreRol: 0, oreExf: 0 }];
+    const assenze = [{ mese: "2026-07", codice: "A", ggLavorati: 20, ggMalattia: 0, ggInfortunio: 0, ggAltre: 0 }, { mese: "2026-08", codice: "A", ggLavorati: 20, ggMalattia: 0, ggInfortunio: 0, ggAltre: 0 }];
+    const d = costoPerRotta({ payroll, buste, coeffBuste: 1.3, lavoro, assenze, anagrafica: [{ matricola: "A", mansione: "AUTISTA", pctPt: 0 }] });
+    expect(d.mesi).toEqual(["2026-07", "2026-08"]);
+    expect(d.mesiBuste).toEqual(["2026-07", "2026-08"]);
+    const lug = d.righe.find((r) => r.mese === "2026-07")!, ago = d.righe.find((r) => r.mese === "2026-08")!;
+    expect(lug.costo).toBeCloseTo((2000 + 150) * 1.3 + (200 + 100 - 50) * 1.3, 2);
+    expect(lug.fonte).toBe("buste");
+    // agosto: fisso dalla busta di agosto, variabile dal payroll di settembre (trasferte 250)
+    expect(ago.costo).toBeCloseTo((2000 + 150) * 1.3 + 250, 2);
+    expect(ago.fonte).toBe("misto");
+  });
+});
