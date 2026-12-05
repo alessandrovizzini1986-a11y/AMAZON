@@ -98,3 +98,13 @@ export function distanzaSegmento(px: number, py: number, ax: number, ay: number,
   const u = l2 ? limita(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
   return Math.hypot(px - (ax + u * dx), py - (ay + u * dy));
 }
+
+/**
+ * Ritmo dei fotogrammi: al massimo 60 al secondo mentre succede qualcosa (trascini, palle in volo, il pupazzo cammina),
+ * 30 quando nevica e basta. Sugli schermi a 120/144 Hz requestAnimationFrame arriva più spesso: i giri in più si saltano.
+ */
+export const MS_VIVACE = 1000 / 60, MS_CALMO = 1000 / 30;
+export const daSaltare = (t: number, ultimo: number, vivace: boolean) => t - ultimo < (vivace ? MS_VIVACE : MS_CALMO) - 2;
+/** Dopo un minuto senza mouse, tasti o tocchi (e niente in corso) la neve si ferma; riparte al primo movimento. */
+export const PAUSA_INATTIVO_MS = 60_000;
+export const daFermare = (t: number, ultimoInput: number, occupato: boolean) => !occupato && t - ultimoInput > PAUSA_INATTIVO_MS;

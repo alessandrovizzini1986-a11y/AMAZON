@@ -7,6 +7,8 @@
 export type Fase = "nevica" | "saluta" | "vola";
 export type StatoPupazzo = { stagione: number; vivo: boolean; volato: boolean };
 export const CHIAVE_PUPAZZO = "fleet:pupazzo";
+/** "1" = chi usa questo computer ha fermato la neve (pulsante "Ferma la neve"): il motore non si scarica nemmeno. */
+export const CHIAVE_SPENTA = "fleet:neve-spenta";
 
 /** La stagione è l'anno del dicembre: gennaio 2027 appartiene alla stagione 2026. */
 export const stagioneDi = (d: Date) => (d.getMonth() === 11 ? d.getFullYear() : d.getFullYear() - 1);

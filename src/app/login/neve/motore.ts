@@ -5,7 +5,9 @@
  *   che si livellano da sole; dal bordo del riquadro ogni tanto scivola giù.
  * - Toccando lo sfondo (non il riquadro) si lancia una palla di neve: cinque palle e il pupazzo prende vita.
  * - Fase "vola": il pupazzo saluta e sale in cielo, risucchiando tutta la neve.
- * Il tutto si ferma quando la scheda non è in vista; con "riduci animazioni" i fiocchi sono pochi e lenti.
+ * Il tutto si ferma quando la scheda non è in vista o dopo un minuto senza mouse, tasti o tocchi (riparte al primo movimento);
+ * al massimo 30 fotogrammi al secondo, 60 mentre succede qualcosa. Con "riduci animazioni" i fiocchi sono pochi e lenti.
+ * Pillola e fumetto sono decorativi: nascosti ai lettori di schermo (non annunciano niente mentre si scrive la password).
  */
 import type { Fase } from "./fase";
 import { festaDi } from "./feste";
@@ -13,7 +15,7 @@ import { festaDi } from "./feste";
 import {
   FRASI_ATTERRA, FRASI_BLOCCATO, FRASI_CADUTA, FRASI_CAPPELLO, FRASI_GRAZIE, FRASI_HMPF, FRASI_NOIA, FRASI_NUOVA_SCALA, FRASI_PASSI, FRASI_SALGO, FRASI_SCAVO, FRASI_SCENDO,
   FRASI_SCOCCIATO, FRASI_SOPRA, FRASI_VOLO, FRASI_VADO_CAPPELLO, FRASI_SALGO_CAPPELLO, FRASI_MAGIA, FRASI_TADA, aCaso, aperturaScala, cimaScala, distanzaSegmento, geometriaScala, latoScala,
-  limita, pallaGiocoliere, posizioneLibera, puoStareSopra, spazioScala, voloMagico, xSullaScala, type GeoScala,
+  limita, pallaGiocoliere, posizioneLibera, puoStareSopra, spazioScala, voloMagico, xSullaScala, daSaltare, daFermare, type GeoScala,
 } from "./gioco";
 
 type Fiocco = { x: number; y: number; r: number; vx: number; vy: number; f: number; vicino: boolean };
@@ -106,11 +108,11 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   document.body.appendChild(cv);
   const g = cv.getContext("2d")!;
   const suggerimento = document.createElement("div");
-  suggerimento.setAttribute("aria-live", "polite");
+  suggerimento.setAttribute("aria-hidden", "true");
   Object.assign(suggerimento.style, {
     position: "fixed", left: "50%", bottom: "max(20px, 6vh)", transform: "translateX(-50%)", zIndex: "6", pointerEvents: "none",
     background: "rgba(10, 30, 60, .72)", color: "#fff", font: "600 13px/1.3 'IBM Plex Sans', system-ui, sans-serif", padding: "8px 14px",
-    borderRadius: "999px", boxShadow: "0 6px 18px rgba(0,0,0,.25)", opacity: "0", transition: "opacity .6s", whiteSpace: "nowrap", maxWidth: "92vw",
+    borderRadius: "18px", boxShadow: "0 6px 18px rgba(0,0,0,.25)", opacity: "0", transition: "opacity .6s", width: "max-content", maxWidth: "min(92vw, 440px)", textAlign: "center",
   });
   document.body.appendChild(suggerimento);
 
@@ -154,6 +156,8 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   let fermoDa = performance.now(), turnoGioco = 0;
   const CHIAVE_POSTO = "fleet:pupazzo-posto";
   const tempoOra = () => performance.now();
+  // ultimo segno di vita di chi usa la pagina: dopo un minuto di nulla il motore si ferma (pausa) e riparte al primo movimento
+  let ultimoInput = tempoOra(), pausa = false;
 
   function misura() {
     dpr = Math.min(window.devicePixelRatio || 1, tocco ? 1.5 : 2);
@@ -218,6 +222,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     const t = tempoOra();
     if (p.ultimo && t - p.ultimo < 100) { p.vx = p.vx * 0.6 + (e.clientX - p.x) * 0.4; p.vy = p.vy * 0.6 + (e.clientY - p.y) * 0.4; }
     p.x = e.clientX; p.y = e.clientY; p.ultimo = t;
+    sveglia();
   };
   const via = () => { p.x = -999; p.y = -999; p.vx = 0; p.vy = 0; };
 
@@ -598,7 +603,10 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
 
   // ── un fotogramma
   let ultimo = tempoOra(), raf = 0, contaRiq = 0;
+  /** Sta succedendo qualcosa che merita 60 fotogrammi al secondo (o che non deve fermarsi per inattività). */
+  const vivace = (t: number) => tr.premuto || palle.length > 0 || !!verso || !!missione || !!gioco || cap.stato !== "testa" || !!pz.voloT0 || pz.alza > 0 || t - p.ultimo < 400;
   function passo(t: number) {
+    if (daSaltare(t, ultimo, vivace(t))) { raf = requestAnimationFrame(passo); return; }
     const dt = Math.min(3, (t - ultimo) / 16.67); ultimo = t;
     if (++contaRiq % 20 === 0) leggiRiquadro();
     const vento = Math.sin(t / 4000) * 0.35 + Math.sin(t / 1700) * 0.15;
@@ -698,7 +706,14 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
       if (s > 6 || (parti()[2].y < -80 && !grani.length && !fiocchi.some((f) => f.y > -50 && f.y < H))) { pz.finito = true; o.salva({ vivo: true, volato: true }); ferma(); return; }
     }
     if (pz.salto > 0 && !verso) pz.salto = Math.max(0, pz.salto - 1.2 * dt);
+    // un minuto senza nessuno davanti: si ferma (il fumetto sparisce), riparte con sveglia()
+    if (o.fase !== "vola" && daFermare(t, ultimoInput, vivace(t))) { pausa = true; pz.fumettoFino = 0; fumetto(t); return; }
     raf = requestAnimationFrame(passo);
+  }
+  function sveglia() {
+    ultimoInput = tempoOra();
+    if (!pausa || document.hidden || pz.finito) return;
+    pausa = false; ultimo = tempoOra(); raf = requestAnimationFrame(passo);
   }
 
   /** Un fiocco che si posa allarga il mucchio su tre colonne. */
@@ -718,7 +733,9 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     g.lineTo(x0 + larg, base); g.closePath();
     const gr = g.createLinearGradient(0, base - 40, 0, base);
     gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#dfe9f6");
-    g.fillStyle = gr; g.shadowColor = "rgba(140, 180, 230, .55)"; g.shadowBlur = 6; g.fill(); g.shadowBlur = 0;
+    // alone azzurrino: un tratto morbido sotto il riempimento (shadowBlur costava una sfocatura a ogni fotogramma)
+    g.strokeStyle = "rgba(140, 180, 230, .4)"; g.lineWidth = 5; g.lineJoin = "round"; g.stroke();
+    g.fillStyle = gr; g.fill();
   }
   function palla(x: number, y: number, r: number) {
     const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
@@ -817,14 +834,16 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   }
   /** Fumetto in HTML sopra tutto: sul telefono il pupazzo sta sotto il riquadro e un fumetto nel canvas finirebbe dietro. */
   const fum = document.createElement("div");
-  fum.setAttribute("aria-live", "polite");
+  fum.setAttribute("aria-hidden", "true");
+  // sotto il riquadro del login (z-10): il fumetto non copre mai i campi né il pulsante Accedi
   Object.assign(fum.style, {
-    position: "fixed", left: "0", top: "0", zIndex: "12", pointerEvents: "none", background: "#fff", color: "#123e73",
+    position: "fixed", left: "0", top: "0", zIndex: "9", pointerEvents: "none", background: "#fff", color: "#123e73",
     font: "600 13px/1.35 'IBM Plex Sans', system-ui, sans-serif", padding: "6px 11px", borderRadius: "12px",
     boxShadow: "0 2px 8px rgba(0,0,0,.25)", opacity: "0", display: "none", width: "max-content",
   });
   const coda = document.createElement("div");
-  Object.assign(coda.style, { position: "fixed", zIndex: "12", pointerEvents: "none", width: "10px", height: "10px", background: "#fff", transform: "rotate(45deg)", display: "none" });
+  coda.setAttribute("aria-hidden", "true");
+  Object.assign(coda.style, { position: "fixed", zIndex: "9", pointerEvents: "none", width: "10px", height: "10px", background: "#fff", transform: "rotate(45deg)", display: "none" });
   document.body.append(fum, coda);
   let testoFum = "", larghFum = 0, altFum = 0, statoFum = "";
   function fumetto(t: number) {
@@ -850,8 +869,10 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   else if (o.fase === "saluta") parla(fraseApertura(["Buon anno! Resto qui fino al 7 gennaio ☃", "Ancora qualche giorno e volo via ❄", "Le feste finiscono, io resisto ☃"]), 5000);
   else if (o.vivo) parla(fraseApertura(), 4500);
 
-  const visibile = () => { cancelAnimationFrame(raf); if (!document.hidden && !pz.finito) { ultimo = tempoOra(); raf = requestAnimationFrame(passo); } };
-  const ridimensiona = () => misura();
+  const visibile = () => { cancelAnimationFrame(raf); pausa = false; ultimoInput = tempoOra(); if (!document.hidden && !pz.finito) { ultimo = tempoOra(); raf = requestAnimationFrame(passo); } };
+  const ridimensiona = () => { misura(); sveglia(); };
+  // anche chi scrive nei campi o si muove con il tab conta come "c'è qualcuno"
+  const tasto = () => sveglia();
   window.addEventListener("pointermove", muovi, { passive: true });
   window.addEventListener("pointerdown", giu, { passive: true });
   const noMenu = (e: Event) => e.preventDefault();
@@ -864,6 +885,8 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
   document.addEventListener("pointerleave", via);
   window.addEventListener("resize", ridimensiona);
   document.addEventListener("visibilitychange", visibile);
+  window.addEventListener("keydown", tasto, { passive: true });
+  window.addEventListener("focusin", tasto);
   seppellisciSubito();
   raf = requestAnimationFrame(passo);
 
@@ -871,6 +894,7 @@ export function avviaNeve(o: { fase: Fase; vivo: boolean; oggi: Date; salva: (s:
     cancelAnimationFrame(raf); clearTimeout(timerSugg);
     window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerdown", giu); window.removeEventListener("pointerleave", via);
     document.removeEventListener("pointerleave", via); window.removeEventListener("resize", ridimensiona); document.removeEventListener("visibilitychange", visibile);
+    window.removeEventListener("keydown", tasto); window.removeEventListener("focusin", tasto);
     cv.remove(); suggerimento.remove(); presa.remove(); fum.remove(); coda.remove();
   }
   return ferma;
