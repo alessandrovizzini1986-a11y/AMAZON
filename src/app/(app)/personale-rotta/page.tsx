@@ -10,8 +10,9 @@ export const metadata = { title: "Costo per rotta — FleetDSP" };
 /** Costo di ogni driver SIC per rotta fatta: costo pieno del mese (payroll) ÷ rotte (calendario del LUL). Solo il super admin. */
 export default async function PersonaleRottaPage() {
   await requireSuperAdmin();
-  const [pay, lavoro, assenze, ultima] = await Promise.all([
+  const [pay, buste, lavoro, assenze, ultima] = await Promise.all([
     db.payrollRiga.groupBy({ by: ["mesePaga", "matr", "dipe", "station", "componente"], _sum: { importo: true } }),
+    db.bustaCostoPersona.findMany({ where: { gruppo: "SIC" }, select: { meseBusta: true, station: true, codice: true, nome: true, categorie: true, tfr: true } }),
     db.bustaLavoroPersona.findMany({ where: { gruppo: "SIC" }, select: { meseLavoro: true, codice: true, oreOrdinarie: true, ggFerie: true, oreRol: true, oreExf: true } }),
     db.personaleAssenzaPersona.findMany({ where: { gruppo: "SIC" }, select: { mese: true, codice: true, ggLavorati: true, ggMalattia: true, ggInfortunio: true, ggAltre: true } }),
     db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }),
@@ -19,13 +20,14 @@ export default async function PersonaleRottaPage() {
   const anagrafica = ultima ? await db.organicoPersona.findMany({ where: { versione: ultima.versione }, select: { matricola: true, mansione: true, pctPt: true } }) : [];
   const d = costoPerRotta({
     payroll: pay.map((r) => ({ mesePaga: r.mesePaga, matr: r.matr, dipe: r.dipe, station: r.station, componente: r.componente, importo: Number(r._sum.importo ?? 0) })),
+    buste: buste.map((b) => ({ ...b, categorie: (b.categorie ?? {}) as Record<string, number> })),
     lavoro, assenze, anagrafica,
   });
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Personale" title="Costo per rotta"
         subtitle="Quanto ci costa ogni driver SIC per ogni rotta che fa davvero: costo pieno del mese (payroll) diviso le rotte del calendario delle buste. Le assenze non abbassano il costo quanto abbassano le rotte. La vedi solo tu." />
-      <RottaClient righe={d.righe} mesi={d.mesi} mesiPayroll={d.mesiPayroll} esclusi={d.esclusi} />
+      <RottaClient righe={d.righe} mesi={d.mesi} mesiPayroll={d.mesiPayroll} mesiBuste={d.mesiBuste} esclusi={d.esclusi} />
     </div>
   );
 }
