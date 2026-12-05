@@ -18,6 +18,8 @@ const ALTO = 360, SUOLO = 292, X = 70, LV = 104, AV = 46;
 const CHIAVE_RECORD = "fleet:arcade-record";
 export const CHIAVE_BERRETTO = "fleet:pupazzo-berretto";
 const SERIE_MAX = 5, CAFFE_MS = 5000, BUFFER_MS = 130;
+/** le station Amazon: a ogni rotta se ne pesca una a caso (partenza e rientro nella stessa) */
+const STATIONS = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
 /** cielo di ogni livello: Via Emilia, centro, tangenziale, colli, bufera */
 const CIELI: [string, string, string][] = [["#061a36", "#123e73", "#1d4f8c"], ["#120a2e", "#3a1f5c", "#6b3a75"], ["#04121f", "#0d3b4f", "#1f6b75"], ["#0a1a12", "#1d4a36", "#4f7f6a"], ["#1a1f2b", "#4a5468", "#9aa6b8"]];
 
@@ -93,7 +95,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   let vite = VITE_INIZIALI, livello = 1, multeLiv = 0, prossimaVita = PUNTI_VITA, bonus = 0, record = Number(leggi(CHIAVE_RECORD)) || 0;
   // la rotta: pacchi caricati in station, consegnati, mancati (tornano in station), danneggiati (colpi); porte ancora da incontrare
   let caricati = 0, consegnati = 0, mancati = 0, danneggiati = 0, fermateDaFare = 0, dcrRotta = 0, bocciata = false;
-  let station: { x: number; ritorno: boolean } | null = null;
+  let station: { x: number; ritorno: boolean } | null = null, codiceStation = STATIONS[0];
   const aBordo = () => caricati - consegnati - mancati - danneggiati;
   const salto = { y: 0, vy: 0, t0: 0 };
   let tenuto = false, bufferFino = 0, qualita = 1, mediaMs = 16, rilassatoPartita = false;
@@ -119,7 +121,8 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     salto.y = 0; salto.vy = 0; tenuto = false; caffeFino = 0;
     caricati = pacchiRotta(livello); consegnati = 0; mancati = 0; danneggiati = 0; fermateDaFare = caricati; multeLiv = 0; bocciata = false;
     pacchi += caricati;
-    station = { x: X - 190, ritorno: false };
+    codiceStation = STATIONS[Math.floor(Math.random() * STATIONS.length)];
+    station = { x: X - 110, ritorno: false };
   }
   function nuovaPartita() {
     scintille = [];
@@ -133,7 +136,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     ripresa = dopoPausa; fase = "via"; faseT0 = performance.now(); ultimoBip = 4;
     pan.innerHTML = ""; pan.hidden = true; pausaBtn.hidden = false; menuIndietro = null;
     cv.focus({ preventScroll: true }); audio.abbassa(false);
-    if (!dopoPausa) { audio.daCapo(livello); annuncia(`Rotta ${livello}, ${nomeLivello(livello)}: ${caricati} pacchi caricati. Vite: ${vite}.`); }
+    if (!dopoPausa) { audio.daCapo(livello); annuncia(`Rotta ${livello}, ${nomeLivello(livello)}: partenza da ${codiceStation} con ${caricati} pacchi. Vite: ${vite}.`); }
   }
 
   function aggiungiPunti(v: number) {
@@ -394,7 +397,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     g.fillStyle = "#5b6778"; g.fillRect(x, SUOLO - 150, 250, 150);
     g.fillStyle = "#47515f"; g.fillRect(x - 6, SUOLO - 158, 262, 12);
     g.fillStyle = "#1c2433"; g.fillRect(x + 50, SUOLO - 144, 150, 26);
-    g.fillStyle = "#ffd34d"; g.font = "900 16px ui-monospace, monospace"; g.textAlign = "center"; g.fillText("STATION", x + 125, SUOLO - 125);
+    g.fillStyle = "#ffd34d"; g.font = "900 16px ui-monospace, monospace"; g.textAlign = "center"; g.fillText(`STATION ${codiceStation}`, x + 125, SUOLO - 125);
     for (let k = 0; k < 3; k++) {
       const bx = x + 18 + k * 78;
       g.fillStyle = "#c7cfdb"; g.fillRect(bx, SUOLO - 92, 62, 92);
@@ -496,7 +499,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       else {
         titolo(`ROTTA ${livello}`, ALTO / 2 - 62, 26, "#4cc9f0");
         g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center"; g.fillText(nomeLivello(livello), WL / 2, ALTO / 2 - 40);
-        g.fillText(`Caricati in station: ${caricati} pacchi · ${caricati} fermate`, WL / 2, ALTO / 2 - 22);
+        g.fillText(`Partenza da ${codiceStation}: ${caricati} pacchi · ${caricati} fermate`, WL / 2, ALTO / 2 - 22);
       }
       titolo(n > 0 ? String(n) : "VIA!", ALTO / 2 + 18, 40);
     }
@@ -504,9 +507,10 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       // riepilogo della rotta al rientro in station, con il DCR
       g.fillStyle = "rgba(6,26,54,.82)"; g.fillRect(WL / 2 - 175, ALTO / 2 - 104, 350, 196);
       titolo(bocciata ? "ROTTA BOCCIATA" : "ROTTA COMPLETATA!", ALTO / 2 - 74, 24, bocciata ? "#ff6b6b" : "#ffd34d");
+      g.fillStyle = "#4cc9f0"; g.font = "bold 12px ui-monospace, monospace"; g.textAlign = "center"; g.fillText(`RIENTRO IN STATION ${codiceStation}`, WL / 2, ALTO / 2 - 58);
       g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center";
-      g.fillText(`CARICATI ${caricati} · CONSEGNATI ${consegnati}`, WL / 2, ALTO / 2 - 46);
-      g.fillText(`MANCATI (TORNANO IN STATION) ${mancati} · DANNEGGIATI ${danneggiati}`, WL / 2, ALTO / 2 - 28);
+      g.fillText(`CARICATI ${caricati} · CONSEGNATI ${consegnati}`, WL / 2, ALTO / 2 - 38);
+      g.fillText(`MANCATI (TORNANO IN STATION) ${mancati} · DANNEGGIATI ${danneggiati}`, WL / 2, ALTO / 2 - 21);
       const f = fasciaDcr(dcrRotta);
       g.font = "900 26px ui-monospace, monospace"; g.fillStyle = f === "FANTASTIC" ? "#3ddc84" : f === "GREAT" ? "#4cc9f0" : f === "FAIR" ? "#ffd34d" : "#ff6b6b";
       g.fillText(`DCR ${dcrRotta.toLocaleString("it-IT")}% · ${f}`, WL / 2, ALTO / 2 + 6);
