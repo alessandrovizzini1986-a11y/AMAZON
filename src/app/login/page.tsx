@@ -62,7 +62,7 @@ export default function LoginPage() {
           FleetDSP · 8 stazioni, una sola fonte di verità
         </p>
       </div>
-      {/* dopo il modulo: nel tab si arriva prima a email, password e Accedi, poi al pulsante della neve */}
+      {/* neve di dicembre e, per chi lo trova, il mini gioco (doppio clic sul pupazzo) */}
       <Neve />
     </main>
   );

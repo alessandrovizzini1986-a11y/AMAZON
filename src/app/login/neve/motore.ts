@@ -70,6 +70,8 @@ const FRASI = [
   "Quali pagine si usano davvero?",
   "Il 7 gennaio volo via, ricordatelo ❄",
   "Hai visto l'albero dall'8 dicembre? 🎄",
+  // l'unico indizio dell'easter egg (il mini gioco)
+  "Psst… prova un doppio clic su di me 🎮",
 ];
 /** Frasi in ordine sparso, senza ripetere finché non le ha dette tutte. */
 let sacchetto: string[] = [];
@@ -101,9 +103,7 @@ const CHIAVE_BERRETTO = "fleet:pupazzo-berretto";
 
 export function avviaNeve(o: {
   fase: Fase; vivo: boolean; oggi: Date; salva: (s: { vivo: boolean; volato: boolean }) => void;
-  /** il pupazzo è vivo (subito, o appena costruito): la pagina mostra il pulsante del mini gioco */
-  quandoVivo?: () => void;
-  /** doppio tocco sul pupazzo: apre il mini gioco */
+  /** doppio tocco sul pupazzo: apre il mini gioco (easter egg) */
   gioca?: () => void;
 }): () => void {
   let berretto = false;
@@ -699,7 +699,7 @@ export function avviaNeve(o: {
         palle.splice(k, 1);
         pz.pop[pz.tappe] = t; pz.tappe++;
         spruzzo(b.x1, b.y1, 10, 2.5);
-        if (pz.tappe >= 5 && !pz.vivo) { pz.vivo = true; o.salva({ vivo: true, volato: false }); o.quandoVivo?.(); parla(festa ? `Ciao! Sono Fiocco. ${festa.saluto}` : "Ciao! Sono Fiocco ☃ Resto qui fino al 7 gennaio", 6000); }
+        if (pz.tappe >= 5 && !pz.vivo) { pz.vivo = true; o.salva({ vivo: true, volato: false }); parla(festa ? `Ciao! Sono Fiocco. ${festa.saluto}` : "Ciao! Sono Fiocco ☃ Resto qui fino al 7 gennaio", 6000); }
         scriviSuggerimento();
       }
     }
@@ -912,7 +912,6 @@ export function avviaNeve(o: {
   window.addEventListener("keydown", tasto, { passive: true });
   window.addEventListener("focusin", tasto);
   seppellisciSubito();
-  if (pz.vivo) o.quandoVivo?.();
   raf = requestAnimationFrame(passo);
 
   function ferma() {
