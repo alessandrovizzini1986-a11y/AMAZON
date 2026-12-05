@@ -9,6 +9,7 @@ import { percorsiCosti, percorsoFattureSettimana, percorsoPresenzeOra, percorsoT
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
 import { incrociOrganico } from "@/lib/personale/organico";
 import { ultimaQueryStd } from "@/lib/personale/std";
+import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { inScadenzaNelMese } from "@/domain/personale/std";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "../costi/dati";
 
@@ -26,6 +27,7 @@ export default async function HomePage() {
   const allerte = can(user, "costi.view") ? Promise.all([allerteTariffe(), versioniCDL(), versioniMog()]) : null;
   const incroci = user.superAdmin ? incrociOrganico() : null;
   const std = user.superAdmin ? ultimaQueryStd() : null;
+  const rolExf = user.superAdmin ? rolExfInScadenza().catch(() => null) : null;
   const [costi, fatture, presenze, telepass] = await Promise.all([
     can(user, "costi.run") ? percorsiCosti() : Promise.resolve([] as Percorso[]),
     can(user, "fatture.import") ? percorsoFattureSettimana() : Promise.resolve(null),
@@ -58,6 +60,13 @@ export default async function HomePage() {
     const q = await std;
     const scad = q ? inScadenzaNelMese(q.contratti, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })).length : 0;
     if (scad) avvisi.push({ testo: <><b>{scad} {scad === 1 ? "contratto STD scade" : "contratti STD scadono"}</b> questo mese (file dell&apos;agenzia al {q!.versione.slice(8)}/{q!.versione.slice(5, 7)}): da prorogare o lasciar scadere</>, href: "/personale-buste#std" });
+  }
+  if (rolExf) {
+    const r = await rolExf;
+    if (r?.totali.persone) {
+      const giorni = Math.ceil((Date.parse(r.scadenza + "T23:59:59Z") - Date.now()) / 864e5);
+      avvisi.push({ testo: <><b>{r.totali.persone} persone</b> devono ancora godere ROL ed ex festività {r.anno}: {r.totali.rol.toLocaleString("it-IT")} h di ROL e {r.totali.exfest.toLocaleString("it-IT")} h di ex festività{r.totali.valore ? ` (${r.totali.valore.toLocaleString("it-IT")} €)` : ""}. Entro il 31/03 (mancano {giorni} giorni), poi si pagano ad aprile</>, href: "/personale-buste#rol-exf", grave: giorni <= 31 });
+    }
   }
   const avvisiVisti = avvisi.filter((a) => !nascosta(a.href));
   const gruppi = menuPer(user.role, user.nascosti).map((g) => (g.id === "home" ? { ...g, label: "Numeri", items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);

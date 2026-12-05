@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { scaricoNotturno } from "@/lib/telematica/scarico";
 import { inviaPromemoriaForecast } from "@/lib/forecast/promemoria";
+import { inviaAvvisoRolExf } from "@/lib/personale/rolExf";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -15,6 +16,8 @@ export async function GET(req: NextRequest) {
   if (segreto && req.headers.get("authorization") !== `Bearer ${segreto}`) return NextResponse.json({ errore: "non autorizzato" }, { status: 401 });
   // promemoria del venerdì (forecast): un'operazione piccola e ripetibile, che non deve fermare lo scarico
   await inviaPromemoriaForecast().catch(() => 0);
+  // da dicembre a marzo, una volta al mese: ROL ed ex festività ancora da far godere
+  await inviaAvvisoRolExf().catch(() => 0);
   try {
     const e = await scaricoNotturno();
     return NextResponse.json("fatto" in e ? { fatto: false } : { giorno: e.giorno, mezzi: e.mezzi, errori: e.errori });

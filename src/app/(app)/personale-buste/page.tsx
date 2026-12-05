@@ -11,6 +11,8 @@ import { rateiFerie, valoriAssenze } from "@/lib/personale/ratei";
 import { incrociOrganico } from "@/lib/personale/organico";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { Somministrati } from "./Somministrati";
+import { RolExf } from "./RolExf";
+import { rolExfInScadenza } from "@/lib/personale/rolExf";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,8 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const q = await searchParams;
   const gls = q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
   const confronto = gls ? null : await datiConfronto(q.confronto);
-  const [incroci, std, tot, voci, ore, ratei, rotte, addebiti] = await Promise.all([
+  const [rolExf, incroci, std, tot, voci, ore, ratei, rotte, addebiti] = await Promise.all([
+    rolExfInScadenza(),
     gls ? Promise.resolve(null) : incrociOrganico(),
     ultimaQueryStd(),
     db.personaleBustaMese.findMany({ where: { station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
@@ -54,6 +57,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-buste?cliente=gls">GLS</Link>
         <a className="btn-secondary ml-auto" href={`/api/personale/buste${gls ? "?cliente=gls" : ""}`}>Scarica Excel</a>
       </div>
+      {rolExf && <RolExf d={rolExf} gls={gls} />}
       {incroci && <Incroci d={incroci} />}
       {confronto && <Confronto d={confronto} />}
       <Somministrati key={gls ? "std-gls" : "std"} dati={std} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />
