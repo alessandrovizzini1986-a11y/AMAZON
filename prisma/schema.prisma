@@ -1486,7 +1486,8 @@ model PersonaleMese {
   @@id([mese, station, gruppo])
 }
 
-// Giorni lavorati, di malattia e di infortunio per persona e mese (solo chi ha avuto almeno un'assenza nell'anno).
+// Giorni lavorati, di malattia e di infortunio per persona e mese (fino a novembre 2026 solo chi ha avuto almeno
+// un'assenza nell'anno; dalle buste successive tutti i SIC: ggLavorati sono le rotte del Costo per rotta).
 // Dati personali: li vede solo il super admin, non escono dal sito.
 model PersonaleAssenzaPersona {
   mese         String
