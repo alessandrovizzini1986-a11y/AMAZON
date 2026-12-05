@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 }
 
 const Corpo = z.object({
-  sigla: z.string().max(8), punti: z.number().int(), pacchi: z.number().int().min(0), consegne: z.number().int().min(0), multe: z.number().int().min(0), livello: z.number().int().min(1).max(99), gettone: z.string().max(64),
+  sigla: z.string().max(8), punti: z.number().int(), pacchi: z.number().int().min(0), consegne: z.number().int().min(0), multe: z.number().int().min(0), livello: z.number().int().min(1).max(99), dcr: z.number().min(0).max(100), gettone: z.string().max(64),
 });
 
 export async function POST(req: NextRequest) {
