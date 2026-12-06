@@ -59,6 +59,17 @@ describe("cruscotto", () => {
     expect(c.totale.rottaMax).toMatchObject({ valore: 50, week: 49 }); // somma delle station nella stessa settimana
     expect(c.totale.sic).toBe(16);
   });
+  it("furgoni per rotta sui mesi completi e rotta massima settimana per settimana", () => {
+    const m = cruscotto({ ...base, mezzi: [{ mese: "2030-09", ds: "PROVA1", importo: 900 }, { mese: "2030-10", ds: "PROVA1", importo: 6000 }, { mese: "2030-11", ds: "PROVA1", importo: 6000 }, { mese: "2030-12", ds: "PROVA1", importo: 6000 }] });
+    expect(m.mesiMezzi).toEqual(["2030-10", "2030-11"]); // settembre ha i canoni incompleti, dicembre non ha fatture
+    expect(m.righe[0].mezzi).toBe(9200); // ottobre intero + novembre per 16 giorni su 30
+    expect(m.righe[0].mezziRotta).toBe(46); // ÷ 200 rotte
+    const vecchi = cruscotto({ ...base, mezzi: [{ mese: "2030-10", ds: "PROVA1", importo: 3000 }, { mese: "2030-11", ds: "PROVA1", importo: 6000 }] });
+    expect(vecchi.mesiMezzi).toEqual(["2030-11"]);
+    expect(vecchi.righe[0].mezziRotta).toBe(64); // 3200 ÷ 50 rotte di novembre
+    expect(c.righe[0].mezziRotta).toBeNull();
+    expect(c.rotteMax.map((w) => [w.week, w.perDs.PROVA1?.valore, w.perDs.PROVA2?.valore, w.totale])).toEqual([[49, 30, 20, 50], [50, 42, 5, 47]]);
+  });
   it("senza dati non si rompe", () => {
     const v = cruscotto({ ...base, fatture: [], q8: [], forecast: [], picchi: [], personale: [] });
     expect(v.mesePrec).toBeNull();

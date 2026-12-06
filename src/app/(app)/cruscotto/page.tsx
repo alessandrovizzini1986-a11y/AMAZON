@@ -35,6 +35,7 @@ function Tessera({ titolo, valore, sotto, tono, href, children }: { titolo: stri
 const righeFlotta = (r: RigaCruscotto): [string, string][] => [["In servizio", num(r.flotta.attivi)], ["Sostitutivi", num(r.flotta.sostitutivi)], ["In officina", num(r.flotta.officina)]];
 const righeLordo = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbLordo, 2)]];
 const righeNetto = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rimborso di Amazon in fattura", eur(r.rimborsoYtd)], ["Resta a tuo carico", eur(Math.round((r.q8Ytd - r.rimborsoYtd) * 100) / 100)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbNetto, 2)]];
+const righeMezzi = (r: RigaCruscotto): [string, string][] => [["Canoni di noleggio dei furgoni", eur(r.mezzi)], ["Rotte fatturate negli stessi giorni", num(r.rotteMezzi)], ["Per rotta", eur(r.mezziRotta, 2)]];
 const righePers = (r: RigaCruscotto): [string, string][] => [["Costo SIC", eur(r.persSic)], ["Costo STD", eur(r.persStd)], ["Totale", eur(r.persSic === null || r.persStd === null ? null : r.persSic + r.persStd)], ["Rotte fatturate negli stessi mesi", num(r.rottePers)], ["Per rotta", eur(r.persTotRotta, 2)]];
 
 export default async function CruscottoPage() {
@@ -48,6 +49,9 @@ export default async function CruscottoPage() {
   const mesiPers = c.mesiPersonale.map(nomeMese).join(", ");
   const notaYtd = `Dal 1° gennaio ${c.anno} al ${ggmm(c.finoAl)}, ultimo giorno fatturato: Q8 e fatture negli stessi giorni.`;
   const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). Si contano solo i mesi con le fatture complete e il costo di SIC e STD salvato in Costi.` : "";
+  const mesiMezzi = c.mesiMezzi.map(nomeMese).join(", ");
+  const notaMezzi = c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
+  const disponibili = (r: RigaCruscotto) => r.flotta.attivi + r.flotta.sostitutivi;
   const sett = c.settimaneForecast.length ? `settimane ${c.settimaneForecast.join(", ")}` : "";
 
   return (
@@ -72,6 +76,27 @@ export default async function CruscottoPage() {
         </div>
       </section>
 
+      <section aria-labelledby="rm" className="card p-4 md:p-5">
+        <h2 id="rm" className="text-[19px] font-semibold">Rotta massima per station: questa settimana e le prossime due</h2>
+        <p className="mt-1 text-xs text-ink-muted">Il giorno con più furgoni fuori insieme (rotte next con furgone più il giro same day più grande), dall&apos;ultimo forecast caricato. In rosso dove supera i furgoni disponibili (in servizio più sostitutivi, senza quelli in officina).</p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="table-base text-sm">
+            <thead><tr><th>DS</th><th className="text-right">Furgoni disponibili</th>{c.rotteMax.map((w, i) => <th key={w.settimana} className="text-right">Sett. {w.week}{i === 0 ? " (questa)" : ""} · dal {ggmm(w.settimana)}</th>)}</tr></thead>
+            <tbody>
+              {righe.map((r) => (
+                <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
+                  <td>{r.ds}</td><td className="text-right font-mono">{num(disponibili(r))}</td>
+                  {c.rotteMax.map((w) => { const v = r.ds === "Totale" ? { valore: w.totale, parziale: w.parziale } : w.perDs[r.ds]; return (
+                    <td key={w.settimana} className={`text-right font-mono ${v && v.valore > disponibili(r) ? "font-semibold text-danger" : ""}`}>{v ? num(v.valore) : "—"}{v?.parziale ? <span className="ml-1 text-xs font-normal text-ink-muted">parziale</span> : null}</td>
+                  ); })}
+                </tr>
+              ))}
+              {!c.rotteMax.length && <tr><td colSpan={2} className="text-ink-muted">Nessun forecast caricato per queste settimane.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section aria-labelledby="fat">
         <h2 id="fat" className="mb-3 text-[19px] font-semibold">Fatturato e rotte</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -88,7 +113,8 @@ export default async function CruscottoPage() {
 
       <section aria-labelledby="cos">
         <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+          <Tessera titolo="Furgoni" valore={eur(t.mezziRotta, 2)} href="/conto-economico" sotto={c.mesiMezzi.length ? `per rotta · ${mesiMezzi}` : "mancano i canoni"}><RigheSuggerimento righe={righeMezzi(t)} nota={notaMezzi} /></Tessera>
           <Tessera titolo="Carburante lordo" valore={eur(t.carbLordo, 2)} href="/fatture-amazon/carburante" sotto={`per rotta, ${c.anno}`}><RigheSuggerimento righe={righeLordo(t)} nota={notaYtd} /></Tessera>
           <Tessera titolo="Carburante netto" valore={eur(t.carbNetto, 2)} tono={t.carbNetto === null ? undefined : t.carbNetto > 0 ? "danger" : "ok"} href="/fatture-amazon/carburante" sotto={t.carbNetto !== null && t.carbNetto <= 0 ? "il rimborso copre la spesa" : "resta a tuo carico"}><RigheSuggerimento righe={righeNetto(t)} nota={notaYtd} /></Tessera>
           <Tessera titolo="Personale SIC" valore={eur(t.persSicRotta, 2)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo SIC", eur(t.persSic)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
@@ -104,12 +130,12 @@ export default async function CruscottoPage() {
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
             <thead>
-              <tr><th rowSpan={2}>DS</th><th colSpan={5} className="text-center">Capacità</th><th colSpan={3} className="text-center">Fatturato €</th><th colSpan={4} className="text-center">Rotte</th><th colSpan={5} className="text-center">Costi per rotta €</th></tr>
+              <tr><th rowSpan={2}>DS</th><th colSpan={5} className="text-center">Capacità</th><th colSpan={3} className="text-center">Fatturato €</th><th colSpan={4} className="text-center">Rotte</th><th colSpan={6} className="text-center">Costi per rotta €</th></tr>
               <tr>
                 <th className="text-right">Furgoni</th><th className="text-right">Rotta max</th><th className="text-right">Liberi</th><th className="text-right">SIC</th><th className="text-right">STD</th>
                 <th className="text-right">{nomeMese(c.mesePrec)}</th><th className="text-right">{nomeMese(c.meseCorr)}</th><th className="text-right">su stessi giorni</th>
                 <th className="text-right">{c.anno}</th><th className="text-right">{nomeMese(c.meseCorr)}</th><th className="text-right">Forecast</th><th className="text-right">Scarto</th>
-                <th className="text-right">Carb. lordo</th><th className="text-right">Carb. netto</th><th className="text-right">SIC</th><th className="text-right">STD</th><th className="text-right">Personale</th>
+                <th className="text-right">Furgoni</th><th className="text-right">Carb. lordo</th><th className="text-right">Carb. netto</th><th className="text-right">SIC</th><th className="text-right">STD</th><th className="text-right">Personale</th>
               </tr>
             </thead>
             <tbody>
@@ -122,6 +148,7 @@ export default async function CruscottoPage() {
                   <td className="text-right font-mono">{num(r.sic)}</td><td className="text-right font-mono">{num(r.std)}</td>
                   <td className="text-right font-mono">{num(c.mesePrec ? r.fattPrec : null)}</td><td className="text-right font-mono">{num(r.fattCorr)}</td><td className="text-right font-mono"><Scarto v={pct(r.fattCorr, r.fattPrecStessiGiorni)} /></td>
                   <td className="text-right font-mono">{num(r.rotteYtd)}</td><td className="text-right font-mono">{num(r.rotteCorr)}</td><td className="text-right font-mono">{num(r.rotteForecast)}</td><td className="text-right font-mono"><Scarto v={pct(r.rotteCorr, r.rotteForecast)} /></td>
+                  <td className="whitespace-nowrap text-right font-mono">{num(r.mezziRotta, 2)}<Suggerimento><RigheSuggerimento righe={righeMezzi(r)} /></Suggerimento></td>
                   <td className="whitespace-nowrap text-right font-mono">{num(r.carbLordo, 2)}<Suggerimento><RigheSuggerimento righe={righeLordo(r)} /></Suggerimento></td>
                   <td className={`whitespace-nowrap text-right font-mono ${r.carbNetto !== null && r.carbNetto > 0 ? "font-semibold text-danger" : ""}`}>{num(r.carbNetto, 2)}<Suggerimento><RigheSuggerimento righe={righeNetto(r)} /></Suggerimento></td>
                   <td className="text-right font-mono">{num(r.persSicRotta, 2)}</td><td className="text-right font-mono">{num(r.persStdRotta, 2)}</td>
@@ -131,7 +158,7 @@ export default async function CruscottoPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Costi del carburante: {notaYtd} {notaPers && `Personale: ${notaPers}`}</p>
+        <p className="mt-2 text-xs text-ink-muted">Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Costi del carburante: {notaYtd} {notaPers && `Personale: ${notaPers}`} {notaMezzi && `Furgoni: ${notaMezzi}`}</p>
       </section>
     </div>
   );
