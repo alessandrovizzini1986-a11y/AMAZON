@@ -81,11 +81,23 @@ Nella scheda **Rimborsi** ci sono quattro tabelline per mese e DS, IVA esclusa, 
 
 - **Parcheggi**: rimborso in fattura (*Incentivi - Parcheggio*, datato il 1° del mese) contro il costo del parcheggio di ogni DS (Costi → Parametri, `PARCHEGGIO_<DS>`, con la data da cui vale: DLO2 dal 15/11/2026 è 0 perché il parcheggio è di Amazon; DER2 ha il temporaneo da 3.500 €/mese dal 01/10/2026 al 15/01/2027).
 - **Pedaggi**: righe *Pedaggi* e, da fine aprile 2026, *OTR Services* (settimanali) contro l'elaborazione Telepass del mese (pedaggi + RMPP + ZTL).
-- **Carburante**: *FuelAllowance* contro l'elaborazione Q8 del mese.
+- **Carburante**: *FuelAllowance* contro la spesa Q8 **fino all'ultimo giorno fatturato** di ogni DS (se le fatture arrivano al 21, il Q8 si conta fino al 21: i rifornimenti dopo aspettano le prossime fatture). Per i mesi senza le transazioni Q8 nel sito vale il totale dell'elaborazione del mese.
 - **Training**: giornate *Training Day* (80 € l'una) contro i nuovi STD del mese (data inizio contratto nel file MOG) × 80 €. I nuovi SIC non hanno data di assunzione nel sito: se ci sono, il fatturato è giustamente più alto.
 
 Sotto ci sono l'andamento dell'anno e di quello prima (il 2025 usa i costi del consuntivo contabile, per mese di registrazione) e la tabella del **carburante per settimana** (FuelAllowance contro Q8 della stessa settimana Amazon), utile per contestare le settimane scoperte.
 
 **Consuntivo contabile** ([/fatture-amazon/rimborsi/consuntivo](/fatture-amazon/rimborsi/consuntivo), pulsante "Carica consuntivo contabile"): trascini `consuntivo_costi_fatturato_AAAA.xlsx`; dal foglio SOLITO il sito somma il Costo Effettivo del CDC 5569 per mese, DS e voce (carburante, pedaggi, parcheggi = Affitti Amazon). In anteprima vedi file contro sito; salvando, per i mesi del file i costi della contabilità sostituiscono quelli stimati. Controlla l'anno (si prende dal nome del file).
+
+### Carburante e km ([/fatture-amazon/carburante](/fatture-amazon/carburante))
+
+Per ogni DS e mese, sempre negli stessi giorni (dal 1° all'ultimo giorno fatturato, scritto in cima alla pagina):
+
+- **Carburante**: km pagati da Amazon (quantità delle righe FuelAllowance), rimborso e € per km pagato, spesa Q8 con litri e € al litro, rimborso − Q8, costo Q8 per km pagato, litri ogni 100 km pagati e **pareggio**: i litri ogni 100 km a cui il rimborso copre la spesa (€ al km pagato ÷ € al litro). Sopra il pareggio la DS perde sul carburante.
+- **Perché**: per ogni DS, in parole semplici, se perde per il consumo, per il prezzo al litro o per km fatti e non pagati. I km fatti si vedono solo dove c'è la telematica: dove copre pochi furgoni il sito lo dice.
+- **Fatturato e km**: fatturato degli stessi giorni (rotte, premi, carburante, rimborsi di pedaggi e parcheggi, cancellazioni, altro), € per rotta, fatturato per km pagato, km pagati per rotta, carburante per rotta e quota del carburante sul fatturato.
+- **Telematica**: furgoni con telematica sulla flotta, km fatti, km per furgone al giorno, consumo reale (litri riforniti ÷ km, solo dai furgoni che mandano i litri) e ore a motore acceso da fermo.
+- **Settimane**: rimborso − Q8 per settimana Amazon e DS.
+
+"Scarica Excel" dà le stesse tabelle.
 
 La differenza in **rosso** vuol dire rimborsato meno del costo: da controllare o contestare. Le note credito vanno nella voce della fattura che stornano. "Scarica Excel" dà il recap dell'anno e tutte le righe di fattura con il numero, da allegare alla contestazione.
