@@ -98,6 +98,6 @@ Per ogni DS e mese, sempre negli stessi giorni (dal 1° all'ultimo giorno fattur
 - **Telematica**: furgoni con telematica sulla flotta, km fatti, km per furgone al giorno, consumo reale (litri riforniti ÷ km, solo dai furgoni che mandano i litri) e ore a motore acceso da fermo.
 - **Settimane**: rimborso − Q8 per settimana Amazon e DS.
 
-"Scarica Excel" dà le stesse tabelle.
+Il consumo si legge come preferisci, con i pulsanti **Litri ogni 100 km** o **Km con un litro**: nel secondo modo il pareggio è il minimo di km da fare con un litro, e sotto si perde. "Scarica Excel" dà le stesse tabelle, con tutte e due le unità.
 
 La differenza in **rosso** vuol dire rimborsato meno del costo: da controllare o contestare. Le note credito vanno nella voce della fattura che stornano. "Scarica Excel" dà il recap dell'anno e tutte le righe di fattura con il numero, da allegare alla contestazione.

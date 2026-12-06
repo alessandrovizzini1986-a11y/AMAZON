@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { meseScelto } from "@/lib/meseServer";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { SchedePagina } from "@/components/SchedePagina";
 import { PageHeader } from "@/components/ui";
 import { DS_FATTURATO, codiciDs, dsAmazon } from "@/domain/fatture/fatturato";
-import { carburanteKm, etichettaTaglio, fineMese, type GiornoTelematica, type RigaStation } from "@/domain/fatture/carburanteKm";
+import { carburanteKm, etichettaTaglio, fineMese, type GiornoTelematica, type RigaStation, type Unita } from "@/domain/fatture/carburanteKm";
 import { stationUtente, utenteCon } from "../dati";
 import { ExportCarburanteKm } from "./ExportCarburanteKm";
 
@@ -21,19 +22,38 @@ function Diff({ v }: { v: number | null }) {
   return <span className={v < -0.5 ? "font-semibold text-danger" : v > 0.5 ? "text-ok" : ""}>{v > 0.5 ? "+" : ""}{eur(v)}</span>;
 }
 
-function Consumo({ r }: { r: RigaStation }) {
+function Consumo({ r, unita }: { r: RigaStation; unita: Unita }) {
   if (r.litri100 === null) return <span className="text-ink-muted">—</span>;
   const sopra = r.pareggio100 !== null && r.litri100 > r.pareggio100 + 0.2;
-  return <span className={sopra ? "font-semibold text-danger" : ""}>{num(r.litri100, 1)}</span>;
+  return <span className={sopra ? "font-semibold text-danger" : ""}>{num(unita === "kml" ? r.kmLitro : r.litri100, 1)}</span>;
 }
 
-export default async function CarburanteKmPage({ searchParams }: { searchParams: Promise<{ mese?: string }> }) {
+/** Scelta dell'unità del consumo: litri ogni 100 km o km con un litro. */
+function SceltaUnita({ unita, mese }: { unita: Unita; mese: string }) {
+  const op: { u: Unita; l: string }[] = [{ u: "l100", l: "Litri ogni 100 km" }, { u: "kml", l: "Km con un litro" }];
+  return (
+    <div role="group" aria-label="Unità del consumo" className="flex flex-col gap-1">
+      <span className="text-xs font-semibold text-ink-muted">Consumo in</span>
+      <div className="flex gap-1">
+        {op.map((o) => (
+          <Link key={o.u} href={`/fatture-amazon/carburante?mese=${mese}${o.u === "kml" ? "&unita=kml" : ""}`} aria-current={unita === o.u ? "true" : undefined} scroll={false}
+            className={`inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${unita === o.u ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`}>{o.l}</Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default async function CarburanteKmPage({ searchParams }: { searchParams: Promise<{ mese?: string; unita?: string }> }) {
   const user = await utenteCon("fatturato.view");
   const solo = await stationUtente(user);
   const dsList = solo ? [solo] : DS_FATTURATO;
   const filtroDs = solo ? { ds: { in: codiciDs(solo) } } : {};
   const ultimaFuel = await db.amazonInvoiceLine.findFirst({ where: { classe: "EXTRA_CARBURANTE", ...filtroDs }, orderBy: { data: "desc" }, select: { data: true } }).catch(() => null);
-  const mese = await meseScelto((await searchParams).mese, ultimaFuel ? iso(ultimaFuel.data).slice(0, 7) : new Date().toISOString().slice(0, 7));
+  const sp = await searchParams;
+  const unita: Unita = sp.unita === "kml" ? "kml" : "l100";
+  const kml = unita === "kml";
+  const mese = await meseScelto(sp.mese, ultimaFuel ? iso(ultimaFuel.data).slice(0, 7) : new Date().toISOString().slice(0, 7));
   const da = new Date(`${mese}-01T00:00:00Z`), a = new Date(`${fineMese(mese)}T23:59:59Z`);
   const stazioni = solo ? codiciDs(solo) : undefined;
 
@@ -51,7 +71,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
     mese,
     linee.map((l) => ({ ds: l.ds, data: iso(l.data), classe: l.classe, descrizione: l.descrizione, quantita: l.quantita, avere: Number(l.avere) })),
     q8.filter((x) => x.station).map((x) => ({ ds: x.station!, giorno: x.giorno, litri: x._sum.litri ?? 0, euro: x._sum.importoNoIva ?? 0 })),
-    giorniTel, flotta, dsList,
+    giorniTel, flotta, dsList, unita,
   );
   const nomeMese = `${MESI[Number(mese.slice(5, 7))]} ${mese.slice(0, 4)}`;
   const t = c.totale;
@@ -65,6 +85,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
         subtitle="Per ogni DS: km che Amazon paga, rimborso carburante, spesa Q8 negli stessi giorni, costo al km e fatturato. IVA esclusa." />
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href="/fatture-amazon/carburante" />
+        <SceltaUnita unita={unita} mese={mese} />
         <ExportCarburanteKm dati={c} />
       </div>
 
@@ -93,10 +114,10 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
 
       <section data-scheda="carburante" className="card p-4 md:p-5">
         <h2 className="text-[19px] font-semibold">Rimborso carburante contro spesa Q8 — {nomeMese}</h2>
-        <p className="mt-1 text-xs text-ink-muted">Km pagati = quantità delle righe FuelAllowance. Pareggio = litri ogni 100 km a cui il rimborso copre la spesa (€ al km pagato ÷ € al litro). In rosso i consumi sopra il pareggio e le differenze negative.</p>
+        <p className="mt-1 text-xs text-ink-muted">Km pagati = quantità delle righe FuelAllowance. {kml ? <>Km per litro = km pagati ÷ litri Q8. Pareggio = km con un litro sotto i quali il rimborso non copre la spesa (€ al litro ÷ € al km pagato).</> : <>Pareggio = litri ogni 100 km a cui il rimborso copre la spesa (€ al km pagato ÷ € al litro).</>} In rosso i consumi oltre il pareggio e le differenze negative.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
-            <thead><tr><th>DS</th><th>Fino al</th><th className="text-right">Km pagati</th><th className="text-right">Rimborso €</th><th className="text-right">€/km pagato</th><th className="text-right">Q8 €</th><th className="text-right">Litri</th><th className="text-right">€/litro</th><th className="text-right">Rimborso − Q8</th><th className="text-right">Q8 €/km pagato</th><th className="text-right">L/100 km pagati</th><th className="text-right">Pareggio L/100</th></tr></thead>
+            <thead><tr><th>DS</th><th>Fino al</th><th className="text-right">Km pagati</th><th className="text-right">Rimborso €</th><th className="text-right">€/km pagato</th><th className="text-right">Q8 €</th><th className="text-right">Litri</th><th className="text-right">€/litro</th><th className="text-right">Rimborso − Q8</th><th className="text-right">Q8 €/km pagato</th><th className="text-right">{kml ? "Km pagati per litro" : "L/100 km pagati"}</th><th className="text-right">{kml ? "Pareggio km/litro" : "Pareggio L/100"}</th></tr></thead>
             <tbody>
               {righe.map((r) => (
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
@@ -104,7 +125,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
                   <td className="text-right font-mono">{num(r.kmPagati)}</td><td className="text-right font-mono">{eur(r.rimborso)}</td><td className="text-right font-mono">{num(r.euroKmPagato, 3)}</td>
                   <td className="text-right font-mono">{eur(r.q8Euro)}</td><td className="text-right font-mono">{num(r.q8Litri)}</td><td className="text-right font-mono">{num(r.euroLitro, 3)}</td>
                   <td className="text-right font-mono"><Diff v={r.taglio ? r.differenza : null} /></td><td className="text-right font-mono">{num(r.q8EuroKm, 3)}</td>
-                  <td className="text-right font-mono"><Consumo r={r} /></td><td className="text-right font-mono">{num(r.pareggio100, 1)}</td>
+                  <td className="text-right font-mono"><Consumo r={r} unita={unita} /></td><td className="text-right font-mono">{num(kml ? r.pareggioKmLitro : r.pareggio100, 1)}</td>
                 </tr>
               ))}
             </tbody>
@@ -146,15 +167,15 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
 
       <section data-scheda="telematica" className="card p-4 md:p-5">
         <h2 className="text-[19px] font-semibold">Km fatti e consumo reale (telematica)</h2>
-        <p className="mt-1 text-xs text-ink-muted">Solo i furgoni con la telematica collegata, negli stessi giorni. Consumo reale = litri riforniti ÷ km fatti, contato solo sui furgoni che mandano i litri. Dove la telematica copre pochi furgoni i km fatti non si possono confrontare con quelli pagati.</p>
+        <p className="mt-1 text-xs text-ink-muted">Solo i furgoni con la telematica collegata, negli stessi giorni. Consumo reale = {kml ? "km fatti ÷ litri riforniti" : "litri riforniti ÷ km fatti"}, contato solo sui furgoni che mandano i litri. Dove la telematica copre pochi furgoni i km fatti non si possono confrontare con quelli pagati.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
-            <thead><tr><th>DS</th><th className="text-right">Furgoni con telematica</th><th className="text-right">Km fatti</th><th className="text-right">Km per furgone al giorno</th><th className="text-right">Consumo reale L/100</th><th className="text-right">L/100 km pagati</th><th className="text-right">Ore a motore acceso da fermo</th></tr></thead>
+            <thead><tr><th>DS</th><th className="text-right">Furgoni con telematica</th><th className="text-right">Km fatti</th><th className="text-right">Km per furgone al giorno</th><th className="text-right">{kml ? "Km con un litro (reale)" : "Consumo reale L/100"}</th><th className="text-right">{kml ? "Km pagati per litro" : "L/100 km pagati"}</th><th className="text-right">Ore a motore acceso da fermo</th></tr></thead>
             <tbody>
               {righe.map((r) => (
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
                   <td>{r.ds}</td><td className="text-right font-mono">{r.tel.furgoni ? `${r.tel.furgoni} su ${r.tel.flotta}` : `0 su ${r.tel.flotta}`}</td><td className="text-right font-mono">{r.tel.furgoni ? num(r.tel.km) : "—"}</td>
-                  <td className="text-right font-mono">{num(r.tel.kmFurgoneGiorno)}</td><td className="text-right font-mono">{num(r.tel.consumo100, 1)}</td><td className="text-right font-mono">{num(r.litri100, 1)}</td><td className="text-right font-mono">{r.tel.furgoni ? num(r.tel.oreFermo) : "—"}</td>
+                  <td className="text-right font-mono">{num(r.tel.kmFurgoneGiorno)}</td><td className="text-right font-mono">{num(kml ? r.tel.kmLitro : r.tel.consumo100, 1)}</td><td className="text-right font-mono">{num(kml ? r.kmLitro : r.litri100, 1)}</td><td className="text-right font-mono">{r.tel.furgoni ? num(r.tel.oreFermo) : "—"}</td>
                 </tr>
               ))}
             </tbody>

@@ -47,6 +47,14 @@ describe("carburante e km", () => {
     expect(r.pareggio100).toBe(12);
     expect(r.motivi[0]).toMatch(/sopra il pareggio/);
   });
+  it("dà anche i km con un litro", () => {
+    expect(r.kmLitro).toBe(8);
+    expect(r.pareggioKmLitro).toBe(8.3);
+    expect(r.tel.kmLitro).toBe(8);
+    const k = carburanteKm("2030-11", righe, q8, tel, { PROVA1: 4 }, ["PROVA1"], "kml").righe[0];
+    expect(k.motivi[0]).toMatch(/Con un litro si fanno 8,0 km pagati, sotto il pareggio di 8,3/);
+    expect(k.motivi[1]).toMatch(/fanno davvero 8,0 km con un litro/);
+  });
   it("conta il fatturato solo fino al taglio", () => {
     expect(r.fatturato.rotte).toBe(2800);
     expect(r.fatturato.nRotte).toBe(10);
@@ -56,7 +64,7 @@ describe("carburante e km", () => {
     expect(r.kmRotta).toBe(200);
   });
   it("usa la telematica dei soli giorni fatturati", () => {
-    expect(r.tel).toMatchObject({ furgoni: 1, flotta: 4, km: 800, litri: 100, consumo100: 12.5, oreFermo: 2 });
+    expect(r.tel).toMatchObject({ furgoni: 1, flotta: 4, km: 800, litri: 100, consumo100: 12.5, kmLitro: 8, oreFermo: 2 });
     expect(r.motivi.some((m) => /consumo dei mezzi/.test(m))).toBe(true);
   });
   it("divide per settimana Amazon", () => {
