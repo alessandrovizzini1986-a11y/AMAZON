@@ -29,6 +29,8 @@ Le sezioni con più pagine (Presenze, Costi del personale, Fatture, Spese mezzi,
 
 Ognuno vede solo le pagine che può usare. Il **mese** si sceglie sempre allo stesso modo (‹ Ottobre 2026 ›) e resta quello scelto anche cambiando sezione, finché non chiudi il browser. Le pagine lunghe (Parametri, Listini, Rimborsi, Training) sono divise in **schede** sotto il titolo; i link con #sezione aprono la scheda giusta. Entrando nel sito si apre la **Home**: ogni scheda "Da fare" mostra quanti passi sono fatti e il prossimo, con **Vai** che porta dritto alla pagina giusta. Le scadenze si aggiornano da sole con quello che carichi.
 
+**Cruscotto del titolare** ([/cruscotto](/cruscotto)): il titolare entrando non vede le cose da fare ma i numeri, station per station. **Capacità**: furgoni, rotta massima delle prossime tre settimane di forecast, persone SIC (organico HR) e STD (file dell'agenzia). **Fatturato e rotte**: ultimo mese completo, mese in corso fino all'ultimo giorno fatturato (confrontato con gli stessi giorni del mese prima), rotte dell'anno e rotte del mese contro il forecast. **Costi per rotta**: carburante lordo (pagato a Q8 ÷ rotte) e netto (pagato a Q8 meno rimborso Amazon, ÷ rotte) da inizio anno, sempre fino all'ultimo giorno fatturato; personale SIC, STD e totale sui mesi con fatture complete e costo salvato in Costi (consuntivo se c'è, altrimenti stima). La "i" accanto a ogni numero mostra da dove viene (quanto paghi, quanto rimborsa Amazon, quante rotte). Le cose da fare restano in Home → Da fare.
+
 ### Dove finisce un dato: le quattro etichette
 
 Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: toccalo per leggere cosa fa, cosa fare prima e **dove finisce il dato**. Le etichette sono sempre queste quattro.

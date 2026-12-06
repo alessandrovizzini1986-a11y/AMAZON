@@ -1,0 +1,164 @@
+/**
+ * Cruscotto del titolare: capacità (furgoni, persone, rotta massima), fatturato, rotte contro forecast e costi per rotta.
+ * Puro: i numeri arrivano già aggregati per station e giorno. Importi IVA esclusa.
+ *
+ * Regola dei periodi: tutto si conta fino all'ultimo giorno fatturato di ogni station (taglioPerDs), così costi e
+ * fatture coprono gli stessi giorni. Un mese è "completo" quando tutte le station sono fatturate fino all'ultimo giorno.
+ */
+import { isRotta } from "@/domain/fatture/classifica";
+import { DS_FATTURATO } from "@/domain/fatture/fatturato";
+import { fineMese, taglioPerDs } from "@/domain/fatture/carburanteKm";
+
+/** Fatture aggregate per station, giorno e classe. */
+export type FattGiorno = { ds: string; data: string; classe: string; quantita: number; avere: number };
+export type Q8Giorno = { ds: string; giorno: string; litri: number; euro: number };
+/** Rotte previste dal forecast per station e giorno (tutti i giri). */
+export type ForecastGiorno = { ds: string; data: string; rotte: number };
+/** Rotta massima prevista per station e settimana (domenica). */
+export type PiccoSettimana = { ds: string; settimana: string; week: number; picco: number; parziale: boolean };
+/** Costo del personale di un mese intero per station. */
+export type CostoPersonale = { mese: string; pop: "SIC" | "STD"; ds: string; importo: number; fonte: "consuntivo" | "stima" };
+export type Flotta = { attivi: number; officina: number; sostitutivi: number };
+
+export type Ingresso = {
+  /** AAAA-MM-GG */
+  oggi: string;
+  fatture: FattGiorno[];
+  q8: Q8Giorno[];
+  forecast: ForecastGiorno[];
+  picchi: PiccoSettimana[];
+  personale: CostoPersonale[];
+  flotta: Record<string, Flotta>;
+  sic: Record<string, number>;
+  std: Record<string, number>;
+  dsList?: string[];
+};
+
+export type RigaCruscotto = {
+  ds: string;
+  flotta: Flotta & { totale: number };
+  /** rotta massima delle prossime settimane (null = nessun forecast) */
+  rottaMax: { valore: number; week: number; settimana: string; parziale: boolean } | null;
+  /** furgoni (attivi + sostitutivi, senza quelli in officina) meno rotta massima */
+  furgoniLiberi: number | null;
+  sic: number; std: number;
+  fattPrec: number;
+  /** mese in corso fino al taglio (null = nessuna fattura) */
+  fattCorr: number | null;
+  /** mese precedente negli stessi giorni del mese in corso */
+  fattPrecStessiGiorni: number | null;
+  taglioCorr: string | null;
+  rotteYtd: number;
+  rotteCorr: number | null;
+  /** rotte previste dal forecast negli stessi giorni (null = forecast assente) */
+  rotteForecast: number | null;
+  q8Ytd: number; rimborsoYtd: number;
+  /** spesa Q8 ÷ rotte */
+  carbLordo: number | null;
+  /** (spesa Q8 − rimborso Amazon) ÷ rotte: negativo = il rimborso copre più della spesa */
+  carbNetto: number | null;
+  persSic: number | null; persStd: number | null; rottePers: number;
+  persSicRotta: number | null; persStdRotta: number | null; persTotRotta: number | null;
+};
+
+export type Cruscotto = {
+  anno: number;
+  /** ultimo mese con tutte le station fatturate fino alla fine */
+  mesePrec: string | null;
+  /** mese dopo, ancora incompleto (null se non c'è ancora nessuna fattura) */
+  meseCorr: string | null;
+  /** giorni fatturati del mese in corso: dal più indietro al più avanti tra le station */
+  taglioCorrMin: string | null; taglioCorrMax: string | null;
+  /** ultimo giorno contato nell'anno */
+  finoAl: string | null;
+  /** mesi usati per il costo del personale (mesi completi con il costo di SIC e STD) */
+  mesiPersonale: string[];
+  fontiPersonale: string[];
+  /** mesi completi dell'anno senza costo del personale */
+  mesiSenzaPersonale: string[];
+  settimaneForecast: number[];
+  righe: RigaCruscotto[];
+  totale: RigaCruscotto;
+};
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const div = (a: number, b: number) => (b ? r2(a / b) : null);
+const meseDopo = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; };
+const mesePrima = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, "0")}`; };
+
+/** Fino a che giorno ogni station è fatturata, mese per mese. */
+export function tagliMesi(fatture: FattGiorno[], mesi: string[], dsList: string[]): Record<string, Record<string, string | null>> {
+  const fuel = fatture.filter((f) => f.classe === "EXTRA_CARBURANTE").map((f) => ({ ...f, descrizione: "FuelAllowance" }));
+  return Object.fromEntries(mesi.map((m) => [m, taglioPerDs(fuel, m, dsList)]));
+}
+
+export const meseCompleto = (taglio: Record<string, string | null>, mese: string) => Object.values(taglio).length > 0 && Object.values(taglio).every((t) => t === fineMese(mese));
+
+export function cruscotto(x: Ingresso): Cruscotto {
+  const dsList = x.dsList ?? DS_FATTURATO;
+  const anno = Number(x.oggi.slice(0, 4));
+  // mesi dall'inizio dell'anno prima (serve il dicembre scorso a gennaio) fino a oggi
+  const mesi: string[] = [];
+  for (let m = `${anno - 1}-12`; m <= x.oggi.slice(0, 7); m = meseDopo(m)) mesi.push(m);
+  const tagli = tagliMesi(x.fatture, mesi, dsList);
+  const completi = mesi.filter((m) => meseCompleto(tagli[m], m));
+  const mesePrec = completi.at(-1) ?? null;
+  const dopo = mesePrec ? meseDopo(mesePrec) : null;
+  const meseCorr = dopo && dopo <= x.oggi.slice(0, 7) && Object.values(tagli[dopo] ?? {}).some(Boolean) ? dopo : null;
+  const entro = (ds: string, giorno: string) => { const t = tagli[giorno.slice(0, 7)]?.[ds]; return !!t && giorno <= t; };
+  const delAnno = (g: string) => g.startsWith(String(anno));
+
+  // personale: mesi completi dell'anno con il costo di tutte e due le popolazioni
+  const haPers = (m: string, pop: string) => x.personale.some((p) => p.mese === m && p.pop === pop);
+  const completiAnno = completi.filter(delAnno);
+  const mesiPersonale = completiAnno.filter((m) => haPers(m, "SIC") && haPers(m, "STD"));
+  const fontiPersonale = [...new Set(x.personale.filter((p) => mesiPersonale.includes(p.mese)).map((p) => `${p.pop} ${p.fonte}`))].sort();
+
+  const S = x.picchi.map((p) => p.settimana).sort();
+  const riga = (ds: string, sel: (d: string) => boolean): RigaCruscotto => {
+    const f = x.fatture.filter((r) => sel(r.ds) && entro(r.ds, r.data));
+    const somma = (rs: FattGiorno[], k: "avere" | "quantita") => rs.reduce((s, r) => s + r[k], 0);
+    const rotte = (rs: FattGiorno[]) => somma(rs.filter((r) => isRotta(r.classe)), "quantita");
+    const fa = f.filter((r) => delAnno(r.data));
+    const corr = meseCorr ? f.filter((r) => r.data.startsWith(meseCorr)) : [];
+    // stessi giorni del mese prima: per ogni station fino al suo giorno di taglio
+    const stessi = meseCorr && mesePrec ? x.fatture.filter((r) => { const t = tagli[meseCorr][r.ds]; return sel(r.ds) && r.data.startsWith(mesePrec) && !!t && r.data.slice(8) <= t.slice(8); }) : [];
+    const q = x.q8.filter((r) => sel(r.ds) && delAnno(r.giorno) && entro(r.ds, r.giorno));
+    const q8Ytd = r2(q.reduce((s, r) => s + r.euro, 0)), rimborsoYtd = r2(somma(fa.filter((r) => r.classe === "EXTRA_CARBURANTE"), "avere"));
+    const rotteYtd = rotte(fa);
+    const fc = meseCorr ? x.forecast.filter((r) => sel(r.ds) && r.data.startsWith(meseCorr) && entro(r.ds, r.data)) : [];
+    const pers = (pop: "SIC" | "STD") => (mesiPersonale.length ? r2(x.personale.filter((p) => sel(p.ds) && p.pop === pop && mesiPersonale.includes(p.mese)).reduce((s, p) => s + p.importo, 0)) : null);
+    const persSic = pers("SIC"), persStd = pers("STD");
+    const rottePers = rotte(f.filter((r) => mesiPersonale.includes(r.data.slice(0, 7))));
+    const fl = Object.entries(x.flotta).filter(([d]) => sel(d)).reduce((a, [, v]) => ({ attivi: a.attivi + v.attivi, officina: a.officina + v.officina, sostitutivi: a.sostitutivi + v.sostitutivi }), { attivi: 0, officina: 0, sostitutivi: 0 });
+    const conta = (m: Record<string, number>) => Object.entries(m).filter(([d]) => sel(d)).reduce((s, [, v]) => s + v, 0);
+    // rotta massima: la settimana più alta tra le prossime; per il totale si sommano le station settimana per settimana
+    const perSett = [...new Set(S)].map((w) => { const ps = x.picchi.filter((p) => sel(p.ds) && p.settimana === w); return { settimana: w, week: ps[0]?.week ?? 0, valore: ps.reduce((s, p) => s + p.picco, 0), parziale: ps.some((p) => p.parziale), n: ps.length }; }).filter((w) => w.n > 0);
+    const buone = perSett.filter((w) => !w.parziale);
+    const top = (buone.length ? buone : perSett).reduce<(typeof perSett)[number] | null>((m, w) => (!m || w.valore > m.valore ? w : m), null);
+    const rottaMax = top ? { valore: top.valore, week: top.week, settimana: top.settimana, parziale: top.parziale } : null;
+    const tc = meseCorr ? dsList.filter(sel).map((d) => tagli[meseCorr][d]).filter((t): t is string => !!t).sort() : [];
+    return {
+      ds, flotta: { ...fl, totale: fl.attivi + fl.officina + fl.sostitutivi }, rottaMax, furgoniLiberi: rottaMax ? fl.attivi + fl.sostitutivi - rottaMax.valore : null,
+      sic: conta(x.sic), std: conta(x.std),
+      fattPrec: mesePrec ? r2(somma(f.filter((r) => r.data.startsWith(mesePrec)), "avere")) : 0,
+      fattCorr: meseCorr && corr.length ? r2(somma(corr, "avere")) : null, fattPrecStessiGiorni: stessi.length ? r2(somma(stessi, "avere")) : null, taglioCorr: tc.at(-1) ?? null,
+      rotteYtd, rotteCorr: meseCorr && corr.length ? rotte(corr) : null, rotteForecast: fc.length ? fc.reduce((s, r) => s + r.rotte, 0) : null,
+      q8Ytd, rimborsoYtd, carbLordo: div(q8Ytd, rotteYtd), carbNetto: div(q8Ytd - rimborsoYtd, rotteYtd),
+      persSic, persStd, rottePers,
+      persSicRotta: persSic === null ? null : div(persSic, rottePers), persStdRotta: persStd === null ? null : div(persStd, rottePers),
+      persTotRotta: persSic === null || persStd === null ? null : div(persSic + persStd, rottePers),
+    };
+  };
+  const righe = dsList.map((ds) => riga(ds, (d) => d === ds));
+  const totale = riga("Totale", (d) => dsList.includes(d));
+  const tc = righe.map((r) => r.taglioCorr).filter((t): t is string => !!t).sort();
+  const ultimi = dsList.flatMap((d) => mesi.filter(delAnno).map((m) => tagli[m][d])).filter((t): t is string => !!t).sort();
+  return {
+    anno, mesePrec, meseCorr, taglioCorrMin: tc[0] ?? null, taglioCorrMax: tc.at(-1) ?? null, finoAl: ultimi.at(-1) ?? null,
+    mesiPersonale, fontiPersonale, mesiSenzaPersonale: completiAnno.filter((m) => !mesiPersonale.includes(m)),
+    settimaneForecast: [...new Set(x.picchi.map((p) => p.week))], righe, totale,
+  };
+}
+
+export { mesePrima };

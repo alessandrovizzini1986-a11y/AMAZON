@@ -16,6 +16,7 @@ type Gruppo = { id: string; label: string; icon: IconName; voci: Voce[] };
 export const GRUPPI: Gruppo[] = [
   {
     id: "home", label: "Home", icon: "home", voci: [
+      { href: "/cruscotto", label: "Cruscotto", icon: "dashboard", perm: "home.view", descr: "capacità, fatturato, rotte e costi per rotta" },
       { href: "/home", label: "Da fare", icon: "home", perm: "home.view", descr: "scadenze della settimana e del mese" },
       { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
     ],
@@ -138,7 +139,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/uso", "/personale-assenze", "/personale-buste", "/personale-malattia", "/personale-rotta", "/richieste", "/telematica/furgoni-casa"];
+export const SOLO_SUPER = ["/cruscotto", "/uso", "/personale-assenze", "/personale-buste", "/personale-malattia", "/personale-rotta", "/richieste", "/telematica/furgoni-casa"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);
@@ -200,8 +201,9 @@ export function menuAttivo(pathname: string, role: Role, n = 4): boolean {
 }
 
 /** Pagina iniziale del ruolo. */
-export function paginaIniziale(role: Role, nascosti: string[] = []): string {
-  const candidate = [can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
+export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin = false): string {
+  // il titolare (super admin) atterra sul cruscotto con i numeri; gli altri sulle cose da fare
+  const candidate = [superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
   // se anche la pagina iniziale è stata nascosta, si atterra sul proprio account (che non si può nascondere)
   return candidate.find((h): h is string => !!h && !nascosti.includes(h)) ?? "/account";
 }

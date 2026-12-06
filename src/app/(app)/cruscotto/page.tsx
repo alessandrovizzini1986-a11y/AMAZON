@@ -1,0 +1,138 @@
+import Link from "next/link";
+import { requireSuperAdmin } from "@/lib/auth";
+import { PageHeader } from "@/components/ui";
+import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
+import { datiCruscotto } from "@/lib/cruscotto";
+import type { RigaCruscotto } from "@/domain/cruscotto";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Cruscotto — FleetDSP" };
+
+const MESI = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const nomeMese = (m: string | null) => (m ? MESI[Number(m.slice(5, 7))] : "—");
+const num = (x: number | null, d = 0) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions));
+const eur = (x: number | null, d = 0) => (x === null ? "—" : `${num(x, d)} €`);
+const ggmm = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "—");
+const pct = (a: number | null, b: number | null) => (a === null || !b ? null : Math.round(((a - b) / b) * 1000) / 10);
+const segno = (x: number | null, d = 1) => (x === null ? "—" : `${x > 0 ? "+" : ""}${num(x, d)}`);
+
+function Scarto({ v, invertito = false }: { v: number | null; invertito?: boolean }) {
+  if (v === null) return <span className="text-ink-muted">—</span>;
+  const male = invertito ? v > 0 : v < 0;
+  return <span className={Math.abs(v) < 0.05 ? "" : male ? "font-semibold text-danger" : "text-ok"}>{segno(v)}%</span>;
+}
+
+function Tessera({ titolo, valore, sotto, tono, href, children }: { titolo: string; valore: string; sotto?: React.ReactNode; tono?: "danger" | "ok"; href: string; children?: React.ReactNode }) {
+  return (
+    <div className="card relative flex flex-col gap-1 p-4">
+      <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{titolo}{children && <Suggerimento>{children}</Suggerimento>}</div>
+      <Link href={href} className={`text-2xl font-bold tabular-nums tracking-tight hover:underline md:text-[28px] ${tono === "danger" ? "text-danger" : tono === "ok" ? "text-ok" : "text-ink"}`}>{valore}</Link>
+      {sotto && <div className="text-xs text-ink-muted">{sotto}</div>}
+    </div>
+  );
+}
+
+const righeFlotta = (r: RigaCruscotto): [string, string][] => [["In servizio", num(r.flotta.attivi)], ["Sostitutivi", num(r.flotta.sostitutivi)], ["In officina", num(r.flotta.officina)]];
+const righeLordo = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbLordo, 2)]];
+const righeNetto = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rimborso di Amazon in fattura", eur(r.rimborsoYtd)], ["Resta a tuo carico", eur(Math.round((r.q8Ytd - r.rimborsoYtd) * 100) / 100)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbNetto, 2)]];
+const righePers = (r: RigaCruscotto): [string, string][] => [["Costo SIC", eur(r.persSic)], ["Costo STD", eur(r.persStd)], ["Totale", eur(r.persSic === null || r.persStd === null ? null : r.persSic + r.persStd)], ["Rotte fatturate negli stessi mesi", num(r.rottePers)], ["Per rotta", eur(r.persTotRotta, 2)]];
+
+export default async function CruscottoPage() {
+  const user = await requireSuperAdmin();
+  const c = await datiCruscotto();
+  const t = c.totale;
+  const righe = [...c.righe, t];
+  const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+  const dCorr = pct(t.fattCorr, t.fattPrecStessiGiorni), dFc = pct(t.rotteCorr, t.rotteForecast);
+  const corrFino = c.taglioCorrMin === c.taglioCorrMax ? `fino al ${ggmm(c.taglioCorrMax)}` : `tra il ${ggmm(c.taglioCorrMin)} e il ${ggmm(c.taglioCorrMax)} secondo la station`;
+  const mesiPers = c.mesiPersonale.map(nomeMese).join(", ");
+  const notaYtd = `Dal 1° gennaio ${c.anno} al ${ggmm(c.finoAl)}, ultimo giorno fatturato: Q8 e fatture negli stessi giorni.`;
+  const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). Si contano solo i mesi con le fatture complete e il costo di SIC e STD salvato in Costi.` : "";
+  const sett = c.settimaneForecast.length ? `settimane ${c.settimaneForecast.join(", ")}` : "";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader eyebrow={oggi.charAt(0).toUpperCase() + oggi.slice(1)} title={`Ciao ${user.name.split(" ")[0]}, ecco come sta andando`}
+        subtitle="Capacità, fatturato, rotte e costi per rotta, station per station. Importi IVA esclusa. Tocca la “i” accanto a un numero per vedere da dove viene." />
+      <div className="flex flex-wrap gap-2 text-sm print:hidden">
+        <Link href="/home" className="btn-secondary">Cose da fare</Link>
+        <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
+        <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
+      </div>
+
+      <section aria-labelledby="cap">
+        <h2 id="cap" className="mb-3 text-[19px] font-semibold">Capacità</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Tessera titolo="Furgoni Amazon" valore={num(t.flotta.totale)} href="/dashboard" sotto={`${num(t.flotta.attivi)} in servizio · GLS ${num(c.gls.flotta.attivi + c.gls.flotta.sostitutivi + c.gls.flotta.officina)}`}><RigheSuggerimento righe={righeFlotta(t)} nota="Mezzi non dismessi delle station Amazon, senza quelli a uso ufficio." /></Tessera>
+          <Tessera titolo="Rotta massima in arrivo" valore={t.rottaMax ? num(t.rottaMax.valore) : "—"} href="/fatture-amazon/forecast/storico" sotto={t.rottaMax ? `settimana ${t.rottaMax.week}${t.rottaMax.parziale ? " (forecast parziale)" : ""}` : "nessun forecast caricato"}>
+            <span className="block">Il giorno con più furgoni fuori insieme nelle prossime {c.settimaneForecast.length || 3} settimane di forecast{sett ? ` (${sett})` : ""}: rotte next con furgone più il giro same day più grande. Nel totale si sommano le station nella stessa settimana.</span>
+          </Tessera>
+          <Tessera titolo="Persone SIC" valore={num(t.sic)} href="/personale-buste" sotto={c.versioneOrganico ? `organico HR di ${nomeMese(c.versioneOrganico)}` : "organico HR non caricato"}><span className="block">Dipendenti in forza nell&apos;ultimo file HR dell&apos;organico (Amazon), senza chi è già uscito.</span></Tessera>
+          <Tessera titolo="Persone STD" valore={num(t.std)} href="/personale-buste#std" sotto={c.versioneStd ? `file agenzia al ${ggmm(c.versioneStd)} · GLS ${num(c.gls.std)}` : "file dell'agenzia non caricato"}><span className="block">Somministrati con contratto attivo nell&apos;ultimo file &quot;Query STD-SL&quot; dell&apos;agenzia, per station Amazon.</span></Tessera>
+        </div>
+      </section>
+
+      <section aria-labelledby="fat">
+        <h2 id="fat" className="mb-3 text-[19px] font-semibold">Fatturato e rotte</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Tessera titolo={`Fatturato ${nomeMese(c.mesePrec)}`} valore={eur(c.mesePrec ? t.fattPrec : null)} href="/fatture-amazon/fatturato" sotto="ultimo mese completo"><span className="block">Tutte le righe di fattura Amazon del mese (imponibile). È l&apos;ultimo mese con tutte le station fatturate fino all&apos;ultimo giorno.</span></Tessera>
+          <Tessera titolo={`Fatturato ${nomeMese(c.meseCorr)}`} valore={eur(t.fattCorr)} href="/fatture-amazon/fatturato" sotto={c.meseCorr ? <>{corrFino} · <Scarto v={dCorr} /> su {nomeMese(c.mesePrec)}</> : "nessuna fattura dopo l'ultimo mese completo"}>
+            <RigheSuggerimento righe={[[`${nomeMese(c.meseCorr)} ${corrFino}`, eur(t.fattCorr)], [`${nomeMese(c.mesePrec)}, stessi giorni`, eur(t.fattPrecStessiGiorni)]]} nota="Mese ancora incompleto: conta solo i giorni già fatturati. Il confronto è con gli stessi giorni del mese prima." />
+          </Tessera>
+          <Tessera titolo={`Rotte ${c.anno}`} valore={num(t.rotteYtd)} href="/fatture-amazon/fatturato" sotto={`dal 1° gennaio al ${ggmm(c.finoAl)}`}><span className="block">Rotte fatturate da inizio anno (righe di rotta next e same day, quantità in fattura).</span></Tessera>
+          <Tessera titolo={`Rotte ${nomeMese(c.meseCorr)} contro forecast`} valore={num(t.rotteCorr)} href="/fatture-amazon/forecast" sotto={t.rotteForecast === null ? "forecast non disponibile per questi giorni" : <>forecast {num(t.rotteForecast)} · <Scarto v={dFc} /></>}>
+            <RigheSuggerimento righe={[["Rotte fatturate", num(t.rotteCorr)], ["Rotte previste dal forecast", num(t.rotteForecast)]]} nota={`Stessi giorni (${corrFino}). Forecast = ultima versione caricata, tutti i giri next e same day.`} />
+          </Tessera>
+        </div>
+      </section>
+
+      <section aria-labelledby="cos">
+        <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Tessera titolo="Carburante lordo" valore={eur(t.carbLordo, 2)} href="/fatture-amazon/carburante" sotto={`per rotta, ${c.anno}`}><RigheSuggerimento righe={righeLordo(t)} nota={notaYtd} /></Tessera>
+          <Tessera titolo="Carburante netto" valore={eur(t.carbNetto, 2)} tono={t.carbNetto === null ? undefined : t.carbNetto > 0 ? "danger" : "ok"} href="/fatture-amazon/carburante" sotto={t.carbNetto !== null && t.carbNetto <= 0 ? "il rimborso copre la spesa" : "resta a tuo carico"}><RigheSuggerimento righe={righeNetto(t)} nota={notaYtd} /></Tessera>
+          <Tessera titolo="Personale SIC" valore={eur(t.persSicRotta, 2)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo SIC", eur(t.persSic)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
+          <Tessera titolo="Personale STD" valore={eur(t.persStdRotta, 2)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo STD", eur(t.persStd)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
+          <Tessera titolo="Personale totale" valore={eur(t.persTotRotta, 2)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={righePers(t)} nota={notaPers} /></Tessera>
+        </div>
+        {c.mesiSenzaPersonale.length > 0 && <p className="mt-2 text-xs text-warn">Il costo del personale non copre tutto l&apos;anno: mancano {c.mesiSenzaPersonale.map(nomeMese).join(", ")}. Si completa salvando la stima o il consuntivo di quei mesi in Costi.</p>}
+      </section>
+
+      <section aria-labelledby="st" className="card p-4 md:p-5">
+        <h2 id="st" className="text-[19px] font-semibold">Station per station</h2>
+        <p className="mt-1 text-xs text-ink-muted">In rosso: furgoni che non bastano per la rotta massima, fatturato o rotte sotto il confronto, carburante che resta a carico.</p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="table-base text-sm">
+            <thead>
+              <tr><th rowSpan={2}>DS</th><th colSpan={5} className="text-center">Capacità</th><th colSpan={3} className="text-center">Fatturato €</th><th colSpan={4} className="text-center">Rotte</th><th colSpan={5} className="text-center">Costi per rotta €</th></tr>
+              <tr>
+                <th className="text-right">Furgoni</th><th className="text-right">Rotta max</th><th className="text-right">Liberi</th><th className="text-right">SIC</th><th className="text-right">STD</th>
+                <th className="text-right">{nomeMese(c.mesePrec)}</th><th className="text-right">{nomeMese(c.meseCorr)}</th><th className="text-right">su stessi giorni</th>
+                <th className="text-right">{c.anno}</th><th className="text-right">{nomeMese(c.meseCorr)}</th><th className="text-right">Forecast</th><th className="text-right">Scarto</th>
+                <th className="text-right">Carb. lordo</th><th className="text-right">Carb. netto</th><th className="text-right">SIC</th><th className="text-right">STD</th><th className="text-right">Personale</th>
+              </tr>
+            </thead>
+            <tbody>
+              {righe.map((r) => (
+                <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
+                  <td>{r.ds}</td>
+                  <td className="whitespace-nowrap text-right font-mono">{num(r.flotta.totale)}<Suggerimento><RigheSuggerimento righe={righeFlotta(r)} /></Suggerimento></td>
+                  <td className="text-right font-mono" title={r.rottaMax ? `settimana ${r.rottaMax.week}` : undefined}>{r.rottaMax ? num(r.rottaMax.valore) : "—"}</td>
+                  <td className={`text-right font-mono ${r.furgoniLiberi !== null && r.furgoniLiberi < 0 ? "font-semibold text-danger" : ""}`}>{r.furgoniLiberi === null ? "—" : segno(r.furgoniLiberi, 0)}</td>
+                  <td className="text-right font-mono">{num(r.sic)}</td><td className="text-right font-mono">{num(r.std)}</td>
+                  <td className="text-right font-mono">{num(c.mesePrec ? r.fattPrec : null)}</td><td className="text-right font-mono">{num(r.fattCorr)}</td><td className="text-right font-mono"><Scarto v={pct(r.fattCorr, r.fattPrecStessiGiorni)} /></td>
+                  <td className="text-right font-mono">{num(r.rotteYtd)}</td><td className="text-right font-mono">{num(r.rotteCorr)}</td><td className="text-right font-mono">{num(r.rotteForecast)}</td><td className="text-right font-mono"><Scarto v={pct(r.rotteCorr, r.rotteForecast)} /></td>
+                  <td className="whitespace-nowrap text-right font-mono">{num(r.carbLordo, 2)}<Suggerimento><RigheSuggerimento righe={righeLordo(r)} /></Suggerimento></td>
+                  <td className={`whitespace-nowrap text-right font-mono ${r.carbNetto !== null && r.carbNetto > 0 ? "font-semibold text-danger" : ""}`}>{num(r.carbNetto, 2)}<Suggerimento><RigheSuggerimento righe={righeNetto(r)} /></Suggerimento></td>
+                  <td className="text-right font-mono">{num(r.persSicRotta, 2)}</td><td className="text-right font-mono">{num(r.persStdRotta, 2)}</td>
+                  <td className="whitespace-nowrap text-right font-mono">{num(r.persTotRotta, 2)}<Suggerimento><RigheSuggerimento righe={righePers(r)} /></Suggerimento></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-ink-muted">Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Costi del carburante: {notaYtd} {notaPers && `Personale: ${notaPers}`}</p>
+      </section>
+    </div>
+  );
+}
