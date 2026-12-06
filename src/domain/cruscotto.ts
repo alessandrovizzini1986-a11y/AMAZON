@@ -19,6 +19,10 @@ export type PiccoSettimana = { ds: string; settimana: string; week: number; picc
 /** Costo del personale di un mese intero per station. */
 export type CostoPersonale = { mese: string; pop: "SIC" | "STD"; ds: string; importo: number; fonte: "consuntivo" | "stima" };
 export type Flotta = { attivi: number; officina: number; sostitutivi: number };
+/** Canoni di noleggio dei furgoni di un mese intero per station. */
+export type CostoMezzi = { mese: string; ds: string; importo: number };
+/** Rotta massima di una settimana, station per station. */
+export type SettimanaRottaMax = { settimana: string; week: number; perDs: Record<string, { valore: number; parziale: boolean } | null>; totale: number; parziale: boolean };
 
 export type Ingresso = {
   /** AAAA-MM-GG */
@@ -28,6 +32,8 @@ export type Ingresso = {
   forecast: ForecastGiorno[];
   picchi: PiccoSettimana[];
   personale: CostoPersonale[];
+  /** canoni dei furgoni per mese e station (facoltativo) */
+  mezzi?: CostoMezzi[];
   flotta: Record<string, Flotta>;
   sic: Record<string, number>;
   std: Record<string, number>;
@@ -59,6 +65,8 @@ export type RigaCruscotto = {
   carbNetto: number | null;
   persSic: number | null; persStd: number | null; rottePers: number;
   persSicRotta: number | null; persStdRotta: number | null; persTotRotta: number | null;
+  /** canoni dei furgoni nei mesi con l'anagrafica dei canoni completa (pro-rata ai giorni fatturati), e rotte degli stessi giorni */
+  mezzi: number | null; rotteMezzi: number; mezziRotta: number | null;
 };
 
 export type Cruscotto = {
@@ -77,9 +85,16 @@ export type Cruscotto = {
   /** mesi completi dell'anno senza costo del personale */
   mesiSenzaPersonale: string[];
   settimaneForecast: number[];
+  /** rotta massima di questa settimana e delle prossime, per station */
+  rotteMax: SettimanaRottaMax[];
+  /** mesi usati per il costo dei furgoni: quelli con i canoni completi in anagrafica */
+  mesiMezzi: string[];
   righe: RigaCruscotto[];
   totale: RigaCruscotto;
 };
+
+/** Un mese conta per il costo dei furgoni se i suoi canoni sono almeno questa quota del mese più alto. */
+export const SOGLIA_CANONI = 0.85;
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const div = (a: number, b: number) => (b ? r2(a / b) : null);
@@ -114,6 +129,13 @@ export function cruscotto(x: Ingresso): Cruscotto {
   const mesiPersonale = completiAnno.filter((m) => haPers(m, "SIC") && haPers(m, "STD"));
   const fontiPersonale = [...new Set(x.personale.filter((p) => mesiPersonale.includes(p.mese)).map((p) => `${p.pop} ${p.fonte}`))].sort();
 
+  const mezziIn = x.mezzi ?? [];
+  // furgoni: i canoni dei mesi passati sono incompleti quando i mezzi restituiti non hanno più il canone in anagrafica;
+  // si contano solo i mesi con almeno l'85% del canone del mese più alto, e il mese in corso pro-rata ai giorni fatturati
+  const totMezzi = (m: string) => mezziIn.filter((z) => z.mese === m && dsList.includes(z.ds)).reduce((s, z) => s + z.importo, 0);
+  const maxMezzi = Math.max(0, ...[...new Set(mezziIn.map((z) => z.mese))].map(totMezzi));
+  const mesiMezzi = [...completiAnno, ...(meseCorr && delAnno(meseCorr) ? [meseCorr] : [])].filter((m) => maxMezzi > 0 && totMezzi(m) >= SOGLIA_CANONI * maxMezzi);
+  const quotaMese = (ds: string, m: string) => { const t = tagli[m]?.[ds]; return t ? Number(t.slice(8)) / Number(fineMese(m).slice(8)) : 0; };
   const S = x.picchi.map((p) => p.settimana).sort();
   const riga = (ds: string, sel: (d: string) => boolean): RigaCruscotto => {
     const f = x.fatture.filter((r) => sel(r.ds) && entro(r.ds, r.data));
@@ -130,6 +152,8 @@ export function cruscotto(x: Ingresso): Cruscotto {
     const pers = (pop: "SIC" | "STD") => (mesiPersonale.length ? r2(x.personale.filter((p) => sel(p.ds) && p.pop === pop && mesiPersonale.includes(p.mese)).reduce((s, p) => s + p.importo, 0)) : null);
     const persSic = pers("SIC"), persStd = pers("STD");
     const rottePers = rotte(f.filter((r) => mesiPersonale.includes(r.data.slice(0, 7))));
+    const mezzi = mesiMezzi.length ? r2(mezziIn.filter((z) => sel(z.ds) && mesiMezzi.includes(z.mese)).reduce((s, z) => s + z.importo * quotaMese(z.ds, z.mese), 0)) : null;
+    const rotteMezzi = rotte(f.filter((r) => mesiMezzi.includes(r.data.slice(0, 7))));
     const fl = Object.entries(x.flotta).filter(([d]) => sel(d)).reduce((a, [, v]) => ({ attivi: a.attivi + v.attivi, officina: a.officina + v.officina, sostitutivi: a.sostitutivi + v.sostitutivi }), { attivi: 0, officina: 0, sostitutivi: 0 });
     const conta = (m: Record<string, number>) => Object.entries(m).filter(([d]) => sel(d)).reduce((s, [, v]) => s + v, 0);
     // rotta massima: la settimana più alta tra le prossime; per il totale si sommano le station settimana per settimana
@@ -148,6 +172,7 @@ export function cruscotto(x: Ingresso): Cruscotto {
       persSic, persStd, rottePers,
       persSicRotta: persSic === null ? null : div(persSic, rottePers), persStdRotta: persStd === null ? null : div(persStd, rottePers),
       persTotRotta: persSic === null || persStd === null ? null : div(persSic + persStd, rottePers),
+      mezzi, rotteMezzi, mezziRotta: mezzi === null ? null : div(mezzi, rotteMezzi),
     };
   };
   const righe = dsList.map((ds) => riga(ds, (d) => d === ds));
@@ -157,7 +182,12 @@ export function cruscotto(x: Ingresso): Cruscotto {
   return {
     anno, mesePrec, meseCorr, taglioCorrMin: tc[0] ?? null, taglioCorrMax: tc.at(-1) ?? null, finoAl: ultimi.at(-1) ?? null,
     mesiPersonale, fontiPersonale, mesiSenzaPersonale: completiAnno.filter((m) => !mesiPersonale.includes(m)),
-    settimaneForecast: [...new Set(x.picchi.map((p) => p.week))], righe, totale,
+    settimaneForecast: [...new Set(x.picchi.map((p) => p.week))], righe, totale, mesiMezzi,
+    rotteMax: [...new Set(S)].map((w) => {
+      const ps = x.picchi.filter((p) => p.settimana === w && dsList.includes(p.ds));
+      const perDs = Object.fromEntries(dsList.map((d) => { const p = ps.find((y) => y.ds === d); return [d, p ? { valore: p.picco, parziale: p.parziale } : null]; }));
+      return { settimana: w, week: ps[0]?.week ?? 0, perDs, totale: ps.reduce((s, p) => s + p.picco, 0), parziale: ps.some((p) => p.parziale) };
+    }),
   };
 }
 
