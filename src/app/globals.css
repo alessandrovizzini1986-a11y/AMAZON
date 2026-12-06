@@ -432,3 +432,47 @@ main { transition: opacity 0.2s ease; }
 .appena-salvato > td, li.appena-salvato { animation: appena-salvato 1.6s ease-out; }
 @keyframes appena-salvato { 0%, 25% { background-color: #fff3bf; } 100% { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .appena-salvato > td, li.appena-salvato { animation-duration: 0.01s; } }
+
+/* ============================================================
+   TABELLE SU TELEFONO — niente scorrimento a destra e sinistra.
+   Sotto i 640 px ogni riga è una scheda e ogni cella una riga "colonna → valore"
+   (il nome della colonna è in data-label, messo da components/TabelleMobile).
+   Per lasciare una tabella com'è: data-tabella="larga".
+   ============================================================ */
+@media screen and (max-width: 639px) {
+  main table:not([data-tabella="larga"]),
+  main table:not([data-tabella="larga"]) > tbody,
+  main table:not([data-tabella="larga"]) > tfoot,
+  main table:not([data-tabella="larga"]) > * > tr {
+    display: block; width: 100% !important; min-width: 0 !important;
+  }
+  /* l'intestazione resta per i lettori di schermo ma non si vede */
+  main table:not([data-tabella="larga"]) > thead,
+  main table:not([data-tabella="larga"]) > colgroup {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  main table:not([data-tabella="larga"]) > * > tr {
+    margin: 0 0 8px; padding: 6px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface-raised);
+  }
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > :is(td, th) {
+    display: flow-root; position: static !important; width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important;
+    padding: 5px 0 !important; border: 0 !important; border-bottom: 1px solid #eef1f4 !important; box-shadow: none !important;
+    text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; background: transparent;
+  }
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > :is(td, th):last-child { border-bottom: 0 !important; }
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > :is(td, th)::before {
+    content: attr(data-label); float: left; max-width: 55%; margin-right: 12px; text-align: left;
+    font-family: var(--font-sans, inherit); font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--color-ink-muted); white-space: normal;
+  }
+  /* celle senza nome di colonna (pulsanti, note su tutta la riga): a sinistra, senza etichetta */
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > :is(td, th):is([data-label=""], :not([data-label])) { text-align: left !important; }
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > :is(td, th):is([data-label=""], :not([data-label]))::before { content: none; }
+  /* la prima cella è il titolo della scheda */
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > :is(td, th):first-child { font-weight: 600; font-size: 15px; }
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > td:empty { display: none; }
+  /* dentro le schede niente larghezze fisse: campi e menu al massimo larghi quanto la scheda */
+  main table:not([data-tabella="larga"]) :is(input, select, textarea) { max-width: 100%; }
+  main table:not([data-tabella="larga"]) > :is(tbody, tfoot) > tr > :is(td, th) > * { max-width: 100%; min-width: 0; }
+  /* i riquadri che prima scorrevano in orizzontale non servono più */
+  main :is(.overflow-x-auto, .overflow-auto):has(> table:not([data-tabella="larga"])) { overflow-x: visible; -webkit-mask-image: none; mask-image: none; }
+}

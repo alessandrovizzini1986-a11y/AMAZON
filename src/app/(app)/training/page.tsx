@@ -64,12 +64,12 @@ export default async function TrainingHome({ searchParams }: { searchParams: Pro
 
       <section aria-labelledby="t-giorni">
         <h2 id="t-giorni" className="mb-3 text-[19px] font-semibold">I {piano.giorni.length} giorni</h2>
-        <ol className="tr-snap -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
+        <ol className="grid gap-3 md:grid-cols-2">
           {piano.giorni.map((g) => {
             const a = av.giorni[g.day - 1];
             const eOggi = g.day === oggi.day && oggi.stato !== "finito";
             return (
-              <li key={g.day} className="w-[80vw] max-w-[320px] shrink-0 md:w-auto md:max-w-none">
+              <li key={g.day} className="min-w-0">
                 <Link href={`/training/${g.day}${q}`} className={`card flex h-full flex-col gap-2 p-4 transition-shadow hover:shadow-lift ${eOggi ? "ring-2 ring-info" : ""}`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Giorno {g.day} · {dataLunga(g.date).replace(/^(\S+) /, (_, w: string) => `${w.slice(0, 3)} `)}</span>
