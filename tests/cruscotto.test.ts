@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { cruscotto, meseCompleto, type FattGiorno, type Ingresso } from "@/domain/cruscotto";
+import { paginaIniziale } from "@/components/navModel";
+
+const f = (ds: string, data: string, classe: string, quantita: number, avere: number): FattGiorno => ({ ds, data, classe, quantita, avere });
+// ottobre 2030 completo (fuel fino al 31), novembre fino a sabato 16
+const fatture: FattGiorno[] = [
+  f("PROVA1", "2030-10-10", "ND_STANDARD", 100, 28000), f("PROVA1", "2030-10-20", "ND_STANDARD", 50, 14000), f("PROVA1", "2030-10-31", "EXTRA_CARBURANTE", 15000, 3240),
+  f("PROVA1", "2030-11-05", "ND_STANDARD", 40, 11200), f("PROVA1", "2030-11-12", "SD_A", 10, 1500), f("PROVA1", "2030-11-12", "EXTRA_CARBURANTE", 5000, 1080),
+  f("PROVA2", "2030-10-31", "EXTRA_CARBURANTE", 1000, 216), f("PROVA2", "2030-10-15", "ND_STANDARD", 20, 5600), f("PROVA2", "2030-11-14", "EXTRA_CARBURANTE", 500, 108), f("PROVA2", "2030-11-14", "ND_STANDARD", 5, 1400),
+];
+const base: Ingresso = {
+  oggi: "2030-12-02", fatture, dsList: ["PROVA1", "PROVA2"],
+  q8: [{ ds: "PROVA1", giorno: "2030-10-12", litri: 2000, euro: 3600 }, { ds: "PROVA1", giorno: "2030-11-10", litri: 500, euro: 900 }, { ds: "PROVA1", giorno: "2030-11-25", litri: 900, euro: 9999 }],
+  forecast: [{ ds: "PROVA1", data: "2030-11-05", rotte: 45 }, { ds: "PROVA1", data: "2030-11-12", rotte: 15 }, { ds: "PROVA1", data: "2030-11-28", rotte: 99 }],
+  picchi: [{ ds: "PROVA1", settimana: "2030-12-01", week: 49, picco: 30, parziale: false }, { ds: "PROVA1", settimana: "2030-12-08", week: 50, picco: 42, parziale: false }, { ds: "PROVA2", settimana: "2030-12-01", week: 49, picco: 20, parziale: false }, { ds: "PROVA2", settimana: "2030-12-08", week: 50, picco: 5, parziale: false }],
+  personale: [{ mese: "2030-10", pop: "SIC", ds: "PROVA1", importo: 15000, fonte: "consuntivo" }, { mese: "2030-10", pop: "STD", ds: "PROVA1", importo: 7500, fonte: "stima" }, { mese: "2030-11", pop: "SIC", ds: "PROVA1", importo: 99999, fonte: "stima" }, { mese: "2030-11", pop: "STD", ds: "PROVA1", importo: 99999, fonte: "stima" }],
+  flotta: { PROVA1: { attivi: 35, officina: 3, sostitutivi: 2 }, PROVA2: { attivi: 10, officina: 0, sostitutivi: 0 } },
+  sic: { PROVA1: 12, PROVA2: 4 }, std: { PROVA1: 20 },
+};
+const c = cruscotto(base);
+const p1 = c.righe[0];
+
+describe("cruscotto", () => {
+  it("trova l'ultimo mese completo e il mese in corso", () => {
+    expect(c.mesePrec).toBe("2030-10");
+    expect(c.meseCorr).toBe("2030-11");
+    expect(c.taglioCorrMax).toBe("2030-11-16");
+    expect(meseCompleto({ A: "2030-10-31", B: "2030-10-26" }, "2030-10")).toBe(false);
+  });
+  it("fatturato: mese completo, mese in corso e stessi giorni del mese prima", () => {
+    expect(p1.fattPrec).toBe(45240);
+    expect(p1.fattCorr).toBe(13780);
+    expect(p1.fattPrecStessiGiorni).toBe(28000); // solo fino al 16
+  });
+  it("rotte dell'anno e del mese contro il forecast degli stessi giorni", () => {
+    expect(p1.rotteYtd).toBe(200);
+    expect(p1.rotteCorr).toBe(50);
+    expect(p1.rotteForecast).toBe(60); // il 28 è dopo il taglio
+    expect(c.righe[1].rotteForecast).toBeNull();
+  });
+  it("carburante per rotta lordo e netto, fino all'ultimo giorno fatturato", () => {
+    expect(p1.q8Ytd).toBe(4500); // il rifornimento del 25/11 è dopo il taglio
+    expect(p1.rimborsoYtd).toBe(4320);
+    expect(p1.carbLordo).toBe(22.5);
+    expect(p1.carbNetto).toBe(0.9);
+  });
+  it("personale per rotta solo sui mesi completi", () => {
+    expect(c.mesiPersonale).toEqual(["2030-10"]);
+    expect(p1.rottePers).toBe(150);
+    expect([p1.persSicRotta, p1.persStdRotta, p1.persTotRotta]).toEqual([100, 50, 150]);
+    expect(c.fontiPersonale).toEqual(["SIC consuntivo", "STD stima"]);
+    expect(c.mesiSenzaPersonale).toEqual([]);
+  });
+  it("capacità: rotta massima e furgoni liberi", () => {
+    expect(p1.rottaMax).toMatchObject({ valore: 42, week: 50 });
+    expect(p1.furgoniLiberi).toBe(-5); // 35 + 2 − 42
+    expect(p1.flotta.totale).toBe(40);
+    expect(c.totale.rottaMax).toMatchObject({ valore: 50, week: 49 }); // somma delle station nella stessa settimana
+    expect(c.totale.sic).toBe(16);
+  });
+  it("senza dati non si rompe", () => {
+    const v = cruscotto({ ...base, fatture: [], q8: [], forecast: [], picchi: [], personale: [] });
+    expect(v.mesePrec).toBeNull();
+    expect(v.totale.carbLordo).toBeNull();
+    expect(v.totale.rottaMax).toBeNull();
+  });
+});
+
+describe("pagina iniziale", () => {
+  it("il titolare atterra sul cruscotto, gli altri no", () => {
+    expect(paginaIniziale("ADMIN", [], true)).toBe("/cruscotto");
+    expect(paginaIniziale("ADMIN", ["/cruscotto"])).toBe("/home");
+  });
+});
