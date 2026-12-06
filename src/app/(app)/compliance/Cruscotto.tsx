@@ -98,7 +98,7 @@ export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa
               <h2 className="text-lg font-semibold">{nomeEntita(e)}</h2>
               <span className="text-sm text-ink-muted">{MESI[mese - 1]} {anno}</span>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 pb-1 md:gap-2.5">
               {MESI.map((n, i) => { const m = sue.filter((r) => r.mese === i + 1); return <Anello key={n} sigla={n.slice(0, 3).toUpperCase()} grande={i + 1 === mese} vuoto={m.length === 0} pct={m.length ? Math.round((m.filter((r) => gruppo(r) !== "MANCA").length / m.length) * 100) : 0} onClick={() => setMeseSel(`${anno}-${String(i + 1).padStart(2, "0")}`)} />; })}
             </div>
             {delMese.length === 0 ? <p className="text-sm text-ink-muted">Nel registro non ci sono righe di {MESI[mese - 1].toLowerCase()} per questa entità.</p> : (
