@@ -27,11 +27,18 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
     if (!primoGiorno) return;
     const giorni: string[] = [];
     for (let t = Date.parse(primoGiorno + "T12:00:00Z"); t < Date.parse(oggi + "T12:00:00Z"); t += 864e5) giorni.push(new Date(t).toISOString().slice(0, 10));
-    let n = 0;
+    let n = 0; const saltati: string[] = [];
     try {
-      for (let i = 0; i < giorni.length; i += 5) { setLavoro(`Ricalcolo ${it(giorni[i])}… (${i}/${giorni.length} giorni)`); n += await ricalcolaNotti(giorni.slice(i, i + 5)); }
-      avvisa(`Ricalcolo finito: ${n} notti trovate`, { tipo: "ok" }); router.refresh();
-    } catch (e) { avvisa(e instanceof Error ? e.message : String(e), { tipo: "errore" }); } finally { setLavoro(""); }
+      // due giorni per chiamata e un secondo tentativo: un giorno lento non ferma più tutto il ricalcolo
+      for (let i = 0; i < giorni.length; i += 2) {
+        const gruppo = giorni.slice(i, i + 2);
+        setLavoro(`Ricalcolo ${it(gruppo[0])}… (${i}/${giorni.length} giorni)`);
+        try { n += await ricalcolaNotti(gruppo); } catch { try { n += await ricalcolaNotti(gruppo); } catch { saltati.push(...gruppo); } }
+      }
+      if (saltati.length) avvisa(`Ricalcolo finito: ${n} notti trovate. Giorni non riusciti: ${saltati.map(it).join(", ")}. Premi di nuovo per riprovarli.`, { tipo: "errore" });
+      else avvisa(`Ricalcolo finito: ${n} notti trovate`, { tipo: "ok" });
+      router.refresh();
+    } finally { setLavoro(""); }
   };
   const excel = async () => {
     const ExcelJS = (await import("exceljs")).default;

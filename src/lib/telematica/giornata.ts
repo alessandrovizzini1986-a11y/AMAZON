@@ -2,7 +2,7 @@
 import { db } from "@/lib/db";
 import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Avviso, type Rifornimento, type Tappa } from "@/domain/telematica";
 import { targaPulita } from "./posizioni";
-import { chiaveLuogo } from "@/domain/telematicaCase";
+import { chiaveLuogo, unisciNomi } from "@/domain/telematicaCase";
 
 /**
  * Case dei lavoratori della station (segnate a mano nei luoghi + quelle dalle buste, chi è ancora in forza) e officine
@@ -14,7 +14,7 @@ export async function caseEOfficine(station: string, luoghi: { luogo: string; ti
     db.serviceCenter.findMany({ select: { indirizzo: true, localita: true } }),
   ]);
   const case_: Record<string, string> = {};
-  const metti = (l: string, chi: string) => { for (const k of [l, chiaveLuogo(l)]) if (k) case_[k] = case_[k] && chi && !case_[k].includes(chi) ? `${case_[k]}, ${chi}` : case_[k] || chi; };
+  const metti = (l: string, chi: string) => { for (const k of [l, chiaveLuogo(l)]) if (k) case_[k] = unisciNomi(case_[k], chi); };
   for (const l of luoghi.filter((x) => x.tipo === "CASA")) metti(l.luogo, l.nota ?? "");
   for (const c of case2) metti(c.luogo, c.nome);
   const officine = [...luoghi.filter((l) => l.tipo === "OFFICINA").flatMap((l) => [l.luogo, chiaveLuogo(l.luogo)]), ...centri.map((c) => chiaveLuogo(c.indirizzo, c.localita))].filter((x): x is string => !!x);
