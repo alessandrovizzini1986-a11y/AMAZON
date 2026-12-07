@@ -2,26 +2,21 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { gruppoDi } from "@/domain/consuntivo/completo";
-import { controlloCarenza, controlloForfait, costoRottaStd, trattenutePerPersona, type BustaStd, type VoceCarenza, type VoceExtra, type VoceTrattenuta } from "@/domain/personale/controlliBuste";
+import { ASSENZE_NON_RETRIBUITE, controlloAssenze, famigliaDaCodice, famigliaDaVoce, type MovimentoAssenza, controlloCarenza, controlloForfait, costoRottaStd, trattenutePerPersona, type BustaStd, type VoceCarenza, type VoceExtra, type VoceTrattenuta } from "@/domain/personale/controlliBuste";
 
 export type Anomalia = { id: string; mese: string; gruppo: string; station: string; codice: string; nome: string; competenze: number | null; trattenute: number | null; netto: number | null; cessatoIl: string | null; importo: number | null; giorniA: number | null; giorniB: number | null; nota: string | null };
 
 /**
  * Segnali da guardare caso per caso sui cedolini dell'anno:
- *  - festivita: festività non goduta pagata (SIC) a chi nel mese di lavoro non ha lavorato nemmeno un giorno;
  *  - netto: cedolini con competenze ma netto zero o negativo;
  *  - cessati: busta emessa oltre un mese dopo la data di cessazione;
  *  - trasferte: giorni di trasferta pagati più dei giorni lavorati nel calendario (SIC).
  */
-export async function datiAnomalie(anno: number): Promise<Record<"festivita" | "netto" | "cessati" | "trasferte", Anomalia[]>> {
+export async function datiAnomalie(anno: number): Promise<Record<"netto" | "cessati" | "trasferte", Anomalia[]>> {
   const m = `${anno}-%`;
   const base = Prisma.sql`c.id, c."meseBusta" as mese, c.gruppo, c.station, c.codice, c.nome, c."totCompetenze" as competenze, c."totTrattenute" as trattenute, c.netto, c."dataCessazione" as "cessatoIl"`;
   const lavorati = Prisma.sql`(select count(*) from jsonb_array_elements(coalesce(c.calendario->'giorni', '[]'::jsonb)) g where coalesce((g->>'ore')::float8, 0) + coalesce((g->>'str')::float8, 0) > 0)::int`;
-  const [festivita, netto, cessati, trasferte] = await Promise.all([
-    db.$queryRaw<Anomalia[]>`select ${base}, (select sum((v->>'competenza')::float8) from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'festivit' and coalesce((v->>'competenza')::float8, 0) > 0) as importo,
-        0 as "giorniA", null::int as "giorniB", (select string_agg((r->>'codice') || ' ' || (r->>'quantita'), ', ') from jsonb_array_elements(coalesce(c.calendario->'riepilogo', '[]'::jsonb)) r) as nota
-      from "BustaCedolino" c where c."meseBusta" like ${m} and c.gruppo = 'SIC' and c.calendario is not null and ${lavorati} = 0
-        and exists (select 1 from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'festivit' and coalesce((v->>'competenza')::float8, 0) > 0) order by c.station, c.nome, c."meseBusta"`.catch(() => []),
+  const [netto, cessati, trasferte] = await Promise.all([
     db.$queryRaw<Anomalia[]>`select ${base}, null::float8 as importo, null::int as "giorniA", null::int as "giorniB", null::text as nota from "BustaCedolino" c
       where c."meseBusta" like ${m} and c.netto is not null and c.netto <= 0 and c."totCompetenze" > 0 order by c.gruppo, c.station, c.nome`.catch(() => []),
     db.$queryRaw<Anomalia[]>`select ${base}, null::float8 as importo, null::int as "giorniA", null::int as "giorniB", null::text as nota from "BustaCedolino" c
@@ -32,7 +27,34 @@ export async function datiAnomalie(anno: number): Promise<Record<"festivita" | "
         ${lavorati} as "giorniB", null::text as nota
       from "BustaCedolino" c where c."meseBusta" like ${m} and c.gruppo = 'SIC' and c.calendario is not null) x where x."giorniA" > x."giorniB" order by station, nome`.catch(() => []),
   ]);
-  return { festivita, netto, cessati, trasferte };
+  return { netto, cessati, trasferte };
+}
+
+/**
+ * Assenze senza paga dei SIC (sospensioni, permessi non retribuiti, ingiustificate, aspettativa, sciopero):
+ * ore dal calendario del LUL e trattenute dalle voci, per persona e mese; il confronto sull'anno è in `controlloAssenze`.
+ */
+export async function datiAssenze(anno: number) {
+  const m = `${anno}-%`, codici = Object.values(ASSENZE_NON_RETRIBUITE).flatMap((f) => [...f.codici]);
+  const [cal, voci, paghe] = await Promise.all([
+    db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; cod: string; giorno: string; ore: number }[]>`select c.codice, c.nome, c.station, c."meseBusta" as mese, j->>0 as cod, d->>'g' as giorno, (j->>1)::float8 as ore
+      from "BustaCedolino" c, jsonb_array_elements(coalesce(c.calendario->'giorni', '[]'::jsonb)) d, jsonb_array_elements(coalesce(d->'giust', '[]'::jsonb)) j
+      where c."meseBusta" like ${m} and c.gruppo = 'SIC' and j->>0 in (${Prisma.join(codici)})`.catch(() => []),
+    db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; descrizione: string; trattenuta: number }[]>`select c.codice, c.nome, c.station, c."meseBusta" as mese, v->>'descrizione' as descrizione, coalesce((v->>'trattenuta')::float8, 0) - coalesce((v->>'competenza')::float8, 0) as trattenuta
+      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c."meseBusta" like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'sospens|permess.*non retr|ingiustif|aspettativa|sciopero'`.catch(() => []),
+    db.$queryRaw<{ codice: string; paga: number }[]>`select c.codice, max((v->>'competenza')::float8) as paga from "BustaCedolino" c, jsonb_array_elements(c.voci) v
+      where c."meseBusta" like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* '^retribuzione$' group by 1`.catch(() => []),
+  ]);
+  // due codici della stessa famiglia nello stesso giorno (AI e AIG) valgono una volta sola
+  const giorno = new Map<string, MovimentoAssenza>();
+  for (const x of cal) {
+    const f = famigliaDaCodice(x.cod); if (!f) continue;
+    const k = `${x.codice}|${f}|${x.mese}|${x.giorno}`, y = giorno.get(k);
+    if (y) y.ore = Math.max(y.ore, x.ore); else giorno.set(k, { codice: x.codice, nome: x.nome, station: x.station, famiglia: f, mese: x.mese, ore: x.ore, giorni: 1, trattenuta: 0 });
+  }
+  const mov: MovimentoAssenza[] = [...giorno.values()];
+  for (const v of voci) { const f = famigliaDaVoce(v.descrizione); if (f) mov.push({ codice: v.codice, nome: v.nome, station: v.station, famiglia: f, mese: v.mese, ore: 0, giorni: 0, trattenuta: v.trattenuta }); }
+  return controlloAssenze(mov, new Map(paghe.map((x) => [x.codice, x.paga])));
 }
 
 /** Carenza di malattia dei SIC: eventi dell'anno dai calendari e carenza pagata piena o ridotta dalle voci. */

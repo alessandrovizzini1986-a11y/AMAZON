@@ -108,6 +108,61 @@ export function controlloCarenza(voci: VoceCarenza[], eventi: { codice: string; 
   return [...m.values()].map((x) => ({ ...x, segnale: x.eventi >= EVENTI_SOGLIA_CARENZA && x.giorniRidotti === 0 && x.pagatoPieno > 0 })).sort((a, b) => Number(b.segnale) - Number(a.segnale) || b.eventi - a.eventi || b.pagatoPieno - a.pagatoPieno);
 }
 
+// ── 2c. Assenze non retribuite: trattenute davvero? ───────────────────────────────────────────────────────────────────
+/** Famiglie di assenza senza paga: codici del calendario del LUL (SIC) e descrizione della voce che la toglie dalla busta. */
+export const ASSENZE_NON_RETRIBUITE = {
+  SOSPENSIONE: { nome: "Sospensione", codici: ["SPS", "SD", "SOC"], voce: /sospens/i },
+  PERMESSO: { nome: "Permesso non retribuito", codici: ["PN"], voce: /permess.*non retr/i },
+  INGIUSTIFICATA: { nome: "Assenza ingiustificata", codici: ["AI", "AIG"], voce: /ingiustif/i },
+  ASPETTATIVA: { nome: "Aspettativa non retribuita", codici: ["AN"], voce: /aspettativa/i },
+  SCIOPERO: { nome: "Sciopero", codici: ["SC"], voce: /sciopero/i },
+} as const;
+export type FamigliaAssenza = keyof typeof ASSENZE_NON_RETRIBUITE;
+export const famigliaDaCodice = (c: string) => (Object.keys(ASSENZE_NON_RETRIBUITE) as FamigliaAssenza[]).find((f) => (ASSENZE_NON_RETRIBUITE[f].codici as readonly string[]).includes(c)) ?? null;
+export const famigliaDaVoce = (d: string) => (Object.keys(ASSENZE_NON_RETRIBUITE) as FamigliaAssenza[]).find((f) => ASSENZE_NON_RETRIBUITE[f].voce.test(d)) ?? null;
+
+/** Ore di calendario (mese di lavoro) o trattenuta in busta, per persona, famiglia e mese. */
+export type MovimentoAssenza = { codice: string; nome: string; station: string; famiglia: FamigliaAssenza; mese: string; ore: number; giorni: number; trattenuta: number };
+export type RigaAssenza = {
+  codice: string; nome: string; station: string; famiglia: FamigliaAssenza; ore: number; giorni: number; trattenuto: number;
+  /** € trattenuti per ora di assenza; null se niente è stato trattenuto */
+  euroOra: number | null; atteso: number; mancante: number; segnale: "" | "mai trattenuta" | "trattenuta bassa";
+  mesiCalendario: string[]; mesiTrattenuta: string[];
+};
+/** Sotto questa quota del valore tipico di un'ora la trattenuta è "bassa". */
+export const QUOTA_TRATTENUTA_BASSA = 0.7;
+
+/**
+ * Per persona e tipo di assenza, su tutto l'anno: ore in calendario contro euro trattenuti in busta.
+ * Il confronto è sull'anno perché la trattenuta può arrivare nella busta del mese dopo.
+ * Valore di un'ora = retribuzione mensile della persona ÷ 176 (22 giorni da 8 ore: così la busta valuta un giorno di assenza;
+ * vale anche per i part-time, che hanno la retribuzione già ridotta). Senza retribuzione: mediana della famiglia.
+ */
+export const ORE_MESE_ASSENZA = 176;
+export function controlloAssenze(mov: MovimentoAssenza[], retribuzione: Map<string, number> = new Map()): RigaAssenza[] {
+  const m = new Map<string, RigaAssenza>();
+  for (const v of mov) {
+    const k = `${v.codice}|${v.famiglia}`;
+    const x = m.get(k) ?? { codice: v.codice, nome: v.nome, station: v.station, famiglia: v.famiglia, ore: 0, giorni: 0, trattenuto: 0, euroOra: null, atteso: 0, mancante: 0, segnale: "" as const, mesiCalendario: [], mesiTrattenuta: [] };
+    x.ore = r2(x.ore + v.ore); x.giorni += v.giorni; x.trattenuto = r2(x.trattenuto + v.trattenuta);
+    if (v.ore > 0 && !x.mesiCalendario.includes(v.mese)) x.mesiCalendario.push(v.mese);
+    if (v.trattenuta > 0 && !x.mesiTrattenuta.includes(v.mese)) x.mesiTrattenuta.push(v.mese);
+    if (v.nome) { x.nome = v.nome; x.station = v.station; }
+    m.set(k, x);
+  }
+  const righe = [...m.values()].filter((x) => x.ore > 0);
+  const tipico = new Map<string, number>();
+  for (const f of Object.keys(ASSENZE_NON_RETRIBUITE)) {
+    const v = righe.filter((x) => x.famiglia === f && x.trattenuto > 0).map((x) => x.trattenuto / x.ore).sort((a, b) => a - b);
+    if (v.length) tipico.set(f, v[Math.floor(v.length / 2)]);
+  }
+  return righe.map((x) => {
+    const paga = retribuzione.get(x.codice) ?? 0, t = paga > 0 ? paga / ORE_MESE_ASSENZA : tipico.get(x.famiglia) ?? 0, atteso = r2(x.ore * t), euroOra = x.trattenuto > 0 ? r2(x.trattenuto / x.ore) : null;
+    const segnale: RigaAssenza["segnale"] = x.trattenuto <= 0 ? "mai trattenuta" : t > 0 && x.trattenuto / x.ore < t * QUOTA_TRATTENUTA_BASSA ? "trattenuta bassa" : "";
+    return { ...x, mesiCalendario: x.mesiCalendario.sort(), mesiTrattenuta: x.mesiTrattenuta.sort(), euroOra, atteso, mancante: segnale ? r2(Math.max(0, atteso - x.trattenuto)) : 0, segnale };
+  }).sort((a, b) => Number(!!b.segnale) - Number(!!a.segnale) || b.mancante - a.mancante || b.ore - a.ore);
+}
+
 // ── 3. Trattenute per persona ─────────────────────────────────────────────────────────────────────────────────────────
 export const TIPI_TRATTENUTA = { T_MULTE: "Multe stradali", T_DANNI_DISCIPLINARI: "Danni e disciplinari", T_TERZI: "Cessioni e pignoramenti", T_SINDACALI: "Sindacali", T_ANTICIPI_ALTRE: "Anticipi e altre" } as const;
 export type TipoTrattenuta = keyof typeof TIPI_TRATTENUTA;

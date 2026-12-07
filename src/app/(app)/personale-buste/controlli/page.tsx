@@ -3,8 +3,8 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
-import { EVENTI_SOGLIA_CARENZA, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
-import { datiAnomalie, datiCarenza, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
+import { ASSENZE_NON_RETRIBUITE, EVENTI_SOGLIA_CARENZA, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
+import { datiAnomalie, datiAssenze, datiCarenza, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
 import { ExportControlli } from "./ExportControlli";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,8 @@ const data = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—"
 const ARCHIVIO = "l'Archivio buste: le voci e il calendario di ogni cedolino letto dai PDF dei LUL";
 const VISTE = [
   ["forfait", "Straordinario a forfait", "chi ha il forfait e straordinari pagati insieme"],
-  ["anomalie", "Buste da guardare", "festività, netto a zero, cessati, trasferte"],
+  ["assenze", "Assenze non retribuite", "sospensioni e permessi non retribuiti: sono stati tolti dalla paga?"],
+  ["anomalie", "Buste da guardare", "netto a zero, cessati, trasferte"],
   ["carenza", "Carenza di malattia", "chi ha molti eventi e carenza sempre piena"],
   ["std", "Costo per rotta STD", "quanto costa ogni somministrato per rotta"],
   ["trattenute", "Multe, danni e trattenute", "per persona, tutto l'anno"],
@@ -84,27 +85,55 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
         </Sezione>
       </>
     );
-  } else if (vista === "anomalie") {
-    const a = await datiAnomalie(anno);
-    const fe = diQui(a.festivita), ne = diQui(a.netto), ce = diQui(a.cessati), tr = diQui(a.trasferte);
-    const nota = "Sono segnali, non errori certi: apri il cedolino dal nome e guarda il caso.";
-    colonne = ["Controllo", "Busta", "Gruppo", "Station", "Codice", "Nome", "Competenze €", "Trattenute €", "Netto €", "Importo della voce €", "Cessato il", "Nota"];
-    const riga = (t: string, x: Anomalia) => [t, x.mese, x.gruppo, x.station, x.codice, x.nome, x.competenze, x.trattenute, x.netto, x.importo, x.cessatoIl, x.nota ?? (x.giorniA !== null && x.giorniB !== null ? `${x.giorniA} giorni di trasferta, ${x.giorniB} lavorati` : "")];
-    righeExcel = [...fe.map((x) => riga("Festività senza giorni lavorati", x)), ...ne.map((x) => riga("Netto zero o negativo", x)), ...ce.map((x) => riga("Busta dopo la cessazione", x)), ...tr.map((x) => riga("Trasferte più dei giorni lavorati", x))];
+  } else if (vista === "assenze") {
+    const a = diQui(await datiAssenze(anno));
+    const seg = a.filter((x) => x.segnale), mai = seg.filter((x) => x.segnale === "mai trattenuta");
+    const da = "l'Archivio buste: il calendario del LUL per le ore di assenza e le voci del cedolino per le trattenute";
+    const come = "Per persona e tipo di assenza si sommano, su tutto l'anno, le ore segnate in calendario e gli euro trattenuti in busta. Si guarda l'anno intero perché la trattenuta a volte arriva nella busta del mese dopo. \"Stima da recuperare\" = ore × valore di un'ora della persona (la sua retribuzione mensile ÷ 176, cioè 22 giorni da 8 ore, come fa la busta) meno quanto trattenuto.";
+    const codici = Object.values(ASSENZE_NON_RETRIBUITE).map((f) => `${f.nome} (${f.codici.join(", ")})`).join("; ");
+    const mesi = (xs: string[]) => xs.map(mm).join(", ");
+    colonne = ["Codice", "Nome", "Station", "Assenza", "Giorni in calendario", "Ore in calendario", "Trattenuto €", "€ trattenuti per ora", "Atteso €", "Stima da recuperare €", "Segnale", "Buste con l'assenza in calendario", "Buste con la trattenuta"];
+    righeExcel = a.map((x) => [x.codice, x.nome, x.station, ASSENZE_NON_RETRIBUITE[x.famiglia].nome, x.giorni, x.ore, x.trattenuto, x.euroOra, x.atteso, x.mancante, x.segnale, x.mesiCalendario.join(", "), x.mesiTrattenuta.join(", ")]);
+    const tab = (xs: typeof a, vuoto: string) => (
+      <table className="table-base text-sm">
+        <thead><tr><th>Nome</th><th>Station</th><th>Assenza</th><th className="text-right">Giorni</th><th className="text-right">Ore</th><th className="text-right">Trattenuto €</th><th className="text-right">€ per ora</th><th className="text-right">Stima da recuperare €</th><th>Buste con l&apos;assenza</th><th>Buste con la trattenuta</th><th /></tr></thead>
+        <tbody>
+          {xs.map((x) => <tr key={`${x.codice}|${x.famiglia}`}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td>{ASSENZE_NON_RETRIBUITE[x.famiglia].nome}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono">{num(x.ore, 0)}</td><td className="text-right font-mono">{num(x.trattenuto)}</td><td className="text-right font-mono">{x.euroOra === null ? "—" : num(x.euroOra)}</td><td className={`text-right font-mono ${x.mancante ? "font-semibold text-danger" : ""}`}>{x.mancante ? num(x.mancante, 0) : ""}</td><td className="text-xs">{mesi(x.mesiCalendario)}</td><td className="text-xs">{mesi(x.mesiTrattenuta) || "nessuna"}</td><td>{x.segnale && <span className="badge-warn">{x.segnale}</span>}</td></tr>)}
+          {!xs.length && <tr><td colSpan={11} className="text-ok">{vuoto}</td></tr>}
+        </tbody>
+      </table>
+    );
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera l="Festività senza lavoro" v={num(fe.length, 0)} rosso={fe.length > 0} g={{ cosa: "Buste SIC con la festività non goduta pagata a chi, nel mese di lavoro, non ha lavorato nemmeno un giorno.", da: ARCHIVIO, come: "Voce con \"festività\" pagata, e nel calendario allegato nessun giorno con ore.", perche: "Chi è assente tutto il mese (malattia lunga, maternità, aspettativa) di solito non ha diritto alla festività non goduta: va verificato." }} />
+          <Tessera l="Persone con assenze senza paga" v={num(new Set(a.map((x) => x.codice)).size, 0)} g={{ cosa: `SIC di ${dove} che nel ${anno} hanno in calendario sospensioni, permessi non retribuiti, assenze ingiustificate, aspettativa o sciopero.`, da, come: `Codici del calendario contati: ${codici}.` }} />
+          <Tessera l="Mai trattenute" v={num(mai.length, 0)} rosso={mai.length > 0} g={{ cosa: "Casi in cui l'assenza è in calendario ma in nessuna busta dell'anno c'è la trattenuta.", da, come, perche: "Sono giorni senza diritto alla paga che risultano pagati: è il caso più grave." }} />
+          <Tessera l="Trattenute basse" v={num(seg.length - mai.length, 0)} rosso={seg.length > mai.length} g={{ cosa: "Casi in cui la trattenuta c'è, ma vale molto meno delle ore di assenza.", da, come: come + " Bassa = sotto il 70% del valore delle ore.", perche: "Una parte dell'assenza può essere stata pagata." }} />
+          <Tessera l="Stima da recuperare" v={`${num(seg.reduce((s, x) => s + x.mancante, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato per ore che non andavano pagate.", da, come, perche: "È una stima per dare un ordine di grandezza: il conto preciso lo fa l'ufficio paghe." }} />
+        </div>
+        <Sezione titolo="Da verificare: assenze pagate" g={{ cosa: "Una riga per persona e tipo di assenza con un segnale. Le due ultime colonne dicono in quali buste c'è l'assenza in calendario e in quali la trattenuta.", da, come, perche: "Sono i casi da girare all'ufficio paghe: assenze senza diritto alla paga che non risultano tolte." }}
+          nota="Attenzione ai bordi dell'anno: un'assenza nell'ultima busta può essere trattenuta in quella dopo, non ancora in archivio. La sospensione cautelare in busta è solo figurativa: chiedi all'ufficio paghe se è corretto pagarla.">
+          {tab(seg, "Nessun caso: tutte le assenze senza paga risultano trattenute.")}
+        </Sezione>
+        <Sezione titolo={`Tutte le assenze senza paga, ${anno}`} g={{ cosa: "Tutte le persone con assenze senza paga, anche quelle trattenute correttamente.", da, come, perche: "Per controllare un caso che non ha il segnale e vedere quanto vale un'ora trattenuta." }}>
+          {tab(a, "Nessuna assenza senza paga nei calendari.")}
+        </Sezione>
+      </>
+    );
+  } else if (vista === "anomalie") {
+    const a = await datiAnomalie(anno);
+    const ne = diQui(a.netto), ce = diQui(a.cessati), tr = diQui(a.trasferte);
+    const nota = "Sono segnali, non errori certi: apri il cedolino dal nome e guarda il caso.";
+    colonne = ["Controllo", "Busta", "Gruppo", "Station", "Codice", "Nome", "Competenze €", "Trattenute €", "Netto €", "Importo della voce €", "Cessato il", "Nota"];
+    const riga = (t: string, x: Anomalia) => [t, x.mese, x.gruppo, x.station, x.codice, x.nome, x.competenze, x.trattenute, x.netto, x.importo, x.cessatoIl, x.nota ?? (x.giorniA !== null && x.giorniB !== null ? `${x.giorniA} giorni di trasferta, ${x.giorniB} lavorati` : "")];
+    righeExcel = [...ne.map((x) => riga("Netto zero o negativo", x)), ...ce.map((x) => riga("Busta dopo la cessazione", x)), ...tr.map((x) => riga("Trasferte più dei giorni lavorati", x))];
+    corpo = (
+      <>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <Tessera l="Netto zero o negativo" v={num(ne.length, 0)} rosso={ne.length > 0} g={{ cosa: "Buste con competenze ma con netto a zero o sotto zero.", da: ARCHIVIO, come: "Netto in busta ≤ 0 e totale competenze > 0.", perche: "Può essere normale (assenza lunga, pignoramenti) oppure nascondere un debito del lavoratore verso l'azienda da recuperare." }} />
           <Tessera l="Buste dopo la cessazione" v={num(ce.length, 0)} rosso={ce.length > 0} g={{ cosa: "Buste con importi emesse oltre un mese dopo la data di cessazione scritta in busta.", da: ARCHIVIO, come: "Mese della busta successivo al mese dopo la cessazione.", perche: "Spesso sono conguagli o TFR, ma una busta piena a chi non c'è più sarebbe un errore." }} />
           <Tessera l="Trasferte oltre i giorni" v={num(tr.length, 0)} rosso={tr.length > 0} g={{ cosa: "Buste SIC con più giorni di trasferta pagati dei giorni lavorati nel calendario.", da: ARCHIVIO, come: "Somma dei giorni delle voci di trasferta contro i giorni con ore nel calendario del mese di lavoro.", perche: "La trasferta spetta solo nei giorni lavorati." }} />
         </div>
-        <Sezione titolo="Festività non goduta pagata a chi non ha lavorato nel mese" nota={nota} g={{ cosa: "Una riga per busta. \"Assenze del mese\" sono i giustificativi del calendario (FE ferie, MA malattia, IN infortunio…).", da: ARCHIVIO, come: "Voce con \"festività\" pagata e nessun giorno con ore nel calendario.", perche: "Da verificare con l'ufficio paghe se la festività era dovuta." }}>
-          <table className="table-base text-sm">
-            <thead><tr><th>Nome</th><th>Station</th><th>Busta</th><th className="text-right">Festività pagata €</th><th>Assenze del mese (codice e ore)</th></tr></thead>
-            <tbody>{fe.map((x) => <tr key={x.id}><td>{cedolino(x.id, x.nome)}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.importo)}</td><td className="text-xs">{x.nota}</td></tr>)}{!fe.length && <tr><td colSpan={5} className="text-ok">Nessun caso.</td></tr>}</tbody>
-          </table>
-        </Sezione>
         <Sezione titolo="Netto zero o negativo" nota={nota} g={{ cosa: "Buste con competenze e netto a zero o negativo.", da: ARCHIVIO, come: "Netto ≤ 0 e competenze > 0.", perche: "Per capire se c'è un importo da recuperare dal lavoratore." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th><th>Busta</th><th className="text-right">Competenze €</th><th className="text-right">Trattenute €</th><th className="text-right">Netto €</th></tr></thead>
@@ -209,7 +238,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
   const attiva = VISTE.find(([v]) => v === vista)!;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Personale · Buste paga" title="Controlli dalle buste" subtitle="Cinque controlli fatti sui cedolini in archivio, senza altri file. Scegli il controllo, poi la station. Tocca la “i” accanto a un titolo o a un numero per sapere cosa stai guardando, da dove arriva e come è calcolato. Li vedi solo tu." />
+      <PageHeader eyebrow="Personale · Buste paga" title="Controlli dalle buste" subtitle="Sei controlli fatti sui cedolini in archivio, senza altri file. Scegli il controllo, poi la station. Tocca la “i” accanto a un titolo o a un numero per sapere cosa stai guardando, da dove arriva e come è calcolato. Li vedi solo tu." />
       <nav aria-label="Controlli" className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
