@@ -51,6 +51,9 @@ function distinctSorted(values: (string | null)[]): string[] {
  * (passati in `filters`) restano link/form GET perché richiedono una nuova
  * query al DB.
  */
+/** Righe mostrate subito: il resto si apre con un pulsante o si trova con la ricerca. */
+const RIGHE_SUBITO = 60;
+
 export function VehicleTable({
   vehicles,
   statusLabels,
@@ -67,6 +70,8 @@ export function VehicleTable({
   const [compagnia, setCompagnia] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("targa");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
+  // tabelle lunghe: prima le prime righe, il resto a richiesta (la ricerca lavora sempre su tutti i veicoli)
+  const [tutte, setTutte] = useState(false);
 
   const columns = COLUMNS.filter((c) => isAdmin || !c.adminOnly);
 
@@ -164,7 +169,7 @@ export function VehicleTable({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((v) => (
+                {(tutte ? filtered : filtered.slice(0, RIGHE_SUBITO)).map((v) => (
                   <tr key={v.id}>
                     <td>
                       <Link href={`/vehicles/${v.id}`} className="font-mono text-base font-semibold tracking-[0.02em] text-brand hover:underline">
@@ -186,6 +191,10 @@ export function VehicleTable({
               </tbody>
             </table>
           </div>
+          {!tutte && filtered.length > RIGHE_SUBITO && (
+            <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi le prime {RIGHE_SUBITO} di {filtered.length}. Cerca una targa qui sopra, oppure
+              <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {filtered.length} righe</button></p>
+          )}
           <SourceNote>
             tabella Vehicle — {filtered.length} di {vehicles.length} veicoli al {new Date().toLocaleDateString("it-IT")}
             {filtriAttivi ? " · ricerca/filtri attivi" : ""} · clic sulla targa per scheda e storico stazioni
