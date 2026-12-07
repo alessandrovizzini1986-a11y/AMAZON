@@ -5,6 +5,7 @@ import { avvisa, conAnnulla } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
+import { Guida } from "@/components/Guida";
 import { fogliDiFile } from "@/lib/telepass/ztl";
 import {
   andamento, avvisiForm, chiave, giacenze, leggiForm, leggiOrdineIncollato, pezziOrdine, quantitaOrdine, somma, totaleOrdine,
@@ -60,14 +61,14 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
 
       {avvisi.length > 0 && (
         <section className="card border-warn p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Da guardare nei form</h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Da guardare nei form<Guida cosa="Le station il cui inventario è poco affidabile, con il motivo." da="Il form di inventario compilato dalle station: l'export di Microsoft Forms caricato in questa pagina." come="Il sito segnala: nessun form; ultimo form più vecchio di 35 giorni; divise identiche negli ultimi 3 form o più; lo stesso numero su tutte le taglie; divise scese a zero di colpo; due form nello stesso giorno." perche="La giacenza vale quanto il conteggio: questi form vanno fatti rifare o chiariti prima di ordinare." /></h2>
           <p className="mb-3 text-sm text-ink-muted">La giacenza vale quanto il conteggio: questi form vanno fatti rifare o chiariti con la station.</p>
           <ul className="flex flex-col gap-1 text-sm">{avvisi.map((a, i) => <li key={i}><b>{a.station}</b>: {a.testo}</li>)}</ul>
         </section>
       )}
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Giacenze per station</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Giacenze per station<Guida cosa="Per ogni station, quanti pezzi ha di ogni prodotto, la data dell'ultimo form e i pezzi in arrivo." da="Il form di inventario compilato dalle station e gli ordini segnati in fondo a questa pagina." come="Il numero è quello contato nell'ultimo form. Il «+» verde sono i pezzi di ordini arrivati dopo quel form. «In arrivo» sono gli ordini richiesti o confermati. La data è in giallo se il form ha più di 35 giorni. L'ultima riga somma le 7 station Amazon." perche="Per vedere cosa c'è e cosa sta arrivando prima di fare un ordine." /></h2>
         <p className="mb-3 text-sm text-ink-muted">Pezzi contati nell&apos;ultimo form. <b>+</b> = arrivati con un ordine dopo quel form. <span className="text-brand">In arrivo</span> = ordini richiesti o confermati. Tocca una station per vedere le taglie.</p>
         <div className="overflow-x-auto">
           <table className="table-base text-sm">
@@ -94,7 +95,7 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
 
       <section className="card p-4 md:p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-[19px] font-semibold">Taglie: {sel === "RETE" ? "tutta Amazon" : sel}</h2>
+          <h2 className="mr-auto text-[19px] font-semibold">Taglie: {sel === "RETE" ? "tutta Amazon" : sel}<Guida cosa="La giacenza divisa per taglia (divise) e per numero (scarpe), per la station scelta o per tutta Amazon." da="Il form di inventario compilato dalle station e gli ordini segnati in fondo a questa pagina." come="Ogni numero è il contato nell'ultimo form più gli ordini arrivati dopo. In blu, accanto, i pezzi in arrivo. Per tutta Amazon si sommano le 7 station." perche="Un ordine si fa per taglia: qui vedi quali taglie mancano davvero." /></h2>
           <select className="input h-10 w-auto" value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Station">
             <option value="RETE">Tutta Amazon</option>{STATION_DPI.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
@@ -125,7 +126,7 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
 
       {scorta && (
         <section className="card p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">La scorta dell&apos;ultimo ordine grande: quanta ne resta</h2>
+          <h2 className="mb-1 text-[19px] font-semibold">La scorta dell&apos;ultimo ordine grande: quanta ne resta<Guida cosa="L'ultimo ordine grande arrivato per Amazon, taglia per taglia: quanto era stato ordinato, quanto c'è oggi in giacenza e quanto è uscito." da="Gli ordini segnati in questa pagina e l'ultimo form di inventario delle 7 station Amazon." come="Si prende l'ordine arrivato più recente con almeno 200 pezzi. «In giacenza oggi» è la somma delle 7 station. «Usciti» = ordinati meno giacenza: è una stima per difetto, perché nelle station c'erano già pezzi prima dell'ordine." perche="È la prima cosa da guardare prima di fare un'altra scorta." /></h2>
           <p className="mb-3 text-sm text-ink-muted">Ordine {scorta.numero || "senza numero"} del {data(scorta.data)}{scorta.fornitore ? ` (${scorta.fornitore})` : ""}, arrivato il {data(scorta.arrivatoIl)}: {pezziOrdine(scorta).toLocaleString("it-IT")} pezzi. Confronto con quello che le 7 station Amazon hanno contato nell&apos;ultimo form. È la prima cosa da guardare prima di fare un&apos;altra scorta.</p>
           <div className="overflow-x-auto">
             <table className="table-base text-sm">
@@ -148,7 +149,7 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
       )}
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Andamento della rete Amazon</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Andamento della rete Amazon<Guida cosa="Quanti pezzi avevano in tutto le station Amazon alla fine di ognuno degli ultimi 12 mesi, prodotto per prodotto." da="Il form di inventario compilato dalle station: l'export di Microsoft Forms caricato in questa pagina." come="Per ogni mese si somma l'ultimo form di ogni station compilato entro la fine di quel mese. La colonna «Station» dice quante station avevano un form." perche="Un numero che sale senza un ordine, o che non scende mai, è un form da ricontrollare." /></h2>
         <p className="mb-3 text-sm text-ink-muted">Pezzi a fine mese, sommando l&apos;ultimo form di ogni station fino a quel giorno. Un numero che sale senza un ordine, o che non scende mai, è un form da ricontrollare.</p>
         <div className="overflow-x-auto">
           <table className="table-base text-sm">
@@ -186,7 +187,7 @@ function Ordini({ ordini, oggi, onFatto }: { ordini: Ordine[]; oggi: string; onF
   return (
     <section className="card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-[19px] font-semibold">Ordini</h2>
+        <h2 className="mr-auto text-[19px] font-semibold">Ordini<Guida cosa="Gli ordini di divise e DPI: per chi sono, il fornitore, lo stato e le righe." da="Li scrivi tu qui, incollando la tabella dell'ordine da Excel o dalla mail." come="Un ordine richiesto o confermato conta tra i pezzi in arrivo. Quando lo segni arrivato entra nella giacenza della station, finché un form più recente non lo ha già contato." perche="Così la giacenza tiene conto anche di quello che è già stato ordinato e non si ordina due volte." /></h2>
         <button type="button" className="btn-primary h-10" onClick={() => setNuovo((x) => !x)}>{nuovo ? "Chiudi" : "Nuovo ordine"}</button>
       </div>
       {nuovo && (

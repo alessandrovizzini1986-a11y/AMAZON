@@ -14,6 +14,7 @@ import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaEsecuzione } from "../actions";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { BloccoMog, type DatiMogClient } from "../BloccoMog";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
@@ -151,17 +152,17 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
           {/* blocco alert sempre visibile */}
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <button type="button" onClick={() => setVistaDom(vistaDom === "consec" ? "" : "consec")} className={`card p-4 text-left ${nConsec > 0 ? "border-danger bg-danger-soft" : ""}`}>
-              <div className="text-sm font-medium text-ink-muted">Driver con più di 6 giorni consecutivi (mese)</div>
+              <div className="text-sm font-medium text-ink-muted">Driver con più di 6 giorni consecutivi (mese)<Guida cosa="Quanti driver hanno lavorato 7 o più giorni di fila nel mese del controllo." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ogni driver si contano i giorni di fila con ore di lavoro nel tracking, su tutto il mese e non solo nel periodo scelto. Conta chi arriva a 7 o più." perche="Più di 6 giorni di fila è una violazione: va vista subito e sistemata con gli Ops." /></div>
               <div className={`text-3xl font-bold ${nConsec > 0 ? "text-danger" : ""}`}>{nConsec}</div>
               <div className="text-xs text-brand">{nConsec ? "Mostra elenco ↓" : "Nessuna violazione"}</div>
             </button>
             <button type="button" onClick={() => setVistaDom(vistaDom === "6dom" ? "" : "6dom")} className="card p-4 text-left">
-              <div className="text-sm font-medium text-ink-muted">6° giorno di domenica nel periodo (5 giorni + la domenica)</div>
+              <div className="text-sm font-medium text-ink-muted">6° giorno di domenica nel periodo (5 giorni + la domenica)<Guida cosa="Quante volte, nel periodo scelto, un driver ha lavorato la domenica come sesto giorno." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="È dentro la regola dei 6 giorni su 7, ma è il limite: meglio saperlo prima di fine mese." /></div>
               <div className="text-3xl font-bold">{nSeiDom}</div>
               <div className="text-xs text-brand">{nSeiDom ? "Mostra elenco ↓" : "Nessun caso"}</div>
             </button>
             <button type="button" onClick={() => setFiltroEsito(filtroEsito === "ORE" ? "ALERT" : "ORE")} className={`card p-4 text-left ${nOre > 0 ? "border-danger bg-danger-soft" : ""}`}>
-              <div className="text-sm font-medium text-ink-muted">ORE: giornate oltre 10 h o valori anomali</div>
+              <div className="text-sm font-medium text-ink-muted">ORE: giornate oltre 10 h o valori anomali<Guida cosa="Quante giornate, nel periodo scelto, hanno più di 10 ore lavorate o un numero impossibile in una cella (oltre 24)." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Si sommano i casi di tutte le station controllate." perche="Di solito sono errori di compilazione del tracking: vanno fatti correggere dagli Ops." /></div>
               <div className={`text-3xl font-bold ${nOre > 0 ? "text-danger" : ""}`}>{nOre}</div>
               <div className="text-xs text-brand">{nOre ? "Filtra i driver ↓" : "Nessun caso"}</div>
             </button>
@@ -192,14 +193,14 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
 
           {messaggi.length > 0 && (
             <section>
-              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops</h2>
+              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da verificare, con la tabella dei casi." da="Il controllo appena eseguito. Il nome nel saluto viene da Presenze → Configurazione." come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </section>
           )}
 
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-end gap-3">
-              <h2 className="mr-auto text-[19px] font-semibold">Driver ({visibili.length})</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Driver ({visibili.length})<Guida cosa="Una riga per driver, con l'esito di ogni giorno del periodo." da="Il confronto tra i tracking SIC e STD delle station e i CSV giornalieri di Amazon, caricati in Presenze → Archivio file." come="+1 = trasferta senza rotta Amazon. −1 = rotta Amazon senza ore nel tracking. H = ore nel tracking ma assente su Amazon, senza trasferta. A = su Amazon ma in nessun tracking. ORE = oltre 10 ore o valore impossibile. ? = manca il CSV del giorno. Vale come rotta Amazon una giornata con più di 10 pacchi." perche="È l'elenco di lavoro: giorno per giorno vedi cosa chiedere agli Ops." /></h2>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Station
                 <select className="input h-10 w-32" value={filtroSt} onChange={(e) => setFiltroSt(e.target.value)}>
                   <option value="TUTTE">Tutte</option>
@@ -245,7 +246,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
           </section>
 
           <section className="card overflow-x-auto p-4 md:p-5">
-            <h2 className="mb-1 text-[19px] font-semibold">Domeniche e giorni consecutivi</h2>
+            <h2 className="mb-1 text-[19px] font-semibold">Domeniche e giorni consecutivi<Guida cosa="I driver con un 6° giorno di domenica nel periodo o con 7 o più giorni di fila nel mese." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="«Max consecutivi» è la serie più lunga di giorni con ore nel mese, con inizio e fine. «>6» è SI da 7 giorni in su. I riquadri in alto filtrano l'elenco." perche="Qui trovi i nomi dietro ai numeri dei riquadri in alto." /></h2>
             <p className="mb-3 text-sm text-ink-muted">{vistaDom === "consec" ? "Driver oltre 6 giorni consecutivi nel mese." : vistaDom === "6dom" ? "Driver con 6 giorni lavorati nella settimana, domenica compresa." : "Driver con almeno un caso 6+domenica o oltre 6 giorni consecutivi."}</p>
             {domVisibili.length === 0 ? (
               <p className="text-sm text-ink-muted">Nessun caso.</p>
@@ -270,7 +271,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
       {mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} mog={mog} modo="settimanale" canSave={canRun} />}
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli settimanali salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>
         {runs.length === 0 ? <p className="text-sm text-ink-muted">Nessuna esecuzione salvata.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>Periodo</th><th>Station</th><th>Righe</th><th>Ancora aperte</th><th>Eseguita da</th><th>Il</th><th></th></tr></thead>

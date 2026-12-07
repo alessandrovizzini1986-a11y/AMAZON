@@ -124,7 +124,7 @@ export default async function OrdersPage({
           <div className="mb-6 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
             <Kpi k="ordini.ordinati" label="Furgoni ordinati" value={orders.length} note="totale ordini Ayvens GLS" />
             <Kpi k="ordini.daArrivare" label="Da arrivare" value={count("IN_ARRIVO")} note="senza data di ritiro" color={PHASE_COLOR.IN_ARRIVO} />
-            <Kpi k="ordini.conData" label="Con data ritiro" value={count("RITIRO_FISSATO")} note="ritiro fissato da oggi in poi" color={PHASE_COLOR.RITIRO_FISSATO} />
+            <Kpi k="ordini.conData" label="Con data ritiro" value={count("RITIRO_FISSATO")} note="ritiro fissato da domani in poi" color={PHASE_COLOR.RITIRO_FISSATO} />
             <Kpi k="ordini.ritirati" label="Ritirati" value={count("RITIRATO")} note="data ritiro già passata" color={PHASE_COLOR.RITIRATO} />
           </div>
 

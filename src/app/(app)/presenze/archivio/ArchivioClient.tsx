@@ -10,6 +10,7 @@ import { sincronizzaCondivisi, type EsitoSync } from "@/lib/presenze/condivisi";
 import { registraFile, type FileMeta } from "../actions";
 import { togliCondiviso } from "@/lib/presenze/condivisiServer";
 import { Aiuto, DoveFinisce } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 
 export type Registrato = { tipo: string; station: string; giorno: number; nomeFile: string; caricatoDa: string; caricatoIl: string };
 type Meta = Omit<FileLocale, "buffer" | "flexRows">;
@@ -133,7 +134,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
 
       {stati.length > 0 && (
         <section className="card p-4">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.06em] text-ink-muted">Ultimo caricamento</h2>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.06em] text-ink-muted">Ultimo caricamento<Guida cosa="L'esito dei file che hai appena trascinato: riconosciuto oppure no, e cosa c'era dentro." da="I file trascinati in questa pagina adesso, letti nel tuo browser." perche="Per accorgerti subito se un file non è stato riconosciuto." /></h2>
           <ul className="flex flex-col gap-1 text-sm">
             {stati.map((s, i) => (
               <li key={i} className="flex gap-2">
@@ -149,7 +150,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
       <section className="card p-4 md:p-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-[19px] font-semibold">Cosa c&apos;è e cosa manca</h2>
+            <h2 className="text-[19px] font-semibold">Cosa c&apos;è e cosa manca<Guida cosa="Per ogni station e per ogni giorno del mese, se c'è il CSV di Amazon; a destra, se ci sono i tracking SIC e STD e lo Zucchetti del mese." da="I file trascinati in questa pagina, da questo PC o da quello di un collega." come="Verde = il CSV del giorno c'è. Rosso = giorno già passato senza CSV. Grigio = giorno non ancora passato. Per tracking e Zucchetti: la spunta con la data di caricamento, oppure «manca»." perche="I controlli delle presenze partono solo se i file ci sono tutti: qui vedi cosa chiedere alle station." /></h2>
             <p className="text-sm text-ink-muted">Verde = CSV Amazon del giorno presente. A destra i tracking e Zucchetti del mese.</p>
           </div>
           <SelettoreMese value={mese} href="/presenze/archivio" />
@@ -189,7 +190,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
 
       <section className="card p-4 md:p-6">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">File nell&apos;archivio ({locali.length})</h2>
+          <h2 className="text-[19px] font-semibold">File nell&apos;archivio ({locali.length})<Guida cosa="Tutti i file delle presenze che questo PC ha in archivio: tipo, station, mesi coperti, righe, quando sono stati caricati e fino a quando restano sul sito." da="I file trascinati in questa pagina da te e dai colleghi: quelli ancora sul sito arrivano da soli su questo PC." come="Un file che copre solo una parte del mese è segnato in giallo e non vale per il controllo." perche="Per sapere quali file usano i controlli e togliere quelli sbagliati." /></h2>
           <p className="text-xs text-ink-muted" aria-live="polite">
             {sincro || (sync && (sync.errore && !sync.sito.length ? <span className="text-warn">Sito non raggiungibile: vedi solo i file di questo PC.</span> : <>
               {sync.sito.length} sul sito, condivisi con gli altri PC

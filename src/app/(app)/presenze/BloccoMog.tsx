@@ -9,6 +9,7 @@ import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 import { consolidamentiPrevisti, controlloMog, lavoratoriGls, riepilogoMog, type ContrattoMog, type EsitoMog, type VariazioneMog } from "@/domain/mog/mog";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 import { salvaEsitiMog } from "../costi/actions";
 
 export type DatiMogClient = { versione: string | null; contratti: ContrattoMog[]; variazioni: VariazioneMog[]; tariffa: number; meseTariffa: string | null };
@@ -65,7 +66,7 @@ export function BloccoMog({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Controllo MOG">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[19px] font-semibold">MOG somministrati STD — {modo === "settimanale" ? `proiezione a fine mese (dati al ${it(finoA)})` : `fine mese ${it(mese)}`}</h2>
+        <h2 className="text-[19px] font-semibold">MOG somministrati STD — {modo === "settimanale" ? `proiezione a fine mese (dati al ${it(finoA)})` : `fine mese ${it(mese)}`}<Guida cosa="Per ogni station, quanti somministrati STD raggiungono le ore minime garantite dal contratto (MOG) e quanti no, con le ore che mancano e il costo dell'integrazione." da="I file di tracking STD delle station e il file MOG di Adecco caricato in Costi → Parametri e anagrafica." come="Computo = ore lavorate più assenze retribuite. Si confronta con le ore MOG del mese: a fine mese, se mancano ore, il costo è ore mancanti per la tariffa oraria. Durante il mese si usa la proiezione a fine mese: è a rischio chi resta sotto il MOG di oltre 4 ore." perche="Le ore sotto il MOG si pagano comunque: saperlo prima permette di assegnare rotte a chi è sotto." /></h2>
         <span className="text-xs text-ink-muted">file MOG del {it(mog.versione)} · tariffa {mog.tariffa.toLocaleString("it-IT")} €/h{mog.meseTariffa ? ` (ADIT ${it(mog.meseTariffa)})` : ""}</span>
       </div>
       {vecchio && <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn">Il file MOG ha più di 40 giorni: chiedi a Erika il file aggiornato.</p>}

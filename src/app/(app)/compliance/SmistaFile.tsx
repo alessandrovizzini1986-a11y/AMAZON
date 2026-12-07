@@ -7,6 +7,7 @@ import { chiusa, COLORE_STATO, NOME_STATO, puoSpuntare } from "@/domain/complian
 import { nomeEntita, percorsoFolder } from "@/domain/compliance/mail";
 import { avvisiFile, nomiStandard, proponi } from "@/domain/compliance/smista";
 import { spunta } from "./actions";
+import { Guida } from "@/components/Guida";
 
 type Voce = { chiave: string; file: File; entita: string; mese: string; rigaId: string; station: string; nome: string; certo: boolean; riconosciuto: boolean; scaricato: boolean };
 const ym = (r: { anno: number; mese: number }) => `${r.anno}-${String(r.mese).padStart(2, "0")}`;
@@ -54,7 +55,7 @@ export function SmistaFile({ righe, oggi, attesa, fai }: { righe: RigaVista[]; o
   return (
     <div className="flex flex-col gap-3">
       <section className="card flex flex-col gap-2 p-3 md:p-4">
-        <h2 className="text-base font-semibold">Dove va questo file?</h2>
+        <h2 className="text-base font-semibold">Dove va questo file?<Guida cosa="Un riquadro dove trascinare i documenti arrivati: per ognuno il sito dice in quale folder del portale va e con quale nome salvarlo." da="Il nome del file che trascini e i folder del registro Compliance. Il file resta sul tuo computer: il sito non lo riceve." come="Dal nome del file il sito propone azienda, mese e folder, e compone il nome standard. Puoi correggere tutto a mano." perche="Per non sbagliare folder o nome: un file messo nel posto sbagliato viene respinto." /></h2>
         <p className="text-sm text-ink-muted">Trascina qui i documenti che ti sono arrivati. Il sito ti dice in quale folder del portale vanno e te li ridà con il nome giusto: li salvi, e quando il portale apre la cartella li riconosci a colpo d&apos;occhio. I file restano sul tuo computer: il sito non li riceve e non li conserva.</p>
         <label onDragOver={(e) => { e.preventDefault(); setSopra(true); }} onDragLeave={() => setSopra(false)} onDrop={(e) => { e.preventDefault(); setSopra(false); aggiungi(e.dataTransfer.files); }}
           className={`flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed px-3 py-4 text-center text-sm ${sopra ? "border-brand bg-brand-light" : "border-[#c5ccd6] bg-surface-raised"}`}>

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { NON_GIUSTIFICATIVI, STATIONS } from "@/domain/presenze/regole";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 import {
   aggiungiDispatcher, aggiungiGiustificativo, attivaDispatcher, attivaGiustificativo,
   eliminaDispatcher, eliminaGiustificativo, salvaReferenti,
@@ -31,7 +32,7 @@ export default async function ConfigurazionePresenzePage() {
       />
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Referenti Ops per station</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Referenti Ops per station<Guida cosa="Per ogni station, il nome della persona da salutare nei messaggi Teams." da="I nomi scritti in questa pagina dagli amministratori." perche="Così i messaggi dei controlli escono già con il saluto giusto." /></h2>
         <p className="mb-3 text-sm text-ink-muted">Il messaggio inizia con &quot;Ciao &lt;nome&gt;&quot;; se il campo è vuoto, solo &quot;Ciao&quot;.</p>
         <form action={salvaReferenti} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {STATIONS.map((s) => (
@@ -44,7 +45,7 @@ export default async function ConfigurazionePresenzePage() {
       </section>
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Dispatcher e addetti ai mezzi ({dispatcher.filter((d) => d.attivo).length} attivi)</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Dispatcher e addetti ai mezzi ({dispatcher.filter((d) => d.attivo).length} attivi)<Guida cosa="Le persone che non guidano in rotta: dispatcher e addetti ai mezzi. Il numero conta solo quelle attive." da="L'elenco tenuto in questa pagina dagli amministratori." come="I controlli le riconoscono per nome e cognome, in qualsiasi ordine e senza accenti, in tutte le station." perche="Senza questo elenco i controlli con Amazon le segnalerebbero ogni volta per niente." /></h2>
         <p className="mb-3 text-sm text-ink-muted"><b>Dispatcher</b>: esclusi da ogni alert del controllo con Amazon (nessuna trasferta dovuta). <b>Addetto ai mezzi</b>: sposta i furgoni, quindi Amazon non lo vede in rotta per mestiere: non si chiede più «cosa ha fatto?» (+1 e H), gli altri controlli restano. Riconosciuti per nome e cognome, in qualsiasi ordine e senza accenti, in tutte le station (la station qui è solo un promemoria).</p>
         <form action={aggiungiDispatcher} className="mb-4 flex flex-wrap items-end gap-3">
           <input className="input h-10 w-48" name="cognome" placeholder="Cognome *" required minLength={2} />
@@ -81,7 +82,7 @@ export default async function ConfigurazionePresenzePage() {
       </section>
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Giustificativi della riga RIPOSO ({giustificativi.filter((g) => g.attivo).length} attivi)</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Giustificativi della riga RIPOSO ({giustificativi.filter((g) => g.attivo).length} attivi)<Guida cosa="I codici che, scritti nella riga RIPOSO del tracking, giustificano il giorno. Il numero conta solo quelli attivi." da="L'elenco tenuto in questa pagina dagli amministratori." come="Se nella riga RIPOSO o in un commento della cella c'è uno di questi codici, il giorno non va in alert." perche="Per non chiedere agli Ops conto di giorni che hanno già una spiegazione." /></h2>
         <p className="mb-3 text-sm text-ink-muted">Se nella riga RIPOSO (o in un commento della cella) c&apos;è uno di questi codici, il giorno non va in alert. Non sono giustificativi: {NON_GIUSTIFICATIVI.join(", ")}.</p>
         <form action={aggiungiGiustificativo} className="mb-4 flex flex-wrap items-end gap-3">
           <input className="input h-10 w-40 uppercase" name="codice" placeholder="Codice *" required pattern="[A-Za-z0-9]{1,20}" title="Solo lettere e numeri, senza spazi" />

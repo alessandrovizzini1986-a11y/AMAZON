@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Guida } from "@/components/Guida";
 import type { RigaVista } from "@/lib/compliance/dati";
 import { daChiedereOra, linkTeams, messaggioRapido, nomeEntita } from "@/domain/compliance/mail";
 import { mia } from "@/domain/compliance/stato";
@@ -19,7 +20,7 @@ export function MessaggiRapidi({ righe, oggi, io, attesa, fai }: { righe: RigaVi
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-[17px] font-semibold">Messaggi rapidi ({gruppi.length})</h2>
+      <h2 className="text-[17px] font-semibold">Messaggi rapidi ({gruppi.length})<Guida cosa="Un messaggio corto per ogni referente e azienda: cosa manca e quanto tempo resta. Il numero è quanti messaggi ci sono." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Entrano i documenti usati non ancora caricati (da richiedere o già richiesti) che sono scaduti o che il portale chiude entro 3 settimane, e tutti quelli respinti. Le righe che toccano a te sono elencate a parte, in fondo." perche="Per sollecitare su Teams senza scrivere niente: copi e incolli." /></h2>
       <p className="text-sm text-ink-muted">Cosa manca e quanto tempo resta, pronto da incollare su Teams. Ci sono i documenti non ancora caricati o respinti, già scaduti o che chiudono entro 3 settimane.</p>
       {gruppi.length === 0 && <p className="card bg-ok-soft p-4 text-sm text-ok">✓ Non c&apos;è niente da chiedere ai referenti in questo momento.</p>}
       <div className="grid gap-2 md:grid-cols-2">

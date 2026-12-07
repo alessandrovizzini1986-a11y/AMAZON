@@ -10,6 +10,7 @@ import { COLORE_STATO, NOME_STATO, type Stato } from "@/domain/compliance/stato"
 import { FAC_SIMILE } from "@/domain/compliance/seed";
 import { nomeEntita } from "@/domain/compliance/mail";
 import { ScadenzaForm } from "./ScadenzaForm";
+import { Guida } from "@/components/Guida";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export default async function RigaPage({ params }: { params: Promise<{ id: strin
         {r.note && !can(user, "compliance.manage") && <p>Nota: {r.note}</p>}
       </section>
       <section className="card p-4">
-        <h2 className="mb-2 text-base font-semibold">Storia della riga</h2>
+        <h2 className="mb-2 text-base font-semibold">Storia della riga<Guida cosa="Tutti i cambi di stato di questo documento, dal più recente: quando, chi e da quale stato a quale." da="Il registro Compliance del sito: ogni spunta, ogni cambio di stato e ogni import dal portale lascia una riga." perche="Per sapere chi ha fatto cosa e quando, se nasce un dubbio su un caricamento." /></h2>
         <ul className="flex flex-col gap-1 text-sm">{r.storico.map((s) => <li key={s.id}>{quando(s.data)} · <b>{s.utente}</b>: {s.statoPrecedente ? `${NOME_STATO[s.statoPrecedente as Stato] ?? s.statoPrecedente} → ` : "creata come "}{NOME_STATO[s.statoNuovo as Stato] ?? s.statoNuovo}{s.origine !== "manuale" ? ` (${s.origine === "import" ? "import dal portale" : "dato iniziale"})` : ""}{s.nota ? ` · ${s.nota}` : ""}</li>)}</ul>
       </section>
     </div>
