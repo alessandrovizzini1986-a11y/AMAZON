@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
@@ -67,7 +68,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       ) : vista === "indicatori" ? (
         <section className="card overflow-x-auto p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}</h2>
+            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali."} perche={"Per confrontare le station a parità di rotte."} /></h2>
             <Link href={link({ vista: "indicatori" })} className={!mese ? "badge-ok" : "badge-neutral"}>anno</Link>
             {[...new Set(att.map((r) => r.mese))].sort((a, b) => a - b).map((m) => <Link key={m} href={link({ vista: "indicatori", mese: m })} className={mese === m ? "badge-ok" : "badge-neutral"}>{MESI[m]}</Link>)}
           </div>
@@ -96,7 +97,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       ) : (
         <section className="card p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-[19px] font-semibold">{VISTE[vista]} · {anno}</h2>
+            <h2 className="mr-auto text-[19px] font-semibold">{VISTE[vista]} · {anno}<Guida cosa={"Il fatturato Amazon dell'anno senza IVA, diviso per mese o settimana e per station o classe di servizio."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Somma dell'imponibile delle righe, messe nel giorno in cui è stato fatto il servizio e non alla data della fattura."} perche={"È il ricavo vero di ogni mese; le ultime 2 settimane possono essere incomplete."} /></h2>
             <Export titolo={`${VISTE[vista]} ${anno}`} etichetta={etichetta} g={g} nome={`fatturato_${vista}_${anno}${solo ? "_" + solo : ""}.xlsx`} />
           </div>
           <div className="overflow-x-auto">
@@ -129,7 +130,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
 
       {dett && (
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Fatture {p.ds} · {MESI[mese!]} {anno} ({dett.length})</h2>
+          <h2 className="mb-3 text-[19px] font-semibold">Fatture {p.ds} · {MESI[mese!]} {anno} ({dett.length})<Guida cosa={"Le fatture che hanno almeno una riga di quella station in quel mese."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"AVERE nel mese = solo le righe di quel mese e di quella station. AVERE fattura = tutta la fattura."} perche={"Per risalire dall'importo del mese alle fatture che lo compongono."} /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>Numero</th><th>Tipo</th><th>Periodo</th><th>Fonte</th><th className="text-right">AVERE nel mese</th><th className="text-right">AVERE fattura</th></tr></thead>
             <tbody>

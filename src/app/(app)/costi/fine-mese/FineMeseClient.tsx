@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -362,7 +363,7 @@ export function FineMeseClient(p: Props) {
       </div>
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Prerequisiti {it(p.mese)}</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Prerequisiti {it(p.mese)}<Guida cosa={"L'elenco di quello che serve per calcolare i costi del mese, con il semaforo di cosa c'è e cosa manca."} da={"i tracking delle presenze in archivio, il controllo Zucchetti di Presenze, l'anagrafica CDL di HR e l'ultimo ADIT caricato"} perche={"Con un prerequisito mancante la stima esce incompleta o non si può calcolare."} /></h2>
         <ul className="flex flex-col gap-1.5 text-sm">
           <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· non riesco a scaricare dal sito: {sync.errore}</span>}{nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
           <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT")} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze → Fine mese)</>}</Semaforo>
@@ -391,7 +392,7 @@ export function FineMeseClient(p: Props) {
           )}
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[19px] font-semibold">STD competenza {it(p.mese)} — {eur(totaleStime(ris.stime))} €</h2>
+              <h2 className="text-[19px] font-semibold">STD competenza {it(p.mese)} — {eur(totaleStime(ris.stime))} €<Guida cosa={"Il costo stimato dei somministrati per il mese, voce per voce e station per station."} da={"i tracking delle presenze STD del mese (ore e trasferte) e le tariffe dell'ultimo ADIT (fattura dell'agenzia)"} come={"Ore di ogni voce × la sua tariffa. Trasferta alla tariffa della data di ogni giorno. Festività = ore Standard ÷ 26 × festivi del mese della station."} perche={"È il costo di competenza del mese, da salvare prima che arrivi la fattura dell'agenzia."} /></h2>
               {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>Salva stima STD</button> <Aiuto k="costi.salva.std" /></>}
             </div>
             {salvata && <p className="mb-3 rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{salvata}</p>}
@@ -407,7 +408,7 @@ export function FineMeseClient(p: Props) {
           </section>
 
           <section className="card p-4 md:p-5">
-            <h2 className="mb-3 text-[19px] font-semibold">Controlli</h2>
+            <h2 className="mb-3 text-[19px] font-semibold">Controlli<Guida cosa={"Una serie di verifiche sui tracking usati per la stima, station per station."} da={"i tracking delle presenze STD del mese, l'ADIT (fattura dell'agenzia) di confronto e la stima salvata del mese prima"} come={"Rapporto = ore della stima ÷ ore dell'ADIT. Rosso se è fuori da 0,85–1,15, se le ore del mese sono fuori da 0,7–1,4 volte quelle del mese prima, o se le ore lette non tornano con la riga Totali del file."} perche={"Per accorgersi di un tracking sbagliato o incompleto prima di salvare la stima."} /></h2>
             <div className="overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><th>Controllo</th>{ris.ctrl.map((c) => <th key={c.station} className="text-right">{c.station}</th>)}</tr></thead>
               <tbody>
@@ -428,7 +429,7 @@ export function FineMeseClient(p: Props) {
           {ris.sic ? (
             <section className="card p-4 md:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[19px] font-semibold">SIC costo di {it(p.mese)} (busta del 27): base del mese + istituti dei tracking di {it(mesePrima(p.mese))} — {eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €</h2>
+                <h2 className="text-[19px] font-semibold">SIC costo di {it(p.mese)} (busta del 27): base del mese + istituti dei tracking di {it(mesePrima(p.mese))} — {eur(ris.sic.perStation.reduce((a, b) => a + b.totaleEsatto, 0))} €<Guida cosa={"Il costo stimato della busta dei dipendenti pagata il 27, voce per voce e station per station."} da={"L'anagrafica CDL di HR (costo mensile pieno) e i tracking delle presenze SIC del mese e del mese prima"} come={"Totale = base + istituti + assenze + ferie godute. Base = costo mensile di chi è nel tracking del mese. Istituti (trasferte, straordinari, festività), assenze e ferie godute vengono dal mese prima, perché si pagano nella busta del mese dopo."} perche={"È il costo dei dipendenti da salvare e poi confrontare con la paga vera."} /></h2>
                 {p.canRun && <><button type="button" className="btn-primary" disabled={lavoro} onClick={salvaSic}>Salva stima SIC</button> <Aiuto k="costi.salva.sic" /></>}
               </div>
               {salvataSic && <p className="mb-3 rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{salvataSic}</p>}

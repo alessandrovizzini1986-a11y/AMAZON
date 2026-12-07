@@ -98,14 +98,14 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {[
-          { l: "Km pagati", v: num(t.kmPagati) },
-          { l: "Rimborso carburante", v: `${eur(t.rimborso)} €` },
-          { l: "Spesa Q8", v: `${eur(t.q8Euro)} €` },
-          { l: "Rimborso − Q8", v: `${t.differenza > 0 ? "+" : ""}${eur(t.differenza)} €`, tone: t.differenza < 0 ? "text-danger" : "text-ok" },
-          { l: "Fatturato", v: `${eur(t.fatturato.totale)} €` },
+          { l: "Km pagati", v: num(t.kmPagati), g: { cosa: "I km che Amazon ha pagato in fattura nel mese, tutte le station insieme.", da: "le fatture Amazon (righe del rimborso carburante)", come: "Somma delle quantità delle righe di carburante pagate a km, fino all'ultimo giorno fatturato.", perche: "Sono i km su cui si misura se il rimborso basta." } },
+          { l: "Rimborso carburante", v: `${eur(t.rimborso)} €`, g: { cosa: "Quanto Amazon ha rimborsato di carburante nel mese, senza IVA.", da: "le fatture Amazon (righe del rimborso carburante)", come: "Somma delle righe di carburante in fattura.", perche: "È l'entrata da confrontare con la spesa Q8." } },
+          { l: "Spesa Q8", v: `${eur(t.q8Euro)} €`, g: { cosa: "Quanto hai pagato di carburante a Q8 negli stessi giorni, senza IVA.", da: "le fatture Q8", come: "Somma dei rifornimenti di ogni station fino al suo ultimo giorno fatturato da Amazon.", perche: "È il costo da confrontare con il rimborso." } },
+          { l: "Rimborso − Q8", v: `${t.differenza > 0 ? "+" : ""}${eur(t.differenza)} €`, tone: t.differenza < 0 ? "text-danger" : "text-ok", g: { cosa: "Quanto avanza o manca tra il rimborso di Amazon e la spesa Q8.", da: "le fatture Amazon e le fatture Q8", come: "Rimborso carburante − spesa Q8, sugli stessi giorni.", perche: "Rosso = il rimborso non copre il carburante." } },
+          { l: "Fatturato", v: `${eur(t.fatturato.totale)} €`, g: { cosa: "Il fatturato Amazon del mese, senza IVA, tutte le station insieme.", da: "le fatture Amazon del mese", come: "Somma delle righe di fattura fino all'ultimo giorno fatturato.", perche: "Per pesare il carburante sul fatturato degli stessi giorni." } },
         ].map((k) => (
           <div key={k.l} className="card p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{k.l}</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{k.l}<Guida {...k.g} /></div>
             <div className={`mt-1 text-xl font-bold tabular-nums md:text-2xl ${k.tone ?? ""}`}>{k.v}</div>
           </div>
         ))}

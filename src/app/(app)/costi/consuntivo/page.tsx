@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
@@ -63,7 +64,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
       {mese && (
         <section className="card p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[19px] font-semibold">STD {it(mese)}: stima vs ADIT {it(mese)}</h2>
+            <h2 className="text-[19px] font-semibold">STD {it(mese)}: stima vs ADIT {it(mese)}<Guida cosa={"Per station la stima del costo dei somministrati contro la fattura vera dell'agenzia, con le cause dello scarto."} da={"La stima salvata in Fine mese (i tracking delle presenze) e l'ADIT (fattura dell'agenzia) dello stesso mese."} come={"Scarto = stima − ADIT. Le colonne a destra dicono da cosa viene: tariffe, ore, trasferte, voci che il tracking non ha, voci non previste, residui di altri mesi."} perche={"Per capire se la stima sbaglia sulle ore o sui prezzi, e correggere il mese dopo."} /></h2>
             {std && can(user, "costi.run") && <SalvaRiconciliazione mese={mese} popolazione="STD" righe={[...std.righe.map((r) => ({ station: r.station, voce: r.voce, stima: r.stima, consuntivo: r.consuntivo, delta: r.delta })), ...std.sintesi.map((s) => ({ station: s.station, voce: "TOTALE", stima: s.stima, consuntivo: s.consuntivo, delta: s.delta }))]} />}
           </div>
           {!std ? <p className="text-sm text-ink-muted">{!stimaStd ? <>Nessuna stima STD salvata per {it(mese)} (<Link className="underline" href={`/costi/fine-mese?mese=${mese}`}>Fine mese</Link>).</> : `ADIT ${it(mese)} non ancora caricato.`}</p> : (
@@ -88,7 +89,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
       {mese && (
         <section className="card p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[19px] font-semibold">SIC {it(mese)}: stima busta vs paga del 27/{it(meseSucc(mese))}</h2>
+            <h2 className="text-[19px] font-semibold">SIC {it(mese)}: stima busta vs paga del 27/{it(meseSucc(mese))}<Guida cosa={"Per station la stima della busta dei dipendenti contro la paga vera, voce per voce."} da={"La stima salvata in Fine mese e il report payroll \"Costi del personale PS\" del mese dopo."} come={"In ogni cella: stima · paga · scarto in percentuale. Verde entro ±5 %, giallo entro ±15 %, rosso oltre."} perche={"Per vedere dove la stima dei dipendenti si allontana dalla paga vera."} /></h2>
             {sic && can(user, "costi.run") && <SalvaRiconciliazione mese={mese} popolazione="SIC" righe={sic.flatMap((s) => s.righe.map((r) => ({ station: s.station, voce: r.voce, stima: r.stima, consuntivo: r.consuntivo, delta: r.delta })))} />}
           </div>
           {!sic ? <p className="text-sm text-ink-muted">{!stimaSic ? <>Nessuna stima SIC salvata per {it(mese)}.</> : `Costi del personale ${it(meseSucc(mese))} non ancora caricati.`}</p> : (
@@ -105,7 +106,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
       {agg && (
         <section className="card p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[19px] font-semibold">Aggiorna parametri SIC (validi dal {it(agg.validaDal)})</h2>
+            <h2 className="text-[19px] font-semibold">Aggiorna parametri SIC (validi dal {it(agg.validaDal)})<Guida cosa={"I coefficienti dei dipendenti come sono oggi (Prima) e come verrebbero ricalcolati (Dopo), con il valore di ogni mese."} da={"il report payroll \"Costi del personale PS\" degli ultimi mesi e le ore dei tracking del mese prima di ciascuno"} come={"Costo orario = euro della paga ÷ ore del tracking del mese prima. Dopo = media degli ultimi mesi."} perche={"Per tenere la stima allineata alle paghe vere: con il pulsante i nuovi valori entrano nei Parametri."} /></h2>
             {can(user, "costi.parametri") && <AggiornaParametri validaDal={agg.validaDal} valori={agg.dopo} fonte={agg.fonte} />}
           </div>
           <p className="mb-3 text-sm text-ink-muted">€/h = € della paga / ore del tracking del mese prima (dalla stima SIC salvata), media mobile degli ultimi {agg.perMese.length} mesi: {agg.perMese.map((x) => `${it(x.pm)}${x.ore ? "" : " (senza ore: solo oneri e carenza)"}`).join(", ")}. Le tariffe STD non servono: si prendono sempre dall&apos;ultimo ADIT.</p>
@@ -116,7 +117,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
       )}
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Consuntivi caricati</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Consuntivi caricati<Guida cosa={"L'elenco dei mesi per cui sono stati caricati la fattura dell'agenzia e il report delle paghe, con righe e totale."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\", solo la parte Amazon (CDC 5569)"} come={"Somma degli importi per mese."} perche={"Per sapere quali mesi hanno già il costo vero e quali aspettano il file."} /></h2>
         <div className="grid gap-4 md:grid-cols-2">
           <table className="table-base text-sm"><thead><tr><th>ADIT (mese)</th><th className="text-right">Righe</th><th className="text-right">€ CDC 5569</th></tr></thead>
             <tbody>{adit.map((a) => <tr key={a.mese}><td>{it(a.mese)}</td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(a.costo)}</td></tr>)}</tbody></table>

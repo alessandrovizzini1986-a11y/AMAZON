@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useState } from "react";
 import Link from "next/link";
 import { Dropzone } from "@/components/Dropzone";
@@ -70,7 +71,7 @@ export function ConsuntivoClient() {
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ {fatto} <Link className="underline" href="/fatture-amazon/rimborsi">Apri Rimborsi</Link></p>}
       {file && (
         <section className="card p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">Anteprima</h2>
+          <h2 className="mb-2 text-[19px] font-semibold">Anteprima<Guida cosa={"Le somme lette dal file, mese per mese: carburante, pedaggi e parcheggi di Amazon, a fianco di quelle oggi sul sito."} da={"il consuntivo contabile appena trascinato (non è ancora salvato)"} come={"Somma degli importi di Amazon (CDC 5569) per mese e voce. In giallo i valori del sito che si scostano di più di 1 € da quelli del file."} perche={"Per controllare prima di salvare: salvando, i mesi del file sostituiscono quelli del sito."} /></h2>
           <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-2">Anno del file <input type="number" className="input w-24" value={anno} onChange={(e) => cambiaAnno(Number(e.target.value))} /></label>
             <span className="text-ink-muted">{file.nome} · {righe.length} importi (CDC 5569) · {scartate} righe senza DS o importo escluse</span>
@@ -92,7 +93,7 @@ export function ConsuntivoClient() {
           </table></div>
           {completo && (["5569", "5565"] as const).map((cdc) => { const tot = totaliMeseGruppo(completo.righe, cdc); const gruppi = GRUPPI.filter((g) => completo.mesi.some((m) => tot[`${m}|${g}`])); return gruppi.length ? (
             <div key={cdc} className="mt-5">
-              <h3 className="mb-1 font-semibold">Tutte le voci — {cdc === "5569" ? "Amazon (CDC 5569)" : "GLS (CDC 5565)"}</h3>
+              <h3 className="mb-1 font-semibold">Tutte le voci — {cdc === "5569" ? "Amazon (CDC 5569)" : "GLS (CDC 5565)"}<Guida cosa={"Per ogni mese del file il costo di ogni gruppo di voci (personale, furgoni, carburante e così via)."} da={"il consuntivo contabile appena trascinato"} come={"Costo = accantonato + effettivo, sommato per mese e gruppo."} perche={"Sono i costi che il Cruscotto usa per il costo per rotta."} /></h3>
               <div className="overflow-x-auto"><table className="table-base text-sm">
                 <thead><tr><th>Mese</th>{gruppi.map((g) => <th key={g} className="text-right">{ETICHETTA_GRUPPO[g]}</th>)}</tr></thead>
                 <tbody>{completo.mesi.map((m) => <tr key={m}><td>{MESI_NOMI[m - 1]}</td>{gruppi.map((g) => <td key={g} className="text-right font-mono">{tot[`${m}|${g}`] === undefined ? "—" : Math.round(tot[`${m}|${g}`]).toLocaleString("it-IT")}</td>)}</tr>)}</tbody>

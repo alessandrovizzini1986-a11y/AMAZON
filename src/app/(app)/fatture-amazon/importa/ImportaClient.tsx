@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseInvoice, type Fattura } from "@/domain/fatture/parser";
@@ -21,6 +22,14 @@ const BADGE: Record<EsitoFile["stato"], string> = {
   "già presente": "badge-neutral",
   "doppione nel caricamento": "badge-warn",
   errore: "badge-danger",
+};
+
+const GUIDA_STATO: Record<EsitoFile["stato"], string> = {
+  nuova: "Quanti PDF sono fatture che il sito non aveva ancora.",
+  "da sostituire": "Quanti PDF sono fatture già registrate ma con righe o importi diversi: Amazon le ha riviste.",
+  "già presente": "Quanti PDF sono fatture già registrate e uguali: non portano righe nuove.",
+  "doppione nel caricamento": "Quanti PDF hai trascinato due volte in questo stesso caricamento.",
+  errore: "Quanti file non si sono potuti leggere.",
 };
 
 export function ImportaClient({ ultimo, prossimo, note, macro }: {
@@ -159,13 +168,13 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
       {esiti.length > 0 && (
         <>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {conteggi.map(([s, n]) => <div key={s} className="card p-4"><div className="text-xs font-medium text-ink-muted">{s}</div><div className="text-2xl font-bold">{n}</div></div>)}
-            <div className="card p-4"><div className="text-xs font-medium text-ink-muted">Righe nuove</div><div className="text-2xl font-bold">{righe.length}</div></div>
+            {conteggi.map(([s, n]) => <div key={s} className="card p-4"><div className="text-xs font-medium text-ink-muted">{s}<Guida cosa={GUIDA_STATO[s]} da={"i PDF che hai appena trascinato, confrontati con il registro delle fatture"} come={"Ogni file è contato una volta sola, nello stato scritto in fondo al suo rigo, nella tabella qui sotto."} perche={"Per sapere subito quanti PDF portano righe nuove e quanti no."} /></div><div className="text-2xl font-bold">{n}</div></div>)}
+            <div className="card p-4"><div className="text-xs font-medium text-ink-muted">Righe nuove<Guida cosa={"Quante righe di fattura verranno scaricate o copiate."} da={"i PDF appena trascinati"} come={"Somma delle righe delle fatture nuove e di quelle da sostituire."} perche={"Sono le righe da incollare in fondo a fatt_2026."} /></div><div className="text-2xl font-bold">{righe.length}</div></div>
           </section>
 
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">File caricati ({esiti.length})</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">File caricati ({esiti.length})<Guida cosa={"Un rigo per ogni PDF trascinato: numero, station, periodo, importi e stato rispetto al registro."} da={"i PDF delle fatture Amazon appena trascinati (si leggono nel browser)"} come={"Delta = importo dovuto del PDF − somma delle righe: tra −3 e +3 € è normale."} perche={"Per controllare che ogni fattura sia stata letta bene prima di scaricare o copiare le righe."} /></h2>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> MICRO/MACROAREA precompilate</label>
               <button type="button" className="btn-primary h-10" disabled={lavoro || !righe.length} onClick={excel}>Scarica Excel</button> <Aiuto k="fatture.excel" />
               <button type="button" className="btn-secondary h-10" disabled={lavoro || !righe.length} onClick={copia}>Copia righe</button> <Aiuto k="fatture.copia" />
@@ -198,7 +207,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
 
           {descrizioni.length > 0 && (
             <section className="card overflow-x-auto p-4 md:p-5">
-              <h2 className="mb-3 text-[19px] font-semibold">Descrizioni delle fatture nuove ({descrizioni.length})</h2>
+              <h2 className="mb-3 text-[19px] font-semibold">Descrizioni delle fatture nuove ({descrizioni.length})<Guida cosa={"Le descrizioni che compaiono nelle fatture nuove, con la classe assegnata, quante righe e quanto valgono."} da={"i PDF delle fatture Amazon appena trascinati"} come={"Per ogni descrizione: numero di righe e somma dell'imponibile. \"Nuova\" = mai vista nelle fatture già sul sito."} perche={"Una descrizione nuova è una voce che Amazon non aveva mai fatturato: va guardata."} /></h2>
               <table className="table-base text-sm">
                 <thead><tr><th>Descrizione</th><th>Classe</th><th>N righe</th><th className="text-right">Somma AVERE</th><th></th></tr></thead>
                 <tbody>{descrizioni.map((d) => <tr key={d.descrizione}><td>{d.descrizione}</td><td className="font-mono text-xs">{d.classe}</td><td>{d.nRighe}</td><td className="text-right font-mono">{eur(d.avere)}</td><td>{d.nuova && <span className="badge-warn">nuova</span>}</td></tr>)}</tbody>

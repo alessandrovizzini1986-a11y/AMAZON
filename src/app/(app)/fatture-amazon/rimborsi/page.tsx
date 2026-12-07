@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { meseScelto } from "@/lib/meseServer";
@@ -109,7 +110,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
       <SchedePagina schede={[{ id: "mese", label: `${nomeMese} per DS` }, { id: "andamento", label: `Andamento ${anno} e ${anno - 1}` }, { id: "settimane", label: "Carburante per settimana" }]} />
       {qui.map((r) => (
         <section key={r.voce} data-scheda="mese" className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{ETICHETTA_VOCE[r.voce]} — {nomeMese}</h2>
+          <h2 className="text-[19px] font-semibold">{ETICHETTA_VOCE[r.voce]} — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon ha rimborsato in fattura per questa voce e quanto ci è costata, nel mese scelto."} da={"Il rimborsato dalle fatture Amazon (PDF importati). Il costo dalla fonte scritta sotto il titolo: consuntivo contabile, file Telepass del mese, fatture Q8 oppure Costi → Parametri."} come={"Differenza = rimborsato − costo. Le note credito vanno nella voce della fattura che stornano. Per il training al posto del costo c'è l'atteso: nuovi somministrati del mese × l'importo per training."} perche={"In rosso dove Amazon ha rimborsato meno del costo: è da controllare o contestare."} /></h2>
           <p className="mt-1 text-xs text-ink-muted">{r.notaCosto}</p>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
@@ -127,7 +128,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
 
       {[{ y: anno, righe: tutti }, { y: anno - 1, righe: tuttiPrec }].map(({ y, righe: rr }) => (
         <section key={y} data-scheda="andamento" className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Andamento {y} (tutte le DS)</h2>
+          <h2 className="text-[19px] font-semibold">Andamento {y} (tutte le DS)<Guida cosa={"Mese per mese costo, rimborso e differenza di parcheggi, pedaggi, carburante e training, sommando tutte le station."} da={"Il rimborsato dalle fatture Amazon (PDF importati). I costi dal consuntivo contabile dove c'è; altrimenti dal file Telepass, dalle fatture Q8 e da Costi → Parametri."} come={"Il mese è quello della data della riga in fattura. Differenza = rimborsato − costo. La differenza dell'anno conta solo i mesi che hanno un costo."} perche={"Per capire se una voce è rimborsata poco tutti i mesi o solo ogni tanto."} /></h2>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>Mese</th>{VOCI_RIMBORSO.map((v) => <th key={v} colSpan={3} className="text-center">{ETICHETTA_VOCE[v]}</th>)}</tr>
@@ -151,7 +152,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
       ))}
 
       <section data-scheda="settimane" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Carburante per settimana {anno}: FuelAllowance contro Q8</h2>
+        <h2 className="text-[19px] font-semibold">Carburante per settimana {anno}: FuelAllowance contro Q8<Guida cosa={"Per ogni settimana Amazon il rimborso carburante (allowance), la spesa Q8 e la differenza, in totale e per station."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8 elaborate in Carburante e Telepass"} come={"Settimana Amazon da domenica a sabato. Q8 = importo scontato senza IVA delle carte della station nella stessa settimana. Differenza = allowance − Q8."} perche={"Per vedere in quali settimane il rimborso non copre il carburante."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Settimana Amazon (domenica–sabato). Q8 = Imp. Scontato no IVA delle carte della DS nella stessa settimana. Differenza in rosso = l&apos;allowance non copre il carburante.</p>
         <div className="mt-2 max-h-[32rem] overflow-auto">
           <table className="table-base text-sm">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -75,7 +76,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
 
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5">
-      <h2 className="text-[19px] font-semibold">Carica consuntivo</h2>
+      <h2 className="text-[19px] font-semibold">Carica consuntivo<Guida cosa={"Il punto dove trascini i file del costo vero: la fattura dell'agenzia o il report delle paghe."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\""} perche={"Senza il costo vero la pagina non può confrontare la stima."} /></h2>
       <Dropzone riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
         testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto, letti nel browser. Al sito vanno solo le righe CDC 5569; il file non viene salvato.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
@@ -100,7 +101,7 @@ function AnteprimaAdit({ l }: { l: Extract<Letto, { tipo: "ADIT" }> }) {
   const residui = l.righe.filter((r) => r.residuo);
   return (
     <div className="rounded-control border border-[#d5dbe3] p-4">
-      <h3 className="mb-2 font-semibold">ADIT {it(l.meseFattura)} — {l.nome}</h3>
+      <h3 className="mb-2 font-semibold">ADIT {it(l.meseFattura)} — {l.nome}<Guida cosa={"Cosa c'è nella fattura dell'agenzia appena letta: per station le persone, le ore per voce e il costo."} da={"l'ADIT (fattura dell'agenzia) appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per station. Le righe di altri mesi sono contate a parte come residui."} perche={"Per controllare il file prima di salvarlo."} /></h3>
       <p className="mb-2 text-sm text-ink-muted">{l.righe.length} righe CDC 5569 · {l.altriCdc} righe di altri CDC ignorate · {l.esclusi} righe escluse per regola · residui di altri mesi {eur(residui.reduce((a, r) => a + r.costo, 0))} € ({residui.length} righe)</p>
       <div className="overflow-x-auto"><table className="table-base text-sm">
         <thead><tr><th>Station</th><th className="text-right">Teste (Stipendio)</th>{VOCI_ORE.map((v) => <th key={v} className="text-right">{v} h</th>)}<th className="text-right">Costo €</th></tr></thead>
@@ -122,7 +123,7 @@ function AnteprimaPayroll({ l, onMese }: { l: Extract<Letto, { tipo: "PAYROLL" }
   const tot = st.reduce((a, s) => a + per[s].TOTALE, 0);
   return (
     <div className="rounded-control border border-[#d5dbe3] p-4">
-      <h3 className="mb-2 font-semibold">Costi del personale PS — {l.nome}</h3>
+      <h3 className="mb-2 font-semibold">Costi del personale PS — {l.nome}<Guida cosa={"Cosa c'è nel report delle paghe appena letto: il costo per componente e per station."} da={"il report payroll \"Costi del personale PS\" appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per componente. La station di ogni persona viene dall'anagrafica CDL, cercata per nome."} perche={"Per controllare il file e il mese di paga prima di salvarlo."} /></h3>
       <div className="mb-2 flex flex-wrap items-end gap-2 text-sm"><SelettoreMese etichetta="Mese di paga" value={l.mesePaga} onChange={onMese} ricorda={false} /> <span className="pb-3 text-ink-muted">(confronta con la stima SIC del mese prima)</span></div>
       <p className="mb-2 text-sm text-ink-muted">CDC 5569, conti 6*: {eur(tot)} € · {l.dipendenti} dipendenti · {per["(non in anagrafica)"]?.dipendenti ?? 0} non trovati nell&apos;anagrafica CDL per nome · riclassifiche a somma zero (Cod1 = 6, tredicesime e liquidazioni) tenute ma non contate</p>
       <div className="overflow-x-auto"><table className="table-base text-xs">

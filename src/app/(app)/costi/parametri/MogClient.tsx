@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -58,7 +59,7 @@ export function MogClient() {
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {dati && (
         <div className="rounded-control border border-line p-4 text-sm">
-          <h3 className="mb-2 font-semibold">{dati.nome} — chiusura payroll {it(dati.versione)}{dati.ante.esiste && <span className="ml-2 text-warn">(esiste già: verrà sostituito)</span>}</h3>
+          <h3 className="mb-2 font-semibold">{dati.nome} — chiusura payroll {it(dati.versione)}{dati.ante.esiste && <span className="ml-2 text-warn">(esiste già: verrà sostituito)</span>}<Guida cosa={"Quanti lavoratori ci sono nel file appena letto, per station, e cosa cambia rispetto al file prima."} da={"il file MOG di Adecco appena trascinato (non ancora salvato)"} perche={"Per controllare il file prima di salvarlo."} /></h3>
           <p className="mb-2">{dati.righe.length} lavoratori: {Object.entries(per).sort().map(([s, n]) => `${s} ${n}`).join(" · ")}</p>
           {Object.keys(per).some((s) => s.startsWith("?")) && <p className="mb-2 text-warn">Alcuni siti non hanno una station: controlla la colonna Sito.</p>}
           {dati.ante.precedente ? <p>Rispetto al file del {it(dati.ante.precedente)}: <b>{dati.ante.nCambi}</b> % MOG cambiate (aumenti applicati), <b>{dati.ante.nuovi}</b> nuovi, <b>{dati.ante.usciti}</b> usciti.</p> : <p className="text-ink-muted">Primo file MOG: nessun confronto.</p>}

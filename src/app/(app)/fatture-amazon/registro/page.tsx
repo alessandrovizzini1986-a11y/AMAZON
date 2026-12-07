@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { can } from "@/lib/rbac";
@@ -56,7 +57,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
         <button className="btn-primary h-10">Filtra</button> <Aiuto k="fatture.annulla" />
       </form>
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT")} fatture{n > 500 ? " (prime 500)" : ""}</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT")} fatture{n > 500 ? " (prime 500)" : ""}<Guida cosa={"L'elenco delle fatture Amazon che rispettano i filtri qui sopra (al massimo 500 per volta)."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Importo = importo dovuto scritto in fattura. AVERE = somma delle righe senza IVA. Esportata = scaricata o copiata da Importa. In fatt_2026 = trovata nel tuo file con Allinea."} perche={"Per sapere quali fatture il sito conosce e quali devi ancora incollare nel tuo file."} /></h2>
         <table className="table-base text-sm">
           <thead><tr><th>Numero</th><th>DS</th><th>Tipo</th><th>Data fattura</th><th>Periodo</th><th className="text-right">Importo</th><th className="text-right">AVERE</th><th>Righe</th><th>Fonte</th><th>Esportata</th><th>In fatt_2026</th>{puoAnnullare && <th></th>}</tr></thead>
           <tbody>

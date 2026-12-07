@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -229,7 +230,7 @@ export function GlsClient(p: Props) {
 
       {b && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Busta SIC GLS pagata a {it(p.mese)} (stima)</h2>
+          <h2 className="text-[19px] font-semibold">Busta SIC GLS pagata a {it(p.mese)} (stima)<Guida cosa={"La stima della busta dei dipendenti GLS pagata nel mese, voce per voce."} da={"Il file presenze di Castel Maggiore del mese prima e l'anagrafica CDL di HR (foglio GLS). Se hai caricato il payroll del mese, in fondo c'è anche la paga vera."} come={"Totale = costo mensile di base + trasferte, straordinari, festività non godute, malattia, assenze non pagate e ferie godute del mese prima."} perche={"È il costo dei dipendenti GLS che va nel file dei costi e nel conto economico."} /></h2>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>Voce</th><th className="text-right">Quantità</th><th className="text-right">€</th></tr></thead>
@@ -253,7 +254,7 @@ export function GlsClient(p: Props) {
 
       {ris && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Mese di competenza {it(p.mese)}</h2>
+          <h2 className="text-[19px] font-semibold">Mese di competenza {it(p.mese)}<Guida cosa={"I numeri del mese per GLS: persone, ore ordinarie e straordinarie, trasferte, accantonamenti e stima dei somministrati."} da={"Il file presenze di Castel Maggiore del mese, l'anagrafica CDL di HR e le tariffe dell'ultimo ADIT"} perche={"Sono i dati che finiscono nei fogli da scaricare qui sotto e nel conto economico."} /></h2>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             <li>Teste attive in anagrafica (foglio _ft, voci b e c): <b>{ris.testeFt}</b> → b {eur(ris.testeFt * 129.25)} €, c {eur(ris.testeFt * 37.42)} €</li>
             <li>SIC: {ris.oreSic.teste} persone, ordinarie {h1(ris.oreSic.standard)} h, straordinari {h1(ris.oreSic.straord)} h, trasferte {ris.oreSic.trasfGg} gg</li>
@@ -277,7 +278,7 @@ export function GlsClient(p: Props) {
 
       {rb && ris?.esiti && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Controllo Badgebox: chi timbra</h2>
+          <h2 className="text-[19px] font-semibold">Controllo Badgebox: chi timbra<Guida cosa={"Per ogni persona le ore del file presenze contro le ore timbrate, con le anomalie."} da={"il file presenze di Castel Maggiore e l'export Badgebox del mese"} come={"Scarto = ore del file presenze − ore Badgebox. Si segnalano chi non timbra mai, i giorni lavorati senza timbratura e le timbrature dispari."} perche={"È un controllo da mandare al referente di sede: il costo si calcola sempre dal file presenze."} /></h2>
           <p className="text-sm text-ink-muted">È un controllo, non una correzione: il costo si calcola sempre dal file presenze. La tabella si manda al referente di sede.</p>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             <li>Lavorano nel file presenze ma non timbrano mai: <b>{rb.maiTimbra}</b> ({rb.maiTimbraStd} STD, {rb.maiTimbraSic} SIC)</li>

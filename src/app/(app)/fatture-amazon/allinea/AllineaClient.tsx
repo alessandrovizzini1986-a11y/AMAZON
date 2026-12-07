@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
@@ -126,7 +127,7 @@ export function AllineaClient({ canStorico }: { canStorico: boolean }) {
       )}
       {modo === "allinea" && (
         <section className="card p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Ripiego: incolla la colonna Numero</h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Ripiego: incolla la colonna Numero<Guida cosa={"Un secondo modo per dire al sito quali fatture sono già nel tuo file: incolli i numeri invece di trascinare il file."} da={"i numeri che copi dalla colonna Numero del foglio fatt_2026"} perche={"Serve quando il file AGGREGATO è troppo pesante per questo PC."} /></h2>
           <p className="mb-3 text-sm text-ink-muted">Se il file è troppo pesante per questo PC: in Excel seleziona la colonna Numero di fatt_2026, copia e incolla qui (un numero per riga).</p>
           <textarea className="input h-32 w-full font-mono text-xs" value={incolla} onChange={(e) => setIncolla(e.target.value)} placeholder={"INV-IT3JDBF-0002543\nINV-IT3JDBF-0002544"} />
           <button type="button" className="btn-primary mt-3" disabled={lavoro || !incolla.trim()} onClick={daTesto}>Allinea i numeri incollati</button> <Aiuto k="fatture.allinea.incolla" />
