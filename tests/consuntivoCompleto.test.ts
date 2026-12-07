@@ -48,7 +48,11 @@ describe("consuntivo contabile completo", () => {
     expect(totaliMeseGruppo(l.righe, "5565")["2|CARBURANTE"]).toBe(80);
   });
   it("regole dei gruppi", () => {
-    expect(gruppoDi("COSTO LAVORO", "CDL SIC - STAFF")).toBe("PERSONALE_SIC");
+    expect(gruppoDi("COSTO LAVORO", "CDL SIC - STAFF")).toBe("STAFF");
+    expect(gruppoDi("COSTO LAVORO", "ACCANTONAMENTO SIC - STAFF")).toBe("STAFF");
+    expect(gruppoDi("COSTO LAVORO", "TICKET COMPLIMENTS")).toBe("PERSONALE_SIC"); // PDR
+    expect(gruppoDi("MEZZI TRASPORTO", "PEDAGGI", "BEEDEEZ")).toBe("ALTRO"); // corsi di formazione
+    expect(gruppoDi("MEZZI TRASPORTO", "PEDAGGI", "ALTRO FORNITORE")).toBe("PEDAGGI");
     expect(gruppoDi("MEZZI TRASPORTO", "MULTE FURGONI")).toBe("DANNI");
     expect(gruppoDi("MEZZI TRASPORTO", "AFFITTI AMAZON")).toBe("PARCHEGGI");
     expect(gruppoDi("MEZZI TRASPORTO", "AUTO")).toBe("ALTRO");
@@ -63,6 +67,12 @@ describe("consuntivo contabile completo", () => {
     expect(annoDaNome("abc123-09_30_FO_PER_PROVA.xlsx", oggi)).toBe(2030);
     expect(annoDaNome("Outsourcing_PROVA_del_mese_di_Dicembre.xlsx", oggi)).toBeNull();
     expect(annoDaNome("13_99_altro.xlsx", oggi)).toBeNull();
+  });
+  it("divide tra le 7 station la consulenza senza DS", () => {
+    const x = leggiConsuntivoCompleto([H, r("Marzo", "SUPPORTO BUSINESS", "P.IVA Fornitore", "5569 - TRASPORTO PS", "Agicom", "CONSULENZA", null, 3200, 0)] as never, 2030).righe;
+    expect(x).toHaveLength(7);
+    expect(x.map((y) => y.ds)).toEqual(["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"]);
+    expect(x.every((y) => y.accantonato === 457.14)).toBe(true);
   });
   it("senza le colonne giuste lo dice", () => {
     expect(() => leggiConsuntivoCompleto([["a", "b"]], 2030)).toThrow(/SOLITO/);
