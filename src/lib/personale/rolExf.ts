@@ -41,6 +41,6 @@ export async function inviaAvvisoRolExf(ora = new Date()): Promise<number> {
   if (!nuovi.length) return 0;
   const perStation = [...new Set(r.persone.map((p) => p.station))].sort().map((s) => { const xs = r.persone.filter((p) => p.station === s); return `${s} ${xs.length} (${Math.round(xs.reduce((a, p) => a + p.rol + p.exfest, 0))} h)`; }).join(", ");
   const testo = `${r.totali.persone} persone hanno ancora ${r.totali.rol.toLocaleString("it-IT")} h di ROL e ${r.totali.exfest.toLocaleString("it-IT")} h di ex festività del ${r.anno}${r.totali.valore ? `, valore ${r.totali.valore.toLocaleString("it-IT")} €` : ""}. Vanno fatti godere entro il 31/03, altrimenti si pagano nella busta di aprile. Per station: ${perStation}. Il dettaglio persona per persona è in Buste paga.`;
-  await db.notificaUtente.createMany({ data: nuovi.map((c) => ({ userId: c.id, titolo, testo, href: "/personale-buste#rol-exf", etichetta: "Vedi chi", creataDa: "Promemoria di inizio mese" })) });
+  await db.notificaUtente.createMany({ data: nuovi.map((c) => ({ userId: c.id, titolo, testo, href: "/personale-buste?scheda=ferie#rol-exf", etichetta: "Vedi chi", creataDa: "Promemoria di inizio mese" })) });
   return nuovi.length;
 }
