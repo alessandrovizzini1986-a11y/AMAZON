@@ -50,7 +50,7 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita }: { 
       <div>
         <h2 className="text-[17px] font-semibold">Da programmare per chiudere l&apos;anno a zero</h2>
         <p className="text-sm text-ink-muted">
-          <b>Oggi</b> = saldo della busta di {MESI[Number(mese.slice(5)) - 1]}{stimato ? ", meno le ferie e i permessi già scritti nel tracking dello stesso mese" : ""}. <b>Al 31/12</b> = oggi più quello che ogni persona maturerà {manca === 0 ? "(niente: è l'ultima busta dell'anno)" : manca === 1 ? "a dicembre" : `nei ${manca} mesi che mancano`}.
+          <b>Oggi</b> = saldo della busta di {MESI[Number(mese.slice(5)) - 1]}{stimato ? ", meno le ferie e i permessi già scritti nel tracking del mese non ancora coperto dalla busta" : ""}. <b>Al 31/12</b> = oggi più quello che ogni persona maturerà {manca === 0 ? "(niente: è l'ultima busta dell'anno)" : manca === 1 ? "a dicembre" : `nei ${manca} mesi che mancano`}.
           Quanto matura al mese è preso dalle sue buste, quindi part-time e contratto sono già contati. Si sommano solo i saldi positivi.
         </p>
       </div>

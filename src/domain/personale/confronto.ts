@@ -97,3 +97,12 @@ export function stimaSaldo(busta: { ferieUnita: "GG" | "ORE"; ferieSaldo: number
   const meno = (s: number | null, x: number) => (s === null ? null : Math.round((s - x) * 1000) / 1000);
   return { ferie: meno(busta.ferieSaldo, busta.ferieUnita === "GG" ? t.ggFerie : t.oreFerie), rol: meno(busta.rolSaldo, t.oreRol), exfest: meno(busta.exfestSaldo, t.oreExf) };
 }
+
+/** Mese dopo ("2026-12" → "2027-01"). */
+const meseDopo = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; };
+/**
+ * Mese di tracking che completa l'ultima busta. SIC: la busta di novembre ha il maturato a fine novembre ma il goduto
+ * solo fino a ottobre, quindi serve il tracking dello stesso mese. STD (agenzia): la busta di ottobre ha già il goduto
+ * di ottobre, quindi serve il tracking del mese dopo.
+ */
+export const meseTrackingPerStima = (gruppo: string, meseBusta: string) => (gruppo === "STD" ? meseDopo(meseBusta) : meseBusta);
