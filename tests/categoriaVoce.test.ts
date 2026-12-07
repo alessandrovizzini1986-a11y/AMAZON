@@ -26,6 +26,7 @@ describe("categoria delle voci di cedolino", () => {
     expect(c("TN100", "Tratt.sindacale", undefined, 11)).toBe("T_SINDACALI");
     expect(c("TN600", "PIGNORAMENTO PRESSO TERZI", undefined, 188)).toBe("T_TERZI");
     expect(c("TN215", "Recupero Anticipo", undefined, 700)).toBe("T_ANTICIPI_ALTRE");
+    expect(c("MOG14R", "14.ma liq.mensile recup", undefined, 90)).toBeNull();
   });
   it("fuori dal costo", () => {
     expect(c("L0100", "730O Irpef da rimb.", 324)).toBeNull();

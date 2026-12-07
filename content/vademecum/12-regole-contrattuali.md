@@ -91,3 +91,13 @@ Solo per il titolare. Tutti i cedolini caricati (SIC e STD), persona per persona
 Solo per il titolare. Trascini il file HR **LeogruppoCompleto_MMAAAA** e il sito tiene la scheda completa di ogni dipendente: contratto, livello, mansione, part-time, date di assunzione e anzianità, contatti personali, dati di nascita, sede di lavoro, posizioni INPS e INAIL, collocamento obbligatorio. Vedi l'elenco per station con tempo pieno, part-time, contratti a termine ed età media; aprendo una persona ci sono tutti i campi del file e i collegamenti alle sue buste in archivio. Il file non si conserva; ogni mese il nuovo file si aggiunge e i mesi prima restano consultabili.
 
 **L'assistente (✦ Chiedi) per il titolare.** Solo al titolare l'assistente risponde anche su: i cedolini di una persona e le loro voci, quante persone in busta ogni mese, la scheda HR completa, i costi del consuntivo contabile e i numeri del Cruscotto. Esempi: "quanto ha preso di trasferte Rossi a ottobre?", "quanti STD avevamo a DER2 mese per mese?", "quanto abbiamo speso di noleggi ad agosto?".
+
+### Controlli dalle buste ([/personale-buste/controlli](/personale-buste/controlli))
+
+Solo per il titolare, tutto dai cedolini in archivio:
+
+- **Straordinario a forfait**: chi ha la voce di forfait in busta e nello stesso mese ha anche straordinari o supplementari pagati. Sono le buste da contestare all'ufficio paghe. Le maggiorazioni festive e notturne sono a parte.
+- **Costo per rotta STD**: il costo dell'agenzia preso dal consuntivo contabile (per station e mese) diviso tra i somministrati in proporzione alla loro busta, e poi per i giorni lavorati del calendario. Si vede per station e per persona, dal più caro. Contano solo i mesi con buste, calendario e consuntivo.
+- **Multe, danni e trattenute**: per persona, il totale dell'anno di multe stradali, danni e provvedimenti disciplinari, cessioni e pignoramenti, trattenute sindacali e altre.
+
+Ogni vista si filtra per station e si scarica in Excel. L'assistente (✦ Chiedi) risponde sugli stessi dati al titolare.

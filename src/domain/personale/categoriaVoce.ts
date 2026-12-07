@@ -8,6 +8,7 @@ export function categoriaVoce(codice: string, descrizione: string, v: { competen
   if (/^L[01]\d{3}$/.test(c) || d.startsWith("730")) return null; // conguagli del 730: non sono costo
   const tratt = !v.competenza && !!v.trattenuta;
   if (tratt) {
+    if (/RECUP.*(13|14|MENSIL)|(13|14)\.?MA.*RECUP|LIQ\.? ?MENSILE RECUP/.test(d)) return null; // storno di una mensilità anticipata: non è una trattenuta alla persona
     if (/ASSENZA|ASS\.?ZA|ASS\. ?PER|ASS\. ?INGIUST|SCIOPERO|SOSPENS|NON RETRIB|ASPETTATIVA|RITARD/.test(d)) return "ASSENZE_NON_PAGATE";
     if (/STRADAL|INFRAZ/.test(d)) return "T_MULTE";
     if (/DANN|DISCIPLIN|CONTESTAZ/.test(d)) return "T_DANNI_DISCIPLINARI";
