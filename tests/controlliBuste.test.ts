@@ -66,3 +66,34 @@ describe("trattenute per persona", () => {
     expect(r[1]).toMatchObject({ codice: "B", totale: 20, T_SINDACALI: 20 });
   });
 });
+
+import { controlloAssenze, famigliaDaCodice, famigliaDaVoce } from "@/domain/personale/controlliBuste";
+describe("assenze non retribuite", () => {
+  const b = { nome: "PROVA UNO", station: "DER1" };
+  it("riconosce codici e voci", () => {
+    expect(famigliaDaCodice("SPS")).toBe("SOSPENSIONE"); expect(famigliaDaCodice("FE")).toBeNull();
+    expect(famigliaDaVoce("Permessi non retr.")).toBe("PERMESSO"); expect(famigliaDaVoce("Assenza per malattia")).toBeNull();
+  });
+  it("confronta sull'anno: la trattenuta del mese dopo conta, chi non l'ha mai avuta è segnalato", () => {
+    const r = controlloAssenze([
+      { ...b, codice: "PRV1", famiglia: "SOSPENSIONE", mese: "2026-08", ore: 80, giorni: 10, trattenuta: 0 },
+      { ...b, codice: "PRV1", famiglia: "SOSPENSIONE", mese: "2026-09", ore: 0, giorni: 0, trattenuta: 880 },
+      { ...b, codice: "PRV2", famiglia: "SOSPENSIONE", mese: "2026-03", ore: 40, giorni: 5, trattenuta: 0 },
+      { ...b, codice: "PRV3", famiglia: "SOSPENSIONE", mese: "2026-03", ore: 40, giorni: 5, trattenuta: 440 },
+      { ...b, codice: "PRV4", famiglia: "SOSPENSIONE", mese: "2026-03", ore: 40, giorni: 5, trattenuta: 110 },
+    ]);
+    const di = (c: string) => r.find((x) => x.codice === c)!;
+    expect(di("PRV1").segnale).toBe(""); expect(di("PRV1").mesiTrattenuta).toEqual(["2026-09"]);
+    expect(di("PRV2").segnale).toBe("mai trattenuta"); expect(di("PRV2").mancante).toBe(440);
+    expect(di("PRV4").segnale).toBe("trattenuta bassa"); expect(di("PRV4").mancante).toBe(330);
+    expect(r[0].codice).toBe("PRV2");
+  });
+  it("part-time: il valore dell'ora viene dalla sua retribuzione, non dalla mediana", () => {
+    const mov = [
+      { ...b, codice: "PRV1", famiglia: "SCIOPERO" as const, mese: "2026-03", ore: 8, giorni: 1, trattenuta: 88 },
+      { ...b, codice: "PRV5", famiglia: "SCIOPERO" as const, mese: "2026-03", ore: 8, giorni: 1, trattenuta: 53 },
+    ];
+    expect(controlloAssenze(mov).find((x) => x.codice === "PRV5")!.segnale).toBe("trattenuta bassa");
+    expect(controlloAssenze(mov, new Map([["PRV5", 1168]])).find((x) => x.codice === "PRV5")!.segnale).toBe("");
+  });
+});

@@ -1,4 +1,5 @@
-import { datiForfait, datiRottaStd, datiTrattenute, datiAnomalie, datiCarenza } from "@/lib/personale/controlliBuste";
+import { datiForfait, datiRottaStd, datiTrattenute, datiAnomalie, datiAssenze, datiCarenza } from "@/lib/personale/controlliBuste";
+import { ASSENZE_NON_RETRIBUITE } from "@/domain/personale/controlliBuste";
 import { totaliPerVoce } from "@/domain/personale/cedolino";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { eta } from "@/domain/personale/schedaHr";
@@ -97,10 +98,17 @@ export const VISTE: Vista[] = [
     somma: ["multe_eur", "danni_disciplinari_eur", "cessioni_pignoramenti_eur", "sindacali_eur", "altre_eur", "totale_eur"], per: "station",
   },
   {
-    id: "buste_da_guardare", titolo: "Buste da guardare: festività senza lavoro, netto a zero, cessati, trasferte", pagina: "/personale-buste",
-    descr: "Segnali dalle buste in archivio (non errori certi): festività non goduta pagata a chi non ha lavorato nel mese, netto zero o negativo, busta emessa oltre un mese dopo la cessazione, più giorni di trasferta dei giorni lavorati. Filtri: station, cerca (nome).",
+    id: "assenze_non_retribuite", titolo: "Sospensioni, permessi non retribuiti e altre assenze senza paga: sono state trattenute?", pagina: "/personale-buste",
+    descr: "Per ogni SIC e tipo di assenza senza paga (sospensione, permesso non retribuito, assenza ingiustificata, aspettativa, sciopero), sull'anno: ore e giorni in calendario, euro trattenuti in busta, stima da recuperare e segnale (mai trattenuta, trattenuta bassa). Filtri: station, cerca (nome).",
+    righe: async (f) => (await datiAssenze(new Date().getFullYear())).filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
+      .map((r) => ({ station: r.station, nome: r.nome, assenza: ASSENZE_NON_RETRIBUITE[r.famiglia].nome, giorni: r.giorni, ore: r.ore, trattenuto_eur: r.trattenuto, stima_da_recuperare_eur: r.mancante, segnale: r.segnale, buste_con_assenza: r.mesiCalendario.join(", "), buste_con_trattenuta: r.mesiTrattenuta.join(", ") })),
+    somma: ["trattenuto_eur", "stima_da_recuperare_eur"], per: "station",
+  },
+  {
+    id: "buste_da_guardare", titolo: "Buste da guardare: netto a zero, cessati, trasferte", pagina: "/personale-buste",
+    descr: "Segnali dalle buste in archivio (non errori certi): netto zero o negativo, busta emessa oltre un mese dopo la cessazione, più giorni di trasferta dei giorni lavorati. Filtri: station, cerca (nome).",
     righe: async (f) => { const a = await datiAnomalie(new Date().getFullYear());
-      return ([["festività senza giorni lavorati", a.festivita], ["netto zero o negativo", a.netto], ["busta dopo la cessazione", a.cessati], ["trasferte più dei giorni lavorati", a.trasferte]] as const)
+      return ([["netto zero o negativo", a.netto], ["busta dopo la cessazione", a.cessati], ["trasferte più dei giorni lavorati", a.trasferte]] as const)
         .flatMap(([t, xs]) => xs.filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
           .map((r) => ({ controllo: t, mese_busta: r.mese, gruppo: r.gruppo, station: r.station, nome: r.nome, competenze_eur: r.competenze, netto_eur: r.netto, importo_voce_eur: r.importo, cessato_il: r.cessatoIl, giorni_trasferta: r.giorniA, giorni_lavorati: r.giorniB, nota: r.nota }))); },
     somma: ["importo_voce_eur"], per: "controllo",
