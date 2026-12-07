@@ -17,3 +17,7 @@ export function classeForecast(serviceType: string, cycle: string, station: stri
 
 /** Linea del file dal nome: "next" → ND, "same" → SD, altrimenti null (da chiedere). */
 export const lineaDaNome = (nome: string): "ND" | "SD" | null => (/next/i.test(nome) ? "ND" : /same/i.test(nome) ? "SD" : null);
+
+/** Codici che nel file del forecast sono un refuso e non una nostra station (indicazione del titolare): non si salvano. */
+export const STATION_FORECAST_REFUSI = ["OTC5"];
+export const stationForecastValida = (station: string) => !STATION_FORECAST_REFUSI.includes(station.trim().toUpperCase());
