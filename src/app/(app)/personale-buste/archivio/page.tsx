@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/auth";
@@ -59,7 +60,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
 
         {perSezione(voci).map((s) => (
           <section key={s.sezione} className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">{s.titolo}</h2>
+            <h2 className="text-[19px] font-semibold">{s.titolo}<Guida cosa={"Le righe di questa parte del cedolino, come sono scritte nel PDF: voce, quantità, importo unitario, competenza o trattenuta."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Nessun calcolo: sono le righe lette dal cedolino."} perche={"Per rileggere una busta senza cercare il PDF."} /></h2>
             <div className="mt-2 overflow-x-auto">
               <table className="table-base text-sm">
                 <thead><tr><th>Voce</th><th>Descrizione</th><th className="text-right">Ore / giorni</th><th className="text-right">{s.sezione === "VOCI" ? "Importo unitario" : "Imponibile"}</th><th className="text-right">{s.sezione === "VOCI" ? "Figurativo" : "Aliquota"}</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th></tr></thead>
@@ -81,11 +82,11 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
 
         <div className="grid gap-5 md:grid-cols-2">
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Totali del cedolino</h2>
+            <h2 className="text-[19px] font-semibold">Totali del cedolino<Guida cosa={"I totali scritti in fondo alla busta: competenze, trattenute, netto, imponibili."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Sono i numeri del cedolino. Il sito li confronta con la somma delle righe: se non tornano la busta è segnata \"da controllare\"."} perche={"Per sapere se la lettura della busta è affidabile."} /></h2>
             <table className="table-base mt-2 text-sm"><tbody>{TOT.filter(([k]) => tot[k] !== undefined && tot[k] !== null).map(([k, l]) => <tr key={k}><td>{l}</td><td className="text-right font-mono">{num(tot[k])}</td></tr>)}</tbody></table>
           </section>
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Elementi della retribuzione e ratei</h2>
+            <h2 className="text-[19px] font-semibold">Elementi della retribuzione e ratei<Guida cosa={"La paga base con i suoi elementi e i saldi di ferie, ROL e permessi alla data della busta."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Nessun calcolo: valori scritti in busta."} perche={"Per vedere saldi negativi o ferie accumulate."} /></h2>
             <table className="table-base mt-2 text-sm"><tbody>
               {Object.entries(el?.voci ?? {}).map(([k, v]) => <tr key={k}><td>{k}</td><td className="text-right font-mono">{num(v)}</td></tr>)}
               {el?.totale !== null && el?.totale !== undefined && <tr className="font-semibold"><td>Totale mensile</td><td className="text-right font-mono">{num(el.totale)}</td></tr>}
@@ -99,7 +100,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
 
         {cal && cal.giorni.length > 0 && (
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Calendario di {nomeMese(meseCal)}</h2>
+            <h2 className="text-[19px] font-semibold">Calendario di {nomeMese(meseCal)}<Guida cosa={"Giorno per giorno le ore lavorate e le assenze del mese di lavoro (per i SIC è il mese prima della busta)."} da={"il calendario presenze allegato al LUL"} come={"Nessun calcolo: ore e giustificativi come nel LUL."} perche={"Serve a contare giorni lavorati, rotte ed eventi di malattia."} /></h2>
             <p className="mt-1 text-xs text-ink-muted">Il mese di lavoro allegato alla busta: ore ordinarie, straordinarie e giustificativi di ogni giorno.</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {cal.giorni.map((g) => (
@@ -141,7 +142,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
         <div className="flex flex-wrap gap-2 text-sm print:hidden"><Link href={`${base}&vista=persone`} className="btn-secondary">← Archivio buste</Link><Link href="/cruscotto" className="btn-secondary">Cruscotto</Link></div>
         {gruppi.map((g) => g.mesi.length > 0 && (
           <section key={g.gruppo} className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">{g.gruppo === "SIC" ? "SIC: dipendenti" : "STD: somministrati"} — da {nomeMese(g.mesi[0])} a {nomeMese(g.mesi.at(-1)!)}</h2>
+            <h2 className="text-[19px] font-semibold">{g.gruppo === "SIC" ? "SIC: dipendenti" : "STD: somministrati"} — da {nomeMese(g.mesi[0])} a {nomeMese(g.mesi.at(-1)!)}<Guida cosa={"Per ogni mese e station quante persone hanno una busta, chi è entrato e uscito, e il totale delle competenze."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Persone = cedolini non vuoti del mese. Entrati e usciti = data di assunzione o di cessazione dentro il mese della busta. Competenze = somma dei totali."} perche={"Per seguire l'organico vero mese per mese; lo usa anche il Cruscotto."} /></h2>
             <p className="mt-1 text-xs text-ink-muted">Persone = cedolini con importi nel mese della busta. {g.gruppo === "STD" ? "Uno stesso somministrato con due contratti nel mese ha due cedolini. " : ""}La busta di un mese paga il lavoro del mese prima per le voci variabili, ma la persona è in forza nel mese della busta.</p>
             <h3 className="mt-3 font-semibold">Persone in busta</h3><Tab g={g} cosa="teste" />
             <h3 className="mt-4 font-semibold">Entrati e usciti nel mese (data di assunzione e di cessazione in busta)</h3><Tab g={g} cosa="mov" />
@@ -207,7 +208,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
 
       {voci ? (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Totali per voce — {gruppo} {station || "tutte le station"}, busta di {nomeMese(mese)}</h2>
+          <h2 className="text-[19px] font-semibold">Totali per voce — {gruppo} {station || "tutte le station"}, busta di {nomeMese(mese)}<Guida cosa={"Tutte le voci pagate o trattenute nel mese, sommate su tutte le persone scelte."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Somma di quantità, competenze e trattenute per codice voce; \"persone\" conta chi ha la voce."} perche={"Per vedere quanto pesa ogni voce (straordinari, trasferte, malattia…) in una station."} /></h2>
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Sezione</th><th>Voce</th><th>Descrizione</th><th className="text-right">Persone</th><th className="text-right">Ore / giorni</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th></tr></thead>
             <tbody>{[...voci].sort((a, b) => posto(a.sezione) - posto(b.sezione)).map((v) => <tr key={`${v.sezione}|${v.codice}`}><td>{SEZIONI[v.sezione] ?? v.sezione}</td><td className="font-mono">{v.codice}</td><td>{v.descrizione}</td><td className="text-right font-mono">{v.persone}</td><td className="text-right font-mono">{num(v.quantita, 2)}</td><td className="text-right font-mono">{num(v.competenze || null)}</td><td className="text-right font-mono">{num(v.trattenute || null)}</td></tr>)}</tbody>
@@ -215,7 +216,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
         </section>
       ) : (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{q ? `Cedolini che contengono "${q}"` : `${gruppo} ${station || "tutte le station"} — busta di ${nomeMese(mese)}`}</h2>
+          <h2 className="text-[19px] font-semibold">{q ? `Cedolini che contengono "${q}"` : `${gruppo} ${station || "tutte le station"} — busta di ${nomeMese(mese)}`}<Guida cosa={"Una riga per cedolino: persona, qualifica, giorni, competenze, trattenute e netto. Il nome apre la busta completa."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Valori scritti in busta. \"Da controllare\" = la somma delle righe non torna con i totali."} perche={"È l'elenco da cui aprire ogni busta, senza ricaricare i PDF."} /></h2>
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Nome</th>{q && <th>Busta</th>}<th>Station</th><th>Codice</th><th>Qualifica</th><th className="text-right">Ore lav.</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th><th className="text-right">Netto</th><th /></tr></thead>
             <tbody>

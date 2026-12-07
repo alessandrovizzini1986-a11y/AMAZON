@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -39,7 +40,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
           {buste.map((b) => <Link key={b.id} href={`/personale-buste/archivio?id=${b.id}`} className="inline-flex h-9 items-center rounded-full border border-[#d5dbe3] bg-surface-raised px-3 text-xs font-semibold hover:border-brand">busta {MESI[Number(b.meseBusta.slice(5, 7))].slice(0, 3)}</Link>)}
         </div>
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Tutti i dati del file</h2>
+          <h2 className="text-[19px] font-semibold">Tutti i dati del file<Guida cosa={"Tutti i campi della persona come sono nel file HR, compresi contatti personali e collocamento obbligatorio."} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: i valori del file; l'età è calcolata dalla data di nascita."} perche={"È la scheda completa della persona, visibile solo a te."} /></h2>
           <table className="table-base mt-2 text-sm"><tbody>{Object.entries(d).map(([k, v]) => <tr key={k}><td className="text-ink-muted">{k.replace(/\s+/g, " ")}</td><td>{data(String(v))}</td></tr>)}</tbody></table>
         </section>
       </div>
@@ -81,7 +82,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
             ))}
           </div>
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">{station || "Tutte le station"} — {dati.length} persone</h2>
+            <h2 className="text-[19px] font-semibold">{station || "Tutte le station"} — {dati.length} persone<Guida cosa={"Le persone del file HR dell'ultima versione caricata, per station."} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: una riga per persona del file."} perche={"Per trovare una persona e aprire la sua scheda completa. La vedi solo tu."} /></h2>
             <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><th>Nome</th><th>Station</th><th>Mansione</th><th>Livello</th><th>Contratto</th><th className="text-right">Part-time %</th><th>Assunto il</th><th className="text-right">Età</th><th>Email</th><th>Cellulare</th></tr></thead>
               <tbody>

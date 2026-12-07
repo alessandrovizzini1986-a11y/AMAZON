@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { meseScelto } from "@/lib/meseServer";
@@ -113,7 +114,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       <SchedePagina schede={[{ id: "carburante", label: "Carburante" }, { id: "perche", label: "Perché" }, { id: "fatturato", label: "Fatturato e km" }, { id: "telematica", label: "Telematica" }, { id: "settimane", label: "Settimane" }]} />
 
       <section data-scheda="carburante" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Rimborso carburante contro spesa Q8 — {nomeMese}</h2>
+        <h2 className="text-[19px] font-semibold">Rimborso carburante contro spesa Q8 — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon rimborsa di carburante e quanto hai pagato a Q8, negli stessi giorni."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={"Il Q8 si conta fino all'ultimo giorno fatturato da Amazon per quella station. Litri ogni 100 km = litri Q8 ÷ km pagati."} perche={"Per vedere dove il rimborso non copre la spesa."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Km pagati = quantità delle righe FuelAllowance. {kml ? <>Km per litro = km pagati ÷ litri Q8. Pareggio = km con un litro sotto i quali il rimborso non copre la spesa (€ al litro ÷ € al km pagato).</> : <>Pareggio = litri ogni 100 km a cui il rimborso copre la spesa (€ al km pagato ÷ € al litro).</>} In rosso i consumi oltre il pareggio e le differenze negative.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
@@ -134,7 +135,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="perche" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Perché, station per station</h2>
+        <h2 className="text-[19px] font-semibold">Perché, station per station<Guida cosa={"Le ragioni, in parole, per cui una station è sopra o sotto il pareggio."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8, più la telematica"} come={"Confronto tra prezzo al litro, litri per km pagato e km fatti contro km pagati."} perche={"Per capire se il problema è il prezzo, il consumo o i km non pagati."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Amazon paga la stessa cifra al km a tutte le DS: la differenza la fanno i litri consumati per ogni km pagato e il prezzo al litro. Dove c&apos;è la telematica con i litri, il consumo reale dice se i km in più sono fatti davvero o se il furgone consuma tanto.</p>
         <ul className="mt-3 flex flex-col gap-3">
           {[...c.righe].sort((x, y) => x.differenza - y.differenza).map((r) => (
@@ -147,7 +148,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="fatturato" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Fatturato e km — {nomeMese}, stessi giorni</h2>
+        <h2 className="text-[19px] font-semibold">Fatturato e km — {nomeMese}, stessi giorni<Guida cosa={"Il fatturato della station diviso per tipo (rotte, premi, carburante, rimborsi) e rapportato a rotte e km."} da={"le fatture Amazon del mese"} come={"Somma delle righe di fattura fino all'ultimo giorno fatturato; € per rotta = rotte € ÷ numero di rotte."} perche={"Per pesare il carburante sul fatturato della stessa station e degli stessi giorni."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Fatturato = tutte le righe di fattura fino all&apos;ultimo giorno fatturato. Premi = Premio di Risultato e bonus; Rimborsi = pedaggi, parcheggi, OTR; Altro = training, note credito e il resto.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
@@ -166,7 +167,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="telematica" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Km fatti e consumo reale (telematica)</h2>
+        <h2 className="text-[19px] font-semibold">Km fatti e consumo reale (telematica)<Guida cosa={"I km davvero percorsi dai furgoni e il loro consumo, per station."} da={"la telematica dei furgoni (solo quelli che la hanno)"} come={"Km e litri letti dai furgoni negli stessi giorni; consumo = litri ÷ km × 100."} perche={"I km pagati da Amazon sono meno di quelli fatti: qui vedi la differenza."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Solo i furgoni con la telematica collegata, negli stessi giorni. Consumo reale = {kml ? "km fatti ÷ litri riforniti" : "litri riforniti ÷ km fatti"}, contato solo sui furgoni che mandano i litri. Dove la telematica copre pochi furgoni i km fatti non si possono confrontare con quelli pagati.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
@@ -184,7 +185,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="settimane" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Settimana per settimana: rimborso − Q8</h2>
+        <h2 className="text-[19px] font-semibold">Settimana per settimana: rimborso − Q8<Guida cosa={"Per ogni settimana Amazon la differenza tra rimborso e spesa Q8, per station."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={"Rimborso della settimana meno Q8 dei giorni della stessa settimana."} perche={"Per vedere se il risultato del mese viene da una settimana sola."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Settimane Amazon (domenica–sabato), solo i giorni del mese già fatturati per ogni DS.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">

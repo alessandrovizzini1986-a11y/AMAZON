@@ -1,4 +1,4 @@
-import { datiForfait, datiRottaStd, datiTrattenute } from "@/lib/personale/controlliBuste";
+import { datiForfait, datiRottaStd, datiTrattenute, datiAnomalie, datiCarenza } from "@/lib/personale/controlliBuste";
 import { totaliPerVoce } from "@/domain/personale/cedolino";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { eta } from "@/domain/personale/schedaHr";
@@ -95,6 +95,22 @@ export const VISTE: Vista[] = [
     righe: async (f) => (await datiTrattenute(new Date().getFullYear())).filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.gruppo === f.cerca.toUpperCase() || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
       .map((r) => ({ station: r.station, gruppo: r.gruppo, nome: r.nome, multe_eur: r.T_MULTE, danni_disciplinari_eur: r.T_DANNI_DISCIPLINARI, cessioni_pignoramenti_eur: r.T_TERZI, sindacali_eur: r.T_SINDACALI, altre_eur: r.T_ANTICIPI_ALTRE, totale_eur: r.totale, voci: r.voci.join("; ") })),
     somma: ["multe_eur", "danni_disciplinari_eur", "cessioni_pignoramenti_eur", "sindacali_eur", "altre_eur", "totale_eur"], per: "station",
+  },
+  {
+    id: "buste_da_guardare", titolo: "Buste da guardare: festività senza lavoro, netto a zero, cessati, trasferte", pagina: "/personale-buste",
+    descr: "Segnali dalle buste in archivio (non errori certi): festività non goduta pagata a chi non ha lavorato nel mese, netto zero o negativo, busta emessa oltre un mese dopo la cessazione, più giorni di trasferta dei giorni lavorati. Filtri: station, cerca (nome).",
+    righe: async (f) => { const a = await datiAnomalie(new Date().getFullYear());
+      return ([["festività senza giorni lavorati", a.festivita], ["netto zero o negativo", a.netto], ["busta dopo la cessazione", a.cessati], ["trasferte più dei giorni lavorati", a.trasferte]] as const)
+        .flatMap(([t, xs]) => xs.filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
+          .map((r) => ({ controllo: t, mese_busta: r.mese, gruppo: r.gruppo, station: r.station, nome: r.nome, competenze_eur: r.competenze, netto_eur: r.netto, importo_voce_eur: r.importo, cessato_il: r.cessatoIl, giorni_trasferta: r.giorniA, giorni_lavorati: r.giorniB, nota: r.nota }))); },
+    somma: ["importo_voce_eur"], per: "controllo",
+  },
+  {
+    id: "carenza_malattia", titolo: "Carenza di malattia pagata per persona ed eventi dell'anno", pagina: "/personale-buste",
+    descr: "Per ogni SIC: eventi di malattia dell'anno (dai calendari), giorni e importo di carenza pagata piena e ridotta. da_verificare = almeno 4 eventi e carenza sempre piena. Filtri: station, cerca (nome).",
+    righe: async (f) => (await datiCarenza(new Date().getFullYear())).filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
+      .map((r) => ({ station: r.station, nome: r.nome, eventi: r.eventi, giorni_carenza_piena: r.giorniPieni, carenza_piena_eur: r.pagatoPieno, giorni_carenza_ridotta: r.giorniRidotti, carenza_ridotta_eur: r.pagatoRidotto, da_verificare: r.segnale ? "sì" : "" })),
+    somma: ["carenza_piena_eur", "carenza_ridotta_eur"], per: "station",
   },
   {
     id: "persone_per_mese", titolo: "Persone in busta ogni mese, per station (SIC e STD)", pagina: "/personale-buste",
