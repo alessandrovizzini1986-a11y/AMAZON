@@ -1,0 +1,62 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { oggiRoma } from "@/lib/compliance/dati";
+import { statoCaricamento, type Livello, type Spiegazione } from "@/domain/semafori";
+
+export type Caricamento = { id: string; gruppo: string; file: string; ogni: string; finoA: string | null; stato: Livello; chi: "tu" | "sessione" | "da solo"; href: string | null; dove: string; guida: Spiegazione };
+const mm = (a: number, m: number) => `${a}-${String(m).padStart(2, "0")}`;
+const g = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
+
+/**
+ * I file che entrano nel sito ogni mese o ogni settimana, con l'ultimo periodo coperto e dove si caricano.
+ * Nessun dato nuovo: si legge l'ultimo periodo dalle tabelle che ogni caricamento riempie già.
+ */
+export async function caricamenti(): Promise<Caricamento[]> {
+  const oggi = oggiRoma();
+  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele] = await Promise.all([
+    prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "SIC" }, _max: { meseBusta: true } })), prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "STD" }, _max: { meseBusta: true } })),
+    prova(() => db.organicoScheda.aggregate({ _max: { versione: true } })), prova(() => db.organicoPersona.aggregate({ _max: { versione: true } })), prova(() => db.stdContratto.aggregate({ _max: { versione: true } })),
+    prova(() => db.payrollRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.payrollGlsRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.aditRiga.aggregate({ _max: { meseFattura: true } })),
+    prova(() => db.consuntivoRiga.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }], select: { anno: true, mese: true } })),
+    prova(() => db.amazonInvoice.aggregate({ _max: { periodoA: true } })), prova(() => db.forecastRoute.aggregate({ _max: { data: true } })), prova(() => db.forecastFile.aggregate({ _max: { caricatoIl: true } })),
+    prova(() => db.q8Transazione.aggregate({ _max: { giorno: true } })), prova(() => db.telepassRun.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }], select: { anno: true, mese: true } })),
+    prova(() => db.trackingPersonaMese.aggregate({ _max: { mese: true } })), prova(() => db.telepassAreaC.aggregate({ _max: { caricatoIl: true } })), prova(() => db.telematicaScarico.aggregate({ _max: { giorno: true } })),
+  ]);
+  const r: Caricamento[] = [];
+  const metti = (x: Omit<Caricamento, "stato"> & { tolleranza: number }) => { const { tolleranza, ...c } = x; r.push({ ...c, stato: statoCaricamento(c.finoA, oggi, tolleranza) }); };
+  const P = "Persone", S = "Soldi", M = "Mezzi";
+  metti({ id: "buste-sic", gruppo: P, file: "Buste paga SIC (PDF dei LUL, uno per station)", ogni: "mese", finoA: busteSic?._max.meseBusta ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste/archivio?vista=persone", dove: "Li dai a Claude in sessione: li legge, li archivia e ti rende i PDF ripuliti",
+    guida: { cosa: "L'ultima busta dei dipendenti in archivio.", da: "l'Archivio buste", come: "Mese più recente tra i cedolini SIC.", perche: "Dalle buste vengono costi, ferie, controlli e le case per la telematica." } });
+  metti({ id: "buste-std", gruppo: P, file: "Buste paga STD (PDF dell'agenzia)", ogni: "mese", finoA: busteStd?._max.meseBusta ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste/archivio?vista=persone", dove: "Li dai a Claude in sessione",
+    guida: { cosa: "L'ultima busta dei somministrati in archivio.", da: "l'Archivio buste", come: "Mese più recente tra i cedolini STD.", perche: "Servono al costo per rotta degli STD e ai saldi di ferie e permessi." } });
+  metti({ id: "leogruppo", gruppo: P, file: "Anagrafica HR \"LeogruppoCompleto\"", ogni: "mese", finoA: scheda?._max.versione ?? null, tolleranza: 45, chi: "tu", href: "/personale-buste/anagrafica", dove: "Buste paga → Anagrafica HR completa",
+    guida: { cosa: "L'ultima versione dell'anagrafica completa del personale.", da: "il file HR che carichi tu", come: "Mese scritto nel nome del file.", perche: "È la scheda di ogni persona, visibile solo a te." } });
+  metti({ id: "organico", gruppo: P, file: "Organico HR (attivi e cessati)", ogni: "mese", finoA: organico?._max.versione ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste", dove: "Lo dai a Claude in sessione insieme alle buste",
+    guida: { cosa: "L'ultima versione dell'organico usata per contare le persone attive.", da: "il file HR dell'organico", come: "Mese del file.", perche: "Lo usano il Cruscotto e i controlli incrociati." } });
+  metti({ id: "std", gruppo: P, file: "Somministrati \"Query STD-SL\"", ogni: "mese", finoA: std?._max.versione ?? null, tolleranza: 45, chi: "tu", href: "/personale-buste", dove: "Buste paga → Somministrati STD",
+    guida: { cosa: "L'ultimo elenco dei contratti dei somministrati.", da: "il file dell'agenzia", come: "Data scritta nel nome del file.", perche: "Dice quanti STD ci sono, i contratti in scadenza e il costo orario." } });
+  metti({ id: "tracking", gruppo: P, file: "Tracking presenze", ogni: "mese", finoA: track?._max.mese ?? null, tolleranza: 45, chi: "da solo", href: "/presenze/fine-mese", dove: "Si salva da solo quando esegui Presenze → Fine mese",
+    guida: { cosa: "L'ultimo mese di lavoro con le ore del tracking salvate.", da: "Presenze → Fine mese", come: "Mese più recente salvato.", perche: "Aggiorna i saldi di ferie e permessi prima che arrivi la busta." } });
+  metti({ id: "payroll", gruppo: S, file: "Report \"Costi del personale PS\" (payroll Amazon)", ogni: "mese", finoA: payroll?._max.mesePaga ?? null, tolleranza: 60, chi: "tu", href: "/costi/consuntivo", dove: "Costi del personale → Consuntivo",
+    guida: { cosa: "L'ultimo mese di payroll Amazon caricato.", da: "il report payroll", come: "Mese di paga più recente.", perche: "È il costo vero del personale: alimenta consuntivo, costo della malattia e costo per rotta." } });
+  metti({ id: "payroll-gls", gruppo: S, file: "Report payroll, parte GLS", ogni: "mese", finoA: payrollGls?._max.mesePaga ?? null, tolleranza: 60, chi: "tu", href: "/costi/gls", dove: "È nello stesso file del payroll Amazon",
+    guida: { cosa: "L'ultimo mese di payroll GLS caricato.", da: "lo stesso report payroll", come: "Mese di paga più recente.", perche: "Serve alla pagina Costi GLS." } });
+  metti({ id: "adit", gruppo: S, file: "ADIT (fattura dell'agenzia)", ogni: "mese", finoA: adit?._max.meseFattura ?? null, tolleranza: 60, chi: "tu", href: "/costi/parametri", dove: "Costi del personale → Parametri",
+    guida: { cosa: "L'ultima fattura dell'agenzia caricata.", da: "il file ADIT", come: "Mese di fattura più recente.", perche: "Dà le tariffe con cui si stima il costo degli STD." } });
+  metti({ id: "consuntivo", gruppo: S, file: "Consuntivo contabile (\"FO PER VALERIO\")", ogni: "mese", finoA: cons ? mm(cons.anno, cons.mese) : null, tolleranza: 75, chi: "tu", href: "/fatture-amazon/rimborsi/consuntivo", dove: "Fatture Amazon → Rimborsi → Carica consuntivo contabile",
+    guida: { cosa: "L'ultimo mese di contabilità caricato.", da: "il file della contabilità", come: "Mese più recente tra le righe salvate.", perche: "Il Cruscotto usa questi costi per personale e furgoni per rotta; dove manca usa una stima." } });
+  metti({ id: "fatture", gruppo: S, file: "Fatture Amazon (PDF)", ogni: "settimana", finoA: g(fatt?._max.periodoA), tolleranza: 21, chi: "tu", href: "/fatture-amazon/importa", dove: "Amazon → Fatture → Importa",
+    guida: { cosa: "L'ultimo giorno coperto da una fattura Amazon.", da: "i PDF delle fatture", come: "Fine periodo più recente.", perche: "Da qui vengono fatturato, rotte pagate e rimborso carburante." } });
+  metti({ id: "forecast", gruppo: S, file: "Forecast Amazon", ogni: "settimana", finoA: g(fcFile?._max.caricatoIl), tolleranza: 10, chi: "tu", href: "/fatture-amazon/forecast", dove: `Amazon → Forecast${fc?._max.data ? ` (previsioni fino al ${g(fc._max.data)!.split("-").reverse().join("/")})` : ""}`,
+    guida: { cosa: "Il giorno dell'ultimo file di forecast caricato.", da: "il file di forecast di Amazon", come: "Data dell'ultimo caricamento.", perche: "Dice le rotte previste e la rotta massima delle prossime settimane." } });
+  metti({ id: "q8", gruppo: M, file: "Carburante Q8 (export)", ogni: "mese", finoA: q8?._max.giorno ?? null, tolleranza: 40, chi: "tu", href: "/carburante-telepass/q8", dove: "Spese mezzi → Carburante Q8",
+    guida: { cosa: "L'ultimo giorno con un rifornimento Q8 caricato.", da: "l'export del portale Q8", come: "Giorno più recente tra le transazioni.", perche: "È la spesa di carburante che si confronta con il rimborso di Amazon." } });
+  metti({ id: "telepass", gruppo: M, file: "Telepass (file del mese)", ogni: "mese", finoA: tp ? mm(tp.anno, tp.mese) : null, tolleranza: 60, chi: "tu", href: "/carburante-telepass/telepass", dove: "Spese mezzi → Telepass",
+    guida: { cosa: "L'ultimo mese di Telepass elaborato.", da: "il file Telepass", come: "Mese più recente elaborato.", perche: "Pedaggi e parcheggi per station." } });
+  metti({ id: "areac", gruppo: M, file: "Area C (scarico del portale Telepass)", ogni: "quando serve", finoA: g(areaC?._max.caricatoIl), tolleranza: 90, chi: "tu", href: "/carburante-telepass/area-c", dove: "Spese mezzi → Area C",
+    guida: { cosa: "Il giorno dell'ultimo scarico Area C caricato.", da: "il portale Telepass", come: "Data dell'ultimo caricamento.", perche: "Serve al controllo delle targhe con l'Area C attiva." } });
+  metti({ id: "telematica", gruppo: M, file: "Telematica dei furgoni", ogni: "giorno", finoA: tele?._max.giorno ?? null, tolleranza: 3, chi: "da solo", href: "/telematica", dove: "Si scarica da sola ogni notte",
+    guida: { cosa: "L'ultimo giorno scaricato dalla telematica.", da: "i portali Targa e FlottaWeb", come: "Giorno più recente scaricato.", perche: "Se si ferma, mancano giornate, km e notti a casa." } });
+  return r;
+}
