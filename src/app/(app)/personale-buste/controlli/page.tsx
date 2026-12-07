@@ -112,7 +112,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <Tessera l="Stima da recuperare" v={`${num(seg.reduce((s, x) => s + x.mancante, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato per ore che non andavano pagate.", da, come, perche: "È una stima per dare un ordine di grandezza: il conto preciso lo fa l'ufficio paghe." }} />
         </div>
         <Sezione titolo="Da verificare: assenze pagate" g={{ cosa: "Una riga per persona e tipo di assenza con un segnale. Le due ultime colonne dicono in quali buste c'è l'assenza in calendario e in quali la trattenuta.", da, come, perche: "Sono i casi da girare all'ufficio paghe: assenze senza diritto alla paga che non risultano tolte." }}
-          nota="Attenzione ai bordi dell'anno: un'assenza nell'ultima busta può essere trattenuta in quella dopo, non ancora in archivio. La sospensione cautelare in busta è solo figurativa: chiedi all'ufficio paghe se è corretto pagarla.">
+          nota="Attenzione ai bordi dell'anno: un'assenza nell'ultima busta può essere trattenuta in quella dopo, non ancora in archivio. La sospensione cautelare non è contata: si paga fino alla decisione disciplinare.">
           {tab(seg, "Nessun caso: tutte le assenze senza paga risultano trattenute.")}
         </Sezione>
         <Sezione titolo={`Tutte le assenze senza paga, ${anno}`} g={{ cosa: "Tutte le persone con assenze senza paga, anche quelle trattenute correttamente.", da, come, perche: "Per controllare un caso che non ha il segnale e vedere quanto vale un'ora trattenuta." }}>

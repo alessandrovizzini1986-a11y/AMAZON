@@ -73,6 +73,7 @@ describe("assenze non retribuite", () => {
   it("riconosce codici e voci", () => {
     expect(famigliaDaCodice("SPS")).toBe("SOSPENSIONE"); expect(famigliaDaCodice("FE")).toBeNull();
     expect(famigliaDaVoce("Permessi non retr.")).toBe("PERMESSO"); expect(famigliaDaVoce("Assenza per malattia")).toBeNull();
+    expect(famigliaDaCodice("SOC")).toBeNull(); expect(famigliaDaVoce("Sospensione cautelare *")).toBeNull(); expect(famigliaDaVoce("Sospensione disciplin.")).toBe("SOSPENSIONE");
   });
   it("confronta sull'anno: la trattenuta del mese dopo conta, chi non l'ha mai avuta è segnalato", () => {
     const r = controlloAssenze([

@@ -111,7 +111,8 @@ export function controlloCarenza(voci: VoceCarenza[], eventi: { codice: string; 
 // ── 2c. Assenze non retribuite: trattenute davvero? ───────────────────────────────────────────────────────────────────
 /** Famiglie di assenza senza paga: codici del calendario del LUL (SIC) e descrizione della voce che la toglie dalla busta. */
 export const ASSENZE_NON_RETRIBUITE = {
-  SOSPENSIONE: { nome: "Sospensione", codici: ["SPS", "SD", "SOC"], voce: /sospens/i },
+  // la sospensione cautelare (codice SOC, voce "Sospensione cautelare") si paga fino alla decisione disciplinare: non è qui (titolare, dic 2026)
+  SOSPENSIONE: { nome: "Sospensione", codici: ["SPS", "SD"], voce: /sospens(?!.*cautelar)/i },
   PERMESSO: { nome: "Permesso non retribuito", codici: ["PN"], voce: /permess.*non retr/i },
   INGIUSTIFICATA: { nome: "Assenza ingiustificata", codici: ["AI", "AIG"], voce: /ingiustif/i },
   ASPETTATIVA: { nome: "Aspettativa non retribuita", codici: ["AN"], voce: /aspettativa/i },
