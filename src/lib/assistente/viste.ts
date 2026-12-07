@@ -1,3 +1,8 @@
+import { totaliPerVoce } from "@/domain/personale/cedolino";
+import { righeRecapBuste } from "@/lib/personale/archivioBuste";
+import { eta } from "@/domain/personale/schedaHr";
+import { gruppoDi } from "@/domain/consuntivo/completo";
+import { datiCruscotto } from "@/lib/cruscotto";
 import "server-only";
 import type { SessionUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -42,6 +47,85 @@ const ultimiMesiDa = (date: Date[]) => distinti(date.map((x) => x.toISOString().
 const ST = (f: Filtri) => f.station ?? undefined;
 
 export const VISTE: Vista[] = [
+  // ── solo il titolare (super admin): archivio completo delle buste, anagrafica HR, contabilità, cruscotto
+  {
+    id: "cedolini", titolo: "Archivio buste: un cedolino per persona e mese (competenze, trattenute, netto)", pagina: "/personale-buste",
+    descr: "Tutti i cedolini SIC e STD in archivio (mese = mese della busta): station, gruppo, nome, codice, qualifica, livello, date di assunzione e cessazione, ore e giorni lavorati, totale competenze, trattenute, netto. Filtri: station, mese, cerca (nome o codice). Per le righe di un cedolino usa cedolino_voci.",
+    mesi: async () => distinti((await db.bustaCedolino.findMany({ distinct: ["meseBusta"], select: { meseBusta: true } })).map((r) => r.meseBusta)),
+    righe: async (f) => (await db.bustaCedolino.findMany({
+      where: { meseBusta: f.mese!, station: ST(f), ...(f.cerca ? { OR: [{ nome: like(f.cerca) }, { codice: like(f.cerca) }] } : {}) },
+      select: { station: true, gruppo: true, nome: true, codice: true, qualifica: true, livello: true, dataAssunzione: true, dataCessazione: true, oreLav: true, ggLav: true, totCompetenze: true, totTrattenute: true, netto: true, daControllare: true },
+      orderBy: [{ station: "asc" }, { nome: "asc" }],
+    })).map((r) => ({ station: r.station, gruppo: r.gruppo, nome: r.nome, codice: r.codice, qualifica: r.qualifica, livello: r.livello, assunto_il: r.dataAssunzione, cessato_il: r.dataCessazione, ore_lavorate: r.oreLav, gg_lavorati: r.ggLav, competenze_eur: r.totCompetenze, trattenute_eur: r.totTrattenute, netto_eur: r.netto, da_controllare: r.daControllare ? "sì" : "" })),
+    somma: ["competenze_eur", "trattenute_eur", "netto_eur"], per: "station",
+  },
+  {
+    id: "cedolino_voci", titolo: "Archivio buste: le voci dei cedolini, riga per riga", pagina: "/personale-buste",
+    descr: "Con cerca (nome o codice della persona): tutte le righe dei suoi cedolini del mese (sezione, codice voce, descrizione, ore o giorni, importo unitario, competenza, trattenuta, nota con i periodi di malattia) più ratei e calendario in una riga di riepilogo. Senza cerca: il totale di ogni voce su tutti i cedolini del mese (persone, quantità, competenze, trattenute). Filtri: station, mese, cerca.",
+    mesi: async () => distinti((await db.bustaCedolino.findMany({ distinct: ["meseBusta"], select: { meseBusta: true } })).map((r) => r.meseBusta)),
+    righe: async (f) => {
+      type V = { sezione: string; codice: string; descrizione: string; quantita?: number; unitario?: number; competenza?: number; trattenuta?: number; nota?: string; esclusa?: string };
+      const ced = await db.bustaCedolino.findMany({ where: { meseBusta: f.mese!, station: ST(f), ...(f.cerca ? { OR: [{ nome: like(f.cerca) }, { codice: like(f.cerca) }] } : {}) }, select: { id: true, nome: true, station: true, gruppo: true, voci: true, ratei: true, calendario: true }, take: f.cerca ? 12 : 2000 });
+      if (f.cerca) return ced.flatMap((c) => [
+        ...(c.voci as unknown as V[]).map((v) => ({ persona: c.nome, station: c.station, sezione: v.sezione, voce: v.codice, descrizione: v.descrizione, ore_o_giorni: v.quantita ?? null, importo_unitario: v.unitario ?? null, competenza_eur: v.esclusa ? null : v.competenza ?? null, trattenuta_eur: v.esclusa ? null : v.trattenuta ?? null, nota: [v.nota, v.esclusa ? `fuori dai totali (${v.esclusa})` : ""].filter(Boolean).join(" ") })),
+        { persona: c.nome, station: c.station, sezione: "RATEI E CALENDARIO", voce: "", descrizione: `ratei ${JSON.stringify(c.ratei)}`, ore_o_giorni: null, importo_unitario: null, competenza_eur: null, trattenuta_eur: null, nota: `giustificativi del mese di lavoro: ${JSON.stringify(((c.calendario as { riepilogo?: unknown } | null)?.riepilogo) ?? [])}` },
+      ]);
+      return totaliPerVoce(ced.map((c) => ({ id: c.id, voci: c.voci as unknown as V[] }))).map((v) => ({ sezione: v.sezione, voce: v.codice, descrizione: v.descrizione, persone: v.persone, ore_o_giorni: v.quantita, competenza_eur: v.competenze, trattenuta_eur: v.trattenute }));
+    },
+    somma: ["competenza_eur", "trattenuta_eur"], per: "sezione",
+  },
+  {
+    id: "persone_per_mese", titolo: "Persone in busta ogni mese, per station (SIC e STD)", pagina: "/personale-buste",
+    descr: "Recap dalle buste in archivio, tutti i mesi insieme: per mese, gruppo e station le persone con una busta, gli entrati e gli usciti nel mese e il totale di competenze e netto. Filtri: station, cerca (SIC o STD).",
+    righe: async (f) => (await righeRecapBuste()).filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.gruppo === f.cerca.toUpperCase()))
+      .sort((a, b) => a.mese.localeCompare(b.mese) || a.gruppo.localeCompare(b.gruppo) || a.station.localeCompare(b.station))
+      .map((r) => ({ mese: r.mese, gruppo: r.gruppo, station: r.station, persone: r.teste, entrati: r.entrati, usciti: r.usciti, competenze_eur: Math.round(r.competenze), netto_eur: Math.round(r.netto) })),
+    somma: ["persone", "entrati", "usciti", "competenze_eur"], per: "mese",
+  },
+  {
+    id: "anagrafica_hr", titolo: "Anagrafica HR completa dei dipendenti (file Leogruppo)", pagina: "/personale-buste",
+    descr: "Scheda completa di ogni dipendente dall'ultimo file HR (mese = versione): mansione, livello, contratto, part-time, assunzione, anzianità, cessazione, età, sesso, email e cellulare personali, sede, collocamento obbligatorio. Con cerca (cognome, nome o matricola) dà tutti i campi del file. Filtri: station, mese, cerca. Dati riservati al titolare.",
+    mesi: async () => distinti((await db.organicoScheda.findMany({ distinct: ["versione"], select: { versione: true } })).map((r) => r.versione)),
+    righe: async (f) => (await db.organicoScheda.findMany({ where: { versione: f.mese!, station: ST(f), ...(f.cerca ? { OR: [{ cognome: like(f.cerca) }, { nome: like(f.cerca) }, { matricola: like(f.cerca) }] } : {}) }, orderBy: [{ station: "asc" }, { cognome: "asc" }] }))
+      .map((r) => {
+        const x = r.dati as Record<string, string | number>; const g = (k: string) => (x[k] === undefined ? null : x[k]);
+        const base = { station: r.station, persona: `${r.cognome} ${r.nome}`, matricola: r.matricola, mansione: g("Mansione: descrizione"), livello: g("Livello"), contratto: g("Tipo Contratto"), part_time: g("Tipo Part Time"), part_time_pct: g("% Part Time"), assunto_il: g("Data Assunzione"), cessato_il: g("Data Cessazione"), nato_il: g("Nascita: Data"), eta: eta(String(g("Nascita: Data") ?? ""), new Date().toISOString().slice(0, 10)), sesso: g("Nascita: Sesso"), email: g("Email Personale"), cellulare: g("Nr. Cellulare"), disabile_pct: g("Disabile: %") };
+        return f.cerca ? { ...base, tutti_i_campi: JSON.stringify(x) } : base;
+      }),
+    per: "station",
+  },
+  {
+    id: "consuntivo_contabile", titolo: "Consuntivo contabile: costi e ricavi per mese, station e gruppo di costo", pagina: "/cruscotto",
+    descr: "Dal file della contabilità (FO per Valerio / Outsourcing SOLITO): per mese (AAAA-MM), cliente (Amazon o GLS), station e gruppo (RICAVI, PERSONALE_SIC, PERSONALE_STD, PERSONALE_ALTRO, STAFF, FURGONI, DANNI, CARBURANTE, PEDAGGI, PARCHEGGI, ALTRO) l'importo: costo = accantonato + effettivo, ricavi = fatturato. Con cerca (nome di un fornitore o di una tipologia, es. ALD, AUTOMEZZI) dà il dettaglio per fornitore. Filtri: station, mese, cerca.",
+    mesi: async () => distinti((await db.consuntivoRiga.findMany({ distinct: ["anno", "mese"], select: { anno: true, mese: true } })).map((r) => meseDi(r.anno, r.mese))),
+    righe: async (f) => {
+      const [a, m] = f.mese!.split("-").map(Number);
+      const rr = await db.consuntivoRiga.findMany({ where: { anno: a, mese: m, ds: ST(f), ...(f.cerca ? { OR: [{ fornitore: like(f.cerca) }, { tipologia: like(f.cerca) }] } : {}) } });
+      const som = new Map<string, { cliente: string; station: string; gruppo: string; voce: string; importo: number }>();
+      for (const r of rr) {
+        const g = gruppoDi(r.categoria, r.tipologia, r.fornitore), voce = f.cerca ? `${r.tipologia} · ${r.fornitore}` : "";
+        const k = `${r.cdc}|${r.ds}|${g}|${voce}`, x = som.get(k) ?? { cliente: r.cdc === "5565" ? "GLS" : "Amazon", station: r.ds || "non ripartito", gruppo: g, voce, importo: 0 };
+        x.importo += g === "RICAVI" ? Number(r.fatturato) : Number(r.accantonato) + Number(r.effettivo); som.set(k, x);
+      }
+      return [...som.values()].map((x) => ({ cliente: x.cliente, station: x.station, gruppo: x.gruppo, ...(f.cerca ? { tipologia_e_fornitore: x.voce } : {}), importo_eur: Math.round(x.importo * 100) / 100 })).sort((p, q) => p.cliente.localeCompare(q.cliente) || p.station.localeCompare(q.station) || p.gruppo.localeCompare(q.gruppo));
+    },
+    somma: ["importo_eur"], per: "gruppo",
+  },
+  {
+    id: "cruscotto", titolo: "Cruscotto del titolare: capacità, fatturato, rotte e costi per rotta per station", pagina: "/cruscotto",
+    descr: "Gli stessi numeri della pagina Cruscotto, una riga per station più il Totale: furgoni, rotta massima delle prossime settimane, persone SIC e STD, fatturato dell'ultimo mese completo e del mese in corso, rotte dell'anno, rotte del mese contro il forecast, costo per rotta di carburante (lordo = pagato a Q8; netto = meno il rimborso Amazon), furgoni e personale (SIC, STD, totale). Nessun filtro.",
+    righe: async () => {
+      const c = await datiCruscotto();
+      return [...c.righe, c.totale].map((r) => ({
+        station: r.ds, furgoni: r.flotta.totale, rotta_massima: r.rottaMax?.valore ?? null, furgoni_liberi: r.furgoniLiberi, persone_sic: r.sic, persone_std: r.std,
+        [`fatturato_${c.mesePrec ?? "mese_completo"}_eur`]: r.fattPrec, [`fatturato_${c.meseCorr ?? "mese_in_corso"}_fino_al_${c.taglioCorrMax ?? ""}_eur`]: r.fattCorr,
+        rotte_anno: r.rotteYtd, rotte_mese_in_corso: r.rotteCorr, rotte_forecast: r.rotteForecast,
+        carburante_lordo_per_rotta: r.carbLordo, carburante_netto_per_rotta: r.carbNetto, pagato_q8_eur: r.q8Ytd, rimborso_amazon_eur: r.rimborsoYtd,
+        furgoni_per_rotta: r.mezziRotta, personale_sic_per_rotta: r.persSicRotta, personale_std_per_rotta: r.persStdRotta, personale_totale_per_rotta: r.persTotRotta,
+        nota: `personale sui mesi ${c.mesiPersonale.join(", ")}; furgoni sui mesi ${c.mesiMezzi.join(", ")}`,
+      }));
+    },
+  },
   // ── personale (Buste paga, Assenze): solo chi apre quelle pagine
   {
     id: "ferie_rol", titolo: "Ferie, ROL ed ex festività residui per persona", pagina: "/personale-buste",
