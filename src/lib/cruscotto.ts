@@ -41,9 +41,9 @@ export async function datiCruscotto(oggi = new Date().toLocaleDateString("sv-SE"
     // canoni di noleggio: come nel Conto economico, pro-rata ai giorni passati in ogni station
     db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }).catch(() => []),
     // contabilità Amazon dell'anno, per mese, DS e tipologia
-    db.consuntivoRiga.groupBy({ by: ["mese", "ds", "categoria", "tipologia"], where: { anno, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []),
+    db.consuntivoRiga.groupBy({ by: ["mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []),
   ]);
-  const consuntivo = cons.map((c) => ({ mese: `${anno}-${String(c.mese).padStart(2, "0")}`, ds: c.ds, gruppo: gruppoDi(c.categoria, c.tipologia), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
+  const consuntivo = cons.map((c) => ({ mese: `${anno}-${String(c.mese).padStart(2, "0")}`, ds: c.ds, gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
   const gg0 = (d: Date | null) => (d ? iso(d) : null);
   const periodi: PeriodoMezzo[] = conCanone.flatMap((v) => {
     const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO" };
