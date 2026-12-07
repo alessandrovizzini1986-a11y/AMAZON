@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
@@ -81,7 +82,7 @@ export function StoricoClient() {
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ {fatto}</p>}
       {voci.length > 0 && (
         <section className="card p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">Anteprima</h2>
+          <h2 className="mb-2 text-[19px] font-semibold">Anteprima<Guida cosa={"Per ogni mese trovato nei file il totale del file, quello già sul sito e la differenza."} da={"i file Q8 e Telepass già elaborati che hai appena trascinato"} come={"Totale file = somma dei totali per station. Differenza = totale file − totale sul sito; in giallo se supera 1 €."} perche={"Per decidere quali mesi salvare: quello che salvi diventa il dato che vale nel resto del sito."} /></h2>
           <p className="mb-3 text-sm text-ink-muted">Per ogni mese: il totale del file e quello già sul sito. Se il mese c&apos;è già è deselezionato: selezionalo solo se vuoi che valga il file (l&apos;elaborazione nuova si aggiunge e diventa quella che vale).</p>
           <div className="overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Salva</th><th>Tipo</th><th>Mese</th><th>File</th><th className="text-right">Totale file €</th><th className="text-right">Sul sito €</th><th className="text-right">Differenza</th><th>Per station (file)</th></tr></thead>

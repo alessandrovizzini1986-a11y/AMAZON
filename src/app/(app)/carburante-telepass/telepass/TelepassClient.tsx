@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { Aggiornato } from "@/components/Aggiornato";
 import { avvisa } from "@/lib/avvisi";
 import { useState } from "react";
@@ -123,7 +124,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
       {e && (
         <>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Kpi l="Mese" v={`${MESI[e.mese]} ${e.anno}`} />
+            <Kpi l="Mese" v={`${MESI[e.mese]} ${e.anno}`} guida={{ cosa: "Il mese a cui si riferiscono le transazioni del file caricato.", da: "il file Telepass del mese", perche: "Per controllare di aver caricato il file del mese giusto prima di salvare." }} />
             <Kpi k="telepass.transazioni" l="Transazioni" v={e.righe.length.toLocaleString("it-IT")} />
             <Kpi k="telepass.totale" l="Totale Importo €" v={eur(e.totale)} />
             <Kpi k="telepass.nonMappati" l="Dispositivi non mappati" v={String(e.nonMappati.length)} rosso={e.nonMappati.length > 0} />
@@ -132,7 +133,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
 
           {(e.nonMappati.length > 0 || e.ricondotti.length > 0 || e.fuoriMese > 0) && (
             <section className="card border-warn p-4 md:p-5">
-              <h2 className="mb-1 text-[19px] font-semibold">Anomalie da guardare prima di generare</h2>
+              <h2 className="mb-1 text-[19px] font-semibold">Anomalie da guardare prima di generare<Guida cosa={"I dispositivi del file che il sito non sa attribuire bene a una station, con il numero di transazioni."} da={"il file Telepass del mese, confrontato con la mappa dei dispositivi in Anagrafiche"} perche={"Finché restano, quei pedaggi sono fuori dalla station giusta: si aggiorna la mappa e si rielabora."} /></h2>
               <p className="mb-3 text-sm text-ink-muted">Le anomalie non si correggono nel file: si aggiorna la mappa in <Link className="font-semibold text-brand" href="/carburante-telepass/anagrafiche">Anagrafiche</Link> e si rielabora.</p>
               <table className="table-base text-sm">
                 <thead><tr><th>Tipo</th><th>Dispositivo</th><th>Transazioni</th><th>Nota</th></tr></thead>
@@ -143,7 +144,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
 
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Somma di Importo per station e settimana</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Somma di Importo per station e settimana<Guida cosa={"I pedaggi del mese sommati per station e per settimana."} da={"il file Telepass del mese; la station di ogni dispositivo viene dalla mappa in Anagrafiche"} come={"Somma degli importi delle transazioni. Le settimane sono quelle di Excel, che iniziano la domenica."} perche={"Sono gli stessi numeri dell'Excel che generi e quelli che il sito usa come costo dei pedaggi."} /></h2>
               <button type="button" className="btn-primary h-10" disabled={lavoro} onClick={genera}>Genera Excel</button> <Aiuto k="telepass.excel" />
               {canRun && <button type="button" className="btn-secondary h-10" disabled={salvata} onClick={salva}>{salvata ? "Salvata ✓" : "Salva elaborazione"}</button>}
             </div>
@@ -159,10 +160,10 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
   );
 }
 
-function Kpi({ l, v, rosso, giallo, k }: { l: string; v: string; rosso?: boolean; giallo?: boolean; k?: string }) {
+function Kpi({ l, v, rosso, giallo, k, guida }: { l: string; v: string; rosso?: boolean; giallo?: boolean; k?: string; guida?: { cosa: string; da: string; come?: string; perche?: string } }) {
   return (
     <div className={`card p-4 ${rosso ? "border-danger bg-danger-soft" : giallo ? "border-warn bg-warn-soft" : ""}`}>
-      <div className="text-xs font-medium text-ink-muted">{l}{k && <Spiega k={k} />}</div>
+      <div className="text-xs font-medium text-ink-muted">{l}{k && <Spiega k={k} />}{guida && <Guida {...guida} />}</div>
       <div className={`text-2xl font-bold ${rosso ? "text-danger" : giallo ? "text-warn" : ""}`}>{v}</div>
     </div>
   );
