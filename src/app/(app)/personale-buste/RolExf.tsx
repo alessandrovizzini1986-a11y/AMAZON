@@ -1,5 +1,6 @@
 import type { RolExfInScadenza } from "@/lib/personale/rolExf";
 import { RolExfAzioni } from "./RolExfAzioni";
+import { Guida } from "@/components/Guida";
 
 const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
@@ -20,7 +21,7 @@ export function RolExf({ d, gls }: { d: RolExfInScadenza; gls: boolean }) {
   return (
     <section id="rol-exf" className="card flex flex-col gap-3 p-4 md:p-5">
       <div>
-        <h2 className="text-[17px] font-semibold">ROL ed ex festività {d.anno} da far godere entro il {it(d.scadenza)}</h2>
+        <h2 className="text-[17px] font-semibold">ROL ed ex festività {d.anno} da far godere entro il {it(d.scadenza)}<Guida {...{ cosa: "Le ore di ROL e di ex festività dell'anno che le persone devono ancora godere, in tutto e per station.", da: "I saldi di ROL ed ex festività delle buste paga caricate ogni mese (LUL). Il valore in euro usa l'anagrafica dei costi.", come: "Fino alla busta di dicembre è il residuo previsto al 31/12; da gennaio è il saldo in busta meno il maturato del nuovo anno. Da programmare al mese = ore diviso i mesi che mancano alla scadenza. Valore = ore per quanto vale un'ora di ogni persona.", perche: "Quello che resta alla scadenza va pagato in busta: meglio farlo godere prima." }} /></h2>
         <p className="text-sm text-ink-muted">
           <b>{persone.length} persone</b> hanno ancora <b>{n1(S(persone, (p) => p.rol))} h di ROL</b> e <b>{n1(S(persone, (p) => p.exfest))} h di ex festività</b>
           {conValore && <> (valore {eur(S(persone, (p) => p.valore ?? 0))})</>}. Quello che resta al 31/03 si paga nella busta di aprile (paga del 27 aprile, LUL di marzo).
@@ -36,7 +37,7 @@ export function RolExf({ d, gls }: { d: RolExfInScadenza; gls: boolean }) {
         </table>
       </div>
       <details open={persone.length <= 40}>
-        <summary className="cursor-pointer text-sm font-semibold">Persona per persona, da chi ne ha di più ({persone.length})</summary>
+        <summary className="cursor-pointer text-sm font-semibold">Persona per persona, da chi ne ha di più ({persone.length})<Guida {...{ cosa: "Le persone una per una, da chi ha più ore da godere, con la busta da cui viene il dato.", da: "I saldi di ROL ed ex festività delle buste paga caricate ogni mese (LUL). Il valore in euro usa l'anagrafica dei costi.", come: "Totale = ROL più ex festività. Al mese = totale diviso i mesi che mancano alla scadenza.", perche: "Per programmare i permessi persona per persona." }} /></summary>
         <div className="mt-2 max-h-[520px] overflow-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-white"><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Qualifica</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th><th className={thn}>Totale (h)</th><th className={thn}>Al mese fino a marzo (h)</th>{conValore && <th className={thn}>Valore</th>}<th className={th}>Da</th></tr></thead>

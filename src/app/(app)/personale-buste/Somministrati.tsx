@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
+import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { fogliDiFile } from "@/lib/telepass/ztl";
 import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_STD, riepilogoStd, tariffeMedie, type ContrattoStd } from "@/domain/personale/std";
@@ -56,7 +57,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
   return (
     <section id="std" className="card flex flex-col gap-3 p-4 md:p-5" aria-labelledby="std-titolo">
       <div>
-        <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}</h2>
+        <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}<Guida {...{ cosa: "I somministrati dell'agenzia: quanti sono attivi, usciti o in scadenza per station e, sotto, i contratti uno per uno.", da: "Il file dell'agenzia \"Query STD-SL\" che carichi qui ogni mese.", come: "Scadono questo mese = contratti non chiusi con la fine nel mese in corso. Usciti = contratti finiti alla data del file. Il costo orario medio pesa ogni contratto per le sue ore settimanali.", perche: "Per decidere in tempo le proroghe e tenere d'occhio il costo orario." }} /></h2>
         <p className="text-sm text-ink-muted">
           {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: {tot.attivi} attivi, {tot.cessati} usciti, <b>{tot.scadono} scadono questo mese</b>.</> : "Carica il file mensile dell'agenzia (Query STD-SL)."}
           {medie?.costo ? <> Costo orario medio {eur(medie.costo)} €/h (quello dell&apos;ADIT), pesato sulle ore settimanali.</> : null}

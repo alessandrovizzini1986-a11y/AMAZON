@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Guida } from "@/components/Guida";
 import type { incrociOrganico } from "@/lib/personale/organico";
 
 type Dati = NonNullable<Awaited<ReturnType<typeof incrociOrganico>>>;
@@ -13,7 +14,7 @@ export function Incroci({ d }: { d: Dati }) {
   return (
     <section className="card flex flex-col gap-4 p-4 md:p-5" aria-labelledby="incroci">
       <div>
-        <h2 id="incroci" className="text-[17px] font-semibold">Organico e controlli incrociati</h2>
+        <h2 id="incroci" className="text-[17px] font-semibold">Organico e controlli incrociati<Guida {...{ cosa: "Quanti dipendenti SIC ci sono per station secondo HR e, sotto, le cose da sistemare che escono dal confronto con le altre sezioni del sito.", da: "L'organico HR (il file HR del mese), confrontato con Telefoni e SIM e con l'anagrafica dei Costi del personale.", come: "In forza = persone attive nel file HR. Usciti nel mese = persone cessate in quel mese.", perche: "Evita di ricontrollare a mano ogni mese telefoni, scadenze e anagrafica dei costi." }} /></h2>
         <p className="text-sm text-ink-muted">Dal file HR di {mese(d.versione)}: {d.attivi} dipendenti SIC in forza, {d.usciti.length} usciti nel mese. Il sito lo confronta con Telefoni e SIM e con l&apos;anagrafica dei Costi del personale.</p>
       </div>
       <div className="overflow-x-auto">
@@ -25,20 +26,20 @@ export function Incroci({ d }: { d: Dati }) {
       {niente && <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Nessuna cosa da fare dal confronto.</p>}
       {d.daRitirare.length > 0 && (
         <div>
-          <h3 className="mb-1 text-sm font-semibold">Usciti con telefono o SIM ancora a loro nome ({d.daRitirare.length})</h3>
+          <h3 className="mb-1 text-sm font-semibold">Usciti con telefono o SIM ancora a loro nome ({d.daRitirare.length})<Guida {...{ cosa: "Le persone uscite dall'azienda che risultano ancora con un telefono o una SIM.", da: "L'organico HR (il file HR del mese) e la sezione Telefoni e SIM.", perche: "Sono dispositivi da ritirare o da riassegnare." }} /></h3>
           <ul className="flex flex-col gap-1 text-sm">{d.daRitirare.map((x) => <li key={x.persona.cf}><b>{chi(x.persona)}</b> · {x.persona.station} · uscito il {data(x.persona.dataCessazione!)}{x.persona.causaCessazione ? ` (${x.persona.causaCessazione.toLowerCase()})` : ""}: {x.dispositivi.map((y) => y.cosa).join(", ")}</li>)}</ul>
           <p className="mt-1 text-xs text-ink-muted">Ritira il dispositivo e segna lo stato in <Link className="underline" href="/telefoni">Telefoni e SIM</Link>: sparisce da qui.</p>
         </div>
       )}
       {d.inScadenza.length > 0 && (
         <div>
-          <h3 className="mb-1 text-sm font-semibold">Contratti a termine che scadono entro 60 giorni ({d.inScadenza.length})</h3>
+          <h3 className="mb-1 text-sm font-semibold">Contratti a termine che scadono entro 60 giorni ({d.inScadenza.length})<Guida {...{ cosa: "I dipendenti a termine con il contratto che scade nei prossimi 60 giorni.", da: "L'organico HR (il file HR del mese): la data di scadenza del contratto.", perche: "Per decidere in tempo se rinnovare." }} /></h3>
           <ul className="flex flex-col gap-1 text-sm">{d.inScadenza.map((x) => <li key={x.persona.cf}><b>{chi(x.persona)}</b> · {x.persona.station} · scade il {data(x.persona.scadenzaTd!)} (tra {x.giorni} giorni)</li>)}</ul>
         </div>
       )}
       {(d.mancanoInCdl.length > 0 || d.cdlDaTogliere.length > 0 || d.stationDiversa.length > 0) && (
         <div>
-          <h3 className="mb-1 text-sm font-semibold">Anagrafica dei costi{d.versioneCdl ? ` (di ${mese(d.versioneCdl)})` : ""} da aggiornare</h3>
+          <h3 className="mb-1 text-sm font-semibold">Anagrafica dei costi{d.versioneCdl ? ` (di ${mese(d.versioneCdl)})` : ""} da aggiornare<Guida {...{ cosa: "Le differenze tra chi è in forza per HR e chi è nell'anagrafica dei costi: chi manca, chi c'è ancora ma è uscito, chi ha una station diversa.", da: "L'organico HR (il file HR del mese) e l'anagrafica dei costi caricata in Costi → Parametri e anagrafica.", perche: "La stima del costo dei SIC usa l'anagrafica dei costi: se non è aggiornata conta persone sbagliate." }} /></h3>
           <ul className="flex flex-col gap-1 text-sm">
             {d.mancanoInCdl.length > 0 && <li><b>{d.mancanoInCdl.length} in forza ma senza costo:</b> {d.mancanoInCdl.map((p) => `${chi(p)} (${p.station})`).join(", ")}</li>}
             {d.cdlDaTogliere.length > 0 && <li><b>{d.cdlDaTogliere.length} con costo ma non più in forza:</b> {d.cdlDaTogliere.map((p) => `${chi(p)} (${p.station})`).join(", ")}</li>}
