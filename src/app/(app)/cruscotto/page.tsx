@@ -13,6 +13,8 @@ const nomeMese = (m: string | null) => (m ? MESI[Number(m.slice(5, 7))] : "—")
 const num = (x: number | null, d = 0) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions));
 const eur = (x: number | null, d = 0) => (x === null ? "—" : `${num(x, d)} €`);
 const ggmm = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "—");
+/** "gennaio–settembre" per mesi di fila, altrimenti l'elenco. */
+const periodo = (mesi: string[]) => { const n = mesi.map((m) => Number(m.slice(5, 7))); const fila = n.every((x, i) => i === 0 || x === n[i - 1] + 1); return mesi.length > 2 && fila ? `${nomeMese(mesi[0])}–${nomeMese(mesi.at(-1)!)}` : mesi.map(nomeMese).join(", "); };
 const pct = (a: number | null, b: number | null) => (a === null || !b ? null : Math.round(((a - b) / b) * 1000) / 10);
 const segno = (x: number | null, d = 1) => (x === null ? "—" : `${x > 0 ? "+" : ""}${num(x, d)}`);
 
@@ -35,7 +37,7 @@ function Tessera({ titolo, valore, sotto, tono, href, children }: { titolo: stri
 const righeFlotta = (r: RigaCruscotto): [string, string][] => [["In servizio", num(r.flotta.attivi)], ["Sostitutivi", num(r.flotta.sostitutivi)], ["In officina", num(r.flotta.officina)]];
 const righeLordo = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbLordo, 2)]];
 const righeNetto = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rimborso di Amazon in fattura", eur(r.rimborsoYtd)], ["Resta a tuo carico", eur(Math.round((r.q8Ytd - r.rimborsoYtd) * 100) / 100)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbNetto, 2)]];
-const righeMezzi = (r: RigaCruscotto): [string, string][] => [["Canoni di noleggio dei furgoni", eur(r.mezzi)], ["Rotte fatturate negli stessi giorni", num(r.rotteMezzi)], ["Per rotta", eur(r.mezziRotta, 2)]];
+const righeMezzi = (r: RigaCruscotto): [string, string][] => [["Costo dei furgoni", eur(r.mezzi)], ["Rotte fatturate negli stessi giorni", num(r.rotteMezzi)], ["Per rotta", eur(r.mezziRotta, 2)]];
 const righePers = (r: RigaCruscotto): [string, string][] => [["Costo SIC", eur(r.persSic)], ["Costo STD", eur(r.persStd)], ["Totale", eur(r.persSic === null || r.persStd === null ? null : r.persSic + r.persStd)], ["Rotte fatturate negli stessi mesi", num(r.rottePers)], ["Per rotta", eur(r.persTotRotta, 2)]];
 
 export default async function CruscottoPage() {
@@ -46,11 +48,11 @@ export default async function CruscottoPage() {
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
   const dCorr = pct(t.fattCorr, t.fattPrecStessiGiorni), dFc = pct(t.rotteCorr, t.rotteForecast);
   const corrFino = c.taglioCorrMin === c.taglioCorrMax ? `fino al ${ggmm(c.taglioCorrMax)}` : `tra il ${ggmm(c.taglioCorrMin)} e il ${ggmm(c.taglioCorrMax)} secondo la station`;
-  const mesiPers = c.mesiPersonale.map(nomeMese).join(", ");
+  const mesiPers = periodo(c.mesiPersonale);
   const notaYtd = `Dal 1° gennaio ${c.anno} al ${ggmm(c.finoAl)}, ultimo giorno fatturato: Q8 e fatture negli stessi giorni.`;
-  const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). Si contano solo i mesi con le fatture complete e il costo di SIC e STD salvato in Costi.` : "";
-  const mesiMezzi = c.mesiMezzi.map(nomeMese).join(", ");
-  const notaMezzi = c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
+  const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). "Contabilità" = consuntivo caricato: per i SIC busta, accantonamenti, buoni pasto e ticket; per gli STD le fatture dell'agenzia. Dove manca vale il costo salvato in Costi. Solo mesi con le fatture complete.` : "";
+  const mesiMezzi = periodo(c.mesiMezzi);
+  const notaMezzi = c.mezziDaContabilita && c.mesiMezzi.length ? `Dalla contabilità (consuntivo): noleggi dei furgoni, lavaggi e altri servizi, danni e multe, divisi per le rotte fatturate negli stessi mesi. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi dopo si aggiungono caricando il consuntivo.` : c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
   const disponibili = (r: RigaCruscotto) => r.flotta.attivi + r.flotta.sostitutivi;
   const sett = c.settimaneForecast.length ? `settimane ${c.settimaneForecast.join(", ")}` : "";
 

@@ -88,6 +88,8 @@ Sotto ci sono l'andamento dell'anno e di quello prima (il 2025 usa i costi del c
 
 **Consuntivo contabile** ([/fatture-amazon/rimborsi/consuntivo](/fatture-amazon/rimborsi/consuntivo), pulsante "Carica consuntivo contabile"): trascini `consuntivo_costi_fatturato_AAAA.xlsx`; dal foglio SOLITO il sito somma il Costo Effettivo del CDC 5569 per mese, DS e voce (carburante, pedaggi, parcheggi = Affitti Amazon). In anteprima vedi file contro sito; salvando, per i mesi del file i costi della contabilità sostituiscono quelli stimati. Controlla l'anno (si prende dal nome del file).
 
+Lo stesso caricamento accetta anche il file **MM_AA_FO_PER_VALERIO** (foglio Outsourcing) e salva **tutte le voci**, per Amazon e per GLS: personale SIC (busta, accantonamenti, buoni pasto), personale STD (fatture dell'agenzia), furgoni (noleggi, lavaggi e servizi), danni e multe, carburante, pedaggi, parcheggi e gli altri costi, più i ricavi. Si tengono le somme per mese, DS, tipo di costo e fornitore; niente note e niente nomi di dipendenti. L'anteprima mostra i totali per mese e gruppo. Queste voci servono al **Cruscotto** per i costi per rotta. Controlla l'anno: "09_26" è il 2026; se nel nome non c'è, il sito lo chiede prima di salvare.
+
 ### Carburante e km ([/fatture-amazon/carburante](/fatture-amazon/carburante))
 
 Per ogni DS e mese, sempre negli stessi giorni (dal 1° all'ultimo giorno fatturato, scritto in cima alla pagina):
