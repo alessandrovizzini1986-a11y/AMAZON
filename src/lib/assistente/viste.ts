@@ -1,3 +1,4 @@
+import { datiForfait, datiRottaStd, datiTrattenute } from "@/lib/personale/controlliBuste";
 import { totaliPerVoce } from "@/domain/personale/cedolino";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { eta } from "@/domain/personale/schedaHr";
@@ -73,6 +74,27 @@ export const VISTE: Vista[] = [
       return totaliPerVoce(ced.map((c) => ({ id: c.id, voci: c.voci as unknown as V[] }))).map((v) => ({ sezione: v.sezione, voce: v.codice, descrizione: v.descrizione, persone: v.persone, ore_o_giorni: v.quantita, competenza_eur: v.competenze, trattenuta_eur: v.trattenute }));
     },
     somma: ["competenza_eur", "trattenuta_eur"], per: "sezione",
+  },
+  {
+    id: "controllo_forfait", titolo: "Controllo dello straordinario a forfait (dall'archivio buste)", pagina: "/personale-buste",
+    descr: "Per chi ha la voce di straordinario a forfait in busta: mese per mese forfait pagato, straordinari e supplementari pagati in più (non dovrebbero esserci) e maggiorazioni. Tutto l'anno in corso. Filtri: station, cerca (nome).",
+    righe: async (f) => (await datiForfait(new Date().getFullYear())).righe.filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
+      .map((r) => ({ busta: r.mese, station: r.station, nome: r.nome, forfait_eur: r.forfait, straordinari_pagati_eur: r.straordinari, ore_straordinario: r.oreStraordinari, supplementari_pagati_eur: r.supplementari, maggiorazioni_eur: r.maggiorazioni, da_contestare: r.straordinari + r.supplementari > 0 ? "sì" : "" })),
+    somma: ["forfait_eur", "straordinari_pagati_eur", "supplementari_pagati_eur", "maggiorazioni_eur"], per: "station",
+  },
+  {
+    id: "costo_rotta_std", titolo: "Costo per rotta dei somministrati STD, per persona", pagina: "/personale-buste",
+    descr: "Per ogni somministrato: mesi contati, lordo delle buste, costo dell'agenzia attribuito (dal consuntivo contabile, in proporzione alla busta), giorni lavorati e costo per rotta. Dal più caro. Filtri: station, cerca (nome).",
+    righe: async (f) => (await datiRottaStd(new Date().getFullYear())).righe.filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
+      .map((r) => ({ station: r.station, nome: r.nome, mesi: r.mesi, lordo_buste_eur: r.competenze, costo_attribuito_eur: r.costo, giorni_lavorati: r.giorni, costo_per_rotta_eur: r.costoRotta })),
+    somma: ["lordo_buste_eur", "costo_attribuito_eur", "giorni_lavorati"], per: "station",
+  },
+  {
+    id: "trattenute_persona", titolo: "Multe, danni e trattenute in busta per persona, tutto l'anno", pagina: "/personale-buste",
+    descr: "Per persona (SIC e STD) il totale dell'anno di multe stradali, danni e disciplinari, cessioni e pignoramenti, sindacali, anticipi e altre trattenute, con le voci. Filtri: station, cerca (nome, oppure SIC o STD).",
+    righe: async (f) => (await datiTrattenute(new Date().getFullYear())).filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.gruppo === f.cerca.toUpperCase() || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
+      .map((r) => ({ station: r.station, gruppo: r.gruppo, nome: r.nome, multe_eur: r.T_MULTE, danni_disciplinari_eur: r.T_DANNI_DISCIPLINARI, cessioni_pignoramenti_eur: r.T_TERZI, sindacali_eur: r.T_SINDACALI, altre_eur: r.T_ANTICIPI_ALTRE, totale_eur: r.totale, voci: r.voci.join("; ") })),
+    somma: ["multe_eur", "danni_disciplinari_eur", "cessioni_pignoramenti_eur", "sindacali_eur", "altre_eur", "totale_eur"], per: "station",
   },
   {
     id: "persone_per_mese", titolo: "Persone in busta ogni mese, per station (SIC e STD)", pagina: "/personale-buste",
