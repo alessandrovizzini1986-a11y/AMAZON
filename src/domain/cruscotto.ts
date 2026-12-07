@@ -17,10 +17,10 @@ export type ForecastGiorno = { ds: string; data: string; rotte: number };
 /** Rotta massima prevista per station e settimana (domenica). */
 export type PiccoSettimana = { ds: string; settimana: string; week: number; picco: number; parziale: boolean };
 /** Costo del personale di un mese intero per station. */
-export type CostoPersonale = { mese: string; pop: "SIC" | "STD"; ds: string; importo: number; fonte: "consuntivo" | "stima" };
+export type CostoPersonale = { mese: string; pop: "SIC" | "STD"; ds: string; importo: number; fonte: "contabilità" | "consuntivo" | "stima" };
 export type Flotta = { attivi: number; officina: number; sostitutivi: number };
 /** Canoni di noleggio dei furgoni di un mese intero per station. */
-export type CostoMezzi = { mese: string; ds: string; importo: number };
+export type CostoMezzi = { mese: string; ds: string; importo: number; /** dalla contabilità: il mese conta sempre, senza la soglia dei canoni */ certo?: boolean };
 /** Rotta massima di una settimana, station per station. */
 export type SettimanaRottaMax = { settimana: string; week: number; perDs: Record<string, { valore: number; parziale: boolean } | null>; totale: number; parziale: boolean };
 
@@ -132,10 +132,12 @@ export function cruscotto(x: Ingresso): Cruscotto {
   const mezziIn = x.mezzi ?? [];
   // furgoni: i canoni dei mesi passati sono incompleti quando i mezzi restituiti non hanno più il canone in anagrafica;
   // si contano solo i mesi con almeno l'85% del canone del mese più alto, e il mese in corso pro-rata ai giorni fatturati
-  const totMezzi = (m: string) => mezziIn.filter((z) => z.mese === m && dsList.includes(z.ds)).reduce((s, z) => s + z.importo, 0);
+  const totMezzi = (m: string) => mezziIn.filter((z) => z.mese === m && !z.certo && dsList.includes(z.ds)).reduce((s, z) => s + z.importo, 0);
   const maxMezzi = Math.max(0, ...[...new Set(mezziIn.map((z) => z.mese))].map(totMezzi));
-  const mesiMezzi = [...completiAnno, ...(meseCorr && delAnno(meseCorr) ? [meseCorr] : [])].filter((m) => maxMezzi > 0 && totMezzi(m) >= SOGLIA_CANONI * maxMezzi);
-  const quotaMese = (ds: string, m: string) => { const t = tagli[m]?.[ds]; return t ? Number(t.slice(8)) / Number(fineMese(m).slice(8)) : 0; };
+  const mesiCerti = new Set(mezziIn.filter((z) => z.certo).map((z) => z.mese));
+  const mesiMezzi = [...completiAnno, ...(meseCorr && delAnno(meseCorr) ? [meseCorr] : [])].filter((m) => (mesiCerti.has(m) && completiAnno.includes(m)) || (maxMezzi > 0 && totMezzi(m) >= SOGLIA_CANONI * maxMezzi));
+  // un costo non ripartito su una station (ds vuota) segue la station fatturata più avanti nel mese
+  const quotaMese = (ds: string, m: string) => { const t = ds in (tagli[m] ?? {}) ? tagli[m][ds] : Object.values(tagli[m] ?? {}).filter((y): y is string => !!y).sort().at(-1); return t ? Number(t.slice(8)) / Number(fineMese(m).slice(8)) : 0; };
   const S = x.picchi.map((p) => p.settimana).sort();
   const riga = (ds: string, sel: (d: string) => boolean): RigaCruscotto => {
     const f = x.fatture.filter((r) => sel(r.ds) && entro(r.ds, r.data));
@@ -176,7 +178,7 @@ export function cruscotto(x: Ingresso): Cruscotto {
     };
   };
   const righe = dsList.map((ds) => riga(ds, (d) => d === ds));
-  const totale = riga("Totale", (d) => dsList.includes(d));
+  const totale = riga("Totale", (d) => d === "" || dsList.includes(d));
   const tc = righe.map((r) => r.taglioCorr).filter((t): t is string => !!t).sort();
   const ultimi = dsList.flatMap((d) => mesi.filter(delAnno).map((m) => tagli[m][d])).filter((t): t is string => !!t).sort();
   return {

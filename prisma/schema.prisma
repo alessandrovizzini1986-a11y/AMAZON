@@ -956,6 +956,27 @@ model AnagraficaCDL {
   @@index([cf])
 }
 
+// Consuntivo contabile completo (file "Outsourcing SOLITO" / "FO PER VALERIO"): tutte le voci di costo e i ricavi
+// per mese, cliente (CDC 5569 Amazon, 5565 GLS) e DS. Somme per fornitore; niente nomi di dipendenti e niente note.
+model ConsuntivoRiga {
+  id          String   @id @default(cuid())
+  anno        Int
+  mese        Int
+  cdc         String // 5569 | 5565
+  ds          String // DER1… | GLS | "" (costo Amazon non ripartito su una DS)
+  categoria   String // Category code del file: COSTO LAVORO, MEZZI TRASPORTO, RICAVO…
+  tipologia   String // Tipologia Costo: CDL SIC, INTERNAL TEMPS, AUTOMEZZI…
+  rapporto    String // Rapp. Lavoro: SIC, TD Somm.ne, SL, P.IVA Fornitore, Fattura emessa…
+  fornitore   String // ragione sociale; vuoto per il costo del lavoro dei dipendenti e per i ricavi
+  accantonato Decimal  @db.Decimal(14, 2)
+  effettivo   Decimal  @db.Decimal(14, 2)
+  fatturato   Decimal  @db.Decimal(14, 2)
+  fonte       String
+  caricatoIl  DateTime @default(now())
+
+  @@index([anno, mese, cdc])
+}
+
 // Costi consuntivi per DS e mese da contabilità (es. consuntivo_costi_fatturato_2025): confronto rimborsi Amazon
 model CostoConsuntivo {
   id         String   @id @default(cuid())

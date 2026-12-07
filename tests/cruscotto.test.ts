@@ -70,6 +70,16 @@ describe("cruscotto", () => {
     expect(c.righe[0].mezziRotta).toBeNull();
     expect(c.rotteMax.map((w) => [w.week, w.perDs.PROVA1?.valore, w.perDs.PROVA2?.valore, w.totale])).toEqual([[49, 30, 20, 50], [50, 42, 5, 47]]);
   });
+  it("i costi della contabilità contano sempre nei mesi completi, anche se non ripartiti su una station", () => {
+    const m = cruscotto({ ...base, mezzi: [{ mese: "2030-10", ds: "PROVA1", importo: 3000, certo: true }, { mese: "2030-10", ds: "", importo: 600, certo: true }, { mese: "2030-11", ds: "PROVA1", importo: 9000, certo: true }],
+      personale: [{ mese: "2030-10", pop: "SIC", ds: "PROVA1", importo: 15000, fonte: "contabilità" }, { mese: "2030-10", pop: "SIC", ds: "", importo: 1700, fonte: "contabilità" }, { mese: "2030-10", pop: "STD", ds: "PROVA1", importo: 7500, fonte: "contabilità" }] });
+    expect(m.mesiMezzi).toEqual(["2030-10"]); // novembre non è completo
+    expect(m.righe[0].mezziRotta).toBe(20);
+    expect(m.totale.mezzi).toBe(3600); // nel totale entra anche la quota non ripartita
+    expect(m.totale.persSic).toBe(16700);
+    expect(m.righe[0].persSic).toBe(15000);
+    expect(m.fontiPersonale).toEqual(["SIC contabilità", "STD contabilità"]);
+  });
   it("senza dati non si rompe", () => {
     const v = cruscotto({ ...base, fatture: [], q8: [], forecast: [], picchi: [], personale: [] });
     expect(v.mesePrec).toBeNull();

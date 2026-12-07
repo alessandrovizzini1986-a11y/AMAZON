@@ -11,10 +11,16 @@ export const VOCI_CONSUNTIVO: Record<string, RigaConsuntivo["voce"]> = { CARBURA
 const t = (v: Cella) => (v === null || v === undefined ? "" : String(v).trim());
 const DS = /^D[A-Z]{2}\d$/;
 
-/** Anno dal nome del file (…_2025.xlsx): l'ultimo anno plausibile (2020 → anno prossimo), altrimenti null. */
+/**
+ * Anno dal nome del file: "…_2025.xlsx" (l'ultimo anno plausibile, 2020 → anno prossimo) oppure "MM_AA_FO_PER_VALERIO"
+ * (09_26 = settembre 2026). Altrimenti null: l'anno va scelto a mano.
+ */
 export function annoDaNome(nome: string, oggi = new Date()): number | null {
-  const anni = [...nome.matchAll(/(?<!\d)(20\d\d)(?!\d)/g)].map((m) => Number(m[1])).filter((a) => a >= 2020 && a <= oggi.getFullYear() + 1);
-  return anni.length ? anni[anni.length - 1] : null;
+  const ok = (a: number) => a >= 2020 && a <= oggi.getFullYear() + 1;
+  const anni = [...nome.matchAll(/(?<!\d)(20\d\d)(?!\d)/g)].map((m) => Number(m[1])).filter(ok);
+  if (anni.length) return anni[anni.length - 1];
+  const mmaa = /(?<!\d)(0[1-9]|1[0-2])_(\d\d)_/.exec(nome);
+  return mmaa && ok(2000 + Number(mmaa[2])) ? 2000 + Number(mmaa[2]) : null;
 }
 
 export function leggiConsuntivo(m: Cella[][], anno: number, cdc = "5569"): { righe: RigaConsuntivo[]; scartate: number } {

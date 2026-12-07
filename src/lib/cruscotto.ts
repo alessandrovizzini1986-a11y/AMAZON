@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { cruscotto, type CostoMezzi, type CostoPersonale, type Cruscotto, type Flotta } from "@/domain/cruscotto";
 import { canoniMese, type PeriodoMezzo } from "@/domain/conto/economico";
+import { gruppoDi } from "@/domain/consuntivo/completo";
 import { mesiTra } from "@/lib/mesi";
 import { giorni, settimane, statoAlla } from "@/domain/forecast/storico";
 import { addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
@@ -14,6 +15,8 @@ export type DatiCruscotto = Cruscotto & {
   /** persone e furgoni GLS (niente rotte né fatture Amazon) */
   gls: { flotta: Flotta; std: number };
   versioneOrganico: string | null; versioneStd: string | null;
+  /** il costo dei furgoni viene dalla contabilità (true) o dai canoni dell'anagrafica (false) */
+  mezziDaContabilita: boolean;
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -24,7 +27,7 @@ export async function datiCruscotto(oggi = new Date().toLocaleDateString("sv-SE"
   const anno = Number(oggi.slice(0, 4));
   const da = `${anno - 1}-12-01`;
   const S = inizioSettimana(oggi);
-  const [fatt, q8, stime, ric, veicoli, stations, vers, rotteFc, orgV, std, conCanone] = await Promise.all([
+  const [fatt, q8, stime, ric, veicoli, stations, vers, rotteFc, orgV, std, conCanone, cons] = await Promise.all([
     db.amazonInvoiceLine.groupBy({ by: ["ds", "data", "classe"], where: { data: { gte: new Date(`${da}T00:00:00Z`) } }, _sum: { avere: true, quantita: true } }).catch(() => []),
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${anno}-01-01`, lte: oggi } }, _sum: { litri: true, importoNoIva: true } }).catch(() => []),
     db.stimaCosti.findMany({ where: { mese: { gte: `${anno}-01` }, voce: "TOTALE", popolazione: { in: ["STD", "SIC"] } }, orderBy: { creataIl: "asc" }, select: { mese: true, popolazione: true, station: true, importo: true, creataIl: true } }).catch(() => []),
@@ -37,7 +40,10 @@ export async function datiCruscotto(oggi = new Date().toLocaleDateString("sv-SE"
     ultimaQueryStd().catch(() => null),
     // canoni di noleggio: come nel Conto economico, pro-rata ai giorni passati in ogni station
     db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }).catch(() => []),
+    // contabilità Amazon dell'anno, per mese, DS e tipologia
+    db.consuntivoRiga.groupBy({ by: ["mese", "ds", "categoria", "tipologia"], where: { anno, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []),
   ]);
+  const consuntivo = cons.map((c) => ({ mese: `${anno}-${String(c.mese).padStart(2, "0")}`, ds: c.ds, gruppo: gruppoDi(c.categoria, c.tipologia), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
   const gg0 = (d: Date | null) => (d ? iso(d) : null);
   const periodi: PeriodoMezzo[] = conCanone.flatMap((v) => {
     const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO" };
@@ -45,7 +51,9 @@ export async function datiCruscotto(oggi = new Date().toLocaleDateString("sv-SE"
     if (v.stationHistory.length) return v.stationHistory.map((h) => ({ ...base, station: h.station.code, da: gg0(h.fromDate)!, a: gg0(h.toDate) ?? fineDismesso }));
     return [{ ...base, station: v.station.code, da: gg0(v.contrattoDataInizio) ?? "2000-01-01", a: fineDismesso ?? gg0(v.contrattoDataFine) }];
   });
-  const mezzi: CostoMezzi[] = mesiTra(`${anno}-01`, oggi.slice(0, 7)).flatMap((m) => {
+  // furgoni: dalla contabilità (noleggi, lavaggi e servizi, danni e multe) se c'è almeno un mese; altrimenti i canoni dell'anagrafica
+  const mezziCons: CostoMezzi[] = consuntivo.filter((c) => c.gruppo === "FURGONI" || c.gruppo === "DANNI").map((c) => ({ mese: c.mese, ds: c.ds, importo: c.importo, certo: true }));
+  const mezziCanoni: CostoMezzi[] = mesiTra(`${anno}-01`, oggi.slice(0, 7)).flatMap((m) => {
     const per: Record<string, number> = {};
     for (const [st, v] of Object.entries(canoniMese(m, periodi))) { const d = dsAmazon(st); per[d] = (per[d] ?? 0) + v; }
     return Object.entries(per).map(([ds, importo]) => ({ mese: m, ds, importo }));
@@ -82,12 +90,19 @@ export async function datiCruscotto(oggi = new Date().toLocaleDateString("sv-SE"
   const fine = addGiorni(S, 7 * SETTIMANE_ROTTA_MAX);
   const picchi = settimane(gg.filter((g) => g.data >= S && g.data < fine)).map((w) => ({ ds: w.station, settimana: w.settimana, week: w.week, picco: w.piccoStessoGiorno, parziale: w.parziale }));
 
+  // dove c'è la contabilità di un mese vale lei: SIC (con buoni pasto, ticket e INPS) e STD (fatture dell'agenzia)
+  const mesiCons = new Set(consuntivo.filter((x) => x.gruppo === "PERSONALE_SIC").map((x) => x.mese));
+  const personaleFinale: CostoPersonale[] = [
+    ...personale.filter((p) => !mesiCons.has(p.mese)),
+    ...consuntivo.filter((x) => mesiCons.has(x.mese) && (x.gruppo === "PERSONALE_SIC" || x.gruppo === "PERSONALE_ALTRO" || x.gruppo === "PERSONALE_STD"))
+      .map((x) => ({ mese: x.mese, pop: x.gruppo === "PERSONALE_STD" ? ("STD" as const) : ("SIC" as const), ds: x.ds, importo: x.importo, fonte: "contabilità" as const })),
+  ];
   const c = cruscotto({
     oggi,
     fatture: fatt.map((f) => ({ ds: dsAmazon(f.ds), data: iso(f.data), classe: f.classe, quantita: f._sum.quantita ?? 0, avere: Number(f._sum.avere ?? 0) })),
     q8: q8.filter((x) => x.station).map((x) => ({ ds: dsAmazon(x.station!), giorno: x.giorno, litri: x._sum.litri ?? 0, euro: x._sum.importoNoIva ?? 0 })),
     forecast: gg.map((g) => ({ ds: g.station, data: g.data, rotte: g.nd + g.sdA + g.sdB + g.sdC })),
-    picchi, personale, mezzi, flotta, sic, std: stdPer,
+    picchi, personale: personaleFinale, mezzi: mezziCons.length ? mezziCons : mezziCanoni, flotta, sic, std: stdPer,
   });
-  return { ...c, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
+  return { ...c, mezziDaContabilita: mezziCons.length > 0, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
 }
