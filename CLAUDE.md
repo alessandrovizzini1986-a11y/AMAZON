@@ -33,7 +33,7 @@ Alcuni lavoratori (dispatcher e impiegati Amazon, coordinatori e autisti GLS) ha
 
 ## Ogni mese: case dei lavoratori per la telematica
 
-Per le station in AppConfig `telematica.case.station` (oggi DER2 e GLS), dalle buste del mese aggiorna `CasaLavoratore`. Salva solo **via e comune**: usa `luogoDaIndirizzo` di `src/domain/telematicaCase.ts`, senza civico né CAP. La chiave è `SIC:<codice busta>` o `STD:<matricola>`, la fonte è `BUSTA`. Chi non c'è più va segnato `cessatoIl`. Poi, in `/telematica/furgoni-casa`, il titolare può premere "Ricalcola". Gli indirizzi della "Query STD-SL" dell'agenzia sono quelli del posto di lavoro, non di casa: non usarli.
+Per le station in AppConfig `telematica.case.station` (oggi DER2 e GLS), dalle buste del mese aggiorna `CasaLavoratore`. Salva solo **via e comune**: usa `luogoDaIndirizzo` di `src/domain/telematicaCase.ts`, senza civico né CAP. La chiave è `SIC:<codice busta>` o `STD:<matricola>`, la fonte è `BUSTA`. Chi non c'è più va segnato `cessatoIl`. Poi, in `/telematica/furgoni-casa`, il titolare può premere "Ricalcola". Gli indirizzi della "Query STD-SL" dell'agenzia sono quelli del posto di lavoro, non di casa: non usarli. Dopo aver aggiornato le case rifai tu il ricalcolo delle notti su tutti i giorni scaricati: `NEON_URL=… npx tsx scripts/ricalcola-notti-neon.mts applica` (stessa regola del pulsante, senza limiti di tempo; non tocca le notti già giustificate o confermate). Per GLS non ci sono buste in archivio: le case GLS mancano finché il titolare non dà le buste GLS.
 
 ## Da ricordare alle prossime buste
 

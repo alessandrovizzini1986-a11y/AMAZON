@@ -43,6 +43,17 @@ export function luogoDaIndirizzo(indirizzo: string, comune?: string | null): str
   return `${titolo(v)}, ${titolo(c)}`;
 }
 
+const parole = (n: string) => n.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+/**
+ * Aggiunge un nome a quelli che abitano in un luogo ("A, B"), senza ripetere la stessa persona scritta in un altro modo
+ * ("Mario Rossi" segnato a mano e "ROSSI MARIO" dalla busta sono uno solo: resta il primo).
+ */
+export function unisciNomi(esistente: string | undefined, nuovo: string): string {
+  if (!esistente) return nuovo;
+  if (!nuovo || esistente.split(",").some((n) => parole(n) === parole(nuovo))) return esistente;
+  return `${esistente}, ${nuovo}`;
+}
+
 export type EventoNotte = { giorno: string; persona: string; stato: string };
 export const SOGLIE_RECIDIVA = { n30: 2, n90: 3 };
 /** Notti contate (giustificate escluse) negli ultimi 30 e 90 giorni fino a `giorno` compreso, e se è recidivo. */

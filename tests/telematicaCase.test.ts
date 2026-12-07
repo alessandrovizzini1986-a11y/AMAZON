@@ -39,3 +39,13 @@ describe("furgoni a casa: indirizzi", () => {
     expect(codici([chiaveLuogo("Viale dei Mille 3", "Forlì")!], {})).toEqual(["FUORI_BASE_SERA"]);
   });
 });
+
+import { unisciNomi } from "@/domain/telematicaCase";
+describe("unisciNomi", () => {
+  it("la stessa persona scritta in due modi resta una; due persone diverse si elencano", () => {
+    expect(unisciNomi(undefined, "PROVA UNO")).toBe("PROVA UNO");
+    expect(unisciNomi("Uno Prova", "PROVA UNO")).toBe("Uno Prova");
+    expect(unisciNomi("Uno Prova", "PROVA DUE")).toBe("Uno Prova, PROVA DUE");
+    expect(unisciNomi("Uno Prova", "")).toBe("Uno Prova");
+  });
+});
