@@ -10,11 +10,15 @@ import { addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
 import { riepilogoStd } from "@/domain/personale/std";
 import { versioniForecast } from "@/lib/forecastVersioni";
 import { ultimaQueryStd } from "@/lib/personale/std";
+import { righeRecapBuste } from "@/lib/personale/archivioBuste";
+import { recapBuste } from "@/domain/personale/recapBuste";
 
 export type DatiCruscotto = Cruscotto & {
   /** persone e furgoni GLS (niente rotte né fatture Amazon) */
   gls: { flotta: Flotta; std: number };
   versioneOrganico: string | null; versioneStd: string | null;
+  /** persone con una busta nell'ultimo mese in archivio, per gruppo (dall'Archivio buste) */
+  inBusta: Record<"SIC" | "STD", { mese: string; totale: number; perDs: Record<string, number> } | null>;
   /** il costo dei furgoni viene dalla contabilità (true) o dai canoni dell'anagrafica (false) */
   mezziDaContabilita: boolean;
 };
@@ -104,5 +108,7 @@ export async function datiCruscotto(oggi = new Date().toLocaleDateString("sv-SE"
     forecast: gg.map((g) => ({ ds: g.station, data: g.data, rotte: g.nd + g.sdA + g.sdB + g.sdC })),
     picchi, personale: personaleFinale, mezzi: mezziCons.length ? mezziCons : mezziCanoni, flotta, sic, std: stdPer,
   });
-  return { ...c, mezziDaContabilita: mezziCons.length > 0, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
+  const recap = await righeRecapBuste(`${anno}-01`).catch(() => []);
+  const ultimoInBusta = (g: "SIC" | "STD") => { const r = recapBuste(recap, g, DS_FATTURATO); const m = r.mesi.at(-1); return m ? { mese: m, totale: r.totali[m].teste, perDs: Object.fromEntries(r.stations.map((s) => [s, r.celle[s][m].teste])) } : null; };
+  return { ...c, inBusta: { SIC: ultimoInBusta("SIC"), STD: ultimoInBusta("STD") }, mezziDaContabilita: mezziCons.length > 0, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
 }
