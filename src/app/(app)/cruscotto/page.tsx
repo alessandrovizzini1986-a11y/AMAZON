@@ -64,6 +64,7 @@ export default async function CruscottoPage() {
         <Link href="/home" className="btn-secondary">Cose da fare</Link>
         <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
         <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
+        <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone per mese (dalle buste)</Link>
       </div>
 
       <section aria-labelledby="cap">
@@ -73,8 +74,10 @@ export default async function CruscottoPage() {
           <Tessera titolo="Rotta massima in arrivo" valore={t.rottaMax ? num(t.rottaMax.valore) : "—"} href="/fatture-amazon/forecast/storico" sotto={t.rottaMax ? `settimana ${t.rottaMax.week}${t.rottaMax.parziale ? " (forecast parziale)" : ""}` : "nessun forecast caricato"}>
             <span className="block">Il giorno con più furgoni fuori insieme nelle prossime {c.settimaneForecast.length || 3} settimane di forecast{sett ? ` (${sett})` : ""}: rotte next con furgone più il giro same day più grande. Nel totale si sommano le station nella stessa settimana.</span>
           </Tessera>
-          <Tessera titolo="Persone SIC" valore={num(t.sic)} href="/personale-buste" sotto={c.versioneOrganico ? `organico HR di ${nomeMese(c.versioneOrganico)}` : "organico HR non caricato"}><span className="block">Dipendenti in forza nell&apos;ultimo file HR dell&apos;organico (Amazon), senza chi è già uscito.</span></Tessera>
-          <Tessera titolo="Persone STD" valore={num(t.std)} href="/personale-buste#std" sotto={c.versioneStd ? `file agenzia al ${ggmm(c.versioneStd)} · GLS ${num(c.gls.std)}` : "file dell'agenzia non caricato"}><span className="block">Somministrati con contratto attivo nell&apos;ultimo file &quot;Query STD-SL&quot; dell&apos;agenzia, per station Amazon.</span></Tessera>
+          <Tessera titolo="Persone SIC" valore={num(t.sic)} href="/personale-buste" sotto={c.versioneOrganico ? `organico HR di ${nomeMese(c.versioneOrganico)}` : "organico HR non caricato"}><span className="block">Dipendenti in forza nell&apos;ultimo file HR dell&apos;organico (Amazon), senza chi è già uscito.</span>
+            {c.inBusta.SIC && <RigheSuggerimento righe={[[`Con una busta a ${nomeMese(c.inBusta.SIC.mese)}`, num(c.inBusta.SIC.totale)]]} nota="Dall'Archivio buste: il recap mese per mese è in Buste paga → Recap." />}</Tessera>
+          <Tessera titolo="Persone STD" valore={num(t.std)} href="/personale-buste#std" sotto={c.versioneStd ? `file agenzia al ${ggmm(c.versioneStd)} · GLS ${num(c.gls.std)}` : "file dell'agenzia non caricato"}><span className="block">Somministrati con contratto attivo nell&apos;ultimo file &quot;Query STD-SL&quot; dell&apos;agenzia, per station Amazon.</span>
+            {c.inBusta.STD && <RigheSuggerimento righe={[[`Con una busta a ${nomeMese(c.inBusta.STD.mese)}`, num(c.inBusta.STD.totale)]]} nota="Dall'Archivio buste: il recap mese per mese è in Buste paga → Recap." />}</Tessera>
         </div>
       </section>
 

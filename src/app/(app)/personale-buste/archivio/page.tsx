@@ -7,6 +7,8 @@ import { SelettoreMese } from "@/components/SelettoreMese";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { nomeRateo, perSezione, type CalendarioCedolino, type TotaleVoce, type VoceCedolino, SEZIONI, posto } from "@/domain/personale/cedolino";
 import { ExportArchivio } from "./ExportArchivio";
+import { recapBuste, type RecapGruppo } from "@/domain/personale/recapBuste";
+import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Archivio buste — FleetDSP" };
@@ -115,6 +117,42 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
     );
   }
 
+  // recap: persone per mese e station, da tutte le buste in archivio
+  if (sp.vista === "recap" && !q) {
+    const rr = await righeRecapBuste();
+    const gruppi = [recapBuste(rr, "SIC", DS_FATTURATO), recapBuste(rr, "STD", DS_FATTURATO)];
+    const mm = (m: string) => MESI[Number(m.slice(5, 7))].slice(0, 3);
+    const Tab = ({ g, cosa }: { g: RecapGruppo; cosa: "teste" | "competenze" | "mov" }) => (
+      <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
+        <thead><tr><th>Station</th>{g.mesi.map((m) => <th key={m} className="text-right">{mm(m)}</th>)}{cosa === "teste" && <th className="text-right">Media</th>}{cosa === "competenze" && <th className="text-right">Totale</th>}</tr></thead>
+        <tbody>
+          {g.stations.map((s) => (
+            <tr key={s}><td>{s}</td>{g.mesi.map((m) => { const c = g.celle[s][m]; return <td key={m} className="text-right font-mono">{cosa === "teste" ? (c.teste || "—") : cosa === "competenze" ? num(c.competenze || null, 0) : `+${c.entrati} −${c.usciti}`}</td>; })}
+              {cosa === "teste" && <td className="text-right font-mono">{num(g.media[s], 1)}</td>}{cosa === "competenze" && <td className="text-right font-mono">{num(g.mesi.reduce((a, m) => a + g.celle[s][m].competenze, 0), 0)}</td>}</tr>
+          ))}
+          <tr className="font-semibold"><td>Totale</td>{g.mesi.map((m) => { const c = g.totali[m]; return <td key={m} className="text-right font-mono">{cosa === "teste" ? c.teste : cosa === "competenze" ? num(c.competenze, 0) : `+${c.entrati} −${c.usciti}`}</td>; })}
+            {cosa === "teste" && <td className="text-right font-mono">{num(g.mediaTotale, 1)}</td>}{cosa === "competenze" && <td className="text-right font-mono">{num(g.mesi.reduce((a, m) => a + g.totali[m].competenze, 0), 0)}</td>}</tr>
+        </tbody>
+      </table></div>
+    );
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader eyebrow="Personale · Buste paga · Archivio" title="Recap dalle buste" subtitle="Quante persone hanno avuto una busta ogni mese, station per station, chi è entrato e uscito e quanto sono le competenze. Tutto dai cedolini in archivio." />
+        <div className="flex flex-wrap gap-2 text-sm print:hidden"><Link href={`${base}&vista=persone`} className="btn-secondary">← Archivio buste</Link><Link href="/cruscotto" className="btn-secondary">Cruscotto</Link></div>
+        {gruppi.map((g) => g.mesi.length > 0 && (
+          <section key={g.gruppo} className="card p-4 md:p-5">
+            <h2 className="text-[19px] font-semibold">{g.gruppo === "SIC" ? "SIC: dipendenti" : "STD: somministrati"} — da {nomeMese(g.mesi[0])} a {nomeMese(g.mesi.at(-1)!)}</h2>
+            <p className="mt-1 text-xs text-ink-muted">Persone = cedolini con importi nel mese della busta. {g.gruppo === "STD" ? "Uno stesso somministrato con due contratti nel mese ha due cedolini. " : ""}La busta di un mese paga il lavoro del mese prima per le voci variabili, ma la persona è in forza nel mese della busta.</p>
+            <h3 className="mt-3 font-semibold">Persone in busta</h3><Tab g={g} cosa="teste" />
+            <h3 className="mt-4 font-semibold">Entrati e usciti nel mese (data di assunzione e di cessazione in busta)</h3><Tab g={g} cosa="mov" />
+            <h3 className="mt-4 font-semibold">Totale competenze €</h3><Tab g={g} cosa="competenze" />
+          </section>
+        ))}
+        {gruppi.every((g) => !g.mesi.length) && <p className="text-sm text-ink-muted">Nessuna busta in archivio.</p>}
+      </div>
+    );
+  }
+
   // elenco
   const dove: Prisma.BustaCedolinoWhereInput = q ? { OR: [{ nome: { contains: q, mode: "insensitive" } }, { codice: { contains: q, mode: "insensitive" } }, { matricola: { contains: q } }] } : { meseBusta: mese, gruppo, ...(station ? { station } : {}) };
   const [righe, mesi] = await Promise.all([
@@ -141,6 +179,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
         subtitle="Tutti i cedolini caricati, voce per voce: righe, totali, ratei e calendario. Li vedi solo tu. I PDF non servono più: i dati restano qui." />
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
         <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
+        <Link href={`${base}&vista=recap`} className="btn-primary">Recap: persone per mese</Link>
         <SelettoreMese value={mese} href={url({ mese: "" }).replace(/[?&]$/, "")} da="2026-01" mesiAvanti={0} />
         <div role="group" aria-label="Gruppo" className="flex gap-1">{(["SIC", "STD"] as const).map((g) => <Link key={g} href={url({ gruppo: g })} className={pill(gruppo === g)}>{g}</Link>)}</div>
         <form action="/personale-buste/archivio" className="flex items-end gap-2">
