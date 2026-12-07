@@ -89,3 +89,5 @@ Solo per il titolare. Tutti i cedolini caricati (SIC e STD), persona per persona
 ### Anagrafica HR completa ([/personale-buste/anagrafica](/personale-buste/anagrafica))
 
 Solo per il titolare. Trascini il file HR **LeogruppoCompleto_MMAAAA** e il sito tiene la scheda completa di ogni dipendente: contratto, livello, mansione, part-time, date di assunzione e anzianità, contatti personali, dati di nascita, sede di lavoro, posizioni INPS e INAIL, collocamento obbligatorio. Vedi l'elenco per station con tempo pieno, part-time, contratti a termine ed età media; aprendo una persona ci sono tutti i campi del file e i collegamenti alle sue buste in archivio. Il file non si conserva; ogni mese il nuovo file si aggiunge e i mesi prima restano consultabili.
+
+**L'assistente (✦ Chiedi) per il titolare.** Solo al titolare l'assistente risponde anche su: i cedolini di una persona e le loro voci, quante persone in busta ogni mese, la scheda HR completa, i costi del consuntivo contabile e i numeri del Cruscotto. Esempi: "quanto ha preso di trasferte Rossi a ottobre?", "quanti STD avevamo a DER2 mese per mese?", "quanto abbiamo speso di noleggi ad agosto?".
