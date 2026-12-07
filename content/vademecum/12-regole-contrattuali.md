@@ -79,3 +79,7 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 | Primo danno dell'anno non addebitato; secondo al 65%; dal terzo regola piena (escluso dolo/colpa grave). Il regime premiale continua l'anno dopo solo per chi ha fatto meno di 3 eventi | CCNL art. 32 B.2e |
 | Rate mensili in busta ≤ 1/5 della retribuzione base lorda; residuo trattenuto a fine rapporto | CCNL art. 32 B.2 |
 | GLS: accordo Franchigie (franchigia max 500 €: nessun addebito al 1° evento, 50% al 2°, 100% dal 3°) | Verbale di accordo 02/10/2024 |
+
+### Archivio buste ([/personale-buste/archivio](/personale-buste/archivio))
+
+Solo per il titolare. Tutti i cedolini caricati (SIC e STD), persona per persona: scegli il mese, SIC o STD e la station, oppure cerca un nome o un codice in tutti i mesi. Aprendo un cedolino vedi **tutte le righe** (voce, ore o giorni, importo unitario, competenze, trattenute) divise in voci retributive, trattenute previdenziali, imposta del mese, addizionali e imposta sul TFR; poi i totali, gli elementi della retribuzione, i ratei di ferie, ROL ed ex festività e il **calendario** del mese di lavoro. In alto i mesi della stessa persona, per passare da una busta all'altra. "Totali per voce" somma ogni voce su tutto il mese; "Scarica Excel" dà l'elenco mostrato. I cedolini segnati **da controllare** sono quelli in cui la somma delle righe lette non coincide con i totali: vanno guardati sul PDF. I PDF non si conservano e non vanno ricaricati: i dati restano nel sito.

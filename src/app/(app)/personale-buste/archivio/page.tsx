@@ -1,0 +1,198 @@
+import Link from "next/link";
+import { Prisma } from "@prisma/client";
+import { requireSuperAdmin } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { PageHeader } from "@/components/ui";
+import { SelettoreMese } from "@/components/SelettoreMese";
+import { DS_FATTURATO } from "@/domain/fatture/fatturato";
+import { nomeRateo, perSezione, type CalendarioCedolino, type TotaleVoce, type VoceCedolino, SEZIONI, posto } from "@/domain/personale/cedolino";
+import { ExportArchivio } from "./ExportArchivio";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Archivio buste — FleetDSP" };
+
+const MESI = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const nomeMese = (m: string | null) => (m ? `${MESI[Number(m.slice(5, 7))]} ${m.slice(0, 4)}` : "—");
+const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const data = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
+const GIORNI = ["D", "L", "M", "M", "G", "V", "S"];
+
+type Riga = { id: string; meseBusta: string; gruppo: string; station: string; codice: string; nome: string; qualifica: string; livello: string; totCompetenze: number | null; totTrattenute: number | null; netto: number | null; oreLav: number | null; ggLav: number | null; daControllare: boolean; dataCessazione: string | null };
+
+export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; vista?: string }> }) {
+  await requireSuperAdmin();
+  const sp = await searchParams;
+  const ultimo = await db.bustaCedolino.findFirst({ orderBy: { meseBusta: "desc" }, select: { meseBusta: true } }).catch(() => null);
+  const mese = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : ultimo?.meseBusta ?? new Date().toISOString().slice(0, 7);
+  const gruppo = sp.gruppo === "STD" ? "STD" : "SIC";
+  const station = DS_FATTURATO.includes(sp.station ?? "") ? sp.station! : "";
+  const q = (sp.q ?? "").trim().slice(0, 60);
+  const base = `/personale-buste/archivio?mese=${mese}&gruppo=${gruppo}${station ? `&station=${station}` : ""}`;
+  const sel = { id: true, meseBusta: true, gruppo: true, station: true, codice: true, nome: true, qualifica: true, livello: true, totCompetenze: true, totTrattenute: true, netto: true, oreLav: true, ggLav: true, daControllare: true, dataCessazione: true } as const;
+
+  // scheda di un cedolino
+  if (sp.id) {
+    const c = await db.bustaCedolino.findUnique({ where: { id: sp.id } }).catch(() => null);
+    if (!c) return <p className="text-sm">Cedolino non trovato. <Link className="underline" href={base}>Torna all&apos;elenco</Link></p>;
+    const voci = c.voci as unknown as VoceCedolino[], tot = (c.totali ?? {}) as Record<string, number>, ratei = (c.ratei ?? {}) as Record<string, Record<string, number>>;
+    const cal = c.calendario as unknown as CalendarioCedolino | null, el = c.elementi as unknown as { voci: Record<string, number>; totale: number | null };
+    const altri = await db.bustaCedolino.findMany({ where: c.cf ? { cf: c.cf } : { codice: c.codice, gruppo: c.gruppo }, orderBy: { meseBusta: "asc" }, select: { id: true, meseBusta: true, station: true, netto: true } });
+    const TOT: [string, string][] = [["totCompetenze", "Totale competenze"], ["totTrattenute", "Totale trattenute"], ["netto", "Netto in busta"], ["imponibileFiscale", "Imponibile fiscale del mese"], ["impostaLorda", "Imposta lorda"], ["totDetrazioni", "Totale detrazioni"], ["impostaNetta", "Imposta netta (IRPEF)"], ["impostaTfr", "Imposta sul TFR"], ["trattPrevFisc", "Trattenute previdenziali e fiscali"], ["trattenute", "Altre trattenute"], ["trattSulNetto", "Trattenute sul netto"], ["progrImponibileFiscale", "Imponibile fiscale progressivo"], ["impostaDovuta", "Imposta dovuta da inizio anno"], ["impostaPagata", "Imposta pagata da inizio anno"], ["conguaglioCredito", "Conguaglio a credito"], ["conguaglioDebito", "Conguaglio a debito"], ["arrotPrec", "Arrotondamento precedente"], ["arrotAtt", "Arrotondamento attuale"]];
+    const meseCal = cal?.mese ?? null;
+    const giornoSett = (g: number) => (meseCal ? GIORNI[new Date(`${meseCal}-${String(g).padStart(2, "0")}T12:00:00Z`).getUTCDay()] : "");
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader eyebrow={`Archivio buste · ${c.gruppo} ${c.station} · busta di ${nomeMese(c.meseBusta)}`} title={c.nome} subtitle={`Codice ${c.codice}${c.matricola ? ` · matricola ${c.matricola}` : ""} · ${c.qualifica || "—"}${c.livello ? ` · livello ${c.livello}` : ""} · assunto il ${data(c.dataAssunzione)}${c.dataCessazione ? ` · cessato il ${data(c.dataCessazione)}` : ""}`} />
+        <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
+          <Link href={`/personale-buste/archivio?mese=${c.meseBusta}&gruppo=${c.gruppo}&station=${c.station}`} className="btn-secondary">← Elenco del mese</Link>
+          {altri.map((a) => <Link key={a.id} href={`/personale-buste/archivio?id=${a.id}`} aria-current={a.id === c.id ? "true" : undefined} className={`inline-flex h-9 items-center rounded-full border px-3 text-xs font-semibold ${a.id === c.id ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised hover:border-brand"}`}>{MESI[Number(a.meseBusta.slice(5, 7))].slice(0, 3)}</Link>)}
+        </div>
+        {c.daControllare && <p role="note" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Da controllare sul PDF: la somma delle righe lette non coincide con i totali del cedolino (competenze {num(c.scartoComp)} €, trattenute {num(c.scartoTratt)} €). Le righe sono quelle stampate; può mancarne una o esserci un conguaglio fuori tabella.</p>}
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          {[["Competenze", c.totCompetenze], ["Trattenute", c.totTrattenute], ["Netto", c.netto], ["Ore lavorate", c.oreLav], ["Giorni lavorati", c.ggLav]].map(([l, v]) => (
+            <div key={l as string} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l}</div><div className="mt-1 text-xl font-bold tabular-nums md:text-2xl">{num(v as number | null) || "—"}</div></div>
+          ))}
+        </div>
+
+        {perSezione(voci).map((s) => (
+          <section key={s.sezione} className="card p-4 md:p-5">
+            <h2 className="text-[19px] font-semibold">{s.titolo}</h2>
+            <div className="mt-2 overflow-x-auto">
+              <table className="table-base text-sm">
+                <thead><tr><th>Voce</th><th>Descrizione</th><th className="text-right">Ore / giorni</th><th className="text-right">{s.sezione === "VOCI" ? "Importo unitario" : "Imponibile"}</th><th className="text-right">{s.sezione === "VOCI" ? "Figurativo" : "Aliquota"}</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th></tr></thead>
+                <tbody>
+                  {s.voci.map((v, i) => (
+                    <tr key={i} className={v.esclusa ? "text-ink-muted" : ""}>
+                      <td className="font-mono">{v.codice}</td>
+                      <td>{v.descrizione}{v.nota && <span className="block text-xs text-ink-muted">{v.nota}</span>}{v.esclusa && <span className="block text-xs text-ink-muted">{v.esclusa === "azienda" ? "a carico dell'azienda, non trattenuto" : v.esclusa === "totale" ? "riga di riepilogo" : "compensata, fuori dai totali"}</span>}</td>
+                      <td className="text-right font-mono">{num(v.quantita, 3)}{v.unita ? ` ${v.unita}` : ""}</td><td className="text-right font-mono">{num(v.unitario, s.sezione === "VOCI" ? 5 : 2)}</td><td className="text-right font-mono">{num(v.figurato, s.sezione === "VOCI" ? 2 : 3)}</td>
+                      <td className="text-right font-mono">{num(v.competenza)}</td><td className="text-right font-mono">{num(v.trattenuta)}</td>
+                    </tr>
+                  ))}
+                  <tr className="font-semibold"><td /><td>Totale della sezione</td><td /><td /><td /><td className="text-right font-mono">{num(s.competenze)}</td><td className="text-right font-mono">{num(s.trattenute)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ))}
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <section className="card p-4 md:p-5">
+            <h2 className="text-[19px] font-semibold">Totali del cedolino</h2>
+            <table className="table-base mt-2 text-sm"><tbody>{TOT.filter(([k]) => tot[k] !== undefined && tot[k] !== null).map(([k, l]) => <tr key={k}><td>{l}</td><td className="text-right font-mono">{num(tot[k])}</td></tr>)}</tbody></table>
+          </section>
+          <section className="card p-4 md:p-5">
+            <h2 className="text-[19px] font-semibold">Elementi della retribuzione e ratei</h2>
+            <table className="table-base mt-2 text-sm"><tbody>
+              {Object.entries(el?.voci ?? {}).map(([k, v]) => <tr key={k}><td>{k}</td><td className="text-right font-mono">{num(v)}</td></tr>)}
+              {el?.totale !== null && el?.totale !== undefined && <tr className="font-semibold"><td>Totale mensile</td><td className="text-right font-mono">{num(el.totale)}</td></tr>}
+            </tbody></table>
+            <div className="mt-3 overflow-x-auto"><table className="table-base text-sm">
+              <thead><tr><th>Rateo</th><th className="text-right">Residuo anno prima</th><th className="text-right">Maturato</th><th className="text-right">Goduto</th><th className="text-right">Saldo</th></tr></thead>
+              <tbody>{Object.entries(ratei).filter(([, v]) => Object.keys(v).length).map(([k, v]) => <tr key={k}><td>{nomeRateo(k)}</td><td className="text-right font-mono">{num(v["Res.ap"], 3)}</td><td className="text-right font-mono">{num(v.Matur, 3)}</td><td className="text-right font-mono">{num(v.Goduto, 3)}</td><td className="text-right font-mono">{num(v.Saldo, 3)}</td></tr>)}</tbody>
+            </table></div>
+          </section>
+        </div>
+
+        {cal && cal.giorni.length > 0 && (
+          <section className="card p-4 md:p-5">
+            <h2 className="text-[19px] font-semibold">Calendario di {nomeMese(meseCal)}</h2>
+            <p className="mt-1 text-xs text-ink-muted">Il mese di lavoro allegato alla busta: ore ordinarie, straordinarie e giustificativi di ogni giorno.</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {cal.giorni.map((g) => (
+                <div key={g.g} className={`w-[74px] rounded-md border p-1.5 text-xs ${g.giust.length ? "border-warn/40 bg-warn-soft" : g.ore ? "border-line bg-surface-raised" : "border-line bg-surface text-ink-muted"}`}>
+                  <div className="font-semibold">{String(g.g).padStart(2, "0")} {giornoSett(g.g)}</div>
+                  <div className="font-mono">{g.ore ? num(g.ore, 2) : "·"}{g.str ? ` +${num(g.str, 2)}` : ""}</div>
+                  {g.giust.map(([k, h], i) => <div key={i} className="font-mono">{k} {num(h, 2)}</div>)}
+                </div>
+              ))}
+            </div>
+            {cal.riepilogo.length > 0 && <p className="mt-3 text-sm">{cal.riepilogo.map((r) => `${r.codice} ${r.descrizione}: ${num(r.quantita, 2)}`).join(" · ")}</p>}
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  // elenco
+  const dove: Prisma.BustaCedolinoWhereInput = q ? { OR: [{ nome: { contains: q, mode: "insensitive" } }, { codice: { contains: q, mode: "insensitive" } }, { matricola: { contains: q } }] } : { meseBusta: mese, gruppo, ...(station ? { station } : {}) };
+  const [righe, mesi] = await Promise.all([
+    db.bustaCedolino.findMany({ where: dove, select: sel, orderBy: q ? [{ nome: "asc" }, { meseBusta: "asc" }] : [{ station: "asc" }, { nome: "asc" }], take: 1500 }) as Promise<Riga[]>,
+    db.bustaCedolino.groupBy({ by: ["meseBusta", "gruppo"], _count: { _all: true }, orderBy: { meseBusta: "asc" } }),
+  ]);
+  const cond = Prisma.sql`c."meseBusta" = ${mese} and c.gruppo = ${gruppo} ${station ? Prisma.sql`and c.station = ${station}` : Prisma.empty}`;
+  const voci = sp.vista === "voci" && !q ? await db.$queryRaw<TotaleVoce[]>`
+    select v->>'sezione' as sezione, v->>'codice' as codice, max(v->>'descrizione') as descrizione, count(distinct c.id)::int as persone,
+      coalesce(sum((v->>'quantita')::float8), 0) as quantita, coalesce(sum((v->>'competenza')::float8), 0) as competenze, coalesce(sum((v->>'trattenuta')::float8), 0) as trattenute
+    from "BustaCedolino" c, jsonb_array_elements(c.voci) v where ${cond} and v->>'esclusa' is null
+    group by 1, 2 having coalesce(sum((v->>'competenza')::float8), 0) <> 0 or coalesce(sum((v->>'trattenuta')::float8), 0) <> 0 or coalesce(sum((v->>'quantita')::float8), 0) <> 0
+    order by 1, 6 desc, 7 desc` : null;
+  const somma = (f: (r: Riga) => number | null) => righe.reduce((s, r) => s + (f(r) ?? 0), 0);
+  const pill = (attivo: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
+  const url = (p: Record<string, string>) => { // station e vista sempre scritte: il sito ricorda gli ultimi filtri e senza il valore esplicito rimetterebbe quelli vecchi
+    const u = new URLSearchParams({ mese, gruppo, station: station || "tutte", vista: sp.vista === "voci" ? "voci" : "persone", ...p }); for (const [k, v] of [...u]) if (!v) u.delete(k); return `/personale-buste/archivio?${u}`; };
+  const daContr = righe.filter((r) => r.daControllare).length;
+  const mesiCon = new Set(mesi.filter((m) => m.gruppo === gruppo).map((m) => m.meseBusta));
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader eyebrow="Personale · Buste paga" title="Archivio buste"
+        subtitle="Tutti i cedolini caricati, voce per voce: righe, totali, ratei e calendario. Li vedi solo tu. I PDF non servono più: i dati restano qui." />
+      <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
+        <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
+        <SelettoreMese value={mese} href={url({ mese: "" }).replace(/[?&]$/, "")} da="2026-01" mesiAvanti={0} />
+        <div role="group" aria-label="Gruppo" className="flex gap-1">{(["SIC", "STD"] as const).map((g) => <Link key={g} href={url({ gruppo: g })} className={pill(gruppo === g)}>{g}</Link>)}</div>
+        <form action="/personale-buste/archivio" className="flex items-end gap-2">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Cerca in tutti i mesi<input name="q" defaultValue={q} placeholder="nome o codice" className="input h-10 w-48" /></label>
+          <button className="btn-secondary h-10">Cerca</button>
+        </form>
+        <ExportArchivio righe={righe} voci={voci} nome={q ? `ricerca_${q}` : `${mese}_${gruppo}${station ? `_${station}` : ""}`} />
+      </div>
+      {!q && (
+        <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Station">
+          <Link href={url({ station: "tutte" })} className={pill(!station)}>Tutte</Link>
+          {DS_FATTURATO.map((d) => <Link key={d} href={url({ station: d })} className={pill(station === d)}>{d}</Link>)}
+          <span className="mx-2 self-center text-ink-muted">|</span>
+          <Link href={url({ vista: "persone" })} className={pill(sp.vista !== "voci")}>Persone</Link>
+          <Link href={url({ vista: "voci" })} className={pill(sp.vista === "voci")}>Totali per voce</Link>
+        </div>
+      )}
+      {!q && !mesiCon.has(mese) && <p role="note" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nomeMese(mese)} non ci sono cedolini {gruppo} in archivio. Mesi presenti: {[...mesiCon].map((m) => MESI[Number(m.slice(5, 7))]).join(", ") || "nessuno"}.</p>}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {[["Cedolini", num(righe.length, 0)], ["Competenze", num(somma((r) => r.totCompetenze), 0)], ["Trattenute", num(somma((r) => r.totTrattenute), 0)], ["Netto", num(somma((r) => r.netto), 0)], ["Da controllare", num(daContr, 0)]].map(([l, v]) => (
+          <div key={l} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l}</div><div className="mt-1 text-xl font-bold tabular-nums md:text-2xl">{v}</div></div>
+        ))}
+      </div>
+
+      {voci ? (
+        <section className="card p-4 md:p-5">
+          <h2 className="text-[19px] font-semibold">Totali per voce — {gruppo} {station || "tutte le station"}, busta di {nomeMese(mese)}</h2>
+          <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
+            <thead><tr><th>Sezione</th><th>Voce</th><th>Descrizione</th><th className="text-right">Persone</th><th className="text-right">Ore / giorni</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th></tr></thead>
+            <tbody>{[...voci].sort((a, b) => posto(a.sezione) - posto(b.sezione)).map((v) => <tr key={`${v.sezione}|${v.codice}`}><td>{SEZIONI[v.sezione] ?? v.sezione}</td><td className="font-mono">{v.codice}</td><td>{v.descrizione}</td><td className="text-right font-mono">{v.persone}</td><td className="text-right font-mono">{num(v.quantita, 2)}</td><td className="text-right font-mono">{num(v.competenze || null)}</td><td className="text-right font-mono">{num(v.trattenute || null)}</td></tr>)}</tbody>
+          </table></div>
+        </section>
+      ) : (
+        <section className="card p-4 md:p-5">
+          <h2 className="text-[19px] font-semibold">{q ? `Cedolini che contengono "${q}"` : `${gruppo} ${station || "tutte le station"} — busta di ${nomeMese(mese)}`}</h2>
+          <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
+            <thead><tr><th>Nome</th>{q && <th>Busta</th>}<th>Station</th><th>Codice</th><th>Qualifica</th><th className="text-right">Ore lav.</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th><th className="text-right">Netto</th><th /></tr></thead>
+            <tbody>
+              {righe.map((r) => (
+                <tr key={r.id}>
+                  <td><Link className="font-semibold text-brand underline" href={`/personale-buste/archivio?id=${r.id}`}>{r.nome || "(senza nome)"}</Link>{r.dataCessazione && <span className="ml-1 text-xs text-ink-muted">cessato</span>}</td>
+                  {q && <td>{nomeMese(r.meseBusta)} · {r.gruppo}</td>}<td>{r.station}</td><td className="font-mono">{r.codice}</td><td>{r.qualifica}</td>
+                  <td className="text-right font-mono">{num(r.oreLav, 0)}</td><td className="text-right font-mono">{num(r.totCompetenze)}</td><td className="text-right font-mono">{num(r.totTrattenute)}</td><td className="text-right font-mono">{num(r.netto)}</td>
+                  <td>{r.daControllare && <span className="badge-warn">da controllare</span>}</td>
+                </tr>
+              ))}
+              {!righe.length && <tr><td colSpan={9} className="text-ink-muted">Nessun cedolino.</td></tr>}
+            </tbody>
+          </table></div>
+        </section>
+      )}
+    </div>
+  );
+}

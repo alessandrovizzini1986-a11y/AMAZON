@@ -1609,6 +1609,50 @@ model PersonaleBustaVoce {
   @@id([mese, station, gruppo, categoria, voce])
 }
 
+// Archivio completo dei cedolini (LUL Zucchetti, SIC e STD): una riga per cedolino con tutte le sue voci, i totali,
+// i ratei e il calendario del mese di lavoro. Dati personali e retributivi: li vede solo il super admin, non escono dal sito.
+// Niente IBAN e niente indirizzo di casa. Le voci stanno in un JSON (compresso dal database) per non occupare spazio.
+model BustaCedolino {
+  id             String   @id @default(cuid())
+  meseBusta      String // AAAA-MM
+  gruppo         String // SIC | STD
+  station        String
+  codice         String // codice dipendente in busta
+  matricola      String   @default("")
+  cf             String   @default("")
+  nome           String
+  qualifica      String   @default("")
+  tipo           String   @default("") // Ope | Imp
+  livello        String   @default("")
+  cdc            String   @default("")
+  dataNascita    String?
+  dataAssunzione String?
+  dataCessazione String?
+  meseLavoro     String? // mese del calendario allegato
+  oreLav         Float?
+  ggLav          Float?
+  oreRetr        Float?
+  ggRetr         Float?
+  oreStr         Float?
+  totCompetenze  Float?
+  totTrattenute  Float?
+  netto          Float?
+  elementi       Json // elementi della retribuzione (paga base, scatti, EPA…) e loro totale
+  voci           Json // [{ sezione, codice, descrizione, unita?, quantita?, unitario?, figurato?, competenza?, trattenuta?, nota?, esclusa? }]
+  totali         Json // imposta, detrazioni, progressivi, arrotondamenti…
+  ratei          Json // ferie, ROL, ex festività, banca ore
+  calendario     Json? // { mese, giorni: [{ g, ore, str, giust }], riepilogo }
+  scartoComp     Float? // somma delle righe − totale competenze (0 = quadra)
+  scartoTratt    Float?
+  daControllare  Boolean  @default(false)
+  pagine         Int      @default(1)
+  caricatoIl     DateTime @default(now())
+
+  @@unique([meseBusta, gruppo, station, codice])
+  @@index([meseBusta, gruppo, station])
+  @@index([cf])
+}
+
 // Competenze di ogni busta per persona, divise per categoria (le stesse di PersonaleBustaVoce): servono al Costo per rotta
 // quando per quel mese non c'è il report payroll. Costo azienda = (competenze + TFR) × coefficiente tarato sul payroll.
 // Dati personali: li vede solo il super admin, non escono dal sito.
