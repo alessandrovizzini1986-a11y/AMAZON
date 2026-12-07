@@ -35,7 +35,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
   const puoAnnullare = can(user, "fatture.annulla");
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Amazon · registro" title="Registro delle fatture"
+      <PageHeader eyebrow="Soldi · Amazon · registro" title="Registro delle fatture"
         subtitle="Tutte le fatture conosciute dal sito: quelle esportate da Importa e quelle trovate in fatt_2026 con l'allineamento." />
       {doppie.length > 0 && (
         <details className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">

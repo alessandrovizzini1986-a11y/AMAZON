@@ -31,7 +31,7 @@ export default async function FurgoniCasaPage({ searchParams }: { searchParams: 
   const conta = (st: string) => (case_.find((c) => c.station === st)?._count._all ?? 0) + (manuali.find((c) => c.station === st)?._count._all ?? 0);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Telematica" title="Furgoni la notte a casa"
+      <PageHeader eyebrow="Mezzi · Telematica" title="Furgoni la notte a casa"
         subtitle="I furgoni che la sera si fermano nella via di un lavoratore (case dalle buste o segnate a mano), con lo storico per vedere chi lo fa, quante volte e quando. Officine e centri autorizzati non contano. La vedi solo tu." />
       <p className="text-sm text-ink-muted">Station controllate: {stations.map((s) => `${s} (${conta(s)} case)`).join(", ")}. Recidivo = almeno 2 notti in 30 giorni o 3 in 90 (le giustificate non contano). L&apos;avviso arriva ogni mattina dopo lo scarico notturno della telematica.</p>
       <NottiClient persone={persone} notti={righe} giorno={q.giorno ?? null} primoGiorno={tappe?.giorno ?? null} oggi={oggi} />

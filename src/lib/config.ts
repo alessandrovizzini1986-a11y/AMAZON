@@ -24,7 +24,7 @@ export const CONFIG_DEFAULTS: Record<
   "forecast.promemoria.utenti": {
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Fatture Amazon → Forecast",
+    description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Fatture Soldi → Amazon → Forecast",
   },
   "telematica.case.station": {
     value: "[\"DER2\",\"GLS\"]",

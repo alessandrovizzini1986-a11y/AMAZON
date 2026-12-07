@@ -459,7 +459,7 @@ Negli esercizi clicchi **una cella del giorno** che chiederesti all'OS. Va bene 
     {
       slug: "la-verifica", titolo: "Fare la verifica sul sito", minuti: 8,
       obiettivo: "Usare la pagina Verifica tracking: dai file alle richieste per gli Operation Supervisor.",
-      testo: `Adesso sai cosa controllare. Il sito fa i conti al posto tuo: la pagina è **Personale → Presenze → Verifica tracking**.
+      testo: `Adesso sai cosa controllare. Il sito fa i conti al posto tuo: la pagina è **Persone → Presenze → Verifica tracking**.
 
 **I quattro passi**
 

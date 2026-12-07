@@ -287,7 +287,7 @@ Il secondo caso è serio: le ore di una persona finiscono sul conto sbagliato.
     {
       slug: "la-verifica-nel-sito", titolo: "La verifica nel sito, dall'inizio alla fine", minuti: 8,
       obiettivo: "Fare il controllo del mese nella pagina Presenze → GLS e sapere cosa chiedere.",
-      testo: `Tutto quello che hai visto nelle lezioni prima il sito lo fa da solo, in una pagina: **Personale → Presenze → GLS**.
+      testo: `Tutto quello che hai visto nelle lezioni prima il sito lo fa da solo, in una pagina: **Persone → Presenze → GLS**.
 
 **I passi**
 

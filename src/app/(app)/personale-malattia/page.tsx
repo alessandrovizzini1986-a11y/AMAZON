@@ -25,7 +25,7 @@ export default async function PersonaleMalattiaPage() {
   const dati = costoMalattia(righe.map((r) => ({ ...r, importo: Number(r.importo) })), assenze, molt);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Personale" title="Costo della malattia"
+      <PageHeader eyebrow="Persone" title="Costo della malattia"
         subtitle="Quanto costa all'azienda la malattia dei SIC, persona per persona, dal report payroll: carenza (i primi 3 giorni di ogni evento, al 100%) e integrazione. Chi costa di più non è chi ha più giorni, ma chi ha più eventi. La vedi solo tu." />
       <MalattiaClient {...dati} molt={molt} />
     </div>

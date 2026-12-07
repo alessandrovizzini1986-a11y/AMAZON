@@ -13,7 +13,7 @@ export default async function VerificaPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Personale · Presenze · passo 2"
+        eyebrow="Persone · Presenze · passo 2"
         title="Verifica tracking: Amazon, CCNL e Accordo"
         subtitle="Un solo controllo: chi ha lavorato davvero, i 6 giorni, le ore nella riga giusta. Ne esce l'elenco delle richieste per gli Operation Supervisor: quelle già chiuse non tornano."
       />

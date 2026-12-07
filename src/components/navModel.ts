@@ -7,7 +7,7 @@ import type { Role } from "@prisma/client";
 import { can, type Action } from "@/lib/rbac";
 import type { IconName } from "./icons";
 
-export type NavItem = { href: string; label: string; short?: string; icon: IconName; descr?: string };
+export type NavItem = { href: string; label: string; short?: string; icon: IconName; descr?: string; /** sezione: vedi SEZIONI */ sez?: string };
 export type NavGroup = { id: string; label: string; icon: IconName; items: NavItem[] };
 
 type Voce = NavItem & { perm: Action };
@@ -15,78 +15,75 @@ type Gruppo = { id: string; label: string; icon: IconName; voci: Voce[] };
 
 export const GRUPPI: Gruppo[] = [
   {
-    id: "home", label: "Home", icon: "home", voci: [
+    id: "home", label: "Oggi", icon: "home", voci: [
       { href: "/cruscotto", label: "Cruscotto", icon: "dashboard", perm: "home.view", descr: "capacità, fatturato, rotte e costi per rotta" },
-      { href: "/controlli", label: "Controlli", icon: "audit", perm: "users.manage", descr: "cosa non va: una riga per controllo, con i casi aperti" },
-      { href: "/caricamenti", label: "Caricamenti del mese", short: "Caricamenti", icon: "import", perm: "users.manage", descr: "ogni file: caricato fino a quando, e dove si carica" },
       { href: "/home", label: "Da fare", icon: "home", perm: "home.view", descr: "scadenze della settimana e del mese" },
-      { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
+      { href: "/dashboard", label: "Situazione per stazione", icon: "dashboard", perm: "dashboard.station", descr: "furgoni e canoni per stazione" },
     ],
   },
   {
-    id: "flotta", label: "Flotta", icon: "fleet", voci: [
-      { href: "/dashboard", label: "Situazione per stazione", icon: "dashboard", perm: "dashboard.station", descr: "furgoni e canoni per stazione" },
+    id: "personale", label: "Persone", icon: "presenze", voci: [
+      { href: "/presenze", label: "Presenze", icon: "presenze", perm: "presenze.view", descr: "tracking, controllo settimanale e fine mese" },
+      { href: "/personale-buste", label: "Buste paga", icon: "euro", perm: "users.manage", descr: "costo, straordinari, ferie e permessi, multe e danni" },
+      { href: "/personale-assenze", label: "Assenze e infortuni", icon: "dashboard", perm: "users.manage", descr: "malattia e infortuni di SIC e STD: dove intervenire" },
+      { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)" },
+      { href: "/divise-dpi", label: "Divise e DPI", icon: "orders", perm: "spedizioni.view", descr: "giacenze dal form di inventario e ordini" },
+    ],
+  },
+  {
+    id: "flotta", label: "Mezzi", icon: "fleet", voci: [
       { href: "/vehicles", label: "Mezzi", icon: "fleet", perm: "vehicle.view", descr: "dove si trova ogni targa" },
       { href: "/orders", label: "Furgoni in arrivo", icon: "orders", perm: "orders.view", descr: "ordini ai noleggiatori" },
       { href: "/officine", label: "Officine", icon: "wrench", perm: "officine.view", descr: "officine e carrozzerie autorizzate" },
       { href: "/vehicles/listini", label: "Listini noleggiatori", icon: "receipt", perm: "vehicle.manage", descr: "tariffe e confronto per classe" },
       { href: "/vehicles/aggiorna", label: "Aggiorna da Lista Targhe", icon: "import", perm: "import.run", descr: "attivi, cessati e canoni dal file" },
+      { href: "/telematica/mappa", label: "Mappa dei furgoni", short: "Mappa", icon: "map", perm: "users.manage", descr: "dove sono adesso i mezzi", sez: "telematica" },
+      { href: "/telematica/giornata", label: "Giornata di consegna", short: "Giornata", icon: "map", perm: "users.manage", descr: "cosa ha fatto ogni furgone in un giorno", sez: "telematica" },
+      { href: "/telematica/mese", label: "Furgoni: il mese", short: "Il mese", icon: "map", perm: "users.manage", descr: "km, ore, soste e rifornimenti per targa", sez: "telematica" },
+      { href: "/telematica/furgoni-casa", label: "Furgoni la notte a casa", short: "A casa", icon: "map", perm: "users.manage", descr: "furgoni fermi la sera a casa di un lavoratore: chi, quante volte", sez: "telematica" },
+      { href: "/telematica/carburante", label: "Carburante: Q8 e telematica", short: "Carburante", icon: "fuel", perm: "users.manage", descr: "pagamenti Q8 contro rifornimenti visti dai furgoni", sez: "telematica" },
+      { href: "/telematica", label: "Collegamento Targa e FlottaWeb", short: "Collegamento", icon: "settings", perm: "users.manage", descr: "prova l'accesso ai due portali", sez: "telematica" },
+      { href: "/telefoni", label: "Telefoni e SIM", icon: "settings", perm: "telefoni.view", descr: "a chi sono assegnati, PIN e PUK" },
     ],
   },
   {
-    id: "personale", label: "Personale", icon: "presenze", voci: [
-      { href: "/presenze", label: "Presenze", icon: "presenze", perm: "presenze.view", descr: "tracking, controllo settimanale e fine mese" },
-      { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon" },
-      { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox" },
-      { href: "/personale-assenze", label: "Assenze e infortuni", icon: "dashboard", perm: "users.manage", descr: "malattia e infortuni di SIC e STD: dove intervenire" },
-      { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)" },
+    id: "soldi", label: "Soldi", icon: "euro", voci: [
+      { href: "/fatture-amazon", label: "Fatture", icon: "receipt", perm: "fatture.registro", descr: "importa i PDF, registro e allineamento", sez: "amazon" },
+      { href: "/fatture-amazon/fatturato", label: "Fatturato", icon: "dashboard", perm: "fatturato.view", descr: "per mese, DS e classe", sez: "amazon" },
+      { href: "/fatture-amazon/rimborsi", label: "Rimborsi", icon: "euro", perm: "fatturato.view", descr: "parcheggi, pedaggi, carburante, training", sez: "amazon" },
+      { href: "/fatture-amazon/carburante", label: "Carburante e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "amazon" },
+      { href: "/fatture-amazon/forecast", label: "Forecast", icon: "refresh", perm: "forecast.view", descr: "rotte previste, stima del mese e storico", sez: "amazon" },
+      { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi" },
+      { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox", sez: "costi" },
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze" },
-      { href: "/personale-buste", label: "Buste paga", icon: "euro", perm: "users.manage", descr: "costo, straordinari, ferie residue, multe e danni" },
+      { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
+      { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante", sez: "spese" },
+      { href: "/carburante-telepass/telepass", label: "Telepass", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
+      { href: "/carburante-telepass/q8", label: "Carburante Q8", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "spese" },
+      { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
+      { href: "/carburante-telepass/area-c", label: "Area C", icon: "fuel", perm: "telepass.view", descr: "targhe restituite ancora attive e mezzi senza attivazione", sez: "spese" },
+      { href: "/carburante-telepass/storico", label: "File già elaborati", icon: "import", perm: "telepass.run", descr: "mesi lavorati fuori dal sito", sez: "spese" },
     ],
   },
   {
-    // i furgoni visti dalla telematica (Targa, FlottaWeb): solo Admin
-    id: "telematica", label: "Telematica", icon: "map", voci: [
-      { href: "/telematica/mappa", label: "Mappa dei furgoni", short: "Mappa", icon: "map", perm: "users.manage", descr: "dove sono adesso i mezzi" },
-      { href: "/telematica/giornata", label: "Giornata di consegna", short: "Giornata", icon: "map", perm: "users.manage", descr: "cosa ha fatto ogni furgone in un giorno" },
-      { href: "/telematica/mese", label: "Furgoni: il mese", short: "Il mese", icon: "map", perm: "users.manage", descr: "km, ore, soste e rifornimenti per targa" },
-      { href: "/telematica/furgoni-casa", label: "Furgoni la notte a casa", short: "A casa", icon: "map", perm: "users.manage", descr: "furgoni fermi la sera a casa di un lavoratore: chi, quante volte" },
-      { href: "/telematica/carburante", label: "Carburante: Q8 e telematica", short: "Carburante", icon: "fuel", perm: "users.manage", descr: "pagamenti Q8 contro rifornimenti visti dai furgoni" },
-      { href: "/telematica", label: "Collegamento Targa e FlottaWeb", short: "Collegamento", icon: "settings", perm: "users.manage", descr: "prova l'accesso ai due portali" },
-    ],
-  },
-  {
-    id: "amazon", label: "Amazon", icon: "receipt", voci: [
-      { href: "/fatture-amazon", label: "Fatture", icon: "receipt", perm: "fatture.registro", descr: "importa i PDF, registro e allineamento" },
-      { href: "/fatture-amazon/fatturato", label: "Fatturato", icon: "dashboard", perm: "fatturato.view", descr: "per mese, DS e classe" },
-      { href: "/fatture-amazon/rimborsi", label: "Rimborsi", icon: "euro", perm: "fatturato.view", descr: "parcheggi, pedaggi, carburante, training" },
-      { href: "/fatture-amazon/carburante", label: "Carburante e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni" },
-      { href: "/fatture-amazon/forecast", label: "Forecast", icon: "refresh", perm: "forecast.view", descr: "rotte previste, stima del mese e storico" },
+    id: "controlli", label: "Controlli", icon: "audit", voci: [
+      { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", descr: "cosa non va: una riga per controllo, con i casi aperti" },
+      { href: "/personale-buste/controlli", label: "Controlli sulle buste", short: "Buste", icon: "audit", perm: "users.manage", descr: "forfait, assenze non retribuite, trattenute, carenza" },
       { href: "/compliance", label: "Compliance Tool", icon: "audit", perm: "compliance.view", descr: "documenti da caricare sul portale: chi, entro quando, cosa manca" },
     ],
   },
   {
-    id: "spese", label: "Spese mezzi", icon: "fuel", voci: [
-      { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante" },
-      { href: "/carburante-telepass/telepass", label: "Telepass", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese" },
-      { href: "/carburante-telepass/q8", label: "Carburante Q8", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8" },
-      { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta" },
-      { href: "/carburante-telepass/area-c", label: "Area C", icon: "fuel", perm: "telepass.view", descr: "targhe restituite ancora attive e mezzi senza attivazione" },
-      { href: "/carburante-telepass/storico", label: "File già elaborati", icon: "import", perm: "telepass.run", descr: "mesi lavorati fuori dal sito" },
-    ],
-  },
-  {
-    // cose che si consultano o si usano al bisogno, non lavori del mese
-    id: "strumenti", label: "Strumenti", icon: "wrench", voci: [
-      { href: "/telefoni", label: "Telefoni e SIM", icon: "settings", perm: "telefoni.view", descr: "a chi sono assegnati, PIN e PUK" },
-      { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", descr: "portale GLS e bollettino in PDF" },
-      { href: "/divise-dpi", label: "Divise e DPI", icon: "orders", perm: "spedizioni.view", descr: "giacenze dal form di inventario e ordini" },
+    id: "archivio", label: "Archivio", icon: "import", voci: [
+      { href: "/caricamenti", label: "Caricamenti del mese", short: "Caricamenti", icon: "import", perm: "users.manage", descr: "ogni file: caricato fino a quando, e dove si carica" },
+      { href: "/personale-buste/archivio", label: "Archivio buste", icon: "import", perm: "users.manage", descr: "tutti i cedolini, voce per voce, e le persone per mese" },
+      { href: "/personale-buste/anagrafica", label: "Anagrafica HR completa", short: "Anagrafica HR", icon: "users", perm: "users.manage", descr: "la scheda di ogni persona dal file HR" },
       { href: "/archivio", label: "Archivio file", icon: "import", perm: "home.view", descr: "i file trascinati, chi li ha caricati" },
+      { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", descr: "portale GLS e bollettino in PDF" },
+      { href: "/portali", label: "Portali fornitori", icon: "settings", perm: "users.manage", descr: "indirizzi e accessi di noleggiatori, Telepass, Q8" },
       { href: "/segnalibri", label: "Segnalibri", icon: "wrench", perm: "home.view", descr: "pulsanti per i preferiti del browser, da usare sui portali" },
     ],
   },
   {
-    // a destra nella barra in alto, come Gestione
     id: "aiuto", label: "Aiuto", icon: "book", voci: [
       { href: "/training", label: "Il mio training", icon: "book", perm: "training.view", descr: "percorso della stagista" },
       { href: "/corsi", label: "Corsi", icon: "book", perm: "vademecum.view", descr: "lezioni ed esercizi, una regola alla volta" },
@@ -97,29 +94,43 @@ export const GRUPPI: Gruppo[] = [
     ],
   },
   {
-    id: "gestione", label: "Gestione", icon: "settings", voci: [
+    id: "gestione", label: "Impostazioni", icon: "settings", voci: [
       { href: "/users", label: "Utenti", icon: "users", perm: "users.manage", descr: "chi entra, ruolo, password e voci che vede" },
       { href: "/uso", label: "Uso del sito", icon: "dashboard", perm: "users.manage", descr: "quali pagine si usano davvero, e quali no" },
       { href: "/richieste", label: "Richieste di modifica", icon: "wrench", perm: "users.manage", descr: "chieste nella chat dell'assistente, per Claude Code" },
       { href: "/audit", label: "Registro attività", icon: "audit", perm: "audit.viewFull", descr: "chi ha fatto cosa, e quando" },
       { href: "/config", label: "Configurazione", icon: "settings", perm: "config.manage", descr: "impostazioni del sito" },
-      { href: "/portali", label: "Portali fornitori", icon: "settings", perm: "users.manage", descr: "indirizzi e accessi di noleggiatori, Telepass, Q8" },
       { href: "/import", label: "Import iniziale", icon: "import", perm: "import.run", descr: "caricamenti massivi da Excel, di rado" },
     ],
   },
 ];
 
 /**
- * Gruppi che sono una sezione a sé: nel menu una sola voce (apre la prima pagina che l'utente vede),
- * dentro le pagine una barra di schede. Le voci restano nel modello: permessi, voci nascoste, statistica e ricerca.
+ * Sezioni: voci dello stesso gruppo che nel menu diventano una voce sola (apre la prima che l'utente vede) e dentro le
+ * pagine hanno una barra di schede. Le voci restano nel modello: permessi, voci nascoste, statistica e ricerca.
  */
-export const GRUPPI_SEZIONE = ["telematica"];
+export const SEZIONI: Record<string, { label: string; icon: IconName; descr: string }> = {
+  telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa, carburante" },
+  amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, carburante e km, forecast" },
+  costi: { label: "Costo del personale", icon: "euro", descr: "stima a metà e fine mese e consuntivo, Amazon e GLS" },
+  spese: { label: "Carburante, Telepass e Area C", icon: "fuel", descr: "stato del mese, Telepass, Q8, fuel card, Area C" },
+};
 
-/** Come il gruppo si mostra nel menu: una sezione diventa una voce sola, con le schede elencate nella descrizione. */
-export const comeVoceMenu = (g: NavGroup): NavGroup =>
-  GRUPPI_SEZIONE.includes(g.id) && g.items.length > 1
-    ? { ...g, items: [{ ...g.items[0], label: g.label, icon: g.icon, descr: g.items.map((v) => v.short ?? v.label).join(", ").toLowerCase() }] }
-    : g;
+/** Come il gruppo si mostra nel menu: le voci di una sezione diventano una sola, con le schede elencate nella descrizione. */
+export const comeVoceMenu = (g: NavGroup): NavGroup => {
+  if (!g.items.some((v) => v.sez)) return g;
+  const items: NavItem[] = [];
+  for (const v of g.items) {
+    if (!v.sez) { items.push(v); continue; }
+    if (items.some((x) => x.sez === v.sez)) continue;
+    const tutte = g.items.filter((x) => x.sez === v.sez);
+    items.push(tutte.length > 1 ? { ...v, label: SEZIONI[v.sez].label, short: undefined, icon: SEZIONI[v.sez].icon, descr: SEZIONI[v.sez].descr } : v);
+  }
+  return { ...g, items };
+};
+
+/** Le schede di una sezione che l'utente vede (permessi e voci nascoste compresi). */
+export const schedeSezione = (role: Role, nascosti: string[], sez: string): NavItem[] => menuPer(role, nascosti).flatMap((g) => g.items).filter((v) => v.sez === sez);
 
 /** Gruppi che nella barra in alto stanno a destra, separati dai gruppi di lavoro. */
 export const GRUPPI_DESTRA = ["aiuto", "gestione"];
@@ -141,7 +152,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/cruscotto", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-malattia", "/personale-rotta", "/richieste", "/telematica/furgoni-casa"];
+export const SOLO_SUPER = ["/cruscotto", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-rotta", "/richieste", "/telematica/furgoni-casa"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);

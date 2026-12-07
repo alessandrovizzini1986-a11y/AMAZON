@@ -37,7 +37,7 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, Number(mese.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Personale · GLS Castel Maggiore (CDC 5565)" title="Costi GLS"
+      <PageHeader eyebrow="Soldi · Costo del personale · GLS Castel Maggiore (CDC 5565)" title="Costi GLS"
         subtitle="Trascina i file presenze di Castel Maggiore (mese e mese prima), il DB_CDL_base con il foglio SIC GLS BO e, se ce l'hai, l'export Badgebox e il payroll del mese. I file restano in questo browser; del payroll il sito conserva le righe del CDC 5565, così non devi ricaricarlo." />
       <GlsClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}

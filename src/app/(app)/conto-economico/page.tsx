@@ -50,7 +50,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
   const mancanti = [...qui.perStation.flatMap((r) => [r.ricavi, ...VOCI_COSTO.map((v) => r.costi[v])]).filter((f) => f.valore === null && f.fonte).map((f) => f.fonte)];
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Home" title="Conto economico"
+      <PageHeader eyebrow="Oggi" title="Conto economico"
         subtitle="Per cliente e mese: ricavi meno costi di personale, mezzi, carburante, pedaggi e parcheggi, con quello che il sito ha già. Amazon (CDC 5569) per DS, GLS (CDC 5565) con la fattura open book stimata. È una vista di controllo: i numeri ufficiali restano quelli dei file F.O." />
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href="/conto-economico" />

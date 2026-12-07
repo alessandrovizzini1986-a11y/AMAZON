@@ -14,7 +14,7 @@ export default async function SettimanalePage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Personale · Presenze · passo 2"
+        eyebrow="Persone · Presenze · passo 2"
         title="Controllo settimanale: tracking vs Amazon"
         subtitle="Usa i file dell'archivio (anche quelli caricati da un altro PC). Scegli periodo e station, esegui il controllo, copia i messaggi per gli Ops e salva l'esecuzione."
       />

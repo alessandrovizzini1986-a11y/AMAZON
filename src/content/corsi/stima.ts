@@ -44,10 +44,10 @@ Il mese non è finito, quindi i dati ci sono solo per una parte: si prendono le 
 | Passo | Cosa fai | Dove |
 |---|---|---|
 | 1 | Scarichi i CSV di Amazon e raccogli i tracking SIC e STD di tutte le station | Portale Amazon, cartelle degli OS |
-| 2 | Fai la **verifica dei tracking** e mandi le richieste agli OS | Personale → Presenze → Verifica tracking |
+| 2 | Fai la **verifica dei tracking** e mandi le richieste agli OS | Persone → Presenze → Verifica tracking |
 | 3 | Aspetti le correzioni importanti e ricarichi i tracking corretti | Archivio file |
 | 4 | Prendi il file **presenze GLS Delivery** del mese | Cartella GLS (sotto) |
-| 5 | Fai la **stima di metà mese** e scarichi il foglio | Personale → Costi del personale → Stima di metà mese |
+| 5 | Fai la **stima di metà mese** e scarichi il foglio | Soldi → Costo del personale → Stima di metà mese |
 | 6 | Copi il foglio nel file **${NOME_FILE_STIMA}** | Cartella condivisa (sotto) |
 | 7 | Avvisi che la stima è pronta: il file si allega alla mail mensile | Mail |
 
@@ -160,7 +160,7 @@ In una riga sola: **mese intero = totale ÷ giorno della stima × giorni del mes
     {
       slug: "farla-sul-sito", titolo: "Fare la stima sul sito e metterla nel file", minuti: 8,
       obiettivo: "Fare tutta la stima da sola: dal sito al foglio dentro il file Stima Costi.",
-      testo: `Le ore non si contano a mano: le conta il sito dai tracking che hai già verificato. La pagina è **Personale → Costi del personale → Stima di metà mese**.
+      testo: `Le ore non si contano a mano: le conta il sito dai tracking che hai già verificato. La pagina è **Soldi → Costo del personale → Stima di metà mese**.
 
 **Sul sito**
 

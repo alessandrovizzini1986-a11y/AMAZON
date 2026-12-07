@@ -42,7 +42,7 @@ I documenti di Adecco li chiediamo ad Adecco, quelli di Professional Solutions a
 
 Quindi ogni cosa si fa **due volte**: carichi il file sul portale, poi lo segni nel registro. Se salti la seconda, il registro dice che manca ancora.
 
-**Dove sta il registro.** Menu **Amazon → Compliance Tool**. Si apre sulla vista **Situazione**: le urgenze in alto, un anello per ogni mese e tre colonne (manca, in validazione, a posto).
+**Dove sta il registro.** Menu **Controlli → Compliance Tool**. Si apre sulla vista **Situazione**: le urgenze in alto, un anello per ogni mese e tre colonne (manca, in validazione, a posto).
 
 **Le password.** Utente e password del portale non si scrivono nel sito, non si mandano in chat e non si mettono nelle mail. Ognuno entra con le sue.
 

@@ -19,7 +19,7 @@ export default async function CaricamentiPage() {
   const da = "l'ultimo periodo salvato da ogni caricamento";
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Archivio e impostazioni" title="Caricamenti del mese" subtitle="Tutti i file che entrano nel sito, in un posto solo: fino a quando è caricato ognuno e dove si carica. La vedi solo tu." />
+      <PageHeader eyebrow="Archivio" title="Caricamenti del mese" subtitle="Tutti i file che entrano nel sito, in un posto solo: fino a quando è caricato ognuno e dove si carica. La vedi solo tu." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">File seguiti<Guida cosa="Quanti file diversi alimentano il sito." da={da} come="Conta le righe di questa pagina." /></div><div className="mt-1 text-2xl font-bold tabular-nums">{c.length}</div></div>
         <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">A posto<Guida cosa="File caricati di recente." da={da} come="L'ultimo periodo coperto è dentro la tolleranza del file (per esempio 45 giorni per un file mensile)." /></div><div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">{c.length - indietro - mai}</div></div>

@@ -42,7 +42,7 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Gestione" title="Uso del sito" subtitle="Quali pagine vengono aperte, da quante persone, per quanti giorni e per quanto tempo. Serve a decidere cosa tenere, cosa ridurre e cosa togliere. La vedi solo tu." />
+      <PageHeader eyebrow="Impostazioni" title="Uso del sito" subtitle="Quali pagine vengono aperte, da quante persone, per quanti giorni e per quanto tempo. Serve a decidere cosa tenere, cosa ridurre e cosa togliere. La vedi solo tu." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {PERIODI.map((g) => <Link key={g} href={link(g, q.chi)} className={g === giorni ? "btn-primary" : "btn-secondary"}>Ultimi {g} giorni</Link>)}
         <span className="mx-1 h-6 w-px bg-slate-200" />
