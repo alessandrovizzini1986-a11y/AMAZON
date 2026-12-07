@@ -52,20 +52,20 @@ export default async function HomePage() {
   // incroci dell'organico HR con telefoni, SIM e anagrafica costi: nomi solo nella pagina Buste paga (super admin)
   if (incroci) {
     const inc = await incroci;
-    if (inc?.daRitirare.length) avvisi.push({ testo: <><b>{inc.daRitirare.length} {inc.daRitirare.length === 1 ? "persona uscita ha" : "persone uscite hanno"}</b> ancora telefono o SIM a loro nome: da ritirare</>, href: "/personale-buste#incroci", grave: true });
-    if (inc?.inScadenza.length) avvisi.push({ testo: <><b>{inc.inScadenza.length} {inc.inScadenza.length === 1 ? "contratto a termine scade" : "contratti a termine scadono"}</b> entro 60 giorni (il primo tra {inc.inScadenza[0].giorni} giorni)</>, href: "/personale-buste#incroci" });
-    if (inc && inc.mancanoInCdl.length + inc.cdlDaTogliere.length > 0) avvisi.push({ testo: <>L&apos;anagrafica dei costi non combacia con l&apos;organico HR: {inc.mancanoInCdl.length} in forza senza costo, {inc.cdlDaTogliere.length} con costo ma non più in forza</>, href: "/personale-buste#incroci" });
+    if (inc?.daRitirare.length) avvisi.push({ testo: <><b>{inc.daRitirare.length} {inc.daRitirare.length === 1 ? "persona uscita ha" : "persone uscite hanno"}</b> ancora telefono o SIM a loro nome: da ritirare</>, href: "/personale-buste?scheda=organico#incroci", grave: true });
+    if (inc?.inScadenza.length) avvisi.push({ testo: <><b>{inc.inScadenza.length} {inc.inScadenza.length === 1 ? "contratto a termine scade" : "contratti a termine scadono"}</b> entro 60 giorni (il primo tra {inc.inScadenza[0].giorni} giorni)</>, href: "/personale-buste?scheda=organico#incroci" });
+    if (inc && inc.mancanoInCdl.length + inc.cdlDaTogliere.length > 0) avvisi.push({ testo: <>L&apos;anagrafica dei costi non combacia con l&apos;organico HR: {inc.mancanoInCdl.length} in forza senza costo, {inc.cdlDaTogliere.length} con costo ma non più in forza</>, href: "/personale-buste?scheda=organico#incroci" });
   }
   if (std) {
     const q = await std;
     const scad = q ? inScadenzaNelMese(q.contratti, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })).length : 0;
-    if (scad) avvisi.push({ testo: <><b>{scad} {scad === 1 ? "contratto STD scade" : "contratti STD scadono"}</b> questo mese (file dell&apos;agenzia al {q!.versione.slice(8)}/{q!.versione.slice(5, 7)}): da prorogare o lasciar scadere</>, href: "/personale-buste#std" });
+    if (scad) avvisi.push({ testo: <><b>{scad} {scad === 1 ? "contratto STD scade" : "contratti STD scadono"}</b> questo mese (file dell&apos;agenzia al {q!.versione.slice(8)}/{q!.versione.slice(5, 7)}): da prorogare o lasciar scadere</>, href: "/personale-buste?scheda=organico#std" });
   }
   if (rolExf) {
     const r = await rolExf;
     if (r?.totali.persone) {
       const giorni = Math.ceil((Date.parse(r.scadenza + "T23:59:59Z") - Date.now()) / 864e5);
-      avvisi.push({ testo: <><b>{r.totali.persone} persone</b> devono ancora godere ROL ed ex festività {r.anno}: {r.totali.rol.toLocaleString("it-IT")} h di ROL e {r.totali.exfest.toLocaleString("it-IT")} h di ex festività{r.totali.valore ? ` (${r.totali.valore.toLocaleString("it-IT")} €)` : ""}. Entro il 31/03 (mancano {giorni} giorni), poi si pagano ad aprile</>, href: "/personale-buste#rol-exf", grave: giorni <= 31 });
+      avvisi.push({ testo: <><b>{r.totali.persone} persone</b> devono ancora godere ROL ed ex festività {r.anno}: {r.totali.rol.toLocaleString("it-IT")} h di ROL e {r.totali.exfest.toLocaleString("it-IT")} h di ex festività{r.totali.valore ? ` (${r.totali.valore.toLocaleString("it-IT")} €)` : ""}. Entro il 31/03 (mancano {giorni} giorni), poi si pagano ad aprile</>, href: "/personale-buste?scheda=ferie#rol-exf", grave: giorni <= 31 });
     }
   }
   const avvisiVisti = avvisi.filter((a) => !nascosta(a.href));

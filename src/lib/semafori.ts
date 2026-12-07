@@ -49,7 +49,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
     guida: { cosa: "Persone con almeno 4 eventi di malattia nell'anno e nessun giorno di carenza ridotta.", da: "l'Archivio buste e i calendari dei LUL", come: "Eventi dai calendari, carenza dalle voci in busta.", perche: "La soglia è una scelta prudente del sito: è una domanda per l'ufficio paghe, non un errore certo." } });
   const diff = confronto?.mese ? confronto.righe.filter((r) => "esito" in r && r.esito !== "UGUALE").length : null;
   metti({ id: "tracking", gruppo: "Buste paga", titolo: "Ore del tracking diverse dalla busta", casi: diff,
-    dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste",
+    dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste?scheda=tracking",
     guida: { cosa: "Persone per cui le ore scritte dalla station nel tracking non tornano con quelle pagate in busta.", da: "il tracking di Presenze → Fine mese e le buste", come: "Confronto per persona, voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldo di ferie e permessi che scende dalla parte sbagliata." } });
   const daVer = notti ? notti.find((x) => x.stato === "DA_VERIFICARE")?._count._all ?? 0 : null;
   metti({ id: "notti", gruppo: "Mezzi", titolo: "Furgoni la notte a casa di un lavoratore", casi: daVer, grave: true,
@@ -64,7 +64,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
     dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}` : "", href: "/compliance",
     guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale e non ancora chiusi.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e stato non validato (o non caricato, per i folder senza validazione).", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
   metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
-    dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste",
+    dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
     guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });
   return ordinaSemafori(s);
 }

@@ -11,7 +11,7 @@ export type DatiBuste = {
   oreStr: Pick<OrePersona, "mese" | "station" | "gruppo" | "codice" | "nome" | "oreLav" | "oreStr">[];
   ferieStation: FerieStation[]; addebiti: Addebito[]; ferieUltime: RateiPersona[]; fineAnno: Record<string, FineAnno>; valoriAssenze: Record<string, ValoreAssenza>; rateiFerie: RateoFerie[]; stime: Record<string, { mese: string; ferie: number | null; rol: number | null; exfest: number | null }>; rotte: { mese: string; station: string; gruppo: Gruppo; rotte: number }[];
 };
-type Scheda = "COSTO" | "VOCI" | "ORE" | "FERIE" | "MULTE";
+export type SchedaBuste = "COSTO" | "VOCI" | "ORE" | "FERIE" | "MULTE";
 type Misura = "STIMATO" | "LORDO" | "TESTA" | "ROTTA" | "TESTE";
 
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -33,8 +33,8 @@ const thn = th + " text-right";
 const td = "px-2 py-1.5 border-b border-slate-100 whitespace-nowrap";
 const tdn = td + " text-right tabular-nums";
 
-export function BusteClient({ dati, gls }: { dati: DatiBuste; gls: boolean }) {
-  const [scheda, setScheda] = useState<Scheda>("COSTO");
+/** `scheda` la sceglie la pagina (un indirizzo per scheda): qui arrivano solo i dati che servono a quella. */
+export function BusteClient({ dati, gls, scheda }: { dati: DatiBuste; gls: boolean; scheda: SchedaBuste }) {
   const [gruppo, setGruppo] = useState<Gruppo>("SIC");
   const [station, setStation] = useState<string>("TUTTE");
   const [misura, setMisura] = useState<Misura>("STIMATO");
@@ -71,8 +71,6 @@ export function BusteClient({ dati, gls }: { dati: DatiBuste; gls: boolean }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        {(["COSTO", "VOCI", "ORE", "FERIE", "MULTE"] as Scheda[]).map((s) => <button key={s} className={scheda === s ? "btn-primary" : "btn-secondary"} onClick={() => setScheda(s)}>{{ COSTO: "Costo", VOCI: "Voci variabili", ORE: "Ore e straordinari", FERIE: "Ferie residue", MULTE: "Multe e danni" }[s]}</button>)}
-        <span className="mx-1 h-6 w-px bg-slate-200" />
         {!gls && (["SIC", "STD"] as Gruppo[]).map((x) => <button key={x} className={gruppo === x ? "btn-primary" : "btn-secondary"} onClick={() => setGruppo(x)}>{x}</button>)}
         {!gls && <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station"><option value="TUTTE">Tutte le station</option>{stations.map((s) => <option key={s}>{s}</option>)}</select>}
       </div>

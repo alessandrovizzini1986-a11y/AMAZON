@@ -31,7 +31,7 @@ export function Confronto({ d }: { d: { mesi: string[]; mese: string | null; rig
           <h2 className="text-[17px] font-semibold">Tracking contro buste · lavoro di {nome(d.mese)}</h2>
           <p className="max-w-3xl text-sm text-ink-muted">Le ore che la station ha scritto nel tracking contro quelle che l&apos;ufficio paghe ha messo in busta, persona per persona (SIC). Differenze sotto un quarto d&apos;ora non contano. Se le ore tornano ma sotto un&apos;altra voce (ROL al posto di ferie, supplementare al posto di straordinario) lo dice.</p>
         </div>
-        {d.mesi.length > 1 && <div className="flex flex-wrap gap-1.5 text-sm">{d.mesi.map((m) => <Link key={m} href={`/personale-buste?confronto=${m}#confronto`} className={m === d.mese ? "btn-primary" : "btn-secondary"}>{MESI[Number(m.slice(5)) - 1].slice(0, 3)}</Link>)}</div>}
+        {d.mesi.length > 1 && <div className="flex flex-wrap gap-1.5 text-sm">{d.mesi.map((m) => <Link key={m} href={`/personale-buste?scheda=tracking&confronto=${m}`} className={m === d.mese ? "btn-primary" : "btn-secondary"}>{MESI[Number(m.slice(5)) - 1].slice(0, 3)}</Link>)}</div>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
