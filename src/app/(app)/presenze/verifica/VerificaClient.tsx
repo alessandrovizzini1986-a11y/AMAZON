@@ -10,6 +10,7 @@ import { ETICHETTA_STATO, ETICHETTA_TIPO, GRUPPI_TIPO, ORDINE_TIPO, gruppoDi, pe
 import { caricaDatiMese } from "@/lib/presenze/carica";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { aggiornaRichieste, richiesteDelMese, sincronizzaRichieste, type RichiestaVista } from "../actions";
 
@@ -127,8 +128,8 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
   }).filter((m) => m.nAnomalie > 0);
 
   const excel = async () => scarica((await import("@/lib/presenze/excelVerifica")).excelVerifica({ mese: p.mese, finoA: p.finoA, utente, richieste: righe, verifica, avvisi }), `Verifica_tracking_${p.mese}_al_${p.finoA.slice(8)}.xlsx`);
-  const tile = (titolo: string, n: number, sotto: string, tono: string, onClick?: () => void) => (
-    <button type="button" onClick={onClick} className={`card p-4 text-left ${tono}`}><div className="text-sm font-medium text-ink-muted">{titolo}</div><div className="text-3xl font-bold">{n}</div><div className="text-xs text-ink-muted">{sotto}</div></button>
+  const tile = (titolo: string, n: number, sotto: string, tono: string, onClick?: () => void, guida?: { cosa: string; da: string; come?: string; perche?: string }) => (
+    <button type="button" onClick={onClick} className={`card p-4 text-left ${tono}`}><div className="text-sm font-medium text-ink-muted">{titolo}{guida && <Guida {...guida} />}</div><div className="text-3xl font-bold">{n}</div><div className="text-xs text-ink-muted">{sotto}</div></button>
   );
 
   return (
@@ -158,7 +159,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
 
       {file.length > 0 && (
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">Cosa ho letto</h2>
+          <h2 className="mb-2 text-[19px] font-semibold">Cosa ho letto<Guida cosa="Per ogni station, quali file ha trovato la verifica: tracking SIC e STD, tracking del mese prima, giorni con e senza CSV di Amazon." da="I file caricati in Presenze → Archivio file." come="«Manca» in rosso = il file non c'è e quel controllo non si può fare. Senza il tracking del mese prima la settimana a cavallo dei due mesi può non essere controllata." perche="Prima di fidarti del risultato guarda che la verifica abbia letto tutto." /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th>Tracking SIC</th><th>Tracking STD</th><th>Mese prima</th><th>Giorni con CSV Amazon</th><th>Giorni senza CSV</th></tr></thead>
             <tbody>{file.map((f) => (
@@ -176,11 +177,11 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
       {righe.length > 0 && (
         <>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {tile("Da chiedere", conta("DA_FARE"), "non ancora mandate all'OS", conta("DA_FARE") ? "border-danger bg-danger-soft" : "", () => setFStato("DA_FARE"))}
-            {tile("Chieste", conta("RICHIESTA"), "aspetto la risposta", conta("RICHIESTA") ? "border-warn bg-warn-soft" : "", () => setFStato("RICHIESTA"))}
-            {tile("OK, chiuse", conta("OK"), "non tornano più", "", () => setFStato("OK"))}
-            {tile("Sparite da sole", conta("RISOLTA"), "tracking corretto", "", () => setFStato("RISOLTA"))}
-            {tile("6° giorno di domenica", verifica?.seiDomenica.length ?? 0, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "")}
+            {tile("Da chiedere", conta("DA_FARE"), "non ancora mandate all'OS", conta("DA_FARE") ? "border-danger bg-danger-soft" : "", () => setFStato("DA_FARE"), { cosa: "Quante richieste non sono ancora state mandate all'Operation Supervisor.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «Da chiedere». Toccando il riquadro l'elenco sotto mostra solo quelle.", perche: "È il lavoro ancora da fare: finché non è a zero ci sono domande da mandare." })}
+            {tile("Chieste", conta("RICHIESTA"), "aspetto la risposta", conta("RICHIESTA") ? "border-warn bg-warn-soft" : "", () => setFStato("RICHIESTA"), { cosa: "Quante richieste sono già state mandate e aspettano la risposta dell'Operation Supervisor.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «Chiesta, aspetto risposta».", perche: "Per sapere quante risposte mancano e chi sollecitare." })}
+            {tile("OK, chiuse", conta("OK"), "non tornano più", "", () => setFStato("OK"), { cosa: "Quante richieste hanno avuto risposta e sono state chiuse con OK.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «OK, chiusa». Al prossimo controllo non vengono riproposte.", perche: "Per vedere quanto del lavoro del mese è già chiuso." })}
+            {tile("Sparite da sole", conta("RISOLTA"), "tracking corretto", "", () => setFStato("RISOLTA"), { cosa: "Quante richieste salvate non servono più, perché l'ultimo controllo non le ha più trovate.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Una richiesta salvata che il nuovo controllo non trova più, in una station appena controllata, passa a «Sparita da sola». Quelle già OK restano OK.", perche: "Di solito vuol dire che la station ha corretto il tracking: non c'è più niente da chiedere." })}
+            {tile("6° giorno di domenica", verifica?.seiDomenica.length ?? 0, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "", undefined, { cosa: "Quante volte nel mese un driver ha lavorato 5 giorni più la domenica.", da: "L'ultima verifica fatta in questa pagina sui file di tracking delle station. Prima di premere «Fai la verifica» resta a zero.", perche: "È dentro la regola dei 6 giorni su 7, ma è il limite: lo vedi già qui, senza aspettare fine mese." })}
           </section>
 
           <section className="card flex flex-col gap-3 p-4 md:p-5">
@@ -220,7 +221,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
 
           {messaggi.length > 0 && (
             <section className="flex flex-col gap-3">
-              <h2 className="text-[19px] font-semibold">Messaggi per gli OS (solo le righe da chiedere)</h2>
+              <h2 className="text-[19px] font-semibold">Messaggi per gli OS (solo le righe da chiedere)<Guida cosa="Un messaggio già scritto per ogni station, con le sole richieste ancora da mandare." da="Le richieste di questa pagina nello stato «Da chiedere». Il nome nel saluto viene da Presenze → Configurazione." perche="Copi, incolli in Teams e poi segni le righe come chieste: così non le rimandi due volte." /></h2>
               <p className="text-sm text-ink-muted">Copia il messaggio, incollalo in Teams e poi premi «Segna come chieste» filtrando la station: così al prossimo giro non le rimandi.</p>
               <div className="grid gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </section>
@@ -230,7 +231,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
 
       {verifica && verifica.seiDomenica.length > 0 && (
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">6° giorno di domenica: 5 giorni + la domenica ({verifica.seiDomenica.length})</h2>
+          <h2 className="mb-1 text-[19px] font-semibold">6° giorno di domenica: 5 giorni + la domenica ({verifica.seiDomenica.length})<Guida cosa="I driver che in una settimana hanno lavorato 5 giorni più la domenica, con il giorno di riposo e le ore della settimana." da="I file di tracking SIC e STD delle station, letti dalla verifica appena fatta." perche="Sono in regola, ma al limite: li trovi già qui, così a fine mese non devi ricontrollarli." /></h2>
           <p className="mb-3 text-sm text-ink-muted">Sono dentro la regola (6 giorni su 7), ma è il limite: li trovi già qui, così a fine mese non devi ricontrollarli. Se lavorano anche il giorno dopo il riposo salta fuori da solo tra le richieste «7 o più giorni di fila».</p>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th>Pop.</th><th>Driver</th><th>Contratto</th><th>Domenica</th><th>Giorno di riposo</th><th className="text-right">Ore della settimana</th></tr></thead>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Guida } from "@/components/Guida";
 import type { RigaVista } from "@/lib/compliance/dati";
 import { giorniA, it, MESI } from "@/domain/compliance/scadenze";
 import { colorePortale, mia, puoSpuntare, type ColorePortale } from "@/domain/compliance/stato";
@@ -10,10 +11,10 @@ import { nomeEntita } from "@/domain/compliance/mail";
 const TINTA: Record<ColorePortale, string> = { ROSSO: "#ef9a9a", GIALLO: "#ffe082", VERDE: "#a5d6a7", VERDE_PIENO: "#22b033", GRIGIO: "#d5dbe3" };
 type Gruppo = "MANCA" | "ATTESA" | "FATTO";
 const gruppo = (r: RigaVista): Gruppo => { const c = colorePortale(r.stato, r.workflow); return c === "ROSSO" ? "MANCA" : c === "GIALLO" ? "ATTESA" : "FATTO"; };
-const COLONNA: Record<Gruppo, { titolo: string; sotto: string; tinta: string; testo: string }> = {
-  MANCA: { titolo: "Manca", sotto: "non caricato o respinto", tinta: "#ef9a9a", testo: "#9b1c1c" },
-  ATTESA: { titolo: "In validazione", sotto: "caricato, Amazon controlla", tinta: "#ffe082", testo: "#7a5b00" },
-  FATTO: { titolo: "A posto", sotto: "validato o caricato senza controllo", tinta: "#a5d6a7", testo: "#1b6b2a" },
+const COLONNA: Record<Gruppo, { titolo: string; sotto: string; tinta: string; testo: string; guida: { cosa: string; da: string; come?: string; perche?: string } }> = {
+  MANCA: { titolo: "Manca", sotto: "non caricato o respinto", tinta: "#ef9a9a", testo: "#9b1c1c", guida: { cosa: "I documenti del mese scelto che sul portale non ci sono ancora, o che Amazon ha respinto.", da: "Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa.", come: "Sono le righe non ancora segnate come caricate (da richiedere, richieste, ricevute) e quelle respinte. L'etichetta dice quanto manca alla chiusura del portale.", perche: "È il lavoro da fare: ogni riga dice a chi tocca e quanto tempo resta." } },
+  ATTESA: { titolo: "In validazione", sotto: "caricato, Amazon controlla", tinta: "#ffe082", testo: "#7a5b00", guida: { cosa: "I documenti del mese scelto già caricati sul portale, che Amazon deve ancora controllare.", da: "Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa.", come: "Sono le righe segnate come caricate nei folder dove è prevista la validazione.", perche: "Non c'è niente da fare, solo da aspettare: se Amazon respinge, la riga torna tra quelle che mancano." } },
+  FATTO: { titolo: "A posto", sotto: "validato o caricato senza controllo", tinta: "#a5d6a7", testo: "#1b6b2a", guida: { cosa: "I documenti del mese scelto che sono a posto.", da: "Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa.", come: "Sono le righe validate da Amazon, più quelle caricate nei folder dove non è prevista la validazione.", perche: "Per vedere cosa è chiuso e non pensarci più." } },
 };
 
 /** Quanto manca, in una pastiglia: più è vicino, più è forte. */
@@ -80,7 +81,7 @@ export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa
       <section className={`card flex flex-col gap-2 p-3 md:p-4 ${urgenti.length ? "border-2 border-red-300" : "bg-ok-soft"}`}>
         {urgenti.length === 0 ? <p className="text-sm font-semibold text-ok">✓ Nessuna urgenza: niente di respinto e niente che chiude nei prossimi 3 giorni.</p> : (
           <>
-            <h2 className="text-base font-semibold text-red-800">Urgenze: {urgenti.length} {urgenti.length === 1 ? "documento" : "documenti"} da sistemare subito</h2>
+            <h2 className="text-base font-semibold text-red-800">Urgenze: {urgenti.length} {urgenti.length === 1 ? "documento" : "documenti"} da sistemare subito<Guida cosa="I documenti che non possono aspettare, di qualsiasi mese." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Entrano i documenti respinti da Amazon e quelli non ancora caricati che sono già scaduti o che il portale chiude entro 3 giorni. Prima quelli con la scadenza più vicina." perche="Alla scadenza il portale chiude il folder e non lo riapre: questi vanno fatti per primi." /></h2>
             <p className="text-xs text-ink-muted">Respinti da Amazon, già scaduti o in chiusura entro 3 giorni, di qualsiasi mese.</p>
             <ul className="grid gap-1.5 md:grid-cols-2 xl:grid-cols-3">{urgenti.slice(0, 9).map(urgente)}</ul>
             {urgenti.length > 9 && <details className="text-sm"><summary className="min-h-[36px] cursor-pointer py-1 font-semibold text-brand">Mostra le altre {urgenti.length - 9}</summary><ul className="mt-1 grid gap-1.5 md:grid-cols-2 xl:grid-cols-3">{urgenti.slice(9).map(urgente)}</ul></details>}
@@ -95,7 +96,7 @@ export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa
         return (
           <section key={e} className="card flex min-w-0 flex-col gap-3 overflow-hidden p-3 md:p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">{nomeEntita(e)}</h2>
+              <h2 className="text-lg font-semibold">{nomeEntita(e)}<Guida cosa="Per questa azienda: un anello per ogni mese dell'anno e, sotto, i documenti del mese scelto divisi in tre colonne." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="L'anello è la quota di documenti del mese che non sono più tra quelli che mancano: diventa verde al 100%. La barra colorata conta i documenti del mese scelto per colonna. Non contano i folder non usati o non applicabili." perche="Ha gli stessi colori del portale: vedi subito in quale mese e in quale folder manca qualcosa." /></h2>
               <span className="text-sm text-ink-muted">{MESI[mese - 1]} {anno}</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 pb-1 md:gap-2.5">
@@ -109,7 +110,7 @@ export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa
                 <div className="grid gap-3 lg:grid-cols-3">
                   {(["MANCA", "ATTESA", "FATTO"] as Gruppo[]).map((g) => (
                     <div key={g} className="flex min-w-0 flex-col gap-1.5">
-                      <h3 className="flex items-baseline gap-2 border-b-4 pb-1" style={{ borderColor: COLONNA[g].tinta }}><span className="text-sm font-semibold" style={{ color: COLONNA[g].testo }}>{COLONNA[g].titolo} ({per(g).length})</span><span className="text-xs text-ink-muted">{COLONNA[g].sotto}</span></h3>
+                      <h3 className="flex items-baseline gap-2 border-b-4 pb-1" style={{ borderColor: COLONNA[g].tinta }}><span className="text-sm font-semibold" style={{ color: COLONNA[g].testo }}>{COLONNA[g].titolo} ({per(g).length})<Guida {...COLONNA[g].guida} /></span><span className="text-xs text-ink-muted">{COLONNA[g].sotto}</span></h3>
                       {per(g).length === 0 ? <p className="py-2 text-sm text-ink-faint">{g === "MANCA" ? "✓ niente" : "—"}</p> : g === "FATTO" ? (
                         <ul className="flex flex-wrap gap-1.5">{per(g).map((r) => <li key={r.id}><Link href={`/compliance/riga/${r.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#e3e6ea] bg-white px-2.5 py-1 text-xs hover:underline"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TINTA[colorePortale(r.stato, r.workflow)] }} aria-hidden />{r.folder}</Link></li>)}</ul>
                       ) : <ul className="flex flex-col gap-1.5">{per(g).map((r) => <Voce key={r.id} r={r} oggi={oggi} io={io} attesa={attesa} spunta={spunta} />)}</ul>}

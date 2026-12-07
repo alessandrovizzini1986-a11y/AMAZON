@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -84,7 +85,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
 
       {anteprime.map((a) => (
         <section key={a.hash} className="card border-brand p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{a.tipo === "MAPPA" ? "Mappa Telepass" : "Censimento fuel card"}: {a.nome}</h2>
+          <h2 className="text-[19px] font-semibold">{a.tipo === "MAPPA" ? "Mappa Telepass" : "Censimento fuel card"}: {a.nome}<Guida cosa={"Il riepilogo di cosa cambierebbe con il file appena letto: quanti nuovi, aggiornati, invariati e spariti."} da={"il file della mappa Telepass o del censimento fuel card appena trascinato (non ancora salvato)"} come={"Ogni riga del file è confrontata con quella già sul sito. Chi non è più nel file non si cancella: viene segnato come non più nel file."} perche={"Per controllare prima di confermare l'import."} /></h2>
           <p className="mb-3 text-sm text-ink-muted">{a.righe.length} {a.tipo === "MAPPA" ? "dispositivi" : "carte"} nel file. Controlla il riepilogo e conferma: i record assenti dal file non si cancellano, vengono segnati &quot;non più nel file&quot;.</p>
           <Conteggi c={a.conteggi} />
           {a.conteggi.dettaglio.filter((d) => d.esito === "aggiornato").length > 0 && (
@@ -117,7 +118,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
       {vista === "TELEPASS" ? <TabellaDispositivi righe={dispositivi} canEdit={canEdit} /> : <TabellaCarte righe={carte} canEdit={canEdit} puoPin={puoPin} />}
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Storico import</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Storico import<Guida cosa={"L'elenco dei caricamenti delle anagrafiche: quando, quale file, da chi e quante righe nuove, aggiornate, invariate e sparite."} da={"gli import della mappa Telepass e del censimento fuel card confermati in questa pagina"} perche={"Per sapere quanto è vecchia un'anagrafica e cosa è cambiato l'ultima volta."} /></h2>
         {imports.length === 0 ? <p className="text-sm text-ink-muted">Nessun import ancora.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>Quando</th><th>Anagrafica</th><th>File</th><th>Righe</th><th>Nuovi</th><th>Aggiornati</th><th>Invariati</th><th>Spariti</th><th>Da</th></tr></thead>
@@ -130,10 +131,10 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
 }
 
 function Conteggi({ c }: { c: { nuovi: number; aggiornati: number; invariati: number; spariti: number } }) {
-  const box = (l: string, n: number, cls = "") => <div className="rounded-control border border-line bg-surface-raised px-3 py-2"><div className="text-xs text-ink-muted">{l}</div><div className={`text-xl font-bold ${n ? cls : ""}`}>{n}</div></div>;
+  const box = (l: string, n: number, cosa: string, cls = "") => <div className="rounded-control border border-line bg-surface-raised px-3 py-2"><div className="text-xs text-ink-muted">{l}<Guida cosa={cosa} da={"il file caricato, confrontato riga per riga con l'anagrafica già sul sito"} perche={"Per capire a colpo d'occhio quanto cambia l'anagrafica con questo file."} /></div><div className={`text-xl font-bold ${n ? cls : ""}`}>{n}</div></div>;
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {box("Nuovi", c.nuovi, "text-ok")}{box("Aggiornati", c.aggiornati, "text-info")}{box("Invariati", c.invariati)}{box("Spariti dal file", c.spariti, "text-warn")}
+      {box("Nuovi", c.nuovi, "Quanti dispositivi o carte del file non erano ancora sul sito.", "text-ok")}{box("Aggiornati", c.aggiornati, "Quanti erano già sul sito ma nel file hanno almeno un dato diverso.", "text-info")}{box("Invariati", c.invariati, "Quanti sono uguali a come erano già sul sito.")}{box("Spariti dal file", c.spariti, "Quanti sono sul sito ma non sono più nel file: restano, segnati come non più nel file.", "text-warn")}
     </div>
   );
 }
@@ -151,7 +152,7 @@ function TabellaDispositivi({ righe, canEdit }: { righe: DispRiga[]; canEdit: bo
   return (
     <section className="card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto text-[19px] font-semibold">Dispositivi Telepass ({vis.length})</h2>
+        <h2 className="mr-auto text-[19px] font-semibold">Dispositivi Telepass ({vis.length})<Guida cosa={"I dispositivi Telepass con la station a cui sono assegnati; il numero conta quelli che passano i filtri."} da={"il file della mappa Telepass caricato qui sopra, più le correzioni fatte a mano"} perche={"È da qui che ogni pedaggio prende la sua station."} /></h2>
         <input className="input h-10 w-56" placeholder="Cerca codice, targa, note" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input h-10 w-48" value={st} onChange={(e) => setSt(e.target.value)}><option value="TUTTE">Tutte le station</option>{stazioni.map((s) => <option key={s}>{s}</option>)}</select>
         <select className="input h-10 w-56" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -211,7 +212,7 @@ function TabellaCarte({ righe, canEdit, puoPin }: { righe: CartaRiga[]; canEdit:
   return (
     <section className="card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto text-[19px] font-semibold">Fuel card ({vis.length}){nonAttr > 0 && <button type="button" onClick={() => setFiltro("NONATTR")} className="ml-3 badge-warn align-middle">{nonAttr} non attribuite</button>}</h2>
+        <h2 className="mr-auto text-[19px] font-semibold">Fuel card ({vis.length})<Guida cosa={"Le carte carburante con la station a cui sono assegnate; il numero conta quelle che passano i filtri."} da={"il file del censimento fuel card caricato qui sopra, più le correzioni fatte a mano"} perche={"È da qui che ogni rifornimento prende la sua station."} />{nonAttr > 0 && <button type="button" onClick={() => setFiltro("NONATTR")} className="ml-3 badge-warn align-middle">{nonAttr} non attribuite</button>}</h2>
         <input className="input h-10 w-56" placeholder="Cerca PAN, identificativo, targa" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input h-10 w-40" value={ds} onChange={(e) => setDs(e.target.value)}><option value="TUTTE">Tutte le DS</option>{dss.map((s) => <option key={s} value={s}>{s || "(vuoto)"}</option>)}</select>
         <select className="input h-10 w-52" value={filtro} onChange={(e) => setFiltro(e.target.value)}>

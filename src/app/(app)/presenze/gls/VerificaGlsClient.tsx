@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Guida } from "@/components/Guida";
 import { Dropzone } from "@/components/Dropzone";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { mesePresenzeGls } from "@/domain/gls/presenze";
@@ -14,11 +15,11 @@ const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "lug
 const it = (m: string) => `${MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const giorno = (iso: string) => `${["dom", "lun", "mar", "mer", "gio", "ven", "sab"][new Date(iso + "T12:00:00Z").getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const AREE: { id: AreaGls; titolo: string; cosa: string }[] = [
-  { id: "PRESENZE", titolo: "Presenze e orario di contratto", cosa: "Le ore scritte nel file presenze, confrontate con l'orario standard dello Zucchetti." },
-  { id: "ZUCCHETTI", titolo: "Zucchetti", cosa: "Chi manca da una parte o dall'altra e chi ha un part-time diverso tra i due file." },
-  { id: "LOG", titolo: "Log giornaliero", cosa: "Chi è uscito in giro e quanto, confrontato con le ore del file presenze. Il driver si riconosce dal nome." },
-  { id: "TIMBRATURE", titolo: "Timbrature", cosa: "Chi non timbra, e dove le ore del file non corrispondono al tempo tra entrata e uscita." },
+const AREE: { id: AreaGls; titolo: string; cosa: string; guida: { cosa: string; da: string; come?: string; perche?: string } }[] = [
+  { id: "PRESENZE", titolo: "Presenze e orario di contratto", cosa: "Le ore scritte nel file presenze, confrontate con l'orario standard dello Zucchetti.", guida: { cosa: "I giorni in cui le ore scritte nel file presenze non tornano con l'orario di contratto.", da: "Il file presenze GLS del mese e lo Zucchetti con gli orari standard, trascinati in questa pagina.", perche: "Per trovare le ore da correggere prima di chiudere il mese." } },
+  { id: "ZUCCHETTI", titolo: "Zucchetti", cosa: "Chi manca da una parte o dall'altra e chi ha un part-time diverso tra i due file.", guida: { cosa: "Le persone che sono in un file e non nell'altro, e quelle con un part-time diverso tra i due.", da: "Il file presenze GLS e lo Zucchetti del mese, trascinati in questa pagina.", perche: "Se i due file non parlano delle stesse persone, i controlli sulle ore non valgono per tutti." } },
+  { id: "LOG", titolo: "Log giornaliero", cosa: "Chi è uscito in giro e quanto, confrontato con le ore del file presenze. Il driver si riconosce dal nome.", guida: { cosa: "Chi è uscito in giro senza ore nel file presenze, e chi ha ore senza essere uscito.", da: "Il log giornaliero GLS e il file presenze del mese, trascinati in questa pagina. Il driver si riconosce dal nome.", perche: "Per trovare giornate lavorate e non segnate, o segnate e non lavorate." } },
+  { id: "TIMBRATURE", titolo: "Timbrature", cosa: "Chi non timbra, e dove le ore del file non corrispondono al tempo tra entrata e uscita.", guida: { cosa: "Chi ha giorni lavorati senza timbratura, e dove le ore del file non tornano con quelle timbrate.", da: "L'export delle timbrature e il file presenze del mese, trascinati in questa pagina.", come: "Le ore timbrate sono il tempo tra entrata e uscita, pausa compresa.", perche: "Per sapere chi non timbra e in quali giorni." } },
 ];
 /** Cosa fare per ogni tipo di riga, in una frase. */
 const FARE: Record<CodiceGls, string> = {
@@ -125,7 +126,7 @@ export function VerificaGlsClient() {
         <>
           <section className="card flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[17px] font-semibold">{it(esito.mese)}: {esito.richieste.length ? `${esito.richieste.length} righe da guardare` : "tutto a posto"}</h2>
+              <h2 className="text-[17px] font-semibold">{it(esito.mese)}: {esito.richieste.length ? `${esito.richieste.length} righe da guardare` : "tutto a posto"}<Guida cosa="Il mese controllato e quante righe la verifica ha trovato da guardare." da="I file GLS del mese trascinati in questa pagina. Restano in questo browser." come="È il totale delle righe dei controlli qui sotto. I controlli che dipendono da un file non caricato non partono." perche="Per capire subito quanto lavoro c'è; l'elenco intero si scarica in CSV." /></h2>
               <button type="button" className="btn-secondary text-sm" onClick={scarica} disabled={!esito.richieste.length}>Scarica l&apos;elenco (CSV)</button>
             </div>
             <p className="text-sm text-ink-muted">
@@ -142,7 +143,7 @@ export function VerificaGlsClient() {
             return (
               <section key={a.id} className="flex flex-col gap-2">
                 <div>
-                  <h2 className="text-[17px] font-semibold">{a.titolo}</h2>
+                  <h2 className="text-[17px] font-semibold">{a.titolo}<Guida {...a.guida} /></h2>
                   <p className="text-sm text-ink-muted">{a.cosa}</p>
                 </div>
                 {spenta ? <p className="card p-3 text-sm text-ink-muted">Carica il file per fare questo controllo.</p>
@@ -172,7 +173,7 @@ export function VerificaGlsClient() {
           {esito.conTimbrature && (
             <section className="card overflow-x-auto p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-[17px] font-semibold">Ore del file e ore timbrate, persona per persona</h2>
+                <h2 className="text-[17px] font-semibold">Ore del file e ore timbrate, persona per persona<Guida cosa="Per ogni persona: giorni lavorati, giorni timbrati, giorni senza timbratura, ore nel file presenze e ore timbrate." da="Il file presenze e l'export delle timbrature del mese, trascinati in questa pagina." come="Ore timbrate = tempo tra entrata e uscita, pausa compresa. Differenza = ore timbrate meno ore del file: è in rosso se le timbrate sono più di un'ora sotto." perche="Se le ore timbrate sono meno di quelle del file, nel file ci sono ore non coperte da timbrature." /></h2>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={soloPersone} onChange={(e) => setSoloPersone(e.target.checked)} /> solo chi ha giorni senza timbratura</label>
               </div>
               <p className="mb-2 text-sm text-ink-muted">Le ore timbrate sono il tempo tra entrata e uscita, pausa compresa: è normale che siano un po&apos; più delle ore del file. Se sono meno, nel file ci sono ore non coperte dalle timbrature.</p>

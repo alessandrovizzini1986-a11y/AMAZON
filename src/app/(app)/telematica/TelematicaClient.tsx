@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { Guida } from "@/components/Guida";
 import { provaCollegamento } from "./actions";
 
 type Fonte = "TARGA" | "FLOTTAWEB";
@@ -31,7 +32,7 @@ export function TelematicaClient({ pronti, prove }: { pronti: Record<Fonte, bool
         return (
           <section key={f} className="card flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-semibold">{NOMI[f]}</h2>
+              <h2 className="text-base font-semibold">{NOMI[f]}<Guida cosa={`Le prove di collegamento con il portale ${NOMI[f]}: una riga per ogni lettura provata, con l'esito, quanti elementi ha restituito e quando.`} da="Il portale stesso: il sito entra con l'utente e la password salvati in «Portali fornitori» e prova le letture di base." come="Ogni riga è l'ultima prova fatta per quella lettura. «Prova il collegamento» le rifà tutte." perche="Per sapere se utente e password funzionano ancora: senza collegamento il sito non scarica i dati dei furgoni." /></h2>
               {pronti[f] ? (
                 <button className="btn-primary" disabled={inCorso !== null} onClick={() => prova(f)}>{inCorso === f ? "Sto provando…" : "Prova il collegamento"}</button>
               ) : (

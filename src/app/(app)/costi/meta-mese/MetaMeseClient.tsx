@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useEffect, useMemo, useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
@@ -112,9 +113,9 @@ export function MetaMeseClient(p: Props) {
     try { localStorage.setItem(CHIAVE, JSON.stringify(Object.fromEntries(Object.entries(nuovi).filter(([k]) => !k.startsWith("trasf"))))); } catch { /* ok */ }
   };
 
-  const tabella = (titolo: string, per: Record<string, OreMeta>, voci: readonly (keyof OreMeta)[], glsOre: OreMeta | null) => (
+  const tabella = (titolo: string, per: Record<string, OreMeta>, voci: readonly (keyof OreMeta)[], glsOre: OreMeta | null, guida: { cosa: string; da: string; come?: string; perche?: string }) => (
     <section className="card p-4 md:p-5">
-      <h2 className="text-[19px] font-semibold">{titolo}</h2>
+      <h2 className="text-[19px] font-semibold">{titolo}<Guida {...guida} /></h2>
       <div className="mt-2 overflow-x-auto">
         <table className="table-base text-sm">
           <thead><tr><th>Voce</th><th className="text-right">Totale</th>{STATION_ORDINE.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">GLS</th></tr></thead>
@@ -145,7 +146,7 @@ export function MetaMeseClient(p: Props) {
       </section>
 
       <section className="card p-4 text-sm">
-        <h2 className="text-[19px] font-semibold">Cosa serve</h2>
+        <h2 className="text-[19px] font-semibold">Cosa serve<Guida cosa={"Quali file ci sono già e quali mancano per fare la stima di metà mese."} da={"i tracking delle presenze già caricati in Presenze o trascinati qui, e il file presenze GLS"} perche={"Se manca una station la stima esce più bassa del vero."} /></h2>
         <ul className="mt-2 flex flex-col gap-1">
           {(["SIC", "STD"] as const).map((t) => { const pr = t === "SIC" ? sicP : stdP; const manca = STATION_ORDINE.filter((s) => !pr.has(s)); return (
             <li key={t} className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${manca.length ? (pr.size ? "bg-warn" : "bg-danger") : "bg-ok"}`} aria-hidden />
@@ -170,7 +171,7 @@ export function MetaMeseClient(p: Props) {
         <>
           {ris.mancano.length > 0 && <p role="alert" className="card border-warn p-3 text-sm"><b>Stima incompleta</b>: mancano {ris.mancano.join(", ")}. I totali qui sotto non li comprendono.</p>}
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Totali stimati di {it(p.mese)}</h2>
+            <h2 className="text-[19px] font-semibold">Totali stimati di {it(p.mese)}<Guida cosa={"Il costo stimato del personale: fino al giorno scelto e proiettato sul mese intero, per Amazon dipendenti, Amazon somministrati e GLS."} da={"i tracking delle presenze del mese, il file presenze GLS e i costi orari scritti qui sotto"} come={"Ore di ogni voce × il suo costo orario. Mese intero = totale fino al giorno ÷ giorni contati × giorni del mese. L'ultima colonna è il mese intero ÷ 3 × 4. Per i dipendenti Amazon non si contano le ore Standard."} perche={"È il numero da mandare a metà mese, prima di avere i tracking completi."} /></h2>
             <div className="mt-2 overflow-x-auto">
               <table className="table-base text-sm">
                 <thead><tr><th /><th className="text-right">Fino al {ris.giorno}</th><th className="text-right">Mese intero ({gMese} gg)</th><th className="text-right">Mese intero /3 ×4</th></tr></thead>
@@ -198,7 +199,7 @@ export function MetaMeseClient(p: Props) {
           </section>
 
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Costo orario usato</h2>
+            <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del tuo foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costi → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
             <p className="text-sm text-ink-muted">Sono i valori del tuo foglio di ottobre. Se li cambi restano salvati su questo PC. Le trasferte vengono dalle tariffe del sito (GLS: {eur(costi.trasfGls)} €).</p>
             <div className="mt-2 flex flex-wrap gap-3">
               {VOCI_COSTO.map((v) => (
@@ -209,8 +210,8 @@ export function MetaMeseClient(p: Props) {
             </div>
           </section>
 
-          {tabella("Ore dipendenti (SIC)", ris.sic, VOCI_META, ris.glsSic)}
-          {tabella("Ore somministrati (STD)", ris.std, VOCI_COSTO, ris.glsStd)}
+          {tabella("Ore dipendenti (SIC)", ris.sic, VOCI_META, ris.glsSic, { cosa: "Le ore dei dipendenti per voce, in totale, per station e per GLS, fino al giorno scelto.", da: "i tracking delle presenze SIC del mese e il file presenze GLS", come: "Somma delle ore di ogni voce dal 1° del mese al giorno scelto.", perche: "Sono le ore che, moltiplicate per il costo orario, danno la stima." })}
+          {tabella("Ore somministrati (STD)", ris.std, VOCI_COSTO, ris.glsStd, { cosa: "Le ore dei somministrati per voce, in totale, per station e per GLS, fino al giorno scelto.", da: "i tracking delle presenze STD del mese e il file presenze GLS", come: "Somma delle ore di ogni voce dal 1° del mese al giorno scelto.", perche: "Sono le ore che, moltiplicate per il costo orario, danno la stima." })}
         </>
       )}
     </div>

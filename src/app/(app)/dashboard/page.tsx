@@ -7,6 +7,7 @@ import { PageHeader, SourceNote } from "@/components/ui";
 import { fmtEurInt, fmtNum } from "@/lib/format";
 import { StationFilter } from "./StationFilter";
 import { Spiega } from "@/components/Spiega";
+import { Guida } from "@/components/Guida";
 import { ExportExcelButton } from "./ExportExcelButton";
 import { CostiNoleggio } from "./CostiNoleggio";
 import { annoPrima, confronto, mesePrima, nomeMese } from "@/domain/flotta/costiMese";
@@ -165,7 +166,7 @@ export default async function DashboardPage({
         {/* grafico: canone mensile per stazione */}
         <section className="card p-5 md:p-[26px] lg:col-span-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-[19px] font-semibold">Canone mensile per stazione</h2>
+            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Somma dei canoni mensili dei veicoli della stazione; sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. La barra più lunga è la stazione che costa di più." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
             {altriRows.length > 0 && amazonRows.length > 0 && (
               <div className="flex gap-4 text-[13px] text-[#3c4a5c]">
                 <Legend color={COLOR_AMAZON} label="Amazon" />
@@ -197,7 +198,7 @@ export default async function DashboardPage({
 
         {/* tabella: veicoli per stazione */}
         <section className="card p-5 md:p-[26px] lg:col-span-2">
-          <h2 className="text-[19px] font-semibold">Veicoli per stazione</h2>
+          <h2 className="text-[19px] font-semibold">Veicoli per stazione<Guida cosa="Quanti veicoli ha ogni stazione, e il totale." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Conta i veicoli di ogni stazione; sostitutivi e dismessi esclusi, perché il sostitutivo copre un veicolo fermo già contato." perche="Per sapere quanti furgoni ha ogni stazione. Il codice apre l'elenco delle targhe." /></h2>
           <table className="mt-4 w-full border-collapse text-[15px]">
             <thead>
               <tr className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">

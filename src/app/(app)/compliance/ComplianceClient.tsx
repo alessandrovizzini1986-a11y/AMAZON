@@ -12,6 +12,7 @@ import { daIndirizzo, type DaCreare, type Differenza } from "@/domain/compliance
 import { SmistaFile } from "./SmistaFile";
 import { Cruscotto } from "./Cruscotto";
 import { MessaggiRapidi } from "./MessaggiRapidi";
+import { Guida } from "@/components/Guida";
 import { anteprimaImport, applicaImport, cambiaStato, generaMeseAzione, salvaTemplate, segnaRichiesti, spunta, togliSpunta } from "./actions";
 
 type Tpl = { id: string; entita: string; area: string; folder: string; documento: string; formato: string; nomeFileStandard: string; regolaScadenza: string; mesiAttivi: string; owner: string; ownerEmail: string; usato: boolean };
@@ -136,7 +137,7 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
 
       {vista === "MESE" && (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-sm"><span>Chiuse: <b>{pct(delMese)}%</b> delle righe di {nomeMese(anno, mm)}</span><a className="btn-secondary ml-auto" href={csv}>Scarica CSV</a></div>
+          <div className="flex flex-wrap items-center gap-3 text-sm"><span>Chiuse: <b>{pct(delMese)}%</b> delle righe di {nomeMese(anno, mm)}<Guida cosa="Quanta parte dei documenti del mese scelto è chiusa, e sotto la tabella di tutti i folder del mese." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Righe chiuse diviso righe del mese, senza contare le «Non applicabile». Una riga è chiusa quando è validata, oppure caricata in un folder dove Amazon non valida." perche="Per vedere tutto il mese in una tabella e scaricarlo in CSV." /></span><a className="btn-secondary ml-auto" href={csv}>Scarica CSV</a></div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-ink-muted"><th className="py-1 pr-3 font-normal">Folder</th><th className="py-1 pr-3 font-normal">Stato</th><th className="py-1 pr-3 font-normal">Interna</th><th className="py-1 pr-3 font-normal">Portale</th><th className="py-1 pr-3 font-normal">Chi</th><th className="py-1 pr-3 font-normal">Caricato da</th></tr></thead>
@@ -162,7 +163,7 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
         const folder = [...new Map(q.map((r) => [`${r.area}|${r.folder}`, r])).values()].sort((a, b) => b.area.localeCompare(a.area) || a.ordine - b.ordine);
         return (
           <section key={e} className="card overflow-x-auto p-3 md:p-4">
-            <h2 className="mb-2 text-base font-semibold">{nomeEntita(e)}</h2>
+            <h2 className="mb-2 text-base font-semibold">{nomeEntita(e)}<Guida cosa="Per ogni folder di questa azienda, lo stato in tre mesi vicini al mese scelto: un rettangolo colorato per mese." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Il colore è lo stato della riga (legenda sotto la tabella); il bordo nero segna una riga scaduta. La percentuale in testa alla colonna è la quota di righe chiuse del mese, senza contare le «Non applicabile»." perche="Per vedere se un folder resta indietro mese dopo mese." /></h2>
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-ink-muted"><th className="py-1 pr-2 font-normal">Folder</th>{tre.map((m) => <th key={m} className="py-1 pr-2 text-center font-normal">{MESI[Number(m.slice(5)) - 1].slice(0, 3)}<div>{pct(q.filter((r) => `${r.anno}-${String(r.mese).padStart(2, "0")}` === m))}%</div></th>)}</tr></thead>
               <tbody>{folder.map((f) => <tr key={`${f.area}|${f.folder}`} className="border-t border-line"><td className="py-1 pr-2">{f.folder}{f.area === "Fiscale" && <span className="text-xs text-ink-muted"> · Fiscale</span>}</td>{tre.map((m) => { const r = q.find((x) => x.area === f.area && x.folder === f.folder && `${x.anno}-${String(x.mese).padStart(2, "0")}` === m); return <td key={m} className="py-1 pr-2 text-center">{r ? <Link href={`/compliance/riga/${r.id}`} title={`${NOME_STATO[r.stato]}${scaduta(r, r.workflow, oggi) ? " · scaduto" : ""}`} className={`inline-block h-6 w-12 rounded ${COLORE_STATO[r.stato]} ${scaduta(r, r.workflow, oggi) ? "ring-2 ring-black" : ""}`}><span className="sr-only">{NOME_STATO[r.stato]}</span></Link> : <span className="text-ink-faint">–</span>}</td>; })}</tr>)}</tbody>
@@ -184,7 +185,7 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
         <div className="flex flex-col gap-3">
           <div><a className="btn-primary" href="/api/compliance/fac-simile/tutti.zip">Scarica tutti i fac-simile (zip)</a></div>
           {([["PS e Adecco", ["01", "02", "03", "04", "05", "06", "07", "08", "09"]], ["Solo Professional Solutions", ["11", "12", "13"]], ["Solo Adecco", ["A1", "A2"]], ["No workflow (li vede solo Amazon)", ["14", "15", "16"]]] as [string, string[]][]).map(([t, codici]) => (
-            <section key={t} className="card p-3 md:p-4"><h2 className="mb-2 text-base font-semibold">{t}</h2><ul className="flex flex-col gap-1 text-sm">{codici.flatMap((c) => fac(c)).map((f) => <li key={f.file}><a className="flex min-h-[40px] items-center underline" href={urlFac(f.file)}>{f.nome} <span className="ml-1 text-xs text-ink-muted">({f.file.split(".").pop()})</span></a></li>)}</ul></section>
+            <section key={t} className="card p-3 md:p-4"><h2 className="mb-2 text-base font-semibold">{t}<Guida cosa="Gli esempi di Amazon di come deve essere fatto ogni documento, da scaricare." da="Scaricati dal portale Compliance Tool il 27/11/2026 e tenuti nel sito." perche="Per preparare il documento nel formato giusto prima di caricarlo: un file non conforme viene respinto." /></h2><ul className="flex flex-col gap-1 text-sm">{codici.flatMap((c) => fac(c)).map((f) => <li key={f.file}><a className="flex min-h-[40px] items-center underline" href={urlFac(f.file)}>{f.nome} <span className="ml-1 text-xs text-ink-muted">({f.file.split(".").pop()})</span></a></li>)}</ul></section>
           ))}
           <p className="text-xs text-ink-muted">Scaricati dal portale il 27/11/2026. &quot;Varie&quot; e &quot;F24 Dilazioni&quot; non hanno fac-simile. Regole di caricamento: PDF originale (xlsx dove ammesso), 2 MB per file.</p>
         </div>
@@ -219,10 +220,10 @@ function Mail({ righe, oggi, attesa, fai, io }: { righe: RigaVista[]; oggi: stri
   return (
     <div className="flex flex-col gap-4">
       <MessaggiRapidi righe={righe} oggi={oggi} io={io} attesa={attesa} fai={fai} />
-      <h2 className="border-t border-line pt-3 text-[17px] font-semibold">Mail complete</h2>
+      <h2 className="border-t border-line pt-3 text-[17px] font-semibold">Mail complete<Guida cosa="Le mail già scritte per chiedere o sollecitare i documenti, una per referente, azienda e mese." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Il sito non invia mail: il pulsante apre il tuo programma di posta con il testo pronto." perche="Per una richiesta formale e completa, quando il messaggio rapido su Teams non basta." /></h2>
       <p className="text-sm text-ink-muted">Il sito non invia mail: il pulsante apre il tuo programma di posta con il testo già scritto. Dopo averla inviata, premi &quot;segna Richiesto&quot;.</p>
-      <div><h2 className="mb-2 text-[17px] font-semibold">Da richiedere ({richieste.length})</h2>{richieste.length ? <div className="grid gap-2 md:grid-cols-2">{richieste.map((g) => <Blocco key={g[0].id} g={g} tipo="R" />)}</div> : <p className="text-sm text-ink-muted">Niente da richiedere.</p>}</div>
-      <div><h2 className="mb-2 text-[17px] font-semibold">Da sollecitare ({solleciti.length})</h2><p className="mb-2 text-xs text-ink-muted">Richieste ancora senza documento a 3 giorni o meno dalla scadenza interna.</p>{solleciti.length ? <div className="grid gap-2 md:grid-cols-2">{solleciti.map((g) => <Blocco key={g[0].id} g={g} tipo="S" />)}</div> : <p className="text-sm text-ink-muted">Niente da sollecitare.</p>}</div>
+      <div><h2 className="mb-2 text-[17px] font-semibold">Da richiedere ({richieste.length})<Guida cosa="Le mail di richiesta ancora da mandare. Il numero è quante mail, non quanti documenti." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Entrano le righe nello stato «Da richiedere», raggruppate per referente, azienda e mese." perche="Dopo l'invio premi «segna Richiesto»: la mail esce da questo elenco." /></h2>{richieste.length ? <div className="grid gap-2 md:grid-cols-2">{richieste.map((g) => <Blocco key={g[0].id} g={g} tipo="R" />)}</div> : <p className="text-sm text-ink-muted">Niente da richiedere.</p>}</div>
+      <div><h2 className="mb-2 text-[17px] font-semibold">Da sollecitare ({solleciti.length})<Guida cosa="Le richieste già mandate che non hanno ancora avuto il documento e sono vicine alla scadenza." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Entrano le righe nello stato «Richiesto» a 3 giorni o meno dalla scadenza interna, che cade 5 giorni lavorativi prima di quella del portale." perche="Per sollecitare in tempo, prima che il portale chiuda il folder." /></h2><p className="mb-2 text-xs text-ink-muted">Richieste ancora senza documento a 3 giorni o meno dalla scadenza interna.</p>{solleciti.length ? <div className="grid gap-2 md:grid-cols-2">{solleciti.map((g) => <Blocco key={g[0].id} g={g} tipo="S" />)}</div> : <p className="text-sm text-ink-muted">Niente da sollecitare.</p>}</div>
     </div>
   );
 }
@@ -241,12 +242,12 @@ function Gestione({ template, attesa, fai, oggi, daPortale }: { template: Tpl[];
   return (
     <div className="flex flex-col gap-4">
       <section className="card flex flex-col gap-2 p-3 md:p-4">
-        <h2 className="text-base font-semibold">Genera mese</h2>
+        <h2 className="text-base font-semibold">Genera mese<Guida cosa="Il comando che crea nel registro le righe di un mese di competenza." da="L'anagrafica dei folder, più in basso in questa pagina." come="Per ogni folder dell'anagrafica nasce una riga con le sue scadenze. Le righe che ci sono già non vengono toccate." perche="Senza le righe del mese il registro non può dire cosa manca." /></h2>
         <p className="text-sm text-ink-muted">Crea le righe di un mese di competenza dall&apos;anagrafica. Si può rilanciare: non crea doppioni e non tocca le righe che ci sono già.</p>
         <div className="flex flex-wrap items-center gap-2"><input type="month" className="input h-10 w-auto" value={mese} onChange={(e) => setMese(e.target.value)} aria-label="Mese di competenza" /><button type="button" className="btn-primary" disabled={attesa || !mese} onClick={() => fai(async () => { const r = await generaMeseAzione(Number(mese.slice(0, 4)), Number(mese.slice(5))); setEsito(r.create ? `Create ${r.create} righe.` : "Il mese c'era già: nessuna riga nuova."); })}>Genera</button>{esito && <span className="text-sm text-ok">{esito}</span>}</div>
       </section>
       <section className="card flex flex-col gap-2 p-3 md:p-4">
-        <h2 className="text-base font-semibold">Import dello stato dal portale</h2>
+        <h2 className="text-base font-semibold">Import dello stato dal portale<Guida cosa="Il confronto tra lo stato letto sul portale e quello segnato nel registro." da="La lettura del portale fatta da te, con il segnalibro o incollando il testo. Il sito non si collega al portale da solo." come="Prima vedi le differenze, poi decidi se applicarle. Non cancella niente e non tocca chi ha caricato e quando." perche="Per riallineare il registro al portale quando qualcuno ha caricato senza mettere la spunta, o Amazon ha validato o respinto." /></h2>
         <p className="text-sm text-ink-muted">Con il segnalibro del portale i dati arrivano qui da soli; altrimenti incolla il JSON della lettura. Prima vedi le differenze, poi decidi se applicarle. Non cancella niente e non tocca chi ha caricato e quando; le righe che mancano le crea solo se metti la spunta.</p>
         {daPortale && <p className="rounded-control bg-brand-light px-3 py-2 text-sm text-brand">Dati arrivati dal portale con il segnalibro: controlla le differenze qui sotto e premi Applica.</p>}
         <textarea className="input min-h-[120px] font-mono text-xs" value={json} onChange={(e) => { setJson(e.target.value); setAnte(null); }} placeholder='{"letto_il": "2026-11-27T16:10:00", "righe": [ … ]}' aria-label="JSON letto dal portale" />
@@ -270,7 +271,7 @@ function Gestione({ template, attesa, fai, oggi, daPortale }: { template: Tpl[];
         )}
       </section>
       <section className="card flex flex-col gap-2 p-3 md:p-4">
-        <h2 className="text-base font-semibold">Anagrafica dei folder</h2>
+        <h2 className="text-base font-semibold">Anagrafica dei folder<Guida cosa="L'elenco dei folder del portale: chi fornisce il documento, la sua email, la regola della scadenza e se il folder è usato." da="L'elenco letto dal portale e poi corretto qui dagli amministratori." come="Le modifiche valgono per i mesi generati da adesso in poi; i mesi già generati restano come sono." perche="Da qui nascono le righe di ogni mese, i messaggi e le mail ai referenti." /></h2>
         <p className="text-sm text-ink-muted">Il nome del folder è quello del portale e non si cambia. Le modifiche valgono per i mesi generati da adesso in poi.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

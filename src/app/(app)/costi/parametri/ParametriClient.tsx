@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { avvisa, conAnnulla, nascondi } from "@/lib/avvisi";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { useState, useTransition } from "react";
@@ -122,7 +123,7 @@ export function AnagraficaCDLClient() {
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {dati && (
         <div className="rounded-control border border-[#d5dbe3] p-4">
-          <h3 className="mb-2 font-semibold">Anteprima {dati.nome}</h3>
+          <h3 className="mb-2 font-semibold">Anteprima {dati.nome}<Guida cosa={"Per station quante persone e quanto costo mensile ci sono nel file appena letto, a fianco della versione prima."} da={"il file di HR DB_CDL_base appena trascinato (non ancora salvato)"} come={"Teste = persone. CDL = somma del costo mensile. Sotto: chi è entrato, chi è uscito e chi ha cambiato costo o station."} perche={"Per controllare il file prima di confermare la nuova versione."} /></h3>
           <label className="mb-3 flex flex-wrap items-end gap-2 text-sm"><SelettoreMese etichetta="Versione (mese)" value={dati.mese} onChange={(m) => setDati({ ...dati, mese: m })} ricorda={false} />
             {dati.ante.sovrascrive && <span className="text-warn">esiste già: verrà sostituita</span>}
           </label>

@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
@@ -31,7 +32,7 @@ export default async function CostiPage() {
       <PageHeader eyebrow="Soldi · Costo del personale" title="Costi del personale"
         subtitle="STD (Adecco): costo di competenza del mese, confrontato con l'ADIT che arriva ~5 settimane dopo. SIC (interni): busta che si paga il 27 del mese dopo, confrontata con i Costi del personale PS." />
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Mesi</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Mesi<Guida cosa={"Per ogni mese la stima del costo del personale e il costo vero, per i somministrati (STD) e per i dipendenti (SIC)."} da={"Le stime salvate in Fine mese; l'ADIT (fattura dell'agenzia) per gli STD; il report payroll \"Costi del personale PS\" per i SIC."} come={"Scarto = (stima − costo vero) ÷ costo vero. Per i SIC il costo vero è la paga del mese dopo, quella del 27."} perche={"Per vedere subito quanto la stima si è avvicinata al costo vero, mese per mese."} /></h2>
         {elenco.length === 0 ? (
           <p className="text-sm text-ink-muted">Nessuna stima salvata e nessun consuntivo caricato. Si parte da <Link className="underline" href="/costi/parametri">Parametri e anagrafica</Link>: controlla tariffe e festivi e carica l&apos;anagrafica CDL. Poi <Link className="underline" href="/costi/fine-mese">Fine mese</Link> → Calcola costi → Salva stima.</p>
         ) : (

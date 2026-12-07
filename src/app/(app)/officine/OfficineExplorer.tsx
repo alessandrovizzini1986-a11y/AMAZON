@@ -21,6 +21,7 @@ import {
 } from "@/domain/officine";
 import { MultiSelect } from "./MultiSelect";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 
 const PAGE = 200;
 
@@ -119,7 +120,7 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
     <div className="flex flex-col gap-6">
       <section className="card flex flex-col gap-6 p-5 md:p-[26px]">
         <div>
-          <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Trova centro</h2>
+          <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Trova centro<Guida cosa="I filtri per cercare un centro per nome, regione, località o provincia. I pulsanti delle station scelgono la provincia di quella station." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per trovare in fretta un centro autorizzato vicino a una station." /></h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {multi("ragioneSociale")}
             {multi("regione")}
@@ -150,14 +151,14 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div>
-            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Servizio offerto</h2>
+            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Servizio offerto<Guida cosa="Filtri sul servizio: tengono solo i centri che fanno officina o carrozzeria." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Un guasto va in officina, un danno in carrozzeria: non tutti i centri fanno tutte e due le cose." /></h2>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Toggle label="Officina" checked={filtri.officina} onChange={(v) => setFlag("officina", v)} />
               <Toggle label="Carrozzeria" checked={filtri.carrozzeria} onChange={(v) => setFlag("carrozzeria", v)} />
             </div>
           </div>
           <div>
-            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Rete assistenza per veicoli commerciali</h2>
+            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Rete assistenza per veicoli commerciali<Guida cosa="Filtri sulla rete: la rete ufficiale di un marchio, i centri che assistono tutti i brand e i Transit Center Ford." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." perche="Per mandare il furgone in un centro che lavora sul suo marchio." /></h2>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="sm:col-span-2">{multi("rete")}</div>
               <Toggle label="Assistenza su tutti i brand" checked={filtri.tuttiBrand} onChange={(v) => setFlag("tuttiBrand", v)} />
@@ -169,7 +170,7 @@ export function OfficineExplorer({ centri }: { centri: Centro[] }) {
         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
           <div className="mr-auto">
             <div className="text-[26px] font-bold leading-tight tabular-nums">
-              {countCentri(filtered)} <span className="text-base font-semibold text-ink-muted">centri</span>
+              {countCentri(filtered)} <span className="text-base font-semibold text-ink-muted">centri</span><Guida cosa="Quanti centri restano con i filtri scelti. Sotto c'è l'elenco: l'indirizzo apre Google Maps." da="Il file «Lista centri autorizzati» di Ayvens caricato nel sito." come="Lo stesso centro ha una riga per ogni marchio: qui si conta una volta sola, per nome, indirizzo e località." perche="Per sapere quante scelte ci sono davvero in una zona." />
             </div>
             <div className="text-[13px] text-ink-muted">
               {filtered.length} righe (una per marchio) · {attivi} {attivi === 1 ? "filtro attivo" : "filtri attivi"}

@@ -19,6 +19,7 @@ import { oreDalTracking } from "@/domain/personale/confronto";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import type { RunSalvata } from "../settimanale/SettimanaleClient";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { BloccoMog, type DatiMogClient } from "../BloccoMog";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
@@ -123,12 +124,12 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
         <>
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button type="button" onClick={() => setVista(vista === "consec" ? "" : "consec")} className={`card p-4 text-left ${nConsec > 0 ? "border-danger bg-danger-soft" : ""}`}>
-              <div className="text-sm font-medium text-ink-muted">Lavoratori con 7 o più giorni consecutivi</div>
+              <div className="text-sm font-medium text-ink-muted">Lavoratori con 7 o più giorni consecutivi<Guida cosa="Quanti lavoratori SIC e STD hanno lavorato 7 o più giorni di fila nel mese." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ognuno si cerca la serie più lunga di giorni con ore di lavoro nel tracking del mese." perche="Più di 6 giorni di fila è una violazione: va vista prima di chiudere il mese." /></div>
               <div className={`text-3xl font-bold ${nConsec > 0 ? "text-danger" : ""}`}>{nConsec}</div>
               <div className="text-xs text-brand">{nConsec ? "Mostra elenco ↓" : "Nessuna violazione"}</div>
             </button>
             <button type="button" onClick={() => setVista(vista === "6dom" ? "" : "6dom")} className="card p-4 text-left">
-              <div className="text-sm font-medium text-ink-muted">6° giorno di domenica (SIC): 5 giorni + la domenica</div>
+              <div className="text-sm font-medium text-ink-muted">6° giorno di domenica (SIC): 5 giorni + la domenica<Guida cosa="Quante volte nel mese un dipendente SIC ha lavorato la domenica come sesto giorno." da="I file di tracking SIC caricati dalle station in Presenze → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="È dentro la regola dei 6 giorni su 7, ma è il limite: a fine mese va guardato." /></div>
               <div className="text-3xl font-bold">{seiDom.length}</div>
               <div className="text-xs text-brand">{seiDom.length ? "Mostra elenco ↓" : "Nessun caso"}</div>
             </button>
@@ -136,7 +137,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
 
           {vista === "consec" && (
             <section className="card overflow-x-auto p-4 md:p-5">
-              <h2 className="mb-3 text-[19px] font-semibold">7 o più giorni consecutivi</h2>
+              <h2 className="mb-3 text-[19px] font-semibold">7 o più giorni consecutivi<Guida cosa="L'elenco dei lavoratori con 7 o più giorni di fila, con le date della serie e quanti giorni sono." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ognuno è la serie più lunga di giorni con ore di lavoro nel mese." perche="Per sapere chi sono e in quali giorni, e chiederne conto agli Ops." /></h2>
               {nConsec === 0 ? <p className="text-sm text-ink-muted">Nessuno.</p> : (
                 <table className="table-base text-sm">
                   <thead><tr><th>Station</th><th>Tipo</th><th>Lavoratore</th><th>Dal–al</th><th>N. giorni</th></tr></thead>
@@ -148,7 +149,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
 
           {vista === "6dom" && (
             <section className="card overflow-x-auto p-4 md:p-5">
-              <h2 className="mb-3 text-[19px] font-semibold">6° giorno di domenica (SIC)</h2>
+              <h2 className="mb-3 text-[19px] font-semibold">6° giorno di domenica (SIC)<Guida cosa="Chi ha lavorato la domenica come sesto giorno, e in quale domenica." da="I file di tracking SIC caricati dalle station in Presenze → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="Per avere i nomi dietro al numero del riquadro in alto." /></h2>
               {seiDom.length === 0 ? <p className="text-sm text-ink-muted">Nessun caso.</p> : (
                 <table className="table-base text-sm">
                   <thead><tr><th>Station</th><th>Domenica</th><th>Lavoratore</th></tr></thead>
@@ -181,13 +182,13 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
 
           {messaggi.length > 0 && (
             <section>
-              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops</h2>
+              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da sistemare, con la tabella dei casi." da="Il controllo di fine mese appena eseguito. Il nome nel saluto viene da Presenze → Configurazione." come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </section>
           )}
 
           <section className="card overflow-x-auto p-4 md:p-5">
-            <h2 className="mb-3 text-[19px] font-semibold">Giorni con ore diverse ({esito.delta.length})</h2>
+            <h2 className="mb-3 text-[19px] font-semibold">Giorni con ore diverse ({esito.delta.length})<Guida cosa="I giorni in cui le ore del tracking e quelle di Zucchetti non coincidono, per i dipendenti SIC." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Delta = ore del tracking (lavoro e assenze) meno ore di Zucchetti. «Manca su Zucchetti» = ore solo nel tracking; «manca su tracking» = ore solo su Zucchetti; negli altri casi «ore diverse»." perche="Ogni differenza va chiarita con la station prima di chiudere il mese." /></h2>
             {esito.delta.length === 0 ? <p className="text-sm text-ink-muted">Nessuna differenza: tracking e Zucchetti coincidono.</p> : (
               <table className="table-base text-sm">
                 <thead><tr><th>Station</th><th>Matricola</th><th>Lavoratore</th><th>Giorno</th><th>Ore tracking</th><th>Ore Zucchetti</th><th>Delta</th><th>Lettura</th><th>Voci tracking</th></tr></thead>
@@ -204,7 +205,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
           </section>
 
           <section className="card overflow-x-auto p-4 md:p-5">
-            <h2 className="mb-3 text-[19px] font-semibold">Lavoratori non abbinati ({esito.nonAbbinati.length})</h2>
+            <h2 className="mb-3 text-[19px] font-semibold">Lavoratori non abbinati ({esito.nonAbbinati.length})<Guida cosa="Chi compare solo nel tracking o solo in Zucchetti." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Le persone si abbinano per matricola e, se non basta, per nome. Chi resta fuori finisce qui con le sue ore del mese." perche="Chi non è abbinato non viene confrontato: può essere un nuovo assunto, un cessato o un nome scritto in modo diverso." /></h2>
             {esito.nonAbbinati.length === 0 ? <p className="text-sm text-ink-muted">Tutti abbinati.</p> : (
               <table className="table-base text-sm">
                 <thead><tr><th>Station</th><th>Dove</th><th>Matricola</th><th>Lavoratore</th><th>Contratto</th><th>Ore mese</th><th>Nota</th></tr></thead>
@@ -215,7 +216,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
 
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-end gap-3">
-              <h2 className="mr-auto text-[19px] font-semibold">Matrice tracking | Zucchetti | delta</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Matrice tracking | Zucchetti | delta<Guida cosa="Per la station scelta, giorno per giorno, le ore del tracking e quelle di Zucchetti di chi ha almeno una differenza." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="In ogni cella: ore tracking / ore Zucchetti. Rosso = il tracking ha più ore; giallo = ne ha meno; grigio = coincidono." perche="Per vedere a colpo d'occhio in quali giorni cade la differenza di ogni persona." /></h2>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Station
                 <select className="input h-10 w-32" value={stMatrice} onChange={(e) => setStMatrice(e.target.value as Station)}>
                   {esito.riepilogo.map((r) => <option key={r.station}>{r.station}</option>)}
@@ -249,7 +250,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
       {mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} mog={mog} modo="finemese" canSave={canRun} />}
 
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli di fine mese salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>
         {runs.length === 0 ? <p className="text-sm text-ink-muted">Nessuna esecuzione salvata.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>Mese</th><th>Righe</th><th>Ancora aperte</th><th>Eseguita da</th><th>Il</th><th></th></tr></thead>

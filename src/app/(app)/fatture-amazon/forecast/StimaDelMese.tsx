@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import type { RigaStimaMese } from "@/domain/forecast/stimaMese";
 
@@ -12,7 +13,7 @@ export function StimaDelMese({ stima }: { stima: RigaStimaMese[] }) {
   const nessunFatturato = !stima.some((x) => x.fatturato);
   return (
     <section className="card p-4 md:p-5" aria-label="Stima del fatturato del mese">
-      <h2 className="mb-1 text-[19px] font-semibold">Stima del fatturato del mese</h2>
+      <h2 className="mb-1 text-[19px] font-semibold">Stima del fatturato del mese<Guida cosa={"Per ogni station quanto dovresti fatturare nel mese: la parte già in fattura più quella prevista per i giorni che mancano."} da={"le fatture Amazon già sul sito e il file di forecast di Amazon in uso"} come={"Totale stimato = fatturato + previsto. Il previsto vale solo per le settimane non ancora in fattura; le settimane a cavallo di due mesi si dividono per giorni. Quota già fatturata = fatturato ÷ totale stimato."} perche={"Per sapere prima della fine del mese dove chiuderà il fatturato."} /></h2>
       <p className="mb-3 text-sm text-ink-muted">
         <b>Fatturato</b> = righe delle fatture già sul sito (tutte le voci). <b>Previsto</b> = forecast in uso per le settimane che quella DS non ha ancora in fattura (rotte + extra previsti, niente incentivi una tantum).
         Le settimane a cavallo di due mesi si dividono per giorni. <b>Giorni senza dati</b> = né fatture né forecast next (con solo il same day il previsto è parziale): lì la stima è incompleta.

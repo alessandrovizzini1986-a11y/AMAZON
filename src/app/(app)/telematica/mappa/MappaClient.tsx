@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CircleMarker, Map as MappaLeaflet } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { Guida } from "@/components/Guida";
 
 type Posizione = { fonte: "TARGA" | "FLOTTAWEB"; targa: string; nome: string; lat: number; lon: number; velocita: number; quando: string | null; stato: string; station: string | null; autista: string | null };
 type Esito = { posizioni: Posizione[]; errori: { fonte: string; messaggio: string }[]; lettoIl: string };
@@ -83,7 +84,7 @@ export function MappaClient() {
           {stations.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <input className="input w-40" placeholder="Cerca targa" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label="Cerca targa" />
-        <span className="text-slate-600">{visibili.length} mezzi · <span className="text-emerald-700">{inMoto} in movimento</span> · {visibili.length - inMoto - muti} fermi{muti ? <> · <span className="text-red-700">{muti} senza segnale da oltre un giorno</span></> : null}</span>
+        <span className="text-slate-600">{visibili.length} mezzi · <span className="text-emerald-700">{inMoto} in movimento</span> · {visibili.length - inMoto - muti} fermi{muti ? <> · <span className="text-red-700">{muti} senza segnale da oltre un giorno</span></> : null}<Guida cosa="Quanti furgoni ci sono sulla mappa con i filtri scelti: in movimento (verdi), fermi (grigi) e senza segnale da più di un giorno (rossi). L'elenco accanto alla mappa ha una riga per furgone: toccala per trovarlo sulla mappa." da="I portali Targa e FlottaWeb, letti in questo momento. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="In movimento = sopra i 3 km/h. Senza segnale = l'ultima posizione ha più di 24 ore. Tutti gli altri sono fermi." perche="Per vedere subito dove sono i mezzi e quali non trasmettono più." /></span>
         <span className="ml-auto text-slate-500">{dati ? `Aggiornata alle ${new Date(dati.lettoIl).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : "Carico…"}</span>
         <button className="btn-secondary" onClick={carica}>Aggiorna</button>
       </div>

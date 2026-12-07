@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import { can } from "@/lib/rbac";
 import { SchedePagina } from "@/components/SchedePagina";
 import { PageHeader } from "@/components/ui";
@@ -30,7 +31,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
       <SchedePagina schede={[{ id: "tariffe", label: "Tariffe trasferta" }, { id: "coefficienti", label: "Coefficienti e rimborsi" }, { id: "festivi", label: "Festivi" }, { id: "mog", label: "File MOG" }, { id: "anagrafica", label: "Anagrafica CDL" }]} />
 
       <section id="tariffe" data-scheda="tariffe" className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Tariffe trasferta</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Tariffe trasferta<Guida cosa={"Quanto vale un giorno di trasferta, con la data da cui vale ogni importo."} da={"valori inseriti a mano in questa pagina"} come={"Il calcolo di fine mese prende, per ogni giorno, la tariffa valida a quella data. La trasferta spetta nei giorni con più di 4 ore lavorate; la domenica è feriale + extra."} perche={"Le tariffe cambiano a date fisse: qui vedi quella di oggi e il prossimo cambio."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">Giorno con più di 4 ore lavorate (Standard + Straordinario + Supplementare + Accordo). Domenica = feriale + extra. Avviso in testa al modulo 60, 30 e 7 giorni prima di ogni cambio.</p>
         <div className="grid gap-4 md:grid-cols-2">
           {voci.map((v) => {
@@ -50,7 +51,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
       </section>
 
       <section id="coefficienti" data-scheda="coefficienti" className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Coefficienti</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Coefficienti<Guida cosa={"I numeri che la stima dei costi usa: costi orari, percentuali di oneri, rimborsi e simili, con il loro storico."} da={"Calcolati dal consuntivo (il report payroll \"Costi del personale PS\" e l'ADIT (fattura dell'agenzia)) con Aggiorna parametri, oppure inseriti a mano qui."} come={"Vale sempre l'ultimo valore con data di validità non successiva al giorno che si sta calcolando."} perche={"Se un coefficiente è sbagliato o vecchio, la stima dei costi viene sbagliata."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">Si ricalcolano dal consuntivo (Costi del personale PS e ADIT) con &quot;Aggiorna parametri&quot;; qui si può anche inserire a mano un nuovo valore con la sua data di validità. Le tariffe STD per voce si prendono dall&apos;ultimo ADIT caricato.</p>
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr><th>Gruppo</th><th>Coefficiente</th><th className="text-right">Valore oggi</th><th>Dal</th><th>Storico</th></tr></thead>
@@ -69,7 +70,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
 
       <section id="festivi" data-scheda="festivi" className="card p-4 md:p-5">
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <h2 className="text-[19px] font-semibold">Festivi {anno}</h2>
+          <h2 className="text-[19px] font-semibold">Festivi {anno}<Guida cosa={"I giorni festivi dell'anno: quelli nazionali e il patrono di ogni station."} da={"elenco inserito a mano in questa pagina"} come={"Nella stima i festivi contano come la domenica per le maggiorazioni e servono per le festività."} perche={"Se manca un festivo, le ore di quel giorno vengono valutate come un giorno normale."} /></h2>
           {[anno - 1, anno + 1].map((a) => <a key={a} className="btn-secondary px-3 py-1 text-xs" href={`?anno=${a}#festivi`}>{a}</a>)}
         </div>
         <p className="mb-3 text-sm text-ink-muted">Nazionali (anche 24/12 e 31/12, semifestivi art. 10 Accordo) e patrono di ogni station. Valgono come la domenica per MAGG50/STR65/SUPP65 e per le festività. Mai il sabato come domenica.</p>
@@ -82,7 +83,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
       </section>
 
       <section id="mog" data-scheda="mog" className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">File MOG Adecco (somministrati STD)</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">File MOG Adecco (somministrati STD)<Guida cosa={"Le versioni caricate del file dell'agenzia con il monte ore garantito di ogni somministrato."} da={"il file MOG di Adecco, caricato da questa pagina"} perche={"Serve ai controlli MOG di Presenze e alla riga Integrazione MOG dei costi: sotto le ore garantite l'agenzia fattura la differenza."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">Monte ore garantito: se un somministrato chiude il mese sotto le sue ore MOG, Adecco fattura la differenza come &quot;Integrazione MOG&quot;. Il file serve ai controlli MOG di Presenze (settimanale e fine mese) e alla riga Integrazione MOG dei costi. Va aggiornato ogni mese: oltre 40 giorni il sito lo segnala.</p>
         {vMog.length > 0 && (
           <table className="table-base mb-4 text-sm"><thead><tr><th>Chiusura payroll</th><th className="text-right">Lavoratori</th><th>Per station</th><th>Caricato il</th></tr></thead>
@@ -91,7 +92,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
         )}
         {cMog.contratti.length > 0 && <ConsolidamentiMog contratti={cMog.contratti} daMese={oggiIso().slice(0, 7)} variazioni={varMog} />}
         {edit && <MogClient />}
-        <h3 className="mb-1 mt-5 font-semibold">Aumenti MOG comunicati</h3>
+        <h3 className="mb-1 mt-5 font-semibold">Aumenti MOG comunicati<Guida cosa={"Gli aumenti della percentuale MOG comunicati dopo l'ultimo file, con la data da cui valgono."} da={"i PDF di cambio MOG e l'Excel degli aumenti dell'agenzia, oppure inseriti a mano"} come={"Dalla data indicata il MOG del mese si ricalcola con la nuova percentuale × 169 ore, in proporzione ai giorni."} perche={"Così il controllo MOG è giusto anche prima che arrivi il file nuovo."} /></h3>
         <p className="text-sm text-ink-muted">Dai PDF &quot;Mog_Cambio…&quot; e dall&apos;Excel &quot;Aumenti MOG PS&quot;: dalla data il MOG del mese si ricalcola con la nuova % × 169 h, pro-rata. Trascina i due file insieme: dal PDF si prendono data e % prima/dopo, dall&apos;Excel il codice fiscale.</p>
         {varMog.length > 0 && <table className="table-base mt-2 text-sm"><thead><tr><th>Lavoratore</th><th className="text-right">Nuova %</th><th>Dal</th><th>Fonte</th></tr></thead><tbody>{varMog.map((v) => <tr key={v.id}><td>{v.nome}</td><td className="text-right font-mono">{v.pctNuova}</td><td>{it(v.validaDal)}</td><td>{v.fonte ?? ""}</td></tr>)}</tbody></table>}
         {edit && cMog.contratti.length > 0 && <AumentiMog contratti={cMog.contratti} />}
@@ -100,7 +101,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
       </section>
 
       <section id="anagrafica" data-scheda="anagrafica" className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Anagrafica CDL</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Anagrafica CDL<Guida cosa={"Le versioni caricate dell'anagrafica di HR con il costo mensile pieno (CDL) di ogni dipendente."} da={"il file di HR DB_CDL_base, caricato da questa pagina"} come={"Teste = persone nel file. CDL totale = somma del costo mensile di tutti."} perche={"È la base della stima del costo dei dipendenti: la stima usa l'ultima versione."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">File di HR <code>DB_CDL_base_MMAA_AmazonGLS_BO.xlsx</code>, foglio <code>SIC Amazon TR</code>. Ogni caricamento è una nuova versione per mese; la stima usa l&apos;ultima disponibile e scrive quale. Il file non viene salvato: si leggono solo le colonne che servono.</p>
         {versioni.length > 0 && (
           <table className="table-base mb-4 text-sm"><thead><tr><th>Versione</th><th className="text-right">Teste</th><th className="text-right">CDL totale €</th><th>Caricata il</th></tr></thead>

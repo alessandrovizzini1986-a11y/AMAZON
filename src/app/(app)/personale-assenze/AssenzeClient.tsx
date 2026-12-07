@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Guida } from "@/components/Guida";
 import { analisi, ETICHETTA_LIVELLO, indicatori, mesiValidi, PESI_PRIORITA, PESI_RISCHIO, riepilogo, serieMensile, somma, tabellaTassi, piuAssenti, type Assente, type OrdineAssenti, type RigaPersona, type Tasso, type Livello, type RigaMese, type SchedaStation, type Vista } from "@/domain/personale/analisi";
 
 // stato: sempre con l'etichetta scritta accanto, mai solo il colore
@@ -19,8 +20,9 @@ type Periodo = "ANNO" | "6" | "3";
 function Chip({ l }: { l: Livello }) {
   return <span className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium" style={{ background: STATO[l].chiaro, color: "#111827" }}><span style={{ color: STATO[l].colore }} aria-hidden>{STATO[l].segno}</span>{ETICHETTA_LIVELLO[l]}</span>;
 }
-function Riquadro({ titolo, sotto, children }: { titolo: string; sotto?: string; children: React.ReactNode }) {
-  return <section className="card flex flex-col gap-2 p-4"><div><h2 className="text-base font-semibold">{titolo}</h2>{sotto && <p className="text-xs text-slate-500">{sotto}</p>}</div>{children}</section>;
+type TestoGuida = { cosa: string; da: string; come?: string; perche?: string };
+function Riquadro({ titolo, sotto, guida, children }: { titolo: string; sotto?: string; guida?: TestoGuida; children: React.ReactNode }) {
+  return <section className="card flex flex-col gap-2 p-4"><div><h2 className="text-base font-semibold">{titolo}{guida && <Guida {...guida} />}</h2>{sotto && <p className="text-xs text-slate-500">{sotto}</p>}</div>{children}</section>;
 }
 
 export function AssenzeClient({ righe, persone, gls = false }: { righe: RigaMese[]; persone: RigaPersona[]; gls?: boolean }) {
@@ -39,11 +41,11 @@ export function AssenzeClient({ righe, persone, gls = false }: { righe: RigaMese
   const critiche = a.stations.filter((s) => s.livello === "CRITICA" || s.livello === "PRIORITARIA");
   const migliore = [...a.stations].sort((x, y) => x.rischio - y.rischio)[0];
 
-  const Tessera = ({ titolo, valore, nota, ora, prima, unita = "" }: { titolo: string; valore: string; nota?: string; ora?: number; prima?: number; unita?: string }) => {
+  const Tessera = ({ titolo, valore, nota, ora, prima, unita = "", guida }: { titolo: string; valore: string; nota?: string; ora?: number; prima?: number; unita?: string; guida?: TestoGuida }) => {
     const d = ora !== undefined && prima !== undefined ? ora - prima : null;
     return (
       <div className="card p-3">
-        <div className="text-xs text-slate-500">{titolo}</div>
+        <div className="text-xs text-slate-500">{titolo}{guida && <Guida {...guida} />}</div>
         <div className="text-2xl font-semibold" style={{ color: INK }}>{valore}</div>
         {d !== null && <div className="text-xs text-slate-600">{mb(ultimo)}: {n1(ora!)}{unita} <span style={{ color: Math.abs(d) < 0.05 ? INK2 : d > 0 ? "#B91C1C" : "#15803D" }}>{Math.abs(d) < 0.05 ? "= uguale" : d > 0 ? `▲ +${n1(d)}` : `▼ ${n1(d)}`}</span> su {mb(penultimo)}</div>}
         {nota && <div className="text-xs text-slate-500">{nota}</div>}
@@ -62,12 +64,12 @@ export function AssenzeClient({ righe, persone, gls = false }: { righe: RigaMese
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-        <Tessera titolo="Assenteismo" valore={tn.pct === null ? "—" : `${n1(tn.pct)}%`} nota={`malattia ${n1(tn.malattiaPct ?? 0)}% · infortunio ${n1(tn.infortunioPct ?? 0)}% · altre ${n1(tn.altrePct ?? 0)}%`} />
-        <Tessera titolo="Persone assenti" valore={`${n1(a.network.assentiPct)}%`} ora={iu?.assentiPct} prima={ip?.assentiPct} unita="%" />
-        <Tessera titolo="Giorni di malattia ogni 100" valore={n1(a.network.malattia100)} ora={iu?.malattia100} prima={ip?.malattia100} />
-        <Tessera titolo="Giorni di infortunio ogni 100" valore={n1(a.network.infortunio100)} ora={iu?.infortunio100} prima={ip?.infortunio100} />
-        {gls ? <Tessera titolo="Persone infortunate" valore={String(a.misNetwork.infortunati)} nota={`${n1(a.misNetwork.gravita)} giorni per infortunato`} /> : <Tessera titolo="Station critiche" valore={String(critiche.length)} nota={critiche.map((s) => s.station).join(", ") || "nessuna"} />}
-        {gls ? <Tessera titolo="Autisti (media al mese)" valore={String(a.network.headcount)} nota={`${a.sommaNetwork.ggLavorati.toLocaleString("it-IT")} giorni lavorati`} /> : <Tessera titolo="Station migliore" valore={migliore?.station ?? "—"} nota={migliore ? `rischio ${migliore.rischio} su 100` : undefined} />}
+        <Tessera guida={{ cosa: "Quanti giorni di lavoro si sono persi, in percentuale, nel periodo scelto. Sotto, la parte di malattia, di infortunio e delle altre assenze.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Giorni di assenza (malattia + infortunio + altre assenze non retribuite e ingiustificate) diviso i giorni in cui si doveva lavorare (lavorati + assenze). Ferie, permessi retribuiti e scioperi non contano.", perche: "È il numero di sintesi: dice subito se le assenze sono tante o poche." }} titolo="Assenteismo" valore={tn.pct === null ? "—" : `${n1(tn.pct)}%`} nota={`malattia ${n1(tn.malattiaPct ?? 0)}% · infortunio ${n1(tn.infortunioPct ?? 0)}% · altre ${n1(tn.altrePct ?? 0)}%`} />
+        <Tessera guida={{ cosa: "Quante persone, su 100 in busta, hanno avuto almeno un giorno di malattia o infortunio. Sotto, l'ultimo mese contro quello prima.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Persone con almeno un giorno di malattia o infortunio nel mese diviso le persone in busta, sommando i mesi del periodo.", perche: "Fa capire se le assenze sono di tanti o di pochi." }} titolo="Persone assenti" valore={`${n1(a.network.assentiPct)}%`} ora={iu?.assentiPct} prima={ip?.assentiPct} unita="%" />
+        <Tessera guida={{ cosa: "Quanti giorni di malattia si fanno al mese ogni 100 lavoratori. Sotto, l'ultimo mese contro quello prima.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Giorni di malattia del periodo diviso le persone in busta (contate mese per mese), per 100.", perche: "Permette di confrontare station e mesi con un numero diverso di persone." }} titolo="Giorni di malattia ogni 100" valore={n1(a.network.malattia100)} ora={iu?.malattia100} prima={ip?.malattia100} />
+        <Tessera guida={{ cosa: "Quanti giorni di infortunio si fanno al mese ogni 100 lavoratori. Sotto, l'ultimo mese contro quello prima.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Giorni di infortunio del periodo diviso le persone in busta (contate mese per mese), per 100.", perche: "Gli infortuni vanno seguiti a parte: riguardano la sicurezza sul lavoro." }} titolo="Giorni di infortunio ogni 100" valore={n1(a.network.infortunio100)} ora={iu?.infortunio100} prima={ip?.infortunio100} />
+        {gls ? <Tessera guida={{ cosa: "Quanti autisti diversi hanno avuto almeno un giorno di infortunio nel periodo, e quanto è durato in media.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Si contano le persone con almeno un giorno di infortunio. Giorni per infortunato = giorni di infortunio diviso le persone infortunate.", perche: "Dice se gli infortuni sono tanti e se sono lunghi." }} titolo="Persone infortunate" valore={String(a.misNetwork.infortunati)} nota={`${n1(a.misNetwork.gravita)} giorni per infortunato`} /> : <Tessera guida={{ cosa: "Quante station sono in stato di criticità o di intervento prioritario, e quali.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Sono le station che nella classifica per priorità qui sotto hanno lo stato «Criticità» o «Intervento prioritario».", perche: "Sono le station da cui partire." }} titolo="Station critiche" valore={String(critiche.length)} nota={critiche.map((s) => s.station).join(", ") || "nessuna"} />}
+        {gls ? <Tessera guida={{ cosa: "Quanti autisti ci sono in busta in media ogni mese del periodo, e quanti giorni hanno lavorato in tutto.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Persone in busta sommate mese per mese, diviso il numero dei mesi. I giorni lavorati sono i giorni del calendario con più di 4 ore.", perche: "Serve a dare una misura agli altri numeri." }} titolo="Autisti (media al mese)" valore={String(a.network.headcount)} nota={`${a.sommaNetwork.ggLavorati.toLocaleString("it-IT")} giorni lavorati`} /> : <Tessera guida={{ cosa: "La station con il rischio più basso nel periodo scelto.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "È la station con il punteggio di rischio più basso (50 = come la media del network).", perche: "È l'esempio da guardare per capire cosa funziona." }} titolo="Station migliore" valore={migliore?.station ?? "—"} nota={migliore ? `rischio ${migliore.rischio} su 100` : undefined} />}
       </div>
 
       {gls ? <TassiUnici righe={righe} persone={persone} /> : <Tassi righe={righe} vista={vista} persone={persone} />}
@@ -75,13 +77,13 @@ export function AssenzeClient({ righe, persone, gls = false }: { righe: RigaMese
       <Assenti persone={persone} vista={vista} fissa={gls ? "GLS" : undefined} />
 
       {!gls && <>
-      <Riquadro titolo="In breve" sotto="Le cose da sapere, in ordine di importanza">
+      <Riquadro guida={{ cosa: "Poche frasi che riassumono i numeri della pagina, dalla più importante.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", perche: "Per chi ha poco tempo: dice subito dove guardare." }} titolo="In breve" sotto="Le cose da sapere, in ordine di importanza">
         <ul className="flex flex-col gap-1.5 text-sm">
           {frasi.map((f, i) => <li key={i} className="flex gap-2"><span aria-hidden style={{ color: f.tono === "INFO" ? "#2563EB" : STATO[f.tono].colore }}>{f.tono === "INFO" ? "ℹ" : STATO[f.tono].segno}</span><span>{f.testo.replace(/(\d)\.(\d)(?!\d)/g, "$1,$2")}</span></li>)}
         </ul>
       </Riquadro>
 
-      <Riquadro titolo="Dove intervenire: classifica per priorità" sotto={`Priorità = rischio × ${PESI_PRIORITA.rischio} + peso sul network × ${PESI_PRIORITA.peso}. Rischio 50 = come la media del network.`}>
+      <Riquadro guida={{ cosa: "Le station in ordine di priorità, con rischio, peso sul network, malattia, infortuni, tendenza degli ultimi 3 mesi e stato.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Priorità = rischio e peso sul network messi insieme, con i pesi scritti sotto il titolo. Il rischio confronta la station con il network (50 = uguale) su malattia, numero di infortuni e durata degli infortuni. Il peso è la quota dei giorni persi del network. La tendenza confronta gli ultimi 3 mesi con i 3 prima.", perche: "Dice da quale station cominciare." }} titolo="Dove intervenire: classifica per priorità" sotto={`Priorità = rischio × ${PESI_PRIORITA.rischio} + peso sul network × ${PESI_PRIORITA.peso}. Rischio 50 = come la media del network.`}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-slate-500"><th className="py-1 pr-3">Station</th><th className="py-1 pr-3">Priorità</th><th className="py-1 pr-3 text-right">Rischio</th><th className="py-1 pr-3 text-right">Peso</th><th className="py-1 pr-3 text-right">Persone</th><th className="py-1 pr-3 text-right">Malattia</th><th className="py-1 pr-3 text-right">Persone infortunate</th><th className="py-1 pr-3 text-right">ogni 1.000 rotte</th><th className="py-1 pr-3 text-right">Giorni per infortunato</th><th className="py-1 pr-3">Ultimi 3 mesi</th><th className="py-1">Stato</th></tr></thead>
@@ -107,13 +109,13 @@ export function AssenzeClient({ righe, persone, gls = false }: { righe: RigaMese
       </Riquadro>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Riquadro titolo="Rischio e peso sul network" sotto="In alto a destra: priorità assoluta. La grandezza del cerchio è il numero di persone."><Matrice s={a.stations} /></Riquadro>
-        <Riquadro titolo="Chi pesa di più" sotto="Quota dei giorni persi del network contro quota delle persone: sopra la sua quota di persone, la station pesa più di quanto dovrebbe."><Quote s={a.stations} /></Riquadro>
+        <Riquadro guida={{ cosa: "Un cerchio per station: più in alto = più rischio, più a destra = più peso sul network. Il cerchio è più grande dove ci sono più persone.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Rischio e peso sono gli stessi della classifica per priorità. Il colore è lo stato della station.", perche: "Fa vedere a colpo d'occhio chi è un problema grave e grande (in alto a destra) e chi no." }} titolo="Rischio e peso sul network" sotto="In alto a destra: priorità assoluta. La grandezza del cerchio è il numero di persone."><Matrice s={a.stations} /></Riquadro>
+        <Riquadro guida={{ cosa: "Per ogni station due barre: la sua quota dei giorni persi del network e la sua quota delle persone.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Quota dei giorni persi = giorni di malattia e infortunio della station diviso quelli di tutto il network. Quota delle persone = persone della station diviso quelle del network.", perche: "Se la prima barra è più lunga della seconda, la station perde più giorni di quanto ci si aspetta dalla sua grandezza." }} titolo="Chi pesa di più" sotto="Quota dei giorni persi del network contro quota delle persone: sopra la sua quota di persone, la station pesa più di quanto dovrebbe."><Quote s={a.stations} /></Riquadro>
       </div>
 
       </>}
 
-      <Riquadro titolo={gls ? "Andamento mese per mese" : "Andamento mese per mese: SIC e STD"} sotto="Tre misure, ognuna con la sua scala">
+      <Riquadro guida={{ cosa: "Tre grafici mese per mese: persone assenti, giorni di malattia e giorni di infortunio ogni 100 lavoratori.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Per ogni mese: persone con almeno un giorno di malattia o infortunio su 100 in busta; giorni di malattia e giorni di infortunio diviso le persone in busta, per 100.", perche: "Fa vedere se le cose migliorano o peggiorano nel tempo." }} titolo={gls ? "Andamento mese per mese" : "Andamento mese per mese: SIC e STD"} sotto="Tre misure, ognuna con la sua scala">
         <div className={gls ? "hidden" : "flex flex-wrap items-center gap-2 text-sm"}>
           <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station"><option value="NETWORK">Tutto il network</option>{a.stations.map((s) => s.station).sort().map((s) => <option key={s}>{s}</option>)}</select>
           <span className="flex items-center gap-1 text-xs"><span className="inline-block h-0.5 w-5" style={{ background: SERIE.SIC }} />SIC</span>
@@ -125,8 +127,8 @@ export function AssenzeClient({ righe, persone, gls = false }: { righe: RigaMese
       </Riquadro>
 
       {!gls && <div className="grid gap-5 lg:grid-cols-2">
-        <Riquadro titolo="SIC contro STD per station" sotto="Giorni persi (malattia + infortunio) ogni 100 lavoratori al mese"><Gruppi s={a.stations} /></Riquadro>
-        <Riquadro titolo="Station per mese" sotto="Giorni persi ogni 100 lavoratori: più scuro = più giorni persi"><Calore righe={righe} vista={vista} mesi={mesi} stations={a.stations.map((s) => s.station).sort()} /></Riquadro>
+        <Riquadro guida={{ cosa: "Per ogni station, i giorni persi dei dipendenti (SIC) e dei somministrati (STD) a confronto.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Giorni di malattia più giorni di infortunio ogni 100 lavoratori al mese, calcolati a parte per SIC e STD.", perche: "Dice se in una station il problema è dei dipendenti, dei somministrati o di tutti e due." }} titolo="SIC contro STD per station" sotto="Giorni persi (malattia + infortunio) ogni 100 lavoratori al mese"><Gruppi s={a.stations} /></Riquadro>
+        <Riquadro guida={{ cosa: "Una casella per station e mese: più è scura, più giorni si sono persi.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Giorni di malattia più giorni di infortunio del mese diviso le persone in busta, per 100.", perche: "Fa trovare subito i mesi e le station andati peggio." }} titolo="Station per mese" sotto="Giorni persi ogni 100 lavoratori: più scuro = più giorni persi"><Calore righe={righe} vista={vista} mesi={mesi} stations={a.stations.map((s) => s.station).sort()} /></Riquadro>
       </div>}
 
       <details className="card p-4 text-sm text-slate-700">
@@ -273,7 +275,7 @@ function Tassi({ righe, vista, persone }: { righe: RigaMese[]; vista: Vista; per
   const p = (v: number | null) => (v === null ? "—" : `${n1(v)}%`);
   const nomeVista = vista === "TOTALE" ? "SIC + STD" : vista;
   return (
-    <Riquadro titolo={`Assenteismo ${nomeVista}: station per mese e da inizio anno`} sotto="Giorni di assenza sui giorni in cui si doveva lavorare. Malattia + infortunio + altre assenze (non retribuite e ingiustificate) = assenteismo. Più rosso = più alto.">
+    <Riquadro guida={{ cosa: "L'assenteismo in percentuale di ogni station, mese per mese e da inizio anno. Con i pulsanti vedi solo la malattia, l'infortunio o le altre assenze. Cliccando un numero si apre il dettaglio.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Giorni di assenza diviso i giorni in cui si doveva lavorare (lavorati + assenze). Assenze = malattia + infortunio + altre assenze (non retribuite e ingiustificate).", perche: "È la tabella da cui partire per capire dove e quando si perde più lavoro." }} titolo={`Assenteismo ${nomeVista}: station per mese e da inizio anno`} sotto="Giorni di assenza sui giorni in cui si doveva lavorare. Malattia + infortunio + altre assenze (non retribuite e ingiustificate) = assenteismo. Più rosso = più alto.">
       <div className="flex flex-wrap gap-2 text-sm">
         {([["pct", "Assenteismo"], ["malattiaPct", "di cui malattia"], ["infortunioPct", "di cui infortunio"], ["altrePct", "di cui altre assenze"]] as const).map(([k, nome]) => <button key={k} className={misura === k ? "btn-primary" : "btn-secondary"} onClick={() => setMisura(k)}>{nome}</button>)}
       </div>
@@ -292,7 +294,7 @@ function Tassi({ righe, vista, persone }: { righe: RigaMese[]; vista: Vista; per
         </table>
       </div>
       {scelta ? <Dettaglio persone={persone} vista={vista} station={scelta.station} mese={scelta.mese} mesi={t.mesi} chiudi={() => setScelta(null)} /> : <p className="text-xs text-slate-500">Clicca un numero per vedere cosa c'è dentro: i giorni per tipo di assenza e le persone.</p>}
-      <h3 className="mt-2 text-sm font-semibold">Da inizio anno: SIC + STD, SIC e STD a confronto <span className="font-normal text-slate-500">(stessi mesi per tutti: {comuni.size ? `${mb([...comuni][0])} – ${mb([...comuni][comuni.size - 1])}` : "—"})</span></h3>
+      <h3 className="mt-2 text-sm font-semibold">Da inizio anno: SIC + STD, SIC e STD a confronto <span className="font-normal text-slate-500">(stessi mesi per tutti: {comuni.size ? `${mb([...comuni][0])} – ${mb([...comuni][comuni.size - 1])}` : "—"})</span><Guida {...{ cosa: "Lo stesso assenteismo da inizio anno, per station, in tre colonne: tutti insieme, solo SIC e solo STD.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Stesso calcolo della tabella sopra, ma solo sui mesi in cui ci sono le buste di tutti e due i gruppi, così il confronto è alla pari.", perche: "Fa vedere se dipendenti e somministrati si assentano in modo diverso." }} /></h3>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -324,7 +326,7 @@ function Assenti({ persone, vista, fissa }: { persone: RigaPersona[]; vista: Vis
   const valore = (a: Assente) => a[ordine];
   const righeStation = station ? elenco(station) : [];
   return (
-    <Riquadro titolo="Chi è stato più assente" sotto={`Persone con più giorni di ${ordine === "giorni" ? "assenza (malattia, infortunio, altre)" : ordine === "altre" ? "altre assenze (non retribuite e ingiustificate)" : ordine} ${meseOk ? `a ${mb(meseOk)}` : "da inizio anno"}. Dati personali: li vedi solo tu.`}>
+    <Riquadro guida={{ cosa: "Le persone con più giorni di assenza, station per station, in un mese o da inizio anno.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Si sommano i giorni di malattia, infortunio e altre assenze di ogni persona nel periodo scelto. Assenteismo = giorni di assenza diviso giorni lavorati più assenze.", perche: "Per sapere con chi parlare: spesso poche persone fanno gran parte delle assenze." }} titolo="Chi è stato più assente" sotto={`Persone con più giorni di ${ordine === "giorni" ? "assenza (malattia, infortunio, altre)" : ordine === "altre" ? "altre assenze (non retribuite e ingiustificate)" : ordine} ${meseOk ? `a ${mb(meseOk)}` : "da inizio anno"}. Dati personali: li vedi solo tu.`}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <select className={fissa ? "hidden" : "input w-auto"} value={station} onChange={(e) => { setStation(e.target.value); setTutti(false); }} aria-label="Station"><option value="">Tutte le station (primi 5)</option>{stations.map((s) => <option key={s}>{s}</option>)}</select>
         <select className="input w-auto" value={meseOk} onChange={(e) => setMese(e.target.value)} aria-label="Periodo"><option value="">Da inizio anno</option>{mesi.map((m) => <option key={m} value={m}>{MESI[Number(m.slice(5)) - 1]} {m.slice(0, 4)}</option>)}</select>
@@ -374,7 +376,7 @@ function TassiUnici({ righe, persone }: { righe: RigaMese[]; persone: RigaPerson
   const max = Math.max(1, ...n.perMese.map((x) => x.pct ?? 0));
   const voci = [["Assenteismo", "pct"], ["di cui malattia", "malattiaPct"], ["di cui infortunio", "infortunioPct"], ["di cui altre assenze", "altrePct"]] as const;
   return (
-    <Riquadro titolo="Assenteismo degli autisti: mese per mese e da inizio anno" sotto="Giorni di assenza sui giorni in cui si doveva lavorare. Malattia + infortunio + altre assenze (non retribuite e ingiustificate) = assenteismo. Scioperi, ferie e permessi retribuiti non contano.">
+    <Riquadro guida={{ cosa: "L'assenteismo degli autisti GLS in percentuale, mese per mese e da inizio anno, diviso in malattia, infortunio e altre assenze. Cliccando un numero si apre il dettaglio.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Giorni di assenza diviso i giorni in cui si doveva lavorare (lavorati + assenze). Assenze = malattia + infortunio + altre assenze (non retribuite e ingiustificate).", perche: "Dice quando si è perso più lavoro e per quale motivo." }} titolo="Assenteismo degli autisti: mese per mese e da inizio anno" sotto="Giorni di assenza sui giorni in cui si doveva lavorare. Malattia + infortunio + altre assenze (non retribuite e ingiustificate) = assenteismo. Scioperi, ferie e permessi retribuiti non contano.">
       <div className="overflow-x-auto">
         <table className="w-full border-separate text-sm" style={{ borderSpacing: 2 }}>
           <thead><tr className="text-slate-500"><th />{t.mesi.map((m) => <th key={m} className="px-1 font-normal">{mb(m)}</th>)}<th className="px-2 font-semibold text-slate-700">Da inizio anno</th></tr></thead>
@@ -404,7 +406,7 @@ function Dettaglio({ persone, vista, station, mese, mesi, chiudi, autisti = fals
   const conta = (f: (x: Assente) => number) => elenco.filter((x) => f(x) > 0).length;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3">
-      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{station ?? "Tutte le station"} · {mese ? `${MESI_LUNGHI[Number(mese.slice(5)) - 1]} ${mese.slice(0, 4)}` : "da inizio anno"}: {tot.malattia + tot.infortunio + tot.altre} giorni di assenza, {elenco.length} persone</h3><button className="btn-secondary text-xs" onClick={chiudi}>Chiudi</button></div>
+      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{station ?? "Tutte le station"} · {mese ? `${MESI_LUNGHI[Number(mese.slice(5)) - 1]} ${mese.slice(0, 4)}` : "da inizio anno"}: {tot.malattia + tot.infortunio + tot.altre} giorni di assenza, {elenco.length} persone<Guida {...{ cosa: "Cosa c'è dentro il numero che hai cliccato: i giorni per tipo di assenza e le persone, una per una.", da: "Le buste paga caricate ogni mese (LUL): i giorni vengono dal calendario presenze della busta.", come: "Si sommano i giorni di ogni persona della station e del periodo scelti.", perche: "Per passare dalla percentuale ai nomi." }} /></h3><button className="btn-secondary text-xs" onClick={chiudi}>Chiudi</button></div>
       <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <Voce nome="Malattia" n={tot.malattia} chi={conta((x) => x.malattia)} /><Voce nome="Infortunio" n={tot.infortunio} chi={conta((x) => x.infortunio)} />
         <Voce nome="Altre: ingiustificate" n={tot.ing} chi={conta((x) => x.ingiustificate)} /><Voce nome="Altre: non retribuite" n={tot.nr} chi={conta((x) => x.nonRetribuite)} />

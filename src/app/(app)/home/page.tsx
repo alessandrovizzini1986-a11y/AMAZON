@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { NavIcon } from "@/components/icons";
+import { Guida } from "@/components/Guida";
 import { bloccato, menuPer } from "@/components/navModel";
 import { percorsiCosti, percorsoFattureSettimana, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
@@ -79,7 +80,7 @@ export default async function HomePage() {
         subtitle="Le scadenze della settimana e del mese si aggiornano da sole con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
 
       <section aria-labelledby="dafare" data-tour="dafare">
-        <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Da fare {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}</h2>
+        <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Da fare {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori a scadenza della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito: fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
         {lista.length === 0 ? (
           <p className="rounded-control bg-surface px-4 py-3 text-sm text-ink-muted">Nessun lavoro a scadenza tra le pagine che usi.</p>
         ) : aperti.length === 0 ? (
@@ -108,7 +109,7 @@ export default async function HomePage() {
 
       {avvisiVisti.length > 0 && (
         <section aria-labelledby="avvisi" data-tour="avvisi">
-          <h2 id="avvisi" className="mb-3 text-[19px] font-semibold">Avvisi</h2>
+          <h2 id="avvisi" className="mb-3 text-[19px] font-semibold">Avvisi<Guida cosa="Le cose che stanno per scadere o che non tornano: cambi di tariffa, anagrafiche vecchie, contratti in scadenza, telefoni da ritirare, ROL ed ex festività ancora da godere." da="I parametri dei costi, l'organico HR, il file dei somministrati dell'agenzia e le buste paga. Alcuni avvisi li vede solo il titolare." come="Si ricalcolano ogni volta che apri la pagina: rosso = urgente, giallo = da tenere d'occhio." perche="Per non scoprire una scadenza quando è già passata: «Apri» porta alla pagina dove si sistema." /></h2>
           <ul className="flex flex-col gap-2">
             {avvisiVisti.map((a, i) => (
               <li key={i} className={`flex flex-wrap items-center justify-between gap-2 rounded-control px-4 py-3 text-sm ${a.grave ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>
@@ -120,7 +121,7 @@ export default async function HomePage() {
       )}
 
       <section aria-labelledby="sezioni">
-        <h2 id="sezioni" className="mb-3 text-[19px] font-semibold">Tutte le sezioni</h2>
+        <h2 id="sezioni" className="mb-3 text-[19px] font-semibold">Tutte le sezioni<Guida cosa="Tutte le pagine del sito che puoi aprire, raggruppate come nel menu." da="Il menu del sito: ci sono solo le pagine consentite al tuo ruolo e non nascoste per te." perche="Per arrivare a qualsiasi pagina da qui, con una riga che dice a cosa serve." /></h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {gruppi.map((g) => (
             <div key={g.id} data-tour={`gruppo-${g.id}`} className="card p-4 md:p-5">

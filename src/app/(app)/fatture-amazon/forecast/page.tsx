@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
@@ -73,7 +74,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       {puoImport && <ForecastUpload regole={regole} />}
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">File caricati ({files.length})</h2>
+        <h2 className="mb-3 text-[19px] font-semibold">File caricati ({files.length})<Guida cosa={"I file di forecast caricati sul sito, con la linea (next day o same day), la settimana di versione e quante righe hanno."} da={"il file di forecast di Amazon, caricato da questa pagina"} come={"NON_MAPPATO = rotte con un tipo di servizio che il sito non sa a quale classe abbinare: non entrano nella previsione."} perche={"Per controllare che l'ultimo forecast sia stato caricato e letto bene."} /></h2>
         {files.length === 0 ? <p className="text-sm text-ink-muted">Nessun forecast caricato.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>File</th><th>Linea</th><th>Righe</th><th>NON_MAPPATO</th><th>Caricato il</th></tr></thead>
@@ -85,13 +86,13 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
       {punti.length > 0 && (
         <section className="card p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Previsto e fatturato per settimana (tutte le DS)</h2>
+          <h2 className="mb-3 text-[19px] font-semibold">Previsto e fatturato per settimana (tutte le DS)<Guida cosa={"Settimana per settimana quanto era previsto e quanto è stato fatturato, sommando tutte le station."} da={"il file di forecast di Amazon e le fatture Amazon"} come={"Previsto = rotte del forecast × tariffa media delle ultime settimane chiuse, più gli extra per rotta. Le settimane con il solo forecast same day non sono nel grafico."} perche={"Per vedere a colpo d'occhio se la previsione segue il fatturato vero."} /></h2>
           <GraficoSettimane punti={punti} />
         </section>
       )}
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Previsione per settimana × DS (€)</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Previsione per settimana × DS (€)<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"il file di forecast di Amazon (rotte) e le fatture Amazon (tariffe)"} come={"Rotte del forecast × tariffa della loro classe, ricavata dalle ultime settimane chiuse, più gli extra per rotta. Incentivi e voci una tantum non sono previsti."} perche={"Per sapere quanto entrerà nelle prossime settimane."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">Settimane non ancora chiuse coperte da un forecast. <span className="badge-neutral">SD media</span> = nessun forecast SD per la DS: usata la media settimanale SD delle {n} settimane. <span className="badge-warn">stimata</span> = tariffa media della classe sulle altre DS. <span className="badge-warn">solo SD</span> = per quella settimana c&apos;è solo il forecast same-day: previsione parziale, esclusa dal grafico e dai mesi.</p>
         {settimane.length === 0 ? <p className="text-sm text-ink-muted">Nessun forecast per le prossime settimane.</p> : (
           <table className="table-base text-sm">
@@ -115,7 +116,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
       {mesi.length > 0 && (
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Previsione per mese × DS (€)</h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Previsione per mese × DS (€)<Guida cosa={"La stessa previsione delle settimane, raggruppata per mese e per station."} da={"il file di forecast di Amazon (rotte) e le fatture Amazon (tariffe)"} come={"Somma delle settimane coperte dal forecast; quelle a cavallo di due mesi sono divise per giorni."} perche={"Per avere il previsto nel taglio del mese, come il conto economico."} /></h2>
           <p className="mb-3 text-sm text-ink-muted">Le settimane a cavallo di due mesi sono divise per giorni. Somma delle sole settimane coperte dal forecast.</p>
           <table className="table-base text-sm">
             <thead><tr><th>Mese</th>{ds.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">TOTALE</th></tr></thead>
@@ -125,7 +126,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       )}
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Backtest</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Backtest<Guida cosa={"Per le settimane già chiuse, il confronto tra quello che il sito avrebbe previsto e quello che è stato fatturato."} da={"il file di forecast di Amazon e le fatture Amazon"} come={"Previsto con le tariffe delle settimane precedenti. Errore = (previsto − fatturato) ÷ fatturato. L'errore sulle rotte dice se lo sbaglio viene dal numero di rotte o dalla tariffa."} perche={"Per capire quanto ci si può fidare della previsione."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">Settimane chiuse coperte da un forecast: previsto con le tariffe delle {n} settimane precedenti contro il fatturato (rotte + extra previsti). L&apos;errore sulle rotte separa l&apos;errore di volume da quello di tariffa.</p>
         {btSett.length === 0 ? <p className="text-sm text-ink-muted">Nessuna settimana chiusa con forecast.</p> : (
           <table className="table-base text-sm">
@@ -144,7 +145,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Calibrazione: tariffe ed extra per rotta</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Calibrazione: tariffe ed extra per rotta<Guida cosa={"Le tariffe medie per rotta e gli extra per rotta che il sito usa per trasformare le rotte del forecast in euro."} da={"le fatture Amazon delle ultime settimane chiuse"} come={"Tariffa = importo fatturato della classe ÷ numero di rotte. Extra per rotta = importo degli extra ÷ tutte le rotte della station."} perche={"Per controllare su quali numeri si basa la previsione."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">Finestra per DS: {dsCal.length ? dsCal.map((s) => `${s} S${d.cal.settimane[s].map((w) => numeroSettimana(w)).join(",S")}`).join(" · ") : "nessuna settimana chiusa nello storico"}.</p>
         <div className="grid gap-6 lg:grid-cols-2">
           <table className="table-base text-sm">
@@ -160,7 +161,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Mappa servizio forecast → classe</h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Mappa servizio forecast → classe<Guida cosa={"Le regole che dicono a quale classe di fattura corrisponde ogni tipo di servizio scritto nel forecast."} da={"regole inserite a mano in questa pagina"} come={"Per ogni rotta del forecast vale la regola più specifica: prima quella con la station, poi quella con il ciclo."} perche={"Senza la regola giusta una rotta resta NON_MAPPATO e non entra nella previsione."} /></h2>
         <p className="mb-3 text-sm text-ink-muted">&quot;*&quot; = qualsiasi. La regola più specifica vince (station, poi cycle).</p>
         <table className="table-base text-sm">
           <thead><tr><th>service_type_scheduling</th><th>cycle</th><th>station</th><th>Classe</th>{puoImport && <th></th>}</tr></thead>

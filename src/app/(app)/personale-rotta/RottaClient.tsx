@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Guida } from "@/components/Guida";
 import { perPersona, type RigaRotta } from "@/domain/personale/costoRotta";
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -10,6 +11,7 @@ const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b 
 const td = "px-2 py-1.5 border-b border-slate-100", tdn = td + " text-right tabular-nums";
 const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 type Ordine = "costoRotta" | "costoAssenze" | "rotte" | "ggAssenze";
+type TestoGuida = { cosa: string; da: string; come?: string; perche?: string };
 
 export function RottaClient({ righe, mesi, mesiPayroll, mesiBuste, esclusi }: { righe: RigaRotta[]; mesi: string[]; mesiPayroll: string[]; mesiBuste: string[]; esclusi: number }) {
   const [mese, setMese] = useState(mesi[mesi.length - 1] ?? "");
@@ -67,19 +69,19 @@ export function RottaClient({ righe, mesi, mesiPayroll, mesiBuste, esclusi }: { 
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {[
-          ["Costo per rotta", tot.costoRotta != null ? eur(tot.costoRotta) : "—", `${tot.rotte.toLocaleString("it-IT")} rotte, ${tot.driver} driver`],
-          ["Mediana full time", medFT != null ? eur(medFT) : "—", "costo per rotta"],
-          ["Mediana part-time", medPT != null ? eur(medPT) : "—", "costo per rotta"],
-          ["Costo delle assenze", eur(tot.ass), `${Math.round(tot.perse * 100)}% delle rotte possibili perse`],
-          ["Senza assenze", tot.senza != null ? eur(tot.senza) : "—", "costo per rotta se avessero lavorato"],
-        ].map(([t, v, s]) => (
-          <div key={t} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}</div><div className="mt-1 text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-ink-faint">{s}</div></div>
+        {([
+          ["Costo per rotta", tot.costoRotta != null ? eur(tot.costoRotta) : "—", `${tot.rotte.toLocaleString("it-IT")} rotte, ${tot.driver} driver`, { cosa: "Quanto costa in media una rotta fatta da un driver SIC, nel mese e nella station scelti.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo di tutti i driver in elenco diviso le rotte che hanno fatto. Una rotta è una giornata lavorata (più di 4 ore).", perche: "È il numero da confrontare con quanto ci paga il cliente per rotta." }],
+          ["Mediana full time", medFT != null ? eur(medFT) : "—", "costo per rotta", { cosa: "Il costo per rotta del driver a tempo pieno che sta a metà: metà dei full time costa di più, metà di meno.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Si mettono in ordine i costi per rotta dei driver full time e si prende quello in mezzo.", perche: "A differenza della media non si fa spostare da pochi casi estremi (chi ha fatto pochissime rotte)." }],
+          ["Mediana part-time", medPT != null ? eur(medPT) : "—", "costo per rotta", { cosa: "Il costo per rotta del driver part-time che sta a metà: metà dei part-time costa di più, metà di meno.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Si mettono in ordine i costi per rotta dei driver part-time e si prende quello in mezzo.", perche: "Fa confrontare i part-time con i full time senza farsi ingannare dai casi estremi." }],
+          ["Costo delle assenze", eur(tot.ass), `${Math.round(tot.perse * 100)}% delle rotte possibili perse`, { cosa: "Quanto si è pagato per rotte non fatte per malattia, infortunio e altre assenze. Sotto, la quota di rotte perse.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Per ogni driver: costo meno (costo diviso rotte più giorni di assenza) per le rotte fatte. Rotte perse = giorni di assenza diviso rotte più giorni di assenza. Ferie e ROL non contano come assenze.", perche: "Dice quanti soldi vanno via per le assenze." }],
+          ["Senza assenze", tot.senza != null ? eur(tot.senza) : "—", "costo per rotta se avessero lavorato", { cosa: "Quanto costerebbe una rotta se i giorni di assenza fossero stati lavorati.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo di tutti i driver in elenco diviso le rotte fatte più i giorni di assenza.", perche: "La differenza con il costo per rotta vero è quello che le assenze aggiungono a ogni rotta." }],
+        ] as [string, string, string, TestoGuida][]).map(([t, v, s, gu]) => (
+          <div key={t} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}<Guida {...gu} /></div><div className="mt-1 text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-ink-faint">{s}</div></div>
         ))}
       </div>
 
       <section className="card flex flex-col gap-2 p-4">
-        <h2 className="text-base font-semibold">Per station</h2>
+        <h2 className="text-base font-semibold">Per station<Guida {...{ cosa: "Costo, rotte e costo per rotta dei driver SIC station per station, dalla più cara. Cliccando una riga filtri l'elenco dei driver.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo per rotta = costo dei driver della station diviso le loro rotte. Senza assenze = costo diviso rotte più giorni di assenza. Rotte perse = giorni di assenza diviso rotte più giorni di assenza.", perche: "Dice in quali station una rotta costa di più e quanto dipende dalle assenze." }} /></h2>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr><th className={th}>Station</th><th className={thn}>Driver</th><th className={thn}>Costo</th><th className={thn}>Rotte</th><th className={thn}>Costo per rotta</th><th className={thn}>Senza assenze</th><th className={thn}>Costo delle assenze</th><th className={thn}>Rotte perse</th></tr></thead>
           <tbody>{perStation.map((s) => (
@@ -93,7 +95,7 @@ export function RottaClient({ righe, mesi, mesiPayroll, mesiBuste, esclusi }: { 
 
       <section className="card flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-base font-semibold">Driver</h2>
+          <h2 className="mr-2 text-base font-semibold">Driver<Guida {...{ cosa: "I driver SIC uno per uno: costo, rotte fatte, giorni di assenza, ferie e ROL, costo per rotta e costo delle assenze.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo per rotta = costo del mese diviso le rotte fatte. Senza assenze = costo diviso rotte più giorni di assenza. Costo assenze = la differenza tra i due, per le rotte fatte. Con l'asterisco le rotte sono stimate dalle ore lavorate; con il cerchietto il costo è stimato dalle buste.", perche: "Per vedere chi costa molto per ogni rotta che fa davvero, e se dipende dalle assenze." }} /></h2>
           <select className="input w-auto" value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)} aria-label="Ordina per">
             <option value="costoRotta">Costo per rotta più alto</option><option value="costoAssenze">Costo delle assenze più alto</option><option value="ggAssenze">Più giorni di assenza</option><option value="rotte">Meno rotte</option>
           </select>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { avvisa } from "@/lib/avvisi";
 import { useRef, useState } from "react";
@@ -144,7 +145,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
       {e && (
         <>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Kpi l="Mese" v={`${MESI[e.mese]} ${e.anno}`} />
+            <Kpi l="Mese" v={`${MESI[e.mese]} ${e.anno}`} guida={{ cosa: "Il mese a cui si riferiscono i rifornimenti del file caricato.", da: "l'export dei rifornimenti Q8", perche: "Per controllare di aver caricato il file del mese giusto prima di salvare." }} />
             <Kpi k="q8.tenute" l="Rifornimenti tenuti (AMZ/GLS)" v={`${e.tenute.toLocaleString("it-IT")} su ${e.righeExport.toLocaleString("it-IT")}`} />
             <Kpi k="q8.totale" l="Imp. Scontato no IVA €" v={eur(e.totale)} />
             <Kpi k="q8.nonCensite" l="Carte non censite" v={String(e.nonCensite.length)} rosso={e.nonCensite.length > 0} />
@@ -153,7 +154,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
 
           {(e.nonCensite.length > 0 || e.perIdentificativo.length > 0) && (
             <section className="card border-warn p-4 md:p-5">
-              <h2 className="mb-1 text-[19px] font-semibold">Anomalie da guardare prima di generare</h2>
+              <h2 className="mb-1 text-[19px] font-semibold">Anomalie da guardare prima di generare<Guida cosa={"Le carte del file che non sono nel censimento, o che il sito ha abbinato solo grazie all'identificativo."} da={"l'export dei rifornimenti Q8, confrontato con il censimento fuel card in Anagrafiche"} perche={"Finché restano, quei rifornimenti non sono sulla station giusta: si aggiorna il censimento e si rielabora."} /></h2>
               <p className="mb-3 text-sm text-ink-muted">Si correggono aggiornando il censimento in <Link className="font-semibold text-brand" href="/carburante-telepass/anagrafiche">Anagrafiche</Link> (nuovo PAN di una carta riemessa, DS mancante) e rielaborando.</p>
               <table className="table-base text-sm">
                 <thead><tr><th>Tipo</th><th>PAN</th><th>Identificativo</th><th>Rifornimenti</th><th>Nota</th></tr></thead>
@@ -167,7 +168,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
 
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-end gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Imp. Scontato no IVA per station e settimana</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Imp. Scontato no IVA per station e settimana<Guida cosa={"La spesa di carburante del mese, scontata e senza IVA, sommata per station e per settimana."} da={"l'export dei rifornimenti Q8; la station di ogni carta viene dal censimento fuel card in Anagrafiche"} come={"Somma dell'importo scontato senza IVA dei rifornimenti tenuti (identificativo che inizia per AMZ o GLS)."} perche={"Sono gli stessi numeri dell'Excel che generi e quelli che il sito usa come costo del carburante."} /></h2>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Giornaliero nel Recap per
                 <select className="input h-10 w-36" value={filtro} onChange={(x) => setFiltro(x.target.value)}>{e.stazioni.map((s) => <option key={s}>{s}</option>)}</select>
               </label>
@@ -195,7 +196,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
           </section>
 
           <section className="card p-4 md:p-5">
-            <h2 className="mb-1 text-[19px] font-semibold">Righe scartate ({nScartate})</h2>
+            <h2 className="mb-1 text-[19px] font-semibold">Righe scartate ({nScartate})<Guida cosa={"Quanti rifornimenti del file non sono stati contati, divisi per inizio dell'identificativo."} da={"l'export dei rifornimenti Q8"} come={"Si scartano le righe con identificativo che non inizia per AMZ o GLS."} perche={"Per controllare che tra le righe scartate non ci sia qualcosa di nostro."} /></h2>
             <p className="mb-3 text-sm text-ink-muted">Identificativo che non inizia per AMZ o GLS: non sono nostri appalti.</p>
             <div className="flex flex-wrap gap-2">{e.scartate.map((s) => <span key={s.prefisso} className="rounded-full border border-line px-3 py-1 text-sm"><b className="font-mono">{s.prefisso}</b> {s.n}</span>)}</div>
           </section>
@@ -207,10 +208,10 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
   );
 }
 
-function Kpi({ l, v, rosso, giallo, k }: { l: string; v: string; rosso?: boolean; giallo?: boolean; k?: string }) {
+function Kpi({ l, v, rosso, giallo, k, guida }: { l: string; v: string; rosso?: boolean; giallo?: boolean; k?: string; guida?: { cosa: string; da: string; come?: string; perche?: string } }) {
   return (
     <div className={`card p-4 ${rosso ? "border-danger bg-danger-soft" : giallo ? "border-warn bg-warn-soft" : ""}`}>
-      <div className="text-xs font-medium text-ink-muted">{l}{k && <Spiega k={k} />}</div>
+      <div className="text-xs font-medium text-ink-muted">{l}{k && <Spiega k={k} />}{guida && <Guida {...guida} />}</div>
       <div className={`text-2xl font-bold ${rosso ? "text-danger" : giallo ? "text-warn" : ""}`}>{v}</div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Guida } from "@/components/Guida";
 import { elencoFileCondivisi, impostaRiservati, togliFileCondiviso, utentiRiservati, type FileSulSito } from "@/lib/fileCondivisiServer";
 import { scaricaCondiviso } from "@/lib/fileCondivisi";
 
@@ -34,7 +35,7 @@ export function SulSito({ superAdmin }: { superAdmin: boolean }) {
     <section className="card flex flex-col gap-3 p-4 md:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[19px] font-semibold">Sul sito, ultimi 90 giorni ({file.length})</h2>
+          <h2 className="text-[19px] font-semibold">Sul sito, ultimi 90 giorni ({file.length})<Guida cosa="I file trascinati nelle pagine da te e dai colleghi: chi li ha caricati, quando e fino a quando restano." da="I file trascinati nelle pagine del sito, tenuti sul sito per 90 giorni." come="Vedi un file solo se puoi aprire la pagina da cui è stato caricato; quelli con il lucchetto li vede solo chi è autorizzato. Dopo 90 giorni si cancellano." perche="Per sapere chi ha caricato cosa e riprendere un file senza ricaricarlo." /></h2>
           <p className="text-sm text-ink-muted">I file trascinati nelle pagine da te e dai colleghi. Li vedi se puoi aprire la pagina da cui sono stati caricati; quelli con il lucchetto solo chi è autorizzato. Dopo 90 giorni si cancellano: restano i riepiloghi salvati da ogni pagina.</p>
         </div>
         {sezioni.length > 1 && (
@@ -76,7 +77,7 @@ function ChiVedeRiservati() {
   };
   return (
     <div className="rounded-control border border-line p-3 text-sm">
-      <p className="font-semibold">Chi vede i file riservati 🔒 (oltre a te)</p>
+      <p className="font-semibold">Chi vede i file riservati 🔒 (oltre a te)<Guida cosa="Gli altri utenti del sito, con una spunta su chi può vedere i file con il lucchetto." da="Le scelte che fai qui: si salvano appena tocchi una spunta." perche="Buste, costi del personale e gli altri file riservati li vede solo chi decidi tu." /></p>
       <p className="text-xs text-ink-muted">Buste e costi del personale, file GLS, telefoni, DPI. Lo vede solo il super admin.</p>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
         {utenti.length === 0 ? <span className="text-ink-muted">Nessun altro utente.</span> : utenti.map((u) => (

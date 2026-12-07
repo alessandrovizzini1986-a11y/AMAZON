@@ -1,5 +1,6 @@
 "use client";
 
+import { Guida } from "@/components/Guida";
 import { useMemo, useState } from "react";
 import type ExcelJS from "exceljs";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
@@ -172,7 +173,7 @@ export function StoricoClient(p: Props) {
 
       <section className="card flex flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Tendenza: ultima versione, versioni precedenti e fatturato</h2>
+          <h2 className="text-[19px] font-semibold">Tendenza: ultima versione, versioni precedenti e fatturato<Guida cosa={"Per ogni settimana l'ultimo forecast, i forecast fatti 1, 2 e 3 settimane prima e, quando c'è, il fatturato."} da={"tutte le versioni del file di forecast di Amazon caricate e le fatture Amazon"} come={"La percentuale sopra il punto arancione è il fatturato contro l'ultimo forecast: + vuol dire che abbiamo fatto più del previsto."} perche={"Per vedere se il forecast cresce o cala avvicinandosi alla settimana e di quanto sbaglia alla fine."} /></h2>
           <span className="text-xs text-ink-muted">{ds === "TUTTE" ? "Tutte le DS" : ds} · {linea === "TUTTE" ? "ND + SD" : linea} · {misura === "eur" ? "k€" : misura === "picco" ? "rotte nel giorno più alto" : "rotte"} · scegli una settimana per l&apos;evoluzione{misura === "picco" && <Spiega k="forecast.picco" />}</span>
         </div>
         <div className="flex flex-wrap gap-4 text-xs text-ink-muted">
@@ -240,7 +241,7 @@ export function StoricoClient(p: Props) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="card flex flex-col gap-3 p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Evoluzione della {wk(sel)}</h2>
+          <h2 className="text-[19px] font-semibold">Evoluzione della {wk(sel)}<Guida cosa={"Come è cambiata la previsione di questa settimana da un forecast all'altro."} da={"tutte le versioni del file di forecast di Amazon che coprono la settimana"} perche={"Per capire se Amazon sta alzando o abbassando i volumi di quella settimana."} /></h2>
           {evo.length === 0 ? <p className="text-sm text-ink-muted">Nessuna versione di forecast per questa settimana.</p> : (
             <svg viewBox="0 0 640 296" className="block w-full" role="img" aria-label={`${wk(sel)}: da ${fmtM(evo[0].v, misura)} a ${fmtM(evo.at(-1)!.v, misura)}`}>
               {[0, 1, 2, 3].map((i) => { const t = elo + ((ehi - elo) * i) / 3; return <g key={i}><line x1={56} x2={620} y1={ey(t)} y2={ey(t)} stroke="#e7e9ee" /><text x={48} y={ey(t) + 4} textAnchor="end" fontSize="11" fill="#5b6778">{misura === "eur" ? it(t / 1000) : it(t)}</text></g>; })}
@@ -259,7 +260,7 @@ export function StoricoClient(p: Props) {
 
         <section className="card flex flex-col gap-3 p-4 md:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[19px] font-semibold">Precisione per anticipo</h2>
+            <h2 className="text-[19px] font-semibold">Precisione per anticipo<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></h2>
             <span className="text-xs text-ink-muted">errore medio |previsto − fatturato| / fatturato, € · settimane chiuse</span>
           </div>
           <TabellaPrecisione prec={p.precisione} stations={p.stations} />
@@ -268,7 +269,7 @@ export function StoricoClient(p: Props) {
 
       <section className="card flex flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Settimana × versione</h2>
+          <h2 className="text-[19px] font-semibold">Settimana × versione<Guida cosa={"Per ogni settimana il valore previsto da ciascuna versione del forecast e, quando c'è, il fatturato."} da={"tutte le versioni del file di forecast di Amazon caricate e le fatture Amazon"} come={"Tra parentesi la variazione sulla versione prima: fino a ±5 % neutra, fino a 15 % gialla, oltre rossa. Il fatturato compare quando le fatture coprono tutti e 7 i giorni."} perche={"Per vedere i numeri esatti dietro ai grafici."} /></h2>
           <span className="text-xs text-ink-muted">{misura === "eur" ? "k€ previsti" : misura === "picco" ? "rotte nel giorno più alto" : "rotte"} · in grassetto la versione in uso · tra parentesi la variazione sulla versione prima</span>
         </div>
         <div className="overflow-x-auto"><table className="table-base min-w-[820px] text-sm">
@@ -287,7 +288,7 @@ export function StoricoClient(p: Props) {
 
       <section className="card flex flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Furgoni necessari nelle prossime settimane</h2>
+          <h2 className="text-[19px] font-semibold">Furgoni necessari nelle prossime settimane<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Giorno più carico del next (senza cargo bike) + il giro same day più grande tra A, B e C. Flotta = mezzi attivi e sostitutivi della station."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></h2>
           <span className="text-xs text-ink-muted">picco giornaliero del next (senza cargo bike) + picco tra same day A, B e C · flotta = mezzi ATTIVI e SOSTITUTIVI della station</span>
         </div>
         <div className="overflow-x-auto"><table className="table-base text-sm">

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { abbina, ETICHETTA_SITUAZIONE, SITUAZIONI, leggiWind, rangoFoglio, righeLocali, situazioneConWind, type RigaLocale, type Sim, type Situazione, type Telefono } from "@/domain/telefoni/censimento";
@@ -32,7 +33,7 @@ function TabellaStation({ telefoni, sim }: { telefoni: { station: string | null;
   const n = (v: number) => (v ? v.toLocaleString("it-IT") : "—");
   return (
     <section className="card overflow-x-auto p-4 md:p-5">
-      <h2 className="mb-1 text-[19px] font-semibold">Telefoni attivi per station</h2>
+      <h2 className="mb-1 text-[19px] font-semibold">Telefoni attivi per station<Guida cosa="Per ogni station: i telefoni attivi divisi per situazione (assegnati, a rotazione, scorta, stato non indicato), i dismessi e le SIM attive." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Attivi = tutto tranne i dismessi. La situazione viene da stato e note dei file delle station; dove lo stato manca si guarda l'assegnatario. Se per Wind la linea o il noleggio è attivo, non conta come dismesso. Le correzioni fatte a mano vincono." perche="Per sapere quanti telefoni e quante SIM ha davvero ogni station." /></h2>
       <p className="mb-3 text-xs text-ink-muted">Attivi = tutto tranne i dismessi (rotti, restituiti, spediti, smarriti, da cessare). Lo stato viene dai file delle station; dove manca si guarda l&apos;assegnatario.</p>
       <table className="table-base text-sm">
         <thead><tr><th>Station</th><th className="text-right">Telefoni attivi</th><th className="text-right">Assegnati</th><th className="text-right">A rotazione</th><th className="text-right">Scorta</th><th className="text-right">Stato non indicato</th><th className="text-right">Dismessi</th><th className="text-right">SIM attive</th></tr></thead>
@@ -165,7 +166,7 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
       {scheda === "sim" && <>
         {filtri}
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">{simF.length.toLocaleString("it-IT")} SIM</h2>
+          <h2 className="mb-2 text-[19px] font-semibold">{simF.length.toLocaleString("it-IT")} SIM<Guida cosa="L'elenco delle SIM con i filtri scelti: il numero nel titolo dice quante sono. In giallo le SIM che paghiamo a Wind ma che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per numero di telefono. All'inizio si vedono solo le SIM attive: per le dismesse cambia il filtro Situazione." perche="Per trovare una SIM e sapere dov'è, a chi è assegnata e se la paghiamo." /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>Numero</th><th>Situazione</th><th>Wind</th><th>Station</th><th>TAG</th><th>Assegnatario</th><th>Stato</th><th>ICCID</th><th>Piano / attivazione</th><th>PIN / PUK</th><th>Note</th></tr></thead>
             <tbody>{simF.slice(0, n).map((x) => (
@@ -186,7 +187,7 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
       {scheda === "tel" && <>
         {filtri}
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">{telF.length.toLocaleString("it-IT")} telefoni</h2>
+          <h2 className="mb-2 text-[19px] font-semibold">{telF.length.toLocaleString("it-IT")} telefoni<Guida cosa="L'elenco dei telefoni con i filtri scelti: il numero nel titolo dice quanti sono. In giallo i telefoni a noleggio Wind che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per IMEI. All'inizio si vedono solo i telefoni attivi: per i dismessi cambia il filtro Situazione." perche="Per trovare un telefono e sapere dov'è, a chi è assegnato e se lo paghiamo." /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>IMEI</th><th>Situazione</th><th>Wind</th><th>Station</th><th>TAG</th><th>Modello</th><th>Assegnatario</th><th>Stato</th><th>SIM</th><th>Note</th></tr></thead>
             <tbody>{telF.slice(0, n).map((x) => (
@@ -209,7 +210,7 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
         {err && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{err}</p>}
         {anteprima && (
           <section className="card p-4 md:p-5">
-            <h2 className="mb-2 text-[19px] font-semibold">Anteprima</h2>
+            <h2 className="mb-2 text-[19px] font-semibold">Anteprima<Guida cosa="Il risultato dell'abbinamento tra il file Wind e i file delle station appena letti, prima di salvarlo." da="I file che hai appena trascinato: non sono ancora salvati." come="SIM e telefoni del file Wind si cercano nei file delle station: chi c'è è «trovato», chi manca è «non censito». Quelli che stanno solo nei file delle station sono contati a parte." perche="Per controllare i numeri prima di sostituire l'elenco salvato." /></h2>
             <table className="table-base text-sm"><tbody>
               <tr><td>SIM nel file Wind</td><td className="text-right font-mono">{anteprima.esito.riepilogo.simWind}</td><td className="text-xs text-ink-muted">{anteprima.esito.riepilogo.simWindTrovate} trovate nei file delle station, {anteprima.esito.riepilogo.simWindSenzaCensimento} non censite</td></tr>
               <tr><td>SIM solo nei file delle station</td><td className="text-right font-mono">{anteprima.esito.riepilogo.simSoloCensimento}</td><td className="text-xs text-ink-muted">non sono a canone Wind: cessate, restituite o di altri contratti</td></tr>

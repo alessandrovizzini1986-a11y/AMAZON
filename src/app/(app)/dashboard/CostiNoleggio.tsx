@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SelettoreMese } from "@/components/SelettoreMese";
+import { Guida } from "@/components/Guida";
 import type { Confronto, RigaConfronto } from "@/domain/flotta/costiMese";
 
 // useGrouping "always": in italiano i numeri di 4 cifre altrimenti restano senza punto (3831,00)
@@ -52,7 +53,7 @@ export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, 
     <section className="card mt-6 flex flex-col gap-4 p-4 md:p-[22px]" aria-label="Costo dei furgoni per compagnia di noleggio">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h2 className="text-[19px] font-semibold">Costo dei furgoni per compagnia di noleggio</h2>
+          <h2 className="text-[19px] font-semibold">Costo dei furgoni per compagnia di noleggio<Guida cosa="Per ogni compagnia di noleggio: quanti mezzi e quanto canone nel mese scelto, con la differenza sul mese prima e sullo stesso mese dell'anno prima. Amazon e GLS sono separati." da="Per il mese in corso, l'anagrafica dei veicoli del sito com'è adesso. Per i mesi passati, la fotografia salvata dal sito in quel mese oppure gli importi delle mail di stima costi." come="Somma dei canoni mensili interi dei veicoli in flotta, per compagnia; sostitutivi e dismessi esclusi, ALD MT sta con ALD. La differenza è il canone del mese meno quello del mese di confronto." perche="È la tabella della mail di stima costi: con «Copia per la mail» si incolla già pronta." /></h2>
           <p className="text-sm text-ink-muted">{fonte === "ADESSO" ? `${nome}: la flotta di adesso, canone intero.` : fonte === "SITO" ? `${nome}: ultima fotografia salvata dal sito in quel mese.` : fonte === "MAIL" ? `${nome}: importi presi dalla tua mail di stima costi (numero dei mezzi non noto).` : `${nome}: nessun dato salvato per questo mese.`} Sostitutivi e dismessi esclusi; ALD comprende ALD MT.</p>
         </div>
         <SelettoreMese value={mese} href="/dashboard" ricorda={false} da="2025-01" mesiAvanti={0} />
@@ -63,7 +64,7 @@ export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, 
         <div className="grid gap-6 lg:grid-cols-2">
           {blocchi.map((b) => (
             <div key={b.titolo} className="overflow-x-auto">
-              <h3 className="mb-1 font-semibold">{b.titolo}</h3>
+              <h3 className="mb-1 font-semibold">{b.titolo}<Guida cosa="Le compagnie di noleggio di questo appalto: mezzi, canone del mese e differenze. In fondo il totale." da="Gli stessi dati della sezione. L'appalto dipende dalla stazione del veicolo." come="GLS = le stazioni che non lavorano per Amazon; tutte le altre sono Amazon. Le compagnie sono in ordine di canone, dalla più cara." /></h3>
               <table className="w-full text-sm">
                 <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted"><th className="py-2 font-semibold">Compagnia</th><th className="py-2 text-right font-semibold">Mezzi</th><th className="py-2 text-right font-semibold">Canone €</th><th className="py-2 text-right font-semibold">su {precNome}</th><th className="py-2 text-right font-semibold">su {annoNome}</th></tr></thead>
                 <tbody className="[&>tr]:border-b [&>tr]:border-[#eef1f4]">{b.dati.righe.map((r) => riga(r))}{riga(b.dati.totale, true)}</tbody>
