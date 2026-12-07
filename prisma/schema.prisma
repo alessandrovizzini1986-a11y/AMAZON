@@ -1609,6 +1609,23 @@ model PersonaleBustaVoce {
   @@id([mese, station, gruppo, categoria, voce])
 }
 
+// Scheda anagrafica completa dei dipendenti dal file HR "LeogruppoCompleto" (una versione per mese): tutti i campi del file,
+// compresi contatti personali, dati di nascita e collocamento obbligatorio. Dati personali e particolari: li vede solo il
+// super admin (Buste paga → Anagrafica HR), non li legge nessun'altra pagina né l'assistente.
+model OrganicoScheda {
+  versione   String // AAAA-MM del file
+  cf         String
+  matricola  String   @default("")
+  cognome    String
+  nome       String
+  station    String   @default("")
+  dati       Json // tutti i campi del file: { "Livello": "G1", "Email Personale": "…", … }
+  caricatoIl DateTime @default(now())
+
+  @@id([versione, cf])
+  @@index([versione, station])
+}
+
 // Archivio completo dei cedolini (LUL Zucchetti, SIC e STD): una riga per cedolino con tutte le sue voci, i totali,
 // i ratei e il calendario del mese di lavoro. Dati personali e retributivi: li vede solo il super admin, non escono dal sito.
 // Niente IBAN e niente indirizzo di casa. Le voci stanno in un JSON (compresso dal database) per non occupare spazio.

@@ -57,6 +57,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-buste?cliente=gls">GLS</Link>
         <Link className="btn-secondary" href="/personale-buste/archivio?vista=persone">Archivio buste: tutti i cedolini</Link>
         <Link className="btn-secondary" href="/personale-buste/archivio?vista=recap">Recap: persone per mese</Link>
+        <Link className="btn-secondary" href="/personale-buste/anagrafica">Anagrafica HR completa</Link>
         <a className="btn-secondary ml-auto" href={`/api/personale/buste${gls ? "?cliente=gls" : ""}`}>Scarica Excel</a>
       </div>
       {rolExf && <RolExf d={rolExf} gls={gls} />}
