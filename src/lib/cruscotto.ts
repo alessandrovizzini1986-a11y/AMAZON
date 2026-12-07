@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { cruscotto, type CostoMezzi, type CostoPersonale, type Cruscotto, type Flotta } from "@/domain/cruscotto";
@@ -27,7 +28,18 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 /** Quante settimane di forecast guardare per la rotta massima (quella in corso e le due dopo). */
 export const SETTIMANE_ROTTA_MAX = 3;
 
-export async function datiCruscotto(oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })): Promise<DatiCruscotto> {
+/** Ogni quanti secondi il Cruscotto rifà i conti: in mezzo risponde subito con l'ultimo risultato. */
+export const CRUSCOTTO_SECONDI = 300;
+const oggiItalia = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+/**
+ * Dati del Cruscotto, tenuti in memoria per 5 minuti: sono una quindicina di letture (fatture, Q8, forecast, flotta,
+ * contabilità, buste) e non cambiano da un minuto all'altro. `calcolatoAlle` dice a che ora sono stati fatti i conti.
+ */
+export function datiCruscotto(oggi = oggiItalia()): Promise<DatiCruscotto & { calcolatoAlle: string }> {
+  return unstable_cache(async () => ({ ...(await calcolaCruscotto(oggi)), calcolatoAlle: new Date().toISOString() }), ["cruscotto", oggi], { revalidate: CRUSCOTTO_SECONDI, tags: ["cruscotto"] })();
+}
+
+async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   const anno = Number(oggi.slice(0, 4));
   const da = `${anno - 1}-12-01`;
   const S = inizioSettimana(oggi);

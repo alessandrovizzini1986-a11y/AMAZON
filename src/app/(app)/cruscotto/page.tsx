@@ -59,7 +59,7 @@ export default async function CruscottoPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow={oggi.charAt(0).toUpperCase() + oggi.slice(1)} title={`Ciao ${user.name.split(" ")[0]}, ecco come sta andando`}
-        subtitle="Capacità, fatturato, rotte e costi per rotta, station per station. Importi IVA esclusa. Tocca la “i” accanto a un numero per vedere da dove viene." />
+        subtitle={`Capacità, fatturato, rotte e costi per rotta, station per station. Importi IVA esclusa. Tocca la “i” accanto a un numero per vedere da dove viene.${" "}Conti fatti alle ${new Date(c.calcolatoAlle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno ogni 5 minuti.`} />
       <div className="flex flex-wrap gap-2 text-sm print:hidden">
         <Link href="/home" className="btn-secondary">Cose da fare</Link>
         <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>

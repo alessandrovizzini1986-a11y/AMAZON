@@ -446,6 +446,11 @@ main { transition: opacity 0.2s ease; }
   main table:not([data-tabella="larga"]) > * > tr {
     display: block; width: 100% !important; min-width: 0 !important;
   }
+  /* tabelle lunghe: le schede fuori dallo schermo non si disegnano finché non ci arrivi (pagina pronta prima, scorrimento fluido).
+     Non vale per le righe con una "i" di spiegazione, che deve potersi aprire fuori dalla scheda. */
+  main table:not([data-tabella="larga"]) > tbody > tr:nth-child(n+25):not(:has([aria-controls])) {
+    content-visibility: auto; contain-intrinsic-size: auto 220px;
+  }
   /* l'intestazione resta per i lettori di schermo ma non si vede */
   main table:not([data-tabella="larga"]) > thead,
   main table:not([data-tabella="larga"]) > colgroup {

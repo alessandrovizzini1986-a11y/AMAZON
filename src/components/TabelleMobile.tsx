@@ -11,7 +11,11 @@ const testo = (el: Element) => {
   return (c.textContent ?? "").replace(/[↑↓▲▼⇅]/g, "").replace(/\s+/g, " ").trim();
 };
 
-function etichetta(t: HTMLTableElement, mobile: boolean) {
+/** Righe sistemate per volta: tra un gruppo e l'altro il telefono torna a rispondere a tocchi e scorrimento. */
+const RIGHE_PER_VOLTA = 150;
+
+/** Sistema una tabella a gruppi di righe. `ancora` dice se nel frattempo è partito un altro passaggio (questo si ferma). */
+async function etichetta(t: HTMLTableElement, mobile: boolean, ancora: () => boolean) {
   // tabelle dentro tabelle: ognuna con le sue righe
   const dirette = <T extends Element>(sel: string) => [...t.querySelectorAll<T>(sel)].filter((x) => x.closest("table") === t);
   const testa = dirette<HTMLTableRowElement>("thead > tr").map((tr) => [...tr.children].map((th) => ({ testo: testo(th), colSpan: (th as HTMLTableCellElement).colSpan, rowSpan: (th as HTMLTableCellElement).rowSpan })));
@@ -19,7 +23,10 @@ function etichetta(t: HTMLTableElement, mobile: boolean) {
   const ruolo = (el: Element, r: string) => { if (mobile) { if (!el.hasAttribute("role")) { el.setAttribute("role", r); el.setAttribute("data-ruolo-mobile", ""); } } else if (el.hasAttribute("data-ruolo-mobile")) { el.removeAttribute("role"); el.removeAttribute("data-ruolo-mobile"); } };
   ruolo(t, "table");
   for (const g of dirette("thead, tbody, tfoot")) ruolo(g, "rowgroup");
-  for (const tr of dirette<HTMLTableRowElement>("tbody > tr, tfoot > tr")) {
+  const righe = dirette<HTMLTableRowElement>("tbody > tr, tfoot > tr");
+  for (let i = 0; i < righe.length; i++) {
+    if (i && i % RIGHE_PER_VOLTA === 0) { await new Promise((ok) => setTimeout(ok, 0)); if (!ancora()) return; }
+    const tr = righe[i];
     ruolo(tr, "row");
     let c = 0;
     for (const td of [...tr.children] as HTMLTableCellElement[]) {
@@ -39,17 +46,22 @@ export function TabelleMobile() {
   useEffect(() => {
     const mq = window.matchMedia(STRETTO);
     let attesa: ReturnType<typeof setTimeout> | null = null;
-    const passa = () => {
+    let giro = 0;
+    const passa = async () => {
       attesa = null;
+      const mio = ++giro;
       // su schermo largo le etichette non servono: si tolgono solo i ruoli messi per il telefono
-      for (const t of document.querySelectorAll<HTMLTableElement>('main table:not([data-tabella="larga"])')) if (mq.matches || t.hasAttribute("data-ruolo-mobile")) etichetta(t, mq.matches);
+      for (const t of document.querySelectorAll<HTMLTableElement>('main table:not([data-tabella="larga"])')) {
+        if (mio !== giro) return;
+        if (mq.matches || t.hasAttribute("data-ruolo-mobile")) await etichetta(t, mq.matches, () => mio === giro);
+      }
     };
     const chiedi = () => { if (attesa === null) attesa = setTimeout(passa, 80); };
     passa();
     const oss = new MutationObserver(chiedi);
     oss.observe(document.body, { childList: true, subtree: true });
     mq.addEventListener("change", chiedi);
-    return () => { oss.disconnect(); mq.removeEventListener("change", chiedi); if (attesa !== null) clearTimeout(attesa); };
+    return () => { giro++; oss.disconnect(); mq.removeEventListener("change", chiedi); if (attesa !== null) clearTimeout(attesa); };
   }, []);
   return null;
 }
