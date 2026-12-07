@@ -1,0 +1,70 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
+import { scaduta } from "@/domain/compliance/stato";
+import { controllaAreaC } from "@/domain/telepass/areaC";
+import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
+import { datiConfronto } from "@/lib/personale/confronto";
+import { rolExfInScadenza } from "@/lib/personale/rolExf";
+import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
+
+const ARCHIVIO = "l'Archivio buste: i cedolini letti dai PDF dei LUL";
+const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
+
+/**
+ * Tutti i controlli del sito in una riga ciascuno: quanti casi aperti e dove guardarli.
+ * Ogni numero viene dalla sezione che fa già quel controllo (regola "il sito è collegato"): qui non si rifà nessun conto.
+ */
+export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<Semaforo[]> {
+  const oggi = oggiRoma();
+  const [forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf] = await Promise.all([
+    prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), prova(() => datiConfronto()),
+    prova(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
+    prova(() => righeCompliance({ anno })),
+    prova(async () => {
+      const [r, mezzi, disp] = await Promise.all([db.telepassAreaC.findMany(), db.vehicle.findMany({ select: { targa: true, stato: true, leasingCompany: true, contrattoDataFine: true, station: { select: { code: true } } } }), db.telepassDispositivo.findMany({ select: { codice: true, station: true } })]);
+      return r.length ? controllaAreaC(r, mezzi.map((m) => ({ targa: m.targa, stato: m.stato, station: m.station.code, noleggiatore: m.leasingCompany, fineContratto: m.contrattoDataFine ? m.contrattoDataFine.toISOString().slice(0, 10) : null })), Object.fromEntries(disp.map((d) => [d.codice, d.station ?? ""]))) : null;
+    }),
+    prova(() => rolExfInScadenza()),
+  ]);
+  const euro = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
+  const s: Semaforo[] = [];
+  const metti = (x: Omit<Semaforo, "livello"> & { grave?: boolean }) => { const { grave, ...r } = x; s.push({ ...r, livello: livello(x.casi, grave) }); };
+
+  const err = forfait?.conErrore ?? null;
+  metti({ id: "forfait", gruppo: "Buste paga", titolo: "Straordinari pagati a chi ha il forfait", casi: err ? err.length : null, grave: true,
+    dettaglio: err?.length ? `${euro(err.reduce((a, x) => a + x.straordinari + x.supplementari, 0))} pagati in più nel ${anno}` : "nessuna busta con forfait e straordinari insieme", href: `/personale-buste/controlli?vista=forfait&station=tutte&anno=${anno}`,
+    guida: { cosa: "Buste dell'anno in cui c'è il forfait e, insieme, straordinari o supplementari pagati.", da: ARCHIVIO, come: "Chi ha la voce \"Straordinario a forfait\" e nello stesso mese voci di straordinario o supplementare con un importo.", perche: "Il forfait copre già gli straordinari: pagarli anche a ore è pagare due volte." } });
+  const seg = assenze?.filter((x) => x.segnale) ?? null;
+  metti({ id: "assenze", gruppo: "Buste paga", titolo: "Sospensioni e permessi non retribuiti pagati lo stesso", casi: seg ? seg.length : null, grave: true,
+    dettaglio: seg?.length ? `stima da recuperare ${euro(seg.reduce((a, x) => a + x.mancante, 0))}` : "tutte le assenze senza paga risultano trattenute", href: `/personale-buste/controlli?vista=assenze&station=tutte&anno=${anno}`,
+    guida: { cosa: "Persone con sospensioni, permessi non retribuiti, assenze ingiustificate, aspettativa o sciopero in calendario e trattenuta mancante o troppo bassa in busta.", da: ARCHIVIO, come: "Ore in calendario contro euro trattenuti, sull'anno per persona. La sospensione cautelare non è contata.", perche: "Sono giorni senza diritto alla paga che risultano pagati." } });
+  const an = anomalie ? anomalie.netto.length + anomalie.cessati.length + anomalie.trasferte.length : null;
+  metti({ id: "anomalie", gruppo: "Buste paga", titolo: "Buste da guardare", casi: an,
+    dettaglio: anomalie ? `${anomalie.netto.length} con netto a zero, ${anomalie.cessati.length} dopo la cessazione, ${anomalie.trasferte.length} con trasferte oltre i giorni lavorati` : "", href: `/personale-buste/controlli?vista=anomalie&station=tutte&anno=${anno}`,
+    guida: { cosa: "Buste con netto zero o negativo, emesse oltre un mese dopo la cessazione, o con più trasferte dei giorni lavorati.", da: ARCHIVIO, come: "Tre ricerche sui cedolini dell'anno.", perche: "Sono segnali da guardare caso per caso, non errori certi." } });
+  const car = carenza?.filter((x) => x.segnale) ?? null;
+  metti({ id: "carenza", gruppo: "Buste paga", titolo: "Tanti eventi di malattia e carenza sempre piena", casi: car ? car.length : null,
+    dettaglio: car?.length ? "da chiedere all'ufficio paghe se la riduzione andava applicata" : "nessun caso", href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
+    guida: { cosa: "Persone con almeno 4 eventi di malattia nell'anno e nessun giorno di carenza ridotta.", da: "l'Archivio buste e i calendari dei LUL", come: "Eventi dai calendari, carenza dalle voci in busta.", perche: "La soglia è una scelta prudente del sito: è una domanda per l'ufficio paghe, non un errore certo." } });
+  const diff = confronto?.mese ? confronto.righe.filter((r) => "esito" in r && r.esito !== "UGUALE").length : null;
+  metti({ id: "tracking", gruppo: "Buste paga", titolo: "Ore del tracking diverse dalla busta", casi: diff,
+    dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste",
+    guida: { cosa: "Persone per cui le ore scritte dalla station nel tracking non tornano con quelle pagate in busta.", da: "il tracking di Presenze → Fine mese e le buste", come: "Confronto per persona, voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldo di ferie e permessi che scende dalla parte sbagliata." } });
+  const daVer = notti ? notti.find((x) => x.stato === "DA_VERIFICARE")?._count._all ?? 0 : null;
+  metti({ id: "notti", gruppo: "Mezzi", titolo: "Furgoni la notte a casa di un lavoratore", casi: daVer, grave: true,
+    dettaglio: notti ? `${notti.reduce((a, x) => a + x._count._all, 0)} notti in tutto, ${daVer} ancora da giustificare o confermare` : "", href: "/telematica/furgoni-casa",
+    guida: { cosa: "Sere in cui un furgone si è fermato all'indirizzo di casa di un lavoratore e nessuno le ha ancora guardate.", da: "la telematica dei furgoni e le case dei lavoratori (via e comune dalle buste)", come: "Ultimo arrivo della sera confrontato con le case; conta le notti nello stato \"da verificare\".", perche: "Il furgone a casa senza autorizzazione è un uso non consentito del mezzo." } });
+  const ac = areaC ? areaC.voci.length : null;
+  metti({ id: "areac", gruppo: "Mezzi", titolo: "Area C: targhe da sistemare", casi: ac,
+    dettaglio: areaC ? `${areaC.nostre} targhe nostre nello scarico del portale` : "manca lo scarico del portale Telepass", href: "/carburante-telepass/area-c",
+    guida: { cosa: "Targhe restituite con l'Area C ancora attiva e mezzi in flotta che entrano a Milano senza attivazione.", da: "lo scarico del portale Telepass e la flotta del sito", come: "Confronto targa per targa.", perche: "Un'Area C attiva su un mezzo restituito si paga; un mezzo senza attivazione prende la multa." } });
+  const sca = compliance ? compliance.filter((r) => scaduta(r, r.workflow, oggi)).length : null;
+  metti({ id: "compliance", gruppo: "Documenti", titolo: "Compliance Tool: documenti scaduti", casi: sca, grave: true,
+    dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}` : "", href: "/compliance",
+    guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale e non ancora chiusi.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e stato non validato (o non caricato, per i folder senza validazione).", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
+  metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
+    dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste",
+    guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });
+  return ordinaSemafori(s);
+}
