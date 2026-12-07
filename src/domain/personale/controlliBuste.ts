@@ -80,6 +80,34 @@ export function costoRottaStd(buste: BustaStd[], costi: CostoStdMese[]): { righe
   return { righe, stationMese: stationMese.sort((a, b) => a.mese.localeCompare(b.mese) || a.station.localeCompare(b.station)), mesi: [...new Set(stationMese.map((x) => x.mese))].sort(), senzaCalendario: [...senza].sort() };
 }
 
+// ── 2b. Carenza di malattia ───────────────────────────────────────────────────────────────────────────────────────────
+/** Percentuale pagata da una voce di carenza ("Carenza malattia 100%" → 100); null = non è una voce di carenza. */
+export function percentualeCarenza(descrizione: string): number | null {
+  if (!/CARENZA/i.test(descrizione) || /INFORTUN/i.test(descrizione)) return null;
+  const m = /(\d{2,3})\s*%/.exec(descrizione);
+  return m ? Number(m[1]) : 100;
+}
+export type VoceCarenza = { codice: string; nome: string; station: string; descrizione: string; giorni: number; importo: number };
+export type RigaCarenza = { codice: string; nome: string; station: string; eventi: number; giorniPieni: number; giorniRidotti: number; pagatoPieno: number; pagatoRidotto: number; segnale: boolean };
+/** Soglia del segnale: con molti eventi nell'anno in busta compaiono carenze ridotte (75%, 50%, 25%). Il numero è una scelta prudente, da confermare con l'ufficio paghe. */
+export const EVENTI_SOGLIA_CARENZA = 4;
+
+/**
+ * Per persona: eventi di malattia dell'anno (dai calendari) e carenza pagata, piena (100%) o ridotta.
+ * Segnale = almeno 4 eventi e nessun giorno di carenza ridotta: da verificare se la riduzione andava applicata.
+ */
+export function controlloCarenza(voci: VoceCarenza[], eventi: { codice: string; eventi: number }[]): RigaCarenza[] {
+  const ev = new Map<string, number>(); for (const e of eventi) ev.set(e.codice, (ev.get(e.codice) ?? 0) + e.eventi);
+  const m = new Map<string, RigaCarenza>();
+  for (const v of voci) {
+    const p = percentualeCarenza(v.descrizione); if (p === null) continue;
+    const x = m.get(v.codice) ?? { codice: v.codice, nome: v.nome, station: v.station, eventi: ev.get(v.codice) ?? 0, giorniPieni: 0, giorniRidotti: 0, pagatoPieno: 0, pagatoRidotto: 0, segnale: false };
+    if (p >= 100) { x.giorniPieni = r2(x.giorniPieni + v.giorni); x.pagatoPieno = r2(x.pagatoPieno + v.importo); } else { x.giorniRidotti = r2(x.giorniRidotti + v.giorni); x.pagatoRidotto = r2(x.pagatoRidotto + v.importo); }
+    m.set(v.codice, x);
+  }
+  return [...m.values()].map((x) => ({ ...x, segnale: x.eventi >= EVENTI_SOGLIA_CARENZA && x.giorniRidotti === 0 && x.pagatoPieno > 0 })).sort((a, b) => Number(b.segnale) - Number(a.segnale) || b.eventi - a.eventi || b.pagatoPieno - a.pagatoPieno);
+}
+
 // ── 3. Trattenute per persona ─────────────────────────────────────────────────────────────────────────────────────────
 export const TIPI_TRATTENUTA = { T_MULTE: "Multe stradali", T_DANNI_DISCIPLINARI: "Danni e disciplinari", T_TERZI: "Cessioni e pignoramenti", T_SINDACALI: "Sindacali", T_ANTICIPI_ALTRE: "Anticipi e altre" } as const;
 export type TipoTrattenuta = keyof typeof TIPI_TRATTENUTA;

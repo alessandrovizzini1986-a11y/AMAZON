@@ -1,7 +1,50 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { gruppoDi } from "@/domain/consuntivo/completo";
-import { controlloForfait, costoRottaStd, trattenutePerPersona, type BustaStd, type VoceExtra, type VoceTrattenuta } from "@/domain/personale/controlliBuste";
+import { controlloCarenza, controlloForfait, costoRottaStd, trattenutePerPersona, type BustaStd, type VoceCarenza, type VoceExtra, type VoceTrattenuta } from "@/domain/personale/controlliBuste";
+
+export type Anomalia = { id: string; mese: string; gruppo: string; station: string; codice: string; nome: string; competenze: number | null; trattenute: number | null; netto: number | null; cessatoIl: string | null; importo: number | null; giorniA: number | null; giorniB: number | null; nota: string | null };
+
+/**
+ * Segnali da guardare caso per caso sui cedolini dell'anno:
+ *  - festivita: festività non goduta pagata (SIC) a chi nel mese di lavoro non ha lavorato nemmeno un giorno;
+ *  - netto: cedolini con competenze ma netto zero o negativo;
+ *  - cessati: busta emessa oltre un mese dopo la data di cessazione;
+ *  - trasferte: giorni di trasferta pagati più dei giorni lavorati nel calendario (SIC).
+ */
+export async function datiAnomalie(anno: number): Promise<Record<"festivita" | "netto" | "cessati" | "trasferte", Anomalia[]>> {
+  const m = `${anno}-%`;
+  const base = Prisma.sql`c.id, c."meseBusta" as mese, c.gruppo, c.station, c.codice, c.nome, c."totCompetenze" as competenze, c."totTrattenute" as trattenute, c.netto, c."dataCessazione" as "cessatoIl"`;
+  const lavorati = Prisma.sql`(select count(*) from jsonb_array_elements(coalesce(c.calendario->'giorni', '[]'::jsonb)) g where coalesce((g->>'ore')::float8, 0) + coalesce((g->>'str')::float8, 0) > 0)::int`;
+  const [festivita, netto, cessati, trasferte] = await Promise.all([
+    db.$queryRaw<Anomalia[]>`select ${base}, (select sum((v->>'competenza')::float8) from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'festivit' and coalesce((v->>'competenza')::float8, 0) > 0) as importo,
+        0 as "giorniA", null::int as "giorniB", (select string_agg((r->>'codice') || ' ' || (r->>'quantita'), ', ') from jsonb_array_elements(coalesce(c.calendario->'riepilogo', '[]'::jsonb)) r) as nota
+      from "BustaCedolino" c where c."meseBusta" like ${m} and c.gruppo = 'SIC' and c.calendario is not null and ${lavorati} = 0
+        and exists (select 1 from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'festivit' and coalesce((v->>'competenza')::float8, 0) > 0) order by c.station, c.nome, c."meseBusta"`.catch(() => []),
+    db.$queryRaw<Anomalia[]>`select ${base}, null::float8 as importo, null::int as "giorniA", null::int as "giorniB", null::text as nota from "BustaCedolino" c
+      where c."meseBusta" like ${m} and c.netto is not null and c.netto <= 0 and c."totCompetenze" > 0 order by c.gruppo, c.station, c.nome`.catch(() => []),
+    db.$queryRaw<Anomalia[]>`select ${base}, null::float8 as importo, null::int as "giorniA", null::int as "giorniB", null::text as nota from "BustaCedolino" c
+      where c."meseBusta" like ${m} and c."dataCessazione" is not null and c."totCompetenze" > 0 and c."meseBusta" > to_char((c."dataCessazione"::date + interval '1 month'), 'YYYY-MM') order by c.gruppo, c.station, c.nome`.catch(() => []),
+    db.$queryRaw<Anomalia[]>`select * from (select ${base},
+        (select coalesce(sum((v->>'competenza')::float8), 0) from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'trasfert') as importo,
+        (select coalesce(sum((v->>'quantita')::float8), 0) from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'trasfert' and coalesce((v->>'competenza')::float8, 0) > 0 and coalesce((v->>'unitario')::float8, 0) > 0)::int as "giorniA",
+        ${lavorati} as "giorniB", null::text as nota
+      from "BustaCedolino" c where c."meseBusta" like ${m} and c.gruppo = 'SIC' and c.calendario is not null) x where x."giorniA" > x."giorniB" order by station, nome`.catch(() => []),
+  ]);
+  return { festivita, netto, cessati, trasferte };
+}
+
+/** Carenza di malattia dei SIC: eventi dell'anno dai calendari e carenza pagata piena o ridotta dalle voci. */
+export async function datiCarenza(anno: number) {
+  const [voci, eventi] = await Promise.all([
+    db.$queryRaw<VoceCarenza[]>`select c.codice, max(c.nome) as nome, (array_agg(c.station order by c."meseBusta" desc))[1] as station, v->>'descrizione' as descrizione,
+        coalesce(sum((v->>'quantita')::float8), 0) as giorni, coalesce(sum((v->>'competenza')::float8), 0) as importo
+      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c."meseBusta" like ${`${anno}-%`} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'carenza' and coalesce((v->>'competenza')::float8, 0) > 0 group by c.codice, 4`.catch(() => []),
+    db.personaleAssenzaPersona.groupBy({ by: ["codice"], where: { gruppo: "SIC", station: { not: "GLS" }, mese: { gte: `${anno - 1}-12`, lte: `${anno}-11` } }, _sum: { eventiMalattia: true } }).catch(() => []),
+  ]);
+  return controlloCarenza(voci, eventi.map((e) => ({ codice: e.codice, eventi: e._sum.eventiMalattia ?? 0 })));
+}
 
 /** Straordinario a forfait: voci di straordinario, supplementare e maggiorazione di chi ha la voce di forfait in busta. */
 export async function datiForfait(anno: number) {
