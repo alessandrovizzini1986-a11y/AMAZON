@@ -25,7 +25,7 @@ export default async function ListiniPage({ searchParams }: { searchParams: Prom
   const chip = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-3.5 text-sm font-semibold ${on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand"}`;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Flotta" title="Listini noleggiatori" subtitle="€/mese per 30 giorni, IVA esclusa. Per confrontare un preventivo o un canone fatturato." action={<Link href="/vehicles" className="btn-secondary">← Flotta</Link>} />
+      <PageHeader eyebrow="Mezzi" title="Listini noleggiatori" subtitle="€/mese per 30 giorni, IVA esclusa. Per confrontare un preventivo o un canone fatturato." action={<Link href="/vehicles" className="btn-secondary">← Flotta</Link>} />
       <SchedePagina schede={[{ id: "confronto", label: "Miglior prezzo e canone medio" }, { id: "listini", label: "Listini per fornitore" }]} />
       <section data-scheda="confronto" className="card p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Miglior prezzo per classe</h2>

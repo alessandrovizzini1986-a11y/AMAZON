@@ -1,6 +1,6 @@
 /**
  * Promemoria del venerdì per i forecast Amazon: scaricare il Next Day e il Same Day, salvarli su SharePoint con il nome
- * della settimana a cui si riferiscono (la settimana dopo: venerdì 20/11 → PROF_48) e caricarli in Fatture Amazon → Forecast.
+ * della settimana a cui si riferiscono (la settimana dopo: venerdì 20/11 → PROF_48) e caricarli in Fatture Soldi → Amazon → Forecast.
  */
 import { isoWeek } from "@/domain/orders";
 
@@ -24,6 +24,6 @@ export function promemoriaForecast(ora: Date): PromemoriaForecast | null {
       + `Controlla che nel testo ci sia "forecast per le prossime 13 settimane": se è un altro forecast non serve, non scaricarlo. `
       + `2) Scarica PROF.xlsx dal link "Download" della mail con il passcode scritto nella mail stessa (cambia a ogni mail; il download resta disponibile fino alla data indicata nella mail). `
       + `3) Salvali su SharePoint in ${CARTELLA_FORECAST} › ${w.year}: il Next Day nella cartella "next" come ${next}, il Same Day nella cartella "same" come ${same}. `
-      + `4) Caricali tutti e due qui sul sito, in Fatture Amazon → Forecast: il sito ti avvisa se un file non copre 13 settimane.`,
+      + `4) Caricali tutti e due qui sul sito, in Fatture Soldi → Amazon → Forecast: il sito ti avvisa se un file non copre 13 settimane.`,
   };
 }

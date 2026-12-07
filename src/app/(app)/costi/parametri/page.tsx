@@ -25,7 +25,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
   const chiavi = [...new Set([...Object.keys(PARAMETRI), ...par.map((p) => p.chiave)])];
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Personale · parametri" title="Parametri e anagrafica"
+      <PageHeader eyebrow="Soldi · Costo del personale · parametri" title="Parametri e anagrafica"
         subtitle="Tariffe per data, coefficienti con storico, festivi e patroni, anagrafica CDL di HR. Il calcolo di fine mese usa sempre il valore valido alla data di ogni giorno." />
       <SchedePagina schede={[{ id: "tariffe", label: "Tariffe trasferta" }, { id: "coefficienti", label: "Coefficienti e rimborsi" }, { id: "festivi", label: "Festivi" }, { id: "mog", label: "File MOG" }, { id: "anagrafica", label: "Anagrafica CDL" }]} />
 

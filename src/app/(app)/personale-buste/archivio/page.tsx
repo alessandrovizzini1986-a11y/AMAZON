@@ -138,7 +138,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
     );
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader eyebrow="Personale · Buste paga · Archivio" title="Recap dalle buste" subtitle="Quante persone hanno avuto una busta ogni mese, station per station, chi è entrato e uscito e quanto sono le competenze. Tutto dai cedolini in archivio." />
+        <PageHeader eyebrow="Archivio · Buste paga · Archivio" title="Recap dalle buste" subtitle="Quante persone hanno avuto una busta ogni mese, station per station, chi è entrato e uscito e quanto sono le competenze. Tutto dai cedolini in archivio." />
         <div className="flex flex-wrap gap-2 text-sm print:hidden"><Link href={`${base}&vista=persone`} className="btn-secondary">← Archivio buste</Link><Link href="/cruscotto" className="btn-secondary">Cruscotto</Link></div>
         {gruppi.map((g) => g.mesi.length > 0 && (
           <section key={g.gruppo} className="card p-4 md:p-5">
@@ -176,7 +176,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Personale · Buste paga" title="Archivio buste"
+      <PageHeader eyebrow="Archivio · Buste paga" title="Archivio buste"
         subtitle="Tutti i cedolini caricati, voce per voce: righe, totali, ratei e calendario. Li vedi solo tu. I PDF non servono più: i dati restano qui." />
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
         <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>

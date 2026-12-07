@@ -15,7 +15,7 @@ export default async function MetaMesePage({ searchParams }: { searchParams: Pro
   const [tar, fest] = await Promise.all([tariffe(), festivi(Number(mese.slice(0, 4)))]);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Personale · terzo lunedì del mese" title="Stima di metà mese"
+      <PageHeader eyebrow="Soldi · Costo del personale · terzo lunedì del mese" title="Stima di metà mese"
         subtitle="Dopo la verifica dei tracking: le ore per categoria fino al giorno della stima, per station e per GLS, proiettate sul mese intero. Scarichi il foglio già compilato da copiare nel file Stima Costi che alleghi alla mail." />
       <p className="text-sm text-ink-muted">Prima volta? <Link className="underline" href="/corsi">Fai il corso «La stima di metà mese»</Link>: spiega il file e tutti i passi della giornata.</p>
       <MetaMeseClient mese={mese} oggi={oggi} canRun={can(user, "costi.run")} tariffe={tar} festivi={fest} />

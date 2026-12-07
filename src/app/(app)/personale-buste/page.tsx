@@ -51,7 +51,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   };
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Personale" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={(gls ? "Autisti GLS. " : "SIC e STD per station. ") + "Costo, voci variabili, ore e straordinari, ferie residue: tutto letto dalle buste paga, mese per mese. La vedi solo tu."} />
+      <PageHeader eyebrow="Persone" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={(gls ? "Autisti GLS. " : "SIC e STD per station. ") + "Costo, voci variabili, ore e straordinari, ferie residue: tutto letto dalle buste paga, mese per mese. La vedi solo tu."} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link className={gls ? "btn-secondary" : "btn-primary"} href="/personale-buste">Amazon</Link>
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-buste?cliente=gls">GLS</Link>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Role } from "@prisma/client";
-import { GRUPPI, GRUPPI_DESTRA, gruppoAttivo, menuAttivo, menuPer, paginaIniziale, voceAttiva, vociBarra, vociPer } from "@/components/navModel";
+import { GRUPPI, GRUPPI_DESTRA, SEZIONI, comeVoceMenu, schedeSezione, gruppoAttivo, menuAttivo, menuPer, paginaIniziale, voceAttiva, vociBarra, vociPer } from "@/components/navModel";
 import { can } from "@/lib/rbac";
 import { daFare, stati } from "@/domain/percorsi/percorso";
 
@@ -8,18 +8,19 @@ const RUOLI: Role[] = ["ADMIN", "RESP_MEZZI", "CONTROLLO", "STAGISTA", "DRIVER"]
 
 describe("menu a gruppi", () => {
   it("ogni ruolo vede solo le voci permesse, nei gruppi per tema", () => {
-    expect(menuPer("ADMIN").map((g) => g.label)).toEqual(["Home", "Flotta", "Personale", "Telematica", "Amazon", "Spese mezzi", "Strumenti", "Aiuto", "Gestione"]);
-    expect(menuPer("CONTROLLO").map((g) => g.label)).toEqual(["Home", "Personale", "Amazon", "Spese mezzi", "Strumenti", "Aiuto"]);
-    expect(menuPer("RESP_MEZZI").map((g) => g.label)).toEqual(["Flotta", "Amazon", "Aiuto"]);
+    expect(menuPer("ADMIN").map((g) => g.label)).toEqual(["Oggi", "Persone", "Mezzi", "Soldi", "Controlli", "Archivio", "Aiuto", "Impostazioni"]);
+    expect(menuPer("CONTROLLO").map((g) => g.label)).toEqual(["Oggi", "Persone", "Soldi", "Archivio", "Aiuto"]);
+    expect(menuPer("RESP_MEZZI").map((g) => g.label)).toEqual(["Oggi", "Mezzi", "Soldi", "Aiuto"]);
     expect(menuPer("DRIVER").flatMap((g) => g.items.map((v) => v.href))).toEqual(["/vehicles"]);
     expect(menuPer("STAGISTA").flatMap((g) => g.items.map((v) => v.href))).toEqual(["/training", "/corsi", "/vademecum", "/vademecum/18-glossario"]);
     expect(vociPer("ADMIN").map((v) => v.href)).not.toContain("/training"); // l'admin vede il training da tutor
     const hrefs = GRUPPI.flatMap((g) => g.voci.map((v) => v.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
-  it("menu corto: al massimo 7 gruppi di lavoro e 7 voci per gruppo; Aiuto e Gestione a destra", () => {
+  it("menu corto: al massimo 7 gruppi di lavoro e 7 voci per gruppo nel menu (le sezioni contano uno); Aiuto e Impostazioni a destra", () => {
     expect(GRUPPI.filter((g) => !GRUPPI_DESTRA.includes(g.id)).length).toBeLessThanOrEqual(7);
-    for (const g of GRUPPI) expect(g.voci.length, g.id).toBeLessThanOrEqual(7);
+    for (const g of menuPer("ADMIN")) expect(comeVoceMenu(g).items.length, g.id).toBeLessThanOrEqual(7);
+    for (const g of GRUPPI) for (const v of g.voci) if (v.sez) expect(SEZIONI[v.sez], v.href).toBeTruthy();
     expect(GRUPPI.slice(-2).map((g) => g.id)).toEqual(GRUPPI_DESTRA);
     // le schede delle sezioni non si ripetono nel menu
     expect(GRUPPI.flatMap((g) => g.voci.map((v) => v.href))).not.toContain("/fatture-amazon/forecast/storico");
@@ -33,11 +34,14 @@ describe("menu a gruppi", () => {
     expect(voceAttiva("/vehicles/abc123", voci)?.label).toBe("Mezzi");
     expect(voceAttiva("/costi/gls", voci)?.label).toBe("Costi GLS");
     expect(voceAttiva("/costi/fine-mese", voci)?.label).toBe("Costi del personale");
-    expect(gruppoAttivo("/fatture-amazon/rimborsi", g)?.id).toBe("amazon");
-    expect(gruppoAttivo("/carburante-telepass/q8", g)?.id).toBe("spese");
-    expect(gruppoAttivo("/carburante-telepass/anagrafiche", g)?.id).toBe("spese");
-    expect(gruppoAttivo("/telematica/giornata", g)?.id).toBe("telematica");
-    expect(gruppoAttivo("/portali", g)?.id).toBe("gestione");
+    expect(gruppoAttivo("/fatture-amazon/rimborsi", g)?.id).toBe("soldi");
+    expect(gruppoAttivo("/carburante-telepass/q8", g)?.id).toBe("soldi");
+    expect(gruppoAttivo("/personale-buste/controlli", g)?.id).toBe("controlli");
+    expect(gruppoAttivo("/personale-buste/archivio", g)?.id).toBe("archivio");
+    expect(gruppoAttivo("/personale-buste", g)?.id).toBe("personale");
+    expect(gruppoAttivo("/telematica/giornata", g)?.id).toBe("flotta");
+    expect(gruppoAttivo("/portali", g)?.id).toBe("archivio");
+    expect(gruppoAttivo("/users", g)?.id).toBe("gestione");
     expect(voceAttiva("/fatture-amazon/forecast/storico", voci)?.label).toBe("Forecast");
     expect(gruppoAttivo("/account", g)).toBeNull();
   });
@@ -50,14 +54,12 @@ describe("barra del telefono", () => {
       expect(barra.length, r).toBeLessThanOrEqual(4);
       expect(barra.every((b) => vociPer(r).some((v) => v.href === b.href)), r).toBe(true);
     }
-    expect(vociBarra("ADMIN").barra.map((b) => b.label)).toEqual(["Home", "Flotta", "Personale", "Telematica"]);
-    // chi non vede la telematica ha Amazon come quarto gruppo
-    expect(vociBarra("ADMIN", 4, ["/telematica/mappa", "/telematica/giornata", "/telematica/mese", "/telematica/carburante", "/telematica", "/telematica/furgoni-casa"]).barra.map((b) => b.label)).toEqual(["Home", "Flotta", "Personale", "Amazon"]);
-    expect(vociBarra("CONTROLLO").barra.map((b) => b.label)).toEqual(["Home", "Personale", "Amazon", "Spese mezzi"]);
+    expect(vociBarra("ADMIN").barra.map((b) => b.label)).toEqual(["Oggi", "Persone", "Mezzi", "Soldi"]);
   });
   it("Menu attivo quando la pagina non è in un gruppo della barra", () => {
     expect(menuAttivo("/costi/fine-mese", "ADMIN")).toBe(false);
-    expect(menuAttivo("/carburante-telepass/q8", "ADMIN")).toBe(true);
+    expect(menuAttivo("/carburante-telepass/q8", "ADMIN")).toBe(false);
+    expect(menuAttivo("/compliance", "ADMIN")).toBe(true);
     expect(menuAttivo("/users", "ADMIN")).toBe(true);
   });
   it("pagina iniziale per ruolo", () => {
@@ -98,18 +100,20 @@ describe("ricerca delle pagine", () => {
   });
 });
 
-import { comeVoceMenu } from "@/components/navModel";
-describe("telematica come sezione a schede", () => {
-  it("nel menu è una voce sola che apre la prima pagina visibile", () => {
-    const t = menuPer("ADMIN").find((g) => g.id === "telematica")!;
-    const v = comeVoceMenu(t);
-    expect(v.items).toHaveLength(1);
-    expect(v.items[0]).toMatchObject({ href: "/telematica/mappa", label: "Telematica" });
-    const senzaMappa = comeVoceMenu(menuPer("ADMIN", ["/telematica/mappa"]).find((g) => g.id === "telematica")!);
-    expect(senzaMappa.items[0].href).toBe("/telematica/giornata");
+describe("sezioni a schede", () => {
+  it("nel menu una sezione è una voce sola che apre la prima pagina visibile", () => {
+    const m = comeVoceMenu(menuPer("ADMIN").find((g) => g.id === "flotta")!);
+    const t = m.items.filter((v) => v.sez === "telematica");
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({ href: "/telematica/mappa", label: "Telematica" });
+    const senzaMappa = comeVoceMenu(menuPer("ADMIN", ["/telematica/mappa"]).find((g) => g.id === "flotta")!);
+    expect(senzaMappa.items.find((v) => v.sez === "telematica")!.href).toBe("/telematica/giornata");
+    expect(schedeSezione("ADMIN", [], "telematica").map((v) => v.href)).toContain("/telematica/furgoni-casa");
   });
-  it("gli altri gruppi restano tendine", () => {
-    const f = menuPer("ADMIN").find((g) => g.id === "flotta")!;
-    expect(comeVoceMenu(f)).toBe(f);
+  it("una sezione con una sola voce visibile resta com'è; i gruppi senza sezioni non cambiano", () => {
+    const soldi = comeVoceMenu(menuPer("ADMIN", ["/costi/gls"]).find((g) => g.id === "soldi")!);
+    expect(soldi.items.find((v) => v.sez === "costi")!.label).toBe("Costi del personale");
+    const o = menuPer("ADMIN").find((g) => g.id === "home")!;
+    expect(comeVoceMenu(o)).toBe(o);
   });
 });

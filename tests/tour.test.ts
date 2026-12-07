@@ -28,8 +28,8 @@ describe("tour di benvenuto", () => {
     expect(passi[0].testo.join(" ")).toContain("Da oggi hai il ruolo Admin");
     expect(passiTour({ role: "ADMIN", nome: "Prova" })[0].testo.join(" ")).toContain("Hai il ruolo Admin");
     // Spedizioni GLS e Telefoni: nominati solo a chi ha le voci nel menu
-    expect(passi.find((p) => p.id === "gruppo-strumenti")!.testo.join(" ")).toContain("Spedizioni GLS");
-    expect(passiTour({ role: "CONTROLLO", nome: "X" }).find((p) => p.id === "gruppo-strumenti")!.testo.join(" ")).not.toMatch(/Spedizioni GLS|Telefoni/);
+    expect(passi.find((p) => p.id === "gruppo-archivio")!.testo.join(" ")).toContain("Spedizioni GLS");
+    expect(passiTour({ role: "CONTROLLO", nome: "X" }).flatMap((p) => p.testo).join(" ")).not.toMatch(/Spedizioni GLS|Telefoni/);
     // il testo non promette voci che il ruolo non vede
     expect(passiTour({ role: "CONTROLLO", nome: "X" }).find((p) => p.id === "gruppo-personale")!.testo.join(" ")).not.toContain("Telefoni e SIM");
   });

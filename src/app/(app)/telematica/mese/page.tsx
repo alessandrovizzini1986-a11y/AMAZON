@@ -14,7 +14,7 @@ export default async function MeseTelematicaPage({ searchParams }: { searchParam
   const d = await datiMese(mese);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Telematica" title="Furgoni: il mese" subtitle="Cosa ha fatto ogni targa nel mese: km, ore di guida, soste, rifornimenti e consumi. I dati arrivano da Targa Telematics e FlottaWeb, un giorno per volta." />
+      <PageHeader eyebrow="Mezzi · Telematica" title="Furgoni: il mese" subtitle="Cosa ha fatto ogni targa nel mese: km, ore di guida, soste, rifornimenti e consumi. I dati arrivano da Targa Telematics e FlottaWeb, un giorno per volta." />
       <MeseClient mese={mese} riepilogo={d.riepilogo} calendario={d.calendario} spazioMb={d.spazioMb} rifSenzaDettaglio={d.rifSenzaDettaglio} />
     </div>
   );

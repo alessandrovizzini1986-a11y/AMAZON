@@ -25,7 +25,7 @@ export default async function PersonaleRottaPage() {
   });
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Personale" title="Costo per rotta"
+      <PageHeader eyebrow="Soldi" title="Costo per rotta"
         subtitle="Quanto ci costa ogni driver SIC per ogni rotta che fa davvero: costo pieno del mese (payroll) diviso le rotte del calendario delle buste. Le assenze non abbassano il costo quanto abbassano le rotte. La vedi solo tu." />
       <RottaClient righe={d.righe} mesi={d.mesi} mesiPayroll={d.mesiPayroll} mesiBuste={d.mesiBuste} esclusi={d.esclusi} />
     </div>

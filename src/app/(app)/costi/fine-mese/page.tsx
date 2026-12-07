@@ -47,7 +47,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
   const oreLavoroPrec = prec ? Object.fromEntries([...new Set(prec.righe.map((r) => r.station))].map((s) => [s, prec.righe.filter((r) => r.station === s && r.voce === "ORE_LAVORO").reduce((a, r) => a + (r.quantita ?? 0), 0)])) : null;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Personale · fine mese" title="Costi a fine mese"
+      <PageHeader eyebrow="Soldi · Costo del personale · fine mese" title="Costi a fine mese"
         subtitle="Il giorno di chiusura: controlla il semaforo, premi Calcola costi, leggi i controlli rossi, salva la stima. I tracking si leggono qui nel browser dall'archivio del modulo Presenze." />
       <FineMeseClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}

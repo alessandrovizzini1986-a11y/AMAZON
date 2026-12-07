@@ -34,41 +34,38 @@ const RUOLO: Partial<Record<Role, { nome: string; cosa: string }>> = {
 
 type Voci = Set<string>;
 const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; quando: string }> = {
+  personale: (v) => ({
+    titolo: "Persone: presenze e personale",
+    testo: ["Presenze è il controllo delle giornate dei driver, con la Verifica tracking che prepara le richieste per gli OS.",
+      ...(v.has("/divise-dpi") ? ["Divise e DPI: le giacenze dal form di inventario e gli ordini."] : [])],
+    quando: "Ogni settimana per le presenze.",
+  }),
   flotta: (v) => ({
-    titolo: "Flotta: i furgoni",
-    testo: ["Qui sai dove si trova ogni targa, quanto costa di canone e quali furgoni stanno arrivando.", "Ci sono anche le officine autorizzate" + (v.has("/vehicles/listini") ? " e i listini dei noleggiatori." : ".")],
+    titolo: "Mezzi: furgoni, telematica, telefoni",
+    testo: ["Qui sai dove si trova ogni targa, quanto costa di canone e quali furgoni stanno arrivando. Ci sono le officine" + (v.has("/vehicles/listini") ? " e i listini dei noleggiatori." : "."),
+      ...(v.has("/telematica/mappa") ? ["Telematica è una voce sola con le sue schede: mappa, giornata di consegna, il mese per targa."] : []),
+      ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati. I PIN sono sempre nascosti, li legge solo un Admin con Mostra."] : [])],
     quando: v.has("/vehicles/aggiorna") ? "Quando cambia la flotta: carichi la Lista Targhe e il sito si aggiorna." : "Quando ti serve sapere dov'è un furgone.",
   }),
-  personale: (v) => ({
-    titolo: "Personale: presenze e costi",
-    testo: ["Presenze è il controllo delle giornate dei driver, con la Verifica tracking che prepara le richieste per gli OS.",
-      "Costi del personale: la stima di metà mese (il foglio Stima Costi già compilato dai tracking), la stima di fine mese e il confronto con il consuntivo.", ...(v.has("/costi/gls") ? ["Costi GLS è lo stesso lavoro per l'appalto di Castel Maggiore."] : [])],
-    quando: "Ogni settimana per le presenze; il terzo lunedì e a chiusura del mese per i costi.",
+  soldi: (v) => ({
+    titolo: "Soldi: fatture, costi e spese",
+    testo: [...(v.has("/fatture-amazon") ? ["Amazon: importi i PDF delle fatture, li allinei al file ufficiale e da lì nascono fatturato, rimborsi e forecast."] : []),
+      ...(v.has("/costi") ? ["Costo del personale: la stima di metà mese, quella di fine mese e il confronto con il consuntivo" + (v.has("/costi/gls") ? ", anche per GLS." : ".")] : []),
+      ...(v.has("/carburante-telepass") ? ["Carburante, Telepass e Area C: trascini i file del mese e il sito divide pedaggi e carburante per station."] : [])],
+    quando: "Ogni lunedì le fatture; a metà e a fine mese i costi; a inizio mese Telepass e carburante.",
   }),
-  amazon: (v) => ({
-    titolo: "Amazon: fatture e rotte",
-    testo: ["Le fatture che Amazon ci paga: si importano i PDF e si allineano al file ufficiale.", ...(v.has("/fatture-amazon/fatturato") ? ["Da lì nascono il fatturato per station (con il PDR, il premio di risultato, in una colonna sua), i rimborsi e il confronto con il forecast."] : []),
-      ...(v.has("/fatture-amazon/forecast") ? ["Nello Storico forecast scegli station e periodo, anche da inizio anno, e vedi la rotta massima: il giorno più carico della settimana."] : [])],
-    quando: "Ogni lunedì.",
+  controlli: (v) => ({
+    titolo: "Controlli: cosa non va",
+    testo: [...(v.has("/controlli") ? ["Tutti i controlli in una pagina: una riga per controllo, con i casi aperti e un semaforo."] : []),
+      ...(v.has("/compliance") ? ["Compliance Tool: i documenti da caricare sul portale di Amazon, chi li deve dare ed entro quando."] : [])],
+    quando: "Quando vuoi sapere se c'è qualcosa da sistemare.",
   }),
-  spese: (v) => ({
-    titolo: "Spese mezzi: Telepass e carburante",
-    testo: ["Trascini il file Telepass e l'export Q8: il sito divide pedaggi e carburante per station e ti dà l'Excel pronto.", "Fuel card e Telepass: station e targa di ogni carta e dispositivo, da aggiornare quando cambia qualcosa."],
-    quando: "A inizio mese.",
-  }),
-  telematica: () => ({
-    titolo: "Telematica: i furgoni in strada",
-    testo: ["Una sezione a sé, con le sue schede in cima. La mappa dice dove sono adesso i furgoni. La Giornata di consegna e il mese per targa raccontano km, soste e rientri.", "Carburante: Q8 e telematica confronta ogni pagamento con il gasolio entrato davvero nel serbatoio."],
-    quando: "Ogni giorno, quando vuoi sapere come è andata la consegna.",
-  }),
-  strumenti: (v) => ({
-    titolo: "Strumenti: quello che usi al bisogno",
-    testo: [
-      ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati, e i PIN. I PIN sono sempre nascosti, li legge solo un Admin con Mostra."] : []),
+  archivio: (v) => ({
+    titolo: "Archivio: file e strumenti",
+    testo: ["Archivio file: i file trascinati nelle pagine da te e dai colleghi, con chi li ha caricati e quando.",
       ...(v.has("/spedizioni-gls") ? ["Spedizioni GLS: il portale con utente e sede pronti e il bollettino compilato a video, in PDF."] : []),
-      "Archivio file: i file trascinati nelle pagine da te e dai colleghi, con chi li ha caricati e quando.",
-    ],
-    quando: "Quando ti serve un dato o devi spedire, non a scadenza.",
+      ...(v.has("/portali") ? ["Portali fornitori: gli accessi a noleggiatori, Telepass, Q8 e alla telematica."] : [])],
+    quando: "Quando ti serve un file già caricato o devi spedire, non a scadenza.",
   }),
   aiuto: (v) => ({
     titolo: "Aiuto: quando hai un dubbio",
@@ -76,8 +73,8 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     quando: "Ogni volta che non sai come si fa una cosa.",
   }),
   gestione: () => ({
-    titolo: "Gestione: solo per Admin",
-    testo: ["Crei gli utenti e scegli il loro ruolo e le voci di menu che vedono. Nel Registro attività c'è chi ha fatto cosa, e quando.", "Portali fornitori: gli accessi a noleggiatori, Telepass, Q8 e alla telematica."],
+    titolo: "Impostazioni: solo per Admin",
+    testo: ["Crei gli utenti e scegli il loro ruolo e le voci di menu che vedono. Nel Registro attività c'è chi ha fatto cosa, e quando."],
     quando: "Di rado: quando entra una persona nuova o cambia un'impostazione.",
   }),
 };

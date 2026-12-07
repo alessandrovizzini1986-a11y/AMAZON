@@ -13,7 +13,7 @@ export default async function ConsuntivoPage() {
   if (!can(user, "import.run")) redirect("/fatture-amazon/rimborsi");
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Amazon · Rimborsi" title="Consuntivo contabile"
+      <PageHeader eyebrow="Soldi · Amazon · Rimborsi" title="Consuntivo contabile"
         subtitle="I costi e i ricavi registrati in contabilità, per Amazon (CDC 5569) e GLS (CDC 5565). Carburante, pedaggi e parcheggi valgono nei Rimborsi al posto dei costi stimati; personale, furgoni e le altre voci servono al Cruscotto per i costi per rotta." />
       <Link href="/fatture-amazon/rimborsi" className="text-sm text-brand underline">← Torna ai Rimborsi</Link>
       <ConsuntivoClient />

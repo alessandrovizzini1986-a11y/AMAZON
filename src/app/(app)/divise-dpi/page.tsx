@@ -20,7 +20,7 @@ export default async function DiviseDpiPage() {
   const ordini: Ordine[] = ord.map((x) => ({ id: x.id, numero: x.numero, data: x.data, destinazione: x.destinazione, fornitore: x.fornitore, stato: x.stato as StatoOrdine, arrivatoIl: x.arrivatoIl, note: x.note, righe: x.righe as RigaOrdine[] }));
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Strumenti" title="Divise e DPI"
+      <PageHeader eyebrow="Persone" title="Divise e DPI"
         subtitle="Le giacenze di scarpe, gilet, guanti e divise di ogni station, dall'ultimo form di inventario che ha compilato. Carichi l'export del form ogni mese; gli ordini li segni qui, così vedi cosa c'è e cosa sta arrivando prima di ordinare." />
       <DpiClient inventari={inventari} ordini={ordini} oggi={new Date().toISOString().slice(0, 10)} />
     </div>

@@ -23,7 +23,7 @@ export default async function RichiestePage() {
   const righe = [...tutte.filter((r) => r.stato === "DA_APPROVARE"), ...tutte.filter((r) => r.stato !== "DA_APPROVARE")];
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Gestione" title="Richieste di modifica"
+      <PageHeader eyebrow="Impostazioni" title="Richieste di modifica"
         subtitle="Quelle chieste nella chat dell'assistente (✦ Chiedi). Quelle degli altri utenti aspettano la tua approvazione; le approvate le legge Claude Code alla sessione di sviluppo. Qui vedi lo stato, la risposta e il link alla modifica." />
       {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessuna richiesta. Nella chat scrivi cosa vorresti cambiare nel sito: l&apos;assistente riassume e, se confermi, la salva qui.</p> : (
         <div className="flex flex-col gap-3">
