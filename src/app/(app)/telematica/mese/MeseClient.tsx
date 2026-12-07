@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Guida } from "@/components/Guida";
 import type { RiepilogoTarga } from "@/domain/telematica";
 import { aggiornaRifornimentiTelematica, scaricaGiornoTelematica } from "../actions";
 
@@ -69,7 +70,7 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
               className={`inline-flex h-7 w-7 items-center justify-center rounded text-xs ${g.definitivo ? "bg-emerald-100 text-emerald-800" : g.scaricato ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{Number(g.giorno.slice(8))}</span>
           ))}
         </div>
-        <p className="text-xs text-slate-500">Verde: giorno scaricato. Giallo: scaricato prima che la giornata finisse, o con errori. Grigio: da scaricare. Ogni notte il sito scarica da solo il giorno prima. Spazio usato nel database da tutta la telematica: {spazioMb.toLocaleString("it-IT")} MB su 500 disponibili; il dettaglio di guide e soste si cancella da solo dopo 120 giorni, i numeri restano.</p>
+        <p className="text-xs text-slate-500">Verde: giorno scaricato. Giallo: scaricato prima che la giornata finisse, o con errori. Grigio: da scaricare. Ogni notte il sito scarica da solo il giorno prima. Spazio usato nel database da tutta la telematica: {spazioMb.toLocaleString("it-IT")} MB su 500 disponibili; il dettaglio di guide e soste si cancella da solo dopo 120 giorni, i numeri restano.<Guida cosa="I giorni del mese, uno per casella: verdi quelli scaricati, gialli quelli scaricati a giornata non finita o con errori, grigi quelli ancora da scaricare." da="I portali Targa e FlottaWeb: ogni notte il sito scarica da solo il giorno prima, il resto si scarica con i pulsanti qui sopra." perche="Se mancano dei giorni, i numeri del mese qui sotto sono incompleti." /></p>
         {avvisi.map((a) => <p key={a} className="text-sm text-amber-700">{a}</p>)}
       </div>
 
@@ -78,7 +79,7 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
           <option value="TUTTE">Tutte le station</option>
           {stations.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <span className="text-slate-600">{righe.length} targhe · {tot.usati} usate nel mese · {num(tot.km)} km · {num(tot.litri)} litri</span>
+        <span className="text-slate-600">{righe.length} targhe · {tot.usati} usate nel mese · {num(tot.km)} km · {num(tot.litri)} litri<Guida cosa="I totali delle targhe in elenco e, sotto, una riga per targa con i numeri del mese: giorni usati, km, ore di guida, fermo a motore acceso, velocità massima, rifornimenti e consumo." da="La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="Giorni usati = giorni con almeno 1 km. Km al giorno = km totali diviso i giorni usati. Litri = quelli dei rifornimenti visti dalla telematica. L/100 km = litri diviso km, per cento: c'è solo se ci sono sia litri sia km. Velocità massima = la più alta del mese." perche="Per vedere quali furgoni lavorano poco, consumano troppo o restano a lungo fermi a motore acceso." /></span>
       </div>
 
       {riepilogo.length === 0 ? (

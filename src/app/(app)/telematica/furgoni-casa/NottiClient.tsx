@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { ricalcolaNotti, segnaNotte } from "./actions";
 
@@ -61,7 +62,7 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
         {lavoro && <span className="text-sm text-ink-muted">{lavoro}</span>}
       </div>
       <section className="card flex flex-col gap-2 p-4">
-        <h2 className="text-base font-semibold">Per persona: chi, quante volte, quando</h2>
+        <h2 className="text-base font-semibold">Per persona: chi, quante volte, quando<Guida cosa="Una riga per ogni lavoratore nella cui via un furgone ha passato la notte: quante notti, quante negli ultimi 30 e 90 giorni, l'ultima, le targhe e le date. In rosso i recidivi." da="La telematica dei furgoni, scaricata ogni notte, confrontata con le case dei lavoratori (prese dalle buste o segnate a mano)." come="Si guarda dove il furgone è fermo la sera: se via e comune sono quelli di un lavoratore, è una notte a casa. Si contano le notti dell'ultimo anno; le giustificate sono contate a parte. Recidivo = almeno 2 notti in 30 giorni o 3 in 90." perche="Per vedere chi porta a casa il furgone, quante volte e quando." /></h2>
         {!persone.length ? <p className="text-sm text-ink-muted">Nessuna notte a casa trovata. Se le case dei lavoratori non sono ancora caricate, il controllo vede solo quelle segnate a mano nei luoghi della telematica.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr><th className={th}>Persona (casa)</th><th className={th}>Station</th><th className={thn}>Notti</th><th className={thn}>30 gg</th><th className={thn}>90 gg</th><th className={th}>Ultima</th><th className={th}>Targhe</th><th className={th}>Date</th></tr></thead>
@@ -74,7 +75,7 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
       </section>
       <section className="card flex flex-col gap-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold">Le notti</h2>
+          <h2 className="text-base font-semibold">Le notti<Guida cosa="Una riga per ogni notte: giorno, targa, posto, di chi è la casa, chi guidava e gli orari. Ogni notte si può giustificare, confermare o riaprire." da="La telematica dei furgoni, scaricata ogni notte, confrontata con le case dei lavoratori (prese dalle buste o segnate a mano). Chi guidava lo dice il portale, quando lo sa." come="«Dalle» è l'ora del rientro la sera. «Alle» è l'ora in cui il furgone riparte la mattina dopo dallo stesso posto. Officine e centri autorizzati non contano." perche="Per controllare ogni caso e segnare quelli autorizzati: le notti giustificate non contano per i recidivi." /></h2>
           <select className="input w-auto" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtro">
             <option value="TUTTE">Tutte</option><option value="DA_VERIFICARE">Da verificare</option><option value="CONFERMATO">Confermate</option><option value="GIUSTIFICATO">Giustificate</option>
             {filtro.startsWith("g:") && <option value={filtro}>Del {it(filtro.slice(2))}</option>}

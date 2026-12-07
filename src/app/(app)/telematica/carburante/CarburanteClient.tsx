@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { Spiega } from "@/components/Spiega";
+import { Guida } from "@/components/Guida";
 import { etichettaMese } from "@/lib/mesi";
 import { conFlotta, filtraRighe, filtroDaIndirizzo, queryFiltro, quanteArchiviate, riepilogoScope, targhePresenti, type FiltroCarburante, type FlottaFiltro } from "@/lib/carburante/filtro";
 import { ESITO_LUOGO } from "@/lib/carburante/esporta";
@@ -217,7 +218,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
       {errore && <p className="text-sm text-danger" role="alert">{errore}</p>}
 
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="text-ink-muted">{righe.length === 0 ? "Nessuna riga" : `${num(righe.length)} ${righe.length === 1 ? "riga" : "righe"}`}, dalla più grave; {f.regolari ? "regolari inclusi" : "regolari nascosti"}, {f.nonVerificabili ? "non verificabili inclusi" : "non verificabili nascosti"}.</span>
+        <span className="text-ink-muted">{righe.length === 0 ? "Nessuna riga" : `${num(righe.length)} ${righe.length === 1 ? "riga" : "righe"}`}, dalla più grave; {f.regolari ? "regolari inclusi" : "regolari nascosti"}, {f.nonVerificabili ? "non verificabili inclusi" : "non verificabili nascosti"}.<Guida cosa="L'elenco qui sotto: una riga per ogni pagamento Q8 o rifornimento visto dalla telematica, con giorno e ora, furgone, tipo, litri pagati, litri entrati nel serbatoio, differenza e luogo." da="Le transazioni delle carte Q8, dal file del portale Q8 Flotte caricato nel sito, e i rifornimenti rilevati dalla telematica Targa, scaricata ogni notte." come="Un pagamento e un rifornimento sono lo stesso se ora, litri e luogo coincidono entro le tolleranze, scritte in «Prerequisiti e file da caricare». In cima le righe più gravi." perche="Per trovare il gasolio pagato che non è entrato nei furgoni." /></span>
       </div>
 
       {/* stato vuoto: è anche il bersaglio delle tappe "tabella" e "azioni" della guida (con "vuoto" la guida lo dice) */}

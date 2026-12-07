@@ -8,6 +8,7 @@ import { PHASE_LABEL, isoWeek, orderPhase, orderRefDate, todayRome, weekRecap, t
 import { uploadAyvensOrdersAction } from "./actions";
 import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 
 export const dynamic = "force-dynamic";
 
@@ -130,7 +131,7 @@ export default async function OrdersPage({
           {/* riepilogo per settimana */}
           <section className="card mb-6 p-4 md:p-[26px]">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="text-[19px] font-semibold">Riepilogo per settimana</h2>
+              <h2 className="text-[19px] font-semibold">Riepilogo per settimana<Guida cosa="Quanti furgoni ordinati ci sono in ogni settimana, divisi in ritirati, con ritiro fissato e da arrivare." da="L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato con il pulsante in alto." come="Ogni ordine va nella settimana della data di ritiro; se non c'è, in quella della consegna prevista da Ayvens. Ritirato = la data di ritiro è oggi o è già passata. Ritiro fissato = la data di ritiro deve ancora venire. Da arrivare = senza data di ritiro." perche="Per sapere quanti furgoni arrivano e quando." /></h2>
               <div className="flex flex-wrap gap-4 text-[13px] text-[#3c4a5c]">
                 {(["RITIRATO", "RITIRO_FISSATO", "IN_ARRIVO"] as const).map((p) => (
                   <div key={p} className="flex items-center gap-1.5">
@@ -219,6 +220,7 @@ export default async function OrdersPage({
                   </Link>
                 );
               })}
+              <Guida cosa="L'elenco degli ordini della vista scelta: ordine, targa, fase, stato Ayvens, date, punto di ritiro e se il furgone è già in flotta. Il numero accanto a ogni vista dice quanti ordini contiene." da="L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato con il pulsante in alto. «In flotta» viene dall'anagrafica dei veicoli del sito." come="In flotta = la targa dell'ordine è tra i veicoli non dismessi del sito. Gli ordini sono in ordine di data: quella di ritiro o, se manca, quella di consegna prevista." perche="Per seguire ogni furgone fino al ritiro e vedere se è già stato messo in flotta." />
             </div>
             {listed.length === 0 ? (
               <EmptyState message="Nessun ordine in questa vista." />
