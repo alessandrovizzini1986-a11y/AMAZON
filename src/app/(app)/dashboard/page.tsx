@@ -6,12 +6,13 @@ import { getConfigStringArray } from "@/lib/config";
 import { PageHeader, SourceNote } from "@/components/ui";
 import { fmtEurInt, fmtNum } from "@/lib/format";
 import { StationFilter } from "./StationFilter";
-import { Spiega } from "@/components/Spiega";
+import { SPIEGAZIONI } from "@/content/spiegazioni";
 import { Guida } from "@/components/Guida";
 import { ExportExcelButton } from "./ExportExcelButton";
 import { CostiNoleggio } from "./CostiNoleggio";
 import { annoPrima, confronto, mesePrima, nomeMese } from "@/domain/flotta/costiMese";
 import { costiDiAdesso, costiSalvati, fotografaMese, meseDiOggi } from "@/lib/flotta/costiMese";
+import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ type StationRow = { stationId: string; code: string; name: string; veicoli: numb
 function Kpi({ label, value, note, href, k }: { label: string; value: string; note: string; href: string; k: string }) {
   return (
     <Link href={href} className="card block p-4 transition-colors hover:border-brand md:p-[22px]">
-      <div className="text-[13px] font-medium text-ink-muted md:text-sm">{label}<Spiega k={k} /></div>
+      <div className="text-[13px] font-medium text-ink-muted md:text-sm">{label}<Guida cosa={SPIEGAZIONI[k].cosa} da="Anagrafica della flotta: stato, stazione e canone mensile di ogni veicolo" come={SPIEGAZIONI[k].come} perche={SPIEGAZIONI[k].leggi} /></div>
       <div className="mt-1.5 text-[24px] font-bold leading-tight tracking-[-0.02em] tabular-nums md:mt-2 md:text-[38px]">{value}</div>
       <div className="mt-1 text-[13px] text-ink-muted">{note}</div>
     </Link>
@@ -63,7 +64,7 @@ export default async function DashboardPage({
     // un sostitutivo copre temporaneamente un veicolo guasto già conteggiato:
     // non è capacità aggiuntiva, quindi resta fuori dal conteggio della flotta
     db.vehicle.findMany({
-      where: { stato: { notIn: ["DISMESSO", "SOSTITUTIVO"] }, ...(stationFilter ? { stationId: stationFilter } : {}) },
+      where: { stato: { notIn: [...STATI_FUORI_FLOTTA] }, ...(stationFilter ? { stationId: stationFilter } : {}) },
       select: { stationId: true, canoneMese: true },
     }),
     getConfigStringArray("appalto.nonAmazon.stationCodes"),
@@ -133,7 +134,7 @@ export default async function DashboardPage({
 
       {/* KPI */}
       <div className={`mb-6 grid grid-cols-2 gap-3 md:gap-4 ${kpiCount === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-        <Kpi k="flotta.veicoli" label="Veicoli in flotta" value={fmtNum(totVeicoli)} note="esclusi sostitutivi e dismessi" href={fleetHref(stationFilter)} />
+        <Kpi k="flotta.veicoli" label="Veicoli in flotta" value={fmtNum(totVeicoli)} note="esclusi sostitutivi e dismessi; il Cruscotto conta invece i furgoni per le rotte (sostitutivi sì, uso ufficio no)" href={fleetHref(stationFilter)} />
         <Kpi k="flotta.canone" label="Canone mensile totale" value={fmtEurInt(totCanone)} note="impegno fisso al mese" href={fleetHref(stationFilter)} />
         {scope ? (
           <Kpi k="flotta.canoneMedio"
@@ -166,7 +167,7 @@ export default async function DashboardPage({
         {/* grafico: canone mensile per stazione */}
         <section className="card p-5 md:p-[26px] lg:col-span-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Somma dei canoni mensili dei veicoli della stazione; sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. La barra più lunga è la stazione che costa di più." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
+            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Impegno di oggi: somma del canone mensile intero dei veicoli che la stazione ha adesso (anche quelli a uso ufficio); sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. Non è il costo di un mese: il Conto economico e il Cruscotto contano i canoni a giorni e seguono gli spostamenti tra stazioni." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
             {altriRows.length > 0 && amazonRows.length > 0 && (
               <div className="flex gap-4 text-[13px] text-[#3c4a5c]">
                 <Legend color={COLOR_AMAZON} label="Amazon" />

@@ -42,24 +42,28 @@ const GUIDE: Record<string, { cosa: string; da: string; come: string; perche: st
   tracking: { cosa: "Le ore che la station ha scritto nel tracking contro quelle pagate in busta, persona per persona.", da: "Presenze → Fine mese e le buste", come: "Confronto voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldi di ferie che scendono dalla parte sbagliata." },
 };
 
-export default async function PersonaleBustePage({ searchParams }: { searchParams: Promise<{ cliente?: string; confronto?: string; scheda?: string; tutte?: string }> }) {
+export default async function PersonaleBustePage({ searchParams }: { searchParams: Promise<{ cliente?: string; confronto?: string; scheda?: string; tutte?: string; anno?: string }> }) {
   await requireSuperAdmin();
   const q = await searchParams;
   const gls = q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
   // una scheda per indirizzo: si leggono solo i dati della scheda aperta (la pagina intera pesava più di 3 MB)
   const scheda = SCHEDE.some(([id]) => id === q.scheda) && !(gls && SOLO_AMAZON.includes(q.scheda!)) ? q.scheda! : "costo";
   const serve = (...ids: string[]) => ids.includes(scheda);
+  // un anno alla volta: tessere e colonne "Anno" / "Da inizio anno" non mescolano due anni. Predefinito: l'anno dell'ultima busta.
+  const anni = [...new Set((await db.personaleBustaMese.findMany({ where: { station: dove }, distinct: ["mese"], select: { mese: true } })).map((x) => x.mese.slice(0, 4)))].sort();
+  const anno = anni.includes(q.anno ?? "") ? q.anno! : anni.at(-1) ?? String(new Date().getFullYear());
+  const nelAnno = { startsWith: `${anno}-` };
   const niente = <T,>() => Promise.resolve([] as T[]);
   // voci: ogni scheda legge solo quelle che usa. Costo e Ore guardano le sole righe di categoria (voce = ""), Ore solo due categorie.
-  const doveVoci = serve("voci") ? { station: dove } : serve("ore") ? { station: dove, voce: "", categoria: { in: ["STRAORDINARI", "MAGGIORAZIONI"] } } : { station: dove, voce: "" };
+  const doveVoci = serve("voci") ? { station: dove, mese: nelAnno } : serve("ore") ? { station: dove, mese: nelAnno, voce: "", categoria: { in: ["STRAORDINARI", "MAGGIORAZIONI"] } } : { station: dove, mese: nelAnno, voce: "" };
   // tutte le letture che non dipendono l'una dall'altra partono insieme
   const [tot, voci, ore, ratei, rotte, addebiti, rolExf, incroci, std, confronto, rateiF] = await Promise.all([
-    db.personaleBustaMese.findMany({ where: { station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
+    db.personaleBustaMese.findMany({ where: { station: dove, mese: nelAnno }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
     serve("costo", "voci", "ore") ? db.personaleBustaVoce.findMany({ where: doveVoci }) : niente<Awaited<ReturnType<typeof db.personaleBustaVoce.findMany>>[number]>(),
-    serve("ore") ? db.personaleOrePersona.findMany({ where: { station: dove }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, qualifica: true, oreLav: true, ggLav: true, oreStr: true, oreMagg: true } }) : niente<OrePersona>(),
-    serve("ferie") ? db.personaleRateiPersona.findMany({ where: { station: dove } }) : niente<Awaited<ReturnType<typeof db.personaleRateiPersona.findMany>>[number]>(),
-    serve("costo") ? db.personaleMese.findMany({ where: { station: dove }, select: { mese: true, station: true, gruppo: true, rotte: true } }) : niente<{ mese: string; station: string; gruppo: string; rotte: number | null }>(),
-    serve("multe") ? db.personaleAddebito.findMany({ where: { station: dove }, orderBy: { mese: "asc" } }) : niente<Awaited<ReturnType<typeof db.personaleAddebito.findMany>>[number]>(),
+    serve("ore") ? db.personaleOrePersona.findMany({ where: { station: dove, mese: nelAnno }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, qualifica: true, oreLav: true, ggLav: true, oreStr: true, oreMagg: true } }) : niente<OrePersona>(),
+    serve("ferie") ? db.personaleRateiPersona.findMany({ where: { station: dove, mese: nelAnno } }) : niente<Awaited<ReturnType<typeof db.personaleRateiPersona.findMany>>[number]>(),
+    serve("costo") ? db.personaleMese.findMany({ where: { station: dove, mese: nelAnno }, select: { mese: true, station: true, gruppo: true, rotte: true } }) : niente<{ mese: string; station: string; gruppo: string; rotte: number | null }>(),
+    serve("multe") ? db.personaleAddebito.findMany({ where: { station: dove, mese: nelAnno }, orderBy: { mese: "asc" } }) : niente<Awaited<ReturnType<typeof db.personaleAddebito.findMany>>[number]>(),
     serve("ferie") ? rolExfInScadenza() : null,
     serve("organico") && !gls ? incrociOrganico() : null,
     serve("organico") ? ultimaQueryStd() : null,
@@ -91,7 +95,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   // somministrati: al browser vanno solo i contratti del cliente aperto (Amazon o GLS), impacchettati
   const CAMPI_STD: Record<keyof ContrattoStd, 1> = { contratto: 1, matricola: 1, cognome: 1, nome: 1, cliente: 1, station: 1, stationFile: 1, mansione: 1, qualifica: 1, livello: 1, ftPt: 1, pctPt: 1, oreSettimana: 1, dataInizio: 1, primaFine: 1, fineProroga: 1, dataRealeFine: 1, numProroghe: 1, numContratti: 1, motivoCessazione: 1, tipoContratto: 1, ccnl: 1, tariffa: 1, costoOrario: 1, retribuzioneOraria: 1 };
   const stdScheda = std && { versione: std.versione, contratti: impacca(std.contratti.filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")), Object.keys(CAMPI_STD) as (keyof ContrattoStd)[]) };
-  const url = (p: Record<string, string>) => `/personale-buste?${new URLSearchParams({ scheda, ...(gls ? { cliente: "gls" } : {}), ...p })}`;
+  const url = (p: Record<string, string>) => `/personale-buste?${new URLSearchParams({ scheda, ...(gls ? { cliente: "gls" } : {}), anno, ...p })}`;
   const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const attiva = SCHEDE.find(([id]) => id === scheda)!;
   return (
@@ -106,8 +110,9 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
         <div className="flex flex-wrap gap-1.5">
           {SCHEDE.filter(([id]) => !(gls && SOLO_AMAZON.includes(id))).map(([id, nome, descr]) => <Link key={id} href={url({ scheda: id })} title={descr} aria-current={scheda === id ? "page" : undefined} className={pill(scheda === id)}>{nome}</Link>)}
         </div>
+        {anni.length > 1 && SCHEDA_CLIENT[scheda] && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Anno"><span className="mr-1 text-xs font-semibold text-ink-muted">Anno</span>{anni.map((a) => <Link key={a} href={url({ anno: a })} className={pill(anno === a)}>{a}</Link>)}</div>}
       </nav>
-      <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}</span><Guida {...GUIDE[scheda]} /></h2>
+      <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}{SCHEDA_CLIENT[scheda] ? ` · ${anno}` : ""}</span><Guida {...GUIDE[scheda]} /></h2>
       {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} tutte={q.tutte === "1"} hrefTutte={`${url({ tutte: "1" })}#rol-exf`} />}
       {scheda === "organico" && incroci && <Incroci d={incroci} />}
       {scheda === "organico" && <Somministrati key={gls ? "std-gls" : "std"} dati={stdScheda} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />}

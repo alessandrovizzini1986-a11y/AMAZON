@@ -148,7 +148,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       </section>
 
       <section data-scheda="fatturato" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Fatturato e km — {nomeMese}, stessi giorni<Guida cosa={"Il fatturato della station diviso per tipo (rotte, premi, carburante, rimborsi) e rapportato a rotte e km."} da={"le fatture Amazon del mese"} come={"Somma delle righe di fattura fino all'ultimo giorno fatturato; € per rotta = rotte € ÷ numero di rotte."} perche={"Per pesare il carburante sul fatturato della stessa station e degli stessi giorni."} /></h2>
+        <h2 className="text-[19px] font-semibold">Fatturato e km — {nomeMese}, stessi giorni<Guida cosa={"Il fatturato della station diviso per tipo (rotte, premi, carburante, rimborsi) e rapportato a rotte e km."} da={"le fatture Amazon del mese"} come={"Somma delle righe di fattura fino all'ultimo giorno fatturato; € per rotta = rotte € ÷ numero di rotte. Le rotte si contano come in Fatturato → Rotte e € per rotta: next tutte, same day A più il maggiore tra B e C per giorno."} perche={"Per pesare il carburante sul fatturato della stessa station e degli stessi giorni."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Fatturato = tutte le righe di fattura fino all&apos;ultimo giorno fatturato. Premi = Premio di Risultato e bonus; Rimborsi = pedaggi, parcheggi, OTR; Altro = training, note credito e il resto.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">

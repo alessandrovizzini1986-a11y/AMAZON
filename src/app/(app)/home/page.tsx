@@ -48,7 +48,7 @@ export default async function HomePage() {
     for (const a of tar) avvisi.push({ testo: <>Cambio tariffa {a.voce === "TRASFERTA" ? "trasferta" : a.voce === "TRASFERTA_GLS" ? "trasferta GLS" : "extra domenica"} tra <b>{a.giorni} giorni</b>: dal {it(a.validaDal!)} {eur(a.precedente ?? 0)} → {eur(a.valore!)} €/giorno</>, href: "/costi/parametri#tariffe", grave: a.allerta === 7 });
     if (!cdl[0]) avvisi.push({ testo: "Nessuna anagrafica CDL caricata: la stima SIC non si può fare", href: "/costi/parametri#anagrafica", grave: true });
     else if (etaMesi(cdl[0].mese) > 3) avvisi.push({ testo: <>L&apos;anagrafica CDL più recente è del {it(cdl[0].mese)}: ha più di 3 mesi, chiedi a HR quella aggiornata</>, href: "/costi/parametri#anagrafica" });
-    if (mog[0] && (Date.now() - Date.parse(mog[0].versione)) / 864e5 > 40) avvisi.push({ testo: <>Il file MOG di Adecco è del {it(mog[0].versione)}: ha più di 40 giorni, chiedi a Erika quello aggiornato</>, href: "/costi/parametri#mog" });
+    if (mog[0] && (Date.now() - Date.parse(mog[0].versione)) / 864e5 > 40) avvisi.push({ testo: <>Il file MOG di Adecco è del {it(mog[0].versione)}: ha più di 40 giorni, chiedi quello aggiornato al referente dell'agenzia</>, href: "/costi/parametri#mog" });
   }
   // incroci dell'organico HR con telefoni, SIM e anagrafica costi: nomi solo nella pagina Buste paga (super admin)
   if (incroci) {
@@ -70,7 +70,7 @@ export default async function HomePage() {
     }
   }
   const avvisiVisti = avvisi.filter((a) => !nascosta(a.href));
-  const gruppi = menuPer(user.role, user.nascosti).map((g) => (g.id === "home" ? { ...g, label: "Numeri", items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);
+  const gruppi = menuPer(user.role, user.nascosti).map((g) => (g.id === "home" ? { ...g, items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);
   const nome = user.name.split(" ")[0];
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
 

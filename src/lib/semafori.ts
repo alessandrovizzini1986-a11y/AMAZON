@@ -51,7 +51,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
   metti({ id: "anomalie", gruppo: "Buste paga", titolo: "Buste da guardare", casi: an,
     dettaglio: ap ? `${ap.netto} con netto a zero, ${ap.cessati} dopo la cessazione, ${ap.trasferte} con trasferte oltre i giorni lavorati${gestiti(anT, an ?? 0)}` : "", href: `/personale-buste/controlli?vista=anomalie&station=tutte&anno=${anno}`,
     guida: { cosa: "Buste con netto zero o negativo, emesse oltre un mese dopo la cessazione, o con più trasferte dei giorni lavorati.", da: ARCHIVIO, come: "Tre ricerche sui cedolini dell'anno.", perche: "Sono segnali da guardare caso per caso, non errori certi." } });
-  const carT = carenza?.filter((x) => x.segnale) ?? null, car = carT?.filter((x) => aperto("CARENZA")(`${x.codice}|${anno}`)) ?? null;
+  const carT = carenza?.filter((x) => x.segnale) ?? null, car = carT?.filter((x) => aperto("CARENZA")(chiaveCaso.carenza(x, anno))) ?? null;
   metti({ id: "carenza", gruppo: "Buste paga", titolo: "Carenza di malattia pagata piena dove andava ridotta", casi: car ? car.length : null,
     dettaglio: car?.length ? `pagato in più, a stima, ${euro(car.reduce((a, x) => a + x.inPiu, 0))}${gestiti(carT!.length, car.length)}` : `nessun caso aperto${gestiti(carT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
     guida: { cosa: "Persone con giorni di carenza che per contratto andavano ridotti e risultano pagati pieni.", da: "l'Archivio buste: calendari dei LUL e voci di carenza", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente.", perche: "Dai calendari non si vedono prognosi e ricoveri: è un segnale da girare all'ufficio paghe." } });
@@ -75,4 +75,19 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
     dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
     guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });
   return ordinaSemafori(s);
+}
+
+/** Controlli che guardano un anno solo (buste e registro Compliance di quell'anno). */
+const PER_ANNO = ["forfait", "assenze", "anomalie", "carenza", "compliance"];
+/**
+ * Semafori dell'anno in corso più quelli dell'anno prima per i controlli che dipendono dall'anno: fino a fine marzo
+ * sempre (le buste di dicembre arrivano a gennaio), dopo solo se hanno ancora casi aperti. Il titolo dice l'anno.
+ */
+export async function semaforiConAnnoPrima(oggi = oggiRoma()): Promise<Semaforo[]> {
+  const anno = Number(oggi.slice(0, 4)), inizioAnno = Number(oggi.slice(5, 7)) <= 3;
+  const [ora, prima] = await Promise.all([semafori(anno), semafori(anno - 1)]);
+  const vecchi = prima.filter((x) => PER_ANNO.includes(x.id) && (inizioAnno || (x.casi ?? 0) > 0));
+  if (!vecchi.length) return ora;
+  const conAnno = (x: Semaforo, a: number): Semaforo => (PER_ANNO.includes(x.id) ? { ...x, id: `${x.id}-${a}`, titolo: `${x.titolo} (${a})` } : x);
+  return ordinaSemafori([...ora.map((x) => conAnno(x, anno)), ...vecchi.map((x) => conAnno(x, anno - 1))]);
 }

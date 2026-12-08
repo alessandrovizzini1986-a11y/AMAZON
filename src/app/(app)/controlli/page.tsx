@@ -3,14 +3,18 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { PallinoSemaforo } from "@/components/Semaforo";
-import { semafori } from "@/lib/semafori";
+import { unstable_cache } from "next/cache";
+import { semaforiConAnnoPrima } from "@/lib/semafori";
+
+// i controlli leggono tutti i cedolini dell'anno: il risultato si tiene 5 minuti, come il Cruscotto; segnare un caso lo azzera
+const semaforiTenuti = unstable_cache(async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), ["semafori"], { revalidate: 300, tags: ["semafori"] });
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Controlli — FleetDSP" };
 
 export default async function ControlliPage() {
   await requireSuperAdmin();
-  const s = await semafori();
+  const { s, alle } = await semaforiTenuti();
   const n = (l: string) => s.filter((x) => x.livello === l).length;
   const tessere = [
     { l: "Da sistemare", v: n("rosso"), c: "text-danger", g: { cosa: "Controlli gravi con almeno un caso aperto.", da: "le sezioni del sito che fanno ogni controllo", come: "Conta i controlli segnati come gravi (soldi pagati in più, mezzi usati senza permesso, documenti scaduti) con casi sopra zero.", perche: "Sono le cose da guardare per prime." } },
@@ -20,7 +24,7 @@ export default async function ControlliPage() {
   ];
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli" title="C'è qualcosa che non va?" subtitle="Tutti i controlli del sito in una pagina: una riga per controllo, con quanti casi sono aperti. Prima quelli da sistemare. Tocca la riga per aprire il dettaglio, la “i” per sapere cosa guarda. La vedi solo tu." />
+      <PageHeader eyebrow="Controlli" title="C'è qualcosa che non va?" subtitle={`Conti fatti alle ${new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno ogni 5 minuti. Tutti i controlli del sito in una pagina: una riga per controllo, con quanti casi sono aperti. Prima quelli da sistemare. Tocca la riga per aprire il dettaglio, la “i” per sapere cosa guarda. La vedi solo tu.`} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tessere.map((t) => <div key={t.l} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t.l}<Guida {...t.g} /></div><div className={`mt-1 text-2xl font-bold tabular-nums ${t.v ? t.c : ""}`}>{t.v}</div></div>)}
       </div>

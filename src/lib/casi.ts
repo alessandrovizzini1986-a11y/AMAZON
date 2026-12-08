@@ -23,7 +23,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promis
     ...anomalie.netto.map((x): Caso => ({ controllo: "NETTO", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
     ...anomalie.cessati.map((x): Caso => ({ controllo: "CESSATI", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
     ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
-    ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: `${x.codice}|${anno}`, titolo: `${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`, href: b + "carenza" })),
+    ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: chiaveCaso.carenza(x, anno), titolo: `${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`, href: b + "carenza" })),
     ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${String(r.mese).padStart(2, "0")}/${r.anno} · ${r.folder}`, href: "/compliance" })),
   ];
 }
@@ -36,7 +36,11 @@ export const statiCasi = (): Promise<StatoCaso[]> => prova(() => db.controlloCas
  * La gira il lavoro notturno. Al primo giro di un controllo i casi si registrano in silenzio.
  */
 export async function registraCasi(): Promise<{ nuovi: number; avvisi: number }> {
-  const [attuali, salvati] = await Promise.all([casiAttuali(), db.controlloCaso.findMany()]);
+  // anche l'anno prima: le buste di dicembre arrivano a gennaio e i documenti Compliance dell'anno prima scadono dopo
+  const anno = Number(oggiRoma().slice(0, 4));
+  const [ora, prima, salvati] = await Promise.all([casiAttuali(anno), casiAttuali(anno - 1), db.controlloCaso.findMany()]);
+  const visti = new Set<string>();
+  const attuali = [...ora, ...prima].filter((c) => { const k = `${c.controllo}|${c.chiave}`; return visti.has(k) ? false : (visti.add(k), true); });
   const nuovi = casiNuovi(attuali, salvati);
   if (!nuovi.length) return { nuovi: 0, avvisi: 0 };
   const daAvvisare = avvisiDaMandare(nuovi, salvati);

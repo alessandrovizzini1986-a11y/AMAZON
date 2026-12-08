@@ -5,14 +5,13 @@
  * Regola dei periodi: tutto si conta fino all'ultimo giorno fatturato di ogni station (taglioPerDs), così costi e
  * fatture coprono gli stessi giorni. Un mese è "completo" quando tutte le station sono fatturate fino all'ultimo giorno.
  */
-import { isRotta } from "@/domain/fatture/classifica";
-import { DS_FATTURATO } from "@/domain/fatture/fatturato";
+import { contaRotte, DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { fineMese, taglioPerDs } from "@/domain/fatture/carburanteKm";
 
 /** Fatture aggregate per station, giorno e classe. */
-export type FattGiorno = { ds: string; data: string; classe: string; quantita: number; avere: number };
+export type FattGiorno = { ds: string; data: string; classe: string; quantita: number; avere: number; /** riga "Modifiche - Carburante" spostata nel rimborso carburante: non decide l'ultimo giorno fatturato */ modifica?: boolean };
 export type Q8Giorno = { ds: string; giorno: string; litri: number; euro: number };
-/** Rotte previste dal forecast per station e giorno (tutti i giri). */
+/** Rotte previste dal forecast per station e giorno (next + same A + il maggiore tra B e C, come la pagina Forecast). */
 export type ForecastGiorno = { ds: string; data: string; rotte: number };
 /** Rotta massima prevista per station e settimana (domenica). */
 export type PiccoSettimana = { ds: string; settimana: string; week: number; picco: number; parziale: boolean };
@@ -103,7 +102,7 @@ const mesePrima = (m: string) => { const [a, b] = m.split("-").map(Number); retu
 
 /** Fino a che giorno ogni station è fatturata, mese per mese. */
 export function tagliMesi(fatture: FattGiorno[], mesi: string[], dsList: string[]): Record<string, Record<string, string | null>> {
-  const fuel = fatture.filter((f) => f.classe === "EXTRA_CARBURANTE").map((f) => ({ ...f, descrizione: "FuelAllowance" }));
+  const fuel = fatture.filter((f) => f.classe === "EXTRA_CARBURANTE" && !f.modifica).map((f) => ({ ...f, descrizione: "FuelAllowance" }));
   return Object.fromEntries(mesi.map((m) => [m, taglioPerDs(fuel, m, dsList)]));
 }
 
@@ -142,7 +141,8 @@ export function cruscotto(x: Ingresso): Cruscotto {
   const riga = (ds: string, sel: (d: string) => boolean): RigaCruscotto => {
     const f = x.fatture.filter((r) => sel(r.ds) && entro(r.ds, r.data));
     const somma = (rs: FattGiorno[], k: "avere" | "quantita") => rs.reduce((s, r) => s + r[k], 0);
-    const rotte = (rs: FattGiorno[]) => somma(rs.filter((r) => isRotta(r.classe)), "quantita");
+    // stessa regola di Fatturato → Rotte e € per rotta: same day = A + il maggiore tra B e C per station e giorno
+    const rotte = (rs: FattGiorno[]) => contaRotte(rs);
     const fa = f.filter((r) => delAnno(r.data));
     const corr = meseCorr ? f.filter((r) => r.data.startsWith(meseCorr)) : [];
     // stessi giorni del mese prima: per ogni station fino al suo giorno di taglio

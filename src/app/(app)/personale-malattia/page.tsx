@@ -1,7 +1,7 @@
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { parametriAlla } from "@/domain/costi/parametri";
+import { parametriAlla, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri";
 import { costoMalattia } from "@/domain/personale/malattiaCosto";
 import { parametri } from "../costi/dati";
 import { MalattiaClient } from "./MalattiaClient";
@@ -21,7 +21,7 @@ export default async function PersonaleMalattiaPage() {
     db.personaleAssenzaPersona.findMany({ where: { gruppo: "SIC" }, select: { mese: true, codice: true, ggMalattia: true, eventiMalattia: true } }),
     parametri(),
   ]);
-  const molt = parametriAlla(par.map((p) => ({ chiave: p.chiave, validaDal: p.validaDal, valore: p.valore })), oggi).SIC_MOLT_ONERI ?? 1.3;
+  const molt = parametriAlla(par.map((p) => ({ chiave: p.chiave, validaDal: p.validaDal, valore: p.valore })), oggi).SIC_MOLT_ONERI ?? SIC_MOLT_ONERI_RISERVA;
   const dati = costoMalattia(righe.map((r) => ({ ...r, importo: Number(r.importo) })), assenze, molt);
   return (
     <div className="flex flex-col gap-5">

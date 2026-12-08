@@ -14,7 +14,7 @@ import { isAnagraficaCDL, leggiAnagraficaCDL, type RigaCDL } from "@/domain/cost
 import { isPayroll, leggiPayroll, totalePayroll, type RigaPayroll } from "@/domain/costi/payroll";
 import type { TariffeStd } from "@/domain/costi/adit";
 import type { Festivo } from "@/domain/costi/festivi";
-import { parametriAlla } from "@/domain/costi/parametri";
+import { parametriAlla, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri";
 import type { ParametriSic } from "@/domain/costi/sic";
 import { valoreAlla, type ValorePerData } from "@/domain/costi/tariffe";
 import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, testeAttive, attivoNel, type PresenzeGls } from "@/domain/gls/presenze";
@@ -100,7 +100,7 @@ export function GlsClient(p: Props) {
 
   const presM = pres[p.mese]?.dati ?? null, presP = pres[mPrec]?.dati ?? null;
   const par = useMemo(() => parametriAlla(p.parametri.map((x) => ({ chiave: x.voce, validaDal: x.validaDal, valore: x.valore })), p.fineMese), [p.parametri, p.fineMese]);
-  const parS: ParametriSic = { MOLT_ONERI: par.SIC_MOLT_ONERI ?? 1.434, STR_FT: par.SIC_STR_FT ?? 17.9, STR_PT: par.SIC_STR_PT ?? 16.1, SUPP: par.SIC_SUPP ?? 14.1, DOMFEST: par.SIC_DOMFEST ?? 4.6, MALATTIA_H: par.SIC_MALATTIA_H ?? -11.46, CARENZA_PCT: par.SIC_CARENZA_PCT ?? 0.635 };
+  const parS: ParametriSic = { MOLT_ONERI: par.SIC_MOLT_ONERI ?? SIC_MOLT_ONERI_RISERVA, STR_FT: par.SIC_STR_FT ?? 17.9, STR_PT: par.SIC_STR_PT ?? 16.1, SUPP: par.SIC_SUPP ?? 14.1, DOMFEST: par.SIC_DOMFEST ?? 4.6, MALATTIA_H: par.SIC_MALATTIA_H ?? -11.46, CARENZA_PCT: par.SIC_CARENZA_PCT ?? 0.635 };
 
   const ris = useMemo(() => {
     if (!presM) return null;

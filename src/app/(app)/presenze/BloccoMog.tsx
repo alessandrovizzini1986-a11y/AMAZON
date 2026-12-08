@@ -1,7 +1,7 @@
 "use client";
 
 import { avvisa } from "@/lib/avvisi";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type ExcelJS from "exceljs";
 import Link from "next/link";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
@@ -11,6 +11,7 @@ import { scarica, tabella } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { salvaEsitiMog } from "../costi/actions";
+import { caricaMog } from "./mogAction";
 
 export type DatiMogClient = { versione: string | null; contratti: ContrattoMog[]; variazioni: VariazioneMog[]; tariffa: number; meseTariffa: string | null };
 
@@ -23,7 +24,17 @@ const TONO: Record<string, string> = { OK: "badge-ok", "SOTTO MOG": "badge-dange
  * Blocco MOG per Presenze. Settimanale (finoA < fine mese): lavoratori A RISCHIO / ZERO ORE con la
  * proiezione e una riga per Teams. Fine mese: tabella completa per station, Excel e salvataggio.
  */
-export function BloccoMog({ mese, finoA, tracking, mog, modo, canSave }: { mese: string; finoA: string; tracking: TrackingInput[]; mog: DatiMogClient; modo: "settimanale" | "finemese"; canSave: boolean }) {
+/** I dati MOG (con nomi e codici fiscali) non arrivano con la pagina: si leggono qui, dopo "Esegui controllo". */
+export function BloccoMog(p: { mese: string; finoA: string; tracking: TrackingInput[]; modo: "settimanale" | "finemese"; canSave: boolean }) {
+  const [mog, setMog] = useState<DatiMogClient | null>(null);
+  const [errore, setErrore] = useState(false);
+  useEffect(() => { let vivo = true; caricaMog().then((d) => { if (vivo) setMog(d); }).catch(() => { if (vivo) setErrore(true); }); return () => { vivo = false; }; }, []);
+  if (errore) return <section className="card p-4 text-sm"><h2 className="mb-1 text-[19px] font-semibold">MOG</h2><p className="text-warn">Non sono riuscito a leggere il file MOG. Riprova più tardi.</p></section>;
+  if (!mog) return <section className="card p-4 text-sm"><h2 className="mb-1 text-[19px] font-semibold">MOG</h2><p className="text-ink-muted">Leggo il file MOG…</p></section>;
+  return <BloccoMogConDati {...p} mog={mog} />;
+}
+
+function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese: string; finoA: string; tracking: TrackingInput[]; mog: DatiMogClient; modo: "settimanale" | "finemese"; canSave: boolean }) {
   const [anno, mm] = mese.split("-").map(Number);
   const [salvato, setSalvato] = useState<string | null>(null);
   const [copiato, setCopiato] = useState<string | null>(null);

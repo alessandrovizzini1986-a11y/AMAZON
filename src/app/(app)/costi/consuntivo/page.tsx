@@ -3,7 +3,7 @@ import Link from "next/link";
 import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { coefficientiMese, mediaMobile, riconciliaSic, riconciliaStd, type Colore } from "@/domain/costi/riconciliazione";
-import { parametriAlla, PARAMETRI } from "@/domain/costi/parametri";
+import { parametriAlla, PARAMETRI, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri";
 import { aditConfronto, anagraficaRighe, mesePrec, meseSucc, mesiAdit, mesiPayroll, parametri, payrollEuro, payrollPerStation, stimaSalvata, stimaSicPagataNel, utenteCosti, versioniCDL } from "../dati";
 import { AggiornaParametri, ConsuntivoClient, SalvaRiconciliazione } from "./ConsuntivoClient";
 
@@ -30,7 +30,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
     const [sS, sC, a, p] = await Promise.all([stimaSalvata(mese, "STD"), stimaSicPagataNel(pagaM1), aditConfronto(mese), payrollPerStation(pagaM1)]);
     stimaStd = sS; stimaSic = sC;
     if (sS && a.length) std = riconciliaStd(sS.righe, a);
-    const molt = parametriAlla(par, `${mese}-28`).SIC_MOLT_ONERI ?? 1.434;
+    const molt = parametriAlla(par, `${mese}-28`).SIC_MOLT_ONERI ?? SIC_MOLT_ONERI_RISERVA;
     if (sC && Object.keys(p).length) sic = riconciliaSic(sC.righe, p, molt);
     // "Aggiorna parametri": payroll degli ultimi 3 mesi fino a M+1, ore dalla stima SIC del mese prima di ciascuno
     const paghe = pay.map((x) => x.mese).filter((m) => m <= pagaM1).sort().slice(-3);

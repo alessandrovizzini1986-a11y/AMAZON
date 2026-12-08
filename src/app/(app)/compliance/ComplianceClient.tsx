@@ -17,6 +17,8 @@ import { anteprimaImport, applicaImport, cambiaStato, generaMeseAzione, salvaTem
 
 type Tpl = { id: string; entita: string; area: string; folder: string; documento: string; formato: string; nomeFileStandard: string; regolaScadenza: string; mesiAttivi: string; owner: string; ownerEmail: string; usato: boolean };
 type Vista = "HOME" | "OGGI" | "MESE" | "TRE" | "SCADENZE" | "SMISTA" | "FAC" | "MAIL" | "GESTIONE";
+const VISTE: Vista[] = ["HOME", "OGGI", "MESE", "TRE", "SCADENZE", "SMISTA", "FAC", "MAIL", "GESTIONE"];
+const GUIDA_SCAD = "La scadenza del portale è il giorno in cui Amazon chiude il folder; la scadenza interna cade 5 giorni lavorativi prima, per avere margine.";
 type Props = { righe: RigaVista[]; oggi: string; admin: boolean; io: { id: string; nome: string; cognome: string }; template: Tpl[] };
 
 const ora = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
@@ -40,7 +42,10 @@ function Mancano({ data, oggi }: { data: string | null; oggi: string }) {
 
 export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
   const router = useRouter();
-  const [vista, setVista] = useState<Vista>("HOME");
+  const [vista, setVistaStato] = useState<Vista>("HOME");
+  // la vista sta nell'indirizzo (?vista=SCADENZE): si può tornarci e arrivarci da un collegamento, senza cambiare pagina
+  const setVista = (v: Vista) => { setVistaStato(v); const u = new URL(window.location.href); if (v === "HOME") u.searchParams.delete("vista"); else u.searchParams.set("vista", v); window.history.replaceState(window.history.state, "", u.pathname + u.search); };
+  useEffect(() => { const v = new URLSearchParams(window.location.search).get("vista")?.toUpperCase(); if (v && VISTE.includes(v as Vista) && (admin || (v !== "MAIL" && v !== "GESTIONE"))) setVistaStato(v as Vista); }, [admin]);
   const [soloMie, setSoloMie] = useState(false);
   const [entita, setEntita] = useState<"TUTTE" | "PS" | "ADECCO">("TUTTE");
   const mesi = useMemo(() => [...new Set(righe.map((r) => `${r.anno}-${String(r.mese).padStart(2, "0")}`))].sort(), [righe]);
@@ -80,8 +85,8 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
       </div>
       <div className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
         <div><span className="text-ink-muted">Chi: </span>{r.owner}</div>
-        <div><span className="text-ink-muted">Interna: </span><Mancano data={r.scadenzaInterna} oggi={oggi} /></div>
-        <div><span className="text-ink-muted">Portale: </span><Mancano data={r.scadenzaPortale} oggi={oggi} /></div>
+        <div><span className="text-ink-muted">Scadenza interna: </span><Mancano data={r.scadenzaInterna} oggi={oggi} /></div>
+        <div><span className="text-ink-muted">Scadenza del portale: </span><Mancano data={r.scadenzaPortale} oggi={oggi} /></div>
       </div>
       {r.stato === "RESPINTO" && r.motivoRifiuto && <p className="rounded-control bg-red-50 px-2 py-1 text-sm text-red-800">Respinto dal portale: {r.motivoRifiuto}</p>}
       {r.caricatoDa && r.caricatoIl && <p className="text-sm">✓ Caricato da <b>{r.caricatoDa}</b> il {ora(r.caricatoIl)}{r.nomeFileCaricato ? <> · <span className="break-all">{r.nomeFileCaricato}</span></> : ""}</p>}
@@ -133,14 +138,15 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
 
       {vista === "SMISTA" && <SmistaFile righe={righe} oggi={oggi} attesa={attesa} fai={fai} />}
 
+      {vista === "OGGI" && <p className="text-sm font-semibold">Righe ancora aperte, dalla scadenza interna più vicina<Guida cosa="Tutti i documenti non ancora chiusi, di qualsiasi mese, uno per riquadro." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come={`Entrano le righe non validate (o non caricate, nei folder dove Amazon non valida) e non segnate «Non applicabile», ordinate per scadenza interna. ${GUIDA_SCAD}`} perche="Per lavorare una riga alla volta e spuntarla quando il file è sul portale." /></p>}
       {vista === "OGGI" && (aperte.length === 0 ? <p className="card bg-ok-soft p-4 text-sm text-ok">✓ Niente di aperto{soloMie ? " tra le tue righe" : ""}.</p> : <div className="flex flex-col gap-2">{aperte.map((r) => <Riga key={r.id} r={r} />)}</div>)}
 
       {vista === "MESE" && (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-sm"><span>Chiuse: <b>{pct(delMese)}%</b> delle righe di {nomeMese(anno, mm)}<Guida cosa="Quanta parte dei documenti del mese scelto è chiusa, e sotto la tabella di tutti i folder del mese." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Righe chiuse diviso righe del mese, senza contare le «Non applicabile». Una riga è chiusa quando è validata, oppure caricata in un folder dove Amazon non valida." perche="Per vedere tutto il mese in una tabella e scaricarlo in CSV." /></span><a className="btn-secondary ml-auto" href={csv}>Scarica CSV</a></div>
+          <div className="flex flex-wrap items-center gap-3 text-sm"><span>Chiuse: <b>{pct(delMese)}%</b> delle righe di {nomeMese(anno, mm)}<Guida cosa="Quanta parte dei documenti del mese scelto è chiusa, e sotto la tabella di tutti i folder del mese." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come={`Righe chiuse diviso righe del mese, senza contare le «Non applicabile». Una riga è chiusa quando è validata, oppure caricata in un folder dove Amazon non valida. ${GUIDA_SCAD}`} perche="Per vedere tutto il mese in una tabella e scaricarlo in CSV." /></span><a className="btn-secondary ml-auto" href={csv}>Scarica CSV</a></div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs text-ink-muted"><th className="py-1 pr-3 font-normal">Folder</th><th className="py-1 pr-3 font-normal">Stato</th><th className="py-1 pr-3 font-normal">Interna</th><th className="py-1 pr-3 font-normal">Portale</th><th className="py-1 pr-3 font-normal">Chi</th><th className="py-1 pr-3 font-normal">Caricato da</th></tr></thead>
+              <thead><tr className="text-left text-xs text-ink-muted"><th className="py-1 pr-3 font-normal">Folder</th><th className="py-1 pr-3 font-normal">Stato</th><th className="py-1 pr-3 font-normal">Scadenza interna</th><th className="py-1 pr-3 font-normal">Scadenza del portale</th><th className="py-1 pr-3 font-normal">Chi</th><th className="py-1 pr-3 font-normal">Caricato da</th></tr></thead>
               <tbody>
                 {delMese.map((r, i) => (
                   <tr key={r.id} className={`border-t border-line align-top ${i > 0 && (delMese[i - 1].entita !== r.entita || delMese[i - 1].area !== r.area) ? "border-t-2 border-t-ink-faint" : ""}`}>
@@ -176,8 +182,9 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
       {vista === "SCADENZE" && (() => {
         const q = aperte.filter((r) => r.scadenzaPortale && giorniA(r.scadenzaPortale, oggi) <= 60).sort((a, b) => a.scadenzaPortale!.localeCompare(b.scadenzaPortale!));
         const date = [...new Set(q.map((r) => r.scadenzaPortale!))];
-        return q.length === 0 ? <p className="card p-4 text-sm text-ink-muted">Nessuna scadenza aperta nei prossimi 60 giorni.</p> : (
-          <div className="flex flex-col gap-3">{date.map((d) => <section key={d} className="card p-3 md:p-4"><h2 className="mb-1 text-base font-semibold"><Mancano data={d} oggi={oggi} /> <span className="text-xs font-normal text-ink-muted">scadenza del portale</span></h2><ul className="flex flex-col gap-1 text-sm">{q.filter((r) => r.scadenzaPortale === d).map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2"><Etichetta r={r} oggi={oggi} /><Link className="font-medium text-brand hover:underline" href={`/compliance/riga/${r.id}`}>{r.folder}</Link><span className="text-ink-muted">{r.entita} · {nomeMese(r.anno, r.mese)} · {r.owner}</span></li>)}</ul></section>)}</div>
+        const guida = <p className="text-sm font-semibold">Scadenze del portale, giorno per giorno<Guida cosa="Le righe aperte raggruppate per scadenza del portale: quelle già passate (scadute) e quelle dei prossimi 60 giorni." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come={`Righe non chiuse con scadenza del portale entro 60 giorni da oggi, anche passata; dalla più vicina. ${GUIDA_SCAD}`} perche="Per vedere cosa scade prima e cosa è già scaduto: Amazon controlla il portale." /></p>;
+        return q.length === 0 ? <>{guida}<p className="card p-4 text-sm text-ink-muted">Nessuna scadenza aperta nei prossimi 60 giorni.</p></> : (
+          <div className="flex flex-col gap-3">{guida}{date.map((d) => <section key={d} className="card p-3 md:p-4"><h2 className="mb-1 text-base font-semibold"><Mancano data={d} oggi={oggi} /> <span className="text-xs font-normal text-ink-muted">scadenza del portale</span></h2><ul className="flex flex-col gap-1 text-sm">{q.filter((r) => r.scadenzaPortale === d).map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2"><Etichetta r={r} oggi={oggi} /><Link className="font-medium text-brand hover:underline" href={`/compliance/riga/${r.id}`}>{r.folder}</Link><span className="text-ink-muted">{r.entita} · {nomeMese(r.anno, r.mese)} · {r.owner}</span></li>)}</ul></section>)}</div>
         );
       })()}
 

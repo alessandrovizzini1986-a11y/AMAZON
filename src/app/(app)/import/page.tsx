@@ -27,7 +27,8 @@ export default async function ImportPage() {
   return (
     <div>
       <PageHeader
-        title="Import massivo dati"
+        eyebrow="Impostazioni"
+        title="Import iniziale"
         subtitle="Caricamento iniziale da Excel/CSV: template, anteprima con validazione, import controllato. Solo Admin."
       />
       <ImportWizard specs={specs} />

@@ -5,6 +5,7 @@ import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { EsitoOps } from "./EsitoOps";
+import { Guida } from "@/components/Guida";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export default async function EsecuzionePage({ params }: { params: Promise<{ id:
         <p className="card p-6 text-sm text-ink-muted">Nessuna anomalia in questa esecuzione.</p>
       ) : (
         <div className="card overflow-x-auto">
+          <h2 className="px-4 pt-4 text-[19px] font-semibold">Righe dell&apos;esecuzione<Guida cosa={`Una riga per ogni caso trovato e salvato. Tipo: ${Object.values(CAT_LABEL).join("; ")}.`} da="il controllo di Presenze eseguito e salvato" come="Nessun calcolo qui: sono le righe salvate al momento del controllo; l'esito Ops lo segnate voi." perche="Per seguire cosa hanno risposto le Ops caso per caso." /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th>Esito</th><th>Tipo</th><th>Driver</th><th>ID</th><th>Giorni</th><th>Nota</th><th>Esito Ops</th></tr></thead>
             <tbody>

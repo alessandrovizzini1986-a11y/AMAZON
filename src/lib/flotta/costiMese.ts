@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
+import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 import { splitCosti, type Appalto, type RigaCosto } from "@/domain/flotta/costiMese";
 
 /** Mese di oggi a Roma (AAAA-MM). */
@@ -9,7 +10,7 @@ export const meseDiOggi = () => new Date().toLocaleDateString("sv-SE", { timeZon
 /** Split di adesso, da tutta la flotta (sostitutivi e dismessi esclusi). */
 export async function costiDiAdesso(): Promise<RigaCosto[]> {
   const [veicoli, nonAmazon] = await Promise.all([
-    db.vehicle.findMany({ where: { stato: { notIn: ["DISMESSO", "SOSTITUTIVO"] } }, select: { leasingCompany: true, canoneMese: true, note: true, station: { select: { code: true } } } }),
+    db.vehicle.findMany({ where: { stato: { notIn: [...STATI_FUORI_FLOTTA] } }, select: { leasingCompany: true, canoneMese: true, note: true, station: { select: { code: true } } } }),
     getConfigStringArray("appalto.nonAmazon.stationCodes"),
   ]);
   return splitCosti(veicoli.map((v) => ({ compagnia: v.leasingCompany, canone: v.canoneMese === null ? null : Number(v.canoneMese), amazon: !nonAmazon.includes(v.station.code), stimato: /^canone stimato/i.test(v.note ?? "") })));

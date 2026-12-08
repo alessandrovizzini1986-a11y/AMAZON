@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/auth";
@@ -15,5 +15,5 @@ export async function segnaCaso(input: { controllo: string; chiave: string; tito
   const dati = { stato: x.stato, nota: gestito ? x.nota?.trim() || null : null, gestitoDa: gestito ? user.name : null, gestitoIl: gestito ? new Date() : null };
   await db.controlloCaso.upsert({ where: { controllo_chiave: { controllo: x.controllo, chiave: x.chiave } }, update: dati, create: { controllo: x.controllo, chiave: x.chiave, titolo: x.titolo, ...dati } });
   await audit({ userId: user.id, action: "controlli.caso", entity: "ControlloCaso", entityId: `${x.controllo}|${x.chiave}`.slice(0, 190), meta: { stato: x.stato } });
-  revalidatePath("/controlli"); revalidatePath("/personale-buste/controlli");
+  revalidateTag("semafori"); revalidatePath("/controlli"); revalidatePath("/personale-buste/controlli");
 }

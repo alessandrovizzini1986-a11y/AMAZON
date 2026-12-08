@@ -9,6 +9,7 @@ import { ExportControlli } from "./ExportControlli";
 import { SegnaCaso } from "@/components/SegnaCaso";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Controlli dalle buste — FleetDSP" };
@@ -30,12 +31,14 @@ const VISTE = [
 ] as const;
 
 type G = { cosa: string; da: string; come?: string; perche?: string };
-function Tessera({ l, v, rosso, g }: { l: string; v: string; rosso?: boolean; g: G }) {
-  return <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l}<Guida {...g} /></div><div className={`mt-1 text-xl font-bold tabular-nums md:text-2xl ${rosso ? "text-danger" : ""}`}>{v}</div></div>;
+/** Tessera di sintesi; con `href` (l'ancora della tabella sotto) il numero porta alle righe che lo compongono. */
+function Tessera({ l, v, rosso, g, href }: { l: string; v: string; rosso?: boolean; g: G; href?: string }) {
+  const n = <div className={`mt-1 text-xl font-bold tabular-nums md:text-2xl ${rosso ? "text-danger" : ""}`}>{v}</div>;
+  return <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l}<Guida {...g} /></div>{href ? <a href={href} className="block hover:underline" title="Vai alle righe">{n}</a> : n}</div>;
 }
-function Sezione({ titolo, g, nota, children }: { titolo: string; g: G; nota?: React.ReactNode; children: React.ReactNode }) {
+function Sezione({ titolo, g, nota, children, id }: { titolo: string; g: G; nota?: React.ReactNode; children: React.ReactNode; id?: string }) {
   return (
-    <section className="card p-4 md:p-5">
+    <section id={id} className="scroll-mt-4 card p-4 md:p-5">
       <h2 className="text-[19px] font-semibold">{titolo}<Guida {...g} /></h2>
       {nota && <p className="mt-1 text-xs text-ink-muted">{nota}</p>}
       <div className="mt-2 max-h-[40rem] overflow-auto">{children}</div>
@@ -43,13 +46,21 @@ function Sezione({ titolo, g, nota, children }: { titolo: string; g: G; nota?: R
   );
 }
 const cedolino = (id: string, nome: string) => <Link className="font-semibold text-brand underline" href={`/personale-buste/archivio?id=${id}`}>{nome || "(senza nome)"}</Link>;
+/** Il cedolino di una persona in un mese (codice + mese della busta): l'Archivio lo apre da sé. */
+const hrefBusta = (codice: string, mese: string, gruppo?: string) => `/personale-buste/archivio?${new URLSearchParams({ codice, mese, ...(gruppo ? { gruppo } : {}) })}`;
+const cedolinoDi = (codice: string, mese: string, nome: string, gruppo?: string) => <Link className="font-semibold text-brand underline" href={hrefBusta(codice, mese, gruppo)}>{nome || "(senza nome)"}</Link>;
+/** Righe sull'anno: il nome apre l'Archivio con tutti i cedolini della persona (ricerca per codice). */
+const persona = (codice: string, nome: string, gruppo?: string) => <Link className="font-semibold text-brand underline" href={`/personale-buste/archivio?${new URLSearchParams({ codice, ...(gruppo ? { gruppo } : {}) })}`}>{nome || "(senza nome)"}</Link>;
 
 export default async function ControlliBustePage({ searchParams }: { searchParams: Promise<{ vista?: string; station?: string; gruppo?: string; anno?: string; tutte?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
   const vista = VISTE.some(([v]) => v === sp.vista) ? sp.vista! : "forfait";
   const station = DS_FATTURATO.includes(sp.station ?? "") ? sp.station! : "";
-  const anno = /^20\d\d$/.test(sp.anno ?? "") ? Number(sp.anno) : new Date().getFullYear();
+  // anno predefinito: quello dell'ultima busta in archivio (a gennaio restano visibili le buste dell'anno appena chiuso)
+  const ultima = await db.bustaCedolino.findFirst({ orderBy: { meseBusta: "desc" }, select: { meseBusta: true } }).catch(() => null);
+  const annoUltimo = ultima ? Number(ultima.meseBusta.slice(0, 4)) : new Date().getFullYear();
+  const anno = /^20\d\d$/.test(sp.anno ?? "") ? Number(sp.anno) : annoUltimo;
   const url = (p: Record<string, string>) => `/personale-buste/controlli?${new URLSearchParams({ vista, station: station || "tutte", anno: String(anno), ...p })}`;
   const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const diQui = <T extends { station: string }>(xs: T[]) => (station ? xs.filter((x) => x.station === station) : xs);
@@ -77,26 +88,26 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera l="Persone con il forfait" v={num(pers.length, 0)} g={{ cosa: `Quante persone di ${dove} hanno avuto il forfait almeno in una busta del ${anno}.`, da: ARCHIVIO, come: "Conta chi ha la voce \"Straordinario a forfait\" con un importo." }} />
+          <Tessera l="Persone con il forfait" href="#chi-forfait" v={num(pers.length, 0)} g={{ cosa: `Quante persone di ${dove} hanno avuto il forfait almeno in una busta del ${anno}.`, da: ARCHIVIO, come: "Conta chi ha la voce \"Straordinario a forfait\" con un importo." }} />
           <Tessera l="Buste con forfait" v={num(tutte.length, 0)} g={{ cosa: "Quante buste dell'anno contengono il forfait.", da: ARCHIVIO, come: "Una busta per persona e mese con la voce di forfait pagata." }} />
-          <Tessera l="Buste da contestare" v={num(err.length, 0)} rosso={err.length > 0} g={{ cosa: "Buste in cui c'è il forfait e, insieme, straordinari o supplementari pagati.", da: ARCHIVIO, come, perche: "Il forfait copre già gli straordinari: se vengono pagati anche a ore, l'azienda paga due volte." }} />
-          <Tessera l="Straordinari pagati in più" v={`${num(pagati)} €`} rosso={pagati > 0} g={{ cosa: "La somma di straordinari e supplementari pagati nelle buste da contestare.", da: ARCHIVIO, come: "Somma delle competenze di quelle voci; le maggiorazioni non sono comprese.", perche: "È la cifra da chiedere indietro o da far correggere all'ufficio paghe." }} />
+          <Tessera l="Buste da contestare" href="#da-contestare" v={num(err.length, 0)} rosso={err.length > 0} g={{ cosa: "Buste in cui c'è il forfait e, insieme, straordinari o supplementari pagati.", da: ARCHIVIO, come, perche: "Il forfait copre già gli straordinari: se vengono pagati anche a ore, l'azienda paga due volte." }} />
+          <Tessera l="Straordinari pagati in più" href="#da-contestare" v={`${num(pagati)} €`} rosso={pagati > 0} g={{ cosa: "La somma di straordinari e supplementari pagati nelle buste da contestare.", da: ARCHIVIO, come: "Somma delle competenze di quelle voci; le maggiorazioni non sono comprese.", perche: "È la cifra da chiedere indietro o da far correggere all'ufficio paghe." }} />
         </div>
-        <Sezione titolo="Buste da contestare" g={{ cosa: "Una riga per ogni busta con forfait e straordinari o supplementari pagati nello stesso mese. Il nome apre il cedolino.", da: ARCHIVIO, come, perche: "Sono i casi da segnalare all'ufficio paghe." }}
+        <Sezione id="da-contestare" titolo="Buste da contestare" g={{ cosa: "Una riga per ogni busta con forfait e straordinari o supplementari pagati nello stesso mese. Il nome apre il cedolino.", da: ARCHIVIO, come, perche: "Sono i casi da segnalare all'ufficio paghe." }}
           nota={"Le maggiorazioni (festive, notturne) sono in una colonna a parte: valuta tu se sono dovute." + GESTITI}>
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th>Busta</th><th className="text-right">Forfait €</th><th className="text-right">Straordinari €</th><th className="text-right">Ore</th><th className="text-right">Supplementari €</th><th className="text-right">Maggiorazioni €</th><th>Voci pagate</th><th /></tr></thead>
             <tbody>
-              {errTutti.map((x) => <tr key={`${x.codice}|${x.mese}`} className={sf.gestito(kf(x)) ? "opacity-60" : ""}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.forfait)}</td><td className="text-right font-mono font-semibold text-danger">{num(x.straordinari)}</td><td className="text-right font-mono">{num(x.oreStraordinari + x.oreSupplementari, 1)}</td><td className="text-right font-mono">{x.supplementari ? num(x.supplementari) : ""}</td><td className="text-right font-mono">{x.maggiorazioni ? num(x.maggiorazioni) : ""}</td><td className="text-xs">{x.voci.join(", ")}</td><td><SegnaCaso controllo="FORFAIT" chiave={kf(x)} titolo={`${x.nome} (${x.station}), busta ${x.mese.split("-").reverse().join("/")}`} stato={sf.di(kf(x))} /></td></tr>)}
+              {errTutti.map((x) => <tr key={`${x.codice}|${x.mese}`} className={sf.gestito(kf(x)) ? "opacity-60" : ""}><td>{cedolinoDi(x.codice, x.mese, x.nome)}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.forfait)}</td><td className="text-right font-mono font-semibold text-danger">{num(x.straordinari)}</td><td className="text-right font-mono">{num(x.oreStraordinari + x.oreSupplementari, 1)}</td><td className="text-right font-mono">{x.supplementari ? num(x.supplementari) : ""}</td><td className="text-right font-mono">{x.maggiorazioni ? num(x.maggiorazioni) : ""}</td><td className="text-xs">{x.voci.join(", ")}</td><td><SegnaCaso controllo="FORFAIT" chiave={kf(x)} titolo={`${x.nome} (${x.station}), busta ${x.mese.split("-").reverse().join("/")}`} stato={sf.di(kf(x))} /></td></tr>)}
               {!errTutti.length && <tr><td colSpan={10} className="text-ok">Nessuna busta con forfait e straordinari pagati insieme.</td></tr>}
             </tbody>
           </table>
         </Sezione>
-        <Sezione titolo={`Chi ha il forfait, ${anno}`} g={{ cosa: "Il riepilogo dell'anno per ogni persona con il forfait.", da: ARCHIVIO, come: "Somma mese per mese di forfait, straordinari, supplementari e maggiorazioni; \"mesi con errore\" conta le buste da contestare.", perche: "Per vedere se il problema è di una persona o di tutti." }}
+        <Sezione id="chi-forfait" titolo={`Chi ha il forfait, ${anno}`} g={{ cosa: "Il riepilogo dell'anno per ogni persona con il forfait. Il nome apre tutti i suoi cedolini.", da: ARCHIVIO, come: "Somma mese per mese di forfait, straordinari, supplementari e maggiorazioni; \"mesi con errore\" conta le buste da contestare.", perche: "Per vedere se il problema è di una persona o di tutti." }}
           nota="Chi dovrebbe avere il forfait ma non ha la voce in busta qui non compare. In archivio ci sono solo le buste Amazon: per GLS servono le loro buste.">
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Mesi con forfait</th><th className="text-right">Forfait pagato €</th><th className="text-right">Straordinari pagati €</th><th className="text-right">Supplementari €</th><th className="text-right">Maggiorazioni €</th><th className="text-right">Mesi con errore</th></tr></thead>
-            <tbody>{pers.map((p) => <tr key={p.codice}><td className="font-semibold">{p.nome}</td><td>{p.station}</td><td className="text-right font-mono">{p.mesiForfait}</td><td className="text-right font-mono">{num(p.forfait)}</td><td className={`text-right font-mono ${p.straordinari ? "font-semibold text-danger" : ""}`}>{num(p.straordinari)}</td><td className="text-right font-mono">{num(p.supplementari)}</td><td className="text-right font-mono">{num(p.maggiorazioni)}</td><td className="text-right font-mono">{p.mesiConErrore || ""}</td></tr>)}</tbody>
+            <tbody>{pers.map((p) => <tr key={p.codice}><td>{persona(p.codice, p.nome)}</td><td>{p.station}</td><td className="text-right font-mono">{p.mesiForfait}</td><td className="text-right font-mono">{num(p.forfait)}</td><td className={`text-right font-mono ${p.straordinari ? "font-semibold text-danger" : ""}`}>{num(p.straordinari)}</td><td className="text-right font-mono">{num(p.supplementari)}</td><td className="text-right font-mono">{num(p.maggiorazioni)}</td><td className="text-right font-mono">{p.mesiConErrore || ""}</td></tr>)}</tbody>
           </table>
         </Sezione>
       </>
@@ -106,15 +117,15 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const sa = stato("ASSENZE"), ka = (x: { codice: string; famiglia: string }) => chiaveCaso.assenza(x, anno);
     const segTutti = primaAperti(a.filter((x) => x.segnale), (x) => sa.gestito(ka(x))), seg = segTutti.filter((x) => !sa.gestito(ka(x))), mai = seg.filter((x) => x.segnale === "mai trattenuta");
     const da = "l'Archivio buste: il calendario del LUL per le ore di assenza e le voci del cedolino per le trattenute";
-    const come = "Per persona e tipo di assenza si sommano, su tutto l'anno, le ore segnate in calendario e gli euro trattenuti in busta. Si guarda l'anno intero perché la trattenuta a volte arriva nella busta del mese dopo. \"Stima da recuperare\" = ore × valore di un'ora della persona (la sua retribuzione mensile ÷ 176, cioè 22 giorni da 8 ore, come fa la busta) meno quanto trattenuto.";
+    const come = "Per persona e tipo di assenza si sommano, su tutto l'anno, le ore segnate in calendario e gli euro trattenuti in busta. Si guarda l'anno intero perché la trattenuta a volte arriva nella busta del mese dopo. \"Stima da recuperare\" = ore × valore di un'ora della persona (la voce \"Retribuzione\" più alta delle sue buste dell'anno ÷ 176, cioè 22 giorni da 8 ore, come fa la busta) meno quanto trattenuto. Se in busta non c'è la voce Retribuzione si usa il valore mediano di un'ora trattenuta negli altri casi dello stesso tipo.";
     const codici = Object.values(ASSENZE_NON_RETRIBUITE).map((f) => `${f.nome} (${f.codici.join(", ")})`).join("; ");
-    const mesi = (xs: string[]) => xs.map(mm).join(", ");
+    const mesi = (codice: string, xs: string[]) => xs.map((m, i) => <span key={m}>{i > 0 && ", "}<Link className="underline hover:text-brand" href={hrefBusta(codice, m, "SIC")}>{mm(m)}</Link></span>);
     nExcel = a.length;
     const tab = (xs: typeof a, vuoto: string, conCaso = false) => (
       <table className="table-base text-sm">
         <thead><tr><th>Nome</th><th>Station</th><th>Assenza</th><th className="text-right">Giorni</th><th className="text-right">Ore</th><th className="text-right">Trattenuto €</th><th className="text-right">€ per ora</th><th className="text-right">Stima da recuperare €</th><th>Buste con l&apos;assenza</th><th>Buste con la trattenuta</th><th />{conCaso && <th />}</tr></thead>
         <tbody>
-          {xs.map((x) => <tr key={`${x.codice}|${x.famiglia}`} className={conCaso && sa.gestito(ka(x)) ? "opacity-60" : ""}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td>{ASSENZE_NON_RETRIBUITE[x.famiglia].nome}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono">{num(x.ore, 0)}</td><td className="text-right font-mono">{num(x.trattenuto)}</td><td className="text-right font-mono">{x.euroOra === null ? "—" : num(x.euroOra)}</td><td className={`text-right font-mono ${x.mancante ? "font-semibold text-danger" : ""}`}>{x.mancante ? num(x.mancante, 0) : ""}</td><td className="text-xs">{mesi(x.mesiCalendario)}</td><td className="text-xs">{mesi(x.mesiTrattenuta) || "nessuna"}</td><td>{x.segnale && <span className="badge-warn">{x.segnale}</span>}</td>{conCaso && <td><SegnaCaso controllo="ASSENZE" chiave={ka(x)} titolo={`${x.nome} (${x.station}): ${ASSENZE_NON_RETRIBUITE[x.famiglia].nome.toLowerCase()}, ${x.segnale}`} stato={sa.di(ka(x))} /></td>}</tr>)}
+          {xs.map((x) => <tr key={`${x.codice}|${x.famiglia}`} className={conCaso && sa.gestito(ka(x)) ? "opacity-60" : ""}><td>{persona(x.codice, x.nome, "SIC")}</td><td>{x.station}</td><td>{ASSENZE_NON_RETRIBUITE[x.famiglia].nome}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono">{num(x.ore, 0)}</td><td className="text-right font-mono">{num(x.trattenuto)}</td><td className="text-right font-mono">{x.euroOra === null ? "—" : num(x.euroOra)}</td><td className={`text-right font-mono ${x.mancante ? "font-semibold text-danger" : ""}`}>{x.mancante ? num(x.mancante, 0) : ""}</td><td className="text-xs">{mesi(x.codice, x.mesiCalendario)}</td><td className="text-xs">{x.mesiTrattenuta.length ? mesi(x.codice, x.mesiTrattenuta) : "nessuna"}</td><td>{x.segnale && <span className="badge-warn">{x.segnale}</span>}</td>{conCaso && <td><SegnaCaso controllo="ASSENZE" chiave={ka(x)} titolo={`${x.nome} (${x.station}): ${ASSENZE_NON_RETRIBUITE[x.famiglia].nome.toLowerCase()}, ${x.segnale}`} stato={sa.di(ka(x))} /></td>}</tr>)}
           {!xs.length && <tr><td colSpan={12} className="text-ok">{vuoto}</td></tr>}
         </tbody>
       </table>
@@ -122,16 +133,16 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera l="Persone con assenze senza paga" v={num(new Set(a.map((x) => x.codice)).size, 0)} g={{ cosa: `SIC di ${dove} che nel ${anno} hanno in calendario sospensioni, permessi non retribuiti, assenze ingiustificate, aspettativa o sciopero.`, da, come: `Codici del calendario contati: ${codici}.` }} />
-          <Tessera l="Mai trattenute" v={num(mai.length, 0)} rosso={mai.length > 0} g={{ cosa: "Casi in cui l'assenza è in calendario ma in nessuna busta dell'anno c'è la trattenuta.", da, come, perche: "Sono giorni senza diritto alla paga che risultano pagati: è il caso più grave." }} />
-          <Tessera l="Trattenute basse" v={num(seg.length - mai.length, 0)} rosso={seg.length > mai.length} g={{ cosa: "Casi in cui la trattenuta c'è, ma vale molto meno delle ore di assenza.", da, come: come + " Bassa = sotto il 70% del valore delle ore.", perche: "Una parte dell'assenza può essere stata pagata." }} />
-          <Tessera l="Stima da recuperare" v={`${num(seg.reduce((s, x) => s + x.mancante, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato per ore che non andavano pagate.", da, come, perche: "È una stima per dare un ordine di grandezza: il conto preciso lo fa l'ufficio paghe." }} />
+          <Tessera l="Persone con assenze senza paga" href="#tutte-assenze" v={num(new Set(a.map((x) => x.codice)).size, 0)} g={{ cosa: `SIC di ${dove} che nel ${anno} hanno in calendario sospensioni, permessi non retribuiti, assenze ingiustificate, aspettativa o sciopero.`, da, come: `Codici del calendario contati: ${codici}.` }} />
+          <Tessera l="Mai trattenute" href="#assenze-pagate" v={num(mai.length, 0)} rosso={mai.length > 0} g={{ cosa: "Casi in cui l'assenza è in calendario ma in nessuna busta dell'anno c'è la trattenuta.", da, come, perche: "Sono giorni senza diritto alla paga che risultano pagati: è il caso più grave." }} />
+          <Tessera l="Trattenute basse" href="#assenze-pagate" v={num(seg.length - mai.length, 0)} rosso={seg.length > mai.length} g={{ cosa: "Casi in cui la trattenuta c'è, ma vale molto meno delle ore di assenza.", da, come: come + " Bassa = sotto il 70% del valore delle ore.", perche: "Una parte dell'assenza può essere stata pagata." }} />
+          <Tessera l="Stima da recuperare" href="#assenze-pagate" v={`${num(seg.reduce((s, x) => s + x.mancante, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato per ore che non andavano pagate.", da, come, perche: "È una stima per dare un ordine di grandezza: il conto preciso lo fa l'ufficio paghe." }} />
         </div>
-        <Sezione titolo="Da verificare: assenze pagate" g={{ cosa: "Una riga per persona e tipo di assenza con un segnale. Le due ultime colonne dicono in quali buste c'è l'assenza in calendario e in quali la trattenuta.", da, come, perche: "Sono i casi da girare all'ufficio paghe: assenze senza diritto alla paga che non risultano tolte." }}
+        <Sezione id="assenze-pagate" titolo="Da verificare: assenze pagate" g={{ cosa: "Una riga per persona e tipo di assenza con un segnale. Le due ultime colonne dicono in quali buste c'è l'assenza in calendario e in quali la trattenuta: ogni mese apre quel cedolino. Il nome apre tutti i cedolini della persona.", da, come, perche: "Sono i casi da girare all'ufficio paghe: assenze senza diritto alla paga che non risultano tolte." }}
           nota={"Attenzione ai bordi dell'anno: un'assenza nell'ultima busta può essere trattenuta in quella dopo, non ancora in archivio. La sospensione cautelare non è contata: si paga fino alla decisione disciplinare." + GESTITI}>
           {tab(segTutti, "Nessun caso: tutte le assenze senza paga risultano trattenute.", true)}
         </Sezione>
-        <Sezione titolo={`Tutte le assenze senza paga, ${anno}`} g={{ cosa: "Tutte le persone con assenze senza paga, anche quelle trattenute correttamente.", da, come, perche: "Per controllare un caso che non ha il segnale e vedere quanto vale un'ora trattenuta." }}>
+        <Sezione id="tutte-assenze" titolo={`Tutte le assenze senza paga, ${anno}`} g={{ cosa: "Tutte le persone con assenze senza paga, anche quelle trattenute correttamente. Il nome e i mesi aprono i cedolini.", da, come, perche: "Per controllare un caso che non ha il segnale e vedere quanto vale un'ora trattenuta." }}>
           {tab(a, "Nessuna assenza senza paga nei calendari.")}
         </Sezione>
       </>
@@ -147,23 +158,23 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Tessera l="Netto zero o negativo" v={num(ne.length, 0)} rosso={ne.length > 0} g={{ cosa: "Buste con competenze ma con netto a zero o sotto zero.", da: ARCHIVIO, come: "Netto in busta ≤ 0 e totale competenze > 0.", perche: "Può essere normale (assenza lunga, pignoramenti) oppure nascondere un debito del lavoratore verso l'azienda da recuperare." }} />
-          <Tessera l="Buste dopo la cessazione" v={num(ce.length, 0)} rosso={ce.length > 0} g={{ cosa: "Buste con importi emesse oltre un mese dopo la data di cessazione scritta in busta.", da: ARCHIVIO, come: "Mese della busta successivo al mese dopo la cessazione.", perche: "Spesso sono conguagli o TFR, ma una busta piena a chi non c'è più sarebbe un errore." }} />
-          <Tessera l="Trasferte oltre i giorni" v={num(tr.length, 0)} rosso={tr.length > 0} g={{ cosa: "Buste SIC con più giorni di trasferta pagati dei giorni lavorati nel calendario.", da: ARCHIVIO, come: "Somma dei giorni delle voci di trasferta contro i giorni con ore nel calendario del mese di lavoro.", perche: "La trasferta spetta solo nei giorni lavorati." }} />
+          <Tessera l="Netto zero o negativo" href="#netto" v={num(ne.length, 0)} rosso={ne.length > 0} g={{ cosa: "Buste con competenze ma con netto a zero o sotto zero.", da: ARCHIVIO, come: "Netto in busta ≤ 0 e totale competenze > 0.", perche: "Può essere normale (assenza lunga, pignoramenti) oppure nascondere un debito del lavoratore verso l'azienda da recuperare." }} />
+          <Tessera l="Buste dopo la cessazione" href="#cessati" v={num(ce.length, 0)} rosso={ce.length > 0} g={{ cosa: "Buste con importi emesse oltre un mese dopo la data di cessazione scritta in busta.", da: ARCHIVIO, come: "Mese della busta successivo al mese dopo la cessazione.", perche: "Spesso sono conguagli o TFR, ma una busta piena a chi non c'è più sarebbe un errore." }} />
+          <Tessera l="Trasferte oltre i giorni" href="#trasferte" v={num(tr.length, 0)} rosso={tr.length > 0} g={{ cosa: "Buste SIC con più giorni di trasferta pagati dei giorni lavorati nel calendario.", da: ARCHIVIO, come: "Somma dei giorni delle voci di trasferta contro i giorni con ore nel calendario del mese di lavoro.", perche: "La trasferta spetta solo nei giorni lavorati." }} />
         </div>
-        <Sezione titolo="Netto zero o negativo" nota={nota} g={{ cosa: "Buste con competenze e netto a zero o negativo.", da: ARCHIVIO, come: "Netto ≤ 0 e competenze > 0.", perche: "Per capire se c'è un importo da recuperare dal lavoratore." }}>
+        <Sezione id="netto" titolo="Netto zero o negativo" nota={nota} g={{ cosa: "Buste con competenze e netto a zero o negativo.", da: ARCHIVIO, come: "Netto ≤ 0 e competenze > 0.", perche: "Per capire se c'è un importo da recuperare dal lavoratore." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th><th>Busta</th><th className="text-right">Competenze €</th><th className="text-right">Trattenute €</th><th className="text-right">Netto €</th><th /></tr></thead>
             <tbody>{neT.map((x) => <tr key={x.id} className={sn.gestito(kb(x)) ? "opacity-60" : ""}><td>{cedolino(x.id, x.nome)}</td><td>{x.gruppo}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.competenze)}</td><td className="text-right font-mono">{num(x.trattenute)}</td><td className="text-right font-mono font-semibold text-danger">{num(x.netto)}</td>{caso("NETTO", sn, x)}</tr>)}{!neT.length && <tr><td colSpan={8} className="text-ok">Nessun caso.</td></tr>}</tbody>
           </table>
         </Sezione>
-        <Sezione titolo="Buste emesse dopo la cessazione" nota={nota} g={{ cosa: "Buste con importi a persone cessate da più di un mese.", da: ARCHIVIO, come: "Mese della busta oltre il mese successivo alla data di cessazione.", perche: "Per distinguere i conguagli dovuti da pagamenti non dovuti." }}>
+        <Sezione id="cessati" titolo="Buste emesse dopo la cessazione" nota={nota} g={{ cosa: "Buste con importi a persone cessate da più di un mese.", da: ARCHIVIO, come: "Mese della busta oltre il mese successivo alla data di cessazione.", perche: "Per distinguere i conguagli dovuti da pagamenti non dovuti." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th><th>Cessato il</th><th>Busta</th><th className="text-right">Competenze €</th><th className="text-right">Netto €</th><th /></tr></thead>
             <tbody>{ceT.map((x) => <tr key={x.id} className={sc.gestito(kb(x)) ? "opacity-60" : ""}><td>{cedolino(x.id, x.nome)}</td><td>{x.gruppo}</td><td>{x.station}</td><td>{data(x.cessatoIl)}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.competenze)}</td><td className="text-right font-mono">{num(x.netto)}</td>{caso("CESSATI", sc, x)}</tr>)}{!ceT.length && <tr><td colSpan={8} className="text-ok">Nessun caso.</td></tr>}</tbody>
           </table>
         </Sezione>
-        <Sezione titolo="Trasferte pagate per più giorni di quelli lavorati" nota={nota} g={{ cosa: "Buste SIC con giorni di trasferta superiori ai giorni lavorati.", da: ARCHIVIO, come: "Giorni delle voci di trasferta contro i giorni con ore nel calendario.", perche: "La differenza è trasferta pagata senza un giorno di lavoro corrispondente." }}>
+        <Sezione id="trasferte" titolo="Trasferte pagate per più giorni di quelli lavorati" nota={nota} g={{ cosa: "Buste SIC con giorni di trasferta superiori ai giorni lavorati.", da: ARCHIVIO, come: "Giorni delle voci di trasferta contro i giorni con ore nel calendario.", perche: "La differenza è trasferta pagata senza un giorno di lavoro corrispondente." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th>Busta</th><th className="text-right">Giorni di trasferta</th><th className="text-right">Giorni lavorati</th><th className="text-right">Trasferte pagate €</th><th /></tr></thead>
             <tbody>{trT.map((x) => <tr key={x.id} className={st.gestito(kb(x)) ? "opacity-60" : ""}><td>{cedolino(x.id, x.nome)}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono font-semibold text-danger">{x.giorniA}</td><td className="text-right font-mono">{x.giorniB}</td><td className="text-right font-mono">{num(x.importo)}</td>{caso("TRASFERTE", st, x)}</tr>)}{!trT.length && <tr><td colSpan={7} className="text-ok">Nessun caso.</td></tr>}</tbody>
@@ -172,7 +183,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
       </>
     );
   } else if (vista === "carenza") {
-    const sk = stato("CARENZA"), kc = (x: { codice: string }) => `${x.codice}|${anno}`;
+    const sk = stato("CARENZA"), kc = (x: { codice: string }) => chiaveCaso.carenza(x, anno);
     const c = diQui(await datiCarenza(anno));
     const segTutti = primaAperti(c.filter((x) => x.segnale), (x) => sk.gestito(kc(x))), seg = segTutti.filter((x) => !sk.gestito(kc(x)));
     const da = "l'Archivio buste: i calendari dei LUL per gli eventi di malattia e le voci di carenza dei cedolini";
@@ -185,7 +196,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
       <table className="table-base text-sm">
         <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">A ridosso del riposo</th><th>Eventi da ridurre</th><th className="text-right">Giorni da ridurre</th><th className="text-right">Ridotti in busta</th><th className="text-right">Carenza piena €</th><th className="text-right">Pagato in più (stima) €</th>{conCaso && <th />}</tr></thead>
         <tbody>
-          {prime(xs).map((x) => <tr key={x.codice} className={conCaso && sk.gestito(kc(x)) ? "opacity-60" : ""}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 4 ? "font-semibold text-danger" : ""}`}>{x.aRidosso}</td><td className="text-xs">{x.daRidurre.map((e) => `${gg(e.inizio)}: ${e.percentuale}%`).join(", ")}</td><td className="text-right font-mono">{x.giorniDaRidurre || ""}</td><td className="text-right font-mono">{x.giorniRidotti ? num(x.giorniRidotti, 0) : ""}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className={`text-right font-mono ${x.inPiu ? "font-semibold text-danger" : ""}`}>{x.inPiu ? num(x.inPiu, 0) : ""}</td>{conCaso && <td><SegnaCaso controllo="CARENZA" chiave={kc(x)} titolo={`${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`} stato={sk.di(kc(x))} /></td>}</tr>)}
+          {prime(xs).map((x) => <tr key={x.codice} className={conCaso && sk.gestito(kc(x)) ? "opacity-60" : ""}><td>{persona(x.codice, x.nome, "SIC")}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 4 ? "font-semibold text-danger" : ""}`}>{x.aRidosso}</td><td className="text-xs">{x.daRidurre.map((e) => `${gg(e.inizio)}: ${e.percentuale}%`).join(", ")}</td><td className="text-right font-mono">{x.giorniDaRidurre || ""}</td><td className="text-right font-mono">{x.giorniRidotti ? num(x.giorniRidotti, 0) : ""}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className={`text-right font-mono ${x.inPiu ? "font-semibold text-danger" : ""}`}>{x.inPiu ? num(x.inPiu, 0) : ""}</td>{conCaso && <td><SegnaCaso controllo="CARENZA" chiave={kc(x)} titolo={`${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`} stato={sk.di(kc(x))} /></td>}</tr>)}
           {!xs.length && <tr><td colSpan={conCaso ? 10 : 9} className="text-ok">{vuoto}</td></tr>}
         </tbody>
       </table>
@@ -193,16 +204,16 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera l="Persone con malattia" v={num(c.length, 0)} g={{ cosa: `SIC di ${dove} con almeno un evento di malattia o una carenza pagata nel ${anno}.`, da, come: "Conta le persone con malattia nei calendari dell'anno o con una voce di carenza in busta." }} />
-          <Tessera l="Carenza piena pagata" v={`${num(c.reduce((s, x) => s + x.pagatoPieno, 0), 0)} €`} g={{ cosa: "Quanto è stato pagato di carenza al 100%.", da: ARCHIVIO, come: "Somma delle voci \"Carenza malattia\" e \"Carenza malattia 100%\" delle buste con il calendario dell'anno.", perche: "I primi tre giorni di ogni malattia sono a carico dell'azienda." }} />
-          <Tessera l="Da verificare" v={num(seg.length, 0)} rosso={seg.length > 0} g={{ cosa: "Persone con almeno un giorno di carenza che andava ridotto e risulta pagato pieno.", da, come, perche: "Sono i casi da girare all'ufficio paghe." }} />
-          <Tessera l="Pagato in più (stima)" v={`${num(seg.reduce((s, x) => s + x.inPiu, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato di carenza oltre la regola del contratto.", da, come: "Per ogni giorno da ridurre: valore di un giorno di carenza × la parte che non andava pagata, meno le riduzioni già fatte in busta.", perche: "È un ordine di grandezza: il conto preciso lo fa l'ufficio paghe con i certificati." }} />
+          <Tessera l="Persone con malattia" href="#carenza-tutti" v={num(c.length, 0)} g={{ cosa: `SIC di ${dove} con almeno un evento di malattia o una carenza pagata nel ${anno}.`, da, come: "Conta le persone con malattia nei calendari dell'anno o con una voce di carenza in busta." }} />
+          <Tessera l="Carenza piena pagata" href="#carenza-tutti" v={`${num(c.reduce((s, x) => s + x.pagatoPieno, 0), 0)} €`} g={{ cosa: "Quanto è stato pagato di carenza al 100%.", da: ARCHIVIO, come: "Somma delle voci \"Carenza malattia\" e \"Carenza malattia 100%\" delle buste con il calendario dell'anno.", perche: "I primi tre giorni di ogni malattia sono a carico dell'azienda." }} />
+          <Tessera l="Da verificare" href="#carenza-da-verificare" v={num(seg.length, 0)} rosso={seg.length > 0} g={{ cosa: "Persone con almeno un giorno di carenza che andava ridotto e risulta pagato pieno.", da, come, perche: "Sono i casi da girare all'ufficio paghe." }} />
+          <Tessera l="Pagato in più (stima)" href="#carenza-da-verificare" v={`${num(seg.reduce((s, x) => s + x.inPiu, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato di carenza oltre la regola del contratto.", da, come: "Per ogni giorno da ridurre: valore di un giorno di carenza × la parte che non andava pagata, meno le riduzioni già fatte in busta.", perche: "È un ordine di grandezza: il conto preciso lo fa l'ufficio paghe con i certificati." }} />
         </div>
         <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">{regola} Dai calendari non si vedono la prognosi scritta sul certificato né i ricoveri: per questo è un segnale da verificare, non un errore certo.</p>
-        <Sezione titolo="Da verificare: carenza piena dove andava ridotta" g={{ cosa: "Una riga per persona con giorni di carenza da ridurre non ridotti in busta. \"Eventi da ridurre\" dice la data di inizio di ogni evento e la percentuale dovuta.", da, come, perche: "Sono i casi da girare all'ufficio paghe, con le date per controllare i certificati." }} nota={"Se un evento era un ricovero o aveva una prognosi iniziale lunga, la riduzione non si applica: segnalo come gestito." + GESTITI}>
+        <Sezione id="carenza-da-verificare" titolo="Da verificare: carenza piena dove andava ridotta" g={{ cosa: "Una riga per persona con giorni di carenza da ridurre non ridotti in busta. \"Eventi da ridurre\" dice la data di inizio di ogni evento e la percentuale dovuta. Il nome apre tutti i cedolini della persona, con il calendario.", da, come, perche: "Sono i casi da girare all'ufficio paghe, con le date per controllare i certificati." }} nota={"Se un evento era un ricovero o aveva una prognosi iniziale lunga, la riduzione non si applica: segnalo come gestito." + GESTITI}>
           {tab(segTutti, "Nessun caso: le riduzioni dovute risultano applicate.", true)}
         </Sezione>
-        <Sezione titolo={`Malattia e carenza per persona, ${anno}`} g={{ cosa: "Tutte le persone con malattia nell'anno: eventi, quanti a ridosso del riposo, carenza pagata.", da, come, perche: "Per vedere chi si avvicina al quarto evento e quanto costa la carenza." }}>
+        <Sezione id="carenza-tutti" titolo={`Malattia e carenza per persona, ${anno}`} g={{ cosa: "Tutte le persone con malattia nell'anno: eventi, quanti a ridosso del riposo, carenza pagata.", da, come, perche: "Per vedere chi si avvicina al quarto evento e quanto costa la carenza." }}>
           {tab(c, "Nessuna malattia nei calendari dell'anno.")}
         </Sezione>
       </>
@@ -218,23 +229,23 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera l="Somministrati" v={num(righe.length, 0)} g={{ cosa: `Quanti STD di ${dove} entrano nel calcolo.`, da, come: "Chi ha almeno una busta in un mese contato." }} />
-          <Tessera l="Costo dell'agenzia" v={`${num(tot.c, 0)} €`} g={{ cosa: "Quanto l'agenzia ha fatturato per gli STD nei mesi contati.", da: "il consuntivo contabile, voce INTERNAL TEMPS", come: "Somma per station e mese (accantonato + effettivo)." }} />
-          <Tessera l="Giorni lavorati" v={num(tot.g, 0)} g={{ cosa: "Le rotte: i giorni con più di 4 ore nel calendario delle buste STD.", da: "i calendari dei LUL dell'agenzia", come: "Un giorno lavorato = una rotta." }} />
-          <Tessera l="Costo medio per rotta" v={tot.g ? `${num(tot.c / tot.g)} €` : "—"} g={{ cosa: "Quanto costa in media una rotta fatta da un somministrato.", da, come: "Costo dell'agenzia ÷ giorni lavorati.", perche: "Da confrontare con il costo per rotta dei SIC e con il ricavo per rotta." }} />
+          <Tessera l="Somministrati" href="#std-persone" v={num(righe.length, 0)} g={{ cosa: `Quanti STD di ${dove} entrano nel calcolo.`, da, come: "Chi ha almeno una busta in un mese contato." }} />
+          <Tessera l="Costo dell'agenzia" href="#std-station" v={`${num(tot.c, 0)} €`} g={{ cosa: "Quanto l'agenzia ha fatturato per gli STD nei mesi contati.", da: "il consuntivo contabile, voce INTERNAL TEMPS", come: "Somma per station e mese (accantonato + effettivo)." }} />
+          <Tessera l="Giorni lavorati" href="#std-station" v={num(tot.g, 0)} g={{ cosa: "Le rotte: i giorni con più di 4 ore nel calendario delle buste STD.", da: "i calendari dei LUL dell'agenzia", come: "Un giorno lavorato = una rotta." }} />
+          <Tessera l="Costo medio per rotta" href="#std-station" v={tot.g ? `${num(tot.c / tot.g)} €` : "—"} g={{ cosa: "Quanto costa in media una rotta fatta da un somministrato.", da, come: "Costo dell'agenzia ÷ giorni lavorati.", perche: "Da confrontare con il costo per rotta dei SIC e con il ricavo per rotta." }} />
         </div>
         <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">Mesi contati: {s.mesi.map(mm).join(", ") || "nessuno"}.{s.senzaCalendario.length ? ` Esclusi perché le buste non hanno il calendario: ${s.senzaCalendario.map(mm).join(", ")}.` : ""} I mesi senza consuntivo contabile non si contano: si aggiungono caricandolo in Fatture Soldi → Amazon → Rimborsi.</p>
-        <Sezione titolo="Per station" g={{ cosa: "Il costo degli STD di ogni station e il costo per rotta.", da, come: "\"Costo ÷ lordo\" dice quante volte il costo dell'agenzia vale il lordo delle buste.", perche: "Per vedere quale station ha i somministrati più cari per rotta." }}>
+        <Sezione id="std-station" titolo="Per station" g={{ cosa: "Il costo degli STD di ogni station e il costo per rotta.", da, come: "\"Costo ÷ lordo\" dice quante volte il costo dell'agenzia vale il lordo delle buste.", perche: "Per vedere quale station ha i somministrati più cari per rotta." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th className="text-right">Persone</th><th className="text-right">Costo agenzia €</th><th className="text-right">Lordo delle buste €</th><th className="text-right">Costo ÷ lordo</th><th className="text-right">Giorni lavorati</th><th className="text-right">Costo per rotta €</th></tr></thead>
             <tbody>{perSt.map((x) => <tr key={x.d}><td>{x.d}</td><td className="text-right font-mono">{x.n}</td><td className="text-right font-mono">{num(x.c, 0)}</td><td className="text-right font-mono">{num(x.l, 0)}</td><td className="text-right font-mono">{x.l ? num(x.c / x.l) : "—"}</td><td className="text-right font-mono">{num(x.g, 0)}</td><td className="text-right font-mono font-semibold">{x.g ? num(x.c / x.g) : "—"}</td></tr>)}</tbody>
           </table>
         </Sezione>
-        <Sezione titolo="Per persona, dal più caro per rotta" g={{ cosa: "Ogni somministrato con il costo attribuito, i giorni lavorati e il costo per rotta.", da, come, perche: "Chi lavora pochi giorni rispetto a quanto è pagato costa di più per rotta: assenze, ferie liquidate, pochi turni." }}>
+        <Sezione id="std-persone" titolo="Per persona, dal più caro per rotta" g={{ cosa: "Ogni somministrato con il costo attribuito, i giorni lavorati e il costo per rotta. Il nome apre i suoi cedolini.", da, come, perche: "Chi lavora pochi giorni rispetto a quanto è pagato costa di più per rotta: assenze, ferie liquidate, pochi turni." }}>
           {altre(righe.length)}
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Mesi</th><th className="text-right">Lordo buste €</th><th className="text-right">Costo attribuito €</th><th className="text-right">Giorni lavorati</th><th className="text-right">Costo per rotta €</th></tr></thead>
-            <tbody>{prime(righe).map((x) => <tr key={x.codice}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className="text-right font-mono">{x.mesi}</td><td className="text-right font-mono">{num(x.competenze, 0)}</td><td className="text-right font-mono">{num(x.costo, 0)}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono font-semibold">{num(x.costoRotta)}</td></tr>)}</tbody>
+            <tbody>{prime(righe).map((x) => <tr key={x.codice}><td>{persona(x.codice, x.nome, "STD")}</td><td>{x.station}</td><td className="text-right font-mono">{x.mesi}</td><td className="text-right font-mono">{num(x.competenze, 0)}</td><td className="text-right font-mono">{num(x.costo, 0)}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono font-semibold">{num(x.costoRotta)}</td></tr>)}</tbody>
           </table>
         </Sezione>
       </>
@@ -250,15 +261,15 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
       <>
         <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Gruppo">{[["", "SIC e STD"], ["SIC", "SIC"], ["STD", "STD"]].map(([g, l]) => <Link key={g} href={url({ gruppo: g || "tutti" })} className={pill(gruppo === g)}>{l}</Link>)}</div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          <Tessera l="Persone" v={num(t.length, 0)} g={{ cosa: `Quante persone di ${dove} hanno avuto almeno una trattenuta nel ${anno}.`, da: ARCHIVIO, come }} />
-          {tipi.map((k) => <Tessera key={k} l={TIPI_TRATTENUTA[k]} v={`${num(t.reduce((a, x) => a + x[k], 0), 0)} €`} g={{ cosa: `Totale dell'anno: ${TIPI_TRATTENUTA[k].toLowerCase()}.`, da: ARCHIVIO, come, perche: perche[k] }} />)}
+          <Tessera l="Persone" href="#trattenute" v={num(t.length, 0)} g={{ cosa: `Quante persone di ${dove} hanno avuto almeno una trattenuta nel ${anno}.`, da: ARCHIVIO, come }} />
+          {tipi.map((k) => <Tessera key={k} href="#trattenute" l={TIPI_TRATTENUTA[k]} v={`${num(t.reduce((a, x) => a + x[k], 0), 0)} €`} g={{ cosa: `Totale dell'anno: ${TIPI_TRATTENUTA[k].toLowerCase()}.`, da: ARCHIVIO, come, perche: perche[k] }} />)}
         </div>
-        <Sezione titolo={`Trattenute in busta per persona, ${anno}`} g={{ cosa: "Per ogni persona il totale dell'anno, diviso per tipo, con le voci da cui viene.", da: ARCHIVIO, come, perche: "Per vedere chi accumula multe e danni e quanto è stato davvero recuperato in busta." }}
+        <Sezione id="trattenute" titolo={`Trattenute in busta per persona, ${anno}`} g={{ cosa: "Per ogni persona il totale dell'anno, diviso per tipo, con le voci da cui viene. Il nome apre i suoi cedolini.", da: ARCHIVIO, come, perche: "Per vedere chi accumula multe e danni e quanto è stato davvero recuperato in busta." }}
           nota="Cessioni e pignoramenti sono soldi girati a terzi, non un recupero per l'azienda.">
           {altre(t.length, { gruppo: gruppo || "tutti" })}
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th>{tipi.map((k) => <th key={k} className="text-right">{TIPI_TRATTENUTA[k]} €</th>)}<th className="text-right">Totale €</th><th>Voci</th></tr></thead>
-            <tbody>{prime(t).map((x) => <tr key={`${x.gruppo}|${x.codice}`}><td className="font-semibold">{x.nome}</td><td>{x.gruppo}</td><td>{x.station}</td>{tipi.map((k) => <td key={k} className="text-right font-mono">{x[k] ? num(x[k]) : ""}</td>)}<td className="text-right font-mono font-semibold">{num(x.totale)}</td><td className="text-xs">{x.voci.join(", ")}</td></tr>)}</tbody>
+            <tbody>{prime(t).map((x) => <tr key={`${x.gruppo}|${x.codice}`}><td>{persona(x.codice, x.nome, x.gruppo)}</td><td>{x.gruppo}</td><td>{x.station}</td>{tipi.map((k) => <td key={k} className="text-right font-mono">{x[k] ? num(x[k]) : ""}</td>)}<td className="text-right font-mono font-semibold">{num(x.totale)}</td><td className="text-xs">{x.voci.join(", ")}</td></tr>)}</tbody>
           </table>
         </Sezione>
       </>
@@ -278,6 +289,8 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <span className="mr-1 text-xs font-semibold text-ink-muted">Station</span>
           <Link href={url({ station: "tutte" })} className={pill(!station)}>Tutte</Link>
           {DS_FATTURATO.map((d) => <Link key={d} href={url({ station: d })} className={pill(station === d)}>{d}</Link>)}
+          <span className="ml-2 mr-1 text-xs font-semibold text-ink-muted">Anno</span>
+          {[annoUltimo - 1, annoUltimo].map((a) => <Link key={a} href={url({ anno: String(a) })} className={pill(anno === a)}>{a}</Link>)}
           <span className="ml-auto"><ExportControlli nome={`${vista}_${anno}${station ? `_${station}` : ""}`} filtro={{ vista, station, anno, gruppo: sp.gruppo ?? "" }} righe={nExcel} /></span>
         </div>
       </nav>

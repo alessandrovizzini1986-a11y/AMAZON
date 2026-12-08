@@ -27,7 +27,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
   const solo = await stationUtente(user);
   const q = (await searchParams).mese;
   const mese = await meseScelto(q, mesePrec(new Date().toISOString().slice(0, 7)));
-  const { anno, dsList, tutti, tuttiPrec, settimane, qui } = await caricaRimborsi(solo, mese);
+  const { anno, dsList, tutti, tuttiPrec, qui } = await caricaRimborsi(solo, mese);
   const nomeMese = `${MESI[Number(mese.slice(5, 7))]} ${anno}`;
 
   return (
@@ -44,7 +44,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
       {qui.map((r) => (
         <section key={r.voce} data-scheda="mese" className="card p-4 md:p-5">
           <h2 className="text-[19px] font-semibold">{ETICHETTA_VOCE[r.voce]} — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon ha rimborsato in fattura per questa voce e quanto ci è costata, nel mese scelto."} da={"Il rimborsato dalle fatture Amazon (PDF importati). Il costo dalla fonte scritta sotto il titolo: consuntivo contabile, file Telepass del mese, fatture Q8 oppure Costi → Parametri."} come={"Differenza = rimborsato − costo. Le note credito vanno nella voce della fattura che stornano. Per il training al posto del costo c'è l'atteso: nuovi somministrati del mese × l'importo per training."} perche={"In rosso dove Amazon ha rimborsato meno del costo: è da controllare o contestare."} /></h2>
-          <p className="mt-1 text-xs text-ink-muted">{r.notaCosto}</p>
+          <p className="mt-1 text-xs text-ink-muted">{r.notaCosto}{r.voce === "CARBURANTE" && r.notaCosto.includes("consuntivo") && <> · Attenzione: <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}`}>Carburante e km</Link> usa sempre le fatture Q8 fino all&apos;ultimo giorno fatturato, quindi lì la differenza può essere diversa.</>}</p>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>DS</th><th className="text-right">{r.voce === "TRAINING" ? "Atteso" : "Nostro costo"}</th><th className="text-right">Rimborsato</th><th className="text-right">Differenza</th>{r.voce === "TRAINING" && <th className="text-right">Giornate</th>}<th>Fatture</th></tr></thead>
@@ -85,19 +85,8 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
       ))}
 
       <section data-scheda="settimane" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Carburante per settimana {anno}: FuelAllowance contro Q8<Guida cosa={"Per ogni settimana Amazon il rimborso carburante (allowance), la spesa Q8 e la differenza, in totale e per station."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8 elaborate in Carburante e Telepass"} come={"Settimana Amazon da domenica a sabato. Q8 = importo scontato senza IVA delle carte della station nella stessa settimana. Differenza = allowance − Q8."} perche={"Per vedere in quali settimane il rimborso non copre il carburante."} /></h2>
-        <p className="mt-1 text-xs text-ink-muted">Settimana Amazon (domenica–sabato). Q8 = Imp. Scontato no IVA delle carte della DS nella stessa settimana. Differenza in rosso = l&apos;allowance non copre il carburante.</p>
-        <div className="mt-2 max-h-[32rem] overflow-auto">
-          <table className="table-base text-sm">
-            <thead><tr><th>Sett.</th><th className="text-right">Allowance</th><th className="text-right">Q8</th><th className="text-right">Diff.</th>{dsList.map((d) => <th key={d} className="text-right">{d}</th>)}</tr></thead>
-            <tbody>
-              {settimane.map((w) => (
-                <tr key={w.week}><td>{w.week}</td><td className="text-right font-mono">{eur(w.allowance)}</td><td className="text-right font-mono">{eur(w.q8)}</td><td className="text-right font-mono"><Diff v={w.diff} /></td>{dsList.map((d) => <td key={d} className="text-right font-mono"><Diff v={w.perDs[d].diff} /></td>)}</tr>
-              ))}
-              <tr className="font-semibold"><td>Anno</td><td className="text-right font-mono">{eur(settimane.reduce((s, w) => s + w.allowance, 0))}</td><td className="text-right font-mono">{eur(settimane.reduce((s, w) => s + w.q8, 0))}</td><td className="text-right font-mono"><Diff v={Math.round(settimane.reduce((s, w) => s + w.diff, 0) * 100) / 100} /></td>{dsList.map((d) => <td key={d} className="text-right font-mono"><Diff v={Math.round(settimane.reduce((s, w) => s + w.perDs[d].diff, 0) * 100) / 100} /></td>)}</tr>
-            </tbody>
-          </table>
-        </div>
+        <h2 className="text-[19px] font-semibold">Carburante per settimana<Guida cosa={"Il confronto settimana per settimana tra il rimborso carburante di Amazon e la spesa Q8 sta in una pagina sola: Carburante e km → Settimane."} da={"le fatture Amazon (rimborso carburante) e i rifornimenti Q8 caricati in Carburante e Telepass"} come={"Lì la settimana Amazon si calcola dalla data e i rifornimenti Q8 si contano solo fino all'ultimo giorno fatturato di ogni station. Il costo carburante di questa pagina è uguale solo quando viene dalle fatture Q8: se viene dal consuntivo contabile, lo dice la riga sotto il titolo della voce."} perche={"Un solo conto, così i numeri delle due pagine non si contraddicono."} fonte={{ href: `/fatture-amazon/carburante?mese=${mese}&sezione=settimane`, nome: "Carburante e km → Settimane" }} /></h2>
+        <p className="mt-2 text-sm">Il confronto settimanale rimborso meno Q8 è in <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}&sezione=settimane`}>Carburante e km → Settimane</Link>, mese per mese e allineato ai giorni fatturati.</p>
       </section>
     </div>
   );

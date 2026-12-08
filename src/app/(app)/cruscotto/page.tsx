@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui";
 import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
 import { datiCruscotto } from "@/lib/cruscotto";
 import type { RigaCruscotto } from "@/domain/cruscotto";
+import { SPIEGA_DIFFERENZA_FLOTTA } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cruscotto — FleetDSP" };
@@ -61,11 +62,19 @@ export default async function CruscottoPage() {
   const corrFino = c.taglioCorrMin === c.taglioCorrMax ? `fino al ${ggmm(c.taglioCorrMax)}` : `tra il ${ggmm(c.taglioCorrMin)} e il ${ggmm(c.taglioCorrMax)} secondo la station`;
   const mesiPers = periodo(c.mesiPersonale);
   const notaYtd = `Dal 1° gennaio ${c.anno} al ${ggmm(c.finoAl)}, ultimo giorno fatturato: Q8 e fatture negli stessi giorni.`;
-  const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). "Contabilità" = consuntivo caricato: per i SIC busta, accantonamenti, trasferte, PDR e buoni pasto, senza lo staff; per gli STD le fatture dell'agenzia. Dove manca vale il costo salvato in Costi. Solo mesi con le fatture complete.` : "";
+  const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). "Contabilità" = consuntivo caricato: per i SIC busta, accantonamenti, trasferte, PDR e buoni pasto, senza lo staff; per gli STD le fatture dell'agenzia. Dove manca vale il consuntivo riconciliato o la stima salvata in Costi, SIC e STD ciascuno per conto suo (stessa regola del Conto economico). Solo mesi con le fatture complete. È il costo di tutto il personale diviso le rotte fatturate: Soldi → Costo per rotta (/personale-rotta) invece divide il payroll dei soli driver per le giornate lavorate, quindi i due numeri non coincidono.` : "";
   const mesiMezzi = periodo(c.mesiMezzi);
-  const notaMezzi = c.mezziDaContabilita && c.mesiMezzi.length ? `Dalla contabilità (consuntivo): noleggi dei furgoni, lavaggi e altri servizi, danni e multe, divisi per le rotte fatturate negli stessi mesi. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi dopo si aggiungono caricando il consuntivo.` : c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
+  const notaMezzi = c.mezziDaContabilita && c.mesiMezzi.length ? `Dalla contabilità (consuntivo): noleggi dei furgoni, lavaggi e altri servizi, danni e multe, divisi per le rotte fatturate negli stessi mesi. Mesi contati: ${mesiMezzi} ${c.anno}. Nei mesi senza consuntivo valgono i canoni della flotta, se completi (stessa regola del Conto economico).` : c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
   const disponibili = (r: RigaCruscotto) => r.flotta.attivi + r.flotta.sostitutivi;
   const sett = c.settimaneForecast.length ? `settimane ${c.settimaneForecast.join(", ")}` : "";
+  // dal numero alla fonte: il fatturato del mese apre la vista "Rotte e € per rotta" di quel mese
+  const hrefFatt = (m: string | null) => (m ? `/fatture-amazon/fatturato?anno=${m.slice(0, 4)}&mese=${Number(m.slice(5, 7))}&vista=indicatori` : "/fatture-amazon/fatturato");
+  // personale e furgoni: se il numero viene dal consuntivo contabile si apre quello, altrimenti la stima di Costi
+  const persDaContabilita = c.fontiPersonale.some((f) => f.includes("contabilità"));
+  const hrefPers = persDaContabilita ? "/fatture-amazon/rimborsi/consuntivo" : "/costi";
+  const hrefMezzi = c.mezziDaContabilita ? "/fatture-amazon/rimborsi/consuntivo" : "/conto-economico";
+  // se furgoni e personale vengono entrambi dal consuntivo contabile, un collegamento solo (la "i" usa l'indirizzo come chiave)
+  const fontiCosti = hrefMezzi === hrefPers ? [{ href: hrefMezzi, nome: "Furgoni e personale" }, { href: "/fatture-amazon/carburante", nome: "Carburante e km" }] : [{ href: hrefMezzi, nome: "Furgoni" }, { href: "/fatture-amazon/carburante", nome: "Carburante e km" }, { href: hrefPers, nome: "Personale" }];
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,9 +97,9 @@ export default async function CruscottoPage() {
         </section>
       )}
       <section aria-labelledby="cap">
-        <h2 id="cap" className="mb-3 text-[19px] font-semibold">Capacità</h2>
+        <h2 id="cap" className="mb-3 text-[19px] font-semibold">Capacità<Guida cosa="Furgoni delle station Amazon, rotta massima prevista e persone SIC e STD in forza." da="Flotta, forecast, organico HR e file Query STD-SL dell'agenzia" come="Furgoni per le rotte = in servizio, in officina e sostitutivi (senza quelli a uso ufficio): è diverso dai «Veicoli in flotta» di Situazione per stazione, che toglie i sostitutivi e tiene quelli a uso ufficio. Rotta massima = giorno con più furgoni fuori nelle prossime settimane di forecast; persone dall'ultimo file caricato. Tocca un numero per aprire la pagina da cui viene." perche="Per vedere subito se furgoni e persone bastano per le rotte in arrivo." /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera titolo="Furgoni Amazon" valore={num(t.flotta.totale)} href="/dashboard" sotto={`${num(t.flotta.attivi)} in servizio · GLS ${num(c.gls.flotta.attivi + c.gls.flotta.sostitutivi + c.gls.flotta.officina)}`}><RigheSuggerimento righe={righeFlotta(t)} nota="Mezzi non dismessi delle station Amazon, senza quelli a uso ufficio." /></Tessera>
+          <Tessera titolo="Furgoni Amazon" valore={num(t.flotta.totale)} href="/dashboard" sotto={`${num(t.flotta.attivi)} in servizio · GLS ${num(c.gls.flotta.attivi + c.gls.flotta.sostitutivi + c.gls.flotta.officina)}`}><RigheSuggerimento righe={righeFlotta(t)} nota={`Furgoni per le rotte: in servizio, in officina e sostitutivi delle station Amazon (senza quelli a uso ufficio). ${SPIEGA_DIFFERENZA_FLOTTA}`} /></Tessera>
           <Tessera titolo="Rotta massima in arrivo" valore={t.rottaMax ? num(t.rottaMax.valore) : "—"} href="/fatture-amazon/forecast/storico" sotto={t.rottaMax ? `settimana ${t.rottaMax.week}${t.rottaMax.parziale ? " (forecast parziale)" : ""}` : "nessun forecast caricato"}>
             <span className="block">Il giorno con più furgoni fuori insieme nelle prossime {c.settimaneForecast.length || 3} settimane di forecast{sett ? ` (${sett})` : ""}: rotte next con furgone più il giro same day più grande. Nel totale si sommano le station nella stessa settimana.</span>
           </Tessera>
@@ -102,7 +111,7 @@ export default async function CruscottoPage() {
       </section>
 
       <section aria-labelledby="rm" className="card p-4 md:p-5">
-        <h2 id="rm" className="text-[19px] font-semibold">Rotta massima per station: questa settimana e le prossime due</h2>
+        <h2 id="rm" className="text-[19px] font-semibold">Rotta massima per station: questa settimana e le prossime due<Guida cosa="Per ogni station, il giorno della settimana con più furgoni fuori insieme, accanto ai furgoni disponibili." da="Forecast (ultimo caricato) e flotta" come="Rotte next con furgone più il giro same day più grande, nel giorno più carico della settimana. Disponibili = in servizio più sostitutivi, senza quelli in officina. In rosso dove la rotta massima supera i disponibili." perche="Per accorgersi in anticipo di dove mancano furgoni." fonte={{ href: "/fatture-amazon/forecast/storico", nome: "Forecast" }} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Il giorno con più furgoni fuori insieme (rotte next con furgone più il giro same day più grande), dall&apos;ultimo forecast caricato. In rosso dove supera i furgoni disponibili (in servizio più sostitutivi, senza quelli in officina).</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
@@ -123,34 +132,34 @@ export default async function CruscottoPage() {
       </section>
 
       <section aria-labelledby="fat">
-        <h2 id="fat" className="mb-3 text-[19px] font-semibold">Fatturato e rotte</h2>
+        <h2 id="fat" className="mb-3 text-[19px] font-semibold">Fatturato e rotte<Guida cosa="Fatturato Amazon dell'ultimo mese completo e del mese in corso, rotte da inizio anno e rotte del mese contro il forecast." da="Fatture Amazon e forecast" come="Imponibile delle righe di fattura; il mese in corso conta solo i giorni già fatturati ed è confrontato con gli stessi giorni del mese prima." perche="Per capire se il lavoro e i ricavi vanno come previsto." fonte={{ href: hrefFatt(c.meseCorr ?? c.mesePrec), nome: "Fatturato" }} /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera titolo={`Fatturato ${nomeMese(c.mesePrec)}`} valore={eur(c.mesePrec ? t.fattPrec : null)} href="/fatture-amazon/fatturato" sotto="ultimo mese completo"><span className="block">Tutte le righe di fattura Amazon del mese (imponibile). È l&apos;ultimo mese con tutte le station fatturate fino all&apos;ultimo giorno.</span></Tessera>
-          <Tessera titolo={`Fatturato ${nomeMese(c.meseCorr)}`} valore={eur(t.fattCorr)} href="/fatture-amazon/fatturato" sotto={c.meseCorr ? <>{corrFino} · <Scarto v={dCorr} /> su {nomeMese(c.mesePrec)}</> : "nessuna fattura dopo l'ultimo mese completo"}>
+          <Tessera titolo={`Fatturato ${nomeMese(c.mesePrec)}`} valore={eur(c.mesePrec ? t.fattPrec : null)} href={hrefFatt(c.mesePrec)} sotto="ultimo mese completo"><span className="block">Tutte le righe di fattura Amazon del mese (imponibile). È l&apos;ultimo mese con tutte le station fatturate fino all&apos;ultimo giorno.</span></Tessera>
+          <Tessera titolo={`Fatturato ${nomeMese(c.meseCorr)}`} valore={eur(t.fattCorr)} href={hrefFatt(c.meseCorr)} sotto={c.meseCorr ? <>{corrFino} · <Scarto v={dCorr} /> su {nomeMese(c.mesePrec)}</> : "nessuna fattura dopo l'ultimo mese completo"}>
             <RigheSuggerimento righe={[[`${nomeMese(c.meseCorr)} ${corrFino}`, eur(t.fattCorr)], [`${nomeMese(c.mesePrec)}, stessi giorni`, eur(t.fattPrecStessiGiorni)]]} nota="Mese ancora incompleto: conta solo i giorni già fatturati. Il confronto è con gli stessi giorni del mese prima." />
           </Tessera>
-          <Tessera titolo={`Rotte ${c.anno}`} valore={num(t.rotteYtd)} href="/fatture-amazon/fatturato" sotto={`dal 1° gennaio al ${ggmm(c.finoAl)}`}><span className="block">Rotte fatturate da inizio anno (righe di rotta next e same day, quantità in fattura).</span></Tessera>
+          <Tessera titolo={`Rotte ${c.anno}`} valore={num(t.rotteYtd)} href={`/fatture-amazon/fatturato?anno=${c.anno}&vista=indicatori`} sotto={`dal 1° gennaio al ${ggmm(c.finoAl)}`}><span className="block">Rotte fatturate da inizio anno: next tutte, same day A più il maggiore tra B e C per giorno (B e C le fa lo stesso furgone). Stessa regola di Fatturato → Rotte e € per rotta.</span></Tessera>
           <Tessera titolo={`Rotte ${nomeMese(c.meseCorr)} contro forecast`} valore={num(t.rotteCorr)} href="/fatture-amazon/forecast" sotto={t.rotteForecast === null ? "forecast non disponibile per questi giorni" : <>forecast {num(t.rotteForecast)} · <Scarto v={dFc} /></>}>
-            <RigheSuggerimento righe={[["Rotte fatturate", num(t.rotteCorr)], ["Rotte previste dal forecast", num(t.rotteForecast)]]} nota={`Stessi giorni (${corrFino}). Forecast = ultima versione caricata, tutti i giri next e same day.`} />
+            <RigheSuggerimento righe={[["Rotte fatturate", num(t.rotteCorr)], ["Rotte previste dal forecast", num(t.rotteForecast)]]} nota={`Stessi giorni (${corrFino}). Forecast = ultima versione caricata, contato come le rotte fatturate: next più same A più il maggiore tra B e C.`} />
           </Tessera>
         </div>
       </section>
 
       <section aria-labelledby="cos">
-        <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta</h2>
+        <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta<Guida cosa="Quanto costano in media furgoni, carburante e personale per ogni rotta fatturata, da inizio anno; sotto, l'ultimo mese completo." da={`Furgoni: ${c.mezziDaContabilita ? "consuntivo contabile nei mesi in cui c'è, canoni della flotta negli altri (come nel Conto economico)" : "canoni della flotta"}. Carburante: Q8 e rimborsi in fattura. Personale: ${c.fontiPersonale.join(", ") || "Costi"}.`} come={`Costo diviso per le rotte fatturate negli stessi giorni o mesi. ${notaYtd} Il personale qui è "per rotta fatturata"; Soldi → Costo per rotta mostra il costo dei soli driver per giornata lavorata.`} perche="Per confrontare il costo di una rotta con quanto Amazon la paga." fonte={fontiCosti} /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          <Tessera titolo="Furgoni" valore={eur(t.mezziRotta, 2)} mese={mesePrima(um?.mezziRotta ?? null, t.mezziRotta)} href="/conto-economico" sotto={c.mesiMezzi.length ? `per rotta · ${mesiMezzi}` : "mancano i canoni"}><RigheSuggerimento righe={righeMezzi(t)} nota={notaMezzi} /></Tessera>
+          <Tessera titolo="Furgoni" valore={eur(t.mezziRotta, 2)} mese={mesePrima(um?.mezziRotta ?? null, t.mezziRotta)} href={hrefMezzi} sotto={c.mesiMezzi.length ? `per rotta · ${mesiMezzi}` : "mancano i canoni"}><RigheSuggerimento righe={righeMezzi(t)} nota={notaMezzi} /></Tessera>
           <Tessera titolo="Carburante lordo" valore={eur(t.carbLordo, 2)} mese={mesePrima(um?.carbLordo ?? null, t.carbLordo)} href="/fatture-amazon/carburante" sotto={`per rotta, ${c.anno}`}><RigheSuggerimento righe={righeLordo(t)} nota={notaYtd} /></Tessera>
           <Tessera titolo="Carburante netto" valore={eur(t.carbNetto, 2)} mese={mesePrima(um?.carbNetto ?? null, t.carbNetto)} tono={t.carbNetto === null ? undefined : t.carbNetto > 0 ? "danger" : "ok"} href="/fatture-amazon/carburante" sotto={t.carbNetto !== null && t.carbNetto <= 0 ? "il rimborso copre la spesa" : "resta a tuo carico"}><RigheSuggerimento righe={righeNetto(t)} nota={notaYtd} /></Tessera>
-          <Tessera titolo="Personale SIC" valore={eur(t.persSicRotta, 2)} mese={mesePrima(um?.persSicRotta ?? null, t.persSicRotta, um?.personaleAllaPari)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo SIC", eur(t.persSic)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
-          <Tessera titolo="Personale STD" valore={eur(t.persStdRotta, 2)} mese={mesePrima(um?.persStdRotta ?? null, t.persStdRotta, um?.personaleAllaPari)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo STD", eur(t.persStd)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
-          <Tessera titolo="Personale totale" valore={eur(t.persTotRotta, 2)} mese={mesePrima(um?.persTotRotta ?? null, t.persTotRotta, um?.personaleAllaPari)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={righePers(t)} nota={notaPers} /></Tessera>
+          <Tessera titolo="Personale SIC" valore={eur(t.persSicRotta, 2)} mese={mesePrima(um?.persSicRotta ?? null, t.persSicRotta, um?.personaleAllaPari)} href={hrefPers} sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo SIC", eur(t.persSic)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
+          <Tessera titolo="Personale STD" valore={eur(t.persStdRotta, 2)} mese={mesePrima(um?.persStdRotta ?? null, t.persStdRotta, um?.personaleAllaPari)} href={hrefPers} sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo STD", eur(t.persStd)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
+          <Tessera titolo="Personale totale" valore={eur(t.persTotRotta, 2)} mese={mesePrima(um?.persTotRotta ?? null, t.persTotRotta, um?.personaleAllaPari)} href={hrefPers} sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={righePers(t)} nota={notaPers} /></Tessera>
         </div>
         {c.mesiSenzaPersonale.length > 0 && <p className="mt-2 text-xs text-warn">Il costo del personale non copre tutto l&apos;anno: mancano {c.mesiSenzaPersonale.map(nomeMese).join(", ")}. Si completa salvando la stima o il consuntivo di quei mesi in Costi.</p>}
       </section>
 
       <section aria-labelledby="st" className="card p-4 md:p-5">
-        <h2 id="st" className="text-[19px] font-semibold">Station per station</h2>
+        <h2 id="st" className="text-[19px] font-semibold">Station per station<Guida cosa="Gli stessi numeri delle tessere sopra, divisi per station: capacità, fatturato, rotte e costi per rotta." da="Flotta, forecast, organico, fatture Amazon, Q8, Costi e consuntivo contabile" come={`Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Carburante: ${notaYtd}${notaPers ? ` Personale: ${notaPers}` : ""}${notaMezzi ? ` Furgoni: ${notaMezzi}` : ""}`} perche="Per vedere quale station va peggio e su cosa." /></h2>
         <p className="mt-1 text-xs text-ink-muted">In rosso: furgoni che non bastano per la rotta massima, fatturato o rotte sotto il confronto, carburante che resta a carico.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
@@ -183,7 +192,7 @@ export default async function CruscottoPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Costi del carburante: {notaYtd} {notaPers && `Personale: ${notaPers}`} {notaMezzi && `Furgoni: ${notaMezzi}`}</p>
+        <p className="mt-2 text-xs text-ink-muted">Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Come sono contati i costi: tocca la “i” del titolo.</p>
       </section>
     </div>
   );

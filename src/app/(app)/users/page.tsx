@@ -6,9 +6,11 @@ import { vociDelRuolo } from "@/components/navModel";
 import { Aiuto } from "@/components/Aiuto";
 import Link from "next/link";
 
+import { NOME_RUOLO } from "@/domain/ruoli";
+
 export const dynamic = "force-dynamic";
 
-const ROLE_LABEL: Record<string, string> = { ADMIN: "Admin", RESP_MEZZI: "Resp. Mezzi", DRIVER: "Driver", CONTROLLO: "Controllo presenze", STAGISTA: "Stagista (training)", COMPLIANCE: "Compliance (solo registro documenti)" };
+const ROLE_LABEL = NOME_RUOLO;
 
 export default async function UsersPage({
   searchParams,
@@ -25,7 +27,7 @@ export default async function UsersPage({
 
   return (
     <div>
-      <PageHeader title="Utenti e permessi" subtitle="Gestione account per i 5 ruoli: puoi cambiare ruolo e impostare una password a scelta. Il super admin decide, con le spunte in «Menu che vede», quali voci vede ogni persona. Le password sono salvate cifrate, quindi nessuno può rileggerle: se una persona la dimentica, gliene imposti una nuova." />
+      <PageHeader eyebrow="Impostazioni" title="Utenti" subtitle="Gestione account per ruolo: puoi cambiare ruolo e impostare una password a scelta. Il super admin decide, con le spunte in «Menu che vede», quali voci vede ogni persona. Le password sono salvate cifrate, quindi nessuno può rileggerle: se una persona la dimentica, gliene imposti una nuova." />
 
       {params.error && <p className="mb-4 text-sm text-danger bg-danger-soft rounded-control px-3 py-2">{params.error}</p>}
       {params.ok && <p className="mb-4 text-sm bg-ok-soft text-ok rounded-control px-3 py-2">{params.ok}</p>}

@@ -16,7 +16,7 @@ import { CopiaMessaggio } from "../CopiaMessaggio";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { useAvvisoUscita } from "@/components/Percorso";
-import { BloccoMog, type DatiMogClient } from "../BloccoMog";
+import { BloccoMog } from "../BloccoMog";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 
 export type RunSalvata = { id: string; station: string | null; da: string; a: string; nAlert: number; eseguitoDa: string; eseguitoIl: string; aperti: number };
@@ -43,8 +43,8 @@ function periodoDefault() {
   return { da: a.slice(0, 8) + "01", a };
 }
 
-export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, referenti, runs, canRun, mog }: {
-  utente: string; giustificativi: string[]; dispatcher: string[]; mezzi: string[]; referenti: Record<string, string>; runs: RunSalvata[]; canRun: boolean; mog: DatiMogClient;
+export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, referenti, runs, canRun }: {
+  utente: string; giustificativi: string[]; dispatcher: string[]; mezzi: string[]; referenti: Record<string, string>; runs: RunSalvata[]; canRun: boolean;
 }) {
   const router = useRouter();
   const [p, setP] = useState(periodoDefault);
@@ -170,7 +170,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
 
           <section className="card overflow-x-auto p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Riepilogo per station</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Riepilogo per station<Guida cosa="Per ogni station quanti casi ha trovato il controllo, per tipo. +1 = trasferta senza rotta; −1 = rotta senza ore; H = ore nel tracking senza la rotta Amazon; A = driver Amazon che non è nei tracking." da="i file del tracking SIC e STD e il CSV delle rotte Amazon dell'archivio Presenze" perche="Per vedere quale station ha più righe da far verificare alle Ops." /></h2>
               <button type="button" className="btn-secondary h-10" onClick={excel}>Excel per le Ops</button> <Aiuto k="presenze.settimanale.excel" />
               {canRun && <><button type="button" className="btn-primary h-10" onClick={salva} disabled={!!salvata}>{salvata ? "Salvata ✓" : "Salva esecuzione"}</button> <Aiuto k="presenze.salva" /></>}
               {salvata && <Link className="text-sm font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${salvata}`}>Apri per segnare gli esiti →</Link>}
@@ -268,7 +268,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
         </>
       )}
 
-      {mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} mog={mog} modo="settimanale" canSave={canRun} />}
+      {canRun && mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} modo="settimanale" canSave={canRun} />}
 
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli settimanali salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>
