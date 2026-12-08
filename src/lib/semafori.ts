@@ -9,6 +9,9 @@ import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
+import { incrociOrganico } from "@/lib/personale/organico";
+import { ultimaQueryStd } from "@/lib/personale/std";
+import { inScadenzaNelMese } from "@/domain/personale/std";
 
 const ARCHIVIO = "l'Archivio buste: i cedolini letti dai PDF dei LUL";
 const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
@@ -22,7 +25,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -32,6 +35,8 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
       return r.length ? controllaAreaC(r, mezzi.map((m) => ({ targa: m.targa, stato: m.stato, station: m.station.code, noleggiatore: m.leasingCompany, fineContratto: m.contrattoDataFine ? m.contrattoDataFine.toISOString().slice(0, 10) : null })), Object.fromEntries(disp.map((d) => [d.codice, d.station ?? ""]))) : null;
     }),
     nonAnno(() => rolExfInScadenza()),
+    // gli stessi incroci dell'organico e lo stesso file STD degli avvisi di Da fare (home): una funzione sola per i due posti
+    nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()),
   ]);
   // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
   const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
@@ -77,6 +82,21 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
     dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
     guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });
+  const INCROCI = "l'organico HR (ultimo file) incrociato con telefoni, SIM e anagrafica dei costi";
+  metti({ id: "ritiro", gruppo: "Persone", titolo: "Telefoni e SIM a nome di chi è uscito", casi: incroci ? incroci.daRitirare.length : null, grave: true,
+    dettaglio: incroci ? `organico del ${incroci.versione.split("-").reverse().join("/")}` : "manca il file dell'organico", href: "/personale-buste?scheda=organico#incroci",
+    guida: { cosa: "Persone cessate nell'organico che hanno ancora un telefono o una SIM assegnati.", da: INCROCI, come: "Chi ha la data di cessazione passata e compare come assegnatario di un telefono o di una SIM non già sistemati a mano.", perche: "Telefoni e SIM vanno ritirati: si pagano e restano in mano a chi non lavora più qui." } });
+  metti({ id: "termine", gruppo: "Persone", titolo: "Contratti a termine in scadenza entro 60 giorni", casi: incroci ? incroci.inScadenza.length : null,
+    dettaglio: incroci?.inScadenza.length ? (() => { const g = incroci.inScadenza[0].giorni; return g < 0 ? `il primo è scaduto da ${-g} ${-g === 1 ? "giorno" : "giorni"}` : g === 0 ? "il primo scade oggi" : `il primo tra ${g} ${g === 1 ? "giorno" : "giorni"}`; })() : incroci ? "nessuno nei prossimi 60 giorni" : "manca il file dell'organico", href: "/personale-buste?scheda=organico#incroci",
+    guida: { cosa: "Dipendenti SIC con un contratto a termine che finisce nei prossimi 60 giorni.", da: INCROCI, come: "Data di fine del contratto nell'organico tra oggi e 60 giorni.", perche: "Per decidere in tempo se prorogare o lasciar scadere." } });
+  const cdl = incroci ? incroci.mancanoInCdl.length + incroci.cdlDaTogliere.length : null;
+  metti({ id: "cdl-organico", gruppo: "Persone", titolo: "Anagrafica dei costi diversa dall'organico", casi: cdl,
+    dettaglio: incroci ? `${incroci.mancanoInCdl.length} in forza senza costo, ${incroci.cdlDaTogliere.length} con costo ma non più in forza` : "manca il file dell'organico", href: "/personale-buste?scheda=organico#incroci",
+    guida: { cosa: "Persone in forza che non hanno un costo nell'anagrafica CDL, e persone con un costo che non sono più in forza.", da: INCROCI, come: "Confronto per codice fiscale tra l'organico e l'ultima anagrafica CDL.", perche: "La stima del costo SIC usa l'anagrafica CDL: se non combacia il costo è sbagliato." } });
+  const scadStd = queryStd ? inScadenzaNelMese(queryStd.contratti, oggi).length : null;
+  metti({ id: "std-scadenza", gruppo: "Persone", titolo: "Contratti STD che scadono questo mese", casi: scadStd,
+    dettaglio: queryStd ? `file dell'agenzia al ${queryStd.versione.split("-").reverse().join("/")}` : "manca il file \"Query STD-SL\"", href: "/personale-buste?scheda=organico#std",
+    guida: { cosa: "Somministrati con la fine del contratto in questo mese e senza motivo di cessazione.", da: "l'ultimo file \"Query STD-SL\" dell'agenzia", come: "Data di fine reale nel mese di oggi e nessun motivo di cessazione.", perche: "Da prorogare o lasciar scadere, prima che finiscano." } });
   return ordinaSemafori(s);
 }
 

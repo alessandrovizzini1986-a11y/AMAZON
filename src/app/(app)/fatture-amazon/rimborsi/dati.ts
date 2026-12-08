@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { DS_FATTURATO, codiciDs } from "@/domain/fatture/fatturato";
 import { carburanteSettimane, classificaRighe, costoParcheggio, fatturaStornata, nuoviStd, recapVoce, totaliRun, voceRimborso, VOCI_RIMBORSO, type RecapVoce, type VoceRimborso } from "@/domain/fatture/rimborsi";
 import { parametriAlla } from "@/domain/costi/parametri";
-import { etichettaTaglio, q8FinoAlTaglio, taglioPerDs, type Rifornimento } from "@/domain/fatture/carburanteKm";
+import { type Rifornimento } from "@/domain/fatture/carburanteKm";
+import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const meseSucc = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; };
@@ -47,6 +48,8 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
   const consuntivo = new Map<string, number>();
   for (const c of cons) { const k = `${c.anno}-${String(c.mese).padStart(2, "0")}|${c.voce}|${c.ds}`; consuntivo.set(k, (consuntivo.get(k) ?? 0) + Number(c.importo)); }
   const haCons = (m: string, v: VoceRimborso) => cons.some((c) => `${c.anno}-${String(c.mese).padStart(2, "0")}` === m && c.voce === v);
+  const consRighe = cons.map((c) => ({ mese: `${c.anno}-${String(c.mese).padStart(2, "0")}`, voce: c.voce, ds: c.ds, importo: Number(c.importo) }));
+  const righeFattura = righe.map((x) => ({ ds: x.ds, data: x.data, classe: "", descrizione: x.descrizione, quantita: x.quantita, avere: x.avere }));
   const daCons = (m: string, v: VoceRimborso) => (ds: string) => Math.round((consuntivo.get(`${m}|${v}|${ds}`) ?? 0) * 100) / 100;
 
   const parametri = par.map((p) => ({ chiave: p.chiave, validaDal: iso(p.validaDal), valore: Number(p.valore) }));
@@ -54,23 +57,17 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
   const mesiDi = (y: number) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
   const recapMese = (m: string): RecapVoce[] => {
     const t = ultimo(tp, m), f = ultimo(q8, m);
-    const tTot = t ? totaliRun(t.totaliJson, dsList) : null, fTot = f ? totaliRun(f.totaliJson, dsList) : null;
+    const tTot = t ? totaliRun(t.totaliJson, dsList) : null;
     const nuovi = nuoviStd(mog, m);
     const euroTraining = parametriAlla(parametri, `${m}-01`).TRAINING_EURO ?? 80;
     return VOCI_RIMBORSO.map((v) => {
-      if (v !== "TRAINING" && haCons(m, v)) return recapVoce(v, m, righe, daCons(m, v), "costo da consuntivo contabile (mese di registrazione: i pedaggi sono di solito del mese prima)", dsList);
+      if (v !== "TRAINING" && v !== "CARBURANTE" && haCons(m, v)) return recapVoce(v, m, righe, daCons(m, v), "costo da consuntivo contabile (mese di registrazione: i pedaggi sono di solito del mese prima)", dsList);
       if (v === "PARCHEGGI") return recapVoce(v, m, righe, (ds) => costoParcheggio(parametri, ds, m), "costo da Parametri (PARCHEGGIO_<DS>, pro-rata ai giorni)", dsList);
       if (v === "PEDAGGI") return recapVoce(v, m, righe, (ds) => (tTot ? tTot[ds] ?? 0 : null), t ? `Telepass: ${t.nomeFile}` : "Telepass del mese non elaborato", dsList);
       if (v === "CARBURANTE") {
-        const delMese = rifornimenti.filter((x) => x.giorno.startsWith(m));
-        if (delMese.length) {
-          const taglio = taglioPerDs(righe.map((x) => ({ ds: x.ds, data: x.data, classe: "", descrizione: x.descrizione, quantita: x.quantita, avere: x.avere })), m, dsList);
-          const costo = q8FinoAlTaglio(delMese, taglio, m);
-          const t = [...new Set(Object.values(taglio).filter(Boolean))];
-          const nota = t.length === 1 && Object.values(taglio).every(Boolean) ? `Q8 dal 1° al ${etichettaTaglio(t[0])}, ultimo giorno in fattura` : `Q8 fino all'ultimo giorno in fattura di ogni DS: ${dsList.map((d) => `${d} ${etichettaTaglio(taglio[d])}`).join(", ")}`;
-          return recapVoce(v, m, righe, (ds) => costo[ds] ?? null, `${nota} (dettaglio in Carburante e km)`, dsList);
-        }
-        return recapVoce(v, m, righe, (ds) => (fTot ? fTot[ds] ?? 0 : null), f ? `Q8: ${f.nomeFile} (mese intero)` : "Q8 del mese non elaborato", dsList);
+        // regola unica della spesa di carburante (anche in Conto economico): src/domain/fatture/spesaCarburante.ts
+        const s = spesaCarburanteMese({ mese: m, dsList, consuntivo: consRighe, rifornimenti, righeFattura, run: f });
+        return recapVoce(v, m, righe, (ds) => s.perDs[ds] ?? null, s.nota, dsList);
       }
       return recapVoce(v, m, righe, (ds) => (mog.length ? (nuovi[ds] ?? 0) * euroTraining : null), mog.length ? `atteso = nuovi STD del mese (inizio contratto nel file MOG ${mogV!.versione.split("-").reverse().join("/")}) × ${euroTraining} €; i nuovi SIC non sono contati` : "file MOG non caricato", dsList);
     });

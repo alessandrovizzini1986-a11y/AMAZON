@@ -98,8 +98,8 @@ export async function riscaricaRifornimenti(mese: string, quante = 60): Promise<
       fatte++;
     } catch { errori++; }
   });
-  // ora e luogo dei rifornimenti cambiano l'incrocio carburante di quel mese
-  if (fatte > 0) svuotaIncrocioCarburante(mese);
+  // ora e luogo dei rifornimenti cambiano l'incrocio carburante (anche la copertura Targa mese per mese, mostrata in ogni mese)
+  if (fatte > 0) svuotaIncrocioCarburante();
   return { fatte, restano: await rifornimentiDaRiscaricare(mese), errori };
 }
 
@@ -124,8 +124,8 @@ export async function scaricaGiorno(giorno: string): Promise<EsitoScarico> {
   // definitivo = scaricato dopo che il giorno è finito (dopo l'una di notte del giorno dopo): non serve rifarlo
   const definitivo = esito.errori === 0 && giorno < giornoRoma(new Date(Date.now() - 3600 * 1000));
   await db.telematicaScarico.upsert({ where: { giorno }, create: { giorno, mezzi: esito.mezzi, errori: esito.errori, definitivo }, update: { mezzi: esito.mezzi, errori: esito.errori, definitivo, finitoIl: new Date() } });
-  // rifornimenti e percorsi nuovi: l'incrocio carburante di quel mese va rifatto
-  if (esito.mezzi > 0) svuotaIncrocioCarburante(giorno.slice(0, 7));
+  // rifornimenti e percorsi nuovi: l'incrocio carburante va rifatto (anche la copertura Targa mese per mese, mostrata in ogni mese)
+  if (esito.mezzi > 0) svuotaIncrocioCarburante();
   return esito;
 }
 

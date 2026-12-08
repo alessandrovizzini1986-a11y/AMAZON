@@ -225,8 +225,9 @@ export async function salvaTransazioniQ8(input: unknown): Promise<EsitoParteQ8> 
 
   if (!r.chiaviFile) {
     const { count } = await db.q8Transazione.createMany({ data: dati, skipDuplicates: true });
-    // l'incrocio Q8 / telematica di quel mese va rifatto
-    if (count > 0) svuotaIncrocioCarburante(meseFile);
+    // l'incrocio Q8 / telematica va rifatto: di tutti i mesi, perché il file può avere pagamenti di giorni di un altro mese
+    // e l'elenco dei mesi Q8 caricati compare in ogni mese
+    if (count > 0) svuotaIncrocioCarburante();
     return { inserite: count, tolte: null };
   }
 
@@ -245,7 +246,7 @@ export async function salvaTransazioniQ8(input: unknown): Promise<EsitoParteQ8> 
     });
     return { inserite, tolte };
   }, { timeout: 60_000 });
-  svuotaIncrocioCarburante(meseFile);
+  svuotaIncrocioCarburante();
   revalidatePath(PAGINA_Q8);
   revalidatePath("/telematica/carburante");
   return esito;

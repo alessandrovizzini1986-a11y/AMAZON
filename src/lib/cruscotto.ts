@@ -19,6 +19,7 @@ import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { recapBuste } from "@/domain/personale/recapBuste";
 import { GRUPPI_MEZZI, mezziPerMese } from "@/domain/conto/mezziMese";
 import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
+import { inForzaPerStation } from "@/domain/personale/organico";
 
 export type DatiCruscotto = Cruscotto & {
   /** costi per rotta dell'ultimo mese completo da solo, da confrontare con quelli dell'anno (null se non c'è un mese completo) */
@@ -84,7 +85,8 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
     for (const [st, v] of Object.entries(canoniMese(m, periodi))) { const d = dsAmazon(st); per[d] = (per[d] ?? 0) + v; }
     return Object.entries(per).map(([ds, importo]) => ({ mese: m, ds, importo }));
   });
-  const organico = orgV ? await db.organicoPersona.groupBy({ by: ["station"], where: { versione: orgV.versione, OR: [{ dataCessazione: null }, { dataCessazione: { gt: new Date(`${oggi}T00:00:00Z`) } }] }, _count: { _all: true } }).catch(() => []) : [];
+  // SIC in forza: stessa regola degli incroci dell'organico (Buste paga → Organico e Da fare), src/domain/personale/organico.ts
+  const organico = orgV ? await db.organicoPersona.findMany({ where: { versione: orgV.versione }, select: { station: true, dataCessazione: true } }).catch(() => []) : [];
 
   const code = new Map(stations.map((s) => [s.id, s.code]));
   const flotta: Record<string, Flotta> = {};
@@ -96,8 +98,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
     const f = (flotta[s] ??= { attivi: 0, officina: 0, sostitutivi: 0 });
     f[v.stato === "ATTIVO" ? "attivi" : v.stato === "IN_OFFICINA" ? "officina" : "sostitutivi"] += v._count._all;
   }
-  const sic: Record<string, number> = {};
-  for (const o of organico) { const s = dsAmazon(o.station); sic[s] = (sic[s] ?? 0) + o._count._all; }
+  const sic = inForzaPerStation(organico, new Date(`${oggi}T00:00:00Z`), dsAmazon);
   const stdPer: Record<string, number> = {};
   if (std) for (const r of riepilogoStd(std.contratti, std.versione, oggi)) stdPer[r.station] = r.attivi;
 
