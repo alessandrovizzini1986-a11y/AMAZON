@@ -77,7 +77,7 @@ function ChiVedeRiservati() {
   };
   return (
     <div className="rounded-control border border-line p-3 text-sm">
-      <p className="font-semibold">Chi vede i file riservati 🔒 (oltre a te)<Guida cosa="Gli altri utenti del sito, con una spunta su chi può vedere i file con il lucchetto." da="Le scelte che fai qui: si salvano appena tocchi una spunta." perche="Buste, costi del personale e gli altri file riservati li vede solo chi decidi tu." /></p>
+      <p className="font-semibold">Chi vede i file riservati 🔒 (oltre a te)<Guida cosa="Gli altri utenti del sito, con una spunta su chi può vedere i file con il lucchetto." da="Le scelte che fai qui: si salvano appena tocchi una spunta." come="Un file è riservato quando la pagina da cui è stato caricato lo segna così (buste e costi del personale, file GLS, telefoni, DPI). Lo vedono tu, chi l'ha caricato e le persone spuntate qui; gli altri file li vede chi può aprire la pagina da cui arrivano." perche="Buste, costi del personale e gli altri file riservati li vede solo chi decidi tu." /></p>
       <p className="text-xs text-ink-muted">Buste e costi del personale, file GLS, telefoni, DPI. Lo vede solo il super admin.</p>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
         {utenti.length === 0 ? <span className="text-ink-muted">Nessun altro utente.</span> : utenti.map((u) => (

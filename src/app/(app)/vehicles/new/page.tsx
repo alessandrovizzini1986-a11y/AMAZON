@@ -13,7 +13,7 @@ export default async function NewVehiclePage() {
 
   return (
     <div>
-      <PageHeader title="Nuovo veicolo" subtitle="Inserimento manuale singolo — per il caricamento massivo usare Import dati" />
+      <PageHeader title="Nuovo veicolo" subtitle="Inserimento manuale di un veicolo. Per caricarne tanti insieme usa «Aggiorna da Lista Targhe»." />
       <VehicleForm action={createVehicleAction} stations={stations} lockStation={scope.stationId} />
     </div>
   );

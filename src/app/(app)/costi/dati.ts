@@ -214,8 +214,8 @@ export async function datiFO(mese: string) {
   ]);
   // busta SIC pagata nel mese: payroll del mese se caricato, altrimenti la stima della busta del 27/M (stimaSicPagataNel)
   const stimaPrec = prec ? prec.righe.filter((r) => r.voce === "TOTALE" && r.station !== "TOTALE").reduce((a, r) => a + r.importo, 0) : null;
-  const bustaSic = pay.length ? { importo: pay.reduce((a, r) => a + Number(r._sum.importo ?? 0), 0), fonte: "payroll" as const, il: null, voci: vociBusta(pay.map((r) => ({ station: r.station ?? "", voce: r.componente, importo: Number(r._sum.importo ?? 0) })), "payroll") }
-    : stimaPrec !== null ? { importo: stimaPrec, fonte: "stima" as const, il: prec!.creataIl, voci: vociBusta(prec!.righe, "stima") } : null;
+  const bustaSic = pay.length ? { importo: pay.reduce((a, r) => a + Number(r._sum.importo ?? 0), 0), fonte: "payroll" as const, il: null, meseStima: null, voci: vociBusta(pay.map((r) => ({ station: r.station ?? "", voce: r.componente, importo: Number(r._sum.importo ?? 0) })), "payroll") }
+    : stimaPrec !== null ? { importo: stimaPrec, fonte: "stima" as const, il: prec!.creataIl, meseStima: prec!.versioneParametri?.includes(MARCA_SIC_MESE) ? mese : mesePrec(mese), voci: vociBusta(prec!.righe, "stima") } : null;
   const trasfPrec = prec ? prec.righe.filter((r) => r.voce === "TRASFERTA").reduce((a, r) => a + r.importo, 0) : null;
   return {
     q8: q8 ? { file: q8.nomeFile, il: q8.eseguitoIl.toISOString(), perStation: perStationRun(q8.totaliJson) } : null,

@@ -41,21 +41,24 @@ export async function stationConTelematica(): Promise<string[]> {
 }
 
 export async function datiGiornata(station: string, giorno: string): Promise<Giornata> {
-  const mezzi = await db.vehicle.findMany({ where: { stato: { not: "DISMESSO" }, station: { code: station } }, select: { targa: true } });
+  // letture indipendenti insieme: prima mezzi e luoghi, poi tutto quello che ne dipende
+  const [mezzi, luoghi] = await Promise.all([
+    db.vehicle.findMany({ where: { stato: { not: "DISMESSO" }, station: { code: station } }, select: { targa: true } }),
+    db.telematicaLuogo.findMany({ where: { station }, select: { luogo: true, tipo: true, nota: true }, orderBy: { luogo: "asc" } }),
+  ]);
   const targhe = mezzi.map((m) => targaPulita(m.targa));
   const mese = giorno.slice(0, 7);
-  const [luoghi, delGiorno, delMese, scarico, ultimoForecast] = await Promise.all([
-    db.telematicaLuogo.findMany({ where: { station }, select: { luogo: true, tipo: true, nota: true }, orderBy: { luogo: "asc" } }),
+  const [delGiorno, delMese, scarico, ultimoForecast, { case_, officine }] = await Promise.all([
     db.telematicaGiorno.findMany({ where: { giorno, targa: { in: targhe } }, orderBy: { targa: "asc" } }),
     // le basi si ricavano da dove partono i furgoni della station in tutto il mese: un giorno solo è troppo poco
     db.telematicaGiorno.findMany({ where: { giorno: { startsWith: mese }, targa: { in: targhe }, km: { gte: 1 } }, select: { tappe: true } }),
     db.telematicaScarico.findUnique({ where: { giorno } }),
     db.forecastRoute.findFirst({ where: { station, data: new Date(`${giorno}T00:00:00Z`) }, orderBy: { file: { caricatoIl: "desc" } }, select: { fileId: true } }),
+    caseEOfficine(station, luoghi),
   ]);
   const previste = ultimoForecast ? await db.forecastRoute.aggregate({ where: { station, data: new Date(`${giorno}T00:00:00Z`), fileId: ultimoForecast.fileId }, _sum: { routes: true } }) : null;
   const partenze = delMese.map((r) => { const t = tappeDelGiorno(r.tappe as Tappa[] | null); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
   // base = dove partono i furgoni nel mese + i parcheggi segnati a mano; le officine sono a parte
-  const { case_, officine } = await caseEOfficine(station, luoghi);
   const basiStation = [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
   const medianaKm = mediana(delGiorno.filter((r) => r.km >= 1).map((r) => r.km));
   const righe: RigaGiornata[] = delGiorno.map((r) => {

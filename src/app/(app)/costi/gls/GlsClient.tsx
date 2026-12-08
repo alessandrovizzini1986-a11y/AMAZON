@@ -26,6 +26,7 @@ import { bloccoOre } from "@/lib/costi/stimaPersonale";
 import type { Bucket } from "@/domain/costi/sic";
 import { trovaCDL } from "@/domain/costi/anagrafica";
 import { salvaCostiGls, salvaPayrollGls } from "../actions";
+import { OPEN_BOOK } from "@/domain/conto/economico";
 
 type Props = {
   mese: string; fineMese: string; canRun: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
@@ -254,9 +255,9 @@ export function GlsClient(p: Props) {
 
       {ris && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Mese di competenza {it(p.mese)}<Guida cosa={"I numeri del mese per GLS: persone, ore ordinarie e straordinarie, trasferte, accantonamenti e stima dei somministrati."} da={"Il file presenze di Castel Maggiore del mese, l'anagrafica CDL di HR e le tariffe dell'ultimo ADIT"} perche={"Sono i dati che finiscono nei fogli da scaricare qui sotto e nel conto economico."} /></h2>
+          <h2 className="text-[19px] font-semibold">Mese di competenza {it(p.mese)}<Guida cosa={"I numeri del mese per GLS: persone, ore ordinarie e straordinarie, trasferte, accantonamenti e stima dei somministrati."} da={"Il file presenze di Castel Maggiore del mese, l'anagrafica CDL di HR e le tariffe dell'ultimo ADIT"} come={"Teste = persone attive nell'anagrafica del file presenze; voci b e c = teste × la quota per persona del foglio open book (la stessa del conto economico). Ore e trasferte = somma delle griglie del file presenze, separate tra SIC e STD. Accantonamenti SIC: straordinari × tariffa oraria dei Parametri (piena o part-time) più giorni di festività × retribuzione lorda mensile dell'anagrafica CDL ÷ 22 (in proporzione al part-time), il tutto × moltiplicatore oneri; ferie, ROL ed ex festività × il risparmio per giorno o per ora dell'anagrafica CDL. Stima STD = stessa regola della stima STD di Fine mese, con le tariffe dell'ultimo ADIT e senza integrazione MOG."} perche={"Sono i dati che finiscono nei fogli da scaricare qui sotto e nel conto economico."} /></h2>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
-            <li>Teste attive in anagrafica (foglio _ft, voci b e c): <b>{ris.testeFt}</b> → b {eur(ris.testeFt * 129.25)} €, c {eur(ris.testeFt * 37.42)} €</li>
+            <li>Teste attive in anagrafica (foglio _ft, voci b e c): <b>{ris.testeFt}</b> → b {eur(ris.testeFt * OPEN_BOOK.accessoriPerTesta)} €, c {eur(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta)} €</li>
             <li>SIC: {ris.oreSic.teste} persone, ordinarie {h1(ris.oreSic.standard)} h, straordinari {h1(ris.oreSic.straord)} h, trasferte {ris.oreSic.trasfGg} gg</li>
             {ris.acc && <li>Accantonamenti SIC del mese (F.O. righe 60–61): straordinari e festività {eur(ris.acc.straord)} €, ferie/ROL/ExF {eur(ris.acc.ferie)} €</li>}
             <li>STD: {ris.oreStd.teste} persone ({ris.testeStd.ft} FT, {ris.testeStd.pt} PT attivi), ordinarie {h1(ris.oreStd.standard)} h, straordinari {h1(ris.oreStd.straord)} h, trasferte {ris.oreStd.trasfGg} gg{ris.std ? <> → stima STD <b>{eur(ris.std.totale)} €</b></> : " — stima STD: mancano le tariffe ADIT"}</li>

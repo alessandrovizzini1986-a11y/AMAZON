@@ -4,6 +4,8 @@ import { PageHeader, StatusBadge, SourceNote } from "@/components/ui";
 import { createUserAction, toggleUserActiveAction, resetUserPasswordAction, changeUserRoleAction, setUserPasswordAction, setUserMenuAction } from "./actions";
 import { vociDelRuolo } from "@/components/navModel";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
+import type { Role } from "@prisma/client";
 import Link from "next/link";
 
 import { NOME_RUOLO } from "@/domain/ruoli";
@@ -15,13 +17,21 @@ const ROLE_LABEL = NOME_RUOLO;
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string; ok?: string; menu?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; ok?: string; menu?: string; q?: string; ruolo?: string }>;
 }) {
   const io = await requireRole("ADMIN");
   const params = await searchParams;
+  const ruolo = params.ruolo && Object.hasOwn(ROLE_LABEL, params.ruolo) ? (params.ruolo as Role) : undefined;
+  const cerca = params.q?.trim() || undefined;
 
   const [users, stations] = await Promise.all([
-    db.user.findMany({ include: { station: true }, orderBy: [{ role: "asc" }, { lastName: "asc" }] }),
+    db.user.findMany({
+      where: {
+        ...(ruolo ? { role: ruolo } : {}),
+        ...(cerca ? { OR: [{ firstName: { contains: cerca, mode: "insensitive" } }, { lastName: { contains: cerca, mode: "insensitive" } }, { email: { contains: cerca, mode: "insensitive" } }] } : {}),
+      },
+      include: { station: true }, orderBy: [{ role: "asc" }, { lastName: "asc" }],
+    }),
     db.station.findMany({ where: { active: true }, orderBy: { code: "asc" } }),
   ]);
 
@@ -53,6 +63,22 @@ export default async function UsersPage({
         </form>
       </section>
 
+      <div className="mb-2 flex items-center gap-1 text-sm font-semibold">Account <Guida
+        cosa="Chi può entrare nel sito, con ruolo, stazione e stato. Da ogni riga cambi ruolo, disattivi, imposti una password e, se sei super admin, scegli le voci di menu che quella persona vede."
+        da="Gli account creati qui sopra o con l'import iniziale."
+        come="Ordinati per ruolo e cognome. La ricerca guarda nome, cognome ed email; il filtro tiene un solo ruolo."
+        perche="Per gestire gli accessi in un posto solo. Ogni modifica resta nel registro attività."
+        fonte={{ href: "/audit?entity=User", nome: "Registro attività degli utenti" }}
+      /></div>
+      <form method="get" className="mb-3 flex flex-wrap gap-2">
+        <input className="input max-w-60" name="q" defaultValue={cerca ?? ""} placeholder="Cerca nome o email" />
+        <select className="input max-w-52" name="ruolo" defaultValue={ruolo ?? ""}>
+          <option value="">Tutti i ruoli</option>
+          {Object.entries(ROLE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <button className="btn-secondary">Cerca</button>
+        {(cerca || ruolo) && <Link href="/users" className="btn-secondary">Togli filtri</Link>}
+      </form>
       <div className="card overflow-x-auto">
         <table className="table-base">
           <thead>
@@ -118,7 +144,7 @@ export default async function UsersPage({
             ))}
           </tbody>
         </table>
-        <div className="px-3 pb-3"><SourceNote>tabella User — {users.length} account</SourceNote></div>
+        <div className="px-3 pb-3"><SourceNote>utenti del sito: {users.length} account</SourceNote></div>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { Guida } from "@/components/Guida";
 import { LISTINI, migliorPerClasse, type Classe } from "@/content/listiniNoleggio";
 
 export const dynamic = "force-dynamic";
@@ -20,15 +21,15 @@ export default async function ListiniPage({ searchParams }: { searchParams: Prom
   const oggi = new Date().toISOString().slice(0, 10);
   const best = migliorPerClasse(oggi);
   const listini = f ? LISTINI.filter((l) => l.id === f) : LISTINI;
-  // canone medio attuale per società (mezzi non dismessi con canone)
+  // canone medio attuale per società: mezzi attivi, in officina e a uso ufficio con canone (sostitutivi e dismessi esclusi)
   const medie = await db.vehicle.groupBy({ by: ["leasingCompany", "tipoContratto"], where: { stato: { in: ["ATTIVO", "IN_OFFICINA", "UFFICIO"] }, canoneMese: { gt: 0 } }, _avg: { canoneMese: true }, _count: { _all: true } });
   const chip = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-3.5 text-sm font-semibold ${on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand"}`;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Mezzi" title="Listini noleggiatori" subtitle="€/mese per 30 giorni, IVA esclusa. Per confrontare un preventivo o un canone fatturato." action={<Link href="/vehicles" className="btn-secondary">← Flotta</Link>} />
+      <PageHeader eyebrow="Mezzi" title="Listini noleggiatori" subtitle="€/mese per 30 giorni, IVA esclusa. Per confrontare un preventivo o un canone fatturato." action={<Link href="/vehicles" className="btn-secondary">← Mezzi</Link>} />
       <SchedePagina schede={[{ id: "confronto", label: "Miglior prezzo e canone medio" }, { id: "listini", label: "Listini per fornitore" }]} />
       <section data-scheda="confronto" className="card p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Miglior prezzo per classe</h2>
+        <h2 className="mb-2 text-[19px] font-semibold">Miglior prezzo per classe<Guida cosa="Per ogni classe di furgone, il listino più economico tra quelli validi oggi: fornitore, gruppo, modello e prezzo al mese." da="I listini dei noleggiatori scritti nel sito (scheda «Listini per fornitore»): ognuno dice il documento da cui viene." come="Per ogni classe si prende il prezzo al mese più basso. Sono esclusi i listini scaduti e quelli da usare solo nei picchi di Natale." perche="Per confrontare un preventivo o un canone fatturato con il prezzo migliore che abbiamo." fonte={{ href: "/vehicles/listini?sezione=listini", nome: "Listini per fornitore" }} /></h2>
         <p className="mb-3 text-sm text-ink-muted">Solo listini validi oggi, esclusi quelli da usare solo nei picchi (Nolo Experience).</p>
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr><th>Classe</th><th>Fornitore</th><th>Gruppo</th><th>Modello</th><th className="text-right">€/mese</th></tr></thead>
@@ -59,11 +60,11 @@ export default async function ListiniPage({ searchParams }: { searchParams: Prom
         );
       })}
       <section data-scheda="confronto" className="card p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Canone medio della flotta oggi</h2>
-        <p className="mb-3 text-sm text-ink-muted">Mezzi attivi con canone, per società e tipo di contratto: il canone viene dalle fatture o dalla Lista Targhe.</p>
+        <h2 className="mb-2 text-[19px] font-semibold">Canone medio della flotta oggi<Guida cosa="Il canone medio al mese dei nostri mezzi, per noleggiatore e tipo di contratto, e quanti mezzi lo compongono." da="L'anagrafica dei veicoli del sito: il canone viene dalle fatture del noleggiatore o dalla Lista Targhe, con Aggiorna da Lista Targhe." come="Media dei canoni dei mezzi attivi, in officina e a uso ufficio con un canone sopra zero. Sostitutivi e dismessi non contano. Il numero dei mezzi apre l'elenco di quel noleggiatore, con tutti i tipi di contratto, dove compaiono anche i mezzi senza canone e i sostitutivi." perche="Per confrontare quanto paghiamo oggi con i listini." fonte={{ href: "/vehicles", nome: "Mezzi" }} /></h2>
+        <p className="mb-3 text-sm text-ink-muted">Mezzi attivi, in officina e a uso ufficio con un canone, per società e tipo di contratto: il canone viene dalle fatture o dalla Lista Targhe.</p>
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr><th>Società</th><th>Contratto</th><th className="text-right">Mezzi</th><th className="text-right">Canone medio €/mese</th></tr></thead>
-          <tbody>{medie.sort((a, b) => b._count._all - a._count._all).map((m) => <tr key={`${m.leasingCompany}|${m.tipoContratto}`}><td>{m.leasingCompany ?? "—"}</td><td>{m.tipoContratto ?? "—"}</td><td className="text-right font-mono">{m._count._all}</td><td className="text-right font-mono">{eur(Math.round(Number(m._avg.canoneMese ?? 0)))}</td></tr>)}</tbody>
+          <tbody>{medie.sort((a, b) => b._count._all - a._count._all).map((m) => <tr key={`${m.leasingCompany}|${m.tipoContratto}`}><td>{m.leasingCompany ?? "—"}</td><td>{m.tipoContratto ?? "—"}</td><td className="text-right font-mono">{m.leasingCompany ? <Link className="text-brand hover:underline" href={`/vehicles?noleggio=${encodeURIComponent(m.leasingCompany)}#elenco`}>{m._count._all}</Link> : m._count._all}</td><td className="text-right font-mono">{eur(Math.round(Number(m._avg.canoneMese ?? 0)))}</td></tr>)}</tbody>
         </table></div>
       </section>
     </div>

@@ -6,6 +6,9 @@ import { PageHeader, StatusBadge, SourceNote } from "@/components/ui";
 import { fmtDate, fmtEur, fmtKm } from "@/lib/format";
 import { VehicleForm, STATUS_LABELS, FUEL_LABELS } from "../VehicleForm";
 import { updateVehicleAction } from "../actions";
+import Link from "next/link";
+import { Guida } from "@/components/Guida";
+import { ELENCO_FLOTTE } from "@/domain/carburante/riconciliazione";
 
 export const dynamic = "force-dynamic";
 
@@ -35,17 +38,22 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         subtitle={`${vehicle.station.code} · ${FUEL_LABELS[vehicle.alimentazione]}${vehicle.immatricolazione ? ` · immatricolato ${fmtDate(vehicle.immatricolazione)}` : ""}`}
         action={<StatusBadge tone={vehicle.stato === "ATTIVO" ? "ok" : vehicle.stato === "DISMESSO" ? "neutral" : "warn"}>{STATUS_LABELS[vehicle.stato]}</StatusBadge>}
         backHref="/vehicles"
-        backLabel="Flotta"
+        backLabel="Mezzi"
       />
+
+      {isAdmin && <div className="mb-4 flex flex-wrap gap-2">
+        <Link href={`/telematica/giornata?station=${encodeURIComponent(vehicle.station.code)}&targa=${encodeURIComponent(vehicle.targa)}`} className="btn-secondary">Giornata di ieri in telematica</Link>
+        {(ELENCO_FLOTTE as string[]).includes(vehicle.station.code) && <Link href={`/telematica/carburante?targa=${encodeURIComponent(vehicle.targa)}`} className="btn-secondary">Carburante: Q8 e telematica</Link>}
+      </div>}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
         <div className="card p-4">
-          <div className="text-xs font-semibold text-ink-muted uppercase">Km attuali</div>
+          <div className="text-xs font-semibold text-ink-muted uppercase">Km attuali<Guida cosa="I chilometri del veicolo scritti nella sua scheda." da="L'anagrafica dei veicoli del sito: il primo caricamento o la modifica a mano qui sotto. Non si aggiornano da soli dalla telematica." perche="Per sapere quanto ha percorso il mezzo. I km fatti giorno per giorno sono nella giornata della telematica." /></div>
           <div className="text-2xl font-bold">{fmtKm(vehicle.kmAttuali)}</div>
         </div>
         {isAdmin && (
           <div className="card p-4">
-            <div className="text-xs font-semibold text-ink-muted uppercase">Canone noleggio</div>
+            <div className="text-xs font-semibold text-ink-muted uppercase">Canone noleggio<Guida cosa="Il canone mensile del noleggio di questo veicolo, con noleggiatore, numero e tipo di contratto." da="Aggiorna da Lista Targhe (Lista Targhe del noleggiatore e fatture) o la modifica a mano qui sotto." come="All'aggiornamento vince il canone di una fattura recente di un mese pieno. Senza fattura resta il canone già scritto (scelta consigliata, già spuntata) oppure si prende la tariffa della Lista Targhe. I sostitutivi non hanno canone." perche="È il costo fisso del mezzo, che entra nei costi dei furgoni." fonte={{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }} /></div>
             <div className="text-2xl font-bold">
               {vehicle.canoneMese ? fmtEur(Number(vehicle.canoneMese)) : "—"}
               <span className="text-sm font-normal text-ink-muted">/mese</span>
@@ -76,7 +84,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
 
       {/* storico stazioni */}
       <section className="card p-5">
-        <h2 className="font-semibold mb-3">Storico assegnazioni stazione</h2>
+        <h2 className="font-semibold mb-3">Storico assegnazioni stazione<Guida cosa="Le station a cui il veicolo è stato assegnato, con le date di inizio e fine." da="L'anagrafica dei veicoli del sito: si aggiunge una riga quando cambia la station, a mano o con Aggiorna da Lista Targhe." come="Una riga per periodo; quella senza data di fine è la station di oggi." perche="Per sapere a quale station attribuire il mezzo, e i suoi costi, in un certo periodo." /></h2>
         <div className="overflow-x-auto">
           <table className="table-base">
             <thead><tr><th>Stazione</th><th>Dal</th><th>Al</th><th>Nota</th></tr></thead>
@@ -91,7 +99,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
               ))}
             </tbody>
           </table>
-          <SourceNote>tabella VehicleStationHistory, veicolo {vehicle.targa}</SourceNote>
+          <SourceNote>storico delle station del veicolo {vehicle.targa}, dall&apos;anagrafica dei veicoli del sito</SourceNote>
         </div>
       </section>
 

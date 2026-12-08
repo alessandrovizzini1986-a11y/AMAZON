@@ -6,6 +6,8 @@ import { CORSI } from "@/content/corsi";
 import { chiaveLezione, statoLezioni } from "@/domain/corsi/corsi";
 import { corsiBloccati, progresso, progressoDiTutti, tuttiIBlocchi } from "./dati";
 import { BloccoCorso } from "./BloccoCorso";
+import { Guida } from "@/components/Guida";
+import { NOME_RUOLO } from "@/domain/ruoli";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Corsi — FleetDSP" };
@@ -73,7 +75,13 @@ export default async function CorsiPage() {
 
       {tutor && (
         <section className="card overflow-x-auto p-4 md:p-6">
-          <h2 className="text-[19px] font-semibold">Avanzamento di tutti</h2>
+          <h2 className="flex items-center gap-1 text-[19px] font-semibold">Avanzamento di tutti <Guida
+            cosa="Per ogni corso e ogni persona: quali lezioni ha superato, quali ha iniziato e quando ha lavorato l'ultima volta."
+            da="Gli esercizi fatti nelle lezioni: il sito salva tentativi e lezioni superate di ogni persona."
+            come="Casella verde con ✓ = lezione superata; gialla con … = iniziata ma non ancora superata; vuota = mai aperta. Il numero piccolo è quanti tentativi sono serviti. Superate = lezioni verdi sul totale del corso."
+            perche="Per chi fa da tutor: vedere chi è indietro senza chiederlo. Il percorso della stagista è in Training (tutor)."
+            fonte={{ href: "/training/admin", nome: "Training (tutor)" }}
+          /></h2>
           <p className="mb-3 text-sm text-ink-muted">Lo vede solo chi fa da tutor. Il numero piccolo è quanti tentativi sono serviti.{user.superAdmin ? " Nella colonna Accesso puoi tenere chiuso un corso a una persona finché non è il momento." : ""}</p>
           {CORSI.map((c) => (
             <table key={c.id} className="table-base text-sm">
@@ -85,7 +93,7 @@ export default async function CorsiPage() {
                   const ultima = u.righe.filter((x) => x.lezione.startsWith(`${c.id}/`)).map((x) => x.ultimoIl).sort().at(-1);
                   return (
                     <tr key={u.id} className={fatte === 0 && !ultima ? "text-ink-faint" : ""}>
-                      <td className="font-medium">{u.name}</td><td className="text-xs">{u.role}</td>
+                      <td className="font-medium">{u.name}</td><td className="text-xs">{NOME_RUOLO[u.role] ?? u.role}</td>
                       {c.lezioni.map((l) => { const x = r.get(chiaveLezione(c.id, l.slug)); return <td key={l.slug} className={`text-center ${x?.superataIl ? "bg-ok-soft text-ok" : x ? "bg-warn-soft text-warn" : ""}`} title={l.titolo}>{x?.superataIl ? "✓" : x ? "…" : ""}{x && x.tentativi > 1 ? <sup className="ml-0.5">{x.tentativi}</sup> : null}</td>; })}
                       <td className="text-right font-mono">{fatte}/{c.lezioni.length}</td><td className="text-xs">{ultima ? data(ultima) : "mai iniziato"}</td>
                       {user.superAdmin && <td>{u.id === user.id ? "" : <BloccoCorso userId={u.id} corso={c.id} bloccato={blocchi.has(`${u.id}|${c.id}`)} nome={u.name} />}</td>}

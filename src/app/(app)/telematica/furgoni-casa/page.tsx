@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { Guida } from "@/components/Guida";
 import { recidiva } from "@/domain/telematicaCase";
 import { stationCase } from "@/lib/telematica/notti";
 import { NottiClient, type Notte, type Persona } from "./NottiClient";
@@ -33,7 +34,7 @@ export default async function FurgoniCasaPage({ searchParams }: { searchParams: 
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Mezzi · Telematica" title="Furgoni la notte a casa"
         subtitle="I furgoni che la sera si fermano nella via di un lavoratore (case dalle buste o segnate a mano), con lo storico per vedere chi lo fa, quante volte e quando. Officine e centri autorizzati non contano. La vedi solo tu." />
-      <p className="text-sm text-ink-muted">Station controllate: {stations.map((s) => `${s} (${conta(s)} case)`).join(", ")}. Recidivo = almeno 2 notti in 30 giorni o 3 in 90 (le giustificate non contano). L&apos;avviso arriva ogni mattina dopo lo scarico notturno della telematica.</p>
+      <p className="text-sm text-ink-muted">Station controllate: {stations.map((s) => `${s} (${conta(s)} case)`).join(", ")}<Guida cosa="Le station su cui si cercano le notti a casa e quante case di lavoratori il sito conosce per ognuna." da="Le case prese dalle buste paga (via e comune, senza civico) e quelle segnate a mano nei luoghi della telematica." come="Case dalle buste ancora valide (non cessate) più i luoghi «casa» segnati a mano nella station." perche="Se una station ha poche case, il controllo vede poco: le notti a casa di chi non è in elenco non si trovano." />. Recidivo = almeno 2 notti in 30 giorni o 3 in 90 (le giustificate non contano). L&apos;avviso arriva ogni mattina dopo lo scarico notturno della telematica.</p>
       <NottiClient persone={persone} notti={righe} giorno={q.giorno ?? null} primoGiorno={tappe?.giorno ?? null} oggi={oggi} />
     </div>
   );

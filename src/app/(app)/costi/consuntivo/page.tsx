@@ -92,7 +92,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
             <h2 className="text-[19px] font-semibold">SIC {it(mese)}: stima busta vs paga del 27/{it(meseSucc(mese))}<Guida cosa={"Per station la stima della busta dei dipendenti contro la paga vera, voce per voce."} da={"La stima salvata in Fine mese e il report payroll \"Costi del personale PS\" del mese dopo."} come={"In ogni cella: stima · paga · scarto in percentuale. Verde entro ±5 %, giallo entro ±15 %, rosso oltre."} perche={"Per vedere dove la stima dei dipendenti si allontana dalla paga vera."} /></h2>
             {sic && can(user, "costi.run") && <SalvaRiconciliazione mese={mese} popolazione="SIC" righe={sic.flatMap((s) => s.righe.map((r) => ({ station: s.station, voce: r.voce, stima: r.stima, consuntivo: r.consuntivo, delta: r.delta })))} />}
           </div>
-          {!sic ? <p className="text-sm text-ink-muted">{!stimaSic ? <>Nessuna stima SIC salvata per {it(mese)}.</> : `Costi del personale ${it(meseSucc(mese))} non ancora caricati.`}</p> : (
+          {!sic ? <p className="text-sm text-ink-muted">{!stimaSic ? <>Nessuna stima SIC salvata della busta del 27/{it(meseSucc(mese))} (<Link className="underline" href={`/costi/fine-mese?mese=${meseSucc(mese)}`}>Fine mese di {it(meseSucc(mese))}</Link>).</> : `Costi del personale ${it(meseSucc(mese))} non ancora caricati.`}</p> : (
             <div className="overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><th>Station</th><th className="text-right">Teste / dip.</th>{sic[0].righe.map((r) => <th key={r.voce} className="text-right">{r.voce}<br /><span className="font-normal normal-case">stima · paga · Δ %</span></th>)}</tr></thead>
               <tbody>{sic.map((s) => <tr key={s.station}><td className="font-semibold">{s.station}</td><td className="text-right font-mono">{s.teste ?? "—"} / {s.dipendenti}</td>
@@ -120,9 +120,9 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
         <h2 className="mb-3 text-[19px] font-semibold">Consuntivi caricati<Guida cosa={"L'elenco dei mesi per cui sono stati caricati la fattura dell'agenzia e il report delle paghe, con righe e totale."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\", solo la parte Amazon (CDC 5569)"} come={"Somma degli importi per mese."} perche={"Per sapere quali mesi hanno già il costo vero e quali aspettano il file."} /></h2>
         <div className="grid gap-4 md:grid-cols-2">
           <table className="table-base text-sm"><thead><tr><th>ADIT (mese)</th><th className="text-right">Righe</th><th className="text-right">€ CDC 5569</th></tr></thead>
-            <tbody>{adit.map((a) => <tr key={a.mese}><td>{it(a.mese)}</td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(a.costo)}</td></tr>)}</tbody></table>
+            <tbody>{adit.map((a) => <tr key={a.mese}><td><Link className="underline" href={`?mese=${a.mese}`}>{it(a.mese)}</Link></td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(a.costo)}</td></tr>)}</tbody></table>
           <table className="table-base text-sm"><thead><tr><th>Payroll (mese di paga)</th><th className="text-right">Righe</th><th className="text-right">€ CDC 5569</th></tr></thead>
-            <tbody>{pay.map((a) => <tr key={a.mese}><td>{it(a.mese)}</td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(a.importo)}</td></tr>)}</tbody></table>
+            <tbody>{pay.map((a) => <tr key={a.mese}><td><Link className="underline" href={`?mese=${mesePrec(a.mese)}`}>{it(a.mese)}</Link></td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(a.importo)}</td></tr>)}</tbody></table>
         </div>
       </section>
     </div>

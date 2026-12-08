@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { ELENCO_FLOTTE } from "@/domain/carburante/riconciliazione";
 import type { RiepilogoTarga } from "@/domain/telematica";
 import { aggiornaRifornimentiTelematica, scaricaGiornoTelematica } from "../actions";
 
@@ -11,6 +13,8 @@ type Giorno = { giorno: string; scaricato: boolean; definitivo: boolean; errori:
 const giornate = (n: number) => `${n.toLocaleString("it-IT")} ${n === 1 ? "giornata" : "giornate"} con rifornimenti`;
 const num = (x: number | null, dec = 0) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec }));
 type Colonna = { k: keyof RiepilogoTarga; nome: string; dec?: number; testo?: boolean };
+/** lo spazio occupato nel database si mostra solo quando si avvicina al limite: prima non porta a nessuna decisione */
+const SOGLIA_SPAZIO_MB = 400;
 const COLONNE: Colonna[] = [
   { k: "targa", nome: "Targa", testo: true }, { k: "station", nome: "Station", testo: true }, { k: "giorniUsati", nome: "Giorni usati" }, { k: "km", nome: "Km totali" }, { k: "kmMedi", nome: "Km al giorno", dec: 1 },
   { k: "guidaOre", nome: "Ore guida", dec: 1 }, { k: "fermoMotoreAccOre", nome: "Fermo a motore acceso (h)", dec: 1 }, { k: "velMax", nome: "Vel. max" }, { k: "rifornimenti", nome: "Rifornimenti" }, { k: "litri", nome: "Litri", dec: 1 }, { k: "litri100km", nome: "L/100 km", dec: 1 },
@@ -66,11 +70,11 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
         {stato && <p className="text-sm text-slate-700">Sto scaricando il giorno {stato.giorno.slice(8)}/{stato.giorno.slice(5, 7)} ({stato.fatti + 1} di {stato.totale}). Lascia aperta la pagina: ogni giorno richiede circa mezzo minuto.</p>}
         <div className="flex flex-wrap gap-1" aria-label="Giorni scaricati">
           {calendario.map((g) => (
-            <span key={g.giorno} title={g.definitivo ? "Scaricato" : g.scaricato ? (g.errori ? "Scaricato con errori" : "Scaricato a giornata non finita") : "Da scaricare"}
-              className={`inline-flex h-7 w-7 items-center justify-center rounded text-xs ${g.definitivo ? "bg-emerald-100 text-emerald-800" : g.scaricato ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{Number(g.giorno.slice(8))}</span>
+            <Link key={g.giorno} href={`/telematica/giornata?${station !== "TUTTE" && station !== "Senza station" ? `station=${encodeURIComponent(station)}&` : ""}giorno=${g.giorno}`} title={`${g.definitivo ? "Scaricato" : g.scaricato ? (g.errori ? "Scaricato con errori" : "Scaricato a giornata non finita") : "Da scaricare"}: apri la giornata`}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded text-xs hover:ring-2 hover:ring-brand ${g.definitivo ? "bg-emerald-100 text-emerald-800" : g.scaricato ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{Number(g.giorno.slice(8))}</Link>
           ))}
         </div>
-        <p className="text-xs text-slate-500">Verde: giorno scaricato. Giallo: scaricato prima che la giornata finisse, o con errori. Grigio: da scaricare. Ogni notte il sito scarica da solo il giorno prima. Spazio usato nel database da tutta la telematica: {spazioMb.toLocaleString("it-IT")} MB su 500 disponibili; il dettaglio di guide e soste si cancella da solo dopo 120 giorni, i numeri restano.<Guida cosa="I giorni del mese, uno per casella: verdi quelli scaricati, gialli quelli scaricati a giornata non finita o con errori, grigi quelli ancora da scaricare." da="I portali Targa e FlottaWeb: ogni notte il sito scarica da solo il giorno prima, il resto si scarica con i pulsanti qui sopra." perche="Se mancano dei giorni, i numeri del mese qui sotto sono incompleti." /></p>
+        <p className="text-xs text-slate-500">Verde: giorno scaricato. Giallo: scaricato prima che la giornata finisse, o con errori. Grigio: da scaricare. Ogni notte il sito scarica da solo il giorno prima. Ogni casella apre la giornata di quel giorno.{spazioMb > SOGLIA_SPAZIO_MB && <> Attenzione: la telematica occupa {spazioMb.toLocaleString("it-IT")} MB su 500 disponibili nel database; il dettaglio di guide e soste si cancella da solo dopo 120 giorni, i numeri restano.</>}<Guida cosa="I giorni del mese, uno per casella: verdi quelli scaricati, gialli quelli scaricati a giornata non finita o con errori, grigi quelli ancora da scaricare. Ogni casella apre la giornata di quel giorno." da="I portali Targa e FlottaWeb: ogni notte il sito scarica da solo il giorno prima, il resto si scarica con i pulsanti qui sopra." come="Verde = giorno scaricato dopo la fine della giornata, senza errori. Giallo = scaricato prima che la giornata finisse, o con letture non riuscite. Grigio = nessuno scarico per quel giorno." perche="Se mancano dei giorni, i numeri del mese qui sotto sono incompleti." /></p>
         {avvisi.map((a) => <p key={a} className="text-sm text-amber-700">{a}</p>)}
       </div>
 
@@ -79,7 +83,7 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
           <option value="TUTTE">Tutte le station</option>
           {stations.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <span className="text-slate-600">{righe.length} targhe · {tot.usati} usate nel mese · {num(tot.km)} km · {num(tot.litri)} litri<Guida cosa="I totali delle targhe in elenco e, sotto, una riga per targa con i numeri del mese: giorni usati, km, ore di guida, fermo a motore acceso, velocità massima, rifornimenti e consumo." da="La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="Giorni usati = giorni con almeno 1 km. Km al giorno = km totali diviso i giorni usati. Litri = quelli dei rifornimenti visti dalla telematica. L/100 km = litri diviso km, per cento: c'è solo se ci sono sia litri sia km. Velocità massima = la più alta del mese." perche="Per vedere quali furgoni lavorano poco, consumano troppo o restano a lungo fermi a motore acceso." /></span>
+        <span className="text-slate-600">{righe.length} targhe · {tot.usati} usate nel mese · {num(tot.km)} km · {num(tot.litri)} litri<Guida cosa="I totali delle targhe in elenco e, sotto, una riga per targa con i numeri del mese: giorni usati, km, ore di guida, fermo a motore acceso, velocità massima, rifornimenti e consumo." da="La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="Giorni usati = giorni con almeno 1 km. Km al giorno = km totali diviso i giorni usati. Litri = quelli dei rifornimenti visti dalla telematica. L/100 km = litri diviso km, per cento: c'è solo se ci sono sia litri sia km. Velocità massima = la più alta del mese." perche="Per vedere quali furgoni lavorano poco, consumano troppo o restano a lungo fermi a motore acceso. La targa apre la giornata dell'ultimo giorno usato; per DER2 e GLS i rifornimenti aprono il confronto con le carte Q8 del mese." /></span>
       </div>
 
       {riepilogo.length === 0 ? (
@@ -97,7 +101,13 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
             <tbody>
               {righe.map((r) => (
                 <tr key={`${r.fonte}|${r.targa}`} className="border-t border-slate-100">
-                  {COLONNE.map((c) => <td key={c.k} className={`whitespace-nowrap px-3 py-1.5 ${c.testo ? (c.k === "targa" ? "font-medium" : "") : "text-right tabular-nums"}`}>{c.testo ? String(r[c.k] ?? "—") : num(r[c.k] as number | null, c.dec)}</td>)}
+                  {COLONNE.map((c) => {
+                    const testo = c.testo ? String(r[c.k] ?? "—") : num(r[c.k] as number | null, c.dec);
+                    // targa → giornata dell'ultimo giorno usato; rifornimenti → confronto con Q8 del mese per quella targa
+                    const href = c.k === "targa" && r.ultimoGiorno ? `/telematica/giornata?${r.station ? `station=${encodeURIComponent(r.station)}&` : ""}giorno=${r.ultimoGiorno}&targa=${encodeURIComponent(r.targa)}`
+                      : c.k === "rifornimenti" && r.rifornimenti > 0 && (ELENCO_FLOTTE as string[]).includes(r.station ?? "") ? `/telematica/carburante?mese=${mese}&targa=${encodeURIComponent(r.targa)}` : null;
+                    return <td key={c.k} className={`whitespace-nowrap px-3 py-1.5 ${c.testo ? (c.k === "targa" ? "font-medium" : "") : "text-right tabular-nums"}`}>{href ? <Link href={href} className="text-brand hover:underline">{testo}</Link> : testo}</td>;
+                  })}
                 </tr>
               ))}
             </tbody>

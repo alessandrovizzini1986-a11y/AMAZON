@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function VehiclesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ station?: string; stato?: string; error?: string }>;
+  searchParams: Promise<{ station?: string; stato?: string; ordine?: string; noleggio?: string; error?: string }>;
 }) {
   const user = await requireUser();
   const params = await searchParams;
@@ -61,6 +61,16 @@ export default async function VehiclesPage({
     const qs = q.toString();
     return qs ? `/vehicles?${qs}` : "/vehicles";
   };
+  // dal numero all'elenco: stessa station (se scelta) e lo stato del numero; vuoto = non dismessi
+  const vHref = (stato?: string, stationId: string | undefined = params.station, extra = "") => {
+    const q = new URLSearchParams();
+    if (stationId) q.set("station", stationId);
+    if (stato) q.set("stato", stato);
+    if (extra) q.set("ordine", extra);
+    const qs = q.toString();
+    return `/vehicles${qs ? `?${qs}` : ""}#elenco`;
+  };
+  const numero = "mt-1 block text-2xl font-bold tabular-nums hover:text-brand hover:underline";
   const chip = (active: boolean) =>
     `inline-flex h-10 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors ${
       active ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"
@@ -107,25 +117,25 @@ export default async function VehiclesPage({
       )}
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Veicoli in elenco<Guida cosa="Quanti veicoli ci sono nell'elenco qui sotto, con i filtri scelti." da={FLOTTA} come="Conta le righe: senza filtro di stato sono tutti i non dismessi." /></div><div className="mt-1 text-2xl font-bold tabular-nums">{rows.length}</div></div>
-        <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Attivi<Guida cosa="Veicoli in servizio." da={FLOTTA} come="Conta i veicoli nello stato Attivo." perche="Sono quelli disponibili per le rotte." /></div><div className="mt-1 text-2xl font-bold tabular-nums">{conta("ATTIVO")}</div></div>
-        <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">In officina<Guida cosa="Veicoli fermi in officina o carrozzeria." da={FLOTTA} come="Conta i veicoli nello stato In officina." perche="Pagano il canone ma non fanno rotte." /></div><div className={`mt-1 text-2xl font-bold tabular-nums ${conta("IN_OFFICINA") ? "text-amber-700" : ""}`}>{conta("IN_OFFICINA")}</div></div>
-        {isAdmin ? <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Canoni al mese<Guida cosa="La somma dei canoni mensili dei veicoli in elenco." da={FLOTTA} come="Somma del canone di ogni veicolo; chi non ha il canone scritto vale zero." perche="È il costo fisso di noleggio del mese." /></div><div className="mt-1 text-2xl font-bold tabular-nums">{Math.round(rows.reduce((a, r) => a + (r.canoneMese ?? 0), 0)).toLocaleString("it-IT")} €</div></div>
-          : <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sostitutivi<Guida cosa="Veicoli sostitutivi in uso." da={FLOTTA} come="Conta i veicoli nello stato Sostitutivo." /></div><div className="mt-1 text-2xl font-bold tabular-nums">{conta("SOSTITUTIVO")}</div></div>}
+        <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Veicoli in elenco<Guida cosa="Quanti veicoli ci sono nell'elenco qui sotto, con i filtri scelti." da={FLOTTA} come="Conta le righe: senza filtro di stato sono tutti i non dismessi." /></div><Link href={vHref(params.stato)} className={numero}>{rows.length}</Link></div>
+        <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Attivi<Guida cosa="Veicoli in servizio." da={FLOTTA} come="Conta i veicoli nello stato Attivo." perche="Sono quelli disponibili per le rotte." /></div><Link href={vHref("ATTIVO")} className={numero}>{conta("ATTIVO")}</Link></div>
+        <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">In officina<Guida cosa="Veicoli fermi in officina o carrozzeria." da={FLOTTA} come="Conta i veicoli nello stato In officina." perche="Pagano il canone ma non fanno rotte." /></div><Link href={vHref("IN_OFFICINA")} className={`${numero} ${conta("IN_OFFICINA") ? "text-amber-700" : ""}`}>{conta("IN_OFFICINA")}</Link></div>
+        {isAdmin ? <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Canoni al mese<Guida cosa="La somma dei canoni mensili dei veicoli in elenco." da={FLOTTA} come="Somma del canone di ogni veicolo; chi non ha il canone scritto vale zero." perche="È il costo fisso di noleggio del mese. Il numero apre l'elenco ordinato dal canone più alto." /></div><Link href={vHref(params.stato, params.station, "canone")} className={numero}>{Math.round(rows.reduce((a, r) => a + (r.canoneMese ?? 0), 0)).toLocaleString("it-IT")} €</Link></div>
+          : <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sostitutivi<Guida cosa="Veicoli sostitutivi in uso." da={FLOTTA} come="Conta i veicoli nello stato Sostitutivo." /></div><Link href={vHref("SOSTITUTIVO")} className={numero}>{conta("SOSTITUTIVO")}</Link></div>}
       </div>
       {perStation.length > 1 && (
         <section className="card mb-5 p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Per station e stato<Guida cosa="Quanti veicoli ha ogni station, divisi per stato." da={FLOTTA} come="Conta i veicoli dell'elenco per station e stato." perche="Per vedere subito dove mancano mezzi o dove ce ne sono troppi fermi, senza scorrere l'elenco." /></h2>
+          <h2 className="text-[19px] font-semibold">Per station e stato<Guida cosa="Quanti veicoli ha ogni station, divisi per stato." da={FLOTTA} come="Conta i veicoli dell'elenco per station e stato." perche="Per vedere subito dove mancano mezzi o dove ce ne sono troppi fermi, senza scorrere l'elenco. Ogni numero apre l'elenco di quei veicoli." /></h2>
           <div className="mt-2">
             <table className="table-base text-sm">
               <thead><tr><th>Station</th>{stati.map((st) => <th key={st} className="text-right">{STATUS_LABELS[st]}</th>)}<th className="text-right">Totale</th></tr></thead>
-              <tbody>{perStation.map((x) => <tr key={x.code}><td className="font-semibold"><Link className="text-brand underline" href={stationHref(x.id)}>{x.code}</Link></td>{stati.map((st) => <td key={st} className="text-right font-mono">{x.n[st] || ""}</td>)}<td className="text-right font-mono font-semibold">{x.tot}</td></tr>)}</tbody>
+              <tbody>{perStation.map((x) => <tr key={x.code}><td className="font-semibold"><Link className="text-brand underline" href={stationHref(x.id)}>{x.code}</Link></td>{stati.map((st) => <td key={st} className="text-right font-mono">{x.n[st] ? <Link className="text-brand hover:underline" href={vHref(st, x.id)}>{x.n[st]}</Link> : ""}</td>)}<td className="text-right font-mono font-semibold"><Link className="text-brand hover:underline" href={vHref(params.stato, x.id)}>{x.tot}</Link></td></tr>)}</tbody>
             </table>
           </div>
         </section>
       )}
-      <h2 className="mb-2 text-[19px] font-semibold">Elenco delle targhe<Guida cosa="Una riga per veicolo: targa, station, modello, stato, noleggiatore e canone. La targa apre la scheda con lo storico." da={FLOTTA} come="Si vedono le prime righe; il resto si apre con il pulsante in fondo o si trova scrivendo la targa." perche="Per trovare un mezzo e sapere dov'è." /></h2>
-      <VehicleTable vehicles={rows} statusLabels={STATUS_LABELS} isAdmin={isAdmin} filters={filters} />
+      <h2 id="elenco" className="mb-2 text-[19px] font-semibold">Elenco delle targhe<Guida cosa="Una riga per veicolo: targa, station, modello, stato, noleggiatore e canone. La targa apre la scheda con lo storico." da={FLOTTA} come="Si vedono le prime righe; il resto si apre con il pulsante in fondo o si trova scrivendo la targa." perche="Per trovare un mezzo e sapere dov'è." /></h2>
+      <VehicleTable key={`${params.ordine ?? ""}|${params.noleggio ?? ""}`} vehicles={rows} statusLabels={STATUS_LABELS} isAdmin={isAdmin} filters={filters} perCanone={isAdmin && params.ordine === "canone"} noleggio={params.noleggio} />
     </div>
   );
 }

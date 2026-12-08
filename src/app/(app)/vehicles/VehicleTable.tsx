@@ -59,17 +59,23 @@ export function VehicleTable({
   statusLabels,
   isAdmin,
   filters,
+  perCanone,
+  noleggio,
 }: {
   vehicles: VehicleRow[];
   statusLabels: Record<string, string>;
   isAdmin: boolean;
   filters?: React.ReactNode;
+  /** apre l'elenco ordinato dal canone più alto (dal riquadro «Canoni al mese») */
+  perCanone?: boolean;
+  /** noleggiatore già scelto (dal canone medio dei Listini) */
+  noleggio?: string;
 }) {
   const [query, setQuery] = useState("");
   const [modello, setModello] = useState("");
-  const [compagnia, setCompagnia] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("targa");
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [compagnia, setCompagnia] = useState(noleggio ?? "");
+  const [sortKey, setSortKey] = useState<SortKey>(perCanone ? "canoneMese" : "targa");
+  const [sortDir, setSortDir] = useState<SortDir>(perCanone ? "desc" : "asc");
   // tabelle lunghe: prima le prime righe, il resto a richiesta (la ricerca lavora sempre su tutti i veicoli)
   const [tutte, setTutte] = useState(false);
 
@@ -145,7 +151,7 @@ export function VehicleTable({
           message={
             filtriAttivi
               ? "Nessuna targa corrisponde alla ricerca."
-              : "Nessun veicolo trovato con questi filtri. Usa Import per il caricamento iniziale."
+              : "Nessun veicolo trovato con questi filtri. Per il caricamento iniziale usa «Aggiorna da Lista Targhe»."
           }
         />
       ) : (
@@ -196,7 +202,7 @@ export function VehicleTable({
               <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {filtered.length} righe</button></p>
           )}
           <SourceNote>
-            tabella Vehicle — {filtered.length} di {vehicles.length} veicoli al {new Date().toLocaleDateString("it-IT")}
+            anagrafica dei veicoli del sito — {filtered.length} di {vehicles.length} veicoli al {new Date().toLocaleDateString("it-IT")}
             {filtriAttivi ? " · ricerca/filtri attivi" : ""} · clic sulla targa per scheda e storico stazioni
           </SourceNote>
         </div>

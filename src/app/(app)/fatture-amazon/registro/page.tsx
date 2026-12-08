@@ -8,6 +8,7 @@ import { utenteCon } from "../dati";
 import { annullaEsportazione } from "./actions";
 import { Aiuto } from "@/components/Aiuto";
 import { DA_INCOLLARE } from "@/domain/fatture/allinea";
+import { codiciDs } from "@/domain/fatture/fatturato";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Registro fatture Amazon — FleetDSP" };
@@ -25,7 +26,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
   const p = await searchParams;
   const stato = (p.stato && p.stato in STATI ? p.stato : "tutte") as keyof typeof STATI;
   const where: Prisma.AmazonInvoiceWhereInput = {
-    ...(p.ds ? { ds: p.ds } : {}),
+    ...(p.ds ? { ds: { in: codiciDs(p.ds) } } : {}), // una station comprende i codici accorpati (DVN1 → DVN5, DVN6)
     ...(p.q ? { numero: { contains: p.q.trim().toUpperCase() } } : {}),
     ...(p.da || p.a ? { periodoA: { ...(p.da ? { gte: new Date(p.da + "T00:00:00Z") } : {}), ...(p.a ? { lte: new Date(p.a + "T00:00:00Z") } : {}) } } : {}),
     ...(stato === "esportata" ? { esportataIl: { not: null } } : stato === "presente" ? { presenteInFatt2026Il: { not: null } } : stato === "entrambi" ? { esportataIl: { not: null }, presenteInFatt2026Il: { not: null } } : stato === "da-incollare" ? DA_INCOLLARE : {}),
@@ -66,7 +67,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
         <button className="btn-primary h-10">Filtra</button> <Aiuto k="fatture.annulla" />
       </form>
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT")} fatture{n > fatture.length ? ` (prime ${fatture.length})` : ""}<Guida cosa={`L'elenco delle fatture Amazon che rispettano i filtri qui sopra, dalla più recente. Subito le prime ${RIGHE_SUBITO}; con "Mostra tutte" fino a ${MASSIMO} per volta. Il numero nel titolo e i filtri contano sempre tutte le fatture.`} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Importo = importo dovuto scritto in fattura. AVERE = somma delle righe senza IVA. Esportata = scaricata o copiata da Importa. In fatt_2026 = trovata nel tuo file con Allinea."} perche={"Per sapere quali fatture il sito conosce e quali devi ancora incollare nel tuo file."} /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT")} fatture{n > fatture.length ? ` (prime ${fatture.length})` : ""}<Guida cosa={`L'elenco delle fatture Amazon che rispettano i filtri qui sopra, dalla più recente. Subito le prime ${RIGHE_SUBITO}; con "Mostra tutte" fino a ${MASSIMO} per volta. Il numero nel titolo e i filtri contano sempre tutte le fatture.`} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Importo = importo dovuto scritto in fattura. AVERE = somma delle righe senza IVA. Esportata = scaricata o copiata da Importa. In fatt_2026 = trovata nel tuo file con Controllo con il tuo file → Allinea."} perche={"Per sapere quali fatture il sito conosce e quali devi ancora incollare nel tuo file."} /></h2>
         <table className="table-base text-sm">
           <thead><tr><th>Numero</th><th>DS</th><th>Tipo</th><th>Data fattura</th><th>Periodo</th><th className="text-right">Importo</th><th className="text-right">AVERE</th><th>Righe</th><th>Fonte</th><th>Esportata</th><th>In fatt_2026</th>{puoAnnullare && <th></th>}</tr></thead>
           <tbody>

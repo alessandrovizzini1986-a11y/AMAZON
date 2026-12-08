@@ -40,7 +40,7 @@ describe("menu a gruppi", () => {
     expect(gruppoAttivo("/personale-buste/archivio", g)?.id).toBe("archivio");
     expect(gruppoAttivo("/personale-buste", g)?.id).toBe("personale");
     expect(gruppoAttivo("/telematica/giornata", g)?.id).toBe("flotta");
-    expect(gruppoAttivo("/portali", g)?.id).toBe("archivio");
+    expect(gruppoAttivo("/portali", g)?.id).toBe("aiuto");
     expect(gruppoAttivo("/users", g)?.id).toBe("gestione");
     expect(voceAttiva("/fatture-amazon/forecast/storico", voci)?.label).toBe("Forecast");
     expect(gruppoAttivo("/account", g)).toBeNull();
@@ -80,8 +80,8 @@ describe("ricerca delle pagine", () => {
   it("trova anche le schede interne, senza badare ad accenti e maiuscole", () => {
     const p = pagineCercabili("ADMIN");
     expect(cercaPagine("meta mese", p)[0].href).toBe("/costi/meta-mese");
-    expect(cercaPagine("già elaborati", p)[0].href).toBe("/carburante-telepass/storico");
-    expect(cercaPagine("GIA ELABORATI", p)[0].href).toBe("/carburante-telepass/storico");
+    expect(cercaPagine("già lavorati", p)[0].href).toBe("/carburante-telepass/storico");
+    expect(cercaPagine("GIA LAVORATI", p)[0].href).toBe("/carburante-telepass/storico");
     expect(cercaPagine("verifica tracking", p)[0].href).toBe("/presenze/verifica");
     expect(cercaPagine("telepass", p)[0].href).toBe("/carburante-telepass/telepass");
     expect(cercaPagine("", p)).toEqual([]);

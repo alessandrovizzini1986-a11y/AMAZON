@@ -7,6 +7,7 @@
  *  - _ft del mese: a1 = P60+P61 del mese prima, a2 = P62 e a3 = P63 del mese prima, a4 = D53 di due mesi prima;
  *    b e c = teste attive × 129,25 / 37,42; d = 7 %; e = 6,5 %. P71 FATTURATO = totale del foglio _ft.
  */
+import { OPEN_BOOK } from "@/domain/conto/economico";
 import ExcelJS from "exceljs";
 import { stileFO } from "./stileFO";
 
@@ -139,10 +140,10 @@ export function excelFOGls(x: InputFOGls): ExcelJS.Workbook {
   T("A5", "a2"); T("B5", "Mezzi di trasporto"); T("C5", f(`${prev}!P62`), eur); T("D5", "costi sostenuti");
   T("A6", "a3"); T("B6", "Carburante"); T("C6", f(`${prev}!P63`), eur); T("D6", "costi sostenuti");
   T("A7", "a4"); T("B7", "Pedaggi"); T("C7", f(`${prev2}!D53`), eur); T("D7", "costi sostenuti");
-  T("A9", "b"); T("B9", "Costi accessori al personale (**)"); T("C9", f(`${x.teste}*129.25`), eur, true); T("D9", f("1551/12"), eur);
-  T("A11", "c"); T("B11", "Costo delle attrezzature e materiali consumabili (***)"); T("C11", f(`${x.teste}*37.42`), eur, true); T("D11", f("449/12"), eur);
-  T("A13", "d"); T("B13", "Costi generali di struttura organizzativa dell’Impresa Appaltatrice"); T("C13", f("SUM(C4:C11)*7%"), eur); T("D13", 0.07, "0%");
-  T("A15", "e"); T("B15", "Margine lordo spettante all’Impresa Appaltatrice"); T("C15", f("SUM(C4:C13)*6.5%"), eur); T("D15", 0.065, "0.0%");
+  T("A9", "b"); T("B9", "Costi accessori al personale (**)"); T("C9", f(`${x.teste}*${OPEN_BOOK.accessoriPerTesta}`), eur, true); T("D9", f("1551/12"), eur);
+  T("A11", "c"); T("B11", "Costo delle attrezzature e materiali consumabili (***)"); T("C11", f(`${x.teste}*${OPEN_BOOK.attrezzaturePerTesta}`), eur, true); T("D11", f("449/12"), eur);
+  T("A13", "d"); T("B13", "Costi generali di struttura organizzativa dell’Impresa Appaltatrice"); T("C13", f(`SUM(C4:C11)*${OPEN_BOOK.struttura}`), eur); T("D13", OPEN_BOOK.struttura, "0%");
+  T("A15", "e"); T("B15", "Margine lordo spettante all’Impresa Appaltatrice"); T("C15", f(`SUM(C4:C13)*${OPEN_BOOK.margine}`), eur); T("D15", OPEN_BOOK.margine, "0.0%");
   T("B17", "Totale fattura"); T("C17", f("SUM(C4:C15)"), eur); ft.getCell("B17").font = { bold: true }; ft.getCell("C17").font = { bold: true };
   T("A18", "(*) Costo del lavoro calcolato sulla base del personale assunto o somministrato (CCNL Trasporti e Logistica) e dagli Accordi di Secondo Livello (p.e. premio, ticket restaurant, indennità di trasferta, etc.)");
   T("A20", "(**) formazione (es: sicurezza, etc.) prevista per legge e/o dalla contrattazione collettiva, DPI ed indumenti di lavoro, visite mediche, costo payroll (gestione amministrativa personale e predisposizione cedolini paga), assicurazione RCT ed RCO.");

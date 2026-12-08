@@ -60,9 +60,9 @@ export const GRUPPI: Gruppo[] = [
       { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante", sez: "spese" },
       { href: "/carburante-telepass/telepass", label: "Telepass", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
       { href: "/carburante-telepass/q8", label: "Carburante Q8", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "spese" },
-      { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
+      { href: "/carburante-telepass/anagrafiche", label: "Anagrafiche carte e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
       { href: "/carburante-telepass/area-c", label: "Area C", icon: "fuel", perm: "telepass.view", descr: "targhe restituite ancora attive e mezzi senza attivazione", sez: "spese" },
-      { href: "/carburante-telepass/storico", label: "File già elaborati", icon: "import", perm: "telepass.run", descr: "mesi lavorati fuori dal sito", sez: "spese" },
+      { href: "/carburante-telepass/storico", label: "Carica mesi già lavorati", icon: "import", perm: "telepass.run", descr: "mesi lavorati fuori dal sito", sez: "spese" },
     ],
   },
   {
@@ -78,9 +78,6 @@ export const GRUPPI: Gruppo[] = [
       { href: "/personale-buste/archivio", label: "Archivio buste", icon: "import", perm: "users.manage", descr: "tutti i cedolini, voce per voce, e le persone per mese" },
       { href: "/personale-buste/anagrafica", label: "Anagrafica HR completa", short: "Anagrafica HR", icon: "users", perm: "users.manage", descr: "la scheda di ogni persona dal file HR" },
       { href: "/archivio", label: "Archivio file", icon: "import", perm: "home.view", descr: "i file trascinati, chi li ha caricati" },
-      { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", descr: "portale GLS e bollettino in PDF" },
-      { href: "/portali", label: "Portali fornitori", icon: "settings", perm: "users.manage", descr: "indirizzi e accessi di noleggiatori, Telepass, Q8" },
-      { href: "/segnalibri", label: "Segnalibri", icon: "wrench", perm: "home.view", descr: "pulsanti per i preferiti del browser, da usare sui portali" },
     ],
   },
   {
@@ -91,6 +88,10 @@ export const GRUPPI: Gruppo[] = [
       { href: "/vademecum/18-glossario", label: "Glossario", icon: "book", perm: "vademecum.view", descr: "sigle e parole del lavoro" },
       { href: "/home?tour=1", label: "Tour del sito", icon: "refresh", perm: "home.view", descr: "il giro guidato, da rifare quando vuoi" },
       { href: "/training/admin", label: "Training (tutor)", icon: "users", perm: "training.admin", descr: "avanzamento e validazioni" },
+      // strumenti di lavoro (non archivi): una voce sola nel menu, con le schede in cima alle tre pagine
+      { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", sez: "strumenti", descr: "portale GLS e bollettino in PDF" },
+      { href: "/portali", label: "Portali fornitori", icon: "settings", perm: "users.manage", sez: "strumenti", descr: "indirizzi e accessi di noleggiatori, Telepass, Q8" },
+      { href: "/segnalibri", label: "Segnalibri", icon: "wrench", perm: "home.view", sez: "strumenti", descr: "pulsanti per i preferiti del browser, da usare sui portali" },
     ],
   },
   {
@@ -114,6 +115,7 @@ export const SEZIONI: Record<string, { label: string; icon: IconName; descr: str
   amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, carburante e km, forecast" },
   costi: { label: "Costo del personale", icon: "euro", descr: "stima a metà e fine mese e consuntivo, Amazon e GLS" },
   spese: { label: "Carburante, Telepass e Area C", icon: "fuel", descr: "stato del mese, Telepass, Q8, fuel card, Area C" },
+  strumenti: { label: "Strumenti e portali", icon: "wrench", descr: "bollettini GLS, accessi ai portali fornitori, segnalibri" },
 };
 
 /** Come il gruppo si mostra nel menu: le voci di una sezione diventano una sola, con le schede elencate nella descrizione. */

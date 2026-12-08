@@ -2,7 +2,9 @@ import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { tutteLeVoci } from "@/components/navModel";
+import { tutteLeVoci, menuPer, SOLO_SUPER } from "@/components/navModel";
+import { Guida } from "@/components/Guida";
+import { nomeAzione } from "@/domain/azioni";
 import { giornoRoma, piuGiorni } from "@/domain/telematica";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +20,7 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
   const oggi = giornoRoma(new Date()), dal = piuGiorni(oggi, -(giorni - 1));
   const [righe, utenti, primo, azioni] = await Promise.all([
     db.usoPagina.findMany({ where: { giorno: { gte: dal }, ...(q.chi ? { userId: q.chi } : {}) } }),
-    db.user.findMany({ where: { role: { not: "DRIVER" } }, select: { id: true, firstName: true, lastName: true }, orderBy: { lastName: "asc" } }),
+    db.user.findMany({ where: { role: { not: "DRIVER" } }, select: { id: true, firstName: true, lastName: true, email: true, role: true, superAdmin: true, menuNascosti: true }, orderBy: { lastName: "asc" } }),
     db.usoPagina.findFirst({ orderBy: { giorno: "asc" }, select: { giorno: true } }),
     db.auditLog.groupBy({ by: ["action"], where: { createdAt: { gte: new Date(`${dal}T00:00:00Z`) }, ...(q.chi ? { userId: q.chi } : {}) }, _count: { _all: true }, orderBy: { _count: { action: "desc" } }, take: 40 }),
   ]);
@@ -30,7 +32,10 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
     s.visite += r.visite; s.secondi += r.secondi; if (r.visite) { s.giorni.add(r.giorno); s.persone.add(r.userId); if (r.giorno > s.ultima) s.ultima = r.giorno; }
     per.set(r.voce, s);
   }
-  const menu = tutteLeVoci().map((v) => ({ ...v, s: per.get(v.href) }));
+  // con una persona scelta contano solo le voci che lei vede nel menu (ruolo e voci nascoste, come in requireUser)
+  const scelto = q.chi ? utenti.find((u) => u.id === q.chi) : undefined;
+  const visibili = scelto ? new Set(menuPer(scelto.role, scelto.superAdmin ? [] : [...scelto.menuNascosti, ...SOLO_SUPER]).flatMap((g) => g.items.map((v) => v.href))) : null;
+  const menu = tutteLeVoci().filter((v) => !visibili || visibili.has(v.href)).map((v) => ({ ...v, s: per.get(v.href) }));
   const altre = [...per.entries()].filter(([k]) => k.startsWith("altro:")).map(([k, s]) => ({ href: k.slice(6), label: k.slice(6), gruppo: "Fuori menu", s }));
   const tutte = [...menu, ...altre].sort((a, b) => (b.s?.giorni.size ?? 0) - (a.s?.giorni.size ?? 0) || (b.s?.visite ?? 0) - (a.s?.visite ?? 0) || a.gruppo.localeCompare(b.gruppo));
   const maiAperte = menu.filter((v) => !v.s?.visite).length;
@@ -54,6 +59,12 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
         Nel periodo: {menu.length - maiAperte} voci di menu aperte almeno una volta, <b>{maiAperte} mai aperte</b>.
       </p>
 
+      <div className="flex items-center gap-1 text-sm font-semibold">Pagine del menu <Guida
+        cosa={scelto ? "Le voci di menu che questa persona vede (per ruolo e voci nascoste), con quante volte le ha aperte nel periodo. Le voci che non vede non sono in elenco." : "Tutte le voci del menu, anche quelle mai aperte, e le pagine fuori menu che qualcuno ha aperto."}
+        da="Dalle visite che il sito registra da solo a ogni apertura di pagina, raggruppate per voce di menu."
+        come={`Giorni d'uso = giorni diversi con almeno una visita. «Usata» = giorni d'uso almeno pari ai giorni del periodo diviso 7, arrotondato (minimo 1); se la statistica è partita dopo l'inizio del periodo si contano solo i giorni da quando è partita${giorniVeri < giorni ? ` (qui ${giorniVeri} giorni invece di ${giorni})` : ""}. «Poco usata» = aperta ma sotto quella soglia. Minuti = tempo con la pagina in vista, al massimo 30 per volta.`}
+        perche="Serve a decidere cosa tenere, cosa ridurre e cosa togliere dal menu."
+      /></div>
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-slate-500">
@@ -62,7 +73,7 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
           <tbody>
             {tutte.map((v) => { const g = giudizio_(v.s); return (
               <tr key={v.gruppo + v.href} className="border-t border-slate-100">
-                <td className="px-3 py-1.5 font-medium">{v.label}</td>
+                <td className="px-3 py-1.5 font-medium">{v.gruppo === "Fuori menu" ? v.label : <Link href={v.href} className="hover:underline">{v.label}</Link>}</td>
                 <td className="px-2 py-1.5 text-slate-600">{v.gruppo}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{v.s?.giorni.size ?? 0}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{v.s?.visite ?? 0}</td>
@@ -78,10 +89,16 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
       <p className="text-xs text-slate-500">Giorni d&apos;uso = in quanti giorni diversi la pagina è stata aperta. «Usata» = almeno un giorno a settimana nel periodo. I minuti contano solo il tempo con la pagina in vista, al massimo 30 per volta.</p>
 
       <section className="card flex flex-col gap-2 p-4">
-        <h2 className="text-base font-semibold">Operazioni fatte nel periodo</h2>
+        <h2 className="flex items-center gap-1 text-base font-semibold">Operazioni fatte nel periodo <Guida
+          cosa="Quante volte è stata fatta ogni operazione nel periodo (le 40 più frequenti). Ogni riga apre il registro filtrato su quell'operazione."
+          da="Registro attività: ogni caricamento, salvataggio o controllo fatto sul sito ci scrive una riga."
+          come={`Righe del registro dal ${it(dal)} a oggi${scelto ? ", solo di questa persona" : ""}, contate per tipo di operazione.`}
+          perche="Aprire una pagina non vuol dire usarla: questo dice se la si usa davvero."
+          fonte={{ href: "/audit", nome: "Registro attività" }}
+        /></h2>
         <p className="text-sm text-slate-600">Aprire una pagina non vuol dire usarla: qui c&apos;è quante volte è stata fatta davvero un&apos;operazione (un caricamento, un salvataggio, un controllo), dal registro attività.</p>
         {azioni.length === 0 ? <p className="text-sm text-slate-500">Nessuna operazione registrata nel periodo.</p> : (
-          <div className="grid gap-x-8 gap-y-0.5 text-sm sm:grid-cols-2 lg:grid-cols-3">{azioni.map((a) => <div key={a.action} className="flex justify-between gap-3 border-b border-slate-100 py-0.5"><span className="truncate">{a.action}</span><span className="tabular-nums text-slate-600">{a._count._all}</span></div>)}</div>
+          <div className="grid gap-x-8 gap-y-0.5 text-sm sm:grid-cols-2 lg:grid-cols-3">{azioni.map((a) => <Link key={a.action} href={`/audit?${new URLSearchParams({ action: a.action, esatta: "1", dal, ...(scelto ? { user: scelto.email } : {}) })}`} title={a.action} className="flex justify-between gap-3 border-b border-slate-100 py-0.5 hover:bg-slate-50"><span className="truncate">{nomeAzione(a.action)}</span><span className="tabular-nums text-slate-600">{a._count._all}</span></Link>)}</div>
         )}
       </section>
     </div>

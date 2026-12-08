@@ -53,7 +53,7 @@ export function MogClient() {
   return (
     <div className="flex flex-col gap-3">
       <Dropzone riservato titolo="Trascina qui il file MOG di Adecco" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="costi.mog"
-        testo={<><code>ADECCO_PS_AAAA_MM.xlsx</code> (foglio PS) che manda Erika ogni mese: si legge nel browser, al sito vanno solo CF, nome, sito, contratto e ore MOG.</>} />
+        testo={<><code>ADECCO_PS_AAAA_MM.xlsx</code> (foglio PS) che manda ogni mese il referente dell'agenzia: si legge nel browser, al sito vanno solo CF, nome, sito, contratto e ore MOG.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}

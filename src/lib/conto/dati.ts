@@ -24,7 +24,11 @@ const sommaRun = (j: unknown) => {
 /** L'ultima versione per chiave (ordinate per data crescente). */
 const ultimaPer = <T,>(xs: T[], k: (x: T) => string) => { const m = new Map<string, T>(); for (const x of xs) m.set(k(x), x); return m; };
 
-export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto };
+/** `personaleFuori`: costo del personale Amazon del mese finito su una station che non è tra le DS (per esempio
+ * "(non in anagrafica)" nel consuntivo riconciliato, o una voce contabile senza DS): non entra in nessuna riga né nel
+ * totale, la pagina lo segnala con popolazione e fonte. */
+export type PersonaleFuori = { ds: string; pop: "SIC" | "STD"; fonte: string; importo: number };
+export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto; personaleFuori: PersonaleFuori[] };
 
 /** Conto economico dei mesi da `da` ad `a` (AAAA-MM). Carica anche i due mesi prima per l'open book GLS. */
 export async function contoEconomico(da: string, a: string): Promise<ContoMese[]> {
@@ -118,6 +122,15 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
       });
     });
     const amazon = sommaRighe("Amazon", perStation.filter((r) => r.chiave !== "GLS"));
-    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")! };
+    const fuori = new Map<string, PersonaleFuori>();
+    for (const y of costoPers) {
+      if (y.mese !== m || STATION_CONTO.includes(y.ds)) continue;
+      const k = `${y.pop}|${y.fonte}|${y.ds}`;
+      const x = fuori.get(k) ?? { ds: y.ds, pop: y.pop, fonte: y.fonte, importo: 0 };
+      x.importo += y.importo;
+      fuori.set(k, x);
+    }
+    const personaleFuori = [...fuori.values()].map((x) => ({ ...x, importo: Math.round(x.importo * 100) / 100 }));
+    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")!, personaleFuori };
   });
 }

@@ -2,6 +2,8 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { Decidi } from "./Decidi";
+import Link from "next/link";
+import { Guida } from "@/components/Guida";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Richieste di modifica — FleetDSP" };
@@ -21,19 +23,17 @@ export default async function RichiestePage() {
   const tutte = await db.richiestaSviluppo.findMany({ orderBy: { creatoIl: "desc" }, take: 200, include: { allegati: { select: { id: true, nome: true } } } });
   // prima quelle che aspettano una decisione
   const righe = [...tutte.filter((r) => r.stato === "DA_APPROVARE"), ...tutte.filter((r) => r.stato !== "DA_APPROVARE")];
-  return (
-    <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Impostazioni" title="Richieste di modifica"
-        subtitle="Quelle chieste nella chat dell'assistente (✦ Chiedi). Quelle degli altri utenti aspettano la tua approvazione; le approvate le legge Claude Code alla sessione di sviluppo. Qui vedi lo stato, la risposta e il link alla modifica." />
-      {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessuna richiesta. Nella chat scrivi cosa vorresti cambiare nel sito: l&apos;assistente riassume e, se confermi, la salva qui.</p> : (
-        <div className="flex flex-col gap-3">
-          {righe.map((r) => (
+  // aperte = ancora da decidere o da fare; chiuse (fatte, scartate) restano in un elenco a richiesta
+  const CHIUSE = ["FATTA", "SCARTATA"];
+  const aperte = righe.filter((r) => !CHIUSE.includes(r.stato)), chiuse = righe.filter((r) => CHIUSE.includes(r.stato));
+  const daDecidere = righe.filter((r) => r.stato === "DA_APPROVARE").length;
+  const scheda = (r: (typeof righe)[number]) => (
             <section key={r.id} className="card flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm text-ink-muted">#{r.numero}</span>
                 <h2 className="text-base font-semibold">{r.titolo}</h2>
                 <span className={STATO[r.stato]?.classe ?? "badge-neutral"}>{STATO[r.stato]?.testo ?? r.stato}</span>
-                <span className="ml-auto text-xs text-ink-muted">{r.creatoDa} · {quando(r.creatoIl)}{r.pagina ? ` · da ${r.pagina}` : ""}</span>
+                <span className="ml-auto text-xs text-ink-muted">{r.creatoDa} · {quando(r.creatoIl)}{r.pagina ? <> · da {r.pagina.startsWith("/") ? <Link href={r.pagina} className="underline">{r.pagina}</Link> : r.pagina}</> : null}</span>
               </div>
               <p className="whitespace-pre-wrap text-sm">{r.descrizione}</p>
               {r.allegati.length > 0 && (
@@ -47,7 +47,29 @@ export default async function RichiestePage() {
                 </div>
               )}
             </section>
-          ))}
+  );
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader eyebrow="Impostazioni" title="Richieste di modifica"
+        subtitle="Quelle chieste nella chat dell'assistente (✦ Chiedi). Quelle degli altri utenti aspettano la tua approvazione; le approvate le legge Claude Code alla sessione di sviluppo. Qui vedi lo stato, la risposta e il link alla modifica." />
+      {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessuna richiesta. Nella chat scrivi cosa vorresti cambiare nel sito: l&apos;assistente riassume e, se confermi, la salva qui.</p> : (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">
+            <b>{daDecidere}</b> da approvare · <b>{aperte.length - daDecidere}</b> nuove o in lavoro · {chiuse.length} chiuse (fatte o scartate)
+            <Guida
+              cosa="Le richieste di modifica del sito: prima quelle che aspettano una tua decisione, poi quelle nuove o in lavoro. Fatte e scartate sono chiuse in fondo."
+              da="La chat dell'assistente (✦ Chiedi): quando confermi, la richiesta si salva qui con la pagina da cui è partita."
+              come="Ultime 200 richieste, dalla più recente. Da approvare = chieste da altri utenti; nuove e in lavoro = da fare nella sessione di sviluppo."
+              perche="Per sapere cosa aspetta te e cosa è già stato fatto, con il link alla modifica."
+            />
+          </p>
+          {aperte.length === 0 ? <p className="card p-4 text-sm text-ink-muted">Nessuna richiesta aperta.</p> : aperte.map(scheda)}
+          {chiuse.length > 0 && (
+            <details className="flex flex-col gap-3">
+              <summary className="cursor-pointer text-sm font-semibold text-brand">Fatte e scartate ({chiuse.length})</summary>
+              <div className="mt-3 flex flex-col gap-3">{chiuse.map(scheda)}</div>
+            </details>
+          )}
         </div>
       )}
     </div>

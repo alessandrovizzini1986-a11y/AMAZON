@@ -157,7 +157,7 @@ export function AggiornaParametri({ validaDal, valori, fonte }: { validaDal: str
   return (
     <span className="inline-flex items-center gap-2">
       <button type="button" className="btn-primary" disabled={busy || !Object.keys(valori).length} onClick={async () => {
-        if (!confirm(`Salvare ${Object.keys(valori).length} coefficienti con validità dal ${it(validaDal)}? Fallo solo se Alessandro ha confermato.`)) return;
+        if (!confirm(`Salvare ${Object.keys(valori).length} coefficienti con validità dal ${it(validaDal)}? Fallo solo se il responsabile dei costi del personale ha confermato.`)) return;
         setBusy(true); try { await aggiornaParametri({ validaDal, valori, fonte }); setOk(`Salvati, validi dal ${it(validaDal)}.`); router.refresh(); } finally { setBusy(false); }
       }}>Aggiorna parametri</button> <Aiuto k="costi.aggiorna" />
       {ok && <span className="text-sm text-ok">{ok}</span>}
