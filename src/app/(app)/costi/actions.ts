@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { differenzeCDL, riepilogoCDL, type RigaCDL } from "@/domain/costi/anagrafica";
+import { contrattiMog } from "./dati";
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const mese = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -226,6 +227,13 @@ export async function aggiungiVariazioneMog(input: { cf: string; nome: string; p
   await db.mogVariazione.upsert({ where: { cf_validaDal: { cf: x.cf, validaDal: d(x.validaDal) } }, create: { ...x, validaDal: d(x.validaDal) }, update: { pctNuova: x.pctNuova, fonte: x.fonte } });
   await audit({ userId: user.id, action: "costi.mog.variazione", entity: "MogVariazione", meta: { nome: x.nome, pctNuova: x.pctNuova, validaDal: x.validaDal } });
   revalidatePath("/costi", "layout"); revalidatePath("/presenze", "layout");
+}
+
+/** Contratti del file MOG in uso: servono solo quando si trascinano gli aumenti (per abbinarli ai lavoratori), quindi si leggono allora. */
+export async function contrattiMogInUso() {
+  const user = await requireUser();
+  assertCan(user, "costi.parametri");
+  return (await contrattiMog()).contratti;
 }
 
 /** Salva gli aumenti MOG letti da PDF/Excel (uno per lavoratore e data: se c'è già, si aggiorna). */

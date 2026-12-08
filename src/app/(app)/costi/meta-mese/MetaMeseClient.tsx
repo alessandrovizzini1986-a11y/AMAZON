@@ -47,8 +47,12 @@ export function MetaMeseClient(p: Props) {
   }, [base]);
 
   // i tracking caricati da un altro PC arrivano dal sito; dopo un caricamento (forza) si mandano subito
+  // dal sito scarica solo i tracking: CSV Amazon e Zucchetti qui non servono, e su un telefono con l'archivio vuoto
+  // scaricarli tutti blocca la pagina. Senza filtro sul mese: a metà mese un tracking con meno di 15 giorni non ha ancora
+  // il mese tra i suoi mesi, ma deve arrivare lo stesso, altrimenti si perde l'avviso "contiene solo N giorni"
+  const soloTracking = { kind: "TRACKING" };
   const aggiorna = async (forza = false) => {
-    await sincronizzaCondivisi({ forza });
+    await sincronizzaCondivisi({ forza, solo: soloTracking });
     const f = await elencoFile().catch(() => []);
     setArchivio(f.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, nome: x.nome })));
   };
@@ -85,7 +89,7 @@ export function MetaMeseClient(p: Props) {
     try {
       const [anno, mm] = p.mese.split("-").map(Number);
       const finoA = `${p.mese}-${String(giorno).padStart(2, "0")}`;
-      const dati = await caricaDatiMese(p.mese, setStato);
+      const dati = await caricaDatiMese(p.mese, setStato, soloTracking);
       const sic: Record<string, OreMeta> = {}, std: Record<string, OreMeta> = {};
       let sesto = 0;
       for (const t of dati.tracking) {

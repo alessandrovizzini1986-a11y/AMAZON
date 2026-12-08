@@ -16,6 +16,9 @@ const n0 = (x: number) => Math.round(x).toLocaleString("it-IT");
 const PACCHI_ROTTA = 20;
 type Filtro = "TUTTI" | "AVVISI" | "USATI" | "FERMI";
 
+/** mesi dei CSV Amazon già chiesti al sito in questa sessione, con l'ora: cambiando giorno non si richiede ogni volta */
+const sincronizzati = new Map<string, number>();
+
 /** targa scritta in modo uniforme per il confronto (maiuscole, senza spazi) */
 const uniforme = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -40,7 +43,13 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
     setAmazon(null);
     (async () => {
       try {
-        await sincronizzaCondivisi();
+        // dal sito servono solo i CSV Amazon del mese di questo giorno: tracking e Zucchetti qui non si usano
+        // (scaricarli tutti blocca la pagina, soprattutto sul telefono con l'archivio vuoto). Al massimo una volta al minuto per mese.
+        const mese = dati.giorno.slice(0, 7);
+        if (Date.now() - (sincronizzati.get(mese) ?? 0) > 60_000) {
+          await sincronizzaCondivisi({ solo: { kind: "FLEX", mesi: [mese] } });
+          sincronizzati.set(mese, Date.now());
+        }
         const per = new Map<string, FlexRow>();
         for (const f of (await tuttiIFile()).filter((x) => x.kind === "FLEX").sort((a, b) => a.caricatoIl.localeCompare(b.caricatoIl))) for (const r of f.flexRows ?? []) if (r.station === dati.station && r.data === dati.giorno) per.set(r.driverId, r);
         if (vivo) setAmazon([...per.values()].sort((a, b) => b.pacchi - a.pacchi));

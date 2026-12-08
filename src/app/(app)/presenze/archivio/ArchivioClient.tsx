@@ -31,8 +31,13 @@ function metasDi(f: FileLocale): FileMeta[] {
 }
 
 // ora italiana fissa: server (UTC) e browser devono scrivere la stessa ora, altrimenti React segnala un errore di idratazione
-const giorno = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Rome" });
-const dt = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+// i formati si preparano una volta sola: crearne uno a ogni data (toLocaleString) è lento sul telefono quando i file sono tanti
+const FMT_GIORNO = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", timeZone: "Europe/Rome" });
+const FMT_DT = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+const giorno = (iso: string) => FMT_GIORNO.format(new Date(iso));
+const dt = (iso: string) => FMT_DT.format(new Date(iso));
+/** File mostrati subito nell'elenco: gli altri si aprono con un pulsante. */
+const FILE_SUBITO = 60;
 
 export function ArchivioClient({ mese, registrati, canRun }: { mese: string; registrati: Registrato[]; canRun: boolean }) {
   const router = useRouter();
@@ -42,6 +47,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
   const [drag, setDrag] = useState(false);
   const [sync, setSync] = useState<EsitoSync | null>(null);
   const [sincro, setSincro] = useState("");
+  const [tutti, setTutti] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   // prima prende dal sito i file caricati dagli altri PC (e manda quelli che ha solo questo), poi mostra l'archivio
@@ -208,7 +214,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
             <table className="table-base text-sm">
               <thead><tr><th>File</th><th>Tipo</th><th>Station</th><th>Mesi</th><th>Righe</th><th>Caricato</th><th>Sul sito</th><th></th></tr></thead>
               <tbody>
-                {locali.map((f) => (
+                {(tutti ? locali : locali.slice(0, FILE_SUBITO)).map((f) => (
                   <tr key={f.hash}>
                     <td className="max-w-[320px] truncate" title={f.nome}>{f.nome}</td>
                     <td>{KIND_LABEL[f.kind]}{f.tipo ? ` ${f.tipo}` : ""}</td>
@@ -223,6 +229,10 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
               </tbody>
             </table>
           </div>
+        )}
+        {!tutti && locali.length > FILE_SUBITO && (
+          <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {FILE_SUBITO} di {locali.length} file, in ordine di nome.
+            <button type="button" className="btn-secondary" onClick={() => setTutti(true)}>Mostra tutti i {locali.length} file</button></p>
         )}
       </section>
     </div>

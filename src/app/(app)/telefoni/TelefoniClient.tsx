@@ -193,6 +193,7 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
         <section className="card overflow-x-auto p-4 md:p-5">
           <h2 className="mb-2 text-[19px] font-semibold">{serveTutto ? "" : `${quanteSim.toLocaleString("it-IT")} `}SIM<Guida cosa="L'elenco delle SIM con i filtri scelti: il numero nel titolo dice quante sono. In giallo le SIM che paghiamo a Wind ma che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per numero di telefono. All'inizio si vedono solo le SIM attive: per le dismesse cambia il filtro Situazione. La pagina mostra le prime righe: le altre si aprono con il pulsante in fondo; filtri, ricerca ed Excel lavorano sempre su tutte." perche="Per trovare una SIM e sapere dov'è, a chi è assegnata e se la paghiamo." /></h2>
           {serveTutto ? attesa : <>
+          {erroreElenco && attesa}
           <table className="table-base text-sm">
             <thead><tr><th>Numero</th><th>Situazione</th><th>Wind</th><th>Station</th><th>TAG</th><th>Assegnatario</th><th>Stato</th><th>ICCID</th><th>Piano / attivazione</th><th>PIN / PUK</th><th>Note</th></tr></thead>
             <tbody>{simF.slice(0, n).map((x) => (
@@ -216,6 +217,7 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
         <section className="card overflow-x-auto p-4 md:p-5">
           <h2 className="mb-2 text-[19px] font-semibold">{serveTutto ? "T" : `${quantiTel.toLocaleString("it-IT")} t`}elefoni<Guida cosa="L'elenco dei telefoni con i filtri scelti: il numero nel titolo dice quanti sono. In giallo i telefoni a noleggio Wind che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per IMEI. All'inizio si vedono solo i telefoni attivi: per i dismessi cambia il filtro Situazione. La pagina mostra le prime righe: le altre si aprono con il pulsante in fondo; filtri, ricerca ed Excel lavorano sempre su tutte." perche="Per trovare un telefono e sapere dov'è, a chi è assegnato e se lo paghiamo." /></h2>
           {serveTutto ? attesa : <>
+          {erroreElenco && attesa}
           <table className="table-base text-sm">
             <thead><tr><th>IMEI</th><th>Situazione</th><th>Wind</th><th>Station</th><th>TAG</th><th>Modello</th><th>Assegnatario</th><th>Stato</th><th>SIM</th><th>Note</th></tr></thead>
             <tbody>{telF.slice(0, n).map((x) => (

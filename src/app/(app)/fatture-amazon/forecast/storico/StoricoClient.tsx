@@ -62,6 +62,9 @@ export function StoricoClient(p0: Props) {
   const S = p.settimanaCorrente;
   const [periodo, setPeriodo] = useState<Periodo>("12");
   const [sposta, setSposta] = useState(0); // settimane di spostamento all'indietro (solo 12 e 26 settimane)
+  // se la pagina manda dati nuovi lo storico intero letto prima non vale più: si torna al periodo che i dati in pagina coprono,
+  // invece di mostrare un periodo lungo con le sole settimane recenti
+  if (!p0.completo && !tutto && (periodo !== "12" || sposta !== 0)) { setPeriodo("12"); setSposta(0); }
   const primaSett = p0.primaSettimana;
   const cambiaPeriodo = async (v: Periodo) => { if (v !== "12" && !(await serveTutto())) return; setPeriodo(v); setSposta(0); };
   const indietro = async () => { if (!(await serveTutto())) return; setSposta((x) => x + (periodo === "26" ? 13 : 4)); };
