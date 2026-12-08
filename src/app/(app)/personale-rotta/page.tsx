@@ -11,10 +11,12 @@ export const metadata = { title: "Costo per rotta — FleetDSP" };
 /** Costo di ogni driver SIC per rotta fatta: costo pieno del mese (payroll) ÷ rotte (calendario del LUL). Solo il super admin. */
 export default async function PersonaleRottaPage() {
   await requireSuperAdmin();
-  // l'organico (ultima versione) si legge insieme alle altre tabelle, non dopo
+  // mansione e part-time: per ogni persona l'ultima versione dell'organico in cui compare, così chi è uscito
+  // non diventa un driver a tempo pieno nei mesi passati
   const organico = async () => {
-    const ultima = await db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } });
-    return ultima ? db.organicoPersona.findMany({ where: { versione: ultima.versione }, select: { matricola: true, mansione: true, pctPt: true } }) : [];
+    const tutte = await db.organicoPersona.findMany({ orderBy: { versione: "desc" }, select: { matricola: true, mansione: true, pctPt: true } });
+    const viste = new Set<string>();
+    return tutte.filter((o) => (viste.has(o.matricola) ? false : (viste.add(o.matricola), true)));
   };
   const [pay, buste, lavoro, assenze, anagrafica] = await Promise.all([
     db.payrollRiga.groupBy({ by: ["mesePaga", "matr", "dipe", "station", "componente"], _sum: { importo: true } }),

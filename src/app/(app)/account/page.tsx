@@ -3,15 +3,11 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { PasswordForm } from "./PasswordForm";
 
+import { NOME_RUOLO } from "@/domain/ruoli";
+
 export const dynamic = "force-dynamic";
 
-const ROLE_LABEL: Record<string, string> = {
-  ADMIN: "Fleet Manager",
-  RESP_MEZZI: "Responsabile Mezzi",
-  DRIVER: "Driver",
-  CONTROLLO: "Controllo presenze",
-  STAGISTA: "Stagista",
-};
+const ROLE_LABEL = NOME_RUOLO;
 
 export default async function AccountPage() {
   const user = await requireUser();

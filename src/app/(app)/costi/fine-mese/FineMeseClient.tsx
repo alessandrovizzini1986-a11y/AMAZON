@@ -14,7 +14,7 @@ import { leggiLavoratori, trackingIncompleto, ultimoGiornoCompilato } from "@/do
 import { STATIONS_COSTI, festiviMese, type Festivo } from "@/domain/costi/festivi";
 import { oreStation, stimaStd, totaleStime, type OreStation, type StimaStdStation } from "@/domain/costi/std";
 import { accordoDomenica, giorniOltre10, letturaFile, rapportiAdit, rapportoMesePrec, sforamentiTetto, type Rapporto } from "@/domain/costi/controlli";
-import { parametriAlla } from "@/domain/costi/parametri";
+import { parametriAlla, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri";
 import type { AggregatoAdit, TariffeStd } from "@/domain/costi/adit";
 import type { ValorePerData } from "@/domain/costi/tariffe";
 import { abbinaMesePrima, bustaDelMese, bustaStationMese, lavoratoriSic, MARCA_SIC_MESE, sicLordo, type BustaLavoratore, type BustaStation, type LavoratoreSic, type ParametriSic, type SicLordo } from "@/domain/costi/sic";
@@ -160,7 +160,7 @@ export function FineMeseClient(p: Props) {
       const trkSic = dati.tracking.filter((x) => x.tipo === "SIC").sort((a, b) => a.station.localeCompare(b.station));
       if (trkSic.length && dc.righeCdl.length) {
         const idx = new Map(dc.righeCdl.map((r) => [r.cf, r]));
-        const parS: ParametriSic = { MOLT_ONERI: par.SIC_MOLT_ONERI ?? 1.434, STR_FT: par.SIC_STR_FT ?? 17.9, STR_PT: par.SIC_STR_PT ?? 16.1, SUPP: par.SIC_SUPP ?? 14.1, DOMFEST: par.SIC_DOMFEST ?? 4.6, MALATTIA_H: par.SIC_MALATTIA_H ?? -9.5, CARENZA_PCT: par.SIC_CARENZA_PCT ?? 0.025 };
+        const parS: ParametriSic = { MOLT_ONERI: par.SIC_MOLT_ONERI ?? SIC_MOLT_ONERI_RISERVA, STR_FT: par.SIC_STR_FT ?? 17.9, STR_PT: par.SIC_STR_PT ?? 16.1, SUPP: par.SIC_SUPP ?? 14.1, DOMFEST: par.SIC_DOMFEST ?? 4.6, MALATTIA_H: par.SIC_MALATTIA_H ?? -9.5, CARENZA_PCT: par.SIC_CARENZA_PCT ?? 0.025 };
         const lav: LavoratoreSic[] = [];
         for (const t of trkSic) {
           setStato(`Calcolo ${t.station} SIC…`);

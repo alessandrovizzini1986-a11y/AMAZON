@@ -14,7 +14,7 @@ export async function novita(giorni = 3): Promise<Novita[]> {
   const da = new Date(Date.now() - giorni * 864e5), daGiorno = giornoIt(da);
   const [casi, notti, forecast, fatture, q8, telepass, consuntivo, std, presenze] = await Promise.all([
     prova(() => db.controlloCaso.findMany(), []),
-    prova(() => db.notteFuoriBase.findMany({ where: { giorno: { gte: daGiorno } }, select: { giorno: true, targa: true, persona: true } }), []),
+    prova(() => db.notteFuoriBase.findMany({ where: { giorno: { gte: daGiorno } }, select: { giorno: true, targa: true, persona: true, stato: true } }), []),
     prova(() => db.forecastFile.findMany({ where: { caricatoIl: { gte: da } }, select: { caricatoIl: true } }), []),
     prova(() => db.amazonInvoice.findMany({ where: { createdAt: { gte: da } }, select: { createdAt: true } }), []),
     prova(() => db.q8Run.findMany({ where: { eseguitoIl: { gte: da } }, select: { eseguitoIl: true, anno: true, mese: true } }), []),
@@ -26,9 +26,14 @@ export async function novita(giorni = 3): Promise<Novita[]> {
   const n: Novita[] = [];
   const conta = <T,>(xs: T[], giorno: (x: T) => string) => { const m = new Map<string, number>(); for (const x of xs) m.set(giorno(x), (m.get(giorno(x)) ?? 0) + 1); return [...m]; };
   const nuovi = casiComparsi(casi, da);
+  // ogni caso nuovo porta alla vista del controllo che lo ha trovato, come nei semafori; senza anno la pagina apre
+  // l'anno dell'ultima busta in archivio (a gennaio i casi nuovi sono ancora delle buste dell'anno prima)
+  const b = "/personale-buste/controlli?station=tutte&vista=";
+  const hrefCaso: Record<ControlloCaso, string> = { FORFAIT: `${b}forfait`, ASSENZE: `${b}assenze`, NETTO: `${b}anomalie`, CESSATI: `${b}anomalie`, TRASFERTE: `${b}anomalie`, CARENZA: `${b}carenza`, COMPLIANCE: "/compliance?vista=SCADENZE" };
   for (const c of Object.keys(CONTROLLI_CASO) as ControlloCaso[]) for (const [g, q] of conta(nuovi.filter((x) => x.controllo === c), (x) => giornoIt(new Date(x.vistoIl!))))
-    n.push({ giorno: g, tipo: "controllo", testo: `${CONTROLLI_CASO[c]}: ${q} ${q === 1 ? "caso nuovo" : "casi nuovi"}`, href: "/controlli" });
-  for (const x of notti) n.push({ giorno: x.giorno, tipo: "controllo", testo: `Furgone ${x.targa} la notte a casa di ${x.persona}`, href: `/telematica/furgoni-casa?giorno=${x.giorno}` });
+    n.push({ giorno: g, tipo: "controllo", testo: `${CONTROLLI_CASO[c]}: ${q} ${q === 1 ? "caso nuovo" : "casi nuovi"}`, href: hrefCaso[c] });
+  // in rosso solo le notti ancora da verificare: quelle giustificate o confermate sono già chiuse
+  for (const x of notti) n.push({ giorno: x.giorno, tipo: x.stato === "DA_VERIFICARE" ? "controllo" : "file", testo: `Furgone ${x.targa} la notte a casa di ${x.persona}${x.stato === "GIUSTIFICATO" ? " (giustificata)" : x.stato === "CONFERMATO" ? " (confermata)" : ""}`, href: `/telematica/furgoni-casa?giorno=${x.giorno}` });
   for (const [g, q] of conta(forecast, (x) => giornoIt(x.caricatoIl))) n.push({ giorno: g, tipo: "file", testo: `Forecast caricato${q > 1 ? ` (${q} file)` : ""}`, href: "/fatture-amazon/forecast" });
   for (const [g, q] of conta(fatture, (x) => giornoIt(x.createdAt))) n.push({ giorno: g, tipo: "file", testo: `${q} ${q === 1 ? "fattura Amazon importata" : "fatture Amazon importate"}`, href: "/fatture-amazon/registro" });
   const mese = (a: number, m: number) => `${String(m).padStart(2, "0")}/${a}`;

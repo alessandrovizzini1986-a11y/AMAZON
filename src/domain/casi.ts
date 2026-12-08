@@ -15,6 +15,7 @@ export const chiaveCaso = {
   forfait: (x: { codice: string; mese: string }) => `${x.codice}|${x.mese}`,
   assenza: (x: { codice: string; famiglia: string }, anno: number) => `${x.codice}|${x.famiglia}|${anno}`,
   busta: (x: { mese: string; gruppo: string; station: string; codice: string }) => `${x.mese}|${x.gruppo}|${x.station}|${x.codice}`,
+  carenza: (x: { codice: string }, anno: number) => `${x.codice}|${anno}`,
 };
 
 /** Casi mai visti prima (non ancora salvati). */

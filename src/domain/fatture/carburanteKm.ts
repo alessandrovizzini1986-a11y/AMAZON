@@ -7,7 +7,7 @@
  * Importi IVA esclusa.
  */
 import { amazonWeek } from "./parser";
-import { dsAmazon, DS_FATTURATO } from "./fatturato";
+import { contaRotte, dsAmazon, DS_FATTURATO } from "./fatturato";
 import { isRotta } from "./classifica";
 
 export type RigaFattura = { ds: string; data: string; classe: string; descrizione: string; quantita: number; avere: number };
@@ -162,12 +162,13 @@ export function carburanteKm(mese: string, righe: RigaFattura[], q8: Riforniment
     const f = vuotoFatt();
     let kmPagati = 0, rimborso = 0;
     for (const r of fr) {
-      const g = gruppoFatturato(r.classe);
+      // le "Modifiche - Carburante" sono rimborso di carburante anche se la classe salvata è EXTRA_ALTRO: stessa regola del riquadro Rimborso
+      const g = eRimborsoCarburante(r.descrizione) ? "carburante" : gruppoFatturato(r.classe);
       f[g] += r.avere; f.totale += r.avere;
-      if (g === "rotte") f.nRotte += r.quantita;
       if (eKmPagati(r.descrizione)) kmPagati += r.quantita;
       if (eRimborsoCarburante(r.descrizione)) rimborso += r.avere;
     }
+    f.nRotte = contaRotte(fr.map((r) => ({ ...r, ds: dsAmazon(r.ds) }))); // stessa regola di Fatturato: same day = A + max(B, C)
     const q = q8.filter((x) => dsAmazon(x.ds) === ds && entro(ds, x.giorno));
     const q8Euro = q.reduce((s, x) => s + x.euro, 0), q8Litri = q.reduce((s, x) => s + x.litri, 0);
     const tg = tel.filter((x) => dsAmazon(x.ds) === ds && entro(ds, x.giorno));

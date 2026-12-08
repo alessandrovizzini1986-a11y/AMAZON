@@ -2,7 +2,7 @@ import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { utenteCosti, versioniCDL } from "./dati";
+import { meseSucc, mesiPayroll, stimaSicPagataNel, utenteCosti, versioniCDL } from "./dati";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costi del personale — FleetDSP" };
@@ -15,31 +15,36 @@ export default async function CostiPage() {
   const [stime, adit, payroll, versioni] = await Promise.all([
     db.stimaCosti.groupBy({ by: ["mese", "popolazione", "creataIl"], where: { voce: "TOTALE" }, _sum: { importo: true }, orderBy: { creataIl: "asc" } }).catch(() => []),
     db.aditRiga.groupBy({ by: ["meseFattura"], _sum: { costo: true } }).catch(() => []),
-    db.payrollRiga.groupBy({ by: ["mesePaga"], _sum: { importo: true } }).catch(() => []),
+    mesiPayroll(),
     versioniCDL(),
   ]);
   const mesi = new Set<string>();
   const st = new Map<string, number>();
   for (const s of stime) { mesi.add(s.mese); st.set(`${s.mese}|${s.popolazione}`, Number(s._sum.importo ?? 0)); }
   const ad = new Map(adit.map((a) => { mesi.add(a.meseFattura); return [a.meseFattura, Number(a._sum.costo ?? 0)]; }));
-  // payroll del mese M+1 (paga del 27) ↔ stima SIC di M
+  // Stesso abbinamento del Consuntivo: per il mese M, paga del 27 di M+1 (senza riclassifiche e GLS, mesiPayroll)
+  // contro la stima della busta pagata quel giorno (stimaSicPagataNel(M+1)).
   const prec = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, "0")}`; };
-  const pa = new Map(payroll.map((p) => { mesi.add(prec(p.mesePaga)); return [prec(p.mesePaga), Number(p._sum.importo ?? 0)]; }));
+  const pa = new Map(payroll.map((p) => { mesi.add(prec(p.mese)); return [prec(p.mese), p.importo]; }));
   const elenco = [...mesi].sort().reverse();
+  const stSic = new Map(await Promise.all(elenco.map(async (m) => {
+    const s = await stimaSicPagataNel(meseSucc(m));
+    return [m, s ? s.righe.filter((r) => r.voce === "TOTALE").reduce((t, r) => t + r.importo, 0) : 0] as const;
+  })));
   const delta = (s?: number, c?: number) => (s && c ? `${(((s - c) / c) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always" })} %` : "—");
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Soldi · Costo del personale" title="Costi del personale"
         subtitle="STD (Adecco): costo di competenza del mese, confrontato con l'ADIT che arriva ~5 settimane dopo. SIC (interni): busta che si paga il 27 del mese dopo, confrontata con i Costi del personale PS." />
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Mesi<Guida cosa={"Per ogni mese la stima del costo del personale e il costo vero, per i somministrati (STD) e per i dipendenti (SIC)."} da={"Le stime salvate in Fine mese; l'ADIT (fattura dell'agenzia) per gli STD; il report payroll \"Costi del personale PS\" per i SIC."} come={"Scarto = (stima − costo vero) ÷ costo vero. Per i SIC il costo vero è la paga del mese dopo, quella del 27."} perche={"Per vedere subito quanto la stima si è avvicinata al costo vero, mese per mese."} /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Mesi<Guida cosa={"Per ogni mese la stima del costo del personale e il costo vero, per i somministrati (STD) e per i dipendenti (SIC)."} da={"Le stime salvate in Fine mese; l'ADIT (fattura dell'agenzia) per gli STD; il report payroll \"Costi del personale PS\" per i SIC."} come={"Scarto = (stima − costo vero) ÷ costo vero. Per i SIC si confronta la paga del 27 del mese dopo (senza tredicesime, liquidazioni e GLS) con la stima di quella stessa busta: lo stesso abbinamento e lo stesso totale del Consuntivo."} perche={"Per vedere subito quanto la stima si è avvicinata al costo vero, mese per mese."} /></h2>
         {elenco.length === 0 ? (
           <p className="text-sm text-ink-muted">Nessuna stima salvata e nessun consuntivo caricato. Si parte da <Link className="underline" href="/costi/parametri">Parametri e anagrafica</Link>: controlla tariffe e festivi e carica l&apos;anagrafica CDL. Poi <Link className="underline" href="/costi/fine-mese">Fine mese</Link> → Calcola costi → Salva stima.</p>
         ) : (
           <div className="overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Mese (competenza)</th><th className="text-right">Stima STD €</th><th className="text-right">ADIT €</th><th className="text-right">Δ STD</th><th className="text-right">Stima SIC €</th><th className="text-right">Payroll M+1 €</th><th className="text-right">Δ SIC</th></tr></thead>
             <tbody>{elenco.map((m) => {
-              const s1 = st.get(`${m}|STD`), c1 = ad.get(m), s2 = st.get(`${m}|SIC`), c2 = pa.get(m);
+              const s1 = st.get(`${m}|STD`), c1 = ad.get(m), s2 = stSic.get(m) || undefined, c2 = pa.get(m);
               return <tr key={m}><td className="font-semibold"><Link className="underline" href={`/costi/fine-mese?mese=${m}`}>{m.split("-").reverse().join("/")}</Link></td><td className="text-right font-mono">{s1 ? eur(s1) : "—"}</td><td className="text-right font-mono">{c1 ? eur(c1) : "—"}</td><td className="text-right font-mono">{delta(s1, c1)}</td><td className="text-right font-mono">{s2 ? eur(s2) : "—"}</td><td className="text-right font-mono">{c2 ? eur(c2) : "—"}</td><td className="text-right font-mono">{delta(s2, c2)}</td></tr>;
             })}</tbody>
           </table></div>

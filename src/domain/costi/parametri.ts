@@ -36,3 +36,6 @@ export function versioneParametri(tab: ParametroStorico[], data: string): string
   const v = tab.filter((p) => p.validaDal <= data).map((p) => p.validaDal).sort();
   return v.length ? v[v.length - 1] : null;
 }
+
+/** Valore di riserva del moltiplicatore SIC (oneri + TFR sui lordi) quando il parametro non è salvato: uno solo per tutte le pagine. */
+export const SIC_MOLT_ONERI_RISERVA = 1.434;

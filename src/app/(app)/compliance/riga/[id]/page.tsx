@@ -45,7 +45,7 @@ export default async function RigaPage({ params }: { params: Promise<{ id: strin
           <li>File PDF originale (non una scansione, dove possibile), al massimo 2 MB per file.</li>
           <li>Il mese è quello di competenza del documento, non quello in cui lo carichi.</li>
           <li>Alla scadenza il portale chiude il folder e non lo riapre. Considera come ultimo momento utile la sera del giorno prima.</li>
-          {lul && <li>Il LUL deve essere vidimato e numerato; per Professional Solutions serve anche il riepilogo paghe (Cedolone). I LUL di agosto e settembre caricati come &quot;redacted&quot; sono stati respinti (FileNonConforme): il motivo esatto è nella chat del portale e non è stato ancora letto.</li>}
+          {lul && <li>Il LUL deve essere vidimato e numerato; per Professional Solutions serve anche il riepilogo paghe (Cedolone).</li>}
         </ul>
         {can(user, "compliance.manage") && <ScadenzaForm id={r.id} scadenza={portale} nota={r.note ?? ""} />}
         {r.note && !can(user, "compliance.manage") && <p>Nota: {r.note}</p>}

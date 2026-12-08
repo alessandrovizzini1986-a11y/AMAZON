@@ -21,7 +21,7 @@ import type { RunSalvata } from "../settimanale/SettimanaleClient";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { useAvvisoUscita } from "@/components/Percorso";
-import { BloccoMog, type DatiMogClient } from "../BloccoMog";
+import { BloccoMog } from "../BloccoMog";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 
 const oggiIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -32,7 +32,7 @@ const mesePrecedente = () => {
 };
 const n2 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
 
-export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Record<string, string>; runs: RunSalvata[]; canRun: boolean; mog: DatiMogClient }) {
+export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<string, string>; runs: RunSalvata[]; canRun: boolean }) {
   const router = useRouter();
   const [mese, setMese] = useState(mesePrecedente);
   const [stato, setStato] = useState("");
@@ -161,7 +161,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
 
           <section className="card overflow-x-auto p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Riepilogo {nomeMese(esito.anno, esito.mese)}</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Riepilogo {nomeMese(esito.anno, esito.mese)}<Guida cosa="Per ogni station i casi trovati nel mese: differenze di ore tra tracking e Zucchetti, persone non abbinate, domeniche e giorni consecutivi." da="il tracking SIC e il cartellino Zucchetti caricati nell'archivio Presenze" perche="Per sapere cosa sistemare prima della chiusura delle buste." /></h2>
               <button type="button" className="btn-secondary h-10" onClick={excel}>Scarica Excel</button> <Aiuto k="presenze.finemese.excel" />
               {canRun && <><button type="button" className="btn-primary h-10" onClick={salva} disabled={!!salvata}>{salvata ? "Salvata ✓" : "Salva esecuzione"}</button> <Aiuto k="presenze.salva" /></>}
               {salvata && <Link className="text-sm font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${salvata}`}>Apri per segnare gli esiti →</Link>}
@@ -247,7 +247,7 @@ export function FineMeseClient({ referenti, runs, canRun, mog }: { referenti: Re
         </>
       )}
 
-      {mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} mog={mog} modo="finemese" canSave={canRun} />}
+      {canRun && mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} modo="finemese" canSave={canRun} />}
 
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli di fine mese salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>

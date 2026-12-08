@@ -110,3 +110,22 @@ export function indicatoriDs(righe: RigaFatturato[], filtro: (r: RigaFatturato) 
     };
   });
 }
+
+/**
+ * Rotte fatturate di un insieme di righe, con la stessa regola del forecast e di "Rotte e € per rotta":
+ * next = tutte le quantità ND_*; same day = per station e giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone).
+ * Le righe non di rotta (EXTRA_*) non contano. È la regola unica usata da Fatturato, Cruscotto e Carburante e km.
+ */
+export function contaRotte(righe: { ds: string; classe: string; quantita: number; data?: string; anno?: number; mese?: number; week?: number }[]): number {
+  let nd = 0;
+  const sd = new Map<string, { a: number; b: number; c: number }>();
+  for (const r of righe) {
+    if (r.classe.startsWith("ND_")) { nd += r.quantita; continue; }
+    if (!r.classe.startsWith("SD_")) continue;
+    const k = `${r.ds}|${r.data ?? `${r.anno}-${r.mese}-${r.week}`}`;
+    const g = sd.get(k) ?? { a: 0, b: 0, c: 0 };
+    if (r.classe === "SD_B") g.b += r.quantita; else if (r.classe === "SD_C") g.c += r.quantita; else g.a += r.quantita;
+    sd.set(k, g);
+  }
+  return nd + [...sd.values()].reduce((s, g) => s + g.a + Math.max(g.b, g.c), 0);
+}

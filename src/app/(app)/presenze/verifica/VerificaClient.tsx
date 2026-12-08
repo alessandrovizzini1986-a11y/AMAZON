@@ -186,7 +186,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
 
           <section className="card flex flex-col gap-3 p-4 md:p-5">
             <div className="flex flex-wrap items-end gap-3">
-              <h2 className="mr-auto text-[19px] font-semibold">Richieste per gli Operation Supervisor ({visibili.length})</h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Richieste per gli Operation Supervisor ({visibili.length})<Guida cosa="Le righe da far verificare agli Operation Supervisor, con lo stato di ognuna." da="il controllo del tracking contro le rotte Amazon e l'Excel con gli stati ricaricato dalle Ops" perche="Ogni riga è una differenza tra ore scritte e rotte fatte: va chiusa prima della busta." /></h2>
               <button type="button" className="btn-secondary h-10" onClick={excel}>Scarica Excel</button> <Aiuto k="presenze.verifica.excel" />
               {canRun && <><button type="button" className="btn-secondary h-10" onClick={() => inputExcel.current?.click()}>Carica Excel con gli stati</button> <Aiuto k="presenze.verifica.carica" />
                 <input ref={inputExcel} type="file" accept=".xlsx" className="hidden" onChange={(e) => caricaExcel(e.target.files?.[0])} /></>}

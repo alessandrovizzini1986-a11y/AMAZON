@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
-import { scaduta } from "@/domain/compliance/stato";
+import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
 import { controllaAreaC } from "@/domain/telepass/areaC";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { datiConfronto } from "@/lib/personale/confronto";
@@ -51,7 +51,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
   metti({ id: "anomalie", gruppo: "Buste paga", titolo: "Buste da guardare", casi: an,
     dettaglio: ap ? `${ap.netto} con netto a zero, ${ap.cessati} dopo la cessazione, ${ap.trasferte} con trasferte oltre i giorni lavorati${gestiti(anT, an ?? 0)}` : "", href: `/personale-buste/controlli?vista=anomalie&station=tutte&anno=${anno}`,
     guida: { cosa: "Buste con netto zero o negativo, emesse oltre un mese dopo la cessazione, o con più trasferte dei giorni lavorati.", da: ARCHIVIO, come: "Tre ricerche sui cedolini dell'anno.", perche: "Sono segnali da guardare caso per caso, non errori certi." } });
-  const carT = carenza?.filter((x) => x.segnale) ?? null, car = carT?.filter((x) => aperto("CARENZA")(`${x.codice}|${anno}`)) ?? null;
+  const carT = carenza?.filter((x) => x.segnale) ?? null, car = carT?.filter((x) => aperto("CARENZA")(chiaveCaso.carenza(x, anno))) ?? null;
   metti({ id: "carenza", gruppo: "Buste paga", titolo: "Carenza di malattia pagata piena dove andava ridotta", casi: car ? car.length : null,
     dettaglio: car?.length ? `pagato in più, a stima, ${euro(car.reduce((a, x) => a + x.inPiu, 0))}${gestiti(carT!.length, car.length)}` : `nessun caso aperto${gestiti(carT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
     guida: { cosa: "Persone con giorni di carenza che per contratto andavano ridotti e risultano pagati pieni.", da: "l'Archivio buste: calendari dei LUL e voci di carenza", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente.", perche: "Dai calendari non si vedono prognosi e ricoveri: è un segnale da girare all'ufficio paghe." } });
@@ -69,10 +69,25 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
     guida: { cosa: "Targhe restituite con l'Area C ancora attiva e mezzi in flotta che entrano a Milano senza attivazione.", da: "lo scarico del portale Telepass e la flotta del sito", come: "Confronto targa per targa.", perche: "Un'Area C attiva su un mezzo restituito si paga; un mezzo senza attivazione prende la multa." } });
   const sca = compliance ? compliance.filter((r) => scaduta(r, r.workflow, oggi)).length : null;
   metti({ id: "compliance", gruppo: "Documenti", titolo: "Compliance Tool: documenti scaduti", casi: sca, grave: true,
-    dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}` : "", href: "/compliance",
-    guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale e non ancora chiusi.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e stato non validato (o non caricato, per i folder senza validazione).", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
+    dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}${(() => { const v = compliance.filter((r) => inValidazioneOltre(r, r.workflow, oggi)).length; return v ? `; ${v} caricati e ancora in validazione oltre la scadenza (non contano: solo da aspettare)` : ""; })()}` : "", href: "/compliance",
+    guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale che mancano ancora.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e documento non caricato o respinto. I caricati che aspettano la validazione di Amazon non contano: sono a parte nel dettaglio.", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
   metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
     dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
     guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });
   return ordinaSemafori(s);
+}
+
+/** Controlli che guardano un anno solo (buste e registro Compliance di quell'anno). */
+const PER_ANNO = ["forfait", "assenze", "anomalie", "carenza", "compliance"];
+/**
+ * Semafori dell'anno in corso più quelli dell'anno prima per i controlli che dipendono dall'anno: fino a fine marzo
+ * sempre (le buste di dicembre arrivano a gennaio), dopo solo se hanno ancora casi aperti. Il titolo dice l'anno.
+ */
+export async function semaforiConAnnoPrima(oggi = oggiRoma()): Promise<Semaforo[]> {
+  const anno = Number(oggi.slice(0, 4)), inizioAnno = Number(oggi.slice(5, 7)) <= 3;
+  const [ora, prima] = await Promise.all([semafori(anno), semafori(anno - 1)]);
+  const vecchi = prima.filter((x) => PER_ANNO.includes(x.id) && (inizioAnno || (x.casi ?? 0) > 0));
+  if (!vecchi.length) return ora;
+  const conAnno = (x: Semaforo, a: number): Semaforo => (PER_ANNO.includes(x.id) ? { ...x, id: `${x.id}-${a}`, titolo: `${x.titolo} (${a})` } : x);
+  return ordinaSemafori([...ora.map((x) => conAnno(x, anno)), ...vecchi.map((x) => conAnno(x, anno - 1))]);
 }

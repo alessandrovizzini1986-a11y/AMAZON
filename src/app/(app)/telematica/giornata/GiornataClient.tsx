@@ -8,12 +8,13 @@ import type { Giornata, RigaGiornata } from "@/lib/telematica/giornata";
 import type { FlexRow } from "@/domain/presenze/flex";
 import { tuttiIFile } from "@/lib/presenze/archivioLocale";
 import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
+import { SOGLIA_PACCHI } from "@/domain/presenze/regole";
 import { segnaLuogoTelematica } from "../actions";
 
 const data = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const n0 = (x: number) => Math.round(x).toLocaleString("it-IT");
-/** sopra questa soglia di pacchi il driver ha fatto una rotta (stessa regola del controllo presenze) */
-const PACCHI_ROTTA = 20;
+/** sopra questa soglia di pacchi il driver ha fatto una rotta: la stessa costante del controllo presenze */
+const PACCHI_ROTTA = SOGLIA_PACCHI;
 type Filtro = "TUTTI" | "AVVISI" | "USATI" | "FERMI";
 
 /** mesi dei CSV Amazon già chiesti al sito in questa sessione, con l'ora: cambiando giorno non si richiede ogni volta */
@@ -95,7 +96,7 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             <Dato titolo="Furgoni usati" valore={`${usati.length} su ${dati.conTelematica}`} nota={`con telematica; in flotta ${dati.inFlotta}`} guida={{ cosa: `Quanti furgoni di ${dati.station} si sono mossi in questo giorno, sul totale di quelli con la telematica.`, da: "La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. I furgoni in flotta vengono dall'anagrafica dei veicoli del sito.", come: "Un furgone è usato se ha fatto almeno 1 km. «Con telematica» sono i furgoni non dismessi della station di cui i portali hanno dato i dati del giorno.", perche: "Da confrontare con le rotte fatte: se i numeri sono lontani c'è qualcosa da capire." }} />
             <Dato titolo="Km del giorno" valore={n0(km)} nota={usati.length ? `${n0(km / usati.length)} a furgone` : undefined} guida={{ cosa: "I km fatti in tutto dai furgoni usati, e la media a furgone.", da: "La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte.", come: "Somma dei km dei furgoni che hanno fatto almeno 1 km; la media è il totale diviso il numero di furgoni usati.", perche: "Per vedere quanto ha girato la station in un giorno." }} />
-            <Dato titolo="Rotte Amazon fatte" valore={amazon === null ? "…" : amazon.length ? String(rotte.length) : "—"} nota={amazon?.length === 0 ? "CSV del giorno non in archivio" : "driver con più di 20 pacchi"} guida={{ cosa: "Quanti driver hanno fatto una rotta in questo giorno.", da: "I file «Addetti alla consegna» di Amazon caricati nelle Presenze.", come: "Conta i driver con più di 20 pacchi. Chi ne ha meno ha fatto un rescue o un affiancamento.", perche: "Da confrontare con i furgoni usati." }} />
+            <Dato titolo="Rotte Amazon fatte" valore={amazon === null ? "…" : amazon.length ? String(rotte.length) : "—"} nota={amazon?.length === 0 ? "CSV del giorno non in archivio" : `driver con più di ${PACCHI_ROTTA} pacchi`} guida={{ cosa: "Quanti driver hanno fatto una rotta in questo giorno.", da: "I file «Addetti alla consegna» di Amazon caricati nelle Presenze.", come: `Conta i driver con più di ${PACCHI_ROTTA} pacchi, la stessa soglia del controllo Presenze. Chi ne ha meno ha fatto un rescue o un affiancamento.`, perche: "Da confrontare con i furgoni usati." }} />
             <Dato titolo="Rotte previste" valore={dati.rottePreviste === null ? "—" : String(dati.rottePreviste)} nota="dall'ultimo forecast" guida={{ cosa: "Le rotte previste per questa station in questo giorno.", da: "L'ultimo file di forecast caricato nel sito che contiene questo giorno.", come: "Somma delle rotte del giorno in quel file.", perche: "Per vedere se le rotte fatte e i furgoni usati sono in linea con il previsto." }} />
             <Dato titolo="Furgoni da guardare" valore={String(conAvvisi.length)} nota={`${conAvvisi.reduce((a, r) => a + r.avvisi.filter((x) => !x.info).length, 0)} segnalazioni`} guida={{ cosa: "Quanti furgoni hanno almeno una segnalazione, e quante segnalazioni ci sono in tutto.", da: "La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. I posti (base, officine, case) vengono dai posti conosciuti della station, dalle case dei lavoratori e dall'elenco delle officine.", come: "Si segnala il furgone che la sera non è alla base o è a casa di un driver, che non parte dalla base, che riparte dopo il rientro, che supera i 140 km/h, che fa quasi il doppio dei km tipici del giorno, che si muove dopo le 22 o prima delle 4, che resta fermo a motore acceso per un'ora o più. Il furgone in officina non conta.", perche: "Sono i furgoni da controllare per primi." }} />
           </div>
@@ -151,7 +152,7 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
           )}
 
           <section className="card flex flex-col gap-2 p-4">
-            <h2 className="text-base font-semibold">Rotte Amazon del giorno<Guida cosa={`I driver di ${dati.station} in questo giorno, ognuno con i suoi pacchi.`} da="I file «Addetti alla consegna» di Amazon caricati nelle Presenze." come="Un driver con più di 20 pacchi ha fatto una rotta; con meno, un rescue o un affiancamento. Se un driver è in più file vale l'ultimo caricato." perche="Per confrontare il numero di rotte con i furgoni usati: i portali di telematica non dicono chi guidava quale furgone." /></h2>
+            <h2 className="text-base font-semibold">Rotte Amazon del giorno<Guida cosa={`I driver di ${dati.station} in questo giorno, ognuno con i suoi pacchi.`} da="I file «Addetti alla consegna» di Amazon caricati nelle Presenze." come={`Un driver con più di ${PACCHI_ROTTA} pacchi ha fatto una rotta (stessa soglia del controllo Presenze); con meno, un rescue o un affiancamento. Se un driver è in più file vale l'ultimo caricato.`} perche="Per confrontare il numero di rotte con i furgoni usati: i portali di telematica non dicono chi guidava quale furgone." /></h2>
             {amazon === null ? <p className="text-sm text-slate-500">Leggo l&apos;archivio…</p> : amazon.length === 0 ? (
               <p className="text-sm text-slate-600">Nell&apos;archivio non c&apos;è il CSV «Addetti alla consegna» di {dati.station} per questo giorno. Caricalo dalle Presenze e ricompare qui.</p>
             ) : (

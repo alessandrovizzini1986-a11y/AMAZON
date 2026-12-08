@@ -11,8 +11,17 @@ export const COLORE_STATO: Record<Stato, string> = {
 /** Chiusa = validata o non applicabile; i folder "No workflow" (nessuna validazione) sono chiusi già a CARICATO. */
 export const chiusa = (stato: string, workflow: boolean) => stato === "VALIDATO" || stato === "NON_APPLICABILE" || (!workflow && stato === "CARICATO");
 
-/** Scaduta: oggi è oltre la scadenza del portale e la riga non è chiusa. Lo stato vero non cambia. */
-export const scaduta = (r: { stato: string; scadenzaPortale: string | null }, workflow: boolean, oggi: string) => !!r.scadenzaPortale && oggi > r.scadenzaPortale && !chiusa(r.stato, workflow);
+/**
+ * Scaduta: oggi è oltre la scadenza del portale e il documento manca ancora (non caricato o respinto).
+ * Un documento caricato che aspetta la validazione di Amazon non è scaduto: non c'è niente da fare (vedi inValidazioneOltre).
+ * Una sola regola per semaforo, avviso notturno, etichetta SCADUTO e Urgenze. Lo stato vero non cambia.
+ */
+export const scaduta = (r: { stato: string; scadenzaPortale: string | null }, workflow: boolean, oggi: string) =>
+  !!r.scadenzaPortale && oggi > r.scadenzaPortale && !chiusa(r.stato, workflow) && r.stato !== "CARICATO";
+
+/** Caricato in attesa della validazione di Amazon e oltre la scadenza del portale: si conta a parte, senza rosso né avviso. */
+export const inValidazioneOltre = (r: { stato: string; scadenzaPortale: string | null }, workflow: boolean, oggi: string) =>
+  !!r.scadenzaPortale && oggi > r.scadenzaPortale && workflow && r.stato === "CARICATO";
 
 export type Chi = { id: string; admin: boolean };
 

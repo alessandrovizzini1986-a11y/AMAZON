@@ -20,14 +20,14 @@ export async function datiAnomalie(anno: number): Promise<Record<"netto" | "cess
   const lavorati = Prisma.sql`(select count(*) from jsonb_array_elements(coalesce(c.calendario->'giorni', '[]'::jsonb)) g where coalesce((g->>'ore')::float8, 0) + coalesce((g->>'str')::float8, 0) > 0)::int`;
   const [netto, cessati, trasferte] = await Promise.all([
     db.$queryRaw<Anomalia[]>`select ${base}, null::float8 as importo, null::int as "giorniA", null::int as "giorniB", null::text as nota from "BustaCedolino" c
-      where c."meseBusta" like ${m} and c.netto is not null and c.netto <= 0 and c."totCompetenze" > 0 order by c.gruppo, c.station, c.nome`.catch(() => []),
+      where c."meseBusta" like ${m} and c.netto is not null and c.netto <= 0 and c."totCompetenze" > 0 order by c.gruppo, c.station, c.nome`,
     db.$queryRaw<Anomalia[]>`select ${base}, null::float8 as importo, null::int as "giorniA", null::int as "giorniB", null::text as nota from "BustaCedolino" c
-      where c."meseBusta" like ${m} and c."dataCessazione" is not null and c."totCompetenze" > 0 and c."meseBusta" > to_char((c."dataCessazione"::date + interval '1 month'), 'YYYY-MM') order by c.gruppo, c.station, c.nome`.catch(() => []),
+      where c."meseBusta" like ${m} and c."dataCessazione" is not null and c."totCompetenze" > 0 and c."meseBusta" > to_char((c."dataCessazione"::date + interval '1 month'), 'YYYY-MM') order by c.gruppo, c.station, c.nome`,
     db.$queryRaw<Anomalia[]>`select * from (select ${base},
         (select coalesce(sum((v->>'competenza')::float8), 0) from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'trasfert') as importo,
         (select coalesce(sum((v->>'quantita')::float8), 0) from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'trasfert' and coalesce((v->>'competenza')::float8, 0) > 0 and coalesce((v->>'unitario')::float8, 0) > 0)::int as "giorniA",
         ${lavorati} as "giorniB", null::text as nota
-      from "BustaCedolino" c where c."meseBusta" like ${m} and c.gruppo = 'SIC' and c.calendario is not null) x where x."giorniA" > x."giorniB" order by station, nome`.catch(() => []),
+      from "BustaCedolino" c where c."meseBusta" like ${m} and c.gruppo = 'SIC' and c.calendario is not null) x where x."giorniA" > x."giorniB" order by station, nome`,
   ]);
   return { netto, cessati, trasferte };
 }
@@ -41,11 +41,11 @@ export async function datiAssenze(anno: number) {
   const [cal, voci, paghe] = await Promise.all([
     db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; cod: string; giorno: string; ore: number }[]>`select c.codice, c.nome, c.station, c."meseBusta" as mese, j->>0 as cod, d->>'g' as giorno, (j->>1)::float8 as ore
       from "BustaCedolino" c, jsonb_array_elements(coalesce(c.calendario->'giorni', '[]'::jsonb)) d, jsonb_array_elements(coalesce(d->'giust', '[]'::jsonb)) j
-      where c."meseBusta" like ${m} and c.gruppo = 'SIC' and j->>0 in (${Prisma.join(codici)})`.catch(() => []),
+      where c."meseBusta" like ${m} and c.gruppo = 'SIC' and j->>0 in (${Prisma.join(codici)})`,
     db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; descrizione: string; trattenuta: number }[]>`select c.codice, c.nome, c.station, c."meseBusta" as mese, v->>'descrizione' as descrizione, coalesce((v->>'trattenuta')::float8, 0) - coalesce((v->>'competenza')::float8, 0) as trattenuta
-      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c."meseBusta" like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'sospens|permess.*non retr|ingiustif|aspettativa|sciopero'`.catch(() => []),
+      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c."meseBusta" like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'sospens|permess.*non retr|ingiustif|aspettativa|sciopero'`,
     db.$queryRaw<{ codice: string; paga: number }[]>`select c.codice, max((v->>'competenza')::float8) as paga from "BustaCedolino" c, jsonb_array_elements(c.voci) v
-      where c."meseBusta" like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* '^retribuzione$' group by 1`.catch(() => []),
+      where c."meseBusta" like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* '^retribuzione$' group by 1`,
   ]);
   // due codici della stessa famiglia nello stesso giorno (AI e AIG) valgono una volta sola
   const giorno = new Map<string, MovimentoAssenza>();
@@ -68,9 +68,9 @@ export async function datiCarenza(anno: number) {
   const [voci, cal] = await Promise.all([
     db.$queryRaw<VoceCarenza[]>`select c.codice, max(c.nome) as nome, (array_agg(c.station order by c."meseBusta" desc))[1] as station, v->>'descrizione' as descrizione,
         coalesce(sum((v->>'quantita')::float8), 0) as giorni, coalesce(sum((v->>'competenza')::float8), 0) as importo
-      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c.calendario->>'mese' like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'carenza' and coalesce((v->>'competenza')::float8, 0) > 0 group by c.codice, 4`.catch(() => []),
+      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c.calendario->>'mese' like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'carenza' and coalesce((v->>'competenza')::float8, 0) > 0 group by c.codice, 4`,
     db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; giorni: GiornoLul[] }[]>`select c.codice, c.nome, c.station, c.calendario->>'mese' as mese, c.calendario->'giorni' as giorni
-      from "BustaCedolino" c where c.gruppo = 'SIC' and c.calendario->>'mese' like ${m} and c.calendario->'giorni' @? '$[*].giust[*][0] ? (@ starts with "MA")' order by c."meseBusta"`.catch(() => []),
+      from "BustaCedolino" c where c.gruppo = 'SIC' and c.calendario->>'mese' like ${m} and c.calendario->'giorni' @? '$[*].giust[*][0] ? (@ starts with "MA")' order by c."meseBusta"`,
   ]);
   const persone = new Map<string, { codice: string; nome: string; station: string; mesi: { mese: string; giorni: GiornoLul[] }[] }>();
   for (const x of cal) { const p = persone.get(x.codice) ?? { codice: x.codice, nome: x.nome, station: x.station, mesi: [] }; p.nome = x.nome; p.station = x.station; p.mesi.push({ mese: x.mese, giorni: x.giorni }); persone.set(x.codice, p); }
@@ -86,7 +86,7 @@ export async function datiForfait(anno: number) {
       coalesce(sum((v->>'quantita')::float8), 0) as quantita, coalesce(sum((v->>'competenza')::float8), 0) as importo
     from "BustaCedolino" c join f on f.codice = c.codice and f.gruppo = c.gruppo, jsonb_array_elements(c.voci) v
     where c."meseBusta" like ${`${anno}-%`} and v->>'sezione' = 'VOCI' and coalesce((v->>'competenza')::float8, 0) <> 0 and v->>'descrizione' ~* 'straord|suppl|magg|forf'
-    group by 1, 2, 3, 4, 6`.catch(() => []);
+    group by 1, 2, 3, 4, 6`;
   return controlloForfait(voci);
 }
 

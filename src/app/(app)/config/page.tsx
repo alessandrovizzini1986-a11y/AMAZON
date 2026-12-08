@@ -16,9 +16,10 @@ export default async function ConfigPage() {
   return (
     <div className="max-w-4xl">
       <PageHeader
+        eyebrow="Impostazioni"
         title="Configurazione"
         subtitle="Zero valori hardcoded: soglie, termini e coefficienti vivono qui, non nel codice. Ogni modifica è tracciata."
-        action={<a href="/portali" className="btn-secondary">Portali e credenziali</a>}
+        action={<a href="/portali" className="btn-secondary">Portali fornitori</a>}
       />
       <div className="space-y-3">
         {configs.map((c) => (

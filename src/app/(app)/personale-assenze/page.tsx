@@ -13,10 +13,13 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
   await requireSuperAdmin();
   const q = await searchParams, gls = q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
   const scheda: Scheda = SCHEDE.find(([id]) => id === q.scheda)?.[0] ?? "assenteismo";
+  // un anno alla volta, quello dell'ultimo mese caricato (prima era fisso da gennaio 2026)
+  const ultimo = await db.personaleMese.findFirst({ where: { station: dove }, orderBy: { mese: "desc" }, select: { mese: true } }).catch(() => null);
+  const da = `${(ultimo?.mese ?? new Date().toISOString()).slice(0, 4)}-01`;
   // le due letture insieme, e delle persone solo i campi che la pagina usa
   const [righe, pp] = await Promise.all([
-    db.personaleMese.findMany({ where: { mese: { gte: "2026-01" }, station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
-    db.personaleAssenzaPersona.findMany({ where: { mese: { gte: "2026-01" }, station: dove }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, ggLavorati: true, ggMalattia: true, ggInfortunio: true, ggAltre: true, ggNonRetribuite: true, ggIngiustificate: true, ggMalattiaFiglio: true } }),
+    db.personaleMese.findMany({ where: { mese: { gte: da }, station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
+    db.personaleAssenzaPersona.findMany({ where: { mese: { gte: da }, station: dove }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, ggLavorati: true, ggMalattia: true, ggInfortunio: true, ggAltre: true, ggNonRetribuite: true, ggIngiustificate: true, ggMalattiaFiglio: true } }),
   ]);
   const dati: RigaMese[] = righe.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", teste: r.teste, calendario: r.calendario, rotte: r.rotte, rotteTd: r.rotteTd, ggLavorati: r.ggLavorati, ggAltre: r.ggAltre, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, persMalattia: r.persMalattia, persInfortunio: r.persInfortunio, persAssenti: r.persAssenti }));
   const persone: RigaPersona[] = pp.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", codice: r.codice, nome: r.nome, ggLavorati: r.ggLavorati, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, ggAltre: r.ggAltre, ggNonRetribuite: r.ggNonRetribuite, ggIngiustificate: r.ggIngiustificate, ggMalattiaFiglio: r.ggMalattiaFiglio }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { attivoNelMese, giorniA, scadenzaInterna, scadenzaPortale } from "@/domain/compliance/scadenze";
-import { chiusa, colorePortale, mia, puoSpuntare, puoTogliereSpunta, scaduta, soloCompliance } from "@/domain/compliance/stato";
+import { chiusa, colorePortale, mia, puoSpuntare, puoTogliereSpunta, scaduta, inValidazioneOltre, soloCompliance } from "@/domain/compliance/stato";
 import { ARRETRATI, FAC_SIMILE, STATO_INIZIALE, TEMPLATE } from "@/domain/compliance/seed";
 import { daIndirizzo, differenze, mancanti, perIndirizzo } from "@/domain/compliance/importa";
 import { daChiedereOra, linkTeams, mailRichiesta, mailto, messaggioRapido, tempoRimasto } from "@/domain/compliance/mail";
@@ -39,6 +39,10 @@ describe("stati e permessi", () => {
     expect(scaduta({ stato: "RICHIESTO", scadenzaPortale: "2026-11-20" }, true, "2026-11-27")).toBe(true);
     expect(scaduta({ stato: "VALIDATO", scadenzaPortale: "2026-11-20" }, true, "2026-11-27")).toBe(false);
     expect(scaduta({ stato: "RICHIESTO", scadenzaPortale: "2026-11-30" }, true, "2026-11-30")).toBe(false);
+    // caricato in attesa della validazione: non è scaduto (non c'è niente da fare), si conta a parte
+    expect(scaduta({ stato: "CARICATO", scadenzaPortale: "2026-11-20" }, true, "2026-11-27")).toBe(false);
+    expect(inValidazioneOltre({ stato: "CARICATO", scadenzaPortale: "2026-11-20" }, true, "2026-11-27")).toBe(true);
+    expect(scaduta({ stato: "RESPINTO", scadenzaPortale: "2026-11-20" }, true, "2026-11-27")).toBe(true);
   });
   it("la spunta la toglie chi l'ha messa, l'admin tutte", () => {
     const r = { stato: "CARICATO", caricatoDaId: "u1" };

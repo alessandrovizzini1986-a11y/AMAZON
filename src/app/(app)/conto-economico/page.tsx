@@ -70,7 +70,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       )}
       <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}` }]} />
       <section data-scheda="mese" className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il costo vero (ADIT, payroll) dove c'è, altrimenti la stima salvata in Costi. Mezzi: i canoni dei mezzi del sito. Carburante e pedaggi: le fatture Q8 e il file Telepass del mese, oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
+        <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costi (ADIT, payroll), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante e pedaggi: le fatture Q8 e il file Telepass del mese, oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
         <p className="mb-3 text-xs text-ink-muted">Passa il mouse su un numero per vedere da dove viene. — = dato mancante.</p>
         <table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
@@ -98,7 +98,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-ink-muted">Il personale SIC è la busta del mese (pagata il 27 del mese dopo); dove c&apos;è il consuntivo (ADIT, payroll) vale lui. I mezzi sono i canoni del sito pro-rata ai giorni nella station: danni, officine e multe non ci sono.</p>
+        <p className="mt-2 text-xs text-ink-muted">Personale Amazon, con la stessa regola del Cruscotto: prima il consuntivo contabile, poi il consuntivo riconciliato in Costi (ADIT, payroll), poi la stima salvata. Il costo SIC del mese è la busta pagata il 27 di quel mese. I mezzi Amazon sono il consuntivo contabile (noleggi, servizi, danni e multe) dove il mese c&apos;è; negli altri mesi i canoni del sito pro-rata ai giorni nella station, senza danni, officine e multe.</p>
       </section>
     </div>
   );

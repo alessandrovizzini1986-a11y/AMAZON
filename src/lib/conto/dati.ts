@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { costoParcheggio } from "@/domain/fatture/rimborsi";
 import { mesiTra, meseSpostato } from "@/lib/mesi";
+import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
+import { gruppoDi } from "@/domain/consuntivo/completo";
+import { GRUPPI_MEZZI, mezziPerMese } from "@/domain/conto/mezziMese";
 import { canoniMese, fatturaOpenBook, lavoroGls, rigaConto, sommaRighe, VOCI_GLS, type CostiGlsMese, type Fonte, type PeriodoMezzo, type RigaConto, type VoceCosto } from "@/domain/conto/economico";
 
 export const STATION_CONTO = [...DS_FATTURATO, "GLS"];
@@ -28,10 +31,10 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const mesi = mesiTra(da, a);
   const primo = meseSpostato(da, -2);
   const anni = [...new Set(mesiTra(primo, a).map((m) => Number(m.slice(0, 4))))];
-  const [righeFatt, stime, ric, q8, tp, cons, par, veicoli] = await Promise.all([
+  const [righeFatt, stime, costoPers, q8, tp, cons, par, veicoli] = await Promise.all([
     db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { in: anni } }, _sum: { avere: true } }),
     db.stimaCosti.findMany({ where: { mese: { gte: primo, lte: a }, OR: [{ voce: "TOTALE", popolazione: { in: ["STD", "SIC"] } }, { popolazione: "GLS" }] }, orderBy: { creataIl: "asc" }, select: { mese: true, popolazione: true, station: true, voce: true, importo: true, quantita: true, creataIl: true, versioneAnagrafica: true } }),
-    db.riconciliazione.findMany({ where: { mese: { gte: primo, lte: a }, voce: "TOTALE" }, orderBy: { creataIl: "asc" }, select: { mese: true, popolazione: true, station: true, consuntivo: true, creataIl: true } }),
+    costoPersonaleAmazon(da, a),
     db.q8Run.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true } }),
     db.telepassRun.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true } }),
     db.costoConsuntivo.findMany({ where: { anno: { in: anni } } }),
@@ -42,18 +45,11 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const ricavi = new Map<string, number>();
   for (const r of righeFatt) { const k = `${chiaveMese(r.anno, r.mese)}|${dsAmazon(r.ds)}`; ricavi.set(k, (ricavi.get(k) ?? 0) + Number(r._sum.avere ?? 0)); }
 
-  // personale Amazon: consuntivo riconciliato se c'è (ultima versione per mese e popolazione), altrimenti la stima salvata più recente
-  const versStima = ultimaPer(stime.filter((s) => s.popolazione !== "GLS"), (s) => `${s.mese}|${s.popolazione}`);
-  const versRic = ultimaPer(ric, (r) => `${r.mese}|${r.popolazione}`);
+  // personale Amazon: stessa regola del Cruscotto (contabilità, poi consuntivo riconciliato, poi stima), src/domain/costi/personaleMese.ts
   const personale = (m: string, st: string): Fonte => {
-    let tot = 0, ok = false; const fonti: string[] = [];
-    for (const pop of ["STD", "SIC"]) {
-      const r = versRic.get(`${m}|${pop}`);
-      if (r) { const x = ric.filter((y) => y.mese === m && y.popolazione === pop && y.creataIl.getTime() === r.creataIl.getTime() && y.station === st); if (x.length) { tot += x.reduce((a, y) => a + Number(y.consuntivo), 0); ok = true; fonti.push(`${pop} consuntivo`); continue; } }
-      const s = versStima.get(`${m}|${pop}`);
-      if (s) { const x = stime.filter((y) => y.mese === m && y.popolazione === pop && y.creataIl.getTime() === s.creataIl.getTime() && y.station === st); if (x.length) { tot += x.reduce((a, y) => a + Number(y.importo), 0); ok = true; fonti.push(`${pop} stima`); } }
-    }
-    return { valore: ok ? Math.round(tot * 100) / 100 : null, fonte: fonti.join(" + ") };
+    const x = costoPers.filter((y) => y.mese === m && y.ds === st);
+    const fonti = [...new Set(x.map((y) => `${y.pop} ${y.fonte}`))].sort();
+    return { valore: x.length ? Math.round(x.reduce((t, y) => t + y.importo, 0) * 100) / 100 : null, fonte: fonti.join(" + ") };
   };
 
   // GLS: ultima versione salvata dalla pagina Costi GLS
@@ -88,6 +84,15 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   });
   const canoniCache = new Map<string, Record<string, number>>();
   const canoni = (m: string) => { if (!canoniCache.has(m)) canoniCache.set(m, canoniMese(m, periodi)); return canoniCache.get(m)!; };
+  // furgoni Amazon: stessa regola del Cruscotto (contabilità nei mesi in cui c'è, altrimenti canoni), src/domain/conto/mezziMese.ts
+  const contMezzi = (await db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []))
+    .map((c) => ({ mese: chiaveMese(c.anno, c.mese), ds: dsAmazon(c.ds), gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }))
+    .filter((c) => GRUPPI_MEZZI.includes(c.gruppo));
+  const mezziAmazon = (m: string, st: string): Fonte => {
+    const righe = mezziPerMese(contMezzi.filter((c) => c.mese === m), Object.entries(canoni(m)).map(([ds, importo]) => ({ mese: m, ds, importo })));
+    const x = righe.filter((r) => r.ds === st);
+    return { valore: Math.round(x.reduce((t, r) => t + r.importo, 0) * 100) / 100, fonte: righe.some((r) => r.certo) ? "consuntivo contabile (noleggi, servizi, danni e multe)" : "canoni" };
+  };
 
   const lavoroGlsMese = (m: string) => { const g = gls(m); return g ? lavoroGls(g, gls(meseSpostato(m, -1))) : null; };
   const mezziGls = (m: string) => (canoni(m).GLS ?? 0) + (gls(m)?.danni ?? 0);
@@ -109,7 +114,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
       const rv = ricavi.get(`${m}|${st}`);
       const parch = haCons(m, "PARCHEGGI") ? { valore: Math.round((consMap.get(`${m}|PARCHEGGI|${st}`) ?? 0) * 100) / 100, fonte: "consuntivo contabile" } : { valore: costoParcheggio(parametri, st, m), fonte: "Parametri" };
       return rigaConto(st, { valore: rv === undefined ? null : Math.round(rv * 100) / 100, fonte: "fatture Amazon" }, {
-        personale: personale(m, st), mezzi: { valore: canoni(m)[st] ?? 0, fonte: "canoni" }, carburante: carburante(m, st), pedaggi: pedaggi(m, st), parcheggi: parch, altri: { valore: null, fonte: "" },
+        personale: personale(m, st), mezzi: mezziAmazon(m, st), carburante: carburante(m, st), pedaggi: pedaggi(m, st), parcheggi: parch, altri: { valore: null, fonte: "" },
       });
     });
     const amazon = sommaRighe("Amazon", perStation.filter((r) => r.chiave !== "GLS"));

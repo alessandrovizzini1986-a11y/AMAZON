@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cruscotto, meseCompleto, type FattGiorno, type Ingresso } from "@/domain/cruscotto";
+import { cruscotto, meseCompleto, tagliMesi, type FattGiorno, type Ingresso } from "@/domain/cruscotto";
 import { paginaIniziale } from "@/components/navModel";
 
 const f = (ds: string, data: string, classe: string, quantita: number, avere: number): FattGiorno => ({ ds, data, classe, quantita, avere });
@@ -92,5 +92,12 @@ describe("pagina iniziale", () => {
   it("il titolare atterra sul cruscotto, gli altri no", () => {
     expect(paginaIniziale("ADMIN", [], true)).toBe("/cruscotto");
     expect(paginaIniziale("ADMIN", ["/cruscotto"])).toBe("/home");
+  });
+});
+
+describe("Modifiche - Carburante spostate nel rimborso", () => {
+  it("contano nel rimborso ma non spostano l'ultimo giorno fatturato", () => {
+    const righe = [f("PROVA1", "2030-11-05", "EXTRA_CARBURANTE", 5000, 1080), { ...f("PROVA1", "2030-11-27", "EXTRA_CARBURANTE", 0, 50), modifica: true }];
+    expect(tagliMesi(righe, ["2030-11"], ["PROVA1"])["2030-11"].PROVA1).toBe("2030-11-09");
   });
 });

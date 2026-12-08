@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { righeStorico } from "@/domain/fatture/storico";
-import { indicatoriDs, meseClasse, meseDs, settimanaDs } from "@/domain/fatture/fatturato";
+import { contaRotte, indicatoriDs, meseClasse, meseDs, settimanaDs } from "@/domain/fatture/fatturato";
 import { csv, numIt } from "./fix";
 
 describe("§8.6 fatturato 2026 dallo storico (12.361 righe)", () => {
@@ -46,5 +46,21 @@ describe("indicatori: next e same day separati, contati come il forecast", () =>
     expect([x.rotteND, x.rotteSD, x.rotte]).toEqual([12, 7, 19]);
     expect(x.euroND).toBe(250); expect(x.euroSD).toBe(157.14);
     expect(x.avere).toBe(4440); expect(x.euroTotalePerRotta).toBe(233.68);
+  });
+});
+
+describe("contaRotte: una sola regola per tutte le pagine", () => {
+  it("next tutte, same day A + max(B, C) per station e giorno, extra esclusi; uguale a indicatoriDs", () => {
+    const righe = [
+      { ds: "PRV1", anno: 2026, mese: 3, week: 10, classe: "ND_STANDARD", avere: 100, quantita: 5, data: "2026-03-02" },
+      { ds: "PRV1", anno: 2026, mese: 3, week: 10, classe: "SD_A", avere: 10, quantita: 2, data: "2026-03-02" },
+      { ds: "PRV1", anno: 2026, mese: 3, week: 10, classe: "SD_B", avere: 10, quantita: 3, data: "2026-03-02" },
+      { ds: "PRV1", anno: 2026, mese: 3, week: 10, classe: "SD_C", avere: 10, quantita: 1, data: "2026-03-02" },
+      { ds: "PRV2", anno: 2026, mese: 3, week: 10, classe: "SD_C", avere: 10, quantita: 4, data: "2026-03-02" },
+      { ds: "PRV1", anno: 2026, mese: 3, week: 10, classe: "EXTRA_CARBURANTE", avere: 50, quantita: 9, data: "2026-03-02" },
+    ];
+    expect(contaRotte(righe)).toBe(5 + 2 + 3 + 4);
+    const ind = indicatoriDs(righe, () => true, ["PRV1", "PRV2"]);
+    expect(ind.reduce((s, x) => s + x.rotte, 0)).toBe(contaRotte(righe));
   });
 });

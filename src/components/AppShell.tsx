@@ -18,15 +18,9 @@ import { BarraCaricamento } from "./BarraCaricamento";
 import { Interfaccia } from "./Interfaccia";
 import { Addobbi } from "./natale/Addobbi";
 import { Suspense } from "react";
+import { NOME_RUOLO } from "@/domain/ruoli";
 
-const ROLE_LABEL: Record<SessionUser["role"], string> = {
-  ADMIN: "Fleet Manager",
-  RESP_MEZZI: "Responsabile Mezzi",
-  DRIVER: "Driver",
-  CONTROLLO: "Controllo presenze",
-  STAGISTA: "Stagista",
-  COMPLIANCE: "Compliance",
-};
+const ROLE_LABEL: Record<SessionUser["role"], string> = NOME_RUOLO;
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
