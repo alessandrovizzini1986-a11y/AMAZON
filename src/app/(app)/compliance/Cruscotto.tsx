@@ -29,7 +29,7 @@ function Tempo({ data, oggi }: { data: string | null; oggi: string }) {
 function Anello({ pct, sigla, grande, vuoto, onClick }: { pct: number; sigla: string; grande: boolean; vuoto: boolean; onClick: () => void }) {
   const d = grande ? 92 : 58, sp = grande ? 11 : 7, r = (d - sp) / 2, c = 2 * Math.PI * r;
   return (
-    <button type="button" onClick={onClick} disabled={vuoto} aria-label={`${sigla}: ${vuoto ? "nessuna riga" : `${pct}% fatto`}`} aria-pressed={grande} className="relative shrink-0 rounded-full disabled:opacity-35" style={{ width: d, height: d }}>
+    <button type="button" onClick={onClick} disabled={vuoto} aria-label={`${sigla}: ${vuoto ? "nessuna riga" : `${pct}% caricato`}`} aria-pressed={grande} className="relative shrink-0 rounded-full disabled:opacity-35" style={{ width: d, height: d }}>
       <svg width={d} height={d} className="-rotate-90" aria-hidden>
         <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke="#d9dce0" strokeWidth={sp} />
         {!vuoto && <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={pct === 100 ? "#22b033" : "#3498db"} strokeWidth={sp} strokeLinecap="round" strokeDasharray={`${(c * pct) / 100} ${c}`} />}
@@ -96,7 +96,7 @@ export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa
         return (
           <section key={e} className="card flex min-w-0 flex-col gap-3 overflow-hidden p-3 md:p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">{nomeEntita(e)}<Guida cosa="Per questa azienda: un anello per ogni mese dell'anno e, sotto, i documenti del mese scelto divisi in tre colonne." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="L'anello è la quota di documenti del mese che non sono più tra quelli che mancano: diventa verde al 100%. La barra colorata conta i documenti del mese scelto per colonna. Non contano i folder non usati o non applicabili." perche="Ha gli stessi colori del portale: vedi subito in quale mese e in quale folder manca qualcosa." /></h2>
+              <h2 className="text-lg font-semibold">{nomeEntita(e)}<Guida cosa="Per questa azienda: un anello per ogni mese dell'anno e, sotto, i documenti del mese scelto divisi in tre colonne." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="L'anello è la quota di documenti del mese che non sono più tra quelli che mancano: diventa verde al 100%. Conta anche i documenti caricati che Amazon deve ancora validare: per questo può essere più alta della percentuale «Chiuse» della vista del mese, che conta solo le righe validate (o caricate dove Amazon non valida). La barra colorata conta i documenti del mese scelto per colonna. Non contano i folder non usati o non applicabili." perche="Ha gli stessi colori del portale: vedi subito in quale mese e in quale folder manca qualcosa." /></h2>
               <span className="text-sm text-ink-muted">{MESI[mese - 1]} {anno}</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 pb-1 md:gap-2.5">
