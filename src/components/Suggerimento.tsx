@@ -36,7 +36,7 @@ export function Suggerimento({ children, etichetta = "Come si arriva a questo nu
       <span role="button" tabIndex={0} aria-expanded={aperto} aria-controls={id} aria-label={etichetta}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); cambia(); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); cambia(); } }}
-        onFocus={apri} onBlur={() => dopo(() => setAperto(false), 150)}
+        onFocus={apri} onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node | null)) dopo(() => setAperto(false), 150); }}
         className="inline-flex h-[18px] w-[18px] cursor-help select-none items-center justify-center rounded-full border border-[#c4ccd6] bg-surface-raised font-serif text-[11px] font-bold italic leading-none text-ink-muted hover:border-brand hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:text-sm">i</span>
       {aperto && (
         <span id={id} role="tooltip" style={fisso === null ? undefined : { position: "fixed", top: fisso, left: 12, right: 12, width: "auto", marginTop: 0 }}

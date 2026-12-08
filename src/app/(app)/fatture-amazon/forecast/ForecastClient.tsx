@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
 import { text, type SheetGrid } from "@/domain/presenze/grid";
 import { classeForecast, lineaDaNome, type RegolaMappa } from "@/domain/forecast/mappa";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { sha256 } from "@/lib/presenze/riconosci";
 import { scarica } from "@/lib/presenze/excelUtil";
-import { aggiungiRigheForecast, concludiForecast, creaForecastFile } from "./actions";
+import { aggiungiRigheForecast, concludiForecast, creaForecastFile, fogliExcelForecast } from "./actions";
 import { SETTIMANE_FORECAST } from "@/domain/forecast/promemoria";
 import { Aiuto } from "@/components/Aiuto";
 
@@ -84,19 +83,32 @@ export function ForecastUpload({ regole }: { regole: RegolaMappa[] }) {
   );
 }
 
-type Tab = { foglio: string; colonne: string[]; righe: (string | number | null)[][] };
-
-/** Export delle viste del forecast: una tabella nativa per foglio. */
-export function ExportForecast({ tabelle, nome }: { tabelle: Tab[]; nome: string }) {
+/** Export delle viste del forecast: una tabella nativa per foglio. I dati si chiedono al sito solo al clic. */
+export function ExportForecast({ n, oggi, nome }: { n: number; oggi: string; nome: string }) {
+  const [lavoro, setLavoro] = useState(false);
+  const [errore, setErrore] = useState(false);
   const go = async () => {
-    const wb = new (await import("exceljs")).default.Workbook();
-    wb.creator = "FleetDSP";
-    for (const [k, t] of tabelle.entries()) {
-      const ws = wb.addWorksheet(t.foglio.slice(0, 31));
-      ws.addTable({ name: `t${k}`, ref: "A1", headerRow: true, style: { theme: "TableStyleMedium2", showRowStripes: true }, columns: t.colonne.map((name) => ({ name, filterButton: true })), rows: t.righe.length ? t.righe : [t.colonne.map(() => null)] });
-      t.colonne.forEach((_, i) => { ws.getColumn(i + 1).width = 14; });
+    setLavoro(true); setErrore(false);
+    try {
+      const tabelle = await fogliExcelForecast(n, oggi);
+      const wb = new (await import("exceljs")).default.Workbook();
+      wb.creator = "FleetDSP";
+      for (const [k, t] of tabelle.entries()) {
+        const ws = wb.addWorksheet(t.foglio.slice(0, 31));
+        ws.addTable({ name: `t${k}`, ref: "A1", headerRow: true, style: { theme: "TableStyleMedium2", showRowStripes: true }, columns: t.colonne.map((name) => ({ name, filterButton: true })), rows: t.righe.length ? t.righe : [t.colonne.map(() => null)] });
+        t.colonne.forEach((_, i) => { ws.getColumn(i + 1).width = 14; });
+      }
+      await scarica(wb, nome);
+    } catch {
+      setErrore(true);
+    } finally {
+      setLavoro(false);
     }
-    await scarica(wb, nome);
   };
-  return <span className="inline-flex items-center gap-1"><button type="button" className="btn-secondary h-10" onClick={go}>Scarica Excel</button><Aiuto k="forecast.excel" /></span>;
+  return (
+    <span className="inline-flex items-center gap-1">
+      {errore && <span className="text-xs text-danger" role="alert">Non sono riuscito a preparare l&apos;Excel: riprova.</span>}
+      <button type="button" className="btn-secondary h-10" onClick={go} disabled={lavoro}>{lavoro ? "Preparo l\u2019Excel…" : "Scarica Excel"}</button><Aiuto k="forecast.excel" />
+    </span>
+  );
 }

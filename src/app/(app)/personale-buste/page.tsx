@@ -3,7 +3,9 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
-import { feriePerStation, fineAnno, orePerStation, ultimiRatei, type Gruppo, type TipoAddebito, type OrePersona, type RateiCompleti } from "@/domain/personale/buste";
+import { costo, feriePerStation, fineAnno, orePerStation, ultimiRatei, type Gruppo, type TipoAddebito, type OrePersona, type RateiCompleti, type RateiPersona, type VoceMese } from "@/domain/personale/buste";
+import { COLONNE_FINE_ANNO, conChiave, fineAnnoInRighe, impacca } from "./pacco";
+import type { ContrattoStd } from "@/domain/personale/std";
 import { BusteClient, type SchedaBuste, type DatiBuste } from "./BusteClient";
 import { Incroci } from "./Incroci";
 import { Confronto } from "./Confronto";
@@ -40,7 +42,7 @@ const GUIDE: Record<string, { cosa: string; da: string; come: string; perche: st
   tracking: { cosa: "Le ore che la station ha scritto nel tracking contro quelle pagate in busta, persona per persona.", da: "Presenze → Fine mese e le buste", come: "Confronto voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldi di ferie che scendono dalla parte sbagliata." },
 };
 
-export default async function PersonaleBustePage({ searchParams }: { searchParams: Promise<{ cliente?: string; confronto?: string; scheda?: string }> }) {
+export default async function PersonaleBustePage({ searchParams }: { searchParams: Promise<{ cliente?: string; confronto?: string; scheda?: string; tutte?: string }> }) {
   await requireSuperAdmin();
   const q = await searchParams;
   const gls = q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
@@ -48,37 +50,47 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const scheda = SCHEDE.some(([id]) => id === q.scheda) && !(gls && SOLO_AMAZON.includes(q.scheda!)) ? q.scheda! : "costo";
   const serve = (...ids: string[]) => ids.includes(scheda);
   const niente = <T,>() => Promise.resolve([] as T[]);
-  const [tot, voci, ore, ratei, rotte, addebiti] = await Promise.all([
+  // voci: ogni scheda legge solo quelle che usa. Costo e Ore guardano le sole righe di categoria (voce = ""), Ore solo due categorie.
+  const doveVoci = serve("voci") ? { station: dove } : serve("ore") ? { station: dove, voce: "", categoria: { in: ["STRAORDINARI", "MAGGIORAZIONI"] } } : { station: dove, voce: "" };
+  // tutte le letture che non dipendono l'una dall'altra partono insieme
+  const [tot, voci, ore, ratei, rotte, addebiti, rolExf, incroci, std, confronto, rateiF] = await Promise.all([
     db.personaleBustaMese.findMany({ where: { station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
-    serve("costo", "voci", "ore") ? db.personaleBustaVoce.findMany({ where: { station: dove } }) : niente<Awaited<ReturnType<typeof db.personaleBustaVoce.findMany>>[number]>(),
+    serve("costo", "voci", "ore") ? db.personaleBustaVoce.findMany({ where: doveVoci }) : niente<Awaited<ReturnType<typeof db.personaleBustaVoce.findMany>>[number]>(),
     serve("ore") ? db.personaleOrePersona.findMany({ where: { station: dove }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, qualifica: true, oreLav: true, ggLav: true, oreStr: true, oreMagg: true } }) : niente<OrePersona>(),
     serve("ferie") ? db.personaleRateiPersona.findMany({ where: { station: dove } }) : niente<Awaited<ReturnType<typeof db.personaleRateiPersona.findMany>>[number]>(),
     serve("costo") ? db.personaleMese.findMany({ where: { station: dove }, select: { mese: true, station: true, gruppo: true, rotte: true } }) : niente<{ mese: string; station: string; gruppo: string; rotte: number | null }>(),
     serve("multe") ? db.personaleAddebito.findMany({ where: { station: dove }, orderBy: { mese: "asc" } }) : niente<Awaited<ReturnType<typeof db.personaleAddebito.findMany>>[number]>(),
-  ]);
-  const [rolExf, incroci, std, confronto] = await Promise.all([
     serve("ferie") ? rolExfInScadenza() : null,
     serve("organico") && !gls ? incrociOrganico() : null,
     serve("organico") ? ultimaQueryStd() : null,
     serve("tracking") && !gls ? datiConfronto(q.confronto) : null,
+    gls || !serve("costo") ? [] : rateiFerie(),
   ]);
   const o = ore as OrePersona[];
   const r = ratei.map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];
   const ultime = ultimiRatei(r);
-  const stime = serve("ferie") ? await stimeSaldi(ultime) : {};
-  const rateiF = gls || !serve("costo") ? [] : await rateiFerie();
-  const valori = gls || !serve("ferie") ? {} : await valoriAssenze(ultime);
+  const [stime, valori] = await Promise.all([serve("ferie") ? stimeSaldi(ultime) : {}, gls || !serve("ferie") ? {} : valoriAssenze(ultime)]);
+  // Costo: al conto servono solo le categorie che si tolgono dal lordo di competenza. Quali sono lo dice `costo` stesso
+  // (una categoria conta se una sua riga sposta la competenza), così la regola resta scritta in un posto solo.
+  const conta = new Map<string, boolean>();
+  const sposta = (categoria: string) => { if (!conta.has(categoria)) conta.set(categoria, costo([{ mese: "", station: "", gruppo: "SIC", teste: 0, lordo: 0, tfr: 0, impInps: 0, senzaTotali: 0 }], [{ mese: "", station: "", gruppo: "SIC", categoria, voce: "", importo: 1, ore: 0, persone: 0 }]).competenza !== 0); return conta.get(categoria)!; };
+  const vociScheda = (serve("costo") ? voci.filter((v) => sposta(v.categoria)) : voci).map((v) => ({ ...v, gruppo: v.gruppo as Gruppo })) satisfies VoceMese[];
+  const ferieUltime: RateiPersona[] = ultime.map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo, codice: x.codice, nome: x.nome, qualifica: x.qualifica, ferieUnita: x.ferieUnita, ferieSaldo: x.ferieSaldo, ferieMatur: x.ferieMatur, ferieGoduto: x.ferieGoduto, rolSaldo: x.rolSaldo, exfestSaldo: x.exfestSaldo }));
+  // le righe lunghe vanno al browser impacchettate (vedi pacco.ts): stessi valori, molto meno peso
   const dati: DatiBuste = {
     totali: tot.map((t) => ({ ...t, gruppo: t.gruppo as Gruppo })),
-    voci: voci.map((v) => ({ ...v, gruppo: v.gruppo as Gruppo })),
+    voci: impacca(vociScheda, ["mese", "station", "gruppo", "categoria", "voce", "importo", "ore", "persone"]),
     oreStation: orePerStation(o),
-    oreStr: o.filter((x) => x.oreStr > 0).map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo, codice: x.codice, nome: x.nome, oreLav: x.oreLav, oreStr: x.oreStr })),
+    oreStr: impacca(o.filter((x) => x.oreStr > 0), ["mese", "station", "gruppo", "codice", "nome", "oreLav", "oreStr"]),
     ferieStation: feriePerStation(r),
-    stime, rateiFerie: rateiF, fineAnno: fineAnno(r, ultime, stime), valoriAssenze: valori,
-    ferieUltime: ultime.map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo, codice: x.codice, nome: x.nome, qualifica: x.qualifica, ferieUnita: x.ferieUnita, ferieSaldo: x.ferieSaldo, ferieMatur: x.ferieMatur, ferieGoduto: x.ferieGoduto, rolSaldo: x.rolSaldo, exfestSaldo: x.exfestSaldo })),
+    stime: impacca(conChiave(stime), ["k", "mese", "ferie", "rol", "exfest"]), rateiFerie: rateiF, fineAnno: impacca(fineAnnoInRighe(fineAnno(r, ultime, stime)), COLONNE_FINE_ANNO), valoriAssenze: impacca(conChiave(valori), ["k", "ferieGg", "rolH", "exfH"]),
+    ferieUltime: impacca(ferieUltime, ["mese", "station", "gruppo", "codice", "nome", "qualifica", "ferieUnita", "ferieSaldo", "ferieMatur", "ferieGoduto", "rolSaldo", "exfestSaldo"]),
     addebiti: addebiti.map((a) => ({ mese: a.mese, station: a.station, gruppo: a.gruppo as Gruppo, codice: a.codice, nome: a.nome, tipo: a.tipo as TipoAddebito, voce: a.voce, importo: a.importo })),
     rotte: rotte.filter((x) => x.rotte !== null).map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo as Gruppo, rotte: x.rotte! })),
   };
+  // somministrati: al browser vanno solo i contratti del cliente aperto (Amazon o GLS), impacchettati
+  const CAMPI_STD: Record<keyof ContrattoStd, 1> = { contratto: 1, matricola: 1, cognome: 1, nome: 1, cliente: 1, station: 1, stationFile: 1, mansione: 1, qualifica: 1, livello: 1, ftPt: 1, pctPt: 1, oreSettimana: 1, dataInizio: 1, primaFine: 1, fineProroga: 1, dataRealeFine: 1, numProroghe: 1, numContratti: 1, motivoCessazione: 1, tipoContratto: 1, ccnl: 1, tariffa: 1, costoOrario: 1, retribuzioneOraria: 1 };
+  const stdScheda = std && { versione: std.versione, contratti: impacca(std.contratti.filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")), Object.keys(CAMPI_STD) as (keyof ContrattoStd)[]) };
   const url = (p: Record<string, string>) => `/personale-buste?${new URLSearchParams({ scheda, ...(gls ? { cliente: "gls" } : {}), ...p })}`;
   const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const attiva = SCHEDE.find(([id]) => id === scheda)!;
@@ -96,9 +108,9 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
         </div>
       </nav>
       <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}</span><Guida {...GUIDE[scheda]} /></h2>
-      {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} />}
+      {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} tutte={q.tutte === "1"} hrefTutte={`${url({ tutte: "1" })}#rol-exf`} />}
       {scheda === "organico" && incroci && <Incroci d={incroci} />}
-      {scheda === "organico" && <Somministrati key={gls ? "std-gls" : "std"} dati={std} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />}
+      {scheda === "organico" && <Somministrati key={gls ? "std-gls" : "std"} dati={stdScheda} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />}
       {scheda === "tracking" && confronto && <Confronto d={confronto} />}
       {SCHEDA_CLIENT[scheda] && (tot.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora buste caricate.</p> : <BusteClient key={`${gls ? "gls" : "amazon"}-${scheda}`} dati={dati} gls={gls} scheda={SCHEDA_CLIENT[scheda]} />)}
       <p className="text-sm text-ink-muted print:hidden">Cerchi altro? <Link className="text-brand underline" href="/personale-buste/controlli?vista=forfait">Controlli sulle buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=persone">Archivio buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=recap">Persone per mese</Link> · <Link className="text-brand underline" href="/personale-buste/anagrafica">Anagrafica HR completa</Link></p>

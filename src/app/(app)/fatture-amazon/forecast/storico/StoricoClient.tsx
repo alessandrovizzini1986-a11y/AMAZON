@@ -9,8 +9,12 @@ import type { PuntoVersione, Precisione } from "@/domain/forecast/storico";
 import type { DatiStorico } from "./dati";
 import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
+import { espandi, type PuntiCompatti } from "./compatta";
+import { storicoCompleto } from "./actions";
 
-type Props = Omit<DatiStorico, "oggi"> & { oggi: string };
+/** `punti` e `reale` arrivano solo per le settimane recenti e future (`completo` = non c'è altro): il resto si chiede con `storicoCompleto`. */
+type Props = Omit<DatiStorico, "punti"> & { n: number; punti: PuntiCompatti; primaSettimana: string; completo: boolean };
+type Tutto = { per: PuntiCompatti; punti: PuntoVersione[]; reale: DatiStorico["reale"] };
 type Misura = "eur" | "rotte" | "picco";
 type Periodo = "12" | "26" | "ytd";
 type Linea = "TUTTE" | "ND" | "SD";
@@ -28,14 +32,42 @@ const colDelta = (p: number | null) => (p === null ? "" : Math.abs(p) <= 5 ? "" 
 
 type Agg = { settimana: string; versione: string; anticipo: number; v: number; parziale: boolean; swa: number; g: number[] };
 
-export function StoricoClient(p: Props) {
+export function StoricoClient(p0: Props) {
+  // storico intero, chiesto al sito la prima volta che serve; vale finché la pagina non manda dati nuovi
+  const [tuttoStato, setTutto] = useState<Tutto | null>(null);
+  const [carico, setCarico] = useState(false);
+  const [errore, setErrore] = useState(false);
+  const iniziali = useMemo(() => espandi(p0.punti), [p0.punti]);
+  const tutto = tuttoStato && tuttoStato.per === p0.punti ? tuttoStato : null;
+  const p = { ...p0, punti: tutto?.punti ?? iniziali, reale: tutto?.reale ?? p0.reale };
+  /** Dà tutto lo storico, leggendolo dal sito se in pagina ci sono solo le settimane recenti. null = non è riuscito. */
+  const serveTutto = async (): Promise<{ punti: PuntoVersione[]; reale: DatiStorico["reale"] } | null> => {
+    if (p0.completo || tutto) return { punti: p.punti, reale: p.reale };
+    setCarico(true); setErrore(false);
+    try {
+      const r = await storicoCompleto(p0.n, p0.oggi);
+      const t: Tutto = { per: p0.punti, punti: espandi(r.punti), reale: r.reale };
+      setTutto(t);
+      return t;
+    } catch {
+      setErrore(true);
+      return null;
+    } finally {
+      setCarico(false);
+    }
+  };
   const [ds, setDs] = useState("TUTTE");
   const [linea, setLinea] = useState<Linea>("TUTTE");
   const [misura, setMisura] = useState<Misura>("eur");
   const S = p.settimanaCorrente;
   const [periodo, setPeriodo] = useState<Periodo>("12");
   const [sposta, setSposta] = useState(0); // settimane di spostamento all'indietro (solo 12 e 26 settimane)
-  const primaSett = useMemo(() => p.punti.reduce((m, x) => (x.settimana < m ? x.settimana : m), S), [p.punti, S]);
+  // se la pagina manda dati nuovi lo storico intero letto prima non vale più: si torna al periodo che i dati in pagina coprono,
+  // invece di mostrare un periodo lungo con le sole settimane recenti
+  if (!p0.completo && !tutto && (periodo !== "12" || sposta !== 0)) { setPeriodo("12"); setSposta(0); }
+  const primaSett = p0.primaSettimana;
+  const cambiaPeriodo = async (v: Periodo) => { if (v !== "12" && !(await serveTutto())) return; setPeriodo(v); setSposta(0); };
+  const indietro = async () => { if (!(await serveTutto())) return; setSposta((x) => x + (periodo === "26" ? 13 : 4)); };
   const finestra = useMemo(() => {
     if (periodo === "ytd") { let w = S; for (let i = 0; i < 60 && numeroSettimana(w) !== 1; i++) w = addGiorni(w, -7); const n = Math.round((Date.parse(S) - Date.parse(w)) / (7 * 864e5)) + 3; return Array.from({ length: n }, (_, i) => addGiorni(w, 7 * i)); }
     const n = Number(periodo);
@@ -130,9 +162,11 @@ export function StoricoClient(p: Props) {
   const flottaDisp = (s: string) => (p.flotta[s]?.attivi ?? 0) + (p.flotta[s]?.sostitutivi ?? 0);
 
   const excel = async () => {
+    const t = await serveTutto();
+    if (!t) return;
     const wb = new (await import("exceljs")).default.Workbook(); wb.creator = "FleetDSP";
     tabella(wb.addWorksheet("Tendenza"), "Tendenza", [{ name: "Settimana" }, { name: "Week" }, { name: "Versione" }, { name: "Versione wk" }, { name: "Anticipo" }, { name: "DS" }, { name: "Rotte" }, { name: "Rotte ND" }, { name: "Rotte SD" }, { name: "€ previsti", numFmt: "#,##0.00" }, { name: "€ ND", numFmt: "#,##0.00" }, { name: "€ SD", numFmt: "#,##0.00" }, { name: "Rotta max in un giorno" }, { name: "Furgoni" }, { name: "SWA simulate" }, { name: "Parziale" }, { name: "Fatturato €", numFmt: "#,##0.00" }],
-      p.punti.map((x) => [x.settimana, x.week, x.versione, x.versioneWeek, x.anticipo, x.station, x.rotte, x.rotteND, x.rotteSD, x.eur, x.eurND, x.eurSD, Math.max(...x.giorniND.map((y, i) => y + x.giorniSD[i])), x.furgoni, x.swaSimulate, x.parziale ? "sì" : "", p.reale[`${x.station}|${x.settimana}`]?.eur ?? null]));
+      t.punti.map((x) => [x.settimana, x.week, x.versione, x.versioneWeek, x.anticipo, x.station, x.rotte, x.rotteND, x.rotteSD, x.eur, x.eurND, x.eurSD, Math.max(...x.giorniND.map((y, i) => y + x.giorniSD[i])), x.furgoni, x.swaSimulate, x.parziale ? "sì" : "", t.reale[`${x.station}|${x.settimana}`]?.eur ?? null]));
     tabella(wb.addWorksheet("Precisione"), "Precisione", [{ name: "DS" }, { name: "Anticipo (settimane)" }, { name: "Errore medio %" }, { name: "Settimane" }], p.precisione.map((x) => [x.station, x.anticipo === 3 ? "3+" : x.anticipo, x.errore, x.settimane]));
     tabella(wb.addWorksheet("Furgoni"), "Furgoni", [{ name: "DS" }, { name: "Settimana" }, { name: "Week" }, { name: "Picco next" }, { name: "Picco same A/B/C" }, { name: "Furgoni necessari" }, { name: "Picco stesso giorno" }, { name: "Flotta disponibile" }, { name: "In officina" }, { name: "Delta" }, { name: "Parziale" }],
       p.stations.flatMap((s) => settFut.map((w) => { const x = ult.get(`${s}|${w}`); return [s, w, numeroSettimana(w), x?.piccoND ?? null, x?.piccoSD ?? null, x?.furgoni ?? null, x?.piccoStessoGiorno ?? null, flottaDisp(s), p.flotta[s]?.officina ?? 0, x ? flottaDisp(s) - x.furgoni : null, x?.parziale ? "sì" : ""]; })));
@@ -155,13 +189,15 @@ export function StoricoClient(p: Props) {
         {seg(ds, setDs, [["TUTTE", "Tutte"], ...p.stations.map((s) => [s, s] as [string, string])], "DS")}
         {seg(linea, setLinea, [["TUTTE", "ND + SD"], ["ND", "ND"], ["SD", "SD"]], "Linea")}
         {seg(misura, setMisura, [["eur", "€ previsti"], ["rotte", "Rotte"], ["picco", "Rotta massima"]], "Misura")}
-        {seg(periodo, (v: Periodo) => { setPeriodo(v); setSposta(0); }, [["12", "12 settimane"], ["26", "6 mesi"], ["ytd", "Da inizio anno"]], "Periodo")}
+        {seg(periodo, (v: Periodo) => { void cambiaPeriodo(v); }, [["12", "12 settimane"], ["26", "6 mesi"], ["ytd", "Da inizio anno"]], "Periodo")}
         <div className="flex items-center gap-1.5">
-          <button type="button" className="btn-secondary h-10 px-3" aria-label="Periodo precedente" disabled={periodo === "ytd" || finestra[0] <= primaSett} onClick={() => setSposta((x) => x + (periodo === "26" ? 13 : 4))}>‹</button>
+          <button type="button" className="btn-secondary h-10 px-3" aria-label="Periodo precedente" disabled={carico || periodo === "ytd" || finestra[0] <= primaSett} onClick={() => { void indietro(); }}>‹</button>
           <span className="min-w-28 text-center text-sm text-ink-muted">{wk(finestra[0])} – {wk(finestra.at(-1)!)}</span>
           <button type="button" className="btn-secondary h-10 px-3" aria-label="Periodo successivo" disabled={periodo === "ytd" || sposta === 0} onClick={() => setSposta((x) => Math.max(0, x - (periodo === "26" ? 13 : 4)))}>›</button>
         </div>
-        <button type="button" className="btn-secondary ml-auto h-10" onClick={excel}>Scarica Excel</button> <Aiuto k="forecast.storico.excel" />
+        {carico && <span className="text-sm text-ink-muted" role="status">Leggo tutto lo storico…</span>}
+        {errore && <span className="text-sm text-danger" role="alert">Non sono riuscito a leggere lo storico: riprova.</span>}
+        <button type="button" className="btn-secondary ml-auto h-10" onClick={excel} disabled={carico}>Scarica Excel</button> <Aiuto k="forecast.storico.excel" />
       </section>
 
       <section className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Sintesi">

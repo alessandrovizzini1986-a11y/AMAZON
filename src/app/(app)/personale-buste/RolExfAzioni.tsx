@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { spacchetta, type Pacco } from "./pacco";
 import { recapRolExf, type RolExfDaGodere } from "@/domain/personale/buste";
 
 type Persona = RolExfDaGodere & { valore: number | null };
 
 /** Copia per Teams (tabella vera, con il testo di riserva) e Excel con riepilogo e dettaglio persona per persona. */
-export function RolExfAzioni({ persone, anno, scadenza, mesiRestanti, gls }: { persone: Persona[]; anno: number; scadenza: string; mesiRestanti: number; gls: boolean }) {
+export function RolExfAzioni({ persone: pacco, anno, scadenza, mesiRestanti, gls }: { persone: Pacco<Persona>; anno: number; scadenza: string; mesiRestanti: number; gls: boolean }) {
   const [esito, setEsito] = useState("");
+  const persone = useMemo(() => spacchetta(pacco), [pacco]); // arrivano impacchettate (vedi pacco.ts): sono tutte, non solo quelle in tabella
   const r = recapRolExf(persone, { anno, scadenza, mesiRestanti });
   const conferma = (t: string) => { setEsito(t); window.setTimeout(() => setEsito(""), 2500); };
   const copia = async () => {

@@ -3,12 +3,12 @@ import { ETICHETTA_STATO, type Stato } from "@/domain/carburante/riconciliazione
 import type { DatiRiconciliazione, RigaPagina } from "@/lib/carburante/riconciliazione";
 import { bloccato, GRUPPI } from "@/components/navModel";
 
-/** riga come arriva al browser: senza i rifornimenti grezzi e con il minimo dei pagamenti Q8 (pagina più leggera) */
-export type RigaVista = Omit<RigaPagina, "eventi" | "q8"> & { q8: { identificativo: string | null; impianto: string | null; prodotto: string | null }[] };
+/** riga come arriva al browser: senza i rifornimenti grezzi e, dei pagamenti Q8, solo la carta (quanti sono lo dice la lunghezza): pagina più leggera */
+export type RigaVista = Omit<RigaPagina, "eventi" | "q8"> & { q8: { identificativo: string | null }[] };
 export type DatiVista = Omit<DatiRiconciliazione, "righe"> & { righe: RigaVista[] };
 export const perVista = (d: DatiRiconciliazione): DatiVista => ({
   ...d,
-  righe: d.righe.map(({ eventi: _e, q8, ...r }) => ({ ...r, q8: q8.map((x) => ({ identificativo: x.identificativo, impianto: x.impianto, prodotto: x.prodotto })) })),
+  righe: d.righe.map(({ eventi: _e, q8, ...r }) => ({ ...r, q8: q8.map((x) => ({ identificativo: x.identificativo })) })),
 });
 
 /** chiave in TourVisto (sul server, per utente) della guida di questa pagina */

@@ -2,11 +2,16 @@
 
 import type ExcelJS from "exceljs";
 import { scarica } from "@/lib/presenze/excelUtil";
-import { ETICHETTA_VOCE, type RecapVoce, type RigaClassificata, type SettimanaCarburante } from "@/domain/fatture/rimborsi";
+import { useState } from "react";
+import { ETICHETTA_VOCE } from "@/domain/fatture/rimborsi";
+import { datiExcelRimborsi } from "./actions";
 
-/** Excel per le contestazioni: recap mese × voce × DS e tutte le righe di fattura usate. */
-export function ExportRimborsi({ anno, righe, recap, settimane }: { anno: number; righe: RigaClassificata[]; recap: { mese: string; recap: RecapVoce[] }[]; settimane: SettimanaCarburante[] }) {
-  const vai = async () => {
+/** Excel per le contestazioni: recap mese × voce × DS e tutte le righe di fattura usate. I dati si leggono al clic. */
+export function ExportRimborsi({ anno }: { anno: number }) {
+  const [attesa, setAttesa] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const crea = async () => {
+    const { righe, recap, settimane } = await datiExcelRimborsi(anno);
     const wb = new (await import("exceljs")).default.Workbook();
     const eur = "#,##0.00";
     const r = wb.addWorksheet("Recap");
@@ -27,5 +32,14 @@ export function ExportRimborsi({ anno, righe, recap, settimane }: { anno: number
     for (const w of [r, d, c]) w.views = [{ state: "frozen", ySplit: 1 }];
     await scarica(wb, `Rimborsi_Amazon_${anno}.xlsx`);
   };
-  return <button type="button" className="btn-secondary" onClick={vai}>Scarica Excel {anno}</button>;
+  const vai = async () => {
+    setAttesa(true); setErr(null);
+    try { await crea(); } catch { setErr("Non sono riuscito a preparare l'Excel: riprova."); } finally { setAttesa(false); }
+  };
+  return (
+    <>
+      <button type="button" className="btn-secondary" onClick={vai} disabled={attesa}>{attesa ? "Preparo l'Excel…" : `Scarica Excel ${anno}`}</button>
+      {err && <span className="text-xs text-danger">{err}</span>}
+    </>
+  );
 }

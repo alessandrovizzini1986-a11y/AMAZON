@@ -4,6 +4,7 @@ import { PageHeader, StatusBadge, SourceNote } from "@/components/ui";
 import { createUserAction, toggleUserActiveAction, resetUserPasswordAction, changeUserRoleAction, setUserPasswordAction, setUserMenuAction } from "./actions";
 import { vociDelRuolo } from "@/components/navModel";
 import { Aiuto } from "@/components/Aiuto";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const ROLE_LABEL: Record<string, string> = { ADMIN: "Admin", RESP_MEZZI: "Resp. 
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; ok?: string; menu?: string }>;
 }) {
   const io = await requireRole("ADMIN");
   const params = await searchParams;
@@ -57,7 +58,7 @@ export default async function UsersPage({
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u.id}>
+              <tr key={u.id} id={`u-${u.id}`} className="scroll-mt-24">
                 <td className="font-semibold">{u.lastName} {u.firstName}{u.superAdmin && <span className="ml-2 rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-brand">Super admin</span>}</td>
                 <td className="text-xs">{u.email}</td>
                 <td colSpan={2}>
@@ -86,8 +87,12 @@ export default async function UsersPage({
                     <input className="input h-9 w-44 py-0 text-xs" name="password" type="text" minLength={8} maxLength={100} required autoComplete="off" placeholder="Nuova password (min 8)" aria-label={`Nuova password per ${u.firstName} ${u.lastName}`} />
                     <button className="btn-secondary py-1 px-2 text-xs whitespace-nowrap">Imposta password</button>
                   </form>
-                  {io.superAdmin && !u.superAdmin && (
-                    <details className="mt-2">
+                  {/* le spunte del menu si disegnano solo per la persona aperta (?menu=): per tutti insieme la pagina pesava il doppio */}
+                  {io.superAdmin && !u.superAdmin && params.menu !== u.id && (
+                    <Link href={`/users?menu=${u.id}#u-${u.id}`} className="mt-2 block text-xs font-semibold text-brand" title="Apre le spunte delle voci di menu di questa persona">▸ Menu che vede{u.menuNascosti.length ? ` (${u.menuNascosti.length} nascosti)` : " (tutti)"}</Link>
+                  )}
+                  {io.superAdmin && !u.superAdmin && params.menu === u.id && (
+                    <details className="mt-2" open>
                       <summary className="cursor-pointer text-xs font-semibold text-brand">Menu che vede{u.menuNascosti.length ? ` (${u.menuNascosti.length} nascosti)` : " (tutti)"}</summary>
                       <form action={setUserMenuAction.bind(null, u.id)} className="mt-2 flex flex-col gap-2 rounded-control border border-line p-3">
                         {vociDelRuolo(u.role).map((g) => (

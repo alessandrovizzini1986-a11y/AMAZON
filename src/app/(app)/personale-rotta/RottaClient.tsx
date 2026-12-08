@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Guida } from "@/components/Guida";
 import { perPersona, type RigaRotta } from "@/domain/personale/costoRotta";
+import { espandi, type RigheCompatte } from "./compatta";
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -11,13 +12,18 @@ const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b 
 const td = "px-2 py-1.5 border-b border-slate-100", tdn = td + " text-right tabular-nums";
 const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 type Ordine = "costoRotta" | "costoAssenze" | "rotte" | "ggAssenze";
+/** Righe dell'elenco dei driver mostrate subito: il resto si apre con un pulsante o si trova con la ricerca. */
+const RIGHE_SUBITO = 60;
 type TestoGuida = { cosa: string; da: string; come?: string; perche?: string };
 
-export function RottaClient({ righe, mesi, mesiPayroll, mesiBuste, esclusi }: { righe: RigaRotta[]; mesi: string[]; mesiPayroll: string[]; mesiBuste: string[]; esclusi: number }) {
+export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi }: { compatte: RigheCompatte; mesi: string[]; mesiPayroll: string[]; mesiBuste: string[]; esclusi: number }) {
   const [mese, setMese] = useState(mesi[mesi.length - 1] ?? "");
   const [station, setStation] = useState("");
   const [ordine, setOrdine] = useState<Ordine>("costoRotta");
   const [cerca, setCerca] = useState("");
+  // elenco lungo: prima le prime righe, il resto a richiesta. Numeri in alto, tabella per station, ricerca ed Excel lavorano sempre su tutti i driver
+  const [tutte, setTutte] = useState(false);
+  const righe = useMemo(() => espandi(compatte), [compatte]);
   const delPeriodo = useMemo(() => (mese === "TUTTI" ? perPersona(righe) : righe.filter((r) => r.mese === mese)), [righe, mese]);
   const stations = useMemo(() => [...new Set(delPeriodo.map((r) => r.station).filter(Boolean))].sort(), [delPeriodo]);
   const filtrate = useMemo(() => delPeriodo.filter((r) => (!station || r.station === station) && (!cerca || r.nome.toLowerCase().includes(cerca.toLowerCase()))), [delPeriodo, station, cerca]);
@@ -106,7 +112,7 @@ export function RottaClient({ righe, mesi, mesiPayroll, mesiBuste, esclusi }: { 
             <th className={th}>#</th><th className={th}>Driver</th><th className={th}>Station</th><th className={thn}>PT</th><th className={thn}>Costo</th><th className={thn}>Rotte</th>
             <th className={thn} title="malattia + infortunio + altre assenze">Gg assenza</th><th className={thn}>Gg ferie/ROL</th><th className={thn}>Costo per rotta</th><th className={thn}>Senza assenze</th><th className={thn}>Costo assenze</th>
           </tr></thead>
-          <tbody>{ordinate.map((r, i) => (
+          <tbody>{(tutte ? ordinate : ordinate.slice(0, RIGHE_SUBITO)).map((r, i) => (
             <tr key={r.matr + r.mese}>
               <td className={td + " text-ink-muted"}>{i + 1}</td><td className={td + " font-medium"}>{r.nome}</td><td className={td}>{r.station}</td><td className={tdn}>{r.pctPt ? `${Math.round(r.pctPt)}%` : "FT"}</td>
               <td className={tdn} title={r.fonte === "payroll" ? "dal payroll" : r.fonte === "buste" ? "stimato dalle buste" : "in parte dal payroll, in parte dalle buste"}>{eur(r.costo)}{r.fonte !== "payroll" && <span className="text-ink-faint">°</span>}</td><td className={tdn}>{r.rotte}{r.rotteStimate && <span className="text-ink-faint" title="stimate dalle ore lavorate">*</span>}</td>
@@ -116,6 +122,10 @@ export function RottaClient({ righe, mesi, mesiPayroll, mesiBuste, esclusi }: { 
             </tr>
           ))}</tbody>
         </table></div>
+        {ordinate.length > RIGHE_SUBITO && (tutte
+          ? <p className="flex flex-wrap items-center gap-3 text-sm text-ink-muted"><button type="button" className="btn-secondary" onClick={() => setTutte(false)}>Mostra solo le prime {RIGHE_SUBITO}</button></p>
+          : <p className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {RIGHE_SUBITO} driver di {ordinate.length}, nell&apos;ordine scelto. I numeri in alto e l&apos;Excel li contano tutti. Cerca un nome qui sopra, oppure
+            <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {ordinate.length} righe</button></p>)}
         <p className="text-xs text-ink-muted">* rotte stimate dalle ore lavorate · ° costo stimato dalle buste (manca il payroll). Passa il mouse sui giorni di assenza per il dettaglio.</p>
       </section>
     </div>

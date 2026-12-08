@@ -6,6 +6,7 @@ import { reale, realeGiorni } from "@/domain/forecast/previsione";
 import { addGiorni, chiusa, fatturataTutta, inizioSettimana, numeroSettimana } from "@/domain/forecast/settimane";
 import { precisione, storico, ultimaVersione, type PuntoVersione, type Precisione } from "@/domain/forecast/storico";
 import { versioniForecast } from "@/lib/forecastVersioni";
+import { calibraPrima, righePerSettimana } from "../dati";
 
 export type DatiStorico = {
   oggi: string; settimanaCorrente: string; versioneInUso: { nd: string | null; sd: string | null };
@@ -15,21 +16,26 @@ export type DatiStorico = {
 
 /** Tutte le versioni dei forecast caricati, con € calcolati con la calibrazione adatta a ogni settimana target. */
 export async function calcolaStorico(n: number, oggi: string): Promise<DatiStorico> {
-  const [vers, rotte, veicoli] = await Promise.all([
+  // prima data del forecast: basta a sapere da quando servono le fatture, così tutte le letture partono insieme
+  const prima = (await db.forecastRoute.aggregate({ _min: { data: true } }))._min.data?.toISOString().slice(0, 10) ?? null;
+  const primaData = prima !== null && prima < addGiorni(oggi, -14) ? prima : addGiorni(oggi, -14);
+  const daQuando = addGiorni(inizioSettimana(primaData), -7 * (n + 8));
+  const [vers, rotte, veicoli, linee, stationsDb] = await Promise.all([
     versioniForecast(),
     db.forecastRoute.findMany({ select: { fileId: true, data: true, station: true, cycle: true, classe: true, routes: true } }),
     db.vehicle.groupBy({ by: ["stationId", "stato"], where: { stato: { in: ["ATTIVO", "SOSTITUTIVO", "IN_OFFICINA"] } }, _count: { _all: true } }),
+    db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(daQuando + "T00:00:00Z") } }, select: { ds: true, data: true, classe: true, quantita: true, avere: true } }),
+    db.station.findMany({ select: { id: true, code: true } }),
   ]);
   const righeFc = rotte.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes }));
-  const primaData = righeFc.reduce((m, r) => (r.data < m ? r.data : m), addGiorni(oggi, -14));
-  const daQuando = addGiorni(inizioSettimana(primaData), -7 * (n + 8));
-  const linee = await db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(daQuando + "T00:00:00Z") } }, select: { ds: true, data: true, classe: true, quantita: true, avere: true } });
   const righe: RigaCalibrazione[] = linee.map((l) => ({ ds: dsAmazon(l.ds), data: l.data.toISOString().slice(0, 10), classe: l.classe, quantita: l.quantita, avere: Number(l.avere) }));
   const calOggi = calibra(righe, finestra(righe, n, oggi));
+  // i conti su una settimana sola (calibrazione di una settimana chiusa, fatturato) si fanno sulle righe di quelle settimane: stesso risultato
+  const sett = righePerSettimana(righe);
   const cache = new Map<string, Calibrazione>();
   const calPer = (w: string) => {
     if (!chiusa(w, oggi)) return calOggi;
-    if (!cache.has(w)) cache.set(w, calibra(righe, finestra(righe, n, oggi, w)));
+    if (!cache.has(w)) cache.set(w, calibraPrima(sett, n, oggi, w));
     return cache.get(w)!;
   };
   const punti = storico(vers, righeFc, calPer);
@@ -40,11 +46,12 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
   const realeMap: DatiStorico["reale"] = {};
   for (const p of ultimaVersione(punti)) {
     if (!conFatturato(p.station, p.settimana)) continue;
-    const r = reale(righe, p.station, p.settimana);
-    if (r) { const g = realeGiorni(righe, p.station, p.settimana); realeMap[`${p.station}|${p.settimana}`] = { eur: r.avere, rotte: r.rotte, eurND: r.avereND, rotteND: r.rotteND, eurSD: r.avereSD, rotteSD: r.rotteSD, giorniND: g.nd, giorniSD: g.sd }; }
+    const dellaSettimana = sett.di([p.settimana]);
+    const r = reale(dellaSettimana, p.station, p.settimana);
+    if (r) { const g = realeGiorni(dellaSettimana, p.station, p.settimana); realeMap[`${p.station}|${p.settimana}`] = { eur: r.avere, rotte: r.rotte, eurND: r.avereND, rotteND: r.rotteND, eurSD: r.avereSD, rotteSD: r.rotteSD, giorniND: g.nd, giorniSD: g.sd }; }
   }
-  const prec = precisione(punti, (s, w) => realeMap[`${s}|${w}`]?.eur ?? null, (w) => chiusa(w, oggi) || Object.keys(realeMap).some((k) => k.endsWith(`|${w}`)));
-  const stationsDb = await db.station.findMany({ select: { id: true, code: true } });
+  const conReale = new Set(Object.keys(realeMap).map((k) => k.slice(k.indexOf("|") + 1)));
+  const prec = precisione(punti, (s, w) => realeMap[`${s}|${w}`]?.eur ?? null, (w) => chiusa(w, oggi) || conReale.has(w));
   const code = new Map(stationsDb.map((s) => [s.id, s.code]));
   const flotta: DatiStorico["flotta"] = {};
   for (const v of veicoli) {

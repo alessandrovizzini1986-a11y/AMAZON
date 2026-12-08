@@ -8,8 +8,8 @@ import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { leggiFoglio } from "@/lib/fatture/xlsxStream";
-import { consolidamentiPrevisti, contrattoDaRiga, isIntestazioneMog, type ContrattoMog } from "@/domain/mog/mog";
-import { aggiungiVariazioneMog, anteprimaMog, importaMog, importaVariazioniMog } from "../actions";
+import { contrattoDaRiga, isIntestazioneMog, type ConsolidamentoMog, type ContrattoMog } from "@/domain/mog/mog";
+import { aggiungiVariazioneMog, anteprimaMog, contrattiMogInUso, importaMog, importaVariazioniMog } from "../actions";
 import { aumentiDaExcel, aumentiDaPdf, meseDaNomeFile, unisciAumenti, type AumentoLetto, type AumentoUnito } from "@/domain/mog/aumenti";
 import { pagineDaPdf } from "@/lib/fatture/pdf";
 
@@ -90,8 +90,8 @@ export function VariazioneMog({ lavoratori }: { lavoratori: { cf: string; nome: 
 }
 
 /** Consolidamenti previsti dal file MOG salvato, per mese e station. */
-export function ConsolidamentiMog({ contratti, daMese, variazioni }: { contratti: ContrattoMog[]; daMese: string; variazioni: { cf: string; pctNuova: number; validaDal: string }[] }) {
-  const cons = consolidamentiPrevisti(contratti, daMese, variazioni);
+/** `cons` = consolidamenti previsti, già calcolati sul server (consolidamentiPrevisti): al browser non serve tutto il file MOG. */
+export function ConsolidamentiMog({ cons }: { cons: ConsolidamentoMog[] }) {
   if (!cons.length) return null;
   const mesi = [...new Set(cons.map((c) => c.dal.slice(0, 7)))].sort();
   const st = [...new Set(cons.map((c) => c.station))].sort();
@@ -109,7 +109,7 @@ export function ConsolidamentiMog({ contratti, daMese, variazioni }: { contratti
 }
 
 /** Aumenti MOG da file: PDF "Mog_Cambio_Lavoratore…" (data, % prima/dopo) + Excel "Aumenti MOG PS" (codice fiscale). */
-export function AumentiMog({ contratti }: { contratti: ContrattoMog[] }) {
+export function AumentiMog() {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
@@ -135,7 +135,8 @@ export function AumentiMog({ contratti }: { contratti: ContrattoMog[] }) {
         }
       }
       if (scartati.length) setErrore(`Nessun aumento MOG trovato in: ${scartati.join(", ")}. Servono il PDF delle lettere "Mog_Cambio…" o l'Excel con le colonne "Codice fiscale" e "Nuova % MOG".`);
-      if (letti.length) setDati({ file: files.map((f) => f.name), righe: unisciAumenti(letti, contratti, dataDefault) });
+      // i lavoratori del file MOG in uso si leggono dal sito adesso, solo se c'è qualcosa da abbinare
+      if (letti.length) setDati({ file: files.map((f) => f.name), righe: unisciAumenti(letti, await contrattiMogInUso().catch(() => { throw new Error("Non riesco a leggere dal sito il file MOG in uso: controlla la connessione e trascina di nuovo i file."); }), dataDefault) });
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
   const validi = dati?.righe.filter((r) => r.cf && r.validaDal) ?? [];

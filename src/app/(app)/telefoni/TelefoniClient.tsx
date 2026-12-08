@@ -1,7 +1,7 @@
 "use client";
 
 import { Aggiornato } from "@/components/Aggiornato";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
@@ -9,14 +9,11 @@ import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { scarica } from "@/lib/presenze/excelUtil";
-import { abbina, ETICHETTA_SITUAZIONE, SITUAZIONI, leggiWind, rangoFoglio, righeLocali, situazioneConWind, type RigaLocale, type Sim, type Situazione, type Telefono } from "@/domain/telefoni/censimento";
+import { abbina, ETICHETTA_SITUAZIONE, SITUAZIONI, leggiWind, rangoFoglio, righeLocali, type RigaLocale, type Situazione } from "@/domain/telefoni/censimento";
 import { Spiega } from "@/components/Spiega";
-import { impostaSituazione, mostraCodici, salvaCensimento } from "./actions";
+import { elencoCompleto, impostaSituazione, mostraCodici, salvaCensimento } from "./actions";
+import { conSituazione, RIGHE_SUBITO, STATIONS, type Riepilogo, type RigaStation, type SimVista, type TelVista } from "./riepilogo";
 
-export type SimVista = Omit<Sim, "pin" | "puk" | "fonti"> & { haPin: boolean; haPuk: boolean; fonti: string; manuale: Situazione | null };
-export type TelVista = Omit<Telefono, "fonti"> & { fonti: string; manuale: Situazione | null };
-
-const STATIONS = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1", "GLS"];
 const PROV = { tutte: "Tutte", abbinate: "Wind e censimento", soloWind: "Solo Wind: paghiamo, non censite", soloCens: "Solo censimento: non a canone Wind" } as const;
 type Prov = keyof typeof PROV;
 const it = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -24,11 +21,7 @@ const BADGE: Record<Situazione, string> = { ASSEGNATO: "badge-ok", ROTAZIONE: "b
 const SIT_FILTRO = { attivi: "Solo attivi", dismessi: "Solo dismessi", tutti: "Tutti", ...ETICHETTA_SITUAZIONE } as const;
 
 /** Telefoni e SIM attivi per station: totale, assegnati, a rotazione, scorta, stato non indicato. */
-function TabellaStation({ telefoni, sim }: { telefoni: { station: string | null; sit: Situazione }[]; sim: { station: string | null; sit: Situazione }[] }) {
-  const sta = [...STATIONS, "?"];
-  const conta = (xs: { station: string | null; sit: Situazione }[], s: string, f: (x: Situazione) => boolean) => xs.filter((x) => (x.station ?? "?") === s && f(x.sit)).length;
-  const t = telefoni.map((x) => ({ station: x.station, sit: x.sit })), m = sim.map((x) => ({ station: x.station, sit: x.sit }));
-  const righe = sta.map((s) => ({ s, att: conta(t, s, (x) => x !== "DISMESSO"), ass: conta(t, s, (x) => x === "ASSEGNATO"), rot: conta(t, s, (x) => x === "ROTAZIONE"), sco: conta(t, s, (x) => x === "SCORTA"), nd: conta(t, s, (x) => x === "ATTIVO"), dis: conta(t, s, (x) => x === "DISMESSO"), sim: conta(m, s, (x) => x !== "DISMESSO") })).filter((r) => r.att || r.dis || r.sim);
+function TabellaStation({ righe }: { righe: RigaStation[] }) {
   const tot = (k: keyof (typeof righe)[number]) => righe.reduce((a, r) => a + (r[k] as number), 0);
   const n = (v: number) => (v ? v.toLocaleString("it-IT") : "—");
   return (
@@ -75,20 +68,49 @@ function CellaSituazione({ tipo, chiave, sit, auto, manuale, puo }: { tipo: "SIM
   );
 }
 
-export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoCaricare, puoCodici }: { sim: SimVista[]; telefoni: TelVista[]; aggiornatoIl: string | null; puoCaricare: boolean; puoCodici: boolean }) {
+type Elenco = { sim: SimVista[]; telefoni: TelVista[] };
+
+export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare, puoCodici }: { subito: Elenco; riepilogo: Riepilogo; aggiornatoIl: string | null; puoCaricare: boolean; puoCodici: boolean }) {
   const router = useRouter();
-  const sim = useMemo(() => simDb.map((x) => { const auto = situazioneConWind(x); return { ...x, auto, sit: x.manuale ?? auto }; }), [simDb]);
-  const telefoni = useMemo(() => telDb.map((x) => { const auto = situazioneConWind(x); return { ...x, auto, sit: x.manuale ?? auto }; }), [telDb]);
+  // All'apertura arrivano i numeri già contati sul server e le prime righe. L'elenco completo si carica
+  // una volta sola, appena serve: un filtro, la ricerca, "Mostra altre" o l'Excel lavorano sempre su tutto.
+  const [tutto, setTutto] = useState<Elenco | null>(null);
+  const [erroreElenco, setErroreElenco] = useState(false);
+  const inCorso = useRef<Promise<Elenco> | null>(null);
+  const caricaTutto = useCallback((): Promise<Elenco> => {
+    if (!inCorso.current) {
+      setErroreElenco(false);
+      const p: Promise<Elenco> = elencoCompleto().then((x) => { setTutto(x); return x; }).finally(() => { if (inCorso.current === p) inCorso.current = null; });
+      inCorso.current = p;
+    }
+    return inCorso.current;
+  }, []);
+  // dopo una correzione o un nuovo caricamento il server rimanda le prime righe: se l'elenco completo è aperto, si rilegge
+  const completo = useRef(false); completo.current = tutto !== null;
+  useEffect(() => { if (completo.current) caricaTutto().catch(() => setErroreElenco(true)); }, [subito, caricaTutto]);
+
+  const sim = useMemo(() => (tutto?.sim ?? subito.sim).map(conSituazione), [tutto, subito]);
+  const telefoni = useMemo(() => (tutto?.telefoni ?? subito.telefoni).map(conSituazione), [tutto, subito]);
   const [sitF, setSitF] = useState<keyof typeof SIT_FILTRO>("attivi");
   const okSit = (x: Situazione) => sitF === "tutti" || (sitF === "attivi" ? x !== "DISMESSO" : sitF === "dismessi" ? x === "DISMESSO" : x === sitF);
-  const [scheda, setScheda] = useState<"sim" | "tel" | "carica">(sim.length ? "sim" : "carica");
-  const [st, setSt] = useState(""); const [prov, setProv] = useState<Prov>("tutte"); const [stato, setStato] = useState(""); const [q, setQ] = useState(""); const [n, setN] = useState(200);
+  const [scheda, setScheda] = useState<"sim" | "tel" | "carica">(R.sim ? "sim" : "carica");
+  const [st, setSt] = useState(""); const [prov, setProv] = useState<Prov>("tutte"); const [stato, setStato] = useState(""); const [q, setQ] = useState(""); const [n, setN] = useState(RIGHE_SUBITO);
   const prov_ = (inWind: boolean, censita: boolean) => prov === "tutte" || (prov === "abbinate" && inWind && censita) || (prov === "soloWind" && inWind && !censita) || (prov === "soloCens" && !inWind);
   const cerca = (xs: (string | null)[]) => !q.trim() || xs.some((v) => v?.toLowerCase().includes(q.trim().toLowerCase()));
-  const simF = useMemo(() => sim.filter((x) => okSit(x.sit) && (!st || (st === "?" ? !x.station : x.station === st)) && prov_(x.inWind, !!x.fonti) && (!stato || (x.stato ?? "—") === stato) && cerca([x.numero, x.iccid, x.tag, x.assegnatario, x.imei, x.note])), [sim, st, prov, stato, q, sitF]); // eslint-disable-line react-hooks/exhaustive-deps
-  const telF = useMemo(() => telefoni.filter((x) => okSit(x.sit) && (!st || (st === "?" ? !x.station : x.station === st)) && prov_(x.inWind, !!x.fonti) && (!stato || (x.stato ?? "—") === stato) && cerca([x.imei, x.tag, x.modello, x.assegnatario, x.numero, x.note])), [telefoni, st, prov, stato, q, sitF]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stati = [...new Set((scheda === "tel" ? telefoni : sim).map((x) => x.stato ?? "—"))].sort();
-  const simW = sim.filter((x) => x.inWind), telW = telefoni.filter((x) => x.inWind);
+  const filtraSim = (xs: typeof sim) => xs.filter((x) => okSit(x.sit) && (!st || (st === "?" ? !x.station : x.station === st)) && prov_(x.inWind, !!x.fonti) && (!stato || (x.stato ?? "—") === stato) && cerca([x.numero, x.iccid, x.tag, x.assegnatario, x.imei, x.note]));
+  const filtraTel = (xs: typeof telefoni) => xs.filter((x) => okSit(x.sit) && (!st || (st === "?" ? !x.station : x.station === st)) && prov_(x.inWind, !!x.fonti) && (!stato || (x.stato ?? "—") === stato) && cerca([x.imei, x.tag, x.modello, x.assegnatario, x.numero, x.note]));
+  const simF = useMemo(() => filtraSim(sim), [sim, st, prov, stato, q, sitF]); // eslint-disable-line react-hooks/exhaustive-deps
+  const telF = useMemo(() => filtraTel(telefoni), [telefoni, st, prov, stato, q, sitF]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stati = scheda === "tel" ? R.statiTel : R.statiSim;
+  // con i filtri di partenza e le prime righe bastano i dati arrivati con la pagina; per tutto il resto serve l'elenco completo
+  const bastaSubito = sitF === "attivi" && !st && prov === "tutte" && !stato && !q.trim() && n <= RIGHE_SUBITO;
+  const serveTutto = scheda !== "carica" && !bastaSubito && !tutto;
+  useEffect(() => { if (serveTutto) caricaTutto().catch(() => setErroreElenco(true)); }, [serveTutto, caricaTutto]);
+  // quante righe passano i filtri: su tutto l'elenco, anche quando in pagina ci sono solo le prime
+  const quanteSim = tutto ? simF.length : R.simAttive, quantiTel = tutto ? telF.length : R.telAttivi;
+  const attesa = erroreElenco
+    ? <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">Non riesco a leggere l&apos;elenco completo. <button type="button" className="font-semibold underline" onClick={() => caricaTutto().catch(() => setErroreElenco(true))}>Riprova</button></p>
+    : <p className="text-sm text-ink-muted">Leggo l&apos;elenco completo…</p>;
 
   // ── carica file
   const [lavoro, setLavoro] = useState(false); const [msg, setMsg] = useState<string[]>([]); const [err, setErr] = useState<string | null>(null);
@@ -125,14 +147,17 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
   };
 
   const esporta = async () => {
+    // l'Excel prende sempre tutte le righe che passano i filtri, non solo quelle in pagina
+    let simX = simF, telX = telF;
+    if (!tutto) { const t = await caricaTutto().catch(() => null); if (!t) { setErroreElenco(true); return; } simX = filtraSim(t.sim.map(conSituazione)); telX = filtraTel(t.telefoni.map(conSituazione)); }
     const wb = new (await import("exceljs")).default.Workbook();
     const foglio = (nome: string, col: string[], rows: (string | number | null)[][]) => {
       const ws = wb.addWorksheet(nome); ws.addRow(col).font = { bold: true }; rows.forEach((r) => ws.addRow(r)); ws.columns.forEach((c) => { c.width = 18; }); ws.views = [{ state: "frozen", ySplit: 1 }]; ws.autoFilter = { from: "A1", to: { row: 1, column: col.length } };
     };
     foglio("SIM", ["Numero", "Situazione", "ICCID", "Wind", "Stato Wind", "Attivazione", "Piano", "Contratto", "Station", "TAG", "Assegnatario", "Stato", "IMEI", "PIN presente", "PUK presente", "Note", "Fonti"],
-      simF.map((x) => [x.numero, ETICHETTA_SITUAZIONE[x.sit], x.iccid, x.inWind ? "sì" : "no", x.statoWind, x.attivazione, x.piano, x.contratto, x.station, x.tag, x.assegnatario, x.stato, x.imei, x.haPin ? "sì" : "no", x.haPuk ? "sì" : "no", x.note, x.fonti]));
+      simX.map((x) => [x.numero, ETICHETTA_SITUAZIONE[x.sit], x.iccid, x.inWind ? "sì" : "no", x.statoWind, x.attivazione, x.piano, x.contratto, x.station, x.tag, x.assegnatario, x.stato, x.imei, x.haPin ? "sì" : "no", x.haPuk ? "sì" : "no", x.note, x.fonti]));
     foglio("Telefoni", ["IMEI", "Situazione", "Wind", "Stato Wind", "Attivazione", "Contratto", "Station", "TAG", "Modello", "Assegnatario", "Stato", "Numero SIM", "Note", "Fonti"],
-      telF.map((x) => [x.imei, ETICHETTA_SITUAZIONE[x.sit], x.inWind ? "sì" : "no", x.statoWind, x.attivazione, x.contratto, x.station, x.tag, x.modello, x.assegnatario, x.stato, x.numero, x.note, x.fonti]));
+      telX.map((x) => [x.imei, ETICHETTA_SITUAZIONE[x.sit], x.inWind ? "sì" : "no", x.statoWind, x.attivazione, x.contratto, x.station, x.tag, x.modello, x.assegnatario, x.stato, x.numero, x.note, x.fonti]));
     await scarica(wb, `Telefoni_e_SIM_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
@@ -150,23 +175,25 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 md:grid-cols-4">
-        <Kpi k="telefoni.simWind" titolo="SIM Wind a canone" valore={simW.length} nota={`${simW.filter((x) => x.fonti).length} trovate nei file delle station`} />
-        <Kpi k="telefoni.nonCensite" titolo="SIM Wind non censite" valore={simW.filter((x) => !x.fonti).length} nota="paghiamo ma non sappiamo dove sono: da cercare o cessare" tono={simW.some((x) => !x.fonti) ? "text-warn" : ""} />
-        <Kpi k="telefoni.attivi" titolo="Telefoni attivi" valore={telefoni.filter((x) => x.sit !== "DISMESSO").length} nota={`${telW.length} a noleggio Wind (${telW.filter((x) => !x.fonti).length} non censiti); ${telefoni.filter((x) => x.sit === "DISMESSO").length} dismessi`} />
-        <Kpi k="telefoni.codici" titolo="PIN / PUK noti" valore={`${sim.filter((x) => x.haPin).length} / ${sim.filter((x) => x.haPuk).length}`} nota={`su ${sim.length} SIM; si leggono con "Mostra"`} />
+        <Kpi k="telefoni.simWind" titolo="SIM Wind a canone" valore={R.simWind} nota={`${R.simWindCensite} trovate nei file delle station`} />
+        <Kpi k="telefoni.nonCensite" titolo="SIM Wind non censite" valore={R.simWindNonCensite} nota="paghiamo ma non sappiamo dove sono: da cercare o cessare" tono={R.simWindNonCensite > 0 ? "text-warn" : ""} />
+        <Kpi k="telefoni.attivi" titolo="Telefoni attivi" valore={R.telAttivi} nota={`${R.telWind} a noleggio Wind (${R.telWindNonCensiti} non censiti); ${R.telDismessi} dismessi`} />
+        <Kpi k="telefoni.codici" titolo="PIN / PUK noti" valore={`${R.conPin} / ${R.conPuk}`} nota={`su ${R.sim} SIM; si leggono con "Mostra"`} />
       </div>
-      {sim.length > 0 && <TabellaStation telefoni={telefoni} sim={sim} />}
+      {R.sim > 0 && <TabellaStation righe={R.station} />}
       <p className="text-xs text-ink-muted">Ultimo caricamento: <Aggiornato il={aggiornatoIl} prefisso="" vecchioDopo={40} />.</p>
       <div className="flex flex-wrap gap-2">
-        {[["sim", `SIM (${sim.length})`], ["tel", `Telefoni (${telefoni.length})`], ...(puoCaricare ? [["carica", "Carica i file"]] : [])].map(([k, l]) => (
-          <button key={k} type="button" className={`min-h-[44px] rounded-full border px-4 text-sm font-semibold ${scheda === k ? "border-brand bg-brand text-white" : "border-line bg-surface-raised"}`} onClick={() => { setScheda(k as typeof scheda); setStato(""); setN(200); }}>{l}</button>
+        {[["sim", `SIM (${R.sim})`], ["tel", `Telefoni (${R.telefoni})`], ...(puoCaricare ? [["carica", "Carica i file"]] : [])].map(([k, l]) => (
+          <button key={k} type="button" className={`min-h-[44px] rounded-full border px-4 text-sm font-semibold ${scheda === k ? "border-brand bg-brand text-white" : "border-line bg-surface-raised"}`} onClick={() => { setScheda(k as typeof scheda); setStato(""); setN(RIGHE_SUBITO); }}>{l}</button>
         ))}
       </div>
 
       {scheda === "sim" && <>
         {filtri}
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">{simF.length.toLocaleString("it-IT")} SIM<Guida cosa="L'elenco delle SIM con i filtri scelti: il numero nel titolo dice quante sono. In giallo le SIM che paghiamo a Wind ma che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per numero di telefono. All'inizio si vedono solo le SIM attive: per le dismesse cambia il filtro Situazione." perche="Per trovare una SIM e sapere dov'è, a chi è assegnata e se la paghiamo." /></h2>
+          <h2 className="mb-2 text-[19px] font-semibold">{serveTutto ? "" : `${quanteSim.toLocaleString("it-IT")} `}SIM<Guida cosa="L'elenco delle SIM con i filtri scelti: il numero nel titolo dice quante sono. In giallo le SIM che paghiamo a Wind ma che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per numero di telefono. All'inizio si vedono solo le SIM attive: per le dismesse cambia il filtro Situazione. La pagina mostra le prime righe: le altre si aprono con il pulsante in fondo; filtri, ricerca ed Excel lavorano sempre su tutte." perche="Per trovare una SIM e sapere dov'è, a chi è assegnata e se la paghiamo." /></h2>
+          {serveTutto ? attesa : <>
+          {erroreElenco && attesa}
           <table className="table-base text-sm">
             <thead><tr><th>Numero</th><th>Situazione</th><th>Wind</th><th>Station</th><th>TAG</th><th>Assegnatario</th><th>Stato</th><th>ICCID</th><th>Piano / attivazione</th><th>PIN / PUK</th><th>Note</th></tr></thead>
             <tbody>{simF.slice(0, n).map((x) => (
@@ -180,14 +207,17 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
               </tr>
             ))}</tbody>
           </table>
-          {simF.length > n && <button type="button" className="btn-secondary mt-3" onClick={() => setN(n + 500)}>Mostra altre {Math.min(500, simF.length - n)}</button>}
+          {quanteSim > n && <button type="button" className="btn-secondary mt-3" onClick={() => setN(n + 500)}>Mostra altre {Math.min(500, quanteSim - n)}</button>}
+          </>}
         </section>
       </>}
 
       {scheda === "tel" && <>
         {filtri}
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">{telF.length.toLocaleString("it-IT")} telefoni<Guida cosa="L'elenco dei telefoni con i filtri scelti: il numero nel titolo dice quanti sono. In giallo i telefoni a noleggio Wind che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per IMEI. All'inizio si vedono solo i telefoni attivi: per i dismessi cambia il filtro Situazione." perche="Per trovare un telefono e sapere dov'è, a chi è assegnato e se lo paghiamo." /></h2>
+          <h2 className="mb-2 text-[19px] font-semibold">{serveTutto ? "T" : `${quantiTel.toLocaleString("it-IT")} t`}elefoni<Guida cosa="L'elenco dei telefoni con i filtri scelti: il numero nel titolo dice quanti sono. In giallo i telefoni a noleggio Wind che non sono in nessun file delle station." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Una riga per IMEI. All'inizio si vedono solo i telefoni attivi: per i dismessi cambia il filtro Situazione. La pagina mostra le prime righe: le altre si aprono con il pulsante in fondo; filtri, ricerca ed Excel lavorano sempre su tutte." perche="Per trovare un telefono e sapere dov'è, a chi è assegnato e se lo paghiamo." /></h2>
+          {serveTutto ? attesa : <>
+          {erroreElenco && attesa}
           <table className="table-base text-sm">
             <thead><tr><th>IMEI</th><th>Situazione</th><th>Wind</th><th>Station</th><th>TAG</th><th>Modello</th><th>Assegnatario</th><th>Stato</th><th>SIM</th><th>Note</th></tr></thead>
             <tbody>{telF.slice(0, n).map((x) => (
@@ -199,7 +229,8 @@ export function TelefoniClient({ sim: simDb, telefoni: telDb, aggiornatoIl, puoC
               </tr>
             ))}</tbody>
           </table>
-          {telF.length > n && <button type="button" className="btn-secondary mt-3" onClick={() => setN(n + 500)}>Mostra altri {Math.min(500, telF.length - n)}</button>}
+          {quantiTel > n && <button type="button" className="btn-secondary mt-3" onClick={() => setN(n + 500)}>Mostra altri {Math.min(500, quantiTel - n)}</button>}
+          </>}
         </section>
       </>}
 

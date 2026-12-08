@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { SITUAZIONI, type Situazione } from "@/domain/telefoni/censimento";
+import { leggiCensimento } from "./dati";
 
 const s = (n: number) => z.string().max(n).nullable();
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
@@ -35,6 +36,14 @@ export async function salvaCensimento(input: { sim: z.infer<typeof sim>[]; telef
   await audit({ userId: user.id, action: "telefoni.censimento", entity: "Sim", meta: { file: v.file, sim: v.sim.length, simWind: v.sim.filter((x) => x.inWind).length, telefoni: v.telefoni.length, telefoniWind: v.telefoni.filter((x) => x.inWind).length } });
   revalidatePath("/telefoni");
   return { sim: v.sim.length, telefoni: v.telefoni.length };
+}
+
+/** Tutte le SIM e tutti i telefoni (senza PIN e PUK): la pagina li chiede quando servono filtri, ricerca, altre righe o l'Excel. */
+export async function elencoCompleto() {
+  const user = await requireUser();
+  assertCan(user, "telefoni.view");
+  const { sim, telefoni } = await leggiCensimento();
+  return { sim, telefoni };
 }
 
 /** Corregge a mano la situazione di una SIM o di un telefono (null = torna a quella calcolata dai file). */

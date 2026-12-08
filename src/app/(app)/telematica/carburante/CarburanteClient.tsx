@@ -21,6 +21,8 @@ import {
 
 const PAGINA = "/telematica/carburante";
 const PASSO_RIGHE = 200;
+/** righe disegnate subito (ognuna c'è due volte: scheda per il telefono e riga di tabella per il PC); le altre con «Mostra altre» */
+const RIGHE_SUBITO = 60;
 const num = (x: number) => x.toLocaleString("it-IT");
 const apriDati = () => window.dispatchEvent(new Event(EVENTO_DATI));
 const BREVE: Record<"SERBATOIO_FERMO" | "LITRI" | "LUOGO" | "SENZA_Q8", string> = { SERBATOIO_FERMO: "serbatoio fermo", LITRI: "discrepanza litri", LUOGO: "luogo diverso", SENZA_Q8: "senza Q8" };
@@ -56,7 +58,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
   const params = useSearchParams();
   const f = useMemo(() => filtroDaIndirizzo(params, dati.mese), [params, dati.mese]);
   const [cambioMese, startCambioMese] = useTransition();
-  const [quante, setQuante] = useState(PASSO_RIGHE);
+  const [quante, setQuante] = useState(RIGHE_SUBITO);
   const [daGiustificare, setDaGiustificare] = useState<RigaVista | null>(null);
   const [riaprendo, setRiaprendo] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
   const giornataOk = abilitata(PAGINE.giornata, nascosti);
 
   // senza passare dal server (ricalcolare il mese a ogni interruttore costa secondi): Next aggiorna useSearchParams da solo
-  const scrivi = (nuovo: FiltroCarburante) => { window.history.replaceState(null, "", `${PAGINA}?${queryFiltro(nuovo)}`); setQuante(PASSO_RIGHE); };
+  const scrivi = (nuovo: FiltroCarburante) => { window.history.replaceState(null, "", `${PAGINA}?${queryFiltro(nuovo)}`); setQuante(RIGHE_SUBITO); };
   const cambia = (x: Partial<FiltroCarburante>) => scrivi({ ...f, ...x });
   const cambiaMese = (m: string) => { if (m === f.mese) return; startCambioMese(() => router.replace(`${PAGINA}?${queryFiltro({ ...f, mese: m })}`, { scroll: false })); };
 

@@ -153,6 +153,11 @@ export async function versioniMog() {
   return [...per.values()].sort((a, b) => b.versione.localeCompare(a.versione));
 }
 
+/** Versione (data di chiusura payroll) dell'ultimo file MOG caricato, o null. */
+export async function ultimaVersioneMog(): Promise<string | null> {
+  return (await db.mogContratto.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }).catch(() => null))?.versione ?? null;
+}
+
 /** Contratti MOG dell'ultima versione (o di quella indicata), nel formato del dominio. */
 export async function contrattiMog(versione?: string) {
   const v = versione ?? (await db.mogContratto.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }).catch(() => null))?.versione;

@@ -27,7 +27,8 @@ export default async function AnagrafichePage() {
         dispositivi={dispositivi.map((d) => ({ ...d, aggiornatoIl: d.aggiornatoIl.toISOString() }))}
         puoPin={can(user, "carte.pin")}
         // il PIN non esce mai dalla pagina: si legge uno alla volta con "Mostra" (ADMIN, audit)
-        carte={carte.map(({ pin, ...c }) => ({ ...c, haPin: !!pin, dataBlocco: c.dataBlocco ? c.dataBlocco.toISOString().slice(0, 10) : null, aggiornatoIl: c.aggiornatoIl.toISOString() }))}
+        // data e autore dell'ultima modifica la tabella delle carte non li mostra: non vanno alla pagina
+        carte={carte.map(({ pin, aggiornatoIl: _a, aggiornatoDa: _d, ...c }) => ({ ...c, haPin: !!pin, dataBlocco: c.dataBlocco ? c.dataBlocco.toISOString().slice(0, 10) : null }))}
         imports={imports}
       />
     </div>

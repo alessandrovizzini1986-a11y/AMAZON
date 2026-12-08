@@ -8,6 +8,7 @@ import { SelettoreMese } from "@/components/SelettoreMese";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { nomeRateo, perSezione, type CalendarioCedolino, type TotaleVoce, type VoceCedolino, SEZIONI, posto } from "@/domain/personale/cedolino";
 import { ExportArchivio } from "./ExportArchivio";
+import { doveArchivio } from "./filtro";
 import { recapBuste, type RecapGruppo } from "@/domain/personale/recapBuste";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 
@@ -19,10 +20,12 @@ const nomeMese = (m: string | null) => (m ? `${MESI[Number(m.slice(5, 7))]} ${m.
 const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const data = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
 const GIORNI = ["D", "L", "M", "M", "G", "V", "S"];
+/** Cedolini mostrati subito nell'elenco: gli altri con "Mostra tutte" (?tutte=1) o con la ricerca, che guarda tutti i mesi. */
+const RIGHE_SUBITO = 60;
 
 type Riga = { id: string; meseBusta: string; gruppo: string; station: string; codice: string; nome: string; qualifica: string; livello: string; totCompetenze: number | null; totTrattenute: number | null; netto: number | null; oreLav: number | null; ggLav: number | null; daControllare: boolean; dataCessazione: string | null };
 
-export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; vista?: string }> }) {
+export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; vista?: string; tutte?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
   const ultimo = await db.bustaCedolino.findFirst({ orderBy: { meseBusta: "desc" }, select: { meseBusta: true } }).catch(() => null);
@@ -155,7 +158,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   }
 
   // elenco
-  const dove: Prisma.BustaCedolinoWhereInput = q ? { OR: [{ nome: { contains: q, mode: "insensitive" } }, { codice: { contains: q, mode: "insensitive" } }, { matricola: { contains: q } }] } : { meseBusta: mese, gruppo, ...(station ? { station } : {}) };
+  const filtro = { mese, gruppo, station, q }, dove = doveArchivio(filtro); // lo stesso filtro lo usa l'Excel, che legge i cedolini al clic
   const [righe, mesi] = await Promise.all([
     db.bustaCedolino.findMany({ where: dove, select: sel, orderBy: q ? [{ nome: "asc" }, { meseBusta: "asc" }] : [{ station: "asc" }, { nome: "asc" }], take: 1500 }) as Promise<Riga[]>,
     db.bustaCedolino.groupBy({ by: ["meseBusta", "gruppo"], _count: { _all: true }, orderBy: { meseBusta: "asc" } }),
@@ -172,6 +175,9 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   const url = (p: Record<string, string>) => { // station e vista sempre scritte: il sito ricorda gli ultimi filtri e senza il valore esplicito rimetterebbe quelli vecchi
     const u = new URLSearchParams({ mese, gruppo, station: station || "tutte", vista: sp.vista === "voci" ? "voci" : "persone", ...p }); for (const [k, v] of [...u]) if (!v) u.delete(k); return `/personale-buste/archivio?${u}`; };
   const daContr = righe.filter((r) => r.daControllare).length;
+  // a video le prime righe; tessere, totali ed Excel contano sempre tutti i cedolini trovati
+  const aVideo = sp.tutte === "1" ? righe : righe.slice(0, RIGHE_SUBITO);
+  const hrefTutte = q ? `/personale-buste/archivio?${new URLSearchParams({ q, tutte: "1" })}` : url({ tutte: "1" });
   const mesiCon = new Set(mesi.filter((m) => m.gruppo === gruppo).map((m) => m.meseBusta));
 
   return (
@@ -187,7 +193,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Cerca in tutti i mesi<input name="q" defaultValue={q} placeholder="nome o codice" className="input h-10 w-48" /></label>
           <button className="btn-secondary h-10">Cerca</button>
         </form>
-        <ExportArchivio righe={righe} voci={voci} nome={q ? `ricerca_${q}` : `${mese}_${gruppo}${station ? `_${station}` : ""}`} />
+        <ExportArchivio filtro={filtro} voci={voci} nome={q ? `ricerca_${q}` : `${mese}_${gruppo}${station ? `_${station}` : ""}`} />
       </div>
       {!q && (
         <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Station">
@@ -220,7 +226,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Nome</th>{q && <th>Busta</th>}<th>Station</th><th>Codice</th><th>Qualifica</th><th className="text-right">Ore lav.</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th><th className="text-right">Netto</th><th /></tr></thead>
             <tbody>
-              {righe.map((r) => (
+              {aVideo.map((r) => (
                 <tr key={r.id}>
                   <td><Link className="font-semibold text-brand underline" href={`/personale-buste/archivio?id=${r.id}`}>{r.nome || "(senza nome)"}</Link>{r.dataCessazione && <span className="ml-1 text-xs text-ink-muted">cessato</span>}</td>
                   {q && <td>{nomeMese(r.meseBusta)} · {r.gruppo}</td>}<td>{r.station}</td><td className="font-mono">{r.codice}</td><td>{r.qualifica}</td>
@@ -231,6 +237,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
               {!righe.length && <tr><td colSpan={9} className="text-ink-muted">Nessun cedolino.</td></tr>}
             </tbody>
           </table></div>
+          {aVideo.length < righe.length && <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {aVideo.length} cedolini di {righe.length}. I numeri in alto e l&apos;Excel li contano tutti. Cerca un nome qui sopra, oppure <Link className="btn-secondary" href={hrefTutte} scroll={false}>Mostra tutte le {righe.length} righe</Link></p>}
         </section>
       )}
     </div>
