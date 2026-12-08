@@ -1,0 +1,50 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { ASSENZE_NON_RETRIBUITE } from "@/domain/personale/controlliBuste";
+import { avvisiDaMandare, casiNuovi, chiaveCaso, CONTROLLI_CASO, type Caso, type StatoCaso } from "@/domain/casi";
+import { scaduta } from "@/domain/compliance/stato";
+import { datiAnomalie, datiAssenze, datiForfait } from "@/lib/personale/controlliBuste";
+import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
+
+const mm = (m: string) => m.split("-").reverse().join("/");
+const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
+
+/** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
+export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promise<Caso[]> {
+  const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
+  const [forfait, assenze, anomalie, compliance] = await Promise.all([
+    prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
+    prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
+  ]);
+  return [
+    ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "forfait" })),
+    ...assenze.filter((x) => x.segnale).map((x): Caso => ({ controllo: "ASSENZE", chiave: chiaveCaso.assenza(x, anno), titolo: `${x.nome} (${x.station}): ${ASSENZE_NON_RETRIBUITE[x.famiglia].nome.toLowerCase()}, ${x.segnale}`, href: b + "assenze" })),
+    ...anomalie.netto.map((x): Caso => ({ controllo: "NETTO", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
+    ...anomalie.cessati.map((x): Caso => ({ controllo: "CESSATI", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
+    ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
+    ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${String(r.mese).padStart(2, "0")}/${r.anno} · ${r.folder}`, href: "/compliance" })),
+  ];
+}
+
+/** Lo stato salvato dei casi (gestito, nota, quando è comparso). */
+export const statiCasi = (): Promise<StatoCaso[]> => prova(() => db.controlloCaso.findMany(), []);
+
+/**
+ * Registra i casi comparsi dall'ultima volta e avvisa il titolare per i controlli gravi, una volta sola per caso.
+ * La gira il lavoro notturno. Al primo giro di un controllo i casi si registrano in silenzio.
+ */
+export async function registraCasi(): Promise<{ nuovi: number; avvisi: number }> {
+  const [attuali, salvati] = await Promise.all([casiAttuali(), db.controlloCaso.findMany()]);
+  const nuovi = casiNuovi(attuali, salvati);
+  if (!nuovi.length) return { nuovi: 0, avvisi: 0 };
+  const daAvvisare = avvisiDaMandare(nuovi, salvati);
+  await db.controlloCaso.createMany({ data: nuovi.map((c) => ({ controllo: c.controllo, chiave: c.chiave, titolo: c.titolo.slice(0, 200) })), skipDuplicates: true });
+  if (!daAvvisare.length) return { nuovi: nuovi.length, avvisi: 0 };
+  const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
+  const dati = daAvvisare.flatMap((a) => capi.map((c) => ({
+    userId: c.id, titolo: `${CONTROLLI_CASO[a.controllo]}: ${a.casi.length} ${a.casi.length === 1 ? "caso nuovo" : "casi nuovi"}`,
+    testo: a.casi.slice(0, 5).map((x) => x.titolo).join(" · ") + (a.casi.length > 5 ? ` · e altri ${a.casi.length - 5}` : ""), href: a.casi[0].href, etichetta: "Apri il controllo", creataDa: "Controlli del sito",
+  })));
+  await db.notificaUtente.createMany({ data: dati });
+  return { nuovi: nuovi.length, avvisi: dati.length };
+}

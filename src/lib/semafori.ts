@@ -7,6 +7,8 @@ import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/perso
 import { datiConfronto } from "@/lib/personale/confronto";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
+import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
+import { statiCasi } from "@/lib/casi";
 
 const ARCHIVIO = "l'Archivio buste: i cedolini letti dai PDF dei LUL";
 const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
@@ -17,7 +19,8 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  */
 export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<Semaforo[]> {
   const oggi = oggiRoma();
-  const [forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf] = await Promise.all([
+    statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), prova(() => datiConfronto()),
     prova(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
     prova(() => righeCompliance({ anno })),
@@ -27,21 +30,26 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
     }),
     prova(() => rolExfInScadenza()),
   ]);
+  // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
+  const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
+  const gestiti = (tutti: number, aperti: number) => (tutti > aperti ? ` · ${tutti - aperti} già gestiti` : "");
   const euro = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
   const s: Semaforo[] = [];
   const metti = (x: Omit<Semaforo, "livello"> & { grave?: boolean }) => { const { grave, ...r } = x; s.push({ ...r, livello: livello(x.casi, grave) }); };
 
-  const err = forfait?.conErrore ?? null;
+  const errT = forfait?.conErrore ?? null, err = errT?.filter((x) => aperto("FORFAIT")(chiaveCaso.forfait(x))) ?? null;
   metti({ id: "forfait", gruppo: "Buste paga", titolo: "Straordinari pagati a chi ha il forfait", casi: err ? err.length : null, grave: true,
-    dettaglio: err?.length ? `${euro(err.reduce((a, x) => a + x.straordinari + x.supplementari, 0))} pagati in più nel ${anno}` : "nessuna busta con forfait e straordinari insieme", href: `/personale-buste/controlli?vista=forfait&station=tutte&anno=${anno}`,
+    dettaglio: err?.length ? `${euro(err.reduce((a, x) => a + x.straordinari + x.supplementari, 0))} pagati in più nel ${anno}${gestiti(errT!.length, err.length)}` : `nessuna busta aperta con forfait e straordinari insieme${gestiti(errT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=forfait&station=tutte&anno=${anno}`,
     guida: { cosa: "Buste dell'anno in cui c'è il forfait e, insieme, straordinari o supplementari pagati.", da: ARCHIVIO, come: "Chi ha la voce \"Straordinario a forfait\" e nello stesso mese voci di straordinario o supplementare con un importo.", perche: "Il forfait copre già gli straordinari: pagarli anche a ore è pagare due volte." } });
-  const seg = assenze?.filter((x) => x.segnale) ?? null;
+  const segT = assenze?.filter((x) => x.segnale) ?? null, seg = segT?.filter((x) => aperto("ASSENZE")(chiaveCaso.assenza(x, anno))) ?? null;
   metti({ id: "assenze", gruppo: "Buste paga", titolo: "Sospensioni e permessi non retribuiti pagati lo stesso", casi: seg ? seg.length : null, grave: true,
-    dettaglio: seg?.length ? `stima da recuperare ${euro(seg.reduce((a, x) => a + x.mancante, 0))}` : "tutte le assenze senza paga risultano trattenute", href: `/personale-buste/controlli?vista=assenze&station=tutte&anno=${anno}`,
+    dettaglio: seg?.length ? `stima da recuperare ${euro(seg.reduce((a, x) => a + x.mancante, 0))}${gestiti(segT!.length, seg.length)}` : `nessun caso aperto${gestiti(segT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=assenze&station=tutte&anno=${anno}`,
     guida: { cosa: "Persone con sospensioni, permessi non retribuiti, assenze ingiustificate, aspettativa o sciopero in calendario e trattenuta mancante o troppo bassa in busta.", da: ARCHIVIO, come: "Ore in calendario contro euro trattenuti, sull'anno per persona. La sospensione cautelare non è contata.", perche: "Sono giorni senza diritto alla paga che risultano pagati." } });
-  const an = anomalie ? anomalie.netto.length + anomalie.cessati.length + anomalie.trasferte.length : null;
+  const anT = anomalie ? anomalie.netto.length + anomalie.cessati.length + anomalie.trasferte.length : 0;
+  const ap = anomalie ? { netto: anomalie.netto.filter((x) => aperto("NETTO")(chiaveCaso.busta(x))).length, cessati: anomalie.cessati.filter((x) => aperto("CESSATI")(chiaveCaso.busta(x))).length, trasferte: anomalie.trasferte.filter((x) => aperto("TRASFERTE")(chiaveCaso.busta(x))).length } : null;
+  const an = ap ? ap.netto + ap.cessati + ap.trasferte : null;
   metti({ id: "anomalie", gruppo: "Buste paga", titolo: "Buste da guardare", casi: an,
-    dettaglio: anomalie ? `${anomalie.netto.length} con netto a zero, ${anomalie.cessati.length} dopo la cessazione, ${anomalie.trasferte.length} con trasferte oltre i giorni lavorati` : "", href: `/personale-buste/controlli?vista=anomalie&station=tutte&anno=${anno}`,
+    dettaglio: ap ? `${ap.netto} con netto a zero, ${ap.cessati} dopo la cessazione, ${ap.trasferte} con trasferte oltre i giorni lavorati${gestiti(anT, an ?? 0)}` : "", href: `/personale-buste/controlli?vista=anomalie&station=tutte&anno=${anno}`,
     guida: { cosa: "Buste con netto zero o negativo, emesse oltre un mese dopo la cessazione, o con più trasferte dei giorni lavorati.", da: ARCHIVIO, come: "Tre ricerche sui cedolini dell'anno.", perche: "Sono segnali da guardare caso per caso, non errori certi." } });
   const car = carenza?.filter((x) => x.segnale) ?? null;
   metti({ id: "carenza", gruppo: "Buste paga", titolo: "Tanti eventi di malattia e carenza sempre piena", casi: car ? car.length : null,

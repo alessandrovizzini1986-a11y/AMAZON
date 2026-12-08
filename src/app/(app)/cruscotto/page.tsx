@@ -1,3 +1,4 @@
+import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
@@ -24,12 +25,13 @@ function Scarto({ v, invertito = false }: { v: number | null; invertito?: boolea
   return <span className={Math.abs(v) < 0.05 ? "" : male ? "font-semibold text-danger" : "text-ok"}>{segno(v)}%</span>;
 }
 
-function Tessera({ titolo, valore, sotto, tono, href, children }: { titolo: string; valore: string; sotto?: React.ReactNode; tono?: "danger" | "ok"; href: string; children?: React.ReactNode }) {
+function Tessera({ titolo, valore, sotto, tono, href, children, mese }: { titolo: string; valore: string; sotto?: React.ReactNode; tono?: "danger" | "ok"; href: string; children?: React.ReactNode; /** confronto con l'ultimo mese completo */ mese?: React.ReactNode }) {
   return (
     <div className="card relative flex flex-col gap-1 p-4">
       <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{titolo}{children && <Suggerimento>{children}</Suggerimento>}</div>
       <Link href={href} className={`text-2xl font-bold tabular-nums tracking-tight hover:underline md:text-[28px] ${tono === "danger" ? "text-danger" : tono === "ok" ? "text-ok" : "text-ink"}`}>{valore}</Link>
       {sotto && <div className="text-xs text-ink-muted">{sotto}</div>}
+      {mese && <div className="text-xs">{mese}</div>}
     </div>
   );
 }
@@ -43,6 +45,15 @@ const righePers = (r: RigaCruscotto): [string, string][] => [["Costo SIC", eur(r
 export default async function CruscottoPage() {
   const user = await requireSuperAdmin();
   const c = await datiCruscotto();
+  const um = c.ultimoMese;
+  // ultimo mese completo contro la media dell'anno: per i costi, più alto è peggio
+  const mesePrima = (mese: number | null, annoV: number | null, allaPari = true) => {
+    if (!um || mese === null || annoV === null) return null;
+    // fonti diverse (stima il mese, contabilità l'anno): si mostra il numero senza dire se sale o scende
+    if (!allaPari) return <span className="text-ink-muted">{nomeMese(um.mese)}, da stima: {eur(mese, 2)}</span>;
+    const d = mese - annoV, su = d > 0.005, giu = d < -0.005;
+    return <span className={su ? "text-danger" : giu ? "text-ok" : "text-ink-muted"}>{nomeMese(um.mese)}: {eur(mese, 2)} {su ? "▲" : giu ? "▼" : "="} {su || giu ? `${eur(Math.abs(d), 2)} ${su ? "sopra" : "sotto"} l\u2019anno` : "come l\u2019anno"}</span>;
+  };
   const t = c.totale;
   const righe = [...c.righe, t];
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
@@ -67,6 +78,15 @@ export default async function CruscottoPage() {
         <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone per mese (dalle buste)</Link>
       </div>
 
+      {c.novita.length > 0 && (
+        <section aria-labelledby="nov" className="card p-4 md:p-5">
+          <h2 id="nov" className="text-[19px] font-semibold">Cosa è cambiato negli ultimi 3 giorni<Guida cosa="Le cose nuove dagli ultimi tre giorni: casi comparsi nei controlli, furgoni rimasti la notte a casa di un lavoratore, file caricati." da="Le date che ogni sezione del sito salva già quando registra un caso o un caricamento." come="Si prendono i casi dei controlli comparsi per la prima volta, le notti a casa e i caricamenti con data negli ultimi tre giorni, dal più recente." perche="Per accorgerti di cosa è cambiato senza aprire ogni pagina." /></h2>
+          <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+            {c.novita.slice(0, 12).map((n, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-2"><span className="w-12 shrink-0 font-mono text-xs text-ink-muted">{ggmm(n.giorno)}</span><span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${n.tipo === "controllo" ? "bg-danger" : "bg-slate-300"}`} /><Link className="hover:underline" href={n.href}>{n.testo}</Link></li>)}
+          </ul>
+          {c.novita.length > 12 && <p className="mt-2 text-xs text-ink-muted">E altre {c.novita.length - 12}. Tutti i casi aperti sono in <Link className="text-brand underline" href="/controlli">Controlli</Link>.</p>}
+        </section>
+      )}
       <section aria-labelledby="cap">
         <h2 id="cap" className="mb-3 text-[19px] font-semibold">Capacità</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -119,12 +139,12 @@ export default async function CruscottoPage() {
       <section aria-labelledby="cos">
         <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          <Tessera titolo="Furgoni" valore={eur(t.mezziRotta, 2)} href="/conto-economico" sotto={c.mesiMezzi.length ? `per rotta · ${mesiMezzi}` : "mancano i canoni"}><RigheSuggerimento righe={righeMezzi(t)} nota={notaMezzi} /></Tessera>
-          <Tessera titolo="Carburante lordo" valore={eur(t.carbLordo, 2)} href="/fatture-amazon/carburante" sotto={`per rotta, ${c.anno}`}><RigheSuggerimento righe={righeLordo(t)} nota={notaYtd} /></Tessera>
-          <Tessera titolo="Carburante netto" valore={eur(t.carbNetto, 2)} tono={t.carbNetto === null ? undefined : t.carbNetto > 0 ? "danger" : "ok"} href="/fatture-amazon/carburante" sotto={t.carbNetto !== null && t.carbNetto <= 0 ? "il rimborso copre la spesa" : "resta a tuo carico"}><RigheSuggerimento righe={righeNetto(t)} nota={notaYtd} /></Tessera>
-          <Tessera titolo="Personale SIC" valore={eur(t.persSicRotta, 2)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo SIC", eur(t.persSic)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
-          <Tessera titolo="Personale STD" valore={eur(t.persStdRotta, 2)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo STD", eur(t.persStd)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
-          <Tessera titolo="Personale totale" valore={eur(t.persTotRotta, 2)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={righePers(t)} nota={notaPers} /></Tessera>
+          <Tessera titolo="Furgoni" valore={eur(t.mezziRotta, 2)} mese={mesePrima(um?.mezziRotta ?? null, t.mezziRotta)} href="/conto-economico" sotto={c.mesiMezzi.length ? `per rotta · ${mesiMezzi}` : "mancano i canoni"}><RigheSuggerimento righe={righeMezzi(t)} nota={notaMezzi} /></Tessera>
+          <Tessera titolo="Carburante lordo" valore={eur(t.carbLordo, 2)} mese={mesePrima(um?.carbLordo ?? null, t.carbLordo)} href="/fatture-amazon/carburante" sotto={`per rotta, ${c.anno}`}><RigheSuggerimento righe={righeLordo(t)} nota={notaYtd} /></Tessera>
+          <Tessera titolo="Carburante netto" valore={eur(t.carbNetto, 2)} mese={mesePrima(um?.carbNetto ?? null, t.carbNetto)} tono={t.carbNetto === null ? undefined : t.carbNetto > 0 ? "danger" : "ok"} href="/fatture-amazon/carburante" sotto={t.carbNetto !== null && t.carbNetto <= 0 ? "il rimborso copre la spesa" : "resta a tuo carico"}><RigheSuggerimento righe={righeNetto(t)} nota={notaYtd} /></Tessera>
+          <Tessera titolo="Personale SIC" valore={eur(t.persSicRotta, 2)} mese={mesePrima(um?.persSicRotta ?? null, t.persSicRotta, um?.personaleAllaPari)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo SIC", eur(t.persSic)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
+          <Tessera titolo="Personale STD" valore={eur(t.persStdRotta, 2)} mese={mesePrima(um?.persStdRotta ?? null, t.persStdRotta, um?.personaleAllaPari)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={[["Costo STD", eur(t.persStd)], ["Rotte fatturate", num(t.rottePers)]]} nota={notaPers} /></Tessera>
+          <Tessera titolo="Personale totale" valore={eur(t.persTotRotta, 2)} mese={mesePrima(um?.persTotRotta ?? null, t.persTotRotta, um?.personaleAllaPari)} href="/costi" sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={righePers(t)} nota={notaPers} /></Tessera>
         </div>
         {c.mesiSenzaPersonale.length > 0 && <p className="mt-2 text-xs text-warn">Il costo del personale non copre tutto l&apos;anno: mancano {c.mesiSenzaPersonale.map(nomeMese).join(", ")}. Si completa salvando la stima o il consuntivo di quei mesi in Costi.</p>}
       </section>

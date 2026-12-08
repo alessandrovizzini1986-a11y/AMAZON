@@ -2085,3 +2085,19 @@ model ArcadePunteggio {
 
   @@index([stagione, punti])
 }
+
+// Un caso trovato da un controllo (Controlli): serve a sapere quando è comparso (avviso una volta sola, novità del
+// Cruscotto) e se il titolare lo ha già gestito, con la sua nota. I casi li calcola sempre il controllo: qui c'è solo lo stato.
+model ControlloCaso {
+  controllo String // FORFAIT | ASSENZE | NETTO | CESSATI | TRASFERTE | COMPLIANCE
+  chiave    String // stabile per quel controllo (persona e mese, persona e tipo di assenza…)
+  titolo    String // una riga leggibile del caso
+  stato     String    @default("APERTO") // APERTO | GESTITO
+  nota      String?
+  vistoIl   DateTime  @default(now())
+  gestitoDa String?
+  gestitoIl DateTime?
+
+  @@id([controllo, chiave])
+  @@index([vistoIl])
+}

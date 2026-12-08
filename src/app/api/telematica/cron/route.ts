@@ -1,3 +1,4 @@
+import { registraCasi } from "@/lib/casi";
 import { NextRequest, NextResponse } from "next/server";
 import { scaricoNotturno } from "@/lib/telematica/scarico";
 import { inviaPromemoriaForecast } from "@/lib/forecast/promemoria";
@@ -20,6 +21,8 @@ export async function GET(req: NextRequest) {
   await inviaPromemoriaForecast().catch(() => 0);
   // da dicembre a marzo, una volta al mese: ROL ed ex festività ancora da far godere
   await inviaAvvisoRolExf().catch(() => 0);
+  // controlli: i casi comparsi da ieri si registrano e, per quelli gravi, parte un avviso (una volta sola per caso)
+  await registraCasi().catch(() => null);
   try {
     const e = await scaricoNotturno();
     // furgoni la notte a casa di un lavoratore: storico del giorno appena scaricato e, se è definitivo, avviso del mattino

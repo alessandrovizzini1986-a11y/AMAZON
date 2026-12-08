@@ -1,0 +1,45 @@
+/**
+ * Casi dei controlli: un caso è una cosa trovata da un controllo (una busta con forfait e straordinari, una persona
+ * con una sospensione non trattenuta…). Il controllo li ricalcola ogni volta; qui c'è solo cosa ne è stato fatto.
+ */
+export const CONTROLLI_CASO = { FORFAIT: "Straordinari pagati a chi ha il forfait", ASSENZE: "Assenze non retribuite pagate", NETTO: "Netto zero o negativo", CESSATI: "Busta dopo la cessazione", TRASFERTE: "Trasferte oltre i giorni lavorati", COMPLIANCE: "Compliance: documento scaduto" } as const;
+export type ControlloCaso = keyof typeof CONTROLLI_CASO;
+/** Controlli gravi: un caso nuovo fa partire un avviso al titolare. */
+export const CASI_CON_AVVISO: ControlloCaso[] = ["FORFAIT", "ASSENZE", "COMPLIANCE"];
+
+export type Caso = { controllo: ControlloCaso; chiave: string; titolo: string; href: string };
+export type StatoCaso = { controllo: string; chiave: string; stato: string; nota: string | null; vistoIl?: Date | string; gestitoDa?: string | null; gestitoIl?: Date | string | null };
+
+const k = (c: { controllo: string; chiave: string }) => `${c.controllo}|${c.chiave}`;
+export const chiaveCaso = {
+  forfait: (x: { codice: string; mese: string }) => `${x.codice}|${x.mese}`,
+  assenza: (x: { codice: string; famiglia: string }, anno: number) => `${x.codice}|${x.famiglia}|${anno}`,
+  busta: (x: { mese: string; gruppo: string; station: string; codice: string }) => `${x.mese}|${x.gruppo}|${x.station}|${x.codice}`,
+};
+
+/** Casi mai visti prima (non ancora salvati). */
+export const casiNuovi = (attuali: Caso[], salvati: StatoCaso[]): Caso[] => { const s = new Set(salvati.map(k)); return attuali.filter((c) => !s.has(k(c))); };
+/** Casi ancora aperti: quelli di oggi che il titolare non ha segnato come gestiti. */
+export const casiAperti = (attuali: Caso[], salvati: StatoCaso[]): Caso[] => { const g = new Set(salvati.filter((x) => x.stato === "GESTITO").map(k)); return attuali.filter((c) => !g.has(k(c))); };
+/** Stato di ogni caso per chiave (per le tabelle dei controlli). */
+export const statoPerChiave = (salvati: StatoCaso[], controllo: ControlloCaso): Record<string, StatoCaso> => Object.fromEntries(salvati.filter((x) => x.controllo === controllo).map((x) => [x.chiave, x]));
+
+/**
+ * Per quali controlli avvisare e con quanti casi nuovi. Un controllo che non ha ancora nessun caso salvato è al primo
+ * giro: i suoi casi si registrano in silenzio (non sono "nuovi", c'erano già).
+ */
+export function avvisiDaMandare(nuovi: Caso[], salvati: StatoCaso[]): { controllo: ControlloCaso; casi: Caso[] }[] {
+  const conStoria = new Set(salvati.map((x) => x.controllo));
+  return CASI_CON_AVVISO.map((c) => ({ controllo: c, casi: nuovi.filter((x) => x.controllo === c) })).filter((x) => x.casi.length > 0 && conStoria.has(x.controllo));
+}
+
+/**
+ * Casi comparsi da `da` in poi, per le novità del Cruscotto. Il primo gruppo registrato di ogni controllo (entro
+ * dieci minuti dal primo caso) è la fotografia di partenza, non una novità: resta fuori.
+ */
+export function casiComparsi(salvati: StatoCaso[], da: Date): StatoCaso[] {
+  const t = (x: StatoCaso) => new Date(x.vistoIl ?? 0).getTime();
+  const primo = new Map<string, number>();
+  for (const x of salvati) primo.set(x.controllo, Math.min(primo.get(x.controllo) ?? Infinity, t(x)));
+  return salvati.filter((x) => t(x) >= da.getTime() && t(x) > (primo.get(x.controllo) ?? 0) + 10 * 60 * 1000);
+}

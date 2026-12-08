@@ -1,8 +1,10 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { novita } from "@/lib/novita";
 import { db } from "@/lib/db";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
-import { cruscotto, type CostoMezzi, type CostoPersonale, type Cruscotto, type Flotta } from "@/domain/cruscotto";
+import { cruscotto, type CostoMezzi, type CostoPersonale, type Cruscotto, type Flotta, type Ingresso } from "@/domain/cruscotto";
+import type { Novita } from "@/lib/novita";
 import { canoniMese, type PeriodoMezzo } from "@/domain/conto/economico";
 import { gruppoDi } from "@/domain/consuntivo/completo";
 import { mesiTra } from "@/lib/mesi";
@@ -15,6 +17,10 @@ import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { recapBuste } from "@/domain/personale/recapBuste";
 
 export type DatiCruscotto = Cruscotto & {
+  /** costi per rotta dell'ultimo mese completo da solo, da confrontare con quelli dell'anno (null se non c'è un mese completo) */
+  ultimoMese: { mese: string; mezziRotta: number | null; carbLordo: number | null; carbNetto: number | null; persSicRotta: number | null; persStdRotta: number | null; persTotRotta: number | null; personaleAllaPari: boolean } | null;
+  /** cosa è cambiato negli ultimi giorni: casi nuovi dei controlli e file caricati */
+  novita: Novita[];
   /** persone e furgoni GLS (niente rotte né fatture Amazon) */
   gls: { flotta: Flotta; std: number };
   versioneOrganico: string | null; versioneStd: string | null;
@@ -113,14 +119,23 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
     ...consuntivo.filter((x) => mesiCons.has(x.mese) && (x.gruppo === "PERSONALE_SIC" || x.gruppo === "PERSONALE_ALTRO" || x.gruppo === "PERSONALE_STD"))
       .map((x) => ({ mese: x.mese, pop: x.gruppo === "PERSONALE_STD" ? ("STD" as const) : ("SIC" as const), ds: x.ds, importo: x.importo, fonte: "contabilità" as const })),
   ];
-  const c = cruscotto({
+  const ingresso: Ingresso = {
     oggi,
     fatture: fatt.map((f) => ({ ds: dsAmazon(f.ds), data: iso(f.data), classe: f.classe, quantita: f._sum.quantita ?? 0, avere: Number(f._sum.avere ?? 0) })),
     q8: q8.filter((x) => x.station).map((x) => ({ ds: dsAmazon(x.station!), giorno: x.giorno, litri: x._sum.litri ?? 0, euro: x._sum.importoNoIva ?? 0 })),
     forecast: gg.map((g) => ({ ds: g.station, data: g.data, rotte: g.nd + g.sdA + g.sdB + g.sdC })),
     picchi, personale: personaleFinale, mezzi: mezziCons.length ? mezziCons : mezziCanoni, flotta, sic, std: stdPer,
-  });
+  };
+  const c = cruscotto(ingresso);
+  // l'ultimo mese completo da solo, per dire se i costi per rotta stanno salendo o scendendo rispetto all'anno
+  const mp = c.mesePrec;
+  const soloMese = mp ? cruscotto({ ...ingresso, fatture: ingresso.fatture.filter((f) => f.data.startsWith(mp)), q8: ingresso.q8.filter((x) => x.giorno.startsWith(mp)), personale: ingresso.personale.filter((p) => p.mese === mp), mezzi: (ingresso.mezzi ?? []).filter((m) => m.mese === mp) }).totale : null;
+  const ultimoMese = mp && soloMese ? { mese: mp, mezziRotta: soloMese.mezziRotta, carbLordo: soloMese.carbLordo, carbNetto: soloMese.carbNetto, persSicRotta: soloMese.persSicRotta, persStdRotta: soloMese.persStdRotta, persTotRotta: soloMese.persTotRotta,
+    // se l'ultimo mese è una stima e l'anno viene dalla contabilità, il confronto non è alla pari
+    personaleAllaPari: new Set(ingresso.personale.filter((p) => p.mese === mp).map((p) => p.fonte)).size === 1 && ingresso.personale.filter((p) => c.mesiPersonale.includes(p.mese)).every((p) => p.fonte === ingresso.personale.find((q) => q.mese === mp)?.fonte) } : null;
+  const nov = await novita().catch(() => []);
+
   const recap = await righeRecapBuste(`${anno}-01`).catch(() => []);
   const ultimoInBusta = (g: "SIC" | "STD") => { const r = recapBuste(recap, g, DS_FATTURATO); const m = r.mesi.at(-1); return m ? { mese: m, totale: r.totali[m].teste, perDs: Object.fromEntries(r.stations.map((s) => [s, r.celle[s][m].teste])) } : null; };
-  return { ...c, inBusta: { SIC: ultimoInBusta("SIC"), STD: ultimoInBusta("STD") }, mezziDaContabilita: mezziCons.length > 0, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
+  return { ...c, ultimoMese, novita: nov, inBusta: { SIC: ultimoInBusta("SIC"), STD: ultimoInBusta("STD") }, mezziDaContabilita: mezziCons.length > 0, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
 }
