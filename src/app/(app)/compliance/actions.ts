@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
@@ -12,7 +12,8 @@ import { differenze, mancanti, schemaImport, type DaCreare, type Differenza } fr
 import { generaMese, iso, righe } from "@/lib/compliance/dati";
 
 const giorno = (s: string | null) => (s ? new Date(`${s}T00:00:00Z`) : null);
-const fatto = () => revalidatePath("/compliance", "layout");
+// azzera anche i semafori tenuti 5 minuti in /controlli (stesso tag di controlli/actions.ts)
+const fatto = () => { revalidatePath("/compliance", "layout"); revalidateTag("semafori"); };
 
 async function cambia(id: string, dati: Record<string, unknown>, nuovo: Stato, utente: { id: string; name: string }, origine = "manuale", nota?: string) {
   const r = await db.complianceRiga.findUniqueOrThrow({ where: { id }, select: { stato: true } });

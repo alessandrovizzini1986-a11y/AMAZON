@@ -141,8 +141,11 @@ export function SpedizioniClient({ accesso, storico: storicoIniziale }: { access
   // anteprima: si rifà poco dopo l'ultima modifica
   useEffect(() => {
     let vivo = true;
-    const t = setTimeout(() => { caricaModulo().then((m) => compilaBollettino(m, b)).then((x) => { if (vivo) setPdf(x); }).catch(() => { if (vivo) setMsg({ testo: "Non riesco a leggere il modulo GLS: ricarica la pagina.", ok: false }); }); }, 350);
-    return () => { vivo = false; clearTimeout(t); };
+    // il PDF si compila quando il browser è libero: all'apertura la pagina si disegna e risponde prima
+    let idle: number | null = null;
+    const fai = () => { caricaModulo().then((m) => compilaBollettino(m, b)).then((x) => { if (vivo) setPdf(x); }).catch(() => { if (vivo) setMsg({ testo: "Non riesco a leggere il modulo GLS: ricarica la pagina.", ok: false }); }); };
+    const t = setTimeout(() => { if (typeof requestIdleCallback === "function") idle = requestIdleCallback(fai, { timeout: 2000 }); else fai(); }, 350);
+    return () => { vivo = false; clearTimeout(t); if (idle !== null) cancelIdleCallback(idle); };
   }, [b]);
 
   /** Destinatari già usati: prima quelli di questo PC, poi quelli dello storico del sito (così ci sono su ogni PC), senza doppioni. */

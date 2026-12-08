@@ -7,9 +7,6 @@ import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
-import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
-import { riconosci } from "@/lib/presenze/riconosci";
-import { caricaDatiMese } from "@/lib/presenze/carica";
 import { leggiLavoratori, trackingIncompleto, ultimoGiornoCompilato } from "@/domain/presenze/lavoratori";
 import { STATIONS_COSTI, festiviMese, type Festivo } from "@/domain/costi/festivi";
 import { oreStation, stimaStd, totaleStime, type OreStation, type StimaStdStation } from "@/domain/costi/std";
@@ -31,6 +28,11 @@ import { salvaStima } from "../actions";
 import { controlloMog, lavoratoriGls } from "@/domain/mog/mog";
 import { Aiuto, Motivo } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
+
+// codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
+const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
+const riconosci = async (...a: Parameters<typeof import("@/lib/presenze/riconosci").riconosci>) => (await import("@/lib/presenze/riconosci")).riconosci(...a);
+const caricaDatiMese = async (...a: Parameters<typeof import("@/lib/presenze/carica").caricaDatiMese>) => (await import("@/lib/presenze/carica")).caricaDatiMese(...a);
 
 type Props = {
   mese: string; fineMese: string; canRun: boolean; tariffe: ValorePerData[]; parametri: ValorePerData[]; versioneParametri: string | null;
