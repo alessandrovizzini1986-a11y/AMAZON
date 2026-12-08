@@ -10,6 +10,8 @@ const th = "px-2 py-1.5 text-left text-xs font-normal text-ink-muted", thn = "px
 const pos = (x: number | null | undefined) => Math.max(0, x ?? 0);
 const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`;
 const UNITARIO = { ferie: "ferieGg", rol: "rolH", exfest: "exfH" } as const;
+/** Righe mostrate subito nella tabella per persona: le altre si aprono con il pulsante. */
+const RIGHE_SUBITO = 20;
 
 /** Una cella "oggi → fine anno": la seconda è quella che conta per programmare. */
 function Cella({ v, um }: { v: VoceFineAnno; um: string }) {
@@ -85,10 +87,10 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita }: { 
             <tr>{[0, 1, 2].map((i) => [<th key={i + "o"} className={thn + " border-l border-line"}>oggi</th>, <th key={i + "f"} className={thn}>al 31/12</th>])}</tr>
           </thead>
           <tbody>
-            {(tutte ? ordinate : ordinate.slice(0, 40)).map(({ x, f, v }) => <tr key={x.station + x.gruppo + x.codice} className="border-t border-line"><td className={td}>{x.nome}</td><td className={td}>{x.station}</td><Cella v={f.ferie} um={um} /><Cella v={f.rol} um="h" /><Cella v={f.exfest} um="h" />{conEuro && <td className={tdn + " border-l border-line"}>{v ? eur(euroTot([{ x, f, v }], "fineAnno")) : "—"}</td>}</tr>)}
+            {(tutte ? ordinate : ordinate.slice(0, RIGHE_SUBITO)).map(({ x, f, v }) => <tr key={x.station + x.gruppo + x.codice} className="border-t border-line"><td className={td}>{x.nome}</td><td className={td}>{x.station}</td><Cella v={f.ferie} um={um} /><Cella v={f.rol} um="h" /><Cella v={f.exfest} um="h" />{conEuro && <td className={tdn + " border-l border-line"}>{v ? eur(euroTot([{ x, f, v }], "fineAnno")) : "—"}</td>}</tr>)}
           </tbody>
         </table>
-        {ordinate.length > 40 && <button type="button" className="btn-secondary mt-2 text-sm" onClick={() => setTutte(!tutte)}>{tutte ? "Mostra le prime 40" : `Mostra tutte (${ordinate.length})`}</button>}
+        {ordinate.length > RIGHE_SUBITO && <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-muted">{!tutte && <>Vedi le prime {RIGHE_SUBITO} di {ordinate.length}, da chi ha più ferie da smaltire.</>}<button type="button" className="btn-secondary text-sm" onClick={() => setTutte(!tutte)}>{tutte ? `Mostra solo le prime ${RIGHE_SUBITO}` : `Mostra tutte le ${ordinate.length} righe`}</button></p>}
       </div>
     </section>
   );

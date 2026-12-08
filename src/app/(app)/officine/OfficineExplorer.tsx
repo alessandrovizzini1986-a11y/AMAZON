@@ -23,7 +23,8 @@ import { MultiSelect } from "./MultiSelect";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 
-const PAGE = 200;
+/** Righe mostrate subito: le altre si aprono con «Mostra tutte»; filtri, conteggi ed Excel lavorano sempre su tutte. */
+const PAGE = 50;
 
 type SortKey = keyof Centro;
 const COLUMNS: { key: SortKey; flag?: boolean }[] = [

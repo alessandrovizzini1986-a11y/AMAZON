@@ -4,15 +4,21 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import type { RigaMese, RigaPersona } from "@/domain/personale/analisi";
 import { AssenzeClient } from "./AssenzeClient";
+import { SCHEDE, type Scheda } from "./schede";
+import { compatta } from "./compatta";
 
 export const dynamic = "force-dynamic";
 
-export default async function PersonaleAssenzePage({ searchParams }: { searchParams: Promise<{ cliente?: string }> }) {
+export default async function PersonaleAssenzePage({ searchParams }: { searchParams: Promise<{ cliente?: string; scheda?: string }> }) {
   await requireSuperAdmin();
-  const gls = (await searchParams).cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
-  const righe = await db.personaleMese.findMany({ where: { mese: { gte: "2026-01" }, station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] });
+  const q = await searchParams, gls = q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
+  const scheda: Scheda = SCHEDE.find(([id]) => id === q.scheda)?.[0] ?? "assenteismo";
+  // le due letture insieme, e delle persone solo i campi che la pagina usa
+  const [righe, pp] = await Promise.all([
+    db.personaleMese.findMany({ where: { mese: { gte: "2026-01" }, station: dove }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
+    db.personaleAssenzaPersona.findMany({ where: { mese: { gte: "2026-01" }, station: dove }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, ggLavorati: true, ggMalattia: true, ggInfortunio: true, ggAltre: true, ggNonRetribuite: true, ggIngiustificate: true, ggMalattiaFiglio: true } }),
+  ]);
   const dati: RigaMese[] = righe.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", teste: r.teste, calendario: r.calendario, rotte: r.rotte, rotteTd: r.rotteTd, ggLavorati: r.ggLavorati, ggAltre: r.ggAltre, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, persMalattia: r.persMalattia, persInfortunio: r.persInfortunio, persAssenti: r.persAssenti }));
-  const pp = await db.personaleAssenzaPersona.findMany({ where: { mese: { gte: "2026-01" }, station: dove } });
   const persone: RigaPersona[] = pp.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", codice: r.codice, nome: r.nome, ggLavorati: r.ggLavorati, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, ggAltre: r.ggAltre, ggNonRetribuite: r.ggNonRetribuite, ggIngiustificate: r.ggIngiustificate, ggMalattiaFiglio: r.ggMalattiaFiglio }));
   return (
     <div className="flex flex-col gap-5">
@@ -21,7 +27,7 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
         <Link className={gls ? "btn-secondary" : "btn-primary"} href="/personale-assenze">Amazon</Link>
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-assenze?cliente=gls">GLS</Link>
       </div>
-      {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora dati caricati.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={persone} gls={gls} />}
+      {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora dati caricati.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={compatta(persone)} gls={gls} scheda={scheda} />}
     </div>
   );
 }

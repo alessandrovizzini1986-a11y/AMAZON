@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
+import { calcolaForecast, tabelleExport, type TabellaExport } from "./dati";
 
 const PATH = "/fatture-amazon/forecast";
 
@@ -57,4 +58,13 @@ export async function eliminaRegolaMappa(id: string) {
   const r = await db.forecastClasseMap.delete({ where: { id } });
   await audit({ userId: user.id, action: "forecast.mappa.elimina", entity: "ForecastClasseMap", entityId: id, meta: r });
   revalidatePath(PATH);
+}
+
+/** I fogli dell'Excel del forecast, preparati quando si preme "Scarica Excel" (stessi conti della pagina, backtest compreso). */
+export async function fogliExcelForecast(n: number, oggi: string): Promise<TabellaExport[]> {
+  const user = await requireUser();
+  assertCan(user, "forecast.view");
+  const nn = Math.min(12, Math.max(1, Number(n) || 5));
+  const giorno = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(oggi);
+  return tabelleExport(await calcolaForecast(nn, giorno));
 }

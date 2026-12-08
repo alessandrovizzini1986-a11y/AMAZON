@@ -13,12 +13,19 @@ import { Aiuto } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
 
 type DispRiga = Dispositivo & { note: string | null; nonPiuInFile: boolean; aggiornatoIl: string; aggiornatoDa: string | null };
-type CartaRiga = Omit<Carta, "pin"> & { haPin: boolean; note: string | null; nonPiuInFile: boolean; aggiornatoIl: string; aggiornatoDa: string | null };
+type CartaRiga = Omit<Carta, "pin"> & { haPin: boolean; note: string | null; nonPiuInFile: boolean };
 type ImportRiga = { id: string; tipo: string; nomeFile: string; righe: number; nuovi: number; aggiornati: number; invariati: number; spariti: number; eseguitoDa: string; eseguitoIl: string };
 
 type Anteprima =
   | { tipo: "MAPPA"; nome: string; hash: string; righe: Dispositivo[]; conteggi: ReturnType<typeof confrontaImport> }
   | { tipo: "CENSIMENTO"; nome: string; hash: string; righe: Carta[]; conteggi: ReturnType<typeof confrontaImport> };
+
+/** Righe mostrate subito in ogni tabella: le altre si aprono con il pulsante; ricerca e filtri lavorano sempre su tutte. */
+const RIGHE_SUBITO = 60;
+
+function MostraTutte({ totale, onClick }: { totale: number; onClick: () => void }) {
+  return <div className="border-t border-line p-3 text-center"><button type="button" className="btn-secondary" onClick={onClick}>Mostra tutte le {totale} righe</button></div>;
+}
 
 const data = (iso: string) => new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
 
@@ -144,6 +151,7 @@ function TabellaDispositivi({ righe, canEdit }: { righe: DispRiga[]; canEdit: bo
   const [st, setSt] = useState("TUTTE");
   const [filtro, setFiltro] = useState("TUTTI");
   const [edit, setEdit] = useState<string | null>(null);
+  const [tutte, setTutte] = useState(false);
   const stazioni = useMemo(() => [...new Set(righe.map((r) => r.station))].sort(), [righe]);
   const vis = righe.filter((r) =>
     (st === "TUTTE" || r.station === st) &&
@@ -152,7 +160,7 @@ function TabellaDispositivi({ righe, canEdit }: { righe: DispRiga[]; canEdit: bo
   return (
     <section className="card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto text-[19px] font-semibold">Dispositivi Telepass ({vis.length})<Guida cosa={"I dispositivi Telepass con la station a cui sono assegnati; il numero conta quelli che passano i filtri."} da={"il file della mappa Telepass caricato qui sopra, più le correzioni fatte a mano"} perche={"È da qui che ogni pedaggio prende la sua station."} /></h2>
+        <h2 className="mr-auto text-[19px] font-semibold">Dispositivi Telepass ({vis.length})<Guida cosa={"I dispositivi Telepass con la station a cui sono assegnati; il numero conta quelli che passano i filtri."} da={"il file della mappa Telepass caricato qui sopra, più le correzioni fatte a mano"} come={"All'inizio si vedono le prime righe: le altre si aprono con «Mostra tutte» in fondo. Ricerca e filtri lavorano sempre su tutti i dispositivi."} perche={"È da qui che ogni pedaggio prende la sua station."} /></h2>
         <input className="input h-10 w-56" placeholder="Cerca codice, targa, note" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input h-10 w-48" value={st} onChange={(e) => setSt(e.target.value)}><option value="TUTTE">Tutte le station</option>{stazioni.map((s) => <option key={s}>{s}</option>)}</select>
         <select className="input h-10 w-56" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -163,7 +171,7 @@ function TabellaDispositivi({ righe, canEdit }: { righe: DispRiga[]; canEdit: bo
         <table className="table-base text-sm">
           <thead className="sticky top-0 bg-surface-raised"><tr><th>Dispositivo</th><th>Station</th><th>Targa (Area C)</th><th>Progetto</th><th>Check</th><th>Note</th><th>Aggiornato</th>{canEdit && <th></th>}</tr></thead>
           <tbody>
-            {vis.map((r) => edit === r.codice
+            {(tutte ? vis : vis.slice(0, RIGHE_SUBITO)).map((r) => edit === r.codice
               ? <RigaEdit key={r.codice} chiave={r.codice} valore={r.station} opzioni={STATION_TELEPASS} note={r.note}
                   onSave={async (v, note) => { await aggiornaDispositivo(r.codice, { station: v, note }); setEdit(null); }} onCancel={() => setEdit(null)}
                   prima={<><td>{r.targa ?? "—"}</td><td>{r.progetto ?? ""}</td><td>{r.check ?? ""}</td></>} />
@@ -178,6 +186,7 @@ function TabellaDispositivi({ righe, canEdit }: { righe: DispRiga[]; canEdit: bo
               ))}
           </tbody>
         </table>
+        {!tutte && vis.length > RIGHE_SUBITO && <MostraTutte totale={vis.length} onClick={() => setTutte(true)} />}
       </div>
     </section>
   );
@@ -203,6 +212,7 @@ function TabellaCarte({ righe, canEdit, puoPin }: { righe: CartaRiga[]; canEdit:
   const [ds, setDs] = useState("TUTTE");
   const [filtro, setFiltro] = useState("TUTTI");
   const [edit, setEdit] = useState<string | null>(null);
+  const [tutte, setTutte] = useState(false);
   const dss = useMemo(() => [...new Set(righe.map((r) => r.ds ?? ""))].sort(), [righe]);
   const nonAttr = righe.filter((r) => cartaNonAttribuita(r.ds) && !r.nonPiuInFile).length;
   const vis = righe.filter((r) =>
@@ -212,7 +222,7 @@ function TabellaCarte({ righe, canEdit, puoPin }: { righe: CartaRiga[]; canEdit:
   return (
     <section className="card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto text-[19px] font-semibold">Fuel card ({vis.length})<Guida cosa={"Le carte carburante con la station a cui sono assegnate; il numero conta quelle che passano i filtri."} da={"il file del censimento fuel card caricato qui sopra, più le correzioni fatte a mano"} perche={"È da qui che ogni rifornimento prende la sua station."} />{nonAttr > 0 && <button type="button" onClick={() => setFiltro("NONATTR")} className="ml-3 badge-warn align-middle">{nonAttr} non attribuite</button>}</h2>
+        <h2 className="mr-auto text-[19px] font-semibold">Fuel card ({vis.length})<Guida cosa={"Le carte carburante con la station a cui sono assegnate; il numero conta quelle che passano i filtri."} da={"il file del censimento fuel card caricato qui sopra, più le correzioni fatte a mano"} come={"All'inizio si vedono le prime righe: le altre si aprono con «Mostra tutte» in fondo. Ricerca e filtri lavorano sempre su tutte le carte."} perche={"È da qui che ogni rifornimento prende la sua station."} />{nonAttr > 0 && <button type="button" onClick={() => setFiltro("NONATTR")} className="ml-3 badge-warn align-middle">{nonAttr} non attribuite</button>}</h2>
         <input className="input h-10 w-56" placeholder="Cerca PAN, identificativo, targa" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input h-10 w-40" value={ds} onChange={(e) => setDs(e.target.value)}><option value="TUTTE">Tutte le DS</option>{dss.map((s) => <option key={s} value={s}>{s || "(vuoto)"}</option>)}</select>
         <select className="input h-10 w-52" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -223,7 +233,7 @@ function TabellaCarte({ righe, canEdit, puoPin }: { righe: CartaRiga[]; canEdit:
         <table className="table-base text-sm">
           <thead className="sticky top-0 bg-surface-raised"><tr><th>PAN</th><th>Identificativo</th><th>DS</th><th>Appalto</th><th>Targa</th><th>PIN</th><th>Bloccata</th><th>Centro di costo</th><th>Note</th>{canEdit && <th></th>}</tr></thead>
           <tbody>
-            {vis.map((r) => edit === r.pan
+            {(tutte ? vis : vis.slice(0, RIGHE_SUBITO)).map((r) => edit === r.pan
               ? <RigaCartaEdit key={r.pan} r={r} onDone={() => setEdit(null)} />
               : (
                 <tr key={r.pan} className={`${r.nonPiuInFile ? "opacity-60" : ""} ${cartaNonAttribuita(r.ds) ? "bg-warn-soft" : ""}`}>
@@ -236,6 +246,7 @@ function TabellaCarte({ righe, canEdit, puoPin }: { righe: CartaRiga[]; canEdit:
               ))}
           </tbody>
         </table>
+        {!tutte && vis.length > RIGHE_SUBITO && <MostraTutte totale={vis.length} onClick={() => setTutte(true)} />}
       </div>
     </section>
   );

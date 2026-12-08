@@ -2,13 +2,18 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, SourceNote, EmptyState } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
+import Link from "next/link";
+
+/** Righe mostrate subito; con "Mostra fino a 200 righe" (?tutte=1) si arriva alle ultime 200, come prima. */
+const RIGHE_SUBITO = 50;
+const RIGHE_MASSIMO = 200;
 
 export const dynamic = "force-dynamic";
 
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ entity?: string; action?: string; user?: string }>;
+  searchParams: Promise<{ entity?: string; action?: string; user?: string; tutte?: string }>;
 }) {
   await requireRole("ADMIN");
   const params = await searchParams;
@@ -19,15 +24,21 @@ export default async function AuditPage({
     ...(params.user ? { user: { email: { contains: params.user } } } : {}),
   };
 
-  const [rows, entities] = await Promise.all([
+  const tutte = params.tutte === "1";
+  const [lette, entities] = await Promise.all([
     db.auditLog.findMany({
       where,
       include: { user: { select: { email: true, firstName: true, lastName: true } } },
       orderBy: { createdAt: "desc" },
-      take: 200,
+      // una riga in più del necessario: dice se ce ne sono altre da mostrare
+      take: tutte ? RIGHE_MASSIMO : RIGHE_SUBITO + 1,
     }),
     db.auditLog.groupBy({ by: ["entity"], _count: true }),
   ]);
+
+  const rows = tutte ? lette : lette.slice(0, RIGHE_SUBITO);
+  const altre = !tutte && lette.length > RIGHE_SUBITO;
+  const qsTutte = new URLSearchParams({ ...(params.entity ? { entity: params.entity } : {}), ...(params.action ? { action: params.action } : {}), ...(params.user ? { user: params.user } : {}), tutte: "1" }).toString();
 
   return (
     <div>
@@ -43,6 +54,7 @@ export default async function AuditPage({
         </select>
         <input className="input max-w-52" name="action" placeholder="azione (es. fine.)" defaultValue={params.action ?? ""} />
         <input className="input max-w-52" name="user" placeholder="email utente" defaultValue={params.user ?? ""} />
+        {tutte && <input type="hidden" name="tutte" value="1" />}
         <button className="btn-secondary">Filtra</button>
       </form>
 
@@ -66,8 +78,13 @@ export default async function AuditPage({
               ))}
             </tbody>
           </table>
+          {altre && (
+            <div className="border-t border-line p-3 text-center">
+              <Link href={`/audit?${qsTutte}`} className="btn-secondary">Mostra fino a {RIGHE_MASSIMO} righe</Link>
+            </div>
+          )}
           <div className="px-3 pb-3">
-            <SourceNote>tabella AuditLog — ultime 200 righe con i filtri correnti</SourceNote>
+            <SourceNote>tabella AuditLog — ultime {tutte ? RIGHE_MASSIMO : RIGHE_SUBITO} righe con i filtri correnti{altre ? `; le altre (fino a ${RIGHE_MASSIMO}) si aprono con il pulsante qui sopra` : ""}</SourceNote>
           </div>
         </div>
       )}

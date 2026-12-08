@@ -8,6 +8,7 @@ import { avvisa } from "@/lib/avvisi";
 import { fogliDiFile } from "@/lib/telepass/ztl";
 import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_STD, riepilogoStd, tariffeMedie, type ContrattoStd } from "@/domain/personale/std";
 import { caricaQueryStd } from "./actions";
+import { spacchetta, type Pacco } from "./pacco";
 
 type Filtro = "SCADONO" | "ATTIVI" | "CESSATI" | "TUTTI";
 const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
@@ -20,13 +21,14 @@ const td = "px-2 py-1.5 border-b border-slate-100 whitespace-nowrap";
 const tdn = td + " text-right tabular-nums";
 
 /** Somministrati dal file mensile dell'agenzia ("Query STD-SL al <data>"): chi è attivo, chi è uscito, chi scade questo mese. */
-export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; contratti: ContrattoStd[] } | null; oggi: string; gls: boolean }) {
+export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; contratti: Pacco<ContrattoStd> } | null; oggi: string; gls: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("SCADONO");
   const [station, setStation] = useState("TUTTE");
-  const cs = useMemo(() => (dati?.contratti ?? []).filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")), [dati, gls]);
+  // i contratti arrivano impacchettati (vedi pacco.ts) e già del solo cliente aperto
+  const cs = useMemo(() => (dati ? spacchetta(dati.contratti) : []).filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")), [dati, gls]);
   const al = dati?.versione ?? oggi;
   const riep = useMemo(() => riepilogoStd(cs, al, oggi), [cs, al, oggi]);
   const scad = useMemo(() => new Set(inScadenzaNelMese(cs, oggi)), [cs, oggi]);

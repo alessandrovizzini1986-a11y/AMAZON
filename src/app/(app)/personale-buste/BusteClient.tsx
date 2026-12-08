@@ -4,14 +4,20 @@ import { Fragment, useMemo, useState } from "react";
 import { addebitiPerPersona, type FineAnno, type ValoreAssenza, NOME_ADDEBITO, type Addebito, type TipoAddebito, CATEGORIE, COEFF_COSTO_AZIENDA, COEFF_SENZA_RATEI_FERIE, COEFF_FONTE, type RateoFerie, costo, piuStraordinari, SOGLIA_FERIE, type Gruppo, type OrePersona, type RateiPersona, type TotaleMese, type VoceMese } from "@/domain/personale/buste";
 import { FerieFineAnno } from "./FerieFineAnno";
 import { Guida } from "@/components/Guida";
+import { fineAnnoDaRighe, perChiave, spacchetta, type FineAnnoRiga, type Pacco } from "./pacco";
 
 type OreStation = { mese: string; station: string; gruppo: Gruppo; persone: number; oreLav: number; oreStr: number; oreMagg: number; conStr: number };
 type FerieStation = { mese: string; station: string; gruppo: Gruppo; unita: "GG" | "ORE"; persone: number; ferie: number; rol: number; exfest: number; oltre: number; negativi: number };
 export type DatiBuste = {
-  totali: TotaleMese[]; voci: VoceMese[]; oreStation: OreStation[];
-  oreStr: Pick<OrePersona, "mese" | "station" | "gruppo" | "codice" | "nome" | "oreLav" | "oreStr">[];
-  ferieStation: FerieStation[]; addebiti: Addebito[]; ferieUltime: RateiPersona[]; fineAnno: Record<string, FineAnno>; valoriAssenze: Record<string, ValoreAssenza>; rateiFerie: RateoFerie[]; stime: Record<string, { mese: string; ferie: number | null; rol: number | null; exfest: number | null }>; rotte: { mese: string; station: string; gruppo: Gruppo; rotte: number }[];
+  totali: TotaleMese[]; oreStation: OreStation[];
+  // righe lunghe: arrivano impacchettate (vedi pacco.ts) e si riaprono qui sotto, una volta sola
+  voci: Pacco<VoceMese>;
+  oreStr: Pacco<Pick<OrePersona, "mese" | "station" | "gruppo" | "codice" | "nome" | "oreLav" | "oreStr">>;
+  ferieStation: FerieStation[]; addebiti: Addebito[]; ferieUltime: Pacco<RateiPersona>; fineAnno: Pacco<FineAnnoRiga>; valoriAssenze: Pacco<ValoreAssenza & { k: string }>; rateiFerie: RateoFerie[]; stime: Pacco<Stima & { k: string }>; rotte: { mese: string; station: string; gruppo: Gruppo; rotte: number }[];
 };
+type Stima = { mese: string; ferie: number | null; rol: number | null; exfest: number | null };
+/** Righe mostrate subito nelle tabelle per persona: le altre si aprono con il pulsante sotto la tabella. */
+export const RIGHE_SUBITO = 20;
 export type SchedaBuste = "COSTO" | "VOCI" | "ORE" | "FERIE" | "MULTE";
 type Misura = "STIMATO" | "LORDO" | "TESTA" | "ROTTA" | "TESTE";
 
@@ -36,7 +42,11 @@ const td = "px-2 py-1.5 border-b border-slate-100 whitespace-nowrap";
 const tdn = td + " text-right tabular-nums";
 
 /** `scheda` la sceglie la pagina (un indirizzo per scheda): qui arrivano solo i dati che servono a quella. */
-export function BusteClient({ dati, gls, scheda }: { dati: DatiBuste; gls: boolean; scheda: SchedaBuste }) {
+export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; gls: boolean; scheda: SchedaBuste }) {
+  const dati = useMemo(() => ({
+    ...arrivati, voci: spacchetta(arrivati.voci), oreStr: spacchetta(arrivati.oreStr), ferieUltime: spacchetta(arrivati.ferieUltime),
+    fineAnno: fineAnnoDaRighe(spacchetta(arrivati.fineAnno)), valoriAssenze: perChiave(spacchetta(arrivati.valoriAssenze)) as Record<string, ValoreAssenza>, stime: perChiave(spacchetta(arrivati.stime)) as Record<string, Stima>,
+  }), [arrivati]);
   const [gruppo, setGruppo] = useState<Gruppo>("SIC");
   const [station, setStation] = useState<string>("TUTTE");
   const [misura, setMisura] = useState<Misura>("STIMATO");
@@ -196,9 +206,9 @@ export function BusteClient({ dati, gls, scheda }: { dati: DatiBuste; gls: boole
             <Riquadro guida={{ cosa: "Le persone una per una, da chi ha più ferie residue: ferie, maturato e goduto dell'anno, ROL ed ex festività. In giallo chi è oltre la soglia.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta. La colonna azzurra, quando c'è, usa anche il tracking delle presenze della station.", come: "Ferie residue = residuo dell'anno prima + maturato − goduto, come in busta. La stima azzurra toglie dal saldo le ferie e i permessi già scritti nel tracking del mese che la busta non copre ancora.", perche: "Per sapere a chi chiedere di programmare le ferie." }} titolo="Persone, dalla più carica di ferie" sotto={`Ultima busta disponibile (${meseF ? `${mb(meseF)} ${meseF.slice(0, 4)}` : "—"}). Chi è uscito prima non compare.${conStime ? " La colonna azzurra è la stima a fine mese: saldo della busta meno ferie e permessi che la station ha scritto nel tracking del mese non ancora coperto dalla busta (per i SIC lo stesso mese della busta, per gli STD il mese dopo). Quando arriva la busta dopo, vale la busta." : ""}`}>
               <Tab>
                 <thead><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Qualifica</th><th className={thn}>Ferie residue</th><th className={thn}>Maturate nell&apos;anno</th><th className={thn}>Godute nell&apos;anno</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th>{conStime && <th className={thn + " bg-sky-50"}>Stima a fine {meseF ? mb(meseF) : ""}<br /><span className="font-normal">ferie · ROL · ex fest.</span></th>}</tr></thead>
-                <tbody>{(tuttiFerie ? ordinati : ordinati.slice(0, 40)).map((x) => <tr key={x.station + x.codice} className={(x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita] ? "bg-amber-50" : ""}><td className={td}>{x.nome}</td><td className={td}>{x.station}</td><td className={td}>{x.qualifica}</td><td className={tdn + " font-semibold"}>{x.ferieSaldo !== null ? `${n1(x.ferieSaldo)} ${unita(x.ferieUnita)}` : "—"}{(x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita] && <span className="ml-1 text-xs text-amber-700">▲ alta</span>}</td><td className={tdn}>{x.ferieMatur !== null ? n1(x.ferieMatur) : "—"}</td><td className={tdn}>{x.ferieGoduto !== null ? n1(x.ferieGoduto) : "—"}</td><td className={tdn}>{x.rolSaldo !== null ? n1(x.rolSaldo) : "—"}</td><td className={tdn}>{x.exfestSaldo !== null ? n1(x.exfestSaldo) : "—"}</td>{conStime && (() => { const e = dati.stime[`${x.station}|${x.gruppo}|${x.codice}`]; const f = (v: number | null) => (v === null ? "—" : n1(v)); return <td className={tdn + " bg-sky-50"}>{e ? `${f(e.ferie)} ${unita(x.ferieUnita)} · ${f(e.rol)} · ${f(e.exfest)}` : <span className="text-slate-400">senza tracking</span>}</td>; })()}</tr>)}</tbody>
+                <tbody>{(tuttiFerie ? ordinati : ordinati.slice(0, RIGHE_SUBITO)).map((x) => <tr key={x.station + x.codice} className={(x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita] ? "bg-amber-50" : ""}><td className={td}>{x.nome}</td><td className={td}>{x.station}</td><td className={td}>{x.qualifica}</td><td className={tdn + " font-semibold"}>{x.ferieSaldo !== null ? `${n1(x.ferieSaldo)} ${unita(x.ferieUnita)}` : "—"}{(x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita] && <span className="ml-1 text-xs text-amber-700">▲ alta</span>}</td><td className={tdn}>{x.ferieMatur !== null ? n1(x.ferieMatur) : "—"}</td><td className={tdn}>{x.ferieGoduto !== null ? n1(x.ferieGoduto) : "—"}</td><td className={tdn}>{x.rolSaldo !== null ? n1(x.rolSaldo) : "—"}</td><td className={tdn}>{x.exfestSaldo !== null ? n1(x.exfestSaldo) : "—"}</td>{conStime && (() => { const e = dati.stime[`${x.station}|${x.gruppo}|${x.codice}`]; const f = (v: number | null) => (v === null ? "—" : n1(v)); return <td className={tdn + " bg-sky-50"}>{e ? `${f(e.ferie)} ${unita(x.ferieUnita)} · ${f(e.rol)} · ${f(e.exfest)}` : <span className="text-slate-400">senza tracking</span>}</td>; })()}</tr>)}</tbody>
               </Tab>
-              {ordinati.length > 40 && <button className="btn-secondary self-start text-sm" onClick={() => setTuttiFerie(!tuttiFerie)}>{tuttiFerie ? "Mostra le prime 40" : `Mostra tutte (${ordinati.length})`}</button>}
+              {ordinati.length > RIGHE_SUBITO && <p className="flex flex-wrap items-center gap-3 text-sm text-slate-500">{!tuttiFerie && <>Vedi le prime {RIGHE_SUBITO} di {ordinati.length}, da chi ha più ferie.</>}<button type="button" className="btn-secondary text-sm" onClick={() => setTuttiFerie(!tuttiFerie)}>{tuttiFerie ? `Mostra solo le prime ${RIGHE_SUBITO}` : `Mostra tutte le ${ordinati.length} righe`}</button></p>}
             </Riquadro>
           </>
         );

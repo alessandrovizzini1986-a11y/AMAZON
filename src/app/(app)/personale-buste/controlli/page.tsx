@@ -18,6 +18,8 @@ const mm = (m: string) => `${MESI[Number(m.slice(5, 7))]} ${m.slice(2, 4)}`;
 const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const data = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
 const ARCHIVIO = "l'Archivio buste: le voci e il calendario di ogni cedolino letto dai PDF dei LUL";
+/** Righe mostrate subito nelle tabelle lunghe. */
+const RIGHE_SUBITO = 60;
 const VISTE = [
   ["forfait", "Straordinario a forfait", "chi ha il forfait e straordinari pagati insieme"],
   ["assenze", "Assenze non retribuite", "sospensioni e permessi non retribuiti: sono stati tolti dalla paga?"],
@@ -42,7 +44,7 @@ function Sezione({ titolo, g, nota, children }: { titolo: string; g: G; nota?: R
 }
 const cedolino = (id: string, nome: string) => <Link className="font-semibold text-brand underline" href={`/personale-buste/archivio?id=${id}`}>{nome || "(senza nome)"}</Link>;
 
-export default async function ControlliBustePage({ searchParams }: { searchParams: Promise<{ vista?: string; station?: string; gruppo?: string; anno?: string }> }) {
+export default async function ControlliBustePage({ searchParams }: { searchParams: Promise<{ vista?: string; station?: string; gruppo?: string; anno?: string; tutte?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
   const vista = VISTE.some(([v]) => v === sp.vista) ? sp.vista! : "forfait";
@@ -58,15 +60,20 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
   const primaAperti = <T,>(xs: T[], gestito: (x: T) => boolean) => [...xs.filter((x) => !gestito(x)), ...xs.filter(gestito)];
   const GESTITI = " I casi che segni come gestiti restano in elenco, in fondo e più chiari, e non contano più tra quelli aperti.";
 
-  let corpo: React.ReactNode, righeExcel: (string | number | null)[][] = [], colonne: string[] = [];
+  // tabelle lunghe: a video le prime righe, il resto con "Mostra tutte" (?tutte=1), scritto sopra la tabella perché il riquadro scorre. Tessere, totali ed Excel contano sempre tutte le righe.
+  const mostraTutte = sp.tutte === "1";
+  const prime = <T,>(xs: T[]) => (mostraTutte ? xs : xs.slice(0, RIGHE_SUBITO));
+  const altre = (n: number, p: Record<string, string> = {}) => !mostraTutte && n > RIGHE_SUBITO && (
+    <p className="mb-2 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi le prime {RIGHE_SUBITO} di {n}. I numeri in alto e l&apos;Excel contano tutte le righe. <Link className="btn-secondary" href={url({ ...p, tutte: "1" })} scroll={false}>Mostra tutte le {n} righe</Link></p>
+  );
+  let corpo: React.ReactNode, nExcel = 0; // nExcel = quante righe avrà l'Excel (le righe si leggono al clic: vedi actions.ts)
   if (vista === "forfait") {
     const f = await datiForfait(anno);
     const sf = stato("FORFAIT"), kf = (x: { codice: string; mese: string }) => chiaveCaso.forfait(x);
     const errTutti = primaAperti(diQui(f.conErrore), (x) => sf.gestito(kf(x))), err = errTutti.filter((x) => !sf.gestito(kf(x))), pers = diQui(f.persone), tutte = diQui(f.righe);
     const pagati = err.reduce((s, x) => s + x.straordinari + x.supplementari, 0);
     const come = "Si prendono le persone che hanno almeno una volta la voce \"Straordinario a forfait\" pagata. Per ogni loro busta si sommano le voci con \"straordinario\", \"supplementare\" e \"maggiorazione\" nella descrizione.";
-    colonne = ["Busta", "Station", "Codice", "Nome", "Forfait €", "Straordinari €", "Ore straordinario", "Supplementari €", "Ore supplementari", "Maggiorazioni €", "Voci"];
-    righeExcel = tutte.map((x) => [x.mese, x.station, x.codice, x.nome, x.forfait, x.straordinari, x.oreStraordinari, x.supplementari, x.oreSupplementari, x.maggiorazioni, x.voci.join("; ")]);
+    nExcel = tutte.length;
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -102,8 +109,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const come = "Per persona e tipo di assenza si sommano, su tutto l'anno, le ore segnate in calendario e gli euro trattenuti in busta. Si guarda l'anno intero perché la trattenuta a volte arriva nella busta del mese dopo. \"Stima da recuperare\" = ore × valore di un'ora della persona (la sua retribuzione mensile ÷ 176, cioè 22 giorni da 8 ore, come fa la busta) meno quanto trattenuto.";
     const codici = Object.values(ASSENZE_NON_RETRIBUITE).map((f) => `${f.nome} (${f.codici.join(", ")})`).join("; ");
     const mesi = (xs: string[]) => xs.map(mm).join(", ");
-    colonne = ["Codice", "Nome", "Station", "Assenza", "Giorni in calendario", "Ore in calendario", "Trattenuto €", "€ trattenuti per ora", "Atteso €", "Stima da recuperare €", "Segnale", "Buste con l'assenza in calendario", "Buste con la trattenuta"];
-    righeExcel = a.map((x) => [x.codice, x.nome, x.station, ASSENZE_NON_RETRIBUITE[x.famiglia].nome, x.giorni, x.ore, x.trattenuto, x.euroOra, x.atteso, x.mancante, x.segnale, x.mesiCalendario.join(", "), x.mesiTrattenuta.join(", ")]);
+    nExcel = a.length;
     const tab = (xs: typeof a, vuoto: string, conCaso = false) => (
       <table className="table-base text-sm">
         <thead><tr><th>Nome</th><th>Station</th><th>Assenza</th><th className="text-right">Giorni</th><th className="text-right">Ore</th><th className="text-right">Trattenuto €</th><th className="text-right">€ per ora</th><th className="text-right">Stima da recuperare €</th><th>Buste con l&apos;assenza</th><th>Buste con la trattenuta</th><th />{conCaso && <th />}</tr></thead>
@@ -137,9 +143,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const ne = neT.filter((x) => !sn.gestito(kb(x))), ce = ceT.filter((x) => !sc.gestito(kb(x))), tr = trT.filter((x) => !st.gestito(kb(x)));
     const caso = (c: ControlloCaso, s: ReturnType<typeof stato>, x: Anomalia) => <td><SegnaCaso controllo={c} chiave={kb(x)} titolo={`${x.nome} (${x.station}), busta ${x.mese.split("-").reverse().join("/")}`} stato={s.di(kb(x))} /></td>;
     const nota = "Sono segnali, non errori certi: apri il cedolino dal nome e guarda il caso." + GESTITI;
-    colonne = ["Controllo", "Busta", "Gruppo", "Station", "Codice", "Nome", "Competenze €", "Trattenute €", "Netto €", "Importo della voce €", "Cessato il", "Nota"];
-    const riga = (t: string, x: Anomalia) => [t, x.mese, x.gruppo, x.station, x.codice, x.nome, x.competenze, x.trattenute, x.netto, x.importo, x.cessatoIl, x.nota ?? (x.giorniA !== null && x.giorniB !== null ? `${x.giorniA} giorni di trasferta, ${x.giorniB} lavorati` : "")];
-    righeExcel = [...ne.map((x) => riga("Netto zero o negativo", x)), ...ce.map((x) => riga("Busta dopo la cessazione", x)), ...tr.map((x) => riga("Trasferte più dei giorni lavorati", x))];
+    nExcel = ne.length + ce.length + tr.length;
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -175,17 +179,17 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const regola = "Regola del contratto (CCNL Logistica, art. 54 bis): per le malattie che iniziano il giorno prima o il giorno dopo una giornata non lavorativa, i primi tre giorni si pagano al 75% al quarto evento dell'anno, al 50% al quinto, al 25% al sesto e niente dal settimo. Non vale per i ricoveri né per le malattie con prognosi di almeno 7 giorni.";
     const come = "Dai calendari si contano gli eventi dell'anno che iniziano accanto a un giorno di riposo e durano meno di 7 giorni. Dal quarto in poi si calcola quanti giorni di carenza andavano ridotti e si confronta con i giorni ridotti in busta. " + regola;
     const gg = (d: string) => d.slice(5).split("-").reverse().join("/");
-    colonne = ["Codice", "Nome", "Station", "Eventi di malattia", "Eventi a ridosso del riposo", "Eventi da ridurre (data e percentuale dovuta)", "Giorni da ridurre", "Giorni ridotti in busta", "Giorni di carenza piena", "Carenza piena €", "Carenza ridotta €", "Pagato in più (stima) €", "Da verificare"];
-    righeExcel = c.map((x) => [x.codice, x.nome, x.station, x.eventi, x.aRidosso, x.daRidurre.map((e) => `${gg(e.inizio)} ${e.percentuale}%`).join("; "), x.giorniDaRidurre, x.giorniRidotti, x.giorniPieni, x.pagatoPieno, x.pagatoRidotto, x.inPiu, x.segnale ? "sì" : ""]);
-    const tab = (xs: typeof c, vuoto: string, conCaso = false) => (
+    nExcel = c.length;
+    const tab = (xs: typeof c, vuoto: string, conCaso = false) => (<>
+      {altre(xs.length)}
       <table className="table-base text-sm">
         <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">A ridosso del riposo</th><th>Eventi da ridurre</th><th className="text-right">Giorni da ridurre</th><th className="text-right">Ridotti in busta</th><th className="text-right">Carenza piena €</th><th className="text-right">Pagato in più (stima) €</th>{conCaso && <th />}</tr></thead>
         <tbody>
-          {xs.map((x) => <tr key={x.codice} className={conCaso && sk.gestito(kc(x)) ? "opacity-60" : ""}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 4 ? "font-semibold text-danger" : ""}`}>{x.aRidosso}</td><td className="text-xs">{x.daRidurre.map((e) => `${gg(e.inizio)}: ${e.percentuale}%`).join(", ")}</td><td className="text-right font-mono">{x.giorniDaRidurre || ""}</td><td className="text-right font-mono">{x.giorniRidotti ? num(x.giorniRidotti, 0) : ""}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className={`text-right font-mono ${x.inPiu ? "font-semibold text-danger" : ""}`}>{x.inPiu ? num(x.inPiu, 0) : ""}</td>{conCaso && <td><SegnaCaso controllo="CARENZA" chiave={kc(x)} titolo={`${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`} stato={sk.di(kc(x))} /></td>}</tr>)}
+          {prime(xs).map((x) => <tr key={x.codice} className={conCaso && sk.gestito(kc(x)) ? "opacity-60" : ""}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 4 ? "font-semibold text-danger" : ""}`}>{x.aRidosso}</td><td className="text-xs">{x.daRidurre.map((e) => `${gg(e.inizio)}: ${e.percentuale}%`).join(", ")}</td><td className="text-right font-mono">{x.giorniDaRidurre || ""}</td><td className="text-right font-mono">{x.giorniRidotti ? num(x.giorniRidotti, 0) : ""}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className={`text-right font-mono ${x.inPiu ? "font-semibold text-danger" : ""}`}>{x.inPiu ? num(x.inPiu, 0) : ""}</td>{conCaso && <td><SegnaCaso controllo="CARENZA" chiave={kc(x)} titolo={`${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`} stato={sk.di(kc(x))} /></td>}</tr>)}
           {!xs.length && <tr><td colSpan={conCaso ? 10 : 9} className="text-ok">{vuoto}</td></tr>}
         </tbody>
       </table>
-    );
+    </>);
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -210,8 +214,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const perSt = (station ? [station] : DS_FATTURATO).map((d) => { const xs = s.stationMese.filter((x) => x.station === d); return { d, c: xs.reduce((a, x) => a + x.costo, 0), l: xs.reduce((a, x) => a + x.competenze, 0), g: xs.reduce((a, x) => a + x.giorni, 0), n: s.righe.filter((x) => x.station === d).length }; });
     const da = "il consuntivo contabile (fatture dell'agenzia per station e mese) e l'Archivio buste degli STD";
     const come = "Il costo dell'agenzia di ogni station e mese si divide tra i somministrati in proporzione al lordo della loro busta; poi si divide per i giorni lavorati del calendario.";
-    colonne = ["Codice", "Nome", "Station", "Mesi", "Lordo buste €", "Costo agenzia attribuito €", "Giorni lavorati", "Costo per rotta €"];
-    righeExcel = righe.map((x) => [x.codice, x.nome, x.station, x.mesi, x.competenze, x.costo, x.giorni, x.costoRotta]);
+    nExcel = righe.length;
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -228,9 +231,10 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           </table>
         </Sezione>
         <Sezione titolo="Per persona, dal più caro per rotta" g={{ cosa: "Ogni somministrato con il costo attribuito, i giorni lavorati e il costo per rotta.", da, come, perche: "Chi lavora pochi giorni rispetto a quanto è pagato costa di più per rotta: assenze, ferie liquidate, pochi turni." }}>
+          {altre(righe.length)}
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Mesi</th><th className="text-right">Lordo buste €</th><th className="text-right">Costo attribuito €</th><th className="text-right">Giorni lavorati</th><th className="text-right">Costo per rotta €</th></tr></thead>
-            <tbody>{righe.map((x) => <tr key={x.codice}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className="text-right font-mono">{x.mesi}</td><td className="text-right font-mono">{num(x.competenze, 0)}</td><td className="text-right font-mono">{num(x.costo, 0)}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono font-semibold">{num(x.costoRotta)}</td></tr>)}</tbody>
+            <tbody>{prime(righe).map((x) => <tr key={x.codice}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className="text-right font-mono">{x.mesi}</td><td className="text-right font-mono">{num(x.competenze, 0)}</td><td className="text-right font-mono">{num(x.costo, 0)}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono font-semibold">{num(x.costoRotta)}</td></tr>)}</tbody>
           </table>
         </Sezione>
       </>
@@ -240,9 +244,8 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const t = diQui(await datiTrattenute(anno)).filter((x) => !gruppo || x.gruppo === gruppo);
     const tipi = Object.keys(TIPI_TRATTENUTA) as TipoTrattenuta[];
     const come = "Si sommano le voci di sola trattenuta di tutte le buste dell'anno, divise per tipo dalla descrizione. Restano fuori assenze non pagate, imposte e contributi.";
+    nExcel = t.length;
     const perche: Record<TipoTrattenuta, string> = { T_MULTE: "Multe addebitate al lavoratore: recupero per l'azienda.", T_DANNI_DISCIPLINARI: "Danni ai mezzi e provvedimenti disciplinari addebitati.", T_TERZI: "Soldi girati a terzi (finanziarie, creditori): non restano all'azienda.", T_SINDACALI: "Quote girate ai sindacati.", T_ANTICIPI_ALTRE: "Recupero di anticipi e altre trattenute." };
-    colonne = ["Gruppo", "Station", "Codice", "Nome", ...tipi.map((k) => `${TIPI_TRATTENUTA[k]} €`), "Totale €", "Voci"];
-    righeExcel = t.map((x) => [x.gruppo, x.station, x.codice, x.nome, ...tipi.map((k) => x[k]), x.totale, x.voci.join("; ")]);
     corpo = (
       <>
         <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Gruppo">{[["", "SIC e STD"], ["SIC", "SIC"], ["STD", "STD"]].map(([g, l]) => <Link key={g} href={url({ gruppo: g || "tutti" })} className={pill(gruppo === g)}>{l}</Link>)}</div>
@@ -252,9 +255,10 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
         </div>
         <Sezione titolo={`Trattenute in busta per persona, ${anno}`} g={{ cosa: "Per ogni persona il totale dell'anno, diviso per tipo, con le voci da cui viene.", da: ARCHIVIO, come, perche: "Per vedere chi accumula multe e danni e quanto è stato davvero recuperato in busta." }}
           nota="Cessioni e pignoramenti sono soldi girati a terzi, non un recupero per l'azienda.">
+          {altre(t.length, { gruppo: gruppo || "tutti" })}
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th>{tipi.map((k) => <th key={k} className="text-right">{TIPI_TRATTENUTA[k]} €</th>)}<th className="text-right">Totale €</th><th>Voci</th></tr></thead>
-            <tbody>{t.map((x) => <tr key={`${x.gruppo}|${x.codice}`}><td className="font-semibold">{x.nome}</td><td>{x.gruppo}</td><td>{x.station}</td>{tipi.map((k) => <td key={k} className="text-right font-mono">{x[k] ? num(x[k]) : ""}</td>)}<td className="text-right font-mono font-semibold">{num(x.totale)}</td><td className="text-xs">{x.voci.join(", ")}</td></tr>)}</tbody>
+            <tbody>{prime(t).map((x) => <tr key={`${x.gruppo}|${x.codice}`}><td className="font-semibold">{x.nome}</td><td>{x.gruppo}</td><td>{x.station}</td>{tipi.map((k) => <td key={k} className="text-right font-mono">{x[k] ? num(x[k]) : ""}</td>)}<td className="text-right font-mono font-semibold">{num(x.totale)}</td><td className="text-xs">{x.voci.join(", ")}</td></tr>)}</tbody>
           </table>
         </Sezione>
       </>
@@ -274,7 +278,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <span className="mr-1 text-xs font-semibold text-ink-muted">Station</span>
           <Link href={url({ station: "tutte" })} className={pill(!station)}>Tutte</Link>
           {DS_FATTURATO.map((d) => <Link key={d} href={url({ station: d })} className={pill(station === d)}>{d}</Link>)}
-          <span className="ml-auto"><ExportControlli nome={`${vista}_${anno}${station ? `_${station}` : ""}`} colonne={colonne} righe={righeExcel} /></span>
+          <span className="ml-auto"><ExportControlli nome={`${vista}_${anno}${station ? `_${station}` : ""}`} filtro={{ vista, station, anno, gruppo: sp.gruppo ?? "" }} righe={nExcel} /></span>
         </div>
       </nav>
       <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]} · {dove} · {anno}</span></h2>
