@@ -3,7 +3,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
-import { ASSENZE_NON_RETRIBUITE, EVENTI_SOGLIA_CARENZA, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
+import { ASSENZE_NON_RETRIBUITE, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
 import { ExportControlli } from "./ExportControlli";
 import { SegnaCaso } from "@/components/SegnaCaso";
@@ -22,7 +22,7 @@ const VISTE = [
   ["forfait", "Straordinario a forfait", "chi ha il forfait e straordinari pagati insieme"],
   ["assenze", "Assenze non retribuite", "sospensioni e permessi non retribuiti: sono stati tolti dalla paga?"],
   ["anomalie", "Buste da guardare", "netto a zero, cessati, trasferte"],
-  ["carenza", "Carenza di malattia", "chi ha molti eventi e carenza sempre piena"],
+  ["carenza", "Carenza di malattia", "dal quarto evento a ridosso del riposo la carenza va ridotta"],
   ["std", "Costo per rotta STD", "quanto costa ogni somministrato per rotta"],
   ["trattenute", "Multe, danni e trattenute", "per persona, tutto l'anno"],
 ] as const;
@@ -168,25 +168,38 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
       </>
     );
   } else if (vista === "carenza") {
+    const sk = stato("CARENZA"), kc = (x: { codice: string }) => `${x.codice}|${anno}`;
     const c = diQui(await datiCarenza(anno));
-    const seg = c.filter((x) => x.segnale);
-    const come = "Eventi = periodi di malattia contati dai calendari (giorni di fila = un evento). Carenza piena = voci \"Carenza malattia\" e \"Carenza malattia 100%\"; ridotta = le voci con una percentuale più bassa.";
-    colonne = ["Codice", "Nome", "Station", "Eventi di malattia", "Giorni di carenza piena", "Carenza piena €", "Giorni di carenza ridotta", "Carenza ridotta €", "Da verificare"];
-    righeExcel = c.map((x) => [x.codice, x.nome, x.station, x.eventi, x.giorniPieni, x.pagatoPieno, x.giorniRidotti, x.pagatoRidotto, x.segnale ? "sì" : ""]);
+    const segTutti = primaAperti(c.filter((x) => x.segnale), (x) => sk.gestito(kc(x))), seg = segTutti.filter((x) => !sk.gestito(kc(x)));
+    const da = "l'Archivio buste: i calendari dei LUL per gli eventi di malattia e le voci di carenza dei cedolini";
+    const regola = "Regola del contratto (CCNL Logistica, art. 54 bis): per le malattie che iniziano il giorno prima o il giorno dopo una giornata non lavorativa, i primi tre giorni si pagano al 75% al quarto evento dell'anno, al 50% al quinto, al 25% al sesto e niente dal settimo. Non vale per i ricoveri né per le malattie con prognosi di almeno 7 giorni.";
+    const come = "Dai calendari si contano gli eventi dell'anno che iniziano accanto a un giorno di riposo e durano meno di 7 giorni. Dal quarto in poi si calcola quanti giorni di carenza andavano ridotti e si confronta con i giorni ridotti in busta. " + regola;
+    const gg = (d: string) => d.slice(5).split("-").reverse().join("/");
+    colonne = ["Codice", "Nome", "Station", "Eventi di malattia", "Eventi a ridosso del riposo", "Eventi da ridurre (data e percentuale dovuta)", "Giorni da ridurre", "Giorni ridotti in busta", "Giorni di carenza piena", "Carenza piena €", "Carenza ridotta €", "Pagato in più (stima) €", "Da verificare"];
+    righeExcel = c.map((x) => [x.codice, x.nome, x.station, x.eventi, x.aRidosso, x.daRidurre.map((e) => `${gg(e.inizio)} ${e.percentuale}%`).join("; "), x.giorniDaRidurre, x.giorniRidotti, x.giorniPieni, x.pagatoPieno, x.pagatoRidotto, x.inPiu, x.segnale ? "sì" : ""]);
+    const tab = (xs: typeof c, vuoto: string, conCaso = false) => (
+      <table className="table-base text-sm">
+        <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">A ridosso del riposo</th><th>Eventi da ridurre</th><th className="text-right">Giorni da ridurre</th><th className="text-right">Ridotti in busta</th><th className="text-right">Carenza piena €</th><th className="text-right">Pagato in più (stima) €</th>{conCaso && <th />}</tr></thead>
+        <tbody>
+          {xs.map((x) => <tr key={x.codice} className={conCaso && sk.gestito(kc(x)) ? "opacity-60" : ""}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 4 ? "font-semibold text-danger" : ""}`}>{x.aRidosso}</td><td className="text-xs">{x.daRidurre.map((e) => `${gg(e.inizio)}: ${e.percentuale}%`).join(", ")}</td><td className="text-right font-mono">{x.giorniDaRidurre || ""}</td><td className="text-right font-mono">{x.giorniRidotti ? num(x.giorniRidotti, 0) : ""}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className={`text-right font-mono ${x.inPiu ? "font-semibold text-danger" : ""}`}>{x.inPiu ? num(x.inPiu, 0) : ""}</td>{conCaso && <td><SegnaCaso controllo="CARENZA" chiave={kc(x)} titolo={`${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`} stato={sk.di(kc(x))} /></td>}</tr>)}
+          {!xs.length && <tr><td colSpan={conCaso ? 10 : 9} className="text-ok">{vuoto}</td></tr>}
+        </tbody>
+      </table>
+    );
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera l="Persone con carenza pagata" v={num(c.length, 0)} g={{ cosa: `SIC di ${dove} che nel ${anno} hanno avuto giorni di carenza di malattia pagati dall'azienda.`, da: ARCHIVIO, come: "Chi ha almeno una voce di carenza con un importo." }} />
-          <Tessera l="Carenza piena pagata" v={`${num(c.reduce((s, x) => s + x.pagatoPieno, 0), 0)} €`} g={{ cosa: "Quanto è stato pagato di carenza al 100%.", da: ARCHIVIO, come: "Somma delle voci \"Carenza malattia 100%\".", perche: "I primi tre giorni di ogni malattia sono a carico dell'azienda." }} />
-          <Tessera l="Carenza ridotta pagata" v={`${num(c.reduce((s, x) => s + x.pagatoRidotto, 0), 0)} €`} g={{ cosa: "Quanto è stato pagato di carenza con percentuale ridotta.", da: ARCHIVIO, come: "Somma delle voci di carenza con percentuale sotto il 100%.", perche: "Chi ha molti eventi di malattia nell'anno riceve una carenza ridotta (in busta: 75%, 50%, 25%): qui vedi quanto è stato pagato così." }} />
-          <Tessera l="Da verificare" v={num(seg.length, 0)} rosso={seg.length > 0} g={{ cosa: `Persone con almeno ${EVENTI_SOGLIA_CARENZA} eventi di malattia e carenza sempre pagata piena.`, da: "l'Archivio buste per la carenza e i calendari dei LUL per gli eventi", come, perche: "Per questi va chiesto all'ufficio paghe se la riduzione della carenza andava applicata. La soglia di eventi è una scelta prudente del sito, non la regola del contratto: non è detto che sia un errore." }} />
+          <Tessera l="Persone con malattia" v={num(c.length, 0)} g={{ cosa: `SIC di ${dove} con almeno un evento di malattia o una carenza pagata nel ${anno}.`, da, come: "Conta le persone con malattia nei calendari dell'anno o con una voce di carenza in busta." }} />
+          <Tessera l="Carenza piena pagata" v={`${num(c.reduce((s, x) => s + x.pagatoPieno, 0), 0)} €`} g={{ cosa: "Quanto è stato pagato di carenza al 100%.", da: ARCHIVIO, come: "Somma delle voci \"Carenza malattia\" e \"Carenza malattia 100%\" delle buste con il calendario dell'anno.", perche: "I primi tre giorni di ogni malattia sono a carico dell'azienda." }} />
+          <Tessera l="Da verificare" v={num(seg.length, 0)} rosso={seg.length > 0} g={{ cosa: "Persone con almeno un giorno di carenza che andava ridotto e risulta pagato pieno.", da, come, perche: "Sono i casi da girare all'ufficio paghe." }} />
+          <Tessera l="Pagato in più (stima)" v={`${num(seg.reduce((s, x) => s + x.inPiu, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato di carenza oltre la regola del contratto.", da, come: "Per ogni giorno da ridurre: valore di un giorno di carenza × la parte che non andava pagata, meno le riduzioni già fatte in busta.", perche: "È un ordine di grandezza: il conto preciso lo fa l'ufficio paghe con i certificati." }} />
         </div>
-        <Sezione titolo={`Carenza di malattia per persona, ${anno}`} g={{ cosa: "Per ogni SIC: eventi di malattia dell'anno e carenza pagata, piena e ridotta. In cima chi è da verificare.", da: "l'Archivio buste e i calendari dei LUL", come, perche: "La carenza è il costo della malattia che resta tutto all'azienda: chi ha tanti eventi brevi costa di più." }}
-          nota={`"Da verificare" = almeno ${EVENTI_SOGLIA_CARENZA} eventi e nessun giorno di carenza ridotta. È un segnale da girare all'ufficio paghe, non un errore certo. La carenza per infortunio non è contata.`}>
-          <table className="table-base text-sm">
-            <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">Giorni carenza piena</th><th className="text-right">Carenza piena €</th><th className="text-right">Giorni carenza ridotta</th><th className="text-right">Carenza ridotta €</th><th /></tr></thead>
-            <tbody>{c.map((x) => <tr key={x.codice}><td className="font-semibold">{x.nome}</td><td>{x.station}</td><td className={`text-right font-mono ${x.eventi >= EVENTI_SOGLIA_CARENZA ? "font-semibold text-danger" : ""}`}>{x.eventi}</td><td className="text-right font-mono">{num(x.giorniPieni, 0)}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className="text-right font-mono">{x.giorniRidotti ? num(x.giorniRidotti, 0) : ""}</td><td className="text-right font-mono">{x.pagatoRidotto ? num(x.pagatoRidotto) : ""}</td><td>{x.segnale && <span className="badge-warn">da verificare</span>}</td></tr>)}</tbody>
-          </table>
+        <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">{regola} Dai calendari non si vedono la prognosi scritta sul certificato né i ricoveri: per questo è un segnale da verificare, non un errore certo.</p>
+        <Sezione titolo="Da verificare: carenza piena dove andava ridotta" g={{ cosa: "Una riga per persona con giorni di carenza da ridurre non ridotti in busta. \"Eventi da ridurre\" dice la data di inizio di ogni evento e la percentuale dovuta.", da, come, perche: "Sono i casi da girare all'ufficio paghe, con le date per controllare i certificati." }} nota={"Se un evento era un ricovero o aveva una prognosi iniziale lunga, la riduzione non si applica: segnalo come gestito." + GESTITI}>
+          {tab(segTutti, "Nessun caso: le riduzioni dovute risultano applicate.", true)}
+        </Sezione>
+        <Sezione titolo={`Malattia e carenza per persona, ${anno}`} g={{ cosa: "Tutte le persone con malattia nell'anno: eventi, quanti a ridosso del riposo, carenza pagata.", da, come, perche: "Per vedere chi si avvicina al quarto evento e quanto costa la carenza." }}>
+          {tab(c, "Nessuna malattia nei calendari dell'anno.")}
         </Sezione>
       </>
     );

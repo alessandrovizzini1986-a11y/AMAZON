@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { controlloCarenza, controlloForfait, costoRottaStd, percentualeCarenza, tipoOreExtra, trattenutePerPersona } from "@/domain/personale/controlliBuste";
+import { controlloForfait, costoRottaStd, percentualeCarenza, tipoOreExtra, trattenutePerPersona } from "@/domain/personale/controlliBuste";
 
 describe("carenza di malattia", () => {
   const v = (codice: string, descrizione: string, giorni: number, importo: number) => ({ codice, nome: `Prova ${codice}`, station: "PRV1", descrizione, giorni, importo });
@@ -9,12 +9,6 @@ describe("carenza di malattia", () => {
     expect(percentualeCarenza("Carenza malattia")).toBe(100);
     expect(percentualeCarenza("Carenza infortunio")).toBeNull();
     expect(percentualeCarenza("Integr.malattia")).toBeNull();
-  });
-  it("segnala chi ha almeno 4 eventi e nessuna carenza ridotta", () => {
-    const r = controlloCarenza([v("A", "Carenza malattia 100%", 6, 500), v("B", "Carenza malattia 100%", 3, 250), v("B", "Carenza malattia 50%", 2, 80), v("C", "Carenza malattia 100%", 2, 150)], [{ codice: "A", eventi: 3 }, { codice: "A", eventi: 2 }, { codice: "B", eventi: 6 }, { codice: "C", eventi: 1 }]);
-    expect(r[0]).toMatchObject({ codice: "A", eventi: 5, giorniPieni: 6, segnale: true });
-    expect(r.find((x) => x.codice === "B")).toMatchObject({ giorniRidotti: 2, pagatoRidotto: 80, segnale: false });
-    expect(r.find((x) => x.codice === "C")?.segnale).toBe(false);
   });
 });
 

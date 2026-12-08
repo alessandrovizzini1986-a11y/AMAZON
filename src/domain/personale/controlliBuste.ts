@@ -88,25 +88,7 @@ export function percentualeCarenza(descrizione: string): number | null {
   return m ? Number(m[1]) : 100;
 }
 export type VoceCarenza = { codice: string; nome: string; station: string; descrizione: string; giorni: number; importo: number };
-export type RigaCarenza = { codice: string; nome: string; station: string; eventi: number; giorniPieni: number; giorniRidotti: number; pagatoPieno: number; pagatoRidotto: number; segnale: boolean };
-/** Soglia del segnale: con molti eventi nell'anno in busta compaiono carenze ridotte (75%, 50%, 25%). Il numero è una scelta prudente, da confermare con l'ufficio paghe. */
-export const EVENTI_SOGLIA_CARENZA = 4;
-
-/**
- * Per persona: eventi di malattia dell'anno (dai calendari) e carenza pagata, piena (100%) o ridotta.
- * Segnale = almeno 4 eventi e nessun giorno di carenza ridotta: da verificare se la riduzione andava applicata.
- */
-export function controlloCarenza(voci: VoceCarenza[], eventi: { codice: string; eventi: number }[]): RigaCarenza[] {
-  const ev = new Map<string, number>(); for (const e of eventi) ev.set(e.codice, (ev.get(e.codice) ?? 0) + e.eventi);
-  const m = new Map<string, RigaCarenza>();
-  for (const v of voci) {
-    const p = percentualeCarenza(v.descrizione); if (p === null) continue;
-    const x = m.get(v.codice) ?? { codice: v.codice, nome: v.nome, station: v.station, eventi: ev.get(v.codice) ?? 0, giorniPieni: 0, giorniRidotti: 0, pagatoPieno: 0, pagatoRidotto: 0, segnale: false };
-    if (p >= 100) { x.giorniPieni = r2(x.giorniPieni + v.giorni); x.pagatoPieno = r2(x.pagatoPieno + v.importo); } else { x.giorniRidotti = r2(x.giorniRidotti + v.giorni); x.pagatoRidotto = r2(x.pagatoRidotto + v.importo); }
-    m.set(v.codice, x);
-  }
-  return [...m.values()].map((x) => ({ ...x, segnale: x.eventi >= EVENTI_SOGLIA_CARENZA && x.giorniRidotti === 0 && x.pagatoPieno > 0 })).sort((a, b) => Number(b.segnale) - Number(a.segnale) || b.eventi - a.eventi || b.pagatoPieno - a.pagatoPieno);
-}
+// Il controllo vero (eventi a ridosso di un giorno non lavorativo, percentuali del contratto) è in ./carenza.ts
 
 // ── 2c. Assenze non retribuite: trattenute davvero? ───────────────────────────────────────────────────────────────────
 /** Famiglie di assenza senza paga: codici del calendario del LUL (SIC) e descrizione della voce che la toglie dalla busta. */
