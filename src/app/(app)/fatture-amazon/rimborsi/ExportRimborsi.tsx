@@ -11,7 +11,7 @@ export function ExportRimborsi({ anno }: { anno: number }) {
   const [attesa, setAttesa] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const crea = async () => {
-    const { righe, recap, settimane } = await datiExcelRimborsi(anno);
+    const { righe, recap } = await datiExcelRimborsi(anno);
     const wb = new (await import("exceljs")).default.Workbook();
     const eur = "#,##0.00";
     const r = wb.addWorksheet("Recap");
@@ -24,12 +24,8 @@ export function ExportRimborsi({ anno }: { anno: number }) {
     for (const x of [...righe].sort((a, b) => a.voce.localeCompare(b.voce) || a.ds.localeCompare(b.ds) || a.data.localeCompare(b.data))) d.addRow([ETICHETTA_VOCE[x.voce], x.ds, x.data, x.numero, x.descrizione, x.quantita, x.avere, x.storno ? "sì" : ""]);
     d.getColumn(7).numFmt = eur;
     d.columns.forEach((c, i) => (c.width = [16, 7, 11, 22, 50, 10, 16, 8][i]));
-    const c = wb.addWorksheet("Carburante settimane");
-    c.addRow(["Settimana", "DS", "FuelAllowance", "Q8 (Imp. Scontato no IVA)", "Differenza"]).font = { bold: true };
-    for (const w of settimane) for (const [ds, x] of Object.entries(w.perDs)) c.addRow([w.week, ds, x.allowance, x.q8, x.diff]);
-    [3, 4, 5].forEach((i) => (c.getColumn(i).numFmt = eur));
-    c.columns.forEach((col, i) => (col.width = [10, 7, 16, 24, 14][i]));
-    for (const w of [r, d, c]) w.views = [{ state: "frozen", ySplit: 1 }];
+    // Il confronto settimanale carburante non è più qui: sta in Carburante e km → Settimane (un solo conto).
+    for (const w of [r, d]) w.views = [{ state: "frozen", ySplit: 1 }];
     await scarica(wb, `Rimborsi_Amazon_${anno}.xlsx`);
   };
   const vai = async () => {
