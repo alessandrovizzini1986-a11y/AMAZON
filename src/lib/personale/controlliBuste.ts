@@ -2,7 +2,9 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { gruppoDi } from "@/domain/consuntivo/completo";
-import { ASSENZE_NON_RETRIBUITE, controlloAssenze, famigliaDaCodice, famigliaDaVoce, type MovimentoAssenza, controlloCarenza, controlloForfait, costoRottaStd, trattenutePerPersona, type BustaStd, type VoceCarenza, type VoceExtra, type VoceTrattenuta } from "@/domain/personale/controlliBuste";
+import { controlloCarenza, eventiDaCalendari } from "@/domain/personale/carenza";
+import type { GiornoLul } from "@/domain/personale/eventiMalattia";
+import { ASSENZE_NON_RETRIBUITE, controlloAssenze, famigliaDaCodice, famigliaDaVoce, type MovimentoAssenza, controlloForfait, costoRottaStd, trattenutePerPersona, type BustaStd, type VoceCarenza, type VoceExtra, type VoceTrattenuta } from "@/domain/personale/controlliBuste";
 
 export type Anomalia = { id: string; mese: string; gruppo: string; station: string; codice: string; nome: string; competenze: number | null; trattenute: number | null; netto: number | null; cessatoIl: string | null; importo: number | null; giorniA: number | null; giorniB: number | null; nota: string | null };
 
@@ -57,15 +59,22 @@ export async function datiAssenze(anno: number) {
   return controlloAssenze(mov, new Map(paghe.map((x) => [x.codice, x.paga])));
 }
 
-/** Carenza di malattia dei SIC: eventi dell'anno dai calendari e carenza pagata piena o ridotta dalle voci. */
+/**
+ * Carenza di malattia dei SIC secondo il contratto (vedi src/domain/personale/carenza.ts): eventi dell'anno dai
+ * calendari dei LUL e carenza pagata, piena o ridotta, dalle voci delle buste che hanno il calendario di quell'anno.
+ */
 export async function datiCarenza(anno: number) {
-  const [voci, eventi] = await Promise.all([
+  const m = `${anno}-%`;
+  const [voci, cal] = await Promise.all([
     db.$queryRaw<VoceCarenza[]>`select c.codice, max(c.nome) as nome, (array_agg(c.station order by c."meseBusta" desc))[1] as station, v->>'descrizione' as descrizione,
         coalesce(sum((v->>'quantita')::float8), 0) as giorni, coalesce(sum((v->>'competenza')::float8), 0) as importo
-      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c."meseBusta" like ${`${anno}-%`} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'carenza' and coalesce((v->>'competenza')::float8, 0) > 0 group by c.codice, 4`.catch(() => []),
-    db.personaleAssenzaPersona.groupBy({ by: ["codice"], where: { gruppo: "SIC", station: { not: "GLS" }, mese: { gte: `${anno - 1}-12`, lte: `${anno}-11` } }, _sum: { eventiMalattia: true } }).catch(() => []),
+      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c.calendario->>'mese' like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'carenza' and coalesce((v->>'competenza')::float8, 0) > 0 group by c.codice, 4`.catch(() => []),
+    db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; giorni: GiornoLul[] }[]>`select c.codice, c.nome, c.station, c.calendario->>'mese' as mese, c.calendario->'giorni' as giorni
+      from "BustaCedolino" c where c.gruppo = 'SIC' and c.calendario->>'mese' like ${m} and c.calendario->'giorni' @? '$[*].giust[*][0] ? (@ starts with "MA")' order by c."meseBusta"`.catch(() => []),
   ]);
-  return controlloCarenza(voci, eventi.map((e) => ({ codice: e.codice, eventi: e._sum.eventiMalattia ?? 0 })));
+  const persone = new Map<string, { codice: string; nome: string; station: string; mesi: { mese: string; giorni: GiornoLul[] }[] }>();
+  for (const x of cal) { const p = persone.get(x.codice) ?? { codice: x.codice, nome: x.nome, station: x.station, mesi: [] }; p.nome = x.nome; p.station = x.station; p.mesi.push({ mese: x.mese, giorni: x.giorni }); persone.set(x.codice, p); }
+  return controlloCarenza([...persone.values()].map((p) => ({ codice: p.codice, nome: p.nome, station: p.station, eventi: eventiDaCalendari(p.mesi) })), voci, anno);
 }
 
 /** Straordinario a forfait: voci di straordinario, supplementare e maggiorazione di chi ha la voce di forfait in busta. */

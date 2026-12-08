@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { ASSENZE_NON_RETRIBUITE } from "@/domain/personale/controlliBuste";
 import { avvisiDaMandare, casiNuovi, chiaveCaso, CONTROLLI_CASO, type Caso, type StatoCaso } from "@/domain/casi";
 import { scaduta } from "@/domain/compliance/stato";
-import { datiAnomalie, datiAssenze, datiForfait } from "@/lib/personale/controlliBuste";
+import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 
 const mm = (m: string) => m.split("-").reverse().join("/");
@@ -12,7 +12,8 @@ const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { r
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
 export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promise<Caso[]> {
   const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
-  const [forfait, assenze, anomalie, compliance] = await Promise.all([
+  const [carenza, forfait, assenze, anomalie, compliance] = await Promise.all([
+    prova(() => datiCarenza(anno), []),
     prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
     prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
   ]);
@@ -22,6 +23,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promis
     ...anomalie.netto.map((x): Caso => ({ controllo: "NETTO", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
     ...anomalie.cessati.map((x): Caso => ({ controllo: "CESSATI", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
     ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
+    ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: `${x.codice}|${anno}`, titolo: `${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`, href: b + "carenza" })),
     ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${String(r.mese).padStart(2, "0")}/${r.anno} · ${r.folder}`, href: "/compliance" })),
   ];
 }

@@ -51,10 +51,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
   metti({ id: "anomalie", gruppo: "Buste paga", titolo: "Buste da guardare", casi: an,
     dettaglio: ap ? `${ap.netto} con netto a zero, ${ap.cessati} dopo la cessazione, ${ap.trasferte} con trasferte oltre i giorni lavorati${gestiti(anT, an ?? 0)}` : "", href: `/personale-buste/controlli?vista=anomalie&station=tutte&anno=${anno}`,
     guida: { cosa: "Buste con netto zero o negativo, emesse oltre un mese dopo la cessazione, o con più trasferte dei giorni lavorati.", da: ARCHIVIO, come: "Tre ricerche sui cedolini dell'anno.", perche: "Sono segnali da guardare caso per caso, non errori certi." } });
-  const car = carenza?.filter((x) => x.segnale) ?? null;
-  metti({ id: "carenza", gruppo: "Buste paga", titolo: "Tanti eventi di malattia e carenza sempre piena", casi: car ? car.length : null,
-    dettaglio: car?.length ? "da chiedere all'ufficio paghe se la riduzione andava applicata" : "nessun caso", href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
-    guida: { cosa: "Persone con almeno 4 eventi di malattia nell'anno e nessun giorno di carenza ridotta.", da: "l'Archivio buste e i calendari dei LUL", come: "Eventi dai calendari, carenza dalle voci in busta.", perche: "La soglia è una scelta prudente del sito: è una domanda per l'ufficio paghe, non un errore certo." } });
+  const carT = carenza?.filter((x) => x.segnale) ?? null, car = carT?.filter((x) => aperto("CARENZA")(`${x.codice}|${anno}`)) ?? null;
+  metti({ id: "carenza", gruppo: "Buste paga", titolo: "Carenza di malattia pagata piena dove andava ridotta", casi: car ? car.length : null,
+    dettaglio: car?.length ? `pagato in più, a stima, ${euro(car.reduce((a, x) => a + x.inPiu, 0))}${gestiti(carT!.length, car.length)}` : `nessun caso aperto${gestiti(carT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
+    guida: { cosa: "Persone con giorni di carenza che per contratto andavano ridotti e risultano pagati pieni.", da: "l'Archivio buste: calendari dei LUL e voci di carenza", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente.", perche: "Dai calendari non si vedono prognosi e ricoveri: è un segnale da girare all'ufficio paghe." } });
   const diff = confronto?.mese ? confronto.righe.filter((r) => "esito" in r && r.esito !== "UGUALE").length : null;
   metti({ id: "tracking", gruppo: "Buste paga", titolo: "Ore del tracking diverse dalla busta", casi: diff,
     dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste?scheda=tracking",
