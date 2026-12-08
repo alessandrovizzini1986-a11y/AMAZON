@@ -2,7 +2,7 @@
  * Filtri della pagina "Carburante: Q8 e telematica" (e del suo export Excel/CSV): stessi parametri nell'indirizzo,
  * stessa scelta delle righe. Puro: niente database, si usa dal server, dal browser e nei test.
  */
-import { ELENCO_FLOTTE, riepiloga, type Flotta, type Riepilogo, type Riga } from "@/domain/carburante/riconciliazione";
+import { ELENCO_FLOTTE, ORDINE_STATI, riepiloga, type Flotta, type Riepilogo, type Riga } from "@/domain/carburante/riconciliazione";
 import type { Archiviata } from "./riconciliazione";
 
 export type FlottaFiltro = "TUTTE" | Flotta;
@@ -116,3 +116,79 @@ export function riepilogoScope(righe: (RigaFiltrabile & Pick<Riga, "deltaLitri" 
 
 /** Quante righe archiviate ci sono nello scope (per dire "N archiviate" accanto all'interruttore). */
 export const quanteArchiviate = (righe: RigaFiltrabile[], f: Pick<FiltroCarburante, "flotta" | "targa">) => righeDiScope(righe, f).filter((r) => r.archiviata).length;
+
+/** Cambio della flotta con l'elenco delle targhe della nuova flotta già pronto (la pagina non ha tutte le righe). */
+export function conFlottaDaElenco(f: FiltroCarburante, flotta: FlottaFiltro, targheFlotta: readonly string[]): FiltroCarburante {
+  return { ...f, flotta, targa: f.targa && targheFlotta.includes(f.targa) ? f.targa : null };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Pagina leggera: al browser vanno subito solo le righe da guardare; regolari e non verificabili si caricano al clic.
+// Schede, conteggi e targhe si calcolano qui, sul server, su TUTTE le righe del mese.
+
+/** i due gruppi di righe nascosti all'apertura (sono la maggior parte del mese) */
+export const GRUPPI_NASCOSTI = ["REGOLARE", "NON_VERIFICABILE"] as const;
+export type GruppoNascosto = (typeof GRUPPI_NASCOSTI)[number];
+/** gruppi accesi da questi filtri */
+export const gruppiAccesi = (f: Pick<FiltroCarburante, "regolari" | "nonVerificabili">): GruppoNascosto[] =>
+  GRUPPI_NASCOSTI.filter((g) => (g === "REGOLARE" ? f.regolari : f.nonVerificabili));
+
+type RigaConteggio = RigaFiltrabile & Pick<Riga, "deltaLitri" | "euro"> & { q8: readonly unknown[] };
+/** numeri di uno scope (flotta + targa): schede e conteggi accanto agli interruttori */
+export type ConteggiScope = {
+  riepilogo: Riepilogo;
+  /** righe archiviate dello scope, per tipo (non contano nel riepilogo) */
+  archiviatePerStato: Partial<Record<Riga["stato"], number>>;
+};
+export type IndiceScope = {
+  /** quante righe ha il mese, archiviate e nascoste comprese */
+  totaleRighe: number;
+  /** targhe presenti per flotta (come targhePresenti) */
+  targhe: Record<FlottaFiltro, string[]>;
+  /** conteggi per chiaveScope */
+  scope: Record<string, ConteggiScope>;
+};
+export const chiaveScope = (f: Pick<FiltroCarburante, "flotta" | "targa">) => `${f.flotta}|${f.targa ?? ""}`;
+
+/** Conteggi di ogni flotta e di ogni furgone, calcolati su tutte le righe con le stesse funzioni della pagina. */
+export function indiceScope(righe: RigaConteggio[]): IndiceScope {
+  const flotte: FlottaFiltro[] = ["TUTTE", ...ELENCO_FLOTTE];
+  const targhe = Object.fromEntries(flotte.map((fl) => [fl, targhePresenti(righe, fl)])) as Record<FlottaFiltro, string[]>;
+  const scope: Record<string, ConteggiScope> = {};
+  for (const flotta of flotte) {
+    for (const targa of [null, ...targhe[flotta]]) {
+      const f = { flotta, targa };
+      const archiviatePerStato: ConteggiScope["archiviatePerStato"] = {};
+      for (const r of righeDiScope(righe, f)) if (r.archiviata) archiviatePerStato[r.stato] = (archiviatePerStato[r.stato] ?? 0) + 1;
+      scope[chiaveScope(f)] = { riepilogo: riepilogoScope(righe, f), archiviatePerStato };
+    }
+  }
+  return { totaleRighe: righe.length, targhe, scope };
+}
+
+/**
+ * Numeri per i filtri scelti, letti dall'indice: schede, archiviate dello scope e quante righe regolari e non verificabili
+ * ci sono (con le archiviate solo se sono accese, come l'elenco). Uno scope senza righe dà tutto a zero.
+ */
+export function conteggiDaIndice(indice: IndiceScope, f: Omit<FiltroCarburante, "mese">) {
+  const c = indice.scope[chiaveScope(f)] ?? { riepilogo: riepiloga([]), archiviatePerStato: {} };
+  const arch = (s: Riga["stato"]) => c.archiviatePerStato[s] ?? 0;
+  const conArch = (s: Riga["stato"]) => c.riepilogo.perStato[s] + (f.archiviate ? arch(s) : 0);
+  return {
+    riepilogo: c.riepilogo,
+    archiviate: Object.values(c.archiviatePerStato).reduce((s, n) => s + (n ?? 0), 0),
+    regolari: conArch("REGOLARE"),
+    nonVerificabili: conArch("NON_VERIFICABILE"),
+  };
+}
+
+/** Righe da mandare al browser all'apertura: tutte tranne i gruppi nascosti non accesi. */
+export const righeIniziali = <R extends Pick<Riga, "stato">>(righe: R[], accesi: readonly GruppoNascosto[]): R[] =>
+  righe.filter((r) => !(GRUPPI_NASCOSTI as readonly string[]).includes(r.stato) || accesi.includes(r.stato as GruppoNascosto));
+
+/** Unisce le righe arrivate dopo (un gruppo intero per tipo) a quelle già presenti, tenendo l'ordine per gravità. */
+export function unisciRighe<R extends Pick<Riga, "stato">>(base: R[], aggiunte: R[]): R[] {
+  const peso = (r: R) => ORDINE_STATI.indexOf(r.stato);
+  // ordinamento stabile: dentro lo stesso tipo resta l'ordine del server (euro, poi giorno e ora)
+  return [...base, ...aggiunte].map((r, i) => ({ r, i })).sort((a, b) => peso(a.r) - peso(b.r) || a.i - b.i).map((x) => x.r);
+}

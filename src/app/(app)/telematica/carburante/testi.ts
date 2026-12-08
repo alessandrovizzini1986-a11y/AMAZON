@@ -1,14 +1,25 @@
 /** Costanti e piccoli formati della pagina "Carburante: Q8 e telematica" (server e browser). */
 import { ETICHETTA_STATO, type Stato } from "@/domain/carburante/riconciliazione";
 import type { DatiRiconciliazione, RigaPagina } from "@/lib/carburante/riconciliazione";
+import { indiceScope, righeIniziali, type GruppoNascosto, type IndiceScope } from "@/lib/carburante/filtro";
 import { bloccato, GRUPPI } from "@/components/navModel";
 
 /** riga come arriva al browser: senza i rifornimenti grezzi e, dei pagamenti Q8, solo la carta (quanti sono lo dice la lunghezza): pagina più leggera */
 export type RigaVista = Omit<RigaPagina, "eventi" | "q8"> & { q8: { identificativo: string | null }[] };
-export type DatiVista = Omit<DatiRiconciliazione, "righe"> & { righe: RigaVista[] };
-export const perVista = (d: DatiRiconciliazione): DatiVista => ({
+export type DatiVista = Omit<DatiRiconciliazione, "righe"> & {
+  /** solo le righe da guardare, più i gruppi nascosti già accesi nell'indirizzo; gli altri si caricano al clic */
+  righe: RigaVista[];
+  /** gruppi nascosti (regolari, non verificabili) già dentro `righe` */
+  caricati: GruppoNascosto[];
+  /** schede, conteggi e targhe calcolati sul server su tutte le righe del mese */
+  indice: IndiceScope;
+};
+export const rigaVista = ({ eventi: _e, q8, ...r }: RigaPagina): RigaVista => ({ ...r, q8: q8.map((x) => ({ identificativo: x.identificativo })) });
+export const perVista = (d: DatiRiconciliazione, accesi: GruppoNascosto[] = []): DatiVista => ({
   ...d,
-  righe: d.righe.map(({ eventi: _e, q8, ...r }) => ({ ...r, q8: q8.map((x) => ({ identificativo: x.identificativo })) })),
+  righe: righeIniziali(d.righe, accesi).map(rigaVista),
+  caricati: accesi,
+  indice: indiceScope(d.righe),
 });
 
 /** chiave in TourVisto (sul server, per utente) della guida di questa pagina */

@@ -9,6 +9,7 @@ import { campione } from "./prova";
 import type { Fonte } from "./comune";
 import { accediFlottaweb, leggiFlottaweb } from "./flottaweb";
 import { targaPulita } from "./posizioni";
+import { svuotaIncrocioCarburante } from "@/lib/carburante/riconciliazione";
 import { accediTarga, leggiTarga } from "./targa";
 
 const IN_PARALLELO = 8;
@@ -97,6 +98,8 @@ export async function riscaricaRifornimenti(mese: string, quante = 60): Promise<
       fatte++;
     } catch { errori++; }
   });
+  // ora e luogo dei rifornimenti cambiano l'incrocio carburante di quel mese
+  if (fatte > 0) svuotaIncrocioCarburante(mese);
   return { fatte, restano: await rifornimentiDaRiscaricare(mese), errori };
 }
 
@@ -121,6 +124,8 @@ export async function scaricaGiorno(giorno: string): Promise<EsitoScarico> {
   // definitivo = scaricato dopo che il giorno è finito (dopo l'una di notte del giorno dopo): non serve rifarlo
   const definitivo = esito.errori === 0 && giorno < giornoRoma(new Date(Date.now() - 3600 * 1000));
   await db.telematicaScarico.upsert({ where: { giorno }, create: { giorno, mezzi: esito.mezzi, errori: esito.errori, definitivo }, update: { mezzi: esito.mezzi, errori: esito.errori, definitivo, finitoIl: new Date() } });
+  // rifornimenti e percorsi nuovi: l'incrocio carburante di quel mese va rifatto
+  if (esito.mezzi > 0) svuotaIncrocioCarburante(giorno.slice(0, 7));
   return esito;
 }
 
@@ -128,7 +133,9 @@ export async function scaricaGiorno(giorno: string): Promise<EsitoScarico> {
 export async function scaricoNotturno(): Promise<EsitoScarico | { fatto: false }> {
   const oggi = giornoRoma(new Date());
   // per non far crescere il database: delle giornate vecchie restano i numeri, le tappe si cancellano
-  await db.telematicaGiorno.updateMany({ where: { giorno: { lt: piuGiorni(oggi, -GIORNI_TAPPE) }, tappe: { not: Prisma.DbNull } }, data: { tappe: Prisma.DbNull } });
+  const tolte = await db.telematicaGiorno.updateMany({ where: { giorno: { lt: piuGiorni(oggi, -GIORNI_TAPPE) }, tappe: { not: Prisma.DbNull } }, data: { tappe: Prisma.DbNull } });
+  // senza percorsi l'incrocio carburante dei giorni vecchi cambia (niente più «serbatoio fermo»)
+  if (tolte.count > 0) svuotaIncrocioCarburante();
   const giorni = [3, 2, 1].map((k) => piuGiorni(oggi, -k));
   const fatti = new Set((await db.telematicaScarico.findMany({ where: { giorno: { in: giorni }, definitivo: true }, select: { giorno: true } })).map((s) => s.giorno));
   const manca = giorni.find((g) => !fatti.has(g));

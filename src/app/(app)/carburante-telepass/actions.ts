@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { svuotaIncrocioCarburante } from "@/lib/carburante/riconciliazione";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -224,6 +225,8 @@ export async function salvaTransazioniQ8(input: unknown): Promise<EsitoParteQ8> 
 
   if (!r.chiaviFile) {
     const { count } = await db.q8Transazione.createMany({ data: dati, skipDuplicates: true });
+    // l'incrocio Q8 / telematica di quel mese va rifatto
+    if (count > 0) svuotaIncrocioCarburante(meseFile);
     return { inserite: count, tolte: null };
   }
 
@@ -242,6 +245,7 @@ export async function salvaTransazioniQ8(input: unknown): Promise<EsitoParteQ8> 
     });
     return { inserite, tolte };
   }, { timeout: 60_000 });
+  svuotaIncrocioCarburante(meseFile);
   revalidatePath(PAGINA_Q8);
   revalidatePath("/telematica/carburante");
   return esito;

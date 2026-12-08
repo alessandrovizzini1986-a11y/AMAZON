@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { etichetteColonne } from "@/domain/tabelleMobile";
+import { quandoLibero } from "./quandoLibero";
 
 const STRETTO = "(max-width: 639px)";
 /** Testo dell'intestazione senza la "i" delle spiegazioni e senza le frecce dell'ordinamento. */
@@ -57,11 +58,13 @@ export function TabelleMobile() {
       }
     };
     const chiedi = () => { if (attesa === null) attesa = setTimeout(passa, 80); };
-    passa();
+    // il primo giro subito dopo l'apertura, non dentro: sul telefono lento la pagina compare prima
+    const annulla = quandoLibero(() => { void passa(); }, 150);
+    // solo le tabelle dentro <main>: le modifiche fuori (menu, avvisi, addobbi) non fanno ripartire il giro
     const oss = new MutationObserver(chiedi);
-    oss.observe(document.body, { childList: true, subtree: true });
+    oss.observe(document.querySelector("main") ?? document.body, { childList: true, subtree: true });
     mq.addEventListener("change", chiedi);
-    return () => { giro++; oss.disconnect(); mq.removeEventListener("change", chiedi); if (attesa !== null) clearTimeout(attesa); };
+    return () => { giro++; annulla(); oss.disconnect(); mq.removeEventListener("change", chiedi); if (attesa !== null) clearTimeout(attesa); };
   }, []);
   return null;
 }

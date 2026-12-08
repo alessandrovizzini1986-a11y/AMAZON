@@ -6,7 +6,10 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { ORDINE_STATI, type Stato } from "@/domain/carburante/riconciliazione";
-import { CHIAVE_GUIDA, MOTIVI_GIUSTIFICA, MOTIVO_CON_NOTA, type MotivoGiustifica } from "./testi";
+import { bloccato } from "@/components/navModel";
+import { datiRiconciliazioneTenuti, svuotaIncrocioCarburante } from "@/lib/carburante/riconciliazione";
+import { GRUPPI_NASCOSTI, isMeseValido, type GruppoNascosto } from "@/lib/carburante/filtro";
+import { CHIAVE_GUIDA, MOTIVI_GIUSTIFICA, MOTIVO_CON_NOTA, rigaVista, type MotivoGiustifica, type RigaVista } from "./testi";
 
 // un file "use server" esporta solo funzioni async: le costanti stanno in testi.ts
 const PAGINA = "/telematica/carburante";
@@ -35,6 +38,7 @@ export async function giustifica(input: { chiave: string; mese: string; motivo: 
     update: { ...dati, creatoIl: new Date() },
   });
   await audit({ userId: user.id, action: "carburante.giustifica", entity: "CarburanteGiustifica", entityId: x.chiave, meta: { mese: x.mese, motivo: x.motivo, conNota: !!nota, stato: x.stato } });
+  svuotaIncrocioCarburante(x.mese);
   revalidatePath(PAGINA);
 }
 
@@ -44,7 +48,22 @@ export async function riapri(chiave: string) {
   const k = z.string().trim().min(3).max(300).parse(chiave);
   const tolte = await db.carburanteGiustifica.deleteMany({ where: { chiave: k } });
   await audit({ userId: user.id, action: "carburante.riapri", entity: "CarburanteGiustifica", entityId: k, meta: { tolte: tolte.count } });
+  // il mese della riga non lo sappiamo qui: si svuota la cache di tutti i mesi
+  svuotaIncrocioCarburante();
   revalidatePath(PAGINA);
+}
+
+/**
+ * Righe di un gruppo nascosto all'apertura (regolari o non verificabili) del mese, per quando si accende l'interruttore:
+ * vengono dalla stessa cache dell'incrocio della pagina, quindi non si rifà il calcolo. Solo ADMIN con la pagina abilitata.
+ */
+export async function righeNascoste(mese: string, gruppo: GruppoNascosto): Promise<RigaVista[]> {
+  const user = await requireRole("ADMIN");
+  if (bloccato(PAGINA, user.nascosti ?? [])) throw new Error("Pagina non abilitata per il tuo utente.");
+  if (!isMeseValido(mese)) throw new Error("Mese non valido.");
+  const g = z.enum(GRUPPI_NASCOSTI).parse(gruppo);
+  const dati = await datiRiconciliazioneTenuti(mese);
+  return dati.righe.filter((r) => r.stato === g).map(rigaVista);
 }
 
 /** Guida della pagina vista fino in fondo o saltata: non riparte più da sola per questo utente. */

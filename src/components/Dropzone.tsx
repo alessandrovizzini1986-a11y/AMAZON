@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAvvisoUscita } from "./Percorso";
+import { quandoLibero } from "./quandoLibero";
 import { proponiNotifiche, segnalaPronto } from "@/lib/avvisi";
 import Link from "next/link";
 import { Aiuto, DoveFinisce } from "./Aiuto";
@@ -49,7 +50,8 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   const input = useRef<HTMLInputElement>(null);
   // chi ha caricato cosa in questa pagina, così l'altro lo sa senza chiedere
   const aggiornaRecenti = () => { if (sulSito) elencoFileCondivisi(pagina).then((x) => setRecenti(x.filter((f) => f.sezione === titolo).slice(0, 3))).catch(() => setRecenti([])); };
-  useEffect(aggiornaRecenti, [pagina, titolo, sulSito]); // eslint-disable-line react-hooks/exhaustive-deps
+  // chiesto al sito dopo che la pagina è pronta: sul telefono lento non allunga l'apertura
+  useEffect(() => quandoLibero(aggiornaRecenti, 1500), [pagina, titolo, sulSito]); // eslint-disable-line react-hooks/exhaustive-deps
   const usa = (files: File[]) => {
     if (archivio && files.length) void archivia(files, titolo);
     if (sulSito && files.length) void mandaAlSito(files, { sezione: titolo, pagina, riservato }).then((n) => { if (n) aggiornaRecenti(); });

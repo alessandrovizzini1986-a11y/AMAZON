@@ -14,10 +14,10 @@ function GuidaK({ k }: { k: string }) {
   return v ? <Guida cosa={v.cosa} da={DA_CARBURANTE} come={v.come} perche={v.leggi} /> : null;
 }
 import { etichettaMese } from "@/lib/mesi";
-import { conFlotta, filtraRighe, filtroDaIndirizzo, queryFiltro, quanteArchiviate, riepilogoScope, targhePresenti, type FiltroCarburante, type FlottaFiltro } from "@/lib/carburante/filtro";
+import { conFlottaDaElenco, conteggiDaIndice, filtraRighe, filtroDaIndirizzo, gruppiAccesi, queryFiltro, unisciRighe, type FiltroCarburante, type FlottaFiltro, type GruppoNascosto } from "@/lib/carburante/filtro";
 import { ESITO_LUOGO } from "@/lib/carburante/esporta";
 import type { Stato } from "@/domain/carburante/riconciliazione";
-import { giustifica, riapri } from "./actions";
+import { giustifica, riapri, righeNascoste } from "./actions";
 import { GuidaCarburante } from "./GuidaCarburante";
 import { LinkPagina } from "./LinkPagina";
 import { PannelloDati } from "./PannelloDati";
@@ -78,17 +78,37 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
   const cambia = (x: Partial<FiltroCarburante>) => scrivi({ ...f, ...x });
   const cambiaMese = (m: string) => { if (m === f.mese) return; startCambioMese(() => router.replace(`${PAGINA}?${queryFiltro({ ...f, mese: m })}`, { scroll: false })); };
 
+  // regolari e non verificabili non arrivano con la pagina (sono quasi tutto il mese): si chiedono al server quando si accendono.
+  // Dopo un'archiviazione il server rimanda la pagina: le righe chieste prima si buttano e, se servono ancora, si richiedono.
+  const [extra, setExtra] = useState<Partial<Record<GruppoNascosto, RigaVista[]>>>({});
+  const [erroreCarico, setErroreCarico] = useState(false);
+  useEffect(() => { setExtra({}); setErroreCarico(false); }, [dati]);
+  const mancanti = gruppiAccesi(f).filter((g) => !dati.caricati.includes(g) && !extra[g]);
+  const chiaveMancanti = mancanti.join(",");
+  useEffect(() => {
+    if (!chiaveMancanti || erroreCarico) return;
+    let vivo = true;
+    Promise.all(chiaveMancanti.split(",").map(async (g) => [g, await righeNascoste(dati.mese, g as GruppoNascosto)] as const))
+      .then((xs) => { if (vivo) setExtra((e) => ({ ...e, ...Object.fromEntries(xs) })); })
+      .catch(() => { if (vivo) setErroreCarico(true); });
+    return () => { vivo = false; };
+  }, [chiaveMancanti, erroreCarico, dati.mese]);
+  const caricandoRighe = mancanti.length > 0 && !erroreCarico;
+  const tutteRighe = useMemo(() => {
+    const aggiunte = (Object.keys(extra) as GruppoNascosto[]).filter((g) => !dati.caricati.includes(g)).flatMap((g) => extra[g] ?? []);
+    return aggiunte.length ? unisciRighe(dati.righe, aggiunte) : dati.righe;
+  }, [dati.righe, dati.caricati, extra]);
+
   const targhe = useMemo(() => {
-    const t = targhePresenti(dati.righe, f.flotta);
+    const t = dati.indice.targhe[f.flotta] ?? [];
     return f.targa && !t.includes(f.targa) ? [f.targa, ...t] : t;
-  }, [dati.righe, f.flotta, f.targa]);
-  const righe = useMemo(() => filtraRighe(dati.righe, f), [dati.righe, f]);
-  const riepilogo = useMemo(() => (f.targa ? riepilogoScope(dati.righe, f) : dati.riepilogo[f.flotta]), [dati.righe, dati.riepilogo, f]);
-  const archiviate = useMemo(() => quanteArchiviate(dati.righe, f), [dati.righe, f]);
-  const nascoste = useMemo(() => {
-    const scope = filtraRighe(dati.righe, { ...f, regolari: true, nonVerificabili: true });
-    return { regolari: scope.filter((r) => r.stato === "REGOLARE").length, nonVerificabili: scope.filter((r) => r.stato === "NON_VERIFICABILE").length };
-  }, [dati.righe, f]);
+  }, [dati.indice, f.flotta, f.targa]);
+  const righe = useMemo(() => filtraRighe(tutteRighe, f), [tutteRighe, f]);
+  // schede e conteggi: calcolati sul server su tutte le righe del mese (anche quelle non ancora caricate)
+  const conteggi = useMemo(() => conteggiDaIndice(dati.indice, f), [dati.indice, f]);
+  const riepilogo = conteggi.riepilogo;
+  const archiviate = conteggi.archiviate;
+  const nascoste = { regolari: conteggi.regolari, nonVerificabili: conteggi.nonVerificabili };
   const scopeCopertura = useMemo(() => dati.copertura.filter((c) => f.flotta === "TUTTE" || c.flotta === f.flotta), [dati.copertura, f.flotta]);
   // zero anomalie non è "tutto a posto" se mancano i pagamenti Q8 o dei giorni di telematica
   const incompleto = riepilogo.pagamentiQ8 === 0 ? "nessuna transazione Q8 da confrontare" : scopeCopertura.some((c) => c.targa.giorniScaricati < c.targa.giorniDaScaricare) ? "mancano giorni di telematica" : null;
@@ -143,7 +163,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
           <SelettoreMese value={dati.mese} onChange={cambiaMese} ricorda={false} mesiAvanti={0} />
           <label className="flex flex-col gap-1">
             <span className="text-xs font-semibold text-ink-muted">Flotta</span>
-            <select className="input h-11 w-auto" value={f.flotta} onChange={(e) => scrivi(conFlotta(f, e.target.value as FlottaFiltro, dati.righe))}>
+            <select className="input h-11 w-auto" value={f.flotta} onChange={(e) => { const fl = e.target.value as FlottaFiltro; scrivi(conFlottaDaElenco(f, fl, dati.indice.targhe[fl] ?? [])); }}>
               <option value="TUTTE">Tutte</option>
               {dati.copertura.map((c) => <option key={c.flotta} value={c.flotta}>{c.flotta}</option>)}
             </select>
@@ -231,8 +251,15 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
       </div>
 
       {/* stato vuoto: è anche il bersaglio delle tappe "tabella" e "azioni" della guida (con "vuoto" la guida lo dice) */}
-      {dati.righe.length === 0 ? (
+      {erroreCarico && (
+        <p className="text-sm text-danger" role="alert">Non sono riuscito a caricare le righe nascoste. <button type="button" className="font-medium underline" onClick={() => setErroreCarico(false)}>Riprova</button></p>
+      )}
+      {caricandoRighe && <p className="text-sm text-ink-muted" role="status">Carico le righe {mancanti.map((g) => (g === "REGOLARE" ? "regolari" : "non verificabili")).join(" e ")}…</p>}
+
+      {dati.indice.totaleRighe === 0 ? (
         <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Per {meseMin} non ci sono né pagamenti Q8 né rifornimenti di DER2 e GLS. Carica il file Q8 e scarica la telematica: <button type="button" className="font-medium text-brand underline" onClick={apriDati}>{NOME_PANNELLO.toLowerCase()}</button>.</p>
+      ) : righe.length === 0 && caricandoRighe ? (
+        <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Carico le righe…</p>
       ) : righe.length === 0 ? (
         <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Con questi filtri non c&apos;è niente da guardare. Accendi «Mostra anche i regolari» o «Mostra i non verificabili» per vedere tutte le righe.</p>
       ) : (

@@ -3,6 +3,7 @@
  * Le tappe dei furgoni (pesanti) si leggono solo per le poche giornate che servono.
  */
 import { Prisma } from "@prisma/client";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import {
   abbina, ELENCO_FLOTTE, FLOTTE, ORDINE_STATI, riconcilia, riepiloga, tappeNecessarie, TOLLERANZE,
@@ -191,6 +192,27 @@ export async function datiRiconciliazione(mese: string): Promise<DatiRiconciliaz
     q8Mesi: q8Mesi.map((m) => ({ mese: m.mese, transazioni: Number(m.n), ultimoGiorno: m.ultimo, caricatoIl: m.caricato ? m.caricato.toISOString() : null })),
     targaMesi, avvisi, appreso: esito.appreso, tolleranze: TOLLERANZE, ms: Date.now() - t0,
   };
+}
+
+/** etichetta della cache dell'incrocio: tutti i mesi, e un mese solo */
+export const TAG_INCROCIO = "carburante-incrocio";
+export const tagIncrocioMese = (mese: string) => `${TAG_INCROCIO}:${mese}`;
+/** la cache si rifà comunque dopo 10 minuti: copre i cambi che non la svuotano (furgoni spostati di flotta, censimento delle carte) */
+const CACHE_SECONDI = 600;
+
+/**
+ * L'incrocio del mese tenuto in cache (pagina ed export): si rifà quando cambiano i dati in ingresso (file Q8, scarico della
+ * telematica, archiviazioni: chi li cambia chiama svuotaIncrocioCarburante), al cambio del giorno e comunque dopo 10 minuti.
+ * Nei dati non ci sono Date (solo testi), quindi passano dalla cache uguali.
+ */
+export function datiRiconciliazioneTenuti(mese: string): Promise<DatiRiconciliazione> {
+  const oggi = giornoRoma(new Date());
+  return unstable_cache(() => datiRiconciliazione(mese), [TAG_INCROCIO, mese, oggi], { revalidate: CACHE_SECONDI, tags: [TAG_INCROCIO, tagIncrocioMese(mese)] })();
+}
+
+/** Svuota la cache dell'incrocio (di un mese o di tutti). Fuori da Next (script, test) non fa niente. */
+export function svuotaIncrocioCarburante(mese?: string | null) {
+  try { revalidateTag(mese ? tagIncrocioMese(mese) : TAG_INCROCIO); } catch { /* fuori da una richiesta di Next */ }
 }
 
 /**
