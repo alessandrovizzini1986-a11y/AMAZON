@@ -7,7 +7,6 @@ import { durataMin, oreMinuti, piuGiorni } from "@/domain/telematica";
 import type { Giornata, RigaGiornata } from "@/lib/telematica/giornata";
 import type { FlexRow } from "@/domain/presenze/flex";
 import { tuttiIFile } from "@/lib/presenze/archivioLocale";
-import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
 import { SOGLIA_PACCHI } from "@/domain/presenze/regole";
 import { segnaLuogoTelematica } from "../actions";
 
@@ -48,6 +47,8 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
         // (scaricarli tutti blocca la pagina, soprattutto sul telefono con l'archivio vuoto). Al massimo una volta al minuto per mese.
         const mese = dati.giorno.slice(0, 7);
         if (Date.now() - (sincronizzati.get(mese) ?? 0) > 60_000) {
+          // il codice della sincronizzazione (lettura dei file, papaparse) si carica qui, dopo il primo disegno della pagina
+          const { sincronizzaCondivisi } = await import("@/lib/presenze/condivisi");
           await sincronizzaCondivisi({ solo: { kind: "FLEX", mesi: [mese] } });
           sincronizzati.set(mese, Date.now());
         }

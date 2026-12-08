@@ -79,21 +79,29 @@ export function simulaSwa(gs: Giorno[], fino: string, fonte: RigaStorico[]): { g
   const out = gs.map((g) => ({ ...g }));
   const righe: RigaStorico[] = [];
   const dow = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
+  // indici (stessi risultati dei filtri riga per riga): righe della fonte per station e giorni già presenti per station|data
+  const perStation = new Map<string, RigaStorico[]>();
+  for (const r of fonte) { const a = perStation.get(r.station); if (a) a.push(r); else perStation.set(r.station, [r]); }
+  const giorno = new Map<string, Giorno>();
+  for (const g of out) { const k = `${g.station}|${g.data}`; if (!giorno.has(k)) giorno.set(k, g); }
   for (const st of [...new Set(fonte.filter((r) => r.classe === "ND_SWA").map((r) => r.station))]) {
-    const nd = fonte.filter((r) => r.station === st);
+    const nd = perStation.get(st)!;
     const swa = nd.filter((r) => r.classe === "ND_SWA");
     const ultimaSwa = swa.reduce((m, r) => (r.data > m ? r.data : m), swa[0].data);
+    const swaGiorno = new Map<string, number>();
+    for (const r of swa) swaGiorno.set(r.data, (swaGiorno.get(r.data) ?? 0) + r.routes);
     // media per giorno della settimana sui giorni coperti dal file (con o senza SWA quel giorno)
     const giorniFile = [...new Set(nd.map((r) => r.data))].filter((d) => d <= ultimaSwa);
     const somma = Array(7).fill(0), n = Array(7).fill(0);
-    for (const d of giorniFile) { n[dow(d)]++; somma[dow(d)] += swa.filter((r) => r.data === d).reduce((t, r) => t + r.routes, 0); }
+    for (const d of giorniFile) { n[dow(d)]++; somma[dow(d)] += swaGiorno.get(d) ?? 0; }
     const media = somma.map((x, i) => (n[i] ? Math.round(x / n[i]) : 0));
     for (let d = addGiorni(ultimaSwa, 1); d <= fino; d = addGiorni(d, 1)) {
       const q = media[dow(d)];
       if (!q) continue;
-      let g = out.find((x) => x.station === st && x.data === d);
+      const k = `${st}|${d}`;
+      let g = giorno.get(k);
       if (g?.swa) continue;
-      if (!g) { g = { station: st, data: d, nd: 0, ndFurgone: 0, swa: 0, swaSimulate: 0, sdA: 0, sdB: 0, sdC: 0 }; out.push(g); }
+      if (!g) { g = { station: st, data: d, nd: 0, ndFurgone: 0, swa: 0, swaSimulate: 0, sdA: 0, sdB: 0, sdC: 0 }; out.push(g); giorno.set(k, g); }
       g.swaSimulate += q; g.nd += q; g.ndFurgone += q;
       righe.push({ fileId: "SIMULATE", data: d, station: st, cycle: "SWA_PM", classe: "ND_SWA", routes: q });
     }
@@ -144,16 +152,41 @@ export type PuntoVersione = Settimana & { versione: string; versioneWeek: number
 export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (settimana: string) => Calibrazione): PuntoVersione[] {
   const versioni = [...new Set(files.map((f) => f.versione))].sort();
   const out: PuntoVersione[] = [];
+  // Indici fatti una volta sola (stesso risultato di statoAlla per ogni versione, senza ripassare le stringhe di tutte le rotte):
+  // rango di ogni file nell'ordine versione|caricato|id, chiave station|data|linea di ogni riga come numero, righe per file.
+  const ordine = files.map((f) => ({ f, o: `${f.versione}|${f.caricatoIl}|${f.id}` })).sort((a, b) => (a.o < b.o ? -1 : a.o > b.o ? 1 : 0));
+  const rango = new Map<string, number>(), lineaFile = new Map<string, string>();
+  ordine.forEach((x, i) => { rango.set(x.f.id, i); lineaFile.set(x.f.id, x.f.linea); });
+  const chiavi = new Map<string, number>(), rangoRiga = new Int32Array(righe.length), chiaveRiga = new Int32Array(righe.length);
+  const righeFile = new Map<string, RigaStorico[]>(), indiciFile = new Map<string, number[]>();
+  righe.forEach((r, i) => {
+    const a = righeFile.get(r.fileId); if (a) a.push(r); else righeFile.set(r.fileId, [r]);
+    const ra = rango.get(r.fileId);
+    if (ra === undefined) { rangoRiga[i] = -2; chiaveRiga[i] = 0; return; }
+    const k = `${r.station}|${r.data}|${lineaFile.get(r.fileId)}`;
+    let c = chiavi.get(k); if (c === undefined) { c = chiavi.size; chiavi.set(k, c); }
+    rangoRiga[i] = ra; chiaveRiga[i] = c;
+    const ix = indiciFile.get(r.fileId); if (ix) ix.push(i); else indiciFile.set(r.fileId, [i]);
+  });
+  const migliore = new Int32Array(chiavi.size).fill(-1);
+  const settDi = new Map<string, string>();
+  const sett0 = (d: string) => { let w = settDi.get(d); if (w === undefined) { w = inizioSettimana(d); settDi.set(d, w); } return w; };
+  let incluso = 0;
   for (const v of versioni) {
-    const stato = statoAlla(files, righe, v);
+    // i file con versione ≤ v entrano in ordine di rango (la versione è l'inizio della chiave d'ordine)
+    while (incluso < ordine.length && ordine[incluso].f.versione <= v) {
+      for (const i of indiciFile.get(ordine[incluso].f.id) ?? []) if (rangoRiga[i] > migliore[chiaveRiga[i]]) migliore[chiaveRiga[i]] = rangoRiga[i];
+      incluso++;
+    }
+    const stato = righe.filter((_, i) => rangoRiga[i] >= 0 && rangoRiga[i] < incluso && migliore[chiaveRiga[i]] === rangoRiga[i]);
     if (!stato.length) continue;
     const fino = stato.reduce((m, r) => (r.data > m ? r.data : m), stato[0].data);
     const nd = ultimoNd(files, v);
-    const sim = simulaSwa(giorni(stato), fino, nd ? righe.filter((r) => r.fileId === nd.id) : []);
-    const tutte = [...stato, ...sim.righe].filter((r) => inizioSettimana(r.data) >= v);
-    const sett = settimane(sim.giorni.filter((g) => inizioSettimana(g.data) >= v));
+    const sim = simulaSwa(giorni(stato), fino, nd ? righeFile.get(nd.id) ?? [] : []);
+    const tutte = [...stato, ...sim.righe].filter((r) => sett0(r.data) >= v);
+    const sett = settimane(sim.giorni.filter((g) => sett0(g.data) >= v));
     const perW = new Map<string, RigaForecast[]>();
-    for (const r of tutte) { const w = inizioSettimana(r.data); if (!perW.has(w)) perW.set(w, []); perW.get(w)!.push({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }); }
+    for (const r of tutte) { const w = sett0(r.data); if (!perW.has(w)) perW.set(w, []); perW.get(w)!.push({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }); }
     const eur = new Map<string, { t: number; nd: number; sd: number }>();
     for (const [w, rs] of perW) for (const p of prevedi(rs, calPer(w))) {
       const extraNd = p.rotteND + p.rotteSD ? (p.previstoExtra * p.rotteND) / (p.rotteND + p.rotteSD) : 0;

@@ -5,9 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
-import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
-import { riconosci } from "@/lib/presenze/riconosci";
-import { caricaDatiMese } from "@/lib/presenze/carica";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
@@ -16,6 +13,11 @@ import type { Festivo } from "@/domain/costi/festivi";
 import type { ValorePerData } from "@/domain/costi/tariffe";
 import { ETICHETTE_META, NOME_FILE_STIMA, PERCORSO_FILE_STIMA, PERCORSO_PRESENZE_GLS, VOCI_COSTO, VOCI_META, costiOraBase, giorniDelMese, nomePresenzeGls, oreMetaGls, oreMetaStation, totaliMeta, type CostiOra, type OreMeta, type StimaMeta } from "@/domain/costi/metaMese";
 import { nomeFoglioMeta, STATION_ORDINE } from "@/lib/costi/stimaPersonale";
+
+// codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
+const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
+const riconosci = async (...a: Parameters<typeof import("@/lib/presenze/riconosci").riconosci>) => (await import("@/lib/presenze/riconosci")).riconosci(...a);
+const caricaDatiMese = async (...a: Parameters<typeof import("@/lib/presenze/carica").caricaDatiMese>) => (await import("@/lib/presenze/carica")).caricaDatiMese(...a);
 
 type Props = { mese: string; oggi: string; canRun: boolean; tariffe: ValorePerData[]; festivi: Festivo[] };
 type Ris = { sic: Record<string, OreMeta>; std: Record<string, OreMeta>; glsSic: OreMeta | null; glsStd: OreMeta | null; sesto: number; giorno: number; mancano: string[] };

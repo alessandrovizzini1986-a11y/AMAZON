@@ -3,7 +3,8 @@
  * che è un PDF senza campi compilabili. Le coordinate sono in punti dall'angolo in alto a sinistra, prese dalle
  * linee del modulo. Funziona nel browser e nei test: nessuna dipendenza da server.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+// pdf-lib (circa 400 KB) si carica solo quando si compila il bollettino: la pagina si apre prima
+import type { PDFFont, PDFPage } from "pdf-lib";
 
 export type Parte = { nome: string; via: string; citta: string; cap: string; telefono: string; email: string };
 export const SERVIZI = { nazionale: "Nazionale", express: "Express", safeplus: "Safe plus", airfreight: "Airfreight", parcel: "Parcel", groupage: "Groupage" } as const;
@@ -90,7 +91,7 @@ export function nomeFile(b: Bollettino): string {
   return `Bollettino_GLS_${chi}${b.data ? `_${b.data}` : ""}.pdf`;
 }
 
-const ALTEZZA = 430.866, INCHIOSTRO = rgb(0.05, 0.05, 0.1);
+const ALTEZZA = 430.866;
 
 /** Testo che il font del modulo sa scrivere: virgolette e trattini tipografici diventano semplici, il resto perde l'accento o diventa "?". */
 function pulisci(font: PDFFont, s: string): string {
@@ -106,6 +107,8 @@ function pulisci(font: PDFFont, s: string): string {
 
 /** Scrive i dati sul modulo e restituisce il PDF (pagina 1 compilata, pagina 2 con le condizioni di trasporto). */
 export async function compilaBollettino(modulo: ArrayBuffer | Uint8Array, b: Bollettino): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const INCHIOSTRO = rgb(0.05, 0.05, 0.1);
   const doc = await PDFDocument.load(modulo);
   const font = await doc.embedFont(StandardFonts.Helvetica), grassetto = await doc.embedFont(StandardFonts.HelveticaBold);
   const p: PDFPage = doc.getPage(0);

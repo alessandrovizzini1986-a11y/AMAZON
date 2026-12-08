@@ -17,18 +17,21 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  * Tutti i controlli del sito in una riga ciascuno: quanti casi aperti e dove guardarli.
  * Ogni numero viene dalla sezione che fa già quel controllo (regola "il sito è collegato"): qui non si rifà nessun conto.
  */
-export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<Semaforo[]> {
+export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno = false } = {}): Promise<Semaforo[]> {
   const oggi = oggiRoma();
+  // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
+  // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
+  const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
   const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf] = await Promise.all([
     statiCasi(),
-    prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), prova(() => datiConfronto()),
-    prova(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
+    prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
+    nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
     prova(() => righeCompliance({ anno })),
-    prova(async () => {
+    nonAnno(async () => {
       const [r, mezzi, disp] = await Promise.all([db.telepassAreaC.findMany(), db.vehicle.findMany({ select: { targa: true, stato: true, leasingCompany: true, contrattoDataFine: true, station: { select: { code: true } } } }), db.telepassDispositivo.findMany({ select: { codice: true, station: true } })]);
       return r.length ? controllaAreaC(r, mezzi.map((m) => ({ targa: m.targa, stato: m.stato, station: m.station.code, noleggiatore: m.leasingCompany, fineContratto: m.contrattoDataFine ? m.contrattoDataFine.toISOString().slice(0, 10) : null })), Object.fromEntries(disp.map((d) => [d.codice, d.station ?? ""]))) : null;
     }),
-    prova(() => rolExfInScadenza()),
+    nonAnno(() => rolExfInScadenza()),
   ]);
   // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
   const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
@@ -85,7 +88,7 @@ const PER_ANNO = ["forfait", "assenze", "anomalie", "carenza", "compliance"];
  */
 export async function semaforiConAnnoPrima(oggi = oggiRoma()): Promise<Semaforo[]> {
   const anno = Number(oggi.slice(0, 4)), inizioAnno = Number(oggi.slice(5, 7)) <= 3;
-  const [ora, prima] = await Promise.all([semafori(anno), semafori(anno - 1)]);
+  const [ora, prima] = await Promise.all([semafori(anno), semafori(anno - 1, { soloAnno: true })]);
   const vecchi = prima.filter((x) => PER_ANNO.includes(x.id) && (inizioAnno || (x.casi ?? 0) > 0));
   if (!vecchi.length) return ora;
   const conAnno = (x: Semaforo, a: number): Semaforo => (PER_ANNO.includes(x.id) ? { ...x, id: `${x.id}-${a}`, titolo: `${x.titolo} (${a})` } : x);

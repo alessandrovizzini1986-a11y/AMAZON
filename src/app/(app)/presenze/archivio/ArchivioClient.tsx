@@ -4,13 +4,17 @@ import { SelettoreMese } from "@/components/SelettoreMese";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { STATIONS } from "@/domain/presenze/regole";
-import { riconosci, type FileLocale } from "@/lib/presenze/riconosci";
+import type { FileLocale } from "@/lib/presenze/riconosci";
 import { eliminaFile, elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
-import { sincronizzaCondivisi, type EsitoSync } from "@/lib/presenze/condivisi";
+import type { EsitoSync } from "@/lib/presenze/condivisi";
 import { registraFile, type FileMeta } from "../actions";
 import { togliCondiviso } from "@/lib/presenze/condivisiServer";
 import { Aiuto, DoveFinisce } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+
+// codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
+const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
+const riconosci = async (...a: Parameters<typeof import("@/lib/presenze/riconosci").riconosci>) => (await import("@/lib/presenze/riconosci")).riconosci(...a);
 
 export type Registrato = { tipo: string; station: string; giorno: number; nomeFile: string; caricatoDa: string; caricatoIl: string };
 type Meta = Omit<FileLocale, "buffer" | "flexRows">;
