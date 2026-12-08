@@ -374,10 +374,43 @@ Rilievi corretti: 99 (di cui 14 cambiano un numero perché ora segue la regola u
 - `/users` · Le azioni (ruolo, attiva, password) dovrebbero aprirsi per una persona alla volta *Perché resta:* Vuol dire ridisegnare la tabella e cambiare dove tornano le azioni del server dopo il salvataggio: lavoro medio e rischioso in poco tempo. Fatti la ricerca, il filtro per ruolo e la 'i'.
 - `/spedizioni-gls` · Manda al browser fino a 300 bollettini completi e li rilegge tutti dopo ogni PDF *Perché resta:* Gravità bassa. Come dice il verificatore, i dati completi servono alla ricerca nel browser e a 'Riapri': per alleggerire bisogna spostare la ricerca sul server. Non c'era tempo per farlo bene.
 - `/archivio` · Più posti per cercare un file (due tabelle, archivio presenze, Caricamenti) *Perché resta:* Gravità bassa e in buona parte di gusto: le due tabelle sono già spiegate e filtrabili. Il riordino della pagina non è stato fatto.
-- `/telematica/carburante` · A ogni apertura la pagina rifà tutto l'incrocio del mese e manda al browser anche le righe regolari e non verificabili (gravità alta). *Perché resta:* Serve salvare il risultato dell'incrocio per mese e rifarlo solo quando arriva un file Q8 o uno scarico nuovo. Senza toccare lo schema si potrebbe usare la cache di Next, ma i dati contengono date che la cache trasforma in testo, e bisogna svuotarla da tutti i punti che cambiano Q8, telematica e giustificazioni. Inoltre il filtro per targa nel browser ricalcola il riepilogo su tutte le righe. È un lavoro grande e rischioso: non l'ho fatto a metà.
+- ~~`/telematica/carburante` · A ogni apertura la pagina rifà tutto l'incrocio del mese e manda al browser anche le righe regolari e non verificabili (gravità alta).~~ Risolto nel giro della notte (sotto). *Perché resta:* Serve salvare il risultato dell'incrocio per mese e rifarlo solo quando arriva un file Q8 o uno scarico nuovo. Senza toccare lo schema si potrebbe usare la cache di Next, ma i dati contengono date che la cache trasforma in testo, e bisogna svuotarla da tutti i punti che cambiano Q8, telematica e giustificazioni. Inoltre il filtro per targa nel browser ricalcola il riepilogo su tutte le righe. È un lavoro grande e rischioso: non l'ho fatto a metà.
 - `/telematica/giornata` · Restano da fare: la base salvata una volta al giorno, le officine lette solo per provincia e le tappe caricate solo quando si apre la riga. *Perché resta:* caseEOfficine è usata anche dal ricalcolo delle notti a casa: filtrare le officine cambierebbe anche quel controllo. Salvare la base ogni notte richiede una tabella nuova (schema vietato). Ho messo in parallelo solo le letture.
 - `/telematica/giornata` · «Rotte previste» non porta al forecast. Posti conosciuti ed elenco dei driver sono sempre aperti. *Perché resta:* Bassa priorità e tempo finito. Per il forecast non ho verificato una pagina che accetti il giorno.
 - `/orders` · La riga della settimana nel riepilogo non filtra l'elenco. *Perché resta:* Manca un filtro per settimana nell'elenco: va aggiunto. Bassa priorità, tempo finito. I riquadri invece ora si aprono.
 - `/telefoni` · La pagina legge e manda al browser tutte le SIM e tutti i telefoni. *Perché resta:* Un altro intervento ha già cambiato la pagina: ora calcola i conti sul server e carica l'elenco completo solo quando serve. Non ho toccato altro.
 - `/officine` · Tutta la tabella dei centri va al browser, e tre filtri non hanno il «come si calcola». *Perché resta:* Bassa priorità e tempo finito. Il «come» va scritto leggendo il filtro in OfficineExplorer, e non l'ho verificato.
 - `/vehicles/aggiorna` · Le tabelle non sono a schede e il riquadro non apre la sua tabella. *Perché resta:* Ho aggiunto solo la «i» ai riquadri. Le schede sono un cambio di struttura a bassa priorità.
+
+## Giro della notte (9 dicembre, 0:15)
+
+Pubblicato con la PR 278. Misure sulle stesse 87 pagine, stesso metodo (`verbale.js`):
+
+| | Partenza | Dopo la notte |
+|---|---|---|
+| Pagine oltre 500 kB | 23 | 1 |
+| Peso totale delle pagine | 33 MB | 15 MB |
+| Risposta media del server | 123 ms | 81 ms |
+| Blocco medio sul telefono (CPU rallentata 4×) | 118 ms | 98 ms |
+| Riquadri con un numero e senza collegamento | 85 | 48 |
+| Tabelle senza righe cliccabili | 153 | 115 |
+| Spiegazioni "i" | 370 | 402 |
+
+Cosa è cambiato:
+- **Carburante (telematica)**: 692 kB → 152 kB. All'apertura arrivano solo le righe da guardare; l'incrocio del mese resta in cache (10 minuti al massimo, si svuota a ogni caricamento Q8, scarico telematica, archiviazione). Conteggi, schede ed export restano su tutte le righe.
+- **Buste → Ferie**: 1527 kB → 530 kB, una tabella per persona invece di due, indice in cima.
+- **Componenti comuni** (addobbi, bordi delle tabelle, etichette sul telefono, menu del telefono, "i", "Caricato qui da…"): lavorano dopo che la pagina è pronta.
+- **Controlli**: in più telefoni e SIM di chi è uscito, contratti a termine in scadenza (anche quelli scaduti da poco), anagrafica costi, STD in scadenza. **Caricamenti**: in più anagrafica CDL, file MOG, presenze.
+
+Confronto dei numeri con la versione pubblicata prima, su 87 pagine: cambiano solo Controlli e Caricamenti (voci nuove) e Uso (le visite fatte dalla prova).
+
+Da decidere (non applicato):
+- Conto economico: carburante delle DS con la regola di Rimborsi (consuntivo contabile, poi rifornimenti Q8 solo fino all'ultimo giorno in fattura). Nel mese mostrato il carburante scenderebbe di circa un terzo e il margine salirebbe di circa 3 punti. La funzione è pronta (`src/domain/fatture/spesaCarburante.ts`, già usata da Rimborsi): manca la scelta.
+- Lo stesso per il Cruscotto.
+- Tolleranze in Caricamenti: presenze 21 giorni, CDL 92 giorni.
+- Buste → Ferie: tenere o togliere "Andamento per station, busta per busta"; i ROL ed ex festività entro marzo come filtro della tabella per persona.
+- Pulsante "Segna gestito" anche per i quattro controlli nuovi.
+
+Resta aperto:
+- Errore saltuario all'apertura (React #418, poi "parentNode"): circa 1 apertura su 10 di `/personale-buste?scheda=multe` sulla versione compilata, mai in sviluppo; c'era già prima di questa revisione. Non dipende dagli addobbi (compare anche con l'orologio a giugno). La pagina si ridisegna da sola e i numeri restano giusti, ma va cercato con calma.
+- `/presenze`: blocco sul telefono ancora alto (circa 0,8 s con la CPU rallentata).
