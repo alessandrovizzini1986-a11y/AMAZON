@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { addebitiPerPersona, type FineAnno, type ValoreAssenza, NOME_ADDEBITO, type Addebito, type TipoAddebito, CATEGORIE, COEFF_COSTO_AZIENDA, COEFF_SENZA_RATEI_FERIE, COEFF_FONTE, type RateoFerie, costo, piuStraordinari, SOGLIA_FERIE, type Gruppo, type OrePersona, type RateiPersona, type TotaleMese, type VoceMese } from "@/domain/personale/buste";
+import { addebitiPerPersona, type FineAnno, type ValoreAssenza, NOME_ADDEBITO, type Addebito, type TipoAddebito, CATEGORIE, COEFF_COSTO_AZIENDA, COEFF_SENZA_RATEI_FERIE, COEFF_FONTE, type RateoFerie, costo, piuStraordinari, type Gruppo, type OrePersona, type RateiPersona, type TotaleMese, type VoceMese } from "@/domain/personale/buste";
 import { FerieFineAnno } from "./FerieFineAnno";
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
@@ -56,7 +56,6 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
   const [misura, setMisura] = useState<Misura>("STIMATO");
   const [aperta, setAperta] = useState<string | null>(null);
   const [periodoStr, setPeriodoStr] = useState<string>("ANNO");
-  const [tuttiFerie, setTuttiFerie] = useState(false);
   const [persAperta, setPersAperta] = useState<string | null>(null);
   const [meseMulte, setMeseMulte] = useState<string>("ANNO");
 
@@ -188,32 +187,19 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
         const u = (ult[0]?.ferieUnita ?? (g === "STD" ? "ORE" : "GG")) as "GG" | "ORE";
         const fs = dati.ferieStation.filter(nelFiltro);
         const mesiF = [...new Set(fs.map((x) => x.mese))].sort();
-        const oltre = ult.filter((x) => (x.ferieSaldo ?? 0) > SOGLIA_FERIE[u]);
-        const conStime = ult.some((x) => dati.stime[`${x.station}|${x.gruppo}|${x.codice}`]);
-        const ordinati = [...ult].sort((a, b) => (b.ferieSaldo ?? 0) - (a.ferieSaldo ?? 0));
-        const tot = (k: "ferieSaldo" | "rolSaldo" | "exfestSaldo") => ult.reduce((a, x) => a + Math.max(0, x[k] ?? 0), 0);
         return (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Tessera guida={{ cosa: "Quante ferie restano da godere in tutto, secondo l'ultima busta.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta.", come: "Somma dei saldi di ferie di ogni persona. Si contano solo i saldi positivi: chi è sotto zero non abbassa il totale.", perche: "Le ferie non godute sono un debito dell'azienda verso le persone." }} titolo={`Ferie residue · busta di ${meseF ? mb(meseF) : "—"}`} valore={`${n0(tot("ferieSaldo"))} ${unita(u)}`} nota={`${ult.length} persone, saldi positivi`} />
-              <Tessera guida={{ cosa: "Quante persone hanno un saldo di ferie sopra la soglia scritta nel titolo.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta.", come: "Si contano le persone con il saldo di ferie dell'ultima busta più alto della soglia.", perche: "Sono le prime a cui far programmare le ferie." }} titolo={`Oltre ${SOGLIA_FERIE[u]} ${unita(u)} di ferie`} valore={n0(oltre.length)} nota="da far smaltire" />
-              <Tessera guida={{ cosa: "Quante ore di ROL restano da godere in tutto, secondo l'ultima busta.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta.", come: "Somma dei saldi di ROL di ogni persona, contando solo i saldi positivi.", perche: "I ROL non goduti a un certo punto vanno pagati." }} titolo="ROL residui" valore={`${n0(tot("rolSaldo"))} h`} />
-              <Tessera guida={{ cosa: "Quante ore di ex festività restano da godere in tutto, secondo l'ultima busta.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta.", come: "Somma dei saldi di ex festività di ogni persona, contando solo i saldi positivi.", perche: "Le ex festività non godute a un certo punto vanno pagate." }} titolo="Ex festività residue" valore={`${n0(tot("exfestSaldo"))} h`} />
-            </div>
-            <FerieFineAnno persone={ult} fineAnno={dati.fineAnno} valori={dati.valoriAssenze} stations={stations.filter((s) => station === "TUTTE" || s === station)} unita={u} />
-            <Riquadro guida={{ cosa: "Le ferie residue di ogni station, busta per busta, e per l'ultima busta: persone, media a testa, ROL, ex festività, chi è oltre soglia e chi è sotto zero.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta.", come: "Saldo = residuo dell'anno prima + maturato − goduto. Si sommano solo i saldi positivi. Media = ferie residue diviso le persone.", perche: "Fa vedere se una station sta smaltendo le ferie o le sta accumulando." }} titolo="Ferie residue per station" sotto={`Saldo a fine busta: residuo dell'anno prima + maturato − goduto. Si sommano solo i saldi positivi (anche per ROL ed ex festività dell'ultima busta); chi è sotto zero è contato nell'ultima colonna. Ferie in ${u === "GG" ? "giorni" : "ore"}, ROL ed ex festività in ore, come in busta.${g === "STD" ? " Per gli STD l'agenzia paga ogni mese 13ª, 14ª, ROL ed ex festività: le ferie non godute le fattura a fine missione." : ""}`}>
-              <Tab>
-                <thead><tr><th className={th}>Station</th>{mesiF.map((m) => <th key={m} className={thn}>{mb(m)}</th>)}<th className={thn}>Persone</th><th className={thn}>Media</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th><th className={thn}>Oltre soglia</th><th className={thn}>Saldo negativo</th></tr></thead>
-                <tbody>{stations.filter((s) => station === "TUTTE" || s === station).map((s) => { const r = fs.filter((x) => x.station === s); const l = r.find((x) => x.mese === meseF); return <tr key={s}><td className={td}>{s}</td>{mesiF.map((m) => { const x = r.find((y) => y.mese === m); return <td key={m} className={tdn}>{x ? n0(x.ferie) : "—"}</td>; })}<td className={tdn}>{l?.persone ?? "—"}</td><td className={tdn}>{l ? `${n1(l.ferie / l.persone)} ${unita(u)}` : "—"}</td><td className={tdn}>{l ? n0(l.rol) : "—"}</td><td className={tdn}>{l ? n0(l.exfest) : "—"}</td><td className={tdn}>{l?.oltre ?? "—"}</td><td className={tdn}>{l?.negativi ?? "—"}</td></tr>; })}</tbody>
-              </Tab>
-            </Riquadro>
-            <Riquadro guida={{ cosa: "Le persone una per una, da chi ha più ferie residue: ferie, maturato e goduto dell'anno, ROL ed ex festività. In giallo chi è oltre la soglia.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta. La colonna azzurra, quando c'è, usa anche il tracking delle presenze della station.", come: "Ferie residue = residuo dell'anno prima + maturato − goduto, come in busta. La stima azzurra toglie dal saldo le ferie e i permessi già scritti nel tracking del mese che la busta non copre ancora.", perche: "Per sapere a chi chiedere di programmare le ferie." }} titolo="Persone, dalla più carica di ferie" sotto={`Ultima busta disponibile (${meseF ? `${mb(meseF)} ${meseF.slice(0, 4)}` : "—"}). Chi è uscito prima non compare.${conStime ? " La colonna azzurra è la stima a fine mese: saldo della busta meno ferie e permessi che la station ha scritto nel tracking del mese non ancora coperto dalla busta (per i SIC lo stesso mese della busta, per gli STD il mese dopo). Quando arriva la busta dopo, vale la busta." : ""}`}>
-              <Tab>
-                <thead><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Qualifica</th><th className={thn}>Ferie residue</th><th className={thn}>Maturate nell&apos;anno</th><th className={thn}>Godute nell&apos;anno</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th>{conStime && <th className={thn + " bg-sky-50"}>Stima a fine {meseF ? mb(meseF) : ""}<br /><span className="font-normal">ferie · ROL · ex fest.</span></th>}</tr></thead>
-                <tbody>{(tuttiFerie ? ordinati : ordinati.slice(0, RIGHE_SUBITO)).map((x) => <tr key={x.station + x.codice} className={(x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita] ? "bg-amber-50" : ""}><td className={td}>{nomeBusta(x.codice, x.nome, gls)}</td><td className={td}>{x.station}</td><td className={td}>{x.qualifica}</td><td className={tdn + " font-semibold"}>{x.ferieSaldo !== null ? `${n1(x.ferieSaldo)} ${unita(x.ferieUnita)}` : "—"}{(x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita] && <span className="ml-1 text-xs text-amber-700">▲ alta</span>}</td><td className={tdn}>{x.ferieMatur !== null ? n1(x.ferieMatur) : "—"}</td><td className={tdn}>{x.ferieGoduto !== null ? n1(x.ferieGoduto) : "—"}</td><td className={tdn}>{x.rolSaldo !== null ? n1(x.rolSaldo) : "—"}</td><td className={tdn}>{x.exfestSaldo !== null ? n1(x.exfestSaldo) : "—"}</td>{conStime && (() => { const e = dati.stime[`${x.station}|${x.gruppo}|${x.codice}`]; const f = (v: number | null) => (v === null ? "—" : n1(v)); return <td className={tdn + " bg-sky-50"}>{e ? `${f(e.ferie)} ${unita(x.ferieUnita)} · ${f(e.rol)} · ${f(e.exfest)}` : <span className="text-slate-400">senza tracking</span>}</td>; })()}</tr>)}</tbody>
-              </Tab>
-              {ordinati.length > RIGHE_SUBITO && <p className="flex flex-wrap items-center gap-3 text-sm text-slate-500">{!tuttiFerie && <>Vedi le prime {RIGHE_SUBITO} di {ordinati.length}, da chi ha più ferie.</>}<button type="button" className="btn-secondary text-sm" onClick={() => setTuttiFerie(!tuttiFerie)}>{tuttiFerie ? `Mostra solo le prime ${RIGHE_SUBITO}` : `Mostra tutte le ${ordinati.length} righe`}</button></p>}
-            </Riquadro>
+            <FerieFineAnno persone={ult} fineAnno={dati.fineAnno} valori={dati.valoriAssenze} stations={stations.filter((s) => station === "TUTTE" || s === station)} unita={u} gls={gls} />
+            <section id="ferie-andamento" className="card flex scroll-mt-4 flex-col gap-2 p-4">
+              <details>
+                <summary className="cursor-pointer text-base font-semibold">Andamento per station, busta per busta<Guida {...{ cosa: "Le ferie residue di ogni station busta per busta e, per l'ultima busta, chi è oltre soglia e chi è sotto zero.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo a ogni busta.", come: "Saldo = residuo dell'anno prima + maturato − goduto. Si sommano solo i saldi positivi; chi è sotto zero è contato nell'ultima colonna. Le ferie di oggi e al 31/12, ROL ed ex festività sono nella tabella per station qui sopra.", perche: "Fa vedere se una station sta smaltendo le ferie o le sta accumulando." }} /></summary>
+                <p className="mt-1 text-xs text-slate-500">{`Ferie residue in ${u === "GG" ? "giorni" : "ore"} come scritte in busta, senza la stima del tracking.${g === "STD" ? " Per gli STD l'agenzia paga ogni mese 13ª, 14ª, ROL ed ex festività: le ferie non godute le fattura a fine missione." : ""}`}</p>
+                <Tab>
+                  <thead><tr><th className={th}>Station</th>{mesiF.map((m) => <th key={m} className={thn}>{mb(m)}</th>)}<th className={thn}>Oltre soglia</th><th className={thn}>Saldo negativo</th></tr></thead>
+                  <tbody>{stations.filter((s) => station === "TUTTE" || s === station).map((s) => { const r = fs.filter((x) => x.station === s); const l = r.find((x) => x.mese === meseF); return <tr key={s}><td className={td}>{s}</td>{mesiF.map((m) => { const x = r.find((y) => y.mese === m); return <td key={m} className={tdn}>{x ? n0(x.ferie) : "—"}</td>; })}<td className={tdn}>{l?.oltre ?? "—"}</td><td className={tdn}>{l?.negativi ?? "—"}</td></tr>; })}</tbody>
+                </Tab>
+              </details>
+            </section>
           </>
         );
       })()}

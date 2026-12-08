@@ -16,6 +16,14 @@ export type RigaCdl = { cf: string; cognome: string; nome: string; station: stri
 export const chiaveNome = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
 
 const GIORNO = 864e5;
+/** In forza alla data: senza cessazione o con la cessazione dopo quel momento. Regola unica per Cruscotto e incroci dell'organico. */
+export const inForzaAl = (p: { dataCessazione: Date | null }, al: Date) => !p.dataCessazione || p.dataCessazione.getTime() > al.getTime();
+/** Persone in forza alla data per station; `station` permette di accorpare (il Cruscotto usa dsAmazon). */
+export function inForzaPerStation(organico: { station: string; dataCessazione: Date | null }[], al: Date, station: (s: string) => string = (s) => s): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of organico) if (inForzaAl(p, al)) { const s = station(p.station); out[s] = (out[s] ?? 0) + 1; }
+  return out;
+}
 /** Un dispositivo reso, rotto, a rotazione o di scorta non è più in mano alla persona. La correzione a mano vince sul file. */
 const inMano = (d: Pick<Dispositivo, "stato" | "manuale">) =>
   d.manuale ? !["ROTAZIONE", "SCORTA", "DISMESSO"].includes(d.manuale) : !/RESTITUIT|ROTTO|ROTAZIONE|BACKUP|SMARRIT|FURTO/i.test(d.stato ?? "");
@@ -33,7 +41,7 @@ export function controlliOrganico(organico: Persona[], dispositivi: Dispositivo[
     .filter((p) => !p.dataCessazione && p.scadenzaTd && p.scadenzaTd.getTime() >= oggi.getTime() - GIORNO && p.scadenzaTd.getTime() <= oggi.getTime() + giorniTd * GIORNO)
     .map((p) => ({ persona: p, giorni: Math.round((p.scadenzaTd!.getTime() - oggi.getTime()) / GIORNO) }))
     .sort((a, b) => a.giorni - b.giorni);
-  const attivi = organico.filter((p) => !p.dataCessazione || p.dataCessazione.getTime() > oggi.getTime());
+  const attivi = organico.filter((p) => inForzaAl(p, oggi));
   const cfCdl = new Set(cdl.map((c) => c.cf)), cfOrg = new Map(organico.map((p) => [p.cf, p]));
   // la stessa persona può avere il codice fiscale scritto diverso nei due file: vale anche il nome
   const nomiCdl = new Set(cdl.map((c) => chiaveNome(`${c.cognome} ${c.nome}`)).filter(Boolean)), nomiOrg = new Map(organico.map((p) => [chiaveNome(`${p.cognome} ${p.nome}`), p]));

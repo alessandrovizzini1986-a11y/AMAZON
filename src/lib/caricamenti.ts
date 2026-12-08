@@ -14,7 +14,7 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  */
 export async function caricamenti(): Promise<Caricamento[]> {
   const oggi = oggiRoma();
-  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele] = await Promise.all([
+  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, presenze] = await Promise.all([
     prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "SIC" }, _max: { meseBusta: true } })), prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "STD" }, _max: { meseBusta: true } })),
     prova(() => db.organicoScheda.aggregate({ _max: { versione: true } })), prova(() => db.organicoPersona.aggregate({ _max: { versione: true } })), prova(() => db.stdContratto.aggregate({ _max: { versione: true } })),
     prova(() => db.payrollRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.payrollGlsRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.aditRiga.aggregate({ _max: { meseFattura: true } })),
@@ -22,6 +22,8 @@ export async function caricamenti(): Promise<Caricamento[]> {
     prova(() => db.amazonInvoice.aggregate({ _max: { periodoA: true } })), prova(() => db.forecastRoute.aggregate({ _max: { data: true } })), prova(() => db.forecastFile.aggregate({ _max: { caricatoIl: true } })),
     prova(() => db.q8Transazione.aggregate({ _max: { giorno: true } })), prova(() => db.telepassRun.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }], select: { anno: true, mese: true } })),
     prova(() => db.trackingPersonaMese.aggregate({ _max: { mese: true } })), prova(() => db.telepassAreaC.aggregate({ _max: { caricatoIl: true } })), prova(() => db.telematicaScarico.aggregate({ _max: { giorno: true } })),
+    prova(() => db.anagraficaCDL.aggregate({ _max: { meseVersione: true } })), prova(() => db.mogContratto.aggregate({ _max: { versione: true } })),
+    prova(() => db.presenzeFile.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { giorno: "desc" }], select: { anno: true, mese: true, giorno: true } })),
   ]);
   const r: Caricamento[] = [];
   const metti = (x: Omit<Caricamento, "stato"> & { tolleranza: number }) => { const { tolleranza, ...c } = x; r.push({ ...c, stato: statoCaricamento(c.finoA, oggi, tolleranza) }); };
@@ -36,6 +38,12 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "L'ultima versione dell'organico usata per contare le persone attive.", da: "il file HR dell'organico", come: "Mese del file.", perche: "Lo usano il Cruscotto e i controlli incrociati." } });
   metti({ id: "std", gruppo: P, file: "Somministrati \"Query STD-SL\"", ogni: "mese", finoA: std?._max.versione ?? null, tolleranza: 45, chi: "tu", href: "/personale-buste?scheda=organico", dove: "Buste paga → Somministrati STD",
     guida: { cosa: "L'ultimo elenco dei contratti dei somministrati.", da: "il file dell'agenzia", come: "Data scritta nel nome del file.", perche: "Dice quanti STD ci sono, i contratti in scadenza e il costo orario." } });
+  metti({ id: "presenze", gruppo: P, file: "Presenze (tracking SIC e STD, CSV Amazon, Zucchetti)", ogni: "settimana", finoA: presenze ? (presenze.giorno ? `${mm(presenze.anno, presenze.mese)}-${String(presenze.giorno).padStart(2, "0")}` : mm(presenze.anno, presenze.mese)) : null, tolleranza: 21, chi: "tu", href: "/presenze/archivio", dove: "Presenze → Archivio dei file",
+    guida: { cosa: "L'ultimo periodo coperto da un file di presenze caricato.", da: "i file di presenze caricati in Presenze (gli stessi che il Cruscotto elenca tra le novità)", come: "Mese più recente tra i file salvati; per i CSV Amazon il giorno.", perche: "Senza presenze aggiornate il Fine mese e il confronto con le buste restano indietro." } });
+  metti({ id: "cdl", gruppo: P, file: "Anagrafica CDL (costo di ogni dipendente SIC)", ogni: "trimestre", finoA: cdl?._max.meseVersione ?? null, tolleranza: 92, chi: "tu", href: "/costi/parametri#anagrafica", dove: "Costi del personale → Parametri → Anagrafica",
+    guida: { cosa: "Il mese dell'ultima anagrafica CDL caricata.", da: "il file CDL di HR", come: "Mese della versione più recente; in ritardo quando ha più di 3 mesi, come l'avviso di Da fare.", perche: "Senza CDL aggiornata la stima del costo SIC usa costi vecchi." } });
+  metti({ id: "mog", gruppo: P, file: "File MOG dell'agenzia (contratti STD)", ogni: "mese", finoA: mog?._max.versione ?? null, tolleranza: 40, chi: "tu", href: "/costi/parametri#mog", dove: "Costi del personale → Parametri → File MOG",
+    guida: { cosa: "La data dell'ultimo file MOG caricato.", da: "il file MOG dell'agenzia", come: "Data di chiusura del payroll scritta nel file; in ritardo dopo 40 giorni, come l'avviso di Da fare.", perche: "Serve alla stima degli STD e al training atteso in Rimborsi." } });
   metti({ id: "tracking", gruppo: P, file: "Tracking presenze", ogni: "mese", finoA: track?._max.mese ?? null, tolleranza: 45, chi: "da solo", href: "/presenze/fine-mese", dove: "Si salva da solo quando esegui Presenze → Fine mese",
     guida: { cosa: "L'ultimo mese di lavoro con le ore del tracking salvate.", da: "Presenze → Fine mese", come: "Mese più recente salvato.", perche: "Aggiorna i saldi di ferie e permessi prima che arrivi la busta." } });
   metti({ id: "payroll", gruppo: S, file: "Report \"Costi del personale PS\" (payroll Amazon)", ogni: "mese", finoA: payroll?._max.mesePaga ?? null, tolleranza: 60, chi: "tu", href: "/costi/consuntivo", dove: "Costi del personale → Consuntivo",

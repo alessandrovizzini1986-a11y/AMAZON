@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { bloccato } from "@/components/navModel";
-import { datiRiconciliazione } from "@/lib/carburante/riconciliazione";
+import { datiRiconciliazioneTenuti } from "@/lib/carburante/riconciliazione";
 import { filtraRighe, isMeseValido, leggiFiltro } from "@/lib/carburante/filtro";
 import { csvRighe, nomeFileExport } from "@/lib/carburante/esporta";
 import { excelRiconciliazione } from "@/lib/carburante/excel";
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   if (!isMeseValido(mese)) return NextResponse.json({ errore: "mese non valido: usa AAAA-MM" }, { status: 400 });
   const formato = p.get("formato") === "csv" ? "csv" : "xlsx";
   const f = leggiFiltro(p, mese);
-  const dati = await datiRiconciliazione(mese);
+  const dati = await datiRiconciliazioneTenuti(mese);
   const righe = filtraRighe(dati.righe, f);
   const intestazioni = { "Content-Disposition": `attachment; filename="${nomeFileExport(mese, formato)}"`, "Cache-Control": "no-store" };
   if (formato === "csv") return new NextResponse(csvRighe(righe), { headers: { ...intestazioni, "Content-Type": "text/csv; charset=utf-8" } });

@@ -98,6 +98,8 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const url = (p: Record<string, string>) => `/personale-buste?${new URLSearchParams({ scheda, ...(gls ? { cliente: "gls" } : {}), anno, ...p })}`;
   const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const attiva = SCHEDE.find(([id]) => id === scheda)!;
+  // ROL ed ex festività entro marzo: il riquadro c'è solo se qualcuno ne ha (stesso filtro di RolExf)
+  const conRolExf = !!rolExf?.persone.some((p) => (p.station === "GLS") === gls);
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Persone" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={(gls ? "Autisti GLS. " : "SIC e STD per station. ") + "Costo, voci variabili, ore e straordinari, ferie residue: tutto letto dalle buste paga, mese per mese. La vedi solo tu."} />
@@ -113,11 +115,21 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
         {anni.length > 1 && SCHEDA_CLIENT[scheda] && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Anno"><span className="mr-1 text-xs font-semibold text-ink-muted">Anno</span>{anni.map((a) => <Link key={a} href={url({ anno: a })} className={pill(anno === a)}>{a}</Link>)}</div>}
       </nav>
       <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}{SCHEDA_CLIENT[scheda] ? ` · ${anno}` : ""}</span><Guida {...GUIDE[scheda]} /></h2>
-      {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} tutte={q.tutte === "1"} hrefTutte={`${url({ tutte: "1" })}#rol-exf`} />}
+      {scheda === "ferie" && tot.length > 0 && (
+        <nav aria-label="Indice della scheda" className="card flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
+          <span className="font-semibold">In questa scheda<Guida cosa="L'indice della scheda: i numeri di sintesi, poi una tabella per station e una per persona, l'andamento busta per busta e, da dicembre a marzo, i ROL e le ex festività da far godere entro marzo." da="Le stesse buste paga e lo stesso tracking della scheda." come="Ogni voce porta al suo riquadro più sotto." perche="Per arrivare subito alla tabella che serve senza scorrere tutta la pagina." /></span>
+          <a className="text-brand underline" href="#ferie-sintesi">Sintesi</a>
+          <a className="text-brand underline" href="#ferie-station">Per station</a>
+          <a className="text-brand underline" href="#ferie-persone">Per persona</a>
+          <a className="text-brand underline" href="#ferie-andamento">Andamento busta per busta</a>
+          {conRolExf && <a className="text-brand underline" href="#rol-exf">ROL ed ex festività entro marzo</a>}
+        </nav>
+      )}
       {scheda === "organico" && incroci && <Incroci d={incroci} />}
       {scheda === "organico" && <Somministrati key={gls ? "std-gls" : "std"} dati={stdScheda} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />}
       {scheda === "tracking" && confronto && <Confronto d={confronto} />}
       {SCHEDA_CLIENT[scheda] && (tot.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora buste caricate.</p> : <BusteClient key={`${gls ? "gls" : "amazon"}-${scheda}`} dati={dati} gls={gls} scheda={SCHEDA_CLIENT[scheda]} />)}
+      {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} tutte={q.tutte === "1"} hrefTutte={`${url({ tutte: "1" })}#rol-exf`} />}
       <p className="text-sm text-ink-muted print:hidden">Cerchi altro? <Link className="text-brand underline" href="/personale-buste/controlli?vista=forfait">Controlli sulle buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=persone">Archivio buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=recap">Persone per mese</Link> · <Link className="text-brand underline" href="/personale-buste/anagrafica">Anagrafica HR completa</Link></p>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ComponentType } from "react";
 import { CHIAVE_BEFANA, CHIAVE_PROVA, dataDiProvaNatale, periodoNatale, type Periodo } from "./periodo";
+import { quandoLibero } from "../quandoLibero";
 
 /** Addobbi di Natale del sito: fuori stagione non scaricano niente, il resto arriva solo quando serve. */
 export function Addobbi({ soloLogo = false }: { soloLogo?: boolean }) {
@@ -21,8 +22,9 @@ export function Addobbi({ soloLogo = false }: { soloLogo?: boolean }) {
     const periodo = periodoNatale(oggi, passata);
     if (!periodo || (soloLogo && periodo !== "albero")) return;
     let vivo = true;
-    void import("./Decorazioni").then((m) => { if (vivo) setVista({ C: m.Decorazioni, periodo, anno: oggi.getFullYear() }); });
-    return () => { vivo = false; };
+    // gli addobbi arrivano dopo che la pagina è pronta: sul telefono non allungano l'apertura
+    const annulla = quandoLibero(() => { void import("./Decorazioni").then((m) => { if (vivo) setVista({ C: m.Decorazioni, periodo, anno: oggi.getFullYear() }); }); }, 1500);
+    return () => { vivo = false; annulla(); };
   }, [soloLogo]);
   return vista ? <vista.C periodo={vista.periodo} anno={vista.anno} soloLogo={soloLogo} /> : null;
 }

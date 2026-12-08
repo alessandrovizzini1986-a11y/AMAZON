@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { logoutAction } from "@/app/login/actions";
 import { NavIcon } from "./icons";
 import { RicercaPagine } from "./CercaPagine";
@@ -20,14 +21,15 @@ export function MenuMobile({ gruppi, attivo, utente, pagine }: { gruppi: NavGrou
   useEffect(() => { ref.current?.close(); }, [pathname]);
   return (
     <>
-      <button type="button" onClick={() => { setCerca(""); setGiro((n) => n + 1); ref.current?.showModal(); }} aria-haspopup="dialog" aria-current={attivo ? "page" : undefined}
+      <button type="button" onClick={() => { flushSync(() => { setCerca(""); setGiro((n) => n + 1); }); ref.current?.showModal(); }} aria-haspopup="dialog" aria-current={attivo ? "page" : undefined}
         className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${attivo ? "text-brand" : "text-ink-faint"}`}>
         <NavIcon name="menu" className="h-5 w-5" />
         Menu
       </button>
       <dialog ref={ref} aria-label="Menu" onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}
         className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface-raised p-0 shadow-xl backdrop:bg-black/40">
-        <div className="flex max-h-[85vh] flex-col overflow-y-auto px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3">
+        {/* il contenuto si disegna alla prima apertura: chiuso, il menu non pesa sull'apertura delle pagine */}
+        {giro > 0 && <div className="flex max-h-[85vh] flex-col overflow-y-auto px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3">
           <div className="mb-1 flex items-center justify-between">
             <span className="text-sm text-ink-muted">{utente.nome} · {utente.ruolo}</span>
             <button type="button" className="flex h-11 w-11 items-center justify-center rounded-control text-ink-muted" aria-label="Chiudi il menu" onClick={() => ref.current?.close()}>✕</button>
@@ -57,7 +59,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine }: { gruppi: NavGrou
             <Link href="/account" className="flex min-h-[48px] items-center gap-3 rounded-control px-3 text-[15px] text-ink"><NavIcon name="user" className="h-5 w-5" />Account</Link>
             <form action={logoutAction}><button className="flex min-h-[48px] w-full items-center gap-3 rounded-control px-3 text-[15px] text-ink"><NavIcon name="logout" className="h-5 w-5" />Esci</button></form>
           </div>
-        </div>
+        </div>}
       </dialog>
     </>
   );
