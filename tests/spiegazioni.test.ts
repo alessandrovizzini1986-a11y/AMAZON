@@ -15,7 +15,7 @@ describe("spiegazioni degli indicatori", () => {
   });
   it("ogni chiave usata nelle pagine esiste, e ogni spiegazione è usata", () => {
     const usate = new Set<string>();
-    for (const f of file("src")) for (const m of fs.readFileSync(f, "utf8").matchAll(/(?:<Spiega k=|<Kpi k=)"([^"]+)"|, "(forecast\.(?:versione|previsto|errore0|errore2))"\)/g)) usate.add(m[1] ?? m[2]);
+    for (const f of file("src")) for (const m of fs.readFileSync(f, "utf8").matchAll(/(?:<Spiega k=|<Kpi k=|<GuidaK k=)"([^"]+)"|, "(forecast\.(?:versione|previsto|errore0|errore2))"\)/g)) usate.add(m[1] ?? m[2]);
     for (const k of usate) expect(SPIEGAZIONI[k], k).toBeDefined();
     for (const k of Object.keys(SPIEGAZIONI)) expect(usate.has(k), `non usata: ${k}`).toBe(true);
   });

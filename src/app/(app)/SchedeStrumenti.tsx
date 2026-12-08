@@ -1,0 +1,14 @@
+import { requireUser } from "@/lib/auth";
+import { schedeSezione } from "@/components/navModel";
+import { Tabs } from "./fatture-amazon/Tabs";
+
+/**
+ * Schede in cima a Spedizioni GLS, Portali fornitori e Segnalibri: nel menu sono una voce sola ("Strumenti e portali").
+ * Le schede sono le voci della sezione "strumenti" che l'utente vede (permessi e voci nascoste compresi).
+ */
+export async function SchedeStrumenti() {
+  const user = await requireUser();
+  const schede = schedeSezione(user.role, user.nascosti ?? [], "strumenti");
+  if (schede.length < 2) return null;
+  return <Tabs etichetta="Strumenti e portali" schede={schede.map((v) => ({ href: v.href, label: v.short ?? v.label }))} />;
+}

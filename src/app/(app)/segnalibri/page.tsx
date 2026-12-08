@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { SchedeStrumenti } from "../SchedeStrumenti";
 import { eSegnalibro, type Pulsante } from "@/domain/segnalibri/leggi";
 import { SegnalibriClient } from "./SegnalibriClient";
 
@@ -16,7 +17,8 @@ export default async function SegnalibriPage() {
   const tutti = await db.segnalibro.findMany({ orderBy: [{ ordine: "asc" }, { titolo: "asc" }], select: { id: true, titolo: true, descrizione: true, istruzioni: true, pulsanti: true, nomeFile: true, aggiornatoIl: true, aggiornatoDa: true } });
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Archivio" title="Segnalibri" subtitle="Pulsanti da tenere nella barra dei preferiti del browser: si lanciano quando sei su un portale esterno e fanno da soli un lavoro ripetitivo. Qui li trovi tutti, con le istruzioni." />
+      <SchedeStrumenti />
+      <PageHeader eyebrow="Strumenti e portali" title="Segnalibri" subtitle="Pulsanti da tenere nella barra dei preferiti del browser: si lanciano quando sei su un portale esterno e fanno da soli un lavoro ripetitivo. Qui li trovi tutti, con le istruzioni." />
       <SegnalibriClient admin={can(user, "config.manage")} segnalibri={tutti.map((s) => ({
         id: s.id, titolo: s.titolo, descrizione: s.descrizione, istruzioni: s.istruzioni, nomeFile: s.nomeFile,
         pulsanti: (Array.isArray(s.pulsanti) ? (s.pulsanti as unknown as Pulsante[]) : []).filter((p) => p && typeof p.nome === "string" && typeof p.codice === "string" && eSegnalibro(p.codice)),

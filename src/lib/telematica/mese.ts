@@ -11,14 +11,14 @@ const CAMPI_GIORNO = {
 } as const;
 
 export async function datiMese(mese: string) {
-  const [righe, scarichi, mezzi] = await Promise.all([
+  const [righe, scarichi, mezzi, rifSenzaDettaglio, [spazio]] = await Promise.all([
     db.telematicaGiorno.findMany({ where: { giorno: { startsWith: mese } }, select: CAMPI_GIORNO, orderBy: [{ targa: "asc" }, { giorno: "asc" }] }),
     db.telematicaScarico.findMany({ where: { giorno: { startsWith: mese } } }),
     db.vehicle.findMany({ where: { stato: { not: "DISMESSO" } }, select: { targa: true, station: { select: { code: true } } } }),
+    // rifornimenti senza ora, luogo o coordinate (stessa condizione dello scarico che li completa)
+    rifornimentiDaRiscaricare(mese),
+    db.$queryRaw<{ byte: bigint }[]>`select pg_total_relation_size('"TelematicaGiorno"') as byte`,
   ]);
-  // rifornimenti senza ora, luogo o coordinate (stessa condizione dello scarico che li completa)
-  const rifSenzaDettaglio = await rifornimentiDaRiscaricare(mese);
-  const [spazio] = await db.$queryRaw<{ byte: bigint }[]>`select pg_total_relation_size('"TelematicaGiorno"') as byte`;
   const station = new Map(mezzi.map((m) => [targaPulita(m.targa), m.station.code]));
   const giorni: RigaGiorno[] = righe.map((r) => ({ fonte: r.fonte, targa: r.targa, giorno: r.giorno, km: r.km, inizio: r.inizio?.toISOString() ?? null, fine: r.fine?.toISOString() ?? null, guidaSec: r.guidaSec, motoreSec: r.motoreSec, fermoMotoreAccSec: r.fermoMotoreAccSec, velMax: r.velMax, punteggioSicurezza: r.punteggioSicurezza, soste: r.soste, rifornimenti: r.rifornimenti, litri: r.litri }));
   const oggi = giornoRoma(new Date());

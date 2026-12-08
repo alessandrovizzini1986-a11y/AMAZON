@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { SchedeStrumenti } from "../SchedeStrumenti";
 import { PortaliClient } from "./PortaliClient";
 import { riservato } from "@/lib/telematica/riservato";
 
@@ -12,7 +13,8 @@ export default async function PortaliPage() {
   const portali = (await db.portaleCredenziale.findMany({ orderBy: { portale: "asc" } })).filter((p) => io.superAdmin || !riservato(p.portale));
   return (
     <div className="flex max-w-5xl flex-col gap-5">
-      <PageHeader eyebrow="Archivio" title="Portali fornitori" subtitle="Accessi ai portali dei noleggiatori, Telepass e simili. Le password sono cifrate: per vederle riscrivi la tua password di ADMIN. Ogni visualizzazione resta nel log di audit." />
+      <SchedeStrumenti />
+      <PageHeader eyebrow="Strumenti e portali" title="Portali fornitori" subtitle="Accessi ai portali dei noleggiatori, Telepass e simili. Le password sono cifrate: per vederle riscrivi la tua password di accesso al sito. Ogni volta che una password viene mostrata resta scritto nel registro attività." />
       <PortaliClient portali={portali.map((p) => ({ id: p.id, portale: p.portale, url: p.url, username: p.username, haPassword: !!p.passwordCifrata, note: p.note, aggiornatoIl: p.aggiornatoIl.toISOString(), aggiornatoDa: p.aggiornatoDa }))} />
     </div>
   );

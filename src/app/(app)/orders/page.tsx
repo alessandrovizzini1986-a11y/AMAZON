@@ -6,7 +6,6 @@ import { PageHeader, SourceNote, EmptyState } from "@/components/ui";
 import { fmtNum } from "@/lib/format";
 import { PHASE_LABEL, isoWeek, orderPhase, orderRefDate, todayRome, weekRecap, type OrderPhase } from "@/domain/orders";
 import { uploadAyvensOrdersAction } from "./actions";
-import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 
@@ -28,6 +27,7 @@ const VISTE = [
   { key: "da-arrivare", label: "Da arrivare", phases: ["IN_ARRIVO"] },
   { key: "fissati", label: "Con data ritiro", phases: ["RITIRO_FISSATO"] },
   { key: "ritirati", label: "Ritirati", phases: ["RITIRATO"] },
+  { key: "non-in-flotta", label: "Ritirati non in flotta", phases: ["RITIRATO"] },
   { key: "tutti", label: "Tutti", phases: ["IN_ARRIVO", "RITIRO_FISSATO", "RITIRATO"] },
 ] as const;
 
@@ -35,12 +35,15 @@ const fmtDay = (d: Date | null) =>
   d ? d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }) : "—";
 const fmtShort = (d: Date | null) => (d ? d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "UTC" }) : "");
 
-function Kpi({ label, value, note, color, k }: { label: string; value: number; note: string; color?: string; k: string }) {
+const DA_AYVENS = "L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato con il pulsante in alto.";
+
+/** Riquadro di sintesi: il numero apre l'elenco sotto, già filtrato sulla sua vista. */
+function Kpi({ label, value, note, color, href, guida }: { label: string; value: number; note: string; color?: string; href: string; guida: { cosa: string; come: string; perche: string; da?: string } }) {
   return (
     <div className="card relative overflow-hidden p-4 md:p-[22px]">
       {color && <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />}
-      <div className="text-[13px] font-medium text-ink-muted md:text-sm">{label}<Spiega k={k} /></div>
-      <div className="mt-1.5 text-[24px] font-bold leading-tight tracking-[-0.02em] tabular-nums md:mt-2 md:text-[38px]">{fmtNum(value)}</div>
+      <div className="text-[13px] font-medium text-ink-muted md:text-sm">{label}<Guida cosa={guida.cosa} da={guida.da ?? DA_AYVENS} come={guida.come} perche={guida.perche} /></div>
+      <Link href={href} className="mt-1.5 block text-[24px] font-bold leading-tight tracking-[-0.02em] tabular-nums hover:text-brand hover:underline md:mt-2 md:text-[38px]">{fmtNum(value)}</Link>
       <div className="mt-1 text-[13px] text-ink-muted">{note}</div>
     </div>
   );
@@ -92,7 +95,11 @@ export default async function OrdersPage({
   const currentKey = `${currentWeek.year}-W${String(currentWeek.week).padStart(2, "0")}`;
 
   const vista = VISTE.find((v) => v.key === params.vista) ?? VISTE[0];
-  const listed = withPhase.filter((o) => (vista.phases as readonly string[]).includes(o.phase));
+  const nonInFlottaFn = (o: { phase: OrderPhase; targa: string | null }) => o.phase === "RITIRATO" && !(o.targa && inFlotta.has(o.targa));
+  const inVista = (v: (typeof VISTE)[number], o: (typeof withPhase)[number]) =>
+    (v.phases as readonly string[]).includes(o.phase) && (v.key !== "non-in-flotta" || nonInFlottaFn(o));
+  const nonInFlotta = withPhase.filter(nonInFlottaFn).length;
+  const listed = withPhase.filter((o) => inVista(vista, o));
 
   const upload = canUpload ? (
     <form action={uploadAyvensOrdersAction} className="flex flex-wrap items-end gap-2.5">
@@ -122,11 +129,19 @@ export default async function OrdersPage({
       ) : (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-            <Kpi k="ordini.ordinati" label="Furgoni ordinati" value={orders.length} note="totale ordini Ayvens GLS" />
-            <Kpi k="ordini.daArrivare" label="Da arrivare" value={count("IN_ARRIVO")} note="senza data di ritiro" color={PHASE_COLOR.IN_ARRIVO} />
-            <Kpi k="ordini.conData" label="Con data ritiro" value={count("RITIRO_FISSATO")} note="ritiro fissato da domani in poi" color={PHASE_COLOR.RITIRO_FISSATO} />
-            <Kpi k="ordini.ritirati" label="Ritirati" value={count("RITIRATO")} note="data ritiro già passata" color={PHASE_COLOR.RITIRATO} />
+            <Kpi href="/orders?vista=tutti#elenco" label="Furgoni ordinati" value={orders.length} note="totale ordini Ayvens GLS" guida={{ cosa: "Tutti i furgoni ordinati ad Ayvens per l'appalto GLS.", come: "Numero di righe dell'elenco ordini.", perche: "È il totale: i riquadri a fianco lo dividono per fase." }} />
+            <Kpi href="/orders?vista=da-arrivare#elenco" label="Da arrivare" value={count("IN_ARRIVO")} note="senza data di ritiro" color={PHASE_COLOR.IN_ARRIVO} guida={{ cosa: "Furgoni ordinati che non hanno ancora una data di ritiro.", come: "Ordini senza data di ritiro.", perche: "Sono quelli da sollecitare al noleggiatore." }} />
+            <Kpi href="/orders?vista=fissati#elenco" label="Con data ritiro" value={count("RITIRO_FISSATO")} note="ritiro fissato da domani in poi" color={PHASE_COLOR.RITIRO_FISSATO} guida={{ cosa: "Furgoni con il ritiro già fissato.", come: "Ordini con una data di ritiro da domani in poi.", perche: "Servono per organizzare chi va a ritirarli." }} />
+            <Kpi href="/orders?vista=ritirati#elenco" label="Ritirati" value={count("RITIRATO")} note="data ritiro oggi o già passata" color={PHASE_COLOR.RITIRATO} guida={{ cosa: "Furgoni già ritirati.", come: "Ordini con la data di ritiro oggi o già passata.", perche: "Devono comparire anche tra i mezzi della flotta: se qualcuno manca, l'avviso sotto i riquadri dice quanti sono." }} />
           </div>
+          {nonInFlotta > 0 && (
+            <div className="mb-6 rounded-control border border-warn/40 bg-warn-soft px-4 py-3 text-sm">
+              <Link href="/orders?vista=non-in-flotta#elenco" className="font-semibold text-warn hover:underline">
+                {fmtNum(nonInFlotta)} furgoni ritirati non sono ancora tra i mezzi
+              </Link>
+              <Guida cosa="Furgoni con la data di ritiro oggi o già passata la cui targa non è tra i veicoli non dismessi del sito (o non ha ancora una targa)." da="L'export «Lista Ordini» di Ayvens e l'anagrafica dei veicoli del sito." come="Ordini ritirati senza targa, o con una targa che non è tra i veicoli non dismessi." perche="Un furgone ritirato deve entrare in flotta: questi vanno aggiunti, per esempio con Aggiorna da Lista Targhe." />
+            </div>
+          )}
 
           {/* riepilogo per settimana */}
           <section className="card mb-6 p-4 md:p-[26px]">
@@ -150,7 +165,7 @@ export default async function OrdersPage({
                     <th className="hidden w-[34%] border-b border-line px-3 py-2.5 text-left md:table-cell"><span className="sr-only">Grafico</span></th>
                     <th className="border-b border-line px-1.5 py-2.5 text-right md:px-3"><span className="md:hidden">Ritir.</span><span className="hidden md:inline">Ritirati</span></th>
                     <th className="border-b border-line px-1.5 py-2.5 text-right md:px-3"><span className="md:hidden">Fissati</span><span className="hidden md:inline">Ritiro fissato</span></th>
-                    <th className="border-b border-line px-1.5 py-2.5 text-right md:px-3"><span className="md:hidden">In arr.</span><span className="hidden md:inline">Da arrivare</span></th>
+                    <th className="border-b border-line px-1.5 py-2.5 text-right md:px-3"><span className="md:hidden">Da arr.</span><span className="hidden md:inline">Da arrivare</span></th>
                     <th className="border-b border-line py-2.5 pl-1.5 text-right md:pl-3">Tot.</th>
                   </tr>
                 </thead>
@@ -161,7 +176,7 @@ export default async function OrdersPage({
                       <tr key={r.key} className={corrente ? "bg-brand-light" : undefined}>
                         <td className="border-b border-[#eef1f4] py-2.5 pr-3 font-semibold">
                           <span className="whitespace-nowrap">
-                            {r.week ? `Week ${r.week}` : "Senza data"}
+                            {r.week ? `Settimana ${r.week}` : "Senza data"}
                             {r.year && r.year !== currentWeek.year ? <span className="block text-xs font-normal text-ink-muted md:inline md:text-sm"><span className="hidden md:inline"> · </span>{r.year}</span> : null}
                           </span>
                           {corrente && <span className="block text-xs font-semibold text-brand">questa settimana</span>}
@@ -196,16 +211,16 @@ export default async function OrdersPage({
               </table>
             </div>
             <SourceNote>
-              settimana della data di ritiro se c&apos;è, altrimenti della consegna prevista da Ayvens · ritirato = data ritiro già passata
+              settimana della data di ritiro se c&apos;è, altrimenti della consegna prevista da Ayvens · ritirato = data ritiro oggi o già passata
               (oggi {fmtDay(today)})
             </SourceNote>
           </section>
 
           {/* elenco ordini */}
-          <section>
+          <section id="elenco">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               {VISTE.map((v) => {
-                const n = withPhase.filter((o) => (v.phases as readonly string[]).includes(o.phase)).length;
+                const n = withPhase.filter((o) => inVista(v, o)).length;
                 const active = v.key === vista.key;
                 return (
                   <Link
@@ -235,7 +250,7 @@ export default async function OrdersPage({
                       <th>Stato Ayvens</th>
                       <th>Consegna prevista</th>
                       <th>Data ritiro</th>
-                      <th>Week</th>
+                      <th>Settimana</th>
                       <th>Punto di ritiro</th>
                       <th>In flotta</th>
                     </tr>

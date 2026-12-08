@@ -17,13 +17,13 @@ export type OrderInput = {
   telaio: string | null;
 };
 
-/** Ritirato = data ritiro già passata; fissato = data ritiro futura; in arrivo = nessuna data ritiro. */
+/** Ritirato = data ritiro oggi o già passata; fissato = data ritiro da domani; in arrivo = nessuna data ritiro. */
 export type OrderPhase = "RITIRATO" | "RITIRO_FISSATO" | "IN_ARRIVO";
 
 export const PHASE_LABEL: Record<OrderPhase, string> = {
   RITIRATO: "Ritirato",
   RITIRO_FISSATO: "Ritiro fissato",
-  IN_ARRIVO: "In arrivo",
+  IN_ARRIVO: "Da arrivare",
 };
 
 const DAY = 86_400_000;

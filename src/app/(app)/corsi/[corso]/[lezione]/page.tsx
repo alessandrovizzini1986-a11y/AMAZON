@@ -23,8 +23,14 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
   const c = corso(id), i = c?.lezioni.findIndex((l) => l.slug === slug) ?? -1;
   if (!c || i < 0) notFound();
   const l = c.lezioni[i];
-  if ((await corsiBloccati(user.id)).has(c.id)) redirect("/corsi"); // corso non ancora aperto a questa persona
-  const mio = await progresso(user.id);
+  const mostraFac = !!l.facSimile && can(user, "compliance.view");
+  // tre letture indipendenti: partono insieme
+  const [bloccati, mio, fac] = await Promise.all([
+    corsiBloccati(user.id),
+    progresso(user.id),
+    mostraFac ? db.complianceFacSimile.findMany({ select: { file: true } }).catch(() => []) : Promise.resolve([] as { file: string }[]),
+  ]);
+  if (bloccati.has(c.id)) redirect("/corsi"); // corso non ancora aperto a questa persona
   const superate = new Set(c.lezioni.filter((x) => mio.get(chiaveLezione(c.id, x.slug))?.superataIl).map((x) => x.slug));
   const stato = statoLezioni(c, superate)[i];
   const ripasso = stato === "chiusa" && q.ripasso === "1" && can(user, "training.admin");
@@ -33,8 +39,7 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
   const tentativi = mio.get(chiaveLezione(c.id, l.slug))?.tentativi ?? 0;
   const variante = stato === "aperta" ? tentativi : Math.max(0, Number(q.v) || 0);
   // i documenti di esempio si mostrano solo se sono davvero nel database
-  const mostraFac = !!l.facSimile && can(user, "compliance.view");
-  const presenti = new Set(mostraFac ? (await db.complianceFacSimile.findMany({ select: { file: true } }).catch(() => [])).map((f) => f.file) : []);
+  const presenti = new Set(fac.map((f) => f.file));
   const dopo = c.lezioni[i + 1], prima = c.lezioni[i - 1];
 
   return (

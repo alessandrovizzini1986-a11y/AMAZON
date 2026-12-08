@@ -61,16 +61,17 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     quando: "Quando vuoi sapere se c'è qualcosa da sistemare.",
   }),
   archivio: (v) => ({
-    titolo: "Archivio: file e strumenti",
-    testo: ["Archivio file: i file trascinati nelle pagine da te e dai colleghi, con chi li ha caricati e quando.",
-      ...(v.has("/spedizioni-gls") ? ["Spedizioni GLS: il portale con utente e sede pronti e il bollettino compilato a video, in PDF."] : []),
-      ...(v.has("/portali") ? ["Portali fornitori: gli accessi a noleggiatori, Telepass, Q8 e alla telematica."] : [])],
-    quando: "Quando ti serve un file già caricato o devi spedire, non a scadenza.",
+    titolo: "Archivio: i file",
+    testo: ["Archivio file: i file trascinati nelle pagine da te e dai colleghi, con chi li ha caricati e quando."],
+    quando: "Quando ti serve un file già caricato, non a scadenza.",
   }),
   aiuto: (v) => ({
     titolo: "Aiuto: quando hai un dubbio",
-    testo: [...(v.has("/corsi") ? ["Nei Corsi impari una regola alla volta, con gli esercizi: i tracking e la stima di metà mese. La lezione dopo si apre quando hai fatto giusta quella prima."] : []), "Il Vademecum spiega ogni procedura passo per passo. Il Glossario traduce le sigle del lavoro: DSP, CDC, SIC, ADIT e le altre.", ...(v.has("/home?tour=1") ? ["Da qui puoi anche rifare questo tour."] : [])],
-    quando: "Ogni volta che non sai come si fa una cosa.",
+    testo: [...(v.has("/corsi") ? ["Nei Corsi impari una regola alla volta, con gli esercizi: i tracking e la stima di metà mese. La lezione dopo si apre quando hai fatto giusta quella prima."] : []),
+      `Il Vademecum spiega ogni procedura passo per passo. Il Glossario traduce le sigle del lavoro: DSP, CDC, SIC, ADIT e le altre.${v.has("/home?tour=1") ? " Da qui puoi anche rifare questo tour." : ""}`,
+      // Strumenti e portali: nel menu una voce sola del gruppo Aiuto; si nominano solo le schede che il ruolo vede
+      ...(() => { const s = [v.has("/spedizioni-gls") ? "Spedizioni GLS, il portale e il bollettino in PDF" : "", v.has("/portali") ? "Portali fornitori, gli accessi a noleggiatori, Telepass e Q8" : "", v.has("/segnalibri") ? "Segnalibri per i portali" : ""].filter(Boolean); return s.length ? [`Strumenti e portali: ${s.join("; ")}.`] : []; })()],
+    quando: "Ogni volta che non sai come si fa una cosa, o devi entrare in un portale.",
   }),
   gestione: () => ({
     titolo: "Impostazioni: solo per Admin",

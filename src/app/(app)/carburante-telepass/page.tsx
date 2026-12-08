@@ -62,8 +62,8 @@ export default async function CarburanteTelepassPage() {
               return (
                 <tr key={`${anno}-${mese}`}>
                   <td className="font-semibold">{MESI[mese]} {anno}</td>
-                  <td>{t ? <span className="badge-ok">fatto il {quando(t.eseguitoIl)}</span> : <Link href="/carburante-telepass/telepass" className="badge-neutral hover:underline">da fare</Link>}</td>
-                  <td>{q ? <span className="badge-ok">fatto il {quando(q.eseguitoIl)}</span> : <Link href="/carburante-telepass/q8" className="badge-neutral hover:underline">da fare</Link>}</td>
+                  <td>{t ? <Link href="/carburante-telepass/telepass" className="badge-ok hover:underline">fatto il {quando(t.eseguitoIl)}</Link> : <Link href="/carburante-telepass/telepass" className="badge-neutral hover:underline">da fare</Link>}</td>
+                  <td>{q ? <Link href="/carburante-telepass/q8" className="badge-ok hover:underline">fatto il {quando(q.eseguitoIl)}</Link> : <Link href="/carburante-telepass/q8" className="badge-neutral hover:underline">da fare</Link>}</td>
                   <td className={an ? "font-semibold text-warn" : "text-ink-muted"}>{t || q ? an : "—"}</td>
                 </tr>
               );

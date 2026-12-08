@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
+import { Guida } from "@/components/Guida";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiFattureHertz, leggiFattureNoleggiare, leggiListaAttivi, leggiListaCessati, type Matrice } from "@/lib/flotta/leggi";
 import type { CessatoRiga, FatturaRiga, ListaRiga } from "@/domain/flotta/riconcilia";
@@ -123,8 +124,14 @@ export function AggiornaClient() {
       {ante && c && (
         <section className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            {[["Nuove", c.crea], ["Riattivate", c.riattiva], ["Aggiornate", c.aggiorna], ["Da dismettere", c.dismetti], ["Da verificare", c.daVerificare]].map(([l, n]) => (
-              <div key={l} className="card p-3"><div className="text-xs text-ink-muted">{l}</div><div className="text-2xl font-bold">{n}</div></div>
+            {([
+              ["Nuove", c.crea, "Targhe della Lista Attivi che sul sito non ci sono: verranno create."],
+              ["Riattivate", c.riattiva, "Targhe della Lista Attivi che sul sito sono dismesse: tornano attive, con i dati della Lista."],
+              ["Aggiornate", c.aggiorna, "Targhe della Lista Attivi già sul sito con almeno un dato diverso (station, stato, contratto, canone…): si aggiornano."],
+              ["Da dismettere", c.dismetti, "Targhe non dismesse sul sito che non sono nella Lista Attivi ma sono nei Cessati: verranno dismesse."],
+              ["Da verificare", c.daVerificare, "Targhe non dismesse sul sito che non sono né nella Lista Attivi né nei Cessati: restano come sono, vanno controllate a mano."],
+            ] as [string, number, string][]).map(([l, n, come]) => (
+              <div key={l} className="card p-3"><div className="text-xs text-ink-muted">{l}<Guida cosa={`Quante targhe sono «${l.toLowerCase()}» in questa anteprima. L'elenco è nella tabella con lo stesso nome qui sotto.`} da="La Lista Targhe del noleggiatore (fogli Attivi e Cessati) e le fatture caricate qui sopra, confrontate con l'anagrafica dei veicoli del sito." come={come} perche="Per vedere cosa cambierà sul sito prima di premere «Applica sul sito»." /></div><div className="text-2xl font-bold">{n}</div></div>
             ))}
           </div>
           {ante.senzaStation.length > 0 && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">Station non presenti sul sito: {ante.senzaStation.join(", ")}. Aggiungile in Configurazione prima di applicare.</p>}

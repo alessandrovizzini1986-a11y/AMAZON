@@ -18,8 +18,20 @@ export const metadata = { title: "Conto economico — FleetDSP" };
 const eur = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 0 }));
 const ETICHETTA: Record<string, string> = { personale: "Personale", mezzi: "Mezzi", carburante: "Carburante", pedaggi: "Pedaggi", parcheggi: "Parcheggi", altri: "Altri" };
 
-function Cella({ f }: { f: Fonte }) {
-  return <td className="text-right font-mono" title={f.fonte || undefined}>{f.valore === null ? <span className="text-ink-muted" title={f.fonte}>—</span> : eur(f.valore)}</td>;
+function Cella({ f, href }: { f: Fonte; href?: string }) {
+  const testo = f.valore === null ? <span className="text-ink-muted" title={f.fonte}>—</span> : eur(f.valore);
+  return <td className="text-right font-mono" title={f.fonte || undefined}>{href ? <Link className="underline decoration-dotted" href={href}>{testo}</Link> : testo}</td>;
+}
+/** Pagina che compone il numero di una cella (ricavi o voce di costo) per station e mese. */
+function fonteCella(voce: string, st: string, m: string): string | undefined {
+  const [a, mm] = m.split("-").map(Number);
+  const fine = new Date(Date.UTC(a, mm, 0)).toISOString().slice(0, 10);
+  if (voce === "ricavi") return st === "GLS" ? `/costi/gls?mese=${m}` : st === "Amazon" ? `/fatture-amazon/registro?da=${m}-01&a=${fine}` : `/fatture-amazon/registro?ds=${encodeURIComponent(st)}&da=${m}-01&a=${fine}`;
+  if (voce === "personale") return st === "GLS" ? `/costi/gls?mese=${m}` : `/costi/consuntivo?mese=${m}`;
+  if (voce === "carburante") return "/carburante-telepass/q8";
+  if (voce === "pedaggi") return "/carburante-telepass/telepass";
+  if (voce === "parcheggi") return st === "GLS" ? undefined : "/costi/parametri"; // GLS: parcheggi a zero, senza fonte
+  return undefined;
 }
 function Margine({ r }: { r: RigaConto }) {
   return (
@@ -68,16 +80,21 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
           <ul className="mt-1 list-disc pl-5">{[...new Set(mancanti)].map((m) => <li key={m}>{m}</li>)}</ul>
         </details>
       )}
+      {qui.personaleFuori.length > 0 && (
+        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Costo del personale senza DS, fuori da tutte le righe e dal totale Amazon: {qui.personaleFuori.map((x, i) => (
+          <span key={`${x.pop}|${x.fonte}|${x.ds}`}>{i > 0 && ", "}{x.pop} {x.ds || "senza DS"} {eur(x.importo)} € ({x.fonte === "consuntivo" ? <Link className="underline" href={`/costi/consuntivo?mese=${x.pop === "SIC" ? meseSpostato(mese, -1) : mese}`}>consuntivo</Link> : x.fonte})</span>
+        ))}. Nel consuntivo sono persone della paga (SIC) o dell&apos;ADIT (STD) non abbinate a una DS: completa l&apos;anagrafica dei costi. Nella contabilità sono voci senza DS.</p>
+      )}
       <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}` }]} />
       <section data-scheda="mese" className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costi (ADIT, payroll), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante e pedaggi: le fatture Q8 e il file Telepass del mese, oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
-        <p className="mb-3 text-xs text-ink-muted">Passa il mouse su un numero per vedere da dove viene. — = dato mancante.</p>
+        <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costi → Consuntivo (ADIT e payroll entrano solo dopo «Salva riconciliazione»: se sono caricati ma non salvati vale ancora la stima), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante e pedaggi: le fatture Q8 e il file Telepass del mese, oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
+        <p className="mb-3 text-xs text-ink-muted">Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
         <table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
           <tbody>
             {[...qui.perStation.filter((r) => r.chiave !== "GLS"), qui.amazon, qui.gls].map((r) => (
               <tr key={r.chiave} className={r.chiave === "Amazon" || r.chiave === "GLS" ? "font-semibold" : ""}>
-                <td>{r.chiave === "Amazon" ? "Totale Amazon" : r.chiave}</td><Cella f={r.ricavi} />{VOCI_COSTO.map((v) => <Cella key={v} f={r.costi[v]} />)}
+                <td>{r.chiave === "Amazon" ? "Totale Amazon" : r.chiave}</td><Cella f={r.ricavi} href={fonteCella("ricavi", r.chiave, mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r.costi[v]} href={r.chiave === "Amazon" ? undefined : fonteCella(v, r.chiave, mese)} />)}
                 <td className="text-right font-mono">{eur(r.totaleCosti)}</td><Margine r={r} />
               </tr>
             ))}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Guida } from "@/components/Guida";
 import { notFound } from "next/navigation";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
@@ -27,7 +28,7 @@ export default async function FatturaPage({ params }: { params: Promise<{ numero
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Soldi · Amazon · registro" title={f.numero}
-        subtitle={`${f.tipo} ${f.ds} del ${gg(f.dataFattura)}, periodo ${gg(f.periodoDa)} – ${gg(f.periodoA)} · ${f.nRighe} righe · imponibile ${eur(f.sommaAvere)} € · da ${f.fonte === "PDF" ? `PDF${f.pdfNome ? ` ${f.pdfNome}` : ""}` : "storico fatt_2026"}`} />
+        subtitle={`${f.tipo} ${f.ds} del ${gg(f.dataFattura)}, periodo ${gg(f.periodoDa)} – ${gg(f.periodoA)} · ${f.nRighe} righe · imponibile ${eur(f.sommaAvere)} € · da ${f.fonte === "PDF" ? `PDF${f.pdfNome ? ` ${f.pdfNome}` : ""} (il PDF resta sul tuo PC: il sito ne tiene solo le righe)` : "storico del file AGGREGATO (fatt_2026)"}`} />
       <Link href="/fatture-amazon/registro" className="text-sm text-brand underline">← Torna al registro</Link>
       {doppie.length > 0 && (
         <div className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
@@ -37,6 +38,7 @@ export default async function FatturaPage({ params }: { params: Promise<{ numero
         </div>
       )}
       <section className="card overflow-x-auto p-4 md:p-5">
+        <h2 className="mb-3 text-[19px] font-semibold">Righe della fattura<Guida cosa={"Tutte le righe della fattura: una per servizio, giorno e voce."} da={"il PDF della fattura Amazon importato in Importa PDF, oppure lo storico del file AGGREGATO caricato in Controllo con il tuo file. Il PDF non si conserva sul sito."} come={"Data = giorno del servizio, non della fattura. Settimana = settimana Amazon (domenica–sabato) di quel giorno. Imponibile = importo senza IVA (è l'AVERE che entra nel fatturato). Totale = imponibile più IVA. Classe = tipo di servizio, ricavato dall'inizio della descrizione (rotte next day ND_*, same day SD_*, extra EXTRA_*)."} perche={"Per controllare una fattura riga per riga e trovare le righe doppie."} fonte={{ href: "/fatture-amazon/registro", nome: "Registro delle fatture" }} /></h2>
         <table className="table-base text-sm">
           <thead><tr><th></th><th>Data</th><th>Settimana</th><th>Descrizione</th><th className="text-right">Quantità</th><th className="text-right">Imponibile €</th><th className="text-right">Totale €</th><th>Classe</th>{puo && <th></th>}</tr></thead>
           <tbody>

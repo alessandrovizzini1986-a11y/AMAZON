@@ -19,7 +19,6 @@ export const metadata = { title: "Forecast ricavi Amazon — FleetDSP" };
 const eur = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 0 }));
 const pct = (x: number) => `${x > 0 ? "+" : ""}${x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const MESI = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
 /** Le schede: [indirizzo, nome, cosa c'è]. Ognuna legge e calcola solo quello che mostra. */
 const SCHEDE = [
@@ -64,7 +63,6 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
     ...btSett.map((w) => ({ label: `S${numeroSettimana(w)}`, previsto: bt(w).pr, reale: bt(w).re })),
     ...settimane.filter((w) => previsione.some((x) => x.settimana === w && !x.soloSD)).map((w) => { const f = previsione.filter((x) => x.settimana === w && x.fatturato !== null); return { label: `S${numeroSettimana(w)}`, previsto: totW(w), reale: f.length ? f.reduce((s, x) => s + (x.fatturato ?? 0), 0) : null }; }),
   ];
-  const mesi = Object.keys(d?.mesi ?? {}).sort();
   const dsCal = Object.keys(d?.cal.settimane ?? {}).sort();
   // tabelle lunghe: subito le ultime settimane chiuse e gli ultimi file, il resto con "Mostra tutte" (il grafico e l'Excel hanno sempre tutto)
   const btMostrate = tutte ? btSett : btSett.slice(-SETTIMANE_SUBITO);
@@ -116,7 +114,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
       {scheda === "previsione" && <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Previsione per settimana × DS (€)<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"il file di forecast di Amazon (rotte) e le fatture Amazon (tariffe)"} come={"Rotte del forecast × tariffa della loro classe, ricavata dalle ultime settimane chiuse, più gli extra per rotta. Incentivi e voci una tantum non sono previsti."} perche={"Per sapere quanto entrerà nelle prossime settimane."} /></h2>
-        <p className="mb-3 text-sm text-ink-muted">Settimane non ancora chiuse coperte da un forecast. <span className="badge-neutral">SD media</span> = nessun forecast SD per la DS: usata la media settimanale SD delle {n} settimane. <span className="badge-warn">stimata</span> = tariffa media della classe sulle altre DS. <span className="badge-warn">solo SD</span> = per quella settimana c&apos;è solo il forecast same-day: previsione parziale, esclusa dal grafico (scheda Previsto e fatturato) e dai mesi.</p>
+        <p className="mb-3 text-sm text-ink-muted">Settimane non ancora chiuse coperte da un forecast. <span className="badge-neutral">SD media</span> = nessun forecast SD per la DS: usata la media settimanale SD delle {n} settimane. <span className="badge-warn">stimata</span> = tariffa media della classe sulle altre DS. <span className="badge-warn">solo SD</span> = per quella settimana c&apos;è solo il forecast same-day: previsione parziale, esclusa dal grafico (scheda Previsto e fatturato); nella stima del mese quei giorni contano come &quot;giorni senza dati&quot;.</p>
         {settimane.length === 0 ? <p className="text-sm text-ink-muted">Nessun forecast per le prossime settimane.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>Settimana</th>{ds.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">TOTALE</th></tr></thead>
@@ -136,17 +134,6 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           </table>
         )}
       </section>}
-
-      {scheda === "previsione" && d && mesi.length > 0 && (
-        <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Previsione per mese × DS (€)<Guida cosa={"La stessa previsione delle settimane, raggruppata per mese e per station."} da={"il file di forecast di Amazon (rotte) e le fatture Amazon (tariffe)"} come={"Somma delle settimane coperte dal forecast; quelle a cavallo di due mesi sono divise per giorni."} perche={"Per avere il previsto nel taglio del mese, come il conto economico."} /></h2>
-          <p className="mb-3 text-sm text-ink-muted">Le settimane a cavallo di due mesi sono divise per giorni. Somma delle sole settimane coperte dal forecast.</p>
-          <table className="table-base text-sm">
-            <thead><tr><th>Mese</th>{ds.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">TOTALE</th></tr></thead>
-            <tbody>{mesi.map((m) => <tr key={m}><td className="font-semibold">{MESI[Number(m.slice(5))]} {m.slice(0, 4)}</td>{ds.map((s) => <td key={s} className="text-right font-mono">{eur(d.mesi[m][s])}</td>)}<td className="text-right font-mono font-semibold">{eur(Object.values(d.mesi[m]).reduce((a, b) => a + b, 0))}</td></tr>)}</tbody>
-          </table>
-        </section>
-      )}
 
       {scheda === "confronto" && <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Backtest<Guida cosa={"Per le settimane già chiuse, il confronto tra quello che il sito avrebbe previsto e quello che è stato fatturato."} da={"il file di forecast di Amazon e le fatture Amazon"} come={"Previsto con le tariffe delle settimane precedenti. Errore = (previsto − fatturato) ÷ fatturato. L'errore sulle rotte dice se lo sbaglio viene dal numero di rotte o dalla tariffa."} perche={"Per capire quanto ci si può fidare della previsione."} /></h2>

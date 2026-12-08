@@ -4,8 +4,15 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SelettoreMese } from "@/components/SelettoreMese";
-import { Spiega } from "@/components/Spiega";
+import { SPIEGAZIONI } from "@/content/spiegazioni";
 import { Guida } from "@/components/Guida";
+
+const DA_CARBURANTE = "Il file Q8 delle carte carburante e la telematica Targa dei furgoni (rifornimenti visti dal sensore del serbatoio).";
+/** la "i" dei riquadri: i testi già scritti in spiegazioni.ts, più da dove arriva il dato */
+function GuidaK({ k }: { k: string }) {
+  const v = SPIEGAZIONI[k];
+  return v ? <Guida cosa={v.cosa} da={DA_CARBURANTE} come={v.come} perche={v.leggi} /> : null;
+}
 import { etichettaMese } from "@/lib/mesi";
 import { conFlotta, filtraRighe, filtroDaIndirizzo, queryFiltro, quanteArchiviate, riepilogoScope, targhePresenti, type FiltroCarburante, type FlottaFiltro } from "@/lib/carburante/filtro";
 import { ESITO_LUOGO } from "@/lib/carburante/esporta";
@@ -175,13 +182,13 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
       {/* schede: riepilogo della flotta (e targa) scelta; le righe archiviate non contano */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-guida="schede">
         <div className="card p-3 md:p-4">
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Transazioni Q8 analizzate<Spiega k="carburante.transazioni" /></div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Transazioni Q8 analizzate<GuidaK k="carburante.transazioni" /></div>
           <div className="mt-1 text-2xl font-bold tabular-nums">{num(riepilogo.pagamentiQ8)}</div>
           <div className="text-xs text-ink-muted">{f.flotta === "TUTTE" ? "DER2 e GLS" : f.flotta}{f.targa ? ` · ${f.targa}` : ""} · {nomeMese}</div>
         </div>
         <div className="card relative overflow-hidden p-3 pl-4 md:p-4 md:pl-5">
           <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${tonoAnomalie === "danger" ? "bg-danger" : tonoAnomalie === "ok" ? "bg-ok" : "bg-ink-faint"}`} />
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Anomalie<Spiega k="carburante.anomalie" /></div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Anomalie<GuidaK k="carburante.anomalie" /></div>
           <div className={`mt-1 text-2xl font-bold tabular-nums ${tonoAnomalie === "danger" ? "text-danger" : tonoAnomalie === "ok" ? "text-ok" : "text-ink"}`}>{num(riepilogo.anomalie)}</div>
           {incompleto && <div className="text-xs font-medium text-ink-muted">Dati incompleti: {incompleto}</div>}
           <ul className="mt-1 flex flex-col text-xs text-ink-muted">
@@ -189,24 +196,24 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
           </ul>
         </div>
         <div className="card p-3 md:p-4">
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Litri non giustificati<Spiega k="carburante.litri" /></div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Litri non giustificati<GuidaK k="carburante.litri" /></div>
           <div className={`mt-1 text-2xl font-bold tabular-nums ${riepilogo.litriMancanti ? "text-warn" : ""}`}>{litri(riepilogo.litriMancanti)}</div>
           <div className="text-xs text-ink-muted">pagati ma non entrati nel serbatoio</div>
         </div>
         <div className="card p-3 md:p-4">
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Valore stimato dell&apos;ammanco<Spiega k="carburante.euro" /></div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Valore stimato dell&apos;ammanco<GuidaK k="carburante.euro" /></div>
           <div className={`mt-1 text-2xl font-bold tabular-nums ${riepilogo.euroMancanti ? "text-danger" : ""}`}>{euro(riepilogo.euroMancanti)}</div>
           <div className="text-xs text-ink-muted">IVA esclusa, al prezzo pagato</div>
         </div>
         <div className="card flex flex-wrap items-center justify-between gap-2 p-3">
-          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.REGOLARE.icona}</span>Regolari<Spiega k="carburante.regolari" /></span>
+          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.REGOLARE.icona}</span>Regolari<GuidaK k="carburante.regolari" /></span>
           <span className="flex items-center gap-2">
             <span className="text-lg font-semibold tabular-nums">{num(perStato.REGOLARE)}</span>
             <button type="button" className="text-xs font-medium text-brand underline" aria-pressed={f.regolari} onClick={() => cambia({ regolari: !f.regolari })}>{f.regolari ? "nascondi" : "mostra"}</button>
           </span>
         </div>
         <div className="card flex flex-wrap items-center justify-between gap-2 p-3">
-          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.NON_VERIFICABILE.icona}</span>Non verificabili<Spiega k="carburante.nonVerificabili" /></span>
+          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.NON_VERIFICABILE.icona}</span>Non verificabili<GuidaK k="carburante.nonVerificabili" /></span>
           <span className="flex items-center gap-2">
             <span className="text-lg font-semibold tabular-nums">{num(perStato.NON_VERIFICABILE)}</span>
             <button type="button" className="text-xs font-medium text-brand underline" aria-pressed={f.nonVerificabili} onClick={() => cambia({ nonVerificabili: !f.nonVerificabili })}>{f.nonVerificabili ? "nascondi" : "mostra"}</button>

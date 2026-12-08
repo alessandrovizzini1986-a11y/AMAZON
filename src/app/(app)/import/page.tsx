@@ -34,7 +34,7 @@ export default async function ImportPage() {
       <ImportWizard specs={specs} />
 
       <section className="card p-5 mt-6">
-        <h2 className="font-semibold mb-3">Storico import (audit)</h2>
+        <h2 className="font-semibold mb-3">Caricamenti fatti</h2>
         {jobs.length === 0 ? (
           <p className="text-sm text-ink-muted">Nessun import eseguito finora.</p>
         ) : (
@@ -42,7 +42,7 @@ export default async function ImportPage() {
             <table className="table-base">
               <thead>
                 <tr>
-                  <th>Data</th><th>Chi</th><th>Entità</th><th>File</th>
+                  <th>Data</th><th>Chi</th><th>Tipo di dato</th><th>File</th>
                   <th>Esito</th><th>Importate</th><th>Scartate</th><th>Errori</th>
                 </tr>
               </thead>
@@ -79,7 +79,7 @@ export default async function ImportPage() {
                 })}
               </tbody>
             </table>
-            <SourceNote>tabella ImportJob — ultimi 30 job, ordinati per data decrescente</SourceNote>
+            <SourceNote>ultimi 30 caricamenti, dal più recente</SourceNote>
           </div>
         )}
       </section>

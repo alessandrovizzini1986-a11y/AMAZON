@@ -91,7 +91,7 @@ export function PortaliClient({ portali }: { portali: Portale[] }) {
               <td><button type="button" className="btn-secondary" onClick={(e) => { const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></td>
             </tr>))}</tbody>
         </table></div>
-        <p className="mt-2 text-xs text-ink-muted">La password resta visibile 30 secondi, poi si nasconde da sola. Ogni visualizzazione (e ogni tentativo sbagliato) è nel log di audit.</p>
+        <p className="mt-2 text-xs text-ink-muted">La password resta visibile 30 secondi, poi si nasconde da sola. Ogni visualizzazione (e ogni tentativo sbagliato) resta scritta nel registro attività.</p>
       </section>
 
       <section className="card p-4 md:p-5">

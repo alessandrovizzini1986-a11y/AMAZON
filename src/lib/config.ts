@@ -70,11 +70,12 @@ export async function getConfigStringArray(key: string): Promise<string[]> {
 
 /** Inserisce le chiavi mancanti con i default (bootstrap/seed). */
 export async function ensureConfigDefaults() {
-  for (const [key, def] of Object.entries(CONFIG_DEFAULTS)) {
-    await db.appConfig.upsert({
-      where: { key },
-      update: {},
-      create: { key, value: def.value, type: def.type, description: def.description },
-    });
-  }
+  // legge le chiavi presenti e crea solo quelle che mancano, in una sola scrittura
+  const presenti = new Set((await db.appConfig.findMany({ select: { key: true } })).map((c) => c.key));
+  const mancanti = Object.entries(CONFIG_DEFAULTS).filter(([key]) => !presenti.has(key));
+  if (mancanti.length === 0) return;
+  await db.appConfig.createMany({
+    data: mancanti.map(([key, def]) => ({ key, value: def.value, type: def.type, description: def.description })),
+    skipDuplicates: true,
+  });
 }

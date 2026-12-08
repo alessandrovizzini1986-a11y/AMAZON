@@ -10,37 +10,41 @@ import { Guida } from "@/components/Guida";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { abbina, ETICHETTA_SITUAZIONE, SITUAZIONI, leggiWind, rangoFoglio, righeLocali, type RigaLocale, type Situazione } from "@/domain/telefoni/censimento";
-import { Spiega } from "@/components/Spiega";
 import { elencoCompleto, impostaSituazione, mostraCodici, salvaCensimento } from "./actions";
 import { conSituazione, RIGHE_SUBITO, STATIONS, type Riepilogo, type RigaStation, type SimVista, type TelVista } from "./riepilogo";
 
-const PROV = { tutte: "Tutte", abbinate: "Wind e censimento", soloWind: "Solo Wind: paghiamo, non censite", soloCens: "Solo censimento: non a canone Wind" } as const;
+const PROV = { tutte: "Tutte", wind: "Wind: tutte quelle a canone", abbinate: "Wind e censimento", soloWind: "Solo Wind: paghiamo, non censite", soloCens: "Solo censimento: non a canone Wind" } as const;
 type Prov = keyof typeof PROV;
 const it = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const BADGE: Record<Situazione, string> = { ASSEGNATO: "badge-ok", ROTAZIONE: "badge-ok", SCORTA: "badge-neutral", ATTIVO: "badge-neutral", DISMESSO: "badge-warn" };
 const SIT_FILTRO = { attivi: "Solo attivi", dismessi: "Solo dismessi", tutti: "Tutti", ...ETICHETTA_SITUAZIONE } as const;
 
 /** Telefoni e SIM attivi per station: totale, assegnati, a rotazione, scorta, stato non indicato. */
-function TabellaStation({ righe }: { righe: RigaStation[] }) {
+type Apri = (o: { scheda: "sim" | "tel"; st?: string; prov?: Prov; sit?: keyof typeof SIT_FILTRO }) => void;
+
+function TabellaStation({ righe, apri }: { righe: RigaStation[]; apri: Apri }) {
   const tot = (k: keyof (typeof righe)[number]) => righe.reduce((a, r) => a + (r[k] as number), 0);
-  const n = (v: number) => (v ? v.toLocaleString("it-IT") : "—");
+  // ogni numero apre l'elenco con station e situazione già scelte
+  const cella = (v: number, o: Parameters<Apri>[0]) => (v ? <button type="button" className="text-brand hover:underline" onClick={() => apri(o)}>{v.toLocaleString("it-IT")}</button> : "—");
   return (
     <section className="card overflow-x-auto p-4 md:p-5">
-      <h2 className="mb-1 text-[19px] font-semibold">Telefoni attivi per station<Guida cosa="Per ogni station: i telefoni attivi divisi per situazione (assegnati, a rotazione, scorta, stato non indicato), i dismessi e le SIM attive." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Attivi = tutto tranne i dismessi. La situazione viene da stato e note dei file delle station; dove lo stato manca si guarda l'assegnatario. Se per Wind la linea o il noleggio è attivo, non conta come dismesso. Le correzioni fatte a mano vincono." perche="Per sapere quanti telefoni e quante SIM ha davvero ogni station." /></h2>
+      <h2 className="mb-1 text-[19px] font-semibold">Telefoni attivi per station<Guida cosa="Per ogni station: i telefoni attivi divisi per situazione (assegnati, a rotazione, scorta, stato non indicato), i dismessi e le SIM attive." da="Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file»." come="Attivi = tutto tranne i dismessi. La situazione viene da stato e note dei file delle station; dove lo stato manca si guarda l'assegnatario. Se per Wind la linea o il noleggio è attivo, non conta come dismesso. Le correzioni fatte a mano vincono." perche="Per sapere quanti telefoni e quante SIM ha davvero ogni station. Ogni numero apre l'elenco già filtrato." /></h2>
       <p className="mb-3 text-xs text-ink-muted">Attivi = tutto tranne i dismessi (rotti, restituiti, spediti, smarriti, da cessare). Lo stato viene dai file delle station; dove manca si guarda l&apos;assegnatario.</p>
       <table className="table-base text-sm">
         <thead><tr><th>Station</th><th className="text-right">Telefoni attivi</th><th className="text-right">Assegnati</th><th className="text-right">A rotazione</th><th className="text-right">Scorta</th><th className="text-right">Stato non indicato</th><th className="text-right">Dismessi</th><th className="text-right">SIM attive</th></tr></thead>
         <tbody>
-          {righe.map((r) => <tr key={r.s}><td className="font-semibold">{r.s === "?" ? "senza station" : r.s}</td><td className="text-right font-mono font-semibold">{n(r.att)}</td><td className="text-right font-mono">{n(r.ass)}</td><td className="text-right font-mono">{n(r.rot)}</td><td className="text-right font-mono">{n(r.sco)}</td><td className="text-right font-mono text-ink-muted">{n(r.nd)}</td><td className="text-right font-mono text-ink-muted">{n(r.dis)}</td><td className="text-right font-mono">{n(r.sim)}</td></tr>)}
-          <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{n(tot("att"))}</td><td className="text-right font-mono">{n(tot("ass"))}</td><td className="text-right font-mono">{n(tot("rot"))}</td><td className="text-right font-mono">{n(tot("sco"))}</td><td className="text-right font-mono">{n(tot("nd"))}</td><td className="text-right font-mono">{n(tot("dis"))}</td><td className="text-right font-mono">{n(tot("sim"))}</td></tr>
+          {righe.map((r) => <tr key={r.s}><td className="font-semibold">{r.s === "?" ? "senza station" : r.s}</td><td className="text-right font-mono font-semibold">{cella(r.att, { scheda: "tel", st: r.s, sit: "attivi" })}</td><td className="text-right font-mono">{cella(r.ass, { scheda: "tel", st: r.s, sit: "ASSEGNATO" })}</td><td className="text-right font-mono">{cella(r.rot, { scheda: "tel", st: r.s, sit: "ROTAZIONE" })}</td><td className="text-right font-mono">{cella(r.sco, { scheda: "tel", st: r.s, sit: "SCORTA" })}</td><td className="text-right font-mono text-ink-muted">{cella(r.nd, { scheda: "tel", st: r.s, sit: "ATTIVO" })}</td><td className="text-right font-mono text-ink-muted">{cella(r.dis, { scheda: "tel", st: r.s, sit: "dismessi" })}</td><td className="text-right font-mono">{cella(r.sim, { scheda: "sim", st: r.s, sit: "attivi" })}</td></tr>)}
+          <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{cella(tot("att"), { scheda: "tel", sit: "attivi" })}</td><td className="text-right font-mono">{cella(tot("ass"), { scheda: "tel", sit: "ASSEGNATO" })}</td><td className="text-right font-mono">{cella(tot("rot"), { scheda: "tel", sit: "ROTAZIONE" })}</td><td className="text-right font-mono">{cella(tot("sco"), { scheda: "tel", sit: "SCORTA" })}</td><td className="text-right font-mono">{cella(tot("nd"), { scheda: "tel", sit: "ATTIVO" })}</td><td className="text-right font-mono">{cella(tot("dis"), { scheda: "tel", sit: "dismessi" })}</td><td className="text-right font-mono">{cella(tot("sim"), { scheda: "sim", sit: "attivi" })}</td></tr>
         </tbody>
       </table>
     </section>
   );
 }
 
-function Kpi({ titolo, valore, nota, tono = "", k }: { titolo: string; valore: number | string; nota: string; tono?: string; k: string }) {
-  return <div className="card flex flex-col gap-0.5 p-4"><span className="text-sm font-semibold text-ink-muted">{titolo}<Spiega k={k} /></span><span className={`text-[26px] font-bold ${tono}`}>{typeof valore === "number" ? valore.toLocaleString("it-IT") : valore}</span><span className="text-xs text-ink-muted">{nota}</span></div>;
+const DA_FILE = "Il file Wind ufficiale e i file delle station, caricati nella scheda «Carica i file».";
+
+function Kpi({ titolo, valore, nota, tono = "", guida, vai }: { titolo: string; valore: number | string; nota: string; tono?: string; guida: { cosa: string; come: string; perche: string }; vai: () => void }) {
+  return <div className="card flex flex-col gap-0.5 p-4"><span className="text-sm font-semibold text-ink-muted">{titolo}<Guida cosa={guida.cosa} da={DA_FILE} come={guida.come} perche={guida.perche} /></span><button type="button" onClick={vai} className={`self-start text-[26px] font-bold hover:underline ${tono}`}>{typeof valore === "number" ? valore.toLocaleString("it-IT") : valore}</button><span className="text-xs text-ink-muted">{nota}</span></div>;
 }
 
 function Codici({ numero }: { numero: string }) {
@@ -95,13 +99,18 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
   const okSit = (x: Situazione) => sitF === "tutti" || (sitF === "attivi" ? x !== "DISMESSO" : sitF === "dismessi" ? x === "DISMESSO" : x === sitF);
   const [scheda, setScheda] = useState<"sim" | "tel" | "carica">(R.sim ? "sim" : "carica");
   const [st, setSt] = useState(""); const [prov, setProv] = useState<Prov>("tutte"); const [stato, setStato] = useState(""); const [q, setQ] = useState(""); const [n, setN] = useState(RIGHE_SUBITO);
-  const prov_ = (inWind: boolean, censita: boolean) => prov === "tutte" || (prov === "abbinate" && inWind && censita) || (prov === "soloWind" && inWind && !censita) || (prov === "soloCens" && !inWind);
+  const prov_ = (inWind: boolean, censita: boolean) => prov === "tutte" || (prov === "wind" && inWind) || (prov === "abbinate" && inWind && censita) || (prov === "soloWind" && inWind && !censita) || (prov === "soloCens" && !inWind);
   const cerca = (xs: (string | null)[]) => !q.trim() || xs.some((v) => v?.toLowerCase().includes(q.trim().toLowerCase()));
   const filtraSim = (xs: typeof sim) => xs.filter((x) => okSit(x.sit) && (!st || (st === "?" ? !x.station : x.station === st)) && prov_(x.inWind, !!x.fonti) && (!stato || (x.stato ?? "—") === stato) && cerca([x.numero, x.iccid, x.tag, x.assegnatario, x.imei, x.note]));
   const filtraTel = (xs: typeof telefoni) => xs.filter((x) => okSit(x.sit) && (!st || (st === "?" ? !x.station : x.station === st)) && prov_(x.inWind, !!x.fonti) && (!stato || (x.stato ?? "—") === stato) && cerca([x.imei, x.tag, x.modello, x.assegnatario, x.numero, x.note]));
   const simF = useMemo(() => filtraSim(sim), [sim, st, prov, stato, q, sitF]); // eslint-disable-line react-hooks/exhaustive-deps
   const telF = useMemo(() => filtraTel(telefoni), [telefoni, st, prov, stato, q, sitF]); // eslint-disable-line react-hooks/exhaustive-deps
   const stati = scheda === "tel" ? R.statiTel : R.statiSim;
+  // dal numero all'elenco: scheda e filtri già impostati, poi scorre all'elenco
+  const apri: Apri = (o) => {
+    setScheda(o.scheda); setSt(o.st ?? ""); setProv(o.prov ?? "tutte"); setSitF(o.sit ?? "attivi"); setStato(""); setQ(""); setN(RIGHE_SUBITO);
+    setTimeout(() => document.getElementById("elenco-telefoni")?.scrollIntoView({ behavior: "smooth" }), 0);
+  };
   // con i filtri di partenza e le prime righe bastano i dati arrivati con la pagina; per tutto il resto serve l'elenco completo
   const bastaSubito = sitF === "attivi" && !st && prov === "tutte" && !stato && !q.trim() && n <= RIGHE_SUBITO;
   const serveTutto = scheda !== "carica" && !bastaSubito && !tutto;
@@ -175,12 +184,12 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 md:grid-cols-4">
-        <Kpi k="telefoni.simWind" titolo="SIM Wind a canone" valore={R.simWind} nota={`${R.simWindCensite} trovate nei file delle station`} />
-        <Kpi k="telefoni.nonCensite" titolo="SIM Wind non censite" valore={R.simWindNonCensite} nota="paghiamo ma non sappiamo dove sono: da cercare o cessare" tono={R.simWindNonCensite > 0 ? "text-warn" : ""} />
-        <Kpi k="telefoni.attivi" titolo="Telefoni attivi" valore={R.telAttivi} nota={`${R.telWind} a noleggio Wind (${R.telWindNonCensiti} non censiti); ${R.telDismessi} dismessi`} />
-        <Kpi k="telefoni.codici" titolo="PIN / PUK noti" valore={`${R.conPin} / ${R.conPuk}`} nota={`su ${R.sim} SIM; si leggono con "Mostra"`} />
+        <Kpi vai={() => apri({ scheda: "sim", prov: "wind", sit: "tutti" })} titolo="SIM Wind a canone" valore={R.simWind} nota={`${R.simWindCensite} trovate nei file delle station`} guida={{ cosa: "Le SIM che paghiamo a Wind ogni mese.", come: "Sono le righe del file Wind ufficiale. Sotto: quante di queste compaiono anche nei file delle station.", perche: "È il numero che deve tornare con la fattura Wind." }} />
+        <Kpi vai={() => apri({ scheda: "sim", prov: "soloWind", sit: "tutti" })} titolo="SIM Wind non censite" valore={R.simWindNonCensite} nota="paghiamo ma non sappiamo dove sono: da cercare o cessare" tono={R.simWindNonCensite > 0 ? "text-warn" : ""} guida={{ cosa: "SIM che paghiamo ma che nessuna station ha nel suo file.", come: "SIM del file Wind non trovate in nessun file delle station.", perche: "Ognuna è un costo senza padrone: va cercata oppure cessata. Il numero apre l'elenco di queste SIM." }} />
+        <Kpi vai={() => apri({ scheda: "tel", sit: "attivi" })} titolo="Telefoni attivi" valore={R.telAttivi} nota={`${R.telWind} a noleggio Wind (${R.telWindNonCensiti} non censiti); ${R.telDismessi} dismessi`} guida={{ cosa: "I telefoni in uso o pronti all'uso.", come: "Tutti i telefoni tranne quelli segnati come dismessi (rotti, restituiti, smarriti). Se per Wind è attivo, conta come attivo.", perche: "Per sapere quanti telefoni abbiamo davvero. Sotto vedi quanti sono a noleggio Wind e quanti dismessi." }} />
+        <Kpi vai={() => apri({ scheda: "sim", sit: "tutti" })} titolo="PIN / PUK noti" valore={`${R.conPin} / ${R.conPuk}`} nota={`su ${R.sim} SIM; si leggono con "Mostra"`} guida={{ cosa: "Di quante SIM conosciamo PIN e PUK.", come: "Conta le SIM con il codice salvato. I codici ufficiali arrivano dal file Wind.", perche: "I codici non si vedono in tabella: si leggono uno alla volta con Mostra." }} />
       </div>
-      {R.sim > 0 && <TabellaStation righe={R.station} />}
+      {R.sim > 0 && <TabellaStation righe={R.station} apri={apri} />}
       <p className="text-xs text-ink-muted">Ultimo caricamento: <Aggiornato il={aggiornatoIl} prefisso="" vecchioDopo={40} />.</p>
       <div className="flex flex-wrap gap-2">
         {[["sim", `SIM (${R.sim})`], ["tel", `Telefoni (${R.telefoni})`], ...(puoCaricare ? [["carica", "Carica i file"]] : [])].map(([k, l]) => (
@@ -188,6 +197,7 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
         ))}
       </div>
 
+      <div id="elenco-telefoni" />
       {scheda === "sim" && <>
         {filtri}
         <section className="card overflow-x-auto p-4 md:p-5">

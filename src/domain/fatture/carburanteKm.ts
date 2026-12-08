@@ -57,7 +57,7 @@ export function gruppoFatturato(classe: string): keyof Omit<Fatturato, "totale" 
   if (isRotta(classe)) return "rotte";
   if (classe === "EXTRA_CARBURANTE") return "carburante";
   if (classe === "EXTRA_PDR" || classe === "EXTRA_BONUS") return "premi";
-  if (classe === "EXTRA_INCENTIVI") return "rimborsi"; // pedaggi, parcheggi, OTR
+  if (classe === "EXTRA_INCENTIVI") return "rimborsi"; // pedaggi, parcheggi, OTR e gli altri incentivi (non PDR)
   if (classe === "EXTRA_ABORT") return "cancellazioni";
   return "altro";
 }
