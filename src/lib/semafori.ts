@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
-import { scaduta } from "@/domain/compliance/stato";
+import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
 import { controllaAreaC } from "@/domain/telepass/areaC";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { datiConfronto } from "@/lib/personale/confronto";
@@ -69,8 +69,8 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4))): Promise<S
     guida: { cosa: "Targhe restituite con l'Area C ancora attiva e mezzi in flotta che entrano a Milano senza attivazione.", da: "lo scarico del portale Telepass e la flotta del sito", come: "Confronto targa per targa.", perche: "Un'Area C attiva su un mezzo restituito si paga; un mezzo senza attivazione prende la multa." } });
   const sca = compliance ? compliance.filter((r) => scaduta(r, r.workflow, oggi)).length : null;
   metti({ id: "compliance", gruppo: "Documenti", titolo: "Compliance Tool: documenti scaduti", casi: sca, grave: true,
-    dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}` : "", href: "/compliance",
-    guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale e non ancora chiusi.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e stato non validato (o non caricato, per i folder senza validazione).", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
+    dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}${(() => { const v = compliance.filter((r) => inValidazioneOltre(r, r.workflow, oggi)).length; return v ? `; ${v} caricati e ancora in validazione oltre la scadenza (non contano: solo da aspettare)` : ""; })()}` : "", href: "/compliance",
+    guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale che mancano ancora.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e documento non caricato o respinto. I caricati che aspettano la validazione di Amazon non contano: sono a parte nel dettaglio.", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
   metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
     dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
     guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });

@@ -25,9 +25,14 @@ const RIGHE_SUBITO = 60;
 
 type Riga = { id: string; meseBusta: string; gruppo: string; station: string; codice: string; nome: string; qualifica: string; livello: string; totCompetenze: number | null; totTrattenute: number | null; netto: number | null; oreLav: number | null; ggLav: number | null; daControllare: boolean; dataCessazione: string | null };
 
-export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; vista?: string; tutte?: string }> }) {
+export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; codice?: string; vista?: string; tutte?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
+  // ?codice=…&mese=… apre il cedolino di quella persona in quel mese (lo usano i Controlli dalle buste); se non c'è, si cerca il codice in tutti i mesi
+  if (!sp.id && sp.codice && /^\d{4}-\d{2}$/.test(sp.mese ?? "")) {
+    const trovato = await db.bustaCedolino.findFirst({ where: { codice: sp.codice, meseBusta: sp.mese, ...(sp.gruppo === "STD" || sp.gruppo === "SIC" ? { gruppo: sp.gruppo } : {}) }, select: { id: true } }).catch(() => null);
+    if (trovato) sp.id = trovato.id; else sp.q = sp.codice;
+  } else if (!sp.id && !sp.q && sp.codice) sp.q = sp.codice;
   const ultimo = await db.bustaCedolino.findFirst({ orderBy: { meseBusta: "desc" }, select: { meseBusta: true } }).catch(() => null);
   const mese = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : ultimo?.meseBusta ?? new Date().toISOString().slice(0, 7);
   const gruppo = sp.gruppo === "STD" ? "STD" : "SIC";
