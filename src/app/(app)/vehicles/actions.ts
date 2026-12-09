@@ -30,6 +30,9 @@ const vehicleSchema = z.object({
   prossimoTagliandoData: z.coerce.date().optional().nullable(),
   prossimoTagliandoKm: z.coerce.number().int().optional().nullable(),
   prossimaRevisione: z.coerce.date().optional().nullable(),
+  proprieta: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
+  scadenzaBollo: z.coerce.date().optional().nullable(),
+  scadenzaAssicurazione: z.coerce.date().optional().nullable(),
 });
 
 function parseVehicleForm(formData: FormData) {

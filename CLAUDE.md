@@ -33,6 +33,10 @@ Il file "EUROPCAR <MESE> <ANNO>.xlsx" si trascina in Mezzi → Aggiorna da Lista
 - Mette il totale in `FlottaCostoMese` (fonte `FATTURA`).
 - Nel Cruscotto e nel Conto economico, nel mese della fattura, usa gli importi fatturati al posto dei canoni dei mezzi Europcar (`canoniConFatture` in `src/domain/flotta/fattureNoleggio.ts`). Il consuntivo contabile, dove c'è, vale comunque prima di tutto.
 
+## Mezzi di proprietà e scadenze
+
+I mezzi di proprietà, oggi solo GD076DP in DLO2, hanno `proprieta = true` nella scheda (`Vehicle`). L'aggiornamento dalla Lista Targhe non li tocca (`src/lib/flotta/aggiorna.ts`) e non ricevono un canone stimato. Bollo, revisione e assicurazione si scrivono nella scheda del mezzo. Il lavoro notturno (`avvisaScadenzeMezzi` in `src/lib/flotta/scadenze.ts`, regola in `src/domain/flotta/scadenze.ts`) manda un avviso ai super admin 30, 14, 7 e 1 giorno prima e alla scadenza, una volta sola per soglia (`AvvisoScadenzaMezzo`). Nei Controlli c'è il semaforo "Bollo, revisione e assicurazione in scadenza".
+
 ## Ogni mese: report "Costi del personale PS" (payroll)
 
 Il file contiene Amazon (CDC 5569) e GLS (CDC 5565). Le voci di carenza e integrazione (componente `CARENZA_INTEGR`) alimentano la pagina Persone → Costo della malattia (`/personale-malattia`): più mesi di payroll sono caricati, più la classifica è completa. Tutto il payroll per persona alimenta anche Soldi → Costo per rotta (`/personale-rotta`): un mese di lavoro è completo quando ci sono il suo payroll e quello del mese dopo (che porta le voci variabili). Amazon va in `PayrollRiga` (Costi → Consuntivo), con la station presa dall'anagrafica dei costi e, per chi manca, dall'organico HR. GLS va in `PayrollGlsRiga` (la pagina Costi GLS lo usa senza ricaricare il file). Dopo ogni report nuovo ricontrolla i coefficienti di `src/domain/personale/buste.ts` (stima del costo in Buste paga) contro il costo vero.

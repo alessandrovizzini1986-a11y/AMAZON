@@ -186,6 +186,11 @@ model Vehicle {
   prossimoTagliandoData DateTime?
   prossimoTagliandoKm   Int?
   prossimaRevisione     DateTime? // scadenza legale, distinta dal tagliando
+  // mezzi di proprietà (non a noleggio): li gestisce il sito da solo, l'aggiornamento dalla Lista Targhe non li tocca
+  proprieta             Boolean   @default(false)
+  scadenzaBollo         DateTime?
+  scadenzaAssicurazione DateTime?
+  avvisiScadenze        AvvisoScadenzaMezzo[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2138,4 +2143,17 @@ model NoleggioFatturaRiga {
   caricatoIl DateTime @default(now())
 
   @@index([mese, fornitore])
+}
+
+// Avvisi già mandati per le scadenze dei mezzi (bollo, revisione, assicurazione): uno per soglia, così non si ripetono.
+model AvvisoScadenzaMezzo {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  tipo      String // BOLLO | REVISIONE | ASSICURAZIONE
+  scadenza  DateTime @db.Date
+  soglia    Int // giorni prima: 30, 14, 7, 1; -1 = scaduta
+  inviatoIl DateTime @default(now())
+
+  @@unique([vehicleId, tipo, scadenza, soglia])
 }

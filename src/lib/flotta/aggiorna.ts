@@ -10,7 +10,8 @@ const data = (s: string | number | null) => (s === null || s === "" ? null : new
 
 /** Veicoli del sito nel formato della riconciliazione. */
 export async function veicoliSito(): Promise<VeicoloSito[]> {
-  const v = await db.vehicle.findMany({ include: { station: { select: { code: true } } } });
+  // i mezzi di proprietà non sono nella Lista Targhe dei noleggi: non si toccano
+  const v = await db.vehicle.findMany({ where: { proprieta: false }, include: { station: { select: { code: true } } } });
   return v.map((x) => ({
     id: x.id, targa: x.targa, station: x.station.code, stato: x.stato as VeicoloSito["stato"], modello: x.modello, leasingCompany: x.leasingCompany,
     tipoContratto: x.tipoContratto as VeicoloSito["tipoContratto"], contrattoLeasingNo: x.contrattoLeasingNo, contrattoDataInizio: iso(x.contrattoDataInizio),

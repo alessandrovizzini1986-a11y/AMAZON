@@ -134,6 +134,17 @@ export function VehicleForm({
         <label className="label">Scadenza revisione</label>
         <input className="input" type="date" name="prossimaRevisione" defaultValue={d(vehicle?.prossimaRevisione)} />
       </div>
+      <div>
+        <label className="label">Scadenza bollo</label>
+        <input className="input" type="date" name="scadenzaBollo" defaultValue={d(vehicle?.scadenzaBollo)} />
+      </div>
+      <div>
+        <label className="label">Scadenza assicurazione</label>
+        <input className="input" type="date" name="scadenzaAssicurazione" defaultValue={d(vehicle?.scadenzaAssicurazione)} />
+      </div>
+      <label className="flex items-center gap-2 text-sm md:col-span-3">
+        <input type="checkbox" name="proprieta" defaultChecked={!!vehicle?.proprieta} /> Mezzo di proprietà (non a noleggio): l&apos;aggiornamento dalla Lista Targhe non lo tocca, e per bollo, revisione e assicurazione arrivano gli avvisi 30, 14, 7 e 1 giorno prima
+      </label>
       <div className="md:col-span-3">
         <button className="btn-primary">{vehicle ? "Salva modifiche" : "Aggiungi veicolo"}</button>
       </div>

@@ -6,6 +6,8 @@ import { controllaAreaC } from "@/domain/telepass/areaC";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { datiConfronto } from "@/lib/personale/confronto";
 import { datiOreAdecco } from "@/lib/personale/oreAdecco";
+import { scadenzeMezzi } from "@/lib/flotta/scadenze";
+import { giorniA, NOME_SCADENZA } from "@/domain/flotta/scadenze";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
@@ -26,7 +28,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -37,7 +39,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     }),
     nonAnno(() => rolExfInScadenza()),
     // gli stessi incroci dell'organico e lo stesso file STD degli avvisi di Da fare (home): una funzione sola per i due posti
-    nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()),
+    nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()), nonAnno(() => scadenzeMezzi()),
   ]);
   // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
   const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
@@ -73,6 +75,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: oreAdecco?.mese ? (() => { const piu = oreAdecco.righe.filter((r) => r.esito === "PAGA_DI_PIU" || r.esito === "SOLO_ADECCO"); const ore = Math.round(piu.reduce((t, r) => t + r.differenza, 0)); return `mese ${oreAdecco.mese.split("-").reverse().join("/")}: ${piu.length} persone pagate più del tracking (${ore} h)`; })() : "manca un mese con il Report ore lavorate e il tracking insieme", href: "/personale-buste?scheda=tracking#adecco",
     guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costi → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
   const daVer = notti ? notti.find((x) => x.stato === "DA_VERIFICARE")?._count._all ?? 0 : null;
+  const vicine = scadMezzi ? scadMezzi.map((s) => ({ ...s, g: giorniA(oggi, s.scadenza) })).filter((s) => s.g <= 30).sort((a, b) => a.g - b.g) : null;
+  metti({ id: "scadenze-mezzi", gruppo: "Mezzi", titolo: "Bollo, revisione e assicurazione in scadenza", casi: vicine ? vicine.length : null, grave: !!vicine?.some((s) => s.g < 0),
+    dettaglio: vicine?.length ? vicine.slice(0, 3).map((s) => `${NOME_SCADENZA[s.tipo]} ${s.targa}: ${s.g < 0 ? "scaduta" : s.g === 0 ? "oggi" : `tra ${s.g} gg`}`).join(" · ") : scadMezzi?.length ? "nessuna nei prossimi 30 giorni" : "nessuna scadenza inserita", href: vicine?.length === 1 ? `/vehicles/${vicine[0].vehicleId}` : "/vehicles",
+    guida: { cosa: "Mezzi con bollo, revisione o assicurazione che scadono entro 30 giorni o sono già scaduti.", da: "le date nella scheda dei mezzi (oggi i mezzi di proprietà)", come: "Giorni tra oggi e la scadenza. Gli avvisi arrivano 30, 14, 7 e 1 giorno prima e alla scadenza.", perche: "Un mezzo con il bollo, la revisione o l'assicurazione scaduti non può circolare." } });
   metti({ id: "notti", gruppo: "Mezzi", titolo: "Furgoni la notte a casa di un lavoratore", casi: daVer, grave: true,
     dettaglio: notti ? `${notti.reduce((a, x) => a + x._count._all, 0)} notti in tutto, ${daVer} ancora da giustificare o confermare` : "", href: "/telematica/furgoni-casa",
     guida: { cosa: "Sere in cui un furgone si è fermato all'indirizzo di casa di un lavoratore e nessuno le ha ancora guardate.", da: "la telematica dei furgoni e le case dei lavoratori (via e comune dalle buste)", come: "Ultimo arrivo della sera confrontato con le case; conta le notti nello stato \"da verificare\".", perche: "Il furgone a casa senza autorizzazione è un uso non consentito del mezzo." } });

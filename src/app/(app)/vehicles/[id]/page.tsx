@@ -69,6 +69,18 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         )}
       </div>
 
+      {(vehicle.proprieta || vehicle.scadenzaBollo || vehicle.scadenzaAssicurazione || vehicle.prossimaRevisione) && (
+        <div className="card mb-6 p-4">
+          <div className="text-xs font-semibold uppercase text-ink-muted">Scadenze{vehicle.proprieta ? " · mezzo di proprietà" : ""}<Guida cosa="Le date di bollo, revisione e assicurazione del mezzo, con i giorni che mancano." da="La scheda del mezzo: si cambiano con «Modifica» qui sotto." come="Giorni tra oggi e la scadenza. Gli avvisi arrivano ai super admin 30, 14, 7 e 1 giorno prima e il giorno dopo la scadenza." perche="Un mezzo con bollo, revisione o assicurazione scaduti non può circolare." /></div>
+          <div className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+            {([["Bollo", vehicle.scadenzaBollo], ["Revisione", vehicle.prossimaRevisione], ["Assicurazione", vehicle.scadenzaAssicurazione]] as const).map(([nome, d]) => {
+              const g = d ? Math.round((Date.parse(d.toISOString().slice(0, 10)) - Date.parse(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }))) / 864e5) : null;
+              return <div key={nome}><div className="text-ink-muted">{nome}</div><div className={`font-semibold ${g === null ? "text-ink-muted" : g < 0 ? "text-danger" : g <= 30 ? "text-warn" : ""}`}>{d ? fmtDate(d) : "da inserire"}{g !== null && <span className="ml-1 text-xs font-normal">({g < 0 ? `scaduta da ${-g} gg` : g === 0 ? "oggi" : `tra ${g} gg`})</span>}</div></div>;
+            })}
+          </div>
+        </div>
+      )}
+
       {(vehicle.contrattoDataInizio || vehicle.contrattoDataFine || vehicle.note) && (
         <div className="card p-4 mb-6 text-sm">
           {(vehicle.contrattoDataInizio || vehicle.contrattoDataFine) && (
