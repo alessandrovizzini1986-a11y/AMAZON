@@ -74,7 +74,9 @@ export async function furgoniACasaRecenti(ora = new Date()) {
   const oggi = ora.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const ieri = new Date(Date.parse(oggi + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
   const notti = await db.notteFuoriBase.findMany({ where: { giorno: { in: [oggi, ieri] }, stato: "DA_VERIFICARE" }, orderBy: [{ giorno: "desc" }, { station: "asc" }, { targa: "asc" }] });
-  const giorno = notti.some((n) => n.giorno === oggi) ? oggi : ieri;
+  // se il controllo di stasera è già passato (scarico di oggi presente) si mostra stasera anche quando è vuoto
+  const scaricatoOggi = !!(await db.telematicaScarico.findUnique({ where: { giorno: oggi }, select: { giorno: true } }));
+  const giorno = scaricatoOggi || notti.some((n) => n.giorno === oggi) ? oggi : ieri;
   return { giorno, etichetta: giorno === oggi ? "stasera" : "ieri sera", notti: notti.filter((n) => n.giorno === giorno) };
 }
 

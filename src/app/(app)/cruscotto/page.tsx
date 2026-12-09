@@ -101,7 +101,7 @@ export default async function CruscottoPage() {
           </div>
           {furgoniCasa.notti.length ? (
             <ul className="mt-2 flex flex-col gap-1 text-sm">{furgoniCasa.notti.map((n) => <li key={n.id}><Link className="font-semibold text-brand underline" href={`/telematica/furgoni-casa?giorno=${n.giorno}`}>{n.targa}</Link> ({n.station}) in {n.luogo}, casa di {n.persona}{n.dalle ? ` dalle ${n.dalle}` : ""}{n.autista ? ` · guidava ${n.autista}` : ""}</li>)}</ul>
-          ) : <p className="mt-1 text-sm text-ink-muted">Nessun furgone da verificare {furgoniCasa.etichetta}. Il controllo gira ogni sera alle 20 e di notte.</p>}
+          ) : <p className="mt-1 text-sm text-ink-muted">Nessun furgone da verificare {furgoniCasa.etichetta}{furgoniCasa.etichetta === "ieri sera" ? " (il controllo di stasera non è ancora passato)" : ""}. Il controllo gira ogni sera alle 20 e di notte.</p>}
         </section>
       )}
 
