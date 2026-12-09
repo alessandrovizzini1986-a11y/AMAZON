@@ -35,3 +35,25 @@ export function classifica(descrizione: string): Classe {
 
 /** Rotta = classe ND_* o SD_* (conta nelle rotte e nella tariffa). */
 export const isRotta = (c: string) => c.startsWith("ND_") || c.startsWith("SD_");
+
+/**
+ * Classe e quantità da salvare per una riga di fattura. Le "Modifiche" delle rotte (indicazione del titolare, 9/12/2026):
+ * - "Modifiche - <rotta> - AMZL Late Cancel…" = la rotta è stata pagata come cancellazione tardiva → EXTRA_ABORT;
+ * - "Modifiche - <rotta> - <stessa rotta>" = correzione del prezzo di una rotta già fatturata → classe della rotta (i soldi
+ *   vanno nel suo fatturato) ma quantità 0: le rotte sono già contate nella fattura originale.
+ * Le altre righe: `classifica` e la quantità della fattura.
+ */
+export function classificaRiga(descrizione: string, quantita: number): { classe: Classe; quantita: number } {
+  const d = descrizione.trim();
+  const m = /^modifiche - (.+)$/i.exec(d);
+  if (m) {
+    const resto = m[1].trim();
+    if (/ - AMZL Late Cancel/i.test(resto)) return { classe: "EXTRA_ABORT", quantita };
+    const n = (resto.length - 3) / 2;
+    if (Number.isInteger(n) && n > 0 && resto.slice(n, n + 3) === " - " && resto.slice(0, n) === resto.slice(n + 3)) {
+      const c = classifica(resto.slice(0, n));
+      if (isRotta(c)) return { classe: c, quantita: 0 };
+    }
+  }
+  return { classe: classifica(d), quantita };
+}

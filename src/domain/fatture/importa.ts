@@ -3,7 +3,7 @@
  */
 import type { Fattura } from "./parser";
 import { normalizzaNumero, progressivo } from "./numero";
-import { classifica } from "./classifica";
+import { classificaRiga } from "./classifica";
 
 export type Lettura = { file: string; sha256: string; fattura?: Fattura; errore?: string };
 /** Dati del registro per un numero; nRighe/sommaAvere/importoDovuto servono a riconoscere una fattura rivista da Amazon. */
@@ -60,7 +60,7 @@ export type RiepilogoDescrizione = { descrizione: string; classe: string; nRighe
 export function riepilogoDescrizioni(fatture: Fattura[], note: Set<string>): RiepilogoDescrizione[] {
   const m = new Map<string, RiepilogoDescrizione>();
   for (const f of fatture) for (const r of f.righe) {
-    const x = m.get(r.Descrizione) ?? { descrizione: r.Descrizione, classe: classifica(r.Descrizione), nRighe: 0, avere: 0, nuova: note.size > 0 && !note.has(r.Descrizione) };
+    const x = m.get(r.Descrizione) ?? { descrizione: r.Descrizione, classe: classificaRiga(r.Descrizione, 0).classe, nRighe: 0, avere: 0, nuova: note.size > 0 && !note.has(r.Descrizione) };
     x.nRighe++;
     x.avere = Math.round((x.avere + r.AVERE) * 100) / 100;
     m.set(r.Descrizione, x);

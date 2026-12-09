@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { classifica } from "@/domain/fatture/classifica";
+import { classificaRiga } from "@/domain/fatture/classifica";
 import type { InfoRegistro } from "@/domain/fatture/importa";
 
 const numero = z.string().regex(/^INV-[A-Z0-9]+-\d+$/);
@@ -63,8 +63,8 @@ export async function registraEsportazione(input: { fatture: FatturaDaRegistrare
       const k = (occ.get(base) ?? 0) + 1;
       occ.set(base, k);
       return {
-        ds: r.ds, data: d(r.data), descrizione: r.descrizione, quantita: r.quantita, prezzo: r.prezzo, tasse: r.tasse, rateoIva: r.rateo, importoIva: r.importoIva,
-        totale: r.totale, avere: r.avere, microarea: r.microarea, macroarea: r.macroarea, week: r.week, mese: r.mese, anno: r.anno, classe: classifica(r.descrizione), chiave: `${base}|${k}`,
+        ds: r.ds, data: d(r.data), descrizione: r.descrizione, ...classificaRiga(r.descrizione, r.quantita), prezzo: r.prezzo, tasse: r.tasse, rateoIva: r.rateo, importoIva: r.importoIva,
+        totale: r.totale, avere: r.avere, microarea: r.microarea, macroarea: r.macroarea, week: r.week, mese: r.mese, anno: r.anno, chiave: `${base}|${k}`,
       };
     });
     const dati = {
