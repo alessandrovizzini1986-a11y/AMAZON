@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
 import { chiaveLuogo, recidiva } from "@/domain/telematicaCase";
 import { datiGiornata, caseEOfficine } from "./giornata";
+import { inviaPush } from "@/lib/push";
 
 /** Station dove si controllano i furgoni la notte a casa dei lavoratori (AppConfig telematica.case.station). */
 export const stationCase = () => getConfigStringArray("telematica.case.station").catch(() => ["DER2", "GLS"]);
@@ -43,12 +44,14 @@ export async function registraNotti(giorno: string): Promise<number> {
 }
 
 const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
-/** Avviso del mattino ai super admin con le notti del giorno, e per ognuna quante volte nelle ultime settimane. Una volta per giorno. */
-export async function avvisaNotti(giorno: string): Promise<number> {
-  const notti = await db.notteFuoriBase.findMany({ where: { giorno }, orderBy: [{ station: "asc" }, { targa: "asc" }] });
+/**
+ * Avviso ai super admin dei furgoni a casa di un lavoratore: nella campanella del sito e sul telefono (notifiche web).
+ * La sera alle 20 con la giornata ancora in corso ("probabile"), il mattino per le notti trovate dopo. Ogni notte una volta sola.
+ */
+export async function avvisaNotti(giorno: string, quando: "sera" | "mattino" = "mattino"): Promise<number> {
+  const notti = await db.notteFuoriBase.findMany({ where: { giorno, avvisataIl: null, stato: "DA_VERIFICARE" }, orderBy: [{ station: "asc" }, { targa: "asc" }] });
   if (!notti.length) return 0;
-  const titolo = `Furgoni la notte a casa di un autista: ${it(giorno)}/${giorno.slice(0, 4)}`;
-  if (await db.notificaUtente.findFirst({ where: { titolo } })) return 0;
+  const titolo = quando === "sera" ? `Stasera ${notti.length === 1 ? "un furgone è" : `${notti.length} furgoni sono`} probabilmente a casa di un lavoratore` : `Furgoni la notte a casa di un autista: ${it(giorno)}/${giorno.slice(0, 4)}`;
   const da = new Date(Date.parse(giorno + "T12:00:00Z") - 95 * 864e5).toISOString().slice(0, 10);
   const storico = await db.notteFuoriBase.findMany({ where: { giorno: { gte: da, lte: giorno } }, select: { giorno: true, persona: true, stato: true } });
   const righe = notti.map((x) => {
@@ -57,8 +60,22 @@ export async function avvisaNotti(giorno: string): Promise<number> {
     return `${x.targa} (${x.station}) in ${x.luogo}, casa di ${x.persona}${x.dalle ? ` dalle ${x.dalle}` : ""}${x.autista ? `, guidava ${x.autista}` : ""}${volte}${r.recidivo ? " ⚠ recidivo" : ""}`;
   });
   const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
-  await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, titolo, testo: righe.join(" · "), href: `/telematica/furgoni-casa?giorno=${giorno}`, etichetta: "Vedi le notti", creataDa: "Controllo notturno della telematica" })) });
-  return capi.length;
+  const href = `/telematica/furgoni-casa?giorno=${giorno}`;
+  await db.$transaction([
+    db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, titolo, testo: righe.join(" · "), href, etichetta: "Vedi le notti", creataDa: quando === "sera" ? "Controllo delle 20 della telematica" : "Controllo notturno della telematica" })) }),
+    db.notteFuoriBase.updateMany({ where: { id: { in: notti.map((n) => n.id) } }, data: { avvisataIl: new Date() } }),
+  ]);
+  await inviaPush(capi.map((c) => c.id), { titolo, testo: righe.join("\n"), url: href, tag: `notti-${giorno}` }).catch(() => 0);
+  return notti.length;
+}
+
+/** Per la prima pagina: le notti da verificare di stasera (dopo le 20) o, se non ce ne sono, dell'ultima notte. */
+export async function furgoniACasaRecenti(ora = new Date()) {
+  const oggi = ora.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  const ieri = new Date(Date.parse(oggi + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const notti = await db.notteFuoriBase.findMany({ where: { giorno: { in: [oggi, ieri] }, stato: "DA_VERIFICARE" }, orderBy: [{ giorno: "desc" }, { station: "asc" }, { targa: "asc" }] });
+  const giorno = notti.some((n) => n.giorno === oggi) ? oggi : ieri;
+  return { giorno, etichetta: giorno === oggi ? "stasera" : "ieri sera", notti: notti.filter((n) => n.giorno === giorno) };
 }
 
 /** Pulizia: case di chi è uscito da più di 30 giorni, notti più vecchie di 24 mesi. */

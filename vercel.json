@@ -14,6 +14,14 @@
     {
       "path": "/api/telematica/cron",
       "schedule": "45 2 * * *"
+    },
+    {
+      "path": "/api/telematica/sera",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/telematica/sera",
+      "schedule": "0 19 * * *"
     }
   ]
 }

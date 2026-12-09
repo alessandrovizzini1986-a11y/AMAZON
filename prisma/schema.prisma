@@ -1465,6 +1465,7 @@ model NotteFuoriBase {
   dalle        String? // ultimo arrivo della sera
   alle         String? // prima partenza del mattino dopo, se dallo stesso posto
   stato        String   @default("DA_VERIFICARE") // DA_VERIFICARE | GIUSTIFICATO | CONFERMATO
+  avvisataIl   DateTime? // quando è partito l'avviso (la sera alle 20 o il mattino): non si ripete
   nota         String?
   aggiornatoDa String?
   creatoIl     DateTime @default(now())
@@ -2156,4 +2157,24 @@ model AvvisoScadenzaMezzo {
   inviatoIl DateTime @default(now())
 
   @@unique([vehicleId, tipo, scadenza, soglia])
+}
+
+// Telefoni e PC iscritti alle notifiche del sito (notifiche web): una riga per browser.
+model PushIscrizione {
+  id       String   @id @default(cuid())
+  userId   String
+  endpoint String   @unique
+  p256dh   String
+  auth     String
+  dove     String   @default("") // descrizione del browser, per riconoscerlo
+  creataIl DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Chiavi del sito per le notifiche web (VAPID): create una volta, stanno solo qui (non in Impostazioni né nel repo).
+model PushChiave {
+  id       String @id // "vapid"
+  pubblica String
+  privata  String
 }
