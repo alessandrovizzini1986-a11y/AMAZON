@@ -157,6 +157,94 @@ export const VISTE: Vista[] = [
     },
     somma: ["importo_eur"], per: "gruppo",
   },
+  // ── costo per pacco (portale Amazon): stesse funzioni delle pagine /costo-pacco
+  {
+    id: "costo_pacco", titolo: "Costo per pacco Amazon per DS: costi, ricavo e margine per pacco, pacchi e rotte", pagina: "/costo-pacco",
+    descr: "Gli stessi numeri di Soldi → Amazon → Costo per pacco, vista Mese: per ogni DS e il Totale del mese scelto pacchi spediti e consegnati (portale Amazon), rotte fatturate, pacchi a rotta, costi in euro con le voci (personale, mezzi, carburante, pedaggi, parcheggi, altri, dal Conto economico), costo per pacco spedito e consegnato, ricavo per pacco (fatture), margine per pacco e stato del periodo (completo, periodo incompleto, costi incompleti, fatture da arrivare: ricavo, rotte e margine sono vuoti finché le fatture non coprono il mese). DLZ3 è in DLZ2, DVN5 e DVN6 in DVN1. Filtri: mese, station.",
+    mesi: async () => { const { copertura } = await import("@/lib/costoPacco/dati"); const c = await copertura(); if (!c) return []; const out: string[] = []; for (let m = c.a.slice(0, 7); m >= c.da.slice(0, 7) && out.length < 18; ) { out.push(m); const [a, b] = m.split("-").map(Number); m = b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, "0")}`; } return out; },
+    righe: async (f) => {
+      const { vistaStazioni } = await import("@/lib/costoPacco/dati");
+      const v = await vistaStazioni("mese", `${f.mese}-01`, `${f.mese}-31`);
+      const r2 = (x: number | null) => (x == null ? null : Math.round(x * 100) / 100), r3 = (x: number | null) => (x == null ? null : Math.round(x * 1000) / 1000);
+      return (v?.righe ?? []).filter((r) => r.periodo === f.mese && (!f.station || r.stazione === f.station || r.stazione === "TOTALE")).map((r) => ({
+        mese: r.periodo, station: r.stazione === "TOTALE" ? "Totale" : r.stazione, spediti: r.spediti, consegnati: r.consegnati, rotte_fatturate: r.rotte, pacchi_a_rotta: r2(r.pacchiPerRotta),
+        costi_eur: r2(r.costo), personale_eur: r2(r.costoPerCategoria.personale ?? 0), mezzi_eur: r2(r.costoPerCategoria.mezzi ?? 0), carburante_eur: r2(r.costoPerCategoria.carburante ?? 0), pedaggi_eur: r2(r.costoPerCategoria.pedaggi ?? 0), parcheggi_eur: r2(r.costoPerCategoria.parcheggi ?? 0), altri_eur: r2(r.costoPerCategoria.altri ?? 0),
+        ricavi_eur: r.ricavoPerPacco == null ? null : r2(r.ricavo), costo_per_pacco: r3(r.cppSpediti), costo_per_consegnato: r3(r.cppConsegnati), ricavo_per_pacco: r3(r.ricavoPerPacco), margine_per_pacco: r3(r.marginePerPacco),
+        stato: !r.completo ? "periodo incompleto" : !r.costiCompleti ? "costi incompleti" : !r.rotteComplete ? "fatture da arrivare" : "completo",
+      }));
+    },
+  },
+  {
+    id: "costo_pacco_andamento", titolo: "Costo per pacco Amazon mese per mese (andamento dell'anno)", pagina: "/costo-pacco",
+    descr: "Per ogni mese coperto dal portale Amazon: pacchi spediti, costi, costo per pacco, ricavo e margine per pacco e stato, del Totale delle DS o di una DS (filtro station). Per confrontare i mesi usa solo quelli con stato completo. Filtro: station.",
+    righe: async (f) => {
+      const { vistaStazioni, copertura } = await import("@/lib/costoPacco/dati");
+      const c = await copertura(); if (!c) return [];
+      const v = await vistaStazioni("mese", `${c.a.slice(0, 4)}-01-01`, c.a);
+      const st = f.station ?? "TOTALE", r3 = (x: number | null) => (x == null ? null : Math.round(x * 1000) / 1000);
+      return (v?.righe ?? []).filter((r) => r.stazione === st).map((r) => ({ mese: r.periodo, station: st === "TOTALE" ? "Totale" : st, spediti: r.spediti, costi_eur: Math.round(r.costo), costo_per_pacco: r3(r.cppSpediti), ricavo_per_pacco: r3(r.ricavoPerPacco), margine_per_pacco: r3(r.marginePerPacco), stato: !r.completo ? "periodo incompleto" : !r.costiCompleti ? "costi incompleti" : !r.rotteComplete ? "fatture da arrivare" : "completo" }));
+    },
+  },
+  {
+    id: "costo_pacco_driver", titolo: "Costo per pacco per driver Amazon: pacchi, DNR, costo della persona", pagina: "/costo-pacco/driver",
+    descr: "Gli stessi numeri di Costo per pacco → Driver, per il mese scelto: nome del driver nel portale, DS, persona collegata (SIC:codice busta o STD:matricola) e fonte del costo (SIC = payroll o buste; STD fattura = fattura Adecco ADIT; STD ore = ore del Report Adecco × tariffe), pacchi spediti e consegnati, DNR e DNR ogni mille, costo della persona, quota di furgoni e spese della DS (in proporzione ai pacchi), costo per pacco diretto (persona ÷ pacchi) e pieno (persona + furgoni e spese ÷ pacchi). Ordinati dal costo per pacco pieno più alto. Filtri: mese, station, cerca (nome del driver).",
+    mesi: async () => distinti((await db.volumeDriverGiorno.findMany({ distinct: ["data"], select: { data: true }, orderBy: { data: "desc" }, take: 400 })).map((r) => r.data.slice(0, 7))),
+    righe: async (f) => {
+      const { vistaDriver } = await import("@/lib/costoPacco/dati");
+      const v = await vistaDriver("mese", `${f.mese}-01`, `${f.mese}-31`);
+      const r3 = (x: number | null) => (x == null ? null : Math.round(x * 1000) / 1000);
+      const cerca = f.cerca?.toLowerCase();
+      return (v?.righe ?? []).filter((r) => r.spediti > 0 && (!f.station || r.stazioni.includes(f.station)) && (!cerca || r.nome.toLowerCase().includes(cerca)))
+        .sort((a, b) => (b.conCosto ? b.cppPieno ?? 0 : -1) - (a.conCosto ? a.cppPieno ?? 0 : -1))
+        .map((r) => ({ mese: r.periodo, driver: r.nome, station: r.stazioni.join(", "), persona: r.persona ?? "non collegato", fonte_costo: r.fonteCosto ?? "—", spediti: r.spediti, consegnati: r.consegnati, dnr: r.dnr, dnr_per_mille: r.dnrPerMille == null ? null : Math.round(r.dnrPerMille * 100) / 100, costo_persona_eur: r.conCosto ? Math.round(r.costoDiretto * 100) / 100 : null, furgoni_e_spese_eur: Math.round(r.quotaStruttura * 100) / 100, costo_diretto_per_pacco: r.conCosto ? r3(r.cppDiretto) : null, costo_pieno_per_pacco: r.conCosto ? r3(r.cppPieno) : null }));
+    },
+    somma: ["spediti", "costo_persona_eur", "furgoni_e_spese_eur"], per: "station",
+  },
+  {
+    id: "dnr_in_salita", titolo: "Driver con DNR in salita (consegnati ma non ricevuti)", pagina: "/costo-pacco/driver",
+    descr: "I driver del controllo «DNR in salita»: ultime 4 settimane assestate (fino a 14 giorni prima dell'ultimo giorno caricato dal portale), almeno 3 DNR e 500 consegnati, DNR ogni mille almeno doppio della media della DS e più alto delle 8 settimane prima. Colonne: driver, DS, consegnati, DNR, DNR ogni mille, 8 settimane prima, media della DS. Filtri: station, cerca (nome).",
+    righe: async (f) => {
+      const { driverDnrInSalita } = await import("@/lib/costoPacco/dati");
+      const x = await driverDnrInSalita(); const cerca = f.cerca?.toLowerCase(); const r2 = (v: number | null) => (v == null ? null : Math.round(v * 100) / 100);
+      return (x?.driver ?? []).filter((d) => (!f.station || d.stazione === f.station) && (!cerca || d.nome.toLowerCase().includes(cerca))).map((d) => ({ fino_al: x!.fine, driver: d.nome, station: d.stazione, consegnati: d.consegnatiRecenti, dnr: d.dnrRecenti, dnr_per_mille: r2(d.perMilleRecente), dnr_per_mille_8_settimane_prima: r2(d.perMillePrima), media_station_per_mille: r2(d.perMilleStation) }));
+    },
+  },
+  {
+    id: "portale_amazon", titolo: "Dati del portale Amazon caricati: copertura, ultimo caricamento, driver collegati", pagina: "/costo-pacco/qualita",
+    descr: "Stato dei dati del portale Amazon (Costo per pacco): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Si estrae ogni settimana con il preferito «Estrattore FleetDSP» (Segnalibri) e si carica in Costo per pacco → Importa. Nessun filtro.",
+    righe: async () => {
+      const [st, imp, tot, coll] = await Promise.all([
+        db.volumeStazioneGiorno.groupBy({ by: ["stazione"], _min: { data: true }, _max: { data: true }, _count: { _all: true }, _sum: { spediti: true } }),
+        db.portaleImport.findFirst({ where: { completato: true }, orderBy: { creatoIl: "desc" }, select: { creatoIl: true, periodoDa: true, periodoA: true } }),
+        db.transporterAmazon.count(), db.transporterAmazon.count({ where: { persona: { not: null } } }),
+      ]);
+      return [
+        ...st.map((s) => ({ station: s.stazione, dal: s._min.data, al: s._max.data, giorni_con_dati: s._count._all, pacchi_spediti: s._sum.spediti ?? 0 })),
+        { station: "Caricamento", dal: imp?.periodoDa ?? null, al: imp?.periodoA ?? null, giorni_con_dati: null, pacchi_spediti: null, ultimo_caricamento: imp ? d(imp.creatoIl) : null, driver_amazon: tot, driver_collegati: coll },
+      ];
+    },
+  },
+  {
+    id: "km_pagati_rotta", titolo: "Km pagati da Amazon per rotta, per DS e mese", pagina: "/fatture-amazon/carburante",
+    descr: "Dalle fatture Amazon: km rimborsati (righe FuelAllowance), euro del rimborso, rotte fatturate (regola di Fatturato), km pagati per rotta ed euro per km, per DS e mese dell'anno in corso. DVN5 e DVN6 sono in DVN1, DLZ3 in DLZ2. Filtro: station.",
+    righe: async (f) => {
+      const { kmPagatiRotta } = await import("@/lib/costoPacco/dati");
+      const anno = new Date().toISOString().slice(0, 4);
+      return (await kmPagatiRotta(`${anno}-01-01`, `${anno}-12-31`, "mese")).filter((x) => !f.station || x.ds === f.station).map((x) => ({ mese: x.chiave, station: x.ds, km_pagati: x.km, rimborso_eur: x.euroKm, rotte_fatturate: x.rotte, km_per_rotta: x.kmPerRotta == null ? null : Math.round(x.kmPerRotta * 10) / 10, euro_per_km: x.euroPerKm == null ? null : Math.round(x.euroPerKm * 10000) / 10000 }));
+    },
+    somma: ["km_pagati", "rimborso_eur", "rotte_fatturate"], per: "station",
+  },
+  {
+    id: "pacchi_per_furgone", titolo: "Pacchi per furgone (portale Amazon + telematica)", pagina: "/telematica/mese",
+    descr: "Per ogni targa nel mese: km, giorni usati, pacchi spediti nei giorni in cui l'autista della telematica è un driver del portale Amazon con lo stesso nome, giorni abbinati e pacchi a km. Targhe senza abbinamenti hanno pacchi vuoti. Filtri: mese, station, cerca (targa).",
+    mesi: async () => distinti((await db.telematicaScarico.findMany({ select: { giorno: true }, orderBy: { giorno: "desc" }, take: 400 })).map((r) => r.giorno.slice(0, 7))),
+    righe: async (f) => {
+      const { datiMese } = await import("@/lib/telematica/mese");
+      const x = await datiMese(f.mese!);
+      return x.riepilogo.filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.targa.includes(f.cerca.toUpperCase().replace(/\s/g, "")))).sort((a, b) => (b.pacchi ?? -1) - (a.pacchi ?? -1)).map((r) => ({ mese: f.mese, targa: r.targa, station: r.station, giorni_usati: r.giorniUsati, km: Math.round(r.km), pacchi: r.pacchi ?? null, giorni_con_pacchi: r.giorniConPacchi ?? null, pacchi_a_km: r.pacchiKm ?? null }));
+    },
+    somma: ["km", "pacchi"], per: "station",
+  },
   {
     id: "cruscotto", titolo: "Cruscotto del titolare: capacità, fatturato, rotte e costi per rotta per station", pagina: "/cruscotto",
     descr: "Gli stessi numeri della pagina Cruscotto, una riga per station più il Totale: furgoni, rotta massima delle prossime settimane, persone SIC e STD, fatturato dell'ultimo mese completo e del mese in corso, rotte dell'anno, rotte del mese contro il forecast, costo per rotta di carburante (lordo = pagato a Q8; netto = meno il rimborso Amazon), furgoni e personale (SIC, STD, totale). Nessun filtro.",

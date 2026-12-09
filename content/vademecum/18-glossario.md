@@ -2,7 +2,7 @@
 title: "Glossario"
 order: 18
 category: "Base"
-updated: "2026-11-20"
+updated: "2026-12-09"
 ---
 
 Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.
@@ -20,6 +20,12 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Block** | Rotta | "Block of 8 Hours 24 Minutes": una rotta di un furgone per un giorno, pagata a tariffa fissa per tipo di rotta. |
 | **Forecast** | Previsione delle rotte | Le rotte che Amazon prevede per ogni DS e giorno: servono a stimare il fatturato del mese e i furgoni necessari. |
 | **FuelAllowance** | Rimborso carburante | La riga di fattura con cui Amazon rimborsa il carburante: si confronta con la spesa Q8 della stessa settimana. |
+| **DNR** | Consegnato ma non ricevuto | Pacco segnato consegnato che il cliente dice di non aver ricevuto. Si misura ogni mille consegnati; il sito segnala i driver con DNR in salita. |
+| **RTS** | Ritorno in station | Pacco riportato in station non consegnato (cliente assente, attività chiusa, accesso o indirizzo). Dal portale Amazon. |
+| **Costo per pacco** | Costi ÷ pacchi spediti | Quanto costa un pacco Amazon: costi del Conto economico divisi per i pacchi spediti del portale. Pagina Soldi → Amazon → Costo per pacco. |
+| **Estrattore** | Preferito Estrattore FleetDSP | Il preferito del browser che scarica dal portale logistics.amazon.it pacchi, DNR e rotte; il file va in Costo per pacco → Importa, ogni settimana. |
+| **Transporter ID** | Codice del driver Amazon | Il codice con cui Amazon riconosce ogni driver (ID addetto alla consegna); il sito lo collega alla persona SIC o STD. |
+| **Settimana Amazon** | Settimana domenica–sabato | Come le fatture e il portale: ha lo stesso numero della settimana ISO (lunedì–domenica) ma comincia un giorno prima. |
 | **OTR Services** | Rimborso pedaggi | Da aprile 2025 la riga dei pedaggi in fattura Amazon si chiama così. |
 
 ### Persone e costi
