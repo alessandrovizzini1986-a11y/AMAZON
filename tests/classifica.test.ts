@@ -12,8 +12,8 @@ describe("classe delle righe di fattura: Modifiche delle rotte", () => {
   it("varianti di scrittura di Amazon", () => {
     expect(classificaRiga("Modifiche - MFN Pickup - Large Full Van - Block of 3 Hours 54 Minuti - MFN Pickup - Large Full Van - Block of 3 Hours 54 Minutes", 4)).toEqual({ classe: "ND_SWA", quantita: 0 });
     expect(classificaRiga("Sameday Parcel Block of 3 Hours", 5).classe).toBe("SD_C");
-    expect(classificaRiga("Sameday Parcel - Block of Hours 3", 5).classe).toBe("SD_C");
-    expect(classificaRiga("Sameday Parcel - Block of Hours 4", 5).classe).toBe("SD_B");
+    expect(classificaRiga("Sameday Parcel - Block of Hours 3", 5).classe).toBe("SD_B"); // MACROAREA del titolare: SAME B
+    expect(classificaRiga("Sameday Parcel - Block of Hours 4", 5).classe).toBe("SD_ALTRO"); // "ROTTA 4 / STANDARD 4H": non chiaro
     expect(classificaRiga("Sameday Parcel Block of 6 Hours", 5).classe).toBe("SD_A");
     expect(classificaRiga("Sameday Parcel - Block of 5 Hours 30 Minutes", 5).classe).toBe("SD_ALTRO");
   });

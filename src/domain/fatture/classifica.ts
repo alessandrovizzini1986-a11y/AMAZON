@@ -10,7 +10,8 @@ export type Classe = (typeof CLASSI)[number];
 
 const REGOLE: [Classe, string[]][] = [
   ["SD_A", ["Sameday Parcel - Block of 6"]],
-  ["SD_B", ["Multi-Use", "Sameday Parcel - Block of 4"]],
+  // "Block of Hours 3" (DVN1) è SAME B nella MACROAREA del foglio del titolare
+  ["SD_B", ["Multi-Use", "Sameday Parcel - Block of 4", "Sameday Parcel - Block of Hours 3"]],
   ["SD_C", ["Sameday Parcel - Block of 3"]],
   ["SD_ALTRO", ["Sameday"]],
   ["ND_ORDT", ["ORDT"]],
@@ -27,10 +28,9 @@ const REGOLE: [Classe, string[]][] = [
   ["EXTRA_INCENTIVI", ["OTR", "Incentiv", "Pedaggi", "Parcheggi", "Modifiche - Pedaggi"]],
 ];
 
-/** Varianti di scrittura di Amazon riportate alla forma solita: "Sameday Parcel Block of 3 Hours", "Block of Hours 3", "Minuti". */
+/** Varianti di scrittura di Amazon riportate alla forma solita: "Sameday Parcel Block of 3 Hours" senza trattino, "Minuti". */
 export const normalizzaVoce = (descrizione: string) => descrizione.trim()
   .replace(/^Sameday Parcel Block/i, "Sameday Parcel - Block")
-  .replace(/Block of Hours (\d+)/i, "Block of $1 Hours")
   .replace(/\bMinuti\b/g, "Minutes");
 
 export function classifica(descrizione: string): Classe {
