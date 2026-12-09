@@ -15,6 +15,8 @@ const PUBLIC_PATHS = [
   // scarico notturno della telematica: lo chiama Vercel senza sessione (vedi la route: fa solo uno scarico che manca)
   "/api/telematica/cron",
   "/api/telematica/sera",
+  // file del telefono per le notifiche: il browser lo scarica da sé, deve leggersi anche senza sessione
+  "/notifiche-sw.js",
   // classifica del mini gioco di Natale sulla pagina di accesso: solo sigle di 3 lettere e punti (vedi la route)
   "/api/arcade",
 ];
