@@ -8,6 +8,8 @@ import { vistaStazioni } from "@/lib/costoPacco/dati";
 import { sensibilita } from "@/lib/costo-pacco/calcolo";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { ThSpiegato } from "@/components/ThSpiegato";
+import { NumeroDettaglio } from "@/components/NumeroDettaglio";
+import { riepilogoMese } from "@/domain/costoPacco/voci";
 import { EsportaExcel } from "@/components/EsportaExcel";
 import { GraficoCpp } from "./Grafico";
 import { SchedeCpp, VISTE, vistaValida, eur, cpp, int, etichettaPeriodo, dataIt } from "./comune";
@@ -17,14 +19,14 @@ export const metadata = { title: "Costo per pacco — FleetDSP" };
 
 const ETICHETTA_CAT: Record<string, string> = { personale: "Personale", mezzi: "Furgoni", carburante: "Carburante", pedaggi: "Pedaggi", parcheggi: "Parcheggi", altri: "Altri" };
 
-export default async function CostoPaccoPage({ searchParams }: { searchParams: Promise<{ vista?: string; anno?: string; ds?: string }> }) {
+export default async function CostoPaccoPage({ searchParams }: { searchParams: Promise<{ vista?: string; anno?: string; ds?: string; mese?: string }> }) {
   const user = await requireUser();
   if (!can(user, "costi.view")) redirect("/");
   const sp = await searchParams;
   const tipo = vistaValida(sp.vista);
   const anno = /^\d{4}$/.test(sp.anno ?? "") ? sp.anno! : new Date().toISOString().slice(0, 4);
   const ds = DS_FATTURATO.includes(sp.ds ?? "") ? sp.ds! : "";
-  const v = await vistaStazioni(tipo, `${anno}-01-01`, `${anno}-12-31`);
+  const [v, vm] = await Promise.all([vistaStazioni(tipo, `${anno}-01-01`, `${anno}-12-31`), tipo === "mese" ? null : vistaStazioni("mese", `${anno}-01-01`, `${anno}-12-31`)]);
 
   const testa = (
     <>
@@ -37,7 +39,10 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
 
   const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);
   const totali = buone.filter((r) => r.stazione === "TOTALE");
-  const ultimo = totali.at(-1);
+  const rm = riepilogoMese((vm ?? v).righe, /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese : null);
+  const nomeM = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  const qs = (o: Record<string, string>) => `/costo-pacco?${new URLSearchParams({ vista: tipo, anno, ...(ds ? { ds } : {}), ...(rm ? { mese: rm.mese } : {}), ...o })}`;
+  const dett = (m: string) => (user.superAdmin ? `/costo-pacco/driver?mese=${m}${ds ? `&ds=${ds}` : ""}` : `${qs({ mese: m })}#tabella`);
   const righe = v.righe.filter((r) => (ds ? r.stazione === ds : true));
   const anno$ = totali.reduce((a, r) => ({ costo: a.costo + r.costo, spediti: a.spediti + r.spediti, consegnati: a.consegnati + r.consegnati }), { costo: 0, spediti: 0, consegnati: 0 });
   const sens = anno$.spediti > 0 ? sensibilita(anno$.costo, anno$.spediti) : null;
@@ -67,15 +72,34 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
         <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Mesi con pacchi ma senza il costo del personale per almeno una DS: {v.mesiSenzaPersonale.join(", ")}. Il costo per pacco di quei periodi è troppo basso: sono segnati «costi incompleti» e restano fuori dai numeri in alto.</p>
       )}
 
-      {ultimo && (
+      {rm && (
         <section className="card p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Ultimo periodo completo: {etichettaPeriodo(ultimo.periodo, tipo, ultimo.da, ultimo.a)}<Guida cosa="Costo, ricavo e margine per pacco di tutte le DS Amazon nell'ultimo periodo con pacchi e costi completi." da="Pacchi: il portale Amazon (Importa dal portale). Costi: il Conto economico. Ricavi: le fatture Amazon." come="Costo per pacco = costi del periodo ÷ pacchi spediti. I costi del mese si spalmano sui giorni in proporzione ai pacchi. Ricavo per pacco = imponibile delle righe di fattura dei giorni del periodo ÷ pacchi spediti; margine = ricavo − costo." perche="Per sapere quanto rende ogni pacco e dove costa di più." /></h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Numero label="Costo per pacco spedito" valore={cpp(ultimo.cppSpediti)} nota={`consegnato: ${cpp(ultimo.cppConsegnati)}`} />
-            <Numero label="Ricavo per pacco" valore={cpp(ultimo.ricavoPerPacco)} nota="imponibile delle fatture" />
-            <Numero label="Margine per pacco" valore={cpp(ultimo.marginePerPacco)} nota={ultimo.marginePerPacco != null && ultimo.ricavoPerPacco ? `${((ultimo.marginePerPacco / ultimo.ricavoPerPacco) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })} % del ricavo` : ""} tono={ultimo.marginePerPacco != null && ultimo.marginePerPacco < 0 ? "danger" : "ok"} />
-            <Numero label="Pacchi spediti" valore={int(ultimo.spediti)} nota={`${int(ultimo.rotte)} rotte fatturate · ${eur(ultimo.pacchiPerRotta, 1)} pacchi a rotta`} />
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="text-[19px] font-semibold">Mese e da inizio anno<Guida cosa="A sinistra il mese scelto, a destra da gennaio a quel mese: costo, ricavo e margine per pacco di tutte le DS Amazon." da="Pacchi: il portale Amazon. Costi: il Conto economico. Ricavi e rotte: le fatture Amazon." come="Costo per pacco = costi ÷ pacchi spediti; ricavo per pacco = imponibile delle fatture ÷ pacchi spediti; margine = ricavo − costo. Da inizio anno somma costi, ricavi e pacchi dei soli mesi completi (pacchi, costi e fatture), poi divide. Senza scelta vale l'ultimo mese completo: un mese con le fatture ancora da arrivare avrebbe il ricavo troppo basso." perche="Per vedere il mese e l'anno insieme e capire se il pacco sta costando di più o di meno." /></h2>
+            <span className="text-sm text-ink-muted">Scegli il mese:</span>
+            {rm.mesi.map((x) => <Link key={x.mese} href={qs({ mese: x.mese })} className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold ${x.mese === rm.mese ? "border-brand bg-brand text-white" : x.completo ? "border-[#d5dbe3] hover:border-brand" : "border-dashed border-[#d5dbe3] text-ink-muted hover:border-brand"}`} title={x.completo ? "mese completo" : "mese non completo (pacchi, costi o fatture)"}>{nomeM(x.mese).replace(/ \d{4}$/, "").slice(0, 3)}</Link>)}
           </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div>
+              <div className="mb-2 text-sm font-semibold">{nomeM(rm.mese)}{!rm.completo && <span className="ml-2 text-xs font-normal text-warn">mese non completo: ricavo e margine si vedono quando arrivano tutte le fatture</span>}</div>
+              <div className="grid grid-cols-2 gap-3">
+                <NumeroDettaglio etichetta="Costo per pacco" valore={cpp(rm.riga.cppSpediti)} href={dett(rm.mese)} anteprima={rm.perDs.map((r) => [r.stazione, cpp(r.cppSpediti)] as [string, string])} sotto={`per consegnato ${cpp(rm.riga.cppConsegnati ?? null)}`} />
+                <NumeroDettaglio etichetta="Ricavo per pacco" valore={cpp(rm.riga.ricavoPerPacco)} href={`${qs({ mese: rm.mese })}#tabella`} anteprima={rm.perDs.map((r) => [r.stazione, cpp(r.ricavoPerPacco)] as [string, string])} />
+                <NumeroDettaglio etichetta="Margine per pacco" valore={cpp(rm.riga.marginePerPacco)} href={`${qs({ mese: rm.mese })}#tabella`} tono={rm.riga.marginePerPacco == null ? undefined : rm.riga.marginePerPacco < 0 ? "danger" : "ok"} anteprima={rm.perDs.map((r) => [r.stazione, cpp(r.marginePerPacco)] as [string, string])} />
+                <NumeroDettaglio etichetta="Pacchi spediti" valore={int(rm.riga.spediti)} href={dett(rm.mese)} anteprima={rm.perDs.map((r) => [r.stazione, int(r.spediti)] as [string, string])} sotto={rm.riga.rotteComplete ? `${int(rm.riga.rotte)} rotte fatturate` : "rotte: fatture da arrivare"} />
+              </div>
+            </div>
+            <div>
+              <div className="mb-2 text-sm font-semibold">Da inizio anno: {rm.inclusi.length ? `${nomeM(rm.inclusi[0]).split(" ")[0]}–${nomeM(rm.inclusi.at(-1)!)}` : "nessun mese completo"}{rm.esclusi.length > 0 && <span className="ml-2 text-xs font-normal text-ink-muted">esclusi perché non completi: {rm.esclusi.map((m) => nomeM(m).split(" ")[0]).join(", ")}</span>}</div>
+              <div className="grid grid-cols-2 gap-3">
+                <NumeroDettaglio etichetta="Costo per pacco" valore={cpp(rm.ytd.cpp)} href={`${qs({ vista: "mese" })}#tabella`} anteprima={rm.ytdPerDs.map((r) => [r.stazione, cpp(r.cpp)] as [string, string])} sotto={`${eur(rm.ytd.costo)} € di costi`} />
+                <NumeroDettaglio etichetta="Ricavo per pacco" valore={cpp(rm.ytd.ricavoPerPacco)} href={`${qs({ vista: "mese" })}#tabella`} anteprima={rm.ytdPerDs.map((r) => [r.stazione, cpp(r.ricavoPerPacco)] as [string, string])} sotto={`${eur(rm.ytd.ricavo)} € di ricavi`} />
+                <NumeroDettaglio etichetta="Margine per pacco" valore={cpp(rm.ytd.marginePerPacco)} href={`${qs({ vista: "mese" })}#tabella`} tono={rm.ytd.marginePerPacco == null ? undefined : rm.ytd.marginePerPacco < 0 ? "danger" : "ok"} anteprima={rm.ytdPerDs.map((r) => [r.stazione, cpp(r.marginePerPacco)] as [string, string])} sotto={rm.ytd.marginePerPacco != null && rm.ytd.ricavoPerPacco ? `${((rm.ytd.marginePerPacco / rm.ytd.ricavoPerPacco) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })} % del ricavo` : undefined} />
+                <NumeroDettaglio etichetta="Pacchi spediti" valore={int(rm.ytd.spediti)} href={`${qs({ vista: "mese" })}#tabella`} anteprima={rm.ytdPerDs.map((r) => [r.stazione, int(r.spediti)] as [string, string])} sotto={`${int(rm.ytd.rotte)} rotte fatturate`} />
+              </div>
+            </div>
+          </div>
+          {rm.inArrivo && rm.inArrivo.mese !== rm.mese && <p className="mt-3 text-xs text-ink-muted">{nomeM(rm.inArrivo.mese)}: costo per pacco {cpp(rm.inArrivo.cpp)} su {int(rm.inArrivo.spediti)} pacchi; ricavo e margine quando arrivano tutte le fatture. <Link className="underline" href={qs({ mese: rm.inArrivo.mese })}>apri</Link></p>}
         </section>
       )}
 
@@ -86,7 +110,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
         </section>
       )}
 
-      <section className="card overflow-x-auto p-4 md:p-5">
+      <section id="tabella" className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">{tipo === "mese" ? "Mese per mese" : "Settimana per settimana"}, per DS<Guida cosa="Per ogni periodo e DS: pacchi, rotte, costi e costo per pacco, con ricavo e margine per pacco." da="Pacchi: il portale Amazon. Rotte: le fatture Amazon. Costi: il Conto economico (personale, furgoni, carburante, pedaggi, parcheggi, altri). Ricavi: le fatture Amazon." come="DLZ3 è contata in DLZ2, DVN5 e DVN6 in DVN1, come nelle fatture. Un periodo è completo se il portale copre tutti i suoi giorni; un mese coperto solo in parte prende i costi in proporzione ai giorni coperti. Rotte = rotte pagate in fattura (stessa regola di Fatturato)." perche="Per vedere dove e quando il pacco costa di più. Le settimane ISO e Amazon hanno lo stesso numero ma un giorno diverso: guarda le date." /></h2>
         <p className="mb-3 text-xs text-ink-muted">Euro IVA esclusa. Col mouse sul costo vedi le voci. Righe in grigio: periodo incompleto o costi incompleti, fuori dai confronti. In rosso il costo per pacco di una DS oltre il 15 % sopra il totale dello stesso periodo.</p>
         <table className="table-base text-sm">
@@ -149,12 +173,3 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
   );
 }
 
-function Numero({ label, valore, nota, tono }: { label: string; valore: string; nota?: string; tono?: "ok" | "danger" }) {
-  return (
-    <div className="rounded-control border border-line p-3">
-      <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</div>
-      <div className={`mt-1 text-2xl font-semibold ${tono === "danger" ? "text-danger" : ""}`}>{valore}</div>
-      {nota && <div className="text-xs text-ink-muted">{nota}</div>}
-    </div>
-  );
-}

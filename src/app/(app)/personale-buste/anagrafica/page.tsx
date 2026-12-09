@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { eta } from "@/domain/personale/schedaHr";
 import { CaricaHr } from "./CaricaHr";
+import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Anagrafica HR — FleetDSP" };
@@ -15,7 +16,7 @@ const s = (d: Dati, k: string) => (d[k] === undefined ? "" : String(d[k]));
 const data = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("/") : v);
 const MESI = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
-export default async function AnagraficaHrPage({ searchParams }: { searchParams: Promise<{ versione?: string; station?: string; q?: string; cf?: string }> }) {
+export default async function AnagraficaHrPage({ searchParams }: { searchParams: Promise<{ versione?: string; station?: string; q?: string; cf?: string; filtro?: string; ordine?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
   const versioni = (await db.organicoScheda.groupBy({ by: ["versione"], _count: { _all: true }, orderBy: { versione: "desc" } }).catch(() => []));
@@ -51,10 +52,27 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
     where: { versione, ...(station ? { station } : {}), ...(q ? { OR: [{ cognome: { contains: q, mode: "insensitive" } }, { nome: { contains: q, mode: "insensitive" } }, { matricola: { contains: q } }, { cf: { contains: q.toUpperCase() } }] } : {}) },
     orderBy: [{ station: "asc" }, { cognome: "asc" }, { nome: "asc" }],
   }).catch(() => []) : [];
-  const dati = righe.map((r) => ({ r, d: r.dati as Dati }));
-  const conta = (f: (d: Dati) => boolean) => dati.filter((x) => f(x.d)).length;
-  const eta_ = dati.map((x) => eta(s(x.d, "Nascita: Data"), oggi)).filter((x): x is number => x !== null);
+  const tutti = righe.map((r) => ({ r, d: r.dati as Dati }));
+  // filtri delle tessere: ogni numero apre l'elenco delle persone che conta
+  const FILTRI: Record<string, { nome: string; f: (d: Dati) => boolean }> = {
+    pieno: { nome: "Tempo pieno", f: (d) => s(d, "Tipo Part Time") === "FULL TIME" },
+    pt: { nome: "Part-time", f: (d) => s(d, "Tipo Part Time") !== "FULL TIME" && s(d, "Tipo Part Time") !== "" },
+    termine: { nome: "A termine", f: (d) => /DETERMINATO/.test(s(d, "Tipo Contratto")) && !/INDETERMINATO/.test(s(d, "Tipo Contratto")) },
+  };
+  const filtro = FILTRI[sp.filtro ?? ""] ? sp.filtro! : "";
+  const perEta = sp.ordine === "eta";
+  const scade = (d: Dati) => s(d, "Data Scadenza T/D");
+  const giorniA = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? Math.round((Date.parse(`${v}T00:00:00Z`) - Date.parse(`${oggi}T00:00:00Z`)) / 864e5) : null);
+  let dati = filtro ? tutti.filter((x) => FILTRI[filtro].f(x.d)) : tutti;
+  if (filtro === "termine") dati = [...dati].sort((a, b) => (scade(a.d) || "9999").localeCompare(scade(b.d) || "9999"));
+  if (perEta) dati = [...dati].sort((a, b) => (eta(s(b.d, "Nascita: Data"), oggi) ?? -1) - (eta(s(a.d, "Nascita: Data"), oggi) ?? -1));
+  const conta = (f: (d: Dati) => boolean) => tutti.filter((x) => f(x.d)).length;
+  const eta_ = tutti.map((x) => eta(s(x.d, "Nascita: Data"), oggi)).filter((x): x is number => x !== null);
   const etaMedia = eta_.length ? Math.round((eta_.reduce((a, b) => a + b, 0) / eta_.length) * 10) / 10 : null;
+  const link = (o: Record<string, string>) => `${base}&station=${station || "tutte"}${q ? `&q=${encodeURIComponent(q)}` : ""}${Object.entries(o).map(([k, v]) => (v ? `&${k}=${v}` : "")).join("")}`;
+  const anteprima = (f: (d: Dati) => boolean, dato: (d: Dati) => string) => { const l = tutti.filter((x) => f(x.d)); return { righe: l.slice(0, 12).map((x) => [`${x.r.cognome} ${x.r.nome}${station ? "" : ` (${x.r.station})`}`, dato(x.d)] as [string, string]), n: l.length }; };
+  const termine = (() => { const l = tutti.filter((x) => FILTRI.termine.f(x.d)).sort((a, b) => (scade(a.d) || "9999").localeCompare(scade(b.d) || "9999")); return { righe: l.slice(0, 12).map((x) => [`${x.r.cognome} ${x.r.nome}${station ? "" : ` (${x.r.station})`}`, scade(x.d) ? `scade ${data(scade(x.d))}` : "scadenza non indicata"] as [string, string]), n: l.length }; })();
+  const fonte = "il file HR \"LeogruppoCompleto\" che carichi qui ogni mese";
 
   return (
     <div className="flex flex-col gap-5">
@@ -77,24 +95,26 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
             {DS_FATTURATO.map((ds) => <Link key={ds} href={`${base}&station=${ds}`} className={pill(station === ds)}>{ds}</Link>)}
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            {([["Persone", dati.length, "Conta le righe del file per la station scelta."], ["Tempo pieno", conta((d) => s(d, "Tipo Part Time") === "FULL TIME"), "Persone con \"Tipo Part Time\" = FULL TIME."], ["Part-time", conta((d) => s(d, "Tipo Part Time") !== "FULL TIME" && s(d, "Tipo Part Time") !== ""), "Persone con \"Tipo Part Time\" compilato e diverso da FULL TIME."], ["A termine", conta((d) => /DETERMINATO/.test(s(d, "Tipo Contratto")) && !/INDETERMINATO/.test(s(d, "Tipo Contratto"))), "Persone con \"Tipo Contratto\" a tempo determinato."], ["Età media", etaMedia ?? "—", "Media delle età calcolate dalla data di nascita, a una cifra decimale."]] as [string, number | string, string][]).map(([l, v, come]) => (
-              <div key={l} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l}<Guida cosa={`${l} nel file HR della versione scelta.`} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={come} perche={"Per avere il quadro dell'organico prima dell'elenco."} /></div><div className="mt-1 text-xl font-bold tabular-nums md:text-2xl">{typeof v === "number" ? v.toLocaleString("it-IT") : v}</div></div>
-            ))}
+            <NumeroDettaglio etichetta="Persone" valore={tutti.length} href={link({})} attivo={!filtro && !perEta} guida={{ cosa: "Persone nel file HR della versione e station scelte.", da: fonte, come: "Una riga del file per persona. Tocca il numero per l'elenco completo.", perche: "Per avere il quadro dell'organico prima dell'elenco." }} />
+            {(() => { const a = anteprima(FILTRI.pieno.f, (d) => s(d, "Mansione: descrizione")); return <NumeroDettaglio etichetta="Tempo pieno" valore={a.n} href={link({ filtro: "pieno" })} attivo={filtro === "pieno"} anteprima={a.righe} totaleRighe={a.n} guida={{ cosa: "Persone a tempo pieno.", da: fonte, come: "«Tipo Part Time» = FULL TIME. Tocca il numero per l'elenco.", perche: "Per sapere quante persone lavorano a orario pieno." }} />; })()}
+            {(() => { const a = anteprima(FILTRI.pt.f, (d) => `${s(d, "% Part Time")} %`); return <NumeroDettaglio etichetta="Part-time" valore={a.n} href={link({ filtro: "pt" })} attivo={filtro === "pt"} anteprima={a.righe} totaleRighe={a.n} guida={{ cosa: "Persone part-time, con la percentuale.", da: fonte, come: "«Tipo Part Time» compilato e diverso da FULL TIME. Tocca il numero per l'elenco.", perche: "Per sapere quante persone lavorano a orario ridotto." }} />; })()}
+            <NumeroDettaglio etichetta="A termine" valore={termine.n} href={link({ filtro: "termine" })} attivo={filtro === "termine"} anteprima={termine.righe} totaleRighe={termine.n} tono={termine.righe.some(([, d]) => { const g = giorniA(d.replace("scade ", "").split("/").reverse().join("-")); return g !== null && g <= 60; }) ? "warn" : undefined} guida={{ cosa: "Persone con contratto a tempo determinato e la data in cui scade.", da: fonte, come: "«Tipo Contratto» a tempo determinato; scadenza = «Data Scadenza T/D». In giallo se una scade entro 60 giorni. Tocca il numero per l'elenco ordinato per scadenza.", perche: "Per decidere in tempo proroghe o sostituzioni." }} />
+            <NumeroDettaglio etichetta="Età media" valore={etaMedia ?? "—"} href={link({ ordine: "eta" })} attivo={perEta} guida={{ cosa: "Età media delle persone.", da: fonte, come: "Media delle età calcolate dalla data di nascita, a una cifra decimale. Tocca il numero per l'elenco dal più anziano.", perche: "Per conoscere la composizione dell'organico." }} />
           </div>
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">{station || "Tutte le station"} — {dati.length} persone<Guida cosa={`Le persone del file HR di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)} (la versione scelta in alto), per station.`} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: una riga per persona del file."} perche={"Per trovare una persona e aprire la sua scheda completa. La vedi solo tu."} /></h2>
+            <h2 className="text-[19px] font-semibold">{station || "Tutte le station"}{filtro ? ` · ${FILTRI[filtro].nome}` : ""}{perEta ? " · dal più anziano" : ""} — {dati.length} persone{(filtro || perEta) && <Link href={link({})} className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa={`Le persone del file HR di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)} (la versione scelta in alto), per station.`} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: una riga per persona del file."} perche={"Per trovare una persona e aprire la sua scheda completa. La vedi solo tu."} /></h2>
             <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
-              <thead><tr><th>Nome</th><th>Station</th><th>Mansione</th><th>Livello</th><th>Contratto</th><th className="text-right">Part-time %</th><th>Assunto il</th><th className="text-right">Età</th><th>Email</th><th>Cellulare</th></tr></thead>
+              <thead><tr><th>Nome</th><th>Station</th><th>Mansione</th><th>Livello</th><th>Contratto</th><th>Scade il</th><th className="text-right">Part-time %</th><th>Assunto il</th><th className="text-right">Età</th><th>Email</th><th>Cellulare</th></tr></thead>
               <tbody>
                 {dati.map(({ r, d }) => (
                   <tr key={r.cf}>
                     <td><Link className="font-semibold text-brand underline" href={`${base}&station=${station || "tutte"}&cf=${r.cf}`}>{r.cognome} {r.nome}</Link>{s(d, "Data Cessazione") && <span className="ml-1 text-xs text-ink-muted">cessato {data(s(d, "Data Cessazione"))}</span>}</td>
-                    <td>{r.station}</td><td>{s(d, "Mansione: descrizione")}</td><td>{s(d, "Livello")}</td><td>{s(d, "Tipo Contratto").toLowerCase()}</td>
+                    <td>{r.station}</td><td>{s(d, "Mansione: descrizione")}</td><td>{s(d, "Livello")}</td><td>{s(d, "Tipo Contratto").toLowerCase()}</td><td className="whitespace-nowrap">{scade(d) ? <>{data(scade(d))}{(() => { const g = giorniA(scade(d)); return g === null ? null : <span className={`ml-1 text-xs ${g <= 60 ? "font-semibold text-warn" : "text-ink-muted"}`}>{g < 0 ? "scaduto" : `tra ${g} gg`}</span>; })()}</> : ""}</td>
                     <td className="text-right font-mono">{s(d, "Tipo Part Time") === "FULL TIME" ? "" : s(d, "% Part Time")}</td><td>{data(s(d, "Data Assunzione"))}</td><td className="text-right font-mono">{eta(s(d, "Nascita: Data"), oggi) ?? ""}</td>
                     <td className="break-all">{s(d, "Email Personale")}</td><td className="font-mono">{s(d, "Nr. Cellulare")}</td>
                   </tr>
                 ))}
-                {!dati.length && <tr><td colSpan={10} className="text-ink-muted">Nessuna persona.</td></tr>}
+                {!dati.length && <tr><td colSpan={11} className="text-ink-muted">Nessuna persona.</td></tr>}
               </tbody>
             </table></div>
           </section>
