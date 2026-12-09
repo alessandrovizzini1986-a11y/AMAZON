@@ -3,7 +3,7 @@
  * CSV del kit) → righe normalizzate con classe e chiave anti-doppioni (SPEC §3.3).
  */
 import { amazonWeek } from "./parser";
-import { classifica } from "./classifica";
+import { classificaRiga } from "./classifica";
 import { normalizzaNumero } from "./numero";
 
 export type RigaStorico = {
@@ -71,9 +71,9 @@ export function righeStorico(rows: Record<string, Val>[]): EsitoStorico {
     occ.set(base, k);
     const testo = (v: Val) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim());
     out.push({
-      numero, ds, data, descrizione, quantita, prezzo: num(x["Prezzo (€)"]), tasse: testo(x["Tasse"]) ?? "", rateo: rateo(x["Rateo IVA"]),
+      numero, ds, data, descrizione, ...classificaRiga(descrizione, quantita), prezzo: num(x["Prezzo (€)"]), tasse: testo(x["Tasse"]) ?? "", rateo: rateo(x["Rateo IVA"]),
       importoIva, totale, avere, microarea: testo(x["MICROAREA"]), macroarea: testo(x["MACROAREA"]), week, mese, anno,
-      classe: classifica(descrizione), chiave: `${base}|${k}`,
+      chiave: `${base}|${k}`,
     });
   }
   return { righe: out, scartate, senzaNumero };
