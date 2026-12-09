@@ -134,7 +134,7 @@ export default async function DashboardPage({
 
       {/* KPI */}
       <div className={`mb-6 grid grid-cols-2 gap-3 md:gap-4 ${kpiCount === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-        <Kpi k="flotta.veicoli" label="Veicoli in flotta" value={fmtNum(totVeicoli)} note="esclusi sostitutivi e dismessi; il Cruscotto conta invece i furgoni per le rotte (sostitutivi sì, uso ufficio no)" href={fleetHref(stationFilter)} />
+        <Kpi k="flotta.veicoli" label="Veicoli in flotta" value={fmtNum(totVeicoli)} note="esclusi sostitutivi e dismessi; il Cruscotto conta i furgoni disponibili per le rotte (senza quelli a uso ufficio)" href={fleetHref(stationFilter)} />
         <Kpi k="flotta.canone" label="Canone mensile totale" value={fmtEurInt(totCanone)} note="impegno fisso al mese" href={fleetHref(stationFilter)} />
         {scope ? (
           <Kpi k="flotta.canoneMedio"
