@@ -7,6 +7,7 @@ import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
 import { datiCruscotto } from "@/lib/cruscotto";
 import type { RigaCruscotto } from "@/domain/cruscotto";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
+import { riassuntoCruscotto } from "@/lib/costoPacco/dati";
 import { furgoniACasaRecenti } from "@/lib/telematica/notti";
 import { SPIEGA_DISPONIBILI, furgoniDisponibili } from "@/domain/flotta/stati";
 
@@ -52,6 +53,8 @@ export default async function CruscottoPage() {
   // furgoni a casa: fuori dalla cache del Cruscotto, così l'avviso delle 20 si vede subito
   const furgoniCasa = user.superAdmin ? await furgoniACasaRecenti().catch(() => null) : null;
   const um = c.ultimoMese;
+  const cpp = await riassuntoCruscotto(String(c.anno)).catch(() => null);
+  const e3 = (x: number | null | undefined) => (x == null ? "—" : `${x.toLocaleString("it-IT", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €`);
   // ultimo mese completo contro la media dell'anno: per i costi, più alto è peggio
   const mesePrima = (mese: number | null, annoV: number | null, allaPari = true) => {
     if (!um || mese === null || annoV === null) return null;
@@ -175,6 +178,19 @@ export default async function CruscottoPage() {
         </div>
         {c.mesiSenzaPersonale.length > 0 && <p className="mt-2 text-xs text-warn">Il costo del personale non copre tutto l&apos;anno: mancano {c.mesiSenzaPersonale.map(nomeMese).join(", ")}. Si completa salvando la stima o il consuntivo di quei mesi in Costi.</p>}
       </section>
+
+      {cpp?.totale && (
+        <section aria-labelledby="cpp">
+          <h2 id="cpp" className="mb-3 text-[19px] font-semibold">Costo per pacco · {nomeMese(cpp.mese!)}<Guida cosa="Quanto costa e quanto rende un pacco Amazon nell'ultimo mese con pacchi e costi completi; sotto, la media dell'anno." da="Pacchi: il portale Amazon. Costi: il Conto economico. Ricavi: le fatture Amazon." come="Costi del mese ÷ pacchi spediti; ricavo = imponibile delle fatture dei giorni del mese ÷ pacchi spediti; margine = ricavo − costo. DLZ3 è in DLZ2, DVN5 e DVN6 in DVN1." perche="Il pacco è l'unità che Amazon paga davvero: dice se ogni consegna ci fa guadagnare." fonte={{ href: "/costo-pacco", nome: "Costo per pacco" }} /></h2>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Tessera titolo="Costo per pacco" valore={e3(cpp.totale.cppSpediti)} href="/costo-pacco" sotto={cpp.anno?.cpp != null ? `media ${c.anno}: ${e3(cpp.anno.cpp)}` : undefined}><RigheSuggerimento righe={cpp.perDs.map((r) => [r.stazione, e3(r.cppSpediti)] as [string, string])} /></Tessera>
+            <Tessera titolo="Ricavo per pacco" valore={e3(cpp.totale.ricavoPerPacco)} href="/costo-pacco" sotto={cpp.anno?.ricavo != null ? `media ${c.anno}: ${e3(cpp.anno.ricavo)}` : undefined}><RigheSuggerimento righe={cpp.perDs.map((r) => [r.stazione, e3(r.ricavoPerPacco)] as [string, string])} /></Tessera>
+            <Tessera titolo="Margine per pacco" valore={e3(cpp.totale.marginePerPacco)} tono={cpp.totale.marginePerPacco != null && cpp.totale.marginePerPacco < 0 ? "danger" : "ok"} href="/costo-pacco"><RigheSuggerimento righe={cpp.perDs.map((r) => [r.stazione, e3(r.marginePerPacco)] as [string, string])} /></Tessera>
+            <Tessera titolo="Pacchi spediti" valore={num(cpp.totale.spediti)} href="/costo-pacco" sotto={`${num(cpp.totale.rotte)} rotte del portale`}><RigheSuggerimento righe={cpp.perDs.map((r) => [r.stazione, num(r.spediti)] as [string, string])} /></Tessera>
+          </div>
+          {cpp.ultimoImport && Date.now() - Date.parse(cpp.ultimoImport) > 14 * 864e5 && <p className="mt-2 text-xs text-warn">Dati del portale fermi al {cpp.fineDati.split("-").reverse().join("/")}: <Link className="underline" href="/costo-pacco/importa">riestrai e carica</Link>.</p>}
+        </section>
+      )}
 
       <section aria-labelledby="st" className="card p-4 md:p-5">
         <h2 id="st" className="text-[19px] font-semibold">Station per station<Guida cosa="Gli stessi numeri delle tessere sopra, divisi per station: capacità, fatturato, rotte e costi per rotta." da="Flotta, forecast, organico, fatture Amazon, Q8, Costi e consuntivo contabile" come={`Liberi = furgoni disponibili meno la rotta massima. Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81). Carburante: ${notaYtd}${notaPers ? ` Personale: ${notaPers}` : ""}${notaMezzi ? ` Furgoni: ${notaMezzi}` : ""}`} perche="Per vedere quale station va peggio e su cosa." /></h2>

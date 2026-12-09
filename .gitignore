@@ -43,3 +43,6 @@ docs/flotta-kit/esempi/
 
 # cache di Python (scripts/pulisci_cedolini.py)
 __pycache__/
+
+# export del portale Amazon (contiene nomi dei driver)
+amazon_portale_*.json

@@ -14,7 +14,7 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  */
 export async function caricamenti(): Promise<Caricamento[]> {
   const oggi = oggiRoma();
-  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze] = await Promise.all([
+  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze, portale] = await Promise.all([
     prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "SIC" }, _max: { meseBusta: true } })), prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "STD" }, _max: { meseBusta: true } })),
     prova(() => db.organicoScheda.aggregate({ _max: { versione: true } })), prova(() => db.organicoPersona.aggregate({ _max: { versione: true } })), prova(() => db.stdContratto.aggregate({ _max: { versione: true } })),
     prova(() => db.payrollRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.payrollGlsRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.aditRiga.aggregate({ _max: { meseFattura: true } })),
@@ -26,6 +26,7 @@ export async function caricamenti(): Promise<Caricamento[]> {
     prova(() => db.adeccoOreGiorno.aggregate({ _max: { mese: true } })),
     prova(() => db.noleggioFatturaRiga.aggregate({ _max: { mese: true } })),
     prova(() => db.presenzeFile.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { giorno: "desc" }], select: { anno: true, mese: true, giorno: true } })),
+    prova(() => db.volumeStazioneGiorno.aggregate({ _max: { data: true } })),
   ]);
   const r: Caricamento[] = [];
   const metti = (x: Omit<Caricamento, "stato"> & { tolleranza: number }) => { const { tolleranza, ...c } = x; r.push({ ...c, stato: statoCaricamento(c.finoA, oggi, tolleranza) }); };
@@ -64,6 +65,8 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "L'ultimo giorno coperto da una fattura Amazon.", da: "i PDF delle fatture", come: "Fine periodo più recente.", perche: "Da qui vengono fatturato, rotte pagate e rimborso carburante." } });
   metti({ id: "forecast", gruppo: S, file: "Forecast Amazon (data dell'ultimo caricamento)", ogni: "settimana", finoA: g(fcFile?._max.caricatoIl), tolleranza: 10, chi: "tu", href: "/fatture-amazon/forecast", dove: `Soldi → Amazon → Forecast${fc?._max.data ? ` (previsioni fino al ${g(fc._max.data)!.split("-").reverse().join("/")})` : ""}`,
     guida: { cosa: "Il giorno dell'ultimo file di forecast caricato.", da: "il file di forecast di Amazon", come: "Data dell'ultimo caricamento.", perche: "Dice le rotte previste e la rotta massima delle prossime settimane." } });
+  metti({ id: "portale-amazon", gruppo: S, file: "Portale Amazon: pacchi, DNR e rotte (estrattore)", ogni: "settimana", finoA: portale?._max.data ?? null, tolleranza: 14, chi: "tu", href: "/costo-pacco/importa", dove: "Soldi → Amazon → Costo per pacco → Importa dal portale",
+    guida: { cosa: "L'ultimo giorno con i pacchi del portale Amazon.", da: "il file dell'estrattore del portale Amazon", come: "Giorno più recente tra i pacchi per station.", perche: "Dà i pacchi del costo per pacco e i DNR dei driver; il portale tiene le rotte solo 92 giorni, quindi va estratto spesso." } });
   metti({ id: "q8", gruppo: M, file: "Carburante Q8 (export)", ogni: "mese", finoA: q8?._max.giorno ?? null, tolleranza: 40, chi: "tu", href: "/carburante-telepass/q8", dove: "Soldi → Carburante, Telepass e Area C → Carburante Q8",
     guida: { cosa: "L'ultimo giorno con un rifornimento Q8 caricato.", da: "l'export del portale Q8", come: "Giorno più recente tra le transazioni.", perche: "È la spesa di carburante che si confronta con il rimborso di Amazon." } });
   metti({ id: "telepass", gruppo: M, file: "Telepass (file del mese)", ogni: "mese", finoA: tp ? mm(tp.anno, tp.mese) : null, tolleranza: 60, chi: "tu", href: "/carburante-telepass/telepass", dove: "Soldi → Carburante, Telepass e Area C → Telepass",

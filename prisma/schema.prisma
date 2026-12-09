@@ -2178,3 +2178,125 @@ model PushChiave {
   pubblica String
   privata  String
 }
+
+// ── Costo per pacco: volumi del portale Amazon (logistics.amazon.it) ─────────────────────────────────────────────
+// Arrivano dal file dell'estrattore (kit "Costo per pacco"), letto nel browser: sul server vanno solo le righe.
+// Upsert per chiave, mai cancellare per assenza (il portale ha finestre mobili: driver ~53 settimane, rotte ~92 giorni).
+// Le station sono quelle del portale (DLZ3, DVN5, DVN6 comprese): l'accorpamento (dsAmazon) si fa nei conti.
+
+/// Un caricamento del file del portale: periodo, righe e controlli al momento dell'import.
+model PortaleImport {
+  id                 String   @id @default(cuid())
+  creatoIl           DateTime @default(now())
+  caricatoDaId       String
+  nomeFile           String
+  hashFile           String // sha256 del file: riconosce un file già importato
+  dspCodice          String
+  periodoDa          String // AAAA-MM-GG
+  periodoA           String
+  versioneEstrattore String
+  righeStazione      Int
+  righeDriver        Int
+  righeRotte         Int
+  nuove              Int      @default(0)
+  aggiornate         Int      @default(0)
+  invariate          Int      @default(0)
+  completato         Boolean  @default(false)
+  avvisi             Json // esito di validaExport + controlliQualita
+
+  @@index([creatoIl])
+}
+
+/// Pacchi, DNR, RTS e rotte per station e giorno (Performance > dsp_daily_supplemental_quality).
+model VolumeStazioneGiorno {
+  data              String // AAAA-MM-GG
+  stazione          String // codice del portale (DLO5, DLZ3…)
+  spediti           Int
+  consegnati        Int
+  dnr               Int
+  rotteCompletate   Int
+  rotteNextDay      Int
+  rts               Int
+  tentativi         Int
+  rtsClienteAssente Int
+  rtsAttivitaChiusa Int
+  rtsAccesso        Int
+  rtsIndirizzo      Int
+  nonSulFurgone     Int
+  rifiutati         Int
+  importId          String
+  aggiornatoIl      DateTime @default(now())
+
+  @@id([data, stazione])
+  @@index([stazione, data])
+}
+
+/// Pacchi per driver Amazon (transporter_id), station e giorno. Senza nomi: il nome sta in TransporterAmazon (solo super admin).
+model VolumeDriverGiorno {
+  data              String
+  stazione          String
+  transporterId     String
+  spediti           Int
+  consegnati        Int
+  dnr               Int
+  rts               Int
+  rtsClienteAssente Int
+  rtsAttivitaChiusa Int
+  rifiutati         Int
+  podOpportunita    Int
+  podOk             Int
+  importId          String
+  aggiornatoIl      DateTime @default(now())
+
+  @@id([data, stazione, transporterId])
+  @@index([transporterId, data])
+}
+
+/// Rotte del portale (Operazioni > Consegna): il portale le tiene ~92 giorni, qui si accumulano.
+model RottaGiorno {
+  data                String
+  stazione            String
+  routeCode           String
+  tipoServizio        String
+  transporterId       String?
+  nDriver             Int
+  stopTotali          Int
+  stopCompletati      Int
+  stopTentati         Int
+  stopAnnullati       Int
+  consegneTotali      Int
+  consegneCompletate  Int
+  consegneRiuscite    Int
+  pickupTotali        Int
+  pickupCompletati    Int
+  pacchiConsegnati    Int
+  pacchiResi          Int
+  pacchiRimanenti     Int
+  durataRotta         Int // secondi
+  durataBloccoMin     Int
+  partenzaPianificata String?
+  inizioItinerario    String?
+  statoItinerario     String
+  importId            String
+  aggiornatoIl        DateTime @default(now())
+
+  @@id([data, stazione, routeCode])
+  @@index([transporterId, data])
+}
+
+/// Driver Amazon (transporter_id) con il nome del portale e il collegamento alla persona del sito
+/// ("SIC:<codice busta>" o "STD:<matricola>", le stesse chiavi di CasaLavoratore). Dati personali: solo super admin.
+model TransporterAmazon {
+  transporterId String   @id
+  nomeAmazon    String
+  stazioni      String   @default("") // codici del portale, separati da virgola
+  primoGiorno   String   @default("")
+  ultimoGiorno  String   @default("")
+  persona       String? // SIC:<codice> | STD:<matricola>
+  nomePersona   String? // nome della persona collegata (come in busta)
+  metodo        String? // auto | manuale
+  collegatoDaId String?
+  aggiornatoIl  DateTime @default(now())
+
+  @@index([persona])
+}

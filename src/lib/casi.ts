@@ -1,4 +1,5 @@
 import "server-only";
+import { driverDnrInSalita } from "@/lib/costoPacco/dati";
 import { db } from "@/lib/db";
 import { ASSENZE_NON_RETRIBUITE } from "@/domain/personale/controlliBuste";
 import { avvisiDaMandare, casiNuovi, chiaveCaso, CONTROLLI_CASO, type Caso, type StatoCaso } from "@/domain/casi";
@@ -12,10 +13,11 @@ const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { r
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
 export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promise<Caso[]> {
   const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
-  const [carenza, forfait, assenze, anomalie, compliance] = await Promise.all([
+  const [carenza, forfait, assenze, anomalie, compliance, dnr] = await Promise.all([
     prova(() => datiCarenza(anno), []),
     prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
     prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
+    prova(() => driverDnrInSalita(), null),
   ]);
   return [
     ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "forfait" })),
@@ -25,6 +27,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promis
     ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
     ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: chiaveCaso.carenza(x, anno), titolo: `${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`, href: b + "carenza" })),
     ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${String(r.mese).padStart(2, "0")}/${r.anno} · ${r.folder}`, href: "/compliance" })),
+    ...(dnr?.driver ?? []).map((x): Caso => ({ controllo: "DNR", chiave: chiaveCaso.dnr(x, dnr!.fine), titolo: `${x.nome} (${x.stazione}): ${x.dnrRecenti} DNR, ${x.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ogni mille`, href: "/costo-pacco/driver" })),
   ];
 }
 

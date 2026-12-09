@@ -15,6 +15,7 @@ import { statiCasi } from "@/lib/casi";
 import { incrociOrganico } from "@/lib/personale/organico";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { inScadenzaNelMese } from "@/domain/personale/std";
+import { copertura, driverDnrInSalita, ultimoImport } from "@/lib/costoPacco/dati";
 
 const ARCHIVIO = "l'Archivio buste: i cedolini letti dai PDF dei LUL";
 const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
@@ -28,7 +29,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -40,6 +41,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     nonAnno(() => rolExfInScadenza()),
     // gli stessi incroci dell'organico e lo stesso file STD degli avvisi di Da fare (home): una funzione sola per i due posti
     nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()), nonAnno(() => scadenzeMezzi()),
+    nonAnno(async () => ({ cop: await copertura(), ultimo: await ultimoImport() })), nonAnno(() => driverDnrInSalita()),
   ]);
   // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
   const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
@@ -108,6 +110,15 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "std-scadenza", gruppo: "Persone", titolo: "Contratti STD che scadono questo mese", casi: scadStd,
     dettaglio: queryStd ? `file dell'agenzia al ${queryStd.versione.split("-").reverse().join("/")}` : "manca il file \"Query STD-SL\"", href: "/personale-buste?scheda=organico#std",
     guida: { cosa: "Somministrati con la fine del contratto in questo mese e senza motivo di cessazione.", da: "l'ultimo file \"Query STD-SL\" dell'agenzia", come: "Data di fine reale nel mese di oggi e nessun motivo di cessazione.", perche: "Da prorogare o lasciar scadere, prima che finiscano." } });
+  // portale Amazon (Costo per pacco): dati vecchi e DNR in salita
+  const giorniPortale = portale?.ultimo ? Math.floor((Date.now() - portale.ultimo.creatoIl.getTime()) / 864e5) : null;
+  metti({ id: "portale-amazon", gruppo: "Amazon", titolo: "Dati del portale Amazon da riestrarre", casi: portale ? (giorniPortale === null || giorniPortale > 14 ? 1 : 0) : null,
+    dettaglio: portale?.cop ? `pacchi fino al ${portale.cop.a.split("-").reverse().join("/")}${giorniPortale !== null ? `, ultimo caricamento ${giorniPortale} giorni fa` : ""}` : "nessun dato del portale caricato", href: "/costo-pacco/importa",
+    guida: { cosa: "Se i dati del portale Amazon (pacchi, DNR, rotte) sono stati caricati da più di 14 giorni.", da: "il file dell'estrattore del portale Amazon (Costo per pacco → Importa)", come: "Giorni dall'ultimo caricamento completato.", perche: "Il portale tiene le rotte solo 92 giorni e i DNR si assestano in due settimane: va estratto ogni settimana." } });
+  const dnrT = dnr?.driver ?? null, dnrA = dnrT?.filter((d) => aperto("DNR")(chiaveCaso.dnr(d, dnr!.fine))) ?? null;
+  metti({ id: "dnr", gruppo: "Amazon", titolo: "Driver con DNR in salita", casi: dnrA ? dnrA.length : null,
+    dettaglio: dnrA?.length ? dnrA.slice(0, 3).map((d) => `${d.nome} (${d.stazione}) ${d.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ‰`).join(" · ") + gestiti(dnrT!.length, dnrA.length) : `nessun driver${gestiti(dnrT?.length ?? 0, 0)}`, href: "/costo-pacco/driver",
+    guida: { cosa: "Driver con i pacchi «consegnati ma non ricevuti» in aumento.", da: "il portale Amazon, pacchi per driver e giorno", come: "Ultime 4 settimane assestate: almeno 3 DNR e 500 consegnati, DNR ogni mille almeno doppio della media della DS e più alto delle 8 settimane prima.", perche: "I DNR costano e possono nascondere consegne fatte male: meglio parlarne subito con il driver." } });
   return ordinaSemafori(s);
 }
 
