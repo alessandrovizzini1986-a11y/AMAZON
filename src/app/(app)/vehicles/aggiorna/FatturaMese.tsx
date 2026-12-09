@@ -1,0 +1,59 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Dropzone } from "@/components/Dropzone";
+import { Guida } from "@/components/Guida";
+import { SelettoreMese } from "@/components/SelettoreMese";
+import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
+import { leggiFatturaEuropcar, meseDaNome, type RigaFatturaNoleggio } from "@/domain/flotta/fattureNoleggio";
+import { salvaFatturaNoleggio } from "./actions";
+
+const eur = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 0 });
+
+/** Fattura del mese di Europcar come costo vero dei furgoni (Cruscotto, Conto economico, Situazione per stazione). */
+export function FatturaMese() {
+  const router = useRouter();
+  const [lavoro, setLavoro] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [fatto, setFatto] = useState<string | null>(null);
+  const [letto, setLetto] = useState<{ nome: string; mese: string; righe: RigaFatturaNoleggio[] } | null>(null);
+  const leggi = async (files: File[]) => {
+    const f = files[0]; if (!f) return;
+    setLavoro(true); setErrore(null); setFatto(null); setLetto(null);
+    try {
+      const buf = await f.arrayBuffer();
+      let righe: RigaFatturaNoleggio[] = [];
+      for (const nome of await fogliDelFile(buf)) { try { righe = leggiFatturaEuropcar(await matriceFoglio(buf, nome)); if (righe.length) break; } catch { /* foglio senza fattura */ } }
+      if (!righe.length) throw new Error('non trovo le colonne "Fattura", "TARGA", "Imponibile" e "CDC": serve la fattura Europcar del mese');
+      setLetto({ nome: f.name, mese: meseDaNome(f.name) ?? "", righe });
+    } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
+  };
+  const salva = async () => {
+    if (!letto) return;
+    if (!/^\d{4}-\d{2}$/.test(letto.mese)) { setErrore("indica il mese della fattura"); return; }
+    setLavoro(true); setErrore(null);
+    try {
+      const r = await salvaFatturaNoleggio({ mese: letto.mese, righe: letto.righe, file: letto.nome });
+      setFatto(`Fattura Europcar salvata: Amazon ${eur(r.amazon.canone)} € (${r.amazon.mezzi} targhe), GLS ${eur(r.gls.canone)} € (${r.gls.mezzi} targhe), altri clienti ${eur(r.altri)} € non contati.${r.nonNostre.length ? ` Targhe non trovate sul sito (contano nel totale ma non in una station): ${r.nonNostre.join(", ")}.` : ""}`);
+      setLetto(null); router.refresh();
+    } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
+  };
+  const tot = (a: string) => letto ? letto.righe.filter((r) => r.appalto === a).reduce((t, r) => t + r.importo, 0) : 0;
+  return (
+    <section className="card flex flex-col gap-3 p-4 md:p-5">
+      <h2 className="text-[19px] font-semibold">Fattura del mese di Europcar (costo vero dei furgoni)<Guida cosa={"Il punto dove trascini la fattura mensile di Europcar: diventa il costo vero dei suoi furgoni in quel mese."} da={"il file \"EUROPCAR <MESE> <ANNO>.xlsx\" che manda Europcar"} come={"Si legge l'imponibile di ogni riga e il CDC del cliente: 5569 = Amazon, 5565 = GLS, gli altri CDC sono altri clienti dell'agenzia e non contano. Ogni riga va alla station del furgone sul sito (o alla DS scritta in fattura). Nel mese della fattura, Cruscotto e Conto economico usano questi importi al posto dei canoni dei mezzi Europcar; la Situazione per stazione mostra il totale fatturato."} perche={"I canoni sul sito sono stime (e alcuni mezzi non ce l'hanno): la fattura dice quanto si paga davvero."} /></h2>
+      <Dropzone riservato titolo="Trascina qui la fattura Europcar del mese" accept=".xlsx" lavoro={lavoro} onFiles={leggi} testo={<><code>EUROPCAR NOVEMBRE 2026.xlsx</code>: letta nel browser, al sito vanno solo targa, imponibile, CDC e numero di fattura (niente nomi dei conducenti).</>} />
+      {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
+      {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
+      {letto && (
+        <div className="rounded-control border border-line p-4 text-sm">
+          <p className="mb-2"><b>{letto.nome}</b>: {letto.righe.length} righe · Amazon {eur(tot("AMAZON"))} € · GLS {eur(tot("GLS"))} € · altri clienti {eur(tot("ALTRO"))} € (non contati)</p>
+          <div className="flex flex-wrap items-end gap-2"><SelettoreMese etichetta="Mese della fattura" value={letto.mese} onChange={(m) => setLetto({ ...letto, mese: m })} ricorda={false} />
+            <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>Salva come costo del mese</button>
+            <button type="button" className="btn-secondary" onClick={() => setLetto(null)}>Annulla</button></div>
+        </div>
+      )}
+    </section>
+  );
+}

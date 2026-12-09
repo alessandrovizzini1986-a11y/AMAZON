@@ -35,7 +35,7 @@ export function giorniNelMese(mese: string, da: string, a: string | null): numbe
   return d2 < d1 ? 0 : Math.round((d2 - d1) / 86400000) + 1;
 }
 
-export type PeriodoMezzo = { station: string; da: string; a: string | null; canone: number; sostitutivo: boolean };
+export type PeriodoMezzo = { station: string; da: string; a: string | null; canone: number; sostitutivo: boolean; /** società di noleggio: serve a sostituire i canoni con la fattura del mese */ compagnia?: string | null };
 /** Canoni del mese per station, pro-rata ai giorni passati in quella station. */
 export function canoniMese(mese: string, periodi: PeriodoMezzo[]): Record<string, number> {
   const [y, m] = mese.split("-").map(Number);

@@ -1,4 +1,6 @@
 import "server-only";
+import { canoniConFatture } from "@/domain/flotta/fattureNoleggio";
+import { fattureNoleggio } from "@/lib/flotta/fattureNoleggio";
 import { rifornimentiConConsuntivo } from "@/domain/fatture/spesaCarburante";
 import { unstable_cache } from "next/cache";
 import { novita } from "@/lib/novita";
@@ -69,7 +71,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
     db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }).catch(() => null),
     ultimaQueryStd().catch(() => null),
     // canoni di noleggio: come nel Conto economico, pro-rata ai giorni passati in ogni station
-    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }).catch(() => []),
+    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, leasingCompany: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }).catch(() => []),
     // contabilità Amazon dell'anno, per mese, DS e tipologia
     db.consuntivoRiga.groupBy({ by: ["mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []),
     // carburante dal consuntivo contabile (stessa regola di Rimborsi e Conto economico: src/domain/fatture/spesaCarburante.ts)
@@ -77,8 +79,9 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   ]);
   const consuntivo = cons.map((c) => ({ mese: `${anno}-${String(c.mese).padStart(2, "0")}`, ds: c.ds, gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
   const gg0 = (d: Date | null) => (d ? iso(d) : null);
+  const fattNol = await fattureNoleggio();
   const periodi: PeriodoMezzo[] = conCanone.flatMap((v) => {
-    const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO" };
+    const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO", compagnia: v.leasingCompany };
     const fineDismesso = v.stato === "DISMESSO" ? gg0(v.contrattoDataFine) ?? "1900-01-01" : null;
     if (v.stationHistory.length) return v.stationHistory.map((h) => ({ ...base, station: h.station.code, da: gg0(h.fromDate)!, a: gg0(h.toDate) ?? fineDismesso }));
     return [{ ...base, station: v.station.code, da: gg0(v.contrattoDataInizio) ?? "2000-01-01", a: fineDismesso ?? gg0(v.contrattoDataFine) }];
@@ -87,7 +90,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   const mezziCons: CostoMezzi[] = consuntivo.filter((c) => GRUPPI_MEZZI.includes(c.gruppo)).map((c) => ({ mese: c.mese, ds: c.ds, importo: c.importo, certo: true }));
   const mezziCanoni: CostoMezzi[] = mesiTra(`${anno}-01`, oggi.slice(0, 7)).flatMap((m) => {
     const per: Record<string, number> = {};
-    for (const [st, v] of Object.entries(canoniMese(m, periodi))) { const d = dsAmazon(st); per[d] = (per[d] ?? 0) + v; }
+    for (const [st, v] of Object.entries(canoniConFatture(m, periodi, fattNol, canoniMese))) { const d = dsAmazon(st); per[d] = (per[d] ?? 0) + v; }
     return Object.entries(per).map(([ds, importo]) => ({ mese: m, ds, importo }));
   });
   // SIC in forza: stessa regola degli incroci dell'organico (Buste paga → Organico e Da fare), src/domain/personale/organico.ts

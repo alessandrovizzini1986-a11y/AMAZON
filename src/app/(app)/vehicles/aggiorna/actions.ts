@@ -1,6 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { db } from "@/lib/db";
+import { audit } from "@/lib/audit";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
@@ -70,4 +72,38 @@ export async function stimeAttuali(tariffe: Record<string, number>) {
   const user = await requireUser();
   assertCan(user, "import.run");
   return stimeCanoni(z.record(z.string().max(40), z.number().positive().max(10000)).parse(tariffe));
+}
+
+const rigaFattura = z.object({ fornitore: z.string().max(40), fattura: z.string().max(40), targa: z.string().min(2).max(12), appalto: z.enum(["AMAZON", "GLS", "ALTRO"]), importo: z.number().finite(), ds: z.string().max(10).nullable() });
+
+/**
+ * Fattura del mese di un noleggiatore come costo vero: salva le righe con la station del furgone (o la DS scritta in
+ * fattura) e mette il totale fatturato nella Situazione per stazione (FlottaCostoMese, fonte FATTURA).
+ * Sostituisce una fattura già caricata per lo stesso mese e noleggiatore.
+ */
+export async function salvaFatturaNoleggio(input: { mese: string; righe: z.infer<typeof rigaFattura>[]; file: string }) {
+  const user = await requireUser();
+  assertCan(user, "import.run");
+  const mese = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(input.mese);
+  const righe = z.array(rigaFattura).min(1).max(5000).parse(input.righe);
+  const fornitore = righe[0].fornitore;
+  const veicoli = await db.vehicle.findMany({ where: { targa: { in: [...new Set(righe.map((r) => r.targa))] } }, select: { targa: true, stato: true, station: { select: { code: true } } } });
+  // stessa targa più volte (vecchio e nuovo record): vale quella non dismessa
+  const st = new Map<string, string>();
+  for (const v of veicoli.sort((a, b) => Number(a.stato !== "DISMESSO") - Number(b.stato !== "DISMESSO"))) st.set(v.targa.replace(/[\s-]/g, "").toUpperCase(), v.station.code);
+  const dati = righe.map((r) => ({ mese, fornitore, fattura: r.fattura, targa: r.targa, appalto: r.appalto, station: r.appalto === "ALTRO" ? null : st.get(r.targa) ?? r.ds, importo: r.importo }));
+  const somma = (a: string) => { const x = dati.filter((d) => d.appalto === a); return { canone: Math.round(x.reduce((t, d) => t + d.importo, 0) * 100) / 100, mezzi: new Set(x.filter((d) => d.importo > 0).map((d) => d.targa)).size }; };
+  await db.$transaction([
+    db.noleggioFatturaRiga.deleteMany({ where: { mese, fornitore } }),
+    db.noleggioFatturaRiga.createMany({ data: dati }),
+    ...(["AMAZON", "GLS"] as const).filter((a) => dati.some((d) => d.appalto === a)).map((a) => db.flottaCostoMese.upsert({
+      where: { mese_appalto_compagnia: { mese, appalto: a, compagnia: fornitore } },
+      create: { mese, appalto: a, compagnia: fornitore, ...somma(a), stimati: 0, fonte: "FATTURA" },
+      update: { ...somma(a), stimati: 0, fonte: "FATTURA", aggiornatoIl: new Date() },
+    })),
+  ]);
+  await audit({ userId: user.id, action: "flotta.fattura.mese", entity: "NoleggioFatturaRiga", meta: { mese, fornitore, file: z.string().max(300).parse(input.file), righe: dati.length } });
+  revalidatePath("/vehicles", "layout"); revalidatePath("/dashboard"); revalidatePath("/cruscotto"); revalidatePath("/conto-economico"); revalidateTag("cruscotto");
+  const nonNostre = dati.filter((d) => d.appalto !== "ALTRO" && !d.station);
+  return { amazon: somma("AMAZON"), gls: somma("GLS"), altri: Math.round(dati.filter((d) => d.appalto === "ALTRO").reduce((t, d) => t + d.importo, 0)), nonNostre: nonNostre.map((d) => d.targa) };
 }
