@@ -9,9 +9,10 @@ export const CLASSI = [
 export type Classe = (typeof CLASSI)[number];
 
 const REGOLE: [Classe, string[]][] = [
-  ["SD_A", ["Sameday Parcel - Block of 6"]],
+  // le 5 ore (e 5 ore e 30) sono giro A, "Block of Hours 4" è giro B (indicazione del titolare, 9/12/2026)
+  ["SD_A", ["Sameday Parcel - Block of 6", "Sameday Parcel - Block of 5"]],
   // "Block of Hours 3" (DVN1) è SAME B nella MACROAREA del foglio del titolare
-  ["SD_B", ["Multi-Use", "Sameday Parcel - Block of 4", "Sameday Parcel - Block of Hours 3"]],
+  ["SD_B", ["Multi-Use", "Sameday Parcel - Block of 4", "Sameday Parcel - Block of Hours 3", "Sameday Parcel - Block of Hours 4"]],
   ["SD_C", ["Sameday Parcel - Block of 3"]],
   ["SD_ALTRO", ["Sameday"]],
   ["ND_ORDT", ["ORDT"]],

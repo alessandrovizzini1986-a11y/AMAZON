@@ -131,15 +131,15 @@ Sameday Parcel - Block of 3 Hours 30 Minutes;SD_C;True;SAME B;SAME B;56
 Sameday Parcel - Block of 4 Hours;SD_B;True;SAME B;SAME B;142
 Sameday Parcel - Block of 4 Hours 30 Minutes;SD_B;True;SAME B;SAME B;50
 Sameday Parcel - Block of 4 Hours 30 Minutes.;SD_B;True;SAME B;SAME B;1
-Sameday Parcel - Block of 5 Hours;SD_ALTRO;True;SAME - DOMENICA;SAME - DOMENICA;48
-Sameday Parcel - Block of 5 Hours 30 Minutes;SD_ALTRO;True;SAME A;SAME A;65
-Sameday Parcel - Block of 5 Hours 30 Minutes.;SD_ALTRO;True;SAME A;SAME A;2
+Sameday Parcel - Block of 5 Hours;SD_A;True;SAME - DOMENICA;SAME - DOMENICA;48
+Sameday Parcel - Block of 5 Hours 30 Minutes;SD_A;True;SAME A;SAME A;65
+Sameday Parcel - Block of 5 Hours 30 Minutes.;SD_A;True;SAME A;SAME A;2
 Sameday Parcel - Block of 6 Hours;SD_A;True;SAME A;SAME A;639
 Sameday Parcel - Block of Hours 3;SD_B;True;SAME B;SAME B;10
-Sameday Parcel - Block of Hours 4;SD_ALTRO;True;ROTTA 4;STANDARD 4H;3
+Sameday Parcel - Block of Hours 4;SD_B;True;ROTTA 4;STANDARD 4H;3
 Sameday Parcel Block of 3 Hours;SD_C;True;SAME C;SAME C;12
 Sameday Parcel Block of 4 Hours;SD_B;True;SAME B;SAME B;3
-Sameday Parcel Block of 5 Hours;SD_ALTRO;True;SAME - DOMENICA;SAME - DOMENICA;1
+Sameday Parcel Block of 5 Hours;SD_A;True;SAME - DOMENICA;SAME - DOMENICA;1
 Sameday Parcel Block of 6 Hours;SD_A;True;SAME A;SAME A;36
 Standard Parcel - AMZ Donations - Block of 8 Hours 24 Minutes;ND_STANDARD;True;ROTTA 8,24;STANDARD 8H;1
 Standard Parcel - Block of 3 Hours 54 Minutes;ND_STANDARD;True;SWA;STANDARD 4H;58
