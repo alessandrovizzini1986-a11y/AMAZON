@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/ui";
 import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
 import { datiCruscotto } from "@/lib/cruscotto";
 import type { RigaCruscotto } from "@/domain/cruscotto";
+import { AttivaNotifiche } from "@/components/AttivaNotifiche";
+import { furgoniACasaRecenti } from "@/lib/telematica/notti";
 import { SPIEGA_DISPONIBILI, furgoniDisponibili } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +49,8 @@ const righePers = (r: RigaCruscotto): [string, string][] => [["Costo SIC", eur(r
 export default async function CruscottoPage() {
   const user = await requireSuperAdmin();
   const c = await datiCruscotto();
+  // furgoni a casa: fuori dalla cache del Cruscotto, così l'avviso delle 20 si vede subito
+  const furgoniCasa = user.superAdmin ? await furgoniACasaRecenti().catch(() => null) : null;
   const um = c.ultimoMese;
   // ultimo mese completo contro la media dell'anno: per i costi, più alto è peggio
   const mesePrima = (mese: number | null, annoV: number | null, allaPari = true) => {
@@ -88,6 +92,18 @@ export default async function CruscottoPage() {
         <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
         <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone per mese (dalle buste)</Link>
       </div>
+
+      {furgoniCasa && (
+        <section aria-labelledby="casa" className={`card p-4 md:p-5 ${furgoniCasa.notti.length ? "border-danger bg-danger-soft" : ""}`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="casa" className="text-[19px] font-semibold">{furgoniCasa.notti.length ? `🚨 Furgoni a casa di un lavoratore · ${furgoniCasa.etichetta}` : "Furgoni a casa di un lavoratore"}<Guida cosa="I furgoni che la telematica ha trovato fermi a casa di un lavoratore la sera, ancora da verificare." da="Lo scarico della telematica delle 20 (giornata in corso) e quello della notte, con gli indirizzi di casa delle buste (DER2 e GLS)." come="Ultima sosta della sera vicino alla via di casa di un lavoratore. Alle 20 è un sospetto (il furgone può ancora tornare in sede); il giro della notte lo conferma o lo toglie." perche="Il furgone non deve restare la notte a casa del lavoratore senza autorizzazione." /></h2>
+            <AttivaNotifiche />
+          </div>
+          {furgoniCasa.notti.length ? (
+            <ul className="mt-2 flex flex-col gap-1 text-sm">{furgoniCasa.notti.map((n) => <li key={n.id}><Link className="font-semibold text-brand underline" href={`/telematica/furgoni-casa?giorno=${n.giorno}`}>{n.targa}</Link> ({n.station}) in {n.luogo}, casa di {n.persona}{n.dalle ? ` dalle ${n.dalle}` : ""}{n.autista ? ` · guidava ${n.autista}` : ""}</li>)}</ul>
+          ) : <p className="mt-1 text-sm text-ink-muted">Nessun furgone da verificare {furgoniCasa.etichetta}. Il controllo gira ogni sera alle 20 e di notte.</p>}
+        </section>
+      )}
 
       {c.novita.length > 0 && (
         <section aria-labelledby="nov" className="card p-4 md:p-5">
