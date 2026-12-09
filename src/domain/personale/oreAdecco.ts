@@ -100,7 +100,7 @@ export function leggiReportOre(sheets: SheetGrid[]): { mese: string; giorni: Gio
 /** Ore del tracking di un giorno nei gruppi del report. */
 export function oreTrackingGiorno(g: Lavoratore["giorni"][string]): Record<CampoOre, number> {
   return {
-    // l'Accordo non si confronta: Adecco non lo paga come ore lavorate (si mostra a parte)
+    // l'Accordo non si confronta: lo paga l'azienda a parte, non Adecco (si mostra a parte)
     lavoro: g.Standard ?? 0, straord: g.Straordinario ?? 0, suppl: g.Supplementare ?? 0, ferie: g.FERIE ?? 0,
     permessi: (g.ROL ?? 0) + (g.ExF ?? 0), malattia: g.MALATTIA ?? 0, infortunio: g.INFORTUNIO ?? 0, nonRetribuite: (g.PERM_NR ?? 0) + (g.ASS_INGIUST ?? 0),
   };

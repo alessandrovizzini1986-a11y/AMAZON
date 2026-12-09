@@ -24,7 +24,7 @@ Con la mail di Adecco arrivano tre file. "Doc. emessi ADIT STD-SL" va in `AditRi
 Regole:
 - Ore lavorate Adecco = Stipendio. Nelle domeniche e nei festivi lavorati vale la quantità della "Maggiorazione … 50%".
 - Le altre maggiorazioni, le festività pagate e i ticket non sono ore.
-- Le ore di "Accordo" del tracking Adecco non le paga come ore lavorate: non si confrontano e stanno a parte (`oreAccordo` in `TrackingPersonaMese`).
+- Le ore di "Accordo" del tracking le paga l'azienda a parte (detto dal titolare), non Adecco: non si confrontano e stanno a parte (`oreAccordo` in `TrackingPersonaMese`).
 
 ## Ogni mese: fattura Europcar (costo vero dei furgoni)
 
