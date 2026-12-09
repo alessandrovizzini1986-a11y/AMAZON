@@ -23,7 +23,7 @@ export default async function ImportaPage() {
           <li>Trascina qui il file scaricato e premi «Conferma e carica».</li>
         </ol>
         <div className="mt-3"><CopiaPreferito /></div>
-        <p className="mt-1 text-xs text-ink-muted">Il preferito va creato una volta sola. Lo script parla solo con logistics.amazon.it e scarica il file sul tuo computer.</p>
+        <p className="mt-1 text-xs text-ink-muted">Non hai il preferito? Lo trovi anche in <a className="underline" href="/segnalibri">Strumenti e portali → Segnalibri</a>, con l&apos;esploratore del portale. Il preferito va creato una volta sola. Lo script parla solo con logistics.amazon.it e scarica il file sul tuo computer.</p>
       </section>
       <ImportaClient />
     </div>
