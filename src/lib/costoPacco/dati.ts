@@ -6,7 +6,9 @@ import { costoPerPaccoStazione, type RigaCpp, type Voce, type VolumeDriverGiorno
 import { intervalloPeriodo, settimanaAmazon, type TipoPeriodo } from "@/lib/costo-pacco/periods";
 import { contaRotte, dsAmazon } from "@/domain/fatture/fatturato";
 import { controlliQualita } from "@/lib/costo-pacco/qualita";
-import { accorpaDriver, accorpaVolumi, costoPerPaccoDriverMesi, dnrInSalita, proposteCollegamento, vociCostoDaConto, vociRicavo, type Persona } from "@/domain/costoPacco/voci";
+import { tariffeDaAdit, type VoceAdit } from "@/domain/costi/adit";
+import { kmPagatiPerRotta } from "@/domain/fatture/kmRotta";
+import { accorpaDriver, accorpaVolumi, costoPerPaccoDriverMesi, costoStdPersone, dnrInSalita, driverPerCf, proposteCollegamento, vociCostoDaConto, vociRicavo, type Persona } from "@/domain/costoPacco/voci";
 
 /** Primo e ultimo giorno con dati del portale. */
 export async function copertura(): Promise<{ da: string; a: string } | null> {
@@ -43,19 +45,44 @@ export async function caricaVociRicavo(da: string, a: string): Promise<Voce[]> {
   return vociRicavo(r.map((x) => ({ ds: x.ds, data: x.data.toISOString().slice(0, 10), avere: Number(x._sum.avere ?? 0) })));
 }
 
-export type VistaStazioni = { righe: (RigaCpp & { costiCompleti: boolean })[]; copertura: { da: string; a: string }; mesiSenzaPersonale: string[]; ultimo: Awaited<ReturnType<typeof ultimoImport>> };
+/**
+ * Rotte fatturate per DS e giorno (stessa regola di Fatturato: next day tutte, same day A più il maggiore tra B e C) e
+ * ultimo giorno con rotte in fattura per DS. Le rotte del costo per pacco sono queste, non quelle del portale (titolare).
+ */
+export async function rotteFatturateGiorno(da: string, a: string) {
+  const righe = await db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T23:59:59Z`) }, OR: [{ classe: { startsWith: "ND_" } }, { classe: { startsWith: "SD_" } }] }, select: { ds: true, data: true, classe: true, quantita: true } });
+  const per = new Map<string, { ds: string; classe: string; quantita: number; data: string }[]>();
+  const fino: Record<string, string> = {};
+  for (const r of righe) {
+    const ds = dsAmazon(r.ds), d = r.data.toISOString().slice(0, 10), k = `${ds}|${d}`;
+    (per.get(k) ?? per.set(k, []).get(k)!).push({ ds, classe: r.classe, quantita: r.quantita, data: d });
+    if (!fino[ds] || d > fino[ds]) fino[ds] = d;
+  }
+  return { perGiorno: new Map([...per].map(([k, l]) => [k, contaRotte(l)])), fino };
+}
+
+export type VistaStazioni = { righe: (RigaCpp & { costiCompleti: boolean; rotteComplete: boolean })[]; copertura: { da: string; a: string }; mesiSenzaPersonale: string[]; ultimo: Awaited<ReturnType<typeof ultimoImport>>; rotteFino: Record<string, string> };
 
 /** Costo, ricavo e margine per pacco per DS e periodo, dal primo all'ultimo giorno coperto dal portale nel range. */
 export async function vistaStazioni(tipo: TipoPeriodo, da: string, a: string): Promise<VistaStazioni | null> {
   const cop = await copertura();
   if (!cop) return null;
   const d1 = da > cop.da ? da : cop.da, d2 = a < cop.a ? a : cop.a;
-  const [volumi, costi, ricavi, ultimo] = await Promise.all([volumiStazione(d1, d2), caricaVociCosto(d1, d2), caricaVociRicavo(d1, d2), ultimoImport()]);
+  const [portale, costi, ricavi, ultimo, rotte] = await Promise.all([volumiStazione(d1, d2), caricaVociCosto(d1, d2), caricaVociRicavo(d1, d2), ultimoImport(), rotteFatturateGiorno(d1, d2)]);
+  // rotte = rotte fatturate dello stesso giorno e DS (non quelle del portale)
+  const volumi = portale.map((v) => ({ ...v, rotte: rotte.perGiorno.get(`${v.stazione}|${v.data}`) ?? 0 }));
   const righe = costoPerPaccoStazione({ volumi, costi: costi.voci, ricavi, tipo, copertura: cop });
   const senza = new Set(costi.mesiSenzaPersonale);
+  const minFino = Object.values(rotte.fino).sort()[0] ?? "";
   return {
-    righe: righe.map((r) => { const { da: x, a: y } = intervalloPeriodo(r.periodo, tipo); return { ...r, costiCompleti: !senza.has(meseDi(x)) && !senza.has(meseDi(y)) }; }),
-    copertura: cop, mesiSenzaPersonale: costi.mesiSenzaPersonale, ultimo,
+    righe: righe.map((r) => {
+      const { da: x, a: y } = intervalloPeriodo(r.periodo, tipo);
+      const fino = r.stazione === "TOTALE" ? minFino : rotte.fino[r.stazione] ?? "";
+      const fatt = !!fino && y <= fino;
+      // fatture non ancora arrivate fino alla fine del periodo: rotte e ricavi sarebbero troppo bassi, non si mostrano
+      return { ...r, costiCompleti: !senza.has(meseDi(x)) && !senza.has(meseDi(y)), rotteComplete: fatt, pacchiPerRotta: fatt ? r.pacchiPerRotta : null, ricavoPerPacco: fatt ? r.ricavoPerPacco : null, marginePerPacco: fatt ? r.marginePerPacco : null };
+    }),
+    copertura: cop, mesiSenzaPersonale: costi.mesiSenzaPersonale, ultimo, rotteFino: rotte.fino,
   };
 }
 
@@ -101,10 +128,38 @@ export async function vistaDriver(tipo: TipoPeriodo, da: string, a: string) {
     if (m2 < d1 || m1 > d2) continue;
     dirette.push({ categoria: "personale", da: m1, a: m2, importo: r.costo, transporterId: id });
   }
+  const fonte = new Map<string, string>();
+  for (const v of dirette) fonte.set(v.transporterId!, "SIC");
+  // STD: costo fatturato da Adecco (ADIT) per persona e mese, o ore del Report Adecco × tariffe (costoStdPersone)
+  const std = await costiStdPersone(meseDi(d1), meseDi(d2));
+  const idPerCf = driverPerCf(std.map((x) => ({ cf: x.cf, nome: x.nome })), trasp.filter((t) => !t.persona?.startsWith("SIC:")).map((t) => ({ transporterId: t.transporterId, nomi: [t.nomeAmazon, t.nomePersona ?? ""].filter(Boolean) })));
+  for (const x of std) {
+    const id = idPerCf.get(x.cf);
+    if (!id || fonte.get(id) === "SIC") continue;
+    const { da: m1, a: m2 } = intervalloPeriodo(x.mese, "mese");
+    dirette.push({ categoria: "personale", da: m1, a: m2, importo: x.costo, transporterId: id });
+    fonte.set(id, fonte.get(id)?.startsWith("STD") && fonte.get(id) !== `STD ${x.fonte}` ? "STD fattura e ore" : `STD ${x.fonte}`);
+  }
   const righe = costoPerPaccoDriverMesi({ volumi, volumiDriver: vd, costi: [...costi, ...dirette], tipo });
   const info = new Map(trasp.map((t) => [t.transporterId, t]));
-  const conCosto = new Set(dirette.map((v) => v.transporterId));
-  return { righe: righe.map((r) => ({ ...r, nome: info.get(r.transporterId)?.nomeAmazon ?? "", persona: info.get(r.transporterId)?.persona ?? null, conCosto: conCosto.has(r.transporterId) })), copertura: cop };
+  return { righe: righe.map((r) => ({ ...r, nome: info.get(r.transporterId)?.nomeAmazon ?? "", persona: info.get(r.transporterId)?.persona ?? null, conCosto: r.costoDiretto > 0, fonteCosto: r.costoDiretto > 0 ? fonte.get(r.transporterId) ?? null : null })), copertura: cop, mesiAdit: std.mesiFattura, mesiOre: std.mesiOre };
+}
+
+/** Costo dei somministrati per persona e mese: fattura ADIT dove c'è, altrimenti ore Adecco × tariffe dell'ADIT più recente. */
+export async function costiStdPersone(meseDa: string, meseA: string) {
+  const [adit, ore, ultimo] = await Promise.all([
+    db.aditRiga.findMany({ where: { meseCompetenza: { gte: meseDa, lte: meseA } }, select: { meseCompetenza: true, cf: true, cognome: true, nome: true, costo: true } }),
+    db.adeccoOreGiorno.groupBy({ by: ["mese", "cf", "nome"], where: { mese: { gte: meseDa, lte: meseA } }, _sum: { lavoro: true, straord: true, suppl: true } }),
+    db.aditRiga.findFirst({ where: { residuo: false }, orderBy: { meseCompetenza: "desc" }, select: { meseCompetenza: true } }),
+  ]);
+  const righeT = ultimo ? await db.aditRiga.findMany({ where: { meseCompetenza: ultimo.meseCompetenza, residuo: false }, select: { voce: true, quantita: true, costo: true } }) : [];
+  const tariffe = righeT.length ? tariffeDaAdit(righeT.map((r) => ({ voce: r.voce as VoceAdit, quantita: Number(r.quantita), costo: Number(r.costo) }))) : null;
+  const x = costoStdPersone(
+    adit.map((r) => ({ ...r, costo: Number(r.costo) })),
+    ore.map((r) => ({ mese: r.mese, cf: r.cf, nome: r.nome, lavoro: r._sum.lavoro ?? 0, straord: r._sum.straord ?? 0, suppl: r._sum.suppl ?? 0 })),
+    tariffe,
+  );
+  return Object.assign(x, { mesiFattura: [...new Set(x.filter((y) => y.fonte === "fattura").map((y) => y.mese))].sort(), mesiOre: [...new Set(x.filter((y) => y.fonte === "ore").map((y) => y.mese))].sort() });
 }
 
 /** Controlli di qualità del kit sui dati del portale (codici originali, prima dell'accorpamento). */
@@ -147,7 +202,7 @@ export async function riassuntoCruscotto(anno: string) {
   return unstable_cache(async () => {
     const v = await vistaStazioni("mese", `${anno}-01-01`, `${anno}-12-31`);
     if (!v) return null;
-    const buone = v.righe.filter((r) => r.completo && r.costiCompleti);
+    const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);
     const tot = buone.filter((r) => r.stazione === "TOTALE").at(-1);
     if (!tot) return { mese: null, totale: null, perDs: [], fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl.toISOString() ?? null };
     const anno$ = buone.filter((r) => r.stazione === "TOTALE").reduce((a, r) => ({ costo: a.costo + r.costo, ricavo: a.ricavo + r.ricavo, spediti: a.spediti + r.spediti }), { costo: 0, ricavo: 0, spediti: 0 });
@@ -157,4 +212,13 @@ export async function riassuntoCruscotto(anno: string) {
       fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl.toISOString() ?? null,
     };
   }, ["costo-pacco-cruscotto", anno], { revalidate: 600, tags: ["cruscotto"] })();
+}
+
+/** Km pagati da Amazon per rotta, per DS e mese (o giorno), dalle fatture. Pronta per quando il titolare la chiederà. */
+export async function kmPagatiRotta(da: string, a: string, per: "giorno" | "mese" = "mese") {
+  const righe = await db.amazonInvoiceLine.findMany({
+    where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T23:59:59Z`) }, OR: [{ classe: { startsWith: "ND_" } }, { classe: { startsWith: "SD_" } }, { descrizione: { startsWith: "Fuel", mode: "insensitive" } }] },
+    select: { ds: true, data: true, descrizione: true, classe: true, quantita: true, avere: true },
+  });
+  return kmPagatiPerRotta(righe.map((r) => ({ ...r, data: r.data.toISOString().slice(0, 10), avere: Number(r.avere) })), per === "mese" ? (d) => d.slice(0, 7) : (d) => d);
 }

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { personeCollegabili } from "@/lib/costoPacco/dati";
+import { ThSpiegato } from "@/components/ThSpiegato";
 import { SchedeCpp, int } from "../comune";
 import { salvaCollegamento } from "../actions";
 import { CollegaAuto } from "./CollegaAuto";
@@ -38,7 +39,7 @@ export default async function CollegamentoPage({ searchParams }: { searchParams:
         <h2 className="mb-3 text-[19px] font-semibold">{tutti ? "Tutti i driver" : "Driver da collegare"} ({elenco.length})<Guida cosa="I driver Amazon, dal più carico di pacchi. Scegli la persona e premi Salva." da="Il portale Amazon e le persone del sito." come="Scrivi il nome e scegli dall'elenco: la persona è salvata come SIC:codice busta o STD:matricola. Per scollegare svuota il campo e salva." perche="Il collegamento serve a mettere il costo della persona accanto ai suoi pacchi." /></h2>
         <datalist id="persone">{opzioni.map((p) => <option key={p.chiave} value={p.chiave}>{`${p.nome}${p.station ? ` · ${p.station}` : ""}`}</option>)}</datalist>
         <table className="table-base text-sm">
-          <thead><tr><th>Driver (portale)</th><th>DS</th><th>Ultimo giorno</th><th className="text-right">Pacchi</th><th>Persona</th><th /></tr></thead>
+          <thead><tr><ThSpiegato cosa="Nome e ID del driver come li scrive Amazon." come="—" da="Il portale Amazon (pacchi per driver e giorno).">Driver (portale)</ThSpiegato><ThSpiegato cosa="Codici delle station del portale dove ha consegnato." come="Codici come nel portale (DLZ3, DVN5, DVN6 compresi)." da="Il portale Amazon (pacchi per driver e giorno).">DS</ThSpiegato><ThSpiegato cosa="L'ultimo giorno con pacchi." come="Giorno più recente nei dati caricati." da="Il portale Amazon (pacchi per driver e giorno).">Ultimo giorno</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi spediti in tutto il periodo caricato." come="Somma di tutti i giorni." da="Il portale Amazon (pacchi per driver e giorno).">Pacchi</ThSpiegato><ThSpiegato cosa="La persona del sito: SIC:codice busta o STD:matricola." come="Scegli dall'elenco e salva; campo vuoto + Salva = scollega." da="Archivio buste (SIC) e file «Query STD-SL» (STD).">Persona</ThSpiegato><th><span className="sr-only">Azione</span></th></tr></thead>
           <tbody>{elenco.map((t) => (
             <tr key={t.transporterId}>
               <td>{t.nomeAmazon}<div className="text-xs text-ink-muted">{t.transporterId}</div></td>

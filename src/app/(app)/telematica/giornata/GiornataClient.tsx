@@ -54,6 +54,8 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
         }
         const per = new Map<string, FlexRow>();
         for (const f of (await tuttiIFile()).filter((x) => x.kind === "FLEX").sort((a, b) => a.caricatoIl.localeCompare(b.caricatoIl))) for (const r of f.flexRows ?? []) if (r.station === dati.station && r.data === dati.giorno) per.set(r.driverId, r);
+        // senza CSV per quel giorno: i pacchi del portale Amazon (Costo per pacco → Importa)
+        if (!per.size) { const { righeAmazonPortaleGiorno } = await import("@/app/(app)/presenze/portaleAmazon"); for (const r of await righeAmazonPortaleGiorno(dati.station, dati.giorno)) per.set(r.driverId, r); }
         if (vivo) setAmazon([...per.values()].sort((a, b) => b.pacchi - a.pacchi));
       } catch { if (vivo) setAmazon([]); }
     })();

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ThSpiegato } from "@/components/ThSpiegato";
 import { Dropzone } from "@/components/Dropzone";
 import { validaExport, type ExportPortale } from "@/lib/costo-pacco/export-schema";
 import { controlliQualita } from "@/lib/costo-pacco/qualita";
@@ -78,7 +79,7 @@ export function ImportaClient() {
               <p className="text-sm">DSP {a.e.dsp.codice} · dal {it(a.e.periodo.da)} al {it(a.e.periodo.a)} · estrattore {a.e.versione_estrattore} · {st.length} station.</p>
               {a.giaIl && <p className="mt-1 text-sm font-semibold text-warn">Questo file è già stato caricato il {new Date(a.giaIl).toLocaleString("it-IT")}: ricaricarlo non cambia niente.</p>}
               <table className="table-base mt-3 text-sm">
-                <thead><tr><th>Tabella</th><th className="text-right">Righe</th></tr></thead>
+                <thead><tr><ThSpiegato cosa="La parte del file." come="Station per giorno: pacchi, DNR e resi di ogni station. Driver per giorno: gli stessi numeri per driver (il nome resta nell'anagrafica dei driver). Rotte: una riga per rotta (il portale le tiene 92 giorni)." da="Il file dell'estrattore.">Tabella</ThSpiegato><ThSpiegato className="text-right" cosa="Quante righe ci sono nel file." come="Conteggio delle righe." da="Il file dell'estrattore.">Righe</ThSpiegato></tr></thead>
                 <tbody>{TAB.map((t) => <tr key={t.id}><td>{t.label}</td><td className="text-right font-mono">{(a.e.tabelle[t.id]?.righe.length ?? 0).toLocaleString("it-IT")}</td></tr>)}</tbody>
               </table>
               <p className="mt-2 text-sm">Pacchi spediti per station: {st.map((s) => `${s.codice} ${s.spediti_periodo.toLocaleString("it-IT")}`).join(" · ")}.</p>

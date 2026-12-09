@@ -144,3 +144,80 @@ export function dnrInSalita(righe: { data: string; stazione: string; transporter
   }
   return out.sort((a, b) => b.perMilleRecente - a.perMilleRecente);
 }
+
+/**
+ * Pacchi per furgone: il giorno in cui la telematica dice che la targa l'ha guidata un autista, i pacchi spediti dal
+ * driver del portale con lo stesso nome (normalizzato) nello stesso giorno. Nomi con più driver uguali: non si abbinano.
+ */
+export function pacchiPerTarga(
+  telematica: { targa: string; giorno: string; autista: string | null; km: number }[],
+  volumi: { data: string; transporterId: string; spediti: number }[],
+  nomi: Map<string, string>,
+): Map<string, { pacchi: number; giorniAbbinati: number; kmAbbinati: number }> {
+  const idPerNome = new Map<string, string | null>();
+  for (const [id, nome] of nomi) { const k = chiaveNome(nome); if (k) idPerNome.set(k, idPerNome.has(k) && idPerNome.get(k) !== id ? null : id); }
+  const pacchi = new Map<string, number>();
+  for (const v of volumi) pacchi.set(`${v.data}|${v.transporterId}`, (pacchi.get(`${v.data}|${v.transporterId}`) ?? 0) + v.spediti);
+  const out = new Map<string, { pacchi: number; giorniAbbinati: number; kmAbbinati: number }>();
+  for (const t of telematica) {
+    if (!t.autista) continue;
+    const id = idPerNome.get(chiaveNome(t.autista));
+    const p = id ? pacchi.get(`${t.giorno}|${id}`) : undefined;
+    if (!p) continue;
+    const x = out.get(t.targa) ?? { pacchi: 0, giorniAbbinati: 0, kmAbbinati: 0 };
+    x.pacchi += p; x.giorniAbbinati += 1; x.kmAbbinati += t.km;
+    out.set(t.targa, x);
+  }
+  return out;
+}
+
+export type CostoStdPersona = { mese: string; cf: string; nome: string; costo: number; fonte: "fattura" | "ore" };
+
+/**
+ * Costo di ogni somministrato (STD) per mese, per il costo per pacco dei driver:
+ *  - "fattura": la somma delle righe ADIT (fattura dell'agenzia) di quella persona e mese di competenza: è il costo vero,
+ *    con trasferte, festività, contributo CTRB e residui;
+ *  - "ore": dove l'ADIT del mese manca, le ore del Report ore lavorate di Adecco × le tariffe dell'ADIT più recente
+ *    (ore lavorate a tariffa standard, straordinari al 30 %, supplementari al 18 %, più il contributo CTRB a ora).
+ */
+export function costoStdPersone(
+  adit: { meseCompetenza: string; cf: string; cognome: string; nome: string; costo: number }[],
+  ore: { mese: string; cf: string; nome: string; lavoro: number; straord: number; suppl: number }[],
+  tariffe: { STANDARD: number; STR30: number; SUPP18: number; CTRB_H?: number | null } | null,
+): CostoStdPersona[] {
+  const out = new Map<string, CostoStdPersona>();
+  for (const r of adit) {
+    const k = `${r.meseCompetenza}|${r.cf}`;
+    const x = out.get(k) ?? { mese: r.meseCompetenza, cf: r.cf, nome: `${r.cognome} ${r.nome}`.trim(), costo: 0, fonte: "fattura" as const };
+    x.costo += r.costo;
+    out.set(k, x);
+  }
+  if (tariffe) {
+    const perMese = new Map<string, { nome: string; lavoro: number; straord: number; suppl: number }>();
+    for (const r of ore) {
+      const k = `${r.mese}|${r.cf}`;
+      if (out.has(k)) continue; // il costo fatturato vince sulle ore
+      const x = perMese.get(k) ?? { nome: r.nome, lavoro: 0, straord: 0, suppl: 0 };
+      x.lavoro += r.lavoro; x.straord += r.straord; x.suppl += r.suppl;
+      perMese.set(k, x);
+    }
+    for (const [k, x] of perMese) {
+      const [mese, cf] = k.split("|");
+      const costo = x.lavoro * tariffe.STANDARD + x.straord * tariffe.STR30 + x.suppl * tariffe.SUPP18 + (x.lavoro + x.straord + x.suppl) * (tariffe.CTRB_H ?? 0);
+      if (costo > 0) out.set(k, { mese, cf, nome: x.nome, costo, fonte: "ore" });
+    }
+  }
+  return [...out.values()].map((x) => ({ ...x, costo: Math.round(x.costo * 100) / 100 }));
+}
+
+/** Somministrato (codice fiscale) → driver Amazon: stesso nome normalizzato, con una sola persona e un solo driver con quel nome. */
+export function driverPerCf(persone: { cf: string; nome: string }[], transporter: { transporterId: string; nomi: string[] }[]): Map<string, string> {
+  const cfPerNome = new Map<string, string | null>();
+  for (const p of persone) { const k = chiaveNome(p.nome); if (k) cfPerNome.set(k, cfPerNome.has(k) && cfPerNome.get(k) !== p.cf ? null : p.cf); }
+  const trovati = new Map<string, string[]>();
+  for (const t of transporter) {
+    const cf = [...new Set(t.nomi.map((n) => cfPerNome.get(chiaveNome(n))).filter((x): x is string => !!x))];
+    if (cf.length === 1) trovati.set(cf[0], [...(trovati.get(cf[0]) ?? []), t.transporterId]);
+  }
+  return new Map([...trovati].filter(([, ids]) => ids.length === 1).map(([cf, ids]) => [cf, ids[0]]));
+}
