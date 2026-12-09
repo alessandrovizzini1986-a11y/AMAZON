@@ -10,7 +10,8 @@ export type Classe = (typeof CLASSI)[number];
 
 const REGOLE: [Classe, string[]][] = [
   ["SD_A", ["Sameday Parcel - Block of 6"]],
-  ["SD_B", ["Multi-Use", "Sameday Parcel - Block of 4"]],
+  // "Block of Hours 3" (DVN1) è SAME B nella MACROAREA del foglio del titolare
+  ["SD_B", ["Multi-Use", "Sameday Parcel - Block of 4", "Sameday Parcel - Block of Hours 3"]],
   ["SD_C", ["Sameday Parcel - Block of 3"]],
   ["SD_ALTRO", ["Sameday"]],
   ["ND_ORDT", ["ORDT"]],
@@ -27,8 +28,13 @@ const REGOLE: [Classe, string[]][] = [
   ["EXTRA_INCENTIVI", ["OTR", "Incentiv", "Pedaggi", "Parcheggi", "Modifiche - Pedaggi"]],
 ];
 
+/** Varianti di scrittura di Amazon riportate alla forma solita: "Sameday Parcel Block of 3 Hours" senza trattino, "Minuti". */
+export const normalizzaVoce = (descrizione: string) => descrizione.trim()
+  .replace(/^Sameday Parcel Block/i, "Sameday Parcel - Block")
+  .replace(/\bMinuti\b/g, "Minutes");
+
 export function classifica(descrizione: string): Classe {
-  const d = descrizione.trim();
+  const d = normalizzaVoce(descrizione);
   for (const [classe, prefissi] of REGOLE) if (prefissi.some((p) => d.startsWith(p))) return classe;
   return "EXTRA_ALTRO";
 }
@@ -44,7 +50,7 @@ export const isRotta = (c: string) => c.startsWith("ND_") || c.startsWith("SD_")
  * Le altre righe: `classifica` e la quantità della fattura.
  */
 export function classificaRiga(descrizione: string, quantita: number): { classe: Classe; quantita: number } {
-  const d = descrizione.trim();
+  const d = normalizzaVoce(descrizione);
   const m = /^modifiche - (.+)$/i.exec(d);
   if (m) {
     const resto = m[1].trim();
