@@ -6,6 +6,7 @@ import { PageHeader, EmptyState } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { copertura, qualita, rotteFatturaPortale, ultimoImport } from "@/lib/costoPacco/dati";
 import { intervalloPeriodo } from "@/lib/costo-pacco/periods";
+import { ThSpiegato } from "@/components/ThSpiegato";
 import { SchedeCpp, int, dataIt } from "../comune";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export default async function QualitaPage() {
         <p className={`mt-1 text-sm ${giorniDa === null || giorniDa > 14 ? "font-semibold text-warn" : "text-ink-muted"}`}>Riestrai almeno ogni settimana, sempre con le ultime 4 settimane (DNR e resi si assestano in circa due settimane). Oltre 60 giorni tra due estrazioni si perdono rotte.</p>
         {imp.length > 0 && (
           <table className="table-base mt-3 text-sm">
-            <thead><tr><th>Caricato il</th><th>Periodo</th><th className="text-right">Righe nuove</th><th className="text-right">Aggiornate</th><th className="text-right">Invariate</th></tr></thead>
+            <thead><tr><ThSpiegato cosa="Quando è stato caricato il file." come="—" da="Importa dal portale.">Caricato il</ThSpiegato><ThSpiegato cosa="Le date scelte nell'estrattore." come="—" da="Il file dell'estrattore.">Periodo</ThSpiegato><ThSpiegato className="text-right" cosa="Righe che il sito non aveva." come="Station, driver e rotte insieme." da="Il file dell'estrattore.">Righe nuove</ThSpiegato><ThSpiegato className="text-right" cosa="Righe già presenti con numeri cambiati (DNR e resi si assestano)." come="Vince il caricamento più recente." da="Il file dell'estrattore.">Aggiornate</ThSpiegato><ThSpiegato className="text-right" cosa="Righe già presenti e uguali." come="Non si toccano." da="Il file dell'estrattore.">Invariate</ThSpiegato></tr></thead>
             <tbody>{imp.map((i) => <tr key={i.creatoIl.toISOString()}><td>{i.creatoIl.toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</td><td>{it(i.periodoDa)} – {it(i.periodoA)}</td><td className="text-right font-mono">{int(i.nuove)}</td><td className="text-right font-mono">{int(i.aggiornate)}</td><td className="text-right font-mono">{int(i.invariate)}</td></tr>)}</tbody>
           </table>
         )}
@@ -57,7 +58,7 @@ export default async function QualitaPage() {
       <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Giorni coperti per station e mese<Guida cosa="Per ogni codice del portale e mese, quanti giorni hanno pacchi." da="Il portale Amazon, pacchi per station e giorno." come="Codici del portale come sono: nei conti DLZ3 va in DLZ2, DVN5 e DVN6 in DVN1. Un mese è completo per il costo per pacco se il portale copre tutti i suoi giorni." perche="Per vedere a colpo d'occhio se manca qualche giorno." /></h2>
         <table className="table-base text-sm">
-          <thead><tr><th>Station</th>{mesi.map((m) => <th key={m} className="text-right">{m.slice(5)}/{m.slice(2, 4)}</th>)}</tr></thead>
+          <thead><tr><ThSpiegato cosa="Codice della station nel portale." come="Codici come nel portale." da="Il portale Amazon.">Station</ThSpiegato>{mesi.map((m) => <ThSpiegato key={m} className="text-right" cosa={`Giorni di ${m.slice(5)}/${m.slice(0, 4)} con pacchi.`} come="Giorni con almeno un pacco spedito; in giallo se mancano più di 5 giorni." da="Il portale Amazon.">{`${m.slice(5)}/${m.slice(2, 4)}`}</ThSpiegato>)}</tr></thead>
           <tbody>{stazioni.map((s) => <tr key={s}><td>{s}</td>{mesi.map((m) => { const g = giorni.get(`${s}|${m}`) ?? 0, tot = Number(intervalloPeriodo(m, "mese").a.slice(8)); return <td key={m} className={`text-right font-mono ${g && g < tot - 5 && !["DLZ3", "DVN5", "DVN6"].includes(s) ? "text-warn" : ""}`}>{g || "·"}</td>; })}</tr>)}</tbody>
         </table>
       </section>
@@ -76,7 +77,7 @@ export default async function QualitaPage() {
         <h2 className="mb-1 text-[19px] font-semibold">Rotte in fattura e rotte del portale<Guida cosa="Per DS e settimana Amazon: le rotte contate dalle fatture e le rotte completate secondo il portale." da="Fatture Amazon (stessa regola di Fatturato) e portale Amazon." come="Fattura: rotte ND più rotte SD (giro A più il maggiore tra B e C), come nel Fatturato. Portale: rotte completate della Performance. I due numeri non si contano allo stesso modo (rotte brevi, cargo bike, rotte del giorno dopo): la differenza tra le due colonne non è per forza un errore." perche="Per accorgersi di una settimana in cui la differenza cambia molto rispetto alle altre: lì può esserci una rotta non pagata." /></h2>
         <p className="mb-3 text-xs text-ink-muted">Fattura / portale. Le ultime settimane possono non essere ancora fatturate.</p>
         <table className="table-base text-sm">
-          <thead><tr><th>DS</th>{settimane.map((w) => <th key={w} className="text-right">{w.slice(5)}</th>)}</tr></thead>
+          <thead><tr><ThSpiegato cosa="La delivery station." come="DLZ3 in DLZ2, DVN5 e DVN6 in DVN1." da="Fatture e portale Amazon.">DS</ThSpiegato>{settimane.map((w) => <ThSpiegato key={w} className="text-right" cosa={`Settimana Amazon ${w.slice(5)}: rotte in fattura / rotte completate del portale.`} come="Fattura: regola di Fatturato. Portale: rotte completate della Performance. Nel costo per pacco valgono quelle della fattura." da="Fatture Amazon e portale Amazon.">{w.slice(5)}</ThSpiegato>)}</tr></thead>
           <tbody>{dsR.map((d) => <tr key={d}><td>{d}</td>{settimane.map((w) => { const r = rotte.find((x) => x.ds === d && x.settimana === w); return <td key={w} className="whitespace-nowrap text-right font-mono">{r ? `${int(r.fattura)} / ${int(r.portale)}` : "·"}</td>; })}</tr>)}</tbody>
         </table>
       </section>

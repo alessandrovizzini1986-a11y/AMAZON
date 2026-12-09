@@ -1,4 +1,5 @@
 /** Dati del mese dalla tabella dei giorni: riepilogo per targa e stato dello scarico giorno per giorno. */
+import { pacchiPerTarga } from "@/domain/costoPacco/voci";
 import { db } from "@/lib/db";
 import { giorniDelMese, giornoRoma, riepilogoMese, type RigaGiorno } from "@/domain/telematica";
 import { targaPulita } from "./posizioni";
@@ -24,5 +25,13 @@ export async function datiMese(mese: string) {
   const oggi = giornoRoma(new Date());
   const stato = new Map(scarichi.map((s) => [s.giorno, s]));
   const calendario = giorniDelMese(mese).filter((g) => g <= oggi).map((g) => ({ giorno: g, scaricato: stato.has(g), definitivo: stato.get(g)?.definitivo ?? false, errori: stato.get(g)?.errori ?? 0 }));
-  return { giorni, riepilogo: riepilogoMese(giorni, (t) => station.get(t) ?? null), calendario, rifSenzaDettaglio, spazioMb: Math.round((Number(spazio?.byte ?? 0) / 1048576) * 10) / 10, stationDi: (t: string) => station.get(t) ?? null };
+  // pacchi per furgone dal portale Amazon: autista della telematica = driver del portale con lo stesso nome, stesso giorno
+  const [aut, vol, trasp] = await Promise.all([
+    db.telematicaGiorno.findMany({ where: { giorno: { startsWith: mese }, autista: { not: null } }, select: { targa: true, giorno: true, autista: true, km: true } }),
+    db.volumeDriverGiorno.findMany({ where: { data: { startsWith: mese } }, select: { data: true, transporterId: true, spediti: true } }),
+    db.transporterAmazon.findMany({ select: { transporterId: true, nomeAmazon: true } }),
+  ]);
+  const pt = pacchiPerTarga(aut.map((a) => ({ ...a, autista: a.autista ?? null })), vol, new Map(trasp.map((t) => [t.transporterId, t.nomeAmazon])));
+  const riepilogo = riepilogoMese(giorni, (t) => station.get(t) ?? null).map((r) => { const p = pt.get(r.targa); return { ...r, pacchi: p?.pacchi ?? null, giorniConPacchi: p?.giorniAbbinati ?? null, pacchiKm: p && p.kmAbbinati > 0 ? Math.round((p.pacchi / p.kmAbbinati) * 100) / 100 : null }; });
+  return { giorni, riepilogo, calendario, rifSenzaDettaglio, spazioMb: Math.round((Number(spazio?.byte ?? 0) / 1048576) * 10) / 10, stationDi: (t: string) => station.get(t) ?? null };
 }

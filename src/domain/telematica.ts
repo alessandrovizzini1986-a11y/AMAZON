@@ -129,6 +129,8 @@ export type RigaGiorno = { fonte: string; targa: string; giorno: string; km: num
 export type RiepilogoTarga = {
   targa: string; fonte: string; station: string | null; giorniUsati: number; km: number; kmMedi: number; guidaOre: number; fermoMotoreAccOre: number; velMax: number | null;
   punteggio: number | null; soste: number; rifornimenti: number; litri: number; kmPerLitro: number | null; litri100km: number | null; primoGiorno: string | null; ultimoGiorno: string | null;
+  /** pacchi spediti nei giorni in cui l'autista della telematica è un driver del portale Amazon (Costo per pacco) */
+  pacchi?: number | null; pacchiKm?: number | null; giorniConPacchi?: number | null;
 };
 
 /** un mezzo ha "lavorato" in un giorno se ha fatto almeno 1 km */

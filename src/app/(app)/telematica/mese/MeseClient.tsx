@@ -1,5 +1,6 @@
 "use client";
 
+import { Suggerimento } from "@/components/Suggerimento";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -11,13 +12,13 @@ import { aggiornaRifornimentiTelematica, scaricaGiornoTelematica } from "../acti
 type Giorno = { giorno: string; scaricato: boolean; definitivo: boolean; errori: number };
 /** il numero conta le giornate (un furgone in un giorno) da riscaricare, non i singoli rifornimenti */
 const giornate = (n: number) => `${n.toLocaleString("it-IT")} ${n === 1 ? "giornata" : "giornate"} con rifornimenti`;
-const num = (x: number | null, dec = 0) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec }));
-type Colonna = { k: keyof RiepilogoTarga; nome: string; dec?: number; testo?: boolean };
+const num = (x: number | null | undefined, dec = 0) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+type Colonna = { k: keyof RiepilogoTarga; nome: string; dec?: number; testo?: boolean; aiuto?: string };
 /** lo spazio occupato nel database si mostra solo quando si avvicina al limite: prima non porta a nessuna decisione */
 const SOGLIA_SPAZIO_MB = 400;
 const COLONNE: Colonna[] = [
   { k: "targa", nome: "Targa", testo: true }, { k: "station", nome: "Station", testo: true }, { k: "giorniUsati", nome: "Giorni usati" }, { k: "km", nome: "Km totali" }, { k: "kmMedi", nome: "Km al giorno", dec: 1 },
-  { k: "guidaOre", nome: "Ore guida", dec: 1 }, { k: "fermoMotoreAccOre", nome: "Fermo a motore acceso (h)", dec: 1 }, { k: "velMax", nome: "Vel. max" }, { k: "rifornimenti", nome: "Rifornimenti" }, { k: "litri", nome: "Litri", dec: 1 }, { k: "litri100km", nome: "L/100 km", dec: 1 },
+  { k: "guidaOre", nome: "Ore guida", dec: 1 }, { k: "fermoMotoreAccOre", nome: "Fermo a motore acceso (h)", dec: 1 }, { k: "velMax", nome: "Vel. max" }, { k: "rifornimenti", nome: "Rifornimenti" }, { k: "litri", nome: "Litri", dec: 1 }, { k: "litri100km", nome: "L/100 km", dec: 1 }, { k: "pacchi", nome: "Pacchi (portale)", aiuto: "Pacchi spediti nei giorni in cui l'autista del furgone (telematica) è un driver del portale Amazon con lo stesso nome. Da: portale Amazon (Costo per pacco → Importa) e telematica. Giorni senza autista o con un nome non trovato non contano." }, { k: "pacchiKm", nome: "Pacchi a km", dec: 2, aiuto: "Pacchi (portale) diviso i km fatti nei soli giorni in cui i pacchi sono stati abbinati. Più è alto, più il furgone consegna per ogni km." },
 ];
 
 export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDettaglio }: { mese: string; riepilogo: RiepilogoTarga[]; calendario: Giorno[]; spazioMb: number; rifSenzaDettaglio: number }) {
@@ -94,7 +95,7 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
             <thead>
               <tr className="text-left text-slate-500">
                 {COLONNE.map((c) => (
-                  <th key={c.k} className={`cursor-pointer whitespace-nowrap px-3 py-2 ${c.testo ? "" : "text-right"}`} onClick={() => setOrdine((o) => ({ k: c.k, su: o.k === c.k ? !o.su : !!c.testo }))}>{c.nome}{ordine.k === c.k ? (ordine.su ? " ▲" : " ▼") : ""}</th>
+                  <th key={c.k} className={`cursor-pointer whitespace-nowrap px-3 py-2 ${c.testo ? "" : "text-right"}`} onClick={() => setOrdine((o) => ({ k: c.k, su: o.k === c.k ? !o.su : !!c.testo }))}>{c.nome}{c.aiuto && <Suggerimento etichetta={`Cosa vuol dire «${c.nome}»?`}>{c.aiuto}</Suggerimento>}{ordine.k === c.k ? (ordine.su ? " ▲" : " ▼") : ""}</th>
                 ))}
               </tr>
             </thead>
