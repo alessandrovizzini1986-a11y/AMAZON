@@ -47,3 +47,24 @@ export function spesaCarburanteMese(p: {
   }
   return { perDs: Object.fromEntries(dsList.map((ds) => [ds, null])), fonte: "nessuna", nota: "Q8 del mese non elaborato" };
 }
+
+/**
+ * La stessa regola per chi lavora giorno per giorno (Cruscotto): nei mesi con il consuntivo contabile del carburante
+ * i rifornimenti Q8 di quel mese si tolgono e al loro posto c'è il costo contabile di ogni DS, messo al giorno 1
+ * (il consuntivo vale per il mese intero, come in `spesaCarburanteMese`). Gli altri mesi restano i rifornimenti Q8.
+ */
+export function rifornimentiConConsuntivo<T extends { ds: string; giorno: string; euro: number }>(
+  rifornimenti: T[],
+  consuntivo: RigaConsuntivoCarburante[],
+  nuovo: (ds: string, giorno: string, euro: number) => T,
+): { righe: T[]; mesiContabili: string[] } {
+  const cons = consuntivo.filter((c) => c.voce === "CARBURANTE");
+  const mesi = new Set(cons.map((c) => c.mese));
+  const somma = new Map<string, number>();
+  for (const c of cons) somma.set(`${c.mese}|${c.ds}`, (somma.get(`${c.mese}|${c.ds}`) ?? 0) + c.importo);
+  const righe = [
+    ...rifornimenti.filter((r) => !mesi.has(r.giorno.slice(0, 7))),
+    ...[...somma].map(([k, euro]) => { const [m, ds] = k.split("|"); return nuovo(ds, `${m}-01`, r2(euro)); }),
+  ];
+  return { righe, mesiContabili: [...mesi].sort() };
+}

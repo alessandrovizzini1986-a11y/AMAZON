@@ -57,7 +57,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
     const giornoSett = (g: number) => (meseCal ? GIORNI[new Date(`${meseCal}-${String(g).padStart(2, "0")}T12:00:00Z`).getUTCDay()] : "");
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader eyebrow={`Archivio buste · ${c.gruppo} ${c.station} · busta di ${nomeMese(c.meseBusta)}`} title={c.nome} subtitle={`Codice ${c.codice}${c.matricola ? ` · matricola ${c.matricola}` : ""} · ${c.qualifica || "—"}${c.livello ? ` · livello ${c.livello}` : ""} · assunto il ${data(c.dataAssunzione)}${c.dataCessazione ? ` · cessato il ${data(c.dataCessazione)}` : ""}`} />
+        <PageHeader eyebrow={`Archivio buste · ${c.gruppo} ${c.station} · busta di ${nomeMese(c.meseBusta)}`} title={c.nome} subtitle={`${c.cf ? `Codice fiscale ${c.cf} · ` : ""}Codice ${c.codice}${c.matricola ? ` · matricola ${c.matricola}` : ""} · ${c.qualifica || "—"}${c.livello ? ` · livello ${c.livello}` : ""} · assunto il ${data(c.dataAssunzione)}${c.dataCessazione ? ` · cessato il ${data(c.dataCessazione)}` : ""}`} />
         <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
           <Link href={`/personale-buste/archivio?mese=${c.meseBusta}&gruppo=${c.gruppo}&station=${c.station}`} className="btn-secondary">← Elenco del mese</Link>
           {altri.map((a) => <Link key={a.id} href={`/personale-buste/archivio?id=${a.id}`} aria-current={a.id === c.id ? "true" : undefined} className={`inline-flex h-9 items-center rounded-full border px-3 text-xs font-semibold ${a.id === c.id ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised hover:border-brand"}`}>{MESI[Number(a.meseBusta.slice(5, 7))].slice(0, 3)}</Link>)}
@@ -199,7 +199,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
         <SelettoreMese value={mese} href={url({ mese: "" }).replace(/[?&]$/, "")} da="2026-01" mesiAvanti={0} />
         <div role="group" aria-label="Gruppo" className="flex gap-1">{(["SIC", "STD"] as const).map((g) => <Link key={g} href={url({ gruppo: g })} className={pill(gruppo === g)}>{g}</Link>)}</div>
         <form action="/personale-buste/archivio" className="flex items-end gap-2">
-          <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Cerca in tutti i mesi<input name="q" defaultValue={q} placeholder="nome o codice" className="input h-10 w-48" /></label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Cerca in tutti i mesi<input name="q" defaultValue={q} placeholder="nome, codice o codice fiscale" className="input h-10 w-48" /></label>
           <button className="btn-secondary h-10">Cerca</button>
         </form>
         <ExportArchivio filtro={filtro} voci={voci} nome={q ? `ricerca_${q}` : `${mese}_${gruppo}${station ? `_${station}` : ""}`} />

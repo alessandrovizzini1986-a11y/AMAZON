@@ -1,4 +1,5 @@
 import "server-only";
+import { rifornimentiConConsuntivo } from "@/domain/fatture/spesaCarburante";
 import { unstable_cache } from "next/cache";
 import { novita } from "@/lib/novita";
 import { db } from "@/lib/db";
@@ -26,6 +27,8 @@ export type DatiCruscotto = Cruscotto & {
   ultimoMese: { mese: string; mezziRotta: number | null; carbLordo: number | null; carbNetto: number | null; persSicRotta: number | null; persStdRotta: number | null; persTotRotta: number | null; personaleAllaPari: boolean } | null;
   /** cosa è cambiato negli ultimi giorni: casi nuovi dei controlli e file caricati */
   novita: Novita[];
+  /** mesi in cui il carburante viene dal consuntivo contabile invece che dai rifornimenti Q8 */
+  mesiCarbContabili: string[];
   /** persone e furgoni GLS (niente rotte né fatture Amazon) */
   gls: { flotta: Flotta; std: number };
   versioneOrganico: string | null; versioneStd: string | null;
@@ -54,7 +57,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   const anno = Number(oggi.slice(0, 4));
   const da = `${anno - 1}-12-01`;
   const S = inizioSettimana(oggi);
-  const [fatt, q8, personale, veicoli, stations, vers, rotteFc, orgV, std, conCanone, cons] = await Promise.all([
+  const [fatt, q8, personale, veicoli, stations, vers, rotteFc, orgV, std, conCanone, cons, consCarb] = await Promise.all([
     db.amazonInvoiceLine.groupBy({ by: ["ds", "data", "classe"], where: { data: { gte: new Date(`${da}T00:00:00Z`) } }, _sum: { avere: true, quantita: true } }).catch(() => []),
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${anno}-01-01`, lte: oggi } }, _sum: { litri: true, importoNoIva: true } }).catch(() => []),
     // personale: stessa regola del Conto economico (contabilità, poi consuntivo riconciliato, poi stima), SIC e STD separati
@@ -69,6 +72,8 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
     db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }).catch(() => []),
     // contabilità Amazon dell'anno, per mese, DS e tipologia
     db.consuntivoRiga.groupBy({ by: ["mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []),
+    // carburante dal consuntivo contabile (stessa regola di Rimborsi e Conto economico: src/domain/fatture/spesaCarburante.ts)
+    db.costoConsuntivo.findMany({ where: { anno, voce: "CARBURANTE" }, select: { anno: true, mese: true, ds: true, voce: true, importo: true } }).catch(() => []),
   ]);
   const consuntivo = cons.map((c) => ({ mese: `${anno}-${String(c.mese).padStart(2, "0")}`, ds: c.ds, gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
   const gg0 = (d: Date | null) => (d ? iso(d) : null);
@@ -109,6 +114,12 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   const picchi = settimane(gg.filter((g) => g.data >= S && g.data < fine)).map((w) => ({ ds: w.station, settimana: w.settimana, week: w.week, picco: w.piccoStessoGiorno, parziale: w.parziale }));
 
   const personaleFinale: CostoPersonale[] = personale;
+  // carburante: consuntivo contabile nei mesi in cui c'è, altrimenti i rifornimenti Q8 (fino all'ultimo giorno fatturato, come prima)
+  const carb = rifornimentiConConsuntivo(
+    q8.filter((x) => x.station).map((x) => ({ ds: dsAmazon(x.station!), giorno: x.giorno, litri: x._sum.litri ?? 0, euro: x._sum.importoNoIva ?? 0 })),
+    consCarb.map((c) => ({ mese: `${c.anno}-${String(c.mese).padStart(2, "0")}`, voce: c.voce, ds: dsAmazon(c.ds), importo: Number(c.importo) })),
+    (ds, giorno, euro) => ({ ds, giorno, litri: 0, euro }),
+  );
   // le "Modifiche - Carburante" sono rimborso di carburante (eRimborsoCarburante, come Carburante e km) anche se la classe salvata è un'altra
   const modCarb = await db.amazonInvoiceLine.groupBy({ by: ["ds", "data", "classe"], where: { data: { gte: new Date(`${da}T00:00:00Z`) }, descrizione: { startsWith: "Modifiche - Carburante", mode: "insensitive" }, classe: { not: "EXTRA_CARBURANTE" } }, _sum: { avere: true } }).catch(() => []);
   const ingresso: Ingresso = {
@@ -121,7 +132,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
         { ds: dsAmazon(m.ds), data: iso(m.data), classe: "EXTRA_CARBURANTE", quantita: 0, avere: Number(m._sum.avere ?? 0), modifica: true },
       ]),
     ],
-    q8: q8.filter((x) => x.station).map((x) => ({ ds: dsAmazon(x.station!), giorno: x.giorno, litri: x._sum.litri ?? 0, euro: x._sum.importoNoIva ?? 0 })),
+    q8: carb.righe,
     forecast: gg.map((g) => ({ ds: g.station, data: g.data, rotte: rotteGiorno(g) })), // stessa regola della pagina Forecast
     picchi, personale: personaleFinale, mezzi: mezziPerMese(consuntivo, mezziCanoni), flotta, sic, std: stdPer,
   };
@@ -136,5 +147,5 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
 
   const recap = await righeRecapBuste(`${anno}-01`).catch(() => []);
   const ultimoInBusta = (g: "SIC" | "STD") => { const r = recapBuste(recap, g, DS_FATTURATO); const m = r.mesi.at(-1); return m ? { mese: m, totale: r.totali[m].teste, perDs: Object.fromEntries(r.stations.map((s) => [s, r.celle[s][m].teste])) } : null; };
-  return { ...c, ultimoMese, novita: nov, inBusta: { SIC: ultimoInBusta("SIC"), STD: ultimoInBusta("STD") }, mezziDaContabilita: mezziCons.length > 0, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
+  return { ...c, ultimoMese, novita: nov, inBusta: { SIC: ultimoInBusta("SIC"), STD: ultimoInBusta("STD") }, mezziDaContabilita: mezziCons.length > 0, mesiCarbContabili: carb.mesiContabili, gls: { flotta: flotta.GLS ?? { attivi: 0, officina: 0, sostitutivi: 0 }, std: stdPer.GLS ?? 0 }, versioneOrganico: orgV?.versione ?? null, versioneStd: std?.versione ?? null };
 }
