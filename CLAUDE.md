@@ -26,6 +26,13 @@ Regole:
 - Le altre maggiorazioni, le festività pagate e i ticket non sono ore.
 - Le ore di "Accordo" del tracking Adecco non le paga come ore lavorate: non si confrontano e stanno a parte (`oreAccordo` in `TrackingPersonaMese`).
 
+## Ogni mese: fattura Europcar (costo vero dei furgoni)
+
+Il file "EUROPCAR <MESE> <ANNO>.xlsx" si trascina in Mezzi → Aggiorna da Lista Targhe → "Fattura del mese di Europcar" (`/vehicles/aggiorna`). Il sito:
+- Salva l'imponibile di ogni riga in `NoleggioFatturaRiga`. Il cliente si prende dal CDC: 5569 = Amazon, 5565 = GLS, gli altri sono altri clienti e non contano. La station è quella del furgone, o la DS scritta in fattura.
+- Mette il totale in `FlottaCostoMese` (fonte `FATTURA`).
+- Nel Cruscotto e nel Conto economico, nel mese della fattura, usa gli importi fatturati al posto dei canoni dei mezzi Europcar (`canoniConFatture` in `src/domain/flotta/fattureNoleggio.ts`). Il consuntivo contabile, dove c'è, vale comunque prima di tutto.
+
 ## Ogni mese: report "Costi del personale PS" (payroll)
 
 Il file contiene Amazon (CDC 5569) e GLS (CDC 5565). Le voci di carenza e integrazione (componente `CARENZA_INTEGR`) alimentano la pagina Persone → Costo della malattia (`/personale-malattia`): più mesi di payroll sono caricati, più la classifica è completa. Tutto il payroll per persona alimenta anche Soldi → Costo per rotta (`/personale-rotta`): un mese di lavoro è completo quando ci sono il suo payroll e quello del mese dopo (che porta le voci variabili). Amazon va in `PayrollRiga` (Costi → Consuntivo), con la station presa dall'anagrafica dei costi e, per chi manca, dall'organico HR. GLS va in `PayrollGlsRiga` (la pagina Costi GLS lo usa senza ricaricare il file). Dopo ogni report nuovo ricontrolla i coefficienti di `src/domain/personale/buste.ts` (stima del costo in Buste paga) contro il costo vero.

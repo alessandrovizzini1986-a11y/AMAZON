@@ -14,7 +14,7 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  */
 export async function caricamenti(): Promise<Caricamento[]> {
   const oggi = oggiRoma();
-  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, presenze] = await Promise.all([
+  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze] = await Promise.all([
     prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "SIC" }, _max: { meseBusta: true } })), prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "STD" }, _max: { meseBusta: true } })),
     prova(() => db.organicoScheda.aggregate({ _max: { versione: true } })), prova(() => db.organicoPersona.aggregate({ _max: { versione: true } })), prova(() => db.stdContratto.aggregate({ _max: { versione: true } })),
     prova(() => db.payrollRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.payrollGlsRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.aditRiga.aggregate({ _max: { meseFattura: true } })),
@@ -24,6 +24,7 @@ export async function caricamenti(): Promise<Caricamento[]> {
     prova(() => db.trackingPersonaMese.aggregate({ _max: { mese: true } })), prova(() => db.telepassAreaC.aggregate({ _max: { caricatoIl: true } })), prova(() => db.telematicaScarico.aggregate({ _max: { giorno: true } })),
     prova(() => db.anagraficaCDL.aggregate({ _max: { meseVersione: true } })), prova(() => db.mogContratto.aggregate({ _max: { versione: true } })),
     prova(() => db.adeccoOreGiorno.aggregate({ _max: { mese: true } })),
+    prova(() => db.noleggioFatturaRiga.aggregate({ _max: { mese: true } })),
     prova(() => db.presenzeFile.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { giorno: "desc" }], select: { anno: true, mese: true, giorno: true } })),
   ]);
   const r: Caricamento[] = [];
@@ -43,6 +44,8 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "L'ultimo periodo coperto da un file di presenze caricato.", da: "i file di presenze caricati in Presenze (gli stessi che il Cruscotto elenca tra le novità)", come: "Mese più recente tra i file salvati; per i CSV Amazon il giorno.", perche: "Senza presenze aggiornate il Fine mese e il confronto con le buste restano indietro." } });
   metti({ id: "cdl", gruppo: P, file: "Anagrafica CDL (costo di ogni dipendente SIC)", ogni: "trimestre", finoA: cdl?._max.meseVersione ?? null, tolleranza: 92, chi: "tu", href: "/costi/parametri#anagrafica", dove: "Costi del personale → Parametri → Anagrafica",
     guida: { cosa: "Il mese dell'ultima anagrafica CDL caricata.", da: "il file CDL di HR", come: "Mese della versione più recente; in ritardo quando ha più di 3 mesi, come l'avviso di Da fare.", perche: "Senza CDL aggiornata la stima del costo SIC usa costi vecchi." } });
+  metti({ id: "fattura-europcar", gruppo: M, file: "Fattura del mese di Europcar (costo vero dei furgoni)", ogni: "mese", finoA: fattNol?._max.mese ?? null, tolleranza: 45, chi: "tu", href: "/vehicles/aggiorna", dove: "Mezzi → Aggiorna da Lista Targhe",
+    guida: { cosa: "L'ultimo mese con la fattura Europcar caricata come costo vero.", da: "il file \"EUROPCAR <MESE> <ANNO>.xlsx\"", come: "Mese più recente tra le fatture salvate; in ritardo dopo 45 giorni.", perche: "Nei mesi con la fattura, Cruscotto e Conto economico usano il costo fatturato invece dei canoni stimati." } });
   metti({ id: "ore-adecco", gruppo: S, file: "Report ore lavorate di Adecco (ore STD giorno per giorno)", ogni: "mese", finoA: oreAdecco?._max.mese ?? null, tolleranza: 45, chi: "tu", href: "/costi/consuntivo", dove: "Costi del personale → Consuntivo",
     guida: { cosa: "L'ultimo mese del Report ore lavorate di Adecco caricato.", da: "il file \"Report ore lavorate MM AAAA\" che arriva con l'ADIT", come: "Mese più recente nelle ore salvate; in ritardo dopo 45 giorni.", perche: "Serve al confronto tra ore pagate da Adecco e tracking (Presenze → Fine mese e Buste paga → Tracking)." } });
   metti({ id: "mog", gruppo: P, file: "File MOG dell'agenzia (contratti STD)", ogni: "mese", finoA: mog?._max.versione ?? null, tolleranza: 40, chi: "tu", href: "/costi/parametri#mog", dove: "Costi del personale → Parametri → File MOG",

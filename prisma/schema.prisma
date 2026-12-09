@@ -2123,3 +2123,19 @@ model AdeccoOreGiorno {
   @@id([cf, giorno])
   @@index([mese, station])
 }
+
+// Fattura mensile di un noleggiatore (oggi Europcar) come costo vero del mese: una riga per riga di fattura.
+// Nei mesi con la fattura, Cruscotto e Conto economico usano questi importi al posto dei canoni di quel noleggiatore.
+model NoleggioFatturaRiga {
+  id         String   @id @default(cuid())
+  mese       String // AAAA-MM della fattura
+  fornitore  String // "Europcar"
+  fattura    String
+  targa      String
+  appalto    String // AMAZON | GLS | ALTRO (dal CDC)
+  station    String? // del furgone sul sito, o la DS scritta in fattura; null = non nostro
+  importo    Decimal  @db.Decimal(12, 2) // imponibile
+  caricatoIl DateTime @default(now())
+
+  @@index([mese, fornitore])
+}

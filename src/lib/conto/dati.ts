@@ -1,4 +1,6 @@
 import "server-only";
+import { canoniConFatture } from "@/domain/flotta/fattureNoleggio";
+import { fattureNoleggio } from "@/lib/flotta/fattureNoleggio";
 import { db } from "@/lib/db";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { costoParcheggio } from "@/domain/fatture/rimborsi";
@@ -45,7 +47,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
     db.telepassRun.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true } }),
     db.costoConsuntivo.findMany({ where: { anno: { in: anni } } }),
     db.parametro.findMany({ where: { chiave: { startsWith: "PARCHEGGIO_" } } }),
-    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }),
+    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, leasingCompany: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }),
     // carburante Amazon con la regola di Rimborsi: righe FuelAllowance (ultimo giorno in fattura) e rifornimenti Q8 per giorno
     db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(`${primo}-01T00:00:00Z`), lt: new Date(`${fineA}-01T00:00:00Z`) }, descrizione: { startsWith: "Fuel", mode: "insensitive" } }, select: { ds: true, data: true, descrizione: true } }),
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${primo}-01`, lt: `${fineA}-01` } }, _sum: { importoNoIva: true } }),
@@ -104,13 +106,15 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
 
   // mezzi: periodi nelle station dallo storico (se manca, la station attuale per la durata del contratto)
   const periodi: PeriodoMezzo[] = veicoli.flatMap((v) => {
-    const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO" };
+    const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO", compagnia: v.leasingCompany };
     const fineDismesso = v.stato === "DISMESSO" ? iso(v.contrattoDataFine) ?? "1900-01-01" : null;
     if (v.stationHistory.length) return v.stationHistory.map((h) => ({ ...base, station: h.station.code, da: iso(h.fromDate)!, a: iso(h.toDate) ?? fineDismesso }));
     return [{ ...base, station: v.station.code, da: iso(v.contrattoDataInizio) ?? "2000-01-01", a: fineDismesso ?? iso(v.contrattoDataFine) }];
   });
   const canoniCache = new Map<string, Record<string, number>>();
-  const canoni = (m: string) => { if (!canoniCache.has(m)) canoniCache.set(m, canoniMese(m, periodi)); return canoniCache.get(m)!; };
+  const fattNol = await fattureNoleggio();
+  // nei mesi con la fattura del noleggiatore valgono gli importi fatturati al posto dei suoi canoni (src/domain/flotta/fattureNoleggio.ts)
+  const canoni = (m: string) => { if (!canoniCache.has(m)) canoniCache.set(m, canoniConFatture(m, periodi, fattNol, canoniMese)); return canoniCache.get(m)!; };
   // furgoni Amazon: stessa regola del Cruscotto (contabilità nei mesi in cui c'è, altrimenti canoni), src/domain/conto/mezziMese.ts
   const contMezzi = (await db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []))
     .map((c) => ({ mese: chiaveMese(c.anno, c.mese), ds: dsAmazon(c.ds), gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }))
