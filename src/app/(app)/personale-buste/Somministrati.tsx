@@ -39,6 +39,24 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
     .filter((c) => station === "TUTTE" || c.station === station)
     .filter((c) => filtro === "TUTTI" || (filtro === "SCADONO" ? scad.has(c) : filtro === "CESSATI" ? cessato(c, al) : !cessato(c, al)))
     .sort((a, b) => (filtro === "SCADONO" ? (a.dataRealeFine ?? "").localeCompare(b.dataRealeFine ?? "") : 0) || `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`));
+  // i numeri del testo filtrano l'elenco dei contratti qui sotto (tutte le station) e ci portano; passandoci sopra mostrano i primi
+  const apriElenco = (f: Filtro) => { setFiltro(f); setStation("TUTTE"); setTimeout(() => document.getElementById("std-elenco")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
+  const diFiltro = (f: Filtro) => cs.filter((c) => (f === "SCADONO" ? scad.has(c) : f === "CESSATI" ? cessato(c, al) : !cessato(c, al)));
+  const Conta = ({ n, f, testo }: { n: number; f: Filtro; testo: string }) => {
+    const xs = diFiltro(f).sort((a, b) => (f === "SCADONO" ? (a.dataRealeFine ?? "").localeCompare(b.dataRealeFine ?? "") : 0) || `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`));
+    const prime = n <= 15 ? xs.slice(0, 12) : [];
+    return (
+      <span className="group relative inline-block">
+        <button type="button" onClick={() => apriElenco(f)} className="text-brand underline" aria-label={`${n} ${testo}: apri l'elenco`}>{n} {testo}</button>
+        {prime.length > 0 && (
+          <span role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm font-normal shadow-lg group-focus-within:block group-hover:block">
+            {prime.map((c) => <span key={`${c.matricola}|${c.contratto}`} className="flex justify-between gap-4"><span className="truncate">{c.cognome} {c.nome} ({c.station === "PIU_STATION" ? c.stationFile : nomeSt(c.station)})</span><span className="whitespace-nowrap font-mono">{f === "CESSATI" ? `finito ${it(c.dataRealeFine)}` : `fine ${fine(c.dataRealeFine)}`}</span></span>)}
+            {xs.length > prime.length && <span className="mt-1 block text-xs text-ink-muted">e altri {xs.length - prime.length}: tocca il numero per vederli tutti</span>}
+          </span>
+        )}
+      </span>
+    );
+  };
   const tot = riep.reduce((s, r) => ({ attivi: s.attivi + r.attivi, cessati: s.cessati + r.cessati, scadono: s.scadono + r.scadono }), { attivi: 0, cessati: 0, scadono: 0 });
 
   const carica = async (files: File[]) => {
@@ -59,9 +77,9 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
   return (
     <section id="std" className="card flex flex-col gap-3 p-4 md:p-5" aria-labelledby="std-titolo">
       <div>
-        <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}<Guida {...{ cosa: "I somministrati dell'agenzia: quanti sono attivi, usciti o in scadenza per station e, sotto, i contratti uno per uno.", da: "Il file dell'agenzia \"Query STD-SL\" che carichi qui ogni mese.", come: "Scadono questo mese = contratti non chiusi con la fine nel mese in corso. Usciti = contratti finiti alla data del file. Il costo orario medio pesa ogni contratto per le sue ore settimanali.", perche: "Per decidere in tempo le proroghe e tenere d'occhio il costo orario." }} /></h2>
+        <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}<Guida {...{ cosa: "I somministrati dell'agenzia: quanti sono attivi, usciti o in scadenza per station e, sotto, i contratti uno per uno.", da: "Il file dell'agenzia \"Query STD-SL\" che carichi qui ogni mese.", come: "Scadono questo mese = contratti non chiusi con la fine nel mese in corso. Usciti = contratti finiti alla data del file. Il costo orario medio pesa ogni contratto per le sue ore settimanali. Tocca un numero del testo (attivi, usciti, scadono) per l'elenco dei contratti qui sotto con quel filtro; passandoci sopra vedi i primi.", perche: "Per decidere in tempo le proroghe e tenere d'occhio il costo orario." }} /></h2>
         <p className="text-sm text-ink-muted">
-          {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: {tot.attivi} attivi, {tot.cessati} usciti, <b>{tot.scadono} scadono questo mese</b>.</> : "Carica il file mensile dell'agenzia (Query STD-SL)."}
+          {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: <Conta n={tot.attivi} f="ATTIVI" testo="attivi" />, <Conta n={tot.cessati} f="CESSATI" testo="usciti" />, <b><Conta n={tot.scadono} f="SCADONO" testo="scadono questo mese" /></b>.</> : "Carica il file mensile dell'agenzia (Query STD-SL)."}
           {medie?.costo ? <> Costo orario medio {eur(medie.costo)} €/h (quello dell&apos;ADIT), pesato sulle ore settimanali.</> : null}
         </p>
         {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato.</p>}
@@ -83,7 +101,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
       )}
       {cs.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div id="std-elenco" className="flex scroll-mt-4 flex-wrap items-center gap-2 text-sm">
             {([["SCADONO", "Scadono questo mese"], ["ATTIVI", "Attivi"], ["CESSATI", "Usciti"], ["TUTTI", "Tutti"]] as [Filtro, string][]).map(([k, l]) => (
               <button key={k} type="button" className={filtro === k ? "btn-primary" : "btn-secondary"} onClick={() => setFiltro(k)}>{l}</button>
             ))}

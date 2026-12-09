@@ -9,7 +9,9 @@ const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ot
 const nomeMese = (m: string) => `${MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap", thn = th + " text-right";
 const td = "px-2 py-1.5 border-b border-slate-100", tdn = td + " text-right tabular-nums";
-type Ordine = "costo" | "giorni" | "euroGiorno" | "carenza";
+type Ordine = "costo" | "giorni" | "euroGiorno" | "carenza" | "carenzaEuro" | "integrazione";
+const NOME_ORDINE: Record<Ordine, string> = { costo: "più costosi", carenza: "più giorni di carenza", carenzaEuro: "più carenza in euro", integrazione: "più integrazione", giorni: "più giorni di malattia", euroGiorno: "più cari al giorno" };
+const scorri = () => document.getElementById("persone")?.scrollIntoView({ behavior: "smooth", block: "start" });
 type TestoGuida = { cosa: string; da: string; come?: string; perche?: string; fonte?: { href: string; nome: string } };
 
 export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { persone: PersonaMalattia[]; perMese: MeseMalattia[]; pagaMediana: number | null; molt: number }) {
@@ -17,10 +19,12 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
   const [cerca, setCerca] = useState("");
   const [ordine, setOrdine] = useState<Ordine>("costo");
   const [soloRipetitori, setSoloRipetitori] = useState(false);
+  // «Il 20% delle persone pesa»: la tabella mostra solo quel 20% (i numeri in alto restano su tutte le persone in elenco)
+  const [soloTop, setSoloTop] = useState(false);
   const stations = useMemo(() => [...new Set(persone.map((p) => p.station).filter(Boolean))].sort(), [persone]);
   const filtrate = useMemo(() => persone.filter((p) => (!station || p.station === station) && (!soloRipetitori || p.ripetitore) && (!cerca || p.nome.toLowerCase().includes(cerca.toLowerCase()))), [persone, station, cerca, soloRipetitori]);
   const ordinate = useMemo(() => [...filtrate].sort((a, b) =>
-    ordine === "giorni" ? b.giorni - a.giorni : ordine === "euroGiorno" ? (b.euroGiorno ?? -1) - (a.euroGiorno ?? -1) : ordine === "carenza" ? (b.ggCarenza ?? -1) - (a.ggCarenza ?? -1) : b.totaleConOneri - a.totaleConOneri), [filtrate, ordine]);
+    ordine === "giorni" ? b.giorni - a.giorni : ordine === "carenzaEuro" ? b.carenza + b.ridotta - (a.carenza + a.ridotta) : ordine === "integrazione" ? b.integrazione - a.integrazione : ordine === "euroGiorno" ? (b.euroGiorno ?? -1) - (a.euroGiorno ?? -1) : ordine === "carenza" ? (b.ggCarenza ?? -1) - (a.ggCarenza ?? -1) : b.totaleConOneri - a.totaleConOneri), [filtrate, ordine]);
   const tot = useMemo(() => {
     const s = (f: (p: PersonaMalattia) => number) => filtrate.reduce((x, p) => x + f(p), 0);
     return { costo: s((p) => p.totaleConOneri), carenza: s((p) => p.carenza + p.ridotta), integrazione: s((p) => p.integrazione), infortunio: s((p) => p.infortunio), giorni: s((p) => p.giorni), ripetitori: filtrate.filter((p) => p.ripetitore).length };
@@ -30,6 +34,11 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
     return { st, persone: l.length, costo, giorni, euroGiorno: giorni ? mal / giorni : null, ripetitori: l.filter((p) => p.ripetitore).length };
   }).sort((a, b) => b.costo - a.costo), [persone, stations]);
   const lordo = tot.carenza + tot.integrazione + tot.infortunio;
+  // il primo 20% per costo: stesse persone di quotaTop (ordine per costo, primi ceil(20%))
+  const top20 = useMemo(() => new Set([...filtrate].sort((a, b) => b.totaleConOneri - a.totaleConOneri).slice(0, Math.ceil(filtrate.length * 0.2)).map((p) => p.matr)), [filtrate]);
+  const inTabella = soloTop ? ordinate.filter((p) => top20.has(p.matr)) : ordinate;
+  const primi = (f: (p: PersonaMalattia) => number, n = 5): [string, string][] => [...filtrate].sort((a, b) => f(b) - f(a)).slice(0, n).filter((p) => f(p) > 0).map((p) => [p.nome, eur(f(p))]);
+  const apri = (o: Ordine, top = false, rip = false) => { setOrdine(o); setSoloTop(top); if (rip) setSoloRipetitori(true); requestAnimationFrame(scorri); };
   const top10Giorni = new Set([...filtrate].sort((a, b) => b.giorni - a.giorni).slice(0, 10).map((p) => p.matr));
   const inComune = ordinate.slice(0, 10).filter((p) => ordine === "costo" && top10Giorni.has(p.matr)).length;
 
@@ -60,14 +69,35 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {([
-          ["Costo a carico azienda", eur(tot.costo), "con oneri e TFR", { cosa: "Quanto è costata all'azienda la malattia (e l'infortunio) delle persone in elenco, nei mesi di payroll caricati.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Carenza + integrazione + infortunio, il tutto aumentato di oneri e TFR stimati (il moltiplicatore è scritto nel riquadro in alto).", perche: "È il conto finale: quanto pesa la malattia sul costo del personale." }],
-          ["Carenza (primi 3 giorni)", lordo ? `${Math.round((tot.carenza / lordo) * 100)}%` : "—", `${eur(tot.carenza)} lordi`, { cosa: "Quanta parte del costo viene dai primi 3 giorni di ogni malattia, che l'azienda paga per intero.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Carenza (anche quella ridotta) diviso il totale lordo di carenza, integrazione e infortunio.", perche: "Se è alta, il costo viene da tante malattie brevi più che da malattie lunghe." }],
-          ["Integrazione dal 4° giorno", eur(tot.integrazione), "lordi", { cosa: "Quanto l'azienda ha aggiunto a quello che paga l'INPS dal 4° giorno di malattia.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Somma delle voci di integrazione delle persone in elenco, al lordo.", perche: "È la parte di costo che viene dalle malattie lunghe." }],
-          ["Il 20% delle persone pesa", `${Math.round(quotaTop(filtrate, 0.2) * 100)}%`, `su ${filtrate.length} persone`, { cosa: "Quanta parte del costo viene dal 20% delle persone più costose.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Si mettono le persone in ordine di costo, si prende il primo 20% e si divide il loro costo per il costo di tutti.", perche: "Dice se il costo è di pochi: in quel caso conviene lavorare su quelle persone." }],
-          ["Ripetitori (54 bis)", String(tot.ripetitori), "carenza ridotta in busta", { cosa: "Quante persone hanno in busta la carenza ridotta (75%, 50% o 25%).", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Si contano le persone con almeno una voce di carenza ridotta: vuol dire che sono oltre il 3° evento dell'anno a ridosso del riposo. Qui comanda quello che ha fatto l'ufficio paghe. Buste paga → Controlli → Carenza fa il conto opposto: conta gli eventi dai calendari in archivio (una malattia a cavallo di due mesi vale un evento solo) e segnala chi andava ridotto ed è stato pagato pieno. Gli eventi di questa pagina sono contati mese per mese.", perche: "Sono le persone con più malattie brevi e ripetute.", fonte: { href: "/personale-buste/controlli?vista=carenza&station=tutte", nome: "Controllo della carenza" } }],
-        ] as [string, string, string, TestoGuida][]).map(([t, v, s, gu]) => (
-          <div key={t} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}<Guida {...gu} /></div><div className="mt-1 text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-ink-faint">{s}</div></div>
-        ))}
+          ["Costo a carico azienda", eur(tot.costo), "con oneri e TFR", { cosa: "Quanto è costata all'azienda la malattia (e l'infortunio) delle persone in elenco, nei mesi di payroll caricati.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Carenza + integrazione + infortunio, il tutto aumentato di oneri e TFR stimati (il moltiplicatore è scritto nel riquadro in alto). Tocca il numero per l'elenco delle persone dalla più costosa.", perche: "È il conto finale: quanto pesa la malattia sul costo del personale." }],
+          ["Carenza (primi 3 giorni)", lordo ? `${Math.round((tot.carenza / lordo) * 100)}%` : "—", `${eur(tot.carenza)} lordi`, { cosa: "Quanta parte del costo viene dai primi 3 giorni di ogni malattia, che l'azienda paga per intero.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Carenza (anche quella ridotta) diviso il totale lordo di carenza, integrazione e infortunio. Tocca il numero per l'elenco delle persone con più carenza in euro.", perche: "Se è alta, il costo viene da tante malattie brevi più che da malattie lunghe." }],
+          ["Integrazione dal 4° giorno", eur(tot.integrazione), "lordi", { cosa: "Quanto l'azienda ha aggiunto a quello che paga l'INPS dal 4° giorno di malattia.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Somma delle voci di integrazione delle persone in elenco, al lordo. Tocca il numero per l'elenco delle persone con più integrazione.", perche: "È la parte di costo che viene dalle malattie lunghe." }],
+          ["Il 20% delle persone pesa", `${Math.round(quotaTop(filtrate, 0.2) * 100)}%`, `su ${filtrate.length} persone`, { cosa: "Quanta parte del costo viene dal 20% delle persone più costose.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Si mettono le persone in ordine di costo, si prende il primo 20% e si divide il loro costo per il costo di tutti. Tocca il numero per vedere nell'elenco solo quel 20%.", perche: "Dice se il costo è di pochi: in quel caso conviene lavorare su quelle persone." }],
+          ["Ripetitori (54 bis)", String(tot.ripetitori), "carenza ridotta in busta", { cosa: "Quante persone hanno in busta la carenza ridotta (75%, 50% o 25%).", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Si contano le persone con almeno una voce di carenza ridotta: vuol dire che sono oltre il 3° evento dell'anno a ridosso del riposo. Qui comanda quello che ha fatto l'ufficio paghe. Buste paga → Controlli → Carenza fa il conto opposto: conta gli eventi dai calendari in archivio (una malattia a cavallo di due mesi vale un evento solo) e segnala chi andava ridotto ed è stato pagato pieno. Gli eventi di questa pagina sono contati mese per mese. Tocca il numero per vedere nell'elenco solo i ripetitori.", perche: "Sono le persone con più malattie brevi e ripetute.", fonte: { href: "/personale-buste/controlli?vista=carenza&station=tutte", nome: "Controllo della carenza" } }],
+        ] as [string, string, string, TestoGuida][]).map(([t, v, s, gu], i) => {
+          // dove porta ogni numero: ordine o filtro dell'elenco «Persone», più l'anteprima delle prime righe
+          const dove = [
+            { attivo: ordine === "costo" && !soloTop, vai: () => apri("costo"), righe: primi((p) => p.totaleConOneri), tot: filtrate.length },
+            { attivo: ordine === "carenzaEuro" && !soloTop, vai: () => apri("carenzaEuro"), righe: primi((p) => p.carenza + p.ridotta), tot: filtrate.filter((p) => p.carenza + p.ridotta > 0).length },
+            { attivo: ordine === "integrazione" && !soloTop, vai: () => apri("integrazione"), righe: primi((p) => p.integrazione), tot: filtrate.filter((p) => p.integrazione > 0).length },
+            { attivo: soloTop, vai: () => apri("costo", true), righe: primi((p) => p.totaleConOneri, Math.min(10, top20.size)), tot: top20.size },
+            { attivo: soloRipetitori, vai: () => apri(ordine, false, true), righe: filtrate.filter((p) => p.ripetitore).sort((a, b) => b.totaleConOneri - a.totaleConOneri).slice(0, 12).map((p): [string, string] => [p.nome, eur(p.totaleConOneri)]), tot: tot.ripetitori },
+          ][i];
+          const altri = dove.tot - dove.righe.length;
+          return (
+            <div key={t} className={`group card relative p-4 transition-colors ${dove.attivo ? "border-brand ring-2 ring-brand/30" : "hover:border-brand"}`}>
+              <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}<Guida {...gu} /></div>
+              <button type="button" onClick={dove.vai} className="mt-1 block text-left text-2xl font-bold tabular-nums hover:underline" aria-label={`${t}: ${v}. Apri l'elenco delle persone`}>{v}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
+              <div className="text-xs text-ink-faint">{s}</div>
+              {dove.righe.length > 0 && (
+                <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm shadow-lg group-focus-within:block group-hover:block">
+                  {dove.righe.map(([a, b], j) => <span key={`${a}|${j}`} className="flex justify-between gap-4"><span className="truncate">{a}</span><span className="whitespace-nowrap font-mono">{b}</span></span>)}
+                  {altri > 0 && <span className="mt-1 block text-xs text-ink-muted">e altri {altri}: tocca il numero per vederli tutti</span>}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -92,24 +122,27 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
         </section>
       </div>
 
-      <section className="card flex flex-col gap-3 p-4">
+      <section id="persone" className="card flex scroll-mt-4 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-2 text-base font-semibold">Persone<Guida {...{ cosa: "Le persone una per una, con giorni di malattia, eventi, carenza, integrazione, infortunio e costo totale. In giallo i ripetitori.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione. I giorni di malattia vengono dal calendario presenze delle buste paga (LUL). Gli eventi vengono dallo stesso calendario.", come: "Totale con oneri = carenza + integrazione + infortunio, aumentati di oneri e TFR stimati. I giorni di carenza sono stimati: euro di carenza diviso la paga di un giorno. Se gli eventi non ci sono, si mostra il minimo (3 giorni di carenza per evento).", perche: "Per sapere chi costa di più e perché: chi ha tanti eventi brevi costa più di chi ha una malattia lunga." }} /></h2>
           <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station"><option value="">Tutte le station</option>{stations.map((s) => <option key={s}>{s}</option>)}</select>
           <select className="input w-auto" value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)} aria-label="Ordina per">
-            <option value="costo">Più costosi</option><option value="carenza">Più giorni di carenza (più eventi)</option><option value="giorni">Più giorni di malattia</option><option value="euroGiorno">Più cari al giorno</option>
+            <option value="costo">Più costosi</option><option value="carenzaEuro">Più carenza in euro</option><option value="integrazione">Più integrazione</option><option value="carenza">Più giorni di carenza (più eventi)</option><option value="giorni">Più giorni di malattia</option><option value="euroGiorno">Più cari al giorno</option>
           </select>
           <input className="input w-48" placeholder="Cerca nome" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label="Cerca nome" />
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={soloRipetitori} onChange={(e) => setSoloRipetitori(e.target.checked)} /> solo ripetitori</label>
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={soloTop} onChange={(e) => setSoloTop(e.target.checked)} /> solo il 20% più costoso</label>
           <button type="button" className="btn-secondary ml-auto" onClick={excel}>Scarica Excel</button>
         </div>
-        {ordine === "costo" && filtrate.length > 20 && <p className="text-sm text-ink-muted">Dei primi 10 per costo, {inComune} su 10 sono anche tra i primi 10 per giorni di malattia: gli altri costano per il numero di eventi, non per la durata.</p>}
+        <p className="text-sm font-semibold">{inTabella.length} {inTabella.length === 1 ? "persona" : "persone"} · {NOME_ORDINE[ordine]}{soloRipetitori ? " · solo ripetitori" : ""}{soloTop ? " · solo il 20% più costoso" : ""}{station ? ` · ${station}` : ""}
+          {(soloRipetitori || soloTop || station || cerca) && <button type="button" className="ml-3 text-sm font-normal text-brand underline" onClick={() => { setSoloRipetitori(false); setSoloTop(false); setStation(""); setCerca(""); }}>togli i filtri</button>}</p>
+        {ordine === "costo" && !soloTop && filtrate.length > 20 && <p className="text-sm text-ink-muted">Dei primi 10 per costo, {inComune} su 10 sono anche tra i primi 10 per giorni di malattia: gli altri costano per il numero di eventi, non per la durata.</p>}
         <div className="max-h-[640px] overflow-auto"><table className="w-full text-sm">
           <thead className="sticky top-0 bg-white"><tr>
             <th className={th}>#</th><th className={th}>Persona</th><th className={th}>Station</th><th className={thn}>Giorni</th><th className={thn} title="giorni pagati come carenza, stimati dagli euro">Gg carenza</th><th className={thn} title="eventi dal calendario delle buste; se mancano, il minimo (3 giorni di carenza per evento)">Eventi</th>
             <th className={thn}>Carenza</th><th className={thn}>Integrazione</th><th className={thn}>Infortunio</th><th className={thn}>Totale con oneri</th><th className={thn}>€ per giorno</th>
           </tr></thead>
-          <tbody>{ordinate.map((p, i) => (
+          <tbody>{inTabella.map((p, i) => (
             <tr key={p.matr} className={p.ripetitore ? "bg-warn-soft" : ""}>
               <td className={td + " text-ink-muted"}>{i + 1}</td>
               <td className={td + " font-medium"}>{p.station !== "GLS" && p.matr ? <a className="text-brand underline" href={`/personale-buste/archivio?${new URLSearchParams({ codice: p.matr, gruppo: "SIC" })}`} title="Apri i cedolini della persona">{p.nome}</a> : p.nome}{p.ripetitore && <span className="ml-1 rounded bg-warn px-1 text-[10px] font-bold text-white" title="ha carenza ridotta in busta: oltre il 3° evento a ridosso del riposo (art. 54 bis)">54 bis</span>}</td>

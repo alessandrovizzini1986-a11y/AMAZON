@@ -1,4 +1,5 @@
 import { Guida } from "@/components/Guida";
+import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/auth";
@@ -27,7 +28,7 @@ const RIGHE_SUBITO = 60;
 
 type Riga = { id: string; meseBusta: string; gruppo: string; station: string; codice: string; nome: string; qualifica: string; livello: string; totCompetenze: number | null; totTrattenute: number | null; netto: number | null; oreLav: number | null; ggLav: number | null; daControllare: boolean; dataCessazione: string | null };
 
-export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; codice?: string; vista?: string; tutte?: string }> }) {
+export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; codice?: string; vista?: string; tutte?: string; controllare?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
   // ?codice=…&mese=… apre il cedolino di quella persona in quel mese (lo usano i Controlli dalle buste); se non c'è, o senza mese,
@@ -185,10 +186,17 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   const pill = (attivo: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const url = (p: Record<string, string>) => { // station e vista sempre scritte: il sito ricorda gli ultimi filtri e senza il valore esplicito rimetterebbe quelli vecchi
     const u = new URLSearchParams({ mese, gruppo, station: station || "tutte", vista: sp.vista === "voci" ? "voci" : "persone", ...p }); for (const [k, v] of [...u]) if (!v) u.delete(k); return `/personale-buste/archivio?${u}`; };
-  const daContr = righe.filter((r) => r.daControllare).length;
+  const daContrRighe = righe.filter((r) => r.daControllare), daContr = daContrRighe.length;
+  // ?controllare=1 (dalla tessera «Da controllare»): l'elenco mostra solo i cedolini segnati da controllare; le tessere contano sempre tutti
+  const soloDaContr = sp.controllare === "1" && !voci;
+  const elenco = soloDaContr ? daContrRighe : righe;
   // a video le prime righe; tessere, totali ed Excel contano sempre tutti i cedolini trovati
-  const aVideo = sp.tutte === "1" ? righe : righe.slice(0, RIGHE_SUBITO);
-  const hrefTutte = codiceEsatto ? `/personale-buste/archivio?${new URLSearchParams({ codice: codiceEsatto, ...(gruppoCodice ? { gruppo: gruppoCodice } : {}), tutte: "1" })}` : q ? `/personale-buste/archivio?${new URLSearchParams({ q, tutte: "1" })}` : url({ tutte: "1" });
+  const aVideo = sp.tutte === "1" ? elenco : elenco.slice(0, RIGHE_SUBITO);
+  // stessi filtri dell'elenco (mese, gruppo, station, oppure la ricerca), con o senza «solo da controllare»
+  const conFiltri = (p: Record<string, string>) => codiceEsatto ? `/personale-buste/archivio?${new URLSearchParams({ codice: codiceEsatto, ...(gruppoCodice ? { gruppo: gruppoCodice } : {}), ...p })}` : q ? `/personale-buste/archivio?${new URLSearchParams({ q, ...p })}` : url(p);
+  const hrefTutte = conFiltri({ tutte: "1", ...(soloDaContr ? { controllare: "1" } : {}) });
+  const hrefDaContr = `${conFiltri({ vista: "persone", controllare: "1" })}#elenco`;
+  const hrefTogli = `${conFiltri({})}#elenco`;
   const mesiCon = new Set(mesi.filter((m) => m.gruppo === gruppo).map((m) => m.meseBusta));
 
   return (
@@ -219,13 +227,17 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {/* con la ricerca le righe sono di mesi e gruppi diversi: si mostra solo quanti cedolini, gli importi sommati non dicono niente */}
-        {([["Cedolini", num(righe.length, 0), "Quanti cedolini ci sono nell'elenco qui sotto.", "Conta i cedolini trovati."], ...(q ? [] : [["Competenze", num(somma((r) => r.totCompetenze), 0), "Il totale delle competenze dei cedolini dell'elenco.", "Somma del totale competenze scritto in ogni busta."], ["Trattenute", num(somma((r) => r.totTrattenute), 0), "Il totale delle trattenute dei cedolini dell'elenco.", "Somma del totale trattenute scritto in ogni busta."], ["Netto", num(somma((r) => r.netto), 0), "Il netto pagato con i cedolini dell'elenco.", "Somma del netto scritto in ogni busta."]]), ["Da controllare", num(daContr, 0), "Cedolini in cui la somma delle righe lette non torna con i totali della busta.", "Righe lette dal PDF confrontate con i totali del cedolino; sono segnati nella colonna a destra dell'elenco."]] as string[][]).map(([l, v, cosa, come]) => (
-          <div key={l} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l}<Guida cosa={cosa} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={come} perche={"Per avere i numeri dell'elenco prima di aprire le buste."} /></div><div className="mt-1 text-xl font-bold tabular-nums md:text-2xl">{v}</div></div>
+        {/* ogni numero porta all'elenco dei cedolini che somma (#elenco, senza il filtro «da controllare»); «Da controllare» filtra l'elenco a quei cedolini */}
+        {([["Cedolini", num(righe.length, 0), "Quanti cedolini ci sono nell'elenco qui sotto.", "Conta i cedolini trovati. Tocca il numero per l'elenco."], ...(q ? [] : [["Competenze", num(somma((r) => r.totCompetenze), 0), "Il totale delle competenze dei cedolini dell'elenco.", "Somma del totale competenze scritto in ogni busta. Tocca il numero per l'elenco, con le competenze di ogni busta."], ["Trattenute", num(somma((r) => r.totTrattenute), 0), "Il totale delle trattenute dei cedolini dell'elenco.", "Somma del totale trattenute scritto in ogni busta. Tocca il numero per l'elenco, con le trattenute di ogni busta."], ["Netto", num(somma((r) => r.netto), 0), "Il netto pagato con i cedolini dell'elenco.", "Somma del netto scritto in ogni busta. Tocca il numero per l'elenco, con il netto di ogni busta."]])] as string[][]).map(([l, v, cosa, come]) => (
+          <NumeroDettaglio key={l} etichetta={l} valore={v} href={voci ? "#elenco" : hrefTogli} guida={{ cosa, da: "i PDF dei LUL letti e salvati nell'Archivio buste", come, perche: "Per avere i numeri dell'elenco prima di aprire le buste." }} />
         ))}
+        <NumeroDettaglio etichetta="Da controllare" valore={num(daContr, 0)} href={hrefDaContr} attivo={soloDaContr} tono={daContr ? "warn" : undefined}
+          anteprima={daContrRighe.slice(0, 12).map((r) => [`${r.nome || "(senza nome)"}${station ? "" : ` (${r.station})`}`, q ? nomeMese(r.meseBusta) : r.codice] as [string, string])} totaleRighe={daContr}
+          guida={{ cosa: "Cedolini in cui la somma delle righe lette non torna con i totali della busta.", da: "i PDF dei LUL letti e salvati nell'Archivio buste", come: "Righe lette dal PDF confrontate con i totali del cedolino; sono segnati nella colonna a destra dell'elenco. Tocca il numero per vedere nell'elenco solo questi cedolini; passandoci sopra vedi i primi.", perche: "Per avere i numeri dell'elenco prima di aprire le buste." }} />
       </div>
 
       {voci ? (
-        <section className="card p-4 md:p-5">
+        <section id="elenco" className="scroll-mt-4 card p-4 md:p-5">
           <h2 className="text-[19px] font-semibold">Totali per voce — {gruppo} {station || "tutte le station"}, busta di {nomeMese(mese)}<Guida cosa={"Tutte le voci pagate o trattenute nel mese, sommate su tutte le persone scelte."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Somma di quantità, competenze e trattenute per codice voce; \"persone\" conta chi ha la voce."} perche={"Per vedere quanto pesa ogni voce (straordinari, trasferte, malattia…) in una station."} /></h2>
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Sezione</th><th>Voce</th><th>Descrizione</th><th className="text-right">Persone</th><th className="text-right">Ore / giorni</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th></tr></thead>
@@ -233,8 +245,8 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
           </table></div>
         </section>
       ) : (
-        <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{q ? `Cedolini che contengono "${q}"` : `${gruppo} ${station || "tutte le station"} — busta di ${nomeMese(mese)}`}<Guida cosa={"Una riga per cedolino: persona, qualifica, giorni, competenze, trattenute e netto. Il nome apre la busta completa."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Valori scritti in busta. \"Da controllare\" = la somma delle righe non torna con i totali."} perche={"È l'elenco da cui aprire ogni busta, senza ricaricare i PDF."} /></h2>
+        <section id="elenco" className="scroll-mt-4 card p-4 md:p-5">
+          <h2 className="text-[19px] font-semibold">{q ? `Cedolini che contengono "${q}"` : `${gruppo} ${station || "tutte le station"} — busta di ${nomeMese(mese)}`}{soloDaContr && ` · da controllare — ${elenco.length} ${elenco.length === 1 ? "cedolino" : "cedolini"}`}{soloDaContr && <Link href={hrefTogli} className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa={"Una riga per cedolino: persona, qualifica, giorni, competenze, trattenute e netto. Il nome apre la busta completa."} da={"i PDF dei LUL letti e salvati nell'Archivio buste"} come={"Valori scritti in busta. \"Da controllare\" = la somma delle righe non torna con i totali."} perche={"È l'elenco da cui aprire ogni busta, senza ricaricare i PDF."} /></h2>
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Nome</th>{q && <th>Busta</th>}<th>Station</th><th>Codice</th><th>Qualifica</th><th className="text-right">Ore lav.</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th><th className="text-right">Netto</th><th /></tr></thead>
             <tbody>
@@ -246,11 +258,11 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
                   <td>{r.daControllare && <span className="badge-warn">da controllare</span>}</td>
                 </tr>
               ))}
-              {!righe.length && <tr><td colSpan={9} className="text-ink-muted">Nessun cedolino.</td></tr>}
+              {!elenco.length && <tr><td colSpan={9} className="text-ink-muted">Nessun cedolino{soloDaContr ? " da controllare" : ""}.</td></tr>}
             </tbody>
           </table></div>
           {q && righe.length >= 1500 && <p className="mt-3 text-sm text-warn">La ricerca mostra al massimo 1500 cedolini: scrivi un nome o un codice più preciso.</p>}
-          {aVideo.length < righe.length && <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {aVideo.length} cedolini di {righe.length}. I numeri in alto e l&apos;Excel li contano tutti. Cerca un nome qui sopra, oppure <Link className="btn-secondary" href={hrefTutte} scroll={false}>Mostra tutte le {righe.length} righe</Link></p>}
+          {aVideo.length < elenco.length && <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {aVideo.length} cedolini di {elenco.length}. I numeri in alto e l&apos;Excel li contano tutti. Cerca un nome qui sopra, oppure <Link className="btn-secondary" href={hrefTutte} scroll={false}>Mostra tutte le {elenco.length} righe</Link></p>}
         </section>
       )}
     </div>

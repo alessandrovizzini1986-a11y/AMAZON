@@ -91,7 +91,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Tessera l="Persone con il forfait" href="#chi-forfait" v={num(pers.length, 0)} g={{ cosa: `Quante persone di ${dove} hanno avuto il forfait almeno in una busta del ${anno}.`, da: ARCHIVIO, come: "Conta chi ha la voce \"Straordinario a forfait\" con un importo." }} />
-          <Tessera l="Buste con forfait" v={num(tutte.length, 0)} g={{ cosa: "Quante buste dell'anno contengono il forfait.", da: ARCHIVIO, come: "Una busta per persona e mese con la voce di forfait pagata." }} />
+          <Tessera l="Buste con forfait" href="#chi-forfait" v={num(tutte.length, 0)} g={{ cosa: "Quante buste dell'anno contengono il forfait.", da: ARCHIVIO, come: "Una busta per persona e mese con la voce di forfait pagata. Tocca il numero per il riepilogo per persona («Chi ha il forfait»): il nome apre i suoi cedolini." }} />
           <Tessera l="Buste da contestare" href="#da-contestare" v={num(err.length, 0)} rosso={err.length > 0} g={{ cosa: "Buste in cui c'è il forfait e, insieme, straordinari o supplementari pagati.", da: ARCHIVIO, come, perche: "Il forfait copre già gli straordinari: se vengono pagati anche a ore, l'azienda paga due volte." }} />
           <Tessera l="Straordinari pagati in più" href="#da-contestare" v={`${num(pagati)} €`} rosso={pagati > 0} g={{ cosa: "La somma di straordinari e supplementari pagati nelle buste da contestare.", da: ARCHIVIO, come: "Somma delle competenze di quelle voci; le maggiorazioni non sono comprese.", perche: "È la cifra da chiedere indietro o da far correggere all'ufficio paghe." }} />
         </div>
