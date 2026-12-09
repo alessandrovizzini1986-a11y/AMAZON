@@ -9,6 +9,8 @@ import type { ContrattoStd } from "@/domain/personale/std";
 import { BusteClient, type SchedaBuste, type DatiBuste } from "./BusteClient";
 import { Incroci } from "./Incroci";
 import { Confronto } from "./Confronto";
+import { ConfrontoAdecco } from "./ConfrontoAdecco";
+import { datiOreAdecco } from "@/lib/personale/oreAdecco";
 import { datiConfronto, stimeSaldi } from "@/lib/personale/confronto";
 import { rateiFerie, valoriAssenze } from "@/lib/personale/ratei";
 import { incrociOrganico } from "@/lib/personale/organico";
@@ -42,7 +44,7 @@ const GUIDE: Record<string, { cosa: string; da: string; come: string; perche: st
   tracking: { cosa: "Le ore che la station ha scritto nel tracking contro quelle pagate in busta, persona per persona.", da: "Presenze → Fine mese e le buste", come: "Confronto voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldi di ferie che scendono dalla parte sbagliata." },
 };
 
-export default async function PersonaleBustePage({ searchParams }: { searchParams: Promise<{ cliente?: string; confronto?: string; scheda?: string; tutte?: string; anno?: string }> }) {
+export default async function PersonaleBustePage({ searchParams }: { searchParams: Promise<{ cliente?: string; confronto?: string; scheda?: string; tutte?: string; anno?: string; adecco?: string }> }) {
   await requireSuperAdmin();
   const q = await searchParams;
   const gls = q.cliente === "gls", dove = gls ? "GLS" : { not: "GLS" };
@@ -57,7 +59,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   // voci: ogni scheda legge solo quelle che usa. Costo e Ore guardano le sole righe di categoria (voce = ""), Ore solo due categorie.
   const doveVoci = serve("voci") ? { station: dove, mese: nelAnno } : serve("ore") ? { station: dove, mese: nelAnno, voce: "", categoria: { in: ["STRAORDINARI", "MAGGIORAZIONI"] } } : { station: dove, mese: nelAnno, voce: "" };
   // tutte le letture che non dipendono l'una dall'altra partono insieme
-  const [tot, voci, ore, ratei, rotte, addebiti, rolExf, incroci, std, confronto, rateiF] = await Promise.all([
+  const [tot, voci, ore, ratei, rotte, addebiti, rolExf, incroci, std, confronto, rateiF, oreAdecco] = await Promise.all([
     db.personaleBustaMese.findMany({ where: { station: dove, mese: nelAnno }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
     serve("costo", "voci", "ore") ? db.personaleBustaVoce.findMany({ where: doveVoci }) : niente<Awaited<ReturnType<typeof db.personaleBustaVoce.findMany>>[number]>(),
     serve("ore") ? db.personaleOrePersona.findMany({ where: { station: dove, mese: nelAnno }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, qualifica: true, oreLav: true, ggLav: true, oreStr: true, oreMagg: true } }) : niente<OrePersona>(),
@@ -69,6 +71,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
     serve("organico") ? ultimaQueryStd() : null,
     serve("tracking") && !gls ? datiConfronto(q.confronto) : null,
     gls || !serve("costo") ? [] : rateiFerie(),
+    serve("tracking") && !gls ? datiOreAdecco(q.adecco) : null,
   ]);
   const o = ore as OrePersona[];
   const r = ratei.map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];
@@ -128,6 +131,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
       {scheda === "organico" && incroci && <Incroci d={incroci} />}
       {scheda === "organico" && <Somministrati key={gls ? "std-gls" : "std"} dati={stdScheda} gls={gls} oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })} />}
       {scheda === "tracking" && confronto && <Confronto d={confronto} />}
+      {scheda === "tracking" && oreAdecco && <ConfrontoAdecco d={oreAdecco} url={(m) => `${url({ adecco: m })}#adecco`} />}
       {SCHEDA_CLIENT[scheda] && (tot.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora buste caricate.</p> : <BusteClient key={`${gls ? "gls" : "amazon"}-${scheda}`} dati={dati} gls={gls} scheda={SCHEDA_CLIENT[scheda]} />)}
       {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} tutte={q.tutte === "1"} hrefTutte={`${url({ tutte: "1" })}#rol-exf`} />}
       <p className="text-sm text-ink-muted print:hidden">Cerchi altro? <Link className="text-brand underline" href="/personale-buste/controlli?vista=forfait">Controlli sulle buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=persone">Archivio buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=recap">Persone per mese</Link> · <Link className="text-brand underline" href="/personale-buste/anagrafica">Anagrafica HR completa</Link></p>

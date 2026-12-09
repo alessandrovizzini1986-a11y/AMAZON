@@ -6,7 +6,7 @@
 import type { Lavoratore } from "@/domain/presenze/lavoratori";
 import { chiaveNome } from "./organico";
 
-export type OreTracking = { mese: string; station: string; gruppo: string; chiave: string; cf: string; matricola: string; nome: string; contratto: string; oreLavoro: number; oreStraord: number; oreSuppl: number; oreFerie: number; ggFerie: number; oreRol: number; oreExf: number; oreMalattia: number; oreInfortunio: number; oreAltro: number };
+export type OreTracking = { mese: string; station: string; gruppo: string; chiave: string; cf: string; matricola: string; nome: string; contratto: string; oreLavoro: number; oreAccordo?: number; oreStraord: number; oreSuppl: number; oreFerie: number; ggFerie: number; oreRol: number; oreExf: number; oreMalattia: number; oreInfortunio: number; oreAltro: number };
 export type OreBusta = { meseLavoro: string; station: string; gruppo: string; cf: string; codice: string; nome: string; oreStraord: number; oreSuppl: number; oreFerie: number; ggFerie: number; oreRol: number; oreExf: number; oreMalattia: number; oreInfortunio: number };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -17,10 +17,10 @@ export function oreDalTracking(lavoratori: Lavoratore[], mese: string, station: 
   for (const l of lavoratori) {
     const cf = l.cf.trim().toUpperCase(), chiave = cf || l.matricola || l.nome.trim().toUpperCase();
     if (!chiave) continue;
-    const x = out.get(chiave) ?? { mese, station, gruppo, chiave, cf, matricola: l.matricola, nome: l.nome.trim(), contratto: l.contratto, oreLavoro: 0, oreStraord: 0, oreSuppl: 0, oreFerie: 0, ggFerie: 0, oreRol: 0, oreExf: 0, oreMalattia: 0, oreInfortunio: 0, oreAltro: 0 };
+    const x = out.get(chiave) ?? { mese, station, gruppo, chiave, cf, matricola: l.matricola, nome: l.nome.trim(), contratto: l.contratto, oreLavoro: 0, oreAccordo: 0, oreStraord: 0, oreSuppl: 0, oreFerie: 0, ggFerie: 0, oreRol: 0, oreExf: 0, oreMalattia: 0, oreInfortunio: 0, oreAltro: 0 };
     for (const [giorno, g] of Object.entries(l.giorni)) {
       if (!giorno.startsWith(mese)) continue;
-      x.oreLavoro += (g.Standard ?? 0) + (g.Accordo ?? 0);
+      x.oreLavoro += (g.Standard ?? 0) + (g.Accordo ?? 0); x.oreAccordo = (x.oreAccordo ?? 0) + (g.Accordo ?? 0);
       x.oreStraord += g.Straordinario ?? 0; x.oreSuppl += g.Supplementare ?? 0;
       x.oreFerie += g.FERIE ?? 0; if ((g.FERIE ?? 0) > 0) x.ggFerie += 1;
       x.oreRol += g.ROL ?? 0; x.oreExf += g.ExF ?? 0; x.oreMalattia += g.MALATTIA ?? 0; x.oreInfortunio += g.INFORTUNIO ?? 0;
@@ -28,7 +28,7 @@ export function oreDalTracking(lavoratori: Lavoratore[], mese: string, station: 
     }
     out.set(chiave, x);
   }
-  return [...out.values()].map((x) => ({ ...x, oreLavoro: r2(x.oreLavoro), oreStraord: r2(x.oreStraord), oreSuppl: r2(x.oreSuppl), oreFerie: r2(x.oreFerie), oreRol: r2(x.oreRol), oreExf: r2(x.oreExf), oreMalattia: r2(x.oreMalattia), oreInfortunio: r2(x.oreInfortunio), oreAltro: r2(x.oreAltro) }));
+  return [...out.values()].map((x) => ({ ...x, oreLavoro: r2(x.oreLavoro), oreAccordo: r2(x.oreAccordo ?? 0), oreStraord: r2(x.oreStraord), oreSuppl: r2(x.oreSuppl), oreFerie: r2(x.oreFerie), oreRol: r2(x.oreRol), oreExf: r2(x.oreExf), oreMalattia: r2(x.oreMalattia), oreInfortunio: r2(x.oreInfortunio), oreAltro: r2(x.oreAltro) }));
 }
 
 export const VOCI = ["ferie", "rol", "exf", "straord", "suppl", "malattia"] as const;

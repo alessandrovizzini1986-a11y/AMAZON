@@ -1810,6 +1810,7 @@ model TrackingPersonaMese {
   nome          String   @default("")
   contratto     String   @default("")
   oreLavoro     Float    @default(0) // Standard + Accordo
+  oreAccordo    Float    @default(0) // di cui Accordo (Adecco non le paga come ore lavorate)
   oreStraord    Float    @default(0)
   oreSuppl      Float    @default(0)
   oreFerie      Float    @default(0)
@@ -2100,4 +2101,25 @@ model ControlloCaso {
 
   @@id([controllo, chiave])
   @@index([vistoIl])
+}
+
+// "Report ore lavorate" di Adecco: ore pagate per persona e giorno, Amazon (CDC 5569) e GLS distribuzione Bologna.
+// Serve al confronto con il tracking (Presenze → Fine mese e Buste paga → Tracking). Niente indirizzi né costi.
+model AdeccoOreGiorno {
+  cf            String
+  giorno        String // AAAA-MM-GG
+  mese          String // AAAA-MM
+  station       String
+  nome          String
+  lavoro        Float  @default(0)
+  straord       Float  @default(0)
+  suppl         Float  @default(0)
+  ferie         Float  @default(0)
+  permessi      Float  @default(0)
+  malattia      Float  @default(0)
+  infortunio    Float  @default(0)
+  nonRetribuite Float  @default(0)
+
+  @@id([cf, giorno])
+  @@index([mese, station])
 }

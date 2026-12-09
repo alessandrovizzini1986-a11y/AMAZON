@@ -8,7 +8,7 @@ import { at, text, type Cell, type SheetGrid } from "@/domain/presenze/grid";
 
 export const CDC_AMAZON = 5569;
 /** Esclusa per regola del kit (non è un driver Amazon). */
-const ESCLUSI: [string, string][] = [["sacchetti", "sara"]];
+export const ESCLUSI: [string, string][] = [["sacchetti", "sara"]];
 
 export type VoceAdit = "STANDARD" | "MAGG50" | "SUPP18" | "STR30" | "STR65" | "TRASFERTA" | "FESTIVITA" | "CTRB_DIGNITA" | "FERIE_PERM_GOD" | "CARENZA" | "RIVAL_RATEI" | "INTEGR_MOG" | "ALTRO";
 export const VOCI_ORE: VoceAdit[] = ["STANDARD", "MAGG50", "SUPP18", "STR30", "STR65"];

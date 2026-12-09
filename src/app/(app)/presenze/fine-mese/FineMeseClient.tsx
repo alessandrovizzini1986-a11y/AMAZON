@@ -22,6 +22,7 @@ import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { BloccoMog } from "../BloccoMog";
+import { BloccoAdecco } from "../BloccoAdecco";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 
 const oggiIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -248,6 +249,7 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
       )}
 
       {canRun && mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} modo="finemese" canSave={canRun} />}
+      {canRun && mogIn && !lavoro && <BloccoAdecco mese={mogIn.mese} tracking={mogIn.tracking} />}
 
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli di fine mese salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>

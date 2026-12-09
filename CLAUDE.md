@@ -15,6 +15,17 @@ Quando il titolare carica i PDF delle buste del mese (SIC per station, GLS) e il
 
 Il titolare carica da solo in Buste paga → "Somministrati STD" il file dell'agenzia "Query STD-SL al <data>" (tabella `StdContratto`, versione = data nel nome del file). Il sito tiene solo CDC 5569 (Amazon) e 5565 con progetto "GLS - Servizi di distribuzione Bologna", e non salva codici fiscali, indirizzi, email o cellulari. La stima STD in Costi usa le tariffe dell'ADIT. Il costo orario del file (colonna "Costo", uguale allo Standard dell'ADIT: 20,86 €/h a ottobre 2026; la colonna "Tariffa", circa +8%, non è quella fatturata) fa da campanello: se il file è più recente dell'ADIT e il costo più diffuso tra gli Amazon si scosta di oltre l'1% dallo Standard, tutte le tariffe a ore si spostano della stessa percentuale (`adeguaTariffe` in `src/domain/personale/std.ts`) e Costi → Fine mese lo segnala.
 
+## Ogni mese: file di Adecco (ADIT e Report ore lavorate)
+
+Con la mail di Adecco arrivano tre file. "Doc. emessi ADIT STD-SL" va in `AditRiga` e "Report ore lavorate MM AAAA" va in `AdeccoOreGiorno`, con le ore pagate per persona e giorno, solo CDC 5569 e GLS "Servizi di distribuzione Bologna". Tutti e due si trascinano in Costi → Consuntivo (`/costi/consuntivo`). "Ripartizioni Temps" non ha righe nostre: non serve. Il Report ore si confronta con il tracking STD (`src/domain/personale/oreAdecco.ts`):
+- Giorno per giorno, in Presenze → Fine mese (blocco sotto il MOG).
+- Per mese, in Buste paga → Tracking (`#adecco`), con il semaforo "Ore pagate da Adecco diverse dal tracking".
+
+Regole:
+- Ore lavorate Adecco = Stipendio. Nelle domeniche e nei festivi lavorati vale la quantità della "Maggiorazione … 50%".
+- Le altre maggiorazioni, le festività pagate e i ticket non sono ore.
+- Le ore di "Accordo" del tracking Adecco non le paga come ore lavorate: non si confrontano e stanno a parte (`oreAccordo` in `TrackingPersonaMese`).
+
 ## Ogni mese: report "Costi del personale PS" (payroll)
 
 Il file contiene Amazon (CDC 5569) e GLS (CDC 5565). Le voci di carenza e integrazione (componente `CARENZA_INTEGR`) alimentano la pagina Persone → Costo della malattia (`/personale-malattia`): più mesi di payroll sono caricati, più la classifica è completa. Tutto il payroll per persona alimenta anche Soldi → Costo per rotta (`/personale-rotta`): un mese di lavoro è completo quando ci sono il suo payroll e quello del mese dopo (che porta le voci variabili). Amazon va in `PayrollRiga` (Costi → Consuntivo), con la station presa dall'anagrafica dei costi e, per chi manca, dall'organico HR. GLS va in `PayrollGlsRiga` (la pagina Costi GLS lo usa senza ricaricare il file). Dopo ogni report nuovo ricontrolla i coefficienti di `src/domain/personale/buste.ts` (stima del costo in Buste paga) contro il costo vero.
