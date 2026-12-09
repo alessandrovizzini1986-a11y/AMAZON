@@ -8,5 +8,5 @@ export type FiltroArchivio = { mese: string; gruppo: string; station: string; q:
 export function doveArchivio(f: FiltroArchivio): Prisma.BustaCedolinoWhereInput {
   const q = f.q.trim().slice(0, 60), station = DS_FATTURATO.includes(f.station) ? f.station : "";
   if (f.codice) return { OR: [{ codice: f.codice }, { matricola: f.codice }], ...(f.gruppoCodice === "SIC" || f.gruppoCodice === "STD" ? { gruppo: f.gruppoCodice } : {}) };
-  return q ? { OR: [{ nome: { contains: q, mode: "insensitive" } }, { codice: { contains: q, mode: "insensitive" } }, { matricola: { contains: q } }] } : { meseBusta: f.mese, gruppo: f.gruppo === "STD" ? "STD" : "SIC", ...(station ? { station } : {}) };
+  return q ? { OR: [{ nome: { contains: q, mode: "insensitive" } }, { codice: { contains: q, mode: "insensitive" } }, { matricola: { contains: q } }, { cf: { equals: q.toUpperCase() } }] } : { meseBusta: f.mese, gruppo: f.gruppo === "STD" ? "STD" : "SIC", ...(station ? { station } : {}) };
 }

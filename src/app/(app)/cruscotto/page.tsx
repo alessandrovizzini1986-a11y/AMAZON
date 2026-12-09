@@ -1,3 +1,4 @@
+import { etichettaMese } from "@/lib/mesi";
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
@@ -38,8 +39,8 @@ function Tessera({ titolo, valore, sotto, tono, href, children, mese }: { titolo
 }
 
 const righeFlotta = (r: RigaCruscotto): [string, string][] => [["In servizio", num(r.flotta.attivi)], ["Sostitutivi", num(r.flotta.sostitutivi)], ["In officina", num(r.flotta.officina)]];
-const righeLordo = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbLordo, 2)]];
-const righeNetto = (r: RigaCruscotto): [string, string][] => [["Pagato a Q8 (scontato, no IVA)", eur(r.q8Ytd)], ["Rimborso di Amazon in fattura", eur(r.rimborsoYtd)], ["Resta a tuo carico", eur(Math.round((r.q8Ytd - r.rimborsoYtd) * 100) / 100)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbNetto, 2)]];
+const righeLordo = (r: RigaCruscotto): [string, string][] => [["Carburante pagato (no IVA)", eur(r.q8Ytd)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbLordo, 2)]];
+const righeNetto = (r: RigaCruscotto): [string, string][] => [["Carburante pagato (no IVA)", eur(r.q8Ytd)], ["Rimborso di Amazon in fattura", eur(r.rimborsoYtd)], ["Resta a tuo carico", eur(Math.round((r.q8Ytd - r.rimborsoYtd) * 100) / 100)], ["Rotte fatturate", num(r.rotteYtd)], ["Per rotta", eur(r.carbNetto, 2)]];
 const righeMezzi = (r: RigaCruscotto): [string, string][] => [["Costo dei furgoni", eur(r.mezzi)], ["Rotte fatturate negli stessi giorni", num(r.rotteMezzi)], ["Per rotta", eur(r.mezziRotta, 2)]];
 const righePers = (r: RigaCruscotto): [string, string][] => [["Costo SIC", eur(r.persSic)], ["Costo STD", eur(r.persStd)], ["Totale", eur(r.persSic === null || r.persStd === null ? null : r.persSic + r.persStd)], ["Rotte fatturate negli stessi mesi", num(r.rottePers)], ["Per rotta", eur(r.persTotRotta, 2)]];
 
@@ -61,7 +62,8 @@ export default async function CruscottoPage() {
   const dCorr = pct(t.fattCorr, t.fattPrecStessiGiorni), dFc = pct(t.rotteCorr, t.rotteForecast);
   const corrFino = c.taglioCorrMin === c.taglioCorrMax ? `fino al ${ggmm(c.taglioCorrMax)}` : `tra il ${ggmm(c.taglioCorrMin)} e il ${ggmm(c.taglioCorrMax)} secondo la station`;
   const mesiPers = periodo(c.mesiPersonale);
-  const notaYtd = `Dal 1° gennaio ${c.anno} al ${ggmm(c.finoAl)}, ultimo giorno fatturato: Q8 e fatture negli stessi giorni.`;
+  const notaCarb = c.mesiCarbContabili.length ? `Carburante dal consuntivo contabile in ${c.mesiCarbContabili.map((m) => etichettaMese(m)).join(", ")}, negli altri mesi dai rifornimenti Q8 (scontati, senza IVA): la stessa regola di Rimborsi e Conto economico.` : "Carburante dai rifornimenti Q8 (scontati, senza IVA); quando arriva il consuntivo contabile di un mese vale quello, come in Rimborsi e Conto economico.";
+  const notaYtd = `Dal 1° gennaio ${c.anno} al ${ggmm(c.finoAl)}, ultimo giorno fatturato: carburante e fatture negli stessi giorni. ${notaCarb}`;
   const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). "Contabilità" = consuntivo caricato: per i SIC busta, accantonamenti, trasferte, PDR e buoni pasto, senza lo staff; per gli STD le fatture dell'agenzia. Dove manca vale il consuntivo riconciliato o la stima salvata in Costi, SIC e STD ciascuno per conto suo (stessa regola del Conto economico). Solo mesi con le fatture complete. È il costo di tutto il personale diviso le rotte fatturate: Soldi → Costo per rotta (/personale-rotta) invece divide il payroll dei soli driver per le giornate lavorate, quindi i due numeri non coincidono.` : "";
   const mesiMezzi = periodo(c.mesiMezzi);
   const notaMezzi = c.mezziDaContabilita && c.mesiMezzi.length ? `Dalla contabilità (consuntivo): noleggi dei furgoni, lavaggi e altri servizi, danni e multe, divisi per le rotte fatturate negli stessi mesi. Mesi contati: ${mesiMezzi} ${c.anno}. Nei mesi senza consuntivo valgono i canoni della flotta, se completi (stessa regola del Conto economico).` : c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
@@ -146,7 +148,7 @@ export default async function CruscottoPage() {
       </section>
 
       <section aria-labelledby="cos">
-        <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta<Guida cosa="Quanto costano in media furgoni, carburante e personale per ogni rotta fatturata, da inizio anno; sotto, l'ultimo mese completo." da={`Furgoni: ${c.mezziDaContabilita ? "consuntivo contabile nei mesi in cui c'è, canoni della flotta negli altri (come nel Conto economico)" : "canoni della flotta"}. Carburante: Q8 e rimborsi in fattura. Personale: ${c.fontiPersonale.join(", ") || "Costi"}.`} come={`Costo diviso per le rotte fatturate negli stessi giorni o mesi. ${notaYtd} Il personale qui è "per rotta fatturata"; Soldi → Costo per rotta mostra il costo dei soli driver per giornata lavorata.`} perche="Per confrontare il costo di una rotta con quanto Amazon la paga." fonte={fontiCosti} /></h2>
+        <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta<Guida cosa="Quanto costano in media furgoni, carburante e personale per ogni rotta fatturata, da inizio anno; sotto, l'ultimo mese completo." da={`Furgoni: ${c.mezziDaContabilita ? "consuntivo contabile nei mesi in cui c'è, canoni della flotta negli altri (come nel Conto economico)" : "canoni della flotta"}. Carburante: consuntivo contabile dove c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno fatturato (stessa regola di Rimborsi e Conto economico); rimborsi dalle fatture Amazon. Personale: ${c.fontiPersonale.join(", ") || "Costi"}.`} come={`Costo diviso per le rotte fatturate negli stessi giorni o mesi. ${notaYtd} Il personale qui è "per rotta fatturata"; Soldi → Costo per rotta mostra il costo dei soli driver per giornata lavorata.`} perche="Per confrontare il costo di una rotta con quanto Amazon la paga." fonte={fontiCosti} /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <Tessera titolo="Furgoni" valore={eur(t.mezziRotta, 2)} mese={mesePrima(um?.mezziRotta ?? null, t.mezziRotta)} href={hrefMezzi} sotto={c.mesiMezzi.length ? `per rotta · ${mesiMezzi}` : "mancano i canoni"}><RigheSuggerimento righe={righeMezzi(t)} nota={notaMezzi} /></Tessera>
           <Tessera titolo="Carburante lordo" valore={eur(t.carbLordo, 2)} mese={mesePrima(um?.carbLordo ?? null, t.carbLordo)} href="/fatture-amazon/carburante" sotto={`per rotta, ${c.anno}`}><RigheSuggerimento righe={righeLordo(t)} nota={notaYtd} /></Tessera>
