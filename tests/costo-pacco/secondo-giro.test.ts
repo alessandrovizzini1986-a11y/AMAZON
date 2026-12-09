@@ -44,3 +44,22 @@ describe("costo per pacco, secondo giro", () => {
     expect(r[0]).toMatchObject({ ds: "DVN1", chiave: "2026-11", km: 1500, rotte: 15, kmPerRotta: 100, euroPerKm: 0.2 });
   });
 });
+
+import { riepilogoMese } from "@/domain/costoPacco/voci";
+describe("riepilogo del mese e da inizio anno", () => {
+  const r = (periodo: string, stazione: string, spediti: number, costo: number, ricavo: number, ok = true, fatt = true) => ({ periodo, stazione, completo: ok, costiCompleti: true, rotteComplete: fatt, spediti, consegnati: spediti, rotte: 1, costo, ricavo, cppSpediti: costo / spediti, ricavoPerPacco: fatt ? ricavo / spediti : null, marginePerPacco: null });
+  const righe = [r("2026-09", "TOTALE", 100, 150, 180), r("2026-09", "DER1", 100, 150, 180), r("2026-10", "TOTALE", 100, 170, 200), r("2026-10", "DER1", 100, 170, 200), r("2026-11", "TOTALE", 100, 160, 120, true, false), r("2026-11", "DER1", 100, 160, 120, true, false)];
+  it("senza mese prende l'ultimo completo; da inizio anno solo i mesi completi", () => {
+    const x = riepilogoMese(righe)!;
+    expect(x.mese).toBe("2026-10");
+    expect(x.ytd.cpp).toBeCloseTo(1.6);
+    expect(x.ytd.marginePerPacco).toBeCloseTo(0.3);
+    expect(x.inArrivo).toEqual({ mese: "2026-11", cpp: 1.6, spediti: 100 });
+  });
+  it("con un mese scelto incompleto: il mese si vede, da inizio anno lo esclude", () => {
+    const x = riepilogoMese(righe, "2026-11")!;
+    expect(x.completo).toBe(false);
+    expect(x.esclusi).toEqual(["2026-11"]);
+    expect(x.inclusi).toEqual(["2026-09", "2026-10"]);
+  });
+});

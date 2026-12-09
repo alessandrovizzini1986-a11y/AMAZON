@@ -8,7 +8,7 @@ import { contaRotte, dsAmazon } from "@/domain/fatture/fatturato";
 import { controlliQualita } from "@/lib/costo-pacco/qualita";
 import { tariffeDaAdit, type VoceAdit } from "@/domain/costi/adit";
 import { kmPagatiPerRotta } from "@/domain/fatture/kmRotta";
-import { accorpaDriver, accorpaVolumi, costoPerPaccoDriverMesi, costoStdPersone, dnrInSalita, driverPerCf, proposteCollegamento, vociCostoDaConto, vociRicavo, type Persona } from "@/domain/costoPacco/voci";
+import { accorpaDriver, accorpaVolumi, costoPerPaccoDriverMesi, costoStdPersone, riepilogoMese, dnrInSalita, driverPerCf, proposteCollegamento, vociCostoDaConto, vociRicavo, type Persona } from "@/domain/costoPacco/voci";
 
 /** Primo e ultimo giorno con dati del portale. */
 export async function copertura(): Promise<{ da: string; a: string } | null> {
@@ -202,15 +202,10 @@ export async function riassuntoCruscotto(anno: string) {
   return unstable_cache(async () => {
     const v = await vistaStazioni("mese", `${anno}-01-01`, `${anno}-12-31`);
     if (!v) return null;
-    const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);
-    const tot = buone.filter((r) => r.stazione === "TOTALE").at(-1);
-    if (!tot) return { mese: null, totale: null, perDs: [], fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl.toISOString() ?? null };
-    const anno$ = buone.filter((r) => r.stazione === "TOTALE").reduce((a, r) => ({ costo: a.costo + r.costo, ricavo: a.ricavo + r.ricavo, spediti: a.spediti + r.spediti }), { costo: 0, ricavo: 0, spediti: 0 });
-    return {
-      mese: tot.periodo, totale: tot, perDs: buone.filter((r) => r.periodo === tot.periodo && r.stazione !== "TOTALE" && r.stazione !== "NON_ALLOCATO"),
-      anno: { cpp: anno$.spediti ? anno$.costo / anno$.spediti : null, ricavo: anno$.spediti ? anno$.ricavo / anno$.spediti : null },
-      fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl.toISOString() ?? null,
-    };
+    const rm = riepilogoMese(v.righe);
+    const base = { fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl.toISOString() ?? null };
+    if (!rm) return { mese: null, totale: null, perDs: [], ytd: null, ytdPerDs: [], inclusi: [], inArrivo: null, ...base };
+    return { mese: rm.mese, totale: rm.riga, perDs: rm.perDs, ytd: rm.ytd, ytdPerDs: rm.ytdPerDs, inclusi: rm.inclusi, inArrivo: rm.inArrivo, ...base };
   }, ["costo-pacco-cruscotto", anno], { revalidate: 600, tags: ["cruscotto"] })();
 }
 

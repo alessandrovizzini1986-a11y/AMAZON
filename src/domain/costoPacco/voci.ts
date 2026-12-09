@@ -221,3 +221,36 @@ export function driverPerCf(persone: { cf: string; nome: string }[], transporter
   }
   return new Map([...trovati].filter(([, ids]) => ids.length === 1).map(([cf, ids]) => [cf, ids[0]]));
 }
+
+type RigaMese = { periodo: string; stazione: string; completo: boolean; costiCompleti: boolean; rotteComplete: boolean; spediti: number; consegnati: number; rotte: number; costo: number; ricavo: number; cppSpediti: number | null; ricavoPerPacco: number | null; marginePerPacco: number | null };
+export type Totali = { costo: number; ricavo: number; spediti: number; consegnati: number; rotte: number; cpp: number | null; ricavoPerPacco: number | null; marginePerPacco: number | null };
+const totali = (rs: RigaMese[]): Totali => {
+  const t = rs.reduce((a, r) => ({ costo: a.costo + r.costo, ricavo: a.ricavo + r.ricavo, spediti: a.spediti + r.spediti, consegnati: a.consegnati + r.consegnati, rotte: a.rotte + r.rotte }), { costo: 0, ricavo: 0, spediti: 0, consegnati: 0, rotte: 0 });
+  const cpp = t.spediti ? t.costo / t.spediti : null, ric = t.spediti ? t.ricavo / t.spediti : null;
+  return { ...t, cpp, ricavoPerPacco: ric, marginePerPacco: cpp != null && ric != null ? ric - cpp : null };
+};
+export const meseCompleto = (r: Pick<RigaMese, "completo" | "costiCompleti" | "rotteComplete">) => r.completo && r.costiCompleti && r.rotteComplete;
+
+/**
+ * Riepilogo per il mese scelto e da inizio anno fino a quel mese (righe della vista Mese). Da inizio anno entrano solo
+ * i mesi completi (pacchi, costi e fatture): gli altri sono elencati in `esclusi`. Senza mese: l'ultimo mese completo.
+ * `inArrivo`: il mese più recente con pacchi e costi ma fatture non ancora complete (solo il costo per pacco è sicuro).
+ */
+export function riepilogoMese<T extends RigaMese>(righe: T[], mese?: string | null) {
+  const tot = righe.filter((r) => r.stazione === "TOTALE").sort((a, b) => a.periodo.localeCompare(b.periodo));
+  const completi = tot.filter(meseCompleto).map((r) => r.periodo);
+  const scelto = mese && tot.some((r) => r.periodo === mese) ? mese : completi.at(-1) ?? null;
+  if (!scelto) return null;
+  const riga = tot.find((r) => r.periodo === scelto)!;
+  const anno = scelto.slice(0, 4);
+  const mesiYtd = tot.filter((r) => r.periodo.startsWith(anno) && r.periodo <= scelto);
+  const inclusi = mesiYtd.filter(meseCompleto).map((r) => r.periodo);
+  const ds = [...new Set(righe.map((r) => r.stazione).filter((s) => s !== "TOTALE" && s !== "NON_ALLOCATO"))].sort();
+  const inArrivo = [...tot].reverse().find((r) => r.periodo > (completi.at(-1) ?? "") && r.completo && r.costiCompleti && !r.rotteComplete) ?? null;
+  return {
+    mese: scelto, completo: meseCompleto(riga), riga, perDs: righe.filter((r) => r.periodo === scelto && ds.includes(r.stazione)),
+    ytd: totali(tot.filter((r) => inclusi.includes(r.periodo))), ytdPerDs: ds.map((d) => ({ stazione: d, ...totali(righe.filter((r) => r.stazione === d && inclusi.includes(r.periodo))) })),
+    inclusi, esclusi: mesiYtd.filter((r) => !meseCompleto(r)).map((r) => r.periodo), mesi: tot.map((r) => ({ mese: r.periodo, completo: meseCompleto(r) })),
+    inArrivo: inArrivo ? { mese: inArrivo.periodo, cpp: inArrivo.cppSpediti, spediti: inArrivo.spediti } : null,
+  };
+}
