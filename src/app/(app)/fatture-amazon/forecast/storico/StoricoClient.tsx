@@ -167,10 +167,10 @@ export function StoricoClient(p0: Props) {
     if (!t) return;
     const wb = new (await import("exceljs")).default.Workbook(); wb.creator = "FleetDSP";
     tabella(wb.addWorksheet("Tendenza"), "Tendenza", [{ name: "Settimana" }, { name: "Week" }, { name: "Versione" }, { name: "Versione wk" }, { name: "Anticipo" }, { name: "DS" }, { name: "Rotte" }, { name: "Rotte ND" }, { name: "Rotte SD" }, { name: "€ previsti", numFmt: "#,##0.00" }, { name: "€ ND", numFmt: "#,##0.00" }, { name: "€ SD", numFmt: "#,##0.00" }, { name: "Rotta max in un giorno" }, { name: "Furgoni" }, { name: "SWA simulate" }, { name: "Parziale" }, { name: "Fatturato €", numFmt: "#,##0.00" }],
-      t.punti.map((x) => [x.settimana, x.week, x.versione, x.versioneWeek, x.anticipo, x.station, x.rotte, x.rotteND, x.rotteSD, x.eur, x.eurND, x.eurSD, Math.max(...x.giorniND.map((y, i) => y + x.giorniSD[i])), x.furgoni, x.swaSimulate, x.parziale ? "sì" : "", t.reale[`${x.station}|${x.settimana}`]?.eur ?? null]));
+      t.punti.map((x) => [x.settimana, x.week, x.versione, x.versioneWeek, x.anticipo, x.station, x.rotte, x.rotteND, x.rotteSD, x.eur, x.eurND, x.eurSD, Math.max(...x.giorniND.map((y, i) => y + x.giorniSD[i])), x.piccoStessoGiorno, x.swaSimulate, x.parziale ? "sì" : "", t.reale[`${x.station}|${x.settimana}`]?.eur ?? null]));
     tabella(wb.addWorksheet("Precisione"), "Precisione", [{ name: "DS" }, { name: "Anticipo (settimane)" }, { name: "Errore medio %" }, { name: "Settimane" }], p.precisione.map((x) => [x.station, x.anticipo === 3 ? "3+" : x.anticipo, x.errore, x.settimane]));
     tabella(wb.addWorksheet("Furgoni"), "Furgoni", [{ name: "DS" }, { name: "Settimana" }, { name: "Week" }, { name: "Picco next" }, { name: "Picco same A/B/C" }, { name: "Furgoni necessari" }, { name: "Picco stesso giorno" }, { name: "Flotta disponibile" }, { name: "In officina" }, { name: "Delta" }, { name: "Parziale" }],
-      p.stations.flatMap((s) => settFut.map((w) => { const x = ult.get(`${s}|${w}`); return [s, w, numeroSettimana(w), x?.piccoND ?? null, x?.piccoSD ?? null, x?.furgoni ?? null, x?.piccoStessoGiorno ?? null, flottaDisp(s), p.flotta[s]?.officina ?? 0, x ? flottaDisp(s) - x.furgoni : null, x?.parziale ? "sì" : ""]; })));
+      p.stations.flatMap((s) => settFut.map((w) => { const x = ult.get(`${s}|${w}`); return [s, w, numeroSettimana(w), x?.piccoND ?? null, x?.piccoSD ?? null, x?.piccoStessoGiorno ?? null, x?.piccoStessoGiorno ?? null, flottaDisp(s), p.flotta[s]?.officina ?? 0, x ? flottaDisp(s) - x.piccoStessoGiorno : null, x?.parziale ? "sì" : ""]; })));
     await scarica(wb, `storico_forecast_${p.oggi}.xlsx`);
   };
 
@@ -325,27 +325,27 @@ export function StoricoClient(p0: Props) {
 
       <section className="card flex flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Furgoni necessari nelle prossime settimane<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Giorno più carico del next (senza cargo bike) + il giro same day più grande tra A, B e C. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></h2>
-          <span className="text-xs text-ink-muted">picco giornaliero del next (senza cargo bike) + picco tra same day A, B e C · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)</span>
+          <h2 className="text-[19px] font-semibold">Furgoni necessari nelle prossime settimane<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Per ogni giorno: next con furgone (senza cargo bike) + il giro same day più grande tra A, B e C dello stesso giorno; si prende il giorno più alto della settimana (stesso conto del Cruscotto). Il picco del next e quello del same day non si sommano se cadono in giorni diversi. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></h2>
+          <span className="text-xs text-ink-muted">nel giorno più carico: next (senza cargo bike) + il giro same day più grande dello stesso giorno · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)</span>
         </div>
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Flotta</th><th className="text-right">In officina</th>{settFut.map((w) => <th key={w} className="text-right">{wk(w)}</th>)}<th className="text-right">Max</th><th className="text-right">Delta al max</th></tr></thead>
           <tbody>
             {p.stations.map((s) => {
               const xs = settFut.map((w) => ult.get(`${s}|${w}`) ?? null);
-              const max = Math.max(0, ...xs.map((x) => (x && !x.parziale ? x.furgoni : 0)));
+              const max = Math.max(0, ...xs.map((x) => (x && !x.parziale ? x.piccoStessoGiorno : 0)));
               const fl = flottaDisp(s), dmax = fl - max;
               return <tr key={s}><td className="font-semibold">{s}</td><td className="text-right font-mono">{fl}</td><td className="text-right font-mono text-ink-muted">{p.flotta[s]?.officina ?? 0}</td>
-                {xs.map((x, i) => { if (!x) return <td key={i} className="text-right text-ink-faint">—</td>; const dl = fl - x.furgoni;
-                  return <td key={i} className={`text-right font-mono ${x.parziale ? "text-ink-muted" : dl < 0 ? "bg-danger-soft text-danger" : ""}`} title={`next ${x.piccoND} + same ${x.piccoSD} = ${x.furgoni} (picco nello stesso giorno ${x.piccoStessoGiorno})${x.swaSimulate ? ` · SWA simulate ${x.swaSimulate}` : ""}${x.parziale ? " · parziale: next non ancora in forecast" : ""} · delta ${dl >= 0 ? "+" : ""}${dl}`}>{x.furgoni}{x.parziale ? "*" : ""}</td>; })}
+                {xs.map((x, i) => { if (!x) return <td key={i} className="text-right text-ink-faint">—</td>; const dl = fl - x.piccoStessoGiorno;
+                  return <td key={i} className={`text-right font-mono ${x.parziale ? "text-ink-muted" : dl < 0 ? "bg-danger-soft text-danger" : ""}`} title={`giorno più carico: next + same day dello stesso giorno = ${x.piccoStessoGiorno} (il next più alto della settimana da solo è ${x.piccoND}, il giro same day più grande da solo ${x.piccoSD}: se cadono in giorni diversi non escono insieme e non si sommano)${x.swaSimulate ? ` · SWA simulate ${x.swaSimulate}` : ""}${x.parziale ? " · parziale: next non ancora in forecast" : ""} · delta ${dl >= 0 ? "+" : ""}${dl}`}>{x.piccoStessoGiorno}{x.parziale ? "*" : ""}</td>; })}
                 <td className="text-right font-mono font-semibold">{max || "—"}</td>
                 <td className={`text-right font-mono font-semibold ${max && dmax < 0 ? "bg-danger-soft text-danger" : max ? "bg-ok-soft text-ok" : ""}`}>{max ? `${dmax >= 0 ? "+" : ""}${dmax}` : "—"}</td></tr>;
             })}
             <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{p.stations.reduce((t, s) => t + flottaDisp(s), 0)}</td><td className="text-right font-mono">{p.stations.reduce((t, s) => t + (p.flotta[s]?.officina ?? 0), 0)}</td>
-              {settFut.map((w) => { const xs = p.stations.map((s) => ult.get(`${s}|${w}`)).filter(Boolean) as PuntoVersione[]; return <td key={w} className="text-right font-mono">{xs.length ? xs.reduce((t, x) => t + x.furgoni, 0) : "—"}{xs.some((x) => x.parziale) ? "*" : ""}</td>; })}<td /><td /></tr>
+              {settFut.map((w) => { const xs = p.stations.map((s) => ult.get(`${s}|${w}`)).filter(Boolean) as PuntoVersione[]; return <td key={w} className="text-right font-mono">{xs.length ? xs.reduce((t, x) => t + x.piccoStessoGiorno, 0) : "—"}{xs.some((x) => x.parziale) ? "*" : ""}</td>; })}<td /><td /></tr>
           </tbody>
         </table></div>
-        <p className="text-xs text-ink-muted">Rosso: mancano furgoni rispetto alla flotta della station. * parziale: settimana senza next nel forecast (solo same day e SWA simulate), esclusa dal massimo. Passa il mouse su una cella per il dettaglio next + same.</p>
+        <p className="text-xs text-ink-muted">Rosso: mancano furgoni rispetto alla flotta della station. * parziale: settimana senza next nel forecast (solo same day e SWA simulate), esclusa dal massimo. Passa il mouse su una cella per il dettaglio.</p>
       </section>
     </div>
   );
