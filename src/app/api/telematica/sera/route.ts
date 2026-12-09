@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { scaricaGiorno } from "@/lib/telematica/scarico";
 import { avvisaNotti, registraNotti } from "@/lib/telematica/notti";
+import { ricordaPortaleAmazon } from "@/lib/costoPacco/promemoria";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,6 +17,8 @@ export async function GET(req: NextRequest) {
   const ora = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false }));
   if (ora !== 20 && req.nextUrl.searchParams.get("adesso") !== "1") return NextResponse.json({ saltato: `a Roma sono le ${ora}` });
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  // promemoria settimanale dell'estrazione del portale Amazon (Costo per pacco): piccolo, non deve fermare il controllo
+  await ricordaPortaleAmazon().catch(() => 0);
   try {
     const e = await scaricaGiorno(oggi);
     const trovate = await registraNotti(oggi);
