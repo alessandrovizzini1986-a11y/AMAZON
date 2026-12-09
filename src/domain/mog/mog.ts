@@ -76,7 +76,12 @@ export function stessoNome(a: string, b: string) {
   const x = new Set(token(a)), y = new Set(token(b));
   if (!x.size || !y.size) return false;
   const [p, q] = x.size <= y.size ? [x, y] : [y, x];
-  return [...p].every((t) => q.has(t)) && p.size >= 2;
+  if ([...p].every((t) => q.has(t)) && p.size >= 2) return true;
+  // nomi scritti attaccati in un file e staccati nell'altro ("Betzylander" / "Betzy Lander"): si provano anche le parole vicine unite
+  const unite = (s: string) => { const t = token(s); return new Set([...t, ...t.slice(1).map((w, i) => t[i] + w)]); };
+  const [ta, tb] = [token(a), token(b)];
+  const prova = (corto: string[], lungo: string) => { const u = unite(lungo); return corto.length >= 2 && corto.every((t) => u.has(t)); };
+  return prova(ta, b) || prova(tb, a);
 }
 
 const giorniMese = (m: string) => { const [a, b] = m.split("-").map(Number); return new Date(Date.UTC(a, b, 0)).getUTCDate(); };

@@ -34,6 +34,8 @@ describe("MOG: regole", () => {
   it("nomi: ordine indifferente, sottoinsieme di token", () => {
     expect(stessoNome("Garcia Lopez Juan Carlos", "Juan Carlos Garcia")).toBe(true);
     expect(stessoNome("Rossi Mario", "Rossi Maria")).toBe(false);
+    expect(stessoNome("Prova Pellegrini Anna Lisa", "PROVA PELLEGRINI ANNALISA")).toBe(true); // nome attaccato in un file
+    expect(stessoNome("Prova Annalisa", "Prova Anna Lisetta")).toBe(false);
   });
   it("proiezione durante il mese: A RISCHIO se la proiezione resta sotto MOG − 4 h", () => {
     const giorni: Record<string, { Standard: number }> = { "2026-10-01": { Standard: 1 }, "2026-10-02": { Standard: 1 } };
