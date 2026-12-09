@@ -189,7 +189,7 @@ export function StoricoClient(p0: Props) {
       <section className="card flex flex-wrap items-end gap-4 p-4" aria-label="Filtri">
         {seg(ds, setDs, [["TUTTE", "Tutte"], ...p.stations.map((s) => [s, s] as [string, string])], "DS")}
         {seg(linea, setLinea, [["TUTTE", "ND + SD"], ["ND", "ND"], ["SD", "SD"]], "Linea")}
-        {seg(misura, setMisura, [["eur", "€ previsti"], ["rotte", "Rotte"], ["picco", "Rotta massima"]], "Misura")}
+        {seg(misura, setMisura, [["eur", "€ previsti"], ["rotte", "Rotte"], ["picco", "Rotte del giorno più carico"]], "Misura")}
         {seg(periodo, (v: Periodo) => { void cambiaPeriodo(v); }, [["12", "12 settimane"], ["26", "6 mesi"], ["ytd", "Da inizio anno"]], "Periodo")}
         <div className="flex items-center gap-1.5">
           <button type="button" className="btn-secondary h-10 px-3" aria-label="Periodo precedente" disabled={carico || periodo === "ytd" || finestra[0] <= primaSett} onClick={() => { void indietro(); }}>‹</button>
@@ -203,7 +203,7 @@ export function StoricoClient(p0: Props) {
 
       <section className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Sintesi">
         {kpi("Versione in uso", p.versioneInUso.nd?.split(" · ")[0] ?? "—", `ND ${p.versioneInUso.nd?.split(" · ")[1] ?? "—"} · SD ${p.versioneInUso.sd?.split(" · ")[1] ?? "—"}`, "forecast.versione")}
-        {kpi(`${misura === "picco" ? "Rotta massima" : "Previsto"} ${wk(S)}–${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sulla versione precedente`, "forecast.previsto")}
+        {kpi(`${misura === "picco" ? "Rotte del giorno più carico" : "Previsto"} ${wk(S)}–${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sulla versione precedente`, "forecast.previsto")}
         {kpi("Errore medio, forecast della settimana", prec(0) ? `${it(prec(0)!.errore, 1)} %` : "—", prec(0) ? `${prec(0)!.settimane} settimane chiuse · ${ds === "TUTTE" ? "tutte le DS" : ds}` : "servono settimane chiuse con forecast", "forecast.errore0")}
         {kpi("Errore medio, forecast 2 settimane prima", prec(2) ? `${it(prec(2)!.errore, 1)} %` : "—", prec(2) ? `${prec(2)!.settimane} settimane chiuse` : "servono più versioni", "forecast.errore2")}
       </section>
@@ -258,6 +258,7 @@ export function StoricoClient(p0: Props) {
             <>
               {piccoPrev && <span>Giorno più alto previsto: <b className="font-mono">{it(piccoPrev.v)}</b> rotte ({giornoDi(piccoPrev.settimana, iMax(piccoPrev.g))}, {wk(piccoPrev.settimana)})</span>}
               {conf.length > 0 && <span>Giorno più alto fatturato: <b className="font-mono">{it(sReal)}</b> rotte</span>}
+              <span className="text-ink-muted">Qui si contano le rotte, cargo bike comprese, per confrontarle con quelle fatturate. I furgoni che servono (senza cargo bike, next e same day dello stesso giorno) sono nella tabella «Furgoni necessari» qui sotto e nel Cruscotto.</span>
             </>
           ) : conf.length === 0 ? <span className="text-ink-muted">nessuna settimana con forecast e fatturato insieme</span> : (
             <>
