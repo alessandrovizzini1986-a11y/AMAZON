@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { costoParcheggio } from "@/domain/fatture/rimborsi";
+import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
 import { mesiTra, meseSpostato } from "@/lib/mesi";
 import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
 import { gruppoDi } from "@/domain/consuntivo/completo";
@@ -35,15 +36,19 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const mesi = mesiTra(da, a);
   const primo = meseSpostato(da, -2);
   const anni = [...new Set(mesiTra(primo, a).map((m) => Number(m.slice(0, 4))))];
-  const [righeFatt, stime, costoPers, q8, tp, cons, par, veicoli] = await Promise.all([
+  const fineA = meseSpostato(a, 1);
+  const [righeFatt, stime, costoPers, q8, tp, cons, par, veicoli, righeFuel, q8g] = await Promise.all([
     db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { in: anni } }, _sum: { avere: true } }),
     db.stimaCosti.findMany({ where: { mese: { gte: primo, lte: a }, OR: [{ voce: "TOTALE", popolazione: { in: ["STD", "SIC"] } }, { popolazione: "GLS" }] }, orderBy: { creataIl: "asc" }, select: { mese: true, popolazione: true, station: true, voce: true, importo: true, quantita: true, creataIl: true, versioneAnagrafica: true } }),
     costoPersonaleAmazon(da, a),
-    db.q8Run.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true } }),
+    db.q8Run.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true, nomeFile: true } }),
     db.telepassRun.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true } }),
     db.costoConsuntivo.findMany({ where: { anno: { in: anni } } }),
     db.parametro.findMany({ where: { chiave: { startsWith: "PARCHEGGIO_" } } }),
     db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }),
+    // carburante Amazon con la regola di Rimborsi: righe FuelAllowance (ultimo giorno in fattura) e rifornimenti Q8 per giorno
+    db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(`${primo}-01T00:00:00Z`), lt: new Date(`${fineA}-01T00:00:00Z`) }, descrizione: { startsWith: "Fuel", mode: "insensitive" } }, select: { ds: true, data: true, descrizione: true } }),
+    db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${primo}-01`, lt: `${fineA}-01` } }, _sum: { importoNoIva: true } }),
   ]);
 
   const ricavi = new Map<string, number>();
@@ -76,7 +81,25 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
     const r = runs.get(m);
     return r ? { valore: Math.round((r[st] ?? 0) * 100) / 100, fonte: nome } : { valore: null, fonte: `${nome} non elaborato` };
   };
-  const carburante = daRun(runQ8, "CARBURANTE", "Q8"), pedaggi = daRun(runTp, "PEDAGGI", "Telepass");
+  const pedaggi = daRun(runTp, "PEDAGGI", "Telepass");
+  // carburante: per GLS l'elaborazione Q8 del mese; per le DS Amazon la stessa regola di Rimborsi
+  // (consuntivo contabile, poi rifornimenti Q8 fino all'ultimo giorno in fattura, poi elaborazione Q8): src/domain/fatture/spesaCarburante.ts
+  const carburanteGls = daRun(runQ8, "CARBURANTE", "Q8");
+  const consRighe = cons.map((c) => ({ mese: chiaveMese(c.anno, c.mese), voce: c.voce, ds: c.ds, importo: Number(c.importo) }));
+  const rifornimenti = q8g.filter((x) => x.station).map((x) => ({ ds: x.station!, giorno: x.giorno, litri: 0, euro: x._sum.importoNoIva ?? 0 }));
+  const righeFattura = righeFuel.map((l) => ({ ds: l.ds, data: l.data.toISOString().slice(0, 10), classe: "", descrizione: l.descrizione, quantita: 0, avere: 0 }));
+  const ultimoQ8 = new Map<string, (typeof q8)[number]>();
+  for (const r of q8) ultimoQ8.set(chiaveMese(r.anno, r.mese), r);
+  const spesaCache = new Map<string, ReturnType<typeof spesaCarburanteMese>>();
+  const carburante = (m: string, st: string): Fonte => {
+    if (st === "GLS") return carburanteGls(m, st);
+    if (!spesaCache.has(m)) spesaCache.set(m, spesaCarburanteMese({ mese: m, dsList: DS_FATTURATO, consuntivo: consRighe, rifornimenti, righeFattura, run: ultimoQ8.get(m) ?? null }));
+    const s = spesaCache.get(m)!;
+    const valore = s.perDs[st] ?? null;
+    // senza righe di carburante in fattura per la DS il costo Q8 non si conta: va detto tra i dati mancanti
+    if (valore === null && s.fonte === "q8-taglio") return { valore, fonte: `Carburante ${st}: nessuna riga di carburante in fattura nel mese, i rifornimenti Q8 non sono contati` };
+    return { valore, fonte: s.fonte === "consuntivo" ? "consuntivo contabile" : s.nota };
+  };
   const parametri = par.map((p) => ({ chiave: p.chiave, validaDal: p.validaDal.toISOString().slice(0, 10), valore: Number(p.valore) }));
 
   // mezzi: periodi nelle station dallo storico (se manca, la station attuale per la durata del contratto)
