@@ -7,7 +7,7 @@ const docs = getAllDocs();
 
 describe("contenuti del vademecum", () => {
   it("carica index + 15 pagine", () => {
-    expect(docs.length).toBe(21);
+    expect(docs.length).toBe(22);
     expect(docs.some((d) => d.slug === "index")).toBe(true);
   });
 
