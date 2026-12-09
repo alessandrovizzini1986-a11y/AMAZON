@@ -1,0 +1,94 @@
+"use client";
+import { useState } from "react";
+import { Dropzone } from "@/components/Dropzone";
+import { validaExport, type ExportPortale } from "@/lib/costo-pacco/export-schema";
+import { controlliQualita } from "@/lib/costo-pacco/qualita";
+import { volumiDriverDaExport, volumiStazioneDaExport } from "@/lib/costo-pacco/mappers";
+import { righePerDb, transporterDaRighe, type TabellaPortale } from "@/domain/costoPacco/upsert";
+import { caricaBlocco, caricaTransporter, chiudiImport, fileGiaImportato, iniziaImport } from "../actions";
+
+type Anteprima = { e: ExportPortale; nome: string; hash: string; avvisi: string[]; errori: string[]; anomalie: Record<string, number>; giaIl: string | null };
+const TAB: { id: TabellaPortale; label: string }[] = [{ id: "stazione_giorno", label: "Station per giorno" }, { id: "driver_giorno", label: "Driver per giorno" }, { id: "rotte_giorno", label: "Rotte" }];
+const BLOCCO = 2000;
+const it = (d: string) => d.split("-").reverse().join("/");
+
+/** Il file si legge qui nel browser (contiene i nomi dei driver): al server vanno solo le righe, a blocchi. */
+export function ImportaClient() {
+  const [lavoro, setLavoro] = useState(false);
+  const [a, setA] = useState<Anteprima | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [stato, setStato] = useState<string | null>(null);
+  const [fatto, setFatto] = useState<string | null>(null);
+
+  async function leggi(files: File[]) {
+    const f = files[0];
+    if (!f) return;
+    setLavoro(true); setErrore(null); setA(null); setFatto(null);
+    try {
+      const buf = await f.arrayBuffer();
+      const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const e = JSON.parse(new TextDecoder().decode(buf)) as ExportPortale;
+      const v = validaExport(e);
+      const anomalie: Record<string, number> = {};
+      if (v.ok) for (const x of controlliQualita({ volumi: volumiStazioneDaExport(e), volumiDriver: volumiDriverDaExport(e), periodo: e.periodo })) anomalie[x.codice] = (anomalie[x.codice] ?? 0) + 1;
+      setA({ e, nome: f.name, hash, avvisi: v.avvisi, errori: v.errori, anomalie, giaIl: v.ok ? await fileGiaImportato(hash) : null });
+    } catch (x) { setErrore(x instanceof Error && x.message.includes("JSON") ? "Il file non è un JSON dell'estrattore." : "Non riesco a leggere il file."); }
+    finally { setLavoro(false); }
+  }
+
+  async function conferma() {
+    if (!a) return;
+    const { e } = a;
+    setLavoro(true); setErrore(null);
+    try {
+      const n = (t: TabellaPortale) => e.tabelle[t]?.righe.length ?? 0;
+      const id = await iniziaImport({ nomeFile: a.nome.slice(0, 200), hashFile: a.hash, dspCodice: e.dsp.codice, periodoDa: e.periodo.da, periodoA: e.periodo.a, versioneEstrattore: String(e.versione_estrattore), righeStazione: n("stazione_giorno"), righeDriver: n("driver_giorno"), righeRotte: n("rotte_giorno"), avvisi: { avvisi: a.avvisi, anomalie: a.anomalie } });
+      const tot = { nuove: 0, aggiornate: 0, invariate: 0 };
+      for (const t of TAB) {
+        const righe = righePerDb(t.id, e.tabelle[t.id]?.righe ?? []);
+        for (let i = 0; i < righe.length; i += BLOCCO) {
+          setStato(`${t.label}: ${Math.min(i + BLOCCO, righe.length).toLocaleString("it-IT")} di ${righe.length.toLocaleString("it-IT")}`);
+          const r = await caricaBlocco(id, t.id, righe.slice(i, i + BLOCCO));
+          tot.nuove += r.nuove; tot.aggiornate += r.aggiornate; tot.invariate += r.invariate;
+        }
+      }
+      const tr = transporterDaRighe(e.tabelle.driver_giorno?.righe ?? []);
+      for (let i = 0; i < tr.length; i += BLOCCO) { setStato(`Anagrafica driver: ${Math.min(i + BLOCCO, tr.length)} di ${tr.length}`); await caricaTransporter(tr.slice(i, i + BLOCCO)); }
+      const { collegati } = await chiudiImport(id, tot);
+      setFatto(`Caricato. Righe nuove ${tot.nuove.toLocaleString("it-IT")}, aggiornate ${tot.aggiornate.toLocaleString("it-IT")}, invariate ${tot.invariate.toLocaleString("it-IT")}. Driver collegati in automatico: ${collegati}.`);
+      setA(null);
+    } catch { setErrore("Caricamento interrotto: riprova con lo stesso file (le righe già salvate restano e risulteranno invariate)."); }
+    finally { setLavoro(false); setStato(null); }
+  }
+
+  const st = a?.e.stazioni ?? [];
+  return (
+    <div className="flex flex-col gap-4">
+      <Dropzone titolo="File dell'estrattore del portale Amazon" testo={<>Trascina qui <code>amazon_portale_….json</code>. Si legge nel browser: sul sito vanno solo i numeri, non il file.</>} accept=".json,application/json" lavoro={lavoro} onFiles={leggi} archivio={false} />
+      {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{errore}</p>}
+      {stato && <p className="text-sm text-ink-muted" role="status">{stato}…</p>}
+      {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok" role="status">{fatto}</p>}
+      {a && (
+        <section className="card p-4 md:p-5">
+          <h2 className="mb-2 text-[19px] font-semibold">Anteprima: {a.nome}</h2>
+          {a.errori.length > 0 ? (
+            <div className="text-sm text-danger"><p className="font-semibold">Il file non si può caricare:</p><ul className="list-disc pl-5">{a.errori.map((x) => <li key={x}>{x}</li>)}</ul></div>
+          ) : (
+            <>
+              <p className="text-sm">DSP {a.e.dsp.codice} · dal {it(a.e.periodo.da)} al {it(a.e.periodo.a)} · estrattore {a.e.versione_estrattore} · {st.length} station.</p>
+              {a.giaIl && <p className="mt-1 text-sm font-semibold text-warn">Questo file è già stato caricato il {new Date(a.giaIl).toLocaleString("it-IT")}: ricaricarlo non cambia niente.</p>}
+              <table className="table-base mt-3 text-sm">
+                <thead><tr><th>Tabella</th><th className="text-right">Righe</th></tr></thead>
+                <tbody>{TAB.map((t) => <tr key={t.id}><td>{t.label}</td><td className="text-right font-mono">{(a.e.tabelle[t.id]?.righe.length ?? 0).toLocaleString("it-IT")}</td></tr>)}</tbody>
+              </table>
+              <p className="mt-2 text-sm">Pacchi spediti per station: {st.map((s) => `${s.codice} ${s.spediti_periodo.toLocaleString("it-IT")}`).join(" · ")}.</p>
+              {a.avvisi.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-warn">{a.avvisi.map((x) => <li key={x}>{x}</li>)}</ul>}
+              {Object.keys(a.anomalie).length > 0 && <p className="mt-2 text-sm text-ink-muted">Segnali di qualità: {Object.entries(a.anomalie).map(([k, v]) => `${k.toLowerCase().replaceAll("_", " ")} ${v}`).join(" · ")} (dettaglio in Qualità dei dati, dopo il caricamento).</p>}
+              <button className="btn-primary mt-3" disabled={lavoro} onClick={conferma}>Conferma e carica</button>
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

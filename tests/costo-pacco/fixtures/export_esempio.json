@@ -1,0 +1,43 @@
+{
+ "formato": "fleetdsp-amazon-portale/v1",
+ "versione_estrattore": "1.0",
+ "generato_il": "2026-02-03T08:00:00.000Z",
+ "periodo": { "da": "2026-01-30", "a": "2026-02-02" },
+ "definizioni": { "settimana_amazon": "domenica-sabato", "settimana_iso": "lunedi-domenica" },
+ "dsp": { "codice": "TEST", "nome": "DSP di prova", "companyId": "00000000-0000-0000-0000-000000000000" },
+ "stazioni": [
+  { "codice": "AAA1", "nome": "Stazione A", "serviceAreaId": "sa-a", "spediti_periodo": 3000 },
+  { "codice": "BBB2", "nome": "Stazione B", "serviceAreaId": "sa-b", "spediti_periodo": 2000 }
+ ],
+ "tabelle": {
+  "stazione_giorno": {
+   "colonne": ["data","stazione","spediti","consegnati","dnr","rotte_completate","rotte_next_day","rts","tentativi","rts_cliente_assente","rts_attivita_chiusa","rts_accesso","rts_indirizzo","non_sul_furgone","rifiutati"],
+   "righe": [
+    ["2026-01-30","AAA1",1000,980,2,5,5,20,980,10,5,3,2,1,0],
+    ["2026-01-31","AAA1",800,790,1,4,4,10,795,5,3,1,1,0,0],
+    ["2026-02-02","AAA1",1200,1150,3,6,6,50,1190,30,10,5,5,2,1],
+    ["2026-01-30","BBB2",500,490,0,3,3,10,495,5,2,2,1,0,0],
+    ["2026-01-31","BBB2",500,495,1,3,3,5,500,3,1,1,0,0,0],
+    ["2026-02-01","BBB2",400,400,0,2,2,0,400,0,0,0,0,0,0],
+    ["2026-02-02","BBB2",600,590,1,3,3,10,600,6,2,1,1,0,0]
+   ]
+  },
+  "stazione_settimana": {
+   "colonne": ["anno","settimana_amazon","stazione","spediti","consegnati","dnr","rotte_completate","rotte_next_day","rts","tentativi","rts_cliente_assente","rts_attivita_chiusa","rts_accesso","rts_indirizzo","non_sul_furgone","rifiutati"],
+   "righe": [
+    [2026,5,"AAA1",1800,1770,3,9,9,30,1775,15,8,4,3,1,0],
+    [2026,6,"AAA1",1200,1150,3,6,6,50,1190,30,10,5,5,2,1],
+    [2026,5,"BBB2",1000,985,1,6,6,15,995,8,3,3,1,0,0],
+    [2026,6,"BBB2",1000,990,1,5,5,10,1000,6,2,1,1,0,0]
+   ]
+  },
+  "driver_giorno": {
+   "colonne": ["data","stazione","transporter_id","nome","spediti","consegnati","dnr","rts","rts_cliente_assente","rts_attivita_chiusa","rifiutati","pod_opportunita","pod_ok"],
+   "righe": [
+    ["2026-02-02","AAA1","T1","PROVA MARIO",700,680,2,20,10,5,0,300,299],
+    ["2026-02-02","AAA1","T2","Prova Luca",500,470,1,30,20,5,1,200,198]
+   ]
+  }
+ },
+ "controlli": { "chiamate": 10, "errori": [], "periodi_vuoti": [] }
+}

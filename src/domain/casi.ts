@@ -1,8 +1,10 @@
+import { settimanaAmazon } from "@/lib/costo-pacco/periods";
+
 /**
  * Casi dei controlli: un caso è una cosa trovata da un controllo (una busta con forfait e straordinari, una persona
  * con una sospensione non trattenuta…). Il controllo li ricalcola ogni volta; qui c'è solo cosa ne è stato fatto.
  */
-export const CONTROLLI_CASO = { FORFAIT: "Straordinari pagati a chi ha il forfait", ASSENZE: "Assenze non retribuite pagate", NETTO: "Netto zero o negativo", CESSATI: "Busta dopo la cessazione", TRASFERTE: "Trasferte oltre i giorni lavorati", CARENZA: "Carenza di malattia da ridurre", COMPLIANCE: "Compliance: documento scaduto" } as const;
+export const CONTROLLI_CASO = { FORFAIT: "Straordinari pagati a chi ha il forfait", ASSENZE: "Assenze non retribuite pagate", NETTO: "Netto zero o negativo", CESSATI: "Busta dopo la cessazione", TRASFERTE: "Trasferte oltre i giorni lavorati", CARENZA: "Carenza di malattia da ridurre", COMPLIANCE: "Compliance: documento scaduto", DNR: "DNR in salita" } as const;
 export type ControlloCaso = keyof typeof CONTROLLI_CASO;
 /** Controlli gravi: un caso nuovo fa partire un avviso al titolare. */
 export const CASI_CON_AVVISO: ControlloCaso[] = ["FORFAIT", "ASSENZE", "COMPLIANCE"];
@@ -16,6 +18,8 @@ export const chiaveCaso = {
   assenza: (x: { codice: string; famiglia: string }, anno: number) => `${x.codice}|${x.famiglia}|${anno}`,
   busta: (x: { mese: string; gruppo: string; station: string; codice: string }) => `${x.mese}|${x.gruppo}|${x.station}|${x.codice}`,
   carenza: (x: { codice: string }, anno: number) => `${x.codice}|${anno}`,
+  /** un caso per driver e settimana Amazon in cui finiscono le 4 settimane guardate (fine = ultimo giorno caricato) */
+  dnr: (x: { transporterId: string }, fine: string) => `${x.transporterId}|${settimanaAmazon(fine).etichetta}`,
 };
 
 /** Casi mai visti prima (non ancora salvati). */

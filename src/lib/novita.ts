@@ -29,7 +29,7 @@ export async function novita(giorni = 3): Promise<Novita[]> {
   // ogni caso nuovo porta alla vista del controllo che lo ha trovato, come nei semafori; senza anno la pagina apre
   // l'anno dell'ultima busta in archivio (a gennaio i casi nuovi sono ancora delle buste dell'anno prima)
   const b = "/personale-buste/controlli?station=tutte&vista=";
-  const hrefCaso: Record<ControlloCaso, string> = { FORFAIT: `${b}forfait`, ASSENZE: `${b}assenze`, NETTO: `${b}anomalie`, CESSATI: `${b}anomalie`, TRASFERTE: `${b}anomalie`, CARENZA: `${b}carenza`, COMPLIANCE: "/compliance?vista=SCADENZE" };
+  const hrefCaso: Record<ControlloCaso, string> = { FORFAIT: `${b}forfait`, ASSENZE: `${b}assenze`, NETTO: `${b}anomalie`, CESSATI: `${b}anomalie`, TRASFERTE: `${b}anomalie`, CARENZA: `${b}carenza`, COMPLIANCE: "/compliance?vista=SCADENZE", DNR: "/costo-pacco/driver" };
   for (const c of Object.keys(CONTROLLI_CASO) as ControlloCaso[]) for (const [g, q] of conta(nuovi.filter((x) => x.controllo === c), (x) => giornoIt(new Date(x.vistoIl!))))
     n.push({ giorno: g, tipo: "controllo", testo: `${CONTROLLI_CASO[c]}: ${q} ${q === 1 ? "caso nuovo" : "casi nuovi"}`, href: hrefCaso[c] });
   // in rosso solo le notti ancora da verificare: quelle giustificate o confermate sono già chiuse
