@@ -27,8 +27,14 @@ const REGOLE: [Classe, string[]][] = [
   ["EXTRA_INCENTIVI", ["OTR", "Incentiv", "Pedaggi", "Parcheggi", "Modifiche - Pedaggi"]],
 ];
 
+/** Varianti di scrittura di Amazon riportate alla forma solita: "Sameday Parcel Block of 3 Hours", "Block of Hours 3", "Minuti". */
+export const normalizzaVoce = (descrizione: string) => descrizione.trim()
+  .replace(/^Sameday Parcel Block/i, "Sameday Parcel - Block")
+  .replace(/Block of Hours (\d+)/i, "Block of $1 Hours")
+  .replace(/\bMinuti\b/g, "Minutes");
+
 export function classifica(descrizione: string): Classe {
-  const d = descrizione.trim();
+  const d = normalizzaVoce(descrizione);
   for (const [classe, prefissi] of REGOLE) if (prefissi.some((p) => d.startsWith(p))) return classe;
   return "EXTRA_ALTRO";
 }
@@ -44,7 +50,7 @@ export const isRotta = (c: string) => c.startsWith("ND_") || c.startsWith("SD_")
  * Le altre righe: `classifica` e la quantità della fattura.
  */
 export function classificaRiga(descrizione: string, quantita: number): { classe: Classe; quantita: number } {
-  const d = descrizione.trim();
+  const d = normalizzaVoce(descrizione);
   const m = /^modifiche - (.+)$/i.exec(d);
   if (m) {
     const resto = m[1].trim();
