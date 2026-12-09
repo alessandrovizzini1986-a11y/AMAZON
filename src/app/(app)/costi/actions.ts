@@ -290,3 +290,26 @@ export async function salvaPayrollGls(input: { mese: string; righe: z.infer<type
   if (input.primo) { await db.payrollGlsRiga.deleteMany({ where: { mesePaga: m } }); await audit({ userId: user.id, action: "costi.payrollGls", entity: "PayrollGlsRiga", meta: { mese: m } }); }
   return (await db.payrollGlsRiga.createMany({ data: righe.map((r) => ({ ...r, mesePaga: m })) })).count;
 }
+
+const giornoAdecco = z.object({
+  cf: z.string().min(11).max(20), giorno: iso, mese, station: z.string().max(10), nome: z.string().max(200),
+  lavoro: z.number().finite(), straord: z.number().finite(), suppl: z.number().finite(), ferie: z.number().finite(), permessi: z.number().finite(),
+  malattia: z.number().finite(), infortunio: z.number().finite(), nonRetribuite: z.number().finite(),
+});
+
+/** Report ore lavorate di Adecco, a lotti: il primo lotto cancella il mese. */
+export async function importaOreAdecco(input: { mese: string; righe: z.infer<typeof giornoAdecco>[]; primo: boolean }) {
+  const user = await requireUser();
+  assertCan(user, "costi.run");
+  const m = mese.parse(input.mese);
+  const righe = z.array(giornoAdecco).max(5000).parse(input.righe);
+  if (input.primo) await db.adeccoOreGiorno.deleteMany({ where: { mese: m } });
+  return (await db.adeccoOreGiorno.createMany({ data: righe, skipDuplicates: true })).count;
+}
+
+export async function concludiImportOreAdecco(c: { mese: string; file: string; righe: number; persone: number }) {
+  const user = await requireUser();
+  assertCan(user, "costi.run");
+  await audit({ userId: user.id, action: "costi.adecco.ore", entity: "AdeccoOreGiorno", meta: { mese: mese.parse(c.mese), file: z.string().max(300).parse(c.file), righe: c.righe, persone: c.persone } });
+  revalidatePath(BASE, "layout"); revalidatePath("/presenze", "layout"); revalidatePath("/personale-buste", "layout"); revalidatePath("/controlli");
+}

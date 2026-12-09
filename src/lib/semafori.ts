@@ -5,6 +5,7 @@ import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
 import { controllaAreaC } from "@/domain/telepass/areaC";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { datiConfronto } from "@/lib/personale/confronto";
+import { datiOreAdecco } from "@/lib/personale/oreAdecco";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
@@ -25,7 +26,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -36,7 +37,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     }),
     nonAnno(() => rolExfInScadenza()),
     // gli stessi incroci dell'organico e lo stesso file STD degli avvisi di Da fare (home): una funzione sola per i due posti
-    nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()),
+    nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()),
   ]);
   // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
   const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
@@ -67,6 +68,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "tracking", gruppo: "Buste paga", titolo: "Ore del tracking diverse dalla busta", casi: diff,
     dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste?scheda=tracking",
     guida: { cosa: "Persone per cui le ore scritte dalla station nel tracking non tornano con quelle pagate in busta.", da: "il tracking di Presenze → Fine mese e le buste", come: "Confronto per persona, voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldo di ferie e permessi che scende dalla parte sbagliata." } });
+  const adeccoDiv = oreAdecco ? oreAdecco.righe.filter((r) => r.esito !== "UGUALE").length : null;
+  metti({ id: "ore-adecco", gruppo: "Buste paga", titolo: "Ore pagate da Adecco diverse dal tracking", casi: oreAdecco?.mese ? adeccoDiv : oreAdecco ? 0 : null,
+    dettaglio: oreAdecco?.mese ? (() => { const piu = oreAdecco.righe.filter((r) => r.esito === "PAGA_DI_PIU" || r.esito === "SOLO_ADECCO"); const ore = Math.round(piu.reduce((t, r) => t + r.differenza, 0)); return `mese ${oreAdecco.mese.split("-").reverse().join("/")}: ${piu.length} persone pagate più del tracking (${ore} h)`; })() : "manca un mese con il Report ore lavorate e il tracking insieme", href: "/personale-buste?scheda=tracking#adecco",
+    guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costi → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
   const daVer = notti ? notti.find((x) => x.stato === "DA_VERIFICARE")?._count._all ?? 0 : null;
   metti({ id: "notti", gruppo: "Mezzi", titolo: "Furgoni la notte a casa di un lavoratore", casi: daVer, grave: true,
     dettaglio: notti ? `${notti.reduce((a, x) => a + x._count._all, 0)} notti in tutto, ${daVer} ancora da giustificare o confermare` : "", href: "/telematica/furgoni-casa",

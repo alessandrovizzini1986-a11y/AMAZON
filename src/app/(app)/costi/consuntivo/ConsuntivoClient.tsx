@@ -9,8 +9,9 @@ import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { aggregaAdit, isAdit, leggiAdit, VOCI_ORE, type RigaAdit } from "@/domain/costi/adit";
 import { componentiPerStation, isPayroll, leggiPayroll, nomeKey, stationPerDipendente, type RigaPayroll } from "@/domain/costi/payroll";
 import { bucket } from "@/domain/costi/sic";
+import { CAMPI_ORE, NOME_CAMPO, isReportOreAdecco, leggiReportOre, type GiornoAdecco } from "@/domain/personale/oreAdecco";
 import type { RigaCDL } from "@/domain/costi/anagrafica";
-import { aggiornaParametri, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaRiconciliazione } from "../actions";
+import { aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaRiconciliazione } from "../actions";
 import { Aiuto } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
 
@@ -19,7 +20,8 @@ const it = (m: string) => m.split("-").reverse().join("/");
 
 type Letto =
   | { tipo: "ADIT"; nome: string; meseFattura: string; righe: RigaAdit[]; altriCdc: number; esclusi: number }
-  | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number };
+  | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number }
+  | { tipo: "ORE"; nome: string; mese: string; giorni: GiornoAdecco[]; altriClienti: number };
 
 /** Import dal contenuto: estrazione ADIT o "Costi del personale PS". */
 export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[] }) {
@@ -38,6 +40,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
     try {
       const g = await workbookToGrids(await f.arrayBuffer());
       if (isAdit(g)) setLetto({ tipo: "ADIT", nome: f.name, ...leggiAdit(g) });
+      else if (isReportOreAdecco(g)) { const r = leggiReportOre(g); setLetto({ tipo: "ORE", nome: f.name, mese: r.mese, giorni: r.giorni, altriClienti: r.altriClienti }); }
       else if (isPayroll(g)) {
         const p = leggiPayroll(g);
         const st = stationPerDipendente(p.righe, righeCdl);
@@ -49,7 +52,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
         });
         const mm = /_(\d{2})(\d{2})_/.exec(f.name);
         setLetto({ tipo: "PAYROLL", nome: f.name, mesePaga: mm ? `20${mm[2]}-${mm[1]}` : "", righe, dipendenti: p.dipendenti, altriCdc: p.altriCdc });
-      } else throw new Error("file non riconosciuto: servono l'estrazione ADIT (foglio \"Estrazione…\") o i Costi del personale PS (foglio \"det\")");
+      } else throw new Error("file non riconosciuto: servono l'estrazione ADIT (foglio \"Estrazione…\"), il Report ore lavorate di Adecco o i Costi del personale PS (foglio \"det\")");
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); setStato(""); }
   };
 
@@ -62,6 +65,11 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
         const costo = Math.round(letto.righe.reduce((a, r) => a + r.costo, 0) * 100) / 100;
         await concludiImportAdit({ meseFattura: letto.meseFattura, file: letto.nome, righe: letto.righe.length, costo });
         setFatto(`ADIT ${it(letto.meseFattura)} salvato: ${letto.righe.length} righe, ${eur(costo)} €.`);
+      } else if (letto.tipo === "ORE") {
+        for (let i = 0; i < letto.giorni.length; i += 4000) { setStato(`Invio ${Math.min(i + 4000, letto.giorni.length)}/${letto.giorni.length}…`); await importaOreAdecco({ mese: letto.mese, righe: letto.giorni.slice(i, i + 4000), primo: i === 0 }); }
+        const persone = new Set(letto.giorni.map((g) => g.cf)).size;
+        await concludiImportOreAdecco({ mese: letto.mese, file: letto.nome, righe: letto.giorni.length, persone });
+        setFatto(`Ore Adecco di ${it(letto.mese)} salvate: ${persone} persone. Il confronto con il tracking è in Presenze → Fine mese e in Buste paga → Tracking.`);
       } else {
         if (!/^\d{4}-\d{2}$/.test(letto.mesePaga)) throw new Error("indica il mese di paga");
         for (let i = 0; i < letto.righe.length; i += 4000) { setStato(`Invio ${Math.min(i + 4000, letto.righe.length)}/${letto.righe.length}…`); await importaPayroll({ mesePaga: letto.mesePaga, righe: letto.righe.slice(i, i + 4000).map(({ station, ...r }) => ({ ...r, station })), primo: i === 0 }); }
@@ -78,19 +86,36 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
     <section className="card flex flex-col gap-3 p-4 md:p-5">
       <h2 className="text-[19px] font-semibold">Carica consuntivo<Guida cosa={"Il punto dove trascini i file del costo vero: la fattura dell'agenzia o il report delle paghe."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\""} perche={"Senza il costo vero la pagina non può confrontare la stima."} /></h2>
       <Dropzone riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
-        testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto, letti nel browser. Al sito vanno solo le righe CDC 5569; il file non viene salvato.</>} />
+        testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD), <code>Report ore lavorate MM AAAA.xlsx</code> (ore pagate da Adecco giorno per giorno) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto, letti nel browser. Al sito vanno solo le righe CDC 5569; il file non viene salvato.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {letto?.tipo === "ADIT" && <AnteprimaAdit l={letto} />}
+      {letto?.tipo === "ORE" && <AnteprimaOre l={letto} />}
       {letto?.tipo === "PAYROLL" && <AnteprimaPayroll l={letto} onMese={(m) => setLetto({ ...letto, mesePaga: m })} />}
       {letto && (
         <div className="flex gap-2">
-          <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{letto.tipo === "ADIT" ? `Salva ADIT ${it(letto.meseFattura)}` : `Salva Costi del personale ${letto.mesePaga ? it(letto.mesePaga) : ""}`}</button> <Aiuto k="costi.consuntivo.salva" />
+          <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{letto.tipo === "ADIT" ? `Salva ADIT ${it(letto.meseFattura)}` : letto.tipo === "ORE" ? `Salva ore Adecco ${it(letto.mese)}` : `Salva Costi del personale ${letto.mesePaga ? it(letto.mesePaga) : ""}`}</button> <Aiuto k="costi.consuntivo.salva" />
           <button type="button" className="btn-secondary" onClick={() => setLetto(null)}>Annulla</button>
         </div>
       )}
     </section>
+  );
+}
+
+function AnteprimaOre({ l }: { l: Extract<Letto, { tipo: "ORE" }> }) {
+  const st = [...new Set(l.giorni.map((g) => g.station))].sort();
+  const somma = (s: string, c: (typeof CAMPI_ORE)[number]) => l.giorni.filter((g) => g.station === s).reduce((a, g) => a + g[c], 0);
+  const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 0 });
+  return (
+    <div className="rounded-control border border-[#d5dbe3] p-4">
+      <h3 className="mb-2 font-semibold">Ore pagate da Adecco · {it(l.mese)} — {l.nome}<Guida cosa={"Le ore che Adecco paga ai somministrati nel mese, per station e per voce, lette dal Report ore lavorate appena trascinato (non ancora salvato)."} da={"il Report ore lavorate di Adecco: si tengono Amazon (CDC 5569) e GLS distribuzione Bologna; gli altri clienti dell'agenzia si scartano"} come={"Una riga per persona e giorno. Ore lavorate = Stipendio; nelle domeniche e nei festivi lavorati, dove lo Stipendio non c'è, la quantità della Maggiorazione al 50%. Le altre maggiorazioni, le festività pagate e i ticket non sono ore in più e non si contano."} perche={"Per confrontare, persona per persona e giorno per giorno, quello che Adecco paga con quello che la station ha scritto nel tracking."} /></h3>
+      <p className="mb-2 text-sm text-ink-muted">{new Set(l.giorni.map((g) => g.cf)).size} persone · {l.giorni.length} giorni-persona · {l.altriClienti} righe di altri clienti ignorate</p>
+      <div className="overflow-x-auto"><table className="table-base text-sm">
+        <thead><tr><th>Station</th><th className="text-right">Persone</th>{CAMPI_ORE.map((c) => <th key={c} className="text-right">{NOME_CAMPO[c]} h</th>)}</tr></thead>
+        <tbody>{st.map((s) => <tr key={s}><td>{s}</td><td className="text-right font-mono">{new Set(l.giorni.filter((g) => g.station === s).map((g) => g.cf)).size}</td>{CAMPI_ORE.map((c) => <td key={c} className="text-right font-mono">{h(somma(s, c))}</td>)}</tr>)}</tbody>
+      </table></div>
+    </div>
   );
 }
 
