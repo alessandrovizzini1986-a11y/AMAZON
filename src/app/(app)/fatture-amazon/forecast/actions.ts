@@ -1,6 +1,6 @@
 "use server";
 
-import { stationForecastValida } from "@/domain/forecast/mappa";
+import { stationForecast } from "@/domain/forecast/mappa";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -27,7 +27,7 @@ const riga = z.object({ week: z.number().int(), data: z.string().regex(/^\d{4}-\
 export async function aggiungiRigheForecast(fileId: string, righe: z.infer<typeof riga>[]) {
   const user = await requireUser();
   assertCan(user, "forecast.import");
-  const r = z.array(riga).max(500).parse(righe).filter((x) => stationForecastValida(x.station));
+  const r = z.array(riga).max(500).parse(righe).map((x) => ({ ...x, station: stationForecast(x.station) }));
   await db.forecastFile.findUniqueOrThrow({ where: { id: fileId } });
   await db.forecastRoute.createMany({ data: r.map((x) => ({ ...x, fileId, data: new Date(x.data + "T00:00:00Z") })) });
   return { ok: r.length };

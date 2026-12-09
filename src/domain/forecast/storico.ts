@@ -122,6 +122,8 @@ export type Settimana = {
   swaSimulate: number; parziale: boolean;
   /** per giorno, da domenica a sabato: rotte next e il giro same day più grande (max tra A, B e C: i giri same sono in orari diversi). Rotta massima = next + questo. */
   giorniND: number[]; giorniSD: number[];
+  /** il giorno della rotta massima: next con furgone, cargo bike (non contano: non usano un furgone) e giro same day più grande */
+  giornoPicco?: { data: string; next: number; cargo: number; same: number } | null;
 };
 
 /** Rotte e furgoni per station e settimana. Parziale = settimana senza next nel forecast (solo same day e/o SWA simulate). */
@@ -138,6 +140,7 @@ export function settimane(gs: Giorno[]): Settimana[] {
       station, settimana, week: numeroSettimana(settimana), rotte: sum(rotteGiorno), rotteND: sum(rotteNdGiorno), rotteSD: sum(rotteSdGiorno),
       furgoni: piccoND + piccoSD, piccoND, piccoSD, piccoStessoGiorno: Math.max(0, ...xs.map((g) => g.ndFurgone + Math.max(g.sdA, g.sdB, g.sdC))),
       swaSimulate: sum((g) => g.swaSimulate), parziale: sum((g) => g.nd - g.swaSimulate) === 0,
+      giornoPicco: (() => { const g = xs.reduce<Giorno | null>((m, y) => (!m || y.ndFurgone + Math.max(y.sdA, y.sdB, y.sdC) > m.ndFurgone + Math.max(m.sdA, m.sdB, m.sdC) ? y : m), null); return g ? { data: g.data, next: g.ndFurgone, cargo: g.nd - g.ndFurgone, same: Math.max(g.sdA, g.sdB, g.sdC) } : null; })(),
     };
   }).sort((a, b) => a.settimana.localeCompare(b.settimana) || a.station.localeCompare(b.station));
 }

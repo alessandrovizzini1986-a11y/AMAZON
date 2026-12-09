@@ -123,7 +123,7 @@ export default async function CruscottoPage() {
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
                   <td>{r.ds}</td><td className="text-right font-mono">{num(disponibili(r))}</td>
                   {c.rotteMax.map((w) => { const v = r.ds === "Totale" ? { valore: w.totale, parziale: w.parziale } : w.perDs[r.ds]; return (
-                    <td key={w.settimana} className={`text-right font-mono ${v && v.valore > disponibili(r) ? "font-semibold text-danger" : ""}`}>{v ? num(v.valore) : "—"}{v?.parziale ? <span className="ml-1 text-xs font-normal text-ink-muted">parziale</span> : null}</td>
+                    <td key={w.settimana} className={`text-right font-mono ${v && v.valore > disponibili(r) ? "font-semibold text-danger" : ""}`}>{v ? num(v.valore) : "—"}{v && "dettaglio" in v && v.dettaglio ? <Suggerimento><RigheSuggerimento righe={[["Giorno più carico", new Date(`${v.dettaglio.data}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })], ["Next con furgone", num(v.dettaglio.next)], ["Same day (giro più grande)", num(v.dettaglio.same)], ["Rotta massima", num(v.dettaglio.next + v.dettaglio.same)], ["Cargo bike (senza furgone, non contano)", num(v.dettaglio.cargo)], ["Rotte del forecast, cargo bike comprese", num(v.dettaglio.next + v.dettaglio.cargo)]]} nota="Il forecast conta anche le cargo bike; qui contano solo i mezzi a quattro ruote. Same day: si aggiunge il giro più grande tra A, B e C, che esce nello stesso giorno del next." /></Suggerimento> : null}{v?.parziale ? <span className="ml-1 text-xs font-normal text-ink-muted">parziale</span> : null}</td>
                   ); })}
                 </tr>
               ))}
