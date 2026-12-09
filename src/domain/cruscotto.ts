@@ -15,14 +15,15 @@ export type Q8Giorno = { ds: string; giorno: string; litri: number; euro: number
 /** Rotte previste dal forecast per station e giorno (next + same A + il maggiore tra B e C, come la pagina Forecast). */
 export type ForecastGiorno = { ds: string; data: string; rotte: number };
 /** Rotta massima prevista per station e settimana (domenica). */
-export type PiccoSettimana = { ds: string; settimana: string; week: number; picco: number; parziale: boolean };
+export type DettaglioPicco = { data: string; next: number; cargo: number; same: number };
+export type PiccoSettimana = { ds: string; settimana: string; week: number; picco: number; parziale: boolean; dettaglio?: DettaglioPicco | null };
 /** Costo del personale di un mese intero per station. */
 export type CostoPersonale = { mese: string; pop: "SIC" | "STD"; ds: string; importo: number; fonte: "contabilità" | "consuntivo" | "stima" };
 export type Flotta = { attivi: number; officina: number; sostitutivi: number };
 /** Canoni di noleggio dei furgoni di un mese intero per station. */
 export type CostoMezzi = { mese: string; ds: string; importo: number; /** dalla contabilità: il mese conta sempre, senza la soglia dei canoni */ certo?: boolean };
 /** Rotta massima di una settimana, station per station. */
-export type SettimanaRottaMax = { settimana: string; week: number; perDs: Record<string, { valore: number; parziale: boolean } | null>; totale: number; parziale: boolean };
+export type SettimanaRottaMax = { settimana: string; week: number; perDs: Record<string, { valore: number; parziale: boolean; dettaglio?: DettaglioPicco | null } | null>; totale: number; parziale: boolean };
 
 export type Ingresso = {
   /** AAAA-MM-GG */
@@ -188,7 +189,7 @@ export function cruscotto(x: Ingresso): Cruscotto {
     settimaneForecast: [...new Set(x.picchi.map((p) => p.week))], righe, totale, mesiMezzi,
     rotteMax: [...new Set(S)].map((w) => {
       const ps = x.picchi.filter((p) => p.settimana === w && dsList.includes(p.ds));
-      const perDs = Object.fromEntries(dsList.map((d) => { const p = ps.find((y) => y.ds === d); return [d, p ? { valore: p.picco, parziale: p.parziale } : null]; }));
+      const perDs = Object.fromEntries(dsList.map((d) => { const p = ps.find((y) => y.ds === d); return [d, p ? { valore: p.picco, parziale: p.parziale, dettaglio: p.dettaglio ?? null } : null]; }));
       return { settimana: w, week: ps[0]?.week ?? 0, perDs, totale: ps.reduce((s, p) => s + p.picco, 0), parziale: ps.some((p) => p.parziale) };
     }),
   };

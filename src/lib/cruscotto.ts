@@ -114,7 +114,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   const stato = statoAlla(vers, rotteFc.map((r) => ({ fileId: r.fileId, data: iso(r.data), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31");
   const gg = giorni(stato).filter((g) => DS_FATTURATO.includes(g.station));
   const fine = addGiorni(S, 7 * SETTIMANE_ROTTA_MAX);
-  const picchi = settimane(gg.filter((g) => g.data >= S && g.data < fine)).map((w) => ({ ds: w.station, settimana: w.settimana, week: w.week, picco: w.piccoStessoGiorno, parziale: w.parziale }));
+  const picchi = settimane(gg.filter((g) => g.data >= S && g.data < fine)).map((w) => ({ ds: w.station, settimana: w.settimana, week: w.week, picco: w.piccoStessoGiorno, parziale: w.parziale, dettaglio: w.giornoPicco }));
 
   const personaleFinale: CostoPersonale[] = personale;
   // carburante: consuntivo contabile nei mesi in cui c'è, altrimenti i rifornimenti Q8 (fino all'ultimo giorno fatturato, come prima)

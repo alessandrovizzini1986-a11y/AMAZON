@@ -18,6 +18,6 @@ export function classeForecast(serviceType: string, cycle: string, station: stri
 /** Linea del file dal nome: "next" → ND, "same" → SD, altrimenti null (da chiedere). */
 export const lineaDaNome = (nome: string): "ND" | "SD" | null => (/next/i.test(nome) ? "ND" : /same/i.test(nome) ? "SD" : null);
 
-/** Codici che nel file del forecast sono un refuso e non una nostra station (indicazione del titolare): non si salvano. */
-export const STATION_FORECAST_REFUSI = ["OTC5"];
-export const stationForecastValida = (station: string) => !STATION_FORECAST_REFUSI.includes(station.trim().toUpperCase());
+/** Codici del forecast che sono rotte di una nostra station (indicazione del titolare, 9/12/2026: OTC5 va in DLO5). La classe si calcola con il codice originale, poi la riga si salva sulla station. */
+export const STATION_FORECAST_IN: Record<string, string> = { OTC5: "DLO5" };
+export const stationForecast = (station: string) => STATION_FORECAST_IN[station.trim().toUpperCase()] ?? station.trim();
