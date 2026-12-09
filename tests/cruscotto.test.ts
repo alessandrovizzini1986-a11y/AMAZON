@@ -54,8 +54,8 @@ describe("cruscotto", () => {
   });
   it("capacità: rotta massima e furgoni liberi", () => {
     expect(p1.rottaMax).toMatchObject({ valore: 42, week: 50 });
-    expect(p1.furgoniLiberi).toBe(-5); // 35 + 2 − 42
-    expect(p1.flotta.totale).toBe(40);
+    expect(p1.furgoniLiberi).toBe(-5); // 35 in servizio + 2 sostitutivi che coprono 2 dei 3 in officina − 42
+    expect(p1.flotta.totale).toBe(37); // disponibili: i sostitutivi coprono i guasti, non si sommano
     expect(c.totale.rottaMax).toMatchObject({ valore: 50, week: 49 }); // somma delle station nella stessa settimana
     expect(c.totale.sic).toBe(16);
   });

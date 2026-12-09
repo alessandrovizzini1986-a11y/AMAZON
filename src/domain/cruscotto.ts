@@ -5,6 +5,7 @@
  * Regola dei periodi: tutto si conta fino all'ultimo giorno fatturato di ogni station (taglioPerDs), così costi e
  * fatture coprono gli stessi giorni. Un mese è "completo" quando tutte le station sono fatturate fino all'ultimo giorno.
  */
+import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { contaRotte, DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { fineMese, taglioPerDs } from "@/domain/fatture/carburanteKm";
 
@@ -165,7 +166,7 @@ export function cruscotto(x: Ingresso): Cruscotto {
     const rottaMax = top ? { valore: top.valore, week: top.week, settimana: top.settimana, parziale: top.parziale } : null;
     const tc = meseCorr ? dsList.filter(sel).map((d) => tagli[meseCorr][d]).filter((t): t is string => !!t).sort() : [];
     return {
-      ds, flotta: { ...fl, totale: fl.attivi + fl.officina + fl.sostitutivi }, rottaMax, furgoniLiberi: rottaMax ? fl.attivi + fl.sostitutivi - rottaMax.valore : null,
+      ds, flotta: { ...fl, totale: furgoniDisponibili(fl) }, rottaMax, furgoniLiberi: rottaMax ? furgoniDisponibili(fl) - rottaMax.valore : null,
       sic: conta(x.sic), std: conta(x.std),
       fattPrec: mesePrec ? r2(somma(f.filter((r) => r.data.startsWith(mesePrec)), "avere")) : 0,
       fattCorr: meseCorr && corr.length ? r2(somma(corr, "avere")) : null, fattPrecStessiGiorni: stessi.length ? r2(somma(stessi, "avere")) : null, taglioCorr: tc.at(-1) ?? null,

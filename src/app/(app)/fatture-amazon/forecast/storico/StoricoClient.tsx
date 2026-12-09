@@ -11,6 +11,7 @@ import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
 import { espandi, type PuntiCompatti } from "./compatta";
 import { storicoCompleto } from "./actions";
+import { furgoniDisponibili } from "@/domain/flotta/stati";
 
 /** `punti` e `reale` arrivano solo per le settimane recenti e future (`completo` = non c'è altro): il resto si chiede con `storicoCompleto`. */
 type Props = Omit<DatiStorico, "punti"> & { n: number; punti: PuntiCompatti; primaSettimana: string; completo: boolean };
@@ -159,7 +160,7 @@ export function StoricoClient(p0: Props) {
     return m;
   }, [p.punti]);
   const settFut = [...new Set([...ult.values()].map((x) => x.settimana).filter((w) => w >= S))].sort().slice(0, 13);
-  const flottaDisp = (s: string) => (p.flotta[s]?.attivi ?? 0) + (p.flotta[s]?.sostitutivi ?? 0);
+  const flottaDisp = (s: string) => furgoniDisponibili(p.flotta[s] ?? { attivi: 0, officina: 0, sostitutivi: 0 });
 
   const excel = async () => {
     const t = await serveTutto();
@@ -324,8 +325,8 @@ export function StoricoClient(p0: Props) {
 
       <section className="card flex flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Furgoni necessari nelle prossime settimane<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Giorno più carico del next (senza cargo bike) + il giro same day più grande tra A, B e C. Flotta = mezzi attivi e sostitutivi della station."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></h2>
-          <span className="text-xs text-ink-muted">picco giornaliero del next (senza cargo bike) + picco tra same day A, B e C · flotta = mezzi ATTIVI e SOSTITUTIVI della station</span>
+          <h2 className="text-[19px] font-semibold">Furgoni necessari nelle prossime settimane<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Giorno più carico del next (senza cargo bike) + il giro same day più grande tra A, B e C. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></h2>
+          <span className="text-xs text-ink-muted">picco giornaliero del next (senza cargo bike) + picco tra same day A, B e C · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)</span>
         </div>
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Flotta</th><th className="text-right">In officina</th>{settFut.map((w) => <th key={w} className="text-right">{wk(w)}</th>)}<th className="text-right">Max</th><th className="text-right">Delta al max</th></tr></thead>

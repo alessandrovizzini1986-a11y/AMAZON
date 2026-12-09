@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui";
 import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
 import { datiCruscotto } from "@/lib/cruscotto";
 import type { RigaCruscotto } from "@/domain/cruscotto";
-import { SPIEGA_DIFFERENZA_FLOTTA } from "@/domain/flotta/stati";
+import { SPIEGA_DISPONIBILI, furgoniDisponibili } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cruscotto — FleetDSP" };
@@ -65,7 +65,7 @@ export default async function CruscottoPage() {
   const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). "Contabilità" = consuntivo caricato: per i SIC busta, accantonamenti, trasferte, PDR e buoni pasto, senza lo staff; per gli STD le fatture dell'agenzia. Dove manca vale il consuntivo riconciliato o la stima salvata in Costi, SIC e STD ciascuno per conto suo (stessa regola del Conto economico). Solo mesi con le fatture complete. È il costo di tutto il personale diviso le rotte fatturate: Soldi → Costo per rotta (/personale-rotta) invece divide il payroll dei soli driver per le giornate lavorate, quindi i due numeri non coincidono.` : "";
   const mesiMezzi = periodo(c.mesiMezzi);
   const notaMezzi = c.mezziDaContabilita && c.mesiMezzi.length ? `Dalla contabilità (consuntivo): noleggi dei furgoni, lavaggi e altri servizi, danni e multe, divisi per le rotte fatturate negli stessi mesi. Mesi contati: ${mesiMezzi} ${c.anno}. Nei mesi senza consuntivo valgono i canoni della flotta, se completi (stessa regola del Conto economico).` : c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
-  const disponibili = (r: RigaCruscotto) => r.flotta.attivi + r.flotta.sostitutivi;
+  const disponibili = (r: RigaCruscotto) => r.flotta.totale;
   const sett = c.settimaneForecast.length ? `settimane ${c.settimaneForecast.join(", ")}` : "";
   // dal numero alla fonte: il fatturato del mese apre la vista "Rotte e € per rotta" di quel mese
   const hrefFatt = (m: string | null) => (m ? `/fatture-amazon/fatturato?anno=${m.slice(0, 4)}&mese=${Number(m.slice(5, 7))}&vista=indicatori` : "/fatture-amazon/fatturato");
@@ -97,9 +97,9 @@ export default async function CruscottoPage() {
         </section>
       )}
       <section aria-labelledby="cap">
-        <h2 id="cap" className="mb-3 text-[19px] font-semibold">Capacità<Guida cosa="Furgoni delle station Amazon, rotta massima prevista e persone SIC e STD in forza." da="Flotta, forecast, organico HR e file Query STD-SL dell'agenzia" come="Furgoni per le rotte = in servizio, in officina e sostitutivi (senza quelli a uso ufficio): è diverso dai «Veicoli in flotta» di Situazione per stazione, che toglie i sostitutivi e tiene quelli a uso ufficio. Rotta massima = giorno con più furgoni fuori nelle prossime settimane di forecast; persone dall'ultimo file caricato. Tocca un numero per aprire la pagina da cui viene." perche="Per vedere subito se furgoni e persone bastano per le rotte in arrivo." /></h2>
+        <h2 id="cap" className="mb-3 text-[19px] font-semibold">Capacità<Guida cosa="Furgoni delle station Amazon, rotta massima prevista e persone SIC e STD in forza." da="Flotta, forecast, organico HR e file Query STD-SL dell'agenzia" come="Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81). I mezzi a uso ufficio non contano. Rotta massima = giorno con più furgoni fuori nelle prossime settimane di forecast; persone dall'ultimo file caricato. Tocca un numero per aprire la pagina da cui viene." perche="Per vedere subito se furgoni e persone bastano per le rotte in arrivo." /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera titolo="Furgoni Amazon" valore={num(t.flotta.totale)} href="/dashboard" sotto={`${num(t.flotta.attivi)} in servizio · GLS ${num(c.gls.flotta.attivi + c.gls.flotta.sostitutivi + c.gls.flotta.officina)}`}><RigheSuggerimento righe={righeFlotta(t)} nota={`Furgoni per le rotte: in servizio, in officina e sostitutivi delle station Amazon (senza quelli a uso ufficio). ${SPIEGA_DIFFERENZA_FLOTTA}`} /></Tessera>
+          <Tessera titolo="Furgoni Amazon" valore={num(t.flotta.totale)} href="/dashboard" sotto={`${num(t.flotta.attivi)} in servizio · GLS ${num(furgoniDisponibili(c.gls.flotta))}`}><RigheSuggerimento righe={righeFlotta(t)} nota={`Furgoni disponibili delle station Amazon. ${SPIEGA_DISPONIBILI}`} /></Tessera>
           <Tessera titolo="Rotta massima in arrivo" valore={t.rottaMax ? num(t.rottaMax.valore) : "—"} href="/fatture-amazon/forecast/storico" sotto={t.rottaMax ? `settimana ${t.rottaMax.week}${t.rottaMax.parziale ? " (forecast parziale)" : ""}` : "nessun forecast caricato"}>
             <span className="block">Il giorno con più furgoni fuori insieme nelle prossime {c.settimaneForecast.length || 3} settimane di forecast{sett ? ` (${sett})` : ""}: rotte next con furgone più il giro same day più grande. Nel totale si sommano le station nella stessa settimana.</span>
           </Tessera>
@@ -111,8 +111,8 @@ export default async function CruscottoPage() {
       </section>
 
       <section aria-labelledby="rm" className="card p-4 md:p-5">
-        <h2 id="rm" className="text-[19px] font-semibold">Rotta massima per station: questa settimana e le prossime due<Guida cosa="Per ogni station, il giorno della settimana con più furgoni fuori insieme, accanto ai furgoni disponibili." da="Forecast (ultimo caricato) e flotta" come="Rotte next con furgone più il giro same day più grande, nel giorno più carico della settimana. Disponibili = in servizio più sostitutivi, senza quelli in officina. In rosso dove la rotta massima supera i disponibili." perche="Per accorgersi in anticipo di dove mancano furgoni." fonte={{ href: "/fatture-amazon/forecast/storico", nome: "Forecast" }} /></h2>
-        <p className="mt-1 text-xs text-ink-muted">Il giorno con più furgoni fuori insieme (rotte next con furgone più il giro same day più grande), dall&apos;ultimo forecast caricato. In rosso dove supera i furgoni disponibili (in servizio più sostitutivi, senza quelli in officina).</p>
+        <h2 id="rm" className="text-[19px] font-semibold">Rotta massima per station: questa settimana e le prossime due<Guida cosa="Per ogni station, il giorno della settimana con più furgoni fuori insieme, accanto ai furgoni disponibili." da="Forecast (ultimo caricato) e flotta" come="Rotte next con furgone più il giro same day più grande, nel giorno più carico della settimana. Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81). In rosso dove la rotta massima supera i disponibili." perche="Per accorgersi in anticipo di dove mancano furgoni." fonte={{ href: "/fatture-amazon/forecast/storico", nome: "Forecast" }} /></h2>
+        <p className="mt-1 text-xs text-ink-muted">Il giorno con più furgoni fuori insieme (rotte next con furgone più il giro same day più grande), dall&apos;ultimo forecast caricato. In rosso dove supera i furgoni disponibili (in servizio; i sostitutivi coprono i guasti, non si sommano).</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
             <thead><tr><th>DS</th><th className="text-right">Furgoni disponibili</th>{c.rotteMax.map((w, i) => <th key={w.settimana} className="text-right">Sett. {w.week}{i === 0 ? " (questa)" : ""} · dal {ggmm(w.settimana)}</th>)}</tr></thead>
@@ -159,7 +159,7 @@ export default async function CruscottoPage() {
       </section>
 
       <section aria-labelledby="st" className="card p-4 md:p-5">
-        <h2 id="st" className="text-[19px] font-semibold">Station per station<Guida cosa="Gli stessi numeri delle tessere sopra, divisi per station: capacità, fatturato, rotte e costi per rotta." da="Flotta, forecast, organico, fatture Amazon, Q8, Costi e consuntivo contabile" come={`Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Carburante: ${notaYtd}${notaPers ? ` Personale: ${notaPers}` : ""}${notaMezzi ? ` Furgoni: ${notaMezzi}` : ""}`} perche="Per vedere quale station va peggio e su cosa." /></h2>
+        <h2 id="st" className="text-[19px] font-semibold">Station per station<Guida cosa="Gli stessi numeri delle tessere sopra, divisi per station: capacità, fatturato, rotte e costi per rotta." da="Flotta, forecast, organico, fatture Amazon, Q8, Costi e consuntivo contabile" come={`Liberi = furgoni disponibili meno la rotta massima. Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81). Carburante: ${notaYtd}${notaPers ? ` Personale: ${notaPers}` : ""}${notaMezzi ? ` Furgoni: ${notaMezzi}` : ""}`} perche="Per vedere quale station va peggio e su cosa." /></h2>
         <p className="mt-1 text-xs text-ink-muted">In rosso: furgoni che non bastano per la rotta massima, fatturato o rotte sotto il confronto, carburante che resta a carico.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">
@@ -192,7 +192,7 @@ export default async function CruscottoPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">Liberi = furgoni in servizio e sostitutivi meno la rotta massima. Come sono contati i costi: tocca la “i” del titolo.</p>
+        <p className="mt-2 text-xs text-ink-muted">Liberi = furgoni disponibili (in servizio; i sostitutivi coprono i guasti) meno la rotta massima. Come sono contati i costi: tocca la “i” del titolo.</p>
       </section>
     </div>
   );
