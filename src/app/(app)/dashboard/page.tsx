@@ -199,7 +199,7 @@ export default async function DashboardPage({
 
         {/* tabella: veicoli per stazione */}
         <section className="card p-5 md:p-[26px] lg:col-span-2">
-          <h2 className="text-[19px] font-semibold">Veicoli per stazione<Guida cosa="Quanti veicoli ha ogni stazione, e il totale." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Conta i veicoli di ogni stazione; sostitutivi e dismessi esclusi, perché il sostitutivo copre un veicolo fermo già contato." perche="Per sapere quanti furgoni ha ogni stazione. Il codice apre l'elenco delle targhe." /></h2>
+          <h2 className="text-[19px] font-semibold">Veicoli per stazione<Guida cosa="Quanti veicoli ha ogni stazione, e il totale." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Conta i veicoli di ogni stazione; sostitutivi e dismessi esclusi, perché il sostitutivo copre un veicolo fermo già contato. Tocca il numero (o il codice) per l'elenco delle targhe della stazione, il totale per tutte." perche="Per sapere quanti furgoni ha ogni stazione." /></h2>
           <table className="mt-4 w-full border-collapse text-[15px]">
             <thead>
               <tr className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
@@ -214,12 +214,12 @@ export default async function DashboardPage({
                     <Link href={fleetHref(r.stationId)} className="font-mono font-semibold text-brand hover:underline">{r.code}</Link>{" "}
                     <span className="text-ink-muted">{r.name}</span>
                   </td>
-                  <td className="border-b border-[#eef1f4] py-2.5 text-right font-semibold tabular-nums">{fmtNum(r.veicoli)}</td>
+                  <td className="border-b border-[#eef1f4] py-2.5 text-right font-semibold tabular-nums"><Link href={fleetHref(r.stationId)} className="hover:text-brand hover:underline" aria-label={`${r.code}: ${fmtNum(r.veicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(r.veicoli)}</Link></td>
                 </tr>
               ))}
               <tr>
                 <td className="py-3 font-bold">Totale</td>
-                <td className="py-3 text-right font-bold tabular-nums">{fmtNum(totVeicoli)}</td>
+                <td className="py-3 text-right font-bold tabular-nums"><Link href={fleetHref(stationFilter)} className="hover:text-brand hover:underline" aria-label={`Totale: ${fmtNum(totVeicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(totVeicoli)}</Link></td>
               </tr>
             </tbody>
           </table>

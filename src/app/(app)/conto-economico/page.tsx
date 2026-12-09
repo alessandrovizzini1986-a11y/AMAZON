@@ -41,14 +41,23 @@ function Margine({ r }: { r: RigaConto }) {
     </>
   );
 }
-function Kpi({ titolo, r, nota }: { titolo: string; r: RigaConto; nota: string }) {
+/** Tessera del margine: il margine porta alla tabella per DS (col mouse sopra, il margine di ogni riga), ricavi e personale alla pagina da cui vengono. */
+function Kpi({ titolo, r, nota, mese, righe }: { titolo: string; r: RigaConto; nota: string; mese: string; righe: RigaConto[] }) {
+  const lk = "underline decoration-dotted hover:text-brand";
+  const ricavi = fonteCella("ricavi", r.chiave, mese), personale = fonteCella("personale", r.chiave, mese);
   return (
-    <div className="card flex flex-col gap-1 p-4">
+    <div className="group card relative flex flex-col gap-1 p-4 hover:border-brand">
       <div className="text-sm font-semibold text-ink-muted">{titolo}<Spiega k="conto.margine" /></div>
-      <div className="text-[26px] font-bold">{r.margine === null ? "—" : `${eur(r.margine)} €`}</div>
-      <div className="text-sm">margine {r.marginePct === null ? "" : `(${r.marginePct.toLocaleString("it-IT")} %)`} · ricavi {eur(r.ricavi.valore)} € · costi {eur(r.totaleCosti)} €</div>
-      {r.costi.personale.valore === null && <div className="text-xs font-semibold text-warn">Manca il costo del personale: il margine non è attendibile.</div>}
-      <div className="text-xs text-ink-muted">{nota}</div>
+      <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[26px] font-bold hover:underline" aria-label={`${titolo}: margine ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}. Apri la tabella per DS`}>{r.margine === null ? "—" : `${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></Link>
+      <div className="text-sm">margine {r.marginePct === null ? "" : `(${r.marginePct.toLocaleString("it-IT")} %)`} · ricavi {ricavi ? <Link className={lk} href={ricavi}>{eur(r.ricavi.valore)}</Link> : eur(r.ricavi.valore)} € · costi <Link className={lk} href={`/conto-economico?mese=${mese}#per-ds`}>{eur(r.totaleCosti)}</Link> €</div>
+      {r.costi.personale.valore === null && <div className="text-xs font-semibold text-warn">Manca il costo del personale: il margine non è attendibile.{personale && <> <Link className="underline" href={personale}>Vai al costo del personale</Link></>}</div>}
+      <div className="text-xs text-ink-muted">{nota} Tocca il margine o i costi per la tabella per DS, i ricavi per le fatture da cui vengono.</div>
+      {righe.length > 0 && righe.length <= 15 && (
+        <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm shadow-lg group-focus-within:block group-hover:block">
+          <span className="mb-1 block text-xs text-ink-muted">Margine per DS</span>
+          {righe.map((x) => <span key={x.chiave} className="flex justify-between gap-4"><span className="truncate">{x.chiave}</span><span className={`whitespace-nowrap font-mono ${x.margine !== null && x.margine < 0 ? "text-danger" : ""}`}>{x.margine === null ? "—" : `${eur(x.margine)} €`}</span></span>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -71,8 +80,8 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
         <Link href="/costi/gls" className="btn-secondary">Fogli F.O. GLS</Link>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <Kpi titolo={`Amazon · ${etichettaMese(mese)}`} r={qui.amazon} nota="Ricavi = imponibile delle fatture Amazon caricate nel mese." />
-        <Kpi titolo={`GLS · ${etichettaMese(mese)}`} r={qui.gls} nota="Ricavi = fattura open book stimata (costi del mese prima + accessori + 7 % + 6,5 %)." />
+        <Kpi titolo={`Amazon · ${etichettaMese(mese)}`} r={qui.amazon} mese={mese} righe={qui.perStation.filter((x) => x.chiave !== "GLS")} nota="Ricavi = imponibile delle fatture Amazon caricate nel mese." />
+        <Kpi titolo={`GLS · ${etichettaMese(mese)}`} r={qui.gls} mese={mese} righe={[]} nota="Ricavi = fattura open book stimata (costi del mese prima + accessori + 7 % + 6,5 %)." />
       </div>
       {mancanti.length > 0 && (
         <details className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
@@ -86,7 +95,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
         ))}. Nel consuntivo sono persone della paga (SIC) o dell&apos;ADIT (STD) non abbinate a una DS: completa l&apos;anagrafica dei costi. Nella contabilità sono voci senza DS.</p>
       )}
       <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}` }]} />
-      <section data-scheda="mese" className="card overflow-x-auto p-4 md:p-5">
+      <section id="per-ds" data-scheda="mese" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costi → Consuntivo (ADIT e payroll entrano solo dopo «Salva riconciliazione»: se sono caricati ma non salvati vale ancora la stima), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante (DS Amazon): la stessa regola di Rimborsi: il consuntivo contabile se c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno in fattura (per un mese chiuso è il mese intero), altrimenti l'elaborazione Q8 del mese; per GLS l'elaborazione Q8. Pedaggi: il file Telepass del mese oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
         <p className="mb-3 text-xs text-ink-muted">Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
         <table className="table-base text-sm">

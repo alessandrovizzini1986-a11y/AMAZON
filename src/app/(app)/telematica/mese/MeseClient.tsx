@@ -27,6 +27,8 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
   const [ordine, setOrdine] = useState<{ k: keyof RiepilogoTarga; su: boolean }>({ k: "station", su: true });
   const [stato, setStato] = useState<{ fatti: number; totale: number; giorno: string } | null>(null);
   const [avvisi, setAvvisi] = useState<string[]>([]);
+  // dal numero dei totali all'elenco: «usate» mostra solo le targhe con almeno un giorno usato
+  const [soloUsate, setSoloUsate] = useState(false);
 
   const [rif, setRif] = useState<string | null>(null);
   const dettaglioRifornimenti = async () => {
@@ -39,12 +41,16 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
   };
   const mancanti = calendario.filter((g) => !g.definitivo).map((g) => g.giorno);
   const stations = useMemo(() => [...new Set(riepilogo.map((r) => r.station ?? "Senza station"))].sort(), [riepilogo]);
+  const perStation = useMemo(() => riepilogo.filter((r) => station === "TUTTE" || (r.station ?? "Senza station") === station), [riepilogo, station]);
   const righe = useMemo(() => {
-    const f = riepilogo.filter((r) => station === "TUTTE" || (r.station ?? "Senza station") === station);
+    const f = soloUsate ? perStation.filter((r) => r.giorniUsati > 0) : perStation;
     const v = (r: RiepilogoTarga) => r[ordine.k];
     return [...f].sort((a, b) => { const x = v(a), y = v(b); const c = typeof x === "number" || typeof y === "number" ? Number(x ?? -1) - Number(y ?? -1) : String(x ?? "~").localeCompare(String(y ?? "~")); return ordine.su ? c : -c; });
-  }, [riepilogo, station, ordine]);
-  const tot = useMemo(() => ({ km: righe.reduce((a, r) => a + r.km, 0), litri: righe.reduce((a, r) => a + r.litri, 0), usati: righe.filter((r) => r.giorniUsati > 0).length }), [righe]);
+  }, [perStation, soloUsate, ordine]);
+  // i totali restano quelli della station scelta, anche con il filtro «usate»
+  const tot = useMemo(() => ({ targhe: perStation.length, km: perStation.reduce((a, r) => a + r.km, 0), litri: perStation.reduce((a, r) => a + r.litri, 0), usati: perStation.filter((r) => r.giorniUsati > 0).length }), [perStation]);
+  const apri = (usate: boolean, k?: keyof RiepilogoTarga) => { setSoloUsate(usate); if (k) setOrdine({ k, su: false }); requestAnimationFrame(() => document.getElementById("tabella-targhe")?.scrollIntoView({ behavior: "smooth", block: "start" })); };
+  const btn = "font-semibold text-ink hover:text-brand hover:underline";
 
   const scarica = async (giorni: string[]) => {
     setAvvisi([]);
@@ -84,13 +90,13 @@ export function MeseClient({ mese, riepilogo, calendario, spazioMb, rifSenzaDett
           <option value="TUTTE">Tutte le station</option>
           {stations.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <span className="text-slate-600">{righe.length} targhe · {tot.usati} usate nel mese · {num(tot.km)} km · {num(tot.litri)} litri<Guida cosa="I totali delle targhe in elenco e, sotto, una riga per targa con i numeri del mese: giorni usati, km, ore di guida, fermo a motore acceso, velocità massima, rifornimenti e consumo." da="La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="Giorni usati = giorni con almeno 1 km. Km al giorno = km totali diviso i giorni usati. Litri = quelli dei rifornimenti visti dalla telematica. L/100 km = litri diviso km, per cento: c'è solo se ci sono sia litri sia km. Velocità massima = la più alta del mese." perche="Per vedere quali furgoni lavorano poco, consumano troppo o restano a lungo fermi a motore acceso. La targa apre la giornata dell'ultimo giorno usato; per DER2 e GLS i rifornimenti aprono il confronto con le carte Q8 del mese." /></span>
+        <span className="text-slate-600"><button type="button" className={btn} aria-pressed={!soloUsate} onClick={() => apri(false)}>{tot.targhe}</button> targhe · <button type="button" className={btn} aria-pressed={soloUsate} onClick={() => apri(true)}>{tot.usati}</button> usate nel mese · <button type="button" className={btn} onClick={() => apri(true, "km")}>{num(tot.km)}</button> km · <button type="button" className={btn} onClick={() => apri(true, "litri")}>{num(tot.litri)}</button> litri{soloUsate && <> · <b className="text-ink">solo le usate</b> <button type="button" className="text-brand underline" onClick={() => setSoloUsate(false)}>togli il filtro</button></>}<Guida cosa="I totali delle targhe in elenco e, sotto, una riga per targa con i numeri del mese: giorni usati, km, ore di guida, fermo a motore acceso, velocità massima, rifornimenti e consumo." da="La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="Giorni usati = giorni con almeno 1 km. Km al giorno = km totali diviso i giorni usati. Litri = quelli dei rifornimenti visti dalla telematica. L/100 km = litri diviso km, per cento: c'è solo se ci sono sia litri sia km. Velocità massima = la più alta del mese. Tocca un numero dei totali: le targhe per l'elenco completo, le usate per le sole targhe usate nel mese, km e litri per le usate ordinate dalla più alta." perche="Per vedere quali furgoni lavorano poco, consumano troppo o restano a lungo fermi a motore acceso. La targa apre la giornata dell'ultimo giorno usato; per DER2 e GLS i rifornimenti aprono il confronto con le carte Q8 del mese." /></span>
       </div>
 
       {riepilogo.length === 0 ? (
         <p className="card p-4 text-sm text-slate-600">Per questo mese non c&apos;è ancora niente. Premi «Scarica i giorni che mancano».</p>
       ) : (
-        <div className="card overflow-x-auto p-0">
+        <div id="tabella-targhe" className="card scroll-mt-4 overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-slate-500">

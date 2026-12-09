@@ -11,7 +11,10 @@ const nomeMese = (m: string) => `${MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)
 const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap", thn = th + " text-right";
 const td = "px-2 py-1.5 border-b border-slate-100", tdn = td + " text-right tabular-nums";
 const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
-type Ordine = "costoRotta" | "costoAssenze" | "rotte" | "ggAssenze";
+type Ordine = "costoRotta" | "costoAssenze" | "rotte" | "ggAssenze" | "senzaAssenze";
+type Tipo = "" | "FT" | "PT";
+const NOME_ORDINE: Record<Ordine, string> = { costoRotta: "costo per rotta più alto", costoAssenze: "costo delle assenze più alto", ggAssenze: "più giorni di assenza", rotte: "meno rotte", senzaAssenze: "costo per rotta senza assenze più alto" };
+const scorri = () => document.getElementById("driver")?.scrollIntoView({ behavior: "smooth", block: "start" });
 /** Righe dell'elenco dei driver mostrate subito: il resto si apre con un pulsante o si trova con la ricerca. */
 const RIGHE_SUBITO = 60;
 type TestoGuida = { cosa: string; da: string; come?: string; perche?: string };
@@ -21,6 +24,8 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi }:
   const [station, setStation] = useState("");
   const [ordine, setOrdine] = useState<Ordine>("costoRotta");
   const [cerca, setCerca] = useState("");
+  // le mediane in alto aprono l'elenco dei soli full time o part-time (i numeri in alto restano su tutti i driver in elenco)
+  const [tipo, setTipo] = useState<Tipo>("");
   // elenco lungo: prima le prime righe, il resto a richiesta. Numeri in alto, tabella per station, ricerca ed Excel lavorano sempre su tutti i driver
   const [tutte, setTutte] = useState(false);
   const righe = useMemo(() => espandi(compatte), [compatte]);
@@ -28,7 +33,7 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi }:
   const stations = useMemo(() => [...new Set(delPeriodo.map((r) => r.station).filter(Boolean))].sort(), [delPeriodo]);
   const filtrate = useMemo(() => delPeriodo.filter((r) => (!station || r.station === station) && (!cerca || r.nome.toLowerCase().includes(cerca.toLowerCase()))), [delPeriodo, station, cerca]);
   const ordinate = useMemo(() => [...filtrate].sort((a, b) =>
-    ordine === "costoAssenze" ? b.costoAssenze - a.costoAssenze : ordine === "rotte" ? a.rotte - b.rotte : ordine === "ggAssenze" ? b.ggAssenze - a.ggAssenze
+    ordine === "costoAssenze" ? b.costoAssenze - a.costoAssenze : ordine === "senzaAssenze" ? (b.costoRottaSenzaAssenze ?? -1) - (a.costoRottaSenzaAssenze ?? -1) : ordine === "rotte" ? a.rotte - b.rotte : ordine === "ggAssenze" ? b.ggAssenze - a.ggAssenze
       : (b.costoRotta ?? Infinity) - (a.costoRotta ?? Infinity)), [filtrate, ordine]);
   const somma = (l: RigaRotta[]) => {
     const costo = l.reduce((s, r) => s + r.costo, 0), rotte = l.reduce((s, r) => s + r.rotte, 0), gg = l.reduce((s, r) => s + r.ggAssenze, 0), ass = l.reduce((s, r) => s + r.costoAssenze, 0);
@@ -39,6 +44,13 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi }:
   const medPT = mediana(filtrate.filter((r) => r.pctPt && r.costoRotta != null).map((r) => r.costoRotta!));
   const perStation = useMemo(() => stations.map((s) => ({ s, ...somma(delPeriodo.filter((r) => r.station === s)) })).sort((a, b) => (b.costoRotta ?? 0) - (a.costoRotta ?? 0)), [delPeriodo, stations]);
   const stimate = filtrate.filter((r) => r.rotteStimate).length;
+  const inTabella = tipo ? ordinate.filter((r) => (tipo === "PT" ? !!r.pctPt : !r.pctPt)) : ordinate;
+  const apri = (o: Ordine, t: Tipo = "") => { setOrdine(o); setTipo(t); setTutte(false); requestAnimationFrame(scorri); };
+  const primi = (l: RigaRotta[], f: (r: RigaRotta) => number | null, n = 5): [string, string][] =>
+    l.filter((r) => (f(r) ?? 0) > 0).sort((a, b) => (f(b) ?? 0) - (f(a) ?? 0)).slice(0, n).map((r) => [r.nome, eur(f(r)!)]);
+  const ft = filtrate.filter((r) => !r.pctPt && r.costoRotta != null), pt = filtrate.filter((r) => r.pctPt && r.costoRotta != null);
+  // vicino alla mediana: i driver con il costo per rotta più vicino a quello in mezzo
+  const vicini = (l: RigaRotta[], m: number | null): [string, string][] => (m == null ? [] : [...l].sort((a, b) => Math.abs(a.costoRotta! - m) - Math.abs(b.costoRotta! - m)).slice(0, 5).map((r) => [r.nome, eur(r.costoRotta!)]));
 
   const excel = async () => {
     const ExcelJS = (await import("exceljs")).default;
@@ -76,14 +88,35 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi }:
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {([
-          ["Costo per rotta", tot.costoRotta != null ? eur(tot.costoRotta) : "—", `${tot.rotte.toLocaleString("it-IT")} rotte, ${tot.driver} driver`, { cosa: "Quanto costa in media una rotta fatta da un driver SIC, nel mese e nella station scelti.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo di tutti i driver in elenco diviso le rotte che hanno fatto. Una rotta è una giornata lavorata (più di 4 ore). È un costo per giornata lavorata dei soli driver: il Cruscotto invece divide il costo di tutto il personale per le rotte fatturate, quindi i due numeri non coincidono.", perche: "È il numero da confrontare con quanto ci paga il cliente per rotta." }],
-          ["Mediana full time", medFT != null ? eur(medFT) : "—", "costo per rotta", { cosa: "Il costo per rotta del driver a tempo pieno che sta a metà: metà dei full time costa di più, metà di meno.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Si mettono in ordine i costi per rotta dei driver full time e si prende quello in mezzo.", perche: "A differenza della media non si fa spostare da pochi casi estremi (chi ha fatto pochissime rotte)." }],
-          ["Mediana part-time", medPT != null ? eur(medPT) : "—", "costo per rotta", { cosa: "Il costo per rotta del driver part-time che sta a metà: metà dei part-time costa di più, metà di meno.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Si mettono in ordine i costi per rotta dei driver part-time e si prende quello in mezzo.", perche: "Fa confrontare i part-time con i full time senza farsi ingannare dai casi estremi." }],
-          ["Costo delle assenze", eur(tot.ass), `${Math.round(tot.perse * 100)}% delle rotte possibili perse`, { cosa: "Quanto si è pagato per rotte non fatte per malattia, infortunio e altre assenze. Sotto, la quota di rotte perse.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Per ogni driver: costo meno (costo diviso rotte più giorni di assenza) per le rotte fatte. Rotte perse = giorni di assenza diviso rotte più giorni di assenza. Ferie e ROL non contano come assenze.", perche: "Dice quanti soldi vanno via per le assenze." }],
-          ["Senza assenze", tot.senza != null ? eur(tot.senza) : "—", "costo per rotta se avessero lavorato", { cosa: "Quanto costerebbe una rotta se i giorni di assenza fossero stati lavorati.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo di tutti i driver in elenco diviso le rotte fatte più i giorni di assenza.", perche: "La differenza con il costo per rotta vero è quello che le assenze aggiungono a ogni rotta." }],
-        ] as [string, string, string, TestoGuida][]).map(([t, v, s, gu]) => (
-          <div key={t} className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}<Guida {...gu} /></div><div className="mt-1 text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-ink-faint">{s}</div></div>
-        ))}
+          ["Costo per rotta", tot.costoRotta != null ? eur(tot.costoRotta) : "—", `${tot.rotte.toLocaleString("it-IT")} rotte, ${tot.driver} driver`, { cosa: "Quanto costa in media una rotta fatta da un driver SIC, nel mese e nella station scelti.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo di tutti i driver in elenco diviso le rotte che hanno fatto. Una rotta è una giornata lavorata (più di 4 ore). È un costo per giornata lavorata dei soli driver: il Cruscotto invece divide il costo di tutto il personale per le rotte fatturate, quindi i due numeri non coincidono. Tocca il numero per l'elenco dei driver dal costo per rotta più alto.", perche: "È il numero da confrontare con quanto ci paga il cliente per rotta." }],
+          ["Mediana full time", medFT != null ? eur(medFT) : "—", "costo per rotta", { cosa: "Il costo per rotta del driver a tempo pieno che sta a metà: metà dei full time costa di più, metà di meno.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Si mettono in ordine i costi per rotta dei driver full time e si prende quello in mezzo. Tocca il numero per l'elenco dei soli full time.", perche: "A differenza della media non si fa spostare da pochi casi estremi (chi ha fatto pochissime rotte)." }],
+          ["Mediana part-time", medPT != null ? eur(medPT) : "—", "costo per rotta", { cosa: "Il costo per rotta del driver part-time che sta a metà: metà dei part-time costa di più, metà di meno.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Si mettono in ordine i costi per rotta dei driver part-time e si prende quello in mezzo. Tocca il numero per l'elenco dei soli part-time.", perche: "Fa confrontare i part-time con i full time senza farsi ingannare dai casi estremi." }],
+          ["Costo delle assenze", eur(tot.ass), `${Math.round(tot.perse * 100)}% delle rotte possibili perse`, { cosa: "Quanto si è pagato per rotte non fatte per malattia, infortunio e altre assenze. Sotto, la quota di rotte perse.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Per ogni driver: costo meno (costo diviso rotte più giorni di assenza) per le rotte fatte. Rotte perse = giorni di assenza diviso rotte più giorni di assenza. Ferie e ROL non contano come assenze. Tocca il numero per l'elenco dei driver dal costo delle assenze più alto.", perche: "Dice quanti soldi vanno via per le assenze." }],
+          ["Senza assenze", tot.senza != null ? eur(tot.senza) : "—", "costo per rotta se avessero lavorato", { cosa: "Quanto costerebbe una rotta se i giorni di assenza fossero stati lavorati.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo di tutti i driver in elenco diviso le rotte fatte più i giorni di assenza. Tocca il numero per l'elenco dei driver dal costo senza assenze più alto.", perche: "La differenza con il costo per rotta vero è quello che le assenze aggiungono a ogni rotta." }],
+        ] as [string, string, string, TestoGuida][]).map(([t, v, s, gu], i) => {
+          // dove porta ogni numero: ordine o filtro dell'elenco «Driver», più l'anteprima delle prime righe
+          const dove = [
+            { attivo: ordine === "costoRotta" && !tipo, vai: () => apri("costoRotta"), righe: primi(filtrate, (r) => r.costoRotta), nota: "i più cari per rotta" },
+            { attivo: tipo === "FT", vai: () => apri("costoRotta", "FT"), righe: vicini(ft, medFT), nota: `${ft.length} full time: quelli vicini alla mediana` },
+            { attivo: tipo === "PT", vai: () => apri("costoRotta", "PT"), righe: vicini(pt, medPT), nota: `${pt.length} part-time: quelli vicini alla mediana` },
+            { attivo: ordine === "costoAssenze" && !tipo, vai: () => apri("costoAssenze"), righe: primi(filtrate, (r) => r.costoAssenze), nota: `${filtrate.filter((r) => r.costoAssenze > 0).length} driver con costo delle assenze` },
+            { attivo: ordine === "senzaAssenze" && !tipo, vai: () => apri("senzaAssenze"), righe: primi(filtrate, (r) => r.costoRottaSenzaAssenze), nota: "i più cari senza assenze" },
+          ][i];
+          return (
+            <div key={t} className={`group card relative p-4 transition-colors ${dove.attivo ? "border-brand ring-2 ring-brand/30" : "hover:border-brand"}`}>
+              <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}<Guida {...gu} /></div>
+              <button type="button" onClick={dove.vai} className="mt-1 block text-left text-2xl font-bold tabular-nums hover:underline" aria-label={`${t}: ${v}. Apri l'elenco dei driver`}>{v}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
+              <div className="text-xs text-ink-faint">{s}</div>
+              {dove.righe.length > 0 && (
+                <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm shadow-lg group-focus-within:block group-hover:block">
+                  <span className="mb-1 block text-xs text-ink-muted">{dove.nota}</span>
+                  {dove.righe.map(([a, b], j) => <span key={`${a}|${j}`} className="flex justify-between gap-4"><span className="truncate">{a}</span><span className="whitespace-nowrap font-mono">{b}</span></span>)}
+                  <span className="mt-1 block text-xs text-ink-muted">tocca il numero per l&apos;elenco completo</span>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <section className="card flex flex-col gap-2 p-4">
@@ -99,20 +132,23 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi }:
         </table></div>
       </section>
 
-      <section className="card flex flex-col gap-3 p-4">
+      <section id="driver" className="card flex scroll-mt-4 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-2 text-base font-semibold">Driver<Guida {...{ cosa: "I driver SIC uno per uno: costo, rotte fatte, giorni di assenza, ferie e ROL, costo per rotta e costo delle assenze.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo per rotta = costo del mese diviso le rotte fatte. Senza assenze = costo diviso rotte più giorni di assenza. Costo assenze = la differenza tra i due, per le rotte fatte. Con l'asterisco le rotte sono stimate dalle ore lavorate; con il cerchietto il costo è stimato dalle buste.", perche: "Per vedere chi costa molto per ogni rotta che fa davvero, e se dipende dalle assenze." }} /></h2>
           <select className="input w-auto" value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)} aria-label="Ordina per">
-            <option value="costoRotta">Costo per rotta più alto</option><option value="costoAssenze">Costo delle assenze più alto</option><option value="ggAssenze">Più giorni di assenza</option><option value="rotte">Meno rotte</option>
+            <option value="costoRotta">Costo per rotta più alto</option><option value="senzaAssenze">Costo senza assenze più alto</option><option value="costoAssenze">Costo delle assenze più alto</option><option value="ggAssenze">Più giorni di assenza</option><option value="rotte">Meno rotte</option>
           </select>
+          <select className="input w-auto" value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)} aria-label="Orario"><option value="">Full time e part-time</option><option value="FT">Solo full time</option><option value="PT">Solo part-time</option></select>
           <input className="input w-48" placeholder="Cerca nome" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label="Cerca nome" />
         </div>
+        <p className="text-sm font-semibold">{inTabella.length} driver · {NOME_ORDINE[ordine]}{tipo === "FT" ? " · solo full time" : tipo === "PT" ? " · solo part-time" : ""}{station ? ` · ${station}` : ""}
+          {(tipo || station || cerca) && <button type="button" className="ml-3 text-sm font-normal text-brand underline" onClick={() => { setTipo(""); setStation(""); setCerca(""); }}>togli i filtri</button>}</p>
         <div className="max-h-[640px] overflow-auto"><table className="w-full text-sm">
           <thead className="sticky top-0 bg-white"><tr>
             <th className={th}>#</th><th className={th}>Driver</th><th className={th}>Station</th><th className={thn}>PT</th><th className={thn}>Costo</th><th className={thn}>Rotte</th>
             <th className={thn} title="malattia + infortunio + altre assenze">Gg assenza</th><th className={thn}>Gg ferie/ROL</th><th className={thn}>Costo per rotta</th><th className={thn}>Senza assenze</th><th className={thn}>Costo assenze</th>
           </tr></thead>
-          <tbody>{(tutte ? ordinate : ordinate.slice(0, RIGHE_SUBITO)).map((r, i) => (
+          <tbody>{(tutte ? inTabella : inTabella.slice(0, RIGHE_SUBITO)).map((r, i) => (
             <tr key={r.matr + r.mese}>
               <td className={td + " text-ink-muted"}>{i + 1}</td><td className={td + " font-medium"}>{r.nome}</td><td className={td}>{r.station}</td><td className={tdn}>{r.pctPt ? `${Math.round(r.pctPt)}%` : "FT"}</td>
               <td className={tdn} title={r.fonte === "payroll" ? "dal payroll" : r.fonte === "buste" ? "stimato dalle buste" : "in parte dal payroll, in parte dalle buste"}>{eur(r.costo)}{r.fonte !== "payroll" && <span className="text-ink-faint">°</span>}</td><td className={tdn}>{r.rotte}{r.rotteStimate && <span className="text-ink-faint" title="stimate dalle ore lavorate">*</span>}</td>
@@ -122,10 +158,10 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi }:
             </tr>
           ))}</tbody>
         </table></div>
-        {ordinate.length > RIGHE_SUBITO && (tutte
+        {inTabella.length > RIGHE_SUBITO && (tutte
           ? <p className="flex flex-wrap items-center gap-3 text-sm text-ink-muted"><button type="button" className="btn-secondary" onClick={() => setTutte(false)}>Mostra solo le prime {RIGHE_SUBITO}</button></p>
-          : <p className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {RIGHE_SUBITO} driver di {ordinate.length}, nell&apos;ordine scelto. I numeri in alto e l&apos;Excel li contano tutti. Cerca un nome qui sopra, oppure
-            <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {ordinate.length} righe</button></p>)}
+          : <p className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {RIGHE_SUBITO} driver di {inTabella.length}, nell&apos;ordine scelto. I numeri in alto e l&apos;Excel li contano tutti. Cerca un nome qui sopra, oppure
+            <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {inTabella.length} righe</button></p>)}
         <p className="text-xs text-ink-muted">* rotte stimate dalle ore lavorate · ° costo stimato dalle buste (manca il payroll). Passa il mouse sui giorni di assenza per il dettaglio.</p>
       </section>
     </div>

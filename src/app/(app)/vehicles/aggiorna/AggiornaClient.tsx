@@ -13,9 +13,9 @@ type Esito = Awaited<ReturnType<typeof applicaFlotta>>;
 const eur = (v: number | null) => (v === null ? "—" : v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const LETTORI: [FatturaRiga["fornitore"], (m: Matrice) => FatturaRiga[]][] = [["ALD", leggiFattureAld], ["ARVAL", leggiFattureArval], ["AVIS", leggiFattureAvis], ["EUROPCAR", leggiFattureEuropcar], ["HERTZ", leggiFattureHertz], ["NOLEGGIARE", leggiFattureNoleggiare]];
 
-function Tabella({ titolo, col, righe, vuoto }: { titolo: string; col: string[]; righe: (string | number | null)[][]; vuoto?: string }) {
+function Tabella({ id, titolo, col, righe, vuoto }: { id?: string; titolo: string; col: string[]; righe: (string | number | null)[][]; vuoto?: string }) {
   return (
-    <details className="card p-4" open={righe.length > 0 && righe.length <= 20}>
+    <details id={id} className="card scroll-mt-4 p-4" open={righe.length > 0 && righe.length <= 20}>
       <summary className="cursor-pointer font-semibold">{titolo} ({righe.length})</summary>
       {righe.length ? (
         <div className="mt-2 max-h-96 overflow-auto"><table className="table-base text-sm">
@@ -26,6 +26,13 @@ function Tabella({ titolo, col, righe, vuoto }: { titolo: string; col: string[];
     </details>
   );
 }
+
+/** dal numero della tessera alla tabella con lo stesso nome: la apre (se chiusa) e ci porta */
+const apriTabella = (id: string) => {
+  const el = document.getElementById(id);
+  if (el instanceof HTMLDetailsElement) el.open = true;
+  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
 
 export function AggiornaClient() {
   const [lista, setLista] = useState<{ nome: string; attivi: ListaRiga[]; cessati: CessatoRiga[] } | null>(null);
@@ -125,21 +132,24 @@ export function AggiornaClient() {
         <section className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             {([
-              ["Nuove", c.crea, "Targhe della Lista Attivi che sul sito non ci sono: verranno create."],
-              ["Riattivate", c.riattiva, "Targhe della Lista Attivi che sul sito sono dismesse: tornano attive, con i dati della Lista."],
-              ["Aggiornate", c.aggiorna, "Targhe della Lista Attivi già sul sito con almeno un dato diverso (station, stato, contratto, canone…): si aggiornano."],
-              ["Da dismettere", c.dismetti, "Targhe non dismesse sul sito che non sono nella Lista Attivi ma sono nei Cessati: verranno dismesse."],
-              ["Da verificare", c.daVerificare, "Targhe non dismesse sul sito che non sono né nella Lista Attivi né nei Cessati: restano come sono, vanno controllate a mano."],
-            ] as [string, number, string][]).map(([l, n, come]) => (
-              <div key={l} className="card p-3"><div className="text-xs text-ink-muted">{l}<Guida cosa={`Quante targhe sono «${l.toLowerCase()}» in questa anteprima. L'elenco è nella tabella con lo stesso nome qui sotto.`} da="La Lista Targhe del noleggiatore (fogli Attivi e Cessati) e le fatture caricate qui sopra, confrontate con l'anagrafica dei veicoli del sito." come={come} perche="Per vedere cosa cambierà sul sito prima di premere «Applica sul sito»." /></div><div className="text-2xl font-bold">{n}</div></div>
+              ["Nuove", c.crea, "Targhe della Lista Attivi che sul sito non ci sono: verranno create.", "agg-nuove", ante.crea],
+              ["Riattivate", c.riattiva, "Targhe della Lista Attivi che sul sito sono dismesse: tornano attive, con i dati della Lista.", "agg-riattivate", ante.riattiva],
+              ["Aggiornate", c.aggiorna, "Targhe della Lista Attivi già sul sito con almeno un dato diverso (station, stato, contratto, canone…): si aggiornano.", "agg-aggiornate", ante.aggiorna],
+              ["Da dismettere", c.dismetti, "Targhe non dismesse sul sito che non sono nella Lista Attivi ma sono nei Cessati: verranno dismesse.", "agg-dismettere", ante.dismetti],
+              ["Da verificare", c.daVerificare, "Targhe non dismesse sul sito che non sono né nella Lista Attivi né nei Cessati: restano come sono, vanno controllate a mano.", "agg-verificare", ante.daVerificare],
+            ] as [string, number, string, string, { targa: string; station: string | null }[]][]).map(([l, n, come, id, xs]) => (
+              <div key={l} className="group card relative p-3"><div className="text-xs text-ink-muted">{l}<Guida cosa={`Quante targhe sono «${l.toLowerCase()}» in questa anteprima. L'elenco è nella tabella con lo stesso nome qui sotto.`} da="La Lista Targhe del noleggiatore (fogli Attivi e Cessati) e le fatture caricate qui sopra, confrontate con l'anagrafica dei veicoli del sito." come={`${come} Tocca il numero per aprire la tabella «${l}» qui sotto.`} perche="Per vedere cosa cambierà sul sito prima di premere «Applica sul sito»." /></div>
+                <button type="button" className="text-2xl font-bold tabular-nums hover:text-brand hover:underline" aria-label={`${l}: ${n}. Apri la tabella`} onClick={() => apriTabella(id)}>{n}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
+                {xs.length > 0 && xs.length <= 12 && <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(280px,80vw)] rounded-control border border-line bg-surface-raised p-2 text-sm shadow-lg group-focus-within:block group-hover:block">{xs.map((x) => <span key={x.targa} className="flex justify-between gap-4"><span className="font-mono">{x.targa}</span><span className="text-ink-muted">{x.station ?? "—"}</span></span>)}</div>}
+              </div>
             ))}
           </div>
           {ante.senzaStation.length > 0 && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">Station non presenti sul sito: {ante.senzaStation.join(", ")}. Aggiungile in Configurazione prima di applicare.</p>}
-          <Tabella titolo="Nuove" col={["Targa", "Station", "Stato", "Società", "Modello", "Inizio", "Canone €/mese", "Da dove"]} righe={ante.crea.map((x) => [x.targa, x.station, x.stato, x.societa, x.modello, x.inizio, x.canone, x.fonte])} />
-          <Tabella titolo="Riattivate" col={["Targa", "Station", "Cambi"]} righe={ante.riattiva.map((x) => [x.targa, x.station, x.cambi])} />
-          <Tabella titolo="Aggiornate" col={["Targa", "Station", "Cambi"]} righe={ante.aggiorna.map((x) => [x.targa, x.station, x.cambi])} />
-          <Tabella titolo="Da dismettere (sono nei Cessati)" col={["Targa", "Station", "Stato", "Società", "Cessata il"]} righe={ante.dismetti.map((x) => [x.targa, x.station, x.stato, x.societa, x.fine])} />
-          <Tabella titolo="Da verificare (attive sul sito, né in Attivi né in Cessati: restano come sono)" col={["Targa", "Station", "Stato", "Motivo"]} righe={ante.daVerificare.map((x) => [x.targa, x.station, x.stato, x.motivo])} />
+          <Tabella id="agg-nuove" titolo="Nuove" col={["Targa", "Station", "Stato", "Società", "Modello", "Inizio", "Canone €/mese", "Da dove"]} righe={ante.crea.map((x) => [x.targa, x.station, x.stato, x.societa, x.modello, x.inizio, x.canone, x.fonte])} />
+          <Tabella id="agg-riattivate" titolo="Riattivate" col={["Targa", "Station", "Cambi"]} righe={ante.riattiva.map((x) => [x.targa, x.station, x.cambi])} />
+          <Tabella id="agg-aggiornate" titolo="Aggiornate" col={["Targa", "Station", "Cambi"]} righe={ante.aggiorna.map((x) => [x.targa, x.station, x.cambi])} />
+          <Tabella id="agg-dismettere" titolo="Da dismettere (sono nei Cessati)" col={["Targa", "Station", "Stato", "Società", "Cessata il"]} righe={ante.dismetti.map((x) => [x.targa, x.station, x.stato, x.societa, x.fine])} />
+          <Tabella id="agg-verificare" titolo="Da verificare (attive sul sito, né in Attivi né in Cessati: restano come sono)" col={["Targa", "Station", "Stato", "Motivo"]} righe={ante.daVerificare.map((x) => [x.targa, x.station, x.stato, x.motivo])} />
           <Tabella titolo="Anomalie da contestare o controllare (non cambiano il sito)" col={["Tipo", "Targa", "Fornitore", "Mese", "Importo", "Dettaglio"]} righe={ante.dettaglioAnomalie.map((a) => [a.tipo, a.targa, a.fornitore, a.mese, a.importo, a.dettaglio])} />
         </section>
       )}

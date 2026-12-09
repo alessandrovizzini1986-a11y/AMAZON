@@ -9,9 +9,9 @@ import { Guida } from "@/components/Guida";
 
 const DA_CARBURANTE = "Il file Q8 delle carte carburante e la telematica Targa dei furgoni (rifornimenti visti dal sensore del serbatoio).";
 /** la "i" dei riquadri: i testi già scritti in spiegazioni.ts, più da dove arriva il dato */
-function GuidaK({ k }: { k: string }) {
+function GuidaK({ k, tocca }: { k: string; /** «Tocca il numero per …», aggiunto al «come» */ tocca?: string }) {
   const v = SPIEGAZIONI[k];
-  return v ? <Guida cosa={v.cosa} da={DA_CARBURANTE} come={v.come} perche={v.leggi} /> : null;
+  return v ? <Guida cosa={v.cosa} da={DA_CARBURANTE} come={tocca ? `${v.come} ${tocca}` : v.come} perche={v.leggi} /> : null;
 }
 import { etichettaMese } from "@/lib/mesi";
 import { conFlottaDaElenco, conteggiDaIndice, filtraRighe, filtroDaIndirizzo, gruppiAccesi, queryFiltro, unisciRighe, type FiltroCarburante, type FlottaFiltro, type GruppoNascosto } from "@/lib/carburante/filtro";
@@ -35,6 +35,13 @@ const apriDati = () => window.dispatchEvent(new Event(EVENTO_DATI));
 const BREVE: Record<"SERBATOIO_FERMO" | "LITRI" | "LUOGO" | "SENZA_Q8", string> = { SERBATOIO_FERMO: "serbatoio fermo", LITRI: "discrepanza litri", LUOGO: "luogo diverso", SENZA_Q8: "senza Q8" };
 /** giornate = un furgone in un giorno: è l'unità che Furgoni → Il mese riscarica */
 const giornate = (n: number) => `${num(n)} ${n === 1 ? "giornata" : "giornate"}`;
+/** dal numero delle schede all'elenco (docs/ux-guida/PROMPT_dettaglio_numeri.md): Q8 = righe con un pagamento Q8; ANOMALIE = i quattro tipi gravi; AMMANCO = litri pagati e non entrati, dal valore più alto */
+type VistaNumero = Stato | "Q8" | "ANOMALIE" | "AMMANCO";
+const ANOMALIE = ["SERBATOIO_FERMO", "LITRI", "LUOGO", "SENZA_Q8"] as const;
+const conAmmanco = (r: RigaVista) => (r.stato === "LITRI" || r.stato === "SERBATOIO_FERMO") && (r.deltaLitri ?? 0) < 0;
+const NOME_VISTA: Record<VistaNumero, string> = { Q8: "solo le righe con un pagamento Q8", ANOMALIE: "solo le anomalie", AMMANCO: "solo i litri non giustificati, dal valore più alto", SERBATOIO_FERMO: `solo «${BREVE.SERBATOIO_FERMO}»`, LITRI: `solo «${BREVE.LITRI}»`, LUOGO: `solo «${BREVE.LUOGO}»`, SENZA_Q8: `solo «${BREVE.SENZA_Q8}»`, REGOLARE: "solo i regolari", NON_VERIFICABILE: "solo i non verificabili" };
+const ID_RIGHE = "righe-carburante";
+const vaiAlleRighe = () => requestAnimationFrame(() => document.getElementById(ID_RIGHE)?.scrollIntoView({ behavior: "smooth", block: "start" }));
 
 /** Pulsanti dell'intestazione: aprono guida e pannello (che vivono nella parte interattiva della pagina). */
 export function PulsantiIntestazione() {
@@ -103,7 +110,25 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
     const t = dati.indice.targhe[f.flotta] ?? [];
     return f.targa && !t.includes(f.targa) ? [f.targa, ...t] : t;
   }, [dati.indice, f.flotta, f.targa]);
-  const righe = useMemo(() => filtraRighe(tutteRighe, f), [tutteRighe, f]);
+  const filtrate = useMemo(() => filtraRighe(tutteRighe, f), [tutteRighe, f]);
+  // il numero toccato in una scheda restringe l'elenco (si toglie con «togli il filtro» o cambiando mese)
+  const [vista, setVista] = useState<VistaNumero | null>(null);
+  useEffect(() => { setVista(null); }, [dati.mese]);
+  const righe = useMemo(() => {
+    if (!vista) return filtrate;
+    if (vista === "Q8") return filtrate.filter((r) => r.q8.length > 0);
+    if (vista === "ANOMALIE") return filtrate.filter((r) => (ANOMALIE as readonly Stato[]).includes(r.stato));
+    if (vista === "AMMANCO") return filtrate.filter(conAmmanco).sort((a, b) => (b.euro ?? 0) - (a.euro ?? 0));
+    return filtrate.filter((r) => r.stato === vista);
+  }, [filtrate, vista]);
+  /** tocca un numero: accende i gruppi nascosti che servono, filtra l'elenco e ci porta */
+  const apriVista = (v: VistaNumero) => {
+    const servono: Partial<FiltroCarburante> = v === "Q8" ? { regolari: true, nonVerificabili: true } : v === "REGOLARE" ? { regolari: true } : v === "NON_VERIFICABILE" ? { nonVerificabili: true } : {};
+    if (Object.entries(servono).some(([k, x]) => f[k as keyof FiltroCarburante] !== x)) cambia(servono); else setQuante(RIGHE_SUBITO);
+    setVista(v); vaiAlleRighe();
+  };
+  /** anteprima al passaggio di un tipo con poche righe: targa e giorno */
+  const anteprimaTipo = (s: Stato) => { const xs = filtrate.filter((r) => r.stato === s); return xs.length > 0 && xs.length <= 10 ? xs.map((r) => [r.targa ?? "furgone non trovato", giornoBreve(r.giorno)] as [string, string]) : null; };
   // schede e conteggi: calcolati sul server su tutte le righe del mese (anche quelle non ancora caricate)
   const conteggi = useMemo(() => conteggiDaIndice(dati.indice, f), [dati.indice, f]);
   const riepilogo = conteggi.riepilogo;
@@ -202,42 +227,47 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
       {/* schede: riepilogo della flotta (e targa) scelta; le righe archiviate non contano */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-guida="schede">
         <div className="card p-3 md:p-4">
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Transazioni Q8 analizzate<GuidaK k="carburante.transazioni" /></div>
-          <div className="mt-1 text-2xl font-bold tabular-nums">{num(riepilogo.pagamentiQ8)}</div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Transazioni Q8 analizzate<GuidaK k="carburante.transazioni" tocca="Tocca il numero per l'elenco delle righe con un pagamento Q8, regolari e non verificabili compresi." /></div>
+          <button type="button" className="mt-1 text-2xl font-bold tabular-nums hover:text-brand hover:underline" aria-pressed={vista === "Q8"} aria-label={`Transazioni Q8 analizzate: ${num(riepilogo.pagamentiQ8)}. Apri l'elenco`} onClick={() => apriVista("Q8")}>{num(riepilogo.pagamentiQ8)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
           <div className="text-xs text-ink-muted">{f.flotta === "TUTTE" ? "DER2 e GLS" : f.flotta}{f.targa ? ` · ${f.targa}` : ""} · {nomeMese}</div>
         </div>
         <div className="card relative overflow-hidden p-3 pl-4 md:p-4 md:pl-5">
           <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${tonoAnomalie === "danger" ? "bg-danger" : tonoAnomalie === "ok" ? "bg-ok" : "bg-ink-faint"}`} />
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Anomalie<GuidaK k="carburante.anomalie" /></div>
-          <div className={`mt-1 text-2xl font-bold tabular-nums ${tonoAnomalie === "danger" ? "text-danger" : tonoAnomalie === "ok" ? "text-ok" : "text-ink"}`}>{num(riepilogo.anomalie)}</div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Anomalie<GuidaK k="carburante.anomalie" tocca="Tocca il numero per l'elenco delle sole anomalie, o il numero di un tipo per vedere solo quel tipo." /></div>
+          <button type="button" className={`mt-1 text-2xl font-bold tabular-nums hover:underline ${tonoAnomalie === "danger" ? "text-danger" : tonoAnomalie === "ok" ? "text-ok" : "text-ink"}`} aria-pressed={vista === "ANOMALIE"} aria-label={`Anomalie: ${num(riepilogo.anomalie)}. Apri l'elenco`} onClick={() => apriVista("ANOMALIE")}>{num(riepilogo.anomalie)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
           {incompleto && <div className="text-xs font-medium text-ink-muted">Dati incompleti: {incompleto}</div>}
           <ul className="mt-1 flex flex-col text-xs text-ink-muted">
-            {(["SERBATOIO_FERMO", "LITRI", "LUOGO", "SENZA_Q8"] as const).map((s) => <li key={s}><span aria-hidden>{STILE_STATO[s].icona}</span> {num(perStato[s])} {BREVE[s]}</li>)}
+            {ANOMALIE.map((s) => { const a = anteprimaTipo(s); return (
+              <li key={s} className="group relative">
+                <button type="button" className={`text-left hover:text-brand hover:underline ${vista === s ? "font-semibold text-ink" : ""}`} aria-pressed={vista === s} onClick={() => apriVista(s)}><span aria-hidden>{STILE_STATO[s].icona}</span> {num(perStato[s])} {BREVE[s]}</button>
+                {a && <span role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(300px,80vw)] rounded-control border border-line bg-surface-raised p-2 text-sm text-ink shadow-lg group-focus-within:block group-hover:block">{a.map(([t, g], i) => <span key={`${t}|${i}`} className="flex justify-between gap-4"><span>{t}</span><span className="font-mono">{g}</span></span>)}</span>}
+              </li>
+            ); })}
           </ul>
         </div>
         <div className="card p-3 md:p-4">
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Litri non giustificati<GuidaK k="carburante.litri" /></div>
-          <div className={`mt-1 text-2xl font-bold tabular-nums ${riepilogo.litriMancanti ? "text-warn" : ""}`}>{litri(riepilogo.litriMancanti)}</div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Litri non giustificati<GuidaK k="carburante.litri" tocca="Tocca il numero per l'elenco delle righe con litri mancanti, dal valore più alto." /></div>
+          <button type="button" className={`mt-1 text-2xl font-bold tabular-nums hover:underline ${riepilogo.litriMancanti ? "text-warn" : ""}`} aria-pressed={vista === "AMMANCO"} aria-label={`Litri non giustificati: ${litri(riepilogo.litriMancanti)}. Apri l'elenco`} onClick={() => apriVista("AMMANCO")}>{litri(riepilogo.litriMancanti)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
           <div className="text-xs text-ink-muted">pagati ma non entrati nel serbatoio</div>
         </div>
         <div className="card p-3 md:p-4">
-          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Valore stimato dell&apos;ammanco<GuidaK k="carburante.euro" /></div>
-          <div className={`mt-1 text-2xl font-bold tabular-nums ${riepilogo.euroMancanti ? "text-danger" : ""}`}>{euro(riepilogo.euroMancanti)}</div>
+          <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-muted">Valore stimato dell&apos;ammanco<GuidaK k="carburante.euro" tocca="Tocca il numero per l'elenco delle righe con litri mancanti, dal valore più alto." /></div>
+          <button type="button" className={`mt-1 text-2xl font-bold tabular-nums hover:underline ${riepilogo.euroMancanti ? "text-danger" : ""}`} aria-pressed={vista === "AMMANCO"} aria-label={`Valore stimato dell'ammanco: ${euro(riepilogo.euroMancanti)}. Apri l'elenco`} onClick={() => apriVista("AMMANCO")}>{euro(riepilogo.euroMancanti)}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
           <div className="text-xs text-ink-muted">IVA esclusa, al prezzo pagato</div>
         </div>
         <div className="card flex flex-wrap items-center justify-between gap-2 p-3">
-          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.REGOLARE.icona}</span>Regolari<GuidaK k="carburante.regolari" /></span>
-          <span className="flex items-center gap-2">
-            <span className="text-lg font-semibold tabular-nums">{num(perStato.REGOLARE)}</span>
-            <button type="button" className="text-xs font-medium text-brand underline" aria-pressed={f.regolari} onClick={() => cambia({ regolari: !f.regolari })}>{f.regolari ? "nascondi" : "mostra"}</button>
-          </span>
+          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.REGOLARE.icona}</span>Regolari<GuidaK k="carburante.regolari" tocca="Tocca il numero per vedere solo i regolari; ritoccalo per nasconderli." /></span>
+          <button type="button" className="flex items-center gap-2 hover:text-brand" aria-pressed={f.regolari} aria-label={`Regolari: ${num(perStato.REGOLARE)}. ${f.regolari ? "Nascondi" : "Mostra"}`} onClick={() => { if (f.regolari) { cambia({ regolari: false }); if (vista === "REGOLARE") setVista(null); } else apriVista("REGOLARE"); }}>
+            <span className="text-lg font-semibold tabular-nums hover:underline">{num(perStato.REGOLARE)}</span>
+            <span className="text-xs font-medium text-brand underline">{f.regolari ? "nascondi" : "mostra"}</span>
+          </button>
         </div>
         <div className="card flex flex-wrap items-center justify-between gap-2 p-3">
-          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.NON_VERIFICABILE.icona}</span>Non verificabili<GuidaK k="carburante.nonVerificabili" /></span>
-          <span className="flex items-center gap-2">
-            <span className="text-lg font-semibold tabular-nums">{num(perStato.NON_VERIFICABILE)}</span>
-            <button type="button" className="text-xs font-medium text-brand underline" aria-pressed={f.nonVerificabili} onClick={() => cambia({ nonVerificabili: !f.nonVerificabili })}>{f.nonVerificabili ? "nascondi" : "mostra"}</button>
-          </span>
+          <span className="flex items-center text-sm text-ink-muted"><span aria-hidden className="mr-1">{STILE_STATO.NON_VERIFICABILE.icona}</span>Non verificabili<GuidaK k="carburante.nonVerificabili" tocca="Tocca il numero per vedere solo i non verificabili; ritoccalo per nasconderli." /></span>
+          <button type="button" className="flex items-center gap-2 hover:text-brand" aria-pressed={f.nonVerificabili} aria-label={`Non verificabili: ${num(perStato.NON_VERIFICABILE)}. ${f.nonVerificabili ? "Nascondi" : "Mostra"}`} onClick={() => { if (f.nonVerificabili) { cambia({ nonVerificabili: false }); if (vista === "NON_VERIFICABILE") setVista(null); } else apriVista("NON_VERIFICABILE"); }}>
+            <span className="text-lg font-semibold tabular-nums hover:underline">{num(perStato.NON_VERIFICABILE)}</span>
+            <span className="text-xs font-medium text-brand underline">{f.nonVerificabili ? "nascondi" : "mostra"}</span>
+          </button>
         </div>
         <p className="col-span-2 self-center text-xs text-ink-muted">
           Il sito ha riconosciuto il furgone abituale di {num(dati.appreso.carteAbituali)} {dati.appreso.carteAbituali === 1 ? "carta" : "carte"} e il posto di {num(dati.appreso.distributoriLocalizzati)} {dati.appreso.distributoriLocalizzati === 1 ? "distributore" : "distributori"}. Le righe archiviate non contano nei totali.
@@ -246,8 +276,8 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
 
       {errore && <p className="text-sm text-danger" role="alert">{errore}</p>}
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="text-ink-muted">{righe.length === 0 ? "Nessuna riga" : `${num(righe.length)} ${righe.length === 1 ? "riga" : "righe"}`}{caricandoRighe ? " (altre in arrivo)" : erroreCarico ? " (mancano le righe non caricate)" : ""}, dalla più grave; {f.regolari ? "regolari inclusi" : "regolari nascosti"}, {f.nonVerificabili ? "non verificabili inclusi" : "non verificabili nascosti"}.<Guida cosa="L'elenco qui sotto: una riga per ogni pagamento Q8 o rifornimento visto dalla telematica, con giorno e ora, furgone, tipo, litri pagati, litri entrati nel serbatoio, differenza e luogo." da="Le transazioni delle carte Q8, dal file del portale Q8 Flotte caricato nel sito, e i rifornimenti rilevati dalla telematica Targa, scaricata ogni notte." come="Un pagamento e un rifornimento sono lo stesso se ora, litri e luogo coincidono entro le tolleranze, scritte in «Prerequisiti e file da caricare». In cima le righe più gravi." perche="Per trovare il gasolio pagato che non è entrato nei furgoni." /></span>
+      <div id={ID_RIGHE} className="flex scroll-mt-4 flex-wrap items-baseline justify-between gap-2 text-sm">
+        <span className="text-ink-muted">{vista && <><b className="text-ink">{NOME_VISTA[vista]}</b> <button type="button" className="font-medium text-brand underline" onClick={() => setVista(null)}>togli il filtro</button> · </>}{righe.length === 0 ? "Nessuna riga" : `${num(righe.length)} ${righe.length === 1 ? "riga" : "righe"}`}{caricandoRighe ? " (altre in arrivo)" : erroreCarico ? " (mancano le righe non caricate)" : ""}, {vista === "AMMANCO" ? "dal valore più alto" : "dalla più grave"}; {f.regolari ? "regolari inclusi" : "regolari nascosti"}, {f.nonVerificabili ? "non verificabili inclusi" : "non verificabili nascosti"}.<Guida cosa="L'elenco qui sotto: una riga per ogni pagamento Q8 o rifornimento visto dalla telematica, con giorno e ora, furgone, tipo, litri pagati, litri entrati nel serbatoio, differenza e luogo." da="Le transazioni delle carte Q8, dal file del portale Q8 Flotte caricato nel sito, e i rifornimenti rilevati dalla telematica Targa, scaricata ogni notte." come="Un pagamento e un rifornimento sono lo stesso se ora, litri e luogo coincidono entro le tolleranze, scritte in «Prerequisiti e file da caricare». In cima le righe più gravi." perche="Per trovare il gasolio pagato che non è entrato nei furgoni." /></span>
       </div>
 
       {/* stato vuoto: è anche il bersaglio delle tappe "tabella" e "azioni" della guida (con "vuoto" la guida lo dice) */}
@@ -261,7 +291,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
       ) : righe.length === 0 && caricandoRighe ? (
         <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Carico le righe…</p>
       ) : righe.length === 0 ? (
-        <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">Con questi filtri non c&apos;è niente da guardare. Accendi «Mostra anche i regolari» o «Mostra i non verificabili» per vedere tutte le righe.</p>
+        <p className="card p-4 text-sm text-ink-muted" data-guida="tabella azioni vuoto">{vista ? <>Nessuna riga: {NOME_VISTA[vista]}. <button type="button" className="font-medium text-brand underline" onClick={() => setVista(null)}>Togli il filtro</button>. </> : null}Con questi filtri non c&apos;è niente da guardare. Accendi «Mostra anche i regolari» o «Mostra i non verificabili» per vedere tutte le righe.</p>
       ) : (
         <>
           {/* telefono e tablet: una scheda per riga, tutto leggibile senza scorrere di lato */}

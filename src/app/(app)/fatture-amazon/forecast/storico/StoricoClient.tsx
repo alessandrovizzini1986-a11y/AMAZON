@@ -181,7 +181,18 @@ export function StoricoClient(p0: Props) {
       </div>
     </div>
   );
-  const kpi = (l: string, v: string, s: string, k: string) => <div className="card flex flex-col gap-1 p-4"><div className="text-sm font-medium text-ink-muted">{l}<Spiega k={k} /></div><div className="font-mono text-2xl font-bold">{v}</div><div className="text-sm text-ink-muted">{s}</div></div>;
+  // ogni numero porta alla tabella da cui viene; col mouse sopra (o con il fuoco) l'anteprima delle righe, se sono poche
+  const kpi = (l: string, v: string, s: string, { href, anteprima }: { href: string; anteprima?: [string, string][] }, k: string) => (
+    <div className="group card relative flex flex-col gap-1 p-4 hover:border-brand"><div className="text-sm font-medium text-ink-muted">{l}<Spiega k={k} /></div>
+      <a href={href} className="font-mono text-2xl font-bold hover:underline" aria-label={`${l}: ${v}. Apri la tabella`}>{v}<span aria-hidden className="ml-1 font-sans text-sm font-normal text-ink-muted">›</span></a><div className="text-sm text-ink-muted">{s}</div>
+      {anteprima && anteprima.length > 0 && anteprima.length <= 15 && (
+        <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm shadow-lg group-focus-within:block group-hover:block">
+          {anteprima.map(([a, b]) => <span key={a} className="flex justify-between gap-4"><span className="truncate">{a}</span><span className="whitespace-nowrap font-mono">{b}</span></span>)}
+        </div>
+      )}
+    </div>
+  );
+  const precDs = (a: number): [string, string][] => p.stations.map((st) => { const x = p.precisione.find((y) => y.station === st && y.anticipo === a); return [st, x ? `${it(x.errore, 1)} % · ${x.settimane} sett.` : "—"]; });
   const d = totPrima ? ((totUltimo - totPrima) / totPrima) * 100 : null;
 
   return (
@@ -202,10 +213,10 @@ export function StoricoClient(p0: Props) {
       </section>
 
       <section className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Sintesi">
-        {kpi("Versione in uso", p.versioneInUso.nd?.split(" · ")[0] ?? "—", `ND ${p.versioneInUso.nd?.split(" · ")[1] ?? "—"} · SD ${p.versioneInUso.sd?.split(" · ")[1] ?? "—"}`, "forecast.versione")}
-        {kpi(`${misura === "picco" ? "Rotte del giorno più carico" : "Previsto"} ${wk(S)}–${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sulla versione precedente`, "forecast.previsto")}
-        {kpi("Errore medio, forecast della settimana", prec(0) ? `${it(prec(0)!.errore, 1)} %` : "—", prec(0) ? `${prec(0)!.settimane} settimane chiuse · ${ds === "TUTTE" ? "tutte le DS" : ds}` : "servono settimane chiuse con forecast", "forecast.errore0")}
-        {kpi("Errore medio, forecast 2 settimane prima", prec(2) ? `${it(prec(2)!.errore, 1)} %` : "—", prec(2) ? `${prec(2)!.settimane} settimane chiuse` : "servono più versioni", "forecast.errore2")}
+        {kpi("Versione in uso", p.versioneInUso.nd?.split(" · ")[0] ?? "—", `ND ${p.versioneInUso.nd?.split(" · ")[1] ?? "—"} · SD ${p.versioneInUso.sd?.split(" · ")[1] ?? "—"}`, { href: "#settimana-versione" }, "forecast.versione")}
+        {kpi(`${misura === "picco" ? "Rotte del giorno più carico" : "Previsto"} ${wk(S)}–${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sulla versione precedente`, { href: "#settimana-versione", anteprima: prossime.map((w): [string, string] => [wk(w), ultimo(w) ? fmtM(ultimo(w)!.v, misura) : "—"]) }, "forecast.previsto")}
+        {kpi("Errore medio, forecast della settimana", prec(0) ? `${it(prec(0)!.errore, 1)} %` : "—", prec(0) ? `${prec(0)!.settimane} settimane chiuse · ${ds === "TUTTE" ? "tutte le DS" : ds}` : "servono settimane chiuse con forecast", { href: "#precisione", anteprima: precDs(0) }, "forecast.errore0")}
+        {kpi("Errore medio, forecast 2 settimane prima", prec(2) ? `${it(prec(2)!.errore, 1)} %` : "—", prec(2) ? `${prec(2)!.settimane} settimane chiuse` : "servono più versioni", { href: "#precisione", anteprima: precDs(2) }, "forecast.errore2")}
       </section>
 
       <section className="card flex flex-col gap-3 p-4 md:p-5">
@@ -296,18 +307,18 @@ export function StoricoClient(p0: Props) {
           {evo.length > 0 && <p className="text-xs text-ink-muted">Sotto ogni punto c&apos;è la settimana in cui Amazon ha emesso quel forecast. {misura === "eur" ? "Valori in k€." : misura === "picco" ? `Valori: rotte del giorno più carico. Nell'ultimo forecast è ${giornoDi(sel, iMax(evo.at(-1)!.g))}.` : "Valori in rotte."}</p>}
         </section>
 
-        <section className="card flex flex-col gap-3 p-4 md:p-5">
+        <section id="precisione" className="card flex scroll-mt-4 flex-col gap-3 p-4 md:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[19px] font-semibold">Precisione per anticipo<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></h2>
+            <h2 className="text-[19px] font-semibold">Precisione per anticipo<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro. Gli errori medi in alto (forecast della settimana e 2 settimane prima) si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></h2>
             <span className="text-xs text-ink-muted">errore medio |previsto − fatturato| / fatturato, € · settimane chiuse</span>
           </div>
           <TabellaPrecisione prec={p.precisione} stations={p.stations} />
         </section>
       </div>
 
-      <section className="card flex flex-col gap-3 p-4 md:p-5">
+      <section id="settimana-versione" className="card flex scroll-mt-4 flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Settimana × versione<Guida cosa={"Per ogni settimana il valore previsto da ciascuna versione del forecast e, quando c'è, il fatturato."} da={"tutte le versioni del file di forecast di Amazon caricate e le fatture Amazon"} come={"Tra parentesi la variazione sulla versione prima: fino a ±5 % neutra, fino a 15 % gialla, oltre rossa. Il fatturato compare quando le fatture coprono tutti e 7 i giorni."} perche={"Per vedere i numeri esatti dietro ai grafici."} /></h2>
+          <h2 className="text-[19px] font-semibold">Settimana × versione<Guida cosa={"Per ogni settimana il valore previsto da ciascuna versione del forecast e, quando c'è, il fatturato."} da={"tutte le versioni del file di forecast di Amazon caricate e le fatture Amazon"} come={"Tra parentesi la variazione sulla versione prima: fino a ±5 % neutra, fino a 15 % gialla, oltre rossa. Il fatturato compare quando le fatture coprono tutti e 7 i giorni. «Versione in uso» e «Previsto» in alto si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per vedere i numeri esatti dietro ai grafici."} /></h2>
           <span className="text-xs text-ink-muted">{misura === "eur" ? "k€ previsti" : misura === "picco" ? "rotte nel giorno più alto" : "rotte"} · in grassetto la versione in uso · tra parentesi la variazione sulla versione prima</span>
         </div>
         <div className="overflow-x-auto"><table className="table-base min-w-[820px] text-sm">

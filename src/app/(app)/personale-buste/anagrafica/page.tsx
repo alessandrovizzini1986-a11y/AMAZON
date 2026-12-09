@@ -57,6 +57,8 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
   const FILTRI: Record<string, { nome: string; f: (d: Dati) => boolean }> = {
     pieno: { nome: "Tempo pieno", f: (d) => s(d, "Tipo Part Time") === "FULL TIME" },
     pt: { nome: "Part-time", f: (d) => s(d, "Tipo Part Time") !== "FULL TIME" && s(d, "Tipo Part Time") !== "" },
+    autisti: { nome: "Autisti", f: (d) => /AUTIST/i.test(s(d, "Mansione: descrizione")) },
+    cessati: { nome: "Usciti", f: (d) => s(d, "Data Cessazione") !== "" },
     termine: { nome: "A termine", f: (d) => /DETERMINATO/.test(s(d, "Tipo Contratto")) && !/INDETERMINATO/.test(s(d, "Tipo Contratto")) },
   };
   const filtro = FILTRI[sp.filtro ?? ""] ? sp.filtro! : "";

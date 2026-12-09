@@ -7,20 +7,39 @@ const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "lug
 const mese = (m: string) => `${MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const data = (d: Date) => d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Rome" });
 const chi = (p: { cognome: string; nome: string }) => `${p.cognome} ${p.nome}`;
+/** L'elenco del file HR in Anagrafica HR, con la station e il filtro già messi. */
+const anagrafica = (station: string, filtro?: string) => `/personale-buste/anagrafica?${new URLSearchParams({ station, ...(filtro ? { filtro } : {}) })}`;
+
+/** Numero di una cella che apre il suo elenco; passandoci sopra (o col fuoco da tastiera) mostra le prime righe. */
+function Num({ n, href, righe, etichetta }: { n: number; href: string; righe?: [string, string][]; etichetta: string }) {
+  if (!n) return null;
+  return (
+    <span className="group relative inline-block">
+      <Link href={href} className="text-brand underline" aria-label={`${etichetta}: ${n}. Apri l'elenco`}>{n}</Link>
+      {righe && righe.length > 0 && (
+        <span role="tooltip" className="pointer-events-none absolute right-0 top-full z-30 mt-1 hidden w-[min(320px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-left text-sm font-normal shadow-lg group-focus-within:block group-hover:block">
+          {righe.map(([a, b], i) => <span key={`${a}|${i}`} className="flex justify-between gap-4"><span className="truncate">{a}</span><span className="whitespace-nowrap font-mono">{b}</span></span>)}
+          {n > righe.length && <span className="mt-1 block text-xs text-ink-muted">e altri {n - righe.length}: tocca il numero per vederli tutti</span>}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** Organico del file HR incrociato con telefoni, SIM e anagrafica costi: le cose da fare che nascono dal confronto. */
 export function Incroci({ d }: { d: Dati }) {
+  const usciti = (ps: Dati["usciti"], conStation: boolean) => ps.slice(0, 12).map((p) => [`${chi(p)}${conStation ? ` (${p.station})` : ""}`, `uscito il ${data(p.dataCessazione!)}`] as [string, string]);
   const niente = !d.daRitirare.length && !d.inScadenza.length && !d.mancanoInCdl.length && !d.cdlDaTogliere.length && !d.stationDiversa.length;
   return (
     <section className="card flex flex-col gap-4 p-4 md:p-5" aria-labelledby="incroci">
       <div>
-        <h2 id="incroci" className="text-[17px] font-semibold">Organico e controlli incrociati<Guida {...{ cosa: "Quanti dipendenti SIC ci sono per station secondo HR e, sotto, le cose da sistemare che escono dal confronto con le altre sezioni del sito.", da: "L'organico HR (il file HR del mese), confrontato con Telefoni e SIM e con l'anagrafica dei Costi del personale.", come: "In forza = persone del file HR senza data di cessazione o con la cessazione dopo oggi. Usciti = persone del file HR con la data di cessazione già passata o entro i prossimi 30 giorni. Di cui autisti = mansione che contiene \"autista\". A termine = persone in forza con una data di scadenza del contratto.", perche: "Evita di ricontrollare a mano ogni mese telefoni, scadenze e anagrafica dei costi." }} /></h2>
-        <p className="text-sm text-ink-muted">Dal file HR di {mese(d.versione)}: {d.attivi} dipendenti SIC in forza, {d.usciti.length} usciti nel mese. Il sito lo confronta con Telefoni e SIM e con l&apos;anagrafica dei Costi del personale.</p>
+        <h2 id="incroci" className="text-[17px] font-semibold">Organico e controlli incrociati<Guida {...{ cosa: "Quanti dipendenti SIC ci sono per station secondo HR e, sotto, le cose da sistemare che escono dal confronto con le altre sezioni del sito.", da: "L'organico HR (il file HR del mese), confrontato con Telefoni e SIM e con l'anagrafica dei Costi del personale.", come: "In forza = persone del file HR senza data di cessazione o con la cessazione dopo oggi. Usciti = persone del file HR con la data di cessazione già passata o entro i prossimi 30 giorni. Di cui autisti = mansione che contiene \"autista\". A termine = persone in forza con una data di scadenza del contratto. Tocca un numero per l'elenco delle persone in Anagrafica HR, con la station già scelta (per «A termine» anche il filtro dei contratti a termine, ordinati per scadenza); passando sopra «Usciti» vedi i nomi.", perche: "Evita di ricontrollare a mano ogni mese telefoni, scadenze e anagrafica dei costi." }} /></h2>
+        <p className="text-sm text-ink-muted">Dal file HR di {mese(d.versione)}: <Link className="text-brand underline" href={anagrafica("tutte")}>{d.attivi} dipendenti SIC in forza</Link>, <Num n={d.usciti.length} href={anagrafica("tutte", "cessati")} righe={usciti(d.usciti, true)} etichetta="Usciti nel mese" />{d.usciti.length ? "" : "0"} usciti nel mese. Il sito lo confronta con Telefoni e SIM e con l&apos;anagrafica dei Costi del personale.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-ink-muted"><th className="py-1 pr-3 font-normal">Station</th><th className="py-1 pr-3 text-right font-normal">In forza</th><th className="py-1 pr-3 text-right font-normal">di cui autisti</th><th className="py-1 pr-3 text-right font-normal">A termine</th><th className="py-1 pr-3 text-right font-normal">Usciti nel mese</th></tr></thead>
-          <tbody>{d.perStation.map((s) => <tr key={s.station} className="border-t border-line"><td className="py-1 pr-3 font-medium">{s.station}</td><td className="py-1 pr-3 text-right tabular-nums">{s.attivi}</td><td className="py-1 pr-3 text-right tabular-nums">{s.autisti}</td><td className="py-1 pr-3 text-right tabular-nums">{s.aTermine || ""}</td><td className="py-1 pr-3 text-right tabular-nums">{s.usciti || ""}</td></tr>)}</tbody>
+          <tbody>{d.perStation.map((s) => <tr key={s.station} className="border-t border-line"><td className="py-1 pr-3 font-medium">{s.station}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.attivi} href={anagrafica(s.station)} etichetta={`In forza ${s.station}`} />{s.attivi ? "" : "0"}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.autisti} href={anagrafica(s.station, "autisti")} etichetta={`Autisti ${s.station}`} />{s.autisti ? "" : "0"}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.aTermine} href={anagrafica(s.station, "termine")} etichetta={`A termine ${s.station}`} /></td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.usciti} href={anagrafica(s.station, "cessati")} righe={usciti(d.usciti.filter((p) => p.station === s.station), false)} etichetta={`Usciti ${s.station}`} /></td></tr>)}</tbody>
         </table>
       </div>
       {niente && <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Nessuna cosa da fare dal confronto.</p>}

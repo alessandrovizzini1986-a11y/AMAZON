@@ -32,9 +32,22 @@ function Cella({ v, um, titolo }: { v: VoceFineAnno; um: string; titolo?: string
 /** Il nome apre nell'Archivio buste tutti i cedolini della persona (stesso codice e gruppo: un codice SIC e una matricola STD possono coincidere). Per GLS l'archivio non ha buste. */
 const nomeBusta = (codice: string, gruppo: string, nome: string, gls: boolean) => gls || !codice ? nome : <Link className="text-brand underline" href={`/personale-buste/archivio?${new URLSearchParams({ codice, gruppo })}`}>{nome}</Link>;
 const it1 = (x: number | null) => (x === null ? "—" : n1(x));
+/** Anteprima delle prime righe di una tessera, al passaggio del mouse o col tocco (la tessera ha `group relative`). */
+function Anteprima({ righe, totale }: { righe: [string, string][]; totale: number }) {
+  if (!righe.length) return null;
+  return (
+    <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm shadow-lg group-focus-within:block group-hover:block">
+      {righe.map(([a, b], i) => <span key={`${a}|${i}`} className="flex justify-between gap-4"><span className="truncate">{a}</span><span className="whitespace-nowrap font-mono">{b}</span></span>)}
+      {totale > righe.length && <span className="mt-1 block text-xs text-ink-muted">e altri {totale - righe.length}: tocca il numero per vederli tutti</span>}
+    </div>
+  );
+}
 
 export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls = false }: { persone: RateiPersona[]; fineAnno: Record<string, FineAnno>; valori: Record<string, ValoreAssenza>; stations: string[]; unita: "GG" | "ORE"; gls?: boolean }) {
   const [tutte, setTutte] = useState(false);
+  // le tessere ordinano la tabella per persona su quello che contano (ferie, ROL, ex festività) o la filtrano a chi è oltre soglia
+  const [ordine, setOrdine] = useState<"ferie" | "rol" | "exfest">("ferie");
+  const [soloOltre, setSoloOltre] = useState(false);
   const um = unita === "GG" ? "gg" : "h";
   const righe = persone.map((x) => ({ x, f: fineAnno[`${x.station}|${x.gruppo}|${x.codice}`], v: (valori[`${x.station}|${x.gruppo}|${x.codice}`] ?? null) as ValoreAssenza | null })).filter((r): r is { x: RateiPersona; f: FineAnno; v: ValoreAssenza | null } => !!r.f);
   const conEuro = unita === "GG" && righe.some((r) => r.v);
@@ -44,16 +57,28 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls 
   if (!righe.length) return null;
   const mese = righe[0].x.mese, manca = righe[0].f.mesiMancanti, anno = mese.slice(0, 4), stimato = righe.some((r) => r.f.stimato), senza = righe.filter((r) => r.f.ferie.oggi !== null && r.f.ferie.fineAnno === null).length;
   const tot = (rs: typeof righe, k: "ferie" | "rol" | "exfest", quando: "oggi" | "fineAnno") => rs.reduce((a, r) => a + pos(r.f[k][quando] ?? (quando === "fineAnno" ? r.f[k].oggi : null)), 0);
-  const oltre = persone.filter((x) => (x.ferieSaldo ?? 0) > SOGLIA_FERIE[unita]).length;
-  const ordinate = [...righe].sort((a, b) => pos(b.f.ferie.fineAnno ?? b.f.ferie.oggi) - pos(a.f.ferie.fineAnno ?? a.f.ferie.oggi));
-  const Tessera = ({ titolo, k, u }: { titolo: string; k: "ferie" | "rol" | "exfest"; u: string }) => (
-    <div className="card p-3">
-      <div className="text-xs text-ink-muted">{titolo}<Guida cosa={`${titolo}: quanto c'è oggi in tutto e quanto ce ne sarà al 31/12 se nessuno ne gode più.`} da="I saldi e il maturato delle buste paga caricate ogni mese (LUL). Il valore in euro usa l'anagrafica dei costi." come="Al 31/12 = saldo di oggi più quello che ogni persona matura nei mesi che mancano. Si sommano solo i saldi positivi. Il valore è la quantità per quanto vale un giorno o un'ora di ogni persona." perche="È quanto va programmato da qui a fine anno per chiudere a zero." /></div>
-      <div className="mt-1 flex items-baseline gap-2"><span className="text-sm text-ink-muted">oggi {n1(tot(righe, k, "oggi"))} {u}</span><span aria-hidden>→</span><span className="text-2xl font-semibold text-amber-800">{n1(tot(righe, k, "fineAnno"))} {u}</span></div>
+  const alta = (x: RateiPersona) => (x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita];
+  const oltreP = persone.filter((x) => (x.ferieSaldo ?? 0) > SOGLIA_FERIE[unita]).sort((a, b) => (b.ferieSaldo ?? 0) - (a.ferieSaldo ?? 0));
+  const oltre = oltreP.length;
+  const quanto = (r: (typeof righe)[number], k: "ferie" | "rol" | "exfest") => pos(r.f[k].fineAnno ?? r.f[k].oggi);
+  const perK = (k: "ferie" | "rol" | "exfest") => [...righe].sort((a, b) => quanto(b, k) - quanto(a, k));
+  const ordinate = perK(ordine).filter((r) => !soloOltre || alta(r.x));
+  const NOME = { ferie: "ferie", rol: "ROL", exfest: "ex festività" } as const;
+  const chi = (x: RateiPersona) => `${x.nome}${stations.length > 1 ? ` (${x.station})` : ""}`;
+  /** Porta alla tabella per persona, ordinata o filtrata come la tessera. */
+  const allaTabella = (k: "ferie" | "rol" | "exfest", filtra = false) => { setOrdine(k); setSoloOltre(filtra); setTimeout(() => document.getElementById("ferie-persone")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
+  const Tessera = ({ titolo, k, u }: { titolo: string; k: "ferie" | "rol" | "exfest"; u: string }) => {
+    const prime = perK(k).filter((r) => quanto(r, k) > 0);
+    return (
+    <div className="group card relative p-3">
+      <div className="text-xs text-ink-muted">{titolo}<Guida cosa={`${titolo}: quanto c'è oggi in tutto e quanto ce ne sarà al 31/12 se nessuno ne gode più.`} da="I saldi e il maturato delle buste paga caricate ogni mese (LUL). Il valore in euro usa l'anagrafica dei costi." come={`Al 31/12 = saldo di oggi più quello che ogni persona matura nei mesi che mancano. Si sommano solo i saldi positivi. Il valore è la quantità per quanto vale un giorno o un'ora di ogni persona. Tocca il numero per la tabella per persona, da chi ha più ${NOME[k]} da smaltire; passandoci sopra vedi le prime.`} perche="È quanto va programmato da qui a fine anno per chiudere a zero." /></div>
+      <div className="mt-1 flex items-baseline gap-2"><span className="text-sm text-ink-muted">oggi {n1(tot(righe, k, "oggi"))} {u}</span><span aria-hidden>→</span><button type="button" onClick={() => allaTabella(k)} aria-label={`${titolo} al 31/12: ${n1(tot(righe, k, "fineAnno"))} ${u}. Apri il dettaglio per persona`} className="text-2xl font-semibold text-amber-800 hover:underline">{n1(tot(righe, k, "fineAnno"))} {u}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button></div>
+      <Anteprima righe={prime.slice(0, 12).map((r) => [chi(r.x), `${n1(quanto(r, k))} ${u}`])} totale={prime.length} />
       <div className="text-xs text-ink-muted">da smaltire entro il 31/12/{anno} per arrivare a zero</div>
       {conEuro && <div className="mt-1 text-sm">vale <b>{eur(euro(righe, k, "fineAnno"))}</b> <span className="text-ink-muted">(oggi {eur(euro(righe, k, "oggi"))})</span></div>}
     </div>
-  );
+    );
+  };
   return (
     <section className="flex flex-col gap-3">
       <div id="ferie-sintesi" className="scroll-mt-4">
@@ -65,10 +90,11 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls 
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <Tessera titolo="Ferie" k="ferie" u={um} /><Tessera titolo="ROL" k="rol" u="h" /><Tessera titolo="Ex festività" k="exfest" u="h" />
-        <div className="card p-3">
-          <div className="text-xs text-ink-muted">Oltre {SOGLIA_FERIE[unita]} {um} di ferie<Guida cosa="Quante persone hanno un saldo di ferie sopra la soglia scritta nel titolo." da="Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta." come="Si contano le persone con il saldo di ferie dell'ultima busta più alto della soglia. Nella tabella per persona sono le righe in giallo." perche="Sono le prime a cui far programmare le ferie." /></div>
-          <div className="mt-1 text-2xl font-semibold text-slate-900">{oltre.toLocaleString("it-IT")}</div>
+        <div className={`group card relative p-3 ${soloOltre ? "border-brand ring-2 ring-brand/30" : ""}`}>
+          <div className="text-xs text-ink-muted">Oltre {SOGLIA_FERIE[unita]} {um} di ferie<Guida cosa="Quante persone hanno un saldo di ferie sopra la soglia scritta nel titolo." da="Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. I saldi sono quelli scritti in fondo all'ultima busta." come="Si contano le persone con il saldo di ferie dell'ultima busta più alto della soglia. Nella tabella per persona sono le righe in giallo. Tocca il numero per vedere nella tabella solo loro; passandoci sopra vedi i nomi." perche="Sono le prime a cui far programmare le ferie." /></div>
+          <button type="button" onClick={() => allaTabella("ferie", true)} aria-label={`Oltre ${SOGLIA_FERIE[unita]} ${um} di ferie: ${oltre} persone. Apri il dettaglio`} className="mt-1 block text-2xl font-semibold text-slate-900 hover:underline">{oltre.toLocaleString("it-IT")}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
           <div className="text-xs text-ink-muted">persone da far smaltire, su {persone.length}</div>
+          <Anteprima righe={oltreP.slice(0, 12).map((x) => [chi(x), `${it1(x.ferieSaldo)} ${um}`])} totale={oltre} />
         </div>
       </div>
       {conEuro && (
@@ -91,7 +117,7 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls 
         </table>
       </div>
       <div id="ferie-persone" className="card scroll-mt-4 overflow-x-auto p-3">
-        <h3 className="mb-1 font-semibold">Per persona, da chi ha più ferie da smaltire<Guida {...{ cosa: "Le persone una per una: per ferie, ROL ed ex festività il saldo di oggi e quello previsto al 31/12, e quanto vale. In giallo chi ha le ferie oltre la soglia. Il nome apre i suoi cedolini nell'Archivio buste.", da: "I saldi e il maturato delle buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. Dove c'è, anche il tracking delle presenze del mese non ancora coperto dalla busta. Il valore in euro usa l'anagrafica dei costi.", come: "Oggi = saldo della busta (residuo dell'anno prima + maturato − goduto) meno le ferie e i permessi già scritti nel tracking del mese che la busta non copre ancora; quando arriva la busta dopo vale la busta. Passando sopra il numero di oggi vedi il saldo in busta, il maturato e il goduto dell'anno. Al 31/12 = oggi più quello che matura al mese per i mesi che mancano. Con una sola busta nell'anno non si sa quanto matura: compare il punto di domanda.", perche: "Per fare il piano ferie persona per persona e sapere a chi chiedere di programmarle." }} /></h3>
+        <h3 className="mb-1 font-semibold">Per persona, da chi ha più {NOME[ordine]} da smaltire{soloOltre && <> · solo oltre {SOGLIA_FERIE[unita]} {um} di ferie — {ordinate.length} {ordinate.length === 1 ? "persona" : "persone"}</>}{(soloOltre || ordine !== "ferie") && <button type="button" className="ml-3 text-sm font-normal text-brand underline" onClick={() => { setSoloOltre(false); setOrdine("ferie"); }}>togli il filtro</button>}<Guida {...{ cosa: "Le persone una per una: per ferie, ROL ed ex festività il saldo di oggi e quello previsto al 31/12, e quanto vale. In giallo chi ha le ferie oltre la soglia. Il nome apre i suoi cedolini nell'Archivio buste.", da: "I saldi e il maturato delle buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. Dove c'è, anche il tracking delle presenze del mese non ancora coperto dalla busta. Il valore in euro usa l'anagrafica dei costi.", come: "Oggi = saldo della busta (residuo dell'anno prima + maturato − goduto) meno le ferie e i permessi già scritti nel tracking del mese che la busta non copre ancora; quando arriva la busta dopo vale la busta. Passando sopra il numero di oggi vedi il saldo in busta, il maturato e il goduto dell'anno. Al 31/12 = oggi più quello che matura al mese per i mesi che mancano. Con una sola busta nell'anno non si sa quanto matura: compare il punto di domanda.", perche: "Per fare il piano ferie persona per persona e sapere a chi chiedere di programmarle." }} /></h3>
         <table className="w-full text-sm">
           <thead>
             <tr><th className={th} rowSpan={2}>Persona</th><th className={th} rowSpan={2}>Station</th><th className={th} rowSpan={2}>Qualifica</th><th className={thn + " border-l border-line"} colSpan={2}>Ferie ({um})</th><th className={thn + " border-l border-line"} colSpan={2}>ROL (h)</th><th className={thn + " border-l border-line"} colSpan={2}>Ex festività (h)</th>{conEuro && <th className={thn + " border-l border-line"} rowSpan={2}>Valore<br />al 31/12</th>}</tr>
@@ -101,7 +127,7 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls 
             {(tutte ? ordinate : ordinate.slice(0, RIGHE_SUBITO)).map(({ x, f, v }) => { const alta = (x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita]; return <tr key={x.station + x.gruppo + x.codice} className={"border-t border-line" + (alta ? " bg-amber-50" : "")}><td className={td}>{nomeBusta(x.codice, x.gruppo, x.nome, gls)}{alta && <span className="ml-1 text-xs text-amber-700">▲ ferie alte</span>}</td><td className={td}>{x.station}</td><td className={td}>{x.qualifica}</td><Cella v={f.ferie} um={um} titolo={`In busta: ${it1(x.ferieSaldo)} ${um} · maturate nell'anno ${it1(x.ferieMatur)} · godute nell'anno ${it1(x.ferieGoduto)}`} /><Cella v={f.rol} um="h" titolo={`In busta: ${it1(x.rolSaldo)} h`} /><Cella v={f.exfest} um="h" titolo={`In busta: ${it1(x.exfestSaldo)} h`} />{conEuro && <td className={tdn + " border-l border-line"}>{v ? eur(euroTot([{ x, f, v }], "fineAnno")) : "—"}</td>}</tr>; })}
           </tbody>
         </table>
-        {ordinate.length > RIGHE_SUBITO && <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-muted">{!tutte && <>Vedi le prime {RIGHE_SUBITO} di {ordinate.length}, da chi ha più ferie da smaltire.</>}<button type="button" className="btn-secondary text-sm" onClick={() => setTutte(!tutte)}>{tutte ? `Mostra solo le prime ${RIGHE_SUBITO}` : `Mostra tutte le ${ordinate.length} righe`}</button></p>}
+        {ordinate.length > RIGHE_SUBITO && <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-muted">{!tutte && <>Vedi le prime {RIGHE_SUBITO} di {ordinate.length}, da chi ha più {NOME[ordine]} da smaltire.</>}<button type="button" className="btn-secondary text-sm" onClick={() => setTutte(!tutte)}>{tutte ? `Mostra solo le prime ${RIGHE_SUBITO}` : `Mostra tutte le ${ordinate.length} righe`}</button></p>}
       </div>
     </section>
   );
