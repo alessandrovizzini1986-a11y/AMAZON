@@ -3,6 +3,8 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
+/** Station con buste in archivio: le DS Amazon e GLS (autisti e coordinatori; gli addetti movimentazione non si caricano). */
+const STATION_BUSTE = [...DS_FATTURATO, "GLS"];
 import { ASSENZE_NON_RETRIBUITE, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
 import { ExportControlli } from "./ExportControlli";
@@ -56,7 +58,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
   await requireSuperAdmin();
   const sp = await searchParams;
   const vista = VISTE.some(([v]) => v === sp.vista) ? sp.vista! : "forfait";
-  const station = DS_FATTURATO.includes(sp.station ?? "") ? sp.station! : "";
+  const station = STATION_BUSTE.includes(sp.station ?? "") ? sp.station! : "";
   // anno predefinito: quello dell'ultima busta in archivio (a gennaio restano visibili le buste dell'anno appena chiuso)
   const ultima = await db.bustaCedolino.findFirst({ orderBy: { meseBusta: "desc" }, select: { meseBusta: true } }).catch(() => null);
   const annoUltimo = ultima ? Number(ultima.meseBusta.slice(0, 4)) : new Date().getFullYear();
@@ -222,7 +224,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const s = await datiRottaStd(anno);
     const righe = diQui(s.righe), sm = diQui(s.stationMese);
     const tot = sm.reduce((a, x) => ({ c: a.c + x.costo, l: a.l + x.competenze, g: a.g + x.giorni }), { c: 0, l: 0, g: 0 });
-    const perSt = (station ? [station] : DS_FATTURATO).map((d) => { const xs = s.stationMese.filter((x) => x.station === d); return { d, c: xs.reduce((a, x) => a + x.costo, 0), l: xs.reduce((a, x) => a + x.competenze, 0), g: xs.reduce((a, x) => a + x.giorni, 0), n: s.righe.filter((x) => x.station === d).length }; });
+    const perSt = (station ? [station] : STATION_BUSTE).map((d) => { const xs = s.stationMese.filter((x) => x.station === d); return { d, c: xs.reduce((a, x) => a + x.costo, 0), l: xs.reduce((a, x) => a + x.competenze, 0), g: xs.reduce((a, x) => a + x.giorni, 0), n: s.righe.filter((x) => x.station === d).length }; });
     const da = "il consuntivo contabile (fatture dell'agenzia per station e mese) e l'Archivio buste degli STD";
     const come = "Il costo dell'agenzia di ogni station e mese si divide tra i somministrati in proporzione al lordo della loro busta; poi si divide per i giorni lavorati del calendario.";
     nExcel = righe.length;
@@ -288,7 +290,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Station">
           <span className="mr-1 text-xs font-semibold text-ink-muted">Station</span>
           <Link href={url({ station: "tutte" })} className={pill(!station)}>Tutte</Link>
-          {DS_FATTURATO.map((d) => <Link key={d} href={url({ station: d })} className={pill(station === d)}>{d}</Link>)}
+          {STATION_BUSTE.map((d) => <Link key={d} href={url({ station: d })} className={pill(station === d)}>{d}</Link>)}
           <span className="ml-2 mr-1 text-xs font-semibold text-ink-muted">Anno</span>
           {[annoUltimo - 1, annoUltimo].map((a) => <Link key={a} href={url({ anno: String(a) })} className={pill(anno === a)}>{a}</Link>)}
           <span className="ml-auto"><ExportControlli nome={`${vista}_${anno}${station ? `_${station}` : ""}`} filtro={{ vista, station, anno, gruppo: sp.gruppo ?? "" }} righe={nExcel} /></span>

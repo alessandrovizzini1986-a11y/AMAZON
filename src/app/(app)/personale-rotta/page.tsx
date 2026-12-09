@@ -20,7 +20,7 @@ export default async function PersonaleRottaPage() {
   };
   const [pay, buste, lavoro, assenze, anagrafica] = await Promise.all([
     db.payrollRiga.groupBy({ by: ["mesePaga", "matr", "dipe", "station", "componente"], _sum: { importo: true } }),
-    db.bustaCostoPersona.findMany({ where: { gruppo: "SIC" }, select: { meseBusta: true, station: true, codice: true, nome: true, categorie: true, tfr: true } }),
+    db.bustaCostoPersona.findMany({ where: { gruppo: "SIC", station: { not: "GLS" } }, select: { meseBusta: true, station: true, codice: true, nome: true, categorie: true, tfr: true } }),
     db.bustaLavoroPersona.findMany({ where: { gruppo: "SIC" }, select: { meseLavoro: true, codice: true, oreOrdinarie: true, ggFerie: true, oreRol: true, oreExf: true } }),
     db.personaleAssenzaPersona.findMany({ where: { gruppo: "SIC" }, select: { mese: true, codice: true, ggLavorati: true, ggMalattia: true, ggInfortunio: true, ggAltre: true } }),
     organico(),
