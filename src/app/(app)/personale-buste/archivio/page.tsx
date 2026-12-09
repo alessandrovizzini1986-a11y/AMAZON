@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
+/** Station con buste in archivio: le DS Amazon e GLS (autisti e coordinatori; gli addetti movimentazione non si caricano). */
+const STATION_BUSTE = [...DS_FATTURATO, "GLS"];
 import { nomeRateo, perSezione, type CalendarioCedolino, type TotaleVoce, type VoceCedolino, SEZIONI, posto } from "@/domain/personale/cedolino";
 import { ExportArchivio } from "./ExportArchivio";
 import { doveArchivio } from "./filtro";
@@ -40,7 +42,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   const ultimo = await db.bustaCedolino.findFirst({ orderBy: { meseBusta: "desc" }, select: { meseBusta: true } }).catch(() => null);
   const mese = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : ultimo?.meseBusta ?? new Date().toISOString().slice(0, 7);
   const gruppo = sp.gruppo === "STD" ? "STD" : "SIC";
-  const station = DS_FATTURATO.includes(sp.station ?? "") ? sp.station! : "";
+  const station = STATION_BUSTE.includes(sp.station ?? "") ? sp.station! : "";
   const q = (sp.q ?? "").trim().slice(0, 60);
   const base = `/personale-buste/archivio?mese=${mese}&gruppo=${gruppo}${station ? `&station=${station}` : ""}`;
   const sel = { id: true, meseBusta: true, gruppo: true, station: true, codice: true, nome: true, qualifica: true, livello: true, totCompetenze: true, totTrattenute: true, netto: true, oreLav: true, ggLav: true, daControllare: true, dataCessazione: true } as const;
@@ -133,7 +135,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   // recap: persone per mese e station, da tutte le buste in archivio
   if (sp.vista === "recap" && !q) {
     const rr = await righeRecapBuste();
-    const gruppi = [recapBuste(rr, "SIC", DS_FATTURATO), recapBuste(rr, "STD", DS_FATTURATO)];
+    const gruppi = [recapBuste(rr, "SIC", STATION_BUSTE), recapBuste(rr, "STD", DS_FATTURATO)];
     const mm = (m: string) => MESI[Number(m.slice(5, 7))].slice(0, 3);
     const Tab = ({ g, cosa }: { g: RecapGruppo; cosa: "teste" | "competenze" | "mov" }) => (
       <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
@@ -207,7 +209,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
       {!q && (
         <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Station">
           <Link href={url({ station: "tutte" })} className={pill(!station)}>Tutte</Link>
-          {DS_FATTURATO.map((d) => <Link key={d} href={url({ station: d })} className={pill(station === d)}>{d}</Link>)}
+          {STATION_BUSTE.map((d) => <Link key={d} href={url({ station: d })} className={pill(station === d)}>{d}</Link>)}
           <span className="mx-2 self-center text-ink-muted">|</span>
           <Link href={url({ vista: "persone" })} className={pill(sp.vista !== "voci")}>Persone</Link>
           <Link href={url({ vista: "voci" })} className={pill(sp.vista === "voci")}>Totali per voce</Link>
