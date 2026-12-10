@@ -176,9 +176,9 @@ Il mandato arriva circa **due mesi dopo** (agosto → ottobre).
 | a 48 ore | 4 giorni | più di 4 |
 | a 72 ore | 5 giorni | più di 5 |
 
-Anche una **giacenza svincolata** e non riconsegnata in tempo entra nel FIFO (*FIFO-GIAC SVINCOLATA*): nei report di sede vale **2,50 €** (importo dei report, non scritto nelle procedure).
+Anche le **giacenze** entrano nel FIFO: quella **svincolata** e non rimessa in consegna (*FIFO-GIAC SVINCOLATA*) e quella **scaduta** e mai svincolata (*FIFO-GIAC SCADUTA*) valgono **2,50 €** (importo dei report, non scritto nelle procedure). Nel report vero si vede la differenza: la giacenza svincolata con un **tentativo** di consegna (esito 1 o 5) non paga; quella lasciata ferma (esito 22, 28 o 66) sì.
 
-**Il Report FIFO.** Arriva ogni giorno. La colonna da guardare è **FIFO ALERT**: **«SI» = quella spedizione il giorno dopo costa**. La colonna *Tipologia Arretrato* dice in che caso è; quelle che costano sono **FIFO-NON CONSEGNATA** e **FIFO-GIAC SVINCOLATA / SCADUTA**. Le altre (*NON FIFO-…*) non costano ancora, ma sono in coda.
+**Il Report FIFO.** Arriva ogni giorno. La colonna da guardare è **FIFO ALERT**: **«SI» = spedizione già sanzionata o che il giorno dopo può costare**. La colonna *Tipologia Arretrato* dice in che caso è; quelle che costano sono **FIFO-NON CONSEGNATA** e **FIFO-GIAC SVINCOLATA / SCADUTA**. Le altre (*NON FIFO-…*) non costano ancora, ma sono in coda.
 
 **Esempio vero: il report del 17/03/2026.** 3.666 righe, ma **solo 14 sanzionate, per 47,50 €**:
 
@@ -190,7 +190,9 @@ Anche una **giacenza svincolata** e non riconsegnata in tempo entra nel FIFO (*F
 
 Tre delle cinque al 3° giorno erano **ferme in magazzino su 9002** (PDX 28): bastava caricarle per prime il giorno prima, quando avevano già **FIFO ALERT = SI**.
 
-Pochi euro al giorno, ma **ogni giorno**: nei report di agosto e settembre la FIFO teorica è stata di 1.990 € e 1.640 € al mese.
+Quel giorno le spedizioni con FIFO ALERT = SI erano **121**: le 14 già sanzionate più quelle a rischio per il giorno dopo. Pochi euro al giorno, ma **ogni giorno**: nei report di agosto e settembre la FIFO teorica è stata di 1.990 € e 1.640 € al mese. Anche i pacchi lasciati al **GLS Point** che rientrano continuano a contare i giorni.
+
+*Da chiarire con GLS:* nel report le righe sono intestate in parte a **E3** e in parte a **E301**; il foglio Totali conta solo le 6 di E3 (25 €).
 
 **Come si evita (regola d'oro 1)**
 1. **Ogni mattina** si apre il Report FIFO, filtro **FIFO ALERT = SI**.
@@ -199,7 +201,7 @@ Pochi euro al giorno, ma **ogni giorno**: nei report di agosto e settembre la FI
 4. Le giacenze svincolate si rimettono in consegna **il giorno dopo** lo svincolo.
 5. La sera si controlla che le spedizioni della lista siano state consegnate.`,
       esercizi: [
-        g("a", scelta("Nel Report FIFO una spedizione ha FIFO ALERT = SI. Cosa vuol dire?", ["Che è già stata consegnata", "Che se non esce oggi, domani costa", "Che è una giacenza"], 1, "FIFO ALERT segnala le spedizioni più gravi: vanno caricate per prime, altrimenti il giorno dopo sono sanzionate.")),
+        g("a", scelta("Nel Report FIFO una spedizione ha FIFO ALERT = SI. Cosa vuol dire?", ["Che è già stata consegnata", "Che è già sanzionata o che domani può costare: va caricata per prima", "Che è una giacenza"], 1, "Release del Report FIFO: filtrando su SI si vedono le spedizioni già sanzionate e quelle che potrebbero esserlo il giorno dopo.")),
         g("b", numeri("Località a 24 ore. Domani 8 spedizioni arrivano al 3° giorno netto di ritardo e 6 sono già oltre. Quanto costano domani in FIFO?", [["Euro", 55]], "8 × 5 € + 6 × 2,50 € = 40 + 15 = 55 €."),
           numeri("Località a 24 ore. Domani 12 spedizioni arrivano al 3° giorno netto di ritardo e 4 sono già oltre. Quanto costano domani in FIFO?", [["Euro", 70]], "12 × 5 € + 4 × 2,50 € = 60 + 10 = 70 €.")),
         g("c", scelta("Una spedizione per una località servita in 48 ore: a quanti giorni netti di ritardo scatta la sanzione da 5 €?", ["3", "4", "5"], 1, "Località a 48 ore: 5 € a 4 giorni netti, poi 2,50 €."),
@@ -313,6 +315,39 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
     },
     /*SERVIZI*/
     {
+      slug: "sicurezza", titolo: "Furgoni, chiavi e magazzino: le sanzioni più alte", minuti: 10,
+      obiettivo: "Sapere cosa controllare ogni giorno sul furgone e alla chiusura, e cosa fare dopo un furto.",
+      testo: `Le sanzioni sulla sicurezza sono poche, ma **arrivano a migliaia di euro** per un solo evento.
+
+**Il furgone (ALL.25, ALL.40).** Ogni porta del vano di carico, **posteriore e laterale**, deve avere lo stesso lucchetto (**Blockshaft Gatelock**), montato **nella posizione prevista dal costruttore**. Ogni installazione o manutenzione si scrive sul **MOD.68**, che resta in sede. Ogni mattina l'autista fa il **controllo di sicurezza** (ALL.40): portelloni allineati, serratura, lucchetto che chiude davvero, chiave che gira senza sforzo. Si segna sul **MOD.82**.
+
+| Codice | Cosa | Quanto |
+|---|---|---|
+| **VI14** | Furgoni non conformi in una verifica (es. lucchetto mancante su una porta) | **250 € + 250 € a furgone** |
+| **OP28** | Furto in giro con negligenza: **chiavi inserite**, mezzo aperto, senza Block Shaft | **125 € a spedizione** (250 € se PLUS), fino a **5.000 €**, **più il valore** |
+| OP28 | Sistema non inserito o non conforme, foto dello scasso non mandate | 250 € + 125 € a spedizione, fino a 2.500 € |
+| **OP11** | Denuncia di furto in ritardo | oltre 24 h **100 €**, oltre 48 h 200 €, poi 400 € |
+
+**Esempio.** In una verifica 4 furgoni non hanno il lucchetto sulla porta laterale: 250 + 4 × 250 = **1.250 €**. La parte "a furgone" (1.000 €) si **annulla** se entro **30 giorni** si mandano le prove dell'adeguamento (il MOD.68 del montaggio).
+
+**Esempio.** Un furgone viene rubato con le chiavi nel quadro e 30 colli a bordo: 30 × 125 € = **3.750 €**, più il valore della merce, più la penale del contratto (1,5 volte il valore se il furto è a nostro carico).
+
+**Le chiavi (MOD.79).** Chiavi di accensione, chiavi del lucchetto e bracciali si consegnano e si riprendono **con data e ora** sul registro. Un bracciale perso si disattiva subito.
+
+**Il magazzino la sera (ALL.78, ALL.79, PO.35).** Nessun mezzo con le chiavi nel quadro; muletti senza chiavi; merce non appoggiata alle ribalte; gabbia giacenze chiusa a chiave; porte e cancello chiusi; **allarme inserito**. Un furto con magazzino aperto o allarme non inserito è **OP27**: **2.500 € + 125 € a spedizione, fino a 12.500 €**. Ogni settimana si compila il **MOD.46** e si tiene per almeno 30 giorni: in una verifica, **un controllo non scritto vale come non fatto**.
+
+**Dopo un furto:** comunicazione immediata, **denuncia entro 24 ore**, foto dello scasso, copia a SIC e alle sedi. I contanti si tengono addosso, mai nel furgone.`,
+      esercizi: [
+        g("a", numeri("In una verifica 3 furgoni non hanno il lucchetto conforme. Quanto vale la VI14 (250 € + 250 € a furgone)?", [["Euro", 1000]], "250 + 3 × 250 = 1.000 €. I 750 € «a furgone» si annullano adeguando i mezzi entro 30 giorni."),
+          numeri("In una verifica 5 furgoni non hanno il lucchetto conforme. Quanto vale la VI14 (250 € + 250 € a furgone)?", [["Euro", 1500]], "250 + 5 × 250 = 1.500 €.")),
+        g("b", numeri("Furgone rubato con le chiavi nel quadro e 24 colli normali a bordo. Quanto vale la OP28 (125 € a spedizione, massimo 5.000 €), senza contare la merce?", [["Euro", 3000]], "24 × 125 € = 3.000 €, sotto il massimo di 5.000 €. Poi si aggiunge il valore della merce."),
+          numeri("Furgone rubato con le chiavi nel quadro e 50 colli normali a bordo. Quanto vale la OP28 (125 € a spedizione, massimo 5.000 €), senza contare la merce?", [["Euro", 5000]], "50 × 125 € = 6.250 €, ma il massimo è 5.000 €. Poi si aggiunge il valore della merce.")),
+        g("c", scelta("Un furgone viene scassinato venerdì sera. La denuncia arriva lunedì mattina. Cosa rischiamo?", ["Niente", "OP11: denuncia oltre 48 ore, 200 € (oltre 400 €)", "Solo il valore della merce"], 1, "OP11: oltre 24 h 100 €, oltre 48 h 200 €, oltre ancora 400 €. La denuncia va fatta entro 24 ore.")),
+        g("d", scelta("In una verifica GLS chiede i MOD.46 delle ultime settimane, ma non sono stati compilati anche se i controlli si facevano. Come la considera GLS?", ["Basta la parola: i controlli si facevano", "Come se i controlli non fossero stati fatti", "Una semplice raccomandazione"], 1, "PO.35 §5.11: la sede che non può dare evidenze è uguale alla sede che non ha fatto i controlli.")),
+      ],
+      approfondisci: [VADEMECUM],
+    },
+    {
       slug: "eventi-esterni", titolo: "Quando non è colpa nostra: il ticket ServiceNow", minuti: 8,
       obiettivo: "Far togliere dal calcolo gli eventi esterni, il giorno stesso e con la prova.",
       testo: `Sciopero, neve, allerta meteo, strada chiusa, linea in ritardo, incidente sul giro: **non sono colpa nostra**, ma GLS li toglie dal calcolo di resa e FIFO **solo se sono segnalati su ServiceNow**.
@@ -347,13 +382,57 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
       ],
       approfondisci: [VADEMECUM],
     },
-    /*CONTRATTO*/
+    {
+      slug: "contratto", titolo: "Il contratto: malus, garanzie e quando si può chiudere", minuti: 10,
+      obiettivo: "Conoscere i rischi del contratto che valgono più delle sanzioni di tutti i giorni.",
+      testo: `Le sanzioni di tutti i giorni costano centinaia o migliaia di euro al mese. Il contratto con GLS ha regole che possono costare **molto di più**.
+
+**1. La Delivery Performance (art. 3.4 e Allegato B bis).** È il rapporto tra spedizioni **consegnate nei tempi** e spedizioni **consegnabili** (arrivate + già in magazzino: riconsegne, giacenze, mancate consegne dei giorni prima). Il contratto chiede **almeno il 95% ogni mese**. Dal **1° ottobre 2026**:
+
+| Performance del mese | Effetto sul fatturato del mese |
+|---|---|
+| sotto il **92%** | **malus**: per ogni punto sotto il 92% si toglie lo **0,8%** (80% del punto) |
+| tra 92% e 95% | niente |
+| sopra il **95%** | **bonus**: per ogni punto sopra si aggiunge l'**1%** |
+
+**Esempio.** Fatturato del mese 500.000 €, performance **85%**: 92 − 85 = 7 punti × 0,8% = **5,6%** → **28.000 €** in meno. A ottobre e novembre 2026 la performance è stata di circa **85%**: finora questo malus non risulta applicato, ma il contratto lo permette.
+
+**2. Si può chiudere il contratto (art. 14, risoluzione immediata).** Tra i 24 casi, quelli legati al lavoro di tutti i giorni:
+- **Delivery Performance sotto il 95% di media su 12 mesi**;
+- contrassegni non consegnati **entro la fine del servizio del giorno**;
+- merce presa in carico non tutta consegnata (o ritiri non tutti fatti) **più di 5 volte in un mese**;
+- perdite o avarie, **anche per furti o rapine**, **più di 3 volte per lo stesso furgone in 6 mesi**;
+- servizio fermo **oltre 24 ore**; documenti di regolarità o audit non dati nei tempi; subappalto.
+
+**3. Merce e furti (art. 9, art. 6, Allegato A).** La merce persa o rovinata per colpa nostra si paga **per intero**; furto o sottrazione **1,5 volte il valore**. Ogni sinistro va comunicato subito e **denunciato entro 24 ore**.
+
+**4. Soldi trattenuti.** GLS può **trattenere le penali dalle fatture** (art. 15). La garanzia è una **fideiussione di 250.000 €** fino al 31/12/2031; senza, GLS trattiene **10.416,66 € al mese per 24 mesi**. Alla fine del contratto può tenere l'**ultima mensilità per 5 anni**.
+
+**5. Altre penali del contratto.** Quota di mezzi a basso impatto non raggiunta: **250 € a mezzo** dopo una diffida con 45 giorni per rimediare. Telefono GLS perso o rubato per negligenza: **300 €**; restituito in ritardo: **5 € al giorno**. Multe e bancali non resi: a nostro carico.
+
+**Da ricordare:** la performance non è solo una sanzione, è la **condizione per tenere il contratto**.`,
+      esercizi: [
+        g("a", numeri("Fatturato del mese 600.000 €, Delivery Performance 88%. Quanto vale il malus del contratto?", [["Euro", malus(600000, 88)]], "92 − 88 = 4 punti × 0,8% = 3,2% di 600.000 € = 19.200 €."),
+          numeri("Fatturato del mese 500.000 €, Delivery Performance 90%. Quanto vale il malus del contratto?", [["Euro", malus(500000, 90)]], "92 − 90 = 2 punti × 0,8% = 1,6% di 500.000 € = 8.000 €."),
+          numeri("Fatturato del mese 550.000 €, Delivery Performance 93%. Quanto vale il malus del contratto?", [["Euro", malus(550000, 93)]], "93% è sopra il 92%: nessun malus, 0 €. Il bonus parte solo sopra il 95%.")),
+        g("b", scelta("Quale di questi casi permette a GLS di chiudere subito il contratto?", ["Una consegna in ritardo", "Delivery Performance sotto il 95% di media su 12 mesi", "Un reclamo di un cliente"], 1, "Art. 14 viii: risoluzione se la Delivery Performance media di 12 mesi è sotto il 95%."),
+          scelta("Quale di questi casi permette a GLS di chiudere subito il contratto?", ["Contrassegni non consegnati entro la fine del servizio del giorno", "Un furgone in officina per due giorni", "Un'etichetta illeggibile"], 0, "Art. 14 i: contrassegni non consegnati entro la fine del servizio giornaliero.")),
+        g("c", scelta("Un furgone subisce il terzo furto in 5 mesi. Perché è un rischio per il contratto?", ["Non lo è: i furti non sono colpa nostra", "Oltre 3 perdite per lo stesso furgone in 6 mesi, anche per furti, permettono la risoluzione", "Solo per l'assicurazione"], 1, "Art. 14 v: perdite o avarie a qualsiasi causa dovute (incidenti, furti, rapine) più di 3 volte per furgone in 6 mesi.")),
+        g("d", numeri("Viene rubata merce per 400 € e il furto è a nostro carico. Quanto vale la penale dell'Allegato A (1,5 volte il valore)?", [["Euro", 600]], "1,5 × 400 € = 600 €."),
+          numeri("Viene sottratta merce per 260 € e il furto è a nostro carico. Quanto vale la penale dell'Allegato A (1,5 volte il valore)?", [["Euro", 390]], "1,5 × 260 € = 390 €.")),
+      ],
+      approfondisci: [VADEMECUM],
+    },
     {
       slug: "contestare", titolo: "Controllare e contestare gli addebiti", minuti: 9,
       obiettivo: "Controllare ogni addebito e chiedere lo storno nei tempi giusti, con la prova.",
       testo: `Gli addebiti arrivano con il **mandato** di GLS, di solito **due mesi dopo** il mese della sanzione (agosto → ottobre). Ogni riga va guardata: alcune non sono nostre.
 
-**Le scadenze per lo storno (PO.00 §9.7)**
+**Due strade, due scadenze.**
+1. **Dentro GLS (PO.00 §9.7):** la sede E3 chiede lo storno a chi ha emesso la sanzione.
+2. **Verso GLS, per il contratto (art. 16):** ogni penalità si contesta **per iscritto**, con **raccomandata A/R, raccomandata a mano o PEC**, entro **30 giorni**: dopo, *«ogni importo si intenderà definitivamente accettato»*. L'argomento più forte è l'art. 9: rimborsiamo solo le violazioni **direttamente imputabili** a noi.
+
+**Le scadenze per lo storno dentro GLS (PO.00 §9.7)**
 
 | Quando chiedi | Cosa ottieni |
 |---|---|
@@ -381,6 +460,7 @@ La richiesta si fa **su ServiceNow**, nella sezione dell'ufficio che ha emesso l
         g("b", numeri("Una sanzione non nostra da 1.200 € viene contestata in ritardo, ma entro i 2 giorni dalla pubblicazione dei costi linea. Quanto ci viene stornato, se la richiesta è accolta?", [["Euro", 600]], "Oltre i 5 giorni lavorativi lo storno è al 50%: 600 €."),
           numeri("Una sanzione non nostra da 450 € viene contestata in ritardo, ma entro i 2 giorni dalla pubblicazione dei costi linea. Quanto ci viene stornato, se la richiesta è accolta?", [["Euro", 225]], "Oltre i 5 giorni lavorativi lo storno è al 50%: 225 €.")),
         g("c", scelta("Dove si chiede lo storno di una sanzione?", ["Per telefono al referente", "Su ServiceNow, nella sezione dell'ufficio che l'ha emessa, con i documenti", "Rispondendo alla mail del mandato"], 1, "PO.00 §9.7: richiesta su ServiceNow, all'ufficio che ha emesso la sanzione, con la documentazione.")),
+        g("e", scelta("GLS ci addebita una penale che riteniamo non dovuta. Come la contestiamo secondo il contratto?", ["A voce con il referente", "Per iscritto con raccomandata A/R, raccomandata a mano o PEC, entro 30 giorni", "Non pagando la fattura"], 1, "Art. 16: contestazione scritta entro 30 giorni, altrimenti l'importo si intende accettato.")),
         g("d", scelta("La previsione dice che la resa mancata del mese vale 2.300 €. Cosa si fa?", ["Niente, si aspetta il mandato", "Si avvisa subito il responsabile operativo", "Si contesta subito"], 1, "Sopra 1.000 € di previsione si avvisa il responsabile operativo, con il numero e la tariffa raggiunta.")),
       ],
       approfondisci: [VADEMECUM],
