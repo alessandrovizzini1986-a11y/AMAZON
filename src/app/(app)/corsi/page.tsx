@@ -21,7 +21,7 @@ export default async function CorsiPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Aiuto" title="Corsi" subtitle="Lezioni brevi, una regola alla volta, con gli esercizi. La lezione dopo si apre quando fai giusti tutti gli esercizi di quella prima. Quelle superate restano aperte per ripassare." />
+      <PageHeader eyebrow="Aiuto" title="Corsi" subtitle="Lezioni brevi, una regola alla volta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi. Quelle superate restano aperte per ripassare." />
 
       {CORSI.map((c) => {
         if (bloccati.has(c.id)) return (
@@ -41,7 +41,7 @@ export default async function CorsiPage() {
               <div className="max-w-2xl">
                 <h2 className="text-[22px] font-semibold">{c.titolo}</h2>
                 <p className="mt-1 text-sm text-ink-muted">{c.descrizione}</p>
-                <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> {c.perChi} · {c.lezioni.length} lezioni, circa {minuti} minuti di lettura più gli esercizi.</p>
+                <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> {c.perChi} · {c.lezioni.length} lezioni, circa {minuti} minuti di lettura{c.guida ? ", con i consigli pratici (niente esercizi)" : " più gli esercizi"}.</p>
               </div>
               {prossima
                 ? <Link href={`/corsi/${c.id}/${prossima.slug}`} className="btn-primary">{superate.size ? "Continua" : "Inizia"}: {prossima.titolo}</Link>
@@ -57,7 +57,7 @@ export default async function CorsiPage() {
                   <>
                     <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${st === "superata" ? "bg-ok-soft text-ok" : st === "aperta" ? "bg-brand text-white" : "bg-surface-sunken text-ink-faint"}`}>{st === "superata" ? "✓" : i + 1}</span>
                     <span className="flex-1"><span className={`font-medium ${st === "chiusa" ? "text-ink-faint" : ""}`}>{l.titolo}</span><span className="block text-xs text-ink-muted">{l.obiettivo}</span></span>
-                    <span className="whitespace-nowrap text-xs text-ink-muted">{st === "superata" && p?.superataIl ? `superata il ${data(p.superataIl)}${p.tentativi > 1 ? ` · ${p.tentativi} tentativi` : ""}` : st === "aperta" ? `${l.minuti} min` : "si apre dopo"}</span>
+                    <span className="whitespace-nowrap text-xs text-ink-muted">{st === "superata" && p?.superataIl ? (c.guida ? `letta il ${data(p.superataIl)}` : `superata il ${data(p.superataIl)}${p.tentativi > 1 ? ` · ${p.tentativi} tentativi` : ""}`) : st === "aperta" ? `${l.minuti} min` : "si apre dopo"}</span>
                   </>
                 );
                 return (

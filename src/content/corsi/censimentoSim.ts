@@ -3,10 +3,7 @@
  * Nel testo solo i ruoli (operations, dispatcher): i nomi veri sono nella notifica a Sara, nel database.
  * Regole in src/domain/telefoni/censimentoSim.ts.
  */
-import type { Corso, Esercizio, Gruppo } from "@/domain/corsi/corsi";
-
-const scelta = (domanda: string, opzioni: string[], giusta: number, perche: string): Esercizio => ({ tipo: "scelta", domanda, opzioni, giusta, perche });
-const g = (id: string, ...alternative: Esercizio[]): Gruppo => ({ id, alternative });
+import type { Corso } from "@/domain/corsi/corsi";
 const PAGINA = { href: "/telefoni/censimento", label: "Apri il Censimento SIM" };
 
 export const CORSO_CENSIMENTO_SIM: Corso = {
@@ -14,6 +11,8 @@ export const CORSO_CENSIMENTO_SIM: Corso = {
   titolo: "Censimento delle SIM",
   descrizione: "Come chiedere a tutte le station, con un solo file su SharePoint, a chi è ogni SIM che paghiamo; come seguire il lavoro e perché nessun numero si chiude per sbaglio.",
   perChi: "Sara, che segue il censimento dal 14 dicembre al 15 gennaio, e chi la aiuta.",
+  // da leggere, senza test: al posto degli esercizi i consigli pratici (titolare 10/12/2026)
+  guida: true,
   lezioni: [
     {
       slug: "a-cosa-serve", titolo: "A cosa serve il censimento", minuti: 5,
@@ -45,14 +44,12 @@ Vanno dichiarate tutte, anche quella dentro un telefono rotto o dimenticata in u
 **La regola d'oro**
 
 **Una risposta sola non fa mai chiudere un numero.** Se una station scrive «Non trovata» o «Non è nostra», il numero resta in sospeso: magari ce l'ha un'altra station. Prima di chiudere ci sono tre controlli e l'ultima parola è del titolare. Lo vediamo nell'ultima lezione.`,
-      esercizi: [
-        g("a", scelta("Un dispatcher dice: «Non so l'ICCID delle SIM». Cosa gli rispondi?", ["Deve smontare i telefoni e leggerlo", "Non serve: basta il numero di telefono", "Allora quella SIM non si censisce"], 1, "La chiave è il numero: l'ICCID il sito lo ritrova da solo.")),
-        g("b", scelta("Entro quando va finito il primo giro del censimento?", ["Entro il 31 dicembre 2026", "Entro il 15 gennaio 2027", "Non c'è una scadenza"], 1, "Si parte lunedì 14 dicembre e la scadenza è il 15 gennaio 2027."),
-          scelta("Ogni quanto si rifà il censimento?", ["Una volta sola", "Ogni 6 mesi: 14 giugno e 14 dicembre", "Ogni mese"], 1, "Si rifà ogni 6 mesi, per sempre: il giorno di inizio arriva la notifica."),
-          scelta("Da quando parte il lavoro?", ["Da lunedì 14 dicembre 2026", "Dal 1° gennaio 2027", "Da oggi"], 0, "Il titolare ha fissato l'inizio a lunedì 14 dicembre.")),
-        g("c", scelta("Una SIM funziona ma è dentro un telefono rotto. Va dichiarata?", ["No, tanto non si usa", "Sì, con l'uso «Ferma»", "Solo se il telefono si ripara"], 1, "Vanno dichiarate tutte le SIM che funzionano: quali chiudere lo decide il titolare.")),
-        g("d", scelta("GLS scrive «Non è nostra» su un numero. Cosa succede a quel numero?", ["Si chiude subito", "Resta in sospeso: magari ce l'ha un'altra station", "Si cancella dal file"], 1, "Una risposta sola non fa mai chiudere un numero."),
-          scelta("DER1 scrive «Non trovata» su un numero. Lo chiediamo a Wind di chiuderlo?", ["Sì, oggi stesso", "No: resta in sospeso e si fanno i controlli", "Sì, se il titolare è in ferie"], 1, "«Non trovata» serve a capire, non a chiudere.")),
+      esercizi: [],
+      consigli: [
+        "Prima di partire apri la pagina Censimento SIM e guarda quanti numeri ha ogni station: DLO2 ne ha più di 200, saprai già chi avrà più lavoro.",
+        "Segnati in calendario: lunedì 14 dicembre partenza, ogni lunedì il controllo dell'avanzamento, l'8 gennaio l'ultimo sollecito, il 15 gennaio la scadenza.",
+        "Le feste rallentano tutto: chiedi di compilare almeno i numeri dei driver fissi prima del 23 dicembre.",
+        "Se qualcuno ti chiede «allora questa la chiudiamo?», la risposta è sempre la stessa: prima si finisce il censimento, poi decide il titolare.",
       ],
       approfondisci: [PAGINA],
     },
@@ -84,13 +81,13 @@ Vale per le station Amazon **e per GLS**.
 Scrivi agli operations **il primo giorno del giro** (lunedì 14 dicembre per il primo), così entro metà settimana hai i nomi e puoi condividere il file. Se un operations non risponde entro due giorni, ricordaglielo: senza la persona giusta la station resta vuota.
 
 **Regola da ricordare:** prima i nomi di chi compila, poi il file.`,
-      esercizi: [
-        g("a", scelta("Qual è la prima cosa da fare il 14 dicembre?", ["Mandare il file a tutti i driver", "Chiedere agli operations chi compila per ogni station", "Chiamare Wind"], 1, "Senza sapere chi compila, il file non arriva alla persona giusta.")),
-        g("b", scelta("Il telefono dell'ufficio del dispatcher va dichiarato?", ["No, solo i telefoni dei driver", "Sì: vanno dichiarati tutti i numeri della station", "Solo se è nel file Wind"], 1, "Dispatcher, resp. mezzi, operation, supervisor: tutti i numeri della station."),
-          scelta("Il numero del supervisor va nel censimento?", ["Sì, con il ruolo Supervisor", "No, i supervisor non si censiscono", "Solo per GLS"], 0, "Tutti i numeri della station, compresi quelli dei capi.")),
-        g("c", scelta("GLS fa parte del censimento?", ["No, solo le station Amazon", "Sì: ha la sua scheda nel file", "Solo i driver GLS"], 1, "Le station Amazon e GLS: ognuna ha la sua scheda.")),
-        g("d", scelta("Un operations non ti ha risposto dopo due giorni. Cosa fai?", ["Compili tu al posto della station", "Glielo ricordi: serve il nome di chi compila", "Lasci perdere quella station"], 1, "Senza la persona giusta la scheda della station resta vuota."),
-          scelta("Cosa chiedi agli operations oltre al nome di chi compila?", ["La sua email aziendale, per condividere il file", "Il PIN delle SIM", "La password del portale Wind"], 0, "L'email serve a condividere il file su SharePoint; PIN e password non servono.")),
+      esercizi: [],
+      consigli: [
+        "Manda agli operations un messaggio solo, con l'elenco delle loro station: «Chi compila per DER1? E per DER2?». A una domanda chiara si risponde prima.",
+        "Fatti dare nome ed email aziendale di chi compila: l'email ti serve per condividere il file su SharePoint.",
+        "Se l'operations indica sé stesso va benissimo: l'importante è che ogni station abbia un nome.",
+        "Tieni un piccolo elenco station → chi compila → giorno in cui ha ricevuto il file: ti serve per i solleciti.",
+        "GLS è una station a sé, con la sua scheda: non dimenticarla.",
       ],
       approfondisci: [PAGINA],
     },
@@ -126,13 +123,13 @@ Si scrive solo nelle celle gialle: numero e ICCID non si cambiano, le righe non 
 Se DER1 ha in mano un numero che è nella scheda GLS, **non lo tocca lì**: lo scrive in **Numeri in più** con la station DER1. Il sito incrocia le due risposte e sposta il numero a DER1.
 
 **Regola da ricordare:** ognuno compila la sua scheda; i numeri degli altri si segnalano in «Numeri in più».`,
-      esercizi: [
-        g("a", scelta("DER1 trova nella scheda GLS un numero che ha in mano. Cosa deve fare?", ["Cambiare l'uso nella scheda GLS", "Scriverlo in «Numeri in più» con la station DER1", "Cancellare la riga da GLS"], 1, "Ognuno compila la sua scheda: i numeri degli altri si segnalano in «Numeri in più».")),
-        g("b", scelta("Quante volte scarichi il file dal sito?", ["Una volta sola, all'inizio", "Ogni giorno", "Ogni volta che una station finisce"], 0, "Il file vive su SharePoint: scaricarlo di nuovo dal sito creerebbe due versioni."),
-          scelta("Dove trovi il pulsante per scaricare il file?", ["Mezzi → Telefoni e SIM → Censimento SIM", "Soldi → Fatture", "Archivio → Caricamenti"], 0, "È nella pagina Censimento SIM, dentro Telefoni e SIM.")),
-        g("c", scelta("Un dispatcher non sa cosa scrivere in «Ruolo». Dove trova la spiegazione?", ["Nella nota del titolo della colonna", "Deve chiamare il titolare", "Nel file Wind"], 0, "Ogni titolo di colonna ha una nota che spiega cosa scrivere.")),
-        g("d", scelta("Nel file ci sono i PIN delle SIM?", ["Sì, nella scheda di ogni station", "No: niente PIN, PUK e IMEI", "Solo per le SIM ferme"], 1, "Il file serve a dire a chi è ogni SIM: i codici restano nel sito."),
-          scelta("In quali celle si può scrivere?", ["In tutte", "Solo nelle celle gialle", "Solo nella colonna Numero"], 1, "Numero e ICCID sono protetti: si compilano solo le celle gialle.")),
+      esercizi: [],
+      consigli: [
+        "Prima di condividerlo aprilo e prova tu: scegli un uso dal menu e poi annulla. Così sai cosa vedranno i dispatcher.",
+        "Il file si scarica una volta sola: se lo riscarichi a metà lavoro e lo sostituisci su SharePoint, si perdono le risposte già date.",
+        "Insegna a tutti Ctrl+F (su Mac Cmd+F): è il modo più veloce per trovare un numero in tutto il file.",
+        "Se un dispatcher ti dice «non riesco a scrivere», è quasi sempre su una cella bianca: si scrive solo in quelle gialle.",
+        "Chiedi a ogni station di dare un'occhiata alla scheda «Senza station»: spesso ci sono numeri loro.",
       ],
       approfondisci: [PAGINA],
     },
@@ -159,13 +156,13 @@ Copialo e cambia solo il collegamento:
 Ogni **lunedì** guarda la scheda «Avanzamento» (o la pagina del sito) e scrivi a chi è indietro. A una settimana dalla scadenza, sollecita chi non ha finito con l'operations in copia.
 
 **Regola da ricordare:** condividi solo con persone specifiche, mai con un link aperto a tutti.`,
-      esercizi: [
-        g("a", scelta("Con chi condividi il file su SharePoint?", ["Chiunque abbia il collegamento", "Solo le persone specifiche indicate dagli operations", "Tutta l'azienda"], 1, "Nel file ci sono numeri e nomi: solo persone specifiche.")),
-        g("b", scelta("Un dispatcher ha cancellato per sbaglio mezza scheda. Cosa fai?", ["Si rifà tutto da capo", "Torni alla versione di prima con la cronologia delle versioni", "Riscarichi il file dal sito e lo sostituisci"], 1, "SharePoint tiene la cronologia: si recupera la versione giusta."),
-          scelta("Che permesso dai a chi compila?", ["Può visualizzare", "Può modificare", "Proprietario"], 1, "Devono scrivere nel file, quindi «Può modificare».")),
-        g("c", scelta("Quando controlli chi è indietro?", ["Ogni lunedì", "Solo il 15 gennaio", "Mai, lo fanno da soli"], 0, "Un controllo a settimana basta per arrivare puntuali alla scadenza.")),
-        g("d", scelta("Nel messaggio ai dispatcher cosa NON chiedi?", ["L'ICCID delle SIM", "L'uso di ogni numero", "A chi è assegnato"], 0, "L'ICCID non serve: lo ritrova il sito."),
-          scelta("A una settimana dalla scadenza una station è a metà. Cosa fai?", ["Sollecito con l'operations in copia", "Aspetto il 15 gennaio", "Compilo io con i dati vecchi"], 0, "Con l'operations in copia il sollecito arriva a chi può far finire il lavoro.")),
+      esercizi: [],
+      consigli: [
+        "Condividi → Persone specifiche → Può modificare. Mai «Chiunque abbia il collegamento».",
+        "Nel messaggio metti sempre il collegamento al file e la scadenza ben in vista.",
+        "Il lunedì mattina apri la scheda «Avanzamento», fai una foto dello schermo e mandala agli operations: vedere la classifica fa muovere chi è indietro.",
+        "Se qualcuno rovina il file: in SharePoint apri la cronologia delle versioni e ripristina quella di prima. Non si perde niente.",
+        "Se ti scrivono in chat i dati di un numero, rispondi gentilmente di scriverlo nel file: così resta tutto in un posto solo.",
       ],
       approfondisci: [PAGINA],
     },
@@ -190,13 +187,13 @@ Ogni **lunedì** guarda la scheda «Avanzamento» (o la pagina del sito) e scriv
 - **Trovate ma non nel sito**: numeri scritti in «Numeri in più» che il sito non conosce: forse sono di un altro contratto. Segnalali al titolare.
 
 **Regola da ricordare:** il file si ricarica quante volte vuoi; il sito sposta, ma non chiude niente da solo.`,
-      esercizi: [
-        g("a", scelta("Puoi caricare il file a metà lavoro?", ["No, solo alla fine", "Sì, quante volte vuoi: vale l'ultima risposta", "Solo una volta a settimana"], 1, "Caricare a metà serve a vedere chi è indietro e i primi risultati.")),
-        g("b", scelta("Lo stesso numero è rivendicato da DLO2 e DLO5. In quale elenco lo trovi?", ["Conflitti", "Candidate alla chiusura", "Ferme"], 0, "Due station rivendicano lo stesso numero: si chiede chi ce l'ha davvero."),
-          scelta("Un numero del sito risulta a GLS ma lo rivendica DER1. Cosa fai?", ["Niente: il sito lo sposta a DER1", "Lo chiudo", "Lo cancello dal file"], 0, "È il caso del numero nella station sbagliata: si corregge, non si chiude.")),
-        g("c", scelta("Il sito dice «uso Boh non riconosciuto» su una riga. Cosa fai?", ["Lo fai correggere su SharePoint con una voce del menu", "Ignori la riga", "Chiudi il numero"], 0, "Gli usi validi sono quelli del menu: la riga va corretta.")),
-        g("d", scelta("Una persona ha tre SIM assegnate. Cosa fai?", ["Chiedi se servono davvero tutte", "Le chiudi tutte", "Niente"], 0, "Una SIM di troppo è un costo: si chiede prima di decidere."),
-          scelta("Un numero è in «Numeri in più» ma il sito non lo conosce. Cosa fai?", ["Lo segnali al titolare: forse è di un altro contratto", "Lo chiudi", "Lo togli dal file"], 0, "Potrebbe essere una SIM di un altro contratto: lo valuta il titolare.")),
+      esercizi: [],
+      consigli: [
+        "Carica il file nel sito ogni lunedì, anche a metà: vedi subito conflitti e numeri spostati e li risolvi un po' alla volta, non tutti alla fine.",
+        "Se il sito ti segnala righe da sistemare, girale al dispatcher di quella station con il numero di telefono: le corregge lui su SharePoint.",
+        "Per un conflitto sentile tutte e due le station insieme: di solito in cinque minuti si capisce chi ha davvero il telefono.",
+        "Più SIM alla stessa persona: chiedi prima all'operations se servono tutte, poi lo segnali al titolare.",
+        "I numeri «trovati ma non nel sito» girali al titolare: possono essere SIM di un altro contratto.",
       ],
       approfondisci: [PAGINA],
     },
@@ -223,14 +220,13 @@ Ogni **lunedì** guarda la scheda «Avanzamento» (o la pagina del sito) e scriv
 Le SIM «Ferma» (telefono rotto, cassetto) sono già trovate: non serve cercarle. Stanno nell'elenco **Ferme: da decidere** e decide il titolare se sospenderle.
 
 **Regola da ricordare:** tu cerchi e provi; sospendere e cessare li decide il titolare.`,
-      esercizi: [
-        g("a", scelta("Una SIM candidata non ha ancora nessun passo. Qual è il primo?", ["Mandare l'elenco a tutti i dispatcher", "Chiedere a Wind di cessarla", "Sospenderla"], 0, "Prima si chiede a tutti se qualcuno ce l'ha.")),
-        g("b", scelta("Chiami il numero e risponde un driver di DLO4. Che passo segni?", ["Prova fatta: qualcuno ce l'ha, con il nome nella nota", "Sospesa", "Prova fatta: nessuno risponde"], 0, "Il numero ha un padrone: esce dalle candidate."),
-          scelta("Chiami e mandi un SMS: nessuno risponde. Che passo segni?", ["Prova fatta: nessuno risponde", "Cessata", "Niente"], 0, "Il passo dopo, la sospensione, lo decide il titolare.")),
-        g("c", scelta("Chi può segnare «Sospesa»?", ["Solo il titolare", "Chiunque abbia il file", "Wind da sola"], 0, "Sospendere e cessare li decide il titolare."),
-          scelta("Si può sospendere una SIM se una station non ha ancora finito la sua scheda?", ["No: servono tutte le schede compilate", "Sì, se la prova non ha risposto", "Sì, se è passata una settimana"], 0, "Finché una scheda è incompleta, quel numero potrebbe essere suo.")),
-        g("d", scelta("Una SIM è sospesa da 10 giorni. Si può cessare?", ["No: servono 30 giorni di sospensione senza reclami", "Sì, subito", "Sì, se lo chiede un dispatcher"], 0, "La sospensione dura almeno 30 giorni: se qualcuno la usava, se ne accorge prima."),
-          scelta("Dopo la sospensione un driver chiama: il suo telefono non va più. Cosa si segna?", ["Riattivata: qualcuno la usava", "Cessata", "Niente"], 0, "La sospensione si annulla e il numero ha di nuovo un padrone.")),
+      esercizi: [],
+      consigli: [
+        "L'elenco dei numeri senza padrone mandalo a tutti una volta sola, tutto insieme, dopo la scadenza: un messaggio solo è più chiaro di tanti.",
+        "Per la prova: prima chiama, poi manda un SMS («Chi ha questo numero? Rispondi con nome e station») e aspetta due giorni lavorativi.",
+        "Quando segni un passo scrivi sempre la nota (chi ha risposto, quando hai chiamato): tra sei mesi, al giro dopo, servirà.",
+        "Sospendere e cessare li fa il titolare: tu gli prepari l'elenco pulito, con la prova già fatta e la nota scritta.",
+        "Le SIM «Ferma» non vanno cercate: sono già trovate. Le guarda il titolare e decide.",
       ],
       approfondisci: [PAGINA],
     },

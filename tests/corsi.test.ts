@@ -16,7 +16,7 @@ describe("corsi: contenuti", () => {
       expect(l.testo.length, `${c.id}/${l.slug}`).toBeLessThan(3500);
       for (const f of l.figure ?? []) for (const v of Object.values(f.tracking.righe)) expect(v.length, l.slug).toBe(7);
       expect(l.minuti, l.slug).toBeLessThanOrEqual(12);
-      expect(l.esercizi.length, l.slug).toBeGreaterThanOrEqual(3);
+      if (!c.guida) expect(l.esercizi.length, l.slug).toBeGreaterThanOrEqual(3);
       for (const g of l.esercizi) for (const e of g.alternative) expect(e.domanda.length, `${l.slug}/${g.id}`).toBeLessThan(260);
     }
   });
@@ -41,6 +41,14 @@ describe("corsi: fac-simile del Compliance Tool", () => {
       for (const f of l.facSimile ?? []) { expect(noti.has(f.file), `${l.slug}: ${f.file}`).toBe(true); for (const n of f.nostro ?? []) expect(ESEMPI_NOSTRI.some((e) => e.file === n.file), `${l.slug}: ${n.file}`).toBe(true); }
       for (const g of l.esercizi) for (const e of g.alternative) if (e.tipo === "scelta" && e.facSimile) expect(noti.has(e.facSimile), `${l.slug}/${g.id}: ${e.facSimile}`).toBe(true);
     }
+  });
+});
+
+describe("corsi guida (senza esercizi)", () => {
+  it("tutte le lezioni aperte; superata quella segnata come letta", () => {
+    const c = CORSI.find((x) => x.guida)!;
+    expect(c).toBeTruthy();
+    expect(statoLezioni(c, new Set([c.lezioni[1].slug]))).toEqual(c.lezioni.map((_, i) => (i === 1 ? "superata" : "aperta")));
   });
 });
 

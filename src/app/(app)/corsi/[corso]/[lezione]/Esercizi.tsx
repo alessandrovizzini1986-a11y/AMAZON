@@ -37,7 +37,7 @@ export function Esercizi({ corso, slug, esercizi, variante, conta, dopo, tentati
     finally { setBusy(false); }
   };
   // nuovo tentativo: la lezione da superare prende la variante dai tentativi salvati; in ripasso si passa alla variante dopo
-  const riprova = () => { if (conta) router.refresh(); else router.replace(`${path}?${new URLSearchParams({ ...(new URLSearchParams(window.location.search).get("ripasso") ? { ripasso: "1" } : {}), v: String(variante + 1) })}`); };
+  const riprova = () => { if (conta) router.refresh(); else router.replace(`${path}?${new URLSearchParams({ ...(new URLSearchParams(window.location.search).get("ripasso") ? { ripasso: "1" } : {}), v: String(variante + 1), test: "1" })}`); };
   const esito = (id: string) => esiti?.find((x) => x.id === id) ?? null;
   const giuste = esiti?.filter((x) => x.ok).length ?? 0;
 
@@ -45,7 +45,7 @@ export function Esercizi({ corso, slug, esercizi, variante, conta, dopo, tentati
     <section className="card flex flex-col gap-5 p-4 md:p-6" aria-label="Esercizi">
       <div>
         <h2 className="text-[19px] font-semibold">Esercizi</h2>
-        <p className="text-sm text-ink-muted">{conta ? "Per passare alla lezione dopo servono tutte le risposte giuste nello stesso invio. Puoi riprovare quante volte vuoi." : "Qui ti alleni: l'avanzamento non cambia."}{conta && tentativi > 0 ? ` Tentativi fatti: ${tentativi}.` : ""}</p>
+        <p className="text-sm text-ink-muted">{conta ? "Per passare alla lezione dopo servono tutte le risposte giuste nello stesso invio. Puoi riprovare quante volte vuoi: a ogni tentativo le domande cambiano." : "Qui ti alleni: l'avanzamento non cambia."}{conta && tentativi > 0 ? ` Tentativi fatti: ${tentativi}.` : ""}</p>
       </div>
       <ol className="flex flex-col gap-5">
         {esercizi.map((e, n) => {
