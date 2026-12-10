@@ -189,6 +189,7 @@ OP27 e OP28: storno fino al 75% se entro 30 giorni si dimostra l'adeguamento all
 | 9067 (9167) | Chiusura esercizio | No, con PDX 67 |
 | 9009 (9109) | Prenotazione / concordata | No |
 | 9001 (9101) | Fermo deposito | No |
+| 9019 (9119) | Fermo deposito non ritirato (poi PDX 10 per 3 giorni, poi giacenza) | No, se esitato ogni giorno |
 | 9011 (9111) | Chiuso per turno | No |
 | 9033 (9133) | Chiuso per ferie | No |
 | 9007 (9107) | Località a 48/72 ore | No, nei tempi |

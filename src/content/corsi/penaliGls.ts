@@ -250,7 +250,7 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
     {
       slug: "esiti-sera", titolo: "La sera: nessuna spedizione senza esito", minuti: 8,
       obiettivo: "Chiudere la giornata con un esito vero per ogni spedizione, senza le sanzioni sulle PDX.",
-      testo: `Ogni spedizione uscita deve avere **ogni giorno un esito** (la PDX). È la sanzione più facile da prendere e da evitare.
+      testo: `Ogni spedizione **arrivata in sede** deve avere **ogni giorno un esito** (la PDX), anche quella rimasta in magazzino. GLS controlla ogni giorno e **ricontrolla dopo 5 giorni** (PO.08). È la sanzione più facile da prendere e da evitare.
 
 | Codice | Cosa | Quanto |
 |---|---|---|
@@ -266,12 +266,12 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
 
 **La PDX deve dire il vero.** *Assente* (PDX 1) solo se l'autista è passato e ha lasciato l'**avviso di passaggio**; *chiuso per ferie* (6) o *per turno* (8) solo se lo è. Un "assente" falso, se il cliente reclama, diventa **SQ08 (100 €)** e, se c'è dolo, **VI06 (300 €)**.
 
-**La firma sul palmare.** Nome e cognome leggibili di chi ritira, non "Mario" o una sigla: altrimenti **SA09**.
+**La firma sul palmare.** Nome e cognome di chi ritira. Non valgono una **sigla**, «**illeggibile**», il **solo nome** o un **nome incompleto** (PO.08 §5.1.5): altrimenti **SA09**.
 
 **Il 77.** «Spedizione non consegnata» senza motivo vale come colpa nostra. Ogni autista con un 77 si **intervista la sera**: perché, e cosa si fa domani.
 
 **Come si evita: il punto di blocco delle 20:00**
-- Alle **20:00** nessuna PDX senza esito (stampa di chiusura PDX conservata).
+- Alle **20:00** nessuna PDX senza esito. Prima di trasmettere i BRO si lancia il **«Controllo PDX serale»**, prima per ogni autista e poi per tutte le spedizioni, e la stampa **si conserva**: è la prova con cui GLS **storna** le sanzioni sulle PDX anomale (PO.08 §5.2).
 - Al rientro, per ogni non consegnata: motivo, codice coerente, avviso lasciato.
 - Nel Check della sera si scrive **quante PDX erano senza esito alle 20**: l'obiettivo è zero.`,
       esercizi: [
@@ -279,6 +279,7 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
           numeri("Una sera restano 12 spedizioni senza esito e nessuno se ne accorge per 3 giorni. Quanto vale la SA02 (25 € al giorno a spedizione)?", [["Euro", 900]], "12 × 25 € × 3 giorni = 900 €.")),
         g("b", scelta("Sul palmare l'autista scrive come firmatario «Giulia». Che sanzione rischia?", ["Nessuna", "SA09, 25 €: PDX con nome di battesimo", "OP16, 100 €"], 1, "SA09: PDX incompleta, con sigla o nome di battesimo.")),
         g("c", scelta("L'autista non passa da un cliente ma lo segna «assente». Il cliente reclama. Cosa rischiamo?", ["Niente, è la parola dell'autista contro quella del cliente", "SQ08 (100 €), informazione falsa al cliente, e VI06 (300 €) se c'è dolo", "Solo 2,58 €"], 1, "Un esito falso è un'informazione non vera al cliente (SQ08) e può essere tentata frode (VI06).")),
+        g("e", scelta("Arriva una sanzione per PDX senza esito, ma la sera tutte le spedizioni erano esitate. Cosa serve per farla stornare?", ["Niente: basta dirlo", "La stampa del «Controllo PDX serale» di quel giorno, conservata", "Una dichiarazione dell'autista"], 1, "PO.08 §5.2: GLS storna le PDX anomale alle sedi che mandano la stampa del controllo serale senza spedizioni senza esito.")),
         g("d", scelta("A che ora la procedura vuole zero PDX senza esito?", ["Alle 13:00", "Alle 20:00", "A mezzanotte"], 1, "Punto di blocco G6 delle 20:00: esiti chiusi, incassi quadrati, giacenze aperte, 77 intervistati.")),
       ],
       approfondisci: [VADEMECUM],
@@ -408,7 +409,7 @@ Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del gior
 
 **Le chiavi (MOD.79).** Chiavi di accensione, chiavi del lucchetto e bracciali si consegnano e si riprendono **con data e ora** sul registro. Un bracciale perso si disattiva subito.
 
-**Il magazzino la sera (ALL.78, ALL.79, PO.35).** Nessun mezzo con le chiavi nel quadro; muletti senza chiavi; merce non appoggiata alle ribalte; gabbia giacenze chiusa a chiave; porte e cancello chiusi; **allarme inserito**. Un furto con magazzino aperto o allarme non inserito è **OP27**: **2.500 € + 125 € a spedizione, fino a 12.500 €**. Ogni settimana si compila il **MOD.46** e si tiene per almeno 30 giorni: in una verifica, **un controllo non scritto vale come non fatto**.
+**Il magazzino la sera (ALL.78, ALL.79, PO.35).** Nessun mezzo con le chiavi nel quadro; muletti senza chiavi; **niente merce a meno di 3 metri** da baie, porte e accessi; gabbia giacenze chiusa a chiave; porte e cancello chiusi; **allarme inserito**. Un furto con magazzino aperto o allarme non inserito è **OP27**: **2.500 € + 125 € a spedizione, fino a 12.500 €**. Ogni settimana si compila il **MOD.46** e si tiene per almeno 30 giorni: in una verifica, **un controllo non scritto vale come non fatto**.
 
 **Dopo un furto:** comunicazione immediata, **denuncia entro 24 ore**, foto dello scasso, copia a SIC e alle sedi. I contanti si tengono addosso, mai nel furgone.`,
       esercizi: [
@@ -427,6 +428,8 @@ Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del gior
       testo: `Sciopero, neve, allerta meteo, strada chiusa, linea in ritardo, incidente sul giro: **non sono colpa nostra**, ma GLS li toglie dal calcolo di resa e FIFO **solo se sono segnalati su ServiceNow**.
 
 > PO.00 §7.2, nota: *«Nel calcolo della sanzione (Resa Inbound e FIFO) si tiene conto degli eventi esogeni (scioperi, avverse condizioni meteo, …) nella misura in cui gli stessi hanno impattato la capacità distributiva della sede. Sono considerati solo gli eventi segnalati mediante piattaforma ServiceNow.»*
+
+**La prova del ritardo linea.** L'ora di arrivo la fissa la **lettura del foglio di viaggio e del badge** dell'autista della linea, da fare **appena arriva** (anche se le ribalte sono occupate); se è in ritardo il palmare chiede **causale e firma** dell'autista (PO.06 §5.3). Così il ritardo lo scrive GLS stessa.
 
 **ServiceNow** è la piattaforma di ticket di GLS: ogni segnalazione ha un numero, una data e un'ora. L'accesso ce l'ha il personale GLS di E3: **noi chiediamo, loro aprono** (accordo da fissare per scritto con il referente).
 
