@@ -9,6 +9,7 @@ import { Quota } from "@/components/Quota";
 export type VehicleRow = {
   id: string;
   targa: string;
+  vin?: string | null;
   modello: string;
   allestimento: string | null;
   alimentazioneLabel: string;
@@ -93,7 +94,7 @@ export function VehicleTable({
   const filtered = useMemo(() => {
     const q = query.replace(/\s+/g, "").toUpperCase();
     let rows = vehicles;
-    if (q) rows = rows.filter((v) => v.targa.toUpperCase().includes(q));
+    if (q) rows = rows.filter((v) => v.targa.toUpperCase().includes(q) || (q.length >= 5 && !!v.vin?.includes(q)));
     if (modello) rows = rows.filter((v) => v.modello === modello);
     if (compagnia) rows = rows.filter((v) => (v.leasingCompany ?? "") === compagnia);
 
@@ -120,7 +121,7 @@ export function VehicleTable({
       <div className="card flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex min-w-[240px] flex-[2] flex-col gap-1.5 text-[13px] font-semibold text-ink-muted">
-            Cerca targa
+            Cerca targa o VIN
             <input
               type="search"
               className="input h-12 px-4 font-mono text-[17px] uppercase text-ink placeholder:normal-case"

@@ -39,7 +39,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
     <div>
       <PageHeader
         title={`${vehicle.targa} — ${vehicle.modello}`}
-        subtitle={`${vehicle.station.code} · ${FUEL_LABELS[vehicle.alimentazione]}${vehicle.immatricolazione ? ` · immatricolato ${fmtDate(vehicle.immatricolazione)}` : ""}`}
+        subtitle={`${vehicle.station.code} · ${FUEL_LABELS[vehicle.alimentazione]}${vehicle.immatricolazione ? ` · immatricolato ${fmtDate(vehicle.immatricolazione)}` : ""}${vehicle.vin ? ` · VIN ${vehicle.vin}` : ""}`}
         action={<StatusBadge tone={vehicle.stato === "ATTIVO" ? "ok" : vehicle.stato === "DISMESSO" ? "neutral" : "warn"}>{STATUS_LABELS[vehicle.stato]}</StatusBadge>}
         backHref="/vehicles"
         backLabel="Mezzi"

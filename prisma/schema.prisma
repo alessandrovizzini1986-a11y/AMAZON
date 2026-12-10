@@ -166,6 +166,7 @@ model Vehicle {
   targa               String // unicità parziale su stato != DISMESSO via migrazione SQL
   modello             String
   allestimento        String?
+  vin                 String? // numero di telaio (VIN), dal file "VehiclesData" del portale Amazon
   alimentazione       FuelType
   hvoCompatibile      Boolean       @default(false) // EN 15940
   immatricolazione    DateTime? // data di prima immatricolazione, se nota (distinta dall'inizio contratto)
