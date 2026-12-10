@@ -169,7 +169,7 @@ export const VISTE: Vista[] = [
       return (v?.righe ?? []).filter((r) => r.periodo === f.mese && (!f.station || r.stazione === f.station || r.stazione === "TOTALE")).map((r) => ({
         mese: r.periodo, station: r.stazione === "TOTALE" ? "Totale" : r.stazione, spediti: r.spediti, consegnati: r.consegnati, rotte_fatturate: r.rotte, pacchi_a_rotta: r2(r.pacchiPerRotta),
         costi_eur: r2(r.costo), personale_eur: r2(r.costoPerCategoria.personale ?? 0), mezzi_eur: r2(r.costoPerCategoria.mezzi ?? 0), carburante_eur: r2(r.costoPerCategoria.carburante ?? 0), pedaggi_eur: r2(r.costoPerCategoria.pedaggi ?? 0), parcheggi_eur: r2(r.costoPerCategoria.parcheggi ?? 0), altri_eur: r2(r.costoPerCategoria.altri ?? 0),
-        ricavi_eur: r.ricavoPerPacco == null ? null : r2(r.ricavo), costo_per_pacco: r3(r.cppSpediti), costo_per_consegnato: r3(r.cppConsegnati), ricavo_per_pacco: r3(r.ricavoPerPacco), margine_per_pacco: r3(r.marginePerPacco),
+        ricavi_eur: r.ricavoPerPacco == null ? null : r2(r.ricavo), costo_per_pacco_assegnato: r3(r.cppSpediti), costo_per_pacco_consegnato: r3(r.cppConsegnati), fatturato_per_pacco_spedito: r3(r.ricavoPerPacco), fatturato_per_pacco_consegnato: r.ricavoPerPacco == null || !r.consegnati ? null : r3(r.ricavo / r.consegnati), margine_per_pacco: r3(r.marginePerPacco), margine_pct_fatturato: r.ricavoPerPacco == null || !r.ricavo ? null : Math.round(((r.ricavo - r.costo) / r.ricavo) * 1000) / 10, costi_pct_fatturato: r.ricavoPerPacco == null || !r.ricavo ? null : Math.round((r.costo / r.ricavo) * 1000) / 10,
         stato: !r.completo ? "periodo incompleto" : !r.costiCompleti ? "costi incompleti" : !r.rotteComplete ? "fatture da arrivare" : "completo",
       }));
     },
