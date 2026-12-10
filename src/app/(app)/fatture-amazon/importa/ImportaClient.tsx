@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { daRigaPdf, ordinaRighe, tsv, type RigaFatt } from "@/domain/fatture/rig
 import { espandiFile, pagineDaPdf } from "@/lib/fatture/pdf";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Dropzone } from "@/components/Dropzone";
-import { registraEsportazione, verificaNumeri, type FatturaDaRegistrare } from "./actions";
+import { registraEsportazione, rottePagateMenoIn, verificaNumeri, type FatturaDaRegistrare } from "./actions";
 import { Aiuto } from "@/components/Aiuto";
 
 const eur = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -42,11 +43,12 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
   const [registrato, setRegistrato] = useState(false);
   const [precompila, setPrecompila] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [meno, setMeno] = useState<{ casi: number; euro: number; esempi: string[] } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
   const carica = async (files: File[]) => {
     if (!files.length) return;
-    setLavoro(true); setEsiti([]); setRegistrato(false); setMsg(null); setErrore(null);
+    setLavoro(true); setEsiti([]); setRegistrato(false); setMsg(null); setMeno(null); setErrore(null);
     try {
       setStato("Apertura dei file…");
       const lista = await espandiFile(files);
@@ -109,6 +111,8 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
     }
     setStato("");
     setRegistrato(true);
+    // rotte pagate meno della tariffa nelle fatture appena registrate: vanno contestate subito
+    try { const m = await rottePagateMenoIn(daInviare.map((f) => f.numero)); setMeno(m.casi ? m : null); } catch { /* il controllo resta comunque in Fatture → Da contestare */ }
     setMsg(`${reg} fatture registrate come esportate (${righe.length} righe)${daSostituire.length ? `, di cui ${daSostituire.length} sostituite: in fatt_2026 cancella prima le righe vecchie di ${daSostituire.join(", ")}` : ""}.`);
     router.refresh();
   };
@@ -181,6 +185,13 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
             </div>
             {daSostituire.length > 0 && <p role="alert" className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn"><b>{daSostituire.length} fatture rivista da Amazon</b> ({daSostituire.join(", ")}): con Scarica o Copia il sito sostituisce righe e importi vecchi con quelli nuovi. In fatt_2026 cancella le righe vecchie di questi numeri prima di incollare le nuove, poi fai Allinea.</p>}
             {msg && <p className="mb-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{msg}</p>}
+            {meno && (
+              <div className="mb-3 rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+                <p className="font-semibold">Da contestare: {meno.casi} {meno.casi === 1 ? "gruppo di rotte pagate" : "gruppi di rotte pagate"} meno della tariffa, {meno.euro.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € in meno.</p>
+                <ul className="mt-1 list-disc pl-5">{meno.esempi.map((e) => <li key={e}>{e}</li>)}</ul>
+                <Link href="/fatture-amazon/contestare" className="mt-1 inline-block font-semibold underline">Apri l&apos;elenco con fatture, giorni e importi</Link>
+              </div>
+            )}
             {nonMappate.length > 0 && <p className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">{nonMappate.length} descrizioni senza MICRO/MACROAREA nel mapping: restano vuote ({nonMappate.slice(0, 5).join("; ")}{nonMappate.length > 5 ? "…" : ""}).</p>}
             <div className="overflow-x-auto">
               <table className="table-base text-sm">

@@ -16,6 +16,8 @@ import { incrociOrganico } from "@/lib/personale/organico";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { inScadenzaNelMese } from "@/domain/personale/std";
 import { copertura, driverDnrInSalita, ultimoImport } from "@/lib/costoPacco/dati";
+import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
+import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
 
 const ARCHIVIO = "l'Archivio buste: i cedolini letti dai PDF dei LUL";
 const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
@@ -29,7 +31,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -41,7 +43,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     nonAnno(() => rolExfInScadenza()),
     // gli stessi incroci dell'organico e lo stesso file STD degli avvisi di Da fare (home): una funzione sola per i due posti
     nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()), nonAnno(() => scadenzeMezzi()),
-    nonAnno(async () => ({ cop: await copertura(), ultimo: await ultimoImport() })), nonAnno(() => driverDnrInSalita()),
+    nonAnno(async () => ({ cop: await copertura(), ultimo: await ultimoImport() })), nonAnno(() => driverDnrInSalita()), nonAnno(() => rottePagateMenoCaricate()),
   ]);
   // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
   const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
@@ -119,6 +121,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "dnr", gruppo: "Amazon", titolo: "Driver con DNR in salita", casi: dnrA ? dnrA.length : null,
     dettaglio: dnrA?.length ? dnrA.slice(0, 3).map((d) => `${d.nome} (${d.stazione}) ${d.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ‰`).join(" · ") + gestiti(dnrT!.length, dnrA.length) : `nessun driver${gestiti(dnrT?.length ?? 0, 0)}`, href: "/costo-pacco/driver",
     guida: { cosa: "Driver con i pacchi «consegnati ma non ricevuti» in aumento.", da: "il portale Amazon, pacchi per driver e giorno", come: "Ultime 4 settimane assestate: almeno 3 DNR e 500 consegnati, DNR ogni mille almeno doppio della media della DS e più alto delle 8 settimane prima.", perche: "I DNR costano e possono nascondere consegne fatte male: meglio parlarne subito con il driver." } });
+  const tarT = tariffe?.filter((x) => x.daRecuperare > 0) ?? null, tarA = tarT?.filter((x) => aperto("TARIFFE")(chiaveTariffa(x))) ?? null;
+  metti({ id: "tariffe", gruppo: "Amazon", titolo: "Rotte pagate meno della tariffa", casi: tarA ? tarA.length : null, grave: true,
+    dettaglio: tarA?.length ? `${euro(tarA.reduce((a, x) => a + x.daRecuperare, 0))} da contestare · ` + tarA.slice(0, 2).map((x) => `${x.ds} ${x.numero}`).join(" · ") + gestiti(tarT!.length, tarA.length) : `nessuna${gestiti(tarT?.length ?? 0, 0)}`, href: "/fatture-amazon/contestare",
+    guida: { cosa: "Righe delle fatture Amazon in cui una rotta è pagata meno di quanto la stessa rotta è pagata alle altre station negli stessi giorni.", da: "le fatture Amazon caricate (Importa PDF e storico)", come: "Prezzo della riga = imponibile ÷ rotte; prezzo giusto = il prezzo più pagato per la stessa voce nelle altre station entro 3 giorni (se manca, 15 o 45). Da contestare se è più basso di oltre l'1%. Le correzioni già arrivate («Modifiche») si tolgono.", perche: "È un errore di Amazon che costa soldi: va contestato con il numero della fattura, i giorni e la differenza." } });
   return ordinaSemafori(s);
 }
 
