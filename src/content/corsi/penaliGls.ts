@@ -10,7 +10,7 @@ const scelta = (domanda: string, opzioni: string[], giusta: number, perche: stri
 const numeri = (domanda: string, campi: [string, number][], perche: string): Esercizio => ({ tipo: "numeri", domanda, campi: campi.map(([nome, valore]) => ({ nome, valore })), perche });
 const g = (id: string, ...alternative: Esercizio[]): Gruppo => ({ id, alternative });
 const VADEMECUM = { href: "/vademecum/21-penali-gls", label: "Vademecum: tutte le penali GLS" };
-const GLOSSARIO = { href: "/vademecum/21-penali-gls#parole", label: "Le parole di GLS" };
+const GLOSSARIO = { href: "/vademecum/21-penali-gls#le-parole-di-gls", label: "Le parole di GLS" };
 
 /** € con la virgola, per i testi delle soluzioni */
 const eur = (n: number) => n.toLocaleString("it-IT", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -33,7 +33,7 @@ export const CORSO_PENALI_GLS: Corso = {
       obiettivo: "Sapere che ogni sanzione GLS la paghiamo noi, e quali voci pesano di più.",
       testo: `**La regola che sta sopra tutte.** L'Allegato A del contratto dice: *«qualsiasi sanzione emessa da tutte le Divisioni GLS/GESC e/o altre Sedi sarà riaddebitata all'Appaltatore del Servizio (pari importo)»*. Tradotto: **se GLS sanziona la sede di Castel Maggiore (E3) per il nostro lavoro, quella sanzione arriva a noi, uguale.**
 
-**Ma solo se la colpa è nostra.** Il contratto (art. 9) precisa che rimborsiamo le sanzioni *«esclusivamente nelle ipotesi in cui le violazioni siano comminate a causa del fatto direttamente imputabili all'Appaltatore»*. È l'argomento da usare quando si contesta un addebito (lezione 14).
+**Ma solo se la colpa è nostra.** Il contratto (art. 9) precisa che rimborsiamo le sanzioni *«esclusivamente nelle ipotesi in cui le violazioni siano comminate a causa del fatto direttamente imputabili all'Appaltatore»*. È l'argomento da usare quando si contesta un addebito (lezione 13).
 
 In più l'Allegato A ha alcune penali sue:
 
@@ -55,7 +55,7 @@ In più l'Allegato A ha alcune penali sue:
 
 Due voci fanno l'89%. Tutte e due dipendono da **quante spedizioni consegniamo in tempo** e da **come registriamo quelle che restano a terra**. Per questo le prime lezioni del corso parlano di questo.
 
-**Il rischio più grande non è ancora arrivato.** Dal 1° ottobre 2026 il contratto ha un **malus**: se la *Delivery Performance* scende sotto il 92%, si toglie una parte del fatturato del mese (lezione 13). Con le performance di ottobre e novembre (circa 85%) vale molte volte la resa mancata.
+**Il rischio più grande non è ancora arrivato.** Dal 1° ottobre 2026 il contratto ha un **malus**: se la *Delivery Performance* scende sotto il 92%, si toglie una parte del fatturato del mese (lezione 12). Con le performance di ottobre e novembre (circa 85%) vale molte volte la resa mancata.
 
 **La frase da ricordare** (dalla procedura di sede): *una sanzione si evita in due modi: consegnare in tempo e registrare il giorno stesso ogni causa che non dipende da noi. Quello che non è registrato nel sistema GLS, per GLS non è successo.*`,
       esercizi: [
@@ -88,6 +88,8 @@ Due voci fanno l'89%. Tutte e due dipendono da **quante spedizioni consegniamo i
 | **9002** | Non in consegna | Mancano autisti, furgoni, spazio: **colpa nostra** | Conta per resa, FIFO e backlog |
 | **0** | Non esiste | Mai | GLS lo tratta come arretrato nostro |
 
+**Attenzione al Punto A (E301).** Nei report di E3 la maggior parte delle spedizioni è intestata a **E301**, che per GLS è un *Punto* della sede e ha i suoi codici, con la stessa regola: **9110** ritardo linea, **9167** chiusura, **9109** concordata, **9101** fermo deposito, **9102** non in consegna (ALL.12). Nel Report FIFO del 17/03 le spedizioni ferme erano su 9102.
+
 **Le PDX più usate**
 
 | PDX | Vuol dire | Pesa su di noi? |
@@ -112,6 +114,7 @@ Due voci fanno l'89%. Tutte e due dipendono da **quante spedizioni consegniamo i
           scelta("Un furgone è in officina e 90 spedizioni restano in sede. Che codice?", ["9002 con PDX 28", "9010 con PDX 17", "9001"], 0, "Manca un furgone: causa nostra, 9002 con PDX 28.")),
         g("c", scelta("È il ponte del 2 giugno e la sede lavora a orario ridotto. Le spedizioni non in consegna vanno su…", ["9002", "9067 con PDX 67", "0"], 1, "Chiusura esercizio: 9067 con PDX 67. Non conta come ritardo nostro.")),
         g("d", scelta("Un autista chiude una spedizione con PDX 77 senza dire perché. Come la legge GLS?", ["Come colpa del destinatario", "Come colpa nostra", "Non la conta"], 1, "77 senza un motivo vale come colpa nostra: ogni 77 si chiede all'autista la sera.")),
+        g("f", scelta("Una linea arriva in ritardo e la merce del Punto A (E301) non esce. Su quale codice va?", ["9110, il ritardo linea del Punto A", "9102", "9010 per forza"], 0, "ALL.12: il Punto A ha i suoi codici; 9110 è il ritardo linea, come 9010 per la sede.")),
         g("e", scelta("Perché il codice 0 non va mai usato?", ["Perché costa 25 €", "Perché non esiste nell'ALL.12 e GLS lo tratta come arretrato nostro", "Perché blocca il palmare"], 1, "Il codice autista 0 non è tra i codici GLS: la merce risulta arretrato nostro senza nessuna giustificazione.")),
       ],
       approfondisci: [VADEMECUM, GLOSSARIO],
@@ -305,15 +308,86 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
 - La sera si controllano le firme e le PDC pubblicate (punto di blocco delle 20:00).
 - Una richiesta di PDC da un'altra sede si evade **entro 24 ore**.`,
       esercizi: [
-        g("a", numeri("Consegna senza PDC di un pacco che vale 90 €. Quanto rischiamo con OP04 (100 € + valore della merce)?", [["Euro", 190]], "100 € + 90 € = 190 €."),
-          numeri("Consegna a un vicino non autorizzato di un pacco da 240 €, che il cliente non riceve. Quanto rischiamo con OP16 (100 € + valore)?", [["Euro", 340]], "100 € + 240 € = 340 €.")),
-        g("b", scelta("Un cliente disconosce la firma. Il palmare ha esitato la consegna a 350 metri dall'indirizzo. Cosa succede?", ["Niente, conta la firma", "GLS applica OP16 (100 € + valore): oltre 100 metri è consegna in un luogo diverso", "Si chiude con un'avvertenza"], 1, "PS.08 §5.3.9: con le coordinate oltre 100 m dall'indirizzo, OPS applica OP16.")),
+        g("a", numeri("Consegna senza PDC di un pacco che vale 90 €. Quanto rischiamo con OP04 (100 € più quanto vale la merce)?", [["Euro", 190]], "100 € + 90 € = 190 €."),
+          numeri("Consegna a un vicino non autorizzato di un pacco da 240 €, che il cliente non riceve. Quanto rischiamo con OP16 (100 € più quanto vale la merce)?", [["Euro", 340]], "100 € + 240 € = 340 €.")),
+        g("b", scelta("Un cliente disconosce la firma. Il palmare ha esitato la consegna a 350 metri dall'indirizzo. Cosa succede?", ["Niente, conta la firma", "GLS applica OP16 (100 € più la merce): oltre 100 metri è consegna in un luogo diverso", "Si chiude con un'avvertenza"], 1, "PS.08 §5.3.9: con le coordinate oltre 100 m dall'indirizzo, OPS applica OP16.")),
         g("c", scelta("Un cliente dice che la firma non è sua. Quanto tempo abbiamo per portare la prova?", ["24 ore", "5 giorni dall'apertura del reclamo", "30 giorni"], 1, "PS.08 §5.3.4: 5 giorni per una nuova PDC firmata o una dichiarazione del destinatario.")),
         g("d", scelta("Quanto costa l'intervento di GLS su un disconoscimento di firma (OP32)?", ["25 €", "150 €", "500 €"], 1, "OP32 – Intervento OPS/RAE su disconoscimenti firma: 150 €.")),
       ],
       approfondisci: [VADEMECUM],
     },
-    /*SERVIZI*/
+    {
+      slug: "servizi-ritiri", titolo: "Servizi a tempo e ritiri: si vedono prima di partire", minuti: 10,
+      obiettivo: "Riconoscere i servizi aggiuntivi e i ritiri che costano se saltano, e controllarli durante il giro.",
+      testo: `Alcune spedizioni hanno un **servizio aggiuntivo** pagato dal cliente (procedura IO.42). Se il servizio salta, il cliente non lo paga e la sede prende la sanzione.
+
+| Servizio | Cosa fa l'autista | Errore tipico | Costo |
+|---|---|---|---|
+| **Express 12** | Consegna **entro le 12:00** | Consegna alle 12:40 | **SA13**: entro 5 minuti niente, 6–30 min **15 €**, oltre o non fatto **30 €** |
+| **Document Return / E-ROD** | Fa firmare (e timbrare) il documento e lo riporta | Busta vuota, documento senza firma | SA13 15 €; **OP26 250 €** se non sistemato in 2 giorni |
+| **Exchange** | Consegna **solo se** la merce da ritirare è pronta, e la ritira subito | Consegna e "il reso lo passo a prendere domani" | **OS07 100 €** |
+| **Timbro** | Firma **e** timbro; senza timbro non consegna | Consegna con la sola firma | OP24 15 €, poi OP04 100 € |
+| **Preavviso telefonico** | Telefona prima e tenta comunque | Non telefona, o non ci va perché "non risponde" | OP23 5 € |
+| **Ident PIN** | Fa digitare il PIN; senza PIN non consegna | Consegna "sulla fiducia" | Responsabilità sulla merce |
+| **Flex Delivery** | Rispetta la scelta del cliente (data, punto di ritiro, vicino) | Lascia al vicino senza che sia scelto | OP16 100 € + valore |
+
+Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del giorno prima: non farlo e non dirlo è **OP18 (250 €)**, dirlo in tempo è comunque **OP19 (125 €)** più i costi.
+
+**I ritiri.** Un ritiro dimenticato è **OS07, 100 €** (più **25,82 €** di penale del contratto se non è motivato). Altre sanzioni sui ritiri: esito con il codice sbagliato **15 €**, avviso di passaggio del ritiro (**NAP**) incompleto o senza firma leggibile **25 €**.
+
+**Esempio vero: ottobre 2026.** 4 ritiri non fatti, 5 Express 12 e 8 ROD/E-ROD sono costati **670 €**.
+
+**Come si evita (punti di blocco G3 e G5)**
+- **Prima di partire**: elenco dei servizi del giorno, servizi a tempo **sul primo giro**, documenti in mano a ogni autista.
+- **Express 12**: controllo con gli autisti alle **10:30** e alle **11:30**.
+- **Ritiri**: assegnati **entro le 13:00**, ricontrollati alle **15:00** e alle **17:00**; quelli aperti si riassegnano.
+- **Exchange**: merce da ritirare non pronta → niente consegna, **PDX 72**.
+
+**Attenzione ai codici 34 e 35.** Come PDX vogliono dire *consegna differita* e *affidata a corrispondente* e valgono solo per le località autorizzate: **E3 non è negli elenchi**. Non usarle.`,
+      esercizi: [
+        g("a", numeri("Tre Express 12 consegnati alle 12:20, alle 12:45 e alle 12:04. Quanto vale la SA13 in totale?", [["Euro", 45]], "12:04 = entro 5 minuti, niente; 12:20 = 15 €; 12:45 = oltre 30 minuti, 30 €. Totale 45 €."),
+          numeri("Tre Express 12 consegnati alle 12:10, alle 12:31 e alle 13:05. Quanto vale la SA13 in totale?", [["Euro", 75]], "12:10 = 15 €; 12:31 = oltre 30 minuti, 30 €; 13:05 = 30 €. Totale 75 €.")),
+        g("b", scelta("Exchange: il cliente apre la porta ma il pacco da rendere non è pronto. Cosa fa l'autista?", ["Consegna e torna domani per il reso", "Non consegna e chiude con PDX 72", "Consegna e chiude con PDX 77"], 1, "IO.42: se la merce di scambio non è pronta niente consegna, PDX 72. Consegnare senza ritirare è OS07, 100 €.")),
+        g("c", scelta("Servizio Timbro: il destinatario firma ma non ha il timbro. Cosa fa l'autista?", ["Consegna con la sola firma", "Non consegna: senza timbro la consegna non si fa", "Consegna e mette una sigla"], 1, "IO.42: senza timbro non si consegna. Altrimenti OP24 15 € e, se il timbro non si recupera in 5 giorni, OP04 100 €.")),
+        g("d", scelta("A che ora i ritiri del giorno devono essere già assegnati agli autisti?", ["Entro le 13:00", "Entro le 17:00", "Entro le 20:00"], 0, "Punto di blocco G5: ritiri assegnati entro le 13:00, poi controllo alle 15:00 e alle 17:00.")),
+      ],
+      approfondisci: [VADEMECUM],
+    },
+    {
+      slug: "giacenze-incassi", titolo: "Giacenze e contrassegni", minuti: 9,
+      obiettivo: "Gestire giacenze e incassi nei tempi, senza sanzioni e senza perdere soldi.",
+      testo: `**La giacenza** è una spedizione che non si può consegnare (assente al 2° passaggio, rifiutata, indirizzo errato, chiuso per ferie…) e resta in sede in attesa delle istruzioni del mittente (procedura PO.11).
+
+| Regola | Se non la rispetti |
+|---|---|
+| La giacenza si **apre la sera stessa** sui codici che la prevedono, con la **motivazione giusta** (es. "civico errato", non solo "sconosciuto") | **OS01 25 €**; motivazione mancante SA09 25 € |
+| Massimo **2 giacenze** per spedizione, **1** se c'è il contrassegno | Reso al mittente |
+| Gli **svincoli** arrivati **entro le 18:00** si lavorano **in giornata** (resi e inoltri compresi) | **SA03**: 5 € la prima volta, poi 2,50 € (oltre lo 0,5% degli arrivi del mese, l'1,5% a dicembre) |
+| La giacenza svincolata si rimette in consegna **il giorno dopo** | FIFO giacenza 2,50 € |
+| "Chiuso per ferie": si riconsegna **alla riapertura**, senza aspettare lo svincolo | SA03 |
+| Custodia: **10 giorni lavorativi**, poi reso "scaduti termini" | SA03, FIFO giacenza scaduta |
+
+**I contrassegni (C/A).** Il destinatario paga alla consegna (procedura PO.10).
+- Si incassa **prima** di consegnare, nel modo scritto sulla spedizione. Contanti: niente per importi da **5.000 €** in su.
+- L'**assegno** si accetta solo se: intestato al mittente, **non trasferibile**, non post-datato, firmato, senza correzioni, con l'importo giusto in cifre e lettere.
+- Assegno diverso da quello richiesto o non conforme: se il mittente lo rifiuta paghiamo **l'intero contrassegno**, più **OP09 250 €**.
+- Contrassegno non incassato ("pago domani"): **OP06, il 10% del contrassegno, minimo 50 €**.
+- I contanti si tengono **addosso**, mai nel furgone: se li rubano dal furgone la responsabilità è piena e l'assicurazione non rimborsa.
+- Furto o rapina di contanti: **denuncia entro 24 ore**, copia entro 2 giorni.
+- Per il contratto (art. 14), contrassegni **non consegnati entro la fine del servizio del giorno** sono un motivo di **risoluzione**; gli incassi errati o mancanti si pagano **pari importo** (Allegato A).
+
+**Esempio.** Un autista accetta un assegno post-datato per un contrassegno di 850 €. Il mittente lo rifiuta: paghiamo **850 €** al mittente, più **250 €** di OP09.
+
+**Come si evita (punto di blocco G6, ore 20:00):** incassi quadrati per autista; non incassate stampate e controfirmate dall'autista; giacenze aperte; svincoli lavorati.`,
+      esercizi: [
+        g("a", scelta("Uno svincolo di reso arriva alle 17:10 e dice di rendere domani. Quando si lavora?", ["Oggi: gli svincoli arrivati entro le 18:00 si lavorano in giornata", "Domani, come dice lo svincolo", "Entro la settimana"], 0, "PO.11 §5.1.9: resi e inoltri arrivati entro le 18:00 si fanno in giornata, anche se lo svincolo indica il giorno dopo.")),
+        g("b", numeri("Un contrassegno di 300 € non viene incassato. Quanto vale la OP06 (10% del contrassegno, minimo 50 €)?", [["Euro", 50]], "10% di 300 € = 30 €, ma il minimo è 50 €."),
+          numeri("Un contrassegno di 1.200 € non viene incassato. Quanto vale la OP06 (10% del contrassegno, minimo 50 €)?", [["Euro", 120]], "10% di 1.200 € = 120 €, sopra il minimo di 50 €.")),
+        g("c", scelta("Quale di questi assegni l'autista NON deve accettare?", ["Intestato al mittente e non trasferibile", "Post-datato", "Con l'importo uguale in cifre e lettere"], 1, "PO.10 §5.1.9: è vietato accettare assegni post-datati.")),
+        g("d", scelta("Un negozio era «chiuso per ferie» e riapre lunedì. Cosa si fa con la spedizione?", ["Si aspetta lo svincolo del mittente", "Si rimette in consegna alla riapertura, senza aspettare lo svincolo", "Si rende al mittente"], 1, "PO.11 §5.1.5: le giacenze per chiuso per ferie (senza contrassegno) tornano in consegna alla riapertura, senza svincolo.")),
+      ],
+      approfondisci: [VADEMECUM],
+    },
     {
       slug: "sicurezza", titolo: "Furgoni, chiavi e magazzino: le sanzioni più alte", minuti: 10,
       obiettivo: "Sapere cosa controllare ogni giorno sul furgone e alla chiusura, e cosa fare dopo un furto.",
@@ -342,7 +416,7 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
           numeri("In una verifica 5 furgoni non hanno il lucchetto conforme. Quanto vale la VI14 (250 € + 250 € a furgone)?", [["Euro", 1500]], "250 + 5 × 250 = 1.500 €.")),
         g("b", numeri("Furgone rubato con le chiavi nel quadro e 24 colli normali a bordo. Quanto vale la OP28 (125 € a spedizione, massimo 5.000 €), senza contare la merce?", [["Euro", 3000]], "24 × 125 € = 3.000 €, sotto il massimo di 5.000 €. Poi si aggiunge il valore della merce."),
           numeri("Furgone rubato con le chiavi nel quadro e 50 colli normali a bordo. Quanto vale la OP28 (125 € a spedizione, massimo 5.000 €), senza contare la merce?", [["Euro", 5000]], "50 × 125 € = 6.250 €, ma il massimo è 5.000 €. Poi si aggiunge il valore della merce.")),
-        g("c", scelta("Un furgone viene scassinato venerdì sera. La denuncia arriva lunedì mattina. Cosa rischiamo?", ["Niente", "OP11: denuncia oltre 48 ore, 200 € (oltre 400 €)", "Solo il valore della merce"], 1, "OP11: oltre 24 h 100 €, oltre 48 h 200 €, oltre ancora 400 €. La denuncia va fatta entro 24 ore.")),
+        g("c", scelta("Un furgone viene scassinato venerdì sera. La denuncia arriva lunedì mattina. Cosa rischiamo?", ["Niente", "OP11: denuncia oltre 48 ore, 200 € (oltre 400 €)", "Solo quanto vale la merce"], 1, "OP11: oltre 24 h 100 €, oltre 48 h 200 €, oltre ancora 400 €. La denuncia va fatta entro 24 ore.")),
         g("d", scelta("In una verifica GLS chiede i MOD.46 delle ultime settimane, ma non sono stati compilati anche se i controlli si facevano. Come la considera GLS?", ["Basta la parola: i controlli si facevano", "Come se i controlli non fossero stati fatti", "Una semplice raccomandazione"], 1, "PO.35 §5.11: la sede che non può dare evidenze è uguale alla sede che non ha fatto i controlli.")),
       ],
       approfondisci: [VADEMECUM],
@@ -418,8 +492,8 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
         g("b", scelta("Quale di questi casi permette a GLS di chiudere subito il contratto?", ["Una consegna in ritardo", "Delivery Performance sotto il 95% di media su 12 mesi", "Un reclamo di un cliente"], 1, "Art. 14 viii: risoluzione se la Delivery Performance media di 12 mesi è sotto il 95%."),
           scelta("Quale di questi casi permette a GLS di chiudere subito il contratto?", ["Contrassegni non consegnati entro la fine del servizio del giorno", "Un furgone in officina per due giorni", "Un'etichetta illeggibile"], 0, "Art. 14 i: contrassegni non consegnati entro la fine del servizio giornaliero.")),
         g("c", scelta("Un furgone subisce il terzo furto in 5 mesi. Perché è un rischio per il contratto?", ["Non lo è: i furti non sono colpa nostra", "Oltre 3 perdite per lo stesso furgone in 6 mesi, anche per furti, permettono la risoluzione", "Solo per l'assicurazione"], 1, "Art. 14 v: perdite o avarie a qualsiasi causa dovute (incidenti, furti, rapine) più di 3 volte per furgone in 6 mesi.")),
-        g("d", numeri("Viene rubata merce per 400 € e il furto è a nostro carico. Quanto vale la penale dell'Allegato A (1,5 volte il valore)?", [["Euro", 600]], "1,5 × 400 € = 600 €."),
-          numeri("Viene sottratta merce per 260 € e il furto è a nostro carico. Quanto vale la penale dell'Allegato A (1,5 volte il valore)?", [["Euro", 390]], "1,5 × 260 € = 390 €.")),
+        g("d", numeri("Viene rubata merce per 400 € e il furto è a nostro carico. Quanto vale la penale dell'Allegato A (1,5 volte quanto vale la merce)?", [["Euro", 600]], "1,5 × 400 € = 600 €."),
+          numeri("Viene sottratta merce per 260 € e il furto è a nostro carico. Quanto vale la penale dell'Allegato A (1,5 volte quanto vale la merce)?", [["Euro", 390]], "1,5 × 260 € = 390 €.")),
       ],
       approfondisci: [VADEMECUM],
     },
