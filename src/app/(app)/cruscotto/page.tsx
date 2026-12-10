@@ -1,6 +1,7 @@
 import { etichettaMese } from "@/lib/mesi";
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
+import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
@@ -33,6 +34,9 @@ function Scarto({ v, invertito = false }: { v: number | null; invertito?: boolea
 }
 
 /** Numero di una cella che porta al suo dettaglio (regola «ogni numero si apre», docs/ux-guida/PROMPT_dettaglio_numeri.md). */
+/** stessa pagina, filtrata sulla DS della riga (le righe Totale e le DS fuori elenco restano senza filtro) */
+const conDs = (base: string, ds: string) => (DS_FATTURATO.includes(ds) ? `${base}${base.includes("?") ? "&" : "?"}ds=${ds}` : base);
+
 function Apri({ href, children, titolo }: { href: string; children: React.ReactNode; titolo?: string }) {
   return <Link href={href} title={titolo} className="hover:text-brand hover:underline">{children}</Link>;
 }
@@ -156,7 +160,7 @@ export default async function CruscottoPage() {
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
                   <td>{r.ds}</td><td className="text-right font-mono"><Apri href={hrefFlotta(r.ds)} titolo="Apri l'elenco dei furgoni">{num(disponibili(r))}</Apri></td>
                   {c.rotteMax.map((w) => { const v = r.ds === "Totale" ? { valore: w.totale, parziale: w.parziale } : w.perDs[r.ds]; return (
-                    <td key={w.settimana} className={`text-right font-mono ${v && v.valore > disponibili(r) ? "font-semibold text-danger" : ""}`}>{v ? <Apri href="/fatture-amazon/forecast" titolo="Apri il forecast">{num(v.valore)}</Apri> : "—"}{v && "dettaglio" in v && v.dettaglio ? <Suggerimento><RigheSuggerimento righe={[["Giorno più carico", new Date(`${v.dettaglio.data}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })], ["Next con furgone", num(v.dettaglio.next)], ["Same day (giro più grande)", num(v.dettaglio.same)], ["Rotta massima", num(v.dettaglio.next + v.dettaglio.same)], ["Cargo bike (senza furgone, non contano)", num(v.dettaglio.cargo)], ["Rotte del forecast, cargo bike comprese", num(v.dettaglio.next + v.dettaglio.cargo)]]} nota="Il forecast conta anche le cargo bike; qui contano solo i mezzi a quattro ruote. Same day: si aggiunge il giro più grande tra A, B e C, che esce nello stesso giorno del next." /></Suggerimento> : null}{v?.parziale ? <span className="ml-1 text-xs font-normal text-ink-muted">parziale</span> : null}</td>
+                    <td key={w.settimana} className={`text-right font-mono ${v && v.valore > disponibili(r) ? "font-semibold text-danger" : ""}`}>{v ? <Apri href={conDs("/fatture-amazon/forecast", r.ds)} titolo="Apri il forecast">{num(v.valore)}</Apri> : "—"}{v && "dettaglio" in v && v.dettaglio ? <Suggerimento><RigheSuggerimento righe={[["Giorno più carico", new Date(`${v.dettaglio.data}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })], ["Next con furgone", num(v.dettaglio.next)], ["Same day (giro più grande)", num(v.dettaglio.same)], ["Rotta massima", num(v.dettaglio.next + v.dettaglio.same)], ["Cargo bike (senza furgone, non contano)", num(v.dettaglio.cargo)], ["Rotte del forecast, cargo bike comprese", num(v.dettaglio.next + v.dettaglio.cargo)]]} nota="Il forecast conta anche le cargo bike; qui contano solo i mezzi a quattro ruote. Same day: si aggiunge il giro più grande tra A, B e C, che esce nello stesso giorno del next." /></Suggerimento> : null}{v?.parziale ? <span className="ml-1 text-xs font-normal text-ink-muted">parziale</span> : null}</td>
                   ); })}
                 </tr>
               ))}
@@ -226,16 +230,16 @@ export default async function CruscottoPage() {
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
                   <td>{r.ds}</td>
                   <td className="whitespace-nowrap text-right font-mono"><Apri href={hrefFlotta(r.ds)} titolo="Apri l'elenco dei furgoni">{num(r.flotta.totale)}</Apri><Suggerimento><RigheSuggerimento righe={righeFlotta(r)} /></Suggerimento></td>
-                  <td className="text-right font-mono"><Apri href="/fatture-amazon/forecast" titolo={r.rottaMax ? `settimana ${r.rottaMax.week}: apri il forecast` : "Apri il forecast"}>{r.rottaMax ? num(r.rottaMax.valore) : "—"}</Apri></td>
+                  <td className="text-right font-mono"><Apri href={conDs("/fatture-amazon/forecast", r.ds)} titolo={r.rottaMax ? `settimana ${r.rottaMax.week}: apri il forecast` : "Apri il forecast"}>{r.rottaMax ? num(r.rottaMax.valore) : "—"}</Apri></td>
                   <td className={`text-right font-mono ${r.furgoniLiberi !== null && r.furgoniLiberi < 0 ? "font-semibold text-danger" : ""}`}>{r.furgoniLiberi === null ? "—" : <Apri href="#rm" titolo="Furgoni e rotta massima settimana per settimana">{segno(r.furgoniLiberi, 0)}</Apri>}</td>
-                  <td className="text-right font-mono"><Apri href={tot(r.ds) ? "/personale-buste/anagrafica" : `/personale-buste/anagrafica?station=${r.ds}`} titolo="Apri l'anagrafica HR della station">{num(r.sic)}</Apri></td><td className="text-right font-mono"><Apri href="/personale-buste?scheda=organico#std" titolo="Apri l'elenco dei somministrati">{num(r.std)}</Apri></td>
+                  <td className="text-right font-mono"><Apri href={tot(r.ds) ? "/personale-buste/anagrafica" : `/personale-buste/anagrafica?station=${r.ds}`} titolo="Apri l'anagrafica HR della station">{num(r.sic)}</Apri></td><td className="text-right font-mono"><Apri href={tot(r.ds) ? "/personale-buste?scheda=organico#std" : `/personale-buste?scheda=organico&ds=${r.ds}#std`} titolo="Apri l'elenco dei somministrati">{num(r.std)}</Apri></td>
                   <td className="text-right font-mono"><Apri href={hrefFattDs(c.mesePrec, r.ds)} titolo="Apri le righe di fattura">{num(c.mesePrec ? r.fattPrec : null)}</Apri></td><td className="text-right font-mono"><Apri href={hrefFattDs(c.meseCorr, r.ds)} titolo="Apri le righe di fattura">{num(r.fattCorr)}</Apri></td><td className="text-right font-mono"><Scarto v={pct(r.fattCorr, r.fattPrecStessiGiorni)} /></td>
-                  <td className="text-right font-mono"><Apri href={`/fatture-amazon/fatturato?anno=${c.anno}&vista=indicatori`} titolo="Apri Rotte e € per rotta">{num(r.rotteYtd)}</Apri></td><td className="text-right font-mono"><Apri href={hrefFatt(c.meseCorr)} titolo="Apri Rotte e € per rotta del mese">{num(r.rotteCorr)}</Apri></td><td className="text-right font-mono"><Apri href="/fatture-amazon/forecast" titolo="Apri il forecast">{num(r.rotteForecast)}</Apri></td><td className="text-right font-mono"><Scarto v={pct(r.rotteCorr, r.rotteForecast)} /></td>
-                  <td className="whitespace-nowrap text-right font-mono"><Apri href={hrefMezzi}>{num(r.mezziRotta, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righeMezzi(r)} /></Suggerimento></td>
-                  <td className="whitespace-nowrap text-right font-mono"><Apri href="/fatture-amazon/carburante">{num(r.carbLordo, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righeLordo(r)} /></Suggerimento></td>
-                  <td className={`whitespace-nowrap text-right font-mono ${r.carbNetto !== null && r.carbNetto > 0 ? "font-semibold text-danger" : ""}`}><Apri href="/fatture-amazon/carburante">{num(r.carbNetto, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righeNetto(r)} /></Suggerimento></td>
-                  <td className="text-right font-mono"><Apri href={hrefPers}>{num(r.persSicRotta, 2)}</Apri></td><td className="text-right font-mono"><Apri href={hrefPers}>{num(r.persStdRotta, 2)}</Apri></td>
-                  <td className="whitespace-nowrap text-right font-mono"><Apri href={hrefPers}>{num(r.persTotRotta, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righePers(r)} /></Suggerimento></td>
+                  <td className="text-right font-mono"><Apri href={`/fatture-amazon/fatturato?anno=${c.anno}&vista=indicatori`} titolo="Apri Rotte e € per rotta">{num(r.rotteYtd)}</Apri></td><td className="text-right font-mono"><Apri href={hrefFatt(c.meseCorr)} titolo="Apri Rotte e € per rotta del mese">{num(r.rotteCorr)}</Apri></td><td className="text-right font-mono"><Apri href={conDs("/fatture-amazon/forecast", r.ds)} titolo="Apri il forecast">{num(r.rotteForecast)}</Apri></td><td className="text-right font-mono"><Scarto v={pct(r.rotteCorr, r.rotteForecast)} /></td>
+                  <td className="whitespace-nowrap text-right font-mono"><Apri href={tot(r.ds) ? hrefMezzi : `/conto-economico?ds=${r.ds}#per-ds`}>{num(r.mezziRotta, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righeMezzi(r)} /></Suggerimento></td>
+                  <td className="whitespace-nowrap text-right font-mono"><Apri href={conDs("/fatture-amazon/carburante", r.ds)}>{num(r.carbLordo, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righeLordo(r)} /></Suggerimento></td>
+                  <td className={`whitespace-nowrap text-right font-mono ${r.carbNetto !== null && r.carbNetto > 0 ? "font-semibold text-danger" : ""}`}><Apri href={conDs("/fatture-amazon/carburante", r.ds)}>{num(r.carbNetto, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righeNetto(r)} /></Suggerimento></td>
+                  <td className="text-right font-mono"><Apri href={tot(r.ds) ? hrefPers : `/conto-economico?ds=${r.ds}#per-ds`}>{num(r.persSicRotta, 2)}</Apri></td><td className="text-right font-mono"><Apri href={tot(r.ds) ? hrefPers : `/conto-economico?ds=${r.ds}#per-ds`}>{num(r.persStdRotta, 2)}</Apri></td>
+                  <td className="whitespace-nowrap text-right font-mono"><Apri href={tot(r.ds) ? hrefPers : `/conto-economico?ds=${r.ds}#per-ds`}>{num(r.persTotRotta, 2)}</Apri><Suggerimento><RigheSuggerimento righe={righePers(r)} /></Suggerimento></td>
                 </tr>
               ))}
             </tbody>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FiltroDs, dsScelta } from "@/components/FiltroDs";
 import { Guida } from "@/components/Guida";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
@@ -30,7 +31,7 @@ const SCHEDE = [
 /** Righe mostrate subito nelle tabelle lunghe: il resto con "Mostra tutte". */
 const SETTIMANE_SUBITO = 4, FILE_SUBITO = 15;
 
-export default async function ForecastPage({ searchParams }: { searchParams: Promise<{ n?: string; oggi?: string; scheda?: string; tutte?: string }> }) {
+export default async function ForecastPage({ searchParams }: { searchParams: Promise<{ n?: string; oggi?: string; scheda?: string; tutte?: string; ds?: string }> }) {
   const user = await utenteCon("forecast.view");
   const p = await searchParams;
   const n = Math.min(12, Math.max(1, Number(p.n) || 5));
@@ -53,7 +54,9 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   for (const f of [...vers].sort((a, b) => `${a.versione}|${a.caricatoIl}`.localeCompare(`${b.versione}|${b.caricatoIl}`))) ultimoPerLinea.set(f.linea, f.id);
   const nmPerFile = new Map(nm.map((x) => [x.fileId, x._count._all]));
   const previsione = d?.previsione ?? [], backtest = d?.backtest ?? [];
-  const ds = [...new Set([...previsione.map((x) => x.ds), ...backtest.map((x) => x.ds)])].sort();
+  // ?ds=: le tabelle mostrano solo quella DS (i totali restano di tutte, per confronto)
+  const dsSel = dsScelta(p.ds);
+  const ds = [...new Set([...previsione.map((x) => x.ds), ...backtest.map((x) => x.ds)])].sort().filter((x) => !dsSel || x === dsSel);
   const settimane = [...new Set(previsione.map((x) => x.settimana))].sort();
   const cella = (w: string, s: string) => previsione.find((x) => x.settimana === w && x.ds === s);
   const totW = (w: string) => previsione.filter((x) => x.settimana === w).reduce((s, x) => s + x.totale, 0);
@@ -67,7 +70,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   // tabelle lunghe: subito le ultime settimane chiuse e gli ultimi file, il resto con "Mostra tutte" (il grafico e l'Excel hanno sempre tutto)
   const btMostrate = tutte ? btSett : btSett.slice(-SETTIMANE_SUBITO);
   const fileMostrati = tutte ? files : files.slice(0, FILE_SUBITO);
-  const url = (q: Record<string, string>) => `/fatture-amazon/forecast?${new URLSearchParams({ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...q })}`;
+  const url = (q: Record<string, string>) => `/fatture-amazon/forecast?${new URLSearchParams({ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(dsSel ? { ds: dsSel } : {}), ...q })}`;
   const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const avvisoNonMappate = d && d.nonMappate > 0 ? <p className="text-sm text-warn">{d.nonMappate} rotte con servizio NON_MAPPATO non entrano nella previsione: aggiungi la regola nella mappa{scheda === "tariffe" ? " qui sotto" : <>, nella scheda <Link className="underline" href={url({ scheda: "tariffe" })}>Tariffe e mappa</Link></>}.</p> : null;
 
@@ -87,6 +90,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       <nav aria-label="Schede del forecast" className="flex flex-wrap gap-1.5 print:hidden">
         {SCHEDE.map(([id, nome, descr]) => <Link key={id} href={url(id === "previsione" ? {} : { scheda: id })} title={descr} aria-current={scheda === id ? "page" : undefined} className={pill(scheda === id)}>{nome}</Link>)}
       </nav>
+      {(scheda === "previsione" || scheda === "confronto") && <FiltroDs base="/fatture-amazon/forecast" parametri={{ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(scheda !== "previsione" ? { scheda } : {}) }} attiva={dsSel} />}
 
       {scheda === "previsione" && d && <StimaDelMese stima={d.stima} />}
 
@@ -143,7 +147,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
             <thead><tr><th>Settimana</th><th>DS</th><th className="text-right">Previsto</th><th className="text-right">Fatturato</th><th className="text-right">Errore</th><th className="text-right">Rotte previste</th><th className="text-right">Rotte fatturate</th><th className="text-right">Errore rotte</th></tr></thead>
             <tbody>
               {btMostrate.flatMap((w) => [
-                ...backtest.filter((x) => x.settimana === w).map((x) => (
+                ...backtest.filter((x) => x.settimana === w && (!dsSel || x.ds === dsSel)).map((x) => (
                   <tr key={w + x.ds}><td>S{x.week}</td><td className="font-mono">{x.ds}</td><td className="text-right font-mono">{eur(x.previsto)}</td><td className="text-right font-mono">{eur(x.reale)}</td>
                     <td className={`text-right font-mono ${Math.abs(x.erroreTot) > 5 ? "font-semibold text-warn" : ""}`}>{pct(x.erroreTot)}</td><td className="text-right">{x.rottePreviste}</td><td className="text-right">{x.rotteFatturate}</td><td className="text-right font-mono">{pct(x.erroreRotte)}</td></tr>
                 )),

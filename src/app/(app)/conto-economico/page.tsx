@@ -1,5 +1,6 @@
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
+import { FiltroDs, dsScelta } from "@/components/FiltroDs";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
@@ -28,7 +29,7 @@ function fonteCella(voce: string, st: string, m: string): string | undefined {
   const fine = new Date(Date.UTC(a, mm, 0)).toISOString().slice(0, 10);
   if (voce === "ricavi") return st === "GLS" ? `/costi/gls?mese=${m}` : st === "Amazon" ? `/fatture-amazon/registro?da=${m}-01&a=${fine}` : `/fatture-amazon/registro?ds=${encodeURIComponent(st)}&da=${m}-01&a=${fine}`;
   if (voce === "personale") return st === "GLS" ? `/costi/gls?mese=${m}` : `/costi/consuntivo?mese=${m}`;
-  if (voce === "carburante") return "/carburante-telepass/q8";
+  if (voce === "carburante") return st === "GLS" ? "/carburante-telepass/q8" : `/fatture-amazon/carburante?mese=${m}${st === "Amazon" ? "" : `&ds=${encodeURIComponent(st)}`}`;
   if (voce === "pedaggi") return "/carburante-telepass/telepass";
   if (voce === "parcheggi") return st === "GLS" ? undefined : "/costi/parametri"; // GLS: parcheggi a zero, senza fonte
   return undefined;
@@ -62,10 +63,13 @@ function Kpi({ titolo, r, nota, mese, righe }: { titolo: string; r: RigaConto; n
   );
 }
 
-export default async function ContoEconomicoPage({ searchParams }: { searchParams: Promise<{ mese?: string }> }) {
+export default async function ContoEconomicoPage({ searchParams }: { searchParams: Promise<{ mese?: string; ds?: string }> }) {
   const user = await requireUser();
   if (!can(user, "costi.view")) redirect("/");
-  const mese = await meseScelto((await searchParams).mese, meseSpostato(new Date().toISOString().slice(0, 7), -1));
+  const sp = await searchParams;
+  // ?ds=: la tabella del mese mostra quella DS (con il totale Amazon per confronto) e l'andamento dell'anno è della DS
+  const ds = dsScelta(sp.ds);
+  const mese = await meseScelto(sp.mese, meseSpostato(new Date().toISOString().slice(0, 7), -1));
   const anno = mese.slice(0, 4);
   const conti = await contoEconomico(`${anno}-01`, `${anno}-12`);
   const qui = conti.find((c) => c.mese === mese)!;
@@ -75,7 +79,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       <PageHeader eyebrow="Oggi" title="Conto economico"
         subtitle="Per cliente e mese: ricavi meno costi di personale, mezzi, carburante, pedaggi e parcheggi, con quello che il sito ha già. Amazon (CDC 5569) per DS, GLS (CDC 5565) con la fattura open book stimata. È una vista di controllo: i numeri ufficiali restano quelli dei file F.O." />
       <div className="flex flex-wrap items-end gap-3 text-sm">
-        <SelettoreMese value={mese} href="/conto-economico" />
+        <SelettoreMese value={mese} href={ds ? `/conto-economico?ds=${ds}` : "/conto-economico"} />
         <Link href="/costi/fine-mese" className="btn-secondary">Fogli F.O. Amazon</Link>
         <Link href="/costi/gls" className="btn-secondary">Fogli F.O. GLS</Link>
       </div>
@@ -94,14 +98,15 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
           <span key={`${x.pop}|${x.fonte}|${x.ds}`}>{i > 0 && ", "}{x.pop} {x.ds || "senza DS"} {eur(x.importo)} € ({x.fonte === "consuntivo" ? <Link className="underline" href={`/costi/consuntivo?mese=${x.pop === "SIC" ? meseSpostato(mese, -1) : mese}`}>consuntivo</Link> : x.fonte})</span>
         ))}. Nel consuntivo sono persone della paga (SIC) o dell&apos;ADIT (STD) non abbinate a una DS: completa l&apos;anagrafica dei costi. Nella contabilità sono voci senza DS.</p>
       )}
-      <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}` }]} />
+      <FiltroDs base="/conto-economico" parametri={{ mese }} attiva={ds} ancora="#per-ds" />
+      <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}${ds ? ` · ${ds}` : ""}` }]} />
       <section id="per-ds" data-scheda="mese" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costi → Consuntivo (ADIT e payroll entrano solo dopo «Salva riconciliazione»: se sono caricati ma non salvati vale ancora la stima), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante (DS Amazon): la stessa regola di Rimborsi: il consuntivo contabile se c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno in fattura (per un mese chiuso è il mese intero), altrimenti l'elaborazione Q8 del mese; per GLS l'elaborazione Q8. Pedaggi: il file Telepass del mese oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
         <p className="mb-3 text-xs text-ink-muted">Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
         <table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
           <tbody>
-            {[...qui.perStation.filter((r) => r.chiave !== "GLS"), qui.amazon, qui.gls].map((r) => (
+            {[...qui.perStation.filter((r) => r.chiave !== "GLS" && (!ds || r.chiave === ds)), qui.amazon, ...(ds ? [] : [qui.gls])].map((r) => (
               <tr key={r.chiave} className={r.chiave === "Amazon" || r.chiave === "GLS" ? "font-semibold" : ""}>
                 <td>{r.chiave === "Amazon" ? "Totale Amazon" : r.chiave}</td><Cella f={r.ricavi} href={fonteCella("ricavi", r.chiave, mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r.costi[v]} href={r.chiave === "Amazon" ? undefined : fonteCella(v, r.chiave, mese)} />)}
                 <td className="text-right font-mono">{eur(r.totaleCosti)}</td><Margine r={r} />
@@ -110,22 +115,40 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
           </tbody>
         </table>
       </section>
+      {ds ? (
+        <section data-scheda="anno" className="card overflow-x-auto p-4 md:p-5">
+          <h2 className="mb-3 text-[19px] font-semibold">Andamento {anno} di {ds} (€)<Guida cosa={`Mese per mese ricavi, costi per voce e margine di ${ds}.`} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Tocca un numero per la sua fonte; tocca il mese per aprirlo."} perche={"Per seguire una DS sola durante l'anno."} /></h2>
+          <table className="table-base text-sm">
+            <thead><tr><th>Mese</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
+            <tbody>
+              {conti.map((c) => ({ c, r: c.perStation.find((x) => x.chiave === ds) })).filter(({ r }) => r && (r.ricavi.valore !== null || r.totaleCosti > 0)).map(({ c, r }) => (
+                <tr key={c.mese} className={c.mese === mese ? "bg-brand-light" : ""}>
+                  <td><Link className="underline" href={`/conto-economico?mese=${c.mese}&ds=${ds}`}>{etichettaMese(c.mese)}</Link></td>
+                  <Cella f={r!.ricavi} href={fonteCella("ricavi", ds, c.mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r!.costi[v]} href={fonteCella(v, ds, c.mese)} />)}
+                  <td className="text-right font-mono">{eur(r!.totaleCosti)}</td><Margine r={r!} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : (
       <section data-scheda="anno" className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Andamento {anno} (€)<Guida cosa={"Mese per mese ricavi, costi e margine di Amazon e di GLS."} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Compaiono solo i mesi che hanno ricavi Amazon o costi GLS."} perche={"Per seguire come cambia il margine durante l'anno."} /></h2>
-        <table className="table-base text-sm">
-          <thead><tr><th>Mese</th><th className="text-right">Amazon ricavi</th><th className="text-right">Amazon costi</th><th className="text-right">Amazon margine</th><th className="text-right">%</th><th className="text-right">GLS ricavi</th><th className="text-right">GLS costi</th><th className="text-right">GLS margine</th><th className="text-right">%</th></tr></thead>
-          <tbody>
-            {conti.filter((c) => c.amazon.ricavi.valore !== null || c.gls.totaleCosti > 0).map((c) => (
-              <tr key={c.mese} className={c.mese === mese ? "bg-brand-light" : ""}>
-                <td><Link className="underline" href={`/conto-economico?mese=${c.mese}`}>{etichettaMese(c.mese)}</Link></td>
-                <Cella f={c.amazon.ricavi} /><td className="text-right font-mono">{eur(c.amazon.totaleCosti)}</td><Margine r={c.amazon} />
-                <Cella f={c.gls.ricavi} /><td className="text-right font-mono">{eur(c.gls.totaleCosti)}</td><Margine r={c.gls} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-2 text-xs text-ink-muted">Personale Amazon, con la stessa regola del Cruscotto: prima il consuntivo contabile, poi il consuntivo riconciliato in Costi (ADIT, payroll), poi la stima salvata. Il costo SIC del mese è la busta pagata il 27 di quel mese. I mezzi Amazon sono il consuntivo contabile (noleggi, servizi, danni e multe) dove il mese c&apos;è; negli altri mesi i canoni del sito pro-rata ai giorni nella station, senza danni, officine e multe.</p>
-      </section>
+          <h2 className="mb-3 text-[19px] font-semibold">Andamento {anno} (€)<Guida cosa={"Mese per mese ricavi, costi e margine di Amazon e di GLS."} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Compaiono solo i mesi che hanno ricavi Amazon o costi GLS."} perche={"Per seguire come cambia il margine durante l'anno."} /></h2>
+          <table className="table-base text-sm">
+            <thead><tr><th>Mese</th><th className="text-right">Amazon ricavi</th><th className="text-right">Amazon costi</th><th className="text-right">Amazon margine</th><th className="text-right">%</th><th className="text-right">GLS ricavi</th><th className="text-right">GLS costi</th><th className="text-right">GLS margine</th><th className="text-right">%</th></tr></thead>
+            <tbody>
+              {conti.filter((c) => c.amazon.ricavi.valore !== null || c.gls.totaleCosti > 0).map((c) => (
+                <tr key={c.mese} className={c.mese === mese ? "bg-brand-light" : ""}>
+                  <td><Link className="underline" href={`/conto-economico?mese=${c.mese}`}>{etichettaMese(c.mese)}</Link></td>
+                  <Cella f={c.amazon.ricavi} /><td className="text-right font-mono">{eur(c.amazon.totaleCosti)}</td><Margine r={c.amazon} />
+                  <Cella f={c.gls.ricavi} /><td className="text-right font-mono">{eur(c.gls.totaleCosti)}</td><Margine r={c.gls} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-ink-muted">Personale Amazon, con la stessa regola del Cruscotto: prima il consuntivo contabile, poi il consuntivo riconciliato in Costi (ADIT, payroll), poi la stima salvata. Il costo SIC del mese è la busta pagata il 27 di quel mese. I mezzi Amazon sono il consuntivo contabile (noleggi, servizi, danni e multe) dove il mese c&apos;è; negli altri mesi i canoni del sito pro-rata ai giorni nella station, senza danni, officine e multe.</p>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
+import { FiltroDs, dsScelta } from "@/components/FiltroDs";
 import { db } from "@/lib/db";
 import { meseScelto } from "@/lib/meseServer";
 import { SelettoreMese } from "@/components/SelettoreMese";
@@ -46,13 +47,16 @@ function SceltaUnita({ unita, mese }: { unita: Unita; mese: string }) {
   );
 }
 
-export default async function CarburanteKmPage({ searchParams }: { searchParams: Promise<{ mese?: string; unita?: string }> }) {
+export default async function CarburanteKmPage({ searchParams }: { searchParams: Promise<{ mese?: string; unita?: string; ds?: string }> }) {
   const user = await utenteCon("fatturato.view");
-  const solo = await stationUtente(user);
+  const sp = await searchParams;
+  // una DS sola: quella del responsabile di station, oppure quella scelta con ?ds= (dal Cruscotto o dai pulsanti)
+  const dsUtente = await stationUtente(user);
+  const scelta = dsUtente ? "" : dsScelta(sp.ds);
+  const solo = dsUtente ?? (scelta || null);
   const dsList = solo ? [solo] : DS_FATTURATO;
   const filtroDs = solo ? { ds: { in: codiciDs(solo) } } : {};
   const ultimaFuel = await db.amazonInvoiceLine.findFirst({ where: { classe: "EXTRA_CARBURANTE", ...filtroDs }, orderBy: { data: "desc" }, select: { data: true } }).catch(() => null);
-  const sp = await searchParams;
   const unita: Unita = sp.unita === "kml" ? "kml" : "l100";
   const kml = unita === "kml";
   const mese = await meseScelto(sp.mese, ultimaFuel ? iso(ultimaFuel.data).slice(0, 7) : new Date().toISOString().slice(0, 7));
@@ -96,6 +100,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
         <SceltaUnita unita={unita} mese={mese} />
         <ExportCarburanteKm dati={c} />
       </div>
+      {!dsUtente && <FiltroDs base="/fatture-amazon/carburante" parametri={{ mese, unita: kml ? "kml" : undefined }} attiva={scelta} />}
 
       <div role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">
         {!c.taglioMax ? <>Nessuna fattura di carburante per {nomeMese}: il confronto parte quando arrivano le fatture.</> : tagliUguali
