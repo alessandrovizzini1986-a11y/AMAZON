@@ -60,6 +60,7 @@ Per le station in AppConfig `telematica.case.station` (oggi DER2 e GLS), dalle b
 ## Da ricordare alle prossime buste
 
 - **Buste di dicembre 2026 (SIC DER1):** nella busta di novembre un lavoratore di DER1 ha il saldo ROL a circa −63 ore (è l'unico saldo ROL così negativo della station). Il titolare ha chiesto a payroll di rettificare scambiando ROL e ferie, per avere un saldo meno negativo. Quando arriva la busta di dicembre controlla quella persona: saldo ROL e ferie prima e dopo, e dillo al titolare. Il nome è nella conversazione e nel database, non qui.
+- **Bollo di GD076DP (mezzo di proprietà, DLO2):** pagato il 10/12/2026 il periodo 11/2026–10/2027 (scadenza nella scheda: 31/10/2027). Resta non pagato il periodo 11/2025–10/2026: secondo ACI per ora gli arretrati non si possono pagare. Ricordalo al titolare quando chiede del mezzo o dei bolli. Manca ancora la data della revisione.
 - **Tredicesime (in arrivo il 15/12/2026):** non servono per il Compliance Tool (nessun LUL da ripulire). Vanno caricate comunque nel sito, tenute distinte dalla busta ordinaria di dicembre: il costo stimato conta già il rateo di 13ª ogni mese, quindi la tredicesima pagata non va sommata un'altra volta al costo di dicembre. Controlli utili: tutti i presenti in organico l'hanno ricevuta; importo in linea con i mesi lavorati e con il part-time; confronto con il rateo di 13ª usato nei coefficienti di `src/domain/personale/buste.ts`.
 
 ## Ogni mese: file HR "LeogruppoCompleto" (anagrafica completa)
