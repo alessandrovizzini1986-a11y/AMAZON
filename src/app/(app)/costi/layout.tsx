@@ -15,6 +15,7 @@ const SCHEDE: (Scheda & { perm: Action })[] = [
   { href: "/costi/fine-mese", label: "Fine mese", perm: "costi.view" },
   { href: "/costi/consuntivo", label: "Consuntivo", perm: "costi.view" },
   { href: "/costi/gls", label: "GLS", perm: "costi.view" },
+  { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", perm: "users.manage" },
   { href: "/costi/parametri", label: "Parametri e anagrafica", perm: "costi.view" },
 ];
 
@@ -29,7 +30,7 @@ export default async function CostiLayout({ children }: { children: React.ReactN
   const vecchia = ultima && etaMesi(ultima.mese) > 3;
   return (
     <div>
-      <Tabs etichetta="Sezioni Costi del personale" schede={SCHEDE.filter((s) => can(user, s.perm)).map(({ perm: _p, ...s }) => s)} />
+      <Tabs etichetta="Sezioni Costi del personale" schede={SCHEDE.filter((s) => can(user, s.perm) && (s.href !== "/costi/ferie" || user.superAdmin)).map(({ perm: _p, ...s }) => s)} />
       <PrimaVolta id="costi" titolo="Costi del personale" passi={["A fine mese controlla in Parametri che l'anagrafica CDL e le tariffe siano aggiornate.", "In Fine mese premi Calcola costi, leggi i controlli rossi e salva le stime STD e SIC.", "Quando arrivano ADIT e paga, caricali in Consuntivo e leggi i delta."]} />
       {percorsi.map((p) => <Percorso key={p.id} p={p} />)}
       <Avvisi avvisi={[

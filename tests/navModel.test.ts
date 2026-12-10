@@ -111,7 +111,7 @@ describe("sezioni a schede", () => {
     expect(schedeSezione("ADMIN", [], "telematica").map((v) => v.href)).toContain("/telematica/furgoni-casa");
   });
   it("una sezione con una sola voce visibile resta com'è; i gruppi senza sezioni non cambiano", () => {
-    const soldi = comeVoceMenu(menuPer("ADMIN", ["/costi/gls"]).find((g) => g.id === "soldi")!);
+    const soldi = comeVoceMenu(menuPer("ADMIN", ["/costi/gls", "/costi/ferie"]).find((g) => g.id === "soldi")!);
     expect(soldi.items.find((v) => v.sez === "costi")!.label).toBe("Costi del personale");
     const o = menuPer("ADMIN").find((g) => g.id === "home")!;
     expect(comeVoceMenu(o)).toBe(o);
