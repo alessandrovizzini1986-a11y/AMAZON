@@ -11,6 +11,7 @@ import type { RigaCruscotto } from "@/domain/cruscotto";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
 import { riassuntoCruscotto } from "@/lib/costoPacco/dati";
 import { furgoniACasaRecenti } from "@/lib/telematica/notti";
+import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { SPIEGA_DISPONIBILI, furgoniDisponibili } from "@/domain/flotta/stati";
 import { db } from "@/lib/db";
 import { dsAmazon } from "@/domain/fatture/fatturato";
@@ -65,6 +66,8 @@ export default async function CruscottoPage() {
   const c = await datiCruscotto();
   // furgoni a casa: fuori dalla cache del Cruscotto, così l'avviso delle 20 si vede subito
   const furgoniCasa = user.superAdmin ? await furgoniACasaRecenti().catch(() => null) : null;
+  // ROL ed ex festività da far godere entro il 31 marzo (da dicembre a marzo): stessi conti di Buste paga e Costi
+  const rolExf = await rolExfInScadenza().catch(() => null);
   const um = c.ultimoMese;
   // dal numero all'elenco dei furgoni: /vehicles filtra per id della station (DLZ3 accorpata in DLZ2 resta nella sua station)
   const stazioni = await db.station.findMany({ where: { active: true }, select: { id: true, code: true } }).catch(() => [] as { id: string; code: string }[]);
@@ -137,6 +140,26 @@ export default async function CruscottoPage() {
           {c.novita.length > 12 && <p className="mt-2 text-xs text-ink-muted">E altre {c.novita.length - 12}. Tutti i casi aperti sono in <Link className="text-brand underline" href="/controlli">Controlli</Link>.</p>}
         </section>
       )}
+      {rolExf && rolExf.totali.persone > 0 && (() => {
+        const giorni = Math.ceil((Date.parse(rolExf.scadenza + "T23:59:59Z") - Date.now()) / 864e5);
+        const perStation = [...new Set(rolExf.persone.map((p) => p.station))].sort().map((st) => {
+          const xs = rolExf.persone.filter((p) => p.station === st);
+          return { st, persone: xs.length, ore: xs.reduce((a, p) => a + p.rol + p.exfest, 0), valore: xs.reduce((a, p) => a + (p.valore ?? 0), 0) };
+        });
+        const h = (x: number) => `${x.toLocaleString("it-IT", { maximumFractionDigits: 1 })} h`;
+        const mesi = Math.max(1, rolExf.mesiRestanti);
+        return (
+          <section aria-labelledby="rolexf" className={`card p-4 md:p-5 ${giorni <= 31 ? "border-danger" : "border-warn"}`}>
+            <h2 id="rolexf" className="text-[19px] font-semibold">ROL ed ex festività {rolExf.anno} da smaltire entro il {rolExf.scadenza.split("-").reverse().join("/")}<Guida cosa="Le ore di ROL ed ex festività dei SIC ancora da godere: entro il 31 marzo, altrimenti si pagano nella busta di aprile." da="Le buste paga in archivio, con il goduto del tracking del mese non ancora in busta; il valore dall'anagrafica dei costi (CDL)." come="Fino alla busta di dicembre: residuo previsto al 31/12 (saldo + maturato dei mesi che mancano). Da gennaio: saldo in busta meno il maturato del nuovo anno. Ore al mese = ore ÷ mesi che mancano a marzo. Percentuale: la station sul totale." perche="Le ore non godute entro marzo diventano soldi in busta: vanno programmate adesso." fonte={{ href: "/costi/ferie", nome: "Costi → Ferie, ROL ed ex festività" }} /></h2>
+            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Tessera titolo="Ore da smaltire" valore={h(rolExf.totali.rol + rolExf.totali.exfest)} tono={giorni <= 31 ? "danger" : undefined} href="/personale-buste?scheda=ferie#rol-exf" sotto={`${h(rolExf.totali.rol)} ROL · ${h(rolExf.totali.exfest)} ex fest.`}><RigheSuggerimento righe={perStation.map((x) => [x.st, h(x.ore)] as [string, string])} nota="Per station." /></Tessera>
+              <Tessera titolo="Persone" valore={num(rolExf.totali.persone)} href="/personale-buste?scheda=ferie#rol-exf" sotto="SIC con ore ancora da godere"><RigheSuggerimento righe={perStation.map((x) => [x.st, num(x.persone)] as [string, string])} nota="Per station." /></Tessera>
+              <Tessera titolo="Valore" valore={eur(rolExf.totali.valore)} href="/costi/ferie" sotto="da pagare ad aprile se non goduti"><RigheSuggerimento righe={perStation.map((x) => [x.st, `${eur(x.valore)} · ${fmtQuota(quota(x.valore, rolExf.totali.valore), "")}`] as [string, string])} nota="Per station, con il peso sul totale. GLS senza valore: non è nell'anagrafica dei costi." /></Tessera>
+              <Tessera titolo="Tempo che resta" valore={`${giorni} giorni`} tono={giorni <= 31 ? "danger" : undefined} href="/personale-buste?scheda=ferie#rol-exf" sotto={`${h((rolExf.totali.rol + rolExf.totali.exfest) / mesi)} al mese da programmare`}><span className="block">Ore da far godere ogni mese da qui a marzo, su tutte le station.</span></Tessera>
+            </div>
+          </section>
+        );
+      })()}
       <section aria-labelledby="cap">
         <h2 id="cap" className="mb-3 text-[19px] font-semibold">Capacità<Guida cosa="Furgoni delle station Amazon, rotta massima prevista e persone SIC e STD in forza." da="Flotta, forecast, organico HR e file Query STD-SL dell'agenzia" come="Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81). I mezzi a uso ufficio non contano. Rotta massima = giorno con più furgoni fuori nelle prossime settimane di forecast; persone dall'ultimo file caricato. Tocca un numero per aprire la pagina da cui viene." perche="Per vedere subito se furgoni e persone bastano per le rotte in arrivo." /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

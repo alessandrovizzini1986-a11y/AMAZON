@@ -27,6 +27,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/personale-buste", label: "Buste paga", icon: "euro", perm: "users.manage", descr: "costo, straordinari, ferie e permessi, multe e danni" },
       { href: "/personale-assenze", label: "Assenze e infortuni", icon: "dashboard", perm: "users.manage", descr: "malattia e infortuni di SIC e STD: dove intervenire" },
       { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)" },
+      { href: "/personale-buste/anagrafica", label: "Anagrafica HR completa", short: "Anagrafica HR", icon: "users", perm: "users.manage", descr: "la scheda di ogni persona dal file HR" },
       { href: "/divise-dpi", label: "Divise e DPI", icon: "orders", perm: "spedizioni.view", descr: "giacenze dal form di inventario e ordini" },
     ],
   },
@@ -56,6 +57,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/fatture-amazon/forecast", label: "Forecast", icon: "refresh", perm: "forecast.view", descr: "rotte previste, stima del mese e storico", sez: "amazon" },
       { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi" },
       { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox", sez: "costi" },
+      { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", short: "Ferie e ROL", icon: "euro", perm: "users.manage", descr: "quanto valgono ferie e permessi non goduti, e cosa scade a marzo", sez: "costi" },
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze" },
       { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
       { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante", sez: "spese" },
@@ -77,7 +79,6 @@ export const GRUPPI: Gruppo[] = [
     id: "archivio", label: "Archivio", icon: "import", voci: [
       { href: "/caricamenti", label: "Caricamenti del mese", short: "Caricamenti", icon: "import", perm: "users.manage", descr: "ogni file: caricato fino a quando, e dove si carica" },
       { href: "/personale-buste/archivio", label: "Archivio buste", icon: "import", perm: "users.manage", descr: "tutti i cedolini, voce per voce, e le persone per mese" },
-      { href: "/personale-buste/anagrafica", label: "Anagrafica HR completa", short: "Anagrafica HR", icon: "users", perm: "users.manage", descr: "la scheda di ogni persona dal file HR" },
       { href: "/archivio", label: "Archivio file", icon: "import", perm: "home.view", descr: "i file trascinati, chi li ha caricati" },
     ],
   },
@@ -114,7 +115,7 @@ export const GRUPPI: Gruppo[] = [
 export const SEZIONI: Record<string, { label: string; icon: IconName; descr: string }> = {
   telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa, carburante" },
   amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, carburante e km, forecast" },
-  costi: { label: "Costo del personale", icon: "euro", descr: "stima a metà e fine mese e consuntivo, Amazon e GLS" },
+  costi: { label: "Costo del personale", icon: "euro", descr: "stima a metà e fine mese e consuntivo, Amazon e GLS, ferie e ROL" },
   spese: { label: "Carburante, Telepass e Area C", icon: "fuel", descr: "stato del mese, Telepass, Q8, fuel card, Area C" },
   strumenti: { label: "Strumenti e portali", icon: "wrench", descr: "bollettini GLS, accessi ai portali fornitori, segnalibri" },
 };
