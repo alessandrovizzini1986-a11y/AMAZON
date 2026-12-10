@@ -28,7 +28,7 @@ export default async function FurgoniCasaPage({ searchParams }: { searchParams: 
     const r = recidiva(storico, p, oggi);
     return { persona: p, station: [...new Set(sue.map((n) => n.station))].join(", "), notti: sue.filter((n) => n.stato !== "GIUSTIFICATO").length, giustificate: sue.filter((n) => n.stato === "GIUSTIFICATO").length, n30: r.n30, n90: r.n90, recidivo: r.recidivo, ultima: sue[0].giorno, targhe: [...new Set(sue.map((n) => n.targa))].join(", "), date: sue.map((n) => n.giorno).sort() };
   }).sort((a, b) => Number(b.recidivo) - Number(a.recidivo) || b.n90 - a.n90 || b.notti - a.notti);
-  const righe: Notte[] = notti.map((n) => ({ id: n.id, giorno: n.giorno, station: n.station, targa: n.targa, luogo: n.luogo, persona: n.persona, autista: n.autista, dalle: n.dalle, alle: n.alle, stato: n.stato, nota: n.nota }));
+  const righe: Notte[] = notti.map((n) => ({ id: n.id, giorno: n.giorno, station: n.station, targa: n.targa, luogo: n.luogo, metri: n.metri, persona: n.persona, autista: n.autista, dalle: n.dalle, alle: n.alle, stato: n.stato, nota: n.nota }));
   const conta = (st: string) => (case_.find((c) => c.station === st)?._count._all ?? 0) + (manuali.find((c) => c.station === st)?._count._all ?? 0);
   return (
     <div className="flex flex-col gap-5">

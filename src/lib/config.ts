@@ -31,6 +31,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Station dove si controlla se i furgoni passano la notte a casa di un lavoratore (indirizzi da via e comune delle buste)",
   },
+  "telematica.case.raggioMetri": {
+    value: "100",
+    type: "number",
+    description: "Furgoni la notte a casa: conta anche una via vicina a quella di casa entro questi metri (0 = solo la stessa via). Le vie si cercano sulla mappa solo come via e comune",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",

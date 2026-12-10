@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Avviso, type Rifornimento, type Tappa } from "@/domain/telematica";
 import { targaPulita } from "./posizioni";
 import { chiaveLuogo, unisciNomi } from "@/domain/telematicaCase";
+import type { CasaVicina } from "@/domain/telematicaVicine";
+import { caseVicine } from "./mappa";
 
 /**
  * Case dei lavoratori della station (segnate a mano nei luoghi + quelle dalle buste, chi è ancora in forza) e officine
@@ -28,6 +30,8 @@ export type RigaGiornata = {
 export type Giornata = {
   station: string; giorno: string; scaricato: boolean; definitivo: boolean; basi: string[]; luoghi: { luogo: string; tipo: string; nota: string | null }[]; inFlotta: number; conTelematica: number; rottePreviste: number | null;
   righe: RigaGiornata[];
+  /** luoghi della sera o del mattino in una via vicina a una casa (entro il raggio): chi ci abita e a quanti metri */
+  vicine: Record<string, CasaVicina>;
 };
 
 /** le station che hanno almeno un furgone sui portali di telematica */
@@ -40,7 +44,8 @@ export async function stationConTelematica(): Promise<string[]> {
   return [...new Set(mezzi.filter((m) => viste.has(targaPulita(m.targa))).map((m) => m.station.code))].sort();
 }
 
-export async function datiGiornata(station: string, giorno: string): Promise<Giornata> {
+/** `cerca` = quante vie nuove si possono cercare sulla mappa (0 nelle pagine: si usa solo quello che è già salvato) */
+export async function datiGiornata(station: string, giorno: string, { cerca = 0 }: { cerca?: number } = {}): Promise<Giornata> {
   // letture indipendenti insieme: prima mezzi e luoghi, poi tutto quello che ne dipende
   const [mezzi, luoghi] = await Promise.all([
     db.vehicle.findMany({ where: { stato: { not: "DISMESSO" }, station: { code: station } }, select: { targa: true } }),
@@ -61,13 +66,18 @@ export async function datiGiornata(station: string, giorno: string): Promise<Gio
   // base = dove partono i furgoni nel mese + i parcheggi segnati a mano; le officine sono a parte
   const basiStation = [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
   const medianaKm = mediana(delGiorno.filter((r) => r.km >= 1).map((r) => r.km));
-  const righe: RigaGiornata[] = delGiorno.map((r) => {
-    const g = giornataMezzo(r.tappe as Tappa[] | null, basiStation);
+  const gg = delGiorno.map((r) => giornataMezzo(r.tappe as Tappa[] | null, basiStation));
+  // via vicina a una casa: solo per i posti della sera e del mattino che non sono basi, officine o già case
+  const giaNoto = (l: string) => basiStation.includes(l) || officine.includes(l) || officine.includes(chiaveLuogo(l) ?? "\u0000") || case_[l] !== undefined || case_[chiaveLuogo(l) ?? "\u0000"] !== undefined;
+  const candidati = [...new Set(gg.filter((_, i) => delGiorno[i].km >= 1).flatMap((g) => [g.finisceA, g.parteDa]).filter((l): l is string => !!l && !giaNoto(l)))];
+  const vicine = await caseVicine(case_, candidati, cerca);
+  const righe: RigaGiornata[] = delGiorno.map((r, i) => {
+    const g = gg[i];
     return {
       targa: r.targa, fonte: r.fonte, km: r.km, partenza: g.partenza, rientro: g.rientro, fuoriMin: g.fuoriMin, guidaMin: Math.round(r.guidaSec / 60), soste: g.soste, sosteMin: g.sosteMin, sostaLunga: g.sostaLunga,
       fermoAccesoMin: Math.round(r.fermoMotoreAccSec / 60), velMax: r.velMax, rifornimenti: r.rifornimenti, litri: r.litri, rifDett: (r.rifornimentiDett as Rifornimento[] | null) ?? null, parteDa: g.parteDa, finisceA: g.finisceA,
-      avvisi: avvisiMezzo({ km: r.km, velMax: r.velMax, fermoMotoreAccSec: r.fermoMotoreAccSec }, g, basiStation, medianaKm, officine, case_), tappe: r.km >= 1 ? g.tappe : [],
+      avvisi: avvisiMezzo({ km: r.km, velMax: r.velMax, fermoMotoreAccSec: r.fermoMotoreAccSec }, g, basiStation, medianaKm, officine, case_, vicine), tappe: r.km >= 1 ? g.tappe : [],
     };
   });
-  return { station, giorno, scaricato: !!scarico, definitivo: scarico?.definitivo ?? false, basi: basiStation, luoghi, inFlotta: mezzi.length, conTelematica: delGiorno.length, rottePreviste: previste?._sum.routes ?? null, righe };
+  return { station, giorno, scaricato: !!scarico, definitivo: scarico?.definitivo ?? false, basi: basiStation, luoghi, inFlotta: mezzi.length, conTelematica: delGiorno.length, rottePreviste: previste?._sum.routes ?? null, righe, vicine };
 }

@@ -1,6 +1,7 @@
 /**
  * Furgoni la notte a casa di un lavoratore: confronto degli indirizzi e recidive.
- * Il confronto è sul testo "via, comune" (niente geocodifica esterna: gli indirizzi non escono dal sito).
+ * Il confronto è sul testo "via, comune". Per le vie vicine (telematicaVicine.ts) si cerca sulla mappa solo "via, comune":
+ * niente civico, nomi o targhe escono dal sito (scelta del titolare del 10/12/2026).
  */
 
 const ABBREVIAZIONI: [RegExp, string][] = [
