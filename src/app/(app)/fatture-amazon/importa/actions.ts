@@ -8,6 +8,7 @@ import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { classificaRiga } from "@/domain/fatture/classifica";
 import type { InfoRegistro } from "@/domain/fatture/importa";
+import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
 
 const numero = z.string().regex(/^INV-[A-Z0-9]+-\d+$/);
 
@@ -85,4 +86,14 @@ export async function registraEsportazione(input: { fatture: FatturaDaRegistrare
   await audit({ userId: user.id, action: "fatture.esporta", entity: "AmazonInvoice", meta: { fatture: fatture.map((f) => f.numero), registrate, giaPresenti, sostituite: fatture.filter((f) => f.sostituisci).map((f) => f.numero), righe: fatture.reduce((s, f) => s + f.righe.length, 0) } });
   revalidatePath("/fatture-amazon", "layout");
   return { registrate, giaPresenti, sostituite };
+}
+
+/** Dopo il caricamento: le rotte pagate meno della tariffa nelle fatture appena registrate (da contestare). */
+export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: number; euro: number; esempi: string[] }> {
+  const user = await requireUser();
+  assertCan(user, "fatture.import");
+  const n = new Set(z.array(numero).max(2000).parse(numeri));
+  const c = (await rottePagateMenoCaricate()).filter((x) => n.has(x.numero) && x.daRecuperare > 0);
+  const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return { casi: c.length, euro: c.reduce((s, x) => s + x.daRecuperare, 0), esempi: c.slice(0, 3).map((x) => `${x.ds}, ${x.numero}: ${x.rotte} × «${x.descrizione}» a ${eur(x.pagato)} € invece di ${eur(x.giusto)} €`) };
 }

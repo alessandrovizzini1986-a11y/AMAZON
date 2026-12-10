@@ -12,6 +12,7 @@ const SCHEDE: (Scheda & { perm: Action })[] = [
   { href: "/fatture-amazon/registro", label: "Registro", perm: "fatture.registro" },
   { href: "/fatture-amazon/allinea", label: "Controllo con il tuo file", perm: "fatture.allinea" },
   { href: "/fatture-amazon/fatturato", label: "Fatturato", perm: "fatturato.view" },
+  { href: "/fatture-amazon/contestare", label: "Da contestare", perm: "fatturato.view" },
   { href: "/fatture-amazon/rimborsi", label: "Rimborsi", perm: "fatturato.view" },
   { href: "/fatture-amazon/carburante", label: "Carburante e km", perm: "fatturato.view" },
   { href: "/fatture-amazon/forecast", label: "Forecast", exact: true, perm: "forecast.view" },
