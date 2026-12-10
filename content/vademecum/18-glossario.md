@@ -2,10 +2,56 @@
 title: "Glossario"
 order: 18
 category: "Base"
-updated: "2026-12-09"
+updated: "2026-12-10"
 ---
 
 Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.
+
+### Persone e costi
+
+| Sigla | Significato | In pratica |
+|---|---|---|
+| **ROL** | Riduzione orario di lavoro | Ore di permesso retribuito che maturano ogni mese: si usano a ore e il saldo è in busta. |
+| **PNR** | Permesso non retribuito | Assenza autorizzata che non si paga: in busta deve esserci la trattenuta. |
+| **CCNL** | Contratto collettivo nazionale | Il contratto di categoria che fissa paghe, orari e regole: per noi Logistica, Trasporto merci e Spedizione. |
+| **CTD** | Contratto a tempo determinato | Contratto con una data di fine (CTI è quello a tempo indeterminato). FT tempo pieno, PT part-time. |
+| **LUL** | Libro unico del lavoro | I cedolini del mese con il calendario delle presenze di ogni dipendente: è la busta paga ufficiale. |
+| **F24** | Modello di pagamento di tasse e contributi | Il modulo con cui si versano tasse, ritenute e contributi; la quietanza è la ricevuta del pagamento. |
+| **DM10** | Denuncia contributiva INPS | La dichiarazione mensile all'INPS dei contributi dei dipendenti; l'attestazione dice periodo e data di presentazione. |
+| **UNIEMENS** | Invio mensile all'INPS | Il flusso mensile con retribuzioni e contributi di ogni dipendente; la ricevuta riporta azienda, periodo e numero di denunce. |
+| **INPS** | Istituto nazionale della previdenza sociale | L'ente a cui si versano i contributi per pensioni, malattia e disoccupazione. |
+| **INAIL** | Assicurazione contro gli infortuni sul lavoro | L'ente che assicura i dipendenti per gli infortuni: il premio si paga ogni anno in autoliquidazione. |
+| **IRPEF** | Imposta sul reddito delle persone fisiche | La tassa sullo stipendio, trattenuta in busta e versata con l'F24. |
+| **D.U.R.C.** | Documento unico di regolarità contributiva | Il certificato che l'azienda è in regola con INPS e INAIL; vale 120 giorni e va ricaricato prima che scada. |
+| **DURF** | Documento unico di regolarità fiscale | Il certificato dell'Agenzia delle Entrate che l'azienda è in regola con le tasse, chiesto negli appalti; ha una scadenza come il D.U.R.C. |
+| **TRC** | TRC payroll file | Il modello Excel di Amazon con ore, paga netta e lorda di ogni lavoratore per station, da caricare ogni mese nel Compliance Tool. |
+| **WHC** | Working Hours Compliance | Il modello Excel di Amazon sulle ore lavorate, da caricare nel Compliance Tool (folder Varie) entro il 20 del mese dopo. |
+| **EBILOG** | Ente bilaterale della logistica | L'ente del CCNL Logistica a cui sono iscritti i dipendenti; Amazon chiede l'elenco degli iscritti ogni tre mesi. |
+| **SANILOG** | Fondo sanitario della logistica | L'assistenza sanitaria integrativa del CCNL Logistica; Amazon chiede la documentazione ogni sei mesi. |
+| **PEC** | Posta elettronica certificata | Una mail che vale come raccomandata con ricevuta di ritorno: si usa per contestazioni e comunicazioni ufficiali. |
+| **CDC** | Centro di costo | Il codice contabile a cui va ogni costo e ricavo: 5569 per Amazon, 5565 per GLS. Gli altri CDC sono di altri progetti. |
+| **SIC** | Dipendenti interni | Autisti assunti da Professional Solutions (contratti CTI FT, CTI PT, Dispatcher). La busta del mese M si paga il 27 del mese dopo. |
+| **CTI** | Contratto dei dipendenti SIC | Il contratto dei SIC: FT a tempo pieno, PT part-time (anche 32 ore a settimana). |
+| **STD** | Somministrati | Autisti in somministrazione tramite Adecco: il costo arriva nella fattura ADIT del mese di competenza. |
+| **MOG** | Monte ore garantito | STD con un minimo di ore pagate al mese anche se ne lavorano meno (file ADECCO_PS). Per le multe si trattano come STD. |
+| **ADIT** | Fattura Adecco degli STD | La fattura mensile della somministrazione: arriva circa 5 settimane dopo il mese ed è il consuntivo del costo STD. |
+| **CDL** | Costo del lavoro base | Il costo mensile di base di ogni dipendente SIC, dal file HR DB_CDL_base. Senza CDL il sito usa la media del contratto nella station. |
+| **Payroll** | Costi del personale PS | Il file con la busta vera dei SIC per CDC: quando arriva sostituisce la stima. |
+| **F.O.** | Foglio mensile dei costi per cliente | I file Costi F.O. (uno Amazon, uno GLS) con tutti i costi del mese per voce: il sito prepara i fogli da spostarci dentro. |
+| **Open book** | Fatturazione a costi documentati | Il contratto GLS: ogni mese si fatturano a GLS i costi del mese prima (pedaggi di due mesi prima) più costi accessori, 7 % di struttura e 6,5 % di margine. |
+| **Accantonamenti** | Costi maturati non ancora pagati | Straordinari, ferie e permessi del mese che verranno pagati dopo: nel F.O. si tolgono quelli del mese prima e si aggiungono quelli del mese. |
+| **Competenza** | Mese di competenza | Il mese in cui il lavoro è stato fatto, diverso dal mese in cui arriva la fattura o si paga la busta (registrazione). |
+| **Tracking** | Fogli presenze delle station | I file con ore e giornate di ogni autista, SIC e STD separati: base delle stime dei costi. |
+| **Badgebox** | Timbrature GLS | L'app con cui il personale GLS timbra: il sito la confronta con le presenze per trovare chi non timbra. |
+| **Teste** | Persone | Numero di persone (per contratto o station), da non confondere con le ore o le giornate. |
+
+### Sito
+
+| Sigla | Significato | In pratica |
+|---|---|---|
+| **CSV** | File di dati a colonne | Un file di testo con i dati separati da virgole o punti e virgola (per esempio gli «Addetti alla consegna» del portale Amazon): si apre con Excel. |
+| **Audit** | Registro delle modifiche | Chi ha fatto cosa e quando sul sito: ogni salvataggio importante lascia una riga. |
+| **Anteprima** | Prova prima di salvare | Il sito mostra cosa cambierebbe: nulla si scrive finché non premi Applica o Salva. |
 
 ### Amazon
 
@@ -28,25 +74,32 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Settimana Amazon** | Settimana domenica–sabato | Come le fatture e il portale: ha lo stesso numero della settimana ISO (lunedì–domenica) ma comincia un giorno prima. |
 | **OTR Services** | Rimborso pedaggi | Da aprile 2025 la riga dei pedaggi in fattura Amazon si chiama così. |
 
-### Persone e costi
+### GLS
 
 | Sigla | Significato | In pratica |
 |---|---|---|
-| **CDC** | Centro di costo | Il codice contabile a cui va ogni costo e ricavo: 5569 per Amazon, 5565 per GLS. Gli altri CDC sono di altri progetti. |
-| **SIC** | Dipendenti interni | Autisti assunti da Professional Solutions (contratti CTI FT, CTI PT, Dispatcher). La busta del mese M si paga il 27 del mese dopo. |
-| **CTI** | Contratto dei dipendenti SIC | Il contratto dei SIC: FT a tempo pieno, PT part-time (anche 32 ore a settimana). |
-| **STD** | Somministrati | Autisti in somministrazione tramite Adecco: il costo arriva nella fattura ADIT del mese di competenza. |
-| **MOG** | Monte ore garantito | STD con un minimo di ore pagate al mese anche se ne lavorano meno (file ADECCO_PS). Per le multe si trattano come STD. |
-| **ADIT** | Fattura Adecco degli STD | La fattura mensile della somministrazione: arriva circa 5 settimane dopo il mese ed è il consuntivo del costo STD. |
-| **CDL** | Costo del lavoro base | Il costo mensile di base di ogni dipendente SIC, dal file HR DB_CDL_base. Senza CDL il sito usa la media del contratto nella station. |
-| **Payroll** | Costi del personale PS | Il file con la busta vera dei SIC per CDC: quando arriva sostituisce la stima. |
-| **F.O.** | Foglio mensile dei costi per cliente | I file Costi F.O. (uno Amazon, uno GLS) con tutti i costi del mese per voce: il sito prepara i fogli da spostarci dentro. |
-| **Open book** | Fatturazione a costi documentati | Il contratto GLS: ogni mese si fatturano a GLS i costi del mese prima (pedaggi di due mesi prima) più costi accessori, 7 % di struttura e 6,5 % di margine. |
-| **Accantonamenti** | Costi maturati non ancora pagati | Straordinari, ferie e permessi del mese che verranno pagati dopo: nel F.O. si tolgono quelli del mese prima e si aggiungono quelli del mese. |
-| **Competenza** | Mese di competenza | Il mese in cui il lavoro è stato fatto, diverso dal mese in cui arriva la fattura o si paga la busta (registrazione). |
-| **Tracking** | Fogli presenze delle station | I file con ore e giornate di ogni autista, SIC e STD separati: base delle stime dei costi. |
-| **Badgebox** | Timbrature GLS | L'app con cui il personale GLS timbra: il sito la confronta con le presenze per trovare chi non timbra. |
-| **Teste** | Persone | Numero di persone (per contratto o station), da non confondere con le ore o le giornate. |
+| **E3** | Sede GLS di Castel Maggiore | La sede GLS di Bologna dove lavoriamo in appalto: le sanzioni che GLS dà alla sede per il nostro lavoro ci vengono riaddebitate. |
+| **E301** | Punto A della sede E3 | Un «Punto» della sede di Castel Maggiore, con codici magazzino propri (91xx: 9110 ritardo linea, 9102 non in consegna). Nei report FIFO quasi tutte le spedizioni sono intestate a E301. |
+| **GESC** | Gruppo Executive Società Consortile | La società del gruppo GLS che gestisce linee e centri di smistamento: emette anche sanzioni (linee, carico, peso), che ci vengono riaddebitate come quelle di GLS. |
+| **PDX** | Esito della spedizione | Il codice che dice cosa è successo a una spedizione (consegnata, assente, rifiutata, ritardo linea…), dato dall'autista sul palmare o dal magazzino. Ogni spedizione arrivata ne deve avere uno ogni giorno: senza, 25 € al giorno. |
+| **BRO** | Borderò | L'elenco delle spedizioni: quelle affidate a un autista (firmato sul palmare prima di uscire e al rientro) o quelle arrivate con una linea. La sera i BRO si trasmettono a GLS entro le 23:45. |
+| **PDC** | Prova di consegna | La firma di chi riceve il pacco, con nome e cognome leggibili. Senza PDC la spedizione si paga: 100 € più il valore della merce (OP04). |
+| **NAP** | Nulla Al Passaggio | La prova che l'autista è passato per un ritiro che non era pronto: il palmare chiede nome, cognome e firma della persona contattata. Incompleto o senza firma: 25 € (OS08). |
+| **FIFO** | Prima il vecchio | First in, first out: le spedizioni arrivate prima escono prima. GLS sanziona quelle ferme da troppi giorni: 5 € al 3° giorno netto di ritardo, poi 2,50 €. Il Report FIFO arriva ogni giorno; la colonna FIFO ALERT = SI dice quali caricare per prime. |
+| **MRS** | File mensile della resa | Il file che GLS manda ogni mese con arrivate, consegnate nei tempi, resa e performance di ogni sede: da lì si calcola la resa mancata (SA10). |
+| **C/A** | Contrassegno | L'importo che il destinatario paga alla consegna, in contanti, POS o assegno come scritto sulla spedizione. Non incassato: 10% con minimo 50 € (OP06). |
+| **ServiceNow** | Piattaforma ticket di GLS | Dove si segnalano eventi esterni (scioperi, meteo, linee in ritardo), reclami e richieste di storno. GLS toglie un evento esterno dal calcolo delle sanzioni solo se c'è il ticket, aperto il giorno stesso. |
+| **PLUS** | Spedizioni di valore | Colli con merce di valore o appetibile (Safe Plus): viaggiano in gabbie sigillate e hanno un'area dedicata. Se si perdono per una procedura non rispettata si pagano per intero. |
+| **ROD** | Ritorno documenti firmati | Servizio in cui l'autista fa firmare (o timbrare) un documento al destinatario e lo riporta. Busta vuota o documento non firmato: SA13 15 €, poi OP26 250 €. E-ROD è la versione con il documento da scansionare. |
+| **FDV** | Foglio di viaggio | Il documento della linea: con la lettura del foglio di viaggio e del badge dell'autista all'arrivo si fissa l'ora di arrivo, cioè la prova di un ritardo linea. |
+| **OPS** | Ufficio operativo di GLS | La direzione operativa GLS: riceve le notifiche dei problemi in distribuzione (PDX 19) e decide sulle controversie, per esempio sui disconoscimenti di firma (150 € alla sede che perde). |
+| **PO.00** | Procedura Addebiti & Sanzioni | La procedura GLS con tutte le sanzioni e i loro importi (Rev.65 del 30/04/2026). Tutte le tabelle sono nel vademecum «Penali GLS». |
+| **Giacenza** | Spedizione in attesa di istruzioni | Spedizione non consegnabile (assente al 2° passaggio, rifiutata, indirizzo errato…) che resta in sede finché il mittente non dà lo svincolo. Si apre la sera stessa. |
+| **Svincolo** | Istruzioni su una giacenza | La risposta del mittente su una giacenza: riconsegna, reso, inoltro. Se arriva entro le 18:00 si lavora in giornata; se non si rispetta: SA03 5 €. |
+| **Backlog** | Arretrato | Le spedizioni ancora in sede che dovevano essere consegnate. Il lunedì costa 5 € ognuna oltre il 5% della media degli arrivi, a meno di consegnare il 155% della media tra sabato e lunedì. |
+| **Linea** | Camion tra le sedi GLS | Il camion che di notte porta la merce in sede (arrivi) o la sera la porta via (partenze). L'ultima linea di E3 è prevista alle 7:00: oltre 45 minuti di ritardo si usa 9010 con PDX 17. |
+| **Resa Inbound** | Consegnate nei tempi ÷ arrivate | La percentuale di spedizioni arrivate in sede e consegnate nei tempi, ogni mese. Sotto il target (94%, detto a voce da GLS) scatta la resa mancata, SA10. |
+| **Delivery Performance** | Consegnate nei tempi ÷ consegnabili | La misura del contratto: comprende anche l'arretrato. Minimo 95%; dal 1/10/2026 sotto il 92% si toglie lo 0,8% del fatturato per ogni punto. |
 
 ### Mezzi e spese
 
@@ -59,10 +112,3 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Lista Targhe** | Elenco dei mezzi | Il file di riferimento della flotta: foglio Attivi (targa, station, contratto) e Cessati (mezzi riconsegnati). |
 | **Sostitutivo** | Mezzo sostitutivo | Il furgone dato dal noleggiatore mentre il nostro è in officina: non si paga. |
 | **Canone** | Costo mensile del noleggio | Quanto si paga al mese per un furgone a noleggio; dalla fattura del noleggiatore, altrimenti stimato. |
-
-### Sito
-
-| Sigla | Significato | In pratica |
-|---|---|---|
-| **Audit** | Registro delle modifiche | Chi ha fatto cosa e quando sul sito: ogni salvataggio importante lascia una riga. |
-| **Anteprima** | Prova prima di salvare | Il sito mostra cosa cambierebbe: nulla si scrive finché non premi Applica o Salva. |

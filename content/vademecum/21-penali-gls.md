@@ -109,6 +109,8 @@ Il target di E3 (94%) è stato detto **a voce** il 3/12/2026: va fatto confermar
 
 Si emettono entro il giorno dopo l'anomalia; lo storno entro 2 giorni dall'emissione.
 
+**Ritiro dimenticato:** si pagano tutte e due, la sanzione GLS **OS07 (100 €)** e la penale del contratto **(25,82 €)**: 125,82 € a ritiro.
+
 ### Da pratiche e segnalazioni
 
 | Codice | Cosa | Importo |
