@@ -130,9 +130,11 @@ export function avviaMeteo(m: Meteo, opz: { festa?: "carnevale" | "pasqua" | nul
       for (const d of gocce) {
         const dx = vento * d.v * 0.45 * k, dy = d.v * k;
         if (sulRiquadro(d.x, d.y, dy) || d.y + dy >= H - 2) {
-          const y = sulRiquadro(d.x, d.y, dy) ? riq.t : H - 2;
+          const suR = sulRiquadro(d.x, d.y, dy), y = suR ? riq.t : H - 2;
           if (schizzi.length < 160 && !ridotto) for (let i = 0; i < 2; i++) schizzi.push({ x: d.x, y, vx: (R() - 0.5) * 2.4, vy: -1.5 - R() * 1.6, vita: 1 });
-          Object.assign(d, goccia(false)); continue;
+          // sul riquadro la goccia fa lo schizzo e continua a cadere sotto: niente zona asciutta sotto il login
+          if (suR) d.y = riq.b + 2 + R() * 30; else Object.assign(d, goccia(false));
+          continue;
         }
         d.x += dx; d.y += dy; if (d.x < -120) d.x = W + 100; if (d.x > W + 120) d.x = -100;
         g.moveTo(d.x, d.y); g.lineTo(d.x - vento * d.l * 0.45, d.y - d.l);
@@ -148,7 +150,7 @@ export function avviaMeteo(m: Meteo, opz: { festa?: "carnevale" | "pasqua" | nul
       const suR = sulRiquadro(c.x, c.y, dy);
       if (suR || c.y + dy >= H - c.r) {
         c.y = suR ? riq.t - c.r : H - c.r; c.vy = -c.vy * 0.38; c.vx += (R() - 0.5) * 2; c.rimbalzi++;
-        if (c.rimbalzi > 2) Object.assign(c, chicco(false));
+        if (c.rimbalzi > 2) { if (suR) { c.y = riq.b + 2; c.vy = 3; c.rimbalzi = 2; } else Object.assign(c, chicco(false)); }
       } else c.y += dy;
       const gr = g.createRadialGradient(c.x - c.r * 0.3, c.y - c.r * 0.3, 0, c.x, c.y, c.r);
       gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "rgba(205, 225, 245, .85)");
