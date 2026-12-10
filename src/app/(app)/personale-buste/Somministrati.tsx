@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { Guida } from "@/components/Guida";
@@ -25,8 +26,10 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("SCADONO");
-  const [station, setStation] = useState("TUTTE");
+  // ?ds= (dal Cruscotto): l'elenco parte già sulla station, con tutti i contratti attivi
+  const dsUrl = (useSearchParams().get("ds") ?? "").toUpperCase();
+  const [filtro, setFiltro] = useState<Filtro>(dsUrl ? "ATTIVI" : "SCADONO");
+  const [station, setStation] = useState(dsUrl || "TUTTE");
   // i contratti arrivano impacchettati (vedi pacco.ts) e già del solo cliente aperto
   const cs = useMemo(() => (dati ? spacchetta(dati.contratti) : []).filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")), [dati, gls]);
   const al = dati?.versione ?? oggi;

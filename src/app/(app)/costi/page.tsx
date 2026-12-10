@@ -2,6 +2,8 @@ import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { FiltroDs, dsScelta } from "@/components/FiltroDs";
+import { codiciDs } from "@/domain/fatture/fatturato";
 import { meseSucc, mesiPayroll, stimaSicPagataNel, utenteCosti, versioniCDL } from "./dati";
 
 export const dynamic = "force-dynamic";
@@ -10,12 +12,15 @@ export const metadata = { title: "Costi del personale — FleetDSP" };
 const eur = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 
 /** Indice: griglia mesi × (stima STD, stima SIC, ADIT ricevuto, payroll ricevuto, delta %). */
-export default async function CostiPage() {
+export default async function CostiPage({ searchParams }: { searchParams: Promise<{ ds?: string }> }) {
   await utenteCosti();
+  // ?ds=: solo quella DS (stime, ADIT e payroll per station), per arrivare dal Cruscotto già filtrati
+  const ds = dsScelta((await searchParams).ds);
+  const cod = ds ? codiciDs(ds) : undefined;
   const [stime, adit, payroll, versioni] = await Promise.all([
-    db.stimaCosti.groupBy({ by: ["mese", "popolazione", "creataIl"], where: { voce: "TOTALE" }, _sum: { importo: true }, orderBy: { creataIl: "asc" } }).catch(() => []),
-    db.aditRiga.groupBy({ by: ["meseFattura"], _sum: { costo: true } }).catch(() => []),
-    mesiPayroll(),
+    db.stimaCosti.groupBy({ by: ["mese", "popolazione", "creataIl"], where: { voce: "TOTALE", ...(cod ? { station: { in: cod } } : {}) }, _sum: { importo: true }, orderBy: { creataIl: "asc" } }).catch(() => []),
+    db.aditRiga.groupBy({ by: ["meseFattura"], where: cod ? { station: { in: cod } } : undefined, _sum: { costo: true } }).catch(() => []),
+    mesiPayroll(cod),
     versioniCDL(),
   ]);
   const mesi = new Set<string>();
@@ -29,15 +34,16 @@ export default async function CostiPage() {
   const elenco = [...mesi].sort().reverse();
   const stSic = new Map(await Promise.all(elenco.map(async (m) => {
     const s = await stimaSicPagataNel(meseSucc(m));
-    return [m, s ? s.righe.filter((r) => r.voce === "TOTALE").reduce((t, r) => t + r.importo, 0) : 0] as const;
+    return [m, s ? s.righe.filter((r) => r.voce === "TOTALE" && (!cod || cod.includes(r.station))).reduce((t, r) => t + r.importo, 0) : 0] as const;
   })));
   const delta = (s?: number, c?: number) => (s && c ? `${(((s - c) / c) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always" })} %` : "—");
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Soldi · Costo del personale" title="Costi del personale"
         subtitle="STD (Adecco): costo di competenza del mese, confrontato con l'ADIT che arriva ~5 settimane dopo. SIC (interni): busta che si paga il 27 del mese dopo, confrontata con i Costi del personale PS." />
+      <FiltroDs base="/costi" attiva={ds} />
       <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Mesi<Guida cosa={"Per ogni mese la stima del costo del personale e il costo vero, per i somministrati (STD) e per i dipendenti (SIC)."} da={"Le stime salvate in Fine mese; l'ADIT (fattura dell'agenzia) per gli STD; il report payroll \"Costi del personale PS\" per i SIC."} come={"Scarto = (stima − costo vero) ÷ costo vero. Per i SIC si confronta la paga del 27 del mese dopo (senza tredicesime, liquidazioni e GLS) con la stima di quella stessa busta: lo stesso abbinamento e lo stesso totale del Consuntivo."} perche={"Per vedere subito quanto la stima si è avvicinata al costo vero, mese per mese. Il mese apre Fine mese; ADIT, paga e scarti aprono il Consuntivo del mese con il dettaglio per station."} /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Mesi{ds ? ` · solo ${ds}` : ""}<Guida cosa={"Per ogni mese la stima del costo del personale e il costo vero, per i somministrati (STD) e per i dipendenti (SIC)."} da={"Le stime salvate in Fine mese; l'ADIT (fattura dell'agenzia) per gli STD; il report payroll \"Costi del personale PS\" per i SIC."} come={"Scarto = (stima − costo vero) ÷ costo vero. Per i SIC si confronta la paga del 27 del mese dopo (senza tredicesime, liquidazioni e GLS) con la stima di quella stessa busta: lo stesso abbinamento e lo stesso totale del Consuntivo."} perche={"Per vedere subito quanto la stima si è avvicinata al costo vero, mese per mese. Il mese apre Fine mese; ADIT, paga e scarti aprono il Consuntivo del mese con il dettaglio per station."} /></h2>
         {elenco.length === 0 ? (
           <p className="text-sm text-ink-muted">Nessuna stima salvata e nessun consuntivo caricato. Si parte da <Link className="underline" href="/costi/parametri">Parametri e anagrafica</Link>: controlla tariffe e festivi e carica l&apos;anagrafica CDL. Poi <Link className="underline" href="/costi/fine-mese">Fine mese</Link> → Calcola costi → Salva stima.</p>
         ) : (

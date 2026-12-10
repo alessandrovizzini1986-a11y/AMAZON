@@ -106,8 +106,8 @@ export async function anagraficaRighe(versione: string) {
   }));
 }
 
-export async function mesiPayroll() {
-  const r = await db.payrollRiga.groupBy({ by: ["mesePaga"], where: { componente: { notIn: ["RECLASS", "GLS"] } }, _sum: { importo: true }, _count: { _all: true } }).catch(() => []);
+export async function mesiPayroll(stazioni?: string[]) {
+  const r = await db.payrollRiga.groupBy({ by: ["mesePaga"], where: { componente: { notIn: ["RECLASS", "GLS"] }, ...(stazioni ? { station: { in: stazioni } } : {}) }, _sum: { importo: true }, _count: { _all: true } }).catch(() => []);
   return r.map((x) => ({ mese: x.mesePaga, importo: Number(x._sum.importo ?? 0), righe: x._count._all })).sort((a, b) => b.mese.localeCompare(a.mese));
 }
 
