@@ -1324,6 +1324,26 @@ model SituazioneManuale {
 }
 
 // Telefono: chiave = IMEI. inWind = nel foglio "terminali" del file Wind (noleggio a canone).
+// Censimento delle SIM con le station (titolare 10/12/2026, lo segue Sara): un file Excel unico condiviso su SharePoint,
+// compilato dai dispatcher e caricato in Telefoni e SIM → Censimento. Chiave = numero (resta anche quando si ricarica il
+// file Wind, che riscrive la tabella Sim). La chiusura di un numero passa per fasi e la decide il titolare.
+model SimCensimento {
+  numero      String    @id
+  station     String? // station che l'ha dichiarata (scheda del file o "Numeri in più")
+  uso         String? // ASSEGNATO | ROTAZIONE | UFFICIO | NON_TROVATA | NON_NOSTRA
+  assegnatoA  String?
+  ruolo       String?
+  note        String?
+  compilatoDa String?
+  altre       String? // altre station che l'hanno rivendicata (conflitto)
+  caricatoIl  DateTime  @default(now())
+  caricatoDa  String
+  fase        String? // ELENCO_A_TUTTI | RISPONDE | NON_RISPONDE | SOSPESA | RIATTIVATA | CESSATA
+  faseIl      DateTime?
+  faseDa      String?
+  faseNota    String?
+}
+
 model Telefono {
   id           String    @id @default(cuid())
   imei         String    @unique
