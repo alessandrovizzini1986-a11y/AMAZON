@@ -34,11 +34,14 @@ export function Furgoncino({ m, festa = null, maschera = null, evento = null }: 
   const chiave = m.notte ? "notte" : m.tipo;
   useEffect(() => {
     // all'arrivo saluta con una frase sul meteo
-    const prima = festa === "carnevale" && maschera ? maschera.frase : festa ? FRASI_FESTA[festa][0] : evento ?? FRASI_METEO[chiave]?.[0];
+    // alba e tramonto non si commentano se piove, nevica o c'è nebbia: lì conta il meteo
+    const coperto = ["pioggia", "temporale", "grandine", "neve", "nebbia"].includes(m.tipo);
+    const ev = evento && !(coperto && /alba|tramonto/.test(evento)) ? evento : null;
+    const prima = festa === "carnevale" && maschera ? maschera.frase : festa ? FRASI_FESTA[festa][0] : ev ?? FRASI_METEO[chiave]?.[0];
     const t = setTimeout(() => setFrase(prima ?? "Ciao! 🚐"), 2600);
     const via = setTimeout(() => setFrase(null), 8000);
     return () => { clearTimeout(t); clearTimeout(via); };
-  }, [chiave, festa, maschera, evento]);
+  }, [chiave, festa, maschera, evento, m.tipo]);
   const parla = () => {
     if (!sacchetto.current.length) sacchetto.current = [...FRASI, ...(FRASI_METEO[chiave] ?? []), ...(FRASI_METEO[chiave] ?? []), ...(festa ? [...FRASI_FESTA[festa], ...FRASI_FESTA[festa]] : []), ...(maschera ? [maschera.frase] : []), ...(evento ? [evento, evento] : [])].sort(() => Math.random() - 0.5);
     setFrase(sacchetto.current.pop()!);
