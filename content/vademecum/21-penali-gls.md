@@ -23,8 +23,8 @@ Fonti: contratto di appalto PUD Bologna (1/1/2026) con gli allegati A, B, B bis,
 | **PDX** | L'esito di una spedizione, dato dall'autista sul palmare o dal magazzino |
 | **Codice magazzino (9xxx)** | L'"autista finto" a cui si assegna la merce che resta in sede: dice perché non è uscita |
 | **PDC** | Prova di consegna: firma (nome e cognome leggibili) di chi riceve |
-| **NAP** | Avviso di passaggio di un **ritiro** non fatto, con nome e firma del referente |
-| **Avviso di passaggio** | Il biglietto lasciato al destinatario assente |
+| **NAP** | *Nulla Al Passaggio*: la prova che si è passati per un **ritiro** non riuscito, con nome, cognome e firma della persona contattata. Serve per addebitare il passaggio |
+| **Avviso di passaggio** | MOD.48: l'etichetta compilata in ogni parte e attaccata in vista sulla porta o sulla cassetta del destinatario assente (per i ritiri, con l'orario) |
 | **BRO / borderò** | L'elenco delle spedizioni affidate a un autista o arrivate con una linea |
 | **Linea** | Il camion che porta la merce in sede di notte (arrivi) o la porta via la sera (partenze) |
 | **Wave** | Ogni uscita dei furgoni del mattino |
@@ -185,8 +185,8 @@ OP27 e OP28: storno fino al 75% se entro 30 giorni si dimostra l'adeguamento all
 
 | Codice | Vuol dire | Conta come colpa nostra? |
 |---|---|---|
-| 9010 (9110) | Ritardo linea | No, con PDX 17 e ticket |
-| 9067 (9167) | Chiusura esercizio | No, con PDX 67 |
+| 9010 (9110) | Ritardo linea oltre la tolleranza (E3: 45 minuti) | No, con PDX 17 e ticket |
+| 9067 (9167) | Destinatario chiuso per festa patronale, ponte, orario ridotto | No, con PDX 67 |
 | 9009 (9109) | Prenotazione / concordata | No |
 | 9001 (9101) | Fermo deposito | No |
 | 9019 (9119) | Fermo deposito non ritirato (poi PDX 10 per 3 giorni, poi giacenza) | No, se esitato ogni giorno |
@@ -195,6 +195,8 @@ OP27 e OP28: storno fino al 75% se entro 30 giorni si dimostra l'adeguamento all
 | 9007 (9107) | Località a 48/72 ore | No, nei tempi |
 | 9002 (9102) | Non in consegna | **Sì** |
 | 0 | Non esiste | **Sì**: mai usarlo |
+
+**Consegne a terzi (PO.07):** portineria solo se il mittente lo chiede nelle note; luogo sicuro (con la foto dei colli) o vicino solo se scelti dal destinatario con la Flex Delivery; GLS Shop con nome e firma del negoziante; Locker senza firma. Altrimenti è OP16.
 
 **PDX (ALL.47)**
 
@@ -208,7 +210,7 @@ OP27 e OP28: storno fino al 75% se entro 30 giorni si dimostra l'adeguamento all
 | 8 | Chiuso per turno | Riconsegna |
 | 10 | Fermo deposito non ritirato | Al 3° giorno giacenza |
 | 14 | Consegna concordata | Il giorno previsto |
-| 17 | Ritardo linea (almeno 15 minuti) | Riconsegna |
+| 17 | Ritardo linea: tolleranza 45 min se l'ultima linea è prevista entro le 7:30 (E3: 7:00), 30 entro le 8:30, 15 dopo. Mai per il capoluogo | Riconsegna |
 | 19 | Problemi in distribuzione (con notifica a OPS) | Riconsegna |
 | 22 / 23 | Località a 48 / 72 ore | Riconsegna |
 | 24 | Scondizionato | Istruzioni o giacenza |
@@ -217,7 +219,7 @@ OP27 e OP28: storno fino al 75% se entro 30 giorni si dimostra l'adeguamento all
 | 29 / 16 | Reso / inoltro | Chiusura automatica |
 | 34 / 35 | Consegna differita / affidata a corrispondente | **Solo località autorizzate: E3 non lo è** |
 | 66 | In attesa di istruzioni | Giacenza |
-| 67 | Chiusura esercizio (con 9067) | Consegna alla riapertura |
+| 67 | Esercizio del destinatario chiuso per festa, ponte, orario ridotto (con 9067) | Consegna alla riapertura |
 | 68 / 69 | Indirizzo errato / mancato contatto telefonico | Giacenza, con motivazione |
 | 70 / 71 | Document Return rifiutato / mancante | |
 | 72 | Exchange non effettuabile | Riconsegna o giacenza |
@@ -233,6 +235,7 @@ OP27 e OP28: storno fino al 75% se entro 30 giorni si dimostra l'adeguamento all
 | Scondizionati ed eccedenze registrati | 10 minuti | IO.04, IO.05 |
 | Letture arrivi trasmesse | 2,5 ore dall'ultima linea | IO.06 |
 | Mancanze ed eccedenze trasmesse | 3 ore dall'ultima linea | IO.06 |
+| Ritardo linea per E3 (ultima linea prevista alle 7:00) | oltre 45 minuti | IO.17 §5.16 |
 | Express 12 | consegna entro le 12:00 (controllo 10:30 e 11:30) | IO.42 |
 | Ritiri assegnati | 13:00 (controllo 15:00 e 17:00) | PRO-HDL-E3 |
 | Svincoli di giacenza arrivati entro le 18:00 | in giornata | PO.11 |
@@ -276,4 +279,6 @@ Da far confermare a GLS per scritto prima di usarlo in una contestazione:
 - che il ticket ServiceNow lo apra **GLS E3** per noi;
 - il calcolo della SA10 sulle **sole spedizioni sotto il target** (ricostruito sui dati di agosto: 7.420 € calcolati, 7.377 € addebitati);
 - il ritardo di **due mesi** tra il mese e il mandato;
-- se le spedizioni del Punto **E301** contano insieme a quelle di E3 nelle sanzioni FIFO.
+- se le spedizioni del Punto **E301** contano insieme a quelle di E3 nelle sanzioni FIFO;
+- quale sia il **capoluogo** che E3 deve servire anche con la linea in ritardo;
+- quale codice usare quando è **la sede** a lavorare a orario ridotto (il 9067 è per il destinatario chiuso).

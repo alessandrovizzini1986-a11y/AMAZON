@@ -82,7 +82,7 @@ Due voci fanno l'89%. Tutte e due dipendono da **quante spedizioni consegniamo i
 | Codice | Vuol dire | Quando | Effetto |
 |---|---|---|---|
 | **9010** | Ritardi linea | La linea è arrivata tardi | Causa esterna. Con **PDX 17** e ticket |
-| **9067** | Chiusura esercizio | Festività, ponte, orario ridotto | Giornata non lavorata, non conta |
+| **9067** | Chiusura esercizio | Il **destinatario** (negozio, azienda) è chiuso per festa patronale, ponte o orario ridotto | Non conta: riconsegna alla riapertura |
 | **9009** | Prenotazione / concordata | Consegna su appuntamento | Fuori dal FIFO |
 | **9001** | Fermo deposito | Il cliente ritira in sede | Fuori dal FIFO |
 | **9002** | Non in consegna | Mancano autisti, furgoni, spazio: **colpa nostra** | Conta per resa, FIFO e backlog |
@@ -94,10 +94,10 @@ Due voci fanno l'89%. Tutte e due dipendono da **quante spedizioni consegniamo i
 
 | PDX | Vuol dire | Pesa su di noi? |
 |---|---|---|
-| 17 | Ritardo linea (almeno 15 minuti) | No, se insieme a 9010 |
+| 17 | Ritardo linea, oltre la tolleranza (per E3 **45 minuti**) | No, se insieme a 9010 |
 | 19 | Problemi in distribuzione (incidente, guasto) | No, se c'è il ticket a OPS |
 | 28 | Non in consegna (merce ferma, con 9002) | Sì |
-| 67 | Chiusura esercizio (con 9067) | No |
+| 67 | Destinatario chiuso per festa, ponte, orario ridotto (con 9067) | No |
 | 1 / 7 | Assente al 1° / 2° passaggio | No, se vero e con avviso |
 | 6 / 8 | Chiuso per ferie / per turno | No, se vero |
 | 4 | Rifiutato | No |
@@ -108,11 +108,11 @@ Due voci fanno l'89%. Tutte e due dipendono da **quante spedizioni consegniamo i
 
 **Altro errore visto:** da fine ottobre la merce rimasta in sede finiva sul codice autista **0**, che nell'elenco GLS non esiste. Va su 9002 se è colpa nostra, su 9010 se è la linea.`,
       esercizi: [
-        g("a", scelta("La linea arriva con 40 minuti di ritardo e 300 spedizioni non escono. Che codici usi?", ["9002 e PDX 28", "9010 e PDX 17, più il ticket ServiceNow", "Codice 0, poi si vede"], 1, "Ritardo linea = 9010 + PDX 17 (ALL.12 e ALL.47), e ticket ServiceNow per farlo togliere dal calcolo."),
-          scelta("La linea arriva 25 minuti dopo l'orario e una parte del giro salta. Su quale codice magazzino va la merce che resta?", ["9010", "9002", "9067"], 0, "Oltre 15 minuti di ritardo linea: 9010 con PDX 17.")),
+        g("a", scelta("L'ultima linea arriva con 70 minuti di ritardo e 300 spedizioni non escono. Che codici usi?", ["9002 e PDX 28", "9010 e PDX 17, più il ticket ServiceNow", "Codice 0, poi si vede"], 1, "Ritardo linea = 9010 + PDX 17 (ALL.12 e ALL.47), e ticket ServiceNow per farlo togliere dal calcolo."),
+          scelta("L'ultima linea, prevista alle 7:00, arriva alle 8:05 e una parte del giro salta. Su quale codice magazzino va la merce che resta?", ["9010", "9002", "9067"], 0, "65 minuti, oltre la tolleranza di 45 minuti per una linea prevista entro le 7:30: 9010 con PDX 17.")),
         g("b", scelta("Oggi mancano due autisti e 180 spedizioni restano in sede. Che codice?", ["9010", "9002 con PDX 28", "9067"], 1, "Mancano autisti: è colpa nostra. 9002 è il codice onesto; il ritardo linea qui non c'entra."),
           scelta("Un furgone è in officina e 90 spedizioni restano in sede. Che codice?", ["9002 con PDX 28", "9010 con PDX 17", "9001"], 0, "Manca un furgone: causa nostra, 9002 con PDX 28.")),
-        g("c", scelta("È il ponte del 2 giugno e la sede lavora a orario ridotto. Le spedizioni non in consegna vanno su…", ["9002", "9067 con PDX 67", "0"], 1, "Chiusura esercizio: 9067 con PDX 67. Non conta come ritardo nostro.")),
+        g("c", scelta("Un'azienda destinataria è chiusa per la festa del patrono. Cosa si usa per le sue spedizioni?", ["9002 e PDX 28", "9067 e PDX 67", "PDX 77"], 1, "IO.17: il 67 «chiusura esercizio» si usa quando l'esercizio del destinatario è chiuso per festa patronale, ponte o orario ridotto.")),
         g("d", scelta("Un autista chiude una spedizione con PDX 77 senza dire perché. Come la legge GLS?", ["Come colpa del destinatario", "Come colpa nostra", "Non la conta"], 1, "77 senza un motivo vale come colpa nostra: ogni 77 si chiede all'autista la sera.")),
         g("f", scelta("Una linea arriva in ritardo e la merce del Punto A (E301) non esce. Su quale codice va?", ["9110, il ritardo linea del Punto A", "9102", "9010 per forza"], 0, "ALL.12: il Punto A ha i suoi codici; 9110 è il ritardo linea, come 9010 per la sede.")),
         g("e", scelta("Perché il codice 0 non va mai usato?", ["Perché costa 25 €", "Perché non esiste nell'ALL.12 e GLS lo tratta come arretrato nostro", "Perché blocca il palmare"], 1, "Il codice autista 0 non è tra i codici GLS: la merce risulta arretrato nostro senza nessuna giustificazione.")),
@@ -264,7 +264,7 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
 
 **Esempio.** Una sera 40 spedizioni restano senza esito perché un autista rientra tardi e nessuno controlla. Il giorno dopo: 40 × 25 € = **1.000 €**. Se restano così due giorni, **2.000 €**.
 
-**La PDX deve dire il vero.** *Assente* (PDX 1) solo se l'autista è passato e ha lasciato l'**avviso di passaggio**; *chiuso per ferie* (6) o *per turno* (8) solo se lo è. Un "assente" falso, se il cliente reclama, diventa **SQ08 (100 €)** e, se c'è dolo, **VI06 (300 €)**.
+**La PDX deve dire il vero.** *Assente* (PDX 1) solo se l'autista è passato e ha lasciato l'**avviso di passaggio** (MOD.48: l'etichetta compilata in ogni parte, attaccata in vista sulla porta o sulla cassetta della posta); *chiuso per ferie* (6) o *per turno* (8) solo se lo è. Un "assente" falso, se il cliente reclama, diventa **SQ08 (100 €)** e, se c'è dolo, **VI06 (300 €)**.
 
 **La firma sul palmare.** Nome e cognome di chi ritira. Non valgono una **sigla**, «**illeggibile**», il **solo nome** o un **nome incompleto** (PO.08 §5.1.5): altrimenti **SA09**.
 
@@ -305,7 +305,7 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
 
 **Come si evita**
 - **Firma vera** del destinatario o di chi è autorizzato a ritirare, nome e cognome leggibili.
-- **Posto vero**: consegna all'indirizzo della bolla; un vicino o un negozio solo se previsto dal servizio o autorizzato.
+- **Posto vero**: consegna all'indirizzo della bolla. La **portineria** solo se il mittente lo chiede nelle note; il **luogo sicuro** (con la foto dei colli) o il vicino solo se il destinatario li ha scelti con la Flex Delivery (PO.07, IO.42).
 - La sera si controllano le firme e le PDC pubblicate (punto di blocco delle 20:00).
 - Una richiesta di PDC da un'altra sede si evade **entro 24 ore**.`,
       esercizi: [
@@ -334,7 +334,7 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
 
 Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del giorno prima: non farlo e non dirlo è **OP18 (250 €)**, dirlo in tempo è comunque **OP19 (125 €)** più i costi.
 
-**I ritiri.** Un ritiro dimenticato è **OS07, 100 €** (più **25,82 €** di penale del contratto se non è motivato). Altre sanzioni sui ritiri: esito con il codice sbagliato **15 €**, avviso di passaggio del ritiro (**NAP**) incompleto o senza firma leggibile **25 €**.
+**I ritiri.** Un ritiro dimenticato è **OS07, 100 €** (più **25,82 €** di penale del contratto se non è motivato). Altre sanzioni sui ritiri: esito con il codice sbagliato **15 €**; **NAP** (*Nulla Al Passaggio*, la prova che siamo passati e il ritiro non era pronto: il palmare chiede **nome, cognome e firma** della persona contattata) incompleto o senza firma leggibile **25 €**. Se il cliente è assente si lascia anche l'**avviso di passaggio** (MOD.48) **con l'orario**.
 
 **Esempio vero: ottobre 2026.** 4 ritiri non fatti, 5 Express 12 e 8 ROD/E-ROD sono costati **670 €**.
 
@@ -429,6 +429,8 @@ Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del gior
 
 > PO.00 §7.2, nota: *«Nel calcolo della sanzione (Resa Inbound e FIFO) si tiene conto degli eventi esogeni (scioperi, avverse condizioni meteo, …) nella misura in cui gli stessi hanno impattato la capacità distributiva della sede. Sono considerati solo gli eventi segnalati mediante piattaforma ServiceNow.»*
 
+**Quando una linea è "in ritardo" (IO.17 §5.16).** Dipende dall'orario previsto dell'**ultima linea**: prevista entro le 7:30 → tolleranza **45 minuti**; entro le 8:30 → 30; dopo → 15. L'ultima linea di E3 è prevista alle **7:00**: la PDX 17 vale solo oltre i **45 minuti**. E **il capoluogo si serve sempre**: la PDX 17 non vale per le sue spedizioni (salvo ultima linea dopo le 11:45). Quale sia il capoluogo per E3 (Bologna?) va confermato con GLS.
+
 **La prova del ritardo linea.** L'ora di arrivo la fissa la **lettura del foglio di viaggio e del badge** dell'autista della linea, da fare **appena arriva** (anche se le ribalte sono occupate); se è in ritardo il palmare chiede **causale e firma** dell'autista (PO.06 §5.3). Così il ritardo lo scrive GLS stessa.
 
 **ServiceNow** è la piattaforma di ticket di GLS: ogni segnalazione ha un numero, una data e un'ora. L'accesso ce l'ha il personale GLS di E3: **noi chiediamo, loro aprono** (accordo da fissare per scritto con il referente).
@@ -437,11 +439,11 @@ Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del gior
 
 | Evento | Codice | Chi | Entro |
 |---|---|---|---|
-| Ultima linea con più di 15 minuti di ritardo | merce rimasta su **9010**, **PDX 17**; ora reale nel foglio Linee | Responsabile di turno | Mattina stessa |
+| Ultima linea in ritardo oltre la tolleranza | merce rimasta su **9010**, **PDX 17**; ora reale nel foglio Linee | Responsabile di turno | Mattina stessa |
 | Il ritardo della linea blocca parte del giro | **Ticket** con orario e spedizioni coinvolte; numero nel Check | Resp. di turno → referente GLS E3 | In giornata |
 | Incidente, guasto, imprevisto sul giro | Spedizioni rimaste con **PDX 19** + ticket | Autista → resp. di turno | In giornata |
 | Sciopero, neve, allerta meteo, blocco stradale | **Ticket** con evento e impatto sul giro | Resp. di turno → referente GLS E3 | In giornata |
-| Festività, ponte, orario ridotto | **9067 + PDX 67** | Resp. di turno | Giorno stesso |
+| Destinatario chiuso per festa patronale, ponte, orario ridotto | **9067 + PDX 67** | Autista / resp. di turno | Giorno stesso |
 
 **Esempio vero.** Il **25 novembre 2026** sono rimaste in sede **4.767 spedizioni** in un giorno (performance del 19%). Da solo quel giorno vale quasi tutta la resa mancata di novembre. Se la causa era esterna, con un ticket aperto il giorno stesso non sarebbe contato.
 
@@ -455,7 +457,7 @@ Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del gior
           scelta("C'è uno sciopero dei trasporti e 600 spedizioni restano in sede. Cosa serve perché GLS non le conti?", ["Il ticket ServiceNow in giornata", "Una foto del cartello dello sciopero sul gruppo WhatsApp", "Basta il codice 9002"], 0, "Senza ticket ServiceNow l'evento esterno non viene tolto dal calcolo.")),
         g("b", scelta("Un furgone ha un incidente alle 11 con 70 spedizioni a bordo non consegnate. Che esito danno?", ["PDX 77", "PDX 19 e ticket a OPS", "PDX 1 (assente)"], 1, "Problemi in distribuzione: PDX 19, da notificare a OPS con il ticket ServiceNow.")),
         g("c", scelta("Chi apre il ticket ServiceNow per noi?", ["Lo apre l'autista dal palmare", "Il personale GLS di E3, su nostra richiesta", "Nessuno: si apre da solo"], 1, "L'accesso a ServiceNow ce l'ha GLS E3: noi chiediamo, loro aprono. L'accordo va fissato per scritto.")),
-        g("d", scelta("La linea arriva con 10 minuti di ritardo. Si usa il 9010 + PDX 17?", ["Sì, sempre", "No: il ritardo linea vale da 15 minuti in su", "Solo il sabato"], 1, "ALL.47: PDX 17 per una linea arrivata con almeno 15 minuti di ritardo.")),
+        g("d", scelta("L'ultima linea di E3, prevista alle 7:00, arriva con 30 minuti di ritardo. Si usa il 9010 + PDX 17?", ["Sì, sempre", "No: per una linea prevista entro le 7:30 la tolleranza è di 45 minuti", "Solo il sabato"], 1, "IO.17 §5.16: tolleranza di 45 minuti se l'ultima linea è prevista entro le 7:30, 30 minuti entro le 8:30, 15 oltre. La PDX 17 non vale per il capoluogo.")),
       ],
       approfondisci: [VADEMECUM],
     },
