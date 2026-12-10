@@ -69,6 +69,10 @@ Titolare 10/12/2026, lo segue Sara: Mezzi → Telefoni e SIM → Censimento SIM 
 
 Regola dei corsi (titolare 10/12/2026): il test di una lezione sta **a parte**, dopo la lezione, in una schermata senza il testo (`?test=1`), così le risposte non si leggono sopra; chi torna a rileggere trova domande diverse al rientro (`cambiaDomande`, conta un tentativo).
 
+## Pagina di accesso: cielo vero, meteo e feste
+
+Prompt in `docs/ux-guida/PROMPT_meteo_login.md` (titolare 10/12/2026). Tutto l'anno il cielo vero di Bologna (`src/app/login/cielo/`: periodo del giorno alba/giorno/tramonto/notte, sole e luna nella posizione e fase vere, eclissi visibili dall'Italia in `ECLISSI`, calcolo sul posto senza rete); sole e luna non passano mai sul riquadro di accesso. Dal 7 gennaio a fine novembre il meteo vero (`src/app/login/meteo/`, Open-Meteo dal browser, copia 30 minuti; sede Bologna, posizione solo su richiesta «Usa il meteo di dove sei», coordinate arrotondate, non salvate) e il furgoncino assistente (`Furgoncino.tsx`) al posto del pupazzo. Feste (`src/app/login/feste/calendario.ts`): Carnevale con la maschera della regione più vicina (solo se la posizione è già data), Pasqua, Ferragosto. A Natale resta neve e pupazzo; se a Bologna nevica davvero il pupazzo lo dice. Pagina leggera: motori e furgoncino si scaricano solo quando servono. Prove: `/login?meteo=…&cielo=…&luna=…&eclissi=…&festa=…&maschera=…`.
+
 ## Ferie, ROL ed ex festività
 
 Titolare 10/12/2026: Costi → Ferie, ROL ed ex festività (`/costi/ferie`, solo super admin, `debitoFerie` in `src/lib/personale/debitoFerie.ts`) mostra per station il valore dei saldi di oggi, la proiezione al 31/12 e le ore di ROL ed ex festività da smaltire entro il 31 marzo; il Cruscotto ha in alto il riquadro "ROL ed ex festività da smaltire entro il 31/03" (da dicembre a marzo, `rolExfInScadenza`). Stessi conti di Buste paga → Ferie e permessi: non rifarli in un altro modo.

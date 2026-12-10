@@ -105,6 +105,8 @@ export function avviaNeve(o: {
   fase: Fase; vivo: boolean; oggi: Date; salva: (s: { vivo: boolean; volato: boolean }) => void;
   /** doppio tocco sul pupazzo: apre il mini gioco (easter egg) */
   gioca?: () => void;
+  /** nevica davvero fuori (meteo della sede): il pupazzo lo fa notare */
+  nevicaFuori?: Promise<boolean>;
 }): () => void {
   let berretto = false;
   try { berretto = localStorage.getItem(CHIAVE_BERRETTO) === "1"; } catch { /* niente */ }
@@ -892,6 +894,16 @@ export function avviaNeve(o: {
   else if (festa && (o.vivo || o.fase === "saluta")) parla(festa.saluto, 5000);
   else if (o.fase === "saluta") parla(fraseApertura(["Buon anno! Resto qui fino al 7 gennaio ☃", "Ancora qualche giorno e volo via ❄", "Le feste finiscono, io resisto ☃"]), 5000);
   else if (o.vivo) parla(fraseApertura(), 4500);
+  // neve vera fuori dalla finestra (meteo della sede): lo dice il pupazzo, o il fumetto se non è ancora costruito
+  let timerFuori: ReturnType<typeof setTimeout> | null = null;
+  o.nevicaFuori?.then((si) => {
+    if (!si || o.fase === "vola") return;
+    timerFuori = setTimeout(() => {
+      const f = "Toh, nevica anche fuori dallo schermo! 👉 Guarda dalla finestra 🪟";
+      if (pz.vivo) parla(f, 7000);
+      else { suggerimento.textContent = f; suggerimento.style.opacity = "1"; setTimeout(() => { suggerimento.style.opacity = "0"; }, 7000); }
+    }, 6500);
+  });
 
   const visibile = () => { cancelAnimationFrame(raf); pausa = false; ultimoInput = tempoOra(); if (!document.hidden && !pz.finito) { ultimo = tempoOra(); raf = requestAnimationFrame(passo); } };
   const ridimensiona = () => { misura(); sveglia(); };
@@ -915,7 +927,7 @@ export function avviaNeve(o: {
   raf = requestAnimationFrame(passo);
 
   function ferma() {
-    cancelAnimationFrame(raf); clearTimeout(timerSugg);
+    cancelAnimationFrame(raf); clearTimeout(timerSugg); if (timerFuori) clearTimeout(timerFuori);
     window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerdown", giu); window.removeEventListener("pointerleave", via);
     document.removeEventListener("pointerleave", via); window.removeEventListener("resize", ridimensiona); document.removeEventListener("visibilitychange", visibile);
     window.removeEventListener("keydown", tasto); window.removeEventListener("focusin", tasto);

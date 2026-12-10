@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CHIAVE_PUPAZZO, CHIAVE_SPENTA, dataDiProva, faseNeve, stagioneDi, type Fase, type StatoPupazzo } from "./neve/fase";
+import { meteoSede } from "./meteo/rete";
 
 const leggiStato = (): StatoPupazzo | null => { try { return JSON.parse(localStorage.getItem(CHIAVE_PUPAZZO) ?? "null"); } catch { return null; } };
 
@@ -17,6 +18,8 @@ export function Neve() {
 
   useEffect(() => {
     const prova = new URLSearchParams(location.search).get("neve");
+    // con ?meteo=… o ?festa=… si prova il meteo o un'altra festa: niente neve di Natale
+    if (new URLSearchParams(location.search).get("meteo") || new URLSearchParams(location.search).get("festa")) return;
     try {
       if (prova === "ricomincia") localStorage.removeItem(CHIAVE_PUPAZZO);
       // c'era il pulsante "Ferma la neve": chi l'aveva premuto ritrova la neve
@@ -30,6 +33,9 @@ export function Neve() {
   useEffect(() => {
     if (!giorno || giocando) return;
     const { fase, oggi } = giorno, stagione = stagioneDi(oggi), stato = leggiStato();
+    // mentre nevica il cielo è coperto: velo chiaro sullo sfondo e sole e luna che si vedono appena (Cielo.tsx)
+    const main = document.querySelector("main.auth-backdrop");
+    if (fase !== "vola") main?.setAttribute("data-meteo", "neve");
     let ferma: (() => void) | null = null, annullato = false;
     void import("./neve/motore").then(({ avviaNeve }) => {
       if (annullato) return;
@@ -37,9 +43,11 @@ export function Neve() {
         fase, oggi, vivo: !!stato && stato.stagione === stagione && stato.vivo,
         salva: (s) => { try { localStorage.setItem(CHIAVE_PUPAZZO, JSON.stringify({ stagione, vivo: s.vivo, volato: s.volato })); } catch { /* niente */ } },
         gioca: fase === "vola" ? undefined : () => setGiocando(true),
+        // neve vera a Bologna (sede, nessuna posizione chiesta durante le feste); prova: ?fuori=neve
+        nevicaFuori: new URLSearchParams(location.search).get("fuori") === "neve" ? Promise.resolve(true) : meteoSede().then((x) => x?.tipo === "neve").catch(() => false),
       });
     });
-    return () => { annullato = true; ferma?.(); };
+    return () => { annullato = true; ferma?.(); main?.removeAttribute("data-meteo"); };
   }, [giorno, giocando]);
 
   // il mini gioco: si scarica solo adesso

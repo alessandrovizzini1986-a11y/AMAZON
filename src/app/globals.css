@@ -485,3 +485,52 @@ main { transition: opacity 0.2s ease; }
 /* sigle del glossario nei testi del vademecum e dei corsi */
 .vd-prose abbr.vd-sigla { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .vd-prose abbr.vd-sigla:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+
+/* ── Pagina di accesso: cielo vero e meteo (docs/ux-guida/PROMPT_meteo_login.md) ──
+   lo sfondo segue il periodo del giorno (data-cielo, tutto l'anno); il meteo (data-meteo, dopo le feste) ci mette sopra
+   un velo: più luminoso con il sole, più scuro con nuvole, pioggia e temporale */
+.auth-backdrop { position: relative; transition: background 1.5s ease; }
+/* il velo del meteo sta sotto il riquadro di accesso (z-10) e sotto i canvas del cielo e del meteo */
+.auth-backdrop::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.5s ease, background 1.5s ease; }
+.auth-backdrop[data-cielo="giorno"] { background: linear-gradient(180deg, #3f8fd8 0%, #7db9ea 55%, #cfe6f8 100%); }
+.auth-backdrop[data-cielo="alba"] { background: linear-gradient(180deg, #34508f 0%, #8f7fb8 38%, #f0a58f 72%, #ffd59e 100%); }
+.auth-backdrop[data-cielo="tramonto"] { background: linear-gradient(180deg, #2b2f6b 0%, #7a4f8f 35%, #e2774f 72%, #ffb36b 100%); }
+.auth-backdrop[data-cielo="notte"] { background: radial-gradient(60% 50% at 80% 15%, rgb(120 140 200 / 0.16), transparent 60%), linear-gradient(180deg, #050d22 0%, #0b1a38 60%, #122650 100%); }
+.auth-backdrop[data-meteo="sole"]::before { opacity: 1; background: radial-gradient(55% 50% at 82% 12%, rgb(255 240 190 / 0.35), transparent 60%); }
+.auth-backdrop[data-meteo="nuvole"]::before { opacity: 1; background: rgb(120 132 148 / 0.42); }
+.auth-backdrop[data-meteo="nebbia"]::before { opacity: 1; background: rgb(196 203 210 / 0.6); }
+.auth-backdrop[data-meteo="neve"]::before { opacity: 1; background: rgb(190 200 214 / 0.42); }
+.auth-backdrop[data-meteo="pioggia"]::before { opacity: 1; background: rgb(28 36 48 / 0.58); }
+
+.meteo-chip {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 25;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; max-width: calc(100vw - 32px);
+  padding: 6px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.82); color: #1b2533; font-size: 13px; font-weight: 600;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); backdrop-filter: blur(6px);
+}
+.meteo-chip-btn { color: #1f5fa8; text-decoration: underline; font-weight: 600; min-height: 32px; }
+.meteo-spiega {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 26; width: min(420px, calc(100vw - 32px));
+  padding: 14px 16px; border-radius: 14px; background: #fff; color: #1b2533; font-size: 14px; line-height: 1.45; box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+}
+
+.furgoncino { position: fixed; left: max(12px, 3vw); bottom: max(8px, 2vh); z-index: 22; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; animation: furgoncino-arriva 2.4s cubic-bezier(.2,.7,.3,1) both; }
+.furgoncino-corpo { display: block; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.25)); animation: furgoncino-salto .5s ease; }
+.furgoncino-ruota { animation: furgoncino-gira .5s linear 5; }
+.furgoncino-tergi { transform-origin: 126px 56px; animation: furgoncino-tergi 1.1s ease-in-out infinite alternate; }
+.furgoncino-fascio { animation: furgoncino-fari 3s ease-in-out infinite alternate; }
+.furgoncino-fumetto {
+  position: absolute; left: 20px; bottom: calc(100% + 6px); width: max-content; max-width: min(260px, 70vw);
+  padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: #fff; color: #1b2533; font-size: 13px; font-weight: 600; line-height: 1.3;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.2); animation: furgoncino-fumetto .3s ease both;
+}
+@keyframes furgoncino-arriva { from { transform: translateX(-120%); } to { transform: none; } }
+@keyframes furgoncino-gira { to { transform: rotate(360deg); } }
+@keyframes furgoncino-salto { 0% { transform: translateY(0); } 40% { transform: translateY(-10px) rotate(-2deg); } 100% { transform: translateY(0); } }
+@keyframes furgoncino-tergi { from { transform: rotate(0deg); } to { transform: rotate(-38deg); } }
+@keyframes furgoncino-fari { from { opacity: .55; } to { opacity: 1; } }
+@keyframes furgoncino-fumetto { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) { .furgoncino-corpo { width: 104px; height: 75px; } }
+@media (prefers-reduced-motion: reduce) { .furgoncino, .furgoncino-corpo, .furgoncino-ruota, .furgoncino-tergi, .furgoncino-fascio { animation: none; } }
+/* sui cieli chiari la scritta sotto il riquadro diventa scura, per leggerla */
+.auth-backdrop:is([data-cielo="giorno"], [data-cielo="alba"]):not([data-meteo="pioggia"]) p.text-slate-400 { color: #24324a; }
