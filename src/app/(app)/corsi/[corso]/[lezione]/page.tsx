@@ -13,10 +13,12 @@ import { TrackingFinto } from "@/components/TrackingFinto";
 import { FacSimile } from "@/components/FacSimile";
 import { Esercizi } from "./Esercizi";
 import { TrackingVero } from "./TrackingVero";
+import { HoLetto } from "./HoLetto";
+import { Rileggi } from "./Rileggi";
 
 export const dynamic = "force-dynamic";
 
-export default async function LezionePage({ params, searchParams }: { params: Promise<{ corso: string; lezione: string }>; searchParams: Promise<{ ripasso?: string; v?: string }> }) {
+export default async function LezionePage({ params, searchParams }: { params: Promise<{ corso: string; lezione: string }>; searchParams: Promise<{ ripasso?: string; v?: string; test?: string }> }) {
   const user = await requireUser();
   const { corso: id, lezione: slug } = await params;
   const q = await searchParams;
@@ -41,12 +43,23 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
   // i documenti di esempio si mostrano solo se sono davvero nel database
   const presenti = new Set(fac.map((f) => f.file));
   const dopo = c.lezioni[i + 1], prima = c.lezioni[i - 1];
+  // il test sta a parte, dopo la lezione, in una schermata senza il testo: così le risposte non si leggono sopra
+  // (titolare 10/12/2026). Tornando a rileggere, al rientro le domande cambiano.
+  const inTest = !c.guida && q.test === "1";
+  const base = `/corsi/${c.id}/${l.slug}`;
+  const conQ = (x: Record<string, string>) => { const u = new URLSearchParams({ ...(ripasso ? { ripasso: "1" } : {}), ...(stato !== "aperta" && q.v ? { v: q.v } : {}), ...x }); return `${base}${u.size ? `?${u}` : ""}`; };
 
   return (
     <article className="mx-auto flex max-w-4xl flex-col gap-6">
       <PageHeader eyebrow={`${c.titolo} · lezione ${i + 1} di ${c.lezioni.length}`} title={l.titolo} subtitle={`${l.obiettivo} Circa ${l.minuti} minuti.`} />
       {ripasso && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Stai guardando questa lezione in ripasso, come tutor: gli esercizi si correggono ma non contano come lezione superata.</p>}
-      {stato === "superata" && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">Lezione già superata: puoi rileggerla e rifare gli esercizi quando vuoi, l&apos;avanzamento non cambia.</p>}
+      {stato === "superata" && !c.guida && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">Lezione già superata: puoi rileggerla e rifare gli esercizi quando vuoi, l&apos;avanzamento non cambia.</p>}
+      {inTest ? (
+        <div className="card flex flex-wrap items-center gap-3 p-4">
+          <p className="mr-auto text-sm"><b>Test della lezione.</b> Il testo qui non c&apos;è: rispondi con quello che hai imparato.{stato === "aperta" ? " Se torni a rileggere, al rientro le domande cambiano." : ""}</p>
+          <Rileggi corso={c.id} slug={l.slug} conta={stato === "aperta"} href={stato === "aperta" ? base : conQ({ v: String(variante + 1) })} />
+        </div>
+      ) : <>
       <div className="card p-4 md:p-6"><VademecumContent html={renderMarkdown(l.testo)} /></div>
       {l.figure && (
         <section className="card flex flex-col gap-5 p-4 md:p-6" aria-label="Come lo vedi nel file">
@@ -78,12 +91,25 @@ export default async function LezionePage({ params, searchParams }: { params: Pr
           ))}
         </section>
       )}
+      {l.consigli && (
+        <section className="card flex flex-col gap-2 border-brand/30 bg-brand-light p-4 md:p-6" aria-label="Consigli">
+          <h2 className="text-[19px] font-semibold">💡 Consigli pratici</h2>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px]">{l.consigli.map((x) => <li key={x}>{x}</li>)}</ul>
+        </section>
+      )}
       {l.approfondisci && (
         <p className="text-sm text-ink-muted">Per approfondire: {l.approfondisci.map((a, k) => <span key={a.href}>{k > 0 && " · "}<Link className="underline" href={a.href}>{a.label}</Link></span>)}</p>
       )}
-      <Esercizi key={variante} corso={c.id} slug={l.slug} esercizi={l.esercizi.map((g) => vista(g, variante))} variante={variante} conta={stato === "aperta"}
-        dopo={dopo ? { href: `/corsi/${c.id}/${dopo.slug}`, titolo: dopo.titolo } : null} tentativi={tentativi} />
-      {l.trackingVero && <TrackingVero />}
+      </>}
+      {c.guida ? <HoLetto corso={c.id} slug={l.slug} letta={stato === "superata"} dopo={dopo ? { href: `/corsi/${c.id}/${dopo.slug}`, titolo: dopo.titolo } : null} />
+        : !inTest ? (
+          <div className="card flex flex-wrap items-center gap-3 p-4">
+            <p className="mr-auto text-sm">{stato === "superata" ? "Lezione superata: puoi rifare il test quando vuoi." : `Hai letto tutto? Il test ha ${l.esercizi.length} domande e si fa senza il testo davanti.`}</p>
+            <Link href={conQ({ test: "1" })} className="btn-primary">Fai il test →</Link>
+          </div>
+        ) : <Esercizi key={variante} corso={c.id} slug={l.slug} esercizi={l.esercizi.map((g) => vista(g, variante))} variante={variante} conta={stato === "aperta"}
+        dopo={dopo ? { href: `/corsi/${c.id}/${dopo.slug}`, titolo: dopo.titolo } : null} tentativi={tentativi} />}
+      {l.trackingVero && !inTest && <TrackingVero />}
       <nav className="flex flex-wrap justify-between gap-3 border-t border-line pt-4 text-sm" aria-label="Lezioni vicine">
         {prima ? <Link className="btn-secondary" href={`/corsi/${c.id}/${prima.slug}`}>← {prima.titolo}</Link> : <span />}
         <Link className="btn-secondary" href="/corsi">Tutte le lezioni</Link>

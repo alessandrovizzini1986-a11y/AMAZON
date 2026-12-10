@@ -60,3 +60,32 @@ export async function impostaBlocco(x: { userId: string; corso: string; bloccato
   await audit({ userId: user.id, action: i.bloccato ? "corso.blocca" : "corso.apri", entity: "CorsoBlocco", entityId: i.userId, meta: { corso: i.corso } });
   revalidatePath("/corsi");
 }
+
+/** Corso guida (senza esercizi): segna la lezione come letta. */
+export async function segnaLetta(x: { corso: string; slug: string }): Promise<void> {
+  const user = await requireUser();
+  assertCan(user, "vademecum.view");
+  const i = z.object({ corso: z.string().min(1).max(40), slug: z.string().min(1).max(60) }).parse(x);
+  const c = corso(i.corso), l = c?.lezioni.find((z1) => z1.slug === i.slug);
+  if (!c || !l || !c.guida) throw new Error("Lezione inesistente");
+  const chiave = chiaveLezione(c.id, l.slug);
+  await db.corsoProgresso.upsert({ where: { userId_lezione: { userId: user.id, lezione: chiave } }, create: { userId: user.id, lezione: chiave, tentativi: 1, superataIl: new Date() }, update: { ultimoIl: new Date(), superataIl: new Date() } });
+  revalidatePath("/corsi");
+}
+
+/**
+ * Chi è nel test e torna a rileggere la lezione: al rientro le domande cambiano (conta come un tentativo), così non si
+ * copiano le risposte dal testo. Solo per la lezione ancora da superare.
+ */
+export async function cambiaDomande(x: { corso: string; slug: string }): Promise<void> {
+  const user = await requireUser();
+  assertCan(user, "vademecum.view");
+  const i = z.object({ corso: z.string().min(1).max(40), slug: z.string().min(1).max(60) }).parse(x);
+  const c = corso(i.corso), l = c?.lezioni.find((z1) => z1.slug === i.slug);
+  if (!c || !l || c.guida) throw new Error("Lezione inesistente");
+  const righe = await db.corsoProgresso.findMany({ where: { userId: user.id, lezione: { startsWith: `${c.id}/` } } });
+  const superate = new Set(righe.filter((r) => r.superataIl).map((r) => r.lezione.slice(c.id.length + 1)));
+  if (statoLezioni(c, superate)[c.lezioni.indexOf(l)] !== "aperta") return;
+  const chiave = chiaveLezione(c.id, l.slug);
+  await db.corsoProgresso.upsert({ where: { userId_lezione: { userId: user.id, lezione: chiave } }, create: { userId: user.id, lezione: chiave, tentativi: 1 }, update: { tentativi: { increment: 1 }, ultimoIl: new Date() } });
+}

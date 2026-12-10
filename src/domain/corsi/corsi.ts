@@ -49,8 +49,14 @@ export type Lezione = {
   /** fac-simile del Compliance Tool mostrati sotto il testo: cosa sono e cosa guardare */
   /** `nostro` = un documento nostro, caricato davvero, da mostrare sotto il fac-simile (src/domain/compliance/esempi.ts) */
   facSimile?: { file: string; titolo: string; guarda: string; nostro?: { file: string; nota: string }[] }[];
+  /** consigli pratici mostrati sotto il testo (nei corsi «guida» al posto degli esercizi) */
+  consigli?: string[];
 };
-export type Corso = { id: string; titolo: string; descrizione: string; perChi: string; lezioni: Lezione[] };
+/**
+ * `guida` = corso da leggere, senza esercizi (titolare 10/12/2026, censimento SIM: «il test è inutile, dalle dei tips»):
+ * tutte le lezioni aperte, consigli al posto degli esercizi, si segna «Ho letto».
+ */
+export type Corso = { id: string; titolo: string; descrizione: string; perChi: string; lezioni: Lezione[]; guida?: boolean };
 
 export const TOLLERANZA_NUMERI = 0.05;
 
@@ -101,6 +107,7 @@ export function correggi(l: Lezione, tentativo: number, risposte: Record<string,
 export type StatoLezione = "superata" | "aperta" | "chiusa";
 /** Superate quelle fatte; aperta la prima non fatta; chiuse le altre. */
 export function statoLezioni(c: Corso, superate: Set<string>): StatoLezione[] {
+  if (c.guida) return c.lezioni.map((l) => (superate.has(l.slug) ? "superata" : "aperta"));
   let aperta = false;
   return c.lezioni.map((l) => {
     if (superate.has(l.slug)) return "superata";
@@ -120,7 +127,8 @@ export function problemiCorso(c: Corso): string[] {
     if (!/^[a-z0-9-]+$/.test(l.slug)) err.push(`${dove}: slug non valido`);
     if (slug.has(l.slug)) err.push(`${dove}: slug ripetuto`);
     slug.add(l.slug);
-    if (!l.esercizi.length) err.push(`${dove}: senza esercizi`);
+    if (c.guida) { if (l.esercizi.length) err.push(`${dove}: un corso guida non ha esercizi`); if ((l.consigli?.length ?? 0) < 3) err.push(`${dove}: servono almeno 3 consigli`); }
+    else if (!l.esercizi.length) err.push(`${dove}: senza esercizi`);
     const ids = new Set<string>();
     for (const g of l.esercizi) {
       if (ids.has(g.id)) err.push(`${dove}: esercizio ${g.id} ripetuto`);
