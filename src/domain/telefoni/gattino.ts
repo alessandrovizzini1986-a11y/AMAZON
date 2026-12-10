@@ -70,6 +70,15 @@ const giornoRoma = (t: number) => new Date(t).toLocaleDateString("sv-SE", { time
 /** Il primo timer di un giro parte il 16 alle 00:00 (due giorni dopo l'inizio). */
 export const inizioTimer = (giro: string) => new Date(mezzanotte(giro) + 2 * GIORNO);
 
+/** Il gattino arriva 3 giorni prima dell'inizio del giro (11/12 e 11/06): consegna l'incarico e si fa battezzare. */
+export const GIORNI_PRIMA = 3;
+/** Il giro di adesso, contando l'arrivo del gattino 3 giorni prima dell'inizio; null = nessun giro ancora. */
+export function giroDelGattino(ora: Date): string | null {
+  const tra = giornoRoma(ora.valueOf() + GIORNI_PRIMA * GIORNO);
+  const g = giroCensimento(tra);
+  return tra >= g.inizio ? g.inizio : null;
+}
+
 /** Fine del giro: la mezzanotte (ora di Roma) dopo la scadenza, 16/01 o 16/07. */
 export function fineGiro(giro: string): Date {
   return new Date(mezzanotte(giroCensimento(giro).scadenza) + GIORNO);

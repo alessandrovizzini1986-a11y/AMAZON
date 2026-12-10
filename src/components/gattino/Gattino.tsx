@@ -26,6 +26,7 @@ const leggi = (k: string) => { try { return localStorage.getItem(k); } catch { r
 const scrivi = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* niente */ } };
 const it = (d: Date | string) => (typeof d === "string" ? d.slice(0, 10).split("-").reverse().join("/") : d.toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit" }));
 const CAREZZE = ["Frrr… grazie {u}! 😽", "Dai che finiamo tutte le 8 sedi! 💪", "Ancora una grattatina? 😺", "Prrr… che bello lavorare con te 💛", "Mi piace quando aggiorni il censimento! 🐾"];
+const ATTERRAGGI = ["Atterraggio perfetto! 😼", "Miao! Che volo! 🐾", "Sempre sulle zampe 😺", "Ehi, piano! 🙀"];
 const FUSA = ["Prrr… 😺", "Ogni settimana un file nuovo e io resto felice 💛", "Le sedi hanno aggiornato SharePoint? Io aspetto qui", "Doppio clic su di me per vedere la mia energia 🔋"];
 
 type Onboarding = "incarico" | "testo" | "nome" | "regole" | null;
@@ -57,7 +58,11 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   const [addio, setAddio] = useState(false);
   const [corsoFesta, setCorsoFesta] = useState(false);
   const [audio, setAudio] = useState(false);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  // fisica come il pupazzo di neve: in aria (trascinato o mentre cade) non passeggia
+  const [inAria, setInAria] = useState(false);
+  const [atterrato, setAtterrato] = useState(0);
+  const pista = useRef<HTMLDivElement>(null);
+  const fis = useRef({ alza: 0, v: 0, vx: 0, raf: 0, rimbalzato: false, presoDa: 0, px: 0 });
   const [lato, setLato] = useState<{ destra: boolean; sotto: boolean; tel: React.CSSProperties | null }>({ destra: true, sotto: false, tel: null });
   const [nome, setNome] = useState("");
   const [err, setErr] = useState("");
@@ -79,13 +84,13 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   useEffect(() => { const t = setInterval(() => setOra(new Date()), 30_000); return () => clearInterval(t); }, []);
   // cosa ricordare tra una pagina e l'altra: posizione, audio, regole lette, nascosto, feste viste
   useEffect(() => {
-    try { const p = JSON.parse(leggi(`${chiave}-pos`) ?? "null"); if (p && typeof p.x === "number") setPos({ x: Math.min(p.x, innerWidth - 80), y: Math.min(p.y, innerHeight - 80) }); } catch { /* niente */ }
+    scrivi(`${chiave}-pos`, null); // la posizione trascinata non si tiene più: ricade sempre giù
     setAudio(leggi("gattino-audio") === "1");
   }, [chiave]);
   useEffect(() => {
+    // le regole compaiono da sole solo subito dopo il nome (su un altro telefono non si ripetono: c'è il «?»)
     if (stato === "SENZA_NOME") setOnb((o) => o ?? (gp.incarico ? "incarico" : "nome"));
-    else if (g.nome && !leggi(`${chiave}-regole`) && stato !== "ADOTTATO" && stato !== "ADDIO") setOnb((o) => (o === null || o === "nome" ? "regole" : o));
-  }, [stato, chiave, gp.incarico, g.nome]);
+  }, [stato, gp.incarico]);
   useEffect(() => { setNascosto(leggi(`${chiave}-nascosto`) === "1" && (stato === "FELICE" || stato === "ADOTTATO" || stato === "PAUSA")); }, [chiave, stato]);
   useEffect(() => { if (stato === "ADOTTATO" && !leggi(`${chiave}-festa`)) setFesta(true); }, [chiave, stato]);
   useEffect(() => { setAddio(stato === "ADDIO" && !leggi(`${chiave}-addio`)); }, [chiave, stato]);
@@ -116,7 +121,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   }, [tranquillo]);
 
   const nelCorsoAttivo = (pathname?.startsWith("/corsi/censimento-sim") ?? false) && gp.corso.lette < gp.corso.totale;
-  const puoVagare = tranquillo && !pos && !frase && !nelCorsoAttivo;
+  const puoVagare = tranquillo && !inAria && !frase && !nelCorsoAttivo;
   useLayoutEffect(() => {
     const el = io.current;
     if (!puoVagare || !el || matchMedia("(prefers-reduced-motion: reduce)").matches) { setInCammino(false); return; }
@@ -164,7 +169,67 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
 
   // al centro (benvenuto, regole, feste) o trascinato: via la posizione scritta dalla passeggiata
   const centroRef = useRef(false);
-  useLayoutEffect(() => { if (centroRef.current && io.current && !pos) { io.current.style.left = ""; xRef.current = null; } });
+  useLayoutEffect(() => { if (centroRef.current && io.current && !inAria) { io.current.style.left = ""; io.current.style.bottom = ""; fis.current.alza = 0; xRef.current = null; } });
+
+  // ── la caduta: gravità come il pupazzo, un piccolo rimbalzo, schiacciato all'atterraggio ──
+  const scrivePosto = () => {
+    const el = io.current, f = fis.current;
+    if (!el) return;
+    el.style.bottom = f.alza > 0 ? `${f.alza}px` : "";
+    if (corpoPasso.current) corpoPasso.current.style.transform = inAriaRef.current ? `rotate(${Math.max(-28, Math.min(28, -f.vx * 1.6))}deg)` : "";
+  };
+  const inAriaRef = useRef(false);
+  const cadi = () => {
+    const f = fis.current, el = io.current;
+    if (!el || f.raf) return;
+    inAriaRef.current = true; setInAria(true); f.rimbalzato = false;
+    let prima = performance.now();
+    const passo = (ora2: number) => {
+      const dt = Math.min(3, (ora2 - prima) / 16.7); prima = ora2;
+      f.v += 0.7 * dt; f.alza -= f.v * dt;
+      if (f.vx) {
+        const w = el.getBoundingClientRect().width || 90;
+        let x = (xRef.current ?? el.getBoundingClientRect().left) + f.vx * dt;
+        if (x < 4 || x > innerWidth - w - 4) { x = Math.max(4, Math.min(innerWidth - w - 4, x)); f.vx *= -0.5; }
+        xRef.current = x; el.style.left = `${x}px`; f.vx *= 0.97;
+      }
+      if (f.alza <= 0) {
+        f.alza = 0;
+        if (!f.rimbalzato && f.v > 13) { f.v = -f.v * 0.28; f.rimbalzato = true; }
+        else {
+          f.v = 0; f.vx = 0; f.raf = 0; inAriaRef.current = false; scrivePosto();
+          setInAria(false); setAtterrato((a) => a + 1);
+          return;
+        }
+      }
+      scrivePosto();
+      f.raf = requestAnimationFrame(passo);
+    };
+    f.raf = requestAnimationFrame(passo);
+  };
+  // scorrendo la pagina in giù il gattino resta attaccato alla pagina e poi ricade sul fondo visibile; in su il fondo lo spinge
+  useEffect(() => {
+    let y0 = scrollY;
+    const su = () => {
+      const d = scrollY - y0; y0 = scrollY;
+      const f = fis.current, el = io.current;
+      if (!el || !d || centroRef.current || tocco.current?.trascina || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (d > 0) { f.alza = Math.min(f.alza + d, Math.max(0, innerHeight - 220)); f.v = Math.min(f.v, 0); }
+      else f.alza = Math.max(0, f.alza + d);
+      scrivePosto();
+      if (f.alza > 0) cadi();
+    };
+    addEventListener("scroll", su, { passive: true });
+    return () => { removeEventListener("scroll", su); cancelAnimationFrame(fis.current.raf); fis.current.raf = 0; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // atterrato: una frase ogni tanto (non a ogni scroll)
+  useEffect(() => {
+    if (!atterrato) return;
+    if (audio) void miagola();
+    if (Math.random() < 0.35) setFrase(ATTERRAGGI[Math.floor(Math.random() * ATTERRAGGI.length)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atterrato]);
 
   // il fumetto si apre dal lato dove c'è spazio
   const haFumetto = !!(popover || onb || pasto || frase || festa || addio || corsoFesta || stato === "MORTO" || stato === "AFFAMATO" || stato === "CRITICO");
@@ -176,7 +241,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
       ? { position: "fixed", left: 12, right: 12, width: "auto", maxWidth: 384, margin: "0 auto", transform: "none", ...(r.top > innerHeight * 0.45 ? { bottom: innerHeight - r.top + 8, top: "auto" } : { top: r.bottom + 8, bottom: "auto" }) }
       : null;
     setLato({ destra: r.left + r.width / 2 > innerWidth / 2, sotto: r.top < 300, tel });
-  }, [haFumetto, popover, onb, pos]);
+  }, [haFumetto, popover, onb, inAria]);
 
   if (stato === "ADDIO" && !addio) return null;
   const resta = energiaResta(g, ora);
@@ -206,6 +271,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   const giu = (e: React.PointerEvent) => {
     const r = io.current!.getBoundingClientRect();
     tocco.current = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, trascina: false, lungo: false };
+    fis.current.px = e.clientX; fis.current.vx = 0;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     // pressione lunga (mezzo secondo, senza muoversi): energia e tempi, come il doppio clic
     if (premuto.current) clearTimeout(premuto.current);
@@ -215,7 +281,17 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     const t = tocco.current;
     if (!t) return;
     if (!t.trascina && !t.lungo && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 6) { t.trascina = true; if (premuto.current) clearTimeout(premuto.current); }
-    if (t.trascina) setPos({ x: Math.max(0, Math.min(innerWidth - 70, e.clientX - t.dx)), y: Math.max(0, Math.min(innerHeight - 70, e.clientY - t.dy)) });
+    if (t.trascina) {
+      const el = io.current, f = fis.current, fondo = pista.current?.getBoundingClientRect().top ?? innerHeight;
+      if (!el) return;
+      if (!inAriaRef.current) { inAriaRef.current = true; setInAria(true); cancelAnimationFrame(f.raf); f.raf = 0; }
+      const r = el.getBoundingClientRect();
+      const x = Math.max(0, Math.min(innerWidth - r.width, e.clientX - t.dx));
+      // velocità orizzontale per dondolare e per il lancio
+      f.vx = f.vx * 0.6 + (e.clientX - f.px) * 0.4; f.px = e.clientX;
+      f.alza = Math.max(0, Math.min(fondo - 20, fondo - (e.clientY - t.dy + r.height)));
+      f.v = 0; xRef.current = x; el.style.left = `${x}px`; scrivePosto();
+    }
   };
   const su = () => {
     const t = tocco.current;
@@ -223,12 +299,9 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     if (premuto.current) { clearTimeout(premuto.current); premuto.current = null; }
     if (!t || t.lungo) return;
     if (t.trascina) {
-      setPos((p) => {
-        if (!p) return p;
-        // lasciato nella fascia in basso: riprende a passeggiare da lì
-        if (p.y > innerHeight - 200) { xRef.current = p.x; scrivi(`${chiave}-pos`, null); return null; }
-        scrivi(`${chiave}-pos`, JSON.stringify(p)); return p;
-      });
+      // lasciato: cade giù con la gravità, anche con un po' di slancio laterale
+      const f = fis.current; f.vx = Math.max(-18, Math.min(18, f.vx)) / 2;
+      if (f.alza > 0) cadi(); else { inAriaRef.current = false; setInAria(false); scrivePosto(); }
       return;
     }
     if (clic.current) { clearTimeout(clic.current); clic.current = null; setPopover((x) => !x); return; }
@@ -336,20 +409,19 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     fumetto = frase ?? <>Ottimo! Leggi tutte e {gp.corso.totale} le lezioni e clicca «Ho letto» così partiamo super preparati! 🐾 ({gp.corso.lette}/{gp.corso.totale})</>;
   } else {
     // felice o adottato: passeggia; da fermo fa un gesto (saluta con la posa del benvenuto, dorme con quella del riposo)
-    img = !inCammino && gesto === "dorme" ? IMG.riposo : !inCammino && gesto === "saluta" ? IMG.onboarding : IMG.felice; cammina = true;
+    img = inAria ? IMG.onboarding : !inCammino && gesto === "dorme" ? IMG.riposo : !inCammino && gesto === "saluta" ? IMG.onboarding : IMG.felice; cammina = true;
     fumetto = frase;
   }
   if (popover) fumetto = null;
   // la posa dà l'animazione dell'immagine (globals.css, sezione del gattino)
   const posa = img === IMG.mangia ? "mastica" : img === IMG.fame || img === IMG.critico ? "sospira" : img === IMG.fantasma ? "fluttua" : img === IMG.vittoria ? "esulta" : img === IMG.riposo ? "dorme" : inCammino ? "cammina" : cammina ? gesto : "respira";
   centroRef.current = centro;
-  const classi = ["gattino", cammina && !pos && !centro ? "vaga" : "", cuori ? "salta" : "", pos ? "posato" : ""].join(" ");
-  const stile: React.CSSProperties | undefined = pos ? { left: pos.x, top: pos.y } : undefined;
+  const classi = ["gattino", cammina && !centro ? "vaga" : "", cuori ? "salta" : "", inAria ? "in-aria" : "", atterrato % 2 ? "atterra-a" : atterrato ? "atterra-b" : ""].join(" ");
   const bolla = ["gattino-fumetto", grande ? "grande" : "", lato.destra ? "a-destra" : "a-sinistra", lato.sotto ? "sotto" : ""].join(" ");
 
   return (
-    <div className={`gattino-pista ${centro && !pos ? "al-centro" : ""}`}>
-      <div ref={io} className={classi} style={stile}>
+    <div ref={pista} className={`gattino-pista ${centro && !inAria ? "al-centro" : ""}`}>
+      <div ref={io} className={classi}>
         {fumetto && <div className={bolla} style={lato.tel ?? undefined} role="status">{fumetto}</div>}
         {popover && (
           <div className={`${bolla} gattino-scheda`} style={lato.tel ?? undefined} role="dialog" aria-label={`Scheda di ${n}`}>
@@ -382,7 +454,6 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
             <p className="mt-2 text-xs"><span className="font-semibold">Vite:</span> <span aria-label={`${vite} su ${VITE}`}>{"❤️".repeat(vite)}{"🤍".repeat(VITE - vite)}</span> {vite}/{VITE} · <span className="font-semibold">Pasti:</span> {g.pasti}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link href="/telefoni/censimento" className="btn-primary text-xs" onClick={() => setPopover(false)}>Vai al censimento</Link>
-              {pos && <button type="button" className="btn-secondary text-xs" onClick={() => { setPos(null); scrivi(`${chiave}-pos`, null); setPopover(false); }}>Torna a passeggiare</button>}
               {(stato === "FELICE" || stato === "ADOTTATO" || stato === "PAUSA") && (
                 <button type="button" className="btn-secondary text-xs" onClick={() => { scrivi(`${chiave}-nascosto`, "1"); setPopover(false); setNascosto(true); }}>Nascondi per ora</button>
               )}

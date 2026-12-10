@@ -551,6 +551,11 @@ main { transition: opacity 0.2s ease; }
 /* l'ombra a terra: si stringe quando il gattino sale (scritta dal motore della passeggiata) */
 .gattino-ombra { position: absolute; left: 18%; right: 18%; bottom: 1px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .22), transparent); pointer-events: none; }
 .gattino.salta .gattino-verso { animation: gattino-salta .5s ease; }
+/* atterraggio: si schiaccia e torna su (due classi che si alternano, così l'animazione riparte a ogni caduta) */
+.gattino.atterra-a .gattino-verso { animation: gattino-atterra-a .42s cubic-bezier(.3,1.6,.5,1); }
+.gattino.atterra-b .gattino-verso { animation: gattino-atterra-b .42s cubic-bezier(.3,1.6,.5,1); }
+.gattino.in-aria .gattino-ombra { opacity: .35; }
+.gattino.in-aria .gattino-corpo { cursor: grabbing; }
 .gattino-corpo { position: relative; display: block; width: var(--gattino); pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .gattino-corpo:active { cursor: grabbing; }
 .gattino-corpo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .18)); user-select: none; pointer-events: none; }
@@ -596,6 +601,8 @@ main { transition: opacity 0.2s ease; }
 .gattino-coriandoli i { position: absolute; top: 0; width: 6px; height: 9px; border-radius: 2px; background: #f59e0b; animation: gattino-coriandolo 2.4s linear infinite; }
 .gattino-coriandoli i:nth-child(3n) { background: #3b82f6; } .gattino-coriandoli i:nth-child(3n+1) { background: #ec4899; } .gattino-coriandoli i:nth-child(4n) { background: #22c55e; }
 @keyframes gattino-respira { 0%, 100% { scale: 1; } 50% { scale: 1.03; } }
+@keyframes gattino-atterra-a { 0% { scale: 1.16 .8; } 55% { scale: .96 1.05; } 100% { scale: 1 1; } }
+@keyframes gattino-atterra-b { 0% { scale: 1.16 .8; } 55% { scale: .96 1.05; } 100% { scale: 1 1; } }
 @keyframes gattino-stiracchia { 0%, 100% { scale: 1 1; } 40%, 60% { scale: 1.09 .92; } }
 @keyframes gattino-saltella { 0%, 100% { translate: 0 0; scale: 1 1; } 15% { scale: 1.04 .94; } 45% { translate: 0 -12px; scale: .97 1.04; } 80% { translate: 0 0; scale: 1.03 .96; } }
 @keyframes gattino-saluta { 0%, 100% { rotate: 0deg; } 30% { rotate: -3deg; } 60% { rotate: 2deg; } }

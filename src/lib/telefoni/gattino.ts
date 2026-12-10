@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { giroCensimento } from "@/domain/telefoni/censimentoSim";
 import { chiaveLezione } from "@/domain/corsi/corsi";
 import { corso as corsoDi } from "@/content/corsi";
-import { adotta, censimentoCompleto, daAvvisare, nuovoGiro, nutri, pausa, scadenzaDi, statoDi, type Gattino, type Pasto, type Stato } from "@/domain/telefoni/gattino";
+import { adotta, censimentoCompleto, daAvvisare, giroDelGattino, nuovoGiro, nutri, pausa, scadenzaDi, statoDi, type Gattino, type Pasto, type Stato } from "@/domain/telefoni/gattino";
 
 /**
  * Il gattino del censimento SIM nel database (regole in src/domain/telefoni/gattino.ts). Ce l'hanno le persone di
@@ -14,9 +14,8 @@ import { adotta, censimentoCompleto, daAvvisare, nuovoGiro, nutri, pausa, scaden
  */
 
 const oggiRoma = (ora: Date) => ora.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
-/** Il gattino arriva 3 giorni prima dell'inizio del giro (11/12 e 11/06): consegna l'incarico e si fa battezzare. */
-export const GIORNI_PRIMA = 3;
 export const CORSO_CENSIMENTO = "censimento-sim";
+export { giroDelGattino };
 
 /** Chi ha il gattino: letto al massimo ogni 10 minuti, così le altre persone non pagano una query a ogni pagina. */
 export const padroniGattino = unstable_cache(async (): Promise<string[]> => {
@@ -29,13 +28,6 @@ const daRiga = (r: Gattino): Gattino => ({
   nome: r.nome, giro: r.giro, ultimoPasto: r.ultimoPasto, durataOre: r.durataOre, rianimazioni: r.rianimazioni, vintoGiro: r.vintoGiro, adottato: r.adottato,
   pasti: r.pasti, aggiornamenti: r.aggiornamenti, pausaDal: r.pausaDal, pausaSec: r.pausaSec, avvisoFameIl: r.avvisoFameIl, avanzamento: r.avanzamento,
 });
-
-/** Il giro di adesso, contando l'arrivo del gattino 3 giorni prima dell'inizio; null = nessun giro ancora. */
-export function giroDelGattino(ora: Date): string | null {
-  const tra = oggiRoma(new Date(ora.valueOf() + GIORNI_PRIMA * 864e5));
-  const g = giroCensimento(tra);
-  return tra >= g.inizio ? g.inizio : null;
-}
 
 export type VistaGattino = Gattino & {
   stato: Stato; prova: boolean; scadenza: Date; scadenzaGiro: string;

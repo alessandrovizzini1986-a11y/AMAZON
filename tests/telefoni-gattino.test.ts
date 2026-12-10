@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  adotta, battezza, censimentoCompleto, contaNovita, daAvvisare, energia, energiaResta, fineGiro, inizioTimer, msFestivi, nuovoGiro, nutri, pausa, rianima,
+  adotta, battezza, giroDelGattino, censimentoCompleto, contaNovita, daAvvisare, energia, energiaResta, fineGiro, inizioTimer, msFestivi, nuovoGiro, nutri, pausa, rianima,
   scadenzaDi, statoDi, tempoChe, type Gattino, type RigaConfronto,
 } from "@/domain/telefoni/gattino";
 
@@ -117,6 +117,47 @@ describe("gattino del censimento", () => {
     expect(contaNovita(prima, [r("3330000001", "ASSEGNATO", { assegnatoA: " mario  prova " })])).toBe(0);
     expect(contaNovita(prima, [r("3330000001", "ROTAZIONE")])).toBe(1);
     expect(contaNovita(prima, [r("3330000002", "UFFICIO"), r("3330000003", "FERMA"), r("3330000004", null)])).toBe(2);
+  });
+
+  it("arriva l'11/12 (ora di Roma) per il giro del 14/12, e l'11/06 per quello di giugno", () => {
+    expect(giroDelGattino(d("2026-12-10T22:59:00Z"))).toBeNull();
+    expect(giroDelGattino(d("2026-12-10T23:00:00Z"))).toBe("2026-12-14");
+    expect(giroDelGattino(d("2027-03-01T10:00:00Z"))).toBe("2026-12-14");
+    expect(giroDelGattino(d("2027-06-10T21:59:00Z"))).toBe("2026-12-14");
+    expect(giroDelGattino(d("2027-06-10T22:00:00Z"))).toBe("2027-06-14");
+    // battezzato l'11/12: energia al 100% fino al 16/12, prima scadenza il 23/12 alle 00:00
+    const g = sara();
+    expect(energia(g, d("2026-12-11T10:00:00Z"))).toBe(1);
+    expect(scadenzaDi(g, d("2026-12-11T10:00:00Z")).toISOString()).toBe("2026-12-22T23:00:00.000Z");
+  });
+
+  it("un file senza novità non sposta la scadenza; un passo sul censimento sì", () => {
+    const g = prova();
+    const vuoto = nutri(g, 0, dopo(3));
+    expect(vuoto.gattino).toEqual(g);
+    expect(scadenzaDi(vuoto.gattino, dopo(3)).valueOf()).toBe(scadenzaDi(g, dopo(3)).valueOf());
+    const lavoro = nutri(g, 1, dopo(3)).gattino;
+    expect(scadenzaDi(lavoro, dopo(3)).valueOf()).toBe(dopo(10).valueOf());
+  });
+
+  it("i festivi non fanno morire: con 23 ore di energia la vigilia, si arriva al 27/12", () => {
+    const g: Gattino = { ...sara(), ultimoPasto: d("2026-12-18T11:00:00Z") };
+    expect(statoDi(g, d("2026-12-24T12:00:00Z"))).toBe("CRITICO");
+    expect(statoDi(g, d("2026-12-25T12:00:00Z"))).toBe("PAUSA");
+    expect(statoDi(g, d("2026-12-26T22:00:00Z"))).toBe("PAUSA");
+    expect(statoDi(g, d("2026-12-27T08:00:00Z"))).toBe("CRITICO");
+    expect(scadenzaDi(g, d("2026-12-24T12:00:00Z")).toISOString()).toBe("2026-12-27T11:00:00.000Z");
+    expect(statoDi(g, d("2026-12-27T11:00:00Z"))).toBe("MORTO");
+  });
+
+  it("vite: 2/2 → 1/2 → 0/2, poi addio; da adottato non muore più", () => {
+    let g = prova();
+    expect(2 - g.rianimazioni).toBe(2);
+    g = rianima(g, dopo(7)); expect(2 - g.rianimazioni).toBe(1); expect(g.durataOre).toBe(24);
+    g = rianima(g, dopo(8)); expect(2 - g.rianimazioni).toBe(0);
+    expect(statoDi(g, dopo(9))).toBe("ADDIO");
+    const salvo = adotta(prova(), dopo(1));
+    expect(statoDi(salvo, dopo(40))).toBe("ADOTTATO");
   });
 
   it("scrive il tempo che manca", () => {
