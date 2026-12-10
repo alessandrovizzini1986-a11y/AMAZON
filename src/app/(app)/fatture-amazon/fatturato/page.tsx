@@ -42,9 +42,9 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
   const totaleIndicatori = (() => {
     const s = (f: (x: (typeof indicatori)[number]) => number) => indicatori.reduce((a, x) => a + f(x), 0);
     const div = (a: number, b: number) => (b ? Math.round((a / b) * 100) / 100 : null);
-    const t = { rotteND: s((x) => x.rotteND), avereND: s((x) => x.avereND), rotteSD: s((x) => x.rotteSD), avereSD: s((x) => x.avereSD), avereExtra: s((x) => x.avereExtra), avere: s((x) => x.avere) };
-    const rotte = t.rotteND + t.rotteSD;
-    return { ds: "Totale", ...t, rotte, avereRotte: t.avereND + t.avereSD, euroND: div(t.avereND, t.rotteND), euroSD: div(t.avereSD, t.rotteSD), euroPerRotta: div(t.avereND + t.avereSD, rotte), extraPerRotta: div(t.avereExtra, rotte), euroTotalePerRotta: div(t.avere, rotte) };
+    const t = { rotteND: s((x) => x.rotteND), avereND: s((x) => x.avereND), rotteSC: s((x) => x.rotteSC), avereSC: s((x) => x.avereSC), rotteSD: s((x) => x.rotteSD), avereSD: s((x) => x.avereSD), avereExtra: s((x) => x.avereExtra), avere: s((x) => x.avere) };
+    const rotte = t.rotteND + t.rotteSC + t.rotteSD;
+    return { ds: "Totale", ...t, rotte, avereRotte: t.avereND + t.avereSC + t.avereSD, euroND: div(t.avereND, t.rotteND), euroSC: div(t.avereSC, t.rotteSC), euroSD: div(t.avereSD, t.rotteSD), euroPerRotta: div(t.avereND + t.avereSC + t.avereSD, rotte), extraPerRotta: div(t.avereExtra, rotte), euroTotalePerRotta: div(t.avere, rotte) };
   })();
   const link = (q: Record<string, string | number | null>) => `/fatture-amazon/fatturato?${new URLSearchParams(Object.entries({ anno, vista, ...q }).filter(([, v]) => v !== null && String(v) !== "").map(([k, v]) => [k, String(v)])).toString()}`;
   // dettaglio delle fatture dietro una cella o un totale: mese o settimana, station, classe (almeno uno)
@@ -82,14 +82,15 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       ) : vista === "indicatori" ? (
         <section className="card overflow-x-auto p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali. Percentuale in piccolo: sotto l'AVERE next day, same day ed extra = quella parte sul fatturato totale della stessa station nello stesso periodo; sotto l'AVERE totale di una station = la station sul fatturato di tutte le station dello stesso periodo."} perche={"Per confrontare le station a parità di rotte."} /></h2>
+            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. SWA (MFN Pickup, DER1) e cargo bike (DLO4) sono blocchi da 3h54 con una tariffa più bassa: stanno in una colonna a parte, così il next day mostra la rotta standard; nel totale contano. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali. Percentuale in piccolo: sotto l'AVERE next day, same day ed extra = quella parte sul fatturato totale della stessa station nello stesso periodo; sotto l'AVERE totale di una station = la station sul fatturato di tutte le station dello stesso periodo."} perche={"Per confrontare le station a parità di rotte."} /></h2>
             <Link href={link({ vista: "indicatori" })} className={!mese ? "badge-ok" : "badge-neutral"}>anno</Link>
             {[...new Set(att.map((r) => r.mese))].sort((a, b) => a - b).map((m) => <Link key={m} href={link({ vista: "indicatori", mese: m })} className={mese === m ? "badge-ok" : "badge-neutral"}>{MESI[m]}</Link>)}
           </div>
           <table className="table-base text-sm">
             <thead>
-              <tr><th rowSpan={2}>DS</th><th colSpan={3} className="border-l border-line text-center">Next day</th><th colSpan={3} className="border-l border-line text-center">Same day</th><th colSpan={2} className="border-l border-line text-center">Extra</th><th colSpan={3} className="border-l border-line text-center">Totale</th></tr>
+              <tr><th rowSpan={2}>DS</th><th colSpan={3} className="border-l border-line text-center">Next day</th><th colSpan={3} className="border-l border-line text-center">SWA / Cargo bike</th><th colSpan={3} className="border-l border-line text-center">Same day</th><th colSpan={2} className="border-l border-line text-center">Extra</th><th colSpan={3} className="border-l border-line text-center">Totale</th></tr>
               <tr>
+                <th className="border-l border-line text-right">Rotte</th><th className="text-right">AVERE</th><th className="text-right">€/rotta</th>
                 <th className="border-l border-line text-right">Rotte</th><th className="text-right">AVERE</th><th className="text-right">€/rotta</th>
                 <th className="border-l border-line text-right">Rotte</th><th className="text-right">AVERE</th><th className="text-right">€/rotta</th>
                 <th className="border-l border-line text-right">AVERE</th><th className="text-right">per rotta</th>
@@ -100,13 +101,14 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
               <tr key={x.ds} className={x.ds === "Totale" ? "font-semibold" : ""}>
                 <td className="font-mono font-semibold">{x.ds}</td>
                 <td className="border-l border-line text-right">{x.rotteND.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(x.avereND)}<Quota valore={x.avereND} base={x.avere} su="" className="block" /></td><td className="text-right font-mono font-semibold">{eur(x.euroND)}</td>
+                <td className="border-l border-line text-right">{x.rotteSC ? x.rotteSC.toLocaleString("it-IT") : "—"}</td><td className="text-right font-mono">{x.rotteSC ? <>{eur(x.avereSC)}<Quota valore={x.avereSC} base={x.avere} su="" className="block" /></> : "—"}</td><td className="text-right font-mono font-semibold">{eur(x.euroSC)}</td>
                 <td className="border-l border-line text-right">{x.rotteSD ? x.rotteSD.toLocaleString("it-IT") : "—"}</td><td className="text-right font-mono">{x.rotteSD ? <>{eur(x.avereSD)}<Quota valore={x.avereSD} base={x.avere} su="" className="block" /></> : "—"}</td><td className="text-right font-mono font-semibold">{eur(x.euroSD)}</td>
                 <td className="border-l border-line text-right font-mono">{eur(x.avereExtra)}<Quota valore={x.avereExtra} base={x.avere} su="" className="block" /></td><td className="text-right font-mono">{eur(x.extraPerRotta)}</td>
                 <td className="border-l border-line text-right">{x.rotte.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(x.avere)}{x.ds !== "Totale" && <Quota valore={x.avere} base={totaleIndicatori.avere} su="" className="block" />}</td><td className="text-right font-mono font-semibold">{eur(x.euroTotalePerRotta)}</td>
               </tr>
             ))}</tbody>
           </table>
-          <p className="mt-2 text-xs text-ink-faint">Next = classi ND_* (SWA/MFN pickup comprese). Same day contato come il forecast: ogni giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_* (carburante, bonus, abort, training, incentivi, altro), divisi per tutte le rotte. €/rotta con extra = AVERE totale / rotte totali.</p>
+          <p className="mt-2 text-xs text-ink-faint">Next = classi ND_* senza SWA e cargo bike. SWA / Cargo bike = MFN Pickup (le SWA di DER1) e Cargo Electric Bicycle (DLO4): blocchi da 3h54 a 178,17 € e 132,71 €, tenuti a parte perché abbasserebbero il €/rotta del next day; un cargo bike in tariffa (265,42 €) sono due blocchi. Same day contato come il forecast: ogni giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_* (carburante, bonus, abort, training, incentivi, altro), divisi per tutte le rotte. €/rotta con extra = AVERE totale / rotte totali.</p>
         </section>
       ) : (
         <section className="card p-4 md:p-5">

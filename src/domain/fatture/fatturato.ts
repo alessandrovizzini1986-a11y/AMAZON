@@ -68,9 +68,14 @@ export const meseClasse = (righe: RigaFatturato[], anno: number) => {
 /** Settimana Amazon × DS dell'anno. */
 export const settimanaDs = (righe: RigaFatturato[], anno: number, ds = DS_FATTURATO) => griglia(righe.filter((x) => x.anno === anno), (x) => x.week, (x) => x.ds, ds);
 
+/** Classi tenute fuori dal next day nella tabella "Rotte e € per rotta": SWA (MFN Pickup) e cargo bike. */
+export const CLASSI_SWA_CARGO: string[] = ["ND_SWA", "ND_CARGOBIKE"];
+
 export type IndicatoriDs = {
   ds: string;
   rotteND: number; avereND: number; euroND: number | null;
+  /** SWA (MFN Pickup, DER1) e cargo bike (DLO4): rotte da 3h54 a tariffa più bassa, tenute fuori dal next day */
+  rotteSC: number; avereSC: number; euroSC: number | null;
   rotteSD: number; avereSD: number; euroSD: number | null;
   rotte: number; avereRotte: number; euroPerRotta: number | null;
   avereExtra: number; extraPerRotta: number | null;
@@ -78,17 +83,19 @@ export type IndicatoriDs = {
 };
 
 /**
- * Per DS: rotte e € next (classi ND_*, SWA/MFN comprese) e same day (classi SD_*), contate come il forecast:
+ * Per DS: rotte e € next (classi ND_* tranne SWA e cargo bike), SWA/cargo bike (ND_SWA, ND_CARGOBIKE: blocchi da 3h54
+ * a tariffa più bassa, che abbasserebbero il € per rotta del next day) e same day (classi SD_*), contate come il forecast:
  * same day di ogni giorno = A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_*.
  * € per rotta totale = AVERE totale (rotte + extra) / rotte.
  */
 export function indicatoriDs(righe: RigaFatturato[], filtro: (r: RigaFatturato) => boolean = () => true, ds = DS_FATTURATO): IndicatoriDs[] {
-  type Acc = { rotteND: number; avereND: number; avereSD: number; avereExtra: number; sd: Map<string, { a: number; b: number; c: number }> };
-  const nuovo = (): Acc => ({ rotteND: 0, avereND: 0, avereSD: 0, avereExtra: 0, sd: new Map() });
+  type Acc = { rotteND: number; avereND: number; rotteSC: number; avereSC: number; avereSD: number; avereExtra: number; sd: Map<string, { a: number; b: number; c: number }> };
+  const nuovo = (): Acc => ({ rotteND: 0, avereND: 0, rotteSC: 0, avereSC: 0, avereSD: 0, avereExtra: 0, sd: new Map() });
   const m = new Map<string, Acc>(ds.map((d) => [d, nuovo()]));
   for (const r of righe.filter(filtro)) {
     const x = m.get(r.ds) ?? nuovo(); m.set(r.ds, x);
-    if (r.classe.startsWith("ND_")) { x.rotteND += r.quantita; x.avereND += r.avere; }
+    if (CLASSI_SWA_CARGO.includes(r.classe)) { x.rotteSC += r.quantita; x.avereSC += r.avere; }
+    else if (r.classe.startsWith("ND_")) { x.rotteND += r.quantita; x.avereND += r.avere; }
     else if (r.classe.startsWith("SD_")) {
       x.avereSD += r.avere;
       const k = r.data ?? `${r.anno}-${r.mese}-${r.week}`;
@@ -100,9 +107,10 @@ export function indicatoriDs(righe: RigaFatturato[], filtro: (r: RigaFatturato) 
   const div = (a: number, b: number) => (b ? r2(a / b) : null);
   return [...m.entries()].map(([d, x]) => {
     const rotteSD = [...x.sd.values()].reduce((s, g) => s + g.a + Math.max(g.b, g.c), 0);
-    const rotte = x.rotteND + rotteSD, avereRotte = x.avereND + x.avereSD, avere = avereRotte + x.avereExtra;
+    const rotte = x.rotteND + x.rotteSC + rotteSD, avereRotte = x.avereND + x.avereSC + x.avereSD, avere = avereRotte + x.avereExtra;
     return {
       ds: d, rotteND: x.rotteND, avereND: r2(x.avereND), euroND: div(x.avereND, x.rotteND),
+      rotteSC: x.rotteSC, avereSC: r2(x.avereSC), euroSC: div(x.avereSC, x.rotteSC),
       rotteSD, avereSD: r2(x.avereSD), euroSD: div(x.avereSD, rotteSD),
       rotte, avereRotte: r2(avereRotte), euroPerRotta: div(avereRotte, rotte),
       avereExtra: r2(x.avereExtra), extraPerRotta: div(x.avereExtra, rotte),
