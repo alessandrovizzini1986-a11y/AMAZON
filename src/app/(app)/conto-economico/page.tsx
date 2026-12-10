@@ -1,5 +1,6 @@
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
+import { Quota } from "@/components/Quota";
 import { FiltroDs, dsScelta } from "@/components/FiltroDs";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -19,9 +20,10 @@ export const metadata = { title: "Conto economico — FleetDSP" };
 const eur = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 0 }));
 const ETICHETTA: Record<string, string> = { personale: "Personale", mezzi: "Mezzi", carburante: "Carburante", pedaggi: "Pedaggi", parcheggi: "Parcheggi", altri: "Altri" };
 
-function Cella({ f, href }: { f: Fonte; href?: string }) {
+/** `base`: ricavi della stessa riga, per mostrare sotto il peso del costo sul fatturato (docs/ux-guida/PROMPT_percentuali.md) */
+function Cella({ f, href, base }: { f: Fonte; href?: string; base?: number | null }) {
   const testo = f.valore === null ? <span className="text-ink-muted" title={f.fonte}>—</span> : eur(f.valore);
-  return <td className="text-right font-mono" title={f.fonte || undefined}>{href ? <Link className="underline decoration-dotted" href={href}>{testo}</Link> : testo}</td>;
+  return <td className="text-right font-mono" title={f.fonte || undefined}>{href ? <Link className="underline decoration-dotted" href={href}>{testo}</Link> : testo}{base !== undefined && <Quota valore={f.valore} base={base} su="" className="block" />}</td>;
 }
 /** Pagina che compone il numero di una cella (ricavi o voce di costo) per station e mese. */
 function fonteCella(voce: string, st: string, m: string): string | undefined {
@@ -102,14 +104,14 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}${ds ? ` · ${ds}` : ""}` }]} />
       <section id="per-ds" data-scheda="mese" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costi → Consuntivo (ADIT e payroll entrano solo dopo «Salva riconciliazione»: se sono caricati ma non salvati vale ancora la stima), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante (DS Amazon): la stessa regola di Rimborsi: il consuntivo contabile se c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno in fattura (per un mese chiuso è il mese intero), altrimenti l'elaborazione Q8 del mese; per GLS l'elaborazione Q8. Pedaggi: il file Telepass del mese oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
-        <p className="mb-3 text-xs text-ink-muted">Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
+        <p className="mb-3 text-xs text-ink-muted">Sotto ogni costo, in piccolo, il suo peso in % sui ricavi della stessa riga. Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
         <table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
           <tbody>
             {[...qui.perStation.filter((r) => r.chiave !== "GLS" && (!ds || r.chiave === ds)), qui.amazon, ...(ds ? [] : [qui.gls])].map((r) => (
               <tr key={r.chiave} className={r.chiave === "Amazon" || r.chiave === "GLS" ? "font-semibold" : ""}>
-                <td>{r.chiave === "Amazon" ? "Totale Amazon" : r.chiave}</td><Cella f={r.ricavi} href={fonteCella("ricavi", r.chiave, mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r.costi[v]} href={r.chiave === "Amazon" ? undefined : fonteCella(v, r.chiave, mese)} />)}
-                <td className="text-right font-mono">{eur(r.totaleCosti)}</td><Margine r={r} />
+                <td>{r.chiave === "Amazon" ? "Totale Amazon" : r.chiave}</td><Cella f={r.ricavi} href={fonteCella("ricavi", r.chiave, mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r.costi[v]} base={r.ricavi.valore} href={r.chiave === "Amazon" ? undefined : fonteCella(v, r.chiave, mese)} />)}
+                <td className="text-right font-mono">{eur(r.totaleCosti)}<Quota valore={r.totaleCosti} base={r.ricavi.valore} su="" className="block" /></td><Margine r={r} />
               </tr>
             ))}
           </tbody>
@@ -124,8 +126,8 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
               {conti.map((c) => ({ c, r: c.perStation.find((x) => x.chiave === ds) })).filter(({ r }) => r && (r.ricavi.valore !== null || r.totaleCosti > 0)).map(({ c, r }) => (
                 <tr key={c.mese} className={c.mese === mese ? "bg-brand-light" : ""}>
                   <td><Link className="underline" href={`/conto-economico?mese=${c.mese}&ds=${ds}`}>{etichettaMese(c.mese)}</Link></td>
-                  <Cella f={r!.ricavi} href={fonteCella("ricavi", ds, c.mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r!.costi[v]} href={fonteCella(v, ds, c.mese)} />)}
-                  <td className="text-right font-mono">{eur(r!.totaleCosti)}</td><Margine r={r!} />
+                  <Cella f={r!.ricavi} href={fonteCella("ricavi", ds, c.mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r!.costi[v]} base={r!.ricavi.valore} href={fonteCella(v, ds, c.mese)} />)}
+                  <td className="text-right font-mono">{eur(r!.totaleCosti)}<Quota valore={r!.totaleCosti} base={r!.ricavi.valore} su="" className="block" /></td><Margine r={r!} />
                 </tr>
               ))}
             </tbody>
@@ -140,8 +142,8 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
               {conti.filter((c) => c.amazon.ricavi.valore !== null || c.gls.totaleCosti > 0).map((c) => (
                 <tr key={c.mese} className={c.mese === mese ? "bg-brand-light" : ""}>
                   <td><Link className="underline" href={`/conto-economico?mese=${c.mese}`}>{etichettaMese(c.mese)}</Link></td>
-                  <Cella f={c.amazon.ricavi} /><td className="text-right font-mono">{eur(c.amazon.totaleCosti)}</td><Margine r={c.amazon} />
-                  <Cella f={c.gls.ricavi} /><td className="text-right font-mono">{eur(c.gls.totaleCosti)}</td><Margine r={c.gls} />
+                  <Cella f={c.amazon.ricavi} /><td className="text-right font-mono">{eur(c.amazon.totaleCosti)}<Quota valore={c.amazon.totaleCosti} base={c.amazon.ricavi.valore} su="" className="block" /></td><Margine r={c.amazon} />
+                  <Cella f={c.gls.ricavi} /><td className="text-right font-mono">{eur(c.gls.totaleCosti)}<Quota valore={c.gls.totaleCosti} base={c.gls.ricavi.valore} su="" className="block" /></td><Margine r={c.gls} />
                 </tr>
               ))}
             </tbody>

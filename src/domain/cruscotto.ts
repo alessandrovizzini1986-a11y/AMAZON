@@ -68,6 +68,8 @@ export type RigaCruscotto = {
   persSicRotta: number | null; persStdRotta: number | null; persTotRotta: number | null;
   /** canoni dei furgoni nei mesi con l'anagrafica dei canoni completa (pro-rata ai giorni fatturati), e rotte degli stessi giorni */
   mezzi: number | null; rotteMezzi: number; mezziRotta: number | null;
+  /** fatturato da inizio anno e fatturato per rotta nelle stesse finestre dei costi (anno, mesi del personale, mesi dei furgoni): base delle percentuali */
+  fattYtd: number; fattRotta: number | null; fattRottaPers: number | null; fattRottaMezzi: number | null;
 };
 
 export type Cruscotto = {
@@ -177,6 +179,9 @@ export function cruscotto(x: Ingresso): Cruscotto {
       persSicRotta: persSic === null ? null : div(persSic, rottePers), persStdRotta: persStd === null ? null : div(persStd, rottePers),
       persTotRotta: persSic === null || persStd === null ? null : div(persSic + persStd, rottePers),
       mezzi, rotteMezzi, mezziRotta: mezzi === null ? null : div(mezzi, rotteMezzi),
+      fattYtd: r2(somma(fa, "avere")), fattRotta: div(somma(fa, "avere"), rotteYtd),
+      fattRottaPers: div(somma(f.filter((r) => mesiPersonale.includes(r.data.slice(0, 7))), "avere"), rottePers),
+      fattRottaMezzi: div(somma(f.filter((r) => mesiMezzi.includes(r.data.slice(0, 7))), "avere"), rotteMezzi),
     };
   };
   const righe = dsList.map((ds) => riga(ds, (d) => d === ds));
