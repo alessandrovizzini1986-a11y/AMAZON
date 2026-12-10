@@ -26,9 +26,10 @@ export function leggiGettone(g: string): number | null {
 /** stagione = anno del dicembre (gennaio appartiene al dicembre prima) */
 export const stagioneOra = (d = new Date()) => (d.getMonth() === 11 ? d.getFullYear() : d.getFullYear() - 1);
 
-export async function classifica(stagione = stagioneOra()): Promise<(Riga & { voto: string; livello: number; dcr: number })[]> {
-  const r = await db.arcadePunteggio.findMany({ where: { stagione }, orderBy: [{ punti: "desc" }, { creatoIl: "asc" }], take: POSTI_CLASSIFICA, select: { sigla: true, punti: true, voto: true, livello: true, dcr: true } });
-  return r;
+/** La classifica della stagione, con il momento di ogni partita (`il`, ISO): la mostra il gioco con data e ora. */
+export async function classifica(stagione = stagioneOra()): Promise<(Riga & { voto: string; livello: number; dcr: number; il: string })[]> {
+  const r = await db.arcadePunteggio.findMany({ where: { stagione }, orderBy: [{ punti: "desc" }, { creatoIl: "asc" }], take: POSTI_CLASSIFICA, select: { sigla: true, punti: true, voto: true, livello: true, dcr: true, creatoIl: true } });
+  return r.map(({ creatoIl, ...x }) => ({ ...x, il: creatoIl.toISOString() }));
 }
 
 export async function salva(x: { sigla: string; punti: number; pacchi: number; consegne: number; multe: number; livello: number; dcr: number; gettone: string }) {
