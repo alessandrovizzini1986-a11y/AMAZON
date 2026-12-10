@@ -4,7 +4,7 @@ import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { Quota } from "@/components/Quota";
-import { DS_FATTURATO, codiciDs, dsAmazon, indicatoriDs, meseClasse, meseDs, settimanaDs, type Griglia, type RigaFatturato } from "@/domain/fatture/fatturato";
+import { DS_FATTURATO, bloccoCorto, codiciDs, dsAmazon, indicatoriDs, meseClasse, meseDs, settimanaDs, type Griglia, type RigaFatturato } from "@/domain/fatture/fatturato";
 import { stationUtente, utenteCon } from "../dati";
 import { Export } from "./Export";
 
@@ -18,10 +18,10 @@ const VISTE = { ds: "Mese × DS", classe: "Mese × classe", settimana: "Settiman
 async function righe(anno: number, ds: string | null): Promise<RigaFatturato[]> {
   const r = await db.amazonInvoiceLine.findMany({
     where: { anno, ...(ds ? { ds: { in: codiciDs(ds) } } : {}) },
-    select: { ds: true, anno: true, mese: true, week: true, classe: true, avere: true, quantita: true, data: true },
+    select: { ds: true, anno: true, mese: true, week: true, classe: true, avere: true, quantita: true, data: true, descrizione: true },
   });
-  // DVN5 e DVN6 (rotte extra di DVN1) dentro DVN1
-  return r.map((x) => ({ ...x, ds: dsAmazon(x.ds), avere: Number(x.avere), data: x.data.toISOString().slice(0, 10) }));
+  // DVN5 e DVN6 (rotte extra di DVN1) dentro DVN1; la descrizione serve solo a riconoscere i blocchi corti
+  return r.map(({ descrizione, ...x }) => ({ ...x, ds: dsAmazon(x.ds), avere: Number(x.avere), data: x.data.toISOString().slice(0, 10), corto: bloccoCorto(x.classe, descrizione) }));
 }
 
 export default async function FatturatoPage({ searchParams }: { searchParams: Promise<{ anno?: string; vista?: string; mese?: string; ds?: string; sett?: string; classe?: string }> }) {
@@ -82,13 +82,13 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       ) : vista === "indicatori" ? (
         <section className="card overflow-x-auto p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. SWA (MFN Pickup, DER1) e cargo bike (DLO4) sono blocchi da 3h54 con una tariffa più bassa: stanno in una colonna a parte, così il next day mostra la rotta standard; nel totale contano. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali. Percentuale in piccolo: sotto l'AVERE next day, same day ed extra = quella parte sul fatturato totale della stessa station nello stesso periodo; sotto l'AVERE totale di una station = la station sul fatturato di tutte le station dello stesso periodo."} perche={"Per confrontare le station a parità di rotte."} /></h2>
+            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. I blocchi corti da 3h54 (SWA di DER1, cargo bike e Micro Oversize di DLO4, Standard Parcel da 3h54) hanno una tariffa più bassa: stanno in una colonna a parte, così il next day mostra la rotta standard; nel totale contano. Il cargo bike si fattura a blocchi da 3h54: 2 blocchi = 1 rotta, in tutto il sito. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali. Percentuale in piccolo: sotto l'AVERE next day, same day ed extra = quella parte sul fatturato totale della stessa station nello stesso periodo; sotto l'AVERE totale di una station = la station sul fatturato di tutte le station dello stesso periodo."} perche={"Per confrontare le station a parità di rotte."} /></h2>
             <Link href={link({ vista: "indicatori" })} className={!mese ? "badge-ok" : "badge-neutral"}>anno</Link>
             {[...new Set(att.map((r) => r.mese))].sort((a, b) => a - b).map((m) => <Link key={m} href={link({ vista: "indicatori", mese: m })} className={mese === m ? "badge-ok" : "badge-neutral"}>{MESI[m]}</Link>)}
           </div>
           <table className="table-base text-sm">
             <thead>
-              <tr><th rowSpan={2}>DS</th><th colSpan={3} className="border-l border-line text-center">Next day</th><th colSpan={3} className="border-l border-line text-center">SWA / Cargo bike</th><th colSpan={3} className="border-l border-line text-center">Same day</th><th colSpan={2} className="border-l border-line text-center">Extra</th><th colSpan={3} className="border-l border-line text-center">Totale</th></tr>
+              <tr><th rowSpan={2}>DS</th><th colSpan={3} className="border-l border-line text-center">Next day</th><th colSpan={3} className="border-l border-line text-center">Blocchi corti (SWA, cargo, 3h54)</th><th colSpan={3} className="border-l border-line text-center">Same day</th><th colSpan={2} className="border-l border-line text-center">Extra</th><th colSpan={3} className="border-l border-line text-center">Totale</th></tr>
               <tr>
                 <th className="border-l border-line text-right">Rotte</th><th className="text-right">AVERE</th><th className="text-right">€/rotta</th>
                 <th className="border-l border-line text-right">Rotte</th><th className="text-right">AVERE</th><th className="text-right">€/rotta</th>
@@ -108,7 +108,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
               </tr>
             ))}</tbody>
           </table>
-          <p className="mt-2 text-xs text-ink-faint">Next = classi ND_* senza SWA e cargo bike. SWA / Cargo bike = MFN Pickup (le SWA di DER1) e Cargo Electric Bicycle (DLO4): blocchi da 3h54 a 178,17 € e 132,71 €, tenuti a parte perché abbasserebbero il €/rotta del next day; un cargo bike in tariffa (265,42 €) sono due blocchi. Same day contato come il forecast: ogni giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_* (carburante, bonus, abort, training, incentivi, altro), divisi per tutte le rotte. €/rotta con extra = AVERE totale / rotte totali.</p>
+          <p className="mt-2 text-xs text-ink-faint">Next = classi ND_* senza SWA e cargo bike. Blocchi corti = blocchi da 3h54 con una tariffa più bassa, tenuti a parte perché abbasserebbero il €/rotta del next day: SWA (MFN Pickup, DER1, 178,17 €), cargo bike (Cargo Electric Bicycle, DLO4, 132,71 € a blocco: 2 blocchi = 1 rotta, come la tariffa da 265,42 €), Micro Oversize (DLO4) e Standard Parcel da 3h54 (DLO2, DLZ2, DVN1), 178,17 €. Same day contato come il forecast: ogni giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_* (carburante, bonus, abort, training, incentivi, altro), divisi per tutte le rotte. €/rotta con extra = AVERE totale / rotte totali.</p>
         </section>
       ) : (
         <section className="card p-4 md:p-5">

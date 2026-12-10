@@ -5,7 +5,7 @@
  */
 import { CLASSI, isRotta } from "./classifica";
 
-export type RigaFatturato = { ds: string; anno: number; mese: number; week: number; classe: string; avere: number; quantita: number; /** giorno di servizio AAAA-MM-GG: serve a contare il same day come il forecast */ data?: string };
+export type RigaFatturato = { ds: string; anno: number; mese: number; week: number; classe: string; avere: number; quantita: number; /** giorno di servizio AAAA-MM-GG: serve a contare il same day come il forecast */ data?: string; /** blocco corto da 3h54 (bloccoCorto) */ corto?: boolean };
 
 /** Station sempre in tabella (anche a zero), nell'ordine del file. */
 export const DS_FATTURATO = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
@@ -68,8 +68,14 @@ export const meseClasse = (righe: RigaFatturato[], anno: number) => {
 /** Settimana Amazon × DS dell'anno. */
 export const settimanaDs = (righe: RigaFatturato[], anno: number, ds = DS_FATTURATO) => griglia(righe.filter((x) => x.anno === anno), (x) => x.week, (x) => x.ds, ds);
 
-/** Classi tenute fuori dal next day nella tabella "Rotte e € per rotta": SWA (MFN Pickup) e cargo bike. */
-export const CLASSI_SWA_CARGO: string[] = ["ND_SWA", "ND_CARGOBIKE"];
+/**
+ * Blocchi corti da 3h54, tenuti fuori dal next day nella tabella "Rotte e € per rotta" (indicazione del titolare, 10/12/2026):
+ * SWA (MFN Pickup, DER1), cargo bike (DLO4), Micro Oversize (DLO4) e Standard Parcel da 3h54 (DLO2, DLZ2, DVN1).
+ */
+export const bloccoCorto = (classe: string, descrizione: string) =>
+  ["ND_SWA", "ND_CARGOBIKE", "ND_MICRO"].includes(classe) || (classe === "ND_STANDARD" && /Block of 3 Hours 54/i.test(descrizione));
+/** Rotte di una riga di next day: il cargo bike si fattura a blocchi da 3h54, 2 blocchi = 1 rotta (come la tariffa da 265,42 €). */
+export const rotteNd = (classe: string, quantita: number) => (classe === "ND_CARGOBIKE" ? quantita / 2 : quantita);
 
 export type IndicatoriDs = {
   ds: string;
@@ -83,8 +89,8 @@ export type IndicatoriDs = {
 };
 
 /**
- * Per DS: rotte e € next (classi ND_* tranne SWA e cargo bike), SWA/cargo bike (ND_SWA, ND_CARGOBIKE: blocchi da 3h54
- * a tariffa più bassa, che abbasserebbero il € per rotta del next day) e same day (classi SD_*), contate come il forecast:
+ * Per DS: rotte e € next (classi ND_* tranne i blocchi corti), blocchi corti (bloccoCorto: tariffa più bassa, abbasserebbero
+ * il € per rotta del next day; cargo bike 2 blocchi = 1 rotta) e same day (classi SD_*), contate come il forecast:
  * same day di ogni giorno = A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_*.
  * € per rotta totale = AVERE totale (rotte + extra) / rotte.
  */
@@ -94,7 +100,7 @@ export function indicatoriDs(righe: RigaFatturato[], filtro: (r: RigaFatturato) 
   const m = new Map<string, Acc>(ds.map((d) => [d, nuovo()]));
   for (const r of righe.filter(filtro)) {
     const x = m.get(r.ds) ?? nuovo(); m.set(r.ds, x);
-    if (CLASSI_SWA_CARGO.includes(r.classe)) { x.rotteSC += r.quantita; x.avereSC += r.avere; }
+    if (r.corto || r.classe === "ND_SWA" || r.classe === "ND_CARGOBIKE" || r.classe === "ND_MICRO") { x.rotteSC += rotteNd(r.classe, r.quantita); x.avereSC += r.avere; }
     else if (r.classe.startsWith("ND_")) { x.rotteND += r.quantita; x.avereND += r.avere; }
     else if (r.classe.startsWith("SD_")) {
       x.avereSD += r.avere;
@@ -121,14 +127,14 @@ export function indicatoriDs(righe: RigaFatturato[], filtro: (r: RigaFatturato) 
 
 /**
  * Rotte fatturate di un insieme di righe, con la stessa regola del forecast e di "Rotte e € per rotta":
- * next = tutte le quantità ND_*; same day = per station e giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone).
+ * next = tutte le quantità ND_* (cargo bike: 2 blocchi = 1 rotta); same day = per station e giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone).
  * Le righe non di rotta (EXTRA_*) non contano. È la regola unica usata da Fatturato, Cruscotto e Carburante e km.
  */
 export function contaRotte(righe: { ds: string; classe: string; quantita: number; data?: string; anno?: number; mese?: number; week?: number }[]): number {
   let nd = 0;
   const sd = new Map<string, { a: number; b: number; c: number }>();
   for (const r of righe) {
-    if (r.classe.startsWith("ND_")) { nd += r.quantita; continue; }
+    if (r.classe.startsWith("ND_")) { nd += rotteNd(r.classe, r.quantita); continue; }
     if (!r.classe.startsWith("SD_")) continue;
     const k = `${r.ds}|${r.data ?? `${r.anno}-${r.mese}-${r.week}`}`;
     const g = sd.get(k) ?? { a: 0, b: 0, c: 0 };

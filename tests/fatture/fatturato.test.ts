@@ -65,3 +65,17 @@ describe("contaRotte: una sola regola per tutte le pagine", () => {
     expect(ind.reduce((s, x) => s + x.rotte, 0)).toBe(contaRotte(righe));
   });
 });
+
+describe("blocchi corti e cargo bike (titolare, 10/12/2026)", () => {
+  it("cargo bike: 2 blocchi = 1 rotta ovunque; blocchi corti fuori dal next day", async () => {
+    const { bloccoCorto } = await import("@/domain/fatture/fatturato");
+    expect(contaRotte([{ ds: "PRV4", classe: "ND_CARGOBIKE", quantita: 10 }, { ds: "PRV4", classe: "ND_STANDARD", quantita: 5 }])).toBe(10);
+    expect(bloccoCorto("ND_STANDARD", "Standard Parcel - Block of 3 Hours 54 Minutes")).toBe(true);
+    expect(bloccoCorto("ND_STANDARD", "Standard Parcel - Block of 7 Hours 48 Minutes")).toBe(false);
+    expect(bloccoCorto("ND_MICRO", "Micro Oversize Parcels - Standard Van - Block of 3 Hours 54 Minutes")).toBe(true);
+    const r = (classe: string, quantita: number, avere: number, corto = false) => ({ ds: "PRV4", anno: 2026, mese: 11, week: 45, data: "2026-11-02", classe, quantita, avere, corto });
+    const [x] = indicatoriDs([r("ND_STANDARD", 10, 2792.8), r("ND_CARGOBIKE", 4, 530.84), r("ND_STANDARD", 2, 356.34, true)], () => true, ["PRV4"]);
+    expect([x.rotteND, x.rotteSC, x.rotte]).toEqual([10, 4, 14]);
+    expect(x.euroND).toBe(279.28);
+  });
+});
