@@ -6,8 +6,8 @@ import { MINISEARCH_OPTIONS, tokenize, snippet } from "@/domain/vademecumSearch"
 const docs = getAllDocs();
 
 describe("contenuti del vademecum", () => {
-  it("carica index + 15 pagine", () => {
-    expect(docs.length).toBe(22);
+  it("carica index e tutte le pagine", () => {
+    expect(docs.length).toBe(23);
     expect(docs.some((d) => d.slug === "index")).toBe(true);
   });
 
