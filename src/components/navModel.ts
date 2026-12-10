@@ -245,6 +245,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/fatture-amazon/registro", label: "Fatture: registro", descr: "tutte le fatture caricate", perm: "fatture.registro", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/allinea", label: "Fatture: controllo con il tuo file", descr: "allineamento con il tuo Excel", perm: "fatture.allinea", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/contestare", label: "Fatture: rotte da contestare", descr: "rotte pagate meno della tariffa", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
+  { href: "/telefoni/censimento", label: "Censimento SIM", descr: "le station dicono a chi è ogni SIM; chiusura solo dopo i controlli", perm: "telefoni.view", voce: "/telefoni" },
   { href: "/fatture-amazon/tariffe", label: "Fatture: tariffe delle rotte", descr: "tariffe in vigore e aumenti, dalle fatture", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
   { href: "/fatture-amazon/forecast/storico", label: "Storico forecast e furgoni", descr: "forecast dei mesi passati", perm: "forecast.view", voce: "/fatture-amazon/forecast" },
 ];

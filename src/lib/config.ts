@@ -36,6 +36,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "number",
     description: "Furgoni la notte a casa: conta anche una via vicina a quella di casa entro questi metri (0 = solo la stessa via). Le vie si cercano sulla mappa solo come via e comune",
   },
+  "telefoni.censimento.utenti": {
+    value: "[]",
+    type: "string[]",
+    description: "Utenti (id) che, oltre al super admin, ricevono ogni 6 mesi (14 dicembre e 14 giugno) l'avviso di rifare il censimento delle SIM con le station",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",

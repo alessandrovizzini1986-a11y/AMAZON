@@ -4,6 +4,7 @@ import { scaricoNotturno } from "@/lib/telematica/scarico";
 import { inviaPromemoriaForecast } from "@/lib/forecast/promemoria";
 import { inviaAvvisoRolExf } from "@/lib/personale/rolExf";
 import { avvisaScadenzeMezzi } from "@/lib/flotta/scadenze";
+import { ricordaCensimentoSim } from "@/lib/telefoni/censimentoSim";
 import { avvisaNotti, puliziaCase, registraNotti } from "@/lib/telematica/notti";
 import { db } from "@/lib/db";
 
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest) {
   await inviaAvvisoRolExf().catch(() => 0);
   // bollo, revisione e assicurazione dei mezzi: avviso 30, 14, 7 e 1 giorno prima e alla scadenza
   await avvisaScadenzeMezzi().catch(() => 0);
+  // ogni 6 mesi (14 dicembre e 14 giugno): si rifà il censimento delle SIM, avviso al titolare e a Sara
+  await ricordaCensimentoSim().catch(() => 0);
   // controlli: i casi comparsi da ieri si registrano e, per quelli gravi, parte un avviso (una volta sola per caso)
   await registraCasi().catch(() => null);
   try {
