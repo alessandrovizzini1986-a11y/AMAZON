@@ -71,7 +71,9 @@ export const settimanaDs = (righe: RigaFatturato[], anno: number, ds = DS_FATTUR
 /** Minuti del blocco scritto nella descrizione ("Block of 5 Hours 48 Minutes" → 348), null se non c'è. */
 export function minutiBlocco(descrizione: string): number | null {
   const m = /Block of (\d+) Hours?(?: (\d+) Minutes)?/i.exec(descrizione);
-  return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : null;
+  if (m) return Number(m[1]) * 60 + Number(m[2] ?? 0);
+  const r = /Block of Hours (\d+)/i.exec(descrizione); // variante "Block of Hours 4" di alcune fatture
+  return r ? Number(r[1]) * 60 : null;
 }
 /** La rotta standard dura 7h48: i blocchi più corti hanno una tariffa più bassa. */
 export const MINUTI_ROTTA_STANDARD = 468;

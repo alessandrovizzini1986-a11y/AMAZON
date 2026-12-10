@@ -91,3 +91,45 @@ export function rottePagateMeno(righe: RigaTariffa[]): RottaPagataMeno[] {
 
 /** Chiave stabile del caso (per "gestito" e per gli avvisi). */
 export const chiaveTariffa = (x: { numero: string; descrizione: string; pagato: number }) => `${x.numero}|${x.descrizione}|${x.pagato.toFixed(2)}`;
+
+/**
+ * Tariffe delle rotte in vigore, ricavate dalle fatture (non scritte a mano: si aggiornano da sole a ogni caricamento).
+ * Per ogni voce di rotta: il prezzo pagato dal maggior numero di station (a pari station, più rotte) nelle ultime
+ * 4 settimane in cui la voce compare; "dal" = primo giorno di quel prezzo dopo l'ultimo prezzo diverso di oltre l'1%;
+ * "prima" = il prezzo precedente. Righe con prezzo zero o negativo escluse.
+ */
+export type TariffaRotta = { descrizione: string; classe: string; prezzo: number; dal: string; ultima: string; prima: number | null; station: string[]; rotte: number; altriPrezzi: number };
+
+export function tariffeInVigore(righe: RigaTariffa[]): TariffaRotta[] {
+  const per = new Map<string, { ds: string; ms: number; data: string; prezzo: number; quantita: number; classe: string }[]>();
+  for (const r of righe) {
+    if (!isRotta(r.classe) || r.quantita <= 0 || r.avere <= 0) continue;
+    const v = normalizzaVoce(r.descrizione);
+    (per.get(v) ?? per.set(v, []).get(v)!).push({ ds: dsAmazon(r.ds), ms: t(r.data), data: r.data.slice(0, 10), prezzo: c2(r.avere / r.quantita), quantita: r.quantita, classe: r.classe });
+  }
+  const out: TariffaRotta[] = [];
+  for (const [descrizione, l] of per) {
+    l.sort((a, b) => a.ms - b.ms);
+    const fine = l[l.length - 1].ms, recenti = l.filter((x) => x.ms > fine - 28 * GIORNO);
+    const p = new Map<number, { ds: Set<string>; q: number }>();
+    for (const x of recenti) { const e = p.get(x.prezzo) ?? { ds: new Set<string>(), q: 0 }; e.ds.add(x.ds); e.q += x.quantita; p.set(x.prezzo, e); }
+    const [prezzo, e] = [...p].sort((a, b) => b[1].ds.size - a[1].ds.size || b[1].q - a[1].q || b[0] - a[0])[0];
+    const diverso = (x: { prezzo: number }) => Math.abs(x.prezzo - prezzo) > prezzo * SOGLIA_TARIFFA;
+    // l'ultima riga a un prezzo diverso pagata da più station (così l'errore di una station sola non sposta il "dal")
+    const altre = l.filter(diverso);
+    let cambio: (typeof l)[number] | undefined;
+    for (let i = altre.length - 1; i >= 0; i--) { const x = altre[i]; if (new Set(altre.filter((y) => y.prezzo === x.prezzo).map((y) => y.ds)).size >= Math.min(2, e.ds.size)) { cambio = x; break; } }
+    const dal = l.find((x) => x.prezzo === prezzo && (!cambio || x.ms > cambio.ms))?.data ?? l.find((x) => x.prezzo === prezzo)!.data;
+    out.push({ descrizione, classe: l[l.length - 1].classe, prezzo, dal, ultima: l[l.length - 1].data, prima: cambio?.prezzo ?? null, station: [...e.ds].sort(), rotte: e.q, altriPrezzi: recenti.filter(diverso).reduce((a, x) => a + x.quantita, 0) });
+  }
+  return out.sort((a, b) => b.ultima.slice(0, 7).localeCompare(a.ultima.slice(0, 7)) || a.classe.localeCompare(b.classe) || b.prezzo - a.prezzo);
+}
+
+/** Tariffe cambiate (con un prezzo di prima): per l'avviso al titolare. Chiave stabile = voce|nuovo prezzo. */
+export const tariffeCambiate = (t: TariffaRotta[]) => t.filter((x) => x.prima !== null);
+export const chiaveCambioTariffa = (x: { descrizione: string; prezzo: number }) => `${x.descrizione}|${x.prezzo.toFixed(2)}`.slice(0, 200);
+export const testoCambioTariffa = (x: TariffaRotta) => {
+  const e = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = Math.round(((x.prezzo - x.prima!) / x.prima!) * 1000) / 10;
+  return `${x.descrizione}: ${e(x.prezzo)} € (prima ${e(x.prima!)} €, ${pct > 0 ? "+" : ""}${pct.toLocaleString("it-IT")}%) dal ${x.dal.split("-").reverse().join("/")}`;
+};

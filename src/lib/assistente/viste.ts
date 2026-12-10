@@ -235,6 +235,23 @@ export const VISTE: Vista[] = [
     somma: ["km_pagati", "rimborso_eur", "rotte_fatturate"], per: "station",
   },
   {
+    id: "tariffe_rotte", titolo: "Tariffe delle rotte Amazon (dalle fatture)", pagina: "/fatture-amazon/tariffe",
+    descr: "Per ogni voce di rotta delle fatture Amazon: tariffa in vigore (il prezzo pagato dal maggior numero di station nelle ultime 4 settimane della voce), da quando, tariffa di prima, aumento in euro e in %, station che la ricevono, ultima fattura con la voce. Le voci più recenti prima. Usala per dire al titolare se le tariffe sono cambiate (aumenti attesi dall'anno nuovo). Filtro: cerca (parte della voce, es. 9 Hours).",
+    righe: async (f) => {
+      const { tariffeCaricate } = await import("@/lib/fatture/tariffeSotto");
+      return (await tariffeCaricate()).filter((x) => !f.cerca || x.descrizione.toLowerCase().includes(f.cerca.toLowerCase())).map((x) => ({ voce: x.descrizione, classe: x.classe, tariffa_eur: x.prezzo, dal: x.dal, prima_eur: x.prima, aumento_eur: x.prima == null ? null : Math.round((x.prezzo - x.prima) * 100) / 100, aumento_pct: x.prima ? Math.round(((x.prezzo - x.prima) / x.prima) * 1000) / 10 : null, station: x.station.join(", "), ultima_fattura_il: x.ultima }));
+    },
+  },
+  {
+    id: "rotte_da_contestare", titolo: "Rotte pagate meno della tariffa (da contestare)", pagina: "/fatture-amazon/contestare",
+    descr: "Righe delle fatture Amazon con una rotta pagata meno di quanto la stessa voce è pagata alle altre station negli stessi giorni (oltre l'1%): station, numero fattura, voce, giorni, rotte, prezzo pagato, prezzo giusto, differenza, correzioni già arrivate, da recuperare. Filtro: station.",
+    righe: async (f) => {
+      const { rottePagateMenoCaricate } = await import("@/lib/fatture/tariffeSotto");
+      return (await rottePagateMenoCaricate()).filter((x) => x.daRecuperare > 0 && (!f.station || x.ds === f.station)).map((x) => ({ station: x.ds, fattura: x.numero, voce: x.descrizione, dal: x.dal, al: x.al, giorni: x.giorni.join(", "), rotte: x.rotte, pagato_eur: x.pagato, giusto_eur: x.giusto, differenza_eur: x.differenza, corretto_eur: x.corretto, da_recuperare_eur: x.daRecuperare }));
+    },
+    somma: ["rotte", "da_recuperare_eur"], per: "station",
+  },
+  {
     id: "pacchi_per_furgone", titolo: "Pacchi per furgone (portale Amazon + telematica)", pagina: "/telematica/mese",
     descr: "Per ogni targa nel mese: km, giorni usati, pacchi spediti nei giorni in cui l'autista della telematica è un driver del portale Amazon con lo stesso nome, giorni abbinati e pacchi a km. Targhe senza abbinamenti hanno pacchi vuoti. Filtri: mese, station, cerca (targa).",
     mesi: async () => distinti((await db.telematicaScarico.findMany({ select: { giorno: true }, orderBy: { giorno: "desc" }, take: 400 })).map((r) => r.giorno.slice(0, 7))),
