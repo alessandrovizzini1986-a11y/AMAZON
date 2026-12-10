@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { pausaFerieGattino, provaGattino, type ProvaGattino } from "./actions";
 
@@ -37,10 +37,13 @@ export function ProvaGattinoPannello({ ha }: { ha: boolean }) {
 export function PausaFerie({ accesa }: { accesa: boolean }) {
   const router = useRouter();
   const [attesa, parti] = useTransition();
+  // si vede subito com'è stata messa, anche prima che la pagina si aggiorni
+  const [stato, setStato] = useState(accesa);
+  useEffect(() => setStato(accesa), [accesa]);
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
-      <input type="checkbox" className="h-4 w-4" checked={accesa} disabled={attesa} onChange={(e) => { const v = e.target.checked; parti(async () => { await pausaFerieGattino(v); router.refresh(); }); }} />
-      Pausa timer gattino (festività/ferie){accesa ? " · accesa" : ""}
+      <input type="checkbox" className="h-4 w-4" checked={stato} disabled={attesa} onChange={(e) => { const v = e.target.checked; setStato(v); parti(async () => { await pausaFerieGattino(v); router.refresh(); }); }} />
+      Pausa timer gattino (festività/ferie){stato ? " · accesa: il timer è fermo" : ""}
     </label>
   );
 }

@@ -29,6 +29,7 @@ const CAREZZE = ["Frrr… grazie {u}! 😽", "Dai che finiamo tutte le 8 sedi! �
 const FUSA = ["Prrr… 😺", "Ogni settimana un file nuovo e io resto felice 💛", "Le sedi hanno aggiornato SharePoint? Io aspetto qui", "Doppio clic su di me per vedere la mia energia 🔋"];
 
 type Onboarding = "incarico" | "testo" | "nome" | "regole" | null;
+type Gesto = "respira" | "guarda" | "stiracchia" | "saltella" | "saluta" | "dorme";
 
 /**
  * Il gattino del censimento SIM (regole in src/domain/telefoni/gattino.ts). Consegna l'incarico, si fa battezzare,
@@ -51,7 +52,6 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   const [pasto, setPasto] = useState<Pasto | null>(null);
   const [frase, setFrase] = useState<string | null>(null);
   const [cuori, setCuori] = useState(0);
-  const [dorme, setDorme] = useState(false);
   const [nascosto, setNascosto] = useState(false);
   const [festa, setFesta] = useState(false);
   const [addio, setAddio] = useState(false);
@@ -67,7 +67,13 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   const premuto = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clic = useRef<ReturnType<typeof setTimeout> | null>(null);
   // passeggiata sul bordo in basso: tratti di 2–4 secondi e pause di 4–8 (verso = 1 a destra, -1 a sinistra)
-  const [giro, setGiro] = useState<{ x: number; verso: 1 | -1; durata: number; inMoto: boolean } | null>(null);
+  // motore della passeggiata (docs/ux-guida/PROMPT_gattino_animazione.md): posizione e passo scritti a ogni fotogramma sugli elementi
+  const [inCammino, setInCammino] = useState(false);
+  const [gesto, setGesto] = useState<Gesto>("respira");
+  const [verso, setVerso] = useState<1 | -1>(-1);
+  const corpoPasso = useRef<HTMLSpanElement>(null);
+  const ombra = useRef<HTMLSpanElement>(null);
+  const xRef = useRef<number | null>(null);
 
   // il tempo passa
   useEffect(() => { const t = setInterval(() => setOra(new Date()), 30_000); return () => clearInterval(t); }, []);
@@ -89,7 +95,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   useEffect(() => {
     const su = (e: Event) => {
       const p = (e as CustomEvent<Pasto>).detail;
-      setPasto(p); setNascosto(false); setDorme(false); setPopover(false);
+      setPasto(p); setNascosto(false); setPopover(false);
       if (p.mangiato) setTimeout(() => setCuori((c) => c + 1), 300);
       if (p.mangiato && leggi("gattino-audio") === "1") void fusa();
     };
@@ -100,41 +106,65 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   useEffect(() => { if (!frase) return; const t = setTimeout(() => setFrase(null), 5000); return () => clearTimeout(t); }, [frase]);
   useEffect(() => { if (!cuori) return; const t = setTimeout(() => setCuori(0), 1600); return () => clearTimeout(t); }, [cuori]);
 
-  // quando è felice ogni tanto si addormenta e ogni tanto dice qualcosa
-  const tranquillo = (stato === "FELICE" || stato === "ADOTTATO") && !onb && !popover && !pasto;
+  // quando è felice ogni tanto dice qualcosa (di rado: le frasi fermano la passeggiata)
+  const tranquillo = (stato === "FELICE" || stato === "ADOTTATO") && !onb && !popover && !pasto && !festa && !corsoFesta;
   useEffect(() => {
     if (!tranquillo) return;
     let k = 0;
-    const t = setInterval(() => {
-      k++;
-      if (k % 3 === 0) { setDorme(true); setTimeout(() => setDorme(false), 12_000); }
-      else if (k % 4 === 1) setFrase(FUSA[(k >> 2) % FUSA.length]);
-    }, 25_000);
+    const t = setInterval(() => { k++; if (k % 2 === 0) setFrase(FUSA[(k >> 1) % FUSA.length]); }, 45_000);
     return () => clearInterval(t);
   }, [tranquillo]);
 
-  const puoVagare = tranquillo && !pos && !frase && !dorme;
-  useEffect(() => {
-    // fermo a metà strada: resta dov'è adesso (senza saltare alla meta)
-    if (!puoVagare || matchMedia("(prefers-reduced-motion: reduce)").matches) { setGiro((x) => (x ? { ...x, x: io.current?.getBoundingClientRect().left ?? x.x, inMoto: false } : x)); return; }
-    let t: ReturnType<typeof setTimeout>;
-    const lato = () => io.current?.getBoundingClientRect().width ?? 90;
-    const pausa = () => { t = setTimeout(cammina, 4000 + Math.random() * 4000); };
-    const cammina = () => {
-      setGiro((g0) => {
-        const w = lato(), max = innerWidth - w - 8;
-        const x = g0?.x ?? io.current?.getBoundingClientRect().left ?? max;
-        let verso: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
-        if (x > max - 60) verso = -1; else if (x < 68) verso = 1;
-        const durata = 2 + Math.random() * 2;
-        const nx = Math.max(8, Math.min(max, x + verso * durata * 45));
-        t = setTimeout(() => { setGiro((g1) => (g1 ? { ...g1, inMoto: false } : g1)); pausa(); }, durata * 1000);
-        return { x: nx, verso, durata, inMoto: true };
-      });
+  const nelCorsoAttivo = (pathname?.startsWith("/corsi/censimento-sim") ?? false) && gp.corso.lette < gp.corso.totale;
+  const puoVagare = tranquillo && !pos && !frase && !nelCorsoAttivo;
+  useLayoutEffect(() => {
+    const el = io.current;
+    if (!puoVagare || !el || matchMedia("(prefers-reduced-motion: reduce)").matches) { setInCammino(false); return; }
+    if (xRef.current !== null) el.style.left = `${xRef.current}px`;
+    let raf = 0, t: ReturnType<typeof setTimeout> | undefined, ultimo: Gesto = "respira", fermo = false;
+    const larg = () => el.getBoundingClientRect().width || 90;
+    const passo = (bob: number, rot: number, sx: number, sy: number) => {
+      if (corpoPasso.current) corpoPasso.current.style.transform = `translateY(${-bob}px) rotate(${rot}deg) scale(${sx}, ${sy})`;
+      if (ombra.current) ombra.current.style.transform = `scale(${1 - bob / 18})`;
     };
-    pausa();
-    return () => clearTimeout(t);
+    // un tratto di cammino: anticipazione, accelerazione, passo legato alla distanza, frenata
+    const cammina = () => {
+      if (fermo) return;
+      const max = innerWidth - larg() - 8, da = el.getBoundingClientRect().left;
+      let v: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+      if (da > max - 120) v = -1; else if (da < 120) v = 1;
+      const durata = 2000 + Math.random() * 2000, a = Math.max(8, Math.min(max, da + v * (durata / 1000) * (70 + Math.random() * 20)));
+      setVerso(v); setGesto("respira"); setInCammino(true);
+      const t0 = performance.now() + 220; // girarsi e abbassarsi prima di partire
+      const giro = (now: number) => {
+        if (fermo) return;
+        if (now < t0) { const k = (t0 - now) / 220; passo(0, 0, 1 + 0.03 * (1 - k), 1 - 0.05 * (1 - k)); raf = requestAnimationFrame(giro); return; }
+        const p = Math.min(1, (now - t0) / durata), e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+        const x = da + (a - da) * e;
+        el.style.left = `${x}px`; xRef.current = x;
+        const fase = (Math.abs(x - da) / 26) * Math.PI, s1 = Math.abs(Math.sin(fase));
+        passo(s1 * 4.5, Math.sin(fase) * 3, 1 + 0.03 * (1 - s1), 1 - 0.035 * (1 - s1));
+        if (p < 1) { raf = requestAnimationFrame(giro); return; }
+        passo(0, 0, 1, 1); setInCammino(false); pausa();
+      };
+      raf = requestAnimationFrame(giro);
+    };
+    // la pausa: un gesto a caso, mai lo stesso di fila
+    const pausa = () => {
+      const scelte: Gesto[] = ["respira", "guarda", "stiracchia", "saltella", "saluta", "respira", "guarda", "dorme"];
+      let g1: Gesto; do g1 = scelte[Math.floor(Math.random() * scelte.length)]; while (g1 === ultimo);
+      ultimo = g1; setGesto(g1);
+      const durata = g1 === "dorme" ? 9000 : 4000 + Math.random() * 4000;
+      if (g1 === "guarda") { setTimeout(() => !fermo && setVerso((x) => (x === 1 ? -1 : 1)), 1200); setTimeout(() => !fermo && setVerso((x) => (x === 1 ? -1 : 1)), 2600); }
+      t = setTimeout(cammina, durata);
+    };
+    t = setTimeout(cammina, 800 + Math.random() * 800);
+    return () => { fermo = true; cancelAnimationFrame(raf); if (t) clearTimeout(t); passo(0, 0, 1, 1); setInCammino(false); };
   }, [puoVagare]);
+
+  // al centro (benvenuto, regole, feste) o trascinato: via la posizione scritta dalla passeggiata
+  const centroRef = useRef(false);
+  useLayoutEffect(() => { if (centroRef.current && io.current && !pos) { io.current.style.left = ""; xRef.current = null; } });
 
   // il fumetto si apre dal lato dove c'è spazio
   const haFumetto = !!(popover || onb || pasto || frase || festa || addio || corsoFesta || stato === "MORTO" || stato === "AFFAMATO" || stato === "CRITICO");
@@ -192,7 +222,15 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     tocco.current = null;
     if (premuto.current) { clearTimeout(premuto.current); premuto.current = null; }
     if (!t || t.lungo) return;
-    if (t.trascina) { setPos((p) => { if (p) scrivi(`${chiave}-pos`, JSON.stringify(p)); return p; }); return; }
+    if (t.trascina) {
+      setPos((p) => {
+        if (!p) return p;
+        // lasciato nella fascia in basso: riprende a passeggiare da lì
+        if (p.y > innerHeight - 200) { xRef.current = p.x; scrivi(`${chiave}-pos`, null); return null; }
+        scrivi(`${chiave}-pos`, JSON.stringify(p)); return p;
+      });
+      return;
+    }
     if (clic.current) { clearTimeout(clic.current); clic.current = null; setPopover((x) => !x); return; }
     clic.current = setTimeout(() => { clic.current = null; carezza(); }, 260);
   };
@@ -297,15 +335,16 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     img = IMG.felice;
     fumetto = frase ?? <>Ottimo! Leggi tutte e {gp.corso.totale} le lezioni e clicca «Ho letto» così partiamo super preparati! 🐾 ({gp.corso.lette}/{gp.corso.totale})</>;
   } else {
-    img = dorme ? IMG.riposo : IMG.felice; cammina = !pos;
+    // felice o adottato: passeggia; da fermo fa un gesto (saluta con la posa del benvenuto, dorme con quella del riposo)
+    img = !inCammino && gesto === "dorme" ? IMG.riposo : !inCammino && gesto === "saluta" ? IMG.onboarding : IMG.felice; cammina = true;
     fumetto = frase;
   }
   if (popover) fumetto = null;
   // la posa dà l'animazione dell'immagine (globals.css, sezione del gattino)
-  const posa = img === IMG.mangia ? "mastica" : img === IMG.fame || img === IMG.critico ? "sospira" : img === IMG.fantasma ? "fluttua" : img === IMG.vittoria ? "esulta" : img === IMG.riposo ? "dorme" : cammina && giro?.inMoto ? "passo" : "respira";
-  const vaga = cammina && giro;
-  const classi = ["gattino", vaga ? "vaga" : "", cuori ? "salta" : "", pos ? "posato" : ""].join(" ");
-  const stile: React.CSSProperties | undefined = pos ? { left: pos.x, top: pos.y } : vaga ? { left: giro.x, transition: giro.inMoto ? `left ${giro.durata}s linear` : "none" } : undefined;
+  const posa = img === IMG.mangia ? "mastica" : img === IMG.fame || img === IMG.critico ? "sospira" : img === IMG.fantasma ? "fluttua" : img === IMG.vittoria ? "esulta" : img === IMG.riposo ? "dorme" : inCammino ? "cammina" : cammina ? gesto : "respira";
+  centroRef.current = centro;
+  const classi = ["gattino", cammina && !pos && !centro ? "vaga" : "", cuori ? "salta" : "", pos ? "posato" : ""].join(" ");
+  const stile: React.CSSProperties | undefined = pos ? { left: pos.x, top: pos.y } : undefined;
   const bolla = ["gattino-fumetto", grande ? "grande" : "", lato.destra ? "a-destra" : "a-sinistra", lato.sotto ? "sotto" : ""].join(" ");
 
   return (
@@ -358,9 +397,12 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPopover((x) => !x); } }}
         >
           {/* l'immagine guarda a sinistra: verso destra si gira */}
-          <span className={`gattino-verso ${vaga && giro.verso === 1 ? "a-destra" : ""}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={img} alt="" draggable={false} className={`posa-${posa}`} />
+          <span ref={ombra} className="gattino-ombra" aria-hidden="true" />
+          <span className={`gattino-verso ${cammina && verso === 1 ? "a-destra" : ""}`}>
+            <span ref={corpoPasso} className="gattino-passo">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={img} alt="" draggable={false} className={`posa-${posa}`} />
+            </span>
           </span>
           {img === IMG.riposo && <span className="gattino-zzz" aria-hidden="true">{stato === "PAUSA" ? (festivo(ora) ? "🎄" : "🏖️") : ""}<i>z</i><i>z</i><i>z</i></span>}
           {img === IMG.vittoria && luglio && <span className="gattino-medaglia" aria-hidden="true">15<br />LUG</span>}
