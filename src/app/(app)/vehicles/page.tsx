@@ -8,6 +8,8 @@ import { VehicleTable, type VehicleRow } from "./VehicleTable";
 import type { VehicleStatus } from "@prisma/client";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { Quota } from "@/components/Quota";
+import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +27,13 @@ export default async function VehiclesPage({
     ...(params.stato ? { stato: params.stato as VehicleStatus } : { stato: { not: "DISMESSO" as VehicleStatus } }),
   };
 
-  const [vehicles, stations] = await Promise.all([
+  const [vehicles, stations, canoniPerStation] = await Promise.all([
     db.vehicle.findMany({ where, include: { station: true }, orderBy: { targa: "asc" } }),
     db.station.findMany({ where: { active: true }, orderBy: { code: "asc" } }),
+    // canoni della flotta di ogni station (non dismessi e non sostitutivi, come i costi dei canoni): base delle percentuali
+    db.vehicle.groupBy({ by: ["stationId"], where: { stato: { notIn: [...STATI_FUORI_FLOTTA] } }, _sum: { canoneMese: true } }),
   ]);
+  const canoniFlotta = new Map(canoniPerStation.map((g) => [g.stationId, Number(g._sum.canoneMese ?? 0)]));
 
   const isAdmin = user.role === "ADMIN";
 
@@ -51,6 +56,12 @@ export default async function VehiclesPage({
   const conta = (st: string) => rows.filter((r) => r.stato === st).length;
   const stati = (Object.keys(STATUS_LABELS) as VehicleStatus[]).filter((st) => rows.some((r) => r.stato === st));
   const perStation = stations.map((s) => { const xs = rows.filter((r) => r.stationCode === s.code); return { id: s.id, code: s.code, tot: xs.length, n: Object.fromEntries(stati.map((st) => [st, xs.filter((r) => r.stato === st).length])) as Record<string, number> }; }).filter((x) => x.tot > 0);
+  const canoniElenco = rows.reduce((a, r) => a + (r.canoneMese ?? 0), 0);
+  // base: canoni della flotta delle station dell'elenco (la station scelta, o tutte)
+  const stationElenco = scope.stationId ?? params.station;
+  const canoniBase = stationElenco ? canoniFlotta.get(stationElenco) ?? 0 : [...canoniFlotta.values()].reduce((a, x) => a + x, 0);
+  const canoniStationPerCodice = Object.fromEntries(stations.map((s) => [s.code, canoniFlotta.get(s.id) ?? 0]));
+  for (const v of vehicles) if (!(v.station.code in canoniStationPerCodice)) canoniStationPerCodice[v.station.code] = canoniFlotta.get(v.stationId) ?? 0;
   const FLOTTA = "l'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe";
 
   // chip stazione: link GET che preservano il filtro stato
@@ -120,7 +131,7 @@ export default async function VehiclesPage({
         <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Veicoli in elenco<Guida cosa="Quanti veicoli ci sono nell'elenco qui sotto, con i filtri scelti." da={FLOTTA} come="Conta le righe: senza filtro di stato sono tutti i non dismessi." /></div><Link href={vHref(params.stato)} className={numero}>{rows.length}</Link></div>
         <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Attivi<Guida cosa="Veicoli in servizio." da={FLOTTA} come="Conta i veicoli nello stato Attivo." perche="Sono quelli disponibili per le rotte." /></div><Link href={vHref("ATTIVO")} className={numero}>{conta("ATTIVO")}</Link></div>
         <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">In officina<Guida cosa="Veicoli fermi in officina o carrozzeria." da={FLOTTA} come="Conta i veicoli nello stato In officina." perche="Pagano il canone ma non fanno rotte." /></div><Link href={vHref("IN_OFFICINA")} className={`${numero} ${conta("IN_OFFICINA") ? "text-amber-700" : ""}`}>{conta("IN_OFFICINA")}</Link></div>
-        {isAdmin ? <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Canoni al mese<Guida cosa="La somma dei canoni mensili dei veicoli in elenco." da={FLOTTA} come="Somma del canone di ogni veicolo; chi non ha il canone scritto vale zero." perche="È il costo fisso di noleggio del mese. Il numero apre l'elenco ordinato dal canone più alto." /></div><Link href={vHref(params.stato, params.station, "canone")} className={numero}>{Math.round(rows.reduce((a, r) => a + (r.canoneMese ?? 0), 0)).toLocaleString("it-IT")} €</Link></div>
+        {isAdmin ? <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Canoni al mese<Guida cosa="La somma dei canoni mensili dei veicoli in elenco." da={FLOTTA} come="Somma del canone di ogni veicolo; chi non ha il canone scritto vale zero. In piccolo, quando l'elenco è filtrato per stato: % dei canoni della flotta della station scelta (o di tutte), cioè dei veicoli non dismessi e non sostitutivi. Non c'è la % sul fatturato: qui non c'è un mese, il canone è quello di adesso." perche="È il costo fisso di noleggio del mese. Il numero apre l'elenco ordinato dal canone più alto." /></div><Link href={vHref(params.stato, params.station, "canone")} className={numero}>{Math.round(canoniElenco).toLocaleString("it-IT")} €</Link>{Math.round(canoniElenco) !== Math.round(canoniBase) && <Quota valore={canoniElenco} base={canoniBase} su="dei canoni della flotta" className="block" />}</div>
           : <div className="card p-4"><div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sostitutivi<Guida cosa="Veicoli sostitutivi in uso." da={FLOTTA} come="Conta i veicoli nello stato Sostitutivo." /></div><Link href={vHref("SOSTITUTIVO")} className={numero}>{conta("SOSTITUTIVO")}</Link></div>}
       </div>
       {perStation.length > 1 && (
@@ -134,8 +145,8 @@ export default async function VehiclesPage({
           </div>
         </section>
       )}
-      <h2 id="elenco" className="mb-2 text-[19px] font-semibold">Elenco delle targhe<Guida cosa="Una riga per veicolo: targa, station, modello, stato, noleggiatore e canone. La targa apre la scheda con lo storico." da={FLOTTA} come="Si vedono le prime righe; il resto si apre con il pulsante in fondo o si trova scrivendo la targa." perche="Per trovare un mezzo e sapere dov'è." /></h2>
-      <VehicleTable key={`${params.ordine ?? ""}|${params.noleggio ?? ""}`} vehicles={rows} statusLabels={STATUS_LABELS} isAdmin={isAdmin} filters={filters} perCanone={isAdmin && params.ordine === "canone"} noleggio={params.noleggio} />
+      <h2 id="elenco" className="mb-2 text-[19px] font-semibold">Elenco delle targhe<Guida cosa="Una riga per veicolo: targa, station, modello, stato, noleggiatore e canone. La targa apre la scheda con lo storico." da={FLOTTA} come="Si vedono le prime righe; il resto si apre con il pulsante in fondo o si trova scrivendo la targa. Sotto il canone, in piccolo: % dei canoni di tutta la flotta della sua station (veicoli non dismessi e non sostitutivi)." perche="Per trovare un mezzo e sapere dov'è." /></h2>
+      <VehicleTable key={`${params.ordine ?? ""}|${params.noleggio ?? ""}`} vehicles={rows} statusLabels={STATUS_LABELS} isAdmin={isAdmin} filters={filters} perCanone={isAdmin && params.ordine === "canone"} noleggio={params.noleggio} canoniStation={canoniStationPerCodice} />
     </div>
   );
 }

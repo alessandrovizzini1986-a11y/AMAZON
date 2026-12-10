@@ -1,6 +1,7 @@
 "use client";
 
 import { Guida } from "@/components/Guida";
+import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,8 @@ import { OPEN_BOOK } from "@/domain/conto/economico";
 type Props = {
   mese: string; fineMese: string; canRun: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
   tariffeStd: TariffeStd | null; meseTariffe: string | null;
+  /** fattura open book GLS stimata del mese (Conto economico); null se mancano i costi GLS salvati del mese prima */
+  fatturaOb: number | null;
   fo: { carburante: number | null; q8File: string | null; autostrade: number | null; telepassFile: string | null; noleggi: CellaNoleggioGls[] };
 };
 
@@ -40,6 +43,8 @@ const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2,
 const h1 = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 1 });
 const it = (m: string) => m.split("-").reverse().join("/");
 const giorno = (d: string) => d.slice(8, 10);
+/** Peso in piccolo accanto a un importo: « (4,2 % della fattura)», niente se la fattura stimata non c'è. */
+const pesoTesto = (v: number | null | undefined, base: number | null) => { const t = fmtQuota(quota(v, base), "della fattura"); return t ? ` (${t})` : ""; };
 
 function Semaforo({ ok, warn, children }: { ok: boolean; warn?: boolean; children: React.ReactNode }) {
   const c = ok ? "bg-ok" : warn ? "bg-warn" : "bg-danger";
@@ -205,6 +210,11 @@ export function GlsClient(p: Props) {
 
   const rb = ris?.esiti ? riepilogoBadgebox(ris.esiti) : null;
   const b = ris?.busta;
+  /** Peso di una voce della busta: sulla fattura open book stimata e sul totale della busta. */
+  const peso = (v: number) => {
+    const t = [fmtQuota(quota(v, p.fatturaOb), "della fattura"), fmtQuota(quota(v, b?.totali.totale), "della busta")].filter(Boolean).join(" · ");
+    return t ? <span className="block text-xs font-normal text-ink-muted">{t}</span> : null;
+  };
   return (
     <div className="flex flex-col gap-6">
       <section className="card p-4 md:p-5">
@@ -217,8 +227,9 @@ export function GlsClient(p: Props) {
           <Semaforo ok={!!presP}>Presenze di {it(mPrec)} {presP ? `— ${pres[mPrec].nome}` : "— servono per le variabili della busta del mese"}</Semaforo>
           <Semaforo ok={!!cdl}>CDL GLS (DB_CDL_base, foglio SIC GLS BO) {cdl ? `— ${cdl.nome}` : ""}</Semaforo>
           <Semaforo ok={!!p.tariffeStd} warn>Tariffe STD dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "— non caricato"} (Amazon, finché non arriva l&apos;ADIT CDC 5565)</Semaforo>
-          <Semaforo ok={p.fo.carburante !== null} warn>Q8 di {it(p.mese)} {p.fo.carburante !== null ? `— ${eur(p.fo.carburante)} €` : "non elaborato"}</Semaforo>
-          <Semaforo ok={p.fo.autostrade !== null} warn>Telepass di {it(p.mese)} {p.fo.autostrade !== null ? `— ${eur(p.fo.autostrade)} €` : "non elaborato"}</Semaforo>
+          <Semaforo ok={p.fo.carburante !== null} warn>Q8 di {it(p.mese)} {p.fo.carburante !== null ? `— ${eur(p.fo.carburante)} €${pesoTesto(p.fo.carburante, p.fatturaOb)}` : "non elaborato"}</Semaforo>
+          <Semaforo ok={p.fo.autostrade !== null} warn>Telepass di {it(p.mese)} {p.fo.autostrade !== null ? `— ${eur(p.fo.autostrade)} €${pesoTesto(p.fo.autostrade, p.fatturaOb)}` : "non elaborato"}</Semaforo>
+          <Semaforo ok={p.fatturaOb !== null} warn>Fattura open book GLS stimata di {it(p.mese)} {p.fatturaOb !== null ? `— ${eur(p.fatturaOb)} €: è la base delle percentuali «della fattura» della pagina` : "— mancano i costi GLS salvati del mese prima: niente percentuali sulla fattura"}</Semaforo>
           <Semaforo ok={!!bb} warn>Badgebox {bb ? `— ${bb.nome}` : "(facoltativo: controllo di chi timbra)"}</Semaforo>
           <Semaforo ok={!!pay} warn>Payroll del mese {pay ? `— ${pay.nome}` : "(facoltativo: se c'è, la busta vera sostituisce la stima)"}</Semaforo>
         </ul>
@@ -231,20 +242,20 @@ export function GlsClient(p: Props) {
 
       {b && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Busta SIC GLS pagata a {it(p.mese)} (stima)<Guida cosa={"La stima della busta dei dipendenti GLS pagata nel mese, voce per voce."} da={"Il file presenze di Castel Maggiore del mese prima e l'anagrafica CDL di HR (foglio GLS). Se hai caricato il payroll del mese, in fondo c'è anche la paga vera."} come={"Totale = costo mensile di base + trasferte, straordinari, festività non godute, malattia, assenze non pagate e ferie godute del mese prima."} perche={"È il costo dei dipendenti GLS che va nel file dei costi e nel conto economico."} /></h2>
+          <h2 className="text-[19px] font-semibold">Busta SIC GLS pagata a {it(p.mese)} (stima)<Guida cosa={"La stima della busta dei dipendenti GLS pagata nel mese, voce per voce."} da={"Il file presenze di Castel Maggiore del mese prima e l'anagrafica CDL di HR (foglio GLS). Se hai caricato il payroll del mese, in fondo c'è anche la paga vera."} come={"Totale = costo mensile di base + trasferte, straordinari, festività non godute, malattia, assenze non pagate e ferie godute del mese prima. Percentuali in piccolo: «della fattura» = l'importo sulla fattura open book GLS stimata dello stesso mese (la stessa del Conto economico, calcolata dai costi GLS salvati del mese prima; se manca non c'è percentuale); «della busta» = la voce sul totale della busta stimata."} perche={"È il costo dei dipendenti GLS che va nel file dei costi e nel conto economico."} /></h2>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>Voce</th><th className="text-right">Quantità</th><th className="text-right">€</th></tr></thead>
               <tbody>
-                <tr><td>Base CDL ({b.totali.teste} SIC attivi{b.totali.cdlStimati ? `, ${b.totali.cdlStimati} con CDL stimato` : ""})</td><td /><td className="text-right">{eur(b.totali.base)}</td></tr>
-                <tr><td>Trasferte di {it(mPrec)}</td><td className="text-right">{b.totali.trasfGg} gg</td><td className="text-right">{eur(b.totali.trasferta)}</td></tr>
-                <tr><td>Straordinari × €/h SIC × oneri</td><td className="text-right">{h1(b.totali.oreStraord)} h</td><td className="text-right">{eur(b.totali.straordinari)}</td></tr>
-                <tr><td>Festività non godute</td><td className="text-right">{b.totali.festGg} gg</td><td className="text-right">{eur(b.totali.festivita)}</td></tr>
-                <tr><td>Malattia {parS.MALATTIA_H} €/h, netta della carenza {Math.round(parS.CARENZA_PCT * 1000) / 10}%</td><td className="text-right">{h1(b.totali.oreMalattia)} h</td><td className="text-right">{eur(b.totali.malattia)}</td></tr>
-                <tr><td>Assenze non pagate (PNR, 104, altri giustificativi)</td><td className="text-right">{h1(b.totali.oreAssenze)} h</td><td className="text-right">{eur(b.totali.altreAssenze)}</td></tr>
-                <tr><td>Ferie, ROL ed ExF godute (saving CDL)</td><td /><td className="text-right">{eur(b.totali.ferieGodute)}</td></tr>
-                <tr className="font-semibold"><td>Totale busta stimata</td><td /><td className="text-right">{eur(b.totali.totale)}</td></tr>
-                {payTot !== null && <tr className="font-semibold"><td>Payroll {it(p.mese)} CDC 5565 ({pay!.dipendenti} dipendenti) — usato nel F.O.</td><td /><td className="text-right">{eur(payTot)} ({payTot ? `${((b.totali.totale / payTot - 1) * 100).toFixed(1)}%` : ""})</td></tr>}
+                <tr><td>Base CDL ({b.totali.teste} SIC attivi{b.totali.cdlStimati ? `, ${b.totali.cdlStimati} con CDL stimato` : ""})</td><td /><td className="text-right">{eur(b.totali.base)}{peso(b.totali.base)}</td></tr>
+                <tr><td>Trasferte di {it(mPrec)}</td><td className="text-right">{b.totali.trasfGg} gg</td><td className="text-right">{eur(b.totali.trasferta)}{peso(b.totali.trasferta)}</td></tr>
+                <tr><td>Straordinari × €/h SIC × oneri</td><td className="text-right">{h1(b.totali.oreStraord)} h</td><td className="text-right">{eur(b.totali.straordinari)}{peso(b.totali.straordinari)}</td></tr>
+                <tr><td>Festività non godute</td><td className="text-right">{b.totali.festGg} gg</td><td className="text-right">{eur(b.totali.festivita)}{peso(b.totali.festivita)}</td></tr>
+                <tr><td>Malattia {parS.MALATTIA_H} €/h, netta della carenza {Math.round(parS.CARENZA_PCT * 1000) / 10}%</td><td className="text-right">{h1(b.totali.oreMalattia)} h</td><td className="text-right">{eur(b.totali.malattia)}{peso(b.totali.malattia)}</td></tr>
+                <tr><td>Assenze non pagate (PNR, 104, altri giustificativi)</td><td className="text-right">{h1(b.totali.oreAssenze)} h</td><td className="text-right">{eur(b.totali.altreAssenze)}{peso(b.totali.altreAssenze)}</td></tr>
+                <tr><td>Ferie, ROL ed ExF godute (saving CDL)</td><td /><td className="text-right">{eur(b.totali.ferieGodute)}{peso(b.totali.ferieGodute)}</td></tr>
+                <tr className="font-semibold"><td>Totale busta stimata</td><td /><td className="text-right">{eur(b.totali.totale)}<Quota valore={b.totali.totale} base={p.fatturaOb} su="della fattura" className="block" /></td></tr>
+                {payTot !== null && <tr className="font-semibold"><td>Payroll {it(p.mese)} CDC 5565 ({pay!.dipendenti} dipendenti) — usato nel F.O.</td><td /><td className="text-right">{eur(payTot)} ({payTot ? `${((b.totali.totale / payTot - 1) * 100).toFixed(1)}%` : ""})<Quota valore={payTot} base={p.fatturaOb} su="della fattura" className="block" /></td></tr>}
               </tbody>
             </table>
           </div>
@@ -255,12 +266,12 @@ export function GlsClient(p: Props) {
 
       {ris && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Mese di competenza {it(p.mese)}<Guida cosa={"I numeri del mese per GLS: persone, ore ordinarie e straordinarie, trasferte, accantonamenti e stima dei somministrati."} da={"Il file presenze di Castel Maggiore del mese, l'anagrafica CDL di HR e le tariffe dell'ultimo ADIT"} come={"Teste = persone attive nell'anagrafica del file presenze; voci b e c = teste × la quota per persona del foglio open book (la stessa del conto economico). Ore e trasferte = somma delle griglie del file presenze, separate tra SIC e STD. Accantonamenti SIC: straordinari × tariffa oraria dei Parametri (piena o part-time) più giorni di festività × retribuzione lorda mensile dell'anagrafica CDL ÷ 22 (in proporzione al part-time), il tutto × moltiplicatore oneri; ferie, ROL ed ex festività × il risparmio per giorno o per ora dell'anagrafica CDL. Stima STD = stessa regola della stima STD di Fine mese, con le tariffe dell'ultimo ADIT e senza integrazione MOG."} perche={"Sono i dati che finiscono nei fogli da scaricare qui sotto e nel conto economico."} /></h2>
+          <h2 className="text-[19px] font-semibold">Mese di competenza {it(p.mese)}<Guida cosa={"I numeri del mese per GLS: persone, ore ordinarie e straordinarie, trasferte, accantonamenti e stima dei somministrati."} da={"Il file presenze di Castel Maggiore del mese, l'anagrafica CDL di HR e le tariffe dell'ultimo ADIT"} come={"Teste = persone attive nell'anagrafica del file presenze; voci b e c = teste × la quota per persona del foglio open book (la stessa del conto economico). Ore e trasferte = somma delle griglie del file presenze, separate tra SIC e STD. Accantonamenti SIC: straordinari × tariffa oraria dei Parametri (piena o part-time) più giorni di festività × retribuzione lorda mensile dell'anagrafica CDL ÷ 22 (in proporzione al part-time), il tutto × moltiplicatore oneri; ferie, ROL ed ex festività × il risparmio per giorno o per ora dell'anagrafica CDL. Stima STD = stessa regola della stima STD di Fine mese, con le tariffe dell'ultimo ADIT e senza integrazione MOG. La percentuale tra parentesi è l'importo sulla fattura open book GLS stimata dello stesso mese (la stessa del Conto economico); se la fattura non si può stimare non c'è."} perche={"Sono i dati che finiscono nei fogli da scaricare qui sotto e nel conto economico."} /></h2>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
-            <li>Teste attive in anagrafica (foglio _ft, voci b e c): <b>{ris.testeFt}</b> → b {eur(ris.testeFt * OPEN_BOOK.accessoriPerTesta)} €, c {eur(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta)} €</li>
+            <li>Teste attive in anagrafica (foglio _ft, voci b e c): <b>{ris.testeFt}</b> → b {eur(ris.testeFt * OPEN_BOOK.accessoriPerTesta)} €{pesoTesto(ris.testeFt * OPEN_BOOK.accessoriPerTesta, p.fatturaOb)}, c {eur(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta)} €{pesoTesto(ris.testeFt * OPEN_BOOK.attrezzaturePerTesta, p.fatturaOb)}</li>
             <li>SIC: {ris.oreSic.teste} persone, ordinarie {h1(ris.oreSic.standard)} h, straordinari {h1(ris.oreSic.straord)} h, trasferte {ris.oreSic.trasfGg} gg</li>
-            {ris.acc && <li>Accantonamenti SIC del mese (F.O. righe 60–61): straordinari e festività {eur(ris.acc.straord)} €, ferie/ROL/ExF {eur(ris.acc.ferie)} €</li>}
-            <li>STD: {ris.oreStd.teste} persone ({ris.testeStd.ft} FT, {ris.testeStd.pt} PT attivi), ordinarie {h1(ris.oreStd.standard)} h, straordinari {h1(ris.oreStd.straord)} h, trasferte {ris.oreStd.trasfGg} gg{ris.std ? <> → stima STD <b>{eur(ris.std.totale)} €</b></> : " — stima STD: mancano le tariffe ADIT"}</li>
+            {ris.acc && <li>Accantonamenti SIC del mese (F.O. righe 60–61): straordinari e festività {eur(ris.acc.straord)} €{pesoTesto(ris.acc.straord, p.fatturaOb)}, ferie/ROL/ExF {eur(ris.acc.ferie)} €{pesoTesto(ris.acc.ferie, p.fatturaOb)}</li>}
+            <li>STD: {ris.oreStd.teste} persone ({ris.testeStd.ft} FT, {ris.testeStd.pt} PT attivi), ordinarie {h1(ris.oreStd.standard)} h, straordinari {h1(ris.oreStd.straord)} h, trasferte {ris.oreStd.trasfGg} gg{ris.std ? <> → stima STD <b>{eur(ris.std.totale)} €</b>{pesoTesto(ris.std.totale, p.fatturaOb)}</> : " — stima STD: mancano le tariffe ADIT"}</li>
           </ul>
           <div className="mt-3 flex flex-wrap gap-3 text-sm">
             <label className="flex items-center gap-1">Carburante elettrico € <input className="input w-28" inputMode="decimal" value={elettrico} onChange={(e) => setElettrico(e.target.value)} /></label>

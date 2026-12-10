@@ -8,6 +8,8 @@ import { VehicleForm, STATUS_LABELS, FUEL_LABELS } from "../VehicleForm";
 import { updateVehicleAction } from "../actions";
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { Quota } from "@/components/Quota";
+import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 import { ELENCO_FLOTTE } from "@/domain/carburante/riconciliazione";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +32,8 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
   const isAdmin = user.role === "ADMIN";
   const canManage = can(user, "vehicle.manage") && (!scope.stationId || vehicle.stationId === scope.stationId);
   const stations = canManage ? await db.station.findMany({ where: { active: true }, orderBy: { code: "asc" } }) : [];
+  // canoni di tutta la flotta della station (non dismessi e non sostitutivi, come i costi dei canoni): base della % del canone
+  const canoniStation = isAdmin && vehicle.canoneMese ? Number((await db.vehicle.aggregate({ where: { stationId: vehicle.stationId, stato: { notIn: [...STATI_FUORI_FLOTTA] } }, _sum: { canoneMese: true } }))._sum.canoneMese ?? 0) : 0;
 
   return (
     <div>
@@ -53,10 +57,11 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         </div>
         {isAdmin && (
           <div className="card p-4">
-            <div className="text-xs font-semibold text-ink-muted uppercase">Canone noleggio<Guida cosa="Il canone mensile del noleggio di questo veicolo, con noleggiatore, numero e tipo di contratto." da="Aggiorna da Lista Targhe (Lista Targhe del noleggiatore e fatture) o la modifica a mano qui sotto." come="All'aggiornamento vince il canone di una fattura recente di un mese pieno. Senza fattura resta il canone già scritto (scelta consigliata, già spuntata) oppure si prende la tariffa della Lista Targhe. I sostitutivi non hanno canone." perche="È il costo fisso del mezzo, che entra nei costi dei furgoni." fonte={{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }} /></div>
+            <div className="text-xs font-semibold text-ink-muted uppercase">Canone noleggio<Guida cosa="Il canone mensile del noleggio di questo veicolo, con noleggiatore, numero e tipo di contratto." da="Aggiorna da Lista Targhe (Lista Targhe del noleggiatore e fatture) o la modifica a mano qui sotto." come="All'aggiornamento vince il canone di una fattura recente di un mese pieno. Senza fattura resta il canone già scritto (scelta consigliata, già spuntata) oppure si prende la tariffa della Lista Targhe. I sostitutivi non hanno canone. In piccolo: % dei canoni di tutta la flotta della station (veicoli non dismessi e non sostitutivi)." perche="È il costo fisso del mezzo, che entra nei costi dei furgoni." fonte={{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }} /></div>
             <div className="text-2xl font-bold">
               {vehicle.canoneMese ? fmtEur(Number(vehicle.canoneMese)) : "—"}
               <span className="text-sm font-normal text-ink-muted">/mese</span>
+              <Quota valore={vehicle.canoneMese ? Number(vehicle.canoneMese) : null} base={canoniStation} su={`dei canoni della flotta ${vehicle.station.code}`} className="block" />
             </div>
             <div className="text-xs text-ink-muted">
               {vehicle.leasingCompany ?? "—"}{vehicle.contrattoLeasingNo ? ` · ${vehicle.contrattoLeasingNo}` : ""}

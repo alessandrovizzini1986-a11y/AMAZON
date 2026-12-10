@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { DS_FATTURATO, codiciDs } from "@/domain/fatture/fatturato";
+import { DS_FATTURATO, codiciDs, dsAmazon } from "@/domain/fatture/fatturato";
 import { carburanteSettimane, classificaRighe, costoParcheggio, fatturaStornata, nuoviStd, recapVoce, totaliRun, voceRimborso, VOCI_RIMBORSO, type RecapVoce, type VoceRimborso } from "@/domain/fatture/rimborsi";
 import { parametriAlla } from "@/domain/costi/parametri";
 import { type Rifornimento } from "@/domain/fatture/carburanteKm";
@@ -19,7 +19,7 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
   const anno = Number(mese.slice(0, 4));
   const da = new Date(`${anno - 1}-01-01T00:00:00Z`), a = new Date(`${anno + 1}-01-01T00:00:00Z`);
   const filtroDs = solo ? { ds: { in: codiciDs(solo) } } : {};
-  const [linee, tp, q8, par, mogV, cons, q8g] = await Promise.all([
+  const [linee, tp, q8, par, mogV, cons, q8g, fatt] = await Promise.all([
     db.amazonInvoiceLine.findMany({
       where: { data: { gte: da, lt: a }, ...filtroDs, OR: [{ descrizione: { contains: "archegg", mode: "insensitive" } }, { descrizione: { contains: "edagg", mode: "insensitive" } }, { descrizione: { startsWith: "Fuel", mode: "insensitive" } }, { descrizione: { startsWith: "Modifiche - Carburante" } }, { descrizione: { startsWith: "Training" } }, { descrizione: { startsWith: "OTR Services" } }, { descrizione: { startsWith: "Credit Note for", mode: "insensitive" } }] },
       select: { ds: true, data: true, week: true, descrizione: true, quantita: true, avere: true, invoice: { select: { numero: true } } },
@@ -31,7 +31,16 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
     db.costoConsuntivo.findMany({ where: { anno: { in: [anno - 1, anno] } } }).catch(() => []),
     // rifornimenti Q8 per giorno: il costo carburante si confronta fino all'ultimo giorno fatturato
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${anno - 1}-01-01`, lt: `${anno + 1}-01-01` } }, _sum: { importoNoIva: true } }).catch(() => []),
+    // fatturato per DS e mese, con la regola del Conto economico (src/lib/conto/dati.ts): serve solo alle percentuali
+    db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { in: [anno - 1, anno] }, ...filtroDs }, _sum: { avere: true } }).catch(() => []),
   ]);
+  /** Fatturato Amazon (AVERE) per mese AAAA-MM e DS: base delle percentuali «del fatturato». */
+  const fatturato: Record<string, Record<string, number>> = {};
+  for (const f of fatt) {
+    const m = `${f.anno}-${String(f.mese).padStart(2, "0")}`, ds = dsAmazon(f.ds);
+    if (!dsList.includes(ds)) continue;
+    (fatturato[m] ??= {})[ds] = (fatturato[m][ds] ?? 0) + Number(f._sum.avere ?? 0);
+  }
   const rifornimenti: Rifornimento[] = q8g.filter((x) => x.station).map((x) => ({ ds: x.station!, giorno: x.giorno, litri: 0, euro: x._sum.importoNoIva ?? 0 }));
   // voce delle fatture stornate dalle note credito
   const rif = [...new Set(linee.map((l) => fatturaStornata(l.descrizione)).filter((x): x is string => !!x))];
@@ -78,5 +87,5 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
   const ultimi = (y: number) => mesiDi(y).map((m) => ultimo(q8, m)?.totaliJson).filter(Boolean);
   const settimane = carburanteSettimane(righe.filter((r) => r.data.startsWith(String(anno))), ultimi(anno), dsList);
   const qui = tutti.find((x) => x.mese === mese)?.recap ?? recapMese(mese);
-  return { anno, dsList, tutti, tuttiPrec, settimane, qui, righeAnno: righe.filter((r) => r.data.startsWith(String(anno))) };
+  return { anno, dsList, tutti, tuttiPrec, settimane, qui, fatturato, righeAnno: righe.filter((r) => r.data.startsWith(String(anno))) };
 }

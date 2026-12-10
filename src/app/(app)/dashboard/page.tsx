@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
 import { PageHeader, SourceNote } from "@/components/ui";
 import { fmtEurInt, fmtNum } from "@/lib/format";
+import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { StationFilter } from "./StationFilter";
 import { SPIEGAZIONI } from "@/content/spiegazioni";
 import { Guida } from "@/components/Guida";
@@ -148,14 +149,14 @@ export default async function DashboardPage({
             <Kpi k="flotta.appalto"
               label="Appalto Amazon"
               value={fmtNum(sum(amazonRows, "veicoli"))}
-              note={`${stazioni(amazonRows.length)} · ${fmtEurInt(sum(amazonRows, "canone"))}/mese`}
+              note={`${stazioni(amazonRows.length)} · ${fmtEurInt(sum(amazonRows, "canone"))}/mese${altriRows.length ? ` · ${fmtQuota(quota(sum(amazonRows, "canone"), totCanone), "del canone totale")}` : ""}`}
               href="/vehicles"
             />
             {altriRows.length > 0 && (
               <Kpi k="flotta.appalto"
                 label={`Appalto ${altriLabel}`}
                 value={fmtNum(sum(altriRows, "veicoli"))}
-                note={`${stazioni(altriRows.length)} · ${fmtEurInt(sum(altriRows, "canone"))}/mese`}
+                note={`${stazioni(altriRows.length)} · ${fmtEurInt(sum(altriRows, "canone"))}/mese · ${fmtQuota(quota(sum(altriRows, "canone"), totCanone), "del canone totale")}`}
                 href={altriRows.length === 1 ? fleetHref(altriRows[0].stationId) : "/vehicles"}
               />
             )}
@@ -167,7 +168,8 @@ export default async function DashboardPage({
         {/* grafico: canone mensile per stazione */}
         <section className="card p-5 md:p-[26px] lg:col-span-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Impegno di oggi: somma del canone mensile intero dei veicoli che la stazione ha adesso (anche quelli a uso ufficio); sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. Non è il costo di un mese: il Conto economico e il Cruscotto contano i canoni a giorni e seguono gli spostamenti tra stazioni." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
+            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Impegno di oggi: somma del canone mensile intero dei veicoli che la stazione ha adesso (anche quelli a uso ufficio); sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. Non è il costo di un mese: il Conto economico e il Cruscotto contano i canoni a giorni e seguono gli spostamenti tra stazioni. In piccolo sotto l'importo: % del canone di tutte le stazioni dello stesso appalto (Amazon con Amazon, gli altri con gli altri). Non c'è la % sul fatturato: è l'impegno di oggi, non un mese fatturato." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
+          {/* percentuale: sul canone delle stazioni dello stesso appalto (Amazon e gli altri non si mescolano) */}
             {altriRows.length > 0 && amazonRows.length > 0 && (
               <div className="flex gap-4 text-[13px] text-[#3c4a5c]">
                 <Legend color={COLOR_AMAZON} label="Amazon" />
@@ -180,7 +182,7 @@ export default async function DashboardPage({
               <Link
                 key={r.stationId}
                 href={fleetHref(r.stationId)}
-                className="group grid min-h-[44px] grid-cols-[56px_1fr_92px] items-center gap-3 md:grid-cols-[64px_1fr_104px] md:gap-3.5"
+                className="group grid min-h-[44px] grid-cols-[56px_1fr_112px] items-center gap-3 md:grid-cols-[64px_1fr_128px] md:gap-3.5"
                 title={`${r.code} — ${r.name}: ${r.veicoli} veicoli, ${fmtEurInt(r.canone)}/mese`}
               >
                 <span className="font-mono text-sm font-semibold group-hover:text-brand">{r.code}</span>
@@ -190,7 +192,7 @@ export default async function DashboardPage({
                     style={{ width: `${(r.canone / maxCanone) * 100}%`, background: r.amazon ? COLOR_AMAZON : COLOR_ALTRI }}
                   />
                 </span>
-                <span className="text-right text-sm font-semibold tabular-nums">{fmtEurInt(r.canone)}</span>
+                <span className="text-right text-sm font-semibold tabular-nums">{fmtEurInt(r.canone)}{!scope && (r.amazon ? amazonRows : altriRows).length > 1 && <Quota valore={r.canone} base={sum(r.amazon ? amazonRows : altriRows, "canone")} su={r.amazon ? "di Amazon" : "dell'appalto"} className="block" />}</span>
               </Link>
             ))}
           </div>

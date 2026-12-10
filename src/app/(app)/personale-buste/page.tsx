@@ -18,6 +18,7 @@ import { ultimaQueryStd } from "@/lib/personale/std";
 import { Somministrati } from "./Somministrati";
 import { RolExf } from "./RolExf";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
+import { dsAmazon } from "@/domain/fatture/fatturato";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ const SOLO_AMAZON = ["tracking"];
 const SCHEDA_CLIENT: Record<string, SchedaBuste | undefined> = { costo: "COSTO", voci: "VOCI", ore: "ORE", ferie: "FERIE", multe: "MULTE" };
 const BUSTE = "le buste paga caricate ogni mese (LUL)";
 const GUIDE: Record<string, { cosa: string; da: string; come: string; perche: string }> = {
-  costo: { cosa: "Il costo del personale per station e per mese della busta, con il costo per persona e per rotta.", da: BUSTE, come: "SIC: costo azienda stimato = (lordo di competenza + quota TFR) × coefficiente dei contributi + rateo di ferie e permessi. STD: lordo in busta.", perche: "Per vedere quanto costa ogni station prima che arrivi il consuntivo." },
+  costo: { cosa: "Il costo del personale per station e per mese della busta, con il costo per persona e per rotta.", da: BUSTE, come: "SIC: costo azienda stimato = (lordo di competenza + quota TFR) × coefficiente dei contributi + rateo di ferie e permessi. STD: lordo in busta. In piccolo, il peso sul fatturato Amazon della stessa station e dello stesso mese (imponibile delle fatture Amazon, come nel Conto economico); per GLS, senza fattura, la quota sul costo totale.", perche: "Per vedere quanto costa ogni station prima che arrivi il consuntivo." },
   voci: { cosa: "Le voci della busta sommate per categoria e per mese: straordinari, trasferte, malattia, premi.", da: BUSTE, come: "Somma degli importi lordi per categoria; tocca una voce per il dettaglio.", perche: "Per capire quale voce fa salire il costo di un mese." },
   ore: { cosa: "Le ore di straordinario e supplementare pagate, per station e per persona.", da: BUSTE + " e il calendario del LUL", come: "Ore pagate in più e, tra parentesi, la quota sulle ore lavorate del mese.", perche: "Per vedere dove gli straordinari sono strutturali e chi ne fa di più." },
   ferie: { cosa: "I saldi di ferie, ROL ed ex festività per station e per persona, con la proiezione al 31/12.", da: BUSTE + ", aggiornate con il tracking del mese non ancora in busta", come: "Saldo = residuo dell'anno prima + maturato − goduto. La stima toglie il goduto scritto nel tracking; quando arriva la busta dopo vale la busta.", perche: "Le ferie non godute sono un debito: qui vedi quanto vale e chi ne ha di più." },
@@ -59,7 +60,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   // voci: ogni scheda legge solo quelle che usa. Costo e Ore guardano le sole righe di categoria (voce = ""), Ore solo due categorie.
   const doveVoci = serve("voci") ? { station: dove, mese: nelAnno } : serve("ore") ? { station: dove, mese: nelAnno, voce: "", categoria: { in: ["STRAORDINARI", "MAGGIORAZIONI"] } } : { station: dove, mese: nelAnno, voce: "" };
   // tutte le letture che non dipendono l'una dall'altra partono insieme
-  const [tot, voci, ore, ratei, rotte, addebiti, rolExf, incroci, std, confronto, rateiF, oreAdecco] = await Promise.all([
+  const [tot, voci, ore, ratei, rotte, addebiti, rolExf, incroci, std, confronto, rateiF, oreAdecco, fatt] = await Promise.all([
     db.personaleBustaMese.findMany({ where: { station: dove, mese: nelAnno }, orderBy: [{ mese: "asc" }, { station: "asc" }] }),
     serve("costo", "voci", "ore") ? db.personaleBustaVoce.findMany({ where: doveVoci }) : niente<Awaited<ReturnType<typeof db.personaleBustaVoce.findMany>>[number]>(),
     serve("ore") ? db.personaleOrePersona.findMany({ where: { station: dove, mese: nelAnno }, select: { mese: true, station: true, gruppo: true, codice: true, nome: true, qualifica: true, oreLav: true, ggLav: true, oreStr: true, oreMagg: true } }) : niente<OrePersona>(),
@@ -72,7 +73,11 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
     serve("tracking") && !gls ? datiConfronto(q.confronto) : null,
     gls || !serve("costo") ? [] : rateiFerie(),
     serve("tracking") && !gls ? datiOreAdecco(q.adecco) : null,
+    // fatturato Amazon per DS e mese, come i ricavi del Conto economico (src/lib/conto/dati.ts): imponibile (avere) delle righe di fattura
+    serve("costo") && !gls ? db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: Number(anno) }, _sum: { avere: true } }).catch(() => []) : niente<{ anno: number; mese: number; ds: string; _sum: { avere: unknown } }>(),
   ]);
+  const ricavi: Record<string, number> = {};
+  for (const f of fatt) { const k = `${f.anno}-${String(f.mese).padStart(2, "0")}|${dsAmazon(f.ds)}`; ricavi[k] = (ricavi[k] ?? 0) + Number(f._sum.avere ?? 0); }
   const o = ore as OrePersona[];
   const r = ratei.map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];
   const ultime = ultimiRatei(r);
@@ -94,6 +99,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
     ferieUltime: impacca(ferieUltime, ["mese", "station", "gruppo", "codice", "nome", "qualifica", "ferieUnita", "ferieSaldo", "ferieMatur", "ferieGoduto", "rolSaldo", "exfestSaldo"]),
     addebiti: addebiti.map((a) => ({ mese: a.mese, station: a.station, gruppo: a.gruppo as Gruppo, codice: a.codice, nome: a.nome, tipo: a.tipo as TipoAddebito, voce: a.voce, importo: a.importo })),
     rotte: rotte.filter((x) => x.rotte !== null).map((x) => ({ mese: x.mese, station: x.station, gruppo: x.gruppo as Gruppo, rotte: x.rotte! })),
+    ricavi,
   };
   // somministrati: al browser vanno solo i contratti del cliente aperto (Amazon o GLS), impacchettati
   const CAMPI_STD: Record<keyof ContrattoStd, 1> = { contratto: 1, matricola: 1, cognome: 1, nome: 1, cliente: 1, station: 1, stationFile: 1, mansione: 1, qualifica: 1, livello: 1, ftPt: 1, pctPt: 1, oreSettimana: 1, dataInizio: 1, primaFine: 1, fineProroga: 1, dataRealeFine: 1, numProroghe: 1, numContratti: 1, motivoCessazione: 1, tipoContratto: 1, ccnl: 1, tariffa: 1, costoOrario: 1, retribuzioneOraria: 1 };

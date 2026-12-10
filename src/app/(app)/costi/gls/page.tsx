@@ -7,6 +7,7 @@ import { rigaNoleggioGls, type CellaNoleggioGls } from "@/lib/costi/excelFOGls";
 import { aditMese, datiFO, festivi, mesePrec, oggiIso, parametri, tariffe, ultimoAdit, utenteCosti } from "../dati";
 import { GlsClient } from "./GlsClient";
 import { db } from "@/lib/db";
+import { contoEconomico } from "@/lib/conto/dati";
 import type { RigaPayroll } from "@/domain/costi/payroll";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,8 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   // payroll GLS già conservato nel sito per questo mese: la pagina lo usa senza ricaricare il file
   const paySalvato = await db.payrollGlsRiga.findMany({ where: { mesePaga: mese }, select: { matr: true, dipe: true, cod1: true, cod2: true, descrizione: true, conto: true, importo: true, componente: true, istituto: true } });
   const adit = meseTariffe ? await aditMese(meseTariffe) : [];
+  // fattura open book GLS stimata del mese, la stessa del Conto economico: base delle percentuali «della fattura»
+  const fatturaOb = await contoEconomico(mese, mese).then((c) => c[0]?.gls.ricavi.valore ?? null).catch(() => null);
   const tStd = adit.length ? tariffeDaAdit(adit.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
   // noleggi della flotta GLS per riga del foglio F.O. GLS (canone pro-rata, sostitutivi esclusi)
   const per = new Map<number, CellaNoleggioGls>();
@@ -42,7 +45,7 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
       <GlsClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} festivi={[...festPrima, ...fest]}
-        tariffeStd={tStd} meseTariffe={meseTariffe}
+        tariffeStd={tStd} meseTariffe={meseTariffe} fatturaOb={fatturaOb}
         payrollSalvato={paySalvato.length ? { righe: paySalvato.map((r) => ({ ...r, importo: Number(r.importo) })) as RigaPayroll[], dipendenti: new Set(paySalvato.map((r) => r.matr)).size } : null}
         fo={{ carburante: chiaveGls(fo.q8?.perStation), q8File: fo.q8?.file ?? null, autostrade: chiaveGls(fo.telepass?.perStation), telepassFile: fo.telepass?.file ?? null, noleggi: [...per.values()].map((c) => ({ ...c, importo: Math.round(c.importo * 100) / 100 })) }}
       />
