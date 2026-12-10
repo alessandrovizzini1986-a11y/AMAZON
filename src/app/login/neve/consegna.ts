@@ -31,7 +31,9 @@ type Scritta = { x: number; y: number; testo: string; t0: number; colore: string
 type Lancio = { x0: number; y0: number; x1: number; y1: number; t0: number };
 type Scintilla = { x: number; y: number; vx: number; vy: number; vita: number; colore: string; peso: number };
 type Rett = { x: number; y: number; w: number; h: number };
-type RigaTop = Riga & { voto?: string; livello?: number; dcr?: number };
+type RigaTop = Riga & { voto?: string; livello?: number; dcr?: number; il?: string };
+/** data e ora della partita, all'ora italiana (es. «10/12 16:44») */
+const quando = (il?: string) => (il ? new Date(il).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "") : "");
 
 const tocca = (a: Rett, b: Rett) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const leggi = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -615,7 +617,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       <p><b>Pausa</b>: P o Esc (Start sul controller).</p>
       </div><div class="ac-menu">${tastoMenu("indietro", "← INDIETRO", true)}</div>`, indietro);
   }
-  const tabellaTop = (mio: number | null) => (top.length ? top.map((r, i) => `<tr class="${mio === i + 1 ? "ac-mio" : ""}"><td>${i + 1}°</td><td>${r.sigla}</td><td>${cifre(r.punti)}</td><td>LV ${r.livello ?? 1}</td><td>DCR ${(r.dcr ?? 0).toLocaleString("it-IT")}%</td></tr>`).join("") : `<tr><td colspan="5">Ancora nessuno: sii il primo!</td></tr>`);
+  const tabellaTop = (mio: number | null) => (top.length ? top.map((r, i) => `<tr class="${mio === i + 1 ? "ac-mio" : ""}"><td>${i + 1}°</td><td>${r.sigla}</td><td>${cifre(r.punti)}</td><td>LV ${r.livello ?? 1}</td><td>DCR ${(r.dcr ?? 0).toLocaleString("it-IT")}%</td><td class="ac-quando">${quando(r.il)}</td></tr>`).join("") : `<tr><td colspan="6">Ancora nessuno: sii il primo!</td></tr>`);
   function menuClassifica(indietro: () => void) {
     schermata(`<h2 class="ac-tit">HIGH SCORES</h2><table class="ac-tab"><tbody>${tabellaTop(null)}</tbody></table>
       <p class="ac-aiuto">I 10 migliori della stagione · tuo record su questo computer: ${cifre(record)}</p>
@@ -845,6 +847,8 @@ const STILE = `
 .ac-tab td{padding:3px 12px;text-align:left}
 .ac-tab td:nth-child(3){text-align:right;color:#ffd34d}
 .ac-tab td:nth-child(4){color:#4cc9f0}
+.ac-tab td.ac-quando{font-size:12px;color:#9fb3d1;white-space:nowrap}
+@media (max-width:480px){.ac-tab{font-size:13px}.ac-tab td{padding:3px 6px}.ac-tab td.ac-quando{font-size:10px}}
 .ac-tab td:nth-child(5){color:#3ddc84;font-size:13px}
 .ac-tab .ac-mio td{background:rgba(255,211,77,.18);color:#fff}
 .ac-opz{display:flex;flex-direction:column;gap:6px;text-align:left;font:14px system-ui,sans-serif}
