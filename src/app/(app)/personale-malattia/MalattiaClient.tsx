@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Guida } from "@/components/Guida";
+import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { quotaTop, type MeseMalattia, type PersonaMalattia } from "@/domain/personale/malattiaCosto";
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -14,7 +15,7 @@ const NOME_ORDINE: Record<Ordine, string> = { costo: "più costosi", carenza: "p
 const scorri = () => document.getElementById("persone")?.scrollIntoView({ behavior: "smooth", block: "start" });
 type TestoGuida = { cosa: string; da: string; come?: string; perche?: string; fonte?: { href: string; nome: string } };
 
-export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { persone: PersonaMalattia[]; perMese: MeseMalattia[]; pagaMediana: number | null; molt: number }) {
+export function MalattiaClient({ persone, perMese, pagaMediana, molt, costoPersonale = {} }: { persone: PersonaMalattia[]; perMese: MeseMalattia[]; pagaMediana: number | null; molt: number; /** costo del personale Amazon dal payroll (RECLASS e GLS esclusi), per mese di paga e station */ costoPersonale?: Record<string, Record<string, number>> }) {
   const [station, setStation] = useState("");
   const [cerca, setCerca] = useState("");
   const [ordine, setOrdine] = useState<Ordine>("costo");
@@ -34,6 +35,19 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
     return { st, persone: l.length, costo, giorni, euroGiorno: giorni ? mal / giorni : null, ripetitori: l.filter((p) => p.ripetitore).length };
   }).sort((a, b) => b.costo - a.costo), [persone, stations]);
   const lordo = tot.carenza + tot.integrazione + tot.infortunio;
+  // Costo del personale degli stessi payroll (della station o di tutte): base delle percentuali. Senza payroll per quella station niente percentuale.
+  const personaleDi = (st: string, mesePaga?: string) => {
+    let t = 0;
+    for (const m of mesePaga ? [mesePaga] : perMese.map((x) => x.mesePaga)) {
+      const p = costoPersonale[m];
+      if (!p) return null;
+      t += st ? p[st] ?? 0 : Object.values(p).reduce((a, v) => a + v, 0);
+    }
+    return t || null;
+  };
+  // GLS non è nel costo del personale Amazon: con tutte le station il numeratore lo lascia fuori
+  const costoAmazon = station ? tot.costo : filtrate.filter((p) => p.station !== "GLS").reduce((x, p) => x + p.totaleConOneri, 0);
+  const SU_PERS = "del costo del personale";
   // il primo 20% per costo: stesse persone di quotaTop (ordine per costo, primi ceil(20%))
   const top20 = useMemo(() => new Set([...filtrate].sort((a, b) => b.totaleConOneri - a.totaleConOneri).slice(0, Math.ceil(filtrate.length * 0.2)).map((p) => p.matr)), [filtrate]);
   const inTabella = soloTop ? ordinate.filter((p) => top20.has(p.matr)) : ordinate;
@@ -69,12 +83,13 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {([
-          ["Costo a carico azienda", eur(tot.costo), "con oneri e TFR", { cosa: "Quanto è costata all'azienda la malattia (e l'infortunio) delle persone in elenco, nei mesi di payroll caricati.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Carenza + integrazione + infortunio, il tutto aumentato di oneri e TFR stimati (il moltiplicatore è scritto nel riquadro in alto). Tocca il numero per l'elenco delle persone dalla più costosa.", perche: "È il conto finale: quanto pesa la malattia sul costo del personale." }],
+          ["Costo a carico azienda", eur(tot.costo), "con oneri e TFR", { cosa: "Quanto è costata all'azienda la malattia (e l'infortunio) delle persone in elenco, nei mesi di payroll caricati.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Carenza + integrazione + infortunio, il tutto aumentato di oneri e TFR stimati (il moltiplicatore è scritto nel riquadro in alto). Tocca il numero per l'elenco delle persone dalla più costosa. Sotto, in piccolo, la quota sul costo del personale Amazon degli stessi payroll e della stessa station (report payroll, tutte le componenti, riclassifiche escluse): qui non c'è un fatturato dello stesso perimetro.", perche: "È il conto finale: quanto pesa la malattia sul costo del personale." }],
           ["Carenza (primi 3 giorni)", lordo ? `${Math.round((tot.carenza / lordo) * 100)}%` : "—", `${eur(tot.carenza)} lordi`, { cosa: "Quanta parte del costo viene dai primi 3 giorni di ogni malattia, che l'azienda paga per intero.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Carenza (anche quella ridotta) diviso il totale lordo di carenza, integrazione e infortunio. Tocca il numero per l'elenco delle persone con più carenza in euro.", perche: "Se è alta, il costo viene da tante malattie brevi più che da malattie lunghe." }],
-          ["Integrazione dal 4° giorno", eur(tot.integrazione), "lordi", { cosa: "Quanto l'azienda ha aggiunto a quello che paga l'INPS dal 4° giorno di malattia.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Somma delle voci di integrazione delle persone in elenco, al lordo. Tocca il numero per l'elenco delle persone con più integrazione.", perche: "È la parte di costo che viene dalle malattie lunghe." }],
+          ["Integrazione dal 4° giorno", eur(tot.integrazione), "lordi", { cosa: "Quanto l'azienda ha aggiunto a quello che paga l'INPS dal 4° giorno di malattia.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Somma delle voci di integrazione delle persone in elenco, al lordo. Tocca il numero per l'elenco delle persone con più integrazione. Sotto, in piccolo, la quota sul costo lordo della malattia (carenza + integrazione + infortunio).", perche: "È la parte di costo che viene dalle malattie lunghe." }],
           ["Il 20% delle persone pesa", `${Math.round(quotaTop(filtrate, 0.2) * 100)}%`, `su ${filtrate.length} persone`, { cosa: "Quanta parte del costo viene dal 20% delle persone più costose.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Si mettono le persone in ordine di costo, si prende il primo 20% e si divide il loro costo per il costo di tutti. Tocca il numero per vedere nell'elenco solo quel 20%.", perche: "Dice se il costo è di pochi: in quel caso conviene lavorare su quelle persone." }],
           ["Ripetitori (54 bis)", String(tot.ripetitori), "carenza ridotta in busta", { cosa: "Quante persone hanno in busta la carenza ridotta (75%, 50% o 25%).", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione.", come: "Si contano le persone con almeno una voce di carenza ridotta: vuol dire che sono oltre il 3° evento dell'anno a ridosso del riposo. Qui comanda quello che ha fatto l'ufficio paghe. Buste paga → Controlli → Carenza fa il conto opposto: conta gli eventi dai calendari in archivio (una malattia a cavallo di due mesi vale un evento solo) e segnala chi andava ridotto ed è stato pagato pieno. Gli eventi di questa pagina sono contati mese per mese. Tocca il numero per vedere nell'elenco solo i ripetitori.", perche: "Sono le persone con più malattie brevi e ripetute.", fonte: { href: "/personale-buste/controlli?vista=carenza&station=tutte", nome: "Controllo della carenza" } }],
         ] as [string, string, string, TestoGuida][]).map(([t, v, s, gu], i) => {
+          const peso = [fmtQuota(quota(costoAmazon, personaleDi(station)), SU_PERS), "", fmtQuota(quota(tot.integrazione, lordo), "del costo della malattia (lordo)"), "", ""][i];
           // dove porta ogni numero: ordine o filtro dell'elenco «Persone», più l'anteprima delle prime righe
           const dove = [
             { attivo: ordine === "costo" && !soloTop, vai: () => apri("costo"), righe: primi((p) => p.totaleConOneri), tot: filtrate.length },
@@ -88,6 +103,7 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
             <div key={t} className={`group card relative p-4 transition-colors ${dove.attivo ? "border-brand ring-2 ring-brand/30" : "hover:border-brand"}`}>
               <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t}<Guida {...gu} /></div>
               <button type="button" onClick={dove.vai} className="mt-1 block text-left text-2xl font-bold tabular-nums hover:underline" aria-label={`${t}: ${v}. Apri l'elenco delle persone`}>{v}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button>
+              {peso && <div className="text-xs text-ink-muted">{peso}</div>}
               <div className="text-xs text-ink-faint">{s}</div>
               {dove.righe.length > 0 && (
                 <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-[min(340px,86vw)] rounded-control border border-line bg-surface-raised p-3 text-sm shadow-lg group-focus-within:block group-hover:block">
@@ -102,21 +118,21 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card flex flex-col gap-2 p-4">
-          <h2 className="text-base font-semibold">Mese per mese<Guida {...{ cosa: "Il costo della malattia di tutte le station, un mese di lavoro per riga, con il payroll in cui è stato pagato.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione. I giorni di malattia vengono dal calendario presenze delle buste paga (LUL).", come: "Per ogni payroll si sommano carenza, integrazione e infortunio. Con oneri = quella somma aumentata di oneri e TFR stimati. Persone = chi ha almeno una di queste voci.", perche: "Fa vedere i mesi in cui la malattia è costata di più." }} /></h2>
+          <h2 className="text-base font-semibold">Mese per mese<Guida {...{ cosa: "Il costo della malattia di tutte le station, un mese di lavoro per riga, con il payroll in cui è stato pagato.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione. I giorni di malattia vengono dal calendario presenze delle buste paga (LUL).", come: "Per ogni payroll si sommano carenza, integrazione e infortunio. Con oneri = quella somma aumentata di oneri e TFR stimati. Persone = chi ha almeno una di queste voci. In piccolo: sotto carenza, integrazione e infortunio la quota sul costo lordo della malattia del mese; sotto «Con oneri» la quota sul costo del personale Amazon dello stesso payroll (report payroll, riclassifiche escluse). Qui non c'è un fatturato dello stesso perimetro.", perche: "Fa vedere i mesi in cui la malattia è costata di più." }} /></h2>
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr><th className={th}>Malattia di</th><th className={thn}>Carenza</th><th className={thn}>Integrazione</th><th className={thn}>Infortunio</th><th className={thn}>Con oneri</th><th className={thn}>Persone</th><th className={thn}>Giorni</th></tr></thead>
             <tbody>{perMese.map((m) => (
-              <tr key={m.mesePaga}><td className={td}>{nomeMese(m.meseLavoro)}<div className="text-xs text-ink-muted">payroll {nomeMese(m.mesePaga)}</div></td><td className={tdn}>{eur(m.carenza + m.ridotta)}</td><td className={tdn}>{eur(m.integrazione)}</td><td className={tdn}>{eur(m.infortunio)}</td>
-                <td className={tdn + " font-semibold"}>{eur((m.carenza + m.ridotta + m.integrazione + m.infortunio) * molt)}</td><td className={tdn}>{m.persone}</td><td className={tdn}>{m.giorni}</td></tr>
+              <tr key={m.mesePaga}><td className={td}>{nomeMese(m.meseLavoro)}<div className="text-xs text-ink-muted">payroll {nomeMese(m.mesePaga)}</div></td>{[m.carenza + m.ridotta, m.integrazione, m.infortunio].map((v, j) => <td key={j} className={tdn}>{eur(v)}<Quota valore={v || null} base={m.carenza + m.ridotta + m.integrazione + m.infortunio} su="" className="block" /></td>)}
+                <td className={tdn + " font-semibold"}>{eur((m.carenza + m.ridotta + m.integrazione + m.infortunio) * molt)}<Quota valore={(m.carenza + m.ridotta + m.integrazione + m.infortunio) * molt} base={personaleDi("", m.mesePaga)} su="" className="block" /></td><td className={tdn}>{m.persone}</td><td className={tdn}>{m.giorni}</td></tr>
             ))}</tbody>
           </table></div>
         </section>
         <section className="card flex flex-col gap-2 p-4">
-          <h2 className="text-base font-semibold">Per station<Guida {...{ cosa: "Il costo della malattia station per station, dalla più cara. Cliccando una riga filtri la pagina su quella station.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione. I giorni di malattia vengono dal calendario presenze delle buste paga (LUL).", come: "Costo = somma del costo con oneri delle persone della station. € a testa = costo diviso le persone. € per giorno = carenza più integrazione lorde diviso i giorni di malattia.", perche: "Dice in quali station la malattia costa di più e dove ci sono più ripetitori." }} /></h2>
+          <h2 className="text-base font-semibold">Per station<Guida {...{ cosa: "Il costo della malattia station per station, dalla più cara. Cliccando una riga filtri la pagina su quella station.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione. I giorni di malattia vengono dal calendario presenze delle buste paga (LUL).", come: "Costo = somma del costo con oneri delle persone della station. € a testa = costo diviso le persone. € per giorno = carenza più integrazione lorde diviso i giorni di malattia. Sotto il costo, in piccolo, la quota sul costo del personale della station negli stessi payroll (report payroll, riclassifiche escluse); GLS non è nel payroll Amazon e resta senza percentuale. € a testa ed € per giorno sono medie: non hanno percentuale.", perche: "Dice in quali station la malattia costa di più e dove ci sono più ripetitori." }} /></h2>
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr><th className={th}>Station</th><th className={thn}>Persone</th><th className={thn}>Costo</th><th className={thn}>€ a testa</th><th className={thn}>Giorni</th><th className={thn}>€ per giorno</th><th className={thn}>Ripetitori</th></tr></thead>
             <tbody>{perStation.map((s) => (
-              <tr key={s.st} className="cursor-pointer hover:bg-slate-50" onClick={() => setStation(s.st === station ? "" : s.st)}><td className={td + " font-medium"}>{s.st}</td><td className={tdn}>{s.persone}</td><td className={tdn + " font-semibold"}>{eur(s.costo)}</td><td className={tdn}>{eur(s.costo / s.persone)}</td><td className={tdn}>{s.giorni}</td><td className={tdn}>{s.euroGiorno != null ? eur(s.euroGiorno) : "—"}</td><td className={tdn}>{s.ripetitori}</td></tr>
+              <tr key={s.st} className="cursor-pointer hover:bg-slate-50" onClick={() => setStation(s.st === station ? "" : s.st)}><td className={td + " font-medium"}>{s.st}</td><td className={tdn}>{s.persone}</td><td className={tdn + " font-semibold"}>{eur(s.costo)}<Quota valore={s.costo} base={personaleDi(s.st)} su="" className="block" /></td><td className={tdn}>{eur(s.costo / s.persone)}</td><td className={tdn}>{s.giorni}</td><td className={tdn}>{s.euroGiorno != null ? eur(s.euroGiorno) : "—"}</td><td className={tdn}>{s.ripetitori}</td></tr>
             ))}</tbody>
           </table></div>
         </section>
@@ -124,7 +140,7 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
 
       <section id="persone" className="card flex scroll-mt-4 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-base font-semibold">Persone<Guida {...{ cosa: "Le persone una per una, con giorni di malattia, eventi, carenza, integrazione, infortunio e costo totale. In giallo i ripetitori.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione. I giorni di malattia vengono dal calendario presenze delle buste paga (LUL). Gli eventi vengono dallo stesso calendario.", come: "Totale con oneri = carenza + integrazione + infortunio, aumentati di oneri e TFR stimati. I giorni di carenza sono stimati: euro di carenza diviso la paga di un giorno. Se gli eventi non ci sono, si mostra il minimo (3 giorni di carenza per evento).", perche: "Per sapere chi costa di più e perché: chi ha tanti eventi brevi costa più di chi ha una malattia lunga." }} /></h2>
+          <h2 className="mr-2 text-base font-semibold">Persone<Guida {...{ cosa: "Le persone una per una, con giorni di malattia, eventi, carenza, integrazione, infortunio e costo totale. In giallo i ripetitori.", da: "Il report payroll \"Costi del personale PS\", voci di carenza e integrazione. I giorni di malattia vengono dal calendario presenze delle buste paga (LUL). Gli eventi vengono dallo stesso calendario.", come: "Totale con oneri = carenza + integrazione + infortunio, aumentati di oneri e TFR stimati. I giorni di carenza sono stimati: euro di carenza diviso la paga di un giorno. Se gli eventi non ci sono, si mostra il minimo (3 giorni di carenza per evento). In piccolo: sotto carenza, integrazione e infortunio la quota sul costo lordo della malattia della persona; sotto il totale con oneri la quota sul costo della malattia di tutte le persone in elenco (il costo del personale della singola persona qui non c'è).", perche: "Per sapere chi costa di più e perché: chi ha tanti eventi brevi costa più di chi ha una malattia lunga." }} /></h2>
           <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station"><option value="">Tutte le station</option>{stations.map((s) => <option key={s}>{s}</option>)}</select>
           <select className="input w-auto" value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)} aria-label="Ordina per">
             <option value="costo">Più costosi</option><option value="carenzaEuro">Più carenza in euro</option><option value="integrazione">Più integrazione</option><option value="carenza">Più giorni di carenza (più eventi)</option><option value="giorni">Più giorni di malattia</option><option value="euroGiorno">Più cari al giorno</option>
@@ -148,8 +164,8 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt }: { person
               <td className={td + " font-medium"}>{p.station !== "GLS" && p.matr ? <a className="text-brand underline" href={`/personale-buste/archivio?${new URLSearchParams({ codice: p.matr, gruppo: "SIC" })}`} title="Apri i cedolini della persona">{p.nome}</a> : p.nome}{p.ripetitore && <span className="ml-1 rounded bg-warn px-1 text-[10px] font-bold text-white" title="ha carenza ridotta in busta: oltre il 3° evento a ridosso del riposo (art. 54 bis)">54 bis</span>}</td>
               <td className={td}>{p.station}</td><td className={tdn}>{p.giorni}</td><td className={tdn}>{p.ggCarenza ?? "—"}</td>
               <td className={tdn}>{p.eventi != null ? p.eventi : p.eventiMin != null ? `≥ ${p.eventiMin}` : "—"}</td>
-              <td className={tdn}>{eur(p.carenza + p.ridotta)}</td><td className={tdn}>{eur(p.integrazione)}</td><td className={tdn}>{p.infortunio ? eur(p.infortunio) : "—"}</td>
-              <td className={tdn + " font-semibold"}>{eur(p.totaleConOneri)}</td><td className={tdn}>{p.euroGiorno != null ? eur(p.euroGiorno) : "—"}</td>
+              <td className={tdn}>{eur(p.carenza + p.ridotta)}<Quota valore={p.carenza + p.ridotta || null} base={p.carenza + p.ridotta + p.integrazione + p.infortunio} su="" className="block" /></td><td className={tdn}>{eur(p.integrazione)}<Quota valore={p.integrazione || null} base={p.carenza + p.ridotta + p.integrazione + p.infortunio} su="" className="block" /></td><td className={tdn}>{p.infortunio ? eur(p.infortunio) : "—"}<Quota valore={p.infortunio || null} base={p.carenza + p.ridotta + p.integrazione + p.infortunio} su="" className="block" /></td>
+              <td className={tdn + " font-semibold"}>{eur(p.totaleConOneri)}<Quota valore={p.totaleConOneri} base={tot.costo} su="" className="block" /></td><td className={tdn}>{p.euroGiorno != null ? eur(p.euroGiorno) : "—"}</td>
             </tr>
           ))}</tbody>
         </table></div>

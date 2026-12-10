@@ -1,5 +1,6 @@
 "use client";
 
+import { Quota } from "@/components/Quota";
 import { Guida } from "@/components/Guida";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { useState } from "react";
@@ -126,12 +127,12 @@ function AnteprimaAdit({ l }: { l: Extract<Letto, { tipo: "ADIT" }> }) {
   const residui = l.righe.filter((r) => r.residuo);
   return (
     <div className="rounded-control border border-[#d5dbe3] p-4">
-      <h3 className="mb-2 font-semibold">ADIT {it(l.meseFattura)} — {l.nome}<Guida cosa={"Cosa c'è nella fattura dell'agenzia appena letta: per station le persone, le ore per voce e il costo."} da={"l'ADIT (fattura dell'agenzia) appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per station. Le righe di altri mesi sono contate a parte come residui."} perche={"Per controllare il file prima di salvarlo."} /></h3>
+      <h3 className="mb-2 font-semibold">ADIT {it(l.meseFattura)} — {l.nome}<Guida cosa={"Cosa c'è nella fattura dell'agenzia appena letta: per station le persone, le ore per voce e il costo."} da={"l'ADIT (fattura dell'agenzia) appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per station. Le righe di altri mesi sono contate a parte come residui. Sotto il costo, in piccolo, la quota della station sul costo totale della fattura (il file non è ancora salvato: il peso sul fatturato lo vedi dopo, nella tabella STD del mese)."} perche={"Per controllare il file prima di salvarlo."} /></h3>
       <p className="mb-2 text-sm text-ink-muted">{l.righe.length} righe CDC 5569 · {l.altriCdc} righe di altri CDC ignorate · {l.esclusi} righe escluse per regola · residui di altri mesi {eur(residui.reduce((a, r) => a + r.costo, 0))} € ({residui.length} righe)</p>
       <div className="overflow-x-auto"><table className="table-base text-sm">
         <thead><tr><th>Station</th><th className="text-right">Teste (Stipendio)</th>{VOCI_ORE.map((v) => <th key={v} className="text-right">{v} h</th>)}<th className="text-right">Costo €</th></tr></thead>
         <tbody>
-          {stations.map((s) => <tr key={s}><td>{s}</td><td className="text-right font-mono">{ag[s].STANDARD?.teste ?? 0}</td>{VOCI_ORE.map((v) => <td key={v} className="text-right font-mono">{(ag[s][v]?.quantita ?? 0).toLocaleString("it-IT", { maximumFractionDigits: 1 })}</td>)}<td className="text-right font-mono">{eur(tot(s))}</td></tr>)}
+          {stations.map((s) => <tr key={s}><td>{s}</td><td className="text-right font-mono">{ag[s].STANDARD?.teste ?? 0}</td>{VOCI_ORE.map((v) => <td key={v} className="text-right font-mono">{(ag[s][v]?.quantita ?? 0).toLocaleString("it-IT", { maximumFractionDigits: 1 })}</td>)}<td className="text-right font-mono">{eur(tot(s))}<Quota valore={tot(s)} base={stations.reduce((a, x) => a + tot(x), 0)} su="" className="block" /></td></tr>)}
           <tr className="font-semibold"><td>Totale</td><td /><td colSpan={VOCI_ORE.length} /><td className="text-right font-mono">{eur(stations.reduce((a, s) => a + tot(s), 0))}</td></tr>
         </tbody>
       </table></div>
@@ -148,14 +149,14 @@ function AnteprimaPayroll({ l, onMese }: { l: Extract<Letto, { tipo: "PAYROLL" }
   const tot = st.reduce((a, s) => a + per[s].TOTALE, 0);
   return (
     <div className="rounded-control border border-[#d5dbe3] p-4">
-      <h3 className="mb-2 font-semibold">Costi del personale PS — {l.nome}<Guida cosa={"Cosa c'è nel report delle paghe appena letto: il costo per componente e per station."} da={"il report payroll \"Costi del personale PS\" appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per componente. La station di ogni persona viene dall'anagrafica CDL, cercata per nome."} perche={"Per controllare il file e il mese di paga prima di salvarlo."} /></h3>
+      <h3 className="mb-2 font-semibold">Costi del personale PS — {l.nome}<Guida cosa={"Cosa c'è nel report delle paghe appena letto: il costo per componente e per station."} da={"il report payroll \"Costi del personale PS\" appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per componente. La station di ogni persona viene dall'anagrafica CDL, cercata per nome. Sotto ogni importo, in piccolo, la quota sul costo: di ogni componente sul TOTALE della sua station (nella colonna Totale, sul totale del file), del TOTALE di ogni station sul totale del file. Il file non è ancora salvato: il peso sul fatturato lo vedi dopo, nella tabella SIC del mese."} perche={"Per controllare il file e il mese di paga prima di salvarlo."} /></h3>
       <div className="mb-2 flex flex-wrap items-end gap-2 text-sm"><SelettoreMese etichetta="Mese di paga" value={l.mesePaga} onChange={onMese} ricorda={false} /> <span className="pb-3 text-ink-muted">(confronta con la stima SIC del mese prima)</span></div>
       <p className="mb-2 text-sm text-ink-muted">CDC 5569, conti 6*: {eur(tot)} € · {l.dipendenti} dipendenti · {per["(non in anagrafica)"]?.dipendenti ?? 0} non trovati nell&apos;anagrafica CDL per nome · riclassifiche a somma zero (Cod1 = 6, tredicesime e liquidazioni) tenute ma non contate</p>
       <div className="overflow-x-auto"><table className="table-base text-xs">
         <thead><tr><th>Componente</th>{st.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">Totale</th></tr></thead>
         <tbody>
-          {comp.map((c) => <tr key={c}><td>{c}</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s][c as never] ?? 0)}</td>)}<td className="text-right font-mono">{eur(st.reduce((a, s) => a + (per[s][c as never] ?? 0), 0))}</td></tr>)}
-          <tr className="font-semibold"><td>TOTALE</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s].TOTALE)}</td>)}<td className="text-right font-mono">{eur(tot)}</td></tr>
+          {comp.map((c) => <tr key={c}><td>{c}</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s][c as never] ?? 0)}<Quota valore={per[s][c as never] || null} base={per[s].TOTALE} su="" className="block" /></td>)}<td className="text-right font-mono">{eur(st.reduce((a, s) => a + (per[s][c as never] ?? 0), 0))}<Quota valore={st.reduce((a, s) => a + (per[s][c as never] ?? 0), 0) || null} base={tot} su="" className="block" /></td></tr>)}
+          <tr className="font-semibold"><td>TOTALE</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s].TOTALE)}<Quota valore={per[s].TOTALE} base={tot} su="" className="block" /></td>)}<td className="text-right font-mono">{eur(tot)}</td></tr>
           <tr><td>Dipendenti</td>{st.map((s) => <td key={s} className="text-right font-mono">{per[s].dipendenti}</td>)}<td /></tr>
         </tbody>
       </table></div>

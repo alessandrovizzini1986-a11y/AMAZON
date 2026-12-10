@@ -3,6 +3,7 @@ import Link from "next/link";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { Quota } from "@/components/Quota";
 import { DS_FATTURATO, codiciDs, dsAmazon, indicatoriDs, meseClasse, meseDs, settimanaDs, type Griglia, type RigaFatturato } from "@/domain/fatture/fatturato";
 import { stationUtente, utenteCon } from "../dati";
 import { Export } from "./Export";
@@ -81,7 +82,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       ) : vista === "indicatori" ? (
         <section className="card overflow-x-auto p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali."} perche={"Per confrontare le station a parità di rotte."} /></h2>
+            <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali. Percentuale in piccolo: sotto l'AVERE next day, same day ed extra = quella parte sul fatturato totale della stessa station nello stesso periodo; sotto l'AVERE totale di una station = la station sul fatturato di tutte le station dello stesso periodo."} perche={"Per confrontare le station a parità di rotte."} /></h2>
             <Link href={link({ vista: "indicatori" })} className={!mese ? "badge-ok" : "badge-neutral"}>anno</Link>
             {[...new Set(att.map((r) => r.mese))].sort((a, b) => a - b).map((m) => <Link key={m} href={link({ vista: "indicatori", mese: m })} className={mese === m ? "badge-ok" : "badge-neutral"}>{MESI[m]}</Link>)}
           </div>
@@ -98,10 +99,10 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
             <tbody>{[...indicatori, totaleIndicatori].map((x) => (
               <tr key={x.ds} className={x.ds === "Totale" ? "font-semibold" : ""}>
                 <td className="font-mono font-semibold">{x.ds}</td>
-                <td className="border-l border-line text-right">{x.rotteND.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(x.avereND)}</td><td className="text-right font-mono font-semibold">{eur(x.euroND)}</td>
-                <td className="border-l border-line text-right">{x.rotteSD ? x.rotteSD.toLocaleString("it-IT") : "—"}</td><td className="text-right font-mono">{x.rotteSD ? eur(x.avereSD) : "—"}</td><td className="text-right font-mono font-semibold">{eur(x.euroSD)}</td>
-                <td className="border-l border-line text-right font-mono">{eur(x.avereExtra)}</td><td className="text-right font-mono">{eur(x.extraPerRotta)}</td>
-                <td className="border-l border-line text-right">{x.rotte.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(x.avere)}</td><td className="text-right font-mono font-semibold">{eur(x.euroTotalePerRotta)}</td>
+                <td className="border-l border-line text-right">{x.rotteND.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(x.avereND)}<Quota valore={x.avereND} base={x.avere} su="" className="block" /></td><td className="text-right font-mono font-semibold">{eur(x.euroND)}</td>
+                <td className="border-l border-line text-right">{x.rotteSD ? x.rotteSD.toLocaleString("it-IT") : "—"}</td><td className="text-right font-mono">{x.rotteSD ? <>{eur(x.avereSD)}<Quota valore={x.avereSD} base={x.avere} su="" className="block" /></> : "—"}</td><td className="text-right font-mono font-semibold">{eur(x.euroSD)}</td>
+                <td className="border-l border-line text-right font-mono">{eur(x.avereExtra)}<Quota valore={x.avereExtra} base={x.avere} su="" className="block" /></td><td className="text-right font-mono">{eur(x.extraPerRotta)}</td>
+                <td className="border-l border-line text-right">{x.rotte.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(x.avere)}{x.ds !== "Totale" && <Quota valore={x.avere} base={totaleIndicatori.avere} su="" className="block" />}</td><td className="text-right font-mono font-semibold">{eur(x.euroTotalePerRotta)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -110,7 +111,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       ) : (
         <section className="card p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-[19px] font-semibold">{VISTE[vista]} · {anno}<Guida cosa={"Il fatturato Amazon dell'anno senza IVA, diviso per mese o settimana e per station o classe di servizio."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Somma dell'imponibile delle righe, messe nel giorno in cui è stato fatto il servizio e non alla data della fattura. Nella vista Mese × DS, Δ % = (totale del mese − stesso mese dell'anno prima) ÷ anno prima; è grigio e 'parziale' se il mese non è finito da almeno 2 settimane o se le fatture non arrivano ancora alla sua fine."} perche={"È il ricavo vero di ogni mese; le ultime 2 settimane possono essere incomplete."} /></h2>
+            <h2 className="mr-auto text-[19px] font-semibold">{VISTE[vista]} · {anno}<Guida cosa={"Il fatturato Amazon dell'anno senza IVA, diviso per mese o settimana e per station o classe di servizio."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Somma dell'imponibile delle righe, messe nel giorno in cui è stato fatto il servizio e non alla data della fattura. Nella vista Mese × DS, Δ % = (totale del mese − stesso mese dell'anno prima) ÷ anno prima; è grigio e 'parziale' se il mese non è finito da almeno 2 settimane o se le fatture non arrivano ancora alla sua fine. Percentuale in piccolo: sotto ogni importo = la station (o la classe) sul totale dello stesso mese o settimana; sotto il totale del mese o della settimana = quel periodo sul fatturato dell'anno; sotto il totale di una colonna = la station (o la classe) sul fatturato dell'anno."} perche={"È il ricavo vero di ogni mese; le ultime 2 settimane possono essere incomplete."} /></h2>
             <Export titolo={`${VISTE[vista]} ${anno}`} etichetta={etichetta} g={g} nome={`fatturato_${vista}_${anno}${solo ? "_" + solo : ""}.xlsx`} />
           </div>
           <div className="overflow-x-auto">
@@ -125,15 +126,15 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
                       <td className="font-semibold">{vista === "settimana" ? `Sett. ${r}` : MESI[Number(r)]}</td>
                       {g.colonne.map((c) => (
                         <td key={c} className="text-right font-mono">
-                          {g.valori[k][c] ? <Link className="hover:text-brand hover:underline" href={link(cella(k, c))}>{eur(g.valori[k][c])}</Link> : ""}
+                          {g.valori[k][c] ? <><Link className="hover:text-brand hover:underline" href={link(cella(k, c))}>{eur(g.valori[k][c])}</Link><Quota valore={g.valori[k][c]} base={g.totRiga[k]} su="" className="block" /></> : ""}
                         </td>
                       ))}
-                      <td className="text-right font-mono font-semibold"><Link className="hover:text-brand hover:underline" href={link(vista === "settimana" ? { sett: k } : { mese: k })}>{eur(g.totRiga[k])}</Link></td>
+                      <td className="text-right font-mono font-semibold"><Link className="hover:text-brand hover:underline" href={link(vista === "settimana" ? { sett: k } : { mese: k })}>{eur(g.totRiga[k])}</Link><Quota valore={g.totRiga[k]} base={g.totale} su="" className="block" /></td>
                       {vista === "ds" && gPrec && <><td className="text-right font-mono text-ink-muted">{pr ? eur(pr) : "—"}</td><td className={`text-right font-mono ${pr && !parziale(Number(k)) ? (g.totRiga[k] >= pr ? "text-ok" : "text-danger") : "text-ink-muted"}`}>{pr ? `${(((g.totRiga[k] - pr) / pr) * 100).toFixed(1)}%${parziale(Number(k)) ? " parziale" : ""}` : "—"}</td></>}
                     </tr>
                   );
                 })}
-                <tr className="border-t-2 font-bold"><td>TOTALE</td>{g.colonne.map((c) => <td key={c} className="text-right font-mono">{g.totCol[c] ? <Link className="hover:text-brand hover:underline" href={link(vista === "classe" ? { classe: c } : { ds: c })}>{eur(g.totCol[c])}</Link> : eur(g.totCol[c])}</td>)}<td className="text-right font-mono">{eur(g.totale)}</td>{vista === "ds" && gPrec && <><td className="text-right font-mono">{eur(gPrec.totale)}</td><td /></>}</tr>
+                <tr className="border-t-2 font-bold"><td>TOTALE</td>{g.colonne.map((c) => <td key={c} className="text-right font-mono">{g.totCol[c] ? <><Link className="hover:text-brand hover:underline" href={link(vista === "classe" ? { classe: c } : { ds: c })}>{eur(g.totCol[c])}</Link><Quota valore={g.totCol[c]} base={g.totale} su="" className="block font-normal" /></> : eur(g.totCol[c])}</td>)}<td className="text-right font-mono">{eur(g.totale)}</td>{vista === "ds" && gPrec && <><td className="text-right font-mono">{eur(gPrec.totale)}</td><td /></>}</tr>
               </tbody>
             </table>
           </div>
@@ -143,7 +144,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
 
       {dett && (
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Fatture {titoloDett} {anno} ({dett.length})<Guida cosa={"Le fatture che hanno almeno una riga nella cella o nel totale cliccato (mese o settimana, station, classe). Il numero apre la fattura."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"AVERE della scelta = solo le righe che rispettano la scelta (mese o settimana, station, classe). AVERE fattura = tutta la fattura."} perche={"Per risalire dall'importo del mese alle fatture che lo compongono."} /></h2>
+          <h2 className="mb-3 text-[19px] font-semibold">Fatture {titoloDett} {anno} ({dett.length})<Guida cosa={"Le fatture che hanno almeno una riga nella cella o nel totale cliccato (mese o settimana, station, classe). Il numero apre la fattura."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"AVERE della scelta = solo le righe che rispettano la scelta (mese o settimana, station, classe). AVERE fattura = tutta la fattura. La percentuale in piccolo è l'AVERE della scelta sull'AVERE di tutta la fattura."} perche={"Per risalire dall'importo del mese alle fatture che lo compongono."} /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>Numero</th><th>Tipo</th><th>Periodo</th><th>Fonte</th><th className="text-right">AVERE della scelta</th><th className="text-right">AVERE fattura</th></tr></thead>
             <tbody>
@@ -151,7 +152,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
                 <tr key={f.id}>
                   <td className="font-mono text-xs">{puoRegistro ? <Link className="text-brand hover:underline" href={`/fatture-amazon/registro/${encodeURIComponent(f.numero)}`}>{f.numero}</Link> : f.numero}</td>
                   <td>{f.tipo}</td><td>{f.periodoDa.toLocaleDateString("it-IT", { timeZone: "UTC" })} – {f.periodoA.toLocaleDateString("it-IT", { timeZone: "UTC" })}</td><td>{f.fonte}</td>
-                  <td className="text-right font-mono">{eur(f.righe.reduce((s, x) => s + Number(x.avere), 0))}</td><td className="text-right font-mono">{eur(Number(f.sommaAvere))}</td>
+                  <td className="text-right font-mono">{eur(f.righe.reduce((s, x) => s + Number(x.avere), 0))}<Quota valore={f.righe.reduce((s, x) => s + Number(x.avere), 0)} base={Number(f.sommaAvere)} su="della fattura" className="block" /></td><td className="text-right font-mono">{eur(Number(f.sommaAvere))}</td>
                 </tr>
               ))}
             </tbody>

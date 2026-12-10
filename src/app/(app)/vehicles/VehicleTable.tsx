@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { StatusBadge, EmptyState, SourceNote } from "@/components/ui";
 import { fmtEur } from "@/lib/format";
+import { Quota } from "@/components/Quota";
 
 export type VehicleRow = {
   id: string;
@@ -61,6 +62,7 @@ export function VehicleTable({
   filters,
   perCanone,
   noleggio,
+  canoniStation,
 }: {
   vehicles: VehicleRow[];
   statusLabels: Record<string, string>;
@@ -70,6 +72,8 @@ export function VehicleTable({
   perCanone?: boolean;
   /** noleggiatore già scelto (dal canone medio dei Listini) */
   noleggio?: string;
+  /** canoni della flotta di ogni station (codice → euro al mese, non dismessi e non sostitutivi): base della % sotto il canone */
+  canoniStation?: Record<string, number>;
 }) {
   const [query, setQuery] = useState("");
   const [modello, setModello] = useState("");
@@ -190,7 +194,7 @@ export function VehicleTable({
                     <td><StatusBadge tone={STATUS_TONE[v.stato]}>{statusLabels[v.stato]}</StatusBadge></td>
                     <td className="hidden text-[#3c4a5c] md:table-cell">{v.leasingCompany ?? "—"}</td>
                     {isAdmin && (
-                      <td className="whitespace-nowrap text-right font-semibold">{v.canoneMese ? fmtEur(v.canoneMese) : "—"}</td>
+                      <td className="whitespace-nowrap text-right font-semibold" title="Sotto: % dei canoni della flotta della sua station (non dismessi e non sostitutivi)">{v.canoneMese ? <>{fmtEur(v.canoneMese)}<Quota valore={v.canoneMese} base={canoniStation?.[v.stationCode]} su={`dei canoni ${v.stationCode}`} className="block" /></> : "—"}</td>
                     )}
                   </tr>
                 ))}
