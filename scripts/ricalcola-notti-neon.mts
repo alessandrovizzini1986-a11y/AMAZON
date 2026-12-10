@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { neon, neonConfig } from "@neondatabase/serverless"; import { ProxyAgent, fetch as uf } from "undici";
 import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Tappa } from "../src/domain/telematica";
 import { chiaveLuogo, unisciNomi } from "../src/domain/telematicaCase";
-import { GIORNI_NON_TROVATA, RAGGIO_CASA_METRI, pezziDaPhoton, testoDaCercare, vieVicine, type Riquadro } from "../src/domain/telematicaVicine";
+import { GIORNI_NON_TROVATA, RAGGIO_CASA_METRI, parcheggiDelMese, pezziDaPhoton, testoDaCercare, vieVicine, type Riquadro } from "../src/domain/telematicaVicine";
 if (process.env.HTTPS_PROXY) { const agent = new ProxyAgent(process.env.HTTPS_PROXY); neonConfig.fetchFunction = (u: any, o: any) => uf(u, { ...o, dispatcher: agent }); }
 const sql = neon(process.env.NEON_URL!); const applica = process.argv[2] === "applica";
 const cfg = await sql`select value from "AppConfig" where key = 'telematica.case.station'`;
@@ -51,11 +51,12 @@ for (const station of stations) {
     const partenze = righe.filter((r) => r.km >= 1).map((r) => { const t = tappeDelGiorno(r.tappe as Tappa[] | null); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
     const basiStation = [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
     await suMappa(Object.keys(case_).filter((l) => !l.includes("|")));
+    const parcheggi = parcheggiDelMese(righe as any);
     for (const giorno of giorni.filter((g) => g.startsWith(mese))) {
       const del = righe.filter((r) => r.giorno === giorno), med = mediana(del.filter((r) => r.km >= 1).map((r) => r.km));
       const ieri = new Date(Date.parse(giorno + "T12:00:00Z") - 864e5).toISOString().slice(0, 10); const trovate: string[] = [];
       const gg = del.map((r) => giornataMezzo(r.tappe as Tappa[] | null, basiStation));
-      const giaNoto = (l: string) => basiStation.includes(l) || officine.includes(l) || officine.includes(chiaveLuogo(l) ?? "\u0000") || case_[l] !== undefined || case_[chiaveLuogo(l) ?? "\u0000"] !== undefined;
+      const giaNoto = (l: string) => basiStation.includes(l) || parcheggi.has(chiaveLuogo(l) ?? "\u0000") || officine.includes(l) || officine.includes(chiaveLuogo(l) ?? "\u0000") || case_[l] !== undefined || case_[chiaveLuogo(l) ?? "\u0000"] !== undefined;
       const candidati = [...new Set(gg.filter((_, i) => del[i].km >= 1).flatMap((g) => [g.finisceA, g.parteDa]).filter((l): l is string => !!l && !giaNoto(l)))];
       await suMappa(candidati);
       const vic = vieVicine(candidati, case_, mappa, raggio);

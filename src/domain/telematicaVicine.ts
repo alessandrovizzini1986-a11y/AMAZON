@@ -6,6 +6,7 @@
  * se un pezzo dell'una sta entro il raggio (100 m) da un pezzo dell'altra. Le vie che si incrociano sono a 0 m.
  */
 import { chiaveLuogo, comuneNormale, viaNormale } from "./telematicaCase";
+import { giornataMezzo, type Tappa } from "./telematica";
 
 /** riquadro di un pezzo di via: [lon min, lat min, lon max, lat max] */
 export type Riquadro = [number, number, number, number];
@@ -87,3 +88,20 @@ export function vieVicine(candidati: string[], case_: Record<string, string>, ma
 
 /** "a circa 40 m" / "in una via che la incrocia" */
 export const quantoVicina = (metri: number) => (metri < 5 ? "in una via che tocca la sua" : `a circa ${Math.max(10, Math.round(metri / 10) * 10)} m`);
+
+/** quanti furgoni diversi nel mese fanno di un posto un parcheggio (non una via vicina a casa) */
+export const FURGONI_PARCHEGGIO = 3;
+/**
+ * Posti dove la sera si fermano almeno 3 furgoni diversi nello stesso mese: sono parcheggi (per esempio quello vicino al
+ * deposito GLS), non la via accanto a casa di qualcuno. Non diventano mai "via vicina".
+ */
+export function parcheggiDelMese(righe: { targa: string; km: number; tappe: unknown }[], soglia = FURGONI_PARCHEGGIO): Set<string> {
+  const per = new Map<string, Set<string>>();
+  for (const r of righe) {
+    if (r.km < 1) continue;
+    const l = giornataMezzo(r.tappe as Tappa[] | null).finisceA;
+    const k = chiaveLuogo(l);
+    if (k) per.set(k, (per.get(k) ?? new Set()).add(r.targa));
+  }
+  return new Set([...per.entries()].filter(([, t]) => t.size >= soglia).map(([k]) => k));
+}

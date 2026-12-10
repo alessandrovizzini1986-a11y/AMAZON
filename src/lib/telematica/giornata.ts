@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Avviso, type Rifornimento, type Tappa } from "@/domain/telematica";
 import { targaPulita } from "./posizioni";
 import { chiaveLuogo, unisciNomi } from "@/domain/telematicaCase";
-import type { CasaVicina } from "@/domain/telematicaVicine";
+import { parcheggiDelMese, type CasaVicina } from "@/domain/telematicaVicine";
 import { caseVicine } from "./mappa";
 
 /**
@@ -56,7 +56,7 @@ export async function datiGiornata(station: string, giorno: string, { cerca = 0 
   const [delGiorno, delMese, scarico, ultimoForecast, { case_, officine }] = await Promise.all([
     db.telematicaGiorno.findMany({ where: { giorno, targa: { in: targhe } }, orderBy: { targa: "asc" } }),
     // le basi si ricavano da dove partono i furgoni della station in tutto il mese: un giorno solo è troppo poco
-    db.telematicaGiorno.findMany({ where: { giorno: { startsWith: mese }, targa: { in: targhe }, km: { gte: 1 } }, select: { tappe: true } }),
+    db.telematicaGiorno.findMany({ where: { giorno: { startsWith: mese }, targa: { in: targhe }, km: { gte: 1 } }, select: { tappe: true, targa: true, km: true } }),
     db.telematicaScarico.findUnique({ where: { giorno } }),
     db.forecastRoute.findFirst({ where: { station, data: new Date(`${giorno}T00:00:00Z`) }, orderBy: { file: { caricatoIl: "desc" } }, select: { fileId: true } }),
     caseEOfficine(station, luoghi),
@@ -68,7 +68,8 @@ export async function datiGiornata(station: string, giorno: string, { cerca = 0 
   const medianaKm = mediana(delGiorno.filter((r) => r.km >= 1).map((r) => r.km));
   const gg = delGiorno.map((r) => giornataMezzo(r.tappe as Tappa[] | null, basiStation));
   // via vicina a una casa: solo per i posti della sera e del mattino che non sono basi, officine o già case
-  const giaNoto = (l: string) => basiStation.includes(l) || officine.includes(l) || officine.includes(chiaveLuogo(l) ?? "\u0000") || case_[l] !== undefined || case_[chiaveLuogo(l) ?? "\u0000"] !== undefined;
+  const parcheggi = parcheggiDelMese(delMese);
+  const giaNoto = (l: string) => basiStation.includes(l) || parcheggi.has(chiaveLuogo(l) ?? "\u0000") || officine.includes(l) || officine.includes(chiaveLuogo(l) ?? "\u0000") || case_[l] !== undefined || case_[chiaveLuogo(l) ?? "\u0000"] !== undefined;
   const candidati = [...new Set(gg.filter((_, i) => delGiorno[i].km >= 1).flatMap((g) => [g.finisceA, g.parteDa]).filter((l): l is string => !!l && !giaNoto(l)))];
   const vicine = await caseVicine(case_, candidati, cerca);
   const righe: RigaGiornata[] = delGiorno.map((r, i) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanzaRiquadri, distanzaVie, pezziDaPhoton, quantoVicina, testoDaCercare, vieVicine, type Riquadro } from "@/domain/telematicaVicine";
+import { parcheggiDelMese, distanzaRiquadri, distanzaVie, pezziDaPhoton, quantoVicina, testoDaCercare, vieVicine, type Riquadro } from "@/domain/telematicaVicine";
 import { avvisiMezzo, giornataMezzo, type Tappa } from "@/domain/telematica";
 
 // vie inventate a Paesino di Prova (lat ~44, 1° di lon ≈ 80 km)
@@ -41,5 +41,11 @@ describe("via vicina a casa", () => {
     expect(a.some((x) => x.codice === "FUORI_BASE_SERA")).toBe(false);
     expect(avvisiMezzo({ km: 80, velMax: 90, fermoMotoreAccSec: 0 }, g, ["Via Base, Paesino"], 80, [], {}).some((x) => x.codice === "CASA_DRIVER")).toBe(false);
     expect(quantoVicina(2)).toBe("in una via che tocca la sua");
+  });
+  it("un posto dove dormono 3 furgoni diversi nel mese è un parcheggio", () => {
+    const sera = (dove: string): Tappa[] => [{ t: "G", da: "08:00", a: "18:00", km: 50, dove }, { t: "S", da: "18:00", a: "23:59", km: 0, dove }];
+    const r = (targa: string, dove: string) => ({ targa, km: 50, tappe: sera(dove) });
+    const p = parcheggiDelMese([r("PRV001", "Via Piazzale, Paesino"), r("PRV002", "Via Piazzale, Paesino"), r("PRV003", "Via Piazzale, 2, Paesino"), r("PRV001", "Via Accanto, Paesino"), r("PRV001", "Via Accanto, Paesino")]);
+    expect([...p]).toEqual(["via piazzale|paesino"]);
   });
 });
