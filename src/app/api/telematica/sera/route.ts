@@ -1,3 +1,4 @@
+import { avvisaFameGattini } from "@/lib/telefoni/gattino";
 import { NextResponse, type NextRequest } from "next/server";
 import { scaricaGiorno } from "@/lib/telematica/scarico";
 import { avvisaNotti, registraNotti } from "@/lib/telematica/notti";
@@ -19,6 +20,8 @@ export async function GET(req: NextRequest) {
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   // promemoria settimanale dell'estrazione del portale Amazon (Costo per pacco): piccolo, non deve fermare il controllo
   await ricordaPortaleAmazon().catch(() => 0);
+  // il gattino del censimento ha fame: avviso a chi lo ha, anche se non apre il sito
+  await avvisaFameGattini().catch(() => 0);
   try {
     const e = await scaricaGiorno(oggi);
     const trovate = await registraNotti(oggi);

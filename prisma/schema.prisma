@@ -1344,6 +1344,29 @@ model SimCensimento {
   faseNota    String?
 }
 
+/// Il gattino del censimento SIM (src/domain/telefoni/gattino.ts): uno per persona (chi coordina il censimento;
+/// per il super admin solo quello di prova, creato dal pannello di prova nella pagina del censimento).
+model GattinoCensimento {
+  userId        String    @id
+  nome          String?
+  giro          String // inizio del giro della sfida: 2026-12-14, 2027-06-14…
+  ultimoPasto   DateTime // da quando corre il timer di questo pasto (il 16 del primo mese, poi l'ultimo aggiornamento)
+  durataOre     Int       @default(168) // 7 giorni, 24 ore dopo una rianimazione
+  scadenza      DateTime // quando muore di fame se nessuno lo nutre (stima, con festivi e pausa)
+  rianimazioni  Int       @default(0) // al massimo 2 per giro
+  vintoGiro     String? // giro in cui è stato adottato
+  adottato      Boolean   @default(false)
+  pasti         Int       @default(0)
+  aggiornamenti Int       @default(0)
+  pausaDal      DateTime? // pausa ferie accesa dal titolare
+  pausaSec      Int       @default(0) // pausa ferie già passata in questo pasto
+  avvisoFameIl  DateTime? // avviso di fame mandato (uno per pasto)
+  avanzamento   Float? // quota di SIM censite all'ultimo caricamento
+  prova         Boolean   @default(false)
+  creatoIl      DateTime  @default(now())
+  aggiornatoIl  DateTime  @updatedAt
+}
+
 model Telefono {
   id           String    @id @default(cuid())
   imei         String    @unique

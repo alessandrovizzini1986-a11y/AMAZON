@@ -6,6 +6,8 @@ import { Tour } from "@/components/Tour";
 import { Notifiche } from "@/components/Notifiche";
 import { paginaIniziale } from "@/components/navModel";
 import { chiaveTour, haTour, passiTour } from "@/content/tour";
+import { Gattino } from "@/components/gattino/Gattino";
+import { gattinoDi, padroniGattino } from "@/lib/telefoni/gattino";
 
 export default async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -14,6 +16,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       <Suspense fallback={null}><AvvisiPersonali userId={user.id} /></Suspense>
       {children}
       {haTour(user.role) && <Suspense fallback={null}><TourDiBenvenuto user={user} /></Suspense>}
+      <Suspense fallback={null}><GattinoDelCensimento user={user} /></Suspense>
     </AppShell>
   );
 }
@@ -22,7 +25,16 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
 async function AvvisiPersonali({ userId }: { userId: string }) {
   let n: { id: string; titolo: string; testo: string; href: string | null; etichetta: string | null }[] = [];
   try { n = await db.notificaUtente.findMany({ where: { userId, lettaIl: null }, orderBy: { creataIl: "asc" }, take: 5, select: { id: true, titolo: true, testo: true, href: true, etichetta: true } }); } catch { /* tabella non ancora creata: nessun avviso */ }
+  // l'incarico del censimento SIM lo consegna il gattino a chi lo ha (components/gattino): qui non si ripete
+  if (n.some((x) => x.titolo.startsWith("Censimento SIM")) && (await padroniGattino()).includes(userId)) n = n.filter((x) => !x.titolo.startsWith("Censimento SIM"));
   return <Notifiche notifiche={n} />;
+}
+
+/** Il gattino del censimento SIM: solo per chi coordina il censimento (e per il super admin quello di prova). */
+async function GattinoDelCensimento({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
+  const g = await gattinoDi(user).catch(() => null);
+  if (!g) return null;
+  return <Gattino utente={user.name.trim().split(/\s+/)[0] || user.name} g={JSON.parse(JSON.stringify(g))} />;
 }
 
 /** Tour di benvenuto: parte da solo se l'utente non l'ha ancora fatto con il ruolo che ha adesso. */

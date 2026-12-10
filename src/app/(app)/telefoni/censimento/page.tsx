@@ -9,6 +9,10 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { quadroCensimento } from "@/lib/telefoni/censimentoSim";
 import { FASI, GIORNI_SOSPENSIONE, USI, fasiPossibili, giorniAllaCessazione, type NumeroValutato } from "@/domain/telefoni/censimentoSim";
 import { CaricaCensimento, PassiChiusura } from "./CensimentoClient";
+import { db } from "@/lib/db";
+import { padroniGattino } from "@/lib/telefoni/gattino";
+import { NOME_STATO, VITE, energia, statoDi, tempoChe } from "@/domain/telefoni/gattino";
+import { PausaFerie, ProvaGattinoPannello } from "@/components/gattino/Prova";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Censimento SIM — FleetDSP" };
@@ -118,6 +122,52 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
         </div>
         {!tutte && lunghezza > RIGHE && <Link className="text-sm text-brand underline" href={`/telefoni/censimento?vista=${vista}&tutte=1#elenco`}>Mostra tutte le {lunghezza} righe</Link>}
       </section>
+
+      <SezioneGattino user={user} giro={q.giro.inizio} />
     </div>
+  );
+}
+
+/**
+ * Il gattino del censimento (src/domain/telefoni/gattino.ts): la targhetta se se n'è andato e, per il super admin, lo
+ * stato del gattino di chi coordina (sola lettura) e il pannello di prova sul suo gattino di prova.
+ */
+async function SezioneGattino({ user, giro }: { user: { id: string; superAdmin?: boolean }; giro: string }) {
+  const padroni = await padroniGattino();
+  if (!user.superAdmin && !padroni.includes(user.id)) return null;
+  const righe = await db.gattinoCensimento.findMany({ where: user.superAdmin ? {} : { userId: user.id } }).catch(() => []);
+  const ora = new Date();
+  const veri = righe.filter((r) => !r.prova);
+  const andati = veri.filter((r) => r.giro === giro && statoDi(r, ora) === "ADDIO");
+  const persone = user.superAdmin && veri.length ? new Map((await db.user.findMany({ where: { id: { in: veri.map((r) => r.userId) } }, select: { id: true, firstName: true, lastName: true } })).map((u) => [u.id, `${u.firstName} ${u.lastName}`.trim()])) : new Map<string, string>();
+  if (!user.superAdmin && !andati.length) return null;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-[17px] font-semibold">Il gattino del censimento<Guida cosa="Il gattino che accompagna chi coordina il censimento: consegna l'incarico, spiega le regole e mangia quando il censimento va avanti." da="i caricamenti del file e i passi sui numeri in questa pagina" come="7 giorni di energia dall'ultimo aggiornamento vero (file con novità o passo su un numero; lo stesso file ricaricato non conta). Il primo timer parte il 16 del mese del giro. Sopra 3 giorni felice, poi affamato, ultime 24 ore critico, poi muore. Si rianima 2 volte per giro (24 ore); alla terza morte se ne va. Il timer si ferma nei festivi (25 e 26/12, 1 e 6/1) e con la pausa ferie. Avviso in campanella e sul telefono sotto il 25% di energia. Censimento completo (nessun conflitto) da vivo = adottato subito. Il 15/01 e il 15/07 sono il termine massimo." perche="Per non far passare settimane senza aggiornare il censimento." /></h2>
+      {andati.map((r) => <p key={r.userId} className="rounded-control border border-line bg-surface-sunken px-3 py-2 text-sm">🕊️ <b>{r.nome ?? "Il gattino"}</b> ci ha lasciato perché le SIM non sono state aggiornate in tempo.</p>)}
+      {user.superAdmin && (
+        <>
+          {veri.length === 0 ? <p className="text-sm text-ink-muted">Nessun gattino ancora: nasce all&apos;inizio del giro ({giro.split("-").reverse().join("/")}) per chi coordina il censimento.</p> : (
+            <div className="card overflow-x-auto p-0">
+              <table className="table-base">
+                <thead><tr><ThSpiegato cosa="Chi ha il gattino." da="AppConfig telefoni.censimento.utenti">Persona</ThSpiegato><ThSpiegato cosa="Il nome scelto." da="lo sceglie la persona la prima volta">Nome</ThSpiegato><ThSpiegato cosa="Come sta adesso." come="Dai giorni passati dall'ultimo file con novità.">Stato</ThSpiegato><ThSpiegato cosa="Quanto manca prima che muoia di fame, e l'energia che ha." come="7 giorni dall'ultimo aggiornamento (24 ore dopo una rianimazione), senza festivi e pausa ferie.">Prossimo pasto entro</ThSpiegato><ThSpiegato cosa="Rianimazioni rimaste in questo giro." come={`${VITE} per giro.`}>Vite</ThSpiegato><ThSpiegato cosa="File con novità caricati e aggiornamenti delle sedi in questo giro." da="i caricamenti in questa pagina">Pasti</ThSpiegato></tr></thead>
+                <tbody>{veri.map((r) => { const s = statoDi(r, ora); return (
+                  <tr key={r.userId}><td data-label="Persona">{persone.get(r.userId) ?? "—"}</td><td data-label="Nome">{r.nome ?? "—"}</td><td data-label="Stato">{NOME_STATO[s]}</td>
+                    <td data-label="Prossimo pasto entro">{s === "FELICE" || s === "AFFAMATO" || s === "CRITICO" ? `${tempoChe(r.scadenza.valueOf() - ora.valueOf())} · ${Math.round(energia(r, ora) * 100)}%` : s === "PAUSA" ? "timer fermo" : "—"}</td>
+                    <td data-label="Vite">{VITE - r.rianimazioni}/{VITE}</td><td data-label="Pasti">{r.pasti} · {r.aggiornamenti} aggiornamenti</td></tr>); })}</tbody>
+              </table>
+            </div>
+          )}
+          <div className="card space-y-2 p-4">
+            <h3 className="text-sm font-semibold">Pausa ferie<Guida cosa="Ferma il timer di tutti i gattini finché non la spegni." da="questo interruttore" come="Il tempo in pausa non conta nei 7 giorni. I festivi fissi (25 e 26 dicembre, 1 e 6 gennaio) si fermano da soli." perche="Se l'ufficio è chiuso il gattino non deve morire di fame." /></h3>
+            <PausaFerie accesa={veri.some((r) => !!r.pausaDal)} />
+          </div>
+          <div className="card space-y-2 p-4">
+            <h3 className="text-sm font-semibold">Prova il gattino<Guida cosa="Un gattino di prova solo tuo, per vedere tutte le fasi prima che parta il giro." da="questo pannello" come="Avanzare di N giorni sposta indietro l'ultimo pasto. Il gattino di chi coordina il censimento non cambia." perche="Per provare fame, morte, rianimazione e adozione senza aspettare settimane." /></h3>
+            <ProvaGattinoPannello ha={righe.some((r) => r.prova && r.userId === user.id)} />
+          </div>
+        </>
+      )}
+    </section>
   );
 }
