@@ -3,6 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { FiltroDs, dsScelta } from "@/components/FiltroDs";
+import { ricavoMese, ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
 import { codiciDs, dsAmazon } from "@/domain/fatture/fatturato";
 import { Quota } from "@/components/Quota";
 import { meseSucc, mesiPayroll, stimaSicPagataNel, utenteCosti, versioniCDL } from "./dati";
@@ -39,9 +40,9 @@ export default async function CostiPage({ searchParams }: { searchParams: Promis
   })));
   // fatturato Amazon del mese (delle DS filtrate): imponibile delle righe di fattura, come i ricavi del Conto economico (src/lib/conto/dati.ts)
   const anniF = [...new Set(elenco.map((m) => Number(m.slice(0, 4))))];
-  const righeFatt = anniF.length ? await db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { in: anniF } }, _sum: { avere: true } }).catch(() => []) : [];
-  const fatt = new Map<string, number>();
-  for (const f of righeFatt) { if (ds && dsAmazon(f.ds) !== ds) continue; const k = `${f.anno}-${String(f.mese).padStart(2, "0")}`; fatt.set(k, (fatt.get(k) ?? 0) + Number(f._sum.avere ?? 0)); }
+  const rm = anniF.length ? await ricaviPerDsMese(anniF).catch(() => null) : null;
+  // solo i mesi fatturati fino alla fine (ricavoMese): in un mese aperto la percentuale sarebbe gonfiata
+  const fatt = new Map<string, number>(rm ? elenco.flatMap((m) => { const v = ricavoMese(rm, m, ds || null); return v ? [[m, v] as [string, number]] : []; }) : []);
   const delta = (s?: number, c?: number) => (s && c ? `${(((s - c) / c) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always" })} %` : "—");
   return (
     <div className="flex flex-col gap-6">

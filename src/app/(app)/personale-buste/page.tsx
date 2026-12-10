@@ -1,3 +1,4 @@
+import { ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -74,10 +75,10 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
     gls || !serve("costo") ? [] : rateiFerie(),
     serve("tracking") && !gls ? datiOreAdecco(q.adecco) : null,
     // fatturato Amazon per DS e mese, come i ricavi del Conto economico (src/lib/conto/dati.ts): imponibile (avere) delle righe di fattura
-    serve("costo") && !gls ? db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: Number(anno) }, _sum: { avere: true } }).catch(() => []) : niente<{ anno: number; mese: number; ds: string; _sum: { avere: unknown } }>(),
+    serve("costo") && !gls ? ricaviPerDsMese([Number(anno)]).catch(() => null) : null,
   ]);
-  const ricavi: Record<string, number> = {};
-  for (const f of fatt) { const k = `${f.anno}-${String(f.mese).padStart(2, "0")}|${dsAmazon(f.ds)}`; ricavi[k] = (ricavi[k] ?? 0) + Number(f._sum.avere ?? 0); }
+  // solo i mesi fatturati fino alla fine: in un mese aperto la percentuale sarebbe gonfiata (src/lib/fatture/ricaviMese.ts)
+  const ricavi: Record<string, number> = fatt ? Object.fromEntries(fatt.completi.map((k) => [k, fatt.valori[k]])) : {};
   const o = ore as OrePersona[];
   const r = ratei.map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];
   const ultime = ultimiRatei(r);

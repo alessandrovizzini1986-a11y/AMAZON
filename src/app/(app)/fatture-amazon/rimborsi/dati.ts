@@ -1,3 +1,4 @@
+import { ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
 import "server-only";
 import { db } from "@/lib/db";
 import { DS_FATTURATO, codiciDs, dsAmazon } from "@/domain/fatture/fatturato";
@@ -32,14 +33,15 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
     // rifornimenti Q8 per giorno: il costo carburante si confronta fino all'ultimo giorno fatturato
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${anno - 1}-01-01`, lt: `${anno + 1}-01-01` } }, _sum: { importoNoIva: true } }).catch(() => []),
     // fatturato per DS e mese, con la regola del Conto economico (src/lib/conto/dati.ts): serve solo alle percentuali
-    db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { in: [anno - 1, anno] }, ...filtroDs }, _sum: { avere: true } }).catch(() => []),
+    ricaviPerDsMese([anno - 1, anno]).catch(() => null),
   ]);
   /** Fatturato Amazon (AVERE) per mese AAAA-MM e DS: base delle percentuali «del fatturato». */
   const fatturato: Record<string, Record<string, number>> = {};
-  for (const f of fatt) {
-    const m = `${f.anno}-${String(f.mese).padStart(2, "0")}`, ds = dsAmazon(f.ds);
+  // stessa funzione dei ricavi del Conto economico; solo i mesi fatturati fino alla fine (src/lib/fatture/ricaviMese.ts)
+  for (const k of fatt?.completi ?? []) {
+    const [m, ds] = k.split("|");
     if (!dsList.includes(ds)) continue;
-    (fatturato[m] ??= {})[ds] = (fatturato[m][ds] ?? 0) + Number(f._sum.avere ?? 0);
+    (fatturato[m] ??= {})[ds] = fatt!.valori[k];
   }
   const rifornimenti: Rifornimento[] = q8g.filter((x) => x.station).map((x) => ({ ds: x.station!, giorno: x.giorno, litri: 0, euro: x._sum.importoNoIva ?? 0 }));
   // voce delle fatture stornate dalle note credito

@@ -1,3 +1,4 @@
+import { ricavoMese, ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { can } from "@/lib/rbac";
@@ -26,14 +27,9 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
   const mese = q && /^\d{4}-\d{2}$/.test(q) ? q : mesi[0] ?? null;
   // fatturato Amazon per mese e DS: imponibile delle righe di fattura, come i ricavi del Conto economico (src/lib/conto/dati.ts)
   const anniF = [...new Set([...mesi, ...pay.map((p) => p.mese)].map((m) => Number(m.slice(0, 4))))];
-  const righeFatt = anniF.length ? await db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { in: anniF } }, _sum: { avere: true } }).catch(() => []) : [];
-  const fatt = new Map<string, number>();
-  for (const f of righeFatt) {
-    const m = `${f.anno}-${String(f.mese).padStart(2, "0")}`, v = Number(f._sum.avere ?? 0);
-    for (const k of [`${m}|${dsAmazon(f.ds)}`, m]) fatt.set(k, (fatt.get(k) ?? 0) + v);
-  }
-  /** Fatturato del mese della station (DLZ3 sta in DLZ2, DVN5 e DVN6 in DVN1) o, senza station, di tutte le DS. */
-  const fattDi = (m: string, station?: string) => fatt.get(station ? `${m}|${dsAmazon(station)}` : m);
+  const rm = anniF.length ? await ricaviPerDsMese(anniF).catch(() => null) : null;
+  /** Fatturato del mese della station (DLZ3 sta in DLZ2, DVN5 e DVN6 in DVN1) o, senza station, di tutte le DS; solo mesi fatturati fino alla fine. */
+  const fattDi = (m: string, station?: string) => (rm ? ricavoMese(rm, m, station ? dsAmazon(station) : null) ?? undefined : undefined);
   const righeCdl = versioni[0] ? (await anagraficaRighe(versioni[0].mese)).map((r) => ({ cognome: r.cognome, nome: r.nome, station: r.station, contratto: r.contratto })) : [];
 
   let std = null, sic = null, stimaStd = null, stimaSic = null, agg = null;
