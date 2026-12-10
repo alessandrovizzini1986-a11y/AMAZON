@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
+import { quantoVicina } from "@/domain/telematicaVicine";
 import { ricalcolaNotti, segnaNotte } from "./actions";
 
-export type Notte = { id: string; giorno: string; station: string; targa: string; luogo: string; persona: string; autista: string | null; dalle: string | null; alle: string | null; stato: string; nota: string | null };
+export type Notte = { id: string; giorno: string; station: string; targa: string; luogo: string; metri: number | null; persona: string; autista: string | null; dalle: string | null; alle: string | null; stato: string; nota: string | null };
 export type Persona = { persona: string; station: string; notti: number; giustificate: number; n30: number; n90: number; recidivo: boolean; ultima: string; targhe: string; date: string[] };
 
 const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -63,8 +64,8 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
     intest(wp, [{ h: "Persona", w: 28 }, { h: "Station", w: 10 }, { h: "Notti", w: 8 }, { h: "Ultimi 30 gg", w: 12 }, { h: "Ultimi 90 gg", w: 12 }, { h: "Recidivo", w: 10 }, { h: "Ultima", w: 12 }, { h: "Giustificate", w: 12 }, { h: "Targhe", w: 24 }, { h: "Date", w: 60 }]);
     for (const p of persone) wp.addRow([p.persona, p.station, p.notti, p.n30, p.n90, p.recidivo ? "SI" : "", it(p.ultima), p.giustificate, p.targhe, p.date.map(it).join(", ")]);
     const wn = wb.addWorksheet("Notti");
-    intest(wn, [{ h: "Giorno", w: 12 }, { h: "Station", w: 10 }, { h: "Targa", w: 10 }, { h: "Dove", w: 36 }, { h: "Casa di", w: 28 }, { h: "Guidava", w: 24 }, { h: "Dalle", w: 8 }, { h: "Alle", w: 8 }, { h: "Stato", w: 14 }, { h: "Nota", w: 40 }]);
-    for (const n of notti) wn.addRow([it(n.giorno), n.station, n.targa, n.luogo, n.persona, n.autista ?? "", n.dalle ?? "", n.alle ?? "", STATO[n.stato] ?? n.stato, n.nota ?? ""]);
+    intest(wn, [{ h: "Giorno", w: 12 }, { h: "Station", w: 10 }, { h: "Targa", w: 10 }, { h: "Dove", w: 36 }, { h: "Distanza da casa", w: 22 }, { h: "Casa di", w: 28 }, { h: "Guidava", w: 24 }, { h: "Dalle", w: 8 }, { h: "Alle", w: 8 }, { h: "Stato", w: 14 }, { h: "Nota", w: 40 }]);
+    for (const n of notti) wn.addRow([it(n.giorno), n.station, n.targa, n.luogo, n.metri != null ? quantoVicina(n.metri) : "stessa via", n.persona, n.autista ?? "", n.dalle ?? "", n.alle ?? "", STATO[n.stato] ?? n.stato, n.nota ?? ""]);
     await scarica(wb, `Furgoni_a_casa_${oggi}.xlsx`);
   };
   return (
@@ -80,7 +81,7 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
         {riquadro("Notti negli ultimi 30 giorni", n30, () => vaiNotti("30"), <Guida cosa="Quante notti a casa ci sono state nell'ultimo mese." da="La telematica dei furgoni, confrontata con le case dei lavoratori." come="Notti degli ultimi 30 giorni, senza le giustificate." perche="Dice se il fenomeno cresce o cala. Il numero apre l'elenco delle notti già filtrato." />)}
       </div>
       <section id="persone" className="card flex flex-col gap-2 p-4">
-        <h2 className="text-base font-semibold">Per persona: chi, quante volte, quando<Guida cosa="Una riga per ogni lavoratore nella cui via un furgone ha passato la notte: quante notti, quante negli ultimi 30 e 90 giorni, l'ultima, le targhe e le date. In rosso i recidivi." da="La telematica dei furgoni, scaricata ogni notte, confrontata con le case dei lavoratori (prese dalle buste o segnate a mano)." come="Si guarda dove il furgone è fermo la sera: se via e comune sono quelli di un lavoratore, è una notte a casa. Si contano le notti dell'ultimo anno; le giustificate sono contate a parte. Recidivo = almeno 2 notti in 30 giorni o 3 in 90." perche="Per vedere chi porta a casa il furgone, quante volte e quando." /></h2>
+        <h2 className="text-base font-semibold">Per persona: chi, quante volte, quando<Guida cosa="Una riga per ogni lavoratore nella cui via un furgone ha passato la notte: quante notti, quante negli ultimi 30 e 90 giorni, l'ultima, le targhe e le date. In rosso i recidivi." da="La telematica dei furgoni, scaricata ogni notte, confrontata con le case dei lavoratori (prese dalle buste o segnate a mano)." come="Si guarda dove il furgone è fermo la sera: se via e comune sono quelli di un lavoratore, o la via è vicina alla sua (entro 100 m, cercando sulla mappa solo via e comune), è una notte a casa. Si contano le notti dell'ultimo anno; le giustificate sono contate a parte. Recidivo = almeno 2 notti in 30 giorni o 3 in 90." perche="Per vedere chi porta a casa il furgone, quante volte e quando." /></h2>
         {!persone.length ? <p className="text-sm text-ink-muted">Nessuna notte a casa trovata. Se le case dei lavoratori non sono ancora caricate, il controllo vede solo quelle segnate a mano nei luoghi della telematica.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr><th className={th}>Persona (casa)</th><th className={th}>Station</th><th className={thn}>Notti</th><th className={thn}>30 gg</th><th className={thn}>90 gg</th><th className={th}>Ultima</th><th className={th}>Targhe</th><th className={th}>Date</th></tr></thead>
@@ -104,7 +105,7 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
         <div className="max-h-[560px] overflow-auto"><table className="w-full text-sm">
           <thead className="sticky top-0 bg-white"><tr><th className={th}>Giorno</th><th className={th}>Targa</th><th className={th}>Dove</th><th className={th}>Casa di</th><th className={th}>Guidava</th><th className={th}>Dalle–alle</th><th className={th}>Stato</th><th className={th} /></tr></thead>
           <tbody>{lista.map((n) => (
-            <tr key={n.id}><td className={td}>{it(n.giorno)}<div className="text-xs text-ink-muted">{n.station}</div></td><td className={td + " font-mono"}><Link href={`/telematica/giornata?station=${encodeURIComponent(n.station)}&giorno=${n.giorno}&targa=${encodeURIComponent(n.targa)}`} className="text-brand hover:underline" title="Apri la giornata del furgone">{n.targa}</Link></td><td className={td}>{n.luogo}</td><td className={td}>{n.persona}</td><td className={td}>{n.autista ?? "—"}</td><td className={td}>{n.dalle ?? "?"}–{n.alle ?? "?"}</td>
+            <tr key={n.id}><td className={td}>{it(n.giorno)}<div className="text-xs text-ink-muted">{n.station}</div></td><td className={td + " font-mono"}><Link href={`/telematica/giornata?station=${encodeURIComponent(n.station)}&giorno=${n.giorno}&targa=${encodeURIComponent(n.targa)}`} className="text-brand hover:underline" title="Apri la giornata del furgone">{n.targa}</Link></td><td className={td}>{n.luogo}{n.metri != null && <div className="text-xs text-ink-muted" title="Il furgone non era nella stessa via della casa, ma in una via vicina (entro il raggio)">via vicina: {quantoVicina(n.metri)}</div>}</td><td className={td}>{n.persona}</td><td className={td}>{n.autista ?? "—"}</td><td className={td}>{n.dalle ?? "?"}–{n.alle ?? "?"}</td>
               <td className={td}>{STATO[n.stato] ?? n.stato}{n.nota && <div className="text-xs text-ink-muted">{n.nota}</div>}</td>
               <td className={td + " whitespace-nowrap"}>{n.stato !== "GIUSTIFICATO" && <button type="button" className="btn-secondary h-8 px-2 text-xs" onClick={() => segna(n, "GIUSTIFICATO")}>Giustifica</button>} {n.stato !== "CONFERMATO" && <button type="button" className="btn-secondary h-8 px-2 text-xs" onClick={() => segna(n, "CONFERMATO")}>Conferma</button>} {n.stato !== "DA_VERIFICARE" && <button type="button" className="h-8 px-2 text-xs underline" onClick={() => segna(n, "DA_VERIFICARE")}>Riapri</button>}</td></tr>
           ))}</tbody>

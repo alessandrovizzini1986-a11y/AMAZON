@@ -166,6 +166,7 @@ model Vehicle {
   targa               String // unicità parziale su stato != DISMESSO via migrazione SQL
   modello             String
   allestimento        String?
+  vin                 String? // numero di telaio (VIN), dal file "VehiclesData" del portale Amazon
   alimentazione       FuelType
   hvoCompatibile      Boolean       @default(false) // EN 15940
   immatricolazione    DateTime? // data di prima immatricolazione, se nota (distinta dall'inizio contratto)
@@ -187,7 +188,7 @@ model Vehicle {
   prossimoTagliandoKm   Int?
   prossimaRevisione     DateTime? // scadenza legale, distinta dal tagliando
   // mezzi di proprietà (non a noleggio): li gestisce il sito da solo, l'aggiornamento dalla Lista Targhe non li tocca
-  proprieta             Boolean   @default(false)
+  proprieta             Boolean               @default(false)
   scadenzaBollo         DateTime?
   scadenzaAssicurazione DateTime?
   avvisiScadenze        AvvisoScadenzaMezzo[]
@@ -1416,11 +1417,11 @@ model TelematicaGiorno {
 
 // Un giorno risulta "scaricato" quando lo scarico è finito dopo la fine di quel giorno.
 model TelematicaScarico {
-  giorno    String   @id // AAAA-MM-GG
-  mezzi     Int
-  errori    Int
-  definitivo Boolean @default(false)
-  finitoIl  DateTime @default(now())
+  giorno     String   @id // AAAA-MM-GG
+  mezzi      Int
+  errori     Int
+  definitivo Boolean  @default(false)
+  finitoIl   DateTime @default(now())
 }
 
 // Posti conosciuti dove un furgone può passare la notte senza che sia un'anomalia:
@@ -1455,7 +1456,7 @@ model CasaLavoratore {
 
 // Una notte in cui un furgone si è fermato la sera a casa di un lavoratore: lo storico per le recidive (24 mesi).
 model NotteFuoriBase {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   giorno       String // AAAA-MM-GG della sera
   station      String
   targa        String
@@ -1464,11 +1465,12 @@ model NotteFuoriBase {
   autista      String? // chi guidava, se la telematica lo dice
   dalle        String? // ultimo arrivo della sera
   alle         String? // prima partenza del mattino dopo, se dallo stesso posto
-  stato        String   @default("DA_VERIFICARE") // DA_VERIFICARE | GIUSTIFICATO | CONFERMATO
+  stato        String    @default("DA_VERIFICARE") // DA_VERIFICARE | GIUSTIFICATO | CONFERMATO
   avvisataIl   DateTime? // quando è partito l'avviso (la sera alle 20 o il mattino): non si ripete
+  metri        Int? // null = stessa via della casa; altrimenti distanza dalla via di casa (via vicina, entro il raggio)
   nota         String?
   aggiornatoDa String?
-  creatoIl     DateTime @default(now())
+  creatoIl     DateTime  @default(now())
 
   @@unique([giorno, targa])
   @@index([station, giorno])
@@ -1517,19 +1519,19 @@ model PersonaleMese {
 // un'assenza nell'anno; dalle buste successive tutti i SIC: ggLavorati sono le rotte del Costo per rotta).
 // Dati personali: li vede solo il super admin, non escono dal sito.
 model PersonaleAssenzaPersona {
-  mese         String
-  station      String
-  gruppo       String // SIC | STD
-  codice       String // matricola in busta
-  nome         String @default("")
-  ggLavorati   Int    @default(0)
-  ggMalattia   Int    @default(0)
-  ggInfortunio Int    @default(0)
-  ggAltre      Int    @default(0)
+  mese             String
+  station          String
+  gruppo           String // SIC | STD
+  codice           String // matricola in busta
+  nome             String @default("")
+  ggLavorati       Int    @default(0)
+  ggMalattia       Int    @default(0)
+  ggInfortunio     Int    @default(0)
+  ggAltre          Int    @default(0)
   // di cui (un giorno con due codici conta una volta sola in ggAltre)
-  ggNonRetribuite  Int @default(0)
-  ggIngiustificate Int @default(0)
-  ggMalattiaFiglio Int @default(0)
+  ggNonRetribuite  Int    @default(0)
+  ggIngiustificate Int    @default(0)
+  ggMalattiaFiglio Int    @default(0)
   // eventi di malattia del mese contati dal calendario del LUL (giorni di malattia di fila = un evento); null = non contati
   eventiMalattia   Int?
 
@@ -1564,16 +1566,18 @@ model Q8Transazione {
 
 // Anomalie della riconciliazione carburante già verificate: spariscono dall'elenco (si rivedono con "Mostra archiviate").
 model CarburanteGiustifica {
-  chiave   String   @id // Q8:<chiave transazione> oppure TG:<targa>|<giorno>|<ora>|<litri>
-  mese     String
-  motivo   String
-  nota     String?
-  /** stato e numeri della riga quando è stata archiviata: se poi la riga peggiora, torna visibile */
+  chiave     String   @id // Q8:<chiave transazione> oppure TG:<targa>|<giorno>|<ora>|<litri>
+  mese       String
+  motivo     String
+  nota       String?
+  /**
+   * stato e numeri della riga quando è stata archiviata: se poi la riga peggiora, torna visibile
+   */
   stato      String?
   deltaLitri Float?
   euro       Float?
-  creatoDa String
-  creatoIl DateTime @default(now())
+  creatoDa   String
+  creatoIl   DateTime @default(now())
 
   @@index([mese])
 }
@@ -1711,38 +1715,38 @@ model PersonaleOrePersona {
 
 // Ferie, ROL ed ex festività per persona e mese di busta (unità: GG o ORE, come in busta).
 model PersonaleRateiPersona {
-  mese          String
-  station       String
-  gruppo        String
-  codice        String
-  nome          String @default("")
-  qualifica     String @default("")
-  ferieUnita    String @default("GG")
-  ferieSaldo    Float?
-  ferieMatur    Float?
-  ferieGoduto   Float?
-  ferieResAP    Float?
-  rolSaldo      Float?
-  rolMatur      Float?
-  rolGoduto     Float?
-  exfestSaldo   Float?
-  exfestMatur   Float?
-  exfestGoduto  Float?
+  mese         String
+  station      String
+  gruppo       String
+  codice       String
+  nome         String @default("")
+  qualifica    String @default("")
+  ferieUnita   String @default("GG")
+  ferieSaldo   Float?
+  ferieMatur   Float?
+  ferieGoduto  Float?
+  ferieResAP   Float?
+  rolSaldo     Float?
+  rolMatur     Float?
+  rolGoduto    Float?
+  exfestSaldo  Float?
+  exfestMatur  Float?
+  exfestGoduto Float?
 
   @@id([mese, station, gruppo, codice])
 }
 
 // Addebiti in busta per persona: multe stradali, danni ai veicoli, provvedimenti disciplinari (importo trattenuto; negativo = restituito).
 model PersonaleAddebito {
-  id        String @id @default(cuid())
-  mese      String // mese della busta
-  station   String
-  gruppo    String
-  codice    String
-  nome      String @default("")
-  tipo      String // MULTA | DANNO | DISCIPLINARE
-  voce      String
-  importo   Float
+  id      String @id @default(cuid())
+  mese    String // mese della busta
+  station String
+  gruppo  String
+  codice  String
+  nome    String @default("")
+  tipo    String // MULTA | DANNO | DISCIPLINARE
+  voce    String
+  importo Float
 
   @@index([mese])
   @@index([station, mese])
@@ -1874,46 +1878,46 @@ model PayrollGlsRiga {
 // ── Compliance Tool (portale esterno SD Worx per Amazon): registro di cosa va caricato, da chi, entro quando.
 // Il sito non si collega al portale e non conserva documenti: qui si segna soltanto.
 model ComplianceTemplate {
-  id               String   @id @default(cuid())
+  id               String           @id @default(cuid())
   entita           String // PS | ADECCO
   area             String // Giuslavoro | Fiscale
   ordine           Int
   folder           String // nome esatto del folder sul portale
   documento        String
-  formato          String   @default("PDF")
-  nomeFileStandard String   @default("")
+  formato          String           @default("PDF")
+  nomeFileStandard String           @default("")
   facSimile        String? // codice del fac-simile (01…16, A1, A2)
-  workflow         Boolean  @default(true) // false = "No workflow": chiuso già a CARICATO
-  regolaScadenza   String   @default("manuale") // fine_M+1 | 15_M+2 | 20_M+1 | manuale
-  frequenza        String   @default("mensile")
-  mesiAttivi       String   @default("") // es. "1,4,7,10"; vuoto = tutti
+  workflow         Boolean          @default(true) // false = "No workflow": chiuso già a CARICATO
+  regolaScadenza   String           @default("manuale") // fine_M+1 | 15_M+2 | 20_M+1 | manuale
+  frequenza        String           @default("mensile")
+  mesiAttivi       String           @default("") // es. "1,4,7,10"; vuoto = tutti
   owner            String // chi fornisce e carica il documento
-  ownerEmail       String   @default("")
-  usato            Boolean  @default(true) // false = folder che ignoriamo (Dilazioni)
+  ownerEmail       String           @default("")
+  usato            Boolean          @default(true) // false = folder che ignoriamo (Dilazioni)
   righe            ComplianceRiga[]
 
   @@unique([entita, area, folder])
 }
 
 model ComplianceRiga {
-  id               String             @id @default(cuid())
+  id               String              @id @default(cuid())
   templateId       String
-  template         ComplianceTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  template         ComplianceTemplate  @relation(fields: [templateId], references: [id], onDelete: Cascade)
   anno             Int
   mese             Int // mese di competenza del documento
-  scadenzaPortale  DateTime?          @db.Date
-  scadenzaInterna  DateTime?          @db.Date // portale meno 5 giorni lavorativi
-  stato            String             @default("DA_RICHIEDERE")
+  scadenzaPortale  DateTime?           @db.Date
+  scadenzaInterna  DateTime?           @db.Date // portale meno 5 giorni lavorativi
+  stato            String              @default("DA_RICHIEDERE")
   caricatoDaId     String?
   caricatoDa       String?
   caricatoIl       DateTime?
   nomeFileCaricato String?
-  dataRichiesta    DateTime?          @db.Date
-  dataRicezione    DateTime?          @db.Date
-  dataValidazione  DateTime?          @db.Date
+  dataRichiesta    DateTime?           @db.Date
+  dataRicezione    DateTime?           @db.Date
+  dataValidazione  DateTime?           @db.Date
   motivoRifiuto    String?
   note             String?
-  aggiornatoIl     DateTime           @updatedAt
+  aggiornatoIl     DateTime            @updatedAt
   aggiornatoDa     String?
   storico          ComplianceStorico[]
 
@@ -1996,19 +2000,19 @@ model PresenzeFileParte {
 // e possono riusarlo senza ricaricarlo. Contenuto compresso (gzip) in parti da 3 MB al massimo.
 // Un file "riservato" lo vedono solo il super admin e gli utenti scelti da lui (AppConfig archivio.riservati.utenti).
 model FileCondiviso {
-  hash         String    @id // sha256 del file originale
+  hash         String               @id // sha256 del file originale
   nome         String
   tipo         String // tipo MIME
   dimensione   Int // byte del file originale
   sezione      String // titolo del riquadro dove è stato caricato
   pagina       String // percorso della pagina: chi non può aprirla non vede il file
-  riservato    Boolean   @default(false)
+  riservato    Boolean              @default(false)
   size         Int // byte compressi
   parti        Int
-  completo     Boolean   @default(false)
+  completo     Boolean              @default(false)
   caricatoDaId String
   caricatoDa   String
-  caricatoIl   DateTime  @default(now())
+  caricatoIl   DateTime             @default(now())
   scadeIl      DateTime
   contenuto    FileCondivisoParte[]
 
@@ -2028,19 +2032,19 @@ model FileCondivisoParte {
 // Richieste di modifica al sito fatte dal super admin nella chat dell'assistente: le legge e le lavora
 // Claude Code in una sessione di sviluppo (stato, risposta e PR li aggiorna lui).
 model RichiestaSviluppo {
-  id          String   @id @default(cuid())
-  numero      Int      @default(autoincrement())
-  titolo      String
-  descrizione String
-  pagina      String? // pagina da cui è partita la richiesta
-  stato       String   @default("NUOVA") // NUOVA | IN_LAVORO | FATTA | SCARTATA
-  risposta    String? // cosa è stato fatto o perché no
-  pr          String? // link alla pull request
-  creatoDaId  String
-  creatoDa    String
-  creatoIl    DateTime @default(now())
-  aggiornatoIl DateTime @updatedAt
-  allegati    RichiestaSviluppoAllegato[]
+  id           String                      @id @default(cuid())
+  numero       Int                         @default(autoincrement())
+  titolo       String
+  descrizione  String
+  pagina       String? // pagina da cui è partita la richiesta
+  stato        String                      @default("NUOVA") // NUOVA | IN_LAVORO | FATTA | SCARTATA
+  risposta     String? // cosa è stato fatto o perché no
+  pr           String? // link alla pull request
+  creatoDaId   String
+  creatoDa     String
+  creatoIl     DateTime                    @default(now())
+  aggiornatoIl DateTime                    @updatedAt
+  allegati     RichiestaSviluppoAllegato[]
 
   @@index([stato])
 }
@@ -2059,17 +2063,17 @@ model RichiestaSviluppoAllegato {
 // Modifiche ai dati proposte dall'assistente nella chat: non toccano niente finché l'utente non preme Conferma
 // (entro 30 minuti, solo chi l'ha chiesta). L'esecuzione usa le stesse azioni delle pagine, con i permessi di chi conferma.
 model AzioneAssistente {
-  id         String    @id @default(cuid())
-  userId     String
-  tipo       String // id dell'azione (src/lib/assistente/azioni.ts)
-  dati       Json // parametri già controllati, pronti per l'esecuzione
-  riassunto  String
-  prima      String
-  dopo       String
-  stato      String    @default("PROPOSTA") // PROPOSTA | ESEGUITA | ANNULLATA | ERRORE
-  esito      String?
-  creataIl   DateTime  @default(now())
-  decisaIl   DateTime?
+  id        String    @id @default(cuid())
+  userId    String
+  tipo      String // id dell'azione (src/lib/assistente/azioni.ts)
+  dati      Json // parametri già controllati, pronti per l'esecuzione
+  riassunto String
+  prima     String
+  dopo      String
+  stato     String    @default("PROPOSTA") // PROPOSTA | ESEGUITA | ANNULLATA | ERRORE
+  esito     String?
+  creataIl  DateTime  @default(now())
+  decisaIl  DateTime?
 
   @@index([userId, stato])
 }
@@ -2299,4 +2303,13 @@ model TransporterAmazon {
   aggiornatoIl  DateTime @default(now())
 
   @@index([persona])
+}
+
+/// Vie cercate sulla mappa (OpenStreetMap, servizio Photon) per i furgoni la notte a casa: solo "via, comune", mai civico o nomi.
+model LuogoMappa {
+  chiave    String   @id // "via|comune" normalizzati (chiaveLuogo)
+  luogo     String // "Via Roma, Rimini" come è stata cercata
+  pezzi     Json? // [[lon min, lat min, lon max, lat max], ...] dei tratti della via
+  trovato   Boolean  @default(false)
+  cercatoIl DateTime @default(now())
 }

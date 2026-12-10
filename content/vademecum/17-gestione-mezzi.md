@@ -126,6 +126,8 @@ Ogni notte il sito scarica la telematica del giorno prima. Per le station scelte
 
 Si confrontano solo **via e comune**, scritti in modo uniforme: *V.le* e *Viale* sono uguali, così come maiuscole, accenti e numero civico. Non si salvano numero civico, CAP o altri dati.
 
+**Via vicina (dal 10/12/2026):** il furgone conta come a casa anche se è parcheggiato in una **via vicina** a quella del lavoratore, entro **100 metri** (impostazione *telematica.case.raggioMetri*; 0 = solo la stessa via). Per saperlo il sito cerca le vie sulla mappa di OpenStreetMap (servizio Photon) **solo come "via, comune"**: mai numero civico, nomi o targhe. Ogni via si cerca una volta e resta salvata (tabella *LuogoMappa*). Due vie sono vicine se un loro tratto sta entro il raggio: le vie che si incrociano sono a 0 m. Nella tabella delle notti, sotto il posto, c'è *via vicina: a circa N m*. Non è una misura al metro dal portone: senza civico la casa è "tutta la via".
+
 - **Non sono casa** le officine segnate a mano e i centri autorizzati Ayvens (stessa via e stesso comune), e nemmeno i parcheggi della station.
 - **Storico**: ogni notte trovata resta salvata per 24 mesi, anche quando la telematica cancella le tappe (dopo 120 giorni). Ha giorno, targa, posto, di chi è la casa, chi guidava, l'ora di arrivo e l'ora di ripartenza la mattina dopo.
 - **Recidivo**: almeno 2 notti in 30 giorni oppure 3 in 90. Le notti giustificate non contano.

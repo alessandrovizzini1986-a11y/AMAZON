@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
 import { chiaveLuogo, recidiva } from "@/domain/telematicaCase";
+import { quantoVicina } from "@/domain/telematicaVicine";
 import { datiGiornata, caseEOfficine } from "./giornata";
 import { inviaPush } from "@/lib/push";
 
@@ -15,7 +16,8 @@ export const stationCase = () => getConfigStringArray("telematica.case.station")
 export async function registraNotti(giorno: string): Promise<number> {
   let n = 0;
   for (const station of await stationCase()) {
-    const g = await datiGiornata(station, giorno);
+    // qui si possono cercare sulla mappa le vie nuove (case e soste della sera), al massimo 40 per station
+    const g = await datiGiornata(station, giorno, { cerca: 40 });
     if (!g.scaricato) continue;
     const { case_ } = await caseEOfficine(station, g.luoghi);
     const autisti = new Map((await db.telematicaGiorno.findMany({ where: { giorno, targa: { in: g.righe.map((r) => r.targa) } }, select: { targa: true, autista: true } })).map((x) => [x.targa, x.autista]));
@@ -28,11 +30,13 @@ export async function registraNotti(giorno: string): Promise<number> {
         if (prima && !prima.alle && chiaveLuogo(prima.luogo) === chiaveLuogo(r.parteDa)) await db.notteFuoriBase.update({ where: { id: prima.id }, data: { alle: r.partenza } });
       }
       if (!r.avvisi.some((a) => a.codice === "CASA_DRIVER") || !r.finisceA) continue;
-      const persona = case_[r.finisceA] ?? case_[chiaveLuogo(r.finisceA) ?? ""] ?? "";
+      const vicina = case_[r.finisceA] ?? case_[chiaveLuogo(r.finisceA) ?? ""] ? undefined : g.vicine[r.finisceA];
+      const persona = case_[r.finisceA] ?? case_[chiaveLuogo(r.finisceA) ?? ""] ?? vicina?.nome ?? "";
+      const metri = vicina ? vicina.metri : null;
       await db.notteFuoriBase.upsert({
         where: { giorno_targa: { giorno, targa: r.targa } },
-        update: { luogo: r.finisceA, persona: persona || "?", dalle: r.rientro, autista: autisti.get(r.targa) ?? null },
-        create: { giorno, station, targa: r.targa, luogo: r.finisceA, persona: persona || "?", dalle: r.rientro, autista: autisti.get(r.targa) ?? null },
+        update: { luogo: r.finisceA, persona: persona || "?", metri, dalle: r.rientro, autista: autisti.get(r.targa) ?? null },
+        create: { giorno, station, targa: r.targa, luogo: r.finisceA, persona: persona || "?", metri, dalle: r.rientro, autista: autisti.get(r.targa) ?? null },
       });
       trovate.push(r.targa);
       n++;
@@ -57,7 +61,7 @@ export async function avvisaNotti(giorno: string, quando: "sera" | "mattino" = "
   const righe = notti.map((x) => {
     const r = recidiva(storico, x.persona, giorno);
     const volte = r.n30 > 1 ? ` — ${r.n30}ª volta in 30 giorni (${r.ultime.filter((d) => d !== giorno).map(it).join(", ")})` : r.n90 > 1 ? ` — ${r.n90}ª volta in 90 giorni` : "";
-    return `${x.targa} (${x.station}) in ${x.luogo}, casa di ${x.persona}${x.dalle ? ` dalle ${x.dalle}` : ""}${x.autista ? `, guidava ${x.autista}` : ""}${volte}${r.recidivo ? " ⚠ recidivo" : ""}`;
+    return `${x.targa} (${x.station}) in ${x.luogo}, ${x.metri != null ? `${quantoVicina(x.metri)} dalla casa di` : "casa di"} ${x.persona}${x.dalle ? ` dalle ${x.dalle}` : ""}${x.autista ? `, guidava ${x.autista}` : ""}${volte}${r.recidivo ? " ⚠ recidivo" : ""}`;
   });
   const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
   const href = `/telematica/furgoni-casa?giorno=${giorno}`;

@@ -40,6 +40,7 @@ export default async function VehiclesPage({
   const rows: VehicleRow[] = vehicles.map((v) => ({
     id: v.id,
     targa: v.targa,
+    vin: v.vin,
     modello: v.modello,
     allestimento: v.allestimento,
     alimentazioneLabel: FUEL_LABELS[v.alimentazione],

@@ -56,6 +56,10 @@ export function VehicleForm({
         <input className="input" name="allestimento" defaultValue={vehicle?.allestimento ?? ""} />
       </div>
       <div>
+        <label className="label">VIN (numero di telaio)</label>
+        <input className="input font-mono" name="vin" defaultValue={vehicle?.vin ?? ""} maxLength={17} placeholder="17 caratteri" />
+      </div>
+      <div>
         <label className="label">Alimentazione *</label>
         <select className="input" name="alimentazione" defaultValue={vehicle?.alimentazione ?? "DIESEL"} required>
           {Object.entries(FUEL_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

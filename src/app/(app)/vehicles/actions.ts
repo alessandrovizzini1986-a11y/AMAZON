@@ -13,6 +13,7 @@ const vehicleSchema = z.object({
   targa: z.string().min(5).transform((v) => v.toUpperCase().replace(/\s/g, "")),
   modello: z.string().min(2),
   allestimento: z.string().optional(),
+  vin: z.string().optional().transform((v) => (v ? v.toUpperCase().replace(/\s/g, "") || undefined : undefined)),
   alimentazione: z.enum(["DIESEL", "DIESEL_HVO", "BENZINA", "ELETTRICO", "METANO", "GPL", "IBRIDO"]).default("DIESEL"),
   hvoCompatibile: z.coerce.boolean().optional(),
   immatricolazione: z.coerce.date().optional().nullable(),
