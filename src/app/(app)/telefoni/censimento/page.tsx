@@ -160,7 +160,7 @@ async function SezioneGattino({ user, giro }: { user: { id: string; superAdmin?:
           )}
           <div className="card space-y-2 p-4">
             <h3 className="text-sm font-semibold">Pausa ferie<Guida cosa="Ferma il timer di tutti i gattini finché non la spegni." da="questo interruttore" come="Il tempo in pausa non conta nei 7 giorni. I festivi fissi (25 e 26 dicembre, 1 e 6 gennaio) si fermano da soli." perche="Se l'ufficio è chiuso il gattino non deve morire di fame." /></h3>
-            <PausaFerie accesa={veri.some((r) => !!r.pausaDal)} />
+            <PausaFerie accesa={righe.some((r) => !!r.pausaDal)} />
           </div>
           <div className="card space-y-2 p-4">
             <h3 className="text-sm font-semibold">Prova il gattino<Guida cosa="Un gattino di prova solo tuo, per vedere tutte le fasi prima che parta il giro." da="questo pannello" come="Avanzare di N giorni sposta indietro l'ultimo pasto. Il gattino di chi coordina il censimento non cambia." perche="Per provare fame, morte, rianimazione e adozione senza aspettare settimane." /></h3>

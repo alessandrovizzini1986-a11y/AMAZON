@@ -545,9 +545,11 @@ main { transition: opacity 0.2s ease; }
 .gattino { position: absolute; bottom: 0; right: 16px; width: var(--gattino); }
 .gattino-pista.al-centro .gattino { right: auto; left: calc(50% - var(--gattino) / 2); }
 .gattino.posato { position: fixed; bottom: auto; right: auto; }
-.gattino.vaga { right: auto; }
 .gattino-verso { display: block; transition: transform .25s ease; transform-origin: 50% 100%; }
 .gattino-verso.a-destra { transform: scaleX(-1); }
+.gattino-passo { display: block; transform-origin: 50% 100%; will-change: transform; }
+/* l'ombra a terra: si stringe quando il gattino sale (scritta dal motore della passeggiata) */
+.gattino-ombra { position: absolute; left: 18%; right: 18%; bottom: 1px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .22), transparent); pointer-events: none; }
 .gattino.salta .gattino-verso { animation: gattino-salta .5s ease; }
 .gattino-corpo { position: relative; display: block; width: var(--gattino); pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .gattino-corpo:active { cursor: grabbing; }
@@ -556,7 +558,11 @@ main { transition: opacity 0.2s ease; }
 /* ogni posa ha il suo movimento: il gattino non sta mai fermo del tutto */
 .gattino-corpo img { transform-origin: 50% 100%; }
 .posa-respira { animation: gattino-respira 3.2s ease-in-out infinite; }
-.posa-passo { animation: gattino-passo .36s ease-in-out infinite alternate; }
+.posa-cammina { animation: none; }
+.posa-guarda { animation: gattino-respira 3.2s ease-in-out infinite; }
+.posa-stiracchia { animation: gattino-stiracchia 1.8s ease-in-out 1, gattino-respira 3.2s ease-in-out 1.8s infinite; }
+.posa-saltella { animation: gattino-saltella .5s ease-out 3, gattino-respira 3.2s ease-in-out 1.5s infinite; }
+.posa-saluta { animation: gattino-saluta 1.1s ease-in-out 3, gattino-respira 3.2s ease-in-out 3.3s infinite; }
 .posa-dorme { animation: gattino-respira 4.5s ease-in-out infinite; }
 .posa-mastica { animation: gattino-mastica .32s ease-in-out infinite alternate; }
 .posa-sospira { animation: gattino-trema .45s ease-in-out infinite alternate, gattino-sospiro 3.5s ease-in-out infinite; }
@@ -590,7 +596,9 @@ main { transition: opacity 0.2s ease; }
 .gattino-coriandoli i { position: absolute; top: 0; width: 6px; height: 9px; border-radius: 2px; background: #f59e0b; animation: gattino-coriandolo 2.4s linear infinite; }
 .gattino-coriandoli i:nth-child(3n) { background: #3b82f6; } .gattino-coriandoli i:nth-child(3n+1) { background: #ec4899; } .gattino-coriandoli i:nth-child(4n) { background: #22c55e; }
 @keyframes gattino-respira { 0%, 100% { scale: 1; } 50% { scale: 1.03; } }
-@keyframes gattino-passo { from { translate: 0 0; rotate: -4deg; } to { translate: 0 -5px; rotate: 4deg; } }
+@keyframes gattino-stiracchia { 0%, 100% { scale: 1 1; } 40%, 60% { scale: 1.09 .92; } }
+@keyframes gattino-saltella { 0%, 100% { translate: 0 0; scale: 1 1; } 15% { scale: 1.04 .94; } 45% { translate: 0 -12px; scale: .97 1.04; } 80% { translate: 0 0; scale: 1.03 .96; } }
+@keyframes gattino-saluta { 0%, 100% { rotate: 0deg; } 30% { rotate: -3deg; } 60% { rotate: 2deg; } }
 @keyframes gattino-mastica { from { scale: 1 1; rotate: -1.5deg; } to { scale: 1.02 .97; rotate: 1.5deg; } }
 @keyframes gattino-sospiro { 0%, 70%, 100% { scale: 1; } 80% { scale: 1.03 1.05; } 90% { scale: .99 .96; } }
 @keyframes gattino-vola { 0%, 100% { translate: 0 6px; } 50% { translate: 0 -6px; } }
@@ -602,5 +610,5 @@ main { transition: opacity 0.2s ease; }
 @keyframes gattino-zzz { 0%, 100% { transform: translateY(0); opacity: .3; } 50% { transform: translateY(-6px); opacity: 1; } }
 @keyframes gattino-coriandolo { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(150px) rotate(540deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .gattino-corpo img, .gattino-verso, .gattino-coriandoli i, .gattino-zzz i, .gattino-cuori i { animation: none !important; }
+  .gattino-corpo img, .gattino-verso, .gattino-coriandoli i, .gattino-passo, .gattino-zzz i, .gattino-cuori i { animation: none !important; }
 }
