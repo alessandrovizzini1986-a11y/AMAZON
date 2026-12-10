@@ -15,5 +15,5 @@ export async function segnaCaso(input: { controllo: string; chiave: string; tito
   const dati = { stato: x.stato, nota: gestito ? x.nota?.trim() || null : null, gestitoDa: gestito ? user.name : null, gestitoIl: gestito ? new Date() : null };
   await db.controlloCaso.upsert({ where: { controllo_chiave: { controllo: x.controllo, chiave: x.chiave } }, update: dati, create: { controllo: x.controllo, chiave: x.chiave, titolo: x.titolo, ...dati } });
   await audit({ userId: user.id, action: "controlli.caso", entity: "ControlloCaso", entityId: `${x.controllo}|${x.chiave}`.slice(0, 190), meta: { stato: x.stato } });
-  revalidateTag("semafori"); revalidatePath("/controlli"); revalidatePath("/personale-buste/controlli"); revalidatePath("/costo-pacco/driver"); revalidatePath("/fatture-amazon/contestare");
+  revalidateTag("semafori"); revalidatePath("/controlli"); revalidatePath("/personale-buste/controlli"); revalidatePath("/costo-pacco/driver"); revalidatePath("/fatture-amazon/contestare"); revalidatePath("/fatture-amazon/tariffe");
 }

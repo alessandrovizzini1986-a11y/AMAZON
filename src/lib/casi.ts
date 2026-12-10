@@ -6,8 +6,8 @@ import { avvisiDaMandare, casiNuovi, chiaveCaso, CONTROLLI_CASO, type Caso, type
 import { scaduta } from "@/domain/compliance/stato";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
-import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
-import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
+import { rottePagateMenoCaricate, tariffeCaricate } from "@/lib/fatture/tariffeSotto";
+import { chiaveCambioTariffa, chiaveTariffa, tariffeCambiate, testoCambioTariffa } from "@/domain/fatture/tariffeSotto";
 
 const mm = (m: string) => m.split("-").reverse().join("/");
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
@@ -15,11 +15,12 @@ const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { r
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
 export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promise<Caso[]> {
   const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
-  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe] = await Promise.all([
+  const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi] = await Promise.all([
     prova(() => datiCarenza(anno), []),
     prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
     prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
     prova(() => driverDnrInSalita(), null), prova(() => rottePagateMenoCaricate(anno - 1), []),
+    prova(() => tariffeCaricate(anno - 1).then(tariffeCambiate), []),
   ]);
   return [
     ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "forfait" })),
@@ -32,6 +33,8 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promis
     ...(dnr?.driver ?? []).map((x): Caso => ({ controllo: "DNR", chiave: chiaveCaso.dnr(x, dnr!.fine), titolo: `${x.nome} (${x.stazione}): ${x.dnrRecenti} DNR, ${x.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ogni mille`, href: "/costo-pacco/driver" })),
     // rotte pagate meno della tariffa: non dipendono dall'anno guardato, uguali nei due giri (registraCasi toglie i doppioni)
     ...tariffe.filter((x) => x.daRecuperare > 0).map((x): Caso => ({ controllo: "TARIFFE", chiave: chiaveTariffa(x), titolo: `${x.ds}, ${x.numero}: ${x.rotte} × ${x.descrizione} a ${x.pagato.toLocaleString("it-IT", { minimumFractionDigits: 2 })} € invece di ${x.giusto.toLocaleString("it-IT", { minimumFractionDigits: 2 })} € (${x.dal.split("-").reverse().join("/")}–${x.al.split("-").reverse().join("/")})`, href: "/fatture-amazon/contestare" })),
+    // tariffe cambiate (aumenti attesi dall'anno nuovo): un avviso per voce e prezzo nuovo
+    ...cambi.map((x): Caso => ({ controllo: "TARIFFA_NUOVA", chiave: chiaveCambioTariffa(x), titolo: testoCambioTariffa(x), href: "/fatture-amazon/tariffe" })),
   ];
 }
 

@@ -43,7 +43,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
   const [registrato, setRegistrato] = useState(false);
   const [precompila, setPrecompila] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [meno, setMeno] = useState<{ casi: number; euro: number; esempi: string[] } | null>(null);
+  const [meno, setMeno] = useState<{ casi: number; euro: number; esempi: string[]; tariffe: string[] } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
   const carica = async (files: File[]) => {
@@ -112,7 +112,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
     setStato("");
     setRegistrato(true);
     // rotte pagate meno della tariffa nelle fatture appena registrate: vanno contestate subito
-    try { const m = await rottePagateMenoIn(daInviare.map((f) => f.numero)); setMeno(m.casi ? m : null); } catch { /* il controllo resta comunque in Fatture → Da contestare */ }
+    try { const m = await rottePagateMenoIn(daInviare.map((f) => f.numero)); setMeno(m.casi || m.tariffe.length ? m : null); } catch { /* il controllo resta comunque in Fatture → Da contestare */ }
     setMsg(`${reg} fatture registrate come esportate (${righe.length} righe)${daSostituire.length ? `, di cui ${daSostituire.length} sostituite: in fatt_2026 cancella prima le righe vecchie di ${daSostituire.join(", ")}` : ""}.`);
     router.refresh();
   };
@@ -185,7 +185,14 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
             </div>
             {daSostituire.length > 0 && <p role="alert" className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn"><b>{daSostituire.length} fatture rivista da Amazon</b> ({daSostituire.join(", ")}): con Scarica o Copia il sito sostituisce righe e importi vecchi con quelli nuovi. In fatt_2026 cancella le righe vecchie di questi numeri prima di incollare le nuove, poi fai Allinea.</p>}
             {msg && <p className="mb-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{msg}</p>}
-            {meno && (
+            {meno && meno.tariffe.length > 0 && (
+              <div className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm" role="status">
+                <p className="font-semibold">Tariffe cambiate in queste fatture:</p>
+                <ul className="mt-1 list-disc pl-5">{meno.tariffe.map((e) => <li key={e}>{e}</li>)}</ul>
+                <Link href="/fatture-amazon/tariffe" className="mt-1 inline-block font-semibold underline">Apri le tariffe delle rotte</Link>
+              </div>
+            )}
+            {meno && meno.casi > 0 && (
               <div className="mb-3 rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
                 <p className="font-semibold">Da contestare: {meno.casi} {meno.casi === 1 ? "gruppo di rotte pagate" : "gruppi di rotte pagate"} meno della tariffa, {meno.euro.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € in meno.</p>
                 <ul className="mt-1 list-disc pl-5">{meno.esempi.map((e) => <li key={e}>{e}</li>)}</ul>

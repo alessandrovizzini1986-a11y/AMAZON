@@ -8,7 +8,8 @@ import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { classificaRiga } from "@/domain/fatture/classifica";
 import type { InfoRegistro } from "@/domain/fatture/importa";
-import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
+import { rottePagateMenoCaricate, tariffeCaricate } from "@/lib/fatture/tariffeSotto";
+import { tariffeCambiate, testoCambioTariffa } from "@/domain/fatture/tariffeSotto";
 
 const numero = z.string().regex(/^INV-[A-Z0-9]+-\d+$/);
 
@@ -88,12 +89,23 @@ export async function registraEsportazione(input: { fatture: FatturaDaRegistrare
   return { registrate, giaPresenti, sostituite };
 }
 
-/** Dopo il caricamento: le rotte pagate meno della tariffa nelle fatture appena registrate (da contestare). */
-export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: number; euro: number; esempi: string[] }> {
+/**
+ * Dopo il caricamento, sulle fatture appena registrate: le rotte pagate meno della tariffa (da contestare) e le tariffe
+ * cambiate (un prezzo nuovo che comincia nel periodo di queste fatture: gli aumenti attesi dall'anno nuovo).
+ */
+export async function rottePagateMenoIn(numeri: string[]): Promise<{ casi: number; euro: number; esempi: string[]; tariffe: string[] }> {
   const user = await requireUser();
   assertCan(user, "fatture.import");
   const n = new Set(z.array(numero).max(2000).parse(numeri));
-  const c = (await rottePagateMenoCaricate()).filter((x) => n.has(x.numero) && x.daRecuperare > 0);
+  const [meno, tariffe, periodo] = await Promise.all([
+    rottePagateMenoCaricate(), tariffeCaricate(),
+    db.amazonInvoice.aggregate({ where: { numero: { in: [...n] } }, _min: { periodoDa: true } }),
+  ]);
+  const c = meno.filter((x) => n.has(x.numero) && x.daRecuperare > 0);
+  const da = periodo._min.periodoDa?.toISOString().slice(0, 10);
   const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return { casi: c.length, euro: c.reduce((s, x) => s + x.daRecuperare, 0), esempi: c.slice(0, 3).map((x) => `${x.ds}, ${x.numero}: ${x.rotte} × «${x.descrizione}» a ${eur(x.pagato)} € invece di ${eur(x.giusto)} €`) };
+  return {
+    casi: c.length, euro: c.reduce((s, x) => s + x.daRecuperare, 0), esempi: c.slice(0, 3).map((x) => `${x.ds}, ${x.numero}: ${x.rotte} × «${x.descrizione}» a ${eur(x.pagato)} € invece di ${eur(x.giusto)} €`),
+    tariffe: da ? tariffeCambiate(tariffe).filter((x) => x.dal >= da).map(testoCambioTariffa) : [],
+  };
 }

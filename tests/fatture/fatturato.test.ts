@@ -67,6 +67,11 @@ describe("contaRotte: una sola regola per tutte le pagine", () => {
 });
 
 describe("blocchi corti e cargo bike (titolare, 10/12/2026)", () => {
+  it("legge anche la variante «Block of Hours 4»", async () => {
+    const { bloccoCorto, minutiBlocco } = await import("@/domain/fatture/fatturato");
+    expect(minutiBlocco("Rescue - Block of Hours 4")).toBe(240);
+    expect(bloccoCorto("ND_STANDARD", "Rescue - Block of Hours 4")).toBe(true);
+  });
   it("cargo bike: 2 blocchi = 1 rotta ovunque; blocchi corti fuori dal next day", async () => {
     const { bloccoCorto } = await import("@/domain/fatture/fatturato");
     expect(contaRotte([{ ds: "PRV4", classe: "ND_CARGOBIKE", quantita: 10 }, { ds: "PRV4", classe: "ND_STANDARD", quantita: 5 }])).toBe(10);

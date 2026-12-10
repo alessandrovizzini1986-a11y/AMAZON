@@ -51,3 +51,26 @@ describe("righe che non si giudicano", () => {
     expect(rottePagateMeno([riga("PRV1", "2026-07-01", 4, 300, "SENZA-NUMERO-PRV1-2026-1"), riga("PRV2", "2026-07-01", 1, 250, "INV-PRV-8")]).map((x) => x.numero)).toEqual(["INV-PRV-8"]);
   });
 });
+
+describe("tariffe in vigore e tariffe cambiate", () => {
+  it("prende il prezzo delle più station, trova il cambio e non si fa spostare dall'errore di una station sola", async () => {
+    const { tariffeInVigore, tariffeCambiate, testoCambioTariffa, chiaveCambioTariffa } = await import("@/domain/fatture/tariffeSotto");
+    const t = tariffeInVigore([
+      riga("PRV1", "2026-03-10", 2, 253), riga("PRV2", "2026-03-11", 1, 253),
+      riga("PRV1", "2026-11-05", 1, 315.88), riga("PRV2", "2026-11-06", 2, 315.88), riga("PRV4", "2026-11-12", 1, 315.88),
+      riga("PRV3", "2026-11-16", 5, 263.72, "INV-PRV-3"),
+    ]);
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({ prezzo: 315.88, dal: "2026-11-05", prima: 253, station: ["PRV1", "PRV2", "PRV4"], altriPrezzi: 5 });
+    expect(tariffeCambiate(t)).toHaveLength(1);
+    expect(testoCambioTariffa(t[0])).toBe(`${V}: 315,88 € (prima 253,00 €, +24,9%) dal 05/11/2026`);
+    expect(chiaveCambioTariffa(t[0])).toBe(`${V}|315.88`);
+  });
+
+  it("una voce sempre allo stesso prezzo non è cambiata", async () => {
+    const { tariffeInVigore, tariffeCambiate } = await import("@/domain/fatture/tariffeSotto");
+    const t = tariffeInVigore([riga("PRV1", "2026-04-12", 3, 279.28), riga("PRV2", "2026-11-20", 3, 279.28), riga("PRV2", "2026-03-01", 1, 277)]);
+    expect(t[0]).toMatchObject({ prezzo: 279.28, prima: null });
+    expect(tariffeCambiate(t)).toEqual([]);
+  });
+});
