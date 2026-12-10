@@ -3,6 +3,8 @@
 import { useActionState, useState } from "react";
 import { loginAction } from "./actions";
 import { Neve } from "./Neve";
+import { Meteo } from "./Meteo";
+import { Cielo } from "./Cielo";
 import { Addobbi } from "@/components/natale/Addobbi";
 
 export default function LoginPage() {
@@ -58,12 +60,16 @@ export default function LoginPage() {
             </button>
           </form>
         </div>
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="relative z-10 mt-6 text-center text-xs text-slate-400">
           FleetDSP · 8 stazioni, una sola fonte di verità
         </p>
       </div>
       {/* neve di dicembre e, per chi lo trova, il mini gioco (doppio clic sul pupazzo) */}
       <Neve />
+      {/* il cielo vero (alba, giorno, tramonto, notte, luna, eclissi): tutto l'anno */}
+      <Cielo />
+      {/* fuori dalle feste: il meteo vero del posto e il furgoncino (docs/ux-guida/PROMPT_meteo_login.md) */}
+      <Meteo />
     </main>
   );
 }
