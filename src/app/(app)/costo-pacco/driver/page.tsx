@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Costo per pacco: driver — FleetDSP" };
 
 /** Costo per pacco di ogni driver Amazon: nomi del portale, solo il super admin. */
-export default async function DriverPage({ searchParams }: { searchParams: Promise<{ vista?: string; mese?: string; ds?: string; ordine?: string }> }) {
+export default async function DriverPage({ searchParams }: { searchParams: Promise<{ vista?: string; mese?: string; ds?: string; ordine?: string; tutti?: string }> }) {
   const user = await requireSuperAdmin();
   const sp = await searchParams;
   const tipo = vistaValida(sp.vista);
@@ -44,6 +44,8 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
     .sort((x, y) => x.periodo.localeCompare(y.periodo) || (ordine === "pacchi" ? y.spediti - x.spediti : ordine === "dnr" ? (y.dnrPerMille ?? 0) - (x.dnrPerMille ?? 0) : (y.conCosto ? y.cppPieno ?? 0 : -1) - (x.conCosto ? x.cppPieno ?? 0 : -1)));
   const nonCollegati = righe.filter((r) => !r.persona);
   const q = (o: Record<string, string>) => `/costo-pacco/driver?${new URLSearchParams({ vista: tipo, mese, ds, ordine, ...o })}`;
+  // pagina leggera: le prime 100 righe nell'ordine scelto, tutte a richiesta (l'Excel le ha sempre tutte)
+  const MAX = 100, tutti = sp.tutti === "1", mostrate = tutti ? righe : righe.slice(0, MAX);
 
   return (
     <div className="flex flex-col gap-5">
@@ -75,7 +77,7 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
         <p className="mb-3 text-xs text-ink-muted">Ordina per: {[["costo", "costo per pacco"], ["pacchi", "pacchi"], ["dnr", "DNR"]].map(([k, l], i) => <span key={k}>{i > 0 && " · "}{k === ordine ? <strong>{l}</strong> : <Link className="underline" href={q({ ordine: k })}>{l}</Link>}</span>)}. {nonCollegati.length > 0 && <>{nonCollegati.length} driver non collegati a una persona: <Link className="underline" href="/costo-pacco/collegamento">collegali</Link>. </>}Costo degli STD: fattura Adecco per persona {v?.mesiAdit.length ? `(${v.mesiAdit.join(", ")})` : "(nessun mese)"}{v?.mesiOre.length ? `, ore del Report Adecco × tariffe per ${v.mesiOre.join(", ")}` : ""}.</p>
         <table className="table-base text-sm">
           <thead><tr>{tipo !== "mese" && <ThSpiegato cosa="La settimana, con le date." come="Settimana ISO lun–dom o Amazon dom–sab, come scelto sopra." da="Calendario.">Settimana</ThSpiegato>}<ThSpiegato cosa="Il nome del driver come lo scrive Amazon." come="—" da="Il portale Amazon (pacchi per driver e giorno).">Driver (portale)</ThSpiegato><ThSpiegato cosa="Le DS dove ha consegnato nel periodo." come="DLZ3 in DLZ2, DVN5 e DVN6 in DVN1." da="Il portale Amazon (pacchi per driver e giorno).">DS</ThSpiegato><ThSpiegato cosa="A chi del sito è collegato: SIC (dipendente) o STD (somministrato), e da dove viene il suo costo." come="Collegamento automatico per nome o a mano in «Collegamento driver»." da="Archivio buste (SIC), file dell'agenzia e fatture Adecco (STD).">Persona</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi affidati al driver." come="Somma dei giorni del periodo." da="Il portale Amazon (pacchi per driver e giorno).">Spediti</ThSpiegato><ThSpiegato className="text-right" cosa="Quota dei pacchi spediti che ha consegnato." come="Consegnati ÷ spediti × 100." da="Il portale Amazon (pacchi per driver e giorno).">Consegnati</ThSpiegato><ThSpiegato className="text-right" cosa="Pacchi «consegnati ma non ricevuti» ogni mille consegnati." come="DNR ÷ consegnati × 1000." da="Il portale Amazon (pacchi per driver e giorno).">DNR ‰</ThSpiegato><ThSpiegato className="text-right" cosa="Quanto ci è costata la persona nel periodo." come="SIC: costo pieno del mese (payroll, o buste × coefficiente) come in Costo per rotta. STD: la fattura di Adecco (ADIT) di quella persona e mese; dove manca, le ore del Report ore lavorate × le tariffe dell'ADIT. Il costo del mese si divide sui giorni in proporzione ai suoi pacchi. In piccolo: % del costo pieno del driver (costo persona + furgoni e spese)." da="Costo per rotta (payroll e buste), fatture e Report ore di Adecco.">Costo persona €</ThSpiegato><ThSpiegato className="text-right" cosa="La sua parte di furgoni, carburante, pedaggi, parcheggi e altri costi della DS." come="Costi della DS del giorno divisi sui driver in proporzione ai pacchi spediti quel giorno. In piccolo: % del costo pieno del driver (costo persona + furgoni e spese), solo se c'è il costo della persona." da="Il Conto economico.">Furgoni e spese €</ThSpiegato><ThSpiegato className="text-right" cosa="Costo della persona per ogni pacco." come="Costo persona ÷ spediti. «—» se manca il costo della persona." da="Costo per rotta, Adecco e portale Amazon.">Diretto / pacco</ThSpiegato><ThSpiegato className="text-right" cosa="Costo totale per ogni pacco: persona più furgoni e spese." come="(Costo persona + furgoni e spese) ÷ spediti. «—» se manca il costo della persona: sarebbe troppo basso. In piccolo: % del fatturato per pacco della sua DS (colonna dopo)." da="Costo per rotta, Adecco, Conto economico e portale Amazon.">Pieno / pacco</ThSpiegato><ThSpiegato className="text-right" cosa="Quanto Amazon paga in media per ogni pacco spedito nella DS del driver. Non è il fatturato del driver: Amazon non paga per driver." come="Fatturato della DS nel periodo ÷ pacchi spediti della DS, lo stesso numero della Panoramica. «—» se il driver ha consegnato in più DS nel periodo o se le fatture della DS non sono ancora arrivate fino alla fine del periodo." da="Fatture Amazon e portale Amazon (Panoramica del Costo per pacco).">Fatturato per pacco della DS</ThSpiegato><ThSpiegato className="text-right" cosa="Stima del margine su ogni pacco del driver." come="Fatturato per pacco della DS − costo pieno per pacco del driver. In piccolo: % del fatturato per pacco della DS. «—» se manca uno dei due." da="Colonne Pieno / pacco e Fatturato per pacco della DS.">Margine stimato per pacco</ThSpiegato></tr></thead>
-          <tbody>{righe.map((r) => {
+          <tbody>{mostrate.map((r) => {
             const { da: d1, a: d2 } = intervalloPeriodo(r.periodo, tipo);
             const pieno = r.costoDiretto + r.quotaStruttura;
             const fatt = ricavoPerPaccoDs(r);
@@ -98,6 +100,7 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
             );
           })}</tbody>
         </table>
+        {righe.length > MAX && <p className="mt-2 text-sm">{tutti ? <Link className="underline" href={q({})}>Mostra solo le prime {MAX}</Link> : <>Sono le prime {MAX} righe su {righe.length}. <Link className="font-semibold text-brand underline" href={q({ tutti: "1" })}>Mostra tutti i {righe.length}</Link> (l&apos;Excel le ha sempre tutte).</>}</p>}
       </section>
     </div>
   );

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { unstable_cache as cacheCpp } from "next/cache";
 import { contoEconomico } from "@/lib/conto/dati";
 import { caricaCostoPerRotta } from "@/lib/personale/costoRotta";
 import { costoPerPaccoStazione, type RigaCpp, type Voce, type VolumeDriverGiorno, type VolumeStazioneGiorno } from "@/lib/costo-pacco/calcolo";
@@ -61,10 +62,10 @@ export async function rotteFatturateGiorno(da: string, a: string) {
   return { perGiorno: new Map([...per].map(([k, l]) => [k, contaRotte(l)])), fino };
 }
 
-export type VistaStazioni = { righe: (RigaCpp & { costiCompleti: boolean; rotteComplete: boolean })[]; copertura: { da: string; a: string }; mesiSenzaPersonale: string[]; ultimo: Awaited<ReturnType<typeof ultimoImport>>; rotteFino: Record<string, string> };
+export type VistaStazioni = { righe: (RigaCpp & { costiCompleti: boolean; rotteComplete: boolean })[]; copertura: { da: string; a: string }; mesiSenzaPersonale: string[]; /** creatoIl in ISO: la vista sta in cache (JSON) */ ultimo: { creatoIl: string; periodoDa: string; periodoA: string; nomeFile: string } | null; rotteFino: Record<string, string> };
 
 /** Costo, ricavo e margine per pacco per DS e periodo, dal primo all'ultimo giorno coperto dal portale nel range. */
-export async function vistaStazioni(tipo: TipoPeriodo, da: string, a: string): Promise<VistaStazioni | null> {
+async function vistaStazioniCalcolo(tipo: TipoPeriodo, da: string, a: string): Promise<VistaStazioni | null> {
   const cop = await copertura();
   if (!cop) return null;
   const d1 = da > cop.da ? da : cop.da, d2 = a < cop.a ? a : cop.a;
@@ -82,7 +83,7 @@ export async function vistaStazioni(tipo: TipoPeriodo, da: string, a: string): P
       // fatture non ancora arrivate fino alla fine del periodo: rotte e ricavi sarebbero troppo bassi, non si mostrano
       return { ...r, costiCompleti: !senza.has(meseDi(x)) && !senza.has(meseDi(y)), rotteComplete: fatt, pacchiPerRotta: fatt ? r.pacchiPerRotta : null, ricavoPerPacco: fatt ? r.ricavoPerPacco : null, marginePerPacco: fatt ? r.marginePerPacco : null };
     }),
-    copertura: cop, mesiSenzaPersonale: costi.mesiSenzaPersonale, ultimo, rotteFino: rotte.fino,
+    copertura: cop, mesiSenzaPersonale: costi.mesiSenzaPersonale, ultimo: ultimo ? { ...ultimo, creatoIl: ultimo.creatoIl.toISOString() } : null, rotteFino: rotte.fino,
   };
 }
 
@@ -107,7 +108,7 @@ export async function collegaAutomatico(): Promise<number> {
 }
 
 /** Costo per pacco per driver (solo super admin): pacchi, DNR, costo della persona (SIC collegati) e quota di furgoni e spese. */
-export async function vistaDriver(tipo: TipoPeriodo, da: string, a: string) {
+async function vistaDriverCalcolo(tipo: TipoPeriodo, da: string, a: string) {
   const cop = await copertura();
   if (!cop) return null;
   const d1 = da > cop.da ? da : cop.da, d2 = a < cop.a ? a : cop.a;
@@ -163,7 +164,7 @@ export async function costiStdPersone(meseDa: string, meseA: string) {
 }
 
 /** Controlli di qualità del kit sui dati del portale (codici originali, prima dell'accorpamento). */
-export async function qualita(da: string, a: string) {
+async function qualitaCalcolo(da: string, a: string) {
   const [st, dr, collegati] = await Promise.all([
     db.volumeStazioneGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, stazione: true, spediti: true, consegnati: true, dnr: true, rotteCompletate: true, rts: true } }),
     db.volumeDriverGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, stazione: true, transporterId: true, spediti: true, consegnati: true, dnr: true } }),
@@ -203,7 +204,7 @@ export async function riassuntoCruscotto(anno: string) {
     const v = await vistaStazioni("mese", `${anno}-01-01`, `${anno}-12-31`);
     if (!v) return null;
     const rm = riepilogoMese(v.righe);
-    const base = { fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl.toISOString() ?? null };
+    const base = { fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl ?? null };
     if (!rm) return { mese: null, totale: null, perDs: [], ytd: null, ytdPerDs: [], inclusi: [], inArrivo: null, ...base };
     return { mese: rm.mese, totale: rm.riga, perDs: rm.perDs, ytd: rm.ytd, ytdPerDs: rm.ytdPerDs, inclusi: rm.inclusi, inArrivo: rm.inArrivo, ...base };
   }, ["costo-pacco-cruscotto", anno], { revalidate: 600, tags: ["cruscotto"] })();
@@ -217,3 +218,24 @@ export async function kmPagatiRotta(da: string, a: string, per: "giorno" | "mese
   });
   return kmPagatiPerRotta(righe.map((r) => ({ ...r, data: r.data.toISOString().slice(0, 10), avere: Number(r.avere) })), per === "mese" ? (d) => d.slice(0, 7) : (d) => d);
 }
+
+/**
+ * Versione dei dati del costo per pacco: ultimo caricamento del portale, collegamenti dei driver, fatture e archivio
+ * buste. Le viste si tengono in cache finché non cambia (e al massimo 10 minuti, per i costi del Conto economico che
+ * dipendono da molte fonti). docs/ux-guida/PROMPT_velocita.md.
+ */
+async function versioneCpp(): Promise<string> {
+  const [i, t, f] = await Promise.all([
+    db.portaleImport.aggregate({ _count: { _all: true }, _max: { creatoIl: true } }),
+    db.transporterAmazon.aggregate({ _max: { aggiornatoIl: true } }),
+    db.amazonInvoiceLine.aggregate({ _count: { _all: true } }),
+  ]);
+  return `${i._count._all}|${i._max.creatoIl?.toISOString() ?? ""}|${t._max.aggiornatoIl?.toISOString() ?? ""}|${f._count._all}`;
+}
+const tenuta = <A extends unknown[], T>(nome: string, f: (...a: A) => Promise<T>) => async (...a: A): Promise<T> => {
+  const v = await versioneCpp();
+  return cacheCpp(() => f(...a), ["costo-pacco", nome, JSON.stringify(a), v], { revalidate: 600, tags: ["cruscotto", "costo-pacco"] })();
+};
+export const vistaStazioni = tenuta("stazioni", vistaStazioniCalcolo);
+export const vistaDriver = tenuta("driver", vistaDriverCalcolo);
+export const qualita = tenuta("qualita", qualitaCalcolo);

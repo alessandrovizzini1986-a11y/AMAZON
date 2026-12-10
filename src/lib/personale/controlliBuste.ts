@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { unstable_cache } from "next/cache";
 import { gruppoDi } from "@/domain/consuntivo/completo";
 import { controlloCarenza, eventiDaCalendari } from "@/domain/personale/carenza";
 import type { GiornoLul } from "@/domain/personale/eventiMalattia";
@@ -14,7 +15,7 @@ export type Anomalia = { id: string; mese: string; gruppo: string; station: stri
  *  - cessati: busta emessa oltre un mese dopo la data di cessazione;
  *  - trasferte: giorni di trasferta pagati più dei giorni lavorati nel calendario (SIC).
  */
-export async function datiAnomalie(anno: number): Promise<Record<"netto" | "cessati" | "trasferte", Anomalia[]>> {
+async function datiAnomalieCalcolo(anno: number): Promise<Record<"netto" | "cessati" | "trasferte", Anomalia[]>> {
   const m = `${anno}-%`;
   const base = Prisma.sql`c.id, c."meseBusta" as mese, c.gruppo, c.station, c.codice, c.nome, c."totCompetenze" as competenze, c."totTrattenute" as trattenute, c.netto, c."dataCessazione" as "cessatoIl"`;
   const lavorati = Prisma.sql`(select count(*) from jsonb_array_elements(coalesce(c.calendario->'giorni', '[]'::jsonb)) g where coalesce((g->>'ore')::float8, 0) + coalesce((g->>'str')::float8, 0) > 0)::int`;
@@ -36,7 +37,7 @@ export async function datiAnomalie(anno: number): Promise<Record<"netto" | "cess
  * Assenze senza paga dei SIC (sospensioni, permessi non retribuiti, ingiustificate, aspettativa, sciopero):
  * ore dal calendario del LUL e trattenute dalle voci, per persona e mese; il confronto sull'anno è in `controlloAssenze`.
  */
-export async function datiAssenze(anno: number) {
+async function datiAssenzeCalcolo(anno: number) {
   const m = `${anno}-%`, codici = Object.values(ASSENZE_NON_RETRIBUITE).flatMap((f) => [...f.codici]);
   const [cal, voci, paghe] = await Promise.all([
     db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; cod: string; giorno: string; ore: number }[]>`select c.codice, c.nome, c.station, c."meseBusta" as mese, j->>0 as cod, d->>'g' as giorno, (j->>1)::float8 as ore
@@ -63,7 +64,7 @@ export async function datiAssenze(anno: number) {
  * Carenza di malattia dei SIC secondo il contratto (vedi src/domain/personale/carenza.ts): eventi dell'anno dai
  * calendari dei LUL e carenza pagata, piena o ridotta, dalle voci delle buste che hanno il calendario di quell'anno.
  */
-export async function datiCarenza(anno: number) {
+async function datiCarenzaCalcolo(anno: number) {
   const m = `${anno}-%`;
   const [voci, cal] = await Promise.all([
     db.$queryRaw<VoceCarenza[]>`select c.codice, max(c.nome) as nome, (array_agg(c.station order by c."meseBusta" desc))[1] as station, v->>'descrizione' as descrizione,
@@ -78,7 +79,7 @@ export async function datiCarenza(anno: number) {
 }
 
 /** Straordinario a forfait: voci di straordinario, supplementare e maggiorazione di chi ha la voce di forfait in busta. */
-export async function datiForfait(anno: number) {
+async function datiForfaitCalcolo(anno: number) {
   const voci = await db.$queryRaw<VoceExtra[]>`
     with f as (select distinct c.codice, c.gruppo from "BustaCedolino" c, jsonb_array_elements(c.voci) v
       where c."meseBusta" like ${`${anno}-%`} and v->>'descrizione' ~* 'forfait|forfett' and coalesce((v->>'competenza')::float8, 0) > 0)
@@ -91,7 +92,7 @@ export async function datiForfait(anno: number) {
 }
 
 /** Costo per rotta degli STD: buste STD dell'anno con i giorni lavorati del calendario, e costo dell'agenzia dal consuntivo. */
-export async function datiRottaStd(anno: number) {
+async function datiRottaStdCalcolo(anno: number) {
   const [buste, cons] = await Promise.all([
     db.$queryRaw<BustaStd[]>`
       select c."meseBusta" as mese, c.station, c.codice, c.nome, coalesce(c."totCompetenze", 0) as competenze,
@@ -105,7 +106,7 @@ export async function datiRottaStd(anno: number) {
 }
 
 /** Trattenute dell'anno per persona (multe, danni, cessioni, sindacali, altre): dalle voci dei cedolini, SIC e STD. */
-export async function datiTrattenute(anno: number) {
+async function datiTrattenuteCalcolo(anno: number) {
   const voci = await db.$queryRaw<VoceTrattenuta[]>`
     select c.gruppo, (array_agg(c.station order by c."meseBusta" desc))[1] as station, c.codice, max(c.nome) as nome, v->>'codice' as voce, v->>'descrizione' as descrizione,
       sum((v->>'trattenuta')::float8) as importo, count(distinct c."meseBusta")::int as mesi
@@ -114,3 +115,26 @@ export async function datiTrattenute(anno: number) {
     group by c.gruppo, c.codice, 5, 6`.catch(() => []);
   return trattenutePerPersona(voci);
 }
+
+/**
+ * Versione dell'archivio buste (e delle fatture dell'agenzia): cambia solo quando si caricano cedolini o ADIT.
+ * I controlli qui sopra scorrono le voci di tutte le buste dell'anno (secondi sul database pubblicato): si tengono in
+ * cache finché la versione non cambia, così non si rifanno a ogni apertura (docs/ux-guida/PROMPT_velocita.md).
+ */
+async function versioneArchivio(): Promise<string> {
+  const [b, a] = await Promise.all([
+    db.bustaCedolino.aggregate({ _count: { _all: true }, _max: { caricatoIl: true } }),
+    db.aditRiga.aggregate({ _count: { _all: true } }),
+  ]);
+  return `${b._count._all}|${b._max.caricatoIl?.toISOString() ?? ""}|${a._count._all}`;
+}
+const tenuto = <T,>(nome: string, f: (anno: number) => Promise<T>) => async (anno: number): Promise<T> => {
+  const v = await versioneArchivio();
+  return unstable_cache(() => f(anno), ["controlli-buste", nome, String(anno), v], { revalidate: 7 * 86400, tags: ["buste"] })();
+};
+export const datiAnomalie = tenuto("anomalie", datiAnomalieCalcolo);
+export const datiAssenze = tenuto("assenze", datiAssenzeCalcolo);
+export const datiCarenza = tenuto("carenza", datiCarenzaCalcolo);
+export const datiForfait = tenuto("forfait", datiForfaitCalcolo);
+export const datiRottaStd = tenuto("rotta-std", datiRottaStdCalcolo);
+export const datiTrattenute = tenuto("trattenute", datiTrattenuteCalcolo);
