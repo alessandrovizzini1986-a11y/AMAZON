@@ -26,7 +26,9 @@ export function CaricaCensimento() {
       setProblemi(p);
       if (!risposte.length) throw new Error("Nel file non ho trovato le schede del censimento (DER1, … GLS, Numeri in più). È il file giusto?");
       const r = await salvaCensimentoSim({ risposte, file: f.name.slice(0, 300) });
-      setMsg(`Letto: ${risposte.filter((x) => x.uso).length} numeri con l'uso compilato, ${r.numeri} salvati.`);
+      setMsg(`Letto: ${risposte.filter((x) => x.uso).length} numeri con l'uso compilato, ${r.numeri} salvati, ${r.novita} ${r.novita === 1 ? "aggiornamento nuovo" : "aggiornamenti nuovi"} rispetto al sito.`);
+      // il gattino del censimento (components/gattino) mangia o annusa la ciotola vuota
+      if (r.gattino) window.dispatchEvent(new CustomEvent("gattino:pasto", { detail: r.gattino }));
       router.refresh();
     } catch (e) { setErr((e as Error).message); } finally { setLavoro(false); }
   };
@@ -53,7 +55,7 @@ export function PassiChiusura({ numero, fasi }: { numero: string; fasi: Fase[] }
     const chiedi = fase === "RISPONDE" || fase === "RIATTIVATA" ? "Chi ce l'ha? (nome e station)" : fase === "SOSPESA" ? "Quando l'hai chiesta a Wind? (data, numero di pratica…)" : fase === "CESSATA" ? "Confermi la cessazione? Scrivi una nota (es. pratica Wind)" : null;
     const nota = chiedi ? window.prompt(chiedi, "") : undefined;
     if (chiedi && nota === null) return;
-    parti(async () => { try { setErr(""); await segnaFaseSim({ numero, fase, nota: nota ?? undefined }); router.refresh(); } catch (e) { setErr((e as Error).message); } });
+    parti(async () => { try { setErr(""); const r = await segnaFaseSim({ numero, fase, nota: nota ?? undefined }); if (r.gattino?.mangiato) window.dispatchEvent(new CustomEvent("gattino:pasto", { detail: r.gattino })); router.refresh(); } catch (e) { setErr((e as Error).message); } });
   };
   return (
     <span className="flex flex-wrap gap-1">

@@ -1,3 +1,4 @@
+import { avvisaFameGattini } from "@/lib/telefoni/gattino";
 import { registraCasi } from "@/lib/casi";
 import { NextRequest, NextResponse } from "next/server";
 import { scaricoNotturno } from "@/lib/telematica/scarico";
@@ -27,6 +28,8 @@ export async function GET(req: NextRequest) {
   await avvisaScadenzeMezzi().catch(() => 0);
   // ogni 6 mesi (14 dicembre e 14 giugno): si rifà il censimento delle SIM, avviso al titolare e a Sara
   await ricordaCensimentoSim().catch(() => 0);
+  // il gattino del censimento ha fame: avviso a chi lo ha, anche se non apre il sito
+  await avvisaFameGattini().catch(() => 0);
   // controlli: i casi comparsi da ieri si registrano e, per quelli gravi, parte un avviso (una volta sola per caso)
   await registraCasi().catch(() => null);
   try {

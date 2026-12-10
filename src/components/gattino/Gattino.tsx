@@ -1,0 +1,396 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { NOME_STATO, VITE, energia, energiaResta, festivo, fineGiro, inizioTimer, statoDi, tempoChe, timerNonPartito, type Gattino as G, type Pasto, type Stato } from "@/domain/telefoni/gattino";
+import { apriIncarico, battezzaGattino, rianimaGattino } from "./actions";
+import { fusa, miagola } from "./suoni";
+
+type Data = string;
+export type GattinoProps = {
+  g: Omit<G, "ultimoPasto" | "pausaDal" | "avvisoFameIl"> & {
+    ultimoPasto: Data; pausaDal: Data | null; avvisoFameIl: Data | null; scadenza: Data; prova: boolean; scadenzaGiro: string;
+    incarico: { id: string; titolo: string; testo: string } | null;
+    corso: { lette: number; totale: number; prima: string };
+  };
+  /** nome di battesimo di chi lo ha, per ringraziare */
+  utente: string;
+};
+
+const IMG = {
+  onboarding: "/gattino/onboarding.webp", felice: "/gattino/felice.webp", mangia: "/gattino/mangia.webp", fame: "/gattino/fame.webp",
+  critico: "/gattino/critico.webp", fantasma: "/gattino/fantasma.webp", vittoria: "/gattino/vittoria.webp", riposo: "/gattino/riposo.webp",
+};
+const leggi = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const scrivi = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* niente */ } };
+const it = (d: Date | string) => (typeof d === "string" ? d.slice(0, 10).split("-").reverse().join("/") : d.toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit" }));
+const CAREZZE = ["Frrr… grazie {u}! 😽", "Dai che finiamo tutte le 8 sedi! 💪", "Ancora una grattatina? 😺", "Prrr… che bello lavorare con te 💛", "Mi piace quando aggiorni il censimento! 🐾"];
+const FUSA = ["Prrr… 😺", "Ogni settimana un file nuovo e io resto felice 💛", "Le sedi hanno aggiornato SharePoint? Io aspetto qui", "Doppio clic su di me per vedere la mia energia 🔋"];
+
+type Onboarding = "incarico" | "testo" | "nome" | "regole" | null;
+
+/**
+ * Il gattino del censimento SIM (regole in src/domain/telefoni/gattino.ts). Consegna l'incarico, si fa battezzare,
+ * spiega le regole e accompagna nel corso; poi passeggia in basso e mangia quando arriva un aggiornamento (evento
+ * "gattino:pasto" dalla pagina del censimento). Clic = carezza, doppio clic = energia e tempi, trascinalo dove vuoi.
+ * Il contenitore non prende i clic: solo il gattino e i suoi fumetti.
+ */
+export function Gattino({ g: gp, utente }: GattinoProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const g: G = { ...gp, ultimoPasto: new Date(gp.ultimoPasto), pausaDal: gp.pausaDal ? new Date(gp.pausaDal) : null, avvisoFameIl: gp.avvisoFameIl ? new Date(gp.avvisoFameIl) : null };
+  const [ora, setOra] = useState(() => new Date());
+  const stato: Stato = statoDi(g, ora);
+  const chiave = `gattino-${gp.giro}`;
+  const n = g.nome ?? "il gattino";
+
+  const [onb, setOnb] = useState<Onboarding>(null);
+  const [regoleDa, setRegoleDa] = useState<"battesimo" | "aiuto">("battesimo");
+  const [popover, setPopover] = useState(false);
+  const [pasto, setPasto] = useState<Pasto | null>(null);
+  const [frase, setFrase] = useState<string | null>(null);
+  const [cuori, setCuori] = useState(0);
+  const [dorme, setDorme] = useState(false);
+  const [nascosto, setNascosto] = useState(false);
+  const [festa, setFesta] = useState(false);
+  const [addio, setAddio] = useState(false);
+  const [corsoFesta, setCorsoFesta] = useState(false);
+  const [audio, setAudio] = useState(false);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [lato, setLato] = useState<{ destra: boolean; sotto: boolean; tel: React.CSSProperties | null }>({ destra: true, sotto: false, tel: null });
+  const [nome, setNome] = useState("");
+  const [err, setErr] = useState("");
+  const [attesa, parti] = useTransition();
+  const io = useRef<HTMLDivElement>(null);
+  const tocco = useRef<{ x: number; y: number; dx: number; dy: number; trascina: boolean; lungo: boolean } | null>(null);
+  const premuto = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clic = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // passeggiata sul bordo in basso: tratti di 2–4 secondi e pause di 4–8 (verso = 1 a destra, -1 a sinistra)
+  const [giro, setGiro] = useState<{ x: number; verso: 1 | -1; durata: number; inMoto: boolean } | null>(null);
+
+  // il tempo passa
+  useEffect(() => { const t = setInterval(() => setOra(new Date()), 30_000); return () => clearInterval(t); }, []);
+  // cosa ricordare tra una pagina e l'altra: posizione, audio, regole lette, nascosto, feste viste
+  useEffect(() => {
+    try { const p = JSON.parse(leggi(`${chiave}-pos`) ?? "null"); if (p && typeof p.x === "number") setPos({ x: Math.min(p.x, innerWidth - 80), y: Math.min(p.y, innerHeight - 80) }); } catch { /* niente */ }
+    setAudio(leggi("gattino-audio") === "1");
+  }, [chiave]);
+  useEffect(() => {
+    if (stato === "SENZA_NOME") setOnb((o) => o ?? (gp.incarico ? "incarico" : "nome"));
+    else if (g.nome && !leggi(`${chiave}-regole`) && stato !== "ADOTTATO" && stato !== "ADDIO") setOnb((o) => (o === null || o === "nome" ? "regole" : o));
+  }, [stato, chiave, gp.incarico, g.nome]);
+  useEffect(() => { setNascosto(leggi(`${chiave}-nascosto`) === "1" && (stato === "FELICE" || stato === "ADOTTATO" || stato === "PAUSA")); }, [chiave, stato]);
+  useEffect(() => { if (stato === "ADOTTATO" && !leggi(`${chiave}-festa`)) setFesta(true); }, [chiave, stato]);
+  useEffect(() => { setAddio(stato === "ADDIO" && !leggi(`${chiave}-addio`)); }, [chiave, stato]);
+  useEffect(() => { if (gp.corso.totale > 0 && gp.corso.lette >= gp.corso.totale && !leggi(`${chiave}-corso`)) setCorsoFesta(true); }, [chiave, gp.corso.lette, gp.corso.totale]);
+
+  // il pasto arriva dalla pagina del censimento (file caricato o passo su un numero)
+  useEffect(() => {
+    const su = (e: Event) => {
+      const p = (e as CustomEvent<Pasto>).detail;
+      setPasto(p); setNascosto(false); setDorme(false); setPopover(false);
+      if (p.mangiato) setTimeout(() => setCuori((c) => c + 1), 300);
+      if (p.mangiato && leggi("gattino-audio") === "1") void fusa();
+    };
+    window.addEventListener("gattino:pasto", su);
+    return () => window.removeEventListener("gattino:pasto", su);
+  }, []);
+  useEffect(() => { if (!pasto) return; const t = setTimeout(() => setPasto(null), 9000); return () => clearTimeout(t); }, [pasto]);
+  useEffect(() => { if (!frase) return; const t = setTimeout(() => setFrase(null), 5000); return () => clearTimeout(t); }, [frase]);
+  useEffect(() => { if (!cuori) return; const t = setTimeout(() => setCuori(0), 1600); return () => clearTimeout(t); }, [cuori]);
+
+  // quando è felice ogni tanto si addormenta e ogni tanto dice qualcosa
+  const tranquillo = (stato === "FELICE" || stato === "ADOTTATO") && !onb && !popover && !pasto;
+  useEffect(() => {
+    if (!tranquillo) return;
+    let k = 0;
+    const t = setInterval(() => {
+      k++;
+      if (k % 3 === 0) { setDorme(true); setTimeout(() => setDorme(false), 12_000); }
+      else if (k % 4 === 1) setFrase(FUSA[(k >> 2) % FUSA.length]);
+    }, 25_000);
+    return () => clearInterval(t);
+  }, [tranquillo]);
+
+  const puoVagare = tranquillo && !pos && !frase && !dorme;
+  useEffect(() => {
+    // fermo a metà strada: resta dov'è adesso (senza saltare alla meta)
+    if (!puoVagare || matchMedia("(prefers-reduced-motion: reduce)").matches) { setGiro((x) => (x ? { ...x, x: io.current?.getBoundingClientRect().left ?? x.x, inMoto: false } : x)); return; }
+    let t: ReturnType<typeof setTimeout>;
+    const lato = () => io.current?.getBoundingClientRect().width ?? 90;
+    const pausa = () => { t = setTimeout(cammina, 4000 + Math.random() * 4000); };
+    const cammina = () => {
+      setGiro((g0) => {
+        const w = lato(), max = innerWidth - w - 8;
+        const x = g0?.x ?? io.current?.getBoundingClientRect().left ?? max;
+        let verso: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+        if (x > max - 60) verso = -1; else if (x < 68) verso = 1;
+        const durata = 2 + Math.random() * 2;
+        const nx = Math.max(8, Math.min(max, x + verso * durata * 45));
+        t = setTimeout(() => { setGiro((g1) => (g1 ? { ...g1, inMoto: false } : g1)); pausa(); }, durata * 1000);
+        return { x: nx, verso, durata, inMoto: true };
+      });
+    };
+    pausa();
+    return () => clearTimeout(t);
+  }, [puoVagare]);
+
+  // il fumetto si apre dal lato dove c'è spazio
+  const haFumetto = !!(popover || onb || pasto || frase || festa || addio || corsoFesta || stato === "MORTO" || stato === "AFFAMATO" || stato === "CRITICO");
+  useLayoutEffect(() => {
+    const r = io.current?.getBoundingClientRect();
+    if (!r) return;
+    // sul telefono i fumetti sono larghi quanto lo schermo (12 px di margine), sopra o sotto il gattino
+    const tel: React.CSSProperties | null = innerWidth < 640
+      ? { position: "fixed", left: 12, right: 12, width: "auto", maxWidth: 384, margin: "0 auto", transform: "none", ...(r.top > innerHeight * 0.45 ? { bottom: innerHeight - r.top + 8, top: "auto" } : { top: r.bottom + 8, bottom: "auto" }) }
+      : null;
+    setLato({ destra: r.left + r.width / 2 > innerWidth / 2, sotto: r.top < 300, tel });
+  }, [haFumetto, popover, onb, pos]);
+
+  if (stato === "ADDIO" && !addio) return null;
+  const resta = energiaResta(g, ora);
+  const vite = Math.max(0, VITE - g.rianimazioni);
+  const pct = Math.round(energia(g, ora) * 100);
+  const luglio = gp.scadenzaGiro.slice(5, 7) === "07";
+  const giorniFine = Math.max(0, Math.ceil((fineGiro(g.giro).valueOf() - ora.valueOf()) / 864e5));
+  const avanz = g.avanzamento === null ? null : Math.round(g.avanzamento * 100);
+  const nelCorso = pathname?.startsWith("/corsi/censimento-sim") ?? false;
+
+  if (nascosto) {
+    return (
+      <button type="button" className="gattino-badge" onClick={() => { scrivi(`${chiave}-nascosto`, null); setNascosto(false); }} aria-label={`Mostra ${n}`} title={`Mostra ${n}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={IMG.felice} alt="" width={40} height={40} />
+      </button>
+    );
+  }
+
+  // carezza (clic), energia (doppio clic), trascinamento
+  const carezza = () => {
+    setCuori((c) => c + 1);
+    const affamato = stato === "AFFAMATO" || stato === "CRITICO";
+    setFrase(stato === "PAUSA" ? "Zzz… oggi riposo, timer fermo 😴" : affamato ? "Le coccole sono belle, ma ho fame… 😿" : CAREZZE[Math.floor(Math.random() * CAREZZE.length)].replace("{u}", utente));
+    if (audio) void (affamato ? miagola() : fusa());
+  };
+  const giu = (e: React.PointerEvent) => {
+    const r = io.current!.getBoundingClientRect();
+    tocco.current = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, trascina: false, lungo: false };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    // pressione lunga (mezzo secondo, senza muoversi): energia e tempi, come il doppio clic
+    if (premuto.current) clearTimeout(premuto.current);
+    premuto.current = setTimeout(() => { const t = tocco.current; if (t && !t.trascina) { t.lungo = true; setPopover(true); navigator.vibrate?.(15); } }, 500);
+  };
+  const muovi = (e: React.PointerEvent) => {
+    const t = tocco.current;
+    if (!t) return;
+    if (!t.trascina && !t.lungo && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 6) { t.trascina = true; if (premuto.current) clearTimeout(premuto.current); }
+    if (t.trascina) setPos({ x: Math.max(0, Math.min(innerWidth - 70, e.clientX - t.dx)), y: Math.max(0, Math.min(innerHeight - 70, e.clientY - t.dy)) });
+  };
+  const su = () => {
+    const t = tocco.current;
+    tocco.current = null;
+    if (premuto.current) { clearTimeout(premuto.current); premuto.current = null; }
+    if (!t || t.lungo) return;
+    if (t.trascina) { setPos((p) => { if (p) scrivi(`${chiave}-pos`, JSON.stringify(p)); return p; }); return; }
+    if (clic.current) { clearTimeout(clic.current); clic.current = null; setPopover((x) => !x); return; }
+    clic.current = setTimeout(() => { clic.current = null; carezza(); }, 260);
+  };
+
+  // immagine e fumetto di adesso (in ordine di importanza)
+  let img = IMG.felice, cammina = false, centro = false;
+  let fumetto: React.ReactNode = null, grande = false;
+  const finisci = (x: () => Promise<void>) => parti(async () => { try { setErr(""); await x(); router.refresh(); } catch (e) { setErr((e as Error).message); } });
+
+  if (onb === "incarico" && gp.incarico) {
+    img = IMG.onboarding; centro = true; grande = true;
+    fumetto = (
+      <span className="flex flex-col gap-2">
+        <span>✉️ Miao {utente}! Ho una missione speciale per te: è arrivato il momento del <b>Censimento delle SIM aziendali</b> (8 sedi, circa 1.000 numeri)!</span>
+        <button type="button" className="btn-primary text-sm" onClick={() => setOnb("testo")}>Apri incarico 🐾</button>
+      </span>
+    );
+  } else if (onb === "testo" && gp.incarico) {
+    img = IMG.onboarding; centro = true; grande = true;
+    fumetto = (
+      <span className="flex flex-col gap-2">
+        <b>{gp.incarico.titolo}</b>
+        <span className="max-h-48 overflow-y-auto whitespace-pre-line text-[13px]">{gp.incarico.testo}</span>
+        <button type="button" className="btn-primary text-sm" disabled={attesa} onClick={() => finisci(async () => { await apriIncarico(gp.incarico!.id); setOnb(stato === "SENZA_NOME" ? "nome" : "regole"); })}>Ho letto, avanti 🐾</button>
+      </span>
+    );
+  } else if (stato === "SENZA_NOME") {
+    img = IMG.onboarding; centro = true; grande = true;
+    fumetto = (
+      <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); finisci(async () => { await battezzaGattino(nome); setOnb("regole"); setRegoleDa("battesimo"); }); }}>
+        <span>Prima di iniziare: sarò il tuo aiutante per tutta la durata della missione, ma non ho ancora un nome. Come mi vuoi chiamare? 🐾</span>
+        <span className="flex gap-2">
+          <input className="input h-9 min-w-0 flex-1 text-sm" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={24} placeholder="Il mio nome…" aria-label="Nome del gattino" autoFocus />
+          <button className="btn-primary h-9 whitespace-nowrap text-sm" disabled={attesa || !nome.trim()}>Battezzami!</button>
+        </span>
+        {err && <span className="text-xs text-danger">{err}</span>}
+      </form>
+    );
+  } else if (onb === "regole") {
+    img = IMG.felice; centro = true; grande = true;
+    fumetto = (
+      <Regole n={n} giro={g.giro} scadenzaGiro={gp.scadenzaGiro} benvenuto={regoleDa === "battesimo"}>
+        {regoleDa === "battesimo" ? (
+          <span className="flex flex-col gap-1">
+            <button type="button" className="btn-primary text-sm" onClick={() => { scrivi(`${chiave}-regole`, "1"); setOnb(null); router.push(gp.corso.prima); }}>Fammi vedere come funziona (Vai al Corso) 🎓</button>
+            <button type="button" className="text-xs text-ink-muted underline" onClick={() => { scrivi(`${chiave}-regole`, "1"); setOnb(null); }}>Ho già capito, inizio subito</button>
+          </span>
+        ) : <button type="button" className="btn-secondary text-sm" onClick={() => { scrivi(`${chiave}-regole`, "1"); setOnb(null); }}>Ho capito 🐾</button>}
+      </Regole>
+    );
+  } else if (stato === "MORTO") {
+    img = IMG.fantasma; centro = true;
+    fumetto = (
+      <span className="flex flex-col gap-2">
+        <span>{n} è morto di fame 💔 È finita l&apos;energia senza un aggiornamento del censimento.</span>
+        <button type="button" className="btn-primary text-sm" disabled={attesa} onClick={() => finisci(async () => { await rianimaGattino(); if (audio) void miagola(); })}>
+          🧪 Dai una pozioncina a {n} ({vite}/{VITE} {vite === 1 ? "vita rimasta" : "vite rimaste"})
+        </button>
+        <span className="text-xs opacity-80">Rianimato avrà 24 ore: subito dopo carica un file con qualche novità.{vite === 1 ? " È l'ultima vita: alla prossima se ne va per sempre." : ""}</span>
+      </span>
+    );
+  } else if (stato === "ADDIO") {
+    img = IMG.fantasma; centro = true;
+    fumetto = (
+      <span className="flex flex-col gap-2">
+        <span>{ora >= fineGiro(g.giro) ? <>Il giro è finito e il censimento non è completo… 🕊️ Addio per sempre. Ti voglio bene lo stesso.</> : <>Addio per sempre… 🕊️ Le SIM non sono state aggiornate in tempo. Ti voglio bene lo stesso.</>}</span>
+        <button type="button" className="btn-secondary text-sm" onClick={() => { scrivi(`${chiave}-addio`, "1"); setAddio(false); }}>Ciao {n}</button>
+      </span>
+    );
+  } else if (stato === "ADOTTATO" && festa) {
+    img = IMG.vittoria; centro = true;
+    fumetto = (
+      <span className="flex flex-col gap-2">
+        <span>Ce l&apos;abbiamo fatta, {utente}! 🎉 Censimento completo: sono tuo per sempre e non devi più caricare file fino al prossimo giro.</span>
+        <button type="button" className="btn-primary text-sm" onClick={() => { scrivi(`${chiave}-festa`, "1"); setFesta(false); }}>Evviva!</button>
+      </span>
+    );
+  } else if (pasto) {
+    img = pasto.mangiato ? IMG.mangia : IMG.fame;
+    fumetto = pasto.motivo === "MANGIATO" ? (pasto.da === "lavoro" ? <>{n} ha apprezzato il tuo lavoro sulle SIM! Energia ricaricata al 100% 🐾</> : <>Gnam! Grazie {utente}! 😻 {pasto.aggiornamenti} {pasto.aggiornamenti === 1 ? "aggiornamento nuovo" : "aggiornamenti nuovi"}: energia al 100% per altri 7 giorni.</>)
+      : pasto.motivo === "NIENTE_DI_NUOVO" ? <>Miao! Questo file è identico all&apos;ultimo, non ci sono nuovi aggiornamenti dalle sedi da mangiare! 😿</>
+      : pasto.motivo === "ADOTTATO" ? <>Grazie {utente}! Ormai sono adottato, ma una crocchetta fa sempre piacere 😺</>
+      : <>Prima rianimami, poi dammi il file! 👻</>;
+  } else if (corsoFesta) {
+    img = IMG.vittoria; centro = true;
+    fumetto = (
+      <span className="flex flex-col gap-2">
+        <span>Bravissima {utente}, corso completato! 🎓 Ora scarica il file Excel del censimento e condividilo su SharePoint con i referenti delle 8 sedi. Io ti aspetto qui!</span>
+        <Link href="/telefoni/censimento" className="btn-primary text-center text-sm" onClick={() => { scrivi(`${chiave}-corso`, "1"); setCorsoFesta(false); }}>Vai al Censimento SIM</Link>
+      </span>
+    );
+  } else if (stato === "CRITICO") {
+    img = IMG.critico;
+    fumetto = <>Sto male… 😵 Se entro {tempoChe(resta)} non arriva un aggiornamento, muoio di fame. <Link href="/telefoni/censimento" className="font-semibold underline">Vai al censimento</Link></>;
+  } else if (stato === "AFFAMATO") {
+    img = IMG.fame;
+    fumetto = frase ?? <>Miao… ho fame! 😿 Carica il file del censimento con qualche aggiornamento delle sedi. Ho energia per {tempoChe(resta)}.</>;
+  } else if (stato === "PAUSA") {
+    img = IMG.riposo;
+    fumetto = frase;
+  } else if (nelCorso && gp.corso.lette < gp.corso.totale) {
+    img = IMG.felice;
+    fumetto = frase ?? <>Ottimo! Leggi tutte e {gp.corso.totale} le lezioni e clicca «Ho letto» così partiamo super preparati! 🐾 ({gp.corso.lette}/{gp.corso.totale})</>;
+  } else {
+    img = dorme ? IMG.riposo : IMG.felice; cammina = !pos;
+    fumetto = frase;
+  }
+  if (popover) fumetto = null;
+  // la posa dà l'animazione dell'immagine (globals.css, sezione del gattino)
+  const posa = img === IMG.mangia ? "mastica" : img === IMG.fame || img === IMG.critico ? "sospira" : img === IMG.fantasma ? "fluttua" : img === IMG.vittoria ? "esulta" : img === IMG.riposo ? "dorme" : cammina && giro?.inMoto ? "passo" : "respira";
+  const vaga = cammina && giro;
+  const classi = ["gattino", vaga ? "vaga" : "", cuori ? "salta" : "", pos ? "posato" : ""].join(" ");
+  const stile: React.CSSProperties | undefined = pos ? { left: pos.x, top: pos.y } : vaga ? { left: giro.x, transition: giro.inMoto ? `left ${giro.durata}s linear` : "none" } : undefined;
+  const bolla = ["gattino-fumetto", grande ? "grande" : "", lato.destra ? "a-destra" : "a-sinistra", lato.sotto ? "sotto" : ""].join(" ");
+
+  return (
+    <div className={`gattino-pista ${centro && !pos ? "al-centro" : ""}`}>
+      <div ref={io} className={classi} style={stile}>
+        {fumetto && <div className={bolla} style={lato.tel ?? undefined} role="status">{fumetto}</div>}
+        {popover && (
+          <div className={`${bolla} gattino-scheda`} style={lato.tel ?? undefined} role="dialog" aria-label={`Scheda di ${n}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-base font-semibold">{n} {g.adottato ? "🎀" : ""}</p>
+                <p className="text-xs text-ink-muted">{NOME_STATO[stato]}{gp.prova ? " · prova" : ""}</p>
+              </div>
+              <span className="flex gap-1">
+                <button type="button" className="gattino-tondo" onClick={() => { const v = !audio; setAudio(v); scrivi("gattino-audio", v ? "1" : null); if (v) void miagola(); }} aria-label={audio ? "Togli l'audio" : "Accendi l'audio"} title={audio ? "Audio acceso" : "Audio spento"}>{audio ? "🔊" : "🔇"}</button>
+                <button type="button" className="gattino-tondo" onClick={() => { setPopover(false); setRegoleDa("aiuto"); setOnb("regole"); }} aria-label="Le regole" title="Le regole">?</button>
+                <button type="button" className="gattino-tondo" onClick={() => setPopover(false)} aria-label="Chiudi">✕</button>
+              </span>
+            </div>
+            {stato !== "ADOTTATO" && stato !== "SENZA_NOME" && (
+              <>
+                <p className="mt-3 flex justify-between text-xs font-semibold"><span>Energia</span><span>{pct}%</span></p>
+                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-surface-sunken" aria-hidden="true">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pct >= 50 ? "#16a34a" : pct >= 25 ? "#eab308" : "#dc2626" }} />
+                </div>
+              </>
+            )}
+            <p className="mt-2 text-sm">
+              {stato === "ADOTTATO" ? "Sono adottato: niente più fame fino al prossimo giro 😻"
+                : timerNonPartito(g, ora) ? `Il mio timer parte il ${it(inizioTimer(g.giro))} alle 00:00: fino ad allora sono al 100%!`
+                : stato === "PAUSA" ? (festivo(ora) ? "Oggi è festa: il mio timer è fermo 🎄" : "Pausa ferie: il mio timer è fermo 🏖️")
+                : resta > 0 ? `Ho ancora energia per ${tempoChe(resta)}.` : "Non ho più energia…"}
+            </p>
+            {stato !== "ADOTTATO" && <p className="mt-1 text-xs text-ink-muted">Chiusura della missione: {it(gp.scadenzaGiro)} ({giorniFine === 1 ? "manca 1 giorno" : `mancano ${giorniFine} giorni`}){avanz !== null ? ` · SIM censite: ${avanz}%` : ""}</p>}
+            <p className="mt-2 text-xs"><span className="font-semibold">Vite:</span> <span aria-label={`${vite} su ${VITE}`}>{"❤️".repeat(vite)}{"🤍".repeat(VITE - vite)}</span> {vite}/{VITE} · <span className="font-semibold">Pasti:</span> {g.pasti}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href="/telefoni/censimento" className="btn-primary text-xs" onClick={() => setPopover(false)}>Vai al censimento</Link>
+              {pos && <button type="button" className="btn-secondary text-xs" onClick={() => { setPos(null); scrivi(`${chiave}-pos`, null); setPopover(false); }}>Torna a passeggiare</button>}
+              {(stato === "FELICE" || stato === "ADOTTATO" || stato === "PAUSA") && (
+                <button type="button" className="btn-secondary text-xs" onClick={() => { scrivi(`${chiave}-nascosto`, "1"); setPopover(false); setNascosto(true); }}>Nascondi per ora</button>
+              )}
+            </div>
+          </div>
+        )}
+        <div
+          role="button" tabIndex={0} className="gattino-corpo"
+          aria-label={`${n}: ${NOME_STATO[stato]}. Clic per una carezza, doppio clic per energia e tempi, trascina per spostarlo`}
+          onPointerDown={giu} onPointerMove={muovi} onPointerUp={su} onPointerCancel={() => { tocco.current = null; if (premuto.current) clearTimeout(premuto.current); }}
+          onContextMenu={(e) => e.preventDefault()}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPopover((x) => !x); } }}
+        >
+          {/* l'immagine guarda a sinistra: verso destra si gira */}
+          <span className={`gattino-verso ${vaga && giro.verso === 1 ? "a-destra" : ""}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={img} alt="" draggable={false} className={`posa-${posa}`} />
+          </span>
+          {img === IMG.riposo && <span className="gattino-zzz" aria-hidden="true">{stato === "PAUSA" ? (festivo(ora) ? "🎄" : "🏖️") : ""}<i>z</i><i>z</i><i>z</i></span>}
+          {img === IMG.vittoria && luglio && <span className="gattino-medaglia" aria-hidden="true">15<br />LUG</span>}
+          {stato !== "SENZA_NOME" && !onb && (
+            <button type="button" className="gattino-info" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setPopover((x) => !x); }} aria-label={`Energia e tempi di ${n}`} title="Energia e tempi">⚡</button>
+          )}
+          {posa === "mastica" && <span className="gattino-cuori ripeti" aria-hidden="true">{["❤", "✨", "❤", "✨"].map((c, i) => <i key={i} style={{ left: `${20 + i * 20}%`, animationDelay: `${i * 0.5}s` }}>{c}</i>)}</span>}
+          {cuori > 0 && <span className="gattino-cuori" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={`${cuori}-${i}`} style={{ left: `${15 + i * 17}%`, animationDelay: `${i * 0.12}s` }}>❤</i>)}</span>}
+          {img === IMG.vittoria && <span className="gattino-coriandoli" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.35}s` }} />)}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Le regole del gioco, dette dal gattino (dopo il battesimo e dal pulsante «?»). */
+function Regole({ n, giro, scadenzaGiro, benvenuto, children }: { n: string; giro: string; scadenzaGiro: string; benvenuto: boolean; children: React.ReactNode }) {
+  const parte = it(inizioTimer(giro));
+  return (
+    <span className="flex flex-col gap-2">
+      <span className="max-h-[52vh] space-y-1.5 overflow-y-auto pr-1 text-[13px]">
+        {benvenuto && <span className="block">Che bel nome! Da oggi sono <b>{n}</b>, il tuo compagno per il Censimento delle SIM! 😺</span>}
+        <span className="block">🗺️ <b>La missione:</b> coordinare le 8 sedi (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1, GLS) con il file Excel su SharePoint entro il <b>{it(scadenzaGiro)}</b>, o prima se finisci in anticipo.</span>
+        <span className="block">🍽️ <b>Come mangio:</b> ogni settimana carica in <i>Mezzi → Telefoni e SIM → Censimento SIM</i> il file con <b>almeno qualche aggiornamento reale</b> dalle sedi (un file identico non mi sfama), oppure fai un passo su un numero da chiudere.</span>
+        <span className="block">⏱️ <b>Il timer:</b> i miei 7 giorni partono dal <b>{parte}</b>: i primi giorni sono un regalo per organizzarti. Nei festivi (25 e 26 dicembre, 1 e 6 gennaio) il timer si ferma.</span>
+        <span className="block">💔 <b>Vite:</b> se resto 7 giorni senza aggiornamenti muoio… ma hai <b>2 resurrezioni</b>. Alla terza volta ti dirò addio per sempre.</span>
+        <span className="block">🎀 <b>Come mi adotti:</b> tienimi in vita e completa il censimento (tutte le SIM, nessun conflitto) entro il {it(scadenzaGiro)}, o anche prima: resterò con te per sempre!</span>
+        <span className="block">👆 <b>P.S.</b> Un clic su di me è una carezza, il <b>doppio clic</b> mostra la mia energia e quanto manca alla prossima pappa, e se ti copro qualcosa trascinami dove vuoi.</span>
+      </span>
+      {children}
+    </span>
+  );
+}
