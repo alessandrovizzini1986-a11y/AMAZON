@@ -3,6 +3,7 @@ import path from "node:path";
 import matter from "gray-matter";
 import { Marked, type Tokens, type Token } from "marked";
 import sanitizeHtml from "sanitize-html";
+import { REGEX_SIGLE, voceDi } from "@/content/glossario";
 
 /**
  * Vademecum: pagine markdown in content/vademecum/*.md con frontmatter
@@ -157,7 +158,7 @@ const SANITIZE: sanitizeHtml.IOptions = {
   allowedTags: [
     "h1", "h2", "h3", "h4", "p", "br", "hr", "strong", "em", "del", "code", "pre", "blockquote",
     "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td", "a", "div", "span",
-    "figure", "figcaption", "img",
+    "figure", "figcaption", "img", "abbr",
   ],
   allowedAttributes: {
     "*": ["id", "class"],
@@ -166,6 +167,7 @@ const SANITIZE: sanitizeHtml.IOptions = {
     td: ["align", "style", "data-label"],
     ol: ["start"],
     img: ["src", "alt", "width", "height", "loading", "decoding"],
+    abbr: ["title", "data-link"],
   },
   allowedStyles: { "*": { "text-align": [/^(left|right|center)$/] } },
   allowedSchemes: ["http", "https", "mailto"],
@@ -180,10 +182,23 @@ const SANITIZE: sanitizeHtml.IOptions = {
  * tabelle scorrevoli (le "Scheda" a due colonne diventano blocchi su mobile) e
  * immagini a larghezza piena con didascalia.
  */
-export function renderMarkdown(md: string): string {
+export function renderMarkdown(md: string, { sigle = true }: { sigle?: boolean } = {}): string {
   const marked = new Marked({ gfm: true, breaks: false });
+  // sigle del glossario: la prima volta nel documento sono sottolineate e spiegate (passaggio del mouse o tocco)
+  const viste = new Set<string>();
+  const conSigle = (html: string) => !sigle ? html : html.replace(REGEX_SIGLE, (m) => {
+    const v = voceDi(m);
+    if (!v || viste.has(v.sigla)) return m;
+    viste.add(v.sigla);
+    return `<abbr class="vd-sigla" title="${escapeAttr(`${v.nome}: ${v.spiega}`)}" data-link="${escapeAttr(v.link ?? `/vademecum/18-glossario#${slugify(v.tema)}`)}">${m}</abbr>`;
+  });
   marked.use({
     renderer: {
+      text(token: Tokens.Text | Tokens.Escape) {
+        if ("tokens" in token && token.tokens) return this.parser.parseInline(token.tokens);
+        const html = "escaped" in token && token.escaped ? token.text : escapeAttr(token.text);
+        return token.type === "escape" ? html : conSigle(html);
+      },
       heading(token: Tokens.Heading) {
         const inner = this.parser.parseInline(token.tokens);
         const id = (token as Tokens.Heading & Anchored).vdAnchor;

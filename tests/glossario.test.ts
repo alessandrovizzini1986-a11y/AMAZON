@@ -16,3 +16,15 @@ describe("glossario", () => {
     expect(p.map((x) => (typeof x === "string" ? x : x.sigla)).join("")).toBe("Costi SIC e STD per DS: il SIC paga; DSPX e DER1 no; foglio F.O. del CDC.");
   });
 });
+
+describe("sigle nei testi del vademecum e dei corsi", () => {
+  it("spiega la prima comparsa, non i codici nel `codice`, e porta al glossario o alla tabella delle penali", async () => {
+    const { renderMarkdown } = await import("@/lib/vademecum");
+    const html = renderMarkdown("Il **PDX** e ancora PDX; la `PDX` nel codice; OS07 vale 100 €.");
+    expect(html.match(/<abbr/g)).toHaveLength(2);
+    expect(html).toContain('data-link="/vademecum/18-glossario#gls"');
+    expect(html).toContain('data-link="/vademecum/21-penali-gls#tra-sedi"');
+    expect(html).toContain("<code>PDX</code>");
+    expect(renderMarkdown("PDX", { sigle: false })).not.toContain("<abbr");
+  });
+});

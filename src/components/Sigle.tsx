@@ -10,7 +10,7 @@ export function ConSigle({ testo }: { testo: string }) {
     <>
       {pezziConSigle(testo).map((p, i) =>
         typeof p === "string" ? p : (
-          <Link key={i} href={`/vademecum/18-glossario#${p.tema.toLowerCase().replace(/ /g, "-")}`} className="text-inherit no-underline">
+          <Link key={i} href={p.link ?? `/vademecum/18-glossario#${p.tema.toLowerCase().replace(/ /g, "-")}`} className="text-inherit no-underline">
             <abbr title={`${p.nome}: ${p.spiega}`} className="cursor-help underline decoration-dotted underline-offset-2">{p.sigla}</abbr>
           </Link>
         ),

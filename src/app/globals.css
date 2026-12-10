@@ -481,3 +481,7 @@ main { transition: opacity 0.2s ease; }
   /* i riquadri che prima scorrevano in orizzontale non servono più */
   main :is(.overflow-x-auto, .overflow-auto):has(> table:not([data-tabella="larga"])) { overflow-x: visible; -webkit-mask-image: none; mask-image: none; }
 }
+
+/* sigle del glossario nei testi del vademecum e dei corsi */
+.vd-prose abbr.vd-sigla { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.vd-prose abbr.vd-sigla:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }

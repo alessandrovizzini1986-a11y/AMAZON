@@ -334,7 +334,17 @@ Per azzerare tutto bastava consegnare tra sabato e lunedì almeno 155% × 4.500 
 
 Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del giorno prima: non farlo e non dirlo è **OP18 (250 €)**, dirlo in tempo è comunque **OP19 (125 €)** più i costi.
 
-**I ritiri.** Un ritiro dimenticato è **OS07, 100 €** (più **25,82 €** di penale del contratto se non è motivato). Altre sanzioni sui ritiri: esito con il codice sbagliato **15 €**; **NAP** (*Nulla Al Passaggio*, la prova che siamo passati e il ritiro non era pronto: il palmare chiede **nome, cognome e firma** della persona contattata) incompleto o senza firma leggibile **25 €**. Se il cliente è assente si lascia anche l'**avviso di passaggio** (MOD.48) **con l'orario**.
+**I ritiri: quanto costano** (PO.00 §6.2 e Allegato A)
+
+| Cosa succede | Quanto |
+|---|---|
+| Ritiro **non gestito**: nessuno ci va, o Exchange consegnato senza ritirare | **OS07 100 €** + **25,82 €** del contratto se non motivato = **125,82 €** |
+| Ritiro fatto ma **senza esito** o con il **codice sbagliato** | OS03 15 € |
+| Codice 5 dato **oltre un'ora**, codice 14 **senza ServiceNow**, codice 6 su un ritiro ritrasmesso | 25 €, 15 €, 15 € |
+| Indicazioni della richiesta di ritiro non rispettate | OS14 25 € |
+| **NAP** (*Nulla Al Passaggio*: la prova che siamo passati, con nome, cognome e firma della persona contattata) incompleto o senza firma leggibile | OS08 25 € |
+
+I 100 € sono la sanzione GLS (riaddebitata pari importo), i 25,82 € la penale del contratto: per un ritiro dimenticato si pagano tutte e due. Se il cliente è assente si lascia anche l'**avviso di passaggio** (MOD.48) **con l'orario**.
 
 **Esempio vero: ottobre 2026.** 4 ritiri non fatti, 5 Express 12 e 8 ROD/E-ROD sono costati **670 €**.
 
@@ -350,6 +360,8 @@ Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del gior
           numeri("Tre Express 12 consegnati alle 12:10, alle 12:31 e alle 13:05. Quanto vale la SA13 in totale?", [["Euro", 75]], "12:10 = 15 €; 12:31 = oltre 30 minuti, 30 €; 13:05 = 30 €. Totale 75 €.")),
         g("b", scelta("Exchange: il cliente apre la porta ma il pacco da rendere non è pronto. Cosa fa l'autista?", ["Consegna e torna domani per il reso", "Non consegna e chiude con PDX 72", "Consegna e chiude con PDX 77"], 1, "IO.42: se la merce di scambio non è pronta niente consegna, PDX 72. Consegnare senza ritirare è OS07, 100 €.")),
         g("c", scelta("Servizio Timbro: il destinatario firma ma non ha il timbro. Cosa fa l'autista?", ["Consegna con la sola firma", "Non consegna: senza timbro la consegna non si fa", "Consegna e mette una sigla"], 1, "IO.42: senza timbro non si consegna. Altrimenti OP24 15 € e, se il timbro non si recupera in 5 giorni, OP04 100 €.")),
+        g("e", numeri("Tre ritiri del giorno non vengono fatti da nessuno, senza motivo. Quanto costano tra sanzione GLS (OS07, 100 €) e penale del contratto (25,82 €)?", [["Euro", 377.46]], "3 × (100 € + 25,82 €) = 377,46 €."),
+          numeri("Due ritiri del giorno non vengono fatti da nessuno, senza motivo. Quanto costano tra sanzione GLS (OS07, 100 €) e penale del contratto (25,82 €)?", [["Euro", 251.64]], "2 × (100 € + 25,82 €) = 251,64 €.")),
         g("d", scelta("A che ora i ritiri del giorno devono essere già assegnati agli autisti?", ["Entro le 13:00", "Entro le 17:00", "Entro le 20:00"], 0, "Punto di blocco G5: ritiri assegnati entro le 13:00, poi controllo alle 15:00 e alle 17:00.")),
       ],
       approfondisci: [VADEMECUM],
@@ -411,7 +423,7 @@ Se un servizio non si può fare, la sede lo comunica **entro le 20:00** del gior
 
 **Il magazzino la sera (ALL.78, ALL.79, PO.35).** Nessun mezzo con le chiavi nel quadro; muletti senza chiavi; **niente merce a meno di 3 metri** da baie, porte e accessi; gabbia giacenze chiusa a chiave; porte e cancello chiusi; **allarme inserito**. Un furto con magazzino aperto o allarme non inserito è **OP27**: **2.500 € + 125 € a spedizione, fino a 12.500 €**. Ogni settimana si compila il **MOD.46** e si tiene per almeno 30 giorni: in una verifica, **un controllo non scritto vale come non fatto**.
 
-**Dopo un furto:** comunicazione immediata, **denuncia entro 24 ore**, foto dello scasso, copia a SIC e alle sedi. I contanti si tengono addosso, mai nel furgone.`,
+**Dopo un furto:** comunicazione immediata, **denuncia entro 24 ore**, foto dello scasso, copia all'Ufficio Sicurezza di GLS e alle sedi. I contanti si tengono addosso, mai nel furgone.`,
       esercizi: [
         g("a", numeri("In una verifica 3 furgoni non hanno il lucchetto conforme. Quanto vale la VI14 (250 € + 250 € a furgone)?", [["Euro", 1000]], "250 + 3 × 250 = 1.000 €. I 750 € «a furgone» si annullano adeguando i mezzi entro 30 giorni."),
           numeri("In una verifica 5 furgoni non hanno il lucchetto conforme. Quanto vale la VI14 (250 € + 250 € a furgone)?", [["Euro", 1500]], "250 + 5 × 250 = 1.500 €.")),

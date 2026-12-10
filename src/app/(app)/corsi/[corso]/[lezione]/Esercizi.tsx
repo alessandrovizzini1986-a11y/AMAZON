@@ -1,5 +1,6 @@
 "use client";
 
+import { ConSigle } from "@/components/Sigle";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -51,7 +52,7 @@ export function Esercizi({ corso, slug, esercizi, variante, conta, dopo, tentati
           const r = esito(e.id);
           return (
             <li key={e.id} className={`rounded-control border p-4 ${r ? (r.ok ? "border-ok bg-ok-soft" : "border-danger bg-danger-soft") : "border-line"}`}>
-              <p className="font-medium"><span className="mr-2 text-ink-muted">{n + 1}.</span>{e.domanda}</p>
+              <p className="font-medium"><span className="mr-2 text-ink-muted">{n + 1}.</span><ConSigle testo={e.domanda} /></p>
               {e.tipo === "scelta" && e.facSimile && <div className="mt-3"><FacSimile file={e.facSimile} titolo="guardalo prima di rispondere" alto={420} /></div>}
               {e.tipo !== "cella" && e.tracking && <div className="mt-3"><TrackingFinto t={e.tracking} /></div>}
               {e.tipo === "cella" && (

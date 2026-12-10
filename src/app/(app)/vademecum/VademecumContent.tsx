@@ -100,6 +100,8 @@ export function VademecumContent({ html, className = "" }: { html: string; class
   const root = useRef<HTMLDivElement>(null);
   const [shot, setShot] = useState<Shot | null>(null);
   const close = useCallback(() => setShot(null), []);
+  // sigla del glossario aperta con un clic o un tocco (sul telefono il passaggio del mouse non c'è)
+  const [sigla, setSigla] = useState<{ sigla: string; nome: string; spiega: string; link: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
     const el = root.current;
@@ -116,6 +118,24 @@ export function VademecumContent({ html, className = "" }: { html: string; class
       img.addEventListener("click", open);
       img.addEventListener("keydown", onKey);
       cleanups.push(() => { img.removeEventListener("click", open); img.removeEventListener("keydown", onKey); });
+    }
+
+    // sigle del glossario → spiegazione al clic o al tocco
+    for (const ab of el.querySelectorAll<HTMLElement>("abbr.vd-sigla")) {
+      ab.tabIndex = 0;
+      ab.setAttribute("role", "button");
+      const open = (e: Event) => {
+        e.stopPropagation();
+        const t = ab.dataset.spiega ?? ab.getAttribute("title") ?? "";
+        if (!ab.dataset.spiega) { ab.dataset.spiega = t; ab.removeAttribute("title"); ab.setAttribute("aria-label", `${ab.textContent}: ${t}`); }
+        const i = t.indexOf(": ");
+        const r = ab.getBoundingClientRect();
+        setSigla({ sigla: ab.textContent ?? "", nome: i > 0 ? t.slice(0, i) : t, spiega: i > 0 ? t.slice(i + 2) : "", link: ab.dataset.link ?? "/vademecum/18-glossario", x: Math.min(r.left, window.innerWidth - 336), y: r.bottom + 6 });
+      };
+      const onKey = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } };
+      ab.addEventListener("click", open);
+      ab.addEventListener("keydown", onKey);
+      cleanups.push(() => { ab.removeEventListener("click", open); ab.removeEventListener("keydown", onKey); });
     }
 
     // template mail → pulsante Copia
@@ -172,10 +192,27 @@ export function VademecumContent({ html, className = "" }: { html: string; class
     return () => cleanups.forEach((fn) => fn());
   }, [html]);
 
+  useEffect(() => {
+    if (!sigla) return;
+    const chiudi = () => setSigla(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") chiudi(); };
+    window.addEventListener("click", chiudi);
+    window.addEventListener("scroll", chiudi, { passive: true });
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("click", chiudi); window.removeEventListener("scroll", chiudi); window.removeEventListener("keydown", onKey); };
+  }, [sigla]);
+
   return (
     <>
       <div ref={root} className={`vd-prose ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
       {shot && <Lightbox shot={shot} onClose={close} />}
+      {sigla && (
+        <div role="tooltip" onClick={(e) => e.stopPropagation()} className="fixed z-50 w-[min(320px,calc(100vw-16px))] rounded-control border border-line bg-surface-raised p-3 text-sm leading-snug text-ink shadow-lg" style={{ left: Math.max(8, sigla.x), top: sigla.y }}>
+          <div className="font-semibold">{sigla.sigla} · {sigla.nome}</div>
+          {sigla.spiega && <p className="mt-1 text-ink-muted">{sigla.spiega}</p>}
+          <a href={sigla.link} className="mt-2 inline-block text-brand underline">{sigla.link.includes("21-penali-gls") ? "Apri la tabella delle penali" : "Apri il glossario"}</a>
+        </div>
+      )}
     </>
   );
 }
