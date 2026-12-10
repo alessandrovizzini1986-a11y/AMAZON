@@ -68,12 +68,23 @@ export const meseClasse = (righe: RigaFatturato[], anno: number) => {
 /** Settimana Amazon × DS dell'anno. */
 export const settimanaDs = (righe: RigaFatturato[], anno: number, ds = DS_FATTURATO) => griglia(righe.filter((x) => x.anno === anno), (x) => x.week, (x) => x.ds, ds);
 
+/** Minuti del blocco scritto nella descrizione ("Block of 5 Hours 48 Minutes" → 348), null se non c'è. */
+export function minutiBlocco(descrizione: string): number | null {
+  const m = /Block of (\d+) Hours?(?: (\d+) Minutes)?/i.exec(descrizione);
+  return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : null;
+}
+/** La rotta standard dura 7h48: i blocchi più corti hanno una tariffa più bassa. */
+export const MINUTI_ROTTA_STANDARD = 468;
 /**
- * Blocchi corti da 3h54, tenuti fuori dal next day nella tabella "Rotte e € per rotta" (indicazione del titolare, 10/12/2026):
- * SWA (MFN Pickup, DER1), cargo bike (DLO4), Micro Oversize (DLO4) e Standard Parcel da 3h54 (DLO2, DLZ2, DVN1).
+ * Blocchi corti, tenuti fuori dal next day nella tabella "Rotte e € per rotta" (indicazione del titolare, 10/12/2026):
+ * SWA (MFN Pickup), cargo bike, Micro Oversize e ogni rotta next day più corta della standard da 7h48
+ * (3h54, 4h, 4h48, 5h48, 6h, 6h48…), pagate meno.
  */
-export const bloccoCorto = (classe: string, descrizione: string) =>
-  ["ND_SWA", "ND_CARGOBIKE", "ND_MICRO"].includes(classe) || (classe === "ND_STANDARD" && /Block of 3 Hours 54/i.test(descrizione));
+export const bloccoCorto = (classe: string, descrizione: string) => {
+  if (["ND_SWA", "ND_CARGOBIKE", "ND_MICRO"].includes(classe)) return true;
+  const m = classe.startsWith("ND_") ? minutiBlocco(descrizione) : null;
+  return m !== null && m < MINUTI_ROTTA_STANDARD;
+};
 /** Rotte di una riga di next day: il cargo bike si fattura a blocchi da 3h54, 2 blocchi = 1 rotta (come la tariffa da 265,42 €). */
 export const rotteNd = (classe: string, quantita: number) => (classe === "ND_CARGOBIKE" ? quantita / 2 : quantita);
 

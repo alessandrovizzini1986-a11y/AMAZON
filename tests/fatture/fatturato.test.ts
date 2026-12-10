@@ -73,6 +73,10 @@ describe("blocchi corti e cargo bike (titolare, 10/12/2026)", () => {
     expect(bloccoCorto("ND_STANDARD", "Standard Parcel - Block of 3 Hours 54 Minutes")).toBe(true);
     expect(bloccoCorto("ND_STANDARD", "Standard Parcel - Block of 7 Hours 48 Minutes")).toBe(false);
     expect(bloccoCorto("ND_MICRO", "Micro Oversize Parcels - Standard Van - Block of 3 Hours 54 Minutes")).toBe(true);
+    expect(bloccoCorto("ND_STANDARD", "Standard Parcel - Block of 5 Hours 48 Minutes")).toBe(true);
+    expect(bloccoCorto("ND_STANDARD", "Nursery Route Level 4 - Block of 6 Hours 48 Minutes")).toBe(true);
+    expect(bloccoCorto("ND_STANDARD", "Standard Parcel - Block of 9 Hours")).toBe(false);
+    expect(bloccoCorto("SD_A", "Sameday Parcel - Block of 5 Hours")).toBe(false);
     const r = (classe: string, quantita: number, avere: number, corto = false) => ({ ds: "PRV4", anno: 2026, mese: 11, week: 45, data: "2026-11-02", classe, quantita, avere, corto });
     const [x] = indicatoriDs([r("ND_STANDARD", 10, 2792.8), r("ND_CARGOBIKE", 4, 530.84), r("ND_STANDARD", 2, 356.34, true)], () => true, ["PRV4"]);
     expect([x.rotteND, x.rotteSC, x.rotte]).toEqual([10, 4, 14]);
