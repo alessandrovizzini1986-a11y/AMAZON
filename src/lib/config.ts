@@ -41,6 +41,31 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, ricevono ogni 6 mesi (14 dicembre e 14 giugno) l'avviso di rifare il censimento delle SIM con le station",
   },
+  "portale.utenti": {
+    value: "[]",
+    type: "string[]",
+    description: "Utenti (id) che, oltre al super admin, fanno il giro del portale Amazon dal sito (pagina Portale Amazon) e ricevono il promemoria",
+  },
+  "portale.orarioGiro": {
+    value: "14:00",
+    type: "string",
+    description: "Ora (italiana, HH:MM) in cui il sito ricorda di fare il giro del portale Amazon: rotte di oggi contro il forecast e dati mancanti",
+  },
+  "portale.budgetChiamate": {
+    value: "150",
+    type: "number",
+    description: "Giro del portale Amazon: quante chiamate al massimo per giro (una ogni 1,5 secondi: 150 = circa 4 minuti). Il resto va al giro dopo",
+  },
+  "portale.sogliaPacchi": {
+    value: "10",
+    type: "number",
+    description: "Rotte contro forecast: una rotta conta se il driver ha consegnato più di questi pacchi",
+  },
+  "portale.stazioni": {
+    value: "[]",
+    type: "string[]",
+    description: "Station del portale Amazon da scaricare nel giro (vuoto = quelle con volumi negli ultimi 60 giorni)",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",

@@ -55,6 +55,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/fatture-amazon/carburante", label: "Carburante e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "amazon" },
       { href: "/costo-pacco", label: "Costo per pacco", icon: "euro", perm: "costi.view", descr: "costo, ricavo e margine per pacco, per DS e driver", sez: "amazon" },
       { href: "/fatture-amazon/forecast", label: "Forecast", icon: "refresh", perm: "forecast.view", descr: "rotte previste, stima del mese e storico", sez: "amazon" },
+      { href: "/portale-amazon", label: "Portale Amazon", icon: "refresh", perm: "forecast.view", descr: "giro di ogni giorno: rotte contro forecast e dati dal portale", sez: "amazon" },
       { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi" },
       { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox", sez: "costi" },
       { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", short: "Ferie e ROL", icon: "euro", perm: "users.manage", descr: "quanto valgono ferie e permessi non goduti, e cosa scade a marzo", sez: "costi" },

@@ -2375,3 +2375,73 @@ model LuogoMappa {
   trovato   Boolean  @default(false)
   cercatoIl DateTime @default(now())
 }
+
+// ---------- Giro del portale Amazon (dal browser, con il segnalibro «FleetDSP – Giro portale») ----------
+// Il login ad Amazon lo fa chi esegue il giro, nel suo browser: qui non arrivano mai password, codici 2FA, cookie o PDF, solo dati.
+// Impostazioni in AppConfig (portale.*). Chi fa il giro: super admin + AppConfig portale.utenti.
+
+/// Registro di cosa è stato sincronizzato, per fonte, station e periodo: il pianificatore lo usa per sapere cosa manca.
+model PortaleSyncPeriodo {
+  fonte        String
+  stazione     String // "*" per le fonti di tutto il DSP
+  periodo      String // AAAA-MM-GG o AAAA-Www (settimana Amazon, domenica-sabato)
+  esito        String // ok | vuoto | errore
+  righe        Int      @default(0)
+  errore       String?
+  giroId       String
+  tentativi    Int      @default(1) // errori di fila (torna a 1 quando va bene)
+  aggiornatoIl DateTime @updatedAt
+
+  @@id([fonte, stazione, periodo])
+  @@index([esito])
+}
+
+/// Fonti non ancora mappate in tabelle dedicate (qualità e sicurezza per driver, Harmony, piano mensile, fatture in revisione):
+/// si tengono in JSON per non perderle prima che escano dalla finestra del portale.
+model PortaleDatoGrezzo {
+  fonte        String
+  stazione     String
+  periodo      String
+  chiave       String // transporter_id, route_code, numero fattura o "-" (riga unica)
+  dati         Json
+  primaVoltaIl DateTime @default(now())
+  aggiornatoIl DateTime @updatedAt
+
+  @@id([fonte, stazione, periodo, chiave])
+}
+
+/// Scorecard settimanale per station (dal PDF letto in memoria sul PC, il PDF non arriva qui) e dalle API di qualità.
+model ScorecardStazione {
+  stazione            String
+  settimana           String // AAAA-Www settimana Amazon
+  punteggio           Decimal? @db.Decimal(6, 2)
+  tier                String?
+  rankStazione        Int?
+  boc                 String?
+  cas                 String?
+  sicurezzaCompliance Decimal? @db.Decimal(6, 2)
+  qualita             Decimal? @db.Decimal(6, 2)
+  metriche            Json // DCR, DSC_DPMO, LOR_DPMO, CDF_DPMO, CE_DPMO, POD, CC, VSA, DVIC
+  soglie              Json // target e minimo per metrica (Performance Standards)
+  file                String? // nome del PDF, solo per tracciabilità
+  aggiornatoIl        DateTime @updatedAt
+
+  @@id([stazione, settimana])
+}
+
+/// Rotte di OGGI dal giro (di solito alle 14): dato provvisorio, si sostituisce a ogni giro live e si cancella quando
+/// arrivano le rotte definitive di quel giorno (eccezione voluta al "mai cancellare per assenza").
+model RottaLive {
+  data             String
+  stazione         String
+  routeCode        String
+  transporterId    String   @default("")
+  tipoServizio     String   @default("")
+  pacchiConsegnati Int
+  pacchiRimanenti  Int
+  stopTotali       Int
+  stopCompletati   Int
+  aggiornatoIl     DateTime @updatedAt
+
+  @@id([data, stazione, routeCode])
+}

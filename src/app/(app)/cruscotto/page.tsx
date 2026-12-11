@@ -15,6 +15,7 @@ import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { SPIEGA_DISPONIBILI, furgoniDisponibili } from "@/domain/flotta/stati";
 import { db } from "@/lib/db";
 import { dsAmazon } from "@/domain/fatture/fatturato";
+import { rotteForecastSettimana } from "@/lib/portale-sync/server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cruscotto — FleetDSP" };
@@ -68,6 +69,9 @@ export default async function CruscottoPage() {
   const furgoniCasa = user.superAdmin ? await furgoniACasaRecenti().catch(() => null) : null;
   // ROL ed ex festività da far godere entro il 31 marzo (da dicembre a marzo): stessi conti di Buste paga e Costi
   const rolExf = await rolExfInScadenza().catch(() => null);
+  // rotte che Amazon ci sta dando questa settimana contro il forecast (giro del portale): fuori dalla cache, così il giro delle 14 si vede subito
+  const rvf = await rotteForecastSettimana().catch(() => null);
+  const rvfTot = rvf?.confronti.find((x) => x.stazione === "*") ?? null;
   const um = c.ultimoMese;
   // dal numero all'elenco dei furgoni: /vehicles filtra per id della station (DLZ3 accorpata in DLZ2 resta nella sua station)
   const stazioni = await db.station.findMany({ where: { active: true }, select: { id: true, code: true } }).catch(() => [] as { id: string; code: string }[]);
@@ -118,6 +122,20 @@ export default async function CruscottoPage() {
         <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
         <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone per mese (dalle buste)</Link>
       </div>
+
+      {rvfTot && rvfTot.settimanaFinoAOggi.forecast > 0 && (
+        <section aria-labelledby="rvf" className={`card p-4 md:p-5 ${(rvfTot.settimanaFinoAOggi.differenzaPct ?? 0) <= -5 ? "border-warn bg-warn-soft" : ""}`}>
+          <h2 id="rvf" className="text-[19px] font-semibold">Rotte di questa settimana contro il forecast<Guida
+            cosa="Quante rotte Amazon ci sta dando questa settimana (domenica-sabato) rispetto al forecast, in totale; il dettaglio per DS e giorno è nella pagina Portale Amazon."
+            da="Rotte del portale Amazon (giro di ogni giorno, oggi parziale) e file di forecast PROF next/same."
+            come={`Una rotta conta se il driver ha consegnato più di ${rvf!.soglia} pacchi. Forecast: ultima versione per DS e giorno, come nella pagina Forecast.`}
+            perche="Per sapere subito se Amazon ci dà più o meno rotte del previsto, senza aspettare le fatture." /></h2>
+          <p className="mt-1 text-sm">
+            <Link href="/portale-amazon" className="text-2xl font-bold tabular-nums hover:underline">{segno(rvfTot.settimanaFinoAOggi.differenzaPct)}%</Link>{" "}
+            <span className="text-ink-muted">{num(rvfTot.settimanaFinoAOggi.rotte)} rotte contro {num(rvfTot.settimanaFinoAOggi.forecast)} di forecast, settimana {rvfTot.settimana} fino a {rvf!.includiOggi ? "oggi (parziale)" : "ieri"}{rvf!.ultimoLive ? "" : " · il giro di oggi non è ancora stato fatto"}{rvfTot.affidabile ? "" : " · mancano le rotte di qualche giorno"}.</span>
+          </p>
+        </section>
+      )}
 
       {furgoniCasa && (
         <section aria-labelledby="casa" className={`card p-4 md:p-5 ${furgoniCasa.notti.length ? "border-danger bg-danger-soft" : ""}`}>
