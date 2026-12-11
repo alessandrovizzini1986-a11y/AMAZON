@@ -30,7 +30,8 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno at
    - **dispositivi non mappati** (NON MAPPATO): manca il dispositivo nella mappa → aggiungilo in TBusiness_carica_veicoli, reimporta l'anagrafica e rielabora;
    - **ricondotti a GLS - CASTEL MAGGIORE**: nella mappa la STATION non è standard (es. VALERIO, VIZZINI); la regola li porta a GLS - CASTEL MAGGIORE, è normale, ma segnalali ad Alessandro se compaiono nomi nuovi;
    - **righe fuori dal mese**: il CSV contiene giorni di un altro mese; restano nel file ma controlla di aver scaricato il periodo giusto.
-4. Premi **Genera Excel** (`MM_Telepass_<Mese>_<AAAA>.xlsx`) e poi **Salva elaborazione**.
+4. Sotto la griglia c'è il riquadro **Pedaggi, Area C e altro per station**: lo stesso totale diviso per voce (gli RMPP del mese stanno nei pedaggi). Serve a vedere il costo dell'Area C del mese senza aspettare il consuntivo contabile.
+5. Premi **Genera Excel** (`MM_Telepass_<Mese>_<AAAA>.xlsx`) e poi **Salva elaborazione**. Salvando, il sito tiene anche l'elenco degli accessi Area C del mese (giorno e targa: l'Area C si paga una volta al giorno): il riepilogo mese per mese è in [/carburante-telepass/area-c](/carburante-telepass/area-c).
 
 ### Passo 3 — Q8 ([/carburante-telepass/q8](/carburante-telepass/q8))
 
@@ -51,7 +52,7 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno at
 
 | File | Fogli | Note |
 |---|---|---|
-| Telepass | tabella **Toll** (una riga per transazione, colonna STATION, WEEK), **PVT** (somma Importo per station e settimana, con RMPP, ZTL e TOTALE), **ztlrimini**, **RMPP**, **Anomalie** | gli importi sono negativi come nel CSV; TOTALE = −Totale + RMPP + ZTL |
+| Telepass | tabella **Toll** (una riga per transazione, colonna STATION, WEEK), **PVT** (somma Importo per station e settimana, con RMPP, ZTL e TOTALE), **ztlrimini**, **RMPP**, **Voci** (pedaggi, Area C e altro per station), **Area C** (un accesso per riga: giorno, targa, 7,50 €), **Anomalie** | gli importi sono negativi come nel CSV; TOTALE = −Totale + RMPP + ZTL |
 | Q8 | **Recap** (Imp. Scontato no IVA per station e settimana + giornaliero della station scelta), tabella **Q8_** (una riga per rifornimento, colonne STATION, AMZ, WEEK), **Anomalie** | le griglie sono a formule: se Alessandro vuole la pivot la aggiunge lui |
 
 ### Mesi elaborati fuori dal sito ([/carburante-telepass/storico](/carburante-telepass/storico))
@@ -65,6 +66,13 @@ Per i mesi lavorati a mano (prima del sito, o in emergenza) trascini i file già
 - Le anomalie **non si correggono nell'Excel**: si aggiornano le anagrafiche e si rielabora.
 - Le settimane sono quelle di WEEKNUM di Excel (la settimana inizia di domenica).
 - **Area C (pagamento con targa) → DLO4**: tutte le transazioni Telepass con Pagamento = "Targa" (gli accessi Area C Milano) vanno a **DLO4**, qualunque sia il codice dispositivo, e l'importo è sempre **−7,50** (i −4,50 diventano −7,50). Lo fa il sito da solo e lo riporta nelle Anomalie con il numero di righe e di importi corretti.
+
+### Tessera Telepass smarrita o rubata
+
+1. Manda una mail a **assistenzabusiness@telepass.com**.
+2. Scrivi il **numero del dispositivo** (il codice che trovi in [Anagrafiche](/carburante-telepass/anagrafiche)) e se serve un **dispositivo in sostituzione**.
+3. Telepass blocca la tessera e manda quella sostitutiva.
+4. Quando arriva la tessera nuova, aggiorna la mappa dei dispositivi (TBusiness_carica_veicoli) e reimporta l'anagrafica: altrimenti i pedaggi della tessera nuova risultano NON MAPPATO.
 
 **Escalation**
 

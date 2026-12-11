@@ -518,10 +518,28 @@ export const VISTE: Vista[] = [
       const q8 = await db.q8Run.findFirst({ where: { anno: a, mese: m }, orderBy: { eseguitoIl: "desc" } });
       const tot = (j: unknown) => Object.fromEntries(Object.entries((j ?? {}) as Record<string, unknown>).map(([s, v]) => [s, Math.abs(typeof v === "number" ? v : Object.values((v ?? {}) as Record<string, unknown>).reduce<number>((x, y) => x + (typeof y === "number" ? y : 0), 0))]));
       const t = tot(tp?.totaliJson), q = tot(q8?.totaliJson);
+      // il totale Telepass diviso in pedaggi, Area C e altro (null se l'elaborazione del mese è stata salvata prima che esistesse la divisione)
+      const v = (tp?.vociJson ?? null) as Record<string, { pedaggi: number; areaC: number; altro: number }> | null;
       return [...new Set([...Object.keys(t), ...Object.keys(q)])].filter((s) => !f.station || s === f.station).sort()
-        .map((s) => ({ station: s, telepass_eur: t[s] ?? null, q8_eur: q[s] ?? null, file_telepass: tp?.nomeFile ?? null, file_q8: q8?.nomeFile ?? null }));
+        .map((s) => ({
+          station: s, telepass_eur: t[s] ?? null,
+          pedaggi_eur: v ? Math.abs(v[s]?.pedaggi ?? 0) : null, area_c_eur: v ? Math.abs(v[s]?.areaC ?? 0) : null, altro_eur: v ? Math.abs(v[s]?.altro ?? 0) : null,
+          q8_eur: q[s] ?? null, file_telepass: tp?.nomeFile ?? null, file_q8: q8?.nomeFile ?? null,
+        }));
     },
-    somma: ["telepass_eur", "q8_eur"],
+    somma: ["telepass_eur", "pedaggi_eur", "area_c_eur", "altro_eur", "q8_eur"],
+  },
+  {
+    id: "telepass_area_c", titolo: "Accessi Area C Milano (Telepass) per targa o mese", pagina: "/carburante-telepass/area-c",
+    descr: "Accessi all'Area C di Milano dalle elaborazioni Telepass salvate: ogni accesso vale 7,50 € e va a DLO4. Senza 'cerca' somma per targa (accessi, euro) nel mese; con 'cerca' = targa mostra i singoli accessi (giorno: l'Area C si paga una volta al giorno). Per il recap mese per mese chiedi più mesi. Filtri: mese, cerca.",
+    mesi: async () => distinti((await db.telepassAreaCAccesso.findMany({ distinct: ["mese"], select: { mese: true } })).map((r) => r.mese)),
+    righe: async (f) => {
+      if (f.cerca) return (await db.telepassAreaCAccesso.findMany({ where: { mese: f.mese!, targa: like(f.cerca) }, orderBy: [{ data: "asc" }, { ora: "asc" }], take: 300 }))
+        .map((r) => ({ data: r.data, ora: r.ora, targa: r.targa, station: r.station, importo_eur: n(r.importo) }));
+      return (await db.telepassAreaCAccesso.groupBy({ by: ["targa"], where: { mese: f.mese! }, _sum: { importo: true }, _count: { idTransazione: true }, orderBy: { _count: { idTransazione: "desc" } } }))
+        .map((r) => ({ targa: r.targa, accessi: r._count.idTransazione, importo_eur: n(r._sum.importo) }));
+    },
+    somma: ["accessi", "importo_eur"],
   },
   {
     id: "rmpp", titolo: "Soste e rimozioni RMPP per targa", pagina: "/carburante-telepass",

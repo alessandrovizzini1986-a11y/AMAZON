@@ -800,11 +800,30 @@ model TelepassRun {
   ricondotti   Int // dispositivi con STATION non standard
   totale       Float
   totaliJson   Json // { station: { settimana: importo } }
+  vociJson     Json? // { station: { pedaggi, areaC, altro } }: lo stesso totale diviso per voce (importi negativi come i totali)
   anomalieJson Json
   eseguitoDa   String
   eseguitoIl   DateTime @default(now())
 
   @@index([anno, mese])
+}
+
+// Accessi Area C Milano: le transazioni Telepass pagate con la targa, una riga per transazione, sempre 7,50 €
+// (regola del 3/11/2026). Le salva l'elaborazione del mese, che sostituisce quelle dello stesso mese. Niente nomi né codici fiscali.
+model TelepassAreaCAccesso {
+  idTransazione String   @id
+  mese          String // AAAA-MM
+  data          String // AAAA-MM-GG
+  ora           String   @default("") // HH:MM
+  targa         String
+  station       String   @default("DLO4")
+  importo       Decimal  @db.Decimal(8, 2) // costo dell'accesso, sempre 7,50
+  importoFile   Decimal? @db.Decimal(8, 2) // importo scritto da Telepass, se diverso da 7,50
+  runId         String?
+  caricatoIl    DateTime @default(now())
+
+  @@index([mese])
+  @@index([targa])
 }
 
 // Elaborazione mensile Q8
