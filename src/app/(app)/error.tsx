@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ricaricaSeVersioneVecchia, segnalaErrore } from "@/lib/erroreClient";
 
 export default function AppError({
@@ -10,9 +10,11 @@ export default function AppError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // il codice da mandare a chi sistema il sito: con quello si trova l'errore nel registro
+  const [codice, setCodice] = useState<string | null>(null);
   useEffect(() => {
     console.error(error);
-    segnalaErrore("pagina", error, error.digest);
+    setCodice(segnalaErrore("pagina", error, error.digest));
     ricaricaSeVersioneVecchia(error);
   }, [error]);
 
@@ -24,8 +26,8 @@ export default function AppError({
           Qualcosa non ha funzionato durante il caricamento di questa pagina. Riprova — se il
           problema persiste, contatta l&apos;amministratore segnalando cosa stavi facendo.
         </p>
-        {error.digest && (
-          <p className="text-xs text-ink-muted mb-6 font-mono">Codice errore: {error.digest}</p>
+        {(codice || error.digest) && (
+          <p className="mb-6 select-all font-mono text-sm font-semibold">Codice errore: {codice ?? error.digest}</p>
         )}
         <div className="flex justify-center gap-3">
           <button type="button" className="btn-secondary" onClick={() => (window.location.href = "/")}>
