@@ -42,7 +42,8 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promis
 export const statiCasi = (): Promise<StatoCaso[]> => prova(() => db.controlloCaso.findMany(), []);
 
 /**
- * Registra i casi comparsi dall'ultima volta e avvisa il titolare per i controlli gravi, una volta sola per caso.
+ * Registra i casi comparsi dall'ultima volta e avvisa il titolare per i controlli gravi (campanella e telefono), una
+ * volta sola per caso.
  * La gira il lavoro notturno. Al primo giro di un controllo i casi si registrano in silenzio.
  */
 export async function registraCasi(): Promise<{ nuovi: number; avvisi: number }> {
@@ -62,5 +63,13 @@ export async function registraCasi(): Promise<{ nuovi: number; avvisi: number }>
     testo: a.casi.slice(0, 5).map((x) => x.titolo).join(" · ") + (a.casi.length > 5 ? ` · e altri ${a.casi.length - 5}` : ""), href: a.casi[0].href, etichetta: "Apri il controllo", creataDa: "Controlli del sito",
   })));
   await db.notificaUtente.createMany({ data: dati });
+  // anche sul telefono (titolare 11/12/2026: «sì» agli avvisi delle fatture da contestare sul telefono), un avviso per controllo
+  const { inviaPush } = await import("@/lib/push");
+  for (const a of daAvvisare) {
+    await inviaPush(capi.map((c) => c.id), {
+      titolo: `${CONTROLLI_CASO[a.controllo]}: ${a.casi.length} ${a.casi.length === 1 ? "caso nuovo" : "casi nuovi"}`,
+      testo: a.casi.slice(0, 3).map((x) => x.titolo).join(" · "), url: a.casi[0].href, tag: `caso-${a.controllo}`,
+    }).catch(() => 0);
+  }
   return { nuovi: nuovi.length, avvisi: dati.length };
 }
