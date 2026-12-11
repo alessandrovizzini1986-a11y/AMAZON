@@ -537,9 +537,9 @@ main { transition: opacity 0.2s ease; }
 
 /* ── Il gattino del censimento SIM (src/components/gattino/Gattino.tsx) ──
    una pista in basso, sopra la barra del telefono; il contenitore non prende i clic (solo il gattino e i fumetti) */
-.gattino-pista { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); height: 0; z-index: 30; pointer-events: none; --gattino: 72px; }
-@media (min-width: 640px) { .gattino-pista { --gattino: 88px; } }
-@media (min-width: 768px) { .gattino-pista { bottom: 10px; --gattino: 96px; } }
+.gattino-pista { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); height: 0; z-index: 30; pointer-events: none; --gattino: 84px; }
+@media (min-width: 640px) { .gattino-pista { --gattino: 100px; } }
+@media (min-width: 768px) { .gattino-pista { bottom: 10px; --gattino: 112px; } }
 @media print { .gattino-pista, .gattino-badge { display: none; } }
 /* niente transform sul gattino: i fumetti del telefono sono position:fixed */
 .gattino { position: absolute; bottom: 0; right: 16px; width: var(--gattino); }
@@ -558,18 +558,18 @@ main { transition: opacity 0.2s ease; }
 .gattino.in-aria .gattino-corpo { cursor: grabbing; }
 .gattino-corpo { position: relative; display: block; width: var(--gattino); pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .gattino-corpo:active { cursor: grabbing; }
-.gattino-corpo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .18)); user-select: none; pointer-events: none; }
+.gattino-corpo svg { display: block; width: 100%; height: auto; user-select: none; pointer-events: none; }
 .gattino-corpo:focus-visible { outline: 2px solid var(--color-accent, #1f5fa8); outline-offset: 4px; border-radius: 12px; }
 /* ogni posa ha il suo movimento: il gattino non sta mai fermo del tutto */
-.gattino-corpo img { transform-origin: 50% 100%; }
-.posa-respira { animation: gattino-respira 3.2s ease-in-out infinite; }
+.gattino-corpo svg { transform-origin: 50% 100%; }
+.posa-respira { animation: none; } /* il respiro lo fa il disegno (components/gattino/Disegno.tsx) */
 .posa-cammina { animation: none; }
-.posa-guarda { animation: gattino-respira 3.2s ease-in-out infinite; }
+.posa-guarda { animation: none; }
 .posa-stiracchia { animation: gattino-stiracchia 1.8s ease-in-out 1, gattino-respira 3.2s ease-in-out 1.8s infinite; }
 .posa-saltella { animation: gattino-saltella .5s ease-out 3, gattino-respira 3.2s ease-in-out 1.5s infinite; }
-.posa-saluta { animation: gattino-saluta 1.1s ease-in-out 3, gattino-respira 3.2s ease-in-out 3.3s infinite; }
-.posa-dorme { animation: gattino-respira 4.5s ease-in-out infinite; }
-.posa-mastica { animation: gattino-mastica .32s ease-in-out infinite alternate; }
+.posa-saluta { animation: none; }
+.posa-dorme { animation: none; }
+.posa-mastica { animation: none; }
 .posa-sospira { animation: gattino-trema .45s ease-in-out infinite alternate, gattino-sospiro 3.5s ease-in-out infinite; }
 .posa-fluttua { animation: gattino-vola 3s ease-in-out infinite; opacity: .93; }
 .posa-esulta { animation: gattino-esulta .9s ease-in-out infinite; }
@@ -596,7 +596,6 @@ main { transition: opacity 0.2s ease; }
 .gattino-cuori { position: absolute; inset: 0; pointer-events: none; }
 .gattino-cuori i { position: absolute; bottom: 60%; font-style: normal; color: #f43f5e; font-size: 14px; animation: gattino-cuore 1.4s ease-out both; }
 .gattino-cuori.ripeti i { animation: gattino-cuore 2s ease-out infinite; }
-.gattino-medaglia { position: absolute; left: 51.5%; top: 58.5%; width: 13%; aspect-ratio: 1; border-radius: 999px; background: #e9b73a; color: #7a4b00; font: 800 7px/1 var(--font-sans, sans-serif); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: inset 0 0 0 1px #b98613; }
 .gattino-coriandoli { position: absolute; inset: -40px -20px 0; pointer-events: none; overflow: visible; }
 .gattino-coriandoli i { position: absolute; top: 0; width: 6px; height: 9px; border-radius: 2px; background: #f59e0b; animation: gattino-coriandolo 2.4s linear infinite; }
 .gattino-coriandoli i:nth-child(3n) { background: #3b82f6; } .gattino-coriandoli i:nth-child(3n+1) { background: #ec4899; } .gattino-coriandoli i:nth-child(4n) { background: #22c55e; }
@@ -617,5 +616,5 @@ main { transition: opacity 0.2s ease; }
 @keyframes gattino-zzz { 0%, 100% { transform: translateY(0); opacity: .3; } 50% { transform: translateY(-6px); opacity: 1; } }
 @keyframes gattino-coriandolo { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(150px) rotate(540deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .gattino-corpo img, .gattino-verso, .gattino-coriandoli i, .gattino-passo, .gattino-zzz i, .gattino-cuori i { animation: none !important; }
+  .gattino-corpo svg, .gattino-verso, .gattino-coriandoli i, .gattino-passo, .gattino-zzz i, .gattino-cuori i { animation: none !important; }
 }
