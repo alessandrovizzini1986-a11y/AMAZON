@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NOME_STATO, VITE, energia, energiaResta, festivo, fineGiro, inizioTimer, statoDi, tempoChe, timerNonPartito, type Gattino as G, type Pasto, type Stato } from "@/domain/telefoni/gattino";
 import { apriIncarico, battezzaGattino, rianimaGattino } from "./actions";
-import { fusa, miagola } from "./suoni";
+import { fusa } from "./suoni";
+import { Disegno, type Posa } from "./Disegno";
 
 type Data = string;
 export type GattinoProps = {
@@ -18,9 +19,9 @@ export type GattinoProps = {
   utente: string;
 };
 
-const IMG = {
-  onboarding: "/gattino/onboarding.webp", felice: "/gattino/felice.webp", mangia: "/gattino/mangia.webp", fame: "/gattino/fame.webp",
-  critico: "/gattino/critico.webp", fantasma: "/gattino/fantasma.webp", vittoria: "/gattino/vittoria.webp", riposo: "/gattino/riposo.webp",
+// le pose del gattino disegnato (./Disegno.tsx): prima erano immagini
+const IMG: Record<string, Posa> = {
+  onboarding: "saluta", felice: "felice", mangia: "mangia", fame: "fame", critico: "male", fantasma: "fantasma", vittoria: "adottato", riposo: "dorme",
 };
 const leggi = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const scrivi = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* niente */ } };
@@ -226,7 +227,6 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   // atterrato: una frase ogni tanto (non a ogni scroll)
   useEffect(() => {
     if (!atterrato) return;
-    if (audio) void miagola();
     if (Math.random() < 0.35) setFrase(ATTERRAGGI[Math.floor(Math.random() * ATTERRAGGI.length)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atterrato]);
@@ -247,7 +247,6 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
   const resta = energiaResta(g, ora);
   const vite = Math.max(0, VITE - g.rianimazioni);
   const pct = Math.round(energia(g, ora) * 100);
-  const luglio = gp.scadenzaGiro.slice(5, 7) === "07";
   const giorniFine = Math.max(0, Math.ceil((fineGiro(g.giro).valueOf() - ora.valueOf()) / 864e5));
   const avanz = g.avanzamento === null ? null : Math.round(g.avanzamento * 100);
   const nelCorso = pathname?.startsWith("/corsi/censimento-sim") ?? false;
@@ -256,7 +255,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     return (
       <button type="button" className="gattino-badge" onClick={() => { scrivi(`${chiave}-nascosto`, null); setNascosto(false); }} aria-label={`Mostra ${n}`} title={`Mostra ${n}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={IMG.felice} alt="" width={40} height={40} />
+        <Disegno posa="felice" className="h-10 w-10" />
       </button>
     );
   }
@@ -266,7 +265,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     setCuori((c) => c + 1);
     const affamato = stato === "AFFAMATO" || stato === "CRITICO";
     setFrase(stato === "PAUSA" ? "Zzz… oggi riposo, timer fermo 😴" : affamato ? "Le coccole sono belle, ma ho fame… 😿" : CAREZZE[Math.floor(Math.random() * CAREZZE.length)].replace("{u}", utente));
-    if (audio) void (affamato ? miagola() : fusa());
+    if (audio && !affamato) void fusa();
   };
   const giu = (e: React.PointerEvent) => {
     const r = io.current!.getBoundingClientRect();
@@ -359,7 +358,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
     fumetto = (
       <span className="flex flex-col gap-2">
         <span>{n} è morto di fame 💔 È finita l&apos;energia senza un aggiornamento del censimento.</span>
-        <button type="button" className="btn-primary text-sm" disabled={attesa} onClick={() => finisci(async () => { await rianimaGattino(); if (audio) void miagola(); })}>
+        <button type="button" className="btn-primary text-sm" disabled={attesa} onClick={() => finisci(async () => { await rianimaGattino(); if (audio) void fusa(); })}>
           🧪 Dai una pozioncina a {n} ({vite}/{VITE} {vite === 1 ? "vita rimasta" : "vite rimaste"})
         </button>
         <span className="text-xs opacity-80">Rianimato avrà 24 ore: subito dopo carica un file con qualche novità.{vite === 1 ? " È l'ultima vita: alla prossima se ne va per sempre." : ""}</span>
@@ -431,7 +430,7 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
                 <p className="text-xs text-ink-muted">{NOME_STATO[stato]}{gp.prova ? " · prova" : ""}</p>
               </div>
               <span className="flex gap-1">
-                <button type="button" className="gattino-tondo" onClick={() => { const v = !audio; setAudio(v); scrivi("gattino-audio", v ? "1" : null); if (v) void miagola(); }} aria-label={audio ? "Togli l'audio" : "Accendi l'audio"} title={audio ? "Audio acceso" : "Audio spento"}>{audio ? "🔊" : "🔇"}</button>
+                <button type="button" className="gattino-tondo" onClick={() => { const v = !audio; setAudio(v); scrivi("gattino-audio", v ? "1" : null); if (v) void fusa(); }} aria-label={audio ? "Togli l'audio" : "Accendi l'audio"} title={audio ? "Audio acceso" : "Audio spento"}>{audio ? "🔊" : "🔇"}</button>
                 <button type="button" className="gattino-tondo" onClick={() => { setPopover(false); setRegoleDa("aiuto"); setOnb("regole"); }} aria-label="Le regole" title="Le regole">?</button>
                 <button type="button" className="gattino-tondo" onClick={() => setPopover(false)} aria-label="Chiudi">✕</button>
               </span>
@@ -472,11 +471,10 @@ export function Gattino({ g: gp, utente }: GattinoProps) {
           <span className={`gattino-verso ${cammina && verso === 1 ? "a-destra" : ""}`}>
             <span ref={corpoPasso} className="gattino-passo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img} alt="" draggable={false} className={`posa-${posa}`} />
+              <Disegno posa={img} cammina={inCammino} aria={inAria} coccole={cuori > 0} versoSchermo={cammina && verso === 1 ? 1 : -1} className={`posa-${posa}`} />
             </span>
           </span>
           {img === IMG.riposo && <span className="gattino-zzz" aria-hidden="true">{stato === "PAUSA" ? (festivo(ora) ? "🎄" : "🏖️") : ""}<i>z</i><i>z</i><i>z</i></span>}
-          {img === IMG.vittoria && luglio && <span className="gattino-medaglia" aria-hidden="true">15<br />LUG</span>}
           {stato !== "SENZA_NOME" && !onb && (
             <button type="button" className="gattino-info" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setPopover((x) => !x); }} aria-label={`Energia e tempi di ${n}`} title="Energia e tempi">⚡</button>
           )}
