@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { confrontaImport, type EsitoImport } from "@/domain/telepass/anagrafiche";
+import { AREA_C } from "@/domain/telepass/telepass";
 import { chiaveClientBase, LIMITI_INVIO_Q8, LUNGHEZZE_Q8 } from "@/domain/carburante/q8Righe";
 import { chiaveClientValida, chiaveQ8Da, MAX_CHIAVE_CLIENT, panMascherato, segretoQ8, SegretoMancante } from "@/lib/carburante/chiave";
 import { bloccato } from "@/components/navModel";
@@ -125,14 +126,35 @@ export async function aggiornaCarta(pan: string, dati: { ds: string; appalto: st
 const totali = z.record(z.string(), z.record(z.string(), z.number()));
 const runBase = { ...file.shape, anno: z.number().int().min(2020).max(2100), mese: z.number().int().min(1).max(12), totale: z.number(), totali, anomalie: z.array(z.record(z.string(), z.unknown())).max(2000) };
 
+const voci = z.record(z.string().max(80), z.object({ pedaggi: z.number(), areaC: z.number(), altro: z.number() }));
+const accesso = z.object({
+  id: z.string().min(1).max(80), data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), ora: z.string().max(5), targa: z.string().max(20), importoFile: z.number().nullable(),
+});
+
 export async function salvaTelepassRun(input: unknown): Promise<{ id: string }> {
   const user = await requireUser();
   assertCan(user, "telepass.run");
-  const r = z.object({ ...runBase, righe: z.number().int(), fuoriMese: z.number().int(), nonMappati: z.number().int(), ricondotti: z.number().int() }).parse(input);
-  const run = await db.telepassRun.create({
-    data: { anno: r.anno, mese: r.mese, nomeFile: r.nomeFile, hashSha256: r.hash, righe: r.righe, fuoriMese: r.fuoriMese, nonMappati: r.nonMappati, ricondotti: r.ricondotti, totale: r.totale, totaliJson: r.totali, anomalieJson: r.anomalie as object[], eseguitoDa: user.name },
+  const r = z.object({
+    ...runBase, righe: z.number().int(), fuoriMese: z.number().int(), nonMappati: z.number().int(), ricondotti: z.number().int(),
+    voci: voci.optional(), accessiAreaC: z.array(accesso).max(5000).optional(),
+  }).parse(input);
+  const mese = `${r.anno}-${String(r.mese).padStart(2, "0")}`;
+  const run = await db.$transaction(async (tx) => {
+    const run = await tx.telepassRun.create({
+      data: { anno: r.anno, mese: r.mese, nomeFile: r.nomeFile, hashSha256: r.hash, righe: r.righe, fuoriMese: r.fuoriMese, nonMappati: r.nonMappati, ricondotti: r.ricondotti, totale: r.totale, totaliJson: r.totali, vociJson: r.voci, anomalieJson: r.anomalie as object[], eseguitoDa: user.name },
+    });
+    // gli accessi Area C del mese si sostituiscono con quelli dell'ultima elaborazione (solo quelli del mese stesso)
+    if (r.accessiAreaC) {
+      const delMese = r.accessiAreaC.filter((a) => a.data.startsWith(mese));
+      await tx.telepassAreaCAccesso.deleteMany({ where: { mese } });
+      if (delMese.length) await tx.telepassAreaCAccesso.createMany({
+        data: delMese.map((a) => ({ idTransazione: a.id, mese, data: a.data, ora: a.ora, targa: a.targa, station: AREA_C.station, importo: Math.abs(AREA_C.importo), importoFile: a.importoFile, runId: run.id })),
+        skipDuplicates: true,
+      });
+    }
+    return run;
   });
-  await audit({ userId: user.id, action: "telepass.run", entity: "TelepassRun", entityId: run.id, meta: { mese: `${r.anno}-${r.mese}`, righe: r.righe, totale: r.totale } });
+  await audit({ userId: user.id, action: "telepass.run", entity: "TelepassRun", entityId: run.id, meta: { mese: `${r.anno}-${r.mese}`, righe: r.righe, totale: r.totale, accessiAreaC: r.accessiAreaC?.length ?? null } });
   revalidatePath(BASE, "layout");
   return { id: run.id };
 }

@@ -1,8 +1,8 @@
 import ExcelJS from "exceljs";
-import type { EsitoTelepass } from "@/domain/telepass/telepass";
+import { AREA_C, sommaVoci, type EsitoTelepass } from "@/domain/telepass/telepass";
 import type { PermessoZtl } from "@/domain/costi/fo";
-import type { RigaRmpp } from "@/domain/telepass/rmpp";
-import { DS, weeknumExcel } from "@/domain/telepass/comune";
+import { riepilogoRmpp, type RigaRmpp } from "@/domain/telepass/rmpp";
+import { DS, ordinaStation, weeknumExcel } from "@/domain/telepass/comune";
 import { L } from "@/lib/presenze/excelFineMese";
 
 const f = (formula: string, result?: number | string) => ({ formula, result }) as ExcelJS.CellFormulaValue;
@@ -117,6 +117,29 @@ export function excelTelepass(e: EsitoTelepass, ztl: PermessoZtl[] = [], rmpp: R
   });
   rm.getRow(1).font = bold;
   [10, 12, 14, 11, 22, 5, 20, 9, 20, 9, 10, 10, 10, 10, 12, 16].forEach((w, i) => (rm.getColumn(i + 1).width = w));
+  // Voci: il totale di ogni station diviso in pedaggi (con gli RMPP), Area C e altro; Area C: gli accessi del mese, senza nomi
+  const rie = rmpp.length ? riepilogoRmpp(rmpp).perStation : {};
+  const vo = wb.addWorksheet("Voci");
+  vo.addRow(["STATION", "PEDAGGI", "AREA C", "ALTRO", "TOTALE"]);
+  const stVoci = [...new Set([...Object.keys(e.voci), ...Object.keys(rie)])].sort(ordinaStation);
+  stVoci.forEach((st, i) => {
+    const v = sommaVoci([e.voci[st] ?? { pedaggi: 0, areaC: 0, altro: 0 }, { pedaggi: -(rie[st] ?? 0), areaC: 0, altro: 0 }]);
+    vo.addRow([st, v.pedaggi, v.areaC, v.altro, f(`SUM(B${i + 2}:D${i + 2})`, r2(v.pedaggi + v.areaC + v.altro))]);
+  });
+  const fine = stVoci.length + 1;
+  vo.addRow(["TOTALE", ...["B", "C", "D", "E"].map((c) => f(`SUM(${c}2:${c}${fine})`))]);
+  vo.getRow(1).font = bold; vo.getRow(fine + 1).font = bold;
+  for (const c of [2, 3, 4, 5]) vo.getColumn(c).numFmt = "#,##0.00";
+  [26, 12, 12, 12, 12].forEach((w, i) => (vo.getColumn(i + 1).width = w));
+  const ac = wb.addWorksheet("Area C");
+  ac.addRow(["ID TRANSAZIONE", "DATA", "ORA", "TARGA", "STATION", "IMPORTO", "IMPORTO NEL FILE"]);
+  e.accessiAreaC.forEach((a, i) => {
+    ac.addRow([a.id, a.data ? new Date(a.data + "T00:00:00Z") : null, a.ora, a.targa, AREA_C.station, Math.abs(AREA_C.importo), a.importoFile]);
+    ac.getCell(i + 2, 2).numFmt = "dd/mm/yyyy";
+  });
+  ac.getRow(1).font = bold;
+  for (const c of [6, 7]) ac.getColumn(c).numFmt = "#,##0.00";
+  [18, 12, 8, 12, 10, 10, 16].forEach((w, i) => (ac.getColumn(i + 1).width = w));
   const an = wb.addWorksheet("Anomalie");
   an.addRow(["Tipo", "Chiave", "N. transazioni", "Nota"]);
   for (const a of e.anomalie) an.addRow([a.tipo, a.chiave === "" ? null : a.chiave, a.n, a.nota]);

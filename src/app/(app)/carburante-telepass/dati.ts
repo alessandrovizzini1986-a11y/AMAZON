@@ -1,4 +1,5 @@
 import "server-only";
+import type { VociTelepass } from "@/domain/telepass/telepass";
 import { db } from "@/lib/db";
 
 /** Mappa codice dispositivo → station (solo dispositivi ancora presenti nell'ultimo file). */
@@ -33,13 +34,13 @@ export async function ultimiImport() {
   }
 }
 
-export type RunRiga = { id: string; anno: number; mese: number; nomeFile: string; righe: number; anomalie: number; totale: number; totali: Record<string, Record<string, number>>; eseguitoDa: string; eseguitoIl: string };
+export type RunRiga = { id: string; anno: number; mese: number; nomeFile: string; righe: number; anomalie: number; totale: number; totali: Record<string, Record<string, number>>; eseguitoDa: string; eseguitoIl: string; /** solo Telepass: totali per station divisi in pedaggi, Area C, altro (null nelle elaborazioni salvate prima) */ voci?: Record<string, VociTelepass> | null };
 
 /** L'ultima elaborazione salvata di ognuno degli ultimi 24 mesi (non le ultime 24 in assoluto: un mese rielaborato più volte non spinge fuori gli altri). */
 export async function runTelepass(): Promise<RunRiga[]> {
   try {
     const r = await db.telepassRun.findMany({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { eseguitoIl: "desc" }], distinct: ["anno", "mese"], take: 24 });
-    return r.map((x) => ({ id: x.id, anno: x.anno, mese: x.mese, nomeFile: x.nomeFile, righe: x.righe, anomalie: x.nonMappati + x.ricondotti, totale: x.totale, totali: x.totaliJson as RunRiga["totali"], eseguitoDa: x.eseguitoDa, eseguitoIl: x.eseguitoIl.toISOString() }));
+    return r.map((x) => ({ id: x.id, anno: x.anno, mese: x.mese, nomeFile: x.nomeFile, righe: x.righe, anomalie: x.nonMappati + x.ricondotti, totale: x.totale, totali: x.totaliJson as RunRiga["totali"], voci: (x.vociJson ?? null) as RunRiga["voci"], eseguitoDa: x.eseguitoDa, eseguitoIl: x.eseguitoIl.toISOString() }));
   } catch {
     return [];
   }

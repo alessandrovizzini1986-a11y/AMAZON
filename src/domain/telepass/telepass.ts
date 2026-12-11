@@ -22,6 +22,29 @@ export type ValToll = string | number | Date | null;
 
 export type AnomaliaTelepass = { tipo: string; chiave: string; n: number; nota: string };
 
+/** Le tre voci del totale Telepass di una station: pedaggi autostradali, accessi Area C Milano, altro (parcheggi convenzionati, traghetti…). */
+export type VociTelepass = { pedaggi: number; areaC: number; altro: number };
+export type VoceTelepass = keyof VociTelepass;
+export const NOMI_VOCI: Record<VoceTelepass, string> = { pedaggi: "Pedaggi", areaC: "Area C", altro: "Altro" };
+
+/** Voce di una transazione: Area C se è pagata con la targa o il movimento è "Area C Milano", pedaggi se il movimento è "Pedaggio", altro il resto. */
+export function voceTelepass(movimento: string | null | undefined, pagataConTarga: boolean): VoceTelepass {
+  const m = (movimento ?? "").trim().toLowerCase();
+  if (pagataConTarga || m.startsWith("area c")) return "areaC";
+  if (m === "pedaggio") return "pedaggi";
+  return "altro";
+}
+
+/** Un accesso Area C (si paga a giornata): data AAAA-MM-GG, ora HH:MM solo se è vera, importo del file in positivo (se diverso da 7,50 è stato corretto). */
+export type AccessoAreaC = { id: string; data: string; ora: string; targa: string; importoFile: number | null };
+
+/** Somma le voci di più station (o aggiunge gli RMPP ai pedaggi): totale per voce, arrotondato al centesimo. */
+export function sommaVoci(lista: VociTelepass[]): VociTelepass {
+  const t = { pedaggi: 0, areaC: 0, altro: 0 };
+  for (const v of lista) { t.pedaggi += v.pedaggi; t.areaC += v.areaC; t.altro += v.altro; }
+  return { pedaggi: r2(t.pedaggi), areaC: r2(t.areaC), altro: r2(t.altro) };
+}
+
 export type EsitoTelepass = {
   anno: number;
   mese: number;
@@ -43,6 +66,10 @@ export type EsitoTelepass = {
   nonMappati: { codice: string; n: number }[];
   /** righe pagate con targa portate a DLO4 (regola Area C) */
   areaC: { n: number; importiCorretti: number; daAltreStation: number; delta: number; perImporto: Record<string, number> };
+  /** station → totale del mese diviso in pedaggi, Area C e altro (la somma delle tre voci è perStation) */
+  voci: Record<string, VociTelepass>;
+  /** gli accessi Area C del file, uno per transazione */
+  accessiAreaC: AccessoAreaC[];
   ricondotti: { codice: string; station: string; n: number; importo: number }[];
   fuoriMese: number;
   anomalie: AnomaliaTelepass[];
@@ -79,7 +106,7 @@ export function elaboraTelepass(tabella: string[][], mappa: Map<string, string>,
     return i;
   };
   const iData = idx("Data"), iOra = idx("Orario"), iImp = idx("Importo"), iStato = idx("Stato"), iDisp = idx("Codice dispositivo"), iCdc = idx("CDC veicolo");
-  const iPag = hdr.indexOf("Pagamento");
+  const iPag = hdr.indexOf("Pagamento"), iMov = hdr.indexOf("Movimento"), iTarga = hdr.indexOf("Targa"), iId = hdr.indexOf("ID Transazione");
   const numeriche = new Set(NUMERICHE.map((n) => hdr.indexOf(n)).filter((i) => i >= 0));
   const date = body.map((r) => data(r[iData] ?? ""));
   const { anno, mese } = mesePrevalente(date);
@@ -92,6 +119,8 @@ export function elaboraTelepass(tabella: string[][], mappa: Map<string, string>,
   let fuoriMese = 0;
   const areaC = { n: 0, importiCorretti: 0, daAltreStation: 0, delta: 0, perImporto: {} as Record<string, number> };
   const righe: ValToll[][] = [];
+  const vocePerRiga: VoceTelepass[] = [];
+  const accessiAreaC: AccessoAreaC[] = [];
   body.forEach((r, k) => {
     const d = date[k];
     if (!d || d.getUTCFullYear() !== anno || d.getUTCMonth() + 1 !== mese) fuoriMese++;
@@ -123,6 +152,20 @@ export function elaboraTelepass(tabella: string[][], mappa: Map<string, string>,
       ricondotti.set(kk, x);
       st = GLS_CM;
     } else st = s0;
+    const voce = voceTelepass(iMov >= 0 ? r[iMov] : null, pagTarga);
+    vocePerRiga.push(voce);
+    if (voce === "areaC") {
+      const imp0 = numIt(r[iImp]);
+      const ore = /^(\d{1,2}):(\d{2})/.exec((r[iOra] ?? "").trim());
+      accessiAreaC.push({
+        id: (iId >= 0 ? r[iId] ?? "" : "").trim() || `${r[iData]}|${r[iOra]}|${k}`,
+        data: d ? d.toISOString().slice(0, 10) : "",
+        // l'Area C si paga a giornata: Telepass scrive 00:00:01, che non è un orario vero
+        ora: ore && !(+ore[1] === 0 && +ore[2] === 0) ? `${ore[1].padStart(2, "0")}:${ore[2]}` : "",
+        targa: (iTarga >= 0 ? r[iTarga] ?? "" : "").replace(/\s/g, "").toUpperCase(),
+        importoFile: typeof imp0 === "number" && Math.abs(imp0) !== Math.abs(AREA_C.importo) ? Math.abs(imp0) : null,
+      });
+    }
     righe.push(r.map((v, j): ValToll => {
       if (j === iData) return d;
       if (j === iOra) return orario(v);
@@ -138,16 +181,19 @@ export function elaboraTelepass(tabella: string[][], mappa: Map<string, string>,
   const totali: Record<string, Record<number, number>> = {};
   let totale = 0;
   const perStation: Record<string, number> = {};
-  righe.forEach((r) => {
+  const voci: Record<string, VociTelepass> = {};
+  righe.forEach((r, k) => {
     const st = r[iStato] as string;
     const d = r[iData];
     const imp = typeof r[iImp] === "number" ? (r[iImp] as number) : 0;
     totale += imp;
     perStation[st] = (perStation[st] ?? 0) + imp;
+    (voci[st] ??= { pedaggi: 0, areaC: 0, altro: 0 })[vocePerRiga[k]] += imp;
     totali[st] ??= {};
     if (d instanceof Date) { const w = weeknumExcel(d); totali[st][w] = (totali[st][w] ?? 0) + imp; }
   });
   for (const st of Object.keys(perStation)) perStation[st] = r2(perStation[st]);
+  for (const st of Object.keys(voci)) voci[st] = sommaVoci([voci[st]]);
   for (const st of Object.keys(totali)) for (const w of Object.keys(totali[st])) totali[st][+w] = r2(totali[st][+w]);
   const stazioni = Object.keys(totali).sort(ordinaStation);
 
@@ -163,7 +209,7 @@ export function elaboraTelepass(tabella: string[][], mappa: Map<string, string>,
   return {
     anno, mese, nomeFile: `${mm}_Telepass_${MESI[mese]}_${anno}.xlsx`, foglio: `${mm}_Telepass_${MESI[mese]}_${anno}`,
     intestazione, righe, iData, iOra, iImporto: iImp, iStation: iStato, settimane, stazioni, totali, perStation, totale: r2(totale),
-    nonMappati: nm, ricondotti: ric, areaC: { ...areaC, delta: r2(areaC.delta) }, fuoriMese, anomalie,
+    nonMappati: nm, ricondotti: ric, areaC: { ...areaC, delta: r2(areaC.delta) }, voci, accessiAreaC, fuoriMese, anomalie,
   };
 }
 

@@ -33,6 +33,14 @@ Il file "EUROPCAR <MESE> <ANNO>.xlsx" si trascina in Mezzi → Aggiorna da Lista
 - Mette il totale in `FlottaCostoMese` (fonte `FATTURA`).
 - Nel Cruscotto e nel Conto economico, nel mese della fattura, usa gli importi fatturati al posto dei canoni dei mezzi Europcar (`canoniConFatture` in `src/domain/flotta/fattureNoleggio.ts`). Il consuntivo contabile, dove c'è, vale comunque prima di tutto.
 
+## Ogni mese: Telepass, pedaggi e Area C
+
+Il titolare (o l'ufficio) elabora il CSV Telepass in Carburante e Telepass → Telepass (`/carburante-telepass/telepass`). Richiesta #6 del sito, 11/12/2026:
+- Il totale di ogni station si divide in **pedaggi**, **Area C** e **altro** (`voceTelepass` in `src/domain/telepass/telepass.ts`): Area C = pagata con la targa o Movimento "Area C Milano"; pedaggi = Movimento "Pedaggio" più gli RMPP del mese; altro = parcheggi, traghetti e, nei mesi importati dal PVT, la ZTL di DER2. Si salva in `TelepassRun.vociJson`.
+- Salvando l'elaborazione il sito tiene gli **accessi Area C** in `TelepassAreaCAccesso`: giorno e targa (l'Area C si paga a giornata: l'orario 00:00:01 del file non è vero), sempre 7,50 € a DLO4; quelli che Telepass scrive a 4,50 € restano in `importoFile`. Ricaricare un mese lo sostituisce.
+- Dove si vedono: la tabella delle voci nella pagina Telepass, la colonna Area C nello storico, i fogli **Voci** e **Area C** dell'Excel, il riquadro "Accessi Area C mese per mese" in `/carburante-telepass/area-c` e le viste `telepass_q8_mese` e `telepass_area_c` dell'assistente.
+- Gennaio–novembre 2026 sono recuperati dai file elaborati: 1.904 accessi, 14.280 €. Luglio aveva 134 accessi a 4,50 €: portati a 7,50 €, quindi +402 € su DLO4.
+
 ## Mezzi di proprietà e scadenze
 
 I mezzi di proprietà, oggi solo GD076DP in DLO2, hanno `proprieta = true` nella scheda (`Vehicle`). L'aggiornamento dalla Lista Targhe non li tocca (`src/lib/flotta/aggiorna.ts`) e non ricevono un canone stimato. Bollo, revisione e assicurazione si scrivono nella scheda del mezzo. Il lavoro notturno (`avvisaScadenzeMezzi` in `src/lib/flotta/scadenze.ts`, regola in `src/domain/flotta/scadenze.ts`) manda un avviso ai super admin 30, 14, 7 e 1 giorno prima e alla scadenza, una volta sola per soglia (`AvvisoScadenzaMezzo`). Nei Controlli c'è il semaforo "Bollo, revisione e assicurazione in scadenza".

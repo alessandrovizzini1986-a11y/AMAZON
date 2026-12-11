@@ -6,8 +6,9 @@ import { avvisa } from "@/lib/avvisi";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MESI } from "@/domain/telepass/comune";
-import { elaboraTelepass, type EsitoTelepass } from "@/domain/telepass/telepass";
+import { MESI, ordinaStation } from "@/domain/telepass/comune";
+import { elaboraTelepass, NOMI_VOCI, sommaVoci, type EsitoTelepass, type VociTelepass } from "@/domain/telepass/telepass";
+import { ThSpiegato } from "@/components/ThSpiegato";
 import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaTelepassRun } from "../actions";
@@ -84,6 +85,11 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
     }
   };
 
+  // il totale di ogni station diviso in pedaggi, Area C e altro; gli RMPP del mese sono pedaggi non pagati e si aggiungono ai pedaggi
+  const voci: Record<string, VociTelepass> = e ? Object.fromEntries([...new Set([...Object.keys(e.voci), ...Object.keys(rieRmpp?.perStation ?? {})])].sort(ordinaStation)
+    .map((st) => [st, sommaVoci([e.voci[st] ?? { pedaggi: 0, areaC: 0, altro: 0 }, { pedaggi: -(rieRmpp?.perStation[st] ?? 0), areaC: 0, altro: 0 }])])) : {};
+  const totVoci = sommaVoci(Object.values(voci));
+
   const genera = async () => { if (e) { setLavoro(true); try { await scarica((await import("@/lib/telepass/excelTelepass")).excelTelepass(e, ztlMese, rmppMese?.righe ?? []), e.nomeFile); } finally { setLavoro(false); } } };
   const salva = async () => {
     if (!e) return;
@@ -94,6 +100,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
       totale: Math.round((e.totale - (rieRmpp ? Object.values(rieRmpp.perStation).reduce((a, v) => a + v, 0) : 0)) * 100) / 100,
       totali: rieRmpp ? Object.fromEntries([...new Set([...Object.keys(e.totali), ...Object.keys(rieRmpp.perStation)])].map((st) => [st, { ...(e.totali[st] ?? {}), ...(rieRmpp.perStation[st] ? { RMPP: -rieRmpp.perStation[st] } : {}) }])) : e.totali,
       anomalie: e.anomalie.map((a) => ({ ...a })),
+      voci, accessiAreaC: e.accessiAreaC,
     });
     setSalvata(true);
     avvisa("Elaborazione Telepass salvata");
@@ -151,6 +158,26 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
             {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT")} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
             <Griglia titolo="STATION" settimane={e.settimane} stazioni={e.stazioni} totali={e.totali} perStation={e.perStation} totale={e.totale} />
             <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP e le Anomalie. Foglio RMPP: {!rmppMese ? "vuoto, carica il file RMPP del mese qui sopra" : `${rmppMese.righe.length} rapporti = ${eur(rieRmpp!.totale)} € (${Object.entries(rieRmpp!.perStation).map(([st, v]) => `${st} ${eur(v)}`).join(", ")})`}.{rieRmpp && rieRmpp.senzaStation.length > 0 && <b className="text-warn"> {rieRmpp.senzaStation.length} rapporti senza station ({[...new Set(rieRmpp.senzaStation.map((x) => x.targa))].join(", ")}): nel PVT non vengono sommati, correggi la colonna DS nel file e ricaricalo.</b>}{rieRmpp && rieRmpp.doppi.length > 0 && <b className="text-warn"> Rapporti presenti due volte: {rieRmpp.doppi.join(", ")}.</b>} Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>
+          </section>
+
+          <section className="card overflow-x-auto p-4 md:p-5">
+            <h2 className="mb-1 text-[19px] font-semibold">Pedaggi, Area C e altro per station<Guida cosa={"Il totale del mese di ogni station diviso in tre voci: pedaggi autostradali, accessi all'Area C di Milano, altro (parcheggi convenzionati, traghetti)."} da={"il file Telepass del mese: la colonna Movimento dice di che voce è ogni transazione; gli accessi Area C sono quelli pagati con la targa. Gli RMPP del mese, pedaggi non pagati, si aggiungono ai pedaggi."} come={"Somma degli importi di ogni voce. Area C: ogni accesso vale 7,50 € e va a DLO4 (regola del 3/11/2026). Pedaggi + Area C + altro = totale della station."} perche={"Per sapere quanto costa l'Area C mese per mese senza aspettare il consuntivo contabile. Salvando l'elaborazione il sito tiene anche l'elenco degli accessi Area C (giorno e targa: l'Area C si paga una volta al giorno)."} /></h2>
+            <p className="mb-3 text-sm text-ink-muted">{e.accessiAreaC.length} accessi Area C nel file{e.areaC.importiCorretti ? `, di cui ${e.areaC.importiCorretti} con un importo diverso da 7,50 € portato a 7,50 €` : ""}.</p>
+            <table className="table-base text-sm">
+              <thead><tr>
+                <ThSpiegato cosa="La station a cui va il costo, dalla mappa dei dispositivi.">Station</ThSpiegato>
+                <ThSpiegato cosa="Pedaggi autostradali del mese, con gli RMPP." come="Somma delle transazioni con Movimento «Pedaggio» più gli RMPP del mese." da="file Telepass e file RMPP">{NOMI_VOCI.pedaggi} €</ThSpiegato>
+                <ThSpiegato cosa="Accessi all'Area C di Milano." come="Numero di accessi × 7,50 €." da="file Telepass, righe pagate con la targa">{NOMI_VOCI.areaC} €</ThSpiegato>
+                <ThSpiegato cosa="Le altre transazioni: parcheggi convenzionati, traghetti." come="Somma delle transazioni che non sono pedaggi né Area C." da="file Telepass">{NOMI_VOCI.altro} €</ThSpiegato>
+                <ThSpiegato cosa="Il costo Telepass della station nel mese." come="Pedaggi + Area C + altro." da="file Telepass e file RMPP">Totale €</ThSpiegato>
+              </tr></thead>
+              <tbody>
+                {Object.entries(voci).map(([st, v]) => (
+                  <tr key={st}><td className="font-semibold">{st}</td><td className="font-mono">{eur(v.pedaggi)}</td><td className="font-mono">{v.areaC ? eur(v.areaC) : "—"}</td><td className="font-mono">{v.altro ? eur(v.altro) : "—"}</td><td className="font-mono font-semibold">{eur(v.pedaggi + v.areaC + v.altro)}</td></tr>
+                ))}
+                <tr className="font-semibold"><td>Totale</td><td className="font-mono">{eur(totVoci.pedaggi)}</td><td className="font-mono">{eur(totVoci.areaC)}</td><td className="font-mono">{eur(totVoci.altro)}</td><td className="font-mono">{eur(totVoci.pedaggi + totVoci.areaC + totVoci.altro)}</td></tr>
+              </tbody>
+            </table>
           </section>
         </>
       )}
