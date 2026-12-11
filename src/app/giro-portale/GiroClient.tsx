@@ -1,0 +1,117 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { PORTALE, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
+import { mappa, mappaRotte } from "@/lib/portale-sync/mappers";
+import { VERSIONE_CONTRATTO, type Lotto } from "@/lib/portale-sync/lotto";
+import { chiudiGiro, pianoGiro, salvaLottoGiro, type PianoGiro } from "@/app/(app)/portale-amazon/actions";
+
+type Riga = { testo: string; tipo: "ok" | "errore" | "info" };
+const BLOCCHI: Record<string, string> = {
+  login: "Amazon chiede di rifare il login: entra di nuovo nel portale e premi ancora il segnalibro. Il giro riprende da dove si è fermato.",
+  captcha: "Amazon chiede una verifica (captcha): il giro si ferma. Apri il portale a mano, controlla che vada tutto bene e riprova più tardi.",
+  "403": "Amazon ha negato l'accesso a un dato (403): il giro si ferma. Avvisa il titolare.",
+};
+
+/** Fa il giro: chiede al segnalibro (finestra del portale) le letture del piano, legge le risposte e le salva a lotti. */
+export function GiroClient() {
+  const [righe, setRighe] = useState<Riga[]>([]);
+  const [fatte, setFatte] = useState(0);
+  const [totali, setTotali] = useState(0);
+  const [fine, setFine] = useState<string | null>(null);
+  const partito = useRef(false);
+  const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-40), { testo, tipo }]);
+
+  useEffect(() => {
+    if (partito.current) return;
+    partito.current = true;
+    const portale = window.opener as Window | null;
+    if (!portale) { setFine("Questa finestra si apre dal segnalibro «FleetDSP – Giro portale», premuto sulla pagina di logistics.amazon.it."); return; }
+    const attesa = new Map<number, (m: MessaggioPortale) => void>();
+    let id = 0, pausaMs = 1500;
+    const ascolta = (ev: MessageEvent) => {
+      if (ev.origin !== PORTALE || ev.source !== portale) return;
+      const m = ev.data as MessaggioPortale;
+      if (m?.tipo === "risposta") { attesa.get(m.id)?.(m); attesa.delete(m.id); }
+    };
+    window.addEventListener("message", ascolta);
+    const leggi = (r: Richiesta) => new Promise<MessaggioPortale>((ok) => {
+      const n = ++id;
+      const t = setTimeout(() => { attesa.delete(n); ok({ tipo: "risposta", id: n, status: 0, errore: "nessuna risposta dalla pagina di Amazon (è ancora aperta?)" }); }, 90_000);
+      attesa.set(n, (m) => { clearTimeout(t); ok(m); });
+      portale.postMessage({ tipo: "chiama", id: n, percorso: r.percorso, parametri: r.parametri, pausaMs }, PORTALE);
+    });
+
+    (async () => {
+      const esito = { chiamate: 0, salvate: 0, errori: 0, righeStazione: 0, righeDriver: 0, righeRotte: 0, periodoDa: "", periodoA: "", fermato: null as string | null };
+      let piano: PianoGiro | null = null;
+      try {
+        log("Collegamento al portale…");
+        const lc = await leggi({ percorso: "/performance/listCompanies", parametri: {} });
+        if (lc.blocco) throw new Error(BLOCCHI[lc.blocco]);
+        const co = (lc.body as { records?: { shortCode: string; companyId: string }[] })?.records?.[0];
+        if (!co) throw new Error("Il portale non risponde con i dati dell'azienda: sei entrato in logistics.amazon.it?");
+        const ls = await leggi({ percorso: "/performance/listStations", parametri: { dspId: co.companyId } });
+        if (ls.blocco) throw new Error(BLOCCHI[ls.blocco]);
+        const stazioni = ((ls.body as { records?: { shortCode: string; serviceAreaId: string }[] })?.records ?? []).map((s) => ({ codice: String(s.shortCode), serviceAreaId: String(s.serviceAreaId ?? "") }));
+        piano = await pianoGiro({ dsp: co.shortCode, stazioni });
+        pausaMs = piano.pausaMs;
+        setTotali(piano.chiamate.length + piano.oggiStazioni.length);
+        log(`${piano.chiamate.length} letture di dati mancanti o da rileggere${piano.rimandate ? ` (${piano.rimandate} rimandate al prossimo giro)` : ""}, più le rotte di oggi di ${piano.oggiStazioni.length} station.`);
+        const lotto = (c: { fonte: string; stazione: string; periodi: string[] }, righe: Record<string, unknown>[], errore?: string): Lotto => ({
+          versione: VERSIONE_CONTRATTO, agenteId: "browser", giroId: piano!.giroId, fonte: c.fonte, stazione: c.stazione, periodi: c.periodi,
+          esito: errore ? "errore" : righe.length ? "ok" : "vuoto", righe: errore ? [] : righe, errore, scaricatoIl: new Date().toISOString(),
+        });
+        const salva = async (l: Lotto) => {
+          const r = await salvaLottoGiro(l);
+          esito.salvate += r.salvate;
+          if (l.fonte === "stazione_giorno") esito.righeStazione += r.salvate;
+          if (l.fonte === "driver_giorno") esito.righeDriver += r.salvate;
+          if (l.fonte === "rotte_giorno") esito.righeRotte += r.salvate;
+          for (const p of l.periodi) if (/^\d{4}-\d{2}-\d{2}$/.test(p)) { if (!esito.periodoDa || p < esito.periodoDa) esito.periodoDa = p; if (p > esito.periodoA) esito.periodoA = p; }
+        };
+        for (const c of piano.chiamate) {
+          const r = await leggi(c.richiesta);
+          esito.chiamate++; setFatte((x) => x + 1);
+          if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
+          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`${c.fonte} ${c.stazione} ${c.da}: errore ${r.status}`, "errore"); continue; }
+          let righe = mappa(c.fonte, c.stazione, r.body, c.dataSetId);
+          if (c.fonte === "rotte_giorno") righe = righe.map((x) => ({ data: c.da, ...x }));
+          await salva(lotto(c, righe));
+          log(`${c.fonte} · ${c.stazione} · ${c.da === c.a ? c.da : `${c.da} → ${c.a}`}: ${righe.length} righe`, "ok");
+        }
+        for (const s of piano.oggiStazioni) {
+          const r = await leggi(s.richiesta);
+          esito.chiamate++; setFatte((x) => x + 1);
+          if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
+          const c = { fonte: "rotte_oggi", stazione: s.stazione, periodi: [piano.oggi] };
+          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); continue; }
+          const righe = mappaRotte(s.stazione, r.body).map((x) => ({ data: piano!.oggi, ...x }));
+          await salva(lotto(c, righe));
+          log(`rotte di oggi · ${s.stazione}: ${righe.length}`, "ok");
+        }
+        setFine(`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}. Puoi chiudere questa finestra.`);
+      } catch (e) {
+        setFine(e instanceof Error ? e.message : String(e));
+      } finally {
+        portale.postMessage({ tipo: "fine" }, PORTALE);
+        window.removeEventListener("message", ascolta);
+        if (piano) await chiudiGiro(piano.giroId, { ...esito, periodoDa: esito.periodoDa || piano.oggi, periodoA: esito.periodoA || piano.oggi }).then((x) => x.collegati && log(`${x.collegati} driver nuovi collegati alle persone.`, "ok")).catch(() => {});
+        if (window.opener && !fine) try { (window.opener as Window).focus(); } catch { /* finestra del portale chiusa */ }
+      }
+    })();
+    return () => window.removeEventListener("message", ascolta);
+  }, []);
+
+  const pct = totali ? Math.round((fatte / totali) * 100) : 0;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-3 w-full overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-all" style={{ width: `${pct}%` }} /></div>
+      <p className="text-sm font-semibold">{totali ? `${fatte} di ${totali} letture (${pct}%)` : "Preparazione del giro…"}</p>
+      {fine && <p className="rounded-control bg-surface-2 px-3 py-2 text-sm font-semibold" role="status">{fine}</p>}
+      <ul className="max-h-[50vh] overflow-auto text-xs">
+        {righe.map((r, i) => <li key={i} className={r.tipo === "errore" ? "text-danger" : r.tipo === "ok" ? "text-ink" : "text-ink-muted"}>{r.testo}</li>)}
+      </ul>
+      {fine && <a className="btn-secondary self-start" href="/portale-amazon" target="_blank" rel="noopener">Vedi rotte contro forecast</a>}
+    </div>
+  );
+}

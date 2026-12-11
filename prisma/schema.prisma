@@ -2376,39 +2376,9 @@ model LuogoMappa {
   cercatoIl DateTime @default(now())
 }
 
-// ---------- Sincronizzazione automatica col portale Amazon (agente sul PC di casa) ----------
-// Il login ad Amazon lo fa il titolare sul PC: qui non arrivano mai password, codici 2FA, cookie o PDF, solo dati.
-// Impostazioni in AppConfig (portale.*). Chi vede la pagina: super admin + AppConfig portale.utenti.
-
-/// Un agente = un PC autorizzato. Del token si salva solo l'impronta SHA-256; si revoca dalla pagina Portale Amazon.
-model PortaleAgente {
-  id            String           @id // es. "pc-casa"
-  tokenHash     String
-  creatoIl      DateTime         @default(now())
-  creatoDaId    String?
-  revocatoIl    DateTime?
-  ultimoBattito DateTime?
-  sessione      String           @default("login_richiesto") // ok | login_richiesto | login_in_corso | bloccato
-  dettaglio     String?
-  versione      String?
-  giroInCorso   Json?
-  ultimoGiroOk  DateTime?
-  comandi       PortaleComando[]
-}
-
-/// Comandi dal sito all'agente (Riconnetti, Sincronizza ora, Pausa, Riprendi): l'agente li prende al battito.
-model PortaleComando {
-  id         String        @id @default(cuid())
-  agenteId   String
-  agente     PortaleAgente @relation(fields: [agenteId], references: [id], onDelete: Cascade)
-  tipo       String // login | sincronizza_ora | pausa | riprendi
-  creatoIl   DateTime      @default(now())
-  creatoDaId String
-  creatoDa   String
-  presoIl    DateTime?
-
-  @@index([agenteId, presoIl])
-}
+// ---------- Giro del portale Amazon (dal browser, con il segnalibro «FleetDSP – Giro portale») ----------
+// Il login ad Amazon lo fa chi esegue il giro, nel suo browser: qui non arrivano mai password, codici 2FA, cookie o PDF, solo dati.
+// Impostazioni in AppConfig (portale.*). Chi fa il giro: super admin + AppConfig portale.utenti.
 
 /// Registro di cosa è stato sincronizzato, per fonte, station e periodo: il pianificatore lo usa per sapere cosa manca.
 model PortaleSyncPeriodo {
@@ -2459,7 +2429,7 @@ model ScorecardStazione {
   @@id([stazione, settimana])
 }
 
-/// Rotte di OGGI dal giro live (default alle 14): dato provvisorio, si sostituisce a ogni giro live e si cancella quando
+/// Rotte di OGGI dal giro (di solito alle 14): dato provvisorio, si sostituisce a ogni giro live e si cancella quando
 /// arrivano le rotte definitive di quel giorno (eccezione voluta al "mai cancellare per assenza").
 model RottaLive {
   data             String

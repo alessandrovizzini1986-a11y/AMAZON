@@ -1,34 +1,4 @@
 -- CreateTable
-CREATE TABLE "PortaleAgente" (
-    "id" TEXT NOT NULL,
-    "tokenHash" TEXT NOT NULL,
-    "creatoIl" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "creatoDaId" TEXT,
-    "revocatoIl" TIMESTAMP(3),
-    "ultimoBattito" TIMESTAMP(3),
-    "sessione" TEXT NOT NULL DEFAULT 'login_richiesto',
-    "dettaglio" TEXT,
-    "versione" TEXT,
-    "giroInCorso" JSONB,
-    "ultimoGiroOk" TIMESTAMP(3),
-
-    CONSTRAINT "PortaleAgente_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "PortaleComando" (
-    "id" TEXT NOT NULL,
-    "agenteId" TEXT NOT NULL,
-    "tipo" TEXT NOT NULL,
-    "creatoIl" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "creatoDaId" TEXT NOT NULL,
-    "creatoDa" TEXT NOT NULL,
-    "presoIl" TIMESTAMP(3),
-
-    CONSTRAINT "PortaleComando_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
 CREATE TABLE "PortaleSyncPeriodo" (
     "fonte" TEXT NOT NULL,
     "stazione" TEXT NOT NULL,
@@ -92,11 +62,5 @@ CREATE TABLE "RottaLive" (
 );
 
 -- CreateIndex
-CREATE INDEX "PortaleComando_agenteId_presoIl_idx" ON "PortaleComando"("agenteId", "presoIl");
-
--- CreateIndex
 CREATE INDEX "PortaleSyncPeriodo_esito_idx" ON "PortaleSyncPeriodo"("esito");
-
--- AddForeignKey
-ALTER TABLE "PortaleComando" ADD CONSTRAINT "PortaleComando_agenteId_fkey" FOREIGN KEY ("agenteId") REFERENCES "PortaleAgente"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

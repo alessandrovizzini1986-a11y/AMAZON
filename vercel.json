@@ -25,6 +25,14 @@
     {
       "path": "/api/telematica/sera",
       "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/portale/promemoria",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/portale/promemoria",
+      "schedule": "0 13 * * *"
     }
   ]
 }
