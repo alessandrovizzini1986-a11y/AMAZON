@@ -1,12 +1,24 @@
-/** Manda al registro un errore del browser (api/errore-client). Non fa mai fallire chi lo chiama. */
-export function segnalaErrore(dove: string, e: unknown, digest?: string) {
+/** Un codice breve da dettare o fotografare: E + giorno e mese + 4 caratteri (senza 0/O e 1/I, che si confondono). */
+export function codiceErrore(): string {
+  const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", d = new Date();
+  const gm = `${String(d.getDate()).padStart(2, "0")}${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return `E${gm}-${Array.from({ length: 4 }, () => a[Math.floor(Math.random() * a.length)]).join("")}`;
+}
+
+/**
+ * Manda al registro un errore del browser (api/errore-client, AuditLog "errore.client" con il codice nel meta) e
+ * restituisce il codice da mostrare. Non fa mai fallire chi lo chiama.
+ */
+export function segnalaErrore(dove: string, e: unknown, digest?: string): string {
+  const codice = codiceErrore();
   try {
     const err = e instanceof Error ? e : new Error(String(e));
     void fetch("/api/errore-client", {
       method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
-      body: JSON.stringify({ dove, messaggio: err.message, stack: err.stack?.split("\n").slice(0, 12).join("\n"), url: location.pathname, digest }),
+      body: JSON.stringify({ codice, dove, messaggio: err.message, stack: err.stack?.split("\n").slice(0, 12).join("\n"), url: location.pathname, digest }),
     }).catch(() => null);
   } catch { /* niente */ }
+  return codice;
 }
 
 /**
