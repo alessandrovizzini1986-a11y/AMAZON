@@ -7,6 +7,7 @@ import { Notifiche } from "@/components/Notifiche";
 import { paginaIniziale } from "@/components/navModel";
 import { chiaveTour, haTour, passiTour } from "@/content/tour";
 import { Gattino } from "@/components/gattino/Gattino";
+import { ProtezioneGattino } from "@/components/gattino/Protezione";
 import { gattinoDi, padroniGattino } from "@/lib/telefoni/gattino";
 
 export default async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
@@ -26,7 +27,9 @@ async function AvvisiPersonali({ userId }: { userId: string }) {
   let n: { id: string; titolo: string; testo: string; href: string | null; etichetta: string | null }[] = [];
   try { n = await db.notificaUtente.findMany({ where: { userId, lettaIl: null }, orderBy: { creataIl: "asc" }, take: 5, select: { id: true, titolo: true, testo: true, href: true, etichetta: true } }); } catch { /* tabella non ancora creata: nessun avviso */ }
   // l'incarico del censimento SIM lo consegna il gattino a chi lo ha (components/gattino): qui non si ripete
-  if (n.some((x) => x.titolo.startsWith("Censimento SIM")) && (await padroniGattino()).includes(userId)) n = n.filter((x) => !x.titolo.startsWith("Censimento SIM"));
+  try {
+    if (n.some((x) => x.titolo.startsWith("Censimento SIM")) && (await padroniGattino()).includes(userId)) n = n.filter((x) => !x.titolo.startsWith("Censimento SIM"));
+  } catch { /* senza l'elenco si vede l'avviso normale */ }
   return <Notifiche notifiche={n} />;
 }
 
@@ -34,7 +37,7 @@ async function AvvisiPersonali({ userId }: { userId: string }) {
 async function GattinoDelCensimento({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
   const g = await gattinoDi(user).catch(() => null);
   if (!g) return null;
-  return <Gattino utente={user.name.trim().split(/\s+/)[0] || user.name} g={JSON.parse(JSON.stringify(g))} />;
+  return <ProtezioneGattino><Gattino utente={user.name.trim().split(/\s+/)[0] || user.name} g={JSON.parse(JSON.stringify(g))} /></ProtezioneGattino>;
 }
 
 /** Tour di benvenuto: parte da solo se l'utente non l'ha ancora fatto con il ruolo che ha adesso. */
