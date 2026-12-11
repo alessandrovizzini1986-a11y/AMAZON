@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { ricaricaSeVersioneVecchia, segnalaErrore } from "@/lib/erroreClient";
 
 export default function RootError({
   error,
@@ -11,6 +12,8 @@ export default function RootError({
 }) {
   useEffect(() => {
     console.error(error);
+    segnalaErrore("pagina", error, error.digest);
+    ricaricaSeVersioneVecchia(error);
   }, [error]);
 
   return (
