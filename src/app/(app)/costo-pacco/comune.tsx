@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { TipoPeriodo } from "@/lib/costo-pacco/periods";
 
-/** Schede del Costo per pacco: Driver, Collegamento e Importa solo per il super admin (nomi dei driver). */
+/** Schede del Costo per pacco: Driver e Collegamento solo per il super admin (nomi dei driver). I dati arrivano da Dati Amazon. */
 export function SchedeCpp({ attiva, superAdmin }: { attiva: string; superAdmin: boolean }) {
   const schede = [
     { href: "/costo-pacco", label: "Panoramica" },
     ...(superAdmin ? [{ href: "/costo-pacco/driver", label: "Driver" }, { href: "/costo-pacco/collegamento", label: "Collegamento driver" }] : []),
     { href: "/costo-pacco/qualita", label: "Qualità dei dati" },
-    ...(superAdmin ? [{ href: "/costo-pacco/importa", label: "Importa dal portale" }] : []),
+    { href: "/portale-amazon", label: "Dati Amazon (giro del portale)" },
   ];
   return (
     <nav aria-label="Parti del costo per pacco" className="flex flex-wrap gap-2 text-sm">

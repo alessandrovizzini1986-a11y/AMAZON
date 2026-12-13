@@ -211,7 +211,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "portale_amazon", titolo: "Dati del portale Amazon caricati: copertura, ultimo caricamento, driver collegati", pagina: "/costo-pacco/qualita",
-    descr: "Stato dei dati del portale Amazon (Costo per pacco): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Si estrae ogni settimana con il preferito «Estrattore FleetDSP» (Segnalibri) e si carica in Costo per pacco → Importa. Nessun filtro.",
+    descr: "Stato dei dati del portale Amazon (Costo per pacco): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Arriva dal giro del portale di ogni giorno (preferito «FleetDSP – Giro portale», pagina Soldi → Amazon → Dati Amazon). Nessun filtro.",
     righe: async () => {
       const [st, imp, tot, coll] = await Promise.all([
         db.volumeStazioneGiorno.groupBy({ by: ["stazione"], _min: { data: true }, _max: { data: true }, _count: { _all: true }, _sum: { spediti: true } }),

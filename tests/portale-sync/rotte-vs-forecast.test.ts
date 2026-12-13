@@ -1,51 +1,80 @@
 import { describe, it, expect } from 'vitest';
-import { rotteVsForecast, rottePerGiorno, type RigaRotta, type RigaForecast } from '@/lib/portale-sync/rotte-vs-forecast';
+import { categoriaClasse, categoriaServizio, confrontoSettimana, rottePerGiorno, type RigaForecast, type RigaRotta } from '@/lib/portale-sync/rotte-vs-forecast';
 
-// settimana Amazon 2026-W50 = dom 6/12 - sab 12/12; oggi giovedi 10/12
-const OGGI = '2026-12-10';
-const r = (data: string, stazione: string, tid: string, pacchi: number): RigaRotta => ({ data, stazione, transporter_id: tid, tipo_servizio: 'Standard Parcel', pacchi_consegnati: pacchi });
-const fc = (data: string, stazione: string, rotte: number): RigaForecast => ({ data, stazione, tipo_servizio: 'Standard Parcel', rotte });
-const giorni = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];
+// Dati inventati. Settimana Amazon 2026-W50: domenica 06/12 - sabato 12/12. "Oggi" = martedì 08/12.
+const OGGI = '2026-12-08';
+const r = (data: string, stazione: string, tid: string, pacchi: number, tipo = 'Standard Parcel'): RigaRotta => ({ data, stazione, transporter_id: tid, tipo_servizio: tipo, pacchi_consegnati: pacchi });
+const fc = (data: string, stazione: string, next: number, same = 0, mfn = 0): RigaForecast => ({ data, stazione, next, same, mfn });
+const mappa = new Map([['Multi-Use', 'same'], ['MFN Pickup - Large Full Van', 'mfn'], ['Standard Parcel', 'next']] as const);
 
-describe('rottePerGiorno', () => {
-  it('conta driver con PIU\' di 10 pacchi, una volta sola', () => {
-    const m = rottePerGiorno([r(OGGI, 'DER1', 'A', 11), r(OGGI, 'DER1', 'B', 10), r(OGGI, 'DER1', 'C', 6), r(OGGI, 'DER1', 'C', 6), r(OGGI, 'DER1', '', 50)]);
-    expect(m.get(`${OGGI}|DER1`)).toBe(2); // A (11) e C (6+6); B esattamente 10 -> no; senza transporter -> no
+describe('tipi di rotta', () => {
+  it('come il file forecast, poi il nome', () => {
+    expect(categoriaClasse('SD_B')).toBe('same');
+    expect(categoriaClasse('ND_SWA')).toBe('mfn');
+    expect(categoriaClasse('ND_CARGOBIKE')).toBe('next');
+    expect(categoriaServizio('Multi-Use', new Map(mappa))).toBe('same');
+    expect(categoriaServizio('Sameday Parcel')).toBe('same');
+    expect(categoriaServizio('MFN Pickup - Large Full Van')).toBe('mfn');
+    expect(categoriaServizio('Nursery Route Level 2')).toBe('next');
   });
 });
 
-describe('rotteVsForecast', () => {
-  const forecast = [...giorni.map(d => fc(d, 'DER1', 10)), ...giorni.map(d => fc(d, 'DLO2', 20))];
-  const tante = (d: string, s: string, n: number) => Array.from({ length: n }, (_, i) => r(d, s, `${s}${i}`, 100));
-  const rotte = [
-    ...tante('2026-12-06', 'DER1', 10), ...tante('2026-12-07', 'DER1', 9), ...tante('2026-12-08', 'DER1', 11), ...tante('2026-12-09', 'DER1', 8),
-    ...tante('2026-12-06', 'DLO2', 22), ...tante('2026-12-07', 'DLO2', 22), ...tante('2026-12-08', 'DLO2', 22), ...tante('2026-12-09', 'DLO2', 22),
-    ...tante(OGGI, 'DER1', 7), // live delle 14:00
-    ...tante('2026-12-05', 'DER1', 50), // settimana precedente: ignorata
+describe('rottePerGiorno: come le paga Amazon', () => {
+  it('next: rotte con più di 10 pacchi, cargo bike 2 blocchi = 1 rotta; MFN: ogni rotta', () => {
+    const m = rottePerGiorno([
+      r(OGGI, 'DER1', 'A', 11), r(OGGI, 'DER1', 'B', 10), r(OGGI, 'DER1', 'C', 6), r(OGGI, 'DER1', 'C', 40), r(OGGI, 'DER1', '', 50),
+      r(OGGI, 'DER1', 'K', 30, 'Cargo Electric Bicycle'), r(OGGI, 'DER1', 'K', 30, 'Cargo Electric Bicycle'), r(OGGI, 'DER1', 'K2', 30, 'Cargo Electric Bicycle'),
+      r(OGGI, 'DER1', 'D', 0, 'MFN Pickup - Large Full Van'),
+    ]);
+    expect(m.get(`${OGGI}|DER1|next`)).toBe(3); // A, la seconda rotta di C (un driver su 2 rotte conta 2), cargo 3 blocchi = 1 rotta
+    expect(m.get(`${OGGI}|DER1|mfn`)).toBe(1);
+  });
+  it('same day: mattino (ciclo A) più il maggiore dei cicli del pomeriggio', () => {
+    const sd = (tid: string, ora: string, tipo = 'Sameday Parcel') => ({ ...r(OGGI, 'DLO2', tid, 5, tipo), partenza: `${OGGI}T${ora}:00:00.000Z` });
+    const m = rottePerGiorno([sd('a1', '06'), sd('a2', '06'), sd('b1', '14', 'Multi-Use'), sd('b2', '14', 'Multi-Use'), sd('b3', '14', 'Multi-Use'), sd('c1', '18'), sd('c2', '18')], { mappa: new Map(mappa) });
+    expect(m.get(`${OGGI}|DLO2|same`)).toBe(5); // 2 + max(3, 2)
+  });
+});
+
+describe('confrontoSettimana: mele con mele', () => {
+  const forecast = [
+    fc('2026-12-06', 'DER1', 10), fc('2026-12-07', 'DER1', 20, 4, 2), fc('2026-12-08', 'DER1', 20), fc('2026-12-09', 'DER1', 30),
+    fc('2026-12-07', 'DLO2', 15),
   ];
-
-  it('senza oggi: settimana fino a ieri', () => {
-    const [der1, dlo2, tot] = rotteVsForecast(rotte, forecast, OGGI);
-    expect(der1.settimana).toBe('2026-W50');
-    expect(der1.settimanaFinoAOggi).toEqual({ rotte: 38, forecast: 40, differenza: -2, differenzaPct: -5 });
-    expect(dlo2.settimanaFinoAOggi).toEqual({ rotte: 88, forecast: 80, differenza: 8, differenzaPct: 10 });
-    expect(tot.stazione).toBe('*');
-    expect(tot.settimanaFinoAOggi).toEqual({ rotte: 126, forecast: 120, differenza: 6, differenzaPct: 5 });
-    expect(der1.forecastSettimanaIntera).toBe(70);
-    expect(der1.giorni.map(g => g.differenzaPct)).toEqual([0, -10, 10, -20]);
-    expect(der1.affidabile).toBe(true);
+  const rotte = [
+    ...Array.from({ length: 9 }, (_, i) => r('2026-12-06', 'DER1', `d${i}`, 50)),
+    ...Array.from({ length: 22 }, (_, i) => r('2026-12-07', 'DER1', `d${i}`, 50)),
+    r('2026-12-07', 'DER1', 's1', 30, 'Sameday Parcel'), r('2026-12-07', 'DER1', 'm1', 0, 'MFN Pickup - Large Full Van'),
+  ];
+  it('il forecast si prende solo dei giorni con le rotte scaricate, per ogni DS', () => {
+    // DER1 ha domenica e lunedì; DLO2 lunedì non è scaricato: resta fuori (prima usciva -100%)
+    const coperti = new Set(['2026-12-06|DER1', '2026-12-07|DER1']);
+    const c = confrontoSettimana(rotte, forecast, OGGI, { coperti, mappa: new Map(mappa) });
+    const der1 = c.stazioni.find((x) => x.stazione === 'DER1')!;
+    expect(der1.giorni).toEqual(['2026-12-06', '2026-12-07']);
+    expect(der1.next).toMatchObject({ rotte: 31, forecast: 30, differenza: 1, differenzaPct: 3.3 });
+    expect(der1.same).toMatchObject({ rotte: 1, forecast: 4, differenza: -3 });
+    expect(der1.mfn).toMatchObject({ rotte: 1, forecast: 2, differenza: -1, differenzaPct: -50 });
+    expect(der1.tutte).toMatchObject({ rotte: 33, forecast: 36 });
+    const dlo2 = c.stazioni.find((x) => x.stazione === 'DLO2')!;
+    expect(dlo2.tutte.forecast).toBe(0);
+    expect(dlo2.mancanti).toEqual(['2026-12-07']);
+    expect(c.totale.tutte).toMatchObject({ rotte: 33, forecast: 36 }); // il forecast di DLO2 non entra
+    expect(c.forecastSettimanaIntera).toBe(101);
+    // la somma dei tipi torna con il totale (prova del 9)
+    expect(c.totale.next.rotte + c.totale.same.rotte + c.totale.mfn.rotte).toBe(c.totale.tutte.rotte);
+    expect(c.totale.next.forecast + c.totale.same.forecast + c.totale.mfn.forecast).toBe(c.totale.tutte.forecast);
   });
-
-  it('con il live di oggi (parziale)', () => {
-    const [der1] = rotteVsForecast(rotte, forecast, OGGI, { includiOggi: true });
-    const oggi = der1.giorni[der1.giorni.length - 1];
-    expect(oggi).toMatchObject({ data: OGGI, rotte: 7, forecast: 10, parziale: true });
-    expect(der1.settimanaFinoAOggi.rotte).toBe(45);
+  it('oggi sta a parte, con le rotte assegnate, e non entra nel totale', () => {
+    const coperti = new Set(['2026-12-06|DER1', '2026-12-07|DER1']);
+    const live = [r(OGGI, 'DER1', 'x', 3), r(OGGI, 'DER1', 'y', 0, 'Sameday Parcel')];
+    const c = confrontoSettimana(rotte, forecast, OGGI, { coperti, live });
+    expect(c.oggi?.perStazione.find((x) => x.stazione === 'DER1')).toMatchObject({ rotte: { next: 1, same: 1, mfn: 0 }, forecast: { next: 20, same: 0, mfn: 0 } });
+    expect(c.totale.giorni).not.toContain(OGGI);
   });
-
-  it('giorno passato senza rotte sincronizzate -> non affidabile', () => {
-    const [der1] = rotteVsForecast(rotte.filter(x => x.data !== '2026-12-07'), forecast, OGGI);
-    expect(der1.affidabile).toBe(false);
-    expect(der1.giorni[1].senzaDati).toBe(true);
+  it('il lunedì mattina, con le rotte solo di domenica, confronta solo domenica', () => {
+    const c = confrontoSettimana(rotte.filter((x) => x.data === '2026-12-06'), forecast, '2026-12-07', { coperti: new Set(['2026-12-06|DER1']) });
+    expect(c.totale.giorni).toEqual(['2026-12-06']);
+    expect(c.totale.tutte).toMatchObject({ rotte: 9, forecast: 10, differenzaPct: -10 });
   });
 });

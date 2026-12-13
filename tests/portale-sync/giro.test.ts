@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { codiceSegnalibro, FONTI_GIRO, PERCORSI_PERMESSI, richiesta, richiestaOggi } from "@/lib/portale-sync/giro";
+import { codiceSegnalibro, FATTURE, FONTI_GIRO, PERCORSI_PERMESSI, richiesta, richiestaOggi, VERSIONE_SEGNALIBRO } from "@/lib/portale-sync/giro";
 import { pianificaGiro } from "@/lib/portale-sync/pianificatore";
 
 const codice = (sito: string) => decodeURIComponent(codiceSegnalibro(sito).slice("javascript:".length));
@@ -19,6 +19,21 @@ describe("segnalibro del giro", () => {
     for (const p of PERCORSI_PERMESSI) expect(c).toContain(p);
     expect(c).not.toMatch(/document\.cookie|localStorage/);
   });
+  it("risponde al saluto con la sua versione e passa i PDF senza leggerli", () => {
+    const c = codice("https://fleet.example.it");
+    expect(c).toContain(`V=${VERSIONE_SEGNALIBRO}`);
+    expect(c).toContain('m.tipo==="ciao"');
+    expect(c).toContain("%PDF-");
+    expect(c).toContain("r.pdf?[r.pdf]:[]");
+  });
+});
+
+describe("fatture nel giro", () => {
+  it("le letture delle fatture sono sui percorsi permessi, il PDF chiede il formato pdf", () => {
+    for (const r of [FATTURE.regioni(), FATTURE.elenco("R1", "APPROVED", "PAID_V2"), FATTURE.pdf("D-1")]) expect(PERCORSI_PERMESSI.some((p) => r.percorso.startsWith(p))).toBe(true);
+    expect(FATTURE.pdf("D-1")).toMatchObject({ formato: "pdf", parametri: { draftInvoiceNumber: "D-1" } });
+    expect(FATTURE.elenco("R1", "APPROVED", "PAID_V2").parametri).toEqual({ approvalStatus: "APPROVED", batchType: "EMPTY", regionId: "R1", status: "PAID_V2" });
+  });
 });
 
 describe("richieste del giro", () => {
@@ -37,7 +52,7 @@ describe("richieste del giro", () => {
     expect(richiesta(c, "PROF", stazioni).parametri).toMatchObject({ historicalDay: "true", localDate: "2026-12-10", serviceAreaId: "sa-2" });
     expect(richiestaOggi("2026-12-12", stazioni[0]).parametri).toMatchObject({ historicalDay: "false", localDate: "2026-12-12", serviceAreaId: "sa-1" });
   });
-  it("il giro dal browser non tocca ancora Harmony, piano mensile, scorecard PDF e fatture", () => {
+  it("il pianificatore del giro non tocca ancora Harmony, piano mensile e scorecard PDF; le fatture hanno un passo a parte", () => {
     expect(FONTI_GIRO.map((f) => f.id)).not.toEqual(expect.arrayContaining(["harmony_giorno"]));
     expect(FONTI_GIRO.some((f) => ["harmony_giorno", "piano_mensile", "scorecard_pdf", "fatture"].includes(f.id))).toBe(false);
   });

@@ -71,7 +71,7 @@ export async function salvaLotto(input: unknown): Promise<{ salvate: number }> {
         db.rottaLive.createMany({
           data: l.righe.filter((r) => testo(r.route_code)).map((r) => ({
             data: oggi, stazione: l.stazione, routeCode: testo(r.route_code), transporterId: testo(r.transporter_id), tipoServizio: testo(r.tipo_servizio),
-            pacchiConsegnati: intero(r.pacchi_consegnati), pacchiRimanenti: intero(r.pacchi_rimanenti), stopTotali: intero(r.stop_totali), stopCompletati: intero(r.stop_completati),
+            pacchiConsegnati: intero(r.pacchi_consegnati), pacchiRimanenti: intero(r.pacchi_rimanenti), stopTotali: intero(r.stop_totali), stopCompletati: intero(r.stop_completati), partenzaPianificata: testo(r.partenza_pianificata_utc) || null,
           })),
           skipDuplicates: true,
         }),

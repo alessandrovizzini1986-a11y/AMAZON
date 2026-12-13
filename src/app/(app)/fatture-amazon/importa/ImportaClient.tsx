@@ -10,7 +10,8 @@ import { daRigaPdf, ordinaRighe, tsv, type RigaFatt } from "@/domain/fatture/rig
 import { espandiFile, pagineDaPdf } from "@/lib/fatture/pdf";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Dropzone } from "@/components/Dropzone";
-import { registraEsportazione, rottePagateMenoIn, verificaNumeri, type FatturaDaRegistrare } from "./actions";
+import { registraEsportazione, rottePagateMenoIn, verificaNumeri } from "./actions";
+import { fatturaDaRegistrare, lottiFatture, type FatturaDaRegistrare } from "@/domain/fatture/daRegistrare";
 import { Aiuto } from "@/components/Aiuto";
 
 const eur = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -88,22 +89,8 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
   /** Al primo Scarica / Copia: salva fatture e righe nel registro, a lotti di massimo 500 righe. */
   const registra = async () => {
     if (registrato || !nuove.length) return;
-    const daInviare: FatturaDaRegistrare[] = nuove.map((e) => {
-      const f = e.fattura;
-      const primo = f.righe[0].Data;
-      return {
-        numero: e.numero, ds: f.ds!, tipo: f.tipoDoc, dataFattura: isoD(f.dataFattura) ?? isoD(f.periodoA) ?? isoD(primo)!, periodoDa: isoD(f.periodoDa) ?? isoD(primo)!,
-        periodoA: isoD(f.periodoA) ?? isoD(f.righe[f.righe.length - 1].Data)!, importoDovuto: f.importoDovuto ?? f.sommaTotale, sommaTotale: f.sommaTotale, sommaAvere: f.sommaAvere,
-        rifNotaCredito: f.rifNotaCredito, pdfNome: e.file, pdfSha256: e.sha256, righe: righe.filter((r) => r.numero === e.numero), sostituisci: e.stato === "da sostituire",
-      };
-    });
-    const lotti: FatturaDaRegistrare[][] = [];
-    let cur: FatturaDaRegistrare[] = [], n = 0;
-    for (const f of daInviare) {
-      if (n + f.righe.length > 500 && cur.length) { lotti.push(cur); cur = []; n = 0; }
-      cur.push(f); n += f.righe.length;
-    }
-    if (cur.length) lotti.push(cur);
+    const daInviare: FatturaDaRegistrare[] = nuove.map((e) => fatturaDaRegistrare(e.numero, e.fattura, e.file, e.sha256, righe.filter((r) => r.numero === e.numero), e.stato === "da sostituire"));
+    const lotti = lottiFatture(daInviare);
     let reg = 0;
     for (const [i, l] of lotti.entries()) {
       setStato(`Registrazione ${i + 1}/${lotti.length}…`);
@@ -165,7 +152,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
         Ultima fattura registrata: <b className="font-mono">{ultimo ?? "nessuna"}</b>{prossimo !== null && <> · prossimo numero da scaricare: <b className="font-mono">{prossimo}</b></>}
       </p>
       <Dropzone titolo="Trascina qui i PDF delle fatture" aiuto="fatture.importa" accept=".pdf,.zip" multiple lavoro={lavoro} onFiles={carica}
-        testo={<>Anche 80 insieme, oppure lo zip prodotto dal preferito del browser (<code>DS-INV-IT3JDBF-XXXXXXX.pdf</code>). I PDF si leggono qui nel browser: al sito arrivano solo le righe.</>} />
+        testo={<>Solo se una fattura non è arrivata dal giro del portale (o è stata rivista da Amazon): anche 80 PDF insieme, o uno zip. I PDF si leggono qui nel browser: al sito arrivano solo le righe.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
 

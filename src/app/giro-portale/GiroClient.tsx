@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { PORTALE, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
+import { PORTALE, VERSIONE_SEGNALIBRO, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
 import { mappa, mappaRotte } from "@/lib/portale-sync/mappers";
 import { VERSIONE_CONTRATTO, type Lotto } from "@/lib/portale-sync/lotto";
 import { chiudiGiro, pianoGiro, salvaLottoGiro, type PianoGiro } from "@/app/(app)/portale-amazon/actions";
+import { giroFatture, type EsitoFatture } from "./fatture";
+
+type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 
 type Riga = { testo: string; tipo: "ok" | "errore" | "info" };
 const BLOCCHI: Record<string, string> = {
@@ -25,27 +28,34 @@ export function GiroClient() {
     if (partito.current) return;
     partito.current = true;
     const portale = window.opener as Window | null;
-    if (!portale) { setFine("Questa finestra si apre dal segnalibro «FleetDSP – Giro portale», premuto sulla pagina di logistics.amazon.it."); return; }
-    const attesa = new Map<number, (m: MessaggioPortale) => void>();
-    let id = 0, pausaMs = 1500;
+    if (!portale) { setFine("Questa finestra si apre dal preferito «FleetDSP – Giro portale», premuto sulla pagina di logistics.amazon.it."); return; }
+    const attesa = new Map<number, (m: Risposta) => void>();
+    let id = 0, pausaMs = 1500, versione = 0;
     const ascolta = (ev: MessageEvent) => {
       if (ev.origin !== PORTALE || ev.source !== portale) return;
       const m = ev.data as MessaggioPortale;
+      if (m?.tipo === "ciao") versione = Number(m.versione) || 0;
       if (m?.tipo === "risposta") { attesa.get(m.id)?.(m); attesa.delete(m.id); }
     };
     window.addEventListener("message", ascolta);
-    const leggi = (r: Richiesta) => new Promise<MessaggioPortale>((ok) => {
+    const leggi = (r: Richiesta) => new Promise<Risposta>((ok) => {
       const n = ++id;
       const t = setTimeout(() => { attesa.delete(n); ok({ tipo: "risposta", id: n, status: 0, errore: "nessuna risposta dalla pagina di Amazon (è ancora aperta?)" }); }, 90_000);
       attesa.set(n, (m) => { clearTimeout(t); ok(m); });
-      portale.postMessage({ tipo: "chiama", id: n, percorso: r.percorso, parametri: r.parametri, pausaMs }, PORTALE);
+      portale.postMessage({ tipo: "chiama", id: n, percorso: r.percorso, parametri: r.parametri, formato: r.formato ?? "json", pausaMs }, PORTALE);
     });
+    /** Il preferito risponde con la sua versione: uno vecchio non sa scaricare le fatture e va rifatto. */
+    const saluta = async () => {
+      for (let i = 0; i < 10 && !versione; i++) { portale.postMessage({ tipo: "ciao" }, PORTALE); await new Promise((r) => setTimeout(r, 300)); }
+      return versione;
+    };
 
     (async () => {
-      const esito = { chiamate: 0, salvate: 0, errori: 0, righeStazione: 0, righeDriver: 0, righeRotte: 0, periodoDa: "", periodoA: "", fermato: null as string | null };
+      const esito = { chiamate: 0, salvate: 0, errori: 0, righeStazione: 0, righeDriver: 0, righeRotte: 0, periodoDa: "", periodoA: "", fermato: null as string | null, fatture: null as Omit<EsitoFatture, "fermato" | "numeri" | "rimandate"> | null };
       let piano: PianoGiro | null = null;
       try {
         log("Collegamento al portale…");
+        if ((await saluta()) < VERSIONE_SEGNALIBRO) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Soldi → Amazon → Dati Amazon nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
         const lc = await leggi({ percorso: "/performance/listCompanies", parametri: {} });
         if (lc.blocco) throw new Error(BLOCCHI[lc.blocco]);
         const co = (lc.body as { records?: { shortCode: string; companyId: string }[] })?.records?.[0];
@@ -89,7 +99,12 @@ export function GiroClient() {
           await salva(lotto(c, righe));
           log(`rotte di oggi · ${s.stazione}: ${righe.length}`, "ok");
         }
-        setFine(`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}. Puoi chiudere questa finestra.`);
+        // fatture: per ultime, perché i PDF sono le letture più pesanti
+        log("Fatture: controllo sul portale…");
+        const f = await giroFatture(async (r) => { const x = await leggi(r); esito.chiamate++; setFatte((y) => y + 1); return x; }, log, (n) => setTotali((x) => x + n));
+        esito.fatture = { nuove: f.nuove, errori: f.errori, inRevisione: f.inRevisione };
+        if (f.fermato) { esito.fermato = f.fermato; throw new Error(BLOCCHI[f.fermato]); }
+        setFine(`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}. Fatture nuove: ${f.nuove}${f.nuove ? " (le righe da incollare in fatt_2026 sono in Fatture → Importa)" : ""}${f.errori ? `, ${f.errori} da caricare a mano` : ""}. Puoi chiudere questa finestra.`);
       } catch (e) {
         setFine(e instanceof Error ? e.message : String(e));
       } finally {
@@ -111,7 +126,7 @@ export function GiroClient() {
       <ul className="max-h-[50vh] overflow-auto text-xs">
         {righe.map((r, i) => <li key={i} className={r.tipo === "errore" ? "text-danger" : r.tipo === "ok" ? "text-ink" : "text-ink-muted"}>{r.testo}</li>)}
       </ul>
-      {fine && <a className="btn-secondary self-start" href="/portale-amazon" target="_blank" rel="noopener">Vedi rotte contro forecast</a>}
+      {fine && <a className="btn-secondary self-start" href="/portale-amazon" target="_blank" rel="noopener">Apri Dati Amazon</a>}
     </div>
   );
 }
