@@ -177,7 +177,11 @@ export default async function PortaleAmazonPage() {
           come="Per ogni fonte: periodi che escono dalla finestra del portale entro 14 giorni e non sono nel registro. Il giro li scarica per primi."
           perche="Se una riga resta qui, quei dati si perdono: basta fare il giro." /></h2>
         {scad.length === 0 ? <p className="text-ok">Nessun dato in scadenza.</p> : (
-          <ul className="list-disc pl-5">{scad.map((s) => <li key={`${s.fonte}|${s.stazione}`}><b>{NOMI[s.fonte] ?? s.fonte}</b> · {s.stazione}: {s.periodi.length} periodi (dal {s.periodi[0]})</li>)}</ul>
+          <ul className="list-disc pl-5">{[...new Set(scad.map((x) => x.fonte))].map((f) => {
+            const st = scad.filter((x) => x.fonte === f);
+            const primo = st.map((x) => x.periodi[0]).sort()[0];
+            return <li key={f}><b>{NOMI[f] ?? f}</b>: {st.length} station ({st.map((x) => x.stazione).join(", ")}), {st.reduce((t, x) => t + x.periodi.length, 0)} periodi, il più vecchio {gg(primo)}</li>;
+          })}</ul>
         )}
         {errori.length > 0 && (
           <table className="table-base mt-3 text-xs">
