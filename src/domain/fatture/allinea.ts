@@ -26,4 +26,6 @@ export const numeriDaTesto = (t: string) => t.split(/[\r\n\t,;]+/).map((x) => x.
  * del servizio, quindi in fatt_2026 non compariranno mai. Filtro Prisma, senza dipendenze dal client.
  */
 export const ANNO_FOGLIO = 2026;
+/** Fatture scaricate dal giro del portale e non ancora date per fatt_2026 (né esportate, né trovate nel file). */
+export const DAL_GIRO = { fonte: "PDF", esportataIl: null, presenteInFatt2026Il: null, righe: { some: { anno: { gte: ANNO_FOGLIO } } } } as const;
 export const DA_INCOLLARE = { esportataIl: { not: null }, presenteInFatt2026Il: null, righe: { some: { anno: { gte: ANNO_FOGLIO } } } } as const;

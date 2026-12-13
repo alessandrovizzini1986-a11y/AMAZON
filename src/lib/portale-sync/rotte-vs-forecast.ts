@@ -1,69 +1,125 @@
-// Rotte che Amazon ci sta dando contro il forecast, nella settimana Amazon in corso (dom-sab), in numero e in %.
-// Richiesta di Alessandro (11/12/2026): non interessa l'avanzamento delle consegne, interessa sapere se Amazon
-// ci da' piu' o meno rotte del forecast. Una rotta conta se il driver ha consegnato PIU' DI 10 pacchi
-// (cosi' si escludono rotte annullate, rescue minimi, ecc.).
-// Fonti: rotte_giorno (giorni chiusi) + rotte_oggi (giro live, default 14:00) dal portale;
-// forecast = ultimo file Amazon PROF_<wk>_next / _same (ofd_date, station, service_type_scheduling, routes_output).
+// Rotte che Amazon ci sta dando contro il forecast, settimana Amazon in corso (dom-sab), «mele con mele».
+// Richieste del titolare: 11/12/2026 (non interessa l'avanzamento delle consegne, interessa se Amazon ci dà più o meno rotte del
+// forecast) e 13/12/2026 (il lunedì non deve uscire «sotto del 90%»: si confrontano solo i giorni per cui le rotte ci sono, per
+// ogni station; totale in alto e, sotto, station per station il delta di next day, same day e MFN pickup in valore e in %).
+// Prompt: docs/portale/PROMPT_dati_amazon_e_forecast.md. Puro: niente rete, niente database.
 
 import { settimanaAmazon, intervalloPeriodo, addGiorni } from '@/lib/costo-pacco/periods';
 
 export const SOGLIA_PACCHI_DEFAULT = 10;
+export type Categoria = 'next' | 'same' | 'mfn';
+export const CATEGORIE: Categoria[] = ['next', 'same', 'mfn'];
+export const NOMI_CATEGORIA: Record<Categoria, string> = { next: 'Next day', same: 'Same day', mfn: 'MFN pickup' };
 
-export interface RigaRotta { data: string; stazione: string; transporter_id: string; tipo_servizio: string; pacchi_consegnati: number }
-export interface RigaForecast { data: string; stazione: string; tipo_servizio: string; rotte: number }
+/** Una riga = una rotta del portale (data, station, route code). `partenza` = partenza pianificata ISO UTC. */
+export interface RigaRotta { data: string; stazione: string; transporter_id: string; tipo_servizio: string; pacchi_consegnati: number; partenza?: string | null }
+/** Forecast per DS e giorno, già diviso nei tre tipi (next = nd − swa, mfn = swa, same = sdA + max(sdB, sdC)). */
+export interface RigaForecast { data: string; stazione: string; next: number; same: number; mfn: number }
 
 export interface Confronto { rotte: number; forecast: number; differenza: number; differenzaPct: number | null }
-export interface GiornoConfronto extends Confronto { data: string; parziale: boolean; senzaDati: boolean }
-export interface RotteVsForecast {
-  settimana: string;          // settimana Amazon 'YYYY-Www'
-  stazione: string;           // '*' = totale DSP
-  giorni: GiornoConfronto[];  // da domenica a oggi
-  settimanaFinoAOggi: Confronto; // il numero da guardare: % in piu' o in meno rispetto al forecast
+export type PerTipo = Record<Categoria | 'tutte', Confronto>;
+export interface ConfrontoStazione extends PerTipo {
+  stazione: string;            // DS, '*' = totale
+  giorni: string[];            // giorni confrontati (rotte scaricate)
+  mancanti: string[];          // giorni chiusi con forecast ma senza rotte scaricate: non entrano nel confronto
+}
+export interface SettimanaVsForecast {
+  settimana: string; da: string; a: string;
+  giorni: string[];                     // giorni chiusi confrontati in almeno una station
+  stazioni: ConfrontoStazione[];        // una per DS, ordinate
+  totale: ConfrontoStazione;            // somma delle station, solo sui loro giorni confrontati
+  oggi: { data: string; perStazione: { stazione: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number> }[] } | null;
   forecastSettimanaIntera: number;
-  affidabile: boolean;        // false se un giorno passato con forecast non ha rotte sincronizzate
 }
 
-const confronto = (rotte: number, forecast: number): Confronto => ({
+export const confronto = (rotte: number, forecast: number): Confronto => ({
   rotte, forecast, differenza: rotte - forecast,
   differenzaPct: forecast ? Math.round(((rotte - forecast) / forecast) * 1000) / 10 : null,
 });
 
-/** Rotte per giorno e stazione = driver distinti con piu' di `soglia` pacchi consegnati (un driver su 2 rotte conta 1). */
-export function rottePerGiorno(rotte: RigaRotta[], soglia = SOGLIA_PACCHI_DEFAULT): Map<string, number> {
-  const pacchi = new Map<string, number>();
+/** Tipo della rotta del portale: stessa classificazione del file forecast (service type → classe), poi il nome. */
+export function categoriaServizio(tipo: string, mappa: Map<string, Categoria> = new Map()): Categoria {
+  const t = tipo.trim();
+  const m = mappa.get(t);
+  if (m) return m;
+  if (/same ?day|multi-use/i.test(t)) return 'same';
+  if (/\bmfn\b|pickup/i.test(t)) return 'mfn';
+  return 'next';
+}
+
+/** Dalla classe del forecast (ND_*, SD_*) al tipo. ND_SWA = MFN Pickup – Large Full Van. */
+export const categoriaClasse = (classe: string): Categoria => (classe.startsWith('SD_') ? 'same' : classe === 'ND_SWA' ? 'mfn' : 'next');
+
+const oraRoma = (iso: string) => Number(new Date(iso).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Rome' }));
+const eCargo = (tipo: string) => /cargo|bicycle/i.test(tipo);
+
+/**
+ * Rotte per giorno, station e tipo, contate come le paga Amazon e come le conta il forecast (verificato sulle fatture della
+ * settimana 29/11-04/12/2026: next e MFN uguali o quasi alle rotte fatturate).
+ * - Next day: rotte con un driver e più di `soglia` pacchi consegnati (via annullate e rescue minimi); cargo bike 2 blocchi = 1 rotta.
+ * - MFN pickup: rotte con un driver (i pickup non consegnano pacchi).
+ * - Same day: rotte con un driver; ciclo A = partenza prima delle 12 (ora di Roma), più il maggiore dei cicli del pomeriggio
+ *   (B = Multi-Use, C = Sameday del pomeriggio: si paga uno dei due), la regola A + max(B, C) di fatture e forecast.
+ * `assegnate` = senza la soglia dei pacchi (rotte di oggi, a metà giornata).
+ */
+export function rottePerGiorno(rotte: RigaRotta[], opz: { soglia?: number; mappa?: Map<string, Categoria>; assegnate?: boolean } = {}): Map<string, number> {
+  const soglia = opz.soglia ?? SOGLIA_PACCHI_DEFAULT;
+  const out = new Map<string, number>();
+  const piu = (k: string, n: number) => out.set(k, (out.get(k) ?? 0) + n);
+  const pomeriggio = new Map<string, Map<string, number>>(); // data|station -> tipo di servizio -> rotte
   for (const r of rotte) {
     if (!r.transporter_id) continue;
-    const k = `${r.data}|${r.stazione}|${r.transporter_id}`;
-    pacchi.set(k, (pacchi.get(k) ?? 0) + (r.pacchi_consegnati || 0));
+    const cat = categoriaServizio(r.tipo_servizio, opz.mappa);
+    const g = `${r.data}|${r.stazione}`;
+    if (cat === 'next') { if (opz.assegnate || r.pacchi_consegnati > soglia) piu(`${g}|next`, eCargo(r.tipo_servizio) ? 0.5 : 1); continue; }
+    if (cat === 'mfn') { piu(`${g}|mfn`, 1); continue; }
+    if (r.partenza && oraRoma(r.partenza) < 12) { piu(`${g}|same`, 1); continue; }
+    const m = pomeriggio.get(g) ?? pomeriggio.set(g, new Map()).get(g)!;
+    m.set(r.tipo_servizio.trim(), (m.get(r.tipo_servizio.trim()) ?? 0) + 1);
   }
-  const out = new Map<string, number>();
-  for (const [k, p] of pacchi) if (p > soglia) { const ds = k.split('|').slice(0, 2).join('|'); out.set(ds, (out.get(ds) ?? 0) + 1); }
+  for (const [g, m] of pomeriggio) piu(`${g}|same`, Math.max(...m.values()));
+  for (const [k, n] of out) out.set(k, Math.floor(n)); // mezzo cargo bike (un blocco solo) non fa una rotta
   return out;
 }
 
-/** `oggi` incluso come giorno parziale solo se `includiOggi` (cioe' il giro live di oggi e' gia' passato). */
-export function rotteVsForecast(rotte: RigaRotta[], forecast: RigaForecast[], oggi: string, opz: { soglia?: number; includiOggi?: boolean } = {}): RotteVsForecast[] {
-  const soglia = opz.soglia ?? SOGLIA_PACCHI_DEFAULT;
+const vuoto = (): Record<Categoria, number> => ({ next: 0, same: 0, mfn: 0 });
+
+/**
+ * Confronto della settimana Amazon in corso. Per ogni DS entrano solo i giorni chiusi (fino a ieri) con le rotte scaricate
+ * (`coperti`: chiavi "data|DS"); il forecast si prende degli stessi giorni. Oggi (rotte del giro, provvisorie) sta a parte.
+ */
+export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[], oggi: string,
+  opz: { soglia?: number; mappa?: Map<string, Categoria>; coperti: Set<string>; live?: RigaRotta[] }): SettimanaVsForecast {
   const sett = settimanaAmazon(oggi).etichetta;
   const { da, a } = intervalloPeriodo(sett, 'settimana_amazon');
-  const ultimo = opz.includiOggi ? oggi : addGiorni(oggi, -1);
-  const fatte = rottePerGiorno(rotte.filter(r => r.data >= da && r.data <= ultimo), soglia);
-  const fc = forecast.filter(f => f.data >= da && f.data <= a);
-  const stazioni = [...new Set([...fc.map(f => f.stazione), ...[...fatte.keys()].map(k => k.split('|')[1])])].sort();
+  const ieri = addGiorni(oggi, -1);
+  const fatte = rottePerGiorno(rotte.filter((r) => r.data >= da && r.data <= ieri), opz);
+  const fc = forecast.filter((f) => f.data >= da && f.data <= a);
+  const stazioni = [...new Set([...fc.map((f) => f.stazione), ...[...fatte.keys()].map((k) => k.split('|')[1])])].sort();
+  const fAt = (d: string, s: string) => fc.filter((f) => f.data === d && f.stazione === s).reduce((t, f) => ({ next: t.next + f.next, same: t.same + f.same, mfn: t.mfn + f.mfn }), vuoto());
 
-  const calcola = (nome: string, inStaz: (s: string) => boolean): RotteVsForecast => {
-    const fAt = (d: string) => fc.filter(f => f.data === d && inStaz(f.stazione)).reduce((s, f) => s + f.rotte, 0);
-    const rAt = (d: string) => [...fatte].filter(([k]) => k.startsWith(d + '|') && inStaz(k.split('|')[1])).reduce((s, [, n]) => s + n, 0);
-    const giorni: GiornoConfronto[] = [];
-    let forecastSettimanaIntera = 0;
-    for (let d = da; d <= a; d = addGiorni(d, 1)) {
-      forecastSettimanaIntera += fAt(d);
-      if (d > ultimo) continue;
-      const r = rAt(d), f = fAt(d);
-      giorni.push({ data: d, ...confronto(r, f), parziale: d === oggi, senzaDati: f > 0 && r === 0 });
+  const perStazione = stazioni.map((s): ConfrontoStazione => {
+    const r = vuoto(), f = vuoto(), giorni: string[] = [], mancanti: string[] = [];
+    for (let d = da; d <= ieri && d <= a; d = addGiorni(d, 1)) {
+      const fd = fAt(d, s);
+      if (!opz.coperti.has(`${d}|${s}`)) { if (fd.next + fd.same + fd.mfn > 0) mancanti.push(d); continue; }
+      giorni.push(d);
+      for (const c of CATEGORIE) { r[c] += fatte.get(`${d}|${s}|${c}`) ?? 0; f[c] += fd[c]; }
     }
-    const tot = confronto(giorni.reduce((s, g) => s + g.rotte, 0), giorni.reduce((s, g) => s + g.forecast, 0));
-    return { settimana: sett, stazione: nome, giorni, settimanaFinoAOggi: tot, forecastSettimanaIntera, affidabile: !giorni.some(g => g.senzaDati && !g.parziale) };
+    return { stazione: s, giorni, mancanti, next: confronto(r.next, f.next), same: confronto(r.same, f.same), mfn: confronto(r.mfn, f.mfn), tutte: confronto(r.next + r.same + r.mfn, f.next + f.same + f.mfn) };
+  });
+  const somma = (c: Categoria | 'tutte') => confronto(perStazione.reduce((t, x) => t + x[c].rotte, 0), perStazione.reduce((t, x) => t + x[c].forecast, 0));
+  const totale: ConfrontoStazione = {
+    stazione: '*', giorni: [...new Set(perStazione.flatMap((x) => x.giorni))].sort(), mancanti: [...new Set(perStazione.flatMap((x) => x.mancanti))].sort(),
+    next: somma('next'), same: somma('same'), mfn: somma('mfn'), tutte: somma('tutte'),
   };
-  return [...stazioni.map(s => calcola(s, x => x === s)), calcola('*', () => true)];
+
+  let oggiOut: SettimanaVsForecast['oggi'] = null;
+  const live = (opz.live ?? []).filter((x) => x.data === oggi);
+  if (live.length && oggi <= a) {
+    const ass = rottePerGiorno(live, { ...opz, assegnate: true });
+    const st = [...new Set([...live.map((x) => x.stazione), ...fc.filter((f) => f.data === oggi).map((f) => f.stazione)])].sort();
+    oggiOut = { data: oggi, perStazione: st.map((s) => ({ stazione: s, rotte: { next: ass.get(`${oggi}|${s}|next`) ?? 0, same: ass.get(`${oggi}|${s}|same`) ?? 0, mfn: ass.get(`${oggi}|${s}|mfn`) ?? 0 }, forecast: fAt(oggi, s) })) };
+  }
+  return { settimana: sett, da, a, giorni: totale.giorni, stazioni: perStazione, totale, oggi: oggiOut, forecastSettimanaIntera: fc.reduce((t, f) => t + f.next + f.same + f.mfn, 0) };
 }

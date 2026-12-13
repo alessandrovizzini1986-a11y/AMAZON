@@ -44,7 +44,7 @@ export const CONFIG_DEFAULTS: Record<
   "portale.utenti": {
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) che, oltre al super admin, fanno il giro del portale Amazon dal sito (pagina Portale Amazon) e ricevono il promemoria",
+    description: "Utenti (id) che, oltre al super admin, fanno il giro del portale Amazon dal sito (pagina Dati Amazon) e ricevono il promemoria",
   },
   "portale.orarioGiro": {
     value: "14:00",
@@ -59,7 +59,7 @@ export const CONFIG_DEFAULTS: Record<
   "portale.sogliaPacchi": {
     value: "10",
     type: "number",
-    description: "Rotte contro forecast: una rotta conta se il driver ha consegnato più di questi pacchi",
+    description: "Rotte contro forecast: una rotta next day conta se ha più di questi pacchi consegnati (come le paga Amazon)",
   },
   "portale.stazioni": {
     value: "[]",

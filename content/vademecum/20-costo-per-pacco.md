@@ -2,19 +2,20 @@
 title: "Costo per pacco e portale Amazon"
 order: 20
 category: "Fatture"
-updated: "2026-12-09"
+updated: "2026-12-11"
 ---
 
 Quanto ci costa consegnare un pacco Amazon, per DS, per driver e per periodo, con ricavo e margine per pacco. La pagina è in [Soldi → Amazon → Costo per pacco](/costo-pacco). I pacchi vengono dal portale Amazon (logistics.amazon.it), i costi dal [Conto economico](/conto-economico), i ricavi e le rotte dalle fatture Amazon: niente da inserire due volte.
 
-**Ogni settimana: scaricare il portale Amazon (2 minuti)**
+**Ogni giorno: il giro del portale Amazon (pochi minuti)**
 
-1. Accedi a logistics.amazon.it con il tuo account.
-2. Clicca il preferito **«Estrattore FleetDSP»** nella barra dei preferiti. Se non ce l'hai, lo trovi in [Strumenti e portali → Segnalibri](/segnalibri) (scheda «Portale Amazon: estrattore per il Costo per pacco»): trascina il pulsante nella barra dei preferiti, una volta sola. In alternativa, in [Importa](/costo-pacco/importa) c'è il pulsante «Copia il preferito».
-3. Date: **dalle ultime 4 settimane a ieri**. DNR e resi si assestano in circa due settimane: ricaricare le settimane già caricate aggiorna i numeri, non crea doppioni. Premi Avvia e aspetta il download del file `amazon_portale_….json`.
-4. Vai in [Costo per pacco → Importa dal portale](/costo-pacco/importa), trascina il file, controlla l'anteprima (periodo, righe, segnali di qualità) e premi **Conferma e carica**. Il report dice quante righe sono nuove, aggiornate e invariate.
+I dati del portale li scarica il sito, con un solo preferito. Tutto è in [Soldi → Amazon → Dati Amazon](/portale-amazon).
 
-Il file contiene i nomi dei driver: si legge nel browser e al sito arrivano solo i numeri. Non va salvato altrove. Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: **se passano più di 60 giorni tra due estrazioni le rotte più vecchie si perdono**. Ogni sera alle 20 il sito manda un promemoria (campanella e telefono) quando l'ultimo caricamento ha 7 giorni o più; oltre 14 giorni si accende anche il semaforo «Dati del portale Amazon da riestrarre» nei [Controlli](/controlli).
+1. La prima volta, su ogni computer: in [Dati Amazon](/portale-amazon) trascina il pulsante **«FleetDSP – Giro portale»** nella barra dei preferiti. È l'unico preferito Amazon che serve: «Estrattore FleetDSP», «Esploratore portale» e il preferito delle fatture si possono cancellare.
+2. Accedi a logistics.amazon.it con il tuo account (password e 2FA restano solo lì).
+3. Sulla pagina del portale premi il preferito: si apre una finestra del sito che scarica da sola quello che manca (pacchi, DNR, rotte, qualità e sicurezza, rotte di oggi, fatture nuove). Tieni aperte tutte e due le finestre finché non dice «Giro finito».
+
+I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare). Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: il giro di ogni giorno li salva prima che spariscano. Alle 14 il sito ricorda il giro (campanella e telefono); se l'ultimo giro ha 7 giorni o più arriva anche il promemoria della sera, e oltre 14 giorni si accende il semaforo «Dati del portale Amazon da riestrarre» nei [Controlli](/controlli). Un vecchio file dell'estrattore (`amazon_portale_….json`) si può ancora caricare in fondo a [Dati Amazon](/portale-amazon#file).
 
 **Le pagine**
 

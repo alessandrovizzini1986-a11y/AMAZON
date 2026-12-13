@@ -2441,6 +2441,7 @@ model RottaLive {
   pacchiRimanenti  Int
   stopTotali       Int
   stopCompletati   Int
+  partenzaPianificata String? // ISO UTC: serve a separare il same day del mattino (ciclo A) da quelli del pomeriggio
   aggiornatoIl     DateTime @updatedAt
 
   @@id([data, stazione, routeCode])

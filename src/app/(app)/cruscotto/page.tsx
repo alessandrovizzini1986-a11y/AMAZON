@@ -71,7 +71,7 @@ export default async function CruscottoPage() {
   const rolExf = await rolExfInScadenza().catch(() => null);
   // rotte che Amazon ci sta dando questa settimana contro il forecast (giro del portale): fuori dalla cache, così il giro delle 14 si vede subito
   const rvf = await rotteForecastSettimana().catch(() => null);
-  const rvfTot = rvf?.confronti.find((x) => x.stazione === "*") ?? null;
+  const rvfTot = rvf?.totale.giorni.length ? rvf.totale : null;
   const um = c.ultimoMese;
   // dal numero all'elenco dei furgoni: /vehicles filtra per id della station (DLZ3 accorpata in DLZ2 resta nella sua station)
   const stazioni = await db.station.findMany({ where: { active: true }, select: { id: true, code: true } }).catch(() => [] as { id: string; code: string }[]);
@@ -123,16 +123,16 @@ export default async function CruscottoPage() {
         <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone per mese (dalle buste)</Link>
       </div>
 
-      {rvfTot && rvfTot.settimanaFinoAOggi.forecast > 0 && (
-        <section aria-labelledby="rvf" className={`card p-4 md:p-5 ${(rvfTot.settimanaFinoAOggi.differenzaPct ?? 0) <= -5 ? "border-warn bg-warn-soft" : ""}`}>
+      {rvfTot && rvfTot.tutte.forecast > 0 && (
+        <section aria-labelledby="rvf" className={`card p-4 md:p-5 ${(rvfTot.tutte.differenzaPct ?? 0) <= -5 ? "border-warn bg-warn-soft" : ""}`}>
           <h2 id="rvf" className="text-[19px] font-semibold">Rotte di questa settimana contro il forecast<Guida
-            cosa="Quante rotte Amazon ci sta dando questa settimana (domenica-sabato) rispetto al forecast, in totale; il dettaglio per DS e giorno è nella pagina Portale Amazon."
-            da="Rotte del portale Amazon (giro di ogni giorno, oggi parziale) e file di forecast PROF next/same."
-            come={`Una rotta conta se il driver ha consegnato più di ${rvf!.soglia} pacchi. Forecast: ultima versione per DS e giorno, come nella pagina Forecast.`}
+            cosa="Quante rotte Amazon ci ha dato questa settimana (domenica-sabato) rispetto al forecast, solo nei giorni con le rotte già scaricate; il dettaglio per DS e per tipo (next, same, MFN pickup) è nella pagina Dati Amazon."
+            da="Rotte del portale Amazon (giro di ogni giorno) e file di forecast PROF next/same."
+            come={`Mele con mele: per ogni DS solo i giorni chiusi con le rotte scaricate, contro il forecast degli stessi giorni. Rotte contate come le paga Amazon: next = rotte con più di ${rvf!.soglia} pacchi, same = A + max(B, C), MFN = ogni rotta. Forecast: ultima versione per DS e giorno, come nella pagina Forecast.`}
             perche="Per sapere subito se Amazon ci dà più o meno rotte del previsto, senza aspettare le fatture." /></h2>
           <p className="mt-1 text-sm">
-            <Link href="/portale-amazon" className="text-2xl font-bold tabular-nums hover:underline">{segno(rvfTot.settimanaFinoAOggi.differenzaPct)}%</Link>{" "}
-            <span className="text-ink-muted">{num(rvfTot.settimanaFinoAOggi.rotte)} rotte contro {num(rvfTot.settimanaFinoAOggi.forecast)} di forecast, settimana {rvfTot.settimana} fino a {rvf!.includiOggi ? "oggi (parziale)" : "ieri"}{rvf!.ultimoLive ? "" : " · il giro di oggi non è ancora stato fatto"}{rvfTot.affidabile ? "" : " · mancano le rotte di qualche giorno"}.</span>
+            <Link href="/portale-amazon" className="text-2xl font-bold tabular-nums hover:underline">{segno(rvfTot.tutte.differenzaPct)}%</Link>{" "}
+            <span className="text-ink-muted">{num(rvfTot.tutte.rotte)} rotte contro {num(rvfTot.tutte.forecast)} di forecast, settimana {rvf!.settimana}, stessi giorni: {rvfTot.giorni.map((d) => d.split("-").reverse().slice(0, 2).join("/")).join(", ")}{rvf!.ultimoLive ? "" : " · il giro di oggi non è ancora stato fatto"}{rvfTot.mancanti.length ? " · qualche giorno non è ancora scaricato e resta fuori" : ""}.</span>
           </p>
         </section>
       )}
@@ -250,7 +250,7 @@ export default async function CruscottoPage() {
             <Tessera titolo="Pacchi spediti" peso={`${(cpp.totale.spediti ? (cpp.totale.consegnati / cpp.totale.spediti) * 100 : 0).toLocaleString("it-IT", { maximumFractionDigits: 1 })} % consegnati`} valore={num(cpp.totale.spediti)} href={`/costo-pacco?mese=${cpp.mese}`} sotto={`${num(cpp.totale.rotte)} rotte fatturate${cpp.ytd ? ` · da inizio anno ${num(cpp.ytd.spediti)}` : ""}`}><RigheSuggerimento righe={cpp.perDs.map((r) => [r.stazione, num(r.spediti)] as [string, string])} nota="Il mese, per DS." /></Tessera>
           </div>
           {cpp.inArrivo && <p className="mt-2 text-xs text-ink-muted">{nomeMese(cpp.inArrivo.mese)}: costo per pacco {e3(cpp.inArrivo.cpp)}; ricavo e margine quando arrivano tutte le fatture. <Link className="underline" href={`/costo-pacco?mese=${cpp.inArrivo.mese}`}>apri</Link></p>}
-          {cpp.ultimoImport && Date.now() - Date.parse(cpp.ultimoImport) > 14 * 864e5 && <p className="mt-2 text-xs text-warn">Dati del portale fermi al {cpp.fineDati.split("-").reverse().join("/")}: <Link className="underline" href="/costo-pacco/importa">riestrai e carica</Link>.</p>}
+          {cpp.ultimoImport && Date.now() - Date.parse(cpp.ultimoImport) > 14 * 864e5 && <p className="mt-2 text-xs text-warn">Dati del portale fermi al {cpp.fineDati.split("-").reverse().join("/")}: <Link className="underline" href="/portale-amazon">fai il giro del portale</Link>.</p>}
         </section>
       )}
 

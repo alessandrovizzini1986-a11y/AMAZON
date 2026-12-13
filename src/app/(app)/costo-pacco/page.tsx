@@ -36,7 +36,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
       <SchedeCpp attiva="/costo-pacco" superAdmin={!!user.superAdmin} />
     </>
   );
-  if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: carica il file dell'estrattore in «Importa dal portale»." /></div>;
+  if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: fai il giro del portale in Soldi → Amazon → Dati Amazon." /></div>;
 
   const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);
   const totali = buone.filter((r) => r.stazione === "TOTALE");

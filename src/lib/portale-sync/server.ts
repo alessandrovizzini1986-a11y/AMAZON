@@ -9,7 +9,7 @@ import { versioniForecast } from "@/lib/forecastVersioni";
 import { addGiorni, intervalloPeriodo, settimanaAmazon } from "@/lib/costo-pacco/periods";
 import { avvisiScadenza, type Fatti } from "./pianificatore";
 import { FONTI_GIRO } from "./giro";
-import { rotteVsForecast, type RigaForecast, type RigaRotta } from "./rotte-vs-forecast";
+import { categoriaClasse, confrontoSettimana, type RigaForecast, type RigaRotta } from "./rotte-vs-forecast";
 
 /** Chi fa il giro del portale: super admin e gli utenti di AppConfig portale.utenti (Sara). */
 export async function puoGiro(user: Pick<SessionUser, "id" | "superAdmin">): Promise<boolean> {
@@ -57,25 +57,54 @@ export async function scadenzeGiro(oggi = oggiRoma()) {
 }
 
 /**
- * Rotte che Amazon ci sta dando contro il forecast, settimana Amazon in corso (domenica-sabato), per DS e totale.
- * Rotte: driver con più di N pacchi (AppConfig portale.sogliaPacchi) dalle rotte del portale, oggi dal giro (parziale).
- * Forecast: stessa regola della pagina Forecast e del Cruscotto (ultima versione per station e giorno, `rotteGiorno`).
+ * Rotte che Amazon ci sta dando contro il forecast, settimana Amazon in corso (domenica-sabato), «mele con mele»: per ogni DS solo i
+ * giorni chiusi con le rotte scaricate (RottaGiorno o registro del giro), contro il forecast degli stessi giorni; oggi a parte
+ * (rotte del giro, provvisorie). Tipi: next, same, MFN pickup con la classificazione del file forecast.
+ * Forecast: stessa regola della pagina Forecast e del Cruscotto (ultima versione per station e giorno, `giorni`).
  * Station del portale ricondotte alle DS di fattura (DLZ3 → DLZ2, DVN5/DVN6 → DVN1).
  */
 export async function rotteForecastSettimana(oggi = oggiRoma()) {
   const { da, a } = intervalloPeriodo(settimanaAmazon(oggi).etichetta, "settimana_amazon");
   const { soglia } = await impostazioniGiro();
-  const [rotte, live, vers, fc] = await Promise.all([
-    db.rottaGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true } }),
-    db.rottaLive.findMany({ where: { data: oggi }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, aggiornatoIl: true } }),
+  const [rotte, live, vers, fc, registro, tipi] = await Promise.all([
+    db.rottaGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true } }),
+    db.rottaLive.findMany({ where: { data: oggi }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true, aggiornatoIl: true } }),
     versioniForecast(),
     db.forecastRoute.findMany({ where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T00:00:00Z`) } }, select: { fileId: true, data: true, station: true, cycle: true, classe: true, routes: true } }),
+    db.portaleSyncPeriodo.findMany({ where: { fonte: "rotte_giorno", esito: { in: ["ok", "vuoto"] }, periodo: { gte: da, lte: a } }, select: { stazione: true, periodo: true } }),
+    db.forecastRoute.groupBy({ by: ["serviceType", "classe"], where: { data: { gte: new Date(`${addGiorni(oggi, -120)}T00:00:00Z`) }, classe: { not: "NON_MAPPATO" } } }),
   ]);
-  const righe: RigaRotta[] = [...rotte, ...live.filter((x) => !rotte.some((r) => r.data === x.data && r.stazione === x.stazione))]
-    .map((r) => ({ data: r.data, stazione: dsAmazon(r.stazione), transporter_id: r.transporterId ?? "", tipo_servizio: r.tipoServizio, pacchi_consegnati: r.pacchiConsegnati }));
+  const riga = (r: { data: string; stazione: string; transporterId: string | null; tipoServizio: string; pacchiConsegnati: number; partenzaPianificata: string | null }): RigaRotta =>
+    ({ data: r.data, stazione: dsAmazon(r.stazione), transporter_id: r.transporterId ?? "", tipo_servizio: r.tipoServizio, pacchi_consegnati: r.pacchiConsegnati, partenza: r.partenzaPianificata });
+  const coperti = new Set([...rotte.map((r) => `${r.data}|${dsAmazon(r.stazione)}`), ...registro.map((r) => `${r.periodo}|${dsAmazon(r.stazione)}`)]);
+  const mappa = new Map(tipi.map((t) => [t.serviceType.trim(), categoriaClasse(t.classe)] as const));
   const stato = statoAlla(vers, fc.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31");
-  const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, tipo_servizio: "", rotte: rotteGiorno(g) }));
-  const includiOggi = live.length > 0 || rotte.some((r) => r.data === oggi);
+  const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, next: g.nd - g.swa, mfn: g.swa, same: rotteGiorno(g) - g.nd }));
   const ultimoLive = live.reduce<Date | null>((m, x) => (!m || x.aggiornatoIl > m ? x.aggiornatoIl : m), null);
-  return { confronti: rotteVsForecast(righe, forecast, oggi, { soglia, includiOggi }), oggi, includiOggi, ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
+  return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map(riga) }), ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
+}
+
+/**
+ * Cosa c'è nel sito dei dati del portale Amazon, per la pagina Dati Amazon: per ogni tipo di dato il primo e l'ultimo
+ * giorno (o settimana) salvato. Stesse tabelle che leggono Costo per pacco, Presenze, Fatture e il confronto con il forecast.
+ */
+export async function statoDatiAmazon() {
+  const [st, dr, ro, live, grezzi, fatt, revisione] = await Promise.all([
+    db.volumeStazioneGiorno.aggregate({ _min: { data: true }, _max: { data: true }, _count: { _all: true } }),
+    db.volumeDriverGiorno.aggregate({ _min: { data: true }, _max: { data: true }, _count: { _all: true } }),
+    db.rottaGiorno.aggregate({ _min: { data: true }, _max: { data: true }, _count: { _all: true } }),
+    db.rottaLive.aggregate({ _max: { aggiornatoIl: true }, _count: { _all: true } }),
+    db.portaleDatoGrezzo.groupBy({ by: ["fonte"], where: { fonte: { not: "fatture_in_revisione" } }, _min: { periodo: true }, _max: { periodo: true }, _count: { _all: true } }),
+    db.amazonInvoice.findFirst({ where: { numero: { startsWith: "INV-" } }, orderBy: { numero: "desc" }, select: { numero: true, dataFattura: true, periodoA: true } }),
+    db.portaleDatoGrezzo.findFirst({ where: { fonte: "fatture_in_revisione" }, orderBy: { periodo: "desc" }, select: { periodo: true } }),
+  ]);
+  const inRevisione = revisione ? await db.portaleDatoGrezzo.count({ where: { fonte: "fatture_in_revisione", periodo: revisione.periodo } }) : 0;
+  return {
+    stazione: { da: st._min.data, a: st._max.data, righe: st._count._all },
+    driver: { da: dr._min.data, a: dr._max.data, righe: dr._count._all },
+    rotte: { da: ro._min.data, a: ro._max.data, righe: ro._count._all },
+    live: { ultimo: live._max.aggiornatoIl?.toISOString() ?? null, righe: live._count._all },
+    settimanali: grezzi.map((g) => ({ fonte: g.fonte, da: g._min.periodo, a: g._max.periodo, righe: g._count._all })),
+    fatture: { ultima: fatt?.numero ?? null, data: fatt?.dataFattura.toISOString().slice(0, 10) ?? null, finoAl: fatt?.periodoA.toISOString().slice(0, 10) ?? null, inRevisione, revisioneAl: revisione?.periodo ?? null },
+  };
 }

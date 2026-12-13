@@ -13,7 +13,7 @@ export function promemoriaPortale(o: { ora: Date; ultimoImport: Date | null; ult
   const urgente = giorni === null || giorni >= URGENTE_GIORNI;
   return {
     titolo: urgente ? "Scarica subito i dati del portale Amazon" : "È ora di scaricare i dati del portale Amazon",
-    testo: `${giorni === null ? "Non c'è ancora nessun caricamento." : `Ultimo caricamento ${giorni} giorni fa.`} Su logistics.amazon.it premi il preferito «Estrattore FleetDSP» (lo trovi in Strumenti e portali → Segnalibri), date dalle ultime 4 settimane a ieri, poi carica il file in Costo per pacco → Importa.${urgente ? " Oltre 60 giorni tra due estrazioni le rotte più vecchie si perdono." : ""}`,
+    testo: `${giorni === null ? "Non c'è ancora nessun caricamento." : `Ultimo caricamento ${giorni} giorni fa.`} Su logistics.amazon.it premi il preferito «FleetDSP – Giro portale» (lo trovi in Soldi → Amazon → Dati Amazon): il sito scarica da solo quello che manca.${urgente ? " Oltre 60 giorni tra due estrazioni le rotte più vecchie si perdono." : ""}`,
     urgente,
   };
 }

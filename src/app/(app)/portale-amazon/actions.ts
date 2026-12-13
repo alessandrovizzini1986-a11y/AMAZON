@@ -10,6 +10,10 @@ import { FONTI_GIRO, PAUSA_MS, richiesta, richiestaOggi, type Richiesta } from "
 import { hashGiro, salvaLotto } from "@/lib/portale-sync/salva";
 import { fattiGiro, impostazioniGiro, oggiRoma, requireGiro, stazioniGiro } from "@/lib/portale-sync/server";
 import { addGiorni } from "@/lib/costo-pacco/periods";
+import { sceltaFattureGiro } from "@/lib/portale-sync/fatture";
+import { progressivo } from "@/domain/fatture/numero";
+import { registraFatture } from "@/lib/fatture/registra";
+import type { FatturaDaRegistrare } from "@/domain/fatture/daRegistrare";
 
 const Stazione = z.object({ codice: z.string().min(1).max(20), serviceAreaId: z.string().max(80) });
 
@@ -45,7 +49,7 @@ export async function salvaLottoGiro(lotto: unknown) {
   return salvaLotto(lotto);
 }
 
-const Esito = z.object({ chiamate: z.number().int(), salvate: z.number().int(), errori: z.number().int(), righeStazione: z.number().int(), righeDriver: z.number().int(), righeRotte: z.number().int(), periodoDa: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), periodoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), fermato: z.string().max(200).nullable() });
+const Esito = z.object({ chiamate: z.number().int(), salvate: z.number().int(), errori: z.number().int(), righeStazione: z.number().int(), righeDriver: z.number().int(), righeRotte: z.number().int(), periodoDa: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), periodoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), fermato: z.string().max(200).nullable(), fatture: z.object({ nuove: z.number().int(), errori: z.number().int(), inRevisione: z.number().int() }).nullable().optional() });
 
 /** Fine del giro: il caricamento risulta fatto (semafori, "caricato fino a"), i driver nuovi si collegano alle persone. */
 export async function chiudiGiro(giroId: string, esito: z.infer<typeof Esito>) {
@@ -53,8 +57,43 @@ export async function chiudiGiro(giroId: string, esito: z.infer<typeof Esito>) {
   const e = Esito.parse(esito);
   const imp = await db.portaleImport.findFirst({ where: { versioneEstrattore: `giro:${z.string().uuid().parse(giroId)}` }, select: { id: true } });
   if (imp) await db.portaleImport.update({ where: { id: imp.id }, data: { completato: !e.fermato && e.salvate > 0, nuove: e.salvate, righeStazione: e.righeStazione, righeDriver: e.righeDriver, righeRotte: e.righeRotte, periodoDa: e.periodoDa, periodoA: e.periodoA, avvisi: { chiamate: e.chiamate, errori: e.errori, fermato: e.fermato } } });
+  // registro: le fatture si guardano a ogni giro (un periodo per giorno, station "*")
+  if (e.fatture) {
+    const oggi = oggiRoma();
+    const dati = { esito: e.fatture.errori ? "errore" : e.fatture.nuove ? "ok" : "vuoto", righe: e.fatture.nuove, errore: e.fatture.errori ? `${e.fatture.errori} PDF non letti: si riprovano al prossimo giro` : null, giroId: z.string().uuid().parse(giroId) };
+    await db.portaleSyncPeriodo.upsert({ where: { fonte_stazione_periodo: { fonte: "fatture", stazione: "*", periodo: oggi } }, create: { fonte: "fatture", stazione: "*", periodo: oggi, ...dati }, update: dati });
+  }
   const collegati = await collegaAutomatico().catch(() => 0);
   await audit({ userId: user.id, action: "portale.giro", entity: "PortaleImport", entityId: imp?.id ?? giroId, meta: e });
-  revalidatePath("/portale-amazon"); revalidatePath("/costo-pacco"); revalidatePath("/cruscotto");
+  revalidatePath("/portale-amazon"); revalidatePath("/costo-pacco"); revalidatePath("/cruscotto"); revalidatePath("/fatture-amazon", "layout");
   return { collegati };
+}
+
+const FatturaPortaleZ = z.object({ numero: z.string().regex(/^INV-[A-Z0-9]+-\d+$/), ds: z.string().max(20), data: z.string().max(10).nullable(), importo: z.number().nullable(), stato: z.enum(["IN REVISIONE", "DA ACCETTARE", "PRONTA PER IL PAGAMENTO", "COMPLETATA"]), draftInvoiceNumber: z.string().max(100) });
+
+/**
+ * Fatture del portale: quali PDF scaricare in questo giro (`sceltaFattureGiro`). Le fatture in revisione si annotano
+ * (PortaleDatoGrezzo, fonte fatture_in_revisione) e non si importano mai.
+ */
+export async function fattureDaPrendere(input: { elenco: z.infer<typeof FatturaPortaleZ>[] }) {
+  await requireGiro();
+  const elenco = z.array(FatturaPortaleZ).max(5000).parse(input.elenco);
+  const oggi = oggiRoma();
+  const [noti, primo] = await Promise.all([
+    db.amazonInvoice.findMany({ where: { numero: { in: elenco.map((f) => f.numero) } }, select: { numero: true } }),
+    db.amazonInvoice.findMany({ where: { numero: { startsWith: "INV-" }, dataFattura: { gte: new Date("2026-01-01T00:00:00Z") } }, select: { numero: true } }),
+  ]);
+  const progressivi = primo.map((x) => progressivo(x.numero)).filter((n): n is number => n !== null);
+  const scelta = sceltaFattureGiro(elenco, new Set(noti.map((x) => x.numero)), progressivi.length ? Math.min(...progressivi) : null);
+  for (const f of scelta.inRevisione.slice(0, 200)) {
+    const dati = { numero: f.numero, ds: f.ds, data: f.data, importo: f.importo };
+    await db.portaleDatoGrezzo.upsert({ where: { fonte_stazione_periodo_chiave: { fonte: "fatture_in_revisione", stazione: f.ds || "*", periodo: oggi, chiave: f.numero } }, create: { fonte: "fatture_in_revisione", stazione: f.ds || "*", periodo: oggi, chiave: f.numero, dati }, update: { dati } });
+  }
+  return { scarica: scelta.scarica.map((f) => ({ numero: f.numero, ds: f.ds, draftInvoiceNumber: f.draftInvoiceNumber })), rimandate: scelta.rimandate, inRevisione: scelta.inRevisione.map((f) => f.numero), vecchie: scelta.vecchie, giaNelSito: scelta.giaNelSito };
+}
+
+/** Fatture lette nel browser dai PDF del portale: si registrano come in Fatture → Importa, ma "da incollare" in fatt_2026. */
+export async function registraFattureGiro(input: { fatture: FatturaDaRegistrare[] }) {
+  const user = await requireGiro();
+  return registraFatture(input.fatture, user.id, { esportata: false });
 }

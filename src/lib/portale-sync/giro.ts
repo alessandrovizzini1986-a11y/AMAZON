@@ -9,6 +9,8 @@ import type { Chiamata } from "./pianificatore";
 
 export const PORTALE = "https://logistics.amazon.it";
 export const PAUSA_MS = 1500;
+/** Versione del segnalibro: la finestra del giro la chiede all'inizio; un preferito più vecchio va rifatto. */
+export const VERSIONE_SEGNALIBRO = 2;
 
 /** Fonti che il giro dal browser sa già leggere e salvare. Harmony, piano mensile, scorecard PDF e fatture arrivano dopo,
  *  quando i loro campi sono stati verificati su un giro vero (docs del kit, Fase 0). */
@@ -18,11 +20,23 @@ export const FONTI_GIRO_ID = [
 ] as const;
 export const FONTI_GIRO: Fonte[] = FONTI.filter((f) => (FONTI_GIRO_ID as readonly string[]).includes(f.id));
 
-/** Prefissi delle letture che il segnalibro accetta di fare: tutto il resto lo rifiuta. */
-export const PERCORSI_PERMESSI = ["/performance/listCompanies", "/performance/listStations", "/performance/api/v1/getData", "/operations/execution/api/route-summaries"];
+/** Prefissi delle letture che il segnalibro accetta di fare (solo GET): tutto il resto lo rifiuta. Ci sono già anche Harmony e
+ *  il piano mensile, che il giro leggerà più avanti: così il preferito unico non va rifatto quando arrivano. */
+export const PERCORSI_PERMESSI = [
+  "/performance/listCompanies", "/performance/listStations", "/performance/api/v1/getData", "/operations/execution/api/route-summaries",
+  "/flexpayments/invoices/getAllRegionOfCurrentDSP", "/flexpayments/invoices/getDSPInvoiceViewTableByRegionAndStatus", "/flexpayments/invoices/getInvoiceDocument",
+  "/harmony/api/", "/scheduling/home/api/",
+];
+
+/** Fatture del portale (stessi indirizzi del preferito «scarica fatture» v3 in uso da novembre 2026). */
+export const FATTURE = {
+  regioni: (): Richiesta => ({ percorso: "/flexpayments/invoices/getAllRegionOfCurrentDSP", parametri: {} }),
+  elenco: (regionId: string, approvalStatus: string, status: string): Richiesta => ({ percorso: "/flexpayments/invoices/getDSPInvoiceViewTableByRegionAndStatus", parametri: { approvalStatus, batchType: "EMPTY", regionId, status } }),
+  pdf: (draftInvoiceNumber: string): Richiesta => ({ percorso: "/flexpayments/invoices/getInvoiceDocument", parametri: { draftInvoiceNumber }, formato: "pdf" }),
+};
 
 export type Stazione = { codice: string; serviceAreaId: string };
-export type Richiesta = { percorso: string; parametri: Record<string, string> };
+export type Richiesta = { percorso: string; parametri: Record<string, string>; formato?: "json" | "pdf" };
 
 const sostituisci = (par: Record<string, string>, v: Record<string, string>) =>
   Object.fromEntries(Object.entries(par).map(([k, x]) => [k, x.replace(/\{(\w+)\}/g, (_, n: string) => v[n] ?? "")]));
@@ -39,44 +53,54 @@ export function richiesta(c: Chiamata, dsp: string, stazioni: Stazione[]): Richi
 export const richiestaOggi = (oggi: string, st: Stazione): Richiesta => ({ percorso: LIVE.endpoint, parametri: sostituisci(LIVE.parametri, { oggi, serviceAreaId: st.serviceAreaId }) });
 
 /** Messaggi tra la finestra del sito e il segnalibro (postMessage, origini controllate da tutte e due le parti). */
-export type MessaggioSito = { tipo: "chiama"; id: number; percorso: string; parametri: Record<string, string>; pausaMs: number } | { tipo: "fine" };
-export type MessaggioPortale = { tipo: "risposta"; id: number; status: number; body?: unknown; errore?: string; blocco?: "login" | "captcha" | "403" };
+export type MessaggioSito = { tipo: "ciao" } | { tipo: "chiama"; id: number; percorso: string; parametri: Record<string, string>; formato?: "json" | "pdf"; pausaMs: number } | { tipo: "fine" };
+export type MessaggioPortale = { tipo: "ciao"; versione: number } | { tipo: "risposta"; id: number; status: number; body?: unknown; pdf?: ArrayBuffer; errore?: string; blocco?: "login" | "captcha" | "403" };
 
 /**
  * Codice del segnalibro (da mettere come indirizzo di un preferito). `sito` = origine del sito (es. https://fleetdsp.example).
  * Fa solo GET sui percorsi permessi, una alla volta, sullo stesso dominio del portale e con la sessione del browser;
- * al primo captcha, 403 o pagina di login si ferma e lo dice. Non legge e non manda cookie o password.
+ * al primo captcha, 403 o pagina di login si ferma e lo dice. Non legge e non manda cookie o password. I PDF (fatture) li passa
+ * alla finestra del sito così come sono, che li legge in memoria e non li salva.
  */
 export function codiceSegnalibro(sito: string): string {
   const origine = new URL(sito).origin;
   const sorgente = `(()=>{"use strict";
-const SITO=${JSON.stringify(origine)},OK=${JSON.stringify(PERCORSI_PERMESSI)};
-if(!/(^|\\.)logistics\\.amazon\\.it$/.test(location.host)){alert("Apri prima logistics.amazon.it, fai il login e poi premi di nuovo il segnalibro.");return;}
+const SITO=${JSON.stringify(origine)},OK=${JSON.stringify(PERCORSI_PERMESSI)},V=${VERSIONE_SEGNALIBRO};
+const CAP=/captcha|robot check|unusual activity|attivit. insolita/i;
+if(!/(^|\\.)logistics\\.amazon\\.it$/.test(location.host)){alert("Apri prima logistics.amazon.it, fai il login e poi premi di nuovo il preferito.");return;}
 const w=window.open(SITO+"/giro-portale","fleetdsp_giro","width=600,height=760");
-if(!w){alert("Il browser ha bloccato la finestra di FleetDSP: consenti i popup per questo sito e premi di nuovo il segnalibro.");return;}
+if(!w){alert("Il browser ha bloccato la finestra di FleetDSP: consenti i popup per questo sito e premi di nuovo il preferito.");return;}
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));let fermo=false;
-async function leggi(p,par){
+async function leggi(p,par,fmt){
  if(!OK.some(x=>p.startsWith(x)))return{status:0,errore:"lettura non permessa: "+p};
  const u=new URL(p,location.origin);for(const[k,v]of Object.entries(par||{}))u.searchParams.set(k,v);
+ const pdf=fmt==="pdf";
  for(let t=1;t<=3;t++){
-  let r;try{r=await fetch(u,{credentials:"include",headers:{accept:"application/json"}});}catch(e){await pausa(3000*t);continue;}
-  const ct=r.headers.get("content-type")||"";const x=await r.text();
-  if(/captcha|robot check|unusual activity|attivit. insolita/i.test(x.slice(0,5000)))return{status:r.status,blocco:"captcha"};
+  let r;try{r=await fetch(u,{credentials:"include",headers:{accept:pdf?"application/pdf":"application/json"}});}catch(e){await pausa(3000*t);continue;}
+  const ct=r.headers.get("content-type")||"";
+  if(r.status===401||r.redirected&&/signin|\\/ap\\//.test(r.url))return{status:r.status,blocco:"login"};
+  if(pdf&&r.ok){const b=await r.arrayBuffer();
+   if(String.fromCharCode.apply(null,Array.from(new Uint8Array(b.slice(0,5))))==="%PDF-")return b.byteLength>2e7?{status:200,errore:"PDF troppo grande"}:{status:200,pdf:b};
+   const y=new TextDecoder().decode(b.slice(0,5000));if(CAP.test(y))return{status:r.status,blocco:"captcha"};
+   return ct.includes("html")?{status:r.status,blocco:"login"}:{status:r.status,errore:"il portale non ha dato un PDF"};}
+  const x=await r.text();
+  if(CAP.test(x.slice(0,5000)))return{status:r.status,blocco:"captcha"};
   if(r.status===403)return{status:403,blocco:"403"};
-  if(r.status===401||r.redirected&&/signin|\\/ap\\//.test(r.url)||r.ok&&!ct.includes("json"))return{status:r.status,blocco:"login"};
   if(r.status===429||r.status>=500){await pausa(4000*t*t);continue;}
   if(!r.ok)return{status:r.status,errore:x.slice(0,200)};
+  if(!ct.includes("json"))return{status:r.status,blocco:"login"};
   try{return{status:200,body:JSON.parse(x)};}catch(e){return{status:200,blocco:"login"};}
  }
  return{status:0,errore:"il portale non risponde"};
 }
 window.addEventListener("message",async ev=>{
  if(ev.origin!==SITO||ev.source!==w)return;const m=ev.data||{};
+ if(m.tipo==="ciao"){w.postMessage({tipo:"ciao",versione:V},SITO);return;}
  if(m.tipo==="fine"){fermo=true;return;}
  if(m.tipo!=="chiama"||fermo)return;
  await pausa(Math.max(1000,Number(m.pausaMs)||${PAUSA_MS}));
- const r=await leggi(String(m.percorso),m.parametri);if(r.blocco)fermo=true;
- w.postMessage(Object.assign({tipo:"risposta",id:m.id},r),SITO);
+ const r=await leggi(String(m.percorso),m.parametri,m.formato);if(r.blocco)fermo=true;
+ w.postMessage(Object.assign({tipo:"risposta",id:m.id},r),SITO,r.pdf?[r.pdf]:[]);
 });
 })()`;
   return "javascript:" + encodeURIComponent(sorgente.replace(/\n/g, ""));

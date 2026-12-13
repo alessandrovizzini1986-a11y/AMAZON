@@ -14,7 +14,7 @@ export async function ricordaPortaleAmazon(ora = new Date()): Promise<number> {
   ]);
   const p = promemoriaPortale({ ora, ultimoImport: imp?.creatoIl ?? null, ultimoAvviso: avviso?.creataIl ?? null });
   if (!p || !capi.length) return 0;
-  await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, titolo: p.titolo, testo: p.testo, href: "/costo-pacco/importa", etichetta: "Vai a Importa", creataDa: DA })) });
-  await inviaPush(capi.map((c) => c.id), { titolo: p.titolo, testo: "Estrattore FleetDSP sul portale, poi Costo per pacco → Importa.", url: "/costo-pacco/importa", tag: "portale-amazon" }).catch(() => 0);
+  await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, titolo: p.titolo, testo: p.testo, href: "/portale-amazon", etichetta: "Fai il giro", creataDa: DA })) });
+  await inviaPush(capi.map((c) => c.id), { titolo: p.titolo, testo: "Entra nel portale Amazon e premi il preferito «FleetDSP – Giro portale».", url: "/portale-amazon", tag: "portale-amazon" }).catch(() => 0);
   return capi.length;
 }
