@@ -13,7 +13,10 @@ const BLOCCHI: Record<string, string> = {
   login: "Amazon chiede di rifare il login: entra di nuovo nel portale e premi ancora il segnalibro. Il giro riprende da dove si è fermato.",
   captcha: "Amazon chiede una verifica (captcha): il giro si ferma. Apri il portale a mano, controlla che vada tutto bene e riprova più tardi.",
   "403": "Amazon ha negato l'accesso a un dato (403): il giro si ferma. Avvisa il titolare.",
+  muta: "La pagina di Amazon non risponde più (chiusa, ricaricata o messa in pausa dal browser): il giro si ferma. Riapri il portale, premi di nuovo il preferito e il giro riprende da dove si è fermato.",
 };
+/** Letture di fila senza risposta dalla pagina di Amazon dopo cui il giro si ferma (ognuna aspetta 90 secondi). */
+const MAX_SILENZI = 2;
 
 /** Fa il giro: chiede al segnalibro (finestra del portale) le letture del piano, legge le risposte e le salva a lotti. */
 export function GiroClient() {
@@ -50,6 +53,22 @@ export function GiroClient() {
       return versione;
     };
 
+    const modoFile = new URLSearchParams(window.location.search).get("modo") === "file";
+    const lotti: Lotto[] = [];
+    /** Giro di recupero: i lotti non si salvano, si scaricano in un file compresso da controllare e caricare dopo. */
+    const scaricaFile = async (giroId: string, dsp: string) => {
+      const testo = JSON.stringify({ formato: "fleetdsp-giro-file/v1", giroId, dsp, creatoIl: new Date().toISOString(), lotti });
+      let blob = new Blob([testo], { type: "application/json" }), estensione = "json";
+      if (typeof CompressionStream !== "undefined") {
+        blob = await new Response(new Blob([testo]).stream().pipeThrough(new CompressionStream("gzip"))).blob(); estensione = "json.gz";
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `recupero_portale_${new Date().toISOString().slice(0, 10)}.${estensione}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      log(`File scaricato: ${a.download} (${(blob.size / 1e6).toLocaleString("it-IT", { maximumFractionDigits: 1 })} MB, ${lotti.length} lotti).`, "ok");
+    };
+
     (async () => {
       const esito = { chiamate: 0, salvate: 0, errori: 0, righeStazione: 0, righeDriver: 0, righeRotte: 0, periodoDa: "", periodoA: "", fermato: null as string | null, fatture: null as Omit<EsitoFatture, "fermato" | "numeri" | "rimandate"> | null };
       let piano: PianoGiro | null = null;
@@ -63,15 +82,17 @@ export function GiroClient() {
         const ls = await leggi({ percorso: "/performance/listStations", parametri: { dspId: co.companyId } });
         if (ls.blocco) throw new Error(BLOCCHI[ls.blocco]);
         const stazioni = ((ls.body as { records?: { shortCode: string; serviceAreaId: string }[] })?.records ?? []).map((s) => ({ codice: String(s.shortCode), serviceAreaId: String(s.serviceAreaId ?? "") }));
-        piano = await pianoGiro({ dsp: co.shortCode, stazioni });
+        piano = await pianoGiro({ dsp: co.shortCode, stazioni, recupero: modoFile });
+        if (modoFile) log("Giro di recupero: non salvo niente nel sito, alla fine scarico un file da controllare.");
         pausaMs = piano.pausaMs;
-        setTotali(piano.chiamate.length + piano.oggiStazioni.length);
-        log(`${piano.chiamate.length} letture di dati mancanti o da rileggere${piano.rimandate ? ` (${piano.rimandate} rimandate al prossimo giro)` : ""}, più le rotte di oggi di ${piano.oggiStazioni.length} station.`);
+        setTotali(piano.chiamate.length + (modoFile ? 0 : piano.oggiStazioni.length));
+        log(`${piano.chiamate.length} letture di dati mancanti o da rileggere${piano.rimandate ? ` (${piano.rimandate} rimandate al prossimo giro)` : ""}${modoFile ? "." : `, più le rotte di oggi di ${piano.oggiStazioni.length} station.`}`);
         const lotto = (c: { fonte: string; stazione: string; periodi: string[] }, righe: Record<string, unknown>[], errore?: string): Lotto => ({
           versione: VERSIONE_CONTRATTO, agenteId: "browser", giroId: piano!.giroId, fonte: c.fonte, stazione: c.stazione, periodi: c.periodi,
           esito: errore ? "errore" : righe.length ? "ok" : "vuoto", righe: errore ? [] : righe, errore, scaricatoIl: new Date().toISOString(),
         });
         const salva = async (l: Lotto) => {
+          if (modoFile) { lotti.push(l); esito.salvate += l.righe.length; return; }
           const r = await salvaLottoGiro(l);
           esito.salvate += r.salvate;
           if (l.fonte === "stazione_giorno") esito.righeStazione += r.salvate;
@@ -79,17 +100,21 @@ export function GiroClient() {
           if (l.fonte === "rotte_giorno") esito.righeRotte += r.salvate;
           for (const p of l.periodi) if (/^\d{4}-\d{2}-\d{2}$/.test(p)) { if (!esito.periodoDa || p < esito.periodoDa) esito.periodoDa = p; if (p > esito.periodoA) esito.periodoA = p; }
         };
+        let silenzi = 0;
         for (const c of piano.chiamate) {
           const r = await leggi(c.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
           if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
+          silenzi = r.status === 0 ? silenzi + 1 : 0;
+          if (silenzi >= MAX_SILENZI) { esito.fermato = "muta"; throw new Error(BLOCCHI.muta); }
+          if (r.status === 0) { log(`${c.fonte} ${c.stazione} ${c.da}: nessuna risposta dalla pagina di Amazon`, "errore"); continue; }
           if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`${c.fonte} ${c.stazione} ${c.da}: errore ${r.status}`, "errore"); continue; }
           let righe = mappa(c.fonte, c.stazione, r.body, c.dataSetId);
           if (c.fonte === "rotte_giorno") righe = righe.map((x) => ({ data: c.da, ...x }));
           await salva(lotto(c, righe));
           log(`${c.fonte} · ${c.stazione} · ${c.da === c.a ? c.da : `${c.da} → ${c.a}`}: ${righe.length} righe`, "ok");
         }
-        for (const s of piano.oggiStazioni) {
+        for (const s of modoFile ? [] : piano.oggiStazioni) {
           const r = await leggi(s.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
           if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
@@ -98,6 +123,10 @@ export function GiroClient() {
           const righe = mappaRotte(s.stazione, r.body).map((x) => ({ data: piano!.oggi, ...x }));
           await salva(lotto(c, righe));
           log(`rotte di oggi · ${s.stazione}: ${righe.length}`, "ok");
+        }
+        if (modoFile) {
+          setFine(`Giro di recupero finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe nel file${esito.errori ? `, ${esito.errori} errori` : ""}. Il file è nei Download: mandalo per il controllo prima di caricarlo. Puoi chiudere questa finestra.`);
+          return;
         }
         // fatture: per ultime, perché i PDF sono le letture più pesanti
         log("Fatture: controllo sul portale…");
@@ -110,7 +139,8 @@ export function GiroClient() {
       } finally {
         portale.postMessage({ tipo: "fine" }, PORTALE);
         window.removeEventListener("message", ascolta);
-        if (piano) await chiudiGiro(piano.giroId, { ...esito, periodoDa: esito.periodoDa || piano.oggi, periodoA: esito.periodoA || piano.oggi }).then((x) => x.collegati && log(`${x.collegati} driver nuovi collegati alle persone.`, "ok")).catch(() => {});
+        if (modoFile && piano && lotti.length) await scaricaFile(piano.giroId, piano.dsp).catch((e) => log(`File non scaricato: ${e instanceof Error ? e.message : e}`, "errore"));
+        if (piano && !modoFile) await chiudiGiro(piano.giroId, { ...esito, periodoDa: esito.periodoDa || piano.oggi, periodoA: esito.periodoA || piano.oggi }).then((x) => x.collegati && log(`${x.collegati} driver nuovi collegati alle persone.`, "ok")).catch(() => {});
         if (window.opener && !fine) try { (window.opener as Window).focus(); } catch { /* finestra del portale chiusa */ }
       }
     })();

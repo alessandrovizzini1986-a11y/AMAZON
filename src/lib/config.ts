@@ -52,9 +52,9 @@ export const CONFIG_DEFAULTS: Record<
     description: "Ora (italiana, HH:MM) in cui il sito ricorda di fare il giro del portale Amazon: rotte di oggi contro il forecast e dati mancanti",
   },
   "portale.budgetChiamate": {
-    value: "150",
+    value: "300",
     type: "number",
-    description: "Giro del portale Amazon: quante chiamate al massimo per giro (una ogni 1,5 secondi: 150 = circa 4 minuti). Il resto va al giro dopo",
+    description: "Giro del portale Amazon: quante chiamate al massimo per giro (una ogni 1,5 secondi: 300 = circa 8 minuti). Il resto va al giro dopo",
   },
   "portale.sogliaPacchi": {
     value: "10",
