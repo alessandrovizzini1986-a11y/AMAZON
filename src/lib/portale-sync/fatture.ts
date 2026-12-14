@@ -61,15 +61,17 @@ export function fattureDaScaricare(elenco: FatturaPortale[], note: Record<string
 
 /**
  * Giro dal browser: quali PDF scaricare. Solo i numeri che il sito non conosce, mai quelli in revisione, mai quelli più vecchi
- * della prima fattura 2026 del registro (`soglia`: progressivo, null = nessun limite), dal più vecchio, al massimo `max`
+ * della prima fattura 2026 del registro (anche l'elenco di quelle in revisione si ferma lì) (`soglia`: progressivo, null = nessun limite), dal più vecchio, al massimo `max`
  * per giro (le altre al giro dopo). Le fatture riemesse con lo stesso numero si ricaricano a mano in Fatture → Importa:
  * il portale non dice in modo sicuro l'importo.
  */
 export function sceltaFattureGiro(elenco: FatturaPortale[], noti: Set<string>, soglia: number | null, max = 40) {
   const prog = (n: string) => Number(/-(\d+)$/.exec(n)?.[1] ?? NaN);
-  const inRevisione = elenco.filter((f) => f.stato === 'IN REVISIONE');
+  const recente = (f: FatturaPortale) => soglia === null || prog(f.numero) >= soglia;
+  // in revisione: solo quelle recenti (sul portale restano "in revisione" anche fatture dei primi anni del contratto)
+  const inRevisione = elenco.filter((f) => f.stato === 'IN REVISIONE' && recente(f));
   const candidate = elenco.filter((f) => f.stato !== 'IN REVISIONE' && !noti.has(f.numero) && f.draftInvoiceNumber);
-  const vecchie = soglia === null ? [] : candidate.filter((f) => !(prog(f.numero) >= soglia));
+  const vecchie = candidate.filter((f) => !recente(f));
   const nuove = candidate.filter((f) => !vecchie.includes(f)).sort((p, q) => prog(p.numero) - prog(q.numero));
   return { scarica: nuove.slice(0, max), rimandate: Math.max(0, nuove.length - max), inRevisione, vecchie: vecchie.length, giaNelSito: elenco.filter((f) => noti.has(f.numero)).length };
 }

@@ -18,6 +18,10 @@ describe("quali fatture scarica il giro", () => {
     expect(r.scarica.map((x) => x.numero)).toEqual([f(100).numero, f(120).numero]);
     expect(r.vecchie).toBe(2);
   });
+  it("le fatture in revisione dei primi anni non contano", () => {
+    const r = sceltaFattureGiro([f(3, "IN REVISIONE"), f(45, "IN REVISIONE"), f(130, "IN REVISIONE")], new Set(), 100);
+    expect(r.inRevisione.map((x) => x.numero)).toEqual([f(130).numero]);
+  });
   it("al massimo N per giro, le altre al giro dopo; senza codice del PDF non si scarica", () => {
     const r = sceltaFattureGiro([f(1), f(2), f(3), f(4, "COMPLETATA", "")], new Set(), null, 2);
     expect(r.scarica).toHaveLength(2);
