@@ -16,6 +16,8 @@ import { vibra, vibrazioneDisponibile, type Scossa } from "./arcade/vibra";
 
 const ALTO = 360, SUOLO = 292, X = 70, LV = 104, AV = 46;
 const CHIAVE_RECORD = "fleet:arcade-record";
+/** tutorial fatto (o saltato) su questo computer: dalla seconda volta GIOCA parte subito */
+export const CHIAVE_TUTORIAL = "fleet:arcade-tutorial";
 export const CHIAVE_BERRETTO = "fleet:pupazzo-berretto";
 const SERIE_MAX = 5, CAFFE_MS = 5000, BUFFER_MS = 130;
 /** le station Amazon: a ogni rotta se ne pesca una a caso (partenza e rientro nella stessa) */
@@ -23,10 +25,27 @@ const STATIONS = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
 /** cielo di ogni livello: Via Emilia, centro, tangenziale, colli, bufera */
 const CIELI: [string, string, string][] = [["#061a36", "#123e73", "#1d4f8c"], ["#120a2e", "#3a1f5c", "#6b3a75"], ["#04121f", "#0d3b4f", "#1f6b75"], ["#0a1a12", "#1d4a36", "#4f7f6a"], ["#1a1f2b", "#4a5468", "#9aa6b8"]];
 
-type Ostacolo = { tipo: "cumulo" | "buca" | "velox" | "ztl"; x: number; fatto: boolean };
+type Ostacolo = { tipo: "cumulo" | "buca" | "velox" | "ztl"; x: number; fatto: boolean; guida?: boolean };
 type Oggetto = { tipo: "stella" | "caffe"; x: number; y: number; preso: boolean };
 /** una fermata della rotta: aspetta il pacco, consegnata (finestre verdi) o mancata (finestre spente, il pacco torna in station) */
-type Porta = { x: number; stato: "attesa" | "consegnata" | "mancata"; colore: string; prime: boolean };
+type Porta = { x: number; stato: "attesa" | "consegnata" | "mancata"; colore: string; prime: boolean; guida?: boolean };
+/**
+ * Tutorial (come il primo schema dei videogiochi): una rotta corta e sempre uguale. Il gioco si ferma davanti al primo
+ * ostacolo e alla prima porta e aspetta che tu prema; poi lo rifai da solo, con la strada che rallenta. Se sbagli si riprova
+ * subito, senza perdere vite. Copione: dove compare ogni cosa (distanza dalla partenza) e se il gioco si ferma lì.
+ */
+type PassoTutorial = { d: number; cosa: "cumulo" | "buca" | "porta" | "stelle"; guida?: boolean };
+const COPIONE: PassoTutorial[] = [
+  { d: 420, cosa: "cumulo", guida: true },
+  { d: 1000, cosa: "porta", guida: true },
+  { d: 1500, cosa: "stelle" },
+  { d: 1950, cosa: "buca" },
+  { d: 2450, cosa: "porta" },
+  { d: 3000, cosa: "porta" },
+];
+const PACCHI_TUTORIAL = COPIONE.filter((c) => c.cosa === "porta").length;
+/** salto guidato: il gioco si ferma con il cumulo qui (davanti al furgone, giusto per scavalcarlo) */
+const X_SALTO = X + 92;
 type Scritta = { x: number; y: number; testo: string; t0: number; colore: string; grande?: boolean };
 type Lancio = { x0: number; y0: number; x1: number; y1: number; t0: number };
 type Scintilla = { x: number; y: number; vx: number; vy: number; vita: number; colore: string; peso: number };
@@ -63,12 +82,14 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   esci.type = "button"; esci.className = "ac-esci"; esci.textContent = "✕ Torna al login";
   const pausaBtn = document.createElement("button");
   pausaBtn.type = "button"; pausaBtn.className = "ac-pausa"; pausaBtn.textContent = "❚❚ Pausa"; pausaBtn.hidden = true;
+  const saltaBtn = document.createElement("button");
+  saltaBtn.type = "button"; saltaBtn.className = "ac-salta"; saltaBtn.textContent = "⏭ Salta il tutorial"; saltaBtn.hidden = true;
   const pan = document.createElement("div");
   pan.className = "ac-pan";
   // per i lettori di schermo: cosa succede di importante (livello, vite, game over)
   const annuncio = document.createElement("div");
   annuncio.className = "ac-sr"; annuncio.setAttribute("role", "status");
-  fin.append(cv, crt, esci, pausaBtn, pan, annuncio);
+  fin.append(cv, crt, esci, pausaBtn, saltaBtn, pan, annuncio);
   document.head.appendChild(stile); document.body.appendChild(fin);
   const g = cv.getContext("2d")!;
   const annuncia = (s: string) => { annuncio.textContent = s; };
@@ -105,6 +126,10 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
   let trucco = false, konami = 0;
   let gettone: string | null = null, top: RigaTop[] = [];
+  // tutorial in corso: prossimo passo del copione e, se il gioco è fermo, cosa aspetta che tu faccia
+  let tut: { i: number; attesa: "salto" | "consegna" | null; saltati: number; consegnate: number } | null = null;
+  const tocco = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const tastoDaPremere = () => (tocco ? "👆 TOCCA LO SCHERMO" : `PREMI ${nomeTasto(" ").toUpperCase()}`);
   const fiocchi = Array.from({ length: ridotto ? 20 : 45 }, () => ({ x: Math.random() * 900, y: Math.random() * ALTO, r: 0.6 + Math.random() * 1.6 }));
   misura();
 
@@ -121,24 +146,35 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     ostacoli = []; oggetti = []; porte = []; scritte = []; lanci = [];
     prossimo = dist + 520; prossimaPorta = dist + 700;
     salto.y = 0; salto.vy = 0; tenuto = false; caffeFino = 0;
-    caricati = pacchiRotta(livello); consegnati = 0; mancati = 0; danneggiati = 0; fermateDaFare = caricati; multeLiv = 0; bocciata = false;
+    caricati = tut ? PACCHI_TUTORIAL : pacchiRotta(livello); consegnati = 0; mancati = 0; danneggiati = 0; fermateDaFare = caricati; multeLiv = 0; bocciata = false;
     pacchi += caricati;
     codiceStation = STATIONS[Math.floor(Math.random() * STATIONS.length)];
     station = { x: X - 110, ritorno: false };
   }
   function nuovaPartita() {
-    scintille = [];
+    scintille = []; tut = null; saltaBtn.hidden = true;
     tg = 0; dist = 0; punti = 0; serie = 1; pacchi = 0; consegne = 0; multe = 0; immuneFino = 0;
     vite = VITE_INIZIALI; livello = 1; prossimaVita = PUNTI_VITA; rilassatoPartita = opz.rilassato;
     colora(); pulisciStrada();
     avviaConto(false);
     void prendiGettone();
   }
+  /** il tutorial: una rotta corta e guidata, senza vite da perdere e fuori classifica */
+  function avviaTutorial() {
+    nuovaPartita();
+    tut = { i: 0, attesa: null, saltati: 0, consegnate: 0 };
+    rilassatoPartita = true; dist = 0; pacchi = 0;
+    pulisciStrada(); saltaBtn.hidden = false;
+    avviaConto(false);
+  }
+  /** tutorial finito o saltato: non si ripropone più su questo computer, e parte la partita vera */
+  function chiudiTutorial() { scrivi(CHIAVE_TUTORIAL, "1"); nuovaPartita(); }
   function avviaConto(dopoPausa: boolean) {
-    ripresa = dopoPausa; fase = "via"; faseT0 = performance.now(); ultimoBip = 4;
+    ripresa = dopoPausa; fase = "via"; faseT0 = performance.now(); ultimoBip = 4; saltaBtn.hidden = !tut;
     pan.innerHTML = ""; pan.hidden = true; pausaBtn.hidden = false; menuIndietro = null;
     cv.focus({ preventScroll: true }); audio.abbassa(false);
-    if (!dopoPausa) { audio.daCapo(livello); annuncia(`Rotta ${livello}, ${nomeLivello(livello)}: partenza da ${codiceStation} con ${caricati} pacchi. Vite: ${vite}.`); }
+    if (!dopoPausa && tut) { audio.daCapo(1); annuncia(`Tutorial: la tua prima rotta, ${caricati} pacchi. Il furgone va da solo: tu salti e consegni.`); }
+    else if (!dopoPausa) { audio.daCapo(livello); annuncia(`Rotta ${livello}, ${nomeLivello(livello)}: partenza da ${codiceStation} con ${caricati} pacchi. Vite: ${vite}.`); }
   }
 
   function aggiungiPunti(v: number) {
@@ -157,6 +193,11 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   const inZona = () => porte.find((p) => p.stato === "attesa" && Math.abs(p.x + 20 - (X + LV / 2)) < ZONA);
   function azione() {
     if (fase !== "gioco") return;
+    // tutorial fermo: il tasto fa proprio la mossa che il gioco aspetta, poi si riparte
+    if (tut?.attesa) {
+      const a = tut.attesa; tut.attesa = null;
+      if (a === "salto") { salta(); tut.saltati++; scritte.push({ x: X + LV / 2, y: SUOLO - 150, testo: "BRAVO! 👍", t0: tg, colore: "#3ddc84", grande: true }); annuncia("Bravo!"); return; }
+    }
     const p = inZona();
     if (p && aBordo() > 0) {
       p.stato = "consegnata"; consegnati++; consegne++;
@@ -168,6 +209,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       coriandoli(p.x + 20, SUOLO - 60, perfetta ? 26 : 12);
       suono(perfetta ? "perfetta" : "consegna"); if (p.prime) suono("prime"); scuoti(perfetta ? "perfetta" : "consegna");
       serie = Math.min(SERIE_MAX, serie + 1);
+      if (tut) { tut.consegnate++; if (tut.consegnate === 1) scritte.push({ x: p.x + 20, y: SUOLO - 110, testo: "OGNI CONSEGNA ALZA IL DCR", t0: tg, colore: "#3ddc84" }); }
       return;
     }
     if (salto.y <= 0.5) salta(); else bufferFino = tg + BUFFER_MS; // premuto un attimo prima di atterrare: salta appena tocca terra
@@ -177,8 +219,21 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
 
   // ── generazione della strada: a ogni livello più ostacoli, più vicini, e nuovi tipi
   const COLORI_PORTA = ["#c0392b", "#1d7a4b", "#7b2d8b", "#b5651d"];
+  /** tutorial: le cose arrivano sempre nello stesso ordine (copione), niente a caso */
+  function generaTutorial(x: number) {
+    const c = COPIONE[tut!.i];
+    if (c && dist >= c.d) {
+      tut!.i++;
+      if (c.cosa === "porta") { porte.push({ x, stato: "attesa", colore: COLORI_PORTA[porte.length % 4], prime: false, guida: c.guida }); fermateDaFare--; }
+      else if (c.cosa === "stelle") for (let k = 0; k < 3; k++) oggetti.push({ tipo: "stella", x: x + k * 34, y: SUOLO - 110, preso: false });
+      else ostacoli.push({ tipo: c.cosa, x, fatto: false, guida: c.guida });
+      return;
+    }
+    if (!c && !station && !porte.some((p) => p.stato === "attesa" || p.x + 20 > X - 10)) station = { x: WL + 80, ritorno: true };
+  }
   function genera() {
     const x = WL + 60;
+    if (tut) { generaTutorial(x); return; }
     // le fermate della rotta; finite quelle, si torna in station
     if (fermateDaFare > 0 && dist >= prossimaPorta) {
       porte.push({ x, stato: "attesa", colore: COLORI_PORTA[porte.length % 4], prime: Math.random() < 0.2 });
@@ -214,6 +269,15 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   function colpito(q: Ostacolo) {
     q.fatto = true;
     if (tg < immuneFino) return;
+    // nel tutorial non si perde niente: si vede cosa succederebbe e l'ostacolo torna, per riprovare subito
+    if (tut) {
+      immuneFino = tg + 900; lampo = 0.6; suono("colpo"); scuoti("colpo");
+      scritte.push({ x: X + LV / 2, y: SUOLO - 120, testo: "OUCH! NEL GIOCO VERO COSTA UNA VITA", t0: tg, colore: "#ff6b6b", grande: true });
+      scritte.push({ x: X + LV / 2, y: SUOLO - 96, testo: "RIPROVA: TORNA TRA UN ATTIMO", t0: tg, colore: "#ffd34d" });
+      ostacoli.push({ tipo: q.tipo, x: WL + 160, fatto: false });
+      annuncia("Colpito. Nel gioco vero costa una vita: riprova.");
+      return;
+    }
     if (trucco) { scritte.push({ x: X + LV / 2, y: SUOLO - 120, testo: "★ INVINCIBILE ★", t0: tg, colore: "#ffd34d" }); immuneFino = tg + 600; return; }
     const multa = q.tipo === "velox" || q.tipo === "ztl";
     if (multa) { multe++; multeLiv++; }
@@ -236,28 +300,42 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     bocciata = dcrRotta < DCR_MINIMO;
     bonus = bocciata ? 0 : bonusRotta(livello, dcrRotta, multeLiv);
     if (bonus) aggiungiPunti(bonus);
-    fase = "clear"; faseT0 = performance.now(); pausaBtn.hidden = true; audio.ferma();
+    fase = "clear"; faseT0 = performance.now(); pausaBtn.hidden = true; saltaBtn.hidden = true; audio.ferma();
     if (bocciata) { vite--; suono("gameover"); scuoti("colpo"); }
     else { for (let i = 0; i < 4; i++) fuochi(); suono("clear"); scuoti("clear"); }
     annuncia(`Rientro in station. DCR ${dcrRotta.toLocaleString("it-IT")} per cento, ${fasciaDcr(dcrRotta)}. ${bocciata ? `Rotta bocciata: restano ${vite} vite.` : `Bonus ${bonus}.`}`);
   }
   function prossimoLivello() {
+    if (tut) { chiudiTutorial(); return; }
     if (bocciata && vite <= 0) { fase = "gameover"; faseT0 = performance.now(); suono("gameover"); scuoti("gameover"); return; }
     if (!bocciata) livello++;
     colora(); pulisciStrada(); avviaConto(false);
   }
 
   function aggiorna(dt: number, ms: number) {
+    // tutorial fermo: tutto immobile finché non premi
+    if (tut?.attesa) return;
     tg += ms;
     // più veloce a ogni livello (e un po' anche dentro il livello); il ritmo rilassato va più piano
     vel = Math.min(9.5, 3.8 + 0.55 * (livello - 1) + 0.08 * consegnati) * (rilassatoPartita || ridotto ? 0.8 : 1);
+    // tutorial: andatura fissa, e rallenta quando una porta da fare da solo si avvicina
+    if (tut) vel = porte.some((p) => !p.guida && p.stato === "attesa" && p.x + 20 - (X + LV / 2) < 230) ? 2.2 : 3.6;
     const dx = vel * dt;
     dist += dx;
     for (const a of [ostacoli, oggetti, porte] as { x: number }[][]) for (const q of a) q.x -= dx;
+    if (tut) {
+      // il gioco si ferma nel punto giusto e aspetta la mossa
+      const q = ostacoli.find((o2) => o2.guida && !o2.fatto && o2.x <= X_SALTO);
+      if (q) { q.guida = false; q.x = X_SALTO; salto.y = 0; salto.vy = 0; tut.attesa = "salto"; annuncia(`Salta: ${tocco ? "tocca lo schermo" : "premi la barra spaziatrice"}`); return; }
+      const p = porte.find((p2) => p2.guida && p2.stato === "attesa" && p2.x + 20 <= X + LV / 2);
+      if (p) { p.guida = false; p.x = X + LV / 2 - 20; tut.attesa = "consegna"; annuncia(`Sei alla porta: ${tocco ? "tocca lo schermo" : "premi la barra spaziatrice"} per consegnare`); return; }
+    }
     if (station) { station.x -= dx; if (!station.ritorno && station.x < -400) station = null; else if (station.ritorno && station.x < X + LV - 30) { fineRotta(); return; } }
     ostacoli = ostacoli.filter((q) => q.x > -80); oggetti = oggetti.filter((q) => q.x > -40 && !q.preso);
     // fermata passata senza consegna: il pacco resta a bordo e torna in station (DCR più basso), la serie si azzera
     for (const p of porte) if (p.stato === "attesa" && p.x + 20 < X + LV / 2 - ZONA) {
+      // nel tutorial la porta mancata torna davanti: si riprova subito
+      if (tut) { p.x = WL + 160; serie = 1; scritte.push({ x: X + LV, y: SUOLO - 110, testo: "MANCATA! RIPROVA: PREMI QUANDO LA STRADA SI ILLUMINA", t0: tg, colore: "#ffd34d" }); suono("vuoto"); annuncia("Consegna mancata: la porta torna, riprova"); continue; }
       p.stato = "mancata"; mancati++; serie = 1;
       scritte.push({ x: p.x + 20, y: SUOLO - 110, testo: "CONSEGNA MANCATA", t0: tg, colore: "#ff6b6b" }); suono("vuoto");
     }
@@ -359,7 +437,8 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     g.globalAlpha = 1;
     for (const s of scintille) { g.globalAlpha = Math.max(0, s.vita); g.fillStyle = s.colore; g.fillRect(s.x, s.y, 2.6, 2.6); }
     g.globalAlpha = 1;
-    if (opz.aiuti && livello === 1 && fase === "gioco") suggerimenti(t);
+    if (tut && (fase === "gioco" || fase === "pausa")) guidaTutorial(t);
+    else if (opz.aiuti && livello === 1 && fase === "gioco") suggerimenti(t);
     for (const s of scritte) {
       const u = (tg - s.t0) / 1200;
       g.globalAlpha = Math.min(1, 2 - u * 2); g.textAlign = "center"; g.font = `bold ${s.grande ? 17 : 13}px ui-monospace, monospace`;
@@ -386,6 +465,49 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     else if (p) fumetto("FERMATA IN ARRIVO: PREMI QUANDO LA STRADA SI ILLUMINA", p.x + 20, SUOLO - 212, "#4cc9f0");
     else if (q) fumetto("SALTA! ⬆", q.x + 10, SUOLO - 70);
     else if (alto) fumetto("TIENI PREMUTO = SALTO ALTO", alto.x + 9, alto.y - 14, "#4cc9f0");
+    g.globalAlpha = 1;
+  }
+
+  /** tutorial: quando il gioco è fermo, schermo scuro, la cosa da guardare cerchiata e cosa premere; poi aiuti brevi */
+  function guidaTutorial(t: number) {
+    const fumetto = (righe: string[], y: number, c = "#ffd34d", px = 15) => {
+      g.font = `bold ${px}px ui-monospace, monospace`;
+      const w = Math.min(WL - 16, Math.max(...righe.map((r) => g.measureText(r).width)) + 24), h = righe.length * (px + 8) + 10;
+      g.fillStyle = "rgba(6,26,54,.94)"; g.fillRect(WL / 2 - w / 2, y, w, h); g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(WL / 2 - w / 2, y, w, h);
+      g.textAlign = "center"; righe.forEach((r, i) => { g.fillStyle = i === righe.length - 1 && righe.length > 1 ? "#fff" : c; g.fillText(r, WL / 2, y + 6 + (i + 1) * (px + 8) - 6); });
+    };
+    const anello = (cx: number, cy: number, r: number) => {
+      const k = 1 + Math.sin(t / 160) * 0.12;
+      g.strokeStyle = "#ffd34d"; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r * k, 0, 6.283); g.stroke();
+    };
+    if (tut!.attesa) {
+      // fermo: tutto in penombra tranne il furgone e la cosa da fare
+      g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, 0, WL, ALTO);
+      const premi = tastoDaPremere();
+      g.globalAlpha = 0.75 + Math.sin(t / 140) * 0.25;
+      if (tut!.attesa === "salto") {
+        const q = ostacoli.find((o2) => !o2.fatto && Math.abs(o2.x - X_SALTO) < 1);
+        if (q) anello(q.x + 23, SUOLO - 12, 34);
+        g.globalAlpha = 1; fumetto(["UN CUMULO DI NEVE! SALTALO", premi], 120);
+      } else {
+        // la strada illuminata davanti alla porta: è il segnale da aspettare quando lo farai da solo
+        g.globalAlpha = 1; g.fillStyle = "rgba(255, 211, 77, .55)"; g.fillRect(X + LV / 2 - ZONA, SUOLO + 4, ZONA * 2, 24);
+        g.globalAlpha = 0.75 + Math.sin(t / 140) * 0.25; anello(X + LV / 2, SUOLO - 40, 70);
+        g.globalAlpha = 1; fumetto(["STRADA ILLUMINATA = SEI ALLA PORTA", `CONSEGNA IL PACCO: ${premi}`], 120);
+      }
+      g.globalAlpha = 1;
+      return;
+    }
+    // aiuti brevi mentre lo fai da solo
+    const p = porte.find((q) => q.stato === "attesa" && q.x + 20 - (X + LV / 2) < 230 && q.x + 20 > X);
+    const q = ostacoli.find((o2) => !o2.fatto && o2.x > X + LV - 10 && o2.x < X + LV + 180);
+    const st = oggetti.find((o2) => !o2.preso && o2.x > X + LV && o2.x < X + LV + 200);
+    g.globalAlpha = 0.85 + Math.sin(t / 120) * 0.15;
+    if (dist < 300 && tut!.saltati === 0) fumetto(["IL FURGONE VA DA SOLO", "TU SALTI E CONSEGNI, CON UN SOLO TASTO"], 112, "#4cc9f0", 13);
+    else if (p && inZona()) fumetto(["ORA! " + tastoDaPremere()], 112, "#3ddc84");
+    else if (p) fumetto(["ORA DA SOLO: PREMI QUANDO", "LA STRADA DAVANTI ALLA PORTA SI ILLUMINA"], 112, "#4cc9f0", 13);
+    else if (q) fumetto(["ORA DA SOLO: SALTA LA BUCA!"], 112, "#4cc9f0");
+    else if (st) fumetto(["⭐ SALTA PER PRENDERE LE STELLE: PUNTI IN PIÙ"], 112, "#ffd34d", 13);
     g.globalAlpha = 1;
   }
 
@@ -474,7 +596,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     g.fillStyle = "#ff6b6b"; g.fillText("1UP", 14, 22); g.fillStyle = "#fff"; g.fillText(cifre(punti), 50, 22);
     g.fillStyle = "#ff6b6b"; g.fillText("HI", 130, 22); g.fillStyle = "#ffd34d"; g.fillText(cifre(hiScore()), 152, 22);
     // la rotta: barra dei pacchi (verde consegnati, rosso mancati o danneggiati), a bordo, DCR fin qui
-    g.fillStyle = "#4cc9f0"; g.fillText(`ROTTA ${livello}`, 14, 44); g.fillStyle = "#dbe7f5"; g.font = "bold 11px ui-monospace, monospace"; g.fillText(nomeLivello(livello), 92, 44);
+    g.fillStyle = "#4cc9f0"; g.fillText(tut ? "TUTORIAL" : `ROTTA ${livello}`, 14, 44); g.fillStyle = "#dbe7f5"; g.font = "bold 11px ui-monospace, monospace"; g.fillText(tut ? "LA TUA PRIMA ROTTA" : nomeLivello(livello), tut ? 100 : 92, 44);
     const bw = 160, persi = mancati + danneggiati;
     g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(14, 52, bw, 8);
     g.fillStyle = "#3ddc84"; g.fillRect(14, 52, bw * consegnati / caricati, 8);
@@ -485,7 +607,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     g.fillStyle = tentati === 0 || dcr(consegnati, tentati) >= 90 ? "#3ddc84" : dcr(consegnati, tentati) >= 75 ? "#ffd34d" : "#ff6b6b";
     g.fillText(`DCR ${tentati ? dcr(consegnati, tentati).toLocaleString("it-IT") : "100"}%`, 14, 78);
     if (multe) { g.fillStyle = "#ff6b6b"; g.fillText(`📸 MULTE ${multe}`, 110, 78); }
-    if (rilassatoPartita) { g.fillStyle = "#9fb3d1"; g.fillText("RITMO RILASSATO · FUORI CLASSIFICA", 14, 94); }
+    if (rilassatoPartita && !tut) { g.fillStyle = "#9fb3d1"; g.fillText("RITMO RILASSATO · FUORI CLASSIFICA", 14, 94); }
     // vite in alto a destra (sotto i pulsanti)
     g.textAlign = "right"; g.font = "bold 11px ui-monospace, monospace"; g.fillStyle = "#dbe7f5"; g.fillText("VITE", WL - 14, 52);
     for (let i = 0; i < vite; i++) pupazzetto(WL - 22 - i * 20, 100, 0.6, t, false);
@@ -498,14 +620,30 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     if (fase === "via") {
       const n = 3 - Math.floor((t - faseT0) / 700);
       if (ripresa) titolo("PRONTI?", ALTO / 2 - 40, 28, "#4cc9f0");
-      else {
+      else if (tut) {
+        titolo("TUTORIAL", ALTO / 2 - 62, 26, "#4cc9f0");
+        g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center"; g.fillText("La tua prima rotta: ti fermo io quando devi premere", WL / 2, ALTO / 2 - 40);
+        g.fillText(`Partenza da ${codiceStation}: ${caricati} pacchi · nessuna vita in gioco`, WL / 2, ALTO / 2 - 22);
+      } else {
         titolo(`ROTTA ${livello}`, ALTO / 2 - 62, 26, "#4cc9f0");
         g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center"; g.fillText(nomeLivello(livello), WL / 2, ALTO / 2 - 40);
         g.fillText(`Partenza da ${codiceStation}: ${caricati} pacchi · ${caricati} fermate`, WL / 2, ALTO / 2 - 22);
       }
       titolo(n > 0 ? String(n) : "VIA!", ALTO / 2 + 18, 40);
     }
-    if (fase === "clear") {
+    if (fase === "clear" && tut) {
+      // fine del tutorial: cosa hai imparato, poi la partita vera
+      g.fillStyle = "rgba(6,26,54,.88)"; g.fillRect(WL / 2 - 185, ALTO / 2 - 104, 370, 200);
+      titolo("TUTORIAL COMPLETATO!", ALTO / 2 - 74, 22, "#3ddc84");
+      g.fillStyle = "#fff"; g.font = "bold 13px ui-monospace, monospace"; g.textAlign = "center";
+      g.fillText(`RIENTRO IN STATION ${codiceStation} · CONSEGNATI ${consegnati}/${caricati}`, WL / 2, ALTO / 2 - 48);
+      g.font = "900 24px ui-monospace, monospace"; g.fillStyle = "#3ddc84"; g.fillText(`DCR ${dcrRotta.toLocaleString("it-IT")}%`, WL / 2, ALTO / 2 - 18);
+      g.font = "bold 12px ui-monospace, monospace"; g.fillStyle = "#dbe7f5";
+      g.fillText("DCR = PACCHI CONSEGNATI ÷ PACCHI CARICATI", WL / 2, ALTO / 2 + 6);
+      g.fillText("NEL GIOCO VERO HAI 3 VITE: OGNI OSTACOLO NE COSTA UNA", WL / 2, ALTO / 2 + 26);
+      g.fillText("E SOTTO IL 50% DI DCR LA ROTTA È BOCCIATA", WL / 2, ALTO / 2 + 44);
+      g.fillStyle = "#ffd34d"; g.font = "900 15px ui-monospace, monospace"; g.fillText("ORA SI FA SUL SERIO!", WL / 2, ALTO / 2 + 74);
+    } else if (fase === "clear") {
       // riepilogo della rotta al rientro in station, con il DCR
       g.fillStyle = "rgba(6,26,54,.82)"; g.fillRect(WL / 2 - 175, ALTO / 2 - 104, 350, 196);
       titolo(bocciata ? "ROTTA BOCCIATA" : "ROTTA COMPLETATA!", ALTO / 2 - 74, 24, bocciata ? "#ff6b6b" : "#ffd34d");
@@ -538,10 +676,14 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     if (!b) return;
     audio.prepara(); suono("scegli"); scuoti("menu");
     const az = b.dataset.az!;
-    if (az === "gioca" || az === "ricomincia") nuovaPartita();
+    if (az === "gioca") { if (leggi(CHIAVE_TUTORIAL) === "1") nuovaPartita(); else avviaTutorial(); }
+    else if (az === "ricomincia") nuovaPartita();
+    else if (az === "tutorial") avviaTutorial();
+    else if (az === "regole") menuAiuto(fase === "pausa" ? menuPausa : intro);
     else if (az === "riprendi") riprendi();
     else if (az === "opzioni") menuOpzioni(fase === "pausa" ? menuPausa : intro);
     else if (az === "aiuto") menuAiuto(fase === "pausa" ? menuPausa : intro);
+
     else if (az === "classifica") menuClassifica(intro);
     else if (az === "esci") chiudi();
     else if (az === "indietro") menuIndietro?.();
@@ -558,10 +700,10 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
     fase = "intro"; pausaBtn.hidden = true; audio.abbassa(false);
     schermata(`
       <h2 class="ac-tit">L'ULTIMA CONSEGNA<br>DELLA VIGILIA</h2>
-      <p class="ac-sub">Parti dalla station con il furgone carico, consegna a ogni fermata e torna con il DCR più alto che puoi. Hai 3 vite.</p>
+      <p class="ac-sub">Parti dalla station con il furgone carico, consegna a ogni fermata e torna con il DCR più alto che puoi. Hai 3 vite.${leggi(CHIAVE_TUTORIAL) === "1" ? "" : " La prima volta si parte con un tutorial di un minuto: ti fermo io quando devi premere."}</p>
       <p class="ac-hi">HI-SCORE ${top[0] ? `${top[0].sigla} ${cifre(top[0].punti)}` : "------"}${record ? ` · TUO RECORD ${cifre(record)}` : ""}</p>
       ${trucco ? `<p class="ac-trucco">★ TRUCCO ATTIVO: FIOCCO INVINCIBILE (niente classifica) ★</p>` : ""}
-      <div class="ac-menu">${tastoMenu("gioca", "▶ GIOCA", true)}${tastoMenu("aiuto", "❓ COME SI GIOCA")}${tastoMenu("opzioni", "⚙ OPZIONI")}${tastoMenu("classifica", "🏆 CLASSIFICA")}</div>
+      <div class="ac-menu">${tastoMenu("gioca", "▶ GIOCA", true)}${tastoMenu("tutorial", "🎓 COME SI GIOCA (TUTORIAL)")}${tastoMenu("opzioni", "⚙ OPZIONI")}${tastoMenu("classifica", "🏆 CLASSIFICA")}</div>
       <p class="ac-aiuto">Frecce per scegliere, Invio per confermare · controller: croce e A</p>`, null);
   }
   function menuPausa() {
@@ -571,7 +713,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   }
   function pausa() {
     if (fase !== "gioco" && fase !== "via") return;
-    fase = "pausa"; tenuto = false; pausaBtn.hidden = true; audio.abbassa(true); menuPausa(); annuncia("Pausa");
+    fase = "pausa"; tenuto = false; pausaBtn.hidden = true; saltaBtn.hidden = true; audio.abbassa(true); menuPausa(); annuncia("Pausa");
   }
   function riprendi() { if (fase === "pausa") avviaConto(true); }
 
@@ -766,7 +908,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
       if (t - faseT0 > 2800) fase = "gioco";
     }
     if (fase === "gioco" && t >= fermoFino) aggiorna(dt, ms);
-    if (fase === "clear") { if (!bocciata && Math.random() < 0.06 * dt) fuochi(); if (t - faseT0 > (ridotto ? 3000 : 4200)) prossimoLivello(); }
+    if (fase === "clear") { if (!bocciata && Math.random() < 0.06 * dt) fuochi(); if (t - faseT0 > (tut ? 6500 : ridotto ? 3000 : 4200)) prossimoLivello(); }
     if (fase === "gameover" && t - faseT0 > 2400) fine();
     for (const s of scintille) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += s.peso * dt; s.vita -= 0.014 * dt; }
     scintille = scintille.filter((s) => s.vita > 0);
@@ -796,6 +938,7 @@ export function apriGioco(o: { ridotto: boolean; chiudi: () => void }): () => vo
   }
   esci.addEventListener("click", chiudi);
   pausaBtn.addEventListener("click", pausa);
+  saltaBtn.addEventListener("click", () => { audio.prepara(); suono("scegli"); chiudiTutorial(); });
   cv.addEventListener("pointerdown", ditoGiu);
   cv.addEventListener("pointerup", ditoSu); cv.addEventListener("pointercancel", ditoSu);
   window.addEventListener("keydown", tastoGiu); window.addEventListener("keyup", tastoSu); window.addEventListener("resize", ridimensiona);
@@ -810,7 +953,8 @@ const STILE = `
 .ac{position:fixed;inset:0;z-index:60;background:#061a36;color:#fff;font-family:ui-monospace,'IBM Plex Mono',monospace;touch-action:none;user-select:none}
 .ac canvas{position:absolute;inset:0;width:100%;height:100%;outline:none}
 .ac-crt{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.12) 0,rgba(0,0,0,.12) 1px,transparent 1px,transparent 4px);box-shadow:inset 0 0 120px rgba(0,0,0,.45)}
-.ac-crt[hidden],.ac-pausa[hidden]{display:none}
+.ac-crt[hidden],.ac-pausa[hidden],.ac-salta[hidden]{display:none}
+.ac-salta{position:absolute;bottom:14px;right:10px;z-index:2;background:#061a36;color:#ffd34d;border:1px solid rgba(255,211,77,.6);border-radius:999px;padding:8px 14px;font:700 13px/1.2 system-ui,sans-serif;cursor:pointer}
 .ac-esci,.ac-pausa{position:absolute;top:10px;z-index:2;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:6px 12px;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer}
 .ac-esci{right:10px}.ac-pausa{right:150px}
 .ac-esci:hover,.ac-pausa:hover{background:rgba(255,255,255,.22)}
