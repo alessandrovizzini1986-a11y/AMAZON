@@ -1201,6 +1201,8 @@ model PortaleCredenziale {
   username        String?
   passwordCifrata String?
   note            String?
+  telefono        String? // numero da chiamare dal sito (es. numero verde del noleggiatore)
+  telefonoToni    String? // tasti dopo la risposta, a gruppi separati da spazio (es. "2 9918#" = opzione 2, poi PIN)
   aggiornatoIl    DateTime @updatedAt
   aggiornatoDa    String?
 }
