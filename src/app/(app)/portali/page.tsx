@@ -14,8 +14,8 @@ export default async function PortaliPage() {
   return (
     <div className="flex max-w-5xl flex-col gap-5">
       <SchedeStrumenti />
-      <PageHeader eyebrow="Strumenti e portali" title="Portali fornitori" subtitle="Accessi ai portali dei noleggiatori, Telepass e simili. Le password sono cifrate: per vederle riscrivi la tua password di accesso al sito. Ogni volta che una password viene mostrata resta scritto nel registro attività." />
-      <PortaliClient portali={portali.map((p) => ({ id: p.id, portale: p.portale, url: p.url, username: p.username, haPassword: !!p.passwordCifrata, note: p.note, aggiornatoIl: p.aggiornatoIl.toISOString(), aggiornatoDa: p.aggiornatoDa }))} />
+      <PageHeader eyebrow="Strumenti e portali" title="Portali fornitori" subtitle="Accessi ai portali dei noleggiatori, Telepass e simili. Le password sono cifrate: per vederle riscrivi la tua password di accesso al sito. Dal telefono «Chiama» compone il numero e, dopo qualche secondo, i tasti (opzione e PIN). Ogni volta che una password viene mostrata resta scritto nel registro attività." />
+      <PortaliClient portali={portali.map((p) => ({ id: p.id, portale: p.portale, url: p.url, username: p.username, haPassword: !!p.passwordCifrata, note: p.note, telefono: p.telefono, telefonoToni: p.telefonoToni, aggiornatoIl: p.aggiornatoIl.toISOString(), aggiornatoDa: p.aggiornatoDa }))} />
     </div>
   );
 }

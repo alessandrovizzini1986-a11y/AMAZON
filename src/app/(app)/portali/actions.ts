@@ -13,6 +13,8 @@ const NEGATO = "Gli accessi alla telematica li gestisce solo il super admin.";
 const riga = z.object({
   portale: z.string().trim().min(1).max(120), url: z.string().trim().max(500).nullable(), username: z.string().trim().max(200).nullable(),
   password: z.string().max(500).nullable(), note: z.string().trim().max(1000).nullable(),
+  // telefono e tasti: se mancano (file Excel) restano quelli salvati
+  telefono: z.string().trim().max(40).nullable().optional(), telefonoToni: z.string().trim().max(60).nullable().optional(),
 });
 
 /** Salva (crea o aggiorna) uno o più portali. Una password vuota non cancella quella salvata. */
@@ -21,7 +23,8 @@ export async function salvaPortali(input: { righe: z.infer<typeof riga>[]; fonte
   const righe = z.array(riga).min(1).max(100).parse(input.righe);
   if (!user.superAdmin && righe.some((r) => riservato(r.portale))) throw new Error(NEGATO);
   for (const r of righe) {
-    const dati = { url: r.url || null, username: r.username || null, note: r.note || null, aggiornatoDa: user.name, ...(r.password ? { passwordCifrata: cifra(r.password) } : {}) };
+    const dati = { url: r.url || null, username: r.username || null, note: r.note || null, aggiornatoDa: user.name, ...(r.password ? { passwordCifrata: cifra(r.password) } : {}),
+      ...(r.telefono !== undefined ? { telefono: r.telefono || null } : {}), ...(r.telefonoToni !== undefined ? { telefonoToni: r.telefonoToni || null } : {}) };
     await db.portaleCredenziale.upsert({ where: { portale: r.portale }, create: { portale: r.portale, ...dati }, update: dati });
   }
   // nel log solo i nomi dei portali, mai username o password
