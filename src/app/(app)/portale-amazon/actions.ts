@@ -18,26 +18,31 @@ import type { FatturaDaRegistrare } from "@/domain/fatture/daRegistrare";
 const Stazione = z.object({ codice: z.string().min(1).max(20), serviceAreaId: z.string().max(80) });
 
 export type PianoGiro = {
-  giroId: string; oggi: string; pausaMs: number; rimandate: number;
+  giroId: string; dsp: string; oggi: string; pausaMs: number; rimandate: number;
   chiamate: { fonte: string; stazione: string; periodi: string[]; da: string; a: string; motivo: string; dataSetId?: string; richiesta: Richiesta }[];
   oggiStazioni: { stazione: string; richiesta: Richiesta }[];
 };
 
 /** Cosa scaricare in questo giro: dati mancanti o da rileggere (pianificatore del kit) + le rotte di oggi di ogni station. */
-export async function pianoGiro(input: { dsp: string; stazioni: z.infer<typeof Stazione>[] }): Promise<PianoGiro> {
+/** Letture del giro di recupero (modo file): abbastanza per mettersi in pari in una volta. */
+const RECUPERO = 3000;
+
+export async function pianoGiro(input: { dsp: string; stazioni: z.infer<typeof Stazione>[]; recupero?: boolean }): Promise<PianoGiro> {
   const user = await requireGiro();
+  const recupero = input.recupero === true;
+  if (recupero && !user.superAdmin) throw new Error("Il giro di recupero lo fa il super admin");
   const dsp = z.string().min(1).max(20).parse(input.dsp);
   const portale = z.array(Stazione).max(100).parse(input.stazioni);
   const oggi = oggiRoma();
   const [volute, fatti, { budget }] = await Promise.all([stazioniGiro(oggi), fattiGiro(), impostazioniGiro()]);
   const stazioni = portale.filter((s) => volute.includes(s.codice));
-  const { chiamate, rimandate } = pianificaGiro(FONTI_GIRO, stazioni.map((s) => s.codice), fatti, oggi, budget);
+  const { chiamate, rimandate } = pianificaGiro(FONTI_GIRO, stazioni.map((s) => s.codice), fatti, oggi, recupero ? RECUPERO : budget);
   const giroId = randomUUID();
   await db.portaleImport.create({
-    data: { caricatoDaId: user.id, nomeFile: `Giro portale ${oggi}`, hashFile: hashGiro(giroId), dspCodice: dsp, periodoDa: oggi, periodoA: addGiorni(oggi, -1), versioneEstrattore: `giro:${giroId}`, righeStazione: 0, righeDriver: 0, righeRotte: 0, avvisi: { chiamate: chiamate.length, rimandate } },
+    data: { caricatoDaId: user.id, nomeFile: `${recupero ? "Recupero portale (file)" : "Giro portale"} ${oggi}`, hashFile: hashGiro(giroId), dspCodice: dsp, periodoDa: oggi, periodoA: addGiorni(oggi, -1), versioneEstrattore: `giro:${giroId}`, righeStazione: 0, righeDriver: 0, righeRotte: 0, avvisi: { chiamate: chiamate.length, rimandate, recupero } },
   });
   return {
-    giroId, oggi, pausaMs: PAUSA_MS, rimandate,
+    giroId, dsp, oggi, pausaMs: PAUSA_MS, rimandate,
     chiamate: chiamate.map((c) => ({ ...c, dataSetId: FONTI_GIRO.find((f) => f.id === c.fonte)?.parametri.dataSetId, richiesta: richiesta(c, dsp, stazioni) })),
     oggiStazioni: stazioni.map((s) => ({ stazione: s.codice, richiesta: richiestaOggi(oggi, s) })),
   };

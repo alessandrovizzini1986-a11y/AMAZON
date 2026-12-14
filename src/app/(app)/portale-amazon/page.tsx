@@ -9,6 +9,7 @@ import { CATEGORIE, NOMI_CATEGORIA } from "@/lib/portale-sync/rotte-vs-forecast"
 import { impostazioniGiro, oggiRoma, requireGiro, rotteForecastSettimana, scadenzeGiro, statoDatiAmazon } from "@/lib/portale-sync/server";
 import { can, type Action } from "@/lib/rbac";
 import { Segnalibro } from "./Segnalibro";
+import { FileRecupero } from "./FileRecupero";
 import { ImportaClient as FileEstrattore } from "../costo-pacco/importa/ImportaClient";
 
 export const dynamic = "force-dynamic";
@@ -191,6 +192,23 @@ export default async function PortaleAmazonPage() {
         )}
       </section>
 
+      {user.superAdmin && (
+        <details id="recupero" className="card p-4 text-sm md:p-5">
+          <summary className="cursor-pointer font-semibold">Giro di recupero su file (per mettersi in pari)<Guida
+            cosa="Un giro grande, una volta sola, che legge dal portale tutto quello che manca al sito e lo scarica in un file invece di salvarlo."
+            da="Il portale logistics.amazon.it con la tua sessione, come il giro di ogni giorno."
+            come="Fino a 3.000 letture, una ogni 1,5 secondi (circa un'ora). Il file si controlla prima, poi si carica qui sotto: il sito lo salva con lo stesso codice del giro."
+            perche="Per recuperare in una volta l'arretrato (qualità e pacchi per driver dell'ultimo anno) e controllarlo prima di salvarlo; poi si torna ai giri normali." /></summary>
+          <ol className="my-2 list-decimal pl-5">
+            <li>Trascina il preferito qui sotto nella barra dei preferiti (o scarica la pagina HTML e trascinalo da lì).</li>
+            <li>Entra in logistics.amazon.it, premi «FleetDSP – Recupero (file)» e tieni aperte le due finestre per circa un&apos;ora.</li>
+            <li>Alla fine si scarica il file <code>recupero_portale_….json.gz</code>: mandalo per il controllo.</li>
+            <li>Dopo il controllo, caricalo qui sotto.</li>
+          </ol>
+          <Segnalibro modo="file" />
+          <div className="mt-3"><FileRecupero /></div>
+        </details>
+      )}
       {user.superAdmin && (
         <details id="file" className="card p-4 text-sm md:p-5">
           <summary className="cursor-pointer font-semibold">Hai ancora un file del vecchio «Estrattore FleetDSP»?</summary>

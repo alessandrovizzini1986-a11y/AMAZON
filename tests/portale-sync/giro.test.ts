@@ -28,6 +28,16 @@ describe("segnalibro del giro", () => {
   });
 });
 
+describe("giro di recupero su file", () => {
+  it("il preferito del recupero apre la finestra in modo file, con un nome suo", () => {
+    const c = codice("https://fleet.example.it");
+    const f = decodeURIComponent(codiceSegnalibro("https://fleet.example.it", "file").slice("javascript:".length));
+    expect(c).toContain('"/giro-portale"'); expect(c).toContain('"fleetdsp_giro"');
+    expect(f).toContain('"/giro-portale?modo=file"'); expect(f).toContain('"fleetdsp_recupero"');
+    expect(() => new Function(f)).not.toThrow();
+  });
+});
+
 describe("fatture nel giro", () => {
   it("le letture delle fatture sono sui percorsi permessi, il PDF chiede il formato pdf", () => {
     for (const r of [FATTURE.regioni(), FATTURE.elenco("R1", "APPROVED", "PAID_V2"), FATTURE.pdf("D-1")]) expect(PERCORSI_PERMESSI.some((p) => r.percorso.startsWith(p))).toBe(true);

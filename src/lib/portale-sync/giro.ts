@@ -62,13 +62,14 @@ export type MessaggioPortale = { tipo: "ciao"; versione: number } | { tipo: "ris
  * al primo captcha, 403 o pagina di login si ferma e lo dice. Non legge e non manda cookie o password. I PDF (fatture) li passa
  * alla finestra del sito così come sono, che li legge in memoria e non li salva.
  */
-export function codiceSegnalibro(sito: string): string {
+/** `modo` "file" = giro di recupero: la finestra del sito non salva, alla fine scarica un file da controllare e caricare dopo. */
+export function codiceSegnalibro(sito: string, modo: "giro" | "file" = "giro"): string {
   const origine = new URL(sito).origin;
   const sorgente = `(()=>{"use strict";
 const SITO=${JSON.stringify(origine)},OK=${JSON.stringify(PERCORSI_PERMESSI)},V=${VERSIONE_SEGNALIBRO};
 const CAP=/captcha|robot check|unusual activity|attivit. insolita/i;
 if(!/(^|\\.)logistics\\.amazon\\.it$/.test(location.host)){alert("Apri prima logistics.amazon.it, fai il login e poi premi di nuovo il preferito.");return;}
-const w=window.open(SITO+"/giro-portale","fleetdsp_giro","width=600,height=760");
+const w=window.open(SITO+${JSON.stringify(modo === "file" ? "/giro-portale?modo=file" : "/giro-portale")},${JSON.stringify(modo === "file" ? "fleetdsp_recupero" : "fleetdsp_giro")},"width=600,height=760");
 if(!w){alert("Il browser ha bloccato la finestra di FleetDSP: consenti i popup per questo sito e premi di nuovo il preferito.");return;}
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));let fermo=false;
 async function leggi(p,par,fmt){
