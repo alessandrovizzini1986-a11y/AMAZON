@@ -13,7 +13,10 @@ const BLOCCHI: Record<string, string> = {
   login: "Amazon chiede di rifare il login: entra di nuovo nel portale e premi ancora il segnalibro. Il giro riprende da dove si è fermato.",
   captcha: "Amazon chiede una verifica (captcha): il giro si ferma. Apri il portale a mano, controlla che vada tutto bene e riprova più tardi.",
   "403": "Amazon ha negato l'accesso a un dato (403): il giro si ferma. Avvisa il titolare.",
+  muta: "La pagina di Amazon non risponde più (chiusa, ricaricata o messa in pausa dal browser): il giro si ferma. Riapri il portale, premi di nuovo il preferito e il giro riprende da dove si è fermato.",
 };
+/** Letture di fila senza risposta dalla pagina di Amazon dopo cui il giro si ferma (ognuna aspetta 90 secondi). */
+const MAX_SILENZI = 2;
 
 /** Fa il giro: chiede al segnalibro (finestra del portale) le letture del piano, legge le risposte e le salva a lotti. */
 export function GiroClient() {
@@ -97,10 +100,14 @@ export function GiroClient() {
           if (l.fonte === "rotte_giorno") esito.righeRotte += r.salvate;
           for (const p of l.periodi) if (/^\d{4}-\d{2}-\d{2}$/.test(p)) { if (!esito.periodoDa || p < esito.periodoDa) esito.periodoDa = p; if (p > esito.periodoA) esito.periodoA = p; }
         };
+        let silenzi = 0;
         for (const c of piano.chiamate) {
           const r = await leggi(c.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
           if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
+          silenzi = r.status === 0 ? silenzi + 1 : 0;
+          if (silenzi >= MAX_SILENZI) { esito.fermato = "muta"; throw new Error(BLOCCHI.muta); }
+          if (r.status === 0) { log(`${c.fonte} ${c.stazione} ${c.da}: nessuna risposta dalla pagina di Amazon`, "errore"); continue; }
           if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`${c.fonte} ${c.stazione} ${c.da}: errore ${r.status}`, "errore"); continue; }
           let righe = mappa(c.fonte, c.stazione, r.body, c.dataSetId);
           if (c.fonte === "rotte_giorno") righe = righe.map((x) => ({ data: c.da, ...x }));
