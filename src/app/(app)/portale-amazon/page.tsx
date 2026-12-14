@@ -9,6 +9,7 @@ import { CATEGORIE, NOMI_CATEGORIA } from "@/lib/portale-sync/rotte-vs-forecast"
 import { impostazioniGiro, oggiRoma, requireGiro, rotteForecastSettimana, scadenzeGiro, statoDatiAmazon } from "@/lib/portale-sync/server";
 import { can, type Action } from "@/lib/rbac";
 import { Segnalibro } from "./Segnalibro";
+import { ApriDaHash } from "@/components/ApriDaHash";
 import { FileRecupero } from "./FileRecupero";
 import { ImportaClient as FileEstrattore } from "../costo-pacco/importa/ImportaClient";
 
@@ -192,6 +193,7 @@ export default async function PortaleAmazonPage() {
         )}
       </section>
 
+      <ApriDaHash />
       {user.superAdmin && (
         <details id="recupero" className="card p-4 text-sm md:p-5">
           <summary className="cursor-pointer font-semibold">Giro di recupero su file (per mettersi in pari)<Guida

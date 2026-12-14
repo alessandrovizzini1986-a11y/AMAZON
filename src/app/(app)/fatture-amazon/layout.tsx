@@ -18,6 +18,7 @@ const SCHEDE: (Scheda & { perm: Action })[] = [
   { href: "/fatture-amazon/carburante", label: "Carburante e km", perm: "fatturato.view" },
   { href: "/fatture-amazon/forecast", label: "Forecast", exact: true, perm: "forecast.view" },
   { href: "/fatture-amazon/forecast/storico", label: "Storico forecast e furgoni", perm: "forecast.view" },
+  { href: "/portale-amazon", label: "Dati Amazon (giro del portale)", perm: "forecast.view" },
 ];
 
 export default async function FattureLayout({ children }: { children: React.ReactNode }) {
