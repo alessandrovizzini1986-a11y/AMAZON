@@ -1,15 +1,17 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { getConfigNumber, getConfigRaw, getConfigStringArray } from "@/lib/config";
-import { dsAmazon } from "@/domain/fatture/fatturato";
+import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { giorni, rotteGiorno, statoAlla } from "@/domain/forecast/storico";
 import { versioniForecast } from "@/lib/forecastVersioni";
 import { addGiorni, intervalloPeriodo, settimanaAmazon } from "@/lib/costo-pacco/periods";
 import { avvisiScadenza, type Fatti } from "./pianificatore";
 import { FONTI_GIRO } from "./giro";
 import { categoriaClasse, confrontoSettimana, type RigaForecast, type RigaRotta } from "./rotte-vs-forecast";
+import { rotteWidget, type RotteWidget } from "./rotte-widget";
 
 /** Chi fa il giro del portale: super admin e gli utenti di AppConfig portale.utenti (Sara). */
 export async function puoGiro(user: Pick<SessionUser, "id" | "superAdmin">): Promise<boolean> {
@@ -82,6 +84,23 @@ export async function rotteForecastSettimana(oggi = oggiRoma()) {
   const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, next: g.nd - g.swa, mfn: g.swa, same: rotteGiorno(g) - g.nd }));
   const ultimoLive = live.reduce<Date | null>((m, x) => (!m || x.aggiornatoIl > m ? x.aggiornatoIl : m), null);
   return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map(riga) }), ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
+}
+
+/**
+ * Rotte contro forecast per il connettore di Claude: gli stessi conti di `rotteForecastSettimana`, rifatti solo quando il giro
+ * o un file di forecast cambiano qualcosa (al più tardi dopo un'ora). Così il widget, che chiede ogni quarto d'ora, non
+ * rilegge ogni volta le rotte della settimana.
+ */
+export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget> {
+  const { da } = intervalloPeriodo(settimanaAmazon(oggi).etichetta, "settimana_amazon");
+  const [registroOggi, giro, forecast] = await Promise.all([
+    db.portaleSyncPeriodo.findMany({ where: { fonte: "rotte_oggi", periodo: oggi }, select: { stazione: true, esito: true } }),
+    db.portaleSyncPeriodo.aggregate({ where: { fonte: { in: ["rotte_oggi", "rotte_giorno"] }, periodo: { gte: da, lte: oggi } }, _max: { aggiornatoIl: true }, _count: { _all: true } }),
+    db.forecastFile.aggregate({ _max: { caricatoIl: true }, _count: { _all: true } }),
+  ]);
+  const versione = [giro._max.aggiornatoIl?.toISOString() ?? "", giro._count._all, forecast._max.caricatoIl?.toISOString() ?? "", forecast._count._all].join("|");
+  const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", oggi, versione], { revalidate: 3600 })();
+  return rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive });
 }
 
 /**

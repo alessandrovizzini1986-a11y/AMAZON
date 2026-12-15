@@ -17,8 +17,7 @@ async function gps(): Promise<EsitoPosizioni | null> {
   try { return await Promise.race([posizioniLive().catch(() => null), limite]); } finally { clearTimeout(t); }
 }
 
-async function calcola(): Promise<FlottaLive | null> {
-  if ((await getConfigRaw("widget.attivo")) !== "true") return null;
+async function calcola(): Promise<FlottaLive> {
   const [gruppi, stazioni, nonAmazon, esito] = await Promise.all([
     db.vehicle.groupBy({ by: ["stationId", "stato"], where: { stato: { not: "DISMESSO" } }, _count: { _all: true } }),
     db.station.findMany({ where: { active: true }, select: { id: true, code: true } }),
@@ -40,7 +39,13 @@ async function calcola(): Promise<FlottaLive | null> {
   };
 }
 
-/** Conteggi della flotta per il widget del telefono; null = spento in Impostazioni (`widget.attivo`). */
-export async function flottaLive(): Promise<FlottaLive | null> {
+/** Conteggi della flotta per chi ha già l'accesso (connettore per Claude): non dipende da `widget.attivo`. */
+export async function flottaAdesso(): Promise<FlottaLive> {
   return unstable_cache(calcola, ["flotta-live", finestraLive(new Date())], { revalidate: 3600 })();
+}
+
+/** Gli stessi conteggi per l'indirizzo pubblico del widget; null = spento in Impostazioni (`widget.attivo`). */
+export async function flottaLive(): Promise<FlottaLive | null> {
+  const attivo = await unstable_cache(() => getConfigRaw("widget.attivo"), ["widget-attivo", finestraLive(new Date())], { revalidate: 3600 })();
+  return attivo === "true" ? flottaAdesso() : null;
 }

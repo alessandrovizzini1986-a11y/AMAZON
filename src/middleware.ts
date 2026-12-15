@@ -23,6 +23,10 @@ const PUBLIC_PATHS = [
   "/api/arcade",
   // widget del telefono: solo conteggi di furgoni per station, mai targhe, posizioni, persone o importi (vedi la route)
   "/api/widget/flotta",
+  // connettore per Claude: lo chiama Claude, non un browser; entra solo chi ha il codice generato in Configurazione (vedi la route)
+  "/api/mcp",
+  // dove un client cerca le istruzioni di accesso: qui non ce ne sono, deve leggere «non trovato» e non la pagina di login
+  "/.well-known/",
 ];
 
 /** prosegue passando il percorso richiesto: serve a requireUser per bloccare le pagine nascoste a quell'utente */
