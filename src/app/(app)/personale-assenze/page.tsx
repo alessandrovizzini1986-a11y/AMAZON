@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { BadgeDato } from "@/components/BadgeDato";
+import { MESI_NOMI, etichettaMese } from "@/lib/mesi";
 import type { RigaMese, RigaPersona } from "@/domain/personale/analisi";
 import { AssenzeClient } from "./AssenzeClient";
 import { SCHEDE, type Scheda } from "./schede";
@@ -30,6 +32,7 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
         <Link className={gls ? "btn-secondary" : "btn-primary"} href="/personale-assenze">Amazon</Link>
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-assenze?cliente=gls">GLS</Link>
       </div>
+      {ultimo && <p className="text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `${MESI_NOMI[0].toLowerCase()}–${etichettaMese(ultimo.mese).toLowerCase()}`, fonte: "calendari delle buste paga (mese di lavoro)", nota: "Il mese di lavoro dopo arriva con le buste del mese seguente: vedi il registro di completezza." }} /> Mesi di lavoro coperti dalle buste caricate.</p>}
       {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora dati caricati.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={compatta(persone)} gls={gls} scheda={scheda} />}
     </div>
   );

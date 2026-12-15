@@ -15,7 +15,7 @@ const vecchio = (p: Posizione) => !p.quando || Date.now() - new Date(p.quando).g
 const colore = (p: Posizione) => (vecchio(p) ? "#dc2626" : p.velocita > 3 ? "#059669" : "#64748b");
 const testo = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
-export function MappaClient() {
+export function MappaClient({ flotta }: { flotta: { targa: string; station: string }[] }) {
   const [dati, setDati] = useState<Esito | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [station, setStation] = useState("TUTTE");
@@ -75,17 +75,35 @@ export function MappaClient() {
 
   const vai = (p: Posizione) => { mappa.current?.setView([p.lat, p.lon], 16); segni.current.get(`${p.fonte}|${p.targa}`)?.openPopup(); };
   const inMoto = visibili.filter((p) => p.velocita > 3 && !vecchio(p)).length, muti = visibili.filter(vecchio).length;
+  // copertura: quanti mezzi della flotta (della station scelta) la telematica vede; gli altri non sono sulla mappa
+  const copertura = useMemo(() => {
+    if (!dati) return null;
+    const viste = new Set(dati.posizioni.map((p) => p.targa.toUpperCase()));
+    const mie = flotta.filter((v) => station === "TUTTE" || v.station === station);
+    const fuori = mie.filter((v) => !viste.has(v.targa)).map((v) => v.targa).sort();
+    return { flotta: mie.length, viste: mie.length - fuori.length, fuori };
+  }, [dati, flotta, station]);
 
   return (
     <div className="flex flex-col gap-3">
+      {copertura && copertura.flotta > 0 && (
+        <details className={`rounded-control px-3 py-2 text-sm ${copertura.fuori.length ? "bg-warn-soft" : "bg-ok-soft"}`}>
+          <summary className="cursor-pointer">
+            <b>Sulla mappa {copertura.viste} dei {copertura.flotta} mezzi in flotta{station === "TUTTE" ? "" : ` di ${station}`} ({Math.round((copertura.viste / copertura.flotta) * 100)}% della flotta)</b>
+            {copertura.fuori.length ? `: gli altri ${copertura.fuori.length} non trasmettono a Targa né a FlottaWeb, quindi qui non ci sono. Tocca per l'elenco.` : ": la telematica li vede tutti."}
+            <Guida cosa="Quanti mezzi della flotta la mappa vede davvero." da="La flotta del sito (Mezzi, senza dismessi e sostitutivi) e le posizioni lette adesso da Targa e FlottaWeb." come="Mezzi in flotta con la stessa targa tra le posizioni lette, diviso i mezzi in flotta (della station scelta)." perche="Una mappa con pochi mezzi non vuol dire pochi furgoni in strada: i mezzi senza telematica non ci sono." />
+          </summary>
+          {copertura.fuori.length > 0 && <p className="mt-2 font-mono text-xs">{copertura.fuori.join(" · ")}</p>}
+        </details>
+      )}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station">
           <option value="TUTTE">Tutte le station</option>
           {stations.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <input className="input w-40" placeholder="Cerca targa" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label="Cerca targa" />
-        <span className="text-slate-600">{visibili.length} mezzi · <span className="text-emerald-700">{inMoto} in movimento</span> · {visibili.length - inMoto - muti} fermi{muti ? <> · <span className="text-red-700">{muti} senza segnale da oltre un giorno</span></> : null}<Guida cosa="Quanti furgoni ci sono sulla mappa con i filtri scelti: in movimento (verdi), fermi (grigi) e senza segnale da più di un giorno (rossi). L'elenco accanto alla mappa ha una riga per furgone: toccala per trovarlo sulla mappa." da="I portali Targa e FlottaWeb, letti in questo momento. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="In movimento = sopra i 3 km/h. Senza segnale = l'ultima posizione ha più di 24 ore. Tutti gli altri sono fermi." perche="Per vedere subito dove sono i mezzi e quali non trasmettono più." /></span>
-        <span className="ml-auto text-slate-500">{dati ? `Aggiornata alle ${new Date(dati.lettoIl).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : "Carico…"}</span>
+        <span className="text-slate-600">{!dati ? "Carico le posizioni…" : <>{visibili.length} mezzi · <span className="text-emerald-700">{inMoto} in movimento</span> · {visibili.length - inMoto - muti} fermi{muti ? <> · <span className="text-red-700">{muti} senza segnale da oltre un giorno</span></> : null}<Guida cosa="Quanti furgoni ci sono sulla mappa con i filtri scelti: in movimento (verdi), fermi (grigi) e senza segnale da più di un giorno (rossi). L'elenco accanto alla mappa ha una riga per furgone: toccala per trovarlo sulla mappa." da="I portali Targa e FlottaWeb, letti in questo momento. La station di ogni targa viene dall'anagrafica dei veicoli del sito." come="In movimento = sopra i 3 km/h. Senza segnale = l'ultima posizione ha più di 24 ore. Tutti gli altri sono fermi." perche="Per vedere subito dove sono i mezzi e quali non trasmettono più." /></>}</span>
+        <span className="ml-auto text-slate-500">{dati ? `Aggiornata alle ${new Date(dati.lettoIl).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}` : "Carico…"}</span>
         <button className="btn-secondary" onClick={carica}>Aggiorna</button>
       </div>
       {errore && <p className="text-sm text-red-700">{errore}</p>}

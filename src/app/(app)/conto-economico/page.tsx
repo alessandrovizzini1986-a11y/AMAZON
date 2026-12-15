@@ -151,7 +151,8 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       </section>
       {ds ? (
         <section data-scheda="anno" className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Andamento {anno} di {ds} (€)<Guida cosa={`Mese per mese ricavi, costi per voce e margine di ${ds}.`} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Tocca un numero per la sua fonte; tocca il mese per aprirlo."} perche={"Per seguire una DS sola durante l'anno."} /></h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Andamento {anno} di {ds} (€)<Guida cosa={`Mese per mese ricavi, costi per voce e margine di ${ds}.`} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Tocca un numero per la sua fonte; tocca il mese per aprirlo."} perche={"Per seguire una DS sola durante l'anno."} /></h2>
+          <p className="mb-3 text-xs text-ink-muted">Sotto ogni costo, in piccolo, il suo peso in % sui ricavi dello stesso mese.</p>
           <table className="table-base text-sm">
             <thead><tr><th>Mese</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
             <tbody>
@@ -167,7 +168,8 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
         </section>
       ) : (
       <section data-scheda="anno" className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Andamento {anno} (€)<Guida cosa={"Mese per mese ricavi, costi e margine di Amazon e di GLS."} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Compaiono solo i mesi che hanno ricavi Amazon o costi GLS."} perche={"Per seguire come cambia il margine durante l'anno."} /></h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Andamento {anno} (€)<Guida cosa={"Mese per mese ricavi, costi e margine di Amazon e di GLS."} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Compaiono solo i mesi che hanno ricavi Amazon o costi GLS."} perche={"Per seguire come cambia il margine durante l'anno."} /></h2>
+          <p className="mb-3 text-xs text-ink-muted">Sotto i costi, in piccolo, il loro peso in % sui ricavi dello stesso mese: Amazon sui ricavi Amazon, GLS sui ricavi GLS.</p>
           <table className="table-base text-sm">
             <thead><tr><th>Mese</th><th className="text-right">Amazon ricavi</th><th className="text-right">Amazon costi</th><th className="text-right">Amazon margine</th><th className="text-right">%</th><th className="text-right">GLS ricavi</th><th className="text-right">GLS costi</th><th className="text-right">GLS margine</th><th className="text-right">%</th></tr></thead>
             <tbody>

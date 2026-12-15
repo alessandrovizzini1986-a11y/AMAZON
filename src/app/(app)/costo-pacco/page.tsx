@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { PageHeader, EmptyState } from "@/components/ui";
 import { Guida } from "@/components/Guida";
+import { BadgeDato } from "@/components/BadgeDato";
 import { vistaStazioni } from "@/lib/costoPacco/dati";
 import { sensibilita } from "@/lib/costo-pacco/calcolo";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
@@ -82,7 +83,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <div>
-              <div className="mb-2 text-sm font-semibold">{nomeM(rm.mese)}{!rm.completo && <span className="ml-2 text-xs font-normal text-warn">mese non completo: ricavo e margine si vedono quando arrivano tutte le fatture</span>}</div>
+              <div className="mb-2 text-sm font-semibold">{nomeM(rm.mese)} <BadgeDato info={{ stato: rm.completo ? "definitivo" : "parziale", periodo: nomeM(rm.mese), fonte: "pacchi dal portale Amazon, ricavi dalle fatture, costi dal Conto economico", nota: "Nei mesi senza consuntivo contabile i costi del personale e dei furgoni sono la stima di Costi: vedi il Conto economico." }} />{!rm.completo && <span className="ml-2 text-xs font-normal text-warn">mese non completo: ricavo e margine si vedono quando arrivano tutte le fatture</span>}</div>
               <div className="grid grid-cols-2 gap-3">
                 <NumeroDettaglio etichetta="Costo per pacco assegnato" valore={cpp(rm.riga.spediti ? rm.riga.costo / rm.riga.spediti : null)} href={dett(rm.mese)} anteprima={rm.perDs.map((r) => [r.stazione, rm.riga.rotteComplete ? `${cpp(r.spediti ? r.costo / r.spediti : null)} · ${fmtQuota(quota(r.costo, r.ricavo), "fatt.")}` : cpp(r.spediti ? r.costo / r.spediti : null)] as [string, string])} sotto={<>consegnato <b>{cpp(rm.riga.consegnati ? rm.riga.costo / rm.riga.consegnati : null)}</b>{!rm.riga.rotteComplete ? null : <> · {fmtQuota(quota(rm.riga.costo, rm.riga.ricavo))}</>}</>} />
                 <NumeroDettaglio etichetta="Fatturato per pacco spedito" valore={!rm.riga.rotteComplete ? "—" : cpp(rm.riga.spediti ? rm.riga.ricavo / rm.riga.spediti : null)} href={`${qs({ mese: rm.mese })}#tabella`} anteprima={!rm.riga.rotteComplete ? [] : rm.perDs.map((r) => [r.stazione, cpp(r.spediti ? r.ricavo / r.spediti : null)] as [string, string])} sotto={!rm.riga.rotteComplete ? "fatture da arrivare" : <>per consegnato <b>{cpp(rm.riga.consegnati ? rm.riga.ricavo / rm.riga.consegnati : null)}</b></>} />
@@ -91,7 +92,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
               </div>
             </div>
             <div>
-              <div className="mb-2 text-sm font-semibold">Da inizio anno: {rm.inclusi.length ? `${nomeM(rm.inclusi[0]).split(" ")[0]}–${nomeM(rm.inclusi.at(-1)!)}` : "nessun mese completo"}{rm.esclusi.length > 0 && <span className="ml-2 text-xs font-normal text-ink-muted">esclusi perché non completi: {rm.esclusi.map((m) => nomeM(m).split(" ")[0]).join(", ")}</span>}</div>
+              <div className="mb-2 text-sm font-semibold">Da inizio anno: {rm.inclusi.length ? `${nomeM(rm.inclusi[0]).split(" ")[0]}–${nomeM(rm.inclusi.at(-1)!)}` : "nessun mese completo"} {rm.inclusi.length > 0 && <BadgeDato info={{ stato: "definitivo", periodo: `${nomeM(rm.inclusi[0]).split(" ")[0]}–${nomeM(rm.inclusi.at(-1)!)}`, fonte: "solo i mesi completi (pacchi, fatture e costi)", nota: rm.esclusi.length ? "I mesi non completi restano fuori." : undefined }} />}{rm.esclusi.length > 0 && <span className="ml-2 text-xs font-normal text-ink-muted">esclusi perché non completi: {rm.esclusi.map((m) => nomeM(m).split(" ")[0]).join(", ")}</span>}</div>
               <div className="grid grid-cols-2 gap-3">
                 <NumeroDettaglio etichetta="Costo per pacco assegnato" valore={cpp(rm.ytd.spediti ? rm.ytd.costo / rm.ytd.spediti : null)} href={`${qs({ vista: "mese" })}#tabella`} anteprima={rm.ytdPerDs.map((r) => [r.stazione, `${cpp(r.spediti ? r.costo / r.spediti : null)} · ${fmtQuota(quota(r.costo, r.ricavo), "fatt.")}`] as [string, string])} sotto={<>consegnato <b>{cpp(rm.ytd.consegnati ? rm.ytd.costo / rm.ytd.consegnati : null)}</b>{false ? null : <> · {fmtQuota(quota(rm.ytd.costo, rm.ytd.ricavo))}</>}</>} />
                 <NumeroDettaglio etichetta="Fatturato per pacco spedito" valore={false ? "—" : cpp(rm.ytd.spediti ? rm.ytd.ricavo / rm.ytd.spediti : null)} href={`${qs({ vista: "mese" })}#tabella`} anteprima={rm.ytdPerDs.map((r) => [r.stazione, cpp(r.spediti ? r.ricavo / r.spediti : null)] as [string, string])} sotto={false ? "fatture da arrivare" : <>per consegnato <b>{cpp(rm.ytd.consegnati ? rm.ytd.ricavo / rm.ytd.consegnati : null)}</b></>} />
@@ -148,7 +149,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
                   <td className="text-right font-mono">{cpp(r.cppConsegnati)}</td>
                   <td className="text-right font-mono">{cpp(r.ricavoPerPacco)}</td>
                   <td className="text-right font-mono">{cpp(r.ricavoPerPacco != null && r.consegnati ? r.ricavo / r.consegnati : null)}</td>
-                  <td className={`text-right font-mono ${r.marginePerPacco != null && r.marginePerPacco < 0 ? "text-danger" : ""}`}>{cpp(r.marginePerPacco)}{r.marginePerPacco != null && <Quota valore={r.ricavo - r.costo} base={r.ricavo} su="" className="block" />}</td>
+                  <td className={`text-right font-mono ${r.marginePerPacco != null && r.marginePerPacco < 0 ? "text-danger" : ""}`}>{cpp(r.marginePerPacco)}{r.marginePerPacco != null && <Quota valore={r.ricavo - r.costo} base={r.ricavo} su="del fatt." className="block" />}</td>
                   <td className="whitespace-nowrap text-xs">{!r.completo ? "periodo incompleto" : !r.costiCompleti ? "costi incompleti" : !r.rotteComplete ? "fatture da arrivare" : "completo"}</td>
                 </tr>
               );
