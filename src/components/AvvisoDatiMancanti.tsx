@@ -20,6 +20,7 @@ export async function AvvisoDatiMancanti() {
             <span className="font-semibold">{c.file}</span>
             <span className="text-ink-muted">{c.finoA ? `arriva fino a ${dataLeggibile(c.finoA)} (va caricato ogni ${c.ogni})` : "mai caricato"}</span>
             {c.href ? <Link className="text-brand underline" href={c.href}>{c.dove}</Link> : <span className="text-ink-muted">{c.dove}</span>}
+            {c.guida.perche && <span className="w-full text-xs text-warn">Cosa ne dipende: {c.guida.perche}</span>}
           </li>
         ))}
       </ul>
