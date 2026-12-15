@@ -113,7 +113,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
         <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">La mappa dei dispositivi è vuota: prima importa <code>TBusiness_carica_veicoli.xlsx</code> nella pagina <Link className="font-semibold underline" href="/carburante-telepass/anagrafiche">Anagrafiche</Link>, altrimenti ogni transazione risulta NON MAPPATO.</p>
       )}
       {canRun && (
-        <Dropzone titolo="Trascina qui il CSV Telepass" aiuto="telepass.elabora" accept=".csv" lavoro={lavoro} onFiles={carica}
+        <Dropzone titolo="Trascina qui il CSV Telepass" tipi={["telepass"]} aiuto="telepass.elabora" accept=".csv" lavoro={lavoro} onFiles={carica}
           testo={<>Telepass Business → Transazioni → Esporta CSV (<code>_lista_transazioni_….csv</code>). Mese e anno si leggono dalla colonna Data; mappa attuale: {nMappa} dispositivi.</>} />
       )}
       {canRun && (
@@ -155,7 +155,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
               <button type="button" className="btn-primary h-10" disabled={lavoro} onClick={genera}>Genera Excel</button> <Aiuto k="telepass.excel" />
               {canRun && <button type="button" className="btn-secondary h-10" disabled={salvata} onClick={salva}>{salvata ? "Salvata ✓" : "Salva elaborazione"}</button>}
             </div>
-            {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT")} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
+            {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
             <Griglia titolo="STATION" settimane={e.settimane} stazioni={e.stazioni} totali={e.totali} perStation={e.perStation} totale={e.totale} />
             <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP e le Anomalie. Foglio RMPP: {!rmppMese ? "vuoto, carica il file RMPP del mese qui sopra" : `${rmppMese.righe.length} rapporti = ${eur(rieRmpp!.totale)} € (${Object.entries(rieRmpp!.perStation).map(([st, v]) => `${st} ${eur(v)}`).join(", ")})`}.{rieRmpp && rieRmpp.senzaStation.length > 0 && <b className="text-warn"> {rieRmpp.senzaStation.length} rapporti senza station ({[...new Set(rieRmpp.senzaStation.map((x) => x.targa))].join(", ")}): nel PVT non vengono sommati, correggi la colonna DS nel file e ricaricalo.</b>}{rieRmpp && rieRmpp.doppi.length > 0 && <b className="text-warn"> Rapporti presenti due volte: {rieRmpp.doppi.join(", ")}.</b>} Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>
           </section>

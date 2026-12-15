@@ -48,7 +48,7 @@ export function ForecastUpload({ regole }: { regole: RegolaMappa[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo="Trascina qui i forecast Amazon" aiuto="forecast.carica" accept=".xlsx" multiple lavoro={lavoro} onFiles={onFiles}
+      <Dropzone titolo="Trascina qui i forecast Amazon" tipi={["forecast"]} aiuto="forecast.carica" accept=".xlsx" multiple lavoro={lavoro} onFiles={onFiles}
         testo={<><code>PROF_&lt;settimana&gt;_next.xlsx</code> (ND) e <code>PROF_&lt;settimana&gt;_same.xlsx</code> (SD), foglio PROF. Ogni nuovo file sostituisce il precedente per le stesse date; i vecchi restano in elenco.</>} />
       {chiedi && (
         <div className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">

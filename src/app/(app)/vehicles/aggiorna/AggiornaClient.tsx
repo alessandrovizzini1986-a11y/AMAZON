@@ -117,7 +117,7 @@ export function AggiornaClient() {
         </label>
       </section>
 
-      <Dropzone titolo="File della flotta" aiuto="flotta.aggiorna.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
+      <Dropzone titolo="File della flotta" tipi={["lista-targhe", "fattura-europcar"]} aiuto="flotta.aggiorna.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
         testo={<>Trascina la <b>Lista Targhe</b> e, se le hai, le <b>fatture dei noleggiatori</b>. Il tipo si riconosce dal contenuto; i file non si salvano.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}

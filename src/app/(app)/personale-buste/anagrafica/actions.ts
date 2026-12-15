@@ -26,3 +26,19 @@ export async function salvaSchedeHr(input: { versione: string; nomeFile: string;
   revalidatePath("/personale-buste/anagrafica");
   return { persone: righe.length };
 }
+
+/**
+ * L'anagrafica HR con cui confrontare il file nuovo prima di salvarlo: lo stesso mese se c'è già, se no l'ultimo prima.
+ * Solo conteggi per station e i codici fiscali (per contare chi entra e chi esce): nessun altro campo. Solo super admin.
+ */
+export async function schedeHrPrima(input: { versione: string }): Promise<{ versione: string; stesso: boolean; perStation: Record<string, number>; cf: string[] } | null> {
+  await requireSuperAdmin();
+  const v = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/).parse(input.versione);
+  const rif = (await db.organicoScheda.findFirst({ where: { versione: { lte: v } }, orderBy: { versione: "desc" }, select: { versione: true } }))?.versione;
+  if (!rif) return null;
+  const [g, cf] = await Promise.all([
+    db.organicoScheda.groupBy({ by: ["station"], where: { versione: rif }, _count: { _all: true } }),
+    db.organicoScheda.findMany({ where: { versione: rif }, select: { cf: true } }),
+  ]);
+  return { versione: rif, stesso: rif === v, perStation: Object.fromEntries(g.map((x) => [x.station || "(senza station)", x._count._all])), cf: cf.map((x) => x.cf) };
+}

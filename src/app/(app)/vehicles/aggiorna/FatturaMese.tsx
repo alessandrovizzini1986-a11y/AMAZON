@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { Guida } from "@/components/Guida";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { leggiFatturaEuropcar, meseDaNome, type RigaFatturaNoleggio } from "@/domain/flotta/fattureNoleggio";
-import { salvaFatturaNoleggio } from "./actions";
+import { fatturaNoleggioPrima, salvaFatturaNoleggio } from "./actions";
 
 const eur = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 
@@ -40,10 +41,19 @@ export function FatturaMese() {
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
   const tot = (a: string) => letto ? letto.righe.filter((r) => r.appalto === a).reduce((t, r) => t + r.importo, 0) : 0;
+  // confronto con la fattura di prima (stesso mese se già salvato, altrimenti l'ultimo): prima di salvare
+  const [prima, setPrima] = useState<Awaited<ReturnType<typeof fatturaNoleggioPrima>> | undefined>(undefined);
+  useEffect(() => {
+    setPrima(undefined);
+    if (!letto || !/^\d{4}-\d{2}$/.test(letto.mese)) return;
+    fatturaNoleggioPrima({ mese: letto.mese }).then(setPrima).catch(() => setPrima(null));
+  }, [letto]);
+  const targhe = (a: string) => letto ? new Set(letto.righe.filter((r) => r.appalto === a).map((r) => r.targa)).size : 0;
+  const mm = (m: string) => m.split("-").reverse().join("/");
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5">
       <h2 className="text-[19px] font-semibold">Fattura del mese di Europcar (costo vero dei furgoni)<Guida cosa={"Il punto dove trascini la fattura mensile di Europcar: diventa il costo vero dei suoi furgoni in quel mese."} da={"il file \"EUROPCAR <MESE> <ANNO>.xlsx\" che manda Europcar"} come={"Si legge l'imponibile di ogni riga e il CDC del cliente: 5569 = Amazon, 5565 = GLS, gli altri CDC sono altri clienti dell'agenzia e non contano. Ogni riga va alla station del furgone sul sito (o alla DS scritta in fattura). Nel mese della fattura, Cruscotto e Conto economico usano questi importi al posto dei canoni dei mezzi Europcar; la Situazione per stazione mostra il totale fatturato."} perche={"I canoni sul sito sono stime (e alcuni mezzi non ce l'hanno): la fattura dice quanto si paga davvero."} /></h2>
-      <Dropzone riservato titolo="Trascina qui la fattura Europcar del mese" accept=".xlsx" lavoro={lavoro} onFiles={leggi} testo={<><code>EUROPCAR NOVEMBRE 2026.xlsx</code>: letta nel browser, al sito vanno solo targa, imponibile, CDC e numero di fattura (niente nomi dei conducenti).</>} />
+      <Dropzone riservato titolo="Trascina qui la fattura Europcar del mese" tipi={["fattura-europcar"]} accept=".xlsx" lavoro={lavoro} onFiles={leggi} testo={<><code>EUROPCAR NOVEMBRE 2026.xlsx</code>: letta nel browser, al sito vanno solo targa, imponibile, CDC e numero di fattura (niente nomi dei conducenti).</>} />
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {letto && (
@@ -52,6 +62,12 @@ export function FatturaMese() {
           <div className="flex flex-wrap items-end gap-2"><SelettoreMese etichetta="Mese della fattura" value={letto.mese} onChange={(m) => setLetto({ ...letto, mese: m })} ricorda={false} />
             <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>Salva come costo del mese</button>
             <button type="button" className="btn-secondary" onClick={() => setLetto(null)}>Annulla</button></div>
+          {prima && (
+            <div className="mt-3"><ConfrontoPrima titolo="Imponibile per cliente: prima e adesso" unita="€" prima={prima.stesso ? `${mm(prima.mese)} già salvata` : mm(prima.mese)} adesso={`fattura ${mm(letto.mese)}`}
+              righe={["AMAZON", "GLS", "ALTRO"].map((a) => ({ voce: a === "ALTRO" ? "Altri clienti" : a === "AMAZON" ? "Amazon" : "GLS", prima: prima.perAppalto[a] ?? null, adesso: Math.round(tot(a) * 100) / 100 || null }))}
+              nota={`Targhe in fattura: Amazon ${prima.targhe.AMAZON ?? 0} → ${targhe("AMAZON")}, GLS ${prima.targhe.GLS ?? 0} → ${targhe("GLS")}.${prima.stesso ? " Il mese è già salvato: salvando lo sostituisci." : ""}`} /></div>
+          )}
+          {prima === null && <p className="mt-2 text-xs text-ink-muted">Nessuna fattura Europcar salvata prima: niente da confrontare.</p>}
         </div>
       )}
     </section>

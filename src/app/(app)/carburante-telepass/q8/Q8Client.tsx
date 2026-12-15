@@ -137,7 +137,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
         <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Il censimento fuel card è vuoto: prima importalo nella pagina <Link className="font-semibold underline" href="/carburante-telepass/anagrafiche">Anagrafiche</Link>, altrimenti ogni rifornimento risulta NON CENSITA.</p>
       )}
       {canRun && (
-        <Dropzone titolo="Trascina qui l'export Q8" aiuto="q8.elabora" accept=".xlsx" lavoro={lavoro} onFiles={carica}
+        <Dropzone titolo="Trascina qui l'export Q8" tipi={["q8"]} aiuto="q8.elabora" accept=".xlsx" lavoro={lavoro} onFiles={carica}
           testo={<>Portale Q8 Flotte → Transazioni → Esporta Excel. Mese e anno si leggono dalla colonna Data; censimento attuale: {censimento.length} carte.</>} />
       )}
       {errore && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{errore}</p>}
@@ -191,7 +191,7 @@ export function Q8Client({ censimento, runs, canRun }: { censimento: Carta[]; ru
                 {tx.totale > 0 && <button type="button" className="btn-secondary h-9" disabled={salvando} onClick={() => inviaParti(tx.parte)}>Riprova</button>}
               </p>
             )}
-            {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT")} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
+            {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
             <Griglia titolo="STATION" settimane={e.settimane} stazioni={e.stazioni} totali={e.totali} perStation={e.perStation} totale={e.totale} />
           </section>
 

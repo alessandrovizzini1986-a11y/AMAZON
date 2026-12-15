@@ -27,4 +27,4 @@ export const int = (n: number) => n.toLocaleString("it-IT");
 export const dataIt = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /** Etichetta del periodo con le date accanto (settimane ISO e Amazon hanno lo stesso numero ma un giorno diverso). */
 export const etichettaPeriodo = (p: string, tipo: TipoPeriodo, da: string, a: string) =>
-  tipo === "mese" ? new Date(`${p}-15T12:00:00Z`).toLocaleDateString("it-IT", { month: "short", year: "numeric" }) : `${p.slice(5)} (${dataIt(da)}–${dataIt(a)})`;
+  tipo === "mese" ? new Date(`${p}-15T12:00:00Z`).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", month: "short", year: "numeric" }) : `${p.slice(5)} (${dataIt(da)}–${dataIt(a)})`;

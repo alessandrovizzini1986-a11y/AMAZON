@@ -154,7 +154,7 @@ export function GiornoClient(props: {
 
 function Note({ day, iniziale, agg, modificabile }: { day: number; iniziale: string; agg: string | null; modificabile: boolean }) {
   const [testo, setTesto] = useState(iniziale);
-  const [stato, setStato] = useState<string>(agg ? `Salvato il ${new Date(agg).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "");
+  const [stato, setStato] = useState<string>(agg ? `Salvato il ${new Date(agg).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultimo = useRef(iniziale);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -163,7 +163,7 @@ function Note({ day, iniziale, agg, modificabile }: { day: number; iniziale: str
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       if (v === ultimo.current) return;
-      try { const r = await salvaNota({ day, text: v }); ultimo.current = v; setStato(`Salvato alle ${new Date(r.updatedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`); }
+      try { const r = await salvaNota({ day, text: v }); ultimo.current = v; setStato(`Salvato alle ${new Date(r.updatedAt).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}`); }
       catch { setStato("Non salvato: riprova tra poco"); }
     }, 800);
   };

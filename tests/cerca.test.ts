@@ -21,3 +21,16 @@ describe("ricerca globale", () => {
     expect(normalizza("Città  Più")).toBe("citta piu");
   });
 });
+
+import { pezzoNumero } from "@/domain/cerca";
+describe("numeri SIM nella ricerca", () => {
+  it("toglie spazi, trattini e prefisso", () => {
+    expect(pezzoNumero("333 12 34")).toBe("3331234");
+    expect(pezzoNumero("+39 333-1234567")).toBe("3331234567");
+    expect(pezzoNumero("0039 3331234567")).toBe("3331234567");
+  });
+  it("non è un numero: lettere o troppo corto", () => {
+    expect(pezzoNumero("GD076DP")).toBeNull();
+    expect(pezzoNumero("333")).toBeNull();
+  });
+});

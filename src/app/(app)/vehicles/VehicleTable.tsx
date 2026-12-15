@@ -207,7 +207,7 @@ export function VehicleTable({
               <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {filtered.length} righe</button></p>
           )}
           <SourceNote>
-            anagrafica dei veicoli del sito — {filtered.length} di {vehicles.length} veicoli al {new Date().toLocaleDateString("it-IT")}
+            anagrafica dei veicoli del sito — {filtered.length} di {vehicles.length} veicoli al {new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}
             {filtriAttivi ? " · ricerca/filtri attivi" : ""} · clic sulla targa per scheda e storico stazioni
           </SourceNote>
         </div>

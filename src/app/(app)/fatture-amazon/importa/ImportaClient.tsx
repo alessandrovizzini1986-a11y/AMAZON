@@ -151,7 +151,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
       <p className="rounded-control border border-line bg-surface-raised px-4 py-3 text-sm">
         Ultima fattura registrata: <b className="font-mono">{ultimo ?? "nessuna"}</b>{prossimo !== null && <> · prossimo numero da scaricare: <b className="font-mono">{prossimo}</b></>}
       </p>
-      <Dropzone titolo="Trascina qui i PDF delle fatture" aiuto="fatture.importa" accept=".pdf,.zip" multiple lavoro={lavoro} onFiles={carica}
+      <Dropzone titolo="Trascina qui i PDF delle fatture" tipi={["fatture"]} aiuto="fatture.importa" accept=".pdf,.zip" multiple lavoro={lavoro} onFiles={carica}
         testo={<>Solo se una fattura non è arrivata dal giro del portale (o è stata rivista da Amazon): anche 80 PDF insieme, o uno zip. I PDF si leggono qui nel browser: al sito arrivano solo le righe.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}

@@ -5,6 +5,7 @@ import { fmtDateTime } from "@/lib/format";
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { nomeAzione } from "@/domain/azioni";
+import { NOME_DATO, descriviMeta } from "@/domain/registroLeggibile";
 
 /** Pagina del sito dove si vede l'oggetto toccato, per i tipi di dato che ne hanno una. */
 const PAGINA_DI: Record<string, string> = { AppConfig: "/config", User: "/users", RichiestaSviluppo: "/richieste", PortaleCredenziale: "/portali", Segnalibro: "/segnalibri", FileCondiviso: "/archivio", TrainingExtra: "/training/admin" };
@@ -66,7 +67,7 @@ export default async function AuditPage({
       <form className="mb-4 flex flex-wrap gap-2" method="get">
         <select className="input max-w-52" name="entity" defaultValue={params.entity ?? ""}>
           <option value="">Tutti i tipi di dato</option>
-          {entities.map((e) => <option key={e.entity} value={e.entity}>{e.entity}</option>)}
+          {entities.map((e) => <option key={e.entity} value={e.entity}>{NOME_DATO[e.entity] ?? e.entity}</option>)}
         </select>
         <input className="input max-w-52" name="action" placeholder="operazione (es. costi.)" defaultValue={params.action ?? ""} />
         <input className="input max-w-52" name="user" placeholder="email utente" defaultValue={params.user ?? ""} />
@@ -83,7 +84,7 @@ export default async function AuditPage({
       ) : (
         <div className="card overflow-x-auto">
           <div className="flex items-center gap-1 px-3 pt-3 text-sm font-semibold">Operazioni <Guida
-            cosa="Le operazioni fatte sul sito, dalla più recente: chi, quando, che cosa e su quale dato. Apri «Dettagli» per vedere tutto quello che è stato salvato con l'operazione."
+            cosa="Le operazioni fatte sul sito, dalla più recente: chi, quando, che cosa e su quale dato. Nei dettagli le prime voci in parole; aprendoli si vedono tutte e, in fondo, i «dati tecnici» così come sono salvati."
             da="Il registro che il sito scrive da solo a ogni caricamento, salvataggio o modifica."
             come="Si vedono le ultime righe che rispettano i filtri; con «Più vecchie» si va indietro di 200 righe alla volta."
             perche="Serve a capire chi ha cambiato un dato e quando, se un numero non torna."
@@ -98,13 +99,17 @@ export default async function AuditPage({
                   <td className="whitespace-nowrap text-xs">{fmtDateTime(r.createdAt)}</td>
                   <td className="text-xs">{r.user ? `${r.user.firstName} ${r.user.lastName}` : "sistema"}</td>
                   <td className="text-xs" title={r.action}>{nomeAzione(r.action)}</td>
-                  <td className="text-xs">{PAGINA_DI[r.entity] ? <Link href={PAGINA_DI[r.entity]} className="underline">{r.entity}</Link> : r.entity}{r.entityId ? <span className="break-all text-ink-faint" title={r.entityId}> · {r.entityId}</span> : null}</td>
-                  <td className="max-w-md text-xs">{r.meta ? (
-                    <details>
-                      <summary className="cursor-pointer truncate">{JSON.stringify(r.meta)}</summary>
-                      <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-surface-sunken p-2 text-[11px]">{JSON.stringify(r.meta, null, 2)}</pre>
-                    </details>
-                  ) : "—"}</td>
+                  <td className="text-xs">{PAGINA_DI[r.entity] ? <Link href={PAGINA_DI[r.entity]} className="underline" title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</Link> : <span title={r.entity}>{NOME_DATO[r.entity] ?? r.entity}</span>}{r.entityId ? <span className="break-all text-ink-faint" title={r.entityId}> · {r.entityId}</span> : null}</td>
+                  <td className="max-w-md text-xs">{r.meta ? (() => {
+                    const voci = descriviMeta(r.meta);
+                    return (
+                      <details>
+                        <summary className="cursor-pointer">{voci.slice(0, 3).map((v) => `${v.etichetta}: ${v.valore}`).join(" · ")}{voci.length > 3 ? " …" : ""}</summary>
+                        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">{voci.map((v) => <div key={v.etichetta} className="contents"><dt className="text-ink-muted">{v.etichetta}</dt><dd className="break-words">{v.valore}</dd></div>)}</dl>
+                        <details className="mt-1"><summary className="cursor-pointer text-ink-faint">dati tecnici</summary><pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-surface-sunken p-2 text-[11px]">{JSON.stringify(r.meta, null, 2)}</pre></details>
+                      </details>
+                    );
+                  })() : "—"}</td>
                 </tr>
               ))}
             </tbody>

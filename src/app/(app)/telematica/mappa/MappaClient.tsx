@@ -10,7 +10,7 @@ type Posizione = { fonte: "TARGA" | "FLOTTAWEB"; targa: string; nome: string; la
 type Esito = { posizioni: Posizione[]; errori: { fonte: string; messaggio: string }[]; lettoIl: string };
 
 const FONTE = { TARGA: "Targa", FLOTTAWEB: "FlottaWeb" } as const;
-const ora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
+const ora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 /** in movimento = verde, fermo = grigio, senza segnale da più di un giorno = rosso (regola unica in src/domain/telematicaLive.ts) */
 const vecchio = (p: Posizione) => muto(p);
 const colore = (p: Posizione) => (vecchio(p) ? "#dc2626" : p.velocita > 3 ? "#059669" : "#64748b");

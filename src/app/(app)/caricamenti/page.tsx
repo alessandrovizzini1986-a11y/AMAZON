@@ -1,3 +1,4 @@
+import { CaricaQualsiasi } from "./CaricaQualsiasi";
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
@@ -35,6 +36,7 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Archivio" title="Caricamenti del mese" subtitle="Tutti i file che entrano nel sito, in un posto solo: fino a quando è caricato ognuno e dove si carica, e il registro di completezza di ogni dato per station e mese. La vedi solo tu." />
+      <CaricaQualsiasi />
       <SchedePagina etichetta="Parti della pagina" schede={[{ id: "registro", label: "Registro di completezza" }, { id: "file", label: "File, uno per uno" }]} />
       <div data-scheda="registro"><RegistroCompletezza r={registro} /></div>
       <div data-scheda="file" className="flex flex-col gap-5">

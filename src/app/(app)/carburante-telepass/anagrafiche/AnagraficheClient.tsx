@@ -82,7 +82,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
     <div className="flex flex-col gap-6">
       {canEdit && (
         <Dropzone
-          titolo="Trascina qui i file delle anagrafiche" aiuto="telepass.anagrafiche"
+          titolo="Trascina qui i file delle anagrafiche" tipi={["anagrafiche"]} aiuto="telepass.anagrafiche"
           testo={<><code>TBusiness_carica_veicoli.xlsx</code> (foglio TELEPASS FINALE) e/o il censimento <code>AAMM_Censimento_fuel_card.xlsx</code> (foglio Carte Q8 Flotte). Il tipo si riconosce dal contenuto.</>}
           accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={carica}
         />

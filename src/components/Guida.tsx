@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suggerimento } from "./Suggerimento";
 import { usePuoAprire } from "./FontiVisibili";
 import { fontiDaTesto, type Fonte } from "@/domain/fonti";
+import { RigaSigle } from "./Sigle";
 
 /**
  * La "i" standard accanto a un titolo o a un numero: dice cosa si sta guardando, da dove arriva il dato,
@@ -20,6 +21,7 @@ export function Guida({ cosa, da, come, perche, fonte }: { cosa: string; da: str
       <span className="mt-1.5 block"><b>Da dove arriva:</b> {da}</span>
       {come && <span className="mt-1.5 block"><b>Come si calcola:</b> {come}</span>}
       {perche && <span className="mt-1.5 block"><b>Perché è qui:</b> {perche}</span>}
+      <RigaSigle testi={[cosa, da, come, perche]} />
       <VaiAllaFonte da={da} fonte={fonte} />
     </Suggerimento>
   );

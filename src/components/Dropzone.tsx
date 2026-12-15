@@ -8,7 +8,8 @@ import Link from "next/link";
 import { Aiuto, DoveFinisce } from "./Aiuto";
 import { AIUTO } from "@/content/aiuto";
 import { accetta, archivia, riprendi, tuttiMeta } from "@/lib/archivioFile";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { stessaPagina, type DaNonCaricare, type Riconosciuto } from "@/domain/riconosciFile";
 import { condividi as mandaAlSito, scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
 
@@ -25,7 +26,16 @@ const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toLocaleString("it-IT"
  * caricato cosa e lo riprendono con "Dall'archivio". riservato = lo vedono solo il super admin e chi sceglie lui.
  * archivio={false} = il file non resta da nessuna parte (per esempio fogli con password).
  */
-export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true }: {
+/** Indirizzo della pagina di destinazione con il file da caricare all'arrivo (?file=impronta&zona=titolo della zona). */
+export function indirizzoConFile(href: string, hash: string, zona: string) {
+  const [prima, ancora] = href.split("#");
+  const [path, qs] = prima.split("?");
+  const p = new URLSearchParams(qs ?? "");
+  p.set("file", hash); p.set("zona", zona);
+  return `${path}?${p}${ancora ? `#${ancora}` : ""}`;
+}
+
+export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi }: {
   titolo: string; testo: React.ReactNode; accept: string; multiple?: boolean; lavoro: boolean; onFiles: (f: File[]) => void;
   /** chiave di src/content/aiuto.ts: mostra "?" e dove finisce il dato */
   aiuto?: string;
@@ -34,6 +44,11 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   riservato?: boolean;
   /** false = resta solo su questo PC (per esempio i tracking, che hanno già il loro archivio condiviso) */
   condividi?: boolean;
+  /**
+   * I tipi di file che questa zona prende (id di src/domain/riconosciFile.ts). Se c'è, ogni file trascinato si riconosce
+   * prima di leggerlo: uno che va in un'altra pagina si ferma con «Portalo lì» o «Caricalo qui lo stesso».
+   */
+  tipi?: string[];
 }) {
   const pagina = usePathname();
   const sulSito = archivio && condividi;
@@ -52,11 +67,46 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   const aggiornaRecenti = () => { if (sulSito) elencoFileCondivisi(pagina).then((x) => setRecenti(x.filter((f) => f.sezione === titolo).slice(0, 3))).catch(() => setRecenti([])); };
   // chiesto al sito dopo che la pagina è pronta: sul telefono lento non allunga l'apertura
   useEffect(() => quandoLibero(aggiornaRecenti, 1500), [pagina, titolo, sulSito]); // eslint-disable-line react-hooks/exhaustive-deps
-  const usa = (files: File[]) => {
-    if (archivio && files.length) void archivia(files, titolo);
+  const router = useRouter();
+  const [fermi, setFermi] = useState<{ file: File; r: Riconosciuto | null; nonServe: DaNonCaricare | null }[]>([]);
+  const [controllo, setControllo] = useState(false);
+  const procedi = (files: File[], giaArchiviati = false) => {
+    if (archivio && files.length && !giaArchiviati) void archivia(files, titolo);
     if (sulSito && files.length) void mandaAlSito(files, { sezione: titolo, pagina, riservato }).then((n) => { if (n) aggiornaRecenti(); });
-    onFiles(files);
+    if (files.length) onFiles(files);
   };
+  const usa = async (files: File[]) => {
+    if (!tipi || !files.length) return procedi(files);
+    setControllo(true);
+    try {
+      const { riconosciFile } = await import("@/lib/riconosciFile");
+      // i PDF delle fatture si leggono già pagina per pagina: rileggerli tutti per riconoscerli raddoppierebbe l'attesa
+      const daControllare = files.filter((f) => !(tipi.includes("fatture") && /\.(pdf|zip)$/i.test(f.name)));
+      const esiti = await Promise.all(daControllare.map(riconosciFile));
+      // si ferma solo quello che il sito riconosce con certezza come un file di un'altra pagina, o da non caricare
+      const altrove = esiti.filter((e) => e.nonServe || (e.r && !tipi.includes(e.r.id) && !stessaPagina(e.r, pagina)));
+      setFermi(altrove);
+      procedi(files.filter((f) => !altrove.some((e) => e.file === f)));
+    } catch { procedi(files); } finally { setControllo(false); }
+  };
+  const portaLi = async (f: File, r: Riconosciuto) => {
+    if (!r.zona) { router.push(r.href); return; }
+    const [h] = await archivia([f], r.zona);
+    router.push(h ? indirizzoConFile(r.href, h, r.zona) : r.href);
+  };
+  // arrivato dal riconoscimento di un'altra pagina (?file=…&zona=titolo): il file si carica da solo, una volta
+  const arrivato = useRef(false);
+  useEffect(() => {
+    if (arrivato.current) return;
+    const sp = new URLSearchParams(window.location.search);
+    const h = sp.get("file");
+    if (!h || sp.get("zona") !== titolo) return;
+    arrivato.current = true;
+    sp.delete("file"); sp.delete("zona");
+    window.history.replaceState(null, "", `${window.location.pathname}${sp.size ? `?${sp}` : ""}${window.location.hash}`);
+    riprendi([h], titolo).then((out) => { if (out.length) procedi(out, true); else setErrore("Il file non è più nell'archivio di questo PC: trascinalo qui."); }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titolo]);
   const apri = async () => {
     setErrore("");
     const [loc, sito] = await Promise.all([tuttiMeta().catch(() => []), sulSito ? elencoFileCondivisi().catch(() => []) : Promise.resolve([] as FileSulSito[])]);
@@ -85,19 +135,35 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
     <section
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
-      onDrop={(e) => { e.preventDefault(); setDrag(false); usa([...e.dataTransfer.files]); }}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); void usa([...e.dataTransfer.files]); }}
       className={`card flex flex-col items-center gap-3 border-2 border-dashed p-8 text-center transition-colors ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}
     >
       <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{titolo}{aiuto && <Aiuto k={aiuto} />}</p>
       {aiuto && AIUTO[aiuto] && <DoveFinisce tipo={AIUTO[aiuto].dove} />}
       <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
-      <input ref={input} type="file" multiple={multiple} accept={accept} className="hidden" onChange={(e) => { usa([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <input ref={input} type="file" multiple={multiple} accept={accept} className="hidden" onChange={(e) => { void usa([...(e.target.files ?? [])]); e.target.value = ""; }} />
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" className="btn-primary" disabled={lavoro} onClick={() => input.current?.click()}>
+        <button type="button" className="btn-primary" disabled={lavoro || controllo} onClick={() => input.current?.click()}>
           {lavoro ? "Lettura in corso…" : multiple ? "Oppure scegli i file" : "Oppure scegli il file"}
         </button>
         {archivio && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => (elenco ? setElenco(null) : apri())} aria-expanded={!!elenco}>Dall&apos;archivio</button>}
       </div>
+      {controllo && <p className="text-sm text-ink-muted" role="status">Controllo che file è…</p>}
+      {fermi.length > 0 && (
+        <ul className="flex w-full max-w-2xl flex-col gap-2 text-left text-sm" aria-label="File da caricare altrove">
+          {fermi.map((e) => (
+            <li key={`${e.file.name}${e.file.size}`} role="alert" className="rounded-control bg-warn-soft px-3 py-2 text-warn">
+              <b className="break-all">{e.file.name}</b>{" "}
+              {e.nonServe ? e.nonServe.cosa : <>sembra il file <b>{e.r!.nome}</b> ({e.r!.perche}): va caricato in <b>{e.r!.pagina}</b>.</>}
+              <span className="mt-1.5 flex flex-wrap gap-2">
+                {e.r && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!)}>{e.r.zona ? "Portalo lì e caricalo" : "Apri la pagina giusta"}</button>}
+                <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => { setFermi(fermi.filter((x) => x !== e)); procedi([e.file]); }}>Caricalo qui lo stesso</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {errore && !elenco && <p className="text-xs font-semibold text-danger">{errore}</p>}
       {recenti.length > 0 && !elenco && (
         <ul className="flex max-w-2xl flex-col gap-0.5 text-xs text-ink-muted" aria-label="Caricati di recente qui">
           {recenti.map((f) => <li key={f.hash}>Caricato qui {f.mio ? "da te" : `da ${f.caricatoDa}`} il {ora(f.caricatoIl)}: <span className="break-all font-medium text-ink">{f.nome}</span></li>)}

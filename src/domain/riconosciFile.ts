@@ -1,0 +1,146 @@
+/**
+ * Riconoscimento dei file da caricare (prompt «sito intelligente», fase 5): dal contenuto (fogli, intestazioni, testo del
+ * PDF) e, dove serve, dal nome, il sito dice che file è, dove va caricato, il periodo e la station che legge dal nome.
+ * Usa le stesse funzioni con cui ogni pagina riconosce il suo file: nessuna regola nuova. Regole pure; la lettura del
+ * file (Excel, CSV, PDF) sta in src/lib/riconosciFile.ts, nel browser.
+ */
+import { text, type SheetGrid } from "@/domain/presenze/grid";
+import { isAdit } from "@/domain/costi/adit";
+import { isPayroll } from "@/domain/costi/payroll";
+import { isAnagraficaCDL } from "@/domain/costi/anagrafica";
+import { isReportOreAdecco } from "@/domain/personale/oreAdecco";
+import { leggiQueryStd } from "@/domain/personale/std";
+import { isIntestazioneMog } from "@/domain/mog/mog";
+import { FOGLI_CONSUNTIVO } from "@/domain/consuntivo/completo";
+import { isCensimento, isMappaTelepass } from "@/domain/telepass/anagrafiche";
+import { isQ8 } from "@/domain/telepass/q8";
+import { isTelepassCsv } from "@/domain/telepass/telepass";
+import { isAreaC } from "@/domain/telepass/areaC";
+import { leggiFatturaEuropcar } from "@/domain/flotta/fattureNoleggio";
+import { isPresenzeGls } from "@/domain/gls/presenze";
+import { isBadgebox } from "@/domain/gls/badgebox";
+import { isGiornalieroGls, isLogGls, isTimbrature } from "@/domain/gls/verifica";
+import { isFlexHeader } from "@/domain/presenze/flex";
+import { isZucchettiName } from "@/domain/presenze/controlloFineMese";
+import { stationFromName } from "@/domain/presenze/regole";
+import { tipoFromName } from "@/domain/presenze/tracking";
+
+/** Dove va un file: pagina e zona di caricamento (il titolo della Dropzone, per caricarlo da solo all'arrivo). */
+export type Destinazione = { id: string; nome: string; href: string; zona: string | null; pagina: string };
+export type Riconosciuto = Destinazione & { periodo: string | null; station: string | null; perche: string };
+/** File che non si caricano nel sito: si dice cosa farne. */
+export type DaNonCaricare = { nonServe: true; nome: string; cosa: string };
+export type Lettura = { nome: string; csv?: string; fogli?: SheetGrid[]; pdf?: string; json?: unknown };
+
+/** Zona di Presenze → Archivio file (non è una Dropzone: ha il suo archivio, ma prende il file all'arrivo allo stesso modo). */
+export const ZONA_PRESENZE = "Presenze";
+
+export const DESTINAZIONI: Record<string, Destinazione> = {
+  adit: { id: "adit", nome: "Fattura ADIT di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: "Soldi → Costi → Consuntivo" },
+  "ore-adecco": { id: "ore-adecco", nome: "Report ore lavorate di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: "Soldi → Costi → Consuntivo" },
+  payroll: { id: "payroll", nome: "Report «Costi del personale PS» (payroll)", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: "Soldi → Costi → Consuntivo" },
+  cdl: { id: "cdl", nome: "Anagrafica CDL", href: "/costi/parametri#anagrafica", zona: "Trascina qui l'anagrafica CDL", pagina: "Soldi → Costi → Parametri" },
+  mog: { id: "mog", nome: "File MOG di Adecco", href: "/costi/parametri#mog", zona: "Trascina qui il file MOG di Adecco", pagina: "Soldi → Costi → Parametri" },
+  "mog-aumenti": { id: "mog-aumenti", nome: "Aumenti MOG", href: "/costi/parametri#mog", zona: "Trascina qui gli aumenti MOG (PDF e/o Excel)", pagina: "Soldi → Costi → Parametri" },
+  std: { id: "std", nome: "Query STD-SL dell'agenzia", href: "/personale-buste?scheda=organico#std", zona: "Trascina qui la Query STD-SL dell'agenzia", pagina: "Persone → Buste paga → Somministrati" },
+  leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica", zona: null, pagina: "Persone → Anagrafica HR completa" },
+  consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: "Soldi → Amazon → Rimborsi → Consuntivo" },
+  forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: "Soldi → Amazon → Forecast" },
+  fatture: { id: "fatture", nome: "Fatture Amazon (PDF)", href: "/fatture-amazon/importa", zona: "Trascina qui i PDF delle fatture", pagina: "Soldi → Amazon → Fatture → Importa" },
+  q8: { id: "q8", nome: "Export Q8", href: "/carburante-telepass/q8", zona: "Trascina qui l'export Q8", pagina: "Soldi → Carburante e Telepass → Q8" },
+  telepass: { id: "telepass", nome: "CSV Telepass", href: "/carburante-telepass/telepass", zona: "Trascina qui il CSV Telepass", pagina: "Soldi → Carburante e Telepass → Telepass" },
+  areac: { id: "areac", nome: "Scarico Area C di Telepass", href: "/carburante-telepass/area-c", zona: "Trascina qui lo scarico Area C di Telepass", pagina: "Soldi → Carburante e Telepass → Area C" },
+  anagrafiche: { id: "anagrafiche", nome: "Mappa Telepass o censimento fuel card", href: "/carburante-telepass/anagrafiche", zona: "Trascina qui i file delle anagrafiche", pagina: "Soldi → Carburante e Telepass → Anagrafiche" },
+  "lista-targhe": { id: "lista-targhe", nome: "Lista Targhe", href: "/vehicles/aggiorna", zona: "File della flotta", pagina: "Mezzi → Aggiorna da Lista Targhe" },
+  "fattura-europcar": { id: "fattura-europcar", nome: "Fattura del mese di Europcar", href: "/vehicles/aggiorna", zona: "Trascina qui la fattura Europcar del mese", pagina: "Mezzi → Aggiorna da Lista Targhe" },
+  wind: { id: "wind", nome: "File Wind delle SIM", href: "/telefoni", zona: "File Wind e file delle station", pagina: "Mezzi → Telefoni e SIM" },
+  "gls-mese": { id: "gls-mese", nome: "File GLS del mese (presenze, Badgebox)", href: "/costi/gls", zona: "File GLS del mese", pagina: "Soldi → Costi → GLS" },
+  "gls-verifica": { id: "gls-verifica", nome: "File GLS da verificare (log, Zucchetti, timbrature)", href: "/presenze/gls", zona: "File GLS del mese", pagina: "Persone → Presenze → GLS" },
+  presenze: { id: "presenze", nome: "Presenze (tracking, CSV Amazon, Zucchetti)", href: "/presenze/archivio", zona: ZONA_PRESENZE, pagina: "Persone → Presenze → Archivio file" },
+  "portale-json": { id: "portale-json", nome: "File dell'estrattore del portale Amazon", href: "/costo-pacco/importa", zona: null, pagina: "Soldi → Amazon → Dati Amazon" },
+};
+
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const pad = (n: number) => String(n).padStart(2, "0");
+const DS = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1", "GLS"];
+
+/** Il periodo che si legge nel nome del file, nelle forme che usano i fornitori. Solo un aiuto: decide la pagina, dal contenuto. */
+export function periodoDaNome(nome: string): string | null {
+  const n = nome.toLowerCase();
+  let m = /al\s*(\d{1,2})[._-](\d{1,2})[._-](\d{2,4})/.exec(n);
+  if (m) { const a = m[3].length === 2 ? `20${m[3]}` : m[3]; return `${a}-${pad(Number(m[2]))}-${pad(Number(m[1]))}`; }
+  m = /(20\d{2})[_ -](0[1-9]|1[0-2])(?!\d)/.exec(n);
+  if (m) return `${m[1]}-${m[2]}`;
+  m = /(?<!\d)(0[1-9]|1[0-2])[_ ](20\d{2})(?!\d)/.exec(n);
+  if (m) return `${m[2]}-${m[1]}`;
+  m = /(?<!\d)(0[1-9]|1[0-2])(20\d{2})(?!\d)/.exec(n);
+  if (m) return `${m[2]}-${m[1]}`;
+  const i = MESI.findIndex((x) => n.includes(x));
+  const anno = /(?<!\d)(20\d{2})(?!\d)/.exec(n)?.[1];
+  if (i >= 0 && anno) return `${anno}-${pad(i + 1)}`;
+  m = /(?<!\d)(0[1-9]|1[0-2])(\d{2})_/.exec(n);
+  if (m) return `20${m[2]}-${m[1]}`;
+  return null;
+}
+export const stationDaNome = (nome: string) => DS.find((d) => nome.toUpperCase().includes(d)) ?? null;
+
+/** Una prova che non deve fermare le altre: un lettore che non riconosce il file può anche dare errore. */
+const si = (f: () => boolean) => { try { return f(); } catch { return false; } };
+const haFoglio = (f: SheetGrid[], ...nomi: string[]) => nomi.every((n) => f.some((s) => s.name.trim().toLowerCase().startsWith(n)));
+const righe = (s: SheetGrid) => s.rows as unknown[][];
+const conIntestazione = (f: SheetGrid[], ok: (celle: string[]) => boolean) => f.some((s) => s.rows.slice(0, 15).some((r) => ok((r ?? []).map((v) => text(v).trim().toLowerCase()))));
+
+/** File che arrivano ma non si caricano nel sito. */
+export function daNonCaricare(nome: string): DaNonCaricare | null {
+  if (/ripartizion[ei]\s*temps/i.test(nome)) return { nonServe: true, nome, cosa: "«Ripartizioni Temps» di Adecco non ha righe nostre: non serve caricarlo." };
+  if (/^(SIC|STD)_[A-Z0-9]{3,4}_[A-Za-z]+\.pdf$/i.test(nome)) return { nonServe: true, nome, cosa: "È un PDF delle buste paga (LUL): non si carica qui. Le buste le legge e le carica la sessione di lavoro del mese." };
+  if (/dash/i.test(nome) && /\.xls/i.test(nome)) return { nonServe: true, nome, cosa: "Il file HR «DASH» serve solo al controllo dello straordinario a forfait della sessione: non si carica nel sito." };
+  return null;
+}
+
+/** Che file è e dove va. Null = non riconosciuto (si dice, senza indovinare). */
+export function riconosciLettura(l: Lettura): Riconosciuto | null {
+  const r = (id: string, perche: string, periodo = periodoDaNome(l.nome)): Riconosciuto => ({ ...DESTINAZIONI[id], periodo, station: stationDaNome(l.nome), perche });
+  if (l.csv !== undefined) {
+    if (isTelepassCsv(l.csv)) return r("telepass", "la prima riga è quella dell'export Telepass (ID Transazione; ID Codificato…)");
+    if (isAreaC(l.csv)) return r("areac", "le colonne sono quelle dello scarico Area C (Targa; Area C; Stato dispositivo…)");
+    const prima = (l.csv.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "").split(/[;,\t]/).map((x) => x.replace(/"/g, "").trim());
+    if (isFlexHeader(prima)) return r("presenze", "è il CSV Amazon «Addetti alla consegna»");
+    return null;
+  }
+  if (l.json !== undefined) {
+    const j = l.json as { formato?: string };
+    if (j && typeof j === "object" && typeof j.formato === "string" && /portale|fleetdsp/i.test(j.formato)) return r("portale-json", `è un file dell'estrattore del portale Amazon (formato ${j.formato})`);
+    return null;
+  }
+  if (l.pdf !== undefined) {
+    if (/INV-[A-Z0-9]+-\d+/.test(l.pdf)) return r("fatture", "nel PDF c'è un numero di fattura Amazon (INV-…)");
+    if (/%\s*MOG/i.test(l.pdf) || /^mog/i.test(l.nome)) return r("mog-aumenti", "è una lettera di aumento MOG");
+    return null;
+  }
+  const f = l.fogli ?? [];
+  if (!f.length) return null;
+  if (si(() => isAdit(f))) return r("adit", "c'è il foglio «Estrazione» con la colonna MeseCompetenza");
+  if (si(() => isReportOreAdecco(f))) return r("ore-adecco", "ha le colonne Codice Fiscale, InvoiceDescription e Quantità del Report ore");
+  if (si(() => isPayroll(f))) return r("payroll", "c'è il foglio «Det» con la colonna IMPORTO");
+  if (si(() => isAnagraficaCDL(f))) return r("cdl", "c'è il foglio «SIC Amazon TR»");
+  if (si(() => f.some((s) => s.name.trim().toUpperCase() === "PS" && s.rows.slice(0, 15).some((x) => isIntestazioneMog((x ?? []) as never))))) return r("mog", "c'è il foglio PS con Codice fiscale e % MOG");
+  if (f.some((s) => FOGLI_CONSUNTIVO.includes(s.name.trim().toUpperCase()))) return r("consuntivo", "c'è il foglio Outsourcing o SOLITO del consuntivo contabile");
+  if (f.some((s) => s.name.trim().toUpperCase() === "PROF")) return r("forecast", "c'è il foglio PROF del forecast Amazon");
+  if (si(() => isMappaTelepass(f) || isCensimento(f))) return r("anagrafiche", isMappaTelepass(f) ? "c'è il foglio TELEPASS FINALE" : "c'è il foglio Carte Q8 Flotte del censimento");
+  if (si(() => isQ8(f))) return r("q8", "ha le colonne PAN Carta e N. ticket dell'export Q8");
+  if (haFoglio(f, "attivi", "cessati")) return r("lista-targhe", "ha i fogli Attivi e Cessati della Lista Targhe");
+  if (si(() => f.some((s) => leggiFatturaEuropcar(righe(s) as never).length > 0))) return r("fattura-europcar", "ha le colonne Fattura, TARGA, Imponibile e CDC della fattura Europcar");
+  if (haFoglio(f, "mobile ricaricabile") || haFoglio(f, "terminali")) return r("wind", "ha i fogli del file Wind (mobile ricaricabile, terminali)");
+  if (si(() => isPresenzeGls(f) || isBadgebox(f))) return r("gls-mese", isBadgebox(f) ? "è l'export Badgebox di GLS" : "ha il foglio anagrafica e i fogli dei mesi delle presenze GLS");
+  if (si(() => isGiornalieroGls(f) || isLogGls(f) || isTimbrature(f))) return r("gls-verifica", "è un file GLS del giornaliero, del log o delle timbrature");
+  if (si(() => f.some((s) => leggiQueryStd(righe(s)).mancano[0] !== "intestazione con CDC e Matricola"))) return r("std", "ha le colonne CDC e Matricola della Query STD-SL");
+  if (isZucchettiName(l.nome)) return r("presenze", "il nome è quello del file Zucchetti (Amazon_AAAA_MM_città)");
+  if (stationFromName(l.nome) && tipoFromName(l.nome) && conIntestazione(f, (c) => c.includes("tipo"))) return { ...r("presenze", `il nome dice ${stationFromName(l.nome)} ${tipoFromName(l.nome)} e c'è la colonna «Tipo» del tracking`), station: stationFromName(l.nome) };
+  // il più generico per ultimo: tante tabelle HR hanno Codice Fiscale e Cognome
+  if (conIntestazione(f, (c) => c.includes("codice fiscale") && c.includes("cognome")) && /leogruppo/i.test(l.nome)) return r("leogruppo", "è il file LeogruppoCompleto (Codice Fiscale e Cognome, nome del file)");
+  return null;
+}
+
+/** Il file è nella pagina giusta? `qui` = indirizzo della pagina dove è stato trascinato. */
+export const stessaPagina = (d: Destinazione, qui: string) => d.href.split(/[?#]/)[0] === qui.split(/[?#]/)[0];

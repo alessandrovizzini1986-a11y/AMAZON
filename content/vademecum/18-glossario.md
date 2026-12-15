@@ -2,7 +2,7 @@
 title: "Glossario"
 order: 18
 category: "Base"
-updated: "2026-12-11"
+updated: "2026-12-15"
 ---
 
 Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.
@@ -44,6 +44,7 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Tracking** | Fogli presenze delle station | I file con ore e giornate di ogni autista, SIC e STD separati: base delle stime dei costi. |
 | **Badgebox** | Timbrature GLS | L'app con cui il personale GLS timbra: il sito la confronta con le presenze per trovare chi non timbra. |
 | **Teste** | Persone | Numero di persone (per contratto o station), da non confondere con le ore o le giornate. |
+| **Rischio** | Punteggio di rischio delle assenze | Da 0 a 100: 50 = come il network, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste. |
 
 ### Sito
 
@@ -110,5 +111,8 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **RMPP** | Mancato pagamento pedaggio | Lettera dell'autostrada per un pedaggio non pagato: non è una multa, si paga e si aggiunge ai pedaggi del mese. |
 | **ZTL** | Zona a traffico limitato | Accessi alle ZTL (per esempio Rimini) pagati come pedaggi, aggiunti al Telepass del mese. |
 | **Lista Targhe** | Elenco dei mezzi | Il file di riferimento della flotta: foglio Attivi (targa, station, contratto) e Cessati (mezzi riconsegnati). |
+| **LT** | Noleggio a lungo termine | Contratto di noleggio di più anni, con canone mensile fisso: è il contratto normale dei furgoni. |
+| **MT** | Noleggio a medio termine | Noleggio di alcuni mesi, più caro al mese del lungo termine: si usa per coprire i picchi o in attesa dei mezzi nuovi (per esempio ALD MT). |
+| **BT** | Noleggio a breve termine | Noleggio di giorni o settimane, il più caro al giorno: per le emergenze. |
 | **Sostitutivo** | Mezzo sostitutivo | Il furgone dato dal noleggiatore mentre il nostro è in officina: non si paga. |
 | **Canone** | Costo mensile del noleggio | Quanto si paga al mese per un furgone a noleggio; dalla fattura del noleggiatore, altrimenti stimato. |

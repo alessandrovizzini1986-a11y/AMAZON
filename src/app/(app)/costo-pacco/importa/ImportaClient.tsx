@@ -65,7 +65,7 @@ export function ImportaClient() {
   const st = a?.e.stazioni ?? [];
   return (
     <div className="flex flex-col gap-4">
-      <Dropzone titolo="File dell'estrattore del portale Amazon" testo={<>Trascina qui <code>amazon_portale_….json</code>. Si legge nel browser: sul sito vanno solo i numeri, non il file.</>} accept=".json,application/json" lavoro={lavoro} onFiles={leggi} archivio={false} />
+      <Dropzone titolo="File dell'estrattore del portale Amazon" tipi={["portale-json"]} testo={<>Trascina qui <code>amazon_portale_….json</code>. Si legge nel browser: sul sito vanno solo i numeri, non il file.</>} accept=".json,application/json" lavoro={lavoro} onFiles={leggi} archivio={false} />
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{errore}</p>}
       {stato && <p className="text-sm text-ink-muted" role="status">{stato}…</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok" role="status">{fatto}</p>}

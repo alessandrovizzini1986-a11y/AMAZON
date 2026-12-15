@@ -11,6 +11,7 @@ import { registraFile, type FileMeta } from "../actions";
 import { togliCondiviso } from "@/lib/presenze/condivisiServer";
 import { Aiuto, DoveFinisce } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { ZONA_PRESENZE } from "@/domain/riconosciFile";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
@@ -62,6 +63,18 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
     try { setLocali(await elencoFile()); } catch { setLocali([]); }
   }, []);
   useEffect(() => { ricarica(); }, [ricarica]);
+  // arrivato dal riconoscimento dei file (Archivio → Caricamenti, ?file=…&zona=Presenze): si carica da solo, una volta
+  const arrivato = useRef(false);
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const h = sp.get("file");
+    if (arrivato.current || !h || sp.get("zona") !== ZONA_PRESENZE) return;
+    arrivato.current = true;
+    sp.delete("file"); sp.delete("zona");
+    window.history.replaceState(null, "", `${window.location.pathname}${sp.size ? `?${sp}` : ""}`);
+    import("@/lib/archivioFile").then(({ riprendi }) => riprendi([h], ZONA_PRESENZE)).then((f) => { if (f.length) void carica(f); }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const carica = async (files: File[]) => {
     if (!files.length || lavoro) return;

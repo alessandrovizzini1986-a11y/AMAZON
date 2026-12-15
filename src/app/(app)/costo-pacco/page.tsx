@@ -42,7 +42,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
   const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);
   const totali = buone.filter((r) => r.stazione === "TOTALE");
   const rm = riepilogoMese((vm ?? v).righe, /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese : null);
-  const nomeM = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  const nomeM = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", month: "long", year: "numeric" });
   const qs = (o: Record<string, string>) => `/costo-pacco?${new URLSearchParams({ vista: tipo, anno, ...(ds ? { ds } : {}), ...(rm ? { mese: rm.mese } : {}), ...o })}`;
   const dett = (m: string) => (user.superAdmin ? `/costo-pacco/driver?mese=${m}${ds ? `&ds=${ds}` : ""}` : `${qs({ mese: m })}#tabella`);
   const righe = v.righe.filter((r) => (ds ? r.stazione === ds : true));

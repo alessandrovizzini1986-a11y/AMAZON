@@ -2,10 +2,10 @@
  * Ricerca globale (Ctrl K e menu del telefono): oltre alle pagine trova station, targhe e, solo per il super admin, persone.
  * Regole pure, senza database: come si normalizza quello che si scrive e quando vale la pena chiedere al server.
  */
-export type TipoRisultato = "station" | "targa" | "persona";
+export type TipoRisultato = "station" | "targa" | "sim" | "persona";
 export type Risultato = { tipo: TipoRisultato; href: string; label: string; descr: string };
 
-export const TITOLO_TIPO: Record<TipoRisultato, string> = { station: "Station", targa: "Targhe", persona: "Persone (le vedi solo tu)" };
+export const TITOLO_TIPO: Record<TipoRisultato, string> = { station: "Station", targa: "Targhe", sim: "Numeri SIM", persona: "Persone (le vedi solo tu)" };
 
 /** Testo senza accenti, minuscolo, spazi singoli. */
 export const normalizza = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -14,6 +14,15 @@ export const normalizza = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, 
 export function pezzoTarga(q: string): string | null {
   const t = q.toUpperCase().replace(/[\s\-.]/g, "");
   return /^[A-Z0-9]{3,8}$/.test(t) && /\d/.test(t) ? t : null;
+}
+
+/**
+ * Un pezzo di numero di telefono: solo cifre (spazi, punti, trattini e il prefisso +39 si tolgono), almeno 4.
+ * "333 12 34" → "3331234". Null se non è un numero.
+ */
+export function pezzoNumero(q: string): string | null {
+  const t = q.replace(/[\s\-./()]/g, "").replace(/^(\+|00)39(?=\d{6,})/, "");
+  return /^\d{4,13}$/.test(t) ? t : null;
 }
 
 /**

@@ -85,8 +85,12 @@ export const GLOSSARIO: VoceGlossario[] = [
   { sigla: "RMPP", nome: "Mancato pagamento pedaggio", spiega: "Lettera dell'autostrada per un pedaggio non pagato: non è una multa, si paga e si aggiunge ai pedaggi del mese.", tema: "Mezzi e spese" },
   { sigla: "ZTL", nome: "Zona a traffico limitato", spiega: "Accessi alle ZTL (per esempio Rimini) pagati come pedaggi, aggiunti al Telepass del mese.", tema: "Mezzi e spese" },
   { sigla: "Lista Targhe", nome: "Elenco dei mezzi", spiega: "Il file di riferimento della flotta: foglio Attivi (targa, station, contratto) e Cessati (mezzi riconsegnati).", tema: "Mezzi e spese" },
+  { sigla: "LT", nome: "Noleggio a lungo termine", spiega: "Contratto di noleggio di più anni, con canone mensile fisso: è il contratto normale dei furgoni.", tema: "Mezzi e spese" },
+  { sigla: "MT", nome: "Noleggio a medio termine", spiega: "Noleggio di alcuni mesi, più caro al mese del lungo termine: si usa per coprire i picchi o in attesa dei mezzi nuovi (per esempio ALD MT).", tema: "Mezzi e spese" },
+  { sigla: "BT", nome: "Noleggio a breve termine", spiega: "Noleggio di giorni o settimane, il più caro al giorno: per le emergenze.", tema: "Mezzi e spese" },
   { sigla: "Sostitutivo", nome: "Mezzo sostitutivo", spiega: "Il furgone dato dal noleggiatore mentre il nostro è in officina: non si paga.", tema: "Mezzi e spese" },
   { sigla: "Canone", nome: "Costo mensile del noleggio", spiega: "Quanto si paga al mese per un furgone a noleggio; dalla fattura del noleggiatore, altrimenti stimato.", tema: "Mezzi e spese" },
+  { sigla: "Rischio", nome: "Punteggio di rischio delle assenze", spiega: "Da 0 a 100: 50 = come il network, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste.", tema: "Persone e costi" },
   { sigla: "Audit", nome: "Registro delle modifiche", spiega: "Chi ha fatto cosa e quando sul sito: ogni salvataggio importante lascia una riga.", tema: "Sito" },
   { sigla: "Anteprima", nome: "Prova prima di salvare", spiega: "Il sito mostra cosa cambierebbe: nulla si scrive finché non premi Applica o Salva.", tema: "Sito" },
 ];
@@ -95,7 +99,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Sigle riconosciute nei testi (solo quelle in maiuscolo o con il punto: le parole comuni no, per non sottolineare tutto). */
 /** Voci con la spiegazione al passaggio del mouse: il glossario più i codici GLS (sanzioni e procedure). */
 export const VOCI_SPIEGATE: VoceGlossario[] = [...GLOSSARIO, ...CODICI_GLS.map((c) => ({ ...c, tema: "GLS" as const }))];
-export const SIGLE_TESTO = VOCI_SPIEGATE.filter((g) => /^[A-Z][A-Z0-9.]+$/.test(g.sigla) || ["fatt_2026", "FuelAllowance", "C/A", "ServiceNow"].includes(g.sigla));
+export const SIGLE_TESTO = VOCI_SPIEGATE.filter((g) => /^[A-Z][A-Z0-9.]+$/.test(g.sigla) || ["fatt_2026", "FuelAllowance", "C/A", "ServiceNow", "Rischio"].includes(g.sigla));
 export const REGEX_SIGLE = new RegExp(`(?<![\\w.])(${SIGLE_TESTO.map((g) => escape(g.sigla)).sort((a, b) => b.length - a.length).join("|")})(?![\\w])`, "g");
 export const voceDi = (sigla: string) => VOCI_SPIEGATE.find((g) => g.sigla === sigla) ?? null;
 
@@ -115,3 +119,10 @@ export function pezziConSigle(testo: string): (string | VoceGlossario)[] {
   if (da < testo.length) out.push(testo.slice(da));
   return out;
 }
+
+/** Le sigle di un testo, ognuna una volta sola: per la riga «Sigle» delle «i» (si legge anche toccando, sul telefono). */
+export const sigleDi = (...testi: (string | undefined)[]): VoceGlossario[] => {
+  const viste = new Map<string, VoceGlossario>();
+  for (const t of testi) if (t) for (const p of pezziConSigle(t)) if (typeof p !== "string" && !viste.has(p.sigla)) viste.set(p.sigla, p);
+  return [...viste.values()];
+};
