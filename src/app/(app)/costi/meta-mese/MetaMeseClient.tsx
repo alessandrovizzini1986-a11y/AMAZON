@@ -160,6 +160,7 @@ export function MetaMeseClient(p: Props) {
           ); })}
           <li className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${gls ? "bg-ok" : "bg-warn"}`} aria-hidden /><span>Presenze GLS di {it(p.mese)} {gls ? `— ${gls.nome}` : "— non caricate: la colonna GLS resta vuota"}</span></li>
         </ul>
+        <p className="mt-2 text-ink-muted">Questo elenco vale solo per la stima di metà mese: sono i file del mese scelto da trascinare in questa pagina, quindi a mese in corso è normale che manchino. Il tracking dei mesi chiusi si salva con Presenze → Fine mese e il suo stato è nei Controlli («Presenze del mese scorso salvate»).</p>
         <p className="mt-2 text-ink-muted">Il file presenze GLS è <b>{nomePresenzeGls(p.mese)}</b> e si trova qui: <span className="font-mono text-[13px]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>. Serve solo il file <b>Delivery</b>, non il Magazzino.</p>
       </section>
 

@@ -1,4 +1,6 @@
 import "server-only";
+import { meseSpostato } from "@/lib/mesi";
+import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { db } from "@/lib/db";
 import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
 import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
@@ -45,6 +47,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()), nonAnno(() => scadenzeMezzi()),
     nonAnno(async () => ({ cop: await copertura(), ultimo: await ultimoImport() })), nonAnno(() => driverDnrInSalita()), nonAnno(() => rottePagateMenoCaricate()),
   ]);
+  // presenze del mese scorso salvate con Presenze → Fine mese, per station e popolazione (review 15/12/2026: un dato che
+  // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
+  const meseScorso = meseSpostato(oggi.slice(0, 7), -1);
+  const presenze = soloAnno ? null : await prova(() => db.trackingPersonaMese.groupBy({ by: ["station", "gruppo"], where: { mese: meseScorso } }));
   // i casi che il titolare ha segnato come gestiti non contano tra gli aperti
   const aperto = (c: ControlloCaso) => { const m = statoPerChiave(salvati, c); return (k: string) => m[k]?.stato !== "GESTITO"; };
   const gestiti = (tutti: number, aperti: number) => (tutti > aperti ? ` · ${tutti - aperti} già gestiti` : "");
@@ -75,9 +81,14 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste?scheda=tracking",
     guida: { cosa: "Persone per cui le ore scritte dalla station nel tracking non tornano con quelle pagate in busta.", da: "il tracking di Presenze → Fine mese e le buste", come: "Confronto per persona, voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldo di ferie e permessi che scende dalla parte sbagliata." } });
   const adeccoDiv = oreAdecco ? oreAdecco.righe.filter((r) => r.esito !== "UGUALE").length : null;
-  metti({ id: "ore-adecco", gruppo: "Buste paga", titolo: "Ore pagate da Adecco diverse dal tracking", casi: oreAdecco?.mese ? adeccoDiv : oreAdecco ? 0 : null,
+  metti({ id: "ore-adecco", gruppo: "Buste paga", titolo: "Ore pagate da Adecco diverse dal tracking", casi: oreAdecco?.mese ? adeccoDiv : null,
     dettaglio: oreAdecco?.mese ? (() => { const piu = oreAdecco.righe.filter((r) => r.esito === "PAGA_DI_PIU" || r.esito === "SOLO_ADECCO"); const ore = Math.round(piu.reduce((t, r) => t + r.differenza, 0)); return `mese ${oreAdecco.mese.split("-").reverse().join("/")}: ${piu.length} persone pagate più del tracking (${ore} h)`; })() : "manca un mese con il Report ore lavorate e il tracking insieme", href: "/personale-buste?scheda=tracking#adecco",
     guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costi → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
+  const mancaPres = presenze ? STATION_ORDINE.flatMap((st) => (["SIC", "STD"] as const).filter((g) => !presenze.some((x) => x.station === st && x.gruppo === g)).map((g) => `${st} ${g}`)) : null;
+  // nei primi 5 giorni del mese il mese scorso si sta ancora chiudendo: giallo; dopo, rosso
+  metti({ id: "presenze-mese", gruppo: "Buste paga", titolo: "Presenze del mese scorso salvate", casi: mancaPres ? mancaPres.length : null, grave: Number(oggi.slice(8)) > 5,
+    dettaglio: mancaPres?.length ? `${meseScorso.split("-").reverse().join("/")}: mancano ${mancaPres.join(", ")}` : mancaPres ? `${meseScorso.split("-").reverse().join("/")}: tutte le 7 station, SIC e STD` : "", href: "/presenze",
+    guida: { cosa: "Se il tracking delle presenze del mese scorso è salvato per tutte le 7 station, SIC e STD.", da: "Presenze → Fine mese (tabella del tracking per persona e mese)", come: `Per ogni station e popolazione: ci sono righe del mese ${meseScorso}? Il mese in corso non si controlla: si chiude a fine mese.`, perche: "Senza il tracking del mese chiuso mancano i confronti con buste e Adecco, i saldi stimati di ferie e ROL e il costo per rotta." } });
   const daVer = notti ? notti.find((x) => x.stato === "DA_VERIFICARE")?._count._all ?? 0 : null;
   const vicine = scadMezzi ? scadMezzi.map((s) => ({ ...s, g: giorniA(oggi, s.scadenza) })).filter((s) => s.g <= 30).sort((a, b) => a.g - b.g) : null;
   metti({ id: "scadenze-mezzi", gruppo: "Mezzi", titolo: "Bollo, revisione e assicurazione in scadenza", casi: vicine ? vicine.length : null, grave: !!vicine?.some((s) => s.g < 0),
@@ -108,9 +119,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "cdl-organico", gruppo: "Persone", titolo: "Anagrafica dei costi diversa dall'organico", casi: cdl,
     dettaglio: incroci ? `${incroci.mancanoInCdl.length} in forza senza costo, ${incroci.cdlDaTogliere.length} con costo ma non più in forza` : "manca il file dell'organico", href: "/personale-buste?scheda=organico#incroci",
     guida: { cosa: "Persone in forza che non hanno un costo nell'anagrafica CDL, e persone con un costo che non sono più in forza.", da: INCROCI, come: "Confronto per codice fiscale tra l'organico e l'ultima anagrafica CDL.", perche: "La stima del costo SIC usa l'anagrafica CDL: se non combacia il costo è sbagliato." } });
-  const scadStd = queryStd ? inScadenzaNelMese(queryStd.contratti, oggi).length : null;
-  metti({ id: "std-scadenza", gruppo: "Persone", titolo: "Contratti STD che scadono questo mese", casi: scadStd,
-    dettaglio: queryStd ? `file dell'agenzia al ${queryStd.versione.split("-").reverse().join("/")}` : "manca il file \"Query STD-SL\"", href: "/personale-buste?scheda=organico#std",
+  const scadStdL = queryStd ? inScadenzaNelMese(queryStd.contratti, oggi) : null, scadStd = scadStdL ? scadStdL.length : null;
+  const scadAmz = scadStdL ? scadStdL.filter((c) => c.cliente === "AMAZON").length : 0;
+  metti({ id: "std-scadenza", gruppo: "Persone", titolo: "Contratti STD che scadono questo mese (Amazon e GLS)", casi: scadStd,
+    dettaglio: queryStd ? `${scadAmz} Amazon + ${(scadStd ?? 0) - scadAmz} GLS, compresi quelli già finiti dal 1° del mese · file dell'agenzia al ${queryStd.versione.split("-").reverse().join("/")}` : "manca il file \"Query STD-SL\"", href: "/personale-buste?scheda=organico#std",
     guida: { cosa: "Somministrati con la fine del contratto in questo mese e senza motivo di cessazione.", da: "l'ultimo file \"Query STD-SL\" dell'agenzia", come: "Data di fine reale nel mese di oggi e nessun motivo di cessazione.", perche: "Da prorogare o lasciar scadere, prima che finiscano." } });
   // portale Amazon (Costo per pacco): dati vecchi e DNR in salita
   const giorniPortale = portale?.ultimo ? Math.floor((Date.now() - portale.ultimo.creatoIl.getTime()) / 864e5) : null;

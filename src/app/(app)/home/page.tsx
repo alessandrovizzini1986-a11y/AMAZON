@@ -59,8 +59,10 @@ export default async function HomePage() {
   }
   if (std) {
     const q = await std;
-    const scad = q ? inScadenzaNelMese(q.contratti, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })).length : 0;
-    if (scad) avvisi.push({ testo: <><b>{scad} {scad === 1 ? "contratto STD scade" : "contratti STD scadono"}</b> questo mese (file dell&apos;agenzia al {q!.versione.slice(8)}/{q!.versione.slice(5, 7)}): da prorogare o lasciar scadere</>, href: "/personale-buste?scheda=organico#std" });
+    const sl = q ? inScadenzaNelMese(q.contratti, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })) : [];
+    const scad = sl.length, amz = sl.filter((c) => c.cliente === "AMAZON").length;
+    // Amazon e GLS detti separati: Buste paga → Somministrati conta solo Amazon (review 15/12/2026)
+    if (scad) avvisi.push({ testo: <><b>{scad} {scad === 1 ? "contratto STD scade" : "contratti STD scadono"}</b> questo mese ({amz} Amazon + {scad - amz} GLS, compresi quelli già finiti dal 1°; file dell&apos;agenzia al {q!.versione.slice(8)}/{q!.versione.slice(5, 7)}): da prorogare o lasciar scadere</>, href: "/personale-buste?scheda=organico#std" });
   }
   if (rolExf) {
     const r = await rolExf;

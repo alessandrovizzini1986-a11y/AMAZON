@@ -140,7 +140,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
         { ds: dsAmazon(m.ds), data: iso(m.data), classe: "EXTRA_CARBURANTE", quantita: 0, avere: Number(m._sum.avere ?? 0), modifica: true },
       ]),
     ],
-    q8: carb.righe,
+    q8: carb.righe, q8MesiInteri: carb.mesiContabili,
     forecast: gg.map((g) => ({ ds: g.station, data: g.data, rotte: rotteGiorno(g) })), // stessa regola della pagina Forecast
     picchi, personale: personaleFinale, mezzi: mezziPerMese(consuntivo, mezziCanoni), flotta, sic, std: stdPer,
   };

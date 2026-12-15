@@ -12,7 +12,17 @@ import { SelettoreMese } from "@/components/SelettoreMese";
 import { SchedePagina } from "@/components/SchedePagina";
 import { contoEconomico } from "@/lib/conto/dati";
 import { Spiega } from "@/components/Spiega";
-import { VOCI_COSTO, type Fonte, type RigaConto } from "@/domain/conto/economico";
+import { VOCI_COSTO, margineProvvisorio, type Fonte, type RigaConto } from "@/domain/conto/economico";
+import { BadgeDato } from "@/components/BadgeDato";
+import { periodoMese, type InfoDato } from "@/domain/statoDato";
+
+/** Badge del mese di una riga: definitivo, parziale (fatture fino al…), stima o manca, con il motivo passandoci sopra. */
+function infoRiga(r: RigaConto, mese: string): InfoDato | null {
+  const c = r.completezza;
+  if (!c) return null;
+  const nota = [c.mancanti.length ? `Mancano: ${c.mancanti.join(", ")}.` : "", c.stime.length ? `Stimati: ${c.stime.join(", ")}.` : ""].filter(Boolean).join(" ");
+  return { stato: c.stato, periodo: periodoMese(mese, c.ricaviFinoAl, etichettaMese), fonte: r.ricavi.fonte, nota: nota || undefined };
+}
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Conto economico — FleetDSP" };
@@ -36,7 +46,18 @@ function fonteCella(voce: string, st: string, m: string): string | undefined {
   if (voce === "parcheggi") return st === "GLS" ? undefined : "/costi/parametri"; // GLS: parcheggi a zero, senza fonte
   return undefined;
 }
+/** Margine della riga; se il mese è parziale o mancano voci è provvisorio: in grigio, con «≈», senza percentuale. */
 function Margine({ r }: { r: RigaConto }) {
+  if (margineProvvisorio(r)) {
+    const c = r.completezza!;
+    const perche = [c.ricaviFinoAl ? `ricavi solo fino al ${c.ricaviFinoAl.split("-").reverse().join("/")}` : "", c.mancanti.length ? `mancano ${c.mancanti.join(", ")}` : ""].filter(Boolean).join("; ");
+    return (
+      <>
+        <td className="text-right font-mono italic text-ink-muted" title={`Margine provvisorio: ${perche}. Non leggerlo come un mese pieno.`}>{r.margine === null ? "—" : `≈ ${eur(r.margine)}`}<span className="block text-[11px] not-italic">provvisorio</span></td>
+        <td className="text-right text-ink-muted" title="Percentuale non mostrata: il mese non è completo">—</td>
+      </>
+    );
+  }
   return (
     <>
       <td className={`text-right font-mono font-semibold ${r.margine !== null && r.margine < 0 ? "text-danger" : ""}`}>{eur(r.margine)}</td>
@@ -48,11 +69,20 @@ function Margine({ r }: { r: RigaConto }) {
 function Kpi({ titolo, r, nota, mese, righe }: { titolo: string; r: RigaConto; nota: string; mese: string; righe: RigaConto[] }) {
   const lk = "underline decoration-dotted hover:text-brand";
   const ricavi = fonteCella("ricavi", r.chiave, mese), personale = fonteCella("personale", r.chiave, mese);
+  const info = infoRiga(r, mese), provv = margineProvvisorio(r), c = r.completezza;
   return (
     <div className="group card relative flex flex-col gap-1 p-4 hover:border-brand">
-      <div className="text-sm font-semibold text-ink-muted">{titolo}<Spiega k="conto.margine" /></div>
-      <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[26px] font-bold hover:underline" aria-label={`${titolo}: margine ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}. Apri la tabella per DS`}>{r.margine === null ? "—" : `${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></Link>
-      <div className="text-sm">margine {r.marginePct === null ? "" : `(${r.marginePct.toLocaleString("it-IT")} %)`} · ricavi {ricavi ? <Link className={lk} href={ricavi}>{eur(r.ricavi.valore)}</Link> : eur(r.ricavi.valore)} € · costi <Link className={lk} href={`/conto-economico?mese=${mese}#per-ds`}>{eur(r.totaleCosti)}</Link> €</div>
+      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink-muted">{titolo}<Spiega k="conto.margine" />{info && <BadgeDato info={info} />}</div>
+      {provv ? (
+        <>
+          <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[18px] font-semibold italic text-ink-muted hover:underline" aria-label={`${titolo}: margine provvisorio ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}, mese non completo. Apri la tabella per DS`}>Margine provvisorio: {r.margine === null ? "—" : `≈ ${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal">›</span></Link>
+          <div className="rounded-control bg-warn-soft px-2 py-1 text-xs text-warn">Non è un mese pieno{c?.ricaviFinoAl ? `: ricavi solo fino al ${c.ricaviFinoAl.split("-").reverse().join("/")}` : ""}{c?.mancanti.length ? `${c.ricaviFinoAl ? ";" : ":"} mancano ${c.mancanti.slice(0, 6).join(", ")}${c.mancanti.length > 6 ? ` e altri ${c.mancanti.length - 6}` : ""}` : ""}. Non confrontarlo con i mesi chiusi.</div>
+        </>
+      ) : (
+        <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[26px] font-bold hover:underline" aria-label={`${titolo}: margine ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}. Apri la tabella per DS`}>{r.margine === null ? "—" : `${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></Link>
+      )}
+      {c?.stime.length ? <div className="text-xs text-info">Stimati: {c.stime.join(", ")}.</div> : null}
+      <div className="text-sm">margine {r.marginePct === null || provv ? "" : `(${r.marginePct.toLocaleString("it-IT")} %)`} · ricavi {ricavi ? <Link className={lk} href={ricavi}>{eur(r.ricavi.valore)}</Link> : eur(r.ricavi.valore)} € · costi <Link className={lk} href={`/conto-economico?mese=${mese}#per-ds`}>{eur(r.totaleCosti)}</Link> €</div>
       {r.costi.personale.valore === null && <div className="text-xs font-semibold text-warn">Manca il costo del personale: il margine non è attendibile.{personale && <> <Link className="underline" href={personale}>Vai al costo del personale</Link></>}</div>}
       <div className="text-xs text-ink-muted">{nota} Tocca il margine o i costi per la tabella per DS, i ricavi per le fatture da cui vengono.</div>
       {righe.length > 0 && righe.length <= 15 && (
@@ -104,13 +134,13 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}${ds ? ` · ${ds}` : ""}` }]} />
       <section id="per-ds" data-scheda="mese" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon (per GLS la fattura open book stimata). Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costi → Consuntivo (ADIT e payroll entrano solo dopo «Salva riconciliazione»: se sono caricati ma non salvati vale ancora la stima), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante (DS Amazon): la stessa regola di Rimborsi: il consuntivo contabile se c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno in fattura (per un mese chiuso è il mese intero), altrimenti l'elaborazione Q8 del mese; per GLS l'elaborazione Q8. Pedaggi: il file Telepass del mese oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costi → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
-        <p className="mb-3 text-xs text-ink-muted">Sotto ogni costo, in piccolo, il suo peso in % sui ricavi della stessa riga. Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
+        <p className="mb-3 text-xs text-ink-muted">Accanto alla DS lo stato del mese: <b>parziale</b> = fatture solo fino al giorno indicato, <b>manca</b> = una voce non c&apos;è (passa sopra per sapere quale), <b>stima</b> = c&apos;è una voce stimata. Con un mese parziale o una voce mancante il margine è <b>provvisorio</b> (≈, in grigio, senza %): non si confronta con i mesi chiusi. Sotto ogni costo, in piccolo, il suo peso in % sui ricavi della stessa riga. Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
         <table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
           <tbody>
             {[...qui.perStation.filter((r) => r.chiave !== "GLS" && (!ds || r.chiave === ds)), qui.amazon, ...(ds ? [] : [qui.gls])].map((r) => (
               <tr key={r.chiave} className={r.chiave === "Amazon" || r.chiave === "GLS" ? "font-semibold" : ""}>
-                <td>{r.chiave === "Amazon" ? "Totale Amazon" : r.chiave}</td><Cella f={r.ricavi} href={fonteCella("ricavi", r.chiave, mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r.costi[v]} base={r.ricavi.valore} href={r.chiave === "Amazon" ? undefined : fonteCella(v, r.chiave, mese)} />)}
+                <td>{r.chiave === "Amazon" ? "Totale Amazon" : r.chiave}{(() => { const i = infoRiga(r, mese); return i && i.stato !== "definitivo" ? <BadgeDato info={{ ...i, periodo: i.stato === "parziale" ? i.periodo : undefined }} className="ml-1" /> : null; })()}</td><Cella f={r.ricavi} href={fonteCella("ricavi", r.chiave, mese)} />{VOCI_COSTO.map((v) => <Cella key={v} f={r.costi[v]} base={r.ricavi.valore} href={r.chiave === "Amazon" ? undefined : fonteCella(v, r.chiave, mese)} />)}
                 <td className="text-right font-mono">{eur(r.totaleCosti)}<Quota valore={r.totaleCosti} base={r.ricavi.valore} su="" className="block" /></td><Margine r={r} />
               </tr>
             ))}
