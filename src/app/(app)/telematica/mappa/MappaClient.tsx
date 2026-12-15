@@ -4,21 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CircleMarker, Map as MappaLeaflet } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Guida } from "@/components/Guida";
+import { inMovimento, muto } from "@/domain/telematicaLive";
 
 type Posizione = { fonte: "TARGA" | "FLOTTAWEB"; targa: string; nome: string; lat: number; lon: number; velocita: number; quando: string | null; stato: string; station: string | null; autista: string | null };
 type Esito = { posizioni: Posizione[]; errori: { fonte: string; messaggio: string }[]; lettoIl: string };
 
 const FONTE = { TARGA: "Targa", FLOTTAWEB: "FlottaWeb" } as const;
 const ora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-/** in movimento = verde, fermo = grigio, senza segnale da più di un giorno = rosso */
-const vecchio = (p: Posizione) => !p.quando || Date.now() - new Date(p.quando).getTime() > 24 * 3600 * 1000;
+/** in movimento = verde, fermo = grigio, senza segnale da più di un giorno = rosso (regola unica in src/domain/telematicaLive.ts) */
+const vecchio = (p: Posizione) => muto(p);
 const colore = (p: Posizione) => (vecchio(p) ? "#dc2626" : p.velocita > 3 ? "#059669" : "#64748b");
 const testo = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
-export function MappaClient({ flotta }: { flotta: { targa: string; station: string }[] }) {
+export function MappaClient({ flotta, iniziale = "TUTTE" }: { flotta: { targa: string; station: string }[]; iniziale?: string }) {
   const [dati, setDati] = useState<Esito | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  const [station, setStation] = useState("TUTTE");
+  const [station, setStation] = useState(iniziale);
   const [cerca, setCerca] = useState("");
   const div = useRef<HTMLDivElement>(null);
   const mappa = useRef<MappaLeaflet | null>(null);
@@ -74,7 +75,7 @@ export function MappaClient({ flotta }: { flotta: { targa: string; station: stri
   useEffect(() => () => { mappa.current?.remove(); mappa.current = null; }, []);
 
   const vai = (p: Posizione) => { mappa.current?.setView([p.lat, p.lon], 16); segni.current.get(`${p.fonte}|${p.targa}`)?.openPopup(); };
-  const inMoto = visibili.filter((p) => p.velocita > 3 && !vecchio(p)).length, muti = visibili.filter(vecchio).length;
+  const inMoto = visibili.filter((p) => inMovimento(p)).length, muti = visibili.filter(vecchio).length;
   // copertura: quanti mezzi della flotta (della station scelta) la telematica vede; gli altri non sono sulla mappa
   const copertura = useMemo(() => {
     if (!dati) return null;

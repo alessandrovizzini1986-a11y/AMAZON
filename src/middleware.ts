@@ -21,6 +21,8 @@ const PUBLIC_PATHS = [
   "/notifiche-sw.js",
   // classifica del mini gioco di Natale sulla pagina di accesso: solo sigle di 3 lettere e punti (vedi la route)
   "/api/arcade",
+  // widget del telefono: solo conteggi di furgoni per station, mai targhe, posizioni, persone o importi (vedi la route)
+  "/api/widget/flotta",
 ];
 
 /** prosegue passando il percorso richiesto: serve a requireUser per bloccare le pagine nascoste a quell'utente */
