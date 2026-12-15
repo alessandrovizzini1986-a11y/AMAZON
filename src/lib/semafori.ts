@@ -1,4 +1,6 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { meseSpostato } from "@/lib/mesi";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { registroCompletezza } from "@/lib/completezza";
@@ -73,11 +75,13 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "forfait", gruppo: "Buste paga", titolo: "Straordinari pagati a chi ha il forfait", casi: err ? err.length : null, grave: true,
     dettaglio: err?.length ? `${euro(err.reduce((a, x) => a + x.straordinari + x.supplementari, 0))} pagati in più nel ${anno}${gestiti(errT!.length, err.length)}` : `nessuna busta aperta con forfait e straordinari insieme${gestiti(errT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=forfait&station=tutte&anno=${anno}`,
     copertura: copBuste,
+    impattoEuro: err ? err.reduce((a, x) => a + x.straordinari + x.supplementari, 0) : undefined,
     guida: { cosa: "Buste dell'anno in cui c'è il forfait e, insieme, straordinari o supplementari pagati.", da: ARCHIVIO, come: "Chi ha la voce \"Straordinario a forfait\" e nello stesso mese voci di straordinario o supplementare con un importo.", perche: "Il forfait copre già gli straordinari: pagarli anche a ore è pagare due volte." } });
   const segT = assenze?.filter((x) => x.segnale) ?? null, seg = segT?.filter((x) => aperto("ASSENZE")(chiaveCaso.assenza(x, anno))) ?? null;
   metti({ id: "assenze", gruppo: "Buste paga", titolo: "Sospensioni e permessi non retribuiti pagati lo stesso", casi: seg ? seg.length : null, grave: true,
     dettaglio: seg?.length ? `stima da recuperare ${euro(seg.reduce((a, x) => a + x.mancante, 0))}${gestiti(segT!.length, seg.length)}` : `nessun caso aperto${gestiti(segT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=assenze&station=tutte&anno=${anno}`,
     copertura: copBuste,
+    impattoEuro: seg ? seg.reduce((a, x) => a + x.mancante, 0) : undefined,
     guida: { cosa: "Persone con sospensioni, permessi non retribuiti, assenze ingiustificate, aspettativa o sciopero in calendario e trattenuta mancante o troppo bassa in busta.", da: ARCHIVIO, come: "Ore in calendario contro euro trattenuti, sull'anno per persona. La sospensione cautelare non è contata.", perche: "Sono giorni senza diritto alla paga che risultano pagati." } });
   const anT = anomalie ? anomalie.netto.length + anomalie.cessati.length + anomalie.trasferte.length : 0;
   const ap = anomalie ? { netto: anomalie.netto.filter((x) => aperto("NETTO")(chiaveCaso.busta(x))).length, cessati: anomalie.cessati.filter((x) => aperto("CESSATI")(chiaveCaso.busta(x))).length, trasferte: anomalie.trasferte.filter((x) => aperto("TRASFERTE")(chiaveCaso.busta(x))).length } : null;
@@ -90,6 +94,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "carenza", gruppo: "Buste paga", titolo: "Carenza di malattia pagata piena dove andava ridotta", casi: car ? car.length : null,
     dettaglio: car?.length ? `pagato in più, a stima, ${euro(car.reduce((a, x) => a + x.inPiu, 0))}${gestiti(carT!.length, car.length)}` : `nessun caso aperto${gestiti(carT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
     copertura: copBuste && `solo SIC; ${copBuste}`,
+    impattoEuro: car ? car.reduce((a, x) => a + x.inPiu, 0) : undefined,
     guida: { cosa: "Persone con giorni di carenza che per contratto andavano ridotti e risultano pagati pieni.", da: "l'Archivio buste: calendari dei LUL e voci di carenza", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente.", perche: "Dai calendari non si vedono prognosi e ricoveri: è un segnale da girare all'ufficio paghe." } });
   const diff = confronto?.mese ? confronto.righe.filter((r) => "esito" in r && r.esito !== "UGUALE").length : null;
   metti({ id: "tracking", gruppo: "Buste paga", titolo: "Ore del tracking diverse dalla busta", casi: diff,
@@ -173,6 +178,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   const tarT = tariffe?.filter((x) => x.daRecuperare > 0) ?? null, tarA = tarT?.filter((x) => aperto("TARIFFE")(chiaveTariffa(x))) ?? null;
   metti({ id: "tariffe", gruppo: "Amazon", titolo: "Rotte pagate meno della tariffa", casi: tarA ? tarA.length : null, grave: true,
     dettaglio: tarA?.length ? `${euro(tarA.reduce((a, x) => a + x.daRecuperare, 0))} da contestare · ` + tarA.slice(0, 2).map((x) => `${x.ds} ${x.numero}`).join(" · ") + gestiti(tarT!.length, tarA.length) : `nessuna${gestiti(tarT?.length ?? 0, 0)}`, href: "/fatture-amazon/contestare",
+    impattoEuro: tarA ? tarA.reduce((a, x) => a + x.daRecuperare, 0) : undefined,
     guida: { cosa: "Righe delle fatture Amazon in cui una rotta è pagata meno di quanto la stessa rotta è pagata alle altre station negli stessi giorni.", da: "le fatture Amazon caricate (Importa PDF e storico)", come: "Prezzo della riga = imponibile ÷ rotte; prezzo giusto = il prezzo più pagato per la stessa voce nelle altre station entro 3 giorni (se manca, 15 o 45). Da contestare se è più basso di oltre l'1%. Le correzioni già arrivate («Modifiche») si tolgono.", perche: "È un errore di Amazon che costa soldi: va contestato con il numero della fattura, i giorni e la differenza." } });
   return ordinaSemafori(s);
 }
@@ -190,4 +196,13 @@ export async function semaforiConAnnoPrima(oggi = oggiRoma()): Promise<Semaforo[
   if (!vecchi.length) return ora;
   const conAnno = (x: Semaforo, a: number): Semaforo => (PER_ANNO.includes(x.id) ? { ...x, id: `${x.id}-${a}`, titolo: `${x.titolo} (${a})` } : x);
   return ordinaSemafori([...ora.map((x) => conAnno(x, anno)), ...vecchi.map((x) => conAnno(x, anno - 1))]);
+}
+
+/**
+ * I semafori di Controlli tenuti finché i dati non cambiano (versioneDati), al massimo un'ora: leggono tutti i cedolini
+ * dell'anno. Li usano la pagina Controlli e la coda delle decisioni di Da fare, con la stessa copia; segnare un caso la azzera.
+ */
+export async function semaforiTenuti(): Promise<{ s: Semaforo[]; alle: string }> {
+  const v = await versioneDati();
+  return unstable_cache(async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), ["semafori", v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
 }

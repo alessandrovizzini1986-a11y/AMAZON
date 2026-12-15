@@ -71,6 +71,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Registro di completezza: chi deve dare ogni dato, una riga «id: nome» (id: presenze-sic, presenze-std, presenze-gls, buste-sic, buste-std, fatturato, portale, carburante, pedaggi, telematica, consuntivo, adit, payroll). Il giro del portale, se manca, è di chi è in portale.utenti",
   },
+  "presenze.solleciti.utenti": {
+    value: "[]",
+    type: "string[]",
+    description: "Utenti (id) che, oltre al super admin, ricevono i solleciti a gradini del tracking delle presenze (dal 1° al 5 del mese per il mese scorso, dal 20 per il file di metà mese)",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",
