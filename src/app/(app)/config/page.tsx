@@ -6,17 +6,23 @@ import { fmtDateTime } from "@/lib/format";
 import { updateConfigAction } from "./actions";
 import { Guida } from "@/components/Guida";
 import { RigaConfig } from "./RigaConfig";
+import { headers } from "next/headers";
+import { codiceConnettoreDal } from "@/lib/connettore/codice";
+import { ConnettoreClaude } from "./ConnettoreClaude";
 
 export const dynamic = "force-dynamic";
 
 export default async function ConfigPage({ searchParams }: { searchParams: Promise<{ salvato?: string; errore?: string; chiave?: string }> }) {
-  await requireRole("ADMIN");
+  const user = await requireRole("ADMIN");
   const q = await searchParams;
   await ensureConfigDefaults(); // ripristina eventuali chiavi mancanti
 
   const configs = await db.appConfig.findMany({ orderBy: { key: "asc" } });
   const ids = [...new Set(configs.map((c) => c.updatedById).filter((x): x is string => !!x))];
   const chi = new Map((ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true } }) : []).map((u) => [u.id, `${u.firstName} ${u.lastName}`]));
+
+  const dal = user.superAdmin ? await codiceConnettoreDal() : null;
+  const indirizzo = `https://${(await headers()).get("host") ?? ""}/api/mcp`;
 
   return (
     <div className="max-w-4xl">
@@ -28,6 +34,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
       />
       {q.salvato && <p className="mb-3 rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800">Salvato: {q.salvato}. Vale da subito.</p>}
       {q.errore && <p className="mb-3 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-800">Non salvato{q.chiave ? ` (${q.chiave})` : ""}: {q.errore}</p>}
+      {user.superAdmin && <ConnettoreClaude indirizzo={indirizzo} dal={dal ? fmtDateTime(dal) : null} />}
       <div className="mb-2 flex items-center gap-1 text-sm font-semibold">Impostazioni <Guida
         cosa="Ogni riga è un valore che il sito usa nei calcoli, negli avvisi o nei controlli: nome, a cosa serve, valore attuale, chi l'ha cambiato e quando."
         da="Le impostazioni salvate nel sito; se ne manca una, all'apertura della pagina si crea con il valore di partenza."

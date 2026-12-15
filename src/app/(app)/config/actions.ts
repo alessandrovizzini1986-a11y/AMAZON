@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireSuperAdmin, requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
+import { nuovoCodiceConnettore, togliCodiceConnettore } from "@/lib/connettore/codice";
 
 export async function updateConfigAction(key: string, formData: FormData) {
   const user = await requireUser();
@@ -105,4 +106,26 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
     return { errore: null, righe: [`Il promemoria del giro del portale e i solleciti del tracking partiranno nell'ora delle ${v.slice(0, 2)} (ora di Roma), invece che delle ${prima.slice(0, 2)}. Contano solo le ore: i minuti no.`] };
   }
   return { errore: null, righe: [`Da «${prima}» a «${v}».`] };
+}
+
+export type StatoConnettore = { codice?: string; errore?: string };
+
+/** Genera il codice del connettore per Claude: si vede solo in questa risposta, nel registro va solo il fatto che è stato generato. */
+export async function generaCodiceConnettore(_prima: StatoConnettore, _dati: FormData): Promise<StatoConnettore> {
+  const user = await requireSuperAdmin();
+  try {
+    const codice = await nuovoCodiceConnettore();
+    await audit({ userId: user.id, action: "connettore.genera", entity: "ConnettoreClaude" });
+    revalidatePath("/config");
+    return { codice };
+  } catch { return { errore: "Codice non generato: riprova." }; }
+}
+
+/** Toglie l'accesso: il codice di adesso smette di valere subito. */
+export async function togliCodiceConnettoreAction(_prima: StatoConnettore, _dati: FormData): Promise<StatoConnettore> {
+  const user = await requireSuperAdmin();
+  await togliCodiceConnettore();
+  await audit({ userId: user.id, action: "connettore.togli", entity: "ConnettoreClaude" });
+  revalidatePath("/config");
+  return {};
 }

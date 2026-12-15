@@ -17,7 +17,7 @@ export const NOME_DATO: Record<string, string> = {
   CorsoBlocco: "Blocco di un corso", MogEsito: "Esito MOG", Damage: "Danno", MogVariazione: "Variazione MOG", TelematicaLuogo: "Luogo della telematica", MogContratto: "Contratto MOG",
   Festivo: "Festivo", PresenzeReferente: "Referente delle presenze", PayrollRiga: "Riga del payroll", Q8Transazione: "Rifornimento Q8", Telefono: "Telefono",
   AppConfig: "Impostazione", Segnalibro: "Segnalibro", DecisioneCoda: "Decisione della coda", NoleggioFatturaRiga: "Riga di fattura del noleggio",
-  ConsuntivoRiga: "Riga del consuntivo contabile", StdContratto: "Contratto STD", OrganicoScheda: "Scheda HR", BustaCedolino: "Cedolino",
+  ConsuntivoRiga: "Riga del consuntivo contabile", StdContratto: "Contratto STD", OrganicoScheda: "Scheda HR", BustaCedolino: "Cedolino", ConnettoreClaude: "Connettore per Claude",
 };
 
 const ETICHETTA: Record<string, string> = {
