@@ -39,7 +39,7 @@ export default async function OfficinePage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <PageHeader
-        eyebrow="Rete Ayvens · veicoli commerciali"
+        eyebrow="Mezzi · rete Ayvens per i veicoli commerciali"
         title="Officine"
         subtitle={fonte && caricato ? `File ${fonte} · caricato il ${caricato.toLocaleDateString("it-IT")}` : undefined}
         action={upload}

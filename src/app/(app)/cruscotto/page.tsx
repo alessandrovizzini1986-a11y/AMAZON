@@ -122,7 +122,7 @@ export default async function CruscottoPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={oggi.charAt(0).toUpperCase() + oggi.slice(1)} title={`Ciao ${user.name.split(" ")[0]}, ecco come sta andando`}
+      <PageHeader eyebrow={`Oggi · Cruscotto · ${oggi}`} title={`Ciao ${user.name.split(" ")[0]}, ecco come sta andando`}
         subtitle={`Capacità, fatturato, rotte e costi per rotta, station per station. Importi IVA esclusa. Tocca la “i” accanto a un numero per vedere da dove viene.${" "}Conti fatti alle ${new Date(c.calcolatoAlle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati, al più tardi dopo un'ora.`} />
       <AvvisoDatiMancanti />
       <p className="text-xs text-ink-muted">Ogni numero grande ha il suo periodo e il suo stato: <span className="badge-ok">definitivo</span> <span className="badge-warn">parziale</span> (mese in corso, solo i giorni già fatturati) <span className="badge-info">stima</span> <span className="badge-danger">manca</span>. Non confrontare un numero parziale con uno di un mese intero. Persone e mezzi si contano in modo diverso nelle varie pagine: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>

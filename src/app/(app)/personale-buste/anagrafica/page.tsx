@@ -78,7 +78,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Archivio · Buste paga" title="Anagrafica HR"
+      <PageHeader eyebrow="Persone" title="Anagrafica HR completa"
         subtitle="La scheda completa di ogni dipendente dal file HR del mese: contratto, livello, part-time, anzianità, contatti, dati di nascita, collocamento obbligatorio. La vedi solo tu." />
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
         <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>

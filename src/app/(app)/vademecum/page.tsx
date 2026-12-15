@@ -11,7 +11,7 @@ export default function VademecumIndexPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Vademecum" title={intro?.title ?? "Vademecum"} />
+      <PageHeader eyebrow="Aiuto · Vademecum" title={intro?.title ?? "Vademecum"} />
       {intro && (
         // HTML prodotto da renderMarkdown, già sanificato con whitelist
         <VademecumContent className="card mb-8 p-5 md:p-7" html={renderMarkdown(intro.content)} />

@@ -13,7 +13,7 @@ import { comeVoceMenu, gruppoAttivo, voceAttiva, type NavGroup, type Pagina } fr
  * Voce "Menu" della barra in basso (telefono): apre un pannello dal basso con tutte le voci divise per gruppo,
  * l'account e l'uscita. Dialog nativo: Esc chiude, il focus torna al pulsante.
  */
-export function MenuMobile({ gruppi, attivo, utente, pagine }: { gruppi: NavGroup[]; attivo: boolean; utente: { nome: string; ruolo: string }; pagine: Pagina[] }) {
+export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gruppi: NavGroup[]; attivo: boolean; utente: { nome: string; ruolo: string }; pagine: Pagina[]; segnaposto?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [cerca, setCerca] = useState(""), [giro, setGiro] = useState(0);
   const pathname = usePathname();
@@ -35,7 +35,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine }: { gruppi: NavGrou
             <button type="button" className="flex h-11 w-11 items-center justify-center rounded-control text-ink-muted" aria-label="Chiudi il menu" onClick={() => ref.current?.close()}>✕</button>
           </div>
           {/* la casella riparte vuota a ogni apertura; mentre si cerca il menu lascia il posto ai risultati */}
-          <div className="mb-3"><RicercaPagine key={giro} pagine={pagine} onScrivi={setCerca} onVai={() => ref.current?.close()} /></div>
+          <div className="mb-3"><RicercaPagine key={giro} pagine={pagine} segnaposto={segnaposto} onScrivi={setCerca} onVai={() => ref.current?.close()} /></div>
           <nav aria-label="Tutte le sezioni" className={`flex flex-col gap-3 ${cerca.trim() ? "hidden" : ""}`}>
             {gruppi.map((pieno) => ({ g: comeVoceMenu(pieno), pieno })).map(({ g, pieno }) => (
               <div key={g.id}>
@@ -100,7 +100,8 @@ export function GruppoMenu({ gruppi, etichetta, tutti, allineaDestra = false }: 
             <div key={g.id} className="py-0.5">
               {gruppi.length > 1 && <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.label}</div>}
               {g.items.map((v) => {
-                const sel = corrente?.href === v.href;
+                // una sezione a schede (Telematica, Amazon, …) è una voce sola: è accesa su qualunque sua pagina
+                const sel = corrente?.href === v.href || (!!v.sez && corrente?.sez === v.sez && g.items.filter((x) => x.sez === v.sez).length === 1);
                 return (
                   <Link key={v.href} role="menuitem" href={v.href} aria-current={sel ? "page" : undefined}
                     className={`flex min-h-[44px] items-start gap-3 rounded-control px-3 py-2 text-sm ${sel ? "bg-brand-light text-brand" : "text-ink hover:bg-surface"}`}>

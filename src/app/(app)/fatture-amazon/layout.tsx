@@ -7,7 +7,7 @@ import { Percorso } from "@/components/Percorso";
 import { PrimaVolta } from "@/components/PrimaVolta";
 
 const SCHEDE: (Scheda & { perm: Action })[] = [
-  { href: "/fatture-amazon", label: "Stato", exact: true, perm: "fatture.registro" },
+  { href: "/fatture-amazon", label: "Fatture", exact: true, perm: "fatture.registro" },
   { href: "/fatture-amazon/importa", label: "Importa PDF", perm: "fatture.import" },
   { href: "/fatture-amazon/registro", label: "Registro", perm: "fatture.registro" },
   { href: "/fatture-amazon/allinea", label: "Controllo con il tuo file", perm: "fatture.allinea" },

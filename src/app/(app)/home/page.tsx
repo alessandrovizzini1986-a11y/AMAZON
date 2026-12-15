@@ -79,7 +79,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader eyebrow={oggi.charAt(0).toUpperCase() + oggi.slice(1)} title={`Ciao ${nome}, ecco cosa c'è da fare`}
+      <PageHeader eyebrow={`Oggi · Da fare · ${oggi}`} title={`Ciao ${nome}, ecco cosa c'è da fare`}
         subtitle="Le scadenze della settimana e del mese si aggiornano da sole con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
       {/* avviso unico dei dati mancanti, come in Cruscotto e Controlli (review 15/12/2026); i file sono cose da super admin */}
       {user.superAdmin && <AvvisoDatiMancanti />}

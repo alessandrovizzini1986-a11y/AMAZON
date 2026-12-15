@@ -13,8 +13,8 @@ export default async function Q8Page() {
   return (
     <div>
       <PageHeader
-        eyebrow="Soldi · Carburante Q8"
-        title="Rifornimenti Q8 del mese"
+        eyebrow="Soldi · Carburante e Telepass"
+        title="Carburante Q8 del mese"
         subtitle="Trascina l'export Excel del portale Q8 Flotte: il sito tiene solo le carte AMZ e GLS, attribuisce ogni rifornimento alla DS con il censimento fuel card e genera l'Excel del mese."
       />
       <Q8Client censimento={cens} runs={runs} canRun={can(user, "telepass.run")} />

@@ -62,11 +62,11 @@ export const GRUPPI: Gruppo[] = [
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze" },
       { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
       { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante", sez: "spese" },
-      { href: "/carburante-telepass/telepass", label: "Telepass", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
-      { href: "/carburante-telepass/q8", label: "Carburante Q8", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "spese" },
-      { href: "/carburante-telepass/anagrafiche", label: "Anagrafiche carte e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
+      { href: "/carburante-telepass/telepass", label: "Telepass del mese", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
+      { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "spese" },
+      { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
       { href: "/carburante-telepass/area-c", label: "Area C", icon: "fuel", perm: "telepass.view", descr: "targhe restituite ancora attive e mezzi senza attivazione", sez: "spese" },
-      { href: "/carburante-telepass/storico", label: "Carica mesi già lavorati", icon: "import", perm: "telepass.run", descr: "mesi lavorati fuori dal sito", sez: "spese" },
+      { href: "/carburante-telepass/storico", label: "File elaborati Q8 e Telepass", short: "File elaborati", icon: "import", perm: "telepass.run", descr: "carica i mesi già lavorati fuori dal sito", sez: "spese" },
     ],
   },
   {
@@ -233,9 +233,9 @@ export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin =
  */
 type Interna = { href: string; label: string; descr: string; perm: Action; voce: string; parole?: string };
 export const PAGINE_INTERNE: Interna[] = [
-  { href: "/presenze/archivio", label: "Presenze: archivio file", descr: "passo 1, i file del tracking del mese", perm: "presenze.view", voce: "/presenze" },
+  { href: "/presenze/archivio", label: "Presenze: archivio dei file del tracking", descr: "passo 1, i file del tracking del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/verifica", label: "Presenze: verifica tracking", descr: "passo 2, controllo giorno per giorno", perm: "presenze.view", voce: "/presenze" },
-  { href: "/presenze/settimanale", label: "Presenze: solo Amazon", descr: "dettaglio settimanale delle rotte Amazon", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
+  { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "tracking contro le rotte Amazon, settimana per settimana", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/gls", label: "Presenze: verifica GLS", descr: "presenze, Zucchetti e timbrature di Castel Maggiore", perm: "presenze.view", voce: "/presenze", parole: "gls zucchetti timbrature badge badgebox castel maggiore" },
   { href: "/presenze/configurazione", label: "Presenze: configurazione", descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze" },
@@ -243,7 +243,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/costi/fine-mese", label: "Costi: fine mese", descr: "stima completa del mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/consuntivo", label: "Costi: consuntivo", descr: "stima contro buste e fattura agenzia", perm: "costi.view", voce: "/costi", parole: "adecco std" },
   { href: "/costi/parametri", label: "Costi: parametri e anagrafica", descr: "tariffe, contratti e persone", perm: "costi.view", voce: "/costi", parole: "cdl tariffe" },
-  { href: "/fatture-amazon/importa", label: "Fatture: importa PDF", descr: "carica le fatture Amazon", perm: "fatture.import", voce: "/fatture-amazon" },
+  { href: "/fatture-amazon/importa", label: "Fatture: importa le fatture PDF", descr: "carica le fatture Amazon", perm: "fatture.import", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/registro", label: "Fatture: registro", descr: "tutte le fatture caricate", perm: "fatture.registro", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/allinea", label: "Fatture: controllo con il tuo file", descr: "allineamento con il tuo Excel", perm: "fatture.allinea", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/contestare", label: "Fatture: rotte da contestare", descr: "rotte pagate meno della tariffa", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },

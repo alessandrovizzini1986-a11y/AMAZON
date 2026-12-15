@@ -118,7 +118,7 @@ export default async function DashboardPage({
   return (
     <div>
       <PageHeader
-        eyebrow={scope ? `Stazione ${scope.code} · ${scope.name}` : "Flotta"}
+        eyebrow={scope ? `Oggi · Stazione ${scope.code} · ${scope.name}` : "Oggi · Situazione per stazione"}
         title={scope ? "Veicoli e canone della stazione" : "Situazione per stazione"}
         action={
           isAdmin ? (
