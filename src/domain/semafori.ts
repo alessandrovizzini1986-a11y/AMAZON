@@ -4,7 +4,8 @@
  */
 export type Livello = "ok" | "guarda" | "rosso" | "nd";
 export type Spiegazione = { cosa: string; da: string; come?: string; perche?: string };
-export type Semaforo = { id: string; gruppo: string; titolo: string; casi: number | null; livello: Livello; dettaglio: string; href: string; guida: Spiegazione };
+/** `copertura`: su quanti record il controllo ha potuto lavorare e quanti erano senza dato (prompt «sito intelligente», fase 2). */
+export type Semaforo = { id: string; gruppo: string; titolo: string; casi: number | null; livello: Livello; dettaglio: string; href: string; guida: Spiegazione; copertura?: string };
 
 /** null = il dato non c'è (nd); 0 = verde; da 1 in su giallo, oppure rosso se il controllo è di quelli gravi. */
 export function livello(casi: number | null, grave = false): Livello {

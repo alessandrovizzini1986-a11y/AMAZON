@@ -11,7 +11,17 @@ export type RolExfInScadenza = {
 };
 
 /** Dal 1° dicembre al 31 marzo: chi deve ancora godere ROL ed ex festività dell'anno, con il valore in euro (null fuori finestra). */
-export async function rolExfInScadenza(oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })): Promise<RolExfInScadenza | null> {
+// la stessa lettura serve al controllo e al raccordo dei totali nello stesso giro: si tiene 60 secondi (traffico del database)
+let memo: { k: string; t: number; p: Promise<RolExfInScadenza | null> } | null = null;
+export function rolExfInScadenza(oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })): Promise<RolExfInScadenza | null> {
+  if (memo && memo.k === oggi && Date.now() - memo.t < 60_000) return memo.p;
+  const p = calcolaRolExf(oggi);
+  memo = { k: oggi, t: Date.now(), p };
+  p.catch(() => { memo = null; });
+  return p;
+}
+
+async function calcolaRolExf(oggi: string): Promise<RolExfInScadenza | null> {
   const fin = finestraRolExf(oggi);
   if (!fin) return null;
   const tutti = (await db.personaleRateiPersona.findMany({ where: { gruppo: "SIC" } })).map((x) => ({ ...x, gruppo: x.gruppo as Gruppo, ferieUnita: x.ferieUnita as "GG" | "ORE" })) as RateiCompleti[];

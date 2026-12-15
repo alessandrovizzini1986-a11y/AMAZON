@@ -45,8 +45,9 @@ export const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 export const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 /**
- * I tipi di dato del registro. Scadenze decise dal titolare il 15/12/2026: tracking entro il 5 del mese dopo, buste SIC entro
- * il 27 del mese dopo, ADIT entro 5 settimane, fatture e Q8 entro 7 giorni. Le altre (segnate «proposta») sono da confermare.
+ * I tipi di dato del registro. Scadenze decise dal titolare il 15/12/2026, tutte confermate: tracking entro il 5 del mese dopo,
+ * buste entro il 27 del mese dopo, ADIT entro 5 settimane, fatture entro 7 giorni, Q8 entro il 7 del mese dopo, Telepass entro
+ * la fine del mese dopo, consuntivo entro la fine del secondo mese dopo, payroll entro il 10 del secondo mese dopo, portale 3 giorni, telematica 2.
  */
 export const DOMINI: Dominio[] = [
   { id: "presenze-sic", nome: "Presenze SIC (tracking)", gruppo: "Persone", ruolo: "Operations della station, poi Fine mese in Presenze", href: "/presenze/fine-mese", tipo: "mese",
@@ -62,31 +63,33 @@ export const DOMINI: Dominio[] = [
     mese: "mese della busta", scadenza: (m) => giornoDel(meseSpostato(m, 1), 27), regola: "entro il 27 del mese dopo",
     blocca: ["costo per rotta dei SIC", "controlli sulle buste", "saldi di ferie, ROL ed ex festività", "case dei lavoratori per la telematica (DER2 e GLS)"] },
   { id: "buste-std", nome: "Buste paga STD", gruppo: "Persone", ruolo: "Sessione di Claude, dai PDF dell'agenzia", href: "/personale-buste/archivio?vista=persone", tipo: "mese",
-    mese: "mese della busta", scadenza: (m) => giornoDel(meseSpostato(m, 1), 27), regola: "entro il 27 del mese dopo, come i SIC (proposta: da confermare)",
+    mese: "mese della busta", scadenza: (m) => giornoDel(meseSpostato(m, 1), 27), regola: "entro il 27 del mese dopo, come i SIC",
     blocca: ["saldi di ferie e permessi degli STD", "controlli sulle buste STD"] },
   { id: "fatturato", nome: "Fatture Amazon", gruppo: "Soldi", ruolo: "Ufficio (Importa PDF) o giro del portale", href: "/fatture-amazon/importa", tipo: "giorno", ritardo: 7,
     mese: "giorni di servizio del mese", regola: "ogni giorno entro 7 giorni",
     blocca: ["fatturato e rotte (Cruscotto, Fatturato)", "ricavi del Conto economico", "rimborso carburante", "ricavo per pacco"] },
   { id: "portale", nome: "Portale Amazon (pacchi e rotte)", gruppo: "Soldi", ruolo: "Giro del portale delle 14", href: "/portale-amazon", tipo: "giorno", ritardo: 3,
-    mese: "giorni del mese", regola: "ogni giorno entro 3 giorni (proposta: il giro si fa ogni giorno alle 14)",
+    mese: "giorni del mese", regola: "ogni giorno entro 3 giorni (il giro si fa ogni giorno alle 14)",
     blocca: ["costo, ricavo e margine per pacco", "DNR dei driver", "rotte contro forecast"] },
-  { id: "carburante", nome: "Carburante Q8", gruppo: "Mezzi", ruolo: "Ufficio (export Q8)", href: "/carburante-telepass/q8", tipo: "giorno", ritardo: 7,
-    mese: "giorni del mese", regola: "ogni giorno entro 7 giorni",
+  { id: "carburante", nome: "Carburante Q8", gruppo: "Mezzi", ruolo: "Ufficio (export Q8)", href: "/carburante-telepass/q8", tipo: "giorno",
+    // il file Q8 arriva una volta al mese: tutto il mese entro il 7 del mese dopo (titolare 15/12/2026: «un rosso permanente non è un allarme»)
+    scadenza: (m) => giornoDel(meseSpostato(m, 1), 7),
+    mese: "giorni del mese", regola: "tutto il mese entro il 7 del mese dopo (il file arriva una volta al mese)",
     blocca: ["carburante lordo e netto per rotta (Cruscotto)", "carburante nel Conto economico", "Carburante e km"] },
   { id: "pedaggi", nome: "Telepass (pedaggi e Area C)", gruppo: "Mezzi", ruolo: "Ufficio (CSV Telepass)", href: "/carburante-telepass/telepass", tipo: "mese",
-    mese: "mese dei passaggi", scadenza: (m) => ultimoGiorno(meseSpostato(m, 1)), regola: "entro la fine del mese dopo (proposta: da confermare)",
+    mese: "mese dei passaggi", scadenza: (m) => ultimoGiorno(meseSpostato(m, 1)), regola: "entro la fine del mese dopo",
     blocca: ["pedaggi e parcheggi nel Conto economico", "Rimborsi"] },
   { id: "telematica", nome: "Telematica dei furgoni", gruppo: "Mezzi", ruolo: "Automatica, ogni notte", href: "/telematica", tipo: "giorno", ritardo: 2,
     mese: "giorni del mese", regola: "ogni giorno entro 2 giorni: si scarica da sola",
     blocca: ["furgoni la notte a casa", "giornata di consegna", "km e rifornimenti visti dai furgoni"] },
   { id: "consuntivo", nome: "Consuntivo contabile", gruppo: "Soldi", ruolo: "Titolare (file della contabilità)", href: "/fatture-amazon/rimborsi/consuntivo", tipo: "mese",
-    mese: "mese contabile", scadenza: (m) => ultimoGiorno(meseSpostato(m, 2)), regola: "entro la fine del secondo mese dopo (proposta: da confermare)",
+    mese: "mese contabile", scadenza: (m) => ultimoGiorno(meseSpostato(m, 2)), regola: "entro la fine del secondo mese dopo",
     blocca: ["costi veri del personale e dei furgoni per rotta (Cruscotto): dove manca vale la stima", "Rimborsi con i costi registrati"] },
   { id: "adit", nome: "ADIT (fattura Adecco)", gruppo: "Soldi", ruolo: "Titolare (mail di Adecco)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di competenza", scadenza: (m) => giornoSpostato(ultimoGiorno(m), 35), regola: "entro 5 settimane dalla fine del mese",
     blocca: ["costo vero degli STD (Costi → Consuntivo)", "costo per pacco degli STD"] },
   { id: "payroll", nome: "Payroll Amazon (Costi del personale PS)", gruppo: "Soldi", ruolo: "Titolare (report payroll)", href: "/costi/consuntivo", tipo: "mese",
-    mese: "mese di paga", scadenza: (m) => giornoDel(meseSpostato(m, 2), 10), regola: "entro il 10 del secondo mese dopo (proposta: da confermare)",
+    mese: "mese di paga", scadenza: (m) => giornoDel(meseSpostato(m, 2), 10), regola: "entro il 10 del secondo mese dopo",
     blocca: ["costo vero dei SIC", "costo della malattia", "costo per rotta nei mesi senza busta"] },
 ];
 
@@ -113,11 +116,15 @@ export function cellaMese(d: Dominio, mese: string, oggi: string, presente: bool
  */
 export function cellaGiorni(d: Dominio, mese: string, oggi: string, finoAl: string | null, opz: { inizio?: string | null; dopo?: boolean } = {}): Cella {
   const fine = ultimoGiorno(mese);
-  const dovutoFino = [fine, giornoSpostato(oggi, -(d.ritardo ?? 0))].sort()[0];
-  const scadenza = giornoSpostato(fine, d.ritardo ?? 0);
+  // dati a giorni con una scadenza per tutto il mese (Q8): prima della scadenza non è dovuto nessun giorno, dopo tutti
+  const dovutoFino = d.scadenza ? (oggi > d.scadenza(mese) ? fine : giornoSpostato(`${mese}-01`, -1)) : [fine, giornoSpostato(oggi, -(d.ritardo ?? 0))].sort()[0];
+  const scadenza = d.scadenza ? d.scadenza(mese) : giornoSpostato(fine, d.ritardo ?? 0);
   if (finoAl && (finoAl >= fine || opz.dopo)) return { stato: "ok", finoAl, scadenza, nota: finoAl >= fine ? "c'è tutto il mese" : `c'è: ultimo giorno con righe il ${gma(finoAl)}, poi ci sono già i mesi dopo` };
   if (opz.inizio && fine < opz.inizio) return { stato: "prima", finoAl, scadenza, nota: "il sito non raccoglieva ancora questo dato" };
-  if (dovutoFino < `${mese}-01`) return { stato: "atteso", finoAl, scadenza, nota: `il primo giorno è dovuto il ${gma(giornoSpostato(`${mese}-01`, d.ritardo ?? 0))}` };
+  if (dovutoFino < `${mese}-01`) {
+    if (d.scadenza) return finoAl ? { stato: "parziale", finoAl, scadenza, nota: `fino al ${gma(finoAl)}: in regola, il mese intero è dovuto entro il ${gma(scadenza)}` } : { stato: "atteso", finoAl, scadenza, nota: `atteso entro il ${gma(scadenza)}` };
+    return { stato: "atteso", finoAl, scadenza, nota: `il primo giorno è dovuto il ${gma(giornoSpostato(`${mese}-01`, d.ritardo ?? 0))}` };
+  }
   if (finoAl && finoAl >= dovutoFino) return { stato: "parziale", finoAl, scadenza, nota: `fino al ${gma(finoAl)}: in regola (ogni giorno entro ${d.ritardo} giorni)` };
   const dal = finoAl ? giornoSpostato(finoAl, 1) : `${mese}-01`;
   return { stato: "mancante", finoAl, scadenza, nota: `manca dal ${gma(dal)}: i giorni fino al ${gma(dovutoFino)} dovevano già esserci` };

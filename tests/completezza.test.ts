@@ -44,6 +44,17 @@ describe("registro di completezza: dati a giorni (fatture entro 7 giorni)", () =
   });
 });
 
+describe("registro di completezza: Q8 entro il 7 del mese dopo", () => {
+  const q8 = DOMINIO.carburante;
+  it("dicembre senza righe il 15/12 è atteso, con righe è in regola; dopo il 7/1 manca se non è completo", () => {
+    expect(cellaGiorni(q8, "2026-12", "2026-12-15", null).stato).toBe("atteso");
+    expect(cellaGiorni(q8, "2026-12", "2026-12-15", "2026-12-10").stato).toBe("parziale");
+    expect(cellaGiorni(q8, "2026-12", "2027-01-07", null).stato).toBe("atteso");
+    expect(cellaGiorni(q8, "2026-12", "2027-01-08", "2026-12-20").stato).toBe("mancante");
+    expect(cellaGiorni(q8, "2026-12", "2027-01-08", "2026-12-31").stato).toBe("ok");
+  });
+});
+
 describe("registro di completezza: riepiloghi", () => {
   const riga = (dominio: RigaRegistro["dominio"], station: string, celle: RigaRegistro["celle"]): RigaRegistro => ({ dominio, station, celle, mancaDal: null, mai: false });
   const righe = [
