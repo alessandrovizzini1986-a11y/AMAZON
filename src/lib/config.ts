@@ -66,6 +66,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Station del portale Amazon da scaricare nel giro (vuoto = quelle con volumi negli ultimi 60 giorni)",
   },
+  "completezza.responsabili": {
+    value: "[]",
+    type: "string[]",
+    description: "Registro di completezza: chi deve dare ogni dato, una riga «id: nome» (id: presenze-sic, presenze-std, presenze-gls, buste-sic, buste-std, fatturato, portale, carburante, pedaggi, telematica, consuntivo, adit, payroll). Il giro del portale, se manca, è di chi è in portale.utenti",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",

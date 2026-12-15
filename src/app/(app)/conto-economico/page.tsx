@@ -8,6 +8,7 @@ import { can } from "@/lib/rbac";
 import { meseScelto } from "@/lib/meseServer";
 import { etichettaMese, meseSpostato } from "@/lib/mesi";
 import { PageHeader } from "@/components/ui";
+import { MeseIncompleto } from "@/components/MeseIncompleto";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { SchedePagina } from "@/components/SchedePagina";
 import { contoEconomico } from "@/lib/conto/dati";
@@ -110,6 +111,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Soldi" title="Conto economico"
         subtitle="Per cliente e mese: ricavi meno costi di personale, mezzi, carburante, pedaggi e parcheggi, con quello che il sito ha già. Amazon (CDC 5569) per DS, GLS (CDC 5565) con la fattura open book stimata. È una vista di controllo: i numeri ufficiali restano quelli dei file F.O." />
+      <MeseIncompleto mesi={[mese]} domini={["fatturato", "presenze-sic", "presenze-std", "presenze-gls", "carburante", "pedaggi", "consuntivo", "adit"]} cosa="ricavi, costi e margine" />
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href={ds ? `/conto-economico?ds=${ds}` : "/conto-economico"} />
         <Link href="/costi/fine-mese" className="btn-secondary">Fogli F.O. Amazon</Link>
