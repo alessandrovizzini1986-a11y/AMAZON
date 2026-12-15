@@ -5,17 +5,43 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { NavIcon } from "./icons";
 import { cercaPagine, type Pagina } from "./navModel";
+import { TITOLO_TIPO, daCercare, type Risultato } from "@/domain/cerca";
+
+type Voce = { href: string; label: string; descr: string; icon: Parameters<typeof NavIcon>[0]["name"]; gruppo: string };
+const ICONA = { station: "dashboard", targa: "fleet", persona: "user" } as const;
+
+/** Station, targhe e (solo super admin) persone dal server, 250 ms dopo l'ultimo tasto; la richiesta vecchia si annulla. */
+function useRisultatiServer(q: string): Risultato[] {
+  const [ris, setRis] = useState<{ q: string; r: Risultato[] }>({ q: "", r: [] });
+  useEffect(() => {
+    if (!daCercare(q)) return;
+    const ctl = new AbortController();
+    const t = setTimeout(() => {
+      fetch(`/api/cerca?q=${encodeURIComponent(q.trim())}`, { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() : { risultati: [] }))
+        .then((j: { risultati?: Risultato[] }) => setRis({ q, r: j.risultati ?? [] }))
+        .catch(() => {});
+    }, 250);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [q]);
+  return daCercare(q) && ris.q === q ? ris.r : [];
+}
 
 /**
  * Casella di ricerca delle pagine con l'elenco dei risultati: frecce per scegliere, Invio per aprire.
  * `onScrivi` avvisa chi la contiene (il pannello del telefono nasconde il menu mentre si cerca); `onVai` chiude il pannello quando si apre una pagina.
  */
-export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai }: { pagine: Pagina[]; autoFocus?: boolean; onScrivi?: (q: string) => void; onVai?: () => void }) {
+export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai, segnaposto = "Cerca pagine, station, targhe…" }: { pagine: Pagina[]; autoFocus?: boolean; onScrivi?: (q: string) => void; onVai?: () => void; segnaposto?: string }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const router = useRouter();
   const id = useId();
-  const risultati = cercaPagine(q, pagine);
+  const server = useRisultatiServer(q);
+  // prima le pagine, poi station, targhe e persone: una lista sola per frecce e Invio
+  const risultati: Voce[] = [
+    ...cercaPagine(q, pagine, server.length ? 6 : 8).map((p) => ({ href: p.href, label: p.label, descr: p.descr ?? "", icon: p.icon, gruppo: p.gruppo })),
+    ...server.map((r) => ({ href: r.href, label: r.label, descr: r.descr, icon: ICONA[r.tipo], gruppo: TITOLO_TIPO[r.tipo] })),
+  ];
   const scrivi = (v: string) => { setQ(v); setSel(0); onScrivi?.(v); };
   const tasto = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, risultati.length - 1)); }
@@ -25,28 +51,30 @@ export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai }: { 
   return (
     <div>
       <label className="relative block">
-        <span className="sr-only">Cerca una pagina</span>
+        <span className="sr-only">Cerca una pagina, una station o una targa</span>
         <NavIcon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
         <input type="text" inputMode="search" enterKeyHint="go" value={q} onChange={(e) => scrivi(e.target.value)} onKeyDown={tasto} autoFocus={autoFocus} autoComplete="off"
-          placeholder="Cerca una pagina: telepass, fatture, mezzi…" role="combobox" aria-expanded={risultati.length > 0} aria-controls={id}
+          placeholder={segnaposto} role="combobox" aria-expanded={risultati.length > 0} aria-controls={id}
           aria-activedescendant={risultati[sel] ? `${id}-${sel}` : undefined}
           className="min-h-[44px] w-full rounded-control border border-line bg-surface-raised pl-9 pr-3 text-[15px] text-ink placeholder:text-ink-faint focus:border-brand focus:outline-none" />
       </label>
       {q.trim() && (
-        <ul id={id} role="listbox" aria-label="Pagine trovate" className="mt-2 flex flex-col gap-0.5">
+        <ul id={id} role="listbox" aria-label="Risultati" className="mt-2 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
           {risultati.map((p, i) => (
             <li key={p.href} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
+              {/* titolo del tipo sopra il primo risultato del server di ogni tipo */}
+              {(i === 0 || p.gruppo !== risultati[i - 1].gruppo) && Object.values(TITOLO_TIPO).includes(p.gruppo) && <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">{p.gruppo}</div>}
               <Link href={p.href} onMouseEnter={() => setSel(i)} onClick={() => onVai?.()}
                 className={`flex min-h-[44px] items-start gap-3 rounded-control px-3 py-2 text-sm ${i === sel ? "bg-brand-light text-brand" : "text-ink hover:bg-surface"}`}>
                 <NavIcon name={p.icon} className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="flex flex-col">
                   <span className="font-medium">{p.label}</span>
-                  <span className="text-xs text-ink-muted">{p.gruppo}{p.descr ? ` · ${p.descr}` : ""}</span>
+                  <span className="text-xs text-ink-muted">{Object.values(TITOLO_TIPO).includes(p.gruppo) ? p.descr : `${p.gruppo}${p.descr ? ` · ${p.descr}` : ""}`}</span>
                 </span>
               </Link>
             </li>
           ))}
-          {!risultati.length && <li className="px-3 py-2 text-sm text-ink-muted">Nessuna pagina con queste parole.</li>}
+          {!risultati.length && <li className="px-3 py-2 text-sm text-ink-muted">Niente con queste parole.</li>}
         </ul>
       )}
     </div>
@@ -54,7 +82,7 @@ export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai }: { 
 }
 
 /** Pulsante "Cerca" nella barra in alto (computer e tablet): apre la ricerca, anche con Ctrl+K o ⌘K. */
-export function CercaPagine({ pagine }: { pagine: Pagina[] }) {
+export function CercaPagine({ pagine, segnaposto }: { pagine: Pagina[]; segnaposto?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [aperto, setAperto] = useState(false);
   const pathname = usePathname();
@@ -67,15 +95,15 @@ export function CercaPagine({ pagine }: { pagine: Pagina[] }) {
   }, []);
   return (
     <>
-      <button type="button" onClick={apri} aria-haspopup="dialog" title="Cerca una pagina (Ctrl+K)" aria-label="Cerca una pagina"
+      <button type="button" onClick={apri} aria-haspopup="dialog" title="Cerca pagine, station e targhe (Ctrl+K)" aria-label="Cerca"
         className="hidden h-9 items-center gap-2 rounded-control border border-line px-2.5 text-sm text-ink-muted transition-colors hover:border-brand hover:text-ink md:flex">
         <NavIcon name="search" className="h-4 w-4" />
         <kbd className="hidden font-sans text-xs text-ink-faint 2xl:inline">Ctrl K</kbd>
       </button>
-      <dialog ref={ref} aria-label="Cerca una pagina" onClose={() => setAperto(false)} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}
+      <dialog ref={ref} aria-label="Cerca" onClose={() => setAperto(false)} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}
         className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-2xl bg-surface-raised p-3 shadow-xl backdrop:bg-black/40">
         {/* rimontata a ogni apertura: la casella riparte vuota */}
-        {aperto && <RicercaPagine pagine={pagine} autoFocus onVai={() => ref.current?.close()} />}
+        {aperto && <RicercaPagine pagine={pagine} segnaposto={segnaposto} autoFocus onVai={() => ref.current?.close()} />}
       </dialog>
     </>
   );

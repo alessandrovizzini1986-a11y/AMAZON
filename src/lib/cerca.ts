@@ -1,0 +1,63 @@
+import "server-only";
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { can } from "@/lib/rbac";
+import type { SessionUser } from "@/lib/auth";
+import { bloccato } from "@/components/navModel";
+import { normalizza, paroleNome, pezzoTarga, type Risultato } from "@/domain/cerca";
+import { STATUS_LABELS } from "@/app/(app)/vehicles/VehicleForm";
+
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const meseLeggibile = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+
+/**
+ * Station, targhe e persone che combaciano con `q`, con i permessi di chi cerca: decide il menu (voci nascoste comprese).
+ * Poche righe per tipo, scelte dal database: al sito arrivano solo i risultati.
+ * Persone: solo il super admin (scelta del titolare), dall'archivio buste: nome, gruppo, station e ultima busta, nient'altro.
+ */
+export async function cercaGlobale(user: SessionUser, q: string): Promise<Risultato[]> {
+  const testo = normalizza(q);
+  if (testo.length < 2) return [];
+  const puo = (href: string) => !bloccato(href, user.nascosti ?? []);
+  const propria = user.role === "ADMIN" ? undefined : user.stationId ?? "nessuna";
+  const vediStation = can(user, "dashboard.station") && puo("/dashboard");
+  const vediMezzi = can(user, "vehicle.view") && puo("/vehicles");
+  const targa = pezzoTarga(q);
+  const parole = user.superAdmin && puo("/personale-buste/archivio") ? paroleNome(q) : [];
+
+  const [st, mezzi, persone] = await Promise.all([
+    vediStation || vediMezzi
+      ? db.station.findMany({
+        where: { active: true, ...(propria ? { id: propria } : {}), OR: [{ code: { contains: testo, mode: "insensitive" } }, { name: { contains: testo, mode: "insensitive" } }] },
+        select: { id: true, code: true, name: true }, orderBy: { code: "asc" }, take: 5,
+      })
+      : [],
+    targa && vediMezzi
+      ? db.vehicle.findMany({
+        where: { targa: { contains: targa, mode: "insensitive" }, ...(propria ? { stationId: propria } : {}) },
+        select: { id: true, targa: true, modello: true, stato: true, station: { select: { code: true } } },
+        orderBy: { targa: "asc" }, take: 12,
+      })
+      : [],
+    parole.length
+      // un cedolino per persona (gruppo + codice), il più recente; tutte le parole devono stare nel nome
+      ? db.$queryRaw<{ gruppo: string; codice: string; station: string; nome: string; meseBusta: string }[]>`
+        select distinct on (gruppo, codice) gruppo, codice, station, nome, "meseBusta" from "BustaCedolino"
+        where ${Prisma.join(parole.map((w) => Prisma.sql`(' ' || translate(lower(nome), 'àáèéìíòóùú''', 'aaeeiioouu ')) like ${`% ${w}%`}`), " and ")}
+        order by gruppo, codice, "meseBusta" desc limit 20`
+      : [],
+  ]);
+
+  const out: Risultato[] = st.map((s) => vediStation
+    ? { tipo: "station", href: `/dashboard?station=${s.id}`, label: s.code, descr: `${s.name} · situazione: furgoni e canoni` }
+    : { tipo: "station", href: `/vehicles?station=${s.id}`, label: s.code, descr: `${s.name} · i mezzi della station` });
+  // prima le targhe in flotta, poi le dismesse; al massimo 6
+  mezzi.sort((a, b) => Number(a.stato === "DISMESSO") - Number(b.stato === "DISMESSO") || a.targa.localeCompare(b.targa));
+  for (const m of mezzi.slice(0, 6)) out.push({ tipo: "targa", href: `/vehicles/${m.id}`, label: m.targa, descr: `${m.station.code} · ${m.modello || "modello non scritto"} · ${STATUS_LABELS[m.stato] ?? m.stato}` });
+  persone.sort((a, b) => b.meseBusta.localeCompare(a.meseBusta) || a.nome.localeCompare(b.nome));
+  for (const r of persone.slice(0, 6)) out.push({
+    tipo: "persona", href: `/personale-buste/archivio?${new URLSearchParams({ codice: r.codice, gruppo: r.gruppo })}`,
+    label: r.nome, descr: `${r.gruppo} · ${r.station} · ultima busta ${meseLeggibile(r.meseBusta)}`,
+  });
+  return out;
+}

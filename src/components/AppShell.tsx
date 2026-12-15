@@ -35,6 +35,8 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
   const gruppi = menuPer(user.role, user.nascosti);
   const operativi = gruppi.filter((g) => !GRUPPI_DESTRA.includes(g.id)), destra = gruppi.filter((g) => GRUPPI_DESTRA.includes(g.id));
   const pagine = pagineCercabili(user.role, user.nascosti);
+  // le persone si cercano solo per il super admin (scelta del titolare): il testo della casella lo dice
+  const segnaposto = user.superAdmin ? "Cerca pagine, station, targhe, persone…" : "Cerca pagine, station, targhe…";
   const { barra } = vociBarra(user.role, 4, user.nascosti);
   const gruppiBarra = gruppi.filter((g) => barra.some((b) => b.gruppo === g.id));
   // tablet: i primi 4 gruppi in vista, gli altri (e la gestione) in "Altro"
@@ -66,7 +68,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
             <span data-albero-natale className="empty:hidden" />
             {/* assistente con intelligenza artificiale: compare solo quando la chiave Anthropic è impostata sul server */}
             {!!process.env.ANTHROPIC_API_KEY && puoUsareAssistente(user.role) && <Assistente />}
-            {pagine.length > 2 && <CercaPagine pagine={pagine} />}
+            {pagine.length > 2 && <CercaPagine pagine={pagine} segnaposto={segnaposto} />}
             <Link
               href="/account"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d5dbe3] text-xs font-semibold text-ink transition-colors hover:border-brand hover:text-brand md:h-10 md:w-10 md:text-sm"
@@ -97,7 +99,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
       {/* bottom nav mobile: i primi 4 gruppi + Menu con tutte le voci per gruppo */}
       <nav data-tour="menu" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface-raised pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
         {gruppiBarra.map((g) => <BottomGruppoLink key={g.id} gruppo={g} tutti={gruppi} />)}
-        {gruppi.flatMap((g) => g.items).length > gruppiBarra.length && <MenuAttivoBarra gruppi={gruppi} inBarra={gruppiBarra.map((g) => g.id)} utente={{ nome: user.name, ruolo: ROLE_LABEL[user.role] }} pagine={pagine} />}
+        {gruppi.flatMap((g) => g.items).length > gruppiBarra.length && <MenuAttivoBarra gruppi={gruppi} inBarra={gruppiBarra.map((g) => g.id)} utente={{ nome: user.name, ruolo: ROLE_LABEL[user.role] }} pagine={pagine} segnaposto={segnaposto} />}
       </nav>
     </div>
   );

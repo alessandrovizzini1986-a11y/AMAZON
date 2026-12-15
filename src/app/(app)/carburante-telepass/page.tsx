@@ -33,7 +33,7 @@ export default async function CarburanteTelepassPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Soldi · Carburante e Telepass"
-        title="Telepass e carburante"
+        title="Stato del mese: Telepass e carburante"
         subtitle="Ogni mese: aggiorna le anagrafiche se è cambiato qualcosa, elabora il CSV Telepass e l'export Q8, controlla le anomalie e salva. Qui vedi cosa è già fatto."
       />
 

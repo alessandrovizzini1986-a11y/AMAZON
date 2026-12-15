@@ -73,7 +73,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={solo ? `Fatture Amazon · fatturato ${solo}` : "Fatture Amazon · fatturato"} title={`Fatturato Amazon ${anno}${solo ? ` · ${solo}` : ""}`}
+      <PageHeader eyebrow={solo ? `Soldi · Amazon · fatturato ${solo}` : "Soldi · Amazon · fatturato"} title={`Fatturato Amazon ${anno}${solo ? ` · ${solo}` : ""}`}
         subtitle="AVERE (netto IVA) per giorno di servizio della riga, non per data fattura. Fonti: storico del file AGGREGATO e fatture caricate dai PDF." />
       {badgeAnno && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-ink-muted">Dati del {anno}:</span><BadgeDato info={badgeAnno} /><span className="text-xs text-ink-muted">accanto ai mesi non chiusi c&apos;è <span className="badge-warn">parziale</span></span></div>}
       <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Le ultime 2 settimane possono essere incomplete: fatture di rettifica e incentivi arrivano con circa 2 settimane di ritardo.</p>

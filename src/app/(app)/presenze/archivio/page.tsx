@@ -30,8 +30,8 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <PageHeader
-        eyebrow="Archivio · Presenze · passo 1"
-        title="Archivio file"
+        eyebrow="Persone · Presenze · passo 1"
+        title="Presenze: archivio dei file del tracking"
         subtitle="Trascina qui CSV Amazon, tracking SIC/STD e export Zucchetti, anche tutti insieme. I file vanno anche sul sito per qualche settimana: chi apre le Presenze da un altro PC li trova già pronti."
       />
       {tableMissing && (
