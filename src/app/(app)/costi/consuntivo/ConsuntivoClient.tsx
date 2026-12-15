@@ -132,7 +132,7 @@ function AnteprimaAdit({ l }: { l: Extract<Letto, { tipo: "ADIT" }> }) {
       <div className="overflow-x-auto"><table className="table-base text-sm">
         <thead><tr><th>Station</th><th className="text-right">Teste (Stipendio)</th>{VOCI_ORE.map((v) => <th key={v} className="text-right">{v} h</th>)}<th className="text-right">Costo €</th></tr></thead>
         <tbody>
-          {stations.map((s) => <tr key={s}><td>{s}</td><td className="text-right font-mono">{ag[s].STANDARD?.teste ?? 0}</td>{VOCI_ORE.map((v) => <td key={v} className="text-right font-mono">{(ag[s][v]?.quantita ?? 0).toLocaleString("it-IT", { maximumFractionDigits: 1 })}</td>)}<td className="text-right font-mono">{eur(tot(s))}<Quota valore={tot(s)} base={stations.reduce((a, x) => a + tot(x), 0)} su="" className="block" /></td></tr>)}
+          {stations.map((s) => <tr key={s}><td>{s}</td><td className="text-right font-mono">{ag[s].STANDARD?.teste ?? 0}</td>{VOCI_ORE.map((v) => <td key={v} className="text-right font-mono">{(ag[s][v]?.quantita ?? 0).toLocaleString("it-IT", { maximumFractionDigits: 1 })}</td>)}<td className="text-right font-mono">{eur(tot(s))}<Quota valore={tot(s)} base={stations.reduce((a, x) => a + tot(x), 0)} su="del totale" className="block" /></td></tr>)}
           <tr className="font-semibold"><td>Totale</td><td /><td colSpan={VOCI_ORE.length} /><td className="text-right font-mono">{eur(stations.reduce((a, s) => a + tot(s), 0))}</td></tr>
         </tbody>
       </table></div>
@@ -155,8 +155,8 @@ function AnteprimaPayroll({ l, onMese }: { l: Extract<Letto, { tipo: "PAYROLL" }
       <div className="overflow-x-auto"><table className="table-base text-xs">
         <thead><tr><th>Componente</th>{st.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">Totale</th></tr></thead>
         <tbody>
-          {comp.map((c) => <tr key={c}><td>{c}</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s][c as never] ?? 0)}<Quota valore={per[s][c as never] || null} base={per[s].TOTALE} su="" className="block" /></td>)}<td className="text-right font-mono">{eur(st.reduce((a, s) => a + (per[s][c as never] ?? 0), 0))}<Quota valore={st.reduce((a, s) => a + (per[s][c as never] ?? 0), 0) || null} base={tot} su="" className="block" /></td></tr>)}
-          <tr className="font-semibold"><td>TOTALE</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s].TOTALE)}<Quota valore={per[s].TOTALE} base={tot} su="" className="block" /></td>)}<td className="text-right font-mono">{eur(tot)}</td></tr>
+          {comp.map((c) => <tr key={c}><td>{c}</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s][c as never] ?? 0)}<Quota valore={per[s][c as never] || null} base={per[s].TOTALE} su="della station" className="block" /></td>)}<td className="text-right font-mono">{eur(st.reduce((a, s) => a + (per[s][c as never] ?? 0), 0))}<Quota valore={st.reduce((a, s) => a + (per[s][c as never] ?? 0), 0) || null} base={tot} su="del totale" className="block" /></td></tr>)}
+          <tr className="font-semibold"><td>TOTALE</td>{st.map((s) => <td key={s} className="text-right font-mono">{eur(per[s].TOTALE)}<Quota valore={per[s].TOTALE} base={tot} su="del totale" className="block" /></td>)}<td className="text-right font-mono">{eur(tot)}</td></tr>
           <tr><td>Dipendenti</td>{st.map((s) => <td key={s} className="text-right font-mono">{per[s].dipendenti}</td>)}<td /></tr>
         </tbody>
       </table></div>

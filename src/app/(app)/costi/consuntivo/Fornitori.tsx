@@ -43,7 +43,7 @@ export async function Fornitori({ cerca, fornitore, cdc, mese }: { cerca: string
         da={"Il consuntivo contabile (file \"Outsourcing SOLITO\" / \"FO PER VALERIO\") che carichi in Soldi → Amazon → Rimborsi → «Carica consuntivo contabile»."}
         come={"Costo = accantonato + effettivo delle righe del fornitore, come nel Cruscotto e nel Conto economico. Sotto ogni importo, in piccolo, il peso sul fatturato dello stesso cliente e degli stessi mesi: Amazon = imponibile delle fatture (come i ricavi del Conto economico; DLZ3 con DLZ2, DVN5 e DVN6 con DVN1), GLS = ricavi del consuntivo. Se un mese non è ancora fatturato fino alla fine, la percentuale non c'è. Le righe senza fornitore sono il costo del lavoro dei dipendenti."}
         perche="Per sapere dove sta un fornitore (per esempio i bagni chimici), quanto costa e su quali station, senza aprire il file della contabilità." /></h2>
-      <p className="mb-3 text-sm text-ink-muted">Il consuntivo copre {anni.map((a) => `${a} fino a ${NOMI_MESI[(mesiPerAnno[a] ?? 1) - 1]}`).join(", ") || "nessun mese"}.</p>
+      <p className="mb-3 text-sm text-ink-muted">Il consuntivo copre {anni.map((a) => `${a} fino a ${NOMI_MESI[(mesiPerAnno[a] ?? 1) - 1]}`).join(", ") || "nessun mese"}. In piccolo sotto ogni importo: % del fatturato dello stesso cliente negli stessi mesi.</p>
       <form action="#fornitori" className="mb-3 flex flex-wrap items-center gap-2">
         {mese && <input type="hidden" name="mese" value={mese} />}
         <input className="input w-64" type="search" name="cerca" defaultValue={cerca} placeholder="Cerca un fornitore, es. Sebach" aria-label="Cerca un fornitore" />

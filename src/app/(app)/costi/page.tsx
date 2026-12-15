@@ -60,7 +60,7 @@ export default async function CostiPage({ searchParams }: { searchParams: Promis
             <thead><tr><th>Mese (competenza)</th><th className="text-right">Stima STD €</th><th className="text-right">ADIT (fattura agenzia) €</th><th className="text-right">Scarto STD</th><th className="text-right">Stima SIC €</th><th className="text-right">Paga del 27 del mese dopo €</th><th className="text-right">Scarto SIC</th></tr></thead>
             <tbody>{elenco.map((m) => {
               const s1 = st.get(`${m}|STD`), c1 = ad.get(m), s2 = stSic.get(m) || undefined, c2 = pa.get(m), cons = `/costi/consuntivo?mese=${m}`;
-              const f = fatt.get(m), q = (v?: number) => (v ? <Quota valore={v} base={f} su="" className="block" /> : null);
+              const f = fatt.get(m), q = (v?: number) => (v ? <Quota valore={v} base={f} su="del fatturato" className="block" /> : null);
               // stato del mese (review 15/12/2026): costo vero (ADIT, paga) = definitivo, solo la stima = stima, niente = manca
               const sStd: Stato = c1 ? "definitivo" : s1 ? "stima" : "mancante", sSic: Stato = c2 ? "definitivo" : s2 ? "stima" : "mancante";
               const nota = `STD: ${sStd === "definitivo" ? "ADIT arrivato" : sStd === "stima" ? "solo la stima, ADIT non ancora arrivato" : "niente"}. SIC: ${sSic === "definitivo" ? "paga del 27 arrivata" : sSic === "stima" ? "solo la stima, paga non ancora arrivata" : "niente"}.`;

@@ -166,7 +166,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
                   // Amazon: peso sul fatturato della station (o di tutte) negli stessi mesi. GLS, senza fattura: quota sul costo di tutte le station dello stesso periodo.
                   const peso = (r: TotaleMese[], tutte: TotaleMese[]) => gls
                     ? (s === "NETWORK" || (mis !== "STIMATO" && mis !== "LORDO") ? null : <Quota valore={valore(r, mis)} base={valore(tutte, mis)} su="del costo" className="block" />)
-                    : <Quota valore={costoDi(r, mis)} base={fatturato(r)} su="" className="block" />;
+                    : <Quota valore={costoDi(r, mis)} base={fatturato(r)} su="del fatturato" className="block" />;
                   const tutteG = dati.totali.filter((t) => t.gruppo === g);
                   return <tr key={s} className={s === "NETWORK" ? "font-semibold" : ""}><td className={td}>{s === "NETWORK" ? "Totale" : s}</td>{mesi.map((m) => <td key={m} className={tdn}>{fmt(valore(righe.filter((t) => t.mese === m), mis), mis)}{peso(righe.filter((t) => t.mese === m), tutteG.filter((t) => t.mese === m))}</td>)}<td className={tdn}>{fmt(valore(righe, mis), mis)}{peso(righe, tutteG)}</td></tr>;
                 })}

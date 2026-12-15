@@ -116,7 +116,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
               </tr>
             ))}</tbody>
           </table>
-          <p className="mt-2 text-xs text-ink-faint">Next = classi ND_* senza SWA e cargo bike. Blocchi corti = rotte più corte della standard da 7h48, pagate meno, tenute a parte perché abbasserebbero il €/rotta del next day: SWA (MFN Pickup, DER1, 178,17 €), cargo bike (DLO4, 132,71 € a blocco: 2 blocchi = 1 rotta, come la tariffa da 265,42 €), Micro Oversize (DLO4) e i blocchi da 3h54, 4h, 5h48, 6h48 ecc. (178–253 €). Le rotte più lunghe (8h18, 8h33, 9h) restano nel next day. Same day contato come il forecast: ogni giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_* (carburante, bonus, abort, training, incentivi, altro), divisi per tutte le rotte. €/rotta con extra = AVERE totale / rotte totali.</p>
+          <p className="mt-2 text-xs text-ink-faint">Next = classi ND_* senza SWA e cargo bike. Blocchi corti = rotte più corte della standard da 7h48, pagate meno, tenute a parte perché abbasserebbero il €/rotta del next day: SWA (MFN Pickup, DER1, 178,17 €), cargo bike (DLO4, 132,71 € a blocco: 2 blocchi = 1 rotta, come la tariffa da 265,42 €), Micro Oversize (DLO4) e i blocchi da 3h54, 4h, 5h48, 6h48 ecc. (178–253 €). Le rotte più lunghe (8h18, 8h33, 9h) restano nel next day. Same day contato come il forecast: ogni giorno A + il maggiore tra B e C (B e C le fa lo stesso furgone). Extra = classi EXTRA_* (carburante, bonus, abort, training, incentivi, altro), divisi per tutte le rotte. €/rotta con extra = AVERE totale / rotte totali. In piccolo sotto l&apos;AVERE di next day, blocchi corti, same day ed extra: % dell&apos;AVERE totale della stessa riga; sotto l&apos;AVERE totale di una DS: % del totale di tutte le DS.</p>
         </section>
       ) : (
         <section className="card p-4 md:p-5">
@@ -136,15 +136,15 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
                       <td className="font-semibold">{vista === "settimana" ? `Sett. ${r}` : <>{MESI[Number(r)]}{badgeMese(Number(r))}</>}</td>
                       {g.colonne.map((c) => (
                         <td key={c} className="text-right font-mono">
-                          {g.valori[k][c] ? <><Link className="hover:text-brand hover:underline" href={link(cella(k, c))}>{eur(g.valori[k][c])}</Link><Quota valore={g.valori[k][c]} base={g.totRiga[k]} su="" className="block" /></> : ""}
+                          {g.valori[k][c] ? <><Link className="hover:text-brand hover:underline" href={link(cella(k, c))}>{eur(g.valori[k][c])}</Link><Quota valore={g.valori[k][c]} base={g.totRiga[k]} su={vista === "settimana" ? "della settimana" : "del mese"} className="block" /></> : ""}
                         </td>
                       ))}
-                      <td className="text-right font-mono font-semibold"><Link className="hover:text-brand hover:underline" href={link(vista === "settimana" ? { sett: k } : { mese: k })}>{eur(g.totRiga[k])}</Link><Quota valore={g.totRiga[k]} base={g.totale} su="" className="block" /></td>
+                      <td className="text-right font-mono font-semibold"><Link className="hover:text-brand hover:underline" href={link(vista === "settimana" ? { sett: k } : { mese: k })}>{eur(g.totRiga[k])}</Link><Quota valore={g.totRiga[k]} base={g.totale} su="dell'anno" className="block" /></td>
                       {vista === "ds" && gPrec && <><td className="text-right font-mono text-ink-muted">{pr ? eur(pr) : "—"}</td><td className={`text-right font-mono ${pr && !parziale(Number(k)) ? (g.totRiga[k] >= pr ? "text-ok" : "text-danger") : "text-ink-muted"}`}>{pr ? `${(((g.totRiga[k] - pr) / pr) * 100).toFixed(1)}%${parziale(Number(k)) ? " parziale" : ""}` : "—"}</td></>}
                     </tr>
                   );
                 })}
-                <tr className="border-t-2 font-bold"><td>TOTALE</td>{g.colonne.map((c) => <td key={c} className="text-right font-mono">{g.totCol[c] ? <><Link className="hover:text-brand hover:underline" href={link(vista === "classe" ? { classe: c } : { ds: c })}>{eur(g.totCol[c])}</Link><Quota valore={g.totCol[c]} base={g.totale} su="" className="block font-normal" /></> : eur(g.totCol[c])}</td>)}<td className="text-right font-mono">{eur(g.totale)}</td>{vista === "ds" && gPrec && <><td className="text-right font-mono">{eur(gPrec.totale)}</td><td /></>}</tr>
+                <tr className="border-t-2 font-bold"><td>TOTALE</td>{g.colonne.map((c) => <td key={c} className="text-right font-mono">{g.totCol[c] ? <><Link className="hover:text-brand hover:underline" href={link(vista === "classe" ? { classe: c } : { ds: c })}>{eur(g.totCol[c])}</Link><Quota valore={g.totCol[c]} base={g.totale} su="dell'anno" className="block font-normal" /></> : eur(g.totCol[c])}</td>)}<td className="text-right font-mono">{eur(g.totale)}</td>{vista === "ds" && gPrec && <><td className="text-right font-mono">{eur(gPrec.totale)}</td><td /></>}</tr>
               </tbody>
             </table>
           </div>

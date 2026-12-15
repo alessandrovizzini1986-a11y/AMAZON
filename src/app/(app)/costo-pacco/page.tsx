@@ -149,7 +149,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
                   <td className="text-right font-mono">{cpp(r.cppConsegnati)}</td>
                   <td className="text-right font-mono">{cpp(r.ricavoPerPacco)}</td>
                   <td className="text-right font-mono">{cpp(r.ricavoPerPacco != null && r.consegnati ? r.ricavo / r.consegnati : null)}</td>
-                  <td className={`text-right font-mono ${r.marginePerPacco != null && r.marginePerPacco < 0 ? "text-danger" : ""}`}>{cpp(r.marginePerPacco)}{r.marginePerPacco != null && <Quota valore={r.ricavo - r.costo} base={r.ricavo} su="" className="block" />}</td>
+                  <td className={`text-right font-mono ${r.marginePerPacco != null && r.marginePerPacco < 0 ? "text-danger" : ""}`}>{cpp(r.marginePerPacco)}{r.marginePerPacco != null && <Quota valore={r.ricavo - r.costo} base={r.ricavo} su="del fatt." className="block" />}</td>
                   <td className="whitespace-nowrap text-xs">{!r.completo ? "periodo incompleto" : !r.costiCompleti ? "costi incompleti" : !r.rotteComplete ? "fatture da arrivare" : "completo"}</td>
                 </tr>
               );
