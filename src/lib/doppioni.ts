@@ -19,8 +19,11 @@ const nomeMese = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(0,
 const eur = (n: number) => `${Math.round(n).toLocaleString("it-IT")} €`;
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
 
+/** Chiave stabile di un doppione di cedolini (ControlloCaso, controllo DOPPIONE). */
+export const chiaveDoppione = (c: { gruppo: string; station: string; mese: string; codici: string[] }) => `cedolini|${c.gruppo}|${c.station}|${c.mese}|${c.codici.join("+")}`;
+
 export async function doppioni(): Promise<Trovato[]> {
-  const [ced, versioni, flex, consSenzaDs, dsFatt, fornitori, q8Senza, tpUltimo] = await Promise.all([
+  const [ced, versioni, flex, consSenzaDs, dsFatt, fornitori, q8Senza, segnati, tpUltimo] = await Promise.all([
     // stessa persona (codice fiscale) con più cedolini con importi nello stesso mese
     prova(() => db.$queryRaw<{ gruppo: string; station: string; mese: string; codici: string[] }[]>`
       select gruppo, station, "meseBusta" as mese, array_agg(codice order by codice) as codici from "BustaCedolino"
@@ -41,15 +44,18 @@ export async function doppioni(): Promise<Trovato[]> {
       n as (select fornitore, trim(regexp_replace(regexp_replace(regexp_replace(upper(fornitore), '[^A-Z0-9 ]', ' ', 'g'), '\\s+(S\\s*P\\s*A|S\\s*R\\s*L\\s*S?|S\\s*N\\s*C|S\\s*A\\s*S|SOCIETA PER AZIONI|UNIPERSONALE)(\\s|$)', ' ', 'g'), '\\s+', ' ', 'g')) as k from f)
       select k, array_agg(fornitore order by fornitore) as nomi from n group by k having count(*) > 1`, []),
     prova(() => db.q8Transazione.count({ where: { OR: [{ station: null }, { station: "" }] } }), 0),
+    prova(() => db.controlloCaso.findMany({ where: { controllo: "DOPPIONE" }, select: { chiave: true, nota: true } }), []),
     prova(() => db.telepassRun.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { eseguitoIl: "desc" }], select: { anno: true, mese: true, nonMappati: true, ricondotti: true } }), null),
   ]);
   const out: Trovato[] = [];
+  // casi segnati dal titolare («da verificare»: i dati non si toccano finché non conferma), in ControlloCaso
+  const nota = new Map(segnati.map((x) => [x.chiave, x.nota ?? ""]));
 
   const sic = ced.filter((c) => c.gruppo === "SIC"), stdDoppi = ced.filter((c) => c.gruppo === "STD");
   out.push({ id: "cedolini-sic", titolo: "Stessa persona SIC con più cedolini nello stesso mese", quanti: sic.length, stato: sic.length ? "guardare" : "ok",
     spiegazione: "Un dipendente diretto ha di solito un cedolino al mese. Due cedolini con codici busta diversi vogliono dire un'uscita e una riassunzione nel mese, oppure un doppione nel PDF.",
     proposta: "Se è un'uscita con riassunzione va bene: nel recap quel mese conta due volte, e lo si lascia così. Se è un doppione, va ricaricato il PDF del mese senza la copia.",
-    href: "/personale-buste/archivio", righe: sic.map((c) => `${nomeMese(c.mese)} · ${c.station} · codici ${c.codici.join(" e ")}`) });
+    href: "/personale-buste/archivio", righe: sic.map((c) => { const n = nota.get(chiaveDoppione(c)); return `${nomeMese(c.mese)} · ${c.station} · codici ${c.codici.join(" e ")}${n ? ` — ${n}` : ""}`; }) });
   out.push({ id: "cedolini-std", titolo: "Stesso somministrato con più cedolini nello stesso mese", quanti: stdDoppi.length, stato: stdDoppi.length ? "gestito" : "ok",
     spiegazione: "Un somministrato con due contratti nel mese ha due cedolini dell'agenzia: è normale.", proposta: "Niente da fare: il recap lo dice già («Uno stesso somministrato con due contratti nel mese ha due cedolini»).",
     href: "/personale-buste/archivio", righe: stdDoppi.map((c) => `${nomeMese(c.mese)} · ${c.station} · codici ${c.codici.join(" e ")}`) });
@@ -59,10 +65,10 @@ export async function doppioni(): Promise<Trovato[]> {
   out.push({ id: "csv-amazon", titolo: "CSV Amazon dello stesso giorno caricati più volte", quanti: flex[0]?.n ?? 0, stato: (flex[0]?.n ?? 0) ? "gestito" : "ok",
     spiegazione: "Lo stesso giorno scaricato due volte dal portale.", proposta: "Niente da fare: le righe uguali (station, driver, giorno) si contano una volta sola.",
     href: "/presenze/archivio", righe: [] });
-  out.push({ id: "consuntivo-senza-ds", titolo: "Righe della contabilità Amazon senza DS", quanti: consSenzaDs.reduce((a, c) => a + c.n, 0), stato: consSenzaDs.length ? "guardare" : "ok",
-    spiegazione: "Sono nel totale Amazon del consuntivo ma non in nessuna DS: la somma delle DS è diversa dal totale. Agicom non c'è: si divide già sulle 7 station.",
-    proposta: "Dimmi a quale DS vanno, oppure se si dividono in parti uguali sulle 7 station come Agicom. Finché non lo decidi restano fuori dai conti per DS.",
-    href: "/costi/consuntivo#fornitori", righe: consSenzaDs.map((c) => `${nomeMese(`${c.anno}-${String(c.mese).padStart(2, "0")}`)} · ${c.n} ${c.n === 1 ? "riga" : "righe"} · ${eur(c.tot)} · ${c.tip.filter(Boolean).join(", ") || "senza tipologia"}`) });
+  out.push({ id: "consuntivo-senza-ds", titolo: "Righe della contabilità Amazon senza DS", quanti: consSenzaDs.reduce((a, c) => a + c.n, 0), stato: consSenzaDs.length ? "gestito" : "ok",
+    spiegazione: "Sono nel consuntivo Amazon ma non in nessuna DS. Agicom non c'è: si divide già sulle 7 station.",
+    proposta: "Decisione del titolare (15/12/2026): restano «non attribuito», visibili nel Conto economico, senza assegnarle d'ufficio a una DS.",
+    href: "/conto-economico#non-attribuito", righe: consSenzaDs.map((c) => `${nomeMese(`${c.anno}-${String(c.mese).padStart(2, "0")}`)} · ${c.n} ${c.n === 1 ? "riga" : "righe"} · ${eur(c.tot)} · ${c.tip.filter(Boolean).join(", ") || "senza tipologia"}`) });
   const dsFuori = dsFatt.filter((d) => !DS_FATTURATO.includes(d.ds));
   out.push({ id: "fatture-ds", titolo: "Fatture con una DS fuori dalle 7", quanti: dsFuori.reduce((a, d) => a + d._count._all, 0), stato: dsFuori.length ? (dsFuori.every((d) => DS_FATTURATO.includes(dsAmazon(d.ds))) ? "gestito" : "guardare") : "ok",
     spiegazione: "Righe di fattura con una DS diversa dalle 7.", proposta: dsFuori.every((d) => DS_FATTURATO.includes(dsAmazon(d.ds))) ? "Niente da fare: sono DS accorpate (DLZ3 in DLZ2, DVN5 e DVN6 in DVN1, detto dal titolare)." : "Dimmi in quale DS vanno le righe con una DS sconosciuta.",
