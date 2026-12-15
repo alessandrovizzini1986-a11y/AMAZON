@@ -128,8 +128,8 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
   }).filter((m) => m.nAnomalie > 0);
 
   const excel = async () => scarica((await import("@/lib/presenze/excelVerifica")).excelVerifica({ mese: p.mese, finoA: p.finoA, utente, richieste: righe, verifica, avvisi }), `Verifica_tracking_${p.mese}_al_${p.finoA.slice(8)}.xlsx`);
-  const tile = (titolo: string, n: number, sotto: string, tono: string, onClick?: () => void, guida?: { cosa: string; da: string; come?: string; perche?: string }) => (
-    <button type="button" onClick={onClick} className={`card p-4 text-left ${tono}`}><div className="text-sm font-medium text-ink-muted">{titolo}{guida && <Guida {...guida} />}</div><div className="text-3xl font-bold">{n}</div><div className="text-xs text-ink-muted">{sotto}</div></button>
+  const tile = (titolo: string, n: number | null, sotto: string, tono: string, onClick?: () => void, guida?: { cosa: string; da: string; come?: string; perche?: string }) => (
+    <button type="button" onClick={onClick} className={`card p-4 text-left ${tono}`}><div className="text-sm font-medium text-ink-muted">{titolo}{guida && <Guida {...guida} />}</div><div className="text-3xl font-bold">{n ?? "—"}</div><div className="text-xs text-ink-muted">{sotto}</div></button>
   );
 
   return (
@@ -181,7 +181,7 @@ export function VerificaClient({ utente, giustificativi, dispatcher, mezzi, refe
             {tile("Chieste", conta("RICHIESTA"), "aspetto la risposta", conta("RICHIESTA") ? "border-warn bg-warn-soft" : "", () => setFStato("RICHIESTA"), { cosa: "Quante richieste sono già state mandate e aspettano la risposta dell'Operation Supervisor.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «Chiesta, aspetto risposta».", perche: "Per sapere quante risposte mancano e chi sollecitare." })}
             {tile("OK, chiuse", conta("OK"), "non tornano più", "", () => setFStato("OK"), { cosa: "Quante richieste hanno avuto risposta e sono state chiuse con OK.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «OK, chiusa». Al prossimo controllo non vengono riproposte.", perche: "Per vedere quanto del lavoro del mese è già chiuso." })}
             {tile("Sparite da sole", conta("RISOLTA"), "tracking corretto", "", () => setFStato("RISOLTA"), { cosa: "Quante richieste salvate non servono più, perché l'ultimo controllo non le ha più trovate.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Una richiesta salvata che il nuovo controllo non trova più, in una station appena controllata, passa a «Sparita da sola». Quelle già OK restano OK.", perche: "Di solito vuol dire che la station ha corretto il tracking: non c'è più niente da chiedere." })}
-            {tile("6° giorno di domenica", verifica?.seiDomenica.length ?? 0, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "", undefined, { cosa: "Quante volte nel mese un driver ha lavorato 5 giorni più la domenica.", da: "L'ultima verifica fatta in questa pagina sui file di tracking delle station. Prima di premere «Fai la verifica» resta a zero.", perche: "È dentro la regola dei 6 giorni su 7, ma è il limite: lo vedi già qui, senza aspettare fine mese." })}
+            {tile("6° giorno di domenica", verifica ? verifica.seiDomenica.length : null, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "", undefined, { cosa: "Quante volte nel mese un driver ha lavorato 5 giorni più la domenica.", da: "L'ultima verifica fatta in questa pagina sui file di tracking delle station. Prima di premere «Fai la verifica» resta a zero.", perche: "È dentro la regola dei 6 giorni su 7, ma è il limite: lo vedi già qui, senza aspettare fine mese." })}
           </section>
 
           <section className="card flex flex-col gap-3 p-4 md:p-5">
