@@ -3,6 +3,9 @@ import { meseSpostato } from "@/lib/mesi";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { registroCompletezza } from "@/lib/completezza";
 import { DOMINIO, puntiCiechi } from "@/domain/completezza";
+import { totaliAConfronto } from "@/lib/riconciliazione";
+import { eccezioni } from "@/domain/raccordo";
+import { doppioni } from "@/lib/doppioni";
 import { db } from "@/lib/db";
 import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
 import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
@@ -35,7 +38,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -48,7 +51,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     // gli stessi incroci dell'organico e lo stesso file STD degli avvisi di Da fare (home): una funzione sola per i due posti
     nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()), nonAnno(() => scadenzeMezzi()),
     nonAnno(async () => ({ cop: await copertura(), ultimo: await ultimoImport() })), nonAnno(() => driverDnrInSalita()), nonAnno(() => rottePagateMenoCaricate()),
-    nonAnno(() => registroCompletezza(oggi)),
+    nonAnno(() => registroCompletezza(oggi)), nonAnno(() => totaliAConfronto()), nonAnno(() => doppioni()),
+    // copertura dei controlli sulle buste: quanti cedolini dell'anno in archivio, fino a che mese, quanti «da controllare»
+    prova(() => db.bustaCedolino.groupBy({ by: ["gruppo"], where: { meseBusta: { gte: `${anno}-01`, lte: `${anno}-12` } }, _count: { _all: true }, _max: { meseBusta: true } })),
+    prova(() => db.bustaCedolino.count({ where: { meseBusta: { gte: `${anno}-01`, lte: `${anno}-12` }, daControllare: true } })),
   ]);
   // presenze del mese scorso salvate con Presenze → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -60,47 +66,69 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   const euro = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
   const s: Semaforo[] = [];
   const metti = (x: Omit<Semaforo, "livello"> & { grave?: boolean }) => { const { grave, ...r } = x; s.push({ ...r, livello: livello(x.casi, grave) }); };
+  const mm = (m: string | null | undefined) => (m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : "—");
+  const copBuste = archivio ? `${archivio.reduce((t, g) => t + g._count._all, 0).toLocaleString("it-IT")} cedolini del ${anno} in archivio (${archivio.map((g) => `${g.gruppo} fino a ${mm(g._max.meseBusta)}`).join(", ")})${daControllare ? `; ${daControllare} «da controllare» perché non quadrano con i totali` : ""}` : undefined;
 
   const errT = forfait?.conErrore ?? null, err = errT?.filter((x) => aperto("FORFAIT")(chiaveCaso.forfait(x))) ?? null;
   metti({ id: "forfait", gruppo: "Buste paga", titolo: "Straordinari pagati a chi ha il forfait", casi: err ? err.length : null, grave: true,
     dettaglio: err?.length ? `${euro(err.reduce((a, x) => a + x.straordinari + x.supplementari, 0))} pagati in più nel ${anno}${gestiti(errT!.length, err.length)}` : `nessuna busta aperta con forfait e straordinari insieme${gestiti(errT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=forfait&station=tutte&anno=${anno}`,
+    copertura: copBuste,
     guida: { cosa: "Buste dell'anno in cui c'è il forfait e, insieme, straordinari o supplementari pagati.", da: ARCHIVIO, come: "Chi ha la voce \"Straordinario a forfait\" e nello stesso mese voci di straordinario o supplementare con un importo.", perche: "Il forfait copre già gli straordinari: pagarli anche a ore è pagare due volte." } });
   const segT = assenze?.filter((x) => x.segnale) ?? null, seg = segT?.filter((x) => aperto("ASSENZE")(chiaveCaso.assenza(x, anno))) ?? null;
   metti({ id: "assenze", gruppo: "Buste paga", titolo: "Sospensioni e permessi non retribuiti pagati lo stesso", casi: seg ? seg.length : null, grave: true,
     dettaglio: seg?.length ? `stima da recuperare ${euro(seg.reduce((a, x) => a + x.mancante, 0))}${gestiti(segT!.length, seg.length)}` : `nessun caso aperto${gestiti(segT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=assenze&station=tutte&anno=${anno}`,
+    copertura: copBuste,
     guida: { cosa: "Persone con sospensioni, permessi non retribuiti, assenze ingiustificate, aspettativa o sciopero in calendario e trattenuta mancante o troppo bassa in busta.", da: ARCHIVIO, come: "Ore in calendario contro euro trattenuti, sull'anno per persona. La sospensione cautelare non è contata.", perche: "Sono giorni senza diritto alla paga che risultano pagati." } });
   const anT = anomalie ? anomalie.netto.length + anomalie.cessati.length + anomalie.trasferte.length : 0;
   const ap = anomalie ? { netto: anomalie.netto.filter((x) => aperto("NETTO")(chiaveCaso.busta(x))).length, cessati: anomalie.cessati.filter((x) => aperto("CESSATI")(chiaveCaso.busta(x))).length, trasferte: anomalie.trasferte.filter((x) => aperto("TRASFERTE")(chiaveCaso.busta(x))).length } : null;
   const an = ap ? ap.netto + ap.cessati + ap.trasferte : null;
   metti({ id: "anomalie", gruppo: "Buste paga", titolo: "Buste da guardare", casi: an,
     dettaglio: ap ? `${ap.netto} con netto a zero, ${ap.cessati} dopo la cessazione, ${ap.trasferte} con trasferte oltre i giorni lavorati${gestiti(anT, an ?? 0)}` : "", href: `/personale-buste/controlli?vista=anomalie&station=tutte&anno=${anno}`,
+    copertura: copBuste,
     guida: { cosa: "Buste con netto zero o negativo, emesse oltre un mese dopo la cessazione, o con più trasferte dei giorni lavorati.", da: ARCHIVIO, come: "Tre ricerche sui cedolini dell'anno.", perche: "Sono segnali da guardare caso per caso, non errori certi." } });
   const carT = carenza?.filter((x) => x.segnale) ?? null, car = carT?.filter((x) => aperto("CARENZA")(chiaveCaso.carenza(x, anno))) ?? null;
   metti({ id: "carenza", gruppo: "Buste paga", titolo: "Carenza di malattia pagata piena dove andava ridotta", casi: car ? car.length : null,
     dettaglio: car?.length ? `pagato in più, a stima, ${euro(car.reduce((a, x) => a + x.inPiu, 0))}${gestiti(carT!.length, car.length)}` : `nessun caso aperto${gestiti(carT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
+    copertura: copBuste && `solo SIC; ${copBuste}`,
     guida: { cosa: "Persone con giorni di carenza che per contratto andavano ridotti e risultano pagati pieni.", da: "l'Archivio buste: calendari dei LUL e voci di carenza", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente.", perche: "Dai calendari non si vedono prognosi e ricoveri: è un segnale da girare all'ufficio paghe." } });
   const diff = confronto?.mese ? confronto.righe.filter((r) => "esito" in r && r.esito !== "UGUALE").length : null;
   metti({ id: "tracking", gruppo: "Buste paga", titolo: "Ore del tracking diverse dalla busta", casi: diff,
     dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste?scheda=tracking",
+    copertura: confronto?.mese ? `${confronto.righe.filter((r) => "esito" in r).length} persone confrontate; ${confronto.soloTracking.length} solo nel tracking (senza ore in busta)` : undefined,
     guida: { cosa: "Persone per cui le ore scritte dalla station nel tracking non tornano con quelle pagate in busta.", da: "il tracking di Presenze → Fine mese e le buste", come: "Confronto per persona, voce per voce; differenze sotto un quarto d'ora non contano.", perche: "Ore diverse vogliono dire paga sbagliata o saldo di ferie e permessi che scende dalla parte sbagliata." } });
   const adeccoDiv = oreAdecco ? oreAdecco.righe.filter((r) => r.esito !== "UGUALE").length : null;
   metti({ id: "ore-adecco", gruppo: "Buste paga", titolo: "Ore pagate da Adecco diverse dal tracking", casi: oreAdecco?.mese ? adeccoDiv : null,
     dettaglio: oreAdecco?.mese ? (() => { const piu = oreAdecco.righe.filter((r) => r.esito === "PAGA_DI_PIU" || r.esito === "SOLO_ADECCO"); const ore = Math.round(piu.reduce((t, r) => t + r.differenza, 0)); return `mese ${oreAdecco.mese.split("-").reverse().join("/")}: ${piu.length} persone pagate più del tracking (${ore} h)`; })() : "manca un mese con il Report ore lavorate e il tracking insieme", href: "/personale-buste?scheda=tracking#adecco",
+    copertura: oreAdecco?.mese ? `${oreAdecco.righe.length} persone; ${oreAdecco.righe.filter((r) => r.esito === "SOLO_ADECCO" || r.esito === "SOLO_TRACKING").length} solo da una parte (Adecco o tracking)` : undefined,
     guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costi → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
   // punti ciechi del registro di completezza: «tutto a posto» solo se non ce ne sono (prompt «sito intelligente», fase 1)
   const ciechi = registro ? puntiCiechi(registro.righe) : null;
   metti({ id: "punti-ciechi", gruppo: "Dati", titolo: "Dati che dovevano esserci e mancano (punti ciechi)", casi: ciechi ? ciechi.length : null,
     dettaglio: ciechi?.length ? [...new Set(ciechi.map((x) => DOMINIO[x.dominio].nome))].slice(0, 4).join(" · ") : ciechi ? "tutti i dati dovuti ci sono" : "", href: "/caricamenti?sezione=registro#punti-ciechi",
+    copertura: registro ? `${registro.righe.length} righe del registro (dato × station), ${registro.mesi.length} mesi` : undefined,
     guida: { cosa: "Dati del sito che dovevano già esserci (scadenza passata) e non ci sono, contati per dato e station.", da: "il registro di completezza in Archivio → Caricamenti", come: "Righe del registro con almeno un mese oltre la scadenza: tracking entro il 5 del mese dopo, buste entro il 27, fatture e Q8 entro 7 giorni, ADIT entro 5 settimane e le altre regole scritte nel registro.", perche: "Un dato che manca non vale zero: finché ci sono punti ciechi i numeri che ne dipendono sono stime, e i controlli non possono dire che è tutto a posto." } });
+  // totali tra le pagine che non tornano o tornano con eccezioni (prompt «sito intelligente», fase 2)
+  const ecc = totali ? eccezioni(totali) : null;
+  metti({ id: "totali", gruppo: "Dati", titolo: "Totali tra le pagine con eccezioni (codici fiscali, schede HR, buste mancanti)", casi: ecc ? ecc.reduce((a, e) => a + e.quanti, 0) : null,
+    dettaglio: ecc?.length ? ecc.slice(0, 3).map((e) => `${e.quanti} ${e.testo}`).join(" · ") : ecc ? "tutti i totali tornano, senza eccezioni" : "", href: "/controlli/totali#eccezioni",
+    copertura: totali ? `${totali.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte).length, 0)} totali di pagina raccordati in ${totali.length} grandezze` : undefined,
+    guida: { cosa: "Persone e righe che fanno differire i totali tra le pagine senza una ragione buona: codice fiscale scritto diverso, busta senza scheda HR, persona in forza senza tracking o senza busta, cedolino senza codice fiscale.", da: "Controlli → Totali a confronto (organico HR, tracking, buste, file dell'agenzia, anagrafica dei mezzi)", come: "Ogni totale di pagina = totale di riferimento ± pezzi con un nome; si contano le persone o righe dei pezzi senza una ragione buona, più le differenze che i pezzi non spiegano.", perche: "Un totale che non torna è un dato sbagliato da qualche parte: il sito dice dove e cosa fare, la correzione si fa sul file." } });
+  const dopG = dop ? dop.filter((d) => d.stato === "guardare") : null;
+  metti({ id: "doppioni", gruppo: "Dati", titolo: "Doppioni e righe che non si sommano ai totali per station", casi: dopG ? dopG.length : null,
+    dettaglio: dopG?.length ? dopG.map((d) => `${d.quanti} ${d.titolo.toLowerCase()}`).join(" · ") : dop ? "niente da decidere" : "", href: "/controlli/totali#doppioni",
+    copertura: dop ? `${dop.length} controlli: ${dop.filter((d) => d.stato === "gestito").length} gestiti dal sito, ${dop.filter((d) => d.stato === "ok").length} senza casi` : undefined,
+    guida: { cosa: "Cose contate due volte (stessa persona con più cedolini nel mese) e righe che entrano in un totale ma in nessuna station (contabilità senza DS, rifornimenti o dispositivi senza station, fornitori scritti in modi diversi).", da: "archivio buste, presenze, consuntivo contabile, fatture, Q8 e Telepass", come: "Conta i tipi di controllo con almeno un caso che chiede una decisione; quelli che il sito tratta già bene non contano.", perche: "Il sito propone una pulizia, non la fa da solo: decidi tu." } });
   const mancaPres = presenze ? STATION_ORDINE.flatMap((st) => (["SIC", "STD"] as const).filter((g) => !presenze.some((x) => x.station === st && x.gruppo === g)).map((g) => `${st} ${g}`)) : null;
   // nei primi 5 giorni del mese il mese scorso si sta ancora chiudendo: giallo; dopo, rosso
   metti({ id: "presenze-mese", gruppo: "Buste paga", titolo: "Presenze del mese scorso salvate", casi: mancaPres ? mancaPres.length : null, grave: Number(oggi.slice(8)) > 5,
     dettaglio: mancaPres?.length ? `${meseScorso.split("-").reverse().join("/")}: mancano ${mancaPres.join(", ")}` : mancaPres ? `${meseScorso.split("-").reverse().join("/")}: tutte le 7 station, SIC e STD` : "", href: "/presenze",
+    copertura: presenze ? `7 station × SIC e STD = 14 combinazioni; ${presenze.length} salvate` : undefined,
     guida: { cosa: "Se il tracking delle presenze del mese scorso è salvato per tutte le 7 station, SIC e STD.", da: "Presenze → Fine mese (tabella del tracking per persona e mese)", come: `Per ogni station e popolazione: ci sono righe del mese ${meseScorso}? Il mese in corso non si controlla: si chiude a fine mese.`, perche: "Senza il tracking del mese chiuso mancano i confronti con buste e Adecco, i saldi stimati di ferie e ROL e il costo per rotta." } });
   const daVer = notti ? notti.find((x) => x.stato === "DA_VERIFICARE")?._count._all ?? 0 : null;
   const vicine = scadMezzi ? scadMezzi.map((s) => ({ ...s, g: giorniA(oggi, s.scadenza) })).filter((s) => s.g <= 30).sort((a, b) => a.g - b.g) : null;
   metti({ id: "scadenze-mezzi", gruppo: "Mezzi", titolo: "Bollo, revisione e assicurazione in scadenza", casi: vicine ? vicine.length : null, grave: !!vicine?.some((s) => s.g < 0),
     dettaglio: vicine?.length ? vicine.slice(0, 3).map((s) => `${NOME_SCADENZA[s.tipo]} ${s.targa}: ${s.g < 0 ? "scaduta" : s.g === 0 ? "oggi" : `tra ${s.g} gg`}`).join(" · ") : scadMezzi?.length ? "nessuna nei prossimi 30 giorni" : "nessuna scadenza inserita", href: vicine?.length === 1 ? `/vehicles/${vicine[0].vehicleId}` : "/vehicles",
+    copertura: scadMezzi ? `${new Set(scadMezzi.map((x) => x.vehicleId)).size} mezzi con almeno una data scritta (i mezzi di proprietà)` : undefined,
     guida: { cosa: "Mezzi con bollo, revisione o assicurazione che scadono entro 30 giorni o sono già scaduti.", da: "le date nella scheda dei mezzi (oggi i mezzi di proprietà)", come: "Giorni tra oggi e la scadenza. Gli avvisi arrivano 30, 14, 7 e 1 giorno prima e alla scadenza.", perche: "Un mezzo con il bollo, la revisione o l'assicurazione scaduti non può circolare." } });
   metti({ id: "notti", gruppo: "Mezzi", titolo: "Furgoni la notte a casa di un lavoratore", casi: daVer, grave: true,
     dettaglio: notti ? `${notti.reduce((a, x) => a + x._count._all, 0)} notti in tutto, ${daVer} ancora da giustificare o confermare` : "", href: "/telematica/furgoni-casa",
@@ -112,6 +140,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   const sca = compliance ? compliance.filter((r) => scaduta(r, r.workflow, oggi)).length : null;
   metti({ id: "compliance", gruppo: "Documenti", titolo: "Compliance Tool: documenti scaduti", casi: sca, grave: true,
     dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}${(() => { const v = compliance.filter((r) => inValidazioneOltre(r, r.workflow, oggi)).length; return v ? `; ${v} caricati e ancora in validazione oltre la scadenza (non contano: solo da aspettare)` : ""; })()}` : "", href: "/compliance",
+    copertura: compliance ? `${compliance.length} documenti nel registro del ${anno}` : undefined,
     guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale che mancano ancora.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e documento non caricato o respinto. I caricati che aspettano la validazione di Amazon non contano: sono a parte nel dettaglio.", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
   metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
     dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",

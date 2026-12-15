@@ -66,7 +66,7 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
                   <td>{x.gruppo}</td>
                   <td className={`text-right font-mono text-base font-bold ${x.livello === "rosso" ? "text-danger" : x.livello === "guarda" ? "text-amber-700" : ""}`}><Link className="hover:underline" href={x.href} aria-label={`${x.titolo}: ${x.casi ?? "nessun dato"}. Apri il controllo`}>{x.casi ?? "—"}</Link></td>
                   <td><PallinoSemaforo livello={x.livello} /></td>
-                  <td className="text-xs text-ink-muted">{x.dettaglio}</td>
+                  <td className="text-xs text-ink-muted">{x.dettaglio}{x.copertura && <span className="mt-0.5 block text-[11px] text-ink-faint">Su: {x.copertura}</span>}</td>
                   <td><Link className="btn-secondary" href={x.href}>Apri</Link></td>
                 </tr>
               ))}

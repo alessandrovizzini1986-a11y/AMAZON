@@ -4,65 +4,148 @@ import { getConfigStringArray } from "@/lib/config";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { inForzaAl } from "@/domain/personale/organico";
 import { inScadenzaNelMese, riepilogoStd } from "@/domain/personale/std";
-import { recapBuste } from "@/domain/personale/recapBuste";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { ultimaQueryStd } from "@/lib/personale/std";
-import { righeRecapBuste } from "@/lib/personale/archivioBuste";
+import { rolExfInScadenza } from "@/lib/personale/rolExf";
+import { confrontaPersone, type Blocco, type Pezzo, type PersonaRaccordo } from "@/domain/raccordo";
 
 /**
- * Totali a confronto (review del 15/12/2026: «SIC 388/393/394, STD 555/556, mezzi 711/713/816/818, STD in scadenza 326
- * contro 340»). Le pagine contano cose diverse; qui ogni totale si rifà con la regola della sua pagina, dagli stessi dati,
- * e la differenza tra l'uno e l'altro ha un nome. Nessun conto nuovo: le stesse funzioni delle pagine.
+ * Totali a confronto con il raccordo (review del 15/12/2026 e prompt «sito intelligente», fase 2): per ogni grandezza un
+ * totale di riferimento e, per ogni pagina che la conta in un altro modo, i pezzi che spiegano la differenza. Le persone si
+ * abbinano per codice fiscale (organico HR, tracking, buste); quello che non ha una ragione buona è un'eccezione con la sua
+ * causa probabile. Regole in src/domain/raccordo.ts; nessun conto nuovo: le stesse regole delle pagine.
  */
-export type Voce = { pagina: string; href: string; etichetta: string; valore: number | null; regola: string };
-export type Differenza = { testo: string; valore: number };
-export type Blocco = { titolo: string; periodo: string; voci: Voce[]; differenze: Differenza[] };
+export type { Blocco } from "@/domain/raccordo";
 
 const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const gm = (d: string) => d.split("-").reverse().join("/");
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const nomeMese = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const fineMese = (m: string) => { const [a, mm] = m.split("-").map(Number); return new Date(Date.UTC(a, mm, 0)).toISOString().slice(0, 10); };
+const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const etichetta = (p: PersonaRaccordo) => `${p.nome || "senza nome"} (${p.station || "—"})`;
+const pezzo = (testo: string, persone: PersonaRaccordo[], segno: 1 | -1, eccezione?: Pezzo["eccezione"]): Pezzo => ({ testo, valore: segno * persone.length, nomi: persone.map(etichetta), ...(eccezione ? { eccezione } : {}) });
 
 export async function totaliAConfronto(): Promise<Blocco[]> {
   const oggi = oggiRoma(), adesso = new Date(), mezzanotte = new Date(`${oggi}T00:00:00Z`);
-  const [orgV, std, recap, veicoli, stations, nonAmazon] = await Promise.all([
+  const [orgV, std, veicoli, stations, nonAmazon, mT, mB] = await Promise.all([
     db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }),
     ultimaQueryStd().catch(() => null),
-    righeRecapBuste().catch(() => []),
     db.vehicle.groupBy({ by: ["stationId", "stato"], _count: { _all: true } }),
     db.station.findMany({ select: { id: true, code: true, active: true } }),
     getConfigStringArray("appalto.nonAmazon.stationCodes").catch(() => [] as string[]),
+    db.trackingPersonaMese.findFirst({ where: { gruppo: "SIC" }, orderBy: { mese: "desc" }, select: { mese: true } }).then((r) => r?.mese ?? null),
+    db.bustaCedolino.findFirst({ where: { gruppo: "SIC", totCompetenze: { not: null } }, orderBy: { meseBusta: "desc" }, select: { meseBusta: true } }).then((r) => r?.meseBusta ?? null),
+  ]);
+  const [org, track, buste] = await Promise.all([
+    orgV ? db.organicoPersona.findMany({ where: { versione: orgV.versione }, select: { cf: true, cognome: true, nome: true, station: true, dataAssunzione: true, dataCessazione: true } }) : [],
+    mT ? db.trackingPersonaMese.findMany({ where: { gruppo: "SIC", mese: mT }, select: { cf: true, chiave: true, nome: true, station: true } }) : [],
+    mB ? db.bustaCedolino.findMany({ where: { gruppo: "SIC", meseBusta: mB, totCompetenze: { not: null } }, select: { cf: true, nome: true, station: true } }) : [],
   ]);
   const blocchi: Blocco[] = [];
 
-  // ── SIC
-  const org = orgV ? await db.organicoPersona.findMany({ where: { versione: orgV.versione }, select: { station: true, dataCessazione: true } }) : [];
-  const forzaCrusc = org.filter((p) => inForzaAl(p, mezzanotte) && DS_FATTURATO.includes(dsAmazon(p.station))).length;
-  const forzaTutte = org.filter((p) => inForzaAl(p, adesso));
-  const fuoriDs = new Map<string, number>();
-  for (const p of forzaTutte) if (!DS_FATTURATO.includes(dsAmazon(p.station))) fuoriDs.set(p.station || "senza station", (fuoriDs.get(p.station || "senza station") ?? 0) + 1);
-  const rs = recapBuste(recap, "SIC", DS_FATTURATO), mB = rs.mesi.at(-1);
-  const busteTot = mB ? rs.totali[mB].teste : null;
-  const busteDs = mB ? rs.stations.filter((s) => DS_FATTURATO.includes(s)).reduce((a, s) => a + rs.celle[s][mB].teste, 0) : null;
-  const uscitiB = mB ? rs.totali[mB].usciti : null, entratiB = mB ? rs.totali[mB].entrati : null;
-  // persone SIC nel tracking dell'ultimo mese salvato (Presenze → Fine mese)
-  const mT = (await db.trackingPersonaMese.findFirst({ where: { gruppo: "SIC" }, orderBy: { mese: "desc" }, select: { mese: true } }))?.mese ?? null;
-  const tracking = mT ? (await db.trackingPersonaMese.groupBy({ by: ["chiave"], where: { gruppo: "SIC", mese: mT } })).length : null;
-  blocchi.push({
-    titolo: "Persone SIC (dipendenti diretti)", periodo: orgV ? `organico HR di ${orgV.versione.split("-").reverse().join("/")}, in forza oggi; buste di ${mB ? mB.split("-").reverse().join("/") : "—"}` : "organico HR non caricato",
-    voci: [
-      { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone SIC", valore: orgV ? forzaCrusc : null, regola: "In forza oggi nell'ultimo file HR, solo nelle 7 DS Amazon (DLZ3 con DLZ2, DVN5 e DVN6 con DVN1)." },
-      { pagina: "Buste paga → Organico", href: "/personale-buste?scheda=organico", etichetta: "dipendenti SIC in forza", valore: orgV ? forzaTutte.length : null, regola: "In forza oggi nell'ultimo file HR, in tutte le station del file (anche fuori dalle 7 DS)." },
-      { pagina: "Buste paga → Tracking", href: "/personale-buste?scheda=tracking", etichetta: `nel tracking di ${mT ? mT.split("-").reverse().join("/") : "—"}`, valore: tracking, regola: "Persone SIC con le ore scritte dalle station nel tracking del mese (Presenze → Fine mese): chi ha lavorato almeno un giorno nel mese, anche se poi è uscito." },
-      { pagina: "Archivio buste → Recap", href: "/personale-buste/archivio?vista=recap", etichetta: `con una busta a ${mB ? mB.split("-").reverse().join("/") : "—"}`, valore: busteTot, regola: "Persone con un cedolino nell'ultimo mese in archivio, tutte le station, GLS compreso. È un mese passato, non oggi." },
-    ],
-    differenze: [
-      ...[...fuoriDs].map(([s, n]) => ({ testo: `in forza in ${s}, fuori dalle 7 DS (contano in Organico, non nel Cruscotto)`, valore: n })),
-      ...(busteTot !== null && busteDs !== null && busteTot !== busteDs ? [{ testo: `buste fuori dalle 7 DS (GLS e altre) nel recap`, valore: busteTot - busteDs }] : []),
-      ...(uscitiB ? [{ testo: `usciti nel mese della busta: hanno l'ultima busta ma oggi non sono più in forza`, valore: uscitiB }] : []),
-      ...(entratiB ? [{ testo: "assunti nel mese della busta (contano in tutte e due se ancora in forza)", valore: entratiB }] : []),
-    ],
-  });
+  // ── SIC: riferimento = organico HR in forza oggi, tutte le station
+  const persOrg = org.map((p) => ({ cf: p.cf, nome: `${p.cognome} ${p.nome}`.trim(), station: p.station, assunto: iso(p.dataAssunzione), cessato: iso(p.dataCessazione), forza: inForzaAl(p, adesso), forzaCrusc: inForzaAl(p, mezzanotte) }));
+  const forza = persOrg.filter((p) => p.forza);
+  const inOrg = new Map(persOrg.map((p) => [p.cf, p]));
+  const fuoriDs = new Map<string, PersonaRaccordo[]>();
+  for (const p of persOrg) if (p.forzaCrusc && !DS_FATTURATO.includes(dsAmazon(p.station))) fuoriDs.set(p.station || "senza station", [...(fuoriDs.get(p.station || "senza station") ?? []), p]);
+  const voceSic: Blocco["voci"] = [
+    { pagina: "Buste paga → Organico", href: "/personale-buste?scheda=organico", etichetta: "in forza oggi", valore: orgV ? forza.length : null, riferimento: true, pezzi: [],
+      regola: `In forza oggi nell'ultimo file HR${orgV ? ` (${nomeMese(orgV.versione)})` : ""}, in tutte le station del file. È il totale di riferimento.` },
+    { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone SIC", valore: orgV ? persOrg.filter((p) => p.forzaCrusc && DS_FATTURATO.includes(dsAmazon(p.station))).length : null,
+      regola: "In forza oggi nell'ultimo file HR, solo nelle 7 DS Amazon (DLZ3 con DLZ2, DVN5 e DVN6 con DVN1).",
+      pezzi: [...fuoriDs].map(([s, ps]) => pezzo(`in forza in ${s}, fuori dalle 7 DS`, ps, -1)) },
+  ];
+  // tracking dell'ultimo mese salvato contro chi è in forza oggi
+  if (mT && orgV) {
+    const fineT = fineMese(mT);
+    const tr: PersonaRaccordo[] = track.map((t) => ({ cf: t.cf || t.chiave, nome: t.nome, station: t.station }));
+    const c = confrontaPersone(tr, forza);
+    const usciti = c.soloA.filter((p) => inOrg.has(p.cf)), sconosciuti = c.soloA.filter((p) => !inOrg.has(p.cf));
+    const assuntiDopo = c.soloB.filter((p) => (p.assunto ?? "") > fineT), senzaTracking = c.soloB.filter((p) => (p.assunto ?? "") <= fineT);
+    voceSic.push({ pagina: "Buste paga → Tracking", href: "/personale-buste?scheda=tracking", etichetta: `nel tracking di ${nomeMese(mT)}`, valore: track.length,
+      regola: "Persone SIC con le ore scritte dalle station nel tracking del mese (Presenze → Fine mese): chi ha lavorato almeno un giorno, anche se poi è uscito.",
+      pezzi: [
+        pezzo(`usciti dopo ${nomeMese(mT)}: nel tracking, oggi non più in forza`, usciti, 1),
+        pezzo("nel tracking con un codice fiscale scritto diverso da quello del file HR", c.coppie.map((x) => x.a), 1, {
+          causa: `Stessa station e codice fiscale diverso di ${[...new Set(c.coppie.map((x) => x.diversi))].sort().join(" o ")} caratteri (o stesso nome): quasi certamente un errore di battitura nel tracking.`,
+          azione: "Correggi il codice fiscale nel file del tracking della station e rifai Presenze → Fine mese del mese.", href: "/presenze/fine-mese",
+          impatto: "Il confronto tracking–busta non trova queste persone: risultano senza tracking e il loro goduto di ferie e ROL non entra nella stima." }),
+        pezzo("le stesse persone, nel file HR con il codice giusto", c.coppie.map((x) => x.b), -1),
+        pezzo("nel tracking con un codice fiscale che il file HR non ha", sconosciuti, 1, {
+          causa: "La persona non è nell'ultimo file HR: assunta dopo il file, oppure codice fiscale sbagliato nel tracking.", azione: "Controlla la persona in Archivio buste e nel prossimo file HR.", href: "/personale-buste?scheda=organico",
+          impatto: "Non conta nelle persone del Cruscotto e nei controlli che usano il file HR." }),
+        pezzo(`assunti dopo ${nomeMese(mT)}`, assuntiDopo, -1),
+        pezzo(`in forza a ${nomeMese(mT)} ma non nel tracking`, senzaTracking, -1, {
+          causa: "La station non ha scritto la persona nel tracking del mese (oppure l'ha scritta con un codice fiscale che non si abbina).", azione: "Chiedi alla station il tracking della persona e rifai il Fine mese.", href: "/presenze/fine-mese",
+          impatto: `Le sue ore di ${nomeMese(mT)} mancano dalla stima del costo e dal confronto tracking–busta.` }),
+      ] });
+  }
+  // buste dell'ultimo mese in archivio contro chi è in forza oggi
+  if (mB && orgV) {
+    const fineB = fineMese(mB);
+    const gls = buste.filter((b) => b.station === "GLS"), amz = buste.filter((b) => b.station !== "GLS");
+    const senzaCf = amz.filter((b) => !b.cf);
+    const visti = new Map<string, PersonaRaccordo>();
+    for (const b of amz) if (b.cf && !visti.has(b.cf)) visti.set(b.cf, { cf: b.cf, nome: b.nome, station: b.station });
+    const doppi = amz.filter((b) => b.cf).length - visti.size;
+    // i cedolini senza codice fiscale entrano nel confronto con un codice finto: si abbinano solo per nome
+    const finti = senzaCf.map((x, i) => ({ cf: `?${i}`, nome: x.nome, station: x.station }));
+    const c0 = confrontaPersone([...visti.values(), ...finti], forza);
+    const senzaCfAbbinati = c0.coppie.filter((x) => x.a.cf.startsWith("?"));
+    const c = { ...c0, coppie: c0.coppie.filter((x) => !x.a.cf.startsWith("?")), soloA: c0.soloA.filter((p) => !p.cf.startsWith("?")) };
+    const senzaCfSoli = c0.soloA.filter((p) => p.cf.startsWith("?"));
+    const usciti = c.soloA.filter((p) => inOrg.has(p.cf)), sconosciuti = c.soloA.filter((p) => !inOrg.has(p.cf));
+    const assuntiDopo = c.soloB.filter((p) => (p.assunto ?? "") > fineB), senzaBusta = c.soloB.filter((p) => (p.assunto ?? "") <= fineB);
+    voceSic.push({ pagina: "Archivio buste → Recap", href: "/personale-buste/archivio?vista=recap", etichetta: `con una busta a ${nomeMese(mB)}`, valore: buste.length,
+      regola: "Cedolini SIC con importi nell'ultimo mese in archivio, tutte le station, GLS compreso. È un mese passato, non oggi.",
+      pezzi: [
+        { testo: "buste GLS (il file HR dell'organico non ha GLS)", valore: gls.length },
+        pezzo(`usciti dopo: hanno la busta di ${nomeMese(mB)}, oggi non più in forza`, usciti, 1),
+        ...(doppi ? [{ testo: "cedolini in più per la stessa persona", valore: doppi }] : []),
+        pezzo("cedolini senza codice fiscale letto, di una persona in forza (abbinati per nome)", senzaCfAbbinati.map((x) => x.a), 1, {
+          causa: "Il lettore dei PDF non ha trovato il codice fiscale nel cedolino; il nome e la station sono quelli di una persona in forza.", azione: "Apri il cedolino in Archivio buste e controlla il PDF del mese: va ricaricato con il codice fiscale.", href: `/personale-buste/archivio?mese=${mB}&gruppo=SIC`,
+          impatto: "Il cedolino non si abbina alla persona: niente saldi, controlli e costo per rotta da quella busta." }),
+        pezzo("le stesse persone, nel file HR", senzaCfAbbinati.map((x) => x.b), -1),
+        pezzo("cedolini senza codice fiscale letto", senzaCfSoli, 1, {
+          causa: "Il lettore dei PDF non ha trovato il codice fiscale nel cedolino, e il nome non corrisponde a nessuno nel file HR.", azione: "Apri il cedolino in Archivio buste e controlla il PDF del mese.", href: `/personale-buste/archivio?mese=${mB}&gruppo=SIC`,
+          impatto: "Il cedolino non si abbina alla persona: niente saldi, controlli e costo per rotta da quella busta." }),
+        pezzo("busta con un codice fiscale scritto diverso da quello del file HR", c.coppie.map((x) => x.a), 1, {
+          causa: "Stessa station e codice fiscale quasi uguale (o stesso nome).", azione: "Controlla il codice fiscale nel file HR e nella busta.", href: "/personale-buste?scheda=organico",
+          impatto: "Busta e scheda HR non si abbinano." }),
+        pezzo("le stesse persone, nel file HR", c.coppie.map((x) => x.b), -1),
+        pezzo("busta di una persona che il file HR non ha", sconosciuti, 1, {
+          causa: "La persona ha la busta ma non è nell'ultimo file HR: file HR incompleto o codice fiscale diverso.", azione: "Controlla la persona nel prossimo file HR («Organico»).", href: "/personale-buste?scheda=organico",
+          impatto: "Non conta nelle persone in forza del Cruscotto e nei controlli che usano il file HR." }),
+        pezzo(`assunti dopo ${nomeMese(mB)}`, assuntiDopo, -1),
+        pezzo(`in forza a ${nomeMese(mB)} ma senza busta`, senzaBusta, -1, {
+          causa: "Nessun cedolino del mese per una persona in forza: aspettativa o assenza lunga senza paga, oppure cedolino non caricato.", azione: "Guarda la persona in Archivio buste: se lavora, manca la sua busta nel PDF del mese.", href: `/personale-buste/archivio?mese=${mB}&gruppo=SIC`,
+          impatto: "Se lavora, manca il suo costo del mese; se è in aspettativa, va bene così." }),
+      ] });
+  }
+  // ROL ed ex festività da far godere (Controlli): un sottoinsieme, non un organico. La review lo leggeva come «SIC 364».
+  const rol = orgV ? await rolExfInScadenza().catch(() => null) : null;
+  if (rol && orgV) {
+    const codici = [...new Set(rol.persone.map((p) => p.codice))];
+    const cfDi = new Map((await db.bustaCedolino.findMany({ where: { gruppo: "SIC", codice: { in: codici }, cf: { not: "" } }, distinct: ["codice"], select: { codice: true, cf: true } })).map((x) => [x.codice, x.cf]));
+    const conOre: PersonaRaccordo[] = rol.persone.map((p) => ({ cf: cfDi.get(p.codice) ?? `codice ${p.codice}`, nome: p.nome ?? "", station: p.station }));
+    const c = confrontaPersone(conOre, forza);
+    const fuori = [...c.soloA, ...c.coppie.map((x) => x.a)], senzaOre = [...c.soloB, ...c.coppie.map((x) => x.b)];
+    voceSic.push({ pagina: "Controlli → ROL ed ex festività", href: "/costi/ferie", etichetta: "persone con ore da smaltire", valore: rol.totali.persone,
+      regola: `Persone SIC con ROL o ex festività del ${rol.anno} ancora da godere entro il ${gm(rol.scadenza)}, dall'ultima busta di ognuno. È una parte delle persone, non un organico.`,
+      pezzi: [
+        pezzo("in forza oggi, senza ROL né ex festività da smaltire (già goduti o non maturati)", senzaOre, -1),
+        pezzo("dipendenti GLS (il file HR dell'organico non ha GLS)", fuori.filter((p) => p.station === "GLS"), 1),
+        pezzo("con ore da smaltire nell'ultima busta, ma già usciti o non nel file HR", fuori.filter((p) => p.station !== "GLS"), 1, {
+          causa: "La lista di ROL ed ex festività da far godere parte dall'ultima busta di ognuno, anche di chi è già uscito: le sue ore si pagano con la busta di uscita, non si fanno godere.",
+          azione: "Decidi se togliere dalla lista chi è cessato (è un cambio della regola del controllo: lo faccio solo con il tuo OK).", href: "/costi/ferie",
+          impatto: "Il numero di persone e il valore delle ore da smaltire sono un po' più alti del vero." }),
+      ] });
+  }
+  blocchi.push({ id: "sic", titolo: "Persone SIC (dipendenti diretti)", periodo: orgV ? `organico HR di ${nomeMese(orgV.versione)}, in forza oggi; tracking di ${mT ? nomeMese(mT) : "—"}; buste di ${mB ? nomeMese(mB) : "—"}` : "organico HR non caricato", voci: voceSic });
 
-  // ── STD
+  // ── STD: riferimento = contratti Amazon attivi alla data del file dell'agenzia
   if (std) {
     const r = riepilogoStd(std.contratti.filter((c) => c.cliente === "AMAZON"), std.versione, oggi);
     const attiviDs = r.filter((x) => DS_FATTURATO.includes(x.station)).reduce((a, x) => a + x.attivi, 0);
@@ -70,58 +153,62 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     const altri = r.filter((x) => !DS_FATTURATO.includes(x.station) && x.attivi);
     const gls = riepilogoStd(std.contratti.filter((c) => c.cliente === "GLS"), std.versione, oggi).reduce((a, x) => a + x.attivi, 0);
     blocchi.push({
-      titolo: "Persone STD (somministrati)", periodo: `file dell'agenzia "Query STD-SL" al ${gm(std.versione)}`,
+      id: "std", titolo: "Persone STD (somministrati)", periodo: `file dell'agenzia "Query STD-SL" al ${gm(std.versione)}`,
       voci: [
-        { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone STD", valore: attiviDs, regola: "Contratti Amazon attivi alla data del file, solo nelle 7 DS Amazon." },
-        { pagina: "Buste paga → Somministrati", href: "/personale-buste?scheda=organico#std", etichetta: "attivi Amazon", valore: attiviAmazon, regola: "Contratti Amazon attivi alla data del file, comprese le persone su più station o senza station." },
-        { pagina: "Cruscotto (sotto)", href: "/cruscotto", etichetta: "GLS", valore: gls, regola: "Contratti GLS Bologna attivi: a parte, non sommati ad Amazon." },
+        { pagina: "Buste paga → Somministrati", href: "/personale-buste?scheda=organico#std", etichetta: "attivi Amazon", valore: attiviAmazon, riferimento: true, pezzi: [], regola: "Contratti Amazon attivi alla data del file, comprese le persone su più station o senza station. È il totale di riferimento." },
+        { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone STD", valore: attiviDs, regola: "Contratti Amazon attivi alla data del file, solo nelle 7 DS Amazon.",
+          pezzi: altri.map((x) => ({ testo: x.station === "PIU_STATION" ? "su più station" : x.station === "?" ? "senza station nel file" : `in ${x.station}, fuori dalle 7 DS`, valore: -x.attivi })) },
+        { pagina: "Cruscotto (sotto)", href: "/cruscotto", etichetta: "GLS", valore: gls, aParte: true, pezzi: [], regola: "Contratti GLS Bologna attivi: un'altra cosa, a parte, non sommata ad Amazon." },
       ],
-      differenze: altri.map((x) => ({ testo: `${x.station === "PIU_STATION" ? "su più station" : x.station === "?" ? "senza station nel file" : x.station}: contano in Somministrati, non nel Cruscotto`, valore: x.attivi })),
     });
-    // ── STD in scadenza nel mese
+    // ── STD in scadenza nel mese: riferimento = Da fare e Controlli (Amazon e GLS)
     const scad = inScadenzaNelMese(std.contratti, oggi), amz = scad.filter((c) => c.cliente === "AMAZON").length;
     const finiti = scad.filter((c) => (c.dataRealeFine ?? "") < oggi).length;
     blocchi.push({
-      titolo: "Contratti STD che scadono questo mese", periodo: `dal 1° alla fine di ${oggi.slice(5, 7)}/${oggi.slice(0, 4)}, file al ${gm(std.versione)}`,
+      id: "std-scadenza", titolo: "Contratti STD che scadono questo mese", periodo: `dal 1° alla fine di ${oggi.slice(5, 7)}/${oggi.slice(0, 4)}, file al ${gm(std.versione)}; ${finiti} già finiti tra il 1° e oggi, contati in tutte e due`,
       voci: [
-        { pagina: "Buste paga → Somministrati", href: "/personale-buste?scheda=organico#std", etichetta: "scadono questo mese", valore: amz, regola: "Solo contratti Amazon." },
-        { pagina: "Da fare e Controlli", href: "/home", etichetta: "contratti STD scadono", valore: scad.length, regola: "Amazon e GLS insieme." },
+        { pagina: "Da fare e Controlli", href: "/home", etichetta: "contratti STD scadono", valore: scad.length, riferimento: true, pezzi: [], regola: "Amazon e GLS insieme. È il totale di riferimento." },
+        { pagina: "Buste paga → Somministrati", href: "/personale-buste?scheda=organico#std", etichetta: "scadono questo mese", valore: amz, regola: "Solo contratti Amazon.", pezzi: [{ testo: "contratti GLS Bologna", valore: -(scad.length - amz) }] },
       ],
-      differenze: [{ testo: "contratti GLS Bologna (in Da fare e Controlli, non in Somministrati)", valore: scad.length - amz }, { testo: "di cui già finiti tra il 1° e oggi (contano in tutti e due)", valore: finiti }],
     });
   }
 
-  // ── Mezzi
+  // ── Mezzi: riferimento = Mezzi → Elenco (tutto tranne i dismessi)
   const st = new Map(stations.map((s) => [s.id, s]));
-  type Conti = Record<string, number>;
   const per = (filtro: (code: string, active: boolean) => boolean, stati: string[]): number =>
     veicoli.filter((v) => { const s = st.get(v.stationId); return s && filtro(s.code, s.active) && stati.includes(v.stato); }).reduce((a, v) => a + v._count._all, 0);
   const amazon = (code: string) => !nonAmazon.includes(code) && !(!nonAmazon.length && code.toUpperCase().startsWith("GLS"));
   const inDs = (code: string) => amazon(code) && DS_FATTURATO.includes(dsAmazon(code));
-  const conta = (f: (code: string, active: boolean) => boolean): Conti => Object.fromEntries(["ATTIVO", "IN_OFFICINA", "SOSTITUTIVO", "UFFICIO", "DISMESSO"].map((s) => [s, per(f, [s])]));
-  const cDs = conta((c) => inDs(c)), cTutte = conta(() => true), cAttive = conta((_c, a) => a);
-  const disp = furgoniDisponibili({ attivi: cDs.ATTIVO, officina: cDs.IN_OFFICINA, sostitutivi: cDs.SOSTITUTIVO });
-  const flottaSit = cAttive.ATTIVO + cAttive.IN_OFFICINA + cAttive.UFFICIO;
-  const cAttAmz = conta((c, a) => a && amazon(c));
-  const flottaSitAmz = cAttAmz.ATTIVO + cAttAmz.IN_OFFICINA + cAttAmz.UFFICIO;
-  const elenco = cTutte.ATTIVO + cTutte.IN_OFFICINA + cTutte.SOSTITUTIVO + cTutte.UFFICIO;
+  const VIVI = ["ATTIVO", "IN_OFFICINA", "SOSTITUTIVO", "UFFICIO"], FLOTTA = ["ATTIVO", "IN_OFFICINA", "UFFICIO"];
+  const tutti = () => true;
+  const elenco = per(tutti, VIVI), sost = per(tutti, ["SOSTITUTIVO"]), uff = per(tutti, ["UFFICIO"]), off = per(tutti, ["IN_OFFICINA"]);
+  const nonAttive = per((_c, a) => !a, FLOTTA);
+  const glsFlotta = per((c, a) => a && !amazon(c), FLOTTA), amzFlotta = per((c, a) => a && amazon(c), FLOTTA);
+  const fuoriDsVivi = per((c) => !inDs(c), VIVI);
+  const dsUff = per(inDs, ["UFFICIO"]), dsSost = per(inDs, ["SOSTITUTIVO"]), dsOff = per(inDs, ["IN_OFFICINA"]), dsAtt = per(inDs, ["ATTIVO"]);
+  const disp = furgoniDisponibili({ attivi: dsAtt, officina: dsOff, sostitutivi: dsSost });
   blocchi.push({
-    titolo: "Mezzi", periodo: "oggi, anagrafica dei mezzi",
+    id: "mezzi", titolo: "Mezzi", periodo: "oggi, anagrafica dei mezzi",
     voci: [
-      { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Furgoni Amazon", valore: disp, regola: "Furgoni per le rotte nelle 7 DS: in servizio + i sostitutivi solo se coprono un mezzo in officina. Fuori uffici, dismessi e GLS." },
-      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Veicoli in flotta", valore: flottaSit, regola: "Station attive, Amazon e GLS: in servizio, in officina e uffici. Fuori sostitutivi e dismessi." },
-      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Appalto Amazon", valore: flottaSitAmz, regola: "Come «Veicoli in flotta», solo le station Amazon (uffici compresi)." },
-      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Appalto GLS", valore: flottaSit - flottaSitAmz, regola: "Come «Veicoli in flotta», solo GLS." },
-      { pagina: "Mezzi → Elenco", href: "/vehicles", etichetta: "Veicoli in elenco", valore: elenco, regola: "Tutte le station, tutto tranne i dismessi: anche sostitutivi e uffici." },
-    ],
-    differenze: [
-      { testo: "in servizio nelle 7 DS", valore: cDs.ATTIVO },
-      { testo: "in officina nelle 7 DS (nel Cruscotto contano solo se coperti da un sostitutivo)", valore: cDs.IN_OFFICINA },
-      { testo: "sostitutivi nelle 7 DS (nel Cruscotto contano fino al numero di quelli in officina)", valore: cDs.SOSTITUTIVO },
-      { testo: "uffici (tutte le station)", valore: cTutte.UFFICIO },
-      { testo: "mezzi GLS e di altre station fuori dalle 7 DS (non dismessi)", valore: elenco - (cDs.ATTIVO + cDs.IN_OFFICINA + cDs.SOSTITUTIVO + conta((c) => inDs(c)).UFFICIO) },
-      { testo: "sostitutivi in tutte le station (in Elenco sì, in Situazione no)", valore: cTutte.SOSTITUTIVO },
-      { testo: "mezzi in station non attive (in Elenco sì, in Situazione no)", valore: elenco - (cAttive.ATTIVO + cAttive.IN_OFFICINA + cAttive.SOSTITUTIVO + cAttive.UFFICIO) },
+      { pagina: "Mezzi → Elenco", href: "/vehicles", etichetta: "Veicoli in elenco", valore: elenco, riferimento: true, pezzi: [], regola: "Tutte le station, tutto tranne i dismessi: anche sostitutivi, uffici e GLS. È il totale di riferimento." },
+      { pagina: "Mezzi → Elenco", href: "/vehicles?stato=ATTIVO", etichetta: "Attivi", valore: per(tutti, ["ATTIVO"]), regola: "Solo lo stato «Attivo», in tutte le station (GLS compreso).",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "uffici", valore: -uff }, { testo: "in officina", valore: -off }] },
+      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Veicoli in flotta", valore: per((_c, a) => a, FLOTTA), regola: "Station attive, Amazon e GLS: in servizio, in officina e uffici. Fuori sostitutivi e dismessi.",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "mezzi in station non attive", valore: -nonAttive }] },
+      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Appalto Amazon", valore: amzFlotta, regola: "Come «Veicoli in flotta», solo le station Amazon (uffici compresi).",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "mezzi in station non attive", valore: -nonAttive }, { testo: "mezzi GLS", valore: -glsFlotta }] },
+      { pagina: "Situazione per stazione", href: "/dashboard", etichetta: "Appalto GLS", valore: glsFlotta, regola: "Come «Veicoli in flotta», solo GLS.",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "mezzi in station non attive", valore: -nonAttive }, { testo: "mezzi Amazon", valore: -amzFlotta }] },
+      { pagina: "Telematica → Mappa", href: "/telematica/mappa", etichetta: "mezzi in flotta", valore: per(tutti, FLOTTA), regola: "Tutte le station, fuori sostitutivi e dismessi: la base della copertura della mappa.",
+        pezzi: [{ testo: "sostitutivi", valore: -sost }] },
+      { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Furgoni Amazon", valore: disp, regola: "Furgoni per le rotte nelle 7 DS: in servizio + i sostitutivi solo se coprono un mezzo in officina. Fuori uffici, dismessi e GLS.",
+        pezzi: [
+          { testo: "mezzi fuori dalle 7 DS (GLS e altre station)", valore: -fuoriDsVivi },
+          { testo: "uffici nelle 7 DS", valore: -dsUff },
+          { testo: "sostitutivi nelle 7 DS", valore: -dsSost },
+          { testo: "in officina nelle 7 DS", valore: -dsOff },
+          { testo: "sostitutivi che coprono un mezzo in officina (contano)", valore: disp - dsAtt },
+        ] },
     ],
   });
   return blocchi;
