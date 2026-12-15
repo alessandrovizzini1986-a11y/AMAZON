@@ -94,6 +94,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/vademecum", label: "Vademecum", icon: "book", perm: "vademecum.view", descr: "come si fa, passo per passo" },
       { href: "/vademecum/18-glossario", label: "Glossario", icon: "book", perm: "vademecum.view", descr: "sigle e parole del lavoro" },
       { href: "/home?tour=1", label: "Tour del sito", icon: "refresh", perm: "home.view", descr: "il giro guidato, da rifare quando vuoi" },
+      { href: "/home?novita=1", label: "Novità del sito", icon: "refresh", perm: "home.view", descr: "cosa è cambiato a dicembre 2026, in 2 minuti" },
       { href: "/training/admin", label: "Training (tutor)", icon: "users", perm: "training.admin", descr: "avanzamento e validazioni" },
       // strumenti di lavoro (non archivi): una voce sola nel menu, con le schede in cima alle tre pagine
       { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", sez: "strumenti", descr: "portale GLS e bollettino in PDF" },

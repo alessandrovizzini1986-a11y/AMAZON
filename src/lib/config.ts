@@ -76,6 +76,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, ricevono i solleciti a gradini del tracking delle presenze (dal 1° al 5 del mese per il mese scorso, dal 20 per il file di metà mese)",
   },
+  "tour.novita.utenti": {
+    value: "[]",
+    type: "string[]",
+    description: "Utenti (id) a cui il giro delle novità del sito parte da solo al prossimo accesso, oltre al super admin e a chi fa il giro del portale (portale.utenti). Tutti lo possono rifare da Aiuto → Novità del sito",
+  },
   "richieste.utenti": {
     value: "[]",
     type: "string[]",

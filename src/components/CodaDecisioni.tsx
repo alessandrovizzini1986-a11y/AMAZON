@@ -39,7 +39,7 @@ export async function CodaDecisioni({ oggi }: { oggi: string }) {
   const c = await codaDecisioni(oggi).catch(() => null);
   if (!c) return null;
   return (
-    <section aria-labelledby="decisioni" id="decisioni" className="scroll-mt-4">
+    <section aria-labelledby="decisioni-titolo" id="decisioni" data-tour="decisioni" className="scroll-mt-4">
       <h2 id="decisioni-titolo" className="mb-1 text-[19px] font-semibold">Decisioni di oggi {c.inVista.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{c.inVista.length + c.altre.length}</span>}
         <Guida cosa="Le cose che chiedono una tua decisione, ognuna con il contesto, chi la deve fare, entro quando, i soldi in gioco e cosa succede con ogni scelta."
           da="Quello che il sito sa già: semafori dei Controlli, registro di completezza (punti ciechi), Totali a confronto, anomalie per rotta, persone per le rotte, carico delle scadenze e doppioni."

@@ -1,5 +1,6 @@
 import { FontiVisibili } from "./FontiVisibili";
 import { TabelleMobile } from "./TabelleMobile";
+import { TotaleVisibile } from "./TotaleVisibile";
 import Link from "next/link";
 import type { SessionUser } from "@/lib/auth";
 import { logoutAction } from "@/app/login/actions";
@@ -96,6 +97,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
       <Suspense fallback={null}><Interfaccia /></Suspense>
       <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-6 md:px-8 md:pb-16 md:pt-10 print:max-w-none print:p-0"><FontiVisibili nascoste={user.nascosti ?? []}>{children}</FontiVisibili></main>
       <TabelleMobile />
+      <TotaleVisibile />
 
       <MarcaScroll />
       {/* bottom nav mobile: i primi 4 gruppi + Menu con tutte le voci per gruppo */}

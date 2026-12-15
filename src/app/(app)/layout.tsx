@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
 import { Tour } from "@/components/Tour";
 import { Notifiche } from "@/components/Notifiche";
-import { paginaIniziale } from "@/components/navModel";
+import { paginaIniziale, pagineCercabili } from "@/components/navModel";
+import { chiaveNovita, passiNovita } from "@/content/novita";
+import { getConfigStringArray } from "@/lib/config";
 import { chiaveTour, haTour, passiTour } from "@/content/tour";
 import { Gattino } from "@/components/gattino/Gattino";
 import { ProtezioneGattino } from "@/components/gattino/Protezione";
@@ -17,6 +19,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       <Suspense fallback={null}><AvvisiPersonali userId={user.id} /></Suspense>
       {children}
       {haTour(user.role) && <Suspense fallback={null}><TourDiBenvenuto user={user} /></Suspense>}
+      {haTour(user.role) && <Suspense fallback={null}><TourDelleNovita user={user} /></Suspense>}
       <Suspense fallback={null}><GattinoDelCensimento user={user} /></Suspense>
     </AppShell>
   );
@@ -55,4 +58,31 @@ async function TourDiBenvenuto({ user }: { user: Awaited<ReturnType<typeof requi
   } catch { /* senza database il sito resta usabile: niente tour automatico */ }
   const nome = user.name.trim().split(/\s+/)[0] || user.name;
   return <Tour passi={passiTour({ role: user.role, nome, promosso, nascosti: user.nascosti })} chiave={chiave} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
+}
+
+/**
+ * Giro delle novità del sito (src/content/novita.ts). Parte da solo una volta per il super admin e per chi è in
+ * portale.utenti o tour.novita.utenti, ma solo dopo il benvenuto (i due tour non si sovrappongono); per gli altri c'è
+ * solo da Aiuto → Novità del sito.
+ */
+async function TourDelleNovita({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
+  let auto = false, solleciti = !!user.superAdmin;
+  try {
+    const [portale, extra, sol] = await Promise.all([
+      getConfigStringArray("portale.utenti").catch(() => [] as string[]),
+      getConfigStringArray("tour.novita.utenti").catch(() => [] as string[]),
+      getConfigStringArray("presenze.solleciti.utenti").catch(() => [] as string[]),
+    ]);
+    solleciti = solleciti || sol.includes(user.id);
+    if (user.superAdmin || portale.includes(user.id) || extra.includes(user.id)) {
+      const [novita, benvenuto] = await Promise.all([
+        db.tourVisto.findUnique({ where: { userId_chiave: { userId: user.id, chiave: chiaveNovita() } }, select: { id: true } }),
+        db.tourVisto.findUnique({ where: { userId_chiave: { userId: user.id, chiave: chiaveTour(user.role) } }, select: { id: true } }),
+      ]);
+      auto = !novita && !!benvenuto;
+    }
+  } catch { /* senza database niente giro automatico: resta quello dal menu Aiuto */ }
+  const nome = user.name.trim().split(/\s+/)[0] || user.name;
+  const pagine = new Set(pagineCercabili(user.role, user.nascosti).map((p) => p.href.split(/[?#]/)[0]));
+  return <Tour variante="novita" passi={passiNovita({ nome, superAdmin: !!user.superAdmin, pagine, solleciti: !!solleciti })} chiave={chiaveNovita()} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
 }
