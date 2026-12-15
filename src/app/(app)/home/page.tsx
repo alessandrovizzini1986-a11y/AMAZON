@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
 import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { NavIcon } from "@/components/icons";
@@ -80,6 +81,8 @@ export default async function HomePage() {
     <div className="flex flex-col gap-8">
       <PageHeader eyebrow={oggi.charAt(0).toUpperCase() + oggi.slice(1)} title={`Ciao ${nome}, ecco cosa c'è da fare`}
         subtitle="Le scadenze della settimana e del mese si aggiornano da sole con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
+      {/* avviso unico dei dati mancanti, come in Cruscotto e Controlli (review 15/12/2026); i file sono cose da super admin */}
+      {user.superAdmin && <AvvisoDatiMancanti />}
 
       <section aria-labelledby="dafare" data-tour="dafare">
         <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Da fare {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori a scadenza della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito: fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
