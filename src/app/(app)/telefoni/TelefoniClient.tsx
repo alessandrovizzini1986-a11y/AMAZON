@@ -99,6 +99,13 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
   const okSit = (x: Situazione) => sitF === "tutti" || (sitF === "attivi" ? x !== "DISMESSO" : sitF === "dismessi" ? x === "DISMESSO" : x === sitF);
   const [scheda, setScheda] = useState<"sim" | "tel" | "carica">(R.sim ? "sim" : "carica");
   const [st, setSt] = useState(""); const [prov, setProv] = useState<Prov>("tutte"); const [stato, setStato] = useState(""); const [q, setQ] = useState(""); const [n, setN] = useState(RIGHE_SUBITO);
+  // dalla ricerca del sito (?q=numero): elenco completo, tutte le situazioni, scheda SIM
+  useEffect(() => {
+    const dato = new URLSearchParams(window.location.search).get("q");
+    if (!dato) return;
+    setQ(dato); setSitF("tutti"); setScheda("sim"); caricaTutto().catch(() => setErroreElenco(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const prov_ = (inWind: boolean, censita: boolean) => prov === "tutte" || (prov === "wind" && inWind) || (prov === "abbinate" && inWind && censita) || (prov === "soloWind" && inWind && !censita) || (prov === "soloCens" && !inWind);
   const cerca = (xs: (string | null)[]) => !q.trim() || xs.some((v) => v?.toLowerCase().includes(q.trim().toLowerCase()));
   const filtraSim = (xs: typeof sim) => xs.filter((x) => okSit(x.sit) && (!st || (st === "?" ? !x.station : x.station === st)) && prov_(x.inWind, !!x.fonti) && (!stato || (x.stato ?? "—") === stato) && cerca([x.numero, x.iccid, x.tag, x.assegnatario, x.imei, x.note]));

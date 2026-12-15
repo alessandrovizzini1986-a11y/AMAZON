@@ -52,7 +52,7 @@ export function MogClient() {
   const per = dati ? dati.righe.reduce<Record<string, number>>((m, r) => { m[r.station ?? `? ${r.sito}`] = (m[r.station ?? `? ${r.sito}`] ?? 0) + 1; return m; }, {}) : {};
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone riservato titolo="Trascina qui il file MOG di Adecco" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="costi.mog"
+      <Dropzone riservato titolo="Trascina qui il file MOG di Adecco" tipi={["mog"]} accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="costi.mog"
         testo={<><code>ADECCO_PS_AAAA_MM.xlsx</code> (foglio PS) che manda ogni mese il referente dell'agenzia: si legge nel browser, al sito vanno solo CF, nome, sito, contratto e ore MOG.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}

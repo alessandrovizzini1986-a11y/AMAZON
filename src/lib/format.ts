@@ -2,12 +2,12 @@
 
 export function fmtDate(d: Date | string | null | undefined): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return new Date(d).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 export function fmtDateTime(d: Date | string | null | undefined): string {
   if (!d) return "—";
-  return new Date(d).toLocaleString("it-IT", {
+  return new Date(d).toLocaleString("it-IT", { timeZone: "Europe/Rome",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

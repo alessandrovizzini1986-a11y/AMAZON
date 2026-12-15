@@ -3,7 +3,8 @@
 import { Quota } from "@/components/Quota";
 import { Guida } from "@/components/Guida";
 import { SelettoreMese } from "@/components/SelettoreMese";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
@@ -12,7 +13,7 @@ import { componentiPerStation, isPayroll, leggiPayroll, nomeKey, stationPerDipen
 import { bucket } from "@/domain/costi/sic";
 import { CAMPI_ORE, NOME_CAMPO, isReportOreAdecco, leggiReportOre, type GiornoAdecco } from "@/domain/personale/oreAdecco";
 import type { RigaCDL } from "@/domain/costi/anagrafica";
-import { aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaRiconciliazione } from "../actions";
+import { riferimentoPrima, aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaRiconciliazione } from "../actions";
 import { Aiuto } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
 
@@ -86,7 +87,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5">
       <h2 className="text-[19px] font-semibold">Carica consuntivo<Guida cosa={"Il punto dove trascini i file del costo vero: la fattura dell'agenzia o il report delle paghe."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\""} perche={"Senza il costo vero la pagina non può confrontare la stima."} /></h2>
-      <Dropzone riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
+      <Dropzone riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" tipi={["adit", "ore-adecco", "payroll"]} aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
         testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD), <code>Report ore lavorate MM AAAA.xlsx</code> (ore pagate da Adecco giorno per giorno) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto, letti nel browser. Al sito vanno solo le righe CDC 5569; il file non viene salvato.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
@@ -94,6 +95,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
       {letto?.tipo === "ADIT" && <AnteprimaAdit l={letto} />}
       {letto?.tipo === "ORE" && <AnteprimaOre l={letto} />}
       {letto?.tipo === "PAYROLL" && <AnteprimaPayroll l={letto} onMese={(m) => setLetto({ ...letto, mesePaga: m })} />}
+      {letto && <ConfrontoConsuntivo l={letto} />}
       {letto && (
         <div className="flex gap-2">
           <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{letto.tipo === "ADIT" ? `Salva ADIT ${it(letto.meseFattura)}` : letto.tipo === "ORE" ? `Salva ore Adecco ${it(letto.mese)}` : `Salva Costi del personale ${letto.mesePaga ? it(letto.mesePaga) : ""}`}</button> <Aiuto k="costi.consuntivo.salva" />
@@ -188,5 +190,31 @@ export function AggiornaParametri({ validaDal, valori, fonte }: { validaDal: str
       }}>Aggiorna parametri</button> <Aiuto k="costi.aggiorna" />
       {ok && <span className="text-sm text-ok">{ok}</span>}
     </span>
+  );
+}
+
+/** Prima di salvare: il file nuovo per station contro lo stesso mese già salvato (che sostituisce) o l'ultimo mese prima. */
+function ConfrontoConsuntivo({ l }: { l: Letto }) {
+  const meseL = l.tipo === "ADIT" ? l.meseFattura : l.tipo === "ORE" ? l.mese : l.mesePaga;
+  const [rif, setRif] = useState<Awaited<ReturnType<typeof riferimentoPrima>> | undefined>(undefined);
+  useEffect(() => {
+    setRif(undefined);
+    if (!/^\d{4}-\d{2}$/.test(meseL)) return;
+    riferimentoPrima({ tipo: l.tipo, mese: meseL }).then(setRif).catch(() => setRif(null));
+  }, [l.tipo, meseL]);
+  const adesso: Record<string, number> = {};
+  const metti = (st: string | null, v: number) => { const k = st ?? "(senza station)"; adesso[k] = (adesso[k] ?? 0) + v; };
+  if (l.tipo === "ADIT") l.righe.forEach((r) => metti(r.station, r.costo));
+  else if (l.tipo === "ORE") l.giorni.forEach((g) => metti(g.station, g.lavoro));
+  else l.righe.forEach((r) => metti(r.station, r.importo));
+  if (rif === undefined) return <p className="text-sm text-ink-muted">{/^\d{4}-\d{2}$/.test(meseL) ? "Cerco il caricamento di prima per il confronto…" : "Indica il mese per il confronto con il caricamento di prima."}</p>;
+  if (rif === null) return <p className="text-sm text-ink-muted">Nessun caricamento di prima con cui confrontare: è il primo.</p>;
+  const stazioni = [...new Set([...Object.keys(rif.perStation), ...Object.keys(adesso)])].sort();
+  const cosa = l.tipo === "ADIT" ? "Costo ADIT" : l.tipo === "ORE" ? "Ore lavorate pagate da Adecco" : "Costo del payroll";
+  return (
+    <ConfrontoPrima titolo={`${cosa} per station: prima e adesso`} unita={l.tipo === "ORE" ? "h" : "€"}
+      prima={rif.stesso ? `${it(rif.mese)} già salvato` : it(rif.mese)} adesso={`file ${/^\d{4}-\d{2}$/.test(meseL) ? it(meseL) : ""}`}
+      righe={stazioni.map((st) => ({ voce: st, prima: rif.perStation[st] ?? null, adesso: adesso[st] !== undefined ? Math.round(adesso[st] * 100) / 100 : null }))}
+      nota={rif.stesso ? "Il mese è già salvato: salvando, il file nuovo lo sostituisce. Le differenze sono quello che cambia." : "Confronto con l'ultimo mese salvato: a fine anno (tredicesime, conguagli) le differenze grandi possono essere normali."} />
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { leggiLeogruppo, versioneDaNome, type SchedaHr } from "@/domain/personale/schedaHr";
-import { salvaSchedeHr } from "./actions";
+import { salvaSchedeHr, schedeHrPrima } from "./actions";
 
 /** Carica il file HR "LeogruppoCompleto": il file non si salva, restano le schede. */
 export function CaricaHr() {
@@ -32,9 +33,19 @@ export function CaricaHr() {
     } catch (e) { setMsg({ ok: false, testo: (e as Error).message }); } finally { setLavoro(false); }
   };
   const okVersione = /^20\d\d-(0[1-9]|1[0-2])$/.test(pronto?.versione ?? "");
+  // confronto con l'anagrafica di prima (stesso mese se già salvata, se no l'ultima): persone per station, chi entra e chi esce
+  const [prima, setPrima] = useState<Awaited<ReturnType<typeof schedeHrPrima>> | undefined>(undefined);
+  useEffect(() => {
+    setPrima(undefined);
+    if (!pronto || !okVersione) return;
+    schedeHrPrima({ versione: pronto.versione }).then(setPrima).catch(() => setPrima(null));
+  }, [pronto, okVersione]);
+  const adesso: Record<string, number> = {};
+  for (const x of pronto?.schede ?? []) adesso[x.station || "(senza station)"] = (adesso[x.station || "(senza station)"] ?? 0) + 1;
+  const mm = (m: string) => m.split("-").reverse().join("/");
   return (
     <div className="flex flex-col gap-3 print:hidden">
-      <Dropzone archivio={false} riservato titolo="File HR dell'organico" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
+      <Dropzone archivio={false} riservato titolo="File HR dell'organico" tipi={["leogruppo"]} accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
         testo={<>Trascina <b>LeogruppoCompleto_MMAAAA_….xlsx</b>. Il file non si salva: il sito tiene le schede, che vedi solo tu.</>} />
       {msg && <p className={`rounded-control px-4 py-3 text-sm ${msg.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{msg.testo}</p>}
       {pronto && (
@@ -45,6 +56,13 @@ export function CaricaHr() {
           {!okVersione && <span className="text-warn">Nel nome del file non c&apos;è il mese: scrivilo prima di salvare.</span>}
         </div>
       )}
+      {pronto && prima && (() => {
+        const vecchi = new Set(prima.cf), nuovi = new Set(pronto.schede.map((x) => x.cf));
+        const entrano = [...nuovi].filter((c) => !vecchi.has(c)).length, escono = [...vecchi].filter((c) => !nuovi.has(c)).length;
+        return <ConfrontoPrima titolo="Persone per station: prima e adesso" prima={prima.stesso ? `${mm(prima.versione)} già salvata` : mm(prima.versione)} adesso={`file ${mm(pronto.versione)}`}
+          righe={[...new Set([...Object.keys(prima.perStation), ...Object.keys(adesso)])].sort().map((st) => ({ voce: st, prima: prima.perStation[st] ?? null, adesso: adesso[st] ?? null }))}
+          nota={`Per codice fiscale: ${entrano} persone nuove, ${escono} che non ci sono più.${prima.stesso ? " Il mese è già salvato: salvando lo sostituisci." : ""}`} />;
+      })()}
     </div>
   );
 }

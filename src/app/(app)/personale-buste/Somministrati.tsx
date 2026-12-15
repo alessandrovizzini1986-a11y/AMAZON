@@ -10,6 +10,7 @@ import { fogliDiFile } from "@/lib/telepass/ztl";
 import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_STD, riepilogoStd, tariffeMedie, type ContrattoStd } from "@/domain/personale/std";
 import { caricaQueryStd } from "./actions";
 import { spacchetta, type Pacco } from "./pacco";
+import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 
 type Filtro = "SCADONO" | "ATTIVI" | "CESSATI" | "TUTTI";
 const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
@@ -62,20 +63,41 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
   };
   const tot = riep.reduce((s, r) => ({ attivi: s.attivi + r.attivi, cessati: s.cessati + r.cessati, scadono: s.scadono + r.scadono }), { attivi: 0, cessati: 0, scadono: 0 });
 
+  // anteprima: il file letto, non ancora salvato, con il confronto con il file di prima (prompt «sito intelligente», fase 5)
+  const [attesa, setAttesa] = useState<{ nomeFile: string; versione: string; daNome: boolean; righe: ContrattoStd[]; scartate: number } | null>(null);
   const carica = async (files: File[]) => {
     const f = files[0]; if (!f) return;
-    setLavoro(true); setMsg("");
+    setLavoro(true); setMsg(""); setAttesa(null);
     try {
       const fogli = await fogliDiFile(f);
       const letti = fogli.map((x) => ({ foglio: x.name, ...leggiQueryStd(x.rows) })).sort((a, b) => b.righe.length - a.righe.length)[0];
       if (!letti?.righe.length) { setMsg(`${f.name}: ${letti?.mancano.length ? `mancano le colonne ${letti.mancano.join(", ")}` : "nessun somministrato Amazon (CDC 5569) o GLS delivery Bologna (CDC 5565)"}.`); return; }
-      const versione = dataDalNome(f.name) ?? oggi;
-      const r = await caricaQueryStd({ nomeFile: f.name, versione, righe: letti.righe });
+      setAttesa({ nomeFile: f.name, versione: dataDalNome(f.name) ?? oggi, daNome: !!dataDalNome(f.name), righe: letti.righe, scartate: letti.scartate });
+    } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } finally { setLavoro(false); }
+  };
+  const salva = async () => {
+    if (!attesa) return;
+    setLavoro(true);
+    try {
+      const r = await caricaQueryStd({ nomeFile: attesa.nomeFile, versione: attesa.versione, righe: attesa.righe });
       avvisa(`${r.contratti} contratti STD salvati`, { tipo: "ok" });
-      setMsg(`${f.name}: dati al ${it(versione)}${dataDalNome(f.name) ? "" : " (data non trovata nel nome del file: uso oggi)"}. ${r.contratti} contratti di Amazon e GLS Bologna salvati, ${letti.scartate} righe di altri clienti scartate. Codici fiscali, indirizzi, email e cellulari non sono stati letti.`);
+      setMsg(`${attesa.nomeFile}: dati al ${it(attesa.versione)}${attesa.daNome ? "" : " (data non trovata nel nome del file: uso oggi)"}. ${r.contratti} contratti di Amazon e GLS Bologna salvati, ${attesa.scartate} righe di altri clienti scartate.`);
+      setAttesa(null);
       router.refresh();
     } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } finally { setLavoro(false); }
   };
+  const nuovi = useMemo(() => (attesa ? attesa.righe.filter((c) => c.cliente === (gls ? "GLS" : "AMAZON")) : []), [attesa, gls]);
+  const confronto = useMemo(() => {
+    if (!attesa) return null;
+    const dopo = riepilogoStd(nuovi, attesa.versione, oggi);
+    const stazioni = [...new Set([...riep.map((r) => r.station), ...dopo.map((r) => r.station)])];
+    const attivi = (cs2: ContrattoStd[], al2: string) => new Set(cs2.filter((c) => !cessato(c, al2)).map((c) => c.matricola));
+    const pr = attivi(cs, al), ad = attivi(nuovi, attesa.versione);
+    return {
+      righe: stazioni.map((st) => ({ voce: nomeSt(st), prima: riep.find((r) => r.station === st)?.attivi ?? null, adesso: dopo.find((r) => r.station === st)?.attivi ?? null })),
+      entrati: [...ad].filter((m) => !pr.has(m)).length, usciti: [...pr].filter((m) => !ad.has(m)).length,
+    };
+  }, [attesa, nuovi, riep, cs, al, oggi]);
 
   return (
     <section id="std" className="card flex flex-col gap-3 p-4 md:p-5" aria-labelledby="std-titolo">
@@ -87,9 +109,20 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
         </p>
         {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato.</p>}
       </div>
-      <Dropzone riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" accept=".xlsx" lavoro={lavoro} onFiles={carica}
+      <Dropzone riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
       {msg && <p className="text-sm text-ink-muted">{msg}</p>}
+      {attesa && confronto && (
+        <div className="flex flex-col gap-2 rounded-control bg-surface p-3">
+          <p className="text-sm"><b>{attesa.nomeFile}</b>: dati al {it(attesa.versione)}{attesa.daNome ? "" : " (data non trovata nel nome: uso oggi)"}, {attesa.righe.length} contratti di Amazon e GLS Bologna, {attesa.scartate} righe di altri clienti scartate. <b>Non ancora salvato.</b></p>
+          <ConfrontoPrima titolo={`Somministrati attivi per station${gls ? " (GLS)" : ""}: prima e adesso`} prima={dati ? `il file al ${it(dati.versione)}` : "prima (nessun file)"} adesso={`il file al ${it(attesa.versione)}`} righe={confronto.righe}
+            nota={`Per matricola: ${confronto.entrati} attivi nuovi rispetto al file di prima, ${confronto.usciti} attivi prima che ora non lo sono più.`} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : "Conferma e salva"}</button>
+            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAttesa(null)}>Annulla</button>
+          </div>
+        </div>
+      )}
       {riep.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

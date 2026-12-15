@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     ["Lista centri autorizzati Ayvens — veicoli commerciali"],
     [],
     ["File Ayvens", fonte],
-    ["Caricato il", caricato ? caricato.toLocaleDateString("it-IT") : "—"],
+    ["Caricato il", caricato ? caricato.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" }) : "—"],
     ["Esportato il", new Date().toLocaleString("it-IT", { timeZone: "Europe/Rome" })],
     ["Righe", rows.length],
     ["Centri unici", countCentri(rows)],

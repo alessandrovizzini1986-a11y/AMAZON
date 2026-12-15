@@ -5,7 +5,8 @@ import type { SessionUser } from "@/lib/auth";
 import { logoutAction } from "@/app/login/actions";
 import { BottomGruppoLink } from "./NavLink";
 import { NavIcon } from "./icons";
-import { GRUPPI_DESTRA, comeVoceMenu, menuPer, pagineCercabili, vociBarra } from "./navModel";
+import { GRUPPI_DESTRA, bloccato, comeVoceMenu, menuPer, pagineCercabili, vociBarra } from "./navModel";
+import { can } from "@/lib/rbac";
 import { CercaPagine } from "./CercaPagine";
 import { Assistente } from "./Assistente";
 import { puoUsareAssistente } from "@/domain/assistente";
@@ -36,7 +37,8 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
   const operativi = gruppi.filter((g) => !GRUPPI_DESTRA.includes(g.id)), destra = gruppi.filter((g) => GRUPPI_DESTRA.includes(g.id));
   const pagine = pagineCercabili(user.role, user.nascosti);
   // le persone si cercano solo per il super admin (scelta del titolare): il testo della casella lo dice
-  const segnaposto = user.superAdmin ? "Cerca pagine, station, targhe, persone…" : "Cerca pagine, station, targhe…";
+  const sim = can(user, "telefoni.view") && !bloccato("/telefoni", user.nascosti ?? []);
+  const segnaposto = `Cerca pagine, station, targhe${sim ? ", numeri SIM" : ""}${user.superAdmin ? ", persone" : ""}…`;
   const { barra } = vociBarra(user.role, 4, user.nascosti);
   const gruppiBarra = gruppi.filter((g) => barra.some((b) => b.gruppo === g.id));
   // tablet: i primi 4 gruppi in vista, gli altri (e la gestione) in "Altro"

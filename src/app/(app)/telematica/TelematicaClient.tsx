@@ -8,7 +8,7 @@ import { provaCollegamento } from "./actions";
 type Fonte = "TARGA" | "FLOTTAWEB";
 type Prova = { fonte: Fonte; chiamata: string; cosa: string; ok: boolean; stato: number | null; elementi: number | null; errore: string | null; eseguitaIl?: string };
 const NOMI: Record<Fonte, string> = { TARGA: "Targa Telematics", FLOTTAWEB: "FlottaWeb" };
-const quando = (iso?: string) => (iso ? new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "adesso");
+const quando = (iso?: string) => (iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "adesso");
 
 export function TelematicaClient({ pronti, prove }: { pronti: Record<Fonte, boolean>; prove: Prova[] }) {
   const [righe, setRighe] = useState(prove);

@@ -5,6 +5,7 @@ import { PageHeader, SourceNote } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import { updateConfigAction } from "./actions";
 import { Guida } from "@/components/Guida";
+import { RigaConfig } from "./RigaConfig";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
       <div className="mb-2 flex items-center gap-1 text-sm font-semibold">Impostazioni <Guida
         cosa="Ogni riga è un valore che il sito usa nei calcoli, negli avvisi o nei controlli: nome, a cosa serve, valore attuale, chi l'ha cambiato e quando."
         da="Le impostazioni salvate nel sito; se ne manca una, all'apertura della pagina si crea con il valore di partenza."
-        come="Il valore salvato vale da subito. I numeri e gli elenchi di numeri vengono controllati prima di salvare."
+        come="Mentre scrivi un valore nuovo, sotto la riga compare cosa cambierebbe: utenti aggiunti e tolti con il nome, station che non esistono, e per le soglie l'effetto sui dati di oggi (per esempio quante notti o quante rotte). Un valore sbagliato non si salva. Il valore salvato vale da subito."
         perche="Per cambiare una soglia o un termine senza chiedere una modifica al programma."
         fonte={{ href: "/audit?entity=AppConfig", nome: "Storico delle modifiche" }}
       /></div>
@@ -44,8 +45,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
                 ultima modifica {fmtDateTime(c.updatedAt)}{c.updatedById ? ` di ${chi.get(c.updatedById) ?? "utente non più presente"}` : ""} · <a href={`/audit?entity=AppConfig&id=${encodeURIComponent(c.key)}`} className="underline">storico</a>
               </div>
             </div>
-            <input className="input max-w-44 font-mono" name="value" defaultValue={c.value} required />
-            <button className="btn-secondary">Salva</button>
+            <RigaConfig chiave={c.key} valore={c.value} />
           </form>
         ))}
       </div>

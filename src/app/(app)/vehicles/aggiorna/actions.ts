@@ -107,3 +107,17 @@ export async function salvaFatturaNoleggio(input: { mese: string; righe: z.infer
   const nonNostre = dati.filter((d) => d.appalto !== "ALTRO" && !d.station);
   return { amazon: somma("AMAZON"), gls: somma("GLS"), altri: Math.round(dati.filter((d) => d.appalto === "ALTRO").reduce((t, d) => t + d.importo, 0)), nonNostre: nonNostre.map((d) => d.targa) };
 }
+
+/** La fattura Europcar con cui confrontare una nuova prima di salvarla: lo stesso mese se c'è già, se no l'ultimo prima (somme per cliente). */
+export async function fatturaNoleggioPrima(input: { mese: string }): Promise<{ mese: string; stesso: boolean; perAppalto: Record<string, number>; targhe: Record<string, number> } | null> {
+  const user = await requireUser();
+  assertCan(user, "import.run");
+  const mese = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(input.mese);
+  const rif = (await db.noleggioFatturaRiga.findFirst({ where: { fornitore: "Europcar", mese: { lte: mese } }, orderBy: { mese: "desc" }, select: { mese: true } }))?.mese;
+  if (!rif) return null;
+  const g = await db.noleggioFatturaRiga.groupBy({ by: ["appalto"], where: { fornitore: "Europcar", mese: rif }, _sum: { importo: true } });
+  const t = await db.noleggioFatturaRiga.groupBy({ by: ["appalto", "targa"], where: { fornitore: "Europcar", mese: rif } });
+  const targhe: Record<string, number> = {};
+  for (const x of t) targhe[x.appalto] = (targhe[x.appalto] ?? 0) + 1;
+  return { mese: rif, stesso: rif === mese, perAppalto: Object.fromEntries(g.map((x) => [x.appalto, Math.round(Number(x._sum.importo ?? 0) * 100) / 100])), targhe };
+}

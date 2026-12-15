@@ -177,7 +177,7 @@ function useRicordaScelte() {
   const router = useRouter();
   const prima = useRef<{ percorso: string; ricerca: string } | null>(null);
   useEffect(() => {
-    const oggi = new Date().toLocaleDateString("sv-SE");
+    const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
     const leggi = (): { q: string; giorno: string } | null => { try { return JSON.parse(localStorage.getItem(CHIAVE_SCELTE + percorso) ?? "null"); } catch { return null; } };
     const scrivi = (v: { q: string; giorno: string } | null) => { try { if (v) localStorage.setItem(CHIAVE_SCELTE + percorso, JSON.stringify(v)); else localStorage.removeItem(CHIAVE_SCELTE + percorso); } catch { /* niente memoria: pazienza */ } };
     const da = prima.current;

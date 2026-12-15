@@ -8,7 +8,7 @@ import { cercaPagine, type Pagina } from "./navModel";
 import { TITOLO_TIPO, daCercare, type Risultato } from "@/domain/cerca";
 
 type Voce = { href: string; label: string; descr: string; icon: Parameters<typeof NavIcon>[0]["name"]; gruppo: string };
-const ICONA = { station: "dashboard", targa: "fleet", persona: "user" } as const;
+const ICONA = { station: "dashboard", targa: "fleet", sim: "settings", persona: "user" } as const;
 
 /** Station, targhe e (solo super admin) persone dal server, 250 ms dopo l'ultimo tasto; la richiesta vecchia si annulla. */
 function useRisultatiServer(q: string): Risultato[] {
@@ -37,7 +37,7 @@ export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai, segn
   const router = useRouter();
   const id = useId();
   const server = useRisultatiServer(q);
-  // prima le pagine, poi station, targhe e persone: una lista sola per frecce e Invio
+  // prima le pagine, poi station, targhe, numeri SIM e persone: una lista sola per frecce e Invio
   const risultati: Voce[] = [
     ...cercaPagine(q, pagine, server.length ? 6 : 8).map((p) => ({ href: p.href, label: p.label, descr: p.descr ?? "", icon: p.icon, gruppo: p.gruppo })),
     ...server.map((r) => ({ href: r.href, label: r.label, descr: r.descr, icon: ICONA[r.tipo], gruppo: TITOLO_TIPO[r.tipo] })),

@@ -10,7 +10,7 @@ import { runQ8, runTelepass, ultimiImport, type RunRiga } from "./dati";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Telepass e carburante — FleetDSP" };
 
-const quando = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+const quando = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" });
 
 export default async function CarburanteTelepassPage() {
   const [tp, q8, imports, disp, carte] = await Promise.all([

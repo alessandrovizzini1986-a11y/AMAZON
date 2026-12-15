@@ -42,14 +42,16 @@ export async function tuttiMeta(): Promise<MetaArchiviato[]> {
   return xs.map(({ buffer: _b, ...m }) => m).sort((a, b) => b.usatoIl.localeCompare(a.usatoIl));
 }
 
-/** Salva i file (stesso contenuto = stesso file: aggiorna solo la data d'uso) e fa pulizia. Non blocca mai la pagina. */
-export async function archivia(files: File[], sezione: string): Promise<void> {
+/** Salva i file (stesso contenuto = stesso file: aggiorna solo la data d'uso) e fa pulizia. Non blocca mai la pagina. Dà le impronte dei file salvati. */
+export async function archivia(files: File[], sezione: string): Promise<string[]> {
+  const hashes: string[] = [];
   try {
     const ora = new Date().toISOString();
     for (const f of files) {
       if (f.size > LIMITI.maxByte) continue;
       const buffer = await f.arrayBuffer();
       const hash = await sha256(buffer);
+      hashes.push(hash);
       const c = (await conStore("readonly", (s) => s.get(hash))) as FileArchiviato | undefined;
       await conStore("readwrite", (s) => { s.put(c ? { ...c, usatoIl: ora, sezione } : { hash, nome: f.name, tipo: f.type, dimensione: f.size, sezione, caricatoIl: ora, usatoIl: ora, buffer }); });
     }
@@ -57,6 +59,7 @@ export async function archivia(files: File[], sezione: string): Promise<void> {
     const via = (await tuttiMeta()).filter((m) => !tieni.has(m.hash));
     for (const m of via) await conStore("readwrite", (s) => { s.delete(m.hash); });
   } catch { /* archivio non disponibile (navigazione privata): la pagina funziona lo stesso */ }
+  return hashes;
 }
 
 export async function riprendi(hashes: string[], sezione: string): Promise<File[]> {

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { elimina, scaricaArchiviato, svuota, tuttiMeta, LIMITI, type MetaArchiviato } from "@/lib/archivioFile";
 import { elencoFile } from "@/lib/presenze/archivioLocale";
 
-const giorno = (iso: string) => new Date(iso).toLocaleDateString("it-IT");
+const giorno = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
 const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toLocaleString("it-IT", { maximumFractionDigits: 1 })} MB` : `${Math.ceil(n / 1024)} KB`);
 
 export function ArchivioClient() {

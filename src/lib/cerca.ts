@@ -4,14 +4,14 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import type { SessionUser } from "@/lib/auth";
 import { bloccato } from "@/components/navModel";
-import { normalizza, paroleNome, pezzoTarga, type Risultato } from "@/domain/cerca";
+import { normalizza, paroleNome, pezzoNumero, pezzoTarga, type Risultato } from "@/domain/cerca";
 import { STATUS_LABELS } from "@/app/(app)/vehicles/VehicleForm";
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const meseLeggibile = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 /**
- * Station, targhe e persone che combaciano con `q`, con i permessi di chi cerca: decide il menu (voci nascoste comprese).
+ * Station, targhe, numeri SIM e persone che combaciano con `q`, con i permessi di chi cerca: decide il menu (voci nascoste comprese).
  * Poche righe per tipo, scelte dal database: al sito arrivano solo i risultati.
  * Persone: solo il super admin (scelta del titolare), dall'archivio buste: nome, gruppo, station e ultima busta, nient'altro.
  */
@@ -23,9 +23,13 @@ export async function cercaGlobale(user: SessionUser, q: string): Promise<Risult
   const vediStation = can(user, "dashboard.station") && puo("/dashboard");
   const vediMezzi = can(user, "vehicle.view") && puo("/vehicles");
   const targa = pezzoTarga(q);
+  // numeri SIM: chi può aprire Telefoni e SIM; chi ha una station vede solo le SIM della sua
+  const vediSim = can(user, "telefoni.view") && puo("/telefoni");
+  const numero = vediSim ? pezzoNumero(q) : null;
   const parole = user.superAdmin && puo("/personale-buste/archivio") ? paroleNome(q) : [];
 
-  const [st, mezzi, persone] = await Promise.all([
+  const codiceStation = propria && numero ? (await db.station.findUnique({ where: { id: propria }, select: { code: true } }))?.code ?? "nessuna" : undefined;
+  const [st, mezzi, persone, sim] = await Promise.all([
     vediStation || vediMezzi
       ? db.station.findMany({
         where: { active: true, ...(propria ? { id: propria } : {}), OR: [{ code: { contains: testo, mode: "insensitive" } }, { name: { contains: testo, mode: "insensitive" } }] },
@@ -46,6 +50,12 @@ export async function cercaGlobale(user: SessionUser, q: string): Promise<Risult
         where ${Prisma.join(parole.map((w) => Prisma.sql`(' ' || translate(lower(nome), 'àáèéìíòóùú''', 'aaeeiioouu ')) like ${`% ${w}%`}`), " and ")}
         order by gruppo, codice, "meseBusta" desc limit 20`
       : [],
+    numero
+      ? db.sim.findMany({
+        where: { numero: { contains: numero }, ...(codiceStation ? { station: codiceStation } : {}) },
+        select: { numero: true, station: true, stato: true, assegnatario: true, inWind: true }, orderBy: { numero: "asc" }, take: 6,
+      })
+      : [],
   ]);
 
   const out: Risultato[] = st.map((s) => vediStation
@@ -54,6 +64,11 @@ export async function cercaGlobale(user: SessionUser, q: string): Promise<Risult
   // prima le targhe in flotta, poi le dismesse; al massimo 6
   mezzi.sort((a, b) => Number(a.stato === "DISMESSO") - Number(b.stato === "DISMESSO") || a.targa.localeCompare(b.targa));
   for (const m of mezzi.slice(0, 6)) out.push({ tipo: "targa", href: `/vehicles/${m.id}`, label: m.targa, descr: `${m.station.code} · ${m.modello || "modello non scritto"} · ${STATUS_LABELS[m.stato] ?? m.stato}` });
+  // niente PIN, PUK né IMEI: solo numero, station, stato e a chi è (come nell'elenco di Telefoni e SIM)
+  for (const x of sim) out.push({
+    tipo: "sim", href: `/telefoni?${new URLSearchParams({ q: x.numero })}`, label: x.numero,
+    descr: [x.station ?? "senza station", x.stato ?? (x.inWind ? "nel file Wind" : "solo nei file delle station"), x.assegnatario ? `a ${x.assegnatario}` : "non assegnata"].join(" · "),
+  });
   persone.sort((a, b) => b.meseBusta.localeCompare(a.meseBusta) || a.nome.localeCompare(b.nome));
   for (const r of persone.slice(0, 6)) out.push({
     tipo: "persona", href: `/personale-buste/archivio?${new URLSearchParams({ codice: r.codice, gruppo: r.gruppo })}`,
