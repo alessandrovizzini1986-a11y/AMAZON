@@ -26,7 +26,10 @@ const rett = (e: HTMLElement): Rett => { const r = e.getBoundingClientRect(); re
  * "Più tardi" lo ripropone al prossimo accesso; finirlo o "Non mostrarlo più" lo segna sul sito per quell'utente.
  * Tastiera: frecce per muoversi, Esc per rimandare; il fuoco resta nel riquadro.
  */
-export function Tour({ passi, chiave, auto, home }: { passi: PassoTour[]; chiave: string; auto: boolean; home: string }) {
+export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { passi: PassoTour[]; chiave: string; auto: boolean; home: string;
+  /** novita = il giro delle novità del sito (src/content/novita.ts): si apre con ?novita=1 e si segna a parte */
+  variante?: "benvenuto" | "novita" }) {
+  const novita = variante === "novita", parametro = novita ? "novita" : "tour";
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const [i, setI] = useState<number | null>(null);
   const [lista, setLista] = useState(passi);
@@ -46,7 +49,7 @@ export function Tour({ passi, chiave, auto, home }: { passi: PassoTour[]; chiave
   }, [passi]);
   const chiudi = useCallback(() => { setI(null); setRect(null); primaDelTour.current?.focus?.(); }, []);
   const rimanda = useCallback(() => { try { sessionStorage.setItem("tour:rimandato", chiave); } catch { /* ok */ } chiudi(); }, [chiave, chiudi]);
-  const segna = useCallback((esito: "completato" | "saltato") => { try { sessionStorage.setItem("tour:rimandato", chiave); } catch { /* ok */ } void segnaTour(esito).catch(() => { /* si ripropone al prossimo accesso */ }); chiudi(); }, [chiave, chiudi]);
+  const segna = useCallback((esito: "completato" | "saltato") => { try { sessionStorage.setItem("tour:rimandato", chiave); } catch { /* ok */ } void segnaTour(esito, variante).catch(() => { /* si ripropone al prossimo accesso */ }); chiudi(); }, [chiave, chiudi]);
   const avanti = useCallback(() => {
     if (i === null) return;
     if (i === lista.length - 1) return segna("completato");
@@ -57,13 +60,13 @@ export function Tour({ passi, chiave, auto, home }: { passi: PassoTour[]; chiave
 
   // partenza: da sola al primo accesso, o chiesta dal menu Aiuto
   useEffect(() => {
-    if (params.get("tour") === "1") { avviato.current = true; apri(); router.replace(pathname, { scroll: false }); return; }
+    if (params.get(parametro) === "1") { avviato.current = true; apri(); router.replace(pathname, { scroll: false }); return; }
     if (!auto || avviato.current) return;
     let rimandato = false; try { rimandato = sessionStorage.getItem("tour:rimandato") === chiave; } catch { /* ok */ }
     if (rimandato) return;
     const t = setTimeout(() => { avviato.current = true; apri(); }, 500);
     return () => clearTimeout(t);
-  }, [params, auto, chiave, apri, router, pathname]);
+  }, [params, auto, chiave, apri, router, pathname, parametro]);
 
   // sulla Home: toglie le tappe facoltative il cui elemento non c'è (es. nessun avviso)
   useEffect(() => {
@@ -174,7 +177,7 @@ export function Tour({ passi, chiave, auto, home }: { passi: PassoTour[]; chiave
           {benvenuto && (
             <div className="mb-4 flex items-center gap-3">
               <div className="brand-mark flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-[22px] font-bold">F</div>
-              <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">FleetDSP · primo accesso</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{novita ? "FleetDSP · novità del sito" : "FleetDSP · primo accesso"}</span>
             </div>
           )}
 
@@ -186,7 +189,7 @@ export function Tour({ passi, chiave, auto, home }: { passi: PassoTour[]; chiave
 
           {benvenuto && (
             <ul className="mt-3 grid gap-1 text-[13px] sm:mt-4 sm:grid-cols-3 sm:gap-2">
-              {[["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]].map(([n, a, b]) => (
+              {(novita ? [["1", "Decidere", "le poche cose di oggi"], ["2", "Caricare", "il file va dove deve"], ["3", "Leggere", "numeri con stato e perché"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
                 <li key={n} className="flex items-center gap-2.5 rounded-control py-0.5 sm:flex-col sm:items-start sm:gap-1.5 sm:border sm:border-line sm:px-3 sm:py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{n}</span>
                   <span><span className="font-semibold sm:block">{a}</span><span className="text-ink-muted"><span className="sm:hidden">: </span>{b}</span></span>
@@ -212,7 +215,22 @@ export function Tour({ passi, chiave, auto, home }: { passi: PassoTour[]; chiave
             </div>
           )}
 
-          {passo.tipo === "fine" && (
+          {passo.tipo === "fine" && novita && (
+            <ol className="mt-3 flex flex-col gap-2 text-sm">
+              {[
+                { n: 1, testo: <>Apri <b>Da fare</b> e guarda cosa c&apos;è da decidere oggi.</> },
+                { n: 2, testo: <>Al prossimo file da caricare prova <Link href="/caricamenti" className="font-semibold text-brand underline" onClick={() => segna("completato")}>Archivio → Caricamenti</Link>: trascinalo lì e lascia fare al sito.</> },
+                { n: 3, testo: <>Se un numero ti sembra strano, apri la sua <b>i</b>: dice periodo, fonte e stato.</> },
+              ].map((x) => (
+                <li key={x.n} className="flex items-start gap-2.5 rounded-control border border-line px-3 py-2.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>
+                </li>
+              ))}
+              <li className="list-none text-[13px] text-ink-muted">Puoi rifare questo giro quando vuoi: menu <b>Aiuto</b> → <b>Novità del sito</b>.</li>
+            </ol>
+          )}
+
+          {passo.tipo === "fine" && !novita && (
             <ol className="mt-3 flex flex-col gap-2 text-sm">
               {[
                 { n: 1, testo: <>Apri la prima scheda in <b>Da fare</b> e premi <b>Vai</b>.</> },
@@ -230,7 +248,7 @@ export function Tour({ passi, chiave, auto, home }: { passi: PassoTour[]; chiave
           <div className={`flex flex-wrap items-center gap-2 ${benvenuto ? "mt-5 md:mt-6" : "mt-3 md:mt-4"}`}>
             {benvenuto ? (
               <>
-                <button type="button" className="btn-primary" onClick={avanti}>Inizia il tour</button>
+                <button type="button" className="btn-primary" onClick={avanti}>{novita ? "Vediamo le novità" : "Inizia il tour"}</button>
                 <button type="button" className="btn-secondary" onClick={rimanda}>Più tardi</button>
                 <button type="button" className="ml-auto min-h-[44px] px-1 text-[13px] text-ink-muted underline hover:text-ink" onClick={() => segna("saltato")}>Non mostrarlo più</button>
               </>

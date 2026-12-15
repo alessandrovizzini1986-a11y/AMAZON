@@ -10,5 +10,5 @@ export const fmtQuota = (q: number | null, su = "del fatturato") => (q == null ?
 export function Quota({ valore, base, su = "del fatturato", className = "" }: { valore: number | null | undefined; base: number | null | undefined; su?: string; className?: string }) {
   const q = quota(valore, base);
   if (q == null) return null;
-  return <span className={`text-xs font-normal text-ink-muted ${className}`}>{fmtQuota(q, su)}</span>;
+  return <span data-quota className={`text-xs font-normal text-ink-muted ${className}`}>{fmtQuota(q, su)}</span>;
 }

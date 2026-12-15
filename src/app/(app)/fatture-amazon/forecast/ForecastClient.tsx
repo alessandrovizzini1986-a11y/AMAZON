@@ -3,59 +3,103 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
-import { leggiProf } from "@/domain/forecast/prof";
+import { leggiProf, type RigaProf } from "@/domain/forecast/prof";
+import { stationForecast } from "@/domain/forecast/mappa";
+import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { classeForecast, lineaDaNome, type RegolaMappa } from "@/domain/forecast/mappa";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { sha256 } from "@/lib/presenze/riconosci";
 import { scarica } from "@/lib/presenze/excelUtil";
-import { aggiungiRigheForecast, concludiForecast, creaForecastFile, fogliExcelForecast } from "./actions";
+import { aggiungiRigheForecast, concludiForecast, creaForecastFile, fogliExcelForecast, forecastInUso } from "./actions";
 import { SETTIMANE_FORECAST } from "@/domain/forecast/promemoria";
 import { Aiuto } from "@/components/Aiuto";
 
+type Pronto = { file: File; nome: string; linea: "ND" | "SD"; sha: string; righe: RigaProf[]; settimane: number[]; nm: RigaProf[]; inUso: { station: string; data: string; routes: number }[] | null };
+const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+
+/**
+ * Caricamento dei forecast: ogni file si legge, si confronta con il forecast in uso per le stesse date (rotte per station,
+ * solo i giorni che ci sono in tutti e due) e si salva solo con «Conferma e salva» (prompt «sito intelligente», fase 5).
+ */
 export function ForecastUpload({ regole }: { regole: RegolaMappa[] }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string[]>([]);
-  const [chiedi, setChiedi] = useState<File | null>(null);
+  const [chiedi, setChiedi] = useState<File[]>([]);
+  const [pronti, setPronti] = useState<Pronto[]>([]);
 
-  const carica = async (file: File, lineaScelta?: "ND" | "SD") => {
-    const linea = lineaScelta ?? lineaDaNome(file.name);
-    if (!linea) { setChiedi(file); return; }
+  const leggi = async (file: File, linea: "ND" | "SD"): Promise<Pronto> => {
     const buf = await file.arrayBuffer();
     const righe = leggiProf(await workbookToGrids(buf)).map((r) => ({ ...r, classe: classeForecast(r.serviceType, r.cycle, r.station, regole) }));
-    const f = await creaForecastFile({ nome: file.name, sha256: await sha256(buf), linea });
-    if ("errore" in f) { setMsg((m) => [...m, `${file.name}: ${f.errore}`]); return; }
-    for (let i = 0; i < righe.length; i += 500) await aggiungiRigheForecast(f.id, righe.slice(i, i + 500));
-    const nm = righe.filter((r) => r.classe === "NON_MAPPATO");
-    const settimane = [...new Set(righe.map((r) => r.week))].sort((a, b) => a - b);
-    // Amazon manda anche forecast più corti: servono quelli a 13 settimane ("forecast per le prossime 13 settimane")
-    if (settimane.length < SETTIMANE_FORECAST) setMsg((m) => [...m, `⚠ ${file.name}: copre solo ${settimane.length} settimane. Il forecast giusto è quello a ${SETTIMANE_FORECAST} settimane (nella mail: "forecast per le prossime 13 settimane"): controlla di aver scaricato quello.`]);
-    await concludiForecast(f.id, { righe: righe.length, nonMappate: nm.length, settimane });
-    setMsg((m) => [...m, `${file.name} (${linea}): ${righe.length} righe, settimane ${settimane.join(", ")}${nm.length ? ` · ${nm.length} righe NON_MAPPATO (${[...new Set(nm.map((x) => x.serviceType))].join(", ")}): aggiungi la regola nella mappa` : " · nessuna riga NON_MAPPATO"}`]);
+    const date = righe.map((r) => r.data).sort();
+    const inUso = date.length ? await forecastInUso({ linea, da: date[0], a: date[date.length - 1] }).catch(() => null) : [];
+    return { file, nome: file.name, linea, sha: await sha256(buf), righe, settimane: [...new Set(righe.map((r) => r.week))].sort((a, b) => a - b), nm: righe.filter((r) => r.classe === "NON_MAPPATO"), inUso };
   };
-
-  const onFiles = async (files: File[]) => {
-    setLavoro(true); setMsg([]);
-    try {
-      for (const f of files) {
-        try { await carica(f); } catch (e) { setMsg((m) => [...m, `${f.name}: ${e instanceof Error ? e.message : String(e)}`]); }
-      }
-      router.refresh();
-    } finally {
-      setLavoro(false);
+  const prepara = async (files: File[], linea?: "ND" | "SD") => {
+    const letti: Pronto[] = [], senza: File[] = [];
+    for (const f of files) {
+      const l = linea ?? lineaDaNome(f.name);
+      if (!l) { senza.push(f); continue; }
+      try { letti.push(await leggi(f, l)); } catch (e) { setMsg((m) => [...m, `${f.name}: ${e instanceof Error ? e.message : String(e)}`]); }
     }
+    setPronti((p) => [...p, ...letti]); setChiedi((c) => [...c, ...senza]);
+  };
+  const onFiles = async (files: File[]) => {
+    setLavoro(true); setMsg([]); setPronti([]); setChiedi([]);
+    try { await prepara(files); } finally { setLavoro(false); }
+  };
+  const salva = async () => {
+    setLavoro(true);
+    try {
+      for (const p of pronti) {
+        try {
+          const f = await creaForecastFile({ nome: p.nome, sha256: p.sha, linea: p.linea });
+          if ("errore" in f) { setMsg((m) => [...m, `${p.nome}: ${f.errore}`]); continue; }
+          for (let i = 0; i < p.righe.length; i += 500) await aggiungiRigheForecast(f.id, p.righe.slice(i, i + 500));
+          await concludiForecast(f.id, { righe: p.righe.length, nonMappate: p.nm.length, settimane: p.settimane });
+          setMsg((m) => [...m, `${p.nome} (${p.linea}): salvato, ${p.righe.length} righe, settimane ${p.settimane.join(", ")}${p.nm.length ? ` · ${p.nm.length} righe NON_MAPPATO (${[...new Set(p.nm.map((x) => x.serviceType))].join(", ")}): aggiungi la regola nella mappa delle classi` : ""}`]);
+        } catch (e) { setMsg((m) => [...m, `${p.nome}: ${e instanceof Error ? e.message : String(e)}`]); }
+      }
+      setPronti([]); router.refresh();
+    } finally { setLavoro(false); }
   };
 
   return (
     <div className="flex flex-col gap-3">
       <Dropzone titolo="Trascina qui i forecast Amazon" tipi={["forecast"]} aiuto="forecast.carica" accept=".xlsx" multiple lavoro={lavoro} onFiles={onFiles}
-        testo={<><code>PROF_&lt;settimana&gt;_next.xlsx</code> (ND) e <code>PROF_&lt;settimana&gt;_same.xlsx</code> (SD), foglio PROF. Ogni nuovo file sostituisce il precedente per le stesse date; i vecchi restano in elenco.</>} />
-      {chiedi && (
-        <div className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
-          Dal nome di <b>{chiedi.name}</b> non si capisce la linea. È un forecast
-          <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" onClick={async () => { const f = chiedi; setChiedi(null); setLavoro(true); try { await carica(f, "ND"); router.refresh(); } finally { setLavoro(false); } }}>ND (next day)</button>
+        testo={<><code>PROF_&lt;settimana&gt;_next.xlsx</code> (ND) e <code>PROF_&lt;settimana&gt;_same.xlsx</code> (SD), foglio PROF. Prima di salvare vedi il confronto con il forecast in uso; ogni nuovo file sostituisce il precedente per le stesse date, i vecchi restano in elenco.</>} />
+      {chiedi.map((f) => (
+        <div key={f.name} className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
+          Dal nome di <b>{f.name}</b> non si capisce la linea. È un forecast
+          <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" disabled={lavoro} onClick={async () => { setChiedi((c) => c.filter((x) => x !== f)); setLavoro(true); try { await prepara([f], "ND"); } finally { setLavoro(false); } }}>ND</button>
           o
-          <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" onClick={async () => { const f = chiedi; setChiedi(null); setLavoro(true); try { await carica(f, "SD"); router.refresh(); } finally { setLavoro(false); } }}>SD (same day)</button>?
+          <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" disabled={lavoro} onClick={async () => { setChiedi((c) => c.filter((x) => x !== f)); setLavoro(true); try { await prepara([f], "SD"); } finally { setLavoro(false); } }}>SD</button>?
+        </div>
+      ))}
+      {pronti.map((p) => {
+        const conDati = new Set((p.inUso ?? []).map((r) => r.data));
+        const comuni = [...new Set(p.righe.map((r) => r.data))].filter((d) => conDati.has(d)).sort();
+        const nuoveDate = [...new Set(p.righe.map((r) => r.data))].filter((d) => !conDati.has(d)).length;
+        const somma = (xs: { station: string; data: string; routes: number }[]) => { const m: Record<string, number> = {}; for (const r of xs) if (comuni.includes(r.data)) m[r.station] = (m[r.station] ?? 0) + r.routes; return m; };
+        const prima = somma(p.inUso ?? []), adesso = somma(p.righe.map((r) => ({ station: stationForecast(r.station), data: r.data, routes: r.routes })));
+        const stazioni = [...new Set([...Object.keys(prima), ...Object.keys(adesso)])].sort();
+        return (
+          <div key={p.sha} className="flex flex-col gap-2 rounded-control bg-surface p-3">
+            <p className="text-sm"><b>{p.nome}</b> ({p.linea}): {p.righe.length} righe, settimane {p.settimane.join(", ")}. <b>Non ancora salvato.</b></p>
+            {p.settimane.length < SETTIMANE_FORECAST && <p className="text-sm text-warn">⚠ Copre solo {p.settimane.length} settimane: il forecast giusto è quello a {SETTIMANE_FORECAST} settimane (nella mail: &quot;forecast per le prossime 13 settimane&quot;).</p>}
+            {p.nm.length > 0 && <p className="text-sm text-warn">⚠ {p.nm.length} righe NON_MAPPATO ({[...new Set(p.nm.map((x) => x.serviceType))].join(", ")}): dopo il salvataggio aggiungi la regola nella mappa delle classi.</p>}
+            {p.inUso === null ? <p className="text-sm text-ink-muted">Non riesco a leggere il forecast in uso: il confronto non c&apos;è, puoi salvare lo stesso.</p>
+              : comuni.length === 0 ? <p className="text-sm text-ink-muted">Nessun giorno in comune con il forecast in uso ({p.linea}): niente da confrontare.</p>
+              : <ConfrontoPrima titolo={`Rotte ${p.linea} per station: forecast in uso e file nuovo`} prima="in uso" adesso="file nuovo" unita=""
+                  righe={stazioni.map((st) => ({ voce: st, prima: prima[st] ?? null, adesso: adesso[st] ?? null }))}
+                  nota={`Solo i ${comuni.length} giorni che ci sono in tutti e due (dal ${gm(comuni[0])} al ${gm(comuni[comuni.length - 1])})${nuoveDate ? `; il file aggiunge ${nuoveDate} giorni nuovi, che non si confrontano` : ""}. Le rotte sono la somma delle righe del foglio PROF, tutte le classi.`} />}
+          </div>
+        );
+      })}
+      {pronti.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : pronti.length > 1 ? `Conferma e salva i ${pronti.length} file` : "Conferma e salva"}</button>
+          <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setPronti([])}>Annulla</button>
         </div>
       )}
       {msg.length > 0 && <ul className="rounded-control bg-ok-soft px-4 py-3 text-sm">{msg.map((m, i) => <li key={i}>• {m}</li>)}</ul>}

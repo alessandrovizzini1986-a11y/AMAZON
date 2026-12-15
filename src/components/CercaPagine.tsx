@@ -95,7 +95,7 @@ export function CercaPagine({ pagine, segnaposto }: { pagine: Pagina[]; segnapos
   }, []);
   return (
     <>
-      <button type="button" onClick={apri} aria-haspopup="dialog" title="Cerca pagine, station e targhe (Ctrl+K)" aria-label="Cerca"
+      <button type="button" data-tour="cerca" onClick={apri} aria-haspopup="dialog" title="Cerca pagine, station, targhe e altro (Ctrl+K)" aria-label="Cerca"
         className="hidden h-9 items-center gap-2 rounded-control border border-line px-2.5 text-sm text-ink-muted transition-colors hover:border-brand hover:text-ink md:flex">
         <NavIcon name="search" className="h-4 w-4" />
         <kbd className="hidden font-sans text-xs text-ink-faint 2xl:inline">Ctrl K</kbd>

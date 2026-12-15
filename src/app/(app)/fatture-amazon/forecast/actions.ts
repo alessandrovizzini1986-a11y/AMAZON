@@ -68,3 +68,21 @@ export async function fogliExcelForecast(n: number, oggi: string): Promise<Tabel
   const giorno = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(oggi);
   return tabelleExport(await calcolaForecast(nn, giorno));
 }
+
+/**
+ * Il forecast in uso oggi per le date di un file nuovo, per confrontarli prima di salvare (prompt «sito intelligente»,
+ * fase 5): rotte per station e giorno della stessa linea (ND o SD), prese con la stessa regola delle pagine (per ogni
+ * station, giorno e linea vale il file con la versione più alta). Somme fatte dal database, poche centinaia di righe.
+ */
+export async function forecastInUso(input: { linea: "ND" | "SD"; da: string; a: string }): Promise<{ station: string; data: string; routes: number }[]> {
+  const user = await requireUser();
+  assertCan(user, "forecast.import");
+  const x = z.object({ linea: z.enum(["ND", "SD"]), da: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), a: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(input);
+  const [{ versioniForecast }, { statoAlla }] = await Promise.all([import("@/lib/forecastVersioni"), import("@/domain/forecast/storico")]);
+  const vers = (await versioniForecast()).filter((f) => f.linea === x.linea);
+  const g = await db.forecastRoute.groupBy({
+    by: ["fileId", "station", "data"], where: { fileId: { in: vers.map((f) => f.id) }, data: { gte: new Date(`${x.da}T00:00:00Z`), lte: new Date(`${x.a}T00:00:00Z`) } }, _sum: { routes: true },
+  });
+  const righe = g.map((r) => ({ fileId: r.fileId, station: r.station, data: r.data.toISOString().slice(0, 10), cycle: "", classe: "", routes: r._sum.routes ?? 0 }));
+  return statoAlla(vers, righe, "9999-12-31").map((r) => ({ station: r.station, data: r.data, routes: r.routes }));
+}
