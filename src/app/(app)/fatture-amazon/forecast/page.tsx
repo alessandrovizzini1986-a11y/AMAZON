@@ -43,7 +43,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const puoImport = can(user, "forecast.import");
   const versP = serve("file") ? versioniForecast() : null;
   const [d, files, regole, vers, nm] = await Promise.all([
-    serve("file") ? null : calcolaForecast(n, oggi, { conBacktest: serve("confronto") }),
+    serve("file") ? null : calcolaForecast(n, oggi, { conBacktest: serve("confronto"), conAffidabilita: scheda === "previsione" || scheda === "confronto" }),
     serve("file") ? db.forecastFile.findMany({ orderBy: { caricatoIl: "desc" }, select: { id: true, nome: true, linea: true, caricatoIl: true, _count: { select: { righe: true } } } }) : [],
     serve("tariffe") || (puoImport && serve("previsione", "file")) ? db.forecastClasseMap.findMany({ orderBy: [{ serviceType: "asc" }, { cycle: "asc" }, { station: "asc" }] }) : [],
     versP ?? [],
@@ -92,7 +92,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       </nav>
       {(scheda === "previsione" || scheda === "confronto") && <FiltroDs base="/fatture-amazon/forecast" parametri={{ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(scheda !== "previsione" ? { scheda } : {}) }} attiva={dsSel} />}
 
-      {scheda === "previsione" && d && <StimaDelMese stima={d.stima} />}
+      {scheda === "previsione" && d && <StimaDelMese stima={d.stima} affidabilita={d.affidabilita} erroriMese={d.erroriMese} scostamento={d.scostamento} />}
 
       {puoImport && serve("previsione", "file") && <ForecastUpload regole={regole} />}
       {scheda === "previsione" && avvisoNonMappate}

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
 import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
+import { CaricoSettimane } from "@/components/CaricoSettimane";
 import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
 import { bloccato, menuPer } from "@/components/navModel";
@@ -125,6 +126,7 @@ export default async function HomePage() {
         </section>
       )}
 
+      {user.superAdmin && <CaricoSettimane />}
       <section aria-labelledby="sezioni">
         <h2 id="sezioni" className="mb-3 text-[19px] font-semibold">Tutte le sezioni<Guida cosa="Tutte le pagine del sito che puoi aprire, raggruppate come nel menu." da="Il menu del sito: ci sono solo le pagine consentite al tuo ruolo e non nascoste per te." perche="Per arrivare a qualsiasi pagina da qui, con una riga che dice a cosa serve." /></h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
