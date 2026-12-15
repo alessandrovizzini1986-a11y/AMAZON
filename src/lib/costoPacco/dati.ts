@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { unstable_cache as cacheCpp } from "next/cache";
+import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { contoEconomico } from "@/lib/conto/dati";
 import { caricaCostoPerRotta } from "@/lib/personale/costoRotta";
 import { costoPerPaccoStazione, type RigaCpp, type Voce, type VolumeDriverGiorno, type VolumeStazioneGiorno } from "@/lib/costo-pacco/calcolo";
@@ -178,8 +179,18 @@ async function qualitaCalcolo(da: string, a: string) {
 export async function driverDnrInSalita() {
   const cop = await copertura();
   if (!cop) return null;
-  const da = new Date(Date.parse(`${cop.a}T00:00:00Z`) - 100 * 864e5).toISOString().slice(0, 10);
-  const [righe, trasp] = await Promise.all([volumiDriver(da, cop.a), db.transporterAmazon.findMany({ select: { transporterId: true, nomeAmazon: true } })]);
+  // le somme per driver e station le fa il database (due finestre: le ultime 4 settimane e le 8 prima): al sito arrivano
+  // poche centinaia di totali invece di decine di migliaia di righe giornaliere. Stessa regola, stesso risultato
+  // (DLZ3 dentro DLZ2, DVN5 e DVN6 dentro DVN1, come accorpaDriver).
+  const g = (n: number) => new Date(Date.parse(`${cop.a}T00:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+  const r2 = g(14), r1 = g(14 + 27), p1 = g(14 + 27 + 56);
+  const somme = (da: string, a: string) => db.volumeDriverGiorno.groupBy({ by: ["transporterId", "stazione"], where: { data: { gte: da, lte: a } }, _sum: { consegnati: true, dnr: true } });
+  const vicino = new Date(Date.parse(`${r1}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  const [rec, pri, trasp] = await Promise.all([somme(r1, r2), somme(p1, vicino), db.transporterAmazon.findMany({ select: { transporterId: true, nomeAmazon: true } })]);
+  const righe = [
+    ...rec.map((x) => ({ data: r1, stazione: dsAmazon(x.stazione), transporterId: x.transporterId, consegnati: x._sum.consegnati ?? 0, dnr: x._sum.dnr ?? 0 })),
+    ...pri.map((x) => ({ data: p1, stazione: dsAmazon(x.stazione), transporterId: x.transporterId, consegnati: x._sum.consegnati ?? 0, dnr: x._sum.dnr ?? 0 })),
+  ];
   const nomi = new Map(trasp.map((t) => [t.transporterId, t.nomeAmazon]));
   return { fine: cop.a, driver: dnrInSalita(righe, cop.a).map((d) => ({ ...d, nome: nomi.get(d.transporterId) ?? "" })) };
 }
@@ -207,7 +218,7 @@ export async function riassuntoCruscotto(anno: string) {
     const base = { fineDati: v.copertura.a, ultimoImport: v.ultimo?.creatoIl ?? null };
     if (!rm) return { mese: null, totale: null, perDs: [], ytd: null, ytdPerDs: [], inclusi: [], inArrivo: null, ...base };
     return { mese: rm.mese, totale: rm.riga, perDs: rm.perDs, ytd: rm.ytd, ytdPerDs: rm.ytdPerDs, inclusi: rm.inclusi, inArrivo: rm.inArrivo, ...base };
-  }, ["costo-pacco-cruscotto", anno], { revalidate: 600, tags: ["cruscotto"] })();
+  }, ["costo-pacco-cruscotto", anno, await versioneDati()], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })();
 }
 
 /** Km pagati da Amazon per rotta, per DS e mese (o giorno), dalle fatture. Pronta per quando il titolare la chiederà. */
@@ -234,7 +245,7 @@ async function versioneCpp(): Promise<string> {
 }
 const tenuta = <A extends unknown[], T>(nome: string, f: (...a: A) => Promise<T>) => async (...a: A): Promise<T> => {
   const v = await versioneCpp();
-  return cacheCpp(() => f(...a), ["costo-pacco", nome, JSON.stringify(a), v], { revalidate: 600, tags: ["cruscotto", "costo-pacco"] })();
+  return cacheCpp(() => f(...a), ["costo-pacco", nome, JSON.stringify(a), v, await versioneDati()], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto", "costo-pacco"] })();
 };
 export const vistaStazioni = tenuta("stazioni", vistaStazioniCalcolo);
 export const vistaDriver = tenuta("driver", vistaDriverCalcolo);
