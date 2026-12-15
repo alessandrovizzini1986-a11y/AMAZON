@@ -1,5 +1,7 @@
 "use client";
 
+import { BadgeDato } from "@/components/BadgeDato";
+
 import { useMemo, useState } from "react";
 import { Guida } from "@/components/Guida";
 import { Quota, fmtQuota, quota } from "@/components/Quota";
@@ -90,6 +92,7 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
   return (
     <div className="flex flex-col gap-5">
       <div className="card p-4 text-sm text-slate-700">
+        <p className="mb-2"><BadgeDato info={{ stato: mesiBuste.some((m) => !mesiPayroll.includes(m)) ? "stima" : "definitivo", periodo: mesi.length > 1 ? `${nomeMese(mesi[0])}–${nomeMese(mesi.at(-1)!)}` : nomeMese(mesi[0]), fonte: "payroll (dove c'è) o buste paga, rotte dal calendario delle buste", nota: mesiBuste.some((m) => !mesiPayroll.includes(m)) ? "Nei mesi senza payroll il costo è stimato dalle buste × 1,3." : "Solo mesi con il payroll del mese e del mese dopo." }} /></p>
         <p><b>Come si calcola.</b> Costo del mese di lavoro = parte fissa del suo payroll (paga base, ratei di 13ª/14ª, ferie, TFR, indennità fisse) + parte variabile del payroll del mese dopo (trasferte, straordinari, festività, carenza e integrazione, assenze trattenute), con gli oneri. Rotte = giornate lavorate (più di 4 ore) dal calendario delle buste.</p>
         <p className="mt-1"><b>Costo delle assenze</b> = quanto si è pagato per le rotte non fatte per malattia, infortunio e tutte le altre assenze (anche quelle tutelate: sono comunque un costo). Ferie e ROL sono fisiologici: restano dentro il costo per rotta, ma non nel costo delle assenze. &quot;Senza assenze&quot; = quanto costerebbe la rotta se quei giorni li avesse lavorati.</p>
         <p className="mt-1"><b>Senza payroll</b> il costo viene dalle buste: (competenze + quota TFR) × 1,3, il coefficiente tarato sul payroll vero (contributi, INAIL e ratei compresi). Il payroll, dove c&apos;è, vince.</p>

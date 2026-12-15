@@ -224,6 +224,17 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
         </ul>
       )}
 
+      {/* copertura dichiarata in testa (prompt «sito intelligente», fase 1): su quante righe il controllo ha potuto lavorare */}
+      {(() => {
+        const tutte = Object.values(perStato).reduce((t, n) => t + n, 0), nv = perStato.NON_VERIFICABILE;
+        if (!tutte) return null;
+        return (
+          <p className={`rounded-control px-3 py-2 text-sm ${nv / tutte > 0.25 ? "bg-warn-soft" : "bg-surface-sunken"}`}>
+            <b>Copertura: {num(tutte - nv)} righe su {num(tutte)} si possono verificare ({Math.round(((tutte - nv) / tutte) * 100)}%)</b>; le altre {num(nv)} non sono verificabili (furgone senza telematica, giorno non scaricato, ora mancante o file Q8 che non arriva fin lì). Anomalie e regolari valgono solo per le righe verificabili.
+            <Guida cosa="Su quante righe del mese il confronto tra Q8 e telematica ha potuto lavorare." da="Le stesse righe delle schede qui sotto: pagamenti Q8 e rifornimenti visti dalla telematica." come="Righe verificabili = tutte le righe meno le non verificabili; percentuale sulle righe totali della flotta e del mese scelti." perche="Zero anomalie su poche righe verificabili non vuol dire che è tutto a posto." />
+          </p>
+        );
+      })()}
       {/* schede: riepilogo della flotta (e targa) scelta; le righe archiviate non contano */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-guida="schede">
         <div className="card p-3 md:p-4">

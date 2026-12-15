@@ -1,4 +1,5 @@
 import { Guida } from "@/components/Guida";
+import { BadgeDato } from "@/components/BadgeDato";
 import Link from "next/link";
 import type { RigaStimaMese } from "@/domain/forecast/stimaMese";
 
@@ -37,7 +38,7 @@ export function StimaDelMese({ stima }: { stima: RigaStimaMese[] }) {
           ];
           return (
             <div key={m}>
-              <h3 className="mb-2 font-semibold">{MESI[Number(m.slice(5))]} {m.slice(0, 4)} — {eur(T)} € stimati {T ? <span className="text-sm font-normal text-ink-muted">({pct(F / T)} già fatturato)</span> : null}</h3>
+              <h3 className="mb-2 font-semibold">{MESI[Number(m.slice(5))]} {m.slice(0, 4)} — {eur(T)} € stimati {T ? <span className="text-sm font-normal text-ink-muted">({pct(F / T)} già fatturato)</span> : null} <BadgeDato info={{ stato: "stima", periodo: `${MESI[Number(m.slice(5))]} ${m.slice(0, 4)}`, fonte: "fatture già sul sito + forecast di Amazon per i giorni che mancano", nota: "Non è un fatturato: è la previsione del mese intero. L'affidabilità storica del forecast arriva con la fase 3." }} /></h3>
               <div className="overflow-x-auto"><table className="table-base text-sm">
                 <thead><tr><th>Voce</th>{ds.map((d) => <th key={d} className="text-right">{d}</th>)}<th className="text-right">Totale</th></tr></thead>
                 <tbody>{righe.map(([l, f, t]) => <tr key={l} className={l === "Totale stimato" ? "font-semibold" : ""}><td>{l}</td>{ds.map((d) => <td key={d} className={`text-right font-mono ${l === "Giorni senza dati" && r(d).giorniSenza ? "bg-warn-soft text-warn" : ""}`}>{f(d)}</td>)}<td className="text-right font-mono">{t}</td></tr>)}</tbody>

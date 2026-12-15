@@ -2,6 +2,7 @@ import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { meseScelto } from "@/lib/meseServer";
 import { SelettoreMese } from "@/components/SelettoreMese";
+import { MeseIncompleto } from "@/components/MeseIncompleto";
 import { SchedePagina } from "@/components/SchedePagina";
 import { PageHeader } from "@/components/ui";
 import { Quota } from "@/components/Quota";
@@ -50,6 +51,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Soldi · Amazon · parcheggi, pedaggi, carburante, training" title="Rimborsi"
         subtitle="Per ogni DS quanto Amazon ci ha rimborsato in fattura e quanto abbiamo speso, IVA esclusa. Differenza in rosso = rimborsato meno del costo: da controllare o contestare." />
+      <MeseIncompleto mesi={[mese]} domini={["fatturato", "carburante", "pedaggi", "consuntivo"]} cosa="rimborsi e costi" />
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href="/fatture-amazon/rimborsi" />
         <ExportRimborsi anno={anno} />

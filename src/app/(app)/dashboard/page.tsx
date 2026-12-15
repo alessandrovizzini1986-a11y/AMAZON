@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
+import { BadgeDato } from "@/components/BadgeDato";
 import { PageHeader, SourceNote } from "@/components/ui";
 import { fmtEurInt, fmtNum } from "@/lib/format";
 import { Quota, fmtQuota, quota } from "@/components/Quota";
@@ -133,6 +134,7 @@ export default async function DashboardPage({
         }
       />
 
+      <p className="-mt-4 mb-4 text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `oggi, ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`, fonte: "anagrafica dei mezzi (Mezzi, aggiornata dalla Lista Targhe)", nota: "È la fotografia di oggi: non è il costo di un mese. Il costo vero dei furgoni del mese è nel Conto economico (fatture Europcar dove ci sono)." }} /> Fotografia di oggi della flotta: canoni di contratto, non il costo fatturato del mese.</p>
       {/* KPI */}
       <div className={`mb-6 grid grid-cols-2 gap-3 md:gap-4 ${kpiCount === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Kpi k="flotta.veicoli" label="Veicoli in flotta" value={fmtNum(totVeicoli)} note="esclusi sostitutivi e dismessi; il Cruscotto conta i furgoni disponibili per le rotte (senza quelli a uso ufficio)" href={fleetHref(stationFilter)} />
