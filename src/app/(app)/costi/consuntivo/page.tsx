@@ -10,6 +10,7 @@ import { AggiornaParametri, ConsuntivoClient, SalvaRiconciliazione } from "./Con
 import { db } from "@/lib/db";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import { Quota } from "@/components/Quota";
+import { Fornitori } from "./Fornitori";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Consuntivo costi del personale — FleetDSP" };
@@ -19,10 +20,11 @@ const it = (m: string) => m.split("-").reverse().join("/");
 const pct = (s: number, c: number) => (c ? `${(((s - c) / c) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always" })} %` : "—");
 const BG: Record<Colore, string> = { verde: "bg-ok-soft text-ok", giallo: "bg-warn-soft text-warn", rosso: "bg-danger-soft text-danger", neutro: "" };
 
-export default async function ConsuntivoPage({ searchParams }: { searchParams: Promise<{ mese?: string }> }) {
+export default async function ConsuntivoPage({ searchParams }: { searchParams: Promise<{ mese?: string; cerca?: string; f?: string; cdc?: string }> }) {
   const user = await utenteCosti("costi.view");
   const [adit, pay, versioni, par] = await Promise.all([mesiAdit(), mesiPayroll(), versioniCDL(), parametri()]);
-  const q = (await searchParams).mese;
+  const sp = await searchParams;
+  const q = sp.mese;
   const mesi = [...new Set([...adit.map((a) => a.mese), ...pay.map((p) => mesePrec(p.mese))])].sort().reverse();
   const mese = q && /^\d{4}-\d{2}$/.test(q) ? q : mesi[0] ?? null;
   // fatturato Amazon per mese e DS: imponibile delle righe di fattura, come i ricavi del Conto economico (src/lib/conto/dati.ts)
@@ -134,6 +136,8 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
             <tbody>{pay.map((a) => <tr key={a.mese}><td><Link className="underline" href={`?mese=${mesePrec(a.mese)}`}>{it(a.mese)}</Link></td><td className="text-right font-mono">{a.righe.toLocaleString("it-IT")}</td><td className="text-right font-mono">{eur(a.importo)}<Quota valore={a.importo} base={fattDi(mesePrec(a.mese))} su="" className="block" /></td></tr>)}</tbody></table>
         </div>
       </section>
+
+      <Fornitori cerca={(sp.cerca ?? "").slice(0, 80)} fornitore={sp.f != null ? sp.f.slice(0, 200) : null} cdc={sp.cdc === "5565" ? "5565" : "5569"} mese={q && /^\d{4}-\d{2}$/.test(q) ? q : null} />
     </div>
   );
 }
