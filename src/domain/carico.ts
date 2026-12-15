@@ -1,0 +1,26 @@
+/**
+ * Carico delle scadenze per settimana (prompt «sito intelligente», fase 3): non solo l'elenco delle date, ma quante cose
+ * scadono ogni settimana e quali settimane sono colli di bottiglia. Regola dichiarata: collo di bottiglia = settimana con
+ * almeno `minimo` scadenze e almeno `fattore` volte la media delle settimane guardate (proposta, da confermare).
+ */
+export type TipoScadenza = "std" | "sic" | "compliance" | "mezzi";
+export const NOME_TIPO: Record<TipoScadenza, string> = { std: "Contratti STD che finiscono", sic: "Contratti a termine SIC", compliance: "Documenti Compliance", mezzi: "Bollo, revisione, assicurazione" };
+export const SOGLIE_CARICO = { minimo: 10, fattore: 1.5 } as const;
+
+export type Evento = { giorno: string; tipo: TipoScadenza };
+export type RigaCarico = { settimana: string; perTipo: Record<TipoScadenza, number>; totale: number; collo: boolean };
+
+const addGiorni = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+export function carico(eventi: Evento[], settimane: string[], soglie = SOGLIE_CARICO): RigaCarico[] {
+  const righe = settimane.map((w) => {
+    const fine = addGiorni(w, 6);
+    const dentro = eventi.filter((e) => e.giorno >= w && e.giorno <= fine);
+    const perTipo = { std: 0, sic: 0, compliance: 0, mezzi: 0 } as Record<TipoScadenza, number>;
+    for (const e of dentro) perTipo[e.tipo]++;
+    return { settimana: w, perTipo, totale: dentro.length, collo: false };
+  });
+  const media = righe.length ? righe.reduce((a, r) => a + r.totale, 0) / righe.length : 0;
+  for (const r of righe) r.collo = r.totale >= soglie.minimo && r.totale >= soglie.fattore * media;
+  return righe;
+}

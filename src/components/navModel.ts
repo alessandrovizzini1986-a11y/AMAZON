@@ -26,6 +26,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/presenze", label: "Presenze", icon: "presenze", perm: "presenze.view", descr: "tracking, controllo settimanale e fine mese" },
       { href: "/personale-buste", label: "Buste paga", icon: "euro", perm: "users.manage", descr: "costo, straordinari, ferie e permessi, multe e danni" },
       { href: "/personale-assenze", label: "Assenze e infortuni", icon: "dashboard", perm: "users.manage", descr: "malattia e infortuni di SIC e STD: dove intervenire" },
+      { href: "/personale-fabbisogno", label: "Persone per le rotte", short: "Per le rotte", icon: "presenze", perm: "users.manage", descr: "quante persone serviranno nelle prossime settimane, e i contratti da rinnovare" },
       { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)" },
       { href: "/personale-buste/anagrafica", label: "Anagrafica HR completa", short: "Anagrafica HR", icon: "users", perm: "users.manage", descr: "la scheda di ogni persona dal file HR" },
       { href: "/divise-dpi", label: "Divise e DPI", icon: "orders", perm: "spedizioni.view", descr: "giacenze dal form di inventario e ordini" },
@@ -75,6 +76,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", descr: "cosa non va: una riga per controllo, con i casi aperti" },
       { href: "/personale-buste/controlli", label: "Controlli sulle buste", short: "Buste", icon: "audit", perm: "users.manage", descr: "forfait, assenze non retribuite, trattenute, carenza" },
       { href: "/compliance", label: "Compliance Tool", icon: "audit", perm: "compliance.view", descr: "documenti da caricare sul portale: chi, entro quando, cosa manca" },
+      { href: "/controlli/anomalie", label: "Anomalie dei numeri per rotta", short: "Anomalie", icon: "audit", perm: "users.manage", descr: "costi e ricavi per rotta fuori dal solito, con il perché" },
       { href: "/controlli/totali", label: "Totali a confronto", short: "Totali", icon: "audit", perm: "users.manage", descr: "persone e mezzi contati nelle varie pagine: perché i numeri sono diversi" },
     ],
   },
@@ -159,7 +161,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/cruscotto", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/cruscotto", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);

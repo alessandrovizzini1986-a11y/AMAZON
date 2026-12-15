@@ -7,12 +7,19 @@ import { addGiorni, chiusa, inizioSettimana } from "@/domain/forecast/settimane"
 import { versioniForecast } from "@/lib/forecastVersioni";
 import { statoAlla } from "@/domain/forecast/storico";
 import { mesiStima, stimaMese, type RigaStimaMese } from "@/domain/forecast/stimaMese";
+import { affidabilita, scomponi, type Affidabilita, type ErroreMese } from "@/domain/forecast/affidabilita";
+import { CLASSI_EXTRA_PREVISTE } from "@/domain/forecast/tariffe";
+import { isRotta } from "@/domain/fatture/classifica";
 
 export type DatiForecast = {
   oggi: string; n: number; cal: Calibrazione; previsione: (Previsione & { fatturato: number | null })[]; mesi: Record<string, Record<string, number>>;
   backtest: Backtest[]; nonMappate: number;
   /** stima del mese: fatturato + previsto per le settimane non ancora fatturate */
   stima: RigaStimaMese[];
+  /** backtest dei mesi chiusi con il forecast com'era il giorno prima del mese, e l'affidabilità per DS (fase 3) */
+  erroriMese: ErroreMese[]; affidabilita: Affidabilita[];
+  /** mese in corso: settimane già fatturate contro il forecast di inizio mese, con lo scostamento scomposto */
+  scostamento: { mese: string; dal: string | null; righe: ({ ds: string; previsto: number; reale: number; rotteP: number; rotteR: number } & NonNullable<ReturnType<typeof scomponi>>)[] };
 };
 
 /**
@@ -65,7 +72,7 @@ export function tabelleExport(d: DatiForecast): TabellaExport[] {
 /** Calibrazione, previsione delle settimane aperte e backtest delle settimane chiuse con forecast. */
 /** `conBacktest: false` salta il confronto con le settimane chiuse (serve solo alla scheda "Previsto e fatturato" e all'Excel; Costi a fine mese usa la stima). */
 /** `vers`: le versioni dei file, se chi chiama le ha già chieste (così non si leggono due volte). */
-export async function calcolaForecast(n: number, oggi: string, { conBacktest = true, vers: versGia }: { conBacktest?: boolean; vers?: ReturnType<typeof versioniForecast> } = {}): Promise<DatiForecast> {
+export async function calcolaForecast(n: number, oggi: string, { conBacktest = true, conAffidabilita = conBacktest, vers: versGia }: { conBacktest?: boolean; conAffidabilita?: boolean; vers?: ReturnType<typeof versioniForecast> } = {}): Promise<DatiForecast> {
   // prima e ultima data del forecast: bastano a sapere da quando servono le fatture, così rotte e fatture si leggono insieme
   const estremi = await db.forecastRoute.aggregate({ _min: { data: true }, _max: { data: true } });
   const minFc = estremi._min.data?.toISOString().slice(0, 10) ?? null, maxFc = estremi._max.data?.toISOString().slice(0, 10) ?? null;
@@ -105,5 +112,39 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
     for (const w of [...fcSett.keys()].sort()) backtest.push(...confronta(prevedi(fcSett.get(w)!, calibraPrima(sett, n, oggi, w)), sett.di([w])));
   }
   const stima = stimaMese({ righe, previsioni: prevedi(fc, cal), mesi });
-  return { oggi, n, cal, previsione, mesi: perMese(previsione), backtest, stima, nonMappate: fc.filter((r) => r.classe === "NON_MAPPATO").reduce((s, r) => s + r.routes, 0) };
+
+  // ── affidabilità: per i mesi chiusi il forecast com'era il giorno prima del mese (mai una versione arrivata dopo),
+  // tariffe calibrate sulle settimane prima del mese; fatturato confrontabile = rotte + extra previsti, come il backtest settimanale
+  const erroriMese: ErroreMese[] = [];
+  let scostamento: DatiForecast["scostamento"] = { mese: oggi.slice(0, 7), dal: null, righe: [] };
+  if (conAffidabilita) {
+    const storico = rotte.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes }));
+    const vigiliaDi = (m: string) => addGiorni(`${m}-01`, -1);
+    const fcAlla = (m: string) => statoAlla(vers, storico, vigiliaDi(m)).map((r) => ({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }));
+    const confrontabile = (r: RigaCalibrazione) => isRotta(r.classe) || CLASSI_EXTRA_PREVISTE.includes(r.classe);
+    const meseOggi = oggi.slice(0, 7);
+    for (let k = 6; k >= 1; k--) {
+      const d = new Date(Date.UTC(Number(meseOggi.slice(0, 4)), Number(meseOggi.slice(5, 7)) - 1 - k, 1)), m = d.toISOString().slice(0, 7);
+      const fcM = fcAlla(m).filter((r) => r.data.slice(0, 7) === m);
+      if (!fcM.length) continue;
+      const prima = righe.filter((r) => r.data < `${m}-01`);
+      const calM = calibra(prima, finestra(prima, n, vigiliaDi(m)));
+      for (const x of stimaMese({ righe: [], previsioni: prevedi(fcM, calM), mesi: [m] })) {
+        if (x.giorniSenza > 0 || !x.previsto) continue; // il forecast di allora non copriva tutto il mese: non si giudica
+        const reale = righe.filter((r) => r.ds === x.ds && r.data.slice(0, 7) === m && confrontabile(r)).reduce((t, r) => t + r.avere, 0);
+        if (reale > 0) erroriMese.push({ mese: m, ds: x.ds, previsto: Math.round(x.previsto), reale: Math.round(reale) });
+      }
+    }
+    // mese in corso: settimane già fatturate contro il forecast di inizio mese
+    const fcOggi = fcAlla(meseOggi);
+    const calOggi = calibra(righe.filter((r) => r.data < `${meseOggi}-01`), finestra(righe.filter((r) => r.data < `${meseOggi}-01`), n, vigiliaDi(meseOggi)));
+    const sett = righePerSettimana(righe);
+    const settimaneMese = [...new Set(righe.filter((r) => r.data.slice(0, 7) === meseOggi).map((r) => inizioSettimana(r.data)))].sort();
+    const bt = settimaneMese.flatMap((w) => confronta(prevedi(fcOggi.filter((r) => inizioSettimana(r.data) === w), calOggi), sett.di([w])));
+    const per = new Map<string, { previsto: number; reale: number; rotteP: number; rotteR: number }>();
+    for (const b of bt) { const y = per.get(b.ds) ?? { previsto: 0, reale: 0, rotteP: 0, rotteR: 0 }; y.previsto += b.previsto; y.reale += b.reale; y.rotteP += b.rottePreviste; y.rotteR += b.rotteFatturate; per.set(b.ds, y); }
+    const righeS = [...per].map(([ds, y]) => ({ ds, ...y, ...scomponi({ previsto: y.previsto, rotte: y.rotteP }, { reale: y.reale, rotte: y.rotteR })! })).filter((x) => x.scostamento !== undefined);
+    scostamento = { mese: meseOggi, dal: settimaneMese[0] ?? null, righe: righeS.sort((a, b) => a.ds.localeCompare(b.ds)) };
+  }
+  return { oggi, n, cal, previsione, mesi: perMese(previsione), backtest, stima, erroriMese, affidabilita: affidabilita(erroriMese), scostamento, nonMappate: fc.filter((r) => r.classe === "NON_MAPPATO").reduce((s, r) => s + r.routes, 0) };
 }
