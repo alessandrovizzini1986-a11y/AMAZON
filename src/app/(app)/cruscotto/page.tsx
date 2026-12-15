@@ -5,6 +5,9 @@ import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
+import { MeseIncompleto } from "@/components/MeseIncompleto";
+import { meseSpostato as meseSpostatoM } from "@/lib/mesi";
+import { oggiRoma } from "@/lib/compliance/dati";
 import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
 import { datiCruscotto } from "@/lib/cruscotto";
 import type { RigaCruscotto } from "@/domain/cruscotto";
@@ -99,6 +102,7 @@ export default async function CruscottoPage() {
   const t = c.totale;
   const righe = [...c.righe, t];
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+  const meseOggi = oggiRoma().slice(0, 7);
   const dCorr = pct(t.fattCorr, t.fattPrecStessiGiorni), dFc = pct(t.rotteCorr, t.rotteForecast);
   const corrFino = c.taglioCorrMin === c.taglioCorrMax ? `fino al ${ggmm(c.taglioCorrMax)}` : `tra il ${ggmm(c.taglioCorrMin)} e il ${ggmm(c.taglioCorrMax)} secondo la station`;
   const mesiPers = periodo(c.mesiPersonale);
@@ -125,6 +129,7 @@ export default async function CruscottoPage() {
       <PageHeader eyebrow={`Oggi · Cruscotto · ${oggi}`} title={`Ciao ${user.name.split(" ")[0]}, ecco come sta andando`}
         subtitle={`Capacità, fatturato, rotte e costi per rotta, station per station. Importi IVA esclusa. Tocca la “i” accanto a un numero per vedere da dove viene.${" "}Conti fatti alle ${new Date(c.calcolatoAlle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati, al più tardi dopo un'ora.`} />
       <AvvisoDatiMancanti />
+      <MeseIncompleto mesi={[meseSpostatoM(meseOggi, -1), meseOggi]} domini={["fatturato", "portale", "presenze-sic", "presenze-std", "carburante", "consuntivo"]} cosa="i numeri del Cruscotto per quel mese" />
       <p className="text-xs text-ink-muted">Ogni numero grande ha il suo periodo e il suo stato: <span className="badge-ok">definitivo</span> <span className="badge-warn">parziale</span> (mese in corso, solo i giorni già fatturati) <span className="badge-info">stima</span> <span className="badge-danger">manca</span>. Non confrontare un numero parziale con uno di un mese intero. Persone e mezzi si contano in modo diverso nelle varie pagine: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>
       <div className="flex flex-wrap gap-2 text-sm print:hidden">
         <Link href="/home" className="btn-secondary">Cose da fare</Link>

@@ -49,6 +49,8 @@ export const GRUPPI: Gruppo[] = [
   },
   {
     id: "soldi", label: "Soldi", icon: "euro", voci: [
+      // in cima: «Soldi» sul telefono apre il Conto economico (titolare 15/12/2026)
+      { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
       { href: "/fatture-amazon", label: "Fatture", icon: "receipt", perm: "fatture.registro", descr: "importa i PDF, registro e allineamento", sez: "amazon" },
       { href: "/fatture-amazon/fatturato", label: "Fatturato", icon: "dashboard", perm: "fatturato.view", descr: "per mese, DS e classe", sez: "amazon" },
       { href: "/fatture-amazon/rimborsi", label: "Rimborsi", icon: "euro", perm: "fatturato.view", descr: "parcheggi, pedaggi, carburante, training", sez: "amazon" },
@@ -60,7 +62,6 @@ export const GRUPPI: Gruppo[] = [
       { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox", sez: "costi" },
       { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", short: "Ferie e ROL", icon: "euro", perm: "users.manage", descr: "quanto valgono ferie e permessi non goduti, e cosa scade a marzo", sez: "costi" },
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze" },
-      { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
       { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante", sez: "spese" },
       { href: "/carburante-telepass/telepass", label: "Telepass del mese", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
       { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "spese" },

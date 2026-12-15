@@ -46,6 +46,14 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tessere.map((t) => <NumeroDettaglio key={t.l} etichetta={LIVELLI[t.l]} valore={t.v} href={filtro === t.l ? "/controlli#elenco" : `/controlli?livello=${t.l}#elenco`} attivo={filtro === t.l} anteprima={t.v <= 15 ? anteprima(t.l) : undefined} totaleRighe={t.v} tono={t.v ? t.t : undefined} guida={t.g} />)}
       </div>
+      {/* «tutto a posto» solo con zero casi, zero controlli senza dato e zero punti ciechi (prompt «sito intelligente», fase 1) */}
+      {(() => {
+        const ciechi = s.find((x) => x.id === "punti-ciechi")?.casi ?? null;
+        const tuttoOk = n("rosso") + n("guarda") + n("nd") === 0;
+        return tuttoOk
+          ? <p className="text-sm font-semibold text-ok">Tutto a posto: nessun caso aperto, nessun controllo senza dato, nessun punto cieco.</p>
+          : <p className="text-sm">Non si può dire che è tutto a posto{ciechi ? <>: tra l&apos;altro mancano dati che dovevano già esserci (<Link className="text-brand underline" href="/caricamenti?sezione=registro#punti-ciechi">{ciechi} punti ciechi</Link>), e i numeri che ne dipendono sono stime</> : ciechi === null ? ": il registro di completezza non è stato letto" : ""}.</p>;
+      })()}
       <section id="elenco" className="card scroll-mt-4 p-4 md:p-5">
         <h2 className="text-[19px] font-semibold">I controlli{filtro ? ` · ${LIVELLI[filtro]} — ${righe.length}` : ""}{filtro && <Link href="/controlli#elenco" className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa="Una riga per ogni controllo che il sito sa fare, con il numero di casi aperti oggi." da="Ogni numero viene dalla pagina che fa quel controllo: qui non si rifà nessun conto." come="Rosso = controllo grave con casi aperti; giallo = segnali da valutare; verde = nessun caso; grigio = manca il dato. Tocca il numero dei casi per aprire il controllo." perche="Per non dover ricordare dove sta ogni controllo: si parte da qui." /></h2>
         <div className="mt-2">

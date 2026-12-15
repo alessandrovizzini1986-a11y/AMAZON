@@ -1,6 +1,8 @@
 import "server-only";
 import { meseSpostato } from "@/lib/mesi";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
+import { registroCompletezza } from "@/lib/completezza";
+import { DOMINIO, puntiCiechi } from "@/domain/completezza";
 import { db } from "@/lib/db";
 import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
 import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
@@ -33,7 +35,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -46,6 +48,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     // gli stessi incroci dell'organico e lo stesso file STD degli avvisi di Da fare (home): una funzione sola per i due posti
     nonAnno(() => incrociOrganico()), nonAnno(() => ultimaQueryStd()), nonAnno(() => datiOreAdecco()), nonAnno(() => scadenzeMezzi()),
     nonAnno(async () => ({ cop: await copertura(), ultimo: await ultimoImport() })), nonAnno(() => driverDnrInSalita()), nonAnno(() => rottePagateMenoCaricate()),
+    nonAnno(() => registroCompletezza(oggi)),
   ]);
   // presenze del mese scorso salvate con Presenze → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -84,6 +87,11 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "ore-adecco", gruppo: "Buste paga", titolo: "Ore pagate da Adecco diverse dal tracking", casi: oreAdecco?.mese ? adeccoDiv : null,
     dettaglio: oreAdecco?.mese ? (() => { const piu = oreAdecco.righe.filter((r) => r.esito === "PAGA_DI_PIU" || r.esito === "SOLO_ADECCO"); const ore = Math.round(piu.reduce((t, r) => t + r.differenza, 0)); return `mese ${oreAdecco.mese.split("-").reverse().join("/")}: ${piu.length} persone pagate più del tracking (${ore} h)`; })() : "manca un mese con il Report ore lavorate e il tracking insieme", href: "/personale-buste?scheda=tracking#adecco",
     guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costi → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
+  // punti ciechi del registro di completezza: «tutto a posto» solo se non ce ne sono (prompt «sito intelligente», fase 1)
+  const ciechi = registro ? puntiCiechi(registro.righe) : null;
+  metti({ id: "punti-ciechi", gruppo: "Dati", titolo: "Dati che dovevano esserci e mancano (punti ciechi)", casi: ciechi ? ciechi.length : null,
+    dettaglio: ciechi?.length ? [...new Set(ciechi.map((x) => DOMINIO[x.dominio].nome))].slice(0, 4).join(" · ") : ciechi ? "tutti i dati dovuti ci sono" : "", href: "/caricamenti?sezione=registro#punti-ciechi",
+    guida: { cosa: "Dati del sito che dovevano già esserci (scadenza passata) e non ci sono, contati per dato e station.", da: "il registro di completezza in Archivio → Caricamenti", come: "Righe del registro con almeno un mese oltre la scadenza: tracking entro il 5 del mese dopo, buste entro il 27, fatture e Q8 entro 7 giorni, ADIT entro 5 settimane e le altre regole scritte nel registro.", perche: "Un dato che manca non vale zero: finché ci sono punti ciechi i numeri che ne dipendono sono stime, e i controlli non possono dire che è tutto a posto." } });
   const mancaPres = presenze ? STATION_ORDINE.flatMap((st) => (["SIC", "STD"] as const).filter((g) => !presenze.some((x) => x.station === st && x.gruppo === g)).map((g) => `${st} ${g}`)) : null;
   // nei primi 5 giorni del mese il mese scorso si sta ancora chiudendo: giallo; dopo, rosso
   metti({ id: "presenze-mese", gruppo: "Buste paga", titolo: "Presenze del mese scorso salvate", casi: mancaPres ? mancaPres.length : null, grave: Number(oggi.slice(8)) > 5,

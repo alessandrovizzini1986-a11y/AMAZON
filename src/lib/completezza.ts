@@ -1,0 +1,147 @@
+import "server-only";
+import { unstable_cache } from "next/cache";
+import { db } from "@/lib/db";
+import { getConfigStringArray } from "@/lib/config";
+import { oggiRoma } from "@/lib/compliance/dati";
+import { dsAmazon } from "@/domain/fatture/fatturato";
+import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
+import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
+import {
+  DOMINI, DOMINIO, cellaGiorni, cellaMese, giornoSpostato, meseDi, meseSpostato, responsabili, ultimoGiorno,
+  type Cella, type IdDominio, type RigaRegistro,
+} from "@/domain/completezza";
+
+const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
+const pad = (n: number) => String(n).padStart(2, "0");
+const DS = STATION_ORDINE, DS_GLS = [...STATION_ORDINE, "GLS"];
+
+export type Registro = {
+  oggi: string; mesi: string[]; mostrati: string[]; righe: RigaRegistro[];
+  responsabili: Partial<Record<IdDominio, string>>;
+  /** station senza dispositivi Telepass in nessuna elaborazione dell'anno: lì il pedaggio è zero vero, non un buco */
+  senzaTelepass: string[];
+};
+
+/**
+ * Registro di completezza: per ogni dato del sito, station e mese dell'anno, se c'è, se è atteso o se manca (regole in
+ * src/domain/completezza.ts). Solo somme e massimi fatti dal database: al sito arrivano poche centinaia di righe.
+ * Si tiene in cache finché non cambiano i dati (versioneDati), al massimo un'ora.
+ */
+export async function registroCompletezza(oggi = oggiRoma()): Promise<Registro> {
+  const v = await versioneDati();
+  return unstable_cache(() => calcola(oggi), ["completezza", oggi, v], { revalidate: CACHE_MAX_SECONDI })();
+}
+
+async function calcola(oggi: string): Promise<Registro> {
+  const anno = Number(oggi.slice(0, 4)), meseOggi = meseDi(oggi);
+  // tutto l'anno (per «manca dal …») più dicembre dell'anno prima, perché a gennaio servono i mesi dell'anno prima
+  const primo = `${anno - 1}-12`;
+  const mesi: string[] = [];
+  for (let m = primo; m <= meseOggi; m = meseSpostato(m, 1)) mesi.push(m);
+  const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale] = await Promise.all([
+    prova(() => db.trackingPersonaMese.groupBy({ by: ["mese", "station", "gruppo"], where: { mese: { gte: primo } } }), []),
+    prova(() => db.presenzeFile.groupBy({ by: ["tipo", "station"], where: { anno, mese: Number(meseOggi.slice(5)), tipo: { in: ["TRACKING_SIC", "TRACKING_STD"] } } }), []),
+    prova(() => db.stimaCosti.groupBy({ by: ["mese"], where: { popolazione: "GLS", mese: { gte: primo } } }), []),
+    prova(() => db.bustaCedolino.groupBy({ by: ["gruppo", "station", "meseBusta"], where: { meseBusta: { gte: primo } } }), []),
+    prova(() => db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { gte: anno - 1 } }, _max: { data: true } }), []),
+    prova(() => db.$queryRaw<{ st: string; m: string; fino: string }[]>`select stazione as st, left(data, 7) as m, max(data) as fino from "VolumeStazioneGiorno" where data >= ${`${primo}-01`} group by 1, 2`, []),
+    prova(() => db.$queryRaw<{ st: string | null; m: string; fino: string }[]>`select station as st, left(giorno, 7) as m, max(giorno) as fino from "Q8Transazione" where giorno >= ${`${primo}-01`} group by 1, 2`, []),
+    prova(() => db.telepassRun.findMany({ where: { anno: { gte: anno - 1 } }, select: { anno: true, mese: true, totaliJson: true } }), []),
+    prova(() => db.telematicaScarico.findMany({ where: { giorno: { gte: `${primo}-01` } }, select: { giorno: true } }), []),
+    prova(() => db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "cdc"], where: { anno: { gte: anno - 1 } } }), []),
+    prova(() => db.aditRiga.groupBy({ by: ["meseCompetenza"], where: { meseCompetenza: { gte: primo } } }), []),
+    prova(() => db.payrollRiga.groupBy({ by: ["mesePaga"], where: { mesePaga: { gte: primo } } }), []),
+    prova(() => getConfigStringArray("completezza.responsabili"), [] as string[]),
+    prova(() => getConfigStringArray("portale.utenti"), [] as string[]),
+  ]);
+  // primo mese con dati di ogni tipo (in assoluto): prima il sito non li raccoglieva
+  const [inizi] = await Promise.all([prova(() => db.$queryRaw<{ k: string; m: string | null }[]>`
+    select 'presenze-sic' as k, min(mese) as m from "TrackingPersonaMese" where gruppo = 'SIC'
+    union all select 'presenze-std', min(mese) from "TrackingPersonaMese" where gruppo = 'STD'
+    union all select 'presenze-gls', min(mese) from "StimaCosti" where popolazione = 'GLS'
+    union all select 'buste-sic', min("meseBusta") from "BustaCedolino" where gruppo = 'SIC'
+    union all select 'buste-std', min("meseBusta") from "BustaCedolino" where gruppo = 'STD'
+    union all select 'portale', min(data) from "VolumeStazioneGiorno"
+    union all select 'carburante', min(giorno) from "Q8Transazione"
+    union all select 'pedaggi', min(anno * 100 + mese)::text from "TelepassRun"
+    union all select 'telematica', min(giorno) from "TelematicaScarico"
+    union all select 'consuntivo', min(anno * 100 + mese)::text from "ConsuntivoRiga"
+    union all select 'adit', min("meseCompetenza") from "AditRiga"
+    union all select 'payroll', min("mesePaga") from "PayrollRiga"
+    union all select 'fatturato', min(anno * 100 + mese)::text from "AmazonInvoiceLine"`, [])]);
+  const inizio = new Map(inizi.map((r) => [r.k, !r.m ? null : /^\d{6}$/.test(r.m) ? `${r.m.slice(0, 4)}-${r.m.slice(4)}` : r.m.slice(0, 7)]));
+
+  const righe: RigaRegistro[] = [];
+  const riga = (dominio: IdDominio, station: string, cella: (m: string) => Cella) => {
+    const celle = Object.fromEntries(mesi.map((m) => [m, cella(m)]));
+    const manca = mesi.filter((m) => celle[m].stato === "mancante");
+    righe.push({ dominio, station, celle, mancaDal: manca[0] ?? null, mai: !inizio.get(dominio) });
+  };
+  const mese = (id: IdDominio, presenti: Set<string>, stations: string[], extra: (st: string, m: string) => { fileCaricato?: boolean } = () => ({})) => {
+    for (const st of stations) riga(id, st, (m) => cellaMese(DOMINIO[id], m, oggi, presenti.has(`${st}|${m}`), { inizio: inizio.get(id), ...extra(st, m) }));
+  };
+  const giorni = (id: IdDominio, fino: Map<string, string>, stations: string[]) => {
+    for (const st of stations) {
+      // ultimo giorno con dati della station in assoluto: se è dopo il mese, il mese è chiuso
+      const ultimo = [...fino].filter(([k]) => k.startsWith(`${st}|`)).map(([, d]) => d).sort().at(-1) ?? "";
+      riga(id, st, (m) => cellaGiorni(DOMINIO[id], m, oggi, fino.get(`${st}|${m}`) ?? null, { inizio: inizio.get(id) ? `${inizio.get(id)}-01` : null, dopo: ultimo > ultimoGiorno(m) }));
+    }
+  };
+  const massimo = (mappa: Map<string, string>, k: string, d: string) => { if (d > (mappa.get(k) ?? "")) mappa.set(k, d); };
+
+  // presenze: il tracking del mese salvato con Fine mese; dal 20 del mese in corso conta anche il file già caricato in Presenze
+  const tr = new Set(track.map((t) => `${t.station}|${t.mese}|${t.gruppo}`));
+  const caricati = new Set(fileTrack.map((f) => `${f.station}|${f.tipo === "TRACKING_SIC" ? "SIC" : "STD"}`));
+  for (const g of ["SIC", "STD"] as const) {
+    const presenti = new Set([...tr].filter((k) => k.endsWith(`|${g}`)).map((k) => k.split("|").slice(0, 2).join("|")));
+    mese(g === "SIC" ? "presenze-sic" : "presenze-std", presenti, DS, (st, m) => ({ fileCaricato: m === meseOggi && caricati.has(`${st}|${g}`) }));
+  }
+  // presenze GLS: si vedono dai costi GLS salvati nel mese dopo (la busta GLS si stima dalle presenze del mese prima)
+  const ini = inizio.get("presenze-gls"); if (ini) inizio.set("presenze-gls", meseSpostato(ini, -1));
+  mese("presenze-gls", new Set(gls.map((x) => `GLS|${meseSpostato(x.mese, -1)}`)), ["GLS"]);
+  mese("buste-sic", new Set(buste.filter((b) => b.gruppo === "SIC").map((b) => `${b.station}|${b.meseBusta}`)), DS_GLS);
+  mese("buste-std", new Set(buste.filter((b) => b.gruppo === "STD").map((b) => `${b.station}|${b.meseBusta}`)), DS);
+
+  const fFatt = new Map<string, string>();
+  for (const r of fatt) if (r._max.data) massimo(fFatt, `${dsAmazon(r.ds)}|${r.anno}-${pad(r.mese)}`, r._max.data.toISOString().slice(0, 10));
+  giorni("fatturato", fFatt, DS);
+  const fPort = new Map<string, string>();
+  for (const r of portale) massimo(fPort, `${dsAmazon(r.st)}|${r.m}`, r.fino);
+  giorni("portale", fPort, DS);
+  const fQ8 = new Map<string, string>();
+  // le carte GLS si chiamavano «GLS - CASTELMAGGIORE» a febbraio 2026: è sempre GLS
+  for (const r of q8) if (r.st) massimo(fQ8, `${r.st.startsWith("GLS") ? "GLS" : r.st}|${r.m}`, r.fino);
+  giorni("carburante", fQ8, DS_GLS);
+
+  // Telepass: una station è nel mese se compare nell'elaborazione; chi non compare in nessuna elaborazione dell'anno non ha dispositivi
+  const tpStation = new Set<string>(), tpMesi = new Set<string>();
+  for (const r of tp) {
+    const m = `${r.anno}-${pad(r.mese)}`;
+    for (const st of Object.keys((r.totaliJson ?? {}) as Record<string, unknown>)) { tpStation.add(`${st}|${m}`); if (r.anno === anno) tpMesi.add(st); }
+  }
+  const senzaTelepass = DS_GLS.filter((st) => tp.some((r) => r.anno === anno) && !tpMesi.has(st));
+  mese("pedaggi", tpStation, DS_GLS.filter((st) => !senzaTelepass.includes(st)));
+
+  // telematica: fino all'ultimo giorno scaricato senza buchi dal 1° del mese
+  const scaricati = new Set(tele.map((t) => t.giorno));
+  const fTele = new Map<string, string>();
+  for (const m of mesi) {
+    let fino: string | null = null;
+    for (let d = `${m}-01`; d <= ultimoGiorno(m) && scaricati.has(d); d = giornoSpostato(d, 1)) fino = d;
+    if (fino) fTele.set(`tutte|${m}`, fino);
+  }
+  giorni("telematica", fTele, ["tutte"]);
+
+  mese("consuntivo", new Set(cons.map((c) => `${c.cdc === "5565" ? "GLS" : dsAmazon(c.ds)}|${c.anno}-${pad(c.mese)}`)), DS_GLS);
+  mese("adit", new Set(adit.map((a) => `tutte|${a.meseCompetenza}`)), ["tutte"]);
+  mese("payroll", new Set(pay.map((p) => `tutte|${p.mesePaga}`)), ["tutte"]);
+
+  // responsabili: nomi dalla configurazione; il giro del portale, se manca, è di chi è in portale.utenti (titolare: Sara)
+  const nomi = responsabili(resp);
+  if (!nomi.portale && utentiPortale.length) {
+    const u = await prova(() => db.user.findMany({ where: { id: { in: utentiPortale } }, select: { firstName: true, lastName: true } }), []);
+    if (u.length) nomi.portale = u.map((x) => `${x.firstName} ${x.lastName}`.trim()).join(", ");
+  }
+  righe.sort((a, b) => DOMINI.findIndex((d) => d.id === a.dominio) - DOMINI.findIndex((d) => d.id === b.dominio));
+  return { oggi, mesi, mostrati: mesi.slice(-4), righe, responsabili: nomi, senzaTelepass };
+}
