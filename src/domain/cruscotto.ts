@@ -30,6 +30,8 @@ export type Ingresso = {
   oggi: string;
   fatture: FattGiorno[];
   q8: Q8Giorno[];
+  /** mesi in cui il carburante viene dal consuntivo contabile (una riga al giorno 1 che vale per tutto il mese) */
+  q8MesiInteri?: string[];
   forecast: ForecastGiorno[];
   picchi: PiccoSettimana[];
   personale: CostoPersonale[];
@@ -60,6 +62,8 @@ export type RigaCruscotto = {
   /** rotte previste dal forecast negli stessi giorni (null = forecast assente) */
   rotteForecast: number | null;
   q8Ytd: number; rimborsoYtd: number;
+  /** rotte e ultimo giorno del confronto del carburante: i giorni con sia la fattura sia i rifornimenti Q8 */
+  rotteCarb: number; carbFinoAl: string | null;
   /** spesa Q8 ÷ rotte */
   carbLordo: number | null;
   /** (spesa Q8 − rimborso Amazon) ÷ rotte: negativo = il rimborso copre più della spesa */
@@ -124,6 +128,11 @@ export function cruscotto(x: Ingresso): Cruscotto {
   const dopo = mesePrec ? meseDopo(mesePrec) : null;
   const meseCorr = dopo && dopo <= x.oggi.slice(0, 7) && Object.values(tagli[dopo] ?? {}).some(Boolean) ? dopo : null;
   const entro = (ds: string, giorno: string) => { const t = tagli[giorno.slice(0, 7)]?.[ds]; return !!t && giorno <= t; };
+  // carburante: spesa Q8 e rimborso Amazon si confrontano solo sui giorni che hanno tutti e due (fattura e rifornimenti
+  // caricati). Prima i giorni senza Q8 contavano zero spesa contro un rimborso pieno: un risparmio finto (review 15/12/2026).
+  const ultimoQ8: Record<string, string> = {};
+  for (const r of x.q8) { const d = x.q8MesiInteri?.includes(r.giorno.slice(0, 7)) ? fineMese(r.giorno.slice(0, 7)) : r.giorno; if (d > (ultimoQ8[r.ds] ?? "")) ultimoQ8[r.ds] = d; }
+  const entroCarb = (ds: string, giorno: string) => entro(ds, giorno) && giorno <= (ultimoQ8[ds] ?? "");
   const delAnno = (g: string) => g.startsWith(String(anno));
 
   // personale: mesi completi dell'anno con il costo di tutte e due le popolazioni
@@ -151,8 +160,11 @@ export function cruscotto(x: Ingresso): Cruscotto {
     const corr = meseCorr ? f.filter((r) => r.data.startsWith(meseCorr)) : [];
     // stessi giorni del mese prima: per ogni station fino al suo giorno di taglio
     const stessi = meseCorr && mesePrec ? x.fatture.filter((r) => { const t = tagli[meseCorr][r.ds]; return sel(r.ds) && r.data.startsWith(mesePrec) && !!t && r.data.slice(8) <= t.slice(8); }) : [];
-    const q = x.q8.filter((r) => sel(r.ds) && delAnno(r.giorno) && entro(r.ds, r.giorno));
-    const q8Ytd = r2(q.reduce((s, r) => s + r.euro, 0)), rimborsoYtd = r2(somma(fa.filter((r) => r.classe === "EXTRA_CARBURANTE"), "avere"));
+    const q = x.q8.filter((r) => sel(r.ds) && delAnno(r.giorno) && entroCarb(r.ds, r.giorno));
+    const faCarb = fa.filter((r) => entroCarb(r.ds, r.data));
+    const q8Ytd = r2(q.reduce((s, r) => s + r.euro, 0)), rimborsoYtd = r2(somma(faCarb.filter((r) => r.classe === "EXTRA_CARBURANTE"), "avere"));
+    const rotteCarb = rotte(faCarb);
+    const carbFino = dsList.filter(sel).map((d) => ultimoQ8[d]).filter((t): t is string => !!t).sort();
     const rotteYtd = rotte(fa);
     const fc = meseCorr ? x.forecast.filter((r) => sel(r.ds) && r.data.startsWith(meseCorr) && entro(r.ds, r.data)) : [];
     const pers = (pop: "SIC" | "STD") => (mesiPersonale.length ? r2(x.personale.filter((p) => sel(p.ds) && p.pop === pop && mesiPersonale.includes(p.mese)).reduce((s, p) => s + p.importo, 0)) : null);
@@ -174,7 +186,7 @@ export function cruscotto(x: Ingresso): Cruscotto {
       fattPrec: mesePrec ? r2(somma(f.filter((r) => r.data.startsWith(mesePrec)), "avere")) : 0,
       fattCorr: meseCorr && corr.length ? r2(somma(corr, "avere")) : null, fattPrecStessiGiorni: stessi.length ? r2(somma(stessi, "avere")) : null, taglioCorr: tc.at(-1) ?? null,
       rotteYtd, rotteCorr: meseCorr && corr.length ? rotte(corr) : null, rotteForecast: fc.length ? fc.reduce((s, r) => s + r.rotte, 0) : null,
-      q8Ytd, rimborsoYtd, carbLordo: div(q8Ytd, rotteYtd), carbNetto: div(q8Ytd - rimborsoYtd, rotteYtd),
+      q8Ytd, rimborsoYtd, rotteCarb, carbFinoAl: carbFino[0] ?? null, carbLordo: div(q8Ytd, rotteCarb), carbNetto: div(q8Ytd - rimborsoYtd, rotteCarb),
       persSic, persStd, rottePers,
       persSicRotta: persSic === null ? null : div(persSic, rottePers), persStdRotta: persStd === null ? null : div(persStd, rottePers),
       persTotRotta: persSic === null || persStd === null ? null : div(persSic + persStd, rottePers),

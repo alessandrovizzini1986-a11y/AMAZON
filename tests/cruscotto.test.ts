@@ -101,3 +101,25 @@ describe("Modifiche - Carburante spostate nel rimborso", () => {
     expect(tagliMesi(righe, ["2030-11"], ["PROVA1"])["2030-11"].PROVA1).toBe("2030-11-09");
   });
 });
+
+describe("carburante del Cruscotto: solo i giorni con fattura e rifornimenti", () => {
+  it("i giorni fatturati senza Q8 non diventano un risparmio", async () => {
+    const { cruscotto } = await import("@/domain/cruscotto");
+    const fatture = [
+      // rimborso carburante in fattura per tutto il mese (fino al 31/01) e una rotta al giorno
+      ...Array.from({ length: 31 }, (_, i) => { const d = `2026-01-${String(i + 1).padStart(2, "0")}`; return [
+        { ds: "PRV1", data: d, classe: "EXTRA_CARBURANTE", quantita: 0, avere: 10 },
+        { ds: "PRV1", data: d, classe: "ND_STANDARD", quantita: 1, avere: 300 },
+      ]; }).flat(),
+      { ds: "PRV1", data: "2026-02-01", classe: "EXTRA_CARBURANTE", quantita: 0, avere: 10 },
+    ];
+    // rifornimenti Q8 caricati solo fino al 10/01: 12 € al giorno
+    const q8 = Array.from({ length: 10 }, (_, i) => ({ ds: "PRV1", giorno: `2026-01-${String(i + 1).padStart(2, "0")}`, litri: 1, euro: 12 }));
+    const c = cruscotto({ oggi: "2026-02-02", dsList: ["PRV1"], fatture, q8, forecast: [], picchi: [], personale: [], flotta: {}, sic: {}, std: {} } as never);
+    const r = c.righe[0];
+    expect(r.carbFinoAl).toBe("2026-01-10");
+    expect(r.q8Ytd).toBe(120);
+    expect(r.rimborsoYtd).toBe(100); // solo i 10 giorni con i rifornimenti, non 310
+    expect(r.carbNetto).toBe(2); // (120 − 100) ÷ 10 rotte: resta a carico, non un risparmio finto
+  });
+});

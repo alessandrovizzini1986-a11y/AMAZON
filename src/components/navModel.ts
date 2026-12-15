@@ -74,6 +74,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", descr: "cosa non va: una riga per controllo, con i casi aperti" },
       { href: "/personale-buste/controlli", label: "Controlli sulle buste", short: "Buste", icon: "audit", perm: "users.manage", descr: "forfait, assenze non retribuite, trattenute, carenza" },
       { href: "/compliance", label: "Compliance Tool", icon: "audit", perm: "compliance.view", descr: "documenti da caricare sul portale: chi, entro quando, cosa manca" },
+      { href: "/controlli/totali", label: "Totali a confronto", short: "Totali", icon: "audit", perm: "users.manage", descr: "persone e mezzi contati nelle varie pagine: perché i numeri sono diversi" },
     ],
   },
   {
@@ -157,7 +158,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/cruscotto", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/cruscotto", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);
