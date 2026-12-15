@@ -13,14 +13,15 @@ const mm = (m: string) => m.split("-").reverse().join("/");
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
 
 /** I casi che i controlli trovano oggi, con una chiave stabile. I conti li fanno le sezioni di ogni controllo. */
-export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4))): Promise<Caso[]> {
+export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloAnno = false } = {}): Promise<Caso[]> {
   const oggi = oggiRoma(), b = `/personale-buste/controlli?station=tutte&anno=${anno}&vista=`;
   const [carenza, forfait, assenze, anomalie, compliance, dnr, tariffe, cambi] = await Promise.all([
     prova(() => datiCarenza(anno), []),
     prova(() => datiForfait(anno).then((f) => f.conErrore), []), prova(() => datiAssenze(anno), []),
     prova(() => datiAnomalie(anno), { netto: [], cessati: [], trasferte: [] }), prova(() => righeCompliance({ anno }), []),
-    prova(() => driverDnrInSalita(), null), prova(() => rottePagateMenoCaricate(anno - 1), []),
-    prova(() => tariffeCaricate(anno - 1).then(tariffeCambiate), []),
+    // DNR e tariffe non dipendono dall'anno guardato: nel giro sull'anno prima non si rifanno (soloAnno)
+    soloAnno ? null : prova(() => driverDnrInSalita(), null), soloAnno ? [] : prova(() => rottePagateMenoCaricate(anno - 1), []),
+    soloAnno ? [] : prova(() => tariffeCaricate(anno - 1).then(tariffeCambiate), []),
   ]);
   return [
     ...forfait.map((x): Caso => ({ controllo: "FORFAIT", chiave: chiaveCaso.forfait(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "forfait" })),
@@ -49,7 +50,7 @@ export const statiCasi = (): Promise<StatoCaso[]> => prova(() => db.controlloCas
 export async function registraCasi(): Promise<{ nuovi: number; avvisi: number }> {
   // anche l'anno prima: le buste di dicembre arrivano a gennaio e i documenti Compliance dell'anno prima scadono dopo
   const anno = Number(oggiRoma().slice(0, 4));
-  const [ora, prima, salvati] = await Promise.all([casiAttuali(anno), casiAttuali(anno - 1), db.controlloCaso.findMany()]);
+  const [ora, prima, salvati] = await Promise.all([casiAttuali(anno), casiAttuali(anno - 1, { soloAnno: true }), db.controlloCaso.findMany()]);
   const visti = new Set<string>();
   const attuali = [...ora, ...prima].filter((c) => { const k = `${c.controllo}|${c.chiave}`; return visti.has(k) ? false : (visti.add(k), true); });
   const nuovi = casiNuovi(attuali, salvati);

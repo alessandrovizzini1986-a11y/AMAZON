@@ -31,7 +31,9 @@ export async function GET(req: NextRequest) {
   // il gattino del censimento ha fame: avviso a chi lo ha, anche se non apre il sito
   await avvisaFameGattini().catch(() => 0);
   // controlli: i casi comparsi da ieri si registrano e, per quelli gravi, parte un avviso (una volta sola per caso)
-  await registraCasi().catch(() => null);
+  // una volta sola a notte: il secondo giro (2:45 UTC) serve solo a riprovare lo scarico della telematica.
+  // ?casi=1 la forza a mano.
+  if (new Date().getUTCMinutes() < 30 || req.nextUrl.searchParams.get("casi") === "1") await registraCasi().catch(() => null);
   try {
     const e = await scaricoNotturno();
     // furgoni la notte a casa di un lavoratore: storico del giorno appena scaricato e, se è definitivo, avviso del mattino

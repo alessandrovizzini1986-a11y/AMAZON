@@ -5,10 +5,15 @@ import { Guida } from "@/components/Guida";
 import { PallinoSemaforo } from "@/components/Semaforo";
 import { unstable_cache } from "next/cache";
 import { semaforiConAnnoPrima } from "@/lib/semafori";
+import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 
-// i controlli leggono tutti i cedolini dell'anno: il risultato si tiene 5 minuti, come il Cruscotto; segnare un caso lo azzera
-const semaforiTenuti = unstable_cache(async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), ["semafori"], { revalidate: 300, tags: ["semafori"] });
+// i controlli leggono tutti i cedolini dell'anno: il risultato si tiene finché i dati non cambiano (versioneDati), al
+// massimo un'ora, come il Cruscotto; segnare un caso lo azzera
+const semaforiTenuti = async () => {
+  const v = await versioneDati();
+  return unstable_cache(async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), ["semafori", v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
+};
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Controlli — FleetDSP" };

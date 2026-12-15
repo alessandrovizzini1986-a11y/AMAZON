@@ -2,8 +2,21 @@ import "server-only";
 import { db } from "@/lib/db";
 import { rottePagateMeno, tariffeInVigore, type RigaTariffa, type RottaPagataMeno, type TariffaRotta } from "@/domain/fatture/tariffeSotto";
 
-/** Le righe di rotta delle fatture caricate da `daAnno` in poi (anche l'anno prima: a gennaio serve il confronto). */
-async function righeRotte(daAnno: number): Promise<RigaTariffa[]> {
+/**
+ * Le righe di rotta delle fatture caricate da `daAnno` in poi (anche l'anno prima: a gennaio serve il confronto).
+ * Le usano più controlli nello stesso giro (rotte pagate meno, tariffe cambiate, semafori): si leggono una volta sola e si
+ * tengono un minuto, così il database non manda le stesse migliaia di righe più volte di fila.
+ */
+const memoria = new Map<number, { t: number; p: Promise<RigaTariffa[]> }>();
+function righeRotte(daAnno: number): Promise<RigaTariffa[]> {
+  const m = memoria.get(daAnno);
+  if (m && Date.now() - m.t < 60_000) return m.p;
+  const p = leggiRigheRotte(daAnno);
+  memoria.set(daAnno, { t: Date.now(), p });
+  p.catch(() => memoria.delete(daAnno));
+  return p;
+}
+async function leggiRigheRotte(daAnno: number): Promise<RigaTariffa[]> {
   const righe = await db.amazonInvoiceLine.findMany({
     where: { anno: { gte: daAnno }, OR: [{ classe: { startsWith: "ND_" } }, { classe: { startsWith: "SD_" } }] },
     select: { ds: true, data: true, descrizione: true, quantita: true, avere: true, classe: true, invoice: { select: { numero: true } } },

@@ -1,4 +1,5 @@
 import "server-only";
+import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { canoniConFatture } from "@/domain/flotta/fattureNoleggio";
 import { fattureNoleggio } from "@/lib/flotta/fattureNoleggio";
 import { rifornimentiConConsuntivo } from "@/domain/fatture/spesaCarburante";
@@ -44,15 +45,19 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 /** Quante settimane di forecast guardare per la rotta massima (quella in corso e le due dopo). */
 export const SETTIMANE_ROTTA_MAX = 3;
 
-/** Ogni quanti secondi il Cruscotto rifà i conti: in mezzo risponde subito con l'ultimo risultato. */
-export const CRUSCOTTO_SECONDI = 300;
+/**
+ * Ogni quanti secondi, al massimo, il Cruscotto rifà i conti se i dati non sono cambiati. Un file nuovo o una modifica
+ * cambiano la versione dei dati (`versioneDati`) e i conti si rifanno subito.
+ */
+export const CRUSCOTTO_SECONDI = CACHE_MAX_SECONDI;
 const oggiItalia = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 /**
  * Dati del Cruscotto, tenuti in memoria per 5 minuti: sono una quindicina di letture (fatture, Q8, forecast, flotta,
  * contabilità, buste) e non cambiano da un minuto all'altro. `calcolatoAlle` dice a che ora sono stati fatti i conti.
  */
-export function datiCruscotto(oggi = oggiItalia()): Promise<DatiCruscotto & { calcolatoAlle: string }> {
-  return unstable_cache(async () => ({ ...(await calcolaCruscotto(oggi)), calcolatoAlle: new Date().toISOString() }), ["cruscotto", oggi], { revalidate: CRUSCOTTO_SECONDI, tags: ["cruscotto"] })();
+export async function datiCruscotto(oggi = oggiItalia()): Promise<DatiCruscotto & { calcolatoAlle: string }> {
+  const v = await versioneDati();
+  return unstable_cache(async () => ({ ...(await calcolaCruscotto(oggi)), calcolatoAlle: new Date().toISOString() }), ["cruscotto", oggi, v], { revalidate: CRUSCOTTO_SECONDI, tags: ["cruscotto"] })();
 }
 
 async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
