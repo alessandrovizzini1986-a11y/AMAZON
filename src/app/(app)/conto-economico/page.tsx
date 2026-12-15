@@ -13,6 +13,7 @@ import { nonAttribuito } from "@/lib/consuntivo/nonAttribuito";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { SchedePagina } from "@/components/SchedePagina";
 import { contoEconomico } from "@/lib/conto/dati";
+import { percheMargine } from "@/lib/conto/perche";
 import { Spiega } from "@/components/Spiega";
 import { VOCI_COSTO, margineProvvisorio, type Fonte, type RigaConto } from "@/domain/conto/economico";
 import { BadgeDato } from "@/components/BadgeDato";
@@ -107,6 +108,10 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
   const anno = mese.slice(0, 4);
   const [conti, senzaDs] = await Promise.all([contoEconomico(`${anno}-01`, `${anno}-12`), nonAttribuito(Number(anno)).catch(() => [])]);
   const qui = conti.find((c) => c.mese === mese)!;
+  // perché si muove il margine di ogni DS rispetto al mese prima (a gennaio serve dicembre dell'anno prima)
+  const prima = meseSpostato(mese, -1);
+  const contiPerche = prima.slice(0, 4) === anno ? conti : [...(await contoEconomico(prima, prima).catch(() => [])), ...conti];
+  const perche = (await percheMargine(contiPerche, mese, ETICHETTA).catch(() => [])).filter((x) => !ds || x.ds === ds);
   const mancanti = [...qui.perStation.flatMap((r) => [r.ricavi, ...VOCI_COSTO.map((v) => r.costi[v])]).filter((f) => f.valore === null && f.fonte).map((f) => f.fonte)];
   return (
     <div className="flex flex-col gap-5">
@@ -150,6 +155,31 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
           </tbody>
         </table>
       </section>
+      {perche.length > 0 && (
+        <section id="perche" data-scheda="mese" className="card scroll-mt-28 p-4 md:p-5">
+          <h2 className="mb-1 text-[19px] font-semibold">Perché si muove il margine: {etichettaMese(mese)} contro {etichettaMese(prima).toLowerCase()}<Guida cosa="Per ogni DS una frase sul perché il margine è salito o sceso rispetto al mese prima, con i due motivi che pesano di più." da="Gli stessi numeri della tabella sopra (Conto economico) e le rotte fatturate di Fatturato, per i due mesi." come="Differenza del margine = effetto rotte (rotte in più o in meno × margine per rotta del mese prima) + effetto ricavo per rotta (rotte di questo mese × differenza del ricavo per rotta) − per ogni voce di costo le rotte di questo mese × differenza del costo per rotta. I pezzi sommati danno esattamente la differenza; nella frase vanno i due più grandi. Si scrive solo se tutti e due i mesi sono completi." perche="Per sapere subito se il margine si muove per il volume, per il prezzo o per un costo, senza rifare i conti." /></h2>
+          <p className="mb-2 text-xs text-ink-muted">Frasi scritte dal sito solo con i dati: ogni pezzo è un conto che si rifà a mano. Apri la DS per vedere tutti i pezzi; «stima» = in uno dei due mesi qualche costo è stimato.</p>
+          <ul className="flex flex-col gap-2 text-sm">
+            {perche.map((x) => (
+              <li key={x.ds}>
+                {x.spiegazione ? (
+                  <details>
+                    <summary className="cursor-pointer">{x.spiegazione.frase}{x.stima && <span className="badge-neutral ml-1">stima</span>}</summary>
+                    <table className="table-base mt-1 text-xs">
+                      <thead><tr><th>Pezzo</th><th className="text-right">Effetto sul margine (€)</th></tr></thead>
+                      <tbody>
+                        {x.spiegazione.pezzi.map((p) => <tr key={p.chiave}><td>{p.testo}</td><td className="text-right font-mono">{eur(Math.round(p.effetto))}</td></tr>)}
+                        <tr className="font-semibold"><td>Differenza del margine ({eur(Math.round(x.spiegazione.prima))} → {eur(Math.round(x.spiegazione.dopo))})</td><td className="text-right font-mono">{eur(Math.round(x.spiegazione.delta))}</td></tr>
+                      </tbody>
+                    </table>
+                    <Link className="text-xs underline" href={`/conto-economico?mese=${mese}&ds=${x.ds}#per-ds`}>Apri i numeri di {x.ds}</Link>
+                  </details>
+                ) : <span className="text-ink-muted">{x.ds}: la frase non si scrive, {x.motivo}.</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {senzaDs.length > 0 && (
         <section id="non-attribuito" data-scheda="mese" className="card scroll-mt-28 p-4 md:p-5">
           <h2 className="text-[17px] font-semibold">Non attribuito: contabilità Amazon senza DS ({anno})<Guida cosa="Costi del consuntivo contabile Amazon (CDC 5569) che non hanno una DS: non entrano in nessuna riga qui sopra né nel totale Amazon." da="il consuntivo contabile caricato in Rimborsi" come="Somma di accantonato ed effettivo delle righe senza DS, mese per mese. Agicom non c'è: si divide già sulle 7 station." perche="Restano visibili, senza assegnarle d'ufficio a una DS (titolare 15/12/2026): sono soldi veri che il conto per DS non vede." /></h2>

@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { Guida } from "@/components/Guida";
+import { BottoniDecisione } from "@/components/BottoniDecisione";
+import { codaDecisioni } from "@/lib/coda";
+import { MAX_VOCI, GIORNI_NON_SERVE, NON_SERVE_PER_DECLASSARE, type VoceMostrata } from "@/domain/coda";
+
+const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const ETICHETTA = { alta: "Urgente", media: "Importante", bassa: "Quando puoi" } as const;
+const CLASSE = { alta: "badge-danger", media: "badge-warn", bassa: "badge-neutral" } as const;
+
+function Voce({ v, oggi }: { v: VoceMostrata; oggi: string }) {
+  const tardi = v.scadenza && v.scadenza < oggi;
+  return (
+    <article className="card flex flex-col gap-2 p-4 md:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold"><Link href={v.href} className="hover:underline">{v.titolo}</Link></h3>
+        <span className={CLASSE[v.gravitaVera]}>{ETICHETTA[v.gravitaVera]}</span>
+      </div>
+      <p className="text-sm">{v.contesto}</p>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 text-xs text-ink-muted sm:grid-cols-3">
+        <div><dt className="inline">In gioco: </dt><dd className="inline font-medium text-ink">{v.impattoTesto}</dd></div>
+        <div><dt className="inline">Chi: </dt><dd className="inline font-medium text-ink">{v.responsabile}</dd></div>
+        <div><dt className="inline">Entro: </dt><dd className={`inline font-medium ${tardi ? "text-danger" : "text-ink"}`}>{v.scadenza ? `${gma(v.scadenza)}${tardi ? " (passata)" : ""}` : "—"}</dd></div>
+      </dl>
+      <ul className="flex flex-col gap-1 text-sm">
+        {v.opzioni.map((o) => (
+          <li key={o.etichetta}><span className="font-medium">{o.href ? <Link href={o.href} className="text-brand underline">{o.etichetta}</Link> : o.etichetta}</span> <span className="text-ink-muted">→ {o.conseguenza}</span></li>
+        ))}
+      </ul>
+      {v.nota && <p className="rounded-control bg-warn-soft px-3 py-1.5 text-xs text-warn">{v.nota}</p>}
+      <p className="text-xs text-ink-muted">{v.perche}</p>
+      <BottoniDecisione chiave={v.chiave} tipo={v.tipo} impronta={v.impronta} />
+    </article>
+  );
+}
+
+/** «Decisioni di oggi» in Da fare (solo super admin): le poche cose da decidere, prima le più gravi e con più soldi in gioco. */
+export async function CodaDecisioni({ oggi }: { oggi: string }) {
+  const c = await codaDecisioni(oggi).catch(() => null);
+  if (!c) return null;
+  return (
+    <section aria-labelledby="decisioni" id="decisioni" className="scroll-mt-4">
+      <h2 id="decisioni-titolo" className="mb-1 text-[19px] font-semibold">Decisioni di oggi {c.inVista.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{c.inVista.length + c.altre.length}</span>}
+        <Guida cosa="Le cose che chiedono una tua decisione, ognuna con il contesto, chi la deve fare, entro quando, i soldi in gioco e cosa succede con ogni scelta."
+          da="Quello che il sito sa già: semafori dei Controlli, registro di completezza (punti ciechi), Totali a confronto, anomalie per rotta, persone per le rotte, carico delle scadenze e doppioni."
+          come={`Ordine: gravità (urgente, importante, quando puoi), poi quelle con la scadenza passata, poi i soldi in gioco, poi la scadenza più vicina. In vista le prime ${MAX_VOCI}. «Fatto» non nasconde la voce: sparisce solo quando il dato cambia davvero. «Rimanda» la nasconde fino alla data scelta. «Non serve» la nasconde per ${GIORNI_NON_SERVE} giorni, ma torna se il dato cambia; ${NON_SERVE_PER_DECLASSARE} «non serve» dello stesso tipo in 90 giorni ne abbassano la gravità di un gradino (il sito lo dice sulla voce).`}
+          perche="Per partire ogni giorno da poche decisioni, le più importanti, invece che da tutte le pagine." />
+      </h2>
+      <p className="mb-3 text-xs text-ink-muted">Il sito propone, tu decidi: nessuna voce cambia i dati da sola. Le decisioni restano registrate.</p>
+      {c.inVista.length === 0 ? (
+        <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Niente da decidere oggi{c.parte.length ? ` (${c.parte.length} messe da parte)` : ""}.</p>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-2">{c.inVista.map((v) => <Voce key={v.chiave} v={v} oggi={oggi} />)}</div>
+      )}
+      {c.altre.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm font-semibold">Altre {c.altre.length} da decidere, meno urgenti</summary>
+          <div className="mt-2 grid gap-3 lg:grid-cols-2">{c.altre.map((v) => <Voce key={v.chiave} v={v} oggi={oggi} />)}</div>
+        </details>
+      )}
+      {c.parte.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-ink-muted">Messe da parte: {c.parte.length}</summary>
+          <ul className="mt-2 flex flex-col gap-1 text-sm">
+            {c.parte.map(({ voce, decisione }) => (
+              <li key={voce.chiave}><Link href={voce.href} className="underline">{voce.titolo}</Link> <span className="text-ink-muted">— {decisione.azione === "RIMANDATO" ? `rimandata fino al ${gma(decisione.finoAl!)}` : `«non serve» dal ${gma(decisione.creataIl.slice(0, 10))}, torna se il dato cambia`}: {decisione.motivo}</span></li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}

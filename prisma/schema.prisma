@@ -2161,6 +2161,25 @@ model ArcadePunteggio {
   @@index([stagione, punti])
 }
 
+// Coda delle decisioni di Da fare (prompt «sito intelligente», fase 4): cosa il titolare ha deciso su una voce della coda.
+// Si aggiunge, non si cancella: la riga più recente per chiave vale. FATTO non nasconde niente (conta solo il dato che cambia:
+// `impronta` = come era il dato quando si è deciso); RIMANDATO nasconde fino a `finoAl`; NON_SERVE nasconde 30 giorni e
+// insegna al sito che quel tipo conta meno.
+model DecisioneCoda {
+  id       String    @id @default(cuid())
+  chiave   String
+  tipo     String
+  azione   String // FATTO | RIMANDATO | NON_SERVE
+  motivo   String    @default("")
+  finoAl   DateTime?
+  impronta String    @default("")
+  utente   String
+  creataIl DateTime  @default(now())
+
+  @@index([chiave, creataIl])
+  @@index([tipo, creataIl])
+}
+
 // Un caso trovato da un controllo (Controlli): serve a sapere quando è comparso (avviso una volta sola, novità del
 // Cruscotto) e se il titolare lo ha già gestito, con la sua nota. I casi li calcola sempre il controllo: qui c'è solo lo stato.
 model ControlloCaso {

@@ -1,19 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
 import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { CaricoSettimane } from "@/components/CaricoSettimane";
+import { CodaDecisioni } from "@/components/CodaDecisioni";
+import { oggiRoma } from "@/lib/compliance/dati";
 import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
 import { bloccato, menuPer } from "@/components/navModel";
 import { percorsiCosti, percorsoFattureSettimana, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
-import { incrociOrganico } from "@/lib/personale/organico";
-import { ultimaQueryStd } from "@/lib/personale/std";
-import { rolExfInScadenza } from "@/lib/personale/rolExf";
-import { inScadenzaNelMese } from "@/domain/personale/std";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "../costi/dati";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +25,6 @@ export default async function HomePage() {
   if (!can(user, "home.view")) redirect("/");
   // tutto in parallelo: percorsi, avvisi sui costi e incroci dell'organico non dipendono l'uno dall'altro
   const allerte = can(user, "costi.view") ? Promise.all([allerteTariffe(), versioniCDL(), versioniMog()]) : null;
-  const incroci = user.superAdmin ? incrociOrganico() : null;
-  const std = user.superAdmin ? ultimaQueryStd() : null;
-  const rolExf = user.superAdmin ? rolExfInScadenza().catch(() => null) : null;
   const [costi, fatture, presenze, telepass] = await Promise.all([
     can(user, "costi.run") ? percorsiCosti() : Promise.resolve([] as Percorso[]),
     can(user, "fatture.import") ? percorsoFattureSettimana() : Promise.resolve(null),
@@ -52,27 +46,8 @@ export default async function HomePage() {
     else if (etaMesi(cdl[0].mese) > 3) avvisi.push({ testo: <>L&apos;anagrafica CDL più recente è del {it(cdl[0].mese)}: ha più di 3 mesi, chiedi a HR quella aggiornata</>, href: "/costi/parametri#anagrafica" });
     if (mog[0] && (Date.now() - Date.parse(mog[0].versione)) / 864e5 > 40) avvisi.push({ testo: <>Il file MOG di Adecco è del {it(mog[0].versione)}: ha più di 40 giorni, chiedi quello aggiornato al referente dell'agenzia</>, href: "/costi/parametri#mog" });
   }
-  // incroci dell'organico HR con telefoni, SIM e anagrafica costi: nomi solo nella pagina Buste paga (super admin)
-  if (incroci) {
-    const inc = await incroci;
-    if (inc?.daRitirare.length) avvisi.push({ testo: <><b>{inc.daRitirare.length} {inc.daRitirare.length === 1 ? "persona uscita ha" : "persone uscite hanno"}</b> ancora telefono o SIM a loro nome: da ritirare</>, href: "/personale-buste?scheda=organico#incroci", grave: true });
-    if (inc?.inScadenza.length) avvisi.push({ testo: <><b>{inc.inScadenza.length} {inc.inScadenza.length === 1 ? "contratto a termine scade" : "contratti a termine scadono"}</b> entro 60 giorni (il primo tra {inc.inScadenza[0].giorni} giorni)</>, href: "/personale-buste?scheda=organico#incroci" });
-    if (inc && inc.mancanoInCdl.length + inc.cdlDaTogliere.length > 0) avvisi.push({ testo: <>L&apos;anagrafica dei costi non combacia con l&apos;organico HR: {inc.mancanoInCdl.length} in forza senza costo, {inc.cdlDaTogliere.length} con costo ma non più in forza</>, href: "/personale-buste?scheda=organico#incroci" });
-  }
-  if (std) {
-    const q = await std;
-    const sl = q ? inScadenzaNelMese(q.contratti, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })) : [];
-    const scad = sl.length, amz = sl.filter((c) => c.cliente === "AMAZON").length;
-    // Amazon e GLS detti separati: Buste paga → Somministrati conta solo Amazon (review 15/12/2026)
-    if (scad) avvisi.push({ testo: <><b>{scad} {scad === 1 ? "contratto STD scade" : "contratti STD scadono"}</b> questo mese ({amz} Amazon + {scad - amz} GLS, compresi quelli già finiti dal 1°; file dell&apos;agenzia al {q!.versione.slice(8)}/{q!.versione.slice(5, 7)}): da prorogare o lasciar scadere</>, href: "/personale-buste?scheda=organico#std" });
-  }
-  if (rolExf) {
-    const r = await rolExf;
-    if (r?.totali.persone) {
-      const giorni = Math.ceil((Date.parse(r.scadenza + "T23:59:59Z") - Date.now()) / 864e5);
-      avvisi.push({ testo: <><b>{r.totali.persone} persone</b> devono ancora godere ROL ed ex festività {r.anno}: {r.totali.rol.toLocaleString("it-IT")} h di ROL e {r.totali.exfest.toLocaleString("it-IT")} h di ex festività{r.totali.valore ? ` (${r.totali.valore.toLocaleString("it-IT")} €)` : ""}. Entro il 31/03 (mancano {giorni} giorni), poi si pagano ad aprile</>, href: "/personale-buste?scheda=ferie#rol-exf", grave: giorni <= 31 });
-    }
-  }
+  // telefoni da ritirare, contratti in scadenza, anagrafica dei costi e ROL ed ex festività per il super admin stanno nella
+  // coda delle decisioni (stessi semafori dei Controlli): qui non si ripetono
   const avvisiVisti = avvisi.filter((a) => !nascosta(a.href));
   const gruppi = menuPer(user.role, user.nascosti).map((g) => (g.id === "home" ? { ...g, items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);
   const nome = user.name.split(" ")[0];
@@ -82,8 +57,9 @@ export default async function HomePage() {
     <div className="flex flex-col gap-8">
       <PageHeader eyebrow={`Oggi · Da fare · ${oggi}`} title={`Ciao ${nome}, ecco cosa c'è da fare`}
         subtitle="Le scadenze della settimana e del mese si aggiornano da sole con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
-      {/* avviso unico dei dati mancanti, come in Cruscotto e Controlli (review 15/12/2026); i file sono cose da super admin */}
-      {user.superAdmin && <AvvisoDatiMancanti />}
+      {/* coda delle decisioni (prompt «sito intelligente», fase 4): prima di tutto, solo per il super admin; i dati mancanti
+          sono voci della coda (punti ciechi), per questo qui non c'è l'avviso dei dati mancanti di Cruscotto e Controlli */}
+      {user.superAdmin && <CodaDecisioni oggi={oggiRoma()} />}
 
       <section aria-labelledby="dafare" data-tour="dafare">
         <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Da fare {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori a scadenza della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito: fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
