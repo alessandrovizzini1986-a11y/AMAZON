@@ -7,6 +7,7 @@ import { Quota } from "@/components/Quota";
 import { DS_FATTURATO, bloccoCorto, codiciDs, dsAmazon, indicatoriDs, meseClasse, meseDs, settimanaDs, type Griglia, type RigaFatturato } from "@/domain/fatture/fatturato";
 import { stationUtente, utenteCon } from "../dati";
 import { Export } from "./Export";
+import { BadgeDato } from "@/components/BadgeDato";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fatturato Amazon — FleetDSP" };
@@ -64,11 +65,17 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
   const cella = (k: string, c: string): Record<string, string> => (vista === "classe" ? { mese: k, classe: c } : vista === "settimana" ? { sett: k, ds: c } : { mese: k, ds: c });
   const puoRegistro = can(user, "fatture.registro");
   const etichetta = vista === "settimana" ? "Settimana" : "Mese";
+  // stato dei numeri (review 15/12/2026): l'anno fino all'ultimo giorno fatturato, i mesi non chiusi «parziali»
+  const gmA = (d: string) => d.split("-").reverse().join("/");
+  const annoChiuso = !!ultimoGiorno && !parziale(12);
+  const badgeAnno = ultimoGiorno ? { stato: annoChiuso ? "definitivo" as const : "parziale" as const, periodo: `01/01–${gmA(ultimoGiorno)}`, fonte: "fatture Amazon (PDF importati e storico del file AGGREGATO)", nota: annoChiuso ? undefined : "Anno in corso: rettifiche e incentivi arrivano con circa 2 settimane di ritardo." } : null;
+  const badgeMese = (m: number) => (parziale(m) ? <BadgeDato className="ml-1" info={{ stato: "parziale", fonte: "fatture Amazon", nota: `${ultimoGiorno && ultimoGiorno.startsWith(`${anno}-${String(m).padStart(2, "0")}`) ? `Fatture fino al ${gmA(ultimoGiorno)}.` : "Mese nelle ultime 2 settimane: rettifiche e incentivi possono ancora arrivare."} Non confrontarlo con un mese intero.` }} /> : null);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow={solo ? `Fatture Amazon · fatturato ${solo}` : "Fatture Amazon · fatturato"} title={`Fatturato Amazon ${anno}${solo ? ` · ${solo}` : ""}`}
         subtitle="AVERE (netto IVA) per giorno di servizio della riga, non per data fattura. Fonti: storico del file AGGREGATO e fatture caricate dai PDF." />
+      {badgeAnno && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-ink-muted">Dati del {anno}:</span><BadgeDato info={badgeAnno} /><span className="text-xs text-ink-muted">accanto ai mesi non chiusi c&apos;è <span className="badge-warn">parziale</span></span></div>}
       <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Le ultime 2 settimane possono essere incomplete: fatture di rettifica e incentivi arrivano con circa 2 settimane di ritardo.</p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -83,6 +90,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
         <section className="card overflow-x-auto p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="mr-auto text-[19px] font-semibold">Rotte e € per rotta {mese ? `· ${MESI[mese]} ${anno}` : `· anno ${anno}`}<Guida cosa={"Per ogni station le rotte fatte, il fatturato e quanto rende una rotta: next day, same day, extra e totale."} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"€ per rotta = importo delle rotte ÷ numero di rotte. Le rotte più corte della standard da 7h48 (SWA di DER1, cargo bike e Micro Oversize di DLO4, blocchi da 3h54, 4h, 5h48, 6h48…) hanno una tariffa più bassa: stanno in una colonna a parte, così il next day mostra la rotta standard; nel totale contano. Il cargo bike si fattura a blocchi da 3h54: 2 blocchi = 1 rotta, in tutto il sito. Gli extra (carburante, bonus, training, incentivi) si dividono per tutte le rotte. € per rotta con extra = fatturato totale ÷ rotte totali. Percentuale in piccolo: sotto l'AVERE next day, same day ed extra = quella parte sul fatturato totale della stessa station nello stesso periodo; sotto l'AVERE totale di una station = la station sul fatturato di tutte le station dello stesso periodo."} perche={"Per confrontare le station a parità di rotte."} /></h2>
+            {mese ? badgeMese(mese) : badgeAnno && <BadgeDato info={badgeAnno} />}
             <Link href={link({ vista: "indicatori" })} className={!mese ? "badge-ok" : "badge-neutral"}>anno</Link>
             {[...new Set(att.map((r) => r.mese))].sort((a, b) => a - b).map((m) => <Link key={m} href={link({ vista: "indicatori", mese: m })} className={mese === m ? "badge-ok" : "badge-neutral"}>{MESI[m]}</Link>)}
           </div>
@@ -125,7 +133,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
                   const pr = gPrec?.totRiga[k];
                   return (
                     <tr key={k}>
-                      <td className="font-semibold">{vista === "settimana" ? `Sett. ${r}` : MESI[Number(r)]}</td>
+                      <td className="font-semibold">{vista === "settimana" ? `Sett. ${r}` : <>{MESI[Number(r)]}{badgeMese(Number(r))}</>}</td>
                       {g.colonne.map((c) => (
                         <td key={c} className="text-right font-mono">
                           {g.valori[k][c] ? <><Link className="hover:text-brand hover:underline" href={link(cella(k, c))}>{eur(g.valori[k][c])}</Link><Quota valore={g.valori[k][c]} base={g.totRiga[k]} su="" className="block" /></> : ""}

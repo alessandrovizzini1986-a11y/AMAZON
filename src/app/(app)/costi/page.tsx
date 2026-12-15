@@ -6,6 +6,8 @@ import { FiltroDs, dsScelta } from "@/components/FiltroDs";
 import { ricavoMese, ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
 import { codiciDs, dsAmazon } from "@/domain/fatture/fatturato";
 import { Quota } from "@/components/Quota";
+import { BadgeDato } from "@/components/BadgeDato";
+import { statoPeggiore, type Stato } from "@/domain/statoDato";
 import { meseSucc, mesiPayroll, stimaSicPagataNel, utenteCosti, versioniCDL } from "./dati";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +61,10 @@ export default async function CostiPage({ searchParams }: { searchParams: Promis
             <tbody>{elenco.map((m) => {
               const s1 = st.get(`${m}|STD`), c1 = ad.get(m), s2 = stSic.get(m) || undefined, c2 = pa.get(m), cons = `/costi/consuntivo?mese=${m}`;
               const f = fatt.get(m), q = (v?: number) => (v ? <Quota valore={v} base={f} su="" className="block" /> : null);
-              return <tr key={m}><td className="font-semibold"><Link className="underline" href={`/costi/fine-mese?mese=${m}`}>{m.split("-").reverse().join("/")}</Link></td><td className="text-right font-mono">{s1 ? eur(s1) : "—"}{q(s1)}</td><td className="text-right font-mono">{c1 ? <Link className="underline decoration-dotted" href={cons}>{eur(c1)}</Link> : "—"}{q(c1)}</td><td className="text-right font-mono">{s1 && c1 ? <Link className="underline decoration-dotted" href={cons}>{delta(s1, c1)}</Link> : "—"}</td><td className="text-right font-mono">{s2 ? eur(s2) : "—"}{q(s2)}</td><td className="text-right font-mono">{c2 ? <Link className="underline decoration-dotted" href={cons}>{eur(c2)}</Link> : "—"}{q(c2)}</td><td className="text-right font-mono">{s2 && c2 ? <Link className="underline decoration-dotted" href={cons}>{delta(s2, c2)}</Link> : "—"}</td></tr>;
+              // stato del mese (review 15/12/2026): costo vero (ADIT, paga) = definitivo, solo la stima = stima, niente = manca
+              const sStd: Stato = c1 ? "definitivo" : s1 ? "stima" : "mancante", sSic: Stato = c2 ? "definitivo" : s2 ? "stima" : "mancante";
+              const nota = `STD: ${sStd === "definitivo" ? "ADIT arrivato" : sStd === "stima" ? "solo la stima, ADIT non ancora arrivato" : "niente"}. SIC: ${sSic === "definitivo" ? "paga del 27 arrivata" : sSic === "stima" ? "solo la stima, paga non ancora arrivata" : "niente"}.`;
+              return <tr key={m}><td className="font-semibold"><Link className="underline" href={`/costi/fine-mese?mese=${m}`}>{m.split("-").reverse().join("/")}</Link> <BadgeDato info={{ stato: statoPeggiore([sStd, sSic]), fonte: "stime di Fine mese, ADIT dell'agenzia, report payroll", nota }} /></td><td className="text-right font-mono">{s1 ? eur(s1) : "—"}{q(s1)}</td><td className="text-right font-mono">{c1 ? <Link className="underline decoration-dotted" href={cons}>{eur(c1)}</Link> : "—"}{q(c1)}</td><td className="text-right font-mono">{s1 && c1 ? <Link className="underline decoration-dotted" href={cons}>{delta(s1, c1)}</Link> : "—"}</td><td className="text-right font-mono">{s2 ? eur(s2) : "—"}{q(s2)}</td><td className="text-right font-mono">{c2 ? <Link className="underline decoration-dotted" href={cons}>{eur(c2)}</Link> : "—"}{q(c2)}</td><td className="text-right font-mono">{s2 && c2 ? <Link className="underline decoration-dotted" href={cons}>{delta(s2, c2)}</Link> : "—"}</td></tr>;
             })}</tbody>
           </table></div>
         )}

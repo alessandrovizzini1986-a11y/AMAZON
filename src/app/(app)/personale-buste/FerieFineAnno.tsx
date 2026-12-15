@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { BadgeDato } from "@/components/BadgeDato";
 import { SOGLIA_FERIE, type FineAnno, type RateiPersona, type ValoreAssenza, type VoceFineAnno } from "@/domain/personale/buste";
 
 const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -72,6 +73,7 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls 
     return (
     <div className="group card relative p-3">
       <div className="text-xs text-ink-muted">{titolo}<Guida cosa={`${titolo}: quanto c'è oggi in tutto e quanto ce ne sarà al 31/12 se nessuno ne gode più.`} da="I saldi e il maturato delle buste paga caricate ogni mese (LUL). Il valore in euro usa l'anagrafica dei costi." come={`Al 31/12 = saldo di oggi più quello che ogni persona matura nei mesi che mancano. Si sommano solo i saldi positivi. Il valore è la quantità per quanto vale un giorno o un'ora di ogni persona. Tocca il numero per la tabella per persona, da chi ha più ${NOME[k]} da smaltire; passandoci sopra vedi le prime.`} perche="È quanto va programmato da qui a fine anno per chiudere a zero." /></div>
+      <div className="mt-0.5"><BadgeDato info={{ stato: "stima", periodo: `oggi → 31/12/${anno}`, fonte: `busta di ${MESI[Number(mese.slice(5)) - 1]}${stimato ? " e tracking del mese dopo" : ""}`, nota: "«Oggi» è il saldo in busta (meno il goduto del tracking non ancora in busta); il 31/12 è una proiezione con il maturato dei mesi che mancano." }} /></div>
       <div className="mt-1 flex items-baseline gap-2"><span className="text-sm text-ink-muted">oggi {n1(tot(righe, k, "oggi"))} {u}</span><span aria-hidden>→</span><button type="button" onClick={() => allaTabella(k)} aria-label={`${titolo} al 31/12: ${n1(tot(righe, k, "fineAnno"))} ${u}. Apri il dettaglio per persona`} className="text-2xl font-semibold text-amber-800 hover:underline">{n1(tot(righe, k, "fineAnno"))} {u}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></button></div>
       <Anteprima righe={prime.slice(0, 12).map((r) => [chi(r.x), `${n1(quanto(r, k))} ${u}`])} totale={prime.length} />
       <div className="text-xs text-ink-muted">da smaltire entro il 31/12/{anno} per arrivare a zero</div>
