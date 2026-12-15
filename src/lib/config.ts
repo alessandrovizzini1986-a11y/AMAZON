@@ -76,6 +76,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, possono chiedere modifiche al sito dalla chat dell'assistente: le loro richieste aspettano l'approvazione del super admin",
   },
+  "widget.attivo": {
+    value: "true",
+    type: "boolean",
+    description: "Widget del telefono: true = /api/widget/flotta dà, senza login, quanti furgoni ci sono, si muovono, sono in officina o senza segnale per station (mai targhe, posizioni, persone o importi); false = spento",
+  },
 };
 
 export async function getConfigRaw(key: string): Promise<string> {
