@@ -3,10 +3,12 @@ import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { getConfigRaw, getConfigStringArray } from "@/lib/config";
 import { finestraLive, riepilogoLive, type StationLive } from "@/domain/telematicaLive";
+import { rotteUltimoGiorno } from "@/lib/portale-sync/server";
+import type { RotteGiorno } from "@/lib/portale-sync/rotte-del-giorno";
 import { posizioniLive, type EsitoPosizioni } from "@/lib/telematica/posizioni";
 
 /** ok = tutti e due i portali GPS hanno risposto; parziale = uno solo; assente = nessuno (i conteggi GPS sono null) */
-export type FlottaLive = { versione: 1; lettoIl: string; gps: "ok" | "parziale" | "assente"; station: StationLive[] };
+export type FlottaLive = { versione: 1; lettoIl: string; gps: "ok" | "parziale" | "assente"; station: StationLive[]; /** rotte Amazon dell'ultimo giorno letto dal giro del portale, solo quante sono per DS; null = nessun giro negli ultimi 3 giorni */ rotte: RotteGiorno | null };
 
 /** il telefono aspetta 15 secondi: se i portali GPS sono lenti si risponde senza di loro */
 const ATTESA_GPS_MS = 10_000;
@@ -17,7 +19,7 @@ async function gps(): Promise<EsitoPosizioni | null> {
   try { return await Promise.race([posizioniLive().catch(() => null), limite]); } finally { clearTimeout(t); }
 }
 
-async function calcola(): Promise<FlottaLive | null> {
+async function calcola(): Promise<Omit<FlottaLive, "rotte"> | null> {
   if ((await getConfigRaw("widget.attivo")) !== "true") return null;
   const [gruppi, stazioni, nonAmazon, esito] = await Promise.all([
     db.vehicle.groupBy({ by: ["stationId", "stato"], where: { stato: { not: "DISMESSO" } }, _count: { _all: true } }),
@@ -42,5 +44,7 @@ async function calcola(): Promise<FlottaLive | null> {
 
 /** Conteggi della flotta per il widget del telefono; null = spento in Impostazioni (`widget.attivo`). */
 export async function flottaLive(): Promise<FlottaLive | null> {
-  return unstable_cache(calcola, ["flotta-live", finestraLive(new Date())], { revalidate: 3600 })();
+  // le rotte stanno fuori da questa cache: hanno la loro (una cache dentro un'altra non si usa)
+  const [flotta, rotte] = await Promise.all([unstable_cache(calcola, ["flotta-live", finestraLive(new Date())], { revalidate: 3600 })(), rotteUltimoGiorno().catch(() => null)]);
+  return flotta && { ...flotta, rotte };
 }

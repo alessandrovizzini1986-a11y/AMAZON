@@ -1,15 +1,18 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { getConfigNumber, getConfigRaw, getConfigStringArray } from "@/lib/config";
-import { dsAmazon } from "@/domain/fatture/fatturato";
+import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
+import { finestraLive } from "@/domain/telematicaLive";
 import { giorni, rotteGiorno, statoAlla } from "@/domain/forecast/storico";
 import { versioniForecast } from "@/lib/forecastVersioni";
 import { addGiorni, intervalloPeriodo, settimanaAmazon } from "@/lib/costo-pacco/periods";
 import { avvisiScadenza, type Fatti } from "./pianificatore";
 import { FONTI_GIRO } from "./giro";
 import { categoriaClasse, confrontoSettimana, type RigaForecast, type RigaRotta } from "./rotte-vs-forecast";
+import { rotteDelGiorno, ultimoGiornoLetto, type RotteGiorno } from "./rotte-del-giorno";
 
 /** Chi fa il giro del portale: super admin e gli utenti di AppConfig portale.utenti (Sara). */
 export async function puoGiro(user: Pick<SessionUser, "id" | "superAdmin">): Promise<boolean> {
@@ -56,6 +59,37 @@ export async function scadenzeGiro(oggi = oggiRoma()) {
   return avvisiScadenza(FONTI_GIRO, stazioni, fatti, oggi);
 }
 
+/** Tipo di ogni servizio del portale (next, same, MFN) come nel file forecast degli ultimi 120 giorni. */
+async function mappaServizi(oggi: string) {
+  const tipi = await db.forecastRoute.groupBy({ by: ["serviceType", "classe"], where: { data: { gte: new Date(`${addGiorni(oggi, -120)}T00:00:00Z`) }, classe: { not: "NON_MAPPATO" } } });
+  return new Map(tipi.map((t) => [t.serviceType.trim(), categoriaClasse(t.classe)] as const));
+}
+type RottaDb = { data: string; stazione: string; transporterId: string | null; tipoServizio: string; pacchiConsegnati: number; partenzaPianificata: string | null };
+/** Riga del database → riga dei conti, con la station del portale così com'è. */
+const rigaRotta = (r: RottaDb): RigaRotta => ({ data: r.data, stazione: r.stazione, transporter_id: r.transporterId ?? "", tipo_servizio: r.tipoServizio, pacchi_consegnati: r.pacchiConsegnati, partenza: r.partenzaPianificata });
+const CAMPI_ROTTA = { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true } as const;
+
+/**
+ * Rotte per DS dell'ultimo giorno letto dal giro (oggi dopo le 14, prima di allora ieri; niente oltre 3 giorni fa), per il
+ * widget del telefono. Il registro si rilegge al massimo ogni 2 minuti; le rotte una volta sola per aggiornamento del giro.
+ */
+export async function rotteUltimoGiorno(adesso = new Date()): Promise<RotteGiorno | null> {
+  const oggi = oggiRoma(adesso);
+  const registro = await unstable_cache(async () => (await db.portaleSyncPeriodo.findMany({
+    where: { fonte: { in: ["rotte_oggi", "rotte_giorno"] }, periodo: { gte: addGiorni(oggi, -3), lte: oggi } }, select: { stazione: true, periodo: true, esito: true, aggiornatoIl: true },
+  })).map((r) => ({ ...r, aggiornatoIl: r.aggiornatoIl.toISOString() })), ["rotte-registro", oggi, finestraLive(adesso)], { revalidate: 3600 })();
+  const ultimo = ultimoGiornoLetto(registro);
+  if (!ultimo) return null;
+  const { data, alle } = ultimo;
+  const conti = await unstable_cache(async () => {
+    const [definitive, live, mappa, { soglia }] = await Promise.all([
+      db.rottaGiorno.findMany({ where: { data }, select: CAMPI_ROTTA }), db.rottaLive.findMany({ where: { data }, select: CAMPI_ROTTA }), mappaServizi(oggi), impostazioniGiro(),
+    ]);
+    return rotteDelGiorno({ data, ds: DS_FATTURATO, definitive: definitive.map(rigaRotta), live: live.map(rigaRotta), registro, mappa, soglia });
+  }, ["rotte-giorno", data, alle, String(registro.length)], { revalidate: 86400 })();
+  return { data, alle, ...conti };
+}
+
 /**
  * Rotte che Amazon ci sta dando contro il forecast, settimana Amazon in corso (domenica-sabato), «mele con mele»: per ogni DS solo i
  * giorni chiusi con le rotte scaricate (RottaGiorno o registro del giro), contro il forecast degli stessi giorni; oggi a parte
@@ -66,18 +100,16 @@ export async function scadenzeGiro(oggi = oggiRoma()) {
 export async function rotteForecastSettimana(oggi = oggiRoma()) {
   const { da, a } = intervalloPeriodo(settimanaAmazon(oggi).etichetta, "settimana_amazon");
   const { soglia } = await impostazioniGiro();
-  const [rotte, live, vers, fc, registro, tipi] = await Promise.all([
+  const [rotte, live, vers, fc, registro, mappa] = await Promise.all([
     db.rottaGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true } }),
     db.rottaLive.findMany({ where: { data: oggi }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true, aggiornatoIl: true } }),
     versioniForecast(),
     db.forecastRoute.findMany({ where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T00:00:00Z`) } }, select: { fileId: true, data: true, station: true, cycle: true, classe: true, routes: true } }),
     db.portaleSyncPeriodo.findMany({ where: { fonte: "rotte_giorno", esito: { in: ["ok", "vuoto"] }, periodo: { gte: da, lte: a } }, select: { stazione: true, periodo: true } }),
-    db.forecastRoute.groupBy({ by: ["serviceType", "classe"], where: { data: { gte: new Date(`${addGiorni(oggi, -120)}T00:00:00Z`) }, classe: { not: "NON_MAPPATO" } } }),
+    mappaServizi(oggi),
   ]);
-  const riga = (r: { data: string; stazione: string; transporterId: string | null; tipoServizio: string; pacchiConsegnati: number; partenzaPianificata: string | null }): RigaRotta =>
-    ({ data: r.data, stazione: dsAmazon(r.stazione), transporter_id: r.transporterId ?? "", tipo_servizio: r.tipoServizio, pacchi_consegnati: r.pacchiConsegnati, partenza: r.partenzaPianificata });
+  const riga = (r: RottaDb): RigaRotta => rigaRotta({ ...r, stazione: dsAmazon(r.stazione) });
   const coperti = new Set([...rotte.map((r) => `${r.data}|${dsAmazon(r.stazione)}`), ...registro.map((r) => `${r.periodo}|${dsAmazon(r.stazione)}`)]);
-  const mappa = new Map(tipi.map((t) => [t.serviceType.trim(), categoriaClasse(t.classe)] as const));
   const stato = statoAlla(vers, fc.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31");
   const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, next: g.nd - g.swa, mfn: g.swa, same: rotteGiorno(g) - g.nd }));
   const ultimoLive = live.reduce<Date | null>((m, x) => (!m || x.aggiornatoIl > m ? x.aggiornatoIl : m), null);

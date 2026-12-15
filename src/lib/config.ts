@@ -84,7 +84,7 @@ export const CONFIG_DEFAULTS: Record<
   "widget.attivo": {
     value: "true",
     type: "boolean",
-    description: "Widget del telefono: true = /api/widget/flotta dà, senza login, quanti furgoni ci sono, si muovono, sono in officina o senza segnale per station (mai targhe, posizioni, persone o importi); false = spento",
+    description: "Widget del telefono: true = /api/widget/flotta dà, senza login, quanti furgoni ci sono, si muovono, sono in officina o senza segnale per station e quante rotte Amazon ha ogni DS (mai targhe, posizioni, persone o importi); false = spento",
   },
 };
 

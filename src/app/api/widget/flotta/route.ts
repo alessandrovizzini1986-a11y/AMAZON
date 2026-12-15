@@ -7,8 +7,8 @@ const INTESTAZIONI = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, no
 
 /**
  * Numeri per il widget del telefono. SENZA LOGIN (il widget non può tenere una password né un cookie), quindi dà solo
- * conteggi per station: furgoni in flotta, in officina, visti dal GPS, in movimento, senza segnale. Mai targhe, posizioni,
- * autisti, persone o importi: un dato di quel tipo qui non si aggiunge. Legge e basta, e rilegge al massimo ogni 2 minuti.
+ * conteggi per station: furgoni in flotta, in officina, visti dal GPS, in movimento, senza segnale, e rotte Amazon dell'ultimo
+ * giro del portale (quante per DS: niente forecast, tipi, codici o driver). Mai targhe, posizioni, autisti, persone o importi: un dato di quel tipo qui non si aggiunge. Legge e basta, e rilegge al massimo ogni 2 minuti.
  * Si spegne da Impostazioni con `widget.attivo` = false.
  */
 export async function GET() {
