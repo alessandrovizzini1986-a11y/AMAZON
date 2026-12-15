@@ -7,6 +7,8 @@ import { valoriAssenze } from "./ratei";
 export type RolExfInScadenza = {
   anno: number; scadenza: string; mesiRestanti: number;
   persone: (RolExfDaGodere & { valore: number | null })[];
+  /** già usciti: non vanno fatti godere (le ore si pagano con la busta di uscita); restano qui, con la data di uscita (titolare 15/12/2026) */
+  usciti: (RolExfDaGodere & { valore: number | null; uscitoIl: string })[];
   totali: { persone: number; rol: number; exfest: number; valore: number };
 };
 
@@ -31,8 +33,32 @@ async function calcolaRolExf(oggi: string): Promise<RolExfInScadenza | null> {
     const v = valori[`${p.station}|${p.gruppo}|${p.codice}`];
     return { ...p, valore: v ? Math.round(p.rol * v.rolH + p.exfest * v.exfH) : null };
   });
-  const S = (f: (p: (typeof lista)[number]) => number) => Math.round(lista.reduce((a, p) => a + f(p), 0) * 10) / 10;
-  return { ...fin, persone: lista, totali: { persone: lista.length, rol: S((p) => p.rol), exfest: S((p) => p.exfest), valore: Math.round(S((p) => p.valore ?? 0)) } };
+  // chi è già uscito: data di cessazione nel file HR più recente o nell'ultimo cedolino (GLS non è nel file HR)
+  const uscita = await dateUscita(lista.map((p) => p.codice), oggi);
+  const persone = lista.filter((p) => !uscita.has(p.codice));
+  const usciti = lista.filter((p) => uscita.has(p.codice)).map((p) => ({ ...p, uscitoIl: uscita.get(p.codice)! }));
+  const S = (f: (p: (typeof persone)[number]) => number) => Math.round(persone.reduce((a, p) => a + f(p), 0) * 10) / 10;
+  return { ...fin, persone, usciti, totali: { persone: persone.length, rol: S((p) => p.rol), exfest: S((p) => p.exfest), valore: Math.round(S((p) => p.valore ?? 0)) } };
+}
+
+/** Codice busta → giorno di uscita, per chi alla data di oggi è già cessato (file HR più recente o cedolino). */
+async function dateUscita(codici: string[], oggi: string): Promise<Map<string, string>> {
+  if (!codici.length) return new Map();
+  const [ced, v] = await Promise.all([
+    db.bustaCedolino.findMany({ where: { gruppo: "SIC", codice: { in: codici } }, select: { codice: true, cf: true, dataCessazione: true } }),
+    db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }),
+  ]);
+  const cfDi = new Map<string, string>(), daBusta = new Map<string, string>();
+  for (const c of ced) {
+    if (c.cf) cfDi.set(c.codice, c.cf);
+    const d = c.dataCessazione;
+    if (d && d <= oggi && d > (daBusta.get(c.codice) ?? "")) daBusta.set(c.codice, d);
+  }
+  const org = v ? await db.organicoPersona.findMany({ where: { versione: v.versione, cf: { in: [...new Set(cfDi.values())] } }, select: { cf: true, dataCessazione: true } }) : [];
+  const daHr = new Map(org.filter((o) => o.dataCessazione && o.dataCessazione.toISOString().slice(0, 10) <= oggi).map((o) => [o.cf, o.dataCessazione!.toISOString().slice(0, 10)]));
+  const out = new Map<string, string>();
+  for (const k of codici) { const d = daHr.get(cfDi.get(k) ?? "") ?? daBusta.get(k); if (d) out.set(k, d); }
+  return out;
 }
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];

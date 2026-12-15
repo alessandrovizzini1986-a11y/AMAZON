@@ -9,6 +9,7 @@ import { meseScelto } from "@/lib/meseServer";
 import { etichettaMese, meseSpostato } from "@/lib/mesi";
 import { PageHeader } from "@/components/ui";
 import { MeseIncompleto } from "@/components/MeseIncompleto";
+import { nonAttribuito } from "@/lib/consuntivo/nonAttribuito";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { SchedePagina } from "@/components/SchedePagina";
 import { contoEconomico } from "@/lib/conto/dati";
@@ -104,7 +105,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
   const ds = dsScelta(sp.ds);
   const mese = await meseScelto(sp.mese, meseSpostato(new Date().toISOString().slice(0, 7), -1));
   const anno = mese.slice(0, 4);
-  const conti = await contoEconomico(`${anno}-01`, `${anno}-12`);
+  const [conti, senzaDs] = await Promise.all([contoEconomico(`${anno}-01`, `${anno}-12`), nonAttribuito(Number(anno)).catch(() => [])]);
   const qui = conti.find((c) => c.mese === mese)!;
   const mancanti = [...qui.perStation.flatMap((r) => [r.ricavi, ...VOCI_COSTO.map((v) => r.costi[v])]).filter((f) => f.valore === null && f.fonte).map((f) => f.fonte)];
   return (
@@ -149,6 +150,17 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
           </tbody>
         </table>
       </section>
+      {senzaDs.length > 0 && (
+        <section id="non-attribuito" data-scheda="mese" className="card scroll-mt-28 p-4 md:p-5">
+          <h2 className="text-[17px] font-semibold">Non attribuito: contabilità Amazon senza DS ({anno})<Guida cosa="Costi del consuntivo contabile Amazon (CDC 5569) che non hanno una DS: non entrano in nessuna riga qui sopra né nel totale Amazon." da="il consuntivo contabile caricato in Rimborsi" come="Somma di accantonato ed effettivo delle righe senza DS, mese per mese. Agicom non c'è: si divide già sulle 7 station." perche="Restano visibili, senza assegnarle d'ufficio a una DS (titolare 15/12/2026): sono soldi veri che il conto per DS non vede." /></h2>
+          <table className="table-base mt-2 text-sm">
+            <thead><tr><th>Mese</th><th className="text-right">Importo</th><th>Righe</th><th>Tipologie</th></tr></thead>
+            <tbody>{senzaDs.map((x) => (
+              <tr key={x.mese} className={x.mese === mese ? "bg-warn-soft font-semibold" : ""}><td>{etichettaMese(x.mese)}</td><td className="text-right font-mono">{x.importo.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</td><td>{x.righe}</td><td className="text-xs">{x.tipologie.join(", ") || "—"}</td></tr>
+            ))}</tbody>
+          </table>
+        </section>
+      )}
       {ds ? (
         <section data-scheda="anno" className="card overflow-x-auto p-4 md:p-5">
           <h2 className="mb-1 text-[19px] font-semibold">Andamento {anno} di {ds} (€)<Guida cosa={`Mese per mese ricavi, costi per voce e margine di ${ds}.`} da={"Le stesse fonti della tabella del mese: fatture Amazon, costi del personale, canoni dei mezzi, fatture Q8, file Telepass e consuntivo contabile."} come={"Margine = ricavi − costi. Tocca un numero per la sua fonte; tocca il mese per aprirlo."} perche={"Per seguire una DS sola durante l'anno."} /></h2>

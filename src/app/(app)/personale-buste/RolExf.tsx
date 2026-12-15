@@ -18,7 +18,8 @@ const tdn = td + " text-right tabular-nums";
 /** ROL ed ex festività dell'anno da far godere entro il 31 marzo, altrimenti si pagano nella busta di aprile (LUL di marzo). */
 export function RolExf({ d, gls, tutte, hrefTutte }: { d: RolExfInScadenza; gls: boolean; tutte: boolean; hrefTutte: string }) {
   const persone = d.persone.filter((p) => (p.station === "GLS") === gls);
-  if (!persone.length) return null;
+  const usciti = (d.usciti ?? []).filter((p) => (p.station === "GLS") === gls);
+  if (!persone.length && !usciti.length) return null;
   const stations = [...new Set(persone.map((p) => p.station))].sort();
   const S = (xs: typeof persone, f: (p: (typeof persone)[number]) => number) => xs.reduce((a, p) => a + f(p), 0);
   const conValore = persone.some((p) => p.valore !== null);
@@ -53,6 +54,15 @@ export function RolExf({ d, gls, tutte, hrefTutte }: { d: RolExfInScadenza; gls:
         </div>
         {!tutte && persone.length > RIGHE_SUBITO && <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi le prime {RIGHE_SUBITO} di {persone.length}, da chi ne ha di più. I totali qui sopra e l&apos;Excel contano tutte le persone. <Link className="btn-secondary" href={hrefTutte} scroll={false}>Mostra tutte le {persone.length} righe</Link></p>}
       </details>
+      {usciti.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold">Già usciti: fuori dalla lista ({usciti.length})<Guida {...{ cosa: "Persone che nell'ultima busta avevano ancora ROL o ex festività, ma sono già uscite: non si fanno godere, le ore si pagano con la busta di uscita.", da: "Le stesse buste; la data di uscita dal file HR più recente o, per chi non c'è (GLS), dall'ultimo cedolino.", come: "Uscito = data di cessazione già passata. Non contano nei totali qui sopra né nel Cruscotto.", perche: "Restano in archivio, con la data di uscita, per controllare che le ore siano state pagate in uscita (titolare 15/12/2026)." }} /></summary>
+          <table className="mt-2 w-full text-sm">
+            <thead><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Uscito il</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th></tr></thead>
+            <tbody>{usciti.map((p) => <tr key={p.station + p.codice}><td className={td + " font-medium"}>{p.nome}</td><td className={td}>{p.station}</td><td className={td}>{it(p.uscitoIl)}</td><td className={tdn}>{n1(p.rol)}</td><td className={tdn}>{n1(p.exfest)}</td></tr>)}</tbody>
+          </table>
+        </details>
+      )}
     </section>
   );
 }
