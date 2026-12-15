@@ -1,7 +1,7 @@
 /**
  * Confronto con il caricamento di prima, mostrato prima di salvare (prompt «sito intelligente», fase 5): per ogni voce
  * (station, cliente, categoria…) il valore di prima, quello del file nuovo e lo scostamento. Si evidenziano le voci che
- * cambiano più della soglia (proposta: 10%), quelle nuove e quelle sparite. Regole pure: niente si salva da qui.
+ * cambiano più della soglia (10%, confermata dal titolare il 15/12/2026), quelle nuove e quelle sparite. Regole pure: niente si salva da qui.
  */
 export type RigaConfronto = { voce: string; prima: number | null; adesso: number | null };
 export type Esito = RigaConfronto & { delta: number | null; pct: number | null; segnale: "nuova" | "sparita" | "oltre" | "ok" };
