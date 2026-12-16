@@ -69,7 +69,18 @@ verifica si fa sulla prima settimana che ha sia Harmony sia la fattura.
    pacchi, durata e qualità, ma non comandano più il conteggio delle rotte dei giorni chiusi; i dati settimanali «salvati,
    recap in arrivo» (qualità e sicurezza) restano senza pagina: o si collegano o si smette di leggerli.
 
-## Domande al titolare
+## Decisioni del titolare (16/12/2026): «sì a tutto, qualità e sicurezza collegali a una pagina»
+Fatto lo stesso giorno:
+- Harmony contato come la fattura: Harmony usa gli stessi nomi della fattura (tipo di servizio + durata = voce di fattura), quindi
+  si classifica con `classifica` e si conta con le regole di `contaRotte` (`src/domain/harmonyRotte.ts`). Sugli ZIP veri i conti
+  ora tornano con il giro a meno di poche rotte (DLO2 next 185 contro 190, same 109 contro 103; DER1 MFN 28 contro 31: sono le
+  SWA eseguite e non ancora pagate).
+- Rotte contro forecast (Dati Amazon, Cruscotto, widget, connettore): Harmony dove c'è, giro dove manca, con la fonte scritta.
+- Stima del mese del Forecast: Harmony al posto del forecast nei giorni passati non ancora in fattura.
+- Controlli → Totali a confronto → «Rotte: Harmony contro fattura».
+- Qualità e sicurezza: pagina dedicata (vedi `PROMPT_qualita_sicurezza.md`).
+
+## Domande al titolare (chiuse)
 - Il numero live deve essere «rotte pagate secondo Harmony» anche per same day e cargo, o lì resta la regola della fattura?
 - Va bene che la stima del mese usi Harmony per le settimane passate non ancora fatturate (rotte Harmony × tariffe in vigore)?
 - I dati settimanali di qualità e sicurezza: collegarli a una pagina, o smettere di scaricarli?

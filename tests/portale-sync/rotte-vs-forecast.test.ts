@@ -72,6 +72,26 @@ describe('confrontoSettimana: mele con mele', () => {
     expect(c.oggi?.perStazione.find((x) => x.stazione === 'DER1')).toMatchObject({ rotte: { next: 1, same: 1, mfn: 0 }, forecast: { next: 20, same: 0, mfn: 0 } });
     expect(c.totale.giorni).not.toContain(OGGI);
   });
+  it('dove c\'è Harmony valgono le rotte pagate; negli altri giorni quelle eseguite del giro; e lo dice', () => {
+    const coperti = new Set(['2026-12-06|DER1', '2026-12-07|DER1']);
+    // Harmony ha solo domenica: Amazon paga 8 rotte next, il giro ne ha viste 9
+    const pagate = new Map([['2026-12-06|DER1', { next: 8, same: 0, mfn: 0 }], ['2026-12-07|DLO2', { next: 14, same: 0, mfn: 0 }]]);
+    const c = confrontoSettimana(rotte, forecast, OGGI, { coperti, mappa: new Map(mappa), pagate });
+    const der1 = c.stazioni.find((x) => x.stazione === 'DER1')!;
+    expect(der1.giorniHarmony).toEqual(['2026-12-06']);
+    expect(der1.next.rotte).toBe(8 + 22); // domenica da Harmony, lunedì dal giro
+    expect(der1).toMatchObject({ pagateHarmony: 8, eseguiteGiro: 9 });
+    // DLO2 lunedì: il giro non l'ha scaricato, ma Harmony sì: entra nel confronto, senza il numero del giro
+    const dlo2 = c.stazioni.find((x) => x.stazione === 'DLO2')!;
+    expect(dlo2).toMatchObject({ giorni: ['2026-12-07'], mancanti: [], giorniHarmony: ['2026-12-07'], eseguiteGiro: null, pagateHarmony: 14 });
+    expect(dlo2.tutte).toMatchObject({ rotte: 14, forecast: 15 });
+    expect(c.totale).toMatchObject({ giorniHarmony: ['2026-12-06', '2026-12-07'], pagateHarmony: 22, eseguiteGiro: null });
+  });
+  it('senza Harmony non cambia niente', () => {
+    const c = confrontoSettimana(rotte, forecast, OGGI, { coperti: new Set(['2026-12-06|DER1']), mappa: new Map(mappa) });
+    expect(c.totale).toMatchObject({ giorniHarmony: [], pagateHarmony: 0, eseguiteGiro: null });
+    expect(c.totale.tutte.rotte).toBe(9);
+  });
   it('il lunedì mattina, con le rotte solo di domenica, confronta solo domenica', () => {
     const c = confrontoSettimana(rotte.filter((x) => x.data === '2026-12-06'), forecast, '2026-12-07', { coperti: new Set(['2026-12-06|DER1']) });
     expect(c.totale.giorni).toEqual(['2026-12-06']);

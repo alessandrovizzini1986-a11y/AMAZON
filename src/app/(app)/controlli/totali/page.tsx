@@ -6,6 +6,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import { totaliAConfronto } from "@/lib/riconciliazione";
 import { doppioni } from "@/lib/doppioni";
+import { raccordoRotteHarmony } from "@/lib/portale-sync/raccordoRotte";
 import { eccezioni, fraseRaccordo, residuo, riferimentoDi } from "@/domain/raccordo";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,8 @@ const num = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT"
  */
 export default async function TotaliPage() {
   await requireSuperAdmin();
-  const [blocchi, dop] = await Promise.all([totaliAConfronto(), doppioni()]);
+  const [blocchi, dop, rh] = await Promise.all([totaliAConfronto(), doppioni(), raccordoRotteHarmony().catch(() => ({ righe: [], harmonyDal: null, harmonyAl: null }))]);
+  const gm = (d: string) => d.slice(5).split("-").reverse().join("/");
   const daGuardare = dop.filter((d) => d.stato === "guardare");
   const ecc = eccezioni(blocchi);
   const persone = ecc.reduce((a, e) => a + e.quanti, 0);
@@ -88,6 +90,39 @@ export default async function TotaliPage() {
             </tr>
           ))}</tbody>
         </table></div>
+      </section>
+
+      <section id="rotte-harmony" className="card scroll-mt-4 p-4 md:p-5">
+        <h2 className="text-[19px] font-semibold">Rotte: Harmony contro fattura<Guida
+          cosa="Per ogni settimana già fatturata e ogni DS: le rotte che Harmony mostrava il giorno dopo, contro le rotte che Amazon ha messo in fattura."
+          da="Harmony (Dati Amazon → Rotte e km pagati, letto dal giro) e le righe delle fatture Amazon."
+          come="Solo i giorni che hanno tutti e due. Stessa regola da una parte e dall'altra: next day (cargo bike 2 blocchi = 1 rotta), MFN pickup, same day = A + il maggiore tra B e C. Differenza = fattura − Harmony: negativa = Amazon ha pagato meno rotte di quelle che Harmony mostrava."
+          perche="Harmony è il dato del giorno dopo, la fattura il consuntivo: se non coincidono o Harmony non è affidabile per quella DS, o c'è una rotta da contestare." /></h2>
+        {rh.righe.length === 0 ? (
+          <p className="mt-1 text-sm text-ink-muted">Nessuna settimana ha ancora sia Harmony sia la fattura{rh.harmonyDal ? <> (Harmony va dal {gm(rh.harmonyDal)} al {gm(rh.harmonyAl!)}: il confronto compare quando arriva la fattura di quei giorni)</> : <> (Harmony non è ancora stato salvato dal giro)</>}. Manca il dato, non vuol dire che torna.</p>
+        ) : (
+          <div className="mt-2 overflow-x-auto">
+            <table className="table-base text-sm">
+              <thead><tr>
+                <ThSpiegato cosa="Domenica di inizio della settimana Amazon.">Settimana</ThSpiegato>
+                <ThSpiegato cosa="La DS (le station esterne nella loro DS, come in fattura).">DS</ThSpiegato>
+                <ThSpiegato cosa="Quanti giorni della settimana hanno sia Harmony sia la fattura.">Giorni</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Rotte secondo Harmony: next day · MFN · same day." da="Harmony">Harmony</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Rotte in fattura negli stessi giorni: next day · MFN · same day." da="Fatture Amazon">Fattura</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Fattura meno Harmony, tutte le rotte." come="Negativa = pagate meno rotte di quelle che Harmony mostrava: da guardare e, se serve, contestare.">Differenza</ThSpiegato>
+              </tr></thead>
+              <tbody>{rh.righe.map((r) => (
+                <tr key={`${r.settimana}${r.ds}`}>
+                  <td>{gm(r.settimana)}</td><td className="font-mono">{r.ds}</td><td>{r.giorni.length}</td>
+                  <td className="text-right tabular-nums">{num(r.harmony.next)} · {num(r.harmony.mfn)} · {num(r.harmony.same)}</td>
+                  <td className="text-right tabular-nums">{num(r.fattura.next)} · {num(r.fattura.mfn)} · {num(r.fattura.same)}</td>
+                  <td className={`text-right tabular-nums font-semibold ${r.differenza < 0 ? "text-danger" : r.differenza > 0 ? "text-warn" : "text-ok"}`}>{r.differenza > 0 ? "+" : ""}{num(r.differenza)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+            <p className="mt-2 text-xs text-ink-muted">Uguale = Harmony è affidabile per quella DS. Fattura sotto Harmony = rotte mostrate e non pagate. Fattura sopra Harmony = rotte entrate dopo (per esempio SWA confermate tardi).</p>
+          </div>
+        )}
       </section>
 
       <div id="totali" className="flex scroll-mt-4 flex-col gap-5">

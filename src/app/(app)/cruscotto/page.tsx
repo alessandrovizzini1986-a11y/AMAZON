@@ -142,12 +142,13 @@ export default async function CruscottoPage() {
         <section aria-labelledby="rvf" className={`card p-4 md:p-5 ${(rvfTot.tutte.differenzaPct ?? 0) <= -5 ? "border-warn bg-warn-soft" : ""}`}>
           <h2 id="rvf" className="text-[19px] font-semibold">Rotte di questa settimana contro il forecast<Guida
             cosa="Quante rotte Amazon ci ha dato questa settimana (domenica-sabato) rispetto al forecast, solo nei giorni con le rotte già scaricate; il dettaglio per DS e per tipo (next, same, MFN pickup) è nella pagina Dati Amazon."
-            da="Rotte del portale Amazon (giro di ogni giorno) e file di forecast PROF next/same."
-            come={`Mele con mele: per ogni DS solo i giorni chiusi con le rotte scaricate, contro il forecast degli stessi giorni. Rotte contate come le paga Amazon: next = rotte con più di ${rvf!.soglia} pacchi, same = A + max(B, C), MFN = ogni rotta. Forecast: ultima versione per DS e giorno, come nella pagina Forecast.`}
+            da="Una fonte sola per ogni giorno e DS: le rotte che Amazon paga secondo Harmony dove ci sono già, altrimenti le rotte eseguite lette dal giro del portale. Forecast: file PROF next/same."
+            come={`Mele con mele: per ogni DS solo i giorni chiusi con le rotte scaricate, contro il forecast degli stessi giorni. Harmony si conta come la fattura (stesse classi: cargo 2 blocchi = 1 rotta, same day = A + max(B, C)). Dove Harmony manca, le rotte del giro contate come le paga Amazon: next = rotte con più di ${rvf!.soglia} pacchi, same = A + max(B, C), MFN = ogni rotta. Forecast: ultima versione per DS e giorno, come nella pagina Forecast.`}
             perche="Per sapere subito se Amazon ci dà più o meno rotte del previsto, senza aspettare le fatture." /></h2>
           <p className="mt-1 text-sm">
             <Link href="/portale-amazon" className="text-2xl font-bold tabular-nums hover:underline">{segno(rvfTot.tutte.differenzaPct)}%</Link>{" "}
-            <span className="text-ink-muted">{num(rvfTot.tutte.rotte)} rotte contro {num(rvfTot.tutte.forecast)} di forecast, settimana {rvf!.settimana}, stessi giorni: {rvfTot.giorni.map((d) => d.split("-").reverse().slice(0, 2).join("/")).join(", ")}{rvf!.ultimoLive ? "" : " · il giro di oggi non è ancora stato fatto"}{rvfTot.mancanti.length ? " · qualche giorno non è ancora scaricato e resta fuori" : ""}.</span>
+            <span className="text-ink-muted">{num(rvfTot.tutte.rotte)} rotte contro {num(rvfTot.tutte.forecast)} di forecast, settimana {rvf!.settimana}, stessi giorni: {rvfTot.giorni.map((d) => d.split("-").reverse().slice(0, 2).join("/")).join(", ")}{rvf!.ultimoLive ? "" : " · il giro di oggi non è ancora stato fatto"}{rvfTot.mancanti.length ? " · qualche giorno non è ancora scaricato e resta fuori" : ""}.{" "}
+              {rvfTot.giorniHarmony.length === 0 ? "Fonte: rotte eseguite del giro (Harmony non ha ancora questi giorni)." : rvfTot.giorniHarmony.length === rvfTot.giorni.length && rvf!.stazioni.every((x) => x.giorniHarmony.length === x.giorni.length) ? "Fonte: rotte pagate secondo Harmony." : "Fonte: rotte pagate secondo Harmony dove ci sono, eseguite del giro negli altri giorni."}</span>
           </p>
         </section>
       )}

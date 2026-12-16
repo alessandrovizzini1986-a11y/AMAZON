@@ -27,24 +27,26 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
       <h2 className="mb-1 text-[19px] font-semibold">Stima del fatturato del mese<Guida cosa={"Per ogni station quanto dovresti fatturare nel mese: la parte già in fattura più quella prevista per i giorni che mancano."} da={"le fatture Amazon già sul sito e il file di forecast di Amazon in uso"} come={"Totale stimato = fatturato + previsto. Il previsto vale solo per le settimane non ancora in fattura; le settimane a cavallo di due mesi si dividono per giorni. Quota già fatturata = fatturato ÷ totale stimato."} perche={"Per sapere prima della fine del mese dove chiuderà il fatturato."} /></h2>
       <p className="mb-3 text-sm text-ink-muted">
         <b>Fatturato</b> = righe delle fatture già sul sito (tutte le voci). <b>Previsto</b> = forecast in uso per le settimane che quella DS non ha ancora in fattura (rotte + extra previsti, niente incentivi una tantum).
+        Nei giorni già passati e non ancora in fattura il previsto non viene dal forecast ma dalle <b>rotte che Amazon paga secondo Harmony</b> (stesse tariffe): quella parte non ha più l&apos;incertezza del forecast ed è fuori dall&apos;intervallo.
         Le settimane a cavallo di due mesi si dividono per giorni. <b>Giorni senza dati</b> = né fatture né forecast next (con solo il same day il previsto è parziale): lì la stima è incompleta.
       </p>
       {nessunFatturato && <p className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Sul sito non ci sono ancora righe di fatturato: carica lo storico in <Link className="underline" href="/fatture-amazon/allinea">Controllo con il tuo file → Carica storico righe</Link> (file AGGREGATO), altrimenti la stima è solo il previsto.</p>}
       <div className="flex flex-col gap-5">
         {mesi.map((m) => {
           const r = (d: string) => stima.find((x) => x.mese === m && x.ds === d)!;
-          const tot = (k: "fatturato" | "previsto" | "totale") => stima.filter((x) => x.mese === m).reduce((t, x) => t + x[k], 0);
+          const tot = (k: "fatturato" | "previsto" | "previstoPagato" | "totale") => stima.filter((x) => x.mese === m).reduce((t, x) => t + x[k], 0);
           const ap = stima.filter((x) => x.mese === m);
           const apTot = ap.some((x) => x.annoPrima !== null) ? ap.reduce((t, x) => t + (x.annoPrima ?? 0), 0) : null;
           const T = tot("totale"), F = tot("fatturato");
           const righe: [string, (d: string) => string, string][] = [
             ["Fatturato", (d) => eur(r(d).fatturato), eur(F)],
             ["Previsto", (d) => eur(r(d).previsto), eur(tot("previsto"))],
+            ...(tot("previstoPagato") > 0 ? [["di cui rotte già pagate (Harmony)", (d: string) => (r(d).previstoPagato ? eur(r(d).previstoPagato) : "—"), eur(tot("previstoPagato"))] as [string, (d: string) => string, string]] : []),
             ["Totale stimato", (d) => eur(r(d).totale), eur(T)],
             ["Quota già fatturata", (d) => pct(r(d).quotaCerta), T ? pct(F / T) : "—"],
             ["Giorni senza dati", (d) => String(r(d).giorniSenza), ""],
             ...(affidabilita.length && m >= meseCorrente ? [
-              ["Intervallo (± errore medio del forecast)", (d: string) => { const i = intervallo(r(d).fatturato, r(d).previsto, aff(d)?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; }, (() => { const i = intervallo(F, tot("previsto"), aff("Totale")?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; })()] as [string, (d: string) => string, string],
+              ["Intervallo (± errore medio del forecast)", (d: string) => { const i = intervallo(r(d).fatturato + r(d).previstoPagato, r(d).previsto - r(d).previstoPagato, aff(d)?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; }, (() => { const i = intervallo(F + tot("previstoPagato"), tot("previsto") - tot("previstoPagato"), aff("Totale")?.mae ?? null); return i ? `${eur(i.basso)}–${eur(i.alto)}` : "—"; })()] as [string, (d: string) => string, string],
               ["Affidabilità del forecast", (d: string) => LIV_T[aff(d)?.livello ?? "nd"], LIV_T[aff("Totale")?.livello ?? "nd"]] as [string, (d: string) => string, string],
             ] : []),
             ...(apTot !== null ? [["Stesso mese anno prima", (d: string) => eur(r(d).annoPrima ?? 0), eur(apTot)] as [string, (d: string) => string, string],
