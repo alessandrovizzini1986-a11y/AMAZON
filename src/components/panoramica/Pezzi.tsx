@@ -66,7 +66,7 @@ const PALLINO: Record<Salute, { classe: string; testo: string }> = {
 };
 /** Lo stato di un'area: pallino e parola (mai solo il colore). */
 export function StatoArea({ salute, testo }: { salute: Salute; testo?: string }) {
-  return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted"><span aria-hidden className={`inline-block h-2.5 w-2.5 rounded-full ${PALLINO[salute].classe}`} />{testo ?? PALLINO[salute].testo}</span>;
+  return <span className="inline-flex items-start gap-1.5 text-xs font-semibold leading-snug text-ink-muted"><span aria-hidden className={`mt-[3px] inline-block h-2.5 w-2.5 shrink-0 rounded-full ${PALLINO[salute].classe}`} />{testo ?? PALLINO[salute].testo}</span>;
 }
 
 export type Porta = { href: string; titolo: string; descr: string };

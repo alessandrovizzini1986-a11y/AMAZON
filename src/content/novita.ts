@@ -31,7 +31,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     // panoramiche per area (titolare 16/12/2026): la tappa sta subito dopo il benvenuto, per chi le vede (solo il super admin)
     vede("/panoramica") && {
       id: "novita-panoramica", bersaglio: null, titolo: "Nuovo: una schermata per area",
-      testo: ["In Oggi → Panoramica per area trovi quattro schermate: Azienda, Soldi, Persone, Mezzi. Ognuna risponde a una domanda con pochi numeri grandi e un grafico; sotto ci sono le porte verso le pagine di sempre, in ordine di domanda.",
+      testo: ["In Oggi → Panoramica per area trovi sei schermate: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati. Ognuna risponde a una domanda con pochi numeri grandi e un grafico; sotto ci sono le porte verso le pagine di sempre, in ordine di domanda.",
         "Nei Soldi puoi scegliere una station e toccare un mese nel grafico: tutta la pagina segue. Sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella.",
         "Nei menu Persone, Mezzi e Soldi la prima riga «In una schermata» apre la panoramica di quel gruppo. Non è stato tolto né spostato niente: i numeri sono quelli di Cruscotto, Conto economico e Controlli."],
       quando: "Quando vuoi capire come va in dieci secondi, prima di entrare nelle tabelle.",

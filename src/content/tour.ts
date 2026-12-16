@@ -4,7 +4,7 @@
  * Modulo condiviso server/client: nessuna dipendenza da server.
  */
 import type { Role } from "@prisma/client";
-import { menuPer } from "@/components/navModel";
+import { comeVoceMenu, menuPer } from "@/components/navModel";
 import { can } from "@/lib/rbac";
 
 /** Cambia la versione per riproporre il tour a tutti (es. dopo un cambio grosso del sito). */
@@ -98,7 +98,9 @@ export function passiTour({ role, nome, promosso = false, nascosti = [] }: { rol
   const gruppi = menuPer(role, nascosti);
   const voci: Voci = new Set(gruppi.flatMap((g) => g.items.map((i) => i.href)));
   const r = RUOLO[role];
-  const altreHome = (gruppi.find((g) => g.id === "home")?.items ?? []).filter((i) => i.href !== "/home").map((i) => i.label);
+  // una sezione a schede (le panoramiche) si nomina una volta sola, come nel menu
+  const home = gruppi.find((g) => g.id === "home");
+  const altreHome = (home ? comeVoceMenu(home).items : []).filter((i) => i.href !== "/home").map((i) => i.label);
 
   const sezioni: PassoTour[] = gruppi.filter((g) => g.id !== "home" && GRUPPO[g.id]).map((g) => ({ id: `gruppo-${g.id}`, bersaglio: `gruppo-${g.id}`, ...GRUPPO[g.id](voci) }));
 

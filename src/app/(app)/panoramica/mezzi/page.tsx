@@ -6,6 +6,8 @@ import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pe
 import { eur, ggmm, meseCorto, meseNome, num, ora, pct } from "../comune";
 
 export const dynamic = "force-dynamic";
+// a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
+export const maxDuration = 60;
 export const metadata = { title: "Panoramica dei mezzi — FleetDSP" };
 
 const NOME_SCADENZA: Record<string, string> = { BOLLO: "bollo", REVISIONE: "revisione", ASSICURAZIONE: "assicurazione" };

@@ -60,9 +60,10 @@ economico, dei Controlli, di Da fare e del Registro di completezza.
 | Soldi | Guadagno? Dove vanno i soldi? | `/panoramica/soldi` |
 | Persone | Ho le persone che servono? | `/panoramica/persone` |
 | Mezzi | Ho i furgoni che servono? | `/panoramica/mezzi` |
+| Amazon: rotte e qualità | Faccio le rotte attese, e come mi giudica Amazon? | `/panoramica/amazon` |
 | Controlli e dati | C'è qualcosa che non va? | `/panoramica/controlli` |
 
-Come ci si arriva: menu Oggi → «Panoramica per area» (una voce sola, con cinque schede); nei menu Persone, Mezzi, Soldi,
+Come ci si arriva: menu Oggi → «Panoramica per area» (una voce sola, con sei schede); nei menu Persone, Mezzi, Soldi,
 Controlli e Archivio la prima riga «In una schermata»; dal Cruscotto il pulsante «In una schermata». Le vede solo il
 super admin.
 
@@ -71,7 +72,7 @@ Cosa c'è di nuovo rispetto a una tabella:
 - **Numeri grandi** con periodo, stato (definitivo, parziale, stima, manca) e confronto alla pari; ognuno apre il suo dettaglio.
 - **Grafici** (prima ce n'erano in 2 pagine): andamento mese per mese, classifica delle DS, costi divisi per voce, furgoni
   contro rotta massima, persone in forza contro quelle che servono, persone in busta per mese, scadenze per settimana,
-  controlli per area, griglia dei dati per mese. Sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella.
+  controlli per area, griglia dei dati per mese, rotte contro forecast per station, griglia dei punteggi di Amazon per station e settimana. Sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella.
 - **Filtri che seguono tutta la pagina** (Soldi): si sceglie una station, o si tocca un mese nel grafico, e numeri e grafici
   cambiano insieme.
 - **Regole di onestà**: un mese non pieno ha il pallino vuoto e i suoi costi non si disegnano; un dato che manca resta vuoto,

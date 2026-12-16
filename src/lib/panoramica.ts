@@ -16,6 +16,8 @@ import { caricoScadenze } from "@/lib/carico";
 import { scadenzeMezzi } from "@/lib/flotta/scadenze";
 import { rotteForecastSettimana } from "@/lib/portale-sync/server";
 import { riassuntoCruscotto } from "@/lib/costoPacco/dati";
+import { qualitaStazioni } from "@/lib/portale-sync/qualita";
+import { METRICHE } from "@/domain/qualitaAmazon";
 import { recapBuste } from "@/domain/personale/recapBuste";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { DOMINI, DOMINIO, puntiCiechi } from "@/domain/completezza";
@@ -24,7 +26,7 @@ import { contaLivelli, meseDaRiga, type MeseConto } from "@/domain/panoramica";
 import { addGiorni } from "@/domain/forecast/settimane";
 
 /** Cambiala se cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni. */
-const VERSIONE = 4;
+const VERSIONE = 5;
 
 const tenta = async <T>(p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { return se; } };
 
@@ -43,7 +45,7 @@ export type DatiPanoramica = Awaited<ReturnType<typeof calcola>>;
 
 async function calcola(oggi: string) {
   const anno = oggi.slice(0, 4);
-  const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori] = await Promise.all([
+  const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual] = await Promise.all([
     datiCruscotto(oggi),
     tenta(() => contoEconomico(`${anno}-01`, oggi.slice(0, 7)), []),
     tenta(() => rotteDsMese(`${anno}-01`, oggi.slice(0, 7)), new Map<string, number>()),
@@ -58,6 +60,7 @@ async function calcola(oggi: string) {
     tenta(() => rotteForecastSettimana(oggi), null),
     tenta(() => riassuntoCruscotto(anno), null),
     tenta(() => db.vehicle.groupBy({ by: ["leasingCompany"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } }), []),
+    tenta(() => qualitaStazioni(8), null),
   ]);
 
   // ── Soldi: il Conto economico dell'anno, mese per mese (Amazon, GLS) e per DS ──
@@ -104,7 +107,7 @@ async function calcola(oggi: string) {
       costoPaccoDs: Object.fromEntries((cpp?.perDs ?? []).map((r) => [r.stazione, { mese: cpp!.mese, costoPacco: r.cppConsegnati, ricavoPacco: r.ricavoPerPacco, marginePacco: r.marginePerPacco }])) as Record<string, { mese: string | null; costoPacco: number | null; ricavoPacco: number | null; marginePacco: number | null }>,
       corrDs: Object.fromEntries(c.righe.map((r) => [r.ds, { fattCorr: r.fattCorr, fattPrecStessiGiorni: r.fattPrecStessiGiorni, taglioCorr: r.taglioCorr, fattYtd: r.fattYtd }])) as Record<string, { fattCorr: number | null; fattPrecStessiGiorni: number | null; taglioCorr: string | null; fattYtd: number }>,
     },
-    rotte: rvf && rvf.totale.giorni.length ? { settimana: rvf.settimana, giorni: rvf.totale.giorni, rotte: rvf.totale.tutte.rotte, forecast: rvf.totale.tutte.forecast, pct: rvf.totale.tutte.differenzaPct, perDs: rvf.stazioni.filter((s) => s.giorni.length).map((s) => ({ ds: s.stazione, rotte: s.tutte.rotte, forecast: s.tutte.forecast, pct: s.tutte.differenzaPct })) } : null,
+    rotte: rvf && rvf.totale.giorni.length ? { settimana: rvf.settimana, giorni: rvf.totale.giorni, rotte: rvf.totale.tutte.rotte, forecast: rvf.totale.tutte.forecast, pct: rvf.totale.tutte.differenzaPct, perDs: rvf.stazioni.filter((s) => s.giorni.length).map((s) => ({ ds: s.stazione, rotte: s.tutte.rotte, forecast: s.tutte.forecast, pct: s.tutte.differenzaPct, giorni: s.giorni.length, mancanti: s.mancanti.length, harmony: s.giorniHarmony.length })), forecastSettimana: rvf.forecastSettimanaIntera } : null,
     persone: {
       sic: c.totale.sic, std: c.totale.std, perDs: c.righe.map((r) => ({ ds: r.ds, sic: r.sic, std: r.std, persTotRotta: r.persTotRotta, fattRottaPers: r.fattRottaPers })),
       gls: c.gls.std, versioneOrganico: c.versioneOrganico, versioneStd: c.versioneStd,
@@ -121,6 +124,11 @@ async function calcola(oggi: string) {
       carbLordo: c.totale.carbLordo, carbNetto: c.totale.carbNetto, carbFinoAl: c.totale.carbFinoAl,
       settimaneRottaMax: c.rotteMax.map((w) => ({ week: w.week, settimana: w.settimana, totale: w.totale, parziale: w.parziale })),
     },
+    // scorecard di Amazon: punteggio e giudizi così come li dà Amazon (il sito non li ricalcola), per station e settimana
+    qualita: qual && qual.settimane.length ? {
+      settimane: [...qual.settimane].sort(), qualitaFinoA: qual.qualitaFinoA, sicurezzaFinoA: qual.sicurezzaFinoA,
+      righe: qual.righe.map((r) => ({ ds: r.stazione, settimana: r.settimana, punteggio: r.punteggio, giudizio: r.giudizio, metriche: Object.fromEntries(METRICHE.map((m) => [m.id, r.metriche[m.id]?.giudizio ?? null])) as Record<string, string | null> })),
+    } : null,
     carico: settimaneCarico,
     controlli: {
       livelli, perGruppo, alle: sem?.alle ?? null,

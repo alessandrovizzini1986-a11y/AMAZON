@@ -87,7 +87,7 @@ describe("panoramiche: menu", () => {
     const voci = GRUPPI.find((g) => g.id === "home")!.voci;
     expect(voci[0].href).toBe("/cruscotto");
     const pan = voci.filter((v) => v.sez === "panoramica").map((v) => v.href);
-    expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/controlli"]);
+    expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli"]);
     expect(SEZIONI.panoramica).toBeTruthy();
     for (const h of pan) expect(SOLO_SUPER).toContain(h);
   });

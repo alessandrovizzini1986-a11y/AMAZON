@@ -8,6 +8,8 @@ import { NumeroGrande, Riquadro, StatoArea, Testa, Variazione } from "@/componen
 import { eur, ggmm, infoMese, meseNome, num, ora, pct, puntoMese, rigaStime } from "./comune";
 
 export const dynamic = "force-dynamic";
+// a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
+export const maxDuration = 60;
 export const metadata = { title: "Panoramica — FleetDSP" };
 
 /**
@@ -26,6 +28,12 @@ export default async function PanoramicaPage() {
   const salutePer = (nomi: string[], area: string) => { const g = perGruppo(nomi); return statoPer(g.rossi, g.gialli + ciechi(area)); };
   const mancanoTot = d.persone.mancano.reduce((a, m) => a + (m.mancano ?? 0), 0);
   const furgoni = d.mezzi.totale.attivi + d.mezzi.totale.sostitutivi;
+  // scorecard: l'ultima settimana con un giudizio, e quante station sono Great o meglio (giudizi di Amazon)
+  const qualitaSett = d.qualita ? [...d.qualita.settimane].reverse().find((w) => d.qualita!.righe.some((x) => x.settimana === w && x.giudizio !== null)) ?? null : null;
+  const qualitaRighe = qualitaSett ? d.qualita!.righe.filter((x) => x.settimana === qualitaSett && x.giudizio !== null) : [];
+  const qualitaTutte = qualitaRighe.length, qualitaAlte = qualitaRighe.filter((x) => x.giudizio !== "Fair" && x.giudizio !== "Poor").length;
+  const nPoor = qualitaRighe.filter((x) => x.giudizio === "Poor").length, nFair = qualitaRighe.filter((x) => x.giudizio === "Fair").length;
+  const saluteQualita: { salute: Salute; testo: string } = !qualitaSett ? { salute: "nd", testo: "scorecard non scaricata" } : nPoor ? { salute: "rosso", testo: `${nPoor} Poor${nFair ? ` · ${nFair} Fair` : ""}` } : nFair ? { salute: "guarda", testo: `${nFair} Fair` } : { salute: "ok", testo: "tutte Great o meglio" };
   const frase = fraseAzienda({ meseNome: ultimo ? meseNome(ultimo.mese) : null, marginePct: ultimo?.marginePct ?? null, stima: ultimo?.stato === "stima", rottePct: d.rotte?.pct ?? null, rossi: liv?.rosso ?? 0, puntiCiechi: d.controlli.puntiCiechi ?? 0 });
 
   const aree: { titolo: string; href: string; salute: { salute: Salute; testo: string }; domanda: string; righe: { nome: string; valore: string | null }[]; grafico?: React.ReactNode }[] = [
@@ -53,9 +61,16 @@ export default async function PanoramicaPage() {
       ],
     },
     {
+      titolo: "Rotte e qualità", href: "/panoramica/amazon", salute: saluteQualita, domanda: "Come mi giudica Amazon?",
+      righe: [
+        { nome: "Rotte contro forecast, settimana", valore: d.rotte ? `${(d.rotte.pct ?? 0) > 0 ? "+" : ""}${pct(d.rotte.pct) ?? "—"}` : null },
+        { nome: `Station Great o meglio${qualitaSett ? `, sett. ${qualitaSett.replace(/^\d{4}-W?/, "")}` : ""}`, valore: qualitaSett ? `${qualitaAlte} su ${qualitaTutte}` : null },
+      ],
+    },
+    {
       titolo: "Controlli e dati", href: "/panoramica/controlli", salute: statoPer(liv?.rosso ?? 0, (liv?.guarda ?? 0) + (d.controlli.puntiCiechi ?? 0)), domanda: "C'è qualcosa che non va?",
       righe: [
-        { nome: "Controlli rossi · gialli · verdi", valore: liv ? `${liv.rosso} · ${liv.guarda} · ${liv.ok}` : null },
+        { nome: "Controlli rossi, gialli, verdi", valore: liv ? `${liv.rosso} · ${liv.guarda} · ${liv.ok}` : null },
         { nome: "Dati che mancano oltre la scadenza", valore: num(d.controlli.puntiCiechi) },
       ],
     },
@@ -99,7 +114,7 @@ export default async function PanoramicaPage() {
 
       <section aria-label="Le aree">
         <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Entra in un&apos;area</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {aree.map((a) => (
             <Link key={a.titolo} href={a.href} className="card group flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-lift">
               <div className="flex items-start justify-between gap-2">
@@ -107,13 +122,13 @@ export default async function PanoramicaPage() {
                 {a.grafico}
               </div>
               <dl className="mt-4 flex flex-col gap-2">
-                {a.righe.map((r) => <div key={r.nome} className="flex items-baseline justify-between gap-3 border-t border-line pt-2"><dt className="text-[13px] text-ink-muted">{r.nome}</dt><dd className="text-[17px] font-semibold tabular-nums text-ink">{r.valore ?? <span className="text-ink-faint">—</span>}</dd></div>)}
+                {a.righe.map((r) => <div key={r.nome} className="border-t border-line pt-2"><dt className="text-[12px] leading-snug text-ink-muted">{r.nome}</dt><dd className="whitespace-nowrap text-[20px] font-semibold tabular-nums leading-tight text-ink">{r.valore ?? <span className="text-ink-faint">—</span>}</dd></div>)}
               </dl>
-              <div className="mt-4 flex items-center justify-between pt-1"><StatoArea salute={a.salute.salute} testo={a.salute.testo} /><span className="text-xs font-semibold text-brand">Apri <span aria-hidden>→</span></span></div>
+              <div className="mt-auto flex items-end justify-between gap-2 pt-4"><StatoArea salute={a.salute.salute} testo={a.salute.testo} /><span className="shrink-0 text-xs font-semibold text-brand">Apri <span aria-hidden>→</span></span></div>
             </Link>
           ))}
         </div>
-        <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">Controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca.</p>
+        <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">Controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon nella scorecard.</p>
       </section>
 
       <p className="text-sm text-ink-muted">Cerchi il dettaglio di tutte le station in una pagina? È nel <Link href="/cruscotto" className="font-semibold text-brand hover:underline">Cruscotto</Link>. Le cose da decidere sono in <Link href="/home" className="font-semibold text-brand hover:underline">Da fare</Link>.</p>
