@@ -55,9 +55,10 @@ describe('forecast e unione fonti', () => {
   it('scarta stazioni fuori perimetro con avviso', () => {
     expect(fc.scartate).toEqual(['stazione DXX9']);
   });
-  it('DLZ3 sta nel perimetro (solo P1, come DVN5 e DVN6: titolare 16/12/2026)', () => {
+  it('DLZ3 sta nel perimetro, con baseline 0 solo same day (titolare 16/12/2026)', () => {
     expect(PEAK_2026.stazioni).toContain('DLZ3');
     expect(PEAK_2026.baseline['DLZ3 ND']).toBeUndefined();
+    expect(PEAK_2026.baseline['DLZ3 SD']).toBe(0);
   });
   it('fino al consuntivo vale solo la fattura, anche se manca la riga del giorno', () => {
     const fatt = [{ data: '2026-11-01', ds: 'DLO4', linea: 'ND' as const, rotte: 30, fonte: 'fattura' as const }];

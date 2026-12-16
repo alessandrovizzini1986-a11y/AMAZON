@@ -60,6 +60,8 @@ describe("forecast e consuntivo", () => {
     const ultimi = { DER1: "2026-12-12", DER2: "2026-12-12", DLO2: "2026-12-05", DLO4: "2026-12-12", DLO5: "2026-12-12", DLZ2: "2026-12-12", DVN1: "2026-12-12", DVN5: "2026-10-17" };
     expect(consuntivoFinoA(ultimi, PEAK_2026)).toBe("2026-12-05");
     expect(consuntivoFinoA({ ...ultimi, DLO2: undefined }, PEAK_2026)).toBeNull();
+    // DLZ3 (baseline 0 same day) ha fatture solo ogni tanto: non tira indietro il consuntivo
+    expect(consuntivoFinoA({ ...ultimi, DLZ3: "2026-11-13" }, PEAK_2026)).toBe("2026-12-05");
   });
   it("settimane provvisorie dalle fatture in revisione (data di emissione = sabato della settimana servita)", () => {
     expect(settimaneProvvisorie([{ ds: "DER1", data: "12/12/2026" }, { ds: "DER1", data: "12/12/2026" }, { ds: "DLO2", data: null }])).toEqual([{ ds: "DER1", inizio: "2026-12-06" }]);

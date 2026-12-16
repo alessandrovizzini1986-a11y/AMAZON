@@ -10,6 +10,7 @@
  */
 import { classificaServizio, unisciFonti, type CrGiorno, type FatturaIncentivo, type Linea, type ParametriPeak, type RigaFatturaServizio, type RotteGiorno } from "@/lib/incentivi-peak";
 import { inizioSettimana } from "@/lib/incentivi-peak/calcolo";
+import { DS_ACCORPATE } from "@/domain/fatture/fatturato";
 
 /** DS da usare per gli incentivi: quella scritta sulla fattura (DVN5, DVN6, DLZ3) se c'è, altrimenti quella del sito. */
 export const dsIncentivo = (ds: string, dsFattura: string | null | undefined) => dsFattura || ds;
@@ -81,11 +82,12 @@ export function rotteDaForecastInUso(righe: { station: string; data: string; rou
 }
 
 /**
- * Ultimo giorno coperto dalle fatture settimanali per tutte le DS con baseline: il più piccolo degli ultimi giorni fatturati.
- * Null se una DS non ha ancora fatture nel periodo (allora il forecast non sostituisce niente prima di sapere dove arrivano).
+ * Ultimo giorno coperto dalle fatture settimanali per tutte le DS principali con baseline: il più piccolo degli ultimi giorni
+ * fatturati. Le DS accorpate (DVN5, DVN6, DLZ3) hanno fatture solo ogni tanto e non contano. Null se una DS principale non ha
+ * ancora fatture nel periodo (allora il forecast non sostituisce niente prima di sapere dove arrivano).
  */
 export function consuntivoFinoA(ultimoPerDs: Record<string, string | null | undefined>, p: ParametriPeak): string | null {
-  const ds = [...new Set(Object.keys(p.baseline).map((k) => k.split(" ")[0]))];
+  const ds = [...new Set(Object.keys(p.baseline).map((k) => k.split(" ")[0]))].filter((d) => !DS_ACCORPATE[d]);
   const giorni = ds.map((d) => ultimoPerDs[d] ?? null);
   if (giorni.some((g) => !g)) return null;
   return (giorni as string[]).sort()[0];
