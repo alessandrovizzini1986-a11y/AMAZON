@@ -43,6 +43,9 @@ describe('export Excel', async () => {
     expect(stime.length).toBeGreaterThan(1);
     expect([...stime].sort((a, b) => b - a)).toEqual(stime);
     expect(Math.round(stime.reduce((t, x) => t + x, 0))).toBe(Math.round(tot));
+    // righe del perché con altezza fissa e testo a capo (Excel non le alza da solo)
+    expect(d.getRow(17).height).toBeGreaterThan(15);
+    expect(d.getCell('O17').alignment?.wrapText).toBe(true);
   });
   it('si scrive e si rilegge (xlsx valido)', async () => {
     const buf = await wb.xlsx.writeBuffer();

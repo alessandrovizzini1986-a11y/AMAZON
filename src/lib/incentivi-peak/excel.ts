@@ -553,7 +553,19 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     { nome: 'Perché', nota: 'La spiegazione con i numeri. Stessa regola della pagina Incentivi Peak del sito.', larg: 90, val: (i, r) => ({ formula: IX('U', r), result: ordinati[i].frase }) },
   ], nDs, { 0: 'TOTALE', 2: sumCol('C', hDs + 6, hDs + 5 + nDs), 3: sumCol('D', hDs + 6, hDs + 5 + nDs), 4: sumCol('E', hDs + 6, hDs + 5 + nDs), 5: sumCol('F', hDs + 6, hDs + 5 + nDs), 6: sumCol('G', hDs + 6, hDs + 5 + nDs) });
   if (tDd.ultimo + 3 !== a0 || tAp.primo !== a0 + 6) throw new Error(`Dashboard: appoggio in riga ${a0}, attesa ${tDd.ultimo + 3}`);
-  for (let r = tDd.primo; r <= tDd.ultimo; r++) wsD.getCell(`O${r}`).alignment = { wrapText: true, vertical: 'top' };
+  // Altezza fissa delle righe con il perché (titolare 16/12/2026): Excel non alza da solo le righe di un testo a formula che va a capo.
+  // La frase di una riga cambia con l'ordine scelto, quindi tutte le righe prendono l'altezza della frase più lunga.
+  const piuLunga = Math.max(...perDs.map(x => x.frase?.length ?? 0), 0) || 200;
+  const altezza = (larg: number) => Math.max(1, Math.ceil(piuLunga / (larg * 0.9))) * 15 + 3; // ~0,9 caratteri per unità di larghezza, 15 pt per riga
+  for (let r = tDd.primo; r < tDd.primo + nDs; r++) {
+    wsD.getRow(r).height = altezza(90);
+    wsD.getRow(r).alignment = { vertical: 'middle' };
+    wsD.getCell(`O${r}`).alignment = { wrapText: true, vertical: 'middle' };
+  }
+  for (let r = tAp.primo; r <= tAp.ultimo; r++) {
+    wsD.getRow(r).height = altezza(60);
+    wsD.getCell(`U${r}`).alignment = { wrapText: true, vertical: 'top' };
+  }
   const DASH = (c: string) => `Dashboard!$${c}$${tDd.primo}:$${c}$${tDd.primo + nDs - 1}`;
 
   // ================= Controlli =================
