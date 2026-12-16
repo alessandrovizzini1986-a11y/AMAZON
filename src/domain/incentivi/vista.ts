@@ -1,0 +1,87 @@
+/**
+ * Incentivi Peak: dalla verifica della libreria del kit a quello che mostra il sito (regole pure, senza database).
+ * - Stato dei ricorsi (`IncentivoVerificaStato`) sopra l'esito: una settimana già decisa non chiede più un ricorso.
+ * - Una settimana con 0 € calcolati e nessuna fattura non è una «fattura mancante» (es. DVN6 prima del P1): non si mostra.
+ * - Numeri in testa, previsione con la fascia ±10% di rotte, valore in euro di un cambio di livello.
+ */
+import { calcolaPeak, type CrGiorno, type Linea, type ParametriPeak, type RigaCalcolo, type RigaVerifica, type RotteGiorno } from "@/lib/incentivi-peak";
+import { inizioSettimana } from "@/lib/incentivi-peak/calcolo";
+
+import type { StatoRicorso } from "./stati";
+export { STATI_RICORSO, type StatoRicorso } from "./stati";
+export type StatoSalvato = { inizioSettimana: string; ds: string; stato: string; importoContestato: number | null; importoRecuperato: number | null; note: string };
+export type RigaVista = RigaVerifica & { stato: StatoRicorso | null; notaStato: string; importoRecuperato: number | null; daContestare: boolean;
+  /** pagato in meno, non deciso, con la scadenza del ricorso già passata */
+  scaduto: boolean };
+
+const r0 = (n: number) => Math.round(n);
+const ESITO_RICORSO = "Pagato in meno: valuta ricorso";
+
+/** Righe della verifica con lo stato del ricorso; senza le settimane a 0 € calcolati e senza fattura. Un ricorso con la
+ *  scadenza passata non è più «da contestare»: è scaduto (si vede a parte). */
+export function righeVista(ver: RigaVerifica[], stati: StatoSalvato[], oggi: string): RigaVista[] {
+  const per = new Map(stati.map((s) => [`${s.inizioSettimana}|${s.ds}`, s]));
+  return ver
+    .filter((v) => !(v.calcolato === 0 && v.pagato === null))
+    .map((v) => {
+      const s = per.get(`${v.inizio}|${v.ds}`);
+      const stato = (s?.stato as StatoRicorso | undefined) ?? null;
+      const aperto = v.esito === ESITO_RICORSO && (!stato || stato === "aperta");
+      const scaduto = aperto && !!v.scadenzaRicorso && v.scadenzaRicorso < oggi;
+      return { ...v, stato, notaStato: s?.note ?? "", importoRecuperato: s?.importoRecuperato ?? null, daContestare: aperto && !scaduto, scaduto };
+    })
+    .sort((a, b) => a.inizio.localeCompare(b.inizio) || a.ds.localeCompare(b.ds));
+}
+
+export type Kpi = {
+  stagione: number; consuntivo: number; stima: number; pagato: number; calcolatoFatturato: number; deltaFatturato: number;
+  daContestare: number; righeDaContestare: number; primaScadenza: string | null; giorniAllaScadenza: number | null; senzaScadenza: number;
+  fattureMancanti: number; inAttesa: number; provvisorie: number; settimanaPagataFinoA: string | null;
+  scaduti: number; righeScadute: number;
+};
+
+/** I numeri in testa alla pagina. Il delta si conta solo sulle righe già fatturate (stesso perimetro di calcolato e pagato). */
+export function kpi(righe: RigaVista[], oggi: string): Kpi {
+  const fatt = righe.filter((r) => r.pagato !== null);
+  const contestare = righe.filter((r) => r.daContestare);
+  const scadenze = contestare.map((r) => r.scadenzaRicorso).filter((s): s is string => !!s && s >= oggi).sort();
+  const consuntivo = righe.filter((r) => r.fonte === "fattura").reduce((t, r) => t + r.calcolato, 0);
+  const stagione = righe.reduce((t, r) => t + r.calcolato, 0);
+  return {
+    stagione: r0(stagione), consuntivo: r0(consuntivo), stima: r0(stagione - consuntivo),
+    pagato: r0(fatt.reduce((t, r) => t + (r.pagato ?? 0), 0)), calcolatoFatturato: r0(fatt.reduce((t, r) => t + r.calcolato, 0)),
+    deltaFatturato: r0(fatt.reduce((t, r) => t + (r.delta ?? 0), 0)),
+    daContestare: r0(contestare.reduce((t, r) => t - (r.delta ?? 0), 0)), righeDaContestare: contestare.length,
+    primaScadenza: scadenze[0] ?? null, giorniAllaScadenza: scadenze[0] ? Math.round((Date.parse(scadenze[0]) - Date.parse(oggi)) / 864e5) : null,
+    senzaScadenza: contestare.filter((r) => !r.scadenzaRicorso).length,
+    fattureMancanti: righe.filter((r) => r.esito === "Fattura mancante").length, inAttesa: righe.filter((r) => r.esito === "In attesa di fattura").length,
+    provvisorie: righe.filter((r) => r.esito === "Dati rotte provvisori").length,
+    settimanaPagataFinoA: fatt.map((r) => r.inizio).sort().at(-1) ?? null,
+    scaduti: r0(righe.filter((r) => r.scaduto).reduce((t, r) => t - (r.delta ?? 0), 0)), righeScadute: righe.filter((r) => r.scaduto).length,
+  };
+}
+
+/** Euro in più (o in meno) se la settimana sale (o scende) di un livello: incrementali × differenza di prezzo del livello. */
+export function valoreCambioLivello(r: RigaCalcolo, p: ParametriPeak, verso: "su" | "giu"): number | null {
+  if (r.baseline === null) return null;
+  const liv = p.livelli[r.linea as Linea];
+  const nuovo = verso === "su" ? r.livello + 1 : r.livello - 1;
+  if (nuovo < 0 || (verso === "su" && !liv.some((l) => l.livello === nuovo))) return null;
+  const prezzo = (n: number) => liv.find((l) => l.livello === n)?.euroCr100 ?? 0;
+  const incr = r.incrementaliCr100 + (verso === "su" ? (r.rottePerLivelloSu ?? 0) : -(r.rottePerLivelloGiu ?? 0));
+  if (nuovo === 0) return -r.p2;
+  return r0(Math.max(0, incr) * prezzo(nuovo) - r.incrementaliCr100 * prezzo(r.livello));
+}
+
+/** Settimane non ancora pagate (stima): totale, e la fascia con tutte le rotte −10% e +10%, per settimana. */
+export function previsione(rotte: RotteGiorno[], p: ParametriPeak, cr: CrGiorno[], settimane: string[]) {
+  const set = new Set(settimane);
+  const tot = (k: number) => {
+    const rr = rotte.filter((r) => set.has(inizioSettimana(r.data))).map((r) => ({ ...r, rotte: Math.round(r.rotte * k) }));
+    const m = new Map<string, number>();
+    for (const c of calcolaPeak(rr, p, cr)) m.set(c.inizio, (m.get(c.inizio) ?? 0) + c.totale);
+    return m;
+  };
+  const base = tot(1), meno = tot(0.9), piu = tot(1.1);
+  return [...set].sort().map((s) => ({ inizio: s, base: r0(base.get(s) ?? 0), meno10: r0(meno.get(s) ?? 0), piu10: r0(piu.get(s) ?? 0) }));
+}
