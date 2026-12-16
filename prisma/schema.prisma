@@ -870,6 +870,8 @@ model AmazonInvoice {
   esportataIl          DateTime?
   esportataDaId        String?
   presenteInFatt2026Il DateTime?
+  /// DS scritta sulla fattura (DVN5, DVN6, DLZ3…): `ds` resta quella accorpata (dsAmazon). Serve agli incentivi Peak.
+  dsFattura            String?
   righe                AmazonInvoiceLine[]
   createdAt            DateTime            @default(now())
 
@@ -2532,4 +2534,75 @@ model HarmonyImport {
   avvisi      Json
 
   @@index([caricatoIl])
+}
+
+/// Incentivi Peak (kit del 16/12/2026): una stagione (Peak 2026, Peak 2027…) con le sue regole (JSON di ParametriPeak, seed
+/// PEAK_2026 di src/lib/incentivi-peak/parametri.ts). Rotte e pagato non hanno tabelle: si leggono da fatture, Harmony, giro e forecast.
+model IncentivoStagione {
+  id           String   @id // "peak-2026"
+  nome         String
+  regole       Json
+  attiva       Boolean  @default(true)
+  modificatoIl DateTime @updatedAt
+  modificatoDa String?
+  storico      IncentivoStagioneStorico[]
+}
+
+/// Ogni modifica alle regole resta: chi, quando e le regole di prima.
+model IncentivoStagioneStorico {
+  id         String            @id @default(cuid())
+  stagioneId String
+  stagione   IncentivoStagione @relation(fields: [stagioneId], references: [id])
+  regole     Json
+  autore     String
+  creatoIl   DateTime          @default(now())
+
+  @@index([stagioneId, creatoIl])
+}
+
+/// Capacity Reliability del giorno per DS e linea. Oggi solo a mano (super admin); senza riga vale 100%, e il sito lo dice.
+/// Non si cancella: una correzione nuova si aggiunge e vince l'ultima.
+model CapacityReliabilityGiorno {
+  id        String   @id @default(cuid())
+  data      String // AAAA-MM-GG
+  ds        String
+  linea     String // ND | SD
+  cr100     Boolean
+  valore    Decimal? @db.Decimal(6, 2)
+  fonte     String   @default("manuale")
+  nota      String   @default("")
+  autore    String
+  creatoIl  DateTime @default(now())
+
+  @@index([data, ds, linea])
+}
+
+/// Correzione a mano delle rotte di un giorno per il calcolo degli incentivi (es. una rotta che Amazon conta e la fattura no).
+/// Affianca il dato delle fatture, non lo sostituisce; vince l'ultima per giorno, DS e linea.
+model RotteIncentivoCorrezione {
+  id       String   @id @default(cuid())
+  data     String
+  ds       String
+  linea    String
+  rotte    Int
+  motivo   String
+  autore   String
+  creatoIl DateTime @default(now())
+
+  @@index([data, ds, linea])
+}
+
+/// Stato della verifica di una settimana × DS: per seguire i ricorsi fino alla chiusura.
+model IncentivoVerificaStato {
+  stagioneId        String
+  inizioSettimana   String // domenica AAAA-MM-GG
+  ds                String
+  stato             String   @default("aperta") // aperta | contestata | chiusa_ok | chiusa_persa
+  importoContestato Decimal? @db.Decimal(12, 2)
+  importoRecuperato Decimal? @db.Decimal(12, 2)
+  note              String   @default("")
+  aggiornatoDa      String?
+  aggiornatoIl      DateTime @updatedAt
+
+  @@id([stagioneId, inizioSettimana, ds])
 }
