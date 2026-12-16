@@ -7,7 +7,7 @@ import { costoParcheggio } from "@/domain/fatture/rimborsi";
 import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
 import { mesiTra, meseSpostato } from "@/lib/mesi";
 import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
-import { gruppoDi } from "@/domain/consuntivo/completo";
+import { GRUPPI, gruppoDi, gruppoGls, type Gruppo } from "@/domain/consuntivo/completo";
 import { GRUPPI_MEZZI, mezziPerMese } from "@/domain/conto/mezziMese";
 import { canoniMese, completezzaInsieme, completezzaRiga, fatturaOpenBook, lavoroGls, rigaConto, sommaRighe, VOCI_GLS, type CostiGlsMese, type Fonte, type PeriodoMezzo, type RigaConto, type VoceCosto } from "@/domain/conto/economico";
 
@@ -31,7 +31,8 @@ const ultimaPer = <T,>(xs: T[], k: (x: T) => string) => { const m = new Map<stri
  * "(non in anagrafica)" nel consuntivo riconciliato, o una voce contabile senza DS): non entra in nessuna riga né nel
  * totale, la pagina lo segnala con popolazione e fonte. */
 export type PersonaleFuori = { ds: string; pop: "SIC" | "STD"; fonte: string; importo: number };
-export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto; personaleFuori: PersonaleFuori[] };
+/** `glsOpenBook`: la fattura open book GLS stimata del mese (foglio MMAA_ft di Costi GLS), anche quando i ricavi GLS vengono dalla contabilità. */
+export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto; personaleFuori: PersonaleFuori[]; glsOpenBook: number | null };
 
 /** Conto economico dei mesi da `da` ad `a` (AAAA-MM). Carica anche i due mesi prima per l'open book GLS. */
 export async function contoEconomico(da: string, a: string): Promise<ContoMese[]> {
@@ -39,7 +40,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const primo = meseSpostato(da, -2);
   const anni = [...new Set(mesiTra(primo, a).map((m) => Number(m.slice(0, 4))))];
   const fineA = meseSpostato(a, 1);
-  const [righeFatt, stime, costoPers, q8, tp, cons, par, veicoli, righeFuel, q8g] = await Promise.all([
+  const [righeFatt, stime, costoPers, q8, tp, cons, par, veicoli, righeFuel, q8g, consGls] = await Promise.all([
     db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { gte: Math.min(...anni) } }, _sum: { avere: true }, _max: { data: true } }),
     db.stimaCosti.findMany({ where: { mese: { gte: primo, lte: a }, OR: [{ voce: "TOTALE", popolazione: { in: ["STD", "SIC"] } }, { popolazione: "GLS" }] }, orderBy: { creataIl: "asc" }, select: { mese: true, popolazione: true, station: true, voce: true, importo: true, quantita: true, creataIl: true, versioneAnagrafica: true } }),
     costoPersonaleAmazon(da, a),
@@ -51,6 +52,8 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
     // carburante Amazon con la regola di Rimborsi: righe FuelAllowance (ultimo giorno in fattura) e rifornimenti Q8 per giorno
     db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(`${primo}-01T00:00:00Z`), lt: new Date(`${fineA}-01T00:00:00Z`) }, descrizione: { startsWith: "Fuel", mode: "insensitive" } }, select: { ds: true, data: true, descrizione: true } }),
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${primo}-01`, lt: `${fineA}-01` } }, _sum: { importoNoIva: true } }),
+    // GLS (CDC 5565) dal consuntivo contabile: somme per mese e voce, fatte dal database
+    db.consuntivoRiga.groupBy({ by: ["anno", "mese", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5565" }, _sum: { accantonato: true, effettivo: true, fatturato: true } }).catch(() => []),
   ]);
 
   const ricavi = new Map<string, number>();
@@ -143,11 +146,39 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const lavoroGlsMese = (m: string) => { const g = gls(m); return g ? lavoroGls(g, gls(meseSpostato(m, -1))) : null; };
   const mezziGls = (m: string) => (canoni(m).GLS ?? 0) + (gls(m)?.danni ?? 0);
 
+  // GLS dal consuntivo contabile, dove c'è (decisione del titolare del 16/12/2026: stessa regola di Amazon, prima la
+  // contabilità e la stima solo per i mesi che mancano). Lo staff resta fuori, come per Amazon.
+  const contGls = new Map<string, Record<Gruppo, number>>();
+  for (const r of consGls) {
+    // pedaggi, ZTL e parcheggi della contabilità GLS stanno tra gli automezzi: gruppoGls li sposta nelle loro voci
+    const g = gruppoGls(r.categoria, r.tipologia, r.fornitore), m = chiaveMese(r.anno, r.mese);
+    const x = contGls.get(m) ?? (Object.fromEntries(GRUPPI.map((k) => [k, 0])) as Record<Gruppo, number>);
+    x[g] += g === "RICAVI" ? Number(r._sum.fatturato ?? 0) : Number(r._sum.accantonato ?? 0) + Number(r._sum.effettivo ?? 0);
+    contGls.set(m, x);
+  }
+  const r2c = (x: number) => Math.round(x * 100) / 100;
+  const fatturaOpenBookGls = (m: string) => fatturaOpenBook({ lavoroPrec: lavoroGlsMese(meseSpostato(m, -1)), mezziPrec: mezziGls(meseSpostato(m, -1)), carburantePrec: carburante(meseSpostato(m, -1), "GLS").valore ?? 0, pedaggiPrec2: pedaggi(meseSpostato(m, -2), "GLS").valore ?? 0, teste: gls(m)?.teste ?? 0 });
+
   return mesi.map((m) => {
     const perStation = STATION_CONTO.map((st) => {
       if (st === "GLS") {
-        const g = gls(m);
-        const ob = fatturaOpenBook({ lavoroPrec: lavoroGlsMese(meseSpostato(m, -1)), mezziPrec: mezziGls(meseSpostato(m, -1)), carburantePrec: carburante(meseSpostato(m, -1), "GLS").valore ?? 0, pedaggiPrec2: pedaggi(meseSpostato(m, -2), "GLS").valore ?? 0, teste: g?.teste ?? 0 });
+        const g = gls(m), cg = contGls.get(m);
+        const ob = fatturaOpenBookGls(m);
+        if (cg) {
+          const fonte = "consuntivo contabile GLS (CDC 5565)";
+          // pedaggi dalla contabilità (Telepass, Autostrade e ZTL tra gli automezzi): l'elaborazione Telepass li conterebbe due volte
+          const costi: Record<VoceCosto, Fonte> = {
+            personale: { valore: r2c(cg.PERSONALE_SIC + cg.PERSONALE_STD + cg.PERSONALE_ALTRO), fonte },
+            mezzi: { valore: r2c(cg.FURGONI + cg.DANNI), fonte },
+            carburante: { valore: r2c(cg.CARBURANTE), fonte },
+            pedaggi: { valore: r2c(cg.PEDAGGI), fonte },
+            parcheggi: { valore: r2c(cg.PARCHEGGI), fonte },
+            altri: { valore: r2c(cg.ALTRO), fonte },
+          };
+          const rg = rigaConto("GLS", { valore: cg.RICAVI ? r2c(cg.RICAVI) : null, fonte: cg.RICAVI ? fonte : "nel consuntivo contabile GLS del mese non c'è il ricavo" }, costi);
+          return { ...rg, completezza: completezzaRiga({ ricaviFinoAl: null, ricaviCompleti: true, mancanti: cg.RICAVI ? [] : ["ricavi"], stime: [] }) };
+        }
+        // fattura open book stimata (senza contabilità del mese)
         const costi: Record<VoceCosto, Fonte> = {
           personale: { valore: lavoroGlsMese(m), fonte: g ? `costi GLS salvati (${g.nota || "stima"})` : "costi GLS del mese non salvati" },
           mezzi: { valore: Math.round(mezziGls(m) * 100) / 100, fonte: "canoni + danni" },
@@ -185,6 +216,6 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
       fuori.set(k, x);
     }
     const personaleFuori = [...fuori.values()].map((x) => ({ ...x, importo: Math.round(x.importo * 100) / 100 }));
-    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")!, personaleFuori };
+    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")!, personaleFuori, glsOpenBook: fatturaOpenBookGls(m) };
   });
 }

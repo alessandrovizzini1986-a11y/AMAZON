@@ -23,7 +23,7 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   const paySalvato = await db.payrollGlsRiga.findMany({ where: { mesePaga: mese }, select: { matr: true, dipe: true, cod1: true, cod2: true, descrizione: true, conto: true, importo: true, componente: true, istituto: true } });
   const adit = meseTariffe ? await aditMese(meseTariffe) : [];
   // fattura open book GLS stimata del mese, la stessa del Conto economico: base delle percentuali «della fattura»
-  const fatturaOb = await contoEconomico(mese, mese).then((c) => c[0]?.gls.ricavi.valore ?? null).catch(() => null);
+  const fatturaOb = await contoEconomico(mese, mese).then((c) => c[0]?.glsOpenBook ?? null).catch(() => null);
   const tStd = adit.length ? tariffeDaAdit(adit.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
   // noleggi della flotta GLS per riga del foglio F.O. GLS (canone pro-rata, sostitutivi esclusi)
   const per = new Map<number, CellaNoleggioGls>();

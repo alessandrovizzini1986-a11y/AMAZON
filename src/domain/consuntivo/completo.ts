@@ -66,6 +66,16 @@ export function gruppoDi(categoria: string, tipologia: string, fornitore = ""): 
   return "ALTRO";
 }
 
+/**
+ * Gruppo di una voce del consuntivo GLS (CDC 5565): come `gruppoDi`, ma pedaggi, ZTL e parcheggi, che la contabilità GLS
+ * scrive tra gli AUTOMEZZI con il fornitore (Telepass, Autostrade, ZTL Bologna, APCOA), vanno nelle loro voci.
+ */
+export function gruppoGls(categoria: string, tipologia: string, fornitore = ""): Gruppo {
+  const g = gruppoDi(categoria, tipologia, fornitore), f = fornitore.toUpperCase();
+  if (g !== "FURGONI") return g;
+  return /TELEPASS|AUTOSTRADE|ZTL/.test(f) ? "PEDAGGI" : /APCOA|PARCHEGG/.test(f) ? "PARCHEGGI" : g;
+}
+
 /** Ragione sociale uniforme: maiuscolo, senza punti ("S.P.A." e "SPA." diventano "SPA"). */
 export const nomeFornitore = (s: string) => s.toUpperCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
 
