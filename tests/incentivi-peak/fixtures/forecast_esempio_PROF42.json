@@ -1,0 +1,2783 @@
+{
+ "_nota": "Forecast PROF_42_next (solo ND; SD vuote nel forecast di allora) dal 01/11/2026 al fine periodo, preso dal foglio Rotte del vecchio file. Serve solo come esempio di settimane 'stima'.",
+ "righe": [
+  {
+   "data": "2026-11-01",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 17
+  },
+  {
+   "data": "2026-11-01",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 25
+  },
+  {
+   "data": "2026-11-01",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 21
+  },
+  {
+   "data": "2026-11-01",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 25
+  },
+  {
+   "data": "2026-11-01",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 21
+  },
+  {
+   "data": "2026-11-01",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 24
+  },
+  {
+   "data": "2026-11-01",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 24
+  },
+  {
+   "data": "2026-11-02",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 29
+  },
+  {
+   "data": "2026-11-02",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 42
+  },
+  {
+   "data": "2026-11-02",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 35
+  },
+  {
+   "data": "2026-11-02",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 37
+  },
+  {
+   "data": "2026-11-02",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 37
+  },
+  {
+   "data": "2026-11-02",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 38
+  },
+  {
+   "data": "2026-11-02",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 40
+  },
+  {
+   "data": "2026-11-03",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 45
+  },
+  {
+   "data": "2026-11-03",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-11-03",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-11-03",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-11-03",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-11-03",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-11-03",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-11-04",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 48
+  },
+  {
+   "data": "2026-11-04",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-04",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-11-04",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2026-11-04",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-11-04",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-11-04",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-11-05",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2026-11-05",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-11-05",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-11-05",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-11-05",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-11-05",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 61
+  },
+  {
+   "data": "2026-11-05",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-11-06",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2026-11-06",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-11-06",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-11-06",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-11-06",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-11-06",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-11-06",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-11-07",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 36
+  },
+  {
+   "data": "2026-11-07",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-11-07",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 40
+  },
+  {
+   "data": "2026-11-07",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 37
+  },
+  {
+   "data": "2026-11-07",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2026-11-07",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 47
+  },
+  {
+   "data": "2026-11-07",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-11-08",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 27
+  },
+  {
+   "data": "2026-11-08",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 44
+  },
+  {
+   "data": "2026-11-08",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 34
+  },
+  {
+   "data": "2026-11-08",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 32
+  },
+  {
+   "data": "2026-11-08",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 34
+  },
+  {
+   "data": "2026-11-08",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 38
+  },
+  {
+   "data": "2026-11-08",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 37
+  },
+  {
+   "data": "2026-11-09",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 40
+  },
+  {
+   "data": "2026-11-09",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-11-09",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 47
+  },
+  {
+   "data": "2026-11-09",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 50
+  },
+  {
+   "data": "2026-11-09",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 50
+  },
+  {
+   "data": "2026-11-09",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-11-09",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-11-10",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 45
+  },
+  {
+   "data": "2026-11-10",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-11-10",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-11-10",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-11-10",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-11-10",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-11-10",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-11-11",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2026-11-11",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 76
+  },
+  {
+   "data": "2026-11-11",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-11-11",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-11-11",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-11-11",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-11-11",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 71
+  },
+  {
+   "data": "2026-11-12",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2026-11-12",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-11-12",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-11-12",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-11-12",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-11-12",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-11-12",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 71
+  },
+  {
+   "data": "2026-11-13",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-11-13",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-11-13",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-11-13",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-11-13",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 61
+  },
+  {
+   "data": "2026-11-13",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-11-13",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 71
+  },
+  {
+   "data": "2026-11-14",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 41
+  },
+  {
+   "data": "2026-11-14",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-11-14",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-11-14",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 44
+  },
+  {
+   "data": "2026-11-14",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-11-14",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-11-14",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 59
+  },
+  {
+   "data": "2026-11-15",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 32
+  },
+  {
+   "data": "2026-11-15",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 48
+  },
+  {
+   "data": "2026-11-15",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 40
+  },
+  {
+   "data": "2026-11-15",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 34
+  },
+  {
+   "data": "2026-11-15",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 38
+  },
+  {
+   "data": "2026-11-15",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 42
+  },
+  {
+   "data": "2026-11-15",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 44
+  },
+  {
+   "data": "2026-11-16",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 47
+  },
+  {
+   "data": "2026-11-16",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-11-16",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-11-16",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-11-16",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-11-16",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 59
+  },
+  {
+   "data": "2026-11-16",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-11-17",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-11-17",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-11-17",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-11-17",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-17",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-17",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-11-17",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 74
+  },
+  {
+   "data": "2026-11-18",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-11-18",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-11-18",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-11-18",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-18",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-11-18",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-11-18",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-11-19",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-11-19",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-11-19",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-11-19",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-11-19",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-19",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-11-19",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 77
+  },
+  {
+   "data": "2026-11-20",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-11-20",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 86
+  },
+  {
+   "data": "2026-11-20",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 75
+  },
+  {
+   "data": "2026-11-20",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 76
+  },
+  {
+   "data": "2026-11-20",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 77
+  },
+  {
+   "data": "2026-11-20",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 77
+  },
+  {
+   "data": "2026-11-20",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 84
+  },
+  {
+   "data": "2026-11-21",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-11-21",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 92
+  },
+  {
+   "data": "2026-11-21",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-11-21",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-11-21",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 77
+  },
+  {
+   "data": "2026-11-21",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 74
+  },
+  {
+   "data": "2026-11-21",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 84
+  },
+  {
+   "data": "2026-11-22",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 47
+  },
+  {
+   "data": "2026-11-22",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-11-22",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-11-22",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2026-11-22",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-11-22",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-11-22",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 61
+  },
+  {
+   "data": "2026-11-23",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 59
+  },
+  {
+   "data": "2026-11-23",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 75
+  },
+  {
+   "data": "2026-11-23",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-23",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-11-23",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-11-23",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 75
+  },
+  {
+   "data": "2026-11-23",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 76
+  },
+  {
+   "data": "2026-11-24",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-11-24",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-11-24",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-11-24",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-11-24",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-11-24",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-24",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 75
+  },
+  {
+   "data": "2026-11-25",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-11-25",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 91
+  },
+  {
+   "data": "2026-11-25",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-11-25",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-11-25",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-11-25",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-11-25",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 89
+  },
+  {
+   "data": "2026-11-26",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-11-26",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 91
+  },
+  {
+   "data": "2026-11-26",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 75
+  },
+  {
+   "data": "2026-11-26",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-11-26",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-11-26",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-11-26",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 87
+  },
+  {
+   "data": "2026-11-27",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-11-27",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 90
+  },
+  {
+   "data": "2026-11-27",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-11-27",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-11-27",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-11-27",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-11-27",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 90
+  },
+  {
+   "data": "2026-11-28",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 59
+  },
+  {
+   "data": "2026-11-28",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 91
+  },
+  {
+   "data": "2026-11-28",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-11-28",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-11-28",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 77
+  },
+  {
+   "data": "2026-11-28",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-11-28",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-11-29",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 49
+  },
+  {
+   "data": "2026-11-29",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-11-29",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-11-29",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-11-29",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-11-29",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-11-29",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-11-30",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-11-30",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 74
+  },
+  {
+   "data": "2026-11-30",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 74
+  },
+  {
+   "data": "2026-11-30",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-11-30",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 75
+  },
+  {
+   "data": "2026-11-30",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-11-30",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-12-01",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-12-01",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-12-01",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-12-01",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-12-01",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-12-01",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-12-01",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-12-02",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-12-02",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 92
+  },
+  {
+   "data": "2026-12-02",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-12-02",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-12-02",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-12-02",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 87
+  },
+  {
+   "data": "2026-12-02",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 93
+  },
+  {
+   "data": "2026-12-03",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-12-03",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 88
+  },
+  {
+   "data": "2026-12-03",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-12-03",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-12-03",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-12-03",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 86
+  },
+  {
+   "data": "2026-12-03",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 90
+  },
+  {
+   "data": "2026-12-04",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-04",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-12-04",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-12-04",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-12-04",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-12-04",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-12-04",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 88
+  },
+  {
+   "data": "2026-12-05",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-12-05",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 76
+  },
+  {
+   "data": "2026-12-05",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-12-05",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-12-05",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-05",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-12-05",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-12-06",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 40
+  },
+  {
+   "data": "2026-12-06",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-12-06",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 49
+  },
+  {
+   "data": "2026-12-06",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 49
+  },
+  {
+   "data": "2026-12-06",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 45
+  },
+  {
+   "data": "2026-12-06",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-12-06",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-12-07",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-12-07",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-12-07",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-12-07",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-12-07",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-12-07",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-07",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-12-08",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 45
+  },
+  {
+   "data": "2026-12-08",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-12-08",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-12-08",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-12-08",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-12-08",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-12-08",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2026-12-09",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2026-12-09",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-12-09",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-12-09",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 87
+  },
+  {
+   "data": "2026-12-09",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-12-09",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-09",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-12-10",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-10",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 84
+  },
+  {
+   "data": "2026-12-10",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-12-10",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-10",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 75
+  },
+  {
+   "data": "2026-12-10",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-12-10",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 87
+  },
+  {
+   "data": "2026-12-11",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-12-11",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-12-11",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-11",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-11",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 77
+  },
+  {
+   "data": "2026-12-11",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-11",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 90
+  },
+  {
+   "data": "2026-12-12",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 48
+  },
+  {
+   "data": "2026-12-12",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 71
+  },
+  {
+   "data": "2026-12-12",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 61
+  },
+  {
+   "data": "2026-12-12",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-12-12",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 59
+  },
+  {
+   "data": "2026-12-12",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-12-12",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-12-13",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 41
+  },
+  {
+   "data": "2026-12-13",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-12-13",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-12-13",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2026-12-13",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 43
+  },
+  {
+   "data": "2026-12-13",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-12-13",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-12-14",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-12-14",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-12-14",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-12-14",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-12-14",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-12-14",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-12-14",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-12-15",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-12-15",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 86
+  },
+  {
+   "data": "2026-12-15",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-12-15",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 78
+  },
+  {
+   "data": "2026-12-15",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-15",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-12-15",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 88
+  },
+  {
+   "data": "2026-12-16",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 71
+  },
+  {
+   "data": "2026-12-16",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 92
+  },
+  {
+   "data": "2026-12-16",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2026-12-16",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-16",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-12-16",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 89
+  },
+  {
+   "data": "2026-12-16",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 95
+  },
+  {
+   "data": "2026-12-17",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-17",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 89
+  },
+  {
+   "data": "2026-12-17",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-12-17",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-17",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-12-17",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 90
+  },
+  {
+   "data": "2026-12-17",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 93
+  },
+  {
+   "data": "2026-12-18",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-18",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 88
+  },
+  {
+   "data": "2026-12-18",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-12-18",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-12-18",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-12-18",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 87
+  },
+  {
+   "data": "2026-12-18",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 93
+  },
+  {
+   "data": "2026-12-19",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-12-19",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 83
+  },
+  {
+   "data": "2026-12-19",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-12-19",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 61
+  },
+  {
+   "data": "2026-12-19",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-12-19",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-12-19",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 84
+  },
+  {
+   "data": "2026-12-20",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 49
+  },
+  {
+   "data": "2026-12-20",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-12-20",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-12-20",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 47
+  },
+  {
+   "data": "2026-12-20",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2026-12-20",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-12-20",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 61
+  },
+  {
+   "data": "2026-12-21",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 55
+  },
+  {
+   "data": "2026-12-21",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2026-12-21",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-21",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-12-21",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-21",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-21",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 84
+  },
+  {
+   "data": "2026-12-22",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2026-12-22",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2026-12-22",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-22",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-12-22",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-12-22",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-12-22",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2026-12-23",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 63
+  },
+  {
+   "data": "2026-12-23",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 89
+  },
+  {
+   "data": "2026-12-23",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 74
+  },
+  {
+   "data": "2026-12-23",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 67
+  },
+  {
+   "data": "2026-12-23",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-23",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2026-12-23",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 89
+  },
+  {
+   "data": "2026-12-24",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2026-12-24",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-24",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 52
+  },
+  {
+   "data": "2026-12-24",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2026-12-24",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 50
+  },
+  {
+   "data": "2026-12-24",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 61
+  },
+  {
+   "data": "2026-12-24",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-27",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 14
+  },
+  {
+   "data": "2026-12-27",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 25
+  },
+  {
+   "data": "2026-12-27",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 19
+  },
+  {
+   "data": "2026-12-27",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 18
+  },
+  {
+   "data": "2026-12-27",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 16
+  },
+  {
+   "data": "2026-12-27",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 25
+  },
+  {
+   "data": "2026-12-27",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 20
+  },
+  {
+   "data": "2026-12-28",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2026-12-28",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-28",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2026-12-28",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-12-28",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 66
+  },
+  {
+   "data": "2026-12-28",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 74
+  },
+  {
+   "data": "2026-12-28",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-12-29",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-12-29",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 88
+  },
+  {
+   "data": "2026-12-29",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 68
+  },
+  {
+   "data": "2026-12-29",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2026-12-29",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2026-12-29",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2026-12-29",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 77
+  },
+  {
+   "data": "2026-12-30",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 48
+  },
+  {
+   "data": "2026-12-30",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2026-12-30",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 49
+  },
+  {
+   "data": "2026-12-30",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 49
+  },
+  {
+   "data": "2026-12-30",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 56
+  },
+  {
+   "data": "2026-12-30",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2026-12-30",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2026-12-31",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 41
+  },
+  {
+   "data": "2026-12-31",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 62
+  },
+  {
+   "data": "2026-12-31",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2026-12-31",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 45
+  },
+  {
+   "data": "2026-12-31",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 48
+  },
+  {
+   "data": "2026-12-31",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2026-12-31",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 65
+  },
+  {
+   "data": "2027-01-02",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 11
+  },
+  {
+   "data": "2027-01-02",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 17
+  },
+  {
+   "data": "2027-01-02",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 13
+  },
+  {
+   "data": "2027-01-02",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 13
+  },
+  {
+   "data": "2027-01-02",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 10
+  },
+  {
+   "data": "2027-01-02",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 21
+  },
+  {
+   "data": "2027-01-02",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 17
+  },
+  {
+   "data": "2027-01-03",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 26
+  },
+  {
+   "data": "2027-01-03",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 33
+  },
+  {
+   "data": "2027-01-03",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 29
+  },
+  {
+   "data": "2027-01-03",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 31
+  },
+  {
+   "data": "2027-01-03",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 30
+  },
+  {
+   "data": "2027-01-03",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 35
+  },
+  {
+   "data": "2027-01-03",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 35
+  },
+  {
+   "data": "2027-01-04",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 44
+  },
+  {
+   "data": "2027-01-04",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 60
+  },
+  {
+   "data": "2027-01-04",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 53
+  },
+  {
+   "data": "2027-01-04",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2027-01-04",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 54
+  },
+  {
+   "data": "2027-01-04",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2027-01-04",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 64
+  },
+  {
+   "data": "2027-01-05",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 72
+  },
+  {
+   "data": "2027-01-05",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 98
+  },
+  {
+   "data": "2027-01-05",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2027-01-05",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 81
+  },
+  {
+   "data": "2027-01-05",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 74
+  },
+  {
+   "data": "2027-01-05",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 94
+  },
+  {
+   "data": "2027-01-05",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 100
+  },
+  {
+   "data": "2027-01-06",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 28
+  },
+  {
+   "data": "2027-01-07",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 59
+  },
+  {
+   "data": "2027-01-07",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 57
+  },
+  {
+   "data": "2027-01-07",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 46
+  },
+  {
+   "data": "2027-01-07",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 48
+  },
+  {
+   "data": "2027-01-07",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 51
+  },
+  {
+   "data": "2027-01-07",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 49
+  },
+  {
+   "data": "2027-01-07",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 58
+  },
+  {
+   "data": "2027-01-08",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 71
+  },
+  {
+   "data": "2027-01-08",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 85
+  },
+  {
+   "data": "2027-01-08",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 69
+  },
+  {
+   "data": "2027-01-08",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2027-01-08",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 76
+  },
+  {
+   "data": "2027-01-08",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 79
+  },
+  {
+   "data": "2027-01-08",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 87
+  },
+  {
+   "data": "2027-01-09",
+   "ds": "DER1",
+   "linea": "ND",
+   "rotte": 70
+  },
+  {
+   "data": "2027-01-09",
+   "ds": "DER2",
+   "linea": "ND",
+   "rotte": 101
+  },
+  {
+   "data": "2027-01-09",
+   "ds": "DLO2",
+   "linea": "ND",
+   "rotte": 80
+  },
+  {
+   "data": "2027-01-09",
+   "ds": "DLO4",
+   "linea": "ND",
+   "rotte": 82
+  },
+  {
+   "data": "2027-01-09",
+   "ds": "DLO5",
+   "linea": "ND",
+   "rotte": 73
+  },
+  {
+   "data": "2027-01-09",
+   "ds": "DLZ2",
+   "linea": "ND",
+   "rotte": 93
+  },
+  {
+   "data": "2027-01-09",
+   "ds": "DVN1",
+   "linea": "ND",
+   "rotte": 102
+  }
+ ]
+}

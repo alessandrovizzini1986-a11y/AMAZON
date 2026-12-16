@@ -1,0 +1,275 @@
+{
+ "_nota": "Fatture 'Incentivo stagionale' da fatt_2026 (Data = domenica di inizio settimana di servizio). Data di emissione non presente in fatt_2026: va presa dal portale (elenco_portale.csv / agente sync).",
+ "fatture": [
+  {
+   "numero": "INV-IT3JDBF-0002574",
+   "ds": "DLO5",
+   "dataPeriodo": "2026-10-04",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 1088,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002584",
+   "ds": "DER2",
+   "dataPeriodo": "2026-10-04",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 576,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002585",
+   "ds": "DVN1",
+   "dataPeriodo": "2026-10-04",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 2975,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002586",
+   "ds": "DLO4",
+   "dataPeriodo": "2026-10-04",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 6685,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002587",
+   "ds": "DLO2",
+   "dataPeriodo": "2026-10-04",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 2144,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002588",
+   "ds": "DLZ2",
+   "dataPeriodo": "2026-10-04",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 1696,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002589",
+   "ds": "DER1",
+   "dataPeriodo": "2026-10-04",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 656,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002605",
+   "ds": "DLO5",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 48,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002606",
+   "ds": "DER1",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 320,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002607",
+   "ds": "DLO2",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 2176,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002608",
+   "ds": "DVN1",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 992,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002609",
+   "ds": "DER2",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 272,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002610",
+   "ds": "DLO4",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 3125,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002611",
+   "ds": "DLZ2",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 960,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002626",
+   "ds": "DER1",
+   "dataPeriodo": "2026-10-18",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 3416,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002627",
+   "ds": "DLO2",
+   "dataPeriodo": "2026-10-18",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 7636,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002628",
+   "ds": "DLO5",
+   "dataPeriodo": "2026-10-18",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 3472,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002629",
+   "ds": "DLZ2",
+   "dataPeriodo": "2026-10-18",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 4648,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002630",
+   "ds": "DER2",
+   "dataPeriodo": "2026-10-18",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 4488,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002631",
+   "ds": "DLO4",
+   "dataPeriodo": "2026-10-18",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 5460,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002632",
+   "ds": "DVN1",
+   "dataPeriodo": "2026-10-18",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 6677,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002633",
+   "ds": "DER2",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 4740,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002634",
+   "ds": "DLO2",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 6014,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002635",
+   "ds": "DVN5",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 564,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002636",
+   "ds": "DER1",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 3516,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002637",
+   "ds": "DVN6",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 144,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002638",
+   "ds": "DVN1",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 4783,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002639",
+   "ds": "DLZ2",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 3660,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002640",
+   "ds": "DLO4",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 4344,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  },
+  {
+   "numero": "INV-IT3JDBF-0002641",
+   "ds": "DLO5",
+   "dataPeriodo": "2026-10-11",
+   "descrizione": "Incentivo stagionale",
+   "importoNetto": 3340,
+   "dataEmissione": null,
+   "stato": "PAGATA"
+  }
+ ]
+}
