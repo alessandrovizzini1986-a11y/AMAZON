@@ -29,7 +29,9 @@ export default async function PanoramicaMezziPage() {
   const quotaMezzi = m.mezziRotta !== null && m.fattRottaMezzi ? (m.mezziRotta / m.fattRottaMezzi) * 100 : null;
   const periodoMezzi = m.mesiMezzi.length ? (m.mesiMezzi.length === 1 ? meseNome(m.mesiMezzi[0]) : `${meseCorto(m.mesiMezzi[0])}–${meseCorto(m.mesiMezzi.at(-1)!)}`) : undefined;
   const totNol = m.perNoleggiatore.reduce((a, n) => a + n.mezzi, 0);
-  const frase = `Per le rotte ci sono ${num(perRotte)} furgoni in servizio${m.totale.sostitutivi ? `; i ${num(m.totale.sostitutivi)} sostitutivi coprono i mezzi guasti e non si sommano` : ""}${m.totale.officina ? `; ${num(m.totale.officina)} sono in officina` : ""}.${m.totale.liberi !== null ? (sotto.length ? ` Nella settimana più carica non bastano a ${sotto.map((f) => f.ds).join(", ")}.` : ` Nella settimana più carica ne restano liberi ${num(m.totale.liberi)}${stretta ? `; la station più stretta è ${stretta.ds} (${num(stretta.liberi)})` : ""}.`) : ""}`;
+  // sostitutivi che prendono il posto di un mezzo segnato in officina: solo questi entrano nel numero
+  const alPosto = m.totale.disponibili - m.totale.attivi;
+  const frase = `Oggi possono uscire ${num(perRotte)} furgoni: ${num(m.totale.attivi)} in servizio${alPosto > 0 ? ` e ${num(alPosto)} sostitutivi al posto di mezzi in officina` : ""}.${m.totale.sostitutivi - alPosto > 0 ? ` Gli altri ${num(m.totale.sostitutivi - alPosto)} sostitutivi coprono mezzi guasti già contati e non si sommano.` : ""}${m.totale.liberi !== null ? (sotto.length ? ` Nella settimana più carica non bastano a ${sotto.map((f) => f.ds).join(", ")}.` : ` Nella settimana più carica ne restano liberi ${num(m.totale.liberi)}${stretta ? `; la station più stretta è ${stretta.ds} (${num(stretta.liberi)})` : ""}.`) : ""}`;
   const scadute = m.scadenze.filter((x) => x.passata), inArrivo = m.scadenze.filter((x) => !x.passata);
 
   return (
@@ -38,7 +40,7 @@ export default async function PanoramicaMezziPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta="Furgoni per le rotte, oggi" valore={num(perRotte)} info={{ stato: "definitivo", periodo: "oggi", fonte: "Mezzi" }}
-          sotto={<>{num(m.totale.attivi)} in servizio · {num(m.totale.officina)} in officina · {num(m.totale.sostitutivi)} sostitutivi, che non si sommano{m.gls.attivi ? <> · GLS a parte: {num(m.gls.attivi)}</> : null}</>} href="/vehicles" vai="Apri l'elenco dei mezzi"
+          sotto={<>{num(m.totale.attivi)} in servizio{alPosto > 0 ? <> + {num(alPosto)} sostitutivi al posto di mezzi in officina</> : null} · {num(m.totale.officina)} in officina · {num(m.totale.sostitutivi)} sostitutivi in tutto{m.gls.disponibili ? <> · GLS a parte: {num(m.gls.disponibili)}</> : null}</>} href="/vehicles" vai="Apri l'elenco dei mezzi"
           guida={<Guida cosa="I furgoni che oggi possono fare una rotta nelle 7 station Amazon." da="Mezzi" come={`${SPIEGA_DISPONIBILI} È lo stesso numero di Cruscotto → Capacità. GLS è contato a parte.`} perche="È la capacità di oggi: si confronta con la rotta massima prevista." />} />
         <NumeroGrande etichetta="Liberi nella settimana più carica" valore={num(m.totale.liberi)} info={m.totale.liberi !== null ? { stato: "stima", periodo: m.settimaneRottaMax.length ? `settimane ${m.settimaneRottaMax.map((w) => w.week).join(", ")}` : undefined, fonte: "forecast e Mezzi" } : { stato: "mancante", nota: "Serve il forecast delle prossime settimane." }}
           sotto={stretta ? <>La più stretta: {stretta.ds}, {num(stretta.liberi)} {(stretta.liberi ?? 0) < 0 ? "(non bastano)" : stretta.liberi === 1 ? "libero" : "liberi"}</> : undefined} href="/cruscotto#cap" vai="Apri la capacità"

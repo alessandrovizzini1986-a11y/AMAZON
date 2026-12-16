@@ -32,9 +32,9 @@ export default async function PanoramicaAmazonPage() {
   const ordine = (ds: string) => { const i = DS_FATTURATO.indexOf(ds); return i < 0 ? 99 : i; };
   const stazioni = q ? [...new Set(q.righe.map((x) => x.ds))].sort((a, b) => ordine(a) - ordine(b) || a.localeCompare(b)) : [];
   const di = (ds: string, w: string) => q?.righe.find((x) => x.ds === ds && x.settimana === w) ?? null;
-  // la settimana dei numeri di sintesi è l'ultima con la QUALITÀ (come in Qualità e sicurezza): la sicurezza arriva una
-  // settimana prima, e da sola darebbe un giudizio che non è quello complessivo
-  const ultimaConPunteggio = q && q.qualitaFinoA && q.settimane.includes(q.qualitaFinoA) ? q.qualitaFinoA : null;
+  // la settimana dei numeri di sintesi è l'ultima con la QUALITÀ e almeno un giudizio scritto (la sicurezza arriva una
+  // settimana prima, e da sola darebbe un giudizio che non è quello complessivo)
+  const ultimaConPunteggio = q?.settimanaGiudizi ?? null;
   const soloSicurezza = (w: string) => !!q && (!q.qualitaFinoA || w > q.qualitaFinoA);
   const oggiQ = ultimaConPunteggio ? stazioni.map((ds) => di(ds, ultimaConPunteggio)).filter((x): x is NonNullable<typeof x> => !!x && x.giudizio !== null) : [];
   const alti = oggiQ.filter((x) => !BASSI.includes(x.giudizio!)), bassi = oggiQ.filter((x) => BASSI.includes(x.giudizio!));

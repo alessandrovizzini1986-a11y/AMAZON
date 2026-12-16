@@ -19,15 +19,15 @@ import { riassuntoCruscotto } from "@/lib/costoPacco/dati";
 import { qualitaStazioni } from "@/lib/portale-sync/qualita";
 import { METRICHE } from "@/domain/qualitaAmazon";
 import { recapBuste } from "@/domain/personale/recapBuste";
-import { DS_FATTURATO } from "@/domain/fatture/fatturato";
+import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { DOMINI, DOMINIO, puntiCiechi } from "@/domain/completezza";
-import { STATI_FURGONI_ROTTE } from "@/domain/flotta/stati";
+import { STATI_FURGONI_ROTTE, furgoniDisponibili } from "@/domain/flotta/stati";
 import { contaLivelli, meseDaRiga, type MeseConto } from "@/domain/panoramica";
 import { addGiorni } from "@/domain/forecast/settimane";
 import { meseSpostato } from "@/lib/mesi";
 
 /** Cambiala se cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni. */
-const VERSIONE = 7;
+const VERSIONE = 8;
 
 /** Un pezzo che non si riesce a leggere non ferma la pagina: prende il suo ripiego e finisce nell'elenco dei falliti. */
 const tentaCon = (falliti: string[]) => async <T>(nome: string, p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { falliti.push(nome); return se; } };
@@ -41,13 +41,21 @@ class Incompleto extends Error { constructor(public dati: DatiPanoramica) { supe
  * e per DS. Si tiene in cache finché non cambia `versioneDati` (al massimo un'ora): una lettura sola per tutte e quattro
  * le panoramiche.
  */
+/** Un risultato incompleto si tiene qualche minuto in memoria: un pezzo che fallisce sempre non deve far rifare tutti i conti a ogni clic. */
+const MINUTI_INCOMPLETO = 3;
+let incompleto: { chiave: string; fino: number; dati: DatiPanoramica } | null = null;
+
 export async function datiPanoramica(oggi = oggiRoma()): Promise<DatiPanoramica> {
-  const v = await versioneDati();
+  const v = await versioneDati(), chiave = `${VERSIONE}|${oggi}|${v}`;
+  if (incompleto && incompleto.chiave === chiave && incompleto.fino > Date.now()) return incompleto.dati;
   try {
-    return await unstable_cache(async () => { const r = await calcola(oggi); if (r.falliti.length) throw new Incompleto(r); return r; }, ["panoramica", String(VERSIONE), oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })();
+    const r = await unstable_cache(async () => { const x = await calcola(oggi); if (x.falliti.length) throw new Incompleto(x); return x; }, ["panoramica", String(VERSIONE), oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })();
+    incompleto = null;
+    return r;
   } catch (e) {
-    if (e instanceof Incompleto) return e.dati;
-    throw e;
+    if (!(e instanceof Incompleto)) throw e;
+    incompleto = { chiave, fino: Date.now() + MINUTI_INCOMPLETO * 60_000, dati: e.dati };
+    return e.dati;
   }
 }
 export type DatiPanoramica = Awaited<ReturnType<typeof calcola>>;
@@ -67,7 +75,7 @@ async function calcola(oggi: string) {
     tenta("Da fare", () => codaDecisioni(oggi), null),
     tenta("Registro di completezza", () => registroCompletezza(oggi), null),
     tenta("Persone per le rotte", () => fabbisognoPersone(oggi), null),
-    tenta("Archivio buste", () => righeRecapBuste(meseDa), []),
+    tenta("Archivio buste", () => righeRecapBuste(meseDa, { rilancia: true }), []),
     tenta("ROL ed ex festività", () => rolExfInScadenza(oggi), null),
     tenta("carico delle scadenze", () => caricoScadenze(oggi), null),
     tenta("scadenze dei mezzi", () => scadenzeMezzi(), []),
@@ -86,7 +94,9 @@ async function calcola(oggi: string) {
   // ── Persone: in forza oggi (organico HR e file dell'agenzia), persone in busta per mese, chi manca per le rotte ──
   const sicMese = recapBuste(recap, "SIC", DS_FATTURATO), stdMese = recapBuste(recap, "STD", DS_FATTURATO);
   const mesiBuste = [...new Set([...sicMese.mesi, ...stdMese.mesi])].sort();
-  const inBusta = mesiBuste.map((m) => ({ mese: m, sic: sicMese.totali[m]?.teste ?? null, std: stdMese.totali[m]?.teste ?? null }));
+  // solo le 7 station Amazon (DVN5, DVN6 e DLZ3 dentro le loro): i totali del recap comprendono anche GLS
+  const amazonDi = (g: typeof sicMese, m: string) => (g.mesi.includes(m) ? g.stations.filter((st) => DS_FATTURATO.includes(dsAmazon(st))).reduce((a, st) => a + (g.celle[st]?.[m]?.teste ?? 0), 0) : null);
+  const inBusta = mesiBuste.map((m) => ({ mese: m, sic: amazonDi(sicMese, m), std: amazonDi(stdMese, m) }));
   // chi manca: come Persone per le rotte. Contano solo le settimane in allarme (oltre la soglia della pagina), arrotondate
   // in su; una DS senza forecast nelle prossime settimane non ha il dato (null), non «zero persone che mancano».
   const mancano = (fabb?.ds ?? []).map((d) => {
@@ -141,7 +151,7 @@ async function calcola(oggi: string) {
     },
     mezzi: {
       flotta, totale: { attivi: c.totale.flotta.attivi, sostitutivi: c.totale.flotta.sostitutivi, officina: c.totale.flotta.officina, disponibili: c.totale.flotta.totale, liberi: c.totale.furgoniLiberi },
-      gls: c.gls.flotta, perNoleggiatore,
+      gls: { ...c.gls.flotta, disponibili: furgoniDisponibili(c.gls.flotta) }, perNoleggiatore,
       scadenze: scadenze.filter((s) => s.scadenza <= fine8).map((s) => ({ tipo: s.tipo, scadenza: s.scadenza, station: s.station, passata: s.scadenza < oggi })),
       mezziRotta: c.totale.mezziRotta, fattRottaMezzi: c.totale.fattRottaMezzi, mesiMezzi: c.mesiMezzi, daContabilita: c.mezziDaContabilita,
       carbLordo: c.totale.carbLordo, carbNetto: c.totale.carbNetto, carbFinoAl: c.totale.carbFinoAl,
@@ -150,6 +160,8 @@ async function calcola(oggi: string) {
     // scorecard di Amazon: punteggio e giudizi così come li dà Amazon (il sito non li ricalcola), per station e settimana
     qualita: qual && qual.settimane.length ? {
       settimane: [...qual.settimane].sort(), qualitaFinoA: qual.qualitaFinoA, sicurezzaFinoA: qual.sicurezzaFinoA,
+      // la settimana dei numeri di sintesi: l'ultima che ha la qualità E almeno un giudizio già scritto da Amazon
+      settimanaGiudizi: [...qual.settimane].sort().reverse().find((w) => !!qual.qualitaFinoA && w <= qual.qualitaFinoA && qual.righe.some((r) => r.settimana === w && r.giudizio !== null)) ?? null,
       righe: qual.righe.map((r) => ({ ds: r.stazione, settimana: r.settimana, punteggio: r.punteggio, giudizio: r.giudizio, metriche: Object.fromEntries(METRICHE.map((m) => [m.id, r.metriche[m.id]?.giudizio ?? null])) as Record<string, string | null> })),
     } : null,
     carico: settimaneCarico,
