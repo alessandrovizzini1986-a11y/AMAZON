@@ -41,10 +41,24 @@ export async function caricaVociCosto(da: string, a: string) {
   return vociCostoDaConto(conto, da, a);
 }
 
-/** Voci di ricavo del periodo: imponibile delle righe di fattura Amazon per DS e giorno. */
+/**
+ * Voci di ricavo del periodo: imponibile delle righe di fattura Amazon per DS e giorno. Gli incentivi Peak (titolare 16/12/2026)
+ * come nel Conto economico: il pagato si sposta dalla domenica ai giorni della settimana servita, il non ancora pagato entra
+ * come stima solo nei giorni che hanno già righe di fattura (src/domain/incentivi/vista.ts, correzioniRicavi).
+ */
 export async function caricaVociRicavo(da: string, a: string): Promise<Voce[]> {
-  const r = await db.amazonInvoiceLine.groupBy({ by: ["ds", "data"], where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T23:59:59Z`) } }, _sum: { avere: true } });
-  return vociRicavo(r.map((x) => ({ ds: x.ds, data: x.data.toISOString().slice(0, 10), avere: Number(x._sum.avere ?? 0) })));
+  const [r, inc] = await Promise.all([
+    db.amazonInvoiceLine.groupBy({ by: ["ds", "data"], where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T23:59:59Z`) } }, _sum: { avere: true } }),
+    import("@/lib/incentivi/ricavi").then((m) => m.correzioniIncentivi()),
+  ]);
+  const righe = r.map((x) => ({ ds: x.ds, data: x.data.toISOString().slice(0, 10), avere: Number(x._sum.avere ?? 0) }));
+  const fatturati = new Set(righe.map((x) => `${dsAmazon(x.ds)}|${x.data}`));
+  for (const c of inc) {
+    if (c.data < da || c.data > a) continue;
+    if (c.tipo === "stima" && !fatturati.has(`${c.ds}|${c.data}`)) continue;
+    righe.push({ ds: c.ds, data: c.data, avere: c.importo });
+  }
+  return vociRicavo(righe);
 }
 
 /**

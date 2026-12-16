@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { costruisciExcel } from "@/lib/incentivi-peak";
+import { xlsxPerExcel } from "@/lib/incentivi-peak/xlsx";
 import { inputExcel } from "@/lib/incentivi/peak";
 import { oggiRoma, requireGiro } from "@/lib/portale-sync/server";
 
@@ -10,8 +11,8 @@ export async function GET() {
   const user = await requireGiro();
   const oggi = oggiRoma();
   const wb = await costruisciExcel(await inputExcel(oggi, user.name));
-  const buf = await wb.xlsx.writeBuffer();
-  return new NextResponse(buf as ArrayBuffer, {
+  const buf = await xlsxPerExcel(wb);
+  return new NextResponse(buf as unknown as BodyInit, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "Content-Disposition": `attachment; filename="Incentivi_Peak_2026_${oggi}.xlsx"`,

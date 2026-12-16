@@ -6,6 +6,7 @@ import { oggiRoma, requireGiro } from "@/lib/portale-sync/server";
 import { incentiviPeak } from "@/lib/incentivi/peak";
 import { STATI_RICORSO } from "@/domain/incentivi/stati";
 import { FormCrCorrezione, FormRegole, FormRicorso } from "./Moduli";
+import { addGiorni } from "@/lib/costo-pacco/periods";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Incentivi Peak — FleetDSP" };
@@ -52,6 +53,47 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
           ))}</ul>
         )}
         <p className="mt-3"><a className="btn-secondary" href="/api/incentivi-peak/excel">Scarica Excel con le formule</a></p>
+      </section>
+
+      <section id="per-ds" className="card scroll-mt-20 p-4 text-sm md:p-5">
+        <h2 className="mb-2 text-[19px] font-semibold">Incentivo per DS<Guida
+          cosa="Quanto incentivo Peak ha preso ogni DS da Amazon, quanto ne avrebbe dovuto prendere secondo il calcolo e quanto vale ancora."
+          da="Fatture «Incentivo stagionale» (pagato) e calcolo del sito (P1 + P2) sulle rotte di fatture, Harmony, giro e forecast."
+          come={`Pagato = somma delle fatture incentivo della DS. Differenza = pagato − calcolato sulle stesse settimane. Stima = calcolato delle settimane non ancora pagate. % = pagato sul fatturato della DS nelle settimane già pagate${x.periodoPagato ? ` (dal ${gm(x.periodoPagato.da)} al ${gm(addGiorni(x.periodoPagato.a, 6))})` : ""}, incentivi esclusi.`}
+          perche="Per vedere chi porta più incentivo e dove Amazon ha pagato meno del dovuto." /></h2>
+        <div className="overflow-x-auto">
+          <table className="table-base text-sm">
+            <thead><tr>
+              <ThSpiegato cosa="DS della fattura (DVN5, DVN6 e DLZ3 separate).">DS</ThSpiegato>
+              <ThSpiegato cosa="Incentivo pagato da Amazon finora." da="fatture «Incentivo stagionale»" come="% = pagato ÷ fatturato della DS nelle stesse settimane, senza incentivi.">Pagato</ThSpiegato>
+              <ThSpiegato cosa="Calcolato dal sito sulle settimane già pagate." come="P1 + P2 con le regole della stagione.">Calcolato</ThSpiegato>
+              <ThSpiegato cosa="Pagato − calcolato sulle stesse settimane." come="Negativo = Amazon ha pagato meno.">Differenza</ThSpiegato>
+              <ThSpiegato cosa="Incentivo delle settimane non ancora pagate (fatturate in attesa, giro, forecast)." come="Calcolo del sito: è una stima.">Stima</ThSpiegato>
+              <ThSpiegato cosa="Incentivo calcolato di tutta la stagione, settimane pagate e no." come="Calcolato delle settimane pagate + stima.">Stagione</ThSpiegato>
+              <ThSpiegato cosa="Di cui P1 (rotte idonee) e P2 (rotte incrementali), calcolati.">P1 · P2</ThSpiegato>
+            </tr></thead>
+            <tbody>{x.recapDs.map((r) => (
+              <tr key={r.ds}>
+                <td><Link className="underline" href={`/incentivi-peak?ds=${r.ds}#verifica`}>{r.ds}</Link></td>
+                <td className="tabular-nums"><b>{eur(r.pagato)}</b>{x.fatturatoDs[r.ds] ? <span className="block text-xs text-ink-muted">{(r.pagato / x.fatturatoDs[r.ds] * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}% del fatturato</span> : null}<span className="block text-xs text-ink-muted">{r.settimanePagate} {r.settimanePagate === 1 ? "settimana" : "settimane"}</span></td>
+                <td className="tabular-nums">{eur(r.calcolatoPagato)}</td>
+                <td className={`tabular-nums ${r.delta < -p.sogliaEsitoEuro ? "text-danger" : r.delta > p.sogliaEsitoEuro ? "text-warn" : ""}`}>{segno(r.delta)}{r.daContestare ? <span className="block text-xs text-danger">{eur(r.daContestare)} da contestare</span> : null}</td>
+                <td className="tabular-nums text-ink-muted">{r.stima ? eur(r.stima) : "—"}{r.settimaneAperte ? <span className="block text-xs">{r.settimaneAperte} {r.settimaneAperte === 1 ? "settimana" : "settimane"}</span> : null}</td>
+                <td className="tabular-nums">{eur(r.stagione)}</td>
+                <td className="tabular-nums text-xs">{eur(r.p1)} · {eur(r.p2)}</td>
+              </tr>
+            ))}</tbody>
+            <tfoot><tr className="font-semibold">
+              <td>Totale</td>
+              <td className="tabular-nums">{eur(x.recapDs.reduce((t, r) => t + r.pagato, 0))}</td>
+              <td className="tabular-nums">{eur(x.recapDs.reduce((t, r) => t + r.calcolatoPagato, 0))}</td>
+              <td className="tabular-nums">{segno(x.recapDs.reduce((t, r) => t + r.delta, 0))}</td>
+              <td className="tabular-nums">{eur(x.recapDs.reduce((t, r) => t + r.stima, 0))}</td>
+              <td className="tabular-nums">{eur(x.recapDs.reduce((t, r) => t + r.stagione, 0))}</td>
+              <td className="tabular-nums text-xs">{eur(x.recapDs.reduce((t, r) => t + r.p1, 0))} · {eur(x.recapDs.reduce((t, r) => t + r.p2, 0))}</td>
+            </tr></tfoot>
+          </table>
+        </div>
       </section>
 
       {x.livelli.length > 0 && (

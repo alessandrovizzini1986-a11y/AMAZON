@@ -66,6 +66,17 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
     if (d > (fineFatt.get(k) ?? "")) fineFatt.set(k, d);
     if (m > (ultimoFatt.get(ds) ?? "")) ultimoFatt.set(ds, m);
   }
+  // incentivi Peak (titolare 16/12/2026): il pagato si sposta dalla domenica della settimana servita ai suoi giorni (la somma
+  // non cambia); le settimane già fatturate ma con l'incentivo non ancora pagato entrano come stima, solo fino all'ultimo giorno
+  // fatturato della DS nel mese. Regola in src/domain/incentivi/vista.ts (correzioniRicavi).
+  const conFatture = new Set(ricavi.keys());
+  const stimaIncentivi = new Map<string, number>(), spostIncentivi = new Map<string, number>();
+  for (const c of await (await import("@/lib/incentivi/ricavi")).correzioniIncentivi()) {
+    const k = `${c.data.slice(0, 7)}|${c.ds}`;
+    if (c.tipo === "stima") { if (!conFatture.has(k) || c.data > (fineFatt.get(k) ?? "")) continue; stimaIncentivi.set(k, (stimaIncentivi.get(k) ?? 0) + c.importo); }
+    else spostIncentivi.set(k, (spostIncentivi.get(k) ?? 0) + c.importo);
+    ricavi.set(k, (ricavi.get(k) ?? 0) + c.importo);
+  }
 
   // personale Amazon: stessa regola del Cruscotto (contabilità, poi consuntivo riconciliato, poi stima), src/domain/costi/personaleMese.ts
   const personale = (m: string, st: string): Fonte => {
@@ -193,16 +204,17 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
           stime: ["ricavi (fattura open book stimata)", ...(g && !/consuntivo/i.test(g.nota) ? ["personale (stima)"] : [])],
         }) };
       }
-      const rv = ricavi.get(`${m}|${st}`);
+      const rv = conFatture.has(`${m}|${st}`) ? ricavi.get(`${m}|${st}`) : undefined;
+      const incStima = stimaIncentivi.get(`${m}|${st}`) ?? 0, incSpost = spostIncentivi.get(`${m}|${st}`) ?? 0;
       const parch = haCons(m, "PARCHEGGI") ? { valore: Math.round((consMap.get(`${m}|PARCHEGGI|${st}`) ?? 0) * 100) / 100, fonte: "consuntivo contabile" } : { valore: costoParcheggio(parametri, st, m), fonte: "Parametri" };
       const costi = { personale: personale(m, st), mezzi: mezziAmazon(m, st), carburante: carburante(m, st), pedaggi: pedaggi(m, st), parcheggi: parch, altri: { valore: null, fonte: "" } };
-      const rg = rigaConto(st, { valore: rv === undefined ? null : Math.round(rv * 100) / 100, fonte: "fatture Amazon" }, costi);
+      const rg = rigaConto(st, { valore: rv === undefined ? null : Math.round(rv * 100) / 100, fonte: `fatture Amazon${incSpost || incStima ? ` (incentivi Peak ripartiti per giorno${incStima ? `, di cui ${Math.round(incStima).toLocaleString("it-IT")} € non ancora pagati: stima` : ""})` : ""}` }, costi);
       const pops = new Set(costoPers.filter((y) => y.mese === m && y.ds === st).map((y) => y.pop));
       return { ...rg, completezza: completezzaRiga({
         ricaviFinoAl: fineFatt.get(`${m}|${st}`) ?? null, ricaviCompleti: (ultimoFatt.get(st) ?? "") > m,
         mancanti: [rv === undefined ? "ricavi (nessuna fattura)" : "", ...(["SIC", "STD"] as const).filter((p) => !pops.has(p)).map((p) => `personale ${p}`),
           costi.carburante.valore === null ? "carburante" : "", costi.pedaggi.valore === null ? "pedaggi" : ""].filter(Boolean),
-        stime: [...(costoPers.some((y) => y.mese === m && y.ds === st && y.fonte === "stima") ? ["personale (stima)"] : []), ...(costi.mezzi.fonte === "canoni" ? ["mezzi (canoni, senza danni e multe)"] : []), ...(parch.fonte === "Parametri" ? ["parcheggi (Parametri)"] : [])],
+        stime: [...(incStima ? [`incentivi Peak non ancora pagati (${Math.round(incStima).toLocaleString("it-IT")} €)`] : []), ...(costoPers.some((y) => y.mese === m && y.ds === st && y.fonte === "stima") ? ["personale (stima)"] : []), ...(costi.mezzi.fonte === "canoni" ? ["mezzi (canoni, senza danni e multe)"] : []), ...(parch.fonte === "Parametri" ? ["parcheggi (Parametri)"] : [])],
       }) };
     });
     const dsRighe = perStation.filter((r) => r.chiave !== "GLS");

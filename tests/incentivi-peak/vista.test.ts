@@ -64,3 +64,42 @@ describe("incentivi non pagati per mese e settimana ISO", () => {
     expect(nonPagatiPerPeriodo(calc, rotte, PEAK_2026, [], []).mesi).toEqual([]);
   });
 });
+
+describe("incentivi nei ricavi giorno per giorno", () => {
+  it("settimana pagata: il pagato si sposta dalla domenica ai giorni, la somma resta il pagato; non pagata: stima", async () => {
+    const { correzioniRicavi } = await import("@/domain/incentivi/vista");
+    const giorni = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+    const rotte: RotteGiorno[] = [
+      ...giorni.map((data) => ({ data, ds: "DER1", linea: "ND" as const, rotte: 50, fonte: "fattura" as const })),
+      ...giorni.map((data) => ({ data, ds: "DER2", linea: "ND" as const, rotte: 70, fonte: "fattura" as const })),
+    ];
+    const calc = calcolaPeak(rotte, PEAK_2026);
+    const der1 = calc.find((c) => c.ds === "DER1")!, der2 = calc.find((c) => c.ds === "DER2")!;
+    const righe = righeVista([
+      riga({ inizio: "2026-11-29", ds: "DER1", calcolato: der1.totale, pagato: 1000, delta: 1000 - der1.totale }),
+      riga({ inizio: "2026-11-29", ds: "DER2", calcolato: der2.totale, pagato: null, esito: "In attesa di fattura" }),
+    ], [], "2026-12-16");
+    const c = correzioniRicavi(calc, rotte, PEAK_2026, [], righe);
+    const pag = c.filter((x) => x.ds === "DER1"), stima = c.filter((x) => x.ds === "DER2");
+    expect(Math.abs(pag.reduce((t, x) => t + x.importo, 0))).toBeLessThan(0.05); // spostato, non aggiunto
+    expect(pag.find((x) => x.data === "2026-11-29")!.importo).toBeLessThan(0); // tolto dalla domenica (più la sua quota)
+    expect(pag.filter((x) => x.data === "2026-12-01").every((x) => x.tipo === "pagato")).toBe(true);
+    expect(stima.every((x) => x.tipo === "stima")).toBe(true);
+    expect(Math.abs(stima.reduce((t, x) => t + x.importo, 0) - der2.totale)).toBeLessThan(0.05);
+  });
+});
+
+describe("recap per DS", () => {
+  it("somma pagato, calcolato e stima per DS; i totali tornano con i numeri in testa", async () => {
+    const { recapPerDs } = await import("@/domain/incentivi/vista");
+    const v = righeVista([
+      riga({ inizio: "2026-11-08", ds: "DER1", calcolatoP1: 600, calcolatoP2: 400, calcolato: 1000, pagato: 990, delta: -10 }),
+      riga({ inizio: "2026-11-15", ds: "DER1", calcolatoP1: 0, calcolatoP2: 500, calcolato: 500, pagato: null, esito: "In attesa di fattura" }),
+      riga({ inizio: "2026-11-08", ds: "DLO2", calcolatoP2: 300, calcolato: 300, pagato: 200, delta: -100, esito: "Pagato in meno: valuta ricorso", scadenzaRicorso: "2026-12-20" }),
+    ], [], "2026-12-16");
+    const r = recapPerDs(v);
+    expect(r.map((x) => [x.ds, x.pagato, x.calcolatoPagato, x.delta, x.stima, x.stagione, x.daContestare])).toEqual([["DER1", 990, 1000, -10, 500, 1500, 0], ["DLO2", 200, 300, -100, 0, 300, 100]]);
+    const k = kpi(v, "2026-12-16");
+    expect([r.reduce((t, x) => t + x.pagato, 0), r.reduce((t, x) => t + x.stagione, 0)]).toEqual([k.pagato, k.stagione]);
+  });
+});

@@ -5,7 +5,7 @@ import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { avvisi, calcolaPeak, stressTest, verifica } from "@/lib/incentivi-peak";
 import { inizioSettimana } from "@/lib/incentivi-peak/calcolo";
 import { datiIncentivi, STAGIONE } from "@/lib/incentivi/dati";
-import { kpi, nonPagatiPerPeriodo, previsione, righeVista, valoreCambioLivello } from "@/domain/incentivi/vista";
+import { correzioniRicavi, kpi, nonPagatiPerPeriodo, previsione, recapPerDs, righeVista, valoreCambioLivello } from "@/domain/incentivi/vista";
 
 /**
  * Incentivi Peak calcolati dal sito: dati (src/lib/incentivi/dati.ts) → calcolo e verifica della libreria del kit → vista
@@ -22,6 +22,12 @@ async function calcola(oggi: string) {
   const ver = verifica(calcolo, d.fatture, p, { oggi, settimaneProvvisorie: d.settimaneProvvisorie });
   const righe = righeVista(ver, stati.map((s) => ({ ...s, importoContestato: s.importoContestato === null ? null : Number(s.importoContestato), importoRecuperato: s.importoRecuperato === null ? null : Number(s.importoRecuperato) })), oggi);
   const decise = new Set(righe.filter((r) => r.stato && r.stato !== "aperta").map((r) => `${r.settimana}|${r.ds}`));
+  // fatturato di ogni DS (DS della fattura) nelle settimane già pagate, senza gli incentivi: base delle percentuali del recap
+  const pagate = righe.filter((r) => r.pagato !== null).map((r) => r.inizio).sort();
+  const fattDs = pagate.length ? await db.$queryRaw<{ ds: string; avere: number }[]>`
+    select coalesce(i."dsFattura", l.ds) as ds, sum(l.avere)::float as avere from "AmazonInvoiceLine" l join "AmazonInvoice" i on i.id = l."invoiceId"
+    where l.data between ${new Date(`${pagate[0]}T00:00:00Z`)} and ${new Date(`${pagate.at(-1)}T00:00:00Z`)} + interval '6 day'
+      and not (l.descrizione = any(${p.descrizioniFatturaIncentivo})) group by 1`.catch(() => []) : [];
   const scadute = new Set(righe.filter((r) => r.scaduto).map((r) => `${r.settimana}|${r.ds}`));
   const futuro = [...new Set(righe.filter((r) => r.pagato === null).map((r) => r.inizio))];
   const settimanaOggi = inizioSettimana(oggi);
@@ -38,13 +44,15 @@ async function calcola(oggi: string) {
     avvisi: avvisi(ver, calcolo, oggi)
       .filter((a) => !decise.has(`${a.settimana}|${a.ds}`) && !scadute.has(`${a.settimana}|${a.ds}`))
       .map((a) => ({ ...a, testo: a.testo.replace(/conta circa null rotte in piu' del registro fatture/, "ha pagato più del calcolo: forse mancano rotte nelle fatture settimanali") })),
+    recapDs: recapPerDs(righe), fatturatoDs: Object.fromEntries(fattDs.map((f) => [f.ds, Math.round(f.avere)])), periodoPagato: pagate.length ? { da: pagate[0], a: pagate.at(-1)! } : null,
+    correzioni: correzioniRicavi(calcolo, d.rotte, p, d.cr, righe), ultimoFatturato: d.ultimoPerDs,
     livelli, previsione: previsione(d.rotte, p, d.cr, futuro), nonPagati: nonPagatiPerPeriodo(calcolo, d.rotte, p, d.cr, futuro),
     stress: stressTest(d.rotte, p, d.cr), stressStima: stressTest(d.rotte, p, d.cr, (r) => r.fonte !== "fattura"),
   };
 }
 
 /** Cambiala quando cambia la forma del risultato: la cache dei dati sopravvive alle pubblicazioni. */
-const VERSIONE_CALCOLO = "3";
+const VERSIONE_CALCOLO = "4";
 
 export type IncentiviPeak = Awaited<ReturnType<typeof calcola>>;
 
