@@ -20,14 +20,22 @@ const COLORE: Record<string, string> = {
   "P1 non ancora pagato": "text-warn", "Dati rotte provvisori": "text-warn", "In attesa di fattura": "text-ink-muted", "Stima: rotte non fatturate": "text-ink-muted",
 };
 
-export default async function IncentiviPeakPage({ searchParams }: { searchParams: Promise<{ ds?: string }> }) {
+export default async function IncentiviPeakPage({ searchParams }: { searchParams: Promise<{ ds?: string; ordine?: string }> }) {
   const user = await requireGiro();
-  const { ds } = await searchParams;
+  const { ds, ordine: ordineQ } = await searchParams;
   const oggi = oggiRoma();
   const x = await incentiviPeak(oggi);
   const p = x.parametri, k = x.kpi;
   const righe = x.righe.filter((r) => !ds || r.ds === ds);
   const dsTutte = [...new Set(x.righe.map((r) => r.ds))].sort();
+  // recap per DS: ordine scelto (titolare 16/12/2026: anagrafico o dal più grande) e il perché
+  const ORDINI = { stima: "Stimato a fine Peak", pagato: "Pagato finora", anagrafico: "Anagrafico (A-Z)" } as const;
+  const ordine = (ordineQ && ordineQ in ORDINI ? ordineQ : "stima") as keyof typeof ORDINI;
+  const recapDs = [...x.recapDs].sort((a, b) => ordine === "anagrafico" ? a.ds.localeCompare(b.ds) : ordine === "pagato" ? b.pagato - a.pagato || a.ds.localeCompare(b.ds) : b.stagione - a.stagione || a.ds.localeCompare(b.ds));
+  const perche = new Map(x.perche.map((q) => [q.ds, q]));
+  const fattureDi = (d: string) => x.fattureIncentivo.filter((f) => f.ds === d);
+  // il registro si apre dalla prima settimana pagata di questo Peak: le fatture «Incentivo stagionale» dei Peak passati restano fuori
+  const daPeak = x.fattureIncentivo.reduce((m, f) => (!m || f.settimana < m ? f.settimana : m), "");
   const base = x.stress.find((s) => s.nome === "Base");
   const meno = x.stressStima.find((s) => s.nome === "Rotte -10%"), piu = x.stressStima.find((s) => s.nome === "Rotte +10%"), baseStima = x.stressStima.find((s) => s.nome === "Base");
   return (
@@ -61,6 +69,7 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
           da="Fatture «Incentivo stagionale» (pagato) e calcolo del sito (P1 + P2) sulle rotte di fatture, Harmony, giro e forecast."
           come={`Pagato = somma delle fatture incentivo della DS. Differenza = pagato − calcolato sulle stesse settimane. Stima = calcolato delle settimane non ancora pagate. % = pagato sul fatturato della DS nelle settimane già pagate${x.periodoPagato ? ` (dal ${gm(x.periodoPagato.da)} al ${gm(addGiorni(x.periodoPagato.a, 6))})` : ""}, incentivi esclusi.`}
           perche="Per vedere chi porta più incentivo e dove Amazon ha pagato meno del dovuto." /></h2>
+        <p className="mb-2 flex flex-wrap gap-2 text-xs">In ordine di: {Object.entries(ORDINI).map(([k, v]) => <Link key={k} href={`/incentivi-peak?ordine=${k}#per-ds`} className={ordine === k ? "font-semibold" : "underline"} scroll={false}>{v}</Link>)}</p>
         <div className="overflow-x-auto">
           <table className="table-base text-sm">
             <thead><tr>
@@ -71,16 +80,18 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
               <ThSpiegato cosa="Incentivo delle settimane non ancora pagate (fatturate in attesa, giro, forecast)." come="Calcolo del sito: è una stima.">Stima</ThSpiegato>
               <ThSpiegato cosa="Incentivo calcolato di tutta la stagione, settimane pagate e no." come="Calcolato delle settimane pagate + stima.">Stagione</ThSpiegato>
               <ThSpiegato cosa="Di cui P1 (rotte idonee) e P2 (rotte incrementali), calcolati.">P1 · P2</ThSpiegato>
+              <ThSpiegato cosa="Perché la DS prende tanto o poco: baseline alta o poche rotte." come="Linea next day, giorni del P2: rotte al giorno, baseline e rotte in più al giorno. Sotto la mediana delle DS, il motivo principale è il più lontano dalla mediana tra rapporto rotte ÷ baseline (baseline alta) e rotte al giorno (poche rotte)." da="calcolo del sito">Perché</ThSpiegato>
             </tr></thead>
-            <tbody>{x.recapDs.map((r) => (
+            <tbody>{recapDs.map((r) => (
               <tr key={r.ds}>
                 <td><Link className="underline" href={`/incentivi-peak?ds=${r.ds}#verifica`}>{r.ds}</Link></td>
-                <td className="tabular-nums"><b>{eur(r.pagato)}</b>{x.fatturatoDs[r.ds] ? <span className="block text-xs text-ink-muted">{(r.pagato / x.fatturatoDs[r.ds] * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}% del fatturato</span> : null}<span className="block text-xs text-ink-muted">{r.settimanePagate} {r.settimanePagate === 1 ? "settimana" : "settimane"}</span></td>
+                <td className="tabular-nums"><Link href={`/fatture-amazon/registro?incentivi=1&ds=${r.ds}${daPeak ? `&da=${daPeak}` : ""}`} className="font-bold hover:underline" title={fattureDi(r.ds).length ? `${fattureDi(r.ds).length} fatture «Incentivo stagionale»:\n${fattureDi(r.ds).map((f) => `${f.numero.replace("INV-IT3JDBF-", "")} · settimana dal ${gm(f.settimana)} · ${eur(f.importo)}`).join("\n")}\nClic: apri il registro filtrato` : "Nessuna fattura incentivo"}>{eur(r.pagato)}</Link><span className="block text-xs text-ink-muted">{fattureDi(r.ds).length} fatture</span>{x.fatturatoDs[r.ds] ? <span className="block text-xs text-ink-muted">{(r.pagato / x.fatturatoDs[r.ds] * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}% del fatturato</span> : null}<span className="block text-xs text-ink-muted">{r.settimanePagate} {r.settimanePagate === 1 ? "settimana" : "settimane"}</span></td>
                 <td className="tabular-nums">{eur(r.calcolatoPagato)}</td>
                 <td className={`tabular-nums ${r.delta < -p.sogliaEsitoEuro ? "text-danger" : r.delta > p.sogliaEsitoEuro ? "text-warn" : ""}`}>{segno(r.delta)}{r.daContestare ? <span className="block text-xs text-danger">{eur(r.daContestare)} da contestare</span> : null}</td>
                 <td className="tabular-nums text-ink-muted">{r.stima ? eur(r.stima) : "—"}{r.settimaneAperte ? <span className="block text-xs">{r.settimaneAperte} {r.settimaneAperte === 1 ? "settimana" : "settimane"}</span> : null}</td>
                 <td className="tabular-nums">{eur(r.stagione)}</td>
                 <td className="tabular-nums text-xs">{eur(r.p1)} · {eur(r.p2)}</td>
+                <td className={`text-xs ${perche.get(r.ds)?.motivo === "baseline" || perche.get(r.ds)?.motivo === "rotte" ? "text-warn" : "text-ink-muted"}`}>{perche.get(r.ds)?.frase ?? "—"}</td>
               </tr>
             ))}</tbody>
             <tfoot><tr className="font-semibold">
@@ -91,6 +102,7 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
               <td className="tabular-nums">{eur(x.recapDs.reduce((t, r) => t + r.stima, 0))}</td>
               <td className="tabular-nums">{eur(x.recapDs.reduce((t, r) => t + r.stagione, 0))}</td>
               <td className="tabular-nums text-xs">{eur(x.recapDs.reduce((t, r) => t + r.p1, 0))} · {eur(x.recapDs.reduce((t, r) => t + r.p2, 0))}</td>
+              <td></td>
             </tr></tfoot>
           </table>
         </div>
@@ -151,7 +163,7 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
                 <td className="tabular-nums">{eur(r.pagato)}</td>
                 <td className={`tabular-nums ${r.delta !== null && Math.abs(r.delta) > p.sogliaEsitoEuro ? (r.delta < 0 ? "text-danger" : "text-warn") : ""}`}>{segno(r.delta)}{r.rotteEquivalentiDelta !== null && Math.abs(r.delta ?? 0) > p.sogliaEsitoEuro ? <span className="block text-xs text-ink-muted">≈ {Math.abs(r.rotteEquivalentiDelta).toLocaleString("it-IT", { maximumFractionDigits: 1 })} rotte</span> : null}</td>
                 <td className={r.scaduto ? "text-ink-muted" : COLORE[r.esito] ?? ""}>{r.stato && r.stato !== "aperta" && r.esito !== "OK" ? <span className="text-ink-muted line-through">{r.esito}</span> : r.scaduto ? "Pagato in meno: ricorso scaduto" : r.esito}{r.note.length > 0 && <span className="block text-xs text-ink-muted">{r.note.join(" ")}</span>}</td>
-                <td className="text-xs">{r.fatture.map((f) => f.replace("INV-IT3JDBF-", "")).join(", ") || "—"}{r.scadenzaRicorso ? <span className="block">ricorso entro {gma(r.scadenzaRicorso)}</span> : r.pagato !== null ? <span className="block text-ink-muted">emissione non nota</span> : <span className="block text-ink-muted">attesa entro {gma(r.dataFatturaAttesa)}</span>}</td>
+                <td className="text-xs">{r.fatture.length ? r.fatture.map((f, i) => <span key={f}>{i ? ", " : ""}<Link className="underline" href={`/fatture-amazon/registro/${encodeURIComponent(f)}`}>{f.replace("INV-IT3JDBF-", "")}</Link></span>) : "—"}{r.scadenzaRicorso ? <span className="block">ricorso entro {gma(r.scadenzaRicorso)}</span> : r.pagato !== null ? <span className="block text-ink-muted">emissione non nota</span> : <span className="block text-ink-muted">attesa entro {gma(r.dataFatturaAttesa)}</span>}</td>
                 <td>{r.pagato !== null && (r.esito !== "OK" || r.stato) ? <FormRicorso inizio={r.inizio} ds={r.ds} stato={r.stato} note={r.notaStato} /> : <span className="text-xs text-ink-muted">{r.stato ? STATI_RICORSO[r.stato] : "—"}</span>}</td>
               </tr>
             ))}</tbody>

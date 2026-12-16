@@ -23,13 +23,17 @@ const STATI = { tutte: "Tutte", esportata: "Esportate", presente: "Presenti in f
 const eur = (x: unknown) => Number(x).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const gg = (d: Date | null) => (d ? d.toLocaleDateString("it-IT", { timeZone: "UTC" }) : "—");
 
-export default async function RegistroPage({ searchParams }: { searchParams: Promise<{ ds?: string; da?: string; a?: string; stato?: string; q?: string; tutte?: string }> }) {
+export default async function RegistroPage({ searchParams }: { searchParams: Promise<{ ds?: string; da?: string; a?: string; stato?: string; q?: string; tutte?: string; incentivi?: string }> }) {
   const user = await utenteCon("fatture.registro");
   const p = await searchParams;
   const stato = (p.stato && p.stato in STATI ? p.stato : "tutte") as keyof typeof STATI;
   const where: Prisma.AmazonInvoiceWhereInput = {
-    ...(p.ds ? { ds: { in: codiciDs(p.ds) } } : {}), // una station comprende i codici accorpati (DVN1 → DVN5, DVN6)
+    // una station comprende i codici accorpati (DVN1 → DVN5, DVN6); con «solo incentivo» vale la DS scritta sulla fattura
+    // (gli incentivi di DVN5, DVN6 e DLZ3 sono separati: link dalla pagina Incentivi Peak)
+    ...(p.ds ? (p.incentivi === "1" ? { OR: [{ dsFattura: p.ds }, { dsFattura: null, ds: { in: codiciDs(p.ds) } }] } : { ds: { in: codiciDs(p.ds) } }) : {}),
     ...(p.q ? { numero: { contains: p.q.trim().toUpperCase() } } : {}),
+    // solo le fatture «Incentivo stagionale» (titolare 16/12/2026: dal pagato degli Incentivi Peak si arriva qui già filtrati)
+    ...(p.incentivi === "1" ? { righe: { some: { descrizione: "Incentivo stagionale" } } } : {}),
     ...(p.da || p.a ? { periodoA: { ...(p.da ? { gte: new Date(p.da + "T00:00:00Z") } : {}), ...(p.a ? { lte: new Date(p.a + "T00:00:00Z") } : {}) } } : {}),
     ...(stato === "esportata" ? { esportataIl: { not: null } } : stato === "presente" ? { presenteInFatt2026Il: { not: null } } : stato === "entrambi" ? { esportataIl: { not: null }, presenteInFatt2026Il: { not: null } } : stato === "da-incollare" ? DA_INCOLLARE : {}),
   };
@@ -43,7 +47,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
     // fatture con righe forse doppie (stesso giorno, quantità e imponibile; rotte escluse): stesso criterio di src/domain/fatture/doppioni.ts
     db.$queryRaw<{ numero: string; gruppi: bigint }[]>`select i.numero, count(*) gruppi from (select "invoiceId" from "AmazonInvoiceLine" where abs(avere) >= 0.005 and descrizione !~* 'block of' group by "invoiceId", data::date, quantita, avere having count(*) > 1) x join "AmazonInvoice" i on i.id = x."invoiceId" group by i.numero order by i.numero`.catch(() => []),
   ]);
-  const filtri = new URLSearchParams(Object.entries({ q: p.q, ds: p.ds, da: p.da, a: p.a, stato: p.stato }).filter((x): x is [string, string] => !!x[1]));
+  const filtri = new URLSearchParams(Object.entries({ q: p.q, ds: p.ds, da: p.da, a: p.a, stato: p.stato, incentivi: p.incentivi }).filter((x): x is [string, string] => !!x[1]));
   const indirizzo = (conTutte: boolean) => { const u = new URLSearchParams(filtri); if (conTutte) u.set("tutte", "1"); const t = u.toString(); return `/fatture-amazon/registro${t ? `?${t}` : ""}`; };
   const puoAnnullare = can(user, "fatture.annulla");
   // incentivi Peak (chi apre la pagina degli incentivi): esito della verifica sulle fatture «Incentivo stagionale» del registro
@@ -69,6 +73,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Stato
           <select name="stato" defaultValue={stato} className="input h-10 w-56">{Object.entries(STATI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
+        <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name="incentivi" value="1" defaultChecked={p.incentivi === "1"} /> Solo fatture incentivo</label>
         <button className="btn-primary h-10">Filtra</button> <Aiuto k="fatture.annulla" />
       </form>
       <section className="card overflow-x-auto p-4 md:p-5">

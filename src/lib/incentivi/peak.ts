@@ -5,7 +5,7 @@ import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { avvisi, calcolaPeak, stressTest, verifica } from "@/lib/incentivi-peak";
 import { inizioSettimana } from "@/lib/incentivi-peak/calcolo";
 import { datiIncentivi, STAGIONE } from "@/lib/incentivi/dati";
-import { correzioniRicavi, kpi, nonPagatiPerPeriodo, previsione, recapPerDs, righeVista, valoreCambioLivello } from "@/domain/incentivi/vista";
+import { correzioniRicavi, perchePerDs, kpi, nonPagatiPerPeriodo, previsione, recapPerDs, righeVista, valoreCambioLivello } from "@/domain/incentivi/vista";
 
 /**
  * Incentivi Peak calcolati dal sito: dati (src/lib/incentivi/dati.ts) → calcolo e verifica della libreria del kit → vista
@@ -44,7 +44,8 @@ async function calcola(oggi: string) {
     avvisi: avvisi(ver, calcolo, oggi)
       .filter((a) => !decise.has(`${a.settimana}|${a.ds}`) && !scadute.has(`${a.settimana}|${a.ds}`))
       .map((a) => ({ ...a, testo: a.testo.replace(/conta circa null rotte in piu' del registro fatture/, "ha pagato più del calcolo: forse mancano rotte nelle fatture settimanali") })),
-    recapDs: recapPerDs(righe), fatturatoDs: Object.fromEntries(fattDs.map((f) => [f.ds, Math.round(f.avere)])), periodoPagato: pagate.length ? { da: pagate[0], a: pagate.at(-1)! } : null,
+    recapDs: recapPerDs(righe), perche: perchePerDs(calcolo, p),
+    fattureIncentivo: d.fatture.map((f) => ({ numero: f.numero, ds: f.ds, settimana: f.dataPeriodo, importo: f.importoNetto })), fatturatoDs: Object.fromEntries(fattDs.map((f) => [f.ds, Math.round(f.avere)])), periodoPagato: pagate.length ? { da: pagate[0], a: pagate.at(-1)! } : null,
     correzioni: correzioniRicavi(calcolo, d.rotte, p, d.cr, righe), ultimoFatturato: d.ultimoPerDs,
     livelli, previsione: previsione(d.rotte, p, d.cr, futuro), nonPagati: nonPagatiPerPeriodo(calcolo, d.rotte, p, d.cr, futuro),
     stress: stressTest(d.rotte, p, d.cr), stressStima: stressTest(d.rotte, p, d.cr, (r) => r.fonte !== "fattura"),
@@ -52,7 +53,7 @@ async function calcola(oggi: string) {
 }
 
 /** Cambiala quando cambia la forma del risultato: la cache dei dati sopravvive alle pubblicazioni. */
-const VERSIONE_CALCOLO = "4";
+const VERSIONE_CALCOLO = "5";
 
 export type IncentiviPeak = Awaited<ReturnType<typeof calcola>>;
 
@@ -67,7 +68,7 @@ export async function inputExcel(oggi: string, generatoDa: string) {
   const ora = new Date().toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }).replace(",", "");
   return {
     parametri: d.parametri, rotte: d.rotte, cr: d.cr, fatture: d.fatture, settimaneProvvisorie: d.settimaneProvvisorie,
-    stress: stressTest(d.rotte, d.parametri, d.cr), datiMancanti: d.datiMancanti, generatoIl: ora, generatoDa, oggi,
+    stress: stressTest(d.rotte, d.parametri, d.cr), perche: perchePerDs(calcolaPeak(d.rotte, d.parametri, d.cr), d.parametri), datiMancanti: d.datiMancanti, generatoIl: ora, generatoDa, oggi,
     tracciabilita: [
       { dato: "Rotte consuntive", fonte: `fatture settimanali Amazon del sito (righe per giorno, DS della fattura), fino al ${d.consuntivoFinoA ?? "—"} per tutte le DS`, trasformazione: "servizi idonei → ND/SD, note di credito sommate", puntoDebole: "fatture in revisione o riemesse: il calcolo è giusto solo sulla versione definitiva" },
       { dato: "Rotte non ancora fatturate", fonte: "Harmony (rotte pagate), poi rotte del giro delle 14", trasformazione: "per tipo di servizio; giro contato come lo paga Amazon", puntoDebole: "Harmony solo per le station caricate; giro senza le rotte sotto 10 pacchi" },
