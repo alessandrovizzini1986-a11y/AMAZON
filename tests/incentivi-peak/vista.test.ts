@@ -51,3 +51,16 @@ describe("cambio di livello e previsione", () => {
     expect(p.piu10).toBeGreaterThan(p.base);
   });
 });
+
+describe("incentivi non pagati per mese e settimana ISO", () => {
+  it("la somma per mese è uguale al totale delle settimane non pagate", async () => {
+    const { nonPagatiPerPeriodo } = await import("@/domain/incentivi/vista");
+    // settimana a cavallo di due mesi: 29/11–05/12
+    const rotte: RotteGiorno[] = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map((data) => ({ data, ds: "DER1", linea: "ND" as const, rotte: 50, fonte: "fattura" as const }));
+    const calc = calcolaPeak(rotte, PEAK_2026);
+    const x = nonPagatiPerPeriodo(calc, rotte, PEAK_2026, [], ["2026-11-29"]);
+    expect(x.mesi.map((m) => m.mese)).toEqual(["2026-11", "2026-12"]);
+    expect(Math.abs(x.mesi.reduce((t, m) => t + m.totale, 0) - calc[0].totale)).toBeLessThanOrEqual(1);
+    expect(nonPagatiPerPeriodo(calc, rotte, PEAK_2026, [], []).mesi).toEqual([]);
+  });
+});

@@ -14,7 +14,7 @@
 export type StatoCella = "ok" | "parziale" | "utile" | "atteso" | "mancante" | "prima";
 export type Cella = { stato: StatoCella; finoAl: string | null; scadenza: string; nota: string };
 
-export type IdDominio = "presenze-sic" | "presenze-std" | "presenze-gls" | "buste-sic" | "buste-std" | "fatturato" | "portale" | "carburante" | "pedaggi" | "telematica" | "consuntivo" | "adit" | "payroll" | "harmony";
+export type IdDominio = "presenze-sic" | "presenze-std" | "presenze-gls" | "buste-sic" | "buste-std" | "fatturato" | "portale" | "carburante" | "pedaggi" | "telematica" | "consuntivo" | "adit" | "payroll" | "harmony" | "incentivi";
 
 export type Dominio = {
   id: IdDominio; nome: string; gruppo: "Persone" | "Soldi" | "Mezzi";
@@ -76,6 +76,11 @@ export const DOMINI: Dominio[] = [
   { id: "harmony", nome: "Harmony (rotte e km pagati)", gruppo: "Soldi", ruolo: "Chi fa il giro del portale (ZIP settimanale di Harmony)", href: "/portale-amazon#harmony", tipo: "giorno", ritardo: 7,
     mese: "giorni del mese", regola: "ogni giorno entro 7 giorni (lo ZIP è settimanale); solo le station di cui è già arrivato un file",
     blocca: ["km pagati da Amazon per rotta", "rotte pagate prima della fattura"] },
+  // Incentivi Peak (kit del 16/12/2026): la fattura «Incentivo stagionale» arriva 2 settimane dopo la settimana servita (FAQ D15) e
+  // il kit la dà mancante una settimana dopo: un giorno è dovuto entro 27 giorni (domenica + 6 + 14 + 7). Solo i mesi del P2.
+  { id: "incentivi", nome: "Fatture incentivo Peak", gruppo: "Soldi", ruolo: "Ufficio (Importa PDF) o giro del portale", href: "/incentivi-peak#verifica", tipo: "giorno", ritardo: 27,
+    mese: "giorni di servizio del Peak", regola: "ogni settimana di servizio entro 3 settimane dalla fine (fattura 2 settimane dopo + 1 di tolleranza); solo nei mesi del P2",
+    blocca: ["verifica degli incentivi Peak (pagato contro calcolato)", "scadenza dei ricorsi"] },
   { id: "carburante", nome: "Carburante Q8", gruppo: "Mezzi", ruolo: "Ufficio (export Q8)", href: "/carburante-telepass/q8", tipo: "giorno",
     // il file Q8 arriva una volta al mese: tutto il mese entro il 7 del mese dopo (titolare 15/12/2026: «un rosso permanente non è un allarme»)
     scadenza: (m) => giornoDel(meseSpostato(m, 1), 7),

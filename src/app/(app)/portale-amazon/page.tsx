@@ -13,6 +13,7 @@ import { ApriDaHash } from "@/components/ApriDaHash";
 import { FileRecupero } from "./FileRecupero";
 import { HarmonyZip } from "./HarmonyZip";
 import { statoHarmony } from "@/lib/portale-sync/harmony";
+import { incentiviPeak } from "@/lib/incentivi/peak";
 import { ImportaClient as FileEstrattore } from "../costo-pacco/importa/ImportaClient";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ const SETTIMANALI: Record<string, string> = {
 /** Le pagine che usano i dati del portale (i recap): si vedono solo quelle che l'utente può aprire. */
 const RECAP: { href: string; label: string; descr: string; perm?: Action; superAdmin?: boolean }[] = [
   { href: "#forecast", label: "Rotte contro forecast", descr: "questa settimana, per DS e giorno (qui sotto)" },
+  { href: "#harmony", label: "Rotte e km pagati", descr: "da Harmony, per DS e giorno (qui sotto)" },
+  { href: "/incentivi-peak", label: "Incentivi Peak", descr: "P1 e P2 calcolati, pagato, ricorsi e stima" },
   { href: "/costo-pacco", label: "Costo per pacco", descr: "costo, ricavo e margine per pacco, per DS e mese", perm: "costi.view" },
   { href: "/costo-pacco/driver", label: "Driver", descr: "pacchi, DNR e costo per driver", perm: "costi.view", superAdmin: true },
   { href: "/costo-pacco/qualita", label: "Qualità dei dati", descr: "copertura dei giorni, rotte del portale contro fattura", perm: "costi.view" },
@@ -55,6 +58,8 @@ export default async function PortaleAmazonPage() {
     statoDatiAmazon(),
     statoHarmony(),
   ]);
+  const peak = await incentiviPeak(oggi).catch(() => null);
+  const livelliOra = peak?.livelli.filter((l) => l.inizio <= oggi) ?? [];
   const recap = RECAP.filter((r) => (!r.perm || can(user, r.perm)) && (!r.superAdmin || user.superAdmin));
   const vai = (href: string, label: string) => recap.some((r) => r.href === href) ? <Link key={href} className="underline" href={href}>{label}</Link> : null;
   const tipi: { nome: string; guida: string; da: string; a: string; righe: number; usi: (React.ReactNode | null)[] }[] = [
@@ -175,6 +180,22 @@ export default async function PortaleAmazonPage() {
         )}
         {!rf.oggi && <p className="mt-3 text-xs text-ink-muted">Le rotte di oggi arrivano con il giro delle {orario}.</p>}
       </section>
+
+      {peak && (
+        <section id="incentivi" className="card scroll-mt-20 p-4 text-sm md:p-5">
+          <h2 className="mb-1 text-[19px] font-semibold">Incentivi Peak di questa settimana<Guida
+            cosa="Dove la settimana in corso è a poche rotte da un cambio di livello del P2, e cosa resta da contestare."
+            da="La pagina Incentivi Peak: rotte di fatture, Harmony e giro fino a ieri, forecast per i giorni dopo."
+            come="Livello = media di rotte al giorno sopra la baseline, arrotondata; il valore è circa incrementali × prezzo del livello nuovo − P2 di oggi (CR 100%)."
+            perche="Accettare o rifiutare rotte extra, o coprire un buco, in queste DS vale migliaia di euro." /></h2>
+          {livelliOra.length ? (
+            <ul className="list-disc pl-5">{livelliOra.map((l) => (
+              <li key={l.chiave}><b>{l.chiave}</b>, livello {l.livello}: {l.su !== null && l.su <= 10 ? <>con <b>{l.su}</b> rotte in più sale al {l.livello + 1} (circa {l.valoreSu !== null ? `+${l.valoreSu.toLocaleString("it-IT")} €` : "—"})</> : null}{l.su !== null && l.su <= 10 && l.giu !== null && l.giu <= 10 ? "; " : null}{l.giu !== null && l.giu <= 10 ? <span className="text-warn">perdendo <b>{l.giu}</b> rotte scende al {l.livello - 1} (circa {l.valoreGiu !== null ? `${l.valoreGiu.toLocaleString("it-IT")} €` : "—"})</span> : null}</li>
+            ))}</ul>
+          ) : <p className="text-ink-muted">Nessuna DS a meno di 10 rotte da un cambio di livello questa settimana.</p>}
+          <p className="mt-2">{peak.kpi.righeDaContestare ? <span className="text-danger">{peak.kpi.daContestare.toLocaleString("it-IT")} € da contestare{peak.kpi.primaScadenza ? ` entro il ${peak.kpi.primaScadenza.split("-").reverse().join("/")}` : ""}. </span> : null}<Link className="underline" href="/incentivi-peak">Apri Incentivi Peak</Link></p>
+        </section>
+      )}
 
       <section id="harmony" className="card scroll-mt-20 p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Rotte e km pagati (Harmony)<Guida

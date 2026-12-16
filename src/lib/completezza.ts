@@ -38,7 +38,7 @@ async function calcola(oggi: string): Promise<Registro> {
   const primo = `${anno - 1}-12`;
   const mesi: string[] = [];
   for (let m = primo; m <= meseOggi; m = meseSpostato(m, 1)) mesi.push(m);
-  const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale, harmony] = await Promise.all([
+  const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale, harmony, incentivi, stagione] = await Promise.all([
     prova(() => db.trackingPersonaMese.groupBy({ by: ["mese", "station", "gruppo"], where: { mese: { gte: primo } } }), []),
     prova(() => db.presenzeFile.groupBy({ by: ["tipo", "station"], where: { anno, mese: Number(meseOggi.slice(5)), tipo: { in: ["TRACKING_SIC", "TRACKING_STD"] } } }), []),
     prova(() => db.stimaCosti.groupBy({ by: ["mese"], where: { popolazione: "GLS", mese: { gte: primo } } }), []),
@@ -54,6 +54,9 @@ async function calcola(oggi: string): Promise<Registro> {
     prova(() => getConfigStringArray("completezza.responsabili"), [] as string[]),
     prova(() => getConfigStringArray("portale.utenti"), [] as string[]),
     prova(() => db.$queryRaw<{ st: string; m: string; fino: string; da: string }[]>`select stazione as st, left(data, 7) as m, max(data) as fino, (select min(data) from "HarmonyGiorno" h where h.stazione = g.stazione) as da from "HarmonyGiorno" g where data >= ${`${primo}-01`} group by 1, 2`, []),
+    // fatture «Incentivo stagionale»: la riga porta la domenica della settimana servita, che arriva fino al sabato dopo
+    prova(() => db.$queryRaw<{ st: string; m: string; fino: Date }[]>`select l.ds as st, to_char(l.data + interval '6 day', 'YYYY-MM') as m, max(l.data + interval '6 day') as fino from "AmazonInvoiceLine" l where l.descrizione = 'Incentivo stagionale' and l.data >= ${new Date(`${primo}-01T00:00:00Z`)} group by 1, 2`, []),
+    prova(async () => (await import("@/lib/incentivi/dati")).parametriStagione(), null),
   ]);
   // primo mese con dati di ogni tipo (in assoluto): prima il sito non li raccoglieva
   const [inizi] = await Promise.all([prova(() => db.$queryRaw<{ k: string; m: string | null }[]>`
@@ -70,7 +73,8 @@ async function calcola(oggi: string): Promise<Registro> {
     union all select 'adit', min("meseCompetenza") from "AditRiga"
     union all select 'payroll', min("mesePaga") from "PayrollRiga"
     union all select 'fatturato', min(anno * 100 + mese)::text from "AmazonInvoiceLine"
-    union all select 'harmony', min(data) from "HarmonyGiorno"`, [])]);
+    union all select 'harmony', min(data) from "HarmonyGiorno"
+    union all select 'incentivi', to_char(min(data), 'YYYY-MM-DD') from "AmazonInvoiceLine" where descrizione = 'Incentivo stagionale' and data >= '2026-10-01'`, [])]);
   const inizio = new Map(inizi.map((r) => [r.k, !r.m ? null : /^\d{6}$/.test(r.m) ? `${r.m.slice(0, 4)}-${r.m.slice(4)}` : r.m.slice(0, 7)]));
 
   const righe: RigaRegistro[] = [];
@@ -116,6 +120,20 @@ async function calcola(oggi: string): Promise<Registro> {
   for (const st of DS.filter((x) => daHar.has(x))) {
     const ultimo = [...fHar].filter(([k]) => k.startsWith(`${st}|`)).map(([, d]) => d).sort().at(-1) ?? "";
     riga("harmony", st, (m) => cellaGiorni(DOMINIO.harmony, m, oggi, fHar.get(`${st}|${m}`) ?? null, { inizio: daHar.get(st)!, dopo: ultimo > ultimoGiorno(m) }));
+  }
+  // Incentivi Peak: solo i mesi del P2 e le DS con baseline; dopo la fine del P2 non si aspetta niente
+  if (stagione) {
+    const p2 = stagione.parametri.p2, dsBase = [...new Set(Object.keys(stagione.parametri.baseline).map((k) => k.split(" ")[0]))].filter((d) => DS.includes(d));
+    const fInc = new Map<string, string>();
+    for (const r of incentivi) massimo(fInc, `${dsAmazon(r.st)}|${r.m}`, r.fino.toISOString().slice(0, 10));
+    for (const st of dsBase) {
+      const ultimo = [...fInc].filter(([k]) => k.startsWith(`${st}|`)).map(([, d]) => d).sort().at(-1) ?? "";
+      riga("incentivi", st, (m) => {
+        if (`${m}-31` < p2.da || `${m}-01` > p2.a) return { stato: "prima", finoAl: null, scadenza: "", nota: "fuori dal periodo del Peak" };
+        if (ultimo >= p2.a) return { stato: "ok", finoAl: ultimo, scadenza: "", nota: "c'è fino alla fine del P2" };
+        return cellaGiorni(DOMINIO.incentivi, m, oggi, fInc.get(`${st}|${m}`) ?? null, { inizio: p2.da, dopo: ultimo > ultimoGiorno(m) });
+      });
+    }
   }
   const fQ8 = new Map<string, string>();
   // le carte GLS si chiamavano «GLS - CASTELMAGGIORE» a febbraio 2026: è sempre GLS

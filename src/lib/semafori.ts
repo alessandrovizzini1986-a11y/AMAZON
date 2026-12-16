@@ -40,7 +40,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -57,6 +57,8 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     // copertura dei controlli sulle buste: quanti cedolini dell'anno in archivio, fino a che mese, quanti «da controllare»
     prova(() => db.bustaCedolino.groupBy({ by: ["gruppo"], where: { meseBusta: { gte: `${anno}-01`, lte: `${anno}-12` } }, _count: { _all: true }, _max: { meseBusta: true } })),
     prova(() => db.bustaCedolino.count({ where: { meseBusta: { gte: `${anno}-01`, lte: `${anno}-12` }, daControllare: true } })),
+    // incentivi Peak: stessa verifica della pagina (src/lib/incentivi/peak.ts, in cache con versioneDati)
+    nonAnno(async () => (await import("@/lib/incentivi/peak")).incentiviPeak(oggi)),
   ]);
   // presenze del mese scorso salvate con Presenze → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -180,6 +182,12 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: tarA?.length ? `${euro(tarA.reduce((a, x) => a + x.daRecuperare, 0))} da contestare · ` + tarA.slice(0, 2).map((x) => `${x.ds} ${x.numero}`).join(" · ") + gestiti(tarT!.length, tarA.length) : `nessuna${gestiti(tarT?.length ?? 0, 0)}`, href: "/fatture-amazon/contestare",
     impattoEuro: tarA ? tarA.reduce((a, x) => a + x.daRecuperare, 0) : undefined,
     guida: { cosa: "Righe delle fatture Amazon in cui una rotta è pagata meno di quanto la stessa rotta è pagata alle altre station negli stessi giorni.", da: "le fatture Amazon caricate (Importa PDF e storico)", come: "Prezzo della riga = imponibile ÷ rotte; prezzo giusto = il prezzo più pagato per la stessa voce nelle altre station entro 3 giorni (se manca, 15 o 45). Da contestare se è più basso di oltre l'1%. Le correzioni già arrivate («Modifiche») si tolgono.", perche: "È un errore di Amazon che costa soldi: va contestato con il numero della fattura, i giorni e la differenza." } });
+  const pk = peak?.kpi ?? null;
+  const piuPagato = peak ? peak.righe.filter((r) => r.esito === "Pagato in più: controlla rotte" && (!r.stato || r.stato === "aperta")).length : 0;
+  metti({ id: "incentivi-peak", gruppo: "Amazon", titolo: "Incentivi Peak da contestare o da controllare", casi: pk ? pk.righeDaContestare + pk.fattureMancanti + piuPagato : null, grave: !!pk && pk.righeDaContestare > 0,
+    dettaglio: pk ? [pk.righeDaContestare ? `${euro(pk.daContestare)} da contestare${pk.primaScadenza ? ` entro il ${pk.primaScadenza.split("-").reverse().join("/")}` : ""}` : "", pk.fattureMancanti ? `${pk.fattureMancanti} fatture incentivo mancanti` : "", piuPagato ? `${piuPagato} settimane pagate più del calcolo (mancano rotte nelle fatture?)` : ""].filter(Boolean).join(" · ") || "tutto pagato come calcolato" : "non calcolato",
+    href: "/incentivi-peak#verifica", impattoEuro: pk?.daContestare || undefined,
+    guida: { cosa: "Settimane del Peak in cui Amazon ha pagato meno del calcolo (ricorso da fare), fatture incentivo che dovevano arrivare e non ci sono, settimane pagate più del calcolo.", da: "la pagina Incentivi Peak: fatture settimanali e fatture «Incentivo stagionale»", come: "Calcolo P1 + P2 con le regole della stagione; differenza oltre la soglia; ricorso entro 14 giorni dall'emissione. Le settimane già decise (contestate, non contestate, chiuse) non contano.", perche: "Un pagato in meno va contestato entro 14 giorni; un pagato in più dice che nelle fatture settimanali mancano rotte (e ricavo)." } });
   return ordinaSemafori(s);
 }
 
