@@ -12,8 +12,10 @@ export type RigaStimaMese = {
   mese: string; ds: string;
   /** € già fatturati nel mese (tutte le voci delle fatture) */
   fatturato: number;
-  /** € previsti dal forecast nelle settimane non ancora fatturate (rotte + extra previsti) */
+  /** € previsti nelle settimane non ancora fatturate (rotte + extra previsti): dal forecast, e nei giorni già passati dalle rotte pagate secondo Harmony */
   previsto: number;
+  /** la parte di `previsto` che viene da rotte già pagate secondo Harmony (giorni passati, in attesa della fattura): non è più una previsione di volume */
+  previstoPagato: number;
   totale: number;
   /** quota del totale già fatturata, 0–1 */
   quotaCerta: number;
@@ -32,7 +34,7 @@ export function settimaneFatturate(righe: Pick<RigaCalibrazione, "ds" | "data" |
   return new Set(righe.filter((r) => isRotta(r.classe)).map((r) => `${r.ds}|${inizioSettimana(r.data)}`));
 }
 
-export function stimaMese(x: { righe: RigaCalibrazione[]; previsioni: Previsione[]; mesi: string[] }): RigaStimaMese[] {
+export function stimaMese(x: { righe: RigaCalibrazione[]; previsioni: Previsione[]; mesi: string[]; /** "DS|giorno" con le rotte pagate secondo Harmony al posto del forecast */ giorniPagati?: Set<string> }): RigaStimaMese[] {
   const fatt = settimaneFatturate(x.righe);
   const anni = new Set(x.righe.map((r) => r.data.slice(0, 4)));
   const ds = [...new Set([...x.righe.filter((r) => isRotta(r.classe)).map((r) => r.ds), ...x.previsioni.map((p) => p.ds)])].sort();
@@ -52,10 +54,11 @@ export function stimaMese(x: { righe: RigaCalibrazione[]; previsioni: Previsione
     const giorni = giorniMese(m);
     const fatturato = perDsMese.get(`${d}|${m}`) ?? 0;
     const previsto = giorni.reduce((t, g) => t + (prevGiorno.get(`${d}|${g}`) ?? 0), 0);
+    const previstoPagato = giorni.reduce((t, g) => t + (x.giorniPagati?.has(`${d}|${g}`) ? prevGiorno.get(`${d}|${g}`) ?? 0 : 0), 0);
     const giorniSenza = giorni.filter((g) => !fatt.has(`${d}|${inizioSettimana(g)}`) && !coperti.has(`${d}|${g}`)).length;
     const totale = fatturato + previsto;
     const ap = annoPrimaDi(m);
-    out.push({ mese: m, ds: d, fatturato: r2(fatturato), previsto: r2(previsto), totale: r2(totale), quotaCerta: totale ? fatturato / totale : 0, giorniSenza, annoPrima: anni.has(ap.slice(0, 4)) ? r2(perDsMese.get(`${d}|${ap}`) ?? 0) : null });
+    out.push({ mese: m, ds: d, fatturato: r2(fatturato), previsto: r2(previsto), previstoPagato: r2(previstoPagato), totale: r2(totale), quotaCerta: totale ? fatturato / totale : 0, giorniSenza, annoPrima: anni.has(ap.slice(0, 4)) ? r2(perDsMese.get(`${d}|${ap}`) ?? 0) : null });
   }
   return out;
 }

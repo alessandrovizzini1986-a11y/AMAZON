@@ -10,6 +10,7 @@ import { mesiStima, stimaMese, type RigaStimaMese } from "@/domain/forecast/stim
 import { affidabilita, scomponi, type Affidabilita, type ErroreMese } from "@/domain/forecast/affidabilita";
 import { CLASSI_EXTRA_PREVISTE } from "@/domain/forecast/tariffe";
 import { isRotta } from "@/domain/fatture/classifica";
+import { classeHarmony } from "@/domain/harmonyRotte";
 
 export type DatiForecast = {
   oggi: string; n: number; cal: Calibrazione; previsione: (Previsione & { fatturato: number | null })[]; mesi: Record<string, Record<string, number>>;
@@ -82,10 +83,12 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
   // righe dal più vecchio tra la finestra di calibrazione e lo stesso mese dell'anno prima (per il confronto)
   const daStima = `${Number(mesi[0].slice(0, 4)) - 1}${mesi[0].slice(4)}-01`;
   const da = daStima < daQuando ? daStima : daQuando;
-  const [rotte, vers, linee] = await Promise.all([
+  const [rotte, vers, linee, harmony] = await Promise.all([
     db.forecastRoute.findMany({ select: { data: true, station: true, cycle: true, classe: true, routes: true, fileId: true } }),
     versGia ?? versioniForecast(),
     db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(da + "T00:00:00Z") } }, select: { ds: true, data: true, classe: true, quantita: true, avere: true } }),
+    // rotte pagate secondo Harmony degli ultimi giorni (gruppi contati dal database): servono per i giorni passati non ancora in fattura
+    db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: addGiorni(oggi, -35), lt: oggi }, daVerificare: false }, _count: { _all: true } }).catch(() => []),
   ]);
   // "ultimo" = per station, giorno e linea il file con versione più alta (settimana di emissione), poi caricato più tardi:
   // ricaricare un file vecchio non scavalca i nuovi e le classi sparite dalla versione nuova non sopravvivono
@@ -97,7 +100,15 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
   // fatturato per DS e settimana: una passata sola sulle righe (stesso ordine di somma di prima)
   const fatt = new Map<string, number>();
   for (const r of righe) { const k = `${r.ds}|${inizioSettimana(r.data)}`; fatt.set(k, (fatt.get(k) ?? 0) + r.avere); }
-  const aperte = fc.filter((r) => !chiusa(inizioSettimana(r.data), oggi));
+  // Una sola verità per giorno e DS (titolare 16/12/2026): nei giorni che Harmony ha già, al posto del forecast valgono le rotte che
+  // Amazon paga, con le stesse classi della fattura (`classeHarmony`) e le stesse tariffe calibrate. Dopo la fattura comanda la fattura
+  // (`stimaMese` salta le settimane fatturate). Backtest e affidabilità restano sul forecast puro: lì si giudica il forecast.
+  const perClasse = new Map<string, number>();
+  for (const h of harmony) { const classe = classeHarmony(h.tipoServizio, h.durataMin); if (!isRotta(classe)) continue; const k = `${dsAmazon(h.stazione)}|${h.data}|${classe}`; perClasse.set(k, (perClasse.get(k) ?? 0) + h._count._all); }
+  const pagate: RigaForecast[] = [...perClasse].map(([k, routes]) => { const [station, data, classe] = k.split("|"); return { data, station, classe, routes }; });
+  const giorniPagati = new Set(pagate.map((r) => `${r.station}|${r.data}`));
+  const fcMisto = giorniPagati.size ? [...fc.filter((r) => !giorniPagati.has(`${r.station}|${r.data}`)), ...pagate] : fc;
+  const aperte = fcMisto.filter((r) => !chiusa(inizioSettimana(r.data), oggi));
   const previsione = prevedi(aperte, cal).map((p) => {
     const f = fatt.get(`${p.ds}|${p.settimana}`);
     return { ...p, fatturato: f !== undefined ? Math.round(f * 100) / 100 : null };
@@ -111,7 +122,7 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
     const sett = righePerSettimana(righe);
     for (const w of [...fcSett.keys()].sort()) backtest.push(...confronta(prevedi(fcSett.get(w)!, calibraPrima(sett, n, oggi, w)), sett.di([w])));
   }
-  const stima = stimaMese({ righe, previsioni: prevedi(fc, cal), mesi });
+  const stima = stimaMese({ righe, previsioni: prevedi(fcMisto, cal), mesi, giorniPagati });
 
   // ── affidabilità: per i mesi chiusi il forecast com'era il giorno prima del mese (mai una versione arrivata dopo),
   // tariffe calibrate sulle settimane prima del mese; fatturato confrontabile = rotte + extra previsti, come il backtest settimanale

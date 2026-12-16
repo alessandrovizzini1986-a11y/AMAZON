@@ -147,7 +147,7 @@ export default async function PortaleAmazonPage() {
       <section id="forecast" className="card scroll-mt-20 p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Rotte di questa settimana contro il forecast<Guida
           cosa="Quante rotte Amazon ci ha dato questa settimana (domenica-sabato) rispetto al forecast, solo nei giorni per cui le rotte sono già scaricate: mele con mele."
-          da="Le rotte del portale Amazon (giro di ogni giorno) e i file di forecast PROF next/same caricati in Forecast."
+          da="Una fonte sola per ogni giorno e DS: le rotte che Amazon paga secondo Harmony (Rotte e km pagati, più sotto) dove ci sono già; dove mancano, le rotte eseguite lette dal giro di ogni giorno. Forecast: i file PROF next/same caricati in Forecast."
           come={`Per ogni DS entrano solo i giorni chiusi (fino a ieri) con le rotte scaricate, e il forecast degli stessi giorni. Le rotte si contano come le paga Amazon: next day = rotte con più di ${soglia} pacchi consegnati (cargo bike 2 blocchi = 1 rotta); MFN pickup = ogni rotta (i pickup non consegnano pacchi); same day = ciclo del mattino più il maggiore dei due cicli del pomeriggio (A + max(B, C), come fatture e forecast). Tipi come nel file forecast. Verificato sulle fatture: stesse rotte o quasi. Forecast: ultima versione per DS e giorno, come nella pagina Forecast. Oggi sta a parte: le rotte di metà giornata sono provvisorie.`}
           perche="Per sapere se Amazon ci dà più o meno rotte del previsto senza aspettare le fatture, e senza falsi allarmi nei giorni non ancora scaricati." /></h2>
         {rf.totale.giorni.length ? (
@@ -156,13 +156,21 @@ export default async function PortaleAmazonPage() {
             <p className="mb-3 text-sm"><span className={`text-2xl font-bold tabular-nums ${colore(rf.totale.tutte.differenzaPct)}`}>{pct(rf.totale.tutte.differenzaPct)}</span>{" "}
               <b>{rf.totale.tutte.rotte.toLocaleString("it-IT")}</b> rotte contro <b>{rf.totale.tutte.forecast.toLocaleString("it-IT")}</b> di forecast negli stessi giorni ({segno(rf.totale.tutte.differenza)}).{" "}
               <span className="text-ink-muted">{CATEGORIE.map((c) => `${NOMI_CATEGORIA[c]} ${segno(rf.totale[c].differenza)} (${pct(rf.totale[c].differenzaPct)})`).join(" · ")}</span></p>
+            <p className="mb-3 text-sm">
+              <b>Da dove vengono le rotte:</b>{" "}
+              {rf.totale.giorniHarmony.length === 0
+                ? <>eseguite secondo il giro <span className="badge-neutral">stima</span>. Harmony non ha ancora questi giorni: arrivano con il prossimo giro.</>
+                : <>pagate secondo Harmony, contate come la fattura <span className="badge-ok">il più vicino alla fattura</span>{rf.stazioni.some((x) => x.giorni.length > x.giorniHarmony.length) ? <>; dove Harmony manca, eseguite secondo il giro ({rf.stazioni.filter((x) => x.giorni.length > x.giorniHarmony.length).map((x) => `${x.stazione} ${x.giorni.filter((d) => !x.giorniHarmony.includes(d)).map(giorno).join(", ")}`).join(" · ")})</> : null}.
+                  {rf.totale.eseguiteGiro !== null && rf.totale.eseguiteGiro !== rf.totale.pagateHarmony && <> Negli stessi giorni il giro ha visto <b>{rf.totale.eseguiteGiro.toLocaleString("it-IT")}</b> rotte eseguite contro <b>{rf.totale.pagateHarmony.toLocaleString("it-IT")}</b> pagate: {rf.totale.eseguiteGiro > rf.totale.pagateHarmony ? "le rotte in più sono fatte e non (ancora) pagate, da guardare DS per DS qui sotto" : "Harmony paga più rotte di quelle che il giro ha contato"}.</>}</>}
+            </p>
             {rf.totale.mancanti.length > 0 && <p className="mb-3 text-xs text-warn">Non ancora nel confronto (rotte da scaricare con il giro): {rf.stazioni.filter((x) => x.mancanti.length).map((x) => `${x.stazione} ${x.mancanti.map(giorno).join(", ")}`).join(" · ")}.</p>}
             <details className="rounded-control border border-line">
               <summary className="cursor-pointer px-3 py-2 font-semibold">Station per station: next, same day e MFN pickup</summary>
               <div className="overflow-x-auto p-2">
                 <table className="table-base text-sm">
                   <thead>
-                    <tr><th rowSpan={2}>DS</th>{[...CATEGORIE, "tutte" as const].map((c) => <th key={c} colSpan={3} className="text-center">{c === "tutte" ? "Totale" : NOMI_CATEGORIA[c]}</th>)}</tr>
+                    <tr><th rowSpan={2}>DS</th>{[...CATEGORIE, "tutte" as const].map((c) => <th key={c} colSpan={3} className="text-center">{c === "tutte" ? "Totale" : NOMI_CATEGORIA[c]}</th>)}
+                      <ThSpiegato rowSpan={2} cosa="Da dove vengono le rotte della DS e, nei giorni di Harmony, quante ne ha viste il giro." come="Harmony = rotte che Amazon paga, contate come la fattura. Giro = rotte eseguite, contate con la regola dei pacchi. Eseguite più delle pagate = rotte fatte e non (ancora) pagate: di solito SWA chieste e non ancora entrate." da="Rotte e km pagati (Harmony) e rotte del giro">Fonte</ThSpiegato></tr>
                     <tr>{[...CATEGORIE, "tutte" as const].flatMap((c) => [
                       <ThSpiegato key={`${c}r`} cosa={`Rotte ${c === "tutte" ? "di tutti i tipi" : NOMI_CATEGORIA[c]} date da Amazon nei giorni confrontati della DS.`} come={c === "mfn" ? "Ogni rotta MFN pickup con un driver." : c === "tutte" ? "Somma dei tre tipi." : c === "same" ? "Ciclo del mattino + il maggiore dei cicli del pomeriggio (A + max(B, C))." : `Rotte con più di ${soglia} pacchi consegnati; cargo bike 2 blocchi = 1 rotta.`} da="portale Amazon, rotte">Rotte</ThSpiegato>,
                       <ThSpiegato key={`${c}f`} cosa="Rotte del forecast negli stessi giorni." da="file PROF next/same, pagina Forecast">Forecast</ThSpiegato>,
@@ -178,6 +186,10 @@ export default async function PortaleAmazonPage() {
                           <td key={`${c}f`} className="tabular-nums">{x[c].forecast}</td>,
                           <td key={`${c}d`} className={`tabular-nums ${colore(x[c].differenzaPct)}`}>{segno(x[c].differenza)} ({pct(x[c].differenzaPct)})</td>,
                         ])}
+                        <td className="text-xs">{x.giorni.length === 0 ? "—" : x.giorniHarmony.length === 0 ? "giro" : <>
+                          {x.giorniHarmony.length === x.giorni.length ? "Harmony" : `Harmony ${x.giorniHarmony.length} giorni su ${x.giorni.length}, poi giro`}
+                          {x.eseguiteGiro !== null && x.eseguiteGiro !== x.pagateHarmony && <span className={`block ${x.eseguiteGiro > x.pagateHarmony ? "text-warn" : "text-ink-muted"}`}>giro: {x.eseguiteGiro.toLocaleString("it-IT")} eseguite ({segno(x.eseguiteGiro - x.pagateHarmony)})</span>}
+                        </>}</td>
                       </tr>
                     ))}
                   </tbody>
