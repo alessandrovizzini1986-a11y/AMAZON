@@ -58,6 +58,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/fatture-amazon/carburante", label: "Carburante e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "amazon" },
       { href: "/costo-pacco", label: "Costo per pacco", icon: "euro", perm: "costi.view", descr: "costo, ricavo e margine per pacco, per DS e driver", sez: "amazon" },
       { href: "/fatture-amazon/forecast", label: "Forecast", icon: "refresh", perm: "forecast.view", descr: "rotte previste, stima del mese e storico", sez: "amazon" },
+      { href: "/incentivi-peak", label: "Incentivi Peak", icon: "euro", perm: "forecast.view", descr: "P1 e P2 calcolati, pagato da Amazon, ricorsi e stima", sez: "amazon" },
       { href: "/portale-amazon", label: "Dati Amazon", icon: "refresh", perm: "forecast.view", descr: "un solo preferito scarica tutto dal portale; da qui i recap", sez: "amazon" },
       { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi" },
       { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox", sez: "costi" },
