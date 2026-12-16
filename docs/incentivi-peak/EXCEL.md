@@ -31,4 +31,5 @@ Esempio pronto: `esempio/Incentivi_Peak_2026_esempio.xlsx` (fatture wk41–44 re
 - Cambiando in Parametri l'arrotondamento in "Per difetto", il totale dell'Excel ricalcolato (579.799 €) coincide con lo scenario
   della libreria. Le formule quindi rispondono davvero ai parametri.
 - Unica differenza attesa: gli esiti che dipendono dalla data (l'Excel usa OGGI(), il test una data fissa).
+- **16/12/2026**: Excel desktop apriva il file come danneggiato. Causa: exceljs scrive `<tableParts>` prima di `<legacyDrawing>` (le note) nei fogli con tabelle e note, e lo schema vuole il contrario. Il sito lo riordina prima del download (`src/lib/incentivi-peak/xlsx.ts`, con test).
 - **Da rifare in Excel vero** (Claude Code o Alessandro): aprire l'esempio in Excel desktop, controllare foglio Controlli tutto OK.

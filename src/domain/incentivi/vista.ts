@@ -107,3 +107,63 @@ export function nonPagatiPerPeriodo(calcolo: RigaCalcolo[], rotte: RotteGiorno[]
     iso: [...iso].sort().map(([settimana, totale]) => ({ settimana, totale: r0(totale) })),
   };
 }
+
+export type CorrezioneRicavo = { data: string; ds: string; importo: number; tipo: "pagato" | "stima" };
+
+/**
+ * Incentivi Peak nei ricavi giorno per giorno (Conto economico e Costo per pacco), titolare 16/12/2026:
+ * - settimana pagata: la fattura «Incentivo stagionale» porta tutto sulla domenica della settimana servita; qui il pagato si
+ *   toglie dalla domenica e si rimette sui giorni della settimana in proporzione all'incentivo calcolato di ogni giorno (P1 esatto,
+ *   P2 in proporzione alle rotte: `ripartisciPerGiorno` del kit). La somma della settimana resta il pagato: cambia solo il giorno;
+ * - settimana non ancora pagata: il calcolato giorno per giorno, come stima (chi lo usa decide fin dove: di solito solo i giorni
+ *   già coperti dalle fatture settimanali).
+ * DS = quella degli incentivi (DVN5, DVN6, DLZ3 separate): chi somma per station usa `dsAmazon`.
+ */
+export function correzioniRicavi(calcolo: RigaCalcolo[], rotte: RotteGiorno[], p: ParametriPeak, cr: CrGiorno[], righe: RigaVista[]): CorrezioneRicavo[] {
+  const giorni = ripartisciPerGiorno(calcolo, rotte, p, cr);
+  const perSett = new Map<string, { data: string; ds: string; v: number }[]>();
+  for (const g of giorni) {
+    const v = g.p1 + g.p2;
+    if (!v) continue;
+    const k = `${inizioSettimana(g.data)}|${g.ds}`;
+    (perSett.get(k) ?? perSett.set(k, []).get(k)!).push({ data: g.data, ds: g.ds, v });
+  }
+  const out: CorrezioneRicavo[] = [];
+  const somma = new Map<string, number>();
+  const piu = (data: string, ds: string, importo: number, tipo: CorrezioneRicavo["tipo"]) => {
+    const k = `${data}|${ds}|${tipo}`;
+    somma.set(k, (somma.get(k) ?? 0) + importo);
+  };
+  for (const r of righe) {
+    const gg = perSett.get(`${r.inizio}|${r.ds}`) ?? [];
+    const calc = gg.reduce((t, g) => t + g.v, 0);
+    if (r.pagato !== null) {
+      if (!calc) continue; // niente da ripartire: il pagato resta sulla domenica, com'è in fattura
+      piu(r.inizio, r.ds, -r.pagato, "pagato");
+      for (const g of gg) piu(g.data, g.ds, (r.pagato * g.v) / calc, "pagato");
+    } else for (const g of gg) piu(g.data, g.ds, g.v, "stima");
+  }
+  for (const [k, v] of somma) {
+    const [data, ds, tipo] = k.split("|");
+    const importo = Math.round(v * 100) / 100;
+    if (importo) out.push({ data, ds, importo, tipo: tipo as CorrezioneRicavo["tipo"] });
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data) || a.ds.localeCompare(b.ds) || a.tipo.localeCompare(b.tipo));
+}
+
+export type RecapDs = { ds: string; p1: number; p2: number; stagione: number; pagato: number; calcolatoPagato: number; delta: number; stima: number; daContestare: number; settimanePagate: number; settimaneAperte: number };
+
+/** Recap per DS (titolare 16/12/2026: «quanto incentivo ha preso ogni DS»): pagato da Amazon, calcolato, differenza, stima. */
+export function recapPerDs(righe: RigaVista[]): RecapDs[] {
+  const per = new Map<string, RecapDs>();
+  for (const r of righe) {
+    const x = per.get(r.ds) ?? { ds: r.ds, p1: 0, p2: 0, stagione: 0, pagato: 0, calcolatoPagato: 0, delta: 0, stima: 0, daContestare: 0, settimanePagate: 0, settimaneAperte: 0 };
+    x.p1 += r.calcolatoP1; x.p2 += r.calcolatoP2; x.stagione += r.calcolato;
+    if (r.pagato !== null) { x.pagato += r.pagato; x.calcolatoPagato += r.calcolato; x.delta += r.delta ?? 0; x.settimanePagate++; }
+    else { x.stima += r.calcolato; x.settimaneAperte++; }
+    if (r.daContestare) x.daContestare -= r.delta ?? 0;
+    per.set(r.ds, x);
+  }
+  return [...per.values()].map((x) => ({ ...x, p1: r0(x.p1), p2: r0(x.p2), stagione: r0(x.stagione), pagato: r0(x.pagato), calcolatoPagato: r0(x.calcolatoPagato), delta: r0(x.delta), stima: r0(x.stima), daContestare: r0(x.daContestare) }))
+    .sort((a, b) => b.pagato - a.pagato || a.ds.localeCompare(b.ds));
+}

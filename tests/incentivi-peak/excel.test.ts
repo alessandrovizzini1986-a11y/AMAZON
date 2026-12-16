@@ -30,3 +30,20 @@ describe('export Excel', async () => {
     expect(buf.byteLength).toBeGreaterThan(50_000);
   });
 });
+
+describe('file pronto per Excel', () => {
+  it('in ogni foglio le note (legacyDrawing) vengono prima delle tabelle (tableParts), come vuole Excel', async () => {
+    const JSZip = (await import('jszip')).default;
+    const { xlsxPerExcel } = await import('@/lib/incentivi-peak/xlsx');
+    const wb = await costruisciExcel(inputEsempio());
+    const zip = await JSZip.loadAsync(await xlsxPerExcel(wb));
+    const fogli = Object.keys(zip.files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+    let controllati = 0;
+    for (const n of fogli) {
+      const x = await zip.files[n].async('string');
+      const l = x.indexOf('<legacyDrawing'), t = x.indexOf('<tableParts');
+      if (l >= 0 && t >= 0) { expect(l).toBeLessThan(t); controllati++; }
+    }
+    expect(controllati).toBeGreaterThan(5);
+  });
+});
