@@ -11,6 +11,8 @@ import { can, type Action } from "@/lib/rbac";
 import { Segnalibro } from "./Segnalibro";
 import { ApriDaHash } from "@/components/ApriDaHash";
 import { FileRecupero } from "./FileRecupero";
+import { HarmonyZip } from "./HarmonyZip";
+import { statoHarmony } from "@/lib/portale-sync/harmony";
 import { ImportaClient as FileEstrattore } from "../costo-pacco/importa/ImportaClient";
 
 export const dynamic = "force-dynamic";
@@ -44,13 +46,14 @@ const RECAP: { href: string; label: string; descr: string; perm?: Action; superA
 export default async function PortaleAmazonPage() {
   const user = await requireGiro();
   const oggi = oggiRoma();
-  const [rf, scad, { orario, soglia, budget }, ultimo, errori, dati] = await Promise.all([
+  const [rf, scad, { orario, soglia, budget }, ultimo, errori, dati, har] = await Promise.all([
     rotteForecastSettimana(oggi),
     scadenzeGiro(oggi),
     impostazioniGiro(),
     db.portaleImport.findFirst({ where: { versioneEstrattore: { startsWith: "giro:" } }, orderBy: { creatoIl: "desc" } }),
     db.portaleSyncPeriodo.findMany({ where: { esito: "errore" }, orderBy: { aggiornatoIl: "desc" }, take: 15 }),
     statoDatiAmazon(),
+    statoHarmony(),
   ]);
   const recap = RECAP.filter((r) => (!r.perm || can(user, r.perm)) && (!r.superAdmin || user.superAdmin));
   const vai = (href: string, label: string) => recap.some((r) => r.href === href) ? <Link key={href} className="underline" href={href}>{label}</Link> : null;
@@ -60,6 +63,7 @@ export default async function PortaleAmazonPage() {
     { nome: "Rotte per giorno", guida: "una riga per rotta: driver, stop, pacchi, durata (il portale le tiene 92 giorni)", da: gg(dati.rotte.da), a: gg(dati.rotte.a), righe: dati.rotte.righe, usi: [vai("#forecast", "Rotte contro forecast"), vai("/costo-pacco/qualita", "Qualità dei dati")] },
     { nome: "Rotte di oggi (provvisorie)", guida: "le rotte del giorno lette dall'ultimo giro: si sostituiscono a ogni giro e spariscono quando arrivano quelle definitive", da: "oggi", a: dati.live.ultimo ? `giro delle ${quando(dati.live.ultimo).slice(-5)}` : "—", righe: dati.live.righe, usi: [vai("#forecast", "Rotte contro forecast")] },
     ...dati.settimanali.map((x) => ({ nome: SETTIMANALI[x.fonte] ?? NOMI[x.fonte] ?? x.fonte, guida: "dato settimanale salvato così come lo dà il portale, senza i nomi dei driver: per ora nessuna pagina lo mostra", da: gg(x.da), a: gg(x.a), righe: x.righe, usi: ["salvato, recap in arrivo"] })),
+    { nome: "Rotte e km pagati (Harmony)", guida: "una riga per rotta pagata: tipo, km pagati da Amazon, pacchi e se è provvisoria; dallo ZIP settimanale di Harmony caricato qui sotto", da: gg(har.da), a: gg(har.a), righe: har.righe, usi: [vai("#harmony", "Rotte e km pagati")] },
     { nome: "Fatture", guida: `l'ultima fattura del registro${dati.fatture.inRevisione ? `; sul portale ${dati.fatture.inRevisione} in revisione da Amazon al ${gg(dati.fatture.revisioneAl)} (non si importano finché non sono definitive)` : ""}`, da: dati.fatture.ultima ?? "—", a: gg(dati.fatture.finoAl), righe: 0, usi: [vai("/fatture-amazon/registro", "Fatture"), vai("/fatture-amazon/fatturato", "Fatturato"), vai("/fatture-amazon/contestare", "Rotte da contestare")] },
   ];
   const fattoOggi = !!ultimo?.completato && oggiRoma(ultimo.creatoIl) === oggi;
@@ -170,6 +174,53 @@ export default async function PortaleAmazonPage() {
           })()}</p>
         )}
         {!rf.oggi && <p className="mt-3 text-xs text-ink-muted">Le rotte di oggi arrivano con il giro delle {orario}.</p>}
+      </section>
+
+      <section id="harmony" className="card scroll-mt-20 p-4 md:p-5">
+        <h2 className="mb-1 text-[19px] font-semibold">Rotte e km pagati (Harmony)<Guida
+          cosa="Le rotte che Amazon paga e i km che rimborsa, per DS e giorno, il giorno dopo invece che a fine settimana con la fattura."
+          da="Lo ZIP dell'«Esportazione settimanale» di Harmony (portale Amazon Logistics → DSP portal), uno per station, caricato qui sotto."
+          come="Una rotta per percorso; con due driver conta una e i pacchi si sommano. Se Amazon ha due versioni della stessa rotta vale quella non esclusa; una rotta solo «esclusa» (le SWA chieste e non ancora confermate) si conta come pagata ed è provvisoria. Km pagati = Indennità Distanza Totale. Ricaricando una settimana, ogni giorno si sostituisce tutto, mai con un file estratto prima."
+          perche="Per vedere subito rotte e km pagati, accorgersi delle SWA che mancano e avere i km per rotta prima della fattura." /></h2>
+        {har.giorni.length === 0 ? <p className="mb-3 text-sm text-ink-muted">Nessun dato ancora: carica lo ZIP qui sotto.</p> : (() => {
+          const st = [...new Set(har.giorni.map((g) => g.stazione))].sort();
+          const giorni = [...new Set(har.giorni.map((g) => g.data))].sort().reverse();
+          const cella = (d: string, s: string) => har.giorni.find((g) => g.data === d && g.stazione === s);
+          const ultimi = har.giorni.filter((g) => g.data === giorni[0]);
+          return (
+            <>
+              <p className="mb-2 text-sm">Ultimo giorno: <b>{gg(giorni[0])}</b>, <b>{ultimi.reduce((t, g) => t + g.rotte, 0).toLocaleString("it-IT")}</b> rotte e <b>{ultimi.reduce((t, g) => t + g.km, 0).toLocaleString("it-IT")}</b> km pagati in {ultimi.length} station ({ultimi.map((g) => g.stazione).join(", ")}).
+                {har.ultimo && <span className="text-ink-muted"> Ultimo file caricato il {quando(har.ultimo.caricatoIl)} ({har.ultimo.stazione}).</span>}</p>
+              <details className="mb-3 rounded-control border border-line" open>
+                <summary className="cursor-pointer px-3 py-2 font-semibold">Giorno per giorno, ultime 5 settimane</summary>
+                <div className="overflow-x-auto p-2">
+                  <table className="table-base text-sm">
+                    <thead><tr>
+                      <ThSpiegato cosa="Giorno del servizio." da="Harmony">Giorno</ThSpiegato>
+                      {st.map((s) => <ThSpiegato key={s} cosa={`Rotte pagate e km pagati di ${s}.`} come="Rotte · km; tra parentesi le SWA (MFN Pickup). Provvisorie = SWA solo «escluse», contate come pagate in attesa di Amazon. Δ = differenza di km con il file caricato prima." da="ZIP settimanale di Harmony">{s}</ThSpiegato>)}
+                    </tr></thead>
+                    <tbody>{giorni.map((d) => (
+                      <tr key={d}>
+                        <td>{gg(d)}</td>
+                        {st.map((s) => { const g = cella(d, s); return (
+                          <td key={s} className="tabular-nums">{!g ? <span className="text-ink-muted">manca</span> : <>
+                            {g.rotte.toLocaleString("it-IT")} · {g.km.toLocaleString("it-IT")} km{g.rotteSwa ? <span className="text-ink-muted"> ({g.rotteSwa} SWA)</span> : null}
+                            {g.provvisorie > 0 && <span className="block text-xs text-warn">{g.provvisorie} provvisorie</span>}
+                            {g.daVerificare > 0 && <span className="block text-xs text-danger">{g.daVerificare} escluse da decidere</span>}
+                            {g.swaMancanti.length > 0 && <span className="block text-xs text-warn" title="Numeri che mancano nella sequenza SWAIN del giorno: di solito SWA chieste ad Amazon e non ancora entrate. È un indizio, non una prova.">mancano {g.swaMancanti.join(", ")}</span>}
+                            {g.kmPrima !== null && g.kmPrima !== g.km && <span className="block text-xs text-ink-muted">Δ {g.km > g.kmPrima ? "+" : ""}{(g.km - g.kmPrima).toLocaleString("it-IT")} km dal file prima</span>}
+                          </>}</td>
+                        ); })}
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                  <p className="mt-2 text-xs text-ink-muted">«manca» = giorno della DS non ancora caricato (non vuol dire zero). La testata di Harmony non conta le rotte escluse: per un giorno con SWA provvisorie i suoi km sono più bassi di questi.</p>
+                </div>
+              </details>
+            </>
+          );
+        })()}
+        <HarmonyZip />
       </section>
 
       <section className="card p-4 text-sm md:p-5">

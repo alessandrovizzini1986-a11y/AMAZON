@@ -29,6 +29,7 @@ export async function riconosciFile(file: File): Promise<Esito> {
       // zip di PDF (il preferito delle fatture li scarica così)
       const { default: JSZip } = await import("jszip");
       const z = await JSZip.loadAsync(buf);
+      if (Object.keys(z.files).some((n) => /Service Details Report.*\.csv$/i.test(n))) return { file, r: { ...DESTINAZIONI.harmony, periodo: null, station: null, perche: "dentro c'è il «Service Details Report» del report settimanale di Harmony" }, nonServe: null };
       if (Object.keys(z.files).some((n) => /\.pdf$/i.test(n))) return { file, r: { ...DESTINAZIONI.fatture, periodo: null, station: null, perche: "è uno zip di PDF, come quello del preferito delle fatture" }, nonServe: null };
     } else if (/\.json$/i.test(file.name)) {
       l.json = JSON.parse(new TextDecoder("utf-8").decode(buf));

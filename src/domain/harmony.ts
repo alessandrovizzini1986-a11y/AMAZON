@@ -1,0 +1,222 @@
+/**
+ * Harmony (portale Amazon Logistics → DSP portal): rotte pagate e km pagati per rotta, dallo ZIP settimanale
+ * «PROF Weekly Report-AAAA-MM-GG.zip» (consegne del titolare del 16/12/2026, docs/portale/HARMONY.md). Regole pure, senza
+ * database: il file si legge nel browser e al sito arrivano solo le rotte già contate, senza nomi dei driver.
+ *
+ * Regole (confermate dal titolare):
+ * 1. una rotta = station + giorno + `Percorso`;
+ * 2. una sola versione per rotta: se c'è almeno una riga con `Escluso? = no` valgono solo quelle; se ci sono solo righe `sì`
+ *    la rotta si conta come pagata ed è **provvisoria** (Amazon non l'ha ancora confermata);
+ * 3. una rotta con due driver ha due righe: è una rotta sola, i pacchi si sommano, i km stanno su una riga sola;
+ * 4. km pagati = somma di `Indennità Distanza Totale`; una cella vuota vuol dire nessun km su quella riga;
+ * 5. gli esclusi finora sono tutti MFN Pickup (SWA): un escluso di un altro tipo **non si conta** e si segnala.
+ */
+
+export type RigaHarmony = {
+  data: string; stazione: string; percorso: string; tipo: string; durataMin: number | null;
+  inizio: string | null; fine: string | null; kmPianificati: number | null; kmPagati: number | null;
+  consegnati: number | null; resi: number | null; ritiri: number | null; escluso: boolean;
+  /** solo per contare i driver della rotta nel browser: non esce mai dal PC */
+  driver: string;
+};
+
+export type RottaHarmony = {
+  data: string; stazione: string; percorso: string; tipoServizio: string; durataMin: number | null;
+  kmPianificati: number; kmPagati: number; pacchiConsegnati: number; pacchiResi: number; ritiri: number; nDriver: number;
+  checkIn: string | null; checkOut: string | null;
+  /** SWA = rotte MFN Pickup (SWAIN…) */
+  swa: boolean;
+  /** solo righe «Escluso? = sì»: contata come pagata, in attesa di Amazon */
+  provvisoria: boolean;
+  /** escluso di un tipo diverso da MFN: non si conta finché il titolare non decide */
+  daVerificare: boolean;
+};
+
+export type GiornoHarmony = {
+  data: string; stazione: string; rotte: number; km: number; rotteSwa: number; kmSwa: number; provvisorie: number;
+  daVerificare: number; pacchi: number;
+  /** km del CSV di controllo «Weekly Report» (somma delle righe non escluse): null se il CSV non c'è */
+  kmControllo: number | null;
+  /** buchi nella sequenza SWAIN1…SWAINn del giorno: un indizio di SWA chieste e non ancora entrate, non una prova */
+  swaMancanti: string[];
+};
+
+export type FileHarmony = {
+  settimana: string; stazione: string; righe: number; rotte: RottaHarmony[]; giorni: GiornoHarmony[];
+  /** cose da dire al titolare (escluso di un tipo nuovo, km che non tornano con il Weekly Report, colonne mancanti…) */
+  avvisi: string[];
+};
+
+/** Lettore CSV con virgolette ("a, b" e "" dentro le virgolette), BOM iniziale, a capo \n o \r\n. */
+export function leggiCsv(testo: string): string[][] {
+  const t = testo.replace(/^﻿/, "");
+  const righe: string[][] = [];
+  let riga: string[] = [], cella = "", dentro = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (dentro) {
+      if (c === '"') { if (t[i + 1] === '"') { cella += '"'; i++; } else dentro = false; } else cella += c;
+    } else if (c === '"') dentro = true;
+    else if (c === ",") { riga.push(cella); cella = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && t[i + 1] === "\n") i++;
+      riga.push(cella); righe.push(riga); riga = []; cella = "";
+    } else cella += c;
+  }
+  if (cella !== "" || riga.length) { riga.push(cella); righe.push(riga); }
+  return righe.filter((r) => r.some((x) => x.trim() !== ""));
+}
+
+/** Numero di una cella: vuoto o N/D = null; accetta la virgola decimale. */
+export function numero(s: string | undefined): number | null {
+  const x = (s ?? "").trim().replace(/\s/g, "");
+  if (!x || /^n\/?d$/i.test(x) || x === "-") return null;
+  const n = Number(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(x) ? x.replace(/\./g, "").replace(",", ".") : x.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** «7 h 48 min», «9 ora», «3 h 54 min», «45 min», «PT7H48M» → minuti. */
+export function durataMinuti(s: string | undefined): number | null {
+  const x = (s ?? "").trim();
+  if (!x || /^n\/?d$/i.test(x)) return null;
+  const iso = /^PT(?:(\d+)H)?(?:(\d+)M)?$/i.exec(x);
+  if (iso) return Number(iso[1] ?? 0) * 60 + Number(iso[2] ?? 0);
+  const h = /(\d+)\s*(?:h|ora|ore)\b/i.exec(x), m = /(\d+)\s*min/i.exec(x);
+  if (!h && !m) return null;
+  return Number(h?.[1] ?? 0) * 60 + Number(m?.[1] ?? 0);
+}
+
+/** «Bologna (DER1)» → DER1. */
+export const stazioneDa = (s: string) => (/\(([A-Z]{3}\d)\)/.exec(s)?.[1] ?? s.trim().toUpperCase());
+const SI = (s: string) => /^s[iì]$/i.test(s.trim()) || /^true$/i.test(s.trim());
+export const eSwa = (tipo: string) => /MFN/i.test(tipo);
+
+const COLONNE = {
+  data: "Data", stazione: "Stazione", driver: "Affiliato consegna", percorso: "Percorso", tipo: "Tipo di servizio", durata: "Durata pianificata",
+  inizio: "Inizio turno", fine: "Fine turno", kmPianificati: "Distanza totale pianificata", kmPagati: "Indennità Distanza Totale",
+  consegnati: "Pacchetti pianificati consegnati", resi: "Pacchi restituiti", ritiri: "Pacchetti di ritiro pianificati", escluso: "Escluso?",
+} as const;
+
+/** Righe del CSV «PROF Service Details Report». Lancia un errore chiaro se mancano colonne. */
+export function righeServiceDetails(testo: string): RigaHarmony[] {
+  const [testa, ...corpo] = leggiCsv(testo);
+  if (!testa) throw new Error("Il CSV delle rotte è vuoto.");
+  const idx = Object.fromEntries(Object.entries(COLONNE).map(([k, nome]) => [k, testa.findIndex((h) => h.trim() === nome)])) as Record<keyof typeof COLONNE, number>;
+  const mancano = Object.entries(idx).filter(([k, i]) => i < 0 && k !== "ritiri").map(([k]) => COLONNE[k as keyof typeof COLONNE]);
+  if (mancano.length) throw new Error(`Nel CSV delle rotte mancano le colonne: ${mancano.join(", ")}.`);
+  const v = (r: string[], k: keyof typeof COLONNE) => (idx[k] >= 0 ? (r[idx[k]] ?? "").trim() : "");
+  return corpo
+    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(v(r, "data")) && v(r, "percorso"))
+    .map((r) => ({
+      data: v(r, "data"), stazione: stazioneDa(v(r, "stazione")), percorso: v(r, "percorso"), tipo: v(r, "tipo"), durataMin: durataMinuti(v(r, "durata")),
+      inizio: v(r, "inizio") || null, fine: v(r, "fine") || null, kmPianificati: numero(v(r, "kmPianificati")), kmPagati: numero(v(r, "kmPagati")),
+      consegnati: numero(v(r, "consegnati")), resi: numero(v(r, "resi")), ritiri: numero(v(r, "ritiri")), escluso: SI(v(r, "escluso")), driver: v(r, "driver"),
+    }));
+}
+
+/** Km del CSV di controllo «PROF Weekly Report» per station e giorno (righe per tipo di servizio, solo non escluse). */
+export function kmWeeklyReport(testo: string): Map<string, number> {
+  const [testa, ...corpo] = leggiCsv(testo);
+  const iD = testa?.indexOf("Data") ?? -1, iS = testa?.indexOf("Stazione") ?? -1, iK = testa?.indexOf("Indennità Distanza Totale") ?? -1;
+  const m = new Map<string, number>();
+  if (iD < 0 || iS < 0 || iK < 0) return m;
+  for (const r of corpo) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r[iD] ?? "")) continue;
+    const k = `${stazioneDa(r[iS])}|${r[iD]}`;
+    m.set(k, (m.get(k) ?? 0) + (numero(r[iK]) ?? 0));
+  }
+  return m;
+}
+
+const arr = (n: number) => Math.round(n * 100) / 100;
+const minimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
+const massimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort().at(-1) ?? null;
+
+/** Le rotte pagate: una per station, giorno e percorso, con le regole in testa al file. */
+export function rotteHarmony(righe: RigaHarmony[]): RottaHarmony[] {
+  const gruppi = new Map<string, RigaHarmony[]>();
+  for (const r of righe) { const k = `${r.stazione}|${r.data}|${r.percorso}`; (gruppi.get(k) ?? gruppi.set(k, []).get(k)!).push(r); }
+  const out: RottaHarmony[] = [];
+  for (const g of gruppi.values()) {
+    const valide = g.filter((r) => !r.escluso);
+    const solo = valide.length ? valide : g;
+    const provvisoria = !valide.length;
+    const tipo = solo.find((r) => r.tipo)?.tipo ?? "";
+    const somma = (f: (r: RigaHarmony) => number | null) => arr(solo.reduce((t, r) => t + (f(r) ?? 0), 0));
+    out.push({
+      data: g[0].data, stazione: g[0].stazione, percorso: g[0].percorso, tipoServizio: tipo,
+      durataMin: solo.map((r) => r.durataMin).find((x) => x !== null) ?? null,
+      kmPianificati: somma((r) => r.kmPianificati), kmPagati: somma((r) => r.kmPagati),
+      pacchiConsegnati: somma((r) => r.consegnati), pacchiResi: somma((r) => r.resi), ritiri: somma((r) => r.ritiri),
+      nDriver: new Set(solo.map((r) => r.driver).filter(Boolean)).size,
+      checkIn: minimo(solo.map((r) => r.inizio)), checkOut: massimo(solo.map((r) => r.fine)),
+      swa: eSwa(tipo), provvisoria, daVerificare: provvisoria && !eSwa(tipo),
+    });
+  }
+  return out.sort((a, b) => a.stazione.localeCompare(b.stazione) || a.data.localeCompare(b.data) || a.percorso.localeCompare(b.percorso, "it", { numeric: true }));
+}
+
+/** Rotte che contano: tutte tranne quelle da verificare (escluse di un tipo diverso da MFN). */
+export const contaRotta = (r: Pick<RottaHarmony, "daVerificare">) => !r.daVerificare;
+
+/** Riepilogo per station e giorno. `kmControllo` dal Weekly Report, se c'è. */
+export function giorniHarmony(rotte: RottaHarmony[], kmControllo?: Map<string, number>): GiornoHarmony[] {
+  const per = new Map<string, GiornoHarmony>();
+  const swaVisti = new Map<string, Set<number>>();
+  for (const r of rotte) {
+    const k = `${r.stazione}|${r.data}`;
+    const g = per.get(k) ?? { data: r.data, stazione: r.stazione, rotte: 0, km: 0, rotteSwa: 0, kmSwa: 0, provvisorie: 0, daVerificare: 0, pacchi: 0, kmControllo: kmControllo?.has(k) ? kmControllo.get(k)! : null, swaMancanti: [] };
+    per.set(k, g);
+    const n = /^SWAIN(\d+)$/i.exec(r.percorso);
+    if (n) (swaVisti.get(k) ?? swaVisti.set(k, new Set()).get(k)!).add(Number(n[1]));
+    if (!contaRotta(r)) { g.daVerificare++; continue; }
+    g.rotte++; g.km = arr(g.km + r.kmPagati); g.pacchi += r.pacchiConsegnati;
+    if (r.swa) { g.rotteSwa++; g.kmSwa = arr(g.kmSwa + r.kmPagati); }
+    if (r.provvisoria) g.provvisorie++;
+  }
+  for (const [k, s] of swaVisti) {
+    const max = Math.max(...s);
+    per.get(k)!.swaMancanti = Array.from({ length: max }, (_, i) => i + 1).filter((i) => !s.has(i)).map((i) => `SWAIN${i}`);
+  }
+  return [...per.values()].sort((a, b) => a.stazione.localeCompare(b.stazione) || a.data.localeCompare(b.data));
+}
+
+/** Km delle rotte non provvisorie: è quello che il Weekly Report somma (non conta le righe escluse). */
+export const kmConfermati = (rotte: RottaHarmony[], stazione: string, data: string) =>
+  arr(rotte.filter((r) => r.stazione === stazione && r.data === data && !r.provvisoria).reduce((t, r) => t + r.kmPagati, 0));
+
+/** Domenica della settimana Amazon di un giorno (la settimana va da domenica a sabato). */
+export function domenicaDi(giorno: string): string {
+  const d = new Date(`${giorno}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}
+
+/** Il file completo: CSV delle rotte (obbligatorio) e Weekly Report di controllo (se c'è). */
+export function leggiFileHarmony(serviceDetails: string, weeklyReport?: string | null): FileHarmony {
+  const righe = righeServiceDetails(serviceDetails);
+  if (!righe.length) throw new Error("Il CSV delle rotte non ha righe.");
+  const stazioni = [...new Set(righe.map((r) => r.stazione))];
+  const rotte = rotteHarmony(righe);
+  const controllo = weeklyReport ? kmWeeklyReport(weeklyReport) : undefined;
+  const giorni = giorniHarmony(rotte, controllo);
+  const avvisi: string[] = [];
+  for (const r of rotte.filter((x) => x.daVerificare)) avvisi.push(`${r.stazione} ${r.data}, rotta ${r.percorso} (${r.tipoServizio || "tipo vuoto"}): è solo «esclusa» e non è una SWA. Non è contata: decidi tu se va pagata.`);
+  for (const g of giorni) {
+    if (g.kmControllo === null) continue;
+    const conf = kmConfermati(rotte, g.stazione, g.data);
+    if (Math.abs(conf - g.kmControllo) > 0.5) avvisi.push(`${g.stazione} ${g.data}: i km delle rotte confermate (${conf}) non tornano con il riepilogo del Weekly Report (${g.kmControllo}).`);
+  }
+  if (stazioni.length > 1) avvisi.push(`Il file ha più station (${stazioni.join(", ")}): si salvano tutte, ognuna con i suoi giorni.`);
+  return { settimana: domenicaDi(righe.map((r) => r.data).sort()[0]), stazione: stazioni.join(","), righe: righe.length, rotte, giorni, avvisi };
+}
+
+/** Nomi dei CSV dentro lo ZIP. */
+export const eServiceDetails = (nome: string) => /Service Details Report.*\.csv$/i.test(nome);
+export const eWeeklyReport = (nome: string) => /(^|\/)[^/]*Weekly Report-\d{4}-\d{2}-\d{2}\.csv$/i.test(nome) && !/Unplanned/i.test(nome);
+
+/**
+ * Un giorno già salvato si sostituisce solo con un file estratto dopo (o nello stesso momento): Amazon corregge i dati
+ * nei giorni seguenti, e un file vecchio riporterebbe indietro le correzioni.
+ */
+export const sostituisce = (estrattoNuovo: string, estrattoSalvato: string | null) => !estrattoSalvato || estrattoNuovo >= estrattoSalvato;

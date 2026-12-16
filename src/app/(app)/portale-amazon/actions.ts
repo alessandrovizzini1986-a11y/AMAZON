@@ -102,3 +102,33 @@ export async function registraFattureGiro(input: { fatture: FatturaDaRegistrare[
   const user = await requireGiro();
   return registraFatture(input.fatture, user.id, { esportata: false });
 }
+
+// ── Harmony: ZIP settimanale (fase 1, titolare 16/12/2026) ──────────────────────────────────────────────────────────────
+const RottaH = z.object({
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), stazione: z.string().regex(/^[A-Z]{3}\d$/), percorso: z.string().min(1).max(40), tipoServizio: z.string().max(120),
+  durataMin: z.number().int().min(0).max(1440).nullable(), kmPianificati: z.number().min(0).max(100000), kmPagati: z.number().min(0).max(100000),
+  pacchiConsegnati: z.number().int().min(0).max(100000), pacchiResi: z.number().int().min(0).max(100000), ritiri: z.number().int().min(0).max(100000),
+  nDriver: z.number().int().min(0).max(20), checkIn: z.string().datetime().nullable(), checkOut: z.string().datetime().nullable(),
+  swa: z.boolean(), provvisoria: z.boolean(), daVerificare: z.boolean(),
+}).strict();
+
+/** Per l'anteprima: cosa c'è già nel sito per i giorni del file. */
+export async function giorniHarmonyNelSito(chiavi: { data: string; stazione: string }[]) {
+  await requireGiro();
+  const { giorniSalvatiHarmony } = await import("@/lib/portale-sync/harmony");
+  return giorniSalvatiHarmony(z.array(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), stazione: z.string().regex(/^[A-Z]{3}\d$/) })).max(200).parse(chiavi));
+}
+
+/** Salva le rotte di uno ZIP di Harmony già lette nel browser (senza nomi dei driver). */
+export async function importaHarmony(input: { nomeFile: string; estrattoIl: string; rotte: unknown[]; kmControllo: Record<string, number>; avvisi: string[] }) {
+  const user = await requireGiro();
+  const x = z.object({
+    nomeFile: z.string().max(300), estrattoIl: z.string().datetime(), rotte: z.array(RottaH).min(1).max(5000),
+    kmControllo: z.record(z.string().regex(/^[A-Z]{3}\d\|\d{4}-\d{2}-\d{2}$/), z.number()), avvisi: z.array(z.string().max(500)).max(100),
+  }).parse(input);
+  const { salvaHarmony } = await import("@/lib/portale-sync/harmony");
+  const esito = await salvaHarmony({ ...x, estrattoIl: new Date(x.estrattoIl), utente: user.name || user.email });
+  await audit({ userId: user.id, action: "portale.harmony", entity: "HarmonyGiorno", meta: { file: x.nomeFile, estrattoIl: x.estrattoIl, giorni: esito.giorni.length, saltati: esito.saltati, rotte: esito.rotte, km: esito.km } });
+  revalidatePath("/portale-amazon");
+  return esito;
+}

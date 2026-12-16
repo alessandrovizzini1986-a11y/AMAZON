@@ -2467,3 +2467,69 @@ model RottaLive {
 
   @@id([data, stazione, routeCode])
 }
+
+/// Harmony (portale Amazon → DSP portal): rotte pagate e km pagati, dallo ZIP settimanale «PROF Weekly Report» caricato in
+/// Dati Amazon (titolare 16/12/2026). Una riga per station, giorno e percorso; senza nomi né ID dei driver. Reimportando
+/// un giorno si sostituiscono tutte le sue rotte (Amazon corregge i dati nei giorni dopo), mai con un file estratto prima.
+model HarmonyRotta {
+  data             String // AAAA-MM-GG
+  stazione         String
+  percorso         String
+  tipoServizio     String
+  durataMin        Int?
+  kmPianificati    Decimal  @db.Decimal(10, 2)
+  kmPagati         Decimal  @db.Decimal(10, 2)
+  pacchiConsegnati Int
+  pacchiResi       Int
+  ritiri           Int
+  nDriver          Int
+  checkIn          DateTime?
+  checkOut         DateTime?
+  swa              Boolean
+  provvisoria      Boolean // solo righe «Escluso? = sì»: contata come pagata, in attesa di Amazon
+  daVerificare     Boolean // escluso di un tipo diverso da MFN: non contato
+  importId         String
+
+  @@id([data, stazione, percorso])
+  @@index([stazione, data])
+}
+
+/// Riepilogo Harmony per station e giorno, con il file da cui viene e i numeri dell'importazione prima.
+model HarmonyGiorno {
+  data         String
+  stazione     String
+  rotte        Int
+  km           Decimal  @db.Decimal(12, 2)
+  rotteSwa     Int
+  kmSwa        Decimal  @db.Decimal(12, 2)
+  provvisorie  Int
+  daVerificare Int
+  pacchi       Int
+  kmControllo  Decimal? @db.Decimal(12, 2) // km del CSV «Weekly Report» (solo rotte non escluse)
+  swaMancanti  String   @default("") // buchi nella sequenza SWAIN del giorno, separati da virgola
+  estrattoIl   DateTime // ora del file dentro lo ZIP (UTC)
+  importId     String
+  rottePrima   Int?
+  kmPrima      Decimal? @db.Decimal(12, 2)
+  aggiornatoIl DateTime @default(now())
+
+  @@id([data, stazione])
+}
+
+/// Ogni ZIP Harmony caricato.
+model HarmonyImport {
+  id          String   @id @default(cuid())
+  nomeFile    String
+  settimana   String // domenica della settimana Amazon
+  stazione    String
+  estrattoIl  DateTime
+  caricatoIl  DateTime @default(now())
+  caricatoDa  String
+  giorni      Int // giorni salvati
+  saltati     Int // giorni non sostituiti perché nel sito c'è già un file estratto dopo
+  rotte       Int
+  km          Decimal  @db.Decimal(12, 2)
+  avvisi      Json
+
+  @@index([caricatoIl])
+}

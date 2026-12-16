@@ -14,7 +14,7 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  */
 export async function caricamenti(): Promise<Caricamento[]> {
   const oggi = oggiRoma();
-  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze, portale] = await Promise.all([
+  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze, portale, harmony] = await Promise.all([
     prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "SIC" }, _max: { meseBusta: true } })), prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "STD" }, _max: { meseBusta: true } })),
     prova(() => db.organicoScheda.aggregate({ _max: { versione: true } })), prova(() => db.organicoPersona.aggregate({ _max: { versione: true } })), prova(() => db.stdContratto.aggregate({ _max: { versione: true } })),
     prova(() => db.payrollRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.payrollGlsRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.aditRiga.aggregate({ _max: { meseFattura: true } })),
@@ -27,6 +27,7 @@ export async function caricamenti(): Promise<Caricamento[]> {
     prova(() => db.noleggioFatturaRiga.aggregate({ _max: { mese: true } })),
     prova(() => db.presenzeFile.findFirst({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { giorno: "desc" }], select: { anno: true, mese: true, giorno: true } })),
     prova(() => db.volumeStazioneGiorno.aggregate({ _max: { data: true } })),
+    prova(() => db.harmonyGiorno.aggregate({ _max: { data: true } })),
   ]);
   const r: Caricamento[] = [];
   const metti = (x: Omit<Caricamento, "stato"> & { tolleranza: number }) => { const { tolleranza, ...c } = x; r.push({ ...c, stato: statoCaricamento(c.finoA, oggi, tolleranza) }); };
@@ -67,6 +68,8 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "Il giorno dell'ultimo file di forecast caricato.", da: "il file di forecast di Amazon", come: "Data dell'ultimo caricamento.", perche: "Dice le rotte previste e la rotta massima delle prossime settimane." } });
   metti({ id: "portale-amazon", gruppo: S, file: "Portale Amazon: pacchi, DNR, rotte e fatture (giro del portale)", ogni: "giorno", finoA: portale?._max.data ?? null, tolleranza: 14, chi: "tu", href: "/portale-amazon", dove: "Soldi → Amazon → Dati Amazon (preferito «FleetDSP – Giro portale»)",
     guida: { cosa: "L'ultimo giorno con i pacchi del portale Amazon.", da: "il giro del portale Amazon", come: "Giorno più recente tra i pacchi per station.", perche: "Dà i pacchi del costo per pacco e i DNR dei driver; il portale tiene le rotte solo 92 giorni, quindi il giro va fatto ogni giorno." } });
+  metti({ id: "harmony", gruppo: S, file: "Harmony: ZIP settimanale (rotte e km pagati)", ogni: "settimana", finoA: harmony?._max.data ?? null, tolleranza: 10, chi: "tu", href: "/portale-amazon#harmony", dove: "Soldi → Amazon → Dati Amazon → Rotte e km pagati",
+    guida: { cosa: "L'ultimo giorno con le rotte e i km pagati di Harmony.", da: "lo ZIP dell'«Esportazione settimanale» di Harmony, uno per station", come: "Giorno più recente salvato, in qualsiasi station.", perche: "Dà rotte e km pagati da Amazon il giorno dopo, prima della fattura; il portale tiene solo le ultime 4-5 settimane." } });
   metti({ id: "q8", gruppo: M, file: "Carburante Q8 (export)", ogni: "mese", finoA: q8?._max.giorno ?? null, tolleranza: 40, chi: "tu", href: "/carburante-telepass/q8", dove: "Soldi → Carburante, Telepass e Area C → Carburante Q8",
     guida: { cosa: "L'ultimo giorno con un rifornimento Q8 caricato.", da: "l'export del portale Q8", come: "Giorno più recente tra le transazioni.", perche: "È la spesa di carburante che si confronta con il rimborso di Amazon." } });
   metti({ id: "telepass", gruppo: M, file: "Telepass (file del mese)", ogni: "mese", finoA: tp ? mm(tp.anno, tp.mese) : null, tolleranza: 60, chi: "tu", href: "/carburante-telepass/telepass", dove: "Soldi → Carburante, Telepass e Area C → Telepass",
