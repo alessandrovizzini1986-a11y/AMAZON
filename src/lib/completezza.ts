@@ -38,7 +38,7 @@ async function calcola(oggi: string): Promise<Registro> {
   const primo = `${anno - 1}-12`;
   const mesi: string[] = [];
   for (let m = primo; m <= meseOggi; m = meseSpostato(m, 1)) mesi.push(m);
-  const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale] = await Promise.all([
+  const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale, harmony] = await Promise.all([
     prova(() => db.trackingPersonaMese.groupBy({ by: ["mese", "station", "gruppo"], where: { mese: { gte: primo } } }), []),
     prova(() => db.presenzeFile.groupBy({ by: ["tipo", "station"], where: { anno, mese: Number(meseOggi.slice(5)), tipo: { in: ["TRACKING_SIC", "TRACKING_STD"] } } }), []),
     prova(() => db.stimaCosti.groupBy({ by: ["mese"], where: { popolazione: "GLS", mese: { gte: primo } } }), []),
@@ -53,6 +53,7 @@ async function calcola(oggi: string): Promise<Registro> {
     prova(() => db.payrollRiga.groupBy({ by: ["mesePaga"], where: { mesePaga: { gte: primo } } }), []),
     prova(() => getConfigStringArray("completezza.responsabili"), [] as string[]),
     prova(() => getConfigStringArray("portale.utenti"), [] as string[]),
+    prova(() => db.$queryRaw<{ st: string; m: string; fino: string; da: string }[]>`select stazione as st, left(data, 7) as m, max(data) as fino, (select min(data) from "HarmonyGiorno" h where h.stazione = g.stazione) as da from "HarmonyGiorno" g where data >= ${`${primo}-01`} group by 1, 2`, []),
   ]);
   // primo mese con dati di ogni tipo (in assoluto): prima il sito non li raccoglieva
   const [inizi] = await Promise.all([prova(() => db.$queryRaw<{ k: string; m: string | null }[]>`
@@ -68,7 +69,8 @@ async function calcola(oggi: string): Promise<Registro> {
     union all select 'consuntivo', min(anno * 100 + mese)::text from "ConsuntivoRiga"
     union all select 'adit', min("meseCompetenza") from "AditRiga"
     union all select 'payroll', min("mesePaga") from "PayrollRiga"
-    union all select 'fatturato', min(anno * 100 + mese)::text from "AmazonInvoiceLine"`, [])]);
+    union all select 'fatturato', min(anno * 100 + mese)::text from "AmazonInvoiceLine"
+    union all select 'harmony', min(data) from "HarmonyGiorno"`, [])]);
   const inizio = new Map(inizi.map((r) => [r.k, !r.m ? null : /^\d{6}$/.test(r.m) ? `${r.m.slice(0, 4)}-${r.m.slice(4)}` : r.m.slice(0, 7)]));
 
   const righe: RigaRegistro[] = [];
@@ -108,6 +110,13 @@ async function calcola(oggi: string): Promise<Registro> {
   const fPort = new Map<string, string>();
   for (const r of portale) massimo(fPort, `${dsAmazon(r.st)}|${r.m}`, r.fino);
   giorni("portale", fPort, DS);
+  // Harmony: solo le station con almeno un file, ognuna dal suo primo giorno (prima il sito non raccoglieva il dato)
+  const fHar = new Map<string, string>(), daHar = new Map<string, string>();
+  for (const r of harmony) { const st = dsAmazon(r.st); massimo(fHar, `${st}|${r.m}`, r.fino); if (!daHar.has(st) || r.da < daHar.get(st)!) daHar.set(st, r.da); }
+  for (const st of DS.filter((x) => daHar.has(x))) {
+    const ultimo = [...fHar].filter(([k]) => k.startsWith(`${st}|`)).map(([, d]) => d).sort().at(-1) ?? "";
+    riga("harmony", st, (m) => cellaGiorni(DOMINIO.harmony, m, oggi, fHar.get(`${st}|${m}`) ?? null, { inizio: daHar.get(st)!, dopo: ultimo > ultimoGiorno(m) }));
+  }
   const fQ8 = new Map<string, string>();
   // le carte GLS si chiamavano «GLS - CASTELMAGGIORE» a febbraio 2026: è sempre GLS
   for (const r of q8) if (r.st) massimo(fQ8, `${r.st.startsWith("GLS") ? "GLS" : r.st}|${r.m}`, r.fino);

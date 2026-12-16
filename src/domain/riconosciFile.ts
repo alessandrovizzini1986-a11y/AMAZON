@@ -34,6 +34,7 @@ export type Lettura = { nome: string; csv?: string; fogli?: SheetGrid[]; pdf?: s
 
 /** Zona di Presenze → Archivio file (non è una Dropzone: ha il suo archivio, ma prende il file all'arrivo allo stesso modo). */
 export const ZONA_PRESENZE = "Presenze";
+export const ZONA_HARMONY = "Trascina qui lo ZIP settimanale di Harmony";
 
 export const DESTINAZIONI: Record<string, Destinazione> = {
   adit: { id: "adit", nome: "Fattura ADIT di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: "Soldi → Costi → Consuntivo" },
@@ -57,6 +58,7 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   "gls-mese": { id: "gls-mese", nome: "File GLS del mese (presenze, Badgebox)", href: "/costi/gls", zona: "File GLS del mese", pagina: "Soldi → Costi → GLS" },
   "gls-verifica": { id: "gls-verifica", nome: "File GLS da verificare (log, Zucchetti, timbrature)", href: "/presenze/gls", zona: "File GLS del mese", pagina: "Persone → Presenze → GLS" },
   presenze: { id: "presenze", nome: "Presenze (tracking, CSV Amazon, Zucchetti)", href: "/presenze/archivio", zona: ZONA_PRESENZE, pagina: "Persone → Presenze → Archivio file" },
+  harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: "Soldi → Amazon → Dati Amazon" },
   "portale-json": { id: "portale-json", nome: "File dell'estrattore del portale Amazon", href: "/costo-pacco/importa", zona: null, pagina: "Soldi → Amazon → Dati Amazon" },
 };
 
