@@ -12,6 +12,7 @@ import { togliCondiviso } from "@/lib/presenze/condivisiServer";
 import { Aiuto, DoveFinisce } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { ZONA_PRESENZE } from "@/domain/riconosciFile";
+import type { CoperturaMese } from "@/domain/presenze/csvAddetti";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
@@ -44,7 +45,7 @@ const dt = (iso: string) => FMT_DT.format(new Date(iso));
 /** File mostrati subito nell'elenco: gli altri si aprono con un pulsante. */
 const FILE_SUBITO = 60;
 
-export function ArchivioClient({ mese, registrati, canRun }: { mese: string; registrati: Registrato[]; canRun: boolean }) {
+export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: string; registrati: Registrato[]; canRun: boolean; portale: CoperturaMese }) {
   const router = useRouter();
   const [locali, setLocali] = useState<Meta[]>([]);
   const [stati, setStati] = useState<Stato[]>([]);
@@ -128,10 +129,11 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
     };
     return STATIONS.map((st) => ({
       st,
-      giorni: Array.from({ length: nGiorni }, (_, i) => flex.has(`${st}|${i + 1}`)),
+      // per ogni giorno: c'è il CSV caricato, oppure i pacchi li ha già letti il giro del portale (non è un CSV mancante)
+      giorni: Array.from({ length: nGiorni }, (_, i) => (flex.has(`${st}|${i + 1}`) ? "csv" : portale.station.find((p) => p.stazione === st)?.coperti.includes(i + 1) ? "portale" : "manca") as "csv" | "portale" | "manca"),
       sic: badge(st, "TRACKING_SIC"), std: badge(st, "TRACKING_STD"), zuc: badge(st, "ZUCCHETTI"),
     }));
-  }, [registrati, locali, mese, nGiorni]);
+  }, [registrati, locali, mese, nGiorni, portale]);
 
   const oggi = new Date();
   const ultimoGiorno = oggi.getFullYear() === anno && oggi.getMonth() + 1 === m ? oggi.getDate() - 1 : nGiorni;
@@ -174,7 +176,7 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-[19px] font-semibold">Cosa c&apos;è e cosa manca<Guida cosa="Per ogni station e per ogni giorno del mese, se c'è il CSV di Amazon; a destra, se ci sono i tracking SIC e STD e lo Zucchetti del mese." da="I file trascinati in questa pagina, da questo PC o da quello di un collega." come="Verde = il CSV del giorno c'è. Rosso = giorno già passato senza CSV. Grigio = giorno non ancora passato. Per tracking e Zucchetti: la spunta con la data di caricamento, oppure «manca»." perche="I controlli delle presenze partono solo se i file ci sono tutti: qui vedi cosa chiedere alle station." /></h2>
-            <p className="text-sm text-ink-muted">Verde = CSV Amazon del giorno presente. A destra i tracking e Zucchetti del mese.</p>
+            <p className="text-sm text-ink-muted"><span className="mr-1 inline-block h-3 w-3 rounded bg-[#17663f] align-middle" /> CSV Amazon caricato · <span className="mx-1 inline-block h-3 w-3 rounded bg-[#1f6feb] align-middle" /> pacchi letti dal giro del portale (il CSV non serve) · <span className="mx-1 inline-block h-3 w-3 rounded bg-danger-soft align-middle" /> giorno passato senza dati. A destra i tracking e Zucchetti del mese.</p>
           </div>
           <SelettoreMese value={mese} href="/presenze/archivio" />
         </div>
@@ -193,9 +195,9 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
               {griglia.map((r) => (
                 <tr key={r.st} className="border-t border-[#eef1f4]">
                   <td className="sticky left-0 bg-surface-raised px-2 py-1.5 font-mono font-semibold">{r.st}</td>
-                  {r.giorni.map((ok, i) => (
-                    <td key={i} className="px-0.5 py-1.5" title={`${r.st} ${i + 1}/${m}: ${ok ? "CSV presente" : "CSV mancante"}`}>
-                      <span className={`mx-auto block h-5 w-5 rounded ${ok ? "bg-[#17663f]" : i + 1 <= ultimoGiorno ? "bg-danger-soft" : "bg-surface-sunken"}`} />
+                  {r.giorni.map((stato, i) => (
+                    <td key={i} className="px-0.5 py-1.5" title={`${r.st} ${i + 1}/${m}: ${stato === "csv" ? "CSV caricato" : stato === "portale" ? "pacchi letti dal giro del portale (il CSV non serve)" : i + 1 <= ultimoGiorno ? "nessun dato: né CSV né giro del portale" : "giorno non ancora passato"}`}>
+                      <span className={`mx-auto block h-5 w-5 rounded ${stato === "csv" ? "bg-[#17663f]" : stato === "portale" ? "bg-[#1f6feb]" : i + 1 <= ultimoGiorno ? "bg-danger-soft" : "bg-surface-sunken"}`} />
                     </td>
                   ))}
                   {[r.sic, r.std, r.zuc].map((b, i) => (
@@ -208,8 +210,10 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-ink-faint">Rosso = giorno già passato senza CSV. I file caricati da un altro PC arrivano da soli in questo archivio, se sono ancora sul sito.</p>
+        <p className="mt-2 text-[11px] text-ink-faint">Rosso = giorno già passato senza CSV e non ancora letto dal giro del portale: basta fare il giro. I file caricati da un altro PC arrivano da soli in questo archivio, se sono ancora sul sito.</p>
       </section>
+
+      <CsvDelMese mese={mese} portale={portale} />
 
       <section className="card p-4 md:p-6">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -253,5 +257,43 @@ export function ArchivioClient({ mese, registrati, canRun }: { mese: string; reg
         )}
       </section>
     </div>
+  );
+}
+
+const itg = (d: string) => d.slice(5).split("-").reverse().join("/");
+
+/**
+ * Il CSV Amazon «Addetti alla consegna» del mese, rifatto dai dati del giro del portale (titolare 16/12/2026): si scarica in ogni
+ * momento, intero o fino a dove si è arrivati. Il nome del file dice se è completo o fino a che giorno arriva.
+ */
+function CsvDelMese({ mese, portale }: { mese: string; portale: CoperturaMese }) {
+  const conDati = portale.station.filter((s) => s.finoAl);
+  const buchi = portale.station.filter((s) => s.finoAl && s.mancanti.length);
+  const nomeMese = new Date(`${mese}-15T12:00:00Z`).toLocaleDateString("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <section id="csv-amazon" className="card scroll-mt-20 p-4 md:p-6">
+      <h2 className="text-[19px] font-semibold">CSV Amazon del mese, da scaricare<Guida
+        cosa="Il file «Addetti alla consegna» di Amazon per tutto il mese scelto: una riga per driver e giorno con pacchi consegnati, spediti, DCR, RTS e DNR."
+        da="I pacchi per driver che il giro del portale Amazon salva ogni giorno (gli stessi che usano le Presenze nei giorni senza CSV)."
+        come="Stesse colonne del CSV di Amazon, con la station davanti. DVN5 e DVN6 stanno dentro DVN1 e DLZ3 dentro DLZ2: lo stesso driver si somma, come nei vecchi file. Il mese in corso arriva fino all'ultimo giorno letto dal giro: il nome del file lo dice («fino_al_15-12» oppure «completo»)."
+        perche="I CSV non passano più da chi faceva lo scarico a mano: qui si prende in ogni momento il mese intero o il parziale, per qualsiasi mese." /></h2>
+      {conDati.length === 0 ? (
+        <p className="mt-1 text-sm text-ink-muted">Per {nomeMese} il giro del portale non ha ancora pacchi per driver: manca, non è zero. Cambia mese qui sopra o fai il giro del portale.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm">
+            {portale.completo
+              ? <><span className="badge-ok">mese completo</span> {nomeMese}: tutti i giorni di tutte le DS.</>
+              : <><span className="badge-neutral">parziale</span> {nomeMese}: {portale.finoAl ? <>tutte le DS fino al <b>{itg(portale.finoAl)}</b></> : <>dati solo per {conDati.map((s) => s.stazione).join(", ")}</>}{portale.ultimoAtteso && portale.finoAl && portale.finoAl < portale.ultimoAtteso ? <> (si aspettava fino al {itg(portale.ultimoAtteso)}: il resto arriva con il prossimo giro)</> : null}.</>}
+          </p>
+          {buchi.length > 0 && <p className="mt-1 text-xs text-warn">Giorni non ancora letti dal giro: {buchi.map((s) => `${s.stazione} ${s.mancanti.slice(0, 10).join(", ")}${s.mancanti.length > 10 ? "…" : ""}`).join(" · ")}. Nel file mancano, non sono a zero.</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <a className="btn-primary" href={`/api/presenze/csv-amazon?mese=${mese}`} download>Scarica {nomeMese} (tutte le DS)</a>
+            <span className="text-sm text-ink-muted">oppure una DS:</span>
+            {conDati.map((s) => <a key={s.stazione} className="btn-secondary" href={`/api/presenze/csv-amazon?mese=${mese}&station=${s.stazione}`} download title={`${s.stazione}: fino al ${itg(s.finoAl!)}${s.mancanti.length ? `, ${s.mancanti.length} giorni non ancora letti` : ""}`}>{s.stazione}</a>)}
+          </div>
+        </>
+      )}
+    </section>
   );
 }

@@ -7,20 +7,62 @@
 import type { PassoTour } from "@/content/tour";
 
 /** Cambia la versione per riproporre un giro nuovo dopo altre novità. */
-export const NOVITA_VERSIONE = "2026-12-15";
+export const NOVITA_VERSIONE = "2026-12-17";
 export const chiaveNovita = () => `novita-${NOVITA_VERSIONE}`;
 
 type Chi = { nome: string; superAdmin: boolean; pagine: Set<string>; solleciti: boolean };
 
 export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): PassoTour[] {
   const vede = (h: string) => pagine.has(h);
+  // Il giro di Amazon che fa di più (titolare 16/12/2026: «poi ci rispieghi bene nel tutorial»): le tappe nuove stanno per prime,
+  // quelle del 15/12 restano dopo per chi le vuole ripassare.
+  const giro = vede("/portale-amazon");
   const p: (PassoTour | false)[] = [
     {
-      id: "novita-benvenuto", bersaglio: null, tipo: "benvenuto", titolo: `Ciao ${nome}, il sito è cambiato`,
-      testo: [
+      id: "novita-benvenuto", bersaglio: null, tipo: "benvenuto", titolo: giro ? `Ciao ${nome}, il giro di Amazon ora fa di più` : `Ciao ${nome}, il sito è cambiato`,
+      testo: giro ? [
+        "Da oggi il giro del portale Amazon prende anche le rotte e i km pagati di Harmony, mette da parte i PDF delle fatture e ti lascia scaricare il CSV dei driver di qualsiasi mese.",
+        "Tu fai sempre una cosa sola: premi il preferito. Ti spiego in 4 tappe cosa cambia; dopo, se vuoi, ripassiamo le novità dei giorni scorsi.",
+      ] : [
         "In questi giorni il sito è diventato più furbo: dice cosa non sa, mette a confronto i totali, prevede con un margine d'errore dichiarato e ti aiuta a caricare i file.",
         "Ti mostro le novità in 2 minuti. Puoi fermarti quando vuoi e rifare il giro dal menu Aiuto → Novità del sito.",
       ],
+    },
+    giro && {
+      id: "novita-preferito", bersaglio: null, titolo: "1. Rifai il preferito, una volta sola",
+      testo: ["Vai in Soldi → Amazon → Dati Amazon e trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti. Poi cancella quello vecchio (tasto destro → Elimina). Ci vuole un minuto.",
+        "Se ti dimentichi non succede niente di male: con il preferito vecchio il giro si fa lo stesso, solo senza Harmony, e il sito te lo ricorda alla fine del giro e in Dati Amazon finché non lo rifai.",
+        "Il preferito resta uno solo e si usa come prima: entri in logistics.amazon.it, lo premi e aspetti «Giro finito»."],
+      quando: "Adesso, prima del prossimo giro delle 14.",
+    },
+    giro && {
+      id: "novita-harmony", bersaglio: null, titolo: "2. Rotte e km pagati: li prende il giro",
+      testo: ["Il giro scarica da solo, per ultimo, lo stesso file del pulsante «Esportazione settimanale» di Harmony, per ogni station: non serve più scaricare e trascinare gli ZIP uno per uno.",
+        "Il sito controlla da solo che station e settimana siano quelle giuste e che i km tornino con il riepilogo di Amazon: un file sbagliato non si salva. Se Amazon ferma Harmony, il resto del giro è già salvo.",
+        superAdmin
+          ? "All'inizio è in prova: il giro legge e ti mostra i numeri in Dati Amazon → Rotte e km pagati, senza salvarli. Quando vedi che tornano premi «I numeri tornano: accendi il salvataggio», e da lì fa tutto da solo."
+          : "All'inizio è in prova: il giro legge e mostra i numeri in Dati Amazon → Rotte e km pagati, senza salvarli. Quando il titolare lo accende, fa tutto da solo."],
+      quando: "Ogni giorno, con il giro: tu non devi fare niente in più.",
+    },
+    giro && {
+      id: "novita-fatture-giro", bersaglio: null, titolo: "3. Fatture: cosa succede quando arrivano",
+      testo: ["Quando Amazon emette fatture nuove, il giro se ne accorge, scarica solo i PDF che il sito non ha (mai quelle ancora «in revisione»), li legge e registra le righe. Il PDF finisce anche nell'archivio del sito, come se lo avessi trascinato tu.",
+        vede("/fatture-amazon/importa")
+          ? "A te resta un passo solo: in Fatture → Importa, nel riquadro «Arrivate dal giro del portale», premi «Scarica Excel» o «Copia righe» per incollarle in fatt_2026. Fatto questo il riquadro si svuota."
+          : "Le righe da incollare in fatt_2026 aspettano in Fatture → Importa, nel riquadro «Arrivate dal giro del portale».",
+        "Se un PDF non si legge, il giro lo dice in rosso: lo ritrovi in Fatture → Importa → «Dall'archivio» e lo carichi da lì, senza riscaricarlo dal portale. Rotte pagate meno, tariffe cambiate, incentivi e fatturato si aggiornano da soli."],
+      quando: "Quando la fine del giro dice «Fatture nuove: …».",
+    },
+    (giro || vede("/presenze")) && {
+      id: "novita-csv-mese", bersaglio: null, titolo: `${giro ? "4. " : ""}Il CSV dei driver si scarica quando vuoi`,
+      testo: ["I pacchi per driver di Amazon arrivano con il giro: il CSV «Addetti alla consegna» non va più scaricato e caricato a mano. Nella griglia di Presenze → Archivio file i giorni letti dal giro sono blu: non sono CSV mancanti.",
+        "Ti serve il file? In Presenze → Archivio file → «CSV Amazon del mese, da scaricare» scegli il mese e lo scarichi: tutte le DS in un file, o una DS sola. È nello stesso formato di Amazon.",
+        "Il mese in corso arriva fino all'ultimo giorno letto dal giro, e il nome del file lo dice («fino_al_15-12»); un mese chiuso dice «completo». Un giorno non letto manca, non è a zero."],
+      quando: "Quando serve il file per un controllo fuori dal sito, per qualsiasi mese.",
+    },
+    giro && {
+      id: "novita-prima", bersaglio: null, titolo: "Fin qui le novità di oggi",
+      testo: ["Le tappe che seguono sono le novità dei giorni scorsi, che forse hai già visto: vai avanti per ripassarle, oppure chiudi qui."],
     },
     superAdmin && {
       id: "novita-decisioni", bersaglio: null, titolo: "Decisioni di oggi (in Da fare)",
@@ -76,7 +118,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     },
     vede("/portale-amazon") && {
       id: "novita-amazon", bersaglio: null, titolo: "Dati Amazon: il giro delle 14",
-      testo: ["Un solo preferito, «FleetDSP – Giro portale»: ogni giorno alle 14 arriva il promemoria, e chi è loggato ad Amazon lo preme. Il sito scarica pacchi, rotte e fatture nuove.",
+      testo: ["Un solo preferito, «FleetDSP – Giro portale»: ogni giorno alle 14 arriva il promemoria, e chi è loggato ad Amazon lo preme. Il sito scarica pacchi, rotte, fatture nuove e le rotte e i km pagati di Harmony.",
         "In Dati Amazon vedi le rotte della settimana contro il forecast, contate come le paga Amazon."],
       quando: "Ogni giorno alle 14.",
     },

@@ -9,8 +9,11 @@ import type { Chiamata } from "./pianificatore";
 
 export const PORTALE = "https://logistics.amazon.it";
 export const PAUSA_MS = 1500;
-/** Versione del segnalibro: la finestra del giro la chiede all'inizio; un preferito più vecchio va rifatto. */
-export const VERSIONE_SEGNALIBRO = 2;
+/** Versione del segnalibro: la finestra del giro la chiede all'inizio. La 3 (16/12/2026) sa passare anche gli ZIP di Harmony. */
+export const VERSIONE_SEGNALIBRO = 3;
+/** Sotto questa versione il giro non parte. Tra questa e l'ultima il giro si fa lo stesso, senza le letture che il preferito non
+ *  sa fare (Harmony), e il sito dice come rifarlo. */
+export const VERSIONE_MINIMA = 2;
 
 /** Fonti che il giro dal browser sa già leggere e salvare. Harmony, piano mensile, scorecard PDF e fatture arrivano dopo,
  *  quando i loro campi sono stati verificati su un giro vero (docs del kit, Fase 0). */
@@ -36,7 +39,14 @@ export const FATTURE = {
 };
 
 export type Stazione = { codice: string; serviceAreaId: string };
-export type Richiesta = { percorso: string; parametri: Record<string, string>; formato?: "json" | "pdf" };
+export type Richiesta = { percorso: string; parametri: Record<string, string>; formato?: "json" | "pdf" | "zip" };
+
+/** Harmony (verificato con una prova sul portale il 16/12/2026): lo stato dei fogli della settimana, da cui si prende il codice
+ *  dell'azienda, e lo ZIP dell'«Esportazione settimanale», lo stesso del pulsante. `localDate` sceglie la settimana. */
+export const HARMONY = {
+  settimana: (serviceAreaId: string, domenica: string): Richiesta => ({ percorso: "/harmony/api/v2/work-summaries", parametri: { serviceAreaId, sunday: domenica } }),
+  zip: (serviceAreaId: string, providerId: string, localDate: string): Richiesta => ({ percorso: "/harmony/api/v2/worksheets/dspWeeklyReport.zip", parametri: { localDate, providerId, serviceAreaId, demoInProd: "false", demoInProdOverride: "", end: "1" }, formato: "zip" }),
+};
 
 const sostituisci = (par: Record<string, string>, v: Record<string, string>) =>
   Object.fromEntries(Object.entries(par).map(([k, x]) => [k, x.replace(/\{(\w+)\}/g, (_, n: string) => v[n] ?? "")]));
@@ -53,14 +63,14 @@ export function richiesta(c: Chiamata, dsp: string, stazioni: Stazione[]): Richi
 export const richiestaOggi = (oggi: string, st: Stazione): Richiesta => ({ percorso: LIVE.endpoint, parametri: sostituisci(LIVE.parametri, { oggi, serviceAreaId: st.serviceAreaId }) });
 
 /** Messaggi tra la finestra del sito e il segnalibro (postMessage, origini controllate da tutte e due le parti). */
-export type MessaggioSito = { tipo: "ciao" } | { tipo: "chiama"; id: number; percorso: string; parametri: Record<string, string>; formato?: "json" | "pdf"; pausaMs: number } | { tipo: "fine" };
-export type MessaggioPortale = { tipo: "ciao"; versione: number } | { tipo: "risposta"; id: number; status: number; body?: unknown; pdf?: ArrayBuffer; errore?: string; blocco?: "login" | "captcha" | "403" };
+export type MessaggioSito = { tipo: "ciao" } | { tipo: "chiama"; id: number; percorso: string; parametri: Record<string, string>; formato?: "json" | "pdf" | "zip"; pausaMs: number } | { tipo: "fine" };
+export type MessaggioPortale = { tipo: "ciao"; versione: number } | { tipo: "risposta"; id: number; status: number; body?: unknown; pdf?: ArrayBuffer; zip?: ArrayBuffer; errore?: string; blocco?: "login" | "captcha" | "403" };
 
 /**
  * Codice del segnalibro (da mettere come indirizzo di un preferito). `sito` = origine del sito (es. https://fleetdsp.example).
  * Fa solo GET sui percorsi permessi, una alla volta, sullo stesso dominio del portale e con la sessione del browser;
  * al primo captcha, 403 o pagina di login si ferma e lo dice. Non legge e non manda cookie o password. I PDF (fatture) li passa
- * alla finestra del sito così come sono, che li legge in memoria e non li salva.
+ * e gli ZIP di Harmony li passa alla finestra del sito così come sono: li legge la finestra, il preferito non li apre.
  */
 /** `modo` "file" = giro di recupero: la finestra del sito non salva, alla fine scarica un file da controllare e caricare dopo. */
 export function codiceSegnalibro(sito: string, modo: "giro" | "file" = "giro"): string {
@@ -75,15 +85,16 @@ const pausa=ms=>new Promise(r=>setTimeout(r,ms));let fermo=false;
 async function leggi(p,par,fmt){
  if(!OK.some(x=>p.startsWith(x)))return{status:0,errore:"lettura non permessa: "+p};
  const u=new URL(p,location.origin);for(const[k,v]of Object.entries(par||{}))u.searchParams.set(k,v);
- const pdf=fmt==="pdf";
+ const pdf=fmt==="pdf",zip=fmt==="zip";
  for(let t=1;t<=3;t++){
-  let r;try{r=await fetch(u,{credentials:"include",headers:{accept:pdf?"application/pdf":"application/json"}});}catch(e){await pausa(3000*t);continue;}
+  let r;try{r=await fetch(u,{credentials:"include",headers:{accept:pdf?"application/pdf":zip?"application/zip,application/octet-stream,*/*":"application/json"}});}catch(e){await pausa(3000*t);continue;}
   const ct=r.headers.get("content-type")||"";
   if(r.status===401||r.redirected&&/signin|\\/ap\\//.test(r.url))return{status:r.status,blocco:"login"};
-  if(pdf&&r.ok){const b=await r.arrayBuffer();
-   if(String.fromCharCode.apply(null,Array.from(new Uint8Array(b.slice(0,5))))==="%PDF-")return b.byteLength>2e7?{status:200,errore:"PDF troppo grande"}:{status:200,pdf:b};
+  if((pdf||zip)&&r.ok){const b=await r.arrayBuffer(),h=String.fromCharCode.apply(null,Array.from(new Uint8Array(b.slice(0,5))));
+   if(pdf&&h==="%PDF-")return b.byteLength>2e7?{status:200,errore:"PDF troppo grande"}:{status:200,pdf:b};
+   if(zip&&h.slice(0,2)==="PK")return b.byteLength>2e7?{status:200,errore:"ZIP troppo grande"}:{status:200,zip:b};
    const y=new TextDecoder().decode(b.slice(0,5000));if(CAP.test(y))return{status:r.status,blocco:"captcha"};
-   return ct.includes("html")?{status:r.status,blocco:"login"}:{status:r.status,errore:"il portale non ha dato un PDF"};}
+   return ct.includes("html")?{status:r.status,blocco:"login"}:{status:r.status,errore:"il portale non ha dato un "+(pdf?"PDF":"ZIP")};}
   const x=await r.text();
   if(CAP.test(x.slice(0,5000)))return{status:r.status,blocco:"captcha"};
   if(r.status===403)return{status:403,blocco:"403"};
@@ -101,7 +112,7 @@ window.addEventListener("message",async ev=>{
  if(m.tipo!=="chiama"||fermo)return;
  await pausa(Math.max(1000,Number(m.pausaMs)||${PAUSA_MS}));
  const r=await leggi(String(m.percorso),m.parametri,m.formato);if(r.blocco)fermo=true;
- w.postMessage(Object.assign({tipo:"risposta",id:m.id},r),SITO,r.pdf?[r.pdf]:[]);
+ w.postMessage(Object.assign({tipo:"risposta",id:m.id},r),SITO,r.pdf?[r.pdf]:r.zip?[r.zip]:[]);
 });
 })()`;
   return "javascript:" + encodeURIComponent(sorgente.replace(/\n/g, ""));

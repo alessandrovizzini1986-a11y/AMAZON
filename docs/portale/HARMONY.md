@@ -1,6 +1,6 @@
 # Harmony: rotte e km pagati (fase 1, ZIP settimanale)
 
-Consegne del titolare del 16/12/2026 (raccolte in sola lettura dal portale Amazon Logistics). Fase 1 = caricamento a mano dello ZIP; la **fase 2** (scarico automatico) **non è iniziata**: decide il titolare la strada (sessione del portale, termini d'uso).
+Consegne del titolare del 16/12/2026 (raccolte in sola lettura dal portale Amazon Logistics). Fase 1 = caricamento a mano dello ZIP. **Fase 2 fatta il 16/12/2026** (vedi in fondo): lo ZIP lo scarica il giro del portale, dal browser di chi è loggato.
 
 ## Il file
 - Harmony → DSP portal → pulsante **Esportazione settimanale**: `PROF Weekly Report-AAAA-MM-GG.zip`, data = **domenica** della settimana (domenica–sabato; per la settimana in corso i giorni fino a ieri). Il portale torna indietro di 4 settimane.
@@ -29,6 +29,29 @@ Consegne del titolare del 16/12/2026 (raccolte in sola lettura dal portale Amazo
 
 Decisi il 16/12/2026: Training Day conta come rotta; scadenza nel registro di completezza 7 giorni.
 
-- Scarico automatico (fase 2).
 - Regola sugli esclusi verificata solo su DER1: guardare il primo ZIP di ogni altra station (l'anteprima segnala gli esclusi di un tipo nuovo).
 - Tariffa €/km, normale e SWA: solo se si vuole il valore in euro.
+
+## Fase 2: lo ZIP lo scarica il giro (16/12/2026)
+Prompt in `PROMPT_giro_harmony_fatture_csv.md`. Verificato con un preferito di prova sul portale (solo indirizzi e nomi dei campi):
+- `GET /harmony/api/v2/work-summaries?serviceAreaId=…&sunday=AAAA-MM-GG`: stato dei fogli della settimana; la chiave sotto ogni
+  giorno è il codice dell'azienda (`amzn1.flex.provider…`). Resta nel browser: non si salva e non va nel repo.
+- `GET /harmony/api/v2/worksheets/dspWeeklyReport.zip?localDate=…&providerId=…&serviceAreaId=…&demoInProd=false&demoInProdOverride=&end=1`:
+  lo ZIP, lo stesso del pulsante. `serviceAreaId` è quello di `listStations`.
+- 3 ZIP veri letti con le regole della fase 1 (DER1, DER2, DLO2, settimana del 13/12): km uguali al Weekly Report in tutti i giorni.
+
+Come funziona (`src/domain/harmonyGiro.ts`, `src/app/giro-portale/harmony.ts`, `src/lib/portale-sync/harmony.ts`):
+- Preferito versione 3 (`VERSIONE_SEGNALIBRO`): passa gli ZIP (formato `zip`, inizio `PK`, massimo 20 MB). Con il preferito 2
+  (`VERSIONE_MINIMA`) il giro si fa senza Harmony e il sito dice di rifarlo (fine del giro e Dati Amazon).
+- Harmony è l'ultimo passo del giro: un blocco di Amazon ferma solo Harmony.
+- Settimane lette (`settimaneDaLeggere`): quella in corso da lunedì; le 4 prima finché non sono chiuse (file estratto da martedì
+  della settimana dopo e nessun giorno con provvisorie, escluse da decidere o SWA mancanti). Al massimo 40 ZIP per giro.
+- Controlli (`controllaZip`): la station chiesta deve essere nel file e tutti i giorni nella settimana chiesta, altrimenti non
+  si salva. Poi `salvaHarmony` della fase 1 (mai un file più vecchio sopra uno più recente).
+- AppConfig `portale.harmony`: `prova` (default: legge e mette i giorni in `PortaleDatoGrezzo`, fonte `harmony_prova`),
+  `attivo` (salva), `spento`. Si cambia da Dati Amazon → Rotte e km pagati (solo super admin). Registro delle letture in
+  `PortaleSyncPeriodo`, fonte `harmony` o `harmony_prova`, periodo = domenica.
+
+Da verificare al primo giro vero:
+- che `localDate` = sabato scelga la settimana prima (se Amazon dà un'altra settimana il sito non salva e lo scrive);
+- cosa risponde Harmony per DVN5, DVN6 e DLZ3 (le 7 DS si leggono per prime).
