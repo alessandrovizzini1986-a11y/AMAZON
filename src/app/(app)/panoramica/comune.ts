@@ -28,3 +28,10 @@ export const infoMese = (m: Pick<MeseConto, "mese" | "stato" | "ricaviFinoAl"> &
 });
 /** Sotto un numero stimato: quali voci sono stime (al più tre, poi «e altre»). */
 export const rigaStime = (m: { stato: string; stime?: string[] } | null | undefined) => (m && m.stato === "stima" && m.stime?.length ? `Stimati: ${m.stime.slice(0, 3).join(", ")}${m.stime.length > 3 ? ` e altre ${m.stime.length - 3}` : ""}.` : null);
+
+/** Il margine di un mese come si scrive: pieno = importo e percentuale; non pieno = «≈ importo», provvisorio, senza percentuale. */
+export function margineScritto(m: Pick<MeseConto, "margine" | "marginePct" | "stato" | "ricavi">): string | null {
+  if (m.margine === null) return null;
+  const pieno = m.ricavi !== null && (m.stato === "definitivo" || m.stato === "stima");
+  return pieno ? `${eur(m.margine)}${m.marginePct !== null ? ` (${pct(m.marginePct)})` : ""}` : `≈ ${eur(m.margine)}, provvisorio`;
+}

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { BadgeDato } from "@/components/BadgeDato";
 import { etichettaMese, isMese } from "@/lib/mesi";
+import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { NOME_VOCE, costiDaDisegnare, mesePieno, partiCosto, ultimiPieni, variazionePct } from "@/domain/panoramica";
 import type { VoceCosto } from "@/domain/conto/economico";
 import { BarraParti, BarreClassifica, LineeMese, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Porte, Riquadro, Testa, Variazione } from "@/components/panoramica/Pezzi";
-import { eur, ggmm, infoMese, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
+import { eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -25,6 +26,8 @@ const PAGINA_VOCE: Record<VoceCosto, string> = { personale: "/costi", mezzi: "/v
  */
 export default async function PanoramicaSoldiPage({ searchParams }: { searchParams: Promise<{ ds?: string; mese?: string }> }) {
   const sp = await searchParams;
+  // il controllo sta qui e non solo nel layout: passando da una scheda all'altra Next non riesegue il layout
+  await requireSuperAdmin();
   const d = await datiPanoramica();
   const s = d.soldi;
   const dsList = Object.keys(s.perDs);
@@ -58,13 +61,13 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
   const posto = ds ? classifica.findIndex((x) => x.ds === ds) : -1;
   const frase = !ultimo ? "Non c'è ancora un mese pieno nell'anno: i numeri qui sotto sono parziali."
     : !pieno ? `${etichettaMese(ultimo.mese)} non è un mese pieno per ${chi}: i suoi numeri sono provvisori e non si confrontano con gli altri mesi.`
-      : ds ? `A ${meseNome(ultimo.mese)} ${ds} ha reso ${ultimo.stato === "stima" ? "circa " : ""}${eur(ultimo.margine)} su ${eur(ultimo.ricavi)} di ricavi (${pct(ultimo.marginePct)})${amazonMese?.marginePct !== null && amazonMese?.marginePct !== undefined ? `, contro il ${pct(amazonMese.marginePct)} di tutta Amazon` : ""}.${posto >= 0 ? ` È ${posto + 1}ª su ${classifica.length} per margine.` : ""}`
+      : ds ? `A ${meseNome(ultimo.mese)} ${ds} ha reso ${ultimo.stato === "stima" ? "circa " : ""}${eur(ultimo.margine)} su ${eur(ultimo.ricavi)} di ricavi (${pct(ultimo.marginePct)})${amazonMese && mesePieno(amazonMese) && amazonMese.marginePct !== null ? `, contro il ${pct(amazonMese.marginePct)} di tutta Amazon` : ""}.${posto >= 0 ? ` È ${posto + 1}ª su ${classifica.length} per margine.` : ""}`
         : `A ${meseNome(ultimo.mese)} Amazon ha reso ${ultimo.stato === "stima" ? "circa " : ""}${eur(ultimo.margine)} su ${eur(ultimo.ricavi)} di ricavi (${pct(ultimo.marginePct)})${ultimo.stato === "stima" ? ": è una stima, alcuni costi non sono ancora definitivi" : ""}.${classifica.length > 1 ? ` La DS che rende di più è ${classifica[0].ds} (${pct(classifica[0].m!.marginePct)}), quella che rende di meno ${classifica.at(-1)!.ds} (${pct(classifica.at(-1)!.m!.marginePct)}).` : ""}`;
   const pillola = (on: boolean) => `inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Soldi · Panoramica" domanda="Guadagno? Dove vanno i soldi?" frase={frase} alle={ora(d.calcolatoAlle)} />
+      <Testa area="Soldi · Panoramica" domanda="Guadagno? Dove vanno i soldi?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
       <nav aria-label="Scegli la station" className="-mt-2 flex flex-wrap items-center gap-2">
         <Link href={qui({ ds: null })} scroll={false} aria-current={!ds ? "true" : undefined} className={pillola(!ds)}>Tutta Amazon</Link>
@@ -100,8 +103,8 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
           approfondisci={[{ href: conto(ultimo?.mese), testo: "Conto economico" }, { href: "/conto-economico#perche", testo: "Perché si muove il margine" }]}>
           <LineeMese mesi={mesi} formato="euro" descrizione={`Ricavi e costi di ${chi} per mese`} vaiA={qui({ mese: "{mese}" }).replace("%7Bmese%7D", "{mese}")} scelto={ultimo?.mese ?? null}
             serie={[{ nome: "Ricavi", colore: COLORI.blu, valori: serieMesi.map((m) => m.ricavi) }, { nome: "Costi", colore: COLORI.arancio, valori: costiGrafico }]}
-            extra={[{ nome: "Margine", valori: serieMesi.map((m) => (m.margine === null ? null : `${eur(m.margine)}${m.marginePct !== null && mesePieno(m) ? ` (${pct(m.marginePct)})` : ""}`)) }]} />
-          <VediNumeri colonne={["Mese", "Ricavi", "Costi", "Margine", "Stato"]} righe={serieMesi.map((m, i) => [mesi[i].nome, eur(m.ricavi), eur(m.costi), eur(m.margine), m.stato === "mancante" ? "manca qualcosa" : m.stato])} />
+            extra={[{ nome: "Margine", valori: serieMesi.map(margineScritto) }]} />
+          <VediNumeri colonne={["Mese", "Ricavi", "Costi", "Margine", "Stato"]} righe={serieMesi.map((m, i) => [mesi[i].nome, eur(m.ricavi), eur(m.costi), margineScritto(m), m.stato === "mancante" ? "manca qualcosa" : m.stato])} nota="≈ = margine provvisorio: il mese non è pieno o manca una voce di costo." />
         </Riquadro>
 
         <Riquadro className="xl:col-span-2" domanda={ultimo ? `Dove sono andati i soldi a ${meseNome(ultimo.mese)}?` : "Dove vanno i soldi?"} risposta={parti.length ? `${chi}: ${NOME_VOCE[parti[0].voce].toLowerCase()} è la voce più grande, ${pct(parti[0].quota * 100)} dei costi.` : undefined}
@@ -117,8 +120,8 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
           guida={<Guida cosa="Il margine di ogni DS nel mese scelto, in percentuale dei suoi ricavi." da="Conto economico" come="(Ricavi − costi della DS) ÷ ricavi della DS. Una DS con il mese non pieno resta senza barra." perche="Mette le station sulla stessa base, grandi e piccole." />}
           approfondisci={[{ href: "/controlli/anomalie", testo: "Anomalie per rotta" }, { href: "/cruscotto#st", testo: "Station per station" }]}>
           <BarreClassifica formato="pct" descrizione="Margine percentuale per DS" largoValore={104} riferimento={amazonMese && mesePieno(amazonMese) && amazonMese.marginePct !== null ? { valore: amazonMese.marginePct, nome: "Tutta Amazon" } : undefined}
-            righe={[...dsUlt].sort((a, b) => ((b.m && mesePieno(b.m) ? b.m.marginePct : null) ?? -Infinity) - ((a.m && mesePieno(a.m) ? a.m.marginePct : null) ?? -Infinity)).map((x) => ({ nome: x.ds, valore: x.m && mesePieno(x.m) ? x.m.marginePct : null, dopo: x.m?.margine !== null && x.m?.margine !== undefined ? eur(x.m.margine) ?? undefined : undefined, href: qui({ ds: x.ds }), spento: !!ds && ds !== x.ds, nota: x.m ? `${x.ds}: ricavi ${eur(x.m.ricavi) ?? "—"}, costi ${eur(x.m.costi) ?? "—"}` : undefined }))} />
-          <VediNumeri colonne={["DS", "Ricavi", "Costi", "Margine", "Margine %"]} righe={dsUlt.map((x) => [x.ds, eur(x.m?.ricavi), eur(x.m?.costi), eur(x.m?.margine), x.m && mesePieno(x.m) ? pct(x.m.marginePct) : null])} />
+            righe={[...dsUlt].sort((a, b) => ((b.m && mesePieno(b.m) ? b.m.marginePct : null) ?? -Infinity) - ((a.m && mesePieno(a.m) ? a.m.marginePct : null) ?? -Infinity)).map((x) => ({ nome: x.ds, valore: x.m && mesePieno(x.m) ? x.m.marginePct : null, dopo: x.m && mesePieno(x.m) && x.m.margine !== null ? eur(x.m.margine) ?? undefined : undefined, href: qui({ ds: x.ds }), spento: !!ds && ds !== x.ds, nota: x.m ? `${x.ds}: ricavi ${eur(x.m.ricavi) ?? "—"}, costi ${eur(x.m.costi) ?? "—"}` : undefined }))} />
+          <VediNumeri colonne={["DS", "Ricavi", "Costi", "Margine", "Margine %"]} righe={dsUlt.map((x) => [x.ds, eur(x.m?.ricavi), eur(x.m?.costi), x.m ? margineScritto(x.m) : null, x.m && mesePieno(x.m) ? pct(x.m.marginePct) : null])} />
         </Riquadro>
 
         <Riquadro domanda="Una rotta rende più o meno di prima?" risposta={`${chi}: ricavo e costo per rotta fatturata, solo nei mesi pieni. Toglie l'effetto del numero di rotte.`}

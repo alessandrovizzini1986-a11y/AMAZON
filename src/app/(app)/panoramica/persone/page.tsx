@@ -1,5 +1,6 @@
 import { Guida } from "@/components/Guida";
 import { MESI_NOMI } from "@/lib/mesi";
+import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { BarreClassifica, BarrePezzi, ColonnePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
@@ -19,30 +20,33 @@ const SERIE_POP = [{ nome: "SIC (dipendenti)", colore: COLORI.blu }, { nome: "ST
  * delle scadenze; sotto, le porte verso le pagine di sempre.
  */
 export default async function PanoramicaPersonePage() {
+  // il controllo sta qui e non solo nel layout: passando da una scheda all'altra Next non riesegue il layout
+  await requireSuperAdmin();
   const d = await datiPanoramica();
   const p = d.persone, inForza = p.sic + p.std;
-  const conMancano = p.mancano.filter((m) => (m.mancano ?? 0) > 0), mancanoTot = conMancano.reduce((a, m) => a + (m.mancano ?? 0), 0);
+  const conDato = p.mancano.filter((m) => m.mancano !== null), senzaForecast = p.mancano.filter((m) => m.mancano === null).map((m) => m.ds);
+  const conMancano = conDato.filter((m) => (m.mancano ?? 0) > 0), mancanoTot = conMancano.reduce((a, m) => a + (m.mancano ?? 0), 0);
   const peggio = [...conMancano].sort((a, b) => (b.mancano ?? 0) - (a.mancano ?? 0))[0];
-  const necessariDi = (ds: string) => p.mancano.find((m) => m.ds === ds)?.necessari ?? null;
+  const necessariDi = (ds: string) => { const m = p.mancano.find((x) => x.ds === ds); return m && m.mancano !== null ? m.necessari : null; };
   const ultimaBusta = p.inBusta.at(-1);
   const quotaPers = p.persTotRotta !== null && p.fattRottaPers ? (p.persTotRotta / p.fattRottaPers) * 100 : null;
   const periodoPers = p.mesiPersonale.length ? (p.mesiPersonale.length === 1 ? meseNome(p.mesiPersonale[0]) : `${meseCorto(p.mesiPersonale[0])}–${meseCorto(p.mesiPersonale.at(-1)!)}`) : undefined;
   const rinnovi = p.mancano.reduce((a, m) => a + m.rinnovi, 0);
-  const frase = `Oggi sono in forza ${num(inForza)} persone su Amazon: ${num(p.sic)} dipendenti e ${num(p.std)} somministrati.${p.mancano.length ? (mancanoTot > 0 ? ` Per le rotte previste ne mancano ${num(mancanoTot)}, anche rinnovando tutti i contratti in scadenza${peggio ? `: il buco più grande è a ${peggio.ds}` : ""}.` : ` Bastano per le rotte previste nelle prossime settimane${rinnovi > 0 ? `, ma solo rinnovando almeno ${num(rinnovi)} contratti STD in scadenza` : ""}.`) : ""}`;
+  const frase = `Oggi sono in forza ${num(inForza)} persone su Amazon: ${num(p.sic)} dipendenti e ${num(p.std)} somministrati.${conDato.length ? (mancanoTot > 0 ? ` Per le rotte previste ne mancano ${num(mancanoTot)}, anche rinnovando tutti i contratti in scadenza${peggio ? `: il buco più grande è a ${peggio.ds}` : ""}.` : ` Bastano per le rotte previste nelle prossime settimane${rinnovi > 0 ? `, ma solo rinnovando almeno ${num(rinnovi)} contratti STD in scadenza` : ""}.`) : ""}`;
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Persone · Panoramica" domanda="Ho le persone che servono?" frase={frase} alle={ora(d.calcolatoAlle)} />
+      <Testa area="Persone · Panoramica" domanda="Ho le persone che servono?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta="In forza oggi su Amazon" valore={num(inForza)} info={{ stato: "definitivo", periodo: "oggi", fonte: `organico HR ${p.versioneOrganico ?? "—"}, file dell'agenzia ${p.versioneStd ?? "—"}` }}
           sotto={<>{num(p.sic)} SIC · {num(p.std)} STD{p.gls ? <> · GLS a parte: {num(p.gls)} STD</> : null}</>} href="/personale-buste?scheda=organico" vai="Apri l'organico"
           guida={<Guida cosa="Le persone in forza oggi nelle 7 station Amazon: dipendenti (SIC) e somministrati (STD)." da="Buste paga" come="SIC dal file HR dell'organico (chi non ha una data di cessazione passata); STD dal file dell'agenzia «Query STD-SL» (contratti attivi oggi)." perche="È il punto di partenza di ogni conto sulle persone. Le altre pagine contano in modo diverso: il perché è in Totali a confronto." />} />
-        <NumeroGrande etichetta="Mancano per le rotte previste" valore={p.mancano.length ? num(mancanoTot) : null} unita={p.mancano.length ? (mancanoTot === 1 ? "persona" : "persone") : undefined}
-          info={p.mancano.length ? { stato: "stima", periodo: "prossime 6 settimane", fonte: "Persone per le rotte" } : { stato: "mancante", nota: "Servono forecast e rotte fatturate delle ultime settimane." }}
-          sotto={peggio ? <>Il buco più grande: {peggio.ds}, {num(peggio.mancano)} dalla settimana del {ggmm(peggio.settimana)}</> : p.mancano.length ? (rinnovi > 0 ? <>Bastano in ogni station, ma servono almeno {num(rinnovi)} rinnovi di contratti STD</> : "In ogni station le persone bastano.") : undefined}
+        <NumeroGrande etichetta="Mancano per le rotte previste" valore={conDato.length ? num(mancanoTot) : null} unita={conDato.length ? (mancanoTot === 1 ? "persona" : "persone") : undefined}
+          info={conDato.length ? { stato: "stima", periodo: "prossime 6 settimane", fonte: "Persone per le rotte", nota: senzaForecast.length ? `Senza forecast: ${senzaForecast.join(", ")}` : undefined } : { stato: "mancante", nota: "Servono forecast e rotte fatturate delle ultime settimane." }}
+          sotto={peggio ? <>Il buco più grande: {peggio.ds}, {num(peggio.mancano)} dalla settimana del {ggmm(peggio.settimana)}</> : conDato.length ? (rinnovi > 0 ? <>Bastano in ogni station, ma servono almeno {num(rinnovi)} rinnovi di contratti STD</> : "In ogni station le persone bastano.") : undefined}
           href="/personale-fabbisogno" vai="Apri Persone per le rotte"
-          guida={<Guida cosa="Quante persone mancano, sommando le station, nella settimana peggiore delle prossime sei: anche rinnovando tutti gli STD in scadenza." da="Persone per le rotte" come="Necessari = rotte previste × persone per rotta di oggi. Disponibili = in forza meno chi esce. È una previsione, con il suo errore: la pagina lo dichiara." perche="Dice se bisogna assumere, e dove." />} />
+          guida={<Guida cosa="Quante persone mancano, sommando le station, nella settimana peggiore delle prossime sei: anche rinnovando tutti gli STD in scadenza." da="Persone per le rotte" come="Necessari = rotte previste × persone per rotta di oggi. Disponibili = in forza meno chi esce. Conta solo dove il buco supera la soglia d'allarme della pagina (il doppio dell'errore medio, almeno 3): sotto, la station è coperta. Una station senza forecast non entra nel conto." perche="Dice se bisogna assumere, e dove." />} />
         <NumeroGrande etichetta="Contratti che finiscono in 8 settimane" valore={d.carico.length ? num(p.stdInScadenza + p.sicInScadenza) : null} info={d.carico.length ? { stato: "definitivo", periodo: "prossime 8 settimane", fonte: "file dell'agenzia e organico HR" } : { stato: "mancante" }}
           sotto={d.carico.length ? <>{num(p.stdInScadenza)} STD a fine contratto · {num(p.sicInScadenza)} SIC a termine</> : undefined} href="/home#carico" vai="Apri il carico delle scadenze"
           guida={<Guida cosa="I contratti che scadono nelle prossime 8 settimane: somministrati a fine contratto e dipendenti a tempo determinato." da="Da fare" come="Date di fine del file dell'agenzia e scadenze dei contratti a termine dell'organico HR." perche="Sono decisioni da prendere prima della data: rinnovare o no." />} />
@@ -55,9 +59,9 @@ export default async function PanoramicaPersonePage() {
         <Riquadro domanda="In ogni station, bastano le persone?" risposta="La barra sono le persone in forza oggi; il segno scuro sono quelle che servono nella settimana più carica delle prossime sei."
           guida={<Guida cosa="Per ogni DS le persone in forza oggi (SIC e STD) e quante ne servono per le rotte previste." da="Persone per le rotte" come="Necessari = rotte previste × persone per rotta di oggi, nella settimana con il buco più grande. Se la barra supera il segno, le persone bastano." perche="Mostra dove spostare o assumere." />}
           approfondisci={[{ href: "/personale-fabbisogno", testo: "Persone per le rotte" }, { href: "/controlli/totali", testo: "Perché i totali sono diversi" }]}>
-          <BarrePezzi descrizione="Persone in forza e necessarie per DS" serie={SERIE_POP} segnoNome={p.mancano.length ? "ne servono" : undefined}
-            righe={p.perDs.map((r) => { const m = p.mancano.find((x) => x.ds === r.ds); return { nome: r.ds, parti: [r.sic, r.std], segno: necessariDi(r.ds), href: "/personale-fabbisogno", dopo: m?.mancano ? `mancano ${num(m.mancano)}` : m?.rinnovi ? `${num(m.rinnovi)} rinnovi` : undefined, nota: m ? `${r.ds}: in forza ${num(r.sic + r.std)}, ne servono ${num(m.necessari) ?? "—"} nella settimana del ${ggmm(m.settimana)}; rinnovi che servono come minimo: ${num(m.rinnovi)}` : undefined }; })} />
-          <VediNumeri colonne={["DS", "SIC", "STD", "In forza", "Ne servono", "Mancano", "Rinnovi minimi"]} righe={p.perDs.map((r) => { const m = p.mancano.find((x) => x.ds === r.ds); return [r.ds, num(r.sic), num(r.std), num(r.sic + r.std), num(m?.necessari), num(m?.mancano), num(m?.rinnovi)]; })} nota="«Mancano» conta chi esce nelle prossime settimane e suppone il rinnovo di tutti gli STD in scadenza: per questo non è la differenza tra le due colonne prima. «Rinnovi minimi» = quanti di quei contratti servono davvero." />
+          <BarrePezzi descrizione="Persone in forza e necessarie per DS" serie={SERIE_POP} segnoNome={conDato.length ? "ne servono" : undefined}
+            righe={p.perDs.map((r) => { const m = p.mancano.find((x) => x.ds === r.ds); return { nome: r.ds, parti: [r.sic, r.std], segno: necessariDi(r.ds), href: "/personale-fabbisogno", dopo: !m || m.mancano === null ? "nessun forecast" : m.mancano ? `mancano ${num(m.mancano)}` : m.rinnovi ? `${num(m.rinnovi)} rinnovi` : undefined, nota: m ? `${r.ds}: in forza ${num(r.sic + r.std)}, ne servono ${num(m.necessari) ?? "—"} nella settimana del ${ggmm(m.settimana)}; rinnovi che servono come minimo: ${num(m.rinnovi)}` : undefined }; })} />
+          <VediNumeri colonne={["DS", "SIC", "STD", "In forza", "Ne servono", "Mancano", "Rinnovi minimi"]} righe={p.perDs.map((r) => { const m = p.mancano.find((x) => x.ds === r.ds); return [r.ds, num(r.sic), num(r.std), num(r.sic + r.std), m && m.mancano !== null ? num(m.necessari) : null, num(m?.mancano), m && m.mancano !== null ? num(m.rinnovi) : null]; })} nota="«Mancano» conta chi esce nelle prossime settimane, suppone il rinnovo di tutti gli STD in scadenza e scatta solo oltre la soglia d'allarme della pagina: per questo non è la differenza tra le due colonne prima. «Rinnovi minimi» = quanti di quei contratti servono davvero." />
         </Riquadro>
 
         <Riquadro domanda="Quante persone ho pagato, mese per mese?" risposta={ultimaBusta ? `Persone con una busta nel mese, dall'archivio. L'ultimo mese in archivio è ${meseNome(ultimaBusta.mese)}; SIC e STD arrivano in mesi diversi.` : undefined}

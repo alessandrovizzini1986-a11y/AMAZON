@@ -1,5 +1,7 @@
 import { Guida } from "@/components/Guida";
+import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
+import { SPIEGA_DISPONIBILI } from "@/domain/flotta/stati";
 import { BarreClassifica, BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
@@ -17,26 +19,30 @@ const NOME_SCADENZA: Record<string, string> = { BOLLO: "bollo", REVISIONE: "revi
  * Cruscotto (flotta, rotta massima, costi per rotta) e dell'elenco dei mezzi; sotto, le porte verso le pagine di sempre.
  */
 export default async function PanoramicaMezziPage() {
+  // il controllo sta qui e non solo nel layout: passando da una scheda all'altra Next non riesegue il layout
+  await requireSuperAdmin();
   const d = await datiPanoramica();
-  const m = d.mezzi, perRotte = m.totale.attivi + m.totale.sostitutivi;
+  // furgoni che possono uscire: la regola del Cruscotto (un sostitutivo copre un guasto, non si somma)
+  const m = d.mezzi, perRotte = m.totale.disponibili;
   const stretta = [...m.flotta].filter((f) => f.liberi !== null).sort((a, b) => (a.liberi ?? 0) - (b.liberi ?? 0))[0];
   const sotto = m.flotta.filter((f) => (f.liberi ?? 0) < 0);
   const quotaMezzi = m.mezziRotta !== null && m.fattRottaMezzi ? (m.mezziRotta / m.fattRottaMezzi) * 100 : null;
   const periodoMezzi = m.mesiMezzi.length ? (m.mesiMezzi.length === 1 ? meseNome(m.mesiMezzi[0]) : `${meseCorto(m.mesiMezzi[0])}–${meseCorto(m.mesiMezzi.at(-1)!)}`) : undefined;
   const totNol = m.perNoleggiatore.reduce((a, n) => a + n.mezzi, 0);
-  const frase = `Per le rotte ci sono ${num(perRotte)} furgoni: ${num(m.totale.attivi)} attivi e ${num(m.totale.sostitutivi)} sostitutivi${m.totale.officina ? `, più ${num(m.totale.officina)} in officina` : ""}.${m.totale.liberi !== null ? (sotto.length ? ` Nella settimana più carica non bastano a ${sotto.map((f) => f.ds).join(", ")}.` : ` Nella settimana più carica ne restano liberi ${num(m.totale.liberi)}${stretta ? `; la station più stretta è ${stretta.ds} (${num(stretta.liberi)})` : ""}.`) : ""}`;
+  const frase = `Per le rotte ci sono ${num(perRotte)} furgoni in servizio${m.totale.sostitutivi ? `; i ${num(m.totale.sostitutivi)} sostitutivi coprono i mezzi guasti e non si sommano` : ""}${m.totale.officina ? `; ${num(m.totale.officina)} sono in officina` : ""}.${m.totale.liberi !== null ? (sotto.length ? ` Nella settimana più carica non bastano a ${sotto.map((f) => f.ds).join(", ")}.` : ` Nella settimana più carica ne restano liberi ${num(m.totale.liberi)}${stretta ? `; la station più stretta è ${stretta.ds} (${num(stretta.liberi)})` : ""}.`) : ""}`;
+  const scadute = m.scadenze.filter((x) => x.passata), inArrivo = m.scadenze.filter((x) => !x.passata);
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Mezzi · Panoramica" domanda="Ho i furgoni che servono?" frase={frase} alle={ora(d.calcolatoAlle)} />
+      <Testa area="Mezzi · Panoramica" domanda="Ho i furgoni che servono?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta="Furgoni per le rotte, oggi" valore={num(perRotte)} info={{ stato: "definitivo", periodo: "oggi", fonte: "Mezzi" }}
-          sotto={<>{num(m.totale.attivi)} attivi · {num(m.totale.sostitutivi)} sostitutivi · {num(m.totale.officina)} in officina{m.gls.attivi ? <> · GLS a parte: {num(m.gls.attivi + m.gls.sostitutivi)}</> : null}</>} href="/vehicles" vai="Apri l'elenco dei mezzi"
-          guida={<Guida cosa="I furgoni che oggi possono fare una rotta nelle 7 station Amazon: attivi e sostitutivi, senza quelli in officina." da="Mezzi" come="Si contano i mezzi per stato dalla scheda di ogni targa. GLS è contato a parte." perche="È la capacità di oggi: si confronta con la rotta massima prevista." />} />
+          sotto={<>{num(m.totale.attivi)} in servizio · {num(m.totale.officina)} in officina · {num(m.totale.sostitutivi)} sostitutivi, che non si sommano{m.gls.attivi ? <> · GLS a parte: {num(m.gls.attivi)}</> : null}</>} href="/vehicles" vai="Apri l'elenco dei mezzi"
+          guida={<Guida cosa="I furgoni che oggi possono fare una rotta nelle 7 station Amazon." da="Mezzi" come={`${SPIEGA_DISPONIBILI} È lo stesso numero di Cruscotto → Capacità. GLS è contato a parte.`} perche="È la capacità di oggi: si confronta con la rotta massima prevista." />} />
         <NumeroGrande etichetta="Liberi nella settimana più carica" valore={num(m.totale.liberi)} info={m.totale.liberi !== null ? { stato: "stima", periodo: m.settimaneRottaMax.length ? `settimane ${m.settimaneRottaMax.map((w) => w.week).join(", ")}` : undefined, fonte: "forecast e Mezzi" } : { stato: "mancante", nota: "Serve il forecast delle prossime settimane." }}
           sotto={stretta ? <>La più stretta: {stretta.ds}, {num(stretta.liberi)} {(stretta.liberi ?? 0) < 0 ? "(non bastano)" : stretta.liberi === 1 ? "libero" : "liberi"}</> : undefined} href="/cruscotto#cap" vai="Apri la capacità"
-          guida={<Guida cosa="Quanti furgoni restano liberi, sommando le station, nel giorno con più rotte delle prossime settimane." da="Forecast e Mezzi" come="Furgoni attivi e sostitutivi meno la rotta massima del forecast, station per station. Negativo = i furgoni non bastano." perche="Dice se servono altri furgoni, o se se ne possono restituire." />} />
+          guida={<Guida cosa="Quanti furgoni restano liberi, sommando le station, nel giorno con più rotte delle prossime settimane." da="Forecast e Mezzi" come="Furgoni che possono uscire (come nel Cruscotto) meno la rotta massima del forecast, station per station. Negativo = i furgoni non bastano." perche="Dice se servono altri furgoni, o se se ne possono restituire." />} />
         <NumeroGrande etichetta="Costo dei furgoni per rotta" valore={eur(m.mezziRotta, 2)} info={m.mezziRotta !== null ? { stato: m.daContabilita ? "definitivo" : "stima", periodo: periodoMezzi, fonte: m.daContabilita ? "contabilità" : "canoni dell'anagrafica" } : { stato: "mancante", nota: "Servono i canoni o la contabilità di almeno un mese pieno." }}
           sotto={quotaMezzi !== null ? <>{pct(quotaMezzi)} del fatturato per rotta degli stessi mesi</> : undefined} href="/cruscotto#cos" vai="Apri i costi per rotta"
           guida={<Guida cosa="Quanto costano i furgoni per ogni rotta fatturata." da="Conto economico e fatture Amazon" come="Noleggi, lavaggi e servizi, danni e multe dei mesi pieni ÷ rotte fatturate degli stessi mesi. Dove c'è la contabilità vale quella, altrimenti i canoni dell'anagrafica." perche="Furgoni fermi o in più alzano questo numero." />} />
@@ -46,16 +52,16 @@ export default async function PanoramicaMezziPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Riquadro domanda="In ogni station, bastano i furgoni?" risposta="La barra sono i furgoni che possono uscire oggi; il segno scuro è la rotta massima prevista nelle prossime settimane."
-          guida={<Guida cosa="Per ogni DS i furgoni attivi e sostitutivi e la rotta massima del forecast." da="Forecast e Mezzi" come="Se la barra supera il segno, i furgoni bastano anche nel giorno più carico. I furgoni in officina non sono nella barra." perche="Mostra dove spostare un furgone o chiederne uno in più." />}
+        <Riquadro domanda="In ogni station, bastano i furgoni?" risposta="La barra sono i furgoni che possono uscire oggi (i sostitutivi coprono i guasti, non si sommano); il segno scuro è la rotta massima prevista."
+          guida={<Guida cosa="Per ogni DS i furgoni che possono uscire e la rotta massima del forecast." da="Forecast e Mezzi" come={`Se la barra supera il segno, i furgoni bastano anche nel giorno più carico. ${SPIEGA_DISPONIBILI}`} perche="Mostra dove spostare un furgone o chiederne uno in più." />}
           approfondisci={[{ href: "/cruscotto#cap", testo: "Capacità e rotta massima" }, { href: "/dashboard", testo: "Situazione per stazione" }, { href: "/orders", testo: "Furgoni in arrivo" }]}>
-          <BarrePezzi descrizione="Furgoni per le rotte e rotta massima per DS" serie={[{ nome: "Attivi", colore: COLORI.blu }, { nome: "Sostitutivi", colore: COLORI.arancio }]} segnoNome={m.flotta.some((f) => f.rottaMax !== null) ? "rotta massima prevista" : undefined}
-            righe={m.flotta.map((f) => ({ nome: f.ds, parti: [f.attivi, f.sostitutivi], segno: f.rottaMax, href: "/cruscotto#cap", dopo: f.liberi === null ? undefined : f.liberi < 0 ? `mancano ${num(-f.liberi)}` : `${num(f.liberi)} ${f.liberi === 1 ? "libero" : "liberi"}` }))} />
-          <VediNumeri colonne={["DS", "Attivi", "Sostitutivi", "In officina", "Rotta massima", "Liberi"]} righe={m.flotta.map((f) => [f.ds, num(f.attivi), num(f.sostitutivi), num(f.officina), num(f.rottaMax), num(f.liberi)])} />
+          <BarrePezzi descrizione="Furgoni per le rotte e rotta massima per DS" serie={[{ nome: "In servizio", colore: COLORI.blu }, { nome: "Sostitutivi al posto di un mezzo in officina", colore: COLORI.arancio }]} segnoNome={m.flotta.some((f) => f.rottaMax !== null) ? "rotta massima prevista" : undefined}
+            righe={m.flotta.map((f) => ({ nome: f.ds, parti: [f.attivi, f.disponibili - f.attivi], segno: f.rottaMax, href: "/cruscotto#cap", dopo: f.liberi === null ? undefined : f.liberi < 0 ? `mancano ${num(-f.liberi)}` : `${num(f.liberi)} ${f.liberi === 1 ? "libero" : "liberi"}` }))} />
+          <VediNumeri colonne={["DS", "In servizio", "Sostitutivi", "In officina", "Possono uscire", "Rotta massima", "Liberi"]} righe={m.flotta.map((f) => [f.ds, num(f.attivi), num(f.sostitutivi), num(f.officina), num(f.disponibili), num(f.rottaMax), num(f.liberi)])} nota="Possono uscire = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina." />
         </Riquadro>
 
         <Riquadro domanda="Da chi noleggio i furgoni?" risposta={m.perNoleggiatore.length ? `${m.perNoleggiatore[0].nome} ne ha ${num(m.perNoleggiatore[0].mezzi)} su ${num(totNol)}${totNol ? ` (${pct((m.perNoleggiatore[0].mezzi / totNol) * 100)})` : ""}. Amazon e GLS insieme.` : undefined}
-          guida={<Guida cosa="Quanti furgoni attivi, sostitutivi o in officina ha ogni noleggiatore, Amazon e GLS insieme." da="Mezzi" come="Si contano le targhe per società di noleggio dalla scheda di ogni mezzo." perche="Dice da chi dipende la flotta, e con chi conviene trattare." />}
+          guida={<Guida cosa="Quanti mezzi in servizio, sostitutivi o in officina ha ogni noleggiatore, Amazon e GLS insieme: qui i sostitutivi si contano, perché sono targhe noleggiate." da="Mezzi" come="Si contano le targhe per società di noleggio dalla scheda di ogni mezzo." perche="Dice da chi dipende la flotta, e con chi conviene trattare." />}
           approfondisci={[{ href: "/vehicles", testo: "Elenco dei mezzi" }, { href: "/vehicles/listini", testo: "Listini dei noleggiatori" }]}>
           <BarreClassifica formato="numero" descrizione="Furgoni per noleggiatore" largoNome={104} righe={m.perNoleggiatore.slice(0, 8).map((n) => ({ nome: n.nome, valore: n.mezzi, nota: `${n.nome}: ${num(n.mezzi)} furgoni`, dopo: totNol ? pct((n.mezzi / totNol) * 100) ?? undefined : undefined }))} />
           <VediNumeri colonne={["Noleggiatore", "Furgoni", "Quota"]} righe={m.perNoleggiatore.map((n) => [n.nome, num(n.mezzi), totNol ? pct((n.mezzi / totNol) * 100) : null])} />
@@ -74,9 +80,10 @@ export default async function PanoramicaMezziPage() {
         <Riquadro domanda="Quante rotte dovrò coprire nelle prossime settimane?" risposta="La rotta massima del forecast, sommando le station, contro i furgoni che possono uscire oggi."
           guida={<Guida cosa="Per ogni settimana del forecast, il giorno con più rotte: quante rotte sono, sommando le station." da="Forecast" come="Per ogni station si prende il giorno della settimana con più rotte; qui la somma. Una settimana parziale ha il forecast solo per alcuni giorni." perche="È il numero di furgoni che servono davvero quel giorno." />}
           approfondisci={[{ href: "/fatture-amazon/forecast", testo: "Forecast" }, { href: "/fatture-amazon/forecast/storico", testo: "Storico forecast e furgoni" }]}>
-          <BarreClassifica formato="numero" descrizione="Rotta massima per settimana" largoValore={120} largoNome={64} riferimento={{ valore: perRotte, nome: "Furgoni per le rotte, oggi" }}
+          <BarreClassifica formato="numero" descrizione="Rotta massima per settimana" largoValore={120} largoNome={64} riferimento={{ valore: perRotte, nome: "Furgoni che possono uscire, oggi" }}
             righe={m.settimaneRottaMax.map((w) => ({ nome: `Sett. ${w.week}`, valore: w.totale || null, dopo: w.parziale ? "forecast parziale" : `dal ${ggmm(w.settimana)}`, spento: w.parziale }))} />
-          {m.scadenze.length > 0 && <p className="mt-3 text-sm text-ink-muted">Nelle prossime 8 settimane scadono: {m.scadenze.map((s) => `${NOME_SCADENZA[s.tipo] ?? s.tipo} il ${ggmm(s.scadenza)} (${s.station})`).join(", ")}.</p>}
+          {inArrivo.length > 0 && <p className="mt-3 text-sm text-ink-muted">Nelle prossime 8 settimane scadono: {inArrivo.map((x) => `${NOME_SCADENZA[x.tipo] ?? x.tipo} il ${ggmm(x.scadenza)} (${x.station})`).join(", ")}.</p>}
+          {scadute.length > 0 && <p className="mt-2 text-sm text-danger">Già scadute nella scheda del mezzo: {scadute.map((x) => `${NOME_SCADENZA[x.tipo] ?? x.tipo} dal ${ggmm(x.scadenza)} (${x.station})`).join(", ")}.</p>}
         </Riquadro>
       </div>
 

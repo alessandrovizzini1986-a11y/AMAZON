@@ -89,7 +89,8 @@ export function LineeMese({ mesi, serie, formato, descrizione, extra, altezza = 
   };
   const muovi = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); setSel(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))); };
   const iScelto = scelto ? mesi.findIndex((m) => m.chiave === scelto) : -1;
-  const tasto = (e: React.KeyboardEvent) => { if (e.key === "ArrowRight") setSel((s) => Math.min(n - 1, (s ?? -1) + 1)); else if (e.key === "ArrowLeft") setSel((s) => Math.max(0, (s ?? n) - 1)); else if (e.key === "Escape") setSel(null); };
+  // con i collegamenti per mese ci si muove con Tab (il fuoco e il mese segnato restano insieme); le frecce solo senza
+  const tasto = (e: React.KeyboardEvent) => { if (vaiA) return; if (e.key === "ArrowRight") setSel((s) => Math.min(n - 1, (s ?? -1) + 1)); else if (e.key === "ArrowLeft") setSel((s) => Math.max(0, (s ?? n) - 1)); else if (e.key === "Escape") setSel(null); };
   const ogni = n > 8 ? 1 : 1;
   return (
     <figure className="m-0">
@@ -183,7 +184,7 @@ export function BarreClassifica({ righe, formato, descrizione, riferimento, colo
     return r.href ? <Link key={r.nome} href={r.href} title={r.nota} className={cls}>{dentro}</Link> : <div key={r.nome} title={r.nota} className={cls}>{dentro}</div>;
   };
   return (
-    <figure className="m-0" role="img" aria-label={descrizione} style={{ "--lv": `${largoValore}px`, "--ln": `${largoNome}px` } as React.CSSProperties}>
+    <figure className="m-0" role={righe.some((r) => r.href) ? "group" : "img"} aria-label={descrizione} style={{ "--lv": `${largoValore}px`, "--ln": `${largoNome}px` } as React.CSSProperties}>
       <div className="relative flex flex-col gap-0.5">
         {righe.map(riga)}
         {riferimento && !nomeSopra && (
@@ -209,7 +210,7 @@ export function BarrePezzi({ righe, serie, segnoNome, descrizione, formato = "nu
   const tot = (r: RigaPezzi) => r.parti.reduce<number>((a, p) => a + (p ?? 0), 0);
   const max = Math.max(1, ...righe.map((r) => Math.max(tot(r), r.segno ?? 0)));
   return (
-    <figure className="m-0" role="img" aria-label={descrizione}>
+    <figure className="m-0" role={righe.some((r) => r.href) ? "group" : "img"} aria-label={descrizione}>
       <Legenda voci={[...serie.map((s) => ({ ...s, forma: "quadro" as const })), ...(segnoNome ? [{ nome: segnoNome, colore: "#10213a", forma: "segno" as const }] : [])]} />
       <div className="flex flex-col gap-0.5">
         {righe.map((r) => {
@@ -275,13 +276,14 @@ export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200 }: { p
           <div className="absolute inset-0 flex items-end">
             {periodi.map((p, i) => (
               <div key={p.chiave} className="relative flex h-full flex-1 flex-col items-center justify-end" onPointerEnter={() => setSel(i)} onPointerLeave={() => setSel(null)} onPointerDown={() => setSel(i)}>
-                {tot(p) > 0 && <span className={`mb-0.5 text-[11px] tabular-nums ${sel === i || i === periodi.length - 1 ? "font-semibold text-ink" : "text-ink-muted"} ${periodi.length > 8 && sel !== i && i !== periodi.length - 1 ? "hidden sm:inline" : ""}`}>{fmt(tot(p), "numero")}</span>}
+                {tot(p) > 0 && p.pieno !== false && <span className={`mb-0.5 text-[11px] tabular-nums ${sel === i || i === periodi.length - 1 ? "font-semibold text-ink" : "text-ink-muted"} ${periodi.length > 8 && sel !== i && i !== periodi.length - 1 ? "hidden sm:inline" : ""}`}>{fmt(tot(p), "numero")}</span>}
                 <span className="flex w-full max-w-[24px] flex-col-reverse gap-[2px]" style={{ height: `${(tot(p) / hi) * 100}%`, opacity: p.pieno === false ? 0.55 : 1 }}>
                   {p.parti.map((x, j) => (x ? <span key={j} aria-hidden style={{ flexGrow: x, flexBasis: 0, minHeight: 2, background: serie[j].colore, borderRadius: j === p.parti.reduce<number>((u, q, k) => (q ? k : u), 0) ? "4px 4px 0 0" : 0 }} /> : null))}
                 </span>
                 {sel === i && (
                   <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${i > periodi.length / 2 ? "right-1/2" : "left-1/2"}`}>
                     <div className="mb-1 font-semibold text-ink">{p.nome}</div>
+                    {p.pieno === false && <div className="mb-1 max-w-[200px] text-[11px] leading-snug text-warn">Manca un gruppo: il totale non si legge.</div>}
                     {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><span aria-hidden className="inline-block h-2 w-2 rounded-[2px]" style={{ background: s.colore }} />{s.nome}</span><b className="tabular-nums text-ink">{fmt(p.parti[j], "numero")}</b></div>)}
                   </div>
                 )}
