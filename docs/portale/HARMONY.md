@@ -45,7 +45,7 @@ Come funziona (`src/domain/harmonyGiro.ts`, `src/app/giro-portale/harmony.ts`, `
   (`VERSIONE_MINIMA`) il giro si fa senza Harmony e il sito dice di rifarlo (fine del giro e Dati Amazon).
 - Harmony è l'ultimo passo del giro: un blocco di Amazon ferma solo Harmony.
 - Settimane lette (`settimaneDaLeggere`): quella in corso da lunedì; le 4 prima finché non sono chiuse (file estratto da martedì
-  della settimana dopo e nessun giorno con provvisorie, escluse da decidere o SWA mancanti). Al massimo 40 ZIP per giro.
+  della settimana dopo e nessun giorno con provvisorie, escluse da decidere o SWA mancanti). Al massimo 60 ZIP per giro (10 station × 5 settimane = 50 al primo giro dopo l'accensione).
 - Controlli (`controllaZip`): la station chiesta deve essere nel file e tutti i giorni nella settimana chiesta, altrimenti non
   si salva. Poi `salvaHarmony` della fase 1 (mai un file più vecchio sopra uno più recente).
 - AppConfig `portale.harmony`: `prova` (default: legge e mette i giorni in `PortaleDatoGrezzo`, fonte `harmony_prova`),
