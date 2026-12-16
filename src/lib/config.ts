@@ -61,6 +61,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "number",
     description: "Rotte contro forecast: una rotta next day conta se ha più di questi pacchi consegnati (come le paga Amazon)",
   },
+  "portale.harmony": {
+    value: "prova",
+    type: "string",
+    description: "Harmony nel giro del portale Amazon (ZIP dell'Esportazione settimanale, rotte e km pagati): prova = il giro lo legge e mostra i numeri in Dati Amazon senza salvarli; attivo = li salva da solo; spento = non lo legge (resta il caricamento a mano)",
+  },
   "portale.stazioni": {
     value: "[]",
     type: "string[]",

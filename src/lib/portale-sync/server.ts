@@ -113,7 +113,7 @@ export async function statoDatiAmazon() {
     db.volumeDriverGiorno.aggregate({ _min: { data: true }, _max: { data: true }, _count: { _all: true } }),
     db.rottaGiorno.aggregate({ _min: { data: true }, _max: { data: true }, _count: { _all: true } }),
     db.rottaLive.aggregate({ _max: { aggiornatoIl: true }, _count: { _all: true } }),
-    db.portaleDatoGrezzo.groupBy({ by: ["fonte"], where: { fonte: { not: "fatture_in_revisione" } }, _min: { periodo: true }, _max: { periodo: true }, _count: { _all: true } }),
+    db.portaleDatoGrezzo.groupBy({ by: ["fonte"], where: { fonte: { notIn: ["fatture_in_revisione", "harmony_prova"] } }, _min: { periodo: true }, _max: { periodo: true }, _count: { _all: true } }),
     db.amazonInvoice.findFirst({ where: { numero: { startsWith: "INV-" } }, orderBy: { numero: "desc" }, select: { numero: true, dataFattura: true, periodoA: true } }),
     db.portaleDatoGrezzo.findFirst({ where: { fonte: "fatture_in_revisione" }, orderBy: { periodo: "desc" }, select: { periodo: true } }),
   ]);

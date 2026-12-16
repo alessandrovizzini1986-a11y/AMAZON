@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { PORTALE, VERSIONE_SEGNALIBRO, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
+import { PORTALE, VERSIONE_MINIMA, VERSIONE_SEGNALIBRO, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
 import { mappa, mappaRotte } from "@/lib/portale-sync/mappers";
 import { VERSIONE_CONTRATTO, type Lotto } from "@/lib/portale-sync/lotto";
 import { chiudiGiro, pianoGiro, salvaLottoGiro, type PianoGiro } from "@/app/(app)/portale-amazon/actions";
 import { giroFatture, type EsitoFatture } from "./fatture";
+import { giroHarmony, type EsitoHarmony } from "./harmony";
 
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 
@@ -24,6 +25,7 @@ export function GiroClient() {
   const [fatte, setFatte] = useState(0);
   const [totali, setTotali] = useState(0);
   const [fine, setFine] = useState<string | null>(null);
+  const [vecchio, setVecchio] = useState(false);
   const partito = useRef(false);
   const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-40), { testo, tipo }]);
 
@@ -70,11 +72,16 @@ export function GiroClient() {
     };
 
     (async () => {
-      const esito = { chiamate: 0, salvate: 0, errori: 0, righeStazione: 0, righeDriver: 0, righeRotte: 0, periodoDa: "", periodoA: "", fermato: null as string | null, fatture: null as Omit<EsitoFatture, "fermato" | "numeri" | "rimandate"> | null };
+      const esito = { chiamate: 0, salvate: 0, errori: 0, righeStazione: 0, righeDriver: 0, righeRotte: 0, periodoDa: "", periodoA: "", fermato: null as string | null, fatture: null as Omit<EsitoFatture, "fermato" | "numeri" | "rimandate"> | null,
+        versionePreferito: 0, harmony: null as { modo: string; letti: number; giorni: number; errori: number; fermato: string | null } | null };
       let piano: PianoGiro | null = null;
       try {
         log("Collegamento al portale…");
-        if ((await saluta()) < VERSIONE_SEGNALIBRO) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Soldi → Amazon → Dati Amazon nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
+        esito.versionePreferito = await saluta();
+        if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Soldi → Amazon → Dati Amazon nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
+        // un preferito di prima fa il giro di sempre: gli mancano solo le letture nuove (Harmony), e alla fine si dice come rifarlo
+        const preferitoVecchio = esito.versionePreferito < VERSIONE_SEGNALIBRO;
+        if (preferitoVecchio && !modoFile) { setVecchio(true); log("Il preferito è di una versione vecchia: faccio il giro di sempre, senza le rotte e i km pagati di Harmony."); }
         const lc = await leggi({ percorso: "/performance/listCompanies", parametri: {} });
         if (lc.blocco) throw new Error(BLOCCHI[lc.blocco]);
         const co = (lc.body as { records?: { shortCode: string; companyId: string }[] })?.records?.[0];
@@ -133,7 +140,22 @@ export function GiroClient() {
         const f = await giroFatture(async (r) => { const x = await leggi(r); esito.chiamate++; setFatte((y) => y + 1); return x; }, log, (n) => setTotali((x) => x + n));
         esito.fatture = { nuove: f.nuove, errori: f.errori, inRevisione: f.inRevisione };
         if (f.fermato) { esito.fermato = f.fermato; throw new Error(BLOCCHI[f.fermato]); }
-        setFine(`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}. Fatture nuove: ${f.nuove}${f.nuove ? " (le righe da incollare in fatt_2026 sono in Fatture → Importa)" : ""}${f.errori ? `, ${f.errori} da caricare a mano` : ""}. Puoi chiudere questa finestra.`);
+        // Harmony: per ultimo, così se Amazon lo ferma il resto del giro è già salvato
+        let h: EsitoHarmony | null = null;
+        if (!preferitoVecchio) {
+          try {
+            h = await giroHarmony(piano.giroId, stazioni, async (r) => { const x = await leggi(r); esito.chiamate++; setFatte((y) => y + 1); return x; }, log, (n) => setTotali((x) => x + n));
+            esito.harmony = { modo: h.modo, letti: h.letti, giorni: h.giorni, errori: h.errori, fermato: h.fermato ?? null };
+          } catch (e) { log(`Harmony non letto: ${e instanceof Error ? e.message.slice(0, 200) : e}. Il resto del giro è salvo.`, "errore"); }
+        }
+        const frasi = [
+          `Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}.`,
+          `Fatture nuove: ${f.nuove}${f.nuove ? " (le trovi in Fatture → Importa, riquadro «Arrivate dal giro del portale»)" : ""}${f.errori ? `, ${f.errori} da caricare a mano (vedi le righe rosse qui sotto)` : ""}${f.rimandate ? `, ${f.rimandate} al prossimo giro` : ""}.`,
+          h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in Dati Amazon)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (si riprova)" : `${h.errori} non letti (si riprovano)`}` : ""}${h.fermato ? `. Amazon ha fermato Harmony (${h.fermato}): il resto del giro è salvo` : ""}.` : "",
+          preferitoVecchio ? "Il tuo preferito è vecchio: rifallo (un minuto) per avere anche le rotte e i km pagati di Harmony." : "",
+          "Puoi chiudere questa finestra.",
+        ];
+        setFine(frasi.filter(Boolean).join(" "));
       } catch (e) {
         setFine(e instanceof Error ? e.message : String(e));
       } finally {
@@ -156,6 +178,12 @@ export function GiroClient() {
       <ul className="max-h-[50vh] overflow-auto text-xs">
         {righe.map((r, i) => <li key={i} className={r.tipo === "errore" ? "text-danger" : r.tipo === "ok" ? "text-ink" : "text-ink-muted"}>{r.testo}</li>)}
       </ul>
+      {fine && vecchio && (
+        <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
+          <b>Rifai il preferito (un minuto, una volta sola).</b> In Dati Amazon trascina di nuovo «FleetDSP – Giro portale» nella barra dei preferiti e cancella quello vecchio: da domani il giro prende anche le rotte e i km pagati di Harmony.{" "}
+          <a className="font-semibold underline" href="/portale-amazon#giro" target="_blank" rel="noopener">Apri Dati Amazon</a>
+        </p>
+      )}
       {fine && <a className="btn-secondary self-start" href="/portale-amazon" target="_blank" rel="noopener">Apri Dati Amazon</a>}
     </div>
   );

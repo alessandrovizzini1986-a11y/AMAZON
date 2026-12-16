@@ -1,7 +1,9 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { giorniHarmony, sostituisce, type GiornoHarmony, type RottaHarmony } from "@/domain/harmony";
+import { domenicaDi, giorniHarmony, sostituisce, type GiornoHarmony, type RottaHarmony } from "@/domain/harmony";
+import { modoHarmony, SETTIMANE_INDIETRO, type ModoHarmony, type SettimanaNelSito } from "@/domain/harmonyGiro";
+import { getConfigRaw } from "@/lib/config";
 
 /**
  * Salvataggio delle rotte di Harmony (ZIP settimanale, regole in src/domain/harmony.ts). Per ogni station e giorno del file:
@@ -79,5 +81,71 @@ export async function statoHarmony(giorni = 35) {
       daVerificare: r.daVerificare, pacchi: r.pacchi, kmControllo: n(r.kmControllo), swaMancanti: r.swaMancanti ? r.swaMancanti.split(",") : [],
       estrattoIl: r.estrattoIl.toISOString(), rottePrima: r.rottePrima, kmPrima: n(r.kmPrima),
     })),
+  };
+}
+
+// ── Fase 2: lo ZIP lo scarica il giro del portale (regole in src/domain/harmonyGiro.ts) ─────────────────────────────────────────
+
+export const modoHarmonySito = async (): Promise<ModoHarmony> => modoHarmony(await getConfigRaw("portale.harmony").catch(() => "prova"));
+
+const indietro = (giorno: string, n: number) => { const d = new Date(`${giorno}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+
+/** Cosa il sito sa delle ultime settimane di ogni station: ultimo file letto (a mano o dal giro) e giorni che Amazon può ancora cambiare. */
+export async function settimaneHarmonyNelSito(oggi: string): Promise<SettimanaNelSito[]> {
+  const dal = indietro(domenicaDi(oggi), 7 * SETTIMANE_INDIETRO);
+  const [imp, reg, giorni] = await Promise.all([
+    db.harmonyImport.groupBy({ by: ["stazione", "settimana"], where: { settimana: { gte: dal } }, _max: { estrattoIl: true } }),
+    db.portaleSyncPeriodo.findMany({ where: { fonte: "harmony", periodo: { gte: dal }, esito: { in: ["ok", "vuoto"] } }, select: { stazione: true, periodo: true, aggiornatoIl: true } }),
+    db.harmonyGiorno.findMany({ where: { data: { gte: dal } }, select: { data: true, stazione: true, provvisorie: true, daVerificare: true, swaMancanti: true } }),
+  ]);
+  const m = new Map<string, SettimanaNelSito>();
+  const riga = (stazione: string, domenica: string) => m.get(`${stazione}|${domenica}`) ?? m.set(`${stazione}|${domenica}`, { stazione, domenica, lettaIl: null, aperti: 0 }).get(`${stazione}|${domenica}`)!;
+  const letta = (r: SettimanaNelSito, quando: Date | null) => { const t = quando?.toISOString() ?? null; if (t && (!r.lettaIl || t > r.lettaIl)) r.lettaIl = t; };
+  for (const i of imp) for (const st of i.stazione.split(",")) letta(riga(st, i.settimana), i._max.estrattoIl);
+  for (const r of reg) letta(riga(r.stazione, r.periodo), r.aggiornatoIl);
+  for (const g of giorni) if (g.provvisorie > 0 || g.daVerificare > 0 || g.swaMancanti) riga(g.stazione, domenicaDi(g.data)).aperti++;
+  return [...m.values()];
+}
+
+export type GiornoProva = { data: string; stazione: string; rotte: number; km: number; kmControllo: number | null; provvisorie: number; rotteSwa: number; daVerificare: number; kmTornano: boolean | null };
+
+/** Registro di una lettura di Harmony fatta dal giro. In prova i giorni letti si tengono da parte (PortaleDatoGrezzo), senza toccare le tabelle di Harmony. */
+export async function registraLetturaHarmony(x: { giroId: string; stazione: string; domenica: string; esito: "ok" | "vuoto" | "errore"; errore: string | null; estrattoIl: string | null; giorni: GiornoProva[] }) {
+  const modo = await modoHarmonySito();
+  if (modo === "spento") return { modo };
+  const fonte = modo === "attivo" ? "harmony" : "harmony_prova";
+  const chiave = { fonte_stazione_periodo: { fonte, stazione: x.stazione, periodo: x.domenica } };
+  const prima = await db.portaleSyncPeriodo.findUnique({ where: chiave, select: { esito: true, tentativi: true } });
+  const dati = { esito: x.esito, righe: x.giorni.reduce((t, g) => t + g.rotte, 0), errore: x.errore?.slice(0, 500) ?? null, giroId: x.giroId, tentativi: x.esito === "errore" && prima?.esito === "errore" ? prima.tentativi + 1 : 1 };
+  // un errore non cancella una settimana già letta bene: resta com'è, si annota solo l'errore
+  if (x.esito === "errore" && prima && prima.esito !== "errore") await db.portaleSyncPeriodo.update({ where: chiave, data: { errore: dati.errore, giroId: x.giroId } });
+  else await db.portaleSyncPeriodo.upsert({ where: chiave, create: { fonte, stazione: x.stazione, periodo: x.domenica, ...dati }, update: dati });
+  if (modo === "prova") for (const g of x.giorni) {
+    const d = { ...g, estrattoIl: x.estrattoIl, chiesta: x.stazione };
+    await db.portaleDatoGrezzo.upsert({ where: { fonte_stazione_periodo_chiave: { fonte: "harmony_prova", stazione: g.stazione, periodo: g.data, chiave: "-" } }, create: { fonte: "harmony_prova", stazione: g.stazione, periodo: g.data, chiave: "-", dati: d }, update: { dati: d } });
+  }
+  return { modo };
+}
+
+/** Per la pagina Dati Amazon: come va Harmony nel giro (modo, ultime letture, errori) e, in prova, i giorni letti accanto a quelli del sito. */
+export async function harmonyDalGiro(oggi: string) {
+  const dal = indietro(domenicaDi(oggi), 7 * SETTIMANE_INDIETRO);
+  const modo = await modoHarmonySito();
+  const [registro, prova, importi] = await Promise.all([
+    db.portaleSyncPeriodo.findMany({ where: { fonte: { in: ["harmony", "harmony_prova"] }, periodo: { gte: dal } }, orderBy: { aggiornatoIl: "desc" }, select: { fonte: true, stazione: true, periodo: true, esito: true, errore: true, tentativi: true, aggiornatoIl: true } }),
+    modo === "prova" ? db.portaleDatoGrezzo.findMany({ where: { fonte: "harmony_prova", periodo: { gte: dal } }, orderBy: [{ periodo: "desc" }, { stazione: "asc" }], select: { dati: true, aggiornatoIl: true } }) : Promise.resolve([]),
+    db.harmonyImport.findMany({ where: { nomeFile: { startsWith: "Giro portale" }, settimana: { gte: dal } }, orderBy: { caricatoIl: "desc" }, take: 60, select: { stazione: true, settimana: true, caricatoIl: true, avvisi: true } }),
+  ]);
+  // avvisi dell'ultima lettura di ogni station e settimana (escluse da decidere, km che non tornano con il riepilogo di Amazon)
+  const visti = new Set<string>();
+  const avvisi = importi.filter((i) => { const k = `${i.stazione}|${i.settimana}`; if (visti.has(k)) return false; visti.add(k); return true; })
+    .flatMap((i) => (Array.isArray(i.avvisi) ? (i.avvisi as unknown[]).map(String) : [])).slice(0, 20);
+  const giorni = prova.map((p) => ({ ...(p.dati as unknown as GiornoProva & { estrattoIl: string | null }), lettoIl: p.aggiornatoIl.toISOString() }));
+  const nelSito = giorni.length ? await giorniSalvatiHarmony(giorni.map((g) => ({ data: g.data, stazione: g.stazione }))) : [];
+  const ultima = registro[0]?.aggiornatoIl.toISOString() ?? null;
+  return {
+    modo, ultima, avvisi,
+    errori: registro.filter((r) => r.esito === "errore").map((r) => ({ stazione: r.stazione, settimana: r.periodo, errore: r.errore ?? "", volte: r.tentativi, prova: r.fonte === "harmony_prova" })),
+    prova: giorni.map((g) => { const s = nelSito.find((x) => x.data === g.data && x.stazione === g.stazione); return { ...g, sito: s ? { rotte: s.rotte, km: s.km, estrattoIl: s.estrattoIl } : null }; }),
   };
 }

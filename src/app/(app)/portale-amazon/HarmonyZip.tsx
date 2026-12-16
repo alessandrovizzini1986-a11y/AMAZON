@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { ZONA_HARMONY } from "@/domain/riconosciFile";
-import { eServiceDetails, eWeeklyReport, leggiFileHarmony, type FileHarmony } from "@/domain/harmony";
+import { kmControlloDi, leggiZipHarmony, type ZipHarmony } from "@/lib/portale-sync/harmonyZip";
 import { giorniHarmonyNelSito, importaHarmony } from "./actions";
 
-type Letto = { nome: string; estrattoIl: string; f: FileHarmony };
+type Letto = ZipHarmony;
 type NelSito = Awaited<ReturnType<typeof giorniHarmonyNelSito>>;
 
 const n = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 0 });
@@ -15,19 +15,7 @@ const gg = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("it-IT",
 const ora = (iso: string) => new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" });
 const diff = (x: number, p: number | null | undefined) => (p === null || p === undefined ? "nuovo" : x === p ? "uguale" : `${x > p ? "+" : ""}${n(x - p)}`);
 
-/** Legge lo ZIP nel browser: i nomi dei driver servono solo a contare i driver della rotta e non lasciano il PC. */
-async function leggiZip(file: File): Promise<Letto> {
-  const { default: JSZip } = await import("jszip");
-  const z = await JSZip.loadAsync(await file.arrayBuffer());
-  const nomi = Object.keys(z.files).filter((x) => !z.files[x].dir);
-  const sd = nomi.find(eServiceDetails);
-  if (!sd) throw new Error(`${file.name}: non c'è il «Service Details Report». È lo ZIP dell'«Esportazione settimanale» di Harmony?`);
-  const wr = nomi.find(eWeeklyReport);
-  const f = leggiFileHarmony(await z.files[sd].async("string"), wr ? await z.files[wr].async("string") : null);
-  if (!wr) f.avvisi.push("Nello ZIP non c'è il «Weekly Report»: i km non si possono controllare con il riepilogo di Amazon.");
-  // l'ora dei file dentro lo ZIP è in UTC (verificato il 16/12/2026): JSZip la legge già così
-  return { nome: file.name, estrattoIl: z.files[sd].date.toISOString(), f };
-}
+const leggiZip = async (file: File): Promise<Letto> => leggiZipHarmony(await file.arrayBuffer(), file.name);
 
 export function HarmonyZip() {
   const router = useRouter();
@@ -51,7 +39,7 @@ export function HarmonyZip() {
     const frasi: string[] = [];
     try {
       for (const l of letti) {
-        const kmControllo = Object.fromEntries(l.f.giorni.filter((g) => g.kmControllo !== null).map((g) => [`${g.stazione}|${g.data}`, g.kmControllo!]));
+        const kmControllo = kmControlloDi(l.f);
         const r = await importaHarmony({ nomeFile: l.nome, estrattoIl: l.estrattoIl, rotte: l.f.rotte, kmControllo, avvisi: l.f.avvisi });
         frasi.push(`${l.f.stazione}: ${r.giorni.length - r.saltati} giorni salvati (${n(r.km)} km)${r.saltati ? `, ${r.saltati} lasciati come sono perché nel sito c'è un file estratto dopo` : ""}`);
       }

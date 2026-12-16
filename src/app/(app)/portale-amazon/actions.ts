@@ -54,14 +54,16 @@ export async function salvaLottoGiro(lotto: unknown) {
   return salvaLotto(lotto);
 }
 
-const Esito = z.object({ chiamate: z.number().int(), salvate: z.number().int(), errori: z.number().int(), righeStazione: z.number().int(), righeDriver: z.number().int(), righeRotte: z.number().int(), periodoDa: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), periodoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), fermato: z.string().max(200).nullable(), fatture: z.object({ nuove: z.number().int(), errori: z.number().int(), inRevisione: z.number().int() }).nullable().optional() });
+const Esito = z.object({ chiamate: z.number().int(), salvate: z.number().int(), errori: z.number().int(), righeStazione: z.number().int(), righeDriver: z.number().int(), righeRotte: z.number().int(), periodoDa: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), periodoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), fermato: z.string().max(200).nullable(), fatture: z.object({ nuove: z.number().int(), errori: z.number().int(), inRevisione: z.number().int() }).nullable().optional(),
+  versionePreferito: z.number().int().min(0).max(99).optional(),
+  harmony: z.object({ modo: z.string().max(10), letti: z.number().int(), giorni: z.number().int(), errori: z.number().int(), fermato: z.string().max(20).nullable() }).nullable().optional() });
 
 /** Fine del giro: il caricamento risulta fatto (semafori, "caricato fino a"), i driver nuovi si collegano alle persone. */
 export async function chiudiGiro(giroId: string, esito: z.infer<typeof Esito>) {
   const user = await requireGiro();
   const e = Esito.parse(esito);
   const imp = await db.portaleImport.findFirst({ where: { versioneEstrattore: `giro:${z.string().uuid().parse(giroId)}` }, select: { id: true } });
-  if (imp) await db.portaleImport.update({ where: { id: imp.id }, data: { completato: !e.fermato && e.salvate > 0, nuove: e.salvate, righeStazione: e.righeStazione, righeDriver: e.righeDriver, righeRotte: e.righeRotte, periodoDa: e.periodoDa, periodoA: e.periodoA, avvisi: { chiamate: e.chiamate, errori: e.errori, fermato: e.fermato } } });
+  if (imp) await db.portaleImport.update({ where: { id: imp.id }, data: { completato: !e.fermato && e.salvate > 0, nuove: e.salvate, righeStazione: e.righeStazione, righeDriver: e.righeDriver, righeRotte: e.righeRotte, periodoDa: e.periodoDa, periodoA: e.periodoA, avvisi: { chiamate: e.chiamate, errori: e.errori, fermato: e.fermato, versionePreferito: e.versionePreferito ?? null, harmony: e.harmony ?? null } } });
   // registro: le fatture si guardano a ogni giro (un periodo per giorno, station "*")
   if (e.fatture) {
     const oggi = oggiRoma();
@@ -131,4 +133,51 @@ export async function importaHarmony(input: { nomeFile: string; estrattoIl: stri
   await audit({ userId: user.id, action: "portale.harmony", entity: "HarmonyGiorno", meta: { file: x.nomeFile, estrattoIl: x.estrattoIl, giorni: esito.giorni.length, saltati: esito.saltati, rotte: esito.rotte, km: esito.km } });
   revalidatePath("/portale-amazon");
   return esito;
+}
+
+// ── Harmony fase 2: lo ZIP settimanale lo scarica il giro (titolare 16/12/2026, regole in src/domain/harmonyGiro.ts) ────────────
+
+/** Gli ZIP di Harmony da chiedere in questo giro: prima le 7 DS, poi le altre station del portale. */
+export async function pianoHarmony(input: { stazioni: z.infer<typeof Stazione>[] }) {
+  await requireGiro();
+  const portale = z.array(Stazione).max(100).parse(input.stazioni);
+  const oggi = oggiRoma();
+  const { modoHarmonySito, settimaneHarmonyNelSito } = await import("@/lib/portale-sync/harmony");
+  const { settimaneDaLeggere } = await import("@/domain/harmonyGiro");
+  const { DS_FATTURATO } = await import("@/domain/fatture/fatturato");
+  const modo = await modoHarmonySito();
+  if (modo === "spento") return { modo, oggi, rimandate: 0, letture: [] };
+  const volute = await stazioniGiro(oggi);
+  const peso = (c: string) => (DS_FATTURATO.includes(c) ? 0 : 1);
+  const st = portale.filter((s) => volute.includes(s.codice) && /^[A-Z]{3}\d$/.test(s.codice) && s.serviceAreaId).sort((a, b) => peso(a.codice) - peso(b.codice) || a.codice.localeCompare(b.codice));
+  const { letture, rimandate } = settimaneDaLeggere(oggi, st.map((s) => s.codice), modo === "attivo" ? await settimaneHarmonyNelSito(oggi) : [], modo);
+  return { modo, oggi, rimandate, letture: letture.map((l) => ({ ...l, serviceAreaId: st.find((s) => s.codice === l.stazione)!.serviceAreaId })) };
+}
+
+const GiornoProvaZ = z.object({
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), stazione: z.string().regex(/^[A-Z]{3}\d$/), rotte: z.number().int().min(0).max(5000), km: z.number().min(0).max(1e6),
+  kmControllo: z.number().min(0).max(1e6).nullable(), provvisorie: z.number().int().min(0).max(5000), rotteSwa: z.number().int().min(0).max(5000), daVerificare: z.number().int().min(0).max(5000), kmTornano: z.boolean().nullable(),
+}).strict();
+
+/** Esito di una lettura di Harmony del giro: va nel registro; in prova i giorni letti si tengono da parte per la pagina. */
+export async function registraHarmonyGiro(input: { giroId: string; stazione: string; domenica: string; esito: "ok" | "vuoto" | "errore"; errore?: string | null; estrattoIl?: string | null; giorni?: unknown[] }) {
+  await requireGiro();
+  const x = z.object({
+    giroId: z.string().uuid(), stazione: z.string().regex(/^[A-Z]{3}\d$/), domenica: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), esito: z.enum(["ok", "vuoto", "errore"]),
+    errore: z.string().max(500).nullable().optional(), estrattoIl: z.string().datetime().nullable().optional(), giorni: z.array(GiornoProvaZ).max(40).optional(),
+  }).parse(input);
+  const { registraLetturaHarmony } = await import("@/lib/portale-sync/harmony");
+  return registraLetturaHarmony({ ...x, errore: x.errore ?? null, estrattoIl: x.estrattoIl ?? null, giorni: x.giorni ?? [] });
+}
+
+/** Il super admin ha visto che i numeri della prova tornano: da ora il giro salva Harmony da solo (o torna in prova, o lo spegne). */
+export async function impostaHarmony(modo: "prova" | "attivo" | "spento") {
+  const user = await requireGiro();
+  if (!user.superAdmin) throw new Error("Lo decide il super admin");
+  const valore = z.enum(["prova", "attivo", "spento"]).parse(modo);
+  const { CONFIG_DEFAULTS } = await import("@/lib/config");
+  await db.appConfig.upsert({ where: { key: "portale.harmony" }, create: { key: "portale.harmony", value: valore, type: "string", description: CONFIG_DEFAULTS["portale.harmony"].description, updatedById: user.id }, update: { value: valore, updatedById: user.id } });
+  await audit({ userId: user.id, action: "portale.harmony.modo", entity: "AppConfig", entityId: "portale.harmony", meta: { modo: valore } });
+  revalidatePath("/portale-amazon");
+  return { modo: valore };
 }

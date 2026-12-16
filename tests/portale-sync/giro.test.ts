@@ -24,7 +24,15 @@ describe("segnalibro del giro", () => {
     expect(c).toContain(`V=${VERSIONE_SEGNALIBRO}`);
     expect(c).toContain('m.tipo==="ciao"');
     expect(c).toContain("%PDF-");
-    expect(c).toContain("r.pdf?[r.pdf]:[]");
+    expect(c).toContain("r.pdf?[r.pdf]:r.zip?[r.zip]:[]");
+  });
+  it("versione 3: passa anche gli ZIP di Harmony, solo se iniziano con PK, e fa sempre e solo GET", () => {
+    const c = decodeURIComponent(codiceSegnalibro("https://fleet.example.it").slice("javascript:".length));
+    expect(c).toContain(",V=3;");
+    expect(c).toContain('h.slice(0,2)==="PK"');
+    expect(c).toContain('"/harmony/api/"');
+    expect(c).not.toMatch(/method\s*:/);
+    expect(c).not.toContain("document.cookie");
   });
 });
 

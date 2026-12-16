@@ -4,6 +4,8 @@ import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { ArchivioClient, type Registrato } from "./ArchivioClient";
+import { coperturaPortaleMese } from "@/lib/presenze/csvAmazon";
+import { coperturaMese } from "@/domain/presenze/csvAddetti";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Archivio presenze — FleetDSP" };
@@ -27,17 +29,19 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
   } catch {
     tableMissing = true;
   }
+  // i giorni che il giro del portale ha già letto: non sono CSV mancanti, e il CSV del mese si scarica da qui
+  const portale = await coperturaPortaleMese(mese).catch(() => coperturaMese(mese, [], new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })));
   return (
     <div>
       <PageHeader
         eyebrow="Persone · Presenze · passo 1"
         title="Presenze: archivio dei file del tracking"
-        subtitle="Trascina qui CSV Amazon, tracking SIC/STD e export Zucchetti, anche tutti insieme. I file vanno anche sul sito per qualche settimana: chi apre le Presenze da un altro PC li trova già pronti."
+        subtitle="Trascina qui tracking SIC/STD e export Zucchetti, anche tutti insieme. I pacchi per driver di Amazon arrivano da soli con il giro del portale: il CSV non serve più caricarlo, e quello del mese si scarica qui sotto. I file vanno anche sul sito per qualche settimana: chi apre le Presenze da un altro PC li trova già pronti."
       />
       {tableMissing && (
         <p className="mb-4 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Registro file non ancora attivo su questo database: i file restano comunque disponibili su questo PC.</p>
       )}
-      <ArchivioClient mese={mese} registrati={registrati} canRun={can(user, "presenze.run")} />
+      <ArchivioClient mese={mese} registrati={registrati} canRun={can(user, "presenze.run")} portale={portale} />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 // Passo «fatture» del giro: elenco delle fatture sul portale, PDF delle sole fatture che il sito non ha, lettura nel browser
-// con lo stesso lettore di Fatture → Importa, registrazione "da incollare in fatt_2026". Il PDF resta in memoria e si butta.
+// con lo stesso lettore di Fatture → Importa, registrazione "da incollare in fatt_2026". Il PDF va anche nell'archivio condiviso
+// del sito, nella stessa sezione dei PDF trascinati a mano (titolare 16/12/2026: «si autocarica i pdf?»): così si ritrova e,
+// se il sito non è riuscito a leggerlo, si ricarica da «Dall'archivio» senza riscaricarlo dal portale.
 import { COMBINAZIONI, elencoDaRighe } from "@/lib/portale-sync/fatture";
 import { FATTURE, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
 import { parseInvoice } from "@/domain/fatture/parser";
@@ -9,7 +11,20 @@ import { daRigaPdf, ordinaRighe } from "@/domain/fatture/righe";
 import { fatturaDaRegistrare, lottiFatture, type FatturaDaRegistrare } from "@/domain/fatture/daRegistrare";
 import { pagineDaPdf } from "@/lib/fatture/pdf";
 import { sha256 } from "@/lib/presenze/riconosci";
+import { condividi } from "@/lib/fileCondivisi";
+import { DESTINAZIONI } from "@/domain/riconosciFile";
 import { fattureDaPrendere, registraFattureGiro } from "@/app/(app)/portale-amazon/actions";
+
+/** Zona di Fatture → Importa: i PDF del giro stanno insieme a quelli trascinati lì. */
+const IMPORTA = DESTINAZIONI.fatture;
+/** Mette il PDF nell'archivio condiviso. Chi fa il giro senza poter aprire Fatture → Importa lo lascia sotto Dati Amazon. Non blocca mai il giro. */
+async function archiviaPdf(pdf: ArrayBuffer, nome: string) {
+  try {
+    const file = new File([pdf.slice(0)], nome, { type: "application/pdf" });
+    if (!(await condividi([file], { sezione: IMPORTA.zona!, pagina: IMPORTA.href, riservato: false })))
+      await condividi([file], { sezione: "Fatture dal giro del portale", pagina: "/portale-amazon", riservato: false });
+  } catch { /* l'archivio è un di più: la fattura è già letta */ }
+}
 
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 export type EsitoFatture = { nuove: number; errori: number; inRevisione: number; rimandate: number; fermato: Risposta["blocco"] | null; numeri: string[] };
@@ -43,6 +58,7 @@ export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, lo
     if (x.blocco) { esito.fermato = x.blocco; break; }
     if (!x.pdf) { esito.errori++; log(`Fattura ${f.numero}: PDF non scaricato (${x.errore ?? x.status})`, "errore"); continue; }
     const nome = `${f.ds}-${f.numero}.pdf`;
+    await archiviaPdf(x.pdf, nome);
     try {
       const fattura = parseInvoice(await pagineDaPdf(x.pdf), nome);
       const err = erroreFattura(fattura);

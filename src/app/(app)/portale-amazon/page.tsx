@@ -4,7 +4,7 @@ import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { db } from "@/lib/db";
 import { FONTI } from "@/lib/portale-sync/catalogo";
-import { PORTALE } from "@/lib/portale-sync/giro";
+import { PORTALE, VERSIONE_SEGNALIBRO } from "@/lib/portale-sync/giro";
 import { CATEGORIE, NOMI_CATEGORIA } from "@/lib/portale-sync/rotte-vs-forecast";
 import { impostazioniGiro, oggiRoma, requireGiro, rotteForecastSettimana, scadenzeGiro, statoDatiAmazon } from "@/lib/portale-sync/server";
 import { can, type Action } from "@/lib/rbac";
@@ -12,7 +12,8 @@ import { Segnalibro } from "./Segnalibro";
 import { ApriDaHash } from "@/components/ApriDaHash";
 import { FileRecupero } from "./FileRecupero";
 import { HarmonyZip } from "./HarmonyZip";
-import { statoHarmony } from "@/lib/portale-sync/harmony";
+import { harmonyDalGiro, statoHarmony } from "@/lib/portale-sync/harmony";
+import { HarmonyModo } from "./HarmonyModo";
 import { incentiviPeak } from "@/lib/incentivi/peak";
 import { ImportaClient as FileEstrattore } from "../costo-pacco/importa/ImportaClient";
 
@@ -24,7 +25,7 @@ const segno = (n: number) => (n > 0 ? `+${n.toLocaleString("it-IT")}` : n.toLoca
 const pct = (p: number | null) => (p === null ? "—" : `${p > 0 ? "+" : ""}${p.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`);
 const colore = (p: number | null) => (p === null ? "" : p <= -5 ? "text-danger" : p >= 5 ? "text-ok" : "");
 const quando = (d: Date | string) => new Date(d).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" });
-const NOMI: Record<string, string> = { ...Object.fromEntries(FONTI.map((f) => [f.id, f.descrizione])), fatture: "Fatture" };
+const NOMI: Record<string, string> = { ...Object.fromEntries(FONTI.map((f) => [f.id, f.descrizione])), fatture: "Fatture", harmony: "Rotte e km pagati (Harmony)", harmony_prova: "Rotte e km pagati (Harmony, in prova)" };
 const gg = (d: string | null | undefined) => (!d ? "—" : /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split("-").reverse().join("/") : d.replace("-W", " sett. "));
 const SETTIMANALI: Record<string, string> = {
   qualita_stazione_settimana: "Qualità per station (scorecard: DCR, POD, CC…)", qualita_driver_settimana: "Qualità per driver", sicurezza_stazione_settimana: "Sicurezza per station",
@@ -49,7 +50,7 @@ const RECAP: { href: string; label: string; descr: string; perm?: Action; superA
 export default async function PortaleAmazonPage() {
   const user = await requireGiro();
   const oggi = oggiRoma();
-  const [rf, scad, { orario, soglia, budget }, ultimo, errori, dati, har] = await Promise.all([
+  const [rf, scad, { orario, soglia, budget }, ultimo, errori, dati, har, hg, mioGiro] = await Promise.all([
     rotteForecastSettimana(oggi),
     scadenzeGiro(oggi),
     impostazioniGiro(),
@@ -57,36 +58,50 @@ export default async function PortaleAmazonPage() {
     db.portaleSyncPeriodo.findMany({ where: { esito: "errore" }, orderBy: { aggiornatoIl: "desc" }, take: 15 }),
     statoDatiAmazon(),
     statoHarmony(),
+    harmonyDalGiro(oggi),
+    db.portaleImport.findFirst({ where: { caricatoDaId: user.id, versioneEstrattore: { startsWith: "giro:" }, nomeFile: { startsWith: "Giro portale" } }, orderBy: { creatoIl: "desc" }, select: { avvisi: true } }),
   ]);
+  // chi ha già fatto un giro con il preferito di prima lo deve rifare una volta: il sito glielo dice finché non lo vede fare un giro con quello nuovo
+  const versioneMia = mioGiro ? Number((mioGiro.avvisi as { versionePreferito?: number } | null)?.versionePreferito ?? 2) : null;
+  const preferitoVecchio = versioneMia !== null && versioneMia < VERSIONE_SEGNALIBRO;
+  const provaOk = hg.prova.filter((g) => g.kmTornano !== false && (!g.sito || (g.sito.rotte === g.rotte && Math.abs(g.sito.km - g.km) <= 0.5)));
+  const provaNo = hg.prova.filter((g) => !provaOk.includes(g));
   const peak = await incentiviPeak(oggi).catch(() => null);
   const livelliOra = peak?.livelli.filter((l) => l.inizio <= oggi) ?? [];
   const recap = RECAP.filter((r) => (!r.perm || can(user, r.perm)) && (!r.superAdmin || user.superAdmin));
   const vai = (href: string, label: string) => recap.some((r) => r.href === href) ? <Link key={href} className="underline" href={href}>{label}</Link> : null;
   const tipi: { nome: string; guida: string; da: string; a: string; righe: number; usi: (React.ReactNode | null)[] }[] = [
     { nome: "Pacchi, DNR e resi per station e giorno", guida: "spediti, consegnati, DNR, resi e rotte del portale, per station", da: gg(dati.stazione.da), a: gg(dati.stazione.a), righe: dati.stazione.righe, usi: [vai("/costo-pacco", "Costo per pacco"), vai("/presenze", "Presenze")] },
-    { nome: "Pacchi e DNR per driver e giorno", guida: "gli stessi numeri per driver (i nomi stanno solo nell'anagrafica dei driver)", da: gg(dati.driver.da), a: gg(dati.driver.a), righe: dati.driver.righe, usi: [vai("/costo-pacco/driver", "Driver"), vai("/costo-pacco", "Costo per pacco")] },
+    { nome: "Pacchi e DNR per driver e giorno", guida: "gli stessi numeri per driver (i nomi stanno solo nell'anagrafica dei driver)", da: gg(dati.driver.da), a: gg(dati.driver.a), righe: dati.driver.righe, usi: [vai("/costo-pacco/driver", "Driver"), vai("/costo-pacco", "Costo per pacco"), can(user, "presenze.view") ? <Link key="csv" className="underline" href="/presenze/archivio#csv-amazon">Scarica il CSV del mese</Link> : null] },
     { nome: "Rotte per giorno", guida: "una riga per rotta: driver, stop, pacchi, durata (il portale le tiene 92 giorni)", da: gg(dati.rotte.da), a: gg(dati.rotte.a), righe: dati.rotte.righe, usi: [vai("#forecast", "Rotte contro forecast"), vai("/costo-pacco/qualita", "Qualità dei dati")] },
     { nome: "Rotte di oggi (provvisorie)", guida: "le rotte del giorno lette dall'ultimo giro: si sostituiscono a ogni giro e spariscono quando arrivano quelle definitive", da: "oggi", a: dati.live.ultimo ? `giro delle ${quando(dati.live.ultimo).slice(-5)}` : "—", righe: dati.live.righe, usi: [vai("#forecast", "Rotte contro forecast")] },
     ...dati.settimanali.map((x) => ({ nome: SETTIMANALI[x.fonte] ?? NOMI[x.fonte] ?? x.fonte, guida: "dato settimanale salvato così come lo dà il portale, senza i nomi dei driver: per ora nessuna pagina lo mostra", da: gg(x.da), a: gg(x.a), righe: x.righe, usi: ["salvato, recap in arrivo"] })),
-    { nome: "Rotte e km pagati (Harmony)", guida: "una riga per rotta pagata: tipo, km pagati da Amazon, pacchi e se è provvisoria; dallo ZIP settimanale di Harmony caricato qui sotto", da: gg(har.da), a: gg(har.a), righe: har.righe, usi: [vai("#harmony", "Rotte e km pagati")] },
+    { nome: "Rotte e km pagati (Harmony)", guida: "una riga per rotta pagata: tipo, km pagati da Amazon, pacchi e se è provvisoria; dallo ZIP settimanale di Harmony, scaricato dal giro o caricato a mano qui sotto", da: gg(har.da), a: gg(har.a), righe: har.righe, usi: [vai("#harmony", "Rotte e km pagati")] },
     { nome: "Fatture", guida: `l'ultima fattura del registro${dati.fatture.inRevisione ? `; sul portale ${dati.fatture.inRevisione} in revisione da Amazon al ${gg(dati.fatture.revisioneAl)} (non si importano finché non sono definitive)` : ""}`, da: dati.fatture.ultima ?? "—", a: gg(dati.fatture.finoAl), righe: 0, usi: [vai("/fatture-amazon/registro", "Fatture"), vai("/fatture-amazon/fatturato", "Fatturato"), vai("/fatture-amazon/contestare", "Rotte da contestare")] },
   ];
   const fattoOggi = !!ultimo?.completato && oggiRoma(ultimo.creatoIl) === oggi;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Soldi · Amazon" title="Dati Amazon" subtitle={`Tutti i dati del portale Amazon in un posto. Un solo preferito li scarica: ogni giorno alle ${orario} il sito vi chiede il giro e si prende da solo pacchi, DNR, rotte, qualità e fatture nuove. Qui vedete cosa c'è e da qui andate ai recap.`} />
+      <PageHeader eyebrow="Soldi · Amazon" title="Dati Amazon" subtitle={`Tutti i dati del portale Amazon in un posto. Un solo preferito li scarica: ogni giorno alle ${orario} il sito vi chiede il giro e si prende da solo pacchi, DNR, rotte, qualità, fatture nuove e le rotte e i km pagati di Harmony. Qui vedete cosa c'è e da qui andate ai recap.`} />
 
-      <section className="card p-4 text-sm md:p-5">
+      <section id="giro" className="card scroll-mt-20 p-4 text-sm md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Il giro di oggi {fattoOggi ? <span className="text-sm font-normal text-ok">fatto alle {quando(ultimo!.creatoIl).slice(-5)}</span> : <span className="text-sm font-normal text-warn">da fare</span>}<Guida
           cosa="Come si fa il giro del portale Amazon: tre passi, pochi minuti."
           da="Il portale logistics.amazon.it, con la vostra sessione: il sito non vede password né codici."
-          come={`Il segnalibro apre una finestra del sito, che chiede al portale solo quello che manca (al massimo ${budget} letture per giro, una ogni 1,5 secondi) e lo salva: pacchi e DNR per station e driver, rotte, qualità e sicurezza, le rotte di oggi e le fatture nuove (i PDF si leggono nella finestra e non si conservano; quelle in revisione da Amazon no).`}
+          come={`Il segnalibro apre una finestra del sito, che chiede al portale solo quello che manca (al massimo ${budget} letture per giro, una ogni 1,5 secondi) e lo salva: pacchi e DNR per station e driver, rotte, qualità e sicurezza, le rotte di oggi, le fatture nuove (i PDF si leggono nella finestra e vanno nell'archivio del sito come quelli trascinati a mano; quelle in revisione da Amazon no) e, per ultimi, le rotte e i km pagati di Harmony.`}
           perche="Il portale cancella i dati dopo qualche settimana (rotte dopo 92 giorni, driver dopo 53 settimane): con il giro di ogni giorno il sito li tiene tutti e i confronti sono sempre aggiornati." /></h2>
         <ol className="mb-3 list-decimal pl-5">
           <li>La prima volta, su ogni computer: trascina il pulsante qui sotto nella barra dei preferiti (o copialo e crea un preferito con quell&apos;indirizzo). È l&apos;unico preferito Amazon che serve: «Estrattore FleetDSP», «Esploratore portale» e il preferito delle fatture si possono cancellare.</li>
           <li>Apri il portale: <a className="font-semibold underline" href={`${PORTALE}/performance`} target="_blank" rel="noopener noreferrer">logistics.amazon.it</a> e fai il login come sempre (password e 2FA solo lì).</li>
           <li>Sulla pagina del portale premi il preferito <b>«FleetDSP – Giro portale»</b>: si apre una finestra del sito con la barra di avanzamento. Tieni aperte tutte e due finché non dice «Giro finito».</li>
         </ol>
+        <p className="mb-3 text-ink-muted">Non c&apos;è altro da fare né da scegliere: cosa leggere lo decide il sito. Le fatture nuove le trovi poi in Fatture → Importa, riquadro «Arrivate dal giro del portale» (i PDF vanno da soli in archivio); il CSV dei driver di qualsiasi mese si scarica da Presenze → Archivio file.</p>
+        {preferitoVecchio && (
+          <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">
+            <b>Rifai il preferito, una volta sola (un minuto).</b> Quello che hai usato nell&apos;ultimo giro è di prima del 16/12: funziona ancora, ma non prende le rotte e i km pagati di Harmony.
+            Trascina di nuovo il pulsante qui sotto nella barra dei preferiti e cancella quello vecchio (tasto destro → Elimina). Questo avviso sparisce al primo giro fatto con quello nuovo.
+          </p>
+        )}
         <Segnalibro />
         <p className="mt-2 text-xs text-ink-muted">Se il browser blocca la finestra, consenti i popup per logistics.amazon.it. Se Amazon chiede di rifare il login o mostra una verifica, il giro si ferma da solo e lo dice: si riprende con il giro dopo, da dove si era fermato.</p>
         {ultimo && <p className="mt-2 text-xs text-ink-muted">Ultimo giro: {quando(ultimo.creatoIl)}{ultimo.completato ? `, ${ultimo.nuove.toLocaleString("it-IT")} righe salvate` : ", non finito"}.</p>}
@@ -200,10 +215,51 @@ export default async function PortaleAmazonPage() {
       <section id="harmony" className="card scroll-mt-20 p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Rotte e km pagati (Harmony)<Guida
           cosa="Le rotte che Amazon paga e i km che rimborsa, per DS e giorno, il giorno dopo invece che a fine settimana con la fattura."
-          da="Lo ZIP dell'«Esportazione settimanale» di Harmony (portale Amazon Logistics → DSP portal), uno per station, caricato qui sotto."
+          da="Lo ZIP dell'«Esportazione settimanale» di Harmony (portale Amazon Logistics → DSP portal), uno per station: lo scarica il giro del portale, per ultimo; si può ancora caricare a mano qui sotto."
           come="Una rotta per percorso; con due driver conta una e i pacchi si sommano. Se Amazon ha due versioni della stessa rotta vale quella non esclusa; una rotta solo «esclusa» (le SWA chieste e non ancora confermate) si conta come pagata ed è provvisoria. Km pagati = Indennità Distanza Totale. Ricaricando una settimana, ogni giorno si sostituisce tutto, mai con un file estratto prima."
           perche="Per vedere subito rotte e km pagati, accorgersi delle SWA che mancano e avere i km per rotta prima della fattura." /></h2>
-        {har.giorni.length === 0 ? <p className="mb-3 text-sm text-ink-muted">Nessun dato ancora: carica lo ZIP qui sotto.</p> : (() => {
+        <div className="mb-3 rounded-control border border-line p-3 text-sm">
+          <p className="mb-2 flex flex-wrap items-center gap-2">
+            <b>Dal giro del portale:</b>
+            {hg.modo === "attivo" ? <span className="badge-ok">salvataggio acceso</span> : hg.modo === "prova" ? <span className="badge-neutral">in prova: legge e mostra, non salva</span> : <span className="badge-danger">spento</span>}
+            <span className="text-ink-muted">{hg.ultima ? `ultima lettura ${quando(hg.ultima)}` : "nessuna lettura ancora: arriva con il prossimo giro fatto con il preferito nuovo"}</span>
+            <Guida
+              cosa="Come arriva Harmony: il giro del portale scarica da solo lo ZIP dell'«Esportazione settimanale» di ogni station, lo stesso del pulsante di Harmony."
+              da="Harmony, con la sessione di chi fa il giro. Lo ZIP si legge nella finestra del giro: al sito arrivano solo rotte, km e pacchi, mai i nomi dei driver."
+              come="A ogni giro: la settimana in corso (da lunedì) e le settimane prima, fino a 4, finché non sono chiuse (un file estratto da martedì in poi e nessuna rotta provvisoria). Prima di salvare il sito controlla che station e settimana siano quelle chieste; un giorno si sostituisce solo con un file estratto dopo. In prova non salva: mette i numeri qui sotto, accanto a quelli che ci sono già."
+              perche="Così le rotte e i km pagati arrivano ogni giorno senza scaricare e trascinare 7 ZIP. La prova serve a vedere i numeri prima di fidarsi." />
+          </p>
+          {hg.modo === "prova" && hg.prova.length > 0 && (
+            <details className="mb-2" open>
+              <summary className="cursor-pointer font-semibold">Prova: {hg.prova.length} giorni letti dal giro, {provaOk.length} a posto{provaNo.length ? <span className="text-danger">, {provaNo.length} da guardare</span> : ""}</summary>
+              <div className="overflow-x-auto pt-2">
+                <table className="table-base text-sm">
+                  <thead><tr>
+                    <ThSpiegato cosa="Station e giorno letti dal giro." da="ZIP di Harmony scaricato dal giro">Giorno</ThSpiegato>
+                    <ThSpiegato cosa="Rotte pagate e km pagati letti dal giro." come="Stesse regole del caricamento a mano: una rotta per percorso, SWA comprese.">Letto dal giro</ThSpiegato>
+                    <ThSpiegato cosa="I km delle rotte confermate sono uguali al riepilogo di Amazon (Weekly Report)?" come="Sì = uguali entro mezzo km. Se manca il riepilogo: —.">Km uguali al riepilogo Amazon</ThSpiegato>
+                    <ThSpiegato cosa="Quello che c'è già nel sito per lo stesso giorno, se lo ZIP è stato caricato a mano." come="Per il confronto: carica a mano lo ZIP di una station qui sotto e guarda se i numeri sono uguali.">Nel sito ora</ThSpiegato>
+                    <ThSpiegato cosa="A posto = km uguali al riepilogo e, se il giorno è già nel sito, stessi numeri.">Esito</ThSpiegato>
+                  </tr></thead>
+                  <tbody>{hg.prova.map((g) => (
+                    <tr key={`${g.stazione}${g.data}`}>
+                      <td>{g.stazione} {giorno(g.data)}</td>
+                      <td className="tabular-nums">{g.rotte.toLocaleString("it-IT")} rotte · {g.km.toLocaleString("it-IT")} km{g.rotteSwa ? <span className="text-ink-muted"> ({g.rotteSwa} SWA)</span> : null}{g.provvisorie ? <span className="text-warn"> · {g.provvisorie} provvisorie</span> : null}</td>
+                      <td>{g.kmTornano === null ? "—" : g.kmTornano ? <span className="text-ok">sì</span> : <span className="text-danger">no ({g.kmControllo?.toLocaleString("it-IT")} km nel riepilogo)</span>}</td>
+                      <td className="tabular-nums">{g.sito ? `${g.sito.rotte.toLocaleString("it-IT")} rotte · ${g.sito.km.toLocaleString("it-IT")} km` : <span className="text-ink-muted">non c&apos;è (mai caricato)</span>}</td>
+                      <td>{provaOk.includes(g) ? <span className="text-ok">a posto</span> : <span className="text-danger">da guardare</span>}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </details>
+          )}
+          {hg.modo === "prova" && <p className="mb-2 text-ink-muted">Quando i numeri della prova tornano, il super admin accende il salvataggio: da quel giro in poi le tabelle qui sotto si riempiono da sole.</p>}
+          {hg.avvisi.length > 0 && <ul className="mb-2 list-disc pl-5 text-xs text-warn">{hg.avvisi.map((a) => <li key={a}>{a}</li>)}</ul>}
+          {hg.errori.length > 0 && <p className="mb-2 text-xs text-danger">Letture non riuscite (si riprovano al prossimo giro): {hg.errori.slice(0, 8).map((e) => `${e.stazione} settimana dal ${gg(e.settimana)}: ${e.errore}${e.volte > 1 ? ` (${e.volte} volte)` : ""}`).join(" · ")}</p>}
+          {user.superAdmin && <HarmonyModo modo={hg.modo} pronto={hg.prova.length > 0 && provaNo.length === 0} />}
+        </div>
+        {har.giorni.length === 0 ? <p className="mb-3 text-sm text-ink-muted">Nessun dato salvato ancora{hg.modo === "prova" ? ": Harmony è in prova" : ""}.</p> : (() => {
           const st = [...new Set(har.giorni.map((g) => g.stazione))].sort();
           const giorni = [...new Set(har.giorni.map((g) => g.data))].sort().reverse();
           const cella = (d: string, s: string) => har.giorni.find((g) => g.data === d && g.stazione === s);
@@ -241,7 +297,10 @@ export default async function PortaleAmazonPage() {
             </>
           );
         })()}
-        <HarmonyZip />
+        <details className="rounded-control border border-line" open={hg.modo !== "attivo"}>
+          <summary className="cursor-pointer px-3 py-2 font-semibold">Caricare lo ZIP a mano{hg.modo === "attivo" ? " (di riserva: ora lo fa il giro)" : ""}</summary>
+          <div className="p-3"><HarmonyZip /></div>
+        </details>
       </section>
 
       <section className="card p-4 text-sm md:p-5">
