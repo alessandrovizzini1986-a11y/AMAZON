@@ -27,6 +27,8 @@ export interface InputExcel {
   /** (DS, domenica) con fatture settimanali in revisione o riemesse */
   settimaneProvvisorie?: { ds: string; inizio: string }[];
   stress?: Scenario[];
+  /** Perche' ogni DS prende tanto o poco (dal sito, perchePerDs): serve solo come risultato gia' calcolato delle formule della Dashboard */
+  perche?: { ds: string; motivo: string; frase: string }[];
   /** Elenco secco dei dati mancanti (dal sito), finisce nel foglio Controlli */
   datiMancanti?: string[];
   /** Tracciabilita' (Blocco A dello stress test) */
@@ -89,6 +91,7 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
   const verIdx = new Map(ver.map(v => [`${v.inizio}|${v.ds}`, v]));
   const nND = p.livelli.ND.length;
 
+  const wsD = wb.addWorksheet('Dashboard');
   const wsL = wb.addWorksheet('Leggimi');
   const wsR = wb.addWorksheet('Riepilogo');
   const wsV = wb.addWorksheet('Verifica');
@@ -419,6 +422,140 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     ...settimane.map(s => ({ nome: `W${String(nSett(s) % 100).padStart(2, '0')}`, nota: `Settimana che inizia domenica ${s.split('-').reverse().join('/')}.`, val: (_i: number, r: number) => ({ formula: `_xlfn.MAXIFS(${R('I')},${R('H')},$A${r},${R('B')},DATE(${s.slice(0, 4)},${Number(s.slice(5, 7))},${Number(s.slice(8, 10))}))` }) })),
   ], chiavi.length);
 
+  // ================= Dashboard (primo foglio) =================
+  // Titolare 16/12/2026 (docs/incentivi-peak/PROMPT_dashboard.md): totali finora e a fine Peak, stessa cosa per DS, ordine da
+  // tendina (formule da Excel 2010: rango con CONTA.SE + INDICE/CONFRONTA, niente ORDINA.PER) e il perché di chi prende poco.
+  const ORDINI = ['Stimato a fine Peak (dal più grande)', 'Pagato finora (dal più grande)', 'Anagrafico (A-Z)'] as const;
+  const ESITO_MENO = 'Pagato in meno: valuta ricorso';
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const perDs = dsList.map((ds, i) => {
+    const cc = calc.filter(c => c.ds === ds), ff = inp.fatture.filter(f => f.ds === ds), nd = cc.filter(c => c.linea === 'ND');
+    const p1 = cc.reduce((t, c) => t + c.p1, 0), p2 = cc.reduce((t, c) => t + c.p2, 0);
+    const giorniNd = nd.reduce((t, c) => t + c.giorniLavorati, 0), rotteNd = nd.reduce((t, c) => t + c.rotteSettimana, 0);
+    const baseNd = p.baseline[`${ds} ND`] ?? null;
+    const pr = inp.perche?.find(x => x.ds === ds);
+    return {
+      n: i + 1, ds, pagato: r2(ff.reduce((t, f) => t + f.importoNetto, 0)), nFatture: ff.length,
+      maturato: r2(cc.filter(c => c.fonte === 'fattura').reduce((t, c) => t + c.totale, 0)), p1, p2, stima: r2(p1 + p2),
+      rotte: cc.reduce((t, c) => t + c.rotteSettimana, 0), giorniNd, rotteNd, baseNd,
+      mediaNd: giorniNd ? Math.round((rotteNd / giorniNd) * 10) / 10 : null,
+      fattore: giorniNd && baseNd !== null ? Math.round((rotteNd / giorniNd - baseNd) * 10) / 10 : null,
+      motivo: pr ? ({ solo_p1: 'Solo P1', sopra: 'Sopra la mediana', baseline: 'Baseline alta', rotte: 'Poche rotte' } as Record<string, string>)[pr.motivo] : undefined,
+      frase: pr?.frase,
+    };
+  });
+  const rango = (v: (x: (typeof perDs)[number]) => number) => (x: (typeof perDs)[number]) => perDs.filter(y => v(y) > v(x) || (v(y) === v(x) && y.n < x.n)).length + 1;
+  const rgS = rango(x => x.stima), rgP = rango(x => x.pagato);
+  const ordinati = [...perDs].sort((a, b) => rgS(a) - rgS(b));
+  const scen = (nome: string) => inp.stress?.find(s => s.nome === nome)?.totale ?? null;
+  const totStima = r2(calc.reduce((t, c) => t + c.totale, 0)), totPagato = r2(inp.fatture.reduce((t, f) => t + f.importoNetto, 0));
+  const meno = ver.filter(v => v.esito === ESITO_MENO);
+
+  const tDt = tabella(wsD, 'tDashTotali', 1, [
+    `Incentivi ${p.nome}: dashboard`,
+    'Cosa leggi: quanto ha già pagato Amazon, quanto abbiamo maturato sulle rotte già fatturate e quanto vale l\'incentivo a fine Peak (fatture + portale + forecast).',
+    'Come si calcola: formule sui fogli Pagato_Amazon, Calcolo e Verifica: se cambi Rotte, Pagato_Amazon o Parametri cambia anche qui. La fascia ±10% è un valore del sito (stress test), non una formula.',
+    `Da dove arriva: sito FleetDSP, ${inp.generatoIl}. Sotto: le DS nell'ordine scelto dalla tendina, con il perché.`,
+  ], [
+    { nome: 'Pagato finora €', nota: 'Somma delle fatture "Incentivo stagionale" (foglio Pagato_Amazon).', fmt: EUR, larg: 16, val: () => ({ formula: `SUM(${PG('G')})`, result: totPagato }) },
+    { nome: 'Fatture incentivo', nota: 'Quante fatture incentivo ci sono nel foglio Pagato_Amazon.', larg: 16, val: () => ({ formula: `COUNTA(${PG('A')})`, result: inp.fatture.length }) },
+    { nome: 'Maturato finora €', nota: 'Incentivo calcolato sulle settimane con tutte le rotte già in fattura (Calcolo, fonte "fattura"). Una parte può non essere ancora pagata: Amazon paga 2 settimane dopo.', fmt: EUR, larg: 18,
+      val: () => ({ formula: `SUMIFS(${C('Y')},${C('AB')},"fattura")`, result: r2(calc.filter(c => c.fonte === 'fattura').reduce((t, c) => t + c.totale, 0)) }) },
+    { nome: 'Stimato a fine Peak €', nota: 'Incentivo calcolato su tutte le settimane fino alla fine del P2: rotte da fattura dove ci sono, poi portale e forecast.', fmt: EUR, larg: 20, val: () => ({ formula: `SUM(${C('Y')})`, result: totStima }) },
+    { nome: 'Se le rotte sono -10% €', nota: 'Stress test del sito: stimato a fine Peak con tutte le rotte giornaliere -10%. Valore fisso, non si ricalcola.', fmt: EUR, larg: 20, val: () => scen('Rotte -10%') },
+    { nome: 'Se le rotte sono +10% €', nota: 'Stress test del sito: stimato a fine Peak con tutte le rotte giornaliere +10%. Valore fisso, non si ricalcola.', fmt: EUR, larg: 20, val: () => scen('Rotte +10%') },
+    { nome: 'Ancora da incassare €', nota: 'Stimato a fine Peak - pagato finora.', fmt: EUR, larg: 20, val: () => ({ formula: 'D7-A7', result: r2(totStima - totPagato) }) },
+    { nome: 'Pagato in meno €', nota: 'Somma delle differenze delle settimane con esito "Pagato in meno" nel foglio Verifica (sopra la soglia di Parametri). Se un ricorso è già stato deciso (contestato o lasciato perdere) lo dice la pagina del sito.', fmt: EUR, larg: 18,
+      val: () => ({ formula: `-SUMIFS(${D('J')},${D('M')},"${ESITO_MENO}")`, result: r2(-meno.reduce((t, v) => t + (v.delta ?? 0), 0)) }) },
+    { nome: 'di cui ricorso ancora possibile €', nota: 'Parte del pagato in meno con la scadenza del ricorso (emissione + giorni di Parametri) non ancora passata.', fmt: EUR, larg: 22,
+      val: () => ({ formula: `-SUMIFS(${D('J')},${D('M')},"${ESITO_MENO}",${D('Q')},">=0")` }) },
+    { nome: 'Settimane da controllare', nota: 'Settimane e DS già fatturate con esito diverso da OK nel foglio Verifica.', larg: 18, val: () => ({ formula: `COUNTIFS(${D('H')},">0",${D('M')},"<>OK")` }) },
+  ], 1);
+  if (tDt.primo !== 7) throw new Error('Dashboard: i totali devono stare in riga 7');
+  wsD.getRow(7).font = { bold: true, size: 16 };
+  wsD.getRow(7).height = 28;
+  const ORD = '$B$9';
+  wsD.getCell('A9').value = 'Ordine delle DS:';
+  wsD.getCell('A9').font = { bold: true };
+  const cOrd = wsD.getCell('B9');
+  cOrd.value = ORDINI[0];
+  cOrd.font = { bold: true };
+  cOrd.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+  cOrd.note = 'Scegli dalla tendina come ordinare le DS nella tabella qui sotto.';
+  cOrd.dataValidation = { type: 'list', allowBlank: false, formulae: [`"${ORDINI.join(',')}"`] };
+  wsD.mergeCells('B9:D9');
+
+  // Tabella di appoggio (in fondo): una riga per DS in ordine alfabetico, con i ranghi. La tabella in vista la legge con INDICE/CONFRONTA.
+  const hDs = 11, a0 = hDs + 6 + nDs + 1 + 2; // titolo appoggio: dopo la tabella per DS (con riga totale) e 2 righe vuote
+  const AP = (c: string) => `$${c}$${a0 + 6}:$${c}$${a0 + 5 + nDs}`;
+  const AT = (r: number) => `IFERROR(IF(INDEX(${PAR.base},MATCH(B${r}&" SD",${PAR.chiave},0))="","",INDEX(${PAR.base},MATCH(B${r}&" SD",${PAR.chiave},0))),"")`;
+  const crF = (r: number) => `IF(Q${r}>0," "&Q${r}&" giorni con CR sotto il 100% (P2 a metà prezzo, P1 perso quel giorno).","")`;
+  const datiF = (r: number) => `M${r}&" rotte al giorno, baseline "&L${r}&": "&N${r}&" rotte in più al giorno"`;
+  const fraseF = (r: number) =>
+    `IF(T${r}="Solo P1","Nessuna baseline next day: solo P1 (12 € a rotta next day, 7 € same day, nel periodo del P1)"&IF(${AT(r)}<>""," e P2 sul same day (baseline "&${AT(r)}&")","")&"."&${crF(r)},` +
+    `IF(T${r}="Sopra la mediana","Sopra la mediana delle DS. "&${datiF(r)}&IF(P${r}>0,", "&ROUND(G${r}/P${r},1)&" € per rotta sopra la baseline","")&"."&${crF(r)},` +
+    `IF(T${r}="Baseline alta","Baseline alta: le rotte superano la baseline del "&ROUND((O${r}-1)*100,0)&"% (DS mediana "&ROUND((MEDIAN(${AP('O')})-1)*100,0)&"%). "&${datiF(r)}&"."&${crF(r)},` +
+    `"Poche rotte: "&M${r}&" al giorno contro "&ROUND(MEDIAN(${AP('S')}),1)&" della DS mediana (baseline "&L${r}&")."&${crF(r)})))`;
+  const tAp = (() => tabella(wsD, 'tDashAppoggio', a0, [
+    'Dati di appoggio della dashboard (non modificare)',
+    'Cosa leggi: una riga per DS in ordine alfabetico con i numeri che servono alla tabella sopra, il motivo e la posizione in ogni ordine.',
+    'Come si calcola: SOMMA.PIÙ.SE su Pagato_Amazon e Calcolo. Il perché confronta le DS con una baseline next day: chi sta sotto la mediana dell\'incentivo ha "Baseline alta" se le sue rotte superano la baseline meno delle altre (rotte / baseline rispetto alla mediana), "Poche rotte" se è piccola (rotte al giorno rispetto alla mediana). Vale il motivo più lontano dalla mediana.',
+    'Da dove arriva: fogli Pagato_Amazon, Calcolo e Parametri. Stessa regola della pagina Incentivi Peak del sito.',
+  ], [
+    { nome: 'N°', nota: 'Posizione in ordine alfabetico.', val: i => perDs[i].n },
+    { nome: 'DS', nota: 'Stazione.', val: i => perDs[i].ds },
+    { nome: 'Pagato €', nota: 'Fatture incentivo della DS.', fmt: EUR, val: (i, r) => ({ formula: `ROUND(SUMIFS(${PG('G')},${PG('B')},B${r}),2)`, result: perDs[i].pagato }) },
+    { nome: 'N° fatture', nota: 'Fatture incentivo della DS.', val: (i, r) => ({ formula: `COUNTIFS(${PG('B')},B${r},${PG('A')},"<>")`, result: perDs[i].nFatture }) },
+    { nome: 'Maturato €', nota: 'Calcolato sulle settimane con rotte tutte da fattura.', fmt: EUR, val: (i, r) => ({ formula: `ROUND(SUMIFS(${C('Y')},${C('C')},B${r},${C('AB')},"fattura"),2)`, result: perDs[i].maturato }) },
+    { nome: 'P1 €', nota: 'P1 di tutto il Peak.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${C('X')},${C('C')},B${r})`, result: perDs[i].p1 }) },
+    { nome: 'P2 €', nota: 'P2 di tutto il Peak.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${C('U')},${C('C')},B${r})`, result: perDs[i].p2 }) },
+    { nome: 'Stimato €', nota: 'P1 + P2 a fine Peak.', fmt: EUR, val: (i, r) => ({ formula: `ROUND(F${r}+G${r},2)`, result: perDs[i].stima }) },
+    { nome: 'Rotte P2', nota: 'Rotte di tutte le linee nei giorni lavorati del P2.', val: (i, r) => ({ formula: `SUMIFS(${C('G')},${C('C')},B${r})`, result: perDs[i].rotte }) },
+    { nome: 'Giorni next day', nota: 'Giorni lavorati next day del P2 (somma delle settimane).', val: (i, r) => ({ formula: `SUMIFS(${C('F')},${C('C')},B${r},${C('D')},"ND")`, result: perDs[i].giorniNd }) },
+    { nome: 'Rotte next day', nota: 'Rotte next day del P2.', val: (i, r) => ({ formula: `SUMIFS(${C('G')},${C('C')},B${r},${C('D')},"ND")`, result: perDs[i].rotteNd }) },
+    { nome: 'Baseline next day', nota: 'Da Parametri. Vuota = nessun P2 next day.', val: (i, r) => ({ formula: `IFERROR(IF(INDEX(${PAR.base},MATCH(B${r}&" ND",${PAR.chiave},0))="","",INDEX(${PAR.base},MATCH(B${r}&" ND",${PAR.chiave},0))),"")`, result: perDs[i].baseNd ?? '' }) },
+    { nome: 'Rotte next day al giorno', nota: 'Rotte next day / giorni next day, a un decimale.', val: (i, r) => ({ formula: `IF(J${r}=0,"",ROUND(K${r}/J${r},1))`, result: perDs[i].mediaNd ?? '' }) },
+    { nome: 'Rotte in più al giorno', nota: 'Rotte next day al giorno - baseline: è il numero che decide il livello del P2.', val: (i, r) => ({ formula: `IF(OR(M${r}="",L${r}=""),"",ROUND(K${r}/J${r}-L${r},1))`, result: perDs[i].fattore ?? '' }) },
+    { nome: 'Rotte / baseline', nota: 'Rotte next day al giorno / baseline. 1,20 = 20% sopra la baseline.', fmt: '0.000', val: (i, r) => ({ formula: `IF(OR(M${r}="",L${r}="",L${r}=0),"",ROUND(K${r}/J${r}/L${r},3))` }) },
+    { nome: 'Rotte incrementali', nota: 'Rotte sopra la baseline pagate nel P2 (tutte le linee).', val: (i, r) => ({ formula: `SUMIFS(${C('Q')},${C('C')},B${r})+SUMIFS(${C('T')},${C('C')},B${r})` }) },
+    { nome: 'Giorni CR sotto 100%', nota: 'Giorni del P2 con CR sotto 100%.', val: (i, r) => ({ formula: `SUMIFS(${C('R')},${C('C')},B${r})` }) },
+    { nome: 'Stimato per confronto', nota: 'Stimato arrotondato, solo per le DS con baseline next day: serve alla mediana.', val: (i, r) => ({ formula: `IF(O${r}="","",ROUND(H${r},0))` }) },
+    { nome: 'Rotte al giorno per confronto', nota: 'Solo per le DS con baseline next day: serve alla mediana.', val: (i, r) => ({ formula: `IF(O${r}="","",M${r})` }) },
+    { nome: 'Motivo', nota: 'Solo P1 / Sopra la mediana / Baseline alta / Poche rotte.', val: (i, r) => ({ formula: `IF(O${r}="","Solo P1",IF(R${r}>=MEDIAN(${AP('R')}),"Sopra la mediana",IF(O${r}/MEDIAN(${AP('O')})<=S${r}/MEDIAN(${AP('S')}),"Baseline alta","Poche rotte")))`, result: perDs[i].motivo }) },
+    { nome: 'Perché', nota: 'Frase con i numeri.', larg: 60, val: (i, r) => ({ formula: fraseF(r), result: perDs[i].frase }) },
+    { nome: 'Posizione per stimato', nota: 'Dal più grande. A parità vale l\'ordine alfabetico.', val: (i, r) => ({ formula: `COUNTIF(${AP('H')},">"&H${r})+COUNTIFS(${AP('H')},H${r},${AP('A')},"<"&A${r})+1`, result: rgS(perDs[i]) }) },
+    { nome: 'Posizione per pagato', nota: 'Dal più grande. A parità vale l\'ordine alfabetico.', val: (i, r) => ({ formula: `COUNTIF(${AP('C')},">"&C${r})+COUNTIFS(${AP('C')},C${r},${AP('A')},"<"&A${r})+1`, result: rgP(perDs[i]) }) },
+    { nome: 'Posizione scelta', nota: 'Posizione nell\'ordine scelto dalla tendina in B9.', val: (i, r) => ({ formula: `IF(${ORD}="${ORDINI[1]}",W${r},IF(${ORD}="${ORDINI[2]}",A${r},V${r}))`, result: rgS(perDs[i]) }) },
+  ], nDs))();
+
+  const IX = (c: string, r: number) => `INDEX(${AP(c)},MATCH($A${r},${AP('X')},0))`;
+  const tDd = tabella(wsD, 'tDashDS', hDs, [
+    'Incentivo per DS',
+    'Cosa leggi: per ogni DS pagato finora, maturato, stimato a fine Peak, quanto manca da incassare, il peso sul totale e perché prende tanto o poco. L\'ordine si sceglie dalla tendina in B9.',
+    'Come si calcola: le stesse formule dei totali, DS per DS (tabella di appoggio in fondo al foglio). Barra = stimato in proporzione alla DS più grande.',
+    'Da dove arriva: fogli Pagato_Amazon, Calcolo e Parametri.',
+  ], [
+    { nome: 'Posizione', nota: 'Posizione nell\'ordine scelto.', val: i => i + 1 },
+    { nome: 'DS', nota: 'Stazione.', val: (i, r) => ({ formula: IX('B', r), result: ordinati[i].ds }) },
+    { nome: 'Pagato finora €', nota: 'Fatture "Incentivo stagionale" della DS.', fmt: EUR, val: (i, r) => ({ formula: IX('C', r), result: ordinati[i].pagato }) },
+    { nome: 'Fatture', nota: 'Quante fatture incentivo.', val: (i, r) => ({ formula: IX('D', r), result: ordinati[i].nFatture }) },
+    { nome: 'Maturato finora €', nota: 'Calcolato sulle settimane con rotte tutte da fattura.', fmt: EUR, val: (i, r) => ({ formula: IX('E', r), result: ordinati[i].maturato }) },
+    { nome: 'Stimato a fine Peak €', nota: 'P1 + P2 di tutto il Peak (fatture, poi portale e forecast).', fmt: EUR, val: (i, r) => ({ formula: IX('H', r), result: ordinati[i].stima }) },
+    { nome: 'Ancora da incassare €', nota: 'Stimato a fine Peak - pagato finora.', fmt: EUR, val: (i, r) => ({ formula: `F${r}-C${r}`, result: r2(ordinati[i].stima - ordinati[i].pagato) }) },
+    { nome: 'Peso sul totale', nota: 'Stimato della DS / stimato di tutte le DS.', fmt: PCT, val: (i, r) => ({ formula: `IFERROR(F${r}/SUM(${AP('H')}),0)`, result: totStima ? ordinati[i].stima / totStima : 0 }) },
+    { nome: 'Barra', nota: 'Stimato a fine Peak in proporzione alla DS più grande (30 caratteri = la più grande).', larg: 32,
+      val: (i, r) => ({ formula: `IFERROR(REPT("█",ROUND(F${r}/MAX(${AP('H')})*30,0)),"")`, result: '█'.repeat(Math.round((ordinati[i].stima / Math.max(...perDs.map(x => x.stima), 1)) * 30)) }) },
+    { nome: 'Rotte next day al giorno', nota: 'Media del P2.', val: (i, r) => ({ formula: IX('M', r), result: ordinati[i].mediaNd ?? '' }) },
+    { nome: 'Baseline next day', nota: 'Rotte al giorno di riferimento date da Amazon.', val: (i, r) => ({ formula: IX('L', r), result: ordinati[i].baseNd ?? '' }) },
+    { nome: 'Rotte in più al giorno', nota: 'Media - baseline: decide il livello del P2.', val: (i, r) => ({ formula: IX('N', r), result: ordinati[i].fattore ?? '' }) },
+    { nome: '€ per rotta', nota: 'Stimato / rotte del P2 (tutte le linee).', fmt: EUR2, val: (i, r) => ({ formula: `IFERROR(F${r}/${IX('I', r)},"")`, result: ordinati[i].rotte ? ordinati[i].stima / ordinati[i].rotte : '' }) },
+    { nome: 'Motivo', nota: 'Solo P1 (niente baseline next day), Sopra la mediana, Baseline alta (le rotte superano poco la baseline), Poche rotte (DS piccola).', larg: 18, val: (i, r) => ({ formula: IX('T', r), result: ordinati[i].motivo }) },
+    { nome: 'Perché', nota: 'La spiegazione con i numeri. Stessa regola della pagina Incentivi Peak del sito.', larg: 90, val: (i, r) => ({ formula: IX('U', r), result: ordinati[i].frase }) },
+  ], nDs, { 0: 'TOTALE', 2: sumCol('C', hDs + 6, hDs + 5 + nDs), 3: sumCol('D', hDs + 6, hDs + 5 + nDs), 4: sumCol('E', hDs + 6, hDs + 5 + nDs), 5: sumCol('F', hDs + 6, hDs + 5 + nDs), 6: sumCol('G', hDs + 6, hDs + 5 + nDs) });
+  if (tDd.ultimo + 3 !== a0 || tAp.primo !== a0 + 6) throw new Error(`Dashboard: appoggio in riga ${a0}, attesa ${tDd.ultimo + 3}`);
+  for (let r = tDd.primo; r <= tDd.ultimo; r++) wsD.getCell(`O${r}`).alignment = { wrapText: true, vertical: 'top' };
+  const DASH = (c: string) => `Dashboard!$${c}$${tDd.primo}:$${c}$${tDd.primo + nDs - 1}`;
+
   // ================= Controlli =================
   const controlli: [string, string, string, string][] = [
     ['Totale Riepilogo = totale Calcolo', `ROUND(SUM(Riepilogo!D7:D${6 + nDs})-SUM(${C('Y')}),2)`, '0', 'Se diverso: una DS del Calcolo non è nel Riepilogo.'],
@@ -431,6 +568,9 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     ['Giorni senza dato CR (assunta 100%)', `COUNTIFS(${R('J')},"",${R('A')},"<>")`, 'info', 'Dato CR mancante: vedi Dati mancanti.'],
     ['Righe di Calcolo con rotte ma senza baseline', `COUNTIFS(${C('I')},"",${C('G')},">0")`, 'info', 'Solo P1 (es. DVN5/DVN6). Se è una DS nuova serve la baseline.'],
     ['Settimane fatturate con esito diverso da OK', `COUNTIFS(${D('H')},">0",${D('M')},"<>OK")`, 'info', 'Da guardare nel foglio Verifica.'],
+    ['Totale Dashboard = totale Calcolo', `ROUND(SUM(${DASH('F')})-SUM(${C('Y')}),0)`, '0', 'Se diverso: una DS del Calcolo manca nella Dashboard.'],
+    ['Pagato Dashboard = totale Pagato_Amazon', `ROUND(SUM(${DASH('C')})-SUM(${PG('G')}),0)`, '0', 'Se diverso: in Pagato_Amazon c\'è una fattura con una DS fuori dalle stazioni del Peak.'],
+    ['Posizioni della Dashboard ripetute', `SUMPRODUCT(--(COUNTIF(Dashboard!$X$${tAp.primo}:$X$${tAp.ultimo},Dashboard!$X$${tAp.primo}:$X$${tAp.ultimo})>1))`, '0', 'Deve essere 0: ogni DS ha la sua posizione nell\'ordine scelto.'],
   ];
   const tK = tabella(wsK, 'tControlli', 1, [
     'Controlli automatici del file',
@@ -492,6 +632,7 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     [`Generato dal sito FleetDSP il ${inp.generatoIl}. Il file è tutto a formule: se cambi un numero in Rotte, Pagato_Amazon o Parametri si ricalcola tutto.`, false],
     ['', false],
     ['Come si legge', true],
+    ['Dashboard (primo foglio): pagato finora, maturato, stimato a fine Peak e ancora da incassare, in totale e per DS, nell\'ordine scelto dalla tendina, con il perché di chi prende poco (baseline alta o poche rotte).', false],
     ['Riepilogo: quanto vale l\'incentivo per stazione, settimana Amazon, mese di calendario e settimana ISO.', false],
     ['Verifica: quanto ha pagato Amazon contro quanto risulta dal calcolo, per settimana e DS, con esito e scadenza del ricorso.', false],
     ['Pagato_Amazon: le fatture "Incentivo stagionale" dal modulo Fatture del sito.', false],

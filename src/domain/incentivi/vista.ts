@@ -167,3 +167,53 @@ export function recapPerDs(righe: RigaVista[]): RecapDs[] {
   return [...per.values()].map((x) => ({ ...x, p1: r0(x.p1), p2: r0(x.p2), stagione: r0(x.stagione), pagato: r0(x.pagato), calcolatoPagato: r0(x.calcolatoPagato), delta: r0(x.delta), stima: r0(x.stima), daContestare: r0(x.daContestare) }))
     .sort((a, b) => b.pagato - a.pagato || a.ds.localeCompare(b.ds));
 }
+
+export type PercheDs = {
+  ds: string; totale: number; p1: number; p2: number; rotte: number; giorniNd: number; rotteNd: number; mediaNd: number | null; baseNd: number | null;
+  fattore: number | null; rapporto: number | null; euroRotta: number | null; euroIncrementale: number | null; giorniCrSotto: number;
+  motivo: "solo_p1" | "sopra" | "baseline" | "rotte"; frase: string;
+};
+
+const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); if (!s.length) return null; const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const n1 = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+
+/**
+ * Perché una DS prende tanto o poco incentivo (titolare 16/12/2026, docs/incentivi-peak/PROMPT_dashboard.md). Il P2 dipende dalle
+ * rotte al giorno sopra la baseline (soglie uguali per tutte le DS): una DS prende poco perché la baseline è alta rispetto alle sue
+ * rotte, o perché è piccola. Linea next day, giorni del P2; mediane sulle DS con baseline next day. La stessa regola è a formula
+ * nel foglio Dashboard dell'Excel.
+ */
+export function perchePerDs(calcolo: RigaCalcolo[], p: ParametriPeak): PercheDs[] {
+  const per = new Map<string, RigaCalcolo[]>();
+  for (const c of calcolo) (per.get(c.ds) ?? per.set(c.ds, []).get(c.ds)!).push(c);
+  const base = [...per].map(([ds, rr]) => {
+    const nd = rr.filter((r) => r.linea === "ND");
+    const giorniNd = nd.reduce((t, r) => t + r.giorniLavorati, 0), rotteNd = nd.reduce((t, r) => t + r.rotteSettimana, 0);
+    const baseNd = p.baseline[`${ds} ND`] ?? null;
+    const mediaNd = giorniNd ? rotteNd / giorniNd : null;
+    const incr = rr.reduce((t, r) => t + r.incrementaliCr100 + r.incrementaliCrSotto, 0);
+    const p1 = rr.reduce((t, r) => t + r.p1, 0), p2 = rr.reduce((t, r) => t + r.p2, 0), rotte = rr.reduce((t, r) => t + r.rotteSettimana, 0);
+    return {
+      ds, totale: r0(p1 + p2), p1: r0(p1), p2: r0(p2), rotte, giorniNd, rotteNd,
+      mediaNd: mediaNd === null ? null : Math.round(mediaNd * 10) / 10, baseNd,
+      fattore: mediaNd !== null && baseNd !== null ? Math.round((mediaNd - baseNd) * 10) / 10 : null,
+      rapporto: mediaNd !== null && baseNd ? Math.round((mediaNd / baseNd) * 1000) / 1000 : null,
+      euroRotta: rotte ? Math.round(((p1 + p2) / rotte) * 100) / 100 : null, euroIncrementale: incr ? Math.round((p2 / incr) * 100) / 100 : null,
+      giorniCrSotto: rr.reduce((t, r) => t + r.giorniCrSotto, 0),
+    };
+  });
+  const confr = base.filter((b) => !!b.baseNd && b.mediaNd !== null); // baseline 0 o assente = nessun confronto (come nell'Excel)
+  const mTot = mediana(confr.map((b) => b.totale)), mRap = mediana(confr.map((b) => b.rapporto!)), mMed = mediana(confr.map((b) => b.mediaNd!));
+  const pct = (r: number) => `${Math.round((r - 1) * 100)}%`;
+  return base.map((b): PercheDs => {
+    const cr = b.giorniCrSotto ? ` ${b.giorniCrSotto} giorni con CR sotto il 100% (P2 a metà prezzo, P1 perso quel giorno).` : "";
+    if (!b.baseNd || b.mediaNd === null || mTot === null || mRap === null || mMed === null)
+      return { ...b, motivo: "solo_p1", frase: `Nessuna baseline next day: solo P1 (12 € a rotta next day, 7 € same day, nel periodo del P1)${p.baseline[`${b.ds} SD`] !== undefined ? ` e P2 sul same day (baseline ${p.baseline[`${b.ds} SD`]})` : ""}.${cr}` };
+    const dati = `${n1(b.mediaNd)} rotte al giorno, baseline ${b.baseNd}: ${n1(b.fattore!)} rotte in più al giorno`;
+    if (b.totale >= mTot) return { ...b, motivo: "sopra", frase: `Sopra la mediana delle DS. ${dati}${b.euroIncrementale ? `, ${n1(b.euroIncrementale)} € per rotta sopra la baseline` : ""}.${cr}` };
+    const daRap = b.rapporto! / mRap, daMed = b.mediaNd / mMed;
+    return daRap <= daMed
+      ? { ...b, motivo: "baseline", frase: `Baseline alta: le rotte superano la baseline del ${pct(b.rapporto!)} (DS mediana ${pct(mRap)}). ${dati}.${cr}` }
+      : { ...b, motivo: "rotte", frase: `Poche rotte: ${n1(b.mediaNd)} al giorno contro ${n1(mMed)} della DS mediana (baseline ${b.baseNd}).${cr}` };
+  }).sort((a, b) => b.totale - a.totale || a.ds.localeCompare(b.ds));
+}

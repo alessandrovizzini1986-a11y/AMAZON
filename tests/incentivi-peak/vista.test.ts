@@ -103,3 +103,19 @@ describe("recap per DS", () => {
     expect([r.reduce((t, x) => t + x.pagato, 0), r.reduce((t, x) => t + x.stagione, 0)]).toEqual([k.pagato, k.stagione]);
   });
 });
+
+describe("perché una DS prende poco incentivo", () => {
+  it("separa baseline alta, poche rotte, sopra la mediana e solo P1", async () => {
+    const { perchePerDs } = await import("@/domain/incentivi/vista");
+    const giorni = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+    // dati inventati: baseline del kit (DER1 39, DER2 54, DLO2 34, DLO4 34, DLO5 39)
+    const al = (ds: string, n: number) => giorni.map((data) => ({ data, ds, linea: "ND" as const, rotte: n, fonte: "fattura" as const }));
+    const rotte: RotteGiorno[] = [...al("DLO2", 80), ...al("DLO4", 75), ...al("DER1", 70), ...al("DER2", 60), ...al("DLO5", 45), ...al("DVN5", 8)];
+    const r = perchePerDs(calcolaPeak(rotte, PEAK_2026), PEAK_2026);
+    const m = Object.fromEntries(r.map((x) => [x.ds, x.motivo]));
+    expect(m).toMatchObject({ DLO2: "sopra", DLO4: "sopra", DER1: "sopra", DER2: "baseline", DLO5: "rotte", DVN5: "solo_p1" });
+    expect(r.find((x) => x.ds === "DER2")!.frase).toMatch(/^Baseline alta: le rotte superano la baseline del 11%/);
+    expect(r.find((x) => x.ds === "DLO5")!.frase).toMatch(/^Poche rotte: 45 al giorno contro 70 della DS mediana/);
+    expect(r[0].ds).toBe("DLO2"); // in ordine di incentivo
+  });
+});
