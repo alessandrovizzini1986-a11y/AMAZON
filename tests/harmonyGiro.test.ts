@@ -22,26 +22,31 @@ describe("Harmony nel giro: quali settimane leggere", () => {
     const dom = settimaneDaLeggere("2026-12-13", ["DER1"], [], "prova").letture;
     expect(dom).toEqual([{ stazione: "DER1", domenica: "2026-12-06", localDate: "2026-12-12", motivo: "mai letta" }]);
   });
-  it("attivo: recupera le 4 settimane prima, tranne quelle chiuse", () => {
+  it("attivo: solo le settimane che le fatture non hanno ancora chiuso, e non quelle già chiuse in Harmony", () => {
     const nelSito: SettimanaNelSito[] = [
-      { stazione: "DER1", domenica: "2026-12-06", lettaIl: "2026-12-15T13:00:00.000Z", aperti: 0 }, // letta martedì dopo: chiusa
-      { stazione: "DER1", domenica: "2026-11-29", lettaIl: "2026-12-08T13:00:00.000Z", aperti: 1 }, // SWA ancora provvisorie: aperta
-      { stazione: "DER1", domenica: "2026-11-22", lettaIl: "2026-11-27T13:00:00.000Z", aperti: 0 }, // letta venerdì della stessa settimana: non basta
+      { stazione: "DER2", domenica: "2026-12-06", lettaIl: "2026-12-15T13:00:00.000Z", aperti: 0 }, // letta martedì dopo: chiusa
+      { stazione: "DLO2", domenica: "2026-12-06", lettaIl: "2026-12-15T13:00:00.000Z", aperti: 1 }, // SWA ancora provvisorie: aperta
     ];
-    const l = settimaneDaLeggere("2026-12-16", ["DER1"], nelSito, "attivo").letture;
-    expect(l.map((x) => `${x.domenica} ${x.motivo}`)).toEqual(["2026-12-13 in corso", "2026-11-29 da chiudere", "2026-11-22 da chiudere", "2026-11-15 mai letta"]);
+    // DER1, DER2 e DLO2 fatturate fino a sabato 5/12; DVN1 in ritardo (fino al 28/11); DVN5 senza fatture note
+    const fatturato = { DER1: "2026-12-05", DER2: "2026-12-05", DLO2: "2026-12-05", DVN1: "2026-11-28", DVN5: null };
+    const l = settimaneDaLeggere("2026-12-16", ["DER1", "DER2", "DLO2", "DVN1", "DVN5"], nelSito, "attivo", fatturato).letture;
+    expect(l.map((x) => `${x.stazione} ${x.domenica} ${x.motivo}`)).toEqual([
+      "DER1 2026-12-13 in corso", "DER2 2026-12-13 in corso", "DLO2 2026-12-13 in corso", "DVN1 2026-12-13 in corso", "DVN5 2026-12-13 in corso",
+      "DER1 2026-12-06 mai letta", "DLO2 2026-12-06 da chiudere", "DVN1 2026-12-06 mai letta", "DVN5 2026-12-06 mai letta",
+      "DVN1 2026-11-29 mai letta",
+    ]);
     expect(settimanaChiusa(nelSito[0])).toBe(true);
     expect(settimanaChiusa(undefined)).toBe(false);
   });
-  it("il primo giro dopo l'accensione prende in una volta 10 station per 5 settimane", () => {
-    const st = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1", "DLZ3", "DVN5", "DVN6"];
-    const r = settimaneDaLeggere("2026-12-17", st, [], "attivo");
-    expect(r.letture).toHaveLength(50);
+  it("con le fatture in pari non si torna mai indietro oltre la settimana non fatturata", () => {
+    const st = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
+    const r = settimaneDaLeggere("2026-12-17", st, [], "attivo", Object.fromEntries(st.map((s) => [s, "2026-12-05"])));
+    expect(r.letture).toHaveLength(14);
+    expect(new Set(r.letture.map((x) => x.domenica))).toEqual(new Set(["2026-12-13", "2026-12-06"]));
     expect(r.rimandate).toBe(0);
-    expect(r.letture.at(-1)).toEqual({ stazione: "DVN6", domenica: "2026-11-15", localDate: "2026-11-21", motivo: "mai letta" });
   });
   it("oltre il massimo il resto va al giro dopo, prima la settimana in corso", () => {
-    const r = settimaneDaLeggere("2026-12-16", ["A", "B", "C"], [], "attivo", 4);
+    const r = settimaneDaLeggere("2026-12-16", ["A", "B", "C"], [], "attivo", { A: "2026-11-01", B: "2026-11-01", C: "2026-11-01" }, 4);
     expect(r.letture.map((x) => `${x.stazione} ${x.domenica}`)).toEqual(["A 2026-12-13", "B 2026-12-13", "C 2026-12-13", "A 2026-12-06"]);
     expect(r.rimandate).toBe(11);
   });

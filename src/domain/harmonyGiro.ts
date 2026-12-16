@@ -9,11 +9,9 @@ import { domenicaDi, type FileHarmony } from "./harmony";
 export type ModoHarmony = "spento" | "prova" | "attivo";
 export const modoHarmony = (v: string | null | undefined): ModoHarmony => (v === "attivo" || v === "spento" ? v : "prova");
 
-/** Il portale torna indietro di 4 settimane. */
+/** Il portale torna indietro di 4 settimane: è il massimo, se le fatture sono in ritardo. */
 export const SETTIMANE_INDIETRO = 4;
-/** ZIP al massimo per giro (uno ogni 1,5 secondi: 60 = circa due minuti e mezzo). Il resto va al giro dopo. Con 10 station del
- *  portale e 5 settimane il primo giro dopo l'accensione chiede 50 file: devono starci tutti, perché la settimana più vecchia
- *  è la prima che Harmony cancella (titolare 16/12/2026: «facciamo un giro più ampio»). */
+/** ZIP al massimo per giro (uno ogni 1,5 secondi). Il resto va al giro dopo. */
 export const MAX_ZIP_GIRO = 60;
 
 const piu = (giorno: string, n: number) => { const d = new Date(`${giorno}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -37,11 +35,15 @@ export const settimanaChiusa = (s: SettimanaNelSito | undefined): boolean => !!s
 export type LetturaHarmony = { stazione: string; domenica: string; localDate: string; motivo: "in corso" | "da chiudere" | "mai letta" };
 
 /**
- * Gli ZIP da chiedere in questo giro. Settimana in corso da lunedì (di domenica non ha ancora giorni chiusi); settimane prima,
- * fino a 4, se non sono chiuse. In prova (niente si salva, quindi niente si chiude): settimana in corso e, fino a martedì, quella
- * prima. `localDate` è il giorno che si passa ad Amazon per scegliere la settimana: oggi per quella in corso, il sabato per le altre.
+ * Gli ZIP da chiedere in questo giro. Harmony serve solo per i giorni che le fatture non hanno ancora chiuso (titolare 16/12/2026:
+ * «il numero di rotte dopo 2 settimane mi va a consuntivo con le fatture, a me interessa il dato più veritiero il giorno dopo»):
+ * settimana in corso da lunedì (di domenica non ha ancora giorni chiusi) e le settimane prima **non ancora fatturate** per quella
+ * station e non chiuse. `fatturatoFinoAl` = ultimo giorno fatturato per station (stessa regola del Cruscotto); una station senza
+ * fatture note guarda solo la settimana prima. In prova (niente si salva, quindi niente si chiude): settimana in corso e, fino a
+ * martedì, quella prima. `localDate` è il giorno che si passa ad Amazon per scegliere la settimana: oggi per quella in corso, il
+ * sabato per le altre.
  */
-export function settimaneDaLeggere(oggi: string, stazioni: string[], nelSito: SettimanaNelSito[], modo: ModoHarmony, max = MAX_ZIP_GIRO): { letture: LetturaHarmony[]; rimandate: number } {
+export function settimaneDaLeggere(oggi: string, stazioni: string[], nelSito: SettimanaNelSito[], modo: ModoHarmony, fatturatoFinoAl: Record<string, string | null | undefined> = {}, max = MAX_ZIP_GIRO): { letture: LetturaHarmony[]; rimandate: number } {
   if (modo === "spento") return { letture: [], rimandate: 0 };
   const corrente = domenicaDi(oggi), giornoSettimana = giorniTra(corrente, oggi);
   const stato = new Map(nelSito.map((s) => [`${s.stazione}|${s.domenica}`, s]));
@@ -53,7 +55,12 @@ export function settimaneDaLeggere(oggi: string, stazioni: string[], nelSito: Se
     if (modo === "prova" && (k > 1 || giornoSettimana > 2)) break;
     for (const stazione of stazioni) {
       const s = stato.get(`${stazione}|${domenica}`);
-      if (modo === "attivo" && settimanaChiusa(s)) continue;
+      if (modo === "attivo") {
+        const fatturato = fatturatoFinoAl[stazione];
+        // già a consuntivo con le fatture (o station senza fatture note oltre la settimana scorsa): Harmony non serve più
+        if (fatturato ? piu(domenica, 6) <= fatturato : k > 1) continue;
+        if (settimanaChiusa(s)) continue;
+      }
       tutte.push({ stazione, domenica, localDate: piu(domenica, 6), motivo: s?.lettaIl ? "da chiudere" : "mai letta" });
     }
   }
