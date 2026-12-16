@@ -7,6 +7,8 @@ import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pe
 import { eur, ggmm, meseCorto, meseNome, num, ora, pct } from "../comune";
 
 export const dynamic = "force-dynamic";
+// a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
+export const maxDuration = 60;
 export const metadata = { title: "Panoramica delle persone — FleetDSP" };
 
 const SERIE_POP = [{ nome: "SIC (dipendenti)", colore: COLORI.blu }, { nome: "STD (somministrati)", colore: COLORI.arancio }];

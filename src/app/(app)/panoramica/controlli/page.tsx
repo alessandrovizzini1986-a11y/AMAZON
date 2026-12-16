@@ -6,6 +6,8 @@ import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pe
 import { eur, ggmm, meseCorto, num, ora } from "../comune";
 
 export const dynamic = "force-dynamic";
+// a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
+export const maxDuration = 60;
 export const metadata = { title: "Panoramica di controlli e dati — FleetDSP" };
 
 // colori di stato del sito (rosso, giallo, verde, grigio): sempre con il numero o la parola accanto, mai da soli

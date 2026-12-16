@@ -11,6 +11,8 @@ import { NumeroGrande, Porte, Riquadro, Testa, Variazione } from "@/components/p
 import { eur, ggmm, infoMese, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
 
 export const dynamic = "force-dynamic";
+// a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
+export const maxDuration = 60;
 export const metadata = { title: "Panoramica dei soldi — FleetDSP" };
 
 /** Dove si approfondisce ogni voce di costo: la pagina che ha le sue righe. */
