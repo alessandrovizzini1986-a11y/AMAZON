@@ -2,7 +2,7 @@
 title: "Glossario"
 order: 18
 category: "Base"
-updated: "2026-12-15"
+updated: "2026-12-16"
 ---
 
 Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.
@@ -68,6 +68,12 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Forecast** | Previsione delle rotte | Le rotte che Amazon prevede per ogni DS e giorno: servono a stimare il fatturato del mese e i furgoni necessari. |
 | **FuelAllowance** | Rimborso carburante | La riga di fattura con cui Amazon rimborsa il carburante: si confronta con la spesa Q8 della stessa settimana. |
 | **DNR** | Consegnato ma non ricevuto | Pacco segnato consegnato che il cliente dice di non aver ricevuto. Si misura ogni mille consegnati; il sito segnala i driver con DNR in salita. |
+| **DCR** | Delivery Completion Rate | Pacchi consegnati su quelli usciti in consegna, in percentuale. È una metrica della scorecard di Amazon. |
+| **DPMO** | Difetti ogni milione | Quante volte succede una cosa ogni milione di pacchi: Amazon misura così DNR e giudizi negativi, per confrontare station grandi e piccole. |
+| **CDF** | Customer Delivery Feedback | I giudizi negativi dei clienti sulla consegna. Nella scorecard di Amazon si contano ogni milione di pacchi (CDF DPMO). |
+| **POD** | Photo On Delivery | La foto del pacco consegnato: la scorecard di Amazon misura quante consegne hanno la foto valida. |
+| **DVIC** | Daily Vehicle Inspection Checklist | Il controllo giornaliero del furgone che il driver fa nell'app di Amazon: la scorecard misura quanti sono fatti bene. |
+| **VSA** | Vehicle Safety Audit | Le verifiche di sicurezza dei furgoni fatte da Amazon: la scorecard misura quante sono superate. |
 | **RTS** | Ritorno in station | Pacco riportato in station non consegnato (cliente assente, attività chiusa, accesso o indirizzo). Dal portale Amazon. |
 | **Costo per pacco** | Costi ÷ pacchi spediti | Quanto costa un pacco Amazon: costi del Conto economico divisi per i pacchi spediti del portale. Pagina Soldi → Amazon → Costo per pacco. |
 | **Giro portale** | Preferito «FleetDSP – Giro portale» | L'unico preferito del browser per il portale logistics.amazon.it: premuto sul portale, il sito scarica da solo pacchi, DNR, rotte, qualità e fatture nuove. Ogni giorno alle 14; si trova in Soldi → Amazon → Dati Amazon. |
