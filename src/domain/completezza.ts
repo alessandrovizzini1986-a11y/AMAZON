@@ -71,10 +71,10 @@ export const DOMINI: Dominio[] = [
   { id: "portale", nome: "Portale Amazon (pacchi e rotte)", gruppo: "Soldi", ruolo: "Giro del portale delle 14", href: "/portale-amazon", tipo: "giorno", ritardo: 3,
     mese: "giorni del mese", regola: "ogni giorno entro 3 giorni (il giro si fa ogni giorno alle 14)",
     blocca: ["costo, ricavo e margine per pacco", "DNR dei driver", "rotte contro forecast"] },
-  // Harmony (titolare 16/12/2026, fase 1: ZIP settimanale caricato a mano). Scadenza PROPOSTA, da confermare: 7 giorni, perché
+  // Harmony (titolare 16/12/2026, fase 1: ZIP settimanale caricato a mano). Scadenza confermata dal titolare il 16/12/2026: 7 giorni, perché
   // lo ZIP è settimanale e il portale lo tiene 4 settimane. Si segue solo per le station di cui è già arrivato almeno un file.
   { id: "harmony", nome: "Harmony (rotte e km pagati)", gruppo: "Soldi", ruolo: "Chi fa il giro del portale (ZIP settimanale di Harmony)", href: "/portale-amazon#harmony", tipo: "giorno", ritardo: 7,
-    mese: "giorni del mese", regola: "ogni giorno entro 7 giorni (proposta: lo ZIP è settimanale); solo le station di cui è già arrivato un file",
+    mese: "giorni del mese", regola: "ogni giorno entro 7 giorni (lo ZIP è settimanale); solo le station di cui è già arrivato un file",
     blocca: ["km pagati da Amazon per rotta", "rotte pagate prima della fattura"] },
   { id: "carburante", nome: "Carburante Q8", gruppo: "Mezzi", ruolo: "Ufficio (export Q8)", href: "/carburante-telepass/q8", tipo: "giorno",
     // il file Q8 arriva una volta al mese: tutto il mese entro il 7 del mese dopo (titolare 15/12/2026: «un rosso permanente non è un allarme»)
