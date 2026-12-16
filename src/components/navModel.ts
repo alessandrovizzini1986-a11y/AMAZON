@@ -18,6 +18,12 @@ export const GRUPPI: Gruppo[] = [
     id: "home", label: "Oggi", icon: "home", voci: [
       { href: "/cruscotto", label: "Cruscotto", icon: "dashboard", perm: "home.view", descr: "capacità, fatturato, rotte e costi per rotta" },
       { href: "/home", label: "Da fare", icon: "home", perm: "home.view", descr: "scadenze della settimana e del mese" },
+      // panoramiche per area (titolare 16/12/2026): una voce sola, con le schede; pochi numeri e un grafico, poi l'approfondimento
+      { href: "/panoramica", label: "Tutta l'azienda", short: "Azienda", icon: "dashboard", perm: "users.manage", descr: "come sta andando, in una schermata", sez: "panoramica" },
+      { href: "/panoramica/soldi", label: "Panoramica dei soldi", short: "Soldi", icon: "euro", perm: "users.manage", descr: "ricavi, costi e margine: mese per mese e per DS", sez: "panoramica" },
+      { href: "/panoramica/persone", label: "Panoramica delle persone", short: "Persone", icon: "presenze", perm: "users.manage", descr: "chi c'è, chi manca per le rotte, quanto costa", sez: "panoramica" },
+      { href: "/panoramica/mezzi", label: "Panoramica dei mezzi", short: "Mezzi", icon: "fleet", perm: "users.manage", descr: "furgoni contro rotta massima, noleggiatori, costo per rotta", sez: "panoramica" },
+      { href: "/panoramica/controlli", label: "Panoramica di controlli e dati", short: "Controlli e dati", icon: "audit", perm: "users.manage", descr: "semafori, soldi in gioco e dati che mancano", sez: "panoramica" },
       { href: "/dashboard", label: "Situazione per stazione", icon: "dashboard", perm: "dashboard.station", descr: "furgoni e canoni per stazione" },
     ],
   },
@@ -121,12 +127,20 @@ export const GRUPPI: Gruppo[] = [
  * pagine hanno una barra di schede. Le voci restano nel modello: permessi, voci nascoste, statistica e ricerca.
  */
 export const SEZIONI: Record<string, { label: string; icon: IconName; descr: string }> = {
+  panoramica: { label: "Panoramica per area", icon: "dashboard", descr: "azienda, soldi, persone e mezzi: pochi numeri e un grafico, poi l'approfondimento" },
   telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa, carburante" },
   amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, carburante e km, forecast" },
   costi: { label: "Costo del personale", icon: "euro", descr: "stima a metà e fine mese e consuntivo, Amazon e GLS, ferie e ROL" },
   spese: { label: "Carburante, Telepass e Area C", icon: "fuel", descr: "stato del mese, Telepass, Q8, fuel card, Area C" },
   strumenti: { label: "Strumenti e portali", icon: "wrench", descr: "bollettini GLS, accessi ai portali fornitori, segnalibri" },
 };
+
+/**
+ * La panoramica di un gruppo: nel menu, in cima alle voci del gruppo, c'è «In una schermata» che la apre (solo per chi la
+ * vede). Non è una voce in più: le voci restano quelle, con i loro indirizzi di sempre.
+ */
+export const PANORAMICA_DI: Record<string, string> = { personale: "/panoramica/persone", flotta: "/panoramica/mezzi", soldi: "/panoramica/soldi", controlli: "/panoramica/controlli", archivio: "/panoramica/controlli" };
+export const panoramicaDi = (gruppoId: string, tutti: NavGroup[]): string | null => { const h = PANORAMICA_DI[gruppoId]; return h && tutti.some((g) => g.items.some((v) => v.href === h)) ? h : null; };
 
 /** Come il gruppo si mostra nel menu: le voci di una sezione diventano una sola, con le schede elencate nella descrizione. */
 export const comeVoceMenu = (g: NavGroup): NavGroup => {
@@ -164,7 +178,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/cruscotto", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/controlli", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);

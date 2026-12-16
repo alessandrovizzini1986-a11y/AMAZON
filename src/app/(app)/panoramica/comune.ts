@@ -1,0 +1,30 @@
+import { MESI_NOMI } from "@/lib/mesi";
+import type { InfoDato } from "@/domain/statoDato";
+import type { MeseConto } from "@/domain/panoramica";
+import type { PuntoMese } from "@/components/panoramica/Grafici";
+
+/** Formati e piccole regole comuni alle quattro panoramiche. */
+export const num = (x: number | null | undefined, d = 0) => (x === null || x === undefined || !Number.isFinite(x) ? null : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions));
+export const eur = (x: number | null | undefined, d = 0) => { const n = num(x, d); return n === null ? null : `${n} €`; };
+export const pct = (x: number | null | undefined) => { const n = num(x, 1); return n === null ? null : `${n}%`; };
+export const meseNome = (m: string | null | undefined) => (m ? MESI_NOMI[Number(m.slice(5, 7)) - 1].toLowerCase() : "");
+export const meseCorto = (m: string) => MESI_NOMI[Number(m.slice(5, 7)) - 1].slice(0, 3).toLowerCase();
+export const ggmm = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
+export const ora = (isoString: string) => new Date(isoString).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+
+/** Un mese del Conto economico come punto di un grafico: pieno o no, con la nota che lo spiega. */
+export function puntoMese(m: Pick<MeseConto, "mese" | "stato" | "ricaviFinoAl" | "ricavi"> & { stime?: string[]; mancanti?: string[] }): PuntoMese {
+  const pieno = m.ricavi !== null && (m.stato === "definitivo" || m.stato === "stima");
+  const elenco = (x?: string[]) => (x && x.length ? `: ${x.slice(0, 3).join(", ")}${x.length > 3 ? "…" : ""}` : "");
+  const nota = m.stato === "parziale" ? `Mese parziale${m.ricaviFinoAl ? `: ricavi fatturati fino al ${ggmm(m.ricaviFinoAl)}` : ""}. I costi non si disegnano: non si confronta con un mese pieno.`
+    : m.stato === "mancante" ? `Manca qualcosa${elenco(m.mancanti)}${m.ricaviFinoAl ? `; ricavi fino al ${ggmm(m.ricaviFinoAl)}` : ""}. Il margine è provvisorio.` : m.stato === "stima" ? `Ci sono stime${elenco(m.stime)}.` : undefined;
+  return { chiave: m.mese, etichetta: meseCorto(m.mese), nome: `${MESI_NOMI[Number(m.mese.slice(5, 7)) - 1]} ${m.mese.slice(0, 4)}`, pieno, nota };
+}
+
+/** Il badge di un numero preso da un mese del Conto economico. */
+export const infoMese = (m: Pick<MeseConto, "mese" | "stato" | "ricaviFinoAl"> & { stime?: string[]; mancanti?: string[] }, fonte = "Conto economico"): InfoDato => ({
+  stato: m.stato, periodo: m.stato === "parziale" && m.ricaviFinoAl ? `01–${ggmm(m.ricaviFinoAl)}` : meseNome(m.mese), fonte,
+  nota: m.stato === "stima" && m.stime?.length ? `Stimati: ${m.stime.join(", ")}` : m.stato === "mancante" && m.mancanti?.length ? `Manca: ${m.mancanti.join(", ")}` : undefined,
+});
+/** Sotto un numero stimato: quali voci sono stime (al più tre, poi «e altre»). */
+export const rigaStime = (m: { stato: string; stime?: string[] } | null | undefined) => (m && m.stato === "stima" && m.stime?.length ? `Stimati: ${m.stime.slice(0, 3).join(", ")}${m.stime.length > 3 ? ` e altre ${m.stime.length - 3}` : ""}.` : null);
