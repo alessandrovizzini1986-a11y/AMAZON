@@ -101,13 +101,14 @@ export function Porte({ titolo = "Approfondisci", gruppi }: { titolo?: string; g
 }
 
 /** Testa di una panoramica: la domanda dell'area in grande e la risposta in una frase. */
-export function Testa({ area, domanda, frase, alle }: { area: string; domanda: string; frase?: string; alle?: string }) {
+export function Testa({ area, domanda, frase, alle, falliti }: { area: string; domanda: string; frase?: string; alle?: string; /** pezzi che in questo momento non si riescono a leggere */ falliti?: string[] }) {
   return (
     <header className="mb-6">
       <div className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{area}</div>
       <h1 className="mt-1.5 text-[28px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[40px]">{domanda}</h1>
       {frase && <p className="mt-2.5 max-w-3xl text-[15px] leading-relaxed text-ink md:text-[17px]">{frase}</p>}
       {alle && <p className="mt-1.5 text-xs text-ink-faint">Conti fatti alle {alle}: si rifanno quando cambiano i dati. Importi IVA esclusa.</p>}
+      {falliti && falliti.length > 0 && <p role="status" className="mt-2 max-w-3xl rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">In questo momento non si riesce a leggere: {falliti.join(", ")}. I numeri che ne dipendono sono vuoti: mancano, non sono a zero. Ricarica la pagina tra poco.</p>}
     </header>
   );
 }

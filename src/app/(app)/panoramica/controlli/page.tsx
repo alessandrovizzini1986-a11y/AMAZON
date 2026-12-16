@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { BarreClassifica, BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
@@ -19,6 +20,8 @@ const GRAVITA: Record<string, { classe: string; nome: string }> = { alta: { clas
  * la coda delle decisioni di Da fare e il Registro di completezza: qui si contano e si mettono in fila, senza regole nuove.
  */
 export default async function PanoramicaControlliPage() {
+  // il controllo sta qui e non solo nel layout: passando da una scheda all'altra Next non riesegue il layout
+  await requireSuperAdmin();
   const d = await datiPanoramica();
   const c = d.controlli, liv = c.livelli;
   const conSoldi = c.semafori.filter((s) => (s.euro ?? 0) > 0 && s.livello !== "ok").sort((a, b) => (b.euro ?? 0) - (a.euro ?? 0));
@@ -35,7 +38,7 @@ export default async function PanoramicaControlliPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Controlli e dati · Panoramica" domanda="C'è qualcosa che non va?" frase={frase} alle={ora(d.calcolatoAlle)} />
+      <Testa area="Controlli e dati · Panoramica" domanda="C'è qualcosa che non va?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta="Controlli rossi" valore={liv ? num(liv.rosso) : null} unita={liv ? `su ${c.semafori.length}` : undefined} info={liv ? { stato: "definitivo", periodo: "adesso", fonte: "Controlli" } : { stato: "mancante" }}
@@ -82,7 +85,7 @@ export default async function PanoramicaControlliPage() {
             {c.matrice.map((r) => (
               <div role="row" key={r.id} className="contents">
                 <span role="rowheader" className="line-clamp-2 pr-1 text-[12px] font-medium leading-tight text-ink sm:text-[13px]" title={r.nome}>{r.nome}</span>
-                {r.celle.map((x, i) => { const k = cella(x); return <Link role="cell" key={i} href="/caricamenti?sezione=registro" title={`${r.nome}, ${meseCorto(c.mesiRegistro[i])}: ${k.titolo}`} className={`flex h-7 items-center justify-center rounded-[5px] text-[13px] tabular-nums ${k.classe}`}>{k.testo}<span className="sr-only">{k.titolo}</span></Link>; })}
+                {r.celle.map((x, i) => { const k = cella(x); return <span role="cell" key={i}><Link href="/caricamenti?sezione=registro" title={`${r.nome}, ${meseCorto(c.mesiRegistro[i])}: ${k.titolo}`} className={`flex h-7 items-center justify-center rounded-[5px] text-[13px] tabular-nums ${k.classe}`}>{k.testo}<span className="sr-only">{k.titolo}</span></Link></span>; })}
               </div>
             ))}
           </div>

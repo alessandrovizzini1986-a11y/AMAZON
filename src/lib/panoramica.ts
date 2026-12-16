@@ -24,11 +24,15 @@ import { DOMINI, DOMINIO, puntiCiechi } from "@/domain/completezza";
 import { STATI_FURGONI_ROTTE } from "@/domain/flotta/stati";
 import { contaLivelli, meseDaRiga, type MeseConto } from "@/domain/panoramica";
 import { addGiorni } from "@/domain/forecast/settimane";
+import { meseSpostato } from "@/lib/mesi";
 
 /** Cambiala se cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni. */
-const VERSIONE = 5;
+const VERSIONE = 7;
 
-const tenta = async <T>(p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { return se; } };
+/** Un pezzo che non si riesce a leggere non ferma la pagina: prende il suo ripiego e finisce nell'elenco dei falliti. */
+const tentaCon = (falliti: string[]) => async <T>(nome: string, p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { falliti.push(nome); return se; } };
+/** Risultato con qualche pezzo fallito: si mostra, ma non si tiene in cache (un errore passeggero non deve durare un'ora). */
+class Incompleto extends Error { constructor(public dati: DatiPanoramica) { super("panoramica incompleta"); } }
 
 /**
  * I numeri delle panoramiche, presi da quello che il sito calcola già (ognuno con la sua copia in cache): Cruscotto, Conto
@@ -37,30 +41,40 @@ const tenta = async <T>(p: () => Promise<T>, se: T): Promise<T> => { try { retur
  * e per DS. Si tiene in cache finché non cambia `versioneDati` (al massimo un'ora): una lettura sola per tutte e quattro
  * le panoramiche.
  */
-export async function datiPanoramica(oggi = oggiRoma()) {
+export async function datiPanoramica(oggi = oggiRoma()): Promise<DatiPanoramica> {
   const v = await versioneDati();
-  return unstable_cache(() => calcola(oggi), ["panoramica", String(VERSIONE), oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })();
+  try {
+    return await unstable_cache(async () => { const r = await calcola(oggi); if (r.falliti.length) throw new Incompleto(r); return r; }, ["panoramica", String(VERSIONE), oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })();
+  } catch (e) {
+    if (e instanceof Incompleto) return e.dati;
+    throw e;
+  }
 }
 export type DatiPanoramica = Awaited<ReturnType<typeof calcola>>;
 
 async function calcola(oggi: string) {
   const anno = oggi.slice(0, 4);
+  const falliti: string[] = [], tenta = tentaCon(falliti);
+  // gli ultimi 12 mesi, non l'anno solare: a gennaio si vedono ancora i mesi dell'anno prima (altrimenti nessun mese pieno)
+  const meseA = oggi.slice(0, 7), meseDa = meseSpostato(meseA, -11);
+  // il costo per pacco è per anno: vale l'anno dell'ultimo mese chiuso (a gennaio, l'anno prima)
+  const annoCpp = meseSpostato(meseA, -1).slice(0, 4);
   const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual] = await Promise.all([
     datiCruscotto(oggi),
-    tenta(() => contoEconomico(`${anno}-01`, oggi.slice(0, 7)), []),
-    tenta(() => rotteDsMese(`${anno}-01`, oggi.slice(0, 7)), new Map<string, number>()),
-    tenta(() => semaforiTenuti(), null),
-    tenta(() => codaDecisioni(oggi), null),
-    tenta(() => registroCompletezza(oggi), null),
-    tenta(() => fabbisognoPersone(oggi), null),
-    tenta(() => righeRecapBuste(`${anno}-01`), []),
-    tenta(() => rolExfInScadenza(oggi), null),
-    tenta(() => caricoScadenze(oggi), null),
-    tenta(() => scadenzeMezzi(), []),
-    tenta(() => rotteForecastSettimana(oggi), null),
-    tenta(() => riassuntoCruscotto(anno), null),
-    tenta(() => db.vehicle.groupBy({ by: ["leasingCompany"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } }), []),
-    tenta(() => qualitaStazioni(8), null),
+    tenta("Conto economico", () => contoEconomico(meseDa, meseA), []),
+    tenta("rotte fatturate", () => rotteDsMese(meseDa, meseA), new Map<string, number>()),
+    tenta("Controlli", () => semaforiTenuti(), null),
+    tenta("Da fare", () => codaDecisioni(oggi), null),
+    tenta("Registro di completezza", () => registroCompletezza(oggi), null),
+    tenta("Persone per le rotte", () => fabbisognoPersone(oggi), null),
+    tenta("Archivio buste", () => righeRecapBuste(meseDa), []),
+    tenta("ROL ed ex festività", () => rolExfInScadenza(oggi), null),
+    tenta("carico delle scadenze", () => caricoScadenze(oggi), null),
+    tenta("scadenze dei mezzi", () => scadenzeMezzi(), []),
+    tenta("rotte contro forecast", () => rotteForecastSettimana(oggi), null),
+    tenta("Costo per pacco", () => riassuntoCruscotto(annoCpp), null),
+    tenta("noleggiatori", () => db.vehicle.groupBy({ by: ["leasingCompany"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } }), []),
+    tenta("scorecard di Amazon", () => qualitaStazioni(8), null),
   ]);
 
   // ── Soldi: il Conto economico dell'anno, mese per mese (Amazon, GLS) e per DS ──
@@ -73,16 +87,25 @@ async function calcola(oggi: string) {
   const sicMese = recapBuste(recap, "SIC", DS_FATTURATO), stdMese = recapBuste(recap, "STD", DS_FATTURATO);
   const mesiBuste = [...new Set([...sicMese.mesi, ...stdMese.mesi])].sort();
   const inBusta = mesiBuste.map((m) => ({ mese: m, sic: sicMese.totali[m]?.teste ?? null, std: stdMese.totali[m]?.teste ?? null }));
+  // chi manca: come Persone per le rotte. Contano solo le settimane in allarme (oltre la soglia della pagina), arrotondate
+  // in su; una DS senza forecast nelle prossime settimane non ha il dato (null), non «zero persone che mancano».
   const mancano = (fabb?.ds ?? []).map((d) => {
-    const peggio = [...d.righe].sort((a, b) => b.mancanoConRinnovi - a.mancanoConRinnovi)[0];
-    return { ds: d.ds, inForza: d.inForza.sic + d.inForza.std, settimana: peggio?.settimana ?? null, necessari: peggio?.necessari ?? null, disponibili: peggio?.disponibili ?? null, mancano: peggio ? Math.max(0, peggio.mancanoConRinnovi) : null, allarme: d.righe.some((r) => r.allarme), rinnovi: d.righe.reduce((a, r) => Math.max(a, r.rinnoviNecessari), 0) };
+    const conRotte = d.righe.filter((r) => r.rotte > 0), inAllarme = conRotte.filter((r) => r.allarme);
+    const peggio = [...(inAllarme.length ? inAllarme : conRotte)].sort((x, y) => y.mancanoConRinnovi - x.mancanoConRinnovi || y.necessari - x.necessari)[0] ?? null;
+    return {
+      ds: d.ds, inForza: d.inForza.sic + d.inForza.std, settimana: peggio?.settimana ?? null, necessari: peggio ? Math.ceil(peggio.necessari) : null, disponibili: peggio?.disponibili ?? null,
+      mancano: !conRotte.length ? null : inAllarme.length ? Math.max(...inAllarme.map((r) => Math.ceil(r.mancanoConRinnovi))) : 0,
+      allarme: inAllarme.length > 0, rinnovi: conRotte.reduce((m, r) => Math.max(m, r.rinnoviNecessari), 0), soglia: d.soglia,
+    };
   });
   const fine8 = addGiorni(oggi, 56);
   const settimaneCarico = (carico?.righe ?? []).map((r) => ({ settimana: r.settimana, std: r.perTipo.std, sic: r.perTipo.sic, compliance: r.perTipo.compliance, mezzi: r.perTipo.mezzi, totale: r.totale, collo: r.collo }));
 
   // ── Mezzi: flotta per DS con la rotta massima, noleggiatori, scadenze ──
-  const flotta = [...c.righe.map((r) => ({ ds: r.ds, attivi: r.flotta.attivi, sostitutivi: r.flotta.sostitutivi, officina: r.flotta.officina, rottaMax: r.rottaMax?.valore ?? null, liberi: r.furgoniLiberi, mezziRotta: r.mezziRotta, fattRottaMezzi: r.fattRottaMezzi }))];
-  const perNoleggiatore = noleggiatori.map((n) => ({ nome: (n.leasingCompany ?? "").trim() || "Senza noleggiatore", mezzi: n._count._all })).sort((a, b) => b.mezzi - a.mezzi);
+  const flotta = [...c.righe.map((r) => ({ ds: r.ds, attivi: r.flotta.attivi, sostitutivi: r.flotta.sostitutivi, officina: r.flotta.officina, disponibili: r.flotta.totale, rottaMax: r.rottaMax?.valore ?? null, liberi: r.furgoniLiberi, mezziRotta: r.mezziRotta, fattRottaMezzi: r.fattRottaMezzi }))];
+  const perNome = new Map<string, number>();
+  for (const n of noleggiatori) { const nome = (n.leasingCompany ?? "").trim() || "Senza noleggiatore"; perNome.set(nome, (perNome.get(nome) ?? 0) + n._count._all); }
+  const perNoleggiatore = [...perNome].map(([nome, mezzi]) => ({ nome, mezzi })).sort((a, b) => b.mezzi - a.mezzi);
 
   // ── Controlli e dati ──
   const livelli = sem ? contaLivelli(sem.s) : null;
@@ -98,7 +121,7 @@ async function calcola(oggi: string) {
   }).filter((r) => r.station > 0) : [];
 
   return {
-    oggi, anno: Number(anno), calcolatoAlle: new Date().toISOString(),
+    oggi, anno: Number(anno), calcolatoAlle: new Date().toISOString(), falliti,
     soldi: {
       amazon, gls, perDs,
       fattCorr: c.totale.fattCorr, taglioCorrMin: c.taglioCorrMin, taglioCorrMax: c.taglioCorrMax, meseCorr: c.meseCorr, mesePrec: c.mesePrec,
@@ -117,9 +140,9 @@ async function calcola(oggi: string) {
       persTotRotta: c.totale.persTotRotta, persSicRotta: c.totale.persSicRotta, persStdRotta: c.totale.persStdRotta, fattRottaPers: c.totale.fattRottaPers, mesiPersonale: c.mesiPersonale, fontiPersonale: c.fontiPersonale,
     },
     mezzi: {
-      flotta, totale: { attivi: c.totale.flotta.attivi, sostitutivi: c.totale.flotta.sostitutivi, officina: c.totale.flotta.officina, liberi: c.totale.furgoniLiberi },
+      flotta, totale: { attivi: c.totale.flotta.attivi, sostitutivi: c.totale.flotta.sostitutivi, officina: c.totale.flotta.officina, disponibili: c.totale.flotta.totale, liberi: c.totale.furgoniLiberi },
       gls: c.gls.flotta, perNoleggiatore,
-      scadenze: scadenze.filter((s) => s.scadenza <= fine8).map((s) => ({ tipo: s.tipo, scadenza: s.scadenza, station: s.station })),
+      scadenze: scadenze.filter((s) => s.scadenza <= fine8).map((s) => ({ tipo: s.tipo, scadenza: s.scadenza, station: s.station, passata: s.scadenza < oggi })),
       mezziRotta: c.totale.mezziRotta, fattRottaMezzi: c.totale.fattRottaMezzi, mesiMezzi: c.mesiMezzi, daContabilita: c.mezziDaContabilita,
       carbLordo: c.totale.carbLordo, carbNetto: c.totale.carbNetto, carbFinoAl: c.totale.carbFinoAl,
       settimaneRottaMax: c.rotteMax.map((w) => ({ week: w.week, settimana: w.settimana, totale: w.totale, parziale: w.parziale })),

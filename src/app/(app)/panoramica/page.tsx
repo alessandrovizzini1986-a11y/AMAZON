@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { costiDaDisegnare, fraseAzienda, salute, ultimiPieni, variazionePct, type Salute } from "@/domain/panoramica";
 import { LineeMese, Scintilla, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Riquadro, StatoArea, Testa, Variazione } from "@/components/panoramica/Pezzi";
-import { eur, ggmm, infoMese, meseNome, num, ora, pct, puntoMese, rigaStime } from "./comune";
+import { eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime } from "./comune";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -18,6 +19,8 @@ export const metadata = { title: "Panoramica — FleetDSP" };
  * Controlli e Registro di completezza (src/lib/panoramica.ts).
  */
 export default async function PanoramicaPage() {
+  // il controllo sta qui e non solo nel layout: passando da una scheda all'altra Next non riesegue il layout
+  await requireSuperAdmin();
   const d = await datiPanoramica();
   const s = d.soldi, { ultimo, prima } = ultimiPieni(s.amazon);
   const liv = d.controlli.livelli, dec = d.controlli.decisioni;
@@ -26,15 +29,15 @@ export default async function PanoramicaPage() {
   const ciechi = (area: string) => d.controlli.ciechiPerArea?.[area] ?? 0;
   const statoPer = (rossi: number, gialli: number): { salute: Salute; testo: string } => { const sl = salute({ rossi, gialli, senzaDato: !liv }); return { salute: sl, testo: sl === "nd" ? "dato mancante" : sl === "ok" ? "in ordine" : [rossi ? `${rossi} da sistemare` : "", gialli ? `${gialli} da guardare` : ""].filter(Boolean).join(" · ") }; };
   const salutePer = (nomi: string[], area: string) => { const g = perGruppo(nomi); return statoPer(g.rossi, g.gialli + ciechi(area)); };
-  const mancanoTot = d.persone.mancano.reduce((a, m) => a + (m.mancano ?? 0), 0);
-  const furgoni = d.mezzi.totale.attivi + d.mezzi.totale.sostitutivi;
+  const conDato = d.persone.mancano.filter((m) => m.mancano !== null), mancanoTot = conDato.reduce((a, m) => a + (m.mancano ?? 0), 0);
+  const furgoni = d.mezzi.totale.disponibili;
   // scorecard: l'ultima settimana con un giudizio, e quante station sono Great o meglio (giudizi di Amazon)
-  const qualitaSett = d.qualita ? [...d.qualita.settimane].reverse().find((w) => d.qualita!.righe.some((x) => x.settimana === w && x.giudizio !== null)) ?? null : null;
+  const qualitaSett = d.qualita?.qualitaFinoA && d.qualita.settimane.includes(d.qualita.qualitaFinoA) ? d.qualita.qualitaFinoA : null;
   const qualitaRighe = qualitaSett ? d.qualita!.righe.filter((x) => x.settimana === qualitaSett && x.giudizio !== null) : [];
   const qualitaTutte = qualitaRighe.length, qualitaAlte = qualitaRighe.filter((x) => x.giudizio !== "Fair" && x.giudizio !== "Poor").length;
   const nPoor = qualitaRighe.filter((x) => x.giudizio === "Poor").length, nFair = qualitaRighe.filter((x) => x.giudizio === "Fair").length;
   const saluteQualita: { salute: Salute; testo: string } = !qualitaSett ? { salute: "nd", testo: "scorecard non scaricata" } : nPoor ? { salute: "rosso", testo: `${nPoor} Poor${nFair ? ` · ${nFair} Fair` : ""}` } : nFair ? { salute: "guarda", testo: `${nFair} Fair` } : { salute: "ok", testo: "tutte Great o meglio" };
-  const frase = fraseAzienda({ meseNome: ultimo ? meseNome(ultimo.mese) : null, marginePct: ultimo?.marginePct ?? null, stima: ultimo?.stato === "stima", rottePct: d.rotte?.pct ?? null, rossi: liv?.rosso ?? 0, puntiCiechi: d.controlli.puntiCiechi ?? 0 });
+  const frase = fraseAzienda({ meseNome: ultimo ? meseNome(ultimo.mese) : null, marginePct: ultimo?.marginePct ?? null, stima: ultimo?.stato === "stima", rottePct: d.rotte?.pct ?? null, rossi: liv ? liv.rosso : null, puntiCiechi: d.controlli.puntiCiechi ?? 0 });
 
   const aree: { titolo: string; href: string; salute: { salute: Salute; testo: string }; domanda: string; righe: { nome: string; valore: string | null }[]; grafico?: React.ReactNode }[] = [
     {
@@ -49,9 +52,9 @@ export default async function PanoramicaPage() {
       titolo: "Persone", href: "/panoramica/persone", salute: salutePer(["Persone", "Buste paga"], "Persone"), domanda: "Ho le persone che servono?",
       righe: [
         { nome: "In forza oggi (SIC + STD)", valore: num(d.persone.sic + d.persone.std) },
-        { nome: "Mancano per le rotte previste", valore: d.persone.mancano.length ? num(mancanoTot) : null },
+        { nome: "Mancano per le rotte previste", valore: conDato.length ? num(mancanoTot) : null },
       ],
-      grafico: <Scintilla valori={d.persone.inBusta.map((m) => (m.sic ?? 0) + (m.std ?? 0) || null)} colore={COLORI.acqua} />,
+      grafico: <Scintilla valori={d.persone.inBusta.map((m) => (m.sic === null || m.std === null ? null : m.sic + m.std))} colore={COLORI.acqua} />,
     },
     {
       titolo: "Mezzi", href: "/panoramica/mezzi", salute: salutePer(["Mezzi"], "Mezzi"), domanda: "Ho i furgoni che servono?",
@@ -68,7 +71,7 @@ export default async function PanoramicaPage() {
       ],
     },
     {
-      titolo: "Controlli e dati", href: "/panoramica/controlli", salute: statoPer(liv?.rosso ?? 0, (liv?.guarda ?? 0) + (d.controlli.puntiCiechi ?? 0)), domanda: "C'è qualcosa che non va?",
+      titolo: "Controlli e dati", href: "/panoramica/controlli", salute: statoPer(liv?.rosso ?? 0, liv?.guarda ?? 0), domanda: "C'è qualcosa che non va?",
       righe: [
         { nome: "Controlli rossi, gialli, verdi", valore: liv ? `${liv.rosso} · ${liv.guarda} · ${liv.ok}` : null },
         { nome: "Dati che mancano oltre la scadenza", valore: num(d.controlli.puntiCiechi) },
@@ -78,7 +81,7 @@ export default async function PanoramicaPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} />
+      <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta={ultimo ? `Margine Amazon di ${meseNome(ultimo.mese)}` : "Margine Amazon"} valore={ultimo ? pct(ultimo.marginePct) : null}
@@ -108,8 +111,8 @@ export default async function PanoramicaPage() {
         approfondisci={[{ href: "/panoramica/soldi", testo: "Panoramica dei soldi" }, { href: "/conto-economico", testo: "Conto economico" }]}>
         <LineeMese mesi={mesi} formato="euro" descrizione="Ricavi e costi di Amazon per mese"
           serie={[{ nome: "Ricavi", colore: COLORI.blu, valori: s.amazon.map((m) => m.ricavi) }, { nome: "Costi", colore: COLORI.arancio, valori: costiDaDisegnare(s.amazon) }]}
-          extra={[{ nome: "Margine", valori: s.amazon.map((m) => (m.margine === null ? null : `${eur(m.margine)}${m.marginePct !== null && (m.stato === "definitivo" || m.stato === "stima") ? ` (${pct(m.marginePct)})` : ""}`)) }]} />
-        <VediNumeri colonne={["Mese", "Ricavi", "Costi", "Margine", "Stato"]} righe={s.amazon.map((m, i) => [mesi[i].nome, eur(m.ricavi), eur(m.costi), eur(m.margine), m.stato === "mancante" ? "manca qualcosa" : m.stato])} nota="Un mese parziale ha i ricavi solo fino all'ultimo giorno fatturato: il suo margine è provvisorio." />
+          extra={[{ nome: "Margine", valori: s.amazon.map(margineScritto) }]} />
+        <VediNumeri colonne={["Mese", "Ricavi", "Costi", "Margine", "Stato"]} righe={s.amazon.map((m, i) => [mesi[i].nome, eur(m.ricavi), eur(m.costi), margineScritto(m), m.stato === "mancante" ? "manca qualcosa" : m.stato])} nota="Un mese parziale ha i ricavi solo fino all'ultimo giorno fatturato: il suo margine è provvisorio." />
       </Riquadro>
 
       <section aria-label="Le aree">
@@ -118,9 +121,10 @@ export default async function PanoramicaPage() {
           {aree.map((a) => (
             <Link key={a.titolo} href={a.href} className="card group flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-lift">
               <div className="flex items-start justify-between gap-2">
-                <div><div className="text-[19px] font-bold tracking-[-0.01em] text-ink">{a.titolo}</div><div className="mt-0.5 text-[13px] text-ink-muted">{a.domanda}</div></div>
+                <div className="text-[19px] font-bold tracking-[-0.01em] text-ink">{a.titolo}</div>
                 {a.grafico}
               </div>
+              <div className="mt-0.5 text-[13px] text-ink-muted">{a.domanda}</div>
               <dl className="mt-4 flex flex-col gap-2">
                 {a.righe.map((r) => <div key={r.nome} className="border-t border-line pt-2"><dt className="text-[12px] leading-snug text-ink-muted">{r.nome}</dt><dd className="whitespace-nowrap text-[20px] font-semibold tabular-nums leading-tight text-ink">{r.valore ?? <span className="text-ink-faint">—</span>}</dd></div>)}
               </dl>

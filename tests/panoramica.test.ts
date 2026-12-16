@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, salute, tacche, ultimiPieni, variazionePct } from "@/domain/panoramica";
 import { rigaConto, type Fonte, type VoceCosto } from "@/domain/conto/economico";
@@ -77,8 +78,25 @@ describe("panoramiche: regole", () => {
   it("la frase dell'azienda dice solo quello che c'è", () => {
     expect(fraseAzienda({ meseNome: "ottobre", marginePct: 15.5, rottePct: -3.6, rossi: 7, puntiCiechi: 24 })).toBe("A ottobre il margine Amazon è stato del 15,5% sul fatturato; questa settimana le rotte sono sotto il forecast del 3,6%; 7 controlli sono rossi; 24 dati mancano oltre la scadenza.");
     expect(fraseAzienda({ meseNome: "novembre", marginePct: 27.3, stima: true, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("A novembre il margine Amazon è stimato al 27,3% del fatturato (alcuni costi sono ancora stime); nessun controllo è rosso.");
+    // senza i controlli (non disponibili) la frase non dice «nessun controllo è rosso»
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 10, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("A ottobre il margine Amazon è stato del 10% sul fatturato.");
+    expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("");
     expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Nessun controllo è rosso.");
     expect(fraseAzienda({ meseNome: "ottobre", marginePct: null, rottePct: 2, rossi: 1, puntiCiechi: 1 })).toBe("Questa settimana le rotte sono sopra il forecast del 2%; 1 controllo è rosso; 1 dato manca oltre la scadenza.");
+  });
+});
+
+describe("panoramiche: accesso", () => {
+  it("ogni pagina controlla da sé il super admin: il layout non basta, passando da una scheda all'altra non viene rieseguito", () => {
+    const base = "src/app/(app)/panoramica";
+    const pagine = ["page.tsx", ...readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${d.name}/page.tsx`)];
+    expect(pagine.length).toBeGreaterThanOrEqual(6);
+    for (const f of pagine) { const t = readFileSync(`${base}/${f}`, "utf8"); expect(t, f).toMatch(/await requireSuperAdmin\(\);\s+const d = await datiPanoramica\(\);/); }
+  });
+  it("ogni pagina delle panoramiche è riservata al super admin anche nel menu", () => {
+    const base = "src/app/(app)/panoramica";
+    const href = ["/panoramica", ...readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `/panoramica/${d.name}`)];
+    for (const h of href) expect(SOLO_SUPER, h).toContain(h);
   });
 });
 
