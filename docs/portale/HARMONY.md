@@ -44,14 +44,15 @@ Come funziona (`src/domain/harmonyGiro.ts`, `src/app/giro-portale/harmony.ts`, `
 - Preferito versione 3 (`VERSIONE_SEGNALIBRO`): passa gli ZIP (formato `zip`, inizio `PK`, massimo 20 MB). Con il preferito 2
   (`VERSIONE_MINIMA`) il giro si fa senza Harmony e il sito dice di rifarlo (fine del giro e Dati Amazon).
 - Harmony è l'ultimo passo del giro: un blocco di Amazon ferma solo Harmony.
-- Settimane lette (`settimaneDaLeggere`): quella in corso da lunedì; le 4 prima finché non sono chiuse (file estratto da martedì
-  della settimana dopo e nessun giorno con provvisorie, escluse da decidere o SWA mancanti). Al massimo 60 ZIP per giro (10 station × 5 settimane = 50 al primo giro dopo l'accensione).
+- Settimane lette (`settimaneDaLeggere`): quella in corso da lunedì; quelle prima solo se **non ancora fatturate** per la DS
+  (`fatturatoFinoAl`) e non chiuse (file estratto da martedì della settimana dopo e nessun giorno con provvisorie, escluse da
+  decidere o SWA mancanti). Dopo la fattura le rotte sono a consuntivo: Harmony non si rilegge. Al massimo 60 ZIP per giro (10 station × 5 settimane = 50 al primo giro dopo l'accensione).
 - Controlli (`controllaZip`): la station chiesta deve essere nel file e tutti i giorni nella settimana chiesta, altrimenti non
   si salva. Poi `salvaHarmony` della fase 1 (mai un file più vecchio sopra uno più recente).
 - AppConfig `portale.harmony`: `prova` (default: legge e mette i giorni in `PortaleDatoGrezzo`, fonte `harmony_prova`),
   `attivo` (salva), `spento`. Si cambia da Dati Amazon → Rotte e km pagati (solo super admin). Registro delle letture in
   `PortaleSyncPeriodo`, fonte `harmony` o `harmony_prova`, periodo = domenica.
 
-Da verificare al primo giro vero:
-- che `localDate` = sabato scelga la settimana prima (se Amazon dà un'altra settimana il sito non salva e lo scrive);
-- cosa risponde Harmony per DVN5, DVN6 e DLZ3 (le 7 DS si leggono per prime).
+Prova del 16/12/2026 (giro vero): 7 file, 21 giorni, km uguali al riepilogo di Amazon; DVN5, DVN6 e DLZ3 danno un file senza
+righe. Acceso lo stesso giorno. Da verificare: che `localDate` = sabato scelga la settimana prima (se Amazon dà un'altra
+settimana il sito non salva e lo scrive).

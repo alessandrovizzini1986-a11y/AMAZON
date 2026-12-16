@@ -107,6 +107,16 @@ export async function settimaneHarmonyNelSito(oggi: string): Promise<SettimanaNe
   return [...m.values()];
 }
 
+/**
+ * Ultimo giorno fatturato per station: il sabato della settimana dell'ultima riga di km pagati (FuelAllowance), come `taglioPerDs`
+ * del Cruscotto. Da lì in poi le rotte le dà Harmony; prima sono già a consuntivo con le fatture. Il conto lo fa il database.
+ */
+export async function fatturatoFinoAl(oggi: string): Promise<Record<string, string>> {
+  const dal = new Date(`${indietro(oggi, 60)}T00:00:00Z`);
+  const r = await db.$queryRaw<{ ds: string; ultimo: string }[]>`select ds, to_char(max(data), 'YYYY-MM-DD') as ultimo from "AmazonInvoiceLine" where data >= ${dal} and descrizione ~* '^fuel ?allowance' group by ds`;
+  return Object.fromEntries(r.map((x) => { const d = new Date(`${x.ultimo}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + (6 - d.getUTCDay())); return [x.ds, d.toISOString().slice(0, 10)]; }));
+}
+
 export type GiornoProva = { data: string; stazione: string; rotte: number; km: number; kmControllo: number | null; provvisorie: number; rotteSwa: number; daVerificare: number; kmTornano: boolean | null };
 
 /** Registro di una lettura di Harmony fatta dal giro. In prova i giorni letti si tengono da parte (PortaleDatoGrezzo), senza toccare le tabelle di Harmony. */
