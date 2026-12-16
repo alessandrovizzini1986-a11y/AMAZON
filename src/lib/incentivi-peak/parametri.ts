@@ -9,6 +9,8 @@ export const PEAK_2026: ParametriPeak = {
   baseline: {
     'DER1 ND': 39, 'DER2 ND': 54, 'DLO2 ND': 34, 'DLO4 ND': 34, 'DLO5 ND': 39, 'DLZ2 ND': 35, 'DVN1 ND': 41,
     'DLO2 SD': 37, 'DLO4 SD': 7, 'DLO5 SD': 3, 'DVN1 SD': 13,
+    // DLZ3 same day: baseline 0 (titolare 16/12/2026). Amazon in wk46 le ha pagato 45 rotte x (7 € P1 + 16 € P2 livello 1) = 1.035 €.
+    'DLZ3 SD': 0,
   },
   p1EuroRotta: { ND: 12, SD: 7 },
   livelli: {
@@ -33,7 +35,7 @@ export const PEAK_2026: ParametriPeak = {
   giorniRicorso: 14,
   settimaneRitardoFattura: 2,
   descrizioniFatturaIncentivo: ['Incentivo stagionale'],
-  // DVN5, DVN6 e DLZ3 hanno fatture proprie e solo il P1 (nessuna baseline): mai sommate a DVN1 o DLZ2.
-  // DLZ3: Amazon le ha pagato un incentivo suo in wk46 (titolare 16/12/2026: «trattala come DVN5 e DVN6»).
+  // DVN5, DVN6 e DLZ3 hanno fatture proprie: mai sommate a DVN1 o DLZ2. DVN5 e DVN6 solo P1 (nessuna baseline);
+  // DLZ3 ha la baseline 0 sulla linea same day (vedi sopra), quindi anche il P2.
   stazioni: ['DER1', 'DER2', 'DLO2', 'DLO4', 'DLO5', 'DLZ2', 'DVN1', 'DVN5', 'DVN6', 'DLZ3'],
 };

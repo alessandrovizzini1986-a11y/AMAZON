@@ -104,3 +104,11 @@ describe('DLZ3 come DVN5 e DVN6 (titolare 16/12/2026)', () => {
     expect(c.find(x => x.ds === 'DLZ2')!.rotteSettimana).toBe(40);
   });
 });
+
+describe('DLZ3 same day con baseline 0 (titolare 16/12/2026)', () => {
+  it('wk46: 45 rotte in 5 giorni = P1 315 + P2 720 = 1.035 €, come il pagato di Amazon', () => {
+    const rotte: RotteGiorno[] = ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13'].map((data) => ({ data, ds: 'DLZ3', linea: 'SD' as const, rotte: 9, fonte: 'fattura' as const }));
+    const [c] = calcolaPeak(rotte, PEAK_2026);
+    expect([c.baseline, c.livello, c.incrementaliCr100, c.p1, c.p2, c.totale]).toEqual([0, 1, 45, 315, 720, 1035]);
+  });
+});
