@@ -4,8 +4,9 @@
  * - Una settimana con 0 € calcolati e nessuna fattura non è una «fattura mancante» (es. DVN6 prima del P1): non si mostra.
  * - Numeri in testa, previsione con la fascia ±10% di rotte, valore in euro di un cambio di livello.
  */
-import { calcolaPeak, type CrGiorno, type Linea, type ParametriPeak, type RigaCalcolo, type RigaVerifica, type RotteGiorno } from "@/lib/incentivi-peak";
+import { calcolaPeak, ripartisciPerGiorno, type CrGiorno, type Linea, type ParametriPeak, type RigaCalcolo, type RigaVerifica, type RotteGiorno } from "@/lib/incentivi-peak";
 import { inizioSettimana } from "@/lib/incentivi-peak/calcolo";
+import { settimanaIso } from "@/lib/costo-pacco/periods";
 
 import type { StatoRicorso } from "./stati";
 export { STATI_RICORSO, type StatoRicorso } from "./stati";
@@ -84,4 +85,25 @@ export function previsione(rotte: RotteGiorno[], p: ParametriPeak, cr: CrGiorno[
   };
   const base = tot(1), meno = tot(0.9), piu = tot(1.1);
   return [...set].sort().map((s) => ({ inizio: s, base: r0(base.get(s) ?? 0), meno10: r0(meno.get(s) ?? 0), piu10: r0(piu.get(s) ?? 0) }));
+}
+
+/**
+ * Incentivi delle settimane non ancora pagate, per mese di calendario e per settimana ISO (per il forecast dei ricavi):
+ * P1 esatto per giorno, P2 ripartito sui giorni della settimana in proporzione alle rotte (`ripartisciPerGiorno` del kit).
+ * Le settimane già pagate sono già nel fatturato (riga «Incentivo stagionale»): qui non entrano, così niente doppioni.
+ */
+export function nonPagatiPerPeriodo(calcolo: RigaCalcolo[], rotte: RotteGiorno[], p: ParametriPeak, cr: CrGiorno[], settimaneNonPagate: string[]) {
+  const set = new Set(settimaneNonPagate);
+  const giorni = ripartisciPerGiorno(calcolo.filter((c) => set.has(c.inizio)), rotte, p, cr);
+  const mesi = new Map<string, number>(), iso = new Map<string, number>();
+  for (const g of giorni) {
+    const v = g.p1 + g.p2;
+    mesi.set(g.data.slice(0, 7), (mesi.get(g.data.slice(0, 7)) ?? 0) + v);
+    const w = settimanaIso(g.data).etichetta;
+    iso.set(w, (iso.get(w) ?? 0) + v);
+  }
+  return {
+    mesi: [...mesi].sort().map(([mese, totale]) => ({ mese, totale: r0(totale) })),
+    iso: [...iso].sort().map(([settimana, totale]) => ({ settimana, totale: r0(totale) })),
+  };
 }

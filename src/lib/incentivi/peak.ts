@@ -5,7 +5,7 @@ import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { avvisi, calcolaPeak, stressTest, verifica } from "@/lib/incentivi-peak";
 import { inizioSettimana } from "@/lib/incentivi-peak/calcolo";
 import { datiIncentivi, STAGIONE } from "@/lib/incentivi/dati";
-import { kpi, previsione, righeVista, valoreCambioLivello } from "@/domain/incentivi/vista";
+import { kpi, nonPagatiPerPeriodo, previsione, righeVista, valoreCambioLivello } from "@/domain/incentivi/vista";
 
 /**
  * Incentivi Peak calcolati dal sito: dati (src/lib/incentivi/dati.ts) → calcolo e verifica della libreria del kit → vista
@@ -38,13 +38,13 @@ async function calcola(oggi: string) {
     avvisi: avvisi(ver, calcolo, oggi)
       .filter((a) => !decise.has(`${a.settimana}|${a.ds}`) && !scadute.has(`${a.settimana}|${a.ds}`))
       .map((a) => ({ ...a, testo: a.testo.replace(/conta circa null rotte in piu' del registro fatture/, "ha pagato più del calcolo: forse mancano rotte nelle fatture settimanali") })),
-    livelli, previsione: previsione(d.rotte, p, d.cr, futuro),
+    livelli, previsione: previsione(d.rotte, p, d.cr, futuro), nonPagati: nonPagatiPerPeriodo(calcolo, d.rotte, p, d.cr, futuro),
     stress: stressTest(d.rotte, p, d.cr), stressStima: stressTest(d.rotte, p, d.cr, (r) => r.fonte !== "fattura"),
   };
 }
 
 /** Cambiala quando cambia la forma del risultato: la cache dei dati sopravvive alle pubblicazioni. */
-const VERSIONE_CALCOLO = "2";
+const VERSIONE_CALCOLO = "3";
 
 export type IncentiviPeak = Awaited<ReturnType<typeof calcola>>;
 

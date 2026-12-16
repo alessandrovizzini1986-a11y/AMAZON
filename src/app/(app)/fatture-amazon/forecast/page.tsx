@@ -13,6 +13,7 @@ import { ExportForecast, ForecastUpload } from "./ForecastClient";
 import { GraficoSettimane } from "./Grafico";
 import { StimaDelMese } from "./StimaDelMese";
 import { Aiuto } from "@/components/Aiuto";
+import { oggiRoma, puoGiro } from "@/lib/portale-sync/server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Forecast ricavi Amazon — FleetDSP" };
@@ -42,6 +43,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const tutte = p.tutte === "1";
   const puoImport = can(user, "forecast.import");
   const versP = serve("file") ? versioniForecast() : null;
+  // incentivi Peak non ancora pagati (riga a parte: quelli pagati sono già nel fatturato), per chi apre la pagina degli incentivi
+  const peak = scheda === "previsione" && (await puoGiro(user)) ? await import("@/lib/incentivi/peak").then((m) => m.incentiviPeak(oggiRoma())).catch(() => null) : null;
   const [d, files, regole, vers, nm] = await Promise.all([
     serve("file") ? null : calcolaForecast(n, oggi, { conBacktest: serve("confronto"), conAffidabilita: scheda === "previsione" || scheda === "confronto" }),
     serve("file") ? db.forecastFile.findMany({ orderBy: { caricatoIl: "desc" }, select: { id: true, nome: true, linea: true, caricatoIl: true, _count: { select: { righe: true } } } }) : [],
@@ -96,6 +99,17 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
       {puoImport && serve("previsione", "file") && <ForecastUpload regole={regole} />}
       {scheda === "previsione" && avvisoNonMappate}
+      {peak && peak.nonPagati.mesi.length > 0 && (
+        <section className="card p-4 text-sm md:p-5">
+          <h2 className="mb-1 text-[19px] font-semibold">Incentivi Peak non ancora pagati (a parte)<Guida
+            cosa="Gli incentivi Peak (P1 + P2) delle settimane che Amazon non ha ancora pagato, per mese di calendario e per settimana ISO. Non sono dentro la previsione qui sopra: si sommano a parte."
+            da="La pagina Incentivi Peak: rotte di fatture, Harmony, giro e forecast; regole della stagione."
+            come="P1 esatto per giorno; P2 settimanale ripartito sui giorni in proporzione alle rotte. Le settimane già pagate sono nel fatturato (riga «Incentivo stagionale») e qui non entrano."
+            perche="Il Peak vale molto e oggi non sta nella previsione dei ricavi: così si vede quanto arriverà in più, mese per mese." /></h2>
+          <p className="mb-2">{peak.nonPagati.mesi.map((m) => `${m.mese.slice(5)}/${m.mese.slice(0, 4)}: ${eur(m.totale)} €`).join(" · ")}. È una stima: con ±10% di rotte si muove molto di più (vedi <Link className="underline" href="/incentivi-peak#previsione">Incentivi Peak</Link>).</p>
+          <p className="text-xs text-ink-muted">Per settimana ISO: {peak.nonPagati.iso.map((w) => `${w.settimana.replace(/^\d{4}-/, "")} ${eur(w.totale)} €`).join(" · ")}</p>
+        </section>
+      )}
 
       {scheda === "file" && <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">File caricati ({files.length})<Guida cosa={"I file di forecast caricati sul sito, con la linea (next day o same day), la settimana di versione e quante righe hanno."} da={"il file di forecast di Amazon, caricato da questa pagina"} come={"NON_MAPPATO = rotte con un tipo di servizio che il sito non sa a quale classe abbinare: non entrano nella previsione."} perche={"Per controllare che l'ultimo forecast sia stato caricato e letto bene."} /></h2>

@@ -9,6 +9,8 @@ import { annullaEsportazione } from "./actions";
 import { Aiuto } from "@/components/Aiuto";
 import { DA_INCOLLARE } from "@/domain/fatture/allinea";
 import { codiciDs } from "@/domain/fatture/fatturato";
+import { oggiRoma, puoGiro } from "@/lib/portale-sync/server";
+import { STATI_RICORSO } from "@/domain/incentivi/stati";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Registro fatture Amazon — FleetDSP" };
@@ -44,6 +46,9 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
   const filtri = new URLSearchParams(Object.entries({ q: p.q, ds: p.ds, da: p.da, a: p.a, stato: p.stato }).filter((x): x is [string, string] => !!x[1]));
   const indirizzo = (conTutte: boolean) => { const u = new URLSearchParams(filtri); if (conTutte) u.set("tutte", "1"); const t = u.toString(); return `/fatture-amazon/registro${t ? `?${t}` : ""}`; };
   const puoAnnullare = can(user, "fatture.annulla");
+  // incentivi Peak (chi apre la pagina degli incentivi): esito della verifica sulle fatture «Incentivo stagionale» del registro
+  const peak = (await puoGiro(user)) ? await import("@/lib/incentivi/peak").then((m) => m.incentiviPeak(oggiRoma())).catch(() => null) : null;
+  const esitoIncentivo = new Map((peak?.righe ?? []).flatMap((r) => r.fatture.map((n) => [n, r] as const)));
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Soldi · Amazon · registro" title="Registro delle fatture"
@@ -73,7 +78,14 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
           <tbody>
             {fatture.map((f) => (
               <tr key={f.id}>
-                <td className="font-mono text-xs"><Link className="underline" href={`/fatture-amazon/registro/${encodeURIComponent(f.numero)}`}>{f.numero}</Link></td><td className="font-mono">{f.ds}</td><td>{f.tipo}</td><td>{gg(f.dataFattura)}</td>
+                <td className="font-mono text-xs"><Link className="underline" href={`/fatture-amazon/registro/${encodeURIComponent(f.numero)}`}>{f.numero}</Link>{(() => {
+                  const r = esitoIncentivo.get(f.numero);
+                  if (!r) return null;
+                  const deciso = r.stato && r.stato !== "aperta";
+                  const testo = deciso ? `Incentivo: ${STATI_RICORSO[r.stato!].toLowerCase()}` : r.esito === "OK" ? "Incentivo verificato" : r.esito === "Pagato in meno: valuta ricorso" ? (r.scaduto ? "Incentivo pagato meno: ricorso scaduto" : "Incentivo da contestare") : r.esito === "Pagato in più: controlla rotte" ? "Amazon conta più rotte: settimanali forse incomplete" : `Incentivo: ${r.esito}`;
+                  const classe = deciso || r.esito === "OK" ? "badge-ok" : "badge-warn";
+                  return <Link href={`/incentivi-peak?ds=${r.ds}#verifica`} className={`ml-1 font-sans ${classe}`} title={`Settimana dal ${r.inizio.split("-").reverse().join("/")}: calcolato ${Math.round(r.calcolato)} €, pagato ${Math.round(r.pagato ?? 0)} €`}>{testo}</Link>;
+                })()}</td><td className="font-mono">{f.ds}</td><td>{f.tipo}</td><td>{gg(f.dataFattura)}</td>
                 <td className="whitespace-nowrap">{gg(f.periodoDa)} – {gg(f.periodoA)}</td><td className="text-right font-mono">{eur(f.importoDovuto)}</td><td className="text-right font-mono">{eur(f.sommaAvere)}</td>
                 <td>{f.nRighe}</td><td>{f.fonte}</td>
                 <td>{f.esportataIl ? <span className="badge-ok">{gg(f.esportataIl)}</span> : ""}</td>
