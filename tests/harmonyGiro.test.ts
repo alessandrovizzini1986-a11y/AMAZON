@@ -33,6 +33,13 @@ describe("Harmony nel giro: quali settimane leggere", () => {
     expect(settimanaChiusa(nelSito[0])).toBe(true);
     expect(settimanaChiusa(undefined)).toBe(false);
   });
+  it("il primo giro dopo l'accensione prende in una volta 10 station per 5 settimane", () => {
+    const st = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1", "DLZ3", "DVN5", "DVN6"];
+    const r = settimaneDaLeggere("2026-12-17", st, [], "attivo");
+    expect(r.letture).toHaveLength(50);
+    expect(r.rimandate).toBe(0);
+    expect(r.letture.at(-1)).toEqual({ stazione: "DVN6", domenica: "2026-11-15", localDate: "2026-11-21", motivo: "mai letta" });
+  });
   it("oltre il massimo il resto va al giro dopo, prima la settimana in corso", () => {
     const r = settimaneDaLeggere("2026-12-16", ["A", "B", "C"], [], "attivo", 4);
     expect(r.letture.map((x) => `${x.stazione} ${x.domenica}`)).toEqual(["A 2026-12-13", "B 2026-12-13", "C 2026-12-13", "A 2026-12-06"]);

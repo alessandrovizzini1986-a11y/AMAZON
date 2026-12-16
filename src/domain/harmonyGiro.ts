@@ -11,8 +11,10 @@ export const modoHarmony = (v: string | null | undefined): ModoHarmony => (v ===
 
 /** Il portale torna indietro di 4 settimane. */
 export const SETTIMANE_INDIETRO = 4;
-/** ZIP al massimo per giro (uno ogni 1,5 secondi: 40 = circa un minuto e mezzo). Il resto va al giro dopo. */
-export const MAX_ZIP_GIRO = 40;
+/** ZIP al massimo per giro (uno ogni 1,5 secondi: 60 = circa due minuti e mezzo). Il resto va al giro dopo. Con 10 station del
+ *  portale e 5 settimane il primo giro dopo l'accensione chiede 50 file: devono starci tutti, perché la settimana più vecchia
+ *  è la prima che Harmony cancella (titolare 16/12/2026: «facciamo un giro più ampio»). */
+export const MAX_ZIP_GIRO = 60;
 
 const piu = (giorno: string, n: number) => { const d = new Date(`${giorno}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const giorniTra = (da: string, a: string) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${da}T12:00:00Z`)) / 86400000);
