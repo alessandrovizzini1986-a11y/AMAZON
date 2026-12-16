@@ -113,7 +113,7 @@ describe("sezioni a schede", () => {
   it("una sezione con una sola voce visibile resta com'è; i gruppi senza sezioni non cambiano", () => {
     const soldi = comeVoceMenu(menuPer("ADMIN", ["/costi/gls", "/costi/ferie"]).find((g) => g.id === "soldi")!);
     expect(soldi.items.find((v) => v.sez === "costi")!.label).toBe("Costi del personale");
-    const o = menuPer("ADMIN").find((g) => g.id === "home")!;
+    const o = menuPer("ADMIN").find((g) => g.id === "controlli")!;
     expect(comeVoceMenu(o)).toBe(o);
   });
 });

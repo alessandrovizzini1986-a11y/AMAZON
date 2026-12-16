@@ -28,6 +28,14 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
         "Ti mostro le novità in 2 minuti. Puoi fermarti quando vuoi e rifare il giro dal menu Aiuto → Novità del sito.",
       ],
     },
+    // panoramiche per area (titolare 16/12/2026): la tappa sta subito dopo il benvenuto, per chi le vede (solo il super admin)
+    vede("/panoramica") && {
+      id: "novita-panoramica", bersaglio: null, titolo: "Nuovo: una schermata per area",
+      testo: ["In Oggi → Panoramica per area trovi quattro schermate: Azienda, Soldi, Persone, Mezzi. Ognuna risponde a una domanda con pochi numeri grandi e un grafico; sotto ci sono le porte verso le pagine di sempre, in ordine di domanda.",
+        "Nei Soldi puoi scegliere una station e toccare un mese nel grafico: tutta la pagina segue. Sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella.",
+        "Nei menu Persone, Mezzi e Soldi la prima riga «In una schermata» apre la panoramica di quel gruppo. Non è stato tolto né spostato niente: i numeri sono quelli di Cruscotto, Conto economico e Controlli."],
+      quando: "Quando vuoi capire come va in dieci secondi, prima di entrare nelle tabelle.",
+    },
     giro && {
       id: "novita-preferito", bersaglio: null, titolo: "1. Rifai il preferito, una volta sola",
       testo: ["Vai in Soldi → Amazon → Dati Amazon e trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti. Poi cancella quello vecchio (tasto destro → Elimina). Ci vuole un minuto.",

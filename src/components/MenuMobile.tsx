@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { logoutAction } from "@/app/login/actions";
 import { NavIcon } from "./icons";
 import { RicercaPagine } from "./CercaPagine";
-import { comeVoceMenu, gruppoAttivo, voceAttiva, type NavGroup, type Pagina } from "./navModel";
+import { comeVoceMenu, gruppoAttivo, panoramicaDi, voceAttiva, type NavGroup, type Pagina } from "./navModel";
 
 /**
  * Voce "Menu" della barra in basso (telefono): apre un pannello dal basso con tutte le voci divise per gruppo,
@@ -39,7 +39,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
           <nav aria-label="Tutte le sezioni" className={`flex flex-col gap-3 ${cerca.trim() ? "hidden" : ""}`}>
             {gruppi.map((pieno) => ({ g: comeVoceMenu(pieno), pieno })).map(({ g, pieno }) => (
               <div key={g.id}>
-                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.label}</div>
+                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.label}{panoramicaDi(g.id, gruppi) && <Link href={panoramicaDi(g.id, gruppi)!} className="normal-case tracking-normal text-brand">In una schermata <span aria-hidden>→</span></Link>}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {g.items.map((v) => {
                     // una sezione a schede è una voce sola: è accesa su qualunque sua pagina
@@ -99,6 +99,12 @@ export function GruppoMenu({ gruppi, etichetta, tutti, allineaDestra = false }: 
           {gruppi.map((g) => (
             <div key={g.id} className="py-0.5">
               {gruppi.length > 1 && <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.label}</div>}
+              {panoramicaDi(g.id, tutti) && (
+                <Link role="menuitem" href={panoramicaDi(g.id, tutti)!} aria-current={pathname === panoramicaDi(g.id, tutti) ? "page" : undefined}
+                  className="mb-1 flex min-h-[40px] items-center justify-between gap-2 rounded-control bg-surface px-3 py-2 text-[13px] font-semibold text-brand hover:bg-brand-light">
+                  <span>In una schermata<span className="block text-xs font-normal text-ink-muted">pochi numeri e un grafico, poi il dettaglio</span></span><span aria-hidden>→</span>
+                </Link>
+              )}
               {g.items.map((v) => {
                 // una sezione a schede (Telematica, Amazon, …) è una voce sola: è accesa su qualunque sua pagina
                 const sel = corrente?.href === v.href || (!!v.sez && corrente?.sez === v.sez && g.items.filter((x) => x.sez === v.sez).length === 1);

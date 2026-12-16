@@ -1,0 +1,108 @@
+import { Guida } from "@/components/Guida";
+import { datiPanoramica } from "@/lib/panoramica";
+import { BarreClassifica, BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
+import { COLORI } from "@/components/panoramica/colori";
+import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
+import { eur, ggmm, meseCorto, meseNome, num, ora, pct } from "../comune";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Panoramica dei mezzi — FleetDSP" };
+
+const NOME_SCADENZA: Record<string, string> = { BOLLO: "bollo", REVISIONE: "revisione", ASSICURAZIONE: "assicurazione" };
+
+/**
+ * Mezzi in una schermata: ho i furgoni che servono? da chi li noleggio? quanto costano per rotta? I numeri sono quelli del
+ * Cruscotto (flotta, rotta massima, costi per rotta) e dell'elenco dei mezzi; sotto, le porte verso le pagine di sempre.
+ */
+export default async function PanoramicaMezziPage() {
+  const d = await datiPanoramica();
+  const m = d.mezzi, perRotte = m.totale.attivi + m.totale.sostitutivi;
+  const stretta = [...m.flotta].filter((f) => f.liberi !== null).sort((a, b) => (a.liberi ?? 0) - (b.liberi ?? 0))[0];
+  const sotto = m.flotta.filter((f) => (f.liberi ?? 0) < 0);
+  const quotaMezzi = m.mezziRotta !== null && m.fattRottaMezzi ? (m.mezziRotta / m.fattRottaMezzi) * 100 : null;
+  const periodoMezzi = m.mesiMezzi.length ? (m.mesiMezzi.length === 1 ? meseNome(m.mesiMezzi[0]) : `${meseCorto(m.mesiMezzi[0])}–${meseCorto(m.mesiMezzi.at(-1)!)}`) : undefined;
+  const totNol = m.perNoleggiatore.reduce((a, n) => a + n.mezzi, 0);
+  const frase = `Per le rotte ci sono ${num(perRotte)} furgoni: ${num(m.totale.attivi)} attivi e ${num(m.totale.sostitutivi)} sostitutivi${m.totale.officina ? `, più ${num(m.totale.officina)} in officina` : ""}.${m.totale.liberi !== null ? (sotto.length ? ` Nella settimana più carica non bastano a ${sotto.map((f) => f.ds).join(", ")}.` : ` Nella settimana più carica ne restano liberi ${num(m.totale.liberi)}${stretta ? `; la station più stretta è ${stretta.ds} (${num(stretta.liberi)})` : ""}.`) : ""}`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Testa area="Mezzi · Panoramica" domanda="Ho i furgoni che servono?" frase={frase} alle={ora(d.calcolatoAlle)} />
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <NumeroGrande grande etichetta="Furgoni per le rotte, oggi" valore={num(perRotte)} info={{ stato: "definitivo", periodo: "oggi", fonte: "Mezzi" }}
+          sotto={<>{num(m.totale.attivi)} attivi · {num(m.totale.sostitutivi)} sostitutivi · {num(m.totale.officina)} in officina{m.gls.attivi ? <> · GLS a parte: {num(m.gls.attivi + m.gls.sostitutivi)}</> : null}</>} href="/vehicles" vai="Apri l'elenco dei mezzi"
+          guida={<Guida cosa="I furgoni che oggi possono fare una rotta nelle 7 station Amazon: attivi e sostitutivi, senza quelli in officina." da="Mezzi" come="Si contano i mezzi per stato dalla scheda di ogni targa. GLS è contato a parte." perche="È la capacità di oggi: si confronta con la rotta massima prevista." />} />
+        <NumeroGrande etichetta="Liberi nella settimana più carica" valore={num(m.totale.liberi)} info={m.totale.liberi !== null ? { stato: "stima", periodo: m.settimaneRottaMax.length ? `settimane ${m.settimaneRottaMax.map((w) => w.week).join(", ")}` : undefined, fonte: "forecast e Mezzi" } : { stato: "mancante", nota: "Serve il forecast delle prossime settimane." }}
+          sotto={stretta ? <>La più stretta: {stretta.ds}, {num(stretta.liberi)} {(stretta.liberi ?? 0) < 0 ? "(non bastano)" : stretta.liberi === 1 ? "libero" : "liberi"}</> : undefined} href="/cruscotto#cap" vai="Apri la capacità"
+          guida={<Guida cosa="Quanti furgoni restano liberi, sommando le station, nel giorno con più rotte delle prossime settimane." da="Forecast e Mezzi" come="Furgoni attivi e sostitutivi meno la rotta massima del forecast, station per station. Negativo = i furgoni non bastano." perche="Dice se servono altri furgoni, o se se ne possono restituire." />} />
+        <NumeroGrande etichetta="Costo dei furgoni per rotta" valore={eur(m.mezziRotta, 2)} info={m.mezziRotta !== null ? { stato: m.daContabilita ? "definitivo" : "stima", periodo: periodoMezzi, fonte: m.daContabilita ? "contabilità" : "canoni dell'anagrafica" } : { stato: "mancante", nota: "Servono i canoni o la contabilità di almeno un mese pieno." }}
+          sotto={quotaMezzi !== null ? <>{pct(quotaMezzi)} del fatturato per rotta degli stessi mesi</> : undefined} href="/cruscotto#cos" vai="Apri i costi per rotta"
+          guida={<Guida cosa="Quanto costano i furgoni per ogni rotta fatturata." da="Conto economico e fatture Amazon" come="Noleggi, lavaggi e servizi, danni e multe dei mesi pieni ÷ rotte fatturate degli stessi mesi. Dove c'è la contabilità vale quella, altrimenti i canoni dell'anagrafica." perche="Furgoni fermi o in più alzano questo numero." />} />
+        <NumeroGrande etichetta="Carburante per rotta, dopo il rimborso" valore={eur(m.carbNetto, 2)} info={m.carbNetto !== null ? { stato: "parziale", periodo: m.carbFinoAl ? `fino al ${ggmm(m.carbFinoAl)}` : undefined, fonte: "Q8 e fatture Amazon" } : { stato: "mancante", nota: "Servono rifornimenti Q8 e fatture degli stessi giorni." }}
+          sotto={<>Speso {eur(m.carbLordo, 2) ?? "—"} per rotta, prima del rimborso di Amazon</>} href="/fatture-amazon/carburante" vai="Apri Carburante e km"
+          guida={<Guida cosa="Quanto carburante resta a nostro carico per ogni rotta, dopo il rimborso al km di Amazon." da="Carburante e km" come="(Spesa Q8 − rimborso carburante in fattura) ÷ rotte, solo sui giorni che hanno sia la fattura sia i rifornimenti. Negativo = il rimborso copre più della spesa." perche="Dice se il rimborso di Amazon basta." />} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Riquadro domanda="In ogni station, bastano i furgoni?" risposta="La barra sono i furgoni che possono uscire oggi; il segno scuro è la rotta massima prevista nelle prossime settimane."
+          guida={<Guida cosa="Per ogni DS i furgoni attivi e sostitutivi e la rotta massima del forecast." da="Forecast e Mezzi" come="Se la barra supera il segno, i furgoni bastano anche nel giorno più carico. I furgoni in officina non sono nella barra." perche="Mostra dove spostare un furgone o chiederne uno in più." />}
+          approfondisci={[{ href: "/cruscotto#cap", testo: "Capacità e rotta massima" }, { href: "/dashboard", testo: "Situazione per stazione" }, { href: "/orders", testo: "Furgoni in arrivo" }]}>
+          <BarrePezzi descrizione="Furgoni per le rotte e rotta massima per DS" serie={[{ nome: "Attivi", colore: COLORI.blu }, { nome: "Sostitutivi", colore: COLORI.arancio }]} segnoNome={m.flotta.some((f) => f.rottaMax !== null) ? "rotta massima prevista" : undefined}
+            righe={m.flotta.map((f) => ({ nome: f.ds, parti: [f.attivi, f.sostitutivi], segno: f.rottaMax, href: "/cruscotto#cap", dopo: f.liberi === null ? undefined : f.liberi < 0 ? `mancano ${num(-f.liberi)}` : `${num(f.liberi)} ${f.liberi === 1 ? "libero" : "liberi"}` }))} />
+          <VediNumeri colonne={["DS", "Attivi", "Sostitutivi", "In officina", "Rotta massima", "Liberi"]} righe={m.flotta.map((f) => [f.ds, num(f.attivi), num(f.sostitutivi), num(f.officina), num(f.rottaMax), num(f.liberi)])} />
+        </Riquadro>
+
+        <Riquadro domanda="Da chi noleggio i furgoni?" risposta={m.perNoleggiatore.length ? `${m.perNoleggiatore[0].nome} ne ha ${num(m.perNoleggiatore[0].mezzi)} su ${num(totNol)}${totNol ? ` (${pct((m.perNoleggiatore[0].mezzi / totNol) * 100)})` : ""}. Amazon e GLS insieme.` : undefined}
+          guida={<Guida cosa="Quanti furgoni attivi, sostitutivi o in officina ha ogni noleggiatore, Amazon e GLS insieme." da="Mezzi" come="Si contano le targhe per società di noleggio dalla scheda di ogni mezzo." perche="Dice da chi dipende la flotta, e con chi conviene trattare." />}
+          approfondisci={[{ href: "/vehicles", testo: "Elenco dei mezzi" }, { href: "/vehicles/listini", testo: "Listini dei noleggiatori" }]}>
+          <BarreClassifica formato="numero" descrizione="Furgoni per noleggiatore" largoNome={104} righe={m.perNoleggiatore.slice(0, 8).map((n) => ({ nome: n.nome, valore: n.mezzi, nota: `${n.nome}: ${num(n.mezzi)} furgoni`, dopo: totNol ? pct((n.mezzi / totNol) * 100) ?? undefined : undefined }))} />
+          <VediNumeri colonne={["Noleggiatore", "Furgoni", "Quota"]} righe={m.perNoleggiatore.map((n) => [n.nome, num(n.mezzi), totNol ? pct((n.mezzi / totNol) * 100) : null])} />
+        </Riquadro>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Riquadro domanda="Dove un furgone costa di più per ogni rotta?" risposta="Costo dei furgoni per rotta fatturata, per DS. La linea tratteggiata è la media di tutte le station."
+          guida={<Guida cosa="Il costo dei furgoni per rotta in ogni DS." da="Conto economico e fatture Amazon" come="Costo dei furgoni della DS nei mesi pieni ÷ rotte fatturate della DS negli stessi mesi." perche="Una DS sopra la media ha più furgoni di quanti ne usa, o furgoni più cari." />}
+          approfondisci={[{ href: "/cruscotto#cos", testo: "Costi per rotta" }, { href: "/telematica/mese", testo: "Quanto lavora ogni furgone" }]}>
+          <BarreClassifica formato="euro2" descrizione="Costo dei furgoni per rotta, per DS" largoValore={132} riferimento={m.mezziRotta !== null ? { valore: m.mezziRotta, nome: "Tutte le station" } : undefined}
+            righe={[...m.flotta].sort((a, b) => (b.mezziRotta ?? -1) - (a.mezziRotta ?? -1)).map((f) => ({ nome: f.ds, valore: f.mezziRotta, dopo: f.mezziRotta !== null && f.fattRottaMezzi ? `${pct((f.mezziRotta / f.fattRottaMezzi) * 100)} del fatturato` : undefined, href: "/cruscotto#cos" }))} />
+          <VediNumeri colonne={["DS", "Furgoni per rotta", "Sul fatturato per rotta"]} righe={m.flotta.map((f) => [f.ds, eur(f.mezziRotta, 2), f.mezziRotta !== null && f.fattRottaMezzi ? pct((f.mezziRotta / f.fattRottaMezzi) * 100) : null])} />
+        </Riquadro>
+
+        <Riquadro domanda="Quante rotte dovrò coprire nelle prossime settimane?" risposta="La rotta massima del forecast, sommando le station, contro i furgoni che possono uscire oggi."
+          guida={<Guida cosa="Per ogni settimana del forecast, il giorno con più rotte: quante rotte sono, sommando le station." da="Forecast" come="Per ogni station si prende il giorno della settimana con più rotte; qui la somma. Una settimana parziale ha il forecast solo per alcuni giorni." perche="È il numero di furgoni che servono davvero quel giorno." />}
+          approfondisci={[{ href: "/fatture-amazon/forecast", testo: "Forecast" }, { href: "/fatture-amazon/forecast/storico", testo: "Storico forecast e furgoni" }]}>
+          <BarreClassifica formato="numero" descrizione="Rotta massima per settimana" largoValore={120} largoNome={64} riferimento={{ valore: perRotte, nome: "Furgoni per le rotte, oggi" }}
+            righe={m.settimaneRottaMax.map((w) => ({ nome: `Sett. ${w.week}`, valore: w.totale || null, dopo: w.parziale ? "forecast parziale" : `dal ${ggmm(w.settimana)}`, spento: w.parziale }))} />
+          {m.scadenze.length > 0 && <p className="mt-3 text-sm text-ink-muted">Nelle prossime 8 settimane scadono: {m.scadenze.map((s) => `${NOME_SCADENZA[s.tipo] ?? s.tipo} il ${ggmm(s.scadenza)} (${s.station})`).join(", ")}.</p>}
+        </Riquadro>
+      </div>
+
+      <Porte gruppi={[
+        { domanda: "Quali furgoni ho, e dove?", porte: [
+          { href: "/vehicles", titolo: "Mezzi", descr: "ogni targa: station, stato, noleggiatore, canone" },
+          { href: "/dashboard", titolo: "Situazione per stazione", descr: "furgoni e canoni per stazione" },
+          { href: "/orders", titolo: "Furgoni in arrivo", descr: "gli ordini ai noleggiatori" },
+          { href: "/vehicles/aggiorna", titolo: "Aggiorna da Lista Targhe", descr: "attivi, cessati e canoni dal file; fattura Europcar" },
+        ] },
+        { domanda: "Cosa fanno, giorno per giorno?", porte: [
+          { href: "/telematica/mappa", titolo: "Mappa dei furgoni", descr: "dove sono adesso" },
+          { href: "/telematica/giornata", titolo: "Giornata di consegna", descr: "cosa ha fatto ogni furgone in un giorno" },
+          { href: "/telematica/mese", titolo: "Furgoni: il mese", descr: "km, ore, soste e rifornimenti per targa" },
+          { href: "/telematica/furgoni-casa", titolo: "Furgoni la notte a casa", descr: "chi, quante volte" },
+        ] },
+        { domanda: "Quanto costano?", porte: [
+          { href: "/vehicles/listini", titolo: "Listini noleggiatori", descr: "tariffe e confronto per classe" },
+          { href: "/fatture-amazon/carburante", titolo: "Carburante e km", descr: "rimborso al km contro la spesa Q8" },
+          { href: "/telematica/carburante", titolo: "Carburante: Q8 e telematica", descr: "pagamenti contro rifornimenti visti dai furgoni" },
+          { href: "/carburante-telepass/area-c", titolo: "Area C", descr: "accessi e targhe da sistemare" },
+        ] },
+        { domanda: "Officine, telefoni e carte", porte: [
+          { href: "/officine", titolo: "Officine", descr: "officine e carrozzerie autorizzate" },
+          { href: "/telefoni", titolo: "Telefoni e SIM", descr: "a chi sono assegnati; censimento SIM" },
+          { href: "/carburante-telepass/anagrafiche", titolo: "Fuel card e Telepass", descr: "station e targa di ogni carta" },
+        ] },
+      ]} />
+    </div>
+  );
+}

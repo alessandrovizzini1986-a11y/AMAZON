@@ -132,6 +132,7 @@ export default async function CruscottoPage() {
       <MeseIncompleto mesi={[meseSpostatoM(meseOggi, -1), meseOggi]} domini={["fatturato", "portale", "presenze-sic", "presenze-std", "carburante", "consuntivo"]} cosa="i numeri del Cruscotto per quel mese" />
       <p className="text-xs text-ink-muted">Ogni numero grande ha il suo periodo e il suo stato: <span className="badge-ok">definitivo</span> <span className="badge-warn">parziale</span> (mese in corso, solo i giorni già fatturati) <span className="badge-info">stima</span> <span className="badge-danger">manca</span>. Non confrontare un numero parziale con uno di un mese intero. Persone e mezzi si contano in modo diverso nelle varie pagine: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>
       <div className="flex flex-wrap gap-2 text-sm print:hidden">
+        <Link href="/panoramica" className="btn-secondary">In una schermata</Link>
         <Link href="/home" className="btn-secondary">Cose da fare</Link>
         <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
         <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
