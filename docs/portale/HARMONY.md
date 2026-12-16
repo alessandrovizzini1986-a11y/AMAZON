@@ -14,7 +14,8 @@ Consegne del titolare del 16/12/2026 (raccolte in sola lettura dal portale Amazo
 3. Due driver = due righe, una rotta: pacchi sommati, km su una riga sola.
 4. Km pagati = somma di `Indennità Distanza Totale`; cella vuota = 0.
 5. Un escluso che non è MFN Pickup (SWA) **non si conta** e si segnala: decide il titolare.
-6. Buchi nella sequenza `SWAIN1…n` del giorno: indizio di SWA chieste e non ancora entrate (il 15/12 DER1: SWAIN2, 5, 6 = le 3 chieste da un collega).
+6. La riga `Training Day` (senza driver né km) **conta come rotta** (titolare 16/12/2026).
+7. Buchi nella sequenza `SWAIN1…n` del giorno: indizio di SWA chieste e non ancora entrate (il 15/12 DER1: SWAIN2, 5, 6 = le 3 chieste da un collega).
 
 ## Salvataggio (`src/lib/portale-sync/harmony.ts`)
 - Lo ZIP si legge nel browser (`HarmonyZip.tsx` in Dati Amazon, `#harmony`): al sito arrivano solo le rotte contate, **senza nomi né ID dei driver**; il file non va nell'archivio condiviso (`condividi={false}`).
@@ -25,8 +26,9 @@ Consegne del titolare del 16/12/2026 (raccolte in sola lettura dal portale Amazo
 13/12 35 rotte 4617 km · 14/12 60 rotte 7752 km (17 SWA, 2230 km) · 15/12 66 rotte 8411 km (11 SWA provvisorie, 1437 km) · totale 161 rotte, 20780 km. Errori tipici: 22687 (SWA del 14/12 contate due volte), 19343 (senza le provvisorie). La testata del portale del 15/12 dice 6974 km e 55 rotte perché non conta le escluse.
 
 ## Punti aperti (decide il titolare)
+
+Decisi il 16/12/2026: Training Day conta come rotta; scadenza nel registro di completezza 7 giorni.
+
 - Scarico automatico (fase 2).
 - Regola sugli esclusi verificata solo su DER1: guardare il primo ZIP di ogni altra station (l'anteprima segnala gli esclusi di un tipo nuovo).
-- Riga `Training Day` (settimana 50): oggi conta come rotta (0 km); da confermare.
 - Tariffa €/km, normale e SWA: solo se si vuole il valore in euro.
-- Scadenza nel registro di completezza: proposta 7 giorni, da confermare.

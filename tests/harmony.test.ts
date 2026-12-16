@@ -107,7 +107,7 @@ describe("Harmony: casi del file", () => {
     expect(f.avvisi[0]).toMatch(/R9.*non è una SWA/);
   });
 
-  it("riga senza km: zero, non errore; riga Training Day senza driver resta una rotta", () => {
+  it("riga senza km: zero, non errore; riga Training Day senza driver conta come rotta (decisione del titolare)", () => {
     const t = [TESTA, riga({ percorso: "TD", tipo: "Training Day", driver: "" })].join("\n");
     const f = leggiFileHarmony(t);
     expect([f.giorni[0].rotte, f.giorni[0].km]).toEqual([1, 0]);
