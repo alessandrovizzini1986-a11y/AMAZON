@@ -70,12 +70,13 @@ poche settimane simili. Per una station sola l'errore è più alto che sul total
 ## Aggiornamenti del 17/12/2026
 
 **Errore station per station** (titolare: «guarda l'errore anche DS per DS»). Per una station sola l'errore è più alto
-che sul totale, perché sommando le station gli scarti in parte si compensano. Con il metodo scelto, chiusura della
-settimana / settimana dopo: DER1 4,6% / 5,0%, DER2 3,6% / 3,7%, DLO2 6,0% / 6,8%, DLO4 4,5% / 5,9%, DLO5 4,4% / 6,4%,
-DLZ2 3,2% / 4,2%, DVN1 4,1% / 5,2%. Scegliendo una station la pagina mostra il suo errore e la sua fascia. Il metodo
-resta uno solo per tutte, scelto sul totale: così la somma delle station dà sempre il totale. Con un metodo diverso per
-station qualcuna migliorerebbe (DLO5 da 5,7% a 4,4% sulla chiusura): non fatto, perché scegliere il metodo station per
-station sulle stesse settimane su cui lo si misura dà un errore troppo ottimista. Da decidere con il titolare.
+che sul totale, perché sommando le station gli scarti in parte si compensano. Con il metodo scelto e lo storico lungo
+(43–44 settimane provate), chiusura della settimana / settimana dopo: DER1 5,0% / 5,0%, DER2 4,1% / 4,4%, DLO2 5,5% / 6,4%,
+DLO4 3,8% / 5,3%, DLO5 4,4% / 6,1%, DLZ2 3,2% / 4,7%, DVN1 4,4% / 5,2%; totale 3,2% / 4,0%. Scegliendo una station la
+pagina mostra il suo errore e la sua fascia. Il metodo resta uno solo per tutte, scelto sul totale: così la somma delle
+station dà sempre il totale. Un metodo diverso per station migliorerebbe di pochi decimi (il più grande: DER1 sulla
+chiusura, da 5,0% a 4,8%): non vale la complicazione, e scegliere il metodo station per station sulle stesse settimane
+su cui lo si misura dà un errore troppo ottimista.
 
 **Guardare avanti** (titolare: «quanto ho di forecast? quanto ho fatto l'anno scorso? e quanto avevo di forecast l'anno
 scorso?… anche dove non ho forecast ma ho storico»). Vista «Guarda avanti»: per la settimana in corso e le dieci dopo,
@@ -89,6 +90,29 @@ sbaglia in media del 5,4%.
 **Storico più lungo.** Per avere «un anno fa» lo storico ora parte da quasi due anni prima. Le settimane provate
 diventano 43–44 e per la settimana dopo vince anche lì la finestra di 26 settimane per station (errore 4,0%); la
 chiusura resta sulla finestra di 26 settimane (3,2%). La tabella qui sopra è quella della prima misura, con 26–27 settimane.
+
+**Mele con mele: next day, MFN pickup, same day** (titolare: «considera le next (quelle da 7.48, 9 o 8.24), MFN pickup e
+same… tu come faresti? dobbiamo valutare mele con mele»). Ragionata:
+
+- I tre tipi sono quelli che il sito usa già in «Rotte contro forecast», verificati sulle fatture: **next day** = le voci
+  next day della fattura tranne l'MFN (Standard Parcel da 7h48, 8h24 e 9 ore; il cargo bike vale mezza rotta), **MFN
+  pickup** = la voce «MFN Pickup», **same day** = giro del mattino + il maggiore dei due del pomeriggio. Dal lato del
+  forecast: next = next day del file meno l'MFN, MFN = le righe MFN, same = A + max(B, C). Sommati danno il totale di
+  prima, sia per le rotte sia per il forecast: niente conteggi nuovi.
+- Perché dividerli: il forecast di Amazon non sbaglia allo stesso modo. Nelle ultime 26 settimane le rotte vere sono
+  state il 98,7% del forecast sul next day, il 107–115% sull'MFN, il 95–97% sul same day. Un rapporto solo li mischia.
+- Ogni tipo ha la sua previsione (suo forecast, sue rotte vere, suo metodo scelto con la stessa prova); **il totale è la
+  somma dei tre**. Errore medio con lo storico lungo, chiusura della settimana / settimana dopo: next day 3,0% / 3,7%,
+  MFN pickup 16% / 17%, same day 8,4% / 11,5%; totale 3,2% / 3,9% (prima, tutto insieme, 3,2% / 4,0%). MFN e same sono
+  poche rotte: sbagliano di più in percentuale ma pesano poco.
+- Un giorno in cui Amazon prevedeva zero rotte di un tipo e se ne sono fatte conta come errore del forecast (prima quei
+  giorni restavano fuori dalla prova); un giorno a zero senza rotte è un festivo e non rende la settimana incompleta.
+- Amazon dà l'MFN pickup solo per un paio di settimane: dopo, il suo forecast **manca, non è zero**. In «Guarda avanti»
+  l'MFN di quelle settimane viene dallo storico (un anno fa × andamento del tipo) e la riga lo dice (†).
+- Un anno fa e andamento si confrontano tipo per tipo e a parità di station. La stima dallo storico, provata con un mese
+  di anticipo: next day 5,2%, MFN pickup 25%, same day 19%, totale 5,3%.
+- Numeri del 2025 dalle fatture (prova del 9: i tre tipi sommati danno le rotte fatturate): fino al 5 dicembre next day
+  76.305, MFN pickup 1.777, same day 9.506; nel 2026 alla stessa data 96.135, 1.721 e 10.983.
 
 ## Cosa è stato fatto
 

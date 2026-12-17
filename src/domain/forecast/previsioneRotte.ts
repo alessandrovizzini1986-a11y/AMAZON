@@ -10,8 +10,15 @@ import { SOGLIE_AFFIDABILITA } from "./affidabilita";
 
 export type FileForecast = { id: string; linea: string; /** domenica della settimana di emissione */ versione: string; caricatoIl: string };
 /** Somme di un file per station e giorno (le fa il database). */
-export type GruppoForecast = { fileId: string; ds: string; data: string; nd: number; sdA: number; sdB: number; sdC: number };
-export type ForecastGiorno = { /** ultima versione: il forecast in uso */ uso: number | null; /** com'era nella settimana del giorno */ settimana: number | null; /** com'era la settimana prima */ prima: number | null };
+export type GruppoForecast = { fileId: string; ds: string; data: string; nd: number; /** la parte MFN pickup (ND_SWA) di `nd` */ swa?: number; sdA: number; sdB: number; sdC: number };
+/** I tre tipi di rotta del confronto con il forecast, gli stessi di «Rotte contro forecast»: mele con mele. */
+export const TIPI_ROTTA = ["next", "mfn", "same"] as const;
+export type TipoRotta = (typeof TIPI_ROTTA)[number];
+export const NOME_TIPO: Record<TipoRotta, string> = { next: "Next day", mfn: "MFN pickup", same: "Same day" };
+export type PerTipo = Record<TipoRotta, number>;
+export type ForecastGiorno = { /** ultima versione: il forecast in uso */ uso: number | null; /** com'era nella settimana del giorno */ settimana: number | null; /** com'era la settimana prima */ prima: number | null;
+  /** gli stessi tre momenti divisi per tipo (next = nd − MFN, MFN = ND_SWA, same = mattino + il maggiore dei due cicli del pomeriggio): sommati danno il totale */
+  tipi?: { uso: PerTipo | null; settimana: PerTipo | null; prima: PerTipo | null } };
 
 /**
  * Per ogni «DS|giorno» le rotte del forecast in tre momenti. Stessa regola di `statoAlla`: per station, giorno e linea
@@ -20,21 +27,21 @@ export type ForecastGiorno = { /** ultima versione: il forecast in uso */ uso: n
  */
 export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[]): Map<string, ForecastGiorno> {
   const fv = new Map(files.map((f) => [f.id, f]));
-  const perChiave = new Map<string, Map<string, { nd: number; sdA: number; sdB: number; sdC: number }>>();
+  const perChiave = new Map<string, Map<string, { nd: number; swa: number; sdA: number; sdB: number; sdC: number }>>();
   for (const g of gruppi) {
     const f = fv.get(g.fileId);
     if (!f) continue;
     const k = `${g.ds}|${g.data}`, m = perChiave.get(k) ?? new Map();
     perChiave.set(k, m);
-    const x = m.get(g.fileId) ?? { nd: 0, sdA: 0, sdB: 0, sdC: 0 };
-    x.nd += g.nd; x.sdA += g.sdA; x.sdB += g.sdB; x.sdC += g.sdC;
+    const x = m.get(g.fileId) ?? { nd: 0, swa: 0, sdA: 0, sdB: 0, sdC: 0 };
+    x.nd += g.nd; x.swa += g.swa ?? 0; x.sdA += g.sdA; x.sdB += g.sdB; x.sdC += g.sdC;
     m.set(g.fileId, x);
   }
   const ordine = (f: FileForecast) => `${f.versione}|${f.caricatoIl}|${f.id}`;
   const out = new Map<string, ForecastGiorno>();
   for (const [k, m] of perChiave) {
     const data = k.split("|")[1], dom = inizioSettimana(data);
-    const alla = (limite: string): number | null => {
+    const alla = (limite: string): PerTipo | null => {
       let nd: FileForecast | null = null, sd: FileForecast | null = null;
       for (const id of m.keys()) {
         const f = fv.get(id)!;
@@ -43,9 +50,11 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
       }
       if (!nd && !sd) return null;
       const a = nd ? m.get(nd.id)! : null, b = sd ? m.get(sd.id)! : null;
-      return (a?.nd ?? 0) + (b ? b.sdA + Math.max(b.sdB, b.sdC) : 0);
+      return { next: (a?.nd ?? 0) - (a?.swa ?? 0), mfn: a?.swa ?? 0, same: b ? b.sdA + Math.max(b.sdB, b.sdC) : 0 };
     };
-    out.set(k, { uso: alla("9999-12-31"), settimana: alla(dom), prima: alla(addGiorni(dom, -7)) });
+    const tot = (t: PerTipo | null) => (t ? t.next + t.mfn + t.same : null);
+    const tipi = { uso: alla("9999-12-31"), settimana: alla(dom), prima: alla(addGiorni(dom, -7)) };
+    out.set(k, { uso: tot(tipi.uso), settimana: tot(tipi.settimana), prima: tot(tipi.prima), tipi });
   }
   return out;
 }
@@ -54,7 +63,30 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
 
 export type FonteRotte = "fattura" | "harmony" | "giro" | "oggi";
 /** Un giorno di una station: le rotte vere (null = non ancora note: non è zero) e il forecast nei tre momenti. */
-export type GiornoStorico = { data: string; ds: string; rotte: number | null; fonte: FonteRotte | null } & ForecastGiorno;
+export type GiornoStorico = { data: string; ds: string; rotte: number | null; fonte: FonteRotte | null; /** le rotte vere divise per tipo: sommate danno `rotte` */ rotteTipi?: PerTipo | null } & ForecastGiorno;
+
+/**
+ * Lo storico di un tipo solo di rotta: stesse station e stessi giorni, rotte e forecast di quel tipo (mele con mele: next con
+ * next, MFN con MFN, same con same). Amazon non dà tutti i tipi fin dove arriva il forecast (l'MFN pickup solo per un paio di
+ * settimane): dopo l'ultima settimana in cui il tipo compare, il suo forecast manca, non è zero.
+ */
+export function storicoDiTipo(storico: GiornoStorico[], tipo: TipoRotta): GiornoStorico[] {
+  let ultimo = "";
+  for (const g of storico) if ((g.tipi?.uso?.[tipo] ?? 0) > 0 && g.data > ultimo) ultimo = g.data;
+  // un tipo che nel forecast non compare mai (una station senza same day) vale zero dove il forecast c'è: non è un dato che manca
+  const fine = ultimo ? addGiorni(inizioSettimana(ultimo), 6) : "9999-12-31";
+  const out = storico.map((g): GiornoStorico => ({ data: g.data, ds: g.ds, fonte: g.fonte, rotte: g.rotte === null ? null : g.rotteTipi?.[tipo] ?? null,
+    uso: g.tipi?.uso && g.data <= fine ? g.tipi.uso[tipo] : null, settimana: g.tipi?.settimana ? g.tipi.settimana[tipo] : null, prima: g.tipi?.prima ? g.tipi.prima[tipo] : null }));
+  // un giorno senza righe dentro l'orizzonte del forecast della station è un festivo: per il tipo vale zero, anche se cade
+  // alla fine dell'ultima settimana in cui Amazon dà quel tipo (altrimenti sembrerebbe un forecast che manca)
+  const orizzonte = new Map<string, string>(), ci = new Set(storico.map((g) => `${g.ds}|${g.data}`));
+  for (const g of storico) if (g.uso != null && g.data > (orizzonte.get(g.ds) ?? "")) orizzonte.set(g.ds, g.data);
+  for (const [ds, fin] of orizzonte) {
+    const a = fin < fine ? fin : fine;
+    for (let d = addGiorni(a, -13); d <= a; d = addGiorni(d, 1)) if (!ci.has(`${ds}|${d}`)) out.push({ data: d, ds, fonte: null, rotte: null, uso: 0, settimana: null, prima: null });
+  }
+  return out;
+}
 
 /** «chiusura» = finire la settimana in corso (forecast della settimana stessa); «dopo» = la settimana dopo (forecast della settimana prima). */
 export type Orizzonte = "chiusura" | "dopo";
@@ -94,7 +126,7 @@ export function fattori(storico: GiornoStorico[], domenica: string, o: Orizzonte
   const metti = (k: string, r: number, f: number) => { const x = somma.get(k) ?? [0, 0]; x[0] += r; x[1] += f; somma.set(k, x); };
   for (const g of storico) {
     const f = fcDi(g, o);
-    if (g.data < da || g.data > a || g.rotte === null || g.fonte === "oggi" || !f) continue;
+    if (g.data < da || g.data > a || g.rotte === null || g.fonte === "oggi" || f == null) continue;
     metti(g.ds, g.rotte, f); metti("*", g.rotte, f); metti(`${g.ds}|${giornoSett(g.data)}`, g.rotte, f);
   }
   const rapporto = (k: string): number | null => { const x = somma.get(k); return x && x[1] > 0 ? x[0] / x[1] : null; };
@@ -138,10 +170,11 @@ export function backtest(storico: GiornoStorico[], o: Orizzonte, oggi: string, p
     const prove: ProvaSettimana[] = [], proveDs = new Map<string, ProvaSettimana[]>();
     for (const s of provabili) {
       const f = fattori(storico, s, o, id), gg = perSett.get(s)!;
-      const ds = [...new Set(gg.filter((g) => fcDi(g, o)).map((g) => g.ds))];
+      const ds = [...new Set(gg.filter((g) => fcDi(g, o) != null).map((g) => g.ds))];
       let completa = ds.length > 0, previsto = 0, reale = 0;
       for (const d of ds) {
-        const suoi = gg.filter((g) => g.ds === d && fcDi(g, o));
+        // un giorno con il forecast a zero e senza rotte è un festivo (zero vero): non rende la settimana incompleta
+        const suoi = gg.filter((g) => g.ds === d && fcDi(g, o) != null && !(fcDi(g, o) === 0 && g.rotte === null));
         if (suoi.some((g) => g.rotte === null || g.fonte === "oggi")) { completa = false; continue; }
         const p = suoi.reduce((t, g) => t + fcDi(g, o)! * f(d, g.data), 0), r = suoi.reduce((t, g) => t + g.rotte!, 0);
         previsto += p; reale += r;
@@ -192,7 +225,9 @@ export type Previsione = { orizzonte: Orizzonte; metodo: MetodoId | null;
   errore: number | null; settimaneProvate: number; affidabilita: Affidabilita | null;
   /** errore del metodo scelto sul totale e station per station */
   erroreTotale: number | null; erroriDs: { ds: string; errore: number | null; settimane: number }[];
-  esiti: EsitoMetodo[]; settimana: PrevisioneSettimana; giorni: Map<string, number> /* «DS|giorno» → rotte previste */ };
+  esiti: EsitoMetodo[]; settimana: PrevisioneSettimana; giorni: Map<string, number> /* «DS|giorno» → rotte previste */;
+  /** le prove del metodo scelto: su quello che si sta guardando, sul totale di tutte le station e station per station */
+  prove: ProvaSettimana[]; proveTotale: ProvaSettimana[]; proveDs: Record<string, ProvaSettimana[]> };
 
 /**
  * La previsione di una settimana (quella in corso o la prossima) per le station chieste. Giorni chiusi con le rotte = fatti;
@@ -226,9 +261,57 @@ export function prevedi(storico: GiornoStorico[], oggi: string, o: Orizzonte, ds
   const totale = haPrevisto || fatte > 0 ? fatte + previste : null;
   return {
     orizzonte: o, metodo: scelto ? metodo : null, errore, settimaneProvate: prove.length, affidabilita: affidabilitaDi(errore), esiti, giorni,
+    prove, proveTotale: scelto?.prove ?? [], proveDs: scelto?.proveDs ?? {},
     erroreTotale: scelto?.errore ?? null, erroriDs: tutte.map((d) => ({ ds: d, errore: scelto?.perDs[d] ?? null, settimane: scelto?.proveDs[d]?.length ?? 0 })),
     settimana: { domenica, fatte, previste: haPrevisto ? Math.round(previste) : null, totale: totale === null ? null : Math.round(totale), forecast: haForecast ? Math.round(forecast) : null,
       da: totale !== null && fa && haPrevisto ? Math.round(fatte + previste * (1 + fa.basso)) : null, a: totale !== null && fa && haPrevisto ? Math.round(fatte + previste * (1 + fa.alto)) : null, senzaForecast: [...senza].sort() },
+  };
+}
+
+// ───────────────────────── tipo per tipo: next day, MFN pickup, same day ─────────────────────────
+// Titolare 17/12/2026: «considera le next, MFN pickup e same… dobbiamo valutare mele con mele». Ogni tipo ha il suo forecast
+// e la sua previsione (il forecast del same day sbaglia in modo diverso da quello del next day: un rapporto solo li mischia);
+// il totale è la somma dei tre, così i numeri tornano sempre. Misurato sui dati veri: sommando i tipi il totale sbaglia un
+// po' meno che prevedendolo tutto insieme.
+
+export type PrevisioneTipi = Previsione & { tipi: readonly TipoRotta[]; perTipo: Record<TipoRotta, Previsione>;
+  /** tipi per cui Amazon non ha ancora dato il forecast della settimana: restano fuori dal totale, non sono zero */
+  tipiSenza: TipoRotta[] };
+
+/** Somma le prove di più tipi settimana per settimana; contano le settimane della lista `guida` (il next day), se ne ha. */
+function sommaProve(liste: ProvaSettimana[][], guida: ProvaSettimana[]): ProvaSettimana[] {
+  const solo = guida.length ? new Set(guida.map((p) => p.settimana)) : null, per = new Map<string, ProvaSettimana>();
+  for (const l of liste) for (const p of l) {
+    if (solo && !solo.has(p.settimana)) continue;
+    const x = per.get(p.settimana) ?? { settimana: p.settimana, previsto: 0, reale: 0 };
+    x.previsto += p.previsto; x.reale += p.reale; per.set(p.settimana, x);
+  }
+  return [...per.values()].sort((a, b) => a.settimana.localeCompare(b.settimana));
+}
+
+/**
+ * La previsione di una settimana tipo per tipo. Con un tipo solo è la sua; con tutti è la somma dei tre: fatte, previste e
+ * forecast si sommano, errore e fascia si rifanno sulle prove sommate settimana per settimana.
+ */
+export function prevediTipi(storico: GiornoStorico[], oggi: string, o: Orizzonte, ds: readonly string[], tutte: readonly string[], tipi: readonly TipoRotta[] = TIPI_ROTTA): PrevisioneTipi {
+  const perTipo = Object.fromEntries(TIPI_ROTTA.map((t) => [t, prevedi(storicoDiTipo(storico, t), oggi, o, ds, tutte)])) as Record<TipoRotta, Previsione>;
+  const senza = (p: Previsione) => p.settimana.previste === null && p.settimana.senzaForecast.length > 0;
+  if (tipi.length === 1) return { ...perTipo[tipi[0]], tipi, perTipo, tipiSenza: tipi.filter((t) => senza(perTipo[t])) };
+  const ps = tipi.map((t) => perTipo[t]), guida = perTipo.next;
+  const prove = sommaProve(ps.map((p) => p.prove), guida.prove), proveTotale = sommaProve(ps.map((p) => p.proveTotale), guida.proveTotale);
+  const proveDs = Object.fromEntries(tutte.map((d) => [d, sommaProve(ps.map((p) => p.proveDs[d] ?? []), guida.proveDs[d] ?? [])]));
+  const giorni = new Map<string, number>();
+  for (const p of ps) for (const [k, v] of p.giorni) giorni.set(k, (giorni.get(k) ?? 0) + v);
+  // il totale è la somma dei numeri di ogni tipo così come si leggono (già arrotondati): la prova del 9 torna alla rotta
+  const somma = (k: "previste" | "totale" | "forecast") => (ps.some((p) => p.settimana[k] !== null) ? ps.reduce((t, p) => t + (p.settimana[k] ?? 0), 0) : null);
+  const fatte = ps.reduce((t, p) => t + p.settimana.fatte, 0), previste = somma("previste"), totale = somma("totale"), fa = fascia(prove), errore = erroreMedio(prove);
+  return {
+    orizzonte: o, metodo: guida.metodo, errore, settimaneProvate: prove.length, affidabilita: affidabilitaDi(errore), esiti: guida.esiti, giorni, prove, proveTotale, proveDs,
+    erroreTotale: erroreMedio(proveTotale), erroriDs: tutte.map((d) => ({ ds: d, errore: erroreMedio(proveDs[d]), settimane: proveDs[d].length })),
+    settimana: { domenica: guida.settimana.domenica, fatte, previste, totale, forecast: somma("forecast"),
+      da: totale !== null && previste !== null && fa ? Math.round(fatte + previste * (1 + fa.basso)) : null, a: totale !== null && previste !== null && fa ? Math.round(fatte + previste * (1 + fa.alto)) : null,
+      senzaForecast: [...new Set(ps.flatMap((p) => p.settimana.senzaForecast))].sort() },
+    tipi, perTipo, tipiSenza: tipi.filter((t) => senza(perTipo[t])),
   };
 }
 
@@ -352,16 +435,54 @@ export function guardaAvanti(storico: GiornoStorico[], oggi: string, ds: readonl
   return { settimane, andamento: and };
 }
 
+export type SettimanaAvantiTipi = SettimanaAvanti & { perTipo: Record<TipoRotta, SettimanaAvanti>;
+  /** tipi la cui stima non viene da dove viene quella del next day (per esempio l'MFN dallo storico in una settimana con il forecast) */
+  diversi: TipoRotta[] };
+
+/**
+ * «Guarda avanti» tipo per tipo. Con un tipo solo è il suo; con tutti ogni colonna è la somma dei tre e la riga dice da dove
+ * viene la stima del next day (il grosso delle rotte); i tipi che vengono da un'altra parte sono in `diversi`.
+ */
+export function guardaAvantiTipi(storico: GiornoStorico[], oggi: string, ds: readonly string[], inCorso: PrevisioneTipi, prossima: PrevisioneTipi, n = 10, indietro = 0, tipi: readonly TipoRotta[] = TIPI_ROTTA): { settimane: SettimanaAvantiTipi[]; andamenti: Record<TipoRotta, Andamento> } {
+  const per = Object.fromEntries(TIPI_ROTTA.map((t) => [t, guardaAvanti(storicoDiTipo(storico, t), oggi, ds, inCorso.perTipo[t].settimana, prossima.perTipo[t].settimana, n, indietro)])) as Record<TipoRotta, ReturnType<typeof guardaAvanti>>;
+  const andamenti = Object.fromEntries(TIPI_ROTTA.map((t) => [t, per[t].andamento])) as Record<TipoRotta, Andamento>;
+  const settimane = per.next.settimane.map((guida, i): SettimanaAvantiTipi => {
+    const perTipo = Object.fromEntries(TIPI_ROTTA.map((t) => [t, per[t].settimane[i]])) as Record<TipoRotta, SettimanaAvanti>;
+    if (tipi.length === 1) return { ...perTipo[tipi[0]], perTipo, diversi: [] };
+    const xs = tipi.map((t) => perTipo[t]);
+    const qualcuno = (k: "forecast") => (xs.some((x) => x[k] !== null) ? xs.reduce((t, x) => t + (x[k] ?? 0), 0) : null);
+    const conGuida = (k: "annoFaRotte" | "annoFaForecast" | "rotte" | "attese") => (guida[k] === null ? null : xs.reduce((t, x) => t + (x[k] ?? 0), 0));
+    return { domenica: guida.domenica, forecast: qualcuno("forecast"), forecastCompleto: guida.forecastCompleto, annoFaRotte: conGuida("annoFaRotte"), annoFaForecast: conGuida("annoFaForecast"),
+      rotte: conGuida("rotte"), attese: conGuida("attese"), da: guida.da, perTipo, diversi: tipi.filter((t) => perTipo[t].attese !== null && perTipo[t].da !== guida.da) };
+  });
+  return { settimane, andamenti };
+}
+
+type ProvaStorico = { settimana: string; stima: number; vero: number };
+function proveStorico(storico: GiornoStorico[], oggi: string, ds: readonly string[], anticipo: number, quante: number): ProvaStorico[] {
+  const mio = storico.filter((g) => ds.includes(g.ds)), per = new Map(mio.map((g) => [`${g.ds}|${g.data}`, g])), questa = inizioSettimana(oggi), out: ProvaStorico[] = [];
+  for (let i = 1; i <= quante; i++) {
+    const s = addGiorni(questa, -7 * i), c = coppia(per, s, ds), and = andamento(mio, oggi, ds, 8, addGiorni(s, -7 * (anticipo - 1)));
+    if (!c || and.fattore === null) continue;
+    out.push({ settimana: s, stima: c.prima * and.fattore, vero: c.ora });
+  }
+  return out;
+}
+const erroreStorico = (xs: ProvaStorico[]) => { const v = xs.filter((x) => x.vero > 0); return { errore: media(v.map((x) => Math.abs(x.stima - x.vero) / x.vero * 100)), settimane: v.length }; };
+
 /**
  * Quanto ha sbagliato la stima «dallo storico» (un anno fa × andamento) se fatta `anticipo` settimane prima: si rifà su ogni
  * settimana chiusa di quest'anno con l'andamento che si conosceva allora. Errore medio assoluto in %, e quante settimane provate.
  */
 export function provaStorico(storico: GiornoStorico[], oggi: string, ds: readonly string[], anticipo = 4, quante = 26): { errore: number | null; settimane: number } {
-  const mio = storico.filter((g) => ds.includes(g.ds)), per = new Map(mio.map((g) => [`${g.ds}|${g.data}`, g])), questa = inizioSettimana(oggi), errori: number[] = [];
-  for (let i = 1; i <= quante; i++) {
-    const s = addGiorni(questa, -7 * i), c = coppia(per, s, ds), and = andamento(mio, oggi, ds, 8, addGiorni(s, -7 * (anticipo - 1)));
-    if (!c || c.ora <= 0 || and.fattore === null) continue;
-    errori.push(Math.abs(c.prima * and.fattore - c.ora) / c.ora * 100);
-  }
-  return { errore: media(errori), settimane: errori.length };
+  return erroreStorico(proveStorico(storico, oggi, ds, anticipo, quante));
+}
+
+/** La stessa prova tipo per tipo; con tutti i tipi la stima è la somma delle tre, come in `guardaAvantiTipi`. */
+export function provaStoricoTipi(storico: GiornoStorico[], oggi: string, ds: readonly string[], tipi: readonly TipoRotta[] = TIPI_ROTTA, anticipo = 4, quante = 26): { errore: number | null; settimane: number; perTipo: Record<TipoRotta, { errore: number | null; settimane: number }> } {
+  const liste = Object.fromEntries(TIPI_ROTTA.map((t) => [t, proveStorico(storicoDiTipo(storico, t), oggi, ds, anticipo, quante)])) as Record<TipoRotta, ProvaStorico[]>;
+  const perTipo = Object.fromEntries(TIPI_ROTTA.map((t) => [t, erroreStorico(liste[t])])) as Record<TipoRotta, { errore: number | null; settimane: number }>;
+  if (tipi.length === 1) return { ...perTipo[tipi[0]], perTipo };
+  const somma = liste.next.map((g) => tipi.reduce((x, t) => { const y = liste[t].find((z) => z.settimana === g.settimana); return y ? { settimana: x.settimana, stima: x.stima + y.stima, vero: x.vero + y.vero } : x; }, { settimana: g.settimana, stima: 0, vero: 0 }));
+  return { ...erroreStorico(somma), perTipo };
 }
