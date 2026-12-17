@@ -35,7 +35,7 @@ export function fattureIncentivo(righe: { numero: string; ds: string; dsFattura:
   return [...per.values()].sort((a, b) => a.dataPeriodo.localeCompare(b.dataPeriodo) || a.ds.localeCompare(b.ds) || a.numero.localeCompare(b.numero));
 }
 
-/** Rotte pagate di Harmony (conteggio per giorno, station e tipo di servizio, senza le escluse da decidere) → rotte idonee. */
+/** Rotte pagate di Harmony (conteggio per giorno, station e tipo di servizio, comprese le escluse non SWA, che il titolare vuole contate come pagate) → rotte idonee. */
 export function rotteDaHarmony(righe: { data: string; stazione: string; tipoServizio: string; rotte: number }[]): { rotte: RotteGiorno[]; nonRiconosciuti: string[] } {
   const acc = new Map<string, RotteGiorno>();
   const non = new Set<string>();

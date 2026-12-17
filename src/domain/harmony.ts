@@ -9,7 +9,9 @@
  *    la rotta si conta come pagata ed è **provvisoria** (Amazon non l'ha ancora confermata);
  * 3. una rotta con due driver ha due righe: è una rotta sola, i pacchi si sommano, i km stanno su una riga sola;
  * 4. km pagati = somma di `Indennità Distanza Totale`; una cella vuota vuol dire nessun km su quella riga;
- * 5. gli esclusi finora sono tutti MFN Pickup (SWA): un escluso di un altro tipo **non si conta** e si segnala.
+ * 5. gli esclusi finora sono quasi tutti MFN Pickup (SWA). Un escluso di un altro tipo **si conta come pagato** (titolare
+ *    17/12/2026: «quelle escluse vengono pagate, mettile pagate di default; dopo due settimane arriva la fattura e quella è
+ *    ufficiale»): resta provvisorio e segnato (`daVerificare`), per dire quante sono.
  */
 
 export type RigaHarmony = {
@@ -28,7 +30,7 @@ export type RottaHarmony = {
   swa: boolean;
   /** solo righe «Escluso? = sì»: contata come pagata, in attesa di Amazon */
   provvisoria: boolean;
-  /** escluso di un tipo diverso da MFN: non si conta finché il titolare non decide */
+  /** escluso di un tipo diverso da MFN: contato come pagato (provvisorio), segnato per poterlo dire */
   daVerificare: boolean;
 };
 
@@ -156,8 +158,6 @@ export function rotteHarmony(righe: RigaHarmony[]): RottaHarmony[] {
   return out.sort((a, b) => a.stazione.localeCompare(b.stazione) || a.data.localeCompare(b.data) || a.percorso.localeCompare(b.percorso, "it", { numeric: true }));
 }
 
-/** Rotte che contano: tutte tranne quelle da verificare (escluse di un tipo diverso da MFN). */
-export const contaRotta = (r: Pick<RottaHarmony, "daVerificare">) => !r.daVerificare;
 
 /** Riepilogo per station e giorno. `kmControllo` dal Weekly Report, se c'è. */
 export function giorniHarmony(rotte: RottaHarmony[], kmControllo?: Map<string, number>): GiornoHarmony[] {
@@ -169,7 +169,7 @@ export function giorniHarmony(rotte: RottaHarmony[], kmControllo?: Map<string, n
     per.set(k, g);
     const n = /^SWAIN(\d+)$/i.exec(r.percorso);
     if (n) (swaVisti.get(k) ?? swaVisti.set(k, new Set()).get(k)!).add(Number(n[1]));
-    if (!contaRotta(r)) { g.daVerificare++; continue; }
+    if (r.daVerificare) g.daVerificare++; // escluse non SWA: contate come pagate, e contate a parte per dirlo
     g.rotte++; g.km = arr(g.km + r.kmPagati); g.pacchi += r.pacchiConsegnati;
     if (r.swa) { g.rotteSwa++; g.kmSwa = arr(g.kmSwa + r.kmPagati); }
     if (r.provvisoria) g.provvisorie++;
@@ -201,7 +201,7 @@ export function leggiFileHarmony(serviceDetails: string, weeklyReport?: string |
   const controllo = weeklyReport ? kmWeeklyReport(weeklyReport) : undefined;
   const giorni = giorniHarmony(rotte, controllo);
   const avvisi: string[] = [];
-  for (const r of rotte.filter((x) => x.daVerificare)) avvisi.push(`${r.stazione} ${r.data}, rotta ${r.percorso} (${r.tipoServizio || "tipo vuoto"}): è solo «esclusa» e non è una SWA. Non è contata: decidi tu se va pagata.`);
+  for (const r of rotte.filter((x) => x.daVerificare)) avvisi.push(`${r.stazione} ${r.data}, rotta ${r.percorso} (${r.tipoServizio || "tipo vuoto"}): è solo «esclusa» e non è una SWA. È contata come pagata: la fattura dirà se Amazon la paga.`);
   for (const g of giorni) {
     if (g.kmControllo === null) continue;
     const conf = kmConfermati(rotte, g.stazione, g.data);

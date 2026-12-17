@@ -67,7 +67,7 @@ export async function datiIncentivi(): Promise<DatiIncentivi> {
   // giorni non ancora fatturati: Harmony (rotte pagate) e rotte del giro, dal giorno dopo la DS fatturata meno avanti
   const primoAperto = addGiorni(Object.values(ultimoPerDs).sort()[0] ?? da, 1);
   const [harmony, giro, { soglia }, tipi, fcNd, fcSd] = await Promise.all([
-    db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio"], where: { data: { gte: primoAperto, lte: a }, daVerificare: false }, _count: { _all: true } }),
+    db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio"], where: { data: { gte: primoAperto, lte: a } }, _count: { _all: true } }),
     db.rottaGiorno.findMany({ where: { data: { gte: primoAperto, lte: a } }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true } }),
     impostazioniGiro(),
     db.forecastRoute.groupBy({ by: ["serviceType", "classe"], where: { data: { gte: new Date(`${addGiorni(primoAperto, -120)}T00:00:00Z`) }, classe: { not: "NON_MAPPATO" } } }),

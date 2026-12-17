@@ -80,7 +80,7 @@ export function HarmonyZip() {
                     return (
                       <tr key={`${g.stazione}${g.data}`}>
                         <td>{g.stazione} {gg(g.data)}</td>
-                        <td className="tabular-nums">{n(g.rotte)}{g.daVerificare ? <span className="text-warn"> (+{g.daVerificare} da decidere)</span> : null}</td>
+                        <td className="tabular-nums">{n(g.rotte)}{g.daVerificare ? <span className="text-ink-muted"> (di cui {g.daVerificare} escluse, contate come pagate)</span> : null}</td>
                         <td className="tabular-nums">{n(g.km)}</td>
                         <td className="tabular-nums">{g.rotteSwa ? `${g.rotteSwa} · ${n(g.kmSwa)} km` : "—"}{g.swaMancanti.length ? <span className="block text-xs text-warn">mancano {g.swaMancanti.join(", ")}</span> : null}</td>
                         <td className="tabular-nums">{g.provvisorie || "—"}</td>

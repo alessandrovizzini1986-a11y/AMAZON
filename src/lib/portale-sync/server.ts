@@ -68,8 +68,10 @@ export async function scadenzeGiro(oggi = oggiRoma()) {
  * Una sola verità per giorno e DS (titolare 16/12/2026): nei giorni che Harmony ha già, valgono le rotte che Amazon paga, contate
  * come la fattura (`rottePagateHarmony`); negli altri le rotte eseguite del giro. Il conto dei gruppi di Harmony lo fa il database.
  */
-export async function rotteForecastSettimana(oggi = oggiRoma()) {
-  const { da, a } = intervalloPeriodo(settimanaAmazon(oggi).etichetta, "settimana_amazon");
+export async function rotteForecastSettimana(oggi = oggiRoma(), settimana?: string) {
+  // `settimana`: una settimana Amazon già passata (AAAA-Wnn); senza, quella in corso
+  const inCorso = settimanaAmazon(oggi).etichetta, sett = settimana && /^\d{4}-W\d{2}$/.test(settimana) && settimana < inCorso ? settimana : inCorso;
+  const { da, a } = intervalloPeriodo(sett, "settimana_amazon");
   const { soglia } = await impostazioniGiro();
   const [rotte, live, vers, fc, registro, tipi, harmony] = await Promise.all([
     db.rottaGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true } }),
@@ -78,7 +80,7 @@ export async function rotteForecastSettimana(oggi = oggiRoma()) {
     db.forecastRoute.findMany({ where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T00:00:00Z`) } }, select: { fileId: true, data: true, station: true, cycle: true, classe: true, routes: true } }),
     db.portaleSyncPeriodo.findMany({ where: { fonte: "rotte_giorno", esito: { in: ["ok", "vuoto"] }, periodo: { gte: da, lte: a } }, select: { stazione: true, periodo: true } }),
     db.forecastRoute.groupBy({ by: ["serviceType", "classe"], where: { data: { gte: new Date(`${addGiorni(oggi, -120)}T00:00:00Z`) }, classe: { not: "NON_MAPPATO" } } }),
-    db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: da, lte: a }, daVerificare: false }, _count: { _all: true } }).catch(() => []),
+    db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: da, lte: a } }, _count: { _all: true } }).catch(() => []),
   ]);
   const pagate = rottePagateHarmony(harmony.map((h) => ({ data: h.data, stazione: h.stazione, tipoServizio: h.tipoServizio, durataMin: h.durataMin, rotte: h._count._all })));
   const riga = (r: { data: string; stazione: string; transporterId: string | null; tipoServizio: string; pacchiConsegnati: number; partenzaPianificata: string | null }): RigaRotta =>
@@ -88,7 +90,7 @@ export async function rotteForecastSettimana(oggi = oggiRoma()) {
   const stato = statoAlla(vers, fc.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31");
   const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, next: g.nd - g.swa, mfn: g.swa, same: rotteGiorno(g) - g.nd }));
   const ultimoLive = live.reduce<Date | null>((m, x) => (!m || x.aggiornatoIl > m ? x.aggiornatoIl : m), null);
-  return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map(riga), pagate }), ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
+  return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map(riga), pagate, settimana: sett }), inCorso: sett === inCorso, settimanaPrima: settimanaAmazon(addGiorni(da, -1)).etichetta, ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
 }
 
 /**
