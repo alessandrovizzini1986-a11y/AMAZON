@@ -55,7 +55,7 @@ const stazioni = (await sql.query(`SELECT id, code FROM "Station"`)) as { id: st
 const idStation = new Map(stazioni.map((s) => [s.code, s.id]));
 const righe = (await sql.query(`SELECT v.id, v.targa, s.code station, v.stato::text stato, v.modello, v."leasingCompany", v."tipoContratto"::text "tipoContratto", v."contrattoLeasingNo",
   v."contrattoDataInizio"::date::text "contrattoDataInizio", v."contrattoDataFine"::date::text "contrattoDataFine", v."canoneMese"::float "canoneMese", v.note, v."franchigiaDanni"::float "franchigiaDanni", v."updatedAt"::text "updatedAt"
-  FROM "Vehicle" v JOIN "Station" s ON s.id = v."stationId"`)) as VeicoloSito[];
+  FROM "Vehicle" v JOIN "Station" s ON s.id = v."stationId" WHERE v.proprieta = false`)) as VeicoloSito[]; // i mezzi di proprietà non sono nella Lista dei noleggi: non si toccano (come veicoliSito in src/lib/flotta/aggiorna.ts)
 
 const e = riconcilia({ lista, cessati, fatture, sito: righe, preferisciSito: PREFERISCI_SITO });
 const prima = perStation(righe);

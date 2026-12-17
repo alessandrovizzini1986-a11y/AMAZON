@@ -63,12 +63,16 @@ export function cdcNostro(cdc: string | null, codiceProgetto: string | null, pro
   return /^STAFF$/i.test((progetto ?? "").trim()) ? null : cdc;
 }
 
-export type CanoneFatturato = { importo: number; mese: string; fornitore: FatturaRiga["fornitore"]; fattura: string; dal?: string | null };
+export type CanoneFatturato = { importo: number; mese: string; fornitore: FatturaRiga["fornitore"]; fattura: string; dal?: string | null;
+  /** lo stesso mese pieno è in più fatture diverse (canone normale + un riaddebito): la somma non è il canone del mese */
+  piuFatture?: string[] };
 
 /**
  * Canone dell'ultimo mese pieno fatturato per targa (righe CANONE, periodo dal 1° all'ultimo
  * del mese; Europcar ≥ 28 giorni riportati a 30). Più righe nello stesso mese si sommano
- * (es. canone + servizi a canone nella stessa fattura).
+ * (es. canone + servizi a canone nella stessa fattura). Se lo stesso mese è in due fatture diverse
+ * (visto il 17/12/2026: canone di dicembre a 720 € più un riaddebito a 900 € per la stessa targa) la
+ * somma resta, ma segnata `piuFatture`: non diventa il canone del mezzo, va guardata.
  */
 const PERIODI_30: FatturaRiga["fornitore"][] = ["EUROPCAR", "HERTZ", "NOLEGGIARE"];
 export function canoniFatturati(fatture: FatturaRiga[]): Map<string, CanoneFatturato> {
@@ -83,7 +87,10 @@ export function canoniFatturati(fatture: FatturaRiga[]): Map<string, CanoneFattu
     // (1–31/10 e 31/10–30/11) non si sommano: vale quello che parte per ultimo
     if (PERIODI_30.includes(f.fornitore)) {
       if (!prima || (f.dal ?? "") >= (prima.dal ?? "")) m.set(f.mese, { importo: Math.round(f.importo * 100) / 100, mese: f.mese, fornitore: f.fornitore, fattura: f.fattura, dal: f.dal });
-    } else m.set(f.mese, { importo: Math.round(((prima?.importo ?? 0) + f.importo) * 100) / 100, mese: f.mese, fornitore: f.fornitore, fattura: f.fattura, dal: f.dal });
+    } else {
+      const altre = prima && (prima.piuFatture ?? [prima.fattura]).every((n) => n !== f.fattura) ? [...(prima.piuFatture ?? [prima.fattura]), f.fattura] : prima?.piuFatture;
+      m.set(f.mese, { importo: Math.round(((prima?.importo ?? 0) + f.importo) * 100) / 100, mese: f.mese, fornitore: f.fornitore, fattura: f.fattura, dal: f.dal, ...(altre ? { piuFatture: altre } : {}) });
+    }
     per.set(k, m);
   }
   const out = new Map<string, CanoneFatturato>();
@@ -143,8 +150,11 @@ export function riconcilia(x: { lista: ListaRiga[]; cessati: CessatoRiga[]; fatt
   for (const c of canoni.values()) if (c.mese > (ultimoFatt.get(c.fornitore) ?? "")) ultimoFatt.set(c.fornitore, c.mese);
   const fattDi = (r: ListaRiga) => {
     const f = fornitoreFattura(r.societa), c = f ? canoni.get(`${f}|${r.targa}`) ?? null : null;
-    return c && mesiTra(c.mese, ultimoFatt.get(c.fornitore)!) <= 2 ? c : null;
+    if (!c || mesiTra(c.mese, ultimoFatt.get(c.fornitore)!) > 2) return null;
+    if (c.piuFatture) { doppie.set(r.targa, c); return null; } // due fatture per lo stesso mese: il canone resta quello di prima
+    return c;
   };
+  const doppie = new Map<string, CanoneFatturato>();
 
   const esito: Esito = { crea: [], riattiva: [], aggiorna: [], dismetti: [], daVerificare: [], canoni: [], anomalie: [] };
 
@@ -194,6 +204,7 @@ export function riconcilia(x: { lista: ListaRiga[]; cessati: CessatoRiga[]; fatt
       esito.anomalie.push({ tipo: "attivo senza tariffa", targa: r.targa, fornitore: r.societa, mese: null, importo: 0, dettaglio: `${r.station} · ${r.tipo}` });
     }
   }
+  for (const [targa, c] of doppie) esito.anomalie.push({ tipo: "due fatture di canone per lo stesso mese", targa, fornitore: c.fornitore, mese: c.mese, importo: c.importo, dettaglio: `fatture ${c.piuFatture!.join(" e ")}: il canone del mezzo non è stato cambiato, da verificare con il noleggiatore` });
 
   for (const [t, v] of vivi) {
     if (lista.has(t)) continue;
