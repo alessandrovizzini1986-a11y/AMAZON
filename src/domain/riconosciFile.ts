@@ -96,6 +96,8 @@ const conIntestazione = (f: SheetGrid[], ok: (celle: string[]) => boolean) => f.
 export function daNonCaricare(nome: string): DaNonCaricare | null {
   if (/ripartizion[ei]\s*temps/i.test(nome)) return { nonServe: true, nome, cosa: "«Ripartizioni Temps» di Adecco non ha righe nostre: non serve caricarlo." };
   if (/^(SIC|STD)_[A-Z0-9]{3,4}_[A-Za-z]+\.pdf$/i.test(nome)) return { nonServe: true, nome, cosa: "È un PDF delle buste paga (LUL): non si carica qui. Le buste le legge e le carica la sessione di lavoro del mese." };
+  // «Report FER PERM» di payroll: maturato a fine mese meno goduto al mese prima, cioè gli stessi saldi della busta del mese (verificato il 17/12/2026: tutti uguali)
+  if (/report[\s_.-]*fer[\s_.-]*perm/i.test(nome)) return { nonServe: true, nome, cosa: "Il «Report FER PERM» di payroll ha gli stessi saldi di ferie, ROL ed ex festività delle buste del mese, che il sito ha già: non si carica. Serve da controllo, e lo confronta la sessione di lavoro." };
   if (/dash/i.test(nome) && /\.xls/i.test(nome)) return { nonServe: true, nome, cosa: "Il file HR «DASH» serve solo al controllo dello straordinario a forfait della sessione: non si carica nel sito." };
   return null;
 }
