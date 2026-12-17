@@ -1,0 +1,30 @@
+import { requireUser, type SessionUser } from "@/lib/auth";
+import { can, type Action } from "@/lib/rbac";
+import { bloccato } from "@/components/navModel";
+import { Tabs, type Scheda } from "../fatture-amazon/Tabs";
+
+/**
+ * Le schede di «Costo del personale». Dal 17/12/2026 ci sono anche «Costo per rotta» e «Costo della malattia» (titolare: una
+ * porta sola per il costo delle persone): le due pagine stanno in altre cartelle e mettono le stesse schede con `SchedeCosti`.
+ */
+const SCHEDE: (Scheda & { perm: Action; soloSuper?: boolean })[] = [
+  { href: "/costi", label: "Riepilogo mesi", exact: true, perm: "costi.view" },
+  { href: "/costi/meta-mese", label: "Stima di metà mese", perm: "costi.view" },
+  { href: "/costi/fine-mese", label: "Fine mese", perm: "costi.view" },
+  { href: "/costi/consuntivo", label: "Consuntivo", perm: "costi.view" },
+  { href: "/costi/gls", label: "GLS", perm: "costi.view" },
+  { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", perm: "users.manage", soloSuper: true },
+  { href: "/personale-rotta", label: "Costo per rotta", perm: "users.manage", soloSuper: true },
+  { href: "/personale-malattia", label: "Costo della malattia", perm: "users.manage", soloSuper: true },
+  { href: "/costi/parametri", label: "Parametri e anagrafica", perm: "costi.view" },
+];
+
+export function schedeCosti(user: SessionUser): Scheda[] {
+  return SCHEDE.filter((s) => can(user, s.perm) && (!s.soloSuper || user.superAdmin) && !bloccato(s.href, user.nascosti ?? [])).map(({ perm: _p, soloSuper: _s, ...s }) => s);
+}
+
+/** Le stesse schede, per le pagine della sezione che non stanno nella cartella /costi. */
+export async function SchedeCosti() {
+  const schede = schedeCosti(await requireUser());
+  return schede.length > 1 ? <Tabs etichetta="Sezioni Costi del personale" schede={schede} /> : null;
+}

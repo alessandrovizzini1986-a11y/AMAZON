@@ -17,9 +17,11 @@ export const VERSIONE_MINIMA = 2;
 
 /** Fonti che il giro dal browser sa già leggere e salvare. Harmony, piano mensile, scorecard PDF e fatture arrivano dopo,
  *  quando i loro campi sono stati verificati su un giro vero (docs del kit, Fase 0). */
+// Dal 17/12/2026 il giro non legge più «driver_settimana» e «stazione_settimana» (titolare: «smetti di scaricare i dati
+// settimanali che nessuna pagina usa»): gli stessi pacchi ci sono già giorno per giorno. Le righe già salvate restano.
 export const FONTI_GIRO_ID = [
   "rotte_giorno", "driver_giorno", "stazione_giorno", "qualita_stazione_settimana", "qualita_driver_settimana",
-  "driver_settimana", "stazione_settimana", "sicurezza_stazione_settimana",
+  "sicurezza_stazione_settimana",
 ] as const;
 export const FONTI_GIRO: Fonte[] = FONTI.filter((f) => (FONTI_GIRO_ID as readonly string[]).includes(f.id));
 

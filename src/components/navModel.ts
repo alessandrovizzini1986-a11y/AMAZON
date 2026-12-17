@@ -22,7 +22,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/panoramica", label: "Tutta l'azienda", short: "Azienda", icon: "dashboard", perm: "users.manage", descr: "come sta andando, in una schermata", sez: "panoramica" },
       { href: "/panoramica/soldi", label: "Panoramica dei soldi", short: "Soldi", icon: "euro", perm: "users.manage", descr: "ricavi, costi e margine: mese per mese e per DS", sez: "panoramica" },
       { href: "/panoramica/persone", label: "Panoramica delle persone", short: "Persone", icon: "presenze", perm: "users.manage", descr: "chi c'è, chi manca per le rotte, quanto costa", sez: "panoramica" },
-      { href: "/panoramica/mezzi", label: "Panoramica dei mezzi", short: "Mezzi", icon: "fleet", perm: "users.manage", descr: "furgoni contro rotta massima, noleggiatori, costo per rotta", sez: "panoramica" },
+      { href: "/panoramica/mezzi", label: "Panoramica dei mezzi", short: "Mezzi", icon: "fleet", perm: "dashboard.station", descr: "quanti furgoni possono uscire, station per station, e da chi sono noleggiati", sez: "panoramica" },
       { href: "/panoramica/amazon", label: "Panoramica di rotte e qualità Amazon", short: "Rotte e qualità", icon: "refresh", perm: "users.manage", descr: "rotte contro forecast e scorecard di Amazon, per station", sez: "panoramica" },
       { href: "/panoramica/controlli", label: "Panoramica di controlli e dati", short: "Controlli e dati", icon: "audit", perm: "users.manage", descr: "semafori, soldi in gioco e dati che mancano", sez: "panoramica" },
       { href: "/dashboard", label: "Situazione per stazione", icon: "dashboard", perm: "dashboard.station", descr: "furgoni e canoni per stazione" },
@@ -34,7 +34,6 @@ export const GRUPPI: Gruppo[] = [
       { href: "/personale-buste", label: "Buste paga", icon: "euro", perm: "users.manage", descr: "costo, straordinari, ferie e permessi, multe e danni" },
       { href: "/personale-assenze", label: "Assenze e infortuni", icon: "dashboard", perm: "users.manage", descr: "malattia e infortuni di SIC e STD: dove intervenire" },
       { href: "/personale-fabbisogno", label: "Persone per le rotte", short: "Per le rotte", icon: "presenze", perm: "users.manage", descr: "quante persone serviranno nelle prossime settimane, e i contratti da rinnovare" },
-      { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)" },
       { href: "/personale-buste/anagrafica", label: "Anagrafica HR completa", short: "Anagrafica HR", icon: "users", perm: "users.manage", descr: "la scheda di ogni persona dal file HR" },
       { href: "/divise-dpi", label: "Divise e DPI", icon: "orders", perm: "spedizioni.view", descr: "giacenze dal form di inventario e ordini" },
     ],
@@ -50,7 +49,6 @@ export const GRUPPI: Gruppo[] = [
       { href: "/telematica/giornata", label: "Giornata di consegna", short: "Giornata", icon: "map", perm: "users.manage", descr: "cosa ha fatto ogni furgone in un giorno", sez: "telematica" },
       { href: "/telematica/mese", label: "Furgoni: il mese", short: "Il mese", icon: "map", perm: "users.manage", descr: "km, ore, soste e rifornimenti per targa", sez: "telematica" },
       { href: "/telematica/furgoni-casa", label: "Furgoni la notte a casa", short: "A casa", icon: "map", perm: "users.manage", descr: "furgoni fermi la sera a casa di un lavoratore: chi, quante volte", sez: "telematica" },
-      { href: "/telematica/carburante", label: "Carburante: Q8 e telematica", short: "Carburante", icon: "fuel", perm: "users.manage", descr: "pagamenti Q8 contro rifornimenti visti dai furgoni", sez: "telematica" },
       { href: "/telematica", label: "Collegamento Targa e FlottaWeb", short: "Collegamento", icon: "settings", perm: "users.manage", descr: "prova l'accesso ai due portali", sez: "telematica" },
       { href: "/telefoni", label: "Telefoni e SIM", icon: "settings", perm: "telefoni.view", descr: "a chi sono assegnati, PIN e PUK" },
     ],
@@ -62,7 +60,6 @@ export const GRUPPI: Gruppo[] = [
       { href: "/fatture-amazon", label: "Fatture", icon: "receipt", perm: "fatture.registro", descr: "importa i PDF, registro e allineamento", sez: "amazon" },
       { href: "/fatture-amazon/fatturato", label: "Fatturato", icon: "dashboard", perm: "fatturato.view", descr: "per mese, DS e classe", sez: "amazon" },
       { href: "/fatture-amazon/rimborsi", label: "Rimborsi", icon: "euro", perm: "fatturato.view", descr: "parcheggi, pedaggi, carburante, training", sez: "amazon" },
-      { href: "/fatture-amazon/carburante", label: "Carburante e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "amazon" },
       { href: "/costo-pacco", label: "Costo per pacco", icon: "euro", perm: "costi.view", descr: "costo, ricavo e margine per pacco, per DS e driver", sez: "amazon" },
       { href: "/fatture-amazon/forecast", label: "Forecast", icon: "refresh", perm: "forecast.view", descr: "rotte previste, stima del mese e storico", sez: "amazon" },
       { href: "/incentivi-peak", label: "Incentivi Peak", icon: "euro", perm: "forecast.view", descr: "P1 e P2 calcolati, pagato da Amazon, ricorsi e stima", sez: "amazon" },
@@ -71,10 +68,15 @@ export const GRUPPI: Gruppo[] = [
       { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi" },
       { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox", sez: "costi" },
       { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", short: "Ferie e ROL", icon: "euro", perm: "users.manage", descr: "quanto valgono ferie e permessi non goduti, e cosa scade a marzo", sez: "costi" },
-      { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze" },
+      // dal 17/12/2026 schede di «Costo del personale» (titolare: una porta sola per il costo delle persone)
+      { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze", sez: "costi" },
+      { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)", sez: "costi" },
+      // dal 17/12/2026 una sezione sola per il carburante (titolare): quanto mi rimborsano, quanto spendo, se i rifornimenti sono veri
+      { href: "/fatture-amazon/carburante", label: "Carburante e km", short: "Rimborso e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "carburante" },
+      { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", short: "Spesa Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "carburante" },
+      { href: "/telematica/carburante", label: "Carburante: Q8 e telematica", short: "Q8 e telematica", icon: "fuel", perm: "users.manage", descr: "pagamenti Q8 contro rifornimenti visti dai furgoni", sez: "carburante" },
       { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante", sez: "spese" },
       { href: "/carburante-telepass/telepass", label: "Telepass del mese", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
-      { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "spese" },
       { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
       { href: "/carburante-telepass/area-c", label: "Area C", icon: "fuel", perm: "telepass.view", descr: "targhe restituite ancora attive e mezzi senza attivazione", sez: "spese" },
       { href: "/carburante-telepass/storico", label: "File elaborati Q8 e Telepass", short: "File elaborati", icon: "import", perm: "telepass.run", descr: "carica i mesi già lavorati fuori dal sito", sez: "spese" },
@@ -129,10 +131,11 @@ export const GRUPPI: Gruppo[] = [
  */
 export const SEZIONI: Record<string, { label: string; icon: IconName; descr: string }> = {
   panoramica: { label: "Panoramica per area", icon: "dashboard", descr: "azienda, soldi, persone e mezzi: pochi numeri e un grafico, poi l'approfondimento" },
-  telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa, carburante" },
-  amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, carburante e km, forecast" },
-  costi: { label: "Costo del personale", icon: "euro", descr: "stima a metà e fine mese e consuntivo, Amazon e GLS, ferie e ROL" },
-  spese: { label: "Carburante, Telepass e Area C", icon: "fuel", descr: "stato del mese, Telepass, Q8, fuel card, Area C" },
+  telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa" },
+  amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, costo per pacco, forecast, incentivi, qualità" },
+  costi: { label: "Costo del personale", icon: "euro", descr: "stima e consuntivo, Amazon e GLS, ferie e ROL, costo per rotta, costo della malattia" },
+  carburante: { label: "Carburante", icon: "fuel", descr: "rimborso e km di Amazon, spesa Q8 del mese, rifornimenti visti dai furgoni" },
+  spese: { label: "Telepass, fuel card e Area C", icon: "fuel", descr: "stato del mese, Telepass, fuel card, Area C" },
   strumenti: { label: "Strumenti e portali", icon: "wrench", descr: "bollettini GLS, accessi ai portali fornitori, segnalibri" },
 };
 
@@ -142,6 +145,15 @@ export const SEZIONI: Record<string, { label: string; icon: IconName; descr: str
  */
 export const PANORAMICA_DI: Record<string, string> = { personale: "/panoramica/persone", flotta: "/panoramica/mezzi", soldi: "/panoramica/soldi", controlli: "/panoramica/controlli", archivio: "/panoramica/controlli" };
 export const panoramicaDi = (gruppoId: string, tutti: NavGroup[]): string | null => { const h = PANORAMICA_DI[gruppoId]; return h && tutti.some((g) => g.items.some((v) => v.href === h)) ? h : null; };
+
+/**
+ * Dove porta il nome di un gruppo (barra in basso del telefono): alla sua panoramica se l'utente la vede, altrimenti alla prima
+ * voce. «Oggi» porta alla panoramica dell'azienda (titolare 17/12/2026: i gruppi aprono la loro panoramica).
+ */
+export function destinazioneGruppo(g: NavGroup, tutti: NavGroup[]): string {
+  const vede = (h: string) => tutti.some((x) => x.items.some((v) => v.href === h));
+  return panoramicaDi(g.id, tutti) ?? (g.id === "home" && vede("/panoramica") ? "/panoramica" : g.items[0].href);
+}
 
 /** Come il gruppo si mostra nel menu: le voci di una sezione diventano una sola, con le schede elencate nella descrizione. */
 export const comeVoceMenu = (g: NavGroup): NavGroup => {
@@ -179,7 +191,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);
@@ -221,14 +233,18 @@ export const vocePrincipale = (pathname: string, href: string) => pathname === h
 
 /** Gruppo attivo: quello che contiene la voce attiva. */
 export function gruppoAttivo(pathname: string, gruppi: NavGroup[]): NavGroup | null {
+  // la panoramica di un gruppo accende quel gruppo (Soldi, Persone, Mezzi…), anche se la voce sta nel menu Oggi
+  const diPanoramica = Object.entries(PANORAMICA_DI).find(([, h]) => h === pathname)?.[0];
+  const gp = diPanoramica ? gruppi.find((g) => g.id === diPanoramica) : null;
+  if (gp) return gp;
   const v = voceAttiva(pathname, gruppi.flatMap((g) => g.items));
   return v ? gruppi.find((g) => g.items.includes(v)) ?? null : null;
 }
 
-/** Barra in basso (telefono): i primi 4 gruppi (Gestione esclusa) aprono la loro prima voce; tutto il resto è nel "Menu". */
+/** Barra in basso (telefono): i primi 4 gruppi (Gestione esclusa) aprono la loro panoramica, o la prima voce per chi non la vede; tutto il resto è nel "Menu". */
 export function vociBarra(role: Role, n = 4, nascosti: string[] = []) {
   const gruppi = menuPer(role, nascosti).filter((g) => g.id !== "gestione");
-  const barra = gruppi.slice(0, n).map((g) => ({ ...g.items[0], label: g.label, short: g.label, icon: g.icon, gruppo: g.id }));
+  const barra = gruppi.slice(0, n).map((g) => ({ ...g.items[0], href: destinazioneGruppo(g, gruppi), label: g.label, short: g.label, icon: g.icon, gruppo: g.id }));
   const tutte = vociPer(role, nascosti);
   const conMenu = tutte.length > barra.length;
   return { barra, conMenu };
@@ -242,8 +258,8 @@ export function menuAttivo(pathname: string, role: Role, n = 4): boolean {
 
 /** Pagina iniziale del ruolo. */
 export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin = false): string {
-  // il titolare (super admin) atterra sul cruscotto con i numeri; gli altri sulle cose da fare
-  const candidate = [superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
+  // il titolare (super admin) atterra sulla panoramica dell'azienda (17/12/2026; prima il Cruscotto, che resta a un tocco); gli altri sulle cose da fare
+  const candidate = [superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
   // se anche la pagina iniziale è stata nascosta, si atterra sul proprio account (che non si può nascondere)
   return candidate.find((h): h is string => !!h && !nascosti.includes(h)) ?? "/account";
 }

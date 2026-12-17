@@ -113,3 +113,22 @@ Sono spostamenti di menu o scelte di abitudine: non si fanno di notte.
    il filtro per station c'è già; qui sarebbe una scheda in più.
 10. **Tour delle novità.** La tappa sulle panoramiche è già nel giro (Aiuto → Novità del sito), ma il giro non riparte da
     solo: per riproporlo a tutti basta cambiare la versione.
+
+## Decisioni del titolare, 17 dicembre 2026
+
+«Sì» a tutte e sette le proposte che aveva sul tavolo. Fatte lo stesso giorno, senza cambiare nessun indirizzo.
+
+| Proposta | Cosa è cambiato |
+|---|---|
+| 1. Sul telefono il gruppo apre la panoramica | I pulsanti in basso (Oggi, Persone, Mezzi, Soldi) aprono la panoramica del gruppo. Chi non la vede apre la prima voce, come prima. |
+| 2. Pagina d'ingresso | Il titolare atterra su «Come sta andando?». Cruscotto e Da fare sono due pulsanti in testa. |
+| 3. Cruscotto: prima i numeri | Quattro numeri in testa che portano alle sezioni; gli avvisi sui dati in una riga sola, che si apre. |
+| 4. Una porta per il costo del personale | «Costo per rotta» e «Costo della malattia» sono schede di Soldi → Costo del personale. |
+| 5. Una porta per il carburante | Sezione Soldi → Carburante con tre schede: Rimborso e km, Spesa Q8 del mese, Q8 e telematica. La vecchia sezione si chiama «Telepass, fuel card e Area C». |
+| 6. Panoramica dei Mezzi agli altri | La vede chi vede la Situazione per stazione (non i driver), senza i costi; la rotta massima solo a chi apre il Forecast. |
+| 7. Giro delle novità | Riproposto a tutti, con le tappe di oggi davanti. |
+
+In più: il giro del portale non scarica più i due dati settimanali che nessuna pagina usava (pacchi per driver e per station
+per settimana). Le righe già salvate restano.
+
+Resta da decidere: le pagine poco aperte da mettere in fondo, e la schermata per station.

@@ -53,7 +53,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     titolo: "Soldi: fatture, costi e margini",
     testo: [...(v.has("/fatture-amazon") ? ["Amazon: fatture, fatturato, rimborsi, carburante e km, forecast" + (v.has("/costo-pacco") ? " e il Costo per pacco, con ricavo e margine per DS e driver." : ".")] : []),
       ...(v.has("/costi") ? ["Costo del personale: stime di metà e fine mese e consuntivo" + elencoSoldi(v) + "."] : []),
-      ...(v.has("/carburante-telepass") ? ["Carburante, Telepass e Area C: trascini i file del mese e il sito divide pedaggi e carburante per station."] : [])],
+      ...(v.has("/carburante-telepass") ? ["Telepass, fuel card e Area C, e Carburante: trascini i file del mese e il sito divide pedaggi e carburante per station."] : [])],
     quando: "Ogni lunedì le fatture; ogni settimana il portale Amazon; a metà e fine mese i costi.",
   }),
   controlli: (v) => ({

@@ -18,7 +18,7 @@ export default async function AnagrafichePage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Soldi · Carburante e Telepass"
+        eyebrow="Soldi · Telepass, fuel card e Area C"
         title="Fuel card e Telepass"
         subtitle="Da qui dipende la STATION di ogni transazione. Aggiornale ogni volta che arriva una mail di nuovo dispositivo, nuova carta o cambio station: trascina il file aggiornato, controlla il riepilogo e conferma."
       />

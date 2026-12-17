@@ -83,6 +83,12 @@ export default async function PanoramicaPage() {
     <div className="flex flex-col gap-6">
       <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
+      {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
+      <div className="-mt-2 flex flex-wrap gap-2 text-sm print:hidden">
+        <Link href="/cruscotto" className="btn-secondary">Cruscotto, station per station</Link>
+        <Link href="/home" className="btn-secondary">Da fare</Link>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta={ultimo ? `Margine Amazon di ${meseNome(ultimo.mese)}` : "Margine Amazon"} valore={ultimo ? pct(ultimo.marginePct) : null}
           info={ultimo ? infoMese(ultimo) : { stato: "mancante", nota: "Nessun mese pieno nell'anno." }}

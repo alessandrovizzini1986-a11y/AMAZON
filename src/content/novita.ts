@@ -7,34 +7,63 @@
 import type { PassoTour } from "@/content/tour";
 
 /** Cambia la versione per riproporre un giro nuovo dopo altre novità. */
-export const NOVITA_VERSIONE = "2026-12-17";
+export const NOVITA_VERSIONE = "2026-12-17-panoramiche";
 export const chiaveNovita = () => `novita-${NOVITA_VERSIONE}`;
 
 type Chi = { nome: string; superAdmin: boolean; pagine: Set<string>; solleciti: boolean };
 
 export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): PassoTour[] {
   const vede = (h: string) => pagine.has(h);
-  // Il giro di Amazon che fa di più (titolare 16/12/2026: «poi ci rispieghi bene nel tutorial»): le tappe nuove stanno per prime,
-  // quelle del 15/12 restano dopo per chi le vuole ripassare.
+  // Il giro di Amazon che fa di più (titolare 16/12/2026: «poi ci rispieghi bene nel tutorial»).
   const giro = vede("/portale-amazon");
+  // Dal 17/12/2026 (versione «panoramiche», riproposta a tutti su richiesta del titolare) le tappe di oggi sono: le
+  // panoramiche, il menu più corto e il Cruscotto con i numeri in testa. Le tappe del giro di Amazon e quelle del 15/12
+  // restano dopo, per chi le vuole ripassare.
+  const panoramiche = vede("/panoramica"), soloMezzi = !panoramiche && vede("/panoramica/mezzi");
+  const menu = vede("/costi") || vede("/fatture-amazon/carburante") || vede("/carburante-telepass/q8") || vede("/telematica/carburante");
+  const nuovo = panoramiche || soloMezzi || menu;
   const p: (PassoTour | false)[] = [
     {
-      id: "novita-benvenuto", bersaglio: null, tipo: "benvenuto", titolo: giro ? `Ciao ${nome}, il giro di Amazon ora fa di più` : `Ciao ${nome}, il sito è cambiato`,
-      testo: giro ? [
-        "Da oggi il giro del portale Amazon prende anche le rotte e i km pagati di Harmony, mette da parte i PDF delle fatture e ti lascia scaricare il CSV dei driver di qualsiasi mese.",
-        "Tu fai sempre una cosa sola: premi il preferito. Ti spiego in 4 tappe cosa cambia; dopo, se vuoi, ripassiamo le novità dei giorni scorsi.",
+      id: "novita-benvenuto", bersaglio: null, tipo: "benvenuto", titolo: nuovo ? `Ciao ${nome}, il sito è più semplice da leggere` : `Ciao ${nome}, il sito è cambiato`,
+      testo: nuovo ? [
+        panoramiche ? "Da oggi ogni area ha una schermata che risponde a una domanda con pochi numeri grandi e un grafico: prima si capisce come va, poi si entra nelle tabelle."
+          : soloMezzi ? "Da oggi i mezzi hanno una schermata che dice in pochi numeri e un grafico quanti furgoni possono uscire, e il menu è più corto."
+            : "Da oggi il menu è più corto: le pagine che parlano della stessa cosa stanno nella stessa sezione.",
+        "Non è stato tolto niente e gli indirizzi sono gli stessi. Ti mostro cosa cambia in poche tappe; dopo, se vuoi, ripassiamo le novità dei giorni scorsi.",
       ] : [
         "In questi giorni il sito è diventato più furbo: dice cosa non sa, mette a confronto i totali, prevede con un margine d'errore dichiarato e ti aiuta a caricare i file.",
         "Ti mostro le novità in 2 minuti. Puoi fermarti quando vuoi e rifare il giro dal menu Aiuto → Novità del sito.",
       ],
     },
-    // panoramiche per area (titolare 16/12/2026): la tappa sta subito dopo il benvenuto, per chi le vede (solo il super admin)
-    vede("/panoramica") && {
-      id: "novita-panoramica", bersaglio: null, titolo: "Nuovo: una schermata per area",
-      testo: ["In Oggi → Panoramica per area trovi sei schermate: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati. Ognuna risponde a una domanda con pochi numeri grandi e un grafico; sotto ci sono le porte verso le pagine di sempre, in ordine di domanda.",
-        "Nei Soldi puoi scegliere una station e toccare un mese nel grafico: tutta la pagina segue. Sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella.",
-        "Nei menu Persone, Mezzi e Soldi la prima riga «In una schermata» apre la panoramica di quel gruppo. Non è stato tolto né spostato niente: i numeri sono quelli di Cruscotto, Conto economico e Controlli."],
+    // panoramiche per area (titolare 16 e 17/12/2026): subito dopo il benvenuto, per chi le vede
+    panoramiche && {
+      id: "novita-panoramica", bersaglio: null, titolo: "Una schermata per area",
+      testo: ["Quando entri atterri su «Come sta andando?»: quattro numeri, un grafico e una porta per ogni area. In Oggi → Panoramica per area ci sono sei schede: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati.",
+        "Ogni scheda risponde a una domanda; sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella, e in fondo ci sono le pagine di sempre, in ordine di domanda. Nei Soldi puoi scegliere una station e toccare un mese: tutta la pagina segue.",
+        "Sul telefono i pulsanti in basso (Oggi, Persone, Mezzi, Soldi) aprono la panoramica di quel gruppo; su PC è la prima riga di ogni menu, «In una schermata». Il Cruscotto resta a un tocco, in Oggi."],
       quando: "Quando vuoi capire come va in dieci secondi, prima di entrare nelle tabelle.",
+    },
+    soloMezzi && {
+      id: "novita-panoramica-mezzi", bersaglio: null, titolo: "I mezzi in una schermata",
+      testo: ["In Oggi → Panoramica dei mezzi (e sul telefono dal pulsante Mezzi) vedi quanti furgoni possono uscire oggi, station per station, e da quale noleggiatore vengono.",
+        "Sotto ci sono le pagine di sempre: elenco dei mezzi, furgoni in arrivo, officine, telefoni. Non è stato tolto niente."],
+      quando: "Quando vuoi sapere a colpo d'occhio se i furgoni bastano.",
+    },
+    menu && {
+      id: "novita-menu", bersaglio: "menu", facoltativo: true, titolo: "Il menu è più corto",
+      testo: [...(vede("/costi") && superAdmin ? ["«Costo per rotta» e «Costo della malattia» ora sono due schede di Soldi → Costo del personale: una porta sola per quanto costano le persone."] : []),
+        "Il carburante ha una sezione sua, Soldi → Carburante, con tre schede: quanto rimborsa Amazon (Rimborso e km), quanto spendo (Spesa Q8 del mese), se i rifornimenti sono veri (Q8 e telematica). Vedi solo le schede delle pagine che puoi aprire.",
+        "Il file Q8 del mese si carica nella stessa pagina di prima: la trovi in Carburante, oppure dal percorso guidato di Telepass, fuel card e Area C."],
+      quando: "Se cerchi una di queste pagine e non la trovi dove era: è nella sua sezione nuova, oppure cercala con la lente.",
+    },
+    superAdmin && vede("/cruscotto") && {
+      id: "novita-cruscotto", bersaglio: null, titolo: "Cruscotto: prima i numeri",
+      testo: ["In testa al Cruscotto ci sono quattro numeri che portano alla loro sezione: fatturato del mese, rotte contro forecast, furgoni liberi, personale per rotta.",
+        "Gli avvisi sui dati mancanti sono in una riga sola, che si apre: è rossa se manca qualcosa oltre la scadenza."],
+    },
+    nuovo && {
+      id: "novita-oggi", bersaglio: null, titolo: "Fin qui le novità di oggi",
+      testo: ["Le tappe che seguono sono le novità dei giorni scorsi, che forse hai già visto: vai avanti per ripassarle, oppure chiudi qui."],
     },
     giro && {
       id: "novita-preferito", bersaglio: null, titolo: "1. Rifai il preferito, una volta sola",
@@ -68,7 +97,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
         "Il mese in corso arriva fino all'ultimo giorno letto dal giro, e il nome del file lo dice («fino_al_15-12»); un mese chiuso dice «completo». Un giorno non letto manca, non è a zero."],
       quando: "Quando serve il file per un controllo fuori dal sito, per qualsiasi mese.",
     },
-    giro && {
+    giro && !nuovo && {
       id: "novita-prima", bersaglio: null, titolo: "Fin qui le novità di oggi",
       testo: ["Le tappe che seguono sono le novità dei giorni scorsi, che forse hai già visto: vai avanti per ripassarle, oppure chiudi qui."],
     },
