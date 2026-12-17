@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { affidabilitaDi, backtest, fascia, fattori, forecastPerGiorno, prevedi, scegliMetodo, serieGiorni, serieSettimane, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
+import { addGiorni } from "@/domain/forecast/settimane";
+
+// dati inventati. Domenica 5 gennaio 2025 è l'inizio della prima settimana; «oggi» è un mercoledì dopo 40 settimane.
+const DOM0 = "2025-01-05", OGGI = addGiorni(DOM0, 7 * 40 + 3), QUESTA = addGiorni(DOM0, 7 * 40);
+/** DER1 fa sempre il 90% del forecast, DLO2 il 100%: forecast 100 al giorno, uguale nelle tre versioni. */
+function storico(): GiornoStorico[] {
+  const out: GiornoStorico[] = [];
+  for (const [ds, quota] of [["DER1", 0.9], ["DLO2", 1]] as const) for (let d = DOM0; d <= addGiorni(QUESTA, 13); d = addGiorni(d, 1)) {
+    const chiuso = d < OGGI;
+    out.push({ data: d, ds, rotte: chiuso ? 100 * quota : null, fonte: chiuso ? "fattura" : null, uso: 100, settimana: 100, prima: 100 });
+  }
+  return out;
+}
+
+describe("previsione delle rotte", () => {
+  it("il forecast com'era: vince la versione più alta non oltre il limite, per linea", () => {
+    const files = [{ id: "nd1", linea: "ND", versione: "2025-01-05", caricatoIl: "a" }, { id: "nd2", linea: "ND", versione: "2025-01-12", caricatoIl: "b" }, { id: "sd1", linea: "SD", versione: "2025-01-05", caricatoIl: "a" }];
+    const g = (fileId: string, nd: number, sdA = 0, sdB = 0, sdC = 0) => ({ fileId, ds: "DER1", data: "2025-01-15", nd, sdA, sdB, sdC });
+    const f = forecastPerGiorno(files, [g("nd1", 50), g("nd2", 60), g("sd1", 0, 5, 3, 4)]).get("DER1|2025-01-15")!;
+    expect(f.uso).toBe(60 + 5 + 4); // ultimo next day + same day del mattino + il maggiore dei due cicli del pomeriggio
+    expect(f.settimana).toBe(69); // mercoledì 15: la sua domenica è il 12, la versione del 12 vale
+    expect(f.prima).toBe(50 + 9); // la settimana prima c'era solo la versione del 5
+    expect(forecastPerGiorno(files, []).size).toBe(0);
+  });
+
+  it("il fattore è rotte vere ÷ forecast nelle settimane già note, e senza storico vale 1", () => {
+    const s = storico();
+    expect(fattori(s, QUESTA, "chiusura", "ds8")("DER1", QUESTA)).toBeCloseTo(0.9);
+    expect(fattori(s, QUESTA, "chiusura", "ds8")("DLO2", QUESTA)).toBeCloseTo(1);
+    expect(fattori(s, QUESTA, "chiusura", "misto4")("DER1", QUESTA)).toBeCloseTo((0.9 + 0.95) / 2);
+    expect(fattori(s, QUESTA, "chiusura", "puro")("DER1", QUESTA)).toBe(1);
+    expect(fattori([], QUESTA, "dopo", "ds8")("DER1", QUESTA)).toBe(1);
+    // un rapporto assurdo non comanda: resta dentro i limiti
+    const matto = s.map((g) => (g.ds === "DER1" && g.rotte !== null ? { ...g, rotte: 10 } : g));
+    expect(fattori(matto, QUESTA, "chiusura", "ds8")("DER1", QUESTA)).toBe(0.6);
+  });
+
+  it("la prova sulle settimane passate sceglie il metodo che sbaglia meno; a parità il più semplice", () => {
+    const esiti = backtest(storico(), "dopo", OGGI);
+    const puro = esiti.find((e) => e.metodo === "puro")!, ds26 = esiti.find((e) => e.metodo === "ds26")!;
+    expect(puro.settimane).toBe(40 - 26 - 1);
+    expect(puro.errore).toBeCloseTo((1400 - 1330) / 1330 * 100); // forecast 1400, vere 630 + 700
+    expect(ds26.errore).toBeCloseTo(0);
+    expect(scegliMetodo(esiti)!.errore).toBeCloseTo(0);
+    expect(scegliMetodo(esiti.filter((e) => e.metodo === "puro" || e.metodo === "ds4"), 6)!.metodo).toBe("ds4");
+    expect(scegliMetodo([{ ...puro, errore: 4.1 }, { ...ds26, errore: 4.05 }])!.metodo).toBe("puro"); // entro un decimo vince il più semplice
+    expect(scegliMetodo(esiti, 99)).toBeNull(); // troppe poche prove: nessun metodo
+    expect([affidabilitaDi(2), affidabilitaDi(5), affidabilitaDi(9), affidabilitaDi(null)]).toEqual(["alta", "media", "bassa", null]);
+  });
+
+  it("una settimana con un giorno senza rotte non entra nelle prove (mancante non è zero)", () => {
+    const s = storico(), buco = addGiorni(DOM0, 7 * 30 + 2);
+    const esiti = backtest(s.map((g) => (g.data === buco && g.ds === "DLO2" ? { ...g, rotte: null, fonte: null } : g)), "dopo", OGGI);
+    expect(esiti[0].settimane).toBe(40 - 26 - 1 - 1);
+  });
+
+  it("chiusura della settimana in corso: fatte + previste; la settimana dopo: tutta prevista", () => {
+    const s = storico(), tutte = ["DER1", "DLO2"];
+    const c = prevedi(s, OGGI, "chiusura", tutte, tutte);
+    expect(c.settimana.fatte).toBe(3 * 90 + 3 * 100); // domenica, lunedì, martedì
+    expect(c.settimana.previste).toBe(4 * 90 + 4 * 100);
+    expect(c.settimana.totale).toBe(7 * 190);
+    expect(c.settimana.forecast).toBe(1400);
+    const d = prevedi(s, OGGI, "dopo", ["DER1"], tutte);
+    expect([d.settimana.fatte, d.settimana.totale, d.settimana.forecast]).toEqual([0, 630, 700]);
+    expect(d.settimana.senzaForecast).toEqual([]);
+  });
+
+  it("un giorno dentro l'orizzonte del forecast senza righe è un festivo; oltre l'orizzonte il dato manca", () => {
+    const tutte = ["DER1", "DLO2"], festivo = addGiorni(QUESTA, 9);
+    const senzaFestivo = storico().map((g) => (g.data === festivo ? { ...g, uso: null, settimana: null, prima: null } : g));
+    const p = prevedi(senzaFestivo, OGGI, "dopo", tutte, tutte);
+    expect(p.settimana.senzaForecast).toEqual([]);
+    expect(p.settimana.totale).toBe(6 * 190);
+    const corto = storico().map((g) => (g.ds === "DLO2" && g.data > addGiorni(QUESTA, 8) ? { ...g, uso: null, settimana: null, prima: null } : g));
+    expect(prevedi(corto, OGGI, "dopo", tutte, tutte).settimana.senzaForecast).toEqual(["DLO2"]);
+  });
+
+  it("la fascia viene dagli scarti delle prove e serve almeno qualche prova", () => {
+    expect(fascia([])).toBeNull();
+    const f = fascia(Array.from({ length: 11 }, (_, i) => ({ settimana: String(i), previsto: 100, reale: 95 + i })))!;
+    expect(f.basso).toBeCloseTo(-0.04); expect(f.alto).toBeCloseTo(0.04);
+  });
+
+  it("le serie da disegnare: il giorno senza dato resta vuoto, oggi è provvisorio, la previsione sta a parte", () => {
+    const s = storico().map((g) => (g.data === OGGI && g.ds === "DER1" ? { ...g, rotte: 40, fonte: "oggi" as const } : g)), tutte = ["DER1", "DLO2"];
+    const c = prevedi(s, OGGI, "chiusura", tutte, tutte), d = prevedi(s, OGGI, "dopo", tutte, tutte);
+    const giorni = serieGiorni(s, OGGI, tutte, c.giorni);
+    expect(giorni).toHaveLength(21);
+    expect(giorni[0]).toMatchObject({ forecast: 200, rotte: 190, previsione: null, provvisorio: false });
+    const oggi = giorni.find((g) => g.data === OGGI)!;
+    expect(oggi).toMatchObject({ forecast: 200, rotte: 40, provvisorio: true, previsione: 190 });
+    expect(giorni.at(-1)).toMatchObject({ rotte: null, previsione: 190 });
+    const sett = serieSettimane(s, OGGI, tutte, c.settimana, d.settimana);
+    expect(sett.at(-1)).toMatchObject({ domenica: addGiorni(QUESTA, 7), rotte: null, previsione: 1330 });
+    expect(sett.at(-2)).toMatchObject({ domenica: QUESTA, completa: false, previsione: 1330 });
+    expect(sett.at(-3)).toMatchObject({ forecast: 1400, rotte: 1330, completa: true, previsione: null });
+  });
+});

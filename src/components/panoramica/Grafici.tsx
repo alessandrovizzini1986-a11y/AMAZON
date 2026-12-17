@@ -297,7 +297,7 @@ export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200 }: { p
  * Colonne affiancate: per ogni periodo una colonna per serie, una accanto all'altra (per esempio forecast e rotte di ogni giorno).
  * Un valore che manca resta vuoto. Sopra ogni colonna il suo numero; passando sopra, i valori e la differenza tra le prime due serie.
  */
-export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220 }: { periodi: { chiave: string; etichetta: string; nome: string; valori: (number | null)[]; nota?: string }[]; serie: { nome: string; colore: string }[]; descrizione: string; altezza?: number }) {
+export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220, etichetteValori = true }: { /** con tante colonne i numeri sopra si accavallano: false = si leggono solo passando sopra o toccando */ etichetteValori?: boolean; periodi: { chiave: string; etichetta: string; nome: string; valori: (number | null)[]; nota?: string }[]; serie: { nome: string; colore: string }[]; descrizione: string; altezza?: number }) {
   const [sel, setSel] = useState<number | null>(null);
   const max = Math.max(1, ...periodi.flatMap((p) => p.valori.map((x) => x ?? 0)));
   const tk = tacche(0, max, 3), hi = tk[tk.length - 1];
@@ -316,7 +316,7 @@ export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220 }
                 <div key={p.chiave} className="relative flex h-full flex-1 items-end justify-center gap-[2px] px-1" onPointerEnter={() => setSel(i)} onPointerLeave={() => setSel(null)} onPointerDown={() => setSel(i)}>
                   {p.valori.map((x, j) => (
                     <span key={j} className="flex h-full w-full max-w-[30px] flex-col items-center justify-end">
-                      {x != null && <span className={`mb-0.5 text-[11px] tabular-nums ${sel === i ? "font-semibold text-ink" : "text-ink-muted"} ${periodi.length > 5 && sel !== i ? "hidden sm:inline" : ""}`}>{fmt(x, "numero")}</span>}
+                      {x != null && (etichetteValori || sel === i) && <span className={`mb-0.5 text-[11px] tabular-nums ${sel === i ? "font-semibold text-ink" : "text-ink-muted"} ${periodi.length > 5 && sel !== i ? "hidden sm:inline" : ""}`}>{etichetteValori ? fmt(x, "numero") : ""}</span>}
                       {x != null && <span aria-hidden className="w-full" style={{ height: `${(x / hi) * 100}%`, minHeight: 2, background: serie[j].colore, borderRadius: "4px 4px 0 0" }} />}
                     </span>
                   ))}
