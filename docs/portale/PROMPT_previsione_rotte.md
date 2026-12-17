@@ -1,0 +1,79 @@
+# Rotte: forecast, rotte vere e previsione
+
+Richiesta del titolare, 17/12/2026: «Una delle prime cose nella home page è vedere un grafico con forecast e rotte
+effettive delle ultime 3 week compresa quella attuale, con pulsante per selezionare YTD e le singole DS, e visto
+l'andamento mi deve fare anche una previsione della settimana dopo, quindi chiudere la week attuale e dirmi secondo lo
+storico in realtà quanto andrò a fare. Puoi creare questo algoritmo predittivo per me?»
+
+## Prompt da analista
+
+Amazon manda ogni settimana un forecast delle rotte, station per station e giorno per giorno. Il titolare organizza
+persone e furgoni su quel numero, ma quello che conta è quante rotte farà davvero. Devi dirgli, con i soli dati che il
+sito ha già:
+
+1. Come sta andando: forecast contro rotte vere, nelle ultime 3 settimane giorno per giorno e da inizio anno settimana
+   per settimana, per tutte le station o una sola.
+2. Come chiude la settimana in corso: le rotte già fatte più quelle che farà nei giorni che mancano.
+3. Quanto farà la settimana prossima.
+
+Regole di metodo:
+
+- La previsione non si sceglie a gusto. Proponi più metodi semplici e spiegabili, rifalli su ogni settimana passata **con
+  il forecast che avevi allora** (non quello corretto dopo: sarebbe barare), e tieni quello che ha sbagliato meno.
+- Di ogni previsione di' quanto ha sbagliato nel passato e dentro quale fascia è caduto il vero.
+- Se lo storico non migliora il forecast di Amazon, dillo: il forecast puro è un metodo come gli altri e può vincere.
+- Un giorno senza dato non è zero. Un festivo senza rotte nel forecast è zero vero.
+- Nessun avviso automatico e nessun altro numero del sito cambia per colpa della previsione.
+
+## La ragionata
+
+**Rotte vere.** Una sola fonte per giorno e station, nell'ordine del sito: fattura (rotte fatturate, `contaRotte`), poi
+Harmony (rotte pagate, contate come la fattura), poi il giro (rotte eseguite). Oggi sono le rotte già assegnate:
+provvisorie, non entrano nelle «fatte». Nessun conteggio nuovo.
+
+**Forecast «com'era».** Ogni file di forecast ha una versione: la domenica della settimana in cui Amazon lo ha emesso.
+Per ogni giorno il sito ricostruisce tre forecast: quello in uso oggi (ultima versione), quello che c'era nella settimana
+del giorno (serve per «chiudere la settimana») e quello della settimana prima (serve per «la settimana dopo»). È la
+stessa regola di `statoAlla`. Rotte del giorno = next day + same day del mattino + il maggiore dei due cicli del
+pomeriggio, come nel resto del sito.
+
+**I metodi.** Tutti partono dal forecast e lo moltiplicano per un fattore = rotte vere ÷ forecast in una finestra di
+settimane già note: forecast puro (fattore 1); per station sulle ultime 4, 8 o 26 settimane; per station e giorno della
+settimana su 8 o 26; media tra la station e tutte le station su 4; correzione a metà su 8. Il fattore resta tra 0,6 e
+1,4: fuori da lì è quasi sempre un dato sbagliato.
+
+**La prova (17/12/2026, 26–27 settimane provate, errore medio sul totale della settimana di tutte le station):**
+
+| Metodo | Chiusura della settimana | Settimana dopo |
+|---|---|---|
+| forecast puro | 3,30% | **4,10%** |
+| station, 4 settimane | 3,45% | 4,89% |
+| station, 8 settimane | 3,52% | 4,96% |
+| station e giorno, 8 settimane | 3,50% | 4,95% |
+| station + tutte, 4 settimane | 3,45% | 4,90% |
+| station, 26 settimane | **2,89%** | 4,05% |
+| station e giorno, 26 settimane | 2,90% | 4,04% |
+| correzione a metà, 8 settimane | 3,29% | 4,43% |
+
+Cosa dice: le finestre corte inseguono il rumore e fanno peggio del forecast di Amazon. La finestra lunga coglie un
+piccolo scarto stabile (Amazon dà un po' meno di quanto scrive) e migliora la chiusura della settimana; per la settimana
+dopo il guadagno è di mezzo decimo, quindi vince il forecast puro (a meno di un decimo di distanza vince il più semplice).
+La scelta si rifà da sola a ogni caricamento: se un giorno un altro metodo farà meglio, il sito lo userà.
+
+**La fascia.** Dagli scarti delle prove (vero ÷ previsto − 1) si prendono il 10° e il 90° percentile: 8 settimane su 10
+il vero è caduto lì dentro. Per la settimana in corso la fascia si applica solo ai giorni che mancano.
+
+**Limiti.** Il forecast di Amazon è già buono: il valore aggiunto è soprattutto la chiusura della settimana e la fascia.
+La previsione non sa niente di scioperi, meteo o tagli decisi da Amazon all'ultimo. A Natale e a fine anno lo storico ha
+poche settimane simili. Per una station sola l'errore è più alto che sul totale (circa 4–6%).
+
+## Cosa è stato fatto
+
+- Regole pure: `src/domain/forecast/previsioneRotte.ts` (`forecastPerGiorno`, `fattori`, `backtest`, `scegliMetodo`,
+  `fascia`, `prevedi`, `serieGiorni`, `serieSettimane`), test in `tests/previsioneRotte.test.ts` su dati inventati.
+- Lettura: `src/lib/portale-sync/previsioneRotte.ts` (`storicoRotte`: somme del forecast fatte dal database per file,
+  station e giorno; rotte fatturate da `datiTagli`; settimane non ancora fatturate da `rotteForecastSettimana`; in cache
+  con `versioneDati`).
+- Pagina: primo riquadro di `/panoramica` (`src/components/panoramica/RottePrevisione.tsx`): pulsanti «Ultime 3
+  settimane» / «Da inizio anno» e le station (`?rv=3s|ytd&rds=DER1`), due schede (chiusura e settimana prossima),
+  grafico, «Vedi i numeri», «Vedi i metodi provati».

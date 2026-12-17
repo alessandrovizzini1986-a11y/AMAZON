@@ -5,6 +5,7 @@ import { datiPanoramica } from "@/lib/panoramica";
 import { costiDaDisegnare, fraseAzienda, salute, ultimiPieni, variazionePct, type Salute } from "@/domain/panoramica";
 import { LineeMese, Scintilla, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
+import { RottePrevisione } from "@/components/panoramica/RottePrevisione";
 import { NumeroGrande, Riquadro, StatoArea, Testa, Variazione } from "@/components/panoramica/Pezzi";
 import { eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime } from "./comune";
 
@@ -18,7 +19,8 @@ export const metadata = { title: "Panoramica — FleetDSP" };
  * Quattro numeri, un grafico, e una porta per area. Nessun conto nuovo: i numeri sono quelli di Cruscotto, Conto economico,
  * Controlli e Registro di completezza (src/lib/panoramica.ts).
  */
-export default async function PanoramicaPage() {
+export default async function PanoramicaPage({ searchParams }: { searchParams: Promise<{ rv?: string; rds?: string }> }) {
+  const sp = await searchParams;
   // il controllo sta qui e non solo nel layout: passando da una scheda all'altra Next non riesegue il layout
   await requireSuperAdmin();
   const d = await datiPanoramica();
@@ -82,6 +84,7 @@ export default async function PanoramicaPage() {
   return (
     <div className="flex flex-col gap-6">
       <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
+      <RottePrevisione vista={sp.rv} ds={sp.rds} />
 
       {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
       <div className="-mt-2 flex flex-wrap gap-2 text-sm print:hidden">
