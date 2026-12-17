@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chiaveLuogo, luogoDaIndirizzo, recidiva, viaNormale } from "@/domain/telematicaCase";
+import { chiaveCivicoGps, chiaveCivicoSegnato, chiaveLuogo, luogoDaIndirizzo, parcheggiConCivico, recidiva, tappeConParcheggi, viaNormale } from "@/domain/telematicaCase";
 import { avvisiMezzo, giornataMezzo, luogo, type Tappa } from "@/domain/telematica";
 
 describe("furgoni a casa: indirizzi", () => {
@@ -47,5 +47,47 @@ describe("unisciNomi", () => {
     expect(unisciNomi("Uno Prova", "PROVA UNO")).toBe("Uno Prova");
     expect(unisciNomi("Uno Prova", "PROVA DUE")).toBe("Uno Prova, PROVA DUE");
     expect(unisciNomi("Uno Prova", "")).toBe("Uno Prova");
+  });
+});
+
+
+describe("parcheggio segnato con il numero civico (titolare 17/12/2026)", () => {
+  const GPS = "Via Emilia, 221, Rimini, Rn, Emilia-romagna, Italia";
+  it("la chiave è la stessa dal luogo segnato e dall'indirizzo del GPS", () => {
+    expect(chiaveCivicoSegnato("Via Emilia 221, Rimini")).toBe("via emilia|rimini#221");
+    expect(chiaveCivicoGps(GPS)).toBe("via emilia|rimini#221");
+    expect(chiaveCivicoGps("Via Emilia, 113A, Rimini, Rn")).toBe("via emilia|rimini#113a");
+  });
+  it("senza civico non c'è chiave: un parcheggio segnato solo con la via resta com'era", () => {
+    expect(chiaveCivicoSegnato("Via Del Tiglio, Santarcangelo Di Romagna")).toBeNull();
+    expect(chiaveCivicoGps("Via Emilia, Rimini, Rn, Emilia-romagna, Italia")).toBeNull();
+    expect(chiaveCivicoSegnato("Via 4 Novembre, Rimini")).toBeNull();
+  });
+  const luoghi = [{ luogo: "Via Emilia 221, Rimini", tipo: "PARCHEGGIO" }, { luogo: "Via Del Tiglio, Santarcangelo Di Romagna", tipo: "PARCHEGGIO" }, { luogo: "Via Rossa 5, Rimini", tipo: "OFFICINA" }];
+  const giorno = (dove: string): Tappa[] => [
+    { t: "S", da: "2026-12-17T05:00:00Z", a: "2026-12-17T07:00:00Z", km: 0, dove: "Via Del Tiglio, 3, Santarcangelo Di Romagna, Rn" },
+    { t: "G", da: "2026-12-17T07:00:00Z", a: "2026-12-17T18:40:00Z", km: 90, dove: null },
+    { t: "S", da: "2026-12-17T18:40:00Z", a: "2026-12-17T22:00:00Z", km: 0, dove },
+  ];
+  const case_ = { "Via Emilia, Rimini": "Rossi Mario", "via emilia|rimini": "Rossi Mario" };
+  const avvisi = (dove: string) => {
+    const segnati = luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo);
+    const g = giornataMezzo(tappeConParcheggi(giorno(dove), parcheggiConCivico(luoghi)), segnati);
+    return avvisiMezzo({ km: 90, velMax: 80, fermoMotoreAccSec: 0 }, g, segnati, 90, [], case_, {}, segnati).map((a) => a.codice);
+  };
+  it("solo i parcheggi diventano chiavi, non le officine", () => {
+    expect([...parcheggiConCivico(luoghi).keys()]).toEqual(["via emilia|rimini#221"]);
+  });
+  it("fermo al civico del parcheggio: non è a casa di chi abita nella stessa via, ed è alla base", () => {
+    expect(avvisi(GPS)).toEqual([]);
+  });
+  it("fermo a un altro civico della stessa via: resta il controllo sulla casa", () => {
+    expect(avvisi("Via Emilia, 40, Rimini, Rn, Emilia-romagna, Italia")).toContain("CASA_DRIVER");
+  });
+  it("le soste senza indirizzo non si toccano e un elenco vuoto non cambia niente", () => {
+    const t = giorno(GPS);
+    expect(tappeConParcheggi(t, new Map())).toBe(t);
+    expect(tappeConParcheggi(null, parcheggiConCivico(luoghi))).toBeNull();
+    expect(tappeConParcheggi(t, parcheggiConCivico(luoghi))?.[1].dove).toBeNull();
   });
 });

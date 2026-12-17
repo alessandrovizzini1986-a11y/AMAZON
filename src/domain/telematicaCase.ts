@@ -29,6 +29,40 @@ export function chiaveLuogo(luogo: string | null | undefined, comune?: string): 
   return v && c ? `${v}|${c}` : null;
 }
 
+const CIVICO = /^\d+\s*[a-z]?(\/\w+)?$/i;
+const civicoNormale = (c: string) => c.toLowerCase().replace(/\s+/g, "");
+/**
+ * Un parcheggio segnato a mano con il numero civico ("Via Emilia 221, Rimini"; titolare 17/12/2026): vale solo per quel
+ * civico, così una via lunga resta sotto controllo negli altri punti. Chiave "via|comune#civico"; null se il civico non c'è.
+ */
+export function chiaveCivicoSegnato(luogo: string | null | undefined): string | null {
+  if (!luogo) return null;
+  const [prima, ...resto] = luogo.split(",");
+  const m = prima.trim().match(/^(.*?\D)[\s]+(\d+\s*[a-z]?(?:\/\w+)?)$/i);
+  const v = m ? viaNormale(m[1]) : "", c = comuneNormale(resto.join(","));
+  return m && v && c ? `${v}|${c}#${civicoNormale(m[2])}` : null;
+}
+/** La stessa chiave dall'indirizzo che dà il GPS: "Via Emilia, 221, Rimini, Rn, Emilia-romagna, Italia". */
+export function chiaveCivicoGps(dove: string | null | undefined): string | null {
+  if (!dove) return null;
+  const p = dove.replace(/…$/, "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (p.length >= 3 && CIVICO.test(p[1])) { const v = viaNormale(p[0]), c = comuneNormale(p[2]); return v && c ? `${v}|${c}#${civicoNormale(p[1])}` : null; }
+  return p.length >= 2 ? chiaveCivicoSegnato(`${p[0]}, ${p[1]}`) : null;
+}
+/**
+ * Le soste fatte a un civico segnato come parcheggio prendono il nome di quel parcheggio: da lì in poi il sito le tratta
+ * come una base. `segnati` = chiave con il civico → luogo scritto dal titolare.
+ */
+export function tappeConParcheggi<T extends { dove: string | null }>(tappe: T[] | null | undefined, segnati: Map<string, string>): T[] | null {
+  if (!tappe) return null;
+  if (!segnati.size) return tappe;
+  return tappe.map((t) => { const k = chiaveCivicoGps(t.dove); const l = k ? segnati.get(k) : undefined; return l ? { ...t, dove: l } : t; });
+}
+/** I parcheggi segnati con il civico tra i luoghi di una station. */
+export function parcheggiConCivico(luoghi: { luogo: string; tipo: string }[]): Map<string, string> {
+  return new Map(luoghi.filter((l) => l.tipo === "PARCHEGGIO").flatMap((l) => { const k = chiaveCivicoSegnato(l.luogo); return k ? [[k, l.luogo] as [string, string]] : []; }));
+}
+
 /**
  * Indirizzo di una busta ("VIA ROMA 12", "RIMINI", oppure tutto insieme "VIA ROMA 12 47921 RIMINI RN") ridotto a
  * "Via Roma, Rimini": niente civico, CAP o provincia.

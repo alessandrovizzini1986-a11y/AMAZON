@@ -2,7 +2,7 @@
 import { db } from "@/lib/db";
 import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Avviso, type Rifornimento, type Tappa } from "@/domain/telematica";
 import { targaPulita } from "./posizioni";
-import { chiaveLuogo, unisciNomi } from "@/domain/telematicaCase";
+import { chiaveLuogo, parcheggiConCivico, tappeConParcheggi, unisciNomi } from "@/domain/telematicaCase";
 import { parcheggiDelMese, type CasaVicina } from "@/domain/telematicaVicine";
 import { caseVicine } from "./mappa";
 
@@ -53,7 +53,7 @@ export async function datiGiornata(station: string, giorno: string, { cerca = 0 
   ]);
   const targhe = mezzi.map((m) => targaPulita(m.targa));
   const mese = giorno.slice(0, 7);
-  const [delGiorno, delMese, scarico, ultimoForecast, { case_, officine }] = await Promise.all([
+  const [delGiorno0, delMese0, scarico, ultimoForecast, { case_, officine }] = await Promise.all([
     db.telematicaGiorno.findMany({ where: { giorno, targa: { in: targhe } }, orderBy: { targa: "asc" } }),
     // le basi si ricavano da dove partono i furgoni della station in tutto il mese: un giorno solo è troppo poco
     db.telematicaGiorno.findMany({ where: { giorno: { startsWith: mese }, targa: { in: targhe }, km: { gte: 1 } }, select: { tappe: true, targa: true, km: true } }),
@@ -61,6 +61,10 @@ export async function datiGiornata(station: string, giorno: string, { cerca = 0 
     db.forecastRoute.findFirst({ where: { station, data: new Date(`${giorno}T00:00:00Z`) }, orderBy: { file: { caricatoIl: "desc" } }, select: { fileId: true } }),
     caseEOfficine(station, luoghi),
   ]);
+  // un parcheggio segnato con il civico ("Via Emilia 221, Rimini") si riconosce dall'indirizzo del GPS prima di togliere il civico
+  const conCivico = parcheggiConCivico(luoghi), segnati = luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo);
+  const delGiorno = delGiorno0.map((r) => ({ ...r, tappe: tappeConParcheggi(r.tappe as Tappa[] | null, conCivico) }));
+  const delMese = delMese0.map((r) => ({ ...r, tappe: tappeConParcheggi(r.tappe as Tappa[] | null, conCivico) }));
   const previste = ultimoForecast ? await db.forecastRoute.aggregate({ where: { station, data: new Date(`${giorno}T00:00:00Z`), fileId: ultimoForecast.fileId }, _sum: { routes: true } }) : null;
   const partenze = delMese.map((r) => { const t = tappeDelGiorno(r.tappe as Tappa[] | null); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
   // base = dove partono i furgoni nel mese + i parcheggi segnati a mano; le officine sono a parte
@@ -77,7 +81,7 @@ export async function datiGiornata(station: string, giorno: string, { cerca = 0 
     return {
       targa: r.targa, fonte: r.fonte, km: r.km, partenza: g.partenza, rientro: g.rientro, fuoriMin: g.fuoriMin, guidaMin: Math.round(r.guidaSec / 60), soste: g.soste, sosteMin: g.sosteMin, sostaLunga: g.sostaLunga,
       fermoAccesoMin: Math.round(r.fermoMotoreAccSec / 60), velMax: r.velMax, rifornimenti: r.rifornimenti, litri: r.litri, rifDett: (r.rifornimentiDett as Rifornimento[] | null) ?? null, parteDa: g.parteDa, finisceA: g.finisceA,
-      avvisi: avvisiMezzo({ km: r.km, velMax: r.velMax, fermoMotoreAccSec: r.fermoMotoreAccSec }, g, basiStation, medianaKm, officine, case_, vicine), tappe: r.km >= 1 ? g.tappe : [],
+      avvisi: avvisiMezzo({ km: r.km, velMax: r.velMax, fermoMotoreAccSec: r.fermoMotoreAccSec }, g, basiStation, medianaKm, officine, case_, vicine, segnati), tappe: r.km >= 1 ? g.tappe : [],
     };
   });
   return { station, giorno, scaricato: !!scarico, definitivo: scarico?.definitivo ?? false, basi: basiStation, luoghi, inFlotta: mezzi.length, conTelematica: delGiorno.length, rottePreviste: previste?._sum.routes ?? null, righe, vicine };
