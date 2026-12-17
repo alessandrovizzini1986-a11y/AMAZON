@@ -3,6 +3,7 @@
 
 import { dsAmazon } from '@/domain/fatture/fatturato';
 import { CATEGORIE, confronto, type Confronto, type SettimanaVsForecast } from './rotte-vs-forecast';
+import type { SoglieRotte } from '@/domain/forecast/soglieRotte';
 
 /** Tutto null = la DS non è stata letta: non è zero. */
 export interface DeltaRotte { rotte: number | null; forecast: number | null; differenza: number | null; differenzaPct: number | null }
@@ -19,6 +20,12 @@ export interface RotteWidget {
   oggi: { data: string; alle: string | null; totale: DeltaRotte & Annullate; ds: (DeltaRotte & Annullate & { ds: string })[] } | null;
   /** i tagli del giorno prima, il dato più fresco che esiste: per station e totale (il totale solo se tutte le station hanno il dato) */
   ieri: { data: string; totale: Annullate; ds: (Annullate & { ds: string })[] };
+  /**
+   * Soglie del semaforo (titolare 17/12/2026), in % di scostamento dal forecast, dallo storico dell'ultimo anno: `giorno` per il
+   * numero di oggi, `settimana` per quello della settimana (contata fino allo stesso giorno). Gialla sotto `giallo`, rossa sotto
+   * `rosso`. null = non calcolate (o storico troppo corto, dentro): il widget resta senza colore, mai verde al posto di un dato che manca.
+   */
+  soglie: SoglieRotte | null;
 }
 const NIENTE: DeltaRotte = { rotte: null, forecast: null, differenza: null, differenzaPct: null };
 const delta = (c: Confronto): DeltaRotte => ({ rotte: c.rotte, forecast: c.forecast, differenza: c.differenza, differenzaPct: c.differenzaPct });
@@ -26,7 +33,9 @@ const delta = (c: Confronto): DeltaRotte => ({ rotte: c.rotte, forecast: c.forec
 /** La somma solo se ogni pezzo c'è: un pezzo che manca rende null tutto (un conto monco sembrerebbe un numero vero). */
 const sommaSeTutti = (xs: (number | null | undefined)[]): number | null => (xs.length && xs.every((x) => x != null) ? xs.reduce<number>((t, x) => t + x!, 0) : null);
 
-export function rotteWidget({ settimana: s, registroOggi, ds, alle, lateCancel, ieri }: {
+export function rotteWidget({ settimana: s, registroOggi, ds, alle, lateCancel, ieri, soglie }: {
+  /** soglie del semaforo già calcolate (`soglieRotte`); senza, il campo è null */
+  soglie?: SoglieRotte | null;
   /** il giorno prima di oggi (AAAA-MM-GG) */
   ieri: string;
   /** rotte annullate in ritardo da Amazon per «giorno|DS» (Harmony): solo i giorni in cui il dato c'è */
@@ -48,6 +57,7 @@ export function rotteWidget({ settimana: s, registroOggi, ds, alle, lateCancel, 
   });
   const diIeri = ds.map((d) => ({ ds: d, lateCancel: lateCancel?.get(`${ieri}|${d}`) ?? null }));
   return {
+    soglie: soglie ?? null,
     ieri: { data: ieri, totale: { lateCancel: sommaSeTutti(diIeri.map((x) => x.lateCancel)) }, ds: diIeri },
     settimana: {
       nome: s.settimana, finoAl: s.totale.giorni.at(-1) ?? null,
