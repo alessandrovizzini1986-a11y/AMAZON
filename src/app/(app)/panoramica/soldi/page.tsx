@@ -171,7 +171,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
           { href: "/costi/gls", titolo: "Costi GLS", descr: "l'appalto di Castel Maggiore" },
         ] },
         { domanda: "Carburante, pedaggi e fornitori", porte: [
-          { href: "/carburante-telepass", titolo: "Carburante e Telepass: stato del mese", descr: "cosa manca per chiudere il mese" },
+          { href: "/carburante-telepass", titolo: "Telepass e carburante: stato del mese", descr: "cosa manca per chiudere il mese" },
           { href: "/carburante-telepass/telepass", titolo: "Telepass del mese", descr: "pedaggi, Area C e altro, per station" },
           { href: "/carburante-telepass/q8", titolo: "Carburante Q8 del mese", descr: "la spesa per station" },
           { href: "/costi/consuntivo#fornitori", titolo: "Costi per fornitore", descr: "ogni fornitore, per mese e DS" },

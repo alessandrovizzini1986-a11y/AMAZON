@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, salute, tacche, ultimiPieni, variazionePct } from "@/domain/panoramica";
 import { rigaConto, type Fonte, type VoceCosto } from "@/domain/conto/economico";
-import { GRUPPI, PANORAMICA_DI, SEZIONI, SOLO_SUPER, menuPer, panoramicaDi } from "@/components/navModel";
+import { GRUPPI, PANORAMICA_DI, SEZIONI, SOLO_SUPER, destinazioneGruppo, gruppoAttivo, menuPer, panoramicaDi, vociBarra } from "@/components/navModel";
 
 const f = (valore: number | null): Fonte => ({ valore, fonte: "prova" });
 const costi = (x: Partial<Record<VoceCosto, number | null>>) => ({ personale: f(x.personale ?? null), mezzi: f(x.mezzi ?? null), carburante: f(x.carburante ?? null), pedaggi: f(x.pedaggi ?? null), parcheggi: f(x.parcheggi ?? null), altri: f(x.altri ?? null) });
@@ -87,27 +87,62 @@ describe("panoramiche: regole", () => {
 });
 
 describe("panoramiche: accesso", () => {
-  it("ogni pagina controlla da sé il super admin: il layout non basta, passando da una scheda all'altra non viene rieseguito", () => {
-    const base = "src/app/(app)/panoramica";
-    const pagine = ["page.tsx", ...readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${d.name}/page.tsx`)];
+  const base = "src/app/(app)/panoramica";
+  const cartelle = () => readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  it("ogni pagina controlla da sé chi la apre: il layout non basta, passando da una scheda all'altra non viene rieseguito", () => {
+    const pagine = ["page.tsx", ...cartelle().map((c) => `${c}/page.tsx`)];
     expect(pagine.length).toBeGreaterThanOrEqual(6);
-    for (const f of pagine) { const t = readFileSync(`${base}/${f}`, "utf8"); expect(t, f).toMatch(/await requireSuperAdmin\(\);\s+const d = await datiPanoramica\(\);/); }
+    for (const f of pagine) {
+      const t = readFileSync(`${base}/${f}`, "utf8");
+      // i Mezzi li vede anche chi ha la Situazione per stazione (senza i costi); tutte le altre solo il super admin
+      if (f === "mezzi/page.tsx") expect(t, f).toMatch(/const user = await requireUser\(\);\s+if \(!can\(user, "dashboard\.station"\)\) redirect\("\/"\);/);
+      else expect(t, f).toMatch(/await requireSuperAdmin\(\);\s+const d = await datiPanoramica\(\);/);
+    }
   });
-  it("ogni pagina delle panoramiche è riservata al super admin anche nel menu", () => {
-    const base = "src/app/(app)/panoramica";
-    const href = ["/panoramica", ...readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `/panoramica/${d.name}`)];
-    for (const h of href) expect(SOLO_SUPER, h).toContain(h);
+  it("tutte riservate al super admin anche nel menu, tranne i Mezzi", () => {
+    for (const c of cartelle()) { if (c === "mezzi") expect(SOLO_SUPER).not.toContain("/panoramica/mezzi"); else expect(SOLO_SUPER, c).toContain(`/panoramica/${c}`); }
+    expect(SOLO_SUPER).toContain("/panoramica");
+  });
+  it("nella panoramica dei Mezzi i costi stanno solo dentro il blocco del super admin, e i driver non la vedono", () => {
+    const t = readFileSync(`${base}/mezzi/page.tsx`, "utf8");
+    for (const etichetta of ["Costo dei furgoni per rotta", "Carburante per rotta, dopo il rimborso"]) expect(t).toMatch(new RegExp(`\\{titolare && <>[\\s\\S]{0,400}${etichetta}|${etichetta}[\\s\\S]{0,2500}<\\/>\\}`));
+    expect(t).toMatch(/\{titolare && \(\s+<Riquadro domanda="Dove un furgone costa di più/);
+    expect(menuPer("DRIVER").flatMap((g) => g.items.map((v) => v.href))).not.toContain("/panoramica/mezzi");
+    expect(menuPer("RESP_MEZZI", SOLO_SUPER).flatMap((g) => g.items.map((v) => v.href))).toContain("/panoramica/mezzi");
   });
 });
 
 describe("panoramiche: menu", () => {
-  it("una voce sola nel menu (sezione), solo per il super admin, e Oggi apre ancora il Cruscotto", () => {
+  it("una voce sola nel menu (sezione); il Cruscotto resta la prima voce di Oggi", () => {
     const voci = GRUPPI.find((g) => g.id === "home")!.voci;
     expect(voci[0].href).toBe("/cruscotto");
     const pan = voci.filter((v) => v.sez === "panoramica").map((v) => v.href);
     expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli"]);
     expect(SEZIONI.panoramica).toBeTruthy();
-    for (const h of pan) expect(SOLO_SUPER).toContain(h);
+  });
+  it("sul telefono i gruppi aprono la loro panoramica; chi non la vede apre la prima voce, come prima", () => {
+    const tutti = menuPer("ADMIN"), di = (id: string, g = tutti) => destinazioneGruppo(g.find((x) => x.id === id)!, g);
+    expect(di("home")).toBe("/panoramica");
+    expect(di("personale")).toBe("/panoramica/persone");
+    expect(di("flotta")).toBe("/panoramica/mezzi");
+    expect(di("soldi")).toBe("/panoramica/soldi");
+    expect(vociBarra("ADMIN").barra.map((b) => b.href)).toEqual(["/panoramica", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/soldi"]);
+    // un admin che non è il titolare: solo i Mezzi hanno la panoramica
+    const altri = menuPer("ADMIN", SOLO_SUPER);
+    expect(di("home", altri)).toBe("/home");
+    expect(di("flotta", altri)).toBe("/panoramica/mezzi");
+    expect(di("soldi", altri)).toBe(altri.find((g) => g.id === "soldi")!.items[0].href);
+    // la panoramica di un gruppo accende quel gruppo nel menu
+    expect(gruppoAttivo("/panoramica/soldi", tutti)?.id).toBe("soldi");
+    expect(gruppoAttivo("/panoramica", tutti)?.id).toBe("home");
+  });
+  it("costo del personale e carburante: una sezione sola ciascuno, con dentro le pagine spostate (stessi indirizzi)", () => {
+    const soldi = GRUPPI.find((g) => g.id === "soldi")!.voci;
+    expect(soldi.filter((v) => v.sez === "costi").map((v) => v.href)).toEqual(["/costi", "/costi/gls", "/costi/ferie", "/personale-rotta", "/personale-malattia"]);
+    expect(soldi.filter((v) => v.sez === "carburante").map((v) => v.href)).toEqual(["/fatture-amazon/carburante", "/carburante-telepass/q8", "/telematica/carburante"]);
+    expect(GRUPPI.find((g) => g.id === "personale")!.voci.some((v) => v.href === "/personale-malattia")).toBe(false);
+    expect(GRUPPI.find((g) => g.id === "flotta")!.voci.some((v) => v.href === "/telematica/carburante")).toBe(false);
+    expect(SEZIONI.carburante).toBeTruthy();
   });
   it("«In una schermata» porta a una panoramica che esiste, e compare solo a chi la vede", () => {
     const tutte = GRUPPI.flatMap((g) => g.voci.map((v) => v.href));

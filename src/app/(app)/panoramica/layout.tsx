@@ -1,13 +1,14 @@
-import { requireSuperAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { schedeSezione } from "@/components/navModel";
 import { Tabs } from "../fatture-amazon/Tabs";
 
 /**
  * Panoramiche per area (titolare 16/12/2026): una voce sola nel menu e, in cima, le schede Azienda, Soldi, Persone, Mezzi.
- * Solo super admin: ci sono costi e persone.
+ * Ogni pagina controlla da sé chi può aprirla: tutte solo il super admin (ci sono costi e persone), tranne i Mezzi, che
+ * senza i costi li vede chi vede i mezzi. Chi vede una scheda sola non ha la riga delle schede.
  */
 export default async function PanoramicaLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireSuperAdmin();
+  const user = await requireUser();
   const schede = schedeSezione(user.role, user.nascosti ?? [], "panoramica");
   return (
     <div>

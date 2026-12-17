@@ -95,7 +95,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Amazon · rimborso carburante, km pagati, fatturato" title="Carburante e km"
+      <PageHeader eyebrow="Soldi · Carburante · rimborso di Amazon, km pagati, fatturato" title="Carburante e km"
         subtitle="Per ogni DS: km che Amazon paga, rimborso carburante, spesa Q8 negli stessi giorni, costo al km e fatturato. IVA esclusa." />
       <MeseIncompleto mesi={[mese]} domini={["fatturato", "carburante"]} cosa="rimborso, spesa Q8 e costo al km" />
       <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -137,7 +137,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       <SchedePagina schede={[{ id: "carburante", label: "Carburante" }, { id: "perche", label: "Perché" }, { id: "fatturato", label: "Fatturato e km" }, { id: "telematica", label: "Telematica" }, { id: "settimane", label: "Settimane" }]} />
 
       <section id="rimborso-q8" data-scheda="carburante" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Rimborso carburante contro spesa Q8 — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon rimborsa di carburante e quanto hai pagato a Q8, negli stessi giorni."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={"Il Q8 si conta fino all'ultimo giorno fatturato da Amazon per quella station. Litri ogni 100 km = litri Q8 ÷ km pagati. Il nome della DS apre le sue fatture del mese nel registro; i rifornimenti sono in Carburante e Telepass → Q8. La percentuale in piccolo sotto rimborso, Q8 e differenza è il loro peso sul fatturato della stessa station negli stessi giorni (colonna Fatturato € della scheda Fatturato e km)."} perche={"Per vedere dove il rimborso non copre la spesa."} /></h2>
+        <h2 className="text-[19px] font-semibold">Rimborso carburante contro spesa Q8 — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon rimborsa di carburante e quanto hai pagato a Q8, negli stessi giorni."} da={"le fatture Amazon (righe Fuel Allowance) e le fatture Q8"} come={"Il Q8 si conta fino all'ultimo giorno fatturato da Amazon per quella station. Litri ogni 100 km = litri Q8 ÷ km pagati. Il nome della DS apre le sue fatture del mese nel registro; i rifornimenti sono in Soldi → Carburante → Spesa Q8 del mese. La percentuale in piccolo sotto rimborso, Q8 e differenza è il loro peso sul fatturato della stessa station negli stessi giorni (colonna Fatturato € della scheda Fatturato e km)."} perche={"Per vedere dove il rimborso non copre la spesa."} /></h2>
         <p className="mt-1 text-xs text-ink-muted">Km pagati = quantità delle righe FuelAllowance. {kml ? <>Km per litro = km pagati ÷ litri Q8. Pareggio = km con un litro sotto i quali il rimborso non copre la spesa (€ al litro ÷ € al km pagato).</> : <>Pareggio = litri ogni 100 km a cui il rimborso copre la spesa (€ al km pagato ÷ € al litro).</>} In rosso i consumi oltre il pareggio e le differenze negative. In piccolo sotto rimborso, Q8 e differenza: % del fatturato della stessa DS negli stessi giorni.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="table-base text-sm">

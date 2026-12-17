@@ -5,6 +5,9 @@ import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
+import { NumeroGrande, Variazione } from "@/components/panoramica/Pezzi";
+import { registroCompletezza } from "@/lib/completezza";
+import { fraseMese, type IdDominio } from "@/domain/completezza";
 import { MeseIncompleto } from "@/components/MeseIncompleto";
 import { meseSpostato as meseSpostatoM } from "@/lib/mesi";
 import { oggiRoma } from "@/lib/compliance/dati";
@@ -108,7 +111,7 @@ export default async function CruscottoPage() {
   const mesiPers = periodo(c.mesiPersonale);
   const notaCarb = c.mesiCarbContabili.length ? `Carburante dal consuntivo contabile in ${c.mesiCarbContabili.map((m) => etichettaMese(m)).join(", ")}, negli altri mesi dai rifornimenti Q8 (scontati, senza IVA): la stessa regola di Rimborsi e Conto economico.` : "Carburante dai rifornimenti Q8 (scontati, senza IVA); quando arriva il consuntivo contabile di un mese vale quello, come in Rimborsi e Conto economico.";
   const notaYtd = `Dal 1° gennaio ${c.anno} al ${ggmm(c.finoAl)}, ultimo giorno fatturato: carburante e fatture negli stessi giorni. ${notaCarb}`;
-  const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). "Contabilità" = consuntivo caricato: per i SIC busta, accantonamenti, trasferte, PDR e buoni pasto, senza lo staff; per gli STD le fatture dell'agenzia. Dove manca vale il consuntivo riconciliato o la stima salvata in Costi, SIC e STD ciascuno per conto suo (stessa regola del Conto economico). Solo mesi con le fatture complete. È il costo di tutto il personale diviso le rotte fatturate: Soldi → Costo per rotta (/personale-rotta) invece divide il payroll dei soli driver per le giornate lavorate, quindi i due numeri non coincidono.` : "";
+  const notaPers = c.mesiPersonale.length ? `Mesi contati: ${mesiPers} ${c.anno} (${c.fontiPersonale.join(", ")}). "Contabilità" = consuntivo caricato: per i SIC busta, accantonamenti, trasferte, PDR e buoni pasto, senza lo staff; per gli STD le fatture dell'agenzia. Dove manca vale il consuntivo riconciliato o la stima salvata in Costi, SIC e STD ciascuno per conto suo (stessa regola del Conto economico). Solo mesi con le fatture complete. È il costo di tutto il personale diviso le rotte fatturate: Soldi → Costo del personale → Costo per rotta (/personale-rotta) invece divide il payroll dei soli driver per le giornate lavorate, quindi i due numeri non coincidono.` : "";
   const mesiMezzi = periodo(c.mesiMezzi);
   const notaMezzi = c.mezziDaContabilita && c.mesiMezzi.length ? `Dalla contabilità (consuntivo): noleggi dei furgoni, lavaggi e altri servizi, danni e multe, divisi per le rotte fatturate negli stessi mesi. Mesi contati: ${mesiMezzi} ${c.anno}. Nei mesi senza consuntivo valgono i canoni della flotta, se completi (stessa regola del Conto economico).` : c.mesiMezzi.length ? `Canoni mensili di noleggio dei furgoni nelle station (sostitutivi esclusi), per i giorni già fatturati. Mesi contati: ${mesiMezzi} ${c.anno}. I mesi prima non si contano: i furgoni restituiti non hanno più il canone in anagrafica e il costo verrebbe troppo basso. Niente danni, assicurazioni o manutenzione.` : "";
   const disponibili = (r: RigaCruscotto) => r.flotta.totale;
@@ -124,13 +127,45 @@ export default async function CruscottoPage() {
   // se furgoni e personale vengono entrambi dal consuntivo contabile, un collegamento solo (la "i" usa l'indirizzo come chiave)
   const fontiCosti = hrefMezzi === hrefPers ? [{ href: hrefMezzi, nome: "Furgoni e personale" }, { href: "/fatture-amazon/carburante", nome: "Carburante e km" }] : [{ href: hrefMezzi, nome: "Furgoni" }, { href: "/fatture-amazon/carburante", nome: "Carburante e km" }, { href: hrefPers, nome: "Personale" }];
 
+  // quanto fidarsi dei numeri: dal registro di completezza (in cache), per la riga degli avvisi
+  const mesiAvviso = [meseSpostatoM(meseOggi, -1), meseOggi];
+  const dominiAvviso: IdDominio[] = ["fatturato", "portale", "presenze-sic", "presenze-std", "carburante", "consuntivo"];
+  const registro = await registroCompletezza().catch(() => null);
+  const frasiDati = registro ? mesiAvviso.flatMap((m) => fraseMese(registro.righe, m, dominiAvviso)) : [];
+  const datiMancanti = frasiDati.filter((f) => f.stato === "mancante").length, datiParziali = frasiDati.length > 0;
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow={`Oggi · Cruscotto · ${oggi}`} title={`Ciao ${user.name.split(" ")[0]}, ecco come sta andando`}
         subtitle={`Capacità, fatturato, rotte e costi per rotta, station per station. Importi IVA esclusa. Tocca la “i” accanto a un numero per vedere da dove viene.${" "}Conti fatti alle ${new Date(c.calcolatoAlle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati, al più tardi dopo un'ora.`} />
-      <AvvisoDatiMancanti />
-      <MeseIncompleto mesi={[meseSpostatoM(meseOggi, -1), meseOggi]} domini={["fatturato", "portale", "presenze-sic", "presenze-std", "carburante", "consuntivo"]} cosa="i numeri del Cruscotto per quel mese" />
-      <p className="text-xs text-ink-muted">Ogni numero grande ha il suo periodo e il suo stato: <span className="badge-ok">definitivo</span> <span className="badge-warn">parziale</span> (mese in corso, solo i giorni già fatturati) <span className="badge-info">stima</span> <span className="badge-danger">manca</span>. Non confrontare un numero parziale con uno di un mese intero. Persone e mezzi si contano in modo diverso nelle varie pagine: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>
+      {/* prima i numeri, poi gli avvisi (titolare 17/12/2026): quattro numeri che portano alla loro sezione qui sotto */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <NumeroGrande etichetta={c.meseCorr ? `Fatturato di ${nomeMese(c.meseCorr)}, finora` : "Fatturato del mese"} valore={t.fattCorr === null ? null : eur(t.fattCorr)}
+          info={t.fattCorr === null ? { stato: "mancante", nota: "Nessuna fattura del mese in corso." } : { stato: "parziale", periodo: corrFino, fonte: "fatture Amazon" }}
+          variazione={<Variazione pct={dCorr} rispetto={`su ${nomeMese(c.mesePrec)}, stessi giorni`} />} href="#fat" vai="Vedi fatturato e rotte"
+          guida={<Guida cosa="L'imponibile delle fatture Amazon del mese in corso, fino all'ultimo giorno fatturato." da="Fatturato" come="Somma delle righe di fattura del mese; il confronto è con gli stessi giorni del mese prima." perche="Dice a che punto è il mese. Il dettaglio per station è nella sezione qui sotto." />} />
+        <NumeroGrande etichetta="Rotte della settimana contro il forecast" valore={rvfTot && rvfTot.tutte.forecast > 0 ? `${segno(rvfTot.tutte.differenzaPct)}%` : null}
+          info={rvfTot && rvfTot.tutte.forecast > 0 ? { stato: "parziale", periodo: `${ggmm(rvfTot.giorni[0])}–${ggmm(rvfTot.giorni.at(-1) ?? null)}`, fonte: "giro del portale, Harmony e forecast" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte scaricate." }}
+          sotto={rvfTot && rvfTot.tutte.forecast > 0 ? <>{num(rvfTot.tutte.rotte)} rotte contro {num(rvfTot.tutte.forecast)} previste, stessi giorni</> : undefined} href={rvfTot && rvfTot.tutte.forecast > 0 ? "#rvf" : "/portale-amazon#forecast"} vai="Vedi rotte contro forecast"
+          guida={<Guida cosa="Le rotte della settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da="Dati Amazon" come="Solo i giorni chiusi con le rotte scaricate; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
+        <NumeroGrande etichetta="Furgoni liberi nella settimana più carica" valore={t.furgoniLiberi === null ? null : num(t.furgoniLiberi)}
+          info={t.furgoniLiberi === null ? { stato: "mancante", nota: "Serve il forecast delle prossime settimane." } : { stato: "stima", periodo: "prossime settimane", fonte: "forecast e Mezzi" }}
+          sotto={<>{num(t.flotta.totale)} furgoni possono uscire oggi</>} href="#cap" vai="Vedi la capacità"
+          guida={<Guida cosa="Quanti furgoni restano liberi, sommando le station, nel giorno con più rotte delle prossime settimane." da="Forecast e Mezzi" come={`Furgoni che possono uscire meno la rotta massima del forecast. ${SPIEGA_DISPONIBILI}`} perche="Dice se servono altri furgoni, o se se ne possono restituire." />} />
+        <NumeroGrande etichetta="Personale per rotta" valore={t.persTotRotta === null ? null : eur(t.persTotRotta, 2)}
+          info={t.persTotRotta === null ? { stato: "mancante", nota: "Serve almeno un mese pieno con il costo di SIC e STD." } : { stato: statoFonti(c.fontiPersonale), periodo: mesiPers, fonte: c.fontiPersonale.join(", ") }}
+          sotto={t.persTotRotta !== null && t.fattRottaPers ? <>{num((t.persTotRotta / t.fattRottaPers) * 100, 1)}% del fatturato per rotta degli stessi mesi</> : undefined} href="#cos" vai="Vedi i costi per rotta"
+          guida={<Guida cosa="Quanto costa il personale (SIC e STD) per ogni rotta fatturata, nei mesi pieni dell'anno." da="Conto economico e fatture Amazon" come="Costo del personale dei mesi pieni ÷ rotte fatturate degli stessi mesi; la percentuale è sul fatturato per rotta degli stessi mesi." perche="Il personale è la voce più grande: qui si vede quanto pesa." />} />
+      </div>
+      {/* gli avvisi sui dati in una riga sola, che si apre: dicono quanto fidarsi dei numeri, non sono la prima cosa da leggere */}
+      <details className={`rounded-card border px-4 py-3 text-sm ${datiMancanti ? "border-danger/40 bg-danger-soft" : datiParziali ? "border-warn/40 bg-warn-soft" : "border-line bg-surface-raised"}`}>
+        <summary className="cursor-pointer font-semibold">{datiMancanti ? `Dati: ${datiMancanti} ${datiMancanti === 1 ? "manca" : "mancano"} oltre la scadenza in questi due mesi` : datiParziali ? "Dati: alcuni numeri di questi due mesi sono parziali o stimati" : "Dati in regola"}<span className="font-normal text-ink-muted"> · apri per vedere cosa manca e come leggere i numeri</span></summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <AvvisoDatiMancanti />
+          <MeseIncompleto mesi={mesiAvviso} domini={dominiAvviso} cosa="i numeri del Cruscotto per quel mese" />
+          <p className="text-xs text-ink-muted">Ogni numero grande ha il suo periodo e il suo stato: <span className="badge-ok">definitivo</span> <span className="badge-warn">parziale</span> (mese in corso, solo i giorni già fatturati) <span className="badge-info">stima</span> <span className="badge-danger">manca</span>. Non confrontare un numero parziale con uno di un mese intero. Persone e mezzi si contano in modo diverso nelle varie pagine: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>
+        </div>
+      </details>
       <div className="flex flex-wrap gap-2 text-sm print:hidden">
         <Link href="/panoramica" className="btn-secondary">In una schermata</Link>
         <Link href="/home" className="btn-secondary">Cose da fare</Link>
@@ -245,7 +280,7 @@ export default async function CruscottoPage() {
       </section>
 
       <section aria-labelledby="cos">
-        <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta<Guida cosa="Quanto costano in media furgoni, carburante e personale per ogni rotta fatturata, da inizio anno; sotto, l'ultimo mese completo." da={`Furgoni: ${c.mezziDaContabilita ? "consuntivo contabile nei mesi in cui c'è, canoni della flotta negli altri (come nel Conto economico)" : "canoni della flotta"}. Carburante: consuntivo contabile dove c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno fatturato (stessa regola di Rimborsi e Conto economico); rimborsi dalle fatture Amazon. Personale: ${c.fontiPersonale.join(", ") || "Costi"}.`} come={`Costo diviso per le rotte fatturate negli stessi giorni o mesi. Sotto il numero, il peso sul fatturato per rotta degli stessi mesi (fatturato ÷ rotte fatturate): personale sui mesi del personale, furgoni sui mesi dei furgoni, carburante sull'anno. ${notaYtd} Il personale qui è "per rotta fatturata"; Soldi → Costo per rotta mostra il costo dei soli driver per giornata lavorata.`} perche="Per confrontare il costo di una rotta con quanto Amazon la paga." fonte={fontiCosti} /></h2>
+        <h2 id="cos" className="mb-3 text-[19px] font-semibold">Costi per rotta<Guida cosa="Quanto costano in media furgoni, carburante e personale per ogni rotta fatturata, da inizio anno; sotto, l'ultimo mese completo." da={`Furgoni: ${c.mezziDaContabilita ? "consuntivo contabile nei mesi in cui c'è, canoni della flotta negli altri (come nel Conto economico)" : "canoni della flotta"}. Carburante: consuntivo contabile dove c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno fatturato (stessa regola di Rimborsi e Conto economico); rimborsi dalle fatture Amazon. Personale: ${c.fontiPersonale.join(", ") || "Costi"}.`} come={`Costo diviso per le rotte fatturate negli stessi giorni o mesi. Sotto il numero, il peso sul fatturato per rotta degli stessi mesi (fatturato ÷ rotte fatturate): personale sui mesi del personale, furgoni sui mesi dei furgoni, carburante sull'anno. ${notaYtd} Il personale qui è "per rotta fatturata"; Soldi → Costo del personale → Costo per rotta mostra il costo dei soli driver per giornata lavorata.`} perche="Per confrontare il costo di una rotta con quanto Amazon la paga." fonte={fontiCosti} /></h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <Tessera titolo="Furgoni" badge={{ stato: c.mezziDaContabilita ? "definitivo" : "stima", periodo: c.mesiMezzi.length ? mesiMezzi : undefined, fonte: c.mezziDaContabilita ? "consuntivo contabile (canoni nei mesi senza)" : "canoni della flotta" }} peso={fmtQuota(quota(t.mezziRotta, t.fattRottaMezzi), "del fatturato")} valore={eur(t.mezziRotta, 2)} mese={mesePrima(um?.mezziRotta ?? null, t.mezziRotta)} href={hrefMezzi} sotto={c.mesiMezzi.length ? `per rotta · ${mesiMezzi}` : "mancano i canoni"}><RigheSuggerimento righe={righeMezzi(t)} nota={notaMezzi} /></Tessera>
           <Tessera titolo="Carburante lordo" badge={{ stato: "definitivo", periodo: ytd(t.carbFinoAl), fonte: "Q8 (o consuntivo) e fatture negli stessi giorni" }} peso={fmtQuota(quota(t.carbLordo, t.fattRotta), "del fatturato")} valore={eur(t.carbLordo, 2)} mese={mesePrima(um?.carbLordo ?? null, t.carbLordo)} href="/fatture-amazon/carburante" sotto={`per rotta, ${c.anno}`}><RigheSuggerimento righe={righeLordo(t)} nota={notaYtd} /></Tessera>

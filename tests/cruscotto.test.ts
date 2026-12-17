@@ -89,8 +89,9 @@ describe("cruscotto", () => {
 });
 
 describe("pagina iniziale", () => {
-  it("il titolare atterra sul cruscotto, gli altri no", () => {
-    expect(paginaIniziale("ADMIN", [], true)).toBe("/cruscotto");
+  it("il titolare atterra sulla panoramica dell'azienda (dal 17/12/2026; il Cruscotto se la panoramica è nascosta), gli altri no", () => {
+    expect(paginaIniziale("ADMIN", [], true)).toBe("/panoramica");
+    expect(paginaIniziale("ADMIN", ["/panoramica"], true)).toBe("/cruscotto");
     expect(paginaIniziale("ADMIN", ["/cruscotto"])).toBe("/home");
   });
 });

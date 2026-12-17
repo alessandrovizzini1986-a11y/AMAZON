@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { can, type Action } from "@/lib/rbac";
 import { Tabs, type Scheda } from "./Tabs";
+import { schedeCarburante } from "../schedeCarburante";
 import { percorsoFattureSettimana } from "@/lib/percorsi";
 import { Percorso } from "@/components/Percorso";
 import { PrimaVolta } from "@/components/PrimaVolta";
@@ -15,7 +16,6 @@ const SCHEDE: (Scheda & { perm: Action })[] = [
   { href: "/fatture-amazon/contestare", label: "Da contestare", perm: "fatturato.view" },
   { href: "/fatture-amazon/tariffe", label: "Tariffe", perm: "fatturato.view" },
   { href: "/fatture-amazon/rimborsi", label: "Rimborsi", perm: "fatturato.view" },
-  { href: "/fatture-amazon/carburante", label: "Carburante e km", perm: "fatturato.view" },
   { href: "/fatture-amazon/forecast", label: "Forecast", exact: true, perm: "forecast.view" },
   { href: "/fatture-amazon/forecast/storico", label: "Storico forecast e furgoni", perm: "forecast.view" },
   { href: "/portale-amazon", label: "Dati Amazon (giro del portale)", perm: "forecast.view" },
@@ -23,12 +23,14 @@ const SCHEDE: (Scheda & { perm: Action })[] = [
 
 export default async function FattureLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const schede = SCHEDE.filter((s) => can(user, s.perm));
+  // «Carburante e km» sta nella sezione Carburante: qui torna tra le schede solo per chi non vede le altre due pagine
+  const carb = schedeCarburante(user);
+  const schede = [...SCHEDE.filter((s) => can(user, s.perm)).map(({ perm: _perm, ...s }) => s), ...carb.sola.filter((s) => s.href.startsWith("/fatture-amazon"))];
   if (!schede.length) redirect("/");
   const percorso = can(user, "fatture.import") ? await percorsoFattureSettimana() : null;
   return (
     <div>
-      <Tabs schede={schede.map(({ perm: _perm, ...s }) => s)} />
+      <Tabs schede={schede} invece={carb.invece} />
       <PrimaVolta id="fatture" titolo="Fatture Amazon" passi={["Ogni lunedì scarica da Amazon i PDF dal prossimo numero e trascinali in Importa PDF.", "Scarica l'Excel o copia le righe e incollale in fondo a fatt_2026.", "Poi apri Controllo con il tuo file e premi Allinea: il registro sa che sono in fatt_2026 e non le reimporti."]} />
       {percorso && <Percorso p={percorso} />}
       {children}

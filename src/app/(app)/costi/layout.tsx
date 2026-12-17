@@ -1,23 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { can, type Action } from "@/lib/rbac";
-import { Tabs, type Scheda } from "../fatture-amazon/Tabs";
+import { can } from "@/lib/rbac";
+import { Tabs } from "../fatture-amazon/Tabs";
+import { schedeCosti } from "./schede";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "./dati";
 import { percorsiCosti } from "@/lib/percorsi";
 import { Percorso } from "@/components/Percorso";
 import { PrimaVolta } from "@/components/PrimaVolta";
 import { Avvisi } from "@/components/Avvisi";
-
-const SCHEDE: (Scheda & { perm: Action })[] = [
-  { href: "/costi", label: "Riepilogo mesi", exact: true, perm: "costi.view" },
-  { href: "/costi/meta-mese", label: "Stima di metà mese", perm: "costi.view" },
-  { href: "/costi/fine-mese", label: "Fine mese", perm: "costi.view" },
-  { href: "/costi/consuntivo", label: "Consuntivo", perm: "costi.view" },
-  { href: "/costi/gls", label: "GLS", perm: "costi.view" },
-  { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", perm: "users.manage" },
-  { href: "/costi/parametri", label: "Parametri e anagrafica", perm: "costi.view" },
-];
 
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const it = (s: string) => s.split("-").reverse().join("/");
@@ -30,7 +21,7 @@ export default async function CostiLayout({ children }: { children: React.ReactN
   const vecchia = ultima && etaMesi(ultima.mese) > 3;
   return (
     <div>
-      <Tabs etichetta="Sezioni Costi del personale" schede={SCHEDE.filter((s) => can(user, s.perm) && (s.href !== "/costi/ferie" || user.superAdmin)).map(({ perm: _p, ...s }) => s)} />
+      <Tabs etichetta="Sezioni Costi del personale" schede={schedeCosti(user)} />
       <PrimaVolta id="costi" titolo="Costi del personale" passi={["A fine mese controlla in Parametri che l'anagrafica CDL e le tariffe siano aggiornate.", "In Fine mese premi Calcola costi, leggi i controlli rossi e salva le stime STD e SIC.", "Quando arrivano ADIT e paga, caricali in Consuntivo e leggi i delta."]} />
       {percorsi.map((p) => <Percorso key={p.id} p={p} />)}
       <Avvisi avvisi={[

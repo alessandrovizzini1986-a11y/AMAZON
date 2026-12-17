@@ -1,3 +1,4 @@
+import { SchedeCosti } from "../costi/schede";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
@@ -30,7 +31,8 @@ export default async function PersonaleMalattiaPage() {
   })));
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Persone" title="Costo della malattia"
+      <SchedeCosti />
+      <PageHeader eyebrow="Soldi · Costo del personale" title="Costo della malattia"
         subtitle="Quanto costa all'azienda la malattia dei SIC, persona per persona, dal report payroll: carenza (i primi 3 giorni di ogni evento, al 100%) e integrazione. Chi costa di più non è chi ha più giorni, ma chi ha più eventi. La vedi solo tu." />
       <MalattiaClient {...dati} molt={molt} costoPersonale={costoPersonale} />
     </div>

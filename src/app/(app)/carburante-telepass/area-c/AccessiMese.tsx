@@ -17,7 +17,7 @@ export function AccessiMese({ mesi, targhe }: { mesi: MeseAreaC[]; targhe: Targa
     <section className="card mt-6 overflow-x-auto p-4 md:p-5">
       <h2 className="mb-1 text-[19px] font-semibold">Accessi Area C mese per mese<Guida
         cosa={"Quante volte i nostri furgoni sono entrati nell'Area C di Milano ogni mese e quanto è costato, con le targhe che entrano di più."}
-        da={"le elaborazioni Telepass salvate in Carburante e Telepass → Telepass: ogni transazione pagata con la targa è un accesso Area C."}
+        da={"le elaborazioni Telepass salvate in Telepass, fuel card e Area C → Telepass del mese: ogni transazione pagata con la targa è un accesso Area C."}
         come={"Ogni accesso vale 7,50 € e va a DLO4 (regola del 3/11/2026): anche quelli che Telepass ha scritto a 4,50 € si contano a 7,50 €. La percentuale è sul fatturato Amazon di DLO4 dello stesso mese."}
         perche={"Per avere il costo dell'Area C mese per mese senza aspettare il consuntivo contabile, e per sapere quali furgoni entrano più spesso a Milano."} /></h2>
       {mesi.length === 0 ? <p className="text-sm text-ink-muted">Nessun accesso salvato: si salvano elaborando il file Telepass del mese.</p> : (
