@@ -16,7 +16,8 @@ import { forecastPerGiorno, type FonteRotte, type GiornoStorico, type GruppoFore
 export type StoricoRotte = { oggi: string; giorni: GiornoStorico[]; /** ultimo giorno in fattura per station */ fatturatoFinoAl: Record<string, string>; /** fino a che giorno ci sono le rotte vere */ rotteFinoAl: string | null };
 
 async function leggi(oggi: string): Promise<StoricoRotte> {
-  const da = `${Number(oggi.slice(0, 4)) - 1}-12-01`, a = addGiorni(inizioSettimana(oggi), 41); // un po' dell'anno prima per i primi rapporti; oltre la prossima settimana per sapere fin dove arriva il forecast (un giorno dentro l'orizzonte senza righe è un festivo, non un dato che manca)
+  // quasi due anni indietro: servono le stesse settimane di un anno fa, anche per provare sullo storico la stima «un anno fa × andamento»
+  const da = addGiorni(oggi, -660), a = addGiorni(inizioSettimana(oggi), 41); // un po' dell'anno prima per i primi rapporti; oltre la prossima settimana per sapere fin dove arriva il forecast (un giorno dentro l'orizzonte senza righe è un festivo, non un dato che manca)
   const [vers, gruppi, tagli] = await Promise.all([
     versioniForecast(),
     db.$queryRaw<{ fileId: string; station: string; data: Date; nd: number; sda: number; sdb: number; sdc: number }[]>`
@@ -66,5 +67,5 @@ async function leggi(oggi: string): Promise<StoricoRotte> {
 /** Lo storico delle rotte e del forecast, in cache finché non cambiano i dati (al massimo un'ora). */
 export async function storicoRotte(oggi = oggiRoma()): Promise<StoricoRotte> {
   const v = await versioneDati();
-  return unstable_cache(() => leggi(oggi), ["previsione-rotte", "2", oggi, v], { revalidate: 3600 })();
+  return unstable_cache(() => leggi(oggi), ["previsione-rotte", "4", oggi, v], { revalidate: 3600 })();
 }

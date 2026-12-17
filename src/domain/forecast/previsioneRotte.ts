@@ -111,10 +111,16 @@ export function fattori(storico: GiornoStorico[], domenica: string, o: Orizzonte
 // ───────────────────────── la prova sulle settimane passate ─────────────────────────
 
 export type ProvaSettimana = { settimana: string; previsto: number; reale: number };
-export type EsitoMetodo = { metodo: MetodoId; settimane: number; /** errore medio assoluto sul totale, in % */ errore: number | null; prove: ProvaSettimana[]; perDs: Record<string, number | null> };
+export type EsitoMetodo = { metodo: MetodoId; settimane: number; /** errore medio assoluto sul totale, in % */ errore: number | null; prove: ProvaSettimana[];
+  /** errore medio assoluto di ogni station da sola, in %: è più alto di quello sul totale, dove gli scarti delle station in parte si compensano */
+  perDs: Record<string, number | null>;
+  /** le prove di ogni station, settimana per settimana */
+  proveDs: Record<string, ProvaSettimana[]> };
 
 const settimaneDi = (storico: GiornoStorico[]) => [...new Set(storico.map((g) => inizioSettimana(g.data)))].sort();
 const media = (xs: number[]) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : null);
+/** Errore medio assoluto in % di una serie di prove. */
+export const erroreMedio = (prove: ProvaSettimana[]) => media(prove.filter((p) => p.reale > 0).map((p) => Math.abs(p.previsto - p.reale) / p.reale * 100));
 
 /**
  * Prova ogni metodo su ogni settimana passata completa: una settimana conta per una station solo se ogni giorno con il
@@ -129,7 +135,7 @@ export function backtest(storico: GiornoStorico[], o: Orizzonte, oggi: string, p
   for (const g of storico) { const k = inizioSettimana(g.data); (perSett.get(k) ?? perSett.set(k, []).get(k)!).push(g); }
   const provabili = sett.filter((s, i) => s < questa && i >= prima + SCARTO[o] - 1);
   return METODI.map(({ id }) => {
-    const prove: ProvaSettimana[] = [], dsErr = new Map<string, number[]>();
+    const prove: ProvaSettimana[] = [], proveDs = new Map<string, ProvaSettimana[]>();
     for (const s of provabili) {
       const f = fattori(storico, s, o, id), gg = perSett.get(s)!;
       const ds = [...new Set(gg.filter((g) => fcDi(g, o)).map((g) => g.ds))];
@@ -139,11 +145,11 @@ export function backtest(storico: GiornoStorico[], o: Orizzonte, oggi: string, p
         if (suoi.some((g) => g.rotte === null || g.fonte === "oggi")) { completa = false; continue; }
         const p = suoi.reduce((t, g) => t + fcDi(g, o)! * f(d, g.data), 0), r = suoi.reduce((t, g) => t + g.rotte!, 0);
         previsto += p; reale += r;
-        if (r > 0) (dsErr.get(d) ?? dsErr.set(d, []).get(d)!).push(Math.abs(p - r) / r * 100);
+        if (r > 0) (proveDs.get(d) ?? proveDs.set(d, []).get(d)!).push({ settimana: s, previsto: Math.round(p * 10) / 10, reale: r });
       }
       if (completa && reale > 0) prove.push({ settimana: s, previsto: Math.round(previsto * 10) / 10, reale });
     }
-    return { metodo: id, settimane: prove.length, errore: media(prove.map((p) => Math.abs(p.previsto - p.reale) / p.reale * 100)), prove, perDs: Object.fromEntries([...dsErr].map(([d, xs]) => [d, media(xs)])) };
+    return { metodo: id, settimane: prove.length, errore: erroreMedio(prove), prove, perDs: Object.fromEntries([...proveDs].map(([d, xs]) => [d, erroreMedio(xs)])), proveDs: Object.fromEntries(proveDs) };
   });
 }
 
@@ -181,7 +187,12 @@ export type PrevisioneSettimana = {
   /** station senza forecast per i giorni da prevedere: restano fuori (non sono zero) */
   senzaForecast: string[];
 };
-export type Previsione = { orizzonte: Orizzonte; metodo: MetodoId | null; errore: number | null; settimaneProvate: number; affidabilita: Affidabilita | null; esiti: EsitoMetodo[]; settimana: PrevisioneSettimana; giorni: Map<string, number> /* «DS|giorno» → rotte previste */ };
+export type Previsione = { orizzonte: Orizzonte; metodo: MetodoId | null;
+  /** errore medio del metodo scelto su quello che si sta guardando: il totale, oppure la station sola (più alto) */
+  errore: number | null; settimaneProvate: number; affidabilita: Affidabilita | null;
+  /** errore del metodo scelto sul totale e station per station */
+  erroreTotale: number | null; erroriDs: { ds: string; errore: number | null; settimane: number }[];
+  esiti: EsitoMetodo[]; settimana: PrevisioneSettimana; giorni: Map<string, number> /* «DS|giorno» → rotte previste */ };
 
 /**
  * La previsione di una settimana (quella in corso o la prossima) per le station chieste. Giorni chiusi con le rotte = fatti;
@@ -209,10 +220,13 @@ export function prevedi(storico: GiornoStorico[], oggi: string, o: Orizzonte, ds
       giorni.set(`${d}|${g}`, p); previste += p; haPrevisto = true;
     }
   }
-  const fa = scelto ? fascia(scelto.prove) : null;
+  // una station sola: errore e fascia sono i suoi, non quelli del totale (dove gli scarti delle station si compensano)
+  const prove = !scelto ? [] : ds.length === 1 ? scelto.proveDs[ds[0]] ?? [] : scelto.prove;
+  const errore = scelto ? erroreMedio(prove) : null, fa = scelto ? fascia(prove) : null;
   const totale = haPrevisto || fatte > 0 ? fatte + previste : null;
   return {
-    orizzonte: o, metodo: scelto ? metodo : null, errore: scelto?.errore ?? null, settimaneProvate: scelto?.settimane ?? 0, affidabilita: affidabilitaDi(scelto?.errore ?? null), esiti, giorni,
+    orizzonte: o, metodo: scelto ? metodo : null, errore, settimaneProvate: prove.length, affidabilita: affidabilitaDi(errore), esiti, giorni,
+    erroreTotale: scelto?.errore ?? null, erroriDs: tutte.map((d) => ({ ds: d, errore: scelto?.perDs[d] ?? null, settimane: scelto?.proveDs[d]?.length ?? 0 })),
     settimana: { domenica, fatte, previste: haPrevisto ? Math.round(previste) : null, totale: totale === null ? null : Math.round(totale), forecast: haForecast ? Math.round(forecast) : null,
       da: totale !== null && fa && haPrevisto ? Math.round(fatte + previste * (1 + fa.basso)) : null, a: totale !== null && fa && haPrevisto ? Math.round(fatte + previste * (1 + fa.alto)) : null, senzaForecast: [...senza].sort() },
   };
@@ -248,4 +262,106 @@ export function serieSettimane(storico: GiornoStorico[], oggi: string, ds: reado
     const gg = per.get(s)!.filter((g) => g.uso != null), con = gg.filter((g) => g.rotte !== null);
     return { domenica: s, forecast: con.length ? Math.round(con.reduce((t, g) => t + g.uso!, 0)) : gg.length ? Math.round(gg.reduce((t, g) => t + g.uso!, 0)) : null, rotte: con.length ? con.reduce((t, g) => t + g.rotte!, 0) : null, completa: gg.length > 0 && con.length === gg.length, previsione: null };
   });
+}
+
+// ───────────────────────── guardare avanti: forecast, un anno fa, quanto mi aspetto ─────────────────────────
+// Titolare 17/12/2026: «quanto ho di forecast? quanto ho fatto l'anno scorso? e quanto avevo di forecast l'anno scorso?»,
+// anche dove il forecast non c'è ancora ma c'è lo storico. Risposte semplici, una riga per settimana.
+
+/** La stessa settimana di un anno fa: 52 settimane prima, così i giorni della settimana coincidono. */
+export const unAnnoFa = (data: string) => addGiorni(data, -364);
+
+export type SettimanaAvanti = {
+  domenica: string;
+  /** forecast di Amazon in uso oggi; null = non c'è ancora */
+  forecast: number | null;
+  /** il forecast copre tutta la settimana per tutte le station chieste */
+  forecastCompleto: boolean;
+  /** rotte fatte nella stessa settimana di un anno fa */
+  annoFaRotte: number | null;
+  /** forecast che Amazon aveva dato per la stessa settimana di un anno fa (com'era la settimana prima) */
+  annoFaForecast: number | null;
+  /** rotte vere di quest'anno: solo nelle settimane già chiuse e complete */
+  rotte: number | null;
+  /** quanto mi aspetto di fare (solo dalla settimana in corso in avanti) */
+  attese: number | null;
+  /** da dove viene «attese»: il forecast (corretto come la settimana prossima) oppure lo storico (un anno fa × andamento) */
+  da: "in corso" | "forecast" | "storico" | null;
+};
+export type Andamento = { /** rotte delle ultime settimane ÷ rotte delle stesse settimane di un anno fa */ fattore: number | null; settimane: number };
+
+/** Somma di una settimana per le station chieste; `completa` = ogni station ha almeno un giorno e nessun giorno con il dato a metà. */
+function settimana(per: Map<string, GiornoStorico>, domenica: string, ds: readonly string[], campo: "rotte" | "uso" | "prima") {
+  let tot = 0, n = 0; const con = new Set<string>();
+  for (const d of ds) for (let i = 0; i < 7; i++) {
+    const g = per.get(`${d}|${addGiorni(domenica, i)}`), v = g ? (campo === "rotte" ? (g.fonte === "oggi" ? null : g.rotte) : g[campo]) : null;
+    if (v != null) { tot += v; n++; con.add(d); }
+  }
+  return { valore: n ? tot : null, station: con.size };
+}
+
+/** Rotte di una settimana per le sole station che le hanno sia in quella settimana sia nella stessa di un anno fa (mele con mele). */
+function coppia(per: Map<string, GiornoStorico>, domenica: string, ds: readonly string[]): { ora: number; prima: number } | null {
+  let ora = 0, prima = 0, n = 0;
+  for (const d of ds) {
+    const a = settimana(per, domenica, [d], "rotte").valore, b = settimana(per, unAnnoFa(domenica), [d], "rotte").valore;
+    if (a === null || b === null) continue; // station che un anno fa non c'era, o settimana non ancora nota: fuori da tutti e due i lati
+    ora += a; prima += b; n++;
+  }
+  return n ? { ora, prima } : null;
+}
+
+/** Andamento di quest'anno: le ultime `n` settimane chiuse contro le stesse di un anno fa, a parità di station. */
+export function andamento(storico: GiornoStorico[], oggi: string, ds: readonly string[], n = 8, fino = inizioSettimana(oggi)): Andamento {
+  const per = new Map(storico.map((g) => [`${g.ds}|${g.data}`, g]));
+  let ora = 0, prima = 0, k = 0;
+  for (let i = 1; i <= n; i++) {
+    const c = coppia(per, addGiorni(fino, -7 * i), ds);
+    if (!c) continue;
+    ora += c.ora; prima += c.prima; k++;
+  }
+  return { fattore: k >= 4 && prima > 0 ? ora / prima : null, settimane: k };
+}
+
+/**
+ * La settimana in corso e le prossime `n`: forecast di Amazon, la stessa settimana di un anno fa (rotte fatte e forecast di
+ * allora) e quanto mi aspetto. Dove il forecast copre tutta la settimana comanda il forecast (corretto come la settimana
+ * prossima); dove non c'è ancora si usa lo storico: rotte di un anno fa × andamento di quest'anno. Senza l'uno né l'altro: vuoto.
+ */
+export function guardaAvanti(storico: GiornoStorico[], oggi: string, ds: readonly string[], inCorso: PrevisioneSettimana, prossima: PrevisioneSettimana, n = 10, indietro = 0): { settimane: SettimanaAvanti[]; andamento: Andamento } {
+  const mio = storico.filter((g) => ds.includes(g.ds)), per = new Map(mio.map((g) => [`${g.ds}|${g.data}`, g]));
+  const orizzonte = new Map<string, string>();
+  for (const g of mio) if (g.uso != null && g.data > (orizzonte.get(g.ds) ?? "")) orizzonte.set(g.ds, g.data);
+  const and = andamento(mio, oggi, ds), questa = inizioSettimana(oggi);
+  const correzione = prossima.totale !== null && prossima.forecast ? prossima.totale / prossima.forecast : 1;
+  const settimane: SettimanaAvanti[] = [];
+  for (let i = -indietro; i <= n; i++) {
+    const s = addGiorni(questa, 7 * i), sabato = addGiorni(s, 6);
+    const fc = settimana(per, s, ds, "uso"), completo = ds.every((d) => (orizzonte.get(d) ?? "") >= sabato);
+    const r1 = settimana(per, unAnnoFa(s), ds, "rotte"), f1 = settimana(per, unAnnoFa(s), ds, "prima");
+    const annoFaRotte = r1.station === ds.length ? r1.valore : null;
+    let attese: number | null = null, da: SettimanaAvanti["da"] = null;
+    const vere = i < 0 ? settimana(per, s, ds, "rotte") : null;
+    if (i < 0) { /* settimana passata: niente attese, ci sono le rotte vere */ }
+    else if (i === 0) { attese = inCorso.totale; da = attese === null ? null : "in corso"; }
+    else if (i === 1 && prossima.totale !== null && completo) { attese = prossima.totale; da = "forecast"; }
+    else if (completo && fc.valore !== null) { attese = Math.round(fc.valore * correzione); da = "forecast"; }
+    else if (annoFaRotte !== null && and.fattore !== null) { attese = Math.round(annoFaRotte * and.fattore); da = "storico"; }
+    settimane.push({ domenica: s, forecast: fc.valore === null ? null : Math.round(fc.valore), forecastCompleto: completo && fc.valore !== null, annoFaRotte, annoFaForecast: f1.station === ds.length && f1.valore !== null ? Math.round(f1.valore) : null, rotte: vere && vere.station === ds.length ? vere.valore : null, attese, da });
+  }
+  return { settimane, andamento: and };
+}
+
+/**
+ * Quanto ha sbagliato la stima «dallo storico» (un anno fa × andamento) se fatta `anticipo` settimane prima: si rifà su ogni
+ * settimana chiusa di quest'anno con l'andamento che si conosceva allora. Errore medio assoluto in %, e quante settimane provate.
+ */
+export function provaStorico(storico: GiornoStorico[], oggi: string, ds: readonly string[], anticipo = 4, quante = 26): { errore: number | null; settimane: number } {
+  const mio = storico.filter((g) => ds.includes(g.ds)), per = new Map(mio.map((g) => [`${g.ds}|${g.data}`, g])), questa = inizioSettimana(oggi), errori: number[] = [];
+  for (let i = 1; i <= quante; i++) {
+    const s = addGiorni(questa, -7 * i), c = coppia(per, s, ds), and = andamento(mio, oggi, ds, 8, addGiorni(s, -7 * (anticipo - 1)));
+    if (!c || c.ora <= 0 || and.fattore === null) continue;
+    errori.push(Math.abs(c.prima * and.fattore - c.ora) / c.ora * 100);
+  }
+  return { errore: media(errori), settimane: errori.length };
 }
