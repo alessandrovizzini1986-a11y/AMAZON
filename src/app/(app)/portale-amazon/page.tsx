@@ -5,7 +5,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { db } from "@/lib/db";
 import { FONTI } from "@/lib/portale-sync/catalogo";
 import { PORTALE, VERSIONE_SEGNALIBRO } from "@/lib/portale-sync/giro";
-import { CATEGORIE, NOMI_CATEGORIA, confronto, type ConfrontoStazione } from "@/lib/portale-sync/rotte-vs-forecast";
+import { CATEGORIE, NOMI_CATEGORIA, confronto, oggiDi, type ConfrontoStazione, type OggiProvvisorio } from "@/lib/portale-sync/rotte-vs-forecast";
 import { ColonneAffiancate } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { impostazioniGiro, oggiRoma, requireGiro, rotteForecastSettimana, scadenzeGiro, statoDatiAmazon } from "@/lib/portale-sync/server";
@@ -51,7 +51,7 @@ const RECAP: { href: string; label: string; descr: string; perm?: Action; superA
 ];
 
 /** I giorni confrontati di una DS (o di tutte), tipo per tipo: la riga Totale è il totale della DS nella tabella per station. */
-function tabellaGiorni(x: ConfrontoStazione) {
+function tabellaGiorni(x: ConfrontoStazione, oggi: OggiProvvisorio | null = null) {
   return (
                 <table className="table-base text-sm">
                   <thead>
@@ -74,6 +74,17 @@ function tabellaGiorni(x: ConfrontoStazione) {
                         <td className="text-xs">{g.fonte === "harmony" ? "Harmony" : g.fonte === "giro" ? "giro" : "Harmony e giro"}</td>
                       </tr>
                     ))}
+                    {oggi && (
+                      <tr className="italic text-ink-muted">
+                        <td className="whitespace-nowrap">{giorno(oggi.data)} <span className="badge-neutral not-italic">provvisorio</span></td>
+                        {[...CATEGORIE, "tutte" as const].flatMap((c) => { const k = c === "tutte" ? confronto(oggi.rotte.next + oggi.rotte.same + oggi.rotte.mfn, oggi.forecast.next + oggi.forecast.same + oggi.forecast.mfn) : confronto(oggi.rotte[c], oggi.forecast[c]); return [
+                          <td key={`${c}r`} className="tabular-nums">{k.rotte}</td>,
+                          <td key={`${c}f`} className="tabular-nums">{k.forecast}</td>,
+                          <td key={`${c}d`} className="tabular-nums">{segno(k.differenza)} ({pct(k.differenzaPct)})</td>,
+                        ]; })}
+                        <td className="text-xs">giro di oggi: rotte già assegnate, fuori dal totale</td>
+                      </tr>
+                    )}
                   </tbody>
                   <tfoot><tr className="font-semibold"><td>Totale</td>{[...CATEGORIE, "tutte" as const].flatMap((c) => [
                     <td key={`${c}r`} className="tabular-nums">{x[c].rotte}</td>,
@@ -250,7 +261,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
               <summary className="cursor-pointer px-3 py-2 font-semibold">Giorno per giorno</summary>
               <div className="overflow-x-auto p-2">
                 <h3 className="mb-1 font-semibold">Tutte le station, tipo per tipo<Guida cosa="Per ogni giorno confrontato le rotte di tutte le station contro il forecast dello stesso giorno, divise in next day, same day e MFN pickup." da="Gli stessi dati della tabella per station: Harmony dove c'è, altrimenti il giro; forecast dai file PROF." come="Ogni riga somma le DS che in quel giorno hanno le rotte scaricate. La riga Totale è uguale al totale della tabella per station." perche="Per vedere in quale giorno Amazon ha dato più o meno rotte del previsto." /></h3>
-                {tabellaGiorni(rf.totale)}
+                {tabellaGiorni(rf.totale, oggiDi(rf.oggi))}
                 <h3 className="mb-1 mt-4 font-semibold">Station per station, tutti i tipi insieme<Guida cosa="Per ogni giorno e DS le rotte contro il forecast (tutti i tipi insieme) e la differenza in percentuale." da="Gli stessi dati della tabella per station." come="Rotte / forecast del giorno; sotto, la differenza in % sul forecast. «—» = giorno della DS non ancora scaricato: non è zero." perche="Per trovare la station e il giorno che spiegano la differenza della settimana. Il dettaglio per tipo di ogni DS è nell'Excel." /></h3>
                 <table className="table-base text-sm">
                   <thead><tr>
@@ -269,6 +280,16 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
                         })}
                       </tr>
                     ))}
+                    {rf.oggi && (
+                      <tr className="italic text-ink-muted">
+                        <td className="whitespace-nowrap">{giorno(rf.oggi.data)} <span className="badge-neutral not-italic">provvisorio</span></td>
+                        {[...rf.stazioni.map((x) => oggiDi(rf.oggi, x.stazione)), oggiDi(rf.oggi)].map((y, i) => {
+                          if (!y) return <td key={i}>—</td>;
+                          const k = confronto(y.rotte.next + y.rotte.same + y.rotte.mfn, y.forecast.next + y.forecast.same + y.forecast.mfn);
+                          return <td key={i} className="tabular-nums">{k.rotte} / {k.forecast}<span className="block text-xs">{segno(k.differenza)} ({pct(k.differenzaPct)})</span></td>;
+                        })}
+                      </tr>
+                    )}
                   </tbody>
                   <tfoot><tr className="font-semibold"><td>Totale</td>{[...rf.stazioni, rf.totale].map((x) => <td key={x.stazione} className="tabular-nums">{x.tutte.rotte} / {x.tutte.forecast}<span className={`block text-xs ${colore(x.tutte.differenzaPct)}`}>{segno(x.tutte.differenza)} ({pct(x.tutte.differenzaPct)})</span></td>)}</tr></tfoot>
                 </table>
@@ -276,7 +297,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
                 {rf.stazioni.filter((x) => x.dettaglio.length > 0).map((x) => (
                   <details key={x.stazione} id={`giorni-${x.stazione}`} className="mb-2 rounded-control border border-line" open={rf.stazioni.length === 1}>
                     <summary className="cursor-pointer px-3 py-2"><b>{x.stazione}</b> <span className="tabular-nums">{x.tutte.rotte} rotte contro {x.tutte.forecast} di forecast</span> <span className={`tabular-nums ${colore(x.tutte.differenzaPct)}`}>{segno(x.tutte.differenza)} ({pct(x.tutte.differenzaPct)})</span>{x.mancanti.length > 0 && <span className="text-xs text-warn"> · non ancora scaricati: {x.mancanti.map(giorno).join(", ")}</span>}</summary>
-                    <div className="overflow-x-auto p-2">{tabellaGiorni(x)}</div>
+                    <div className="overflow-x-auto p-2">{tabellaGiorni(x, oggiDi(rf.oggi, x.stazione))}</div>
                   </details>
                 ))}
               </div>

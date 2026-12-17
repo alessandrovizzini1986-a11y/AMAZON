@@ -102,6 +102,16 @@ const vuoto = (): Record<Categoria, number> => ({ next: 0, same: 0, mfn: 0 });
  * Una sola verità per giorno e DS (titolare 16/12/2026): dove c'è Harmony (`pagate`, chiave "data|DS", rotte contate come la
  * fattura) valgono le rotte che Amazon paga; dove non c'è, le rotte eseguite del giro.
  */
+/** Le rotte di oggi (già assegnate, provvisorie, fuori dai totali) di una DS o, senza DS, di tutte: null se oggi non c'è. */
+export type OggiProvvisorio = { data: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number> };
+export function oggiDi(oggi: SettimanaVsForecast['oggi'], stazione?: string): OggiProvvisorio | null {
+  if (!oggi) return null;
+  const righe = stazione ? oggi.perStazione.filter((x) => x.stazione === stazione) : oggi.perStazione;
+  if (!righe.length) return null;
+  const somma = (k: 'rotte' | 'forecast') => righe.reduce((t, x) => ({ next: t.next + x[k].next, same: t.same + x[k].same, mfn: t.mfn + x[k].mfn }), { next: 0, same: 0, mfn: 0 });
+  return { data: oggi.data, rotte: somma('rotte'), forecast: somma('forecast') };
+}
+
 /** I giorni di più DS sommati giorno per giorno: la fonte è «misto» se nello stesso giorno una DS ha Harmony e un'altra il giro. */
 export function perGiorno(stazioni: Pick<ConfrontoStazione, 'dettaglio'>[]): GiornoConfronto[] {
   const m = new Map<string, GiornoConfronto>();

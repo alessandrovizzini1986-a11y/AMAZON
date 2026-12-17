@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CATEGORIE, confrontoSettimana, type RigaForecast, type RigaRotta } from '@/lib/portale-sync/rotte-vs-forecast';
+import { CATEGORIE, confrontoSettimana, oggiDi, type RigaForecast, type RigaRotta } from '@/lib/portale-sync/rotte-vs-forecast';
 import JSZip from 'jszip';
 import { excelRotteForecast, fileRotteForecast } from '@/lib/portale-sync/rotteExcel';
 
@@ -58,6 +58,23 @@ describe('rotte contro forecast, giorno per giorno', () => {
     expect(grafico).toMatch(/<c:v>Forecast<\/c:v>[\s\S]*<c:v>35<\/c:v>[\s\S]*<c:v>Rotte<\/c:v>[\s\S]*<c:v>29<\/c:v>/);
     expect(await zip.file('xl/worksheets/sheet1.xml')!.async('string')).toMatch(/<drawing r:id="rIdGrafico1"\/>/);
     expect(await zip.file('[Content_Types].xml')!.async('string')).toContain('/xl/charts/chart1.xml');
+  });
+
+  it('oggi è provvisorio: si vede a parte e non entra nei totali, né nella pagina né in Excel', async () => {
+    const vivo = confrontoSettimana(rotte, forecast, OGGI, { coperti, pagate, live: tante(OGGI, 'DER1', 7) });
+    expect(oggiDi(vivo.oggi)).toEqual({ data: OGGI, rotte: { next: 7, same: 0, mfn: 0 }, forecast: { next: 8, same: 0, mfn: 0 } });
+    expect(oggiDi(vivo.oggi, 'DLO2')).toBeNull();
+    expect(oggiDi(s.oggi)).toBeNull();
+    expect(vivo.totale.tutte).toEqual(s.totale.tutte);
+    const wb = excelRotteForecast({ ...vivo, soglia: 10, scaricatoIl: '2026-12-08T10:00:00Z' });
+    const recap = wb.getWorksheet('Recap')!; const righe: unknown[][] = [];
+    recap.eachRow((r) => righe.push([r.getCell(1).value, r.getCell(14).value, r.getCell(18).value]));
+    const iOggi = righe.findIndex((r) => String(r[2]).includes('(provvisorio)'));
+    expect(righe[iOggi][1]).toBe(7); // numero scritto, non formula
+    expect(righe[iOggi + 1][0]).toBe('Totale');
+    expect((righe[iOggi + 1][1] as { result: number }).result).toBe(s.totale.tutte.rotte); // il totale non conta oggi
+    const zip = await JSZip.loadAsync(await fileRotteForecast({ ...vivo, soglia: 10, scaricatoIl: '2026-12-08T10:00:00Z' }));
+    expect(await zip.file('xl/charts/chart1.xml')!.async('string')).toContain('mar 08/12 (provvisorio)');
   });
 
   it("l'Excel ha il recap con gli stessi totali e una riga per giorno e DS", () => {
