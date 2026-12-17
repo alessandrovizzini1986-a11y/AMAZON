@@ -29,15 +29,19 @@ export type Metrica = {
   frazione?: boolean;
 };
 
-/** Le metriche della scorecard, con i nomi dei campi di Amazon. */
+/**
+ * Le metriche della scorecard, con i nomi dei campi di Amazon. I nomi completi vengono dalla legenda di Amazon data dal
+ * titolare il 17/12/2026 (programma AMZL: DCR, CC, DNR DPMO, DSC DPMO, LoR DPMO; KPU, DSLP e NFPS sono del programma AMXL
+ * e nei nostri dati non ci sono). DPMO = Defects Per Million Opportunities, difetti ogni milione di occasioni.
+ */
 export const METRICHE: Metrica[] = [
-  { id: "dcr", sigla: "DCR", nome: "Delivery Completion Rate", cosa: "Pacchi consegnati su quelli usciti in consegna.", formato: "pct", meglio: "alto", fonte: "qualita", campo: "dcr_metric", campoGiudizio: "dcr_tier", frazione: true },
-  { id: "dnr", sigla: "DNR DPMO", nome: "Consegnato ma non ricevuto", cosa: "Pacchi segnati consegnati che il cliente dice di non avere, ogni milione di consegnati.", formato: "dpmo", meglio: "basso", fonte: "qualita", campo: "dnr_dpmo_metric", campoGiudizio: "dnr_dpmo_tier" },
-  { id: "dsc", sigla: "DSC DPMO", nome: "DSC", cosa: "", formato: "dpmo", meglio: "basso", fonte: "qualita", campo: "dsc_dpmo", campoGiudizio: "dsc_dpmo_tier" },
+  { id: "dcr", sigla: "DCR", nome: "Tasso di completamento delle consegne (Delivery Completion Rate)", cosa: "Pacchi consegnati su quelli usciti in consegna.", formato: "pct", meglio: "alto", fonte: "qualita", campo: "dcr_metric", campoGiudizio: "dcr_tier", frazione: true },
+  { id: "dnr", sigla: "DNR DPMO", nome: "Consegnato ma non ricevuto (Delivered Not Received)", cosa: "Pacchi segnati consegnati che il cliente dice di non avere, ogni milione di occasioni.", formato: "dpmo", meglio: "basso", fonte: "qualita", campo: "dnr_dpmo_metric", campoGiudizio: "dnr_dpmo_tier" },
+  { id: "dsc", sigla: "DSC DPMO", nome: "Delivery Success Conditions", cosa: "Difetti sulle condizioni di riuscita della consegna, ogni milione di occasioni.", formato: "dpmo", meglio: "basso", fonte: "qualita", campo: "dsc_dpmo", campoGiudizio: "dsc_dpmo_tier" },
   { id: "cdf", sigla: "CDF DPMO", nome: "Customer Delivery Feedback", cosa: "Giudizi negativi dei clienti sulla consegna, ogni milione di pacchi.", formato: "dpmo", meglio: "basso", fonte: "qualita", campo: "cdf_dpmo", campoGiudizio: "cdf_dpmo_tier" },
   { id: "ce", sigla: "CE", nome: "Customer Escalation", cosa: "Reclami dei clienti arrivati ad Amazon.", formato: "numero", meglio: "basso", fonte: "qualita", campo: "customerescalation_metric", campoGiudizio: "customerescalation_tier" },
   { id: "pod", sigla: "POD", nome: "Photo On Delivery", cosa: "Consegne con la foto valida, su quelle che la chiedevano.", formato: "pct", meglio: "alto", fonte: "qualita", campo: "pod_metric", campoGiudizio: "pod_tier", frazione: true },
-  { id: "cc", sigla: "CC", nome: "Contact Compliance", cosa: "Volte in cui il driver ha contattato il cliente prima di riportare il pacco, su quelle in cui doveva.", formato: "pct", meglio: "alto", fonte: "qualita", campo: "cc_metric", campoGiudizio: "cc_tier", frazione: true },
+  { id: "cc", sigla: "CC", nome: "Conformità dei contatti (Contact Compliance)", cosa: "Volte in cui il driver ha contattato il cliente prima di riportare il pacco, su quelle in cui doveva.", formato: "pct", meglio: "alto", fonte: "qualita", campo: "cc_metric", campoGiudizio: "cc_tier", frazione: true },
   { id: "dvic", sigla: "DVIC", nome: "Daily Vehicle Inspection Checklist", cosa: "Controlli giornalieri del furgone fatti bene, su quelli dovuti.", formato: "pct", meglio: "alto", fonte: "sicurezza", campo: "dvic_compliance", campoGiudizio: "dvic_tier" },
   { id: "vsa", sigla: "VSA", nome: "Vehicle Safety Audit", cosa: "Verifiche di sicurezza dei furgoni superate, su quelle fatte.", formato: "pct", meglio: "alto", fonte: "sicurezza", campo: "vsa_compliance", campoGiudizio: "vsa_tier" },
 ];

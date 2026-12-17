@@ -27,7 +27,7 @@ import { addGiorni } from "@/domain/forecast/settimane";
 import { meseSpostato } from "@/lib/mesi";
 
 /** Cambiala se cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni. */
-const VERSIONE = 8;
+const VERSIONE = 9;
 
 /** Un pezzo che non si riesce a leggere non ferma la pagina: prende il suo ripiego e finisce nell'elenco dei falliti. */
 const tentaCon = (falliti: string[]) => async <T>(nome: string, p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { falliti.push(nome); return se; } };
@@ -67,7 +67,7 @@ async function calcola(oggi: string) {
   const meseA = oggi.slice(0, 7), meseDa = meseSpostato(meseA, -11);
   // il costo per pacco è per anno: vale l'anno dell'ultimo mese chiuso (a gennaio, l'anno prima)
   const annoCpp = meseSpostato(meseA, -1).slice(0, 4);
-  const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual] = await Promise.all([
+  const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual, stazioniDb] = await Promise.all([
     datiCruscotto(oggi),
     tenta("Conto economico", () => contoEconomico(meseDa, meseA), []),
     tenta("rotte fatturate", () => rotteDsMese(meseDa, meseA), new Map<string, number>()),
@@ -83,6 +83,8 @@ async function calcola(oggi: string) {
     tenta("Costo per pacco", () => riassuntoCruscotto(annoCpp), null),
     tenta("noleggiatori", () => db.vehicle.groupBy({ by: ["leasingCompany"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } }), []),
     tenta("scorecard di Amazon", () => qualitaStazioni(8), null),
+    // per i collegamenti alle pagine che filtrano per id della station (Mezzi, Situazione per stazione, Telematica)
+    tenta("station", () => db.station.findMany({ where: { active: true }, select: { id: true, code: true } }), [] as { id: string; code: string }[]),
   ]);
 
   // ── Soldi: il Conto economico dell'anno, mese per mese (Amazon, GLS) e per DS ──
@@ -132,6 +134,7 @@ async function calcola(oggi: string) {
 
   return {
     oggi, anno: Number(anno), calcolatoAlle: new Date().toISOString(), falliti,
+    idStation: Object.fromEntries(DS_FATTURATO.map((ds) => [ds, stazioniDb.find((s) => s.code === ds)?.id ?? null])) as Record<string, string | null>,
     soldi: {
       amazon, gls, perDs,
       fattCorr: c.totale.fattCorr, taglioCorrMin: c.taglioCorrMin, taglioCorrMax: c.taglioCorrMax, meseCorr: c.meseCorr, mesePrec: c.mesePrec,
@@ -162,13 +165,15 @@ async function calcola(oggi: string) {
       settimane: [...qual.settimane].sort(), qualitaFinoA: qual.qualitaFinoA, sicurezzaFinoA: qual.sicurezzaFinoA,
       // la settimana dei numeri di sintesi: l'ultima che ha la qualità E almeno un giudizio già scritto da Amazon
       settimanaGiudizi: [...qual.settimane].sort().reverse().find((w) => !!qual.qualitaFinoA && w <= qual.qualitaFinoA && qual.righe.some((r) => r.settimana === w && r.giudizio !== null)) ?? null,
-      righe: qual.righe.map((r) => ({ ds: r.stazione, settimana: r.settimana, punteggio: r.punteggio, giudizio: r.giudizio, metriche: Object.fromEntries(METRICHE.map((m) => [m.id, r.metriche[m.id]?.giudizio ?? null])) as Record<string, string | null> })),
+      righe: qual.righe.map((r) => ({ ds: r.stazione, settimana: r.settimana, punteggio: r.punteggio, giudizio: r.giudizio, metriche: Object.fromEntries(METRICHE.map((m) => [m.id, r.metriche[m.id]?.giudizio ?? null])) as Record<string, string | null>, valori: Object.fromEntries(METRICHE.map((m) => [m.id, r.metriche[m.id]?.valore ?? null])) as Record<string, number | null> })),
     } : null,
     carico: settimaneCarico,
     controlli: {
       livelli, perGruppo, alle: sem?.alle ?? null,
       decisioni: coda ? { totale: vociCoda.length, urgenti: vociCoda.filter((x) => x.gravitaVera === "alta").length, euro: vociCoda.reduce((a, x) => a + (x.impattoEuro ?? 0), 0), prime: vociCoda.slice(0, 3).map((x) => ({ titolo: x.titolo, gravita: x.gravitaVera })) } : null,
       puntiCiechi: ciechi ? ciechi.length : null, ciechiPerArea,
+      // i punti ciechi uno per uno (dato × station), per la schermata di una station
+      ciechiElenco: (ciechi ?? []).map((r) => ({ station: r.station, dato: DOMINIO[r.dominio]?.nome ?? r.dominio, gruppo: DOMINIO[r.dominio]?.gruppo ?? "Soldi", mancaDal: r.mancaDal, href: DOMINIO[r.dominio]?.href ?? "/caricamenti?sezione=registro" })),
       semafori: (sem?.s ?? []).map((x) => ({ id: x.id, titolo: x.titolo, gruppo: x.gruppo, livello: x.livello, casi: x.casi, href: x.href, euro: x.impattoEuro ?? null, dettaglio: x.dettaglio })),
       coda: vociCoda.slice(0, 5).map((x) => ({ titolo: x.titolo, gravita: x.gravitaVera, euro: x.impattoEuro, scadenza: x.scadenza, contesto: x.contesto })),
       mesiRegistro, matrice,

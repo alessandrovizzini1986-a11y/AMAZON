@@ -103,3 +103,20 @@ export function fraseAzienda(x: { meseNome: string | null; marginePct: number | 
   const t = pezzi.join("; ");
   return t ? `${t[0].toUpperCase()}${t.slice(1)}.` : "";
 }
+
+/**
+ * Il posto di una station tra le altre su una misura: 1 = la più alta (`verso` alto) o la più bassa (`verso` basso).
+ * Contano solo le station che hanno il dato; a pari valore, stesso posto. null se la station scelta non ha il dato.
+ */
+export function posto(punti: { nome: string; valore: number | null }[], scelto: string, verso: "alto" | "basso"): { posto: number; su: number } | null {
+  const con = punti.filter((p): p is { nome: string; valore: number } => p.valore !== null);
+  const mio = con.find((p) => p.nome === scelto);
+  if (!mio) return null;
+  return { posto: 1 + con.filter((p) => (verso === "alto" ? p.valore > mio.valore : p.valore < mio.valore)).length, su: con.length };
+}
+/** «3ª più alta su 7», «la più bassa delle 7»: in parole, senza dire se è bene o male. */
+export function postoScritto(p: { posto: number; su: number } | null, verso: "alto" | "basso"): string | null {
+  if (!p) return null;
+  const come = verso === "alto" ? "alta" : "bassa";
+  return p.su < 2 ? null : p.posto === 1 ? `la più ${come} delle ${p.su}` : `${p.posto}ª più ${come} su ${p.su}`;
+}

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, salute, tacche, ultimiPieni, variazionePct } from "@/domain/panoramica";
+import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, posto, postoScritto, salute, tacche, ultimiPieni, variazionePct } from "@/domain/panoramica";
 import { rigaConto, type Fonte, type VoceCosto } from "@/domain/conto/economico";
 import { GRUPPI, PANORAMICA_DI, SEZIONI, SOLO_SUPER, destinazioneGruppo, gruppoAttivo, menuPer, panoramicaDi, vociBarra } from "@/components/navModel";
 
@@ -86,6 +86,27 @@ describe("panoramiche: regole", () => {
   });
 });
 
+describe("una station tra le altre", () => {
+  const punti = [{ nome: "A", valore: 10 }, { nome: "B", valore: 30 }, { nome: "C", valore: null }, { nome: "D", valore: 20 }, { nome: "E", valore: 30 }];
+  it("il posto conta solo le station con il dato; a pari valore, stesso posto", () => {
+    expect(posto(punti, "B", "alto")).toEqual({ posto: 1, su: 4 });
+    expect(posto(punti, "E", "alto")).toEqual({ posto: 1, su: 4 });
+    expect(posto(punti, "D", "alto")).toEqual({ posto: 3, su: 4 });
+    expect(posto(punti, "A", "basso")).toEqual({ posto: 1, su: 4 });
+    expect(posto(punti, "D", "basso")).toEqual({ posto: 2, su: 4 });
+  });
+  it("chi non ha il dato non ha un posto: manca, non è ultimo", () => {
+    expect(posto(punti, "C", "alto")).toBeNull();
+    expect(posto(punti, "Z", "alto")).toBeNull();
+    expect(postoScritto(null, "alto")).toBeNull();
+  });
+  it("in parole, senza dire se è bene o male", () => {
+    expect(postoScritto({ posto: 3, su: 7 }, "alto")).toBe("3ª più alta su 7");
+    expect(postoScritto({ posto: 1, su: 7 }, "basso")).toBe("la più bassa delle 7");
+    expect(postoScritto({ posto: 1, su: 1 }, "alto")).toBeNull();
+  });
+});
+
 describe("panoramiche: accesso", () => {
   const base = "src/app/(app)/panoramica";
   const cartelle = () => readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
@@ -117,7 +138,7 @@ describe("panoramiche: menu", () => {
     const voci = GRUPPI.find((g) => g.id === "home")!.voci;
     expect(voci[0].href).toBe("/cruscotto");
     const pan = voci.filter((v) => v.sez === "panoramica").map((v) => v.href);
-    expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli"]);
+    expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station"]);
     expect(SEZIONI.panoramica).toBeTruthy();
   });
   it("sul telefono i gruppi aprono la loro panoramica; chi non la vede apre la prima voce, come prima", () => {
