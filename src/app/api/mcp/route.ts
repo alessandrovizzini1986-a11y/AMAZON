@@ -13,7 +13,7 @@ const SERVER = { name: "fleetdsp", title: "FleetDSP", version: "1.0.0", instruct
 
 const STRUMENTI: Strumento[] = [{
   name: "stato_flotta", title: "Stato di flotta e rotte",
-  description: "Numeri di adesso per station: furgoni in flotta, visti dal GPS, in movimento (inMoto), senza segnale da oltre un giorno (muti); rotte Amazon contro il forecast, in numero e in %, della settimana in corso (solo giorni chiusi e scaricati) e di oggi (provvisorie, dopo il giro delle 14). In rotte.settimana e rotte.oggi, per ogni station e nel totale: lateCancel = rotte annullate in ritardo da Amazon (AMZL Late Cancel, da Harmony), abort = rotte abortite (fonte non ancora collegata: per ora null). Nessun parametro. null = dato mancante, non zero.",
+  description: "Numeri di adesso per station: furgoni in flotta, visti dal GPS, in movimento (inMoto), senza segnale da oltre un giorno (muti); rotte Amazon contro il forecast, in numero e in %, della settimana in corso (solo giorni chiusi e scaricati) e di oggi (provvisorie, dopo il giro delle 14). lateCancel = rotte annullate in ritardo da Amazon (AMZL Late Cancel, da Harmony), per ogni station e nel totale: in rotte.ieri (il giorno prima: il dato più fresco, non esiste in diretta), in rotte.settimana (giorni chiusi) e in rotte.oggi (quasi sempre null). Nessun parametro. null = dato mancante, non zero.",
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   async leggi() {
     // le rotte non devono fermare i furgoni: se non si leggono, il campo è null
