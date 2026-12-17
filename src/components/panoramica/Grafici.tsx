@@ -339,6 +339,65 @@ export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220, 
   );
 }
 
+/**
+ * Linee su periodi qualsiasi (giorni, settimane): per il colpo d'occhio su come una serie segue l'altra. Una serie può essere
+ * tratteggiata (una stima: stesso colore del dato che prolunga). Dove il valore manca la linea si interrompe, mai a zero.
+ * Da `stimaDa` in poi lo sfondo cambia: lì i numeri sono stime. Passando sopra (o toccando) si leggono i valori del periodo.
+ */
+export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero = false, stimaDa }: {
+  /** `stretta` = l'etichetta sugli schermi stretti (telefono), dove ce ne stanno meno: "" = niente */
+  periodi: { chiave: string; etichetta: string; stretta?: string; nome: string; nota?: string }[];
+  serie: { nome: string; colore: string; valori: (number | null)[]; tratteggio?: boolean }[];
+  descrizione: string; altezza?: number;
+  /** false = l'asse non parte da zero: la distanza tra le linee si vede meglio; lo dice una riga sotto */
+  daZero?: boolean;
+  /** indice del primo periodo stimato */
+  stimaDa?: number | null;
+}) {
+  const [sel, setSel] = useState<number | null>(null);
+  const tutti = serie.flatMap((s) => s.valori).filter((v): v is number => v !== null), n = periodi.length;
+  if (!tutti.length || !n) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  const tk = tacche(Math.min(...tutti), Math.max(...tutti), 4, daZero), lo = tk[0], hi = tk[tk.length - 1];
+  const x = (i: number) => ((i + 0.5) / n) * 100, y = (v: number) => (1 - (v - lo) / (hi - lo || 1)) * 100;
+  const tratti = (v: (number | null)[]) => { const out: string[] = []; for (let i = 1; i < n; i++) { const a = v[i - 1], b = v[i]; if (a !== null && b !== null) out.push(`M${x(i - 1)},${y(a)} L${x(i)},${y(b)}`); } return out.join(" "); };
+  const muovi = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); setSel(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))); };
+  const tasto = (e: React.KeyboardEvent) => { if (e.key === "ArrowRight") setSel((k) => Math.min(n - 1, (k ?? -1) + 1)); else if (e.key === "ArrowLeft") setSel((k) => Math.max(0, (k ?? n) - 1)); else if (e.key === "Escape") setSel(null); };
+  const scelto = sel === null ? null : periodi[sel];
+  const [a, b] = sel === null ? [null, null] : [serie[0]?.valori[sel] ?? null, serie[1]?.valori[sel] ?? null];
+  return (
+    <figure className="m-0">
+      <Legenda voci={[...serie.map((s) => ({ nome: s.nome, colore: s.colore, forma: s.tratteggio ? ("tratto" as const) : ("linea" as const) })), ...(stimaDa != null ? [{ nome: "da qui in poi sono stime", colore: "#e9edf3", forma: "quadro" as const }] : [])]} />
+      <div className="relative select-none" style={{ height: altezza }}>
+        <div className="absolute inset-y-0 left-0 w-12" style={{ top: 8, bottom: 26 }} aria-hidden>
+          {tk.map((t) => <span key={t} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-muted" style={{ top: `${y(t)}%` }}>{asse(t, "numero")}</span>)}
+        </div>
+        <div role="img" aria-label={descrizione} tabIndex={0} onKeyDown={tasto} onPointerMove={muovi} onPointerDown={muovi} onPointerLeave={() => setSel(null)} onBlur={() => setSel(null)}
+          className="absolute right-1 cursor-crosshair rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-brand/40" style={{ left: 48, top: 8, bottom: 26, touchAction: "pan-y" }}>
+          {stimaDa != null && stimaDa < n && <span aria-hidden className="absolute inset-y-0 right-0 rounded-sm" style={{ left: `${(stimaDa / n) * 100}%`, background: "#f3f5f8" }} />}
+          {tk.map((t) => <span key={t} aria-hidden className="absolute inset-x-0 border-t" style={{ top: `${y(t)}%`, borderColor: GRIGLIA }} />)}
+          {sel !== null && <span aria-hidden className="absolute inset-y-0 w-px bg-ink-muted/50" style={{ left: `${x(sel)}%` }} />}
+          <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+            {serie.map((s) => <path key={s.nome} d={tratti(s.valori)} fill="none" stroke={s.colore} strokeWidth={s.tratteggio ? 2 : 2.25} strokeDasharray={s.tratteggio ? "5 4" : undefined} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
+          </svg>
+          {serie.map((s) => s.valori.map((v, i) => (v === null ? null : (
+            <span key={`${s.nome}${i}`} aria-hidden className="absolute rounded-full" style={{ left: `${x(i)}%`, top: `${y(v)}%`, width: sel === i ? 9 : n > 30 ? 3 : 5, height: sel === i ? 9 : n > 30 ? 3 : 5, transform: "translate(-50%, -50%)", background: s.tratteggio ? "#fff" : s.colore, border: `2px solid ${s.colore}`, boxSizing: "border-box" }} />
+          ))))}
+          {scelto && sel !== null && (
+            <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${sel > n / 2 ? "-translate-x-full" : ""}`} style={{ left: `${x(sel)}%`, marginLeft: sel > n / 2 ? -8 : 8 }}>
+              <div className="mb-1 font-semibold text-ink">{scelto.nome}</div>
+              {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><svg width="14" height="6" aria-hidden><line x1="0" x2="14" y1="3" y2="3" stroke={s.colore} strokeWidth="2" strokeDasharray={s.tratteggio ? "4 3" : undefined} /></svg>{s.nome}</span><b className="tabular-nums text-ink">{s.valori[sel] == null ? "—" : fmt(s.valori[sel]!, "numero")}</b></div>)}
+              {a !== null && b !== null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{b - a > 0 ? "+" : ""}{fmt(b - a, "numero")}{a ? ` (${b - a > 0 ? "+" : ""}${(((b - a) / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%)` : ""}</b></div>}
+              {scelto.nota && <div className="mt-1 max-w-[200px] text-[11px] leading-snug text-ink-muted">{scelto.nota}</div>}
+            </div>
+          )}
+        </div>
+        <div className="absolute bottom-0 right-1 flex h-5" style={{ left: 48 }} aria-hidden>{periodi.map((p, i) => <span key={p.chiave} className={`flex w-0 flex-1 justify-center overflow-visible whitespace-nowrap text-[11px] ${sel === i ? "font-semibold text-ink" : "text-ink-muted"}`}><span className="hidden sm:inline">{p.etichetta}</span><span className="sm:hidden">{p.stretta ?? p.etichetta}</span></span>)}</div>
+      </div>
+      {!daZero && lo > 0 && <p className="mt-1 text-[11px] text-ink-muted">L&apos;asse non parte da zero: così la distanza tra le linee si vede meglio.</p>}
+    </figure>
+  );
+}
+
 // ───────────────────────── scintilla ─────────────────────────
 
 /** Andamento in piccolo dentro un numero grande: solo la forma, senza assi; l'ultimo punto è segnato. */

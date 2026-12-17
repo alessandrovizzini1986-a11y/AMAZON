@@ -19,7 +19,7 @@ export const metadata = { title: "Panoramica — FleetDSP" };
  * Quattro numeri, un grafico, e una porta per area. Nessun conto nuovo: i numeri sono quelli di Cruscotto, Conto economico,
  * Controlli e Registro di completezza (src/lib/panoramica.ts).
  */
-export default async function PanoramicaPage({ searchParams }: { searchParams: Promise<{ rv?: string; rds?: string }> }) {
+export default async function PanoramicaPage({ searchParams }: { searchParams: Promise<{ rv?: string; rds?: string; rt?: string }> }) {
   const sp = await searchParams;
   // il controllo sta qui e non solo nel layout: passando da una scheda all'altra Next non riesegue il layout
   await requireSuperAdmin();
@@ -84,7 +84,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-6">
       <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
-      <RottePrevisione vista={sp.rv} ds={sp.rds} />
+      <RottePrevisione vista={sp.rv} ds={sp.rds} tipo={sp.rt} />
 
       {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
       <div className="-mt-2 flex flex-wrap gap-2 text-sm print:hidden">
