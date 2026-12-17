@@ -20,6 +20,7 @@ import { BarraCaricamento } from "./BarraCaricamento";
 import { Interfaccia } from "./Interfaccia";
 import { Addobbi } from "./natale/Addobbi";
 import { Suspense } from "react";
+import { Passa } from "./Passa";
 import { NOME_RUOLO } from "@/domain/ruoli";
 
 const ROLE_LABEL: Record<SessionUser["role"], string> = NOME_RUOLO;
@@ -47,26 +48,35 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
 
   return (
     <div className="min-h-screen">
+      {/* Passa: i figli di ogni elemento del guscio passano da un componente, vedi components/Passa.tsx */}
+      <Passa>
       {user.role === "STAGISTA" && <GuardiaStagista />}
       <TracciaUso />
       <header className="sticky top-0 z-20 border-b border-line bg-surface-raised print:hidden">
+        <Passa>
         <Addobbi />
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-6 px-4 md:h-[68px] md:gap-8 md:px-8">
+          <Passa>
           <Link href="/" className="flex items-center gap-3">
             <div className="brand-mark relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[15px] font-bold md:h-9 md:w-9 md:text-[17px]" data-logo-natale="piccolo">F</div>
             <div className="text-[17px] font-bold tracking-tight md:text-lg">FleetDSP</div>
           </Link>
 
           <nav data-tour="menu" className="hidden flex-1 items-center gap-1 xl:flex" aria-label="Menu principale">
+            <Passa>
             {operativi.map((g) => <GruppoMenu key={g.id} gruppi={[comeVoceMenu(g)]} etichetta={g.label} tutti={gruppi} />)}
             {destra.length > 0 && <><span aria-hidden className="mx-2 h-6 w-px bg-line" />{destra.map((g) => <GruppoMenu key={g.id} gruppi={[g]} etichetta={g.label} tutti={gruppi} allineaDestra />)}</>}
+            </Passa>
           </nav>
           <nav data-tour="menu" className="hidden flex-1 items-center gap-1 md:flex xl:hidden" aria-label="Menu principale">
+            <Passa>
             {tabletVista.map((g) => <GruppoMenu key={g.id} gruppi={[comeVoceMenu(g)]} etichetta={g.label} tutti={gruppi} />)}
             {tabletAltro.length > 0 && <GruppoMenu gruppi={tabletAltro.map(comeVoceMenu)} etichetta="Altro" tutti={gruppi} allineaDestra />}
+            </Passa>
           </nav>
 
           <div data-tour="account" className="ml-auto flex items-center gap-2 md:ml-0">
+            <Passa>
             {/* posto dell'albero di Natale (components/natale): vuoto e nascosto fuori stagione */}
             <span data-albero-natale className="empty:hidden" />
             {/* assistente con intelligenza artificiale: compare solo quando la chiave Anthropic è impostata sul server */}
@@ -89,8 +99,11 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
                 <NavIcon name="logout" className="h-4 w-4" />
               </button>
             </form>
+            </Passa>
           </div>
+          </Passa>
         </div>
+        </Passa>
       </header>
 
       <Suspense fallback={null}><BarraCaricamento /></Suspense>
@@ -102,9 +115,12 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
       <MarcaScroll />
       {/* bottom nav mobile: i primi 4 gruppi + Menu con tutte le voci per gruppo */}
       <nav data-tour="menu" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface-raised pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
+        <Passa>
         {gruppiBarra.map((g) => <BottomGruppoLink key={g.id} gruppo={g} tutti={gruppi} />)}
         {gruppi.flatMap((g) => g.items).length > gruppiBarra.length && <MenuAttivoBarra gruppi={gruppi} inBarra={gruppiBarra.map((g) => g.id)} utente={{ nome: user.name, ruolo: ROLE_LABEL[user.role] }} pagine={pagine} segnaposto={segnaposto} />}
+        </Passa>
       </nav>
+      </Passa>
     </div>
   );
 }
