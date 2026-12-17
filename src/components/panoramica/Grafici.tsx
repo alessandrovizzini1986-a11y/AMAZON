@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { corto, tacche } from "@/domain/panoramica";
+import { fmt, type Formato } from "./formati";
 import { COLORI, SERIE } from "./colori";
 
 /**
@@ -16,13 +17,8 @@ import { COLORI, SERIE } from "./colori";
  */
 const GRIGLIA = "#e7e9ee";
 
-export type Formato = "euro" | "euro2" | "numero" | "numero1" | "pct";
-export function fmt(x: number | null | undefined, f: Formato): string {
-  if (x === null || x === undefined || !Number.isFinite(x)) return "—";
-  const n = (d: number) => x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions);
-  return f === "euro" ? `${n(0)} €` : f === "euro2" ? `${n(2)} €` : f === "pct" ? `${n(1)}%` : f === "numero1" ? n(1) : n(0);
-}
-const asse = (x: number, f: Formato) => (f === "pct" ? `${x.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : corto(x, f === "euro" || f === "euro2"));
+export type { Formato } from "./formati";
+const asse = (x: number, f: Formato) => (f === "pct" ? `${x.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : corto(x, f === "euro" || f === "euro2" || f === "euro3"));
 
 /** La stessa cosa del grafico, in tabella: si apre sotto ogni grafico. */
 export function VediNumeri({ colonne, righe, nota }: { colonne: string[]; righe: (string | number | null)[][]; nota?: string }) {
@@ -311,5 +307,56 @@ export function Scintilla({ valori, colore = COLORI.blu, larghezza = 96, altezza
       <polyline points={p.map((x) => `${X(x.i)},${Y(x.v)}`).join(" ")} fill="none" stroke={colore} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={X(u.i)} cy={Y(u.v)} r="3.5" fill={colore} stroke="#fff" strokeWidth="2" />
     </svg>
+  );
+}
+
+// ───────────────────────── una station tra le altre (striscia di punti) ─────────────────────────
+
+export type RigaStriscia = {
+  nome: string; /** il periodo della misura, scritto piccolo sotto il nome */ periodo?: string; formato: Formato;
+  punti: { nome: string; valore: number | null }[];
+  riferimento?: { nome: string; valore: number } | null;
+  /** scritta a destra sotto il valore (es. «3ª più alta su 7») */
+  dopo?: string | null; href?: string;
+};
+
+/**
+ * Una riga per misura: tutte le station come punti sulla stessa linea, quella scelta in evidenza. Ogni riga ha la sua
+ * scala (dal valore più basso al più alto, scritti ai due capi): serve a vedere dove sta una station tra le altre, non a
+ * confrontare una misura con l'altra. Chi non ha il dato non ha il punto.
+ */
+export function StrisciaConfronto({ righe, scelto, descrizione, nomeRiferimento }: { righe: RigaStriscia[]; scelto: string; descrizione: string; nomeRiferimento?: string }) {
+  if (!righe.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  return (
+    <figure className="m-0" role="group" aria-label={descrizione}>
+      <Legenda voci={[{ nome: scelto, colore: COLORI.blu, forma: "quadro" }, { nome: "le altre station", colore: COLORI.grigio, forma: "quadro" }, ...(nomeRiferimento ? [{ nome: nomeRiferimento, colore: "#10213a", forma: "segno" as const }] : [])]} />
+      <div className="flex flex-col">
+        {righe.map((r) => {
+          const con = r.punti.filter((p): p is { nome: string; valore: number } => p.valore !== null);
+          const mio = con.find((p) => p.nome === scelto) ?? null;
+          const tutti = [...con.map((p) => p.valore), ...(r.riferimento ? [r.riferimento.valore] : [])];
+          const lo = Math.min(...tutti), hi = Math.max(...tutti), amp = hi - lo;
+          const X = (v: number) => `calc(8px + (100% - 16px) * ${amp ? (v - lo) / amp : 0.5})`;
+          const titolo = `${r.nome}${r.periodo ? ` (${r.periodo})` : ""}: ${con.length ? [...con].sort((a, b) => b.valore - a.valore).map((p) => `${p.nome} ${fmt(p.valore, r.formato)}`).join(", ") : "nessun dato"}${r.riferimento ? `; ${r.riferimento.nome} ${fmt(r.riferimento.valore, r.formato)}` : ""}`;
+          const dentro = (
+            <>
+              <span className="min-w-0 sm:w-[190px] sm:shrink-0"><span className="block text-sm font-semibold leading-snug text-ink">{r.nome}</span>{r.periodo && <span className="block text-[11px] leading-tight text-ink-muted">{r.periodo}</span>}</span>
+              <span className="flex-1">
+                <span className="relative block h-7">
+                  <span aria-hidden className="absolute left-2 right-2 top-1/2 h-px bg-line" />
+                  {con.length > 0 && r.riferimento && <span aria-hidden className="absolute top-1 h-5 w-[3px] -translate-x-1/2 rounded-sm bg-ink" style={{ left: X(r.riferimento.valore), boxShadow: "0 0 0 2px #fff" }} />}
+                  {con.filter((p) => p.nome !== scelto).map((p) => <span key={p.nome} aria-hidden className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: X(p.valore), background: COLORI.grigio, boxShadow: "0 0 0 2px #fff" }} />)}
+                  {mio && <span aria-hidden className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: X(mio.valore), background: COLORI.blu, boxShadow: "0 0 0 2px #fff" }} />}
+                </span>
+                {con.length > 1 && amp > 0 && <span className="flex justify-between px-1 text-[11px] tabular-nums leading-none text-ink-faint"><span>{fmt(lo, r.formato)}</span><span>{fmt(hi, r.formato)}</span></span>}
+              </span>
+              <span className="shrink-0 text-sm tabular-nums text-ink sm:w-[150px] sm:text-right">{mio ? <b className="font-semibold">{fmt(mio.valore, r.formato)}</b> : <span className="text-ink-faint">manca</span>}{r.dopo && <span className="ml-2 text-[11px] font-normal leading-tight text-ink-muted sm:ml-0 sm:block">{r.dopo}</span>}</span>
+            </>
+          );
+          const cls = "flex flex-col gap-x-4 gap-y-1 rounded-control border-t border-line px-2 py-2.5 transition-colors first:border-t-0 hover:bg-surface-sunken sm:flex-row sm:items-center";
+          return r.href ? <Link key={r.nome} href={r.href} title={titolo} className={cls}>{dentro}</Link> : <div key={r.nome} title={titolo} className={cls}>{dentro}</div>;
+        })}
+      </div>
+    </figure>
   );
 }

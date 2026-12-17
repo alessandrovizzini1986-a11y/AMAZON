@@ -132,3 +132,13 @@ In più: il giro del portale non scarica più i due dati settimanali che nessuna
 per settimana). Le righe già salvate restano.
 
 Resta da decidere: le pagine poco aperte da mettere in fondo, e la schermata per station.
+
+## Una station in una schermata (17/12/2026, pomeriggio)
+
+Il titolare: «fai la schermata per station». Fatta come settima scheda della Panoramica per area: `/panoramica/station`.
+Senza una station scelta si vedono le sette a confronto, un riquadro per una; scelta una station, la domanda è «Come va DER2?»:
+quattro numeri (margine, rotte contro forecast, persone, furgoni), dove sta tra le altre station su otto misure, ricavi e
+costi per mese, costi per voce, persone e furgoni contro quello che serve, la scorecard di Amazon metrica per metrica,
+cosa manca o scade, e le porte verso le pagine di sempre già filtrate sulla station. Nessun conto nuovo: sono i numeri delle
+altre panoramiche. Insieme è arrivata la legenda di Amazon delle metriche: DSC = Delivery Success Conditions (prima il sito
+diceva «significato non confermato»).

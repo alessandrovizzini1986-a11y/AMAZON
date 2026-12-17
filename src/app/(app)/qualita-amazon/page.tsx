@@ -152,13 +152,13 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
                   <thead><tr>
                     <ThSpiegato cosa="Il driver, con il nome del portale Amazon." da="anagrafica dei driver del portale">Driver</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="Pacchi consegnati nella settimana.">Pacchi</ThSpiegato>
-                    <ThSpiegato className="text-right" cosa="Delivery Completion Rate: consegnati su usciti in consegna." come="Più alto è meglio.">DCR</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Tasso di completamento delle consegne (Delivery Completion Rate): consegnati su usciti in consegna." come="Più alto è meglio.">DCR</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="Pacchi segnati consegnati che il cliente dice di non avere." come="Numero di casi nella settimana.">DNR</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="Gli stessi DNR ogni milione di consegnati." come="DNR ÷ consegnati × 1.000.000. Più basso è meglio.">DNR DPMO</ThSpiegato>
-                    <ThSpiegato className="text-right" cosa="DSC, sigla della scorecard di Amazon, ogni milione." come="Più basso è meglio.">DSC DPMO</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Delivery Success Conditions: difetti sulle condizioni di riuscita della consegna, ogni milione di occasioni." come="Più basso è meglio.">DSC DPMO</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="Giudizi negativi dei clienti ogni milione di pacchi." come="Più basso è meglio.">CDF DPMO</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="Photo On Delivery: consegne con la foto valida." come="Più alto è meglio.">POD</ThSpiegato>
-                    <ThSpiegato className="text-right" cosa="Contact Compliance: cliente contattato prima di riportare il pacco." come="Più alto è meglio.">CC</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Conformità dei contatti (Contact Compliance): cliente contattato prima di riportare il pacco." come="Più alto è meglio.">CC</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="Reclami dei clienti arrivati ad Amazon nella settimana.">Reclami</ThSpiegato>
                   </tr></thead>
                   <tbody>{ordinati.map((d) => (

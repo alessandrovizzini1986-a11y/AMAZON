@@ -323,7 +323,7 @@ export default async function CruscottoPage() {
             <tbody>
               {righe.map((r) => (
                 <tr key={r.ds} className={r.ds === "Totale" ? "font-semibold" : ""}>
-                  <td>{r.ds}</td>
+                  <td>{DS_FATTURATO.includes(r.ds) ? <Link href={`/panoramica/station?ds=${r.ds}`} title={`Apri ${r.ds} in una schermata`} className="font-semibold text-brand hover:underline">{r.ds}</Link> : r.ds}</td>
                   <td className="whitespace-nowrap text-right font-mono"><Apri href={hrefFlotta(r.ds)} titolo="Apri l'elenco dei furgoni">{num(r.flotta.totale)}</Apri><Suggerimento><RigheSuggerimento righe={righeFlotta(r)} /></Suggerimento></td>
                   <td className="text-right font-mono"><Apri href={conDs("/fatture-amazon/forecast", r.ds)} titolo={r.rottaMax ? `settimana ${r.rottaMax.week}: apri il forecast` : "Apri il forecast"}>{r.rottaMax ? num(r.rottaMax.valore) : "—"}</Apri></td>
                   <td className={`text-right font-mono ${r.furgoniLiberi !== null && r.furgoniLiberi < 0 ? "font-semibold text-danger" : ""}`}>{r.furgoniLiberi === null ? "—" : <Apri href="#rm" titolo="Furgoni e rotta massima settimana per settimana">{segno(r.furgoniLiberi, 0)}</Apri>}</td>

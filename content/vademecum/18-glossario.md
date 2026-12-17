@@ -2,7 +2,7 @@
 title: "Glossario"
 order: 18
 category: "Base"
-updated: "2026-12-16"
+updated: "2026-12-17"
 ---
 
 Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.
@@ -68,8 +68,13 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Forecast** | Previsione delle rotte | Le rotte che Amazon prevede per ogni DS e giorno: servono a stimare il fatturato del mese e i furgoni necessari. |
 | **FuelAllowance** | Rimborso carburante | La riga di fattura con cui Amazon rimborsa il carburante: si confronta con la spesa Q8 della stessa settimana. |
 | **DNR** | Consegnato ma non ricevuto | Pacco segnato consegnato che il cliente dice di non aver ricevuto. Si misura ogni mille consegnati; il sito segnala i driver con DNR in salita. |
-| **DCR** | Delivery Completion Rate | Pacchi consegnati su quelli usciti in consegna, in percentuale. È una metrica della scorecard di Amazon. |
-| **DPMO** | Difetti ogni milione | Quante volte succede una cosa ogni milione di pacchi: Amazon misura così DNR e giudizi negativi, per confrontare station grandi e piccole. |
+| **DCR** | Tasso di completamento delle consegne (Delivery Completion Rate) | Pacchi consegnati su quelli usciti in consegna, in percentuale. È una metrica della scorecard di Amazon. |
+| **DPMO** | Difetti ogni milione di occasioni (Defects Per Million Opportunities) | Quante volte succede una cosa ogni milione di occasioni: Amazon misura così DNR, DSC, LoR e giudizi negativi, per confrontare station grandi e piccole. |
+| **DSC** | Delivery Success Conditions | Metrica della scorecard di Amazon: i difetti sulle condizioni di riuscita della consegna, contati ogni milione di occasioni (DSC DPMO). Più basso è meglio. |
+| **LoR** | Lost On Road | Pacchi persi per strada: Amazon li conta ogni milione di occasioni (LoR DPMO). Nei dati che il sito scarica dal portale questa metrica non c'è. |
+| **Contact Compliance** | Conformità dei contatti (CC %) | Le volte in cui il driver ha contattato il cliente prima di riportare il pacco, su quelle in cui doveva. È una metrica della scorecard di Amazon. |
+| **AMZL** | Programma Amazon Logistics | Il programma di Amazon delle nostre station: le metriche della scorecard che il sito scarica (DCR, CC, DNR, DSC) sono di questo programma. |
+| **AMXL** | Altro programma di Amazon | Ha metriche sue: KPU % (concessioni per unità), DSLP % (performance a livello di slot di consegna), NFPS DPMO (Negative Feedback Per Service). Nel sito non ci sono dati di questo programma. |
 | **CDF** | Customer Delivery Feedback | I giudizi negativi dei clienti sulla consegna. Nella scorecard di Amazon si contano ogni milione di pacchi (CDF DPMO). |
 | **POD** | Photo On Delivery | La foto del pacco consegnato: la scorecard di Amazon misura quante consegne hanno la foto valida. |
 | **DVIC** | Daily Vehicle Inspection Checklist | Il controllo giornaliero del furgone che il driver fa nell'app di Amazon: la scorecard misura quanti sono fatti bene. |

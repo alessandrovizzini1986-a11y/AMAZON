@@ -38,10 +38,16 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     // panoramiche per area (titolare 16 e 17/12/2026): subito dopo il benvenuto, per chi le vede
     panoramiche && {
       id: "novita-panoramica", bersaglio: null, titolo: "Una schermata per area",
-      testo: ["Quando entri atterri su «Come sta andando?»: quattro numeri, un grafico e una porta per ogni area. In Oggi → Panoramica per area ci sono sei schede: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati.",
+      testo: ["Quando entri atterri su «Come sta andando?»: quattro numeri, un grafico e una porta per ogni area. In Oggi → Panoramica per area ci sono sette schede: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati, Station.",
         "Ogni scheda risponde a una domanda; sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella, e in fondo ci sono le pagine di sempre, in ordine di domanda. Nei Soldi puoi scegliere una station e toccare un mese: tutta la pagina segue.",
         "Sul telefono i pulsanti in basso (Oggi, Persone, Mezzi, Soldi) aprono la panoramica di quel gruppo; su PC è la prima riga di ogni menu, «In una schermata». Il Cruscotto resta a un tocco, in Oggi."],
       quando: "Quando vuoi capire come va in dieci secondi, prima di entrare nelle tabelle.",
+    },
+    vede("/panoramica/station") && {
+      id: "novita-station", bersaglio: null, titolo: "Una station in una schermata",
+      testo: ["Oggi → Panoramica per area → Station: scegli una station e vedi come va, con il margine dell'ultimo mese pieno, le rotte della settimana contro il forecast, le persone e i furgoni di oggi e il giudizio di Amazon.",
+        "Sotto, «Dove sta tra le altre station?»: una riga per misura, ogni punto è una station e quello blu è la tua. Si arriva anche dalla ricerca (scrivi DER2), dal nome della station nel Cruscotto e dalla panoramica dell'azienda."],
+      quando: "Quando ti chiedi «come va DER2?» e non vuoi aprire cinque pagine.",
     },
     soloMezzi && {
       id: "novita-panoramica-mezzi", bersaglio: null, titolo: "I mezzi in una schermata",

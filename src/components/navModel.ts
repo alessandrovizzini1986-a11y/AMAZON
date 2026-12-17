@@ -25,6 +25,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/panoramica/mezzi", label: "Panoramica dei mezzi", short: "Mezzi", icon: "fleet", perm: "dashboard.station", descr: "quanti furgoni possono uscire, station per station, e da chi sono noleggiati", sez: "panoramica" },
       { href: "/panoramica/amazon", label: "Panoramica di rotte e qualità Amazon", short: "Rotte e qualità", icon: "refresh", perm: "users.manage", descr: "rotte contro forecast e scorecard di Amazon, per station", sez: "panoramica" },
       { href: "/panoramica/controlli", label: "Panoramica di controlli e dati", short: "Controlli e dati", icon: "audit", perm: "users.manage", descr: "semafori, soldi in gioco e dati che mancano", sez: "panoramica" },
+      { href: "/panoramica/station", label: "Una station in una schermata", short: "Station", icon: "dashboard", perm: "users.manage", descr: "come va una station: soldi, rotte, persone, furgoni, giudizio di Amazon", sez: "panoramica" },
       { href: "/dashboard", label: "Situazione per stazione", icon: "dashboard", perm: "dashboard.station", descr: "furgoni e canoni per stazione" },
     ],
   },
@@ -130,7 +131,7 @@ export const GRUPPI: Gruppo[] = [
  * pagine hanno una barra di schede. Le voci restano nel modello: permessi, voci nascoste, statistica e ricerca.
  */
 export const SEZIONI: Record<string, { label: string; icon: IconName; descr: string }> = {
-  panoramica: { label: "Panoramica per area", icon: "dashboard", descr: "azienda, soldi, persone e mezzi: pochi numeri e un grafico, poi l'approfondimento" },
+  panoramica: { label: "Panoramica per area", icon: "dashboard", descr: "azienda, soldi, persone, mezzi e ogni station: pochi numeri e un grafico, poi l'approfondimento" },
   telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa" },
   amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, costo per pacco, forecast, incentivi, qualità" },
   costi: { label: "Costo del personale", icon: "euro", descr: "stima e consuntivo, Amazon e GLS, ferie e ROL, costo per rotta, costo della malattia" },
@@ -191,7 +192,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);

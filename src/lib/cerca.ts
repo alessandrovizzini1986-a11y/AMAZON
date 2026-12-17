@@ -1,4 +1,5 @@
 import "server-only";
+import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { can } from "@/lib/rbac";
@@ -58,9 +59,11 @@ export async function cercaGlobale(user: SessionUser, q: string): Promise<Risult
       : [],
   ]);
 
-  const out: Risultato[] = st.map((s) => vediStation
+  // il titolare, per le 7 station Amazon, trova per prima la schermata della station (soldi, rotte, persone, furgoni)
+  const out: Risultato[] = user.superAdmin && puo("/panoramica/station") ? st.filter((s) => DS_FATTURATO.includes(s.code)).map((s) => ({ tipo: "station" as const, href: `/panoramica/station?ds=${s.code}`, label: s.code, descr: `${s.name} · come va, in una schermata` })) : [];
+  out.push(...st.map((s): Risultato => vediStation
     ? { tipo: "station", href: `/dashboard?station=${s.id}`, label: s.code, descr: `${s.name} · situazione: furgoni e canoni` }
-    : { tipo: "station", href: `/vehicles?station=${s.id}`, label: s.code, descr: `${s.name} · i mezzi della station` });
+    : { tipo: "station", href: `/vehicles?station=${s.id}`, label: s.code, descr: `${s.name} · i mezzi della station` }));
   // prima le targhe in flotta, poi le dismesse; al massimo 6
   mezzi.sort((a, b) => Number(a.stato === "DISMESSO") - Number(b.stato === "DISMESSO") || a.targa.localeCompare(b.targa));
   for (const m of mezzi.slice(0, 6)) out.push({ tipo: "targa", href: `/vehicles/${m.id}`, label: m.targa, descr: `${m.station.code} · ${m.modello || "modello non scritto"} · ${STATUS_LABELS[m.stato] ?? m.stato}` });

@@ -141,6 +141,15 @@ export default async function PanoramicaPage() {
         <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">Controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon nella scorecard.</p>
       </section>
 
+      <section aria-label="Le station">
+        <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Entra in una station</h2>
+        <div className="flex flex-wrap gap-2">
+          {Object.keys(s.perDs).map((k) => <Link key={k} href={`/panoramica/station?ds=${k}`} className="inline-flex h-11 items-center rounded-full border border-[#d5dbe3] bg-surface-raised px-5 text-[15px] font-semibold text-ink transition-colors hover:border-brand hover:text-brand">{k}</Link>)}
+          <Link href="/panoramica/station" className="inline-flex h-11 items-center px-2 text-[13px] font-semibold text-brand hover:underline">Tutte a confronto <span aria-hidden className="ml-1">→</span></Link>
+        </div>
+        <p className="mt-2 text-xs text-ink-muted">Come va una station: soldi, rotte, persone, furgoni e giudizio di Amazon in una schermata, e dove sta tra le altre.</p>
+      </section>
+
       <p className="text-sm text-ink-muted">Cerchi il dettaglio di tutte le station in una pagina? È nel <Link href="/cruscotto" className="font-semibold text-brand hover:underline">Cruscotto</Link>. Le cose da decidere sono in <Link href="/home" className="font-semibold text-brand hover:underline">Da fare</Link>.</p>
     </div>
   );
