@@ -70,12 +70,13 @@ poche settimane simili. Per una station sola l'errore è più alto che sul total
 ## Aggiornamenti del 17/12/2026
 
 **Errore station per station** (titolare: «guarda l'errore anche DS per DS»). Per una station sola l'errore è più alto
-che sul totale, perché sommando le station gli scarti in parte si compensano. Con il metodo scelto, chiusura della
-settimana / settimana dopo: DER1 4,6% / 5,0%, DER2 3,6% / 3,7%, DLO2 6,0% / 6,8%, DLO4 4,5% / 5,9%, DLO5 4,4% / 6,4%,
-DLZ2 3,2% / 4,2%, DVN1 4,1% / 5,2%. Scegliendo una station la pagina mostra il suo errore e la sua fascia. Il metodo
-resta uno solo per tutte, scelto sul totale: così la somma delle station dà sempre il totale. Con un metodo diverso per
-station qualcuna migliorerebbe (DLO5 da 5,7% a 4,4% sulla chiusura): non fatto, perché scegliere il metodo station per
-station sulle stesse settimane su cui lo si misura dà un errore troppo ottimista. Da decidere con il titolare.
+che sul totale, perché sommando le station gli scarti in parte si compensano. Con il metodo scelto e lo storico lungo
+(43–44 settimane provate), chiusura della settimana / settimana dopo: DER1 5,0% / 5,0%, DER2 4,1% / 4,4%, DLO2 5,5% / 6,4%,
+DLO4 3,8% / 5,3%, DLO5 4,4% / 6,1%, DLZ2 3,2% / 4,7%, DVN1 4,4% / 5,2%; totale 3,2% / 4,0%. Scegliendo una station la
+pagina mostra il suo errore e la sua fascia. Il metodo resta uno solo per tutte, scelto sul totale: così la somma delle
+station dà sempre il totale. Un metodo diverso per station migliorerebbe di pochi decimi (il più grande: DER1 sulla
+chiusura, da 5,0% a 4,8%): non vale la complicazione, e scegliere il metodo station per station sulle stesse settimane
+su cui lo si misura dà un errore troppo ottimista.
 
 **Guardare avanti** (titolare: «quanto ho di forecast? quanto ho fatto l'anno scorso? e quanto avevo di forecast l'anno
 scorso?… anche dove non ho forecast ma ho storico»). Vista «Guarda avanti»: per la settimana in corso e le dieci dopo,
