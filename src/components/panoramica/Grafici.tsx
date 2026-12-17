@@ -21,7 +21,7 @@ export type { Formato } from "./formati";
 const asse = (x: number, f: Formato) => (f === "pct" ? `${x.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : corto(x, f === "euro" || f === "euro2" || f === "euro3"));
 
 /** La stessa cosa del grafico, in tabella: si apre sotto ogni grafico. */
-export function VediNumeri({ colonne, righe, nota }: { colonne: string[]; righe: (string | number | null)[][]; nota?: string }) {
+export function VediNumeri({ colonne, righe, nota, totale }: { colonne: string[]; righe: (string | number | null)[][]; nota?: string; /** la riga dei totali, in fondo */ totale?: (string | number | null)[] }) {
   return (
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer select-none text-xs font-semibold text-brand hover:underline">Vedi i numeri</summary>
@@ -29,6 +29,7 @@ export function VediNumeri({ colonne, righe, nota }: { colonne: string[]; righe:
         <table className="w-full text-sm">
           <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">{colonne.map((c, i) => <th key={c} className={`py-1.5 pr-3 font-semibold ${i ? "text-right" : ""}`}>{c}</th>)}</tr></thead>
           <tbody>{righe.map((r, i) => <tr key={i} className="border-b border-line/60">{r.map((c, j) => <td key={j} className={`py-1.5 pr-3 ${j ? "text-right tabular-nums" : "font-medium"}`}>{c ?? "—"}</td>)}</tr>)}</tbody>
+          {totale && <tfoot><tr className="border-t-2 border-line font-semibold">{totale.map((c, j) => <td key={j} className={`py-1.5 pr-3 ${j ? "text-right tabular-nums" : ""}`}>{c ?? "—"}</td>)}</tr></tfoot>}
         </table>
       </div>
       {nota && <p className="mt-1.5 text-xs text-ink-muted">{nota}</p>}

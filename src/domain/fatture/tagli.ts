@@ -14,7 +14,21 @@ export type GruppoFattura = { data: string; ds: string; classe: string; quantita
 /** Una riga per giorno e station in fattura: anche con zero tagli (un giorno fatturato senza tagli è uno zero vero). */
 export type RigaTaglio = { data: string; ds: string; tagliate: number; importo: number; fatturate: number;
   /** le stesse rotte fatturate nei tre tipi del confronto con il forecast (next day, MFN pickup, same day): sommati danno `fatturate` */
-  tipi: { next: number; mfn: number; same: number } };
+  tipi: { next: number; mfn: number; same: number };
+  /** le rotte che occupano un furgone nello stesso momento, come la «rotta massima» del Cruscotto: next day senza cargo bike e senza MFN, MFN pickup, e il giro same day più grande (i giri same day sono in orari diversi) */
+  furgoni: { next: number; mfn: number; same: number } };
+
+/** Rotte di un giorno che occupano un furgone: stessa regola del forecast (`settimane` in src/domain/forecast/storico.ts). */
+export function furgoniDelGiorno(righe: { classe: string; quantita: number }[]): { next: number; mfn: number; same: number } {
+  let next = 0, mfn = 0, a = 0, b = 0, c = 0;
+  for (const r of righe) {
+    if (r.classe === "ND_SWA") mfn += r.quantita;
+    else if (r.classe === "ND_CARGOBIKE") continue; // il cargo bike non usa un furgone
+    else if (r.classe.startsWith("ND_")) next += r.quantita;
+    else if (r.classe === "SD_B") b += r.quantita; else if (r.classe === "SD_C") c += r.quantita; else if (r.classe.startsWith("SD_")) a += r.quantita;
+  }
+  return { next, mfn, same: Math.max(a, b, c) };
+}
 
 export function righeTagli(gruppi: GruppoFattura[]): RigaTaglio[] {
   const per = new Map<string, { data: string; ds: string; tagliate: number; importo: number; rotte: { ds: string; classe: string; quantita: number; data: string }[] }>();
@@ -27,7 +41,7 @@ export function righeTagli(gruppi: GruppoFattura[]): RigaTaglio[] {
     if (taglio) { x.tagliate += g.quantita; x.importo += g.avere; } else x.rotte.push({ ds: g.ds, classe: g.classe, quantita: g.quantita, data: g.data });
   }
   return [...per.values()].map((x) => ({ data: x.data, ds: x.ds, tagliate: x.tagliate, importo: Math.round(x.importo * 100) / 100, fatturate: x.rotte.length ? contaRotte(x.rotte) : 0,
-    tipi: rotteFatturaPerGiorno(x.rotte).get(`${x.data}|${x.ds}`) ?? { next: 0, mfn: 0, same: 0 } }))
+    tipi: rotteFatturaPerGiorno(x.rotte).get(`${x.data}|${x.ds}`) ?? { next: 0, mfn: 0, same: 0 }, furgoni: furgoniDelGiorno(x.rotte) }))
     .sort((a, b) => a.data.localeCompare(b.data) || a.ds.localeCompare(b.ds));
 }
 

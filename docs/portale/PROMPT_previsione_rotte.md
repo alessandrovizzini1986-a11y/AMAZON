@@ -114,6 +114,30 @@ same… tu come faresti? dobbiamo valutare mele con mele»). Ragionata:
 - Numeri del 2025 dalle fatture (prova del 9: i tre tipi sommati danno le rotte fatturate): fino al 5 dicembre next day
   76.305, MFN pickup 1.777, same day 9.506; nel 2026 alla stessa data 96.135, 1.721 e 10.983.
 
+**La rotta massima: quanti furgoni servono** (titolare: «il numero totale delle rotte mi serve per capire il personale, ma
+per capire il numero di furgoni comandano le massime rotte next, same e swa. Sempre per DS»). La rotta massima di una
+settimana è il giorno con più rotte che occupano un furgone nello stesso momento: next day senza cargo bike + MFN pickup
++ il giro same day più grande (i giri same day sono in orari diversi). È la regola che il Cruscotto usa già
+(`piccoStessoGiorno`): verificato, i numeri coincidono. Per più station si sommano le massime di ognuna, perché ogni
+station ha i suoi furgoni. La massima effettiva viene dalle fatture con la stessa regola (solo settimane tutte in fattura:
+Harmony e giro non distinguono i giri same day). Lo storico delle massime ha una riga per station e settimana e la
+stessa forma dello storico dei giorni: prova sulle settimane passate, previsione, «guarda avanti» e stima da un anno fa
+sono le stesse funzioni. Misurato: per la rotta massima il forecast di Amazon così com'è è già il metodo migliore
+(errore medio 3,0% nella settimana, 3,5% la settimana prima); la stima da un anno fa, con un mese di anticipo, 5,1%.
+
+**In più o in meno?** (titolare: «sbagliando del 3% in più o in meno? me lo indichi week per week?»). L'errore medio non
+ha segno. Aggiunto lo scarto con il segno, (previsto − effettive) ÷ effettive: in sintesi (media, quante settimane troppo
+alta e troppo bassa) e settimana per settimana con il totale. Sui dati veri gli errori sono quasi a metà: chiusura della
+settimana +0,3% in media (troppo alta 22 settimane su 44, in media +3,5%; troppo bassa 22, −2,9%); settimana prossima
++1,2% (25 alte, +4,3%; 18 basse, −3,3%); rotta massima −0,2% e 0,0%.
+
+**Parole** (titolare: «dal forecast lo capisco, dallo storico cosa vuol dire? scrivi rotte effettive se le abbiamo fatte
+realmente»). «Rotte effettive» = fatte davvero (non «rotte vere»); al posto di «dallo storico» c'è «stima da un anno fa»,
+spiegata per esteso: le effettive della stessa settimana di un anno fa, corrette con l'andamento di quest'anno.
+
+**Totali** (titolare: «nelle tabelle, in generale, voglio i totali»): ogni tabella del riquadro ha la riga del totale
+(della rotta massima «la più alta»), compresi «Vedi i numeri» e la tabellina dei tipi nelle schede.
+
 ## Cosa è stato fatto
 
 - Regole pure: `src/domain/forecast/previsioneRotte.ts` (`forecastPerGiorno`, `fattori`, `backtest`, `scegliMetodo`,
