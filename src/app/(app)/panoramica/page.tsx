@@ -32,7 +32,7 @@ export default async function PanoramicaPage() {
   const conDato = d.persone.mancano.filter((m) => m.mancano !== null), mancanoTot = conDato.reduce((a, m) => a + (m.mancano ?? 0), 0);
   const furgoni = d.mezzi.totale.disponibili;
   // scorecard: l'ultima settimana con un giudizio, e quante station sono Great o meglio (giudizi di Amazon)
-  const qualitaSett = d.qualita?.qualitaFinoA && d.qualita.settimane.includes(d.qualita.qualitaFinoA) ? d.qualita.qualitaFinoA : null;
+  const qualitaSett = d.qualita?.settimanaGiudizi ?? null;
   const qualitaRighe = qualitaSett ? d.qualita!.righe.filter((x) => x.settimana === qualitaSett && x.giudizio !== null) : [];
   const qualitaTutte = qualitaRighe.length, qualitaAlte = qualitaRighe.filter((x) => x.giudizio !== "Fair" && x.giudizio !== "Poor").length;
   const nPoor = qualitaRighe.filter((x) => x.giudizio === "Poor").length, nFair = qualitaRighe.filter((x) => x.giudizio === "Fair").length;
