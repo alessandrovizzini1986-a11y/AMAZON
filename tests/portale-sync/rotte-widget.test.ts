@@ -51,7 +51,11 @@ describe('rotte contro forecast per il connettore', () => {
     expect(JSON.stringify(x)).not.toContain('T0');
     // lateCancel e il blocco «ieri» li ha decisi il titolare il 17/12/2026: un campo nuovo va deciso da lui
     expect(Object.keys(x.oggi!.ds[0]).sort()).toEqual(['differenza', 'differenzaPct', 'ds', 'forecast', 'lateCancel', 'rotte']);
-    expect(Object.keys(x).sort()).toEqual(['ieri', 'oggi', 'settimana']);
+    // le soglie del semaforo le ha decise il titolare il 17/12/2026: solo percentuali e quanti giorni di storico
+    expect(Object.keys(x).sort()).toEqual(['ieri', 'oggi', 'settimana', 'soglie']);
+    expect(x.soglie).toBeNull(); // non calcolate: null, mai soglie inventate
+    const s = { giallo: -4, rosso: -8, campione: 200 }, soglie = { dal: '2026-01-04', al: IERI, giorno: { totale: s, ds: DS.map((d) => ({ ds: d, ...s })) }, settimana: { giorni: 2, totale: s, ds: DS.map((d) => ({ ds: d, ...s })) } };
+    expect(rotteWidget({ settimana, registroOggi, ds: DS, alle: null, ieri: IERI, soglie }).soglie).toEqual(soglie);
     expect(Object.keys(x.ieri.ds[0]).sort()).toEqual(['ds', 'lateCancel']);
   });
 });

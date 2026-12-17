@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { getConfigNumber, getConfigRaw, getConfigStringArray } from "@/lib/config";
@@ -13,6 +14,7 @@ import { FONTI_GIRO } from "./giro";
 import { categoriaClasse, confrontoSettimana, type RigaForecast, type RigaRotta } from "./rotte-vs-forecast";
 import { rotteWidget, type RotteWidget } from "./rotte-widget";
 import { rottePagateHarmony } from "@/domain/harmonyRotte";
+import { soglieRotte, type SoglieRotte } from "@/domain/forecast/soglieRotte";
 
 /** Chi fa il giro del portale: super admin e gli utenti di AppConfig portale.utenti (Sara). */
 export async function puoGiro(user: Pick<SessionUser, "id" | "superAdmin">): Promise<boolean> {
@@ -93,6 +95,23 @@ export async function rotteForecastSettimana(oggi = oggiRoma(), settimana?: stri
   return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map(riga), pagate, settimana: sett }), inCorso: sett === inCorso, settimanaPrima: settimanaAmazon(addGiorni(da, -1)).etichetta, ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
 }
 
+/** Quanto il connettore aspetta le soglie: il widget del telefono ha 15 secondi per tutta la risposta. */
+const ATTESA_SOGLIE_MS = 4000;
+/**
+ * Soglie del semaforo del widget (`soglieRotte`), dallo storico di `storicoRotte`: nessun conto nuovo. Lo storico è pesante
+ * (circa 6 MB a freddo) e le soglie cambiano poco: si rifanno una volta al giorno, e quando il giro chiude un altro giorno
+ * della settimana. Non devono mai fermare le rotte: se non sono pronte in tempo il campo è null per questa volta (il widget
+ * resta del suo colore) e il conto finisce dopo la risposta, così la volta dopo c'è.
+ */
+async function soglieWidget(oggi: string, finoAl: string | null): Promise<SoglieRotte | null> {
+  const conto = unstable_cache(async () => {
+    const { storicoRotte } = await import("./previsioneRotte"); // import al momento: quel modulo legge da questo
+    return soglieRotte((await storicoRotte(oggi)).giorni, oggi, DS_FATTURATO, finoAl);
+  }, ["soglie-rotte", "1", oggi, finoAl ?? ""], { revalidate: 86400 })().catch(() => null);
+  try { after(() => conto); } catch { /* fuori da una richiesta (prove, script): si aspetta e basta */ }
+  return Promise.race([conto, new Promise<null>((ok) => setTimeout(() => ok(null), ATTESA_SOGLIE_MS))]);
+}
+
 /**
  * Rotte contro forecast per il connettore di Claude: gli stessi conti di `rotteForecastSettimana`, rifatti solo quando il giro
  * o un file di forecast cambiano qualcosa (al più tardi dopo un'ora). Così il widget, che chiede ogni quarto d'ora, non
@@ -113,7 +132,8 @@ export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget>
   const annullate = await db.harmonyGiorno.findMany({ where: { data: { gte: ieri < da ? ieri : da, lte: oggi }, annullateAmzl: { not: null } }, select: { data: true, stazione: true, annullateAmzl: true } }).catch(() => []);
   const lateCancel = new Map<string, number>();
   for (const g of annullate) { const k = `${g.data}|${dsAmazon(g.stazione)}`; lateCancel.set(k, (lateCancel.get(k) ?? 0) + (g.annullateAmzl ?? 0)); }
-  return rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive, lateCancel, ieri });
+  const senza = rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive, lateCancel, ieri });
+  return { ...senza, soglie: await soglieWidget(oggi, senza.settimana.finoAl) };
 }
 
 /**
