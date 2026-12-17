@@ -62,13 +62,19 @@ describe('rotte contro forecast, giorno per giorno', () => {
 
   it("l'Excel ha il recap con gli stessi totali e una riga per giorno e DS", () => {
     const wb = excelRotteForecast({ ...s, soglia: 10, scaricatoIl: '2026-12-08T10:00:00Z' });
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Recap', 'Giorno per giorno']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Recap', 'Station per station', 'Giorno per giorno']);
     const det = wb.getWorksheet('Giorno per giorno')!;
     expect(det.rowCount).toBe(1 + 3); // intestazione + DER1 domenica e lunedì + DLO2 domenica
     const valore = (c: unknown) => (c && typeof c === 'object' && 'result' in c ? (c as { result: unknown }).result : c);
     const recap = wb.getWorksheet('Recap')!;
     const totali: number[][] = [];
     recap.eachRow((r) => { if (r.getCell(1).value === 'Totale') totali.push([14, 15].map((k) => Number(valore(r.getCell(k).value)))); });
+    // foglio per station: una tabella per DS, e il totale di ognuna è il totale della DS
+    const perSt = wb.getWorksheet('Station per station')!, perDs: number[][] = [];
+    perSt.eachRow((r) => { if (r.getCell(1).value === 'Totale') perDs.push([14, 15].map((k) => Number(valore(r.getCell(k).value)))); });
+    expect(perDs).toEqual(s.stazioni.map((x) => [x.tutte.rotte, x.tutte.forecast]));
+    const formula = (perSt.getRow(7).getCell(2).value as { formula: string }).formula;
+    expect(formula).toContain('"DER1"');
     // due tabelle (per station e per giorno): tutte e due chiudono sul totale della settimana
     expect(totali).toEqual([[s.totale.tutte.rotte, s.totale.tutte.forecast], [s.totale.tutte.rotte, s.totale.tutte.forecast]]);
   });

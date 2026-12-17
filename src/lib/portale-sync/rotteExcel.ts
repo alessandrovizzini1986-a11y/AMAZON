@@ -48,6 +48,7 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
 
   // ---- foglio 2 (si scrive per primo perché il recap lo somma): una riga per giorno e DS
   const recap = wb.addWorksheet("Recap", { views: [{ showGridLines: false }] });
+  const perSt = wb.addWorksheet("Station per station", { views: [{ showGridLines: false }] });
   const det = wb.addWorksheet("Giorno per giorno", { views: [{ state: "frozen", ySplit: 1 }] });
   det.columns = [{ width: 12 }, { width: 8 }, { width: 8 }, { width: 18 }, ...Array.from({ length: 10 }, () => ({ width: 13 }))];
   intesta(det.addRow(["Data", "Giorno", "DS", "Da dove vengono le rotte", ...CATEGORIE.flatMap((c) => [`${NOMI_CATEGORIA[c]} rotte`, `${NOMI_CATEGORIA[c]} forecast`]), "Totale rotte", "Totale forecast", "Differenza", "Differenza %"]));
@@ -67,30 +68,31 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
   recap.addRow([`Scaricato il ${new Date(d.scaricatoIl).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" })}${d.chi ? ` da ${d.chi}` : ""}. I numeri di questa pagina sono formule sul foglio «Giorno per giorno».`]).font = { color: { argb: "FF667085" } };
   recap.addRow([]);
 
-  const tabella = (titolo: string, prima: string, righe: { chiave: ExcelJS.CellValue; criterio: "C" | "A"; valori: Record<Categoria, [number, number]>; extra: ExcelJS.CellValue[]; fmt?: string }[], extraTitoli: string[]) => {
-    recap.addRow([titolo]).font = { bold: true, size: 12 };
-    const gruppi = recap.addRow([prima, ...[...CATEGORIE.map((c) => NOMI_CATEGORIA[c]), "Totale"].flatMap((n) => [n, "", "", ""]), ...extraTitoli]);
-    const sotto = recap.addRow(["", ...Array.from({ length: 4 }, () => ["Rotte", "Forecast", "Differenza", "Differenza %"]).flat(), ...extraTitoli.map(() => "")]);
-    for (let i = 0; i < 4; i++) recap.mergeCells(gruppi.number, 2 + i * 4, gruppi.number, 5 + i * 4);
-    recap.mergeCells(gruppi.number, 1, sotto.number, 1);
-    extraTitoli.forEach((_, i) => recap.mergeCells(gruppi.number, 18 + i, sotto.number, 18 + i));
+  const tabella = (ws: ExcelJS.Worksheet, titolo: string, prima: string, righe: { chiave: ExcelJS.CellValue; criterio: "C" | "A"; /** solo le righe di questa DS (per le tabelle di una station) */ ds?: string; valori: Record<Categoria, [number, number]>; extra: ExcelJS.CellValue[]; fmt?: string }[], extraTitoli: string[]) => {
+    ws.addRow([titolo]).font = { bold: true, size: 12 };
+    const gruppi = ws.addRow([prima, ...[...CATEGORIE.map((c) => NOMI_CATEGORIA[c]), "Totale"].flatMap((n) => [n, "", "", ""]), ...extraTitoli]);
+    const sotto = ws.addRow(["", ...Array.from({ length: 4 }, () => ["Rotte", "Forecast", "Differenza", "Differenza %"]).flat(), ...extraTitoli.map(() => "")]);
+    for (let i = 0; i < 4; i++) ws.mergeCells(gruppi.number, 2 + i * 4, gruppi.number, 5 + i * 4);
+    ws.mergeCells(gruppi.number, 1, sotto.number, 1);
+    extraTitoli.forEach((_, i) => ws.mergeCells(gruppi.number, 18 + i, sotto.number, 18 + i));
     intesta(gruppi); intesta(sotto);
-    const primaRiga = recap.rowCount + 1;
+    const primaRiga = ws.rowCount + 1;
     for (const x of righe) {
-      const n = recap.rowCount + 1, celle: ExcelJS.CellValue[] = [x.chiave];
+      const n = ws.rowCount + 1, celle: ExcelJS.CellValue[] = [x.chiave];
+      const solo = x.ds ? `,${D}!$C:$C,"${x.ds}"` : "";
       let tr = 0, tf = 0;
       CATEGORIE.forEach((c, i) => {
         const [r, f] = x.valori[c], cr = lettera(2 + i * 4), cf = lettera(3 + i * 4), cd = lettera(4 + i * 4); tr += r; tf += f;
-        celle.push({ formula: `SUMIFS(${D}!$${COL[c][0]}:$${COL[c][0]},${D}!$${x.criterio}:$${x.criterio},$A${n})`, result: r }, { formula: `SUMIFS(${D}!$${COL[c][1]}:$${COL[c][1]},${D}!$${x.criterio}:$${x.criterio},$A${n})`, result: f },
+        celle.push({ formula: `SUMIFS(${D}!$${COL[c][0]}:$${COL[c][0]},${D}!$${x.criterio}:$${x.criterio},$A${n}${solo})`, result: r }, { formula: `SUMIFS(${D}!$${COL[c][1]}:$${COL[c][1]},${D}!$${x.criterio}:$${x.criterio},$A${n}${solo})`, result: f },
           { formula: `${cr}${n}-${cf}${n}`, result: r - f }, { formula: `IF(${cf}${n}=0,"",${cd}${n}/${cf}${n})`, result: pctDi(r, f) ?? "" });
       });
       celle.push({ formula: `B${n}+F${n}+J${n}`, result: tr }, { formula: `C${n}+G${n}+K${n}`, result: tf }, { formula: `N${n}-O${n}`, result: tr - tf }, { formula: `IF(O${n}=0,"",P${n}/O${n})`, result: pctDi(tr, tf) ?? "" }, ...x.extra);
-      const riga = recap.addRow(celle);
+      const riga = ws.addRow(celle);
       if (x.fmt) riga.getCell(1).numFmt = x.fmt;
       riga.getCell(1).alignment = { horizontal: "left" };
       [...CATEGORIE, "tutte" as const].forEach((c, i) => { const [r, f] = c === "tutte" ? [tr, tf] : x.valori[c]; riga.getCell(4 + i * 4).numFmt = "+0;-0;0"; coloraPct(riga.getCell(5 + i * 4), pctDi(r, f)); });
     }
-    const ultima = recap.rowCount, n = ultima + 1;
+    const ultima = ws.rowCount, n = ultima + 1;
     if (righe.length) {
       const somme = righe.reduce((t, x) => { CATEGORIE.forEach((c) => { t[c][0] += x.valori[c][0]; t[c][1] += x.valori[c][1]; }); return t; }, { next: [0, 0], same: [0, 0], mfn: [0, 0] } as Record<Categoria, [number, number]>);
       const tr = CATEGORIE.reduce((t, c) => t + somme[c][0], 0), tf = CATEGORIE.reduce((t, c) => t + somme[c][1], 0);
@@ -99,19 +101,19 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
         const [r, f] = c === "tutte" ? [tr, tf] : somme[c], cr = lettera(2 + i * 4), cf = lettera(3 + i * 4), cd = lettera(4 + i * 4);
         celle.push({ formula: `SUM(${cr}${primaRiga}:${cr}${ultima})`, result: r }, { formula: `SUM(${cf}${primaRiga}:${cf}${ultima})`, result: f }, { formula: `${cr}${n}-${cf}${n}`, result: r - f }, { formula: `IF(${cf}${n}=0,"",${cd}${n}/${cf}${n})`, result: pctDi(r, f) ?? "" });
       });
-      const riga = recap.addRow(celle);
+      const riga = ws.addRow(celle);
       riga.eachCell((c) => { c.font = { ...(c.font ?? {}), bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRIGIO } }; });
       [...CATEGORIE, "tutte" as const].forEach((c, i) => { const [r, f] = c === "tutte" ? [tr, tf] : somme[c]; riga.getCell(4 + i * 4).numFmt = "+0;-0;0"; coloraPct(riga.getCell(5 + i * 4), pctDi(r, f)); riga.getCell(5 + i * 4).font = { ...riga.getCell(5 + i * 4).font, bold: true }; });
     }
-    recap.addRow([]);
+    ws.addRow([]);
     return { prima: primaRiga, ultima };
   };
   const valori = (x: { rotte: Record<Categoria, number>; forecast: Record<Categoria, number> }) => Object.fromEntries(CATEGORIE.map((c) => [c, [x.rotte[c], x.forecast[c]]])) as Record<Categoria, [number, number]>;
   const diStazione = (s: ConfrontoStazione) => Object.fromEntries(CATEGORIE.map((c) => [c, [s[c].rotte, s[c].forecast]])) as Record<Categoria, [number, number]>;
   const fonteDi = (s: ConfrontoStazione) => (s.giorniHarmony.length === 0 ? "giro (eseguite)" : s.giorniHarmony.length === s.giorni.length ? "Harmony (pagate)" : `Harmony ${s.giorniHarmony.length} giorni su ${s.giorni.length}, poi giro`);
-  tabella("Station per station", "DS", stazioni.map((s) => ({ chiave: s.stazione, criterio: "C" as const, valori: diStazione(s), extra: [s.giorni.length, fonteDi(s)] })), ["Giorni confrontati", "Da dove vengono le rotte"]);
+  tabella(recap, "Station per station", "DS", stazioni.map((s) => ({ chiave: s.stazione, criterio: "C" as const, valori: diStazione(s), extra: [s.giorni.length, fonteDi(s)] })), ["Giorni confrontati", "Da dove vengono le rotte"]);
   const etichette = giorni.map((g) => `${giornoSett(g.data)} ${dataIt(g.data)}`);
-  const pg = tabella("Giorno per giorno, tutte le station", "Data", giorni.map((g: GiornoConfronto, i) => ({ chiave: comeData(g.data), criterio: "A" as const, valori: valori(g), extra: [etichette[i], FONTE[g.fonte]], fmt: "dd/mm/yyyy" })), ["Giorno", "Da dove vengono le rotte"]);
+  const pg = tabella(recap, "Giorno per giorno, tutte le station", "Data", giorni.map((g: GiornoConfronto, i) => ({ chiave: comeData(g.data), criterio: "A" as const, valori: valori(g), extra: [etichette[i], FONTE[g.fonte]], fmt: "dd/mm/yyyy" })), ["Giorno", "Da dove vengono le rotte"]);
   if (giorni.length) {
     // il grafico sta sotto le tabelle e legge le celle della tabella per giorno: colonna O forecast, N rotte, R il nome del giorno
     const titolo = recap.addRow(["Grafico: forecast contro rotte, giorno per giorno (tutte le station, tutti i tipi)"]);
@@ -124,6 +126,16 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
       serie: [{ nome: "Forecast", celle: `$O$${pg.prima}:$O$${pg.ultima}`, valori: giorni.map((g) => tot(g.forecast)), colore: "98A2B3" }, { nome: "Rotte", celle: `$N$${pg.prima}:$N$${pg.ultima}`, valori: giorni.map((g) => tot(g.rotte)), colore: "257DE0" }],
       da: { col: 0, riga }, a: { col: 11, riga: riga + RIGHE_GRAFICO },
     });
+  }
+
+  // foglio «Station per station»: per ogni DS i suoi giorni, tipo per tipo (formule sul dettaglio, per giorno e DS)
+  perSt.columns = [{ width: 16 }, ...Array.from({ length: 16 }, () => ({ width: 10.5 })), { width: 11 }, { width: 26 }];
+  perSt.addRow([`Rotte contro forecast, station per station e giorno per giorno — settimana ${d.settimana}`]).font = { bold: true, size: 14 };
+  perSt.addRow(["Una tabella per station: una riga per giorno confrontato, con next day, same day e MFN pickup. Il totale di ogni tabella è la riga della station nel foglio «Recap»."]).font = { color: { argb: "FF667085" } };
+  perSt.addRow([]);
+  for (const st of stazioni) {
+    tabella(perSt, `${st.stazione}${st.mancanti.length ? ` (non ancora scaricati: ${st.mancanti.map((g) => `${giornoSett(g)} ${dataIt(g)}`).join(", ")})` : ""}`, "Data",
+      st.dettaglio.map((g) => ({ chiave: comeData(g.data), criterio: "A" as const, ds: st.stazione, valori: valori(g), extra: [`${giornoSett(g.data)} ${dataIt(g.data)}`, FONTE[g.fonte]], fmt: "dd/mm/yyyy" })), ["Giorno", "Da dove vengono le rotte"]);
   }
 
   const mancanti = d.stazioni.filter((s) => s.mancanti.length);
