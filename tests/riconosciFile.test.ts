@@ -37,6 +37,8 @@ describe("riconoscimento dei file", () => {
   it("file da non caricare: si dice cosa farne", () => {
     expect(daNonCaricare("Ripartizioni Temps 11 2026.xlsx")?.cosa).toMatch(/non serve/);
     expect(daNonCaricare("SIC_DER1_Novembre.pdf")?.cosa).toMatch(/sessione/);
+    expect(daNonCaricare("Report FER_PERM. 30.11.26.xlsx")?.cosa).toMatch(/stessi saldi/);
+    expect(daNonCaricare("b128d4d8-Report_FER_PERM._30.11.26.xlsx")?.nonServe).toBe(true);
     expect(daNonCaricare("EUROPCAR NOVEMBRE 2026.xlsx")).toBeNull();
   });
   it("stessa pagina: conta il percorso, non le schede", () => {
