@@ -88,7 +88,7 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
     versGia ?? versioniForecast(),
     db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(da + "T00:00:00Z") } }, select: { ds: true, data: true, classe: true, quantita: true, avere: true } }),
     // rotte pagate secondo Harmony degli ultimi giorni (gruppi contati dal database): servono per i giorni passati non ancora in fattura
-    db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: addGiorni(oggi, -35), lt: oggi }, daVerificare: false }, _count: { _all: true } }).catch(() => []),
+    db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: addGiorni(oggi, -35), lt: oggi } }, _count: { _all: true } }).catch(() => []),
   ]);
   // "ultimo" = per station, giorno e linea il file con versione più alta (settimana di emissione), poi caricato più tardi:
   // ricaricare un file vecchio non scavalca i nuovi e le classi sparite dalla versione nuova non sopravvivono

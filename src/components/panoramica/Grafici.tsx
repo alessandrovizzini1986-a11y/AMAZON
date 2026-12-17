@@ -293,6 +293,52 @@ export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200 }: { p
   );
 }
 
+/**
+ * Colonne affiancate: per ogni periodo una colonna per serie, una accanto all'altra (per esempio forecast e rotte di ogni giorno).
+ * Un valore che manca resta vuoto. Sopra ogni colonna il suo numero; passando sopra, i valori e la differenza tra le prime due serie.
+ */
+export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220 }: { periodi: { chiave: string; etichetta: string; nome: string; valori: (number | null)[]; nota?: string }[]; serie: { nome: string; colore: string }[]; descrizione: string; altezza?: number }) {
+  const [sel, setSel] = useState<number | null>(null);
+  const max = Math.max(1, ...periodi.flatMap((p) => p.valori.map((x) => x ?? 0)));
+  const tk = tacche(0, max, 3), hi = tk[tk.length - 1];
+  if (!periodi.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
+  return (
+    <figure className="m-0">
+      <Legenda voci={serie.map((s) => ({ ...s, forma: "quadro" as const }))} />
+      <div className="relative" style={{ height: altezza }} role="img" aria-label={descrizione}>
+        <div className="absolute left-0 w-12" style={{ top: 18, bottom: 24 }} aria-hidden>{tk.map((t) => <span key={t} className="absolute right-2 translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-muted" style={{ bottom: `${(t / hi) * 100}%` }}>{asse(t, "numero")}</span>)}</div>
+        <div className="absolute right-0" style={{ left: 48, top: 18, bottom: 24 }}>
+          {tk.map((t) => <span key={t} aria-hidden className="absolute inset-x-0 border-t" style={{ bottom: `${(t / hi) * 100}%`, borderColor: GRIGLIA }} />)}
+          <div className="absolute inset-0 flex items-end">
+            {periodi.map((p, i) => {
+              const [a, b] = p.valori, diff = a != null && b != null ? b - a : null;
+              return (
+                <div key={p.chiave} className="relative flex h-full flex-1 items-end justify-center gap-[2px] px-1" onPointerEnter={() => setSel(i)} onPointerLeave={() => setSel(null)} onPointerDown={() => setSel(i)}>
+                  {p.valori.map((x, j) => (
+                    <span key={j} className="flex h-full w-full max-w-[30px] flex-col items-center justify-end">
+                      {x != null && <span className={`mb-0.5 text-[11px] tabular-nums ${sel === i ? "font-semibold text-ink" : "text-ink-muted"} ${periodi.length > 5 && sel !== i ? "hidden sm:inline" : ""}`}>{fmt(x, "numero")}</span>}
+                      {x != null && <span aria-hidden className="w-full" style={{ height: `${(x / hi) * 100}%`, minHeight: 2, background: serie[j].colore, borderRadius: "4px 4px 0 0" }} />}
+                    </span>
+                  ))}
+                  {sel === i && (
+                    <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${i > periodi.length / 2 ? "right-1/2" : "left-1/2"}`}>
+                      <div className="mb-1 font-semibold text-ink">{p.nome}</div>
+                      {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><span aria-hidden className="inline-block h-2 w-2 rounded-[2px]" style={{ background: s.colore }} />{s.nome}</span><b className="tabular-nums text-ink">{p.valori[j] == null ? "—" : fmt(p.valori[j]!, "numero")}</b></div>)}
+                      {diff != null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{diff > 0 ? "+" : ""}{fmt(diff, "numero")}{a ? ` (${diff > 0 ? "+" : ""}${((diff / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%)` : ""}</b></div>}
+                      {p.nota && <div className="mt-1 max-w-[200px] text-[11px] leading-snug text-ink-muted">{p.nota}</div>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="absolute bottom-0 right-0 flex h-5" style={{ left: 48 }} aria-hidden>{periodi.map((p, i) => <span key={p.chiave} className={`flex-1 text-center text-[11px] ${sel === i ? "font-semibold text-ink" : "text-ink-muted"}`}>{p.etichetta}</span>)}</div>
+      </div>
+    </figure>
+  );
+}
+
 // ───────────────────────── scintilla ─────────────────────────
 
 /** Andamento in piccolo dentro un numero grande: solo la forma, senza assi; l'ultimo punto è segnato. */

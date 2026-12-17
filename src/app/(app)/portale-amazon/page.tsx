@@ -5,7 +5,9 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { db } from "@/lib/db";
 import { FONTI } from "@/lib/portale-sync/catalogo";
 import { PORTALE, VERSIONE_SEGNALIBRO } from "@/lib/portale-sync/giro";
-import { CATEGORIE, NOMI_CATEGORIA } from "@/lib/portale-sync/rotte-vs-forecast";
+import { CATEGORIE, NOMI_CATEGORIA, confronto } from "@/lib/portale-sync/rotte-vs-forecast";
+import { ColonneAffiancate } from "@/components/panoramica/Grafici";
+import { COLORI } from "@/components/panoramica/colori";
 import { impostazioniGiro, oggiRoma, requireGiro, rotteForecastSettimana, scadenzeGiro, statoDatiAmazon } from "@/lib/portale-sync/server";
 import { can, type Action } from "@/lib/rbac";
 import { Segnalibro } from "./Segnalibro";
@@ -48,11 +50,12 @@ const RECAP: { href: string; label: string; descr: string; perm?: Action; superA
   { href: "/presenze", label: "Presenze", descr: "pacchi del portale nei giorni senza CSV", perm: "presenze.view" },
 ];
 
-export default async function PortaleAmazonPage() {
+export default async function PortaleAmazonPage({ searchParams }: { searchParams: Promise<{ settimana?: string }> }) {
+  const settimanaChiesta = (await searchParams).settimana;
   const user = await requireGiro();
   const oggi = oggiRoma();
   const [rf, scad, { orario, soglia, budget }, ultimo, errori, dati, har, hg, mioGiro] = await Promise.all([
-    rotteForecastSettimana(oggi),
+    rotteForecastSettimana(oggi, settimanaChiesta),
     scadenzeGiro(oggi),
     impostazioniGiro(),
     db.portaleImport.findFirst({ where: { versioneEstrattore: { startsWith: "giro:" } }, orderBy: { creatoIl: "desc" } }),
@@ -146,11 +149,16 @@ export default async function PortaleAmazonPage() {
       </section>
 
       <section id="forecast" className="card scroll-mt-20 p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Rotte di questa settimana contro il forecast<Guida
+        <h2 id="rotte-forecast" className="mb-1 scroll-mt-4 text-[19px] font-semibold">{rf.inCorso ? "Rotte di questa settimana contro il forecast" : `Rotte della settimana ${rf.settimana} contro il forecast`}<Guida
           cosa="Quante rotte Amazon ci ha dato questa settimana (domenica-sabato) rispetto al forecast, solo nei giorni per cui le rotte sono già scaricate: mele con mele."
           da="Una fonte sola per ogni giorno e DS: le rotte che Amazon paga secondo Harmony (Rotte e km pagati, più sotto) dove ci sono già; dove mancano, le rotte eseguite lette dal giro di ogni giorno. Forecast: i file PROF next/same caricati in Forecast."
           come={`Per ogni DS entrano solo i giorni chiusi (fino a ieri) con le rotte scaricate, e il forecast degli stessi giorni. Le rotte si contano come le paga Amazon: next day = rotte con più di ${soglia} pacchi consegnati (cargo bike 2 blocchi = 1 rotta); MFN pickup = ogni rotta (i pickup non consegnano pacchi); same day = ciclo del mattino più il maggiore dei due cicli del pomeriggio (A + max(B, C), come fatture e forecast). Tipi come nel file forecast. Verificato sulle fatture: stesse rotte o quasi. Forecast: ultima versione per DS e giorno, come nella pagina Forecast. Oggi sta a parte: le rotte di metà giornata sono provvisorie.`}
           perche="Per sapere se Amazon ci dà più o meno rotte del previsto senza aspettare le fatture, e senza falsi allarmi nei giorni non ancora scaricati." /></h2>
+        <div className="mb-2 flex flex-wrap gap-2 text-sm print:hidden">
+          <Link href={`/portale-amazon?settimana=${rf.settimanaPrima}#rotte-forecast`} className="btn-secondary">← Settimana prima ({rf.settimanaPrima})</Link>
+          {!rf.inCorso && <Link href="/portale-amazon#rotte-forecast" className="btn-secondary">Settimana in corso</Link>}
+          {rf.totale.giorni.length > 0 && <a href={`/api/portale-amazon/rotte-forecast${rf.inCorso ? "" : `?settimana=${rf.settimana}`}`} className="btn-primary">Scarica Excel (recap e giorno per giorno)</a>}
+        </div>
         {rf.totale.giorni.length ? (
           <>
             <p className="mb-1 text-sm">Settimana <b>{rf.settimana}</b>, giorni confrontati: <b>{rf.totale.giorni.map(giorno).join(", ")}</b>.</p>
@@ -196,6 +204,67 @@ export default async function PortaleAmazonPage() {
                   </tbody>
                 </table>
                 <p className="mt-2 text-xs text-ink-muted">Le DS (DLZ3 in DLZ2, DVN5 e DVN6 in DVN1, come in fattura). * = qualche giorno della DS non è ancora scaricato e resta fuori dal confronto; passa il mouse sulla DS per vedere i giorni confrontati.</p>
+              </div>
+            </details>
+            <div className="mt-3 rounded-control border border-line p-3">
+              <h3 className="mb-2 font-semibold">La settimana giorno per giorno: forecast contro rotte<Guida cosa="Per ogni giorno della settimana Amazon la colonna grigia è il forecast e quella blu le rotte date da Amazon (tutti i tipi, tutte le station). I giorni non ancora chiusi hanno solo il forecast; oggi, se il giro è fatto, ha le rotte già assegnate ed è provvisorio." da="Gli stessi numeri della tabella «Giorno per giorno» qui sotto: Harmony dove c'è, altrimenti il giro; forecast dai file PROF." come="Nei giorni confrontati rotte e forecast sono delle stesse DS (quelle con il giorno scaricato). Nei giorni che devono ancora venire il forecast è di tutte le station." perche="Per vedere a colpo d'occhio in quali giorni Amazon ha dato meno rotte del previsto e quanto forecast resta nella settimana." /></h3>
+              <ColonneAffiancate descrizione={`Forecast e rotte per giorno della settimana ${rf.settimana}`} serie={[{ nome: "Forecast", colore: COLORI.grigio }, { nome: "Rotte", colore: COLORI.blu }]}
+                periodi={rf.grafico.map((g) => ({ chiave: g.data, etichetta: giorno(g.data), nome: giorno(g.data), valori: [g.forecast, g.rotte], nota: g.stato === "oggi" ? "Oggi: rotte già assegnate, provvisorie, fuori dal totale." : g.stato === "futuro" ? "Giorno non ancora chiuso: c'è solo il forecast di tutte le station." : g.stato === "manca" ? "Rotte non ancora scaricate: non è zero." : g.senza ? `Solo le DS con il giorno scaricato: mancano ${g.senza.join(", ")}.` : undefined }))} />
+              {rf.grafico.some((g) => g.senza) && <p className="mt-1 text-xs text-warn">Giorni con qualche DS ancora da scaricare (colonne più basse del vero): {rf.grafico.filter((g) => g.senza).map((g) => `${giorno(g.data)} senza ${g.senza!.join(", ")}`).join(" · ")}.</p>}
+            </div>
+            <details id="giorni" className="mt-2 rounded-control border border-line">
+              <summary className="cursor-pointer px-3 py-2 font-semibold">Giorno per giorno</summary>
+              <div className="overflow-x-auto p-2">
+                <h3 className="mb-1 font-semibold">Tutte le station, tipo per tipo<Guida cosa="Per ogni giorno confrontato le rotte di tutte le station contro il forecast dello stesso giorno, divise in next day, same day e MFN pickup." da="Gli stessi dati della tabella per station: Harmony dove c'è, altrimenti il giro; forecast dai file PROF." come="Ogni riga somma le DS che in quel giorno hanno le rotte scaricate. La riga Totale è uguale al totale della tabella per station." perche="Per vedere in quale giorno Amazon ha dato più o meno rotte del previsto." /></h3>
+                <table className="table-base text-sm">
+                  <thead>
+                    <tr><ThSpiegato rowSpan={2} cosa="Giorno confrontato (chiuso, con le rotte scaricate).">Giorno</ThSpiegato>{[...CATEGORIE, "tutte" as const].map((c) => <th key={c} colSpan={3}>{c === "tutte" ? "Totale" : NOMI_CATEGORIA[c]}</th>)}<ThSpiegato rowSpan={2} cosa="Da dove vengono le rotte del giorno." come="Harmony = rotte pagate da Amazon; giro = rotte eseguite lette dal portale; Harmony e giro = alcune DS con l'una, altre con l'altro.">Fonte</ThSpiegato></tr>
+                    <tr>{[...CATEGORIE, "tutte" as const].flatMap((c) => [
+                      <ThSpiegato key={`${c}r`} cosa="Rotte date da Amazon nel giorno." da="Harmony o giro">Rotte</ThSpiegato>,
+                      <ThSpiegato key={`${c}f`} cosa="Rotte del forecast dello stesso giorno, per le stesse DS." da="file PROF next/same, pagina Forecast">Forecast</ThSpiegato>,
+                      <ThSpiegato key={`${c}d`} cosa="Rotte meno forecast, in valore e in percentuale sul forecast." come="Rotte − forecast; % = differenza ÷ forecast.">Δ</ThSpiegato>,
+                    ])}</tr>
+                  </thead>
+                  <tbody>
+                    {rf.totale.dettaglio.map((g) => (
+                      <tr key={g.data}>
+                        <td className="whitespace-nowrap">{giorno(g.data)}</td>
+                        {[...CATEGORIE, "tutte" as const].flatMap((c) => { const k = c === "tutte" ? confronto(g.rotte.next + g.rotte.same + g.rotte.mfn, g.forecast.next + g.forecast.same + g.forecast.mfn) : confronto(g.rotte[c], g.forecast[c]); return [
+                          <td key={`${c}r`} className="tabular-nums">{k.rotte}</td>,
+                          <td key={`${c}f`} className="tabular-nums">{k.forecast}</td>,
+                          <td key={`${c}d`} className={`tabular-nums ${colore(k.differenzaPct)}`}>{segno(k.differenza)} ({pct(k.differenzaPct)})</td>,
+                        ]; })}
+                        <td className="text-xs">{g.fonte === "harmony" ? "Harmony" : g.fonte === "giro" ? "giro" : "Harmony e giro"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr className="font-semibold"><td>Totale</td>{[...CATEGORIE, "tutte" as const].flatMap((c) => [
+                    <td key={`${c}r`} className="tabular-nums">{rf.totale[c].rotte}</td>,
+                    <td key={`${c}f`} className="tabular-nums">{rf.totale[c].forecast}</td>,
+                    <td key={`${c}d`} className={`tabular-nums ${colore(rf.totale[c].differenzaPct)}`}>{segno(rf.totale[c].differenza)} ({pct(rf.totale[c].differenzaPct)})</td>,
+                  ])}<td /></tr></tfoot>
+                </table>
+                <h3 className="mb-1 mt-4 font-semibold">Station per station, tutti i tipi insieme<Guida cosa="Per ogni giorno e DS le rotte contro il forecast (tutti i tipi insieme) e la differenza in percentuale." da="Gli stessi dati della tabella per station." come="Rotte / forecast del giorno; sotto, la differenza in % sul forecast. «—» = giorno della DS non ancora scaricato: non è zero." perche="Per trovare la station e il giorno che spiegano la differenza della settimana. Il dettaglio per tipo di ogni DS è nell'Excel." /></h3>
+                <table className="table-base text-sm">
+                  <thead><tr>
+                    <ThSpiegato cosa="Giorno confrontato.">Giorno</ThSpiegato>
+                    {rf.stazioni.map((x) => <ThSpiegato key={x.stazione} cosa={`Rotte di ${x.stazione} contro il forecast del giorno.`} come="Rotte / forecast, e sotto la differenza in % sul forecast." da="Harmony o giro; file PROF">{x.stazione}</ThSpiegato>)}
+                    <ThSpiegato cosa="Somma delle DS che hanno il giorno scaricato." come="Rotte / forecast, e sotto la differenza in %.">Totale</ThSpiegato>
+                  </tr></thead>
+                  <tbody>
+                    {rf.totale.dettaglio.map((g) => (
+                      <tr key={g.data}>
+                        <td className="whitespace-nowrap">{giorno(g.data)}</td>
+                        {[...rf.stazioni.map((x) => x.dettaglio.find((y) => y.data === g.data) ?? null), g].map((y, i) => {
+                          if (!y) return <td key={i} className="text-ink-muted">—</td>;
+                          const k = confronto(y.rotte.next + y.rotte.same + y.rotte.mfn, y.forecast.next + y.forecast.same + y.forecast.mfn);
+                          return <td key={i} className={`tabular-nums ${i === rf.stazioni.length ? "font-semibold" : ""}`}>{k.rotte} / {k.forecast}<span className={`block text-xs ${colore(k.differenzaPct)}`}>{segno(k.differenza)} ({pct(k.differenzaPct)})</span></td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr className="font-semibold"><td>Totale</td>{[...rf.stazioni, rf.totale].map((x) => <td key={x.stazione} className="tabular-nums">{x.tutte.rotte} / {x.tutte.forecast}<span className={`block text-xs ${colore(x.tutte.differenzaPct)}`}>{segno(x.tutte.differenza)} ({pct(x.tutte.differenzaPct)})</span></td>)}</tr></tfoot>
+                </table>
               </div>
             </details>
           </>
@@ -296,7 +365,7 @@ export default async function PortaleAmazonPage() {
                           <td key={s} className="tabular-nums">{!g ? <span className="text-ink-muted">manca</span> : <>
                             {g.rotte.toLocaleString("it-IT")} · {g.km.toLocaleString("it-IT")} km{g.rotteSwa ? <span className="text-ink-muted"> ({g.rotteSwa} SWA)</span> : null}
                             {g.provvisorie > 0 && <span className="block text-xs text-warn">{g.provvisorie} provvisorie</span>}
-                            {g.daVerificare > 0 && <span className="block text-xs text-danger">{g.daVerificare} escluse da decidere</span>}
+                            {g.daVerificare > 0 && <span className="block text-xs text-ink-muted">di cui {g.daVerificare} {g.daVerificare === 1 ? "esclusa" : "escluse"}, contate come pagate</span>}
                             {g.swaMancanti.length > 0 && <span className="block text-xs text-warn" title="Numeri che mancano nella sequenza SWAIN del giorno: di solito SWA chieste ad Amazon e non ancora entrate. È un indizio, non una prova.">mancano {g.swaMancanti.join(", ")}</span>}
                             {g.kmPrima !== null && g.kmPrima !== g.km && <span className="block text-xs text-ink-muted">Δ {g.km > g.kmPrima ? "+" : ""}{(g.km - g.kmPrima).toLocaleString("it-IT")} km dal file prima</span>}
                           </>}</td>

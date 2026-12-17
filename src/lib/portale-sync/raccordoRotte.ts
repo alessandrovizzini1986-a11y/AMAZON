@@ -8,7 +8,7 @@ import { raccordoHarmonyFattura, rotteFatturaPerGiorno, rottePagateHarmony, type
  */
 export async function raccordoRotteHarmony(giorni = 70): Promise<{ righe: RaccordoRotte[]; harmonyDal: string | null; harmonyAl: string | null }> {
   const dal = new Date(Date.now() - giorni * 86400000).toISOString().slice(0, 10);
-  const h = await db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: dal }, daVerificare: false }, _count: { _all: true } });
+  const h = await db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: dal } }, _count: { _all: true } });
   if (!h.length) return { righe: [], harmonyDal: null, harmonyAl: null };
   const date = h.map((x) => x.data).sort();
   const f = await db.amazonInvoiceLine.groupBy({

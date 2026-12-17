@@ -100,10 +100,10 @@ describe("Harmony: casi del file", () => {
     expect(f.giorni[0].swaMancanti).toEqual(["SWAIN1", "SWAIN2"]);
   });
 
-  it("escluso di un tipo nuovo: non si conta e si segnala", () => {
+  it("escluso di un tipo nuovo: si conta come pagato (provvisorio) e si segnala", () => {
     const t = [TESTA, riga({ percorso: "R9", tipo: "Standard Parcel", km: "90", escluso: "sì" }), riga({ percorso: "R1", km: "50" })].join("\n");
     const f = leggiFileHarmony(t);
-    expect([f.giorni[0].rotte, f.giorni[0].km, f.giorni[0].daVerificare]).toEqual([1, 50, 1]);
+    expect([f.giorni[0].rotte, f.giorni[0].km, f.giorni[0].daVerificare, f.giorni[0].provvisorie]).toEqual([2, 140, 1, 1]);
     expect(f.avvisi[0]).toMatch(/R9.*non è una SWA/);
   });
 

@@ -18,7 +18,11 @@ export interface RigaForecast { data: string; stazione: string; next: number; sa
 
 export interface Confronto { rotte: number; forecast: number; differenza: number; differenzaPct: number | null }
 export type PerTipo = Record<Categoria | 'tutte', Confronto>;
+/** Un giorno confrontato di una DS (o di tutte): le rotte e il forecast che entrano nei totali, tipo per tipo. */
+export interface GiornoConfronto { data: string; fonte: 'harmony' | 'giro' | 'misto'; rotte: Record<Categoria, number>; forecast: Record<Categoria, number> }
 export interface ConfrontoStazione extends PerTipo {
+  /** i giorni confrontati uno per uno: sommati danno i totali della riga (nel totale: somma delle DS per giorno) */
+  dettaglio: GiornoConfronto[];
   stazione: string;            // DS, '*' = totale
   giorni: string[];            // giorni confrontati (rotte scaricate)
   mancanti: string[];          // giorni chiusi con forecast ma senza rotte scaricate: non entrano nel confronto
@@ -36,6 +40,8 @@ export interface SettimanaVsForecast {
   totale: ConfrontoStazione;            // somma delle station, solo sui loro giorni confrontati
   oggi: { data: string; perStazione: { stazione: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number> }[] } | null;
   forecastSettimanaIntera: number;
+  /** tutti i giorni della settimana, per il grafico: nei giorni confrontati rotte e forecast delle stesse DS; negli altri il forecast di tutte le station e le rotte vuote (oggi: quelle già assegnate, provvisorie). null = non c'è, mai zero */
+  grafico: { data: string; forecast: number | null; rotte: number | null; stato: 'chiuso' | 'manca' | 'oggi' | 'futuro'; /** DS con il forecast ma senza le rotte scaricate in un giorno chiuso: restano fuori dalle due colonne di quel giorno */ senza?: string[] }[];
 }
 
 export const confronto = (rotte: number, forecast: number): Confronto => ({
@@ -96,9 +102,21 @@ const vuoto = (): Record<Categoria, number> => ({ next: 0, same: 0, mfn: 0 });
  * Una sola verità per giorno e DS (titolare 16/12/2026): dove c'è Harmony (`pagate`, chiave "data|DS", rotte contate come la
  * fattura) valgono le rotte che Amazon paga; dove non c'è, le rotte eseguite del giro.
  */
+/** I giorni di più DS sommati giorno per giorno: la fonte è «misto» se nello stesso giorno una DS ha Harmony e un'altra il giro. */
+export function perGiorno(stazioni: Pick<ConfrontoStazione, 'dettaglio'>[]): GiornoConfronto[] {
+  const m = new Map<string, GiornoConfronto>();
+  for (const g of stazioni.flatMap((x) => x.dettaglio)) {
+    const t = m.get(g.data);
+    if (!t) { m.set(g.data, { data: g.data, fonte: g.fonte, rotte: { ...g.rotte }, forecast: { ...g.forecast } }); continue; }
+    if (t.fonte !== g.fonte) t.fonte = 'misto';
+    for (const c of CATEGORIE) { t.rotte[c] += g.rotte[c]; t.forecast[c] += g.forecast[c]; }
+  }
+  return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
+}
+
 export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[], oggi: string,
-  opz: { soglia?: number; mappa?: Map<string, Categoria>; coperti: Set<string>; live?: RigaRotta[]; pagate?: Map<string, Record<Categoria, number>> }): SettimanaVsForecast {
-  const sett = settimanaAmazon(oggi).etichetta;
+  opz: { soglia?: number; mappa?: Map<string, Categoria>; coperti: Set<string>; live?: RigaRotta[]; pagate?: Map<string, Record<Categoria, number>>; /** una settimana Amazon già passata, al posto di quella di `oggi` */ settimana?: string }): SettimanaVsForecast {
+  const sett = opz.settimana ?? settimanaAmazon(oggi).etichetta;
   const { da, a } = intervalloPeriodo(sett, 'settimana_amazon');
   const ieri = addGiorni(oggi, -1);
   const fatte = rottePerGiorno(rotte.filter((r) => r.data >= da && r.data <= ieri), opz);
@@ -108,7 +126,7 @@ export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[],
 
   const stazioni2 = [...new Set([...stazioni, ...[...(opz.pagate?.keys() ?? [])].filter((k) => k >= da && k.slice(0, 10) <= ieri).map((k) => k.split('|')[1])])].sort();
   const perStazione = stazioni2.map((s): ConfrontoStazione => {
-    const r = vuoto(), f = vuoto(), giorni: string[] = [], mancanti: string[] = [], giorniHarmony: string[] = [];
+    const r = vuoto(), f = vuoto(), giorni: string[] = [], mancanti: string[] = [], giorniHarmony: string[] = [], dettaglio: GiornoConfronto[] = [];
     let eseguite = 0, conGiro = 0, pagateHarmony = 0;
     for (let d = da; d <= ieri && d <= a; d = addGiorni(d, 1)) {
       const fd = fAt(d, s), pagate = opz.pagate?.get(`${d}|${s}`), delGiro = opz.coperti.has(`${d}|${s}`);
@@ -118,14 +136,16 @@ export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[],
         giorniHarmony.push(d); pagateHarmony += CATEGORIE.reduce((t, c) => t + pagate[c], 0);
         if (delGiro) { conGiro++; eseguite += CATEGORIE.reduce((t, c) => t + (fatte.get(`${d}|${s}|${c}`) ?? 0), 0); }
       }
-      for (const c of CATEGORIE) { r[c] += pagate ? pagate[c] : fatte.get(`${d}|${s}|${c}`) ?? 0; f[c] += fd[c]; }
+      const rd = vuoto();
+      for (const c of CATEGORIE) { rd[c] = pagate ? pagate[c] : fatte.get(`${d}|${s}|${c}`) ?? 0; r[c] += rd[c]; f[c] += fd[c]; }
+      dettaglio.push({ data: d, fonte: pagate ? 'harmony' : 'giro', rotte: rd, forecast: fd });
     }
-    return { stazione: s, giorni, mancanti, giorniHarmony, pagateHarmony, eseguiteGiro: giorniHarmony.length && conGiro === giorniHarmony.length ? eseguite : null,
+    return { stazione: s, giorni, mancanti, giorniHarmony, pagateHarmony, dettaglio, eseguiteGiro: giorniHarmony.length && conGiro === giorniHarmony.length ? eseguite : null,
       next: confronto(r.next, f.next), same: confronto(r.same, f.same), mfn: confronto(r.mfn, f.mfn), tutte: confronto(r.next + r.same + r.mfn, f.next + f.same + f.mfn) };
   });
   const somma = (c: Categoria | 'tutte') => confronto(perStazione.reduce((t, x) => t + x[c].rotte, 0), perStazione.reduce((t, x) => t + x[c].forecast, 0));
   const totale: ConfrontoStazione = {
-    stazione: '*', giorni: [...new Set(perStazione.flatMap((x) => x.giorni))].sort(), mancanti: [...new Set(perStazione.flatMap((x) => x.mancanti))].sort(),
+    stazione: '*', dettaglio: perGiorno(perStazione), giorni: [...new Set(perStazione.flatMap((x) => x.giorni))].sort(), mancanti: [...new Set(perStazione.flatMap((x) => x.mancanti))].sort(),
     giorniHarmony: [...new Set(perStazione.flatMap((x) => x.giorniHarmony))].sort(), pagateHarmony: perStazione.reduce((t, x) => t + x.pagateHarmony, 0),
     eseguiteGiro: perStazione.some((x) => x.giorniHarmony.length) && perStazione.every((x) => !x.giorniHarmony.length || x.eseguiteGiro !== null) ? perStazione.reduce((t, x) => t + (x.eseguiteGiro ?? 0), 0) : null,
     next: somma('next'), same: somma('same'), mfn: somma('mfn'), tutte: somma('tutte'),
@@ -138,5 +158,14 @@ export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[],
     const st = [...new Set([...live.map((x) => x.stazione), ...fc.filter((f) => f.data === oggi).map((f) => f.stazione)])].sort();
     oggiOut = { data: oggi, perStazione: st.map((s) => ({ stazione: s, rotte: { next: ass.get(`${oggi}|${s}|next`) ?? 0, same: ass.get(`${oggi}|${s}|same`) ?? 0, mfn: ass.get(`${oggi}|${s}|mfn`) ?? 0 }, forecast: fAt(oggi, s) })) };
   }
-  return { settimana: sett, da, a, giorni: totale.giorni, stazioni: perStazione, totale, oggi: oggiOut, forecastSettimanaIntera: fc.reduce((t, f) => t + f.next + f.same + f.mfn, 0) };
+  const somma3 = (x: Record<Categoria, number>) => x.next + x.same + x.mfn;
+  const grafico: SettimanaVsForecast['grafico'] = [];
+  for (let d = da; d <= a; d = addGiorni(d, 1)) {
+    const g = totale.dettaglio.find((x) => x.data === d);
+    if (g) { const senza = perStazione.filter((x) => x.mancanti.includes(d)).map((x) => x.stazione); grafico.push({ data: d, forecast: somma3(g.forecast), rotte: somma3(g.rotte), stato: 'chiuso', ...(senza.length ? { senza } : {}) }); continue; }
+    const f = fc.filter((x) => x.data === d).reduce((t, x) => t + x.next + x.same + x.mfn, 0);
+    const vive = oggiOut && d === oggi ? oggiOut.perStazione.reduce((t, x) => t + somma3(x.rotte), 0) : null;
+    grafico.push({ data: d, forecast: f > 0 ? f : null, rotte: vive, stato: vive !== null ? 'oggi' : d <= ieri ? 'manca' : 'futuro' });
+  }
+  return { settimana: sett, da, a, grafico, giorni: totale.giorni, stazioni: perStazione, totale, oggi: oggiOut, forecastSettimanaIntera: fc.reduce((t, f) => t + f.next + f.same + f.mfn, 0) };
 }
