@@ -108,7 +108,11 @@ export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget>
   ]);
   const versione = [giro._max.aggiornatoIl?.toISOString() ?? "", giro._count._all, forecast._max.caricatoIl?.toISOString() ?? "", forecast._count._all, harmony?._max.aggiornatoIl?.toISOString() ?? "", harmony?._count._all ?? 0].join("|");
   const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", oggi, versione], { revalidate: 3600 })();
-  return rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive });
+  // rotte annullate in ritardo da Amazon (Harmony): solo i giorni in cui il dato c'è, DLZ3 in DLZ2 e DVN5/DVN6 in DVN1
+  const annullate = await db.harmonyGiorno.findMany({ where: { data: { gte: da, lte: oggi }, annullateAmzl: { not: null } }, select: { data: true, stazione: true, annullateAmzl: true } }).catch(() => []);
+  const lateCancel = new Map<string, number>();
+  for (const g of annullate) { const k = `${g.data}|${dsAmazon(g.stazione)}`; lateCancel.set(k, (lateCancel.get(k) ?? 0) + (g.annullateAmzl ?? 0)); }
+  return rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive, lateCancel });
 }
 
 /**
