@@ -41,6 +41,9 @@ export type GiornoHarmony = {
   kmControllo: number | null;
   /** buchi nella sequenza SWAIN1…SWAINn del giorno: un indizio di SWA chieste e non ancora entrate, non una prova */
   swaMancanti: string[];
+  /** rotte che Amazon ha annullato in ritardo (colonna «Annullamento AMZL in ritardo» del Weekly Report): in fattura sono la
+   *  voce «AMZL Late Cancel», pagata a parte, e NON sono rotte. null = il riepilogo non c'è o non lo dice (non è zero) */
+  annullateAmzl: number | null;
 };
 
 export type FileHarmony = {
@@ -130,6 +133,26 @@ export function kmWeeklyReport(testo: string): Map<string, number> {
   return m;
 }
 
+/**
+ * Rotte annullate in ritardo da Amazon per station e giorno, dal «PROF Weekly Report» (colonna «Annullamento AMZL in ritardo»,
+ * una riga per tipo di servizio). Cella vuota = nessuna; «N/D» = Amazon non lo dice: quella riga non si conta. Un giorno
+ * senza righe leggibili non entra nella mappa (dato mancante, non zero). Se la colonna non c'è la mappa è vuota.
+ */
+export function annullateWeeklyReport(testo: string): Map<string, number> {
+  const [testa, ...corpo] = leggiCsv(testo);
+  const iD = testa?.indexOf("Data") ?? -1, iS = testa?.indexOf("Stazione") ?? -1, iA = testa?.findIndex((c) => /^Annullamento AMZL in ritardo\??$/i.test(c.trim())) ?? -1;
+  const m = new Map<string, number>();
+  if (iD < 0 || iS < 0 || iA < 0) return m;
+  for (const r of corpo) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r[iD] ?? "")) continue;
+    const v = (r[iA] ?? "").trim();
+    if (v !== "" && !/^\d+$/.test(v)) continue;
+    const k = `${stazioneDa(r[iS])}|${r[iD]}`;
+    m.set(k, (m.get(k) ?? 0) + (v === "" ? 0 : Number(v)));
+  }
+  return m;
+}
+
 const arr = (n: number) => Math.round(n * 100) / 100;
 const minimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
 const massimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort().at(-1) ?? null;
@@ -160,12 +183,12 @@ export function rotteHarmony(righe: RigaHarmony[]): RottaHarmony[] {
 
 
 /** Riepilogo per station e giorno. `kmControllo` dal Weekly Report, se c'è. */
-export function giorniHarmony(rotte: RottaHarmony[], kmControllo?: Map<string, number>): GiornoHarmony[] {
+export function giorniHarmony(rotte: RottaHarmony[], kmControllo?: Map<string, number>, annullate?: Map<string, number>): GiornoHarmony[] {
   const per = new Map<string, GiornoHarmony>();
   const swaVisti = new Map<string, Set<number>>();
   for (const r of rotte) {
     const k = `${r.stazione}|${r.data}`;
-    const g = per.get(k) ?? { data: r.data, stazione: r.stazione, rotte: 0, km: 0, rotteSwa: 0, kmSwa: 0, provvisorie: 0, daVerificare: 0, pacchi: 0, kmControllo: kmControllo?.has(k) ? kmControllo.get(k)! : null, swaMancanti: [] };
+    const g = per.get(k) ?? { data: r.data, stazione: r.stazione, rotte: 0, km: 0, rotteSwa: 0, kmSwa: 0, provvisorie: 0, daVerificare: 0, pacchi: 0, kmControllo: kmControllo?.has(k) ? kmControllo.get(k)! : null, annullateAmzl: annullate?.has(k) ? annullate.get(k)! : null, swaMancanti: [] };
     per.set(k, g);
     const n = /^SWAIN(\d+)$/i.exec(r.percorso);
     if (n) (swaVisti.get(k) ?? swaVisti.set(k, new Set()).get(k)!).add(Number(n[1]));
@@ -199,7 +222,7 @@ export function leggiFileHarmony(serviceDetails: string, weeklyReport?: string |
   const stazioni = [...new Set(righe.map((r) => r.stazione))];
   const rotte = rotteHarmony(righe);
   const controllo = weeklyReport ? kmWeeklyReport(weeklyReport) : undefined;
-  const giorni = giorniHarmony(rotte, controllo);
+  const giorni = giorniHarmony(rotte, controllo, weeklyReport ? annullateWeeklyReport(weeklyReport) : undefined);
   const avvisi: string[] = [];
   for (const r of rotte.filter((x) => x.daVerificare)) avvisi.push(`${r.stazione} ${r.data}, rotta ${r.percorso} (${r.tipoServizio || "tipo vuoto"}): è solo «esclusa» e non è una SWA. È contata come pagata: la fattura dirà se Amazon la paga.`);
   for (const g of giorni) {

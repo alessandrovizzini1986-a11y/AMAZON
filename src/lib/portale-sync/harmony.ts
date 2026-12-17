@@ -12,8 +12,8 @@ import { getConfigRaw } from "@/lib/config";
  */
 export type EsitoHarmony = { giorni: { data: string; stazione: string; salvato: boolean; rotte: number; km: number; rottePrima: number | null; kmPrima: number | null }[]; rotte: number; km: number; saltati: number };
 
-export async function salvaHarmony(input: { nomeFile: string; estrattoIl: Date; rotte: RottaHarmony[]; kmControllo: Record<string, number>; avvisi: string[]; utente: string }): Promise<EsitoHarmony> {
-  const giorni = giorniHarmony(input.rotte, new Map(Object.entries(input.kmControllo)));
+export async function salvaHarmony(input: { nomeFile: string; estrattoIl: Date; rotte: RottaHarmony[]; kmControllo: Record<string, number>; annullate?: Record<string, number>; avvisi: string[]; utente: string }): Promise<EsitoHarmony> {
+  const giorni = giorniHarmony(input.rotte, new Map(Object.entries(input.kmControllo)), new Map(Object.entries(input.annullate ?? {})));
   const salvati = await db.harmonyGiorno.findMany({ where: { OR: giorni.map((g) => ({ data: g.data, stazione: g.stazione })) } });
   const prima = new Map(salvati.map((s) => [`${s.stazione}|${s.data}`, s]));
   const daSalvare = giorni.filter((g) => sostituisce(input.estrattoIl.toISOString(), prima.get(`${g.stazione}|${g.data}`)?.estrattoIl.toISOString() ?? null));
@@ -37,7 +37,7 @@ export async function salvaHarmony(input: { nomeFile: string; estrattoIl: Date; 
       })) }),
       ...daSalvare.map((g) => {
         const p = prima.get(`${g.stazione}|${g.data}`);
-        const dati = { rotte: g.rotte, km: g.km, rotteSwa: g.rotteSwa, kmSwa: g.kmSwa, provvisorie: g.provvisorie, daVerificare: g.daVerificare, pacchi: g.pacchi,
+        const dati = { rotte: g.rotte, km: g.km, rotteSwa: g.rotteSwa, kmSwa: g.kmSwa, provvisorie: g.provvisorie, daVerificare: g.daVerificare, pacchi: g.pacchi, annullateAmzl: g.annullateAmzl,
           kmControllo: g.kmControllo, swaMancanti: g.swaMancanti.join(","), estrattoIl: input.estrattoIl, importId: imp.id, aggiornatoIl: new Date() };
         // «prima» = l'ultimo file diverso: ricaricando lo stesso file la differenza resta quella con il file precedente
         const rif = p && p.estrattoIl.getTime() === input.estrattoIl.getTime() ? { rottePrima: p.rottePrima, kmPrima: p.kmPrima } : { rottePrima: p?.rotte ?? null, kmPrima: p?.km ?? null };
@@ -78,7 +78,7 @@ export async function statoHarmony(giorni = 35) {
     da: tot._min.data, a: tot._max.data, righe: tot._count._all, ultimo: ultimo ? { ...ultimo, caricatoIl: ultimo.caricatoIl.toISOString() } : null,
     giorni: righe.map((r): RigaGiornoHarmony => ({
       data: r.data, stazione: r.stazione, rotte: r.rotte, km: Number(r.km), rotteSwa: r.rotteSwa, kmSwa: Number(r.kmSwa), provvisorie: r.provvisorie,
-      daVerificare: r.daVerificare, pacchi: r.pacchi, kmControllo: n(r.kmControllo), swaMancanti: r.swaMancanti ? r.swaMancanti.split(",") : [],
+      daVerificare: r.daVerificare, pacchi: r.pacchi, annullateAmzl: r.annullateAmzl, kmControllo: n(r.kmControllo), swaMancanti: r.swaMancanti ? r.swaMancanti.split(",") : [],
       estrattoIl: r.estrattoIl.toISOString(), rottePrima: r.rottePrima, kmPrima: n(r.kmPrima),
     })),
   };

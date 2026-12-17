@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { ZONA_HARMONY } from "@/domain/riconosciFile";
-import { kmControlloDi, leggiZipHarmony, type ZipHarmony } from "@/lib/portale-sync/harmonyZip";
+import { annullateDi, kmControlloDi, leggiZipHarmony, type ZipHarmony } from "@/lib/portale-sync/harmonyZip";
 import { giorniHarmonyNelSito, importaHarmony } from "./actions";
 
 type Letto = ZipHarmony;
@@ -40,7 +40,7 @@ export function HarmonyZip() {
     try {
       for (const l of letti) {
         const kmControllo = kmControlloDi(l.f);
-        const r = await importaHarmony({ nomeFile: l.nome, estrattoIl: l.estrattoIl, rotte: l.f.rotte, kmControllo, avvisi: l.f.avvisi });
+        const r = await importaHarmony({ nomeFile: l.nome, estrattoIl: l.estrattoIl, rotte: l.f.rotte, kmControllo, annullate: annullateDi(l.f), avvisi: l.f.avvisi });
         frasi.push(`${l.f.stazione}: ${r.giorni.length - r.saltati} giorni salvati (${n(r.km)} km)${r.saltati ? `, ${r.saltati} lasciati come sono perché nel sito c'è un file estratto dopo` : ""}`);
       }
       setEsito(`Fatto. ${frasi.join(" · ")}.`); setLetti([]); setNelSito([]);
@@ -80,7 +80,7 @@ export function HarmonyZip() {
                     return (
                       <tr key={`${g.stazione}${g.data}`}>
                         <td>{g.stazione} {gg(g.data)}</td>
-                        <td className="tabular-nums">{n(g.rotte)}{g.daVerificare ? <span className="text-ink-muted"> (di cui {g.daVerificare} escluse, contate come pagate)</span> : null}</td>
+                        <td className="tabular-nums">{n(g.rotte)}{g.daVerificare ? <span className="text-ink-muted"> (di cui {g.daVerificare} escluse, contate come pagate)</span> : null}{g.annullateAmzl ? <span className="block text-xs text-ink-muted">+ {g.annullateAmzl} annullate tardi da Amazon</span> : null}</td>
                         <td className="tabular-nums">{n(g.km)}</td>
                         <td className="tabular-nums">{g.rotteSwa ? `${g.rotteSwa} · ${n(g.kmSwa)} km` : "—"}{g.swaMancanti.length ? <span className="block text-xs text-warn">mancano {g.swaMancanti.join(", ")}</span> : null}</td>
                         <td className="tabular-nums">{g.provvisorie || "—"}</td>

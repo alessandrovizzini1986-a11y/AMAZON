@@ -2,7 +2,7 @@
 // del pulsante di Harmony. Si legge qui nel browser con le regole del caricamento a mano; al sito vanno solo rotte, km e pacchi.
 // È l'ultimo passo del giro: se Amazon lo blocca, tutto il resto è già salvato.
 import { HARMONY, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
-import { kmControlloDi, leggiZipHarmony } from "@/lib/portale-sync/harmonyZip";
+import { annullateDi, kmControlloDi, leggiZipHarmony } from "@/lib/portale-sync/harmonyZip";
 import { kmConfermati } from "@/domain/harmony";
 import { codiceAzienda, controllaZip } from "@/domain/harmonyGiro";
 import { importaHarmony, pianoHarmony, registraHarmonyGiro } from "@/app/(app)/portale-amazon/actions";
@@ -56,7 +56,7 @@ export async function giroHarmony(
         kmTornano: g.kmControllo === null ? null : Math.abs(kmConfermati(z.f.rotte, g.stazione, g.data) - g.kmControllo) <= 0.5 }));
       let salvati = giorni.length;
       if (!prova) {
-        const s = await importaHarmony({ nomeFile: nome, estrattoIl: z.estrattoIl, rotte: z.f.rotte, kmControllo: kmControlloDi(z.f), avvisi: z.f.avvisi });
+        const s = await importaHarmony({ nomeFile: nome, estrattoIl: z.estrattoIl, rotte: z.f.rotte, kmControllo: kmControlloDi(z.f), annullate: annullateDi(z.f), avvisi: z.f.avvisi });
         salvati = s.giorni.length - s.saltati;
       }
       await registra({ esito: "ok", estrattoIl: z.estrattoIl, giorni });
