@@ -1746,6 +1746,38 @@ model BustaCedolino {
   @@index([cf])
 }
 
+// Tredicesime (cedolino a parte di dicembre): tenute fuori da BustaCedolino, perché hanno lo stesso mese e lo stesso
+// codice della busta ordinaria di dicembre e le pagine che leggono l'archivio le conterebbero come una busta in più.
+// Il costo stimato conta già il rateo di 13ª ogni mese: questi importi non si sommano al costo di dicembre.
+// Dati personali e retributivi: solo super admin. Niente IBAN e niente indirizzo di casa.
+model TredicesimaCedolino {
+  id             String   @id @default(cuid())
+  anno           Int
+  gruppo         String // SIC
+  station        String // le 7 station Amazon, oppure GLS
+  codice         String // codice dipendente in busta
+  cf             String   @default("")
+  nome           String
+  qualifica      String   @default("")
+  tipo           String   @default("") // Ope | Imp
+  livello        String   @default("")
+  cdc            String   @default("")
+  dataAssunzione String?
+  dataCessazione String?
+  mesi           Float? // quantità della voce "Tredicesima": mesi maturati, già ridotti per il part-time
+  lordo          Float? // voci "Tredicesima" e "Tredicesima E.d.r."
+  totCompetenze  Float?
+  totTrattenute  Float?
+  netto          Float?
+  voci           Json
+  totali         Json
+  daControllare  Boolean  @default(false)
+  caricatoIl     DateTime @default(now())
+
+  @@unique([anno, gruppo, station, codice])
+  @@index([anno, station])
+}
+
 // Competenze di ogni busta per persona, divise per categoria (le stesse di PersonaleBustaVoce): servono al Costo per rotta
 // quando per quel mese non c'è il report payroll. Costo azienda = (competenze + TFR) × coefficiente tarato sul payroll.
 // Dati personali: li vede solo il super admin, non escono dal sito.
