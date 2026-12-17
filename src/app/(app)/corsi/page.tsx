@@ -8,6 +8,9 @@ import { corsiBloccati, progresso, progressoDiTutti, tuttiIBlocchi } from "./dat
 import { BloccoCorso } from "./BloccoCorso";
 import { Guida } from "@/components/Guida";
 import { NOME_RUOLO } from "@/domain/ruoli";
+import { GIRO_SICURO } from "@/content/corsi/sicurezza";
+import { fraseGiro, statoFermate } from "@/domain/corsi/percorso";
+import { statoGiro } from "@/lib/corsi/sicurezza";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Corsi — FleetDSP" };
@@ -17,11 +20,29 @@ const data = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { timeZo
 export default async function CorsiPage() {
   const user = await requireUser();
   const tutor = can(user, "training.admin");
-  const [mio, tutti, bloccati, blocchi] = await Promise.all([progresso(user.id), tutor ? progressoDiTutti() : Promise.resolve([]), corsiBloccati(user.id), user.superAdmin ? tuttiIBlocchi() : Promise.resolve(new Set<string>())]);
+  const [mio, tutti, bloccati, blocchi, giro] = await Promise.all([progresso(user.id), tutor ? progressoDiTutti() : Promise.resolve([]), corsiBloccati(user.id), user.superAdmin ? tuttiIBlocchi() : Promise.resolve(new Set<string>()), statoGiro(user.id)]);
+  const fermateFatte = statoFermate(GIRO_SICURO.fermate, giro.fatte).filter((x) => x === "fatta").length, nFermate = GIRO_SICURO.fermate.length;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Aiuto" title="Corsi" subtitle="Lezioni brevi, una regola alla volta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi. Quelle superate restano aperte per ripassare." />
+
+      {/* il giro sicuro è un percorso a fermate, con le sue pagine: qui c'è la porta */}
+      <section className="card flex flex-col gap-3 p-4 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sicurezza · nuovo</p>
+            <h2 className="text-[22px] font-semibold">{GIRO_SICURO.titolo}</h2>
+            <p className="mt-1 text-sm text-ink-muted">{GIRO_SICURO.descrizione}</p>
+            <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> tutti quelli che usano il sito. {nFermate} fermate, circa {GIRO_SICURO.fermate.reduce((s, f) => s + f.minuti, 0)} minuti, anche a pezzi.</p>
+          </div>
+          <Link href="/corsi/sicurezza" className="btn-primary">{fermateFatte === 0 ? "Parti" : fermateFatte < nFermate ? "Riparti" : "Apri la mappa"}</Link>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={nFermate} aria-valuenow={fermateFatte} aria-label="Fermate fatte">
+          <div className="h-full bg-brand" style={{ width: `${(fermateFatte / nFermate) * 100}%` }} />
+        </div>
+        <p className="text-sm">{fraseGiro(nFermate, fermateFatte, !!giro.verifica.superataIl, giro.firme.size, GIRO_SICURO.carte.length)}</p>
+      </section>
 
       {CORSI.map((c) => {
         if (bloccati.has(c.id)) return (

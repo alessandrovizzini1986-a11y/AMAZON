@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ricordaGiroPortale } from "@/lib/portale-sync/promemoria";
 import { sollecitaPresenze } from "@/lib/presenze/solleciti";
+import { ricordaRipassi } from "@/lib/corsi/ripassi";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -12,5 +13,7 @@ export async function GET(req: NextRequest) {
   const avvisati = await ricordaGiroPortale().catch(() => 0);
   // solleciti a gradini del tracking delle presenze: stessa ora, mai di notte
   const presenze = await sollecitaPresenze().catch(() => 0);
-  return NextResponse.json({ avvisati, presenze });
+  // ripassi a distanza del giro sicuro: ognuno una volta sola, a quest'ora e mai di notte
+  const ripassi = await ricordaRipassi().catch(() => 0);
+  return NextResponse.json({ avvisati, presenze, ripassi });
 }
