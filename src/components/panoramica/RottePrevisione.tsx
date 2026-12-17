@@ -54,8 +54,9 @@ export async function RottePrevisione({ vista, ds, tipo }: { vista?: string; ds?
     : giorni.map((g, i) => ({ chiave: g.data, etichetta: i % 7 === 0 ? `${g.data.slice(8, 10)}/${g.data.slice(5, 7)}` : g.data.slice(8, 10), stretta: i % 7 === 0 ? `${g.data.slice(8, 10)}/${g.data.slice(5, 7)}` : "", nome: giorno(g.data), forecast: g.forecast, rotte: g.provvisorio ? null : g.rotte, previsione: g.previsione, nota: g.provvisorio ? `Oggi: ${num(g.rotte)} rotte già assegnate, provvisorie.` : g.senza.length ? `Solo le station con le rotte: mancano ${g.senza.join(", ")}.` : g.previsione !== null ? "Previsione del sito: non è un dato." : undefined }));
   const primaStima = punti.findIndex((x) => x.previsione !== null);
   const previsioneLinea = punti.map((x, i) => (x.previsione !== null ? x.previsione : i === primaStima - 1 ? x.rotte : null));
-  const breve = (p: Previsione) => (p.affidabilita ? <>affidabilità <b>{p.affidabilita}</b> (errore medio {p.errore!.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%)</> : <>non ancora provata</>);
-  const affidabilita = (p: Previsione) => (p.affidabilita ? <>ha sbagliato in media del <b>{p.errore!.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%</b> sul totale della settimana, in {p.settimaneProvate} settimane provate: affidabilità <b>{p.affidabilita}</b></> : <>non ancora provato</>);
+  const breve = (p: Previsione) => (p.affidabilita ? <>affidabilità <b>{p.affidabilita}</b> (errore medio {p.errore!.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%{una ? ` su ${una}` : ""})</> : <>non ancora provata</>);
+  const affidabilita = (p: Previsione) => (p.affidabilita ? <>ha sbagliato in media del <b>{p.errore!.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%</b> sul totale della settimana {una ? <>di <b>{una}</b></> : "di tutte le station"}, in {p.settimaneProvate} settimane provate: affidabilità <b>{p.affidabilita}</b></> : <>non ancora provato</>);
+  const err = (x: number | null) => (x === null ? "—" : `${x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 
   return (
     <Riquadro id="rotte-previsione" domanda="Quante rotte sto facendo rispetto al forecast, e quante ne farò?"
@@ -116,6 +117,13 @@ export async function RottePrevisione({ vista, ds, tipo }: { vista?: string; ds?
             <thead><tr><th scope="col">Metodo</th><th scope="col" className="text-right">Chiusura della settimana</th><th scope="col" className="text-right">Settimana prossima</th></tr></thead>
             <tbody>{METODI.map((m) => { const a = chiusura.esiti.find((e) => e.metodo === m.id), b = dopo.esiti.find((e) => e.metodo === m.id); const e = (x: typeof a) => (x?.errore == null ? "—" : `${x.errore.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% (${x.settimane} sett.)`);
               return <tr key={m.id}><td>{m.nome}{m.id === chiusura.metodo || m.id === dopo.metodo ? <span className="badge-ok ml-1">scelto</span> : null}</td><td className={`text-right tabular-nums ${m.id === chiusura.metodo ? "font-semibold" : ""}`}>{e(a)}</td><td className={`text-right tabular-nums ${m.id === dopo.metodo ? "font-semibold" : ""}`}>{e(b)}</td></tr>; })}</tbody>
+          </table></div>
+          <h3 className="mt-4 font-semibold">Errore station per station</h3>
+          <p className="mt-1 text-xs text-ink-muted">L&apos;errore medio del metodo scelto, per ogni station da sola. È più alto che sul totale perché, sommando le station, gli scarti in parte si compensano: una fa un po&apos; più del previsto, un&apos;altra un po&apos; meno.</p>
+          <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
+            <thead><tr><th scope="col">Station</th><th scope="col" className="text-right">Chiusura della settimana</th><th scope="col" className="text-right">Settimana prossima</th></tr></thead>
+            <tbody>{chiusura.erroriDs.map((c) => { const d = dopo.erroriDs.find((x) => x.ds === c.ds); return <tr key={c.ds} className={una === c.ds ? "font-semibold" : ""}><td><Link className="text-brand hover:underline" href={link(ytd ? "ytd" : "3s", c.ds)}>{c.ds}</Link></td><td className="text-right tabular-nums">{err(c.errore)}</td><td className="text-right tabular-nums">{err(d?.errore ?? null)}</td></tr>; })}</tbody>
+            <tfoot><tr className="font-semibold"><td>Tutte insieme</td><td className="text-right tabular-nums">{err(chiusura.erroreTotale)}</td><td className="text-right tabular-nums">{err(dopo.erroreTotale)}</td></tr></tfoot>
           </table></div>
           <p className="mt-2 text-xs text-ink-muted">La previsione non manda avvisi e non cambia altri numeri del sito. Le feste senza rotte nel forecast (per esempio Natale) contano zero.</p>
         </details>

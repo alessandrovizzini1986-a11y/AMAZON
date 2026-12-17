@@ -111,10 +111,16 @@ export function fattori(storico: GiornoStorico[], domenica: string, o: Orizzonte
 // ───────────────────────── la prova sulle settimane passate ─────────────────────────
 
 export type ProvaSettimana = { settimana: string; previsto: number; reale: number };
-export type EsitoMetodo = { metodo: MetodoId; settimane: number; /** errore medio assoluto sul totale, in % */ errore: number | null; prove: ProvaSettimana[]; perDs: Record<string, number | null> };
+export type EsitoMetodo = { metodo: MetodoId; settimane: number; /** errore medio assoluto sul totale, in % */ errore: number | null; prove: ProvaSettimana[];
+  /** errore medio assoluto di ogni station da sola, in %: è più alto di quello sul totale, dove gli scarti delle station in parte si compensano */
+  perDs: Record<string, number | null>;
+  /** le prove di ogni station, settimana per settimana */
+  proveDs: Record<string, ProvaSettimana[]> };
 
 const settimaneDi = (storico: GiornoStorico[]) => [...new Set(storico.map((g) => inizioSettimana(g.data)))].sort();
 const media = (xs: number[]) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : null);
+/** Errore medio assoluto in % di una serie di prove. */
+export const erroreMedio = (prove: ProvaSettimana[]) => media(prove.filter((p) => p.reale > 0).map((p) => Math.abs(p.previsto - p.reale) / p.reale * 100));
 
 /**
  * Prova ogni metodo su ogni settimana passata completa: una settimana conta per una station solo se ogni giorno con il
@@ -129,7 +135,7 @@ export function backtest(storico: GiornoStorico[], o: Orizzonte, oggi: string, p
   for (const g of storico) { const k = inizioSettimana(g.data); (perSett.get(k) ?? perSett.set(k, []).get(k)!).push(g); }
   const provabili = sett.filter((s, i) => s < questa && i >= prima + SCARTO[o] - 1);
   return METODI.map(({ id }) => {
-    const prove: ProvaSettimana[] = [], dsErr = new Map<string, number[]>();
+    const prove: ProvaSettimana[] = [], proveDs = new Map<string, ProvaSettimana[]>();
     for (const s of provabili) {
       const f = fattori(storico, s, o, id), gg = perSett.get(s)!;
       const ds = [...new Set(gg.filter((g) => fcDi(g, o)).map((g) => g.ds))];
@@ -139,11 +145,11 @@ export function backtest(storico: GiornoStorico[], o: Orizzonte, oggi: string, p
         if (suoi.some((g) => g.rotte === null || g.fonte === "oggi")) { completa = false; continue; }
         const p = suoi.reduce((t, g) => t + fcDi(g, o)! * f(d, g.data), 0), r = suoi.reduce((t, g) => t + g.rotte!, 0);
         previsto += p; reale += r;
-        if (r > 0) (dsErr.get(d) ?? dsErr.set(d, []).get(d)!).push(Math.abs(p - r) / r * 100);
+        if (r > 0) (proveDs.get(d) ?? proveDs.set(d, []).get(d)!).push({ settimana: s, previsto: Math.round(p * 10) / 10, reale: r });
       }
       if (completa && reale > 0) prove.push({ settimana: s, previsto: Math.round(previsto * 10) / 10, reale });
     }
-    return { metodo: id, settimane: prove.length, errore: media(prove.map((p) => Math.abs(p.previsto - p.reale) / p.reale * 100)), prove, perDs: Object.fromEntries([...dsErr].map(([d, xs]) => [d, media(xs)])) };
+    return { metodo: id, settimane: prove.length, errore: erroreMedio(prove), prove, perDs: Object.fromEntries([...proveDs].map(([d, xs]) => [d, erroreMedio(xs)])), proveDs: Object.fromEntries(proveDs) };
   });
 }
 
@@ -181,7 +187,12 @@ export type PrevisioneSettimana = {
   /** station senza forecast per i giorni da prevedere: restano fuori (non sono zero) */
   senzaForecast: string[];
 };
-export type Previsione = { orizzonte: Orizzonte; metodo: MetodoId | null; errore: number | null; settimaneProvate: number; affidabilita: Affidabilita | null; esiti: EsitoMetodo[]; settimana: PrevisioneSettimana; giorni: Map<string, number> /* «DS|giorno» → rotte previste */ };
+export type Previsione = { orizzonte: Orizzonte; metodo: MetodoId | null;
+  /** errore medio del metodo scelto su quello che si sta guardando: il totale, oppure la station sola (più alto) */
+  errore: number | null; settimaneProvate: number; affidabilita: Affidabilita | null;
+  /** errore del metodo scelto sul totale e station per station */
+  erroreTotale: number | null; erroriDs: { ds: string; errore: number | null; settimane: number }[];
+  esiti: EsitoMetodo[]; settimana: PrevisioneSettimana; giorni: Map<string, number> /* «DS|giorno» → rotte previste */ };
 
 /**
  * La previsione di una settimana (quella in corso o la prossima) per le station chieste. Giorni chiusi con le rotte = fatti;
@@ -209,10 +220,13 @@ export function prevedi(storico: GiornoStorico[], oggi: string, o: Orizzonte, ds
       giorni.set(`${d}|${g}`, p); previste += p; haPrevisto = true;
     }
   }
-  const fa = scelto ? fascia(scelto.prove) : null;
+  // una station sola: errore e fascia sono i suoi, non quelli del totale (dove gli scarti delle station si compensano)
+  const prove = !scelto ? [] : ds.length === 1 ? scelto.proveDs[ds[0]] ?? [] : scelto.prove;
+  const errore = scelto ? erroreMedio(prove) : null, fa = scelto ? fascia(prove) : null;
   const totale = haPrevisto || fatte > 0 ? fatte + previste : null;
   return {
-    orizzonte: o, metodo: scelto ? metodo : null, errore: scelto?.errore ?? null, settimaneProvate: scelto?.settimane ?? 0, affidabilita: affidabilitaDi(scelto?.errore ?? null), esiti, giorni,
+    orizzonte: o, metodo: scelto ? metodo : null, errore, settimaneProvate: prove.length, affidabilita: affidabilitaDi(errore), esiti, giorni,
+    erroreTotale: scelto?.errore ?? null, erroriDs: tutte.map((d) => ({ ds: d, errore: scelto?.perDs[d] ?? null, settimane: scelto?.proveDs[d]?.length ?? 0 })),
     settimana: { domenica, fatte, previste: haPrevisto ? Math.round(previste) : null, totale: totale === null ? null : Math.round(totale), forecast: haForecast ? Math.round(forecast) : null,
       da: totale !== null && fa && haPrevisto ? Math.round(fatte + previste * (1 + fa.basso)) : null, a: totale !== null && fa && haPrevisto ? Math.round(fatte + previste * (1 + fa.alto)) : null, senzaForecast: [...senza].sort() },
   };

@@ -68,6 +68,20 @@ describe("previsione delle rotte", () => {
     expect(d.settimana.senzaForecast).toEqual([]);
   });
 
+  it("per una station sola errore e fascia sono i suoi, non quelli del totale", () => {
+    // DER1 un po' sopra e un po' sotto il forecast a settimane alterne, DLO2 al contrario: sul totale gli scarti si annullano
+    const alterno = storico().map((g) => { if (g.rotte === null) return g; const pari = Math.floor((Date.parse(g.data) - Date.parse(DOM0)) / (7 * 86400000)) % 2 === 0; return { ...g, rotte: g.ds === "DER1" ? (pari ? 110 : 90) : pari ? 90 : 110 }; });
+    const tutte = ["DER1", "DLO2"];
+    const insieme = prevedi(alterno, OGGI, "dopo", tutte, tutte), sola = prevedi(alterno, OGGI, "dopo", ["DER1"], tutte);
+    expect(insieme.errore).toBeCloseTo(0);
+    expect(sola.errore!).toBeGreaterThan(8);
+    expect(sola.affidabilita).toBe("bassa");
+    expect(insieme.erroriDs.map((x) => x.ds)).toEqual(tutte);
+    expect(insieme.erroriDs[0].errore).toBeCloseTo(sola.errore!);
+    expect(insieme.erroreTotale).toBeCloseTo(0);
+    expect(sola.settimana.a! - sola.settimana.da!).toBeGreaterThan(insieme.settimana.a! - insieme.settimana.da!); // fascia più larga
+  });
+
   it("un giorno dentro l'orizzonte del forecast senza righe è un festivo; oltre l'orizzonte il dato manca", () => {
     const tutte = ["DER1", "DLO2"], festivo = addGiorni(QUESTA, 9);
     const senzaFestivo = storico().map((g) => (g.data === festivo ? { ...g, uso: null, settimana: null, prima: null } : g));
