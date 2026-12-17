@@ -18,7 +18,7 @@ describe("tagli della mattina", () => {
 
   it("una riga per giorno e station in fattura, anche senza tagli; le altre voci non contano", () => {
     expect(righe).toHaveLength(5);
-    expect(righe.find((r) => r.data === "2026-03-03")).toEqual({ data: "2026-03-03", ds: "DER1", tagliate: 0, importo: 0, fatturate: 38, tipi: { next: 38, mfn: 0, same: 0 } });
+    expect(righe.find((r) => r.data === "2026-03-03")).toMatchObject({ data: "2026-03-03", ds: "DER1", tagliate: 0, importo: 0, fatturate: 38, tipi: { next: 38, mfn: 0, same: 0 } });
     // i tre tipi sommati danno sempre le rotte fatturate
     for (const r of righe) expect(r.tipi.next + r.tipi.mfn + r.tipi.same).toBeCloseTo(r.fatturate);
     expect(righe.find((r) => r.data === "2026-03-02" && r.ds === "DLO2")).toMatchObject({ data: "2026-03-02", ds: "DLO2", tagliate: 6, importo: 1500, fatturate: 60 });

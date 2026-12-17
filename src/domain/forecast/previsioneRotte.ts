@@ -10,7 +10,7 @@ import { SOGLIE_AFFIDABILITA } from "./affidabilita";
 
 export type FileForecast = { id: string; linea: string; /** domenica della settimana di emissione */ versione: string; caricatoIl: string };
 /** Somme di un file per station e giorno (le fa il database). */
-export type GruppoForecast = { fileId: string; ds: string; data: string; nd: number; /** la parte MFN pickup (ND_SWA) di `nd` */ swa?: number; sdA: number; sdB: number; sdC: number };
+export type GruppoForecast = { fileId: string; ds: string; data: string; nd: number; /** la parte MFN pickup (ND_SWA) di `nd` */ swa?: number; /** la parte cargo bike di `nd`: non usa un furgone */ cargo?: number; sdA: number; sdB: number; sdC: number };
 /** I tre tipi di rotta del confronto con il forecast, gli stessi di «Rotte contro forecast»: mele con mele. */
 export const TIPI_ROTTA = ["next", "mfn", "same"] as const;
 export type TipoRotta = (typeof TIPI_ROTTA)[number];
@@ -18,7 +18,9 @@ export const NOME_TIPO: Record<TipoRotta, string> = { next: "Next day", mfn: "MF
 export type PerTipo = Record<TipoRotta, number>;
 export type ForecastGiorno = { /** ultima versione: il forecast in uso */ uso: number | null; /** com'era nella settimana del giorno */ settimana: number | null; /** com'era la settimana prima */ prima: number | null;
   /** gli stessi tre momenti divisi per tipo (next = nd − MFN, MFN = ND_SWA, same = mattino + il maggiore dei due cicli del pomeriggio): sommati danno il totale */
-  tipi?: { uso: PerTipo | null; settimana: PerTipo | null; prima: PerTipo | null } };
+  tipi?: { uso: PerTipo | null; settimana: PerTipo | null; prima: PerTipo | null };
+  /** le rotte che occupano un furgone, negli stessi tre momenti: next senza cargo bike e senza MFN, MFN, il giro same day più grande. È la regola della «rotta massima» del Cruscotto */
+  furgoni?: { uso: PerTipo | null; settimana: PerTipo | null; prima: PerTipo | null } };
 
 /**
  * Per ogni «DS|giorno» le rotte del forecast in tre momenti. Stessa regola di `statoAlla`: per station, giorno e linea
@@ -27,21 +29,21 @@ export type ForecastGiorno = { /** ultima versione: il forecast in uso */ uso: n
  */
 export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[]): Map<string, ForecastGiorno> {
   const fv = new Map(files.map((f) => [f.id, f]));
-  const perChiave = new Map<string, Map<string, { nd: number; swa: number; sdA: number; sdB: number; sdC: number }>>();
+  const perChiave = new Map<string, Map<string, { nd: number; swa: number; cargo: number; sdA: number; sdB: number; sdC: number }>>();
   for (const g of gruppi) {
     const f = fv.get(g.fileId);
     if (!f) continue;
     const k = `${g.ds}|${g.data}`, m = perChiave.get(k) ?? new Map();
     perChiave.set(k, m);
-    const x = m.get(g.fileId) ?? { nd: 0, swa: 0, sdA: 0, sdB: 0, sdC: 0 };
-    x.nd += g.nd; x.swa += g.swa ?? 0; x.sdA += g.sdA; x.sdB += g.sdB; x.sdC += g.sdC;
+    const x = m.get(g.fileId) ?? { nd: 0, swa: 0, cargo: 0, sdA: 0, sdB: 0, sdC: 0 };
+    x.nd += g.nd; x.swa += g.swa ?? 0; x.cargo += g.cargo ?? 0; x.sdA += g.sdA; x.sdB += g.sdB; x.sdC += g.sdC;
     m.set(g.fileId, x);
   }
   const ordine = (f: FileForecast) => `${f.versione}|${f.caricatoIl}|${f.id}`;
   const out = new Map<string, ForecastGiorno>();
   for (const [k, m] of perChiave) {
     const data = k.split("|")[1], dom = inizioSettimana(data);
-    const alla = (limite: string): PerTipo | null => {
+    const alla = (limite: string): { tipi: PerTipo; furgoni: PerTipo } | null => {
       let nd: FileForecast | null = null, sd: FileForecast | null = null;
       for (const id of m.keys()) {
         const f = fv.get(id)!;
@@ -50,11 +52,13 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
       }
       if (!nd && !sd) return null;
       const a = nd ? m.get(nd.id)! : null, b = sd ? m.get(sd.id)! : null;
-      return { next: (a?.nd ?? 0) - (a?.swa ?? 0), mfn: a?.swa ?? 0, same: b ? b.sdA + Math.max(b.sdB, b.sdC) : 0 };
+      return { tipi: { next: (a?.nd ?? 0) - (a?.swa ?? 0), mfn: a?.swa ?? 0, same: b ? b.sdA + Math.max(b.sdB, b.sdC) : 0 },
+        furgoni: { next: (a?.nd ?? 0) - (a?.swa ?? 0) - (a?.cargo ?? 0), mfn: a?.swa ?? 0, same: b ? Math.max(b.sdA, b.sdB, b.sdC) : 0 } };
     };
     const tot = (t: PerTipo | null) => (t ? t.next + t.mfn + t.same : null);
-    const tipi = { uso: alla("9999-12-31"), settimana: alla(dom), prima: alla(addGiorni(dom, -7)) };
-    out.set(k, { uso: tot(tipi.uso), settimana: tot(tipi.settimana), prima: tot(tipi.prima), tipi });
+    const uso = alla("9999-12-31"), sett = alla(dom), prima = alla(addGiorni(dom, -7));
+    const tipi = { uso: uso?.tipi ?? null, settimana: sett?.tipi ?? null, prima: prima?.tipi ?? null };
+    out.set(k, { uso: tot(tipi.uso), settimana: tot(tipi.settimana), prima: tot(tipi.prima), tipi, furgoni: { uso: uso?.furgoni ?? null, settimana: sett?.furgoni ?? null, prima: prima?.furgoni ?? null } });
   }
   return out;
 }
@@ -63,14 +67,17 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
 
 export type FonteRotte = "fattura" | "harmony" | "giro" | "oggi";
 /** Un giorno di una station: le rotte vere (null = non ancora note: non è zero) e il forecast nei tre momenti. */
-export type GiornoStorico = { data: string; ds: string; rotte: number | null; fonte: FonteRotte | null; /** le rotte vere divise per tipo: sommate danno `rotte` */ rotteTipi?: PerTipo | null } & ForecastGiorno;
+export type GiornoStorico = { data: string; ds: string; rotte: number | null; fonte: FonteRotte | null; /** le rotte vere divise per tipo: sommate danno `rotte` */ rotteTipi?: PerTipo | null; /** le rotte vere che hanno occupato un furgone, per tipo: solo dalle fatture (le altre fonti non distinguono i giri same day) */ furgoniTipi?: PerTipo | null } & ForecastGiorno;
 
 /**
  * Lo storico di un tipo solo di rotta: stesse station e stessi giorni, rotte e forecast di quel tipo (mele con mele: next con
  * next, MFN con MFN, same con same). Amazon non dà tutti i tipi fin dove arriva il forecast (l'MFN pickup solo per un paio di
  * settimane): dopo l'ultima settimana in cui il tipo compare, il suo forecast manca, non è zero.
  */
+const memoTipo = new WeakMap<GiornoStorico[], Map<string, GiornoStorico[]>>();
 export function storicoDiTipo(storico: GiornoStorico[], tipo: TipoRotta): GiornoStorico[] {
+  const memo = memoTipo.get(storico) ?? memoTipo.set(storico, new Map()).get(storico)!;
+  if (memo.has(tipo)) return memo.get(tipo)!;
   let ultimo = "";
   for (const g of storico) if ((g.tipi?.uso?.[tipo] ?? 0) > 0 && g.data > ultimo) ultimo = g.data;
   // un tipo che nel forecast non compare mai (una station senza same day) vale zero dove il forecast c'è: non è un dato che manca
@@ -85,6 +92,7 @@ export function storicoDiTipo(storico: GiornoStorico[], tipo: TipoRotta): Giorno
     const a = fin < fine ? fin : fine;
     for (let d = addGiorni(a, -13); d <= a; d = addGiorni(d, 1)) if (!ci.has(`${ds}|${d}`)) out.push({ data: d, ds, fonte: null, rotte: null, uso: 0, settimana: null, prima: null });
   }
+  memo.set(tipo, out);
   return out;
 }
 
@@ -161,7 +169,13 @@ export const erroreMedio = (prove: ProvaSettimana[]) => media(prove.filter((p) =
  * Misurato sui dati veri il 17/12/2026 (26 settimane): le finestre corte (4 e 8 settimane) fanno peggio del forecast puro, quella
  * lunga un po' meglio; per la settimana dopo il forecast di Amazon da solo è già il migliore entro un decimo di punto.
  */
+const memoProve = new WeakMap<GiornoStorico[], Map<string, EsitoMetodo[]>>();
 export function backtest(storico: GiornoStorico[], o: Orizzonte, oggi: string, prima = SETTIMANE_PRIMA): EsitoMetodo[] {
+  const memo = memoProve.get(storico) ?? memoProve.set(storico, new Map()).get(storico)!, chiave = `${o}|${oggi}|${prima}`;
+  if (!memo.has(chiave)) memo.set(chiave, provaMetodi(storico, o, oggi, prima));
+  return memo.get(chiave)!;
+}
+function provaMetodi(storico: GiornoStorico[], o: Orizzonte, oggi: string, prima: number): EsitoMetodo[] {
   const sett = settimaneDi(storico), questa = inizioSettimana(oggi);
   const perSett = new Map<string, GiornoStorico[]>();
   for (const g of storico) { const k = inizioSettimana(g.data); (perSett.get(k) ?? perSett.set(k, []).get(k)!).push(g); }
@@ -190,6 +204,16 @@ export function backtest(storico: GiornoStorico[], o: Orizzonte, oggi: string, p
 export function scegliMetodo(esiti: EsitoMetodo[], minime = 6): EsitoMetodo | null {
   const validi = esiti.filter((e) => e.errore !== null && e.settimane >= minime);
   return validi.length ? validi.reduce((a, b) => (b.errore! < a.errore! - 0.1 ? b : a)) : null;
+}
+
+/**
+ * Da che parte si sbaglia (titolare 17/12/2026: «sbagliando del 3% in più o in meno?»): lo scarto con il segno di ogni prova,
+ * (previsto − vero) ÷ vero. Positivo = avevo previsto più del vero. `medio` è la media con il segno: vicino a zero vuol dire
+ * che gli errori in più e in meno si compensano; `alte` e `basse` contano le settimane da una parte e dall'altra.
+ */
+export function versoErrore(prove: ProvaSettimana[]): { medio: number | null; alte: number; basse: number; medioAlte: number | null; medioBasse: number | null } {
+  const s = prove.filter((p) => p.reale > 0).map((p) => (p.previsto - p.reale) / p.reale * 100), su = s.filter((x) => x > 0), giu = s.filter((x) => x < 0);
+  return { medio: media(s), alte: su.length, basse: giu.length, medioAlte: media(su), medioBasse: media(giu) };
 }
 
 export type Affidabilita = "alta" | "media" | "bassa";
@@ -237,9 +261,10 @@ export type Previsione = { orizzonte: Orizzonte; metodo: MetodoId | null;
 export function prevedi(storico: GiornoStorico[], oggi: string, o: Orizzonte, ds: readonly string[], tutte: readonly string[]): Previsione {
   const domenica = o === "chiusura" ? inizioSettimana(oggi) : addGiorni(inizioSettimana(oggi), 7), sabato = addGiorni(domenica, 6);
   // il metodo si sceglie sempre sul totale di tutte le station (più dati, meno rumore) e vale per ognuna
-  const esiti = backtest(storico.filter((g) => tutte.includes(g.ds)), o, oggi), scelto = scegliMetodo(esiti);
+  const base = storico.every((g) => tutte.includes(g.ds)) ? storico : storico.filter((g) => tutte.includes(g.ds)); // lo stesso elenco quando si può: le prove si rifanno una volta sola
+  const esiti = backtest(base, o, oggi), scelto = scegliMetodo(esiti);
   const metodo: MetodoId = scelto?.metodo ?? "puro";
-  const f = fattori(storico.filter((g) => tutte.includes(g.ds)), domenica, o, metodo);
+  const f = fattori(base, domenica, o, metodo);
   const giorni = new Map<string, number>(), senza = new Set<string>();
   // fin dove arriva il forecast di ogni station: un giorno dentro l'orizzonte senza righe è un giorno senza rotte (festivo), non un dato che manca
   const orizzonte = new Map<string, string>();
@@ -313,6 +338,42 @@ export function prevediTipi(storico: GiornoStorico[], oggi: string, o: Orizzonte
       senzaForecast: [...new Set(ps.flatMap((p) => p.settimana.senzaForecast))].sort() },
     tipi, perTipo, tipiSenza: tipi.filter((t) => senza(perTipo[t])),
   };
+}
+
+// ───────────────────────── la rotta massima: quanti furgoni servono ─────────────────────────
+// Titolare 17/12/2026: «il numero totale delle rotte mi serve per capire il personale, ma per capire il numero di furgoni
+// comandano le massime rotte next, same e swa. Sempre per DS». La rotta massima di una settimana è il giorno con più
+// rotte che occupano un furgone nello stesso momento: next day (senza cargo bike) + MFN pickup + il giro same day più
+// grande. È la regola del Cruscotto (`piccoStessoGiorno`). Per il totale si sommano le massime delle station: ogni
+// station ha i suoi furgoni.
+
+/**
+ * Lo storico delle rotte massime: una riga per station e settimana (datata il sabato), con la massima vera (solo settimane
+ * tutte in fattura: le altre fonti non distinguono i giri same day) e la massima del forecast nei tre momenti. Ha la stessa
+ * forma dello storico dei giorni, così prove, previsione e «guarda avanti» sono le stesse funzioni. `tipo` = la massima
+ * di un tipo solo.
+ */
+export function storicoMassime(storico: GiornoStorico[], oggi: string, fatturatoFinoAl: Record<string, string>, tipo: TipoRotta | null = null): GiornoStorico[] {
+  const val = (t: PerTipo | null | undefined) => (t ? (tipo ? t[tipo] : t.next + t.mfn + t.same) : null);
+  // come per le rotte: dopo l'ultima settimana in cui Amazon dà un tipo, il suo forecast manca
+  let ultimo = "";
+  if (tipo) for (const g of storico) if ((g.furgoni?.uso?.[tipo] ?? 0) > 0 && g.data > ultimo) ultimo = g.data;
+  const fine = ultimo ? addGiorni(inizioSettimana(ultimo), 6) : "9999-12-31";
+  const orizzonte = new Map<string, string>(), per = new Map<string, GiornoStorico[]>();
+  for (const g of storico) {
+    if (g.uso != null && g.data > (orizzonte.get(g.ds) ?? "")) orizzonte.set(g.ds, g.data);
+    const k = `${g.ds}|${inizioSettimana(g.data)}`; (per.get(k) ?? per.set(k, []).get(k)!).push(g);
+  }
+  const massimo = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x !== null); return v.length ? Math.max(...v) : null; };
+  const out: GiornoStorico[] = [];
+  for (const [k, gg] of per) {
+    const [ds, dom] = k.split("|"), sabato = addGiorni(dom, 6);
+    const vera = sabato < oggi && sabato <= (fatturatoFinoAl[ds] ?? "") ? massimo(gg.map((g) => val(g.furgoniTipi))) : null;
+    const coperta = sabato <= (orizzonte.get(ds) ?? "") && sabato <= fine; // una settimana coperta a metà non ha una massima
+    out.push({ data: sabato, ds, rotte: vera, fonte: vera === null ? null : "fattura", uso: coperta ? massimo(gg.map((g) => val(g.furgoni?.uso))) : null,
+      settimana: massimo(gg.map((g) => val(g.furgoni?.settimana))), prima: massimo(gg.map((g) => val(g.furgoni?.prima))) });
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data) || a.ds.localeCompare(b.ds));
 }
 
 // ───────────────────────── le serie da disegnare ─────────────────────────

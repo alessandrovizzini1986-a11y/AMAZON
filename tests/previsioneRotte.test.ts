@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { affidabilitaDi, andamento, backtest, fascia, fattori, forecastPerGiorno, guardaAvanti, guardaAvantiTipi, prevedi, prevediTipi, provaStorico, provaStoricoTipi, scegliMetodo, serieGiorni, serieSettimane, storicoDiTipo, TIPI_ROTTA, unAnnoFa, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
+import { affidabilitaDi, andamento, backtest, fascia, fattori, forecastPerGiorno, guardaAvanti, guardaAvantiTipi, prevedi, prevediTipi, provaStorico, provaStoricoTipi, scegliMetodo, serieGiorni, serieSettimane, storicoDiTipo, storicoMassime, TIPI_ROTTA, unAnnoFa, versoErrore, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
 import { addGiorni } from "@/domain/forecast/settimane";
+import { furgoniDelGiorno } from "@/domain/fatture/tagli";
 
 // dati inventati. Domenica 5 gennaio 2025 è l'inizio della prima settimana; «oggi» è un mercoledì dopo 40 settimane.
 const DOM0 = "2025-01-05", OGGI = addGiorni(DOM0, 7 * 40 + 3), QUESTA = addGiorni(DOM0, 7 * 40);
@@ -245,5 +246,69 @@ describe("tipo per tipo: i festivi", () => {
     expect(p.settimana.senzaForecast).toEqual([]);
     expect(p.perTipo.mfn.settimana.totale).toBe(50); // 5 giorni da 10: i due festivi valgono zero
     expect(p.tipiSenza).toEqual([]);
+  });
+});
+
+describe("la rotta massima: quanti furgoni servono", () => {
+  it("le rotte che occupano un furgone: next senza cargo bike, MFN, e il giro same day più grande", () => {
+    expect(furgoniDelGiorno([{ classe: "ND_STANDARD", quantita: 50 }, { classe: "ND_CARGOBIKE", quantita: 4 }, { classe: "ND_SWA", quantita: 3 }, { classe: "SD_A", quantita: 5 }, { classe: "SD_B", quantita: 8 }, { classe: "SD_C", quantita: 6 }, { classe: "EXTRA_ABORT", quantita: 2 }]))
+      .toEqual({ next: 50, mfn: 3, same: 8 });
+    const files = [{ id: "nd", linea: "ND", versione: "2025-01-05", caricatoIl: "a" }, { id: "sd", linea: "SD", versione: "2025-01-05", caricatoIl: "a" }];
+    const f = forecastPerGiorno(files, [{ fileId: "nd", ds: "DER1", data: "2025-01-15", nd: 60, swa: 8, cargo: 4, sdA: 0, sdB: 0, sdC: 0 }, { fileId: "sd", ds: "DER1", data: "2025-01-15", nd: 0, sdA: 5, sdB: 3, sdC: 4 }]).get("DER1|2025-01-15")!;
+    expect(f.furgoni!.uso).toEqual({ next: 48, mfn: 8, same: 5 }); // come la rotta massima del Cruscotto: 60 − 4 di cargo + il giro same più grande
+    expect(f.uso).toBe(60 + 5 + 4); // le rotte della settimana restano quelle di prima
+  });
+
+  /** Due station, 60 settimane. Ogni giorno 50 furgoni, il mercoledì 80 (DER1) o 60 (DLO2); il forecast dice 10 in più. Fatture fino a sabato scorso. */
+  function conFurgoni(): { giorni: GiornoStorico[]; fino: Record<string, string> } {
+    const giorni: GiornoStorico[] = [], ieri = addGiorni(QUESTA, -1);
+    for (const [ds, picco] of [["DER1", 80], ["DLO2", 60]] as const) for (let d = addGiorni(QUESTA, -7 * 60); d <= addGiorni(QUESTA, 17); d = addGiorni(d, 1)) {
+      const mer = new Date(`${d}T12:00:00Z`).getUTCDay() === 3, v = mer ? picco : 50, fatturato = d <= ieri;
+      const fc = { next: v + 10 - 5, mfn: 5, same: 0 }, tot = v + 10;
+      giorni.push({ data: d, ds, rotte: fatturato ? v : d < OGGI ? v : null, fonte: fatturato ? "fattura" : d < OGGI ? "giro" : null, rotteTipi: null, furgoniTipi: fatturato ? { next: v - 5, mfn: 5, same: 0 } : null,
+        uso: tot, settimana: tot, prima: tot, tipi: { uso: fc, settimana: fc, prima: fc }, furgoni: { uso: fc, settimana: fc, prima: fc } });
+    }
+    return { giorni, fino: { DER1: ieri, DLO2: ieri } };
+  }
+
+  it("una riga per station e settimana, datata il sabato: la massima vera solo se tutta la settimana è in fattura", () => {
+    const { giorni, fino } = conFurgoni(), m = storicoMassime(giorni, OGGI, fino);
+    const scorsa = m.find((x) => x.ds === "DER1" && x.data === addGiorni(QUESTA, -1))!;
+    expect(scorsa).toMatchObject({ rotte: 80, fonte: "fattura", uso: 90, settimana: 90, prima: 90 });
+    const questa = m.find((x) => x.ds === "DER1" && x.data === addGiorni(QUESTA, 6))!;
+    expect(questa.rotte).toBeNull(); // settimana in corso: i giorni del giro non danno la massima
+    expect(questa.uso).toBe(90);
+    // il forecast finisce a metà della terza settimana: una settimana coperta a metà non ha una massima
+    expect(m.find((x) => x.ds === "DER1" && x.data === addGiorni(QUESTA, 20))!.uso).toBeNull();
+    // un tipo solo
+    expect(storicoMassime(giorni, OGGI, fino, "mfn").find((x) => x.ds === "DLO2" && x.data === addGiorni(QUESTA, -1))).toMatchObject({ rotte: 5, uso: 5 });
+  });
+
+  it("previsione e guarda avanti sono le stesse funzioni; per più station si sommano le massime di ognuna", () => {
+    const { giorni, fino } = conFurgoni(), m = storicoMassime(giorni, OGGI, fino), DS = ["DER1", "DLO2"];
+    const c = prevedi(m, OGGI, "chiusura", DS, DS), d = prevedi(m, OGGI, "dopo", DS, DS);
+    expect(c.settimana.forecast).toBe(90 + 70);
+    expect(c.settimana.fatte).toBe(0);
+    // la massima vera è sempre 10 sotto il forecast: la correzione la trova (80 + 60), e il forecast puro sbaglia di più
+    expect(c.metodo).not.toBe("puro");
+    expect(c.settimana.totale).toBe(140);
+    expect(prevedi(m, OGGI, "dopo", ["DER1"], DS).settimana.totale).toBe(80);
+    const a = guardaAvanti(m, OGGI, DS, c.settimana, d.settimana, 4);
+    expect(a.settimane[0]).toMatchObject({ forecast: 160, annoFaRotte: 140, attese: 140, da: "in corso" });
+    expect(a.settimane[1]).toMatchObject({ forecast: 160, attese: 140, da: "forecast" });
+    expect(a.settimane[2]).toMatchObject({ forecast: null, annoFaRotte: 140, attese: 140, da: "storico" }); // coperta a metà: dallo storico
+    expect(a.andamento.fattore).toBeCloseTo(1);
+  });
+});
+
+describe("in più o in meno", () => {
+  it("lo scarto con il segno: positivo = previsto più del vero; la media dice da che parte si sbaglia", () => {
+    const v = versoErrore([{ settimana: "a", previsto: 110, reale: 100 }, { settimana: "b", previsto: 95, reale: 100 }, { settimana: "c", previsto: 98, reale: 100 }, { settimana: "d", previsto: 50, reale: 0 }]);
+    expect(v.alte).toBe(1);
+    expect(v.basse).toBe(2);
+    expect(v.medio).toBeCloseTo((10 - 5 - 2) / 3);
+    expect(v.medioAlte).toBeCloseTo(10);
+    expect(v.medioBasse).toBeCloseTo(-3.5);
+    expect(versoErrore([]).medio).toBeNull();
   });
 });
