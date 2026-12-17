@@ -84,7 +84,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-6">
       <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
-      <RottePrevisione vista={sp.rv} ds={sp.rds} tipo={sp.rt} rotte={sp.rc} misura={sp.rm} />
+      <RottePrevisione vista={sp.rv} ds={sp.rds} tipo={sp.rt} rotte={sp.rc} misura={sp.rm} furgoni={Object.fromEntries(d.mezzi.flotta.map((f) => [f.ds, f.disponibili]))} />
 
       {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
       <div className="-mt-2 flex flex-wrap gap-2 text-sm print:hidden">
