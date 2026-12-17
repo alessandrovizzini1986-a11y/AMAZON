@@ -206,6 +206,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
         <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
         <Link href={`${base}&vista=recap`} className="btn-primary">Recap: persone per mese</Link>
+        <Link href="/personale-buste/tredicesime" className="btn-secondary">Tredicesime</Link>
         <SelettoreMese value={mese} href={url({ mese: "" }).replace(/[?&]$/, "")} da="2026-01" mesiAvanti={0} />
         <div role="group" aria-label="Gruppo" className="flex gap-1">{(["SIC", "STD"] as const).map((g) => <Link key={g} href={url({ gruppo: g })} className={pill(gruppo === g)}>{g}</Link>)}</div>
         <form action="/personale-buste/archivio" className="flex items-end gap-2">
