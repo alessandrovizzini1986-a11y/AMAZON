@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { affidabilitaDi, andamento, backtest, fascia, fattori, forecastPerGiorno, guardaAvanti, prevedi, provaStorico, scegliMetodo, serieGiorni, serieSettimane, unAnnoFa, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
+import { affidabilitaDi, andamento, backtest, fascia, fattori, forecastPerGiorno, guardaAvanti, guardaAvantiTipi, prevedi, prevediTipi, provaStorico, provaStoricoTipi, scegliMetodo, serieGiorni, serieSettimane, storicoDiTipo, TIPI_ROTTA, unAnnoFa, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
 import { addGiorni } from "@/domain/forecast/settimane";
 
 // dati inventati. Domenica 5 gennaio 2025 è l'inizio della prima settimana; «oggi» è un mercoledì dopo 40 settimane.
@@ -150,5 +150,100 @@ describe("guardare avanti: forecast, un anno fa, quanto mi aspetto", () => {
     const p = provaStorico(righe, OGGI2, ["DER1"]);
     expect(p.settimane).toBeGreaterThan(10);
     expect(p.errore!).toBeLessThan(6); // crescita costante: sbaglia solo dove l'andamento sta cambiando
+  });
+});
+
+describe("tipo per tipo: next day, MFN pickup, same day (mele con mele)", () => {
+  /**
+   * Due station, quasi due anni. Forecast al giorno: next 100, MFN 10, same 20. Rotte vere: next 100%, MFN 150%, same 80% del
+   * forecast. Amazon dà l'MFN solo fino alla settimana prossima; next e same fino a due settimane dopo.
+   */
+  function conTipi(): GiornoStorico[] {
+    const out: GiornoStorico[] = [], fineMfn = addGiorni(QUESTA, 13), fine = addGiorni(QUESTA, 27);
+    for (const ds of ["DER1", "DLO2"]) for (let d = addGiorni(QUESTA, -7 * 90); d <= addGiorni(QUESTA, 7 * 8 + 6); d = addGiorni(d, 1)) {
+      const chiuso = d < OGGI, conFc = d <= fine, fc = { next: 100, mfn: d <= fineMfn ? 10 : 0, same: 20 };
+      const tot = fc.next + fc.mfn + fc.same;
+      out.push({ data: d, ds, rotte: chiuso ? 100 + 15 + 16 : null, fonte: chiuso ? "fattura" : null, rotteTipi: chiuso ? { next: 100, mfn: 15, same: 16 } : null,
+        uso: conFc ? tot : null, settimana: conFc ? tot : null, prima: conFc ? tot : null, tipi: conFc ? { uso: fc, settimana: fc, prima: fc } : undefined });
+    }
+    return out;
+  }
+  const DS = ["DER1", "DLO2"];
+
+  it("il forecast per tipo: next = next day meno MFN, MFN a parte, same = mattino + il maggiore del pomeriggio; sommati danno il totale", () => {
+    const files = [{ id: "nd", linea: "ND", versione: "2025-01-05", caricatoIl: "a" }, { id: "sd", linea: "SD", versione: "2025-01-05", caricatoIl: "a" }];
+    const f = forecastPerGiorno(files, [{ fileId: "nd", ds: "DER1", data: "2025-01-15", nd: 60, swa: 8, sdA: 0, sdB: 0, sdC: 0 }, { fileId: "sd", ds: "DER1", data: "2025-01-15", nd: 0, sdA: 5, sdB: 3, sdC: 4 }]).get("DER1|2025-01-15")!;
+    expect(f.tipi!.uso).toEqual({ next: 52, mfn: 8, same: 9 });
+    expect(f.uso).toBe(52 + 8 + 9);
+  });
+
+  it("lo storico di un tipo ha le sue rotte e il suo forecast; oltre l'ultima settimana in cui Amazon lo dà, il forecast manca", () => {
+    const mfn = storicoDiTipo(conTipi(), "mfn");
+    expect(mfn.find((g) => g.data === addGiorni(QUESTA, -7))).toMatchObject({ rotte: 15, uso: 10, prima: 10 });
+    expect(mfn.find((g) => g.data === addGiorni(QUESTA, 13))!.uso).toBe(10); // ultimo giorno con l'MFN
+    expect(mfn.find((g) => g.data === addGiorni(QUESTA, 14))!.uso).toBeNull(); // dopo: manca, non è zero
+    expect(storicoDiTipo(conTipi(), "next").find((g) => g.data === addGiorni(QUESTA, 14))!.uso).toBe(100);
+  });
+
+  it("ogni tipo è corretto con il suo rapporto e il totale è la somma dei tre", () => {
+    const p = prevediTipi(conTipi(), OGGI, "dopo", DS, DS);
+    // next: forecast giusto → 1400; MFN: fa il 150% ma il rapporto è tenuto a 1,4 → 196; same: 80% → 224
+    expect(p.perTipo.next.settimana.totale).toBe(1400);
+    expect(p.perTipo.mfn.settimana.totale).toBe(196);
+    expect(p.perTipo.same.settimana.totale).toBe(224);
+    expect(p.settimana.totale).toBe(1400 + 196 + 224);
+    expect(p.settimana.forecast).toBe(2 * 7 * 130);
+    expect(p.tipiSenza).toEqual([]);
+    // con un tipo solo la previsione è la sua
+    expect(prevediTipi(conTipi(), OGGI, "dopo", DS, DS, ["same"]).settimana.totale).toBe(224);
+    // e una station sola è la metà
+    expect(prevediTipi(conTipi(), OGGI, "dopo", ["DER1"], DS).settimana.totale).toBe(700 + 98 + 112);
+    // chiusura: fatte nei giorni chiusi + previste negli altri, tipo per tipo
+    const c = prevediTipi(conTipi(), OGGI, "chiusura", DS, DS);
+    expect(c.settimana.fatte).toBe(2 * 3 * 131);
+    expect(c.settimana.totale).toBe(TIPI_ROTTA.reduce((t, k) => t + c.perTipo[k].settimana.totale!, 0));
+  });
+
+  it("le prove sommate: l'errore del totale viene dalle stesse settimane dei tre tipi", () => {
+    const p = prevediTipi(conTipi(), OGGI, "dopo", DS, DS);
+    expect(p.settimaneProvate).toBe(p.perTipo.next.settimaneProvate);
+    expect(p.prove[0].reale).toBe(2 * 7 * 131);
+    expect(p.erroriDs.map((x) => x.ds)).toEqual(DS);
+  });
+
+  it("guardare avanti per tipi: dove Amazon non dà l'MFN lo stima lo storico, e la riga lo dice", () => {
+    const s = conTipi(), c = prevediTipi(s, OGGI, "chiusura", DS, DS), d = prevediTipi(s, OGGI, "dopo", DS, DS);
+    const { settimane, andamenti } = guardaAvantiTipi(s, OGGI, DS, c, d, 6);
+    expect(andamenti.mfn.fattore).toBeCloseTo(1);
+    const terza = settimane[2]; // due settimane dopo: next e same dal forecast, MFN dallo storico
+    expect(terza.da).toBe("forecast");
+    expect(terza.diversi).toEqual(["mfn"]);
+    expect(terza.perTipo.mfn).toMatchObject({ forecast: null, da: "storico", attese: 2 * 7 * 15 });
+    expect(terza.forecast).toBe(2 * 7 * 120); // il forecast che c'è: next + same
+    expect(terza.attese).toBe(terza.perTipo.next.attese! + terza.perTipo.mfn.attese! + terza.perTipo.same.attese!);
+    expect(terza.annoFaRotte).toBe(2 * 7 * 131);
+    const quinta = settimane[5]; // oltre il forecast: tutto dallo storico
+    expect(quinta).toMatchObject({ forecast: null, da: "storico", attese: 2 * 7 * 131, diversi: [] });
+    // un tipo solo
+    expect(guardaAvantiTipi(s, OGGI, DS, c, d, 6, 0, ["same"]).settimane[5].attese).toBe(2 * 7 * 16);
+    const prova = provaStoricoTipi(s, OGGI, DS);
+    expect(prova.errore).toBeCloseTo(0);
+    expect(prova.perTipo.mfn.settimane).toBeGreaterThan(10);
+  });
+});
+
+describe("tipo per tipo: i festivi", () => {
+  it("un festivo senza righe alla fine dell'ultima settimana del tipo vale zero, non è un forecast che manca", () => {
+    // forecast fino a due settimane dopo; l'MFN c'è fino a giovedì della settimana prossima; venerdì e sabato non hanno righe
+    const out: GiornoStorico[] = [], gio = addGiorni(QUESTA, 11);
+    for (let d = addGiorni(QUESTA, -7 * 40); d <= addGiorni(QUESTA, 20); d = addGiorni(d, 1)) {
+      if (d === addGiorni(QUESTA, 12) || d === addGiorni(QUESTA, 13)) continue; // festivi
+      const chiuso = d < OGGI, fc = { next: 100, mfn: d <= gio ? 10 : 0, same: 0 };
+      out.push({ data: d, ds: "DER1", rotte: chiuso ? 110 : null, fonte: chiuso ? "fattura" : null, rotteTipi: chiuso ? { next: 100, mfn: 10, same: 0 } : null, uso: 110, settimana: 110, prima: 110, tipi: { uso: fc, settimana: fc, prima: fc } });
+    }
+    const p = prevediTipi(out, OGGI, "dopo", ["DER1"], ["DER1"]);
+    expect(p.settimana.senzaForecast).toEqual([]);
+    expect(p.perTipo.mfn.settimana.totale).toBe(50); // 5 giorni da 10: i due festivi valgono zero
+    expect(p.tipiSenza).toEqual([]);
   });
 });

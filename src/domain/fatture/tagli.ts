@@ -3,6 +3,7 @@
 // paga al posto della rotta. Accanto, le rotte fatturate dello stesso giorno (regola di Fatturato), per dire quanto pesano.
 // Ragionata e prompt in docs/portale/PROMPT_tagli_mattina.md. Puro: niente database.
 import { contaRotte } from "./fatturato";
+import { rotteFatturaPerGiorno } from "@/domain/harmonyRotte";
 import { settimanaAmazon } from "@/lib/costo-pacco/periods";
 
 export const CLASSE_TAGLIO = "EXTRA_ABORT";
@@ -11,7 +12,9 @@ const eRotta = (classe: string) => classe.startsWith("ND_") || classe.startsWith
 /** Somme della fattura per giorno, station e classe (le fa il database). */
 export type GruppoFattura = { data: string; ds: string; classe: string; quantita: number; avere: number };
 /** Una riga per giorno e station in fattura: anche con zero tagli (un giorno fatturato senza tagli è uno zero vero). */
-export type RigaTaglio = { data: string; ds: string; tagliate: number; importo: number; fatturate: number };
+export type RigaTaglio = { data: string; ds: string; tagliate: number; importo: number; fatturate: number;
+  /** le stesse rotte fatturate nei tre tipi del confronto con il forecast (next day, MFN pickup, same day): sommati danno `fatturate` */
+  tipi: { next: number; mfn: number; same: number } };
 
 export function righeTagli(gruppi: GruppoFattura[]): RigaTaglio[] {
   const per = new Map<string, { data: string; ds: string; tagliate: number; importo: number; rotte: { ds: string; classe: string; quantita: number; data: string }[] }>();
@@ -23,7 +26,8 @@ export function righeTagli(gruppi: GruppoFattura[]): RigaTaglio[] {
     per.set(k, x);
     if (taglio) { x.tagliate += g.quantita; x.importo += g.avere; } else x.rotte.push({ ds: g.ds, classe: g.classe, quantita: g.quantita, data: g.data });
   }
-  return [...per.values()].map((x) => ({ data: x.data, ds: x.ds, tagliate: x.tagliate, importo: Math.round(x.importo * 100) / 100, fatturate: x.rotte.length ? contaRotte(x.rotte) : 0 }))
+  return [...per.values()].map((x) => ({ data: x.data, ds: x.ds, tagliate: x.tagliate, importo: Math.round(x.importo * 100) / 100, fatturate: x.rotte.length ? contaRotte(x.rotte) : 0,
+    tipi: rotteFatturaPerGiorno(x.rotte).get(`${x.data}|${x.ds}`) ?? { next: 0, mfn: 0, same: 0 } }))
     .sort((a, b) => a.data.localeCompare(b.data) || a.ds.localeCompare(b.ds));
 }
 
