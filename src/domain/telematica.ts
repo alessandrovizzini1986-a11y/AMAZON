@@ -230,13 +230,15 @@ const hm = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, 
 export const oreMinuti = hm;
 
 /** Le cose da guardare su un furgone in un giorno. `medianaKm` = km tipici dei furgoni della station quel giorno. */
-export function avvisiMezzo(x: { km: number; velMax: number | null; fermoMotoreAccSec: number }, g: GiornataMezzo, basiStation: string[], medianaKm: number, officine: string[] = [], case_: Record<string, string> = {}, vicine: Record<string, CasaVicina> = {}): Avviso[] {
+export function avvisiMezzo(x: { km: number; velMax: number | null; fermoMotoreAccSec: number }, g: GiornataMezzo, basiStation: string[], medianaKm: number, officine: string[] = [], case_: Record<string, string> = {}, vicine: Record<string, CasaVicina> = {}, parcheggi: string[] = []): Avviso[] {
   const a: Avviso[] = [];
   if (x.km < 1 || !g.partenza) return a;
   const conBasi = basiStation.length > 0;
   // case e officine si riconoscono anche scritte in modo diverso (abbreviazioni, civico, maiuscole): chiave "via|comune"
   // oppure in una via vicina a quella di casa (entro il raggio, vedi telematicaVicine)
-  const casa = (l: string | null) => (l === null ? undefined : case_[l] ?? case_[chiaveLuogo(l) ?? "\u0000"] ?? vicine[l]?.nome);
+  // un parcheggio segnato a mano vince sulla casa: se il titolare dice che lì parcheggiamo, un furgone fermo lì non è «a casa»
+  // di chi abita nella stessa via (17/12/2026)
+  const casa = (l: string | null) => (l === null || parcheggi.includes(l) ? undefined : case_[l] ?? case_[chiaveLuogo(l) ?? "\u0000"] ?? vicine[l]?.nome);
   const officina = (l: string | null) => !!l && (officine.includes(l) || officine.includes(chiaveLuogo(l) ?? "\u0000"));
   const diChi = (l: string) => (casa(l) ? ` (${casa(l)})` : "");
   // solo vicina: la casa non è nella stessa via ma in una accanto

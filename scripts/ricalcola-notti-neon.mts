@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import { neon, neonConfig } from "@neondatabase/serverless"; import { ProxyAgent, fetch as uf } from "undici";
 import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Tappa } from "../src/domain/telematica";
-import { chiaveLuogo, unisciNomi } from "../src/domain/telematicaCase";
+import { chiaveLuogo, parcheggiConCivico, tappeConParcheggi, unisciNomi } from "../src/domain/telematicaCase";
 import { GIORNI_NON_TROVATA, RAGGIO_CASA_METRI, parcheggiDelMese, pezziDaPhoton, testoDaCercare, vieVicine, type Riquadro } from "../src/domain/telematicaVicine";
 if (process.env.HTTPS_PROXY) { const agent = new ProxyAgent(process.env.HTTPS_PROXY); neonConfig.fetchFunction = (u: any, o: any) => uf(u, { ...o, dispatcher: agent }); }
 const sql = neon(process.env.NEON_URL!); const applica = process.argv[2] === "applica";
@@ -47,7 +47,8 @@ for (const station of stations) {
   for (const c of case2) metti(c.luogo, c.nome);
   const officine = [...luoghi.filter((l) => l.tipo === "OFFICINA").flatMap((l) => [l.luogo, chiaveLuogo(l.luogo)]), ...centri.map((c) => chiaveLuogo(c.indirizzo, c.localita))].filter((x): x is string => !!x);
   for (const mese of [...new Set(giorni.map((g) => g.slice(0, 7)))]) {
-    const righe = await sql`select giorno, targa, km, "velMax", "fermoMotoreAccSec", autista, tappe from "TelematicaGiorno" where giorno like ${mese + "-%"} and targa = any(${targhe}) order by giorno, targa`;
+    const conCivico = parcheggiConCivico(luoghi as any), segnati = luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => String(l.luogo));
+    const righe = (await sql`select giorno, targa, km, "velMax", "fermoMotoreAccSec", autista, tappe from "TelematicaGiorno" where giorno like ${mese + "-%"} and targa = any(${targhe}) order by giorno, targa`).map((r) => ({ ...r, tappe: tappeConParcheggi(r.tappe as Tappa[] | null, conCivico) }));
     const partenze = righe.filter((r) => r.km >= 1).map((r) => { const t = tappeDelGiorno(r.tappe as Tappa[] | null); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
     const basiStation = [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
     await suMappa(Object.keys(case_).filter((l) => !l.includes("|")));
@@ -64,7 +65,7 @@ for (const station of stations) {
         const g = gg[i];
         const prima = esistenti.get(`${ieri}|${r.targa}`);
         if (g.parteDa && g.partenza && prima && !prima.alle && chiaveLuogo(prima.luogo) === chiaveLuogo(g.parteDa)) { prima.alle = g.partenza; if (applica && prima.id) await sql`update "NotteFuoriBase" set alle = ${g.partenza} where id = ${prima.id}`; }
-        const avvisi = avvisiMezzo({ km: r.km, velMax: r.velMax, fermoMotoreAccSec: r.fermoMotoreAccSec }, g, basiStation, med, officine, case_, vic);
+        const avvisi = avvisiMezzo({ km: r.km, velMax: r.velMax, fermoMotoreAccSec: r.fermoMotoreAccSec }, g, basiStation, med, officine, case_, vic, segnati);
         if (!avvisi.some((a) => a.codice === "CASA_DRIVER") || !g.finisceA) continue;
         const vicina = case_[g.finisceA] ?? case_[chiaveLuogo(g.finisceA) ?? ""] ? undefined : vic[g.finisceA];
         const persona = (case_[g.finisceA] ?? case_[chiaveLuogo(g.finisceA) ?? ""] ?? vicina?.nome ?? "") || "?"; trovate.push(r.targa);
