@@ -17,24 +17,35 @@ describe('rotte contro forecast per il connettore', () => {
 
   it('settimana: numero e % per DS, solo giorni scaricati; una DS senza giorni resta senza numero', () => {
     expect(x.settimana.finoAl).toBe(IERI);
-    expect(x.settimana.ds[0]).toEqual({ ds: 'DER1', rotte: 9, forecast: 10, differenza: -1, differenzaPct: -10, giorni: 1, giorniMancanti: 0 });
+    expect(x.settimana.ds[0]).toEqual({ ds: 'DER1', rotte: 9, forecast: 10, differenza: -1, differenzaPct: -10, abort: null, lateCancel: null, giorni: 1, giorniMancanti: 0 });
     expect(x.settimana.ds[1]).toMatchObject({ rotte: 22, differenza: 2, differenzaPct: 10 });
     expect(x.settimana.ds[3]).toMatchObject({ rotte: null, differenza: null, differenzaPct: null, giorni: 0, giorniMancanti: 1 });
-    expect(x.settimana.totale).toEqual({ rotte: 31, forecast: 30, differenza: 1, differenzaPct: 3.3 });
+    expect(x.settimana.totale).toEqual({ rotte: 31, forecast: 30, differenza: 1, differenzaPct: 3.3, abort: null, lateCancel: null });
   });
   it('oggi: DS non letta o con una sua station in errore senza numero; il totale conta solo le DS lette', () => {
     expect(x.oggi?.ds.map((d) => d.rotte)).toEqual([10, null, 0, null]);
     expect(x.oggi?.ds[0]).toMatchObject({ forecast: 8, differenza: 2, differenzaPct: 25 });
-    expect(x.oggi?.totale).toEqual({ rotte: 10, forecast: 8, differenza: 2, differenzaPct: 25 });
+    expect(x.oggi?.totale).toEqual({ rotte: 10, forecast: 8, differenza: 2, differenzaPct: 25, abort: null, lateCancel: null });
+  });
+  it('late cancel: il numero solo dove Harmony lo ha scaricato, null altrove, mai zero al suo posto', () => {
+    const y = rotteWidget({ settimana, registroOggi, ds: DS, alle: null, lateCancel: new Map([[`${IERI}|DER1`, 3], [`${OGGI}|DER1`, 0]]) });
+    expect(y.settimana.ds.map((d) => d.lateCancel)).toEqual([3, null, null, null]); // DLO2 ha il giorno ma non il dato
+    expect(y.settimana.totale.lateCancel).toBeNull(); // manca DLO2: il totale non si dà monco
+    expect(y.oggi?.ds.map((d) => d.lateCancel)).toEqual([0, null, null, null]); // DER1: zero vero, scaricato
+    expect(y.oggi?.totale.lateCancel).toBeNull(); // DVN1 è letta ma senza il dato
+    const z = rotteWidget({ settimana, registroOggi, ds: DS, alle: null, lateCancel: new Map([[`${IERI}|DER1`, 3], [`${IERI}|DLO2`, 4]]) });
+    expect(z.settimana.totale.lateCancel).toBe(7);
+    expect([...y.settimana.ds, y.settimana.totale, ...y.oggi!.ds, y.oggi!.totale].every((d) => d.abort === null)).toBe(true); // nessuna fonte: null
   });
   it('giro di oggi non fatto, o settimana appena cominciata: manca, non zero', () => {
     const y = rotteWidget({ settimana: confrontoSettimana([], [fc(OGGI, 'DER1', 8)], OGGI, { coperti: new Set() }), registroOggi: [], ds: DS, alle: null });
     expect(y.oggi).toBe(null);
-    expect(y.settimana.totale).toEqual({ rotte: null, forecast: null, differenza: null, differenzaPct: null });
+    expect(y.settimana.totale).toEqual({ rotte: null, forecast: null, differenza: null, differenzaPct: null, abort: null, lateCancel: null });
     expect(y.settimana.finoAl).toBe(null);
   });
   it('fuori escono solo DS, date e numeri', () => {
     expect(JSON.stringify(x)).not.toContain('T0');
-    expect(Object.keys(x.oggi!.ds[0]).sort()).toEqual(['differenza', 'differenzaPct', 'ds', 'forecast', 'rotte']);
+    // abort e lateCancel li ha decisi il titolare il 17/12/2026: un campo nuovo va deciso da lui
+    expect(Object.keys(x.oggi!.ds[0]).sort()).toEqual(['abort', 'differenza', 'differenzaPct', 'ds', 'forecast', 'lateCancel', 'rotte']);
   });
 });
