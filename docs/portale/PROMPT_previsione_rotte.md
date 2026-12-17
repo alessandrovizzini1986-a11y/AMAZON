@@ -67,6 +67,29 @@ il vero è caduto lì dentro. Per la settimana in corso la fascia si applica sol
 La previsione non sa niente di scioperi, meteo o tagli decisi da Amazon all'ultimo. A Natale e a fine anno lo storico ha
 poche settimane simili. Per una station sola l'errore è più alto che sul totale (circa 4–6%).
 
+## Aggiornamenti del 17/12/2026
+
+**Errore station per station** (titolare: «guarda l'errore anche DS per DS»). Per una station sola l'errore è più alto
+che sul totale, perché sommando le station gli scarti in parte si compensano. Con il metodo scelto, chiusura della
+settimana / settimana dopo: DER1 4,6% / 5,0%, DER2 3,6% / 3,7%, DLO2 6,0% / 6,8%, DLO4 4,5% / 5,9%, DLO5 4,4% / 6,4%,
+DLZ2 3,2% / 4,2%, DVN1 4,1% / 5,2%. Scegliendo una station la pagina mostra il suo errore e la sua fascia. Il metodo
+resta uno solo per tutte, scelto sul totale: così la somma delle station dà sempre il totale. Con un metodo diverso per
+station qualcuna migliorerebbe (DLO5 da 5,7% a 4,4% sulla chiusura): non fatto, perché scegliere il metodo station per
+station sulle stesse settimane su cui lo si misura dà un errore troppo ottimista. Da decidere con il titolare.
+
+**Guardare avanti** (titolare: «quanto ho di forecast? quanto ho fatto l'anno scorso? e quanto avevo di forecast l'anno
+scorso?… anche dove non ho forecast ma ho storico»). Vista «Guarda avanti»: per la settimana in corso e le dieci dopo,
+una riga con forecast di Amazon, rotte fatte nella stessa settimana di un anno fa (52 settimane prima, così i giorni
+coincidono), forecast di un anno fa (com'era la settimana prima; nel sito i forecast partono da gennaio 2026) e «quanto
+mi aspetto». Dove il forecast copre la settimana comanda il forecast; dove non c'è ancora: rotte di un anno fa ×
+andamento di quest'anno (ultime 8 settimane contro le stesse di un anno fa, a parità di station: una station che un anno
+fa non c'era resta fuori da tutti e due i lati). Provata sulle ultime 26 settimane con un mese di anticipo, questa stima
+sbaglia in media del 5,4%.
+
+**Storico più lungo.** Per avere «un anno fa» lo storico ora parte da quasi due anni prima. Le settimane provate
+diventano 43–44 e per la settimana dopo vince anche lì la finestra di 26 settimane per station (errore 4,0%); la
+chiusura resta sulla finestra di 26 settimane (3,2%). La tabella qui sopra è quella della prima misura, con 26–27 settimane.
+
 ## Cosa è stato fatto
 
 - Regole pure: `src/domain/forecast/previsioneRotte.ts` (`forecastPerGiorno`, `fattori`, `backtest`, `scegliMetodo`,

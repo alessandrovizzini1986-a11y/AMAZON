@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { affidabilitaDi, backtest, fascia, fattori, forecastPerGiorno, prevedi, scegliMetodo, serieGiorni, serieSettimane, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
+import { affidabilitaDi, andamento, backtest, fascia, fattori, forecastPerGiorno, guardaAvanti, prevedi, provaStorico, scegliMetodo, serieGiorni, serieSettimane, unAnnoFa, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
 import { addGiorni } from "@/domain/forecast/settimane";
 
 // dati inventati. Domenica 5 gennaio 2025 è l'inizio della prima settimana; «oggi» è un mercoledì dopo 40 settimane.
@@ -111,5 +111,44 @@ describe("previsione delle rotte", () => {
     expect(sett.at(-1)).toMatchObject({ domenica: addGiorni(QUESTA, 7), rotte: null, previsione: 1330 });
     expect(sett.at(-2)).toMatchObject({ domenica: QUESTA, completa: false, previsione: 1330 });
     expect(sett.at(-3)).toMatchObject({ forecast: 1400, rotte: 1330, completa: true, previsione: null });
+  });
+});
+
+describe("guardare avanti: forecast, un anno fa, quanto mi aspetto", () => {
+  // due anni di rotte: l'anno scorso 100 al giorno, quest'anno 110 (+10%); il forecast arriva fino alla fine della terza settimana
+  const OGGI2 = "2027-01-13", DOM = "2027-01-10"; // mercoledì
+  const righe: GiornoStorico[] = [];
+  for (let d = "2025-06-01"; d <= "2027-04-30"; d = addGiorni(d, 1)) for (const ds of ["DER1", "DLO2"]) {
+    const nuova = ds === "DLO2" && d < "2026-03-01"; // DLO2 un anno fa non c'era ancora fino a marzo
+    const passato = d < OGGI2, fc = d >= "2026-01-11" && d <= addGiorni(DOM, 20) ? 105 : null;
+    if (nuova && !fc) continue;
+    righe.push({ data: d, ds, rotte: passato && !nuova ? (d >= "2026-06-01" ? 110 : 100) : null, fonte: passato && !nuova ? "fattura" : null, uso: fc, settimana: fc, prima: fc });
+  }
+  const tutte = ["DER1", "DLO2"];
+
+  it("l'andamento confronta le stesse station nei due anni", () => {
+    expect(unAnnoFa("2027-01-10")).toBe("2026-01-11");
+    const a = andamento(righe, OGGI2, tutte);
+    expect(a.settimane).toBe(8);
+    expect(a.fattore).toBeCloseTo(1.1); // DLO2 un anno fa non c'era: resta fuori da tutti e due i lati, non gonfia la crescita
+    expect(andamento([], OGGI2, tutte).fattore).toBeNull();
+  });
+
+  it("con il forecast comanda il forecast, senza si usa lo storico, senza niente resta vuoto", () => {
+    const c = prevedi(righe, OGGI2, "chiusura", ["DER1"], tutte), d = prevedi(righe, OGGI2, "dopo", ["DER1"], tutte);
+    const { settimane } = guardaAvanti(righe, OGGI2, ["DER1"], c.settimana, d.settimana, 6, 2);
+    expect(settimane.map((x) => x.da)).toEqual([null, null, "in corso", "forecast", "forecast", "storico", "storico", "storico", "storico"]);
+    expect(settimane[0]).toMatchObject({ rotte: 770, attese: null, annoFaRotte: 700 });
+    expect(settimane[2].rotte).toBeNull(); // la settimana in corso non è una riga di rotte vere
+    expect(settimane[3]).toMatchObject({ forecast: 735, forecastCompleto: true, annoFaRotte: 700, annoFaForecast: 735 });
+    expect(settimane[5]).toMatchObject({ forecast: null, forecastCompleto: false, annoFaRotte: 700, attese: 770 }); // 700 × 1,1
+    const vuoto = guardaAvanti(righe.filter((g) => g.data >= "2026-12-01"), OGGI2, ["DER1"], c.settimana, d.settimana, 6).settimane.at(-1)!;
+    expect([vuoto.annoFaRotte, vuoto.attese, vuoto.da]).toEqual([null, null, null]); // senza un anno fa non si inventa
+  });
+
+  it("la stima dallo storico si prova sulle settimane passate", () => {
+    const p = provaStorico(righe, OGGI2, ["DER1"]);
+    expect(p.settimane).toBeGreaterThan(10);
+    expect(p.errore!).toBeLessThan(6); // crescita costante: sbaglia solo dove l'andamento sta cambiando
   });
 });
