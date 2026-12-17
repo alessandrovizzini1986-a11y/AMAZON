@@ -18,4 +18,6 @@ export async function leggiZipHarmony(dati: ArrayBuffer, nome: string): Promise<
 }
 
 /** Per salvare: i km del riepilogo di Amazon per station e giorno. */
+/** Le rotte annullate in ritardo da Amazon, per «DS|giorno», da passare al salvataggio insieme ai km di controllo. */
+export const annullateDi = (f: FileHarmony) => Object.fromEntries(f.giorni.filter((g) => g.annullateAmzl !== null).map((g) => [`${g.stazione}|${g.data}`, g.annullateAmzl!]));
 export const kmControlloDi = (f: FileHarmony) => Object.fromEntries(f.giorni.filter((g) => g.kmControllo !== null).map((g) => [`${g.stazione}|${g.data}`, g.kmControllo!]));

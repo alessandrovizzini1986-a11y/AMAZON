@@ -401,6 +401,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
                             {g.rotte.toLocaleString("it-IT")} · {g.km.toLocaleString("it-IT")} km{g.rotteSwa ? <span className="text-ink-muted"> ({g.rotteSwa} SWA)</span> : null}
                             {g.provvisorie > 0 && <span className="block text-xs text-warn">{g.provvisorie} provvisorie</span>}
                             {g.daVerificare > 0 && <span className="block text-xs text-ink-muted">di cui {g.daVerificare} {g.daVerificare === 1 ? "esclusa" : "escluse"}, contate come pagate</span>}
+                            {g.annullateAmzl != null && g.annullateAmzl > 0 && <span className="block text-xs text-ink-muted">+ {g.annullateAmzl} {g.annullateAmzl === 1 ? "annullata" : "annullate"} tardi da Amazon</span>}
                             {g.swaMancanti.length > 0 && <span className="block text-xs text-warn" title="Numeri che mancano nella sequenza SWAIN del giorno: di solito SWA chieste ad Amazon e non ancora entrate. È un indizio, non una prova.">mancano {g.swaMancanti.join(", ")}</span>}
                             {g.kmPrima !== null && g.kmPrima !== g.km && <span className="block text-xs text-ink-muted">Δ {g.km > g.kmPrima ? "+" : ""}{(g.km - g.kmPrima).toLocaleString("it-IT")} km dal file prima</span>}
                           </>}</td>
@@ -408,7 +409,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
                       </tr>
                     ))}</tbody>
                   </table>
-                  <p className="mt-2 text-xs text-ink-muted">«manca» = giorno della DS non ancora caricato (non vuol dire zero). La testata di Harmony non conta le rotte escluse: per un giorno con SWA provvisorie i suoi km sono più bassi di questi.</p>
+                  <p className="mt-2 text-xs text-ink-muted">«manca» = giorno della DS non ancora caricato (non vuol dire zero). «Annullate tardi da Amazon» = rotte che Amazon ha tolto in ritardo (colonna «Annullamento AMZL in ritardo» di Harmony): in fattura sono la voce «AMZL Late Cancel», pagata a parte, e non sono contate tra le rotte. La testata di Harmony non conta le rotte escluse: per un giorno con SWA provvisorie i suoi km sono più bassi di questi.</p>
                 </div>
               </details>
             </>
