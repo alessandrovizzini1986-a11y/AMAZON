@@ -10,6 +10,18 @@ const V = (p: Partial<VeicoloSito>): VeicoloSito => ({ id: "v", targa: "AA111AA"
 const F = (p: Partial<FatturaRiga>): FatturaRiga => ({ fornitore: "ALD", fattura: "X", targa: "AA111AA", voce: "CANONE", dal: "2026-10-01", al: "2026-10-31", mese: "2026-10", importo: 720, mesePieno: true, cdc: "5569", ...p });
 
 describe("flotta: regole", () => {
+  it("lo stesso mese in due fatture diverse non diventa il canone: resta quello di prima e si segnala", () => {
+    // canone normale di dicembre (720) più un riaddebito a 900 in un'altra fattura: 1.620 non è il canone del mezzo
+    const fatture = [F({ mese: "2026-11", dal: "2026-11-01", al: "2026-11-30", fattura: "N" }), F({ mese: "2026-12", dal: "2026-12-01", al: "2026-12-31", fattura: "A" }), F({ mese: "2026-12", dal: "2026-12-01", al: "2026-12-31", fattura: "B", importo: 900 })];
+    expect(canoniFatturati(fatture).get("ALD|AA111AA")).toMatchObject({ importo: 1620, piuFatture: ["A", "B"] });
+    const e = riconcilia({ lista: [L({})], cessati: [], fatture, sito: [V({ canoneMese: 720 })], preferisciSito: true });
+    expect(e.canoni[0]).toMatchObject({ scelto: 720, fonte: "sito (invariato)" });
+    expect(e.aggiorna).toEqual([]);
+    expect(e.anomalie.map((a) => a.tipo)).toContain("due fatture di canone per lo stesso mese");
+    // due righe della stessa fattura si sommano come prima (canone + servizi a canone)
+    expect(canoniFatturati([F({ fattura: "A" }), F({ fattura: "A", importo: 80 })]).get("ALD|AA111AA")).toMatchObject({ importo: 800 });
+    expect(canoniFatturati([F({ fattura: "A" }), F({ fattura: "A", importo: 80 })]).get("ALD|AA111AA")!.piuFatture).toBeUndefined();
+  });
   it("stato dalla Lista e numeri italiani", () => {
     expect(["Attivo", "sost", "Sostitutivo ", "Ufficio"].map(statoDaLista)).toEqual(["ATTIVO", "SOSTITUTIVO", "SOSTITUTIVO", "UFFICIO"]);
     expect([numero("1.234,50"), numero("€ 900"), numero("#ERROR!"), numero(" - ")]).toEqual([1234.5, 900, null, null]);
