@@ -74,7 +74,7 @@ function datiAvanti(st: { giorni: GiornoStorico[]; oggi: string }, scelte: strin
 }
 
 /** «Guarda avanti»: forecast, un anno fa e quanto mi aspetto, settimana per settimana e station per station. */
-function Avanti({ dati, chi, tipi, massima, una, linkDs }: { dati: DatiAvanti; chi: React.ReactNode; tipi: readonly TipoRotta[]; massima: boolean; una: string | null; linkDs: (ds: string | null) => string }) {
+function Avanti({ dati, chi, tipi, massima, una, linkDs, furgoni }: { dati: DatiAvanti; chi: React.ReactNode; tipi: readonly TipoRotta[]; massima: boolean; una: string | null; linkDs: (ds: string | null) => string; /** i furgoni che possono uscire oggi, per station (quelli del Cruscotto): solo nella rotta massima */ furgoni?: Record<string, number> | null }) {
   const { righe: settimane, crescite, prova } = dati;
   const oggiI = settimane.findIndex((x) => x.da === "in corso" || x.attese !== null);
   const future = settimane.slice(oggiI < 0 ? 0 : oggiI), prossime = future.slice(1, 5);
@@ -97,6 +97,11 @@ function Avanti({ dati, chi, tipi, massima, una, linkDs }: { dati: DatiAvanti; c
   const sommaDs = (i: number) => dati.perDs.reduce((t, d) => t + (d.righe[i]?.attese ?? 0), 0);
   const scarto = colonne.some((x, i) => x.attese !== null && sommaDs(i) !== x.attese);
   const misura = massima ? "rotta massima" : "rotte";
+  // furgoni che ho contro la rotta massima: il confronto ha senso solo con tutti i tipi di rotta insieme
+  const conFurgoni = massima && !!furgoni, confronta = conFurgoni && tipi.length > 1;
+  const totFurgoni = conFurgoni ? dati.perDs.reduce((t, d) => t + (furgoni![d.ds] ?? 0), 0) : null;
+  const nascosta = (i: number) => (i >= (conFurgoni ? 4 : 5) ? "max-sm:hidden" : ""); // sul telefono una settimana in meno, per far posto ai furgoni
+  const manca = (ds: string | null, v: number | null | undefined) => { const f = ds ? furgoni?.[ds] : totFurgoni; return confronta && v != null && f != null && v > f; };
   return (
     <>
       <p className="mb-2 text-sm">Le prossime 4 settimane{prossime.length ? <> (da {sett(prossime[0].domenica)} a {sett(prossime.at(-1)!.domenica)})</> : null}, per {chi}{massima ? <>: <b>la settimana più alta</b></> : null}:</p>
@@ -145,23 +150,26 @@ function Avanti({ dati, chi, tipi, massima, una, linkDs }: { dati: DatiAvanti; c
       </p>
 
       <h3 className="mt-5 font-semibold">Station per station: {massima ? "la rotta massima che mi aspetto (i furgoni che servono)" : "le rotte che mi aspetto"}</h3>
-      <p className="mt-1 text-xs text-ink-muted">{massima ? "Per ogni station il giorno più pieno della settimana. Il totale è la somma delle massime: ogni station ha i suoi furgoni." : "Le rotte di tutta la settimana, station per station."} In corsivo le settimane dove il forecast non c&apos;è ancora: sono una stima da un anno fa ({massima ? "la massima effettiva" : "le rotte effettive"} di un anno fa, corrette con l&apos;andamento di quest&apos;anno).</p>
-      <div className="mt-2 overflow-x-auto"><table data-tabella="larga" className="table-base text-xs sm:text-sm max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5 max-sm:[&_th]:normal-case max-sm:[&_th]:tracking-normal">
+      <p className="mt-1 text-xs text-ink-muted">{massima ? "Per ogni station il giorno più pieno della settimana. Il totale è la somma delle massime: ogni station ha i suoi furgoni." : "Le rotte di tutta la settimana, station per station."}{conFurgoni ? (confronta ? " «Furgoni che ho» sono quelli che possono uscire oggi; in rosso e con ▲ le settimane in cui la rotta massima li supera." : " «Furgoni che ho» sono quelli che possono uscire oggi; il confronto in rosso c'è solo con tutti i tipi di rotta insieme.") : ""} In corsivo le settimane dove il forecast non c&apos;è ancora: sono una stima da un anno fa ({massima ? "la massima effettiva" : "le rotte effettive"} di un anno fa, corrette con l&apos;andamento di quest&apos;anno).</p>
+      <div className="mt-2 overflow-x-auto"><table data-tabella="larga" className={`table-base text-xs sm:text-sm ${conFurgoni ? "max-sm:[&_td]:px-1 max-sm:[&_th]:px-1" : "max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5"} max-sm:[&_th]:normal-case max-sm:[&_th]:tracking-normal`}>
         <thead><tr>
           <ThSpiegato cosa="La station. Toccandola tutto il riquadro passa a quella station." da="station Amazon">Station</ThSpiegato>
-          {colonne.map((x, i) => <th key={x.domenica} scope="col" className={`text-right ${i === 5 ? "max-sm:hidden" : ""}`}>{sett(x.domenica)}<span className="block text-[10px] font-normal normal-case tracking-normal text-ink-muted">{i === 0 ? "in corso" : giorno(x.domenica).slice(4)}</span></th>)}
+          {conFurgoni && <ThSpiegato className="text-right" cosa="I furgoni che possono uscire oggi: quelli in servizio. I furgoni in officina non contano e i sostitutivi coprono i guasti, non si sommano. È lo stesso numero del Cruscotto." come="Se la rotta massima di una settimana lo supera, quel giorno i furgoni non bastano." da="Mezzi (schede dei furgoni)"><span>Furgoni<span className="hidden sm:inline"> che ho</span></span></ThSpiegato>}
+          {colonne.map((x, i) => <th key={x.domenica} scope="col" className={`text-right ${nascosta(i)}`}>{sett(x.domenica)}<span className="block text-[10px] font-normal normal-case tracking-normal text-ink-muted">{i === 0 ? "in corso" : giorno(x.domenica).slice(4)}</span></th>)}
         </tr></thead>
         <tbody>
           {dati.perDs.map((d) => (
             <tr key={d.ds} className={una === d.ds ? "font-semibold" : ""}>
               <td><Link className="text-brand hover:underline" href={linkDs(d.ds)}>{d.ds}</Link></td>
-              {colonne.map((c, i) => { const x = d.righe[i]; return <td key={c.domenica} className={`text-right tabular-nums ${i === 5 ? "max-sm:hidden" : ""} ${x?.da === "storico" ? "italic text-ink-muted" : ""}`}>{num(x?.attese)}</td>; })}
+              {conFurgoni && <td className="text-right tabular-nums">{num(furgoni![d.ds])}</td>}
+              {colonne.map((c, i) => { const x = d.righe[i], m = manca(d.ds, x?.attese); return <td key={c.domenica} className={`text-right tabular-nums ${nascosta(i)} ${m ? "font-semibold text-danger" : x?.da === "storico" ? "text-ink-muted" : ""} ${x?.da === "storico" ? "italic" : ""}`}>{num(x?.attese)}{m ? " ▲" : ""}</td>; })}
             </tr>
           ))}
         </tbody>
         <tfoot><tr className="font-semibold">
           <td><Link className="hover:underline" href={linkDs(null)}>Totale</Link></td>
-          {colonne.map((x, i) => <td key={x.domenica} className={`text-right tabular-nums ${i === 5 ? "max-sm:hidden" : ""} ${x.da === "storico" ? "italic" : ""}`}>{num(x.attese)}</td>)}
+          {conFurgoni && <td className="text-right tabular-nums">{num(totFurgoni)}</td>}
+          {colonne.map((x, i) => { const m = manca(null, x.attese); return <td key={x.domenica} className={`text-right tabular-nums ${nascosta(i)} ${m ? "text-danger" : ""} ${x.da === "storico" ? "italic" : ""}`}>{num(x.attese)}{m ? " ▲" : ""}</td>; })}
         </tr></tfoot>
       </table></div>
       {scarto && <p className="mt-1 text-xs text-ink-muted">Il totale è {massima ? "la somma delle massime calcolata" : "calcolato"} sui numeri non arrotondati: può differire di una o due {misura === "rotte" ? "rotte" : "unità"} dalla somma delle righe.</p>}
@@ -169,7 +177,7 @@ function Avanti({ dati, chi, tipi, massima, una, linkDs }: { dati: DatiAvanti; c
   );
 }
 
-export async function RottePrevisione({ vista, ds, tipo, rotte, misura }: { vista?: string; ds?: string; /** «barre»; senza, le linee */ tipo?: string; /** next, mfn o same; senza, tutte le rotte */ rotte?: string; /** «max» = la rotta massima della settimana (i furgoni); senza, le rotte della settimana (il personale) */ misura?: string }) {
+export async function RottePrevisione({ vista, ds, tipo, rotte, misura, furgoni }: { vista?: string; ds?: string; /** «barre»; senza, le linee */ tipo?: string; /** next, mfn o same; senza, tutte le rotte */ rotte?: string; /** «max» = la rotta massima della settimana (i furgoni); senza, le rotte della settimana (il personale) */ misura?: string; /** furgoni che possono uscire oggi per station, dal Cruscotto */ furgoni?: Record<string, number> | null }) {
   // se lo storico non si riesce a leggere il riquadro lo dice e il resto della pagina resta in piedi
   const st = await storicoRotte().catch(() => null);
   if (!st) return <Riquadro id="rotte-previsione" domanda="Quante rotte sto facendo rispetto al forecast, e quante ne farò?" risposta="In questo momento non riesco a leggere le rotte e il forecast: riprova tra poco."><span /></Riquadro>;
@@ -248,7 +256,7 @@ export async function RottePrevisione({ vista, ds, tipo, rotte, misura }: { vist
         <Scheda titolo={`${massima ? "Rotta massima della settimana prossima" : "La settimana prossima"} (${sett(dopo.settimana.domenica)}, dal ${giorno(dopo.settimana.domenica)})`} p={D} perTipi={massima ? undefined : dopo} unita={massima ? "furgoni nel giorno più pieno" : "rotte"} sotto={massima ? <>Dal forecast.</> : <>Tutta da fare.</>} />
       </div>}
 
-      {avanti ? <Avanti dati={datiAvanti(st, scelte, tipi, massime)} chi={chiNodo} tipi={tipi} massima={massima} una={una} linkDs={(d) => link("avanti", d)} /> : (<>
+      {avanti ? <Avanti dati={datiAvanti(st, scelte, tipi, massime)} chi={chiNodo} tipi={tipi} massima={massima} una={una} linkDs={(d) => link("avanti", d)} furgoni={furgoni} /> : (<>
       {!barre ? (
         <div>{/* le linee stanno tutte nello schermo anche sul telefono: niente scorrimento di lato */}<div>
           <LineeSerie descrizione={`Forecast, rotte effettive e previsione ${ytd ? "per settimana da inizio anno" : "giorno per giorno nelle ultime 3 settimane"}, ${chi}`} stimaDa={primaStima >= 0 ? primaStima : null} periodi={punti}
