@@ -1,15 +1,38 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { loginAction } from "./actions";
+import { useState } from "react";
 import { Neve } from "./Neve";
 import { Meteo } from "./Meteo";
 import { Cielo } from "./Cielo";
 import { Addobbi } from "@/components/natale/Addobbi";
 
 export default function LoginPage() {
-  const [state, formAction, pending] = useActionState(loginAction, undefined);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  /**
+   * L'accesso va a un indirizzo fisso (./accedi/route.ts), non a una server action: così funziona anche se questa pagina
+   * è rimasta aperta da prima di una pubblicazione del sito. Dopo, il sito si apre da capo (versione nuova).
+   */
+  async function accedi(ev: React.FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    if (pending) return;
+    const dati = new FormData(ev.currentTarget);
+    setPending(true); setErrore(null);
+    try {
+      const r = await fetch("/login/accedi", {
+        method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ email: String(dati.get("email") ?? ""), password: String(dati.get("password") ?? "") }),
+      });
+      const j = (await r.json().catch(() => null)) as { ok?: boolean; errore?: string } | null;
+      if (r.ok && j?.ok) { window.location.assign("/"); return; }
+      setErrore(j?.errore ?? "L'accesso non è riuscito: ricarica la pagina e riprova.");
+    } catch {
+      setErrore("Non riesco a collegarmi al sito: controlla la connessione e riprova.");
+    }
+    setPending(false);
+  }
 
   return (
     <main className="auth-backdrop flex min-h-screen items-center justify-center p-4">
@@ -25,7 +48,7 @@ export default function LoginPage() {
             </div>
             <p className="mt-1 text-sm text-ink-muted">Gestionale flotta veicoli commerciali</p>
           </div>
-          <form action={formAction} className="space-y-4">
+          <form onSubmit={accedi} className="space-y-4">
             <div>
               <label className="label" htmlFor="email">Email</label>
               <input className="input" id="email" name="email" type="email" autoComplete="email" required />
@@ -52,8 +75,8 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
-            {state?.error && (
-              <p className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{state.error}</p>
+            {errore && (
+              <p className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{errore}</p>
             )}
             <button className="btn-primary w-full" disabled={pending}>
               {pending ? "Accesso in corso…" : "Accedi"}

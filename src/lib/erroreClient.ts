@@ -22,15 +22,34 @@ export function segnalaErrore(dove: string, e: unknown, digest?: string): string
 }
 
 /**
- * Errore da versione vecchia: il telefono aveva una pagina di prima dell'ultima pubblicazione e cerca pezzi di
- * programma che non ci sono più. Si ricarica la pagina una volta (non di più: niente giri infiniti).
+ * È un errore da versione vecchia? Il telefono aveva una pagina di prima dell'ultima pubblicazione e cerca cose che il
+ * sito nuovo non ha più: pezzi di programma (chunk) oppure il codice interno di un pulsante (server action: cambia a
+ * ogni pubblicazione; «Server Action … was not found on the server»).
+ */
+export function eVersioneVecchia(e: unknown): boolean {
+  const m = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  return /ChunkLoadError|Loading chunk|Loading CSS chunk|dynamically imported module|Importing a module script failed|Failed to load module script|UnrecognizedActionError|Server Action .{0,80}not found|failed-to-find-server-action/i.test(m);
+}
+
+/** Dopo una ricarica automatica non se ne fa un'altra per questo tempo: niente giri infiniti. */
+export const PAUSA_RICARICA_MS = 60_000;
+
+/** Si può ricaricare da soli? Sì se non lo si è già fatto da poco (ultima = quando, in millisecondi; null = mai). */
+export function puoRicaricare(ultima: number | null, adesso: number): boolean {
+  return ultima === null || !Number.isFinite(ultima) || adesso - ultima > PAUSA_RICARICA_MS;
+}
+
+/**
+ * Errore da versione vecchia: si ricarica la pagina da soli, così arriva la versione nuova. Una volta sola al minuto
+ * (prima era una volta sola per tutta la sessione: alla seconda pubblicazione della giornata non ricaricava più).
  */
 export function ricaricaSeVersioneVecchia(e: unknown): boolean {
-  const m = e instanceof Error ? `${e.name} ${e.message}` : String(e);
-  if (!/ChunkLoadError|Loading chunk|Loading CSS chunk|dynamically imported module|Importing a module script failed|Failed to load module script/i.test(m)) return false;
+  if (!eVersioneVecchia(e)) return false;
   try {
-    if (sessionStorage.getItem("ricaricata-per-versione")) return false;
-    sessionStorage.setItem("ricaricata-per-versione", "1");
+    const v = sessionStorage.getItem("ricaricata-per-versione"), ultima = v === null ? null : Number(v);
+    // "1" è il segno che lasciava la regola di prima: vale come «mai»
+    if (!puoRicaricare(ultima !== null && ultima > 1 ? ultima : null, Date.now())) return false;
+    sessionStorage.setItem("ricaricata-per-versione", String(Date.now()));
   } catch { return false; }
   location.reload();
   return true;

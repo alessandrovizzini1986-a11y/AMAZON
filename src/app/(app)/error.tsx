@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ricaricaSeVersioneVecchia, segnalaErrore } from "@/lib/erroreClient";
+import { eVersioneVecchia, ricaricaSeVersioneVecchia, segnalaErrore } from "@/lib/erroreClient";
 
 export default function AppError({
   error,
@@ -26,6 +26,9 @@ export default function AppError({
           Qualcosa non ha funzionato durante il caricamento di questa pagina. Riprova — se il
           problema persiste, contatta l&apos;amministratore segnalando cosa stavi facendo.
         </p>
+        {eVersioneVecchia(error) && (
+          <p className="text-sm font-medium mb-6">Il sito è stato aggiornato mentre questa pagina era aperta: «Riprova» la ricarica con la versione nuova.</p>
+        )}
         {(codice || error.digest) && (
           <p className="mb-6 select-all font-mono text-sm font-semibold">Codice errore: {codice ?? error.digest}</p>
         )}
@@ -33,7 +36,7 @@ export default function AppError({
           <button type="button" className="btn-secondary" onClick={() => (window.location.href = "/")}>
             Torna alla dashboard
           </button>
-          <button type="button" className="btn-primary" onClick={() => reset()}>
+          <button type="button" className="btn-primary" onClick={() => (eVersioneVecchia(error) ? window.location.reload() : reset())}>
             Riprova
           </button>
         </div>
