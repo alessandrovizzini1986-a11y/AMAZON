@@ -5,8 +5,9 @@
  *
  * Le regole sono quelle dei mesi già nel sito, ricavate il 18/12/2026 rifacendo ottobre 2026 dai cedolini in archivio
  * (totali per station 7 su 7, voci 174 su 175, addebiti 65 su 65, ore 526 su 534): cambiarle sposta il confronto con i
- * mesi prima. Due cose da sapere, lasciate com'erano e segnalate al titolare: i recuperi («REC. …») e il «CONTRIBUTO
- * L. 297/82» sono trattenute, ma nella categoria si sommano con il segno più.
+ * mesi prima. Una regola è stata cambiata lo stesso giorno, su tutti i mesi, per decisione del titolare («togli»): i
+ * recuperi («REC. …», «RECUPERO …») e il «CONTRIBUTO L. 297/82» sono trattenute e nella categoria si tolgono (prima si
+ * sommavano con il segno più: circa 14.000 € in undici mesi).
  */
 import { categoriaVoce } from "./categoriaVoce";
 import { eMalattia } from "./eventiMalattia";
@@ -35,16 +36,24 @@ export function categoriaStd(v: VoceCedolino): string | null {
   if (/^(REC\.? ?)?(ASSENZA NON|ASS\.? ?NON|PERMESSO NON RETRIB|PERMESSO MALATTIA BAMB)/.test(d)) return "ASSENZE_NON_PAGATE";
   if (/^LORDIZZAZIONE INPS/.test(d)) return "ANTICIPI_INPS";
   if (/^INFORTUNIO INT|GIORNO INFORTUNIO/.test(d)) return "MALATTIA_AZIENDA";
-  // recuperi: nella categoria della voce recuperata
-  const rec = /^REC\.? ?(.+)$/.exec(d);
-  if (rec && !v.competenza && v.trattenuta) { const k = categoriaVoce("", rec[1], { competenza: 1 }); if (k && k !== "ALTRO") return k; }
+  // recuperi: nella categoria della voce recuperata (dove si tolgono: vedi `importoStd`)
+  const rec = /^REC(?:UPERO)?\.? ?(.+)$/.exec(d);
+  if (rec && !v.competenza && v.trattenuta) { const k = categoriaStd({ descrizione: rec[1], competenza: 1 }); if (k) return k; }
   const k = categoriaVoce(v.codice ?? "", v.descrizione ?? "", v);
   return k === "ALTRO" ? "RETRIBUZIONE" : k; // «ORE ORDINARIE M.P.» e simili: paga ordinaria
 }
 
-/** Importo che una voce porta nella sua categoria: competenza, altrimenti trattenuta, altrimenti (assenze e INPS) il figurativo. */
+/** Una trattenuta finita in una categoria di competenze (un recupero, il contributo sul TFR): lì si toglie. */
+export const eRecupero = (v: VoceCedolino, categoria: string) => !v.competenza && !!v.trattenuta && !categoria.startsWith("T_") && categoria !== "ASSENZE_NON_PAGATE";
+
+/**
+ * Importo che una voce porta nella sua categoria: la competenza; una trattenuta vale in positivo nelle categorie delle
+ * trattenute e delle assenze, in negativo nelle altre (è un recupero); per assenze e INPS, senza altro, il figurativo.
+ */
 export function importoStd(v: VoceCedolino, categoria: string): number {
-  return v.competenza ? v.competenza : v.trattenuta ? v.trattenuta : categoria === "ASSENZE_NON_PAGATE" || categoria === "ANTICIPI_INPS" ? v.figurato ?? 0 : 0;
+  if (v.competenza) return v.competenza;
+  if (v.trattenuta) return eRecupero(v, categoria) ? -v.trattenuta : v.trattenuta;
+  return categoria === "ASSENZE_NON_PAGATE" || categoria === "ANTICIPI_INPS" ? v.figurato ?? 0 : 0;
 }
 
 export function derivaStd(cedolini: CedolinoStd[], mese: string) {
@@ -62,15 +71,15 @@ export function derivaStd(cedolini: CedolinoStd[], mese: string) {
     const metti = (categoria: string, voce: string, imp: number, ore: number, cod: string) => { const k = `${categoria}|${voce}`; const x = cat.get(k) ?? { importo: 0, ore: 0, persone: new Set<string>() }; x.importo += imp; x.ore += ore; x.persone.add(cod); cat.set(k, x); };
     let lordo = 0, impInps = 0, senzaTotali = 0;
     for (const c of cs) {
-      let oreStr = 0, oreMagg = 0, oreRec = 0, comp = 0;
+      let oreStr = 0, oreMagg = 0, comp = 0;
       for (const v of (c.voci ?? []).filter((x) => x.sezione === "VOCI" && !x.esclusa)) {
         if (v.competenza) comp += v.competenza;
         const k = categoriaStd(v);
         if (!k) continue;
         const imp = importoStd(v, k);
         if (!imp) continue;
-        const ore = k === "STRAORDINARI" || k === "MAGGIORAZIONI" ? v.quantita ?? 0 : 0;
-        if (k === "STRAORDINARI") { oreStr += ore; if (!v.competenza) oreRec += ore; }
+        const ore = (k === "STRAORDINARI" || k === "MAGGIORAZIONI" ? v.quantita ?? 0 : 0) * (eRecupero(v, k) ? -1 : 1); // le ore di un recupero si tolgono
+        if (k === "STRAORDINARI") oreStr += ore;
         if (k === "MAGGIORAZIONI") oreMagg += ore;
         const nome = (v.descrizione ?? "").trim();
         metti(k, "", imp, ore, c.codice);
@@ -83,7 +92,7 @@ export function derivaStd(cedolini: CedolinoStd[], mese: string) {
       impInps += inps.length ? Math.max(...inps.map((v) => v.unitario ?? 0)) : 0;
       const giorni = c.calendario?.giorni ?? [];
       // ore lavorate = ore ordinarie della busta più straordinari e supplementari pagati (un recupero le toglie); giorni = quelli con più di 4 ore
-      out.ore.push({ ...base, codice: c.codice, nome: c.nome, qualifica: c.qualifica, meseLavoro: c.meseLavoro, oreLav: c.oreLav === null || c.oreLav === undefined ? 0 : r2(c.oreLav + oreStr - 2 * oreRec), ggLav: giorni.filter((d) => d.ore > 4).length, oreStr: r2(oreStr), oreMagg: r2(oreMagg) });
+      out.ore.push({ ...base, codice: c.codice, nome: c.nome, qualifica: c.qualifica, meseLavoro: c.meseLavoro, oreLav: c.oreLav === null || c.oreLav === undefined ? 0 : r2(c.oreLav + oreStr), ggLav: giorni.filter((d) => d.ore > 4).length, oreStr: r2(oreStr), oreMagg: r2(oreMagg) });
       const R = c.ratei ?? {}, F = R["FERIE"] ?? {}, L = R["R.O.L."] ?? {}, E = R["EX FES"] ?? {};
       const n = (x: number | undefined) => (x === undefined ? null : x);
       // saldo ferie: quello scritto; se manca ma c'è il goduto si calcola (residuo anno prima + maturato − goduto)

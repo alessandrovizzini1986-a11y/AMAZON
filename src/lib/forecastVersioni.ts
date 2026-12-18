@@ -1,15 +1,28 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { versioneFile, type FileVersione } from "@/domain/forecast/storico";
+import { dsAmazon } from "@/domain/fatture/fatturato";
+import { versioneFile, type FileVersione, type Intervallo } from "@/domain/forecast/storico";
 
-/** Versione (domenica della settimana di emissione) di ogni file di forecast, dal nome e dalla prima data. */
+/**
+ * Versione (domenica della settimana di emissione) di ogni file di forecast, dal nome e dalla prima data, e per ogni
+ * station la prima e l'ultima data con righe (`intervalli`): un file copre i giorni in quell'intervallo anche dove non
+ * ha righe, e lì il forecast vale zero (regola di `statoAlla`). Una riga per file e station, contata dal database.
+ */
 export async function versioniForecast(): Promise<(FileVersione & { nome: string })[]> {
-  const [files, min] = await Promise.all([
+  const [files, estremi] = await Promise.all([
     db.forecastFile.findMany({ select: { id: true, nome: true, linea: true, caricatoIl: true } }),
-    db.forecastRoute.groupBy({ by: ["fileId"], _min: { data: true } }),
+    db.forecastRoute.groupBy({ by: ["fileId", "station"], _min: { data: true }, _max: { data: true } }),
   ]);
-  const m = new Map(min.map((x) => [x.fileId, x._min.data?.toISOString().slice(0, 10)]));
-  return files.map((f) => ({ id: f.id, nome: f.nome, linea: f.linea, caricatoIl: f.caricatoIl.toISOString(), versione: versioneFile(f.nome, m.get(f.id) ?? f.caricatoIl.toISOString().slice(0, 10)) }));
+  const g = (d: Date | null) => d?.toISOString().slice(0, 10);
+  const m = new Map<string, string>(), int = new Map<string, Record<string, Intervallo>>();
+  for (const x of estremi) {
+    const da = g(x._min.data), a = g(x._max.data);
+    if (!da || !a) continue;
+    if (!m.has(x.fileId) || da < m.get(x.fileId)!) m.set(x.fileId, da);
+    // le pagine uniscono alcune station (DVN5 e DVN6 in DVN1, DLZ3 in DLZ2): l'intervallo vale per il codice del file e per quello unito
+    for (const st of new Set([x.station, dsAmazon(x.station)])) { const y = (int.get(x.fileId) ?? {})[st]; int.set(x.fileId, { ...(int.get(x.fileId) ?? {}), [st]: y ? { da: da < y.da ? da : y.da, a: a > y.a ? a : y.a } : { da, a } }); }
+  }
+  return files.map((f) => ({ id: f.id, nome: f.nome, linea: f.linea, caricatoIl: f.caricatoIl.toISOString(), versione: versioneFile(f.nome, m.get(f.id) ?? f.caricatoIl.toISOString().slice(0, 10)), intervalli: int.get(f.id) ?? {} }));
 }
 
 /**
@@ -31,7 +44,8 @@ export async function forecastInUsoPer(linea: "ND" | "SD", da: string, a: string
 /**
  * Il forecast in uso oggi per un mese, sommato dal database per station, settimana e tipo di servizio, con il file da cui
  * viene. Stessa regola delle pagine (`statoAlla`: per station, giorno e linea vale il file con la versione più alta, poi
- * il caricato più tardi): l'ordine dei file si calcola qui con `ordineFile` e il database sceglie solo il più alto.
+ * il caricato più tardi, tra quelli che coprono il giorno): l'ordine dei file si calcola qui con `ordineFile`, i giorni
+ * coperti vengono da `versioniForecast`, e il database sceglie solo il più alto.
  * Lo usa l'assistente (richiesta #8 del sito, 18/12/2026: prima leggeva «l'ultimo file caricato» e solo l'ultimo mese).
  */
 export async function forecastInUsoMese(mese: string, station: string | null): Promise<{ station: string; settimana: number; servizio: string; linea: string; file: string; rotte: number }[]> {
@@ -40,15 +54,18 @@ export async function forecastInUsoMese(mese: string, station: string | null): P
   if (!vers.length) return [];
   // stesso confronto di `statoAlla` (per codice dei caratteri, non per alfabeto): il più alto è il file in uso
   const ordine = [...vers].sort((a, b) => { const x = ordineFile(a), y = ordineFile(b); return x < y ? -1 : x > y ? 1 : 0; }).map((f, i) => ({ id: f.id, linea: f.linea, nome: f.nome, o: i }));
+  // i giorni che ogni file copre per ogni station (prima e ultima data con righe): dove il file in uso non ha righe vale zero
+  const coperti = vers.flatMap((f) => Object.entries(f.intervalli ?? {}).map(([st, i]) => ({ id: f.id, station: st, da: i.da, a: i.a })));
   const [a, m] = mese.split("-").map(Number);
   const da = new Date(Date.UTC(a, m - 1, 1)), fino = new Date(Date.UTC(a, m, 1));
   return db.$queryRaw<{ station: string; settimana: number; servizio: string; linea: string; file: string; rotte: number }[]>`
     with f as (select * from jsonb_to_recordset(${JSON.stringify(ordine)}::jsonb) as x(id text, linea text, nome text, o int)),
+    i as (select * from jsonb_to_recordset(${JSON.stringify(coperti)}::jsonb) as x(id text, station text, da text, a text)),
+    giorni as (select distinct r.station, r.data, f.linea from "ForecastRoute" r join f on f.id = r."fileId" where r.data >= ${da} and r.data < ${fino}),
     scelto as (
-      select distinct on (r.station, r.data, f.linea) r.station, r.data, r."fileId"
-      from "ForecastRoute" r join f on f.id = r."fileId"
-      where r.data >= ${da} and r.data < ${fino}
-      order by r.station, r.data, f.linea, f.o desc
+      select distinct on (g.station, g.data, g.linea) g.station, g.data, f.id as "fileId"
+      from giorni g join f on f.linea = g.linea join i on i.id = f.id and i.station = g.station and i.da::timestamp <= g.data and i.a::timestamp >= g.data
+      order by g.station, g.data, g.linea, f.o desc
     )
     select r.station, r.week as settimana, r."serviceType" as servizio, f.linea, f.nome as file, sum(r.routes)::int as rotte
     from "ForecastRoute" r join scelto s on s."fileId" = r."fileId" and s.station = r.station and s.data = r.data join f on f.id = r."fileId"

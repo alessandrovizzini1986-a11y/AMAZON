@@ -7,7 +7,10 @@ import { addGiorni, inizioSettimana, numeroSettimana } from "./settimane";
 import { prevedi, type RigaForecast } from "./previsione";
 import type { Calibrazione } from "./tariffe";
 
-export type FileVersione = { id: string; linea: string; versione: string; caricatoIl: string };
+export type Intervallo = { da: string; a: string };
+export type FileVersione = { id: string; linea: string; versione: string; caricatoIl: string;
+  /** prima e ultima data con righe, per station: serve a chi passa solo una parte delle righe (un mese, una finestra) */
+  intervalli?: Record<string, Intervallo> };
 export type RigaStorico = { fileId: string; data: string; station: string; cycle: string; classe: string; routes: number };
 
 /**
@@ -27,21 +30,45 @@ export function versioneFile(nome: string, primaData: string): string {
 export const ordineFile = (f: FileVersione) => `${f.versione}|${f.caricatoIl}|${f.id}`;
 
 /**
- * Righe del forecast valido alla versione v: per (station, data, linea ND/SD) vince il file con
- * versione più alta (≤ v), poi il caricato più tardi, e se ne tengono tutte le righe: una classe
- * che la versione nuova non riporta più non sopravvive dal file vecchio.
+ * Prima e ultima data con righe di ogni file, per station («fileId|station»): quelle scritte sul file (`intervalli`)
+ * allargate con le righe date. Un file «copre» un giorno di una station se il giorno sta in questo intervallo, anche
+ * quando per quel giorno non ha righe.
+ */
+export function intervalliFile(files: FileVersione[], righe: { fileId: string; station: string; data: string }[]): Map<string, Intervallo> {
+  const m = new Map<string, Intervallo>();
+  for (const f of files) for (const [st, i] of Object.entries(f.intervalli ?? {})) m.set(`${f.id}|${st}`, { da: i.da, a: i.a });
+  for (const r of righe) {
+    const k = `${r.fileId}|${r.station}`, x = m.get(k);
+    if (!x) m.set(k, { da: r.data, a: r.data });
+    else { if (r.data < x.da) x.da = r.data; if (r.data > x.a) x.a = r.data; }
+  }
+  return m;
+}
+export const copre = (i: Intervallo | undefined, data: string) => !!i && i.da <= data && data <= i.a;
+
+/**
+ * Righe del forecast valido alla versione v: per (station, data, linea ND/SD) vince il file con versione più alta (≤ v),
+ * poi il caricato più tardi, **tra quelli che coprono quel giorno** (il giorno sta tra la prima e l'ultima data che il
+ * file ha per la station), e se ne tengono tutte le righe: una classe che la versione nuova non riporta più non
+ * sopravvive dal file vecchio. Un giorno che il forecast nuovo copre ma non riporta (25 e 26 dicembre, 6 gennaio) vale
+ * zero: non restano in uso le righe di un file vecchio (titolare 18/12/2026: «sono a zero»).
  */
 export function statoAlla(files: FileVersione[], righe: RigaStorico[], v: string): RigaStorico[] {
-  const fv = new Map(files.filter((f) => f.versione <= v).map((f) => [f.id, { o: ordineFile(f), linea: f.linea }]));
-  const best = new Map<string, string>();
-  const key = (r: RigaStorico, linea: string) => `${r.station}|${r.data}|${linea}`;
-  for (const r of righe) {
-    const f = fv.get(r.fileId);
-    if (!f) continue;
-    const k = key(r, f.linea);
-    if (!best.has(k) || f.o > best.get(k)!) best.set(k, f.o);
-  }
-  return righe.filter((r) => { const f = fv.get(r.fileId); return f && best.get(key(r, f.linea)) === f.o; });
+  const validi = files.filter((f) => f.versione <= v);
+  const fv = new Map(validi.map((f) => [f.id, f.linea]));
+  const int = intervalliFile(validi, righe.filter((r) => fv.has(r.fileId)));
+  // per linea, i file dal più nuovo
+  const perLinea = new Map<string, { id: string; o: string }[]>();
+  for (const f of validi) { const a = perLinea.get(f.linea); const x = { id: f.id, o: ordineFile(f) }; if (a) a.push(x); else perLinea.set(f.linea, [x]); }
+  for (const a of perLinea.values()) a.sort((x, y) => (x.o < y.o ? 1 : x.o > y.o ? -1 : 0));
+  const scelti = new Map<string, string | null>();
+  const scelto = (station: string, data: string, linea: string) => {
+    const k = `${station}|${data}|${linea}`;
+    let id = scelti.get(k);
+    if (id === undefined) { id = perLinea.get(linea)?.find((f) => copre(int.get(`${f.id}|${station}`), data))?.id ?? null; scelti.set(k, id); }
+    return id;
+  };
+  return righe.filter((r) => { const linea = fv.get(r.fileId); return linea !== undefined && scelto(r.station, r.data, linea) === r.fileId; });
 }
 
 /** File ND in uso alla versione v (versione più alta, poi caricato più tardi). */
@@ -174,16 +201,22 @@ export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (se
     rangoRiga[i] = ra; chiaveRiga[i] = c;
     const ix = indiciFile.get(r.fileId); if (ix) ix.push(i); else indiciFile.set(r.fileId, [i]);
   });
+  // per ogni chiave, i ranghi dei file della sua linea che coprono quel giorno (anche senza righe quel giorno), dal più basso
+  const int = intervalliFile(files, righe.filter((r) => rango.has(r.fileId)));
+  const copertura: number[][] = new Array(chiavi.size);
+  for (const [k, c] of chiavi) {
+    const [station, data, linea] = k.split("|");
+    copertura[c] = ordine.flatMap((x, i) => (x.f.linea === linea && copre(int.get(`${x.f.id}|${station}`), data) ? [i] : []));
+  }
   const migliore = new Int32Array(chiavi.size).fill(-1);
   const settDi = new Map<string, string>();
   const sett0 = (d: string) => { let w = settDi.get(d); if (w === undefined) { w = inizioSettimana(d); settDi.set(d, w); } return w; };
   let incluso = 0;
   for (const v of versioni) {
     // i file con versione ≤ v entrano in ordine di rango (la versione è l'inizio della chiave d'ordine)
-    while (incluso < ordine.length && ordine[incluso].f.versione <= v) {
-      for (const i of indiciFile.get(ordine[incluso].f.id) ?? []) if (rangoRiga[i] > migliore[chiaveRiga[i]]) migliore[chiaveRiga[i]] = rangoRiga[i];
-      incluso++;
-    }
+    while (incluso < ordine.length && ordine[incluso].f.versione <= v) incluso++;
+    // il file in uso per ogni chiave: il rango più alto, tra quelli già entrati, che copre il giorno
+    for (let c = 0; c < copertura.length; c++) { const a = copertura[c]; let j = a.length - 1; while (j >= 0 && a[j] >= incluso) j--; migliore[c] = j >= 0 ? a[j] : -1; }
     const stato = righe.filter((_, i) => rangoRiga[i] >= 0 && rangoRiga[i] < incluso && migliore[chiaveRiga[i]] === rangoRiga[i]);
     if (!stato.length) continue;
     const fino = stato.reduce((m, r) => (r.data > m ? r.data : m), stato[0].data);
