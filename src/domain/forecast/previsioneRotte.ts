@@ -5,10 +5,11 @@
 // Ragionata in docs/portale/PROMPT_previsione_rotte.md. Puro: niente database.
 import { addGiorni, inizioSettimana } from "./settimane";
 import { SOGLIE_AFFIDABILITA } from "./affidabilita";
+import { copre, intervalliFile } from "./storico";
 
 // ───────────────────────── il forecast com'era a una certa versione ─────────────────────────
 
-export type FileForecast = { id: string; linea: string; /** domenica della settimana di emissione */ versione: string; caricatoIl: string };
+export type FileForecast = { id: string; linea: string; /** domenica della settimana di emissione */ versione: string; caricatoIl: string; /** prima e ultima data con righe per station (`intervalliFile`) */ intervalli?: Record<string, { da: string; a: string }> };
 /** Somme di un file per station e giorno (le fa il database). */
 export type GruppoForecast = { fileId: string; ds: string; data: string; nd: number; /** la parte MFN pickup (ND_SWA) di `nd` */ swa?: number; /** la parte cargo bike di `nd`: non usa un furgone */ cargo?: number; sdA: number; sdB: number; sdC: number };
 /** I tre tipi di rotta del confronto con il forecast, gli stessi di «Rotte contro forecast»: mele con mele. */
@@ -24,7 +25,8 @@ export type ForecastGiorno = { /** ultima versione: il forecast in uso */ uso: n
 
 /**
  * Per ogni «DS|giorno» le rotte del forecast in tre momenti. Stessa regola di `statoAlla`: per station, giorno e linea
- * (ND, SD) vale il file con la versione più alta non oltre il limite, poi il caricato più tardi. Rotte del giorno =
+ * (ND, SD) vale il file con la versione più alta non oltre il limite, poi il caricato più tardi, tra quelli che coprono
+ * il giorno; se il file in uso per quel giorno non ha righe (un festivo) le rotte sono zero. Rotte del giorno =
  * next day + same day del mattino + il maggiore dei due cicli del pomeriggio (`rotteGiorno`).
  */
 export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[]): Map<string, ForecastGiorno> {
@@ -40,18 +42,20 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
     m.set(g.fileId, x);
   }
   const ordine = (f: FileForecast) => `${f.versione}|${f.caricatoIl}|${f.id}`;
+  const int = intervalliFile(files, gruppi.filter((g) => fv.has(g.fileId)).map((g) => ({ fileId: g.fileId, station: g.ds, data: g.data })));
   const out = new Map<string, ForecastGiorno>();
   for (const [k, m] of perChiave) {
-    const data = k.split("|")[1], dom = inizioSettimana(data);
+    const [ds, data] = k.split("|"), dom = inizioSettimana(data);
+    // i file che coprono questo giorno per la station, anche se quel giorno non hanno righe
+    const coprono = files.filter((f) => copre(int.get(`${f.id}|${ds}`), data));
     const alla = (limite: string): { tipi: PerTipo; furgoni: PerTipo } | null => {
       let nd: FileForecast | null = null, sd: FileForecast | null = null;
-      for (const id of m.keys()) {
-        const f = fv.get(id)!;
+      for (const f of coprono) {
         if (f.versione > limite) continue;
         if (f.linea === "SD") { if (!sd || ordine(f) > ordine(sd)) sd = f; } else if (!nd || ordine(f) > ordine(nd)) nd = f;
       }
       if (!nd && !sd) return null;
-      const a = nd ? m.get(nd.id)! : null, b = sd ? m.get(sd.id)! : null;
+      const a = nd ? m.get(nd.id) ?? null : null, b = sd ? m.get(sd.id) ?? null : null;
       return { tipi: { next: (a?.nd ?? 0) - (a?.swa ?? 0), mfn: a?.swa ?? 0, same: b ? b.sdA + Math.max(b.sdB, b.sdC) : 0 },
         furgoni: { next: (a?.nd ?? 0) - (a?.swa ?? 0) - (a?.cargo ?? 0), mfn: a?.swa ?? 0, same: b ? Math.max(b.sdA, b.sdB, b.sdC) : 0 } };
     };

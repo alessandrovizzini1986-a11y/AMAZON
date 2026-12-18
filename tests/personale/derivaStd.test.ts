@@ -21,6 +21,9 @@ describe("categorie delle voci dei cedolini STD", () => {
     expect(categoriaStd({ descrizione: "REC.ASS.NON GIUSTIFIC.", figurato: 40 })).toBe("ASSENZE_NON_PAGATE");
     expect(categoriaStd({ descrizione: "REC. TRASFERTA ESENTE", trattenuta: 30 })).toBe("TRASFERTE");
     expect(categoriaStd({ descrizione: "REC. SUPPL. 18%", trattenuta: 30 })).toBe("STRAORDINARI");
+    expect(categoriaStd({ descrizione: "REC. FESTIVITA' SI TFR", trattenuta: 25 })).toBe("FESTIVITA");
+    expect(categoriaStd({ descrizione: "RECUPERO MALATTIA C/INPS", trattenuta: 80 })).toBe("ANTICIPI_INPS");
+    expect(categoriaStd({ descrizione: "Rec. Ferie godute", trattenuta: 60 })).toBe("RETRIBUZIONE");
     // le righe figurative che non sono assenze non entrano in nessuna categoria
     expect(categoriaStd({ descrizione: "RETRIBUZIONE UTILE TFR", figurato: 2000 })).toBeNull();
   });
@@ -68,6 +71,25 @@ describe("tabelle degli STD dai cedolini", () => {
     expect(o.mese[0]).toMatchObject({ teste: 1, rotte: 2, ggLavorati: 2, ggMalattia: 1, ggAltre: 2, ggFerie: 1, persMalattia: 1, persAssenti: 1 });
     expect(o.assenze).toHaveLength(1);
     expect(o.assenze[0]).toMatchObject({ codice: "1", ggLavorati: 2, ggMalattia: 1, ggAltre: 2, ggNonRetribuite: 2 });
+  });
+  it("un recupero e il contributo sul TFR si tolgono dalla categoria, con le loro ore; le trattenute vere restano positive", () => {
+    const c = ced({ codice: "9", oreLav: 100, totCompetenze: 2000, voci: [
+      { sezione: "VOCI", descrizione: "SUPPLEMENTARE 18% M.C.", quantita: 20, competenza: 260 },
+      { sezione: "VOCI", descrizione: "REC. SUPPL. 18%", quantita: 8, trattenuta: 104 },
+      { sezione: "VOCI", descrizione: "TRASFERTA ESENTE", competenza: 300 },
+      { sezione: "VOCI", descrizione: "REC. TRASFERTA ESENTE", trattenuta: 45 },
+      { sezione: "VOCI", descrizione: "TFR MATURATO NELL'ANNO", competenza: 700 },
+      { sezione: "VOCI", descrizione: "CONTRIBUTO L. 297/82", trattenuta: 70 },
+      { sezione: "VOCI", descrizione: "TRATTEN. DANNI PROVOCATI", trattenuta: 150 },
+    ] });
+    const x = derivaStd([c], "2026-11");
+    const v = (k: string, voce = "") => x.voce.find((y) => y.categoria === k && y.voce === voce);
+    expect(v("STRAORDINARI")).toMatchObject({ importo: 156, ore: 12 });
+    expect(v("STRAORDINARI", "REC. SUPPL. 18%")).toMatchObject({ importo: -104, ore: -8 });
+    expect(v("TRASFERTE")).toMatchObject({ importo: 255 });
+    expect(v("FINE_RAPPORTO")).toMatchObject({ importo: 630 });
+    expect(v("T_DANNI_DISCIPLINARI")).toMatchObject({ importo: 150 });
+    expect(x.ore[0]).toMatchObject({ oreStr: 12, oreLav: 112 });
   });
   it("nella tabella delle assenze va chi ha un'assenza nel mese o c'era già nei mesi prima", () => {
     const righe = [{ station: "DER1", codice: "1", ggMalattia: 1, ggInfortunio: 0, ggAltre: 0 }, { station: "DER1", codice: "2", ggMalattia: 0, ggInfortunio: 0, ggAltre: 0 }, { station: "DER1", codice: "3", ggMalattia: 0, ggInfortunio: 0, ggAltre: 0 }];
