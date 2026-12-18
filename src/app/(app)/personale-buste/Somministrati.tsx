@@ -11,6 +11,7 @@ import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_ST
 import { caricaQueryStd } from "./actions";
 import { spacchetta, type Pacco } from "./pacco";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
 type Filtro = "SCADONO" | "ATTIVI" | "CESSATI" | "TUTTI";
 const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
@@ -65,6 +66,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
 
   // anteprima: il file letto, non ancora salvato, con il confronto con il file di prima (prompt «sito intelligente», fase 5)
   const [attesa, setAttesa] = useState<{ nomeFile: string; versione: string; daNome: boolean; righe: ContrattoStd[]; scartate: number } | null>(null);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!attesa);
   const carica = async (files: File[]) => {
     const f = files[0]; if (!f) return;
     setLavoro(true); setMsg(""); setAttesa(null);
@@ -113,7 +115,8 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
         testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
       {msg && <p className="text-sm text-ink-muted">{msg}</p>}
       {attesa && confronto && (
-        <div className="flex flex-col gap-2 rounded-control bg-surface p-3">
+        <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">
+          <NonAncoraSalvato bottone="Conferma e salva" />
           <p className="text-sm"><b>{attesa.nomeFile}</b>: dati al {it(attesa.versione)}{attesa.daNome ? "" : " (data non trovata nel nome: uso oggi)"}, {attesa.righe.length} contratti di Amazon e GLS Bologna, {attesa.scartate} righe di altri clienti scartate. <b>Non ancora salvato.</b></p>
           <ConfrontoPrima titolo={`Somministrati attivi per station${gls ? " (GLS)" : ""}: prima e adesso`} prima={dati ? `il file al ${it(dati.versione)}` : "prima (nessun file)"} adesso={`il file al ${it(attesa.versione)}`} righe={confronto.righe}
             nota={`Per matricola: ${confronto.entrati} attivi nuovi rispetto al file di prima, ${confronto.usciti} attivi prima che ora non lo sono più.`} />

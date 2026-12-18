@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { ZONA_HARMONY } from "@/domain/riconosciFile";
 import { annullateDi, kmControlloDi, leggiZipHarmony, type ZipHarmony } from "@/lib/portale-sync/harmonyZip";
@@ -21,6 +22,7 @@ export function HarmonyZip() {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [letti, setLetti] = useState<Letto[]>([]);
+  const daConfermare = useDaConfermare<HTMLDivElement>(letti.length > 0);
   const [nelSito, setNelSito] = useState<NelSito>([]);
   const [errori, setErrori] = useState<string[]>([]);
   const [esito, setEsito] = useState<string>("");
@@ -57,8 +59,9 @@ export function HarmonyZip() {
         testo={<>Lo ZIP «PROF Weekly Report-AAAA-MM-GG.zip» del pulsante <b>Esportazione settimanale</b> di Harmony, uno per station (anche più insieme). Si legge qui nel browser: al sito arrivano solo rotte, km e pacchi, senza i nomi dei driver.</>} />
       {errori.map((e) => <p key={e} className="text-sm text-danger">{e}</p>)}
       {letti.length > 0 && (
-        <div className="rounded-control border border-line p-3">
-          <p className="mb-2 font-semibold">Anteprima: controlla e poi salva</p>
+        <div ref={daConfermare} tabIndex={-1} className="scroll-mt-24 rounded-control border-2 border-warn p-3 outline-none">
+          <NonAncoraSalvato bottone="Conferma e salva" piu={letti.length > 1} />
+          <p className="mb-2 mt-1 font-semibold">Anteprima: controlla e poi salva</p>
           {letti.map((l) => (
             <div key={l.nome} className="mb-3">
               <p className="text-xs text-ink-muted">{l.nome} · settimana dal {gg(l.f.settimana)} · estratto il {ora(l.estrattoIl)} · {n(l.f.righe)} righe del file</p>

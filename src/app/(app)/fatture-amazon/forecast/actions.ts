@@ -41,6 +41,19 @@ export async function concludiForecast(fileId: string, c: { righe: number; nonMa
   revalidatePath(PATH);
 }
 
+/**
+ * Chi lascia la pagina con un forecast letto e non salvato riceve subito l'avviso in campanella e sul telefono
+ * (titolare 18/12/2026: «lo devi ricordare a chi carica»). Vale solo per i file che risultano davvero non salvati.
+ */
+export async function avvisaForecastNonSalvato(hash: string[]): Promise<void> {
+  const user = await requireUser();
+  assertCan(user, "forecast.import");
+  const h = z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(10).parse(hash);
+  if (!h.length) return;
+  const { ricordaForecastNonSalvati } = await import("@/lib/forecast/nonSalvati");
+  await ricordaForecastNonSalvati({ userId: user.id, hash: h }).catch(() => 0);
+}
+
 const regola = z.object({ serviceType: z.string().trim().min(1).max(120), cycle: z.string().trim().min(1).max(40), station: z.string().trim().min(1).max(10), classe: z.string().trim().regex(/^(ND|SD)_[A-Z]+$/) });
 
 export async function salvaRegolaMappa(formData: FormData) {

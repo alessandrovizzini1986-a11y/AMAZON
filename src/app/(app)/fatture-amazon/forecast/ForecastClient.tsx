@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { leggiProf, type RigaProf } from "@/domain/forecast/prof";
@@ -10,9 +10,10 @@ import { classeForecast, lineaDaNome, type RegolaMappa } from "@/domain/forecast
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { sha256 } from "@/lib/presenze/riconosci";
 import { scarica } from "@/lib/presenze/excelUtil";
-import { aggiungiRigheForecast, concludiForecast, creaForecastFile, fogliExcelForecast, forecastInUso } from "./actions";
+import { aggiungiRigheForecast, avvisaForecastNonSalvato, concludiForecast, creaForecastFile, fogliExcelForecast, forecastInUso } from "./actions";
 import { SETTIMANE_FORECAST } from "@/domain/forecast/promemoria";
 import { Aiuto } from "@/components/Aiuto";
+import { useDaConfermare } from "@/components/InVista";
 
 type Pronto = { file: File; nome: string; linea: "ND" | "SD"; sha: string; righe: RigaProf[]; settimane: number[]; nm: RigaProf[]; inUso: { station: string; data: string; routes: number }[] | null };
 const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -20,13 +21,21 @@ const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /**
  * Caricamento dei forecast: ogni file si legge, si confronta con il forecast in uso per le stesse date (rotte per station,
  * solo i giorni che ci sono in tutti e due) e si salva solo con «Conferma e salva» (prompt «sito intelligente», fase 5).
+ * Un file letto e non salvato non deve sembrare caricato (richiesta #8 del sito, 18/12/2026): l'anteprima si porta da sola
+ * in vista, chi lascia la pagina viene avvisato, e gli errori di lettura non stanno nel riquadro verde.
  */
 export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMappa[]; /** una riga sola: nella scheda Previsione il caricamento non è la prima cosa */ compatta?: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string[]>([]);
+  const [errori, setErrori] = useState<string[]>([]);
   const [chiedi, setChiedi] = useState<File[]>([]);
   const [pronti, setPronti] = useState<Pronto[]>([]);
+  const anteprima = useDaConfermare<HTMLDivElement>(pronti.length > 0);
+  // chi lascia la pagina con l'anteprima aperta (né salvata né annullata) riceve subito l'avviso in campanella e sul telefono
+  const aperti = useRef<string[]>([]);
+  useEffect(() => { aperti.current = pronti.map((p) => p.sha); }, [pronti]);
+  useEffect(() => () => { if (aperti.current.length) void avvisaForecastNonSalvato(aperti.current).catch(() => undefined); }, []);
 
   const leggi = async (file: File, linea: "ND" | "SD"): Promise<Pronto> => {
     const buf = await file.arrayBuffer();
@@ -40,12 +49,12 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
     for (const f of files) {
       const l = linea ?? lineaDaNome(f.name);
       if (!l) { senza.push(f); continue; }
-      try { letti.push(await leggi(f, l)); } catch (e) { setMsg((m) => [...m, `${f.name}: ${e instanceof Error ? e.message : String(e)}`]); }
+      try { letti.push(await leggi(f, l)); } catch (e) { setErrori((m) => [...m, `${f.name}: non letto, ${e instanceof Error ? e.message : String(e)}`]); }
     }
     setPronti((p) => [...p, ...letti]); setChiedi((c) => [...c, ...senza]);
   };
   const onFiles = async (files: File[]) => {
-    setLavoro(true); setMsg([]); setPronti([]); setChiedi([]);
+    setLavoro(true); setMsg([]); setErrori([]); setPronti([]); setChiedi([]);
     try { await prepara(files); } finally { setLavoro(false); }
   };
   const salva = async () => {
@@ -54,11 +63,11 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
       for (const p of pronti) {
         try {
           const f = await creaForecastFile({ nome: p.nome, sha256: p.sha, linea: p.linea });
-          if ("errore" in f) { setMsg((m) => [...m, `${p.nome}: ${f.errore}`]); continue; }
+          if ("errore" in f) { setErrori((m) => [...m, `${p.nome}: non salvato, ${f.errore}`]); continue; }
           for (let i = 0; i < p.righe.length; i += 500) await aggiungiRigheForecast(f.id, p.righe.slice(i, i + 500));
           await concludiForecast(f.id, { righe: p.righe.length, nonMappate: p.nm.length, settimane: p.settimane });
           setMsg((m) => [...m, `${p.nome} (${p.linea}): salvato, ${p.righe.length} righe, settimane ${p.settimane.join(", ")}${p.nm.length ? ` · ${p.nm.length} righe NON_MAPPATO (${[...new Set(p.nm.map((x) => x.serviceType))].join(", ")}): aggiungi la regola nella mappa delle classi` : ""}`]);
-        } catch (e) { setMsg((m) => [...m, `${p.nome}: ${e instanceof Error ? e.message : String(e)}`]); }
+        } catch (e) { setErrori((m) => [...m, `${p.nome}: non salvato, ${e instanceof Error ? e.message : String(e)}`]); }
       }
       setPronti([]); router.refresh();
     } finally { setLavoro(false); }
@@ -76,6 +85,13 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
           <button type="button" className="btn-secondary mx-2 px-2 py-1 text-xs" disabled={lavoro} onClick={async () => { setChiedi((c) => c.filter((x) => x !== f)); setLavoro(true); try { await prepara([f], "SD"); } finally { setLavoro(false); } }}>SD</button>?
         </div>
       ))}
+      {pronti.length > 0 && <div ref={anteprima} tabIndex={-1} role="status" className="flex scroll-mt-24 flex-col gap-3 rounded-card border-2 border-warn bg-warn-soft p-3 outline-none">
+      <p className="text-sm font-semibold text-warn">{pronti.length > 1 ? `${pronti.length} file letti, non ancora salvati` : "File letto, non ancora salvato"}: il sito usa ancora il forecast di prima finché non premi «Conferma e salva».</p>
+        {/* i pulsanti stanno in cima: sul telefono il confronto è più lungo dello schermo */}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : pronti.length > 1 ? `Conferma e salva i ${pronti.length} file` : "Conferma e salva"}</button>
+          <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setPronti([])}>Annulla</button>
+        </div>
       {pronti.map((p) => {
         const conDati = new Set((p.inUso ?? []).map((r) => r.data));
         const comuni = [...new Set(p.righe.map((r) => r.data))].filter((d) => conDati.has(d)).sort();
@@ -96,12 +112,8 @@ export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMap
           </div>
         );
       })}
-      {pronti.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : pronti.length > 1 ? `Conferma e salva i ${pronti.length} file` : "Conferma e salva"}</button>
-          <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setPronti([])}>Annulla</button>
-        </div>
-      )}
+      </div>}
+      {errori.length > 0 && <ul role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errori.map((m, i) => <li key={i}>• {m}</li>)}</ul>}
       {msg.length > 0 && <ul className="rounded-control bg-ok-soft px-4 py-3 text-sm">{msg.map((m, i) => <li key={i}>• {m}</li>)}</ul>}
     </div>
   );

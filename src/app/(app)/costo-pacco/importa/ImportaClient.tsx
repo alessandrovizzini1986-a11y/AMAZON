@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Dropzone } from "@/components/Dropzone";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { validaExport, type ExportPortale } from "@/lib/costo-pacco/export-schema";
 import { controlliQualita } from "@/lib/costo-pacco/qualita";
 import { volumiDriverDaExport, volumiStazioneDaExport } from "@/lib/costo-pacco/mappers";
@@ -17,6 +18,7 @@ const it = (d: string) => d.split("-").reverse().join("/");
 export function ImportaClient() {
   const [lavoro, setLavoro] = useState(false);
   const [a, setA] = useState<Anteprima | null>(null);
+  const daConfermare = useDaConfermare<HTMLElement>(!!a && a.errori.length === 0);
   const [errore, setErrore] = useState<string | null>(null);
   const [stato, setStato] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
@@ -70,13 +72,14 @@ export function ImportaClient() {
       {stato && <p className="text-sm text-ink-muted" role="status">{stato}…</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok" role="status">{fatto}</p>}
       {a && (
-        <section className="card p-4 md:p-5">
+        <section ref={daConfermare} tabIndex={-1} className={`card scroll-mt-24 p-4 outline-none md:p-5 ${a.errori.length === 0 ? "border-2 border-warn" : ""}`}>
           <h2 className="mb-2 text-[19px] font-semibold">Anteprima: {a.nome}</h2>
           {a.errori.length > 0 ? (
             <div className="text-sm text-danger"><p className="font-semibold">Il file non si può caricare:</p><ul className="list-disc pl-5">{a.errori.map((x) => <li key={x}>{x}</li>)}</ul></div>
           ) : (
             <>
-              <p className="text-sm">DSP {a.e.dsp.codice} · dal {it(a.e.periodo.da)} al {it(a.e.periodo.a)} · estrattore {a.e.versione_estrattore} · {st.length} station.</p>
+              <NonAncoraSalvato bottone="Conferma e carica" />
+              <p className="mt-1 text-sm">DSP {a.e.dsp.codice} · dal {it(a.e.periodo.da)} al {it(a.e.periodo.a)} · estrattore {a.e.versione_estrattore} · {st.length} station.</p>
               {a.giaIl && <p className="mt-1 text-sm font-semibold text-warn">Questo file è già stato caricato il {new Date(a.giaIl).toLocaleString("it-IT")}: ricaricarlo non cambia niente.</p>}
               <table className="table-base mt-3 text-sm">
                 <thead><tr><ThSpiegato cosa="La parte del file." come="Station per giorno: pacchi, DNR e resi di ogni station. Driver per giorno: gli stessi numeri per driver (il nome resta nell'anagrafica dei driver). Rotte: una riga per rotta (il portale le tiene 92 giorni)." da="Il file dell'estrattore.">Tabella</ThSpiegato><ThSpiegato className="text-right" cosa="Quante righe ci sono nel file." come="Conteggio delle righe." da="Il file dell'estrattore.">Righe</ThSpiegato></tr></thead>

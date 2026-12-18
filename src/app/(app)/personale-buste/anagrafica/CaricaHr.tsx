@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
@@ -13,6 +14,7 @@ export function CaricaHr() {
   const router = useRouter();
   const [pronto, setPronto] = useState<{ nome: string; versione: string; schede: SchedaHr[]; colonne: number; scartate: number } | null>(null);
   const [lavoro, setLavoro] = useState(false);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!pronto);
   const [msg, setMsg] = useState<{ ok: boolean; testo: string } | null>(null);
   const carica = async (files: File[]) => {
     const f = files[0]; if (!f) return;
@@ -49,7 +51,8 @@ export function CaricaHr() {
         testo={<>Trascina <b>LeogruppoCompleto_MMAAAA_….xlsx</b>. Il file non si salva: il sito tiene le schede, che vedi solo tu.</>} />
       {msg && <p className={`rounded-control px-4 py-3 text-sm ${msg.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{msg.testo}</p>}
       {pronto && (
-        <div className="card flex flex-wrap items-end gap-3 p-4 text-sm">
+        <div ref={daConfermare} tabIndex={-1} className="card flex scroll-mt-24 flex-wrap items-end gap-3 border-2 border-warn p-4 text-sm outline-none">
+          <NonAncoraSalvato bottone="Salva le schede" />
           <span>{pronto.nome}: <b>{pronto.schede.length}</b> persone, {pronto.colonne} campi{pronto.scartate ? `, ${pronto.scartate} righe senza codice fiscale saltate` : ""}.</span>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Mese del file (AAAA-MM)<input className="input h-10 w-32" value={pronto.versione} onChange={(e) => setPronto({ ...pronto, versione: e.target.value.trim() })} placeholder="2026-12" /></label>
           <button type="button" className="btn-primary h-10" disabled={lavoro || !okVersione} onClick={salva}>Salva le schede{okVersione ? ` di ${pronto.versione}` : ""}</button>

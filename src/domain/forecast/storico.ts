@@ -23,13 +23,16 @@ export function versioneFile(nome: string, primaData: string): string {
   return s0;
 }
 
+/** Ordine dei file: versione più alta, poi caricato più tardi. È la regola di `statoAlla`: chi sceglie il file in uso in un altro modo (una somma fatta dal database) usa questa. */
+export const ordineFile = (f: FileVersione) => `${f.versione}|${f.caricatoIl}|${f.id}`;
+
 /**
  * Righe del forecast valido alla versione v: per (station, data, linea ND/SD) vince il file con
  * versione più alta (≤ v), poi il caricato più tardi, e se ne tengono tutte le righe: una classe
  * che la versione nuova non riporta più non sopravvive dal file vecchio.
  */
 export function statoAlla(files: FileVersione[], righe: RigaStorico[], v: string): RigaStorico[] {
-  const fv = new Map(files.filter((f) => f.versione <= v).map((f) => [f.id, { o: `${f.versione}|${f.caricatoIl}|${f.id}`, linea: f.linea }]));
+  const fv = new Map(files.filter((f) => f.versione <= v).map((f) => [f.id, { o: ordineFile(f), linea: f.linea }]));
   const best = new Map<string, string>();
   const key = (r: RigaStorico, linea: string) => `${r.station}|${r.data}|${linea}`;
   for (const r of righe) {

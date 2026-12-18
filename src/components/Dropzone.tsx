@@ -69,7 +69,8 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   const [recenti, setRecenti] = useState<FileSulSito[]>([]);
   const [errore, setErrore] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  // chi ha caricato cosa in questa pagina, così l'altro lo sa senza chiedere
+  // chi ha trascinato cosa in questa pagina, così l'altro lo sa senza chiedere. «Trascinato», non «caricato»: dove c'è
+  // un'anteprima da confermare il file può essere stato letto e mai salvato (richiesta #8 del sito, 18/12/2026)
   const aggiornaRecenti = () => { if (sulSito) elencoFileCondivisi(pagina).then((x) => setRecenti(x.filter((f) => f.sezione === titolo).slice(0, 3))).catch(() => setRecenti([])); };
   // chiesto al sito dopo che la pagina è pronta: sul telefono lento non allunga l'apertura
   useEffect(() => quandoLibero(aggiornaRecenti, 1500), [pagina, titolo, sulSito]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,7 +111,15 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
     arrivato.current = true;
     sp.delete("file"); sp.delete("zona");
     window.history.replaceState(null, "", `${window.location.pathname}${sp.size ? `?${sp}` : ""}${window.location.hash}`);
-    riprendi([h], titolo).then((out) => { if (out.length) procedi(out, true); else setErrore("Il file non è più nell'archivio di questo PC: trascinalo qui."); }).catch(() => undefined);
+    riprendi([h], titolo).then(async (out) => {
+      if (out.length) return procedi(out, true);
+      // non è su questo PC: se un altro l'ha trascinato in questa pagina, si prende dall'archivio del sito
+      const sito = sulSito ? (await elencoFileCondivisi(pagina).catch(() => [])).find((f) => f.hash === h) : undefined;
+      if (!sito) return setErrore("Il file non è più nell'archivio: trascinalo qui.");
+      const f = await scaricaCondiviso(sito);
+      void archivia([f], titolo);
+      onFiles([f]);
+    }).catch(() => setErrore("Non riesco a riprendere il file dall'archivio: trascinalo qui."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [titolo]);
   const apri = async () => {
@@ -182,8 +191,8 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
       )}
       {errore && !elenco && <p className="text-xs font-semibold text-danger">{errore}</p>}
       {recenti.length > 0 && !elenco && (
-        <ul className="flex max-w-2xl flex-col gap-0.5 text-xs text-ink-muted" aria-label="Caricati di recente qui">
-          {recenti.map((f) => <li key={f.hash}>Caricato qui {f.mio ? "da te" : `da ${f.caricatoDa}`} il {ora(f.caricatoIl)}: <span className="break-all font-medium text-ink">{f.nome}</span></li>)}
+        <ul className="flex max-w-2xl flex-col gap-0.5 text-xs text-ink-muted" aria-label="Trascinati di recente qui">
+          {recenti.map((f) => <li key={f.hash}>Trascinato qui {f.mio ? "da te" : `da ${f.caricatoDa}`} il {ora(f.caricatoIl)}: <span className="break-all font-medium text-ink">{f.nome}</span></li>)}
         </ul>
       )}
       {elenco && (

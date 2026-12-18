@@ -34,6 +34,8 @@ export type Vista = {
   pagina: string;
   /** mesi disponibili, dal più recente (se la vista è per mese). Senza mese chiesto si usa il primo. */
   mesi?: () => Promise<string[]>;
+  /** per i dati che guardano avanti (il forecast): senza mese chiesto vale il mese in corso, se c'è, non l'ultimo */
+  predefinito?: "mese-in-corso";
   righe: (f: Filtri) => Promise<Riga[]>;
   /** colonne numeriche da sommare, e per quale colonna raggruppare i totali */
   somma?: string[];
@@ -482,18 +484,24 @@ export const VISTE: Vista[] = [
     somma: ["totale_eur"], per: "ds",
   },
   {
-    id: "forecast", titolo: "Forecast rotte Amazon (ultimo file caricato)", pagina: "/fatture-amazon/forecast",
-    descr: "Rotte previste per station, settimana e tipo di servizio dall'ultimo forecast caricato (per linea ND e SD). Mese = mese delle date. Filtri: station, mese.",
-    mesi: async () => ultimiMesiDa((await db.forecastRoute.findMany({ select: { data: true }, orderBy: { data: "desc" }, take: 2000 })).map((r) => r.data)),
-    righe: async (f) => {
-      // l'ultimo file di ogni linea (ND e SD) che copre il mese: i file vecchi restano in archivio ma non si sommano
-      const files = await db.forecastFile.findMany({ where: { righe: { some: { data: intervalloMese(f.mese!) } } }, orderBy: { caricatoIl: "desc" }, select: { id: true, linea: true } });
-      const ultimi = [...new Map(files.reverse().map((x) => [x.linea, x.id])).values()];
-      const where = { data: intervalloMese(f.mese!), station: ST(f), fileId: { in: ultimi } };
-      return (await db.forecastRoute.groupBy({ by: ["station", "week", "serviceType"], where, _sum: { routes: true } }))
-        .map((r) => ({ station: r.station, settimana: r.week, servizio: r.serviceType, rotte: r._sum.routes })).sort((x, y) => x.station.localeCompare(y.station) || x.settimana - y.settimana);
-    },
+    id: "forecast", titolo: "Forecast rotte Amazon in uso", pagina: "/fatture-amazon/forecast",
+    descr: "Rotte previste per station, settimana e tipo di servizio dal forecast in uso: per ogni station, giorno e linea (ND = next day, SD = same day) vale il file con la versione più alta, come nelle pagine; la colonna file dice da quale file viene la riga. Mese = mese delle date; senza mese vale il mese in corso, e i mesi disponibili arrivano a circa tre mesi avanti. Una settimana a cavallo di due mesi è divisa tra i due. Per sapere quali file sono caricati usa forecast_file. Filtri: station, mese.",
+    mesi: async () => (await import("@/lib/forecastVersioni")).mesiForecast().then((m) => m.slice(0, 18)),
+    predefinito: "mese-in-corso",
+    righe: async (f) => (await import("@/lib/forecastVersioni")).forecastInUsoMese(f.mese!, f.station),
     somma: ["rotte"], per: "station",
+  },
+  {
+    id: "forecast_file", titolo: "File di forecast caricati nel sito", pagina: "/fatture-amazon/forecast",
+    descr: "Un file per riga, dal più recente: nome, linea (ND o SD), quando è stato salvato, versione (domenica della settimana di emissione), prima e ultima data, righe e rotte. Stato «salvato» = è nel sito; «letto ma NON salvato» = qualcuno l'ha trascinato nella pagina ma non ha premuto Conferma e salva, quindi il sito non lo usa. Un file che non è in questo elenco non è nel sito. Nessun filtro.",
+    righe: async () => {
+      const [{ fileForecast }, { forecastLettiNonSalvati }] = await Promise.all([import("@/lib/forecastVersioni"), import("@/lib/forecast/nonSalvati")]);
+      const [salvati, sospesi] = await Promise.all([fileForecast(), forecastLettiNonSalvati().catch(() => [])]);
+      return [
+        ...sospesi.map((x) => ({ file: x.nome, linea: x.linea, stato: "letto ma NON salvato", salvato_il: null, trascinato_il: d(new Date(x.quando)), versione: null, dal: null, al: null, righe: null, rotte: null })),
+        ...salvati.slice(0, 40).map((x) => ({ file: x.nome, linea: x.linea, stato: "salvato", salvato_il: d(x.caricatoIl), trascinato_il: null, versione: x.versione, dal: x.dal, al: x.al, righe: x.righe, rotte: x.rotte })),
+      ];
+    },
   },
   // ── spese dei mezzi
   {
