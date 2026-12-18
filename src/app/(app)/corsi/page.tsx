@@ -56,21 +56,16 @@ export default async function CorsiPage() {
         const stati = statoLezioni(c, superate);
         const prossima = c.lezioni[stati.indexOf("aperta")];
         const minuti = c.lezioni.reduce((s, l) => s + l.minuti, 0);
-        return (
-          <section key={c.id} className="card flex flex-col gap-4 p-4 md:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="max-w-2xl">
-                <h2 className="text-[22px] font-semibold">{c.titolo}</h2>
-                <p className="mt-1 text-sm text-ink-muted">{c.descrizione}</p>
-                <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> {c.perChi} · {c.lezioni.length} lezioni, circa {minuti} minuti di lettura{c.guida ? ", con i consigli pratici (niente esercizi)" : " più gli esercizi"}.</p>
-              </div>
-              {prossima
-                ? <Link href={`/corsi/${c.id}/${prossima.slug}`} className="btn-primary">{superate.size ? "Continua" : "Inizia"}: {prossima.titolo}</Link>
-                : <span className="rounded-full bg-ok-soft px-4 py-2 text-sm font-semibold text-ok">Corso completato ✓</span>}
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={c.lezioni.length} aria-valuenow={superate.size} aria-label="Lezioni superate">
-              <div className="h-full bg-brand" style={{ width: `${(superate.size / c.lezioni.length) * 100}%` }} />
-            </div>
+        // corso finito: tutte le lezioni superate (giro del 18/12/2026: si chiude in una riga, e si apre al tocco)
+        const completato = c.lezioni.length > 0 && superate.size === c.lezioni.length;
+        const ultimaSuperata = c.lezioni.map((l) => mio.get(chiaveLezione(c.id, l.slug))?.superataIl ?? "").sort().at(-1) || null;
+        const perChi = <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> {c.perChi} · {c.lezioni.length} lezioni, circa {minuti} minuti di lettura{c.guida ? ", con i consigli pratici (niente esercizi)" : " più gli esercizi"}.</p>;
+        const barra = (
+          <div className="h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={c.lezioni.length} aria-valuenow={superate.size} aria-label="Lezioni superate">
+            <div className="h-full bg-brand" style={{ width: `${(superate.size / c.lezioni.length) * 100}%` }} />
+          </div>
+        );
+        const lezioni = (
             <ol className="flex flex-col">
               {c.lezioni.map((l, i) => {
                 const st = stati[i], p = mio.get(chiaveLezione(c.id, l.slug));
@@ -90,19 +85,58 @@ export default async function CorsiPage() {
                 );
               })}
             </ol>
+        );
+        if (completato) return (
+          <details key={c.id} className="card group">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 md:px-6 [&::-webkit-details-marker]:hidden">
+              <h2 className="min-w-0 text-[17px] font-semibold leading-snug">{c.titolo}</h2>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className="whitespace-nowrap rounded-full bg-ok-soft px-3 py-1 font-semibold text-ok">Corso completato ✓</span>
+                {ultimaSuperata && <span className="whitespace-nowrap text-xs text-ink-muted">ultima lezione {c.guida ? "letta" : "superata"} il {data(ultimaSuperata)}</span>}
+                <span className="whitespace-nowrap text-xs font-semibold text-brand"><span className="group-open:hidden">Apri</span><span className="hidden group-open:inline">Chiudi</span> <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span></span>
+              </span>
+            </summary>
+            <div className="flex flex-col gap-4 border-t border-line p-4 md:p-6">
+              <div className="max-w-2xl">
+                <p className="text-sm text-ink-muted">{c.descrizione}</p>
+                {perChi}
+              </div>
+              {barra}
+              {lezioni}
+            </div>
+          </details>
+        );
+        return (
+          <section key={c.id} className="card flex flex-col gap-4 p-4 md:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="max-w-2xl">
+                <h2 className="text-[22px] font-semibold">{c.titolo}</h2>
+                <p className="mt-1 text-sm text-ink-muted">{c.descrizione}</p>
+                {perChi}
+              </div>
+              {prossima
+                ? <Link href={`/corsi/${c.id}/${prossima.slug}`} className="btn-primary">{superate.size ? "Continua" : "Inizia"}: {prossima.titolo}</Link>
+                : <span className="rounded-full bg-ok-soft px-4 py-2 text-sm font-semibold text-ok">Corso completato ✓</span>}
+            </div>
+            {barra}
+            {lezioni}
           </section>
         );
       })}
 
       {tutor && (
-        <section className="card overflow-x-auto p-4 md:p-6">
-          <h2 className="flex items-center gap-1 text-[19px] font-semibold">Avanzamento di tutti <Guida
-            cosa="Per ogni corso e ogni persona: quali lezioni ha superato, quali ha iniziato e quando ha lavorato l'ultima volta."
-            da="Gli esercizi fatti nelle lezioni: il sito salva tentativi e lezioni superate di ogni persona."
-            come="Casella verde con ✓ = lezione superata; gialla con … = iniziata ma non ancora superata; vuota = mai aperta. Il numero piccolo è quanti tentativi sono serviti. Superate = lezioni verdi sul totale del corso."
-            perche="Per chi fa da tutor: vedere chi è indietro senza chiederlo. Il percorso della stagista è in Training (tutor)."
-            fonte={{ href: "/training/admin", nome: "Training (tutor)" }}
-          /></h2>
+        <details className="card group">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 md:px-6 [&::-webkit-details-marker]:hidden">
+            <h2 className="flex items-center gap-1 text-[19px] font-semibold">Avanzamento di tutti <Guida
+              cosa="Per ogni corso e ogni persona: quali lezioni ha superato, quali ha iniziato e quando ha lavorato l'ultima volta."
+              da="Gli esercizi fatti nelle lezioni: il sito salva tentativi e lezioni superate di ogni persona."
+              come="Casella verde con ✓ = lezione superata; gialla con … = iniziata ma non ancora superata; vuota = mai aperta. Il numero piccolo è quanti tentativi sono serviti. Superate = lezioni verdi sul totale del corso."
+              perche="Per chi fa da tutor: vedere chi è indietro senza chiederlo. Il percorso della stagista è in Training (tutor). È chiuso per non allungare la pagina: si apre al tocco."
+              fonte={{ href: "/training/admin", nome: "Training (tutor)" }}
+            /></h2>
+            <span className="whitespace-nowrap text-xs font-semibold text-brand">{tutti.length} persone · {CORSI.length} corsi · <span className="group-open:hidden">Apri</span><span className="hidden group-open:inline">Chiudi</span> <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span></span>
+          </summary>
+          <div className="overflow-x-auto border-t border-line p-4 md:p-6">
           <p className="mb-3 text-sm text-ink-muted">Lo vede solo chi fa da tutor. Il numero piccolo è quanti tentativi sono serviti.{user.superAdmin ? " Nella colonna Accesso puoi tenere chiuso un corso a una persona finché non è il momento." : ""}</p>
           {CORSI.map((c) => (
             <table key={c.id} className="table-base text-sm">
@@ -124,7 +158,8 @@ export default async function CorsiPage() {
               </tbody>
             </table>
           ))}
-        </section>
+          </div>
+        </details>
       )}
     </div>
   );

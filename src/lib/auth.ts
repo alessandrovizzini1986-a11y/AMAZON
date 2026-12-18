@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
-import { bloccato, SOLO_SUPER } from "@/components/navModel";
+import { bloccato, FUORI_MENU_SUPER, SOLO_SUPER } from "@/components/navModel";
 import { soloCompliance } from "@/domain/compliance/stato";
 
 const COOKIE = "fleet_session";
@@ -27,6 +27,8 @@ export type SessionUser = {
   /** letti dal database a ogni richiesta (non stanno nel cookie): valgono subito, senza uscire e rientrare */
   superAdmin?: boolean;
   nascosti?: string[];
+  /** voci che non si disegnano nel menu ma si aprono lo stesso, anche dalla ricerca (oggi solo per il super admin) */
+  fuoriMenu?: string[];
 };
 
 export async function createSession(user: SessionUser) {
@@ -90,7 +92,8 @@ export async function requireUser(): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/login");
   const f = await permessiFreschi(session.id);
-  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER] };
+  // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER
+  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : [] };
   // voce di menu tolta dal super admin: la pagina (e le sue chiamate) non si apre nemmeno scrivendo l'indirizzo a mano
   const percorso = (await headers()).get("x-percorso");
   if (percorso && bloccato(percorso, user.nascosti ?? [])) redirect("/");

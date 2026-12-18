@@ -6,6 +6,8 @@ import { Tabs, type Scheda } from "../fatture-amazon/Tabs";
 /**
  * Le schede di «Costo del personale». Dal 17/12/2026 ci sono anche «Costo per rotta» e «Costo della malattia» (titolare: una
  * porta sola per il costo delle persone): le due pagine stanno in altre cartelle e mettono le stesse schede con `SchedeCosti`.
+ * Dal 18/12/2026 «Ferie, ROL ed ex festività» (/costi/ferie) non è più una scheda: ci si arriva da Buste paga → Ferie e
+ * permessi, che ha gli stessi conti (giro del sito, punto 8). La pagina e il suo indirizzo restano.
  */
 const SCHEDE: (Scheda & { perm: Action; soloSuper?: boolean })[] = [
   { href: "/costi", label: "Riepilogo mesi", exact: true, perm: "costi.view" },
@@ -13,7 +15,6 @@ const SCHEDE: (Scheda & { perm: Action; soloSuper?: boolean })[] = [
   { href: "/costi/fine-mese", label: "Fine mese", perm: "costi.view" },
   { href: "/costi/consuntivo", label: "Consuntivo", perm: "costi.view" },
   { href: "/costi/gls", label: "GLS", perm: "costi.view" },
-  { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", perm: "users.manage", soloSuper: true },
   { href: "/personale-rotta", label: "Costo per rotta", perm: "users.manage", soloSuper: true },
   { href: "/personale-malattia", label: "Costo della malattia", perm: "users.manage", soloSuper: true },
   { href: "/costi/parametri", label: "Parametri e anagrafica", perm: "costi.view" },

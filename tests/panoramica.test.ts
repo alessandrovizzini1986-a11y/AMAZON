@@ -159,7 +159,7 @@ describe("panoramiche: menu", () => {
   });
   it("costo del personale e carburante: una sezione sola ciascuno, con dentro le pagine spostate (stessi indirizzi)", () => {
     const soldi = GRUPPI.find((g) => g.id === "soldi")!.voci;
-    expect(soldi.filter((v) => v.sez === "costi").map((v) => v.href)).toEqual(["/costi", "/costi/gls", "/costi/ferie", "/personale-rotta", "/personale-malattia"]);
+    expect(soldi.filter((v) => v.sez === "costi").map((v) => v.href)).toEqual(["/costi", "/costi/gls", "/personale-rotta", "/personale-malattia"]);
     expect(soldi.filter((v) => v.sez === "carburante").map((v) => v.href)).toEqual(["/fatture-amazon/carburante", "/carburante-telepass/q8", "/telematica/carburante"]);
     expect(GRUPPI.find((g) => g.id === "personale")!.voci.some((v) => v.href === "/personale-malattia")).toBe(false);
     expect(GRUPPI.find((g) => g.id === "flotta")!.voci.some((v) => v.href === "/telematica/carburante")).toBe(false);

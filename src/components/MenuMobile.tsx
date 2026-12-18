@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { logoutAction } from "@/app/login/actions";
 import { NavIcon } from "./icons";
 import { RicercaPagine } from "./CercaPagine";
-import { comeVoceMenu, gruppoAttivo, panoramicaDi, voceAttiva, type NavGroup, type Pagina } from "./navModel";
+import { comeVoceMenu, gruppoAttivo, panoramicaDi, voceAccesa, voceCorrente, type NavGroup, type Pagina } from "./navModel";
 
 /**
  * Voce "Menu" della barra in basso (telefono): apre un pannello dal basso con tutte le voci divise per gruppo,
@@ -17,7 +17,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
   const ref = useRef<HTMLDialogElement>(null);
   const [cerca, setCerca] = useState(""), [giro, setGiro] = useState(0);
   const pathname = usePathname();
-  const corrente = voceAttiva(pathname, gruppi.flatMap((g) => g.items));
+  const corrente = voceCorrente(pathname, gruppi.flatMap((g) => g.items));
   useEffect(() => { ref.current?.close(); }, [pathname]);
   return (
     <>
@@ -37,13 +37,14 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
           {/* la casella riparte vuota a ogni apertura; mentre si cerca il menu lascia il posto ai risultati */}
           <div className="mb-3"><RicercaPagine key={giro} pagine={pagine} segnaposto={segnaposto} onScrivi={setCerca} onVai={() => ref.current?.close()} /></div>
           <nav aria-label="Tutte le sezioni" className={`flex flex-col gap-3 ${cerca.trim() ? "hidden" : ""}`}>
-            {gruppi.map((pieno) => ({ g: comeVoceMenu(pieno), pieno })).map(({ g, pieno }) => (
+            {gruppi.map(comeVoceMenu).map((g) => (
               <div key={g.id}>
                 <div className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.label}{panoramicaDi(g.id, gruppi) && <Link href={panoramicaDi(g.id, gruppi)!} className="normal-case tracking-normal text-brand">In una schermata <span aria-hidden>→</span></Link>}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {g.items.map((v) => {
-                    // una sezione a schede è una voce sola: è accesa su qualunque sua pagina
-                    const on = g.items.length < pieno.items.length ? pieno.items.some((x) => x.href === corrente?.href) : corrente?.href === v.href;
+                    // accesa solo la voce della pagina in cui si è; una sezione a schede è una voce sola, accesa su ogni sua pagina
+                    // (prima, in un gruppo con una sezione, si accendevano tutte le voci del gruppo insieme: giro del 18/12/2026)
+                    const on = voceAccesa(v, corrente, g.items);
                     return (
                       <Link key={v.href} href={v.href} aria-current={on ? "page" : undefined}
                         className={`flex min-h-[48px] items-center gap-2.5 rounded-control border px-3 text-[15px] font-medium ${on ? "border-brand bg-brand-light text-brand" : "border-line text-ink"}`}>
@@ -83,7 +84,7 @@ export function GruppoMenu({ gruppi, etichetta, tutti, allineaDestra = false }: 
   }, [aperto]);
   const attivo = gruppoAttivo(pathname, tutti);
   const on = !!attivo && gruppi.some((g) => g.id === attivo.id);
-  const corrente = voceAttiva(pathname, tutti.flatMap((g) => g.items));
+  const corrente = voceCorrente(pathname, tutti.flatMap((g) => g.items));
   const stile = `whitespace-nowrap rounded-control px-2.5 py-2.5 text-[15px] transition-colors ${on ? "bg-brand-light font-semibold text-brand" : "font-medium text-[#3c4a5c] hover:bg-surface hover:text-ink"}`;
   if (gruppi.length === 1 && gruppi[0].items.length === 1) {
     const v = gruppi[0].items[0];
@@ -107,7 +108,7 @@ export function GruppoMenu({ gruppi, etichetta, tutti, allineaDestra = false }: 
               )}
               {g.items.map((v) => {
                 // una sezione a schede (Telematica, Amazon, …) è una voce sola: è accesa su qualunque sua pagina
-                const sel = corrente?.href === v.href || (!!v.sez && corrente?.sez === v.sez && g.items.filter((x) => x.sez === v.sez).length === 1);
+                const sel = voceAccesa(v, corrente, g.items);
                 return (
                   <Link key={v.href} role="menuitem" href={v.href} aria-current={sel ? "page" : undefined}
                     className={`flex min-h-[44px] items-start gap-3 rounded-control px-3 py-2 text-sm ${sel ? "bg-brand-light text-brand" : "text-ink hover:bg-surface"}`}>

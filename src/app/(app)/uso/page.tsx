@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { tutteLeVoci, menuPer, SOLO_SUPER } from "@/components/navModel";
+import { tutteLeVoci, menuPer, FUORI_MENU_SUPER, PAGINE_INTERNE, SOLO_SUPER } from "@/components/navModel";
 import { Guida } from "@/components/Guida";
 import { nomeAzione } from "@/domain/azioni";
 import { giornoRoma, piuGiorni } from "@/domain/telematica";
@@ -34,9 +34,19 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
   }
   // con una persona scelta contano solo le voci che lei vede nel menu (ruolo e voci nascoste, come in requireUser)
   const scelto = q.chi ? utenti.find((u) => u.id === q.chi) : undefined;
-  const visibili = scelto ? new Set(menuPer(scelto.role, scelto.superAdmin ? [] : [...scelto.menuNascosti, ...SOLO_SUPER]).flatMap((g) => g.items.map((v) => v.href))) : null;
+  const visibili = scelto ? new Set(menuPer(scelto.role, scelto.superAdmin ? FUORI_MENU_SUPER : [...scelto.menuNascosti, ...SOLO_SUPER]).flatMap((g) => g.items.map((v) => v.href))) : null;
   const menu = tutteLeVoci().filter((v) => !visibili || visibili.has(v.href)).map((v) => ({ ...v, s: per.get(v.href) }));
-  const altre = [...per.entries()].filter(([k]) => k.startsWith("altro:")).map(([k, s]) => ({ href: k.slice(6), label: k.slice(6), gruppo: "Fuori menu", s }));
+  // fuori menu: le pagine senza voce («altro:/…») e le voci che erano nel menu e ne sono uscite (le visite di prima restano
+  // sotto il loro indirizzo); lo stesso indirizzo arrivato dalle due strade è una riga sola
+  const nelMenu = new Set(tutteLeVoci().map((v) => v.href));
+  const fuori = new Map<string, Somma>();
+  for (const [k, s] of per) {
+    if (!k.startsWith("altro:") && nelMenu.has(k)) continue;
+    const href = k.replace(/^altro:/, ""), x = fuori.get(href);
+    if (!x) { fuori.set(href, { ...s, giorni: new Set(s.giorni), persone: new Set(s.persone) }); continue; }
+    x.visite += s.visite; x.secondi += s.secondi; for (const g of s.giorni) x.giorni.add(g); for (const u of s.persone) x.persone.add(u); if (s.ultima > x.ultima) x.ultima = s.ultima;
+  }
+  const altre = [...fuori.entries()].map(([href, s]) => ({ href, label: PAGINE_INTERNE.find((i) => i.href === href)?.label ?? href, gruppo: "Fuori menu", s }));
   const tutte = [...menu, ...altre].sort((a, b) => (b.s?.giorni.size ?? 0) - (a.s?.giorni.size ?? 0) || (b.s?.visite ?? 0) - (a.s?.visite ?? 0) || a.gruppo.localeCompare(b.gruppo));
   const maiAperte = menu.filter((v) => !v.s?.visite).length;
   // se la statistica è partita da meno del periodo scelto, il giudizio si misura sui giorni che esistono davvero

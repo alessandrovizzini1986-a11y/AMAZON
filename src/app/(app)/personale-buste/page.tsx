@@ -125,6 +125,13 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
         {anni.length > 1 && SCHEDA_CLIENT[scheda] && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Anno"><span className="mr-1 text-xs font-semibold text-ink-muted">Anno</span>{anni.map((a) => <Link key={a} href={url({ anno: a })} className={pill(anno === a)}>{a}</Link>)}</div>}
       </nav>
       <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}{SCHEDA_CLIENT[scheda] ? ` · ${anno}` : ""}</span><Guida {...GUIDE[scheda]} /></h2>
+      {/* «Ferie, ROL ed ex festività» non è più una voce di menu (giro del sito del 18/12/2026): stessi conti, ci si arriva da qui */}
+      {scheda === "ferie" && (
+        <Link href="/costi/ferie" className="card flex min-h-[56px] items-center justify-between gap-3 border-brand px-4 py-3 text-brand hover:bg-brand-light print:hidden">
+          <span className="font-semibold">Quanto valgono in euro e cosa scade il 31 marzo<span className="block text-sm font-normal text-ink-muted">Il valore dei saldi di oggi per station, la proiezione al 31 dicembre e le ore di ROL ed ex festività da smaltire entro marzo.</span></span>
+          <span aria-hidden className="text-xl">→</span>
+        </Link>
+      )}
       {scheda === "ferie" && tot.length > 0 && (
         <nav aria-label="Indice della scheda" className="card flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
           <span className="font-semibold">In questa scheda<Guida cosa="L'indice della scheda: i numeri di sintesi, poi una tabella per station e una per persona, l'andamento busta per busta e, da dicembre a marzo, i ROL e le ex festività da far godere entro marzo." da="Le stesse buste paga e lo stesso tracking della scheda." come="Ogni voce porta al suo riquadro più sotto." perche="Per arrivare subito alla tabella che serve senza scorrere tutta la pagina." /></span>

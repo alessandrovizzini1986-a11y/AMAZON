@@ -80,7 +80,7 @@ export function RegistroCompletezza({ r }: { r: Registro }) {
       <div id="registro-tabelle" className="flex scroll-mt-4 flex-col gap-4">
         {(["Persone", "Soldi", "Mezzi"] as const).map((gr) => (
           <div key={gr} className="card p-4 md:p-5">
-            <h3 className="text-[17px] font-semibold">{gr}: dati per mese<Guida cosa={`I dati della parte «${gr}», station per station, negli ultimi ${r.mostrati.length} mesi.`} da={da} come="Passa sopra (o tocca) una casella per la spiegazione: scadenza, fin dove è arrivato il dato." perche="Per vedere di colpo quale mese e quale station non sono completi." /></h3>
+            <h3 className="text-[17px] font-semibold">{gr}: dati per mese<Guida cosa={`I dati della parte «${gr}», station per station, negli ultimi ${r.mostrati.length} mesi.`} da={da} come="Passa sopra (o tocca) una casella per la spiegazione: scadenza, fin dove è arrivato il dato. La scadenza di ogni dato, a che mese si riferisce la colonna e cosa resta bloccato se manca sono in fondo al riquadro, in «Scadenze e cosa blocca»." perche="Per vedere di colpo quale mese e quale station non sono completi." /></h3>
             <div className="mt-2">
               <table className="table-base text-sm">
                 <thead><tr>
@@ -92,7 +92,7 @@ export function RegistroCompletezza({ r }: { r: Registro }) {
                 <tbody>
                   {DOMINI.filter((d) => d.gruppo === gr).flatMap((d) => r.righe.filter((x) => x.dominio === d.id).map((x, i) => (
                     <tr key={`${x.dominio}|${x.station}`} className={i === 0 ? "border-t-2 border-line" : ""}>
-                      <td className="font-semibold">{i === 0 ? <>{d.nome}<Guida cosa={`${d.nome}: il mese della colonna è il ${d.mese}.`} da={da} come={`Scadenza: ${d.regola}.`} perche={`Se manca restano stimati o bloccati: ${d.blocca.join("; ")}.`} /></> : null}</td>
+                      <td className="font-semibold" title={i === 0 ? `Scadenza: ${d.regola}.` : undefined}>{i === 0 ? d.nome : null}</td>
                       <td>{x.station === "tutte" ? "tutte" : x.station}</td>
                       {r.mostrati.map((m) => <td key={m}><Casella c={x.celle[m]} /></td>)}
                       <td className="text-xs text-ink-muted">{i === 0 ? chi(d.id) : null}</td>
@@ -101,6 +101,15 @@ export function RegistroCompletezza({ r }: { r: Registro }) {
                 </tbody>
               </table>
             </div>
+            {/* una «i» per riquadro (giro del 18/12/2026): quella di ogni dato è diventata questo elenco chiuso */}
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer font-semibold text-brand">Scadenze e cosa blocca, dato per dato ({DOMINI.filter((d) => d.gruppo === gr).length})</summary>
+              <ul className="mt-2 flex flex-col gap-1.5 text-ink-muted">
+                {DOMINI.filter((d) => d.gruppo === gr).map((d) => (
+                  <li key={d.id}><b className="text-ink">{d.nome}.</b> Il mese della colonna è il {d.mese}. Scadenza: {d.regola}. Se manca restano stimati o bloccati: {d.blocca.join("; ")}.</li>
+                ))}
+              </ul>
+            </details>
             {gr === "Mezzi" && r.senzaTelepass.length > 0 && <p className="mt-2 text-xs text-ink-muted">Telepass: {r.senzaTelepass.join(" e ")} non compaiono in nessuna elaborazione di quest&apos;anno (nessun dispositivo): lì il pedaggio è zero vero, non un dato mancante.</p>}
           </div>
         ))}

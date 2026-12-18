@@ -14,6 +14,8 @@ import { GraficoSettimane } from "./Grafico";
 import { StimaDelMese } from "./StimaDelMese";
 import { Aiuto } from "@/components/Aiuto";
 import { oggiRoma, puoGiro } from "@/lib/portale-sync/server";
+import { Esplodi } from "@/components/Esplodi";
+import { BarreClassifica } from "@/components/panoramica/Grafici";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Forecast ricavi Amazon — FleetDSP" };
@@ -74,30 +76,22 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const btMostrate = tutte ? btSett : btSett.slice(-SETTIMANE_SUBITO);
   const fileMostrati = tutte ? files : files.slice(0, FILE_SUBITO);
   const url = (q: Record<string, string>) => `/fatture-amazon/forecast?${new URLSearchParams({ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(dsSel ? { ds: dsSel } : {}), ...q })}`;
-  const pill = (attivo: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
+  const pill = (attivo: boolean) => `inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const avvisoNonMappate = d && d.nonMappate > 0 ? <p className="text-sm text-warn">{d.nonMappate} rotte con servizio NON_MAPPATO non entrano nella previsione: aggiungi la regola nella mappa{scheda === "tariffe" ? " qui sotto" : <>, nella scheda <Link className="underline" href={url({ scheda: "tariffe" })}>Tariffe e mappa</Link></>}.</p> : null;
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Amazon · forecast" title="Forecast"
-        subtitle={`Rotte del forecast × tariffa per descrizione ricavata dalle ultime ${n} settimane Amazon chiuse (terminate da almeno 14 giorni), più gli extra per rotta. Incentivi e voci una tantum non sono previsti.`} />
+      <PageHeader eyebrow="Soldi · Amazon · forecast" title="Forecast" subtitle="Quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
 
-      <form className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Settimane di calibrazione<input name="n" type="number" min={1} max={12} defaultValue={n} className="input h-10 w-28" /></label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Data di riferimento<input name="oggi" type="date" defaultValue={oggi} className="input h-10 w-44" /></label>
-        {scheda !== "previsione" && <input type="hidden" name="scheda" value={scheda} />}
-        <button className="btn-primary h-10">Ricalcola</button>
-        <span className="ml-auto"><ExportForecast n={n} oggi={oggi} nome={`forecast_${oggi}.xlsx`} /></span>
-      </form>
 
-      <nav aria-label="Schede del forecast" className="flex flex-wrap gap-1.5 print:hidden">
+      <nav aria-label="Schede del forecast" className="flex gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] print:hidden max-sm:flex-nowrap sm:flex-wrap [&::-webkit-scrollbar]:hidden">
         {SCHEDE.map(([id, nome, descr]) => <Link key={id} href={url(id === "previsione" ? {} : { scheda: id })} title={descr} aria-current={scheda === id ? "page" : undefined} className={pill(scheda === id)}>{nome}</Link>)}
       </nav>
       {(scheda === "previsione" || scheda === "confronto") && <FiltroDs base="/fatture-amazon/forecast" parametri={{ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(scheda !== "previsione" ? { scheda } : {}) }} attiva={dsSel} />}
 
       {scheda === "previsione" && d && <StimaDelMese stima={d.stima} affidabilita={d.affidabilita} erroriMese={d.erroriMese} scostamento={d.scostamento} />}
 
-      {puoImport && serve("previsione", "file") && <ForecastUpload regole={regole} />}
+      {puoImport && scheda === "file" && <ForecastUpload regole={regole} />}
       {scheda === "previsione" && avvisoNonMappate}
       {peak && peak.nonPagati.mesi.length > 0 && (
         <section className="card p-4 text-sm md:p-5">
@@ -130,10 +124,17 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
-      {scheda === "previsione" && <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Previsione per settimana × DS (€)<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"il file di forecast di Amazon (rotte) e le fatture Amazon (tariffe)"} come={"Rotte del forecast × tariffa della loro classe, ricavata dalle ultime settimane chiuse, più gli extra per rotta. Incentivi e voci una tantum non sono previsti."} perche={"Per sapere quanto entrerà nelle prossime settimane."} /></h2>
-        <p className="mb-3 text-sm text-ink-muted">Settimane non ancora chiuse coperte da un forecast. <span className="badge-neutral">SD media</span> = nessun forecast SD per la DS: usata la media settimanale SD delle {n} settimane. <span className="badge-warn">stimata</span> = tariffa media della classe sulle altre DS. <span className="badge-warn">solo SD</span> = per quella settimana c&apos;è solo il forecast same-day: previsione parziale, esclusa dal grafico (scheda Previsto e fatturato); nella stima del mese quei giorni contano come &quot;giorni senza dati&quot;.</p>
+      {scheda === "previsione" && <section className="card p-4 md:p-5">
+        <h2 className="mb-1 text-[19px] font-semibold">Le prossime settimane<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"il file di forecast di Amazon (rotte) e le fatture Amazon (tariffe)"} come={"Rotte del forecast × tariffa della loro classe, ricavata dalle ultime settimane chiuse, più gli extra per rotta. Incentivi e voci una tantum non sono previsti."} perche={"Per sapere quanto entrerà nelle prossime settimane."} /></h2>
         {settimane.length === 0 ? <p className="text-sm text-ink-muted">Nessun forecast per le prossime settimane.</p> : (
+          <>
+            <p className="mb-3 text-sm text-ink-muted">Fatturato previsto per ogni settimana non ancora chiusa, tutte le station insieme{dsSel ? <> (la tabella sotto mostra solo {dsSel})</> : null}.</p>
+            <BarreClassifica formato="euro" largoNome={92} descrizione="Fatturato previsto per settimana, tutte le station."
+              righe={settimane.map((w) => ({ nome: `S${numeroSettimana(w)} · ${gg(w)}`, valore: totW(w) }))} />
+            <div className="mt-4"><Esplodi dentro titolo="Settimana per settimana e station per station" riassunto={<>{settimane.length} settimane · {eur(settimane.reduce((a, w) => a + totW(w), 0))} € in tutto</>}>
+              <p className="mb-3 text-sm text-ink-muted">Settimane non ancora chiuse coperte da un forecast. <span className="badge-neutral">SD media</span> = nessun forecast SD per la DS: usata la media settimanale SD delle {n} settimane. <span className="badge-warn">stimata</span> = tariffa media della classe sulle altre DS. <span className="badge-warn">solo SD</span> = per quella settimana c&apos;è solo il forecast same-day: previsione parziale, esclusa dal grafico (scheda Previsto e fatturato); nella stima del mese quei giorni contano come &quot;giorni senza dati&quot;.</p>
+              <div className="overflow-x-auto">
+        
           <table className="table-base text-sm">
             <thead><tr><th>Settimana</th>{ds.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">TOTALE</th></tr></thead>
             <tbody>
@@ -150,8 +151,12 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               ))}
             </tbody>
           </table>
+              </div>
+            </Esplodi></div>
+          </>
         )}
       </section>}
+      {puoImport && scheda === "previsione" && <ForecastUpload regole={regole} compatta />}
 
       {scheda === "confronto" && <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Backtest<Guida cosa={"Per le settimane già chiuse, il confronto tra quello che il sito avrebbe previsto e quello che è stato fatturato."} da={"il file di forecast di Amazon e le fatture Amazon"} come={"Previsto con le tariffe delle settimane precedenti. Errore = (previsto − fatturato) ÷ fatturato. L'errore sulle rotte dice se lo sbaglio viene dal numero di rotte o dalla tariffa."} perche={"Per capire quanto ci si può fidare della previsione."} /></h2>
@@ -208,6 +213,16 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           </form>
         )}
       </section>}
+      <Esplodi titolo="Cambia il calcolo o scarica l'Excel" riassunto={<>Tariffe ricavate dalle ultime {n} settimane chiuse · data di riferimento {oggi.split("-").reverse().join("/")}</>}>
+        <p className="mb-3 text-sm text-ink-muted">Rotte del forecast × tariffa per descrizione, ricavata dalle ultime {n} settimane Amazon chiuse (terminate da almeno 14 giorni), più gli extra per rotta. Incentivi e voci una tantum non sono previsti.</p>
+        <form className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Settimane di calibrazione<input name="n" type="number" min={1} max={12} defaultValue={n} className="input h-10 w-28" /></label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Data di riferimento<input name="oggi" type="date" defaultValue={oggi} className="input h-10 w-44" /></label>
+        {scheda !== "previsione" && <input type="hidden" name="scheda" value={scheda} />}
+        <button className="btn-primary h-10">Ricalcola</button>
+        <span className="ml-auto"><ExportForecast n={n} oggi={oggi} nome={`forecast_${oggi}.xlsx`} /></span>
+        </form>
+      </Esplodi>
     </div>
   );
 }

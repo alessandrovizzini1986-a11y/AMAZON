@@ -9,21 +9,22 @@ Questa pagina spiega in breve come si usa FleetDSP: dove finiscono i dati che ca
 
 ### Il menu e la Home
 
-Il menu in alto è diviso per tema; ogni voce apre una tendina con le pagine e una riga che dice a cosa servono. A sinistra ci sono i gruppi del lavoro, a destra Aiuto e Gestione:
+Il menu in alto è diviso per domanda; ogni voce apre una tendina con le pagine e una riga che dice a cosa servono. A sinistra ci sono i gruppi del lavoro, a destra Aiuto e Impostazioni:
 
 | Gruppo | Pagine |
 |---|---|
-| **Home** | [Da fare](/home): le scadenze della settimana e del mese · [Conto economico](/conto-economico): ricavi, costi e margine per cliente |
-| **Flotta** | Situazione per stazione · Mezzi · Furgoni in arrivo · Officine · Listini noleggiatori · Aggiorna da Lista Targhe |
-| **Personale** | Presenze · Costi del personale · Costi GLS · Assenze e infortuni · Buste paga (le ultime due solo per il super admin) |
-| **Telematica** (solo admin) | Una voce sola: apre la sezione, con le schede Mappa · Giornata · Il mese · A casa (solo super admin) · Carburante · Collegamento |
-| **Amazon** | Fatture · Fatturato · Rimborsi · Forecast (lo storico del forecast è una scheda dentro Forecast) |
-| **Spese mezzi** | Stato del mese · Telepass · Carburante Q8 · Fuel card e Telepass · File già elaborati |
-| **Strumenti** | Telefoni e SIM · Spedizioni GLS · [Archivio file](/archivio): i file trascinati, chi li ha caricati |
-| **Aiuto** | [Corsi](/corsi): lezioni ed esercizi · Vademecum · [Glossario](/vademecum/18-glossario) · Tour del sito · Training |
-| **Gestione** (solo admin) | Utenti · Uso del sito · Registro attività · Configurazione · Portali fornitori · Import iniziale |
+| **Oggi** | Cruscotto · [Da fare](/home): le scadenze della settimana e del mese · Panoramica per area · Situazione per stazione (per chi ha una station) |
+| **Persone** | Presenze · Buste paga · Assenze e infortuni · Persone per le rotte · Anagrafica HR completa · Divise e DPI |
+| **Mezzi** | Mezzi, con le schede Elenco · In arrivo · Officine · Listini · Aggiorna da Lista Targhe · poi Telematica (Mappa · Giornata · Il mese · A casa) · Telefoni e SIM |
+| **Soldi** | [Conto economico](/conto-economico) · Amazon: fatture e forecast · Costo del personale · Carburante · Telepass, fuel card e Area C |
+| **Controlli** | Tutti i controlli, con le schede Anomalie per rotta e Totali a confronto · Controlli sulle buste · Compliance Tool |
+| **Archivio** | Caricamenti del mese · Archivio buste · [Archivio file](/archivio): i file trascinati, chi li ha caricati |
+| **Aiuto** | [Corsi](/corsi): lezioni ed esercizi · Vademecum, con il [Glossario](/vademecum/18-glossario) · Giri guidati · Strumenti e portali |
+| **Impostazioni** (solo admin) | Utenti · Uso del sito · Richieste di modifica · Registro attività · Configurazione · Collegamento GPS (Targa e FlottaWeb) |
 
-Le sezioni con più pagine (Presenze, Costi del personale, Fatture, Spese mezzi, Telematica) hanno in cima una **barra di schede** con tutte le loro pagine: dal menu entri nella sezione, dalla barra passi da un passo all'altro.
+Ognuno vede solo le pagine che può aprire. Le sezioni con più pagine (Mezzi, Telematica, Amazon, Costo del personale, Carburante, Telepass, Tutti i controlli, Strumenti e portali) nel menu sono **una voce sola** e hanno in cima una **barra di schede** con tutte le loro pagine: dal menu entri nella sezione, dalla barra passi da una pagina all'altra.
+
+Alcune pagine che servono di rado non sono nel menu: si aprono dalla ricerca o dal collegamento nella pagina vicina. Sono Import iniziale, File elaborati Q8 e Telepass (in fondo a Telepass del mese), Stato del mese di Telepass e carburante, Ferie, ROL ed ex festività in euro (da Buste paga → Ferie e permessi), il Glossario e il Training.
 
 **Cerca una pagina.** Da computer premi **Ctrl+K** (⌘K sul Mac) o la lente in alto a destra; da telefono scrivi nella casella in cima al **Menu**. Bastano poche lettere, senza accenti: "telepass", "meta mese", "verifica tracking". Trova anche le schede che non sono nel menu (Stima di metà mese, Registro fatture, Storico forecast). Frecce per scegliere, Invio per aprire. Trovi solo le pagine che puoi aprire.
 
@@ -112,7 +113,7 @@ Al **primo accesso** (e ogni volta che un Admin ti cambia ruolo) il sito ti dà 
 - **Inizia il tour**: le tappe illuminano il pezzo di pagina di cui parlano. Ti muovi con **Avanti** e **Indietro** (o con le frecce della tastiera).
 - **Più tardi** (o la ✕, o Esc): lo chiude e te lo ripropone al prossimo accesso.
 - **Non mostrarlo più**: non torna da solo.
-- Per rifarlo quando vuoi: menu **Aiuto → Tour del sito**.
+- Per rifarlo quando vuoi: menu **Aiuto → Giri guidati**.
 
 ### Prima volta in un modulo
 

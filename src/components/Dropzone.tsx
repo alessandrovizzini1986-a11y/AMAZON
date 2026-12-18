@@ -35,7 +35,7 @@ export function indirizzoConFile(href: string, hash: string, zona: string) {
   return `${path}?${p}${ancora ? `#${ancora}` : ""}`;
 }
 
-export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi }: {
+export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi, compatta = false }: {
   titolo: string; testo: React.ReactNode; accept: string; multiple?: boolean; lavoro: boolean; onFiles: (f: File[]) => void;
   /** chiave di src/content/aiuto.ts: mostra "?" e dove finisce il dato */
   aiuto?: string;
@@ -49,10 +49,16 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
    * prima di leggerlo: uno che va in un'altra pagina si ferma con «Portalo lì» o «Caricalo qui lo stesso».
    */
   tipi?: string[];
+  /**
+   * Una riga sola con «Scegli il file», da usare dove il caricamento non è il motivo per cui si apre la pagina (titolare
+   * 18/12/2026): si allarga da sola quando ci si trascina sopra un file, mentre legge, o toccando «Come si carica».
+   */
+  compatta?: boolean;
 }) {
   const pagina = usePathname();
   const sulSito = archivio && condividi;
   const [drag, setDrag] = useState(false);
+  const [larga, setLarga] = useState(false);
   useAvvisoUscita(lavoro);
   const eraInLavoro = useRef(false);
   useEffect(() => { if (eraInLavoro.current && !lavoro) segnalaPronto(); eraInLavoro.current = lavoro; }, [lavoro]);
@@ -131,20 +137,31 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
     } catch (e) { setErrore(`Non riesco a scaricare il file dal sito: ${e instanceof Error ? e.message : "riprova"}`); return; }
     setElenco(null); onFiles(out);
   };
+  // compatta finché non serve: un file sopra, una lettura in corso, un file da portare altrove o l'archivio aperto la allargano
+  const stretta = compatta && !larga && !drag && !lavoro && !controllo && fermi.length === 0 && !elenco;
   return (
     <section
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={(e) => { e.preventDefault(); setDrag(false); void usa([...e.dataTransfer.files]); }}
-      className={`card flex flex-col items-center gap-3 border-2 border-dashed p-8 text-center transition-colors ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}
+      className={`card flex flex-col items-center gap-3 border-2 border-dashed text-center transition-colors ${stretta ? "p-3" : "p-8"} ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}
     >
-      <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{titolo}{aiuto && <Aiuto k={aiuto} />}</p>
-      {aiuto && AIUTO[aiuto] && <DoveFinisce tipo={AIUTO[aiuto].dove} />}
-      <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
+      {stretta ? (
+        <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left text-sm">
+          <span className="font-semibold">{titolo}</span>
+          <button type="button" className="text-brand underline" onClick={() => setLarga(true)} aria-expanded={false}>Come si carica</button>
+        </p>
+      ) : (
+        <>
+          <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{titolo}{aiuto && <Aiuto k={aiuto} />}</p>
+          {aiuto && AIUTO[aiuto] && <DoveFinisce tipo={AIUTO[aiuto].dove} />}
+          <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
+        </>
+      )}
       <input ref={input} type="file" multiple={multiple} accept={accept} className="hidden" onChange={(e) => { void usa([...(e.target.files ?? [])]); e.target.value = ""; }} />
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className={`flex flex-wrap gap-2 ${stretta ? "w-full" : "justify-center"}`}>
         <button type="button" className="btn-primary" disabled={lavoro || controllo} onClick={() => input.current?.click()}>
-          {lavoro ? "Lettura in corso…" : multiple ? "Oppure scegli i file" : "Oppure scegli il file"}
+          {lavoro ? "Lettura in corso…" : stretta ? (multiple ? "Scegli i file" : "Scegli il file") : multiple ? "Oppure scegli i file" : "Oppure scegli il file"}
         </button>
         {archivio && <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => (elenco ? setElenco(null) : apri())} aria-expanded={!!elenco}>Dall&apos;archivio</button>}
       </div>

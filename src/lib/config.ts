@@ -84,7 +84,7 @@ export const CONFIG_DEFAULTS: Record<
   "tour.novita.utenti": {
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) a cui il giro delle novità del sito parte da solo al prossimo accesso, oltre al super admin e a chi fa il giro del portale (portale.utenti). Tutti lo possono rifare da Aiuto → Novità del sito",
+    description: "Utenti (id) a cui il giro delle novità del sito parte da solo al prossimo accesso, oltre al super admin e a chi fa il giro del portale (portale.utenti). Tutti lo possono rifare da Aiuto → Giri guidati",
   },
   "richieste.utenti": {
     value: "[]",
