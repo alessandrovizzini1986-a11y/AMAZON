@@ -618,3 +618,14 @@ main { transition: opacity 0.2s ease; }
 @media (prefers-reduced-motion: reduce) {
   .gattino-corpo svg, .gattino-verso, .gattino-coriandoli i, .gattino-passo, .gattino-zzz i, .gattino-cuori i { animation: none !important; }
 }
+
+/* Tabelle lunghe: le prime 10 righe e «Mostra tutte» (domain/tabelleCorte, pulsante messo da components/TabelleMobile).
+   La riga dei totali in fondo al corpo resta in vista; in stampa la tabella è intera. */
+main table[data-corta]:not([data-aperta]) > tbody > tr:nth-child(n+11):not([data-riga-totale]) { display: none !important; }
+main table > caption[data-corta-comando] { caption-side: bottom; padding: 0.625rem 0 0.25rem; text-align: left; }
+main table > caption[data-corta-comando] > button { padding: 0.375rem 0.875rem; font-size: 0.8125rem; }
+@media print {
+  main table[data-corta] > tbody > tr { display: table-row !important; }
+  main table > caption[data-corta-comando] { display: none; }
+  details > :not(summary) { display: revert !important; }
+}

@@ -12,8 +12,7 @@ describe("menu a gruppi", () => {
     expect(menuPer("CONTROLLO").map((g) => g.label)).toEqual(["Oggi", "Persone", "Soldi", "Archivio", "Aiuto"]);
     expect(menuPer("RESP_MEZZI").map((g) => g.label)).toEqual(["Oggi", "Mezzi", "Soldi", "Aiuto"]);
     expect(menuPer("DRIVER").flatMap((g) => g.items.map((v) => v.href))).toEqual(["/vehicles"]);
-    expect(menuPer("STAGISTA").flatMap((g) => g.items.map((v) => v.href))).toEqual(["/training", "/corsi", "/vademecum", "/vademecum/18-glossario"]);
-    expect(vociPer("ADMIN").map((v) => v.href)).not.toContain("/training"); // l'admin vede il training da tutor
+    expect(menuPer("STAGISTA").flatMap((g) => g.items.map((v) => v.href))).toEqual(["/corsi", "/vademecum"]);
     const hrefs = GRUPPI.flatMap((g) => g.voci.map((v) => v.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
@@ -111,9 +110,120 @@ describe("sezioni a schede", () => {
     expect(schedeSezione("ADMIN", [], "telematica").map((v) => v.href)).toContain("/telematica/furgoni-casa");
   });
   it("una sezione con una sola voce visibile resta com'è; i gruppi senza sezioni non cambiano", () => {
-    const soldi = comeVoceMenu(menuPer("ADMIN", ["/costi/gls", "/costi/ferie", "/personale-rotta", "/personale-malattia"]).find((g) => g.id === "soldi")!);
+    const soldi = comeVoceMenu(menuPer("ADMIN", ["/costi/gls", "/personale-rotta", "/personale-malattia"]).find((g) => g.id === "soldi")!);
     expect(soldi.items.find((v) => v.sez === "costi")!.label).toBe("Costi del personale");
-    const o = menuPer("ADMIN").find((g) => g.id === "controlli")!;
+    const o = menuPer("ADMIN").find((g) => g.id === "archivio")!;
     expect(comeVoceMenu(o)).toBe(o);
+  });
+});
+
+import { readFileSync } from "node:fs";
+import { FUORI_MENU_SUPER, bloccato, nascostiMenu, puoAprire, voceAccesa, voceCorrente } from "@/components/navModel";
+
+/** Giro del sito del 18/12/2026 (docs/ux-guida/GIRO_2026-12-18.md, punti 1–11 e 14): menu più corto, niente pagine perse. */
+describe("menu dopo il giro del 18/12/2026", () => {
+  const menu = (id: string, nascosti: string[] = []) => comeVoceMenu(menuPer("ADMIN", nascosti).find((g) => g.id === id)!).items;
+  const TOLTE = ["/import", "/training", "/training/admin", "/vademecum/18-glossario", "/carburante-telepass", "/carburante-telepass/storico", "/costi/ferie"];
+  it("le pagine tolte dal menu non sono più voci, ma si trovano dalla ricerca con lo stesso indirizzo", () => {
+    const voci = TUTTI.flatMap((g) => g.voci.map((v) => v.href));
+    const cerca = pagineCercabili("ADMIN").map((p) => p.href);
+    for (const h of TOLTE) { expect(voci, h).not.toContain(h); expect(PAGINE_INTERNE.some((i) => i.href === h), h).toBe(true); }
+    // «Il mio training» è di chi lo segue, non di chi fa da tutor (come prima nel menu)
+    for (const h of TOLTE.filter((x) => x !== "/training")) expect(cerca, h).toContain(h);
+    expect(cerca).not.toContain("/training");
+    expect(pagineCercabili("STAGISTA").map((p) => p.href)).toEqual(expect.arrayContaining(["/training", "/vademecum/18-glossario"]));
+    expect(cercaPagine("import iniziale", pagineCercabili("ADMIN"))[0].href).toBe("/import");
+    expect(cercaPagine("glossario", pagineCercabili("ADMIN"))[0].href).toBe("/vademecum/18-glossario");
+    expect(cercaPagine("ferie rol", pagineCercabili("ADMIN"))[0].href).toBe("/costi/ferie");
+    expect(cercaPagine("stato del mese", pagineCercabili("ADMIN"))[0].href).toBe("/carburante-telepass");
+    // nessuna voce con «?» nell'indirizzo: i due giri guidati sono una voce sola, che apre la sua pagina
+    expect(voci.some((h) => h.includes("?"))).toBe(false);
+    expect(menu("aiuto").map((v) => v.label)).toEqual(["Corsi", "Vademecum", "Giri guidati", "Strumenti e portali"]);
+  });
+  it("una pagina tolta dal menu segue la sua voce: permessi, voci nascoste, menu acceso", () => {
+    const g = menuPer("ADMIN"), voci = g.flatMap((x) => x.items);
+    // nascosta la voce, si chiude anche la pagina (e le sue sottopagine e chiamate)
+    expect(bloccato("/carburante-telepass", ["/carburante-telepass/telepass"])).toBe(true);
+    expect(bloccato("/api/carburante-telepass/qualcosa", ["/carburante-telepass/telepass"])).toBe(true);
+    expect(bloccato("/carburante-telepass/storico", ["/carburante-telepass/anagrafiche"])).toBe(false);
+    expect(bloccato("/training/3", ["/corsi"])).toBe(true); expect(bloccato("/import", ["/config"])).toBe(true); expect(bloccato("/import", ["/users"])).toBe(false);
+    // il permesso resta il suo: non diventa una pagina di tutti
+    expect(puoAprire({ role: "DRIVER" }, "/carburante-telepass")).toBe(false);
+    expect(puoAprire({ role: "CONTROLLO" }, "/carburante-telepass")).toBe(true);
+    expect(puoAprire({ role: "CONTROLLO", nascosti: ["/carburante-telepass/telepass"] }, "/carburante-telepass/storico")).toBe(false);
+    expect(puoAprire({ role: "CONTROLLO" }, "/import")).toBe(false); expect(puoAprire({ role: "ADMIN" }, "/import")).toBe(true);
+    expect(puoAprire({ role: "RESP_MEZZI" }, "/training/admin")).toBe(false);
+    // nel menu si accende la voce a cui appartiene
+    expect(voceCorrente("/import", voci)?.href).toBe("/config");
+    expect(voceCorrente("/carburante-telepass/storico", voci)?.href).toBe("/carburante-telepass/telepass");
+    expect(gruppoAttivo("/carburante-telepass", g)?.id).toBe("soldi");
+    expect(gruppoAttivo("/training/admin", g)?.id).toBe("aiuto");
+    // la stagista atterra ancora sul suo training; se le si nascondono i Corsi (la voce del training) non gira a vuoto
+    expect(paginaIniziale("STAGISTA")).toBe("/training");
+    expect(paginaIniziale("STAGISTA", ["/corsi", "/vehicles"])).toBe("/account");
+  });
+  it("Mezzi e Controlli: tre voci nel menu, le altre pagine sono schede della sezione", () => {
+    expect(menu("flotta").map((v) => v.label)).toEqual(["Mezzi", "Telematica", "Telefoni e SIM"]);
+    expect(menu("flotta")[0].href).toBe("/vehicles");
+    expect(schedeSezione("ADMIN", [], "mezzi").map((v) => [v.href, v.short ?? v.label])).toEqual([["/vehicles", "Elenco"], ["/orders", "In arrivo"], ["/officine", "Officine"], ["/vehicles/listini", "Listini"], ["/vehicles/aggiorna", "Aggiorna da Lista Targhe"]]);
+    expect(menu("controlli").map((v) => v.label)).toEqual(["Tutti i controlli", "Controlli sulle buste", "Compliance Tool"]);
+    expect(schedeSezione("ADMIN", [], "controlli").map((v) => v.href)).toEqual(["/controlli", "/controlli/anomalie", "/controlli/totali"]);
+    // chi vede una sola pagina della sezione (il driver) ha la voce di sempre, senza schede
+    expect(comeVoceMenu(menuPer("DRIVER")[0]).items).toMatchObject([{ href: "/vehicles", label: "Mezzi" }]);
+    expect(schedeSezione("DRIVER", [], "mezzi")).toHaveLength(1);
+    // la scheda di un mezzo resta sotto Mezzi; le schede della sezione sono solo nelle pagine che sono schede
+    const voci = menuPer("ADMIN").flatMap((x) => x.items);
+    expect(voceAttiva("/vehicles/abc123", voci)?.href).toBe("/vehicles");
+    expect(readFileSync("src/app/(app)/vehicles/layout.tsx", "utf8")).toContain('soloSu={["/vehicles", "/vehicles/listini", "/vehicles/aggiorna"]}');
+    for (const f of ["orders", "officine", "controlli"]) expect(readFileSync(`src/app/(app)/${f}/layout.tsx`, "utf8"), f).toContain("<SchedeSezione");
+  });
+  it("Telematica e Telepass: collegamento GPS nelle Impostazioni, «Telepass del mese» prima scheda; ferie fuori dai costi", () => {
+    expect(schedeSezione("ADMIN", [], "telematica").map((v) => v.href)).toEqual(["/telematica/mappa", "/telematica/giornata", "/telematica/mese", "/telematica/furgoni-casa"]);
+    expect(menuPer("ADMIN").find((g) => g.id === "gestione")!.items.find((v) => v.href === "/telematica")?.label).toBe("Collegamento GPS (Targa e FlottaWeb)");
+    expect(gruppoAttivo("/telematica", menuPer("ADMIN"))?.id).toBe("gestione");
+    expect(gruppoAttivo("/telematica/mappa", menuPer("ADMIN"))?.id).toBe("flotta");
+    // sulla pagina del collegamento le schede della Telematica non compaiono
+    expect(readFileSync("src/app/(app)/telematica/layout.tsx", "utf8")).toContain('<SuPagine tranne={["/telematica"]}>');
+    expect(schedeSezione("ADMIN", [], "spese").map((v) => v.href)).toEqual(["/carburante-telepass/telepass", "/carburante-telepass/anagrafiche", "/carburante-telepass/area-c"]);
+    expect(menu("soldi").find((v) => v.sez === "spese")!.href).toBe("/carburante-telepass/telepass");
+    expect(schedeSezione("ADMIN", [], "costi").map((v) => v.href)).not.toContain("/costi/ferie");
+    expect(readFileSync("src/app/(app)/costi/schede.tsx", "utf8")).not.toContain('href: "/costi/ferie"');
+    // i collegamenti che prendono il posto delle voci tolte
+    const telepass = readFileSync("src/app/(app)/carburante-telepass/telepass/page.tsx", "utf8");
+    expect(telepass).toContain('href="/caricamenti"'); expect(telepass).toContain('href="/carburante-telepass/storico"');
+    expect(readFileSync("src/app/(app)/personale-buste/page.tsx", "utf8")).toContain('href="/costi/ferie"');
+  });
+  it("«Situazione per stazione»: fuori dal menu del super admin, ma si apre e si cerca; gli altri la vedono come prima", () => {
+    expect(FUORI_MENU_SUPER).toEqual(["/dashboard"]);
+    const titolare = { nascosti: [], fuoriMenu: FUORI_MENU_SUPER };
+    expect(menuPer("ADMIN", nascostiMenu(titolare)).flatMap((g) => g.items.map((v) => v.href))).not.toContain("/dashboard");
+    expect(bloccato("/dashboard", titolare.nascosti)).toBe(false);
+    expect(pagineCercabili("ADMIN", titolare.nascosti).map((p) => p.href)).toContain("/dashboard");
+    expect(menuPer("RESP_MEZZI", nascostiMenu({ nascosti: [] })).flatMap((g) => g.items.map((v) => v.href))).toContain("/dashboard");
+    // requireUser le mette in `fuoriMenu` (non tra le nascoste, che non si aprono); il guscio disegna il menu senza, la ricerca le tiene
+    const auth = readFileSync("src/lib/auth.ts", "utf8"), guscio = readFileSync("src/components/AppShell.tsx", "utf8");
+    expect(auth).toContain("fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : []");
+    expect(guscio).toContain("menuPer(user.role, nelMenu)"); expect(guscio).toContain("pagineCercabili(user.role, user.nascosti)");
+  });
+  it("nel menu si accende una voce sola: quella della pagina, o quella della sua sezione (punto 14: in Oggi erano accese tutte)", () => {
+    const tutti = menuPer("ADMIN"), voci = tutti.flatMap((g) => g.items);
+    const accese = (pathname: string, gruppo: string, comeMenu = true) => {
+      const g = tutti.find((x) => x.id === gruppo)!, mostrate = (comeMenu ? comeVoceMenu(g) : g).items;
+      return mostrate.filter((v) => voceAccesa(v, voceCorrente(pathname, voci), mostrate)).map((v) => v.label);
+    };
+    expect(accese("/cruscotto", "home")).toEqual(["Cruscotto"]);
+    expect(accese("/home", "home")).toEqual(["Da fare"]);
+    expect(accese("/dashboard", "home")).toEqual(["Situazione per stazione"]);
+    expect(accese("/panoramica/soldi", "home")).toEqual(["Panoramica per area"]);
+    expect(accese("/vehicles/listini", "flotta")).toEqual(["Mezzi"]);
+    expect(accese("/telematica/mese", "flotta")).toEqual(["Telematica"]);
+    expect(accese("/controlli/totali", "controlli")).toEqual(["Tutti i controlli"]);
+    expect(accese("/costi/gls", "soldi")).toEqual(["Costo del personale"]);
+    expect(accese("/cruscotto", "soldi")).toEqual([]);
+    // un gruppo disegnato con le voci una per una (Aiuto su PC): accesa solo la pagina, non le sue sorelle di sezione
+    expect(accese("/portali", "aiuto", false)).toEqual(["Portali fornitori"]);
+    // i due menu usano la stessa regola
+    const m = readFileSync("src/components/MenuMobile.tsx", "utf8");
+    expect(m.match(/voceAccesa\(v, corrente, g\.items\)/g)).toHaveLength(2);
   });
 });

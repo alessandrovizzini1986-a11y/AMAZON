@@ -28,9 +28,8 @@ export default async function TotaliPage() {
   const nonTornano = blocchi.flatMap((b) => b.voci.filter((v) => residuo(v, riferimentoDi(b)))).length;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli · Totali a confronto" title="Totali a confronto"
+      <PageHeader eyebrow="Controlli · Tutti i controlli" title="Totali a confronto"
         subtitle="Persone e mezzi si contano in modo diverso nelle varie pagine. Per ogni cosa c'è un totale di riferimento; ogni altro totale è raccordato a quello con pezzi che hanno un nome. Quello che i dati non spiegano diventa un'eccezione, con la causa probabile e cosa fare. La vedi solo tu." />
-      <p className="text-sm"><Link className="text-brand underline" href="/controlli">← Tutti i controlli</Link></p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <NumeroDettaglio etichetta="Totali raccordati" valore={blocchi.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte).length, 0)} href="#totali"
           guida={{ cosa: "Quanti totali di pagina sono raccordati a un totale di riferimento.", da: "le stesse regole delle pagine, rifatte qui dagli stessi dati", come: "Un totale per ogni pagina che conta la stessa cosa in un altro modo." }} />

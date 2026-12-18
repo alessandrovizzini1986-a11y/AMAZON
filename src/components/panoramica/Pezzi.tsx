@@ -100,14 +100,27 @@ export function Porte({ titolo = "Approfondisci", gruppi }: { titolo?: string; g
   );
 }
 
-/** Testa di una panoramica: la domanda dell'area in grande e la risposta in una frase. */
+/**
+ * Testa di una panoramica: la domanda dell'area in grande e la risposta in una frase. Sul telefono è più bassa (giro del
+ * 18/12/2026: nella prima schermata non c'era nessun numero): titolo e frase più piccoli, e «Conti fatti alle…» diventa
+ * una scritta corta sulla riga dell'area, che al tocco si apre con la frase intera.
+ */
 export function Testa({ area, domanda, frase, alle, falliti }: { area: string; domanda: string; frase?: string; alle?: string; /** pezzi che in questo momento non si riescono a leggere */ falliti?: string[] }) {
   return (
-    <header className="mb-6">
-      <div className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{area}</div>
-      <h1 className="mt-1.5 text-[28px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[40px]">{domanda}</h1>
-      {frase && <p className="mt-2.5 max-w-3xl text-[15px] leading-relaxed text-ink md:text-[17px]">{frase}</p>}
-      {alle && <p className="mt-1.5 text-xs text-ink-faint">Conti fatti alle {alle}: si rifanno quando cambiano i dati. Importi IVA esclusa.</p>}
+    <header className="sm:mb-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{area}</div>
+        {alle && (
+          <details className="text-[11px] leading-[18px] text-ink-faint open:basis-full sm:hidden">
+            {/* il bersaglio resta di 44 px (regola del telefono), ma con i margini negativi la riga non si alza */}
+            <summary className="-my-[13px] flex min-h-[44px] cursor-pointer list-none items-center whitespace-nowrap [&::-webkit-details-marker]:hidden">Conti delle {alle}<span aria-hidden className="ml-1">▾</span></summary>
+            <p className="mt-0.5">Conti fatti alle {alle}: si rifanno quando cambiano i dati. Importi IVA esclusa.</p>
+          </details>
+        )}
+      </div>
+      <h1 className="mt-1 text-[24px] font-bold leading-[1.1] tracking-[-0.02em] sm:mt-1.5 sm:text-[28px] md:text-[40px]">{domanda}</h1>
+      {frase && <p className="mt-1.5 max-w-3xl text-sm leading-snug text-ink sm:mt-2.5 sm:text-[15px] sm:leading-relaxed md:text-[17px]">{frase}</p>}
+      {alle && <p className="mt-1.5 hidden text-xs text-ink-faint sm:block">Conti fatti alle {alle}: si rifanno quando cambiano i dati. Importi IVA esclusa.</p>}
       {falliti && falliti.length > 0 && <p role="status" className="mt-2 max-w-3xl rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">In questo momento non si riesce a leggere: {falliti.join(", ")}. I numeri che ne dipendono sono vuoti: mancano, non sono a zero. Ricarica la pagina tra poco.</p>}
     </header>
   );

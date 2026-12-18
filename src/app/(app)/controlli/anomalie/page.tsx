@@ -29,9 +29,8 @@ export default async function AnomaliePage() {
   const da = "Conto economico (stesse voci e stessa regola della pagina) e fatture Amazon (rotte fatturate, regola di Fatturato)";
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli · Anomalie dei numeri per rotta" title="Anomalie dei numeri per rotta"
+      <PageHeader eyebrow="Controlli · Tutti i controlli" title="Anomalie dei numeri per rotta"
         subtitle="Costi e ricavi per rotta che escono dal solito della station e insieme da quello delle altre station, con il perché in una riga e i numeri che lo reggono. Il sito segnala, non decide: nessun avviso parte da solo finché non hai visto il backtest. La vedi solo tu." />
-      <p className="text-sm"><Link className="text-brand underline" href="/controlli">← Tutti i controlli</Link></p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <NumeroDettaglio etichetta={ultimo ? `Anomalie di ${etichettaMese(ultimo).toLowerCase()}` : "Anomalie"} valore={ultimo ? r.perMese[ultimo].length : 0} href="#ultimo" tono={ultimo && r.perMese[ultimo].length ? "warn" : "ok"}
           anteprima={ultimo ? r.perMese[ultimo].map((a) => [`${a.ds} · ${NOME_METRICA[a.metrica]}`, pct(a.scostStorico)]) : undefined} guida={{ cosa: "Le anomalie dell'ultimo mese chiuso con dati completi.", da, come }} />

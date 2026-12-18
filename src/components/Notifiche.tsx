@@ -7,26 +7,63 @@ import { segnaLetta } from "@/app/(app)/notifiche/actions";
 
 export type Notifica = { id: string; titolo: string; testo: string; href: string | null; etichetta: string | null };
 
-/** Avvisi personali non ancora letti: una fascia in cima alla pagina, finché non si preme "Ho letto". */
+/** Un testo che di sicuro non sta in una riga: ha un a capo o è lungo. Sotto questa misura «Leggi tutto» non serve. */
+const lungo = (testo: string) => testo.includes("\n") || testo.length > 60;
+
+/**
+ * Avvisi personali non ancora letti: una fascia in cima alla pagina, finché non si preme "Ho letto".
+ * Sul telefono è una riga sola (giro del 18/12/2026: occupava un quarto dello schermo in ogni pagina): titolo, quanti
+ * altri ce ne sono e «Ho letto»; toccando il titolo si aprono tutti per intero. Su PC ogni avviso ha il testo su una
+ * riga, con «Leggi tutto».
+ */
 export function Notifiche({ notifiche }: { notifiche: Notifica[] }) {
   const [chiuse, setChiuse] = useState<string[]>([]);
+  const [aperto, setAperto] = useState(false);
+  const [estese, setEstese] = useState<string[]>([]);
   const [, avvia] = useTransition();
   const aperte = notifiche.filter((n) => !chiuse.includes(n.id));
   useEffect(() => { window.dispatchEvent(new CustomEvent(EV_NON_LETTI, { detail: aperte.length })); }, [aperte.length]);
   if (!aperte.length) return null;
   const chiudi = (id: string) => { setChiuse((x) => [...x, id]); avvia(() => { void segnaLetta(id); }); };
+  const prima = aperte[0], altri = aperte.length - 1;
   return (
-    <div className="mb-6 flex flex-col gap-3 print:hidden" role="region" aria-label="Avvisi per te">
-      {aperte.map((n) => (
-        <div key={n.id} className="rounded-control border border-brand bg-brand-light px-4 py-3">
-          <p className="font-semibold text-brand">{n.titolo}</p>
-          <p className="mt-1 whitespace-pre-line text-sm">{n.testo}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {n.href && <Link href={n.href} className="btn-primary text-sm" onClick={() => chiudi(n.id)}>{n.etichetta || "Apri"}</Link>}
-            <button type="button" className="btn-secondary text-sm" onClick={() => chiudi(n.id)}>Ho letto</button>
-          </div>
+    <div className="mb-4 print:hidden sm:mb-6" role="region" aria-label="Avvisi per te">
+      {/* telefono: una riga */}
+      {!aperto && (
+        <div className="flex items-center gap-2 rounded-control border border-brand bg-brand-light pl-3 pr-1 sm:hidden">
+          <button type="button" aria-expanded={false} onClick={() => setAperto(true)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left">
+            <span className="truncate text-sm font-semibold text-brand">{prima.titolo}</span>
+            {altri > 0 && <span className="shrink-0 rounded-full bg-brand px-1.5 text-xs font-semibold leading-5 text-white" aria-label={altri === 1 ? "e un altro avviso" : `e altri ${altri} avvisi`}>+{altri}</span>}
+            <span aria-hidden className="shrink-0 text-xs text-brand">▾</span>
+            <span className="sr-only">Tocca per leggere tutto</span>
+          </button>
+          <button type="button" className="shrink-0 rounded-control px-3 text-sm font-semibold text-brand underline-offset-2 hover:underline min-h-[44px]" onClick={() => chiudi(prima.id)}>Ho letto</button>
         </div>
-      ))}
+      )}
+      <div className={`${aperto ? "flex" : "hidden"} flex-col gap-2 sm:flex`}>
+        <button type="button" aria-expanded onClick={() => setAperto(false)} className="min-h-[44px] self-end px-1 text-xs font-semibold text-brand sm:hidden">Riduci a una riga <span aria-hidden>▴</span></button>
+        {aperte.map((n) => {
+          const tutto = aperto || estese.includes(n.id) || !lungo(n.testo);
+          return (
+            <div key={n.id} className="flex flex-col gap-x-4 gap-y-2 rounded-control border border-brand bg-brand-light px-4 py-2.5 sm:flex-row sm:items-start">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-brand">{n.titolo}</p>
+                <div className={`mt-0.5 text-sm ${tutto ? "" : "flex items-baseline gap-2"}`}>
+                  <p className={tutto ? "whitespace-pre-line" : "min-w-0 truncate"}>{tutto ? n.testo : n.testo.split("\n")[0]}</p>
+                  {lungo(n.testo) && !aperto && (
+                    <button type="button" aria-expanded={tutto} className={`shrink-0 text-xs font-semibold text-brand hover:underline ${tutto ? "mt-1" : ""}`}
+                      onClick={() => setEstese((x) => (x.includes(n.id) ? x.filter((y) => y !== n.id) : [...x, n.id]))}>{tutto ? "Riduci" : "Leggi tutto"}</button>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {n.href && <Link href={n.href} className="btn-primary text-sm" onClick={() => chiudi(n.id)}>{n.etichetta || "Apri"}</Link>}
+                <button type="button" className="btn-secondary text-sm" onClick={() => chiudi(n.id)}>Ho letto</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

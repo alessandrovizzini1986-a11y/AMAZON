@@ -41,16 +41,16 @@ export const GRUPPI: Gruppo[] = [
   },
   {
     id: "flotta", label: "Mezzi", icon: "fleet", voci: [
-      { href: "/vehicles", label: "Mezzi", icon: "fleet", perm: "vehicle.view", descr: "dove si trova ogni targa" },
-      { href: "/orders", label: "Furgoni in arrivo", icon: "orders", perm: "orders.view", descr: "ordini ai noleggiatori" },
-      { href: "/officine", label: "Officine", icon: "wrench", perm: "officine.view", descr: "officine e carrozzerie autorizzate" },
-      { href: "/vehicles/listini", label: "Listini noleggiatori", icon: "receipt", perm: "vehicle.manage", descr: "tariffe e confronto per classe" },
-      { href: "/vehicles/aggiorna", label: "Aggiorna da Lista Targhe", icon: "import", perm: "import.run", descr: "attivi, cessati e canoni dal file" },
+      // dal 18/12/2026 una voce sola «Mezzi» con le schede (giro del sito, punto 10): il menu Mezzi ha 3 voci
+      { href: "/vehicles", label: "Mezzi", short: "Elenco", icon: "fleet", perm: "vehicle.view", descr: "dove si trova ogni targa", sez: "mezzi" },
+      { href: "/orders", label: "Furgoni in arrivo", short: "In arrivo", icon: "orders", perm: "orders.view", descr: "ordini ai noleggiatori", sez: "mezzi" },
+      { href: "/officine", label: "Officine", icon: "wrench", perm: "officine.view", descr: "officine e carrozzerie autorizzate", sez: "mezzi" },
+      { href: "/vehicles/listini", label: "Listini noleggiatori", short: "Listini", icon: "receipt", perm: "vehicle.manage", descr: "tariffe e confronto per classe", sez: "mezzi" },
+      { href: "/vehicles/aggiorna", label: "Aggiorna da Lista Targhe", icon: "import", perm: "import.run", descr: "attivi, cessati e canoni dal file", sez: "mezzi" },
       { href: "/telematica/mappa", label: "Mappa dei furgoni", short: "Mappa", icon: "map", perm: "users.manage", descr: "dove sono adesso i mezzi", sez: "telematica" },
       { href: "/telematica/giornata", label: "Giornata di consegna", short: "Giornata", icon: "map", perm: "users.manage", descr: "cosa ha fatto ogni furgone in un giorno", sez: "telematica" },
       { href: "/telematica/mese", label: "Furgoni: il mese", short: "Il mese", icon: "map", perm: "users.manage", descr: "km, ore, soste e rifornimenti per targa", sez: "telematica" },
       { href: "/telematica/furgoni-casa", label: "Furgoni la notte a casa", short: "A casa", icon: "map", perm: "users.manage", descr: "furgoni fermi la sera a casa di un lavoratore: chi, quante volte", sez: "telematica" },
-      { href: "/telematica", label: "Collegamento Targa e FlottaWeb", short: "Collegamento", icon: "settings", perm: "users.manage", descr: "prova l'accesso ai due portali", sez: "telematica" },
       { href: "/telefoni", label: "Telefoni e SIM", icon: "settings", perm: "telefoni.view", descr: "a chi sono assegnati, PIN e PUK" },
     ],
   },
@@ -68,7 +68,6 @@ export const GRUPPI: Gruppo[] = [
       { href: "/portale-amazon", label: "Dati Amazon", icon: "refresh", perm: "forecast.view", descr: "un solo preferito scarica tutto dal portale; da qui i recap", sez: "amazon" },
       { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi" },
       { href: "/costi/gls", label: "Costi GLS", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox", sez: "costi" },
-      { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", short: "Ferie e ROL", icon: "euro", perm: "users.manage", descr: "quanto valgono ferie e permessi non goduti, e cosa scade a marzo", sez: "costi" },
       // dal 17/12/2026 schede di «Costo del personale» (titolare: una porta sola per il costo delle persone)
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze", sez: "costi" },
       { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)", sez: "costi" },
@@ -76,20 +75,19 @@ export const GRUPPI: Gruppo[] = [
       { href: "/fatture-amazon/carburante", label: "Carburante e km", short: "Rimborso e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "carburante" },
       { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", short: "Spesa Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "carburante" },
       { href: "/telematica/carburante", label: "Carburante: Q8 e telematica", short: "Q8 e telematica", icon: "fuel", perm: "users.manage", descr: "pagamenti Q8 contro rifornimenti visti dai furgoni", sez: "carburante" },
-      { href: "/carburante-telepass", label: "Stato del mese", icon: "fuel", perm: "telepass.view", descr: "cosa manca per Telepass e carburante", sez: "spese" },
       { href: "/carburante-telepass/telepass", label: "Telepass del mese", icon: "fuel", perm: "telepass.run", descr: "elabora il file del mese", sez: "spese" },
       { href: "/carburante-telepass/anagrafiche", label: "Fuel card e Telepass", icon: "fuel", perm: "telepass.view", descr: "station, targa e PIN di ogni carta", sez: "spese" },
       { href: "/carburante-telepass/area-c", label: "Area C", icon: "fuel", perm: "telepass.view", descr: "targhe restituite ancora attive e mezzi senza attivazione", sez: "spese" },
-      { href: "/carburante-telepass/storico", label: "File elaborati Q8 e Telepass", short: "File elaborati", icon: "import", perm: "telepass.run", descr: "carica i mesi già lavorati fuori dal sito", sez: "spese" },
     ],
   },
   {
     id: "controlli", label: "Controlli", icon: "audit", voci: [
-      { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", descr: "cosa non va: una riga per controllo, con i casi aperti" },
+      // dal 18/12/2026 Anomalie e Totali a confronto sono schede di «Tutti i controlli» (giro del sito, punto 9): il menu Controlli ha 3 voci
+      { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", descr: "cosa non va: una riga per controllo, con i casi aperti", sez: "controlli" },
+      { href: "/controlli/anomalie", label: "Anomalie dei numeri per rotta", short: "Anomalie per rotta", icon: "audit", perm: "users.manage", descr: "costi e ricavi per rotta fuori dal solito, con il perché", sez: "controlli" },
+      { href: "/controlli/totali", label: "Totali a confronto", icon: "audit", perm: "users.manage", descr: "persone e mezzi contati nelle varie pagine: perché i numeri sono diversi", sez: "controlli" },
       { href: "/personale-buste/controlli", label: "Controlli sulle buste", short: "Buste", icon: "audit", perm: "users.manage", descr: "forfait, assenze non retribuite, trattenute, carenza" },
       { href: "/compliance", label: "Compliance Tool", icon: "audit", perm: "compliance.view", descr: "documenti da caricare sul portale: chi, entro quando, cosa manca" },
-      { href: "/controlli/anomalie", label: "Anomalie dei numeri per rotta", short: "Anomalie", icon: "audit", perm: "users.manage", descr: "costi e ricavi per rotta fuori dal solito, con il perché" },
-      { href: "/controlli/totali", label: "Totali a confronto", short: "Totali", icon: "audit", perm: "users.manage", descr: "persone e mezzi contati nelle varie pagine: perché i numeri sono diversi" },
     ],
   },
   {
@@ -101,13 +99,10 @@ export const GRUPPI: Gruppo[] = [
   },
   {
     id: "aiuto", label: "Aiuto", icon: "book", voci: [
-      { href: "/training", label: "Il mio training", icon: "book", perm: "training.view", descr: "percorso della stagista" },
       { href: "/corsi", label: "Corsi", icon: "book", perm: "vademecum.view", descr: "lezioni ed esercizi, una regola alla volta" },
       { href: "/vademecum", label: "Vademecum", icon: "book", perm: "vademecum.view", descr: "come si fa, passo per passo" },
-      { href: "/vademecum/18-glossario", label: "Glossario", icon: "book", perm: "vademecum.view", descr: "sigle e parole del lavoro" },
-      { href: "/home?tour=1", label: "Tour del sito", icon: "refresh", perm: "home.view", descr: "il giro guidato, da rifare quando vuoi" },
-      { href: "/home?novita=1", label: "Novità del sito", icon: "refresh", perm: "home.view", descr: "cosa è cambiato a dicembre 2026, in 2 minuti" },
-      { href: "/training/admin", label: "Training (tutor)", icon: "users", perm: "training.admin", descr: "avanzamento e validazioni" },
+      // una voce sola per i due giri guidati (giro del sito del 18/12/2026, punto 4): la pagina li fa partire
+      { href: "/giri", label: "Giri guidati", icon: "refresh", perm: "home.view", descr: "il tour del sito e le novità, da rifare quando vuoi" },
       // strumenti di lavoro (non archivi): una voce sola nel menu, con le schede in cima alle tre pagine
       { href: "/spedizioni-gls", label: "Spedizioni GLS", icon: "orders", perm: "spedizioni.view", sez: "strumenti", descr: "portale GLS e bollettino in PDF" },
       { href: "/portali", label: "Portali fornitori", icon: "settings", perm: "users.manage", sez: "strumenti", descr: "indirizzi e accessi di noleggiatori, Telepass, Q8" },
@@ -121,7 +116,8 @@ export const GRUPPI: Gruppo[] = [
       { href: "/richieste", label: "Richieste di modifica", icon: "wrench", perm: "users.manage", descr: "chieste nella chat dell'assistente, per Claude Code" },
       { href: "/audit", label: "Registro attività", icon: "audit", perm: "audit.viewFull", descr: "chi ha fatto cosa, e quando" },
       { href: "/config", label: "Configurazione", icon: "settings", perm: "config.manage", descr: "impostazioni del sito" },
-      { href: "/import", label: "Import iniziale", icon: "import", perm: "import.run", descr: "caricamenti massivi da Excel, di rado" },
+      // è una pagina di impostazione, non di lavoro: dal 18/12/2026 sta qui e non tra le schede della Telematica
+      { href: "/telematica", label: "Collegamento GPS (Targa e FlottaWeb)", short: "Collegamento GPS", icon: "settings", perm: "users.manage", descr: "prova l'accesso ai due portali della telematica" },
     ],
   },
 ];
@@ -132,11 +128,13 @@ export const GRUPPI: Gruppo[] = [
  */
 export const SEZIONI: Record<string, { label: string; icon: IconName; descr: string }> = {
   panoramica: { label: "Panoramica per area", icon: "dashboard", descr: "azienda, soldi, persone, mezzi e ogni station: pochi numeri e un grafico, poi l'approfondimento" },
+  mezzi: { label: "Mezzi", icon: "fleet", descr: "elenco delle targhe, furgoni in arrivo, officine, listini, aggiornamento dalla Lista Targhe" },
   telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa" },
   amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, costo per pacco, forecast, incentivi, qualità" },
-  costi: { label: "Costo del personale", icon: "euro", descr: "stima e consuntivo, Amazon e GLS, ferie e ROL, costo per rotta, costo della malattia" },
+  costi: { label: "Costo del personale", icon: "euro", descr: "stima e consuntivo, Amazon e GLS, costo per rotta, costo della malattia" },
   carburante: { label: "Carburante", icon: "fuel", descr: "rimborso e km di Amazon, spesa Q8 del mese, rifornimenti visti dai furgoni" },
-  spese: { label: "Telepass, fuel card e Area C", icon: "fuel", descr: "stato del mese, Telepass, fuel card, Area C" },
+  spese: { label: "Telepass, fuel card e Area C", icon: "fuel", descr: "Telepass del mese, fuel card, Area C" },
+  controlli: { label: "Tutti i controlli", icon: "audit", descr: "cosa non va, con i semafori; anomalie dei numeri per rotta; totali a confronto" },
   strumenti: { label: "Strumenti e portali", icon: "wrench", descr: "bollettini GLS, accessi ai portali fornitori, segnalibri" },
 };
 
@@ -176,13 +174,13 @@ export const schedeSezione = (role: Role, nascosti: string[], sez: string): NavI
 export const GRUPPI_DESTRA = ["aiuto", "gestione"];
 
 /**
- * Gruppi visibili per un ruolo (solo le voci permesse; i gruppi vuoti spariscono). L'admin non vede "Il mio training".
+ * Gruppi visibili per un ruolo (solo le voci permesse; i gruppi vuoti spariscono).
  * `nascosti` = voci che il super admin ha tolto a quell'utente (href): spariscono dal menu e non si aprono (vedi `bloccato`).
  */
 export function menuPer(role: Role, nascosti: string[] = []): NavGroup[] {
   return GRUPPI.map((g) => ({
     id: g.id, label: g.label, icon: g.icon,
-    items: g.voci.filter((v) => can({ role }, v.perm) && !nascosti.includes(v.href) && !(v.href === "/training" && can({ role }, "training.admin"))).map(({ perm: _p, ...v }) => v),
+    items: g.voci.filter((v) => can({ role }, v.perm) && !nascosti.includes(v.href)).map(({ perm: _p, ...v }) => v),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -193,6 +191,15 @@ const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
 export const SOLO_SUPER = ["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+
+/**
+ * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per stazione» per lui
+ * ripete la Panoramica dei mezzi e «Una station in una schermata». Non sono voci nascoste: la pagina si apre dall'indirizzo e
+ * dalla ricerca, e gli altri la vedono come prima. requireUser le mette in `fuoriMenu`; il menu si disegna con `nascostiMenu`.
+ */
+export const FUORI_MENU_SUPER = ["/dashboard"];
+/** Le voci da non disegnare nel menu di un utente: quelle nascoste (che nemmeno si aprono) più quelle solo fuori menu. */
+export const nascostiMenu = (user: { nascosti?: string[]; fuoriMenu?: string[] }): string[] => [...(user.nascosti ?? []), ...(user.fuoriMenu ?? [])];
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);
@@ -212,14 +219,26 @@ export function voceDi(pathname: string): string {
 export const tutteLeVoci = () => GRUPPI.flatMap((g) => g.voci.filter((v) => !v.href.includes("?")).map((v) => ({ href: v.href, label: v.label, gruppo: g.label })));
 
 /**
+ * Una pagina tolta dal menu (sta in PAGINE_INTERNE) e senza una voce di menu sopra di lei nell'indirizzo, come /import o
+ * /training: resta legata alla voce a cui appartiene, per i permessi, per le voci nascoste e per accendere il menu.
+ */
+function internaDi(pathname: string): Interna | null {
+  let best: Interna | null = null;
+  for (const i of PAGINE_INTERNE) if ((pathname === i.href || pathname.startsWith(`${i.href}/`)) && (!best || i.href.length > best.href.length)) best = i;
+  return best;
+}
+
+/**
  * Una pagina (o una sua chiamata /api/…) è bloccata se la voce di menu a cui appartiene è tra le nascoste.
  * Vale la voce con il percorso più lungo: nascondere "Costi del personale" non nasconde "Costi GLS".
+ * Una pagina tolta dal menu segue la voce a cui appartiene (`internaDi`).
  */
 export function bloccato(pathname: string, nascosti: string[]): boolean {
   if (!nascosti.length) return false;
   const p = pathname.startsWith("/api/") ? pathname.slice(4) : pathname;
   let voce: string | null = null;
   for (const h of TUTTI_GLI_HREF) if ((p === h || p.startsWith(`${h}/`)) && (!voce || h.length > voce.length)) voce = h;
+  voce ??= internaDi(p)?.voce ?? null;
   return !!voce && nascosti.includes(voce);
 }
 
@@ -232,13 +251,29 @@ export function voceAttiva(pathname: string, voci: NavItem[]): NavItem | null {
 
 export const vocePrincipale = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
+/** La voce di menu su cui si è: la più precisa che combacia; per una pagina tolta dal menu, la voce a cui appartiene. */
+export function voceCorrente(pathname: string, voci: NavItem[]): NavItem | null {
+  const v = voceAttiva(pathname, voci);
+  if (v) return v;
+  const i = internaDi(pathname);
+  return i ? voci.find((x) => x.href === i.voce) ?? null : null;
+}
+
+/**
+ * Se una voce va disegnata accesa nel menu: è la voce della pagina in cui si è, oppure è la voce (una sola) con cui il menu
+ * mostra la sezione della pagina. `mostrate` = le voci del gruppo come sono disegnate (dopo `comeVoceMenu`, o così come sono).
+ * Mai tutto il gruppo insieme: se ne accende una sola.
+ */
+export const voceAccesa = (v: NavItem, corrente: NavItem | null, mostrate: NavItem[]): boolean =>
+  !!corrente && (corrente.href === v.href || (!!v.sez && corrente.sez === v.sez && mostrate.filter((x) => x.sez === v.sez).length === 1));
+
 /** Gruppo attivo: quello che contiene la voce attiva. */
 export function gruppoAttivo(pathname: string, gruppi: NavGroup[]): NavGroup | null {
   // la panoramica di un gruppo accende quel gruppo (Soldi, Persone, Mezzi…), anche se la voce sta nel menu Oggi
   const diPanoramica = Object.entries(PANORAMICA_DI).find(([, h]) => h === pathname)?.[0];
   const gp = diPanoramica ? gruppi.find((g) => g.id === diPanoramica) : null;
   if (gp) return gp;
-  const v = voceAttiva(pathname, gruppi.flatMap((g) => g.items));
+  const v = voceCorrente(pathname, gruppi.flatMap((g) => g.items));
   return v ? gruppi.find((g) => g.items.includes(v)) ?? null : null;
 }
 
@@ -262,11 +297,12 @@ export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin =
   // il titolare (super admin) atterra sulla panoramica dell'azienda (17/12/2026; prima il Cruscotto, che resta a un tocco); gli altri sulle cose da fare
   const candidate = [superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
   // se anche la pagina iniziale è stata nascosta, si atterra sul proprio account (che non si può nascondere)
-  return candidate.find((h): h is string => !!h && !nascosti.includes(h)) ?? "/account";
+  // `bloccato` e non «è tra le nascoste»: /training non è più una voce di menu e segue la voce a cui appartiene
+  return candidate.find((h): h is string => !!h && !bloccato(h, nascosti)) ?? "/account";
 }
 
 /**
- * Pagine che non sono voci di menu ma schede dentro una sezione: compaiono solo nella ricerca.
+ * Pagine che non sono voci di menu ma schede dentro una sezione, o pagine tolte dal menu: compaiono solo nella ricerca.
  * `voce` = la voce di menu a cui appartengono: se è nascosta all'utente, sparisce anche la scheda.
  */
 type Interna = { href: string; label: string; descr: string; perm: Action; voce: string; parole?: string };
@@ -288,6 +324,15 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/telefoni/censimento", label: "Censimento SIM", descr: "le station dicono a chi è ogni SIM; chiusura solo dopo i controlli", perm: "telefoni.view", voce: "/telefoni" },
   { href: "/fatture-amazon/tariffe", label: "Fatture: tariffe delle rotte", descr: "tariffe in vigore e aumenti, dalle fatture", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
   { href: "/fatture-amazon/forecast/storico", label: "Storico forecast e furgoni", descr: "forecast dei mesi passati", perm: "forecast.view", voce: "/fatture-amazon/forecast" },
+  // tolte dal menu il 18/12/2026 (giro del sito, deciso dal titolare): l'indirizzo è lo stesso, si trovano dalla ricerca e da un
+  // collegamento nella pagina della loro voce. Si rimettono nel menu riportandole in GRUPPI.
+  { href: "/carburante-telepass", label: "Telepass e carburante: stato del mese", descr: "cosa manca per Telepass e carburante", perm: "telepass.view", voce: "/carburante-telepass/telepass" },
+  { href: "/carburante-telepass/storico", label: "File elaborati Q8 e Telepass", descr: "carica i mesi già lavorati fuori dal sito", perm: "telepass.run", voce: "/carburante-telepass/telepass" },
+  { href: "/costi/ferie", label: "Ferie, ROL ed ex festività", descr: "quanto valgono ferie e permessi non goduti, e cosa scade a marzo", perm: "users.manage", voce: "/personale-buste", parole: "debito euro 31 marzo" },
+  { href: "/vademecum/18-glossario", label: "Glossario", descr: "sigle e parole del lavoro", perm: "vademecum.view", voce: "/vademecum" },
+  { href: "/training", label: "Il mio training", descr: "percorso della stagista", perm: "training.view", voce: "/corsi" },
+  { href: "/training/admin", label: "Training (tutor)", descr: "avanzamento e validazioni", perm: "training.admin", voce: "/corsi" },
+  { href: "/import", label: "Import iniziale", descr: "caricamenti massivi da Excel, di rado", perm: "import.run", voce: "/config" },
 ];
 
 export type Pagina = NavItem & { gruppo: string; parole?: string };
@@ -297,7 +342,9 @@ export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
   const gruppi = menuPer(role, nascosti);
   const voci = gruppi.flatMap((g) => g.items.map((v) => ({ ...v, gruppo: g.label })));
   const viste = new Set(voci.map((v) => v.href));
-  const interne = PAGINE_INTERNE.filter((p) => viste.has(p.voce) && can({ role }, p.perm)).map(({ perm: _p, voce, ...p }) => ({
+  // chi segue il training da tutor non ha un training suo: «Il mio training» non gli si propone (come prima nel menu)
+  const tutor = can({ role }, "training.admin");
+  const interne = PAGINE_INTERNE.filter((p) => viste.has(p.voce) && can({ role }, p.perm) && !(p.href === "/training" && tutor)).map(({ perm: _p, voce, ...p }) => ({
     ...p, icon: voci.find((v) => v.href === voce)!.icon, gruppo: voci.find((v) => v.href === voce)!.gruppo,
   }));
   return [...voci, ...interne, { href: "/account", label: "Il mio account", icon: "user", descr: "nome, password e dati di accesso", gruppo: "Account" }];
@@ -319,11 +366,13 @@ export function cercaPagine(q: string, pagine: Pagina[], max = 8): Pagina[] {
 
 /**
  * Chi può aprire una pagina: il permesso della voce di menu a cui appartiene, non nascosta a quell'utente.
- * Serve a decidere chi vede i file caricati da quella pagina. Le pagine fuori menu le vedono tutti.
+ * Serve a decidere chi vede i file caricati da quella pagina. Le pagine che non sono né nel menu né tra le interne le vedono tutti.
  */
 export function puoAprire(user: { role: Role; nascosti?: string[] }, pathname: string): boolean {
   if (bloccato(pathname, user.nascosti ?? [])) return false;
   let voce: Voce | null = null;
   for (const g of GRUPPI) for (const v of g.voci) if (!v.href.includes("?") && (pathname === v.href || pathname.startsWith(`${v.href}/`)) && (!voce || v.href.length > voce.href.length)) voce = v;
-  return !voce || can(user, voce.perm);
+  // una pagina tolta dal menu tiene il suo permesso (le viste dell'assistente e i file caricati da lì non si aprono a tutti)
+  const perm = voce?.perm ?? internaDi(pathname)?.perm;
+  return !perm || can(user, perm);
 }

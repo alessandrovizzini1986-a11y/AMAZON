@@ -15,7 +15,7 @@ export function FiltroDs({ base, parametri = {}, attiva, ancora = "", etichetta 
   };
   const pill = (on: boolean) => `inline-flex h-9 items-center rounded-full border px-3 text-sm font-semibold ${on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   return (
-    <div className="flex flex-wrap items-center gap-1.5 print:hidden" role="group" aria-label={`Filtra per ${etichetta}`}>
+    <div className="flex items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] print:hidden max-sm:flex-nowrap sm:flex-wrap [&::-webkit-scrollbar]:hidden [&>a]:shrink-0" role="group" aria-label={`Filtra per ${etichetta}`}>
       <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{etichetta}</span>
       <Link href={href("")} className={pill(!attiva)} aria-current={!attiva ? "true" : undefined}>Tutte</Link>
       {DS_FATTURATO.map((d) => <Link key={d} href={href(d)} className={pill(attiva === d)} aria-current={attiva === d ? "true" : undefined}>{d}</Link>)}

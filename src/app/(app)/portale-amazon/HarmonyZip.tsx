@@ -53,7 +53,7 @@ export function HarmonyZip() {
   const giaNelSito = (st: string, d: string) => nelSito.find((x) => x.stazione === st && x.data === d);
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo={ZONA_HARMONY} tipi={["harmony"]} accept=".zip,application/zip" multiple lavoro={lavoro} onFiles={leggi} condividi={false}
+      <Dropzone compatta titolo={ZONA_HARMONY} tipi={["harmony"]} accept=".zip,application/zip" multiple lavoro={lavoro} onFiles={leggi} condividi={false}
         testo={<>Lo ZIP «PROF Weekly Report-AAAA-MM-GG.zip» del pulsante <b>Esportazione settimanale</b> di Harmony, uno per station (anche più insieme). Si legge qui nel browser: al sito arrivano solo rotte, km e pacchi, senza i nomi dei driver.</>} />
       {errori.map((e) => <p key={e} className="text-sm text-danger">{e}</p>)}
       {letti.length > 0 && (

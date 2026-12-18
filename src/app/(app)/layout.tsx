@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
 import { Tour } from "@/components/Tour";
 import { Notifiche } from "@/components/Notifiche";
-import { paginaIniziale, pagineCercabili } from "@/components/navModel";
+import { nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
 import { chiaveNovita, passiNovita } from "@/content/novita";
 import { getConfigStringArray } from "@/lib/config";
 import { chiaveTour, haTour, passiTour } from "@/content/tour";
@@ -57,13 +57,13 @@ async function TourDiBenvenuto({ user }: { user: Awaited<ReturnType<typeof requi
     }
   } catch { /* senza database il sito resta usabile: niente tour automatico */ }
   const nome = user.name.trim().split(/\s+/)[0] || user.name;
-  return <Tour passi={passiTour({ role: user.role, nome, promosso, nascosti: user.nascosti })} chiave={chiave} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
+  return <Tour passi={passiTour({ role: user.role, nome, promosso, nascosti: nascostiMenu(user) })} chiave={chiave} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
 }
 
 /**
  * Giro delle novità del sito (src/content/novita.ts). Parte da solo una volta per il super admin e per chi è in
  * portale.utenti o tour.novita.utenti, ma solo dopo il benvenuto (i due tour non si sovrappongono); per gli altri c'è
- * solo da Aiuto → Novità del sito.
+ * solo da Aiuto → Giri guidati.
  */
 async function TourDelleNovita({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
   let auto = false, solleciti = !!user.superAdmin;

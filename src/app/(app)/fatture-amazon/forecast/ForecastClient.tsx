@@ -21,7 +21,7 @@ const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
  * Caricamento dei forecast: ogni file si legge, si confronta con il forecast in uso per le stesse date (rotte per station,
  * solo i giorni che ci sono in tutti e due) e si salva solo con «Conferma e salva» (prompt «sito intelligente», fase 5).
  */
-export function ForecastUpload({ regole }: { regole: RegolaMappa[] }) {
+export function ForecastUpload({ regole, compatta = false }: { regole: RegolaMappa[]; /** una riga sola: nella scheda Previsione il caricamento non è la prima cosa */ compatta?: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string[]>([]);
@@ -66,7 +66,7 @@ export function ForecastUpload({ regole }: { regole: RegolaMappa[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo="Trascina qui i forecast Amazon" tipi={["forecast"]} aiuto="forecast.carica" accept=".xlsx" multiple lavoro={lavoro} onFiles={onFiles}
+      <Dropzone compatta={compatta} titolo="Trascina qui i forecast Amazon" tipi={["forecast"]} aiuto="forecast.carica" accept=".xlsx" multiple lavoro={lavoro} onFiles={onFiles}
         testo={<><code>PROF_&lt;settimana&gt;_next.xlsx</code> (ND) e <code>PROF_&lt;settimana&gt;_same.xlsx</code> (SD), foglio PROF. Prima di salvare vedi il confronto con il forecast in uso; ogni nuovo file sostituisce il precedente per le stesse date, i vecchi restano in elenco.</>} />
       {chiedi.map((f) => (
         <div key={f.name} className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">

@@ -117,12 +117,12 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
           testo={<>Telepass Business → Transazioni → Esporta CSV (<code>_lista_transazioni_….csv</code>). Mese e anno si leggono dalla colonna Data; mappa attuale: {nMappa} dispositivi.</>} />
       )}
       {canRun && (
-        <Dropzone titolo="File ZTL Rimini/Cesena (facoltativo)" aiuto="costi.ztl" accept=".xlsx" lavoro={false} onFiles={caricaFileZtl}
+        <Dropzone compatta titolo="File ZTL Rimini/Cesena (facoltativo)" aiuto="costi.ztl" accept=".xlsx" lavoro={false} onFiles={caricaFileZtl}
           testo={ztl ? <>Salvato: <b>{ztl.nome}</b>, {ztl.permessi.length} permessi, caricato <Aggiornato il={ztl.il} prefisso="" />. I permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel. Trascina il file aggiornato per sostituirlo.</> : <>TARGHE_ZTL_RIMINI_CESENA.xlsx: si carica una volta, resta salvato, e i permessi richiesti nel mese finiscono nel foglio <code>ztlrimini</code> dell&apos;Excel.</>} />
       )}
       {msgZtl && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgZtl}</p>}
       {canRun && (
-        <Dropzone titolo="File RMPP del mese (facoltativo)" aiuto="telepass.rmpp" accept=".xlsx" lavoro={false} onFiles={caricaFileRmpp}
+        <Dropzone compatta titolo="File RMPP del mese (facoltativo)" aiuto="telepass.rmpp" accept=".xlsx" lavoro={false} onFiles={caricaFileRmpp}
           testo={<>RMPP_&lt;MESE&gt;_&lt;AA&gt;.xlsx, anche più mesi insieme: il mese si legge dal nome del file. Resta salvato; ricaricare un mese lo sostituisce. {rmpp.length ? <>Salvati: {rmpp.slice(0, 6).map((x) => `${x.mese.slice(5)}/${x.mese.slice(0, 4)} (${x.righe.length})`).join(", ")}{rmpp.length > 6 ? "…" : ""}.</> : "Nessun mese salvato."}</>} />
       )}
       {msgRmpp && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgRmpp}</p>}

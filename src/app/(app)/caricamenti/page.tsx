@@ -49,14 +49,15 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
       <div id="elenco" className="-mb-2 scroll-mt-4">{filtro && <p className="text-sm text-ink-muted"><b className="text-ink">{STATI[filtro]} — {c.length} file</b><Link href="/caricamenti?sezione=file#elenco" className="ml-3 text-brand underline">togli il filtro</Link></p>}</div>
       {gruppi.map((gr) => (
         <section key={gr} className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{gr}<Guida cosa={`I file della parte "${gr}" del sito, con l'ultimo periodo caricato.`} da={da} come="Per ogni file si legge il mese o il giorno più recente tra i dati salvati." perche="Per sapere a colpo d'occhio cosa manca prima di guardare i numeri." /></h2>
+          {/* una «i» per riquadro (giro del 18/12/2026): quella di ogni file è diventata la riga piccola sotto il nome e l'elenco chiuso in fondo */}
+          <h2 className="text-[19px] font-semibold">{gr}<Guida cosa={`I file della parte "${gr}" del sito, con l'ultimo periodo caricato. Sotto il nome di ogni file c'è a cosa serve.`} da={da} come="Per ogni file si legge il mese o il giorno più recente tra i dati salvati. «Indietro» = dalla fine di quel periodo sono passati più giorni della tolleranza del file (per esempio 45 per un file mensile). Il conto preciso di ogni file è in fondo al riquadro, in «Come si legge ogni file»." perche="Per sapere a colpo d'occhio cosa manca prima di guardare i numeri." /></h2>
           <div className="mt-2">
             <table className="table-base text-sm">
               <thead><tr><th>File</th><th>Ogni</th><th>Caricato fino a</th><th>Stato</th><th>Chi</th><th>Dove si carica</th><th /></tr></thead>
               <tbody>
                 {c.filter((x) => x.gruppo === gr).map((x) => (
                   <tr key={x.id}>
-                    <td className="font-semibold">{x.file}<Guida {...x.guida} /></td>
+                    <td className="font-semibold">{x.file}{x.guida.perche && <span className="mt-0.5 block text-xs font-normal leading-snug text-ink-muted">{x.guida.perche}</span>}</td>
                     <td>{x.ogni}</td>
                     <td className="font-semibold">{dataLeggibile(x.finoA)}</td>
                     <td><PallinoSemaforo livello={x.stato} etichetta={x.stato === "guarda" ? "indietro" : x.stato === "nd" ? "mai caricato" : "a posto"} /></td>
@@ -68,6 +69,14 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
               </tbody>
             </table>
           </div>
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-brand">Come si legge ogni file ({c.filter((x) => x.gruppo === gr).length})</summary>
+            <ul className="mt-2 flex flex-col gap-1.5 text-ink-muted">
+              {c.filter((x) => x.gruppo === gr).map((x) => (
+                <li key={x.id}><b className="text-ink">{x.file}.</b> {x.guida.cosa} Viene da: {x.guida.da}.{x.guida.come ? ` Come si calcola: ${x.guida.come}` : ""}</li>
+              ))}
+            </ul>
+          </details>
         </section>
       ))}
       </div>

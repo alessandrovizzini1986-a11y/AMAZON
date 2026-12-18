@@ -22,7 +22,7 @@ const rett = (e: HTMLElement): Rett => { const r = e.getBoundingClientRect(); re
 
 /**
  * Tour di benvenuto: un riquadro al centro per il benvenuto, poi le tappe illuminano gli elementi veri della pagina
- * (data-tour) con il resto in ombra. Parte da solo al primo accesso con un ruolo (auto) o da Aiuto → Tour del sito (?tour=1).
+ * (data-tour) con il resto in ombra. Parte da solo al primo accesso con un ruolo (auto) o da Aiuto → Giri guidati (?tour=1).
  * "Più tardi" lo ripropone al prossimo accesso; finirlo o "Non mostrarlo più" lo segna sul sito per quell'utente.
  * Tastiera: frecce per muoversi, Esc per rimandare; il fuoco resta nel riquadro.
  */
@@ -226,7 +226,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>
                 </li>
               ))}
-              <li className="list-none text-[13px] text-ink-muted">Puoi rifare questo giro quando vuoi: menu <b>Aiuto</b> → <b>Novità del sito</b>.</li>
+              <li className="list-none text-[13px] text-ink-muted">Puoi rifare questo giro quando vuoi: menu <b>Aiuto</b> → <b>Giri guidati</b>.</li>
             </ol>
           )}
 
@@ -241,7 +241,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>
                 </li>
               ))}
-              <li className="list-none text-[13px] text-ink-muted">Puoi rifare il tour quando vuoi: menu <b>Aiuto</b> → <b>Tour del sito</b>.</li>
+              <li className="list-none text-[13px] text-ink-muted">Puoi rifare il tour quando vuoi: menu <b>Aiuto</b> → <b>Giri guidati</b>.</li>
             </ol>
           )}
 

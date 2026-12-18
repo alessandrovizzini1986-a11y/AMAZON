@@ -109,7 +109,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
         </p>
         {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato.</p>}
       </div>
-      <Dropzone riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
+      <Dropzone compatta riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
       {msg && <p className="text-sm text-ink-muted">{msg}</p>}
       {attesa && confronto && (

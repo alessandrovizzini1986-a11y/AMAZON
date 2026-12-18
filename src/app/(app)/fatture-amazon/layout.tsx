@@ -6,6 +6,10 @@ import { schedeCarburante } from "../schedeCarburante";
 import { percorsoFattureSettimana } from "@/lib/percorsi";
 import { Percorso } from "@/components/Percorso";
 import { PrimaVolta } from "@/components/PrimaVolta";
+import { SuPagine } from "@/components/SuPagine";
+
+/** Le pagine dove si lavorano le fatture della settimana: solo lì stanno «Prima volta» e i passi (titolare 18/12/2026: prima i numeri). */
+const PAGINE_FATTURE = ["/fatture-amazon", "/fatture-amazon/importa", "/fatture-amazon/registro", "/fatture-amazon/allinea"];
 
 const SCHEDE: (Scheda & { perm: Action })[] = [
   { href: "/fatture-amazon", label: "Fatture", exact: true, perm: "fatture.registro" },
@@ -32,8 +36,8 @@ export default async function FattureLayout({ children }: { children: React.Reac
   return (
     <div>
       <Tabs schede={schede} invece={carb.invece} />
-      <PrimaVolta id="fatture" titolo="Fatture Amazon" passi={["Ogni lunedì scarica da Amazon i PDF dal prossimo numero e trascinali in Importa PDF.", "Scarica l'Excel o copia le righe e incollale in fondo a fatt_2026.", "Poi apri Controllo con il tuo file e premi Allinea: il registro sa che sono in fatt_2026 e non le reimporti."]} />
-      {percorso && <Percorso p={percorso} />}
+      <SuPagine solo={PAGINE_FATTURE}><PrimaVolta id="fatture" titolo="Fatture Amazon" passi={["Ogni lunedì scarica da Amazon i PDF dal prossimo numero e trascinali in Importa PDF.", "Scarica l'Excel o copia le righe e incollale in fondo a fatt_2026.", "Poi apri Controllo con il tuo file e premi Allinea: il registro sa che sono in fatt_2026 e non le reimporti."]} /></SuPagine>
+      {percorso && <SuPagine solo={PAGINE_FATTURE}><Percorso p={percorso} /></SuPagine>}
       {children}
     </div>
   );

@@ -51,7 +51,7 @@ export function AreaCClient({ canEdit, controllo, ultimo }: { canEdit: boolean; 
   return (
     <div className="flex flex-col gap-6">
       {canEdit && (
-        <Dropzone
+        <Dropzone compatta
           titolo="Trascina qui lo scarico Area C di Telepass" tipi={["areac"]}
           testo={<>Il file <code>telepass_areaC_tutte_*.csv</code> scaricato dal portale Telepass: targa di ogni dispositivo e se l&apos;Area C è attiva. Sostituisce lo scarico precedente; sul sito restano solo le righe, non il file.</>}
           accept=".csv" lavoro={lavoro} onFiles={carica}

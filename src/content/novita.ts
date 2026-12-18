@@ -1,7 +1,7 @@
 /**
  * Tour delle novità (richiesta del titolare, 15/12/2026: «il sito è cambiato molto, al prossimo login io e Sara un nuovo
  * tour con le migliorie»). Parte da solo una volta per il super admin, per chi fa il giro del portale (portale.utenti) e
- * per chi è in AppConfig tour.novita.utenti; tutti lo possono rifare da Aiuto → Novità del sito. Ogni tappa compare solo
+ * per chi è in AppConfig tour.novita.utenti; tutti lo possono rifare da Aiuto → Giri guidati. Ogni tappa compare solo
  * a chi può aprire la pagina di cui parla. Modulo condiviso server/client: nessuna dipendenza da server.
  */
 import type { PassoTour } from "@/content/tour";
@@ -32,7 +32,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
         "Non è stato tolto niente e gli indirizzi sono gli stessi. Ti mostro cosa cambia in poche tappe; dopo, se vuoi, ripassiamo le novità dei giorni scorsi.",
       ] : [
         "In questi giorni il sito è diventato più furbo: dice cosa non sa, mette a confronto i totali, prevede con un margine d'errore dichiarato e ti aiuta a caricare i file.",
-        "Ti mostro le novità in 2 minuti. Puoi fermarti quando vuoi e rifare il giro dal menu Aiuto → Novità del sito.",
+        "Ti mostro le novità in 2 minuti. Puoi fermarti quando vuoi e rifare il giro dal menu Aiuto → Giri guidati.",
       ],
     },
     // panoramiche per area (titolare 16 e 17/12/2026): subito dopo il benvenuto, per chi le vede

@@ -147,7 +147,7 @@ describe("menu per utente (flag del super admin)", () => {
   });
   it("se la pagina iniziale è nascosta si atterra altrove, mai in un giro a vuoto", () => {
     expect(paginaIniziale("ADMIN")).toBe("/home"); expect(paginaIniziale("ADMIN", ["/home"])).toBe("/dashboard");
-    expect(paginaIniziale("STAGISTA", ["/training", "/vehicles"])).toBe("/account");
+    expect(paginaIniziale("STAGISTA", ["/corsi", "/vehicles"])).toBe("/account"); // /training segue la voce Corsi
   });
   it("gli accessi alla telematica sono riservati", () => {
     expect(riservato("Targa Telematics")).toBe(true); expect(riservato("Flotta Web")).toBe(true); expect(riservato("Telepass")).toBe(false);

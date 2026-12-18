@@ -44,7 +44,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
   }),
   flotta: (v) => ({
     titolo: "Mezzi: furgoni, telematica, telefoni",
-    testo: ["Dov'è ogni targa, il suo canone, i furgoni in arrivo, le officine" + (v.has("/vehicles/listini") ? " e i listini dei noleggiatori." : "."),
+    testo: ["Mezzi ha le sue schede: l'elenco con ogni targa e il suo canone, i furgoni in arrivo, le officine" + (v.has("/vehicles/listini") ? " e i listini dei noleggiatori." : "."),
       ...(v.has("/telematica/mappa") ? ["Telematica ha le sue schede: mappa, giornata, il mese per targa (con i pacchi), carburante" + (v.has("/telematica/furgoni-casa") ? " e i furgoni la notte a casa, controllati ogni sera alle 20." : ".")] : []),
       ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati. I PIN sono nascosti, li legge solo un Admin con Mostra."] : [])],
     quando: v.has("/vehicles/aggiorna") ? "Quando cambia la flotta carichi la Lista Targhe; a fine mese la fattura Europcar." : "Quando ti serve sapere dov'è un furgone.",
@@ -53,12 +53,12 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     titolo: "Soldi: fatture, costi e margini",
     testo: [...(v.has("/fatture-amazon") ? ["Amazon: fatture, fatturato, rimborsi, carburante e km, forecast" + (v.has("/costo-pacco") ? " e il Costo per pacco, con ricavo e margine per DS e driver." : ".")] : []),
       ...(v.has("/costi") ? ["Costo del personale: stime di metà e fine mese e consuntivo" + elencoSoldi(v) + "."] : []),
-      ...(v.has("/carburante-telepass") ? ["Telepass, fuel card e Area C, e Carburante: trascini i file del mese e il sito divide pedaggi e carburante per station."] : [])],
+      ...(v.has("/carburante-telepass/telepass") || v.has("/carburante-telepass/anagrafiche") ? ["Telepass, fuel card e Area C, e Carburante: trascini i file del mese e il sito divide pedaggi e carburante per station."] : [])],
     quando: "Ogni lunedì le fatture; ogni settimana il portale Amazon; a metà e fine mese i costi.",
   }),
   controlli: (v) => ({
     titolo: "Controlli: cosa non va",
-    testo: [...(v.has("/controlli") ? ["Tutti i controlli in una pagina, con un semaforo: buste, ore Adecco, scadenze dei mezzi, notti a casa, DNR dei driver, dati del portale da riestrarre."] : []),
+    testo: [...(v.has("/controlli") ? ["Tutti i controlli in una pagina, con un semaforo: buste, ore Adecco, scadenze dei mezzi, notti a casa, DNR dei driver. Nelle schede: anomalie per rotta e totali a confronto."] : []),
       ...(v.has("/personale-buste/controlli") ? ["I casi si segnano «gestito» con una nota: restano in elenco ma non contano più nel semaforo."] : []),
       ...(v.has("/compliance") ? ["Compliance Tool: i documenti da caricare sul portale di Amazon, chi li deve dare ed entro quando."] : [])],
     quando: "Dopo ogni caricamento e quando vuoi sapere se c'è qualcosa da sistemare.",
@@ -71,8 +71,8 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
   }),
   aiuto: (v) => ({
     titolo: "Aiuto: quando hai un dubbio",
-    testo: [...(v.has("/corsi") ? ["Nei Corsi impari una regola alla volta, con gli esercizi. Il Vademecum spiega le procedure, il Glossario le sigle."] : ["Il Vademecum spiega ogni procedura passo per passo. Il Glossario traduce le sigle del lavoro: DSP, CDC, SIC, ADIT e le altre."]),
-      ...(v.has("/home?tour=1") ? ["Da qui puoi rifare questo tour quando vuoi."] : []),
+    testo: [...(v.has("/corsi") ? ["Nei Corsi impari una regola alla volta, con gli esercizi. Il Vademecum spiega le procedure e, nel suo Glossario, le sigle."] : ["Il Vademecum spiega ogni procedura passo per passo. Il suo Glossario traduce le sigle del lavoro: DSP, CDC, SIC, ADIT e le altre."]),
+      ...(v.has("/giri") ? ["In Giri guidati puoi rifare questo tour quando vuoi, e rivedere le novità del sito."] : []),
       // Strumenti e portali: nel menu una voce sola del gruppo Aiuto; si nominano solo le schede che il ruolo vede
       ...(() => { const s = [v.has("/spedizioni-gls") ? "Spedizioni GLS" : "", v.has("/portali") ? "Portali fornitori" : "", v.has("/segnalibri") ? "Segnalibri" : ""].filter(Boolean); return s.length ? [`Strumenti e portali: ${elenco(s)}.`] : []; })()],
     quando: "Ogni volta che non sai come si fa una cosa, o devi entrare in un portale.",
