@@ -145,7 +145,7 @@ Gli indirizzi non escono dal sito: nessun servizio esterno di mappe. Le case di 
 
 ### Telefoni e SIM ([/telefoni](/telefoni), menu Strumenti)
 
-Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *terminali* = telefoni) dice cosa paghiamo a canone; i file **&lt;DS&gt;_GESTIONE_BYOD** delle station (e QUERY_BYOD, planning_DEVICE) dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. Nella scheda **Carica i file** li trascini tutti insieme: il sito abbina le SIM per numero di telefono e i telefoni per IMEI, mostra l'anteprima e, con **Salva**, sostituisce il censimento. Se un file è protetto da password, aprilo e salvalo senza prima di trascinarlo.
+Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *terminali* = telefoni) dice cosa paghiamo a canone; i file **&lt;DS&gt;_GESTIONE_BYOD** delle station (e QUERY_BYOD, planning_DEVICE) dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. In fondo alla pagina, nella riga **File Wind e file delle station**, li trascini tutti insieme: il sito abbina le SIM per numero di telefono e i telefoni per IMEI, mostra l'anteprima e, con **Salva**, sostituisce il censimento. Se un file è protetto da password, aprilo e salvalo senza prima di trascinarlo.
 
 - **SIM Wind non censite** (righe gialle, filtro *Solo Wind*): le paghiamo ma nessuna station le ha: da cercare o da far cessare.
 - **Solo censimento**: SIM o telefoni che le station hanno ma che non sono a canone Wind (cessati, restituiti, di proprietà o di altri contratti).

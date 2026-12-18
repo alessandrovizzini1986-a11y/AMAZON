@@ -1,118 +1,130 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
-import { NumeroDettaglio } from "@/components/NumeroDettaglio";
+import { Esplodi } from "@/components/Esplodi";
 import { DOMINI, DOMINIO, ETICHETTA_CELLA, gm, gma, puntiCiechi, type Cella, type StatoCella } from "@/domain/completezza";
 import type { Registro } from "@/lib/completezza";
+import { eAltri, GRUPPI_REGISTRO, mancantiNelMese, pl, type SintesiRegistro } from "./sintesi";
 
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const nomeMese = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
 const MESI_LUNGHI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
-const meseLungo = (m: string) => `${MESI_LUNGHI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-const CLASSE: Record<StatoCella, string> = { ok: "badge-ok", parziale: "badge-ok", utile: "badge-warn", atteso: "badge-neutral", mancante: "badge-danger", prima: "" };
+export const meseLungo = (m: string) => `${MESI_LUNGHI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const COLORE: Record<StatoCella, string> = {
+  ok: "bg-ok-soft text-ok", parziale: "bg-ok-soft text-ok", utile: "bg-warn-soft text-warn", atteso: "bg-surface-sunken text-ink-muted",
+  mancante: "bg-danger-soft font-semibold text-danger", prima: "text-ink-faint",
+};
 
+/** Una casella della griglia: lo stato in parole (mai solo il colore); la spiegazione completa al passaggio. */
 function Casella({ c }: { c: Cella | undefined }) {
-  if (!c || c.stato === "prima") return <span className="text-ink-faint" title={c?.nota}>—</span>;
-  const testo = c.stato === "parziale" && c.finoAl ? `fino al ${gm(c.finoAl)}` : c.stato === "mancante" && c.finoAl ? `manca dopo il ${gm(c.finoAl)}` : ETICHETTA_CELLA[c.stato];
-  return <span className={`${CLASSE[c.stato]} whitespace-nowrap`} title={c.nota}>{testo}</span>;
+  const stato: StatoCella = c?.stato ?? "prima";
+  const testo = !c || stato === "prima" ? "—" : stato === "parziale" && c.finoAl ? `fino al ${gm(c.finoAl)}` : stato === "mancante" && c.finoAl ? `manca dopo il ${gm(c.finoAl)}` : ETICHETTA_CELLA[stato];
+  return <span role="cell" title={c?.nota} className={`flex min-h-7 min-w-0 items-center justify-center rounded-[5px] px-0.5 py-1 text-center text-[11px] leading-tight sm:text-xs ${COLORE[stato]}`}>{testo}</span>;
 }
 
 /**
  * Registro di completezza (fase 1 del prompt «sito intelligente»): ogni dato, station e mese, con chi lo deve dare e cosa blocca.
- * In cima i punti ciechi: zero problemi solo se zero punti ciechi.
+ * I numeri di sintesi stanno in testa alla pagina; qui ci sono le sezioni da aprire (titolare 18/12/2026): i punti ciechi e,
+ * per ogni parte del sito, la griglia dei mesi. `aperto` = la pagina è stata aperta sul registro (`?sezione=registro`).
  */
-export function RegistroCompletezza({ r }: { r: Registro }) {
+export function RegistroCompletezza({ r, s, aperto }: { r: Registro; s: SintesiRegistro; aperto: boolean }) {
   const ciechi = puntiCiechi(r.righe);
   const corrente = r.mostrati.at(-1)!;
-  const attesi = r.righe.filter((x) => ["atteso", "utile"].includes(x.celle[corrente]?.stato));
-  const utili = r.righe.filter((x) => x.celle[corrente]?.stato === "utile");
   // nel codice solo il ruolo; il nome arriva dalla configurazione (completezza.responsabili)
   const chi = (id: keyof typeof DOMINIO) => r.responsabili[id] ? `${DOMINIO[id].ruolo} — ${r.responsabili[id]}` : DOMINIO[id].ruolo;
   const da = "le tabelle che ogni caricamento riempie (tracking, buste, fatture, portale, Q8, Telepass, telematica, contabilità, ADIT, payroll)";
+  const primoCieco = ciechi.filter((x) => !x.mai && x.mancaDal).map((x) => x.mancaDal!).sort()[0];
   return (
-    <section id="registro" className="flex scroll-mt-4 flex-col gap-4">
-      <h2 className="text-[21px] font-semibold">Registro di completezza<Guida cosa="Per ogni dato del sito, station per station e mese per mese: c'è, è atteso (non ancora dovuto) o manca (la scadenza è passata). Con chi lo deve dare e quali conti restano bloccati."
+    <section id="registro" className="flex scroll-mt-28 flex-col gap-3">
+      <h2 className="text-[19px] font-semibold">Registro di completezza<Guida cosa="Per ogni dato del sito, station per station e mese per mese: c'è, è atteso (non ancora dovuto) o manca (la scadenza è passata). Con chi lo deve dare e quali conti restano bloccati."
         da={da} come="Dati a mese: c'è se il mese è salvato; se no è atteso fino alla scadenza e poi manca. Dati a giorni (fatture, Q8, portale, telematica): ogni giorno è dovuto pochi giorni dopo; «fino al» = arrivati fino a quel giorno e in regola. Giallo «atteso, utile»: il tracking del mese in corso dal 20, perché serve alla stima di metà mese. «—» = mese prima che il sito raccogliesse quel dato."
         perche="Per sapere cosa il sito non sa prima di leggere un numero: un dato che manca non vale zero, e i conti che ne dipendono sono stime o restano bloccati." /></h2>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <NumeroDettaglio etichetta="Punti ciechi" valore={ciechi.length} href="#punti-ciechi" tono={ciechi.length ? "danger" : "ok"} totaleRighe={ciechi.length}
-          anteprima={ciechi.length && ciechi.length <= 15 ? ciechi.map((x) => [`${DOMINIO[x.dominio].nome} · ${x.station === "tutte" ? "tutte le station" : x.station}`, x.mai ? "mai arrivato" : `dal ${nomeMese(x.mancaDal!)}`]) : undefined}
-          guida={{ cosa: "Dati che dovevano già esserci e non ci sono, contati per dato e station.", da, come: "Una riga del registro con almeno un mese rosso (scadenza passata). Tocca il numero per l'elenco.", perche: "Finché ci sono punti ciechi, i controlli non possono dire «tutto a posto»." }} />
-        <NumeroDettaglio etichetta={`Attesi per ${meseLungo(corrente)}`} valore={attesi.length} href="#registro-tabelle" totaleRighe={attesi.length}
-          guida={{ cosa: "Dati del mese in corso non ancora dovuti.", da, come: "Righe con il mese in corso grigio o giallo: la scadenza non è passata." }} />
-        <NumeroDettaglio etichetta="Utili già ora (dal 20)" valore={utili.length} href="#registro-tabelle" tono={utili.length ? "warn" : undefined} totaleRighe={utili.length}
-          guida={{ cosa: "Tracking del mese in corso che serve già alla stima di metà mese.", da: "il tracking salvato e i file caricati in Presenze", come: "Dal giorno 20 il tracking del mese in corso senza file caricato in Presenze diventa giallo (regola del titolare, 15/12/2026)." }} />
-      </div>
 
-      <div id="punti-ciechi" className="card scroll-mt-4 p-4 md:p-5">
-        <h3 className="text-[17px] font-semibold">Punti ciechi<Guida cosa="Ogni dato che manca, da quando, chi lo deve dare e quali conti blocca." da={da} come="Le righe del registro con almeno un mese oltre la scadenza; «da» = il primo mese mancante da dicembre dell'anno scorso." perche="È la lista delle cose da recuperare: dopo il caricamento la riga sparisce da sola." /></h3>
-        {ciechi.length === 0 ? <p className="mt-2 text-sm text-ok">Nessun punto cieco: tutti i dati dovuti ci sono.</p> : (
-          <div className="mt-2">
-            <table className="table-base text-sm">
-              <thead><tr>
-                <ThSpiegato cosa="Il dato che manca." da="il registro qui sotto">Dato</ThSpiegato>
-                <ThSpiegato cosa="La station (o «tutte» per i dati che non sono per station)." da="il registro">Station</ThSpiegato>
-                <ThSpiegato cosa="Il primo mese in ritardo." come="Primo mese rosso da dicembre dell'anno scorso; «mai» = il sito non l'ha mai ricevuto." da="il registro">Da</ThSpiegato>
-                <ThSpiegato cosa="Chi lo deve dare: il ruolo, e il nome se è scritto in Configurazione (completezza.responsabili)." da="le regole del registro e la configurazione">Chi</ThSpiegato>
-                <ThSpiegato cosa="I conti che restano stimati o bloccati finché manca." da="le regole del registro">Cosa blocca</ThSpiegato>
-                <th />
-              </tr></thead>
-              <tbody>
-                {ciechi.map((x) => {
-                  const d = DOMINIO[x.dominio], c = x.celle[x.mancaDal!];
+      <Esplodi id="punti-ciechi" aperto={aperto} titolo="Punti ciechi: i dati che mancano"
+        riassunto={ciechi.length === 0 ? "Nessuno: tutti i dati dovuti ci sono." : <>{pl(ciechi.length, "riga", "righe")} oltre la scadenza · {s.datiCiechi.slice(0, 3).join(" · ")}{eAltri(s.datiCiechi.length - 3)}{primoCieco ? <> · il più vecchio da {meseLungo(primoCieco)}</> : null}</>}>
+        <p className="mb-2 text-sm text-ink-muted">Ogni dato che doveva già esserci e non c&apos;è: da quando, chi lo deve dare e quali conti blocca.<Guida cosa="Ogni dato che manca, da quando, chi lo deve dare e quali conti blocca." da={da} come="Le righe del registro con almeno un mese oltre la scadenza; «da» = il primo mese mancante da dicembre dell'anno scorso." perche="È la lista delle cose da recuperare: dopo il caricamento la riga sparisce da sola." /></p>
+        {ciechi.length === 0 ? <p className="text-sm text-ok">Nessun punto cieco: tutti i dati dovuti ci sono.</p> : (
+          <table className="table-base text-sm">
+            <thead><tr>
+              <ThSpiegato cosa="Il dato che manca." da="il registro qui sotto">Dato</ThSpiegato>
+              <ThSpiegato cosa="La station (o «tutte» per i dati che non sono per station)." da="il registro">Station</ThSpiegato>
+              <ThSpiegato cosa="Il primo mese in ritardo." come="Primo mese rosso da dicembre dell'anno scorso; «mai» = il sito non l'ha mai ricevuto." da="il registro">Da</ThSpiegato>
+              <ThSpiegato cosa="Chi lo deve dare: il ruolo, e il nome se è scritto in Configurazione (completezza.responsabili)." da="le regole del registro e la configurazione">Chi</ThSpiegato>
+              <ThSpiegato cosa="I conti che restano stimati o bloccati finché manca." da="le regole del registro">Cosa blocca</ThSpiegato>
+              <th />
+            </tr></thead>
+            <tbody>
+              {ciechi.map((x) => {
+                const d = DOMINIO[x.dominio], c = x.celle[x.mancaDal!];
+                return (
+                  <tr key={`${x.dominio}|${x.station}`}>
+                    <td className="font-semibold">{d.nome}</td>
+                    <td>{x.station === "tutte" ? "tutte" : x.station}</td>
+                    <td className="whitespace-nowrap" title={c?.nota}>{x.mai ? "mai arrivato" : `${meseLungo(x.mancaDal!)}${c?.finoAl ? ` (dopo il ${gma(c.finoAl)})` : ""}`}</td>
+                    <td className="text-xs">{chi(x.dominio)}</td>
+                    <td className="text-xs text-ink-muted">{d.blocca.join("; ")}</td>
+                    <td><Link className="btn-secondary" href={d.href}>Apri</Link></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot><tr><td colSpan={6} className="font-semibold">Totale: {pl(ciechi.length, "punto cieco", "punti ciechi")}, in {pl(s.datiCiechi.length, "dato", "dati")}</td></tr></tfoot>
+          </table>
+        )}
+      </Esplodi>
+
+      <div id="registro-tabelle" className="flex scroll-mt-28 flex-col gap-3">
+        {GRUPPI_REGISTRO.map((gr) => {
+          const domini = DOMINI.filter((d) => d.gruppo === gr);
+          const righeGr = r.righe.filter((x) => DOMINIO[x.dominio]?.gruppo === gr);
+          const n = s.perGruppo.find((x) => x.gruppo === gr)!;
+          return (
+            <Esplodi key={gr} id={`registro-${gr.toLowerCase()}`} aperto={aperto} titolo={`${gr}: dati per mese`}
+              riassunto={<>{pl(domini.length, "dato", "dati")}, {pl(n.righe, "riga", "righe")} · {n.ciechi ? <b className="text-danger">{pl(n.ciechi, "manca", "mancano")} oltre la scadenza</b> : "niente manca"} · {pl(n.attesi, "atteso", "attesi")} per {nomeMese(corrente)}</>}>
+              <p className="mb-2 text-sm text-ink-muted">Una riga per station, una colonna per mese (gli ultimi {r.mostrati.length}).<Guida cosa={`I dati della parte «${gr}», station per station, negli ultimi ${r.mostrati.length} mesi.`} da={da} come="Ogni casella dice lo stato in parole: c'è, fino al giorno (in regola), atteso, atteso ma utile, manca. Passa sopra una casella per la spiegazione: scadenza, fin dove è arrivato il dato. Accanto al nome del dato c'è chi lo deve dare. L'ultima riga conta le righe oltre la scadenza in ogni mese. La scadenza di ogni dato, a che mese si riferisce la colonna e cosa resta bloccato se manca sono in fondo, in «Scadenze e cosa blocca»." perche="Per vedere di colpo quale mese e quale station non sono completi." /></p>
+              {/* griglia fatta di riquadri e non una tabella: sul telefono le tabelle diventano schede, e questa deve restare una griglia */}
+              <div role="table" aria-label={`${gr}: dati per mese`} className="grid max-w-3xl items-stretch gap-1 text-sm" style={{ gridTemplateColumns: `minmax(3.25rem, auto) repeat(${r.mostrati.length}, minmax(0, 1fr))` }}>
+                <div role="row" className="contents">
+                  <span role="columnheader" className="self-end text-xs font-semibold uppercase tracking-wide text-ink-muted">Station</span>
+                  {r.mostrati.map((m) => <span role="columnheader" key={m} title={`Stato del dato per ${meseLungo(m)}`} className="self-end text-center text-xs font-semibold text-ink-muted">{nomeMese(m)}</span>)}
+                </div>
+                {domini.map((d) => {
+                  const righe = righeGr.filter((x) => x.dominio === d.id);
+                  if (!righe.length) return null;
                   return (
-                    <tr key={`${x.dominio}|${x.station}`}>
-                      <td className="font-semibold">{d.nome}</td>
-                      <td>{x.station === "tutte" ? "tutte" : x.station}</td>
-                      <td className="whitespace-nowrap" title={c?.nota}>{x.mai ? "mai arrivato" : `${meseLungo(x.mancaDal!)}${c?.finoAl ? ` (dopo il ${gma(c.finoAl)})` : ""}`}</td>
-                      <td className="text-xs">{chi(x.dominio)}</td>
-                      <td className="text-xs text-ink-muted">{d.blocca.join("; ")}</td>
-                      <td><Link className="btn-secondary" href={d.href}>Apri</Link></td>
-                    </tr>
+                    <div key={d.id} role="rowgroup" className="contents">
+                      <div role="row" className="col-span-full mt-2 border-t border-line pt-2">
+                        <span role="cell" aria-colspan={r.mostrati.length + 1} className="block leading-snug" title={`Scadenza: ${d.regola}.`}><b>{d.nome}</b> <span className="text-xs text-ink-muted">· {chi(d.id)}</span></span>
+                      </div>
+                      {righe.map((x) => (
+                        <div key={x.station} role="row" className="contents">
+                          <span role="rowheader" className="self-center text-[13px] font-semibold">{x.station === "tutte" ? "tutte" : x.station}</span>
+                          {r.mostrati.map((m) => <Casella key={m} c={x.celle[m]} />)}
+                        </div>
+                      ))}
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <div id="registro-tabelle" className="flex scroll-mt-4 flex-col gap-4">
-        {(["Persone", "Soldi", "Mezzi"] as const).map((gr) => (
-          <div key={gr} className="card p-4 md:p-5">
-            <h3 className="text-[17px] font-semibold">{gr}: dati per mese<Guida cosa={`I dati della parte «${gr}», station per station, negli ultimi ${r.mostrati.length} mesi.`} da={da} come="Passa sopra (o tocca) una casella per la spiegazione: scadenza, fin dove è arrivato il dato. La scadenza di ogni dato, a che mese si riferisce la colonna e cosa resta bloccato se manca sono in fondo al riquadro, in «Scadenze e cosa blocca»." perche="Per vedere di colpo quale mese e quale station non sono completi." /></h3>
-            <div className="mt-2">
-              <table className="table-base text-sm">
-                <thead><tr>
-                  <ThSpiegato cosa="Il dato e la sua regola di scadenza." da="le regole del registro">Dato</ThSpiegato>
-                  <ThSpiegato cosa="La station." da="il registro">Station</ThSpiegato>
-                  {r.mostrati.map((m) => <ThSpiegato key={m} cosa={`Stato del dato per ${meseLungo(m)}.`} come="c'è, fino al giorno (in regola), atteso, atteso ma utile, manca." da="il registro">{nomeMese(m)}</ThSpiegato>)}
-                  <ThSpiegato cosa="Chi lo deve dare." da="le regole del registro e la configurazione">Chi</ThSpiegato>
-                </tr></thead>
-                <tbody>
-                  {DOMINI.filter((d) => d.gruppo === gr).flatMap((d) => r.righe.filter((x) => x.dominio === d.id).map((x, i) => (
-                    <tr key={`${x.dominio}|${x.station}`} className={i === 0 ? "border-t-2 border-line" : ""}>
-                      <td className="font-semibold" title={i === 0 ? `Scadenza: ${d.regola}.` : undefined}>{i === 0 ? d.nome : null}</td>
-                      <td>{x.station === "tutte" ? "tutte" : x.station}</td>
-                      {r.mostrati.map((m) => <td key={m}><Casella c={x.celle[m]} /></td>)}
-                      <td className="text-xs text-ink-muted">{i === 0 ? chi(d.id) : null}</td>
-                    </tr>
-                  )))}
-                </tbody>
-              </table>
-            </div>
-            {/* una «i» per riquadro (giro del 18/12/2026): quella di ogni dato è diventata questo elenco chiuso */}
-            <details className="mt-3 text-sm">
-              <summary className="cursor-pointer font-semibold text-brand">Scadenze e cosa blocca, dato per dato ({DOMINI.filter((d) => d.gruppo === gr).length})</summary>
-              <ul className="mt-2 flex flex-col gap-1.5 text-ink-muted">
-                {DOMINI.filter((d) => d.gruppo === gr).map((d) => (
-                  <li key={d.id}><b className="text-ink">{d.nome}.</b> Il mese della colonna è il {d.mese}. Scadenza: {d.regola}. Se manca restano stimati o bloccati: {d.blocca.join("; ")}.</li>
-                ))}
-              </ul>
-            </details>
-            {gr === "Mezzi" && r.senzaTelepass.length > 0 && <p className="mt-2 text-xs text-ink-muted">Telepass: {r.senzaTelepass.join(" e ")} non compaiono in nessuna elaborazione di quest&apos;anno (nessun dispositivo): lì il pedaggio è zero vero, non un dato mancante.</p>}
-          </div>
-        ))}
+                {/* l'ultima riga è il conto, non una somma di caselle: quante righe sono oltre la scadenza in ogni mese */}
+                <span aria-hidden className="col-span-full mt-2 border-t-2 border-line" />
+                <div role="row" className="contents">
+                  <span role="rowheader" title="Righe con il mese oltre la scadenza" className="self-center text-[13px] font-semibold">Mancano</span>
+                  {r.mostrati.map((m) => { const k = mancantiNelMese(righeGr, m); return <span role="cell" key={m} className={`text-center text-[13px] tabular-nums ${k ? "font-semibold text-danger" : "text-ink-muted"}`}>{k}</span>; })}
+                </div>
+              </div>
+              {/* una «i» per riquadro (giro del 18/12/2026): quella di ogni dato è diventata questo elenco chiuso */}
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer font-semibold text-brand">Scadenze e cosa blocca, dato per dato ({domini.length})</summary>
+                <ul className="mt-2 flex flex-col gap-1.5 text-ink-muted">
+                  {domini.map((d) => (
+                    <li key={d.id}><b className="text-ink">{d.nome}.</b> Il mese della colonna è il {d.mese}. Scadenza: {d.regola}. Se manca restano stimati o bloccati: {d.blocca.join("; ")}.</li>
+                  ))}
+                </ul>
+              </details>
+              {gr === "Mezzi" && r.senzaTelepass.length > 0 && <p className="mt-2 text-xs text-ink-muted">Telepass: {r.senzaTelepass.join(" e ")} non compaiono in nessuna elaborazione di quest&apos;anno (nessun dispositivo): lì il pedaggio è zero vero, non un dato mancante.</p>}
+            </Esplodi>
+          );
+        })}
       </div>
     </section>
   );

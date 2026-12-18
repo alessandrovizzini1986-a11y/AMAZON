@@ -36,7 +36,7 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
       <PageHeader
         eyebrow="Persone · Presenze · passo 1"
         title="Presenze: archivio dei file del tracking"
-        subtitle="Trascina qui tracking SIC/STD e export Zucchetti, anche tutti insieme. I pacchi per driver di Amazon arrivano da soli con il giro del portale: il CSV non serve più caricarlo, e quello del mese si scarica qui sotto. I file vanno anche sul sito per qualche settimana: chi apre le Presenze da un altro PC li trova già pronti."
+        subtitle="Qui si trascinano i tracking SIC e STD e gli export Zucchetti. I pacchi di Amazon arrivano da soli con il giro del portale. I file vanno anche sul sito per qualche settimana: chi apre le Presenze da un altro PC li trova già pronti."
       />
       {tableMissing && (
         <p className="mb-4 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Registro file non ancora attivo su questo database: i file restano comunque disponibili su questo PC.</p>

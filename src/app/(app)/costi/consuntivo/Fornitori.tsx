@@ -24,7 +24,7 @@ function ricavo(cdc: string, mese: string, ds: string | null, rm: RicaviMese | n
  * Costi per fornitore dal consuntivo contabile, in Costi → Consuntivo (titolare 15/12/2026: «aggiungi l'elenco per
  * fornitore», nato dalla domanda su dove stesse Sebach, i bagni chimici). Si cerca un nome, si apre il dettaglio.
  */
-export async function Fornitori({ cerca, fornitore, cdc, mese }: { cerca: string; fornitore: string | null; cdc: string; mese: string | null }) {
+export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false }: { cerca: string; fornitore: string | null; cdc: string; mese: string | null; /** resta aperta anche senza ricerca né dettaglio (chi chiude il dettaglio resta nell'elenco) */ aperta?: boolean }) {
   const { righe, anni, mesiPerAnno } = await elencoFornitori(cerca);
   const [rm, gls] = await Promise.all([anni.length ? ricaviPerDsMese(anni).catch(() => null) : null, ricaviGlsMese().catch(() => ({}) as Record<string, number>)]);
   const mesiAnno = (a: number) => Array.from({ length: mesiPerAnno[a] ?? 0 }, (_, i) => `${a}-${String(i + 1).padStart(2, "0")}`);
@@ -40,7 +40,7 @@ export async function Fornitori({ cerca, fornitore, cdc, mese }: { cerca: string
   const copre = anni.map((a) => `${a} fino a ${NOMI_MESI[(mesiPerAnno[a] ?? 1) - 1]}`).join(", ") || "nessun mese";
 
   return (
-    <Esplodi id="fornitori" aperto={!!cerca || fornitore != null} titolo="Costi per fornitore (consuntivo contabile)"
+    <Esplodi id="fornitori" aperto={aperta || !!cerca || fornitore != null} titolo="Costi per fornitore (consuntivo contabile)"
       riassunto={righe.length ? <>{cerca ? <>«{cerca}»: </> : null}{nFornitori === 1 ? "1 fornitore" : `${nFornitori.toLocaleString("it-IT")} fornitori`} · consuntivo {copre}</> : cerca ? `Nessun fornitore con «${cerca}» nel nome.` : "Nessun fornitore nel consuntivo."}>
       <h3 className="mb-1 font-semibold">Fornitori, anno per anno<Guida
         cosa="Tutti i fornitori del consuntivo contabile, con quanto sono costati in ogni anno, per Amazon e per GLS. Aprendo un fornitore si vede mese per mese e station per station."
@@ -59,7 +59,7 @@ export async function Fornitori({ cerca, fornitore, cdc, mese }: { cerca: string
         <div className="mb-4 rounded-control border border-line p-3">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-semibold">{nome(fornitore!)} · {CLIENTE[cdc] ?? `CDC ${cdc}`}</h3>
-            <Link className="text-sm underline" href={link({})}>Chiudi il dettaglio</Link>
+            <Link className="text-sm underline" href={link({ fornitori: "1" })}>Chiudi il dettaglio</Link>
           </div>
           <Dettaglio righe={det} cdc={cdc} rm={rm} gls={gls} />
         </div>

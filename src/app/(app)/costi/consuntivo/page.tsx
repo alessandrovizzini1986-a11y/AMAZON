@@ -39,7 +39,7 @@ function Numero({ href, etichetta, valore, children, className = "" }: { href: s
   );
 }
 
-export default async function ConsuntivoPage({ searchParams }: { searchParams: Promise<{ mese?: string; cerca?: string; f?: string; cdc?: string }> }) {
+export default async function ConsuntivoPage({ searchParams }: { searchParams: Promise<{ mese?: string; cerca?: string; f?: string; cdc?: string; fornitori?: string }> }) {
   const user = await utenteCosti("costi.view");
   const [adit, pay, versioni, par] = await Promise.all([mesiAdit(), mesiPayroll(), versioniCDL(), parametri()]);
   const sp = await searchParams;
@@ -218,7 +218,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
         </div>
       </Esplodi>
 
-      <Fornitori cerca={(sp.cerca ?? "").slice(0, 80)} fornitore={sp.f != null ? sp.f.slice(0, 200) : null} cdc={sp.cdc === "5565" ? "5565" : "5569"} mese={q && /^\d{4}-\d{2}$/.test(q) ? q : null} />
+      <Fornitori cerca={(sp.cerca ?? "").slice(0, 80)} fornitore={sp.f != null ? sp.f.slice(0, 200) : null} cdc={sp.cdc === "5565" ? "5565" : "5569"} mese={q && /^\d{4}-\d{2}$/.test(q) ? q : null} aperta={sp.fornitori === "1"} />
 
       {can(user, "costi.run") && <ConsuntivoClient righeCdl={righeCdl} />}
     </div>
