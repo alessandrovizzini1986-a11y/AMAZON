@@ -72,18 +72,35 @@ function accorcia(t: HTMLTableElement) {
   b.setAttribute("aria-expanded", String(aperta));
 }
 
-/** Un collegamento che porta a un punto dentro una sezione chiusa (o a una riga nascosta di una tabella lunga) la apre. */
-function apriAncora() {
+/** L'indirizzo per cui l'ancora è già stata seguita: chi poi chiude la sezione a mano non se la vede riaprire al primo filtro. */
+let ancoraSeguita: string | null = null;
+
+/**
+ * Un collegamento che porta a un punto dentro una sezione chiusa (o a una riga nascosta di una tabella lunga) la apre.
+ * Una volta sola per indirizzo: si riprova finché il punto non c'è (contenuto che arriva dopo), poi basta.
+ */
+function apriAncora(ev?: Event) {
   if (location.hash.length < 2) return;
+  if (!ev && ancoraSeguita === location.href) return;
   let el: HTMLElement | null = null;
   try { el = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return; }
   if (!el) return;
+  ancoraSeguita = location.href;
   let dentro = false;
   for (let x: HTMLElement | null = el; x; x = x.parentElement) {
     if (x instanceof HTMLDetailsElement && !x.open) { x.open = true; dentro = true; }
     if (x instanceof HTMLTableElement && x.hasAttribute("data-corta") && !x.hasAttribute("data-aperta") && x !== el) { x.setAttribute("data-aperta", ""); dentro = true; }
   }
-  if (dentro) el.scrollIntoView({ block: "start" });
+  // Si porta in vista subito e, se serve, ancora poco dopo: all'apertura della pagina il contenuto sopra arriva a pezzi e
+  // la prima volta il punto può non essere ancora al suo posto. Chi intanto scorre o tocca la pagina non viene riportato lì.
+  const prima = ev === undefined, punto = el;
+  if (!dentro && !prima) return;
+  let toccata = false;
+  const ferma = () => { toccata = true; };
+  for (const t of ["wheel", "touchstart", "keydown", "mousedown"]) window.addEventListener(t, ferma, { once: true, passive: true });
+  const vai = () => { if (!toccata && punto.isConnected && Math.abs(punto.getBoundingClientRect().top) > 140) punto.scrollIntoView({ block: "start" }); };
+  if (dentro) punto.scrollIntoView({ block: "start" });
+  for (const ms of [350, 1200]) setTimeout(vai, ms);
 }
 
 /**
@@ -115,7 +132,19 @@ export function TabelleMobile() {
     oss.observe(document.querySelector("main") ?? document.body, { childList: true, subtree: true });
     mq.addEventListener("change", chiedi);
     window.addEventListener("hashchange", apriAncora);
-    return () => { giro++; annulla(); oss.disconnect(); mq.removeEventListener("change", chiedi); window.removeEventListener("hashchange", apriAncora); if (attesa !== null) clearTimeout(attesa); };
+    // un collegamento alla stessa ancora che è già nell'indirizzo non cambia niente: la sezione si riapre lo stesso
+    const stessaAncora = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || !a.hash || a.hash !== location.hash || a.pathname !== location.pathname || a.search !== location.search) return;
+      setTimeout(() => apriAncora(e), 0);
+    };
+    document.addEventListener("click", stessaAncora);
+    // in stampa le sezioni chiuse si aprono (e dopo tornano com'erano): su carta non c'è niente da toccare
+    const primaDiStampare = () => { for (const d of document.querySelectorAll<HTMLDetailsElement>("main details:not([open])")) { d.open = true; d.setAttribute("data-aperta-per-stampa", ""); } };
+    const dopoLaStampa = () => { for (const d of document.querySelectorAll<HTMLDetailsElement>("main details[data-aperta-per-stampa]")) { d.open = false; d.removeAttribute("data-aperta-per-stampa"); } };
+    window.addEventListener("beforeprint", primaDiStampare);
+    window.addEventListener("afterprint", dopoLaStampa);
+    return () => { giro++; annulla(); oss.disconnect(); mq.removeEventListener("change", chiedi); window.removeEventListener("hashchange", apriAncora); document.removeEventListener("click", stessaAncora); window.removeEventListener("beforeprint", primaDiStampare); window.removeEventListener("afterprint", dopoLaStampa); if (attesa !== null) clearTimeout(attesa); };
   }, []);
   return null;
 }
