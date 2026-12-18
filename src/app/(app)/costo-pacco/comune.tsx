@@ -10,8 +10,9 @@ export function SchedeCpp({ attiva, superAdmin }: { attiva: string; superAdmin: 
     { href: "/portale-amazon", label: "Dati Amazon (giro del portale)" },
   ];
   return (
-    <nav aria-label="Parti del costo per pacco" className="flex flex-wrap gap-2 text-sm">
-      {schede.map((s) => <Link key={s.href} href={s.href} aria-current={s.href === attiva ? "page" : undefined} className={s.href === attiva ? "btn-primary" : "btn-secondary"}>{s.label}</Link>)}
+    // sul telefono le schede stanno su una riga che scorre: non spingono giù i numeri e non allargano la pagina
+    <nav aria-label="Parti del costo per pacco" className="flex gap-2 overflow-x-auto py-1 text-sm [scrollbar-width:none] print:hidden max-sm:flex-nowrap sm:flex-wrap [&::-webkit-scrollbar]:hidden">
+      {schede.map((s) => <Link key={s.href} href={s.href} aria-current={s.href === attiva ? "page" : undefined} className={`shrink-0 whitespace-nowrap ${s.href === attiva ? "btn-primary" : "btn-secondary"}`}>{s.label}</Link>)}
     </nav>
   );
 }
