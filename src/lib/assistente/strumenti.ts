@@ -100,10 +100,12 @@ ${viste.map((v) => `- ${v.id}: ${v.titolo}. ${v.descr} Pagina: ${v.pagina}`).joi
           const mesi = v.mesi ? await v.mesi() : null;
           if (mesi && !mesi.length) return `${v.titolo}: nel sito non c'è ancora nessun dato. Pagina: ${v.pagina}`;
           if (mesi && chiesto && !mesi.includes(chiesto)) return `${v.titolo}: per ${chiesto} non ci sono dati. Mesi disponibili: ${mesi.join(", ")}. Pagina: ${v.pagina}`;
-          const m = chiesto ?? mesi?.[0] ?? null;
+          // un dato che guarda avanti (il forecast) parte dal mese in corso: l'ultimo mese con dati è tre mesi avanti
+          const inCorso = v.predefinito === "mese-in-corso" && mesi ? mesi.find((x) => x === new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 7)) : undefined;
+          const m = chiesto ?? inCorso ?? mesi?.[0] ?? null;
           const righe = await v.righe({ station: st, mese: m, cerca: cerca ? String(cerca).slice(0, 60) : null });
           return [
-            `${v.titolo}${m ? ` — mese ${m}${!chiesto && mesi ? " (l'ultimo caricato)" : ""}` : ""}${st ? ` — station ${st}` : ""}${cerca ? ` — cerca "${String(cerca).slice(0, 60)}"` : ""}`,
+            `${v.titolo}${m ? ` — mese ${m}${!chiesto && mesi ? (inCorso ? " (il mese in corso)" : " (l'ultimo caricato)") : ""}` : ""}${st ? ` — station ${st}` : ""}${cerca ? ` — cerca "${String(cerca).slice(0, 60)}"` : ""}`,
             `Pagina del sito: ${v.pagina}`,
             ...(mesi ? [`Mesi disponibili: ${mesi.join(", ")}`] : []),
             tabella(righe),

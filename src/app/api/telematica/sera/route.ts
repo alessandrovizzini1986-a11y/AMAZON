@@ -22,6 +22,8 @@ export async function GET(req: NextRequest) {
   await ricordaPortaleAmazon().catch(() => 0);
   // il gattino del censimento ha fame: avviso a chi lo ha, anche se non apre il sito
   await avvisaFameGattini().catch(() => 0);
+  // forecast trascinati nel pomeriggio e mai salvati: non si aspetta il promemoria delle 14 del giorno dopo
+  await import("@/lib/forecast/nonSalvati").then((m) => m.ricordaForecastNonSalvati()).catch(() => 0);
   try {
     const e = await scaricaGiorno(oggi);
     const trovate = await registraNotti(oggi);

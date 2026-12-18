@@ -16,6 +16,7 @@ import { Aiuto } from "@/components/Aiuto";
 import { oggiRoma, puoGiro } from "@/lib/portale-sync/server";
 import { Esplodi } from "@/components/Esplodi";
 import { BarreClassifica } from "@/components/panoramica/Grafici";
+import { forecastLettiNonSalvati, indirizzoRiprendi } from "@/lib/forecast/nonSalvati";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Forecast ricavi Amazon — FleetDSP" };
@@ -47,13 +48,16 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const versP = serve("file") ? versioniForecast() : null;
   // incentivi Peak non ancora pagati (riga a parte: quelli pagati sono già nel fatturato), per chi apre la pagina degli incentivi
   const peak = scheda === "previsione" && (await puoGiro(user)) ? await import("@/lib/incentivi/peak").then((m) => m.incentiviPeak(oggiRoma())).catch(() => null) : null;
-  const [d, files, regole, vers, nm] = await Promise.all([
+  const [d, files, regole, vers, nm, nonSalvati] = await Promise.all([
     serve("file") ? null : calcolaForecast(n, oggi, { conBacktest: serve("confronto"), conAffidabilita: scheda === "previsione" || scheda === "confronto" }),
     serve("file") ? db.forecastFile.findMany({ orderBy: { caricatoIl: "desc" }, select: { id: true, nome: true, linea: true, caricatoIl: true, _count: { select: { righe: true } } } }) : [],
     serve("tariffe") || (puoImport && serve("previsione", "file")) ? db.forecastClasseMap.findMany({ orderBy: [{ serviceType: "asc" }, { cycle: "asc" }, { station: "asc" }] }) : [],
     versP ?? [],
     serve("file") ? db.forecastRoute.groupBy({ by: ["fileId"], where: { classe: "NON_MAPPATO" }, _count: { _all: true } }) : [],
+    // file trascinati e rimasti all'anteprima: senza questo avviso sembrano caricati (richiesta #8 del sito, 18/12/2026)
+    puoImport ? forecastLettiNonSalvati().catch(() => []) : [],
   ]);
+  const quando = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }).replace(", ", " alle ");
   const vMap = new Map(vers.map((f) => [f.id, f]));
   const ultimoPerLinea = new Map<string, string>();
   for (const f of [...vers].sort((a, b) => `${a.versione}|${a.caricatoIl}`.localeCompare(`${b.versione}|${b.caricatoIl}`))) ultimoPerLinea.set(f.linea, f.id);
@@ -83,6 +87,22 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Soldi · Amazon · forecast" title="Forecast" subtitle="Quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
 
+
+      {nonSalvati.length > 0 && (
+        <div role="alert" className="rounded-card border-2 border-warn bg-warn-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-warn">{nonSalvati.length > 1 ? `${nonSalvati.length} forecast letti ma non salvati` : "Un forecast letto ma non salvato"}: il sito usa ancora quello di prima.</p>
+          <ul className="mt-1.5 flex flex-col gap-1.5">
+            {nonSalvati.map((f) => (
+              <li key={f.hash} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span><b className="break-all">{f.nome}</b>: trascinato da {f.da} il {quando(f.quando)}, mai confermato.</span>
+                {/* un collegamento vero, non <Link>: la zona di caricamento riprende il file quando la pagina si apre */}
+                <a className="btn-primary px-3 py-1 text-sm" href={indirizzoRiprendi(f.hash)}>Riprendilo e salvalo</a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-ink-muted">Il file si riapre con il confronto e si salva solo con «Conferma e salva». Se non serviva, lascia stare: l&apos;avviso sparisce quando salvi un forecast più nuovo della stessa linea, o dopo tre settimane.</p>
+        </div>
+      )}
 
       <nav aria-label="Schede del forecast" className="flex gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] print:hidden max-sm:flex-nowrap sm:flex-wrap [&::-webkit-scrollbar]:hidden">
         {SCHEDE.map(([id, nome, descr]) => <Link key={id} href={url(id === "previsione" ? {} : { scheda: id })} title={descr} aria-current={scheda === id ? "page" : undefined} className={pill(scheda === id)}>{nome}</Link>)}

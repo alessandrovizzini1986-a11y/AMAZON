@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ricordaGiroPortale } from "@/lib/portale-sync/promemoria";
 import { sollecitaPresenze } from "@/lib/presenze/solleciti";
 import { ricordaRipassi } from "@/lib/corsi/ripassi";
+import { ricordaForecastNonSalvati } from "@/lib/forecast/nonSalvati";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -15,5 +16,7 @@ export async function GET(req: NextRequest) {
   const presenze = await sollecitaPresenze().catch(() => 0);
   // ripassi a distanza del giro sicuro: ognuno una volta sola, a quest'ora e mai di notte
   const ripassi = await ricordaRipassi().catch(() => 0);
-  return NextResponse.json({ avvisati, presenze, ripassi });
+  // forecast trascinati e rimasti all'anteprima: a chi li ha trascinati e ai super admin, una volta sola per file
+  const forecast = await ricordaForecastNonSalvati().catch(() => 0);
+  return NextResponse.json({ avvisati, presenze, ripassi, forecast });
 }

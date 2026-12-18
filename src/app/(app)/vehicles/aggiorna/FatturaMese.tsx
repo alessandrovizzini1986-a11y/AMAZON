@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { Guida } from "@/components/Guida";
@@ -19,6 +20,7 @@ export function FatturaMese() {
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
   const [letto, setLetto] = useState<{ nome: string; mese: string; righe: RigaFatturaNoleggio[] } | null>(null);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!letto);
   const leggi = async (files: File[]) => {
     const f = files[0]; if (!f) return;
     setLavoro(true); setErrore(null); setFatto(null); setLetto(null);
@@ -57,8 +59,9 @@ export function FatturaMese() {
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {letto && (
-        <div className="rounded-control border border-line p-4 text-sm">
-          <p className="mb-2"><b>{letto.nome}</b>: {letto.righe.length} righe · Amazon {eur(tot("AMAZON"))} € · GLS {eur(tot("GLS"))} € · altri clienti {eur(tot("ALTRO"))} € (non contati)</p>
+        <div ref={daConfermare} tabIndex={-1} className="scroll-mt-24 rounded-control border-2 border-warn p-4 text-sm outline-none">
+          <NonAncoraSalvato bottone="Salva come costo del mese" />
+          <p className="mb-2 mt-1"><b>{letto.nome}</b>: {letto.righe.length} righe · Amazon {eur(tot("AMAZON"))} € · GLS {eur(tot("GLS"))} € · altri clienti {eur(tot("ALTRO"))} € (non contati)</p>
           <div className="flex flex-wrap items-end gap-2"><SelettoreMese etichetta="Mese della fattura" value={letto.mese} onChange={(m) => setLetto({ ...letto, mese: m })} ricorda={false} />
             <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>Salva come costo del mese</button>
             <button type="button" className="btn-secondary" onClick={() => setLetto(null)}>Annulla</button></div>
