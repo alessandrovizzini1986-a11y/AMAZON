@@ -3,8 +3,8 @@ import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { controllaAreaC } from "@/domain/telepass/areaC";
-import { AreaCClient } from "./AreaCClient";
-import { AccessiMese, type MeseAreaC } from "./AccessiMese";
+import { CaricaAreaC, ControlloScarico } from "./AreaCClient";
+import { AccessiMese, SintesiAreaC, type MeseAreaC } from "./AccessiMese";
 import { ricaviPerDsMese, ricavoMese } from "@/lib/fatture/ricaviMese";
 
 export const dynamic = "force-dynamic";
@@ -34,15 +34,21 @@ export default async function AreaCPage() {
     corretti: corretti.find((x) => x.mese === m.mese)?._count.idTransazione ?? 0, fatturato: ricavi ? ricavoMese(ricavi, m.mese, "DLO4") : null,
   }));
   const ultimo = righe.length ? righe.reduce((a, b) => (a.caricatoIl > b.caricatoIl ? a : b)) : null;
+  const targhe = perTarga.map((t) => ({ targa: t.targa, accessi: t._count.idTransazione, euro: Number(t._sum.importo ?? 0) }));
+  const canEdit = can(user, "telepass.anagrafiche");
   return (
     <div>
       <PageHeader
         eyebrow="Soldi · Telepass, fuel card e Area C"
         title="Area C"
-        subtitle="Confronta lo scarico del portale Telepass con la flotta del sito: targhe restituite che hanno ancora l'Area C attiva e mezzi che entrano a Milano senza attivazione."
+        subtitle="Quante volte entriamo nell'Area C di Milano, quanto costa e quali targhe sono da sistemare sul portale Telepass."
       />
-      <AreaCClient canEdit={can(user, "telepass.anagrafiche")} controllo={controllo} ultimo={ultimo ? { nomeFile: ultimo.nomeFile, da: ultimo.caricatoDa, il: ultimo.caricatoIl.toISOString() } : null} />
-      <AccessiMese mesi={mesiAreaC} targhe={perTarga.map((t) => ({ targa: t.targa, accessi: t._count.idTransazione, euro: Number(t._sum.importo ?? 0) }))} />
+      <div className="flex flex-col gap-6">
+        <SintesiAreaC puoCaricare={canEdit} mesi={mesiAreaC} targhe={targhe} scarico={controllo && ultimo ? { daSistemare: controllo.voci.length, aPosto: controllo.inFlottaAttive, il: ultimo.caricatoIl.toISOString() } : null} />
+        <AccessiMese mesi={mesiAreaC} targhe={targhe} />
+        <ControlloScarico canEdit={canEdit} controllo={controllo} ultimo={ultimo ? { nomeFile: ultimo.nomeFile, da: ultimo.caricatoDa, il: ultimo.caricatoIl.toISOString() } : null} />
+        {canEdit && <CaricaAreaC />}
+      </div>
     </div>
   );
 }

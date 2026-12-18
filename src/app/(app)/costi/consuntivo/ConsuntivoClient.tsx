@@ -3,7 +3,7 @@
 import { Quota } from "@/components/Quota";
 import { Guida } from "@/components/Guida";
 import { SelettoreMese } from "@/components/SelettoreMese";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
@@ -34,6 +34,11 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
   const [letto, setLetto] = useState<Letto | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
   useAvvisoUscita(!!letto);
+  // il caricamento sta in fondo alla pagina: quando c'è qualcosa da leggere (lettura, anteprima da confermare, errore, esito)
+  // la zona si porta in vista da sola, anche se il file è arrivato da un'altra pagina («Portalo lì e caricalo»)
+  const zona = useRef<HTMLElement>(null);
+  const anteprima = !!letto, daVedere = lavoro || anteprima || !!errore || !!fatto;
+  useEffect(() => { if (daVedere) zona.current?.scrollIntoView({ block: "nearest" }); }, [daVedere, anteprima]);
 
   const leggi = async (files: File[]) => {
     const f = files[0];
@@ -85,21 +90,25 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
   };
 
   return (
-    <section className="card flex flex-col gap-3 p-4 md:p-5">
-      <h2 className="text-[19px] font-semibold">Carica consuntivo<Guida cosa={"Il punto dove trascini i file del costo vero: la fattura dell'agenzia o il report delle paghe."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\""} perche={"Senza il costo vero la pagina non può confrontare la stima."} /></h2>
-      <Dropzone riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" tipi={["adit", "ore-adecco", "payroll"]} aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
+    <section ref={zona} id="carica" aria-label="Carica consuntivo" className="flex scroll-mt-28 flex-col gap-3">
+      <h2 className="text-[17px] font-semibold">Carica consuntivo<Guida cosa={"Il punto dove trascini i file del costo vero: la fattura dell'agenzia o il report delle paghe."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\""} perche={"Senza il costo vero la pagina non può confrontare la stima."} /></h2>
+      <p className="text-sm text-ink-muted">Le fatture ADIT arrivano circa 5 settimane dopo il mese, i Costi del personale PS dopo il 27. Il sito confronta la stima STD del mese con l&apos;ADIT dello stesso mese, e la stima SIC del mese con la paga del mese dopo.</p>
+      <Dropzone compatta riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" tipi={["adit", "ore-adecco", "payroll"]} aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
         testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD), <code>Report ore lavorate MM AAAA.xlsx</code> (ore pagate da Adecco giorno per giorno) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto, letti nel browser. Al sito vanno solo le righe CDC 5569; il file non viene salvato.</>} />
-      {stato && <p className="text-sm text-ink-muted">{stato}</p>}
-      {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
-      {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
-      {letto?.tipo === "ADIT" && <AnteprimaAdit l={letto} />}
-      {letto?.tipo === "ORE" && <AnteprimaOre l={letto} />}
-      {letto?.tipo === "PAYROLL" && <AnteprimaPayroll l={letto} onMese={(m) => setLetto({ ...letto, mesePaga: m })} />}
-      {letto && <ConfrontoConsuntivo l={letto} />}
+      {stato && <p className="text-sm text-ink-muted" role="status">{stato}</p>}
+      {errore && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
+      {fatto && <p role="status" className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {letto && (
-        <div className="flex gap-2">
-          <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{letto.tipo === "ADIT" ? `Salva ADIT ${it(letto.meseFattura)}` : letto.tipo === "ORE" ? `Salva ore Adecco ${it(letto.mese)}` : `Salva Costi del personale ${letto.mesePaga ? it(letto.mesePaga) : ""}`}</button> <Aiuto k="costi.consuntivo.salva" />
-          <button type="button" className="btn-secondary" onClick={() => setLetto(null)}>Annulla</button>
+        <div className="card flex flex-col gap-3 border-2 border-brand p-4 md:p-5">
+          <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn"><b>Da confermare: il file è letto ma non ancora salvato.</b> Controlla i numeri qui sotto, poi premi Salva.</p>
+          {letto.tipo === "ADIT" && <AnteprimaAdit l={letto} />}
+          {letto.tipo === "ORE" && <AnteprimaOre l={letto} />}
+          {letto.tipo === "PAYROLL" && <AnteprimaPayroll l={letto} onMese={(m) => setLetto({ ...letto, mesePaga: m })} />}
+          <ConfrontoConsuntivo l={letto} />
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{letto.tipo === "ADIT" ? `Salva ADIT ${it(letto.meseFattura)}` : letto.tipo === "ORE" ? `Salva ore Adecco ${it(letto.mese)}` : `Salva Costi del personale ${letto.mesePaga ? it(letto.mesePaga) : ""}`}</button> <Aiuto k="costi.consuntivo.salva" />
+            <button type="button" className="btn-secondary" onClick={() => setLetto(null)}>Annulla</button>
+          </div>
         </div>
       )}
     </section>
