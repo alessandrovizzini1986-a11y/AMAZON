@@ -51,8 +51,8 @@ const OPZIONI_SEMAFORO: Record<string, (s: Semaforo) => Opzione[]> = {
     { etichetta: "Sospendi la SIM", conseguenza: "nessun costo di traffico, il telefono resta da ritirare" },
   ],
   carenza: (s) => [
-    { etichetta: "Controlla le malattie segnalate", conseguenza: `${s.impattoEuro ? `fino a ${eur(s.impattoEuro)} ` : ""}pagati in più si recuperano dall'ufficio paghe se la prognosi lo conferma`, href: s.href },
-    { etichetta: "Lascia così", conseguenza: "nei calendari non si vedono prognosi e ricoveri: segna gestiti i casi che sono a posto" },
+    { etichetta: "Chiedi all'ufficio paghe", conseguenza: `${s.impattoEuro ? `${eur(s.impattoEuro)} a stima: ` : ""}di solito è un evento che loro non contano (continuazione, ricaduta, prognosi di 7 giorni); se era da ridurre, i soldi trattenuti vanno redistribuiti, non sono un risparmio`, href: s.href },
+    { etichetta: "Segna gestito", conseguenza: "il caso resta in elenco, in fondo, e non conta più" },
   ],
   tariffe: (s) => [
     { etichetta: "Contesta ad Amazon", conseguenza: `${s.impattoEuro ? `${eur(s.impattoEuro)} ` : ""}da recuperare: il testo pronto è nella pagina`, href: s.href },

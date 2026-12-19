@@ -6,7 +6,7 @@ import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 /** Station con buste in archivio: le DS Amazon e GLS (autisti e coordinatori; gli addetti movimentazione non si caricano). */
 const STATION_BUSTE = [...DS_FATTURATO, "GLS"];
 import { ASSENZE_NON_RETRIBUITE, TIPI_TRATTENUTA, type TipoTrattenuta } from "@/domain/personale/controlliBuste";
-import { datiAnomalie, datiAssenze, datiCarenza, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
+import { datiAnomalie, datiAssenze, datiCarenza, datiCarenzaStation, datiForfait, datiRottaStd, datiTrattenute, type Anomalia } from "@/lib/personale/controlliBuste";
 import { ExportControlli } from "./ExportControlli";
 import { SegnaCaso } from "@/components/SegnaCaso";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
@@ -186,38 +186,68 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     );
   } else if (vista === "carenza") {
     const sk = stato("CARENZA"), kc = (x: { codice: string }) => chiaveCaso.carenza(x, anno);
-    const c = diQui(await datiCarenza(anno));
+    const [tutti, riep] = await Promise.all([datiCarenza(anno), datiCarenzaStation(anno)]);
+    const c = diQui(tutti), stz = riep.station.filter((x) => !station || x.station === station);
     const segTutti = primaAperti(c.filter((x) => x.segnale), (x) => sk.gestito(kc(x))), seg = segTutti.filter((x) => !sk.gestito(kc(x)));
-    const da = "l'Archivio buste: i calendari dei LUL per gli eventi di malattia e le voci di carenza dei cedolini";
-    const regola = "Regola del contratto (CCNL Logistica, art. 54 bis): per le malattie che iniziano il giorno prima o il giorno dopo una giornata non lavorativa, i primi tre giorni si pagano al 75% al quarto evento dell'anno, al 50% al quinto, al 25% al sesto e niente dal settimo. Non vale per i ricoveri né per le malattie con prognosi di almeno 7 giorni.";
-    const come = "Dai calendari si contano gli eventi dell'anno che iniziano accanto a un giorno di riposo e durano meno di 7 giorni. Dal quarto in poi si calcola quanti giorni di carenza andavano ridotti e si confronta con i giorni ridotti in busta. " + regola;
+    const pot = c.filter((x) => x.potenziale > 0.5), potTot = pot.reduce((a, x) => a + x.potenziale, 0);
+    const attive = riep.attive.join(", ") || "nessuna";
+    const da = "l'Archivio buste: le voci di carenza dei cedolini, che portano le date del certificato nella nota; i calendari dei LUL per i giorni di riposo; dove c'è, il registro dei certificati di malattia";
+    const regola = "Regola del contratto (CCNL Logistica, art. 54 bis): per le malattie che iniziano il giorno prima o il giorno dopo una giornata non lavorativa, i primi tre giorni si pagano al 75% al quarto evento dell'anno, al 50% al quinto, al 25% al sesto e niente dal settimo. Non vale per ricoveri e patologie gravi né per le malattie con prognosi iniziale di almeno 7 giorni.";
+    const nonDaSola = "La riduzione non scatta da sola: l'articolo la lega a una verifica fatta in azienda con i sindacati del territorio (commi 3 e 4), e i soldi trattenuti vanno redistribuiti con gli accordi dell'art. 38. Dove non è applicata, pagare al 100% è corretto; dove è applicata, quello che si trattiene non è un risparmio dell'azienda.";
+    const come = "Un evento è una voce di carenza della busta, con le date del certificato scritte nella nota (voci con date attaccate = un evento). La regola lo conta se comincia accanto a un giorno di riposo del calendario, dura meno di 7 giorni e non è una continuazione o una ricaduta; dove c'è il certificato valgono il suo tipo e la sua prognosi. Dal quarto evento contato si confronta la percentuale dovuta con quella pagata. " + regola;
     const gg = (d: string) => d.slice(5).split("-").reverse().join("/");
+    const passi = (x: (typeof c)[number], soloAttive: boolean) => x.daRidurre.filter((e) => e.attiva === soloAttive && e.inPiu > 0.5).map((e) => `${gg(e.inizio)}: ${e.percentuale}% dovuto, ${e.pagata}% pagato`).join("; ");
     nExcel = c.length;
-    const tab = (xs: typeof c, vuoto: string, conCaso = false) => (<>
-      {altre(xs.length)}
-      <table className="table-base text-sm">
-        <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">A ridosso del riposo</th><th>Eventi da ridurre</th><th className="text-right">Giorni da ridurre</th><th className="text-right">Ridotti in busta</th><th className="text-right">Carenza piena €</th><th className="text-right">Pagato in più (stima) €</th>{conCaso && <th />}</tr></thead>
-        <tbody>
-          {prime(xs).map((x) => <tr key={x.codice} className={conCaso && sk.gestito(kc(x)) ? "opacity-60" : ""}><td>{persona(x.codice, x.nome, "SIC")}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 4 ? "font-semibold text-danger" : ""}`}>{x.aRidosso}</td><td className="text-xs">{x.daRidurre.map((e) => `${gg(e.inizio)}: ${e.percentuale}%`).join(", ")}</td><td className="text-right font-mono">{x.giorniDaRidurre || ""}</td><td className="text-right font-mono">{x.giorniRidotti ? num(x.giorniRidotti, 0) : ""}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className={`text-right font-mono ${x.inPiu ? "font-semibold text-danger" : ""}`}>{x.inPiu ? num(x.inPiu, 0) : ""}</td>{conCaso && <td><SegnaCaso controllo="CARENZA" chiave={kc(x)} titolo={`${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`} stato={sk.di(kc(x))} /></td>}</tr>)}
-          {!xs.length && <tr><td colSpan={conCaso ? 10 : 9} className="text-ok">{vuoto}</td></tr>}
-        </tbody>
-      </table>
-    </>);
     corpo = (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tessera l="Persone con malattia" href="#carenza-tutti" v={num(c.length, 0)} g={{ cosa: `SIC di ${dove} con almeno un evento di malattia o una carenza pagata nel ${anno}.`, da, come: "Conta le persone con malattia nei calendari dell'anno o con una voce di carenza in busta." }} />
-          <Tessera l="Carenza piena pagata" href="#carenza-tutti" v={`${num(c.reduce((s, x) => s + x.pagatoPieno, 0), 0)} €`} g={{ cosa: "Quanto è stato pagato di carenza al 100%.", da: ARCHIVIO, come: "Somma delle voci \"Carenza malattia\" e \"Carenza malattia 100%\" delle buste con il calendario dell'anno.", perche: "I primi tre giorni di ogni malattia sono a carico dell'azienda." }} />
-          <Tessera l="Da verificare" href="#carenza-da-verificare" v={num(seg.length, 0)} rosso={seg.length > 0} g={{ cosa: "Persone con almeno un giorno di carenza che andava ridotto e risulta pagato pieno.", da, come, perche: "Sono i casi da girare all'ufficio paghe." }} />
-          <Tessera l="Pagato in più (stima)" href="#carenza-da-verificare" v={`${num(seg.reduce((s, x) => s + x.inPiu, 0), 0)} €`} rosso={seg.length > 0} g={{ cosa: "Quanto, a stima, è stato pagato di carenza oltre la regola del contratto.", da, come: "Per ogni giorno da ridurre: valore di un giorno di carenza × la parte che non andava pagata, meno le riduzioni già fatte in busta.", perche: "È un ordine di grandezza: il conto preciso lo fa l'ufficio paghe con i certificati." }} />
+          <Tessera l="Persone con carenza" href="#carenza-tutti" v={num(c.length, 0)} g={{ cosa: `SIC di ${dove} con almeno una carenza di malattia pagata nel ${anno}.`, da, come: "Conta le persone con una voce di carenza di malattia nelle buste dell'anno." }} />
+          <Tessera l="Carenza piena pagata" href="#carenza-tutti" v={`${num(c.reduce((s, x) => s + x.pagatoPieno, 0), 0)} €`} g={{ cosa: "Quanto è stato pagato di carenza al 100%.", da: ARCHIVIO, come: "Somma delle voci di carenza di malattia pagate al 100% nelle buste dell'anno.", perche: "I primi tre giorni di ogni malattia sono a carico dell'azienda." }} />
+          <Tessera l={`Da verificare (${attive})`} href="#carenza-da-verificare" v={num(seg.length, 0)} rosso={seg.length > 0} g={{ cosa: `Persone delle station dove la riduzione è applicata (${attive}) con un evento dal quarto in poi pagato più della regola.`, da, come, perche: "Sono domande per l'ufficio paghe: di solito è un evento che loro non contano (una continuazione, una ricaduta, una prognosi di 7 giorni) e che dalle buste non si vede." }} />
+          <Tessera l="Varrebbe nelle altre station" href="#carenza-station" v={`${num(potTot, 0)} €`} g={{ cosa: "Quanto si sarebbe trattenuto, a stima, applicando la regola anche nelle station dove oggi non è applicata.", da, come: "Per ogni evento dal quarto in poi: importo pagato × la parte che la regola non paga.", perche: "Non è un errore dell'ufficio paghe e non è un risparmio: serve a decidere se attivare la misura, e quei soldi vanno redistribuiti (art. 38)." }} />
         </div>
-        <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">{regola} Dai calendari non si vedono la prognosi scritta sul certificato né i ricoveri: per questo è un segnale da verificare, non un errore certo.</p>
-        <Sezione id="carenza-da-verificare" titolo="Da verificare: carenza piena dove andava ridotta" g={{ cosa: "Una riga per persona con giorni di carenza da ridurre non ridotti in busta. \"Eventi da ridurre\" dice la data di inizio di ogni evento e la percentuale dovuta. Il nome apre tutti i cedolini della persona, con il calendario.", da, come, perche: "Sono i casi da girare all'ufficio paghe, con le date per controllare i certificati." }} nota={"Se un evento era un ricovero o aveva una prognosi iniziale lunga, la riduzione non si applica: segnalo come gestito." + GESTITI}>
-          {tab(segTutti, "Nessun caso: le riduzioni dovute risultano applicate.", true)}
+        <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">{regola} <b>{nonDaSola}</b> Oggi la riduzione risulta applicata a: <b>{attive}</b> (si cambia in Impostazioni → Configurazione, voce «carenza.sedi.attive»). Eventi con il certificato nel registro: {riep.conCertificato} su {riep.eventi}; per gli altri la durata è ricostruita dalle buste.</p>
+        <Sezione id="carenza-station" titolo="Dove la riduzione si vede in busta, station per station" g={{ cosa: "Per ogni station: quante persone hanno almeno 4 eventi contati dalla regola, quanti eventi dal quarto in poi, quanti l'ufficio paghe ne ha ridotti e quanti ne ha pagati al 100%.", da, come: come + " «Ridotti» conta le voci al 75%, 25%, 37,5% e non retribuite; il 50% da solo è quasi sempre la metà paga dopo i mesi a paga intera, un'altra regola.", perche: "Si vede subito dove la misura è applicata e dove no: non è un errore di calcolo, è una misura accesa in una sede e non nelle altre." }}>
+          <table className="table-base text-sm" data-tabella-intera>
+            <thead><tr><th>Station</th><th>Riduzione applicata</th><th className="text-right">Persone con almeno 4 eventi</th><th className="text-right">Eventi dal quarto in poi</th><th className="text-right">Ridotti dall&apos;ufficio paghe</th><th className="text-right">Dal quarto, pagati al 100%</th><th className="text-right">Oltre la regola (stima) €</th></tr></thead>
+            <tbody>{stz.map((x) => <tr key={x.station}><td className="font-semibold">{x.station}</td><td>{x.attiva ? <span className="badge-ok">sì</span> : "no"}</td><td className="text-right font-mono">{x.persone4}</td><td className="text-right font-mono">{x.eventiDal4}</td><td className="text-right font-mono">{x.ridotti}</td><td className="text-right font-mono">{x.pieni}</td><td className="text-right font-mono">{num(x.importo, 0)}</td></tr>)}</tbody>
+            <tfoot><tr className="font-bold"><td>Totale</td><td></td><td className="text-right font-mono">{stz.reduce((a, x) => a + x.persone4, 0)}</td><td className="text-right font-mono">{stz.reduce((a, x) => a + x.eventiDal4, 0)}</td><td className="text-right font-mono">{stz.reduce((a, x) => a + x.ridotti, 0)}</td><td className="text-right font-mono">{stz.reduce((a, x) => a + x.pieni, 0)}</td><td className="text-right font-mono">{num(stz.reduce((a, x) => a + x.importo, 0), 0)}</td></tr></tfoot>
+          </table>
         </Sezione>
-        <Sezione id="carenza-tutti" titolo={`Malattia e carenza per persona, ${anno}`} g={{ cosa: "Tutte le persone con malattia nell'anno: eventi, quanti a ridosso del riposo, carenza pagata.", da, come, perche: "Per vedere chi si avvicina al quarto evento e quanto costa la carenza." }}>
-          {tab(c, "Nessuna malattia nei calendari dell'anno.")}
+        <Sezione id="carenza-da-verificare" titolo={`Da verificare: dove la riduzione è applicata (${attive})`} g={{ cosa: "Una riga per persona con almeno un evento dal quarto in poi pagato più della regola, in una station dove la riduzione è applicata. Per ogni evento: la data d'inizio, la percentuale dovuta e quella pagata. Il nome apre tutti i cedolini della persona.", da, come, perche: "Di solito l'ufficio paghe conta un evento in meno: il primo della lista è quello da chiedere, gli altri ne sono la conseguenza." }} nota="Con i certificati nel registro i casi che erano continuazioni, ricadute o prognosi di 7 giorni spariscono da soli: per i mesi senza certificati restano da chiedere all'ufficio paghe.">
+          {altre(segTutti.length)}
+          <table className="table-base text-sm">
+            <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">Contati dalla regola</th><th>Eventi pagati più della regola</th><th className="text-right">Oltre la regola (stima) €</th><th /></tr></thead>
+            <tbody>
+              {prime(segTutti).map((x) => <tr key={x.codice} className={sk.gestito(kc(x)) ? "opacity-60" : ""}><td>{persona(x.codice, x.nome, "SIC")}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className="text-right font-mono">{x.aRidosso}</td><td className="text-xs">{passi(x, true)}</td><td className="text-right font-mono font-semibold text-danger">{num(x.inPiu)}</td><td><SegnaCaso controllo="CARENZA" chiave={kc(x)} titolo={`${x.nome} (${x.station}): carenza ${anno}`} stato={sk.di(kc(x))} /></td></tr>)}
+              {!segTutti.length && <tr><td colSpan={7} className="text-ok">Nessun caso: dove la riduzione è applicata risulta fatta.</td></tr>}
+            </tbody>
+            {segTutti.length > 0 && <tfoot><tr className="font-bold"><td>Totale</td><td>{segTutti.length} persone</td><td></td><td></td><td></td><td className="text-right font-mono">{num(segTutti.reduce((a, x) => a + x.inPiu, 0))}</td><td /></tr></tfoot>}
+          </table>
         </Sezione>
+        <Sezione id="carenza-potenziale" titolo="Nelle altre station: quanto varrebbe la riduzione" g={{ cosa: "Le persone delle station dove la riduzione non è applicata che hanno eventi dal quarto in poi: quanto si sarebbe trattenuto applicandola.", da, come, perche: "Non sono errori e non sono soldi da recuperare: è il peso della misura se si decide di attivarla, con la verifica sindacale che l'articolo chiede." }}>
+          {altre(pot.length)}
+          <table className="table-base text-sm">
+            <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">Contati dalla regola</th><th className="text-right">Dal quarto in poi</th><th className="text-right">Varrebbe (stima) €</th></tr></thead>
+            <tbody>
+              {prime(pot).map((x) => <tr key={x.codice}><td>{persona(x.codice, x.nome, "SIC")}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 7 ? "font-semibold" : ""}`}>{x.aRidosso}</td><td className="text-right font-mono">{x.daRidurre.filter((e) => !e.attiva).length}</td><td className="text-right font-mono">{num(x.potenziale)}</td></tr>)}
+              {!pot.length && <tr><td colSpan={6} className="text-ok">Nessuno.</td></tr>}
+            </tbody>
+            {pot.length > 0 && <tfoot><tr className="font-bold"><td>Totale</td><td>{pot.length} persone</td><td className="text-right font-mono">{pot.reduce((a, x) => a + x.eventi, 0)}</td><td className="text-right font-mono">{pot.reduce((a, x) => a + x.aRidosso, 0)}</td><td className="text-right font-mono">{pot.reduce((a, x) => a + x.daRidurre.filter((e) => !e.attiva).length, 0)}</td><td className="text-right font-mono">{num(potTot)}</td></tr></tfoot>}
+          </table>
+        </Sezione>
+        <Sezione id="carenza-tutti" titolo={`Carenza per persona, ${anno}`} g={{ cosa: "Tutte le persone con una carenza di malattia nell'anno: eventi, quanti contati dalla regola, giorni e importi pagati pieni e ridotti.", da, come, perche: "Per vedere chi si avvicina al quarto evento e quanto costa la carenza." }}>
+          {altre(c.length)}
+          <table className="table-base text-sm">
+            <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Eventi</th><th className="text-right">Contati dalla regola</th><th className="text-right">Giorni pieni</th><th className="text-right">Giorni ridotti</th><th className="text-right">Carenza piena €</th><th className="text-right">Carenza ridotta €</th></tr></thead>
+            <tbody>
+              {prime(c).map((x) => <tr key={x.codice}><td>{persona(x.codice, x.nome, "SIC")}</td><td>{x.station}</td><td className="text-right font-mono">{x.eventi}</td><td className={`text-right font-mono ${x.aRidosso >= 4 ? "font-semibold" : ""}`}>{x.aRidosso}</td><td className="text-right font-mono">{x.giorniPieni || ""}</td><td className="text-right font-mono">{x.giorniRidotti || ""}</td><td className="text-right font-mono">{num(x.pagatoPieno)}</td><td className="text-right font-mono">{x.pagatoRidotto ? num(x.pagatoRidotto) : ""}</td></tr>)}
+              {!c.length && <tr><td colSpan={8} className="text-ok">Nessuna carenza nelle buste dell&apos;anno.</td></tr>}
+            </tbody>
+            {c.length > 0 && <tfoot><tr className="font-bold"><td>Totale</td><td>{c.length} persone</td><td className="text-right font-mono">{c.reduce((a, x) => a + x.eventi, 0)}</td><td className="text-right font-mono">{c.reduce((a, x) => a + x.aRidosso, 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.giorniPieni, 0), 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.giorniRidotti, 0), 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.pagatoPieno, 0), 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.pagatoRidotto, 0), 0)}</td></tr></tfoot>}
+          </table>
+        </Sezione>
+        <p className="text-sm">I certificati (tipo, prognosi, chi è assente oggi) sono in <Link className="font-semibold text-brand underline" href="/personale-assenze/certificati">Assenze e infortuni → Certificati di malattia</Link>.</p>
       </>
     );
   } else if (vista === "std") {

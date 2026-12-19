@@ -13,6 +13,7 @@ import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
 import { inValidazioneOltre, scaduta } from "@/domain/compliance/stato";
 import { controllaAreaC } from "@/domain/telepass/areaC";
 import { datiAnomalie, datiAssenze, datiCarenza, datiForfait } from "@/lib/personale/controlliBuste";
+import { trackingSenzaCertificato } from "@/lib/personale/certificati";
 import { datiConfronto } from "@/lib/personale/confronto";
 import { datiOreAdecco } from "@/lib/personale/oreAdecco";
 import { scadenzeMezzi } from "@/lib/flotta/scadenze";
@@ -93,11 +94,19 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     copertura: copBuste,
     guida: { cosa: "Buste con netto zero o negativo, emesse oltre un mese dopo la cessazione, o con più trasferte dei giorni lavorati.", da: ARCHIVIO, come: "Tre ricerche sui cedolini dell'anno.", perche: "Sono segnali da guardare caso per caso, non errori certi." } });
   const carT = carenza?.filter((x) => x.segnale) ?? null, car = carT?.filter((x) => aperto("CARENZA")(chiaveCaso.carenza(x, anno))) ?? null;
-  metti({ id: "carenza", gruppo: "Buste paga", titolo: "Carenza di malattia pagata piena dove andava ridotta", casi: car ? car.length : null,
-    dettaglio: car?.length ? `pagato in più, a stima, ${euro(car.reduce((a, x) => a + x.inPiu, 0))}${gestiti(carT!.length, car.length)}` : `nessun caso aperto${gestiti(carT?.length ?? 0, 0)}`, href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
+  const varrebbe = carenza ? carenza.reduce((a, x) => a + x.potenziale, 0) : 0;
+  metti({ id: "carenza", gruppo: "Buste paga", titolo: "Carenza di malattia: riduzioni da verificare dove sono applicate", casi: car ? car.length : null,
+    dettaglio: (car?.length ? `oltre la regola, a stima, ${euro(car.reduce((a, x) => a + x.inPiu, 0))}${gestiti(carT!.length, car.length)}` : `nessun caso aperto${gestiti(carT?.length ?? 0, 0)}`) + (varrebbe > 0.5 ? `; nelle station dove la riduzione non è applicata varrebbe ${euro(varrebbe)} (non è un errore)` : ""), href: `/personale-buste/controlli?vista=carenza&station=tutte&anno=${anno}`,
     copertura: copBuste && `solo SIC; ${copBuste}`,
     impattoEuro: car ? car.reduce((a, x) => a + x.inPiu, 0) : undefined,
-    guida: { cosa: "Persone con giorni di carenza che per contratto andavano ridotti e risultano pagati pieni.", da: "l'Archivio buste: calendari dei LUL e voci di carenza", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente.", perche: "Dai calendari non si vedono prognosi e ricoveri: è un segnale da girare all'ufficio paghe." } });
+    guida: { cosa: "Persone delle station dove la riduzione della carenza è applicata (Configurazione: carenza.sedi.attive) con un evento dal quarto in poi pagato più della regola.", da: "l'Archivio buste (voci di carenza con le date del certificato, calendari dei LUL) e il registro dei certificati di malattia", come: "CCNL Logistica, art. 54 bis: per le malattie brevi che iniziano a ridosso di un giorno non lavorativo, dal quarto evento dell'anno i primi tre giorni si pagano al 75%, poi 50%, 25%, niente. La riduzione non scatta da sola: serve la verifica in azienda con i sindacati del territorio.", perche: "Sono domande per l'ufficio paghe, non errori certi: di solito è un evento che loro non contano. Nelle altre station pagare al 100% è corretto, e i soldi trattenuti andrebbero comunque redistribuiti (art. 38)." } });
+  // tracking contro certificati di malattia: solo se il registro copre tutto il mese, altrimenti il dato manca
+  const malTrack = soloAnno ? null : await prova(() => trackingSenzaCertificato());
+  if (!soloAnno) metti({ id: "malattia-certificati", gruppo: "Buste paga", titolo: "Malattia nel tracking senza certificato", casi: malTrack?.coperto ? malTrack.senzaCertificato : null,
+    dettaglio: !malTrack ? "registro dei certificati o tracking non ancora caricati" : malTrack.coperto ? `${mm(malTrack.mese)}: ${malTrack.senzaCertificato} persone con malattia nel tracking e nessun certificato; ${malTrack.senzaOre} con un certificato e zero ore di malattia` : `${mm(malTrack.mese)}: il registro dei certificati non copre tutto il mese`,
+    href: malTrack ? `/personale-assenze/certificati?mese=${malTrack.mese}#tracking` : "/personale-assenze/certificati",
+    copertura: malTrack ? `${malTrack.conMalattia} persone con ore di malattia nel tracking del mese (7 station Amazon, SIC)` : undefined,
+    guida: { cosa: "Persone con ore di malattia nel tracking dell'ultimo mese salvato e nessun certificato nel registro per quel mese.", da: "il tracking salvato con Presenze → Fine mese e il registro dei certificati di malattia", come: "Si abbinano per codice fiscale; conta chi ha ore di malattia e nessun certificato tra il primo e l'ultimo giorno del mese.", perche: "Una malattia senza certificato va chiarita prima che il mese vada in busta." } });
   const diff = confronto?.mese ? confronto.righe.filter((r) => "esito" in r && r.esito !== "UGUALE").length : null;
   metti({ id: "tracking", gruppo: "Buste paga", titolo: "Ore del tracking diverse dalla busta", casi: diff,
     dettaglio: confronto?.mese ? `mese di lavoro ${confronto.mese.split("-").reverse().join("/")}` : "manca un mese con tracking e busta insieme", href: "/personale-buste?scheda=tracking",
