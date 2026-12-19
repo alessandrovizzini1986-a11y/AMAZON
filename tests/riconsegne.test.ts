@@ -105,9 +105,7 @@ describe("riconsegne dei furgoni (ramp down)", () => {
     expect(readFileSync("src/lib/flotta/riconsegne.ts", "utf8")).toContain("flotta.riconsegne.destinatario");
     // la pagina la apre solo chi gestisce i mezzi
     expect(readFileSync("src/app/(app)/vehicles/riconsegne/page.tsx", "utf8")).toContain('assertCan(user, "vehicle.manage")');
-    // le tabelle restano intere: accorciate prima dell'accensione della pagina davano l'errore React #418 (vedi Vista.tsx)
     const vista = readFileSync("src/app/(app)/vehicles/riconsegne/Vista.tsx", "utf8");
-    expect(vista.match(/<table /g)?.length).toBe(vista.match(/<table [^>]*data-tabella-intera/g)?.length);
     // ogni salvataggio restituisce il piano riletto, e la pagina lo mostra senza aspettare una rilettura
     const azioni = readFileSync("src/app/(app)/vehicles/riconsegne/actions.ts", "utf8");
     expect(azioni.match(/Promise<RigaRiconsegna\[\]>/g)?.length).toBe(2);

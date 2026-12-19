@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { etichetteColonne } from "@/domain/tabelleMobile";
 import { quandoLibero } from "./quandoLibero";
 import { daAccorciare, eRigaTotale, etichettaComando } from "@/domain/tabelleCorte";
+import { accesa } from "./accesa";
 
 const STRETTO = "(max-width: 639px)";
 /** Testo dell'intestazione senza la "i" delle spiegazioni e senza le frecce dell'ordinamento. */
@@ -40,18 +41,37 @@ async function etichetta(t: HTMLTableElement, mobile: boolean, ancora: () => boo
   }
 }
 
+/** Il punto a cui porta l'ancora dell'indirizzo, se c'è. */
+function puntoAncora(): HTMLElement | null {
+  if (location.hash.length < 2) return null;
+  try { return document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return null; }
+}
+
+/**
+ * Ogni quanto si riprova ad accorciare le tabelle il cui pezzo di pagina non è ancora acceso: fitto per i primi 3 secondi
+ * (il pulsante arriva al più 120 ms dopo l'accensione), poi una volta al secondo. Un tentativo costa un evento per tabella.
+ */
+const RIPROVA_FITTA = 120, RIPROVE_FITTE = 25, RIPROVA_RADA = 1000;
+
 /**
  * Tabelle lunghe: le prime righe e un pulsante «Mostra tutte le N righe» (regola in domain/tabelleCorte, righe nascoste dal
  * CSS con `data-corta`). Il pulsante sta in una <caption> in fondo alla tabella: React non la conosce e non la tocca.
+ *
+ * La <caption> è un elemento in più, e si aggiunge solo quando React ha già acceso quel pezzo di pagina (`accesa`): messa
+ * prima, React trovava la tabella diversa da come l'aveva mandata il server e ridisegnava la pagina da capo (errore #418,
+ * misurato il 19/12/2026: 59 caricamenti su 60 con un telefono lento, 0 su 60 aspettando). Fino ad allora la tabella
+ * resta intera, senza attributi: righe nascoste e pulsante arrivano insieme.
+ * Risponde "aspetta" (da riprovare tra poco), "accorciata" (appena fatto) o null.
  */
-function accorcia(t: HTMLTableElement) {
+function accorcia(t: HTMLTableElement): "aspetta" | "accorciata" | null {
   const comando = t.querySelector<HTMLElement>(":scope > caption[data-corta-comando]");
   const corpo = t.tBodies.length === 1 ? t.tBodies[0] : null;
   const righe = corpo?.rows.length ?? 0;
   if (!corpo || t.hasAttribute("data-tabella-intera") || t.parentElement?.closest("table") || !daAccorciare(righe)) {
     if (comando) { comando.remove(); t.removeAttribute("data-corta"); t.removeAttribute("data-aperta"); }
-    return;
+    return null;
   }
+  if (!comando && !accesa(t)) return "aspetta";
   const ultima = corpo.rows[righe - 1];
   if (eRigaTotale(ultima.cells[0]?.textContent ?? "")) { if (!ultima.hasAttribute("data-riga-totale")) ultima.setAttribute("data-riga-totale", ""); }
   if (t.getAttribute("data-corta") !== String(righe)) t.setAttribute("data-corta", String(righe));
@@ -66,14 +86,23 @@ function accorcia(t: HTMLTableElement) {
       if (!aperta) t.scrollIntoView({ block: "nearest" });
     });
     c.appendChild(b); t.appendChild(c);
+    // l'ancora dell'indirizzo porta a una riga di questa tabella: la tabella nasce aperta, così la riga resta in vista
+    const punto = puntoAncora();
+    if (punto && punto !== t && t.contains(punto)) t.setAttribute("data-aperta", "");
   }
   const aperta = t.hasAttribute("data-aperta"), scritta = etichettaComando(righe, aperta);
   if (b.textContent !== scritta) b.textContent = scritta;
   b.setAttribute("aria-expanded", String(aperta));
+  return comando ? null : "accorciata";
 }
 
 /** L'indirizzo per cui l'ancora è già stata seguita: chi poi chiude la sezione a mano non se la vede riaprire al primo filtro. */
 let ancoraSeguita: string | null = null;
+/**
+ * Riporta in vista il punto dell'ancora, finché l'utente non ha toccato la pagina: una tabella sopra che si accorcia più
+ * tardi (il suo pezzo di pagina si è acceso dopo) lo sposta.
+ */
+let riporta: (() => void) | null = null;
 
 /**
  * Un collegamento che porta a un punto dentro una sezione chiusa (o a una riga nascosta di una tabella lunga) la apre.
@@ -82,8 +111,7 @@ let ancoraSeguita: string | null = null;
 function apriAncora(ev?: Event) {
   if (location.hash.length < 2) return;
   if (!ev && ancoraSeguita === location.href) return;
-  let el: HTMLElement | null = null;
-  try { el = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return; }
+  const el = puntoAncora();
   if (!el) return;
   ancoraSeguita = location.href;
   let dentro = false;
@@ -101,6 +129,7 @@ function apriAncora(ev?: Event) {
   const vai = () => { if (!toccata && punto.isConnected && Math.abs(punto.getBoundingClientRect().top) > 140) punto.scrollIntoView({ block: "start" }); };
   if (dentro) punto.scrollIntoView({ block: "start" });
   for (const ms of [350, 1200]) setTimeout(vai, ms);
+  riporta = vai;
 }
 
 /**
@@ -112,11 +141,25 @@ export function TabelleMobile() {
     const mq = window.matchMedia(STRETTO);
     let attesa: ReturnType<typeof setTimeout> | null = null;
     let giro = 0;
+    let riprova: ReturnType<typeof setTimeout> | null = null, tentativi = 0;
+    // le tabelle lunghe; quelle il cui pezzo di pagina non è ancora acceso si riprovano tra poco, finché ce ne sono
+    const corte = () => {
+      let aspetta = false, nuove = false;
+      for (const t of document.querySelectorAll<HTMLTableElement>("main table")) {
+        const esito = accorcia(t);
+        if (esito === "aspetta") aspetta = true; else if (esito === "accorciata") nuove = true;
+      }
+      if (nuove) riporta?.();
+      if (riprova !== null) { clearTimeout(riprova); riprova = null; }
+      if (aspetta) riprova = setTimeout(() => { riprova = null; tentativi++; corte(); }, tentativi < RIPROVE_FITTE ? RIPROVA_FITTA : RIPROVA_RADA);
+      else tentativi = 0;
+    };
     const passa = async () => {
       attesa = null;
       const mio = ++giro;
       // prima le tabelle lunghe (anche quelle «larghe»): così il telefono etichetta lo stesso numero di righe
-      for (const t of document.querySelectorAll<HTMLTableElement>("main table")) accorcia(t);
+      tentativi = 0;
+      corte();
       apriAncora();
       // su schermo largo le etichette non servono: si tolgono solo i ruoli messi per il telefono
       for (const t of document.querySelectorAll<HTMLTableElement>('main table:not([data-tabella="larga"])')) {
@@ -144,7 +187,7 @@ export function TabelleMobile() {
     const dopoLaStampa = () => { for (const d of document.querySelectorAll<HTMLDetailsElement>("main details[data-aperta-per-stampa]")) { d.open = false; d.removeAttribute("data-aperta-per-stampa"); } };
     window.addEventListener("beforeprint", primaDiStampare);
     window.addEventListener("afterprint", dopoLaStampa);
-    return () => { giro++; annulla(); oss.disconnect(); mq.removeEventListener("change", chiedi); window.removeEventListener("hashchange", apriAncora); document.removeEventListener("click", stessaAncora); window.removeEventListener("beforeprint", primaDiStampare); window.removeEventListener("afterprint", dopoLaStampa); if (attesa !== null) clearTimeout(attesa); };
+    return () => { giro++; annulla(); oss.disconnect(); mq.removeEventListener("change", chiedi); window.removeEventListener("hashchange", apriAncora); document.removeEventListener("click", stessaAncora); window.removeEventListener("beforeprint", primaDiStampare); window.removeEventListener("afterprint", dopoLaStampa); if (attesa !== null) clearTimeout(attesa); if (riprova !== null) clearTimeout(riprova); };
   }, []);
   return null;
 }
