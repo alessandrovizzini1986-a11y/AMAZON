@@ -16,7 +16,11 @@ const nextConfig: NextConfig = {
   },
   // sito privato: ogni risposta dice ai motori (di ricerca e di IA) di non indicizzare, non archiviare e non usare i contenuti
   async headers() {
-    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" }] }];
+    return [
+      { source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" }] },
+      // il riquadro del giro dal telefono si può aprire solo dentro la pagina del portale Amazon, in nessun altro sito
+      { source: "/giro-portale/telefono", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors https://logistics.amazon.it" }] },
+    ];
   },
   experimental: {
     // pagine preparate in anticipo (al passaggio del mouse) valide 1 minuto invece di 5: così non si vedono dati vecchi

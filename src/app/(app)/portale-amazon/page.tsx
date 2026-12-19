@@ -4,13 +4,14 @@ import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { db } from "@/lib/db";
 import { FONTI } from "@/lib/portale-sync/catalogo";
-import { PORTALE, VERSIONE_SEGNALIBRO } from "@/lib/portale-sync/giro";
+import { PORTALE, VERSIONE_COMPLETA } from "@/lib/portale-sync/giro";
 import { CATEGORIE, NOMI_CATEGORIA, confronto, oggiDi, type ConfrontoStazione, type OggiProvvisorio } from "@/lib/portale-sync/rotte-vs-forecast";
 import { ColonneAffiancate } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { impostazioniGiro, oggiRoma, requireGiro, rotteForecastSettimana, scadenzeGiro, statoDatiAmazon } from "@/lib/portale-sync/server";
 import { can, type Action } from "@/lib/rbac";
 import { Segnalibro } from "./Segnalibro";
+import { Esplodi } from "@/components/Esplodi";
 import { ApriDaHash } from "@/components/ApriDaHash";
 import { FileRecupero } from "./FileRecupero";
 import { HarmonyZip } from "./HarmonyZip";
@@ -112,7 +113,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
   ]);
   // chi ha già fatto un giro con il preferito di prima lo deve rifare una volta: il sito glielo dice finché non lo vede fare un giro con quello nuovo
   const versioneMia = mioGiro ? Number((mioGiro.avvisi as { versionePreferito?: number } | null)?.versionePreferito ?? 2) : null;
-  const preferitoVecchio = versioneMia !== null && versioneMia < VERSIONE_SEGNALIBRO;
+  const preferitoVecchio = versioneMia !== null && versioneMia < VERSIONE_COMPLETA;
   const provaOk = hg.prova.filter((g) => g.kmTornano !== false && (!g.sito || (g.sito.rotte === g.rotte && Math.abs(g.sito.km - g.km) <= 0.5)));
   const provaNo = hg.prova.filter((g) => !provaOk.includes(g));
   const peak = await incentiviPeak(oggi).catch(() => null);
@@ -152,6 +153,22 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
           </p>
         )}
         <Segnalibro />
+        <div className="mt-3">
+          <Esplodi dentro id="telefono" titolo="Fare il giro dal telefono" riassunto="Stesso preferito: sul telefono il giro gira in un riquadro sopra la pagina di Amazon, in una scheda sola">
+            <p className="mb-2 text-ink-muted">Sul telefono due schede non lavorano insieme (quella in secondo piano viene messa in pausa): per questo lì il preferito non apre una finestra, ma un riquadro del sito sopra la pagina di Amazon. Le letture e i controlli sono gli stessi del computer.<Guida
+              cosa="come si fa il giro del portale dal telefono"
+              da="lo stesso preferito del computer, dalla versione del 19/12/2026"
+              come="il preferito mette il sito in un riquadro sopra la pagina di Amazon e tiene lo schermo acceso; il riquadro si collega al sito con «Collega» (una scheda del sito si apre e si richiude) e poi fa il giro di sempre. I PDF delle fatture, dal telefono, non vanno nell'archivio condiviso: le fatture si registrano lo stesso"
+              perche="per non dover aspettare di essere al computer: il portale cancella i dati dopo qualche settimana" /></p>
+            <ol className="list-decimal pl-5">
+              <li><b>Una volta sola, metti il preferito sul telefono.</b> Con Chrome e lo stesso account Google del computer i preferiti arrivano da soli: rifai prima il preferito sul computer (trascina di nuovo il pulsante qui sopra), così sul telefono arriva quello nuovo. Altrimenti: premi «Copia il preferito» qui sopra dal telefono, aggiungi una pagina qualsiasi ai preferiti, modificala, chiamala «FleetDSP giro» e incolla il codice al posto dell&apos;indirizzo.</li>
+              <li>Dal telefono apri <a className="font-semibold underline" href={`${PORTALE}/performance`} target="_blank" rel="noopener noreferrer">logistics.amazon.it</a> ed entra come sempre.</li>
+              <li><b>Premi il preferito sulla pagina di Amazon.</b> Su Chrome per Android: tocca la barra dell&apos;indirizzo, scrivi «FleetDSP» e tocca la riga con la stella (dal menu dei preferiti non parte). Su iPhone con Safari: apri i preferiti e toccalo.</li>
+              <li>Nel riquadro premi <b>«Collega al sito e parti»</b>: si apre per un attimo una scheda del sito e si richiude. Se ti chiede di entrare nel sito, entra, torna alla scheda di Amazon e premi di nuovo «Collega».</li>
+              <li>Lascia la scheda in primo piano finché non dice «Giro finito», poi «Chiudi». Se esci a metà il giro si mette in pausa: non si perde niente, quello che è già letto è salvato e il giro dopo riparte da lì.</li>
+            </ol>
+          </Esplodi>
+        </div>
         <p className="mt-2 text-xs text-ink-muted">Se il browser blocca la finestra, consenti i popup per logistics.amazon.it. Se Amazon chiede di rifare il login o mostra una verifica, il giro si ferma da solo e lo dice: si riprende con il giro dopo, da dove si era fermato.</p>
         {ultimo && <p className="mt-2 text-xs text-ink-muted">Ultimo giro: {quando(ultimo.creatoIl)}{ultimo.completato ? `, ${ultimo.nuove.toLocaleString("it-IT")} righe salvate` : ", non finito"}.</p>}
       </section>
