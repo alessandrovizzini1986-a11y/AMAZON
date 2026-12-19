@@ -629,3 +629,8 @@ main table > caption[data-corta-comando] > button { padding: 0.375rem 0.875rem; 
   main table > caption[data-corta-comando] { display: none; }
   details > :not(summary) { display: revert !important; }
 }
+
+/* TabellaCorta: oltre la dodicesima riga si vede solo con «Mostra tutte» (a schermo; in stampa la tabella è intera). */
+@media screen {
+  .tabella-corta tbody tr:nth-child(n + 13) { display: none !important; }
+}

@@ -6,6 +6,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import { BadgeDato } from "@/components/BadgeDato";
 import { fabbisognoPersone, SETTIMANE_AVANTI } from "@/lib/personale/fabbisogno";
+import { AssentiOggi } from "./AssentiOggi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Persone per le rotte — FleetDSP" };
@@ -46,6 +47,8 @@ export default async function FabbisognoPage() {
         <NumeroDettaglio etichetta="Falsi allarmi nel backtest" valore={`${falsi} su ${mesiBt}`} href="#backtest"
           guida={{ cosa: "Mesi passati in cui l'allarme sarebbe scattato e invece le rotte sono state fatte con meno persone.", da: "buste paga (persone SIC e STD del mese) e fatture (rotte del mese)", come: "Persone per rotta del mese prima × rotte vere del mese, contro le persone vere; falso allarme = previsione oltre la soglia sopra il vero. La soglia viene dallo stesso backtest: è una prima taratura." }} />
       </div>
+
+      <AssentiOggi />
 
       <section id="tabella" className="card scroll-mt-4 p-4 md:p-5">
         <h2 className="text-[19px] font-semibold">Settimana per settimana<Guida cosa="Per ogni station e settimana: rotte previste, persone necessarie, persone disponibili se nessun contratto in scadenza viene rinnovato, e quanti rinnovi servono come minimo." da={da}

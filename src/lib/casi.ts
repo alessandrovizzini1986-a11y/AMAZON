@@ -29,7 +29,7 @@ export async function casiAttuali(anno = Number(oggiRoma().slice(0, 4)), { soloA
     ...anomalie.netto.map((x): Caso => ({ controllo: "NETTO", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
     ...anomalie.cessati.map((x): Caso => ({ controllo: "CESSATI", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
     ...anomalie.trasferte.map((x): Caso => ({ controllo: "TRASFERTE", chiave: chiaveCaso.busta(x), titolo: `${x.nome} (${x.station}), busta ${mm(x.mese)}`, href: b + "anomalie" })),
-    ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: chiaveCaso.carenza(x, anno), titolo: `${x.nome} (${x.station}): carenza da ridurre su ${x.giorniDaRidurre} giorni`, href: b + "carenza" })),
+    ...carenza.filter((x) => x.segnale).map((x): Caso => ({ controllo: "CARENZA", chiave: chiaveCaso.carenza(x, anno), titolo: `${x.nome} (${x.station}): carenza pagata più della regola dove la riduzione è applicata`, href: b + "carenza" })),
     ...compliance.filter((r) => scaduta(r, r.workflow, oggi)).map((r): Caso => ({ controllo: "COMPLIANCE", chiave: r.id, titolo: `${r.entita} ${r.area} · ${String(r.mese).padStart(2, "0")}/${r.anno} · ${r.folder}`, href: "/compliance" })),
     ...(dnr?.driver ?? []).map((x): Caso => ({ controllo: "DNR", chiave: chiaveCaso.dnr(x, dnr!.fine), titolo: `${x.nome} (${x.stazione}): ${x.dnrRecenti} DNR, ${x.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ogni mille`, href: "/costo-pacco/driver" })),
     // rotte pagate meno della tariffa: non dipendono dall'anno guardato, uguali nei due giri (registraCasi toglie i doppioni)

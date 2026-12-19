@@ -10,6 +10,7 @@ import { isPayroll } from "@/domain/costi/payroll";
 import { isAnagraficaCDL } from "@/domain/costi/anagrafica";
 import { isReportOreAdecco } from "@/domain/personale/oreAdecco";
 import { leggiQueryStd } from "@/domain/personale/std";
+import { isRegistroMalattie } from "@/domain/personale/certificati";
 import { isIntestazioneMog } from "@/domain/mog/mog";
 import { FOGLI_CONSUNTIVO } from "@/domain/consuntivo/completo";
 import { isCensimento, isMappaTelepass } from "@/domain/telepass/anagrafiche";
@@ -44,6 +45,7 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   mog: { id: "mog", nome: "File MOG di Adecco", href: "/costi/parametri#mog", zona: "Trascina qui il file MOG di Adecco", pagina: "Soldi → Costi → Parametri" },
   "mog-aumenti": { id: "mog-aumenti", nome: "Aumenti MOG", href: "/costi/parametri#mog", zona: "Trascina qui gli aumenti MOG (PDF e/o Excel)", pagina: "Soldi → Costi → Parametri" },
   std: { id: "std", nome: "Query STD-SL dell'agenzia", href: "/personale-buste?scheda=organico#std", zona: "Trascina qui la Query STD-SL dell'agenzia", pagina: "Persone → Buste paga → Somministrati" },
+  "certificati-malattia": { id: "certificati-malattia", nome: "Registro dei certificati di malattia", href: "/personale-assenze/certificati#carica", zona: null, pagina: "Persone → Assenze e infortuni → Certificati di malattia" },
   leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica", zona: null, pagina: "Persone → Anagrafica HR completa" },
   consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: "Soldi → Amazon → Rimborsi → Consuntivo" },
   forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: "Soldi → Amazon → Forecast" },
@@ -138,6 +140,7 @@ export function riconosciLettura(l: Lettura): Riconosciuto | null {
   if (haFoglio(f, "mobile ricaricabile") || haFoglio(f, "terminali")) return r("wind", "ha i fogli del file Wind (mobile ricaricabile, terminali)");
   if (si(() => isPresenzeGls(f) || isBadgebox(f))) return r("gls-mese", isBadgebox(f) ? "è l'export Badgebox di GLS" : "ha il foglio anagrafica e i fogli dei mesi delle presenze GLS");
   if (si(() => isGiornalieroGls(f) || isLogGls(f) || isTimbrature(f))) return r("gls-verifica", "è un file GLS del giornaliero, del log o delle timbrature");
+  if (si(() => f.some((s) => isRegistroMalattie(righe(s))))) return r("certificati-malattia", "ha le colonne Num. Cert., APPALTO e Iniz./Cont./Ricad./Ricovero del registro dei certificati");
   if (si(() => f.some((s) => leggiQueryStd(righe(s)).mancano[0] !== "intestazione con CDC e Matricola"))) return r("std", "ha le colonne CDC e Matricola della Query STD-SL");
   if (isZucchettiName(l.nome)) return r("presenze", "il nome è quello del file Zucchetti (Amazon_AAAA_MM_città)");
   if (stationFromName(l.nome) && tipoFromName(l.nome) && conIntestazione(f, (c) => c.includes("tipo"))) return { ...r("presenze", `il nome dice ${stationFromName(l.nome)} ${tipoFromName(l.nome)} e c'è la colonna «Tipo» del tracking`), station: stationFromName(l.nome) };

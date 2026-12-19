@@ -2665,3 +2665,36 @@ model RiconsegnaPrevista {
 
   @@index([giorno])
 }
+
+// Registro dei certificati di malattia (file «Malattie MM_Vn» dell'azienda, titolare 19/12/2026). Il file ha tutti i
+// clienti: qui entrano solo le righe delle nostre station (7 Amazon e GLS Castel Maggiore), scelte nel browser prima di
+// salvare. Niente diagnosi (il file non le ha). Solo super admin. Regole in src/domain/personale/certificati.ts.
+model CertificatoMalattia {
+  numero          String   @id // numero del certificato INPS
+  cf              String
+  nome            String
+  matricola       String   @default("")
+  station         String // DER1… | GLS
+  inizio          String // AAAA-MM-GG
+  fine            String?
+  rilascio        String?
+  prognosiClinica String?
+  tipo            String   @default("") // INIZIO | CONT | RICAD | RICOVERO | "" (non indicato)
+  file            String // il file da cui è arrivato la prima volta
+  caricatoIl      DateTime @default(now())
+
+  @@index([cf, inizio])
+  @@index([station, inizio])
+}
+
+// Un file del registro caricato: serve a dire fino a che giorno il registro è aggiornato e se ha buchi
+model CertificatiImport {
+  id         String   @id @default(cuid())
+  nomeFile   String
+  rilascioDa String // primo e ultimo giorno di rilascio dei certificati del file (tutte le righe nostre)
+  rilascioA  String
+  righe      Int // certificati nostri nel file
+  nuovi      Int // quelli che il sito non aveva
+  caricatoDa String
+  caricatoIl DateTime @default(now())
+}
