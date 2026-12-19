@@ -2639,3 +2639,29 @@ model IncentivoVerificaStato {
 
   @@id([stagioneId, inizioSettimana, ds])
 }
+
+// Ramp down dei furgoni (titolare 19/12/2026): il piano delle riconsegne ai noleggiatori, una riga per giorno, station e
+// noleggiatore. Lo carica la sessione dal testo del collega (scripts/carica-riconsegne-neon.mjs); nella pagina
+// Mezzi → Riconsegne si segna l'esito. Regole in src/domain/flotta/riconsegne.ts. Nessun nome di persona.
+model RiconsegnaPrevista {
+  id           String    @id @default(cuid())
+  giorno       String // AAAA-MM-GG
+  station      String // codice della station (DVN1…, GLS)
+  noleggiatore String // come nella scheda del mezzo (Vehicle.leasingCompany): "Avis", "ALD MT", "NoloExpress"…
+  contratto    String? // LT / MT / BT quando serve a distinguere (ALD LT)
+  quantita     Int
+  tipo         String    @default("RESTITUZIONE") // RESTITUZIONE (al noleggiatore) | SPOSTAMENTO (portati in un'altra station)
+  dove         String? // dove vanno portati, se non è la sede solita: "Bologna", "Rimini", "DER2"
+  nota         String?
+  targhe       String[] // targhe già note
+  stato        String    @default("DA_FARE") // DA_FARE | FATTO | PROBLEMA
+  fatti        Int? // quanti riconsegnati davvero (vuoto = tutti, se lo stato è FATTO)
+  esitoNota    String?
+  esitoDa      String?
+  esitoIl      DateTime?
+  ordine       Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([giorno])
+}

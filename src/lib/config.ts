@@ -21,6 +21,16 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, vedono i file riservati dell'archivio condiviso (buste, costi del personale, telefoni, GLS)",
   },
+  "flotta.riconsegne.destinatario": {
+    value: "",
+    type: "string",
+    description: "Riconsegne dei furgoni (Mezzi → Riconsegne): il nome di chi segue le restituzioni, messo nel saluto del messaggio WhatsApp («Ciao …»). Vuoto = saluto senza nome",
+  },
+  "flotta.riconsegne.whatsapp": {
+    value: "",
+    type: "string",
+    description: "Riconsegne dei furgoni: numero WhatsApp di chi segue le restituzioni, con il prefisso e senza spazi (es. 39333…). Vuoto = «Apri WhatsApp» fa scegliere la chat",
+  },
   "forecast.promemoria.utenti": {
     value: "[]",
     type: "string[]",

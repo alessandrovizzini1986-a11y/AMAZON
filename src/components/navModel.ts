@@ -44,6 +44,7 @@ export const GRUPPI: Gruppo[] = [
       // dal 18/12/2026 una voce sola «Mezzi» con le schede (giro del sito, punto 10): il menu Mezzi ha 3 voci
       { href: "/vehicles", label: "Mezzi", short: "Elenco", icon: "fleet", perm: "vehicle.view", descr: "dove si trova ogni targa", sez: "mezzi" },
       { href: "/orders", label: "Furgoni in arrivo", short: "In arrivo", icon: "orders", perm: "orders.view", descr: "ordini ai noleggiatori", sez: "mezzi" },
+      { href: "/vehicles/riconsegne", label: "Furgoni da riconsegnare", short: "Riconsegne", icon: "orders", perm: "vehicle.manage", descr: "ramp down: cosa torna ai noleggiatori, giorno per giorno", sez: "mezzi" },
       { href: "/officine", label: "Officine", icon: "wrench", perm: "officine.view", descr: "officine e carrozzerie autorizzate", sez: "mezzi" },
       { href: "/vehicles/listini", label: "Listini noleggiatori", short: "Listini", icon: "receipt", perm: "vehicle.manage", descr: "tariffe e confronto per classe", sez: "mezzi" },
       { href: "/vehicles/aggiorna", label: "Aggiorna da Lista Targhe", icon: "import", perm: "import.run", descr: "attivi, cessati e canoni dal file", sez: "mezzi" },
