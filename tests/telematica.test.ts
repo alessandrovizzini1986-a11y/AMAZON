@@ -146,7 +146,7 @@ describe("menu per utente (flag del super admin)", () => {
     expect(bloccato("/telematica/mappa", ["/telematica"])).toBe(false);
   });
   it("se la pagina iniziale è nascosta si atterra altrove, mai in un giro a vuoto", () => {
-    expect(paginaIniziale("ADMIN")).toBe("/home"); expect(paginaIniziale("ADMIN", ["/home"])).toBe("/dashboard");
+    expect(paginaIniziale("ADMIN")).toBe("/inizio"); expect(paginaIniziale("ADMIN", ["/inizio"])).toBe("/home"); expect(paginaIniziale("ADMIN", ["/inizio", "/home"])).toBe("/dashboard");
     expect(paginaIniziale("STAGISTA", ["/corsi", "/vehicles"])).toBe("/account"); // /training segue la voce Corsi
   });
   it("gli accessi alla telematica sono riservati", () => {

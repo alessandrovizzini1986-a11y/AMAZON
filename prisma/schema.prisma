@@ -2295,6 +2295,23 @@ model PushIscrizione {
 }
 
 // Chiavi del sito per le notifiche web (VAPID): create una volta, stanno solo qui (non in Impostazioni né nel repo).
+/// La foto di ogni giorno, station per station: quanti furgoni e quante persone c'erano (titolare 20/12/2026: «quanti
+/// furgoni l'anno prima? e quante persone?»). L'anagrafica dei mezzi non basta per saperlo dopo (molti mezzi dismessi non
+/// hanno la data di uscita): il sito lo scrive da sé, una riga al giorno per station, dal 20/12/2026. Solo conteggi.
+model FotoStation {
+  giorno      String // AAAA-MM-GG (giorno italiano)
+  ds          String
+  attivi      Int
+  officina    Int
+  sostitutivi Int
+  disponibili Int
+  sic         Int
+  std         Int
+  scattataIl  DateTime @default(now()) @updatedAt
+
+  @@id([giorno, ds])
+}
+
 /// App Android «FleetDSP Giro»: il file da scaricare (riga "apk") e la chiave con cui è firmato (riga "chiave": serve la
 /// stessa per ogni aggiornamento, altrimenti il telefono rifiuta la versione nuova). La chiave non esce mai dal database:
 /// la legge solo lo script che costruisce l'app.

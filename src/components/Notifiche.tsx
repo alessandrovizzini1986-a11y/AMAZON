@@ -12,9 +12,10 @@ const lungo = (testo: string) => testo.includes("\n") || testo.length > 60;
 
 /**
  * Avvisi personali non ancora letti: una fascia in cima alla pagina, finché non si preme "Ho letto".
- * Sul telefono è una riga sola (giro del 18/12/2026: occupava un quarto dello schermo in ogni pagina): titolo, quanti
- * altri ce ne sono e «Ho letto»; toccando il titolo si aprono tutti per intero. Su PC ogni avviso ha il testo su una
- * riga, con «Leggi tutto».
+ * È una riga sola, sul telefono (giro del 18/12/2026: occupava un quarto dello schermo in ogni pagina) e dal
+ * 20/12/2026 anche sul computer (titolare: «troppa roba tutta insieme… ordine ed essenzialità»: tre avvisi in fila
+ * spingevano la pagina fuori dallo schermo): titolo, l'inizio del testo, quanti altri ce ne sono e «Ho letto»;
+ * toccando il titolo si aprono tutti per intero.
  */
 export function Notifiche({ notifiche }: { notifiche: Notifica[] }) {
   const [chiuse, setChiuse] = useState<string[]>([]);
@@ -28,20 +29,22 @@ export function Notifiche({ notifiche }: { notifiche: Notifica[] }) {
   const prima = aperte[0], altri = aperte.length - 1;
   return (
     <div className="mb-4 print:hidden sm:mb-6" role="region" aria-label="Avvisi per te">
-      {/* telefono: una riga */}
+      {/* una riga */}
       {!aperto && (
-        <div className="flex items-center gap-2 rounded-control border border-brand bg-brand-light pl-3 pr-1 sm:hidden">
+        <div className="flex items-center gap-2 rounded-control border border-brand bg-brand-light pl-3 pr-1">
           <button type="button" aria-expanded={false} onClick={() => setAperto(true)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left">
-            <span className="truncate text-sm font-semibold text-brand">{prima.titolo}</span>
+            <span className="shrink-0 truncate text-sm font-semibold text-brand max-sm:shrink">{prima.titolo}</span>
+            <span className="hidden min-w-0 truncate text-sm text-ink-muted sm:inline">{prima.testo.split("\n")[0]}</span>
             {altri > 0 && <span className="shrink-0 rounded-full bg-brand px-1.5 text-xs font-semibold leading-5 text-white" aria-label={altri === 1 ? "e un altro avviso" : `e altri ${altri} avvisi`}>+{altri}</span>}
             <span aria-hidden className="shrink-0 text-xs text-brand">▾</span>
             <span className="sr-only">Tocca per leggere tutto</span>
           </button>
+          {prima.href && <Link href={prima.href} className="hidden shrink-0 rounded-control px-3 text-sm font-semibold text-brand underline-offset-2 hover:underline sm:inline" onClick={() => chiudi(prima.id)}>{prima.etichetta || "Apri"}</Link>}
           <button type="button" className="shrink-0 rounded-control px-3 text-sm font-semibold text-brand underline-offset-2 hover:underline min-h-[44px]" onClick={() => chiudi(prima.id)}>Ho letto</button>
         </div>
       )}
-      <div className={`${aperto ? "flex" : "hidden"} flex-col gap-2 sm:flex`}>
-        <button type="button" aria-expanded onClick={() => setAperto(false)} className="min-h-[44px] self-end px-1 text-xs font-semibold text-brand sm:hidden">Riduci a una riga <span aria-hidden>▴</span></button>
+      <div className={`${aperto ? "flex" : "hidden"} flex-col gap-2`}>
+        <button type="button" aria-expanded onClick={() => setAperto(false)} className="min-h-[44px] self-end px-1 text-xs font-semibold text-brand">Riduci a una riga <span aria-hidden>▴</span></button>
         {aperte.map((n) => {
           const tutto = aperto || estese.includes(n.id) || !lungo(n.testo);
           return (

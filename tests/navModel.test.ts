@@ -62,7 +62,8 @@ describe("barra del telefono", () => {
     expect(menuAttivo("/users", "ADMIN")).toBe(true);
   });
   it("pagina iniziale per ruolo", () => {
-    expect(RUOLI.map((r) => paginaIniziale(r))).toEqual(["/home", "/dashboard", "/home", "/training", "/vehicles"]);
+    // chi vede le rotte contro il forecast (l'amministrazione) atterra su «In breve»; gli altri come prima
+    expect(RUOLI.map((r) => paginaIniziale(r))).toEqual(["/inizio", "/dashboard", "/home", "/training", "/vehicles"]);
   });
 });
 
