@@ -1188,6 +1188,7 @@ model MogEsito {
   stato              String
   proiezioneFineMese Decimal? @db.Decimal(10, 2)
   costoIntegrazione  Decimal  @db.Decimal(12, 2)
+  finoA              String? // ultimo giorno considerato dal conto (>= fine mese = mese chiuso); null = salvato a mano prima del 20/12/2026
   creatoIl           DateTime @default(now())
 
   @@index([mese, station])

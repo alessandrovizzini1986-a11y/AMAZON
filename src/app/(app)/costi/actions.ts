@@ -252,16 +252,30 @@ const esitoMog = z.object({
   oreMog: z.number().nullable(), gap: z.number().nullable(), stato: z.string().max(30), proiezioneFineMese: z.number().nullable(), costoIntegrazione: z.number(),
 });
 
-/** Salva gli esiti MOG del mese (sostituisce quelli già salvati per le stesse station). */
-export async function salvaEsitiMog(input: { mese: string; righe: z.infer<typeof esitoMog>[] }) {
+/**
+ * Salva gli esiti MOG del mese (sostituisce quelli già salvati per le stesse station). Dal 20/12/2026 lo fa da solo ogni
+ * controllo delle presenze (`automatico`), perché il sito possa confrontare le integrazioni calcolate con quelle che Adecco
+ * fattura e dire chi è a rischio nel mese in corso. Un salvataggio automatico non sostituisce mai un conto fatto più avanti
+ * nel mese (un controllo settimanale rifatto dopo il Fine mese non cancella le integrazioni definitive).
+ */
+export async function salvaEsitiMog(input: { mese: string; righe: z.infer<typeof esitoMog>[]; finoA?: string; automatico?: boolean }): Promise<{ salvate: number }> {
   const user = await requireUser();
   assertCan(user, "presenze.run");
   const m = mese.parse(input.mese);
-  const righe = z.array(esitoMog).max(5000).parse(input.righe);
+  const finoA = input.finoA ? iso.parse(input.finoA) : null;
+  let righe = z.array(esitoMog).max(5000).parse(input.righe);
+  if (input.automatico) {
+    if (!finoA) return { salvate: 0 };
+    const gia = await db.mogEsito.groupBy({ by: ["station"], where: { mese: m }, _max: { finoA: true }, _count: { _all: true } });
+    const avanti = new Set(gia.filter((g) => (g._max.finoA ?? (g._count._all ? "9999" : "")) > finoA).map((g) => g.station));
+    righe = righe.filter((r) => !avanti.has(r.station));
+  }
+  if (!righe.length) return { salvate: 0 };
   const st = [...new Set(righe.map((r) => r.station))];
-  await db.$transaction([db.mogEsito.deleteMany({ where: { mese: m, station: { in: st } } }), db.mogEsito.createMany({ data: righe.map((r) => ({ ...r, mese: m })) })]);
-  await audit({ userId: user.id, action: "presenze.mog", entity: "MogEsito", meta: { mese: m, righe: righe.length, costo: Math.round(righe.reduce((t, r) => t + r.costoIntegrazione, 0)) } });
-  revalidatePath("/costi", "layout");
+  await db.$transaction([db.mogEsito.deleteMany({ where: { mese: m, station: { in: st } } }), db.mogEsito.createMany({ data: righe.map((r) => ({ ...r, mese: m, finoA })) })]);
+  if (!input.automatico) await audit({ userId: user.id, action: "presenze.mog", entity: "MogEsito", meta: { mese: m, righe: righe.length, costo: Math.round(righe.reduce((t, r) => t + r.costoIntegrazione, 0)) } });
+  if (!input.automatico) revalidatePath("/costi", "layout");
+  return { salvate: righe.length };
 }
 
 const voceGls = z.object({ voce: z.enum(["BUSTA_SIC", "ACC_STRAORD", "ACC_FERIE", "STD", "TESTE", "DANNI", "ALTRI"]), importo: z.number().finite(), quantita: z.number().finite().nullable() });
