@@ -153,7 +153,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
           </p>
         )}
         <Segnalibro />
-        <p className="mt-3 sm:hidden"><Link className="btn-primary" href="/portale-amazon/telefono">Sei sul telefono? Metti qui il preferito</Link></p>
+        <p className="mt-3 sm:hidden"><Link className="btn-primary" href="/portale-amazon/telefono">Sei sul telefono? Qui l&apos;app o il preferito</Link></p>
         <div className="mt-3">
           <Esplodi dentro id="telefono" titolo="Fare il giro dal telefono" riassunto="Stesso preferito: sul telefono il giro gira in un riquadro sopra la pagina di Amazon, in una scheda sola">
             <p className="mb-2 text-ink-muted">Sul telefono due schede non lavorano insieme (quella in secondo piano viene messa in pausa): per questo lì il preferito non apre una finestra, ma un riquadro del sito sopra la pagina di Amazon. Le letture e i controlli sono gli stessi del computer.<Guida
@@ -162,7 +162,8 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
               come="il preferito mette il sito in un riquadro sopra la pagina di Amazon e tiene lo schermo acceso; il riquadro si collega al sito con «Collega» (una scheda del sito si apre e si richiude) e poi fa il giro di sempre. I PDF delle fatture, dal telefono, non vanno nell'archivio condiviso: le fatture si registrano lo stesso"
               perche="per non dover aspettare di essere al computer: il portale cancella i dati dopo qualche settimana" /></p>
             <ol className="list-decimal pl-5">
-              <li><b>Una volta sola, metti il preferito sul telefono:</b> apri dal telefono la pagina <Link className="font-semibold underline" href="/portale-amazon/telefono">Preferito del giro sul telefono</Link>. Ti porta passo per passo e alla fine ti fa provare il preferito: diventa verde quando è salvato bene.</li>
+              <li><b>Su Android c&apos;è l&apos;app «FleetDSP Giro»:</b> si scarica dalla pagina <Link className="font-semibold underline" href="/portale-amazon/telefono">Il giro dal telefono</Link>, si installa una volta e poi basta aprirla: il giro parte da solo e i passi qui sotto non servono.</li>
+              <li><b>Senza app (o su iPhone), una volta sola metti il preferito sul telefono:</b> la stessa pagina ti porta passo per passo e alla fine ti fa provare il preferito: diventa verde quando è salvato bene.</li>
               <li>Dal telefono apri <a className="font-semibold underline" href={`${PORTALE}/performance`} target="_blank" rel="noopener noreferrer">logistics.amazon.it</a> ed entra come sempre.</li>
               <li><b>Premi il preferito sulla pagina di Amazon.</b> Su Chrome per Android: tocca la barra dell&apos;indirizzo, scrivi «giro» e tocca la riga con la stella (dal menu dei preferiti non parte). Su iPhone con Safari: apri i preferiti e toccalo.</li>
               <li>Nel riquadro premi <b>«Collega al sito e parti»</b>: si apre per un attimo una scheda del sito e si richiude. Se ti chiede di entrare nel sito, entra, torna alla scheda di Amazon e premi di nuovo «Collega».</li>

@@ -1,0 +1,33 @@
+/**
+ * Prepara i due file che l'app Android «FleetDSP Giro» porta dentro di sé (vedi android/giro/LEGGIMI.md):
+ *  - assets/giro.js: il codice del giro, lo stesso del preferito, nella versione per l'app;
+ *  - gen/…/Costanti.java: il sito e il portale con cui l'app può parlare.
+ * Uso: npx tsx scripts/android-genera.mts <origine del sito, es. https://…> <cartella di build>
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { codiceSegnalibro, PORTALE, VERSIONE_SEGNALIBRO } from "../src/lib/portale-sync/giro";
+
+const [origine, cartella] = process.argv.slice(2);
+if (!origine || !cartella) { console.error("Uso: npx tsx scripts/android-genera.mts <origine del sito> <cartella di build>"); process.exit(1); }
+const sito = new URL(origine);
+if (sito.protocol !== "https:") { console.error("L'origine del sito deve essere https."); process.exit(1); }
+
+const codice = decodeURIComponent(codiceSegnalibro(sito.origin, "app").slice("javascript:".length));
+mkdirSync(join(cartella, "assets"), { recursive: true });
+writeFileSync(join(cartella, "assets", "giro.js"), codice);
+
+const dir = join(cartella, "gen", "it", "fleetdsp", "giro");
+mkdirSync(dir, { recursive: true });
+writeFileSync(join(dir, "Costanti.java"), `package it.fleetdsp.giro;
+
+/** Scritto da scripts/android-genera.mts: non modificare a mano. */
+final class Costanti {
+    static final String HOST_SITO = ${JSON.stringify(sito.host)};
+    static final String HOST_PORTALE = ${JSON.stringify(new URL(PORTALE).host)};
+    static final String PORTALE = ${JSON.stringify(`${PORTALE}/performance`)};
+    static final int VERSIONE_CODICE = ${VERSIONE_SEGNALIBRO};
+    private Costanti() {}
+}
+`);
+console.log(`codice del giro versione ${VERSIONE_SEGNALIBRO}, ${codice.length} caratteri; sito ${sito.host}`);

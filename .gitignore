@@ -46,3 +46,9 @@ __pycache__/
 
 # export del portale Amazon (contiene nomi dei driver)
 amazon_portale_*.json
+
+# app Android del giro: file di costruzione (la chiave della firma non sta mai qui)
+android/giro/build/
+*.apk
+*.p12
+*.jks

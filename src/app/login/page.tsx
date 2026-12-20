@@ -26,7 +26,12 @@ export default function LoginPage() {
         body: JSON.stringify({ email: String(dati.get("email") ?? ""), password: String(dati.get("password") ?? "") }),
       });
       const j = (await r.json().catch(() => null)) as { ok?: boolean; errore?: string } | null;
-      if (r.ok && j?.ok) { window.location.assign("/"); return; }
+      if (r.ok && j?.ok) {
+        // chi è arrivato qui dalla finestra del giro torna al giro (valori fissi, vedi il middleware)
+        const dopo = new URLSearchParams(window.location.search).get("dopo");
+        window.location.assign(dopo === "giro-app" ? "/giro-portale?app=1" : dopo === "giro" ? "/giro-portale" : "/");
+        return;
+      }
       setErrore(j?.errore ?? "L'accesso non è riuscito: ricarica la pagina e riprova.");
     } catch {
       setErrore("Non riesco a collegarmi al sito: controlla la connessione e riprova.");
