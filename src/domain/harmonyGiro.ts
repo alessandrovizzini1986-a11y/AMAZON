@@ -24,6 +24,8 @@ export type SettimanaNelSito = {
   lettaIl: string | null;
   /** giorni della settimana con rotte provvisorie, escluse da decidere o SWA che mancano: Amazon può ancora cambiarli */
   aperti: number;
+  /** già letta bene oggi (dal giro o a mano): in un secondo giro della giornata non si rilegge */
+  lettaOggi?: boolean;
 };
 
 /**
@@ -49,12 +51,15 @@ export function settimaneDaLeggere(oggi: string, stazioni: string[], nelSito: Se
   const stato = new Map(nelSito.map((s) => [`${s.stazione}|${s.domenica}`, s]));
   const tutte: LetturaHarmony[] = [];
   // prima la settimana in corso di tutte le station, poi le settimane prima dalla più recente
-  if (giornoSettimana >= 1) for (const stazione of stazioni) tutte.push({ stazione, domenica: corrente, localDate: oggi, motivo: "in corso" });
+  // una lettura al giorno (titolare 20/12/2026): Harmony dà il giorno prima, rileggerlo nella stessa giornata non porta niente
+  const lettaOggi = (stazione: string, domenica: string) => stato.get(`${stazione}|${domenica}`)?.lettaOggi === true;
+  if (giornoSettimana >= 1) for (const stazione of stazioni) if (!lettaOggi(stazione, corrente)) tutte.push({ stazione, domenica: corrente, localDate: oggi, motivo: "in corso" });
   for (let k = 1; k <= SETTIMANE_INDIETRO; k++) {
     const domenica = piu(corrente, -7 * k);
     if (modo === "prova" && (k > 1 || giornoSettimana > 2)) break;
     for (const stazione of stazioni) {
       const s = stato.get(`${stazione}|${domenica}`);
+      if (s?.lettaOggi) continue;
       if (modo === "attivo") {
         const fatturato = fatturatoFinoAl[stazione];
         // già a consuntivo con le fatture (o station senza fatture note oltre la settimana scorsa): Harmony non serve più

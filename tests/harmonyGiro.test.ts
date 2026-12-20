@@ -69,3 +69,18 @@ describe("Harmony nel giro: controlli sullo ZIP", () => {
     expect(codiceAzienda({})).toBeNull();
   });
 });
+
+describe("Harmony nel giro: una lettura al giorno (titolare 20/12/2026)", () => {
+  const letta = (stazione: string, domenica: string, lettaOggi: boolean): SettimanaNelSito => ({ stazione, domenica, lettaIl: "2026-12-16T09:00:00.000Z", aperti: 1, lettaOggi });
+  it("la settimana in corso già letta oggi non si rilegge; le altre station sì", () => {
+    const r = settimaneDaLeggere("2026-12-16", ST, [letta("DER1", "2026-12-13", true)], "attivo", { DER1: "2026-12-12", DER2: "2026-12-12" });
+    expect(r.letture.map((l) => `${l.stazione} ${l.domenica}`)).toEqual(["DER2 2026-12-13"]);
+  });
+  it("di domenica, la settimana prima letta oggi non si rilegge anche se è ancora aperta", () => {
+    // domenica 20: la settimana dal 13 non è fatturata e non è chiusa, ma oggi è già stata letta
+    const prima = settimaneDaLeggere("2026-12-20", ST, [letta("DER1", "2026-12-13", false), letta("DER2", "2026-12-13", false)], "attivo", { DER1: "2026-12-12", DER2: "2026-12-12" });
+    expect(prima.letture.length).toBe(2);
+    const dopo = settimaneDaLeggere("2026-12-20", ST, [letta("DER1", "2026-12-13", true), letta("DER2", "2026-12-13", true)], "attivo", { DER1: "2026-12-12", DER2: "2026-12-12" });
+    expect(dopo).toEqual({ letture: [], rimandate: 0 });
+  });
+});

@@ -8,6 +8,7 @@ import { chiudiGiro, fattureDaPrendere, importaHarmony, pianoGiro, pianoHarmony,
 import type { AzioniGiro } from "./azioni";
 import { giroFatture, type EsitoFatture } from "./fatture";
 import { giroHarmony, type EsitoHarmony } from "./harmony";
+import { fraseApertura, frasiSecondoGiro, nienteDiNuovo, type SecondoGiro } from "@/domain/giroSecondo";
 
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 
@@ -115,7 +116,9 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
         if (modoFile) log("Giro di recupero: non salvo niente nel sito, alla fine scarico un file da controllare.");
         pausaMs = piano.pausaMs;
         setTotali(piano.chiamate.length + (modoFile ? 0 : piano.oggiStazioni.length));
-        log(`${piano.chiamate.length} letture di dati mancanti o da rileggere${piano.rimandate ? ` (${piano.rimandate} rimandate al prossimo giro)` : ""}${modoFile ? "." : `, più le rotte di oggi di ${piano.oggiStazioni.length} station.`}`);
+        // oggi un giro è già stato fatto: si scarica solo il nuovo, e lo si dice subito
+        if (piano.giaFattoAlle && !modoFile) log(fraseApertura(piano.giaFattoAlle, piano.chiamate.length));
+        else log(`${piano.chiamate.length} letture di dati mancanti o da rileggere${piano.rimandate ? ` (${piano.rimandate} rimandate al prossimo giro)` : ""}${modoFile ? "." : `, più le rotte di oggi di ${piano.oggiStazioni.length} station.`}`);
         const lotto = (c: { fonte: string; stazione: string; periodi: string[] }, righe: Record<string, unknown>[], errore?: string): Lotto => ({
           versione: VERSIONE_CONTRATTO, agenteId: "browser", giroId: piano!.giroId, fonte: c.fonte, stazione: c.stazione, periodi: c.periodi,
           esito: errore ? "errore" : righe.length ? "ok" : "vuoto", righe: errore ? [] : righe, errore, scaricatoIl: new Date().toISOString(),
@@ -129,7 +132,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
           if (l.fonte === "rotte_giorno") esito.righeRotte += r.salvate;
           for (const p of l.periodi) if (/^\d{4}-\d{2}-\d{2}$/.test(p)) { if (!esito.periodoDa || p < esito.periodoDa) esito.periodoDa = p; if (p > esito.periodoA) esito.periodoA = p; }
         };
-        let silenzi = 0;
+        let silenzi = 0, rotteOggi = 0, righeDati = 0;
         for (const c of piano.chiamate) {
           const r = await leggi(c.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
@@ -141,6 +144,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
           let righe = mappa(c.fonte, c.stazione, r.body, c.dataSetId);
           if (c.fonte === "rotte_giorno") righe = righe.map((x) => ({ data: c.da, ...x }));
           await salva(lotto(c, righe));
+          righeDati += righe.length;
           log(`${c.fonte} · ${c.stazione} · ${c.da === c.a ? c.da : `${c.da} → ${c.a}`}: ${righe.length} righe`, "ok");
         }
         for (const s of modoFile ? [] : piano.oggiStazioni) {
@@ -151,7 +155,11 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
           if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); continue; }
           const righe = mappaRotte(s.stazione, r.body).map((x) => ({ data: piano!.oggi, ...x }));
           await salva(lotto(c, righe));
-          log(`rotte di oggi · ${s.stazione}: ${righe.length}`, "ok");
+          // contate come le tiene il sito (una riga per codice di rotta), per dire se sono cambiate dal giro di prima
+          const codici = new Set(righe.map((x) => String((x as Record<string, unknown>).route_code ?? "")).filter(Boolean)).size;
+          rotteOggi += codici;
+          const prima = piano.rotteOggiPrima?.[s.stazione];
+          log(`rotte di oggi · ${s.stazione}: ${codici}${prima === undefined ? "" : codici === prima ? " (come prima)" : ` (prima ${prima})`}`, "ok");
         }
         if (modoFile) {
           setFine(`Giro di recupero finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe nel file${esito.errori ? `, ${esito.errori} errori` : ""}. Il file è nei Download: mandalo per il controllo prima di caricarlo. Puoi chiudere questa finestra.`);
@@ -170,8 +178,15 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
             esito.harmony = { modo: h.modo, letti: h.letti, giorni: h.giorni, errori: h.errori, fermato: h.fermato ?? null };
           } catch (e) { log(`Harmony non letto: ${e instanceof Error ? e.message.slice(0, 200) : e}. Il resto del giro è salvo.`, "errore"); }
         }
-        const frasi = [
-          `Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}.`,
+        const secondo: SecondoGiro = {
+          giaFattoAlle: piano.giaFattoAlle, letture: piano.chiamate.length, righe: righeDati, rotteOggi,
+          rotteOggiPrima: piano.rotteOggiPrima ? Object.values(piano.rotteOggiPrima).reduce((t, x) => t + x, 0) : null,
+          fattureNuove: f.nuove, harmonyLetti: h?.letti ?? 0, errori: esito.errori + f.errori + (h?.errori ?? 0) + (h?.fermato ? 1 : 0),
+        };
+        const niente = nienteDiNuovo(secondo);
+        const frasi = niente ? [...frasiSecondoGiro(secondo), telefono ? "Premi «Chiudi» per tornare al portale." : inApp ? "Tocca «Chiudi» in alto." : "Puoi chiudere questa finestra."] : [
+          ...(piano.giaFattoAlle ? frasiSecondoGiro(secondo) : [`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}.`]),
+          piano.giaFattoAlle && esito.errori ? `${esito.errori === 1 ? "1 lettura non riuscita: si riprova" : `${esito.errori} letture non riuscite: si riprovano`} al prossimo giro.` : "",
           `Fatture nuove: ${f.nuove}${f.nuove ? " (le trovi in Fatture → Importa, riquadro «Arrivate dal giro del portale»)" : ""}${f.errori ? `, ${f.errori} da caricare a mano (vedi le righe rosse qui sotto)` : ""}${f.rimandate ? `, ${f.rimandate} al prossimo giro` : ""}.`,
           h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in Dati Amazon)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (si riprova)" : `${h.errori} non letti (si riprovano)`}` : ""}${h.fermato ? `. Amazon ha fermato Harmony (${h.fermato}): il resto del giro è salvo` : ""}.` : "",
           preferitoVecchio ? "Il tuo preferito è vecchio: rifallo (un minuto) per avere anche le rotte e i km pagati di Harmony." : "",
@@ -195,7 +210,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
     return () => window.removeEventListener("message", ascolta);
   }, []);
 
-  const pct = totali ? Math.round((fatte / totali) * 100) : 0;
+  const pct = totali ? Math.min(100, Math.round((fatte / totali) * 100)) : 0;
   return (
     <div className="flex flex-col gap-3">
       <div className="h-3 w-full overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-all" style={{ width: `${pct}%` }} /></div>
@@ -205,7 +220,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
           <a className="font-semibold underline" href="/portale-amazon#telefono" target="_blank" rel="noopener">Apri Dati Amazon</a>
         </p>
       )}
-      <p className="text-sm font-semibold">{totali ? `${fatte} di ${totali} letture (${pct}%)` : "Preparazione del giro…"}</p>
+      <p className="text-sm font-semibold">{totali ? `${Math.min(fatte, totali)} di ${totali} letture (${pct}%)` : "Preparazione del giro…"}</p>
       {fine && <p className="rounded-control bg-surface-2 px-3 py-2 text-sm font-semibold" role="status">{fine}</p>}
       <ul className="max-h-[50vh] overflow-auto text-xs">
         {righe.map((r, i) => <li key={i} className={r.tipo === "errore" ? "text-danger" : r.tipo === "ok" ? "text-ink" : "text-ink-muted"}>{r.testo}</li>)}

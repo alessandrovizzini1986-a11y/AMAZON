@@ -33,6 +33,7 @@ export type EsitoFatture = { nuove: number; errori: number; inRevisione: number;
 export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, log: (t: string, tipo?: "ok" | "errore" | "info") => void, conta: (n: number) => void,
   { fattureDaPrendere, registraFattureGiro }: Pick<AzioniGiro, "fattureDaPrendere" | "registraFattureGiro">, archivia = true): Promise<EsitoFatture> {
   const esito: EsitoFatture = { nuove: 0, errori: 0, inRevisione: 0, rimandate: 0, fermato: null, numeri: [] };
+  conta(1); // l'elenco delle regioni è una lettura anche lei (prima il contatore arrivava a «122 di 121»)
   const reg = await leggi(FATTURE.regioni());
   if (reg.blocco) return { ...esito, fermato: reg.blocco };
   const corpo = reg.body as unknown;

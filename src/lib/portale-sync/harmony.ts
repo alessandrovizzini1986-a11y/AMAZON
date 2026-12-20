@@ -95,16 +95,31 @@ export async function settimaneHarmonyNelSito(oggi: string): Promise<SettimanaNe
   const dal = indietro(domenicaDi(oggi), 7 * SETTIMANE_INDIETRO);
   const [imp, reg, giorni] = await Promise.all([
     db.harmonyImport.groupBy({ by: ["stazione", "settimana"], where: { settimana: { gte: dal } }, _max: { estrattoIl: true } }),
-    db.portaleSyncPeriodo.findMany({ where: { fonte: "harmony", periodo: { gte: dal }, esito: { in: ["ok", "vuoto"] } }, select: { stazione: true, periodo: true, aggiornatoIl: true } }),
+    db.portaleSyncPeriodo.findMany({ where: { fonte: "harmony", periodo: { gte: dal }, esito: { in: ["ok", "vuoto"] } }, select: { stazione: true, periodo: true, aggiornatoIl: true, errore: true } }),
     db.harmonyGiorno.findMany({ where: { data: { gte: dal } }, select: { data: true, stazione: true, provvisorie: true, daVerificare: true, swaMancanti: true } }),
   ]);
   const m = new Map<string, SettimanaNelSito>();
   const riga = (stazione: string, domenica: string) => m.get(`${stazione}|${domenica}`) ?? m.set(`${stazione}|${domenica}`, { stazione, domenica, lettaIl: null, aperti: 0 }).get(`${stazione}|${domenica}`)!;
-  const letta = (r: SettimanaNelSito, quando: Date | null) => { const t = quando?.toISOString() ?? null; if (t && (!r.lettaIl || t > r.lettaIl)) r.lettaIl = t; };
+  const giornoRoma = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  // `bene` = la lettura è andata a buon fine (nel registro un errore annotato dopo non conta come letta oggi)
+  const letta = (r: SettimanaNelSito, quando: Date | null, bene = true) => {
+    const t = quando?.toISOString() ?? null; if (t && (!r.lettaIl || t > r.lettaIl)) r.lettaIl = t;
+    if (quando && bene && giornoRoma(quando) === oggi) r.lettaOggi = true;
+  };
   for (const i of imp) for (const st of i.stazione.split(",")) letta(riga(st, i.settimana), i._max.estrattoIl);
-  for (const r of reg) letta(riga(r.stazione, r.periodo), r.aggiornatoIl);
+  for (const r of reg) letta(riga(r.stazione, r.periodo), r.aggiornatoIl, !r.errore);
   for (const g of giorni) if (g.provvisorie > 0 || g.daVerificare > 0 || g.swaMancanti) riga(g.stazione, domenicaDi(g.data)).aperti++;
   return [...m.values()];
+}
+
+/** In prova niente si salva: del giro resta solo il registro. Serve a non rileggere nella stessa giornata le settimane già lette oggi. */
+export async function settimaneProvaLetteOggi(oggi: string): Promise<SettimanaNelSito[]> {
+  const reg = await db.portaleSyncPeriodo.findMany({
+    where: { fonte: "harmony_prova", esito: { in: ["ok", "vuoto"] }, errore: null, aggiornatoIl: { gte: new Date(Date.now() - 26 * 3600_000) } },
+    select: { stazione: true, periodo: true, aggiornatoIl: true },
+  });
+  return reg.filter((r) => r.aggiornatoIl.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }) === oggi)
+    .map((r) => ({ stazione: r.stazione, domenica: r.periodo, lettaIl: r.aggiornatoIl.toISOString(), aperti: 0, lettaOggi: true }));
 }
 
 /**

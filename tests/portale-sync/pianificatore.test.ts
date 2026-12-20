@@ -74,3 +74,41 @@ describe('avvisiScadenza', () => {
     expect(a[0].periodi.length).toBeGreaterThan(0);
   });
 });
+
+describe('secondo giro della stessa giornata (titolare 20/12/2026)', () => {
+  const ST = ['DER1', 'DER2'];
+  it('i periodi recenti già letti oggi non si rileggono', () => {
+    const f = fonte('stazione_giorno');
+    const fatti = tuttiFatti('stazione_giorno', ST);
+    // primo giro: gli ultimi 7 giorni si rileggono (Amazon li corregge)
+    expect(pianificaFonte(f, ST, fatti, OGGI).length).toBeGreaterThan(0);
+    // secondo giro: gli stessi giorni sono già stati letti oggi
+    expect(pianificaFonte(f, ST, fatti, OGGI, fatti)).toEqual([]);
+  });
+  it('quello che manca si scarica lo stesso, anche se il resto è già letto oggi', () => {
+    const f = fonte('rotte_giorno');
+    const tutti = periodiDisponibili(f, OGGI);
+    const senzaIeri = new Set(tutti.slice(0, -1));
+    const fatti: Fatti = new Map([['rotte_giorno|DER1', senzaIeri]]);
+    const piano = pianificaFonte(f, ['DER1'], fatti, OGGI, fatti);
+    expect(piano.map(c => c.da)).toEqual([tutti[tutti.length - 1]]);
+  });
+  it('una station letta oggi non ferma le altre', () => {
+    const f = fonte('rotte_giorno');
+    const fatti = tuttiFatti('rotte_giorno', ST);
+    const lettiOggi: Fatti = new Map([['rotte_giorno|DER1', fatti.get('rotte_giorno|DER1')!]]);
+    const piano = pianificaFonte(f, ST, fatti, OGGI, lettiOggi);
+    expect(new Set(piano.map(c => c.stazione))).toEqual(new Set(['DER2']));
+  });
+  it('il giorno dopo la rilettura riparte', () => {
+    const f = fonte('stazione_giorno');
+    const ieri = tuttiFatti('stazione_giorno', ST);
+    expect(pianificaFonte(f, ST, ieri, '2026-12-12', new Map()).length).toBeGreaterThan(0);
+  });
+  it('il piano intero di un secondo giro è vuoto se tutto è già letto oggi', () => {
+    const fonti = FONTI.filter(x => ['stazione_giorno', 'driver_giorno', 'rotte_giorno', 'qualita_stazione_settimana'].includes(x.id));
+    const fatti: Fatti = new Map(fonti.flatMap(x => [...tuttiFatti(x.id, x.perStazione ? ST : ['*'])]));
+    expect(pianificaGiro(fonti, ST, fatti, OGGI, 300).chiamate.length).toBeGreaterThan(0);
+    expect(pianificaGiro(fonti, ST, fatti, OGGI, 300, fatti)).toEqual({ chiamate: [], rimandate: 0 });
+  });
+});

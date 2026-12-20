@@ -3,7 +3,9 @@
 //  1. prima i periodi che stanno per sparire dal portale (finestra mobile: driver 53 sett., rotte 92 gg, Harmony 35 gg);
 //  2. poi gli ultimi periodi (rilettura: Amazon corregge i dati nei giorni successivi);
 //  3. poi lo storico mancante, dal piu' recente al piu' vecchio;
-//  4. mai oltre il budget di chiamate del giro (il resto va al giro dopo).
+//  4. mai oltre il budget di chiamate del giro (il resto va al giro dopo);
+//  5. una rilettura al giorno (titolare 20/12/2026: «mi aspetto che scarichi solo le cose nuove»): un periodo recente
+//     già letto bene oggi non si rilegge in un secondo giro della stessa giornata.
 // Periodi: giorno = 'YYYY-MM-DD'; settimana = settimana Amazon (dom-sab) 'YYYY-Www', come portale e fatture.
 
 import { addGiorni, settimanaAmazon, intervalloPeriodo } from '@/lib/costo-pacco/periods';
@@ -74,13 +76,15 @@ function blocchi(periodi: string[], tutti: string[], n: number): string[][] {
   return out;
 }
 
-export function pianificaFonte(f: Fonte, stazioni: string[], fatti: Fatti, oggi: string): Chiamata[] {
+/** `lettiOggi`: periodi già letti bene oggi (stessa forma di `fatti`): la rilettura dei recenti per oggi è già fatta. */
+export function pianificaFonte(f: Fonte, stazioni: string[], fatti: Fatti, oggi: string, lettiOggi: Fatti = new Map()): Chiamata[] {
   const tutti = periodiDisponibili(f, oggi);
   const recenti = new Set(f.rilettura > 0 ? tutti.slice(-f.rilettura) : []);
   const out: Chiamata[] = [];
   for (const stazione of (f.perStazione ? stazioni : ['*'])) {
     const ok = fatti.get(`${f.id}|${stazione}`) ?? new Set<string>();
-    const daFare = tutti.filter(p => recenti.has(p) || !ok.has(p));
+    const fattoOggi = lettiOggi.get(`${f.id}|${stazione}`) ?? new Set<string>();
+    const daFare = tutti.filter(p => (recenti.has(p) && !fattoOggi.has(p)) || !ok.has(p));
     const gruppi: Record<Motivo, string[]> = { in_scadenza: [], recente: [], storico: [] };
     for (const p of daFare) {
       if (recenti.has(p)) gruppi.recente.push(p);
@@ -99,9 +103,9 @@ export function pianificaFonte(f: Fonte, stazioni: string[], fatti: Fatti, oggi:
 const PESO_MOTIVO: Record<Motivo, number> = { in_scadenza: 0, recente: 1, storico: 2 };
 
 /** Piano completo del giro, ordinato per urgenza e tagliato al budget di chiamate. */
-export function pianificaGiro(fonti: Fonte[], stazioni: string[], fatti: Fatti, oggi: string, budget: number): { chiamate: Chiamata[]; rimandate: number } {
+export function pianificaGiro(fonti: Fonte[], stazioni: string[], fatti: Fatti, oggi: string, budget: number, lettiOggi: Fatti = new Map()): { chiamate: Chiamata[]; rimandate: number } {
   const prio = new Map(fonti.map(f => [f.id, f.priorita]));
-  const tutte = fonti.flatMap(f => pianificaFonte(f, stazioni, fatti, oggi));
+  const tutte = fonti.flatMap(f => pianificaFonte(f, stazioni, fatti, oggi, lettiOggi));
   // sort stabile: motivo, poi priorita' fonte; dentro lo stesso gruppo resta l'ordine di pianificaFonte
   const ordinate = tutte
     .map((c, i) => ({ c, i }))
