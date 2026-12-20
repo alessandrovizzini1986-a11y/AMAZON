@@ -308,6 +308,7 @@ export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin =
  */
 type Interna = { href: string; label: string; descr: string; perm: Action; voce: string; parole?: string };
 export const PAGINE_INTERNE: Interna[] = [
+  { href: "/portale-amazon/telefono", label: "Preferito del giro sul telefono", descr: "come salvarlo passo per passo, con la prova", perm: "forecast.view", voce: "/portale-amazon", parole: "preferito segnalibro telefono cellulare giro portale" },
   { href: "/personale-assenze/certificati", label: "Certificati di malattia", descr: "chi è assente oggi, malattie non ancora in busta, tracking contro certificati", perm: "users.manage", voce: "/personale-assenze" },
   { href: "/presenze/archivio", label: "Presenze: archivio dei file del tracking", descr: "passo 1, i file del tracking del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/verifica", label: "Presenze: verifica tracking", descr: "passo 2, controllo giorno per giorno", perm: "presenze.view", voce: "/presenze" },

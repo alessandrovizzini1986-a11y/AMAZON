@@ -11,7 +11,7 @@ export const PORTALE = "https://logistics.amazon.it";
 export const PAUSA_MS = 1500;
 /** Versione del segnalibro: la finestra del giro la chiede all'inizio. La 3 (16/12/2026) sa passare anche gli ZIP di Harmony;
  *  la 4 (19/12/2026) sul telefono apre il giro in un riquadro sopra la pagina di Amazon, nella stessa scheda. */
-export const VERSIONE_SEGNALIBRO = 4;
+export const VERSIONE_SEGNALIBRO = 5;
 /** Da questa versione il preferito sa fare tutte le letture (Harmony compreso): sul computer la 3 e la 4 sono uguali,
  *  chi ha la 3 non deve rifare niente. */
 export const VERSIONE_COMPLETA = 3;
@@ -20,6 +20,12 @@ export const VERSIONE_COMPLETA = 3;
 export const VERSIONE_MINIMA = 2;
 /** Dove si apre il giro sul telefono: un riquadro del sito dentro la pagina di Amazon (una scheda sola). */
 export const PAGINA_TELEFONO = "/giro-portale/telefono";
+/** Dove si mette il preferito sul telefono, passo per passo, con la prova (titolare 20/12/2026: «non so come mettere il preferito»). */
+export const PAGINA_INSTALLA = "/portale-amazon/telefono";
+/** Nome del preferito sul telefono: è il titolo della pagina dove si salva, una parola sola che si trova scrivendo «giro» nella barra dell'indirizzo. */
+export const NOME_PREFERITO_TELEFONO = "girofleet";
+/** Il messaggio che il preferito manda quando viene premuto su una pagina del sito: la pagina di installazione lo aspetta e dice «funziona». */
+export const PROVA_PREFERITO = "fleetdsp-preferito";
 /** Il riquadro del giro sul telefono riconosce un telefono così (la stessa regola è scritta nel preferito). */
 export const E_TELEFONO = "/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))";
 
@@ -94,7 +100,9 @@ export function codiceSegnalibro(sito: string, modo: "giro" | "file" = "giro"): 
   const sorgente = `(()=>{"use strict";
 const SITO=${JSON.stringify(origine)},OK=${JSON.stringify(PERCORSI_PERMESSI)},V=${VERSIONE_SEGNALIBRO};
 const CAP=/captcha|robot check|unusual activity|attivit. insolita/i;
-if(!/(^|\\.)logistics\\.amazon\\.it$/.test(location.host)){alert("Apri prima logistics.amazon.it, fai il login e poi premi di nuovo il preferito.");return;}
+if(!/(^|\\.)logistics\\.amazon\\.it$/.test(location.host)){
+ if(location.origin===SITO){window.postMessage({tipo:${JSON.stringify(PROVA_PREFERITO)},versione:V},SITO);setTimeout(()=>{if(document.documentElement.getAttribute("data-preferito")!=="ok")alert("Il preferito funziona. Ora apri logistics.amazon.it, entra come sempre e premilo l\u00ec.")},400);return;}
+ alert("Apri prima logistics.amazon.it, fai il login e poi premi di nuovo il preferito.");return;}
 const TEL=${modo === "file" ? "false" : E_TELEFONO};
 let w,box=null,sveglio=null,visto=false;
 const tieni=()=>{try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(x=>{sveglio=x}).catch(()=>{})}catch(e){}};

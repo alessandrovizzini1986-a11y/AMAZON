@@ -29,6 +29,14 @@ describe("segnalibro del giro", () => {
     expect(c).toContain("%PDF-");
     expect(c).toContain("r.pdf?[r.pdf]:r.zip?[r.zip]:[]");
   });
+  it("premuto su una pagina del sito non fa letture: dice solo che funziona (prova del preferito dal telefono)", () => {
+    const c = codice("https://fleet.example.it");
+    expect(c).toContain('location.origin===SITO');
+    expect(c).toContain('{tipo:"fleetdsp-preferito",versione:V},SITO');
+    // la prova sta prima di tutto il resto: fuori da Amazon non si apre nessun riquadro e non parte nessuna lettura
+    expect(c.indexOf("location.origin===SITO")).toBeLessThan(c.indexOf("createElement"));
+    expect(c.indexOf("location.origin===SITO")).toBeLessThan(c.indexOf("fetch("));
+  });
   it("versione 3: passa anche gli ZIP di Harmony, solo se iniziano con PK, e fa sempre e solo GET", () => {
     const c = decodeURIComponent(codiceSegnalibro("https://fleet.example.it").slice("javascript:".length));
     expect(c).toContain(`,V=${VERSIONE_SEGNALIBRO};`);
