@@ -38,7 +38,8 @@ export function TotaleVisibile() {
       const basso = window.innerHeight - (window.matchMedia("(max-width: 767px)").matches ? 140 : 70);
       for (const t of document.querySelectorAll<HTMLTableElement>("main table")) {
         const r = rigaTotale(t);
-        if (!r || t.offsetParent === null) continue;
+        // una tabella dentro una sezione chiusa non si vede: il suo totale non deve comparire in basso (20/12/2026)
+        if (!r || t.offsetParent === null || t.closest("details:not([open])")) continue;
         const bt = t.getBoundingClientRect(), br = r.getBoundingClientRect();
         // la tabella è sullo schermo ma il suo totale è più giù: è lei
         if (bt.top < basso - 80 && bt.bottom > 120 && br.top > basso) {
