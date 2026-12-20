@@ -96,7 +96,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       <header className="mb-5">
         <h1 className="text-[32px] font-bold leading-tight tracking-[-0.02em] md:text-[40px]">Come va?</h1>
         <p className="mt-1 max-w-3xl text-[15px] text-ink-muted" id="settimana">
-          {s.inCorso ? <>Le rotte sono quelle di questa settimana, {periodo}.</> : <>Le rotte sono quelle dell&apos;ultima settimana completa, {periodo}. Quella nuova è appena cominciata.</>}
+          {s.inCorso ? <>Le rotte sono quelle di questa settimana fino a ieri, {periodo}: i confronti sono con gli stessi giorni della settimana prima e di un anno fa.</> : <>Le rotte sono quelle dell&apos;ultima settimana completa, {periodo}. Quella nuova è appena cominciata.</>}
           {" "}Furgoni e persone sono quelli di oggi.
         </p>
         {d.falliti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Non sono riuscito a leggere: {d.falliti.join(", ")}. Dove vedi «—» il numero manca, non è zero.</p>}
@@ -121,9 +121,10 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
             <Frase>{tagli.adesso === null ? <>Quante ne ha annullate Amazon la mattina non lo so ancora: arriva con il prossimo giro del portale.</>
               : tagli.adesso === 0 ? <>La mattina Amazon non ne ha annullata nessuna.</>
               : <>La mattina Amazon ne ha annullate <b className="tabular-nums">{num(tagli.adesso)}</b>.</>}
-              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")})</Nota>}</Frase>
-            <RotteAllora c={r.settimanaPrima} di="della settimana prima" />
-            {r.annoPrima.allora === null ? <Frase>Di un anno fa non ho le rotte{dove}.</Frase> : <RotteAllora c={r.annoPrima} di="di un anno fa, nella stessa settimana" />}
+              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")}{s.inCorso ? ", negli stessi giorni" : ""})</Nota>}</Frase>
+            {/* settimana non finita: si confronta fino allo stesso giorno, e lo si dice */}
+            <RotteAllora c={r.settimanaPrima} di={s.inCorso ? "della settimana prima, negli stessi giorni" : "della settimana prima"} />
+            {r.annoPrima.allora === null ? <Frase>Di un anno fa non ho le rotte{dove}.</Frase> : <RotteAllora c={r.annoPrima} di={s.inCorso ? "di un anno fa, negli stessi giorni" : "di un anno fa, nella stessa settimana"} />}
           </Scheda>
         )}
 
