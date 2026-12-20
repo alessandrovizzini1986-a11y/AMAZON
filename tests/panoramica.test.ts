@@ -134,23 +134,23 @@ describe("panoramiche: accesso", () => {
 });
 
 describe("panoramiche: menu", () => {
-  it("una voce sola nel menu (sezione); il Cruscotto resta la prima voce di Oggi", () => {
+  it("una voce sola nel menu (sezione); in Oggi prima «In breve» (dal 20/12/2026), poi il Cruscotto", () => {
     const voci = GRUPPI.find((g) => g.id === "home")!.voci;
-    expect(voci[0].href).toBe("/cruscotto");
+    expect(voci.slice(0, 2).map((v) => v.href)).toEqual(["/inizio", "/cruscotto"]);
     const pan = voci.filter((v) => v.sez === "panoramica").map((v) => v.href);
     expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station"]);
     expect(SEZIONI.panoramica).toBeTruthy();
   });
   it("sul telefono i gruppi aprono la loro panoramica; chi non la vede apre la prima voce, come prima", () => {
     const tutti = menuPer("ADMIN"), di = (id: string, g = tutti) => destinazioneGruppo(g.find((x) => x.id === id)!, g);
-    expect(di("home")).toBe("/panoramica");
+    expect(di("home")).toBe("/inizio");
     expect(di("personale")).toBe("/panoramica/persone");
     expect(di("flotta")).toBe("/panoramica/mezzi");
     expect(di("soldi")).toBe("/panoramica/soldi");
-    expect(vociBarra("ADMIN").barra.map((b) => b.href)).toEqual(["/panoramica", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/soldi"]);
+    expect(vociBarra("ADMIN").barra.map((b) => b.href)).toEqual(["/inizio", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/soldi"]);
     // un admin che non è il titolare: solo i Mezzi hanno la panoramica
     const altri = menuPer("ADMIN", SOLO_SUPER);
-    expect(di("home", altri)).toBe("/home");
+    expect(di("home", altri)).toBe("/inizio");
     expect(di("flotta", altri)).toBe("/panoramica/mezzi");
     expect(di("soldi", altri)).toBe(altri.find((g) => g.id === "soldi")!.items[0].href);
     // la panoramica di un gruppo accende quel gruppo nel menu

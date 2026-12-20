@@ -1,0 +1,130 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { datiPanoramica } from "@/lib/panoramica";
+import { oggiRoma } from "@/lib/portale-sync/server";
+import { storicoRotte } from "@/lib/portale-sync/previsioneRotte";
+import { datiTagli } from "@/lib/fatture/tagli";
+import { righeRecapBuste } from "@/lib/personale/archivioBuste";
+import { storicoMassime } from "@/domain/forecast/previsioneRotte";
+import { addGiorni } from "@/domain/forecast/settimane";
+import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
+import { GIORNI_ANNO_PRIMA, GIORNI_SETTIMANA_PRIMA, TOLLERANZA_FOTO, bastano, fotoDel, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
+
+/**
+ * I numeri della pagina «In breve» (src/app/(app)/inizio). Nessun conto nuovo: rotte effettive dallo storico (fattura >
+ * Harmony > giro), furgoni e persone di oggi dal Cruscotto, persone che servono da «Persone per le rotte»; in più i
+ * confronti con la settimana prima e con un anno prima. I pezzi pesanti (panoramica, storico, tagli) sono già in cache.
+ *
+ * La foto del giorno (`FotoStation`) si scatta qui, alla prima lettura della giornata, e nel lavoro della notte: così tra
+ * una settimana e tra un anno il sito sa quanti furgoni e quante persone c'erano. Si scrive solo se i conti di oggi sono
+ * completi: una foto sbagliata è peggio di una foto che manca.
+ */
+export type DatiInizio = Awaited<ReturnType<typeof datiInizio>>;
+
+async function scatta(oggi: string, righe: Foto[], gia: Foto[]): Promise<void> {
+  const diverse = righe.filter((r) => { const g = gia.find((x) => x.ds === r.ds); return !g || (["attivi", "officina", "sostitutivi", "disponibili", "sic", "std"] as const).some((k) => g[k] !== r[k]); });
+  await Promise.all(diverse.map(({ giorno, ds, ...numeri }) => db.fotoStation.upsert({ where: { giorno_ds: { giorno, ds } }, create: { giorno, ds, ...numeri }, update: numeri })));
+}
+
+/** Scatta la foto di oggi senza preparare la pagina: la chiama il lavoro della notte, per i giorni in cui nessuno entra. */
+export async function fotografaOggi(oggi = oggiRoma()): Promise<number> {
+  const pan = await datiPanoramica(oggi);
+  if (pan.falliti.length) return 0;
+  const righe = fotoDiOggi(oggi, pan);
+  const gia = await db.fotoStation.findMany({ where: { giorno: oggi } });
+  await scatta(oggi, righe, gia);
+  return righe.length;
+}
+
+function fotoDiOggi(oggi: string, pan: Awaited<ReturnType<typeof datiPanoramica>>): Foto[] {
+  return pan.mezzi.flotta.filter((f) => DS_FATTURATO.includes(f.ds)).map((f) => {
+    const p = pan.persone.perDs.find((x) => x.ds === f.ds);
+    return { giorno: oggi, ds: f.ds, attivi: f.attivi, officina: f.officina, sostitutivi: f.sostitutivi, disponibili: f.disponibili, sic: p?.sic ?? 0, std: p?.std ?? 0 };
+  });
+}
+
+export async function datiInizio(oggi = oggiRoma()) {
+  const falliti: string[] = [];
+  const prova = async <T,>(nome: string, f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch (e) { console.error(`[inizio] ${nome}`, e); falliti.push(nome); return null; } };
+  const giornoSett = addGiorni(oggi, -GIORNI_SETTIMANA_PRIMA), giornoAnno = addGiorni(oggi, -GIORNI_ANNO_PRIMA);
+  const [pan, storico, tagliFattura, foto, primaFoto] = await Promise.all([
+    prova("furgoni e persone di oggi", () => datiPanoramica(oggi)),
+    prova("rotte effettive", () => storicoRotte(oggi)),
+    prova("rotte tagliate in fattura", () => datiTagli(null)),
+    prova("foto dei giorni passati", () => db.fotoStation.findMany({ where: { OR: [{ giorno: oggi }, { giorno: { gte: addGiorni(giornoSett, -TOLLERANZA_FOTO), lte: giornoSett } }, { giorno: { gte: addGiorni(giornoAnno, -TOLLERANZA_FOTO), lte: giornoAnno } }] } })),
+    prova("prima foto", () => db.fotoStation.findFirst({ orderBy: { giorno: "asc" }, select: { giorno: true } })),
+  ]);
+  if (pan) falliti.push(...pan.falliti);
+  const ds = DS_FATTURATO;
+
+  // ── rotte: la settimana in vista, contro forecast, settimana prima e un anno prima
+  const giorni = storico?.giorni ?? [];
+  const vista = settimanaInVista(giorni, oggi);
+  const rotte = rotteSettimana(giorni, vista.domenica, oggi, ds);
+  const fino = rotte.finoAl ?? addGiorni(vista.domenica, 6);
+  // tagliate la mattina: in fattura dove la fattura c'è (dato ufficiale), altrimenti il riepilogo di Harmony
+  const domSett = addGiorni(vista.domenica, -GIORNI_SETTIMANA_PRIMA), domAnno = addGiorni(vista.domenica, -GIORNI_ANNO_PRIMA);
+  const harmony = await prova("rotte tagliate di Harmony", () => db.harmonyGiorno.findMany({ where: { data: { gte: domSett, lte: addGiorni(vista.domenica, 6) } }, select: { data: true, stazione: true, annullateAmzl: true } }));
+  const tagli = new Map<string, number | null>();
+  for (const h of harmony ?? []) { const k = `${dsAmazon(h.stazione)}|${h.data}`; if (h.annullateAmzl !== null) tagli.set(k, (tagli.get(k) ?? 0) + h.annullateAmzl); }
+  // la fattura vince: un giorno in fattura ha sempre il dato (anche zero)
+  const inFattura = new Map<string, number>();
+  for (const r of tagliFattura?.righe ?? []) if (r.data >= domAnno) inFattura.set(`${r.ds}|${r.data}`, (inFattura.get(`${r.ds}|${r.data}`) ?? 0) + r.tagliate);
+  for (const [k, v] of inFattura) tagli.set(k, v);
+  const tagliDi = (d: string) => ({
+    adesso: tagliateSettimana(tagli, vista.domenica, d, fino),
+    settimanaPrima: tagliateSettimana(tagli, domSett, d, addGiorni(fino, -GIORNI_SETTIMANA_PRIMA)),
+    annoPrima: tagliateSettimana(tagli, domAnno, d, addGiorni(fino, -GIORNI_ANNO_PRIMA)),
+  });
+  const tagliPerDs = ds.map((d) => ({ ds: d, ...tagliDi(d) }));
+  const sommaTagli = (k: "adesso" | "settimanaPrima" | "annoPrima") => { const con = tagliPerDs.filter((t) => t[k].tagliate !== null); return { tagliate: con.length ? con.reduce((a, t) => a + t[k].tagliate!, 0) : null, station: con.length }; };
+
+  // ── furgoni e persone: oggi dal Cruscotto, allora dalla foto
+  const fotoOggi = pan && !pan.falliti.length ? fotoDiOggi(oggi, pan) : [];
+  if (fotoOggi.length && foto) await prova("foto di oggi", () => scatta(oggi, fotoOggi, foto.filter((f) => f.giorno === oggi)));
+  const vecchie = (foto ?? []).filter((f) => f.giorno !== oggi);
+  // furgoni usciti nel giorno più pieno della stessa settimana di un anno fa: dalle fatture (rotta massima effettiva)
+  const massime = storico ? storicoMassime(storico.giorni, oggi, storico.fatturatoFinoAl) : [];
+  const sabatoAnno = addGiorni(addGiorni(vista.domenica, -GIORNI_ANNO_PRIMA), 6);
+  const usatiAnno = (d: string) => massime.find((m) => m.ds === d && m.data === sabatoAnno)?.rotte ?? null;
+
+  const furgoniPerDs = ds.map((d) => {
+    const f = pan?.mezzi.flotta.find((x) => x.ds === d) ?? null;
+    const ho = f?.disponibili ?? null, servono = f?.rottaMax ?? null;
+    return {
+      ds: d, disponibili: ho, attivi: f?.attivi ?? null, officina: f?.officina ?? null, servono, ...bastano(ho, servono),
+      settimanaPrima: fotoDel(vecchie, d, giornoSett)?.disponibili ?? null, annoPrima: fotoDel(vecchie, d, giornoAnno)?.disponibili ?? null, usatiAnnoPrima: usatiAnno(d),
+    };
+  });
+  const tot = <K extends string>(righe: Record<K, number | null>[], k: K) => sommaIntera(righe.map((r) => r[k]));
+  const furgoniTot = { disponibili: tot(furgoniPerDs, "disponibili"), attivi: tot(furgoniPerDs, "attivi"), officina: tot(furgoniPerDs, "officina"), servono: tot(furgoniPerDs, "servono"),
+    settimanaPrima: tot(furgoniPerDs, "settimanaPrima"), annoPrima: tot(furgoniPerDs, "annoPrima"), usatiAnnoPrima: tot(furgoniPerDs, "usatiAnnoPrima") };
+
+  // persone di un anno fa senza la foto: le teste in busta dello stesso mese di un anno fa, se l'archivio ci arriva
+  const meseAnno = giornoAnno.slice(0, 7);
+  const buste = await prova("persone in busta un anno fa", () => righeRecapBuste(meseAnno));
+  const inBustaAnno = (d: string): number | null => {
+    const r = (buste ?? []).filter((x) => x.mese === meseAnno && (x.gruppo === "SIC" || x.gruppo === "STD") && dsAmazon(x.station) === d);
+    return r.length ? r.reduce((a, x) => a + x.teste, 0) : null;
+  };
+  const personePerDs = ds.map((d) => {
+    const p = pan?.persone.perDs.find((x) => x.ds === d) ?? null, m = pan?.persone.mancano.find((x) => x.ds === d) ?? null;
+    const fs = fotoDel(vecchie, d, giornoSett), fa = fotoDel(vecchie, d, giornoAnno);
+    return {
+      ds: d, sic: p?.sic ?? null, std: p?.std ?? null, inForza: p ? p.sic + p.std : null,
+      servono: m?.necessari ?? null, mancano: m?.mancano ?? null, settimanaCheServe: m?.settimana ?? null,
+      settimanaPrima: fs ? fs.sic + fs.std : null, annoPrima: fa ? fa.sic + fa.std : null, inBustaAnnoPrima: inBustaAnno(d),
+    };
+  });
+  const personeTot = { sic: tot(personePerDs, "sic"), std: tot(personePerDs, "std"), inForza: tot(personePerDs, "inForza"), servono: tot(personePerDs, "servono"), mancano: tot(personePerDs, "mancano"),
+    settimanaPrima: tot(personePerDs, "settimanaPrima"), annoPrima: tot(personePerDs, "annoPrima"), inBustaAnnoPrima: tot(personePerDs, "inBustaAnnoPrima") };
+
+  return {
+    oggi, ds, falliti: [...new Set(falliti)],
+    settimana: { domenica: vista.domenica, sabato: addGiorni(vista.domenica, 6), inCorso: vista.inCorso, finoAl: rotte.finoAl },
+    rotte: { perDs: rotte.perDs.map((r) => ({ ...r, tagli: tagliPerDs.find((t) => t.ds === r.ds)! })), totale: { ...rotte.totale, tagli: { adesso: sommaTagli("adesso"), settimanaPrima: sommaTagli("settimanaPrima"), annoPrima: sommaTagli("annoPrima") } } },
+    furgoni: { perDs: furgoniPerDs, totale: { ...furgoniTot, ...bastano(furgoniTot.disponibili, furgoniTot.servono) } },
+    persone: { perDs: personePerDs, totale: personeTot, meseBusteAnno: meseAnno },
+    fotoDal: primaFoto?.giorno ?? (fotoOggi.length ? oggi : null), giornoSettimanaPrima: giornoSett, giornoAnnoPrima: giornoAnno,
+  };
+}

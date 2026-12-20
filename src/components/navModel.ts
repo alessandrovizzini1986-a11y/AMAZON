@@ -16,6 +16,8 @@ type Gruppo = { id: string; label: string; icon: IconName; voci: Voce[] };
 export const GRUPPI: Gruppo[] = [
   {
     id: "home", label: "Oggi", icon: "home", voci: [
+      // la prima pagina, per chi entra e non conosce il sito (titolare 20/12/2026): tre domande, tre numeri, il resto a un tocco
+      { href: "/inizio", label: "In breve", icon: "home", perm: "dashboard.station", descr: "come va: rotte, furgoni e persone in tre numeri" },
       { href: "/cruscotto", label: "Cruscotto", icon: "dashboard", perm: "home.view", descr: "capacità, fatturato, rotte e costi per rotta" },
       { href: "/home", label: "Da fare", icon: "home", perm: "home.view", descr: "scadenze della settimana e del mese" },
       // panoramiche per area (titolare 16/12/2026): una voce sola, con le schede; pochi numeri e un grafico, poi l'approfondimento
@@ -152,7 +154,7 @@ export const panoramicaDi = (gruppoId: string, tutti: NavGroup[]): string | null
  */
 export function destinazioneGruppo(g: NavGroup, tutti: NavGroup[]): string {
   const vede = (h: string) => tutti.some((x) => x.items.some((v) => v.href === h));
-  return panoramicaDi(g.id, tutti) ?? (g.id === "home" && vede("/panoramica") ? "/panoramica" : g.items[0].href);
+  return panoramicaDi(g.id, tutti) ?? (g.id === "home" && vede("/inizio") ? "/inizio" : g.id === "home" && vede("/panoramica") ? "/panoramica" : g.items[0].href);
 }
 
 /** Come il gruppo si mostra nel menu: le voci di una sezione diventano una sola, con le schede elencate nella descrizione. */
@@ -296,7 +298,8 @@ export function menuAttivo(pathname: string, role: Role, n = 4): boolean {
 /** Pagina iniziale del ruolo. */
 export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin = false): string {
   // il titolare (super admin) atterra sulla panoramica dell'azienda (17/12/2026; prima il Cruscotto, che resta a un tocco); gli altri sulle cose da fare
-  const candidate = [superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
+  // dal 20/12/2026 chi vede le rotte contro il forecast (il titolare e l'amministrazione) atterra su «In breve»: tre numeri e basta
+  const candidate = [superAdmin || can({ role }, "forecast.view") ? "/inizio" : null, superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
   // se anche la pagina iniziale è stata nascosta, si atterra sul proprio account (che non si può nascondere)
   // `bloccato` e non «è tra le nascoste»: /training non è più una voce di menu e segue la voce a cui appartiene
   return candidate.find((h): h is string => !!h && !bloccato(h, nascosti)) ?? "/account";
