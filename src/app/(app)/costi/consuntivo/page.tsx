@@ -10,6 +10,7 @@ import { AggiornaParametri, ConsuntivoClient, SalvaRiconciliazione } from "./Con
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import { Quota } from "@/components/Quota";
 import { Fornitori } from "./Fornitori";
+import { SezioneMog } from "./SezioneMog";
 import { Esplodi } from "@/components/Esplodi";
 import { BadgeDato } from "@/components/BadgeDato";
 import { LineeMese } from "@/components/panoramica/Grafici";
@@ -169,6 +170,8 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
           )}
         </Esplodi>
       )}
+
+      <SezioneMog mese={q && /^\d{4}-\d{2}$/.test(q) ? q : null} />
 
       {mese && (
         <Esplodi id="sic" titolo={`Dipendenti (SIC) ${it(mese)}: stima della busta contro la paga del 27/${it(meseSucc(mese))}`}

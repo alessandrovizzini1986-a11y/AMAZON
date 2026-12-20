@@ -1,7 +1,7 @@
 "use client";
 
 import { avvisa } from "@/lib/avvisi";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type ExcelJS from "exceljs";
 import Link from "next/link";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
@@ -41,6 +41,19 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   const esiti = useMemo(() => tracking.filter((t) => t.tipo === "STD").flatMap((t) => {
     try { return controlloMog({ station: t.station, mese, lavoratori: leggiLavoratori(t.sheets, anno, mm).lavoratori, contratti: mog.contratti, variazioni: mog.variazioni, finoA, tariffa: mog.tariffa, suGls: lavoratoriGls(t.sheets) }); } catch { return []; }
   }), [tracking, mog, mese, finoA, anno, mm]);
+  const daSalvare = () => esiti.map((e) => ({ station: e.station, cf: e.cf, nome: e.nome, oreLav: e.oreLavorate, oreAssRetrib: e.assenzeRetribuite, computo: e.computo, oreMog: e.oreMog, gap: e.gap, stato: e.stato, proiezioneFineMese: e.proiezione, costoIntegrazione: e.costo }));
+  // gli esiti vanno al sito da soli a ogni controllo (titolare 20/12/2026: «occhio alle integrazioni MOG, anche lì va messo un
+  // controllo automatico»): servono al confronto con le integrazioni fatturate da Adecco e a dire chi è a rischio nel mese
+  const fineMese = `${mese}-${String(new Date(Date.UTC(anno, mm, 0)).getUTCDate()).padStart(2, "0")}`;
+  const finoAEff = finoA < fineMese ? finoA : fineMese;
+  const mandati = useRef("");
+  useEffect(() => {
+    const chiave = `${mese}|${finoAEff}|${esiti.length}|${esiti.reduce((t, e) => t + e.computo, 0)}`;
+    if (!canSave || !esiti.length || !mog.versione || mandati.current === chiave) return;
+    mandati.current = chiave;
+    salvaEsitiMog({ mese, righe: daSalvare(), finoA: finoAEff, automatico: true }).catch(() => { mandati.current = ""; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esiti, mese, finoAEff, canSave, mog.versione]);
   if (!mog.versione) return <section className="card p-4 text-sm"><h2 className="mb-1 text-[19px] font-semibold">MOG</h2><p className="text-warn">Nessun file MOG di Adecco caricato: caricalo in <Link className="underline" href="/costi/parametri#mog">Costi → Parametri e anagrafica</Link>.</p></section>;
   const stations = [...new Set(esiti.map((e) => e.station))].sort();
   const visibili = modo === "settimanale" ? esiti.filter((e) => e.stato === "A RISCHIO" || e.stato === "ZERO ORE" || e.stato === "NON IN FILE MOG") : esiti;
@@ -61,7 +74,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
     await scarica(wb, `Controllo_MOG_${stations.length === 1 ? stations[0] : "tutte"}_${mese}.xlsx`);
   };
   const salva = async () => {
-    await salvaEsitiMog({ mese, righe: esiti.map((e) => ({ station: e.station, cf: e.cf, nome: e.nome, oreLav: e.oreLavorate, oreAssRetrib: e.assenzeRetribuite, computo: e.computo, oreMog: e.oreMog, gap: e.gap, stato: e.stato, proiezioneFineMese: e.proiezione, costoIntegrazione: e.costo })) });
+    await salvaEsitiMog({ mese, righe: daSalvare(), finoA: finoAEff });
     setSalvato("Esiti MOG salvati: la riga Integrazione MOG dei costi li userà.");
     avvisa("Esiti MOG salvati");
   };
