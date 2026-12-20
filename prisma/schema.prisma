@@ -2698,3 +2698,20 @@ model CertificatiImport {
   caricatoDa String
   caricatoIl DateTime @default(now())
 }
+
+// Giorni del tracking SIC per persona, una lettera per giorno (lavoro, malattia, ferie…: src/domain/personale/malattiaTracking.ts).
+// Li manda il browser quando legge i file del tracking per un controllo delle presenze (il file resta nel browser): servono
+// al confronto giorno per giorno con i certificati di malattia. Una riga per mese e station: vale l'ultimo file letto.
+model TrackingGiorni {
+  mese         String // AAAA-MM
+  station      String
+  hash         String // sha256 del file del tracking da cui vengono
+  nomeFile     String
+  finoAl       String? // ultimo giorno compilato nel file
+  persone      Json // [{ cf, nome, matricola, giorni: "LL.MM…" }]
+  senzaCf      Int      @default(0) // persone del file senza codice fiscale: non si possono abbinare ai certificati
+  aggiornatoDa String
+  aggiornatoIl DateTime @default(now())
+
+  @@id([mese, station])
+}

@@ -10,6 +10,7 @@ import { daysBetween, GG, weekday } from "@/domain/presenze/grid";
 import { entroGiorniLavorativi, ddmm } from "@/domain/presenze/messaggi";
 import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { caricaDatiMese } from "@/lib/presenze/carica";
+import { MalattieMese } from "../MalattieMese";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaEsecuzione } from "../actions";
 import { CopiaMessaggio } from "../CopiaMessaggio";
@@ -59,6 +60,8 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
   const [vistaDom, setVistaDom] = useState<"" | "consec" | "6dom">("");
   const [mogIn, setMogIn] = useState<{ mese: string; finoA: string; tracking: TrackingInput[] } | null>(null);
   const [salvata, setSalvata] = useState<string | null>(null);
+  /** mese dell'ultimo controllo fatto e quanti ne sono stati fatti: il riquadro delle malattie si rilegge a ogni controllo */
+  const [giro, setGiro] = useState<{ mese: string; n: number } | null>(null);
   useAvvisoUscita(esiti.length > 0 && !salvata);
 
   const esegui = async () => {
@@ -85,7 +88,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
           err.push(`${st}: ${e instanceof Error ? e.message : "errore"}`);
         }
       }
-      setEsiti(out); setDom(doms); setErrori(err); setStato("");
+      setEsiti(out); setDom(doms); setErrori(err); setStato(""); setGiro((x) => ({ mese: p.a.slice(0, 7), n: (x?.n ?? 0) + 1 }));
     } catch (e) {
       setErrori([e instanceof Error ? e.message : "Errore nella lettura dei file"]);
     } finally {
@@ -140,6 +143,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
         <button type="button" className="btn-primary ml-auto h-11" onClick={esegui} disabled={lavoro}>{lavoro ? "Controllo in corso…" : "Esegui controllo"}</button> <Aiuto k="presenze.settimanale.esegui" />
         {stato && <p className="w-full text-sm text-ink-muted">{stato}</p>}
       </section>
+      {giro && !lavoro && <MalattieMese mese={giro.mese} quando={giro.n} />}
 
       {errori.length > 0 && (
         <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">

@@ -38,7 +38,7 @@ async function calcola(oggi: string): Promise<Registro> {
   const primo = `${anno - 1}-12`;
   const mesi: string[] = [];
   for (let m = primo; m <= meseOggi; m = meseSpostato(m, 1)) mesi.push(m);
-  const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale, harmony, incentivi, stagione] = await Promise.all([
+  const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale, harmony, incentivi, stagione, certificati] = await Promise.all([
     prova(() => db.trackingPersonaMese.groupBy({ by: ["mese", "station", "gruppo"], where: { mese: { gte: primo } } }), []),
     prova(() => db.presenzeFile.groupBy({ by: ["tipo", "station"], where: { anno, mese: Number(meseOggi.slice(5)), tipo: { in: ["TRACKING_SIC", "TRACKING_STD"] } } }), []),
     prova(() => db.stimaCosti.groupBy({ by: ["mese"], where: { popolazione: "GLS", mese: { gte: primo } } }), []),
@@ -57,6 +57,7 @@ async function calcola(oggi: string): Promise<Registro> {
     // fatture «Incentivo stagionale»: la riga porta la domenica della settimana servita, che arriva fino al sabato dopo
     prova(() => db.$queryRaw<{ st: string; m: string; fino: Date }[]>`select l.ds as st, to_char(l.data + interval '6 day', 'YYYY-MM') as m, max(l.data + interval '6 day') as fino from "AmazonInvoiceLine" l where l.descrizione = 'Incentivo stagionale' and l.data >= ${new Date(`${primo}-01T00:00:00Z`)} group by 1, 2`, []),
     prova(async () => (await import("@/lib/incentivi/dati")).parametriStagione(), null),
+    prova(() => db.certificatiImport.findMany({ select: { rilascioDa: true, rilascioA: true } }), []),
   ]);
   // primo mese con dati di ogni tipo (in assoluto): prima il sito non li raccoglieva
   const [inizi] = await Promise.all([prova(() => db.$queryRaw<{ k: string; m: string | null }[]>`
@@ -74,6 +75,7 @@ async function calcola(oggi: string): Promise<Registro> {
     union all select 'payroll', min("mesePaga") from "PayrollRiga"
     union all select 'fatturato', min(anno * 100 + mese)::text from "AmazonInvoiceLine"
     union all select 'harmony', min(data) from "HarmonyGiorno"
+    union all select 'certificati', min("rilascioDa") from "CertificatiImport"
     union all select 'incentivi', to_char(min(data), 'YYYY-MM-DD') from "AmazonInvoiceLine" where descrizione = 'Incentivo stagionale' and data >= '2026-10-01'`, [])]);
   const inizio = new Map(inizi.map((r) => [r.k, !r.m ? null : /^\d{6}$/.test(r.m) ? `${r.m.slice(0, 4)}-${r.m.slice(4)}` : r.m.slice(0, 7)]));
 
@@ -158,6 +160,11 @@ async function calcola(oggi: string): Promise<Registro> {
     if (fino) fTele.set(`tutte|${m}`, fino);
   }
   giorni("telematica", fTele, ["tutte"]);
+
+  // certificati di malattia: ogni file copre i certificati rilasciati tra il suo primo e il suo ultimo giorno
+  const fCert = new Map<string, string>();
+  for (const m of mesi) for (const f of certificati) if (f.rilascioDa <= ultimoGiorno(m) && f.rilascioA >= `${m}-01`) massimo(fCert, `tutte|${m}`, f.rilascioA > ultimoGiorno(m) ? ultimoGiorno(m) : f.rilascioA);
+  if (certificati.length) giorni("certificati", fCert, ["tutte"]);
 
   mese("consuntivo", new Set(cons.map((c) => `${c.cdc === "5565" ? "GLS" : dsAmazon(c.ds)}|${c.anno}-${pad(c.mese)}`)), DS_GLS);
   mese("adit", new Set(adit.map((a) => `tutte|${a.meseCompetenza}`)), ["tutte"]);
