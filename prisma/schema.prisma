@@ -1188,6 +1188,7 @@ model MogEsito {
   stato              String
   proiezioneFineMese Decimal? @db.Decimal(10, 2)
   costoIntegrazione  Decimal  @db.Decimal(12, 2)
+  finoA              String? // ultimo giorno considerato dal conto (>= fine mese = mese chiuso); null = salvato a mano prima del 20/12/2026
   creatoIl           DateTime @default(now())
 
   @@index([mese, station])
@@ -2664,4 +2665,54 @@ model RiconsegnaPrevista {
   updatedAt    DateTime  @updatedAt
 
   @@index([giorno])
+}
+
+// Registro dei certificati di malattia (file «Malattie MM_Vn» dell'azienda, titolare 19/12/2026). Il file ha tutti i
+// clienti: qui entrano solo le righe delle nostre station (7 Amazon e GLS Castel Maggiore), scelte nel browser prima di
+// salvare. Niente diagnosi (il file non le ha). Solo super admin. Regole in src/domain/personale/certificati.ts.
+model CertificatoMalattia {
+  numero          String   @id // numero del certificato INPS
+  cf              String
+  nome            String
+  matricola       String   @default("")
+  station         String // DER1… | GLS
+  inizio          String // AAAA-MM-GG
+  fine            String?
+  rilascio        String?
+  prognosiClinica String?
+  tipo            String   @default("") // INIZIO | CONT | RICAD | RICOVERO | "" (non indicato)
+  file            String // il file da cui è arrivato la prima volta
+  caricatoIl      DateTime @default(now())
+
+  @@index([cf, inizio])
+  @@index([station, inizio])
+}
+
+// Un file del registro caricato: serve a dire fino a che giorno il registro è aggiornato e se ha buchi
+model CertificatiImport {
+  id         String   @id @default(cuid())
+  nomeFile   String
+  rilascioDa String // primo e ultimo giorno di rilascio dei certificati del file (tutte le righe nostre)
+  rilascioA  String
+  righe      Int // certificati nostri nel file
+  nuovi      Int // quelli che il sito non aveva
+  caricatoDa String
+  caricatoIl DateTime @default(now())
+}
+
+// Giorni del tracking SIC per persona, una lettera per giorno (lavoro, malattia, ferie…: src/domain/personale/malattiaTracking.ts).
+// Li manda il browser quando legge i file del tracking per un controllo delle presenze (il file resta nel browser): servono
+// al confronto giorno per giorno con i certificati di malattia. Una riga per mese e station: vale l'ultimo file letto.
+model TrackingGiorni {
+  mese         String // AAAA-MM
+  station      String
+  hash         String // sha256 del file del tracking da cui vengono
+  nomeFile     String
+  finoAl       String? // ultimo giorno compilato nel file
+  persone      Json // [{ cf, nome, matricola, giorni: "LL.MM…" }]
+  senzaCf      Int      @default(0) // persone del file senza codice fiscale: non si possono abbinare ai certificati
+  aggiornatoDa String
+  aggiornatoIl DateTime @default(now())
+
+  @@id([mese, station])
 }

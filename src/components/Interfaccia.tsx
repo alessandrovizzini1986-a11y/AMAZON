@@ -90,6 +90,8 @@ function TitoloScheda() {
     const PREFISSO = /^(\(\d+\) |✓ Pronto · )+/;
     const applica = () => {
       const base = document.title.replace(PREFISSO, "");
+      // una pagina che si salva tra i preferiti con il suo titolo (il preferito del giro sul telefono) lo tiene pulito: il nome del preferito è quello
+      if (document.querySelector("[data-titolo-pulito]")) { if (document.title !== base) document.title = base; return; }
       const voluto = `${pronto.current ? "✓ Pronto · " : ""}${nonLetti.current ? `(${nonLetti.current}) ` : ""}${base}`;
       if (document.title !== voluto) document.title = voluto;
     };

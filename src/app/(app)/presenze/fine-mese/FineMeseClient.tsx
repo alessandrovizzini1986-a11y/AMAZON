@@ -12,6 +12,7 @@ import { messaggioFineMese, nomeMese, risultatiFineMese, stationsConDati } from 
 import { ddmm, entroGiorniLavorativi } from "@/domain/presenze/messaggi";
 import type { Station } from "@/domain/presenze/regole";
 import { caricaDatiMese } from "@/lib/presenze/carica";
+import { MalattieMese } from "../MalattieMese";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaEsecuzione, salvaOreTracking } from "../actions";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
@@ -45,6 +46,8 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
   const [mogIn, setMogIn] = useState<{ mese: string; finoA: string; tracking: TrackingInput[] } | null>(null);
   const [salvata, setSalvata] = useState<string | null>(null);
   const [oreSalvate, setOreSalvate] = useState<number | null>(null);
+  /** conta i controlli fatti: il riquadro delle malattie si rilegge a ogni controllo */
+  const [giro, setGiro] = useState(0);
   useAvvisoUscita(!!esito && !salvata);
 
   const esegui = async () => {
@@ -68,7 +71,7 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
         const ore = dati.tracking.flatMap((t) => { try { return oreDalTracking(leggiLavoratori(t.sheets, anno, m).lavoratori, mese, t.station, t.tipo); } catch { return []; } });
         try { const { ok } = await salvaOreTracking(ore.map((o) => ({ ...o, gruppo: o.gruppo as "SIC" | "STD" }))); setOreSalvate(ok); } catch { setOreSalvate(null); err.push("Non sono riuscito a salvare le ore del mese per Buste paga: riprova il controllo."); }
       }
-      setEsito(e); setErrori(err); setStato("");
+      setEsito(e); setErrori(err); setStato(""); setGiro((x) => x + 1);
       setStMatrice(e.riepilogo[0]?.station ?? "");
     } catch (e) {
       setErrori([e instanceof Error ? e.message : "Errore nella lettura dei file"]);
@@ -120,6 +123,7 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
         </ul>
       )}
 
+      {esito && <MalattieMese mese={mese} quando={giro} />}
       {esito && oreSalvate !== null && oreSalvate > 0 && <p className="mb-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Ore del mese di {oreSalvate} persone salvate per Buste paga: stima di ferie e permessi a fine mese e confronto tra tracking e buste.</p>}
       {esito && (
         <>

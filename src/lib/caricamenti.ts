@@ -1,4 +1,5 @@
 import "server-only";
+import { GIORNI_REGISTRO_FRESCO } from "@/domain/personale/certificati";
 import { db } from "@/lib/db";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { statoCaricamento, type Livello, type Spiegazione } from "@/domain/semafori";
@@ -14,7 +15,8 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  */
 export async function caricamenti(): Promise<Caricamento[]> {
   const oggi = oggiRoma();
-  const [busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze, portale, harmony] = await Promise.all([
+  const [certificati, busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze, portale, harmony] = await Promise.all([
+    prova(() => db.certificatiImport.aggregate({ _max: { rilascioA: true } })),
     prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "SIC" }, _max: { meseBusta: true } })), prova(() => db.bustaCedolino.aggregate({ where: { gruppo: "STD" }, _max: { meseBusta: true } })),
     prova(() => db.organicoScheda.aggregate({ _max: { versione: true } })), prova(() => db.organicoPersona.aggregate({ _max: { versione: true } })), prova(() => db.stdContratto.aggregate({ _max: { versione: true } })),
     prova(() => db.payrollRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.payrollGlsRiga.aggregate({ _max: { mesePaga: true } })), prova(() => db.aditRiga.aggregate({ _max: { meseFattura: true } })),
@@ -42,6 +44,8 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "L'ultima versione dell'organico usata per contare le persone attive.", da: "il file HR dell'organico", come: "Mese del file.", perche: "Lo usano il Cruscotto e i controlli incrociati." } });
   metti({ id: "std", gruppo: P, file: "Somministrati \"Query STD-SL\"", ogni: "mese", finoA: std?._max.versione ?? null, tolleranza: 45, chi: "tu", href: "/personale-buste?scheda=organico", dove: "Buste paga → Somministrati STD",
     guida: { cosa: "L'ultimo elenco dei contratti dei somministrati.", da: "il file dell'agenzia", come: "Data scritta nel nome del file.", perche: "Dice quanti STD ci sono, i contratti in scadenza e il costo orario." } });
+  metti({ id: "certificati-malattia", gruppo: P, file: "Registro dei certificati di malattia", ogni: "settimana", finoA: certificati?._max.rilascioA ?? null, tolleranza: GIORNI_REGISTRO_FRESCO, chi: "tu", href: "/personale-assenze/certificati#carica", dove: "Assenze e infortuni → Certificati di malattia",
+    guida: { cosa: "L'ultimo giorno di rilascio dei certificati che il sito ha.", da: "il file «Malattie …» dell'azienda, di cui si salvano solo le righe delle nostre station", come: "Ultimo giorno di rilascio tra i file caricati.", perche: "Dice chi è assente oggi, cosa non è ancora in busta e rende certo il controllo della carenza." } });
   metti({ id: "presenze", gruppo: P, file: "Presenze (tracking SIC e STD, CSV Amazon, Zucchetti)", ogni: "settimana", finoA: presenze ? (presenze.giorno ? `${mm(presenze.anno, presenze.mese)}-${String(presenze.giorno).padStart(2, "0")}` : mm(presenze.anno, presenze.mese)) : null, tolleranza: 21, chi: "tu", href: "/presenze/archivio", dove: "Presenze → Archivio dei file",
     guida: { cosa: "L'ultimo periodo coperto da un file di presenze caricato.", da: "i file di presenze caricati in Presenze (gli stessi che il Cruscotto elenca tra le novità)", come: "Mese più recente tra i file salvati; per i CSV Amazon il giorno.", perche: "Senza presenze aggiornate il Fine mese e il confronto con le buste restano indietro." } });
   metti({ id: "cdl", gruppo: P, file: "Anagrafica CDL (costo di ogni dipendente SIC)", ogni: "trimestre", finoA: cdl?._max.meseVersione ?? null, tolleranza: 92, chi: "tu", href: "/costi/parametri#anagrafica", dove: "Costi del personale → Parametri → Anagrafica",

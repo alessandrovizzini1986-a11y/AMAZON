@@ -28,9 +28,10 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Persone" title={gls ? "Assenze e infortuni · GLS" : "Assenze e infortuni · Amazon"} subtitle={gls ? "Malattia, infortuni e altre assenze degli autisti GLS, dalle buste paga. Gli addetti alla movimentazione merci non sono contati. La vedi solo tu." : "Malattia e infortuni di SIC e STD per station, dalle buste paga: dove intervenire, chi migliora, chi peggiora e chi pesa di più sul network. La vedi solo tu."} />
-      <div className="flex gap-2 text-sm">
+      <div className="flex flex-wrap gap-2 text-sm">
         <Link className={gls ? "btn-secondary" : "btn-primary"} href="/personale-assenze">Amazon</Link>
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-assenze?cliente=gls">GLS</Link>
+        <Link className="btn-secondary ml-auto" href="/personale-assenze/certificati">Certificati di malattia: chi è assente oggi</Link>
       </div>
       {ultimo && <p className="text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `${MESI_NOMI[0].toLowerCase()}–${etichettaMese(ultimo.mese).toLowerCase()}`, fonte: "calendari delle buste paga (mese di lavoro)", nota: "Il mese di lavoro dopo arriva con le buste del mese seguente: vedi il registro di completezza." }} /> Mesi di lavoro coperti dalle buste caricate.</p>}
       {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora dati caricati.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={compatta(persone)} gls={gls} scheda={scheda} />}

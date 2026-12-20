@@ -127,7 +127,42 @@ export type EsitoMog = {
   rischioConsolidamento: boolean; abbinatoPerNome: boolean;
   /** computo fatto solo di assenze retribuite (es. malattia tutto il mese): OK per la regola, da guardare */
   soloAssenze: boolean;
+  /**
+   * Giorni da lunedì a sabato del contratto, nel periodo guardato, in cui nel tracking non c'è scritto niente (né lavoro né
+   * assenza): è lì che, prima di mandare il tracking, si scrivono ferie o assenze non giustificate per arrivare al monte ore.
+   */
+  giorniVuoti: string[];
+  /** ore MOG di un giorno per questa persona (null senza contratto nel file MOG) */
+  oreGiorno: number | null;
 };
+
+/**
+ * Cosa scrivere nel tracking per chiudere il MOG prima di mandarlo ad Adecco (titolare 20/12/2026: dopo l'invio Adecco scrive
+ * «questo te lo addebitiamo» e si rimedia mettendo ferie o assenze non giustificate: va fatto prima, senza rifare il lavoro).
+ * Le ore mancanti si coprono con ferie o assenze non giustificate, che nel computo di Adecco contano; i giorni vuoti sono
+ * quelli dove scriverle. Quante ore per giorno lo decide chi compila: qui si dice solo quante ne mancano in tutto.
+ */
+export function daChiudere(e: EsitoMog): { ore: number; giorniVuoti: string[] } | null {
+  if ((e.stato !== "SOTTO MOG" && e.stato !== "ZERO ORE" && e.stato !== "A RISCHIO") || e.oreMancanti <= 0) return null;
+  return { ore: e.oreMancanti, giorniVuoti: e.giorniVuoti };
+}
+
+const giornoMese = (d: string) => String(Number(d.slice(8)));
+/**
+ * Il messaggio per la station, da copiare: chi va sistemato nel tracking prima dell'invio, di quante ore e in quali giorni
+ * vuoti. Una riga per persona; chi ha un contratto attivo e nessuna riga nel tracking va inserito o segnalato come cessato.
+ */
+export function messaggioChiusuraMog(station: string, mese: string, esiti: EsitoMog[]): string {
+  const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+  const righe = esiti.filter((e) => e.station === station).map((e) => ({ e, d: daChiudere(e) })).filter((x) => x.d && x.e.stato !== "A RISCHIO");
+  const nome = `${mese.slice(5)}/${mese.slice(0, 4)}`;
+  if (!righe.length) return `MOG ${station} ${nome}: nessuno sotto il monte ore, il tracking può partire.`;
+  return [`MOG ${station} ${nome}, da sistemare nel tracking PRIMA di mandarlo: le ore che mancano al monte ore vanno scritte come ferie o assenza non giustificata nei giorni vuoti.`,
+    ...righe.map(({ e, d }) => e.stato === "ZERO ORE"
+      ? `- ${e.nome}: contratto attivo e nessuna ora nel tracking (MOG del mese ${h(e.oreMancanti)} h${e.dataFine ? `, contratto fino al ${e.dataFine.split("-").reverse().join("/")}` : ""}): va inserito con le sue assenze, oppure va detto se è cessato`
+      : `- ${e.nome}: mancano ${h(d!.ore)} h${d!.giorniVuoti.length ? `; giorni vuoti: ${d!.giorniVuoti.map(giornoMese).join(", ")}` : "; nessun giorno vuoto da lunedì a sabato: controllare le ore scritte"}`),
+  ].join("\n");
+}
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
@@ -158,7 +193,12 @@ export function controlloMog(x: { station: string; mese: string; lavoratori: Lav
     // malattia/infortunio: ore MOG di un giorno per ogni giorno lun–sab del periodo (Adecco); senza contratto le ore del tracking
     const malattia = c && giorniMal.length ? giorniMog(c, giorniMal[0], giorniMal.at(-1)!).reduce((t, d) => t + (oreMogGiorno(c!, d, x.variazioni) ?? 0), 0) : oreMalTracking;
     const computo = r1(lav + ass + nonR + malattia);
-    const base = { station: x.station, nome: l.nome, oreLavorate: r1(lav), assenzeRetribuite: r1(ass + malattia), nonRetribuite: r1(nonR), computo, abbinatoPerNome: perNome, soloAssenze: !lav && computo > 0 };
+    // giorni lun–sab del contratto senza niente scritto; i giorni dentro un periodo di malattia sono già contati
+    const scritti = new Set(g.filter(([, v]) => Object.values(v).some((q) => q)).map(([d]) => d));
+    const inMalattia = (d: string) => giorniMal.length > 0 && d >= giorniMal[0] && d <= giorniMal.at(-1)!;
+    const giorniVuoti = c ? giorniMog(c, `${x.mese}-01`, finoA).filter((d) => !scritti.has(d) && !inMalattia(d)) : [];
+    const base = { station: x.station, nome: l.nome, oreLavorate: r1(lav), assenzeRetribuite: r1(ass + malattia), nonRetribuite: r1(nonR), computo, abbinatoPerNome: perNome, soloAssenze: !lav && computo > 0,
+      giorniVuoti, oreGiorno: c ? oreMogGiorno(c, finoA, x.variazioni) : null };
     if (!c) { out.push({ ...base, cf, pctMog: null, oreMog: null, dataFine: null, gap: null, stato: "NON IN FILE MOG", proiezione: null, giorniResidui: 0, oreMancanti: 0, costo: 0, rischioConsolidamento: false }); continue; }
     usati.add(c.cf);
     const mog = mogDelMese(c, x.mese, x.variazioni);
@@ -184,6 +224,7 @@ export function controlloMog(x: { station: string; mese: string; lavoratori: Lav
       out.push({
         station: x.station, nome: `${c.nome} ${c.cognome}`.trim(), cf: c.cf, pctMog: c.pctMog, oreMog: mog, dataFine: c.dataFine, oreLavorate: 0, assenzeRetribuite: 0, nonRetribuite: 0, computo: 0,
         gap: null, stato: "SU GLS", proiezione: null, giorniResidui: 0, oreMancanti: 0, costo: 0, rischioConsolidamento: /^s/i.test(c.rischioConsolidamento ?? ""), abbinatoPerNome: false, soloAssenze: false,
+        giorniVuoti: [], oreGiorno: oreMogGiorno(c, finoA, x.variazioni),
       });
       continue;
     }
@@ -193,6 +234,7 @@ export function controlloMog(x: { station: string; mese: string; lavoratori: Lav
       station: x.station, nome: `${c.nome} ${c.cognome}`.trim(), cf: c.cf, pctMog: c.pctMog, oreMog: mog, dataFine: c.dataFine, oreLavorate: 0, assenzeRetribuite: 0, nonRetribuite: 0, computo: 0,
       gap: mog === null ? null : -mog, stato: zero ? "ZERO ORE" : "NON NEL TRACKING", proiezione: null, giorniResidui: 0, oreMancanti: zero ? mog ?? 0 : 0,
       costo: zero ? Math.round((mog ?? 0) * tariffa * 100) / 100 : 0, rischioConsolidamento: /^s/i.test(c.rischioConsolidamento ?? ""), abbinatoPerNome: false, soloAssenze: false,
+      giorniVuoti: zero ? giorniMog(c, `${x.mese}-01`, finoA) : [], oreGiorno: oreMogGiorno(c, finoA, x.variazioni),
     });
   }
   return out;

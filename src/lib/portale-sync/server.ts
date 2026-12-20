@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
+import { utenteGiroTelefono } from "./biglietto";
 import { getConfigNumber, getConfigRaw, getConfigStringArray } from "@/lib/config";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { giorni, rotteGiorno, statoAlla } from "@/domain/forecast/storico";
@@ -23,6 +24,9 @@ export async function puoGiro(user: Pick<SessionUser, "id" | "superAdmin">): Pro
 }
 
 export async function requireGiro(): Promise<SessionUser> {
+  // giro dal telefono: la chiamata è arrivata con il biglietto, e chi l'ha fatta è già stato controllato (rpc del riquadro)
+  const telefono = utenteGiroTelefono.getStore();
+  if (telefono) return telefono;
   const user = await requireUser();
   if (!(await puoGiro(user))) redirect("/");
   return user;

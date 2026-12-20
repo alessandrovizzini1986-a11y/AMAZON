@@ -13,7 +13,7 @@ import { pagineDaPdf } from "@/lib/fatture/pdf";
 import { sha256 } from "@/lib/presenze/riconosci";
 import { condividi } from "@/lib/fileCondivisi";
 import { DESTINAZIONI } from "@/domain/riconosciFile";
-import { fattureDaPrendere, registraFattureGiro } from "@/app/(app)/portale-amazon/actions";
+import type { AzioniGiro } from "./azioni";
 
 /** Zona di Fatture → Importa: i PDF del giro stanno insieme a quelli trascinati lì. */
 const IMPORTA = DESTINAZIONI.fatture;
@@ -29,7 +29,9 @@ async function archiviaPdf(pdf: ArrayBuffer, nome: string) {
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 export type EsitoFatture = { nuove: number; errori: number; inRevisione: number; rimandate: number; fermato: Risposta["blocco"] | null; numeri: string[] };
 
-export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, log: (t: string, tipo?: "ok" | "errore" | "info") => void, conta: (n: number) => void): Promise<EsitoFatture> {
+/** `archivia` = mette anche il PDF nell'archivio condiviso (dal telefono no: lì il riquadro non ha l'accesso all'archivio). */
+export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, log: (t: string, tipo?: "ok" | "errore" | "info") => void, conta: (n: number) => void,
+  { fattureDaPrendere, registraFattureGiro }: Pick<AzioniGiro, "fattureDaPrendere" | "registraFattureGiro">, archivia = true): Promise<EsitoFatture> {
   const esito: EsitoFatture = { nuove: 0, errori: 0, inRevisione: 0, rimandate: 0, fermato: null, numeri: [] };
   const reg = await leggi(FATTURE.regioni());
   if (reg.blocco) return { ...esito, fermato: reg.blocco };
@@ -58,7 +60,7 @@ export async function giroFatture(leggi: (r: Richiesta) => Promise<Risposta>, lo
     if (x.blocco) { esito.fermato = x.blocco; break; }
     if (!x.pdf) { esito.errori++; log(`Fattura ${f.numero}: PDF non scaricato (${x.errore ?? x.status})`, "errore"); continue; }
     const nome = `${f.ds}-${f.numero}.pdf`;
-    await archiviaPdf(x.pdf, nome);
+    if (archivia) await archiviaPdf(x.pdf, nome);
     try {
       const fattura = parseInvoice(await pagineDaPdf(x.pdf), nome);
       const err = erroreFattura(fattura);

@@ -21,6 +21,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, vedono i file riservati dell'archivio condiviso (buste, costi del personale, telefoni, GLS)",
   },
+  "carenza.sedi.attive": {
+    value: "[\"DER1\"]",
+    type: "string[]",
+    description: "Carenza di malattia (CCNL Logistica, art. 54 bis): le station dove la riduzione dal quarto evento è applicata (serve la verifica con i sindacati del territorio). Lì un pagamento pieno è un caso da verificare; nelle altre il sito dice solo quanto varrebbe attivarla",
+  },
   "flotta.riconsegne.destinatario": {
     value: "",
     type: "string",

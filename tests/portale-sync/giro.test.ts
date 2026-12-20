@@ -1,8 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { codiceSegnalibro, FATTURE, FONTI_GIRO, PERCORSI_PERMESSI, richiesta, richiestaOggi, VERSIONE_SEGNALIBRO } from "@/lib/portale-sync/giro";
+import { readFileSync } from "node:fs";
+import { codiceSegnalibro, E_TELEFONO, FATTURE, FONTI_GIRO, PAGINA_TELEFONO, PERCORSI_PERMESSI, richiesta, richiestaOggi, VERSIONE_COMPLETA, VERSIONE_MINIMA, VERSIONE_SEGNALIBRO } from "@/lib/portale-sync/giro";
+import { AZIONI_TELEFONO, eAzioneTelefono, RPC_TELEFONO } from "@/lib/portale-sync/azioniTelefono";
 import { pianificaGiro } from "@/lib/portale-sync/pianificatore";
 
 const codice = (sito: string) => decodeURIComponent(codiceSegnalibro(sito).slice("javascript:".length));
+const codice2 = (modo: "giro" | "file") => decodeURIComponent(codiceSegnalibro("https://fleet.example.it", modo).slice("javascript:".length));
 
 describe("segnalibro del giro", () => {
   it("è JavaScript valido e parla solo con il sito indicato", () => {
@@ -26,13 +29,75 @@ describe("segnalibro del giro", () => {
     expect(c).toContain("%PDF-");
     expect(c).toContain("r.pdf?[r.pdf]:r.zip?[r.zip]:[]");
   });
+  it("premuto su una pagina del sito non fa letture: dice solo che funziona (prova del preferito dal telefono)", () => {
+    const c = codice("https://fleet.example.it");
+    expect(c).toContain('location.origin===SITO');
+    expect(c).toContain('{tipo:"fleetdsp-preferito",versione:V},SITO');
+    // la prova sta prima di tutto il resto: fuori da Amazon non si apre nessun riquadro e non parte nessuna lettura
+    expect(c.indexOf("location.origin===SITO")).toBeLessThan(c.indexOf("createElement"));
+    expect(c.indexOf("location.origin===SITO")).toBeLessThan(c.indexOf("fetch("));
+  });
   it("versione 3: passa anche gli ZIP di Harmony, solo se iniziano con PK, e fa sempre e solo GET", () => {
     const c = decodeURIComponent(codiceSegnalibro("https://fleet.example.it").slice("javascript:".length));
-    expect(c).toContain(",V=3;");
+    expect(c).toContain(`,V=${VERSIONE_SEGNALIBRO};`);
     expect(c).toContain('h.slice(0,2)==="PK"');
     expect(c).toContain('"/harmony/api/"');
     expect(c).not.toMatch(/method\s*:/);
     expect(c).not.toContain("document.cookie");
+  });
+});
+
+describe("giro dal telefono (una scheda sola)", () => {
+  const c = codice("https://fleet.example.it");
+  it("sul telefono il preferito apre un riquadro del sito, non una finestra, e controlla le stesse origini", () => {
+    expect(c).toContain(`const TEL=${E_TELEFONO};`);
+    expect(c).toContain(`fr.src=SITO+"${PAGINA_TELEFONO}"`);
+    expect(c).toContain("w=fr.contentWindow");
+    // un solo controllo dei messaggi, lo stesso per finestra e riquadro
+    expect(c.match(/addEventListener\("message"/g)).toHaveLength(1);
+    expect(c).toContain("ev.origin!==SITO||ev.source!==w");
+  });
+  it("la barra con «Chiudi» la disegna il preferito, e dice se il riquadro non si apre", () => {
+    expect(c).toContain('x.textContent="Chiudi"');
+    expect(c).toContain("x.onclick=chiudi");
+    expect(c).toContain("if(visto||!box)return");
+    expect(c).toContain('m.tipo==="chiudi"');
+  });
+  it("tiene lo schermo acceso e non parte due volte", () => {
+    expect(c).toContain('navigator.wakeLock.request("screen")');
+    expect(c).toContain('if(document.getElementById("fleetdsp-giro")){return;}');
+  });
+  it("sul computer resta la finestra di sempre e il giro di recupero non usa mai il riquadro", () => {
+    expect(c).toContain('window.open(SITO+"/giro-portale","fleetdsp_giro"');
+    const f = codice2("file");
+    expect(f).toContain("const TEL=false;");
+  });
+  it("chi ha il preferito del 16/12 sul computer non deve rifarlo: la versione completa è la 3", () => {
+    expect(VERSIONE_COMPLETA).toBe(3);
+    expect(VERSIONE_SEGNALIBRO).toBeGreaterThan(VERSIONE_COMPLETA);
+    expect(VERSIONE_MINIMA).toBeLessThan(VERSIONE_COMPLETA);
+  });
+  it("con il biglietto passano solo le azioni del giro", () => {
+    expect([...AZIONI_TELEFONO].sort()).toEqual(["chiudiGiro", "fattureDaPrendere", "importaHarmony", "pianoGiro", "pianoHarmony", "registraFattureGiro", "registraHarmonyGiro", "salvaLottoGiro"]);
+    expect(eAzioneTelefono("impostaHarmony")).toBe(false);
+    expect(eAzioneTelefono("constructor")).toBe(false);
+    expect(eAzioneTelefono("pianoGiro")).toBe(true);
+  });
+  it("solo il riquadro del telefono si apre senza accesso; la pagina del biglietto e la finestra del giro no", () => {
+    const m = readFileSync("src/middleware.ts", "utf8");
+    const pubblici = [...m.slice(m.indexOf("PUBLIC_PATHS = ["), m.indexOf("];", m.indexOf("PUBLIC_PATHS = ["))).matchAll(/^\s*"([^"]+)"/gm)].map((x) => x[1]);
+    expect(pubblici).toContain(PAGINA_TELEFONO);
+    expect(RPC_TELEFONO.startsWith(PAGINA_TELEFONO + "/")).toBe(true);
+    for (const p of ["/giro-portale", "/giro-portale/biglietto", "/portale-amazon"]) expect(pubblici.some((x) => p.startsWith(x))).toBe(false);
+    // il riquadro si apre solo dentro la pagina del portale
+    expect(readFileSync("next.config.ts", "utf8")).toContain('source: "/giro-portale/telefono", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors https://logistics.amazon.it" }]');
+  });
+  it("la pagina del biglietto e l'indirizzo delle chiamate controllano chi può fare il giro", () => {
+    expect(readFileSync("src/app/giro-portale/biglietto/page.tsx", "utf8")).toContain("await requireGiro()");
+    const r = readFileSync("src/app/giro-portale/telefono/rpc/route.ts", "utf8");
+    expect(r).toContain("leggiBiglietto"); expect(r).toContain("puoGiro(user)"); expect(r).toContain("eAzioneTelefono(b.azione)");
+    // il biglietto ha una chiave di firma sua: non vale come cookie di accesso
+    expect(readFileSync("src/lib/portale-sync/biglietto.ts", "utf8")).toContain("`${s}:${SCOPO}`");
   });
 });
 

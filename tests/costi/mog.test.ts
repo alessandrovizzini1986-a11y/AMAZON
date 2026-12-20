@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import { leggiFoglio } from "@/lib/fatture/xlsxStream";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
-import { contrattoDaRiga, controlloMog, isIntestazioneMog, mogDelMese, riepilogoMog, stessoNome, consolidamentiPrevisti, type ContrattoMog } from "@/domain/mog/mog";
+import { contrattoDaRiga, controlloMog, daChiudere, isIntestazioneMog, messaggioChiusuraMog, mogDelMese, riepilogoMog, stessoNome, consolidamentiPrevisti, type ContrattoMog } from "@/domain/mog/mog";
 import { esempio, grids, hasKit } from "./kit";
 
 const haMog = hasKit && fs.existsSync(esempio("ADECCO_PS_2026_10.xlsx"));
@@ -30,6 +30,35 @@ describe("MOG: regole", () => {
     // non nel tracking, contratto finito il 4/10: integrazione pro-rata (3 giorni)
     const [o] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [], contratti: [k("O", { dataInizio: "2026-06-04", dataFine: "2026-10-04" })] });
     expect([o.stato, o.oreMancanti]).toEqual(["ZERO ORE", 6.83]);
+  });
+  it("prima di mandare il tracking: ore mancanti, giorni vuoti dove scriverle e messaggio per la station", () => {
+    const g = (d: string, v: Record<string, number>) => [d, v] as const;
+    const lav = (cf: string, nome: string, giorni: (readonly [string, Record<string, number>])[]) => ({ nome, cf, contratto: "MOG 35", driverId: "", matricola: "", giorni: Object.fromEntries(giorni) });
+    const k = (cf: string, x: Partial<ContrattoMog>) => ({ ...c, cf, ...x });
+    // contratto dal 1° al 10/10 (8 giorni lun–sab: l'1, 2, 3, 5, 6, 7, 8, 9, 10 meno… il 4 è domenica): ha lavorato 3 giorni
+    const [s] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("S", "PROVA SOTTO", [g("2026-10-01", { Standard: 2 }), g("2026-10-02", { Standard: 2 }), g("2026-10-05", { FERIE: 2 })])], contratti: [k("S", { dataInizio: "2026-06-01", dataFine: "2026-10-10" })] });
+    expect(s.stato).toBe("SOTTO MOG");
+    // i giorni vuoti sono quelli da lunedì a sabato del contratto senza niente scritto: non la domenica 4, non i giorni dopo il 10
+    expect(s.giorniVuoti).toEqual(["2026-10-03", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10"]);
+    expect(s.oreGiorno).toBeCloseTo(2.275, 3);
+    const d = daChiudere(s)!;
+    expect(d.ore).toBe(s.oreMancanti);
+    expect(d.giorniVuoti).toEqual(s.giorniVuoti);
+    // scrivendo le ore mancanti come assenza non giustificata nei giorni vuoti, il MOG si chiude
+    const [dopo] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("S", "PROVA SOTTO", [g("2026-10-01", { Standard: 2 }), g("2026-10-02", { Standard: 2 }), g("2026-10-05", { FERIE: 2 }), g("2026-10-03", { ASS_INGIUST: s.oreMancanti })])], contratti: [k("S", { dataInizio: "2026-06-01", dataFine: "2026-10-10" })] });
+    expect(dopo.stato).toBe("OK"); expect(daChiudere(dopo)).toBeNull();
+    // i giorni dentro un periodo di malattia sono già contati: non sono «vuoti»
+    const [mal] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("M", "PROVA MALATA", [g("2026-10-01", { MALATTIA: 8 }), g("2026-10-06", { MALATTIA: 8 })])], contratti: [k("M", { dataInizio: "2026-06-01", dataFine: "2026-10-10" })] });
+    expect(mal.giorniVuoti).toEqual(["2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10"]);
+    // chi ha il contratto e nessuna riga nel tracking: tutti i suoi giorni sono vuoti
+    const [z] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [], contratti: [k("Z", { nome: "ZERO", cognome: "PROVA", dataInizio: "2026-06-04", dataFine: "2026-10-03" })] });
+    expect(z.stato).toBe("ZERO ORE"); expect(z.giorniVuoti).toEqual(["2026-10-01", "2026-10-02", "2026-10-03"]);
+    const msg = messaggioChiusuraMog("DLO4", "2026-10", [s, z, dopo]);
+    expect(msg).toContain("PRIMA di mandarlo");
+    expect(msg).toContain("PROVA SOTTO: mancano"); expect(msg).toContain("giorni vuoti: 3, 6, 7, 8, 9, 10");
+    expect(msg).toContain("ZERO PROVA: contratto attivo e nessuna ora nel tracking");
+    expect(msg.split("\n")).toHaveLength(3);
+    expect(messaggioChiusuraMog("DLO4", "2026-10", [dopo])).toContain("il tracking può partire");
   });
   it("nomi: ordine indifferente, sottoinsieme di token", () => {
     expect(stessoNome("Garcia Lopez Juan Carlos", "Juan Carlos Garcia")).toBe(true);

@@ -41,8 +41,8 @@ export async function excelControlli(f: FiltroControlli): Promise<Excel> {
   if (f.vista === "carenza") {
     const c = diQui(await datiCarenza(anno));
     const gg = (d: string) => d.slice(5).split("-").reverse().join("/");
-    return { colonne: ["Codice", "Nome", "Station", "Eventi di malattia", "Eventi a ridosso del riposo", "Eventi da ridurre (data e percentuale dovuta)", "Giorni da ridurre", "Giorni ridotti in busta", "Giorni di carenza piena", "Carenza piena €", "Carenza ridotta €", "Pagato in più (stima) €", "Da verificare"],
-      righe: c.map((x) => [x.codice, x.nome, x.station, x.eventi, x.aRidosso, x.daRidurre.map((e) => `${gg(e.inizio)} ${e.percentuale}%`).join("; "), x.giorniDaRidurre, x.giorniRidotti, x.giorniPieni, x.pagatoPieno, x.pagatoRidotto, x.inPiu, x.segnale ? "sì" : ""]) };
+    return { colonne: ["Codice", "Nome", "Station", "Eventi di carenza", "Eventi contati dalla regola (a ridosso di un riposo, brevi)", "Eventi dal quarto in poi (data, % dovuta, % pagata, station)", "Giorni pagati pieni", "Giorni pagati ridotti", "Carenza piena €", "Carenza ridotta €", "Oltre la regola dove la riduzione è applicata (stima) €", "Varrebbe dove non è applicata (stima) €", "Da verificare"],
+      righe: c.map((x) => [x.codice, x.nome, x.station, x.eventi, x.aRidosso, x.daRidurre.map((e) => `${gg(e.inizio)} ${e.percentuale}% dovuto ${e.pagata}% pagato ${e.station}`).join("; "), x.giorniPieni, x.giorniRidotti, x.pagatoPieno, x.pagatoRidotto, x.inPiu, x.potenziale, x.segnale ? "sì" : ""]) };
   }
   if (f.vista === "std") {
     const righe = diQui((await datiRottaStd(anno)).righe);

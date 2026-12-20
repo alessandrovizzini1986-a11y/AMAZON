@@ -116,12 +116,13 @@ export const VISTE: Vista[] = [
     somma: ["importo_voce_eur"], per: "controllo",
   },
   {
-    id: "carenza_malattia", titolo: "Carenza di malattia: eventi dell'anno e riduzioni dovute per contratto", pagina: "/personale-buste",
-    descr: "Per ogni SIC: eventi di malattia dell'anno, quanti iniziano a ridosso di un giorno non lavorativo e durano meno di 7 giorni, i giorni di carenza che per contratto (CCNL Logistica art. 54 bis: 4° evento 75%, 5° 50%, 6° 25%, dal 7° niente) andavano ridotti, quelli ridotti in busta e la stima del pagato in più. da_verificare = giorni da ridurre pagati pieni. È un segnale: prognosi e ricoveri non si vedono. Filtri: station, cerca (nome).",
+    id: "carenza_malattia", titolo: "Carenza di malattia: eventi dell'anno e riduzione dell'art. 54 bis", pagina: "/personale-buste",
+    descr: "Per ogni SIC: eventi di carenza dell'anno (dalle date scritte sulle voci delle buste), quanti la regola conta (cominciano a ridosso di un giorno non lavorativo, durano meno di 7 giorni, non sono continuazioni o ricadute), gli eventi dal quarto in poi con la percentuale dovuta e quella pagata. ATTENZIONE: la riduzione (CCNL Logistica art. 54 bis: 4° evento 75%, 5° 50%, 6° 25%, dal 7° niente) NON scatta da sola: serve una verifica in azienda con i sindacati del territorio, e i soldi trattenuti vanno redistribuiti (art. 38). Per questo oltre_la_regola_eur vale solo nelle station dove la riduzione è applicata (da_verificare = sì: una domanda per l'ufficio paghe, non un errore certo); nelle altre station pagare al 100% è corretto e varrebbe_eur dice solo quanto peserebbe attivarla. Non dire mai che sono soldi da recuperare. Filtri: station, cerca (nome).",
     righe: async (f) => (await datiCarenza(new Date().getFullYear())).filter((r) => (!f.station || r.station === f.station) && (!f.cerca || r.nome.toLowerCase().includes(f.cerca.toLowerCase())))
-      .map((r) => ({ station: r.station, nome: r.nome, eventi: r.eventi, eventi_a_ridosso: r.aRidosso, eventi_da_ridurre: r.daRidurre.map((e) => `${e.inizio} ${e.percentuale}%`).join("; "), giorni_da_ridurre: r.giorniDaRidurre, giorni_ridotti_in_busta: r.giorniRidotti, carenza_piena_eur: r.pagatoPieno, carenza_ridotta_eur: r.pagatoRidotto, pagato_in_piu_stima_eur: r.inPiu, da_verificare: r.segnale ? "sì" : "" })),
-    somma: ["carenza_piena_eur", "carenza_ridotta_eur", "pagato_in_piu_stima_eur"], per: "station",
+      .map((r) => ({ station: r.station, nome: r.nome, eventi: r.eventi, eventi_contati: r.aRidosso, eventi_dal_quarto: r.daRidurre.map((e) => `${e.inizio} dovuto ${e.percentuale}% pagato ${e.pagata}%`).join("; "), carenza_piena_eur: r.pagatoPieno, carenza_ridotta_eur: r.pagatoRidotto, oltre_la_regola_eur: r.inPiu, varrebbe_eur: r.potenziale, da_verificare: r.segnale ? "sì" : "" })),
+    somma: ["carenza_piena_eur", "carenza_ridotta_eur", "oltre_la_regola_eur", "varrebbe_eur"], per: "station",
   },
+
   {
     id: "persone_per_mese", titolo: "Persone in busta ogni mese, per station (SIC e STD)", pagina: "/personale-buste",
     descr: "Recap dalle buste in archivio, tutti i mesi insieme: per mese, gruppo e station le persone con una busta, gli entrati e gli usciti nel mese e il totale di competenze e netto. Filtri: station, cerca (SIC o STD).",

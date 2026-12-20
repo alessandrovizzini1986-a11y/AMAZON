@@ -5,7 +5,7 @@ import { HARMONY, type MessaggioPortale, type Richiesta } from "@/lib/portale-sy
 import { annullateDi, kmControlloDi, leggiZipHarmony } from "@/lib/portale-sync/harmonyZip";
 import { kmConfermati } from "@/domain/harmony";
 import { codiceAzienda, controllaZip } from "@/domain/harmonyGiro";
-import { importaHarmony, pianoHarmony, registraHarmonyGiro } from "@/app/(app)/portale-amazon/actions";
+import type { AzioniGiro } from "./azioni";
 
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 export type EsitoHarmony = { modo: string; letti: number; giorni: number; rotte: number; km: number; errori: number; fermato: Risposta["blocco"] | null };
@@ -16,6 +16,7 @@ const n = (x: number) => Math.round(x).toLocaleString("it-IT");
 export async function giroHarmony(
   giroId: string, stazioni: { codice: string; serviceAreaId: string }[],
   leggi: (r: Richiesta) => Promise<Risposta>, log: (t: string, tipo?: "ok" | "errore" | "info") => void, conta: (n: number) => void,
+  { importaHarmony, pianoHarmony, registraHarmonyGiro }: Pick<AzioniGiro, "importaHarmony" | "pianoHarmony" | "registraHarmonyGiro">,
 ): Promise<EsitoHarmony> {
   const piano = await pianoHarmony({ stazioni });
   const esito: EsitoHarmony = { modo: piano.modo, letti: 0, giorni: 0, rotte: 0, km: 0, errori: 0, fermato: null };

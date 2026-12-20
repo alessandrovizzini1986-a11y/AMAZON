@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { unstable_cache } from "next/cache";
 import { gruppoDi } from "@/domain/consuntivo/completo";
-import { controlloCarenza, eventiDaCalendari } from "@/domain/personale/carenza";
+import { carenzaPerStation, controlloCarenza, type CertificatoEvento, type PersonaCarenza, type TipoGiorno } from "@/domain/personale/carenza";
+import { getConfigStringArray } from "@/lib/config";
 import type { GiornoLul } from "@/domain/personale/eventiMalattia";
 import { ASSENZE_NON_RETRIBUITE, controlloAssenze, famigliaDaCodice, famigliaDaVoce, type MovimentoAssenza, controlloForfait, costoRottaStd, trattenutePerPersona, type BustaStd, type VoceCarenza, type VoceExtra, type VoceTrattenuta } from "@/domain/personale/controlliBuste";
 
@@ -61,22 +62,44 @@ async function datiAssenzeCalcolo(anno: number) {
 }
 
 /**
- * Carenza di malattia dei SIC secondo il contratto (vedi src/domain/personale/carenza.ts): eventi dell'anno dai
- * calendari dei LUL e carenza pagata, piena o ridotta, dalle voci delle buste che hanno il calendario di quell'anno.
+ * Carenza di malattia dei SIC (vedi src/domain/personale/carenza.ts): gli eventi dell'anno dalle voci di carenza delle
+ * buste, che portano le date del certificato nella nota; i calendari dei LUL servono solo a sapere se il giorno prima o
+ * dopo l'inizio era un riposo (dal database arriva una lettera per giorno, non il calendario intero); dove c'è, il
+ * certificato del registro dà tipo e prognosi. Le station dove la riduzione è applicata vengono da Configurazione.
  */
 async function datiCarenzaCalcolo(anno: number) {
-  const m = `${anno}-%`;
-  const [voci, cal] = await Promise.all([
-    db.$queryRaw<VoceCarenza[]>`select c.codice, max(c.nome) as nome, (array_agg(c.station order by c."meseBusta" desc))[1] as station, v->>'descrizione' as descrizione,
-        coalesce(sum((v->>'quantita')::float8), 0) as giorni, coalesce(sum((v->>'competenza')::float8), 0) as importo
-      from "BustaCedolino" c, jsonb_array_elements(c.voci) v where c.calendario->>'mese' like ${m} and c.gruppo = 'SIC' and v->>'descrizione' ~* 'carenza' and coalesce((v->>'competenza')::float8, 0) > 0 group by c.codice, 4`,
-    db.$queryRaw<{ codice: string; nome: string; station: string; mese: string; giorni: GiornoLul[] }[]>`select c.codice, c.nome, c.station, c.calendario->>'mese' as mese, c.calendario->'giorni' as giorni
-      from "BustaCedolino" c where c.gruppo = 'SIC' and c.calendario->>'mese' like ${m} and c.calendario->'giorni' @? '$[*].giust[*][0] ? (@ starts with "MA")' order by c."meseBusta"`,
+  const m = `${anno}-%`, prima = `${anno - 1}-12`;
+  const [cal, cert, attive] = await Promise.all([
+    db.$queryRaw<{ codice: string; cf: string; nome: string; station: string; mese: string; giorni: string | null; voci: { d: string; q: number; c: number; n: string | null }[] }[]>`
+      select c.codice, c.cf, c.nome, c.station, c.calendario->>'mese' as mese,
+        (select string_agg((g->>'g') || case when g->'giust' @? '$[*][0] ? (@ like_regex "^MA(L.*|[0-9].*)?$")' then 'M'
+            when coalesce((g->>'ore')::float8, 0) > 0 or coalesce((g->>'str')::float8, 0) > 0 or jsonb_array_length(coalesce(g->'giust', '[]'::jsonb)) > 0 then 'L' else 'R' end, ',')
+          from jsonb_array_elements(c.calendario->'giorni') g) as giorni,
+        (select coalesce(jsonb_agg(jsonb_build_object('d', v->>'descrizione', 'q', coalesce((v->>'quantita')::float8, 0), 'c', coalesce((v->>'competenza')::float8, 0), 'n', v->>'nota')), '[]'::jsonb)
+          from jsonb_array_elements(c.voci) v where v->>'descrizione' ~* 'carenza|integr.*malat') as voci
+      from "BustaCedolino" c
+      where c.gruppo = 'SIC' and (c.calendario->>'mese' like ${m} or c.calendario->>'mese' = ${prima})
+        and c.codice in (select c2.codice from "BustaCedolino" c2, jsonb_array_elements(c2.voci) v2 where c2.gruppo = 'SIC' and c2.calendario->>'mese' like ${m} and v2->>'descrizione' ~* 'carenza')
+      order by c."meseBusta"`,
+    db.certificatoMalattia.findMany({ where: { inizio: { gte: `${anno}-01-01`, lte: `${anno}-12-31` } }, select: { cf: true, inizio: true, fine: true, tipo: true } }),
+    sediCarenza(),
   ]);
-  const persone = new Map<string, { codice: string; nome: string; station: string; mesi: { mese: string; giorni: GiornoLul[] }[] }>();
-  for (const x of cal) { const p = persone.get(x.codice) ?? { codice: x.codice, nome: x.nome, station: x.station, mesi: [] }; p.nome = x.nome; p.station = x.station; p.mesi.push({ mese: x.mese, giorni: x.giorni }); persone.set(x.codice, p); }
-  return controlloCarenza([...persone.values()].map((p) => ({ codice: p.codice, nome: p.nome, station: p.station, eventi: eventiDaCalendari(p.mesi) })), voci, anno);
+  const persone = new Map<string, PersonaCarenza>();
+  for (const x of cal) {
+    const p = persone.get(x.codice) ?? { codice: x.codice, cf: x.cf, nome: x.nome, station: x.station, calendario: new Map<string, TipoGiorno>(), voci: [] };
+    persone.set(x.codice, p);
+    if (x.mese.startsWith(`${anno}-`)) { p.nome = x.nome; p.station = x.station; p.cf = x.cf || p.cf; }
+    for (const g of (x.giorni ?? "").split(",")) { const k = /^(\d+)([MRL])$/.exec(g); if (k) p.calendario.set(`${x.mese}-${k[1].padStart(2, "0")}`, k[2] as TipoGiorno); }
+    for (const v of x.voci) p.voci.push({ mese: x.mese, station: x.station, descrizione: v.d, giorni: v.q, importo: v.c, nota: v.n });
+  }
+  const perCf = new Map<string, CertificatoEvento[]>();
+  for (const c of cert) perCf.set(c.cf.toUpperCase(), [...(perCf.get(c.cf.toUpperCase()) ?? []), c]);
+  const { righe, eventi } = controlloCarenza([...persone.values()], perCf, attive, anno);
+  return { righe, station: carenzaPerStation(eventi, attive), attive, eventi: eventi.length, conCertificato: eventi.filter((e) => e.fonte === "certificato").length };
 }
+
+/** Le station dove la riduzione dell'art. 54 bis è applicata (Configurazione, `carenza.sedi.attive`). */
+export const sediCarenza = () => getConfigStringArray("carenza.sedi.attive").catch(() => [] as string[]);
 
 /** Straordinario a forfait: voci di straordinario, supplementare e maggiorazione di chi ha la voce di forfait in busta. */
 async function datiForfaitCalcolo(anno: number) {
@@ -134,7 +157,15 @@ const tenuto = <T,>(nome: string, f: (anno: number) => Promise<T>) => async (ann
 };
 export const datiAnomalie = tenuto("anomalie", datiAnomalieCalcolo);
 export const datiAssenze = tenuto("assenze", datiAssenzeCalcolo);
-export const datiCarenza = tenuto("carenza", datiCarenzaCalcolo);
+// la carenza dipende anche dal registro dei certificati e dalle station dove la riduzione è applicata
+const carenzaTenuta = async (anno: number) => {
+  const [v, c, attive] = await Promise.all([versioneArchivio(), db.certificatoMalattia.aggregate({ _count: { _all: true }, _max: { caricatoIl: true } }), sediCarenza()]);
+  return unstable_cache(() => datiCarenzaCalcolo(anno), ["controlli-buste", "carenza-2", String(anno), v, `${c._count._all}|${c._max.caricatoIl?.toISOString() ?? ""}`, attive.join(",")], { revalidate: 7 * 86400, tags: ["buste"] })();
+};
+/** Una riga per persona (come prima: la usano i semafori, i casi, l'Excel e l'assistente). */
+export const datiCarenza = async (anno: number) => (await carenzaTenuta(anno)).righe;
+/** Il riepilogo per station e quanti eventi hanno il certificato. */
+export const datiCarenzaStation = async (anno: number) => { const d = await carenzaTenuta(anno); return { station: d.station, attive: d.attive, eventi: d.eventi, conCertificato: d.conCertificato }; };
 export const datiForfait = tenuto("forfait", datiForfaitCalcolo);
 export const datiRottaStd = tenuto("rotta-std", datiRottaStdCalcolo);
 export const datiTrattenute = tenuto("trattenute", datiTrattenuteCalcolo);
