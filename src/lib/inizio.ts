@@ -4,7 +4,6 @@ import { datiPanoramica } from "@/lib/panoramica";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { storicoRotte } from "@/lib/portale-sync/previsioneRotte";
 import { datiTagli } from "@/lib/fatture/tagli";
-import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { storicoMassime } from "@/domain/forecast/previsioneRotte";
 import { addGiorni } from "@/domain/forecast/settimane";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
@@ -100,12 +99,14 @@ export async function datiInizio(oggi = oggiRoma()) {
   const furgoniTot = { disponibili: tot(furgoniPerDs, "disponibili"), attivi: tot(furgoniPerDs, "attivi"), officina: tot(furgoniPerDs, "officina"), servono: tot(furgoniPerDs, "servono"),
     settimanaPrima: tot(furgoniPerDs, "settimanaPrima"), annoPrima: tot(furgoniPerDs, "annoPrima"), usatiAnnoPrima: tot(furgoniPerDs, "usatiAnnoPrima") };
 
-  // persone di un anno fa senza la foto: le teste in busta dello stesso mese di un anno fa, se l'archivio ci arriva
+  // persone di un anno fa senza la foto: chi ha avuto una busta per quel mese di lavoro (`PersonaleMese`, dalle buste).
+  // I dipendenti ci sono da dicembre 2025, i somministrati da gennaio 2026: un gruppo che in quel mese non ha nessuna
+  // riga manca (null), non è zero; se il gruppo c'è ma la station non ha righe, lì erano zero.
   const meseAnno = giornoAnno.slice(0, 7);
-  const buste = await prova("persone in busta un anno fa", () => righeRecapBuste(meseAnno));
-  const inBustaAnno = (d: string): number | null => {
-    const r = (buste ?? []).filter((x) => x.mese === meseAnno && (x.gruppo === "SIC" || x.gruppo === "STD") && dsAmazon(x.station) === d);
-    return r.length ? r.reduce((a, x) => a + x.teste, 0) : null;
+  const lavoro = await prova("persone di un anno fa", () => db.personaleMese.findMany({ where: { mese: meseAnno, gruppo: { in: ["SIC", "STD"] } }, select: { station: true, gruppo: true, teste: true } }));
+  const testeAnno = (d: string, gruppo: "SIC" | "STD"): number | null => {
+    const delGruppo = (lavoro ?? []).filter((x) => x.gruppo === gruppo);
+    return delGruppo.length ? delGruppo.filter((x) => dsAmazon(x.station) === d).reduce((a, x) => a + x.teste, 0) : null;
   };
   const personePerDs = ds.map((d) => {
     const p = pan?.persone.perDs.find((x) => x.ds === d) ?? null, m = pan?.persone.mancano.find((x) => x.ds === d) ?? null;
@@ -113,18 +114,18 @@ export async function datiInizio(oggi = oggiRoma()) {
     return {
       ds: d, sic: p?.sic ?? null, std: p?.std ?? null, inForza: p ? p.sic + p.std : null,
       servono: m?.necessari ?? null, mancano: m?.mancano ?? null, settimanaCheServe: m?.settimana ?? null,
-      settimanaPrima: fs ? fs.sic + fs.std : null, annoPrima: fa ? fa.sic + fa.std : null, inBustaAnnoPrima: inBustaAnno(d),
+      settimanaPrima: fs ? fs.sic + fs.std : null, annoPrima: fa ? fa.sic + fa.std : null, sicAnnoPrima: testeAnno(d, "SIC"), stdAnnoPrima: testeAnno(d, "STD"),
     };
   });
   const personeTot = { sic: tot(personePerDs, "sic"), std: tot(personePerDs, "std"), inForza: tot(personePerDs, "inForza"), servono: tot(personePerDs, "servono"), mancano: tot(personePerDs, "mancano"),
-    settimanaPrima: tot(personePerDs, "settimanaPrima"), annoPrima: tot(personePerDs, "annoPrima"), inBustaAnnoPrima: tot(personePerDs, "inBustaAnnoPrima") };
+    settimanaPrima: tot(personePerDs, "settimanaPrima"), annoPrima: tot(personePerDs, "annoPrima"), sicAnnoPrima: tot(personePerDs, "sicAnnoPrima"), stdAnnoPrima: tot(personePerDs, "stdAnnoPrima") };
 
   return {
     oggi, ds, falliti: [...new Set(falliti)],
     settimana: { domenica: vista.domenica, sabato: addGiorni(vista.domenica, 6), inCorso: vista.inCorso, finoAl: rotte.finoAl },
     rotte: { perDs: rotte.perDs.map((r) => ({ ...r, tagli: tagliPerDs.find((t) => t.ds === r.ds)! })), totale: { ...rotte.totale, tagli: { adesso: sommaTagli("adesso"), settimanaPrima: sommaTagli("settimanaPrima"), annoPrima: sommaTagli("annoPrima") } } },
     furgoni: { perDs: furgoniPerDs, totale: { ...furgoniTot, ...bastano(furgoniTot.disponibili, furgoniTot.servono) } },
-    persone: { perDs: personePerDs, totale: personeTot, meseBusteAnno: meseAnno },
+    persone: { perDs: personePerDs, totale: personeTot, meseAnnoPrima: meseAnno },
     fotoDal: primaFoto?.giorno ?? (fotoOggi.length ? oggi : null), giornoSettimanaPrima: giornoSett, giornoAnnoPrima: giornoAnno,
   };
 }
