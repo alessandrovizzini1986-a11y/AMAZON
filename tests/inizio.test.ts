@@ -44,6 +44,16 @@ describe("in breve: rotte, mele con mele", () => {
     // una station che un anno fa non c'era: il confronto manca, non è «+100%»
     expect(b.annoPrima).toMatchObject({ adesso: null, allora: null, pct: null, coppie: 0, attese: 2 });
   });
+  it("settimana non finita: si confronta fino allo stesso giorno, non con tutta la settimana di allora", () => {
+    // la settimana prima e un anno prima hanno anche il giovedì, il venerdì e il sabato: non devono entrare
+    const pieno = [...storico, g("AAA1", "2026-12-10", 500), g("AAA1", "2026-12-11", 500), g("AAA1", "2026-12-12", 500), g("AAA1", "2025-12-18", 700), g("AAA1", "2025-12-19", 700)];
+    const x = rotteSettimana(pieno, "2026-12-13", "2026-12-17", ["AAA1"]).perDs[0];
+    expect(x.settimanaPrima).toMatchObject({ adesso: 303, allora: 322, coppie: 4 });
+    expect(x.annoPrima).toMatchObject({ adesso: 303, allora: 280, coppie: 4 });
+    // e le rotte annullate si sommano fino allo stesso giorno
+    const t = new Map<string, number | null>([["AAA1|2026-12-06", 1], ["AAA1|2026-12-09", 2], ["AAA1|2026-12-11", 50]]);
+    expect(tagliateSettimana(t, "2026-12-06", "AAA1", "2026-12-09").tagliate).toBe(3);
+  });
   it("prova del nove: il totale è la somma delle station, e un anno fa conta solo le station che c'erano", () => {
     expect(r.totale.rotte).toBe(a.rotte + b.rotte);
     expect(r.totale.forecast).toMatchObject({ adesso: 405, allora: 416, differenza: -11 });
