@@ -14,7 +14,7 @@
 export type StatoCella = "ok" | "parziale" | "utile" | "atteso" | "mancante" | "prima";
 export type Cella = { stato: StatoCella; finoAl: string | null; scadenza: string; nota: string };
 
-export type IdDominio = "presenze-sic" | "presenze-std" | "presenze-gls" | "buste-sic" | "buste-std" | "fatturato" | "portale" | "carburante" | "pedaggi" | "telematica" | "consuntivo" | "adit" | "payroll" | "harmony" | "incentivi";
+export type IdDominio = "presenze-sic" | "presenze-std" | "presenze-gls" | "buste-sic" | "buste-std" | "fatturato" | "portale" | "carburante" | "pedaggi" | "telematica" | "consuntivo" | "adit" | "payroll" | "harmony" | "incentivi" | "certificati";
 
 export type Dominio = {
   id: IdDominio; nome: string; gruppo: "Persone" | "Soldi" | "Mezzi";
@@ -65,6 +65,11 @@ export const DOMINI: Dominio[] = [
   { id: "buste-std", nome: "Buste paga STD", gruppo: "Persone", ruolo: "Sessione di Claude, dai PDF dell'agenzia", href: "/personale-buste/archivio?vista=persone", tipo: "mese",
     mese: "mese della busta", scadenza: (m) => giornoDel(meseSpostato(m, 1), 27), regola: "entro il 27 del mese dopo, come i SIC",
     blocca: ["saldi di ferie e permessi degli STD", "controlli sulle buste STD"] },
+  // registro dei certificati di malattia: arriva due o tre volte a settimana. Scadenza decisa dal titolare il 19/12/2026 («ok» a
+  // «non più vecchio di 4 giorni»): è la stessa soglia oltre cui «chi è in malattia oggi» non si può più dire
+  { id: "certificati", nome: "Certificati di malattia", gruppo: "Persone", ruolo: "Titolare (file «Malattie» dell'azienda)", href: "/personale-assenze/certificati#carica", tipo: "giorno", ritardo: 4,
+    mese: "giorni di rilascio dei certificati", regola: "ogni giorno entro 4 giorni: il file arriva due o tre volte a settimana",
+    blocca: ["chi è in malattia oggi (Persone per le rotte)", "tracking contro certificati, prima di Fine mese", "controllo della carenza di malattia con i certificati"] },
   { id: "fatturato", nome: "Fatture Amazon", gruppo: "Soldi", ruolo: "Ufficio (Importa PDF) o giro del portale", href: "/fatture-amazon/importa", tipo: "giorno", ritardo: 7,
     mese: "giorni di servizio del mese", regola: "ogni giorno entro 7 giorni",
     blocca: ["fatturato e rotte (Cruscotto, Fatturato)", "ricavi del Conto economico", "rimborso carburante", "ricavo per pacco"] },

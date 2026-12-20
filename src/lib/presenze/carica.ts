@@ -17,6 +17,10 @@ const grids = (f: FileLocale) => {
   return cache.get(f.hash)!;
 };
 
+/** L'ultimo invio al sito dei giorni del tracking: chi vuole leggere il confronto con i certificati lo aspetta. */
+let invioGiorni: Promise<void> = Promise.resolve();
+export const giorniMandati = () => invioGiorni;
+
 export type DatiMese = {
   tracking: TrackingInput[];
   zucchetti: { station: Station; sheets: SheetGrid[]; fileName: string }[];
@@ -37,6 +41,7 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   if (sync.errore) avvisi.push(`File condivisi sul sito: ${sync.errore}. Il controllo usa i file di questo PC.`);
   const recenti = (a: FileLocale, b: FileLocale) => b.caricatoIl.localeCompare(a.caricatoIl);
   const tracking: TrackingInput[] = [];
+  const sicLetti: FileLocale[] = [];
   const visti = new Set<string>();
   // Tra più file della stessa station e tipo vince quello il cui nome inizia con il mese chiesto ("11_Tracking…" per novembre),
   // poi quello che copre meno mesi, poi il più recente: un tracking di un altro mese non deve mai passare davanti a quello giusto.
@@ -62,7 +67,20 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
     visti.add(k);
     progress?.(`Lettura tracking ${i + 1}/${trk.length}: ${f.nome}`);
     tracking.push({ station: f.station!, tipo: f.tipo!, fileName: f.nome, sheets: await grids(f) });
+    if (f.tipo === "SIC") sicLetti.push(f);
   }
+  // i giorni del tracking SIC (lavoro, malattia, ferie…: una lettera per persona e giorno) vanno al sito, che li incrocia
+  // con i certificati di malattia. Il file resta qui. Non blocca e non rallenta il controllo: se non riesce, pazienza
+  invioGiorni = (async () => {
+    try {
+      const { giorniDaTracking } = await import("@/domain/personale/malattiaTracking");
+      const righe = [];
+      for (const f of sicLetti) {
+        try { const g = giorniDaTracking(leggiLavoratori(await grids(f), anno, mm).lavoratori, mese, f.station!); if (g.persone.length) righe.push({ mese, station: f.station!, hash: f.hash, nomeFile: f.nome.slice(0, 200), finoAl: g.finoAl, senzaCf: g.senzaCf, persone: g.persone }); } catch { /* foglio del mese non leggibile: lo dice già il controllo */ }
+      }
+      if (righe.length) await (await import("@/app/(app)/presenze/giorniTracking")).registraGiorniTracking(righe as never);
+    } catch { /* fuori dal sito (test) o senza permesso: niente */ }
+  })();
   // file che hanno il mese solo in parte: non entrano nel controllo, e va detto chiaro (altrimenti si legge "manca il tracking"
   // oppure, peggio, si usa un file vecchio)
   const itg = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;

@@ -9,7 +9,8 @@ import { TabellaCorta } from "@/components/TabellaCorta";
 import { NumeroGrande, Riquadro } from "@/components/panoramica/Pezzi";
 import { BarreClassifica } from "@/components/panoramica/Grafici";
 import { assentiIl, freschezza, meseCoperto, nonAncoraInBusta, confrontoTracking, NOME_TIPO, STATION_CERTIFICATI, type RigaConfronto } from "@/domain/personale/certificati";
-import { mesiTracking, registroCertificati, ultimoMeseInBusta } from "@/lib/personale/certificati";
+import { controlloGiorniMese, mesiGiorniTracking, mesiTracking, registroCertificati, ultimoMeseInBusta } from "@/lib/personale/certificati";
+import { giorniInParole, totaleGiorni, type RigaGiorni } from "@/domain/personale/malattiaTracking";
 import { db } from "@/lib/db";
 import { CaricaRegistro } from "./CaricaRegistro";
 
@@ -44,6 +45,29 @@ function TabellaConfronto({ righe, vuoto }: { righe: RigaConfronto[]; vuoto: str
   );
 }
 
+/** Le tre liste del confronto giorno per giorno: persona, station, i giorni e, dove serve, cosa dice il tracking. */
+function TabellaGiorni({ righe, mese, vuoto, cosa = false }: { righe: RigaGiorni[]; mese: string; vuoto: string; cosa?: boolean }) {
+  const nomeMese = MESI[Number(mese.slice(5, 7)) - 1];
+  return (
+    <TabellaCorta righe={righe.length}><div className="overflow-x-auto">
+      <table className="table text-sm" data-tabella-intera>
+        <thead><tr>
+          <ThSpiegato cosa="la station del tracking" da="i file del tracking letti in un controllo delle presenze">Station</ThSpiegato>
+          <ThSpiegato cosa="la persona, come è scritta nel tracking" da="i file del tracking">Persona</ThSpiegato>
+          <ThSpiegato cosa="i giorni del mese a cui si riferisce la riga" come="i giorni di fila sono scritti come intervallo (3–5)" da={`i file del tracking e ${DA}`}>Giorni di {nomeMese}</ThSpiegato>
+          <ThSpiegato className="text-right" cosa="quanti giorni sono" da="conto dei giorni della riga">Quanti</ThSpiegato>
+          {cosa && <ThSpiegato cosa="cosa c'è scritto nel tracking in quei giorni" da="i file del tracking">Nel tracking</ThSpiegato>}
+        </tr></thead>
+        <tbody>
+          {righe.map((r) => <tr key={r.cf + r.station}><td className="font-semibold">{r.station}</td><td>{r.nome}</td><td className="tabular-nums">{giorniInParole(r.giorni)}</td><td className="text-right tabular-nums">{r.giorni.length}</td>{cosa && <td>{r.cosa}</td>}</tr>)}
+          {!righe.length && <tr><td colSpan={cosa ? 5 : 4} className="text-ok">{vuoto}</td></tr>}
+        </tbody>
+        {righe.length > 0 && <tfoot><tr className="font-bold"><td>Totale</td><td>{persone(righe.length)}</td><td></td><td className="text-right tabular-nums">{totaleGiorni(righe)}</td>{cosa && <td></td>}</tr></tfoot>}
+      </table>
+    </div></TabellaCorta>
+  );
+}
+
 /**
  * Persone → Assenze e infortuni → Certificati di malattia (titolare 19/12/2026). Dati sulla salute: solo super admin.
  * In testa chi è assente oggi e cosa non è ancora in busta; il resto si apre; il caricamento è in fondo.
@@ -51,7 +75,9 @@ function TabellaConfronto({ righe, vuoto }: { righe: RigaConfronto[]; vuoto: str
 export default async function CertificatiPage({ searchParams }: { searchParams: Promise<{ mese?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams, oggi = oggiRoma();
-  const [reg, mesi, ultimoBusta] = await Promise.all([registroCertificati(), mesiTracking(4), ultimoMeseInBusta()]);
+  const [reg, mesiSalvati, mesiGiorni, ultimoBusta] = await Promise.all([registroCertificati(), mesiTracking(4), mesiGiorniTracking(4), ultimoMeseInBusta()]);
+  // i mesi da scegliere: quelli con i giorni del tracking (letti in un controllo delle presenze) e quelli salvati con Fine mese
+  const mesi = [...new Set([...mesiGiorni, ...mesiSalvati])].sort().reverse().slice(0, 5);
   const { certificati, file, copertura: cop } = reg;
   const fr = freschezza(cop.finoAl, oggi);
   const assenti = assentiIl(certificati, oggi);
@@ -61,6 +87,8 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
   const tracking = mese ? await db.trackingPersonaMese.findMany({ where: { mese, gruppo: "SIC" }, select: { cf: true, nome: true, station: true, oreMalattia: true } }) : [];
   const conf = mese ? confrontoTracking(tracking, certificati.filter((c) => c.station !== "GLS"), mese) : null;
   const coperto = mese ? meseCoperto(cop.tratti, mese) : false;
+  // giorno per giorno, se il sito ha i giorni del tracking di quel mese: è il confronto buono. Altrimenti restano le ore del mese
+  const gg = mese ? await controlloGiorniMese(mese) : null;
 
   const carica = (
     <section id="carica" className="scroll-mt-28">
@@ -89,10 +117,17 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
         <NumeroGrande etichetta="Malattie non ancora in busta" valore={String(inArrivo.certificati.length)} href="#in-arrivo" vai="Vedi per station"
           sotto={ultimoBusta ? `cominciate dopo ${meseNome(ultimoBusta)}, l'ultimo mese che le buste coprono` : "nessuna busta in archivio"}
           guida={<Guida cosa="le malattie nuove (certificati di inizio) cominciate dopo l'ultimo mese coperto dalle buste" da={`${DA} e l'Archivio buste`} come="certificati di tipo «inizio» con la data d'inizio dopo l'ultimo mese del calendario delle buste" perche="è quello che troverai nelle prossime buste: carenze da pagare e, dove la riduzione è applicata, riduzioni" />} />
+        {gg ? (
+          <NumeroGrande etichetta={`Tracking di ${meseNome(mese!)}: giorni di malattia senza certificato`} valore={String(gg.senzaCertificato.length)} unita={gg.senzaCertificato.length === 1 ? "persona" : "persone"} href="#tracking" vai="Vedi il confronto"
+            info={gg.copertura.stationSenzaTracking.length || gg.copertura.nonGiudicabili ? { stato: "parziale", periodo: meseNome(mese!), fonte: "tracking e registro dei certificati", nota: [gg.copertura.stationSenzaTracking.length ? `manca il tracking di ${gg.copertura.stationSenzaTracking.join(", ")}` : "", gg.copertura.nonGiudicabili ? `${gg.copertura.nonGiudicabili} giorni di malattia non si possono ancora giudicare (il registro arriva al ${it(cop.finoAl)})` : ""].filter(Boolean).join("; ") } : undefined}
+            sotto={`${totaleGiorni(gg.senzaCertificato)} giorni · ${gg.lavoroConCertificato.length} con giorni lavorati durante un certificato · ${gg.altraAssenza.length} con ferie o permesso al posto della malattia`}
+            guida={<Guida cosa="le persone che nel tracking hanno giorni di malattia non coperti da nessun certificato" da={`${DA} e i giorni del tracking letti dai file delle presenze`} come="per persona (codice fiscale) e giorno: malattia nel tracking e nessun certificato che copre quel giorno. Si giudicano solo i giorni per cui il registro ha i certificati rilasciati quel giorno e il giorno dopo" perche="una malattia senza certificato non è una malattia: va chiarita prima che il mese vada in busta" />} />
+        ) : (
         <NumeroGrande etichetta={mese ? `Tracking di ${meseNome(mese)}: malattia senza certificato` : "Tracking contro certificati"} valore={conf ? String(conf.senzaCertificato.length) : null} unita={conf ? (conf.senzaCertificato.length === 1 ? "persona" : "persone") : undefined} href="#tracking" vai="Vedi il confronto"
           info={conf && !coperto ? { stato: "parziale", periodo: meseNome(mese!), fonte: "registro dei certificati", nota: "Il registro non copre tutto il mese: un certificato può mancare solo perché non è stato caricato" } : undefined}
           sotto={conf ? `${conf.senzaOre.length} con certificato e zero ore di malattia` : "nessun tracking salvato"}
           guida={<Guida cosa="le persone con ore di malattia nel tracking del mese e nessun certificato che tocca quel mese" da={`${DA} e il tracking salvato con Presenze → Fine mese`} come="per persona (codice fiscale): ore di malattia nel tracking maggiori di zero e nessun certificato tra il primo e l'ultimo giorno del mese" perche="una malattia senza certificato non è una malattia: va chiarita prima che il mese vada in busta" />} />
+        )}
         <NumeroGrande etichetta="Certificati nel registro" valore={certificati.length.toLocaleString("it-IT")} href="#registro" vai="Vedi il registro"
           sotto={`${persone(new Set(certificati.map((c) => c.cf)).size)} · dal ${gm(cop.dal)} al ${gm(cop.finoAl)}`}
           guida={<Guida cosa="i certificati delle nostre station salvati nel sito" da={DA} come="un certificato = un numero di certificato INPS; i file sono cumulativi e lo stesso certificato si salva una volta sola" perche="per sapere quanto è completo il registro" />} />
@@ -147,11 +182,40 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
           <p className="mt-2 text-sm">La riduzione della carenza dal quarto evento è in <Link className="font-semibold text-brand underline" href={`/personale-buste/controlli?vista=carenza&station=tutte&anno=${oggi.slice(0, 4)}`}>Controlli sulle buste → Carenza di malattia</Link>.</p>
         </Esplodi>
 
-        <Esplodi id="tracking" aperto={!!sp.mese} titolo="Tracking contro certificati" riassunto={conf ? `${meseNome(mese!)}: ${conf.conMalattia} persone con malattia nel tracking, ${conf.senzaCertificato.length} senza certificato, ${conf.senzaOre.length} con certificato e zero ore` : "nessun tracking salvato"}>
-          <div className="mb-2 text-sm text-ink-muted">Solo le 7 station Amazon, dipendenti SIC: è il tracking salvato con Presenze → Fine mese.<Guida cosa="il tracking del mese contro i certificati, persona per persona" da={`${DA} e il tracking salvato con Presenze → Fine mese`} come="si abbinano per codice fiscale. Prima lista: ore di malattia nel tracking e nessun certificato che tocca il mese. Seconda: un certificato nel mese e zero ore di malattia nel tracking" perche="per correggere il tracking prima che il mese vada in busta: salva Fine mese, guarda qui, sistema e salva di nuovo" /></div>
+        <Esplodi id="tracking" aperto={!!sp.mese} titolo="Tracking contro certificati" riassunto={gg ? `${meseNome(mese!)}, giorno per giorno: ${gg.senzaCertificato.length} con malattia senza certificato, ${gg.lavoroConCertificato.length} con giorni lavorati durante un certificato, ${gg.altraAssenza.length} con ferie o permesso al posto della malattia` : conf ? `${meseNome(mese!)}: ${conf.conMalattia} persone con malattia nel tracking, ${conf.senzaCertificato.length} senza certificato, ${conf.senzaOre.length} con certificato e zero ore` : "nessun tracking nel sito"}>
+          <div className="mb-2 text-sm text-ink-muted">Solo le 7 station Amazon, dipendenti SIC.{gg ? " Giorno per giorno: il sito ha i giorni del tracking di questo mese." : " Per questo mese il sito ha solo le ore del tracking salvato con Fine mese: il confronto giorno per giorno arriva quando qualcuno fa un controllo delle presenze del mese (settimanale o di fine mese)."}<Guida cosa="il tracking del mese contro i certificati, persona per persona e giorno per giorno" da={`${DA} e i file del tracking: quando si fa un controllo delle presenze il browser manda al sito i giorni di ogni persona (lavoro, malattia, ferie…), il file resta nel browser`} come="si abbinano per codice fiscale. Tre liste: giorni di malattia nel tracking senza un certificato che li copre; giorni di solo lavoro dentro un certificato (il giorno in cui la malattia comincia non conta: si può aver lavorato prima della visita); ferie, ROL o permessi in giorni coperti da un certificato. Riposi e giorni vuoti non si segnalano" perche="per correggere il tracking, o chiedere il certificato, prima che il mese vada in busta. Sono segnali da verificare, non errori certi" /></div>
           {mesi.length > 1 && <p className="mb-3 flex flex-wrap gap-2 text-sm">{mesi.map((m) => <Link key={m} href={`?mese=${m}#tracking`} className={`rounded-full border px-3 py-1 ${m === mese ? "border-brand bg-brand text-white" : "border-line"}`}>{meseNome(m)}</Link>)}</p>}
-          {conf && !coperto && <p className="mb-3 rounded-control border border-warn/40 bg-warn-soft p-2 text-sm">Il registro non copre tutto {meseNome(mese!)} (arriva dal {it(cop.dal)} al {it(cop.finoAl)}{cop.buchi.length ? ", con buchi" : ""}): «senza certificato» può voler dire solo che quel certificato non è stato caricato.</p>}
-          {conf && (<>
+          {gg && (<>
+            {(gg.copertura.stationSenzaTracking.length > 0 || gg.copertura.nonGiudicabili > 0 || gg.copertura.senzaCf > 0) && (
+              <p className="mb-3 rounded-control border border-warn/40 bg-warn-soft p-2 text-sm">
+                {[gg.copertura.stationSenzaTracking.length ? `Manca il tracking di ${gg.copertura.stationSenzaTracking.join(", ")}: per quelle station il confronto non c'è.` : "",
+                  gg.copertura.nonGiudicabili ? `${gg.copertura.nonGiudicabili} giorni di malattia non si possono giudicare: il registro dei certificati arriva al ${it(cop.finoAl)}${cop.buchi.length ? " e ha giorni che mancano" : ""}, il loro certificato può non essere ancora arrivato.` : "",
+                  gg.copertura.senzaCf ? `${persone(gg.copertura.senzaCf)} nel tracking senza codice fiscale: non si possono abbinare ai certificati.` : ""].filter(Boolean).join(" ")}
+              </p>
+            )}
+            <h3 className="mb-1 text-sm font-bold">Malattia nel tracking, nessun certificato per quei giorni</h3>
+            <TabellaGiorni righe={gg.senzaCertificato} mese={mese!} vuoto="Tutti i giorni di malattia del tracking hanno un certificato." />
+            <h3 className="mb-1 mt-4 text-sm font-bold">Giorni lavorati durante un certificato</h3>
+            <TabellaGiorni righe={gg.lavoroConCertificato} mese={mese!} vuoto="Nessuno risulta al lavoro in un giorno coperto da un certificato." />
+            <h3 className="mb-1 mt-4 text-sm font-bold">Ferie o permesso nel tracking, ma c&apos;è un certificato</h3>
+            <TabellaGiorni righe={gg.altraAssenza} mese={mese!} vuoto="Nessun giorno di ferie o permesso coperto da un certificato." cosa />
+            <h3 className="mb-1 mt-4 text-sm font-bold">Su cosa è fatto il confronto</h3>
+            <div className="overflow-x-auto">
+              <table className="table text-sm" data-tabella-intera>
+                <thead><tr>
+                  <ThSpiegato cosa="la station" da="i file del tracking">Station</ThSpiegato>
+                  <ThSpiegato className="text-right" cosa="le persone del tracking con il codice fiscale" da="il file del tracking della station">Persone</ThSpiegato>
+                  <ThSpiegato cosa="l'ultimo giorno compilato nel file del tracking" come="l'ultimo giorno con almeno un'ora scritta" da="il file del tracking">Tracking fino al</ThSpiegato>
+                  <ThSpiegato cosa="quando il sito ha ricevuto i giorni di questo tracking" come="li manda il browser a ogni controllo delle presenze del mese; vale l'ultimo file letto" da="i controlli delle presenze">Letto il</ThSpiegato>
+                </tr></thead>
+                <tbody>{gg.copertura.station.map((x) => { const f = gg.file.find((y) => y.station === x.station); return <tr key={x.station}><td className="font-semibold">{x.station}</td><td className="text-right tabular-nums">{x.persone}</td><td className="tabular-nums">{it(x.finoAl)}</td><td className="tabular-nums">{f ? f.aggiornatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" }) : "—"}</td></tr>; })}</tbody>
+                <tfoot><tr className="font-bold"><td>Totale</td><td className="text-right tabular-nums">{gg.copertura.persone}</td><td></td><td></td></tr></tfoot>
+              </table>
+            </div>
+            <p className="mt-2 text-xs text-ink-muted">Nel tracking di queste station: {persone(gg.copertura.conMalattia)} con almeno un giorno di malattia, {gg.copertura.giorniMalattia} giorni di malattia in tutto.</p>
+          </>)}
+          {!gg && conf && !coperto && <p className="mb-3 rounded-control border border-warn/40 bg-warn-soft p-2 text-sm">Il registro non copre tutto {meseNome(mese!)} (arriva dal {it(cop.dal)} al {it(cop.finoAl)}{cop.buchi.length ? ", con buchi" : ""}): «senza certificato» può voler dire solo che quel certificato non è stato caricato.</p>}
+          {!gg && conf && (<>
             <h3 className="mb-1 text-sm font-bold">Malattia nel tracking, nessun certificato nel registro</h3>
             <TabellaConfronto righe={conf.senzaCertificato} vuoto="Tutte le malattie del tracking hanno un certificato." />
             <h3 className="mb-1 mt-4 text-sm font-bold">Certificato nel mese, zero ore di malattia nel tracking</h3>
