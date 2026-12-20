@@ -24,6 +24,12 @@ export const PAGINA_TELEFONO = "/giro-portale/telefono";
 export const PAGINA_INSTALLA = "/portale-amazon/telefono";
 /** Nome del preferito sul telefono: è il titolo della pagina dove si salva, una parola sola che si trova scrivendo «giro» nella barra dell'indirizzo. */
 export const NOME_PREFERITO_TELEFONO = "girofleet";
+/**
+ * App Android «FleetDSP Giro» (titolare 20/12/2026: «fai l'app Android»): dentro l'app la pagina di Amazon e la finestra del
+ * sito stanno nella stessa schermata, tutte e due in primo piano, quindi il giro si fa come dal computer (finestra a parte,
+ * accesso normale al sito, niente riquadro né biglietto). Il codice `modo` "app" è quello che l'app porta dentro di sé.
+ */
+export const PAGINA_APP = "/giro-portale?app=1";
 /** Il messaggio che il preferito manda quando viene premuto su una pagina del sito: la pagina di installazione lo aspetta e dice «funziona». */
 export const PROVA_PREFERITO = "fleetdsp-preferito";
 /** Il riquadro del giro sul telefono riconosce un telefono così (la stessa regola è scritta nel preferito). */
@@ -94,8 +100,9 @@ export type MessaggioPortale = { tipo: "ciao"; versione: number; telefono?: bool
  * acceso. Il resto è uguale: stesse letture, stessi messaggi, stesse origini controllate. La barra in alto, con «Chiudi»,
  * la disegna il preferito: se il riquadro non si apre resta un modo per uscire, e dopo 20 secondi lo dice.
  */
-/** `modo` "file" = giro di recupero: la finestra del sito non salva, alla fine scarica un file da controllare e caricare dopo. */
-export function codiceSegnalibro(sito: string, modo: "giro" | "file" = "giro"): string {
+/** `modo` "file" = giro di recupero: la finestra del sito non salva, alla fine scarica un file da controllare e caricare dopo.
+ *  `modo` "app" = il codice che l'app Android esegue sulla pagina di Amazon: come dal computer, anche se il browser è quello di un telefono. */
+export function codiceSegnalibro(sito: string, modo: "giro" | "file" | "app" = "giro"): string {
   const origine = new URL(sito).origin;
   const sorgente = `(()=>{"use strict";
 const SITO=${JSON.stringify(origine)},OK=${JSON.stringify(PERCORSI_PERMESSI)},V=${VERSIONE_SEGNALIBRO};
@@ -103,7 +110,7 @@ const CAP=/captcha|robot check|unusual activity|attivit. insolita/i;
 if(!/(^|\\.)logistics\\.amazon\\.it$/.test(location.host)){
  if(location.origin===SITO){window.postMessage({tipo:${JSON.stringify(PROVA_PREFERITO)},versione:V},SITO);setTimeout(()=>{if(document.documentElement.getAttribute("data-preferito")!=="ok")alert("Il preferito funziona. Ora apri logistics.amazon.it, entra come sempre e premilo l\u00ec.")},400);return;}
  alert("Apri prima logistics.amazon.it, fai il login e poi premi di nuovo il preferito.");return;}
-const TEL=${modo === "file" ? "false" : E_TELEFONO};
+const TEL=${modo === "giro" ? E_TELEFONO : "false"};
 let w,box=null,sveglio=null,visto=false;
 const tieni=()=>{try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(x=>{sveglio=x}).catch(()=>{})}catch(e){}};
 const chiudi=()=>{fermo=true;if(sveglio){try{sveglio.release()}catch(e){}sveglio=null}if(box){box.remove();box=null}};
@@ -119,7 +126,7 @@ if(TEL){
  tieni();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&box)tieni()});
  setTimeout(()=>{if(visto||!box)return;const p=document.createElement("p");p.style.cssText="margin:0;padding:16px;font-size:15px;line-height:1.4;color:#111;background:#fff3cd";p.textContent="Il riquadro del sito non si \u00e8 aperto su questa pagina di Amazon. Premi Chiudi e riprova; se succede ancora, fai il giro dal computer e avvisa il titolare.";box.insertBefore(p,fr)},20000);
 }else{
- w=window.open(SITO+${JSON.stringify(modo === "file" ? "/giro-portale?modo=file" : "/giro-portale")},${JSON.stringify(modo === "file" ? "fleetdsp_recupero" : "fleetdsp_giro")},"width=600,height=760");
+ w=window.open(SITO+${JSON.stringify(modo === "file" ? "/giro-portale?modo=file" : modo === "app" ? PAGINA_APP : "/giro-portale")},${JSON.stringify(modo === "file" ? "fleetdsp_recupero" : "fleetdsp_giro")},"width=600,height=760");
  if(!w){alert("Il browser ha bloccato la finestra di FleetDSP: consenti i popup per questo sito e premi di nuovo il preferito.");return;}
 }
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));let fermo=false;

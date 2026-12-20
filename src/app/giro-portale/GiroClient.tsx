@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { PORTALE, VERSIONE_COMPLETA, VERSIONE_MINIMA, type MessaggioPortale, type Richiesta } from "@/lib/portale-sync/giro";
 import { mappa, mappaRotte } from "@/lib/portale-sync/mappers";
 import { VERSIONE_CONTRATTO, type Lotto } from "@/lib/portale-sync/lotto";
+import { registraApp } from "./app";
 import { chiudiGiro, fattureDaPrendere, importaHarmony, pianoGiro, pianoHarmony, registraFattureGiro, registraHarmonyGiro, salvaLottoGiro, type PianoGiro } from "@/app/(app)/portale-amazon/actions";
 import type { AzioniGiro } from "./azioni";
 import { giroFatture, type EsitoFatture } from "./fatture";
@@ -36,6 +37,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
   const [vecchio, setVecchio] = useState(false);
   /** Finestra a parte aperta da un telefono: lì il giro si ferma (la scheda di Amazon va in pausa). Serve il preferito nuovo. */
   const [telefonoVecchio, setTelefonoVecchio] = useState(false);
+  /** Dentro l'app Android: finestra a parte come dal computer, ma chiusa dal pulsante dell'app e senza collegamenti che aprono altre finestre. */
+  const [app, setApp] = useState(false);
   const partito = useRef(false);
   const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-40), { testo, tipo }]);
 
@@ -44,7 +47,14 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
     partito.current = true;
     const { pianoGiro, salvaLottoGiro, chiudiGiro } = azioni;
     const portale = (telefono ? (window.parent !== window ? window.parent : null) : window.opener) as Window | null;
-    if (!telefono && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTelefonoVecchio(true);
+    const inApp = !telefono && new URLSearchParams(window.location.search).get("app") === "1";
+    if (inApp) setApp(true);
+    // l'app non legge la pagina: sa come è andata dall'ancora dell'indirizzo (#fine, #fermato), e il sito dal registro
+    // (con history.replaceState, che il sito rispetta: un'ancora messa con location.hash la cancella al primo salvataggio)
+    const segnaApp = (come: "fine" | "fermato") => { if (inApp) try { window.history.replaceState(null, "", `#${come}`); } catch { /* resta com'è */ } };
+    if (inApp) void registraApp("aperta").catch(() => {});
+    let riuscito = false;
+    if (!telefono && !inApp && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTelefonoVecchio(true);
     if (!portale) { setFine("Questa finestra si apre dal preferito «FleetDSP – Giro portale», premuto sulla pagina di logistics.amazon.it."); return; }
     const attesa = new Map<number, (m: Risposta) => void>();
     let id = 0, pausaMs = 1500, versione = 0;
@@ -165,9 +175,10 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
           `Fatture nuove: ${f.nuove}${f.nuove ? " (le trovi in Fatture → Importa, riquadro «Arrivate dal giro del portale»)" : ""}${f.errori ? `, ${f.errori} da caricare a mano (vedi le righe rosse qui sotto)` : ""}${f.rimandate ? `, ${f.rimandate} al prossimo giro` : ""}.`,
           h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in Dati Amazon)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (si riprova)" : `${h.errori} non letti (si riprovano)`}` : ""}${h.fermato ? `. Amazon ha fermato Harmony (${h.fermato}): il resto del giro è salvo` : ""}.` : "",
           preferitoVecchio ? "Il tuo preferito è vecchio: rifallo (un minuto) per avere anche le rotte e i km pagati di Harmony." : "",
-          telefono ? "Premi «Chiudi» per tornare al portale." : "Puoi chiudere questa finestra.",
+          telefono ? "Premi «Chiudi» per tornare al portale." : inApp ? "Tocca «Chiudi» in alto: il giro di oggi è fatto." : "Puoi chiudere questa finestra.",
         ];
         setFine(frasi.filter(Boolean).join(" "));
+        riuscito = true;
       } catch (e) {
         setFine(e instanceof Error ? e.message : String(e));
       } finally {
@@ -176,6 +187,9 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
         if (modoFile && piano && lotti.length) await scaricaFile(piano.giroId, piano.dsp).catch((e) => log(`File non scaricato: ${e instanceof Error ? e.message : e}`, "errore"));
         if (piano && !modoFile) await chiudiGiro(piano.giroId, { ...esito, periodoDa: esito.periodoDa || piano.oggi, periodoA: esito.periodoA || piano.oggi }).then((x) => x.collegati && log(`${x.collegati} driver nuovi collegati alle persone.`, "ok")).catch(() => {});
         if (!telefono && window.opener && !fine) try { (window.opener as Window).focus(); } catch { /* finestra del portale chiusa */ }
+        // per ultimo, quando tutto è salvato: da qui l'app dice «Chiudi»
+        if (inApp && riuscito) await registraApp("giro").catch(() => {});
+        segnaApp(riuscito ? "fine" : "fermato");
       }
     })();
     return () => window.removeEventListener("message", ascolta);
@@ -203,7 +217,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
         </p>
       )}
       {fine && telefono && <button type="button" className="btn-primary self-start" onClick={() => window.parent.postMessage({ tipo: "chiudi" }, PORTALE)}>Chiudi e torna al portale</button>}
-      {fine && <a className="btn-secondary self-start" href="/portale-amazon" target="_blank" rel="noopener">Apri Dati Amazon</a>}
+      {fine && !app && <a className="btn-secondary self-start" href="/portale-amazon" target="_blank" rel="noopener">Apri Dati Amazon</a>}
     </div>
   );
 }

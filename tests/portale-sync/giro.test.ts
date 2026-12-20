@@ -37,6 +37,15 @@ describe("segnalibro del giro", () => {
     expect(c.indexOf("location.origin===SITO")).toBeLessThan(c.indexOf("createElement"));
     expect(c.indexOf("location.origin===SITO")).toBeLessThan(c.indexOf("fetch("));
   });
+  it("versione per l'app Android: finestra a parte come dal computer, stesse letture e nient'altro", () => {
+    const app = decodeURIComponent(codiceSegnalibro("https://fleet.example.it", "app").slice("javascript:".length));
+    const pc = codice("https://fleet.example.it");
+    expect(app).toContain("const TEL=false;");
+    expect(app).toContain('window.open(SITO+"/giro-portale?app=1"');
+    // a parte la finestra che apre, è lo stesso codice del preferito: stessi percorsi permessi, solo GET, origini controllate
+    expect(app.replace("const TEL=false;", "").replace('"/giro-portale?app=1"', '"/giro-portale"')).toBe(pc.replace(/const TEL=[^;]+;/, ""));
+    expect(app).not.toMatch(/method\s*:/);
+  });
   it("versione 3: passa anche gli ZIP di Harmony, solo se iniziano con PK, e fa sempre e solo GET", () => {
     const c = decodeURIComponent(codiceSegnalibro("https://fleet.example.it").slice("javascript:".length));
     expect(c).toContain(`,V=${VERSIONE_SEGNALIBRO};`);

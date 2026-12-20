@@ -1,0 +1,44 @@
+# FleetDSP Giro (app Android)
+
+Titolare 20/12/2026: «fai l'app Android». Il giro del portale Amazon dal telefono con un tocco: si apre l'app e il giro parte.
+
+## Com'è fatta
+
+Una schermata sola (`src/it/fleetdsp/giro/MainActivity.java`, niente librerie):
+
+- sotto, la pagina di `logistics.amazon.it`: si entra come sempre, password e codici si scrivono nella pagina di Amazon e restano nel telefono;
+- quando si è dentro, l'app esegue su quella pagina **lo stesso codice del preferito** (`codiceSegnalibro(sito, "app")` di `src/lib/portale-sync/giro.ts`), che apre la finestra del sito `/giro-portale?app=1`;
+- l'app mette quella finestra sopra la pagina di Amazon, nella stessa schermata. Le due pagine restano tutte e due in primo piano: il telefono non ne mette in pausa nessuna (nel browser del telefono due schede non lavorano insieme). Per il sito è un giro come dal computer: accesso normale, niente riquadro né biglietto.
+
+Regole che non vanno cambiate senza dirlo al titolare:
+
+- **Il codice del giro sta dentro l'app** (`assets/giro.js`, scritto quando si costruisce): l'app non scarica codice dal sito. Così il sito, anche se qualcuno lo manomettesse, non può far fare all'app niente di diverso dalle letture permesse (solo GET, solo i percorsi di `PERCORSI_PERMESSI`). Se il codice del giro cambia serve un'app nuova, come il preferito va rifatto.
+- L'app non legge password, cookie o contenuti delle pagine, non ha ponti tra le pagine e il telefono (`addJavascriptInterface`), non accede ai file né alla posizione. Unico permesso: Internet.
+- La finestra del sito resta sul sito (un collegamento verso altri indirizzi non si apre); la pagina di Amazon apre solo indirizzi `https`.
+- Il giro parte da solo una volta al giorno, alla prima apertura in cui si è dentro il portale; poi c'è il pulsante «▶ Fai il giro».
+- **Il percorso è guidato e non si va avanti se il passo prima non è fatto** (titolare 20/12/2026): la riga in alto dice il passo (1 di 3 entra in Amazon, 2 di 3 entra nel sito, 3 di 3 giro in corso, poi «Fatto» o «Il giro si è fermato»); il pulsante del giro è spento finché non si è dentro il portale; chiudere a giro in corso chiede conferma. L'app capisce il passo solo dall'indirizzo della finestra del sito (`/login`, `/giro-portale`, ancora `#fine` o `#fermato` messa dal sito a giro chiuso): non legge le pagine.
+- Se Android chiude il motore delle pagine (poca memoria, errore) l'app non si chiude: riapre la pagina di Amazon e lo dice; al terzo guasto in un minuto smette di riprovare.
+- Non lavora in secondo piano e non manda notifiche.
+
+## Costruirla
+
+Serve l'SDK Android (strumenti da riga di comando, `build-tools;35.0.0` e `platforms;android-34`; con `build-tools;34.0.0` e Java 21 lo strumento `d8` si rompe) e Java. Niente Gradle.
+
+```bash
+# la chiave della firma sta nel database, mai nel repo
+NEON_URL=… node scripts/app-android-neon.mjs chiave /cartella/fuori/dal/repo
+android/giro/build.sh <cartella SDK> <origine del sito> /cartella/firma.p12 /cartella/firma.pass <versione> /cartella/FleetDSP-Giro-<versione>.apk
+NEON_URL=… node scripts/app-android-neon.mjs carica /cartella/FleetDSP-Giro-<versione>.apk <versione> "<nome>"
+```
+
+- `<versione>` è un numero intero che **cresce sempre** (il telefono rifiuta un'app con un numero più basso di quella installata).
+- **La chiave è sempre la stessa**: un'app firmata con un'altra chiave non aggiorna quella installata (andrebbe disinstallata, perdendo l'accesso ad Amazon salvato). `salva-chiave` non sostituisce mai una chiave che c'è già.
+- L'origine del sito finisce dentro l'app: se il sito cambia indirizzo l'app va rifatta.
+
+## Dove si scarica
+
+Nel sito: Soldi → Amazon → Dati Amazon → «Il giro dal telefono» (`/portale-amazon/telefono`), pulsante «Scarica l'app per Android» (`/portale-amazon/telefono/app`, chi può fare il giro). Il file sta nella tabella `AppAndroid` (riga `apk`); la riga `chiave` non la legge nessuna pagina.
+
+## Provarla
+
+Da una sessione non c'è un telefono vero. Si può provare in un emulatore senza accelerazione (`ANDROID_I_WANT_MY_TCG=yes`, immagine `android-28;default;x86`, lenta ma parte), con un finto portale e il sito locale dietro i nomi veri (file `hosts` e un certificato di prova nel sistema dell'emulatore, avviato con `-writable-system`). Con Android 9 (motore delle pagine del 2018) il sito vero non gira: per i passi dell'app basta un finto sito con le stesse pagine e gli stessi indirizzi. Con Android 14 l'emulatore senza accelerazione non riesce a disegnare le pagine (il motore cade): serve solo a vedere che l'app parte e regge. Quello che un emulatore non dice: se Amazon accetta l'accesso dentro l'app e come si comporta il portale vero.

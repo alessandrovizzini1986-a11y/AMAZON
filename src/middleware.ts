@@ -39,6 +39,15 @@ function avanti(req: NextRequest) {
   return NextResponse.next({ request: { headers: h } });
 }
 
+/**
+ * Dove mandare chi non è entrato. La finestra del giro (aperta dal preferito o dall'app Android) dopo l'accesso deve
+ * tornare al giro, non alla pagina iniziale: altrimenti il preferito va premuto di nuovo. Solo valori fissi, mai un indirizzo libero.
+ */
+function accesso(req: NextRequest): string {
+  if (req.nextUrl.pathname !== "/giro-portale") return "/login";
+  return req.nextUrl.searchParams.get("app") === "1" ? "/login?dopo=giro-app" : "/login?dopo=giro";
+}
+
 export async function middleware(req: NextRequest) {
   // modalità accesso libero per il pilot in solitaria — vedi src/lib/auth.ts
   // disattivata a livello di codice in produzione: non basta dimenticare di
@@ -55,13 +64,13 @@ export async function middleware(req: NextRequest) {
   }
   const token = req.cookies.get("fleet_session")?.value;
   if (!token) {
-    return NextResponse.redirect(new URL("/login", req.url));
+    return NextResponse.redirect(new URL(accesso(req), req.url));
   }
   try {
     await jwtVerify(token, new TextEncoder().encode(process.env.AUTH_SECRET));
     return avanti(req);
   } catch {
-    const res = NextResponse.redirect(new URL("/login", req.url));
+    const res = NextResponse.redirect(new URL(accesso(req), req.url));
     res.cookies.delete("fleet_session");
     return res;
   }

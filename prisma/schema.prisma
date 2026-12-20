@@ -2295,6 +2295,19 @@ model PushIscrizione {
 }
 
 // Chiavi del sito per le notifiche web (VAPID): create una volta, stanno solo qui (non in Impostazioni né nel repo).
+/// App Android «FleetDSP Giro»: il file da scaricare (riga "apk") e la chiave con cui è firmato (riga "chiave": serve la
+/// stessa per ogni aggiornamento, altrimenti il telefono rifiuta la versione nuova). La chiave non esce mai dal database:
+/// la legge solo lo script che costruisce l'app.
+model AppAndroid {
+  id           String   @id // "apk" | "chiave"
+  versione     Int      @default(0)
+  nome         String   @default("")
+  dati         Bytes
+  sha256       String   @default("")
+  segreto      String?
+  aggiornatoIl DateTime @default(now()) @updatedAt
+}
+
 model PushChiave {
   id       String @id // "vapid"
   pubblica String
