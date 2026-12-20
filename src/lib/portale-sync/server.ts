@@ -42,6 +42,33 @@ export async function fattiGiro(): Promise<Fatti> {
   return fatti;
 }
 
+/**
+ * Periodi letti bene oggi (ora di Roma), per fonte e station: il pianificatore non li rilegge in un secondo giro della giornata.
+ * Un periodo con un errore annotato dopo (la rilettura di oggi è fallita) non conta: si riprova.
+ */
+export async function lettiOggiGiro(oggi = oggiRoma()): Promise<Fatti> {
+  const righe = await db.portaleSyncPeriodo.findMany({
+    where: { esito: { in: ["ok", "vuoto"] }, errore: null, aggiornatoIl: { gte: new Date(Date.now() - 26 * 3600_000) } },
+    select: { fonte: true, stazione: true, periodo: true, aggiornatoIl: true },
+  });
+  const letti: Fatti = new Map();
+  for (const r of righe) {
+    if (oggiRoma(r.aggiornatoIl) !== oggi) continue;
+    const k = `${r.fonte}|${r.stazione}`; (letti.get(k) ?? letti.set(k, new Set()).get(k)!).add(r.periodo);
+  }
+  return letti;
+}
+
+/** L'ultimo giro finito bene oggi (ora di Roma, «14:32»), se c'è: un secondo giro lo dice e scarica solo il nuovo. */
+export async function giroDiOggi(oggi = oggiRoma()): Promise<string | null> {
+  const r = await db.portaleImport.findMany({
+    where: { completato: true, versioneEstrattore: { startsWith: "giro:" }, creatoIl: { gte: new Date(Date.now() - 26 * 3600_000) } },
+    orderBy: { creatoIl: "desc" }, select: { creatoIl: true }, take: 20,
+  });
+  const ultimo = r.find((x) => oggiRoma(x.creatoIl) === oggi);
+  return ultimo ? ultimo.creatoIl.toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }) : null;
+}
+
 /** Station da scaricare: AppConfig portale.stazioni, altrimenti quelle con volumi negli ultimi 60 giorni. */
 export async function stazioniGiro(oggi = oggiRoma()): Promise<string[]> {
   const conf = await getConfigStringArray("portale.stazioni").catch(() => [] as string[]);

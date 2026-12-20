@@ -8,7 +8,7 @@ import { collegaAutomatico } from "@/lib/costoPacco/dati";
 import { pianificaGiro } from "@/lib/portale-sync/pianificatore";
 import { FONTI_GIRO, PAUSA_MS, richiesta, richiestaOggi, type Richiesta } from "@/lib/portale-sync/giro";
 import { hashGiro, salvaLotto } from "@/lib/portale-sync/salva";
-import { fattiGiro, impostazioniGiro, oggiRoma, requireGiro, stazioniGiro } from "@/lib/portale-sync/server";
+import { fattiGiro, giroDiOggi, impostazioniGiro, lettiOggiGiro, oggiRoma, requireGiro, stazioniGiro } from "@/lib/portale-sync/server";
 import { addGiorni } from "@/lib/costo-pacco/periods";
 import { sceltaFattureGiro } from "@/lib/portale-sync/fatture";
 import { progressivo } from "@/domain/fatture/numero";
@@ -21,6 +21,10 @@ export type PianoGiro = {
   giroId: string; dsp: string; oggi: string; pausaMs: number; rimandate: number;
   chiamate: { fonte: string; stazione: string; periodi: string[]; da: string; a: string; motivo: string; dataSetId?: string; richiesta: Richiesta }[];
   oggiStazioni: { stazione: string; richiesta: Richiesta }[];
+  /** L'ora dell'ultimo giro finito bene oggi («14:32»), se c'è: da lì si scarica solo quello che manca. */
+  giaFattoAlle: string | null;
+  /** Le rotte di oggi che il sito aveva prima di questo giro, per station: per dire se sono cambiate. null = mai lette oggi. */
+  rotteOggiPrima: Record<string, number> | null;
 };
 
 /** Cosa scaricare in questo giro: dati mancanti o da rileggere (pianificatore del kit) + le rotte di oggi di ogni station. */
@@ -34,9 +38,16 @@ export async function pianoGiro(input: { dsp: string; stazioni: z.infer<typeof S
   const dsp = z.string().min(1).max(20).parse(input.dsp);
   const portale = z.array(Stazione).max(100).parse(input.stazioni);
   const oggi = oggiRoma();
-  const [volute, fatti, { budget }] = await Promise.all([stazioniGiro(oggi), fattiGiro(), impostazioniGiro()]);
+  const [volute, fatti, { budget }, lettiOggi, giaFattoAlle, live] = await Promise.all([
+    stazioniGiro(oggi), fattiGiro(), impostazioniGiro(),
+    // il recupero su file non salva niente nel registro: lì non c'è niente da saltare
+    recupero ? new Map<string, Set<string>>() : lettiOggiGiro(oggi), recupero ? null : giroDiOggi(oggi),
+    db.rottaLive.groupBy({ by: ["stazione"], where: { data: oggi }, _count: { _all: true } }),
+  ]);
   const stazioni = portale.filter((s) => volute.includes(s.codice));
-  const { chiamate, rimandate } = pianificaGiro(FONTI_GIRO, stazioni.map((s) => s.codice), fatti, oggi, recupero ? RECUPERO : budget);
+  const { chiamate, rimandate } = pianificaGiro(FONTI_GIRO, stazioni.map((s) => s.codice), fatti, oggi, recupero ? RECUPERO : budget, lettiOggi);
+  // le rotte di oggi si sostituiscono a ogni lettura: una station letta oggi e senza rotte non ha righe, quindi «prima» si sa solo se un giro di oggi c'è stato
+  const rotteOggiPrima = giaFattoAlle ? Object.fromEntries(stazioni.map((s) => [s.codice, live.find((x) => x.stazione === s.codice)?._count._all ?? 0])) : null;
   const giroId = randomUUID();
   await db.portaleImport.create({
     data: { caricatoDaId: user.id, nomeFile: `${recupero ? "Recupero portale (file)" : "Giro portale"} ${oggi}`, hashFile: hashGiro(giroId), dspCodice: dsp, periodoDa: oggi, periodoA: addGiorni(oggi, -1), versioneEstrattore: `giro:${giroId}`, righeStazione: 0, righeDriver: 0, righeRotte: 0, avvisi: { chiamate: chiamate.length, rimandate, recupero } },
@@ -45,6 +56,7 @@ export async function pianoGiro(input: { dsp: string; stazioni: z.infer<typeof S
     giroId, dsp, oggi, pausaMs: PAUSA_MS, rimandate,
     chiamate: chiamate.map((c) => ({ ...c, dataSetId: FONTI_GIRO.find((f) => f.id === c.fonte)?.parametri.dataSetId, richiesta: richiesta(c, dsp, stazioni) })),
     oggiStazioni: stazioni.map((s) => ({ stazione: s.codice, richiesta: richiestaOggi(oggi, s) })),
+    giaFattoAlle, rotteOggiPrima,
   };
 }
 
@@ -142,7 +154,7 @@ export async function pianoHarmony(input: { stazioni: z.infer<typeof Stazione>[]
   await requireGiro();
   const portale = z.array(Stazione).max(100).parse(input.stazioni);
   const oggi = oggiRoma();
-  const { fatturatoFinoAl, modoHarmonySito, settimaneHarmonyNelSito } = await import("@/lib/portale-sync/harmony");
+  const { fatturatoFinoAl, modoHarmonySito, settimaneHarmonyNelSito, settimaneProvaLetteOggi } = await import("@/lib/portale-sync/harmony");
   const { settimaneDaLeggere } = await import("@/domain/harmonyGiro");
   const { DS_FATTURATO, dsAmazon } = await import("@/domain/fatture/fatturato");
   const modo = await modoHarmonySito();
@@ -151,7 +163,7 @@ export async function pianoHarmony(input: { stazioni: z.infer<typeof Stazione>[]
   const peso = (c: string) => (DS_FATTURATO.includes(c) ? 0 : 1);
   const st = portale.filter((s) => volute.includes(s.codice) && /^[A-Z]{3}\d$/.test(s.codice) && s.serviceAreaId).sort((a, b) => peso(a.codice) - peso(b.codice) || a.codice.localeCompare(b.codice));
   // Harmony serve solo per i giorni non ancora a consuntivo con le fatture: una station esterna segue la fattura della sua DS
-  const [nelSito, fatt] = modo === "attivo" ? await Promise.all([settimaneHarmonyNelSito(oggi), fatturatoFinoAl(oggi)]) : [[], {} as Record<string, string>];
+  const [nelSito, fatt] = modo === "attivo" ? await Promise.all([settimaneHarmonyNelSito(oggi), fatturatoFinoAl(oggi)]) : [await settimaneProvaLetteOggi(oggi), {} as Record<string, string>];
   const fatturato = Object.fromEntries(st.map((s) => [s.codice, fatt[s.codice] ?? fatt[dsAmazon(s.codice)] ?? null]));
   const { letture, rimandate } = settimaneDaLeggere(oggi, st.map((s) => s.codice), nelSito, modo, fatturato);
   return { modo, oggi, rimandate, letture: letture.map((l) => ({ ...l, serviceAreaId: st.find((s) => s.codice === l.stazione)!.serviceAreaId })) };
