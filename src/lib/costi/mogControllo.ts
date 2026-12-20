@@ -60,6 +60,18 @@ export async function rischioMogMese(mese: string) {
 }
 
 /**
+ * Prima della fattura (il punto che interessa al titolare, 20/12/2026): l'ultimo mese chiuso di cui Adecco non ha ancora
+ * mandato l'ADIT. Chi è sotto il monte ore lì si può ancora sistemare nel tracking (ferie o assenze non giustificate nei
+ * giorni vuoti) prima di mandarlo; dopo, Adecco lo addebita. Le righe vengono dal conto dell'ultimo Fine mese.
+ */
+export async function mogPrimaDellInvio(mese: string) {
+  const esiti = await esitiDelMese(mese);
+  const righe = esiti.filter((e) => e.costoIntegrazione > 0).map((e) => ({ station: e.station, cf: e.cf, nome: e.nome, stato: e.stato, oreMancanti: Math.round(Math.max(0, -(e.gap ?? 0)) * 10) / 10, costo: e.costoIntegrazione }))
+    .sort((a, b) => a.station.localeCompare(b.station) || b.costo - a.costo);
+  return { mese, righe, persone: righe.length, ore: Math.round(righe.reduce((t, r) => t + r.oreMancanti, 0) * 10) / 10, costo: Math.round(righe.reduce((t, r) => t + r.costo, 0) * 100) / 100 };
+}
+
+/**
  * Per i semafori dei Controlli: l'ultimo mese chiuso che ha sia il conto del sito sia la fattura (confronto), e il mese
  * in corso se il sito ne ha già un conto (rischio). `senzaConto` = mesi con integrazioni fatturate che il sito non ha mai
  * calcolato: lì il confronto non si può fare.
@@ -68,6 +80,8 @@ export async function controlloMogAutomatico(oggi: string) {
   const mesi = await mesiMog(12);
   const chiuso = mesi.find((m) => m.calcolato?.chiuso && m.aditCaricato) ?? null;
   const aperto = mesi.find((m) => m.calcolato && !m.calcolato.chiuso && m.mese === oggi.slice(0, 7)) ?? null;
-  const [confronto, rischio] = await Promise.all([chiuso ? confrontoMogMese(chiuso.mese) : null, aperto ? rischioMogMese(aperto.mese) : null]);
-  return { mesi, chiuso: chiuso && confronto ? { mese: chiuso.mese, ...confronto } : null, rischio, senzaConto: mesi.filter((m) => !m.calcolato && m.fatturato).map((m) => m.mese) };
+  // mese chiuso con il conto del sito e senza ADIT: i tracking stanno per partire, o sono partiti e la fattura non c'è ancora
+  const daMandare = mesi.find((m) => m.calcolato?.chiuso && !m.aditCaricato) ?? null;
+  const [confronto, rischio, prima] = await Promise.all([chiuso ? confrontoMogMese(chiuso.mese) : null, aperto ? rischioMogMese(aperto.mese) : null, daMandare ? mogPrimaDellInvio(daMandare.mese) : null]);
+  return { mesi, chiuso: chiuso && confronto ? { mese: chiuso.mese, ...confronto } : null, rischio, prima };
 }

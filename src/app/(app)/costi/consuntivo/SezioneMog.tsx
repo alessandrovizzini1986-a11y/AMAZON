@@ -4,7 +4,7 @@ import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { TabellaCorta } from "@/components/TabellaCorta";
 import { NOME_ESITO_MOG, TOLLERANZA_MOG_EURO } from "@/domain/mog/confronto";
-import { confrontoMogMese, mesiMog, rischioMogMese } from "@/lib/costi/mogControllo";
+import { confrontoMogMese, mesiMog, mogPrimaDellInvio, rischioMogMese } from "@/lib/costi/mogControllo";
 import { oggiRoma } from "@/lib/compliance/dati";
 
 const it = (m: string) => m.split("-").reverse().join("/");
@@ -21,24 +21,69 @@ const DA = "il conto del MOG che il sito salva da solo a ogni controllo delle pr
 export async function SezioneMog({ mese }: { mese: string | null }) {
   const oggi = oggiRoma();
   const mesi = await mesiMog(8).catch(() => []);
-  const conConto = mesi.filter((m) => m.calcolato?.chiuso);
-  const scelto = (mese && conConto.find((m) => m.mese === mese)?.mese) || conConto.find((m) => m.aditCaricato)?.mese || conConto[0]?.mese || null;
-  const aperto = mesi.find((m) => m.calcolato && !m.calcolato.chiuso && m.mese === oggi.slice(0, 7)) ?? null;
-  const [c, r] = await Promise.all([scelto ? confrontoMogMese(scelto).catch(() => null) : null, aperto ? rischioMogMese(aperto.mese).catch(() => null) : null]);
+  // il confronto con la fattura si fa solo sui mesi che hanno sia il conto del sito sia l'ADIT: senza fattura non c'è niente da confrontare
   const insieme = mesi.filter((m) => m.calcolato?.chiuso && m.aditCaricato);
-  const senzaConto = mesi.filter((m) => !m.calcolato && m.fatturato);
-  const riassunto = c && scelto
-    ? <>{it(scelto)}: il sito calcola {eur(c.calcolato)} per {pl(c.personeCalcolate, "persona", "persone")}, Adecco fattura {eur(c.fatturato)} per {c.personeFatturate} · <b>{c.daGuardare.length ? `${eur(c.inPiu)} chiesti oltre il conto` : "niente oltre il conto"}</b>{r?.persone ? <> · a rischio questo mese: {pl(r.persone, "persona", "persone")}, circa {eur(r.stima)}</> : null}</>
-    : "Il sito non ha ancora un conto del MOG di un mese chiuso: si salva da solo al primo controllo di fine mese delle presenze";
+  const scelto = (mese && insieme.find((m) => m.mese === mese)?.mese) || insieme[0]?.mese || null;
+  const aperto = mesi.find((m) => m.calcolato && !m.calcolato.chiuso && m.mese === oggi.slice(0, 7)) ?? null;
+  const daMandare = mesi.find((m) => m.calcolato?.chiuso && !m.aditCaricato) ?? null;
+  const [c, r, pr] = await Promise.all([scelto ? confrontoMogMese(scelto).catch(() => null) : null, aperto ? rischioMogMese(aperto.mese).catch(() => null) : null, daMandare ? mogPrimaDellInvio(daMandare.mese).catch(() => null) : null]);
+  const riassunto = <>
+    {pr ? <>{it(pr.mese)}, prima della fattura: <b>{pr.persone ? `${pl(pr.persone, "persona", "persone")} da chiudere, circa ${eur(pr.costo)}` : "nessuno sotto il monte ore"}</b></> : "nessun mese chiuso in attesa di fattura"}
+    {r ? <> · {it(r.mese)} in corso: {r.persone ? `${pl(r.persone, "persona", "persone")} a rischio, circa ${eur(r.stima)}` : "nessuno a rischio"}</> : null}
+    {c && scelto ? <> · {it(scelto)} fatturato: {c.daGuardare.length ? `${eur(c.inPiu)} chiesti oltre il conto` : "niente oltre il conto"}</> : null}
+  </>;
   return (
-    <Esplodi id="mog" titolo="Integrazioni MOG: conto del sito contro fattura di Adecco" riassunto={riassunto}>
+    <Esplodi id="mog" titolo="Integrazioni MOG: prima dell'invio dei tracking, e dopo la fattura" riassunto={riassunto}>
       <div className="mb-3 text-sm text-ink-muted">L&apos;integrazione MOG sono le ore che Adecco fattura quando un somministrato ha fatto meno del suo monte ore garantito: ore pagate senza essere lavorate.<Guida
-        cosa="mese per mese, quanto il sito calcola di integrazione MOG e quanto ne fattura Adecco; poi persona per persona, e chi è a rischio nel mese in corso"
+        cosa="chi è sotto il monte ore nel mese che sta per partire (da chiudere prima di mandare i tracking), chi è a rischio nel mese in corso, e in fondo quanto Adecco ha poi fatturato contro il conto del sito"
         da={DA}
         come={`il sito calcola l'integrazione con le regole di Adecco (ore mancanti al monte ore × tariffa Standard; la malattia vale le ore MOG di ogni giorno) e la confronta per codice fiscale con quella fatturata per lo stesso mese di competenza. Da guardare: fatturata più del conto di oltre ${TOLLERANZA_MOG_EURO} €, o fatturata a chi per il sito era a posto`}
-        perche="per contestare con il conto in mano quello che Adecco chiede in più, e per dare rotte a chi è sotto il monte ore finché il mese è aperto" /></div>
+        perche="per chiudere il MOG prima che i tracking partano (ferie o assenze non giustificate nei giorni vuoti) invece di rifare il lavoro dopo la mail di Adecco, e per dare rotte a chi è sotto finché il mese è aperto" /></div>
 
-      <h3 className="mb-1 text-sm font-bold">Mese per mese</h3>
+      <div id="mog-prima" className="scroll-mt-28">
+        <h3 className="mb-1 text-sm font-bold">Prima di mandare i tracking: da chiudere</h3>
+        {pr ? (<>
+          <p className="mb-2 text-sm text-ink-muted">{it(pr.mese)}: {pr.persone ? <>se i tracking partono così Adecco addebita circa <b>{eur(pr.costo)}</b> ({pr.ore.toLocaleString("it-IT")} ore). Si chiude prima, scrivendo nel tracking ferie o assenze non giustificate nei giorni vuoti: in <Link className="font-semibold underline" href="/presenze/fine-mese">Presenze → Fine mese</Link> ci sono i giorni vuoti di ogni persona e il messaggio da mandare alla station. Rifatto il controllo con il tracking corretto, qui torna a zero.</> : "nessuno è sotto il monte ore: per il MOG i tracking possono partire."}</p>
+          {pr.persone > 0 && (
+            <TabellaCorta righe={pr.righe.length}><div className="overflow-x-auto">
+              <table className="table text-sm" data-tabella-intera>
+                <thead><tr>
+                  <ThSpiegato cosa="la station" da="il conto del MOG dell'ultimo controllo di fine mese">Station</ThSpiegato>
+                  <ThSpiegato cosa="il somministrato" da="il conto del MOG dell'ultimo controllo di fine mese">Persona</ThSpiegato>
+                  <ThSpiegato cosa="sotto MOG = meno ore del monte ore; zero ore = contratto attivo e nessuna riga nel tracking" da="il conto del MOG">Stato</ThSpiegato>
+                  <ThSpiegato className="text-right" cosa="le ore che mancano al monte ore del mese" come="monte ore meno ore del tracking (lavoro e assenze)" da="il conto del MOG">Ore mancanti</ThSpiegato>
+                  <ThSpiegato className="text-right" cosa="quanto Adecco addebita se il tracking parte così" come="ore mancanti × tariffa Standard" da="il conto del MOG e l'ultimo ADIT">Se parte così</ThSpiegato>
+                </tr></thead>
+                <tbody>{pr.righe.map((x) => <tr key={x.cf + x.station}><td className="font-semibold">{x.station}</td><td>{x.nome}</td><td>{x.stato.toLowerCase()}</td><td className="text-right tabular-nums">{x.oreMancanti.toLocaleString("it-IT")}</td><td className="text-right tabular-nums">{eur(x.costo)}</td></tr>)}</tbody>
+                <tfoot><tr className="font-bold"><td>Totale</td><td>{pl(pr.persone, "persona", "persone")}</td><td></td><td className="text-right tabular-nums">{pr.ore.toLocaleString("it-IT")}</td><td className="text-right tabular-nums">{eur(pr.costo)}</td></tr></tfoot>
+              </table>
+            </div></TabellaCorta>
+          )}
+        </>) : <p className="text-sm text-ink-muted">Nessun mese chiuso in attesa di fattura. Il prossimo compare qui da solo quando fai il controllo di fine mese delle presenze: prima di mandare i tracking dice chi è sotto il monte ore.</p>}
+      </div>
+
+      <div id="mog-rischio" className="scroll-mt-28">
+        <h3 className="mb-1 mt-4 text-sm font-bold">Mese in corso: a rischio, si rimedia dando rotte</h3>
+        {r ? (<>
+          <p className="mb-2 text-sm text-ink-muted">{it(r.mese)}, conto fatto sul tracking fino al {gm(r.finoA)}: {r.persone ? <>mancano {r.ore.toLocaleString("it-IT")} ore al monte ore, circa <b>{eur(r.stima)}</b> di integrazione se non si danno rotte entro fine mese (tariffa {r.tariffa.toLocaleString("it-IT")} €/h).</> : "nessuno è sotto la proiezione."}</p>
+          {r.persone > 0 && (
+            <TabellaCorta righe={r.righe.length}><div className="overflow-x-auto">
+              <table className="table text-sm" data-tabella-intera>
+                <thead><tr>
+                  <ThSpiegato cosa="la station" da="il conto del MOG dell'ultimo controllo settimanale">Station</ThSpiegato>
+                  <ThSpiegato cosa="il somministrato" da="il conto del MOG dell'ultimo controllo settimanale">Persona</ThSpiegato>
+                  <ThSpiegato cosa="a rischio = la proiezione a fine mese resta sotto il monte ore; zero ore = contratto attivo e nessuna ora nel tracking" da="il conto del MOG">Stato</ThSpiegato>
+                  <ThSpiegato className="text-right" cosa="le ore che mancano al monte ore, secondo la proiezione" come="monte ore del mese meno le ore previste a fine mese" da="il conto del MOG">Ore mancanti</ThSpiegato>
+                  <ThSpiegato className="text-right" cosa="quanto Adecco fatturerebbe di integrazione" come="ore mancanti × tariffa Standard" da="il conto del MOG e l'ultimo ADIT">Stima</ThSpiegato>
+                </tr></thead>
+                <tbody>{r.righe.map((x) => <tr key={x.cf + x.station}><td className="font-semibold">{x.station}</td><td>{x.nome}</td><td>{x.stato.toLowerCase()}</td><td className="text-right tabular-nums">{x.oreMancanti.toLocaleString("it-IT")}</td><td className="text-right tabular-nums">{eur(x.stima)}</td></tr>)}</tbody>
+                <tfoot><tr className="font-bold"><td>Totale</td><td>{pl(r.persone, "persona", "persone")}</td><td></td><td className="text-right tabular-nums">{r.ore.toLocaleString("it-IT")}</td><td className="text-right tabular-nums">{eur(r.stima)}</td></tr></tfoot>
+              </table>
+            </div></TabellaCorta>
+          )}
+        </>) : <p className="text-sm text-ink-muted">Per {it(oggi.slice(0, 7))} il sito non ha ancora un conto del MOG: si salva da solo al primo controllo settimanale delle presenze fatto con i tracking STD del mese.</p>}
+      </div>
+      <h3 className="mb-1 mt-5 text-sm font-bold">Dopo la fattura: mese per mese</h3>
       <div className="overflow-x-auto">
         <table className="table text-sm" data-tabella-intera>
           <thead><tr>
@@ -55,13 +100,13 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
               const tutti = m.calcolato?.chiuso && m.aditCaricato;
               return (
                 <tr key={m.mese}>
-                  <td className="font-semibold">{m.calcolato?.chiuso ? <Link className="underline" href={`?mese=${m.mese}#mog`}>{it(m.mese)}</Link> : it(m.mese)}</td>
+                  <td className="font-semibold">{m.calcolato?.chiuso && m.aditCaricato ? <Link className="underline" href={`?mese=${m.mese}#mog`}>{it(m.mese)}</Link> : it(m.mese)}</td>
                   <td className="text-right tabular-nums">{m.calcolato ? m.calcolato.persone : "—"}</td>
                   <td className="text-right tabular-nums">{m.calcolato ? eur(m.calcolato.euro) : "—"}</td>
                   <td className="text-right tabular-nums">{m.aditCaricato ? m.fatturato?.persone ?? 0 : "—"}</td>
                   <td className="text-right tabular-nums">{m.aditCaricato ? eur(m.fatturato?.euro ?? 0) : "—"}</td>
                   <td className="text-right tabular-nums">{tutti ? eur((m.fatturato?.euro ?? 0) - m.calcolato!.euro) : "—"}</td>
-                  <td className="text-ink-muted">{!m.calcolato ? "manca il conto del sito: nessun controllo delle presenze lo ha salvato" : !m.calcolato.chiuso ? `mese in corso: conto al ${gm(m.calcolato.finoA)}, è una proiezione` : !m.aditCaricato ? "manca l'ADIT di questo mese" : ""}</td>
+                  <td className="text-ink-muted">{!m.calcolato ? "il sito non aveva il conto di questo mese" : !m.calcolato.chiuso ? `mese in corso: conto al ${gm(m.calcolato.finoA)}, è una proiezione` : !m.aditCaricato ? "fattura non ancora arrivata: vedi «Prima di mandare i tracking»" : ""}</td>
                 </tr>
               );
             })}
@@ -70,7 +115,6 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
           {insieme.length > 0 && <tfoot><tr className="font-bold"><td>Totale dei mesi con i due numeri</td><td className="text-right tabular-nums">{insieme.reduce((t, m) => t + m.calcolato!.persone, 0)}</td><td className="text-right tabular-nums">{eur(insieme.reduce((t, m) => t + m.calcolato!.euro, 0))}</td><td className="text-right tabular-nums">{insieme.reduce((t, m) => t + (m.fatturato?.persone ?? 0), 0)}</td><td className="text-right tabular-nums">{eur(insieme.reduce((t, m) => t + (m.fatturato?.euro ?? 0), 0))}</td><td className="text-right tabular-nums">{eur(insieme.reduce((t, m) => t + (m.fatturato?.euro ?? 0) - m.calcolato!.euro, 0))}</td><td></td></tr></tfoot>}
         </table>
       </div>
-      {senzaConto.length > 0 && <p className="mt-2 rounded-control border border-warn/40 bg-warn-soft p-2 text-sm">Per {senzaConto.map((m) => it(m.mese)).join(", ")} Adecco ha fatturato integrazioni ({eur(senzaConto.reduce((t, m) => t + (m.fatturato?.euro ?? 0), 0))} in tutto) che il sito non ha mai calcolato: allora il conto si salvava solo a mano. Per confrontarli serve rifare il controllo di fine mese delle presenze di quei mesi, con i loro tracking.</p>}
 
       {c && scelto && (<>
         <h3 className="mb-1 mt-4 text-sm font-bold">{it(scelto)}, persona per persona</h3>
@@ -95,27 +139,6 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
         <p className="mt-2 text-xs text-ink-muted">«Calcolata, non fatturata» non è un errore a nostro danno: può arrivare in una fattura dopo, e il confronto si aggiorna da solo quando arriva.</p>
       </>)}
 
-      <div id="mog-rischio" className="scroll-mt-28">
-        <h3 className="mb-1 mt-4 text-sm font-bold">A rischio nel mese in corso</h3>
-        {r ? (<>
-          <p className="mb-2 text-sm text-ink-muted">{it(r.mese)}, conto fatto sul tracking fino al {gm(r.finoA)}: {r.persone ? <>mancano {r.ore.toLocaleString("it-IT")} ore al monte ore, circa <b>{eur(r.stima)}</b> di integrazione se non si danno rotte entro fine mese (tariffa {r.tariffa.toLocaleString("it-IT")} €/h).</> : "nessuno è sotto la proiezione."}</p>
-          {r.persone > 0 && (
-            <TabellaCorta righe={r.righe.length}><div className="overflow-x-auto">
-              <table className="table text-sm" data-tabella-intera>
-                <thead><tr>
-                  <ThSpiegato cosa="la station" da="il conto del MOG dell'ultimo controllo settimanale">Station</ThSpiegato>
-                  <ThSpiegato cosa="il somministrato" da="il conto del MOG dell'ultimo controllo settimanale">Persona</ThSpiegato>
-                  <ThSpiegato cosa="a rischio = la proiezione a fine mese resta sotto il monte ore; zero ore = contratto attivo e nessuna ora nel tracking" da="il conto del MOG">Stato</ThSpiegato>
-                  <ThSpiegato className="text-right" cosa="le ore che mancano al monte ore, secondo la proiezione" come="monte ore del mese meno le ore previste a fine mese" da="il conto del MOG">Ore mancanti</ThSpiegato>
-                  <ThSpiegato className="text-right" cosa="quanto Adecco fatturerebbe di integrazione" come="ore mancanti × tariffa Standard" da="il conto del MOG e l'ultimo ADIT">Stima</ThSpiegato>
-                </tr></thead>
-                <tbody>{r.righe.map((x) => <tr key={x.cf + x.station}><td className="font-semibold">{x.station}</td><td>{x.nome}</td><td>{x.stato.toLowerCase()}</td><td className="text-right tabular-nums">{x.oreMancanti.toLocaleString("it-IT")}</td><td className="text-right tabular-nums">{eur(x.stima)}</td></tr>)}</tbody>
-                <tfoot><tr className="font-bold"><td>Totale</td><td>{pl(r.persone, "persona", "persone")}</td><td></td><td className="text-right tabular-nums">{r.ore.toLocaleString("it-IT")}</td><td className="text-right tabular-nums">{eur(r.stima)}</td></tr></tfoot>
-              </table>
-            </div></TabellaCorta>
-          )}
-        </>) : <p className="text-sm text-ink-muted">Per {it(oggi.slice(0, 7))} il sito non ha ancora un conto del MOG: si salva da solo al primo controllo settimanale delle presenze fatto con i tracking STD del mese.</p>}
-      </div>
     </Esplodi>
   );
 }

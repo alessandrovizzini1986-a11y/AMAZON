@@ -6,7 +6,7 @@ import type ExcelJS from "exceljs";
 import Link from "next/link";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
-import { consolidamentiPrevisti, controlloMog, lavoratoriGls, riepilogoMog, type ContrattoMog, type EsitoMog, type VariazioneMog } from "@/domain/mog/mog";
+import { consolidamentiPrevisti, controlloMog, daChiudere, lavoratoriGls, messaggioChiusuraMog, riepilogoMog, type ContrattoMog, type EsitoMog, type VariazioneMog } from "@/domain/mog/mog";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
@@ -94,13 +94,36 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
         <span className="text-xs text-ink-muted">file MOG del {it(mog.versione)} · tariffa {mog.tariffa.toLocaleString("it-IT")} €/h{mog.meseTariffa ? ` (ADIT ${it(mog.meseTariffa)})` : ""}</span>
       </div>
       {vecchio && <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn">Il file MOG ha più di 40 giorni: chiedi a Erika il file aggiornato.</p>}
+      {modo === "finemese" && (() => {
+        // titolare 20/12/2026: dopo l'invio Adecco scrive «questo te lo addebitiamo» e si rimedia mettendo ferie o assenze non
+        // giustificate. Qui lo si vede prima: chi è sotto, di quante ore, e in quali giorni vuoti del tracking scriverle
+        const da = esiti.map((e) => ({ e, d: daChiudere(e) })).filter((x): x is { e: EsitoMog; d: NonNullable<ReturnType<typeof daChiudere>> } => !!x.d).sort((a, b) => a.e.station.localeCompare(b.e.station) || b.d.ore - a.d.ore);
+        if (!da.length) return <p className="rounded-control bg-ok-soft px-4 py-2 text-sm text-ok"><b>Prima di mandare i tracking:</b> nessun somministrato è sotto il monte ore. Per il MOG i tracking possono partire.</p>;
+        const ore = da.reduce((t, x) => t + x.d.ore, 0), costo = da.reduce((t, x) => t + x.e.costo, 0);
+        const gg = (v: string[]) => v.map((d) => String(Number(d.slice(8)))).join(", ");
+        return (
+          <div id="mog-prima" className="scroll-mt-28 rounded-control border border-warn/40 bg-warn-soft p-3 text-sm">
+            <p><b>Prima di mandare i tracking ad Adecco:</b> {da.length} {da.length === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per {h(ore)} ore. Se i tracking partono così, Adecco addebita circa <b>{eur(costo)} €</b> di integrazione. Si chiude prima: le ore mancanti si scrivono nel tracking come ferie o assenza non giustificata, nei giorni vuoti. Poi ricarica il tracking e rifai il controllo: questo riquadro deve diventare verde.</p>
+            <div className="mt-2 overflow-x-auto"><table className="table-base text-xs" data-tabella-intera>
+              <thead><tr><th>DS</th><th>Lavoratore</th><th>Stato</th><th className="text-right">Ore mancanti</th><th>Giorni vuoti del mese (lun–sab)</th><th className="text-right">€ se parte così</th></tr></thead>
+              <tbody>{da.map(({ e, d }) => <tr key={`${e.station}|${e.cf}|${e.nome}`}><td>{e.station}</td><td>{e.nome}</td><td><span className={TONO[e.stato]}>{e.stato === "ZERO ORE" ? "nessuna riga nel tracking" : "sotto MOG"}</span></td><td className="text-right font-mono">{h(d.ore)}</td><td>{e.stato === "ZERO ORE" ? "tutti i giorni del contratto nel mese" : d.giorniVuoti.length ? gg(d.giorniVuoti) : "nessuno: controllare le ore scritte"}</td><td className="text-right font-mono">{eur(e.costo)}</td></tr>)}</tbody>
+              <tfoot><tr className="font-bold"><td>Totale</td><td>{da.length} {da.length === 1 ? "persona" : "persone"}</td><td></td><td className="text-right font-mono">{h(ore)}</td><td></td><td className="text-right font-mono">{eur(costo)}</td></tr></tfoot>
+            </table></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs">Messaggio per la station, da copiare:</span>
+              {[...new Set(da.map((x) => x.e.station))].map((st) => <button key={st} type="button" className="btn-secondary px-3 py-1 text-xs" onClick={async () => { const m = messaggioChiusuraMog(st, mese, esiti); await navigator.clipboard.writeText(m).catch(() => {}); setCopiato(m); }}>Copia per {st}</button>)}
+            </div>
+            <p className="mt-2 text-xs">Chi ha «nessuna riga nel tracking» ha un contratto attivo nel file di Adecco: va inserito con le sue assenze, oppure va detto ad Adecco che è cessato. Ferie o assenza non giustificata lo decide chi gestisce la persona: il sito dice solo quante ore mancano e dove c&apos;è posto.</p>
+          </div>
+        );
+      })()}
       <div className="overflow-x-auto"><table className="table-base text-sm">
         <thead><tr><th>Station</th><th className="text-right">OK</th><th className="text-right">{modo === "settimanale" ? "A rischio" : "Sotto MOG"}</th><th className="text-right">Zero ore</th><th className="text-right">Non in file MOG</th><th className="text-right">Non nel tracking</th><th className="text-right">Su GLS</th><th className="text-right">Ore mancanti</th><th className="text-right">€ integrazione</th>{modo === "settimanale" && <th>Teams</th>}</tr></thead>
         <tbody>{stations.map((st) => { const r = riepilogoMog(esiti.filter((e) => e.station === st)); const ore = esiti.filter((e) => e.station === st && (e.stato === "A RISCHIO" || e.stato === "SOTTO MOG")).reduce((t, e) => t + e.oreMancanti, 0); return (
           <tr key={st}><td className="font-semibold">{st}</td><td className="text-right font-mono">{r.ok}</td><td className={`text-right font-mono ${(modo === "settimanale" ? r.aRischio : r.sotto) ? "bg-danger-soft text-danger" : ""}`}>{modo === "settimanale" ? r.aRischio : r.sotto}</td><td className={`text-right font-mono ${r.zeroOre ? "bg-danger-soft text-danger" : ""}`}>{r.zeroOre}</td><td className={`text-right font-mono ${r.nonInFile ? "bg-info-soft text-info" : ""}`}>{r.nonInFile}</td><td className="text-right font-mono">{r.nonNelTracking}</td><td className="text-right font-mono">{r.suGls}</td><td className="text-right font-mono">{h(Math.round(ore * 10) / 10)}</td><td className="text-right font-mono">{eur(r.costo + r.costoZeroOre)}</td>
             {modo === "settimanale" && <td><button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={async () => { await navigator.clipboard.writeText(teams(st)).catch(() => {}); setCopiato(teams(st)); }}>Copia riga</button></td>}</tr>); })}</tbody>
       </table></div>
-      {copiato && <p className="rounded-control bg-ok-soft px-3 py-2 text-xs">Copiato: {copiato}</p>}
+      {copiato && <p className="whitespace-pre-line rounded-control bg-ok-soft px-3 py-2 text-xs">Copiato: {copiato}</p>}
       <details open={modo === "settimanale"}>
         <summary className="cursor-pointer text-sm font-semibold">{modo === "settimanale" ? `Lavoratori da seguire (${visibili.length})` : `Tutti i lavoratori (${visibili.length})`}</summary>
         <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
