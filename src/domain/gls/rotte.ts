@@ -15,11 +15,12 @@
 /** La nostra società nel mandato. */
 export const SOCIETA_NOSTRA = 91;
 /**
- * PDA che la specifica mette fuori dalle rotte: 280, 628 (ritiri annullati), 1000, 8900 e 9002 (backlog) non sono autisti;
- * 8510 (city depot 2) è «da decidere» e resta fuori finché il titolare non decide. In più tutti i PDA da 9000 in su
- * («altri 9xxx»). Si cambia da Configurazione (`gls.rotte.pdaFuori`) senza toccare il codice.
+ * PDA fuori dalle rotte: 628 (ritiri annullati), 1000, 8900 e 9002 (backlog) non sono autisti; 8510 (city depot 2) è «da
+ * decidere» e resta fuori finché il titolare non decide. In più tutti i PDA da 9000 in su («altri 9xxx»).
+ * Il **280** la specifica lo metteva tra i non autisti, ma nei mandati ha giornate con consegne: il titolare ha deciso il
+ * 21/12/2026 che **si conta** («il 280 contalo»). Si cambia da Configurazione (`gls.rotte.pdaFuori`) senza toccare il codice.
  */
-export const PDA_FUORI = [280, 628, 1000, 8510, 8900, 9002];
+export const PDA_FUORI = [628, 1000, 8510, 8900, 9002];
 
 export type RigaRotta = { data: string; societa_cod: number; pda: number; gg: number };
 

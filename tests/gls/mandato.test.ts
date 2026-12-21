@@ -99,11 +99,12 @@ describe("rotte GLS dai mandati", () => {
   it("rotta = riga con GG > 0 della nostra società; mezza giornata vale una rotta; fuori PDA 0, non autisti e da 9000 in su", () => {
     const o = leggiMandato(mandatoFinto(BASE));
     const rotte = o.righe.filter((r) => eRotta(r));
-    // 200 (1 e 0,5), 971 taskforce (0,5 e 1); fuori 280 (non autista), 9002 (backlog), il PDA 0 e le righe a zero
-    expect(rotte.map((r) => `${r.pda}@${r.data.slice(8)}`)).toEqual(["200@03", "200@04", "971@03", "971@05"]);
-    expect(PDA_FUORI).toEqual(expect.arrayContaining([280, 628, 1000, 8510, 8900, 9002]));
+    // 200 (1 e 0,5), 280 (deciso dal titolare il 21/12/2026: si conta), 971 taskforce (0,5 e 1); fuori 9002 (backlog), il PDA 0 e le righe a zero
+    expect(rotte.map((r) => `${r.pda}@${r.data.slice(8)}`)).toEqual(["200@03", "200@04", "280@03", "971@03", "971@05"]);
+    expect(PDA_FUORI).toEqual([628, 1000, 8510, 8900, 9002]);
     expect(eRotta({ data: "2031-03-03", societa_cod: 92, pda: 770, gg: 1 })).toBe(false); // motrice di terzi: altra società
-    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 280, gg: 1 }, [])).toBe(true); // l'elenco si cambia dalla Configurazione
+    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 280, gg: 1 }, [280])).toBe(false); // l'elenco si cambia dalla Configurazione
+    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 628, gg: 1 })).toBe(false);
     expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 8500, gg: 1 })).toBe(true);
   });
   it("elettrica solo se quel giorno il PDA ha usato un furgone elettrico; senza targa non si indovina", () => {
