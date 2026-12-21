@@ -58,6 +58,7 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   "fattura-europcar": { id: "fattura-europcar", nome: "Fattura del mese di Europcar", href: "/vehicles/aggiorna", zona: "Trascina qui la fattura Europcar del mese", pagina: "Mezzi → Aggiorna da Lista Targhe" },
   wind: { id: "wind", nome: "File Wind delle SIM", href: "/telefoni", zona: "File Wind e file delle station", pagina: "Mezzi → Telefoni e SIM" },
   "gls-mese": { id: "gls-mese", nome: "File GLS del mese (presenze, Badgebox)", href: "/costi/gls", zona: "File GLS del mese", pagina: "Soldi → Costi → GLS" },
+  "mandato-gls": { id: "mandato-gls", nome: "Mandato GLS E3 (E3_AL_ggmmaa.txt)", href: "/costi/gls/mandati", zona: "Trascina qui il mandato GLS del mese", pagina: "Soldi → Costi → Mandati GLS" },
   "gls-verifica": { id: "gls-verifica", nome: "File GLS da verificare (log, Zucchetti, timbrature)", href: "/presenze/gls", zona: "File GLS del mese", pagina: "Persone → Presenze → GLS" },
   presenze: { id: "presenze", nome: "Presenze (tracking, CSV Amazon, Zucchetti)", href: "/presenze/archivio", zona: ZONA_PRESENZE, pagina: "Persone → Presenze → Archivio file" },
   harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: "Soldi → Amazon → Dati Amazon" },
@@ -108,6 +109,7 @@ export function daNonCaricare(nome: string): DaNonCaricare | null {
 export function riconosciLettura(l: Lettura): Riconosciuto | null {
   const r = (id: string, perche: string, periodo = periodoDaNome(l.nome)): Riconosciuto => ({ ...DESTINAZIONI[id], periodo, station: stationDaNome(l.nome), perche });
   if (l.csv !== undefined) {
+    if (/MANDATO DI PAGAMENTO \S+ \*\*/.test(l.csv.slice(0, 600))) return r("mandato-gls", "comincia con «MANDATO DI PAGAMENTO»: è il mandato di GLS", null);
     if (isTelepassCsv(l.csv)) return r("telepass", "la prima riga è quella dell'export Telepass (ID Transazione; ID Codificato…)");
     if (isAreaC(l.csv)) return r("areac", "le colonne sono quelle dello scarico Area C (Targa; Area C; Stato dispositivo…)");
     const prima = (l.csv.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "").split(/[;,\t]/).map((x) => x.replace(/"/g, "").trim());
@@ -134,6 +136,8 @@ export function riconosciLettura(l: Lettura): Riconosciuto | null {
   if (f.some((s) => FOGLI_CONSUNTIVO.includes(s.name.trim().toUpperCase()))) return r("consuntivo", "c'è il foglio Outsourcing o SOLITO del consuntivo contabile");
   if (f.some((s) => s.name.trim().toUpperCase() === "PROF")) return r("forecast", "c'è il foglio PROF del forecast Amazon");
   if (si(() => isMappaTelepass(f) || isCensimento(f))) return r("anagrafiche", isMappaTelepass(f) ? "c'è il foglio TELEPASS FINALE" : "c'è il foglio Carte Q8 Flotte del censimento");
+  // il «GLS Log Giornaliero» ha anche un foglio con l'export Q8 incollato: è il log, non il file Q8 del mese
+  if (haFoglio(f, "log_giornaliero")) return r("gls-verifica", "c'è il foglio LOG_GIORNALIERO del log GLS", null);
   if (si(() => isQ8(f))) return r("q8", "ha le colonne PAN Carta e N. ticket dell'export Q8");
   if (haFoglio(f, "attivi", "cessati")) return r("lista-targhe", "ha i fogli Attivi e Cessati della Lista Targhe");
   if (si(() => f.some((s) => leggiFatturaEuropcar(righe(s) as never).length > 0))) return r("fattura-europcar", "ha le colonne Fattura, TARGA, Imponibile e CDC della fattura Europcar");

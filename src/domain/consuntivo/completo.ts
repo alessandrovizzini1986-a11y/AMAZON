@@ -76,6 +76,12 @@ export function gruppoGls(categoria: string, tipologia: string, fornitore = ""):
   return /TELEPASS|AUTOSTRADE|ZTL/.test(f) ? "PEDAGGI" : /APCOA|PARCHEGG/.test(f) ? "PARCHEGGI" : g;
 }
 
+/**
+ * Fornitori dell'energia per i furgoni elettrici (titolare 21/12/2026: «elettricità la vedi sotto Gewiss o JoinOn»). Nella
+ * contabilità GLS stanno tra gli AUTOMEZZI: nel Conto economico restano nei mezzi, i costi per rotta li mostrano a parte.
+ */
+export const eEnergiaElettrica = (fornitore: string) => /GEWISS|JOIN\s?ON/i.test(fornitore);
+
 /** Ragione sociale uniforme: maiuscolo, senza punti ("S.P.A." e "SPA." diventano "SPA"). */
 export const nomeFornitore = (s: string) => s.toUpperCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
 

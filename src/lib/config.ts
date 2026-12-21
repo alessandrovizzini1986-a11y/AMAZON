@@ -106,6 +106,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "string[]",
     description: "Utenti (id) che, oltre al super admin, possono chiedere modifiche al sito dalla chat dell'assistente: le loro richieste aspettano l'approvazione del super admin",
   },
+  "gls.rotte.pdaFuori": {
+    value: "[280,628,1000,8510,8900,9002]",
+    type: "number[]",
+    description: "Rotte GLS dai mandati: i PDA (codici dei palmari) che non contano come rotte perché non sono autisti. Quelli da 9000 in su e il PDA 0 sono fuori comunque. Cambia i costi per rotta di GLS",
+  },
   "widget.attivo": {
     value: "true",
     type: "boolean",

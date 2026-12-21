@@ -319,6 +319,8 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/gls", label: "Presenze: verifica GLS", descr: "presenze, Zucchetti e timbrature di Castel Maggiore", perm: "presenze.view", voce: "/presenze", parole: "gls zucchetti timbrature badge badgebox castel maggiore" },
   { href: "/presenze/configurazione", label: "Presenze: configurazione", descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze" },
+  { href: "/conto-economico/rotta", label: "Quanto costa una rotta: Amazon e GLS", descr: "ogni costo diviso per le rotte: personale, furgoni, carburante, elettricità, pedaggi", perm: "costi.view", voce: "/conto-economico", parole: "costo per rotta gasolio carburante furgone elettricita pedaggi toll gls amazon" },
+  { href: "/costi/gls/mandati", label: "Mandati GLS: rotte e volumi", descr: "carica il mandato del mese; rotte, consegne, ritiri e sanzioni di GLS", perm: "costi.view", voce: "/costi/gls", parole: "mandato mandati e3 giri rotte gls castel maggiore sanzioni" },
   { href: "/costi/meta-mese", label: "Costi: stima di metà mese", descr: "quanto costa il personale a metà mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/fine-mese", label: "Costi: fine mese", descr: "stima completa del mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/consuntivo", label: "Costi: consuntivo", descr: "stima contro buste e fattura agenzia", perm: "costi.view", voce: "/costi", parole: "adecco std" },

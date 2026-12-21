@@ -120,6 +120,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
       <MeseIncompleto mesi={[mese]} domini={["fatturato", "presenze-sic", "presenze-std", "presenze-gls", "carburante", "pedaggi", "consuntivo", "adit"]} cosa="ricavi, costi e margine" />
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href={ds ? `/conto-economico?ds=${ds}` : "/conto-economico"} />
+        <Link href="/conto-economico/rotta" className="btn-primary">Quanto costa una rotta</Link>
         <Link href="/costi/fine-mese" className="btn-secondary">Fogli F.O. Amazon</Link>
         <Link href="/costi/gls" className="btn-secondary">Fogli F.O. GLS</Link>
       </div>

@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { can } from "@/lib/rbac";
+import { PageHeader } from "@/components/ui";
+import { Guida } from "@/components/Guida";
+import { Esplodi } from "@/components/Esplodi";
+import { ThSpiegato } from "@/components/ThSpiegato";
+import { etichettaMese } from "@/lib/mesi";
+import { fileMandati, pdaFuori, rotteGls, statoLogMezzi, volumiGls } from "@/lib/gls/mandati";
+import { divisioneNota, meseIntero } from "@/domain/gls/rotte";
+import { utenteCosti } from "../../dati";
+import { CaricaLog, CaricaMandato } from "./Carica";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+export const metadata = { title: "Mandati GLS — FleetDSP" };
+
+const n = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { useGrouping: "always" } as unknown as Intl.NumberFormatOptions));
+const it = (d: string | null | undefined) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
+const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : "—");
+const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export default async function MandatiGlsPage() {
+  const user = await utenteCosti("costi.view");
+  const [rotte, volumi, file, log, fuori] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori()]);
+  const ultimo = rotte.reduce((m, r) => (r.ultimo > m ? r.ultimo : m), "");
+  const vol = new Map(volumi.map((v) => [v.mese, v]));
+  // i mesi tra il primo e l'ultimo caricato che non hanno il mandato: mancano, non sono a zero
+  const mesi = rotte.map((r) => r.mese), buchi: string[] = [];
+  if (mesi.length) for (let [a, m] = mesi[0].split("-").map(Number); `${a}-${String(m).padStart(2, "0")}` < mesi[mesi.length - 1]; m === 12 ? (a++, m = 1) : m++) { const k = `${a}-${String(m).padStart(2, "0")}`; if (!mesi.includes(k)) buchi.push(k); }
+  const tot = rotte.reduce((s, r) => ({ rotte: s.rotte + r.rotte, el: s.el + r.elettriche, senza: s.senza + r.senzaTarga, giorni: s.giorni + r.giorni }), { rotte: 0, el: 0, senza: 0, giorni: 0 });
+  const totV = volumi.reduce((s, v) => ({ aff: s.aff + v.affidate, cons: s.cons + v.consegnate, rf: s.rf + v.ritiriFatti, rn: s.rn + v.ritiriNonFatti, sanz: s.sanz + v.sanzioni, ns: s.ns + v.nSanzioni }), { aff: 0, cons: 0, rf: 0, rn: 0, sanz: 0, ns: 0 });
+  const ultimoMese = rotte[rotte.length - 1];
+  const okFile = file.filter((f) => f.esito === "OK"), koFile = file.filter((f) => f.esito !== "OK");
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader eyebrow="Soldi · Costi GLS" title="Mandati GLS: rotte e volumi"
+        subtitle="Il mandato è il file che GLS emette ogni mese per il deposito di Castel Maggiore: per ogni palmare e ogni giorno dice consegne, ritiri, fermate e sanzioni. Da qui il sito conta le rotte di GLS, che servono al costo per rotta." />
+      <div className="flex flex-wrap gap-2 text-sm">
+        <Link href="/conto-economico/rotta?cliente=gls" className="btn-primary">Quanto costa una rotta di GLS</Link>
+        <Link href="/costi/gls" className="btn-secondary">Costi GLS</Link>
+      </div>
+
+      {rotte.length === 0 ? (
+        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non c&apos;è ancora nessun mandato caricato: le rotte di GLS il sito non le sa.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <a href="#mesi" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Mandati fino al</span><span className="text-[26px] font-bold leading-tight">{it(ultimo)}</span><span className="text-xs text-ink-muted">{mesi.length} mesi caricati, dal {etichettaMese(mesi[0]).toLowerCase()}</span></a>
+          <a href="#mesi" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Rotte di {etichettaMese(ultimoMese.mese).toLowerCase()}</span><span className="text-[26px] font-bold leading-tight">{n(ultimoMese.rotte)}</span><span className="text-xs text-ink-muted">{meseIntero(ultimoMese.mese, ultimoMese.ultimo, ultimo) ? "mese intero" : `fino al ${it(ultimoMese.ultimo)}: il mese non è finito`}</span></a>
+          <a href="#mesi" className={`card flex flex-col gap-0.5 p-4 hover:border-brand ${buchi.length ? "border-danger" : ""}`}><span className="text-sm font-semibold text-ink-muted">Mesi che mancano</span><span className={`text-[26px] font-bold leading-tight ${buchi.length ? "text-danger" : ""}`}>{buchi.length}</span><span className="text-xs text-ink-muted">{buchi.length ? buchi.map((b) => etichettaMese(b).toLowerCase()).join(", ") : "nessun buco tra il primo e l'ultimo mese"}</span></a>
+          <a href="#furgoni" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Furgoni delle rotte fino al</span><span className="text-[26px] font-bold leading-tight">{it(log.al)}</span><span className="text-xs text-ink-muted">{log.dal ? `dal ${it(log.dal)}: serve a sapere quali rotte sono elettriche` : "il log dei furgoni non è caricato"}</span></a>
+        </div>
+      )}
+      {buchi.length > 0 && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Manca il mandato di <b>{buchi.map((b) => etichettaMese(b).toLowerCase()).join(" e di ")}</b>: per quei mesi il sito non ha le rotte di GLS e il costo per rotta non si calcola. Caricali qui sotto: non devono essere in ordine.</p>}
+
+      <section id="carica" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="mb-2 text-[19px] font-semibold">Carica un mandato<Guida cosa="La zona dove trascinare il file di testo del mandato." da="Il file «E3_AL_ggmmaa.txt» che arriva da GLS." come="Il sito legge ogni colonna dall'intestazione, rifà le somme di ogni blocco, della società, delle sanzioni e del magazzino e le confronta con i totali scritti nel file: se una non torna, o c'è una riga che non riconosce, il file non entra. Lo stesso file non si carica due volte. Per ogni giorno vale il file con il periodo più lungo." perche="Un mandato letto male darebbe rotte sbagliate senza che nessuno se ne accorga." /></h2>
+        <CaricaMandato puoCaricare={can(user, "costi.run")} />
+      </section>
+
+      {rotte.length > 0 && (
+        <section id="mesi" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
+          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, spedizioni, ritiri e sanzioni." da="I mandati caricati qui; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori i palmari che non sono autisti (${fuori.join(", ")}, e quelli da 9000 in su). Consegnate = fatte più lasciate allo shop.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
+          <p className="mb-3 text-xs text-ink-muted">Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte: negli altri c&apos;è «—», non zero.</p>
+          <table className="table-base text-sm" data-tabella-intera>
+            <thead><tr>
+              <th>Mese</th>
+              <ThSpiegato className="text-right" cosa="Giorni del mese con almeno una rotta." da="Mandato.">Giorni</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Le rotte del mese." come="Righe del mandato con GG maggiore di zero, nel perimetro." da="Mandato.">Rotte</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Rotte fatte con un furgone elettrico." come="Il palmare quel giorno è uscito con una targa che nella scheda del mezzo è elettrica." da="Log dei furgoni e scheda del mezzo.">Elettriche</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Rotte di cui nel log non c'è la targa." da="Log dei furgoni.">Senza targa</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Spedizioni affidate in consegna." da="Mandato, colonna Cons. Affid.">Affidate</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Quota di spedizioni consegnate." come="(Fatte + shop) ÷ affidate.">Resa</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Ritiri fatti sul totale dei ritiri." come="Fatti ÷ (fatti + non fatti).">Ritiri fatti</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Sanzioni scritte nel mandato del mese, in euro." da="Mandato, tabella delle sanzioni: per data della riga.">Sanzioni €</ThSpiegato>
+            </tr></thead>
+            <tbody>
+              {rotte.map((r) => { const v = vol.get(r.mese), intero = meseIntero(r.mese, r.ultimo, ultimo), nota = divisioneNota(r); return (
+                <tr key={r.mese}>
+                  <td className="whitespace-nowrap">{etichettaMese(r.mese)}{!intero && <span className="badge-neutral ml-1">fino al {it(r.ultimo).slice(0, 5)}</span>}</td>
+                  <td className="text-right font-mono">{r.giorni}</td><td className="text-right font-mono font-semibold">{n(r.rotte)}</td>
+                  <td className="text-right font-mono">{nota ? n(r.elettriche) : "—"}</td><td className="text-right font-mono">{nota ? n(r.senzaTarga) : "—"}</td>
+                  <td className="text-right font-mono">{n(v?.affidate)}</td><td className="text-right font-mono">{v ? pct(v.consegnate, v.affidate) : "—"}</td>
+                  <td className="text-right font-mono">{v ? pct(v.ritiriFatti, v.ritiriFatti + v.ritiriNonFatti) : "—"}</td><td className="text-right font-mono">{v ? n(Math.round(v.sanzioni)) : "—"}</td>
+                </tr>
+              ); })}
+            </tbody>
+            <tfoot><tr className="font-semibold">
+              <td>Totale ({rotte.length} mesi)</td><td className="text-right font-mono">{tot.giorni}</td><td className="text-right font-mono">{n(tot.rotte)}</td>
+              <td className="text-right font-mono">{n(rotte.filter(divisioneNota).reduce((s, r) => s + r.elettriche, 0))}</td><td className="text-right font-mono">{n(rotte.filter(divisioneNota).reduce((s, r) => s + r.senzaTarga, 0))}</td>
+              <td className="text-right font-mono">{n(totV.aff)}</td><td className="text-right font-mono">{pct(totV.cons, totV.aff)}</td><td className="text-right font-mono">{pct(totV.rf, totV.rf + totV.rn)}</td><td className="text-right font-mono">{n(Math.round(totV.sanz))}</td>
+            </tr></tfoot>
+          </table>
+        </section>
+      )}
+
+      <section id="furgoni" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="mb-2 text-[19px] font-semibold">Con che furgone è uscita ogni rotta<Guida cosa="Fin dove il sito sa con che furgone è uscito ogni palmare, e la zona per aggiornarlo." da="Il «GLS Log Giornaliero» del deposito, foglio LOG_GIORNALIERO." come="Si salvano solo giorno, codice del palmare e targa. Elettrico o no lo dice la scheda del mezzo." perche="Il carburante si divide solo sulle rotte normali e l'elettricità solo su quelle elettriche." /></h2>
+        <p className="mb-3 text-sm">{log.righe ? <>Il sito ha il furgone di <b>{n(log.righe)}</b> uscite, dal <b>{it(log.dal)}</b> al <b>{it(log.al)}</b>.{log.dal && mesi.length && log.dal.slice(0, 7) > mesi[0] ? ` Prima del ${it(log.dal)} il log non c'era: per quei mesi quante rotte sono elettriche non si sa.` : ""}</> : "Il log dei furgoni non è ancora caricato: quante rotte sono elettriche non si sa."}</p>
+        <CaricaLog puoCaricare={can(user, "costi.run")} finoAl={log.al} />
+      </section>
+
+      <Esplodi id="file" titolo="File caricati" riassunto={`${okFile.length} entrati${koFile.length ? `, ${koFile.length} fermati dai controlli` : ""}`}>
+        <div className="overflow-x-auto px-4 pb-4 md:px-5">
+          <p className="mb-2 flex items-center text-xs text-ink-muted">Ogni file trascinato qui, anche quelli che i controlli hanno fermato.<Guida cosa="L'elenco dei mandati caricati, con il periodo, chi li ha caricati e com'è andata." da="Il registro dei caricamenti dei mandati." come="Un file fermato dai controlli non ha scritto nessun dato: nel dettaglio c'è quale controllo non è passato." perche="Per sapere da quale file viene ogni giorno e perché un file non è entrato." /></p>
+          {file.length === 0 ? <p className="text-sm text-ink-muted">Nessun file.</p> : (
+            <table className="table-base text-sm" data-tabella-intera>
+              <thead><tr><th>File</th><th>Periodo</th><th>Com&apos;è andata</th><th>Caricato</th><th>Dettaglio</th></tr></thead>
+              <tbody>{file.map((f) => (
+                <tr key={f.id}><td className="font-mono text-xs">{f.nomeFile}</td><td className="whitespace-nowrap">{f.periodoDal ? `${it(f.periodoDal)} – ${it(f.periodoAl)}` : "—"}</td>
+                  <td>{f.esito === "OK" ? <span className="badge-ok">entrato</span> : <span className="badge-danger">non entrato</span>}</td>
+                  <td className="whitespace-nowrap text-xs">{quando(f.caricatoIl)}<span className="block text-ink-muted">{f.caricatoDa ?? ""}</span></td><td className="text-xs">{f.dettaglio}</td></tr>
+              ))}</tbody>
+              <tfoot><tr className="font-semibold"><td>Totale</td><td colSpan={4}>{file.length} file: {okFile.length} entrati, {koFile.length} non entrati</td></tr></tfoot>
+            </table>
+          )}
+        </div>
+      </Esplodi>
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ import { costoParcheggio } from "@/domain/fatture/rimborsi";
 import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
 import { mesiTra, meseSpostato } from "@/lib/mesi";
 import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
-import { GRUPPI, gruppoDi, gruppoGls, type Gruppo } from "@/domain/consuntivo/completo";
+import { GRUPPI, eEnergiaElettrica, gruppoDi, gruppoGls, type Gruppo } from "@/domain/consuntivo/completo";
 import { GRUPPI_MEZZI, mezziPerMese } from "@/domain/conto/mezziMese";
 import { canoniMese, completezzaInsieme, completezzaRiga, fatturaOpenBook, lavoroGls, rigaConto, sommaRighe, VOCI_GLS, type CostiGlsMese, type Fonte, type PeriodoMezzo, type RigaConto, type VoceCosto } from "@/domain/conto/economico";
 
@@ -32,7 +32,11 @@ const ultimaPer = <T,>(xs: T[], k: (x: T) => string) => { const m = new Map<stri
  * totale, la pagina lo segnala con popolazione e fonte. */
 export type PersonaleFuori = { ds: string; pop: "SIC" | "STD"; fonte: string; importo: number };
 /** `glsOpenBook`: la fattura open book GLS stimata del mese (foglio MMAA_ft di Costi GLS), anche quando i ricavi GLS vengono dalla contabilità. */
-export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto; personaleFuori: PersonaleFuori[]; glsOpenBook: number | null };
+/**
+ * `glsElettricita`: l'energia dei furgoni elettrici GLS nel mese (Gewiss, JoinOn), già dentro i «mezzi» della riga GLS; null
+ * se del mese non c'è il consuntivo contabile GLS (manca, non è zero).
+ */
+export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto; personaleFuori: PersonaleFuori[]; glsOpenBook: number | null; glsElettricita: number | null };
 
 /** Conto economico dei mesi da `da` ad `a` (AAAA-MM). Carica anche i due mesi prima per l'open book GLS. */
 export async function contoEconomico(da: string, a: string): Promise<ContoMese[]> {
@@ -160,12 +164,14 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   // GLS dal consuntivo contabile, dove c'è (decisione del titolare del 16/12/2026: stessa regola di Amazon, prima la
   // contabilità e la stima solo per i mesi che mancano). Lo staff resta fuori, come per Amazon.
   const contGls = new Map<string, Record<Gruppo, number>>();
+  const elettrGls = new Map<string, number>();
   for (const r of consGls) {
     // pedaggi, ZTL e parcheggi della contabilità GLS stanno tra gli automezzi: gruppoGls li sposta nelle loro voci
     const g = gruppoGls(r.categoria, r.tipologia, r.fornitore), m = chiaveMese(r.anno, r.mese);
     const x = contGls.get(m) ?? (Object.fromEntries(GRUPPI.map((k) => [k, 0])) as Record<Gruppo, number>);
     x[g] += g === "RICAVI" ? Number(r._sum.fatturato ?? 0) : Number(r._sum.accantonato ?? 0) + Number(r._sum.effettivo ?? 0);
     contGls.set(m, x);
+    if (g === "FURGONI" && eEnergiaElettrica(r.fornitore)) elettrGls.set(m, (elettrGls.get(m) ?? 0) + Number(r._sum.accantonato ?? 0) + Number(r._sum.effettivo ?? 0));
   }
   const r2c = (x: number) => Math.round(x * 100) / 100;
   const fatturaOpenBookGls = (m: string) => fatturaOpenBook({ lavoroPrec: lavoroGlsMese(meseSpostato(m, -1)), mezziPrec: mezziGls(meseSpostato(m, -1)), carburantePrec: carburante(meseSpostato(m, -1), "GLS").valore ?? 0, pedaggiPrec2: pedaggi(meseSpostato(m, -2), "GLS").valore ?? 0, teste: gls(m)?.teste ?? 0 });
@@ -228,6 +234,6 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
       fuori.set(k, x);
     }
     const personaleFuori = [...fuori.values()].map((x) => ({ ...x, importo: Math.round(x.importo * 100) / 100 }));
-    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")!, personaleFuori, glsOpenBook: fatturaOpenBookGls(m) };
+    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")!, personaleFuori, glsOpenBook: fatturaOpenBookGls(m), glsElettricita: contGls.has(m) ? r2c(elettrGls.get(m) ?? 0) : null };
   });
 }
