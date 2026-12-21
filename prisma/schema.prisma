@@ -2518,17 +2518,17 @@ model ScorecardStazione {
 /// Rotte di OGGI dal giro (di solito alle 14): dato provvisorio, si sostituisce a ogni giro live e si cancella quando
 /// arrivano le rotte definitive di quel giorno (eccezione voluta al "mai cancellare per assenza").
 model RottaLive {
-  data             String
-  stazione         String
-  routeCode        String
-  transporterId    String   @default("")
-  tipoServizio     String   @default("")
-  pacchiConsegnati Int
-  pacchiRimanenti  Int
-  stopTotali       Int
-  stopCompletati   Int
+  data                String
+  stazione            String
+  routeCode           String
+  transporterId       String   @default("")
+  tipoServizio        String   @default("")
+  pacchiConsegnati    Int
+  pacchiRimanenti     Int
+  stopTotali          Int
+  stopCompletati      Int
   partenzaPianificata String? // ISO UTC: serve a separare il same day del mattino (ciclo A) da quelli del pomeriggio
-  aggiornatoIl     DateTime @updatedAt
+  aggiornatoIl        DateTime @updatedAt
 
   @@id([data, stazione, routeCode])
 }
@@ -2542,8 +2542,8 @@ model HarmonyRotta {
   percorso         String
   tipoServizio     String
   durataMin        Int?
-  kmPianificati    Decimal  @db.Decimal(10, 2)
-  kmPagati         Decimal  @db.Decimal(10, 2)
+  kmPianificati    Decimal   @db.Decimal(10, 2)
+  kmPagati         Decimal   @db.Decimal(10, 2)
   pacchiConsegnati Int
   pacchiResi       Int
   ritiri           Int
@@ -2561,41 +2561,41 @@ model HarmonyRotta {
 
 /// Riepilogo Harmony per station e giorno, con il file da cui viene e i numeri dell'importazione prima.
 model HarmonyGiorno {
-  data         String
-  stazione     String
-  rotte        Int
-  km           Decimal  @db.Decimal(12, 2)
-  rotteSwa     Int
-  kmSwa        Decimal  @db.Decimal(12, 2)
-  provvisorie  Int
-  daVerificare Int
-  pacchi       Int
-  kmControllo  Decimal? @db.Decimal(12, 2) // km del CSV «Weekly Report» (solo rotte non escluse)
-  swaMancanti  String   @default("") // buchi nella sequenza SWAIN del giorno, separati da virgola
+  data          String
+  stazione      String
+  rotte         Int
+  km            Decimal  @db.Decimal(12, 2)
+  rotteSwa      Int
+  kmSwa         Decimal  @db.Decimal(12, 2)
+  provvisorie   Int
+  daVerificare  Int
+  pacchi        Int
+  kmControllo   Decimal? @db.Decimal(12, 2) // km del CSV «Weekly Report» (solo rotte non escluse)
+  swaMancanti   String   @default("") // buchi nella sequenza SWAIN del giorno, separati da virgola
   annullateAmzl Int? // rotte annullate in ritardo da Amazon (Weekly Report): in fattura «AMZL Late Cancel», non sono rotte; null = non si sa
-  estrattoIl   DateTime // ora del file dentro lo ZIP (UTC)
-  importId     String
-  rottePrima   Int?
-  kmPrima      Decimal? @db.Decimal(12, 2)
-  aggiornatoIl DateTime @default(now())
+  estrattoIl    DateTime // ora del file dentro lo ZIP (UTC)
+  importId      String
+  rottePrima    Int?
+  kmPrima       Decimal? @db.Decimal(12, 2)
+  aggiornatoIl  DateTime @default(now())
 
   @@id([data, stazione])
 }
 
 /// Ogni ZIP Harmony caricato.
 model HarmonyImport {
-  id          String   @id @default(cuid())
-  nomeFile    String
-  settimana   String // domenica della settimana Amazon
-  stazione    String
-  estrattoIl  DateTime
-  caricatoIl  DateTime @default(now())
-  caricatoDa  String
-  giorni      Int // giorni salvati
-  saltati     Int // giorni non sostituiti perché nel sito c'è già un file estratto dopo
-  rotte       Int
-  km          Decimal  @db.Decimal(12, 2)
-  avvisi      Json
+  id         String   @id @default(cuid())
+  nomeFile   String
+  settimana  String // domenica della settimana Amazon
+  stazione   String
+  estrattoIl DateTime
+  caricatoIl DateTime @default(now())
+  caricatoDa String
+  giorni     Int // giorni salvati
+  saltati    Int // giorni non sostituiti perché nel sito c'è già un file estratto dopo
+  rotte      Int
+  km         Decimal  @db.Decimal(12, 2)
+  avvisi     Json
 
   @@index([caricatoIl])
 }
@@ -2603,11 +2603,11 @@ model HarmonyImport {
 /// Incentivi Peak (kit del 16/12/2026): una stagione (Peak 2026, Peak 2027…) con le sue regole (JSON di ParametriPeak, seed
 /// PEAK_2026 di src/lib/incentivi-peak/parametri.ts). Rotte e pagato non hanno tabelle: si leggono da fatture, Harmony, giro e forecast.
 model IncentivoStagione {
-  id           String   @id // "peak-2026"
+  id           String                     @id // "peak-2026"
   nome         String
   regole       Json
-  attiva       Boolean  @default(true)
-  modificatoIl DateTime @updatedAt
+  attiva       Boolean                    @default(true)
+  modificatoIl DateTime                   @updatedAt
   modificatoDa String?
   storico      IncentivoStagioneStorico[]
 }
@@ -2627,16 +2627,16 @@ model IncentivoStagioneStorico {
 /// Capacity Reliability del giorno per DS e linea. Oggi solo a mano (super admin); senza riga vale 100%, e il sito lo dice.
 /// Non si cancella: una correzione nuova si aggiunge e vince l'ultima.
 model CapacityReliabilityGiorno {
-  id        String   @id @default(cuid())
-  data      String // AAAA-MM-GG
-  ds        String
-  linea     String // ND | SD
-  cr100     Boolean
-  valore    Decimal? @db.Decimal(6, 2)
-  fonte     String   @default("manuale")
-  nota      String   @default("")
-  autore    String
-  creatoIl  DateTime @default(now())
+  id       String   @id @default(cuid())
+  data     String // AAAA-MM-GG
+  ds       String
+  linea    String // ND | SD
+  cr100    Boolean
+  valore   Decimal? @db.Decimal(6, 2)
+  fonte    String   @default("manuale")
+  nota     String   @default("")
+  autore   String
+  creatoIl DateTime @default(now())
 
   @@index([data, ds, linea])
 }
@@ -2745,4 +2745,183 @@ model TrackingGiorni {
   aggiornatoIl DateTime @default(now())
 
   @@id([mese, station])
+}
+
+// ───────────── Mandati GLS E3 (file «E3_AL_ggmmaa.txt») ─────────────
+// Specifica in docs/gls/MANDATI_E3_formato.md (titolare 21/12/2026): si salva tutto così com'è, ogni colonna e ogni riga,
+// anche a zero. Le regole (quali PDA sono rotte) stanno nelle viste, in src/domain/gls/rotte.ts. Niente nomi di persone:
+// nel mandato ci sono solo i codici dei palmari (PDA).
+
+// Un record per file caricato, anche quelli fermati dai controlli (esito ERRORE: nessun dato scritto).
+model MandatoFile {
+  id         String   @id @default(cuid())
+  nomeFile   String
+  sha256     String // lo stesso file ha lo stesso hash: non si ricarica
+  stato      String // PREVENTIVO
+  filiale    String // E3
+  periodoDal String // AAAA-MM-GG
+  periodoAl  String
+  codifica   String // utf-8 | cp1252
+  caricatoIl DateTime @default(now())
+  caricatoDa String?
+  esito      String // OK | ERRORE
+  dettaglio  String   @db.Text // controlli, giorni nuovi, sostituiti o saltati
+  // riepilogo del magazzino: cooperativa, contratto, giorni, imponibile handling, totale sanzioni, totale imponibile
+  magazzino  Json?
+
+  @@index([sha256])
+  @@index([periodoDal])
+}
+
+// Il testo originale del file (gzip), a parte: serve solo a ricaricare tutto se cambia il lettore. Nessuna pagina lo legge.
+model MandatoFileTesto {
+  fileId String @id
+  gzip   Bytes
+}
+
+model MandatoSocieta {
+  fileId           String
+  societaCod       Int
+  societaNome      String
+  perConsegne      Decimal? @db.Decimal(12, 2)
+  perRitiri        Decimal? @db.Decimal(12, 2)
+  totaleSanzioni   Decimal? @db.Decimal(12, 2)
+  totaleImponibile Decimal? @db.Decimal(12, 2)
+
+  @@id([fileId, societaCod])
+}
+
+// Il dato vero: una riga per giorno, società e PDA, con tutte le 42 colonne numeriche del mandato (nomi della specifica).
+model MandatoRiga {
+  data                String // AAAA-MM-GG
+  societa_cod         Int
+  pda                 Int
+  descrizione         String // il testo dopo il PDA in «Autista:» (es. «200,Sponda P», «TKS 13»): cambia da un mese all'altro
+  tipo_tariffa        String // Servizio | Giornata
+  gg                  Decimal @db.Decimal(4, 1)
+  imp_nolo            Decimal @db.Decimal(12, 2)
+  imp_quota_presenza  Decimal @db.Decimal(12, 2)
+  imp_special         Decimal @db.Decimal(12, 2)
+  imp_altro           Decimal @db.Decimal(12, 2)
+  cons_affid          Int
+  cons_fatte          Int
+  cons_non_fatte      Int
+  cons_shop           Int
+  cons_sds            Int
+  cons_kg_aff         Decimal @db.Decimal(12, 1)
+  cons_kg_fatti       Decimal @db.Decimal(12, 1)
+  cons_kg_non         Decimal @db.Decimal(12, 1)
+  cons_kg_shop        Decimal @db.Decimal(12, 1)
+  cons_kg_sds         Decimal @db.Decimal(12, 1)
+  cons_col_aff        Int
+  cons_col_fatti      Int
+  cons_col_non        Int
+  cons_col_shop       Int
+  cons_col_sds        Int
+  cons_stop_tot       Int
+  cons_stop_shop      Int
+  cons_stop_sds       Int
+  imp_per_consegne    Decimal @db.Decimal(12, 2)
+  rit_fatti           Int
+  rit_non_fatti       Int
+  rit_shop            Int
+  rit_sped_tot        Int
+  rit_sped_shop       Int
+  rit_kg_tot          Decimal @db.Decimal(12, 1)
+  rit_kg_shop         Decimal @db.Decimal(12, 1)
+  rit_col_tot         Int
+  rit_col_shop        Int
+  rit_stop_tot        Int
+  rit_stop_shop       Int
+  imp_per_ritiri      Decimal @db.Decimal(12, 2)
+  imp_altro_variabile Decimal @db.Decimal(12, 2)
+  totale_servizi      Int
+  imp_totale          Decimal @db.Decimal(12, 2)
+  imp_bonus_malus     Decimal @db.Decimal(12, 2)
+  imp_immagine        Decimal @db.Decimal(12, 2)
+  imp_fuel_surcharge  Decimal @db.Decimal(12, 2)
+  fileId              String
+  riga_file           Int // numero di riga nel txt: per ritrovare il dato
+
+  @@id([data, societa_cod, pda])
+  @@index([fileId])
+}
+
+// Totali dei blocchi: servono solo ai controlli e a ricostruire il file.
+model MandatoBlocco {
+  fileId      String
+  rigaFile    Int
+  societaCod  Int
+  pda         Int
+  descrizione String
+  nRighe      Int
+  perConsegne Decimal? @db.Decimal(12, 2)
+  perRitiri   Decimal? @db.Decimal(12, 2)
+  totale      Json // le 42 colonne della riga totale
+
+  @@id([fileId, rigaFile])
+}
+
+model MandatoSanzione {
+  id         String  @id @default(cuid())
+  data       String // AAAA-MM-GG
+  societaCod Int
+  causale    String
+  quantita   Int
+  unitario   Decimal @db.Decimal(12, 2)
+  totale     Decimal @db.Decimal(12, 2)
+  note       String // tagliata a 50 caratteri nel file: sede mittente e numero di spedizione o ritiro
+  fileId     String
+  rigaFile   Int
+
+  @@index([data])
+  @@index([fileId])
+}
+
+model MandatoMagazzino {
+  data                 String  @id // AAAA-MM-GG
+  part_sped            Int
+  part_peso            Decimal @db.Decimal(12, 1)
+  part_colli           Int
+  part_costo_sped      Decimal @db.Decimal(12, 3)
+  part_costo_kg        Decimal @db.Decimal(12, 3)
+  part_costo_collo     Decimal @db.Decimal(12, 3)
+  part_lim_costo_sped  Decimal @db.Decimal(12, 3)
+  part_lim_costo_kg    Decimal @db.Decimal(12, 3)
+  part_lim_costo_collo Decimal @db.Decimal(12, 3)
+  part_sup_costo_sped  Decimal @db.Decimal(12, 3)
+  part_sup_costo_kg    Decimal @db.Decimal(12, 3)
+  part_sup_costo_collo Decimal @db.Decimal(12, 3)
+  part_importo         Decimal @db.Decimal(12, 2)
+  arr_sped             Int
+  arr_peso             Decimal @db.Decimal(12, 1)
+  arr_colli            Int
+  arr_costo_sped       Decimal @db.Decimal(12, 3)
+  arr_costo_kg         Decimal @db.Decimal(12, 3)
+  arr_costo_collo      Decimal @db.Decimal(12, 3)
+  arr_lim_costo_sped   Decimal @db.Decimal(12, 3)
+  arr_lim_costo_kg     Decimal @db.Decimal(12, 3)
+  arr_lim_costo_collo  Decimal @db.Decimal(12, 3)
+  arr_sup_costo_sped   Decimal @db.Decimal(12, 3)
+  arr_sup_costo_kg     Decimal @db.Decimal(12, 3)
+  arr_sup_costo_collo  Decimal @db.Decimal(12, 3)
+  arr_importo          Decimal @db.Decimal(12, 2)
+  quota_fissa          Decimal @db.Decimal(12, 2)
+  importo_varie        Decimal @db.Decimal(12, 2)
+  totale               Decimal @db.Decimal(12, 2)
+  fileId               String
+  riga_file            Int
+
+  @@index([fileId])
+}
+
+// Con che furgone è uscito ogni PDA, giorno per giorno: dal «GLS Log Giornaliero» (foglio LOG_GIORNALIERO). Solo giorno,
+// PDA e targa: il nome dell'autista resta nel file. Serve a dividere le rotte GLS tra furgoni elettrici e gli altri.
+model GlsMezzoGiorno {
+  giorno     String // AAAA-MM-GG
+  pda        Int
+  targa      String
+  caricatoIl DateTime @default(now())
+
+  @@id([giorno, pda, targa])
 }

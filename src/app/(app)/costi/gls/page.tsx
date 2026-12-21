@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { can } from "@/lib/rbac";
 import { meseScelto } from "@/lib/meseServer";
 import { PageHeader } from "@/components/ui";
@@ -42,6 +43,10 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Soldi · Costo del personale · GLS Castel Maggiore (CDC 5565)" title="Costi GLS"
         subtitle="Trascina i file presenze di Castel Maggiore (mese e mese prima), il DB_CDL_base con il foglio SIC GLS BO e, se ce l'hai, l'export Badgebox e il payroll del mese. I file restano in questo browser; del payroll il sito conserva le righe del CDC 5565, così non devi ricaricarlo." />
+      <div className="flex flex-wrap gap-2 text-sm">
+        <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS: rotte e volumi</Link>
+        <Link href="/conto-economico/rotta?cliente=gls" className="btn-secondary">Quanto costa una rotta di GLS</Link>
+      </div>
       <GlsClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} festivi={[...festPrima, ...fest]}
