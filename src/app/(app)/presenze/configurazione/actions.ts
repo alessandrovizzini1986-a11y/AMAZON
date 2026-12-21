@@ -58,7 +58,8 @@ const giu = z.object({ codice: z.string().regex(/^[A-Z0-9]{1,20}$/, "codice: sol
 export async function aggiungiGiustificativo(formData: FormData) {
   const user = await admin();
   const g = giu.parse({ codice: up(formData.get("codice")), descrizione: String(formData.get("descrizione") ?? "").trim() });
-  await db.presenzeGiustificativo.upsert({ where: { codice: g.codice }, create: g, update: { descrizione: g.descrizione, attivo: true } });
+  // aggiunto a mano dall'elenco dei giustificativi: giustifica (anche se prima era tra le sigle «conosciute, non giustificano»)
+  await db.presenzeGiustificativo.upsert({ where: { codice: g.codice }, create: g, update: { descrizione: g.descrizione, attivo: true, giustifica: true } });
   await audit({ userId: user.id, action: "presenze.giustificativo.add", entity: "PresenzeGiustificativo", entityId: g.codice, meta: g });
   revalidatePath(PATH);
 }

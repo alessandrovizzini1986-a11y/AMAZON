@@ -45,7 +45,9 @@ export type Action =
   | "carte.pin"
   | "spedizioni.view"
   | "compliance.view" // vedere il registro, scaricare i fac-simile, spuntare "Caricato"
-  | "compliance.manage"; // stati, scadenze, anagrafica, genera mese, import, mail
+  | "compliance.manage" // stati, scadenze, anagrafica, genera mese, import, mail
+  | "presenze.station" // operations: i tracking delle proprie station (caricare, verificare, cambiare lo stato di un errore)
+  | "segnala.invia"; // scrivere all'ufficio dalla pagina dei messaggi, senza assistente
 
 const MATRIX: Record<Role, Action[]> = {
   DRIVER: [
@@ -77,6 +79,12 @@ const MATRIX: Record<Role, Action[]> = {
   // chi fornisce i documenti del Compliance Tool: solo il registro
   COMPLIANCE: [
     "compliance.view",
+  ],
+  // operation supervisor: solo i tracking delle sue station (User.stazioni) e i messaggi all'ufficio. Niente permessi
+  // dell'ufficio (presenze.view, presenze.run): così nessuna azione del fine mese, del MOG o della configurazione gli risponde
+  OPERATIONS: [
+    "presenze.station",
+    "segnala.invia",
   ],
   // stagista in training: solo il percorso e il vademecum
   STAGISTA: [

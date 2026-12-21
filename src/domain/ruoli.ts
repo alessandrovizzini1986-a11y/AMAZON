@@ -6,4 +6,5 @@ export const NOME_RUOLO: Record<string, string> = {
   CONTROLLO: "Controllo presenze",
   STAGISTA: "Stagista",
   COMPLIANCE: "Compliance",
+  OPERATIONS: "Operations",
 };

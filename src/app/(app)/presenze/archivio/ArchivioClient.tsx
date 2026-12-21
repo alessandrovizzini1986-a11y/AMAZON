@@ -94,16 +94,17 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
   const primaLettura = useRef(true);
 
   // prima i file che questo PC ha già (subito), poi prende dal sito quelli caricati dagli altri PC (e manda quelli che ha solo questo)
-  const ricarica = useCallback(async (forza = false) => {
+  const ricarica = useCallback(async (forza = false, appena: string[] = []) => {
     setSincro("Controllo i file sul sito…");
     if (primaLettura.current) {
       primaLettura.current = false;
       try { setLocali(await elencoFile()); } catch { /* si riprova dopo il controllo sul sito */ }
       setPronto(true);
     }
-    const r = await sincronizzaCondivisi({ forza, progress: setSincro });
+    const r = await sincronizzaCondivisi({ forza, progress: setSincro, appena });
     try { setLocali(await elencoFile()); } catch { setLocali([]); }
     setSync(r); setSincro(""); setPronto(true);
+    return r;
   }, []);
   useEffect(() => { ricarica(); }, [ricarica]);
   // arrivato dal riconoscimento dei file (Archivio → Caricamenti, ?file=…&zona=Presenze): si carica da solo, una volta
@@ -124,11 +125,13 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
     setLavoro(true);
     setStati(files.map((f) => ({ nome: f.name, esito: "attesa", msg: "in lettura…" })));
     const metas: FileMeta[] = [];
+    const letti: { i: number; hash: string; nome: string }[] = [];
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       try {
         const r = await riconosci(f);
         await salvaFile(r);
+        letti.push({ i, hash: r.hash, nome: r.nome });
         metas.push(...metasDi(r));
         const cosa = r.kind === "FLEX"
           ? `CSV Amazon: ${new Set(r.giorniFlex!.map((g) => g.station)).size} station, ${new Set(r.giorniFlex!.map((g) => g.data)).size} giorni, ${r.righe} righe`
@@ -141,7 +144,10 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
     if (metas.length && canRun) {
       try { await registraFile(metas); } catch { /* il registro sul server è facoltativo: i file restano locali */ }
     }
-    await ricarica(true);
+    // un file appena trascinato si manda anche se il sito lo aveva segnato «sostituito»: torna in vigore lui
+    const esito = await ricarica(true, letti.map((x) => x.hash));
+    // tolto a mano dal sito in passato: non torna, e va detto (prima spariva in silenzio)
+    for (const x of letti) if (esito.rifiutati?.includes(x.nome)) setStati((s) => s.map((y, j) => (j === x.i ? { ...y, esito: "errore", msg: "questo file era stato tolto dal sito a mano: non l'ho rimesso in archivio" } : y)));
     setLavoro(false);
     router.refresh();
   };

@@ -8,6 +8,7 @@ import { db } from "./db";
 import type { Role } from "@prisma/client";
 import { bloccato, FUORI_MENU_SUPER, SOLO_SUPER } from "@/components/navModel";
 import { soloCompliance } from "@/domain/compliance/stato";
+import { CASA_OPERATIONS, soloOperations } from "@/domain/presenze/operations";
 
 const COOKIE = "fleet_session";
 const SESSION_HOURS = 12;
@@ -29,7 +30,14 @@ export type SessionUser = {
   nascosti?: string[];
   /** voci che non si disegnano nel menu ma si aprono lo stesso, anche dalla ricerca (oggi solo per il super admin) */
   fuoriMenu?: string[];
+  /** ruolo Operations: i codici delle station che segue (dal database a ogni richiesta) */
+  stazioni?: string[];
+  /** password data da altri: finché non la cambia apre solo «Il mio account» */
+  deveCambiarePassword?: boolean;
 };
+
+/** Dove si cambia la password: l'unica pagina aperta a chi deve ancora cambiarla. */
+const PAGINA_ACCOUNT = "/account";
 
 export async function createSession(user: SessionUser) {
   const token = await new SignJWT(user)
@@ -85,20 +93,25 @@ export async function getSession(): Promise<SessionUser | null> {
 
 /** Da usare nelle pagine/azioni protette: redirect a /login se non autenticato. */
 const permessiFreschi = cache(async (id: string) => {
-  try { return await db.user.findUnique({ where: { id }, select: { superAdmin: true, menuNascosti: true } }); } catch { return null; }
+  try { return await db.user.findUnique({ where: { id }, select: { superAdmin: true, menuNascosti: true, stazioni: true, deveCambiarePassword: true } }); } catch { return null; }
 });
 
 export async function requireUser(): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/login");
   const f = await permessiFreschi(session.id);
-  // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER
-  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : [] };
+  // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER.
+  // Nemmeno un operations: le sue pagine le decide soloOperations, più sotto (voci nascoste rimaste dal ruolo di prima lo chiuderebbero fuori)
+  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || session.role === "OPERATIONS" ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : [], stazioni: f?.stazioni ?? [], deveCambiarePassword: f?.deveCambiarePassword ?? false };
   // voce di menu tolta dal super admin: la pagina (e le sue chiamate) non si apre nemmeno scrivendo l'indirizzo a mano
   const percorso = (await headers()).get("x-percorso");
   if (percorso && bloccato(percorso, user.nascosti ?? [])) redirect("/");
   // chi ha il solo ruolo Compliance vede il registro e il proprio account, nient'altro (anche scrivendo l'indirizzo a mano)
+  // password data da altri (utenza nuova, reset): prima di tutto il resto va cambiata, e si apre solo quella pagina
+  if (percorso && user.deveCambiarePassword && percorso !== PAGINA_ACCOUNT && !percorso.startsWith(`${PAGINA_ACCOUNT}/`)) redirect(`${PAGINA_ACCOUNT}?cambia=1`);
   if (percorso && user.role === "COMPLIANCE" && !soloCompliance(percorso)) redirect("/compliance");
+  // gli operations: le due pagine dei tracking, i messaggi all'ufficio e il proprio account, nient'altro
+  if (percorso && user.role === "OPERATIONS" && !soloOperations(percorso)) redirect(CASA_OPERATIONS);
   return user;
 }
 

@@ -24,6 +24,8 @@ export type PassoTour = {
   quando?: string;
   /** se l'elemento non c'è in pagina (es. nessun avviso) la tappa si salta */
   facoltativo?: boolean;
+  /** la tappa sta su un'altra pagina: il giro ci va da solo prima di mostrarla (senza, le tappe stanno sulla pagina d'ingresso) */
+  pagina?: string;
   tipo?: "benvenuto" | "dato" | "fine";
 };
 

@@ -28,8 +28,8 @@ const rett = (e: HTMLElement): Rett => { const r = e.getBoundingClientRect(); re
  */
 export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { passi: PassoTour[]; chiave: string; auto: boolean; home: string;
   /** novita = il giro delle novità del sito (src/content/novita.ts): si apre con ?novita=1 e si segna a parte */
-  variante?: "benvenuto" | "novita" }) {
-  const novita = variante === "novita", parametro = novita ? "novita" : "tour";
+  variante?: "benvenuto" | "novita" | "operations" }) {
+  const novita = variante === "novita", operations = variante === "operations", parametro = novita ? "novita" : "tour";
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const [i, setI] = useState<number | null>(null);
   const [lista, setLista] = useState(passi);
@@ -40,6 +40,10 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
   const aCasa = pathname === home;
   const passo = i === null ? null : lista[i];
   const ultimo = i !== null && i === lista.length - 1;
+  // la pagina della tappa: quella scritta nella tappa, altrimenti la pagina d'ingresso
+  // (in un giro su più pagine un riquadro al centro, senza elemento da illuminare, va bene ovunque: per esempio la fine)
+  const suPiuPagine = lista.some((x) => x.pagina);
+  const quiGiusta = passo?.pagina ? pathname === passo.pagina : aCasa || (suPiuPagine && !passo?.bersaglio);
 
   const apri = useCallback(() => {
     primaDelTour.current = document.activeElement as HTMLElement | null;
@@ -53,9 +57,9 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
   const avanti = useCallback(() => {
     if (i === null) return;
     if (i === lista.length - 1) return segna("completato");
-    if (i === 0 && !aCasa) router.push(home);
+    if (i === 0 && !aCasa && !lista[1]?.pagina) router.push(home);
     setI(i + 1);
-  }, [i, lista.length, aCasa, home, router, segna]);
+  }, [i, lista, aCasa, home, router, segna]);
   const indietro = useCallback(() => { if (i !== null && i > 0) setI(i - 1); }, [i]);
 
   // partenza: da sola al primo accesso, o chiesta dal menu Aiuto
@@ -68,6 +72,12 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
     return () => clearTimeout(t);
   }, [params, auto, chiave, apri, router, pathname, parametro]);
 
+  // una tappa che sta su un'altra pagina: ci va da solo
+  useEffect(() => {
+    if (i === null || i === 0 || !passo?.pagina || pathname === passo.pagina) return;
+    router.push(passo.pagina);
+  }, [i, passo, pathname, router]);
+
   // sulla Home: toglie le tappe facoltative il cui elemento non c'è (es. nessun avviso)
   useEffect(() => {
     if (i === null || !aCasa || filtrato.current) return;
@@ -79,7 +89,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
   useEffect(() => {
     if (!passo) return;
     if (!passo.bersaglio) { setRect(null); return; }
-    if (!aCasa && i !== 0) return;
+    if (!quiGiusta && i !== 0) return;
     let el: HTMLElement | null = null, tentativi = 0, timer: ReturnType<typeof setTimeout> | undefined, raf = 0;
     const misura = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (el) setRect(rett(el)); }); };
     const cerca = () => {
@@ -94,7 +104,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
     cerca();
     window.addEventListener("scroll", misura, { passive: true }); window.addEventListener("resize", misura);
     return () => { clearTimeout(timer); cancelAnimationFrame(raf); window.removeEventListener("scroll", misura); window.removeEventListener("resize", misura); };
-  }, [passo, aCasa, i]);
+  }, [passo, quiGiusta, i]);
 
   // dove mettere il riquadro: al centro, attaccato in alto/basso (telefono) o accanto all'elemento (computer)
   useLayoutEffect(() => {
@@ -142,7 +152,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
   const faro = rect
     ? (() => { const t = Math.max(rect.top - MARGINE, 4), l = Math.max(rect.left - MARGINE, 4), b = Math.min(rect.top + rect.height + MARGINE, vh - 4), r = Math.min(rect.left + rect.width + MARGINE, vw - 4); return { top: t, left: l, width: Math.max(0, r - l), height: Math.max(0, b - t), opacity: 1 }; })()
     : { top: vh / 2, left: vw / 2, width: 0, height: 0, opacity: 0 };
-  const inAttesa = i > 0 && !aCasa; // sto andando alla Home
+  const inAttesa = i > 0 && !quiGiusta; // sto andando alla pagina della tappa
   const centro = posto.modo === "centro";
   const tappe = lista.length - 1; // il benvenuto non conta
   const benvenuto = passo.tipo === "benvenuto";
@@ -169,7 +179,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
                 <div className="tour-barra h-full rounded-full bg-brand" style={{ width: `${(i / tappe) * 100}%` }} />
               </div>
               <span className="shrink-0 text-xs font-medium text-ink-muted">{i} di {tappe}</span>
-              <button type="button" onClick={rimanda} aria-label="Chiudi il tour: lo ritrovi nel menu Aiuto" title="Chiudi: lo ritrovi nel menu Aiuto"
+              <button type="button" onClick={rimanda} aria-label={operations ? "Chiudi il tour: lo rifai con «Rivedi il tour»" : "Chiudi il tour: lo ritrovi nel menu Aiuto"} title={operations ? "Chiudi: lo rifai con «Rivedi il tour»" : "Chiudi: lo ritrovi nel menu Aiuto"}
                 className="-mr-1.5 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface hover:text-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">✕</button>
             </div>
           )}
@@ -189,7 +199,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
 
           {benvenuto && (
             <ul className="mt-3 grid gap-1 text-[13px] sm:mt-4 sm:grid-cols-3 sm:gap-2">
-              {(novita ? [["1", "Decidere", "le poche cose di oggi"], ["2", "Caricare", "il file va dove deve"], ["3", "Leggere", "numeri con stato e perché"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
+              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e segna cosa hai sistemato"]] : novita ? [["1", "Decidere", "le poche cose di oggi"], ["2", "Caricare", "il file va dove deve"], ["3", "Leggere", "numeri con stato e perché"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
                 <li key={n} className="flex items-center gap-2.5 rounded-control py-0.5 sm:flex-col sm:items-start sm:gap-1.5 sm:border sm:border-line sm:px-3 sm:py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{n}</span>
                   <span><span className="font-semibold sm:block">{a}</span><span className="text-ink-muted"><span className="sm:hidden">: </span>{b}</span></span>
@@ -230,7 +240,22 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
             </ol>
           )}
 
-          {passo.tipo === "fine" && !novita && (
+          {passo.tipo === "fine" && operations && (
+            <ol className="mt-3 flex flex-col gap-2 text-sm">
+              {[
+                { n: 1, testo: <>Trascina i tracking del mese in <b>Archivio file</b>.</> },
+                { n: 2, testo: <>Apri <b>Verifica tracking</b> e premi <b>Fai la verifica</b>.</> },
+                { n: 3, testo: <>Correggi il file su Excel, ricaricalo e rifai la verifica: gli errori sistemati spariscono da soli.</> },
+              ].map((x) => (
+                <li key={x.n} className="flex items-start gap-2.5 rounded-control border border-line px-3 py-2.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>
+                </li>
+              ))}
+              <li className="list-none text-[13px] text-ink-muted">Puoi rifare questo giro quando vuoi con il pulsante <b>Rivedi il tour</b>, in alto.</li>
+            </ol>
+          )}
+
+          {passo.tipo === "fine" && !novita && !operations && (
             <ol className="mt-3 flex flex-col gap-2 text-sm">
               {[
                 { n: 1, testo: <>Apri la prima scheda in <b>Da fare</b> e premi <b>Vai</b>.</> },

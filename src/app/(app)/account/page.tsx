@@ -13,6 +13,20 @@ export default async function AccountPage() {
   const user = await requireUser();
   const dbUser = await db.user.findUniqueOrThrow({ where: { id: user.id }, include: { station: true } });
 
+  // password data da altri (utenza nuova o reset): prima di tutto si cambia. requireUser tiene chiuse le altre pagine
+  if (dbUser.deveCambiarePassword) {
+    return (
+      <div className="mx-auto max-w-md">
+        <PageHeader title={`Ciao ${dbUser.firstName}, scegli la tua password`} subtitle="È il tuo primo accesso con una password che ti è stata data da altri. Per sicurezza scegline una tua: la conosci solo tu. Poi entri nel sito." />
+        <section className="card p-5">
+          <PasswordForm obbligato />
+        </section>
+        <p className="mt-3 text-[13px] text-ink-muted">Finché non la cambi le altre pagine restano chiuse. Se non ricordi la password che ti è stata data, chiedine una nuova a chi ti ha creato l&apos;utenza.</p>
+      </div>
+    );
+  }
+  const stazioni = dbUser.role === "OPERATIONS" ? dbUser.stazioni : [];
+
   return (
     <div>
       <PageHeader title="Il mio account" subtitle="Dati personali e password di accesso" />
@@ -31,6 +45,12 @@ export default async function AccountPage() {
             <dt className="text-ink-muted text-xs uppercase tracking-wide">Ruolo</dt>
             <dd>{ROLE_LABEL[dbUser.role]}</dd>
           </div>
+          {stazioni.length > 0 && (
+            <div>
+              <dt className="text-ink-muted text-xs uppercase tracking-wide">Station che segui</dt>
+              <dd>{stazioni.join(", ")}</dd>
+            </div>
+          )}
           {dbUser.station && (
             <div>
               <dt className="text-ink-muted text-xs uppercase tracking-wide">Stazione</dt>

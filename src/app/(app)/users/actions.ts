@@ -9,12 +9,13 @@ import { requireUser, requireSuperAdmin, hashPassword, type SessionUser } from "
 import { vociDelRuolo } from "@/components/navModel";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
+import { stationsOperations } from "@/domain/presenze/operations";
 
 const userSchema = z.object({
   email: z.string().email().transform((v) => v.toLowerCase().trim()),
   firstName: z.string().min(2),
   lastName: z.string().min(2),
-  role: z.enum(["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE"]),
+  role: z.enum(["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS"]),
   stationId: z.string().optional(),
   licenseNo: z.string().optional(),
   phone: z.string().optional(),
@@ -48,11 +49,15 @@ export async function createUserAction(formData: FormData) {
   const existing = await db.user.findUnique({ where: { email: data.email } });
   if (existing) redirect(`/users?error=${encodeURIComponent(`Email ${data.email} già registrata`)}`);
 
+  // gli operations seguono una o più station (caselle «stazioni»): senza, non vedrebbero niente
+  const stazioni = data.role === "OPERATIONS" ? stationsOperations(formData.getAll("stazioni").map(String)) : [];
+  if (data.role === "OPERATIONS" && !stazioni.length) errore("Per un Operations scegli almeno una station.");
   const tempPassword = crypto.randomBytes(6).toString("base64url");
   const user = await db.user.create({
-    data: { ...data, stationId: data.stationId ?? null, passwordHash: await hashPassword(tempPassword) },
+    // la password temporanea la conosce chi crea l'utenza: al primo accesso va cambiata
+    data: { ...data, stationId: data.stationId ?? null, stazioni, passwordHash: await hashPassword(tempPassword), deveCambiarePassword: true },
   });
-  await audit({ userId: admin.id, action: "user.create", entity: "User", entityId: user.id, meta: { email: data.email, role: data.role } });
+  await audit({ userId: admin.id, action: "user.create", entity: "User", entityId: user.id, meta: { email: data.email, role: data.role, ...(stazioni.length ? { stazioni } : {}) } });
   revalidatePath("/users");
   redirect(`/users?created=${encodeURIComponent(`${data.email} — password temporanea: ${tempPassword}`)}`);
 }
@@ -74,12 +79,13 @@ export async function resetUserPasswordAction(userId: string) {
   await proteggi(admin, { bersaglio: userId });
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   const tempPassword = crypto.randomBytes(6).toString("base64url");
-  await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(tempPassword) } });
+  await db.user.update({ where: { id: userId }, // (non per sé stessi: la password nuova si legge in questa pagina, che con l'obbligo acceso non si aprirebbe)
+    data: { passwordHash: await hashPassword(tempPassword), deveCambiarePassword: userId !== admin.id } });
   await audit({ userId: admin.id, action: "user.resetPassword", entity: "User", entityId: userId, meta: { email: user.email } });
   redirect(`/users?created=${encodeURIComponent(`${user.email} — nuova password temporanea: ${tempPassword}`)}`);
 }
 
-const ROLES = ["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE"] as const;
+const ROLES = ["ADMIN", "RESP_MEZZI", "DRIVER", "CONTROLLO", "STAGISTA", "COMPLIANCE", "OPERATIONS"] as const;
 
 /** Cambia ruolo (e stazione) di un utente. Vale dal suo prossimo accesso. */
 export async function changeUserRoleAction(userId: string, formData: FormData) {
@@ -91,8 +97,11 @@ export async function changeUserRoleAction(userId: string, formData: FormData) {
   if (userId === admin.id && role !== "ADMIN") redirect(`/users?error=${encodeURIComponent("Non puoi togliere il ruolo Admin al tuo stesso account")}`);
   if ((role === "DRIVER" || role === "RESP_MEZZI") && !stationId) redirect(`/users?error=${encodeURIComponent("Stazione obbligatoria per Driver e Responsabile Mezzi")}`);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
-  await db.user.update({ where: { id: userId }, data: { role, stationId } });
-  await audit({ userId: admin.id, action: "user.role", entity: "User", entityId: userId, meta: { email: user.email, da: user.role, a: role, stationId } });
+  const stazioni = role === "OPERATIONS" ? stationsOperations(formData.getAll("stazioni").map(String)) : [];
+  if (role === "OPERATIONS" && !stazioni.length) redirect(`/users?error=${encodeURIComponent("Per un Operations scegli almeno una station (le caselle accanto al ruolo).")}`);
+  // un operations non ha voci di menu nascoste (ha tre pagine in tutto): quelle del ruolo di prima lo chiuderebbero fuori
+  await db.user.update({ where: { id: userId }, data: { role, stationId, stazioni, ...(role === "OPERATIONS" ? { menuNascosti: [] } : {}) } });
+  await audit({ userId: admin.id, action: "user.role", entity: "User", entityId: userId, meta: { email: user.email, da: user.role, a: role, stationId, ...(stazioni.length ? { stazioni } : {}) } });
   revalidatePath("/users");
   redirect(`/users?ok=${encodeURIComponent(`${user.email}: ruolo aggiornato. Vale dal prossimo accesso (deve uscire e rientrare).`)}`);
 }
@@ -105,9 +114,10 @@ export async function setUserPasswordAction(userId: string, formData: FormData) 
   if (pw.length < 8 || pw.length > 100) redirect(`/users?error=${encodeURIComponent("La password deve avere almeno 8 caratteri")}`);
   await proteggi(admin, { bersaglio: userId });
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
-  await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(pw) } });
+  // una password scelta da un altro si cambia al primo accesso (non per sé stessi)
+  await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(pw), deveCambiarePassword: userId !== admin.id } });
   await audit({ userId: admin.id, action: "user.setPassword", entity: "User", entityId: userId, meta: { email: user.email } });
-  redirect(`/users?ok=${encodeURIComponent(`${user.email}: password impostata.`)}`);
+  redirect(`/users?ok=${encodeURIComponent(`${user.email}: password impostata.${userId !== admin.id ? " Al primo accesso dovrà cambiarla." : ""}`)}`);
 }
 
 /** Flag dei menu: il super admin decide quali voci vede un utente. Le voci non spuntate spariscono dal menu e non si aprono. Vale subito. */

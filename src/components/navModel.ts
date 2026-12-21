@@ -173,6 +173,17 @@ export const comeVoceMenu = (g: NavGroup): NavGroup => {
 /** Le schede di una sezione che l'utente vede (permessi e voci nascoste compresi). */
 export const schedeSezione = (role: Role, nascosti: string[], sez: string): NavItem[] => menuPer(role, nascosti).flatMap((g) => g.items).filter((v) => v.sez === sez);
 
+/**
+ * Il menu degli operations (operation supervisor): tre voci e basta. Sta fuori da GRUPPI apposta: quelle due pagine delle
+ * presenze non sono voci di menu per gli altri (per loro la voce è «Presenze», ed è quella che si nasconde a un utente).
+ */
+export const MENU_OPERATIONS: NavGroup[] = [
+  // un gruppo per voce: nel menu sono tre collegamenti diretti, senza tendine, e sul telefono tre pulsanti in basso
+  { id: "ops-archivio", label: "Archivio file", icon: "presenze", items: [{ href: "/presenze/archivio", label: "Archivio file", icon: "presenze", descr: "carica i tracking delle tue station" }] },
+  { id: "ops-verifica", label: "Verifica tracking", icon: "audit", items: [{ href: "/presenze/verifica", label: "Verifica tracking", icon: "audit", descr: "gli errori trovati nei tuoi file" }] },
+  { id: "ops-segnala", label: "Scrivi all'ufficio", icon: "users", items: [{ href: "/segnala", label: "Scrivi all'ufficio", icon: "users", descr: "un problema, una richiesta, una schermata" }] },
+];
+
 /** Gruppi che nella barra in alto stanno a destra, separati dai gruppi di lavoro. */
 export const GRUPPI_DESTRA = ["aiuto", "gestione"];
 
@@ -181,6 +192,7 @@ export const GRUPPI_DESTRA = ["aiuto", "gestione"];
  * `nascosti` = voci che il super admin ha tolto a quell'utente (href): spariscono dal menu e non si aprono (vedi `bloccato`).
  */
 export function menuPer(role: Role, nascosti: string[] = []): NavGroup[] {
+  if (role === "OPERATIONS") return MENU_OPERATIONS;
   return GRUPPI.map((g) => ({
     id: g.id, label: g.label, icon: g.icon,
     items: g.voci.filter((v) => can({ role }, v.perm) && !nascosti.includes(v.href)).map(({ perm: _p, ...v }) => v),
@@ -299,7 +311,7 @@ export function menuAttivo(pathname: string, role: Role, n = 4): boolean {
 export function paginaIniziale(role: Role, nascosti: string[] = [], superAdmin = false): string {
   // il titolare (super admin) atterra sulla panoramica dell'azienda (17/12/2026; prima il Cruscotto, che resta a un tocco); gli altri sulle cose da fare
   // dal 20/12/2026 chi vede le rotte contro il forecast (il titolare e l'amministrazione) atterra su «In breve»: tre numeri e basta
-  const candidate = [superAdmin || can({ role }, "forecast.view") ? "/inizio" : null, superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, "/vehicles"];
+  const candidate = [superAdmin || can({ role }, "forecast.view") ? "/inizio" : null, superAdmin ? "/panoramica" : null, superAdmin ? "/cruscotto" : null, can({ role }, "home.view") ? "/home" : null, can({ role }, "dashboard.station") ? "/dashboard" : null, role === "STAGISTA" ? "/training" : null, role === "COMPLIANCE" ? "/compliance" : null, role === "OPERATIONS" ? "/presenze/archivio" : null, "/vehicles"];
   // se anche la pagina iniziale è stata nascosta, si atterra sul proprio account (che non si può nascondere)
   // `bloccato` e non «è tra le nascoste»: /training non è più una voce di menu e segue la voce a cui appartiene
   return candidate.find((h): h is string => !!h && !bloccato(h, nascosti)) ?? "/account";

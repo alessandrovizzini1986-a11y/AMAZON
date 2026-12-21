@@ -11,6 +11,7 @@ import {
   aggiungiDispatcher, aggiungiGiustificativo, attivaDispatcher, attivaGiustificativo,
   eliminaDispatcher, eliminaGiustificativo, salvaReferenti,
 } from "./actions";
+import { DecidiSigla } from "./DecidiSigla";
 import { sintesiConfigurazione } from "./sintesi";
 
 export const dynamic = "force-dynamic";
@@ -31,11 +32,16 @@ function Numero({ etichetta, valore, unita, sotto, href, porta }: { etichetta: s
 export default async function ConfigurazionePresenzePage() {
   const user = await requireUser();
   assertCan(user, "presenze.config");
-  const [referenti, dispatcher, giustificativi] = await Promise.all([
+  const [referenti, dispatcher, tutteLeSigle, proposte] = await Promise.all([
     db.presenzeReferente.findMany(),
     db.presenzeDispatcher.findMany({ orderBy: [{ cognome: "asc" }, { nome: "asc" }] }),
     db.presenzeGiustificativo.findMany({ orderBy: { codice: "asc" } }),
+    db.presenzeSigla.findMany({ orderBy: { propostaIl: "desc" }, take: 200 }).catch(() => []),
   ]);
+  // i giustificativi veri e, a parte, le sigle che il sito conosce ma che non giustificano (imparate con l'approvazione)
+  const giustificativi = tutteLeSigle.filter((g) => g.giustifica), nonGiustificano = tutteLeSigle.filter((g) => !g.giustifica);
+  const daApprovare = proposte.filter((x) => x.stato === "DA_APPROVARE"), rifiutate = proposte.filter((x) => x.stato === "RIFIUTATA");
+  const esempi = (j: unknown) => (Array.isArray(j) ? (j as { station?: string; giorno?: string; cella?: string }[]).filter((e) => e.station && e.giorno).map((e) => `${e.station} il ${String(e.giorno).slice(5).split("-").reverse().join("/")}${e.cella ? ` («${e.cella}»)` : ""}`).join(", ") : "");
   const ref = Object.fromEntries(referenti.map((r) => [r.station, r.nome]));
   const s = sintesiConfigurazione(STATIONS, referenti, dispatcher, giustificativi);
   const spenti = (n: number, uno: string, tanti: string) => (n ? ` · ${n} ${n === 1 ? uno : tanti}` : "");
@@ -136,9 +142,39 @@ export default async function ConfigurazionePresenzePage() {
         )}
       </Esplodi>
 
+      <section id="sigle" className={`card scroll-mt-24 p-4 md:p-5 ${daApprovare.length ? "border-warn" : ""}`} aria-label="Sigle nuove da approvare">
+        <h2 className="text-[17px] font-semibold leading-snug md:text-[19px]">Sigle nuove trovate nei tracking{daApprovare.length ? ` (${daApprovare.length} da approvare)` : ""}<Guida
+          cosa="Le sigle della riga RIPOSO che il sito non conosceva, con quello che ne ha detto chi stava facendo la verifica (l'ufficio o un operations)."
+          da="Presenze → Verifica tracking: quando il controllo trova una sigla sconosciuta in un giorno dove potrebbe spiegare un errore, chiede cosa vuol dire."
+          come="Finché non decidi il sito non la usa e la riga resta tra gli errori. «Giustifica» = la giornata non va più tra gli errori. «La conosco, ma non giustifica» = non la chiede più, l'errore resta. «Non va usata» = resta sconosciuta e chi l'ha proposta riceve il motivo."
+          perche="Una sigla nuova la decide il titolare: così nessuno può far sparire un errore scrivendo una parola a caso nel tracking." /></h2>
+        {daApprovare.length === 0 ? <p className="mt-1 text-sm text-ink-muted">Nessuna sigla aspetta una decisione.</p> : (
+          <ul className="mt-2 flex flex-col gap-3">
+            {daApprovare.map((x) => (
+              <li key={x.sigla} className="rounded-control border border-line p-3">
+                <p className="text-sm"><span className="font-mono text-base font-bold">{x.sigla}</span> · {x.propostaDa} dice: «{x.significato}». {x.giustifica ? "Secondo lui chi ce l'ha ha lavorato quel giorno, ma non in rotta." : "Secondo lui non spiega una giornata senza rotta."}</p>
+                {esempi(x.esempi) && <p className="text-[13px] text-ink-muted">Trovata in: {esempi(x.esempi)}.</p>}
+                {user.superAdmin ? <DecidiSigla sigla={x.sigla} significato={x.significato} /> : <p className="mt-1 text-[13px] text-ink-muted">La decide il titolare.</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {(nonGiustificano.length > 0 || rifiutate.length > 0) && (
+          <p className="mt-3 text-[13px] text-ink-muted">
+            {nonGiustificano.length > 0 && <>Conosciute, ma non giustificano: {nonGiustificano.map((g) => (
+              <span key={g.codice} className="mr-2 inline-flex items-center gap-1"><b className="font-semibold text-ink">{g.codice}</b>{g.descrizione ? ` (${g.descrizione})` : ""}
+                {/* toglierla la fa tornare sconosciuta: alla prossima verifica viene chiesta di nuovo */}
+                <form action={eliminaGiustificativo.bind(null, g.codice)} className="inline"><button className="text-[12px] font-semibold text-danger underline" title="Toglila: torna sconosciuta e verrà chiesta di nuovo">togli</button></form>
+              </span>
+            ))}</>}
+            {rifiutate.length > 0 && <>Non vanno usate: <b className="font-semibold text-ink">{rifiutate.map((g) => `${g.sigla}${g.nota ? ` (${g.nota})` : ""}`).join(", ")}</b>.</>}
+          </p>
+        )}
+      </section>
+
       <Esplodi id="giustificativi" titolo="Giustificativi della riga RIPOSO"
         riassunto={giustificativi.length ? <>{quanti(s.giustificativiAttivi, "codice attivo", "codici attivi")}{spenti(s.giustificativiSpenti, "disattivato", "disattivati")}</> : "Nessun codice: nessun giorno è giustificato dalla riga RIPOSO."}>
-        <p className="mb-3 text-sm text-ink-muted">Se nella riga RIPOSO (o in un commento della cella) c&apos;è uno di questi codici, il giorno non va in alert. Non sono giustificativi: {NON_GIUSTIFICATIVI.join(", ")}.<Guida cosa="I codici che, scritti nella riga RIPOSO del tracking, giustificano il giorno. Nei numeri contano solo quelli attivi." da="L'elenco tenuto in questa pagina dagli amministratori." come="Se nella riga RIPOSO o in un commento della cella c'è uno di questi codici, il giorno non va in alert." perche="Per non chiedere agli Ops conto di giorni che hanno già una spiegazione." /></p>
+        <p className="mb-3 text-sm text-ink-muted">Se nella riga RIPOSO (o in un commento della cella) c&apos;è uno di questi codici, il giorno non va in alert. Più sigle nella stessa cella, per esempio «P+VM», si leggono una per una: ne basta una di queste. Non sono giustificativi: {NON_GIUSTIFICATIVI.join(", ")}.<Guida cosa="I codici che, scritti nella riga RIPOSO del tracking, giustificano il giorno. Nei numeri contano solo quelli attivi." da="L'elenco tenuto in questa pagina dagli amministratori." come="Se nella riga RIPOSO o in un commento della cella c'è uno di questi codici, il giorno non va in alert." perche="Per non chiedere agli Ops conto di giorni che hanno già una spiegazione." /></p>
         <form action={aggiungiGiustificativo} className="mb-4 flex flex-wrap items-end gap-3">
           <input className="input h-10 w-full uppercase sm:w-40" name="codice" placeholder="Codice *" required pattern="[A-Za-z0-9]{1,20}" title="Solo lettere e numeri, senza spazi" aria-label="Codice" />
           <input className="input h-10 w-full sm:w-72" name="descrizione" placeholder="Descrizione" maxLength={100} aria-label="Descrizione" />
