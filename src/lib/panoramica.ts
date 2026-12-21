@@ -27,7 +27,7 @@ import { addGiorni } from "@/domain/forecast/settimane";
 import { meseSpostato } from "@/lib/mesi";
 
 /** Cambiala se cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni. */
-const VERSIONE = 9;
+const VERSIONE = 10;
 
 /** Un pezzo che non si riesce a leggere non ferma la pagina: prende il suo ripiego e finisce nell'elenco dei falliti. */
 const tentaCon = (falliti: string[]) => async <T>(nome: string, p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { falliti.push(nome); return se; } };

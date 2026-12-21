@@ -9,6 +9,7 @@ import { mesiTra, meseSpostato } from "@/lib/mesi";
 import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
 import { GRUPPI, eEnergiaElettrica, gruppoDi, gruppoGls, type Gruppo } from "@/domain/consuntivo/completo";
 import { GRUPPI_MEZZI, mezziPerMese } from "@/domain/conto/mezziMese";
+import { altriCostiAmazon } from "@/domain/conto/altriCosti";
 import { canoniMese, completezzaInsieme, completezzaRiga, fatturaOpenBook, lavoroGls, rigaConto, sommaRighe, VOCI_GLS, type CostiGlsMese, type Fonte, type PeriodoMezzo, type RigaConto, type VoceCosto } from "@/domain/conto/economico";
 
 export const STATION_CONTO = [...DS_FATTURATO, "GLS"];
@@ -149,9 +150,18 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   // nei mesi con la fattura del noleggiatore valgono gli importi fatturati al posto dei suoi canoni (src/domain/flotta/fattureNoleggio.ts)
   const canoni = (m: string) => { if (!canoniCache.has(m)) canoniCache.set(m, canoniConFatture(m, periodi, fattNol, canoniMese)); return canoniCache.get(m)!; };
   // furgoni Amazon: stessa regola del Cruscotto (contabilità nei mesi in cui c'è, altrimenti canoni), src/domain/conto/mezziMese.ts
-  const contMezzi = (await db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []))
-    .map((c) => ({ mese: chiaveMese(c.anno, c.mese), ds: dsAmazon(c.ds), gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }))
-    .filter((c) => GRUPPI_MEZZI.includes(c.gruppo));
+  const contAmazon = (await db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []))
+    .map((c) => ({ mese: chiaveMese(c.anno, c.mese), ds: dsAmazon(c.ds), gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
+  const contMezzi = contAmazon.filter((c) => GRUPPI_MEZZI.includes(c.gruppo));
+  // altri costi Amazon (titolare 21/12/2026): il gruppo «Altri costi» della contabilità; nei mesi senza, la media degli ultimi
+  // mesi che ce l'hanno, dichiarata come stima. Regola in src/domain/conto/altriCosti.ts
+  const altriDi = altriCostiAmazon(contAmazon);
+  const nomeMese = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
+  const altriAmazon = (m: string, st: string): Fonte & { stima: boolean } => {
+    const x = altriDi(m, st);
+    if (x.valore === null) return { valore: null, fonte: `altri costi ${st}: nessun mese con il consuntivo contabile da cui stimarli`, stima: false };
+    return { valore: x.valore, fonte: x.stima ? `media dei mesi con il consuntivo contabile (${x.mesi.map(nomeMese).join(", ")})` : "consuntivo contabile (formazione e visite mediche, telefoni, consulenze, attrezzature, DPI…)", stima: x.stima };
+  };
   const mezziAmazon = (m: string, st: string): Fonte => {
     const righe = mezziPerMese(contMezzi.filter((c) => c.mese === m), Object.entries(canoni(m)).map(([ds, importo]) => ({ mese: m, ds, importo })));
     const x = righe.filter((r) => r.ds === st);
@@ -213,14 +223,15 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
       const rv = conFatture.has(`${m}|${st}`) ? ricavi.get(`${m}|${st}`) : undefined;
       const incStima = stimaIncentivi.get(`${m}|${st}`) ?? 0, incSpost = spostIncentivi.get(`${m}|${st}`) ?? 0;
       const parch = haCons(m, "PARCHEGGI") ? { valore: Math.round((consMap.get(`${m}|PARCHEGGI|${st}`) ?? 0) * 100) / 100, fonte: "consuntivo contabile" } : { valore: costoParcheggio(parametri, st, m), fonte: "Parametri" };
-      const costi = { personale: personale(m, st), mezzi: mezziAmazon(m, st), carburante: carburante(m, st), pedaggi: pedaggi(m, st), parcheggi: parch, altri: { valore: null, fonte: "" } };
+      const { stima: altriStimati, ...altri } = altriAmazon(m, st);
+      const costi = { personale: personale(m, st), mezzi: mezziAmazon(m, st), carburante: carburante(m, st), pedaggi: pedaggi(m, st), parcheggi: parch, altri };
       const rg = rigaConto(st, { valore: rv === undefined ? null : Math.round(rv * 100) / 100, fonte: `fatture Amazon${incSpost || incStima ? ` (incentivi Peak ripartiti per giorno${incStima ? `, di cui ${Math.round(incStima).toLocaleString("it-IT")} € non ancora pagati: stima` : ""})` : ""}` }, costi);
       const pops = new Set(costoPers.filter((y) => y.mese === m && y.ds === st).map((y) => y.pop));
       return { ...rg, completezza: completezzaRiga({
         ricaviFinoAl: fineFatt.get(`${m}|${st}`) ?? null, ricaviCompleti: (ultimoFatt.get(st) ?? "") > m,
         mancanti: [rv === undefined ? "ricavi (nessuna fattura)" : "", ...(["SIC", "STD"] as const).filter((p) => !pops.has(p)).map((p) => `personale ${p}`),
           costi.carburante.valore === null ? "carburante" : "", costi.pedaggi.valore === null ? "pedaggi" : ""].filter(Boolean),
-        stime: [...(incStima ? [`incentivi Peak non ancora pagati (${Math.round(incStima).toLocaleString("it-IT")} €)`] : []), ...(costoPers.some((y) => y.mese === m && y.ds === st && y.fonte === "stima") ? ["personale (stima)"] : []), ...(costi.mezzi.fonte === "canoni" ? ["mezzi (canoni, senza danni e multe)"] : []), ...(parch.fonte === "Parametri" ? ["parcheggi (Parametri)"] : [])],
+        stime: [...(incStima ? [`incentivi Peak non ancora pagati (${Math.round(incStima).toLocaleString("it-IT")} €)`] : []), ...(costoPers.some((y) => y.mese === m && y.ds === st && y.fonte === "stima") ? ["personale (stima)"] : []), ...(costi.mezzi.fonte === "canoni" ? ["mezzi (canoni, senza danni e multe)"] : []), ...(parch.fonte === "Parametri" ? ["parcheggi (Parametri)"] : []), ...(altriStimati ? ["altri costi (media dei mesi con la contabilità)"] : [])],
       }) };
     });
     const dsRighe = perStation.filter((r) => r.chiave !== "GLS");
