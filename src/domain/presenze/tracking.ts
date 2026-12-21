@@ -5,9 +5,11 @@
  * colonne giorno (date o interi 1..31 con sconfinamento di mese), blocchi per
  * lavoratore che iniziano dalla riga "Standard".
  */
-import { at, isoFromParts, isoOf, key, text, type Cell, type SheetGrid } from "./grid";
+import { addDays, at, isoFromParts, isoOf, key, text, type Cell, type SheetGrid } from "./grid";
 
 export type DayCol = { col: number; date: string };
+/** Una data dell'intestazione scritta con il mese o l'anno sbagliato, e come è stata letta. */
+export type CorrezioneGiorno = { col: number; scritto: string; letto: string };
 
 export type TrackingSheet = {
   grid: SheetGrid;
@@ -16,6 +18,8 @@ export type TrackingSheet = {
   /** colonne giorno (tutte, anche fuori mese: i controlli filtrano sul periodo) */
   dayCols: DayCol[];
   header: string[]; // intestazione in minuscolo
+  /** date dell'intestazione corrette dal lettore (mese o anno scritto sbagliato): vanno dette a chi fa il controllo */
+  correzioni?: CorrezioneGiorno[];
 };
 
 export type TrackingBlock = {
@@ -54,7 +58,69 @@ function rollover(hdr: unknown[], c: number): boolean {
   return false;
 }
 
-function dayColumns(g: SheetGrid, headerRow: number, tipoCol: number, anno: number, mese: number): DayCol[] {
+/**
+ * Date dell'intestazione scritte con il mese o l'anno sbagliato (titolare 21/12/2026: nel tracking dei somministrati di DVN1
+ * la settimana 14–20 dicembre era scritta «14/11 … 20/11», e il controllo dava «0 ore a tracking» per tutti in quei giorni).
+ * I giorni di un foglio sono in fila: un tratto che rompe la fila si corregge **solo** se il posto dice senza dubbio che giorni
+ * sono (il tratto prima e quello dopo combaciano contando le sue colonne; in testa o in coda, se è più corto del tratto
+ * accanto) **e** il numero del giorno scritto è quello atteso: cioè è sbagliato solo il mese o l'anno. Altrimenti resta com'è.
+ */
+export function riparaDate(cols: DayCol[]): { cols: DayCol[]; correzioni: CorrezioneGiorno[] } {
+  const tratti: number[][] = [];
+  cols.forEach((c, i) => { if (i && c.date === addDays(cols[i - 1].date, 1)) tratti[tratti.length - 1].push(i); else tratti.push([i]); });
+  if (tratti.length < 2) return { cols, correzioni: [] };
+  const out = cols.map((c) => ({ ...c }));
+  const correzioni: CorrezioneGiorno[] = [];
+  for (let t = 0; t < tratti.length; t++) {
+    const R = tratti[t], A = tratti[t - 1], B = tratti[t + 1];
+    let attesa: ((k: number) => string) | null = null;
+    if (A && B) { const fine = out[A[A.length - 1]].date; if (addDays(fine, R.length + 1) === cols[B[0]].date) attesa = (k) => addDays(fine, k + 1); }
+    else if (A && R.length < A.length) { const fine = out[A[A.length - 1]].date; attesa = (k) => addDays(fine, k + 1); }
+    else if (B && R.length < B.length) { const inizio = cols[B[0]].date; attesa = (k) => addDays(inizio, k - R.length); }
+    if (!attesa) continue;
+    const nuove = R.map((_, k) => attesa!(k));
+    if (!R.every((i, k) => cols[i].date.slice(8) === nuove[k].slice(8))) continue;
+    R.forEach((i, k) => { correzioni.push({ col: cols[i].col, scritto: cols[i].date, letto: nuove[k] }); out[i].date = nuove[k]; });
+  }
+  return { cols: out, correzioni };
+}
+
+const gm = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
+const gma = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/**
+ * Cosa dire a chi fa il controllo sull'intestazione dei giorni del foglio letto per quel mese: le date corrette dal lettore
+ * (da sistemare nel file) e i giorni del mese che nell'intestazione non ci sono (lì le ore non si possono leggere).
+ * Frasi da mettere dopo «<station> <tipo>: nel file <nome> ».
+ */
+export function avvisiIntestazione(ts: TrackingSheet, anno: number, mese: number): string[] {
+  const prefix = `${anno}-${String(mese).padStart(2, "0")}-`;
+  const out: string[] = [];
+  const foglio = ts.grid.name;
+  const sue = (ts.correzioni ?? []).filter((c) => c.letto.startsWith(prefix) || c.scritto.startsWith(prefix));
+  // tratti di correzioni di fila: una frase per tratto
+  for (let i = 0; i < sue.length; ) {
+    let j = i;
+    while (j + 1 < sue.length && sue[j + 1].letto === addDays(sue[j].letto, 1)) j++;
+    const a = sue[i], b = sue[j], annoDiverso = a.scritto.slice(0, 4) !== a.letto.slice(0, 4);
+    const f = annoDiverso ? gma : gm;
+    out.push(i === j
+      ? `il foglio "${foglio}" ha un giorno scritto ${f(a.scritto)} al posto di ${f(a.letto)}: l'ho letto come ${f(a.letto)}. Correggi la data nell'intestazione del file.`
+      : `il foglio "${foglio}" ha i giorni dal ${f(a.letto)} al ${f(b.letto)} scritti come ${f(a.scritto)}–${f(b.scritto)} (${annoDiverso ? "anno" : "mese"} sbagliato nell'intestazione): li ho letti come ${f(a.letto)}–${f(b.letto)}. Correggi le date nell'intestazione del file.`);
+    i = j + 1;
+  }
+  // giorni del mese che l'intestazione non ha (solo fogli con le date: con i numeri 1..31 il mese non è scritto)
+  const conDate = (ts.grid.rows[ts.headerRow] ?? []).some((v) => v instanceof Date);
+  const presenti = new Set(ts.dayCols.filter((d) => d.date.startsWith(prefix)).map((d) => Number(d.date.slice(8))));
+  if (conDate && presenti.size >= 15) {
+    const ultimo = new Date(Date.UTC(anno, mese, 0)).getUTCDate();
+    const mancano = Array.from({ length: ultimo }, (_, k) => k + 1).filter((g) => !presenti.has(g));
+    if (mancano.length) out.push(`nel foglio "${foglio}" non trovo ${mancano.length === 1 ? "il giorno" : "i giorni"} ${mancano.join(", ")} di ${String(mese).padStart(2, "0")}/${anno}: per quei giorni le ore non si leggono. Controlla le date dell'intestazione.`);
+  }
+  return out;
+}
+
+function dayColumns(g: SheetGrid, headerRow: number, tipoCol: number, anno: number, mese: number): { cols: DayCol[]; correzioni: CorrezioneGiorno[] } {
   const hdr = g.rows[headerRow] ?? [];
   const out: DayCol[] = [];
   let m: number | null = null;
@@ -87,7 +153,8 @@ function dayColumns(g: SheetGrid, headerRow: number, tipoCol: number, anno: numb
       if (iso) out.push({ col: c, date: iso });
     }
   }
-  return out;
+  // solo i fogli con le date vere: con i numeri 1..31 il mese lo decide chi legge, non c'è niente da riparare
+  return intmode ? { cols: out, correzioni: [] } : riparaDate(out);
 }
 
 /**
@@ -103,12 +170,12 @@ export function findTrackingSheet(sheets: SheetGrid[], anno: number, mese: numbe
     const h = findHeader(g);
     if (!h) continue;
     headerFound = true;
-    const dayCols = dayColumns(g, h.row, h.tipoCol, anno, mese);
+    const { cols: dayCols, correzioni } = dayColumns(g, h.row, h.tipoCol, anno, mese);
     const n = dayCols.filter((d) => d.date.startsWith(prefix)).length;
     if (n > 0 && (!best || n > best.n)) {
       best = {
         n,
-        ts: { grid: g, headerRow: h.row, tipoCol: h.tipoCol, dayCols, header: (g.rows[h.row] ?? []).map(lower) },
+        ts: { grid: g, headerRow: h.row, tipoCol: h.tipoCol, dayCols, header: (g.rows[h.row] ?? []).map(lower), correzioni },
       };
     }
   }
