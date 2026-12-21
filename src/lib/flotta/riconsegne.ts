@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { getConfigRaw } from "@/lib/config";
-import { chiaveVoce, type FlottaVoce, type RigaRiconsegna, type StatoRiconsegna, type TipoRiconsegna } from "@/domain/flotta/riconsegne";
+import { chiaveVoce, riconsegneInBreve, type FlottaVoce, type RiconsegneInBreve, type RigaRiconsegna, type StatoRiconsegna, type TipoRiconsegna } from "@/domain/flotta/riconsegne";
 
 /**
  * Il piano delle riconsegne (tabella `RiconsegnaPrevista`) e, accanto, i furgoni che il sito vede oggi per le stesse
@@ -31,4 +31,10 @@ export async function pianoRiconsegne(): Promise<{ righe: RigaRiconsegna[]; flot
     v?.targhe.push({ targa: m.targa, stato: m.stato, contratto: m.tipoContratto });
   }
   return { righe, flotta: [...voci.values()], nome: nome.trim() || null, numero: numero.replace(/\D/g, "") || null };
+}
+
+/** Le riconsegne ancora da fare, in poche righe (solo giorno, station, quanti): per la prima pagina e i Mezzi in una schermata. */
+export async function riconsegneAperte(oggi: string, station?: string | null): Promise<RiconsegneInBreve> {
+  const r = await db.riconsegnaPrevista.findMany({ where: { stato: "DA_FARE", tipo: "RESTITUZIONE" }, select: { giorno: true, station: true, tipo: true, quantita: true, stato: true, fatti: true } });
+  return riconsegneInBreve(r.map((x) => ({ ...x, tipo: x.tipo as TipoRiconsegna, stato: x.stato as StatoRiconsegna })), oggi, station);
 }

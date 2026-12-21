@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { datiInizio } from "@/lib/inizio";
+import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
 import { puoAprire } from "@/components/navModel";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import type { Confronto } from "@/domain/inizio";
@@ -109,6 +110,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
           </nav>
         )}
       </header>
+      {can(user, "vehicle.manage") && <div className="mb-4"><RiconsegneInEvidenza station={scelta} riquadro /></div>}
 
       <div className="grid gap-4 lg:grid-cols-3">
         {vedeRotte && (

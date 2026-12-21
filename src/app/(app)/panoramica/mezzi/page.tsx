@@ -8,6 +8,7 @@ import { SPIEGA_DISPONIBILI } from "@/domain/flotta/stati";
 import { BarreClassifica, BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
+import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
 import { eur, ggmm, meseCorto, meseNome, num, ora, pct } from "../comune";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function PanoramicaMezziPage() {
   return (
     <div className="flex flex-col gap-6">
       <Testa area="Mezzi · Panoramica" domanda="Ho i furgoni che servono?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
+      {can(user, "vehicle.manage") && <RiconsegneInEvidenza riquadro />}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta="Furgoni per le rotte, oggi" valore={num(perRotte)} info={{ stato: "definitivo", periodo: "oggi", fonte: "Mezzi" }}
@@ -113,6 +115,7 @@ export default async function PanoramicaMezziPage() {
           { href: "/vehicles", titolo: "Mezzi", descr: "ogni targa: station, stato, noleggiatore, canone" },
           { href: "/dashboard", titolo: "Situazione per stazione", descr: "furgoni e canoni per stazione" },
           { href: "/orders", titolo: "Furgoni in arrivo", descr: "gli ordini ai noleggiatori" },
+          { href: "/vehicles/riconsegne", titolo: "Furgoni da riconsegnare", descr: "cosa torna ai noleggiatori, giorno per giorno, con il messaggio pronto" },
           { href: "/vehicles/aggiorna", titolo: "Aggiorna da Lista Targhe", descr: "attivi, cessati e canoni dal file; fattura Europcar" },
         ] },
         { domanda: "Cosa fanno, giorno per giorno?", porte: [
