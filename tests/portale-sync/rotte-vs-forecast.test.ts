@@ -98,3 +98,19 @@ describe('confrontoSettimana: mele con mele', () => {
     expect(c.totale.tutte).toMatchObject({ rotte: 9, forecast: 10, differenzaPct: -10 });
   });
 });
+
+// Titolare 21/12/2026: una rotta con un tipo che il sito non riconosce non va in nessuno dei tre tipi (il connettore la dà come «altro»).
+describe('tipi di servizio riconosciuti', () => {
+  it('riconosce i tipi del forecast, same day, MFN e le next delle fatture; non il tipo vuoto o uno mai visto', async () => {
+    const { tipoRiconosciuto, rottePerGiorno } = await import('@/lib/portale-sync/rotte-vs-forecast');
+    for (const tipo of ['Standard Parcel', 'Nursery Route Level 4', 'ORDT Parcel', 'Cargo Electric Bicycle', 'Standard Parcel - Large Van', 'Sameday Parcel', 'Multi-Use', 'MFN Pickup - Large Full Van']) expect(tipoRiconosciuto(tipo)).toBe(true);
+    for (const tipo of ['', '  ', 'Qualcosa di nuovo']) expect(tipoRiconosciuto(tipo)).toBe(false);
+    expect(tipoRiconosciuto('Qualcosa di nuovo', new Map([['Qualcosa di nuovo', 'next']]))).toBe(true); // è nel file del forecast
+    const ignote = new Map<string, number>();
+    const riga = (tipo: string, pacchi: number) => ({ data: '2026-12-07', stazione: 'DER1', transporter_id: 'T', tipo_servizio: tipo, pacchi_consegnati: pacchi });
+    const m = rottePerGiorno([riga('Standard Parcel', 50), riga('', 50), riga('', 3), riga('Qualcosa di nuovo', 20)], { ignote });
+    expect(m.get('2026-12-07|DER1|next')).toBe(3); // il conto di prima non cambia: le senza tipo con i pacchi restano tra le next
+    expect(ignote.get('2026-12-07|DER1')).toBe(2); // e si sa quante sono (quella con 3 pacchi non è contata, quindi nemmeno qui)
+    expect([...m.keys()].every((k) => /\|(next|same|mfn)$/.test(k))).toBe(true); // nessuna chiave nuova nella mappa delle rotte
+  });
+});

@@ -13,9 +13,9 @@ import { addGiorni, intervalloPeriodo, settimanaAmazon } from "@/lib/costo-pacco
 import { avvisiScadenza, type Fatti } from "./pianificatore";
 import { FONTI_GIRO } from "./giro";
 import { categoriaClasse, confrontoSettimana, type RigaForecast, type RigaRotta } from "./rotte-vs-forecast";
-import { rotteWidget, type RotteWidget } from "./rotte-widget";
+import { rotteWidget, type AnnullatePerTipo, type RotteWidget } from "./rotte-widget";
 import { rottePagateHarmony } from "@/domain/harmonyRotte";
-import { soglieRotte, type SoglieRotte } from "@/domain/forecast/soglieRotte";
+import { conSoglieNext, soglieRotte, type SoglieRotte } from "@/domain/forecast/soglieRotte";
 
 /** Chi fa il giro del portale: super admin e gli utenti di AppConfig portale.utenti (Sara). */
 export async function puoGiro(user: Pick<SessionUser, "id" | "superAdmin">): Promise<boolean> {
@@ -126,6 +126,13 @@ export async function rotteForecastSettimana(oggi = oggiRoma(), settimana?: stri
   return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map(riga), pagate, settimana: sett }), inCorso: sett === inCorso, settimanaPrima: settimanaAmazon(addGiorni(da, -1)).etichetta, ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
 }
 
+/** Le annullate per tipo come sono salvate in `HarmonyGiorno.annullateTipi`: null se il campo manca o non è fatto di numeri. */
+function tipiSalvati(v: unknown): AnnullatePerTipo | null {
+  if (typeof v !== "object" || v === null) return null;
+  const x = v as Record<string, unknown>;
+  return ["next", "same", "swa"].every((k) => typeof x[k] === "number" && Number.isFinite(x[k])) ? { next: x.next as number, same: x.same as number, swa: x.swa as number } : null;
+}
+
 /** Quanto il connettore aspetta le soglie: il widget del telefono ha 15 secondi per tutta la risposta. */
 const ATTESA_SOGLIE_MS = 4000;
 /**
@@ -137,8 +144,11 @@ const ATTESA_SOGLIE_MS = 4000;
 async function soglieWidget(oggi: string, finoAl: string | null): Promise<SoglieRotte | null> {
   const conto = unstable_cache(async () => {
     const { storicoRotte } = await import("./previsioneRotte"); // import al momento: quel modulo legge da questo
-    return soglieRotte((await storicoRotte(oggi)).giorni, oggi, DS_FATTURATO, finoAl);
-  }, ["soglie-rotte", "1", oggi, finoAl ?? ""], { revalidate: 86400 })().catch(() => null);
+    const { storicoDiTipo } = await import("@/domain/forecast/previsioneRotte");
+    const giorni = (await storicoRotte(oggi)).giorni;
+    // accanto alle soglie di tutte le rotte, quelle delle sole Next Day: stesso storico, solo le next contro il forecast delle next
+    return conSoglieNext(soglieRotte(giorni, oggi, DS_FATTURATO, finoAl), soglieRotte(storicoDiTipo(giorni, "next"), oggi, DS_FATTURATO, finoAl));
+  }, ["soglie-rotte", "2", oggi, finoAl ?? ""], { revalidate: 86400 })().catch(() => null);
   try { after(() => conto); } catch { /* fuori da una richiesta (prove, script): si aspetta e basta */ }
   return Promise.race([conto, new Promise<null>((ok) => setTimeout(() => ok(null), ATTESA_SOGLIE_MS))]);
 }
@@ -160,10 +170,18 @@ export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget>
   const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", oggi, versione], { revalidate: 3600 })();
   // rotte annullate in ritardo da Amazon (Harmony): solo i giorni in cui il dato c'è, DLZ3 in DLZ2 e DVN5/DVN6 in DVN1
   const ieri = addGiorni(oggi, -1); // la domenica «ieri» è nella settimana prima: si legge da lì
-  const annullate = await db.harmonyGiorno.findMany({ where: { data: { gte: ieri < da ? ieri : da, lte: oggi }, annullateAmzl: { not: null } }, select: { data: true, stazione: true, annullateAmzl: true } }).catch(() => []);
+  const annullate = await db.harmonyGiorno.findMany({ where: { data: { gte: ieri < da ? ieri : da, lte: oggi }, annullateAmzl: { not: null } }, select: { data: true, stazione: true, annullateAmzl: true, annullateTipi: true } }).catch(() => []);
   const lateCancel = new Map<string, number>();
-  for (const g of annullate) { const k = `${g.data}|${dsAmazon(g.stazione)}`; lateCancel.set(k, (lateCancel.get(k) ?? 0) + (g.annullateAmzl ?? 0)); }
-  const senza = rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive, lateCancel, ieri });
+  // per tipo: il giorno di una DS vale solo se tutte le sue station (DVN1 con DVN5 e DVN6) hanno le annullate divise
+  const perTipo = new Map<string, AnnullatePerTipo | null>();
+  for (const g of annullate) {
+    const k = `${g.data}|${dsAmazon(g.stazione)}`;
+    lateCancel.set(k, (lateCancel.get(k) ?? 0) + (g.annullateAmzl ?? 0));
+    const t = tipiSalvati(g.annullateTipi), p = perTipo.get(k);
+    perTipo.set(k, !t || p === null ? null : p ? { next: p.next + t.next, same: p.same + t.same, swa: p.swa + t.swa } : { next: t.next, same: t.same, swa: t.swa });
+  }
+  const lateCancelTipi = new Map([...perTipo].filter((x): x is [string, AnnullatePerTipo] => x[1] !== null));
+  const senza = rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive, lateCancel, lateCancelTipi, ieri });
   return { ...senza, soglie: await soglieWidget(oggi, senza.settimana.finoAl) };
 }
 

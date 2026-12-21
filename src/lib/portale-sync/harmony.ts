@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { domenicaDi, giorniHarmony, sostituisce, type GiornoHarmony, type RottaHarmony } from "@/domain/harmony";
+import { domenicaDi, giorniHarmony, sostituisce, type AnnullateTipi, type GiornoHarmony, type RottaHarmony } from "@/domain/harmony";
 import { modoHarmony, SETTIMANE_INDIETRO, type ModoHarmony, type SettimanaNelSito } from "@/domain/harmonyGiro";
 import { getConfigRaw } from "@/lib/config";
 
@@ -12,8 +12,8 @@ import { getConfigRaw } from "@/lib/config";
  */
 export type EsitoHarmony = { giorni: { data: string; stazione: string; salvato: boolean; rotte: number; km: number; rottePrima: number | null; kmPrima: number | null }[]; rotte: number; km: number; saltati: number };
 
-export async function salvaHarmony(input: { nomeFile: string; estrattoIl: Date; rotte: RottaHarmony[]; kmControllo: Record<string, number>; annullate?: Record<string, number>; avvisi: string[]; utente: string }): Promise<EsitoHarmony> {
-  const giorni = giorniHarmony(input.rotte, new Map(Object.entries(input.kmControllo)), new Map(Object.entries(input.annullate ?? {})));
+export async function salvaHarmony(input: { nomeFile: string; estrattoIl: Date; rotte: RottaHarmony[]; kmControllo: Record<string, number>; annullate?: Record<string, number>; annullateTipi?: Record<string, AnnullateTipi>; avvisi: string[]; utente: string }): Promise<EsitoHarmony> {
+  const giorni = giorniHarmony(input.rotte, new Map(Object.entries(input.kmControllo)), new Map(Object.entries(input.annullate ?? {})), new Map(Object.entries(input.annullateTipi ?? {})));
   const salvati = await db.harmonyGiorno.findMany({ where: { OR: giorni.map((g) => ({ data: g.data, stazione: g.stazione })) } });
   const prima = new Map(salvati.map((s) => [`${s.stazione}|${s.data}`, s]));
   const daSalvare = giorni.filter((g) => sostituisce(input.estrattoIl.toISOString(), prima.get(`${g.stazione}|${g.data}`)?.estrattoIl.toISOString() ?? null));
@@ -37,7 +37,7 @@ export async function salvaHarmony(input: { nomeFile: string; estrattoIl: Date; 
       })) }),
       ...daSalvare.map((g) => {
         const p = prima.get(`${g.stazione}|${g.data}`);
-        const dati = { rotte: g.rotte, km: g.km, rotteSwa: g.rotteSwa, kmSwa: g.kmSwa, provvisorie: g.provvisorie, daVerificare: g.daVerificare, pacchi: g.pacchi, annullateAmzl: g.annullateAmzl,
+        const dati = { rotte: g.rotte, km: g.km, rotteSwa: g.rotteSwa, kmSwa: g.kmSwa, provvisorie: g.provvisorie, daVerificare: g.daVerificare, pacchi: g.pacchi, annullateAmzl: g.annullateAmzl, annullateTipi: g.annullateTipi ?? Prisma.DbNull,
           kmControllo: g.kmControllo, swaMancanti: g.swaMancanti.join(","), estrattoIl: input.estrattoIl, importId: imp.id, aggiornatoIl: new Date() };
         // «prima» = l'ultimo file diverso: ricaricando lo stesso file la differenza resta quella con il file precedente
         const rif = p && p.estrattoIl.getTime() === input.estrattoIl.getTime() ? { rottePrima: p.rottePrima, kmPrima: p.kmPrima } : { rottePrima: p?.rotte ?? null, kmPrima: p?.km ?? null };

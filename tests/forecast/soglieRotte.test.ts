@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { coloreDi, quantile, sogliaDa, soglieRotte, MIN_GIORNI } from "@/domain/forecast/soglieRotte";
+import { coloreDi, conSoglieNext, quantile, sogliaDa, soglieRotte, MIN_GIORNI } from "@/domain/forecast/soglieRotte";
+import { storicoDiTipo } from "@/domain/forecast/previsioneRotte";
 import { addGiorni } from "@/domain/forecast/settimane";
 import type { GiornoStorico } from "@/domain/forecast/previsioneRotte";
 
@@ -69,5 +70,31 @@ describe("soglie del semaforo delle rotte", () => {
     for (let w = 0; w <= 9; w++) for (let d = 0; d < 7; d++) storico.push(g(addGiorni("2026-12-13", -7 * w + d), "DER1", w === 0 ? 10 : 95, 100));
     const s = soglieRotte(storico, OGGI, ["DER1"], "2026-12-16");
     expect(s.settimana.ds[0]).toMatchObject({ rosso: -5, campione: 9 });
+  });
+});
+
+// Titolare 21/12/2026: accanto a ogni soglia, quella delle sole Next Day.
+describe("soglie delle sole Next Day", () => {
+  /** un giorno con le rotte divise per tipo: next e same, ognuna con il suo forecast */
+  const gt = (data: string, ds: string, next: number, same: number, fNext: number, fSame: number): GiornoStorico => ({ data, ds, rotte: next + same, fonte: "fattura", uso: fNext + fSame, settimana: fNext + fSame, prima: fNext + fSame,
+    rotteTipi: { next, same, mfn: 0 }, tipi: { uso: { next: fNext, same: fSame, mfn: 0 }, settimana: { next: fNext, same: fSame, mfn: 0 }, prima: { next: fNext, same: fSame, mfn: 0 } } } as GiornoStorico);
+  // 60 giorni: le next perdono da 0 a −5,9 punti, le same day sono sempre a metà del forecast
+  const storico = Array.from({ length: 60 }, (_, i) => gt(addGiorni(OGGI, -1 - i), "DER1", 100 - i * 0.1, 10, 100, 20));
+  it("si calcolano sullo scostamento delle next dal forecast delle next; le soglie di tutte le rotte non cambiano", () => {
+    const tutte = soglieRotte(storico, OGGI, ["DER1"]);
+    const s = conSoglieNext(tutte, soglieRotte(storicoDiTipo(storico, "next"), OGGI, ["DER1"]));
+    expect({ ds: s.giorno.ds[0].ds, giallo: s.giorno.ds[0].giallo, rosso: s.giorno.ds[0].rosso, campione: s.giorno.ds[0].campione }).toEqual(tutte.giorno.ds[0]);
+    expect(s.giorno.ds[0].next).toEqual({ giallo: -4.1, rosso: -5.3, campione: 60 });
+    expect(s.giorno.ds[0].giallo!).toBeLessThan(-8); // tutte le rotte: pesa il same day a metà
+    expect(s.giorno.totale.next?.campione).toBe(60);
+    expect(s.settimana.totale.next).not.toBeUndefined();
+  });
+  it("storico senza il tipo di servizio: la soglia delle next è null, non si inventa", () => {
+    const senza = serie("DER1", Array.from({ length: 40 }, (_, i) => -i * 0.1));
+    const s = conSoglieNext(soglieRotte(senza, OGGI, ["DER1"]), soglieRotte(storicoDiTipo(senza, "next"), OGGI, ["DER1"]));
+    expect(s.giorno.ds[0].next).toBeNull();
+    expect(s.giorno.totale.next).toBeNull();
+    expect(s.giorno.ds[0].giallo).not.toBeNull();
+    expect(conSoglieNext(soglieRotte(senza, OGGI, ["DER1"]), null).settimana.ds[0].next).toBeNull();
   });
 });
