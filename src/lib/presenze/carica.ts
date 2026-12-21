@@ -9,6 +9,7 @@ import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 import { tuttiIFile } from "./archivioLocale";
 import { workbookToGrids } from "./excelGrid";
 import { leggiLavoratori, ultimoGiornoCompilato } from "@/domain/presenze/lavoratori";
+import { avvisiIntestazione, findTrackingSheet } from "@/domain/presenze/tracking";
 import type { FileLocale } from "./riconosci";
 
 const cache = new Map<string, Promise<SheetGrid[]>>();
@@ -66,7 +67,10 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
     if (delMese(f) === 2) avvisi.push(`${f.station} ${f.tipo}: per ${mese.slice(5)}/${mese.slice(0, 4)} sto leggendo ${f.nome}, che dal nome è di un altro mese. Carica il tracking giusto.`);
     visti.add(k);
     progress?.(`Lettura tracking ${i + 1}/${trk.length}: ${f.nome}`);
-    tracking.push({ station: f.station!, tipo: f.tipo!, fileName: f.nome, sheets: await grids(f) });
+    const fogli = await grids(f);
+    tracking.push({ station: f.station!, tipo: f.tipo!, fileName: f.nome, sheets: fogli });
+    // date dell'intestazione scritte male (corrette dal lettore) o giorni del mese che mancano: chi fa il controllo lo deve sapere
+    try { for (const a of avvisiIntestazione(findTrackingSheet(fogli, anno, mm), anno, mm)) avvisi.push(`${f.station} ${f.tipo}: nel file ${f.nome} ${a}`); } catch { /* il foglio del mese non c'è: lo dicono i controlli */ }
     if (f.tipo === "SIC") sicLetti.push(f);
   }
   // i giorni del tracking SIC (lavoro, malattia, ferie…: una lettera per persona e giorno) vanno al sito, che li incrocia
