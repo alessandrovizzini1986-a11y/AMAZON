@@ -40,8 +40,9 @@ describe("costi per rotta (Amazon e GLS)", () => {
     expect(p.totaleCosti).toBe(334_000 + 785_400);
     expect(p.totale).toBe(279.85);
     expect(p.voci.personale).toEqual({ euro: 850_000, rotte: 4000, perRotta: 212.5, mesi: 2 });
-    expect(p.carburante).toEqual({ mesi: ["2031-01", "2031-02"], euro: 78_000, rotte: 3600, perRotta: 21.67 });
-    expect(p.elettricita).toEqual({ mesi: ["2031-01", "2031-02"], euro: 2_400, rotte: 400, perRotta: 6 });
+    // sulle sue rotte, e negli stessi mesi diviso per tutte le rotte
+    expect(p.carburante).toEqual({ mesi: ["2031-01", "2031-02"], euro: 78_000, rotte: 3600, perRotta: 21.67, tutte: { rotte: 4000, perRotta: 19.5 } });
+    expect(p.elettricita).toEqual({ mesi: ["2031-01", "2031-02"], euro: 2_400, rotte: 400, perRotta: 6, tutte: { rotte: 4000, perRotta: 0.6 } });
     expect(p.energiaPedaggi.perRotta).toBe(20.35); // (78.000 + 2.400 + 1.000) ÷ 4.000
     expect([p.ricavo, p.margine]).toEqual([325, 45.15]);
   });

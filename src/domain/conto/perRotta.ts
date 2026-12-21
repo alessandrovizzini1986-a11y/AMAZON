@@ -65,10 +65,13 @@ export type Periodo = {
    * (l'elettricità, nota solo dove c'è la contabilità) ha `mesi` più basso: lì le voci non sommano al totale, e si dice.
    */
   voci: Partial<Record<VoceRotta, VocePeriodo>>;
-  /** carburante sulle rotte normali: solo i mesi buoni dove si sa quali rotte sono elettriche */
-  carburante: { mesi: string[]; euro: number; rotte: number; perRotta: number | null };
+  /**
+   * carburante sulle rotte normali: solo i mesi buoni dove si sa quali rotte sono elettriche. `tutte`: lo stesso costo,
+   * negli stessi mesi, diviso per tutte le rotte (per confrontare mele con mele).
+   */
+  carburante: { mesi: string[]; euro: number; rotte: number; perRotta: number | null; tutte: { rotte: number; perRotta: number | null } };
   /** elettricità sulle rotte elettriche: solo i mesi buoni con la divisione e con il costo dell'energia */
-  elettricita: { mesi: string[]; euro: number; rotte: number; perRotta: number | null };
+  elettricita: { mesi: string[]; euro: number; rotte: number; perRotta: number | null; tutte: { rotte: number; perRotta: number | null } };
   /** carburante + elettricità + pedaggi su tutte le rotte dei mesi che hanno tutti e tre */
   energiaPedaggi: { mesi: string[]; euro: number; rotte: number; perRotta: number | null };
 };
@@ -86,7 +89,8 @@ export function periodo(mesi: MeseCosti[]): Periodo {
   const buoni = mesi.filter(meseBuono);
   const pezzo = (ok: (m: MeseCosti) => boolean, euro: (m: MeseCosti) => number, den: (m: MeseCosti) => number) => {
     const mm = buoni.filter(ok), e = r2(mm.reduce((s, m) => s + euro(m), 0)), r = mm.reduce((s, m) => s + den(m), 0);
-    return { mesi: mm.map((m) => m.mese), euro: e, rotte: r, perRotta: mm.length ? div(e, r) : null };
+    const t = mm.reduce((s, m) => s + (m.rotte ?? 0), 0);
+    return { mesi: mm.map((m) => m.mese), euro: e, rotte: r, perRotta: mm.length ? div(e, r) : null, tutte: { rotte: t, perRotta: mm.length ? div(e, t) : null } };
   };
   const voci: Periodo["voci"] = {};
   for (const v of VOCI_ROTTA) {
