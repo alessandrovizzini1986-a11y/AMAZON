@@ -13,6 +13,7 @@
  *    17/12/2026: «quelle escluse vengono pagate, mettile pagate di default; dopo due settimane arriva la fattura e quella è
  *    ufficiale»): resta provvisorio e segnato (`daVerificare`), per dire quante sono.
  */
+import { classifica } from "@/domain/fatture/classifica";
 
 export type RigaHarmony = {
   data: string; stazione: string; percorso: string; tipo: string; durataMin: number | null;
@@ -44,6 +45,8 @@ export type GiornoHarmony = {
   /** rotte che Amazon ha annullato in ritardo (colonna «Annullamento AMZL in ritardo» del Weekly Report): in fattura sono la
    *  voce «AMZL Late Cancel», pagata a parte, e NON sono rotte. null = il riepilogo non c'è o non lo dice (non è zero) */
   annullateAmzl: number | null;
+  /** le stesse annullate divise per tipo di rotta; null = non si sa (file letto prima che il sito le dividesse, o riepilogo senza il tipo) */
+  annullateTipi?: AnnullateTipi | null;
 };
 
 export type FileHarmony = {
@@ -153,6 +156,37 @@ export function annullateWeeklyReport(testo: string): Map<string, number> {
   return m;
 }
 
+/** Le annullate in ritardo divise per tipo di rotta: sommate danno `annullateAmzl`. */
+export type AnnullateTipi = { next: number; same: number; swa: number; /** tipo di servizio che il sito non riconosce */ altro: number };
+/** Il tipo di rotta di una riga del riepilogo, con la stessa classificazione delle fatture (tipo di servizio + durata del blocco). */
+export function tipoRotta(tipoServizio: string, durataMin: number | null): keyof AnnullateTipi {
+  const tipo = tipoServizio.trim();
+  if (!tipo) return "altro";
+  const h = durataMin ? Math.floor(durataMin / 60) : 0, m = durataMin ? durataMin % 60 : 0;
+  const classe = classifica(durataMin ? `${tipo} - Block of ${h} Hours${m ? ` ${m} Minutes` : ""}` : tipo);
+  return classe === "ND_SWA" ? "swa" : classe.startsWith("ND_") ? "next" : classe.startsWith("SD_") ? "same" : "altro";
+}
+/**
+ * Le stesse annullate di `annullateWeeklyReport`, divise per tipo di rotta (il riepilogo ha una riga per tipo di servizio, con
+ * la durata del blocco). Stesse regole: vuoto = nessuna, «N/D» non si conta, un giorno senza righe leggibili non entra.
+ */
+export function annullateTipiWeeklyReport(testo: string): Map<string, AnnullateTipi> {
+  const [testa, ...corpo] = leggiCsv(testo);
+  const col = (re: RegExp) => testa?.findIndex((c) => re.test(c.trim())) ?? -1;
+  const iD = col(/^Data$/), iS = col(/^Stazione$/), iA = col(/^Annullamento AMZL in ritardo\??$/i), iT = col(/^Tipo di servizio$/i), iH = col(/^Durata pianificata$/i);
+  const m = new Map<string, AnnullateTipi>();
+  if (iD < 0 || iS < 0 || iA < 0 || iT < 0) return m;
+  for (const r of corpo) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r[iD] ?? "")) continue;
+    const v = (r[iA] ?? "").trim();
+    if (v !== "" && !/^\d+$/.test(v)) continue;
+    const k = `${stazioneDa(r[iS])}|${r[iD]}`;
+    const t = m.get(k) ?? m.set(k, { next: 0, same: 0, swa: 0, altro: 0 }).get(k)!;
+    t[tipoRotta(r[iT] ?? "", iH < 0 ? null : durataMinuti(r[iH]))] += v === "" ? 0 : Number(v);
+  }
+  return m;
+}
+
 const arr = (n: number) => Math.round(n * 100) / 100;
 const minimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
 const massimo = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort().at(-1) ?? null;
@@ -182,13 +216,20 @@ export function rotteHarmony(righe: RigaHarmony[]): RottaHarmony[] {
 }
 
 
+/** I tipi valgono solo se, sommati, danno il totale del giorno: altrimenti restano null (meglio mancante che sbagliato). */
+function tipiSeTornano(totale: number | undefined, t: AnnullateTipi | undefined): AnnullateTipi | null {
+  if (totale === undefined || !t) return null;
+  const ok = [t.next, t.same, t.swa, t.altro].every((x) => Number.isInteger(x) && x >= 0) && t.next + t.same + t.swa + t.altro === totale;
+  return ok ? { next: t.next, same: t.same, swa: t.swa, altro: t.altro } : null;
+}
+
 /** Riepilogo per station e giorno. `kmControllo` dal Weekly Report, se c'è. */
-export function giorniHarmony(rotte: RottaHarmony[], kmControllo?: Map<string, number>, annullate?: Map<string, number>): GiornoHarmony[] {
+export function giorniHarmony(rotte: RottaHarmony[], kmControllo?: Map<string, number>, annullate?: Map<string, number>, annullateTipi?: Map<string, AnnullateTipi>): GiornoHarmony[] {
   const per = new Map<string, GiornoHarmony>();
   const swaVisti = new Map<string, Set<number>>();
   for (const r of rotte) {
     const k = `${r.stazione}|${r.data}`;
-    const g = per.get(k) ?? { data: r.data, stazione: r.stazione, rotte: 0, km: 0, rotteSwa: 0, kmSwa: 0, provvisorie: 0, daVerificare: 0, pacchi: 0, kmControllo: kmControllo?.has(k) ? kmControllo.get(k)! : null, annullateAmzl: annullate?.has(k) ? annullate.get(k)! : null, swaMancanti: [] };
+    const g = per.get(k) ?? { data: r.data, stazione: r.stazione, rotte: 0, km: 0, rotteSwa: 0, kmSwa: 0, provvisorie: 0, daVerificare: 0, pacchi: 0, kmControllo: kmControllo?.has(k) ? kmControllo.get(k)! : null, annullateAmzl: annullate?.has(k) ? annullate.get(k)! : null, annullateTipi: tipiSeTornano(annullate?.get(k), annullateTipi?.get(k)), swaMancanti: [] };
     per.set(k, g);
     const n = /^SWAIN(\d+)$/i.exec(r.percorso);
     if (n) (swaVisti.get(k) ?? swaVisti.set(k, new Set()).get(k)!).add(Number(n[1]));
@@ -222,7 +263,7 @@ export function leggiFileHarmony(serviceDetails: string, weeklyReport?: string |
   const stazioni = [...new Set(righe.map((r) => r.stazione))];
   const rotte = rotteHarmony(righe);
   const controllo = weeklyReport ? kmWeeklyReport(weeklyReport) : undefined;
-  const giorni = giorniHarmony(rotte, controllo, weeklyReport ? annullateWeeklyReport(weeklyReport) : undefined);
+  const giorni = giorniHarmony(rotte, controllo, weeklyReport ? annullateWeeklyReport(weeklyReport) : undefined, weeklyReport ? annullateTipiWeeklyReport(weeklyReport) : undefined);
   const avvisi: string[] = [];
   for (const r of rotte.filter((x) => x.daVerificare)) avvisi.push(`${r.stazione} ${r.data}, rotta ${r.percorso} (${r.tipoServizio || "tipo vuoto"}): è solo «esclusa» e non è una SWA. È contata come pagata: la fattura dirà se Amazon la paga.`);
   for (const g of giorni) {

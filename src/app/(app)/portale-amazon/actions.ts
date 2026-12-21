@@ -133,12 +133,14 @@ export async function giorniHarmonyNelSito(chiavi: { data: string; stazione: str
   return giorniSalvatiHarmony(z.array(z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), stazione: z.string().regex(/^[A-Z]{3}\d$/) })).max(200).parse(chiavi));
 }
 
+const N5000 = z.number().int().min(0).max(5000);
 /** Salva le rotte di uno ZIP di Harmony già lette nel browser (senza nomi dei driver). */
-export async function importaHarmony(input: { nomeFile: string; estrattoIl: string; rotte: unknown[]; kmControllo: Record<string, number>; annullate?: Record<string, number>; avvisi: string[] }) {
+export async function importaHarmony(input: { nomeFile: string; estrattoIl: string; rotte: unknown[]; kmControllo: Record<string, number>; annullate?: Record<string, number>; annullateTipi?: Record<string, { next: number; same: number; swa: number; altro: number }>; avvisi: string[] }) {
   const user = await requireGiro();
   const x = z.object({
     nomeFile: z.string().max(300), estrattoIl: z.string().datetime(), rotte: z.array(RottaH).min(1).max(5000),
-    kmControllo: z.record(z.string().regex(/^[A-Z]{3}\d\|\d{4}-\d{2}-\d{2}$/), z.number()), annullate: z.record(z.string().regex(/^[A-Z]{3}\d\|\d{4}-\d{2}-\d{2}$/), z.number().int().min(0).max(5000)).optional(), avvisi: z.array(z.string().max(500)).max(100),
+    kmControllo: z.record(z.string().regex(/^[A-Z]{3}\d\|\d{4}-\d{2}-\d{2}$/), z.number()), annullate: z.record(z.string().regex(/^[A-Z]{3}\d\|\d{4}-\d{2}-\d{2}$/), z.number().int().min(0).max(5000)).optional(),
+    annullateTipi: z.record(z.string().regex(/^[A-Z]{3}\d\|\d{4}-\d{2}-\d{2}$/), z.object({ next: N5000, same: N5000, swa: N5000, altro: N5000 })).optional(), avvisi: z.array(z.string().max(500)).max(100),
   }).parse(input);
   const { salvaHarmony } = await import("@/lib/portale-sync/harmony");
   const esito = await salvaHarmony({ ...x, estrattoIl: new Date(x.estrattoIl), utente: user.name || user.email });

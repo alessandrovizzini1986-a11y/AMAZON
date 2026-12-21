@@ -20,13 +20,15 @@ export const QUOTA_GIORNO_PICCOLO = 0.25;
 
 /** Scostamenti in % dal forecast (negativi = rotte perse). null = storico troppo corto. Gialla sotto `giallo`, rossa sotto `rosso`. */
 export interface Soglia { giallo: number | null; rosso: number | null; /** giorni o settimane dello storico usati */ campione: number }
+/** La soglia di tutte le rotte e, accanto, quella delle sole Next Day (titolare 21/12/2026); `next` null = lo storico non ha le rotte divise per tipo. */
+export type SogliaConNext = Soglia & { next?: Soglia | null };
 export interface SoglieRotte {
   /** primo e ultimo giorno dello storico usato */
   dal: string | null; al: string | null;
   /** per il numero di oggi: un giorno contro il suo forecast */
-  giorno: { totale: Soglia; ds: (Soglia & { ds: string })[] };
+  giorno: { totale: SogliaConNext; ds: (SogliaConNext & { ds: string })[] };
   /** per il numero della settimana in corso: le settimane passate contate fino allo stesso giorno (`giorni` = quanti giorni, da domenica) */
-  settimana: { giorni: number; totale: Soglia; ds: (Soglia & { ds: string })[] };
+  settimana: { giorni: number; totale: SogliaConNext; ds: (SogliaConNext & { ds: string })[] };
 }
 
 const pct = (rotte: number, forecast: number) => ((rotte - forecast) / forecast) * 100;
@@ -105,4 +107,16 @@ export function soglieRotte(storico: GiornoStorico[], oggi: string, ds: readonly
   const settimana = { giorni, totale: sogliaDa(delTotale, MIN_SETTIMANE), ds: ds.map((d) => ({ ds: d, ...sogliaDa(diDs.get(d) ?? [], MIN_SETTIMANE) })) };
 
   return { dal: date[0] ?? null, al: date.at(-1) ?? null, giorno, settimana };
+}
+
+/**
+ * Accanto a ogni soglia, quella ricalcolata sullo scostamento delle sole Next Day dal loro forecast (`delleNext` = `soglieRotte`
+ * sullo storico delle sole next: `storicoDiTipo(storico, "next")`). Dove lo storico non ha il tipo di servizio (campione zero)
+ * la soglia delle next è null: non si inventa. Le soglie di tutte le rotte non cambiano.
+ */
+export function conSoglieNext(tutte: SoglieRotte, delleNext: SoglieRotte | null): SoglieRotte {
+  const solo = (s: Soglia | undefined): Soglia | null => (s && s.campione > 0 ? { giallo: s.giallo, rosso: s.rosso, campione: s.campione } : null);
+  const blocco = <T extends { totale: SogliaConNext; ds: (SogliaConNext & { ds: string })[] }>(b: T, n: { totale: Soglia; ds: (Soglia & { ds: string })[] } | undefined): T =>
+    ({ ...b, totale: { ...b.totale, next: solo(n?.totale) }, ds: b.ds.map((x) => ({ ...x, next: solo(n?.ds.find((y) => y.ds === x.ds)) })) });
+  return { ...tutte, giorno: blocco(tutte.giorno, delleNext?.giorno), settimana: blocco(tutte.settimana, delleNext?.settimana) };
 }

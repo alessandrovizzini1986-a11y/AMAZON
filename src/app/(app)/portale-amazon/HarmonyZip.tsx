@@ -5,7 +5,7 @@ import { Dropzone } from "@/components/Dropzone";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { ZONA_HARMONY } from "@/domain/riconosciFile";
-import { annullateDi, kmControlloDi, leggiZipHarmony, type ZipHarmony } from "@/lib/portale-sync/harmonyZip";
+import { annullateDi, annullateTipiDi, kmControlloDi, leggiZipHarmony, type ZipHarmony } from "@/lib/portale-sync/harmonyZip";
 import { giorniHarmonyNelSito, importaHarmony } from "./actions";
 
 type Letto = ZipHarmony;
@@ -42,7 +42,7 @@ export function HarmonyZip() {
     try {
       for (const l of letti) {
         const kmControllo = kmControlloDi(l.f);
-        const r = await importaHarmony({ nomeFile: l.nome, estrattoIl: l.estrattoIl, rotte: l.f.rotte, kmControllo, annullate: annullateDi(l.f), avvisi: l.f.avvisi });
+        const r = await importaHarmony({ nomeFile: l.nome, estrattoIl: l.estrattoIl, rotte: l.f.rotte, kmControllo, annullate: annullateDi(l.f), annullateTipi: annullateTipiDi(l.f), avvisi: l.f.avvisi });
         frasi.push(`${l.f.stazione}: ${r.giorni.length - r.saltati} giorni salvati (${n(r.km)} km)${r.saltati ? `, ${r.saltati} lasciati come sono perché nel sito c'è un file estratto dopo` : ""}`);
       }
       setEsito(`Fatto. ${frasi.join(" · ")}.`); setLetti([]); setNelSito([]);

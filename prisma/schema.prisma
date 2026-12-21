@@ -2596,6 +2596,7 @@ model HarmonyGiorno {
   kmControllo   Decimal? @db.Decimal(12, 2) // km del CSV «Weekly Report» (solo rotte non escluse)
   swaMancanti   String   @default("") // buchi nella sequenza SWAIN del giorno, separati da virgola
   annullateAmzl Int? // rotte annullate in ritardo da Amazon (Weekly Report): in fattura «AMZL Late Cancel», non sono rotte; null = non si sa
+  annullateTipi Json? // le stesse annullate divise per tipo di rotta {next, same, swa, altro}: sommate danno annullateAmzl; null = non si sa
   estrattoIl    DateTime // ora del file dentro lo ZIP (UTC)
   importId      String
   rottePrima    Int?
