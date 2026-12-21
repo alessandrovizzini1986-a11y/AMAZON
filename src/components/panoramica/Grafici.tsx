@@ -20,19 +20,50 @@ const GRIGLIA = "#e7e9ee";
 export type { Formato } from "./formati";
 const asse = (x: number, f: Formato) => (f === "pct" ? `${x.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : corto(x, f === "euro" || f === "euro2" || f === "euro3"));
 
-/** La stessa cosa del grafico, in tabella: si apre sotto ogni grafico. */
-export function VediNumeri({ colonne, righe, nota, totale }: { colonne: string[]; righe: (string | number | null)[][]; nota?: string; /** la riga dei totali, in fondo */ totale?: (string | number | null)[] }) {
+type CellaTabella = string | number | null;
+type DatiTabella = {
+  colonne: string[]; righe: CellaTabella[][]; nota?: string; /** la riga dei totali, in fondo */ totale?: CellaTabella[];
+  /** come scrivere i numeri di ogni colonna (null = così com'è) */ formati?: (Formato | null)[];
+  /** il nome del file Excel, senza estensione: dice cosa c'è dentro */ file?: string;
+};
+
+/**
+ * «Scarica in Excel»: i numeri di un grafico o di una tabella in un file, una riga per dato e il totale in fondo
+ * (titolare 21/12/2026: «con la possibilità di esportare i dati»). Il file nasce nel browser, al momento.
+ */
+export function ScaricaExcel({ colonne, righe, nota, totale, formati, file, testo = "Scarica in Excel" }: DatiTabella & { testo?: string }) {
+  const [stato, setStato] = useState<"" | "attesa" | "errore">("");
+  const scarica = async () => {
+    setStato("attesa");
+    try { await (await import("@/lib/xlsxTabella")).scaricaTabella({ file: file ?? colonne.slice(0, 3).join(" "), colonne, righe, totale, formati, nota }); setStato(""); }
+    catch { setStato("errore"); }
+  };
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 print:hidden">
+      <button type="button" onClick={scarica} disabled={stato === "attesa"} className="inline-flex min-h-9 items-center rounded-control border border-[#d5dbe3] bg-surface-raised px-3 text-xs font-semibold text-ink hover:border-brand hover:text-brand">{stato === "attesa" ? "Preparo il file…" : testo}</button>
+      {stato === "errore" && <span role="alert" className="text-xs text-danger">Non sono riuscito a preparare il file: riprova.</span>}
+    </span>
+  );
+}
+
+/**
+ * La stessa cosa del grafico, in tabella: si apre sotto ogni grafico, e si scarica in Excel. Con `formati` i numeri si
+ * scrivono come nel grafico e in Excel restano numeri.
+ */
+export function VediNumeri({ colonne, righe, nota, totale, formati, file }: DatiTabella) {
+  const cella = (c: CellaTabella, j: number) => (c === null ? "—" : typeof c === "number" && formati?.[j] ? fmt(c, formati[j]!) : c);
   return (
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer select-none text-xs font-semibold text-brand hover:underline">Vedi i numeri</summary>
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm" data-tabella-intera>
           <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">{colonne.map((c, i) => <th key={c} className={`py-1.5 pr-3 font-semibold ${i ? "text-right" : ""}`}>{c}</th>)}</tr></thead>
-          <tbody>{righe.map((r, i) => <tr key={i} className="border-b border-line/60">{r.map((c, j) => <td key={j} className={`py-1.5 pr-3 ${j ? "text-right tabular-nums" : "font-medium"}`}>{c ?? "—"}</td>)}</tr>)}</tbody>
-          {totale && <tfoot><tr className="border-t-2 border-line font-semibold">{totale.map((c, j) => <td key={j} className={`py-1.5 pr-3 ${j ? "text-right tabular-nums" : ""}`}>{c ?? "—"}</td>)}</tr></tfoot>}
+          <tbody>{righe.map((r, i) => <tr key={i} className="border-b border-line/60">{r.map((c, j) => <td key={j} className={`py-1.5 pr-3 ${j ? "text-right tabular-nums" : "font-medium"}`}>{cella(c, j)}</td>)}</tr>)}</tbody>
+          {totale && <tfoot><tr className="border-t-2 border-line font-semibold">{totale.map((c, j) => <td key={j} className={`py-1.5 pr-3 ${j ? "text-right tabular-nums" : ""}`}>{cella(c, j)}</td>)}</tr></tfoot>}
         </table>
       </div>
       {nota && <p className="mt-1.5 text-xs text-ink-muted">{nota}</p>}
+      <p className="mt-2"><ScaricaExcel colonne={colonne} righe={righe} nota={nota} totale={totale} formati={formati} file={file} /></p>
     </details>
   );
 }
@@ -257,31 +288,34 @@ export function BarraParti({ parti, formato, descrizione }: { parti: { nome: str
 // ───────────────────────── colonne (poche settimane o mesi) ─────────────────────────
 
 /** Colonne impilate su pochi periodi (es. persone in busta per mese: SIC e STD). Il totale sta sopra la colonna. */
-export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200 }: { periodi: { chiave: string; etichetta: string; nome: string; parti: (number | null)[]; pieno?: boolean }[]; serie: { nome: string; colore: string }[]; descrizione: string; altezza?: number }) {
+export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200, formato = "numero" }: { periodi: { chiave: string; etichetta: string; nome: string; parti: (number | null)[]; pieno?: boolean; /** perché il periodo non è pieno (di base: «manca un gruppo») */ nota?: string }[]; serie: { nome: string; colore: string }[]; descrizione: string; altezza?: number; /** come scrivere i valori (di base numeri interi) */ formato?: Formato }) {
   const [sel, setSel] = useState<number | null>(null);
   const tot = (p: { parti: (number | null)[] }) => p.parti.reduce<number>((a, x) => a + (x ?? 0), 0);
   const max = Math.max(1, ...periodi.map(tot));
   const tk = tacche(0, max, 3), hi = tk[tk.length - 1];
+  // sopra la colonna c'è poco posto: gli euro si scrivono interi e senza «€» (l'unità è sull'asse, il valore preciso al tocco)
+  const sopra = (x: number) => (formato === "euro" || formato === "euro2" || formato === "euro3" ? fmt(x, "numero") : fmt(x, formato));
   if (!periodi.length) return <p className="text-sm text-ink-muted">Non ci sono ancora dati da disegnare.</p>;
   return (
     <figure className="m-0">
       <Legenda voci={serie.map((s) => ({ ...s, forma: "quadro" as const }))} />
       <div className="relative" style={{ height: altezza }} role="img" aria-label={descrizione}>
-        <div className="absolute left-0 w-12" style={{ top: 18, bottom: 24 }} aria-hidden>{tk.map((t) => <span key={t} className="absolute right-2 translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-muted" style={{ bottom: `${(t / hi) * 100}%` }}>{asse(t, "numero")}</span>)}</div>
+        <div className="absolute left-0 w-12" style={{ top: 18, bottom: 24 }} aria-hidden>{tk.map((t) => <span key={t} className="absolute right-2 translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-muted" style={{ bottom: `${(t / hi) * 100}%` }}>{asse(t, formato)}</span>)}</div>
         <div className="absolute right-0" style={{ left: 48, top: 18, bottom: 24 }}>
           {tk.map((t) => <span key={t} aria-hidden className="absolute inset-x-0 border-t" style={{ bottom: `${(t / hi) * 100}%`, borderColor: GRIGLIA }} />)}
           <div className="absolute inset-0 flex items-end">
             {periodi.map((p, i) => (
               <div key={p.chiave} className="relative flex h-full flex-1 flex-col items-center justify-end" onPointerEnter={() => setSel(i)} onPointerLeave={() => setSel(null)} onPointerDown={() => setSel(i)}>
-                {tot(p) > 0 && p.pieno !== false && <span className={`mb-0.5 text-[11px] tabular-nums ${sel === i || i === periodi.length - 1 ? "font-semibold text-ink" : "text-ink-muted"} ${periodi.length > 8 && sel !== i && i !== periodi.length - 1 ? "hidden sm:inline" : ""}`}>{fmt(tot(p), "numero")}</span>}
+                {tot(p) > 0 && p.pieno !== false && <span className={`mb-0.5 whitespace-nowrap text-[11px] tabular-nums ${sel === i || i === periodi.length - 1 ? "font-semibold text-ink" : "text-ink-muted"} ${periodi.length > 8 && sel !== i && i !== periodi.length - 1 ? "hidden sm:inline" : ""}`}>{sopra(tot(p))}</span>}
                 <span className="flex w-full max-w-[24px] flex-col-reverse gap-[2px]" style={{ height: `${(tot(p) / hi) * 100}%`, opacity: p.pieno === false ? 0.55 : 1 }}>
                   {p.parti.map((x, j) => (x ? <span key={j} aria-hidden style={{ flexGrow: x, flexBasis: 0, minHeight: 2, background: serie[j].colore, borderRadius: j === p.parti.reduce<number>((u, q, k) => (q ? k : u), 0) ? "4px 4px 0 0" : 0 }} /> : null))}
                 </span>
                 {sel === i && (
                   <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${i > periodi.length / 2 ? "right-1/2" : "left-1/2"}`}>
                     <div className="mb-1 font-semibold text-ink">{p.nome}</div>
-                    {p.pieno === false && <div className="mb-1 max-w-[200px] text-[11px] leading-snug text-warn">Manca un gruppo: il totale non si legge.</div>}
-                    {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><span aria-hidden className="inline-block h-2 w-2 rounded-[2px]" style={{ background: s.colore }} />{s.nome}</span><b className="tabular-nums text-ink">{fmt(p.parti[j], "numero")}</b></div>)}
+                    {p.pieno === false && <div className="mb-1 max-w-[200px] text-[11px] leading-snug text-warn">{p.nota ?? "Manca un gruppo: il totale non si legge."}</div>}
+                    {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><span aria-hidden className="inline-block h-2 w-2 rounded-[2px]" style={{ background: s.colore }} />{s.nome}</span><b className="tabular-nums text-ink">{p.parti[j] == null ? "—" : fmt(p.parti[j]!, formato)}</b></div>)}
+                    {p.pieno !== false && tot(p) > 0 && serie.length > 1 && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Totale</span><b className="tabular-nums text-ink">{fmt(tot(p), formato)}</b></div>}
                   </div>
                 )}
               </div>
