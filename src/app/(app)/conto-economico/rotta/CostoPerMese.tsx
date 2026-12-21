@@ -53,13 +53,13 @@ export function CostoPerMese({ periodi, fornitori }: { periodi: PeriodoBarra[]; 
                   {v.dentro ? <button type="button" aria-expanded={aperta === v.chiave} onClick={() => setAperta(aperta === v.chiave ? null : v.chiave)} className="flex w-full items-center justify-between gap-3 py-1.5 text-left hover:text-brand">{riga}</button> : <div className="flex items-center justify-between gap-3 py-1.5">{riga}</div>}
                   {v.dentro && aperta === v.chiave && (
                     <div className="mb-2 ml-[18px] rounded-control bg-surface px-3 py-2">
-                      {dentro.length === 0 ? <p className="text-xs text-ink-muted">Di questo mese il dettaglio non c&apos;è: la voce viene da una stima, non dalla contabilità.</p> : (
+                      {dentro.length === 0 ? <p className="text-xs text-ink-muted">Di questo mese il dettaglio non c&apos;è: la contabilità del mese non è ancora caricata e la voce è una stima (la media degli ultimi mesi che ce l&apos;hanno).</p> : (
                         <ul className="flex flex-col text-[13px]">
                           {dentro.map((d) => <li key={d.nome} className="flex items-center justify-between gap-3 py-0.5"><span className="min-w-0 text-ink"><span className="block truncate">{d.nome}</span>{d.euro !== undefined && <span className="block text-[11px] text-ink-muted">{Math.round(d.euro).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} € {p.chiave === "media" ? "nei mesi della media" : "nel mese"}</span>}</span><span className="shrink-0 tabular-nums"><b className="font-semibold">{eur(d.valore)}</b> <span className="text-xs text-ink-muted">{pct(d.valore, tot)}</span></span></li>)}
-                          {Math.abs(altro) >= 0.05 && <li className="flex items-center justify-between gap-3 py-0.5 text-ink-muted"><span>Arrotondamenti</span><span className="tabular-nums">{eur(altro)}</span></li>}
+                          {Math.abs(altro) >= 0.05 && <li className="flex items-center justify-between gap-3 py-0.5 text-ink-muted"><span>Senza dettaglio (mesi stimati, arrotondamenti)</span><span className="tabular-nums">{eur(altro)}</span></li>}
                         </ul>
                       )}
-                      <p className="mt-1 text-xs text-ink-muted">A destra gli euro per rotta e il peso sul costo di una rotta; sotto ogni nome gli euro spesi.{fornitori && <> <Link className="underline" href={fornitori}>Vedi i fornitori uno per uno</Link>.</>}</p>
+                      <p className="mt-1 text-xs text-ink-muted">{dentro.length > 0 && "A destra gli euro per rotta e il peso sul costo di una rotta; sotto ogni nome gli euro spesi."}{fornitori && <> <Link className="underline" href={fornitori}>Vedi i fornitori uno per uno</Link>.</>}</p>
                     </div>
                   )}
                 </li>
