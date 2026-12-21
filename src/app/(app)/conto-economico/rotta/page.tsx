@@ -7,7 +7,8 @@ import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { BadgeDato } from "@/components/BadgeDato";
-import { BarraParti, ColonnePezzi, LineeMese, ScaricaExcel, VediNumeri, type PuntoMese } from "@/components/panoramica/Grafici";
+import { ColonnePezzi, LineeMese, ScaricaExcel, VediNumeri, type PuntoMese } from "@/components/panoramica/Grafici";
+import { CostoPerMese, type PeriodoBarra, type VoceBarra } from "./CostoPerMese";
 import { COLORI } from "@/components/panoramica/colori";
 import type { Formato } from "@/components/panoramica/formati";
 import { Quota } from "@/components/Quota";
@@ -21,8 +22,11 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export const metadata = { title: "Quanto costa una rotta? — FleetDSP" };
 
-/** le tre voci grandi del costo di una rotta: le altre nei grafici stanno in «tutto il resto» */
-const GRANDI = ["personale", "furgoni", "carburante"] as const;
+/**
+ * Ogni voce ha il suo colore, sempre lo stesso in tutti i grafici della pagina e per i due clienti (titolare 21/12/2026: niente
+ * «tutto il resto», ogni voce con il suo nome). Gli «altri costi» sono in grigio, e si aprono per dire di cosa sono fatti.
+ */
+const COLORE_VOCE: Record<VoceRotta, string> = { personale: COLORI.blu, furgoni: COLORI.arancio, carburante: COLORI.acqua, elettricita: COLORI.giallo, pedaggi: COLORI.rosa, parcheggi: COLORI.verde, altri: "#8b95a3" };
 const eur2 = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 // sempre con il punto delle migliaia, anche a quattro cifre: «8.306» accanto a «10.333»
 const MIGLIAIA = { useGrouping: "always" } as unknown as Intl.NumberFormatOptions;
@@ -86,8 +90,29 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
   const nomeMese = (m: MeseCosti, ok: boolean) => `${soloMese(m.mese)}${ok ? "" : " *"}`;
   const notaFuori = fuori.length ? `* Fuori dalla media: ${fuori.map((m) => `${meseCorto(m.mese)} (${(infoMese(m).nota ?? "manca qualcosa").replace(/\.$/, "").replace(/^M/, "m").replace(/^L/, "l")})`).join("; ")}. Dove il dato manca c'è «—» (in Excel la cella è vuota): non è zero.` : undefined;
   const se = (ok: boolean, v: number | null | undefined) => (ok ? v ?? null : null);
-  const restoDi = (x: { totale: number | null; voci: Partial<Record<VoceRotta, number | null>> }) => (x.totale === null ? null : Math.max(0, Math.round((x.totale - GRANDI.reduce((a, v) => a + (x.voci[v] ?? 0), 0)) * 100) / 100));
   const file = (cosa: string) => `${cosa} ${nome} ${anno}`;
+
+  // «Di cosa è fatto il costo di una rotta»: la media dei mesi buoni e ogni mese, voce per voce (gli altri costi con il loro dettaglio)
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const voceBarra = (v: VoceRotta, valore: number | null | undefined, dentro?: { nome: string; valore: number }[]): VoceBarra =>
+    ({ chiave: v, nome: ETICHETTA_ROTTA[v], colore: COLORE_VOCE[v], scuro: v === "elettricita", valore: valore ?? null, ...(v === "altri" ? { dentro: dentro ?? [] } : {}) });
+  const dentroMese = (m: MeseCosti) => (m.rotte ? (d.altri[m.mese] ?? []).map((x) => ({ nome: x.nome, valore: r2(x.euro / m.rotte!), euro: x.euro })) : []);
+  // per la media: le tipologie sommate sui mesi buoni che hanno la voce, divise per le rotte di quegli stessi mesi
+  const dentroMedia = (() => {
+    const rotte = p.voci.altri?.rotte ?? 0, per = new Map<string, number>();
+    for (const m of d.mesi) if (meseBuono(m) && "altri" in m.costi) for (const x of d.altri[m.mese] ?? []) per.set(x.nome, (per.get(x.nome) ?? 0) + x.euro);
+    return rotte ? [...per].map(([n, e]) => ({ nome: n, valore: r2(e / rotte), euro: r2(e) })).sort((a, b) => b.euro - a.euro) : [];
+  })();
+  const sommaMedia = r2(voci.reduce((t, v) => t + (p.voci[v]?.perRotta ?? 0), 0));
+  const periodiBarra: PeriodoBarra[] = p.mesi.length === 0 ? [] : [
+    { chiave: "media", pillola: "Media", titolo: `Media di ${quando}`, sotto: `${num(p.rotte)} rotte`, buono: true, totale: p.totale, voci: voci.map((v) => voceBarra(v, p.voci[v]?.perRotta, dentroMedia)),
+      nota: p.totale !== null && Math.abs(sommaMedia - p.totale) >= 0.01 ? `${parziali.map((v) => ETICHETTA_ROTTA[v]).join(" e ")}: ${parziali.length === 1 ? "c'è" : "ci sono"} solo in alcuni mesi, e ${parziali.length === 1 ? "è divisa" : "sono divise"} per le rotte di quei mesi. Per questo le voci sommate danno ${eur2(sommaMedia)} € e non ${eur2(p.totale)} €.` : undefined },
+    ...righe.map(({ m, x, ok }): PeriodoBarra => ({
+      chiave: m.mese, pillola: meseCorto(m.mese).slice(0, 3), titolo: etichettaMese(m.mese), sotto: m.rotte === null ? "rotte: il dato manca" : `${num(m.rotte)} rotte${m.intero ? "" : ", non tutto il mese"}`, buono: ok,
+      perche: ok ? undefined : (infoMese(m).nota ?? "").replace(/^Mancano: /, "Manca: "), totale: ok ? x.totale : null,
+      voci: ok ? voci.filter((v) => v in m.costi).map((v) => voceBarra(v, x.voci[v], dentroMese(m))) : [],
+    })),
+  ];
   // le rotte di Amazon possono avere il mezzo (cargo bike: due blocchi = una rotta): allora si scrivono con un decimale
   const fRotte: Formato = d.mesi.some((m) => m.rotte !== null && m.rotte % 1 !== 0) ? "numero1" : "numero";
   const tuttoColonne = ["Mese", "Rotte", "Ricavo per rotta", ...voci.map((v) => `${ETICHETTA_ROTTA[v]} per rotta`), "Costo per rotta", "Resta per rotta"];
@@ -124,12 +149,9 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
                 sotto={p.voci[v] ? `${eur0(p.voci[v]!.euro)} € su ${num(p.voci[v]!.rotte)} rotte${p.voci[v]!.mesi < p.mesi.length ? ` (${p.voci[v]!.mesi} mesi su ${p.mesi.length})` : ""}` : "il dato non c'è"} href="#mesi" />
             ))}
           </div>
-          <div className="card p-4 md:p-5">
-            <h2 className="mb-2 flex items-center text-[17px] font-semibold">Di cosa è fatto il costo di una rotta<Guida cosa={`Il costo medio di una rotta di ${nome} diviso nelle sue voci.`} da="Gli stessi numeri delle tessere qui sopra." come="Ogni voce in euro per rotta; «tutto il resto» sono le voci piccole sommate (elettricità, pedaggi, parcheggi, altri costi)." perche="Per vedere a colpo d'occhio dove vanno i soldi di una rotta." /></h2>
-            <BarraParti formato="euro2" descrizione={`Costo di una rotta di ${nome} diviso per voce`} parti={[
-              ...(["personale", "furgoni", "carburante"] as const).map((v) => ({ nome: ETICHETTA_ROTTA[v], valore: p.voci[v]?.perRotta ?? 0 })),
-              { nome: "Tutto il resto", valore: Math.max(0, Math.round(((p.totale ?? 0) - (["personale", "furgoni", "carburante"] as const).reduce((x, v) => x + (p.voci[v]?.perRotta ?? 0), 0)) * 100) / 100) },
-            ].filter((x) => x.valore > 0)} />
+          <div id="voci" className="card scroll-mt-28 p-4 md:p-5">
+            <h2 className="mb-2 flex items-center text-[17px] font-semibold">Di cosa è fatto il costo di una rotta<Guida cosa={`Il costo di una rotta di ${nome} diviso nelle sue voci: la media dei mesi buoni e, scegliendo in alto, ogni mese.`} da="Gli stessi numeri delle tessere qui sopra e della tabella mese per mese: le voci del Conto economico divise per le rotte dello stesso mese." come={`Ogni voce in euro per rotta, con il suo peso sul costo di una rotta. Ogni voce ha il suo nome e il suo colore, sempre lo stesso.${cliente === "gls" ? " Toccando «Altri costi» si vede di cosa sono fatti, tipologia per tipologia, come li scrive la contabilità." : ""}`} perche="Per vedere a colpo d'occhio dove vanno i soldi di una rotta, e se un mese è diverso dagli altri." /></h2>
+            <CostoPerMese periodi={periodiBarra} fornitori="/costi/consuntivo#fornitori" />
           </div>
         </>
       )}
@@ -211,10 +233,10 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
                 totale={[`Totale dei mesi buoni (${p.mesi.length})`, p.rotte, p.ricavo, p.totale, p.margine]} nota={notaFuori} />
             </div>
             <div className="min-w-0">
-              <h3 className="mb-2 flex items-center text-[15px] font-semibold">Di cosa è fatto il costo, mese per mese<Guida cosa="Una colonna per mese: il costo di una rotta diviso nelle sue voci." da="Gli stessi numeri della tabella completa qui sotto." come="Ogni voce del mese ÷ le rotte del mese. «Tutto il resto» sono le voci piccole sommate (elettricità, pedaggi, parcheggi, altri costi): una per una le trovi in «Vedi i numeri»." perche="Quando il costo di una rotta sale, fa vedere quale voce lo ha fatto salire." /></h3>
+              <h3 className="mb-2 flex items-center text-[15px] font-semibold">Di cosa è fatto il costo, mese per mese<Guida cosa="Una colonna per mese: il costo di una rotta diviso nelle sue voci, con gli stessi colori della barra in alto." da="Gli stessi numeri della tabella completa qui sotto." come="Ogni voce del mese ÷ le rotte del mese. Toccando una colonna si leggono tutte le voci del mese." perche="Quando il costo di una rotta sale, fa vedere quale voce lo ha fatto salire." /></h3>
               <ColonnePezzi formato="euro2" altezza={220} descrizione={`Costo di una rotta di ${nome} diviso per voce, mese per mese`}
-                serie={[...GRANDI.map((v, i) => ({ nome: ETICHETTA_ROTTA[v], colore: [COLORI.blu, COLORI.arancio, COLORI.acqua][i] })), { nome: "Tutto il resto", colore: COLORI.giallo }]}
-                periodi={righe.map(({ m, x, ok }, i) => ({ chiave: m.mese, etichetta: punti[i].etichetta, nome: punti[i].nome, pieno: ok, nota: punti[i].nota, parti: ok ? [...GRANDI.map((v) => x.voci[v] ?? null), restoDi(x)] : [null, null, null, null] }))} />
+                serie={voci.map((v) => ({ nome: ETICHETTA_ROTTA[v], colore: COLORE_VOCE[v] }))}
+                periodi={righe.map(({ m, x, ok }, i) => ({ chiave: m.mese, etichetta: punti[i].etichetta, nome: punti[i].nome, pieno: ok, nota: punti[i].nota, parti: voci.map((v) => (ok && v in m.costi ? x.voci[v] ?? null : null)) }))} />
               <VediNumeri file={file("Costo per rotta voce per voce")} colonne={["Mese", ...voci.map((v) => ETICHETTA_ROTTA[v]), "Costo per rotta"]} formati={[null, ...voci.map(() => "euro2" as const), "euro2"]}
                 righe={righe.map(({ m, x, ok }) => [nomeMese(m, ok), ...voci.map((v) => (ok && v in m.costi ? x.voci[v] ?? null : null)), se(ok, x.totale)])}
                 totale={[`Totale dei mesi buoni (${p.mesi.length})`, ...voci.map((v) => p.voci[v]?.perRotta ?? null), p.totale]} nota={notaFuori} />

@@ -167,7 +167,7 @@ export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget>
     db.harmonyGiorno.aggregate({ where: { data: { gte: da, lte: oggi } }, _max: { aggiornatoIl: true }, _count: { _all: true } }).catch(() => null),
   ]);
   const versione = [giro._max.aggiornatoIl?.toISOString() ?? "", giro._count._all, forecast._max.caricatoIl?.toISOString() ?? "", forecast._count._all, harmony?._max.aggiornatoIl?.toISOString() ?? "", harmony?._count._all ?? 0].join("|");
-  const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", oggi, versione], { revalidate: 3600 })();
+  const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", "2", oggi, versione], { revalidate: 3600 })();
   // rotte annullate in ritardo da Amazon (Harmony): solo i giorni in cui il dato c'è, DLZ3 in DLZ2 e DVN5/DVN6 in DVN1
   const ieri = addGiorni(oggi, -1); // la domenica «ieri» è nella settimana prima: si legge da lì
   const annullate = await db.harmonyGiorno.findMany({ where: { data: { gte: ieri < da ? ieri : da, lte: oggi }, annullateAmzl: { not: null } }, select: { data: true, stazione: true, annullateAmzl: true, annullateTipi: true } }).catch(() => []);

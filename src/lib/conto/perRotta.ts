@@ -1,5 +1,7 @@
 import "server-only";
+import { db } from "@/lib/db";
 import { contoEconomico } from "@/lib/conto/dati";
+import { gruppoGls } from "@/domain/consuntivo/completo";
 import { rotteDsMese } from "@/lib/conto/perche";
 import { rotteGls } from "@/lib/gls/mandati";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
@@ -7,7 +9,29 @@ import { divisioneNota, meseIntero, type RotteMese } from "@/domain/gls/rotte";
 import type { MeseCosti } from "@/domain/conto/perRotta";
 
 export type Cliente = "amazon" | "gls";
-export type CostiPerRotta = { cliente: Cliente; ds: string | null; anno: string; mesi: MeseCosti[]; /** GLS: le rotte dei mandati, mese per mese */ rotteGls: RotteMese[] };
+/** Di cosa è fatta una voce in un mese: nome (la tipologia di costo della contabilità) ed euro. */
+export type DentroVoce = { nome: string; euro: number };
+export type CostiPerRotta = { cliente: Cliente; ds: string | null; anno: string; mesi: MeseCosti[]; /** GLS: le rotte dei mandati, mese per mese */ rotteGls: RotteMese[]; /** GLS: di cosa sono fatti gli «altri costi» di ogni mese con la contabilità (AAAA-MM) */ altri: Record<string, DentroVoce[]> };
+
+/** «ALBERGHI» → «Alberghi»; le sigle corte restano maiuscole («PC», «DPI»). */
+const nomeTipologia = (s: string) => { const t = s.trim(); return !t ? "Senza tipologia" : t.length <= 3 ? t.toUpperCase() : t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); };
+/**
+ * Gli «altri costi» di GLS mese per mese, divisi per tipologia di costo della contabilità (alberghi, software, DPI…): le stesse
+ * righe e la stessa regola (`gruppoGls`) del Conto economico, quindi sommate danno la voce «Altri costi» del mese. La somma la
+ * fa il database; niente nomi di fornitori (si vedono in Costi → Consuntivo).
+ */
+async function altriCostiGls(anno: string): Promise<Record<string, DentroVoce[]>> {
+  const righe = await db.consuntivoRiga.groupBy({ by: ["mese", "categoria", "tipologia", "fornitore"], where: { anno: Number(anno), cdc: "5565", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []);
+  const per = new Map<string, Map<string, number>>();
+  for (const r of righe) {
+    if (gruppoGls(r.categoria, r.tipologia, r.fornitore) !== "ALTRO") continue;
+    const m = `${anno}-${String(r.mese).padStart(2, "0")}`, nome = nomeTipologia(r.tipologia || r.categoria);
+    const x = per.get(m) ?? per.set(m, new Map()).get(m)!;
+    x.set(nome, (x.get(nome) ?? 0) + Number(r._sum.accantonato ?? 0) + Number(r._sum.effettivo ?? 0));
+  }
+  return Object.fromEntries([...per].map(([m, x]) => [m, [...x].map(([nome, euro]) => ({ nome, euro: Math.round(euro * 100) / 100 })).filter((d) => d.euro !== 0).sort((a, b) => b.euro - a.euro)]));
+}
+
 
 /**
  * I costi del Conto economico e le rotte dello stesso mese, per Amazon (tutta, o una station) o per GLS: i conti li fa
@@ -17,7 +41,7 @@ export async function costiPerRotta(cliente: Cliente, anno: string, ds: string |
   const da = `${anno}-01`, a = `${anno}-12`;
   const conti = await contoEconomico(da, a);
   if (cliente === "gls") {
-    const rotte = await rotteGls(da, a);
+    const [rotte, altri] = await Promise.all([rotteGls(da, a), altriCostiGls(anno)]);
     const per = new Map(rotte.map((r) => [r.mese, r])), ultimo = rotte.reduce((m, r) => (r.ultimo > m ? r.ultimo : m), "");
     const mesi = conti.map((c): MeseCosti | null => {
       const g = c.gls, r = per.get(c.mese);
@@ -39,7 +63,7 @@ export async function costiPerRotta(cliente: Cliente, anno: string, ds: string |
         mancanti, stime: g.completezza?.stime.filter((s) => !s.startsWith("ricavi")) ?? [],
       };
     }).filter((m): m is MeseCosti => m !== null);
-    return { cliente, ds: null, anno, mesi, rotteGls: rotte };
+    return { cliente, ds: null, anno, mesi, rotteGls: rotte, altri };
   }
   const rotte = await rotteDsMese(da, a);
   const mesi = conti.map((c): MeseCosti | null => {
@@ -55,5 +79,5 @@ export async function costiPerRotta(cliente: Cliente, anno: string, ds: string |
       mancanti: [...(k?.mancanti ?? []), ...(k?.ricaviFinoAl ? [`fatture solo fino al ${k.ricaviFinoAl.split("-").reverse().join("/")}`] : [])], stime: k?.stime ?? [],
     };
   }).filter((m): m is MeseCosti => m !== null);
-  return { cliente, ds, anno, mesi, rotteGls: [] };
+  return { cliente, ds, anno, mesi, rotteGls: [], altri: {} };
 }
