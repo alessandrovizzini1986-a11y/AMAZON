@@ -60,12 +60,19 @@ describe("ogni «Vedi i numeri» si scarica", () => {
 describe("Quanto costa una rotta: mese per mese con i grafici", () => {
   const pagina = readFileSync("src/app/(app)/conto-economico/rotta/page.tsx", "utf8");
   it("le ancore a cui puntano le altre pagine ci sono ancora", () => {
-    for (const id of ['id="mesi"', 'id="energia"', 'id="energia-mesi"', 'id="euro"']) expect(pagina).toContain(id);
+    for (const id of ['id="mesi"', 'id="energia"', 'id="energia-mesi"', 'id="euro"', 'id="voci"']) expect(pagina).toContain(id);
   });
   it("ogni sezione mese per mese ha un grafico, i numeri e il file", () => {
     expect(pagina.match(/<LineeMese/g)?.length).toBe(3);
     expect(pagina.match(/<ColonnePezzi/g)?.length).toBe(1);
     expect(pagina.match(/<VediNumeri/g)?.length).toBe(4);
     expect(pagina.match(/<ScaricaExcel/g)?.length).toBe(2);
+  });
+  it("il costo di una rotta si vede per ogni mese, e non c'è più un «tutto il resto» che nasconde le voci", () => {
+    expect(pagina).toContain("<CostoPerMese");
+    expect(pagina).not.toContain("Tutto il resto");
+    const barra = readFileSync("src/app/(app)/conto-economico/rotta/CostoPerMese.tsx", "utf8");
+    expect(barra).toContain("cosa c&apos;è dentro"); // gli altri costi si aprono
+    expect(barra).toContain("Costo di una rotta"); // la riga del totale
   });
 });
