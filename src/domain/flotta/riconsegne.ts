@@ -141,3 +141,39 @@ export function leggiTarghe(testo: string): { targhe: string[]; strane: string[]
   const pezzi = [...new Set(testo.toUpperCase().split(/[\s,;]+/).map((x) => x.replace(/[^A-Z0-9]/g, "")).filter(Boolean))];
   return { targhe: pezzi, strane: pezzi.filter((t) => !/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(t)) };
 }
+
+/**
+ * Le riconsegne in una riga, per le pagine dove si guarda ogni mattina (titolare 21/12/2026: «io la pagina della restituzione
+ * non la vedo»: era una scheda dentro Mezzi, e lui entra dalla prima pagina e dai Mezzi in una schermata). Conta solo le
+ * restituzioni ai noleggiatori ancora senza esito; gli spostamenti tra station restano nella pagina. `station` = solo quella.
+ */
+export type RiconsegneInBreve = {
+  /** furgoni che tornano oggi e non hanno ancora un esito */
+  oggi: number;
+  /** furgoni dei giorni passati di cui nessuno ha ancora scritto com'è andata */
+  arretrati: number;
+  /** il prossimo giorno con restituzioni, dopo oggi */
+  prossimo: { giorno: string; furgoni: number } | null;
+  /** tutti i furgoni ancora da restituire, da oggi in poi e arretrati */
+  restano: number;
+};
+export function riconsegneInBreve(righe: Pick<RigaRiconsegna, "giorno" | "station" | "tipo" | "quantita" | "stato" | "fatti">[], oggi: string, station?: string | null): RiconsegneInBreve {
+  const aperte = righe.filter((r) => r.tipo === "RESTITUZIONE" && r.stato === "DA_FARE" && (!station || r.station === station));
+  const somma = (rs: typeof aperte) => rs.reduce((a, r) => a + r.quantita, 0);
+  const dopo = [...new Set(aperte.filter((r) => r.giorno > oggi).map((r) => r.giorno))].sort()[0];
+  return {
+    oggi: somma(aperte.filter((r) => r.giorno === oggi)), arretrati: somma(aperte.filter((r) => r.giorno < oggi)),
+    prossimo: dopo ? { giorno: dopo, furgoni: somma(aperte.filter((r) => r.giorno === dopo)) } : null, restano: somma(aperte),
+  };
+}
+
+/** La frase da mostrare, come la direbbe chi segue i mezzi. Niente da restituire = niente frase. */
+export function fraseRiconsegne(b: RiconsegneInBreve): string | null {
+  if (!b.restano) return null;
+  const f = (n: number) => (n === 1 ? "1 furgone" : `${n} furgoni`);
+  const pezzi: string[] = [];
+  if (b.oggi) pezzi.push(`Oggi ${b.oggi === 1 ? "torna" : "tornano"} ai noleggiatori ${f(b.oggi)}.`);
+  if (b.arretrati) pezzi.push(`Di ${f(b.arretrati)} dei giorni scorsi nessuno ha ancora scritto se ${b.arretrati === 1 ? "è tornato" : "sono tornati"}.`);
+  if (b.prossimo) pezzi.push(`${b.oggi ? "Poi" : "Il prossimo rientro è"} ${giornoLungo(b.prossimo.giorno).toLowerCase()}: ${f(b.prossimo.furgoni)}.`);
+  return pezzi.join(" ");
+}
