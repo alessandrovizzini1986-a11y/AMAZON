@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { andamentoRotte, visteWidget } from "@/domain/inizioWidget";
+import { confrontoSettimana, type RigaForecast, type RigaRotta } from "@/lib/portale-sync/rotte-vs-forecast";
+import { rotteWidget } from "@/lib/portale-sync/rotte-widget";
+import { addGiorni } from "@/domain/forecast/settimane";
+import type { GiornoStorico } from "@/domain/forecast/previsioneRotte";
+
+// Dati inventati. Settimana Amazon 2026-W50: domenica 06/12 - sabato 12/12. «Oggi» = martedì 08/12.
+const OGGI = "2026-12-08", IERI = "2026-12-07";
+const t = (data: string, stazione: string, tid: string, tipo: string, pacchi = 50, partenza: string | null = null): RigaRotta => ({ data, stazione, transporter_id: tid, tipo_servizio: tipo, pacchi_consegnati: pacchi, partenza });
+const n = (data: string, s: string, tipo: string, quante: number, pacchi = 50, partenza: string | null = null) => Array.from({ length: quante }, (_, i) => t(data, s, `${tipo}${i}`, tipo, pacchi, partenza));
+const f3 = (data: string, stazione: string, next: number, same: number, mfn: number): RigaForecast => ({ data, stazione, next, same, mfn });
+
+describe("il widget delle rotte di «In breve»", () => {
+  const rotte = [...n(IERI, "DER1", "Standard Parcel", 8), ...n(IERI, "DER1", "", 2), ...n(IERI, "DER1", "MFN Pickup - Large Full Van", 3, 0), ...n(IERI, "DER1", "Sameday Parcel", 4, 30, `${IERI}T07:00:00.000Z`), ...n(IERI, "DLO2", "Standard Parcel", 21)];
+  const live = [...n(OGGI, "DER1", "Standard Parcel", 6, 0), ...n(OGGI, "DER1", "", 1, 0), ...n(OGGI, "DER1", "MFN Pickup - Large Full Van", 2, 0)];
+  const settimana = confrontoSettimana(rotte, [f3(IERI, "DER1", 10, 4, 2), f3(IERI, "DLO2", 20, 0, 0), f3(OGGI, "DER1", 7, 0, 2), f3(OGGI, "DLO2", 6, 0, 0)], OGGI, { coperti: new Set([`${IERI}|DER1`, `${IERI}|DLO2`]), live });
+  const s = (giallo: number, rosso: number) => ({ giallo: -99, rosso: -99, campione: 100, next: { giallo, rosso, campione: 100 } });
+  const soglie = { dal: "2026-01-01", al: IERI, giorno: { totale: s(-5, -10), ds: ["DER1", "DLO2", "DLZ2"].map((d) => ({ ds: d, ...s(-5, -10) })) }, settimana: { giorni: 1, totale: s(-3, -15), ds: ["DER1", "DLO2", "DLZ2"].map((d) => ({ ds: d, ...s(-15, -25) })) } };
+  const w = rotteWidget({ settimana, registroOggi: [{ stazione: "DER1", esito: "ok" }], ds: ["DER1", "DLO2", "DLZ2"], alle: `${OGGI}T13:05:00.000Z`, ieri: IERI, lateCancel: new Map([[`${IERI}|DER1`, 3], [`${IERI}|DLO2`, 0]]), soglie });
+  const v = visteWidget(w);
+
+  it("settimana: Next contro le previste, same day, ritiri, altre e annullate, station per station e in totale", () => {
+    expect(v.settimana.righe[0]).toEqual({ ds: "DER1", next: 8, previste: 10, differenza: -2, pct: -20, same: 4, swa: 3, altre: 2, totale: 17, annullate: 3, colore: "giallo" });
+    expect(v.settimana.righe[1]).toMatchObject({ ds: "DLO2", next: 21, differenza: 1, pct: 5, colore: "verde", annullate: 0 });
+    expect(v.settimana.totale).toMatchObject({ ds: "Totale", next: 29, previste: 30, differenza: -1, totale: 38, annullate: 3, colore: "giallo" }); // −3,3% sotto la soglia gialla del totale (−3)
+    expect([v.settimana.giorno, v.settimana.giorniChiusi]).toEqual([IERI, 1]);
+  });
+  it("il semaforo è sulle sole Next: la soglia di tutte le rotte non conta", () => {
+    expect(v.settimana.righe[0].colore).toBe("giallo"); // −20% contro giallo −15 e rosso −25 delle Next (con le soglie di tutte le rotte, −99, sarebbe verde)
+    const senza = visteWidget({ ...w, soglie: null });
+    expect(senza.settimana.righe.every((r) => r.colore === null)).toBe(true); // senza soglie nessun colore, mai verde
+  });
+  it("i conti tornano: next + same + swa + altre = totale, in ogni riga", () => {
+    for (const r of [...v.settimana.righe, v.settimana.totale, ...v.oggi!.righe, v.oggi!.totale]) if (r.totale !== null) expect((r.next ?? 0) + (r.same ?? 0) + (r.swa ?? 0) + (r.altre ?? 0)).toBe(r.totale);
+  });
+  it("oggi: le rotte del giro, provvisorie; una station non letta e una senza dati restano a «—», mai a zero", () => {
+    expect(v.oggi).toMatchObject({ chi: "oggi", giorno: OGGI, alle: `${OGGI}T13:05:00.000Z` });
+    expect(v.oggi!.righe[0]).toMatchObject({ ds: "DER1", next: 6, previste: 7, differenza: -1, swa: 2, altre: 1, totale: 9, annullate: null, colore: "rosso" }); // −14,3% sotto il rosso (−10)
+    expect(v.oggi!.righe[1]).toEqual({ ds: "DLO2", next: null, previste: null, differenza: null, pct: null, same: null, swa: null, altre: null, totale: null, annullate: null, colore: null });
+    expect(v.settimana.righe[2].totale).toBeNull();
+  });
+  it("chi ha una station vede solo la sua: i numeri delle altre non escono", () => {
+    const mia = visteWidget(w, "DLO2");
+    expect(mia.settimana.righe.map((r) => r.ds)).toEqual(["DLO2"]);
+    expect(mia.settimana.totale).toMatchObject({ ds: "DLO2", next: 21, totale: 21 });
+    expect(JSON.stringify(mia)).not.toContain("DER1");
+    expect(mia.oggi).toBeNull(); // la sua station oggi non è stata letta
+    expect(visteWidget(w, "DER1").oggi?.totale).toMatchObject({ ds: "DER1", next: 6 });
+  });
+  it("senza il giro di oggi «Oggi» non c'è", () => {
+    const senzaOggi = rotteWidget({ settimana: confrontoSettimana(rotte, [f3(IERI, "DER1", 10, 4, 2)], OGGI, { coperti: new Set([`${IERI}|DER1`]) }), registroOggi: [], ds: ["DER1"], alle: null, ieri: IERI });
+    expect(visteWidget(senzaOggi).oggi).toBeNull();
+  });
+});
+
+describe("il grafico di andamento", () => {
+  // forecast 100 al giorno, rotte 95; un anno fa 90. «Oggi» mercoledì 16/12/2026: la settimana in corso comincia domenica 13/12
+  const oggi = "2026-12-16";
+  const g = (data: string, ds: string, rotte: number | null, uso: number | null): GiornoStorico => ({ data, ds, rotte, fonte: rotte === null ? null : "fattura", uso, settimana: uso, prima: uso });
+  const giorni: GiornoStorico[] = [];
+  for (let i = 1; i <= 40; i++) { const d = addGiorni(oggi, -i); giorni.push(g(d, "DER1", 95, 100), g(addGiorni(d, -364), "DER1", 90, null)); }
+  it("le ultime settimane complete, senza quella in corso; previste e un anno fa negli stessi giorni", () => {
+    const a = andamentoRotte(giorni, oggi, ["DER1"], 4);
+    expect(a.map((x) => x.domenica)).toEqual(["2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"]);
+    expect(a.at(-1)).toEqual({ domenica: "2026-12-06", rotte: 665, previste: 700, unAnnoFa: 630, nota: null });
+  });
+  it("le previste che non coprono tutti i giorni non si disegnano, e si dice perché; una settimana senza rotte manca", () => {
+    const monchi = giorni.map((x) => (x.data === "2026-12-08" ? { ...x, uso: null } : x));
+    const u = andamentoRotte(monchi, oggi, ["DER1"], 1)[0];
+    expect([u.rotte, u.previste, u.unAnnoFa]).toEqual([665, null, 630]);
+    expect(u.nota).toContain("previste da Amazon non coprono");
+    expect(andamentoRotte(giorni, oggi, ["DLO2"], 1)[0]).toMatchObject({ rotte: null, previste: null, unAnnoFa: null });
+  });
+  it("un anno fa: settimana piena contro settimana piena; una station che allora non c'era fa mancare il confronto, non è zero", () => {
+    // un giorno di un anno fa senza righe (in fattura: nessuna rotta) non toglie la linea
+    expect(andamentoRotte(giorni.filter((x) => x.data !== "2025-12-09"), oggi, ["DER1"], 1)[0].unAnnoFa).toBe(540);
+    // DLO2 c'è quest'anno ma non un anno fa
+    const due = [...giorni, ...Array.from({ length: 7 }, (_, i) => g(addGiorni("2026-12-06", i), "DLO2", 50, 50))];
+    const u = andamentoRotte(due, oggi, ["DER1", "DLO2"], 1)[0];
+    expect([u.rotte, u.previste, u.unAnnoFa]).toEqual([1015, 1050, null]);
+    expect(u.nota).toContain("di un anno fa non ho le rotte di DLO2");
+  });
+});
+
+describe("la pagina «In breve» con il widget", () => {
+  const pagina = readFileSync("src/app/(app)/inizio/page.tsx", "utf8"), widget = readFileSync("src/app/(app)/inizio/WidgetRotte.tsx", "utf8");
+  it("legge gli stessi numeri del connettore e tiene le ancore", () => {
+    expect(pagina).toContain("rotteWidgetAdesso()");
+    expect(pagina).not.toContain("process.env"); // nessun aggancio di prova rimasto nella pagina
+    for (const id of ['id="andamento"', 'id="furgoni"', 'id="persone"', 'id="station"']) expect(pagina).toContain(id);
+    expect(widget).toContain('id="rotte"');
+  });
+  it("sul telefono resta una griglia, ha la riga del totale e spiega le sigle", () => {
+    expect(widget).toContain('data-tabella="larga"');
+    expect(widget).toContain("<tfoot>");
+    expect(widget).toContain("Next = rotte del giorno dopo");
+    expect(widget).toContain("sr-only"); // il semaforo non è solo un colore
+  });
+});
