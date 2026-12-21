@@ -6,6 +6,12 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { datiInizio } from "@/lib/inizio";
+import { puoGiro, rotteWidgetAdesso } from "@/lib/portale-sync/server";
+import { visteWidget } from "@/domain/inizioWidget";
+import { numeroSettimana } from "@/domain/forecast/settimane";
+import { LineeSerie, VediNumeri } from "@/components/panoramica/Grafici";
+import { COLORI } from "@/components/panoramica/colori";
+import { WidgetRotte } from "./WidgetRotte";
 import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
 import { puoAprire } from "@/components/navModel";
 import { dsAmazon } from "@/domain/fatture/fatturato";
@@ -64,7 +70,8 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const user = await requireUser();
   const sp = await searchParams;
   const vedeRotte = !!user.superAdmin || can(user, "forecast.view"), vedeFurgoni = can(user, "dashboard.station"), vedePersone = !!user.superAdmin;
-  const d = await datiInizio();
+  // il widget legge gli stessi numeri del connettore (rotte di oggi dal giro comprese): se non si leggono, il resto della pagina resta
+  const [d, widget, faGiro] = await Promise.all([datiInizio(), vedeRotte ? rotteWidgetAdesso().catch(() => null) : null, vedeRotte ? puoGiro(user).catch(() => false) : false]);
   // chi ha una station vede la sua; gli altri scelgono
   const tutte = user.role === "ADMIN" || !!user.superAdmin;
   const mia = !tutte && user.stationId ? dsAmazon((await db.station.findUnique({ where: { id: user.stationId }, select: { code: true } }))?.code ?? "") : null;
@@ -78,6 +85,18 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const f = scelta ? d.furgoni.perDs.find((x) => x.ds === scelta)! : d.furgoni.totale;
   const p = scelta ? d.persone.perDs.find((x) => x.ds === scelta)! : d.persone.totale;
   const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0);
+  const viste = widget ? visteWidget(widget, mia) : null;
+  // il grafico di andamento: le ultime dodici settimane complete, per tutte le station o per quella scelta
+  const andamento = scelta ? d.andamento.perDs[scelta] ?? [] : d.andamento.tutte;
+  const somma = (k: "rotte" | "previste" | "unAnnoFa") => { const con = andamento.filter((x) => x[k] !== null); return con.length === andamento.length && con.length ? con.reduce((t, x) => t + x[k]!, 0) : null; };
+  const pillole = tutte ? (
+    <nav aria-label="Scegli la station" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap">
+      {[null, ...d.ds].map((x) => (
+        <Link key={x ?? "tutte"} href={x ? `/inizio?ds=${x}#andamento` : "/inizio#andamento"} aria-current={scelta === x ? "page" : undefined} scroll={false}
+          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${scelta === x ? "border-brand bg-brand text-white" : "border-line bg-surface text-ink hover:border-brand"}`}>{x ?? "Tutte le station"}</Link>
+      ))}
+    </nav>
+  ) : null;
   const fotoDal = d.fotoDal ? data(d.fotoDal, { day: "numeric", month: "long", year: "numeric" }) : null;
   const allora = meseAnno(d.persone.meseAnnoPrima);
   const porte = [
@@ -97,39 +116,46 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       <header className="mb-5">
         <h1 className="text-[32px] font-bold leading-tight tracking-[-0.02em] md:text-[40px]">Come va?</h1>
         <p className="mt-1 max-w-3xl text-[15px] text-ink-muted" id="settimana">
-          {s.inCorso ? <>Le rotte sono quelle di questa settimana fino a ieri, {periodo}: i confronti sono con gli stessi giorni della settimana prima e di un anno fa.</> : <>Le rotte sono quelle dell&apos;ultima settimana completa, {periodo}. Quella nuova è appena cominciata.</>}
-          {" "}Furgoni e persone sono quelli di oggi.
+          Le rotte di oggi arrivano dal giro del portale e sono provvisorie; quelle della settimana sono i giorni già chiusi. Furgoni e persone sono quelli di oggi.
         </p>
         {d.falliti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Non sono riuscito a leggere: {d.falliti.join(", ")}. Dove vedi «—» il numero manca, non è zero.</p>}
-        {tutte && (
-          <nav aria-label="Scegli la station" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
-            {[null, ...d.ds].map((x) => (
-              <Link key={x ?? "tutte"} href={x ? `/inizio?ds=${x}` : "/inizio"} aria-current={scelta === x ? "page" : undefined} scroll={false}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${scelta === x ? "border-brand bg-brand text-white" : "border-line bg-surface text-ink hover:border-brand"}`}>{x ?? "Tutte le station"}</Link>
-            ))}
-          </nav>
-        )}
       </header>
       {can(user, "vehicle.manage") && <div className="mb-4"><RiconsegneInEvidenza station={scelta} riquadro /></div>}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {vedeRotte && (
-          <Scheda id="rotte" domanda="Stanno tagliando le rotte?" numero={num(r.rotte)} unita={`rotte fatte${dove}, ${periodo}`} href="/portale-amazon#forecast" vai="Vedi le rotte giorno per giorno"
-            guida={<Guida cosa="quante rotte abbiamo fatto nella settimana, e se sono più o meno di quelle che Amazon aveva previsto, di quelle della settimana prima e di quelle di un anno fa" da="le fatture di Amazon; per i giorni non ancora fatturati, le rotte pagate che Amazon mostra nel portale. Le rotte annullate la mattina sono quelle che Amazon paga a parte come annullate in ritardo" come="si confrontano gli stessi giorni della settimana, station per station. Un anno fa vuol dire la stessa settimana, 52 settimane prima" perche="è la prima cosa che si chiede: Amazon ci sta dando meno lavoro del previsto? e va meglio o peggio di prima?" />}
-            risposta={r.forecast.allora === null || r.forecast.differenza === null ? <>Non so dirlo: per questi giorni non ho le rotte previste da Amazon.</>
-              : r.forecast.differenza < 0 ? <><b>Sì.</b> Amazon ne aveva previste <span className="tabular-nums">{num(r.forecast.allora)}</span>: ne abbiamo fatte <Differenza n={r.forecast.differenza} />.</>
-              : r.forecast.differenza > 0 ? <><b>No.</b> Amazon ne aveva previste <span className="tabular-nums">{num(r.forecast.allora)}</span>: ne abbiamo fatte <Differenza n={r.forecast.differenza} />.</>
-              : <><b>No.</b> Ne abbiamo fatte tante quante ne aveva previste Amazon.</>}>
-            <Frase>{tagli.adesso === null ? <>Quante ne ha annullate Amazon la mattina non lo so ancora: arriva con il prossimo giro del portale.</>
-              : tagli.adesso === 0 ? <>La mattina Amazon non ne ha annullata nessuna.</>
-              : <>La mattina Amazon ne ha annullate <b className="tabular-nums">{num(tagli.adesso)}</b>.</>}
-              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")}{s.inCorso ? ", negli stessi giorni" : ""})</Nota>}</Frase>
-            {/* settimana non finita: si confronta fino allo stesso giorno, e lo si dice */}
-            <RotteAllora c={r.settimanaPrima} di={s.inCorso ? "della settimana prima, negli stessi giorni" : "della settimana prima"} />
-            {r.annoPrima.allora === null ? <Frase>Di un anno fa non ho le rotte{dove}.</Frase> : <RotteAllora c={r.annoPrima} di={s.inCorso ? "di un anno fa, negli stessi giorni" : "di un anno fa, nella stessa settimana"} />}
-          </Scheda>
-        )}
+      {vedeRotte && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {viste ? (
+            <WidgetRotte oggi={viste.oggi} settimana={viste.settimana} vai={puoAprire(user, "/portale-amazon") ? "/portale-amazon#forecast" : null} giro={faGiro ? "/portale-amazon" : null}
+              guida={<Guida cosa="le rotte di oggi e della settimana, station per station: le Next contro quelle che Amazon aveva previsto, più same day, ritiri e, nella settimana, le rotte annullate la mattina. Sono gli stessi numeri del widget del telefono" da="oggi: le rotte già assegnate lette dall'ultimo giro del portale, provvisorie. Settimana: i giorni chiusi, con le rotte pagate che Amazon mostra nel portale e, dove manca, quelle del giro. Le previste sono i file del forecast caricati nel sito" come="la differenza e la percentuale sono sulle sole Next, contro le Next previste negli stessi giorni. Il segno accanto alla station dice se lo scostamento è normale per quella station: verde se è nella norma, giallo se è tra i tre giorni peggiori su dieci dell'ultimo anno, rosso se è tra i peggiori uno su dieci. Senza storico o senza numero non c'è segno" perche="è la prima cosa che si chiede la mattina: Amazon ci sta dando le rotte che aveva promesso, e dove no?" />} />
+          ) : (
+            <section id="rotte" className="card min-w-0 p-5"><h2 className="text-base font-bold">Stanno tagliando le rotte?</h2><p className="mt-2 text-[15px]">Adesso non riesco a leggere le rotte di oggi e della settimana. Riprova tra poco: il grafico qui accanto e il resto della pagina ci sono.</p></section>
+          )}
+          <section id="andamento" className="card flex min-w-0 scroll-mt-28 flex-col p-4 md:p-5" aria-labelledby="andamento-t">
+            <h2 id="andamento-t" className="text-base font-bold text-ink">Come sta andando?<span className="ml-1 align-middle"><Guida cosa="le rotte fatte nelle ultime dodici settimane complete, contro quelle che Amazon aveva previsto e contro quelle di un anno fa" da="le fatture di Amazon; per le settimane non ancora fatturate, le rotte pagate che Amazon mostra nel portale. Le previste sono i file del forecast caricati nel sito" come="ogni punto è una settimana, da domenica a sabato. Le previste sono degli stessi giorni e delle stesse station delle rotte fatte: dove non coprono tutti i giorni la linea si interrompe. Un anno fa vuol dire la stessa settimana di 52 settimane prima, tutta intera, per le stesse station; se una station allora non c'era la linea si interrompe. La settimana in corso non c'è: sta nel riquadro accanto, giorno per giorno" perche="per capire se un calo di oggi è un caso o una tendenza" /></span></h2>
+            {pillole && <div className="mt-2">{pillole}</div>}
+            <p className="mt-2 text-[13px] text-ink-muted">Le ultime dodici settimane complete{dove}. {tutte ? "La station che scegli qui vale anche per furgoni e persone, più sotto." : ""}</p>
+            <div className="mt-2">
+              <LineeSerie altezza={220} descrizione={`Rotte fatte, previste da Amazon e di un anno fa${dove}, settimana per settimana`}
+                periodi={andamento.map((x, i) => ({ chiave: x.domenica, etichetta: String(numeroSettimana(x.domenica)), stretta: i % 2 === (andamento.length - 1) % 2 ? String(numeroSettimana(x.domenica)) : "", nome: `Settimana ${numeroSettimana(x.domenica)}, ${dalAl(x.domenica, new Date(Date.parse(`${x.domenica}T12:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10))}`, nota: x.nota ?? undefined }))}
+                serie={[{ nome: "Previste da Amazon", colore: "#8a95a5", valori: andamento.map((x) => x.previste) }, { nome: "Rotte fatte", colore: COLORI.blu, valori: andamento.map((x) => x.rotte) }, { nome: "Un anno fa", colore: COLORI.arancio, valori: andamento.map((x) => x.unAnnoFa) }]} />
+              <VediNumeri file={`Andamento rotte ${scelta ?? "tutte le station"}`} colonne={["Settimana", "Rotte fatte", "Previste da Amazon", "Un anno fa"]} formati={[null, "numero", "numero", "numero"]}
+                righe={andamento.map((x) => [`${numeroSettimana(x.domenica)} (${dalAl(x.domenica, new Date(Date.parse(`${x.domenica}T12:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10))})`, x.rotte, x.previste, x.unAnnoFa])}
+                totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa")]} nota="I numeri sotto il grafico sono le settimane Amazon, da domenica a sabato. Dove c'è «—» il dato non copre tutti i giorni della settimana: manca, non è zero." />
+            </div>
+            <p className="mt-3 text-[13px] font-semibold text-ink-muted">{s.inCorso ? "Questa settimana fino a ieri" : "L'ultima settimana completa"}, {periodo}{dove}:</p>
+            <ul className="flex flex-col">
+              {/* settimana non finita: si confronta fino allo stesso giorno, e lo si dice */}
+              <RotteAllora c={r.settimanaPrima} di={s.inCorso ? "della settimana prima, negli stessi giorni" : "della settimana prima"} />
+              {r.annoPrima.allora === null ? <Frase>Di un anno fa non ho le rotte{dove}.</Frase> : <RotteAllora c={r.annoPrima} di={s.inCorso ? "di un anno fa, negli stessi giorni" : "di un anno fa, nella stessa settimana"} />}
+              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Frase>La mattina Amazon ne ha annullate <b className="tabular-nums">{num(tagli.adesso)}</b>.<Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")}{s.inCorso ? ", negli stessi giorni" : ""})</Nota></Frase>}
+            </ul>
+            {puoAprire(user, "/panoramica") && <Link href={`/panoramica${scelta ? `?rds=${scelta}` : ""}`} className="mt-auto pt-3 text-sm font-semibold text-brand hover:underline">Vedi anche la previsione delle prossime settimane <span aria-hidden>→</span></Link>}
+          </section>
+        </div>
+      )}
+      {!vedeRotte && pillole && <div className="mb-3">{pillole}</div>}
 
+      <div className={`grid gap-4 lg:grid-cols-2 ${vedeRotte ? "mt-4" : ""}`}>
         {vedeFurgoni && (
           <Scheda id="furgoni" domanda="Abbiamo abbastanza furgoni?" numero={num(f.disponibili)} unita={`furgoni pronti a uscire oggi${dove}`} href="/vehicles" vai="Vedi i furgoni"
             guida={<Guida cosa="quanti furgoni possono uscire oggi, e quanti ne servono nel giorno più pieno" da="l'elenco dei mezzi del sito: quelli attivi, più i sostitutivi che coprono quelli fermi in officina. Quanti ne servono viene dalle rotte previste da Amazon" come="il giorno più pieno è quello con più rotte insieme, in questa settimana e nelle due dopo. È lo stesso numero del Cruscotto" perche="per sapere se si può restituire un furgone o se ne va cercato uno" />}
