@@ -21,9 +21,10 @@ export const metadata = { title: NOME_PREFERITO_TELEFONO };
  */
 export default async function PreferitoTelefonoPage() {
   const utente = await requireGiro();
-  const stato = await statoApp(utente.id).catch(() => ({ scaricata: null, aperta: null, giro: null }));
+
   // solo versione e data: il file si scarica dall'indirizzo qui accanto (./app)
   const app = await db.appAndroid.findUnique({ where: { id: "apk" }, select: { versione: true, nome: true, sha256: true, aggiornatoIl: true, dati: false } }).catch(() => null);
+  const stato = await statoApp(utente.id, app?.versione ?? 1).catch(() => ({ scaricata: null, aperta: null, giro: null, aggiornamento: false }));
   const infoApp = app ? { versione: app.versione, nome: app.nome, del: app.aggiornatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" }) } : null;
   return (
     <div className="max-w-2xl">

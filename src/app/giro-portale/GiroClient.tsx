@@ -9,6 +9,7 @@ import type { AzioniGiro } from "./azioni";
 import { giroFatture, type EsitoFatture } from "./fatture";
 import { giroHarmony, type EsitoHarmony } from "./harmony";
 import { fraseApertura, frasiSecondoGiro, nienteDiNuovo, type SecondoGiro } from "@/domain/giroSecondo";
+import { ancoraApp, appDaAggiornare, versioneAppDaSaluto, type AncoraApp } from "@/domain/appAndroid";
 
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
 
@@ -30,7 +31,7 @@ const AZIONI_SITO: AzioniGiro = { pianoGiro, salvaLottoGiro, chiudiGiro, fatture
  * Dal telefono (`telefono`) questa pagina è un riquadro dentro la pagina di Amazon: il portale è la pagina che la contiene
  * e le azioni passano con il biglietto (`azioni`), il resto è lo stesso giro.
  */
-export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefono?: boolean; azioni?: AzioniGiro }) {
+export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp = null }: { telefono?: boolean; azioni?: AzioniGiro; /** versione dell'app Android che si scarica dal sito */ ultimaApp?: number | null }) {
   const [righe, setRighe] = useState<Riga[]>([]);
   const [fatte, setFatte] = useState(0);
   const [totali, setTotali] = useState(0);
@@ -40,6 +41,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
   const [telefonoVecchio, setTelefonoVecchio] = useState(false);
   /** Dentro l'app Android: finestra a parte come dal computer, ma chiusa dal pulsante dell'app e senza collegamenti che aprono altre finestre. */
   const [app, setApp] = useState(false);
+  /** L'app aperta è più vecchia di quella che si scarica dal sito: a fine giro lo si dice. */
+  const [appVecchia, setAppVecchia] = useState(false);
   const partito = useRef(false);
   const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-40), { testo, tipo }]);
 
@@ -49,12 +52,13 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
     const { pianoGiro, salvaLottoGiro, chiudiGiro } = azioni;
     const portale = (telefono ? (window.parent !== window ? window.parent : null) : window.opener) as Window | null;
     const inApp = !telefono && new URLSearchParams(window.location.search).get("app") === "1";
+    // la versione dell'app la dice il codice che porta dentro, nel saluto: la 1 non la dice
+    let versioneApp = 1;
     if (inApp) setApp(true);
     // l'app non legge la pagina: sa come è andata dall'ancora dell'indirizzo (#fine, #fermato), e il sito dal registro
     // (con history.replaceState, che il sito rispetta: un'ancora messa con location.hash la cancella al primo salvataggio)
-    const segnaApp = (come: "fine" | "fermato") => { if (inApp) try { window.history.replaceState(null, "", `#${come}`); } catch { /* resta com'è */ } };
-    if (inApp) void registraApp("aperta").catch(() => {});
-    let riuscito = false;
+    const segnaApp = (come: AncoraApp) => { if (inApp) try { window.history.replaceState(null, "", `#${come}`); } catch { /* resta com'è */ } };
+    let riuscito = false, senzaNovita = false;
     if (!telefono && !inApp && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTelefonoVecchio(true);
     if (!portale) { setFine("Questa finestra si apre dal preferito «FleetDSP – Giro portale», premuto sulla pagina di logistics.amazon.it."); return; }
     const attesa = new Map<number, (m: Risposta) => void>();
@@ -62,7 +66,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
     const ascolta = (ev: MessageEvent) => {
       if (ev.origin !== PORTALE || ev.source !== portale) return;
       const m = ev.data as MessaggioPortale;
-      if (m?.tipo === "ciao") versione = Number(m.versione) || 0;
+      if (m?.tipo === "ciao") { versione = Number(m.versione) || 0; versioneApp = versioneAppDaSaluto(m.app); }
       if (m?.tipo === "risposta") { attesa.get(m.id)?.(m); attesa.delete(m.id); }
     };
     window.addEventListener("message", ascolta);
@@ -101,6 +105,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
       try {
         log("Collegamento al portale…");
         esito.versionePreferito = await saluta();
+        // l'app si è collegata: il sito lo segna (con la versione) e, se nel sito ce n'è una più nuova, a fine giro lo dice
+        if (inApp && esito.versionePreferito) { setAppVecchia(appDaAggiornare(versioneApp, ultimaApp)); void registraApp("aperta", versioneApp).catch(() => {}); }
         if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Soldi → Amazon → Dati Amazon nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
         // un preferito di prima fa il giro di sempre: gli mancano solo le letture nuove (Harmony), e alla fine si dice come rifarlo
         const preferitoVecchio = esito.versionePreferito < VERSIONE_COMPLETA;
@@ -184,6 +190,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
           fattureNuove: f.nuove, harmonyLetti: h?.letti ?? 0, errori: esito.errori + f.errori + (h?.errori ?? 0) + (h?.fermato ? 1 : 0),
         };
         const niente = nienteDiNuovo(secondo);
+        senzaNovita = niente;
         const frasi = niente ? [...frasiSecondoGiro(secondo), telefono ? "Premi «Chiudi» per tornare al portale." : inApp ? "Tocca «Chiudi» in alto." : "Puoi chiudere questa finestra."] : [
           ...(piano.giaFattoAlle ? frasiSecondoGiro(secondo) : [`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}.`]),
           piano.giaFattoAlle && esito.errori ? `${esito.errori === 1 ? "1 lettura non riuscita: si riprova" : `${esito.errori} letture non riuscite: si riprovano`} al prossimo giro.` : "",
@@ -203,8 +210,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
         if (piano && !modoFile) await chiudiGiro(piano.giroId, { ...esito, periodoDa: esito.periodoDa || piano.oggi, periodoA: esito.periodoA || piano.oggi }).then((x) => x.collegati && log(`${x.collegati} driver nuovi collegati alle persone.`, "ok")).catch(() => {});
         if (!telefono && window.opener && !fine) try { (window.opener as Window).focus(); } catch { /* finestra del portale chiusa */ }
         // per ultimo, quando tutto è salvato: da qui l'app dice «Chiudi»
-        if (inApp && riuscito) await registraApp("giro").catch(() => {});
-        segnaApp(riuscito ? "fine" : "fermato");
+        if (inApp && riuscito) await registraApp("giro", versioneApp).catch(() => {});
+        segnaApp(ancoraApp(riuscito, senzaNovita, versioneApp));
       }
     })();
     return () => window.removeEventListener("message", ascolta);
@@ -229,6 +236,11 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO }: { telefon
         <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
           <b>Rifai il preferito (un minuto, una volta sola).</b> In Dati Amazon trascina di nuovo «FleetDSP – Giro portale» nella barra dei preferiti e cancella quello vecchio: da domani il giro prende anche le rotte e i km pagati di Harmony.{" "}
           <a className="font-semibold underline" href="/portale-amazon#giro" target="_blank" rel="noopener">Apri Dati Amazon</a>
+        </p>
+      )}
+      {fine && appVecchia && (
+        <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm" id="app-vecchia">
+          <b>C&apos;è una versione nuova dell&apos;app.</b> Questa funziona lo stesso. Per aggiornarla apri il sito dal browser del telefono: Dati Amazon → «Il giro dal telefono» → «Scarica l&apos;app», e installala sopra questa. Non devi togliere niente e non devi rientrare in Amazon.
         </p>
       )}
       {fine && telefono && <button type="button" className="btn-primary self-start" onClick={() => window.parent.postMessage({ tipo: "chiudi" }, PORTALE)}>Chiudi e torna al portale</button>}

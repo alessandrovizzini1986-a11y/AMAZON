@@ -81,6 +81,8 @@ public class MainActivity extends Activity {
     private String giornoFatto = "";
     private int caricamenti;
     private int statoSito;
+    /** Il giro è finito senza niente di nuovo (ancora «niente»): la striscia lo dice. */
+    private boolean niente;
     /** Quando il telefono chiude il motore delle pagine (poca memoria, errore): l'app riapre la pagina, ma non all'infinito. */
     private int guasti;
     private long ultimoGuasto;
@@ -242,7 +244,8 @@ public class MainActivity extends Activity {
         if (chiuso && percorso.startsWith("/giro-portale") && ancora.length() == 0) return;
         if (percorso.startsWith("/login")) statoSito = SITO_ACCESSO;
         else if (!percorso.startsWith("/giro-portale")) return;
-        else if ("fine".equals(ancora)) statoSito = SITO_FINE;
+        else if ("fine".equals(ancora)) { statoSito = SITO_FINE; niente = false; }
+        else if ("niente".equals(ancora)) { statoSito = SITO_FINE; niente = true; }
         else if ("fermato".equals(ancora)) statoSito = SITO_FERMATO;
         else statoSito = SITO_GIRO;
         if (statoSito == SITO_ACCESSO) {
@@ -253,7 +256,7 @@ public class MainActivity extends Activity {
             testoGiro.setText("Passo 3 di 3 \u00b7 Giro in corso: lascia l'app aperta");
         } else if (statoSito == SITO_FINE) {
             barraGiro.setBackgroundColor(BARRA_FATTO);
-            testoGiro.setText("\u2713 Fatto: giro finito. Tocca Chiudi.");
+            testoGiro.setText(niente ? "\u2713 Niente di nuovo dall'ultimo giro. Tocca Chiudi." : "\u2713 Fatto: giro finito. Tocca Chiudi.");
             giornoFatto = oggi();
         } else {
             barraGiro.setBackgroundColor(BARRA_FERMO);
@@ -430,6 +433,7 @@ public class MainActivity extends Activity {
             }
         });
         statoSito = SITO_GIRO;
+        niente = false;
         barraGiro.setBackgroundColor(BARRA_GIRO);
         testoGiro.setText("Apro la finestra del sito\u2026");
         pannello.addView(sito, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));

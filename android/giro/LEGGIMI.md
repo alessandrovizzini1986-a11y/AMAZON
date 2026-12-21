@@ -42,3 +42,20 @@ Nel sito: Soldi → Amazon → Dati Amazon → «Il giro dal telefono» (`/porta
 ## Provarla
 
 Da una sessione non c'è un telefono vero. Si può provare in un emulatore senza accelerazione (`ANDROID_I_WANT_MY_TCG=yes`, immagine `android-28;default;x86`, lenta ma parte), con un finto portale e il sito locale dietro i nomi veri (file `hosts` e un certificato di prova nel sistema dell'emulatore, avviato con `-writable-system`). Con Android 9 (motore delle pagine del 2018) il sito vero non gira: per i passi dell'app basta un finto sito con le stesse pagine e gli stessi indirizzi. Con Android 14 l'emulatore senza accelerazione non riesce a disegnare le pagine (il motore cade): serve solo a vedere che l'app parte e regge. Quello che un emulatore non dice: se Amazon accetta l'accesso dentro l'app e come si comporta il portale vero.
+
+## Versioni
+
+- **1** (20/12/2026): la prima. Non dice al sito che versione è; conosce gli esiti «fine» e «fermato».
+- **2** (21/12/2026, titolare: «rifai l'app con la striscia giusta»): quando un giro finisce senza niente di nuovo la striscia
+  in alto dice «✓ Niente di nuovo dall'ultimo giro» (esito «niente»). Il codice dentro l'app dice la versione nel saluto al
+  sito (`app` nel messaggio «ciao»; la scrive `scripts/android-genera.mts`, che ora vuole la versione come terzo argomento:
+  `build.sh` gliela passa). Il sito manda «niente» solo a un'app dalla 2 in su: alla 1 arriva «fine», così non resta ferma su
+  «Giro in corso» (`src/domain/appAndroid.ts`).
+
+Come il sito sa che c'è un aggiornamento: confronta la versione detta dall'app con quella del file nel database. Se l'app è più
+vecchia lo dice a fine giro, e la pagina «Il giro dal telefono» riapre i passi (scarica, installa, apri, giro) con l'avviso
+«C'è una versione nuova». L'app nuova si installa **sopra** la vecchia: stessa firma, l'accesso ad Amazon e al sito resta.
+
+Provato e scartato: far dire la versione al nome del browser della finestra del sito (`setUserAgentString`). Una finestra
+aperta dalla pagina di Amazon parte con il nome del browser di quella pagina e al sito il segno non arrivava (visto
+nell'emulatore con Android 9). Non riprovarci: il saluto c'è sempre.

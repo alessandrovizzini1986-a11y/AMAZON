@@ -8,7 +8,7 @@ QUI=$(cd "$(dirname "$0")" && pwd); RADICE=$(cd "$QUI/../.." && pwd)
 BT=$SDK/build-tools/35.0.0; JAR=$SDK/platforms/android-34/android.jar
 B=$QUI/build; rm -rf "$B"; mkdir -p "$B/classi" "$B/dex"
 
-(cd "$RADICE" && npx tsx scripts/android-genera.mts "$ORIGINE" "$B")
+(cd "$RADICE" && npx tsx scripts/android-genera.mts "$ORIGINE" "$B" "$VERSIONE")
 "$BT/aapt2" compile --dir "$QUI/res" -o "$B/res.zip"
 "$BT/aapt2" link -o "$B/base.apk" -I "$JAR" --manifest "$QUI/AndroidManifest.xml" -A "$B/assets" --java "$B/gen" \
   --min-sdk-version 26 --target-sdk-version 34 --version-code "$VERSIONE" --version-name "$VERSIONE" "$B/res.zip"
