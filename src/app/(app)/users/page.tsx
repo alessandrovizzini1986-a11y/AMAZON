@@ -1,3 +1,4 @@
+import { STATIONS } from "@/domain/presenze/regole";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, StatusBadge, SourceNote } from "@/components/ui";
@@ -59,6 +60,10 @@ export default async function UsersPage({
             {stations.map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}</option>)}
           </select>
           <input className="input" name="licenseNo" placeholder="N. patente" />
+          <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm md:col-span-3">
+            <legend className="text-xs font-semibold text-ink-muted">Solo per il ruolo Operations: le station che segue (vede e carica solo i tracking di queste)</legend>
+            {STATIONS.map((st) => <label key={st} className="flex items-center gap-1.5"><input type="checkbox" name="stazioni" value={st} /> {st}</label>)}
+          </fieldset>
           <div className="md:col-span-3"><button className="btn-primary">Crea utente</button> <Aiuto k="utenti.crea" /></div>
         </form>
       </section>
@@ -98,10 +103,14 @@ export default async function UsersPage({
                       <option value="">—</option>
                       {stations.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
                     </select>
+                    <details className="w-full text-xs" open={u.role === "OPERATIONS"}>
+                      <summary className="cursor-pointer text-ink-muted">Station per il ruolo Operations{u.role === "OPERATIONS" ? `: ${u.stazioni.join(", ") || "nessuna"}` : ""}</summary>
+                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{STATIONS.map((st) => <label key={st} className="flex items-center gap-1"><input type="checkbox" name="stazioni" value={st} defaultChecked={u.stazioni.includes(st)} /> {st}</label>)}</span>
+                    </details>
                     <button className="btn-secondary py-1 px-2 text-xs">Salva ruolo</button>
                   </form>
                 </td>
-                <td><StatusBadge tone={u.active ? "ok" : "danger"}>{u.active ? "attivo" : "disattivato"}</StatusBadge></td>
+                <td><StatusBadge tone={u.active ? "ok" : "danger"}>{u.active ? "attivo" : "disattivato"}</StatusBadge>{u.deveCambiarePassword && <span className="mt-1 block text-[11px] text-ink-muted">deve ancora cambiare la password</span>}</td>
                 <td>
                   <div className="flex gap-2">
                     <form action={toggleUserActiveAction.bind(null, u.id)}>

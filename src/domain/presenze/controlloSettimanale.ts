@@ -28,6 +28,7 @@ import {
 import { cellNote, findTrackingSheet, headerCol, isFormula, trackingBlocks, type TrackingSheet } from "./tracking";
 import type { SheetGrid } from "./grid";
 import { normVoce, type Voce } from "./lavoratori";
+import { leggiRiposo, SIGLE_NOTE_DI_BASE } from "./sigle";
 
 // voci riconosciute per prefisso (normVoce): "SupplementAUe" o "ALTRI PERMESSI (104, cong. Par)" non rompono nulla
 const WORK = new Set<Voce>(["Standard", "Straordinario", "Supplementare", "Accordo"]);
@@ -95,6 +96,8 @@ export type RisultatoGiorno = {
   oreDoppie?: [number, number] | null;
   /** alert R2–R4 del giorno (anche se il simbolo mostrato è +1/−1/H) */
   extra: AlertExtra[];
+  /** sigle della riga RIPOSO che il sito non conosce, in un giorno dove un giustificativo cambierebbe l'esito: da chiedere */
+  sigleIgnote?: string[];
 };
 
 export type ParametriSettimanale = {
@@ -105,6 +108,8 @@ export type ParametriSettimanale = {
   sogliaOre?: number;
   /** codici della riga RIPOSO che chiudono il giorno (regole nuove) */
   giustificativi?: string[];
+  /** sigle conosciute che non giustificano, imparate dopo l'approvazione del titolare (oltre a quelle di sempre) */
+  sigleNote?: string[];
   /** dispatcher (cognome nome, ordine indifferente): esclusi da ogni alert */
   dispatcher?: string[];
   /** addetti allo spostamento mezzi (cognome nome): lavorano senza rotta Amazon, quindi niente +1 né H; gli altri controlli restano */
@@ -548,9 +553,10 @@ function indiceAltriTracking(altri: TrackingInput[], da: string, a: string): { b
 const isDispatcher = (contratto: string, nome: string, dispatcher: Set<string>) =>
   /dispatcher/i.test(contratto) || nomeInElenco(dispatcher, nome);
 
-function giustificativo(riposo: string, noteCelle: string, codici: Set<string>): string | null {
-  const rip = riposo.trim().toUpperCase();
-  if (rip && codici.has(rip)) return rip;
+function giustificativo(riposo: string, noteCelle: string, codici: Set<string>, note: Set<string>): string | null {
+  // la riga RIPOSO: la cella intera, oppure più sigle insieme («P+VM»: basta una che giustifica)
+  const rip = leggiRiposo(riposo, codici, note).giust;
+  if (rip) return rip;
   // commenti di cella: valgono se contengono un codice (es. "mezzi", "DLO4")
   const up = noteCelle.toUpperCase();
   // le sigle di turno (C1+, L1…) valgono solo nella riga RIPOSO: nei commenti si cercano solo le parole di almeno 3 lettere o cifre
@@ -569,6 +575,8 @@ function applicaRegoleNuove(x: {
   sogliaPacchi: number;
 }) {
   const codici = new Set((x.p.giustificativi ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean));
+  // sigle conosciute che non giustificano: quelle di sempre più quelle imparate (Presenze → Configurazione)
+  const note = new Set([...SIGLE_NOTE_DI_BASE, ...(x.p.sigleNote ?? [])].map((c) => c.trim().toUpperCase()).filter(Boolean));
   const dispatcher = new Set((x.p.dispatcher ?? []).map(normName));
   const altri = indiceAltriTracking(x.altriTracking.filter((t) => t.station !== x.st), x.p.da, x.p.a);
   // rotte Amazon nelle ALTRE station, per ID e per nome
@@ -621,13 +629,16 @@ function applicaRegoleNuove(x: {
       continue;
     }
     // addetto ai mezzi: vale come se avesse sempre il giustificativo MEZZI
-    const giust = giustificativo(r.riposo, r.noteCelle, codici) ?? (nomeInElenco(mezzi, r.driver) ? "MEZZI (addetto allo spostamento mezzi)" : null);
+    const giust = giustificativo(r.riposo, r.noteCelle, codici, note) ?? (nomeInElenco(mezzi, r.driver) ? "MEZZI (addetto allo spostamento mezzi)" : null);
+    // sigle della riga RIPOSO che il sito non conosce: non decidono niente, ma dove un giustificativo cambierebbe l'esito
+    // (+1 e ore senza rotta) si chiede a chi fa la verifica cosa vogliono dire
+    const ignote = giust ? [] : leggiRiposo(r.riposo, codici, note).ignote;
     const altrove = rottaAltrove.get(`${r.driverId}|${r.data}`) ?? rottaAltrove.get(`${normName(r.driver)}|${r.data}`);
     const noteCella = r.noteCelle && !r.riposo ? ` (commento di cella: ${r.noteCelle})` : "";
     if (r.esitoBase === "ALERT +1" || (r.esitoBase === "CHECK formula" && r.categoriaBase.startsWith("E."))) {
       if (giust) { r.categoria = ""; r.nota = `Giustificativo ${giust}${noteCella}: nessun alert`; }
       else if (altrove) { r.categoria = ""; r.nota = `Rotta Amazon su ${[...new Set(altrove)].join(", ")}: prestito ad altra station`; }
-      else { r.categoria = "+1"; r.nota = r.notaBase + (r.riposo ? ` | riga RIPOSO: ${r.riposo} (non è un giustificativo)` : ""); }
+      else { r.categoria = "+1"; r.nota = r.notaBase + (r.riposo ? ` | riga RIPOSO: ${r.riposo} (non è un giustificativo)` : ""); if (ignote.length) r.sigleIgnote = ignote; }
     } else if (r.esitoBase === "ALERT -1" && r.ore === 0 && r.oreMalattia > 0) {
       // R1: il tracking è la fonte retributiva, malattia/infortunio prevalgono sul lavorato
       r.categoria = "";
@@ -649,7 +660,7 @@ function applicaRegoleNuove(x: {
     } else if (r.ore > 0 && r.pacchi === null && r.trasferta === 0) {
       if (giust) { r.categoria = ""; r.nota = `Giustificativo ${giust}${noteCella}`; }
       else if (altrove) { r.categoria = ""; r.nota = `Rotta Amazon su ${[...new Set(altrove)].join(", ")}: prestito ad altra station`; }
-      else { r.categoria = "H"; r.nota = `${g(r.ore)} h nel tracking, nessuna riga Amazon, trasferta 0` + (r.riposo ? ` | riga RIPOSO: ${r.riposo}` : ""); }
+      else { r.categoria = "H"; r.nota = `${g(r.ore)} h nel tracking, nessuna riga Amazon, trasferta 0` + (r.riposo ? ` | riga RIPOSO: ${r.riposo}` : ""); if (ignote.length) r.sigleIgnote = ignote; }
     } else {
       r.categoria = "";
       r.nota = r.notaBase;

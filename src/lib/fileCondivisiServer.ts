@@ -19,6 +19,8 @@ const riservatiIds = () => getConfigStringArray("archivio.riservati.utenti").cat
 /** Elenco dei file condivisi che questo utente può vedere (di una pagina, o tutti). Senza contenuto. */
 export async function elencoFileCondivisi(pagina?: string): Promise<FileSulSito[]> {
   const user = await requireUser();
+  // gli operations non usano l'archivio generale dei file: i loro tracking stanno nell'archivio delle presenze
+  if (user.role === "OPERATIONS") return [];
   const ids = await riservatiIds();
   const righe = await db.fileCondiviso.findMany({
     where: { completo: true, scadeIl: { gt: new Date() }, ...(pagina ? { pagina } : {}) },
@@ -48,6 +50,7 @@ const testata = z.object({
 /** Riceve una parte di un file trascinato in una pagina. Quando sono arrivate tutte il file compare agli altri. */
 export async function caricaParteFile(fd: FormData): Promise<{ stato: "parte" | "completo" | "gia" }> {
   const user = await requireUser();
+  if (user.role === "OPERATIONS") throw new Error("Permesso negato");
   const t = testata.parse(JSON.parse(String(fd.get("testata") ?? "")));
   // si condivide solo da una pagina che si può aprire
   if (!puoAprire(user, t.pagina)) throw new Error("Permesso negato");

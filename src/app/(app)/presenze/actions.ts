@@ -8,6 +8,9 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { STATIONS } from "@/domain/presenze/regole";
 import { fondiRichieste, type Stato } from "@/domain/presenze/verifica";
+import { stationDiChiave, trovateDiOperations } from "@/domain/presenze/operations";
+import { accessoLettura, accessoScrittura, copre } from "@/lib/presenze/accesso";
+import { can } from "@/lib/rbac";
 
 const station = z.enum(STATIONS);
 
@@ -26,8 +29,11 @@ export type FileMeta = z.infer<typeof fileMeta>;
 /** Registra i metadati dei file caricati nell'archivio (i file restano nel browser). */
 export async function registraFile(items: FileMeta[]): Promise<{ ok: number }> {
   const user = await requireUser();
-  assertCan(user, "presenze.run");
-  const parsed = z.array(fileMeta).max(5000).parse(items);
+  // l'ufficio registra tutto; un operations solo i tracking delle sue station
+  const accesso = can(user, "presenze.run") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoScrittura(user) : null;
+  if (!accesso) throw new Error("Permesso negato");
+  const parsed = z.array(fileMeta).max(5000).parse(items).filter((m) => accesso.tutte || (m.tipo.startsWith("TRACKING") && copre(accesso, m.station)));
+  if (!parsed.length) return { ok: 0 };
   for (const m of parsed) {
     await db.presenzeFile.upsert({
       where: { tipo_hashSha256_station_anno_mese_giorno: { tipo: m.tipo, hashSha256: m.hashSha256, station: m.station, anno: m.anno, mese: m.mese, giorno: m.giorno } },
@@ -99,8 +105,10 @@ const vista = (r: { chiave: string; mese: string; station: string; pop: string; 
 /** Richieste salvate di un mese (per riaprire la pagina senza rifare il controllo). */
 export async function richiesteDelMese(mese: string): Promise<RichiestaVista[]> {
   const user = await requireUser();
-  assertCan(user, "presenze.view");
-  return (await db.presenzeRichiesta.findMany({ where: { mese: meseRe.parse(mese) }, orderBy: [{ station: "asc" }, { driver: "asc" }, { rif: "asc" }] })).map(vista);
+  const accesso = can(user, "presenze.view") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoLettura(user) : null;
+  if (!accesso) throw new Error("Permesso negato");
+  // un operations vede solo le richieste delle sue station
+  return (await db.presenzeRichiesta.findMany({ where: { mese: meseRe.parse(mese), ...(accesso.tutte ? {} : { station: { in: accesso.stations } }) }, orderBy: [{ station: "asc" }, { driver: "asc" }, { rif: "asc" }] })).map(vista);
 }
 
 /**
@@ -109,10 +117,15 @@ export async function richiesteDelMese(mese: string): Promise<RichiestaVista[]> 
  */
 export async function sincronizzaRichieste(input: { mese: string; stations: string[]; trovate: z.infer<typeof richiesta>[] }): Promise<{ nuove: number; riaperte: number; sparite: number; richieste: RichiestaVista[] }> {
   const user = await requireUser();
-  assertCan(user, "presenze.run");
-  const mese = meseRe.parse(input.mese), stations = z.array(station).max(7).parse(input.stations);
-  const trovate = z.array(richiesta).max(20000).parse(input.trovate).filter((t) => t.mese === mese);
-  const salvate = await db.presenzeRichiesta.findMany({ where: { mese }, select: { chiave: true, stato: true, testo: true, breve: true } });
+  const accesso = can(user, "presenze.run") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoScrittura(user) : null;
+  if (!accesso) throw new Error("Permesso negato");
+  const mese = meseRe.parse(input.mese);
+  // un operations salva solo per le sue station: quelle che non sono sue si scartano qui, qualunque cosa mandi il browser
+  const stations = z.array(station).max(7).parse(input.stations).filter((s) => copre(accesso, s));
+  let trovate = z.array(richiesta).max(20000).parse(input.trovate).filter((t) => t.mese === mese);
+  const salvate = await db.presenzeRichiesta.findMany({ where: { mese, ...(accesso.tutte ? {} : { station: { in: accesso.stations } }) }, select: { chiave: true, stato: true, testo: true, breve: true } });
+  // …e una riga «in rotta su Amazon ma non nel tracking» non nasce dalla sua verifica (gli mancano i tracking delle altre station)
+  if (!accesso.tutte) trovate = trovateDiOperations(trovate, accesso.stations, new Set(salvate.map((x) => x.chiave)));
   const f = fondiRichieste(salvate.map((s) => ({ ...s, stato: s.stato as Stato })), trovate as never, stations, mese);
   await db.$transaction(async (tx) => {
     if (f.crea.length) await tx.presenzeRichiesta.createMany({ data: f.crea.map((c) => ({ ...c, aggiornataDa: user.name })), skipDuplicates: true });
@@ -127,13 +140,15 @@ export async function sincronizzaRichieste(input: { mese: string; stations: stri
 /** Cambia stato e nota di una o più richieste (dalla pagina o dall'Excel ricaricato). */
 export async function aggiornaRichieste(items: { chiave: string; stato: string; nota?: string }[]): Promise<{ ok: number }> {
   const user = await requireUser();
-  assertCan(user, "presenze.run");
-  const xs = z.array(z.object({ chiave: z.string().min(5).max(300), stato: statoRichiesta, nota: z.string().max(500).optional() })).max(20000).parse(items);
+  const accesso = can(user, "presenze.run") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoScrittura(user) : null;
+  if (!accesso) throw new Error("Permesso negato");
+  // un operations cambia lo stato solo delle righe delle sue station (la station è scritta nella chiave)
+  const xs = z.array(z.object({ chiave: z.string().min(5).max(300), stato: statoRichiesta, nota: z.string().max(500).optional() })).max(20000).parse(items).filter((x) => copre(accesso, stationDiChiave(x.chiave)));
   let ok = 0;
   await db.$transaction(async (tx) => {
-    for (const x of xs) ok += (await tx.presenzeRichiesta.updateMany({ where: { chiave: x.chiave }, data: { stato: x.stato, ...(x.nota !== undefined ? { nota: x.nota.trim() || null } : {}), aggiornataDa: user.name } })).count;
+    for (const x of xs) ok += (await tx.presenzeRichiesta.updateMany({ where: { chiave: x.chiave, ...(accesso.tutte ? {} : { station: { in: accesso.stations } }) }, data: { stato: x.stato, ...(x.nota !== undefined ? { nota: x.nota.trim() || null } : {}), aggiornataDa: user.name } })).count;
   }, { timeout: 60_000 });
-  await audit({ userId: user.id, action: "presenze.richieste", entity: "PresenzeRichiesta", meta: { righe: ok, stati: [...new Set(xs.map((x) => x.stato))] } });
+  await audit({ userId: user.id, action: "presenze.richieste", entity: "PresenzeRichiesta", meta: { righe: ok, stati: [...new Set(xs.map((x) => x.stato))], ...(accesso.tutte ? {} : { operations: accesso.stations }) } });
   revalidatePath("/presenze/verifica");
   return { ok };
 }

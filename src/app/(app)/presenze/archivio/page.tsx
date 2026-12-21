@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/ui";
 import { ArchivioClient, type Registrato } from "./ArchivioClient";
 import { coperturaPortaleMese } from "@/lib/presenze/csvAmazon";
 import { coperturaMese } from "@/domain/presenze/csvAddetti";
+import { stationsOperations } from "@/domain/presenze/operations";
+import { ArchivioOps } from "./ArchivioOps";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Archivio presenze — FleetDSP" };
@@ -19,6 +21,19 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const params = await searchParams;
   const mese = await meseScelto(params.mese, meseDefault());
+  // un operations: solo i tracking delle sue station, con la sua pagina (i filtri veri sono nelle azioni del server)
+  if (user.role === "OPERATIONS") {
+    const mie = stationsOperations(user.stazioni);
+    const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+    const cop = await coperturaPortaleMese(mese).catch(() => coperturaMese(mese, [], oggi));
+    const portaleMio = { ...cop, station: cop.station.filter((s) => (mie as string[]).includes(s.stazione)) };
+    return (
+      <div>
+        <PageHeader eyebrow="Tracking · passo 1" title="Archivio file: i tuoi tracking" subtitle="Qui carichi i tracking delle tue station e vedi cosa manca. Poi passi alla verifica, che ti dice cosa c'è da correggere." />
+        <ArchivioOps mese={mese} stations={mie} portale={portaleMio} />
+      </div>
+    );
+  }
   const [anno, m] = mese.split("-").map(Number);
   let registrati: Registrato[] = [];
   let tableMissing = false;

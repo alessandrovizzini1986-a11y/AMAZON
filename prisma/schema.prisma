@@ -22,6 +22,7 @@ enum Role {
   CONTROLLO // controlli presenze (stagista): solo modulo Presenze e vademecum
   STAGISTA // percorso di training: solo /training e /vademecum
   COMPLIANCE // chi fornisce i documenti del Compliance Tool: vede solo /compliance
+  OPERATIONS // operation supervisor: solo Presenze → Archivio file e Verifica tracking, e solo le sue station (User.stazioni)
 }
 
 enum VehicleStatus {
@@ -149,6 +150,8 @@ model User {
   active       Boolean  @default(true)
   superAdmin   Boolean  @default(false) // vede tutto e decide quali menu vedono gli altri
   menuNascosti String[] @default([]) // voci di menu (href) che questo utente non vede e non può aprire
+  stazioni     String[] @default([]) // ruolo OPERATIONS: codici delle station che segue (anche più di una)
+  deveCambiarePassword Boolean @default(false) // password data da altri: al prossimo accesso si apre solo il cambio password
   createdAt    DateTime @default(now())
 
   assignments        Assignment[]
@@ -629,6 +632,26 @@ model PresenzeGiustificativo {
   codice      String  @id
   descrizione String  @default("")
   attivo      Boolean @default(true)
+  // false = sigla conosciuta che NON giustifica una giornata senza rotta (imparata dopo l'approvazione del titolare)
+  giustifica  Boolean @default(true)
+}
+
+// Sigle della riga RIPOSO che il sito non conosceva: chi fa la verifica dice cosa vogliono dire, il titolare approva.
+// Solo dopo l'approvazione la sigla entra in PresenzeGiustificativo e il controllo la usa.
+model PresenzeSigla {
+  sigla       String    @id
+  significato String
+  giustifica  Boolean // cosa propone chi l'ha spiegata
+  esempi      Json // dove è stata trovata: station, giorno, testo della cella (poche righe)
+  stato       String    @default("DA_APPROVARE") // APPROVATA, RIFIUTATA
+  propostaDaId String
+  propostaDa  String
+  propostaIl  DateTime  @default(now())
+  decisaDa    String?
+  decisaIl    DateTime?
+  nota        String?
+
+  @@index([stato])
 }
 
 // Referente Ops per station: il nome da salutare nei messaggi Teams ("Ciao <nome>")

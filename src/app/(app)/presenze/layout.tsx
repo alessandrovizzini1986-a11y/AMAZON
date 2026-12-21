@@ -1,12 +1,14 @@
 import { requireUser } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
-import { PresenzeTabs } from "./PresenzeTabs";
+import { BarraOperations, PresenzeTabs } from "./PresenzeTabs";
 import { percorsoPresenzeOra } from "@/lib/percorsi";
 import { Percorso } from "@/components/Percorso";
 import { PrimaVolta } from "@/components/PrimaVolta";
 
 export default async function PresenzeLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // gli operations: solo le loro due pagine (le altre le ferma requireUser), con la loro barra
+  if (user.role === "OPERATIONS") return <div><BarraOperations />{children}</div>;
   assertCan(user, "presenze.view");
   const percorso = can(user, "presenze.run") ? await percorsoPresenzeOra() : null;
   return (

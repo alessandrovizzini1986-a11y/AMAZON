@@ -8,15 +8,18 @@ import { DISPATCHER_DEFAULT } from "@/domain/presenze/dispatcher";
  * station. Lette dalle tabelle gestite da ADMIN; se le tabelle non esistono
  * ancora su questo database si usano i valori del kit.
  */
-export async function configPresenze() {
+export async function configPresenze(soloStation?: readonly string[]) {
   try {
     const [g, d, r] = await Promise.all([
-      db.presenzeGiustificativo.findMany({ where: { attivo: true }, orderBy: { codice: "asc" } }),
-      db.presenzeDispatcher.findMany({ where: { attivo: true }, orderBy: [{ cognome: "asc" }, { nome: "asc" }] }),
+      db.presenzeGiustificativo.findMany({ orderBy: { codice: "asc" } }),
+      // a un operations arrivano solo i nomi delle sue station (o senza station: valgono ovunque)
+      db.presenzeDispatcher.findMany({ where: { attivo: true, ...(soloStation ? { OR: [{ station: null }, { station: { in: [...soloStation] } }] } : {}) }, orderBy: [{ cognome: "asc" }, { nome: "asc" }] }),
       db.presenzeReferente.findMany(),
     ]);
     return {
-      giustificativi: g.map((x) => x.codice),
+      giustificativi: g.filter((x) => x.attivo && x.giustifica).map((x) => x.codice),
+      // sigle che il sito conosce e che non giustificano: quelle imparate così e quelle spente a mano. Non si richiedono più
+      sigleNote: g.filter((x) => !x.attivo || !x.giustifica).map((x) => x.codice),
       dispatcher: d.filter((x) => x.ruolo !== "MEZZI").map((x) => `${x.cognome} ${x.nome}`),
       mezzi: d.filter((x) => x.ruolo === "MEZZI").map((x) => `${x.cognome} ${x.nome}`),
       referenti: Object.fromEntries(r.filter((x) => x.nome.trim()).map((x) => [x.station, x.nome.trim()])) as Record<string, string>,
@@ -24,6 +27,7 @@ export async function configPresenze() {
   } catch {
     return {
       giustificativi: GIUSTIFICATIVI_DEFAULT.map((g) => g.codice),
+      sigleNote: [] as string[],
       dispatcher: DISPATCHER_DEFAULT,
       mezzi: [] as string[],
       referenti: {} as Record<string, string>,
