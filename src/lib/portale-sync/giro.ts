@@ -86,7 +86,7 @@ export const richiestaOggi = (oggi: string, st: Stazione): Richiesta => ({ perco
 
 /** Messaggi tra la finestra del sito e il segnalibro (postMessage, origini controllate da tutte e due le parti). */
 export type MessaggioSito = { tipo: "ciao" } | { tipo: "chiama"; id: number; percorso: string; parametri: Record<string, string>; formato?: "json" | "pdf" | "zip"; pausaMs: number } | { tipo: "fine" } | { tipo: "chiudi" };
-export type MessaggioPortale = { tipo: "ciao"; versione: number; telefono?: boolean } | { tipo: "risposta"; id: number; status: number; body?: unknown; pdf?: ArrayBuffer; zip?: ArrayBuffer; errore?: string; blocco?: "login" | "captcha" | "403" };
+export type MessaggioPortale = { tipo: "ciao"; versione: number; telefono?: boolean; /** versione dell'app Android che ha eseguito il codice (dalla 2; la 1 non la dice) */ app?: number } | { tipo: "risposta"; id: number; status: number; body?: unknown; pdf?: ArrayBuffer; zip?: ArrayBuffer; errore?: string; blocco?: "login" | "captcha" | "403" };
 
 /**
  * Codice del segnalibro (da mettere come indirizzo di un preferito). `sito` = origine del sito (es. https://fleetdsp.example).
@@ -102,7 +102,7 @@ export type MessaggioPortale = { tipo: "ciao"; versione: number; telefono?: bool
  */
 /** `modo` "file" = giro di recupero: la finestra del sito non salva, alla fine scarica un file da controllare e caricare dopo.
  *  `modo` "app" = il codice che l'app Android esegue sulla pagina di Amazon: come dal computer, anche se il browser è quello di un telefono. */
-export function codiceSegnalibro(sito: string, modo: "giro" | "file" | "app" = "giro"): string {
+export function codiceSegnalibro(sito: string, modo: "giro" | "file" | "app" = "giro", versioneApp = 0): string {
   const origine = new URL(sito).origin;
   const sorgente = `(()=>{"use strict";
 const SITO=${JSON.stringify(origine)},OK=${JSON.stringify(PERCORSI_PERMESSI)},V=${VERSIONE_SEGNALIBRO};
@@ -155,7 +155,7 @@ async function leggi(p,par,fmt){
 }
 window.addEventListener("message",async ev=>{
  if(ev.origin!==SITO||ev.source!==w)return;const m=ev.data||{};visto=true;
- if(m.tipo==="ciao"){w.postMessage({tipo:"ciao",versione:V,telefono:TEL},SITO);return;}
+ if(m.tipo==="ciao"){w.postMessage({tipo:"ciao",versione:V,telefono:TEL${modo === "app" && Number.isInteger(versioneApp) && versioneApp >= 2 ? `,app:${versioneApp}` : ""}},SITO);return;}
  if(m.tipo==="chiudi"){chiudi();return;}
  if(m.tipo==="fine"){fermo=true;if(sveglio){try{sveglio.release()}catch(e){}sveglio=null}return;}
  if(m.tipo!=="chiama"||fermo)return;

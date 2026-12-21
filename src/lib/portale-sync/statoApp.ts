@@ -1,15 +1,13 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { AZIONI_APP, statoDaRegistro, type StatoApp } from "@/domain/appAndroid";
 
-/** A che punto è una persona con l'app Android del giro: i tre fatti che il sito vede da sé (registro delle azioni). */
-export type StatoApp = { scaricata: string | null; aperta: string | null; giro: string | null };
+export type { StatoApp };
 
-const quando = (d: Date | null | undefined) => (d ? d.toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" }) : null);
-
-export async function statoApp(userId: string): Promise<StatoApp> {
-  const righe = await db.auditLog.groupBy({
-    by: ["action"], where: { userId, action: { in: ["app.android.scaricata", "app.android.aperta", "app.android.giro"] } }, _max: { createdAt: true },
+/** A che punto è una persona con l'app Android del giro, per la versione che si scarica adesso (regola in `statoDaRegistro`). */
+export async function statoApp(userId: string, versione = 1): Promise<StatoApp> {
+  const righe = await db.auditLog.findMany({
+    where: { userId, action: { in: [...AZIONI_APP] } }, orderBy: { createdAt: "desc" }, take: 200, select: { action: true, createdAt: true, meta: true },
   });
-  const di = (a: string) => quando(righe.find((r) => r.action === a)?._max.createdAt);
-  return { scaricata: di("app.android.scaricata"), aperta: di("app.android.aperta"), giro: di("app.android.giro") };
+  return statoDaRegistro(righe.map((r) => ({ action: r.action, createdAt: r.createdAt, versione: Number((r.meta as { versione?: unknown } | null)?.versione) || 1 })), versione);
 }

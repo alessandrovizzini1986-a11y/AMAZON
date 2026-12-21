@@ -12,7 +12,7 @@ import { codiceSegnalibro, NOME_PREFERITO_TELEFONO, PORTALE, PROVA_PREFERITO } f
 type Guida = "android" | "iphone";
 type Browser = { guida: Guida; avviso?: string; telefono: boolean };
 export type InfoApp = { versione: number; nome: string; del: string } | null;
-export type StatoApp = { scaricata: string | null; aperta: string | null; giro: string | null };
+export type StatoApp = { scaricata: string | null; aperta: string | null; giro: string | null; aggiornamento?: boolean };
 
 /** Quale guida mostrare: si legge dal browser, e si può cambiare a mano. */
 function riconosci(ua: string, tocchi: number): Browser {
@@ -74,7 +74,8 @@ function PercorsoApp({ app, stato }: { app: NonNullable<InfoApp>; stato: StatoAp
     return () => { document.removeEventListener("visibilitychange", rileggi); window.removeEventListener("focus", rileggi); };
   }, [router]);
   const controlla = () => { setControllo(true); router.refresh(); setTimeout(() => setControllo(false), 1500); };
-  const scaricata = !!stato.scaricata, aperta = !!stato.aperta, giro = !!stato.giro;
+  // se l'app di questa versione si è già collegata al sito, scaricata lo è di sicuro
+  const aperta = !!stato.aperta, giro = !!stato.giro, scaricata = !!stato.scaricata || aperta;
   // dopo il tocco su «Scarica» il sito rilegge lo stato ogni 3 secondi, per mezzo minuto, finché vede lo scaricamento
   const [riletture, setRiletture] = useState(0);
   useEffect(() => {
@@ -87,9 +88,14 @@ function PercorsoApp({ app, stato }: { app: NonNullable<InfoApp>; stato: StatoAp
     <section id="app-android" className="mb-4">
       <h2 className="mb-1 text-base font-bold">Con l&apos;app: apri e il giro parte</h2>
       <p className="mb-3">«FleetDSP Giro» è un&apos;app solo per questo: dentro c&apos;è la pagina di Amazon e, sopra, la finestra del sito. Niente preferiti e niente da scrivere.</p>
+      {stato.aggiornamento && (
+        <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2" role="status" id="app-aggiornamento">
+          <b>C&apos;è una versione nuova dell&apos;app ({app.nome || app.versione}).</b> Quella che hai funziona lo stesso. Per aggiornarla rifai i passi qui sotto: scaricala e installala <b>sopra</b> quella che hai. Non devi togliere niente e non devi rientrare in Amazon.
+        </p>
+      )}
       {giro && <p className="mb-3 rounded-control border border-ok bg-ok-soft px-3 py-2 font-semibold text-ok" role="status" id="app-fatta">✓ Tutto fatto. D&apos;ora in poi: apri l&apos;app «FleetDSP Giro» e il giro parte da solo.</p>}
       <ol className="flex flex-col gap-3">
-        <Passo n={1} titolo="Scarica l'app" fatto={scaricata} aperto esito={`Scaricata il ${stato.scaricata}.`}>
+        <Passo n={1} titolo="Scarica l'app" fatto={scaricata} aperto esito={stato.scaricata ? `Scaricata il ${stato.scaricata}.` : "Ce l'hai già: l'app si è collegata al sito."}>
           <a className="btn-primary" href="/portale-amazon/telefono/app" id="scarica-app" onClick={() => setRiletture(10)}>{scaricata ? "Scarica di nuovo" : "Scarica l'app per Android"}</a>
           <p className="mt-1 text-xs text-ink-muted">Versione {app.nome || app.versione} del {app.del}. Questo passo si chiude da solo quando il sito vede lo scaricamento.</p>
           {riletture > 0 && !scaricata && <p className="mt-1 text-ink-muted" role="status">Aspetto lo scaricamento…</p>}
@@ -117,7 +123,7 @@ function PercorsoApp({ app, stato }: { app: NonNullable<InfoApp>; stato: StatoAp
           <li>Fa le stesse letture del preferito, e solo quelle: lo stesso codice, chiuso dentro l&apos;app. Il sito non può fargli fare altro.</li>
           <li>Password, codici e accesso ad Amazon restano dentro l&apos;app, sul telefono: il sito non li vede.</li>
           <li>Non lavora da sola: il giro si fa solo con l&apos;app aperta e in primo piano.</li>
-          <li>Non si aggiorna da sola: quando serve una versione nuova, questa pagina lo dice e si riscarica da qui.</li>
+          <li>Non si aggiorna da sola: quando c&apos;è una versione nuova lo dicono questa pagina e l&apos;app a fine giro, e si riscarica da qui. Si installa sopra quella che hai, senza togliere niente.</li>
         </ul>
       </details>
     </section>

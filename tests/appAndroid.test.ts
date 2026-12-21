@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ancoraApp, appDaAggiornare, statoDaRegistro, versioneAppDaSaluto } from "@/domain/appAndroid";
+import { codiceSegnalibro } from "@/lib/portale-sync/giro";
 
 /**
  * L'app Android «FleetDSP Giro» (android/giro): le regole di sicurezza che non devono cambiare per sbaglio.
@@ -29,7 +31,7 @@ describe("app Android del giro", () => {
     expect(java).toContain("amazon.evaluateJavascript(codice, null)");
     expect(java).toContain('codice = leggi("giro.js")');
     expect(java).not.toMatch(/HttpURLConnection|openConnection|loadUrl\("javascript:/);
-    expect(genera).toContain('codiceSegnalibro(sito.origin, "app")');
+    expect(genera).toContain('codiceSegnalibro(sito.origin, "app", versioneApp)');
   });
   it("è guidata: pulsante spento fuori dal portale, conferma a giro in corso, e non si chiude se cade il motore delle pagine", () => {
     expect(java).toContain("boolean puo = dentro && sito == null;");
@@ -39,10 +41,60 @@ describe("app Android del giro", () => {
     expect(java).toContain('"fine".equals(ancora)');
     expect(readFileSync("src/app/giro-portale/GiroClient.tsx", "utf8")).toContain('window.history.replaceState(null, "", `#${come}`)');
   });
+  it("non cambia il nome del browser, dice la sua versione nel saluto e conosce «niente di nuovo»", () => {
+    expect(java).not.toContain("setUserAgentString");
+    expect(genera).toContain('codiceSegnalibro(sito.origin, "app", versioneApp)');
+    expect(readFileSync("android/giro/build.sh", "utf8")).toContain('scripts/android-genera.mts "$ORIGINE" "$B" "$VERSIONE"');
+    const codice = (v: number) => decodeURIComponent(codiceSegnalibro("https://fleet.example.it", "app", v));
+    expect(codice(2)).toContain('telefono:TEL,app:2}');
+    // la versione 1 e il preferito normale non la dicono
+    expect(codice(1)).not.toContain(",app:");
+    expect(decodeURIComponent(codiceSegnalibro("https://fleet.example.it", "giro", 2))).not.toContain(",app:");
+    expect(java).toContain('"niente".equals(ancora)');
+    expect(java).toContain("Niente di nuovo dall'ultimo giro");
+  });
   it("la finestra del sito resta sul sito, e il giro parte solo sulla pagina del portale", () => {
     expect(java).toContain("Costanti.HOST_SITO.equals(u.getHost())");
     expect(java).toContain("Costanti.HOST_PORTALE.equals(u.getHost())");
     expect(java).toContain("if (sito != null || !dentroAmazon()) { aggiornaGuida(); return; }");
     expect(java).toContain("vai.setEnabled(puo)");
+  });
+});
+
+describe("app Android e sito: versioni", () => {
+  it("la versione 1 non dice la versione; dalla 2 sta nel saluto", () => {
+    expect(versioneAppDaSaluto(undefined)).toBe(1);
+    expect(versioneAppDaSaluto(2)).toBe(2);
+    expect(versioneAppDaSaluto("17")).toBe(17);
+    expect(versioneAppDaSaluto("x")).toBe(1);
+    expect(versioneAppDaSaluto(-3)).toBe(1);
+  });
+  it("«niente» si manda solo a un'app che lo capisce: alla 1 arriva «fine», mai un'ancora che non conosce", () => {
+    expect(ancoraApp(true, true, 2)).toBe("niente");
+    expect(ancoraApp(true, true, 1)).toBe("fine");
+    expect(ancoraApp(true, false, 2)).toBe("fine");
+    expect(ancoraApp(false, true, 2)).toBe("fermato");
+  });
+  it("l'app è da aggiornare solo se nel sito ce n'è una più nuova", () => {
+    expect(appDaAggiornare(1, 2)).toBe(true);
+    expect(appDaAggiornare(2, 2)).toBe(false);
+    expect(appDaAggiornare(1, null)).toBe(false);
+  });
+  it("con un'app nuova nel sito i passi si riaprono, e si dice che è un aggiornamento", () => {
+    const g = (action: string, giorno: number, versione: number) => ({ action: `app.android.${action}`, createdAt: new Date(Date.UTC(2026, 11, giorno, 10)), versione });
+    const prima = [g("giro", 20, 1), g("aperta", 20, 1), g("scaricata", 20, 1)];
+    // versione 1 nel sito: tutto fatto, nessun aggiornamento
+    const s1 = statoDaRegistro(prima, 1);
+    expect([!!s1.scaricata, !!s1.aperta, !!s1.giro, s1.aggiornamento]).toEqual([true, true, true, false]);
+    // arriva la 2: i passi tornano da fare, ed è un aggiornamento
+    const s2 = statoDaRegistro(prima, 2);
+    expect([!!s2.scaricata, !!s2.aperta, !!s2.giro, s2.aggiornamento]).toEqual([false, false, false, true]);
+    // scaricata e aperta la 2: l'avviso sparisce
+    const s3 = statoDaRegistro([g("aperta", 21, 2), g("scaricata", 21, 2), ...prima], 2);
+    expect([!!s3.scaricata, !!s3.aperta, !!s3.giro, s3.aggiornamento]).toEqual([true, true, false, false]);
+    // l'app nuova si è collegata senza passare dallo scaricamento del sito: la persona ce l'ha, niente avviso
+    expect(statoDaRegistro([g("aperta", 21, 2), ...prima], 2).aggiornamento).toBe(false);
+    // chi installa per la prima volta la 2 non vede «aggiornamento»
+    expect(statoDaRegistro([], 2).aggiornamento).toBe(false);
   });
 });
