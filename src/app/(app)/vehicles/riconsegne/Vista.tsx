@@ -4,12 +4,6 @@
  * Il disegno della pagina delle riconsegne: la pagina del server controlla chi entra, legge i dati e li passa qui. Le
  * righe del piano stanno nello stato di questo componente: ogni salvataggio restituisce il piano riletto e la pagina lo
  * mostra subito.
- *
- * Le due tabelle hanno `data-tabella-intera`, e non va tolto: senza, il sito accorcia le tabelle oltre le 20 righe
- * (`TabelleMobile`, «Mostra tutte le N righe») e, se lo fa prima che la pagina si sia accesa nel browser (telefono lento,
- * più pagine aperte insieme), React trova la pagina diversa da come l'aveva disegnata: errore #418 e pagina ridisegnata
- * da capo. Misurato il 19/12/2026 con tre telefoni simulati insieme: 30 errori su 60 caricamenti con le tabelle
- * accorciate, 0 su 60 con le tabelle intere.
  */
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui";
@@ -198,7 +192,7 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi }: { righe: Rig
         <Esplodi id="piano" titolo="Tutto il piano: station per giorno" riassunto={`${furgoni(s.restituzioni)} da restituire${s.spostamenti ? ` e ${s.spostamenti} da spostare` : ""}, ${station.length} station`}>
           <div className="mb-2 text-sm text-ink-muted">I furgoni di ogni station in ogni data.<Guida cosa="quanti furgoni si muovono per station e per data, restituzioni e spostamenti insieme" da={DA} come="somma delle quantità del piano; per GLS sono furgoni da portare in un'altra station, non restituzioni" perche="per vedere il carico di ogni station" /></div>
           <div className="overflow-x-auto">
-            <table className="table text-sm" data-tabella-intera>
+            <table className="table text-sm">
               <thead><tr>
                 <ThSpiegato cosa="la station che riconsegna (o da cui partono i furgoni da spostare)" da={DA}>Station</ThSpiegato>
                 {giorni.map((g) => <th key={g.giorno} className="text-right" scope="col">{giornoCorto(g.giorno)}</th>)}
@@ -228,7 +222,7 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi }: { righe: Rig
         <Esplodi id="flotta" titolo="Il piano contro i furgoni del sito" riassunto={troppi.length ? `${troppi.length} ${troppi.length === 1 ? "voce" : "voci"} da verificare: il piano chiede più furgoni di quanti il sito ne vede` : "per ogni station e noleggiatore il sito vede abbastanza furgoni"}>
           <div className="mb-2 text-sm text-ink-muted">Per station e noleggiatore.<Guida cosa="quanti furgoni chiede il piano, quanti ne restano da riconsegnare e quanti il sito ne vede oggi per quel noleggiatore in quella station" da={`${DA}; i furgoni da Mezzi → Elenco (ultima Lista Targhe caricata)`} come="«Restano dopo» = furgoni sul sito meno quelli ancora da riconsegnare. Rosso quando il piano ne chiede più di quanti il sito ne vede: o il piano sbaglia, o la flotta del sito non è aggiornata" perche="per accorgersi prima di un numero sbagliato nel piano, e per sapere cosa resta in station a ramp down finito" /></div>
           <div className="overflow-x-auto">
-            <table className="table text-sm" data-tabella-intera>
+            <table className="table text-sm">
               <thead><tr>
                 <ThSpiegato cosa="la station" da={DA}>Station</ThSpiegato>
                 <ThSpiegato cosa="il noleggiatore, come è scritto nella scheda del mezzo" da="Mezzi → Elenco">Noleggiatore</ThSpiegato>
