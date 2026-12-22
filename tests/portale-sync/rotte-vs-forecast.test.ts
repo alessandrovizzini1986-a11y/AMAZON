@@ -11,7 +11,11 @@ describe('tipi di rotta', () => {
   it('come il file forecast, poi il nome', () => {
     expect(categoriaClasse('SD_B')).toBe('same');
     expect(categoriaClasse('ND_SWA')).toBe('mfn');
-    expect(categoriaClasse('ND_CARGOBIKE')).toBe('next');
+    expect(categoriaClasse('ND_CARGOBIKE')).toBe('mfn'); // SWA/Micro: i ritiri e la micro cargo, fuori dalle next (titolare 22/12/2026)
+    expect(categoriaClasse('ND_MICRO')).toBe('mfn');
+    expect(categoriaClasse('ND_ORDT')).toBe('next');
+    expect(categoriaServizio('Cargo Electric Bicycle')).toBe('mfn');
+    expect(categoriaServizio('Micro Oversize Parcels - Standard Van')).toBe('mfn');
     expect(categoriaServizio('Multi-Use', new Map(mappa))).toBe('same');
     expect(categoriaServizio('Sameday Parcel')).toBe('same');
     expect(categoriaServizio('MFN Pickup - Large Full Van')).toBe('mfn');
@@ -20,14 +24,16 @@ describe('tipi di rotta', () => {
 });
 
 describe('rottePerGiorno: come le paga Amazon', () => {
-  it('next: rotte con più di 10 pacchi, cargo bike 2 blocchi = 1 rotta; MFN: ogni rotta', () => {
+  it('next: rotte con più di 10 pacchi; SWA/Micro: ogni ritiro MFN, più la micro cargo (cargo bike 2 blocchi = 1 rotta, con la soglia dei pacchi)', () => {
     const m = rottePerGiorno([
       r(OGGI, 'DER1', 'A', 11), r(OGGI, 'DER1', 'B', 10), r(OGGI, 'DER1', 'C', 6), r(OGGI, 'DER1', 'C', 40), r(OGGI, 'DER1', '', 50),
       r(OGGI, 'DER1', 'K', 30, 'Cargo Electric Bicycle'), r(OGGI, 'DER1', 'K', 30, 'Cargo Electric Bicycle'), r(OGGI, 'DER1', 'K2', 30, 'Cargo Electric Bicycle'),
-      r(OGGI, 'DER1', 'D', 0, 'MFN Pickup - Large Full Van'),
+      r(OGGI, 'DER1', 'D', 0, 'MFN Pickup - Large Full Van'), r(OGGI, 'DER1', 'M', 40, 'Micro Oversize Parcels - Standard Van'), r(OGGI, 'DER1', 'M2', 3, 'Micro Oversize Parcels - Standard Van'),
     ]);
-    expect(m.get(`${OGGI}|DER1|next`)).toBe(3); // A, la seconda rotta di C (un driver su 2 rotte conta 2), cargo 3 blocchi = 1 rotta
-    expect(m.get(`${OGGI}|DER1|mfn`)).toBe(1);
+    expect(m.get(`${OGGI}|DER1|next`)).toBe(2); // A e la seconda rotta di C (un driver su 2 rotte conta 2)
+    expect(m.get(`${OGGI}|DER1|mfn`)).toBe(3); // un ritiro + cargo 3 blocchi = 1 rotta + un Micro (quello quasi vuoto non è una rotta)
+    // il totale è quello di quando la micro cargo stava tra le next
+    expect((m.get(`${OGGI}|DER1|next`) ?? 0) + (m.get(`${OGGI}|DER1|mfn`) ?? 0)).toBe(5);
   });
   it('same day: mattino (ciclo A) più il maggiore dei cicli del pomeriggio', () => {
     const sd = (tid: string, ora: string, tipo = 'Sameday Parcel') => ({ ...r(OGGI, 'DLO2', tid, 5, tipo), partenza: `${OGGI}T${ora}:00:00.000Z` });
@@ -64,20 +70,6 @@ describe('confrontoSettimana: mele con mele', () => {
     // la somma dei tipi torna con il totale (prova del 9)
     expect(c.totale.next.rotte + c.totale.same.rotte + c.totale.mfn.rotte).toBe(c.totale.tutte.rotte);
     expect(c.totale.next.forecast + c.totale.same.forecast + c.totale.mfn.forecast).toBe(c.totale.tutte.forecast);
-  });
-  it('cargo bike e Micro restano dentro le next, ma il giorno dice quanti sono: hanno una tariffa loro', () => {
-    const IERI = '2026-12-07';
-    const giro = [r(IERI, 'DLO4', 'a', 50), r(IERI, 'DLO4', 'b', 50), r(IERI, 'DLO4', 'm', 40, 'Micro Oversize Parcels - Standard Van'), r(IERI, 'DLO4', 'm2', 3, 'Micro Oversize Parcels - Standard Van'),
-      r(IERI, 'DLO4', 'k', 30, 'Cargo Electric Bicycle'), r(IERI, 'DLO4', 'k', 30, 'Cargo Electric Bicycle'), r(IERI, 'DLO4', 'k2', 30, 'Cargo Electric Bicycle')];
-    const dentro = new Map<string, { cargo: number; micro: number }>();
-    expect(rottePerGiorno(giro, { dentro }).get(`${IERI}|DLO4|next`)).toBe(4); // 2 standard + 1 Micro + 3 blocchi di cargo = 1 rotta
-    expect(dentro.get(`${IERI}|DLO4`)).toEqual({ cargo: 1, micro: 1 }); // il Micro quasi vuoto non è una rotta
-    const c = confrontoSettimana(giro, [fc(IERI, 'DLO4', 5)], OGGI, { coperti: new Set([`${IERI}|DLO4`]) });
-    expect(c.stazioni.find((x) => x.stazione === 'DLO4')!.dettaglio[0]).toMatchObject({ rotte: { next: 4 }, dentroNext: { cargo: 1, micro: 1 } });
-    expect(c.totale.dettaglio[0].dentroNext).toEqual({ cargo: 1, micro: 1 });
-    // dove c'è Harmony valgono i suoi
-    const h = confrontoSettimana(giro, [fc(IERI, 'DLO4', 5)], OGGI, { coperti: new Set([`${IERI}|DLO4`]), pagate: new Map([[`${IERI}|DLO4`, { next: 9, same: 0, mfn: 0, cargo: 5, micro: 1 }]]) });
-    expect(h.stazioni[0].dettaglio[0]).toMatchObject({ fonte: 'harmony', rotte: { next: 9 }, dentroNext: { cargo: 5, micro: 1 } });
   });
   it('oggi sta a parte, con le rotte in programma, e non entra nel totale', () => {
     const coperti = new Set(['2026-12-06|DER1', '2026-12-07|DER1']);

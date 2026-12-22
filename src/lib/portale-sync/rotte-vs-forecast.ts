@@ -10,19 +10,23 @@ import { classifica } from '@/domain/fatture/classifica';
 export const SOGLIA_PACCHI_DEFAULT = 10;
 export type Categoria = 'next' | 'same' | 'mfn';
 export const CATEGORIE: Categoria[] = ['next', 'same', 'mfn'];
-export const NOMI_CATEGORIA: Record<Categoria, string> = { next: 'Next day', same: 'Same day', mfn: 'MFN pickup' };
+/**
+ * Le tre categorie del confronto, ognuna con la sua tariffa (titolare 22/12/2026: «ogni categoria di rotta ha una tariffa…
+ * questo tipo di separazione vale per tutto»): next = next day a blocco pieno; same = same day; mfn = «SWA/Micro», cioè i
+ * ritiri SWA (MFN pickup, oggi solo DER1) e la micro cargo (cargo bike e Micro Oversize, oggi solo DLO4: «cargo e micro su
+ * DLO4 sono la stessa cosa», «fai SWA/micro»). Fino al 22/12/2026 la micro cargo stava tra le next.
+ */
+export const NOMI_CATEGORIA: Record<Categoria, string> = { next: 'Next day', same: 'Same day', mfn: 'SWA/Micro' };
 
 /** Una riga = una rotta del portale (data, station, route code). `partenza` = partenza pianificata ISO UTC. */
 export interface RigaRotta { data: string; stazione: string; transporter_id: string; tipo_servizio: string; pacchi_consegnati: number; partenza?: string | null; /** rotte di oggi: pacchi ancora da consegnare */ pacchi_rimanenti?: number; /** rotte di oggi: quando il giro ha letto la rotta (ISO) */ letta?: string | null }
 /** Forecast per DS e giorno, già diviso nei tre tipi (next = nd − swa, mfn = swa, same = sdA + max(sdB, sdC)). */
-export interface RigaForecast { data: string; stazione: string; next: number; same: number; mfn: number; /** dentro `next`: le rotte in cargo bike che Amazon prevede (il Micro Oversize nel forecast non c'è) */ cargo?: number }
+export interface RigaForecast { data: string; stazione: string; next: number; same: number; mfn: number }
 
 export interface Confronto { rotte: number; forecast: number; differenza: number; differenzaPct: number | null }
 export type PerTipo = Record<Categoria | 'tutte', Confronto>;
 /** Un giorno confrontato di una DS (o di tutte): le rotte e il forecast che entrano nei totali, tipo per tipo. */
-export interface GiornoConfronto { data: string; fonte: 'harmony' | 'giro' | 'misto'; rotte: Record<Categoria, number>; forecast: Record<Categoria, number>; /** dentro `rotte.next`: cargo bike (2 blocchi = 1 rotta) e Micro Oversize, che hanno una tariffa loro */ dentroNext: DentroNext; /** dentro `forecast.next`: il cargo bike previsto */ forecastCargo: number }
-/** Le rotte dentro le next che hanno una tariffa loro. */
-export type DentroNext = { cargo: number; micro: number };
+export interface GiornoConfronto { data: string; fonte: 'harmony' | 'giro' | 'misto'; rotte: Record<Categoria, number>; forecast: Record<Categoria, number> }
 export interface ConfrontoStazione extends PerTipo {
   /** i giorni confrontati uno per uno: sommati danno i totali della riga (nel totale: somma delle DS per giorno) */
   dettaglio: GiornoConfronto[];
@@ -37,15 +41,13 @@ export interface ConfrontoStazione extends PerTipo {
   pagateHarmony: number;
   /** tra le next, quante hanno un tipo di servizio non riconosciuto (solo nei giorni del giro: Harmony le ha già fuori dalle rotte) */
   ignote?: number;
-  /** dentro le next dei giorni confrontati: cargo bike e Micro Oversize (hanno una tariffa loro), e il cargo bike previsto da Amazon */
-  dentroNext: DentroNext; forecastCargo: number;
 }
 export interface SettimanaVsForecast {
   settimana: string; da: string; a: string;
   giorni: string[];                     // giorni chiusi confrontati in almeno una station
   stazioni: ConfrontoStazione[];        // una per DS, ordinate
   totale: ConfrontoStazione;            // somma delle station, solo sui loro giorni confrontati
-  oggi: { data: string; perStazione: { stazione: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number>; /** tra le next, quante hanno un tipo non riconosciuto */ ignote?: number; /** dentro le next: cargo bike e Micro Oversize, e il cargo bike previsto */ dentroNext?: DentroNext; forecastCargo?: number; /** tra le rotte contate, quante non avevano ancora l'autista sul portale quando il giro le ha lette */ daAssegnare?: number }[] } | null;
+  oggi: { data: string; perStazione: { stazione: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number>; /** tra le next, quante hanno un tipo non riconosciuto */ ignote?: number; /** tra le rotte contate, quante non avevano ancora l'autista sul portale quando il giro le ha lette */ daAssegnare?: number }[] } | null;
   forecastSettimanaIntera: number;
   /** tutti i giorni della settimana, per il grafico: nei giorni confrontati rotte e forecast delle stesse DS; negli altri il forecast di tutte le station e le rotte vuote (oggi: quelle in programma, provvisorie). null = non c'è, mai zero */
   grafico: { data: string; forecast: number | null; rotte: number | null; stato: 'chiuso' | 'manca' | 'oggi' | 'futuro'; /** DS con il forecast ma senza le rotte scaricate in un giorno chiuso: restano fuori dalle due colonne di quel giorno */ senza?: string[] }[];
@@ -62,7 +64,7 @@ export function categoriaServizio(tipo: string, mappa: Map<string, Categoria> = 
   const m = mappa.get(t);
   if (m) return m;
   if (/same ?day|multi-use/i.test(t)) return 'same';
-  if (/\bmfn\b|pickup/i.test(t)) return 'mfn';
+  if (/\bmfn\b|pickup/i.test(t) || eCargo(t) || eMicro(t)) return 'mfn';
   return 'next';
 }
 
@@ -79,7 +81,9 @@ export function tipoRiconosciuto(tipo: string, mappa: Map<string, Categoria> = n
 }
 
 /** Dalla classe del forecast (ND_*, SD_*) al tipo. ND_SWA = MFN Pickup – Large Full Van. */
-export const categoriaClasse = (classe: string): Categoria => (classe.startsWith('SD_') ? 'same' : classe === 'ND_SWA' ? 'mfn' : 'next');
+/** Classi della fattura e del forecast che stanno in «SWA/Micro»: i ritiri e la micro cargo. */
+export const CLASSI_SWA_MICRO: readonly string[] = ['ND_SWA', 'ND_CARGOBIKE', 'ND_MICRO'];
+export const categoriaClasse = (classe: string): Categoria => (classe.startsWith('SD_') ? 'same' : CLASSI_SWA_MICRO.includes(classe) ? 'mfn' : 'next');
 
 const oraRoma = (iso: string) => Number(new Date(iso).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Rome' }));
 const eCargo = (tipo: string) => /cargo|bicycle/i.test(tipo);
@@ -88,8 +92,9 @@ const eMicro = (tipo: string) => /micro oversize/i.test(tipo);
 /**
  * Rotte per giorno, station e tipo, contate come le paga Amazon e come le conta il forecast (verificato sulle fatture della
  * settimana 29/11-04/12/2026: next e MFN uguali o quasi alle rotte fatturate).
- * - Next day: rotte con un driver e più di `soglia` pacchi consegnati (via annullate e rescue minimi); cargo bike 2 blocchi = 1 rotta.
- * - MFN pickup: rotte con un driver (i pickup non consegnano pacchi).
+ * - Next day: rotte con un driver e più di `soglia` pacchi consegnati (via annullate e rescue minimi).
+ * - SWA/Micro: i ritiri MFN, rotte con un driver (i pickup non consegnano pacchi), e la micro cargo, contata come prima
+ *   quando stava tra le next: con la soglia dei pacchi, cargo bike 2 blocchi = 1 rotta, un Micro Oversize = 1 rotta.
  * - Same day: rotte con un driver; ciclo A = partenza prima delle 12 (ora di Roma), più il maggiore dei cicli del pomeriggio
  *   (B = Multi-Use, C = Sameday del pomeriggio: si paga uno dei due), la regola A + max(B, C) di fatture e forecast.
  * `assegnate` = senza la soglia dei pacchi (rotte di oggi, a metà giornata). Oggi conta anche una rotta ancora senza driver
@@ -101,7 +106,7 @@ const eMicro = (tipo: string) => /micro oversize/i.test(tipo);
 /** Una rotta di oggi ancora senza driver, ma in programma: parte dopo il momento in cui il giro l'ha letta. */
 export const inProgramma = (r: RigaRotta) => !!r.partenza && !!r.letta && Date.parse(r.partenza) > Date.parse(r.letta);
 
-export function rottePerGiorno(rotte: RigaRotta[], opz: { soglia?: number; mappa?: Map<string, Categoria>; assegnate?: boolean; /** se c'è, si riempie con le rotte contate tra le next che hanno un tipo non riconosciuto, per "data|station" */ ignote?: Map<string, number>; /** se c'è, si riempie con cargo bike e Micro Oversize contati dentro le next, per "data|station" */ dentro?: Map<string, DentroNext> } = {}): Map<string, number> {
+export function rottePerGiorno(rotte: RigaRotta[], opz: { soglia?: number; mappa?: Map<string, Categoria>; assegnate?: boolean; /** se c'è, si riempie con le rotte contate tra le next che hanno un tipo non riconosciuto, per "data|station" */ ignote?: Map<string, number> } = {}): Map<string, number> {
   const soglia = opz.soglia ?? SOGLIA_PACCHI_DEFAULT;
   const out = new Map<string, number>();
   const piu = (k: string, n: number) => out.set(k, (out.get(k) ?? 0) + n);
@@ -111,11 +116,11 @@ export function rottePerGiorno(rotte: RigaRotta[], opz: { soglia?: number; mappa
     if (senzaDriver && !(opz.assegnate && inProgramma(r))) continue;
     const cat = categoriaServizio(r.tipo_servizio, opz.mappa);
     const g = `${r.data}|${r.stazione}`;
-    if (cat === 'next') {
+    const microCargo = eCargo(r.tipo_servizio) || eMicro(r.tipo_servizio);
+    if (cat === 'next' || microCargo) {
       if (senzaDriver ? r.pacchi_consegnati + (r.pacchi_rimanenti ?? 0) > soglia : opz.assegnate || r.pacchi_consegnati > soglia) {
-        piu(`${g}|next`, eCargo(r.tipo_servizio) ? 0.5 : 1);
-        if (opz.dentro && (eCargo(r.tipo_servizio) || eMicro(r.tipo_servizio))) { const x = opz.dentro.get(g) ?? opz.dentro.set(g, { cargo: 0, micro: 0 }).get(g)!; if (eCargo(r.tipo_servizio)) x.cargo += 0.5; else x.micro += 1; }
-        if (opz.ignote && !tipoRiconosciuto(r.tipo_servizio, opz.mappa)) opz.ignote.set(g, (opz.ignote.get(g) ?? 0) + 1);
+        piu(`${g}|${microCargo ? 'mfn' : 'next'}`, eCargo(r.tipo_servizio) ? 0.5 : 1);
+        if (!microCargo && opz.ignote && !tipoRiconosciuto(r.tipo_servizio, opz.mappa)) opz.ignote.set(g, (opz.ignote.get(g) ?? 0) + 1);
       }
       continue;
     }
@@ -126,7 +131,6 @@ export function rottePerGiorno(rotte: RigaRotta[], opz: { soglia?: number; mappa
   }
   for (const [g, m] of pomeriggio) piu(`${g}|same`, Math.max(...m.values()));
   for (const [k, n] of out) out.set(k, Math.floor(n)); // mezzo cargo bike (un blocco solo) non fa una rotta
-  if (opz.dentro) for (const x of opz.dentro.values()) x.cargo = Math.floor(x.cargo); // stesso arrotondamento: next − cargo − micro resta il numero delle next a blocco pieno
   return out;
 }
 
@@ -153,30 +157,27 @@ export function perGiorno(stazioni: Pick<ConfrontoStazione, 'dettaglio'>[]): Gio
   const m = new Map<string, GiornoConfronto>();
   for (const g of stazioni.flatMap((x) => x.dettaglio)) {
     const t = m.get(g.data);
-    if (!t) { m.set(g.data, { data: g.data, fonte: g.fonte, rotte: { ...g.rotte }, forecast: { ...g.forecast }, dentroNext: { ...g.dentroNext }, forecastCargo: g.forecastCargo }); continue; }
+    if (!t) { m.set(g.data, { data: g.data, fonte: g.fonte, rotte: { ...g.rotte }, forecast: { ...g.forecast } }); continue; }
     if (t.fonte !== g.fonte) t.fonte = 'misto';
-    t.dentroNext.cargo += g.dentroNext.cargo; t.dentroNext.micro += g.dentroNext.micro; t.forecastCargo += g.forecastCargo;
     for (const c of CATEGORIE) { t.rotte[c] += g.rotte[c]; t.forecast[c] += g.forecast[c]; }
   }
   return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
 }
 
 export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[], oggi: string,
-  opz: { soglia?: number; mappa?: Map<string, Categoria>; coperti: Set<string>; live?: RigaRotta[]; pagate?: Map<string, Record<Categoria, number> & Partial<DentroNext>>; /** una settimana Amazon già passata, al posto di quella di `oggi` */ settimana?: string }): SettimanaVsForecast {
+  opz: { soglia?: number; mappa?: Map<string, Categoria>; coperti: Set<string>; live?: RigaRotta[]; pagate?: Map<string, Record<Categoria, number>>; /** una settimana Amazon già passata, al posto di quella di `oggi` */ settimana?: string }): SettimanaVsForecast {
   const sett = opz.settimana ?? settimanaAmazon(oggi).etichetta;
   const { da, a } = intervalloPeriodo(sett, 'settimana_amazon');
   const ieri = addGiorni(oggi, -1);
-  const ignoteFatte = new Map<string, number>(), ignoteOggi = new Map<string, number>(), dentroFatte = new Map<string, DentroNext>();
-  const fatte = rottePerGiorno(rotte.filter((r) => r.data >= da && r.data <= ieri), { ...opz, ignote: ignoteFatte, dentro: dentroFatte });
+  const ignoteFatte = new Map<string, number>(), ignoteOggi = new Map<string, number>();
+  const fatte = rottePerGiorno(rotte.filter((r) => r.data >= da && r.data <= ieri), { ...opz, ignote: ignoteFatte });
   const fc = forecast.filter((f) => f.data >= da && f.data <= a);
   const stazioni = [...new Set([...fc.map((f) => f.stazione), ...[...fatte.keys()].map((k) => k.split('|')[1])])].sort();
-  const fCargo = (d: string, s: string) => fc.filter((f) => f.data === d && f.stazione === s).reduce((t, f) => t + (f.cargo ?? 0), 0);
   const fAt = (d: string, s: string) => fc.filter((f) => f.data === d && f.stazione === s).reduce((t, f) => ({ next: t.next + f.next, same: t.same + f.same, mfn: t.mfn + f.mfn }), vuoto());
 
   const stazioni2 = [...new Set([...stazioni, ...[...(opz.pagate?.keys() ?? [])].filter((k) => k >= da && k.slice(0, 10) <= ieri).map((k) => k.split('|')[1])])].sort();
   const perStazione = stazioni2.map((s): ConfrontoStazione => {
-    const r = vuoto(), f = vuoto(), giorni: string[] = [], mancanti: string[] = [], giorniHarmony: string[] = [], dettaglio: GiornoConfronto[] = [], dentroNext = { cargo: 0, micro: 0 };
-    let forecastCargo = 0;
+    const r = vuoto(), f = vuoto(), giorni: string[] = [], mancanti: string[] = [], giorniHarmony: string[] = [], dettaglio: GiornoConfronto[] = [];
     let eseguite = 0, conGiro = 0, pagateHarmony = 0, ignote = 0;
     for (let d = da; d <= ieri && d <= a; d = addGiorni(d, 1)) {
       const fd = fAt(d, s), pagate = opz.pagate?.get(`${d}|${s}`), delGiro = opz.coperti.has(`${d}|${s}`);
@@ -189,17 +190,14 @@ export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[],
       if (!pagate) ignote += ignoteFatte.get(`${d}|${s}`) ?? 0;
       const rd = vuoto();
       for (const c of CATEGORIE) { rd[c] = pagate ? pagate[c] : fatte.get(`${d}|${s}|${c}`) ?? 0; r[c] += rd[c]; f[c] += fd[c]; }
-      const dn = pagate ? { cargo: pagate.cargo ?? 0, micro: pagate.micro ?? 0 } : dentroFatte.get(`${d}|${s}`) ?? { cargo: 0, micro: 0 };
-      const fcg = fCargo(d, s);
-      dentroNext.cargo += dn.cargo; dentroNext.micro += dn.micro; forecastCargo += fcg;
-      dettaglio.push({ data: d, fonte: pagate ? 'harmony' : 'giro', rotte: rd, forecast: fd, dentroNext: { ...dn }, forecastCargo: fcg });
+      dettaglio.push({ data: d, fonte: pagate ? 'harmony' : 'giro', rotte: rd, forecast: fd });
     }
-    return { stazione: s, giorni, mancanti, giorniHarmony, pagateHarmony, dettaglio, ignote, dentroNext, forecastCargo, eseguiteGiro: giorniHarmony.length && conGiro === giorniHarmony.length ? eseguite : null,
+    return { stazione: s, giorni, mancanti, giorniHarmony, pagateHarmony, dettaglio, ignote, eseguiteGiro: giorniHarmony.length && conGiro === giorniHarmony.length ? eseguite : null,
       next: confronto(r.next, f.next), same: confronto(r.same, f.same), mfn: confronto(r.mfn, f.mfn), tutte: confronto(r.next + r.same + r.mfn, f.next + f.same + f.mfn) };
   });
   const somma = (c: Categoria | 'tutte') => confronto(perStazione.reduce((t, x) => t + x[c].rotte, 0), perStazione.reduce((t, x) => t + x[c].forecast, 0));
   const totale: ConfrontoStazione = {
-    stazione: '*', ignote: perStazione.reduce((t, x) => t + (x.ignote ?? 0), 0), dentroNext: { cargo: perStazione.reduce((t, x) => t + x.dentroNext.cargo, 0), micro: perStazione.reduce((t, x) => t + x.dentroNext.micro, 0) }, forecastCargo: perStazione.reduce((t, x) => t + x.forecastCargo, 0), dettaglio: perGiorno(perStazione), giorni: [...new Set(perStazione.flatMap((x) => x.giorni))].sort(), mancanti: [...new Set(perStazione.flatMap((x) => x.mancanti))].sort(),
+    stazione: '*', ignote: perStazione.reduce((t, x) => t + (x.ignote ?? 0), 0), dettaglio: perGiorno(perStazione), giorni: [...new Set(perStazione.flatMap((x) => x.giorni))].sort(), mancanti: [...new Set(perStazione.flatMap((x) => x.mancanti))].sort(),
     giorniHarmony: [...new Set(perStazione.flatMap((x) => x.giorniHarmony))].sort(), pagateHarmony: perStazione.reduce((t, x) => t + x.pagateHarmony, 0),
     eseguiteGiro: perStazione.some((x) => x.giorniHarmony.length) && perStazione.every((x) => !x.giorniHarmony.length || x.eseguiteGiro !== null) ? perStazione.reduce((t, x) => t + (x.eseguiteGiro ?? 0), 0) : null,
     next: somma('next'), same: somma('same'), mfn: somma('mfn'), tutte: somma('tutte'),
@@ -208,13 +206,12 @@ export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[],
   let oggiOut: SettimanaVsForecast['oggi'] = null;
   const live = (opz.live ?? []).filter((x) => x.data === oggi);
   if (live.length && oggi <= a) {
-    const dentroOggi = new Map<string, DentroNext>();
-    const ass = rottePerGiorno(live, { ...opz, assegnate: true, ignote: ignoteOggi, dentro: dentroOggi });
+    const ass = rottePerGiorno(live, { ...opz, assegnate: true, ignote: ignoteOggi });
     // quante delle rotte contate non hanno ancora l'autista: la differenza con lo stesso conto fatto sulle sole rotte con il driver
     const conDriver = rottePerGiorno(live.filter((x) => x.transporter_id), { ...opz, assegnate: true, ignote: undefined });
     const tre = (m: Map<string, number>, s: string) => (m.get(`${oggi}|${s}|next`) ?? 0) + (m.get(`${oggi}|${s}|same`) ?? 0) + (m.get(`${oggi}|${s}|mfn`) ?? 0);
     const st = [...new Set([...live.map((x) => x.stazione), ...fc.filter((f) => f.data === oggi).map((f) => f.stazione)])].sort();
-    oggiOut = { data: oggi, perStazione: st.map((s) => ({ stazione: s, rotte: { next: ass.get(`${oggi}|${s}|next`) ?? 0, same: ass.get(`${oggi}|${s}|same`) ?? 0, mfn: ass.get(`${oggi}|${s}|mfn`) ?? 0 }, forecast: fAt(oggi, s), ignote: ignoteOggi.get(`${oggi}|${s}`) ?? 0, dentroNext: dentroOggi.get(`${oggi}|${s}`) ?? { cargo: 0, micro: 0 }, forecastCargo: fCargo(oggi, s), daAssegnare: Math.max(0, tre(ass, s) - tre(conDriver, s)) })) };
+    oggiOut = { data: oggi, perStazione: st.map((s) => ({ stazione: s, rotte: { next: ass.get(`${oggi}|${s}|next`) ?? 0, same: ass.get(`${oggi}|${s}|same`) ?? 0, mfn: ass.get(`${oggi}|${s}|mfn`) ?? 0 }, forecast: fAt(oggi, s), ignote: ignoteOggi.get(`${oggi}|${s}`) ?? 0, daAssegnare: Math.max(0, tre(ass, s) - tre(conDriver, s)) })) };
   }
   const somma3 = (x: Record<Categoria, number>) => x.next + x.same + x.mfn;
   const grafico: SettimanaVsForecast['grafico'] = [];

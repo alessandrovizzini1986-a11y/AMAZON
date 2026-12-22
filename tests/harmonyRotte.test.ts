@@ -20,30 +20,32 @@ describe("rotte di Harmony contate come la fattura", () => {
   it("next day, MFN e same day (A + il maggiore tra B e C) per giorno e DS", () => {
     const m = rottePagateHarmony([g("Standard Parcel", 468, 50), g("Nursery Route Level 3", 468, 2), g("ORDT Parcel", 468, 9), g("Standard Parcel", 348, 2),
       g("Sameday Parcel", 360, 15), g("Sameday Parcel", 180, 22), g("Multi-Use", 210, 19), g("MFN Pickup - Large Full Van", 234, 17, "DER1")]);
-    expect(m.get("2026-12-14|DLO2")).toEqual({ next: 63, same: 15 + 22, mfn: 0, cargo: 0, micro: 0, altre: 0, incerte: 0 });
-    expect(m.get("2026-12-14|DER1")).toEqual({ next: 0, same: 0, mfn: 17, cargo: 0, micro: 0, altre: 0, incerte: 0 });
+    expect(m.get("2026-12-14|DLO2")).toEqual({ next: 63, same: 15 + 22, mfn: 0, altre: 0, incerte: 0 });
+    expect(m.get("2026-12-14|DER1")).toEqual({ next: 0, same: 0, mfn: 17, altre: 0, incerte: 0 });
   });
   it("cargo bike 2 blocchi = 1 rotta; il Training Day non è una rotta di fattura; le station esterne vanno nella loro DS", () => {
-    const m = rottePagateHarmony([g("Cargo Electric Bicycle", 234, 12, "DLO4"), g("Micro Oversize Parcels - Standard Van", 234, 2, "DLO4"), g("Standard Parcel", 468, 58, "DLO4"), g("Training Day", 468, 3, "DLO4"), g("Standard Parcel", 468, 4, "DVN5"), g("Standard Parcel", 468, 70, "DVN1")]);
-    expect(m.get("2026-12-14|DLO4")).toEqual({ next: 66, same: 0, mfn: 0, cargo: 6, micro: 2, altre: 3, incerte: 0 }); // dentro le 66 next: 6 di cargo bike e 2 Micro, che hanno una tariffa loro
+    const m = rottePagateHarmony([g("Cargo Electric Bicycle", 234, 12, "DLO4"), g("Standard Parcel", 468, 60, "DLO4"), g("Training Day", 468, 3, "DLO4"), g("Standard Parcel", 468, 4, "DVN5"), g("Standard Parcel", 468, 70, "DVN1")]);
+    expect(m.get("2026-12-14|DLO4")).toEqual({ next: 60, same: 0, mfn: 6, altre: 3, incerte: 0 }); // la micro cargo sta in «SWA/Micro», fuori dalle next (titolare 22/12/2026); il totale è quello di prima
+    expect(rottePagateHarmony([g("Micro Oversize Parcels - Standard Van", 234, 2, "DLO4"), g("Standard Parcel", 468, 58, "DLO4")]).get("2026-12-14|DLO4")).toMatchObject({ next: 58, mfn: 2 });
     expect(m.get("2026-12-14|DVN1")!.next).toBe(74);
   });
   it("un same day senza durata si conta nel giro A e si segna incerto", () => {
-    expect(rottePagateHarmony([g("Sameday Parcel", null, 4)]).get("2026-12-14|DLO2")).toEqual({ next: 0, same: 4, mfn: 0, cargo: 0, micro: 0, altre: 0, incerte: 4 });
+    expect(rottePagateHarmony([g("Sameday Parcel", null, 4)]).get("2026-12-14|DLO2")).toEqual({ next: 0, same: 4, mfn: 0, altre: 0, incerte: 4 });
   });
 });
 
 import { raccordoHarmonyFattura, rotteFatturaPerGiorno } from "@/domain/harmonyRotte";
 
 describe("Harmony contro fattura", () => {
-  it("la fattura si conta con la stessa regola: cargo a metà, MFN a parte, same day A + max(B, C)", () => {
+  it("la fattura si conta con la stessa regola: cargo a metà e con i ritiri in «SWA/Micro», same day A + max(B, C)", () => {
     const f = rotteFatturaPerGiorno([
       { ds: "DLO4", data: "2026-12-07", classe: "ND_STANDARD", quantita: 60 }, { ds: "DLO4", data: "2026-12-07", classe: "ND_CARGOBIKE", quantita: 12 },
       { ds: "DER1", data: "2026-12-07", classe: "ND_SWA", quantita: 17 }, { ds: "DVN6", data: "2026-12-07", classe: "ND_STANDARD", quantita: 3 }, { ds: "DVN1", data: "2026-12-07", classe: "ND_STANDARD", quantita: 70 },
       { ds: "DLO2", data: "2026-12-07", classe: "SD_A", quantita: 15 }, { ds: "DLO2", data: "2026-12-07", classe: "SD_B", quantita: 19 }, { ds: "DLO2", data: "2026-12-07", classe: "SD_C", quantita: 22 },
       { ds: "DLO2", data: "2026-12-07", classe: "EXTRA_TRAINING", quantita: 2 },
     ]);
-    expect(f.get("2026-12-07|DLO4")).toEqual({ next: 66, same: 0, mfn: 0 });
+    expect(f.get("2026-12-07|DLO4")).toEqual({ next: 60, same: 0, mfn: 6 }); // 12 blocchi di cargo bike = 6 rotte, in «SWA/Micro»
+    expect(rotteFatturaPerGiorno([{ ds: "DLO4", data: "2026-12-07", classe: "ND_STANDARD", quantita: 50 }, { ds: "DLO4", data: "2026-12-07", classe: "ND_CARGOBIKE", quantita: 10 }, { ds: "DLO4", data: "2026-12-07", classe: "ND_MICRO", quantita: 1 }, { ds: "DLO4", data: "2026-12-07", classe: "ND_ORDT", quantita: 2 }]).get("2026-12-07|DLO4")).toEqual({ next: 52, same: 0, mfn: 6 });
     expect(f.get("2026-12-07|DER1")).toEqual({ next: 0, same: 0, mfn: 17 });
     expect(f.get("2026-12-07|DVN1")!.next).toBe(73);
     expect(f.get("2026-12-07|DLO2")).toEqual({ next: 0, same: 37, mfn: 0 });

@@ -20,11 +20,14 @@ export const classeHarmony = (tipoServizio: string, durataMin: number | null): C
 /** Gruppo di rotte di Harmony uguali (stesso giorno, station, tipo e durata): così il conto si può fare nel database. */
 export type GruppoHarmony = { data: string; stazione: string; tipoServizio: string; durataMin: number | null; rotte: number };
 export type CategoriaRotta = "next" | "same" | "mfn";
-export type RottePagate = { next: number; same: number; mfn: number; /** dentro `next`: cargo bike (2 blocchi = 1 rotta) e Micro Oversize, che hanno una tariffa loro */ cargo: number; micro: number; /** righe che in fattura non sono rotte (Training Day…) */ altre: number; /** same day senza durata: la classe non è certa */ incerte: number };
+/** Le classi che stanno in «SWA/Micro» (categoria `mfn`): i ritiri e la micro cargo. Stesso elenco di `CLASSI_SWA_MICRO` del giro. */
+const SWA_MICRO = new Set(["ND_SWA", "ND_CARGOBIKE", "ND_MICRO"]);
+export type RottePagate = { next: number; same: number; mfn: number; /** righe che in fattura non sono rotte (Training Day…) */ altre: number; /** same day senza durata: la classe non è certa */ incerte: number };
 
 /**
  * Rotte pagate per giorno e DS (chiave "AAAA-MM-GG|DS", le station esterne nella loro DS), nelle tre categorie del confronto con il
- * forecast: next day (classi ND_* tranne MFN; cargo bike 2 blocchi = 1 rotta), MFN pickup (ND_SWA), same day (A + il maggiore tra
+ * forecast: next day a blocco pieno (classi ND_* tranne quelle di «SWA/Micro»), SWA/Micro (`mfn`: i ritiri ND_SWA più la micro
+ * cargo, cioè cargo bike, 2 blocchi = 1 rotta, e Micro Oversize: titolare 22/12/2026), same day (A + il maggiore tra
  * B e C: B e C li fa lo stesso furgone). Stesse regole di `contaRotte` delle fatture.
  */
 export function rottePagateHarmony(gruppi: GruppoHarmony[]): Map<string, RottePagate> {
@@ -32,10 +35,10 @@ export function rottePagateHarmony(gruppi: GruppoHarmony[]): Map<string, RottePa
   const sd = new Map<string, { a: number; b: number; c: number }>();
   for (const g of gruppi) {
     const k = `${g.data}|${dsAmazon(g.stazione)}`;
-    const r = out.get(k) ?? out.set(k, { next: 0, same: 0, mfn: 0, cargo: 0, micro: 0, altre: 0, incerte: 0 }).get(k)!;
+    const r = out.get(k) ?? out.set(k, { next: 0, same: 0, mfn: 0, altre: 0, incerte: 0 }).get(k)!;
     const classe = classeHarmony(g.tipoServizio, g.durataMin);
-    if (classe === "ND_SWA") r.mfn += g.rotte;
-    else if (classe.startsWith("ND_")) { r.next += rotteNd(classe, g.rotte); if (classe === "ND_CARGOBIKE") r.cargo += rotteNd(classe, g.rotte); else if (classe === "ND_MICRO") r.micro += g.rotte; }
+    if (SWA_MICRO.has(classe)) r.mfn += rotteNd(classe, g.rotte);
+    else if (classe.startsWith("ND_")) r.next += g.rotte;
     else if (classe.startsWith("SD_")) {
       const s = sd.get(k) ?? sd.set(k, { a: 0, b: 0, c: 0 }).get(k)!;
       if (classe === "SD_B") s.b += g.rotte; else if (classe === "SD_C") s.c += g.rotte; else s.a += g.rotte;
@@ -55,8 +58,8 @@ export function rotteFatturaPerGiorno(righe: { ds: string; data: string; classe:
   for (const r of righe) {
     const k = `${r.data}|${dsAmazon(r.ds)}`;
     const x = out.get(k) ?? out.set(k, { next: 0, same: 0, mfn: 0 }).get(k)!;
-    if (r.classe === "ND_SWA") x.mfn += r.quantita;
-    else if (r.classe.startsWith("ND_")) x.next += rotteNd(r.classe, r.quantita);
+    if (SWA_MICRO.has(r.classe)) x.mfn += rotteNd(r.classe, r.quantita);
+    else if (r.classe.startsWith("ND_")) x.next += r.quantita;
     else if (r.classe.startsWith("SD_")) {
       const s = sd.get(k) ?? sd.set(k, { a: 0, b: 0, c: 0 }).get(k)!;
       if (r.classe === "SD_B") s.b += r.quantita; else if (r.classe === "SD_C") s.c += r.quantita; else s.a += r.quantita;

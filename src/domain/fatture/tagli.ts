@@ -2,7 +2,7 @@
 // EXTRA_ABORT): la quantità è il numero di rotte tagliate quel giorno in quella station, l'importo è quello che Amazon
 // paga al posto della rotta. Accanto, le rotte fatturate dello stesso giorno (regola di Fatturato), per dire quanto pesano.
 // Ragionata e prompt in docs/portale/PROMPT_tagli_mattina.md. Puro: niente database.
-import { contaRotte, rotteNd } from "./fatturato";
+import { contaRotte } from "./fatturato";
 import { rotteFatturaPerGiorno } from "@/domain/harmonyRotte";
 import { settimanaAmazon } from "@/lib/costo-pacco/periods";
 
@@ -13,10 +13,8 @@ const eRotta = (classe: string) => classe.startsWith("ND_") || classe.startsWith
 export type GruppoFattura = { data: string; ds: string; classe: string; quantita: number; avere: number };
 /** Una riga per giorno e station in fattura: anche con zero tagli (un giorno fatturato senza tagli è uno zero vero). */
 export type RigaTaglio = { data: string; ds: string; tagliate: number; importo: number; fatturate: number;
-  /** le stesse rotte fatturate nei tre tipi del confronto con il forecast (next day, MFN pickup, same day): sommati danno `fatturate` */
+  /** le stesse rotte fatturate nei tre tipi del confronto con il forecast (next day a blocco pieno, SWA/Micro, same day): sommati danno `fatturate` */
   tipi: { next: number; mfn: number; same: number };
-  /** dentro `tipi.next`, le rotte che hanno una tariffa loro: cargo bike (2 blocchi = 1 rotta) e Micro Oversize. Il resto sono le next a blocco pieno */
-  dentroNext: { cargo: number; micro: number };
   /** le rotte che occupano un furgone nello stesso momento, come la «rotta massima» del Cruscotto: next day senza cargo bike e senza MFN, MFN pickup, e il giro same day più grande (i giri same day sono in orari diversi) */
   furgoni: { next: number; mfn: number; same: number } };
 
@@ -24,19 +22,12 @@ export type RigaTaglio = { data: string; ds: string; tagliate: number; importo: 
 export function furgoniDelGiorno(righe: { classe: string; quantita: number }[]): { next: number; mfn: number; same: number } {
   let next = 0, mfn = 0, a = 0, b = 0, c = 0;
   for (const r of righe) {
-    if (r.classe === "ND_SWA") mfn += r.quantita;
+    if (r.classe === "ND_SWA" || r.classe === "ND_MICRO") mfn += r.quantita; // SWA/Micro: i ritiri e il Micro Oversize (un furgone)
     else if (r.classe === "ND_CARGOBIKE") continue; // il cargo bike non usa un furgone
     else if (r.classe.startsWith("ND_")) next += r.quantita;
     else if (r.classe === "SD_B") b += r.quantita; else if (r.classe === "SD_C") c += r.quantita; else if (r.classe.startsWith("SD_")) a += r.quantita;
   }
   return { next, mfn, same: Math.max(a, b, c) };
-}
-
-/** Cargo bike e Micro Oversize di un giorno, contati come dentro le next (`rotteNd`: il cargo bike a mezzi). */
-export function dentroNextDi(righe: { classe: string; quantita: number }[]): { cargo: number; micro: number } {
-  let cargo = 0, micro = 0;
-  for (const r of righe) { if (r.classe === "ND_CARGOBIKE") cargo += rotteNd(r.classe, r.quantita); else if (r.classe === "ND_MICRO") micro += rotteNd(r.classe, r.quantita); }
-  return { cargo, micro };
 }
 
 export function righeTagli(gruppi: GruppoFattura[]): RigaTaglio[] {
@@ -50,7 +41,7 @@ export function righeTagli(gruppi: GruppoFattura[]): RigaTaglio[] {
     if (taglio) { x.tagliate += g.quantita; x.importo += g.avere; } else x.rotte.push({ ds: g.ds, classe: g.classe, quantita: g.quantita, data: g.data });
   }
   return [...per.values()].map((x) => ({ data: x.data, ds: x.ds, tagliate: x.tagliate, importo: Math.round(x.importo * 100) / 100, fatturate: x.rotte.length ? contaRotte(x.rotte) : 0,
-    tipi: rotteFatturaPerGiorno(x.rotte).get(`${x.data}|${x.ds}`) ?? { next: 0, mfn: 0, same: 0 }, dentroNext: dentroNextDi(x.rotte), furgoni: furgoniDelGiorno(x.rotte) }))
+    tipi: rotteFatturaPerGiorno(x.rotte).get(`${x.data}|${x.ds}`) ?? { next: 0, mfn: 0, same: 0 }, furgoni: furgoniDelGiorno(x.rotte) }))
     .sort((a, b) => a.data.localeCompare(b.data) || a.ds.localeCompare(b.ds));
 }
 
