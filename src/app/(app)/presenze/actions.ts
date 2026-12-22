@@ -9,6 +9,8 @@ import { audit } from "@/lib/audit";
 import { STATIONS } from "@/domain/presenze/regole";
 import { fondiRichieste, type Stato } from "@/domain/presenze/verifica";
 import { stationDiChiave, trovateDiOperations } from "@/domain/presenze/operations";
+import { eTipoMalattia, salvateDaToccare, type EsitoMalattia } from "@/domain/presenze/verificaMalattia";
+import { richiesteMalattiaMese } from "@/lib/presenze/verificaMalattia";
 import { accessoLettura, accessoScrittura, copre } from "@/lib/presenze/accesso";
 import { can } from "@/lib/rbac";
 
@@ -115,26 +117,38 @@ export async function richiesteDelMese(mese: string): Promise<RichiestaVista[]> 
  * Salva l'esito di una verifica: le richieste nuove nascono "da chiedere", quelle già note tengono lo stato,
  * quelle sparite dal controllo (tracking corretto) diventano "sparita da sola". Regole: fondiRichieste.
  */
-export async function sincronizzaRichieste(input: { mese: string; stations: string[]; trovate: z.infer<typeof richiesta>[] }): Promise<{ nuove: number; riaperte: number; sparite: number; richieste: RichiestaVista[] }> {
+export async function sincronizzaRichieste(input: { mese: string; stations: string[]; trovate: z.infer<typeof richiesta>[]; finoA?: string }): Promise<{ nuove: number; riaperte: number; sparite: number; richieste: RichiestaVista[]; malattia: EsitoMalattia | null }> {
   const user = await requireUser();
   const accesso = can(user, "presenze.run") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoScrittura(user) : null;
   if (!accesso) throw new Error("Permesso negato");
   const mese = meseRe.parse(input.mese);
   // un operations salva solo per le sue station: quelle che non sono sue si scartano qui, qualunque cosa mandi il browser
   const stations = z.array(station).max(7).parse(input.stations).filter((s) => copre(accesso, s));
-  let trovate = z.array(richiesta).max(20000).parse(input.trovate).filter((t) => t.mese === mese);
-  const salvate = await db.presenzeRichiesta.findMany({ where: { mese, ...(accesso.tutte ? {} : { station: { in: accesso.stations } }) }, select: { chiave: true, stato: true, testo: true, breve: true } });
+  // le righe di malattia non le manda mai il browser: le calcola il sito qui sotto, dai certificati
+  let trovate = z.array(richiesta).max(20000).parse(input.trovate).filter((t) => t.mese === mese && !eTipoMalattia(t.tipo));
+  let salvate = await db.presenzeRichiesta.findMany({ where: { mese, ...(accesso.tutte ? {} : { station: { in: accesso.stations } }) }, select: { chiave: true, stato: true, testo: true, breve: true } });
   // …e una riga «in rotta su Amazon ma non nel tracking» non nasce dalla sua verifica (gli mancano i tracking delle altre station)
   if (!accesso.tutte) trovate = trovateDiOperations(trovate, accesso.stations, new Set(salvate.map((x) => x.chiave)));
+  // malattia: tracking dei dipendenti contro certificati, per le station appena controllate e fino al giorno della verifica
+  const fineMese = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5)), 0)).toISOString().slice(0, 10);
+  const finoA = input.finoA && /^\d{4}-\d{2}-\d{2}$/.test(input.finoA) && input.finoA.startsWith(mese) ? input.finoA : fineMese;
+  let malattia: EsitoMalattia | null = null;
+  try {
+    const m = await richiesteMalattiaMese(mese, stations, finoA);
+    trovate = [...trovate, ...m.richieste];
+    malattia = m.esito;
+  } catch { /* il confronto non è riuscito: le righe di malattia già salvate non si toccano (sotto) */ }
+  // dove il confronto non si è potuto fare, una riga di malattia salvata non deve «sparire da sola»
+  salvate = salvateDaToccare(salvate, malattia);
   const f = fondiRichieste(salvate.map((s) => ({ ...s, stato: s.stato as Stato })), trovate as never, stations, mese);
   await db.$transaction(async (tx) => {
     if (f.crea.length) await tx.presenzeRichiesta.createMany({ data: f.crea.map((c) => ({ ...c, aggiornataDa: user.name })), skipDuplicates: true });
     for (const a of f.aggiorna) await tx.presenzeRichiesta.update({ where: { chiave: a.chiave }, data: { stato: a.stato, testo: a.testo, ...(a.breve !== undefined ? { breve: a.breve } : {}), ...(a.riaperta ? { nota: "riaperta: i dati sono cambiati" } : {}) } });
   }, { timeout: 60_000 });
   const sparite = f.aggiorna.filter((a) => a.stato === "RISOLTA").length, riaperte = f.aggiorna.filter((a) => a.riaperta).length;
-  await audit({ userId: user.id, action: "presenze.verifica", entity: "PresenzeRichiesta", meta: { mese, stations, trovate: trovate.length, nuove: f.crea.length, riaperte, sparite } });
+  await audit({ userId: user.id, action: "presenze.verifica", entity: "PresenzeRichiesta", meta: { mese, stations, trovate: trovate.length, nuove: f.crea.length, riaperte, sparite, malattia: malattia?.righe ?? null } });
   revalidatePath("/presenze/verifica");
-  return { nuove: f.crea.length, riaperte, sparite, richieste: await richiesteDelMese(mese) };
+  return { nuove: f.crea.length, riaperte, sparite, richieste: await richiesteDelMese(mese), malattia };
 }
 
 /** Cambia stato e nota di una o più richieste (dalla pagina o dall'Excel ricaricato). */

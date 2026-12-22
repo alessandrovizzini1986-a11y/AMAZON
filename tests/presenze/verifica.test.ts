@@ -123,7 +123,7 @@ describe("gruppi per il menu dei filtri", () => {
     expect([...tutti].sort()).toEqual([...ORDINE_TIPO].sort());
     expect(gruppoDi("ASS_ORE")).toBe("ORE");
     expect(new Set(tutti).size).toBe(tutti.length);
-    expect(GRUPPI_TIPO.length).toBe(5);
+    expect(GRUPPI_TIPO.length).toBe(6);
     expect([gruppoDi("+1"), gruppoDi("STR_PRIMA"), gruppoDi("ACC"), gruppoDi("7GG"), gruppoDi("STD_OLTRE")]).toEqual(["GIORNI", "ORE", "ACCORDO", "RIPOSI", "ORE"]);
   });
 });

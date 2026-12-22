@@ -7,7 +7,9 @@ import { componiTabellina, puntiVerifica, TESTI, type Messaggio } from "@/domain
 import { addDays, weekday } from "@/domain/presenze/grid";
 import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { ETICHETTA_STATO, ETICHETTA_TIPO, GRUPPI_TIPO, ORDINE_TIPO, gruppoDi, personeDelMese, richiesteDaAmazon, tettoAccordo, verificaOre, type EsitoVerifica, type Richiesta, type Stato, type TipoRichiesta } from "@/domain/presenze/verifica";
-import { caricaDatiMese } from "@/lib/presenze/carica";
+import { caricaDatiMese, giorniMandati } from "@/lib/presenze/carica";
+import { fraseMalattia, TIPI_MALATTIA } from "@/domain/presenze/verificaMalattia";
+import { Esplodi } from "@/components/Esplodi";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
@@ -32,13 +34,15 @@ const COLORE: Record<Stato, string> = { DA_FARE: "bg-danger-soft text-danger", R
 const etTipo = (t: string) => ETICHETTA_TIPO[t as TipoRichiesta] ?? t;
 type StatoFile = { station: Station; sic: boolean; std: boolean; prima: boolean; csv: number; senzaCsv: string[] };
 
-export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatcher, mezzi, referenti, canRun, ops = null }: {
+export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatcher, mezzi, referenti, canRun, ops = null, certificatiFinoAl = null }: {
   utente: string; giustificativi: string[];
   /** sigle conosciute che non giustificano (imparate dopo l'approvazione del titolare) */
   sigleNote?: string[];
   dispatcher: string[]; mezzi: string[]; referenti: Record<string, string>; canRun: boolean;
   /** un operations: solo le sue station, con le parole di chi il file lo corregge (i filtri veri sono nelle azioni del server) */
   ops?: { stations: string[] } | null;
+  /** fino a che giorno di rilascio il sito ha i certificati di malattia (null = nessuno) */
+  certificatiFinoAl?: string | null;
 }) {
   const etStato = (s: Stato) => (ops ? STATO_PER_OPERATIONS[s] : ETICHETTA_STATO[s]);
   const [sigle, setSigle] = useState<SiglaTrovata[]>([]);
@@ -50,6 +54,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   const [msg, setMsg] = useState("");
   const [lavoro, setLavoro] = useState(false);
   const [esito, setEsito] = useState("");
+  const [malattia, setMalattia] = useState("");
   const [fSt, setFSt] = useState("TUTTE");
   const [fTipo, setFTipo] = useState("TUTTI");
   const [fStato, setFStato] = useState<"APERTE" | Stato | "TUTTE">("APERTE");
@@ -59,10 +64,13 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   useEffect(() => { let vivo = true; richiesteDelMese(p.mese).then((r) => { if (vivo) setRighe(r); }).catch(() => { /* tabella non ancora creata */ }); return () => { vivo = false; }; }, [p.mese]);
 
   const esegui = async () => {
-    setLavoro(true); setAvvisi([]); setEsito(""); setVerifica(null); setFile([]); setSigle([]);
+    setLavoro(true); setAvvisi([]); setEsito(""); setMalattia(""); setVerifica(null); setFile([]); setSigle([]);
     try {
       const da = `${p.mese}-01`, a = p.finoA;
-      const letti = await caricaDatiMese(p.mese, setMsg), lettiPrima = await caricaDatiMese(mesePrima(p.mese), setMsg);
+      const letti = await caricaDatiMese(p.mese, setMsg);
+      // i giorni del tracking dei dipendenti vanno al sito, che li incrocia con i certificati di malattia: prima di salvare li aspetto
+      const giorniInviati = giorniMandati();
+      const lettiPrima = await caricaDatiMese(mesePrima(p.mese), setMsg);
       // un operations lavora solo sui tracking delle sue station (su questo computer potrebbero essercene altri)
       const miei = <T extends { station: string }>(xs: T[]) => (ops ? xs.filter((x) => ops.stations.includes(x.station)) : xs);
       const dati = { ...letti, tracking: miei(letti.tracking) }, prima = { ...lettiPrima, tracking: miei(lettiPrima.tracking) };
@@ -99,8 +107,9 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
       setVerifica(v); setFile(stato); setAvvisi(err); setSigle(raccogliSigle(ignote));
       if (canRun) {
         setMsg("Salvo le richieste…");
-        const s = await sincronizzaRichieste({ mese: p.mese, stations, trovate });
-        setRighe(s.richieste);
+        await giorniInviati;
+        const s = await sincronizzaRichieste({ mese: p.mese, stations, trovate, finoA: a });
+        setRighe(s.richieste); setMalattia(fraseMalattia(s.malattia, p.mese));
         setEsito(ops ? `Fatto: ${s.nuove} ${s.nuove === 1 ? "errore nuovo" : "errori nuovi"}, ${s.sparite} ${s.sparite === 1 ? "sparito" : "spariti"} perché il file è stato corretto, ${s.riaperte} ${s.riaperte === 1 ? "tornato aperto" : "tornati aperti"}.` : `Fatto: ${s.nuove} richieste nuove, ${s.sparite} sparite da sole (tracking corretto), ${s.riaperte} riaperte.`);
       } else setEsito("Controllo fatto. Non hai il permesso di salvare le richieste.");
     } catch (x) {
@@ -183,11 +192,14 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
         </div>
         {msg && <p className="text-sm text-ink-muted">{msg}</p>}
         {esito && <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok" role="status">{esito}</p>}
+        {malattia && <p className="text-sm text-ink-muted">{malattia} <a className="underline" href="#malattia">Come leggere le righe di malattia</a></p>}
       </section>
 
       {avvisi.length > 0 && <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{avvisi.map((e, i) => <li key={i}>• {e}</li>)}</ul>}
 
       <SigleDaSpiegare trovate={sigle} />
+
+      <ComeLeggereMalattia ops={!!ops} finoAl={certificatiFinoAl} aperte={righe.filter((r) => (TIPI_MALATTIA as readonly string[]).includes(r.tipo) && (r.stato === "DA_FARE" || r.stato === "RICHIESTA")).length} filtra={() => { setFTipo("MALATTIA"); setFStato("APERTE"); }} />
 
       {file.length > 0 && (
         <section className="card overflow-x-auto p-4 md:p-5">
@@ -277,5 +289,29 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
       {righe.length === 0 && !lavoro && !verifica && <p data-tour="ops-errori" className="card p-5 text-sm text-ink-muted">{ops ? "Per questo mese non c'è ancora nessun errore salvato. Carica i tracking in Archivio file e premi «Fai la verifica»: gli errori compaiono qui." : "Per questo mese non c'è ancora nessuna richiesta salvata. Carica i file nell'archivio e premi «Fai la verifica»."}</p>}
       {verifica && righe.length === 0 && <p data-tour="ops-errori" className="card p-5 text-sm text-ok">{ops ? "Verifica fatta: nessun errore da correggere." : "Verifica fatta: nessuna richiesta da fare."}</p>}
     </div>
+  );
+}
+
+/**
+ * Malattia: tracking contro certificati (titolare 22/12/2026). Come si leggono le tre righe e cosa fare: per chi il file
+ * lo corregge e per l'ufficio. La pagina non mostra mai il certificato: solo il giorno e cosa non torna.
+ */
+function ComeLeggereMalattia({ ops, aperte, filtra, finoAl }: { ops: boolean; aperte: number; filtra: () => void; finoAl: string | null }) {
+  // sempre in vista, anche a sezione chiusa: fino a che giorno sono arrivati i certificati
+  const arrivati = finoAl ? `Certificati arrivati fino al ${it(finoAl)}.` : "Certificati di malattia: non ne è ancora arrivato nessuno.";
+  return (
+    <Esplodi id="malattia" titolo="Malattia e certificati: come leggere queste righe" riassunto={<><b className="text-ink">{arrivati}</b> {aperte ? `${aperte} ${aperte === 1 ? "riga aperta" : "righe aperte"} di questo tipo.` : "Qui c'è scritto cosa vuol dire ogni riga e cosa fare."}</>}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p>Dopo ogni verifica il sito guarda, giorno per giorno, se quello che c&apos;è scritto nel tracking dei dipendenti va d&apos;accordo con i certificati di malattia. Dove non va d&apos;accordo nasce una riga nell&apos;elenco qui sotto, come per gli altri errori. Sono <b>tre casi</b>:</p>
+        <ul className="grid gap-3 md:grid-cols-3">
+          <li className="rounded-control border border-line p-3"><b>Ore di lavoro, ma risulta in malattia.</b><br />Nel tracking quel giorno ci sono ore lavorate, ma c&apos;è un certificato che lo copre.<br /><span className="text-ink-muted">Cosa fare: {ops ? "controlla se ha lavorato davvero. Se no, nel tracking metti la malattia. Se sì, scrivilo nella nota: lo guarda l'ufficio." : "chiedi all'OS se ha lavorato davvero. Se no, il tracking va corretto con la malattia."}</span></li>
+          <li className="rounded-control border border-line p-3"><b>Ferie o permesso, ma risulta in malattia.</b><br />Nel tracking c&apos;è un&apos;altra assenza (ferie, ROL, permesso, non retribuita) in un giorno coperto da un certificato.<br /><span className="text-ink-muted">Cosa fare: di regola va messa la malattia. Se resta così, {ops ? "scrivi il perché nella nota." : "fatti dire il perché."}</span></li>
+          <li className="rounded-control border border-line p-3"><b>Malattia senza certificato.</b><br />Nel tracking è segnata malattia, ma all&apos;azienda non risulta un certificato per quel giorno.<br /><span className="text-ink-muted">Cosa fare: se era un&apos;altra assenza {ops ? "correggi il tracking" : "il tracking va corretto"}; se era malattia serve il certificato {ops ? "(chiedi alla persona il numero e mandalo all'ufficio)." : "(va chiesto alla persona)."}</span></li>
+        </ul>
+        <p><b>Come si chiude una riga.</b> {ops ? "Correggi il file su Excel, ricaricalo e rifai la verifica: la riga sparisce da sola. Se invece il tracking è giusto così, metti lo Stato «Corretto o va bene così» e scrivi il perché nella nota." : "Quando il tracking viene corretto e si rifà la verifica, la riga sparisce da sola. Se il tracking è giusto così, metti OK e scrivi il perché nella nota."}</p>
+        <p className="text-ink-muted"><b>Da sapere.</b> Il sito non mostra il certificato, solo il giorno e cosa non torna: sono dati sulla salute, se ne parla solo con chi serve. Il confronto vale per i dipendenti (per i somministrati i certificati non li abbiamo). I certificati arrivano una volta a settimana, con un file nuovo: {finoAl ? <>oggi ci sono quelli rilasciati fino al <b>{it(finoAl)}</b></> : "oggi non ce ne sono"}. «Malattia senza certificato» compare solo per i giorni già coperti; per quelli dopo il sito non dice niente finché il file nuovo non arriva. Il giorno in cui una malattia comincia non viene segnalato se ci sono ore di lavoro: si può aver lavorato prima della visita. Sono segnali da controllare, non errori certi.</p>
+        {aperte > 0 && <p><button type="button" className="btn-secondary h-10" onClick={filtra}>Mostra solo le {aperte} {aperte === 1 ? "riga" : "righe"} di malattia aperte</button></p>}
+      </div>
+    </Esplodi>
   );
 }
