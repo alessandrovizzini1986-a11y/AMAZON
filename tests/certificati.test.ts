@@ -69,6 +69,7 @@ describe("registro dei certificati di malattia", () => {
     expect(estremiMese("2030-02")).toEqual({ primo: "2030-02-01", ultimo: "2030-02-28" });
     expect(estremiMese("2030-12")).toEqual({ primo: "2030-12-01", ultimo: "2030-12-31" });
     expect(freschezza("2030-12-18", "2030-12-19")).toEqual({ giorni: 1, fresco: true });
+    expect(freschezza("2030-12-11", "2030-12-19")).toEqual({ giorni: 8, fresco: true });
     expect(freschezza("2030-12-10", "2030-12-19")).toEqual({ giorni: 9, fresco: false });
     expect(freschezza(null, "2030-12-19")).toEqual({ giorni: null, fresco: false });
     expect(copertura([])).toEqual({ tratti: [], buchi: [], dal: null, finoAl: null });

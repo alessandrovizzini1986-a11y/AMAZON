@@ -136,8 +136,11 @@ export function copertura(file: Intervallo[]): { tratti: Intervallo[]; buchi: In
   return { tratti, buchi, dal: tratti[0]?.da ?? null, finoAl: tratti[tratti.length - 1]?.a ?? null };
 }
 
-/** Giorni da cui il registro non si aggiorna, e se si può ancora dire «oggi» (arriva due o tre volte a settimana). */
-export const GIORNI_REGISTRO_FRESCO = 4;
+/**
+ * Giorni da cui il registro non si aggiorna, e se si può ancora dire «oggi». Il titolare carica un file nuovo una volta a
+ * settimana (22/12/2026: «sì, porta la soglia a 8 giorni»; prima erano 4, quando i file arrivavano due o tre volte a settimana).
+ */
+export const GIORNI_REGISTRO_FRESCO = 8;
 export function freschezza(finoAl: string | null, oggi: string): { giorni: number | null; fresco: boolean } {
   if (!finoAl) return { giorni: null, fresco: false };
   const g = giorni(finoAl, oggi);
