@@ -95,7 +95,7 @@ export default async function TotaliPage() {
         <h2 className="text-[19px] font-semibold">Rotte: Harmony contro fattura<Guida
           cosa="Per ogni settimana già fatturata e ogni DS: le rotte che Harmony mostrava il giorno dopo, contro le rotte che Amazon ha messo in fattura."
           da="Harmony (Dati Amazon → Rotte e km pagati, letto dal giro) e le righe delle fatture Amazon."
-          come="Solo i giorni che hanno tutti e due. Stessa regola da una parte e dall'altra: next day (cargo bike 2 blocchi = 1 rotta), MFN pickup, same day = A + il maggiore tra B e C. Differenza = fattura − Harmony: negativa = Amazon ha pagato meno rotte di quelle che Harmony mostrava."
+          come="Solo i giorni che hanno tutti e due. Stessa regola da una parte e dall'altra: next day a blocco pieno, SWA/Micro (i ritiri MFN più la micro cargo: cargo bike 2 blocchi = 1 rotta, e Micro Oversize), same day = A + il maggiore tra B e C. Differenza = fattura − Harmony: negativa = Amazon ha pagato meno rotte di quelle che Harmony mostrava."
           perche="Harmony è il dato del giorno dopo, la fattura il consuntivo: se non coincidono o Harmony non è affidabile per quella DS, o c'è una rotta da contestare." /></h2>
         {rh.righe.length === 0 ? (
           <p className="mt-1 text-sm text-ink-muted">Nessuna settimana ha ancora sia Harmony sia la fattura{rh.harmonyDal ? <> (Harmony va dal {gm(rh.harmonyDal)} al {gm(rh.harmonyAl!)}: il confronto compare quando arriva la fattura di quei giorni)</> : <> (Harmony non è ancora stato salvato dal giro)</>}. Manca il dato, non vuol dire che torna.</p>
@@ -106,8 +106,8 @@ export default async function TotaliPage() {
                 <ThSpiegato cosa="Domenica di inizio della settimana Amazon.">Settimana</ThSpiegato>
                 <ThSpiegato cosa="La DS (le station esterne nella loro DS, come in fattura).">DS</ThSpiegato>
                 <ThSpiegato cosa="Quanti giorni della settimana hanno sia Harmony sia la fattura.">Giorni</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Rotte secondo Harmony: next day · MFN · same day." da="Harmony">Harmony</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Rotte in fattura negli stessi giorni: next day · MFN · same day." da="Fatture Amazon">Fattura</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Rotte secondo Harmony: next day · SWA/Micro · same day." da="Harmony">Harmony</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Rotte in fattura negli stessi giorni: next day · SWA/Micro · same day." da="Fatture Amazon">Fattura</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Fattura meno Harmony, tutte le rotte." come="Negativa = pagate meno rotte di quelle che Harmony mostrava: da guardare e, se serve, contestare.">Differenza</ThSpiegato>
               </tr></thead>
               <tbody>{rh.righe.map((r) => (

@@ -178,6 +178,25 @@ describe("tipo per tipo: next day, MFN pickup, same day (mele con mele)", () => 
     expect(f.uso).toBe(52 + 8 + 9);
   });
 
+  it("SWA/Micro: nel forecast il cargo bike esce dalle next e sta con i ritiri; il totale non cambia (titolare 22/12/2026)", () => {
+    const files = [{ id: "nd", linea: "ND", versione: "2025-01-05", caricatoIl: "a" }];
+    const f = forecastPerGiorno(files, [{ fileId: "nd", ds: "DLO4", data: "2025-01-15", nd: 60, swa: 0, cargo: 7, sdA: 0, sdB: 0, sdC: 0 }]).get("DLO4|2025-01-15")!;
+    expect(f.tipi!.uso).toEqual({ next: 53, mfn: 7, same: 0 });
+    expect(f.uso).toBe(60);
+  });
+
+  it("SWA/Micro ha l'orizzonte di ogni station: i ritiri di DER1 finiscono prima del cargo bike di DLO4, e dopo mancano (non sono zero)", () => {
+    // DER1: ritiri previsti solo fino alla settimana prossima; DLO4: cargo bike previsto fin dove arriva il file
+    const base = conTipi().filter((g) => g.ds === "DER1");
+    const dlo4 = base.map((g): GiornoStorico => ({ ...g, ds: "DLO4", tipi: g.tipi ? { uso: { next: 100, mfn: 5, same: 20 }, settimana: { next: 100, mfn: 5, same: 20 }, prima: { next: 100, mfn: 5, same: 20 } } : undefined }));
+    const mfn = storicoDiTipo([...base, ...dlo4], "mfn");
+    const di = (ds: string, d: string) => mfn.find((g) => g.ds === ds && g.data === d)!.uso;
+    expect(di("DER1", addGiorni(QUESTA, 13))).toBe(10);
+    expect(di("DER1", addGiorni(QUESTA, 14))).toBeNull(); // dopo le sue due settimane manca, anche se DLO4 ha ancora il cargo bike
+    expect(di("DLO4", addGiorni(QUESTA, 14))).toBe(5);
+    expect(di("DLO4", addGiorni(QUESTA, 27))).toBe(5);
+  });
+
   it("lo storico di un tipo ha le sue rotte e il suo forecast; oltre l'ultima settimana in cui Amazon lo dà, il forecast manca", () => {
     const mfn = storicoDiTipo(conTipi(), "mfn");
     expect(mfn.find((g) => g.data === addGiorni(QUESTA, -7))).toMatchObject({ rotte: 15, uso: 10, prima: 10 });
@@ -253,6 +272,8 @@ describe("la rotta massima: quanti furgoni servono", () => {
   it("le rotte che occupano un furgone: next senza cargo bike, MFN, e il giro same day più grande", () => {
     expect(furgoniDelGiorno([{ classe: "ND_STANDARD", quantita: 50 }, { classe: "ND_CARGOBIKE", quantita: 4 }, { classe: "ND_SWA", quantita: 3 }, { classe: "SD_A", quantita: 5 }, { classe: "SD_B", quantita: 8 }, { classe: "SD_C", quantita: 6 }, { classe: "EXTRA_ABORT", quantita: 2 }]))
       .toEqual({ next: 50, mfn: 3, same: 8 });
+    // il Micro Oversize usa un furgone e sta con i ritiri (SWA/Micro); il cargo bike non usa un furgone
+    expect(furgoniDelGiorno([{ classe: "ND_STANDARD", quantita: 50 }, { classe: "ND_CARGOBIKE", quantita: 10 }, { classe: "ND_MICRO", quantita: 1 }])).toEqual({ next: 50, mfn: 1, same: 0 });
     const files = [{ id: "nd", linea: "ND", versione: "2025-01-05", caricatoIl: "a" }, { id: "sd", linea: "SD", versione: "2025-01-05", caricatoIl: "a" }];
     const f = forecastPerGiorno(files, [{ fileId: "nd", ds: "DER1", data: "2025-01-15", nd: 60, swa: 8, cargo: 4, sdA: 0, sdB: 0, sdC: 0 }, { fileId: "sd", ds: "DER1", data: "2025-01-15", nd: 0, sdA: 5, sdB: 3, sdC: 4 }]).get("DER1|2025-01-15")!;
     expect(f.furgoni!.uso).toEqual({ next: 48, mfn: 8, same: 5 }); // come la rotta massima del Cruscotto: 60 − 4 di cargo + il giro same più grande

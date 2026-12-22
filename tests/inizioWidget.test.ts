@@ -22,7 +22,7 @@ describe("il widget delle rotte di «In breve»", () => {
   const v = visteWidget(w);
 
   it("settimana: Next contro le previste, same day, ritiri, altre e annullate, station per station e in totale", () => {
-    expect(v.settimana.righe[0]).toEqual({ ds: "DER1", next: 8, previste: 10, differenza: -2, pct: -20, same: 4, swa: 3, cargo: 0, altre: 2, totale: 17, annullate: 3, colore: "giallo" });
+    expect(v.settimana.righe[0]).toEqual({ ds: "DER1", next: 8, previste: 10, differenza: -2, pct: -20, same: 4, swa: 3, altre: 2, totale: 17, annullate: 3, colore: "giallo" });
     expect(v.settimana.righe[1]).toMatchObject({ ds: "DLO2", next: 21, differenza: 1, pct: 5, colore: "verde", annullate: 0 });
     expect(v.settimana.totale).toMatchObject({ ds: "Totale", next: 29, previste: 30, differenza: -1, totale: 38, annullate: 3, colore: "giallo" }); // −3,3% sotto la soglia gialla del totale (−3)
     expect([v.settimana.giorno, v.settimana.giorniChiusi]).toEqual([IERI, 1]);
@@ -38,7 +38,7 @@ describe("il widget delle rotte di «In breve»", () => {
   it("oggi: le rotte del giro, provvisorie; una station non letta e una senza dati restano a «—», mai a zero", () => {
     expect(v.oggi).toMatchObject({ chi: "oggi", giorno: OGGI, alle: `${OGGI}T13:05:00.000Z` });
     expect(v.oggi!.righe[0]).toMatchObject({ ds: "DER1", next: 6, previste: 7, differenza: -1, swa: 2, altre: 1, totale: 9, annullate: null, colore: "rosso" }); // −14,3% sotto il rosso (−10)
-    expect(v.oggi!.righe[1]).toEqual({ ds: "DLO2", next: null, previste: null, differenza: null, pct: null, same: null, swa: null, cargo: null, altre: null, totale: null, annullate: null, colore: null });
+    expect(v.oggi!.righe[1]).toEqual({ ds: "DLO2", next: null, previste: null, differenza: null, pct: null, same: null, swa: null, altre: null, totale: null, annullate: null, colore: null });
     expect(v.settimana.righe[2].totale).toBeNull();
   });
   it("chi ha una station vede solo la sua: i numeri delle altre non escono", () => {
@@ -108,31 +108,31 @@ describe("la pagina «In breve» con il widget", () => {
 describe("«Come sta andando?» tipo per tipo: ogni tipo di rotta ha la sua tariffa e si confronta con sé stesso", () => {
   // Dati inventati. Oggi = martedì 08/12/2026; l'ultima settimana completa è 29/11–05/12, un anno fa 30/11–06/12/2025.
   const DOM = "2026-11-29", ANNO = addGiorni(DOM, -364);
-  const giorno = (data: string, ds: string, next: number, same: number, mfn: number, cargo: number, micro: number, previste: { next: number; same: number; mfn: number; cargo: number } | null): GiornoStorico => ({
-    data, ds, fonte: "fattura", rotte: next + same + mfn, rotteTipi: { next, same, mfn }, rotteDentro: { cargo, micro },
-    uso: previste ? previste.next + previste.same + previste.mfn : null, settimana: null, prima: null, cargoUso: previste ? previste.cargo : null,
-    tipi: { uso: previste ? { next: previste.next, same: previste.same, mfn: previste.mfn } : null, settimana: null, prima: null },
+  // `swa` = SWA/Micro: i ritiri di DER1 e la micro cargo di DLO4 stanno nella stessa voce, fuori dalle next
+  const giorno = (data: string, ds: string, next: number, same: number, swa: number, previste: { next: number; same: number; swa: number } | null): GiornoStorico => ({
+    data, ds, fonte: "fattura", rotte: next + same + swa, rotteTipi: { next, same, mfn: swa },
+    uso: previste ? previste.next + previste.same + previste.swa : null, settimana: null, prima: null,
+    tipi: { uso: previste ? { next: previste.next, same: previste.same, mfn: previste.swa } : null, settimana: null, prima: null },
   });
-  // DLO4: 60 next al giorno di cui 5 di cargo bike e 1 Micro (la micro cargo), 2 same day; un anno fa 50 next senza cargo né Micro
   const settimana = (dom: string, ds: string, ...x: Parameters<typeof giorno> extends [string, string, ...infer R] ? R : never) => Array.from({ length: 7 }, (_, i) => giorno(addGiorni(dom, i), ds, ...x));
-  const storico = [...settimana(DOM, "DLO4", 60, 2, 0, 5, 1, { next: 62, same: 1, mfn: 0, cargo: 7 }), ...settimana(ANNO, "DLO4", 50, 0, 0, 0, 0, null),
-    ...settimana(DOM, "DVN1", 70, 12, 0, 0, 0, { next: 72, same: 8, mfn: 0, cargo: 0 }), ...settimana(ANNO, "DVN1", 58, 1, 0, 0, 0, null)];
+  // DLO4: 54 next a blocco pieno, 2 same day, 6 di micro cargo (5 di cargo bike + 1 Micro); un anno fa 50 next e basta
+  const storico = [...settimana(DOM, "DLO4", 54, 2, 6, { next: 55, same: 1, swa: 7 }), ...settimana(ANNO, "DLO4", 50, 0, 0, null),
+    ...settimana(DOM, "DVN1", 70, 12, 0, { next: 72, same: 8, swa: 0 }), ...settimana(ANNO, "DVN1", 58, 1, 0, null),
+    ...settimana(DOM, "DER1", 20, 0, 3, { next: 21, same: 0, swa: 3 }), ...settimana(ANNO, "DER1", 18, 0, 2, null)];
   const ultimo = (xs: ReturnType<typeof andamentoRotte>) => xs.at(-1)!;
 
-  it("next è senza la micro cargo (cargo bike più Micro Oversize); i quattro tipi sommati danno il totale", () => {
-    const tot = ultimo(andamentoRotte(storico, OGGI, ["DLO4"]));
-    const per = Object.fromEntries(TIPI_ANDAMENTO.map((t) => [t, ultimo(andamentoTipo(storico, t, OGGI, ["DLO4"]))]));
-    expect([per.next.rotte, per.same.rotte, per.swa.rotte, per.cargo.rotte]).toEqual([7 * 54, 14, 0, 42]);
-    expect(TIPI_ANDAMENTO.reduce((a, t) => a + per[t].rotte!, 0)).toBe(tot.rotte);
-    expect(TIPI_ANDAMENTO.reduce((a, t) => a + per[t].unAnnoFa!, 0)).toBe(tot.unAnnoFa);
-    expect(per.cargo.unAnnoFa).toBe(0); // un anno fa la micro cargo non c'era: zero vero, c'è la fattura di quei giorni
+  it("i tre tipi sommati danno il totale: adesso, un anno fa e nelle previste", () => {
+    for (const ds of ["DLO4", "DVN1", "DER1"]) {
+      const tot = ultimo(andamentoRotte(storico, OGGI, [ds])), per = TIPI_ANDAMENTO.map((t) => ultimo(andamentoTipo(storico, t, OGGI, [ds])));
+      expect(per.reduce((a, x) => a + x.rotte!, 0)).toBe(tot.rotte);
+      expect(per.reduce((a, x) => a + x.unAnnoFa!, 0)).toBe(tot.unAnnoFa);
+      expect(per.reduce((a, x) => a + x.previste!, 0)).toBe(tot.previste);
+    }
   });
-  it("le previste sono dello stesso tipo: per la micro cargo quelle che Amazon scrive per il cargo bike", () => {
-    const di = (t: (typeof TIPI_ANDAMENTO)[number]) => ultimo(andamentoTipo(storico, t, OGGI, ["DLO4"]));
-    expect(di("next").previste).toBe(7 * (62 - 7));
-    expect(di("cargo").previste).toBe(49);
-    expect(di("same").previste).toBe(7);
-    expect(di("cargo")).toMatchObject({ rotte: 42, nota: null });
+  it("SWA/Micro è una voce sola: i ritiri a DER1, la micro cargo a DLO4, ognuna con le sue previste", () => {
+    expect(ultimo(andamentoTipo(storico, "swa", OGGI, ["DLO4"]))).toMatchObject({ rotte: 42, previste: 49, unAnnoFa: 0 }); // un anno fa la micro cargo non c'era: zero vero
+    expect(ultimo(andamentoTipo(storico, "swa", OGGI, ["DER1"]))).toMatchObject({ rotte: 21, previste: 21, unAnnoFa: 14 });
+    expect(ultimo(andamentoTipo(storico, "next", OGGI, ["DLO4"]))).toMatchObject({ rotte: 7 * 54, previste: 7 * 55 });
   });
   it("una crescita fatta di same day non passa per crescita delle next", () => {
     const tot = ultimo(andamentoRotte(storico, OGGI, ["DVN1"])), next = ultimo(andamentoTipo(storico, "next", OGGI, ["DVN1"])), same = ultimo(andamentoTipo(storico, "same", OGGI, ["DVN1"]));
@@ -140,17 +140,17 @@ describe("«Come sta andando?» tipo per tipo: ogni tipo di rotta ha la sua tari
     expect([next.rotte, next.unAnnoFa]).toEqual([490, 406]); // +21% le next
     expect([same.rotte, same.unAnnoFa]).toEqual([84, 7]);
   });
-  it("un giorno di cui non si sa dividere le next manca per next e micro cargo: non conta zero", () => {
-    const senza = storico.map((g) => (g.ds === "DLO4" && g.data === DOM ? { ...g, rotteDentro: null } : g));
+  it("un giorno senza la divisione per tipo manca per ogni tipo: non conta zero", () => {
+    const senza = storico.map((g) => (g.ds === "DLO4" && g.data === DOM ? { ...g, rotteTipi: null } : g));
     expect(storicoPerTipo(senza, "next").find((g) => g.ds === "DLO4" && g.data === DOM)!.rotte).toBeNull();
-    expect(storicoPerTipo(senza, "same").find((g) => g.ds === "DLO4" && g.data === DOM)!.rotte).toBe(2);
     expect(ultimo(andamentoTipo(senza, "next", OGGI, ["DLO4"])).rotte).toBe(6 * 54); // sei giorni, non sette con uno a zero
   });
   it("un tipo che lì non esiste non si mostra", () => {
     const presenti = (ds: string) => TIPI_ANDAMENTO.filter((t) => tipoPresente(andamentoTipo(storico, t, OGGI, [ds])));
-    expect(presenti("DLO4")).toEqual(["next", "same", "cargo"]);
+    expect(presenti("DLO4")).toEqual(["next", "same", "swa"]);
     expect(presenti("DVN1")).toEqual(["next", "same"]);
-    // mezza rotta di cargo in tutto l'autunno di un anno fa non fa un tipo da confrontare
+    expect(presenti("DER1")).toEqual(["next", "swa"]);
+    // mezza rotta in tutto l'autunno di un anno fa non fa un tipo da confrontare
     expect(tipoPresente([{ domenica: DOM, rotte: 0, previste: 0, unAnnoFa: 0.5, nota: null }])).toBe(false);
     expect(tipoPresente([{ domenica: DOM, rotte: 0, previste: 0, unAnnoFa: 9, nota: null }])).toBe(true);
   });

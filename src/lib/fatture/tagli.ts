@@ -29,7 +29,7 @@ async function leggi(anno: number | null): Promise<DatiTagli> {
 /** Tagli della mattina di un anno (o di tutti gli anni, con null). `solo` = la station di chi ne vede una sola. */
 export async function datiTagli(anno: number | null, solo: string | null = null): Promise<DatiTagli> {
   const v = await versioneDati();
-  const d = await unstable_cache(() => leggi(anno), ["tagli-mattina", "4", String(anno ?? "tutti"), v], { revalidate: 3600 })();
+  const d = await unstable_cache(() => leggi(anno), ["tagli-mattina", "5", String(anno ?? "tutti"), v], { revalidate: 3600 })();
   if (!solo) return d;
   // chi ha una station vede la sua: il fatturato di base si rilegge solo per quella
   const dove = anno ? { data: { gte: new Date(`${anno}-01-01T00:00:00Z`), lt: new Date(`${anno + 1}-01-01T00:00:00Z`) } } : {};

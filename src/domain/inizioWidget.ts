@@ -7,7 +7,7 @@
  */
 import type { RotteWidget, TipiRotte } from "@/lib/portale-sync/rotte-widget";
 import { coloreDi, type Colore, type Soglia, type SogliaConNext } from "@/domain/forecast/soglieRotte";
-import type { GiornoStorico } from "@/domain/forecast/previsioneRotte";
+import { storicoDiTipo, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
 import { addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
 import { GIORNI_ANNO_PRIMA, rotteSettimana } from "@/domain/inizio";
 
@@ -16,8 +16,8 @@ export type RigaWidget = {
   ds: string;
   /** rotte Next Day a blocco pieno (senza la micro cargo) e quelle previste da Amazon (forecast delle sole Next) */
   next: number | null; previste: number | null; differenza: number | null; pct: number | null;
-  same: number | null; swa: number | null; /** micro cargo: cargo bike (2 blocchi = 1 rotta) e Micro Oversize, la stessa cosa a DLO4. Ha una tariffa sua, sta fuori dalle Next */ cargo: number | null; /** rotte con un tipo che il sito non riconosce */ altre: number | null;
-  /** tutte le rotte della riga: next + same + swa + micro cargo + altre */ totale: number | null;
+  same: number | null; /** SWA/Micro: i ritiri SWA (DER1) e la micro cargo (DLO4) */ swa: number | null; /** rotte con un tipo che il sito non riconosce */ altre: number | null;
+  /** tutte le rotte della riga: next + same + SWA/Micro + altre */ totale: number | null;
   /** annullate in ritardo da Amazon; null = non ancora scaricate */ annullate: number | null;
   /** il semaforo del telefono, sulle sole Next; null = manca il numero o la soglia */ colore: Colore | null;
 };
@@ -29,13 +29,13 @@ export type VistaWidget = {
   /** oggi: quante delle rotte contate non avevano ancora l'autista sul portale quando il giro le ha lette */ daAssegnare?: number;
 };
 
-const NIENTE = (ds: string): RigaWidget => ({ ds, next: null, previste: null, differenza: null, pct: null, same: null, swa: null, cargo: null, altre: null, totale: null, annullate: null, colore: null });
+const NIENTE = (ds: string): RigaWidget => ({ ds, next: null, previste: null, differenza: null, pct: null, same: null, swa: null, altre: null, totale: null, annullate: null, colore: null });
 const sogliaNext = (s: SogliaConNext | undefined): Soglia | null => s?.next ?? null;
 
 function riga(ds: string, x: { rotte: number | null; lateCancel: number | null; tipi: TipiRotte }, soglia: SogliaConNext | undefined): RigaWidget {
   if (x.rotte === null) return NIENTE(ds);
   const n = x.tipi.next;
-  return { ds, next: n.rotte, previste: n.forecast, differenza: n.differenza, pct: n.differenzaPct, same: x.tipi.same.rotte, swa: x.tipi.swa.rotte, cargo: x.tipi.cargo.rotte, altre: x.tipi.altro, totale: x.rotte, annullate: x.lateCancel, colore: coloreDi(n.differenzaPct, sogliaNext(soglia)) };
+  return { ds, next: n.rotte, previste: n.forecast, differenza: n.differenza, pct: n.differenzaPct, same: x.tipi.same.rotte, swa: x.tipi.swa.rotte, altre: x.tipi.altro, totale: x.rotte, annullate: x.lateCancel, colore: coloreDi(n.differenzaPct, sogliaNext(soglia)) };
 }
 
 /**
@@ -61,33 +61,22 @@ export function visteWidget(w: RotteWidget, solo: string | null = null, daAssegn
 
 // ───────────────────────── i tipi di rotta del grafico di andamento ─────────────────────────
 // Titolare 22/12/2026: «dobbiamo comparare next con next, same con same e SWA con SWA, e su DLO4 c'è la micro cargo…
-// ogni categoria di rotta ha una tariffa»; e poi: «cargo e micro su DLO4 sono la stessa cosa». Quattro tipi, ognuno
-// confrontato con sé stesso; sommati danno il totale. Prompt in docs/ux-guida/PROMPT_andamento_per_tipo.md.
-export const TIPI_ANDAMENTO = ["next", "same", "swa", "cargo"] as const;
+// ogni categoria di rotta ha una tariffa»; «cargo e micro su DLO4 sono la stessa cosa»; «visto che le SWA ce le abbiamo
+// soltanto in DER1 e le micro solo in DLO4, fai SWA/micro: non c'è bisogno di un'altra colonna». Tre tipi, gli stessi di
+// tutto il sito (`NOMI_CATEGORIA`), ognuno confrontato con sé stesso; sommati danno il totale.
+// Prompt in docs/ux-guida/PROMPT_andamento_per_tipo.md.
+export const TIPI_ANDAMENTO = ["next", "same", "swa"] as const;
 export type TipoAndamento = (typeof TIPI_ANDAMENTO)[number];
-export const NOME_TIPO_ANDAMENTO: Record<TipoAndamento, string> = { next: "Next", same: "Same day", swa: "SWA", cargo: "Micro cargo" };
-/** Come si dice in una frase («le rotte Next», «i ritiri SWA»). */
-export const FRASE_TIPO_ANDAMENTO: Record<TipoAndamento, string> = { next: "rotte Next", same: "rotte Same day", swa: "ritiri SWA", cargo: "rotte micro cargo" };
+export const NOME_TIPO_ANDAMENTO: Record<TipoAndamento, string> = { next: "Next", same: "Same day", swa: "SWA/Micro" };
+/** Come si dice in una frase («le rotte Next»). */
+export const FRASE_TIPO_ANDAMENTO: Record<TipoAndamento, string> = { next: "rotte Next", same: "rotte Same day", swa: "rotte SWA/Micro" };
 
 /**
  * Lo storico di un tipo solo, con la stessa forma dello storico di tutte le rotte: così `rotteSettimana` e
- * `andamentoRotte` fanno gli stessi conti di sempre. Next = le next a blocco pieno, senza la micro cargo (che stava
- * dentro le next); micro cargo = cargo bike (2 blocchi = 1 rotta) più Micro Oversize, la stessa cosa a DLO4; SWA = i
- * ritiri MFN. Un giorno di cui non si sa dividere le next (`rotteDentro` null) manca per next e micro cargo: non conta
- * zero. Previste: il forecast in uso dello stesso tipo; per la micro cargo Amazon scrive solo il cargo bike.
+ * `andamentoRotte` fanno gli stessi conti di sempre. È `storicoDiTipo` della previsione (stesse rotte e stesso forecast
+ * per tipo di tutto il sito): Next = le next a blocco pieno; SWA/Micro = i ritiri più la micro cargo.
  */
-export function storicoPerTipo(storico: GiornoStorico[], tipo: TipoAndamento): GiornoStorico[] {
-  return storico.map((g): GiornoStorico => {
-    const t = g.rotteTipi ?? null, d = g.rotteDentro ?? null, f = g.tipi?.uso ?? null;
-    const rotte = g.rotte === null || !t ? null
-      : tipo === "same" ? t.same : tipo === "swa" ? t.mfn
-      : !d ? null : tipo === "cargo" ? d.cargo + d.micro : t.next - d.cargo - d.micro;
-    const uso = !f ? null
-      : tipo === "same" ? f.same : tipo === "swa" ? f.mfn
-      : g.cargoUso == null ? null : tipo === "cargo" ? g.cargoUso : f.next - g.cargoUso;
-    return { data: g.data, ds: g.ds, fonte: g.fonte, rotte, uso, settimana: null, prima: null };
-  });
-}
+export const storicoPerTipo = (storico: GiornoStorico[], tipo: TipoAndamento): GiornoStorico[] => storicoDiTipo(storico, tipo === "swa" ? "mfn" : tipo);
 
 /** Una settimana del grafico di andamento. Una linea c'è solo se copre gli stessi giorni delle rotte (mele con mele). */
 export type PuntoAndamento = { domenica: string; rotte: number | null; previste: number | null; unAnnoFa: number | null; /** cosa manca in questa settimana, in parole */ nota: string | null };

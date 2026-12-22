@@ -177,9 +177,9 @@ export default async function CruscottoPage() {
       {rvfTot && rvfTot.tutte.forecast > 0 && (
         <section aria-labelledby="rvf" className={`card p-4 md:p-5 ${(rvfTot.tutte.differenzaPct ?? 0) <= -5 ? "border-warn bg-warn-soft" : ""}`}>
           <h2 id="rvf" className="text-[19px] font-semibold">Rotte di questa settimana contro il forecast<Guida
-            cosa="Quante rotte Amazon ci ha dato questa settimana (domenica-sabato) rispetto al forecast, solo nei giorni con le rotte già scaricate; il dettaglio per DS e per tipo (next, same, MFN pickup) è nella pagina Dati Amazon."
+            cosa="Quante rotte Amazon ci ha dato questa settimana (domenica-sabato) rispetto al forecast, solo nei giorni con le rotte già scaricate; il dettaglio per DS e per tipo (next, same, SWA/Micro) è nella pagina Dati Amazon."
             da="Una fonte sola per ogni giorno e DS: le rotte che Amazon paga secondo Harmony dove ci sono già, altrimenti le rotte eseguite lette dal giro del portale. Forecast: file PROF next/same."
-            come={`Mele con mele: per ogni DS solo i giorni chiusi con le rotte scaricate, contro il forecast degli stessi giorni. Harmony si conta come la fattura (stesse classi: cargo 2 blocchi = 1 rotta, same day = A + max(B, C)). Dove Harmony manca, le rotte del giro contate come le paga Amazon: next = rotte con più di ${rvf!.soglia} pacchi, same = A + max(B, C), MFN = ogni rotta. Forecast: ultima versione per DS e giorno, come nella pagina Forecast.`}
+            come={`Mele con mele: per ogni DS solo i giorni chiusi con le rotte scaricate, contro il forecast degli stessi giorni. Harmony si conta come la fattura (stesse classi: cargo 2 blocchi = 1 rotta, same day = A + max(B, C)). Dove Harmony manca, le rotte del giro contate come le paga Amazon: next = rotte a blocco pieno con più di ${rvf!.soglia} pacchi, same = A + max(B, C), SWA/Micro = ogni ritiro MFN più la micro cargo di DLO4 (fuori dalle next: ha una tariffa sua). Forecast: ultima versione per DS e giorno, come nella pagina Forecast.`}
             perche="Per sapere subito se Amazon ci dà più o meno rotte del previsto, senza aspettare le fatture." /></h2>
           <p className="mt-1 text-sm">
             <Link href="/portale-amazon" className="text-2xl font-bold tabular-nums hover:underline">{segno(rvfTot.tutte.differenzaPct)}%</Link>{" "}

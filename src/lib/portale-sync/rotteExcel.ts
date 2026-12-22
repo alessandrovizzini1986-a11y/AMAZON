@@ -150,7 +150,7 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
   // foglio «Station per station»: per ogni DS i suoi giorni, tipo per tipo (formule sul dettaglio, per giorno e DS)
   perSt.columns = [{ width: 16 }, ...Array.from({ length: 16 }, () => ({ width: 10.5 })), { width: 11 }, { width: 26 }];
   perSt.addRow([`Rotte contro forecast, station per station e giorno per giorno — settimana ${d.settimana}`]).font = { bold: true, size: 14 };
-  perSt.addRow(["Una tabella per station: una riga per giorno confrontato, con next day, same day e MFN pickup. Il totale di ogni tabella è la riga della station nel foglio «Recap»."]).font = { color: { argb: "FF667085" } };
+  perSt.addRow(["Una tabella per station: una riga per giorno confrontato, con next day, same day e SWA/Micro. Il totale di ogni tabella è la riga della station nel foglio «Recap»."]).font = { color: { argb: "FF667085" } };
   perSt.addRow([]);
   for (const st of stazioni) {
     tabella(perSt, `${st.stazione}${st.mancanti.length ? ` (non ancora scaricati: ${st.mancanti.map((g) => `${giornoSett(g)} ${dataIt(g)}`).join(", ")})` : ""}`, "Data",
@@ -165,9 +165,9 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
   }
   for (const t of [
     "Come si contano le rotte (come le paga Amazon):",
-    `• Next day: rotte con più di ${d.soglia} pacchi consegnati; il cargo bike vale mezza rotta (2 blocchi = 1 rotta).`,
+    `• Next day: rotte a blocco pieno con più di ${d.soglia} pacchi consegnati.`,
     "• Same day: ciclo del mattino più il maggiore dei due cicli del pomeriggio.",
-    "• MFN pickup: ogni rotta.",
+    "• SWA/Micro: ogni ritiro MFN (SWA), più la micro cargo di DLO4 (cargo bike, 2 blocchi = 1 rotta, e Micro Oversize): ha una tariffa sua e sta fuori dalle next.",
     "• Dove c'è Harmony valgono le rotte pagate da Amazon; dove manca, le rotte eseguite lette dal giro del portale. Forecast: i file PROF caricati nel sito.",
     "• Le DS sono quelle della fattura: DLZ3 dentro DLZ2, DVN5 e DVN6 dentro DVN1.",
   ]) recap.addRow([t]).font = { color: { argb: "FF667085" } };
