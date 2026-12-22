@@ -133,6 +133,31 @@ export function leggiZucchetti(sheets: SheetGrid[]): Zucchetti {
   return { mese, persone, date: cols.map((x) => x.d) };
 }
 
+/** I versi di una persona nello Zucchetti: le quattro righe dell'orario e la riga del totale. */
+export type VersoZucchetti = "E1" | "U1" | "E2" | "U2" | "TOTALE";
+/**
+ * Dove sta ogni cella dello Zucchetti (indici della griglia, da zero): per chi deve scriverci dentro
+ * (`src/domain/gls/compilaZucchetti.ts`). Stessa lettura della testata di `leggiZucchetti`.
+ */
+export type MappaZucchetti = { foglio: string; righe: Record<string, Partial<Record<VersoZucchetti, number>>>; colonne: { d: string; c: number }[] };
+export function mappaZucchetti(sheets: SheetGrid[]): MappaZucchetti {
+  const ws = sheets.find((w) => rigaTestataZ(w) >= 0);
+  if (!ws) throw new Error("non è uno Zucchetti: manca il foglio con le colonne MATR e VERSO");
+  const hr = rigaTestataZ(ws), h = ws.rows[hr];
+  const c = (n: string) => h.findIndex((v) => s(v).toUpperCase() === n);
+  const k = { cf: c("CODICE FISCALE"), verso: c("VERSO") };
+  if (k.cf < 0) throw new Error('nello Zucchetti manca la colonna "CODICE FISCALE"');
+  const colonne: MappaZucchetti["colonne"] = [];
+  h.forEach((v, i) => { const d = i > k.verso ? isoData(v) : null; if (d) colonne.push({ d, c: i }); });
+  const righe: MappaZucchetti["righe"] = {};
+  for (let r = hr + 1; r < ws.rows.length; r++) {
+    const cf = normCf(s(at(ws, r, k.cf))), verso = s(at(ws, r, k.verso)).toUpperCase();
+    if (!cf || !["E1", "U1", "E2", "U2", "TOTALE"].includes(verso)) continue;
+    (righe[cf] ??= {})[verso as VersoZucchetti] ??= r;
+  }
+  return { foglio: ws.name, righe, colonne };
+}
+
 // ───────────────────────── Timbrature: una riga per timbratura ─────────────────────────
 
 export type Timbratura = { min: number; verso: "E" | "U"; nota: string };

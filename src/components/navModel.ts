@@ -330,6 +330,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/presenze/verifica", label: "Presenze: verifica tracking", descr: "passo 2, controllo giorno per giorno", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "tracking contro le rotte Amazon, settimana per settimana", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
+  { href: "/presenze/gls/zucchetti", label: "Compila lo Zucchetti di GLS", descr: "gli orari del mese prima riportati sul mese nuovo; si ferma se una persona è nuova", perm: "presenze.run", voce: "/presenze", parole: "zucchetti gls orari standard castel maggiore compila autisti" },
   { href: "/presenze/gls", label: "Presenze: verifica GLS", descr: "presenze, Zucchetti e timbrature di Castel Maggiore", perm: "presenze.view", voce: "/presenze", parole: "gls zucchetti timbrature badge badgebox castel maggiore" },
   { href: "/presenze/configurazione", label: "Presenze: configurazione", descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze" },
   { href: "/conto-economico/rotta", label: "Quanto costa una rotta: Amazon e GLS", descr: "ogni costo diviso per le rotte: personale, furgoni, carburante, elettricità, pedaggi", perm: "costi.view", voce: "/conto-economico", parole: "costo per rotta gasolio carburante furgone elettricita pedaggi toll gls amazon" },
