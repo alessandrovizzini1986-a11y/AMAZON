@@ -134,10 +134,10 @@ describe("GLS: ore lavorate nei festivi", () => {
   });
 });
 
+const TESTA_LOG = ["DATA", "COD", "DRIVER", "TARGA", "COD.ZONA", "GIRO", "ENTRATA 1", "USCITA 1", "ENTRATA 2", "USCITA 2", "DURATA GIRO", "TEMPO IN GIRO", "TEMPO CARICO", "KM", "DIFF KM", "FULL", "1/2", "gz", "ASSENTE"];
+const giro = (g: number, cod: number, driver: string, da = 9, a = 17, nota = ""): Cell[] => [D(g), cod, driver, "AA000AA", "Z1", 1, ora(da), ora(da + 1), ora(a - 1), ora(a), ora(a - da), null, null, 100, 10, null, null, null, nota];
+const log = (righe: Cell[][]) => [grid("LOG_GIORNALIERO", [["GLS LOG"], [], TESTA_LOG, ...righe])];
 describe("GLS: log giornaliero", () => {
-  const TESTA_LOG = ["DATA", "COD", "DRIVER", "TARGA", "COD.ZONA", "GIRO", "ENTRATA 1", "USCITA 1", "ENTRATA 2", "USCITA 2", "DURATA GIRO", "TEMPO IN GIRO", "TEMPO CARICO", "KM", "DIFF KM", "FULL", "1/2", "gz", "ASSENTE"];
-  const giro = (g: number, cod: number, driver: string, da = 9, a = 17, nota = ""): Cell[] => [D(g), cod, driver, "AA000AA", "Z1", 1, ora(da), ora(da + 1), ora(a - 1), ora(a), ora(a - da), null, null, 100, 10, null, null, null, nota];
-  const log = (righe: Cell[][]) => [grid("LOG_GIORNALIERO", [["GLS LOG"], [], TESTA_LOG, ...righe])];
   const pers = (nome: string, cf: string, ...giorni: number[]) => ({ cf, nome, giorni: new Set(giorni.map((g) => `2026-11-${String(g).padStart(2, "0")}`)) });
 
   it("riconosce il file e legge durata e note", () => {
@@ -179,5 +179,83 @@ describe("GLS: log giornaliero", () => {
     expect(e.richieste.filter((r) => r.codice === "LOG_SENZA_NOME").map((r) => r.nome)).toEqual(["SCONOSCIUTO TIZIO"]);
     const a = e.persone.find((p) => p.cf === CF.A)!;
     expect([a.giorniLog, a.oreLog]).toEqual([4, 33]);
+  });
+});
+
+// Titolare 22/12/2026: «devo poter selezionare la data fino alla quale voglio controllare le presenze»; «per ora mi interessa
+// se il lavoratore era presente oppure no»; «e poi c'è il tema malattie, proprio come Amazon». Dati inventati.
+describe("GLS: fino a che giorno, solo presente o assente, malattie", async () => {
+  const { ultimoGiornoCompilatoGls, CODICI_ORE } = await import("@/domain/gls/verifica");
+  const { giorniGls, letteraGls, richiesteMalattiaGls } = await import("@/domain/gls/malattia");
+  const { controlloGiorni } = await import("@/domain/personale/malattiaTracking");
+  const fs = await import("node:fs");
+  const P = presenze([
+    { cf: CF.A, g: 2, ore: 7.8 }, { cf: CF.A, g: 3, ore: 7.8 }, { cf: CF.A, g: 4, malattia: 7.8 }, { cf: CF.A, g: 5 }, { cf: CF.A, g: 6 }, { cf: CF.A, g: 20, ferie: 7.8 },
+    { cf: CF.B, g: 2, ore: 7.8 }, { cf: CF.B, g: 3, ferie: 7.8 }, { cf: CF.B, g: 4, ore: 7.8 }, { cf: CF.B, g: 5 },
+    { cf: CF.C, tipo: "STD", g: 2, ore: 7.8 }, { cf: CF.C, tipo: "STD", g: 3, malattia: 7.8 },
+  ]);
+  const gio = leggiGiornalieroGls(P, "2026-11");
+  const L = leggiLogGls(log([giro(2, 200, "Persona A"), giro(3, 200, "Persona A", 9, 12), giro(5, 200, "Persona A"), giro(6, 200, "Persona A"), giro(2, 300, "Persona B"), giro(5, 300, "Persona B")]), "2026-11");
+
+  it("l'ultimo giorno compilato è l'ultimo con ore lavorate prima di oggi: le ferie già scritte più avanti non contano", () => {
+    expect(ultimoGiornoCompilatoGls(gio, "2026-11-25")).toBe("2026-11-04");
+    // oggi non si conta mai: le presenze si scrivono dopo
+    expect(ultimoGiornoCompilatoGls(gio, "2026-11-04")).toBe("2026-11-03");
+    expect(ultimoGiornoCompilatoGls(leggiGiornalieroGls(presenze([{ cf: CF.A, g: 2, ferie: 7.8 }]), "2026-11"), "2026-11-25")).toBe(null);
+  });
+  it("oltre il giorno scelto non si guarda niente: le uscite del log dei giorni dopo non sono errori", () => {
+    const tutto = verificaGls({ giornaliero: gio, log: L }, { confrontaOre: false });
+    expect(tutto.richieste.filter((r) => r.codice === "LOG_SENZA_ORE").map((r) => `${r.cf[0]}${r.data!.slice(8)}`).sort()).toEqual(["A05", "A06", "B05"]);
+    const fino4 = verificaGls({ giornaliero: gio, log: L }, { finoA: "2026-11-04", confrontaOre: false });
+    expect(fino4.richieste.filter((r) => r.codice === "LOG_SENZA_ORE")).toEqual([]);
+    expect(fino4.richieste.every((r) => !r.data || r.data <= "2026-11-04")).toBe(true);
+    // anche i conti per persona si fermano lì
+    expect(fino4.persone.find((p) => p.cf === CF.A)!.giorniLog).toBe(2);
+    expect(tutto.persone.find((p) => p.cf === CF.A)!.giorniLog).toBe(4);
+  });
+  it("solo presente o assente: i confronti sulle ore si spengono, «in giro senza ore» resta", () => {
+    const conOre = verificaGls({ giornaliero: gio, log: L });
+    const senza = verificaGls({ giornaliero: gio, log: L }, { confrontaOre: false });
+    expect(conOre.richieste.some((r) => CODICI_ORE.includes(r.codice))).toBe(true);
+    expect(senza.richieste.some((r) => CODICI_ORE.includes(r.codice))).toBe(false);
+    const soloPresenza = (e: typeof conOre) => e.richieste.filter((r) => !CODICI_ORE.includes(r.codice)).map((r) => r.chiave);
+    expect(soloPresenza(senza)).toEqual(soloPresenza(conOre));
+  });
+  it("malattia: il file presenze in lettere, solo i dipendenti e solo fino al giorno scelto", () => {
+    expect([letteraGls({ oreLavorate: 7.8, giustificativi: {} }), letteraGls({ oreLavorate: 0, giustificativi: { Malattia: 7.8 } }), letteraGls({ oreLavorate: 2, giustificativi: { Malattia: 5 } }), letteraGls({ oreLavorate: 0, giustificativi: { Ferie: 7.8 } }),
+      letteraGls({ oreLavorate: 0, giustificativi: { ROL: 4 } }), letteraGls({ oreLavorate: 0, giustificativi: { PNR: 7.8 } }), letteraGls({ oreLavorate: 0, giustificativi: { "Legge 104": 7.8 } }), letteraGls({ oreLavorate: 0, giustificativi: {} })]).toEqual(["L", "M", "m", "F", "R", "N", "P", "."]);
+    const g = giorniGls(gio, "2026-11-10");
+    expect(g.map((p) => p.cf).sort()).toEqual([CF.A, CF.B]); // il somministrato non c'è
+    const a = g.find((p) => p.cf === CF.A)!;
+    expect(a.giorni.length).toBe(30);
+    expect(a.giorni.slice(0, 6)).toBe(".LLM..");
+    expect(a.giorni[19]).toBe("."); // le ferie del 20 sono dopo il giorno scelto
+    expect(giorniGls(gio, null).find((p) => p.cf === CF.A)!.giorni[19]).toBe("F");
+  });
+  it("malattia: tre tipi di riga, senza niente del certificato", () => {
+    const cert = (cf: string, numero: string, inizio: string, fine: string) => ({ numero, cf, nome: "", matricola: "", station: "GLS", inizio, fine, rilascio: inizio, prognosiClinica: fine, tipo: "INIZIO" as const });
+    // A: malattia il 4 senza certificato. B: certificato dal 2 al 4 → ferie il 3 e lavoro il 4 dentro il certificato (il 2, primo giorno, non conta)
+    const c = controlloGiorni("2026-11", [{ station: "GLS", finoAl: "2026-11-10", senzaCf: 0, persone: giorniGls(gio, "2026-11-10") }], [cert(CF.B, "999888777", "2026-11-02", "2026-11-04")], { dal: "2026-10-01", finoAl: "2026-11-20", buchi: [] });
+    const r = richiesteMalattiaGls(c);
+    expect(r.map((x) => `${x.cf[0]} ${x.codice} ${x.data!.slice(8)}`).sort()).toEqual(["A MAL_CERT 04", "B ASS_MAL 03", "B LAV_MAL 04"]);
+    for (const x of r) { expect(x.chiave).toBe(`2026-11|GLS|${x.cf}|${x.codice}|${x.data}`); expect(`${x.breve} ${x.chiave}`).not.toMatch(/999888777|prognosi|rilasci|ricaduta/i); expect(x.tipo).toBe("SIC"); }
+    // entrano nell'elenco e nel CSV come le altre righe
+    const e = verificaGls({ giornaliero: gio }, { finoA: "2026-11-10" });
+    expect(csvVerificaGls({ ...e, richieste: [...e.richieste, ...r] })).toContain("Malattia e certificati;Malattia senza certificato");
+    expect(riepilogoVerificaGls({ ...e, richieste: r }).map((x) => x.area)).toEqual(["MALATTIA", "MALATTIA", "MALATTIA"]);
+  });
+  it("il confronto con i certificati lo fa il sito, solo per chi fa i controlli delle presenze, e al browser tornano solo le righe", () => {
+    const azione = fs.readFileSync("src/app/(app)/presenze/gls/actions.ts", "utf8"), pagina = fs.readFileSync("src/app/(app)/presenze/gls/VerificaGlsClient.tsx", "utf8");
+    expect(azione).toContain('if (!can(user, "presenze.run")) return null;');
+    expect(azione).toContain("righe: richiesteMalattiaGls(c)");
+    // quello che torna: righe, conteggi e due date. Niente che venga da un certificato
+    const ritorno = azione.slice(azione.lastIndexOf("return {"));
+    expect(ritorno).not.toMatch(/certificati[^F]|numero|prognosi|inizio|rilascio:|\bcert\b/);
+    expect(pagina).not.toMatch(/certificatoMalattia|personale\/certificati/);
+    // la pagina propone l'ultimo giorno compilato e di base non confronta le ore
+    expect(pagina).toContain("ultimoGiornoCompilatoGls(f.presenze.dati, oggiIso())");
+    expect(pagina).toContain("useState(false);\n  const compilatoFinoA");
+    // e apre da sola gli ultimi file caricati in questa zona
+    expect(pagina).toContain('elencoFileCondivisi("/presenze/gls")');
   });
 });

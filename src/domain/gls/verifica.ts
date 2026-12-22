@@ -312,12 +312,15 @@ export type CodiceGls =
   | "ORE_SENZA_LOG" // nel file ha ore, nel log quel giorno non c'è
   | "LOG_ORE_SOPRA" // nel file più ore della durata del giro
   | "LOG_ORE_SOTTO" // giro molto più lungo delle ore nel file
-  | "LOG_SENZA_NOME"; // driver del log che non si riconosce nel file presenze
-export type AreaGls = "PRESENZE" | "ZUCCHETTI" | "LOG" | "TIMBRATURE";
+  | "LOG_SENZA_NOME" // driver del log che non si riconosce nel file presenze
+  // malattia: file presenze contro certificati. Le calcola il sito (src/domain/gls/malattia.ts), non questa verifica
+  | "LAV_MAL" | "ASS_MAL" | "MAL_CERT";
+export type AreaGls = "PRESENZE" | "ZUCCHETTI" | "LOG" | "MALATTIA" | "TIMBRATURE";
 export const AREA: Record<CodiceGls, AreaGls> = {
   VUOTO: "PRESENZE", MANCANO: "PRESENZE", TROPPE: "PRESENZE", FUORI_CONTRATTO: "PRESENZE", ORARIO: "PRESENZE", RIPOSO: "PRESENZE",
   NON_IN_ZUCCHETTI: "ZUCCHETTI", NON_IN_PRESENZE: "ZUCCHETTI", PT_DIVERSO: "ZUCCHETTI",
   LOG_SENZA_ORE: "LOG", ORE_SENZA_LOG: "LOG", LOG_ORE_SOPRA: "LOG", LOG_ORE_SOTTO: "LOG", LOG_SENZA_NOME: "LOG",
+  LAV_MAL: "MALATTIA", ASS_MAL: "MALATTIA", MAL_CERT: "MALATTIA",
   MAI_TIMBRA: "TIMBRATURE", NON_TIMBRA: "TIMBRATURE", TIMBRA_SENZA_ORE: "TIMBRATURE", DISPARI: "TIMBRATURE", ORE_SOPRA: "TIMBRATURE", ORE_SOTTO: "TIMBRATURE",
 };
 export const TITOLO: Record<CodiceGls, string> = {
@@ -327,7 +330,13 @@ export const TITOLO: Record<CodiceGls, string> = {
   LOG_SENZA_ORE: "In giro nel log, senza ore nel file presenze", ORE_SENZA_LOG: "Ore nel file presenze, ma nel log non c'è",
   LOG_ORE_SOPRA: "Ore nel file più lunghe del giro", LOG_ORE_SOTTO: "Giro più lungo delle ore nel file", LOG_SENZA_NOME: "Driver del log non riconosciuto",
   DISPARI: "Manca un'entrata o un'uscita", ORE_SOPRA: "Ore imputate più di quelle timbrate", ORE_SOTTO: "Presenza timbrata più lunga delle ore imputate",
+  LAV_MAL: "Ore di lavoro, ma risulta in malattia", ASS_MAL: "Ferie o permesso, ma risulta in malattia", MAL_CERT: "Malattia senza certificato",
 };
+/**
+ * I confronti sulle ore (quante ne ha fatte, non se c'era): per ora non servono (titolare 22/12/2026: «per ora mi interessa
+ * fare il match come con Amazon: se il lavoratore era presente oppure no»). Si accendono con `confrontaOre`.
+ */
+export const CODICI_ORE: readonly CodiceGls[] = ["ORE_SENZA_LOG", "LOG_ORE_SOPRA", "LOG_ORE_SOTTO", "ORE_SOPRA", "ORE_SOTTO"];
 /** Una riga da controllare: per persona e (quasi sempre) per giorno. `chiave` è stabile, per spuntarla come fatta. */
 export type RichiestaGls = { chiave: string; codice: CodiceGls; cf: string; nome: string; tipo: string; data: string | null; breve: string; ore?: number };
 export type PersonaVerifica = {
@@ -347,7 +356,24 @@ export type OpzioniVerificaGls = {
   pausaMin?: number;
   /** oltre la pausa, quanto la presenza timbrata può superare le ore del file prima di segnalarlo (h) */
   tolleranzaPresenza?: number;
+  /**
+   * Fino a che giorno controllare (AAAA-MM-GG). Le presenze si scrivono qualche giorno dopo: oltre l'ultimo giorno compilato
+   * ogni uscita del log sembrerebbe «senza ore nel file». Senza, tutto il mese.
+   */
+  finoA?: string;
+  /** false = solo presente o assente: i confronti sulle ore con il log e con le timbrature (`CODICI_ORE`) non si fanno. Di base sì. */
+  confrontaOre?: boolean;
 };
+
+/**
+ * L'ultimo giorno compilato del file presenze: l'ultimo, prima di oggi, in cui qualcuno ha ore lavorate (le ferie già
+ * programmate non contano). È il «fino al» proposto dalla pagina. Null se il file non ha ancora ore.
+ */
+export function ultimoGiornoCompilatoGls(gio: GiornalieroGls, oggi: string): string | null {
+  let ultimo: string | null = null;
+  for (const g of gio.giorni) if (g.oreLavorate > 0 && g.data < oggi && (!ultimo || g.data > ultimo)) ultimo = g.data;
+  return ultimo;
+}
 
 const n1 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
 const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -355,7 +381,10 @@ const totGiust = (g: GiornoGls) => Object.values(g.giustificativi).reduce((a, x)
 
 export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucchetti | null; timbrature?: Timbrature | null; log?: LogGls | null }, o: OpzioniVerificaGls = {}): EsitoVerificaGls {
   const tolOre = o.tolleranzaOre ?? 0.05, tolT = o.tolleranzaTimbrature ?? 0.25, pausa = o.pausaMin ?? 60, tolP = o.tolleranzaPresenza ?? 0.5;
-  const { giornaliero: gio, zucchetti: zu, timbrature: ti } = x;
+  const { zucchetti: zu, timbrature: ti } = x;
+  const fino = o.finoA ?? null, entro = (d: string) => !fino || d <= fino;
+  // oltre il giorno scelto non si guarda niente: né il file presenze, né il log, né le timbrature
+  const gio = fino ? { ...x.giornaliero, giorni: x.giornaliero.giorni.filter((g) => entro(g.data)) } : x.giornaliero;
   const mese = gio.mese, out: RichiestaGls[] = [];
   const perCf = new Map<string, GiornoGls[]>();
   for (const g of gio.giorni) perCf.set(g.cf, [...(perCf.get(g.cf) ?? []), g]);
@@ -363,7 +392,7 @@ export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucche
   const tPer = new Map((ti?.persone ?? []).map((p) => [p.cf, p]));
   const conZ = !!zu && zu.mese === mese, conT = !!ti;
   // log: giri per persona e giorno (un driver può fare due giri: si sommano)
-  const lg = x.log?.mese === mese ? x.log : null, conL = !!lg;
+  const lg = x.log?.mese === mese ? (fino ? { ...x.log, giri: x.log.giri.filter((g) => entro(g.data)), date: x.log.date.filter(entro) } : x.log) : null, conL = !!lg;
   const abb = lg ? abbinaLog(lg.giri, [...perCf].map(([cf, r]) => ({ cf, nome: r[0].nome, giorni: new Set(r.filter((g) => g.oreLavorate > 0).map((g) => g.data)) }))) : { cf: new Map<string, string>(), senza: [] };
   const senzaNome = new Set(abb.senza);
   const logPer = new Map<string, Map<string, { ore: number | null; da: number | null; a: number | null; nota: string }>>();
@@ -433,7 +462,7 @@ export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucche
       }
     }
     // ── Timbrature: chi non timbra mai
-    const conTimbr = t ? Object.keys(t.giorni).filter((d) => d.startsWith(mese)) : [];
+    const conTimbr = t ? Object.keys(t.giorni).filter((d) => d.startsWith(mese) && entro(d)) : [];
     if (conT && lavorati.length && !conTimbr.length) push("MAI_TIMBRA", p, null, `${lavorati.length} giorni lavorati nel file (${n1(lavorati.reduce((a, g) => a + g.oreLavorate, 0))} h), nessuna timbratura nel mese`, lavorati.length);
     let oreT = 0; for (const d of conTimbr) oreT += oreTimbrate(t!.giorni[d]).ore ?? 0;
     persone.push({
@@ -446,7 +475,7 @@ export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucche
   for (const d of senzaNome) { const gg = (lg?.giri ?? []).filter((g) => g.driver.trim() === d && !abb.cf.has(chiaveDriverLog(g))); if (!gg.length) continue; push("LOG_SENZA_NOME", { cf: `LOG:${d}`, nome: d, tipo: "" }, null, `nel log ha ${gg.length} giri (dal ${gg[0].data.slice(8)}/${gg[0].data.slice(5, 7)}), ma nel file presenze non trovo con certezza chi è`, gg.length); }
   // chi non timbra mai ha già la sua riga: i suoi giorni senza timbratura non si ripetono uno per uno
   const mai = new Set(out.filter((r) => r.codice === "MAI_TIMBRA").map((r) => r.cf));
-  const richieste = out.filter((r) => !(r.codice === "NON_TIMBRA" && mai.has(r.cf)));
+  const richieste = out.filter((r) => !(r.codice === "NON_TIMBRA" && mai.has(r.cf)) && (o.confrontaOre !== false || !CODICI_ORE.includes(r.codice)));
   const ordine = Object.keys(AREA) as CodiceGls[];
   richieste.sort((a, b) => ordine.indexOf(a.codice) - ordine.indexOf(b.codice) || a.nome.localeCompare(b.nome) || (a.data ?? "").localeCompare(b.data ?? ""));
   return { mese, richieste, persone: persone.sort((a, b) => a.nome.localeCompare(b.nome)), conZucchetti: conZ, conTimbrature: conT, conLog: conL };
@@ -462,7 +491,7 @@ export function riepilogoVerificaGls(e: EsitoVerificaGls) {
 /** Elenco da mandare o da tenere: una riga per richiesta, apribile con Excel. */
 export function csvVerificaGls(e: EsitoVerificaGls): string {
   const r = [["Area", "Cosa", "Persona", "SIC/STD", "Giorno", "Dettaglio"]];
-  const AREE: Record<AreaGls, string> = { PRESENZE: "Presenze", ZUCCHETTI: "Zucchetti", LOG: "Log giornaliero", TIMBRATURE: "Timbrature" };
+  const AREE: Record<AreaGls, string> = { PRESENZE: "Presenze", ZUCCHETTI: "Zucchetti", LOG: "Log giornaliero", MALATTIA: "Malattia e certificati", TIMBRATURE: "Timbrature" };
   for (const x of e.richieste) r.push([AREE[AREA[x.codice]], TITOLO[x.codice], x.nome, x.tipo, x.data ? `${x.data.slice(8, 10)}/${x.data.slice(5, 7)}/${x.data.slice(0, 4)}` : "", x.breve]);
   return "﻿" + r.map((y) => y.map((v) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(";")).join("\r\n");
 }

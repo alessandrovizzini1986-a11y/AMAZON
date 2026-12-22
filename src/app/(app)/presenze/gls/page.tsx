@@ -12,7 +12,7 @@ export default async function VerificaGlsPage() {
       <PageHeader
         eyebrow="Persone · Presenze · GLS Castel Maggiore"
         title="Verifica GLS: presenze, Zucchetti, log e timbrature"
-        subtitle="Trascina il file presenze del mese, lo Zucchetti con gli orari standard, il log giornaliero e l'export delle timbrature. Il sito ti dice dove le ore non tornano con l'orario di contratto, chi è uscito in giro senza ore (o ha ore senza essere uscito), chi non timbra e quando. I file restano in questo browser."
+        subtitle="La pagina apre da sola gli ultimi file GLS caricati, da chiunque. Scegli fino a che giorno controllare: il sito ti dice chi era in giro nel log ma non ha ore nel file presenze, dove malattia e certificati non tornano, chi non timbra, e dove le ore non tornano con l'orario di contratto."
       />
       <VerificaGlsClient />
     </div>
