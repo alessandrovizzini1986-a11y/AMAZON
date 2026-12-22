@@ -6,6 +6,8 @@
  *  - mese chiuso e computo sotto il monte ore → «mancano N ore», con i giorni vuoti dove scriverle;
  *  - mese aperto e proiezione sotto il monte ore di oltre 4 ore → «a fine mese mancherebbero N ore»;
  *  - contratto attivo nel file di Adecco e nessuna riga nel tracking → va inserito o va detto se è cessato.
+ * Dal 22/12/2026 (risposte del titolare): le ore di «Accordo» non entrano nel conto (Adecco non le vede; la riga lo dice
+ * quando ce ne sono) e la malattia si conta evento per evento.
  * Chi non è nel file MOG di Adecco non ha una riga: il conto non si può fare (si dice quanti sono).
  * Niente euro nelle righe: il costo dell'integrazione resta nel blocco MOG dell'ufficio.
  */
@@ -20,6 +22,8 @@ const giornoMese = (d: string) => String(Number(d.slice(8)));
 const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
 const ultimoDelMese = (mese: string) => { const [a, m] = mese.split("-").map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
 /** La persona nella chiave: il codice fiscale, o il nome se manca (maiuscolo, senza spazi doppi). */
+/** Le ore di «Accordo» le paga l'azienda e Adecco non le vede: chi corregge il file deve sapere che nel conto non ci sono. */
+const accordo = (e: EsitoMog) => (e.oreAccordo > 0 ? ` Le ${h(e.oreAccordo)} ore di «Accordo» non sono nel conto: Adecco non le vede.` : "");
 const chi = (e: EsitoMog) => e.cf || e.nome.toUpperCase().replace(/\s+/g, " ").trim();
 
 /** Le righe della Verifica dagli esiti MOG di una station. `finoA` = fino a che giorno è stata fatta la verifica. */
@@ -37,11 +41,11 @@ export function richiesteMog(esiti: readonly EsitoMog[], x: { mese: string; fino
     } else if (e.stato === "SOTTO MOG" && e.oreMancanti > 0) {
       const vuoti = e.giorniVuoti.map(giornoMese);
       out.push({ ...base,
-        testo: `nel mese ha ${h(e.computo)} ore contro un monte ore (MOG) di ${h(e.oreMog)}: mancano ${h(e.oreMancanti)} ore. ${vuoti.length ? `Giorni senza niente scritto: ${elenco(vuoti)}.` : "Non ci sono giorni vuoti da lunedì a sabato: controlla le ore scritte."} Prima di mandare il tracking vanno scritte come ferie o assenza non giustificata.`,
+        testo: `nel mese ha ${h(e.computo)} ore contro un monte ore (MOG) di ${h(e.oreMog)}: mancano ${h(e.oreMancanti)} ore. ${vuoti.length ? `Giorni senza niente scritto: ${elenco(vuoti)}.` : "Non ci sono giorni vuoti da lunedì a sabato: controlla le ore scritte."} Prima di mandare il tracking vanno scritte come ferie o assenza non giustificata.${accordo(e)}`,
         breve: `sotto il monte ore: mancano ${h(e.oreMancanti)} h (${h(e.computo)} su ${h(e.oreMog)})` });
     } else if (e.stato === "A RISCHIO" && e.oreMancanti > 0) {
       out.push({ ...base,
-        testo: `al ${ddmm(x.finoA)} ha ${h(e.computo)} ore; con il ritmo di adesso a fine mese arriverebbe a ${h(e.proiezione ?? e.computo)}, contro un monte ore (MOG) di ${h(e.oreMog)}: mancherebbero ${h(e.oreMancanti)} ore. Servono rotte finché il mese è aperto, oppure ferie o assenze da scrivere entro fine mese.`,
+        testo: `al ${ddmm(x.finoA)} ha ${h(e.computo)} ore; con il ritmo di adesso a fine mese arriverebbe a ${h(e.proiezione ?? e.computo)}, contro un monte ore (MOG) di ${h(e.oreMog)}: mancherebbero ${h(e.oreMancanti)} ore. Servono rotte finché il mese è aperto, oppure ferie o assenze da scrivere entro fine mese.${accordo(e)}`,
         breve: `a rischio: a fine mese mancherebbero ${h(e.oreMancanti)} h al monte ore (${h(e.oreMog)})` });
     }
   }

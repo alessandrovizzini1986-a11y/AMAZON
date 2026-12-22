@@ -3,8 +3,12 @@
  * (docs/costi-kit/ADDENDUM_claude_code_modulo_MOG.md), con le regole di Adecco (integrazioni MOG
  * di ottobre 2026, CDC 1528):
  * - MOG del mese = ore MOG al giorno (% × 169 / 100 / 26) × giorni del contratto da lunedì a sabato nel mese, max 26;
- * - computo = tutte le ore del tracking (lavoro, assenze retribuite e non retribuite), la malattia/infortunio
- *   vale le ore MOG di un giorno per ogni giorno lun–sab del periodo di malattia (dal primo all'ultimo giorno);
+ * - computo = le ore del tracking che Adecco vede (lavoro, assenze retribuite e non retribuite). Le ore di «Accordo»
+ *   le paga l'azienda a parte: Adecco non le vede e nel computo NON entrano (titolare 22/12/2026);
+ * - la malattia/infortunio vale le ore MOG di un giorno per ogni giorno lun–sab dell'evento, EVENTO PER EVENTO
+ *   (titolare 22/12/2026): i giorni senza niente scritto tra due giorni di malattia restano nello stesso evento
+ *   (così torna la lista di Adecco di ottobre 2026), un giorno con ore di lavoro o con un'altra assenza lo chiude.
+ *   Prima si contava tutto dal primo all'ultimo giorno di malattia del mese, anche i giorni lavorati in mezzo;
  * - contratto attivo anche solo una parte del mese e nessuna ora: integrazione del MOG pro-rata.
  * Costo dell'integrazione che Adecco fattura = ore mancanti × tariffa Standard.
  */
@@ -18,6 +22,28 @@ export const dsDaSito = (sito: string) => Object.entries(SITO_DS).find(([k]) => 
 /** Assenze retribuite (contano nel computo; come Adecco contano anche permesso non retribuito e assenza ingiustificata, non il Riposo). */
 export const ASSENZE_RETRIBUITE = ["FERIE", "ROL", "ExF", "104", "MALATTIA", "INFORTUNIO", "PERM_SIND", "ALTRI_PERM"] as const;
 const MALATTIA = ["MALATTIA", "INFORTUNIO"] as const;
+/** Ore di lavoro che Adecco vede: tutte tranne l'«Accordo», che l'azienda paga a parte. */
+export const LAVORO_MOG = LAVORO.filter((k) => k !== "Accordo");
+type Giorno = Partial<Record<string, number>>;
+const malato = (v: Giorno | undefined) => !!v && MALATTIA.some((k) => v[k]);
+/** Un giorno con lavoro (anche solo Accordo: la persona c'era) o con un'altra assenza: chiude un evento di malattia. */
+const altroScritto = (v: Giorno | undefined) => !!v && !malato(v) && Object.values(v).some((q) => q);
+
+/**
+ * Eventi di malattia o infortunio dentro i giorni dati: giorni di malattia uno dopo l'altro, anche con giorni senza
+ * niente scritto in mezzo (riposi, domeniche, giorni non compilati). Un giorno con ore di lavoro o un'altra assenza
+ * chiude l'evento: la malattia che viene dopo è un evento nuovo.
+ */
+export function eventiMalattiaMog(giorni: Record<string, Giorno>, da: string, a: string): { da: string; a: string }[] {
+  const out: { da: string; a: string }[] = [];
+  let aperto: { da: string; a: string } | null = null;
+  for (const d of Object.keys(giorni).filter((k) => k >= da && k <= a).sort()) {
+    const v = giorni[d];
+    if (malato(v)) { if (aperto) aperto.a = d; else out.push((aperto = { da: d, a: d })); }
+    else if (altroScritto(v)) aperto = null;
+  }
+  return out;
+}
 export const DIVISORE_MESE = 169; // ore mensili FT 39 h
 export const TARIFFA_DEFAULT = 20.86;
 
@@ -123,6 +149,8 @@ export type StatoMog = "OK" | "SOTTO MOG" | "A RISCHIO" | "ZERO ORE" | "NON IN F
 export type EsitoMog = {
   station: string; nome: string; cf: string; pctMog: number | null; oreMog: number | null; dataFine: string | null;
   oreLavorate: number; assenzeRetribuite: number; nonRetribuite: number; computo: number; gap: number | null;
+  /** ore di «Accordo» scritte nel tracking: le paga l'azienda, Adecco non le vede e nel computo non entrano */
+  oreAccordo: number;
   stato: StatoMog; proiezione: number | null; giorniResidui: number; oreMancanti: number; costo: number;
   rischioConsolidamento: boolean; abbinatoPerNome: boolean;
   /** computo fatto solo di assenze retribuite (es. malattia tutto il mese): OK per la regola, da guardare */
@@ -180,24 +208,25 @@ export function controlloMog(x: { station: string; mese: string; lavoratori: Lav
   const out: EsitoMog[] = [];
   for (const l of x.lavoratori) {
     const g = Object.entries(l.giorni).filter(([d]) => d.startsWith(x.mese) && d <= finoA);
-    const lav = g.reduce((t, [, v]) => t + LAVORO.reduce((s, k) => s + (v[k] ?? 0), 0), 0);
+    const lav = g.reduce((t, [, v]) => t + LAVORO_MOG.reduce((s, k) => s + (v[k] ?? 0), 0), 0);
+    const accordo = g.reduce((t, [, v]) => t + (v.Accordo ?? 0), 0);
     const ass = g.reduce((t, [, v]) => t + ASSENZE_RETRIBUITE.filter((k) => !MALATTIA.includes(k as never)).reduce((s, k) => s + (v[k] ?? 0), 0), 0);
     const nonR = g.reduce((t, [, v]) => t + (v.PERM_NR ?? 0) + (v.ASS_INGIUST ?? 0), 0);
-    const giorniMal = g.filter(([, v]) => MALATTIA.some((k) => v[k])).map(([d]) => d).sort();
+    const eventi = eventiMalattiaMog(l.giorni, `${x.mese}-01`, finoA);
     const oreMalTracking = g.reduce((t, [, v]) => t + MALATTIA.reduce((s, k) => s + (v[k] ?? 0), 0), 0);
-    if (!lav && !ass && !nonR && !giorniMal.length) continue;
+    if (!lav && !accordo && !ass && !nonR && !eventi.length) continue;
     const cf = normCf(l.cf);
     let c = contratti.find((k) => !usati.has(k.cf) && cf && k.cf === cf);
     let perNome = false;
     if (!c) { c = contratti.find((k) => !usati.has(k.cf) && stessoNome(`${k.cognome} ${k.nome}`, l.nome)); perNome = !!c; }
-    // malattia/infortunio: ore MOG di un giorno per ogni giorno lun–sab del periodo (Adecco); senza contratto le ore del tracking
-    const malattia = c && giorniMal.length ? giorniMog(c, giorniMal[0], giorniMal.at(-1)!).reduce((t, d) => t + (oreMogGiorno(c!, d, x.variazioni) ?? 0), 0) : oreMalTracking;
+    // malattia/infortunio: ore MOG di un giorno per ogni giorno lun–sab di ogni evento (Adecco); senza contratto le ore del tracking
+    const malattia = c && eventi.length ? eventi.reduce((tot, ev) => tot + giorniMog(c!, ev.da, ev.a).reduce((t, d) => t + (oreMogGiorno(c!, d, x.variazioni) ?? 0), 0), 0) : oreMalTracking;
     const computo = r1(lav + ass + nonR + malattia);
-    // giorni lun–sab del contratto senza niente scritto; i giorni dentro un periodo di malattia sono già contati
+    // giorni lun–sab del contratto senza niente scritto; i giorni dentro un evento di malattia sono già contati
     const scritti = new Set(g.filter(([, v]) => Object.values(v).some((q) => q)).map(([d]) => d));
-    const inMalattia = (d: string) => giorniMal.length > 0 && d >= giorniMal[0] && d <= giorniMal.at(-1)!;
+    const inMalattia = (d: string) => eventi.some((ev) => d >= ev.da && d <= ev.a);
     const giorniVuoti = c ? giorniMog(c, `${x.mese}-01`, finoA).filter((d) => !scritti.has(d) && !inMalattia(d)) : [];
-    const base = { station: x.station, nome: l.nome, oreLavorate: r1(lav), assenzeRetribuite: r1(ass + malattia), nonRetribuite: r1(nonR), computo, abbinatoPerNome: perNome, soloAssenze: !lav && computo > 0,
+    const base = { station: x.station, nome: l.nome, oreAccordo: r1(accordo), oreLavorate: r1(lav), assenzeRetribuite: r1(ass + malattia), nonRetribuite: r1(nonR), computo, abbinatoPerNome: perNome, soloAssenze: !lav && computo > 0,
       giorniVuoti, oreGiorno: c ? oreMogGiorno(c, finoA, x.variazioni) : null };
     if (!c) { out.push({ ...base, cf, pctMog: null, oreMog: null, dataFine: null, gap: null, stato: "NON IN FILE MOG", proiezione: null, giorniResidui: 0, oreMancanti: 0, costo: 0, rischioConsolidamento: false }); continue; }
     usati.add(c.cf);
@@ -205,7 +234,7 @@ export function controlloMog(x: { station: string; mese: string; lavoratori: Lav
     // proiezione: media ore per giorno lavorato × giorni lavorativi residui (5 su 7 dei giorni di calendario fino alla fine del contratto/mese)
     const fineEff = c.dataFine && c.dataFine < fine ? c.dataFine : fine;
     const residui = chiuso ? 0 : Math.max(0, Math.round(giorni(addG(finoA, 1), fineEff) * 5 / 7));
-    const giorniLav = g.filter(([, v]) => LAVORO.some((k) => v[k])).length;
+    const giorniLav = g.filter(([, v]) => LAVORO_MOG.some((k) => v[k])).length;
     const proiezione = chiuso ? computo : r1(computo + (giorniLav ? lav / giorniLav : 0) * residui);
     const gap = mog === null ? null : r1((chiuso ? computo : proiezione) - mog);
     const stato: StatoMog = mog === null ? "NON IN FILE MOG" : chiuso ? (gap! >= 0 ? "OK" : "SOTTO MOG") : proiezione < mog - 4 ? "A RISCHIO" : "OK";
@@ -222,7 +251,7 @@ export function controlloMog(x: { station: string; mese: string; lavoratori: Lav
     // lavora su GLS (foglio GLS del tracking): il MOG si controlla sul tracking GLS, non è un costo Amazon
     if (gls.some((g) => (g.cf && g.cf === c.cf) || stessoNome(`${c.cognome} ${c.nome}`, g.nome))) {
       out.push({
-        station: x.station, nome: `${c.nome} ${c.cognome}`.trim(), cf: c.cf, pctMog: c.pctMog, oreMog: mog, dataFine: c.dataFine, oreLavorate: 0, assenzeRetribuite: 0, nonRetribuite: 0, computo: 0,
+        station: x.station, nome: `${c.nome} ${c.cognome}`.trim(), cf: c.cf, pctMog: c.pctMog, oreMog: mog, dataFine: c.dataFine, oreLavorate: 0, oreAccordo: 0, assenzeRetribuite: 0, nonRetribuite: 0, computo: 0,
         gap: null, stato: "SU GLS", proiezione: null, giorniResidui: 0, oreMancanti: 0, costo: 0, rischioConsolidamento: /^s/i.test(c.rischioConsolidamento ?? ""), abbinatoPerNome: false, soloAssenze: false,
         giorniVuoti: [], oreGiorno: oreMogGiorno(c, finoA, x.variazioni),
       });
@@ -231,7 +260,7 @@ export function controlloMog(x: { station: string; mese: string; lavoratori: Lav
     // contratto attivo almeno una parte del mese (anche finito nel mese) e nessuna ora: Adecco integra il MOG pro-rata
     const zero = (mog ?? 0) > 0;
     out.push({
-      station: x.station, nome: `${c.nome} ${c.cognome}`.trim(), cf: c.cf, pctMog: c.pctMog, oreMog: mog, dataFine: c.dataFine, oreLavorate: 0, assenzeRetribuite: 0, nonRetribuite: 0, computo: 0,
+      station: x.station, nome: `${c.nome} ${c.cognome}`.trim(), cf: c.cf, pctMog: c.pctMog, oreMog: mog, dataFine: c.dataFine, oreLavorate: 0, oreAccordo: 0, assenzeRetribuite: 0, nonRetribuite: 0, computo: 0,
       gap: mog === null ? null : -mog, stato: zero ? "ZERO ORE" : "NON NEL TRACKING", proiezione: null, giorniResidui: 0, oreMancanti: zero ? mog ?? 0 : 0,
       costo: zero ? Math.round((mog ?? 0) * tariffa * 100) / 100 : 0, rischioConsolidamento: /^s/i.test(c.rischioConsolidamento ?? ""), abbinatoPerNome: false, soloAssenze: false,
       giorniVuoti: zero ? giorniMog(c, `${x.mese}-01`, finoA) : [], oreGiorno: oreMogGiorno(c, finoA, x.variazioni),
