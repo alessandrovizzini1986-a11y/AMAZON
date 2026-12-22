@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { accessoLettura } from "@/lib/presenze/accesso";
+import { KIND_OPERATIONS } from "@/domain/presenze/operations";
 import { db } from "@/lib/db";
 
 /** Una parte (compressa) di un file Presenze condiviso. La scarica il browser e la rimette nel suo archivio. */
@@ -12,8 +13,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ hash: s
   const num = Number(n);
   if (!/^[0-9a-f]{64}$/.test(hash) || !Number.isInteger(num) || num < 0 || num > 99) return new NextResponse("Richiesta non valida", { status: 400 });
   const p = await db.presenzeFileParte.findFirst({
-    // un operations scarica solo i tracking delle sue station: per gli altri file la risposta è «non trovato»
-    where: { hash, n: num, file: { completo: true, eliminatoIl: null, scadeIl: { gt: new Date() }, ...(accesso.tutte ? {} : { kind: "TRACKING", station: { in: accesso.stations } }) } },
+    // un operations scarica solo i tracking e gli export Zucchetti delle sue station: per gli altri file la risposta è «non trovato»
+    where: { hash, n: num, file: { completo: true, eliminatoIl: null, scadeIl: { gt: new Date() }, ...(accesso.tutte ? {} : { kind: { in: KIND_OPERATIONS }, station: { in: accesso.stations } }) } },
     select: { dati: true },
   });
   if (!p) return new NextResponse("Non trovato", { status: 404 });

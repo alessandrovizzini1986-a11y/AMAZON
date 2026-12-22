@@ -27,6 +27,14 @@
       "schedule": "0 19 * * *"
     },
     {
+      "path": "/api/presenze/promemoria",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/presenze/promemoria",
+      "schedule": "0 7 * * *"
+    },
+    {
       "path": "/api/portale/promemoria",
       "schedule": "0 12 * * *"
     },

@@ -17,6 +17,8 @@ const PUBLIC_PATHS = [
   "/api/telematica/sera",
   // promemoria del giro del portale Amazon (cron delle 14): manda solo un avviso, una volta al giorno
   "/api/portale/promemoria",
+  // promemoria delle scadenze dei tracking agli operations (cron delle 8): manda solo avvisi, una volta per scadenza
+  "/api/presenze/promemoria",
   // giro del portale dal telefono: il riquadro dentro la pagina di Amazon non ha il cookie di accesso. La pagina è un guscio
   // senza dati; le sue chiamate (…/rpc) entrano solo con il biglietto del giro (src/lib/portale-sync/biglietto.ts)
   "/giro-portale/telefono",

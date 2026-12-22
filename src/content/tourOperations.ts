@@ -1,12 +1,14 @@
 /**
  * Il giro guidato degli operations (richiesta n. 10 del sito, 21/12/2026): parte da solo al primo accesso e si rifà con
- * «Rivedi il tour». Segue l'ordine del lavoro: carica, guarda cosa manca, verifica, correggi, segna, scrivi all'ufficio.
+ * «Rivedi il tour». Segue l'ordine del lavoro: scadenze, carica, guarda cosa manca, verifica, correggi, segna, controllo con
+ * Zucchetti a fine mese, scrivi all'ufficio.
  * Scritto come lo direbbe un collega: frasi intere, niente sigle non spiegate.
  */
 import type { PassoTour } from "./tour";
-import { CASA_OPERATIONS } from "@/domain/presenze/operations";
+import { CASA_OPERATIONS, PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
 
-export const CHIAVE_TOUR_OPERATIONS = "operations-v1";
+/** v2 (22/12/2026): controllo con Zucchetti e scadenze. Cambiando la chiave il giro riparte da solo per chi aveva visto quello di prima. */
+export const CHIAVE_TOUR_OPERATIONS = "operations-v2";
 const VERIFICA = "/presenze/verifica";
 
 const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
@@ -20,6 +22,14 @@ export function passiOperations({ nome, stations }: { nome: string; stations: st
         `Da qui controlli da solo i tracking di ${mie}, senza aspettare l'ufficio: carichi il file, il sito ti dice cosa non torna, correggi e ricarichi.`,
         "Ti faccio vedere come si fa in due minuti. Puoi fermarti quando vuoi e rifarlo con il pulsante «Rivedi il tour».",
       ],
+    },
+    {
+      id: "scadenze", bersaglio: "ops-scadenze", pagina: CASA_OPERATIONS, titolo: "Le scadenze, e chi te le ricorda",
+      testo: [
+        "Le scadenze sono due: il terzo lunedì di ogni mese, con i tracking aggiornati, e il primo del mese dopo, con il mese chiuso e controllato.",
+        "Il sito te le ricorda tre giorni prima e il giorno stesso. Premi il pulsante con la campanella: così il promemoria ti arriva anche come notifica sul telefono o sul computer.",
+      ],
+      quando: "la prima volta, su ogni telefono o computer da cui vuoi essere avvisato",
     },
     {
       id: "carica", bersaglio: "ops-carica", pagina: CASA_OPERATIONS, titolo: "Qui metti i tracking",
@@ -66,14 +76,30 @@ export function passiOperations({ nome, stations }: { nome: string; stations: st
       ],
     },
     {
-      id: "segnala", bersaglio: "ops-segnala", pagina: VERIFICA, titolo: "Qualcosa non va? Scrivi all'ufficio",
+      id: "zucchetti-file", bersaglio: "ops-zucchetti-file", pagina: CASA_OPERATIONS, titolo: "A fine mese: l'export di Zucchetti",
+      testo: [
+        "Quando il mese è finito, scarica da Zucchetti l'export della tua station e trascinalo in «Archivio file», come un tracking. Lascialo con il nome con cui esce da Zucchetti: è da lì che il sito capisce station e mese.",
+        "Qui vedi se c'è, chi l'ha caricato e quando.",
+      ],
+      quando: "a fine mese, dopo la verifica dei tracking",
+    },
+    {
+      id: "zucchetti", bersaglio: "ops-zucchetti", pagina: PAGINA_ZUCCHETTI, titolo: "Controllo Zucchetti: torna tutto?",
+      testo: [
+        "Scegli il mese e premi «Fai il controllo». Il sito confronta le ore del tracking dei dipendenti con quelle di Zucchetti, persona per persona e giorno per giorno.",
+        "Ti risponde con un sì o con un no per ogni station. Se è no, ti elenca i giorni con le ore diverse: correggi quello sbagliato, ricarica il file e rifai il controllo.",
+      ],
+      quando: "entro il primo del mese dopo",
+    },
+    {
+      id: "segnala", bersaglio: "ops-segnala", pagina: PAGINA_ZUCCHETTI, titolo: "Qualcosa non va? Scrivi all'ufficio",
       testo: [
         "Se il sito sbaglia, se una regola non ti torna o se vorresti una cosa diversa, scrivilo qui. Puoi allegare la schermata dell'errore o un file.",
         "Non risponde un assistente automatico: il messaggio arriva al titolare, e la risposta la ritrovi nella stessa pagina.",
       ],
     },
     {
-      id: "rivedi", bersaglio: "ops-tour", pagina: VERIFICA, titolo: "Questo giro lo ritrovi qui",
+      id: "rivedi", bersaglio: "ops-tour", pagina: PAGINA_ZUCCHETTI, titolo: "Questo giro lo ritrovi qui",
       testo: ["Con «Rivedi il tour» riparte da capo, tutte le volte che vuoi."],
     },
     { id: "fine", bersaglio: null, tipo: "fine", titolo: "Sei pronto", testo: ["In ordine, si fa così:"] },

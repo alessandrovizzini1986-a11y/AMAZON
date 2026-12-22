@@ -7,6 +7,7 @@ import { caricaParteCondivisa, elencoCondivisi, togliCondiviso } from "./condivi
 import { eliminaFile, salvaFile, tuttiIFile } from "./archivioLocale";
 import { sha256, type FileLocale } from "./riconosci";
 import { daCondividere, dividi, unisci } from "@/domain/presenze/condivisi";
+import { fileDiOperations } from "@/domain/presenze/operations";
 import { comprimi, comprimibile, decomprimi } from "@/lib/compressione";
 
 export type SulSito = { hash: string; nome: string; caricatoDa: string; caricatoIl: string; scadeIl: string };
@@ -84,8 +85,8 @@ async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, ap
   if (sito.puoCaricare) {
     const ora = new Date();
     const sulSito = new Set(sito.file.map((f) => f.hash));
-    // un operations manda solo i tracking delle sue station (gli altri file di questo PC, se ce ne sono, restano qui)
-    const mio = (f: FileLocale) => !sito.soloStation || (f.kind === "TRACKING" && !!f.station && sito.soloStation.includes(f.station));
+    // un operations manda solo i tracking e gli export Zucchetti delle sue station (gli altri file di questo PC, se ce ne sono, restano qui)
+    const mio = (f: FileLocale) => !sito.soloStation || fileDiOperations(f, sito.soloStation);
     // dal più vecchio al più nuovo: tra due versioni dello stesso tracking mai mandate vale quella trascinata per ultima
     const daMandare = locali.filter((f) => !sulSito.has(f.hash) && (!tolti.has(f.hash) || freschi.has(f.hash)) && daCondividere(f.mesi, ora) && (f.buffer || f.flexRows) && mio(f))
       .sort((a, b) => a.caricatoIl.localeCompare(b.caricatoIl));

@@ -199,7 +199,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
 
           {benvenuto && (
             <ul className="mt-3 grid gap-1 text-[13px] sm:mt-4 sm:grid-cols-3 sm:gap-2">
-              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e segna cosa hai sistemato"]] : novita ? [["1", "Decidere", "le poche cose di oggi"], ["2", "Caricare", "il file va dove deve"], ["3", "Leggere", "numeri con stato e perché"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
+              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Decidere", "le poche cose di oggi"], ["2", "Caricare", "il file va dove deve"], ["3", "Leggere", "numeri con stato e perché"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
                 <li key={n} className="flex items-center gap-2.5 rounded-control py-0.5 sm:flex-col sm:items-start sm:gap-1.5 sm:border sm:border-line sm:px-3 sm:py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{n}</span>
                   <span><span className="font-semibold sm:block">{a}</span><span className="text-ink-muted"><span className="sm:hidden">: </span>{b}</span></span>
@@ -246,6 +246,8 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
                 { n: 1, testo: <>Trascina i tracking del mese in <b>Archivio file</b>.</> },
                 { n: 2, testo: <>Apri <b>Verifica tracking</b> e premi <b>Fai la verifica</b>.</> },
                 { n: 3, testo: <>Correggi il file su Excel, ricaricalo e rifai la verifica: gli errori sistemati spariscono da soli.</> },
+                { n: 4, testo: <>A fine mese carica anche l&apos;export Zucchetti e apri <b>Controllo Zucchetti</b>: il sito ti dice se torna tutto.</> },
+                { n: 5, testo: <>Le scadenze sono il terzo lunedì del mese e il primo del mese dopo: il sito te le ricorda tre giorni prima e il giorno stesso.</> },
               ].map((x) => (
                 <li key={x.n} className="flex items-start gap-2.5 rounded-control border border-line px-3 py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>

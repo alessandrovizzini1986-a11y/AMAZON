@@ -29,8 +29,8 @@ export default async function ArchivioPage({ searchParams }: { searchParams: Pro
     const portaleMio = { ...cop, station: cop.station.filter((s) => (mie as string[]).includes(s.stazione)) };
     return (
       <div>
-        <PageHeader eyebrow="Tracking · passo 1" title="Archivio file: i tuoi tracking" subtitle="Qui carichi i tracking delle tue station e vedi cosa manca. Poi passi alla verifica, che ti dice cosa c'è da correggere." />
-        <ArchivioOps mese={mese} stations={mie} portale={portaleMio} />
+        <PageHeader eyebrow="Tracking · passo 1" title="Archivio file: i tuoi tracking" subtitle="Qui carichi i tracking delle tue station e, a fine mese, l'export Zucchetti, e vedi cosa manca. Poi passi alla verifica, che ti dice cosa c'è da correggere." />
+        <ArchivioOps mese={mese} stations={mie} portale={portaleMio} oggi={oggi} />
       </div>
     );
   }

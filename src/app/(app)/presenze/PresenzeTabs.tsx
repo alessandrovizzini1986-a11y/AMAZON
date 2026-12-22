@@ -12,7 +12,7 @@ const TABS = [
 ];
 
 /**
- * La barra degli operations: i due passi, e a destra «Scrivi all'ufficio» e «Rivedi il tour», sempre in vista
+ * La barra degli operations: i tre passi, e a destra «Scrivi all'ufficio» e «Rivedi il tour», sempre in vista
  * (richiesta n. 10 del sito). I nomi `data-tour` sono le tappe del giro guidato (src/content/tourOperations.ts).
  */
 export function BarraOperations() {
@@ -22,6 +22,7 @@ export function BarraOperations() {
     <nav className="mb-6 flex flex-wrap items-center gap-2 print:hidden" aria-label="I passi e l'aiuto">
       <Link href="/presenze/archivio" aria-current={p.startsWith("/presenze/archivio") ? "page" : undefined} className={pillola(p.startsWith("/presenze/archivio"))}>1. Archivio file</Link>
       <Link href="/presenze/verifica" aria-current={p.startsWith("/presenze/verifica") ? "page" : undefined} className={pillola(p.startsWith("/presenze/verifica"))}>2. Verifica tracking</Link>
+      <Link href="/presenze/fine-mese" aria-current={p.startsWith("/presenze/fine-mese") ? "page" : undefined} className={pillola(p.startsWith("/presenze/fine-mese"))}>3. Controllo Zucchetti</Link>
       <span className="ml-auto flex flex-wrap items-center gap-2">
         <Link data-tour="ops-segnala" href={`/segnala?da=${encodeURIComponent(p)}`} className="btn-secondary h-10">Scrivi all&apos;ufficio</Link>
         <Link data-tour="ops-tour" href="/presenze/archivio?tour=1" className="btn-secondary h-10">Rivedi il tour</Link>
