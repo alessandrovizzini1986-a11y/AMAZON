@@ -174,13 +174,14 @@ export const comeVoceMenu = (g: NavGroup): NavGroup => {
 export const schedeSezione = (role: Role, nascosti: string[], sez: string): NavItem[] => menuPer(role, nascosti).flatMap((g) => g.items).filter((v) => v.sez === sez);
 
 /**
- * Il menu degli operations (operation supervisor): tre voci e basta. Sta fuori da GRUPPI apposta: quelle due pagine delle
+ * Il menu degli operations (operation supervisor): quattro voci e basta. Sta fuori da GRUPPI apposta: quelle pagine delle
  * presenze non sono voci di menu per gli altri (per loro la voce è «Presenze», ed è quella che si nasconde a un utente).
  */
 export const MENU_OPERATIONS: NavGroup[] = [
-  // un gruppo per voce: nel menu sono tre collegamenti diretti, senza tendine, e sul telefono tre pulsanti in basso
+  // un gruppo per voce: nel menu sono quattro collegamenti diretti, senza tendine, e sul telefono quattro pulsanti in basso
   { id: "ops-archivio", label: "Archivio file", icon: "presenze", items: [{ href: "/presenze/archivio", label: "Archivio file", icon: "presenze", descr: "carica i tracking delle tue station" }] },
   { id: "ops-verifica", label: "Verifica tracking", icon: "audit", items: [{ href: "/presenze/verifica", label: "Verifica tracking", icon: "audit", descr: "gli errori trovati nei tuoi file" }] },
+  { id: "ops-zucchetti", label: "Controllo Zucchetti", icon: "swap", items: [{ href: "/presenze/fine-mese", label: "Controllo Zucchetti", icon: "swap", descr: "a fine mese: le ore tornano con Zucchetti?" }] },
   { id: "ops-segnala", label: "Scrivi all'ufficio", icon: "users", items: [{ href: "/segnala", label: "Scrivi all'ufficio", icon: "users", descr: "un problema, una richiesta, una schermata" }] },
 ];
 

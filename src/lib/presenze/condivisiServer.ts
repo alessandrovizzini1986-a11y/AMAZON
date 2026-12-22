@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { STATIONS } from "@/domain/presenze/regole";
 import { MAX_PARTE, MAX_PARTI, scadenzaCondiviso } from "@/domain/presenze/condivisi";
-import { fileDiOperations, stessoPeriodo } from "@/domain/presenze/operations";
+import { fileDiOperations, KIND_OPERATIONS, stessoPeriodo } from "@/domain/presenze/operations";
 import { accessoLettura, accessoScrittura } from "./accesso";
 
 /** Togliere un file dal sito: solo l'ufficio (un operations, se ha sbagliato file, carica quello giusto). */
@@ -24,9 +24,9 @@ export async function elencoCondivisi(): Promise<{ file: Condiviso[]; tolti: str
   const user = await requireUser();
   const accesso = accessoLettura(user);
   if (!accesso) throw new Error("Permesso negato");
-  // un operations riceve solo i tracking delle sue station: gli altri file non arrivano nemmeno al suo browser
+  // un operations riceve solo i tracking e gli export Zucchetti delle sue station: gli altri file non arrivano nemmeno al suo browser
   const tutte = await db.presenzeFileCondiviso.findMany({
-    where: { scadeIl: { gt: new Date() }, ...(accesso.tutte ? {} : { kind: "TRACKING", station: { in: accesso.stations } }) },
+    where: { scadeIl: { gt: new Date() }, ...(accesso.tutte ? {} : { kind: { in: KIND_OPERATIONS }, station: { in: accesso.stations } }) },
     select: { hash: true, nome: true, kind: true, station: true, tipo: true, mesi: true, meta: true, formato: true, parti: true, size: true, completo: true, caricatoDa: true, caricatoIl: true, scadeIl: true, eliminatoIl: true },
     orderBy: { caricatoIl: "asc" },
   });
@@ -69,8 +69,8 @@ export async function caricaParteCondivisa(fd: FormData): Promise<{ stato: "part
   const accesso = accessoScrittura(user);
   if (!accesso) throw new Error("Permesso negato");
   const t = testata.parse(JSON.parse(String(fd.get("testata") ?? "")));
-  // un operations carica solo i tracking delle sue station
-  if (!accesso.tutte && !fileDiOperations(t, accesso.stations)) throw new Error("Puoi caricare solo i tracking delle tue station");
+  // un operations carica solo i tracking e gli export Zucchetti delle sue station
+  if (!accesso.tutte && !fileDiOperations(t, accesso.stations)) throw new Error("Puoi caricare solo i tracking e gli export Zucchetti delle tue station");
   const n = z.coerce.number().int().min(0).max(t.parti - 1).parse(fd.get("n"));
   const dati = fd.get("dati");
   if (!(dati instanceof Blob) || dati.size > MAX_PARTE) throw new Error("Parte non valida");
@@ -110,14 +110,15 @@ export async function caricaParteCondivisa(fd: FormData): Promise<{ stato: "part
   const fatto = await db.presenzeFileCondiviso.update({ where: { hash: t.hash }, data: { completo: true }, select: { caricatoIl: true } });
   // un tracking o uno Zucchetti rimandato con lo stesso nome sostituisce la versione vecchia (i CSV Amazon hanno spesso lo stesso nome: restano tutti).
   // Un tracking sostituisce anche quelli della stessa station, dello stesso tipo e degli stessi mesi, comunque si chiamino e
-  // chiunque li abbia caricati (richiesta n. 10 del sito: chi corregge il file lo ricarica e vale quello nuovo)
+  // chiunque li abbia caricati (richiesta n. 10 del sito: chi corregge il file lo ricarica e vale quello nuovo).
+  // Lo stesso per un export Zucchetti della stessa station e dello stesso mese (22/12/2026): vale l'ultimo scaricato
   let sostituiti = 0;
   if (t.kind !== "FLEX") {
     const candidati = await db.presenzeFileCondiviso.findMany({
       where: { kind: t.kind, station: t.station, tipo: t.tipo, hash: { not: t.hash }, completo: true, eliminatoIl: null, caricatoIl: { lt: fatto.caricatoIl } },
       select: { hash: true, nome: true, mesi: true },
     });
-    const vecchi = candidati.filter((v) => v.nome === t.nome || (t.kind === "TRACKING" && stessoPeriodo(v.mesi, t.mesi)));
+    const vecchi = candidati.filter((v) => v.nome === t.nome || stessoPeriodo(v.mesi, t.mesi));
     if (vecchi.length) {
       const hs = vecchi.map((v) => v.hash);
       // i pezzi del file sostituito restano fino alla sua scadenza: nessuno li scarica più (il file risulta tolto), ma un

@@ -41,5 +41,5 @@ export function AttivaNotifiche() {
   if (stato === "ios") return <span className="text-sm text-ink-muted">Su iPhone le notifiche arrivano solo se il sito è sulla schermata Home: in Safari tocca Condividi → «Aggiungi alla schermata Home», apri il sito da lì e premi qui di nuovo.</span>;
   if (stato === "negate") return <span className="text-sm text-warn">Le notifiche sono bloccate per questo sito: riattivale nelle impostazioni del browser.</span>;
   if (stato === "no") return <span className="text-sm text-ink-muted">Questo browser non riceve notifiche.</span>;
-  return <button type="button" className="btn-secondary" disabled={lavoro} onClick={attiva}>🔔 Ricevi gli avvisi su questo telefono</button>;
+  return <button type="button" className="btn-secondary" disabled={lavoro} onClick={attiva}>🔔 Ricevi gli avvisi su questo telefono o computer</button>;
 }

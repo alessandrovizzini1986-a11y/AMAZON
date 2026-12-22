@@ -7,11 +7,13 @@ import { STATIONS, type Station } from "./regole";
 
 /** Pagina d'ingresso di un operations. */
 export const CASA_OPERATIONS = "/presenze/archivio";
+/** Il controllo di fine mese con Zucchetti, visto da un operations (titolare 22/12/2026). */
+export const PAGINA_ZUCCHETTI = "/presenze/fine-mese";
 /** Dove scrive all'ufficio (senza assistente). */
 export const PAGINA_SEGNALA = "/segnala";
 
-/** Percorsi aperti a un operations: le due pagine delle presenze, le loro chiamate, i messaggi all'ufficio, il proprio account. */
-const APERTI = ["/presenze/archivio", "/presenze/verifica", "/api/presenze/condivisi", "/api/presenze/csv-amazon", PAGINA_SEGNALA, "/api/segnala", "/account", "/api/errore-client", "/api/uso"];
+/** Percorsi aperti a un operations: le tre pagine delle presenze, le loro chiamate, i messaggi all'ufficio, il proprio account. */
+const APERTI = ["/presenze/archivio", "/presenze/verifica", PAGINA_ZUCCHETTI, "/api/presenze/condivisi", "/api/presenze/csv-amazon", PAGINA_SEGNALA, "/api/segnala", "/account", "/api/errore-client", "/api/uso"];
 export const soloOperations = (percorso: string) => APERTI.some((p) => percorso === p || percorso.startsWith(`${p}/`));
 
 /** Le station scritte nella scheda dell'utente, ripulite: solo le nostre 7, senza doppioni, in ordine. */
@@ -26,9 +28,12 @@ export function stationsOperations(stazioni: readonly string[] | null | undefine
  */
 export type AccessoPresenze = { tutte: true } | { tutte: false; stations: Station[] };
 
-/** Un file dell'archivio condiviso è di un operations solo se è un tracking di una sua station. */
-export const fileDiOperations = (f: { kind: string; station: string | null }, stations: readonly string[]) =>
-  f.kind === "TRACKING" && !!f.station && stations.includes(f.station);
+/** I tipi di file che un operations carica e legge: i tracking e, dal 22/12/2026, gli export Zucchetti (controllo di fine mese). */
+export const KIND_OPERATIONS = ["TRACKING", "ZUCCHETTI"];
+
+/** Un file dell'archivio condiviso è di un operations solo se è un tracking o un export Zucchetti di una sua station. */
+export const fileDiOperations = (f: { kind: string; station?: string | null }, stations: readonly string[]) =>
+  KIND_OPERATIONS.includes(f.kind) && !!f.station && stations.includes(f.station);
 
 /** La station dentro la chiave di una richiesta («2026-12|DER1|…»). */
 export const stationDiChiave = (chiave: string) => chiave.split("|")[1] ?? "";

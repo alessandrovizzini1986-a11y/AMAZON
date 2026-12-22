@@ -31,10 +31,10 @@ export type FileMeta = z.infer<typeof fileMeta>;
 /** Registra i metadati dei file caricati nell'archivio (i file restano nel browser). */
 export async function registraFile(items: FileMeta[]): Promise<{ ok: number }> {
   const user = await requireUser();
-  // l'ufficio registra tutto; un operations solo i tracking delle sue station
+  // l'ufficio registra tutto; un operations solo i tracking e gli export Zucchetti delle sue station
   const accesso = can(user, "presenze.run") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoScrittura(user) : null;
   if (!accesso) throw new Error("Permesso negato");
-  const parsed = z.array(fileMeta).max(5000).parse(items).filter((m) => accesso.tutte || (m.tipo.startsWith("TRACKING") && copre(accesso, m.station)));
+  const parsed = z.array(fileMeta).max(5000).parse(items).filter((m) => accesso.tutte || ((m.tipo.startsWith("TRACKING") || m.tipo === "ZUCCHETTI") && copre(accesso, m.station)));
   if (!parsed.length) return { ok: 0 };
   for (const m of parsed) {
     await db.presenzeFile.upsert({

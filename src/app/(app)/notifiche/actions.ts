@@ -26,7 +26,8 @@ export async function iscriviPush(input: z.infer<typeof iscr>) {
   const user = await requireUser();
   const x = iscr.parse(input);
   await db.pushIscrizione.upsert({ where: { endpoint: x.endpoint }, create: { userId: user.id, endpoint: x.endpoint, p256dh: x.keys.p256dh, auth: x.keys.auth, dove: x.dove }, update: { userId: user.id, p256dh: x.keys.p256dh, auth: x.keys.auth, dove: x.dove } });
-  await inviaPush([user.id], { titolo: "Notifiche attive", testo: "Da ora gli avvisi del sito arrivano anche qui (furgoni a casa alle 20, scadenze dei mezzi).", url: "/cruscotto", tag: "prova" });
+  const ops = user.role === "OPERATIONS";
+  await inviaPush([user.id], { titolo: "Notifiche attive", testo: ops ? "Da ora i promemoria delle scadenze dei tracking arrivano anche qui." : "Da ora gli avvisi del sito arrivano anche qui (furgoni a casa alle 20, scadenze dei mezzi).", url: ops ? "/presenze/archivio" : "/cruscotto", tag: "prova" });
 }
 
 export async function disiscriviPush(endpoint: string) {

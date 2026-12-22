@@ -11,26 +11,31 @@ import type { EsitoSync } from "@/lib/presenze/condivisi";
 import type { CoperturaMese } from "@/domain/presenze/csvAddetti";
 import { etichettaMese } from "@/lib/mesi";
 import { registraFile, type FileMeta } from "../actions";
+import { AttivaNotifiche } from "@/components/AttivaNotifiche";
+import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
+import { cosaServe, giornoScritto, prossimeScadenze } from "@/domain/presenze/scadenzeOperations";
 
 // il codice che legge i file si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
 const riconosci = async (...a: Parameters<typeof import("@/lib/presenze/riconosci").riconosci>) => (await import("@/lib/presenze/riconosci")).riconosci(...a);
 
 type Meta = Omit<FileLocale, "buffer" | "flexRows">;
-type Esito = { nome: string; esito: "attesa" | "ok" | "errore"; msg: string };
+type Esito = { nome: string; esito: "attesa" | "ok" | "errore"; msg: string; zucchetti?: boolean };
 
 const FMT = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const quando = (iso: string) => FMT.format(new Date(iso));
 const ggmm = (d: string) => d.slice(5).split("-").reverse().join("/");
 const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+const maiuscola = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const TIPI = [["SIC", "dipendenti (SIC)"], ["STD", "somministrati (STD)"]] as const;
 
 /**
- * L'archivio visto da un operations (richiesta n. 10 del sito): solo i tracking delle sue station. Trascina i file,
- * vede cosa c'è e cosa manca, fino a che giorno ci sono i pacchi di Amazon e scarica il CSV. Niente da togliere: un file
+ * L'archivio visto da un operations (richiesta n. 10 del sito): solo i tracking delle sue station e, dal 22/12/2026, gli
+ * export Zucchetti per il controllo di fine mese. Trascina i file, vede cosa c'è e cosa manca, le prossime scadenze,
+ * fino a che giorno ci sono i pacchi di Amazon e scarica il CSV. Niente da togliere: un file
  * nuovo prende il posto di quello vecchio della stessa station e dello stesso mese. I filtri veri sono sul server.
  */
-export function ArchivioOps({ mese, stations, portale }: { mese: string; stations: string[]; portale: CoperturaMese }) {
+export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; stations: string[]; portale: CoperturaMese; /** oggi a Roma (AAAA-MM-GG), dal server */ oggi: string }) {
   const router = useRouter();
   const [locali, setLocali] = useState<Meta[]>([]);
   const [pronto, setPronto] = useState(false);
@@ -60,11 +65,13 @@ export function ArchivioOps({ mese, stations, portale }: { mese: string; station
     for (let i = 0; i < files.length; i++) {
       try {
         const r = await riconosci(files[i]);
-        if (r.kind !== "TRACKING") throw new Error(r.kind === "FLEX" ? "questo è un CSV di Amazon: qui servono solo i tracking (i pacchi di Amazon li scarica già l'ufficio)" : "questo è un export Zucchetti: qui servono solo i tracking");
-        if (!r.station || !stations.includes(r.station)) throw new Error(`questo tracking è di ${r.station ?? "una station che non riconosco"}: tu segui ${elenco(stations)}. Non l'ho caricato`);
+        if (r.kind === "FLEX") throw new Error("questo è un CSV di Amazon: qui servono i tracking e gli export Zucchetti (i pacchi di Amazon li scarica già l'ufficio)");
+        const zuc = r.kind === "ZUCCHETTI";
+        if (!r.station || !stations.includes(r.station)) throw new Error(`questo ${zuc ? "export Zucchetti" : "tracking"} è di ${r.station ?? "una station che non riconosco"}: tu segui ${elenco(stations)}. Non l'ho caricato`);
         await salvaFile(r);
         letti.push({ i, hash: r.hash, nome: r.nome });
-        for (const m of r.mesi) metas.push({ nomeFile: r.nome, hashSha256: r.hash, tipo: r.tipo === "SIC" ? "TRACKING_SIC" : "TRACKING_STD", station: r.station as FileMeta["station"], anno: Number(m.slice(0, 4)), mese: Number(m.slice(5, 7)), giorno: 0, righe: r.righe });
+        for (const m of r.mesi) metas.push({ nomeFile: r.nome, hashSha256: r.hash, tipo: zuc ? "ZUCCHETTI" : r.tipo === "SIC" ? "TRACKING_SIC" : "TRACKING_STD", station: r.station as FileMeta["station"], anno: Number(m.slice(0, 4)), mese: Number(m.slice(5, 7)), giorno: 0, righe: r.righe });
+        if (zuc) { segna(i, { esito: "attesa", zucchetti: true, msg: `Export Zucchetti di ${r.station}, ${r.mesi.map((m) => etichettaMese(m).toLowerCase()).join(", ")}.` }); continue; }
         const parziale = r.parziali?.length ? ` Attenzione: ${r.parziali.map((p) => `${etichettaMese(p.mese).toLowerCase()} ha solo ${p.giorni} giorni (dal ${ggmm(p.dal)} al ${ggmm(p.al)})`).join("; ")}: per quel mese non lo uso.` : "";
         segna(i, { esito: "attesa", msg: `Tracking dei ${r.tipo === "SIC" ? "dipendenti" : "somministrati"} di ${r.station}, ${r.mesi.map((m) => etichettaMese(m).toLowerCase()).join(", ")}.${parziale}` });
       } catch (e) {
@@ -87,6 +94,11 @@ export function ArchivioOps({ mese, stations, portale }: { mese: string; station
   const sulSito = useMemo(() => new Map((sync?.sito ?? []).map((f) => [f.hash, f])), [sync]);
   /** il tracking più recente di quella station e di quel tipo per il mese scelto */
   const fileDi = (st: string, tipo: string) => locali.filter((f) => f.kind === "TRACKING" && f.station === st && f.tipo === tipo && f.mesi.includes(mese)).sort((a, b) => b.caricatoIl.localeCompare(a.caricatoIl))[0];
+  /** l'export Zucchetti più recente di quella station per il mese scelto */
+  const zucDi = (st: string) => locali.filter((f) => f.kind === "ZUCCHETTI" && f.station === st && f.mesi.includes(mese)).sort((a, b) => b.caricatoIl.localeCompare(a.caricatoIl))[0];
+  /** il mese scelto è già finito: l'export Zucchetti a quel punto serve, prima no */
+  const meseFinito = mese < oggi.slice(0, 7);
+  const scadenze = prossimeScadenze(oggi);
   const nomeMese = etichettaMese(mese).toLowerCase();
   const errori = esiti.filter((e) => e.esito === "errore"), buoni = esiti.filter((e) => e.esito === "ok");
   const mancano = pronto ? stations.flatMap((st) => TIPI.filter(([t]) => !fileDi(st, t)).map(([, nome]) => `${st} ${nome}`)) : [];
@@ -98,9 +110,9 @@ export function ArchivioOps({ mese, stations, portale }: { mese: string; station
       <section className="card flex flex-wrap items-end justify-between gap-3 p-4 md:p-5">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold leading-snug md:text-[19px]">I tracking di {elenco(stations)}, {nomeMese}<Guida
-            cosa="I tracking del mese delle tue station: quali ci sono, quali mancano, e fino a che giorno ci sono i pacchi di Amazon."
+            cosa="I file del mese delle tue station: i tracking e l'export Zucchetti, quali ci sono e quali mancano, e fino a che giorno ci sono i pacchi di Amazon."
             da="I file che trascini qui tu o l'ufficio, e i pacchi per driver che l'ufficio scarica ogni giorno dal portale di Amazon."
-            come="Per ogni station servono due file: il tracking dei dipendenti (SIC) e quello dei somministrati (STD). Un file nuovo prende il posto di quello vecchio della stessa station e dello stesso mese."
+            come="Per ogni station servono due file: il tracking dei dipendenti (SIC) e quello dei somministrati (STD). A fine mese serve anche l'export Zucchetti, per il controllo con Zucchetti. Un file nuovo prende il posto di quello vecchio della stessa station e dello stesso mese."
             perche="Per vedere in una schermata se hai tutto quello che serve prima di fare la verifica." /></h2>
           <p className="mt-0.5 text-sm text-ink-muted">
             {!pronto ? (sincro || "Sto controllando i file…") : mancano.length ? <>Manca ancora: <b className="font-semibold text-danger">{mancano.join(", ")}</b>.</> : <>Ci sono tutti i file. Puoi passare alla <Link href="/presenze/verifica" className="font-semibold text-brand underline">verifica</Link>.</>}
@@ -110,12 +122,29 @@ export function ArchivioOps({ mese, stations, portale }: { mese: string; station
         <SelettoreMese value={mese} href="/presenze/archivio" />
       </section>
 
+      {scadenze.length > 0 && (
+        <section data-tour="ops-scadenze" className="card flex flex-col gap-2 p-4 md:p-5" aria-label="Prossime scadenze">
+          <h2 className="text-[17px] font-semibold">Le prossime scadenze<Guida
+            cosa="I due giorni entro cui i file delle tue station devono essere sul sito, e cosa serve per ognuno."
+            da="Le regole date dal titolare: il terzo lunedì di ogni mese e il primo del mese dopo."
+            come="Il terzo lunedì servono i tracking del mese aggiornati. Il primo del mese dopo servono i tracking completi del mese appena finito e l'export Zucchetti, con la verifica e il controllo con Zucchetti fatti."
+            perche="Per non arrivare al giorno della scadenza con un file che manca: il sito te lo ricorda tre giorni prima e il giorno stesso." /></h2>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {scadenze.map((sc) => (
+              <li key={sc.giorno} className="rounded-control border border-line px-3 py-2"><b className="font-semibold">{sc.giorno === oggi ? "Oggi" : maiuscola(giornoScritto(sc.giorno))}</b>: {cosaServe(sc, [])}.</li>
+            ))}
+          </ul>
+          <p className="text-[13px] text-ink-muted">Il sito te lo ricorda tre giorni prima e il giorno stesso, con un avviso qui e una notifica sul telefono o sul computer. Per la notifica:</p>
+          <div><AttivaNotifiche /></div>
+        </section>
+      )}
+
       <section data-tour="ops-carica"
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); void carica([...e.dataTransfer.files]); }}
         className={`card flex flex-col items-center gap-3 border-2 border-dashed p-6 text-center transition-colors md:p-8 ${drag ? "border-brand bg-brand-light" : "border-[#c4ccd6]"}`}>
         <p className="text-lg font-semibold">Trascina qui i tracking</p>
-        <p className="max-w-xl text-sm text-ink-muted">I file Excel dei dipendenti e dei somministrati, anche tutti insieme. Il sito capisce da solo station e mese. Se hai corretto un file, ricaricalo: quello nuovo prende il posto di quello vecchio.</p>
+        <p className="max-w-xl text-sm text-ink-muted">I file Excel dei dipendenti e dei somministrati, anche tutti insieme, e a fine mese l&apos;export di Zucchetti. Il sito capisce da solo station e mese. Se hai corretto un file, ricaricalo: quello nuovo prende il posto di quello vecchio.</p>
         <input ref={input} type="file" multiple accept=".xlsx,.xlsm" className="hidden" onChange={(e) => { void carica([...(e.target.files ?? [])]); e.target.value = ""; }} />
         <button type="button" className="btn-primary" disabled={lavoro} onClick={() => input.current?.click()}>{lavoro ? "Sto leggendo i file…" : "Oppure scegli i file"}</button>
         {lavoro && sincro && <p className="text-xs text-ink-muted" aria-live="polite">{sincro}</p>}
@@ -139,7 +168,12 @@ export function ArchivioOps({ mese, stations, portale }: { mese: string; station
               </li>
             ))}
           </ul>
-          {!lavoro && buoni.length > 0 && <p className="mt-3"><Link href="/presenze/verifica" className="btn-primary">Adesso fai la verifica</Link></p>}
+          {!lavoro && buoni.length > 0 && (
+            <p className="mt-3 flex flex-wrap gap-2">
+              {buoni.some((b) => !b.zucchetti) && <Link href="/presenze/verifica" className="btn-primary">Adesso fai la verifica</Link>}
+              {buoni.some((b) => b.zucchetti) && <Link href={PAGINA_ZUCCHETTI} className={buoni.some((b) => !b.zucchetti) ? "btn-secondary" : "btn-primary"}>Fai il controllo con Zucchetti</Link>}
+            </p>
+          )}
         </section>
       )}
 
@@ -164,6 +198,20 @@ export function ArchivioOps({ mese, stations, portale }: { mese: string; station
                     </li>
                   );
                 })}
+                {(() => {
+                  const f = pronto ? zucDi(st) : undefined;
+                  const s = f ? sulSito.get(f.hash) : undefined;
+                  return (
+                    <li className="rounded-control border border-line px-3 py-2" {...(n === 0 ? { "data-tour": "ops-zucchetti-file" } : {})}>
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                        <span className="font-semibold">Export Zucchetti</span>
+                        {!pronto ? <span className="text-ink-faint">—</span> : f ? <span className="badge-ok">c&apos;è</span> : meseFinito ? <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">manca</span> : <span className="badge-neutral">a fine mese</span>}
+                      </div>
+                      {f && <p className="mt-0.5 break-words text-[13px] text-ink-muted">{f.nome}<span className="block">caricato il {quando(s?.caricatoIl ?? f.caricatoIl)}{s?.caricatoDa ? ` da ${s.caricatoDa}` : ""}{!s && sync && !sync.errore ? " · solo su questo computer" : ""}</span><Link href={PAGINA_ZUCCHETTI} className="font-semibold text-brand underline">Fai il controllo con Zucchetti</Link></p>}
+                      {pronto && !f && <p className="mt-0.5 text-[13px] text-ink-muted">{meseFinito ? `Per ${nomeMese} non c'è: scaricalo da Zucchetti e trascinalo qui sopra, serve per il controllo di fine mese.` : `Serve a fine mese, per controllare che le ore di ${nomeMese} tornino con Zucchetti.`}</p>}
+                    </li>
+                  );
+                })()}
               </ul>
               <div className="rounded-control bg-surface px-3 py-2 text-sm" {...(n === 0 ? { "data-tour": "ops-csv" } : {})}>
                 <p className="font-semibold">Pacchi di Amazon</p>
