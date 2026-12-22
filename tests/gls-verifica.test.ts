@@ -173,7 +173,7 @@ describe("GLS: log giornaliero", () => {
     const L = log([giro(2, 200, "Persona A"), giro(3, 200, "Persona A"), giro(5, 200, "Persona A", 9, 15), giro(6, 200, "Persona A", 8, 19), giro(4, 300, "SCONOSCIUTO TIZIO")]); // il 4 il log c'è, ma A non è in giro
     const e = verificaGls({ giornaliero: leggiGiornalieroGls(P, "2026-11"), log: leggiLogGls(L, "2026-11") });
     expect(e.conLog).toBe(true);
-    expect(e.richieste.filter((r) => r.cf === CF.A).map((r) => `${r.codice}:${r.data?.slice(8)}`).sort()).toEqual(["LOG_ORE_SOPRA:05", "LOG_ORE_SOTTO:06", "LOG_SENZA_ORE:03", "ORE_SENZA_LOG:04"]);
+    expect(e.richieste.filter((r) => r.cf === CF.A).map((r) => `${r.codice}:${r.data?.slice(8)}`).sort()).toEqual(["LOG_ORE_SOPRA:05", "LOG_ORE_SOTTO:06", "MAL_GIRO:03", "ORE_SENZA_LOG:04"]); // il 3 è malattia nel file e in giro nel log
     // chi nel log non compare mai (magazzino, ufficio) non si segnala giorno per giorno
     expect(e.richieste.filter((r) => r.cf === CF.C)).toEqual([]);
     expect(e.richieste.filter((r) => r.codice === "LOG_SENZA_NOME").map((r) => r.nome)).toEqual(["SCONOSCIUTO TIZIO"]);
@@ -244,10 +244,24 @@ describe("GLS: fino a che giorno, solo presente o assente, malattie", async () =
     expect(csvVerificaGls({ ...e, richieste: [...e.richieste, ...r] })).toContain("Malattia e certificati;Malattia senza certificato");
     expect(riepilogoVerificaGls({ ...e, richieste: r }).map((x) => x.area)).toEqual(["MALATTIA", "MALATTIA", "MALATTIA"]);
   });
+  it("caso scuola: malattia nel file presenze ma in giro nel log è una riga a parte, e il sito dice solo se il certificato c'è", async () => {
+    const { statoCertificato } = await import("@/domain/personale/malattiaTracking");
+    const Q = leggiGiornalieroGls(presenze([{ cf: CF.A, g: 2, ore: 7.8 }, { cf: CF.A, g: 3, malattia: 7.8 }, { cf: CF.A, g: 4, ferie: 7.8 }, { cf: CF.A, g: 5, malattia: 7.8 }]), "2026-11");
+    const e = verificaGls({ giornaliero: Q, log: leggiLogGls(log([giro(2, 200, "Persona A"), giro(3, 200, "Persona A"), giro(4, 200, "Persona A")]), "2026-11") }, { confrontaOre: false });
+    // il 3 malattia e in giro → riga a parte; il 4 ferie e in giro → resta «in giro senza ore»; il 5 malattia ma non in giro → niente qui
+    expect(e.richieste.map((r) => `${r.codice}:${r.data?.slice(8)}`).sort()).toEqual(["LOG_SENZA_ORE:04", "MAL_GIRO:03"]);
+    expect(e.richieste.find((r) => r.codice === "MAL_GIRO")!.breve).toBe("nel file presenze è segnata malattia, ma nel log quel giorno è in giro (09:00–17:00): da verificare subito.");
+    const c = controlloGiorni("2026-11", [{ station: "GLS", finoAl: null, senzaCf: 0, persone: giorniGls(Q, null) }], [], { dal: "2026-10-01", finoAl: "2026-11-20", buchi: [] });
+    expect(statoCertificato(c, CF.A, "2026-11-03")).toBe("senza");
+    // il giorno già detto dalla riga più grave non torna come «malattia senza certificato»; il 5 sì
+    expect(richiesteMalattiaGls(c, "SIC", new Set([`${CF.A}|2026-11-03`])).map((x) => `${x.codice}:${x.data!.slice(8)}`)).toEqual(["MAL_CERT:05"]);
+    const azione = fs.readFileSync("src/app/(app)/presenze/gls/actions.ts", "utf8");
+    expect(azione).toContain("statoCertificato(c, x.cf, x.giorno)");
+  });
   it("il confronto con i certificati lo fa il sito, solo per chi fa i controlli delle presenze, e al browser tornano solo le righe", () => {
     const azione = fs.readFileSync("src/app/(app)/presenze/gls/actions.ts", "utf8"), pagina = fs.readFileSync("src/app/(app)/presenze/gls/VerificaGlsClient.tsx", "utf8");
     expect(azione).toContain('if (!can(user, "presenze.run")) return null;');
-    expect(azione).toContain("righe: richiesteMalattiaGls(c)");
+    expect(azione).toContain('righe: richiesteMalattiaGls(c, "SIC", salta)');
     // quello che torna: righe, conteggi e due date. Niente che venga da un certificato
     const ritorno = azione.slice(azione.lastIndexOf("return {"));
     expect(ritorno).not.toMatch(/certificati[^F]|numero|prognosi|inizio|rilascio:|\bcert\b/);

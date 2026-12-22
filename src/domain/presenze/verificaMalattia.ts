@@ -9,7 +9,7 @@
  * - una riga per persona, tipo e blocco di giorni di fila: la chiave non ha numeri che cambiano, così lo stato resta;
  * - solo i dipendenti (i somministrati non sono nel registro dei certificati) e solo fino al giorno della verifica.
  */
-import type { ControlloGiorni, RigaGiorni } from "@/domain/personale/malattiaTracking";
+import { fraseCertificato, statoCertificato, type ControlloGiorni, type RigaGiorni } from "@/domain/personale/malattiaTracking";
 import type { Station } from "./regole";
 import type { Richiesta, TipoRichiesta } from "./verifica";
 
@@ -51,12 +51,13 @@ const TESTO: Record<TipoMalattia, (uno: boolean, cosa: string) => { testo: strin
  * Dal confronto giorno per giorno alle righe della verifica, per le station chieste e fino al giorno `finoA`.
  * `c` = l'esito di `controlloGiorni` sul mese.
  */
-export function richiesteMalattia(c: ControlloGiorni, p: { stations: readonly string[]; finoA: string }): Richiesta[] {
+export function richiesteMalattia(c: ControlloGiorni, p: { stations: readonly string[]; finoA: string; salta?: ReadonlySet<string> }): Richiesta[] {
   const out: Richiesta[] = [];
   const aggiungi = (tipo: TipoMalattia, righe: RigaGiorni[]) => {
     for (const r of righe) {
       if (!p.stations.includes(r.station) || !r.cf) continue;
-      for (const b of blocchiDiGiorni(r.giorni.filter((g) => g.startsWith(c.mese) && g <= p.finoA))) {
+      // `salta` = giorni («cf|giorno») già detti da una riga più grave (malattia nel tracking e rotta su Amazon): non si ripetono
+      for (const b of blocchiDiGiorni(r.giorni.filter((g) => g.startsWith(c.mese) && g <= p.finoA && !p.salta?.has(`${r.cf}|${g}`)))) {
         const primo = b[0], ultimo = b[b.length - 1], uno = b.length === 1;
         const periodo = uno ? ddmm(primo) : `${ddmm(primo)}–${ddmm(ultimo)}`;
         const t = TESTO[tipo](uno, r.cosa || "un'altra assenza");
@@ -118,4 +119,26 @@ export function personeFidate<T extends { cf: string }>(mandate: readonly T[], s
 export function salvateDaToccare<T extends { chiave: string }>(salvate: readonly T[], esito: EsitoMalattia | null): T[] {
   const fuori = esito ? new Set(esito.senzaGiorni) : null;
   return salvate.filter((x) => !eTipoMalattia(tipoDiChiave(x.chiave)) || (!!fuori && !fuori.has(x.chiave.split("|")[1] ?? "")));
+}
+
+/** Il tipo della riga «malattia nel tracking, ma ha consegnato su Amazon»: nasce nel browser (dal controllo con Amazon), non dai certificati. */
+export const TIPO_MAL_AMAZON = "MAL_AMZ";
+
+/**
+ * Caso scuola del titolare (22/12/2026): nel tracking è segnata malattia, i certificati non ci sono, e quel giorno su Amazon
+ * ha consegnato 134 pacchi. La riga nasce dal controllo con Amazon (`richiesteDaAmazon`); qui il sito, che ha i
+ * certificati, ci aggiunge se per quel giorno il certificato c'è, non c'è o non è ancora arrivato. Solo per le station
+ * chieste e solo per i giorni che nel tracking salvato sono davvero di malattia. `giaDetti` = i giorni senza certificato
+ * che questa riga dice già: «malattia senza certificato» non li ripete.
+ */
+export function conCertificatoAmazon<T extends { chiave: string; station: string; tipo: string; rif: string; testo: string; breve: string }>(c: ControlloGiorni | null, trovate: readonly T[], stations: readonly string[]): { trovate: T[]; giaDetti: Set<string> } {
+  const giaDetti = new Set<string>();
+  const out = trovate.map((t) => {
+    if (t.tipo !== TIPO_MAL_AMAZON || !c || !stations.includes(t.station)) return t;
+    const cf = t.chiave.split("|")[3] ?? "", stato = /^[A-Z0-9]{16}$/.test(cf) ? statoCertificato(c, cf, t.rif) : null;
+    if (!stato) return t;
+    if (stato === "senza") giaDetti.add(`${cf}|${t.rif}`);
+    return { ...t, testo: `${t.testo}${fraseCertificato(stato)}`, breve: `${t.breve}${stato === "senza" ? " (non risulta un certificato)" : stato === "coperto" ? " (risulta anche un certificato)" : ""}` };
+  });
+  return { trovate: out, giaDetti };
 }

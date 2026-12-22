@@ -98,6 +98,14 @@ export type RisultatoGiorno = {
   extra: AlertExtra[];
   /** sigle della riga RIPOSO che il sito non conosce, in un giorno dove un giustificativo cambierebbe l'esito: da chiedere */
   sigleIgnote?: string[];
+  /** codice fiscale scritto nel tracking (vuoto se manca): serve a incrociare il giorno con i certificati di malattia */
+  cf?: string;
+  /**
+   * Malattia o infortunio nel tracking, zero ore lavorate, e quel giorno una rotta su Amazon (titolare 22/12/2026, caso
+   * scuola: malattia nel tracking e 134 pacchi consegnati). Per le ore resta la regola di sempre («malattia batte il
+   * lavorato»: nessun −1), ma la Verifica ne fa una riga a parte, da guardare subito.
+   */
+  malattiaConRotta?: { pacchi: number; dove?: string };
 };
 
 export type ParametriSettimanale = {
@@ -468,7 +476,7 @@ export function controlloSettimanale(
         if (esito === "OK") { esito = "CHECK formula"; cat = "E. Trasferta 1 scritta a mano con ore <=4"; }
       }
       dettaglio.push({
-        station: st, tipo: inf.tipo, driver: inf.nome, driverId: did, contratto: inf.contratto, data: d, giorno: GG[(new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7],
+        station: st, tipo: inf.tipo, driver: inf.nome, driverId: did, cf: inf.cf, contratto: inf.contratto, data: d, giorno: GG[(new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7],
         ore, oreAssenza: ass, trasferta: tFile, trasfRicalcolata: tCalc, pacchi, match: via, riposo: rip, inRotta: flexIn,
         esitoBase: esito, categoriaBase: cat, notaBase: nota, categoria: "", nota: "", noteCelle: (rec.note ?? []).join(" | "),
         oreMalattia: rec.ore_mal ?? 0, oreAccordo: rec.ore_acc ?? 0, valoreAnomalo: (rec.anomalo ?? []).join(", "), oreDoppie: rec.doppio ?? null, extra: [],
@@ -617,7 +625,7 @@ function applicaRegoleNuove(x: {
     const fuori = rottaAltrove.get(kAltrove);
     if (fuori && r.ore === 0 && r.pacchi === null) {
       const dove = [...new Set(fuori)].join(", ");
-      if (r.oreMalattia > 0) { r.categoria = ""; r.nota = `Malattia batte il lavorato: ${g(r.oreMalattia)} h di malattia/infortunio nel tracking, rotta Amazon su ${dove}`; }
+      if (r.oreMalattia > 0) { r.categoria = ""; r.nota = `Malattia batte il lavorato: ${g(r.oreMalattia)} h di malattia/infortunio nel tracking, rotta Amazon su ${dove}`; r.malattiaConRotta = { pacchi: pacchiAltrove.get(kAltrove) ?? 0, dove }; }
       else { r.categoria = "-1"; r.nota = `Ha lavorato in altra DS: rotta Amazon su ${dove} (${pacchiAltrove.get(kAltrove)} pacchi), nel tracking di ${x.st} 0 ore. Scrivere ore e trasferta` + (r.riposo ? ` | riga RIPOSO: ${r.riposo}` : ""); }
       promuoviExtra(r);
       continue;
@@ -643,6 +651,7 @@ function applicaRegoleNuove(x: {
       // R1: il tracking è la fonte retributiva, malattia/infortunio prevalgono sul lavorato
       r.categoria = "";
       r.nota = `Malattia batte il lavorato: ${g(r.oreMalattia)} h di malattia/infortunio nel tracking, Amazon ${r.pacchi} pacchi`;
+      r.malattiaConRotta = { pacchi: r.pacchi ?? 0 };
     } else if (r.esitoBase === "ALERT -1" && r.ore > 0 && giust && CODICI_SAME.has(giust)) {
       // same day: giro corto con poche ore e la rotta su Amazon, scritto nella riga RIPOSO o nel commento della cella (chiarito dagli OS il 25/11/2026)
       r.categoria = "";

@@ -73,6 +73,11 @@ export type ControlloGiorni = {
   lavoroConCertificato: RigaGiorni[];
   /** ferie, ROL o permessi nel tracking in giorni coperti da un certificato */
   altraAssenza: RigaGiorni[];
+  /**
+   * Ogni giorno di malattia del tracking e come sta con i certificati: senza certificato, coperto, o non ancora giudicabile
+   * (i certificati di quei giorni non sono arrivati). Serve a chi deve dire, di un giorno preciso, se il certificato c'è.
+   */
+  malattiaGiorni: { cf: string; station: string; senza: string[]; coperti: string[]; attesa: string[] }[];
   /** su cosa ha lavorato il controllo */
   copertura: {
     station: { station: string; finoAl: string | null; persone: number; senzaCf: number }[];
@@ -104,7 +109,7 @@ export function controlloGiorni(mese: string, stazioni: GiorniStation[], certifi
   const fineDi = (c: Certificato) => c.fine ?? c.prognosiClinica ?? c.inizio;
   const giudicabile = (primo: string) => !!registro.dal && !!registro.finoAl && primo >= registro.dal && piu(primo, 1) <= registro.finoAl && !registro.buchi.some((b) => tra(primo, b) || tra(piu(primo, 1), b));
   const out: ControlloGiorni = {
-    mese, senzaCertificato: [], lavoroConCertificato: [], altraAssenza: [],
+    mese, senzaCertificato: [], lavoroConCertificato: [], altraAssenza: [], malattiaGiorni: [],
     copertura: { station: [], stationSenzaTracking: tutteLeStation.filter((s) => !stazioni.some((x) => x.station === s)), persone: 0, senzaCf: 0, conMalattia: 0, giorniMalattia: 0, nonGiudicabili: 0,
       giudicatoFinoAl: registro.finoAl && registro.dal && piu(registro.finoAl, -1) >= giorni[0] && registro.dal <= giorni[giorni.length - 1] ? [piu(registro.finoAl, -1), giorni[giorni.length - 1]].sort()[0] : null },
   };
@@ -114,15 +119,15 @@ export function controlloGiorni(mese: string, stazioni: GiorniStation[], certifi
     for (const p of st.persone) {
       const cs = perCf.get(p.cf) ?? [];
       const copre = (d: string) => cs.filter((c) => c.inizio <= d && fineDi(c) >= d);
-      const senza: string[] = [], lavoro: string[] = [], altra: string[] = [], cosa = new Set<string>();
+      const senza: string[] = [], lavoro: string[] = [], altra: string[] = [], cosa = new Set<string>(), coperti: string[] = [], attesa: string[] = [];
       let malattia = 0, primoDelGruppo: string | null = null;
       giorni.forEach((d, i) => {
         const l = (p.giorni[i] ?? ".") as Lettera, coperto = copre(d);
         if (l === "M" || l === "m") {
           malattia++;
-          if (coperto.length) { primoDelGruppo = null; return; }
+          if (coperto.length) { primoDelGruppo = null; coperti.push(d); return; }
           primoDelGruppo ??= d;
-          if (giudicabile(primoDelGruppo)) senza.push(d); else out.copertura.nonGiudicabili++;
+          if (giudicabile(primoDelGruppo)) senza.push(d); else { out.copertura.nonGiudicabili++; attesa.push(d); }
           return;
         }
         primoDelGruppo = null;
@@ -131,7 +136,7 @@ export function controlloGiorni(mese: string, stazioni: GiorniStation[], certifi
         if (l === "L" && !coperto.some((c) => c.inizio === d && c.tipo !== "CONT")) lavoro.push(d);
         if (l === "F" || l === "R" || l === "P" || l === "N") { altra.push(d); cosa.add(NOME_LETTERA[l]); }
       });
-      if (malattia) { out.copertura.conMalattia++; out.copertura.giorniMalattia += malattia; }
+      if (malattia) { out.copertura.conMalattia++; out.copertura.giorniMalattia += malattia; out.malattiaGiorni.push({ cf: p.cf, station: st.station, senza: [...senza], coperti, attesa }); }
       const riga = (g: string[], c?: string): RigaGiorni => ({ cf: p.cf, nome: p.nome, station: st.station, giorni: g, ...(c ? { cosa: c } : {}) });
       if (senza.length) out.senzaCertificato.push(riga(senza));
       if (lavoro.length) out.lavoroConCertificato.push(riga(lavoro));
@@ -158,3 +163,18 @@ export function giorniInParole(giorni: string[]): string {
 }
 
 export const totaleGiorni = (righe: RigaGiorni[]) => righe.reduce((a, r) => a + r.giorni.length, 0);
+
+/** Come sta un giorno di malattia con i certificati. Null = quel giorno nel tracking non è malattia (o la persona non c'è). */
+export type StatoCertificato = "senza" | "coperto" | "attesa";
+export function statoCertificato(c: Pick<ControlloGiorni, "malattiaGiorni">, cf: string, giorno: string): StatoCertificato | null {
+  for (const m of c.malattiaGiorni) {
+    if (m.cf !== cf.toUpperCase()) continue;
+    if (m.senza.includes(giorno)) return "senza";
+    if (m.coperti.includes(giorno)) return "coperto";
+    if (m.attesa.includes(giorno)) return "attesa";
+  }
+  return null;
+}
+/** La frase sul certificato da attaccare a una riga: dice solo se c'è, mai cosa c'è scritto. */
+export const fraseCertificato = (s: StatoCertificato | null) =>
+  s === "senza" ? " Per quel giorno non risulta un certificato." : s === "coperto" ? " Per quel giorno risulta anche un certificato di malattia." : s === "attesa" ? " I certificati di quel giorno non sono ancora arrivati." : "";

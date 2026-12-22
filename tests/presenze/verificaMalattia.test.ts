@@ -65,7 +65,10 @@ describe("righe di malattia della verifica: regole", () => {
   });
   it("i tre tipi hanno nome, gruppo e posto nell'ordine", () => {
     for (const t of TIPI_MALATTIA) { expect(ETICHETTA_TIPO[t]).toBeTruthy(); expect(gruppoDi(t)).toBe("MALATTIA"); expect(ORDINE_TIPO).toContain(t); }
-    expect(GRUPPI_TIPO.find((g) => g.id === "MALATTIA")!.tipi).toEqual([...TIPI_MALATTIA]);
+    // nel gruppo c'è anche la riga che nasce dal controllo con Amazon, in cima
+    expect(GRUPPI_TIPO.find((g) => g.id === "MALATTIA")!.tipi).toEqual(["MAL_AMZ", ...TIPI_MALATTIA]);
+    expect(ORDINE_TIPO[0]).toBe("MAL_AMZ");
+    expect(eTipoMalattia("MAL_AMZ")).toBe(false);
     // ogni tipo della verifica sta in un gruppo solo
     const tutti = GRUPPI_TIPO.flatMap((g) => g.tipi as readonly string[]);
     expect(new Set(tutti).size).toBe(tutti.length);
@@ -121,7 +124,7 @@ describe("righe di malattia: i blocchi sono sul server", () => {
   const azioni = leggi("src/app/(app)/presenze/actions.ts"), giorniTrk = leggi("src/app/(app)/presenze/giorniTracking.ts"), pagina = leggi("src/app/(app)/presenze/verifica/VerificaClient.tsx");
   it("le righe di malattia le calcola il sito: quelle mandate dal browser si scartano", () => {
     expect(azioni).toContain("!eTipoMalattia(t.tipo)");
-    expect(azioni).toContain("richiesteMalattiaMese(mese, stations, finoA)");
+    expect(azioni).toContain("richiesteMalattiaMese(mese, stations, finoA, trovate)");
     expect(azioni).toContain("salvateDaToccare(salvate, malattia)");
     expect(leggi("src/lib/presenze/verificaMalattia.ts")).toMatch(/^import "server-only";/);
   });
@@ -136,5 +139,60 @@ describe("righe di malattia: i blocchi sono sul server", () => {
     expect(giorniTrk).toContain("cfDelleStation(accesso.stations)");
     // il riquadro con i numeri del mese resta del solo titolare
     expect(giorniTrk).toContain("if (!user.superAdmin ||");
+  });
+});
+
+// Caso scuola del titolare (22/12/2026): malattia nel tracking, nessun certificato, e quel giorno 134 pacchi consegnati su Amazon.
+describe("malattia nel tracking, ma ha consegnato su Amazon", async () => {
+  const { conCertificatoAmazon, TIPO_MAL_AMAZON } = await import("@/domain/presenze/verificaMalattia");
+  const { richiesteDaAmazon } = await import("@/domain/presenze/verifica");
+  const { statoCertificato, fraseCertificato } = await import("@/domain/personale/malattiaTracking");
+  const riga = (cf: string, giorno: string, station = "DER1", pop = "SIC") => ({ chiave: `${MESE}|${station}|${pop}|${cf}|MAL_AMZ|${giorno}`, mese: MESE, station, pop, driver: "ROSSI MARIO", tipo: TIPO_MAL_AMAZON, rif: giorno, periodo: "10/12", testo: "il 10/12 nel tracking è segnata malattia (8 h), ma quel giorno su Amazon ha consegnato 134 pacchi: da verificare subito.", breve: "Malattia nel tracking, ma su Amazon ha consegnato 134 pacchi: da verificare subito" });
+  it("ogni giorno di malattia ha il suo stato: senza certificato, coperto, o non ancora giudicabile", () => {
+    expect(statoCertificato(esito, CF.rossi, "2026-12-10")).toBe("senza");
+    expect(statoCertificato(esito, CF.rossi, "2026-12-02")).toBe("coperto");
+    expect(statoCertificato(esito, CF.rossi, "2026-12-03")).toBe(null); // quel giorno nel tracking è lavoro
+    expect(statoCertificato(esito, CF.verdi, "2026-12-10")).toBe(null);
+    const corto = controlloGiorni(MESE, stazioni, certificati, { dal: "2026-10-01", finoAl: "2026-12-09", buchi: [] });
+    expect(statoCertificato(corto, CF.rossi, "2026-12-10")).toBe("attesa");
+    expect([fraseCertificato("senza"), fraseCertificato("coperto"), fraseCertificato("attesa"), fraseCertificato(null)].map((x) => x.trim().slice(0, 28))).toEqual(["Per quel giorno non risulta ", "Per quel giorno risulta anch", "I certificati di quel giorno", ""]);
+  });
+  it("il sito aggiunge alla riga se il certificato c'è, e «malattia senza certificato» non ripete quel giorno", () => {
+    const { trovate, giaDetti } = conCertificatoAmazon(esito, [riga(CF.rossi, "2026-12-10"), riga(CF.rossi, "2026-12-02")], ["DER1"]);
+    expect(trovate[0].testo).toMatch(/consegnato 134 pacchi: da verificare subito\. Per quel giorno non risulta un certificato\.$/);
+    expect(trovate[0].breve).toContain("(non risulta un certificato)");
+    expect(trovate[1].testo).toMatch(/Per quel giorno risulta anche un certificato di malattia\.$/);
+    expect([...giaDetti]).toEqual([`${CF.rossi}|2026-12-10`]);
+    // la riga «malattia senza certificato» del 10 non nasce più: c'è già quella più grave
+    const r = richiesteMalattia(esito, { stations: ["DER1"], finoA: "2026-12-20", salta: giaDetti });
+    expect(r.filter((x) => x.tipo === "MAL_CERT")).toEqual([]);
+    expect(richiesteMalattia(esito, { stations: ["DER1"], finoA: "2026-12-20" }).filter((x) => x.tipo === "MAL_CERT").length).toBe(1);
+    // niente del certificato nemmeno qui
+    for (const x of trovate) expect(`${x.testo} ${x.breve}`).not.toMatch(/111222333|prognosi|rilasci/i);
+  });
+  it("senza i certificati, per un somministrato o per una station non sua la riga resta com'è", () => {
+    const base = riga(CF.rossi, "2026-12-10");
+    expect(conCertificatoAmazon(null, [base], ["DER1"]).trovate[0]).toEqual(base);
+    expect(conCertificatoAmazon(esito, [base], ["DLO2"]).trovate[0]).toEqual(base);
+    const std = riga("A1B2C3", "2026-12-10", "DER1", "STD");
+    expect(conCertificatoAmazon(esito, [std], ["DER1"]).trovate[0]).toEqual(std);
+    // un giorno che nel tracking salvato non è malattia: nessuna frase (il browser non può far dire al sito se un certificato c'è)
+    const lavoro = riga(CF.rossi, "2026-12-03");
+    expect(conCertificatoAmazon(esito, [lavoro], ["DER1"]).trovate[0]).toEqual(lavoro);
+  });
+  it("la riga nasce dal controllo con Amazon: malattia e rotta lo stesso giorno, anche in un'altra station", () => {
+    const g = (x: Record<string, unknown>) => ({ station: "DER1", tipo: "SIC", driver: "ROSSI MARIO", driverId: "A1", cf: CF.rossi, contratto: "FT", data: "2026-12-10", giorno: "gio", ore: 0, oreAssenza: 8, trasferta: 0, trasfRicalcolata: 0, pacchi: 134, match: "ID", riposo: "", inRotta: 1, esitoBase: "ALERT -1", categoriaBase: "", notaBase: "", categoria: "", nota: "", noteCelle: "", oreMalattia: 8, oreAccordo: 0, valoreAnomalo: "", extra: [], ...x });
+    const e = { station: "DER1", dettaglio: [g({ malattiaConRotta: { pacchi: 134 } }), g({ data: "2026-12-11", cf: "", driverId: "B2", tipo: "STD", malattiaConRotta: { pacchi: 90, dove: "DER2" } }), g({ data: "2026-12-12" })], anomalie: [], nonInTracking: [] } as never;
+    const r = richiesteDaAmazon(e, MESE).filter((x) => x.tipo === "MAL_AMZ");
+    expect(r.map((x) => x.chiave)).toEqual([`${MESE}|DER1|SIC|${CF.rossi}|MAL_AMZ|2026-12-10`, `${MESE}|DER1|STD|B2|MAL_AMZ|2026-12-11`]);
+    expect(r[0].testo).toBe("il 10/12 nel tracking è segnata malattia (8 h), ma quel giorno su Amazon ha consegnato 134 pacchi: da verificare subito.");
+    expect(r[1].testo).toContain("ha consegnato 90 pacchi (rotta su DER2)");
+  });
+  it("il controllo con Amazon segna il giorno senza cambiare la regola delle ore (malattia batte il lavorato: nessun −1)", () => {
+    const controllo = leggi("src/domain/presenze/controlloSettimanale.ts");
+    expect(controllo).toContain("r.malattiaConRotta = { pacchi: r.pacchi ?? 0 };");
+    expect(controllo).toContain("r.malattiaConRotta = { pacchi: pacchiAltrove.get(kAltrove) ?? 0, dove };");
+    expect(controllo.match(/Malattia batte il lavorato/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(leggi("src/lib/presenze/verificaMalattia.ts")).toContain("conCertificatoAmazon(c, trovate,");
   });
 });
