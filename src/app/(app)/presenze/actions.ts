@@ -10,6 +10,7 @@ import { STATIONS } from "@/domain/presenze/regole";
 import { fondiRichieste, type Stato } from "@/domain/presenze/verifica";
 import { stationDiChiave, trovateDiOperations } from "@/domain/presenze/operations";
 import { eTipoMalattia, salvateDaToccare, type EsitoMalattia } from "@/domain/presenze/verificaMalattia";
+import { salvateSenzaMog, TIPO_MOG } from "@/domain/presenze/verificaMog";
 import { richiesteMalattiaMese } from "@/lib/presenze/verificaMalattia";
 import { accessoLettura, accessoScrittura, copre } from "@/lib/presenze/accesso";
 import { can } from "@/lib/rbac";
@@ -117,7 +118,7 @@ export async function richiesteDelMese(mese: string): Promise<RichiestaVista[]> 
  * Salva l'esito di una verifica: le richieste nuove nascono "da chiedere", quelle già note tengono lo stato,
  * quelle sparite dal controllo (tracking corretto) diventano "sparita da sola". Regole: fondiRichieste.
  */
-export async function sincronizzaRichieste(input: { mese: string; stations: string[]; trovate: z.infer<typeof richiesta>[]; finoA?: string }): Promise<{ nuove: number; riaperte: number; sparite: number; richieste: RichiestaVista[]; malattia: EsitoMalattia | null }> {
+export async function sincronizzaRichieste(input: { mese: string; stations: string[]; trovate: z.infer<typeof richiesta>[]; finoA?: string; /** le station per cui il browser ha fatto il conto del MOG */ mog?: string[] }): Promise<{ nuove: number; riaperte: number; sparite: number; richieste: RichiestaVista[]; malattia: EsitoMalattia | null }> {
   const user = await requireUser();
   const accesso = can(user, "presenze.run") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoScrittura(user) : null;
   if (!accesso) throw new Error("Permesso negato");
@@ -129,6 +130,10 @@ export async function sincronizzaRichieste(input: { mese: string; stations: stri
   let salvate = await db.presenzeRichiesta.findMany({ where: { mese, ...(accesso.tutte ? {} : { station: { in: accesso.stations } }) }, select: { chiave: true, stato: true, testo: true, breve: true } });
   // …e una riga «in rotta su Amazon ma non nel tracking» non nasce dalla sua verifica (gli mancano i tracking delle altre station)
   if (!accesso.tutte) trovate = trovateDiOperations(trovate, accesso.stations, new Set(salvate.map((x) => x.chiave)));
+  // MOG: le righe valgono solo per le station in cui il conto è stato fatto davvero; nelle altre quelle salvate non si toccano
+  const mogContate = new Set(z.array(station).max(7).parse(input.mog ?? []).filter((s) => (stations as string[]).includes(s)) as string[]);
+  trovate = trovate.filter((t) => t.tipo !== TIPO_MOG || mogContate.has(t.station));
+  salvate = salvateSenzaMog(salvate, mogContate);
   // malattia: tracking dei dipendenti contro certificati, per le station appena controllate e fino al giorno della verifica
   const fineMese = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5)), 0)).toISOString().slice(0, 10);
   const finoA = input.finoA && /^\d{4}-\d{2}-\d{2}$/.test(input.finoA) && input.finoA.startsWith(mese) ? input.finoA : fineMese;
@@ -146,7 +151,7 @@ export async function sincronizzaRichieste(input: { mese: string; stations: stri
     for (const a of f.aggiorna) await tx.presenzeRichiesta.update({ where: { chiave: a.chiave }, data: { stato: a.stato, testo: a.testo, ...(a.breve !== undefined ? { breve: a.breve } : {}), ...(a.riaperta ? { nota: "riaperta: i dati sono cambiati" } : {}) } });
   }, { timeout: 60_000 });
   const sparite = f.aggiorna.filter((a) => a.stato === "RISOLTA").length, riaperte = f.aggiorna.filter((a) => a.riaperta).length;
-  await audit({ userId: user.id, action: "presenze.verifica", entity: "PresenzeRichiesta", meta: { mese, stations, trovate: trovate.length, nuove: f.crea.length, riaperte, sparite, malattia: malattia?.righe ?? null } });
+  await audit({ userId: user.id, action: "presenze.verifica", entity: "PresenzeRichiesta", meta: { mese, stations, trovate: trovate.length, nuove: f.crea.length, riaperte, sparite, malattia: malattia?.righe ?? null, mog: [...mogContate] } });
   revalidatePath("/presenze/verifica");
   return { nuove: f.crea.length, riaperte, sparite, richieste: await richiesteDelMese(mese), malattia };
 }

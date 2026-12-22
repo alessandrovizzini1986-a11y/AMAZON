@@ -166,7 +166,7 @@ export function personeDelMese(tracking: TrackingInput[], mese: string, preceden
   }
   return { persone, coperti, avvisi };
 }
-export type TipoRichiesta = "+1" | "-1" | "H" | "A" | "ORE" | "ACC" | "7GG" | "STR_PRIMA" | "STD_OLTRE" | "SUP" | "RIPARTO" | "ASSENZE" | "STD_GIORNO" | "STR_SETT" | "ASS_ORE" | "DOPPIO" | "ID" | "MAL_AMZ" | "LAV_MAL" | "ASS_MAL" | "MAL_CERT";
+export type TipoRichiesta = "+1" | "-1" | "H" | "A" | "ORE" | "ACC" | "7GG" | "STR_PRIMA" | "STD_OLTRE" | "SUP" | "RIPARTO" | "ASSENZE" | "STD_GIORNO" | "STR_SETT" | "ASS_ORE" | "DOPPIO" | "ID" | "MAL_AMZ" | "LAV_MAL" | "ASS_MAL" | "MAL_CERT" | "MOG";
 export const ETICHETTA_TIPO: Record<TipoRichiesta, string> = {
   "+1": "Trasferta senza rotta Amazon", "-1": "Rotta Amazon ma zero ore", H: "Ore senza Amazon", A: "Su Amazon, non nel tracking",
   ORE: "Ore del giorno anomale", ACC: "Accordo di domenica (somministrati)", "7GG": "7 o più giorni di fila",
@@ -174,6 +174,8 @@ export const ETICHETTA_TIPO: Record<TipoRichiesta, string> = {
   SUP: "Supplementare su un non part time", RIPARTO: "Ore della settimana da spostare", ASSENZE: "Ore e assenze: troppe nella settimana", STD_GIORNO: "Standard oltre 8h24 nel giorno", STR_SETT: "Straordinario oltre 12 h in settimana", ASS_ORE: "Assenza segnata senza le ore", DOPPIO: "Driver in tutti e due i tracking (STD e SIC)", ID: "ID di un altro driver nel suo blocco",
   // malattia: tracking contro certificati (righe calcolate dal sito: src/domain/presenze/verificaMalattia.ts)
   MAL_AMZ: "Malattia nel tracking, ma ha consegnato su Amazon", LAV_MAL: "Ore di lavoro, ma risulta in malattia", ASS_MAL: "Ferie o permesso, ma risulta in malattia", MAL_CERT: "Malattia senza certificato",
+  // monte ore garantito dei somministrati (righe da `controlloMog`: src/domain/presenze/verificaMog.ts)
+  MOG: "Sotto il monte ore (MOG)",
 };
 /**
  * Gruppi per il menu dei filtri: poche domande al posto di tanti tipi. Il tipo preciso resta nella colonna Tipo
@@ -182,6 +184,7 @@ export const ETICHETTA_TIPO: Record<TipoRichiesta, string> = {
 export const GRUPPI_TIPO = [
   { id: "DOPPIO", nome: "Driver doppio o ID sbagliato (grave)", tipi: ["DOPPIO", "ID"] },
   { id: "MALATTIA", nome: "Malattia: tracking e certificati non tornano", tipi: ["MAL_AMZ", "LAV_MAL", "ASS_MAL", "MAL_CERT"] },
+  { id: "MOG", nome: "Monte ore dei somministrati (MOG)", tipi: ["MOG"] },
   { id: "GIORNI", nome: "Ha lavorato davvero? (tracking e Amazon non coincidono)", tipi: ["-1", "+1", "H", "A"] },
   { id: "ORE", nome: "Ore nella riga sbagliata", tipi: ["STR_PRIMA", "STD_OLTRE", "SUP", "RIPARTO", "ASSENZE", "STR_SETT", "STD_GIORNO", "ORE", "ASS_ORE"] },
   { id: "ACCORDO", nome: "Accordo di domenica (non più richiesto)", tipi: ["ACC"] },
@@ -190,7 +193,7 @@ export const GRUPPI_TIPO = [
 export const gruppoDi = (t: string) => GRUPPI_TIPO.find((g) => (g.tipi as readonly string[]).includes(t))?.id ?? "ORE";
 
 /** Ordine nel messaggio e nelle tabelle: prima le violazioni. */
-export const ORDINE_TIPO: TipoRichiesta[] = ["MAL_AMZ", "DOPPIO", "ID", "LAV_MAL", "ASS_MAL", "MAL_CERT", "7GG", "STR_PRIMA", "STD_OLTRE", "SUP", "RIPARTO", "ASSENZE", "STR_SETT", "STD_GIORNO", "-1", "+1", "H", "A", "ORE", "ACC", "ASS_ORE"];
+export const ORDINE_TIPO: TipoRichiesta[] = ["MAL_AMZ", "DOPPIO", "ID", "LAV_MAL", "ASS_MAL", "MAL_CERT", "MOG", "7GG", "STR_PRIMA", "STD_OLTRE", "SUP", "RIPARTO", "ASSENZE", "STR_SETT", "STD_GIORNO", "-1", "+1", "H", "A", "ORE", "ACC", "ASS_ORE"];
 
 export type Richiesta = {
   /** mese|station|pop|persona|tipo|riferimento: non contiene numeri che cambiano, così lo stato resta */

@@ -9,6 +9,10 @@ import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { ETICHETTA_STATO, ETICHETTA_TIPO, GRUPPI_TIPO, ORDINE_TIPO, gruppoDi, personeDelMese, richiesteDaAmazon, tettoAccordo, verificaOre, type EsitoVerifica, type Richiesta, type Stato, type TipoRichiesta } from "@/domain/presenze/verifica";
 import { caricaDatiMese, giorniMandati } from "@/lib/presenze/carica";
 import { fraseMalattia, TIPO_MAL_AMAZON } from "@/domain/presenze/verificaMalattia";
+import { fraseMog, richiesteMog, sintesiMog, TIPO_MOG } from "@/domain/presenze/verificaMog";
+import { controlloMog, lavoratoriGls, type EsitoMog } from "@/domain/mog/mog";
+import { leggiLavoratori } from "@/domain/presenze/lavoratori";
+import { mogPerVerifica } from "../mogAction";
 import { Esplodi } from "@/components/Esplodi";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
@@ -55,6 +59,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   const [lavoro, setLavoro] = useState(false);
   const [esito, setEsito] = useState("");
   const [malattia, setMalattia] = useState("");
+  const [mog, setMog] = useState("");
   const [fSt, setFSt] = useState("TUTTE");
   const [fTipo, setFTipo] = useState("TUTTI");
   const [fStato, setFStato] = useState<"APERTE" | Stato | "TUTTE">("APERTE");
@@ -64,7 +69,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   useEffect(() => { let vivo = true; richiesteDelMese(p.mese).then((r) => { if (vivo) setRighe(r); }).catch(() => { /* tabella non ancora creata */ }); return () => { vivo = false; }; }, [p.mese]);
 
   const esegui = async () => {
-    setLavoro(true); setAvvisi([]); setEsito(""); setMalattia(""); setVerifica(null); setFile([]); setSigle([]);
+    setLavoro(true); setAvvisi([]); setEsito(""); setMalattia(""); setMog(""); setVerifica(null); setFile([]); setSigle([]);
     try {
       const da = `${p.mese}-01`, a = p.finoA;
       const letti = await caricaDatiMese(p.mese, setMsg);
@@ -104,11 +109,29 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
       const v = verificaOre(pers.persone, pers.coperti, { mese: p.mese, finoA: a, dispatcher });
       trovate.push(...v.richieste);
       err.push(...pers.avvisi);
+      // monte ore (MOG) dei somministrati: stesso conto del blocco MOG dell'ufficio, qui come righe da sistemare prima dell'invio
+      setMsg("Controllo del monte ore (MOG)…");
+      const mogContate: Station[] = [];
+      let fraseDelMog = "";
+      try {
+        const file = await mogPerVerifica();
+        const [anno, mm] = p.mese.split("-").map(Number);
+        const esiti: EsitoMog[] = [];
+        if (file.versione) for (const t of dati.tracking.filter((x) => x.tipo === "STD")) {
+          try {
+            esiti.push(...controlloMog({ station: t.station, mese: p.mese, lavoratori: leggiLavoratori(t.sheets, anno, mm).lavoratori, contratti: file.contratti, variazioni: file.variazioni, finoA: a, suGls: lavoratoriGls(t.sheets) }));
+            mogContate.push(t.station);
+          } catch { /* foglio del mese non leggibile: lo dicono già gli altri controlli */ }
+        }
+        trovate.push(...richiesteMog(esiti, { mese: p.mese, finoA: a }));
+        fraseDelMog = fraseMog(sintesiMog(esiti, { mese: p.mese, finoA: a, stations: mogContate, versione: file.versione }));
+      } catch { fraseDelMog = "Monte ore (MOG): non sono riuscito a leggere il file MOG di Adecco, il conto non è stato fatto. Le righe già salvate restano come sono."; }
+      setMog(fraseDelMog);
       setVerifica(v); setFile(stato); setAvvisi(err); setSigle(raccogliSigle(ignote));
       if (canRun) {
         setMsg("Salvo le richieste…");
         await giorniInviati;
-        const s = await sincronizzaRichieste({ mese: p.mese, stations, trovate, finoA: a });
+        const s = await sincronizzaRichieste({ mese: p.mese, stations, trovate, finoA: a, mog: mogContate });
         setRighe(s.richieste); setMalattia(fraseMalattia(s.malattia, p.mese));
         setEsito(ops ? `Fatto: ${s.nuove} ${s.nuove === 1 ? "errore nuovo" : "errori nuovi"}, ${s.sparite} ${s.sparite === 1 ? "sparito" : "spariti"} perché il file è stato corretto, ${s.riaperte} ${s.riaperte === 1 ? "tornato aperto" : "tornati aperti"}.` : `Fatto: ${s.nuove} richieste nuove, ${s.sparite} sparite da sole (tracking corretto), ${s.riaperte} riaperte.`);
       } else setEsito("Controllo fatto. Non hai il permesso di salvare le richieste.");
@@ -193,6 +216,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
         {msg && <p className="text-sm text-ink-muted">{msg}</p>}
         {esito && <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok" role="status">{esito}</p>}
         {malattia && <p className="text-sm text-ink-muted">{malattia} <a className="underline" href="#malattia">Come leggere le righe di malattia</a></p>}
+        {mog && <p className="text-sm text-ink-muted">{mog} <a className="underline" href="#mog">Come si conta il monte ore</a></p>}
       </section>
 
       {avvisi.length > 0 && <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{avvisi.map((e, i) => <li key={i}>• {e}</li>)}</ul>}
@@ -210,6 +234,8 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
       <SigleDaSpiegare trovate={sigle} />
 
       <ComeLeggereMalattia ops={!!ops} finoAl={certificatiFinoAl} aperte={righe.filter((r) => gruppoDi(r.tipo) === "MALATTIA" && (r.stato === "DA_FARE" || r.stato === "RICHIESTA")).length} filtra={() => { setFTipo("MALATTIA"); setFStato("APERTE"); }} />
+
+      <ComeLeggereMog ops={!!ops} aperte={righe.filter((r) => r.tipo === TIPO_MOG && (r.stato === "DA_FARE" || r.stato === "RICHIESTA")).length} filtra={() => { setFTipo("MOG"); setFStato("APERTE"); }} />
 
       {file.length > 0 && (
         <section className="card overflow-x-auto p-4 md:p-5">
@@ -322,6 +348,29 @@ function ComeLeggereMalattia({ ops, aperte, filtra, finoAl }: { ops: boolean; ap
         <p><b>Come si chiude una riga.</b> {ops ? "Correggi il file su Excel, ricaricalo e rifai la verifica: la riga sparisce da sola. Se invece il tracking è giusto così, metti lo Stato «Corretto o va bene così» e scrivi il perché nella nota." : "Quando il tracking viene corretto e si rifà la verifica, la riga sparisce da sola. Se il tracking è giusto così, metti OK e scrivi il perché nella nota."}</p>
         <p className="text-ink-muted"><b>Da sapere.</b> Il sito non mostra il certificato, solo il giorno e cosa non torna: sono dati sulla salute, se ne parla solo con chi serve. Il confronto vale per i dipendenti (per i somministrati i certificati non li abbiamo). I certificati arrivano una volta a settimana, con un file nuovo: {finoAl ? <>oggi ci sono quelli rilasciati fino al <b>{it(finoAl)}</b></> : "oggi non ce ne sono"}. «Malattia senza certificato» compare solo per i giorni già coperti; per quelli dopo il sito non dice niente finché il file nuovo non arriva. Il giorno in cui una malattia comincia non viene segnalato se ci sono ore di lavoro: si può aver lavorato prima della visita. Sono segnali da controllare, non errori certi.</p>
         {aperte > 0 && <p><button type="button" className="btn-secondary h-10" onClick={filtra}>Mostra solo le {aperte} {aperte === 1 ? "riga" : "righe"} di malattia aperte</button></p>}
+      </div>
+    </Esplodi>
+  );
+}
+
+/**
+ * Monte ore dei somministrati (MOG) dentro la Verifica (titolare 22/12/2026). Come si conta e cosa fare, con le parole di
+ * chi il file lo corregge e dell'ufficio. Le regole sono quelle di Adecco già usate nel blocco MOG (src/domain/mog/mog.ts).
+ */
+function ComeLeggereMog({ ops, aperte, filtra }: { ops: boolean; aperte: number; filtra: () => void }) {
+  return (
+    <Esplodi id="mog" titolo="Monte ore dei somministrati (MOG): come leggere queste righe" riassunto={aperte ? `${aperte} ${aperte === 1 ? "riga aperta" : "righe aperte"}. Chi resta sotto il monte ore viene addebitato da Adecco: si sistema prima di mandare il tracking.` : "Nessuna riga aperta. Chi resta sotto il monte ore viene addebitato da Adecco: si sistema prima di mandare il tracking."}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p>Ogni somministrato ha un monte ore garantito (MOG): se nel mese resta sotto, Adecco ci addebita le ore che mancano anche se non sono state lavorate. A ogni verifica il sito rifà il conto sul tracking dei somministrati e segna chi è sotto, o chi rischia di finirci.</p>
+        <ul className="grid gap-3 md:grid-cols-3">
+          <li className="rounded-control border border-line p-3"><b>A rischio</b> (mese ancora aperto).<br />Con il ritmo di adesso a fine mese mancherebbero più di 4 ore.<br /><span className="text-ink-muted">Cosa fare: {ops ? "dagli rotte finché il mese è aperto, oppure metti in conto ferie o assenze da scrivere." : "chiedi all'OS di dargli rotte, o di mettere in conto ferie o assenze."}</span></li>
+          <li className="rounded-control border border-line p-3"><b>Sotto il monte ore</b> (mese finito).<br />La riga dice quante ore mancano e in quali giorni non c&apos;è scritto niente.<br /><span className="text-ink-muted">Cosa fare: in quei giorni vanno scritte ferie o assenza non giustificata, fino a coprire le ore. Quale delle due lo decide chi gestisce la persona.</span></li>
+          <li className="rounded-control border border-line p-3"><b>Contratto attivo, ma non è nel tracking.</b><br />Per Adecco la persona è in forza, nel file non ha nemmeno una riga.<br /><span className="text-ink-muted">Cosa fare: {ops ? "inseriscila con le sue ore o le sue assenze; se è cessata, scrivilo nella nota e avvisa l'ufficio." : "va inserita con le sue ore o assenze, oppure va chiarito se è cessata."}</span></li>
+        </ul>
+        <p><b>Come si conta.</b> Monte ore del mese = ore al giorno × giorni da lunedì a sabato del contratto nel mese (26 al massimo); le ore al giorno sono la percentuale di MOG × 169 ÷ 100 ÷ 26 (6,5 ore con il 100%, 3,25 con il 50%). Nel conto entrano le ore lavorate, ferie, ROL, ex festività, permessi, e anche il permesso non retribuito e l&apos;assenza non giustificata. Il riposo no. <b>Un giorno di malattia o di infortunio vale le ore di un giorno del suo monte ore</b>, per ogni giorno da lunedì a sabato del periodo di malattia, qualunque numero sia scritto nel tracking.</p>
+        <p><b>Come si chiude una riga.</b> {ops ? "Correggi il file su Excel, ricaricalo e rifai la verifica: quando le ore arrivano al monte ore la riga sparisce da sola. Se va bene così (per esempio è già d'accordo con l'ufficio), metti lo Stato «Corretto o va bene così» e scrivi il perché nella nota." : "Quando il tracking viene corretto e si rifà la verifica, la riga sparisce da sola. Se va bene così, metti OK e scrivi il perché nella nota."} Finché il mese è aperto i numeri cambiano a ogni verifica: una riga chiusa torna aperta se le ore sono cambiate.</p>
+        <p className="text-ink-muted"><b>Da sapere.</b> Il conto si può fare solo per chi è nel file MOG di Adecco: chi non c&apos;è non ha una riga. {ops ? "Quanto addebiterebbe Adecco lo vede l'ufficio." : "Gli euro in gioco e il messaggio per la station restano nel blocco MOG di Fine mese."}</p>
+        {aperte > 0 && <p><button type="button" className="btn-secondary h-10" onClick={filtra}>Mostra solo le {aperte} {aperte === 1 ? "riga" : "righe"} del monte ore aperte</button></p>}
       </div>
     </Esplodi>
   );
