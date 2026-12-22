@@ -76,25 +76,40 @@ describe('connettore: rotte divise per tipo', () => {
   const registroOggi = [{ stazione: 'DER1', esito: 'ok' }, { stazione: 'DLO2', esito: 'ok' }];
   const DUE = ['DER1', 'DLO2', 'DLZ2'];
   const x = rotteWidget({ settimana, registroOggi, ds: DUE, alle: null, ieri: IERI, lateCancel: new Map([[`${IERI}|DER1`, 3], [`${IERI}|DLO2`, 4]]), lateCancelTipi: new Map([[`${IERI}|DER1`, { next: 2, same: 0, swa: 1 }]]) });
-  const somma = (r: { tipi: { next: { rotte: number | null }; same: { rotte: number | null }; swa: { rotte: number | null }; altro: number | null } }) => (r.tipi.next.rotte ?? 0) + (r.tipi.same.rotte ?? 0) + (r.tipi.swa.rotte ?? 0) + (r.tipi.altro ?? 0);
+  const somma = (r: { tipi: { next: { rotte: number | null }; same: { rotte: number | null }; swa: { rotte: number | null }; cargo: { rotte: number | null }; altro: number | null } }) => (r.tipi.next.rotte ?? 0) + (r.tipi.same.rotte ?? 0) + (r.tipi.swa.rotte ?? 0) + (r.tipi.cargo.rotte ?? 0) + (r.tipi.altro ?? 0);
+  const ZERO = { rotte: 0, forecast: 0, differenza: 0, differenzaPct: null };
 
   it('settimana: next, same e swa, con le rotte senza tipo in «altro»; la differenza delle next è sul forecast delle sole next', () => {
     const der1 = x.settimana.ds[0];
     expect(der1.rotte).toBe(17); // il totale non cambia: 10 contate tra le next (8 + 2 senza tipo) + 4 same + 3 swa
-    expect(der1.tipi).toEqual({ next: { rotte: 8, forecast: 10, differenza: -2, differenzaPct: -20, lateCancel: 2 }, same: { rotte: 4, lateCancel: 0 }, swa: { rotte: 3, lateCancel: 1 }, altro: 2 });
+    expect(der1.tipi).toEqual({ next: { rotte: 8, forecast: 10, differenza: -2, differenzaPct: -20, lateCancel: 2 }, same: { rotte: 4, lateCancel: 0 }, swa: { rotte: 3, lateCancel: 1 }, cargo: ZERO, altro: 2 });
     const dlo2 = x.settimana.ds[1];
-    expect(dlo2.tipi).toEqual({ next: { rotte: 20, forecast: 22, differenza: -2, differenzaPct: -9.1, lateCancel: null }, same: { rotte: 5, lateCancel: null }, swa: { rotte: 1, lateCancel: null }, altro: 0 }); // Harmony: tipi tutti riconosciuti; annullate per tipo non ancora salvate
+    expect(dlo2.tipi).toEqual({ next: { rotte: 20, forecast: 22, differenza: -2, differenzaPct: -9.1, lateCancel: null }, same: { rotte: 5, lateCancel: null }, swa: { rotte: 1, lateCancel: null }, cargo: ZERO, altro: 0 }); // Harmony: tipi tutti riconosciuti; annullate per tipo non ancora salvate
     expect(x.settimana.totale.tipi.next).toEqual({ rotte: 28, forecast: 32, differenza: -4, differenzaPct: -12.5, lateCancel: null }); // manca DLO2: il totale per tipo non si dà monco
     expect(x.settimana.totale.lateCancel).toBe(7); // il totale di prima resta
   });
-  it('controllo: next + same + swa + altro = rotte, per ogni station e nel totale, settimana e oggi', () => {
+  it('controllo: next + same + swa + cargo + altro = rotte, per ogni station e nel totale, settimana e oggi', () => {
     for (const r of [...x.settimana.ds.filter((d) => d.rotte !== null), x.settimana.totale, ...x.oggi!.ds.filter((d) => d.rotte !== null), x.oggi!.totale]) expect(somma(r)).toBe(r.rotte);
     expect(x.oggi!.ds[0].tipi).toMatchObject({ next: { rotte: 6, forecast: 7, differenza: -1 }, swa: { rotte: 2 }, altro: 1 });
     expect(x.oggi!.ds[1].tipi).toMatchObject({ next: { rotte: 5, forecast: 6 }, same: { rotte: 3 }, swa: { rotte: 0 }, altro: 0 }); // «Nursery» è una next: le fatture la conoscono
     expect(x.oggi!.totale.tipi).toMatchObject({ next: { rotte: 11, forecast: 13, differenza: -2, differenzaPct: -15.4 }, same: { rotte: 3 }, swa: { rotte: 2 }, altro: 1 });
   });
+  it('la micro cargo (cargo bike più Micro Oversize: a DLO4 sono la stessa cosa) sta fuori dalle next: ha la sua tariffa (titolare 22/12/2026)', () => {
+    // DLO4 ieri: 50 next a blocco pieno, 10 blocchi di cargo bike (5 rotte) e 1 Micro; Amazon prevedeva 52 next e 7 di cargo. Oggi: 40, 4 blocchi, 1 Micro
+    const std = (data: string, n: number, tipo = 'Standard Parcel') => Array.from({ length: n }, (_, i): RigaRotta => ({ data, stazione: 'DLO4', transporter_id: `${tipo}${i}`, tipo_servizio: tipo, pacchi_consegnati: 50 }));
+    const giro = [...std(IERI, 50), ...std(IERI, 10, 'Cargo Electric Bicycle'), ...std(IERI, 1, 'Micro Oversize Parcels - Standard Van')];
+    const live = [...std(OGGI, 40), ...std(OGGI, 4, 'Cargo Electric Bicycle'), ...std(OGGI, 1, 'Micro Oversize Parcels - Standard Van')];
+    const fcst: RigaForecast[] = [{ data: IERI, stazione: 'DLO4', next: 59, same: 0, mfn: 0, cargo: 7 }, { data: OGGI, stazione: 'DLO4', next: 47, same: 0, mfn: 0, cargo: 5 }];
+    const w = rotteWidget({ settimana: confrontoSettimana(giro, fcst, OGGI, { coperti: new Set([`${IERI}|DLO4`]), live }), registroOggi: [{ stazione: 'DLO4', esito: 'ok' }], ds: ['DLO4'], alle: null, ieri: IERI });
+    const sett = w.settimana.ds[0], oggi = w.oggi!.ds[0];
+    expect(sett.rotte).toBe(56); // il totale è quello di prima
+    expect(sett.tipi).toMatchObject({ next: { rotte: 50, forecast: 52, differenza: -2 }, cargo: { rotte: 6, forecast: 7, differenza: -1 }, altro: 0 }); // 5 di cargo bike + 1 Micro
+    expect(oggi.tipi).toMatchObject({ next: { rotte: 40, forecast: 42 }, cargo: { rotte: 3, forecast: 5 } });
+    for (const r of [sett, w.settimana.totale, oggi, w.oggi!.totale]) expect(somma(r)).toBe(r.rotte);
+    expect(w.settimana.totale.tipi.cargo).toEqual({ rotte: 6, forecast: 7, differenza: -1, differenzaPct: -14.3 });
+  });
   it('una station senza dati ha i tipi a null, mai a zero', () => {
-    expect(x.settimana.ds[2].tipi).toEqual({ next: { rotte: null, forecast: null, differenza: null, differenzaPct: null, lateCancel: null }, same: { rotte: null, lateCancel: null }, swa: { rotte: null, lateCancel: null }, altro: null });
+    expect(x.settimana.ds[2].tipi).toEqual({ next: { rotte: null, forecast: null, differenza: null, differenzaPct: null, lateCancel: null }, same: { rotte: null, lateCancel: null }, swa: { rotte: null, lateCancel: null }, cargo: { rotte: null, forecast: null, differenza: null, differenzaPct: null }, altro: null });
     expect(x.oggi!.ds[2].tipi.altro).toBeNull();
   });
   it('le annullate per tipo: il totale solo se tutte le station confrontate le hanno divise', () => {
@@ -105,6 +120,6 @@ describe('connettore: rotte divise per tipo', () => {
   it('i campi di prima ci sono tutti e fuori escono ancora solo DS, date e numeri', () => {
     expect(Object.keys(x.settimana.ds[0]).sort()).toEqual(['differenza', 'differenzaPct', 'ds', 'forecast', 'giorni', 'giorniMancanti', 'lateCancel', 'rotte', 'tipi']);
     expect(Object.keys(x.oggi!.totale).sort()).toEqual(['differenza', 'differenzaPct', 'forecast', 'lateCancel', 'rotte', 'tipi']);
-    expect(Object.keys(x.settimana.ds[0].tipi).sort()).toEqual(['altro', 'next', 'same', 'swa']);
+    expect(Object.keys(x.settimana.ds[0].tipi).sort()).toEqual(['altro', 'cargo', 'next', 'same', 'swa']);
   });
 });

@@ -65,6 +65,20 @@ describe('confrontoSettimana: mele con mele', () => {
     expect(c.totale.next.rotte + c.totale.same.rotte + c.totale.mfn.rotte).toBe(c.totale.tutte.rotte);
     expect(c.totale.next.forecast + c.totale.same.forecast + c.totale.mfn.forecast).toBe(c.totale.tutte.forecast);
   });
+  it('cargo bike e Micro restano dentro le next, ma il giorno dice quanti sono: hanno una tariffa loro', () => {
+    const IERI = '2026-12-07';
+    const giro = [r(IERI, 'DLO4', 'a', 50), r(IERI, 'DLO4', 'b', 50), r(IERI, 'DLO4', 'm', 40, 'Micro Oversize Parcels - Standard Van'), r(IERI, 'DLO4', 'm2', 3, 'Micro Oversize Parcels - Standard Van'),
+      r(IERI, 'DLO4', 'k', 30, 'Cargo Electric Bicycle'), r(IERI, 'DLO4', 'k', 30, 'Cargo Electric Bicycle'), r(IERI, 'DLO4', 'k2', 30, 'Cargo Electric Bicycle')];
+    const dentro = new Map<string, { cargo: number; micro: number }>();
+    expect(rottePerGiorno(giro, { dentro }).get(`${IERI}|DLO4|next`)).toBe(4); // 2 standard + 1 Micro + 3 blocchi di cargo = 1 rotta
+    expect(dentro.get(`${IERI}|DLO4`)).toEqual({ cargo: 1, micro: 1 }); // il Micro quasi vuoto non è una rotta
+    const c = confrontoSettimana(giro, [fc(IERI, 'DLO4', 5)], OGGI, { coperti: new Set([`${IERI}|DLO4`]) });
+    expect(c.stazioni.find((x) => x.stazione === 'DLO4')!.dettaglio[0]).toMatchObject({ rotte: { next: 4 }, dentroNext: { cargo: 1, micro: 1 } });
+    expect(c.totale.dettaglio[0].dentroNext).toEqual({ cargo: 1, micro: 1 });
+    // dove c'è Harmony valgono i suoi
+    const h = confrontoSettimana(giro, [fc(IERI, 'DLO4', 5)], OGGI, { coperti: new Set([`${IERI}|DLO4`]), pagate: new Map([[`${IERI}|DLO4`, { next: 9, same: 0, mfn: 0, cargo: 5, micro: 1 }]]) });
+    expect(h.stazioni[0].dettaglio[0]).toMatchObject({ fonte: 'harmony', rotte: { next: 9 }, dentroNext: { cargo: 5, micro: 1 } });
+  });
   it('oggi sta a parte, con le rotte in programma, e non entra nel totale', () => {
     const coperti = new Set(['2026-12-06|DER1', '2026-12-07|DER1']);
     const live = [r(OGGI, 'DER1', 'x', 3), r(OGGI, 'DER1', 'y', 0, 'Sameday Parcel')];

@@ -20,16 +20,16 @@ describe("rotte di Harmony contate come la fattura", () => {
   it("next day, MFN e same day (A + il maggiore tra B e C) per giorno e DS", () => {
     const m = rottePagateHarmony([g("Standard Parcel", 468, 50), g("Nursery Route Level 3", 468, 2), g("ORDT Parcel", 468, 9), g("Standard Parcel", 348, 2),
       g("Sameday Parcel", 360, 15), g("Sameday Parcel", 180, 22), g("Multi-Use", 210, 19), g("MFN Pickup - Large Full Van", 234, 17, "DER1")]);
-    expect(m.get("2026-12-14|DLO2")).toEqual({ next: 63, same: 15 + 22, mfn: 0, altre: 0, incerte: 0 });
-    expect(m.get("2026-12-14|DER1")).toEqual({ next: 0, same: 0, mfn: 17, altre: 0, incerte: 0 });
+    expect(m.get("2026-12-14|DLO2")).toEqual({ next: 63, same: 15 + 22, mfn: 0, cargo: 0, micro: 0, altre: 0, incerte: 0 });
+    expect(m.get("2026-12-14|DER1")).toEqual({ next: 0, same: 0, mfn: 17, cargo: 0, micro: 0, altre: 0, incerte: 0 });
   });
   it("cargo bike 2 blocchi = 1 rotta; il Training Day non è una rotta di fattura; le station esterne vanno nella loro DS", () => {
-    const m = rottePagateHarmony([g("Cargo Electric Bicycle", 234, 12, "DLO4"), g("Standard Parcel", 468, 60, "DLO4"), g("Training Day", 468, 3, "DLO4"), g("Standard Parcel", 468, 4, "DVN5"), g("Standard Parcel", 468, 70, "DVN1")]);
-    expect(m.get("2026-12-14|DLO4")).toEqual({ next: 66, same: 0, mfn: 0, altre: 3, incerte: 0 });
+    const m = rottePagateHarmony([g("Cargo Electric Bicycle", 234, 12, "DLO4"), g("Micro Oversize Parcels - Standard Van", 234, 2, "DLO4"), g("Standard Parcel", 468, 58, "DLO4"), g("Training Day", 468, 3, "DLO4"), g("Standard Parcel", 468, 4, "DVN5"), g("Standard Parcel", 468, 70, "DVN1")]);
+    expect(m.get("2026-12-14|DLO4")).toEqual({ next: 66, same: 0, mfn: 0, cargo: 6, micro: 2, altre: 3, incerte: 0 }); // dentro le 66 next: 6 di cargo bike e 2 Micro, che hanno una tariffa loro
     expect(m.get("2026-12-14|DVN1")!.next).toBe(74);
   });
   it("un same day senza durata si conta nel giro A e si segna incerto", () => {
-    expect(rottePagateHarmony([g("Sameday Parcel", null, 4)]).get("2026-12-14|DLO2")).toEqual({ next: 0, same: 4, mfn: 0, altre: 0, incerte: 4 });
+    expect(rottePagateHarmony([g("Sameday Parcel", null, 4)]).get("2026-12-14|DLO2")).toEqual({ next: 0, same: 4, mfn: 0, cargo: 0, micro: 0, altre: 0, incerte: 4 });
   });
 });
 

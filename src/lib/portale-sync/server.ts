@@ -121,7 +121,7 @@ export async function rotteForecastSettimana(oggi = oggiRoma(), settimana?: stri
   const coperti = new Set([...rotte.map((r) => `${r.data}|${dsAmazon(r.stazione)}`), ...registro.map((r) => `${r.periodo}|${dsAmazon(r.stazione)}`)]);
   const mappa = new Map(tipi.map((t) => [t.serviceType.trim(), categoriaClasse(t.classe)] as const));
   const stato = statoAlla(vers, fc.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31");
-  const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, next: g.nd - g.swa, mfn: g.swa, same: rotteGiorno(g) - g.nd }));
+  const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, next: g.nd - g.swa, mfn: g.swa, same: rotteGiorno(g) - g.nd, cargo: g.nd - g.ndFurgone }));
   const ultimoLive = live.reduce<Date | null>((m, x) => (!m || x.aggiornatoIl > m ? x.aggiornatoIl : m), null);
   return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map((r) => ({ ...riga(r), pacchi_rimanenti: r.pacchiRimanenti, letta: r.aggiornatoIl.toISOString() })), pagate, settimana: sett }), inCorso: sett === inCorso, settimanaPrima: settimanaAmazon(addGiorni(da, -1)).etichetta, ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
 }
@@ -144,11 +144,11 @@ const ATTESA_SOGLIE_MS = 4000;
 async function soglieWidget(oggi: string, finoAl: string | null): Promise<SoglieRotte | null> {
   const conto = unstable_cache(async () => {
     const { storicoRotte } = await import("./previsioneRotte"); // import al momento: quel modulo legge da questo
-    const { storicoDiTipo } = await import("@/domain/forecast/previsioneRotte");
+    const { storicoPerTipo } = await import("@/domain/inizioWidget"); // le next a blocco pieno: senza cargo bike e senza Micro
     const giorni = (await storicoRotte(oggi)).giorni;
     // accanto alle soglie di tutte le rotte, quelle delle sole Next Day: stesso storico, solo le next contro il forecast delle next
-    return conSoglieNext(soglieRotte(giorni, oggi, DS_FATTURATO, finoAl), soglieRotte(storicoDiTipo(giorni, "next"), oggi, DS_FATTURATO, finoAl));
-  }, ["soglie-rotte", "2", oggi, finoAl ?? ""], { revalidate: 86400 })().catch(() => null);
+    return conSoglieNext(soglieRotte(giorni, oggi, DS_FATTURATO, finoAl), soglieRotte(storicoPerTipo(giorni, "next"), oggi, DS_FATTURATO, finoAl));
+  }, ["soglie-rotte", "3", oggi, finoAl ?? ""], { revalidate: 86400 })().catch(() => null);
   try { after(() => conto); } catch { /* fuori da una richiesta (prove, script): si aspetta e basta */ }
   return Promise.race([conto, new Promise<null>((ok) => setTimeout(() => ok(null), ATTESA_SOGLIE_MS))]);
 }
@@ -174,7 +174,7 @@ export async function rotteAdesso(oggi = oggiRoma()): Promise<{ widget: RotteWid
     db.harmonyGiorno.aggregate({ where: { data: { gte: da, lte: oggi } }, _max: { aggiornatoIl: true }, _count: { _all: true } }).catch(() => null),
   ]);
   const versione = [giro._max.aggiornatoIl?.toISOString() ?? "", giro._count._all, forecast._max.caricatoIl?.toISOString() ?? "", forecast._count._all, harmony?._max.aggiornatoIl?.toISOString() ?? "", harmony?._count._all ?? 0].join("|");
-  const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", "3", oggi, versione], { revalidate: 3600 })();
+  const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", "4", oggi, versione], { revalidate: 3600 })();
   // rotte annullate in ritardo da Amazon (Harmony): solo i giorni in cui il dato c'è, DLZ3 in DLZ2 e DVN5/DVN6 in DVN1
   const ieri = addGiorni(oggi, -1); // la domenica «ieri» è nella settimana prima: si legge da lì
   const annullate = await db.harmonyGiorno.findMany({ where: { data: { gte: ieri < da ? ieri : da, lte: oggi }, annullateAmzl: { not: null } }, select: { data: true, stazione: true, annullateAmzl: true, annullateTipi: true } }).catch(() => []);

@@ -18,7 +18,7 @@ import { GIORNI_ANNO_PRIMA, GIORNI_SETTIMANA_PRIMA, TOLLERANZA_FOTO, bastano, fo
  * una settimana e tra un anno il sito sa quanti furgoni e quante persone c'erano. Si scrive solo se i conti di oggi sono
  * completi: una foto sbagliata è peggio di una foto che manca.
  */
-import { andamentoRotte, type PuntoAndamento } from "@/domain/inizioWidget";
+import { TIPI_ANDAMENTO, andamentoRotte, andamentoTipo, storicoPerTipo, type PuntoAndamento, type TipoAndamento } from "@/domain/inizioWidget";
 export type DatiInizio = Awaited<ReturnType<typeof datiInizio>>;
 
 async function scatta(oggi: string, righe: Foto[], gia: Foto[]): Promise<void> {
@@ -130,5 +130,9 @@ export async function datiInizio(oggi = oggiRoma()) {
     fotoDal: primaFoto?.giorno ?? (fotoOggi.length ? oggi : null), giornoSettimanaPrima: giornoSett, giornoAnnoPrima: giornoAnno,
     // il grafico di andamento: le ultime dodici settimane complete, per tutte le station e per ognuna (stessi conti delle rotte sopra)
     andamento: { tutte: andamentoRotte(giorni, oggi, ds), perDs: Object.fromEntries(ds.map((d) => [d, andamentoRotte(giorni, oggi, [d])])) as Record<string, PuntoAndamento[]> },
+    // lo stesso grafico tipo per tipo (next, same day, SWA, cargo bike, Micro): ogni tipo ha la sua tariffa, e si confronta con sé stesso
+    andamentoTipi: Object.fromEntries(TIPI_ANDAMENTO.map((t) => [t, { tutte: andamentoTipo(giorni, t, oggi, ds), perDs: Object.fromEntries(ds.map((d) => [d, andamentoTipo(giorni, t, oggi, [d])])) as Record<string, PuntoAndamento[]> }])) as Record<TipoAndamento, { tutte: PuntoAndamento[]; perDs: Record<string, PuntoAndamento[]> }>,
+    // e la settimana in vista, tipo per tipo: per le frasi sotto il grafico (settimana prima, un anno fa)
+    rotteTipi: Object.fromEntries(TIPI_ANDAMENTO.map((t) => { const x = rotteSettimana(storicoPerTipo(giorni, t), vista.domenica, oggi, ds); return [t, { perDs: x.perDs, totale: x.totale }]; })) as Record<TipoAndamento, Pick<ReturnType<typeof rotteSettimana>, "perDs" | "totale">>,
   };
 }

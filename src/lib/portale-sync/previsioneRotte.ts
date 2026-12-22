@@ -35,10 +35,10 @@ async function leggi(oggi: string): Promise<StoricoRotte> {
   const fc = forecastPerGiorno(vers, gruppi.map((g): GruppoForecast => ({ fileId: g.fileId, ds: dsAmazon(g.station), data: g.data.toISOString().slice(0, 10), nd: g.nd, swa: g.swa, cargo: g.cargo, sdA: g.sda, sdB: g.sdb, sdC: g.sdc })));
 
   // 1. fattura: le rotte fatturate per giorno e station (le stesse di «Tagli della mattina» e di Fatturato)
-  const rotte = new Map<string, { rotte: number; fonte: FonteRotte; tipi: PerTipo; furgoni?: PerTipo }>(), fino: Record<string, string> = {};
+  const rotte = new Map<string, { rotte: number; fonte: FonteRotte; tipi: PerTipo; dentro: { cargo: number; micro: number } | null; furgoni?: PerTipo }>(), fino: Record<string, string> = {};
   for (const r of tagli.righe) {
     if (r.data < da || r.fatturate <= 0) continue;
-    rotte.set(`${r.ds}|${r.data}`, { rotte: r.fatturate, fonte: "fattura", tipi: r.tipi, furgoni: r.furgoni });
+    rotte.set(`${r.ds}|${r.data}`, { rotte: r.fatturate, fonte: "fattura", tipi: r.tipi, dentro: r.dentroNext ?? null, furgoni: r.furgoni });
     if (!fino[r.ds] || r.data > fino[r.ds]) fino[r.ds] = r.data;
   }
   // 2. dopo l'ultima fattura: Harmony dove c'è, altrimenti il giro (stessi conti di «Rotte contro forecast»), settimana per settimana
@@ -50,17 +50,17 @@ async function leggi(oggi: string): Promise<StoricoRotte> {
     if (!w) continue;
     for (const st of w.stazioni) for (const g of st.dettaglio) {
       const k = `${st.stazione}|${g.data}`;
-      if (!rotte.has(k)) rotte.set(k, { rotte: g.rotte.next + g.rotte.same + g.rotte.mfn, fonte: g.fonte === "giro" ? "giro" : "harmony", tipi: { next: g.rotte.next, mfn: g.rotte.mfn, same: g.rotte.same } });
+      if (!rotte.has(k)) rotte.set(k, { rotte: g.rotte.next + g.rotte.same + g.rotte.mfn, fonte: g.fonte === "giro" ? "giro" : "harmony", tipi: { next: g.rotte.next, mfn: g.rotte.mfn, same: g.rotte.same }, dentro: g.dentroNext ?? null });
     }
     // oggi: rotte in programma, provvisorie
-    if (w.oggi) for (const x of w.oggi.perStazione) { const k = `${x.stazione}|${w.oggi.data}`; if (!rotte.has(k)) rotte.set(k, { rotte: x.rotte.next + x.rotte.same + x.rotte.mfn, fonte: "oggi", tipi: { next: x.rotte.next, mfn: x.rotte.mfn, same: x.rotte.same } }); }
+    if (w.oggi) for (const x of w.oggi.perStazione) { const k = `${x.stazione}|${w.oggi.data}`; if (!rotte.has(k)) rotte.set(k, { rotte: x.rotte.next + x.rotte.same + x.rotte.mfn, fonte: "oggi", tipi: { next: x.rotte.next, mfn: x.rotte.mfn, same: x.rotte.same }, dentro: null }); }
   }
 
   const giorni: GiornoStorico[] = [];
   for (const ds of DS_FATTURATO) for (let d = da; d <= a; d = addGiorni(d, 1)) {
     const k = `${ds}|${d}`, r = rotte.get(k), f = fc.get(k);
     if (!r && !f) continue;
-    giorni.push({ data: d, ds, rotte: r?.rotte ?? null, fonte: r?.fonte ?? null, rotteTipi: r?.tipi ?? null, furgoniTipi: r?.furgoni ?? null, uso: f?.uso ?? null, settimana: f?.settimana ?? null, prima: f?.prima ?? null, tipi: f?.tipi, furgoni: f?.furgoni });
+    giorni.push({ data: d, ds, rotte: r?.rotte ?? null, fonte: r?.fonte ?? null, rotteTipi: r?.tipi ?? null, rotteDentro: r?.dentro ?? null, furgoniTipi: r?.furgoni ?? null, uso: f?.uso ?? null, settimana: f?.settimana ?? null, prima: f?.prima ?? null, tipi: f?.tipi, furgoni: f?.furgoni, cargoUso: f?.cargoUso ?? null });
   }
   const conRotte = giorni.filter((g) => g.rotte !== null && g.fonte !== "oggi").map((g) => g.data).sort();
   return { oggi, giorni, fatturatoFinoAl: fino, rotteFinoAl: conRotte.at(-1) ?? null };
@@ -69,5 +69,5 @@ async function leggi(oggi: string): Promise<StoricoRotte> {
 /** Lo storico delle rotte e del forecast, in cache finché non cambiano i dati (al massimo un'ora). */
 export async function storicoRotte(oggi = oggiRoma()): Promise<StoricoRotte> {
   const v = await versioneDati();
-  return unstable_cache(() => leggi(oggi), ["previsione-rotte", "6", oggi, v], { revalidate: 3600 })();
+  return unstable_cache(() => leggi(oggi), ["previsione-rotte", "7", oggi, v], { revalidate: 3600 })();
 }

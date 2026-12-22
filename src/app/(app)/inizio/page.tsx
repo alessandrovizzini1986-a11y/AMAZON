@@ -7,10 +7,11 @@ import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { datiInizio } from "@/lib/inizio";
 import { puoGiro, rotteAdesso } from "@/lib/portale-sync/server";
-import { visteWidget } from "@/domain/inizioWidget";
+import { FRASE_TIPO_ANDAMENTO, NOME_TIPO_ANDAMENTO, TIPI_ANDAMENTO, tipoPresente, visteWidget, type TipoAndamento } from "@/domain/inizioWidget";
 import { numeroSettimana } from "@/domain/forecast/settimane";
-import { LineeSerie, VediNumeri } from "@/components/panoramica/Grafici";
+import { ColonnePezzi, LineeSerie, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
+import { fmt } from "@/components/panoramica/formati";
 import { WidgetRotte } from "./WidgetRotte";
 import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
 import { puoAprire } from "@/components/navModel";
@@ -66,7 +67,7 @@ function Scheda({ id, domanda, guida, numero, unita, href, vai, risposta, childr
  * o da un robot»): frasi intere, un «Sì» o un «No» davanti, niente etichette da tabella, niente date in cui «arriverà»
  * un dato. Quello che il sito non sa lo dice in una frase, una volta. Conti in src/domain/inizio.ts e src/lib/inizio.ts.
  */
-export default async function InizioPage({ searchParams }: { searchParams: Promise<{ ds?: string }> }) {
+export default async function InizioPage({ searchParams }: { searchParams: Promise<{ ds?: string; tipo?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const vedeRotte = !!user.superAdmin || can(user, "forecast.view"), vedeFurgoni = can(user, "dashboard.station"), vedePersone = !!user.superAdmin;
@@ -87,14 +88,36 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0);
   const viste = adesso ? visteWidget(adesso.widget, mia, adesso.daAssegnare) : null;
   // il grafico di andamento: le ultime dodici settimane complete, per tutte le station o per quella scelta
-  const andamento = scelta ? d.andamento.perDs[scelta] ?? [] : d.andamento.tutte;
-  const somma = (k: "rotte" | "previste" | "unAnnoFa") => { const con = andamento.filter((x) => x[k] !== null); return con.length === andamento.length && con.length ? con.reduce((t, x) => t + x[k]!, 0) : null; };
+  // tipo per tipo (titolare 22/12/2026: next con next, same con same, SWA con SWA, e la micro cargo a parte: ogni tipo ha la sua
+  // tariffa). Si apre sulle Next; «Tutte insieme» resta. Un tipo che lì non esiste non si mostra.
+  const diTipo = (t: TipoAndamento) => (scelta ? d.andamentoTipi[t].perDs[scelta] ?? [] : d.andamentoTipi[t].tutte);
+  const tipiQui = TIPI_ANDAMENTO.filter((t) => tipoPresente(diTipo(t)));
+  const chiesto = TIPI_ANDAMENTO.find((t) => t === sp.tipo);
+  const tipo: TipoAndamento | null = sp.tipo === "tutte" ? null : chiesto && tipiQui.includes(chiesto) ? chiesto : tipiQui.includes("next") ? "next" : null;
+  const andamento = tipo ? diTipo(tipo) : scelta ? d.andamento.perDs[scelta] ?? [] : d.andamento.tutte;
+  const somma = (k: "rotte" | "previste" | "unAnnoFa", xs = andamento) => { const con = xs.filter((x) => x[k] !== null); return con.length === xs.length && con.length ? con.reduce((t, x) => t + x[k]!, 0) : null; };
+  // il cargo bike si paga a blocchi (2 = 1 rotta): una settimana può valere mezza rotta, e si scrive
+  const mezzi = andamento.some((x) => [x.rotte, x.unAnnoFa].some((v) => v !== null && !Number.isInteger(v)));
+  const fNum = mezzi ? "numero1" as const : "numero" as const;
+  const cheRotte = tipo ? FRASE_TIPO_ANDAMENTO[tipo] : "rotte";
+  const COLORE_TIPO: Record<TipoAndamento, string> = { next: COLORI.blu, same: COLORI.arancio, swa: COLORI.acqua, cargo: COLORI.giallo };
+  const vai = (ds: string | null, t: TipoAndamento | "tutte" | null) => { const q = [ds ? `ds=${ds}` : null, t && t !== "next" ? `tipo=${t}` : null].filter(Boolean).join("&"); return `/inizio${q ? `?${q}` : ""}#andamento`; };
+  const fine = (dom: string) => new Date(Date.parse(`${dom}T12:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10);
+  const rTipo = tipo ? (scelta ? d.rotteTipi[tipo].perDs.find((x) => x.ds === scelta) ?? null : d.rotteTipi[tipo].totale) : null;
   const pillole = tutte ? (
     <nav aria-label="Scegli la station" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap">
       {[null, ...d.ds].map((x) => (
-        <Link key={x ?? "tutte"} href={x ? `/inizio?ds=${x}#andamento` : "/inizio#andamento"} aria-current={scelta === x ? "page" : undefined} scroll={false}
+        <Link key={x ?? "tutte"} href={vai(x, sp.tipo === "tutte" ? "tutte" : tipo)} aria-current={scelta === x ? "page" : undefined} scroll={false}
           className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${scelta === x ? "border-brand bg-brand text-white" : "border-line bg-surface text-ink hover:border-brand"}`}>{x ?? "Tutte le station"}</Link>
       ))}
+    </nav>
+  ) : null;
+  const pilloleTipo = tipiQui.length ? (
+    <nav aria-label="Scegli il tipo di rotta" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 md:flex-wrap">
+      {[...tipiQui, "tutte" as const].map((x) => { const acceso = x === "tutte" ? tipo === null : tipo === x; return (
+        <Link key={x} href={vai(scelta, x)} aria-current={acceso ? "page" : undefined} scroll={false}
+          className={`shrink-0 rounded-full border px-3 py-1 text-[13px] font-semibold ${acceso ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink"}`}>{x === "tutte" ? "Tutte insieme" : NOME_TIPO_ANDAMENTO[x]}</Link>
+      ); })}
     </nav>
   ) : null;
   const fotoDal = d.fotoDal ? data(d.fotoDal, { day: "numeric", month: "long", year: "numeric" }) : null;
@@ -131,23 +154,42 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
             <section id="rotte" className="card min-w-0 p-5"><h2 className="text-base font-bold">Stanno tagliando le rotte?</h2><p className="mt-2 text-[15px]">Adesso non riesco a leggere le rotte di oggi e della settimana. Riprova tra poco: il grafico qui accanto e il resto della pagina ci sono.</p></section>
           )}
           <section id="andamento" className="card flex min-w-0 scroll-mt-28 flex-col p-4 md:p-5" aria-labelledby="andamento-t">
-            <h2 id="andamento-t" className="text-base font-bold text-ink">Come sta andando?<span className="ml-1 align-middle"><Guida cosa="le rotte fatte nelle ultime dodici settimane complete, contro quelle che Amazon aveva previsto e contro quelle di un anno fa" da="le fatture di Amazon; per le settimane non ancora fatturate, le rotte pagate che Amazon mostra nel portale. Le previste sono i file del forecast caricati nel sito" come="ogni punto è una settimana, da domenica a sabato. Le previste sono degli stessi giorni e delle stesse station delle rotte fatte: dove non coprono tutti i giorni la linea si interrompe. Un anno fa vuol dire la stessa settimana di 52 settimane prima, tutta intera, per le stesse station; se una station allora non c'era la linea si interrompe. La settimana in corso non c'è: sta nel riquadro accanto, giorno per giorno" perche="per capire se un calo di oggi è un caso o una tendenza" /></span></h2>
+            <h2 id="andamento-t" className="text-base font-bold text-ink">Come sta andando?<span className="ml-1 align-middle"><Guida cosa="le rotte fatte nelle ultime dodici settimane complete, contro quelle che Amazon aveva previsto e contro quelle di un anno fa, un tipo di rotta alla volta: Next, Same day, ritiri SWA e micro cargo hanno tariffe diverse, e sommarle nasconde cosa sta crescendo davvero" da="le fatture di Amazon; per le settimane non ancora fatturate, le rotte pagate che Amazon mostra nel portale. Le previste sono i file del forecast caricati nel sito" come="ogni punto è una settimana, da domenica a sabato. Le previste sono degli stessi giorni e delle stesse station delle rotte fatte: dove non coprono tutti i giorni la linea si interrompe. Un anno fa vuol dire la stessa settimana di 52 settimane prima, tutta intera, per le stesse station; se una station allora non c'era la linea si interrompe. Next sono le rotte a blocco pieno, senza la micro cargo; micro cargo sono il cargo bike, che vale una rotta ogni due blocchi, e il Micro Oversize; i quattro tipi sommati danno «Tutte insieme». La settimana in corso non c'è: sta nel riquadro accanto, giorno per giorno" perche="per capire se un calo di oggi è un caso o una tendenza" /></span></h2>
             {pillole && <div className="mt-2">{pillole}</div>}
-            <p className="mt-2 text-[13px] text-ink-muted">Le ultime dodici settimane complete{dove}. {tutte ? "La station che scegli qui vale anche per furgoni e persone, più sotto." : ""}</p>
+            {pilloleTipo && <div className="mt-1.5">{pilloleTipo}</div>}
+            <p className="mt-2 text-[13px] text-ink-muted">Le ultime dodici settimane complete{dove}{tipo ? <>: solo le <b className="text-ink">{cheRotte}</b>, confrontate con sé stesse</> : <>: tutti i tipi di rotta sommati</>}. {tutte ? "La station che scegli qui vale anche per furgoni e persone, più sotto." : ""}</p>
             <div className="mt-2">
-              <LineeSerie altezza={220} descrizione={`Rotte fatte, previste da Amazon e di un anno fa${dove}, settimana per settimana`}
-                periodi={andamento.map((x, i) => ({ chiave: x.domenica, etichetta: String(numeroSettimana(x.domenica)), stretta: i % 2 === (andamento.length - 1) % 2 ? String(numeroSettimana(x.domenica)) : "", nome: `Settimana ${numeroSettimana(x.domenica)}, ${dalAl(x.domenica, new Date(Date.parse(`${x.domenica}T12:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10))}`, nota: x.nota ?? undefined }))}
-                serie={[{ nome: "Previste da Amazon", colore: "#8a95a5", valori: andamento.map((x) => x.previste) }, { nome: "Rotte fatte", colore: COLORI.blu, valori: andamento.map((x) => x.rotte) }, { nome: "Un anno fa", colore: COLORI.arancio, valori: andamento.map((x) => x.unAnnoFa) }]} />
-              <VediNumeri file={`Andamento rotte ${scelta ?? "tutte le station"}`} colonne={["Settimana", "Rotte fatte", "Previste da Amazon", "Un anno fa"]} formati={[null, "numero", "numero", "numero"]}
-                righe={andamento.map((x) => [`${numeroSettimana(x.domenica)} (${dalAl(x.domenica, new Date(Date.parse(`${x.domenica}T12:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10))})`, x.rotte, x.previste, x.unAnnoFa])}
-                totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa")]} nota="I numeri sotto il grafico sono le settimane Amazon, da domenica a sabato. Dove c'è «—» il dato non copre tutti i giorni della settimana: manca, non è zero." />
+              <LineeSerie altezza={220} descrizione={`${tipo ? NOME_TIPO_ANDAMENTO[tipo] : "Rotte"}: fatte, previste da Amazon e di un anno fa${dove}, settimana per settimana`}
+                periodi={andamento.map((x, i) => ({ chiave: x.domenica, etichetta: String(numeroSettimana(x.domenica)), stretta: i % 2 === (andamento.length - 1) % 2 ? String(numeroSettimana(x.domenica)) : "", nome: `Settimana ${numeroSettimana(x.domenica)}, ${dalAl(x.domenica, fine(x.domenica))}`, nota: x.nota ?? undefined }))}
+                serie={[{ nome: "Previste da Amazon", colore: "#8a95a5", valori: andamento.map((x) => x.previste) }, { nome: tipo ? `${NOME_TIPO_ANDAMENTO[tipo]} fatte` : "Rotte fatte", colore: COLORI.blu, valori: andamento.map((x) => x.rotte) }, { nome: "Un anno fa", colore: COLORI.arancio, valori: andamento.map((x) => x.unAnnoFa) }]} />
+              {tipo === "cargo" && <p className="mt-1 text-xs text-ink-muted">Micro cargo: cargo bike (due blocchi fanno una rotta) e Micro Oversize insieme. Nelle previste Amazon scrive solo il cargo bike.</p>}
+              {tipo ? (
+                <VediNumeri file={`Andamento ${NOME_TIPO_ANDAMENTO[tipo]} ${scelta ?? "tutte le station"}`} colonne={["Settimana", `${NOME_TIPO_ANDAMENTO[tipo]} fatte`, "Previste da Amazon", "Un anno fa"]} formati={[null, fNum, "numero", fNum]}
+                  righe={andamento.map((x) => [`${numeroSettimana(x.domenica)} (${dalAl(x.domenica, fine(x.domenica))})`, x.rotte, x.previste, x.unAnnoFa])}
+                  totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa")]} nota="I numeri sotto il grafico sono le settimane Amazon, da domenica a sabato. Dove c'è «—» il dato non copre tutti i giorni della settimana: manca, non è zero." />
+              ) : (
+                <>
+                  {tipiQui.length > 1 && (
+                    <div className="mt-4">
+                      <h3 className="mb-1 text-[13px] font-semibold text-ink">Di cosa sono fatte, settimana per settimana</h3>
+                      <ColonnePezzi altezza={180} formato={tipiQui.some((t) => diTipo(t).some((x) => x.rotte !== null && !Number.isInteger(x.rotte))) ? "numero1" : "numero"} descrizione={`Le rotte fatte${dove} divise per tipo, settimana per settimana`}
+                        serie={tipiQui.map((t) => ({ nome: NOME_TIPO_ANDAMENTO[t], colore: COLORE_TIPO[t] }))}
+                        periodi={andamento.map((x, i) => { const parti = tipiQui.map((t) => diTipo(t)[i]?.rotte ?? null), pieno = parti.every((v) => v !== null); return { chiave: x.domenica, etichetta: String(numeroSettimana(x.domenica)), nome: `Settimana ${numeroSettimana(x.domenica)}, ${dalAl(x.domenica, fine(x.domenica))}`, parti, pieno, nota: pieno ? undefined : "Per questa settimana non so dividere tutte le rotte per tipo." }; })} />
+                    </div>
+                  )}
+                  <VediNumeri file={`Andamento rotte ${scelta ?? "tutte le station"}`} colonne={["Settimana", "Rotte fatte", "Previste da Amazon", "Un anno fa", ...tipiQui.map((t) => NOME_TIPO_ANDAMENTO[t])]} formati={[null, fNum, "numero", fNum, ...tipiQui.map(() => fNum)]}
+                    righe={andamento.map((x, i) => [`${numeroSettimana(x.domenica)} (${dalAl(x.domenica, fine(x.domenica))})`, x.rotte, x.previste, x.unAnnoFa, ...tipiQui.map((t) => diTipo(t)[i]?.rotte ?? null)])}
+                    totale={["Totale", somma("rotte"), somma("previste"), somma("unAnnoFa"), ...tipiQui.map((t) => somma("rotte", diTipo(t)))]} nota="I numeri sotto il grafico sono le settimane Amazon, da domenica a sabato. Le colonne dei tipi sono le rotte fatte: sommate danno «Rotte fatte». Dove c'è «—» il dato non copre tutti i giorni della settimana: manca, non è zero." />
+                </>
+              )}
             </div>
-            <p className="mt-3 text-[13px] font-semibold text-ink-muted">{s.inCorso ? "Questa settimana fino a ieri" : "L'ultima settimana completa"}, {periodo}{dove}:</p>
+            <p className="mt-3 text-[13px] font-semibold text-ink-muted">{s.inCorso ? "Questa settimana fino a ieri" : "L'ultima settimana completa"}, {periodo}{dove}{tipo ? <>, le {cheRotte}{rTipo && rTipo.giorni.length ? <> (<span className="tabular-nums">{fmt(rTipo.rotte, Number.isInteger(rTipo.rotte) ? "numero" : "numero1")}</span>)</> : null}</> : null}:</p>
             <ul className="flex flex-col">
               {/* settimana non finita: si confronta fino allo stesso giorno, e lo si dice */}
-              <RotteAllora c={r.settimanaPrima} di={s.inCorso ? "della settimana prima, negli stessi giorni" : "della settimana prima"} />
-              {r.annoPrima.allora === null ? <Frase>Di un anno fa non ho le rotte{dove}.</Frase> : <RotteAllora c={r.annoPrima} di={s.inCorso ? "di un anno fa, negli stessi giorni" : "di un anno fa, nella stessa settimana"} />}
-              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Frase>La mattina Amazon ne ha annullate <b className="tabular-nums">{num(tagli.adesso)}</b>.<Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")}{s.inCorso ? ", negli stessi giorni" : ""})</Nota></Frase>}
+              {tipo && (!rTipo || !rTipo.giorni.length) && <Frase>Di questa settimana non so ancora dividere le rotte per tipo.</Frase>}
+              <RotteAllora c={(rTipo ?? r).settimanaPrima} di={s.inCorso ? "della settimana prima, negli stessi giorni" : "della settimana prima"} />
+              {(rTipo ?? r).annoPrima.allora === null ? <Frase>Di un anno fa non ho le {cheRotte}{dove}.</Frase> : <RotteAllora c={(rTipo ?? r).annoPrima} di={s.inCorso ? "di un anno fa, negli stessi giorni" : "di un anno fa, nella stessa settimana"} />}
+              {tagli.adesso !== null && (tagli.prima !== null || tagli.anno !== null) && <Frase>La mattina Amazon ne ha annullate <b className="tabular-nums">{num(tagli.adesso)}</b>.<Nota>({[tagli.prima !== null ? `la settimana prima ${num(tagli.prima)}` : null, tagli.anno !== null ? `un anno fa ${num(tagli.anno)}` : null].filter(Boolean).join(", ")}{s.inCorso ? ", negli stessi giorni" : ""}{tipo ? "; le annullate sono di tutti i tipi insieme" : ""})</Nota></Frase>}
             </ul>
             {puoAprire(user, "/panoramica") && <Link href={`/panoramica${scelta ? `?rds=${scelta}` : ""}`} className="mt-auto pt-3 text-sm font-semibold text-brand hover:underline">Vedi anche la previsione delle prossime settimane <span aria-hidden>→</span></Link>}
           </section>
