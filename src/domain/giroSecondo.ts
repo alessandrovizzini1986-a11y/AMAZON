@@ -54,3 +54,17 @@ export function frasiSecondoGiro(g: SecondoGiro): string[] {
     g.letture ? `Dati che mancavano: ${g.letture === 1 ? "1 lettura" : `${n(g.letture)} letture`}, ${n(g.righe)} righe salvate.` : "Dati dei giorni passati: già tutti nel sito.",
   ];
 }
+
+/**
+ * Una lettura non riuscita si riprova **una volta sola, alla fine dello stesso giro** (titolare 22/12/2026, dopo un giro in cui
+ * la pagina di Amazon non aveva risposto alla prima domanda e subito dopo a tutte le altre): solo se Amazon non ha risposto
+ * (stato 0) o il portale ha dato un errore suo (5xx). Un blocco (login, captcha, 403) non si riprova mai: lì il giro si ferma.
+ * Gli altri errori (4xx) non cambiano riprovando un minuto dopo.
+ */
+export const siRiprova = (r: { status: number; blocco?: string }): boolean => !r.blocco && (r.status === 0 || r.status >= 500);
+
+/** La frase di fine giro sulle letture riprovate e riuscite; quelle rimaste fallite le dice la frase degli errori. */
+export function fraseRiprovate(riuscite: number): string {
+  if (riuscite <= 0) return "";
+  return riuscite === 1 ? "Una lettura non aveva risposto: l'ho riprovata alla fine ed è andata bene." : `${n(riuscite)} letture non avevano risposto: le ho riprovate alla fine e sono andate bene.`;
+}

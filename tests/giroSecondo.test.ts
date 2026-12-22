@@ -43,3 +43,33 @@ describe("secondo giro della giornata: dice solo quello che è nuovo", () => {
     expect(fraseApertura("14:32", 1)).toContain("1 lettura");
   });
 });
+
+describe("una lettura non riuscita si riprova una volta alla fine del giro", () => {
+  it("si riprova se Amazon non ha risposto o il portale ha dato un errore suo", async () => {
+    const { siRiprova } = await import("@/domain/giroSecondo");
+    expect(siRiprova({ status: 0 })).toBe(true);
+    expect(siRiprova({ status: 502 })).toBe(true);
+    expect(siRiprova({ status: 200 })).toBe(false);
+    expect(siRiprova({ status: 404 })).toBe(false);
+  });
+  it("un blocco di Amazon non si riprova mai", async () => {
+    const { siRiprova } = await import("@/domain/giroSecondo");
+    expect(siRiprova({ status: 403, blocco: "403" })).toBe(false);
+    expect(siRiprova({ status: 200, blocco: "captcha" })).toBe(false);
+    expect(siRiprova({ status: 0, blocco: "login" })).toBe(false);
+  });
+  it("la frase dice solo le letture riprovate e riuscite", async () => {
+    const { fraseRiprovate } = await import("@/domain/giroSecondo");
+    expect(fraseRiprovate(0)).toBe("");
+    expect(fraseRiprovate(1)).toContain("l'ho riprovata alla fine ed è andata bene");
+    expect(fraseRiprovate(3)).toContain("3 letture");
+  });
+  it("il giro riprova con la regola, una volta sola, e mai dopo un blocco", async () => {
+    const { readFileSync } = await import("node:fs");
+    const giro = readFileSync("src/app/giro-portale/GiroClient.tsx", "utf8");
+    expect(giro).toContain("if (!ultima && siRiprova(r))");
+    expect(giro).toContain("leggiDato(c, true)");
+    expect(giro).toContain("leggiOggi(s, true)");
+    expect(giro).toContain("if (h?.fermato)");
+  });
+});
