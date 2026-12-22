@@ -8,7 +8,7 @@ import { chiudiGiro, fattureDaPrendere, importaHarmony, pianoGiro, pianoHarmony,
 import type { AzioniGiro } from "./azioni";
 import { giroFatture, type EsitoFatture } from "./fatture";
 import { giroHarmony, type EsitoHarmony } from "./harmony";
-import { fraseApertura, frasiSecondoGiro, nienteDiNuovo, type SecondoGiro } from "@/domain/giroSecondo";
+import { fraseApertura, fraseRiprovate, frasiSecondoGiro, nienteDiNuovo, siRiprova, type SecondoGiro } from "@/domain/giroSecondo";
 import { ancoraApp, appDaAggiornare, versioneAppDaSaluto, type AncoraApp } from "@/domain/appAndroid";
 
 type Risposta = Extract<MessaggioPortale, { tipo: "risposta" }>;
@@ -138,35 +138,66 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
           if (l.fonte === "rotte_giorno") esito.righeRotte += r.salvate;
           for (const p of l.periodi) if (/^\d{4}-\d{2}-\d{2}$/.test(p)) { if (!esito.periodoDa || p < esito.periodoDa) esito.periodoDa = p; if (p > esito.periodoA) esito.periodoA = p; }
         };
-        let silenzi = 0, rotteOggi = 0, righeDati = 0;
-        for (const c of piano.chiamate) {
+        let silenzi = 0, rotteOggi = 0, righeDati = 0, riprovateBene = 0;
+        // una lettura senza risposta (o con un errore del portale) si riprova una volta, alla fine del giro: `siRiprova`
+        const allaFine: { cosa: string; riprova: () => Promise<number> }[] = [];
+        const rimando = (cosa: string, riprova: () => Promise<number>) => {
+          allaFine.push({ cosa, riprova }); setTotali((x) => x + 1);
+          log(`${cosa}: nessuna risposta dalla pagina di Amazon, la riprovo alla fine del giro`);
+        };
+        /** Due letture di fila senza risposta: la pagina di Amazon non c'è più, il giro si ferma. */
+        const silenzio = (r: Risposta) => {
+          silenzi = r.status === 0 ? silenzi + 1 : 0;
+          if (silenzi >= MAX_SILENZI) { esito.fermato = "muta"; throw new Error(BLOCCHI.muta); }
+        };
+        type Chiamata = PianoGiro["chiamate"][number];
+        const leggiDato = async (c: Chiamata, ultima: boolean): Promise<number> => {
+          const cosa = `${c.fonte} ${c.stazione} ${c.da}`;
           const r = await leggi(c.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
           if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
-          silenzi = r.status === 0 ? silenzi + 1 : 0;
-          if (silenzi >= MAX_SILENZI) { esito.fermato = "muta"; throw new Error(BLOCCHI.muta); }
-          if (r.status === 0) { log(`${c.fonte} ${c.stazione} ${c.da}: nessuna risposta dalla pagina di Amazon`, "errore"); continue; }
-          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`${c.fonte} ${c.stazione} ${c.da}: errore ${r.status}`, "errore"); continue; }
+          if (!ultima) silenzio(r);
+          if (!ultima && siRiprova(r)) { rimando(cosa, () => leggiDato(c, true)); return r.status; }
+          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(r.status === 0 ? `${cosa}: nessuna risposta dalla pagina di Amazon` : `${cosa}: errore ${r.status}`, "errore"); return r.status; }
           let righe = mappa(c.fonte, c.stazione, r.body, c.dataSetId);
           if (c.fonte === "rotte_giorno") righe = righe.map((x) => ({ data: c.da, ...x }));
           await salva(lotto(c, righe));
           righeDati += righe.length;
           log(`${c.fonte} · ${c.stazione} · ${c.da === c.a ? c.da : `${c.da} → ${c.a}`}: ${righe.length} righe`, "ok");
-        }
-        for (const s of modoFile ? [] : piano.oggiStazioni) {
+          return 200;
+        };
+        type Oggi = PianoGiro["oggiStazioni"][number];
+        const leggiOggi = async (s: Oggi, ultima: boolean): Promise<number> => {
           const r = await leggi(s.richiesta);
           esito.chiamate++; setFatte((x) => x + 1);
           if (r.blocco) { esito.fermato = r.blocco; throw new Error(BLOCCHI[r.blocco]); }
-          const c = { fonte: "rotte_oggi", stazione: s.stazione, periodi: [piano.oggi] };
-          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); continue; }
+          const c = { fonte: "rotte_oggi", stazione: s.stazione, periodi: [piano!.oggi] };
+          if (!ultima) silenzio(r);
+          if (!ultima && siRiprova(r)) { rimando(`rotte di oggi · ${s.stazione}`, () => leggiOggi(s, true)); return r.status; }
+          if (r.status !== 200) { esito.errori++; await salva(lotto(c, [], r.errore || `HTTP ${r.status}`)); log(`rotte di oggi · ${s.stazione}: ${r.status === 0 ? "nessuna risposta dalla pagina di Amazon" : `errore ${r.status}`}`, "errore"); return r.status; }
           const righe = mappaRotte(s.stazione, r.body).map((x) => ({ data: piano!.oggi, ...x }));
           await salva(lotto(c, righe));
           // contate come le tiene il sito (una riga per codice di rotta), per dire se sono cambiate dal giro di prima
           const codici = new Set(righe.map((x) => String((x as Record<string, unknown>).route_code ?? "")).filter(Boolean)).size;
           rotteOggi += codici;
-          const prima = piano.rotteOggiPrima?.[s.stazione];
+          const prima = piano!.rotteOggiPrima?.[s.stazione];
           log(`rotte di oggi · ${s.stazione}: ${codici}${prima === undefined ? "" : codici === prima ? " (come prima)" : ` (prima ${prima})`}`, "ok");
-        }
+          return 200;
+        };
+        /** Le letture rimandate, una volta sola. Se la pagina di Amazon tace ancora, le altre non si provano: restano errori. */
+        const riprova = async () => {
+          let muta = false;
+          for (const x of allaFine.splice(0)) {
+            if (muta) { esito.errori++; setFatte((y) => y + 1); log(`${x.cosa}: non riprovata, la pagina di Amazon non risponde`, "errore"); continue; }
+            log(`${x.cosa}: riprovo…`);
+            const stato = await x.riprova();
+            if (stato === 200) riprovateBene++;
+            if (stato === 0) muta = true;
+          }
+        };
+        for (const c of piano.chiamate) await leggiDato(c, false);
+        for (const s of modoFile ? [] : piano.oggiStazioni) await leggiOggi(s, false);
+        if (modoFile) await riprova();
         if (modoFile) {
           setFine(`Giro di recupero finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe nel file${esito.errori ? `, ${esito.errori} errori` : ""}. Il file è nei Download: mandalo per il controllo prima di caricarlo. Puoi chiudere questa finestra.`);
           return;
@@ -184,6 +215,9 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
             esito.harmony = { modo: h.modo, letti: h.letti, giorni: h.giorni, errori: h.errori, fermato: h.fermato ?? null };
           } catch (e) { log(`Harmony non letto: ${e instanceof Error ? e.message.slice(0, 200) : e}. Il resto del giro è salvo.`, "errore"); }
         }
+        // per ultime, le letture che non avevano risposto (non dopo un blocco di Amazon: lì ci si ferma)
+        if (h?.fermato) { for (const x of allaFine.splice(0)) { esito.errori++; setFatte((y) => y + 1); log(`${x.cosa}: non riprovata, Amazon ha fermato il giro`, "errore"); } }
+        else await riprova();
         const secondo: SecondoGiro = {
           giaFattoAlle: piano.giaFattoAlle, letture: piano.chiamate.length, righe: righeDati, rotteOggi,
           rotteOggiPrima: piano.rotteOggiPrima ? Object.values(piano.rotteOggiPrima).reduce((t, x) => t + x, 0) : null,
@@ -193,6 +227,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         senzaNovita = niente;
         const frasi = niente ? [...frasiSecondoGiro(secondo), telefono ? "Premi «Chiudi» per tornare al portale." : inApp ? "Tocca «Chiudi» in alto." : "Puoi chiudere questa finestra."] : [
           ...(piano.giaFattoAlle ? frasiSecondoGiro(secondo) : [`Giro finito: ${esito.chiamate} letture, ${esito.salvate.toLocaleString("it-IT")} righe salvate${esito.errori ? `, ${esito.errori} errori (si riprovano al prossimo giro)` : ""}.`]),
+          fraseRiprovate(riprovateBene),
           piano.giaFattoAlle && esito.errori ? `${esito.errori === 1 ? "1 lettura non riuscita: si riprova" : `${esito.errori} letture non riuscite: si riprovano`} al prossimo giro.` : "",
           `Fatture nuove: ${f.nuove}${f.nuove ? " (le trovi in Fatture → Importa, riquadro «Arrivate dal giro del portale»)" : ""}${f.errori ? `, ${f.errori} da caricare a mano (vedi le righe rosse qui sotto)` : ""}${f.rimandate ? `, ${f.rimandate} al prossimo giro` : ""}.`,
           h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in Dati Amazon)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (si riprova)" : `${h.errori} non letti (si riprovano)`}` : ""}${h.fermato ? `. Amazon ha fermato Harmony (${h.fermato}): il resto del giro è salvo` : ""}.` : "",
