@@ -76,14 +76,16 @@ describe("registro di completezza: riepiloghi", () => {
 });
 
 describe("certificati di malattia nel registro", () => {
-  it("ogni giorno di rilascio è dovuto entro 4 giorni: la stessa soglia di «chi è in malattia oggi»", async () => {
+  it("ogni giorno di rilascio è dovuto entro 8 giorni (un file a settimana): la stessa soglia di «chi è in malattia oggi»", async () => {
     const { DOMINIO, cellaGiorni } = await import("@/domain/completezza");
     const { GIORNI_REGISTRO_FRESCO } = await import("@/domain/personale/certificati");
     const d = DOMINIO.certificati;
     expect(d.tipo).toBe("giorno"); expect(d.ritardo).toBe(GIORNI_REGISTRO_FRESCO); expect(d.gruppo).toBe("Persone");
-    // registro al 18/12, oggi 20/12: in regola; oggi 24/12: mancano i giorni dal 19
+    expect(GIORNI_REGISTRO_FRESCO).toBe(8);
+    // registro al 18/12: oggi 20/12 e ancora il 26/12 è in regola (il file della settimana può non essere arrivato); dal 27/12 manca il 19
     expect(cellaGiorni(d, "2026-12", "2026-12-20", "2026-12-18").stato).toBe("parziale");
-    expect(cellaGiorni(d, "2026-12", "2026-12-24", "2026-12-18").stato).toBe("mancante");
+    expect(cellaGiorni(d, "2026-12", "2026-12-26", "2026-12-18").stato).toBe("parziale");
+    expect(cellaGiorni(d, "2026-12", "2026-12-27", "2026-12-18").stato).toBe("mancante");
     expect(cellaGiorni(d, "2026-11", "2026-12-20", "2026-11-30").stato).toBe("ok");
   });
 });
