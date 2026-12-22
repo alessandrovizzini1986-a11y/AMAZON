@@ -6,6 +6,7 @@ import { Dropzone } from "@/components/Dropzone";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { mesePresenzeGls } from "@/domain/gls/presenze";
 import { giorniGls, type EsitoMalattiaGls } from "@/domain/gls/malattia";
+import { fraseCertificato } from "@/domain/personale/malattiaTracking";
 import { archivia, riprendi } from "@/lib/archivioFile";
 import { scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
@@ -49,6 +50,7 @@ const FARE: Record<CodiceGls, string> = {
   DISPARI: "Manca un'entrata o un'uscita: le ore timbrate non si possono calcolare.",
   ORE_SOPRA: "Nel file ci sono più ore di quelle passate tra entrata e uscita.",
   ORE_SOTTO: "È rimasto timbrato molto più a lungo delle ore scritte: straordinario non imputato, o uscita timbrata tardi.",
+  MAL_GIRO: "Da verificare subito: o non era malato e il file presenze è sbagliato, o qualcun altro ha fatto il giro al suo posto.",
   LAV_MAL: "Controlla se ha lavorato davvero: se no, nel file presenze va messa la malattia.",
   ASS_MAL: "Di regola va messa la malattia. Se resta così, serve sapere perché.",
   MAL_CERT: "Se era un'altra assenza va corretto il file presenze; se era malattia serve il certificato.",
@@ -156,15 +158,19 @@ export function VerificaGlsClient() {
     if (!f.presenze || !fino) { setMal({ stato: "", esito: null }); return; }
     let vivo = true;
     setMal((m) => ({ ...m, stato: "attesa" }));
-    malattieGls({ mese: f.presenze.dati.mese, finoA: fino, persone: giorniGls(f.presenze.dati, fino) })
+    malattieGls({ mese: f.presenze.dati.mese, finoA: fino, persone: giorniGls(f.presenze.dati, fino), inGiro: (base?.richieste ?? []).filter((r) => r.codice === "MAL_GIRO" && r.data && /^[A-Z0-9]{16}$/.test(r.cf)).map((r) => ({ cf: r.cf, giorno: r.data! })) })
       .then((e) => { if (vivo) setMal({ stato: e ? "ok" : "negato", esito: e }); })
       .catch(() => { if (vivo) setMal({ stato: "errore", esito: null }); });
     return () => { vivo = false; };
-  }, [f.presenze, fino]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.presenze, fino, base]);
   const esito = useMemo(() => {
     if (!base) return null;
     const ordine = Object.keys(AREA) as CodiceGls[];
-    const richieste = [...base.richieste, ...(mal.esito?.righe ?? [])].sort((a, b) => ordine.indexOf(a.codice) - ordine.indexOf(b.codice) || a.nome.localeCompare(b.nome) || (a.data ?? "").localeCompare(b.data ?? ""));
+    // «malattia nel file, ma era in giro»: il sito ci aggiunge se per quel giorno il certificato c'è
+    const stato = new Map((mal.esito?.giro ?? []).map((x) => [`${x.cf}|${x.giorno}`, x.stato]));
+    const mie = base.richieste.map((r) => (r.codice === "MAL_GIRO" && stato.has(`${r.cf}|${r.data}`) ? { ...r, breve: `${r.breve}${fraseCertificato(stato.get(`${r.cf}|${r.data}`)!)}` } : r));
+    const richieste = [...mie, ...(mal.esito?.righe ?? [])].sort((a, b) => ordine.indexOf(a.codice) - ordine.indexOf(b.codice) || a.nome.localeCompare(b.nome) || (a.data ?? "").localeCompare(b.data ?? ""));
     return { ...base, richieste };
   }, [base, mal.esito]);
   const riepilogo = useMemo(() => (esito ? riepilogoVerificaGls(esito) : []), [esito]);
@@ -233,6 +239,10 @@ export function VerificaGlsClient() {
             </p>
           </section>
 
+          {esito.richieste.some((r) => r.codice === "MAL_GIRO") && (
+            <p role="alert" className="rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">Da verificare subito: {(() => { const n = new Set(esito.richieste.filter((r) => r.codice === "MAL_GIRO").map((r) => r.cf)).size; return n === 1 ? "una persona è segnata" : `${n} persone sono segnate`; })()} in malattia nel file presenze, ma quel giorno nel log {new Set(esito.richieste.filter((r) => r.codice === "MAL_GIRO").map((r) => r.cf)).size === 1 ? "era" : "erano"} in giro. Le trovi sotto, in «Malattia e certificati».</p>
+          )}
+
           {AREE.map((a) => {
             const voci = riepilogo.filter((r) => r.area === a.id);
             const spenta = (a.id === "TIMBRATURE" && !esito.conTimbrature) || (a.id === "ZUCCHETTI" && !esito.conZucchetti) || (a.id === "LOG" && !esito.conLog);
@@ -243,7 +253,8 @@ export function VerificaGlsClient() {
                   <p className="text-sm text-ink-muted">{a.cosa}</p>
                 </div>
                 {a.id === "MALATTIA" && <p className="text-sm">{mal.esito ? <><b>{mal.esito.certificatiFinoAl ? `Certificati arrivati fino al ${gma(mal.esito.certificatiFinoAl)}.` : "Certificati di malattia: non ne è ancora arrivato nessuno."}</b>{" "}<span className="text-ink-muted">{mal.esito.persone} dipendenti confrontati, {mal.esito.conMalattia} con almeno un giorno di malattia nel file.{mal.esito.nonGiudicabili > 0 && ` ${mal.esito.nonGiudicabili} ${mal.esito.nonGiudicabili === 1 ? "giorno di malattia non si può" : "giorni di malattia non si possono"} ancora giudicare: i certificati di quei giorni non sono arrivati.`}</span></> : null}</p>}
-                {a.id === "MALATTIA" && mal.stato !== "ok" ? <p className="card p-3 text-sm text-ink-muted">{mal.stato === "negato" ? "Il confronto con i certificati lo vede solo chi fa i controlli delle presenze." : mal.stato === "errore" ? "Non sono riuscito a fare il confronto con i certificati: ricarica la pagina." : "Confronto con i certificati in corso…"}</p>
+                {a.id === "MALATTIA" && mal.stato !== "ok" && <p className="card p-3 text-sm text-ink-muted">{mal.stato === "negato" ? "Il confronto con i certificati lo vede solo chi fa i controlli delle presenze." : mal.stato === "errore" ? "Non sono riuscito a fare il confronto con i certificati: ricarica la pagina." : "Confronto con i certificati in corso…"}</p>}
+                {a.id === "MALATTIA" && mal.stato !== "ok" && !voci.length ? null
                   : spenta ? <p className="card p-3 text-sm text-ink-muted">Carica il file per fare questo controllo.</p>
                   : !voci.length ? <p className="card p-3 text-sm text-green-800">Niente da segnalare.</p>
                   : voci.map((v) => {

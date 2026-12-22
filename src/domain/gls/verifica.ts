@@ -314,13 +314,15 @@ export type CodiceGls =
   | "LOG_ORE_SOTTO" // giro molto più lungo delle ore nel file
   | "LOG_SENZA_NOME" // driver del log che non si riconosce nel file presenze
   // malattia: file presenze contro certificati. Le calcola il sito (src/domain/gls/malattia.ts), non questa verifica
-  | "LAV_MAL" | "ASS_MAL" | "MAL_CERT";
+  | "LAV_MAL" | "ASS_MAL" | "MAL_CERT"
+  // malattia nel file presenze e, lo stesso giorno, in giro nel log: le due cose non possono essere vere insieme (questa nasce qui)
+  | "MAL_GIRO";
 export type AreaGls = "PRESENZE" | "ZUCCHETTI" | "LOG" | "MALATTIA" | "TIMBRATURE";
 export const AREA: Record<CodiceGls, AreaGls> = {
   VUOTO: "PRESENZE", MANCANO: "PRESENZE", TROPPE: "PRESENZE", FUORI_CONTRATTO: "PRESENZE", ORARIO: "PRESENZE", RIPOSO: "PRESENZE",
   NON_IN_ZUCCHETTI: "ZUCCHETTI", NON_IN_PRESENZE: "ZUCCHETTI", PT_DIVERSO: "ZUCCHETTI",
   LOG_SENZA_ORE: "LOG", ORE_SENZA_LOG: "LOG", LOG_ORE_SOPRA: "LOG", LOG_ORE_SOTTO: "LOG", LOG_SENZA_NOME: "LOG",
-  LAV_MAL: "MALATTIA", ASS_MAL: "MALATTIA", MAL_CERT: "MALATTIA",
+  MAL_GIRO: "MALATTIA", LAV_MAL: "MALATTIA", ASS_MAL: "MALATTIA", MAL_CERT: "MALATTIA",
   MAI_TIMBRA: "TIMBRATURE", NON_TIMBRA: "TIMBRATURE", TIMBRA_SENZA_ORE: "TIMBRATURE", DISPARI: "TIMBRATURE", ORE_SOPRA: "TIMBRATURE", ORE_SOTTO: "TIMBRATURE",
 };
 export const TITOLO: Record<CodiceGls, string> = {
@@ -330,7 +332,7 @@ export const TITOLO: Record<CodiceGls, string> = {
   LOG_SENZA_ORE: "In giro nel log, senza ore nel file presenze", ORE_SENZA_LOG: "Ore nel file presenze, ma nel log non c'è",
   LOG_ORE_SOPRA: "Ore nel file più lunghe del giro", LOG_ORE_SOTTO: "Giro più lungo delle ore nel file", LOG_SENZA_NOME: "Driver del log non riconosciuto",
   DISPARI: "Manca un'entrata o un'uscita", ORE_SOPRA: "Ore imputate più di quelle timbrate", ORE_SOTTO: "Presenza timbrata più lunga delle ore imputate",
-  LAV_MAL: "Ore di lavoro, ma risulta in malattia", ASS_MAL: "Ferie o permesso, ma risulta in malattia", MAL_CERT: "Malattia senza certificato",
+  MAL_GIRO: "Malattia nel file presenze, ma era in giro", LAV_MAL: "Ore di lavoro, ma risulta in malattia", ASS_MAL: "Ferie o permesso, ma risulta in malattia", MAL_CERT: "Malattia senza certificato",
 };
 /**
  * I confronti sulle ore (quante ne ha fatte, non se c'era): per ora non servono (titolare 22/12/2026: «per ora mi interessa
@@ -438,7 +440,9 @@ export function verificaGls(x: { giornaliero: GiornalieroGls; zucchetti?: Zucche
       // ── Log giornaliero: chi è uscito in giro quel giorno
       if (conL) {
         const giro = logPer.get(cf)?.get(g.data);
-        if (giro && !g.oreLavorate) push("LOG_SENZA_ORE", p, g.data, `nel log è in giro${giro.da !== null ? ` (${hhmm(giro.da)}–${hhmm(giro.a)})` : ""}, nel file presenze 0 h${giust ? `: c'è scritto ${Object.keys(g.giustificativi).join(", ").toLowerCase()}` : ""}`, giro.ore ?? undefined);
+        // malattia nel file presenze e in giro nel log (caso scuola del titolare, 22/12/2026): riga a parte, da guardare subito
+        if (giro && !g.oreLavorate && (g.giustificativi.Malattia ?? 0) > 0) push("MAL_GIRO", p, g.data, `nel file presenze è segnata malattia, ma nel log quel giorno è in giro${giro.da !== null ? ` (${hhmm(giro.da)}–${hhmm(giro.a)})` : ""}: da verificare subito.`, giro.ore ?? undefined);
+        else if (giro && !g.oreLavorate) push("LOG_SENZA_ORE", p, g.data, `nel log è in giro${giro.da !== null ? ` (${hhmm(giro.da)}–${hhmm(giro.a)})` : ""}, nel file presenze 0 h${giust ? `: c'è scritto ${Object.keys(g.giustificativi).join(", ").toLowerCase()}` : ""}`, giro.ore ?? undefined);
         else if (!giro && g.oreLavorate > 0 && giorniLog.has(g.data) && logPer.has(cf)) push("ORE_SENZA_LOG", p, g.data, `${n1(g.oreLavorate)} h nel file presenze, ma quel giorno nel log non c'è`, g.oreLavorate);
         else if (giro && giro.ore !== null && g.oreLavorate > 0) {
           const orari = `${hhmm(giro.da)}–${hhmm(giro.a)}`, pausaAttesa = giro.ore >= 6 ? pausa / 60 : 0;

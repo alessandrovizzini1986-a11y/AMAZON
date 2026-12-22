@@ -5,7 +5,7 @@
  * righe della Verifica GLS. Solo i dipendenti (i somministrati non sono nel registro dei certificati).
  * Una riga dice il giorno e cosa non torna, niente del certificato.
  */
-import type { ControlloGiorni, Lettera, PersonaGiorni, RigaGiorni } from "@/domain/personale/malattiaTracking";
+import type { ControlloGiorni, Lettera, PersonaGiorni, RigaGiorni, StatoCertificato } from "@/domain/personale/malattiaTracking";
 import { blocchiDiGiorni } from "@/domain/presenze/verificaMalattia";
 import type { CodiceGls, GiornalieroGls, GiornoGls, RichiestaGls } from "./verifica";
 
@@ -46,10 +46,11 @@ const TESTO: Record<"LAV_MAL" | "ASS_MAL" | "MAL_CERT", (uno: boolean, cosa: str
 };
 
 /** Dal confronto alle righe della Verifica GLS: una per persona, tipo e blocco di giorni di fila. */
-export function richiesteMalattiaGls(c: ControlloGiorni, tipoPersona = "SIC"): RichiestaGls[] {
+export function richiesteMalattiaGls(c: ControlloGiorni, tipoPersona = "SIC", salta: ReadonlySet<string> = new Set()): RichiestaGls[] {
   const out: RichiestaGls[] = [];
   const aggiungi = (codice: "LAV_MAL" | "ASS_MAL" | "MAL_CERT", righe: RigaGiorni[]) => {
-    for (const r of righe) for (const b of blocchiDiGiorni(r.giorni.filter((g) => g.startsWith(c.mese)))) {
+    // `salta` = giorni («cf|giorno») già detti da «malattia nel file presenze, ma era in giro»
+    for (const r of righe) for (const b of blocchiDiGiorni(r.giorni.filter((g) => g.startsWith(c.mese) && !salta.has(`${r.cf}|${g}`)))) {
       const primo = b[0], ultimo = b[b.length - 1], uno = b.length === 1;
       out.push({
         chiave: `${c.mese}|GLS|${r.cf}|${codice}|${primo}`, codice: codice as CodiceGls, cf: r.cf, nome: r.nome, tipo: tipoPersona, data: primo,
@@ -72,4 +73,6 @@ export type EsitoMalattiaGls = {
   certificatiFinoAl: string | null; giudicatoFinoAl: string | null;
   /** giorni di malattia che non si possono ancora giudicare (certificati non arrivati) */
   nonGiudicabili: number;
+  /** per i giorni chiesti («malattia nel file, ma era in giro»): se il certificato c'è, non c'è o non è ancora arrivato */
+  giro: { cf: string; giorno: string; stato: StatoCertificato }[];
 };

@@ -8,7 +8,7 @@ import { addDays, weekday } from "@/domain/presenze/grid";
 import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { ETICHETTA_STATO, ETICHETTA_TIPO, GRUPPI_TIPO, ORDINE_TIPO, gruppoDi, personeDelMese, richiesteDaAmazon, tettoAccordo, verificaOre, type EsitoVerifica, type Richiesta, type Stato, type TipoRichiesta } from "@/domain/presenze/verifica";
 import { caricaDatiMese, giorniMandati } from "@/lib/presenze/carica";
-import { fraseMalattia, TIPI_MALATTIA } from "@/domain/presenze/verificaMalattia";
+import { fraseMalattia, TIPO_MAL_AMAZON } from "@/domain/presenze/verificaMalattia";
 import { Esplodi } from "@/components/Esplodi";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
@@ -197,9 +197,19 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
 
       {avvisi.length > 0 && <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{avvisi.map((e, i) => <li key={i}>• {e}</li>)}</ul>}
 
+      {(() => {
+        const subito = righe.filter((r) => r.tipo === TIPO_MAL_AMAZON && r.stato === "DA_FARE"), persone = new Set(subito.map((r) => `${r.station}|${r.driver}`)).size;
+        return subito.length ? (
+          <p role="alert" className="rounded-control border border-danger bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
+            Da verificare subito: {persone === 1 ? "una persona è segnata" : `${persone} persone sono segnate`} in malattia nel tracking, ma quel giorno su Amazon {persone === 1 ? "ha" : "hanno"} consegnato.{" "}
+            <button type="button" className="underline" onClick={() => { setFTipo("MALATTIA"); setFStato("APERTE"); document.getElementById("elenco-errori")?.scrollIntoView({ behavior: "smooth" }); }}>Vedi {subito.length === 1 ? "la riga" : `le ${subito.length} righe`}</button>
+          </p>
+        ) : null;
+      })()}
+
       <SigleDaSpiegare trovate={sigle} />
 
-      <ComeLeggereMalattia ops={!!ops} finoAl={certificatiFinoAl} aperte={righe.filter((r) => (TIPI_MALATTIA as readonly string[]).includes(r.tipo) && (r.stato === "DA_FARE" || r.stato === "RICHIESTA")).length} filtra={() => { setFTipo("MALATTIA"); setFStato("APERTE"); }} />
+      <ComeLeggereMalattia ops={!!ops} finoAl={certificatiFinoAl} aperte={righe.filter((r) => gruppoDi(r.tipo) === "MALATTIA" && (r.stato === "DA_FARE" || r.stato === "RICHIESTA")).length} filtra={() => { setFTipo("MALATTIA"); setFStato("APERTE"); }} />
 
       {file.length > 0 && (
         <section className="card overflow-x-auto p-4 md:p-5">
@@ -228,7 +238,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
             {tile("6° giorno di domenica", verifica ? verifica.seiDomenica.length : null, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "", undefined, { cosa: "Quante volte nel mese un driver ha lavorato 5 giorni più la domenica.", da: "L'ultima verifica fatta in questa pagina sui file di tracking delle station. Prima di premere «Fai la verifica» resta a zero.", perche: "È dentro la regola dei 6 giorni su 7, ma è il limite: lo vedi già qui, senza aspettare fine mese." })}
           </section>
 
-          <section data-tour="ops-errori" className="card flex flex-col gap-3 p-4 md:p-5">
+          <section id="elenco-errori" data-tour="ops-errori" className="card flex scroll-mt-28 flex-col gap-3 p-4 md:p-5">
             <div className="flex flex-wrap items-end gap-3">
               <h2 className="mr-auto text-[19px] font-semibold">{ops ? "Errori da correggere" : "Richieste per gli Operation Supervisor"} ({visibili.length})<Guida cosa="Le righe da far verificare agli Operation Supervisor, con lo stato di ognuna." da="il controllo del tracking contro le rotte Amazon e l'Excel con gli stati ricaricato dalle Ops" perche="Ogni riga è una differenza tra ore scritte e rotte fatte: va chiusa prima della busta." /></h2>
               <button type="button" className="btn-secondary h-10" onClick={excel}>Scarica Excel</button> {!ops && <Aiuto k="presenze.verifica.excel" />}
@@ -302,8 +312,9 @@ function ComeLeggereMalattia({ ops, aperte, filtra, finoAl }: { ops: boolean; ap
   return (
     <Esplodi id="malattia" titolo="Malattia e certificati: come leggere queste righe" riassunto={<><b className="text-ink">{arrivati}</b> {aperte ? `${aperte} ${aperte === 1 ? "riga aperta" : "righe aperte"} di questo tipo.` : "Qui c'è scritto cosa vuol dire ogni riga e cosa fare."}</>}>
       <div className="flex flex-col gap-3 text-sm">
-        <p>Dopo ogni verifica il sito guarda, giorno per giorno, se quello che c&apos;è scritto nel tracking dei dipendenti va d&apos;accordo con i certificati di malattia. Dove non va d&apos;accordo nasce una riga nell&apos;elenco qui sotto, come per gli altri errori. Sono <b>tre casi</b>:</p>
-        <ul className="grid gap-3 md:grid-cols-3">
+        <p>Dopo ogni verifica il sito guarda, giorno per giorno, se quello che c&apos;è scritto nel tracking dei dipendenti va d&apos;accordo con i certificati di malattia. Dove non va d&apos;accordo nasce una riga nell&apos;elenco qui sotto, come per gli altri errori. Sono <b>quattro casi</b>; il primo va guardato subito:</p>
+        <ul className="grid gap-3 md:grid-cols-2">
+          <li className="rounded-control border border-danger bg-danger-soft p-3"><b>Malattia nel tracking, ma ha consegnato su Amazon.</b><br />Nel tracking quel giorno è segnata malattia, ma su Amazon risulta una rotta con i pacchi consegnati. Le due cose non possono essere vere insieme. La riga dice anche se per quel giorno il certificato c&apos;è.<br /><span className="text-ink-muted">Cosa fare, subito: {ops ? "capisci chi ha fatto quella rotta. Se ha lavorato lui, nel tracking vanno messe le ore al posto della malattia; se l'ha fatta un altro con il suo accesso, scrivilo nella nota e avvisa l'ufficio." : "chiedi all'OS chi ha fatto quella rotta. Se ha lavorato lui, il tracking va corretto con le ore; se l'ha fatta un altro con il suo accesso, va chiarito."}</span></li>
           <li className="rounded-control border border-line p-3"><b>Ore di lavoro, ma risulta in malattia.</b><br />Nel tracking quel giorno ci sono ore lavorate, ma c&apos;è un certificato che lo copre.<br /><span className="text-ink-muted">Cosa fare: {ops ? "controlla se ha lavorato davvero. Se no, nel tracking metti la malattia. Se sì, scrivilo nella nota: lo guarda l'ufficio." : "chiedi all'OS se ha lavorato davvero. Se no, il tracking va corretto con la malattia."}</span></li>
           <li className="rounded-control border border-line p-3"><b>Ferie o permesso, ma risulta in malattia.</b><br />Nel tracking c&apos;è un&apos;altra assenza (ferie, ROL, permesso, non retribuita) in un giorno coperto da un certificato.<br /><span className="text-ink-muted">Cosa fare: di regola va messa la malattia. Se resta così, {ops ? "scrivi il perché nella nota." : "fatti dire il perché."}</span></li>
           <li className="rounded-control border border-line p-3"><b>Malattia senza certificato.</b><br />Nel tracking è segnata malattia, ma all&apos;azienda non risulta un certificato per quel giorno.<br /><span className="text-ink-muted">Cosa fare: se era un&apos;altra assenza {ops ? "correggi il tracking" : "il tracking va corretto"}; se era malattia serve il certificato {ops ? "(chiedi alla persona il numero e mandalo all'ufficio)." : "(va chiesto alla persona)."}</span></li>

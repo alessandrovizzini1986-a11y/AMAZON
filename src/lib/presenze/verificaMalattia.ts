@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { controlloGiorniMese } from "@/lib/personale/certificati";
-import { richiesteMalattia, type EsitoMalattia } from "@/domain/presenze/verificaMalattia";
+import { conCertificatoAmazon, richiesteMalattia, type EsitoMalattia } from "@/domain/presenze/verificaMalattia";
 import type { Richiesta } from "@/domain/presenze/verifica";
 
 /**
@@ -9,12 +9,14 @@ import type { Richiesta } from "@/domain/presenze/verifica";
  * browser manda a ogni controllo, `TrackingGiorni`) contro i certificati. Stesso confronto della pagina dei certificati
  * (`controlloGiorniMese`): nessun conto nuovo. Al browser tornano solo le righe, mai i certificati.
  */
-export async function richiesteMalattiaMese(mese: string, stations: readonly string[], finoA: string): Promise<{ richieste: Richiesta[]; esito: EsitoMalattia }> {
+export async function richiesteMalattiaMese<T extends { chiave: string; station: string; tipo: string; rif: string; testo: string; breve: string }>(mese: string, stations: readonly string[], finoA: string, trovate: readonly T[] = []): Promise<{ richieste: Richiesta[]; esito: EsitoMalattia; trovate: T[] }> {
   const [c, arrivati] = await Promise.all([controlloGiorniMese(mese), certificatiFinoAl()]);
   const conGiorni = new Set((c?.copertura.station ?? []).map((s) => s.station));
   const senzaGiorni = stations.filter((s) => !conGiorni.has(s));
-  const richieste = c ? richiesteMalattia(c, { stations: stations.filter((s) => conGiorni.has(s)), finoA }) : [];
-  return { richieste, esito: { righe: richieste.length, giudicatoFinoAl: c?.copertura.giudicatoFinoAl ?? null, certificatiFinoAl: arrivati, senzaGiorni, conGiorni: stations.length - senzaGiorni.length } };
+  // le righe «malattia nel tracking, ma ha consegnato su Amazon» arrivano dal browser: qui prendono la frase sul certificato
+  const amazon = conCertificatoAmazon(c, trovate, stations.filter((s) => conGiorni.has(s)));
+  const richieste = c ? richiesteMalattia(c, { stations: stations.filter((s) => conGiorni.has(s)), finoA, salta: amazon.giaDetti }) : [];
+  return { richieste, esito: { righe: richieste.length, giudicatoFinoAl: c?.copertura.giudicatoFinoAl ?? null, certificatiFinoAl: arrivati, senzaGiorni, conGiorni: stations.length - senzaGiorni.length }, trovate: amazon.trovate };
 }
 
 /**

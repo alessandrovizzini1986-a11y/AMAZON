@@ -134,8 +134,8 @@ export async function sincronizzaRichieste(input: { mese: string; stations: stri
   const finoA = input.finoA && /^\d{4}-\d{2}-\d{2}$/.test(input.finoA) && input.finoA.startsWith(mese) ? input.finoA : fineMese;
   let malattia: EsitoMalattia | null = null;
   try {
-    const m = await richiesteMalattiaMese(mese, stations, finoA);
-    trovate = [...trovate, ...m.richieste];
+    const m = await richiesteMalattiaMese(mese, stations, finoA, trovate);
+    trovate = [...m.trovate, ...m.richieste];
     malattia = m.esito;
   } catch { /* il confronto non è riuscito: le righe di malattia già salvate non si toccano (sotto) */ }
   // dove il confronto non si è potuto fare, una riga di malattia salvata non deve «sparire da sola»
