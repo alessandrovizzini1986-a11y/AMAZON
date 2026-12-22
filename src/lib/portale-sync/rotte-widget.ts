@@ -26,7 +26,7 @@ export type AnnullatePerTipo = { next: number; same: number; swa: number };
 export interface RotteWidget {
   /** settimana Amazon in corso, solo giorni chiusi e scaricati, contro il forecast degli stessi giorni */
   settimana: { nome: string; finoAl: string | null; totale: DeltaRotte & Annullate & { tipi: TipiRotte }; ds: (DeltaRotte & Annullate & { ds: string; giorni: number; giorniMancanti: number; tipi: TipiRotte })[] };
-  /** rotte assegnate al giro di oggi, provvisorie; null = giro non ancora fatto. Il totale conta solo le DS lette */
+  /** rotte in programma al giro di oggi (con l'autista o non ancora partite), provvisorie; null = giro non ancora fatto. Il totale conta solo le DS lette */
   oggi: { data: string; alle: string | null; totale: DeltaRotte & Annullate & { tipi: TipiRotte }; ds: (DeltaRotte & Annullate & { ds: string; tipi: TipiRotte })[] } | null;
   /** i tagli del giorno prima, il dato più fresco che esiste: per station e totale (il totale solo se tutte le station hanno il dato) */
   ieri: { data: string; totale: Annullate; ds: (Annullate & { ds: string })[] };

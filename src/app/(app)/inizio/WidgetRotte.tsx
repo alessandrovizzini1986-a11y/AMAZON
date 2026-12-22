@@ -70,7 +70,7 @@ export function WidgetRotte({ oggi, settimana, guida, vai, giro }: {
       </p>
       <p className="mt-1.5 text-sm tabular-nums text-ink">Same day <b>{num(t.same)}</b> · SWA <b>{num(t.swa)}</b>{t.altre ? <> · Altre <b>{num(t.altre)}</b></> : null} · Totale <b>{num(t.totale)}</b></p>
       <p className="mt-0.5 text-[13px] text-ink-muted">
-        {eOggi ? <>{v.alle ? `Giro del portale delle ${ora(v.alle)}` : "Dal giro del portale"}: numeri provvisori, cambiano durante la giornata.</>
+        {eOggi ? <>{v.alle ? `Giro del portale delle ${ora(v.alle)}` : "Dal giro del portale"}: numeri provvisori, cambiano durante la giornata.{v.daAssegnare ? <> {v.daAssegnare === 1 ? "Una rotta è in programma ma non ha" : <><b className="text-ink">{num(v.daAssegnare)}</b> rotte sono in programma ma non hanno</>} ancora l&apos;autista sul portale.</> : null}</>
           : <>{v.giorniChiusi ? `${v.giorniChiusi === 1 ? "Un giorno chiuso" : `${v.giorniChiusi} giorni chiusi`} su 7.` : "Nessun giorno chiuso."} {t.annullate === null ? "Le rotte annullate la mattina non sono ancora scaricate." : t.annullate === 0 ? "La mattina Amazon non ne ha annullata nessuna." : <>La mattina Amazon ne ha annullate <b className="text-ink">{num(t.annullate)}</b>.</>}</>}
       </p>
 

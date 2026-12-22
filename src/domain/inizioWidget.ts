@@ -26,6 +26,7 @@ export type VistaWidget = {
   /** oggi: il giorno; settimana: l'ultimo giorno chiuso (null = settimana appena cominciata) */ giorno: string | null;
   righe: RigaWidget[]; totale: RigaWidget;
   /** oggi: l'ora dell'ultimo giro (ISO); settimana: quanti giorni chiusi sono dentro */ alle?: string | null; giorniChiusi?: number;
+  /** oggi: quante delle rotte contate non avevano ancora l'autista sul portale quando il giro le ha lette */ daAssegnare?: number;
 };
 
 const NIENTE = (ds: string): RigaWidget => ({ ds, next: null, previste: null, differenza: null, pct: null, same: null, swa: null, altre: null, totale: null, annullate: null, colore: null });
@@ -41,7 +42,7 @@ function riga(ds: string, x: { rotte: number | null; lateCancel: number | null; 
  * Le due viste del widget. `solo` = chi ha una station vede la sua: una riga sola, che fa anche da totale (i numeri delle
  * altre non escono dal server). «Oggi» è null finché il giro di oggi non è stato fatto.
  */
-export function visteWidget(w: RotteWidget, solo: string | null = null): { oggi: VistaWidget | null; settimana: VistaWidget } {
+export function visteWidget(w: RotteWidget, solo: string | null = null, daAssegnare: Record<string, number> = {}): { oggi: VistaWidget | null; settimana: VistaWidget } {
   const tieni = <T extends { ds: string }>(xs: T[]) => (solo ? xs.filter((x) => x.ds === solo) : xs);
   const s = w.soglie;
   const settRighe = tieni(w.settimana.ds).map((x) => riga(x.ds, x, s?.settimana.ds.find((y) => y.ds === x.ds)));
@@ -52,7 +53,8 @@ export function visteWidget(w: RotteWidget, solo: string | null = null): { oggi:
   };
   if (!w.oggi) return { oggi: null, settimana };
   const oggiRighe = tieni(w.oggi.ds).map((x) => riga(x.ds, x, s?.giorno.ds.find((y) => y.ds === x.ds)));
-  const oggi: VistaWidget = { chi: "oggi", giorno: w.oggi.data, alle: w.oggi.alle, righe: oggiRighe, totale: solo ? { ...(oggiRighe[0] ?? NIENTE(solo)) } : riga("Totale", w.oggi.totale, s?.giorno.totale) };
+  const senzaAutista = oggiRighe.reduce((t, x) => t + (x.totale === null ? 0 : daAssegnare[x.ds] ?? 0), 0);
+  const oggi: VistaWidget = { chi: "oggi", giorno: w.oggi.data, alle: w.oggi.alle, daAssegnare: senzaAutista, righe: oggiRighe, totale: solo ? { ...(oggiRighe[0] ?? NIENTE(solo)) } : riga("Totale", w.oggi.totale, s?.giorno.totale) };
   // la station di chi guarda non è stata letta oggi: per lui «oggi» non c'è
   return { oggi: solo && oggi.totale.totale === null ? null : oggi, settimana };
 }

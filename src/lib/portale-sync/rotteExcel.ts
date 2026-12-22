@@ -93,7 +93,7 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
       [...CATEGORIE, "tutte" as const].forEach((c, i) => { const [r, f] = c === "tutte" ? [tr, tf] : x.valori[c]; riga.getCell(4 + i * 4).numFmt = "+0;-0;0"; coloraPct(riga.getCell(5 + i * 4), pctDi(r, f)); });
     }
     const ultima = ws.rowCount;
-    // oggi: rotte già assegnate lette dal giro, provvisorie. Sta sotto i giorni chiusi, in corsivo, e NON entra nel totale
+    // oggi: rotte in programma lette dal giro, provvisorie. Sta sotto i giorni chiusi, in corsivo, e NON entra nel totale
     // (la somma si ferma alla riga `ultima`): sono numeri scritti, non formule, perché oggi non è nel foglio di dettaglio.
     let rigaOggi: number | null = null;
     if (oggi && righe.length) {
@@ -103,7 +103,7 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
         const r = c === "tutte" ? tr : oggi.rotte[c], f = c === "tutte" ? tf : oggi.forecast[c], cr = lettera(2 + i * 4), cf = lettera(3 + i * 4), cd = lettera(4 + i * 4);
         celle.push(r, f, { formula: `${cr}${m}-${cf}${m}`, result: r - f }, { formula: `IF(${cf}${m}=0,"",${cd}${m}/${cf}${m})`, result: pctDi(r, f) ?? "" });
       });
-      celle.push(`${giornoSett(oggi.data)} ${dataIt(oggi.data)} (provvisorio)`, "giro di oggi: rotte già assegnate, fuori dal totale");
+      celle.push(`${giornoSett(oggi.data)} ${dataIt(oggi.data)} (provvisorio)`, "giro di oggi: rotte in programma, fuori dal totale");
       const riga = ws.addRow(celle);
       riga.eachCell((c) => { c.font = { italic: true, color: { argb: "FF667085" } }; });
       riga.getCell(1).numFmt = "dd/mm/yyyy"; riga.getCell(1).alignment = { horizontal: "left" };
@@ -161,7 +161,7 @@ export function excelRotteForecast(d: DatiExcelRotte): ExcelJS.Workbook {
   if (mancanti.length) recap.addRow([`Non ancora nel confronto (rotte da scaricare con il giro): ${mancanti.map((s) => `${s.stazione} ${s.mancanti.map((g) => `${giornoSett(g)} ${dataIt(g)}`).join(", ")}`).join(" · ")}.`]).font = { color: { argb: ROSSO } };
   if (d.oggi) {
     const r = d.oggi.perStazione.reduce((t, x) => t + tot(x.rotte), 0), f = d.oggi.perStazione.reduce((t, x) => t + tot(x.forecast), 0);
-    recap.addRow([`Oggi, ${giornoSett(d.oggi.data)} ${dataIt(d.oggi.data)} (provvisorio, fuori dai totali): ${r} rotte già assegnate contro ${f} di forecast.`]);
+    recap.addRow([`Oggi, ${giornoSett(d.oggi.data)} ${dataIt(d.oggi.data)} (provvisorio, fuori dai totali): ${r} rotte in programma contro ${f} di forecast.`]);
   }
   for (const t of [
     "Come si contano le rotte (come le paga Amazon):",
