@@ -16,6 +16,12 @@ const GRUPPI = [
 describe("tagli della mattina", () => {
   const righe = righeTagli(GRUPPI);
 
+  it("dentro le next la riga dice cargo bike (2 blocchi = 1 rotta) e Micro: hanno una tariffa loro", () => {
+    const dlo4 = righeTagli([g("2026-03-02", "DLO4", "ND_STANDARD", 50), g("2026-03-02", "DLO4", "ND_CARGOBIKE", 10), g("2026-03-02", "DLO4", "ND_MICRO", 1), g("2026-03-02", "DLO4", "SD_A", 3)])[0];
+    expect(dlo4).toMatchObject({ fatturate: 59, tipi: { next: 56, mfn: 0, same: 3 }, dentroNext: { cargo: 5, micro: 1 } });
+    expect(righe.every((r) => r.dentroNext.cargo === 0 && r.dentroNext.micro === 0)).toBe(true);
+  });
+
   it("una riga per giorno e station in fattura, anche senza tagli; le altre voci non contano", () => {
     expect(righe).toHaveLength(5);
     expect(righe.find((r) => r.data === "2026-03-03")).toMatchObject({ data: "2026-03-03", ds: "DER1", tagliate: 0, importo: 0, fatturate: 38, tipi: { next: 38, mfn: 0, same: 0 } });

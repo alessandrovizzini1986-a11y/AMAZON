@@ -20,7 +20,7 @@ export const classeHarmony = (tipoServizio: string, durataMin: number | null): C
 /** Gruppo di rotte di Harmony uguali (stesso giorno, station, tipo e durata): così il conto si può fare nel database. */
 export type GruppoHarmony = { data: string; stazione: string; tipoServizio: string; durataMin: number | null; rotte: number };
 export type CategoriaRotta = "next" | "same" | "mfn";
-export type RottePagate = { next: number; same: number; mfn: number; /** righe che in fattura non sono rotte (Training Day…) */ altre: number; /** same day senza durata: la classe non è certa */ incerte: number };
+export type RottePagate = { next: number; same: number; mfn: number; /** dentro `next`: cargo bike (2 blocchi = 1 rotta) e Micro Oversize, che hanno una tariffa loro */ cargo: number; micro: number; /** righe che in fattura non sono rotte (Training Day…) */ altre: number; /** same day senza durata: la classe non è certa */ incerte: number };
 
 /**
  * Rotte pagate per giorno e DS (chiave "AAAA-MM-GG|DS", le station esterne nella loro DS), nelle tre categorie del confronto con il
@@ -32,10 +32,10 @@ export function rottePagateHarmony(gruppi: GruppoHarmony[]): Map<string, RottePa
   const sd = new Map<string, { a: number; b: number; c: number }>();
   for (const g of gruppi) {
     const k = `${g.data}|${dsAmazon(g.stazione)}`;
-    const r = out.get(k) ?? out.set(k, { next: 0, same: 0, mfn: 0, altre: 0, incerte: 0 }).get(k)!;
+    const r = out.get(k) ?? out.set(k, { next: 0, same: 0, mfn: 0, cargo: 0, micro: 0, altre: 0, incerte: 0 }).get(k)!;
     const classe = classeHarmony(g.tipoServizio, g.durataMin);
     if (classe === "ND_SWA") r.mfn += g.rotte;
-    else if (classe.startsWith("ND_")) r.next += rotteNd(classe, g.rotte);
+    else if (classe.startsWith("ND_")) { r.next += rotteNd(classe, g.rotte); if (classe === "ND_CARGOBIKE") r.cargo += rotteNd(classe, g.rotte); else if (classe === "ND_MICRO") r.micro += g.rotte; }
     else if (classe.startsWith("SD_")) {
       const s = sd.get(k) ?? sd.set(k, { a: 0, b: 0, c: 0 }).get(k)!;
       if (classe === "SD_B") s.b += g.rotte; else if (classe === "SD_C") s.c += g.rotte; else s.a += g.rotte;

@@ -21,7 +21,9 @@ export type ForecastGiorno = { /** ultima versione: il forecast in uso */ uso: n
   /** gli stessi tre momenti divisi per tipo (next = nd − MFN, MFN = ND_SWA, same = mattino + il maggiore dei due cicli del pomeriggio): sommati danno il totale */
   tipi?: { uso: PerTipo | null; settimana: PerTipo | null; prima: PerTipo | null };
   /** le rotte che occupano un furgone, negli stessi tre momenti: next senza cargo bike e senza MFN, MFN, il giro same day più grande. È la regola della «rotta massima» del Cruscotto */
-  furgoni?: { uso: PerTipo | null; settimana: PerTipo | null; prima: PerTipo | null } };
+  furgoni?: { uso: PerTipo | null; settimana: PerTipo | null; prima: PerTipo | null };
+  /** dentro le next del forecast in uso, il cargo bike (in rotte, come lo scrive Amazon: 7 previste = 14 blocchi in fattura). Il Micro Oversize nel forecast non c'è. null = nessun forecast per il giorno */
+  cargoUso?: number | null };
 
 /**
  * Per ogni «DS|giorno» le rotte del forecast in tre momenti. Stessa regola di `statoAlla`: per station, giorno e linea
@@ -48,7 +50,7 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
     const [ds, data] = k.split("|"), dom = inizioSettimana(data);
     // i file che coprono questo giorno per la station, anche se quel giorno non hanno righe
     const coprono = files.filter((f) => copre(int.get(`${f.id}|${ds}`), data));
-    const alla = (limite: string): { tipi: PerTipo; furgoni: PerTipo } | null => {
+    const alla = (limite: string): { tipi: PerTipo; furgoni: PerTipo; cargo: number } | null => {
       let nd: FileForecast | null = null, sd: FileForecast | null = null;
       for (const f of coprono) {
         if (f.versione > limite) continue;
@@ -56,13 +58,13 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
       }
       if (!nd && !sd) return null;
       const a = nd ? m.get(nd.id) ?? null : null, b = sd ? m.get(sd.id) ?? null : null;
-      return { tipi: { next: (a?.nd ?? 0) - (a?.swa ?? 0), mfn: a?.swa ?? 0, same: b ? b.sdA + Math.max(b.sdB, b.sdC) : 0 },
+      return { cargo: a?.cargo ?? 0, tipi: { next: (a?.nd ?? 0) - (a?.swa ?? 0), mfn: a?.swa ?? 0, same: b ? b.sdA + Math.max(b.sdB, b.sdC) : 0 },
         furgoni: { next: (a?.nd ?? 0) - (a?.swa ?? 0) - (a?.cargo ?? 0), mfn: a?.swa ?? 0, same: b ? Math.max(b.sdA, b.sdB, b.sdC) : 0 } };
     };
     const tot = (t: PerTipo | null) => (t ? t.next + t.mfn + t.same : null);
     const uso = alla("9999-12-31"), sett = alla(dom), prima = alla(addGiorni(dom, -7));
     const tipi = { uso: uso?.tipi ?? null, settimana: sett?.tipi ?? null, prima: prima?.tipi ?? null };
-    out.set(k, { uso: tot(tipi.uso), settimana: tot(tipi.settimana), prima: tot(tipi.prima), tipi, furgoni: { uso: uso?.furgoni ?? null, settimana: sett?.furgoni ?? null, prima: prima?.furgoni ?? null } });
+    out.set(k, { uso: tot(tipi.uso), settimana: tot(tipi.settimana), prima: tot(tipi.prima), tipi, furgoni: { uso: uso?.furgoni ?? null, settimana: sett?.furgoni ?? null, prima: prima?.furgoni ?? null }, cargoUso: uso ? uso.cargo : null });
   }
   return out;
 }
@@ -71,7 +73,7 @@ export function forecastPerGiorno(files: FileForecast[], gruppi: GruppoForecast[
 
 export type FonteRotte = "fattura" | "harmony" | "giro" | "oggi";
 /** Un giorno di una station: le rotte vere (null = non ancora note: non è zero) e il forecast nei tre momenti. */
-export type GiornoStorico = { data: string; ds: string; rotte: number | null; fonte: FonteRotte | null; /** le rotte vere divise per tipo: sommate danno `rotte` */ rotteTipi?: PerTipo | null; /** le rotte vere che hanno occupato un furgone, per tipo: solo dalle fatture (le altre fonti non distinguono i giri same day) */ furgoniTipi?: PerTipo | null } & ForecastGiorno;
+export type GiornoStorico = { data: string; ds: string; rotte: number | null; fonte: FonteRotte | null; /** le rotte vere divise per tipo: sommate danno `rotte` */ rotteTipi?: PerTipo | null; /** dentro `rotteTipi.next`, le rotte con una tariffa loro: cargo bike (2 blocchi = 1 rotta) e Micro Oversize. null = non si sa dividerle */ rotteDentro?: { cargo: number; micro: number } | null; /** le rotte vere che hanno occupato un furgone, per tipo: solo dalle fatture (le altre fonti non distinguono i giri same day) */ furgoniTipi?: PerTipo | null } & ForecastGiorno;
 
 /**
  * Lo storico di un tipo solo di rotta: stesse station e stessi giorni, rotte e forecast di quel tipo (mele con mele: next con

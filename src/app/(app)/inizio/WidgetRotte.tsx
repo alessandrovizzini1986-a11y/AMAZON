@@ -68,7 +68,7 @@ export function WidgetRotte({ oggi, settimana, guida, vai, giro }: {
           : <span><b>{t.differenza < 0 ? "Sì." : "No."}</b> <b className={t.differenza < 0 ? "text-danger" : "text-ok"}>{num(Math.abs(t.differenza))} in {t.differenza < 0 ? "meno" : "più"}</b> delle {num(t.previste)} previste da Amazon <span className="text-ink-muted">({pct(t.pct)})</span>.</span>}
         <Semaforo colore={t.colore} conParola />
       </p>
-      <p className="mt-1.5 text-sm tabular-nums text-ink">Same day <b>{num(t.same)}</b> · SWA <b>{num(t.swa)}</b>{t.altre ? <> · Altre <b>{num(t.altre)}</b></> : null} · Totale <b>{num(t.totale)}</b></p>
+      <p className="mt-1.5 text-sm tabular-nums text-ink">Same day <b>{num(t.same)}</b> · SWA <b>{num(t.swa)}</b>{t.cargo ? <> · Micro cargo <b>{num(t.cargo)}</b></> : null}{t.altre ? <> · Altre <b>{num(t.altre)}</b></> : null} · Totale <b>{num(t.totale)}</b></p>
       <p className="mt-0.5 text-[13px] text-ink-muted">
         {eOggi ? <>{v.alle ? `Giro del portale delle ${ora(v.alle)}` : "Dal giro del portale"}: numeri provvisori, cambiano durante la giornata.{v.daAssegnare ? <> {v.daAssegnare === 1 ? "Una rotta è in programma ma non ha" : <><b className="text-ink">{num(v.daAssegnare)}</b> rotte sono in programma ma non hanno</>} ancora l&apos;autista sul portale.</> : null}</>
           : <>{v.giorniChiusi ? `${v.giorniChiusi === 1 ? "Un giorno chiuso" : `${v.giorniChiusi} giorni chiusi`} su 7.` : "Nessun giorno chiuso."} {t.annullate === null ? "Le rotte annullate la mattina non sono ancora scaricate." : t.annullate === 0 ? "La mattina Amazon non ne ha annullata nessuna." : <>La mattina Amazon ne ha annullate <b className="text-ink">{num(t.annullate)}</b>.</>}</>}
@@ -114,7 +114,12 @@ export function WidgetRotte({ oggi, settimana, guida, vai, giro }: {
           )}
         </table>
       </div>
-      <p className="mt-2 text-xs leading-snug text-ink-muted">Next = rotte del giorno dopo, quelle che Amazon prevede station per station. Same = same day. SWA = ritiri MFN.{!eOggi && " Ann. = annullate la mattina da Amazon."} Diff. e % sono sulle sole Next, contro le previste. «—» vuol dire che il dato manca, non che è zero.</p>
+      {v.righe.some((r) => r.cargo) && (
+        <p className="mt-2 text-[13px] leading-snug text-ink">
+          {v.righe.filter((r) => r.cargo).map((r) => <span key={r.ds} className="mr-2 inline-block"><b>{r.ds}</b>: in più <b className="tabular-nums">{num(r.cargo)}</b> di micro cargo, fuori dalle Next.</span>)}
+        </p>
+      )}
+      <p className="mt-2 text-xs leading-snug text-ink-muted">Next = rotte del giorno dopo a blocco pieno, quelle che Amazon prevede station per station: senza la micro cargo (cargo bike e Micro Oversize), che ha una tariffa sua. Same = same day. SWA = ritiri MFN.{!eOggi && " Ann. = annullate la mattina da Amazon."} Diff. e % sono sulle sole Next, contro le previste. «—» vuol dire che il dato manca, non che è zero.</p>
       {vai && <Link href={vai} className="mt-auto pt-3 text-sm font-semibold text-brand hover:underline">Vedi le rotte giorno per giorno <span aria-hidden>→</span></Link>}
     </section>
   );
