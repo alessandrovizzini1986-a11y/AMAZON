@@ -101,6 +101,7 @@ describe("ruolo Operations: i blocchi stanno sul server", () => {
       ["src/app/api/presenze/csv-amazon/route.ts", /copre\(accesso, station\)/],
       ["src/app/(app)/presenze/portaleAmazon.ts", /pacchiPerOperations/],
       ["src/app/(app)/presenze/actions.ts", /trovateDiOperations/],
+      ["src/app/(app)/presenze/mogAction.ts", /export async function mogPerVerifica[\s\S]*accessoLettura\(user\)[\s\S]*copre\(accesso, c\.station\)/],
       ["src/app/(app)/presenze/fine-mese/opsActions.ts", /accessoScrittura\(user\)[\s\S]*copre\(accesso, r\.station\)/],
     ];
     for (const [file, deve] of porte) expect(leggi(file), file).toMatch(deve);
