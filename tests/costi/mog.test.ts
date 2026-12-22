@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import { leggiFoglio } from "@/lib/fatture/xlsxStream";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
-import { contrattoDaRiga, controlloMog, daChiudere, isIntestazioneMog, messaggioChiusuraMog, mogDelMese, riepilogoMog, stessoNome, consolidamentiPrevisti, type ContrattoMog } from "@/domain/mog/mog";
+import { contrattoDaRiga, controlloMog, daChiudere, eventiMalattiaMog, isIntestazioneMog, messaggioChiusuraMog, mogDelMese, riepilogoMog, stessoNome, consolidamentiPrevisti, type ContrattoMog } from "@/domain/mog/mog";
 import { esempio, grids, hasKit } from "./kit";
 
 const haMog = hasKit && fs.existsSync(esempio("ADECCO_PS_2026_10.xlsx"));
@@ -30,6 +30,39 @@ describe("MOG: regole", () => {
     // non nel tracking, contratto finito il 4/10: integrazione pro-rata (3 giorni)
     const [o] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [], contratti: [k("O", { dataInizio: "2026-06-04", dataFine: "2026-10-04" })] });
     expect([o.stato, o.oreMancanti]).toEqual(["ZERO ORE", 6.83]);
+  });
+  it("malattia evento per evento e ore di Accordo fuori dal conto (titolare 22/12/2026)", () => {
+    const g = (d: string, v: Record<string, number>) => [d, v] as const;
+    const lav = (cf: string, giorni: (readonly [string, Record<string, number>])[]) => ({ nome: `Y ${cf}`, cf, contratto: "MOG 35", driverId: "", matricola: "", giorni: Object.fromEntries(giorni) });
+    const k = (cf: string) => ({ ...c, cf });
+    const ore = 2.275; // 35% × 169 ÷ 26
+    // due malattie (1–2/10 e 12–13/10) con giorni lavorati in mezzo: 4 giorni di malattia, non tutti i giorni dall'1 al 13
+    const due = [g("2026-10-01", { MALATTIA: 8 }), g("2026-10-02", { MALATTIA: 8 }), g("2026-10-05", { Standard: 4 }), g("2026-10-06", { Standard: 4 }), g("2026-10-12", { MALATTIA: 8 }), g("2026-10-13", { MALATTIA: 8 })];
+    expect(eventiMalattiaMog(Object.fromEntries(due), "2026-10-01", "2026-10-31")).toEqual([{ da: "2026-10-01", a: "2026-10-02" }, { da: "2026-10-12", a: "2026-10-13" }]);
+    const [d] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("D", due)], contratti: [k("D")] });
+    expect(d.computo).toBeCloseTo(8 + 4 * ore, 1); // prima: 8 + 11 giorni × 2,275
+    expect(d.oreLavorate).toBe(8);
+    // i giorni tra le due malattie non sono «dentro la malattia»: quelli vuoti si possono usare per chiudere il monte ore
+    expect(d.giorniVuoti).toContain("2026-10-07"); expect(d.giorniVuoti).not.toContain("2026-10-02");
+    // un'altra assenza in mezzo chiude l'evento come il lavoro
+    const conFerie = [g("2026-10-01", { MALATTIA: 8 }), g("2026-10-05", { FERIE: 4 }), g("2026-10-08", { INFORTUNIO: 8 })];
+    expect(eventiMalattiaMog(Object.fromEntries(conFerie), "2026-10-01", "2026-10-31")).toHaveLength(2);
+    // giorni vuoti in mezzo (riposi, giorni non compilati): restano nello stesso evento, come nella lista di Adecco di ottobre
+    const vuoti = [g("2026-10-01", { MALATTIA: 8 }), g("2026-10-06", { MALATTIA: 8 })];
+    expect(eventiMalattiaMog(Object.fromEntries(vuoti), "2026-10-01", "2026-10-31")).toEqual([{ da: "2026-10-01", a: "2026-10-06" }]);
+    const [v] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("V", vuoti)], contratti: [k("V")] });
+    expect(v.computo).toBeCloseTo(5 * ore, 1); // 1, 2, 3, 5, 6 ottobre (il 4 è domenica)
+    // un giorno con sole ore di Accordo: la persona c'era, quindi chiude l'evento; ma le sue ore Adecco non le vede
+    const accordo = [g("2026-10-01", { MALATTIA: 8 }), g("2026-10-02", { Accordo: 6 }), g("2026-10-03", { MALATTIA: 8 }), g("2026-10-05", { Standard: 5, Accordo: 3 })];
+    const [a] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("A", accordo)], contratti: [k("A")] });
+    expect([a.oreLavorate, a.oreAccordo]).toEqual([5, 9]);
+    expect(a.computo).toBeCloseTo(5 + 2 * ore, 1);
+    // chi ha solo ore di Accordo resta nell'elenco con zero ore viste da Adecco (non diventa «non è nel tracking»)
+    const [solo] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("S", [g("2026-10-01", { Accordo: 8 })])], contratti: [k("S")] });
+    expect([solo.stato, solo.computo, solo.oreAccordo, solo.oreMancanti]).toEqual(["SOTTO MOG", 0, 8, 59.2]);
+    // la proiezione a mese aperto usa solo le ore che Adecco vede
+    const [p] = controlloMog({ station: "DLO4", mese: "2026-10", lavoratori: [lav("P", [g("2026-10-01", { Standard: 1, Accordo: 7 }), g("2026-10-02", { Standard: 1, Accordo: 7 })])], contratti: [k("P")], finoA: "2026-10-10" });
+    expect([p.stato, p.computo, p.proiezione]).toEqual(["A RISCHIO", 2, 17]);
   });
   it("prima di mandare il tracking: ore mancanti, giorni vuoti dove scriverle e messaggio per la station", () => {
     const g = (d: string, v: Record<string, number>) => [d, v] as const;

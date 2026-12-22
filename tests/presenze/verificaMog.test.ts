@@ -21,6 +21,17 @@ const contratti = [contratto(A, 50), contratto(B, 50), contratto(C, 50), contrat
 const lavoratori = [lav(A, feriali(1, 30, 4)), lav(B, feriali(1, 20, 4)), lav(D, feriali(1, 30, 8))];
 
 describe("righe MOG nella Verifica", () => {
+  it("le ore di Accordo non sono nel conto e la riga lo dice; senza Accordo la frase non c'è (titolare 22/12/2026)", () => {
+    // 4 ore di Standard e 4 di Accordo ogni giorno feriale: Adecco vede solo le 84 di Standard... il 50% sarebbe a posto, il 100% no
+    const giorni = Object.fromEntries(Object.keys(feriali(1, 30, 4)).map((d) => [d, { Standard: 4, Accordo: 4 }]));
+    const esiti = controlloMog({ station: "DER1", mese: "2026-11", lavoratori: [lav(A, giorni), lav(B, feriali(1, 20, 4))], contratti: [contratto(A, 100), contratto(B, 50)], finoA: "2026-11-30" });
+    const [conAccordo, senza] = [A, B].map((cf) => richiesteMog(esiti, { mese: "2026-11", finoA: "2026-11-30" }).find((r) => r.chiave.includes(cf))!);
+    const e = esiti.find((x) => x.cf === A)!;
+    expect([e.oreLavorate, e.oreAccordo, e.computo, e.stato]).toEqual([84, 84, 84, "SOTTO MOG"]);
+    expect(conAccordo.testo).toContain("nel mese ha 84 ore contro un monte ore (MOG) di 162,5");
+    expect(conAccordo.testo).toContain("Le 84 ore di «Accordo» non sono nel conto: Adecco non le vede.");
+    expect(senza.testo).not.toContain("Accordo");
+  });
   it("mese chiuso: chi è sotto ha una riga con le ore che mancano e i giorni vuoti; chi è a posto no", () => {
     const esiti = controlloMog({ station: "DER1", mese: "2026-11", lavoratori, contratti, finoA: "2026-11-30" });
     const righe = richiesteMog(esiti, { mese: "2026-11", finoA: "2026-11-30" });

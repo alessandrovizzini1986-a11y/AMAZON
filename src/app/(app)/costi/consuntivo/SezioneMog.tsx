@@ -37,7 +37,7 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
       <div className="mb-3 text-sm text-ink-muted">L&apos;integrazione MOG sono le ore che Adecco fattura quando un somministrato ha fatto meno del suo monte ore garantito: ore pagate senza essere lavorate.<Guida
         cosa="chi è sotto il monte ore nel mese che sta per partire (da chiudere prima di mandare i tracking), chi è a rischio nel mese in corso, e in fondo quanto Adecco ha poi fatturato contro il conto del sito"
         da={DA}
-        come={`il sito calcola l'integrazione con le regole di Adecco (ore mancanti al monte ore × tariffa Standard; la malattia vale le ore MOG di ogni giorno) e la confronta per codice fiscale con quella fatturata per lo stesso mese di competenza. Da guardare: fatturata più del conto di oltre ${TOLLERANZA_MOG_EURO} €, o fatturata a chi per il sito era a posto`}
+        come={`il sito calcola l'integrazione con le regole di Adecco (ore mancanti al monte ore × tariffa Standard; la malattia vale le ore MOG di ogni giorno, evento per evento; le ore di Accordo non contano) e la confronta per codice fiscale con quella fatturata per lo stesso mese di competenza. Da guardare: fatturata più del conto di oltre ${TOLLERANZA_MOG_EURO} €, o fatturata a chi per il sito era a posto`}
         perche="per chiudere il MOG prima che i tracking partano (ferie o assenze non giustificate nei giorni vuoti) invece di rifare il lavoro dopo la mail di Adecco, e per dare rotte a chi è sotto finché il mese è aperto" /></div>
 
       <div id="mog-prima" className="scroll-mt-28">
