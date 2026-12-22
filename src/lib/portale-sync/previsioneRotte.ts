@@ -52,7 +52,7 @@ async function leggi(oggi: string): Promise<StoricoRotte> {
       const k = `${st.stazione}|${g.data}`;
       if (!rotte.has(k)) rotte.set(k, { rotte: g.rotte.next + g.rotte.same + g.rotte.mfn, fonte: g.fonte === "giro" ? "giro" : "harmony", tipi: { next: g.rotte.next, mfn: g.rotte.mfn, same: g.rotte.same } });
     }
-    // oggi: rotte già assegnate, provvisorie
+    // oggi: rotte in programma, provvisorie
     if (w.oggi) for (const x of w.oggi.perStazione) { const k = `${x.stazione}|${w.oggi.data}`; if (!rotte.has(k)) rotte.set(k, { rotte: x.rotte.next + x.rotte.same + x.rotte.mfn, fonte: "oggi", tipi: { next: x.rotte.next, mfn: x.rotte.mfn, same: x.rotte.same } }); }
   }
 

@@ -65,12 +65,32 @@ describe('confrontoSettimana: mele con mele', () => {
     expect(c.totale.next.rotte + c.totale.same.rotte + c.totale.mfn.rotte).toBe(c.totale.tutte.rotte);
     expect(c.totale.next.forecast + c.totale.same.forecast + c.totale.mfn.forecast).toBe(c.totale.tutte.forecast);
   });
-  it('oggi sta a parte, con le rotte assegnate, e non entra nel totale', () => {
+  it('oggi sta a parte, con le rotte in programma, e non entra nel totale', () => {
     const coperti = new Set(['2026-12-06|DER1', '2026-12-07|DER1']);
     const live = [r(OGGI, 'DER1', 'x', 3), r(OGGI, 'DER1', 'y', 0, 'Sameday Parcel')];
     const c = confrontoSettimana(rotte, forecast, OGGI, { coperti, live });
     expect(c.oggi?.perStazione.find((x) => x.stazione === 'DER1')).toMatchObject({ rotte: { next: 1, same: 1, mfn: 0 }, forecast: { next: 20, same: 0, mfn: 0 } });
     expect(c.totale.giorni).not.toContain(OGGI);
+  });
+  it('oggi conta anche una rotta in programma ancora senza autista, se non è ancora partita', () => {
+    // il giro legge alle 10:24 di Roma (09:24 UTC): il secondo giro di partenze non ha ancora l'autista sul portale
+    const letta = `${OGGI}T09:24:00.000Z`;
+    const senza = (codice: string, partenza: string | null, rimanenti: number, tipo = 'Standard Parcel'): RigaRotta => ({ data: OGGI, stazione: 'DER1', transporter_id: '', tipo_servizio: tipo, pacchi_consegnati: 0, pacchi_rimanenti: rimanenti, partenza, letta });
+    const live = [
+      { ...r(OGGI, 'DER1', 'x', 3), letta }, // con l'autista: conta come prima
+      senza('A12', `${OGGI}T10:59:00.000Z`, 251), // parte dopo: conta
+      senza('A13', `${OGGI}T11:19:00.000Z`, 209), // parte dopo: conta
+      senza('A01', `${OGGI}T07:30:00.000Z`, 180), // doveva partire prima del giro e non ha l'autista: non è uscita
+      senza('A14', `${OGGI}T10:59:00.000Z`, 4), // quasi vuota: non è una rotta
+      senza('A15', null, 200), // senza orario: non si sa
+      senza('M1', `${OGGI}T13:00:00.000Z`, 0, 'MFN Pickup - Large Full Van'), // un ritiro in programma non ha pacchi: conta
+    ];
+    const c = confrontoSettimana(rotte, forecast, OGGI, { coperti: new Set(['2026-12-06|DER1', '2026-12-07|DER1']), live, mappa: new Map(mappa) });
+    const der1 = c.oggi!.perStazione.find((x) => x.stazione === 'DER1')!;
+    expect(der1.rotte).toEqual({ next: 3, same: 0, mfn: 1 });
+    expect(der1.daAssegnare).toBe(3);
+    // i giorni chiusi non cambiano: lì una rotta senza autista non conta mai
+    expect(rottePerGiorno(live.map((x) => ({ ...x, pacchi_consegnati: 100 }))).get(`${OGGI}|DER1|next`)).toBe(1);
   });
   it('dove c\'è Harmony valgono le rotte pagate; negli altri giorni quelle eseguite del giro; e lo dice', () => {
     const coperti = new Set(['2026-12-06|DER1', '2026-12-07|DER1']);

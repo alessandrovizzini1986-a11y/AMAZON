@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { datiInizio } from "@/lib/inizio";
-import { puoGiro, rotteWidgetAdesso } from "@/lib/portale-sync/server";
+import { puoGiro, rotteAdesso } from "@/lib/portale-sync/server";
 import { visteWidget } from "@/domain/inizioWidget";
 import { numeroSettimana } from "@/domain/forecast/settimane";
 import { LineeSerie, VediNumeri } from "@/components/panoramica/Grafici";
@@ -71,7 +71,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const vedeRotte = !!user.superAdmin || can(user, "forecast.view"), vedeFurgoni = can(user, "dashboard.station"), vedePersone = !!user.superAdmin;
   // il widget legge gli stessi numeri del connettore (rotte di oggi dal giro comprese): se non si leggono, il resto della pagina resta
-  const [d, widget, faGiro] = await Promise.all([datiInizio(), vedeRotte ? rotteWidgetAdesso().catch(() => null) : null, vedeRotte ? puoGiro(user).catch(() => false) : false]);
+  const [d, adesso, faGiro] = await Promise.all([datiInizio(), vedeRotte ? rotteAdesso().catch(() => null) : null, vedeRotte ? puoGiro(user).catch(() => false) : false]);
   // chi ha una station vede la sua; gli altri scelgono
   const tutte = user.role === "ADMIN" || !!user.superAdmin;
   const mia = !tutte && user.stationId ? dsAmazon((await db.station.findUnique({ where: { id: user.stationId }, select: { code: true } }))?.code ?? "") : null;
@@ -85,7 +85,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const f = scelta ? d.furgoni.perDs.find((x) => x.ds === scelta)! : d.furgoni.totale;
   const p = scelta ? d.persone.perDs.find((x) => x.ds === scelta)! : d.persone.totale;
   const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0);
-  const viste = widget ? visteWidget(widget, mia) : null;
+  const viste = adesso ? visteWidget(adesso.widget, mia, adesso.daAssegnare) : null;
   // il grafico di andamento: le ultime dodici settimane complete, per tutte le station o per quella scelta
   const andamento = scelta ? d.andamento.perDs[scelta] ?? [] : d.andamento.tutte;
   const somma = (k: "rotte" | "previste" | "unAnnoFa") => { const con = andamento.filter((x) => x[k] !== null); return con.length === andamento.length && con.length ? con.reduce((t, x) => t + x[k]!, 0) : null; };
@@ -126,7 +126,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         <div className="grid gap-4 lg:grid-cols-2">
           {viste ? (
             <WidgetRotte oggi={viste.oggi} settimana={viste.settimana} vai={puoAprire(user, "/portale-amazon") ? "/portale-amazon#forecast" : null} giro={faGiro ? "/portale-amazon" : null}
-              guida={<Guida cosa="le rotte di oggi e della settimana, station per station: le Next contro quelle che Amazon aveva previsto, più same day, ritiri e, nella settimana, le rotte annullate la mattina. Sono gli stessi numeri del widget del telefono" da="oggi: le rotte già assegnate lette dall'ultimo giro del portale, provvisorie. Settimana: i giorni chiusi, con le rotte pagate che Amazon mostra nel portale e, dove manca, quelle del giro. Le previste sono i file del forecast caricati nel sito" come="la differenza e la percentuale sono sulle sole Next, contro le Next previste negli stessi giorni. Il segno accanto alla station dice se lo scostamento è normale per quella station: verde se è nella norma, giallo se è tra i tre giorni peggiori su dieci dell'ultimo anno, rosso se è tra i peggiori uno su dieci. Senza storico o senza numero non c'è segno" perche="è la prima cosa che si chiede la mattina: Amazon ci sta dando le rotte che aveva promesso, e dove no?" />} />
+              guida={<Guida cosa="le rotte di oggi e della settimana, station per station: le Next contro quelle che Amazon aveva previsto, più same day, ritiri e, nella settimana, le rotte annullate la mattina. Sono gli stessi numeri del widget del telefono" da="oggi: le rotte in programma lette dall'ultimo giro del portale, provvisorie: quelle che hanno già l'autista e quelle che devono ancora partire, anche se l'autista sul portale non c'è ancora. Settimana: i giorni chiusi, con le rotte pagate che Amazon mostra nel portale e, dove manca, quelle del giro. Le previste sono i file del forecast caricati nel sito" come="la differenza e la percentuale sono sulle sole Next, contro le Next previste negli stessi giorni. Il segno accanto alla station dice se lo scostamento è normale per quella station: verde se è nella norma, giallo se è tra i tre giorni peggiori su dieci dell'ultimo anno, rosso se è tra i peggiori uno su dieci. Senza storico o senza numero non c'è segno" perche="è la prima cosa che si chiede la mattina: Amazon ci sta dando le rotte che aveva promesso, e dove no?" />} />
           ) : (
             <section id="rotte" className="card min-w-0 p-5"><h2 className="text-base font-bold">Stanno tagliando le rotte?</h2><p className="mt-2 text-[15px]">Adesso non riesco a leggere le rotte di oggi e della settimana. Riprova tra poco: il grafico qui accanto e il resto della pagina ci sono.</p></section>
           )}

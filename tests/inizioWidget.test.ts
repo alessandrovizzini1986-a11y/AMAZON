@@ -49,6 +49,11 @@ describe("il widget delle rotte di «In breve»", () => {
     expect(mia.oggi).toBeNull(); // la sua station oggi non è stata letta
     expect(visteWidget(w, "DER1").oggi?.totale).toMatchObject({ ds: "DER1", next: 6 });
   });
+  it("dice quante rotte di oggi sono contate senza autista, solo delle station che si vedono", () => {
+    expect(visteWidget(w).oggi!.daAssegnare).toBe(0);
+    expect(visteWidget(w, null, { DER1: 2, DLO2: 5 }).oggi!.daAssegnare).toBe(2); // DLO2 oggi non è letta: le sue non contano
+    expect(visteWidget(w, "DER1", { DER1: 2, DLZ2: 9 }).oggi!.daAssegnare).toBe(2);
+  });
   it("senza il giro di oggi «Oggi» non c'è", () => {
     const senzaOggi = rotteWidget({ settimana: confrontoSettimana(rotte, [f3(IERI, "DER1", 10, 4, 2)], OGGI, { coperti: new Set([`${IERI}|DER1`]) }), registroOggi: [], ds: ["DER1"], alle: null, ieri: IERI });
     expect(visteWidget(senzaOggi).oggi).toBeNull();
@@ -87,7 +92,7 @@ describe("il grafico di andamento", () => {
 describe("la pagina «In breve» con il widget", () => {
   const pagina = readFileSync("src/app/(app)/inizio/page.tsx", "utf8"), widget = readFileSync("src/app/(app)/inizio/WidgetRotte.tsx", "utf8");
   it("legge gli stessi numeri del connettore e tiene le ancore", () => {
-    expect(pagina).toContain("rotteWidgetAdesso()");
+    expect(pagina).toContain("rotteAdesso()"); // la stessa lettura del connettore (`rotteWidgetAdesso` ne è il campo `widget`)
     expect(pagina).not.toContain("process.env"); // nessun aggancio di prova rimasto nella pagina
     for (const id of ['id="andamento"', 'id="furgoni"', 'id="persone"', 'id="station"']) expect(pagina).toContain(id);
     expect(widget).toContain('id="rotte"');

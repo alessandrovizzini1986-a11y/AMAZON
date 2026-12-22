@@ -83,7 +83,7 @@ function tabellaGiorni(x: ConfrontoStazione, oggi: OggiProvvisorio | null = null
                           <td key={`${c}f`} className="tabular-nums">{k.forecast}</td>,
                           <td key={`${c}d`} className="tabular-nums">{segno(k.differenza)} ({pct(k.differenzaPct)})</td>,
                         ]; })}
-                        <td className="text-xs">giro di oggi: rotte già assegnate, fuori dal totale</td>
+                        <td className="text-xs">giro di oggi: rotte in programma, fuori dal totale</td>
                       </tr>
                     )}
                   </tbody>
@@ -271,9 +271,9 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
               </div>
             </details>
             <div className="mt-3 rounded-control border border-line p-3">
-              <h3 className="mb-2 font-semibold">La settimana giorno per giorno: forecast contro rotte<Guida cosa="Per ogni giorno della settimana Amazon la colonna grigia è il forecast e quella blu le rotte date da Amazon (tutti i tipi, tutte le station). I giorni non ancora chiusi hanno solo il forecast; oggi, se il giro è fatto, ha le rotte già assegnate ed è provvisorio." da="Gli stessi numeri della tabella «Giorno per giorno» qui sotto: Harmony dove c'è, altrimenti il giro; forecast dai file PROF." come="Nei giorni confrontati rotte e forecast sono delle stesse DS (quelle con il giorno scaricato). Nei giorni che devono ancora venire il forecast è di tutte le station." perche="Per vedere a colpo d'occhio in quali giorni Amazon ha dato meno rotte del previsto e quanto forecast resta nella settimana." /></h3>
+              <h3 className="mb-2 font-semibold">La settimana giorno per giorno: forecast contro rotte<Guida cosa="Per ogni giorno della settimana Amazon la colonna grigia è il forecast e quella blu le rotte date da Amazon (tutti i tipi, tutte le station). I giorni non ancora chiusi hanno solo il forecast; oggi, se il giro è fatto, ha le rotte in programma ed è provvisorio." da="Gli stessi numeri della tabella «Giorno per giorno» qui sotto: Harmony dove c'è, altrimenti il giro; forecast dai file PROF." come="Nei giorni confrontati rotte e forecast sono delle stesse DS (quelle con il giorno scaricato). Nei giorni che devono ancora venire il forecast è di tutte le station." perche="Per vedere a colpo d'occhio in quali giorni Amazon ha dato meno rotte del previsto e quanto forecast resta nella settimana." /></h3>
               <ColonneAffiancate descrizione={`Forecast e rotte per giorno della settimana ${rf.settimana}`} serie={[{ nome: "Forecast", colore: COLORI.grigio }, { nome: "Rotte", colore: COLORI.blu }]}
-                periodi={rf.grafico.map((g) => ({ chiave: g.data, etichetta: giorno(g.data), nome: giorno(g.data), valori: [g.forecast, g.rotte], nota: g.stato === "oggi" ? "Oggi: rotte già assegnate, provvisorie, fuori dal totale." : g.stato === "futuro" ? "Giorno non ancora chiuso: c'è solo il forecast di tutte le station." : g.stato === "manca" ? "Rotte non ancora scaricate: non è zero." : g.senza ? `Solo le DS con il giorno scaricato: mancano ${g.senza.join(", ")}.` : undefined }))} />
+                periodi={rf.grafico.map((g) => ({ chiave: g.data, etichetta: giorno(g.data), nome: giorno(g.data), valori: [g.forecast, g.rotte], nota: g.stato === "oggi" ? "Oggi: rotte in programma, provvisorie, fuori dal totale." : g.stato === "futuro" ? "Giorno non ancora chiuso: c'è solo il forecast di tutte le station." : g.stato === "manca" ? "Rotte non ancora scaricate: non è zero." : g.senza ? `Solo le DS con il giorno scaricato: mancano ${g.senza.join(", ")}.` : undefined }))} />
               {rf.grafico.some((g) => g.senza) && <p className="mt-1 text-xs text-warn">Giorni con qualche DS ancora da scaricare (colonne più basse del vero): {rf.grafico.filter((g) => g.senza).map((g) => `${giorno(g.data)} senza ${g.senza!.join(", ")}`).join(" · ")}.</p>}
             </div>
             <details id="giorni" className="mt-2 rounded-control border border-line">
@@ -325,8 +325,8 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
         ) : <p className="text-sm text-ink-muted">{rf.totale.mancanti.length ? "Le rotte di questa settimana non sono ancora scaricate: fate il giro." : <>Nessun forecast per questa settimana: caricalo in <Link className="underline" href="/fatture-amazon/forecast">Forecast</Link>.</>}</p>}
         {rf.oggi && (
           <p className="mt-3 text-sm"><b>Oggi, {giorno(rf.oggi.data)}</b> <span className="text-ink-muted">(giro delle {quando(rf.ultimoLive!).slice(-5)}, provvisorio, fuori dal totale)</span>: {(() => {
-            const r = rf.oggi.perStazione.reduce((t, x) => t + x.rotte.next + x.rotte.same + x.rotte.mfn, 0), f = rf.oggi.perStazione.reduce((t, x) => t + x.forecast.next + x.forecast.same + x.forecast.mfn, 0);
-            return <>{r.toLocaleString("it-IT")} rotte già assegnate contro {f.toLocaleString("it-IT")} di forecast. {CATEGORIE.map((c) => `${NOMI_CATEGORIA[c]} ${rf.oggi!.perStazione.reduce((t, x) => t + x.rotte[c], 0)}/${rf.oggi!.perStazione.reduce((t, x) => t + x.forecast[c], 0)}`).join(" · ")}.</>;
+            const senza = rf.oggi.perStazione.reduce((t, x) => t + (x.daAssegnare ?? 0), 0), r = rf.oggi.perStazione.reduce((t, x) => t + x.rotte.next + x.rotte.same + x.rotte.mfn, 0), f = rf.oggi.perStazione.reduce((t, x) => t + x.forecast.next + x.forecast.same + x.forecast.mfn, 0);
+            return <>{r.toLocaleString("it-IT")} rotte in programma contro {f.toLocaleString("it-IT")} di forecast. {CATEGORIE.map((c) => `${NOMI_CATEGORIA[c]} ${rf.oggi!.perStazione.reduce((t, x) => t + x.rotte[c], 0)}/${rf.oggi!.perStazione.reduce((t, x) => t + x.forecast[c], 0)}`).join(" · ")}.{senza > 0 ? ` ${senza === 1 ? "Una non ha" : `${senza} non hanno`} ancora l'autista sul portale: ${senza === 1 ? "è contata perché è in programma e non è" : "sono contate perché sono in programma e non sono"} ancora ${senza === 1 ? "partita" : "partite"}.` : ""}</>;
           })()}</p>
         )}
         {!rf.oggi && <p className="mt-3 text-xs text-ink-muted">Le rotte di oggi arrivano con il giro delle {orario}.</p>}

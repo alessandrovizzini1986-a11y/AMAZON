@@ -108,7 +108,7 @@ export async function rotteForecastSettimana(oggi = oggiRoma(), settimana?: stri
   const { soglia } = await impostazioniGiro();
   const [rotte, live, vers, fc, registro, tipi, harmony] = await Promise.all([
     db.rottaGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true } }),
-    db.rottaLive.findMany({ where: { data: oggi }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, partenzaPianificata: true, aggiornatoIl: true } }),
+    db.rottaLive.findMany({ where: { data: oggi }, select: { data: true, stazione: true, transporterId: true, tipoServizio: true, pacchiConsegnati: true, pacchiRimanenti: true, partenzaPianificata: true, aggiornatoIl: true } }),
     versioniForecast(),
     db.forecastRoute.findMany({ where: { data: { gte: new Date(`${da}T00:00:00Z`), lte: new Date(`${a}T00:00:00Z`) } }, select: { fileId: true, data: true, station: true, cycle: true, classe: true, routes: true } }),
     db.portaleSyncPeriodo.findMany({ where: { fonte: "rotte_giorno", esito: { in: ["ok", "vuoto"] }, periodo: { gte: da, lte: a } }, select: { stazione: true, periodo: true } }),
@@ -123,7 +123,7 @@ export async function rotteForecastSettimana(oggi = oggiRoma(), settimana?: stri
   const stato = statoAlla(vers, fc.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31");
   const forecast: RigaForecast[] = giorni(stato).map((g) => ({ data: g.data, stazione: g.station, next: g.nd - g.swa, mfn: g.swa, same: rotteGiorno(g) - g.nd }));
   const ultimoLive = live.reduce<Date | null>((m, x) => (!m || x.aggiornatoIl > m ? x.aggiornatoIl : m), null);
-  return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map(riga), pagate, settimana: sett }), inCorso: sett === inCorso, settimanaPrima: settimanaAmazon(addGiorni(da, -1)).etichetta, ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
+  return { ...confrontoSettimana(rotte.map(riga), forecast, oggi, { soglia, mappa, coperti, live: live.map((r) => ({ ...riga(r), pacchi_rimanenti: r.pacchiRimanenti, letta: r.aggiornatoIl.toISOString() })), pagate, settimana: sett }), inCorso: sett === inCorso, settimanaPrima: settimanaAmazon(addGiorni(da, -1)).etichetta, ultimoLive: ultimoLive?.toISOString() ?? null, soglia, ieri: addGiorni(oggi, -1) };
 }
 
 /** Le annullate per tipo come sono salvate in `HarmonyGiorno.annullateTipi`: null se il campo manca o non è fatto di numeri. */
@@ -159,6 +159,13 @@ async function soglieWidget(oggi: string, finoAl: string | null): Promise<Soglie
  * rilegge ogni volta le rotte della settimana.
  */
 export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget> {
+  return (await rotteAdesso(oggi)).widget;
+}
+/**
+ * Lo stesso, più quello che serve solo alle pagine del sito e non esce dal connettore: per ogni DS quante delle rotte di oggi
+ * non avevano ancora l'autista sul portale quando il giro le ha lette (`daAssegnare`: contate perché in programma).
+ */
+export async function rotteAdesso(oggi = oggiRoma()): Promise<{ widget: RotteWidget; daAssegnare: Record<string, number> }> {
   const { da } = intervalloPeriodo(settimanaAmazon(oggi).etichetta, "settimana_amazon");
   const [registroOggi, giro, forecast, harmony] = await Promise.all([
     db.portaleSyncPeriodo.findMany({ where: { fonte: "rotte_oggi", periodo: oggi }, select: { stazione: true, esito: true } }),
@@ -167,7 +174,7 @@ export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget>
     db.harmonyGiorno.aggregate({ where: { data: { gte: da, lte: oggi } }, _max: { aggiornatoIl: true }, _count: { _all: true } }).catch(() => null),
   ]);
   const versione = [giro._max.aggiornatoIl?.toISOString() ?? "", giro._count._all, forecast._max.caricatoIl?.toISOString() ?? "", forecast._count._all, harmony?._max.aggiornatoIl?.toISOString() ?? "", harmony?._count._all ?? 0].join("|");
-  const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", "2", oggi, versione], { revalidate: 3600 })();
+  const settimana = await unstable_cache(() => rotteForecastSettimana(oggi), ["rotte-settimana", "3", oggi, versione], { revalidate: 3600 })();
   // rotte annullate in ritardo da Amazon (Harmony): solo i giorni in cui il dato c'è, DLZ3 in DLZ2 e DVN5/DVN6 in DVN1
   const ieri = addGiorni(oggi, -1); // la domenica «ieri» è nella settimana prima: si legge da lì
   const annullate = await db.harmonyGiorno.findMany({ where: { data: { gte: ieri < da ? ieri : da, lte: oggi }, annullateAmzl: { not: null } }, select: { data: true, stazione: true, annullateAmzl: true, annullateTipi: true } }).catch(() => []);
@@ -182,7 +189,8 @@ export async function rotteWidgetAdesso(oggi = oggiRoma()): Promise<RotteWidget>
   }
   const lateCancelTipi = new Map([...perTipo].filter((x): x is [string, AnnullatePerTipo] => x[1] !== null));
   const senza = rotteWidget({ settimana, registroOggi, ds: DS_FATTURATO, alle: settimana.ultimoLive, lateCancel, lateCancelTipi, ieri });
-  return { ...senza, soglie: await soglieWidget(oggi, senza.settimana.finoAl) };
+  const daAssegnare = Object.fromEntries((settimana.oggi?.perStazione ?? []).filter((x) => (x.daAssegnare ?? 0) > 0).map((x) => [x.stazione, x.daAssegnare ?? 0]));
+  return { widget: { ...senza, soglie: await soglieWidget(oggi, senza.settimana.finoAl) }, daAssegnare };
 }
 
 /**

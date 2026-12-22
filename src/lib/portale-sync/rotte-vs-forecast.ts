@@ -13,7 +13,7 @@ export const CATEGORIE: Categoria[] = ['next', 'same', 'mfn'];
 export const NOMI_CATEGORIA: Record<Categoria, string> = { next: 'Next day', same: 'Same day', mfn: 'MFN pickup' };
 
 /** Una riga = una rotta del portale (data, station, route code). `partenza` = partenza pianificata ISO UTC. */
-export interface RigaRotta { data: string; stazione: string; transporter_id: string; tipo_servizio: string; pacchi_consegnati: number; partenza?: string | null }
+export interface RigaRotta { data: string; stazione: string; transporter_id: string; tipo_servizio: string; pacchi_consegnati: number; partenza?: string | null; /** rotte di oggi: pacchi ancora da consegnare */ pacchi_rimanenti?: number; /** rotte di oggi: quando il giro ha letto la rotta (ISO) */ letta?: string | null }
 /** Forecast per DS e giorno, già diviso nei tre tipi (next = nd − swa, mfn = swa, same = sdA + max(sdB, sdC)). */
 export interface RigaForecast { data: string; stazione: string; next: number; same: number; mfn: number }
 
@@ -41,9 +41,9 @@ export interface SettimanaVsForecast {
   giorni: string[];                     // giorni chiusi confrontati in almeno una station
   stazioni: ConfrontoStazione[];        // una per DS, ordinate
   totale: ConfrontoStazione;            // somma delle station, solo sui loro giorni confrontati
-  oggi: { data: string; perStazione: { stazione: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number>; /** tra le next, quante hanno un tipo non riconosciuto */ ignote?: number }[] } | null;
+  oggi: { data: string; perStazione: { stazione: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number>; /** tra le next, quante hanno un tipo non riconosciuto */ ignote?: number; /** tra le rotte contate, quante non avevano ancora l'autista sul portale quando il giro le ha lette */ daAssegnare?: number }[] } | null;
   forecastSettimanaIntera: number;
-  /** tutti i giorni della settimana, per il grafico: nei giorni confrontati rotte e forecast delle stesse DS; negli altri il forecast di tutte le station e le rotte vuote (oggi: quelle già assegnate, provvisorie). null = non c'è, mai zero */
+  /** tutti i giorni della settimana, per il grafico: nei giorni confrontati rotte e forecast delle stesse DS; negli altri il forecast di tutte le station e le rotte vuote (oggi: quelle in programma, provvisorie). null = non c'è, mai zero */
   grafico: { data: string; forecast: number | null; rotte: number | null; stato: 'chiuso' | 'manca' | 'oggi' | 'futuro'; /** DS con il forecast ma senza le rotte scaricate in un giorno chiuso: restano fuori dalle due colonne di quel giorno */ senza?: string[] }[];
 }
 
@@ -87,19 +87,27 @@ const eCargo = (tipo: string) => /cargo|bicycle/i.test(tipo);
  * - MFN pickup: rotte con un driver (i pickup non consegnano pacchi).
  * - Same day: rotte con un driver; ciclo A = partenza prima delle 12 (ora di Roma), più il maggiore dei cicli del pomeriggio
  *   (B = Multi-Use, C = Sameday del pomeriggio: si paga uno dei due), la regola A + max(B, C) di fatture e forecast.
- * `assegnate` = senza la soglia dei pacchi (rotte di oggi, a metà giornata).
+ * `assegnate` = senza la soglia dei pacchi (rotte di oggi, a metà giornata). Oggi conta anche una rotta ancora senza driver
+ * se è in programma e non è ancora partita (`inProgramma`): il secondo giro di partenze prende l'autista sul portale poco
+ * prima di uscire, e un giro del portale fatto la mattina lo trovava a zero (titolare 22/12/2026: DER2 «uscita con 74 rotte»,
+ * il sito ne contava 62). Una next senza driver deve avere più di `soglia` pacchi da consegnare; una rotta senza driver con
+ * l'orario di partenza già passato non conta (non è uscita).
  */
+/** Una rotta di oggi ancora senza driver, ma in programma: parte dopo il momento in cui il giro l'ha letta. */
+export const inProgramma = (r: RigaRotta) => !!r.partenza && !!r.letta && Date.parse(r.partenza) > Date.parse(r.letta);
+
 export function rottePerGiorno(rotte: RigaRotta[], opz: { soglia?: number; mappa?: Map<string, Categoria>; assegnate?: boolean; /** se c'è, si riempie con le rotte contate tra le next che hanno un tipo non riconosciuto, per "data|station" */ ignote?: Map<string, number> } = {}): Map<string, number> {
   const soglia = opz.soglia ?? SOGLIA_PACCHI_DEFAULT;
   const out = new Map<string, number>();
   const piu = (k: string, n: number) => out.set(k, (out.get(k) ?? 0) + n);
   const pomeriggio = new Map<string, Map<string, number>>(); // data|station -> tipo di servizio -> rotte
   for (const r of rotte) {
-    if (!r.transporter_id) continue;
+    const senzaDriver = !r.transporter_id;
+    if (senzaDriver && !(opz.assegnate && inProgramma(r))) continue;
     const cat = categoriaServizio(r.tipo_servizio, opz.mappa);
     const g = `${r.data}|${r.stazione}`;
     if (cat === 'next') {
-      if (opz.assegnate || r.pacchi_consegnati > soglia) {
+      if (senzaDriver ? r.pacchi_consegnati + (r.pacchi_rimanenti ?? 0) > soglia : opz.assegnate || r.pacchi_consegnati > soglia) {
         piu(`${g}|next`, eCargo(r.tipo_servizio) ? 0.5 : 1);
         if (opz.ignote && !tipoRiconosciuto(r.tipo_servizio, opz.mappa)) opz.ignote.set(g, (opz.ignote.get(g) ?? 0) + 1);
       }
@@ -123,7 +131,7 @@ const vuoto = (): Record<Categoria, number> => ({ next: 0, same: 0, mfn: 0 });
  * Una sola verità per giorno e DS (titolare 16/12/2026): dove c'è Harmony (`pagate`, chiave "data|DS", rotte contate come la
  * fattura) valgono le rotte che Amazon paga; dove non c'è, le rotte eseguite del giro.
  */
-/** Le rotte di oggi (già assegnate, provvisorie, fuori dai totali) di una DS o, senza DS, di tutte: null se oggi non c'è. */
+/** Le rotte di oggi (in programma, provvisorie, fuori dai totali) di una DS o, senza DS, di tutte: null se oggi non c'è. */
 export type OggiProvvisorio = { data: string; rotte: Record<Categoria, number>; forecast: Record<Categoria, number> };
 export function oggiDi(oggi: SettimanaVsForecast['oggi'], stazione?: string): OggiProvvisorio | null {
   if (!oggi) return null;
@@ -188,8 +196,11 @@ export function confrontoSettimana(rotte: RigaRotta[], forecast: RigaForecast[],
   const live = (opz.live ?? []).filter((x) => x.data === oggi);
   if (live.length && oggi <= a) {
     const ass = rottePerGiorno(live, { ...opz, assegnate: true, ignote: ignoteOggi });
+    // quante delle rotte contate non hanno ancora l'autista: la differenza con lo stesso conto fatto sulle sole rotte con il driver
+    const conDriver = rottePerGiorno(live.filter((x) => x.transporter_id), { ...opz, assegnate: true, ignote: undefined });
+    const tre = (m: Map<string, number>, s: string) => (m.get(`${oggi}|${s}|next`) ?? 0) + (m.get(`${oggi}|${s}|same`) ?? 0) + (m.get(`${oggi}|${s}|mfn`) ?? 0);
     const st = [...new Set([...live.map((x) => x.stazione), ...fc.filter((f) => f.data === oggi).map((f) => f.stazione)])].sort();
-    oggiOut = { data: oggi, perStazione: st.map((s) => ({ stazione: s, rotte: { next: ass.get(`${oggi}|${s}|next`) ?? 0, same: ass.get(`${oggi}|${s}|same`) ?? 0, mfn: ass.get(`${oggi}|${s}|mfn`) ?? 0 }, forecast: fAt(oggi, s), ignote: ignoteOggi.get(`${oggi}|${s}`) ?? 0 })) };
+    oggiOut = { data: oggi, perStazione: st.map((s) => ({ stazione: s, rotte: { next: ass.get(`${oggi}|${s}|next`) ?? 0, same: ass.get(`${oggi}|${s}|same`) ?? 0, mfn: ass.get(`${oggi}|${s}|mfn`) ?? 0 }, forecast: fAt(oggi, s), ignote: ignoteOggi.get(`${oggi}|${s}`) ?? 0, daAssegnare: Math.max(0, tre(ass, s) - tre(conDriver, s)) })) };
   }
   const somma3 = (x: Record<Categoria, number>) => x.next + x.same + x.mfn;
   const grafico: SettimanaVsForecast['grafico'] = [];
