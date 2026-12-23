@@ -17,7 +17,7 @@ const STATO: Record<string, { testo: string; classe: string }> = {
 };
 const quando = (d: Date) => d.toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 
-/** Le richieste di modifica fatte nella chat dell'assistente: le lavora Claude Code e qui si vede a che punto sono. */
+/** Le richieste di modifica dalla chat dell'assistente e da «Scrivi all'ufficio»: le lavora la sessione di sviluppo e qui si vede a che punto sono. */
 export default async function RichiestePage() {
   await requireSuperAdmin();
   const tutte = await db.richiestaSviluppo.findMany({ orderBy: { creatoIl: "desc" }, take: 200, include: { allegati: { select: { id: true, nome: true } } } });
@@ -51,14 +51,14 @@ export default async function RichiestePage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader eyebrow="Impostazioni" title="Richieste di modifica"
-        subtitle="Quelle chieste nella chat dell'assistente (✦ Chiedi). Quelle degli altri utenti aspettano la tua approvazione; le approvate le legge Claude Code alla sessione di sviluppo. Qui vedi lo stato, la risposta e il link alla modifica." />
+        subtitle="Quelle fatte nella chat dell'assistente (✦ Chiedi) e i messaggi di «Scrivi all'ufficio». Quelle degli altri aspettano il tuo sì; dopo, le fa la sessione di sviluppo. Qui vedi a che punto sono, la risposta e il collegamento alla modifica." />
       {righe.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Ancora nessuna richiesta. Nella chat scrivi cosa vorresti cambiare nel sito: l&apos;assistente riassume e, se confermi, la salva qui.</p> : (
         <div className="flex flex-col gap-3">
           <p className="text-sm">
             <b>{daDecidere}</b> da approvare · <b>{aperte.length - daDecidere}</b> nuove o in lavoro · {chiuse.length} chiuse (fatte o scartate)
             <Guida
               cosa="Le richieste di modifica del sito: prima quelle che aspettano una tua decisione, poi quelle nuove o in lavoro. Fatte e scartate sono chiuse in fondo."
-              da="La chat dell'assistente (✦ Chiedi): quando confermi, la richiesta si salva qui con la pagina da cui è partita."
+              da="La chat dell'assistente (✦ Chiedi), dove la richiesta si salva quando confermi, e «Scrivi all'ufficio», dove ogni messaggio diventa una richiesta da approvare. Tutte dicono da quale pagina sono partite."
               come="Ultime 200 richieste, dalla più recente. Da approvare = chieste da altri utenti; nuove e in lavoro = da fare nella sessione di sviluppo."
               perche="Per sapere cosa aspetta te e cosa è già stato fatto, con il link alla modifica."
             />

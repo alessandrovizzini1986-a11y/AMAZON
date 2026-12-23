@@ -137,10 +137,11 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
       pezzi: [
         pezzo("in forza oggi, senza ROL né ex festività da smaltire (già goduti o non maturati)", senzaOre, -1),
         pezzo("dipendenti GLS (il file HR dell'organico non ha GLS)", fuori.filter((p) => p.station === "GLS"), 1),
-        pezzo("con ore da smaltire nell'ultima busta, ma già usciti o non nel file HR", fuori.filter((p) => p.station !== "GLS"), 1, {
-          causa: "La lista di ROL ed ex festività da far godere parte dall'ultima busta di ognuno, anche di chi è già uscito: le sue ore si pagano con la busta di uscita, non si fanno godere.",
-          azione: "Decidi se togliere dalla lista chi è cessato (è un cambio della regola del controllo: lo faccio solo con il tuo OK).", href: "/costi/ferie",
-          impatto: "Il numero di persone e il valore delle ore da smaltire sono un po' più alti del vero." }),
+        // chi è uscito non è più in questa lista (titolare 15/12/2026): qui resta chi il file HR non ha e nessuno dà per uscito
+        pezzo("con ore da smaltire nell'ultima busta, ma non trovati tra chi è in forza nel file HR", fuori.filter((p) => p.station !== "GLS"), 1, {
+          causa: "Chi è uscito viene tolto da questa lista appena il file HR o la sua ultima busta dicono la data di uscita. Per queste persone la data non c'è, ma nel file HR non risultano in forza: o sono uscite senza che nessuno l'abbia scritto, o il codice fiscale è scritto diverso.",
+          azione: "Controlla la persona nell'organico: se è uscita fai scrivere la data di uscita nel file HR, se lavora ancora fai correggere il codice fiscale.", href: "/personale-buste?scheda=organico",
+          impatto: "Se una di queste persone è uscita, il numero di persone e il valore delle ore da smaltire sono un po' più alti del vero." }),
       ] });
   }
   blocchi.push({ id: "sic", titolo: "Persone SIC (dipendenti diretti)", periodo: orgV ? `organico HR di ${nomeMese(orgV.versione)}, in forza oggi; tracking di ${mT ? nomeMese(mT) : "—"}; buste di ${mB ? nomeMese(mB) : "—"}` : "organico HR non caricato", voci: voceSic });

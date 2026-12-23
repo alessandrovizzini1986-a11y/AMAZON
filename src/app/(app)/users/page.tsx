@@ -6,10 +6,12 @@ import { createUserAction, toggleUserActiveAction, resetUserPasswordAction, chan
 import { vociDelRuolo } from "@/components/navModel";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { Esplodi } from "@/components/Esplodi";
 import type { Role } from "@prisma/client";
 import Link from "next/link";
 
 import { NOME_RUOLO } from "@/domain/ruoli";
+import { fraseUtenti } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +20,7 @@ const ROLE_LABEL = NOME_RUOLO;
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string; ok?: string; menu?: string; q?: string; ruolo?: string }>;
+  searchParams: Promise<{ error?: string; nuovo?: string; created?: string; ok?: string; menu?: string; q?: string; ruolo?: string }>;
 }) {
   const io = await requireRole("ADMIN");
   const params = await searchParams;
@@ -38,39 +40,18 @@ export default async function UsersPage({
 
   return (
     <div>
-      <PageHeader eyebrow="Impostazioni" title="Utenti" subtitle="Gestione account per ruolo: puoi cambiare ruolo e impostare una password a scelta. Il super admin decide, con le spunte in «Menu che vede», quali voci vede ogni persona. Le password sono salvate cifrate, quindi nessuno può rileggerle: se una persona la dimentica, gliene imposti una nuova." />
+      <PageHeader eyebrow="Impostazioni" title="Utenti" subtitle="Gestione account per ruolo: puoi cambiare ruolo e impostare una password a scelta. Il super admin decide, con le spunte in «Menu che vede», quali voci vede ogni persona. Le password sono salvate cifrate, quindi nessuno può rileggerle: se una persona la dimentica, gliene imposti una nuova." action={<a href="#crea" className="btn-secondary">Crea un utente</a>} />
 
-      {params.error && <p className="mb-4 text-sm text-danger bg-danger-soft rounded-control px-3 py-2">{params.error}</p>}
+      {params.error && <p className="mb-4 text-sm text-danger bg-danger-soft rounded-control px-3 py-2">{params.error}{params.nuovo === "1" && <> <a href="#crea" className="font-semibold underline">Torna al modulo</a></>}</p>}
       {params.ok && <p className="mb-4 text-sm bg-ok-soft text-ok rounded-control px-3 py-2">{params.ok}</p>}
       {params.created && (
         <p className="mb-4 text-sm bg-ok-soft text-ok rounded-control px-3 py-2 font-mono">{params.created} <span className="font-sans">(conservare e comunicare in modo sicuro)</span></p>
       )}
 
-      <section className="card p-5 mb-6 max-w-4xl">
-        <h2 className="font-semibold mb-3">Nuovo utente</h2>
-        <form action={createUserAction} className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <input className="input" name="email" type="email" placeholder="Email *" required />
-          <input className="input" name="firstName" placeholder="Nome *" required />
-          <input className="input" name="lastName" placeholder="Cognome *" required />
-          <select className="input" name="role" required defaultValue="DRIVER">
-            {Object.entries(ROLE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <select className="input" name="stationId" defaultValue="">
-            <option value="">— stazione (non richiesta per Admin, Controllo presenze e Stagista) —</option>
-            {stations.map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}</option>)}
-          </select>
-          <input className="input" name="licenseNo" placeholder="N. patente" />
-          <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm md:col-span-3">
-            <legend className="text-xs font-semibold text-ink-muted">Solo per il ruolo Operations: le station che segue (vede e carica solo i tracking di queste)</legend>
-            {STATIONS.map((st) => <label key={st} className="flex items-center gap-1.5"><input type="checkbox" name="stazioni" value={st} /> {st}</label>)}
-          </fieldset>
-          <div className="md:col-span-3"><button className="btn-primary">Crea utente</button> <Aiuto k="utenti.crea" /></div>
-        </form>
-      </section>
-
+      <p className="mb-3 text-base font-semibold">{fraseUtenti(users, !!(cerca || ruolo))}</p>
       <div className="mb-2 flex items-center gap-1 text-sm font-semibold">Account <Guida
         cosa="Chi può entrare nel sito, con ruolo, stazione e stato. Da ogni riga cambi ruolo, disattivi, imposti una password e, se sei super admin, scegli le voci di menu che quella persona vede."
-        da="Gli account creati qui sopra o con l'import iniziale."
+        da="Gli account creati in fondo a questa pagina («Crea un utente») o con l'import iniziale."
         come="Ordinati per ruolo e cognome. La ricerca guarda nome, cognome ed email; il filtro tiene un solo ruolo."
         perche="Per gestire gli accessi in un posto solo. Ogni modifica resta nel registro attività."
         fonte={{ href: "/audit?entity=User", nome: "Registro attività degli utenti" }}
@@ -154,6 +135,29 @@ export default async function UsersPage({
           </tbody>
         </table>
         <div className="px-3 pb-3"><SourceNote>utenti del sito: {users.length} account</SourceNote></div>
+      </div>
+
+      <div className="mt-6 max-w-4xl">
+        <Esplodi id="crea" titolo="Crea un utente" riassunto="nome, email e ruolo: la password temporanea compare in cima a questa pagina" aperto={params.nuovo === "1"}>
+        <form action={createUserAction} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input className="input" name="email" type="email" placeholder="Email *" required />
+          <input className="input" name="firstName" placeholder="Nome *" required />
+          <input className="input" name="lastName" placeholder="Cognome *" required />
+          <select className="input" name="role" required defaultValue="DRIVER">
+            {Object.entries(ROLE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <select className="input" name="stationId" defaultValue="">
+            <option value="">— stazione (non richiesta per Admin, Controllo presenze e Stagista) —</option>
+            {stations.map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}</option>)}
+          </select>
+          <input className="input" name="licenseNo" placeholder="N. patente" />
+          <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm md:col-span-3">
+            <legend className="text-xs font-semibold text-ink-muted">Solo per il ruolo Operations: le station che segue (vede e carica solo i tracking di queste)</legend>
+            {STATIONS.map((st) => <label key={st} className="flex items-center gap-1.5"><input type="checkbox" name="stazioni" value={st} /> {st}</label>)}
+          </fieldset>
+          <div className="md:col-span-3"><button className="btn-primary">Crea utente</button> <Aiuto k="utenti.crea" /></div>
+        </form>
+        </Esplodi>
       </div>
     </div>
   );

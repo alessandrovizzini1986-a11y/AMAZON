@@ -1,12 +1,14 @@
 "use client";
 
 import { conAnnulla, nascondi } from "@/lib/avvisi";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aiuto } from "@/components/Aiuto";
 import { Dropzone } from "@/components/Dropzone";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { istruzioniToni, linkChiamata } from "@/domain/portali/telefono";
+import { PORTALE_GLS } from "../spedizioni-gls/accesso";
 import { eliminaPortale, mostraPassword, salvaPortali } from "./actions";
 
 type Portale = { id: string; portale: string; url: string | null; username: string | null; haPassword: boolean; note: string | null; telefono: string | null; telefonoToni: string | null; aggiornatoIl: string; aggiornatoDa: string | null };
@@ -110,7 +112,7 @@ export function PortaliClient({ portali }: { portali: Portale[] }) {
               <td className="break-all">{p.username}</td>
               <td><Mostra p={p} /></td>
               <td><Telefono p={p} /></td>
-              <td className="max-w-72 text-xs">{p.note}</td>
+              <td className="max-w-72 text-xs">{p.note}{p.portale === PORTALE_GLS && <span className="block text-ink-muted">Si usa e si cambia anche da <Link className="text-brand underline" href="/spedizioni-gls">Spedizioni GLS</Link>.</span>}</td>
               <td><button type="button" className="btn-secondary" onClick={(e) => { const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></td>
             </tr>))}</tbody>
         </table></div>

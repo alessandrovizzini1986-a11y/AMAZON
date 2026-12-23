@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { avvisiDovuti, chiaveAvviso, testoAvviso, type ScadenzaMezzo, type TipoScadenza } from "@/domain/flotta/scadenze";
+import { avvisiDovuti, chiaveAvviso, scadenzeDeiMezzi, testoAvviso, type ScadenzaMezzo, type TipoScadenza } from "@/domain/flotta/scadenze";
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
@@ -8,10 +8,9 @@ const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 export async function scadenzeMezzi(): Promise<ScadenzaMezzo[]> {
   const v = await db.vehicle.findMany({
     where: { stato: { not: "DISMESSO" }, OR: [{ scadenzaBollo: { not: null } }, { scadenzaAssicurazione: { not: null } }, { prossimaRevisione: { not: null }, proprieta: true }] },
-    select: { id: true, targa: true, proprieta: true, scadenzaBollo: true, scadenzaAssicurazione: true, prossimaRevisione: true, station: { select: { code: true } } },
+    select: { id: true, targa: true, stato: true, proprieta: true, scadenzaBollo: true, scadenzaAssicurazione: true, prossimaRevisione: true, station: { select: { code: true } } },
   });
-  return v.flatMap((x) => ([["BOLLO", x.scadenzaBollo], ["REVISIONE", x.proprieta ? x.prossimaRevisione : null], ["ASSICURAZIONE", x.scadenzaAssicurazione]] as [TipoScadenza, Date | null][])
-    .filter(([, d]) => d).map(([tipo, d]) => ({ vehicleId: x.id, targa: x.targa, station: x.station.code, tipo, scadenza: iso(d)! })));
+  return scadenzeDeiMezzi(v.map((x) => ({ ...x, station: x.station.code, scadenzaBollo: iso(x.scadenzaBollo), prossimaRevisione: iso(x.prossimaRevisione), scadenzaAssicurazione: iso(x.scadenzaAssicurazione) })));
 }
 
 /** Lavoro notturno: manda ai super admin gli avvisi di scadenza raggiunti (30, 14, 7, 1 giorni prima e alla scadenza), una volta sola per soglia. */

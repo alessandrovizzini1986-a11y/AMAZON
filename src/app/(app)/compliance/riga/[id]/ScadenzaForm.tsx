@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { salvaScadenza } from "../../actions";
 
 /** Solo admin: corregge la scadenza del portale di questa riga (quella interna si ricalcola da sola). */
-export function ScadenzaForm({ id, scadenza }: { id: string; scadenza: string | null; nota: string }) {
+export function ScadenzaForm({ id, scadenza }: { id: string; scadenza: string | null }) {
   const [d, setD] = useState(scadenza ?? "");
   const [attesa, parti] = useTransition();
   const [ok, setOk] = useState(false);
