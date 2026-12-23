@@ -92,7 +92,7 @@ Solo per il titolare. Trascini il file HR **LeogruppoCompleto_MMAAAA** e il sito
 
 **L'assistente (✦ Chiedi) per il titolare.** Solo al titolare l'assistente risponde anche su: i cedolini di una persona e le loro voci, quante persone in busta ogni mese, la scheda HR completa, i costi del consuntivo contabile e i numeri del Cruscotto. Esempi: "quanto ha preso di trasferte Rossi a ottobre?", "quanti STD avevamo a DER2 mese per mese?", "quanto abbiamo speso di noleggi ad agosto?".
 
-### Controlli dalle buste ([/personale-buste/controlli](/personale-buste/controlli))
+### Controlli sulle buste ([/personale-buste/controlli](/personale-buste/controlli))
 
 Solo per il titolare, tutto dai cedolini in archivio:
 

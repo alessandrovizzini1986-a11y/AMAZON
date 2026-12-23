@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daNonCaricare, periodoDaNome, riconosciLettura, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
+import { daNonCaricare, periodoDaNome, daPortareAltrove, riconosciLettura, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
 import { GRUPPI } from "@/components/navModel";
 import type { SheetGrid } from "@/domain/presenze/grid";
 
@@ -58,5 +58,13 @@ describe("riconoscimento dei file", () => {
   it("stessa pagina: conta il percorso, non le schede", () => {
     expect(stessaPagina(DESTINAZIONI.std, "/personale-buste")).toBe(true);
     expect(stessaPagina(DESTINAZIONI.adit, "/costi/parametri")).toBe(false);
+  });
+  it("nella stessa pagina si ferma solo un file con un punto tutto suo", () => {
+    // il file del vecchio estrattore sulla zona dello ZIP di Harmony: stessa pagina, ma lì darebbe solo un errore di lettura
+    expect(stessaPagina(DESTINAZIONI["portale-json"], "/portale-amazon")).toBe(true);
+    expect(daPortareAltrove(DESTINAZIONI["portale-json"], "/portale-amazon")).toBe(true);
+    expect(daPortareAltrove(DESTINAZIONI.harmony, "/portale-amazon")).toBe(false);
+    expect(daPortareAltrove(DESTINAZIONI.std, "/personale-buste")).toBe(false);
+    expect(daPortareAltrove(DESTINAZIONI.adit, "/costi/parametri")).toBe(true);
   });
 });

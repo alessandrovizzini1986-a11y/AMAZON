@@ -107,7 +107,7 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   for (const f of files.filter((x) => x.kind === "FLEX").sort((a, b) => a.caricatoIl.localeCompare(b.caricatoIl))) {
     for (const r of f.flexRows ?? []) flexMap.set(`${r.station}|${r.driverId}|${r.data}`, r);
   }
-  // giorni e station senza CSV Amazon: si usano i pacchi del portale Amazon (Costo per pacco → Importa), stesse colonne
+  // giorni e station senza CSV Amazon: si usano i pacchi del portale Amazon (Amazon → Dati Amazon), stesse colonne
   try {
     const { righeAmazonPortaleMese } = await import("@/app/(app)/presenze/portaleAmazon");
     const conCsv = new Set([...flexMap.values()].map((r) => `${r.station}|${r.data}`));

@@ -7,7 +7,7 @@ import type { Role } from "@prisma/client";
 import { can, type Action } from "@/lib/rbac";
 import type { IconName } from "./icons";
 
-export type NavItem = { href: string; label: string; short?: string; icon: IconName; descr?: string; /** sezione: vedi SEZIONI */ sez?: string; /** altre parole con cui si cerca la pagina (nomi dei file, modi di dire): non si vedono */ parole?: string };
+export type NavItem = { href: string; label: string; short?: string; icon: IconName; descr?: string; /** sezione: vedi SEZIONI */ sez?: string; /** altre parole con cui si cerca la pagina (nomi dei file, modi di dire): non si vedono */ parole?: string; /** il nome che la voce aveva prima: nella ricerca vale come il titolo, non si vede */ prima?: string };
 export type NavGroup = { id: string; label: string; icon: IconName; items: NavItem[] };
 
 type Voce = NavItem & { perm: Action };
@@ -65,7 +65,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
       // dal 23/12/2026 una voce sua (prima un pulsante nel Conto economico): vale per i due appalti, si sceglie nella pagina
       { href: "/conto-economico/rotta", label: "Quanto costa una rotta", short: "Costo di una rotta", icon: "euro", perm: "costi.view", descr: "Amazon o GLS: personale, furgoni, carburante, elettricità e pedaggi divisi per le rotte" },
-      { href: "/costi", label: "Costo del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "costi del personale riepilogo mesi" },
+      { href: "/costi", label: "Costo del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "riepilogo mesi", prima: "Costi del personale" },
       // dal 17/12/2026 schede di «Costo del personale» (titolare: una porta sola per il costo delle persone)
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze", sez: "costi" },
       { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)", sez: "costi" },
@@ -436,7 +436,9 @@ export type Pagina = NavItem & { gruppo: string };
 
 /**
  * Tutte le pagine che l'utente può cercare: le voci del suo menu più le schede interne delle voci che vede. Una scheda interna
- * può essere riservata anche se la sua voce non lo è (SOLO_SUPER): si guarda anche il suo indirizzo.
+ * può essere riservata anche se la sua voce non lo è (SOLO_SUPER): si guarda anche il suo indirizzo. E può stare sotto l'indirizzo
+ * di un'altra voce, nascosta (i tagli della mattina sono del Fatturato ma stanno sotto Fatture): lì `bloccato` la chiude, e
+ * proporla porterebbe altrove.
  */
 export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
   const gruppi = menuPer(role, nascosti);
@@ -444,7 +446,7 @@ export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
   const viste = new Set(voci.map((v) => v.href));
   // chi segue il training da tutor non ha un training suo: «Il mio training» non gli si propone (come prima nel menu)
   const tutor = can({ role }, "training.admin");
-  const interne = PAGINE_INTERNE.filter((p) => viste.has(p.voce) && !nascosti.includes(p.href) && can({ role }, p.perm) && !(p.href === "/training" && tutor)).map(({ perm: _p, voce, ...p }) => ({
+  const interne = PAGINE_INTERNE.filter((p) => viste.has(p.voce) && !nascosti.includes(p.href) && !bloccato(p.href, nascosti) && can({ role }, p.perm) && !(p.href === "/training" && tutor)).map(({ perm: _p, voce, ...p }) => ({
     ...p, icon: voci.find((v) => v.href === voce)!.icon, gruppo: voci.find((v) => v.href === voce)!.gruppo,
   }));
   return [...voci, ...interne, { href: "/account", label: "Il mio account", icon: "user", descr: "nome, password e dati di accesso", gruppo: "Account" }];
@@ -452,14 +454,16 @@ export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Cerca tra le pagine: tutte le parole devono comparire; prima chi ha la parola all'inizio del titolo, poi nel titolo, poi altrove. */
+/** Cerca tra le pagine: tutte le parole devono comparire; prima chi ha la parola all'inizio del titolo
+ * (o del nome di prima), poi nel titolo o all'inizio del nome breve e delle altre parole, poi altrove. */
 export function cercaPagine(q: string, pagine: Pagina[], max = 8): Pagina[] {
   const parole = norm(q).split(/\s+/).filter(Boolean);
   if (!parole.length) return [];
   const punteggio = (p: Pagina) => {
-    const titolo = norm(p.label), tutto = `${titolo} ${norm(p.short ?? "")} ${norm(p.descr ?? "")} ${norm(p.gruppo)} ${norm(p.parole ?? "")}`;
+    const titolo = norm(`${p.label} ${p.prima ?? ""}`), altre = norm(`${p.short ?? ""} ${p.parole ?? ""}`), tutto = `${titolo} ${altre} ${norm(p.descr ?? "")} ${norm(p.gruppo)}`;
+    const comincia = (testo: string, w: string) => testo.split(/[\s:,]+/).some((t) => t.startsWith(w));
     if (!parole.every((w) => tutto.includes(w))) return -1;
-    return parole.reduce((s, w) => s + (titolo.split(/[\s:,]+/).some((t) => t.startsWith(w)) ? 3 : titolo.includes(w) ? 2 : 1), 0);
+    return parole.reduce((s, w) => s + (comincia(titolo, w) ? 3 : titolo.includes(w) || comincia(altre, w) ? 2 : 1), 0);
   };
   return pagine.map((p, i) => ({ p, s: punteggio(p), i })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, max).map((x) => x.p);
 }

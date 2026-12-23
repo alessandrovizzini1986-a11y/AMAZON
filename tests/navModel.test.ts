@@ -325,6 +325,19 @@ describe("ordine del sito: ricerca", () => {
     // il nome di prima porta ancora alla pagina
     expect(trova("costi del personale")[0]).toBe("/costi");
   });
+  it("il nome di prima vale come il titolo: «costi» porta alla pagina, per il titolare e per l'ufficio", () => {
+    for (const nascosti of [[], SOLO_SUPER]) {
+      const t = cercaPagine("costi", pagineCercabili("ADMIN", nascosti)).map((x) => x.href);
+      expect(t.slice(0, 2)).toEqual(["/costi/gls", "/costi"]);
+    }
+  });
+  it("non si propone una pagina che sta sotto una voce nascosta: aprirla porterebbe altrove", () => {
+    const nascosti = ["/fatture-amazon"], p = pagineCercabili("ADMIN", nascosti).map((x) => x.href);
+    expect(p).toContain("/fatture-amazon/fatturato");
+    for (const h of ["/fatture-amazon/tagli", "/fatture-amazon/tariffe", "/fatture-amazon/contestare"]) { expect(bloccato(h, nascosti), h).toBe(true); expect(p, h).not.toContain(h); }
+    // ogni pagina proposta si apre davvero
+    expect(p.filter((h) => bloccato(h, nascosti))).toEqual([]);
+  });
   it("una scheda riservata non esce nella ricerca di chi non la può aprire, anche se vede la sua voce", () => {
     const ufficio = pagineCercabili("ADMIN", SOLO_SUPER).map((x) => x.href);
     expect(ufficio).toContain("/costo-pacco"); expect(ufficio).toContain("/costo-pacco/qualita"); expect(ufficio).toContain("/fatture-amazon/rimborsi/consuntivo");

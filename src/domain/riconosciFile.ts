@@ -156,3 +156,8 @@ export function riconosciLettura(l: Lettura): Riconosciuto | null {
 
 /** Il file è nella pagina giusta? `qui` = indirizzo della pagina dove è stato trascinato. */
 export const stessaPagina = (d: Destinazione, qui: string) => d.href.split(/[?#]/)[0] === qui.split(/[?#]/)[0];
+/**
+ * Un file di un altro tipo va fermato? Sì se si carica in un'altra pagina, e anche nella stessa quando ha un punto tutto suo
+ * (un'ancora e nessuna zona): il file del vecchio estrattore sulla zona dello ZIP di Harmony, in Dati Amazon.
+ */
+export const daPortareAltrove = (d: Destinazione, qui: string) => !stessaPagina(d, qui) || (!d.zona && d.href.includes("#"));

@@ -21,11 +21,11 @@ I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare).
 
 | Pagina | Cosa c'è | Chi la vede |
 |---|---|---|
-| [Panoramica](/costo-pacco) | Per DS e periodo (mese, settimana Amazon, settimana ISO): pacchi spediti e consegnati, rotte fatturate, pacchi a rotta, costi con le voci, costo per pacco spedito e consegnato, ricavo e margine per pacco, stato del periodo. Grafico nel tempo, stress test, Excel. | Amministratori |
+| [Costo per pacco](/costo-pacco) | Per DS e periodo (mese, settimana Amazon, settimana ISO): pacchi spediti e consegnati, rotte fatturate, pacchi a rotta, costi con le voci, costo per pacco spedito e consegnato, ricavo e margine per pacco, stato del periodo. Grafico nel tempo, stress test, Excel. | Amministratori |
 | [Driver](/costo-pacco/driver) | Per ogni driver: pacchi, DNR ogni mille, costo della persona, quota di furgoni e spese, costo per pacco diretto e pieno. In alto i driver con DNR in salita. Excel. | Solo il titolare |
 | [Collegamento driver](/costo-pacco/collegamento) | Ogni codice Amazon del driver collegato alla persona del sito (SIC con il codice busta, STD con la matricola). | Solo il titolare |
 | [Qualità dei dati](/costo-pacco/qualita) | Giorni coperti per station e mese, cosa non torna, storico dei caricamenti, rotte in fattura contro rotte del portale. | Amministratori |
-| [Importa dal portale](/costo-pacco/importa) | Caricamento del file e preferito da copiare. | Solo il titolare |
+| [File del vecchio estrattore](/portale-amazon#file) | Non è più una scheda: il caricamento è in fondo a Dati Amazon. | Solo il titolare |
 
 Ogni titolo di colonna ha la sua «i»: cosa si legge, come si calcola, da dove viene.
 

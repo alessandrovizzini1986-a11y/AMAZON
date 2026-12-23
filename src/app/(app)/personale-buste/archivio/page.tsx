@@ -31,7 +31,7 @@ type Riga = { id: string; meseBusta: string; gruppo: string; station: string; co
 export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; codice?: string; vista?: string; tutte?: string; controllare?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
-  // ?codice=…&mese=… apre il cedolino di quella persona in quel mese (lo usano i Controlli dalle buste); se non c'è, o senza mese,
+  // ?codice=…&mese=… apre il cedolino di quella persona in quel mese (lo usano i Controlli sulle buste); se non c'è, o senza mese,
   // elenca tutti i cedolini di quel codice esatto (la ricerca libera troverebbe anche i codici che lo contengono: 45 → 145, 450…)
   const gruppoCodice = sp.gruppo === "STD" || sp.gruppo === "SIC" ? sp.gruppo : undefined;
   let codiceEsatto: string | undefined;
