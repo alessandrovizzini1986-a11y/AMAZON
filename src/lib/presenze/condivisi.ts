@@ -11,7 +11,7 @@ import { fileDiOperations } from "@/domain/presenze/operations";
 import { comprimi, comprimibile, decomprimi } from "@/lib/compressione";
 
 export type SulSito = { hash: string; nome: string; caricatoDa: string; caricatoIl: string; scadeIl: string };
-export type EsitoSync = { scaricati: number; caricati: number; tolti: number; sito: SulSito[]; errore?: string; /** file appena trascinati che il sito non ha preso (tolti a mano dall'ufficio): nomi */ rifiutati?: string[] };
+export type EsitoSync = { scaricati: number; caricati: number; tolti: number; sito: SulSito[]; errore?: string; /** file appena trascinati che il sito non ha preso (tolti a mano dall'ufficio): nomi */ rifiutati?: string[]; /** chi è entrato può mettere file sul sito (assente = il sito non ha risposto) */ puoCaricare?: boolean };
 
 const vuoto = (errore: string): EsitoSync => ({ scaricati: 0, caricati: 0, tolti: 0, sito: [], errore });
 const schede = (file: { hash: string; nome: string; caricatoDa: string; caricatoIl: string; scadeIl: string }[]): SulSito[] =>
@@ -26,12 +26,15 @@ let inCorso: Promise<EsitoSync> | null = null;
 /** Cosa scaricare: solo un tipo di file e solo quelli che hanno almeno uno di questi mesi (es. i tracking del fine mese). */
 export type SoloCondivisi = { kind?: string; mesi?: string[] };
 
-export function sincronizzaCondivisi(opts: { forza?: boolean; progress?: (msg: string) => void; solo?: SoloCondivisi; /** impronte dei file appena trascinati dall'utente: vanno mandati anche se il sito li aveva segnati sostituiti */ appena?: string[] } = {}): Promise<EsitoSync> {
+export async function sincronizzaCondivisi(opts: { forza?: boolean; progress?: (msg: string) => void; solo?: SoloCondivisi; /** impronte dei file appena trascinati dall'utente: vanno mandati anche se il sito li aveva segnati sostituiti */ appena?: string[] } = {}): Promise<EsitoSync> {
+  // una sincronizzazione già partita (la fa l'apertura della pagina) non sa dei file appena trascinati: si aspetta che
+  // finisca e se ne fa una nuova, altrimenti quei file resterebbero fuori senza che nessuno lo dica
+  if (opts.appena?.length) while (inCorso) await inCorso;
   if (inCorso) return inCorso;
   // un risultato in memoria vale solo per una sincronizzazione completa
-  if (!opts.forza && !opts.solo && ultimoEsito && Date.now() - ultima < 60_000) return Promise.resolve(ultimoEsito);
+  if (!opts.forza && !opts.solo && ultimoEsito && Date.now() - ultima < 60_000) return ultimoEsito;
   if (opts.solo) {
-    inCorso = esegui(opts.progress, opts.solo)
+    inCorso = esegui(opts.progress, opts.solo, opts.appena)
       .catch((e): EsitoSync => vuoto(e instanceof Error ? e.message : "sincronizzazione non riuscita"))
       .then((r) => { inCorso = null; return r; });
     return inCorso;
@@ -44,15 +47,17 @@ export function sincronizzaCondivisi(opts: { forza?: boolean; progress?: (msg: s
 
 async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, appena: string[] = []): Promise<EsitoSync> {
   if (typeof indexedDB === "undefined" || !comprimibile()) return vuoto("questo browser non può tenere l'archivio condiviso");
+  const inizio = new Date().toISOString();
   const sito = await elencoCondivisi();
   const locali = await tuttiIFile();
   const qui = new Set(locali.map((f) => f.hash));
   const tolti = new Set(sito.tolti);
   // un file che l'utente ha appena trascinato non si butta perché «tolto»: si prova a rimandarlo, e decide il sito
   const freschi = new Set(appena);
-  const esito: EsitoSync = { scaricati: 0, caricati: 0, tolti: 0, sito: schede(sito.file) };
+  const esito: EsitoSync = { scaricati: 0, caricati: 0, tolti: 0, sito: schede(sito.file), puoCaricare: sito.puoCaricare };
 
-  for (const f of locali.filter((x) => tolti.has(x.hash) && !freschi.has(x.hash))) { await eliminaFile(f.hash); esito.tolti++; }
+  // …e nemmeno uno trascinato mentre questa sincronizzazione era già in corso: lo guarda quella dopo, che lo conosce
+  for (const f of locali.filter((x) => tolti.has(x.hash) && !freschi.has(x.hash) && x.caricatoIl < inizio)) { await eliminaFile(f.hash); esito.tolti++; }
 
   const mancanti = sito.file.filter((f) => !qui.has(f.hash) && (!solo?.kind || f.kind === solo.kind) && (!solo?.mesi || f.mesi.some((m) => solo.mesi!.includes(m))));
   for (const [i, f] of mancanti.entries()) {

@@ -42,8 +42,11 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   archivio?: boolean;
   /** file con dati personali o di stipendio: sul sito li vedono solo il super admin e gli utenti scelti da lui */
   riservato?: boolean;
-  /** false = resta solo su questo PC (per esempio i tracking, che hanno già il loro archivio condiviso) */
-  condividi?: boolean;
+  /**
+   * false = resta solo su questo PC (per esempio i tracking, che hanno già il loro archivio condiviso). "a-parte" = la zona
+   * mostra l'archivio del sito, ma quali file mandarci lo decide la pagina (riceve file di due tipi e solo uno va lì).
+   */
+  condividi?: boolean | "a-parte";
   /**
    * I tipi di file che questa zona prende (id di src/domain/riconosciFile.ts). Se c'è, ogni file trascinato si riconosce
    * prima di leggerlo: uno che va in un'altra pagina si ferma con «Portalo lì» o «Caricalo qui lo stesso».
@@ -56,12 +59,11 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   compatta?: boolean;
 }) {
   const pagina = usePathname();
-  const sulSito = archivio && condividi;
+  const sulSito = archivio && !!condividi;
   const [drag, setDrag] = useState(false);
   const [larga, setLarga] = useState(false);
   useAvvisoUscita(lavoro);
   const eraInLavoro = useRef(false);
-  useEffect(() => { if (eraInLavoro.current && !lavoro) segnalaPronto(); eraInLavoro.current = lavoro; }, [lavoro]);
   // lettura che dura più di 4 secondi: una volta sola si propone l'avviso del computer a fine lavoro
   useEffect(() => { if (!lavoro) return; const t = setTimeout(proponiNotifiche, 4000); return () => clearTimeout(t); }, [lavoro]);
   const [elenco, setElenco] = useState<Voce[] | null>(null);
@@ -72,6 +74,10 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   // chi ha trascinato cosa in questa pagina, così l'altro lo sa senza chiedere. «Trascinato», non «caricato»: dove c'è
   // un'anteprima da confermare il file può essere stato letto e mai salvato (richiesta #8 del sito, 18/12/2026)
   const aggiornaRecenti = () => { if (sulSito) elencoFileCondivisi(pagina).then((x) => setRecenti(x.filter((f) => f.sezione === titolo).slice(0, 3))).catch(() => setRecenti([])); };
+  useEffect(() => {
+    if (eraInLavoro.current && !lavoro) { segnalaPronto(); if (condividi === "a-parte") aggiornaRecenti(); }
+    eraInLavoro.current = lavoro;
+  }, [lavoro]); // eslint-disable-line react-hooks/exhaustive-deps
   // chiesto al sito dopo che la pagina è pronta: sul telefono lento non allunga l'apertura
   useEffect(() => quandoLibero(aggiornaRecenti, 1500), [pagina, titolo, sulSito]); // eslint-disable-line react-hooks/exhaustive-deps
   const router = useRouter();
@@ -79,7 +85,7 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   const [controllo, setControllo] = useState(false);
   const procedi = (files: File[], giaArchiviati = false) => {
     if (archivio && files.length && !giaArchiviati) void archivia(files, titolo);
-    if (sulSito && files.length) void mandaAlSito(files, { sezione: titolo, pagina, riservato }).then((n) => { if (n) aggiornaRecenti(); });
+    if (sulSito && condividi !== "a-parte" && files.length) void mandaAlSito(files, { sezione: titolo, pagina, riservato }).then((n) => { if (n) aggiornaRecenti(); });
     if (files.length) onFiles(files);
   };
   const usa = async (files: File[]) => {

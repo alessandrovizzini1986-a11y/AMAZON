@@ -35,7 +35,7 @@ export async function configPresenze(soloStation?: readonly string[]) {
   }
 }
 
-/** Esecuzioni salvate (ultime 20) con il numero di righe ancora aperte. */
+/** Esecuzioni salvate (ultime 20) con il numero di righe ancora aperte; null se la lettura non è riuscita: non è «nessuna». */
 export async function esecuzioni(tipo: "SETTIMANALE" | "FINE_MESE") {
   try {
     const runs = await db.presenzeRun.findMany({
@@ -47,6 +47,6 @@ export async function esecuzioni(tipo: "SETTIMANALE" | "FINE_MESE") {
       nAlert: r.nAlert, eseguitoDa: r.eseguitoDa, eseguitoIl: r.eseguitoIl.toISOString(), aperti: r._count.risultati,
     }));
   } catch {
-    return []; // tabelle non ancora create su questo database
+    return null; // il database non ha risposto, o le tabelle non ci sono ancora
   }
 }

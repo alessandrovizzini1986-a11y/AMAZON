@@ -10,6 +10,7 @@ import { consolidamentiPrevisti, controlloMog, daChiudere, lavoratoriGls, messag
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { Esplodi } from "@/components/Esplodi";
 import { salvaEsitiMog } from "../costi/actions";
 import { caricaMog } from "./mogAction";
 
@@ -87,6 +88,35 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
       <td className="text-right font-mono">{h(e.gap)}</td><td className="text-right font-mono">{e.oreMancanti ? h(e.oreMancanti) : ""}</td><td><span className={TONO[e.stato]}>{e.stato}</span></td><td className="text-right font-mono">{e.costo ? eur(e.costo) : ""}</td>
     </tr>
   );
+  // le tabelle: aperte nel controllo settimanale; a fine mese prima viene quello che va chiuso prima dell'invio, il resto si apre
+  const avvisoCopiato = copiato && <p className="whitespace-pre-line rounded-control bg-ok-soft px-3 py-2 text-xs">Copiato: {copiato}</p>;
+  const tutti = (
+    <div className="flex flex-col gap-3">
+      <div className="overflow-x-auto"><table className="table-base text-sm">
+        <thead><tr><th>Station</th><th className="text-right">OK</th><th className="text-right">{modo === "settimanale" ? "A rischio" : "Sotto MOG"}</th><th className="text-right">Zero ore</th><th className="text-right">Non in file MOG</th><th className="text-right">Non nel tracking</th><th className="text-right">Su GLS</th><th className="text-right">Ore mancanti</th><th className="text-right">€ integrazione</th>{modo === "settimanale" && <th>Teams</th>}</tr></thead>
+        <tbody>{stations.map((st) => { const r = riepilogoMog(esiti.filter((e) => e.station === st)); const ore = esiti.filter((e) => e.station === st && (e.stato === "A RISCHIO" || e.stato === "SOTTO MOG")).reduce((t, e) => t + e.oreMancanti, 0); return (
+          <tr key={st}><td className="font-semibold">{st}</td><td className="text-right font-mono">{r.ok}</td><td className={`text-right font-mono ${(modo === "settimanale" ? r.aRischio : r.sotto) ? "bg-danger-soft text-danger" : ""}`}>{modo === "settimanale" ? r.aRischio : r.sotto}</td><td className={`text-right font-mono ${r.zeroOre ? "bg-danger-soft text-danger" : ""}`}>{r.zeroOre}</td><td className={`text-right font-mono ${r.nonInFile ? "bg-info-soft text-info" : ""}`}>{r.nonInFile}</td><td className="text-right font-mono">{r.nonNelTracking}</td><td className="text-right font-mono">{r.suGls}</td><td className="text-right font-mono">{h(Math.round(ore * 10) / 10)}</td><td className="text-right font-mono">{eur(r.costo + r.costoZeroOre)}</td>
+            {modo === "settimanale" && <td><button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={async () => { await navigator.clipboard.writeText(teams(st)).catch(() => {}); setCopiato(teams(st)); }}>Copia riga</button></td>}</tr>); })}</tbody>
+      </table></div>
+      {modo === "settimanale" && avvisoCopiato}
+      <details open={modo === "settimanale"}>
+        <summary className="cursor-pointer text-sm font-semibold">{modo === "settimanale" ? `Lavoratori da seguire (${visibili.length})` : `Tutti i lavoratori (${visibili.length})`}</summary>
+        <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
+          <thead><tr><th>DS</th><th>Lavoratore</th><th className="text-right">MOG h</th><th className="text-right">%</th><th>Fine contratto</th><th className="text-right">Lavorate</th><th className="text-right">Ass. retrib.</th><th className="text-right">Computo</th>{modo === "settimanale" && <><th className="text-right">Proiezione</th><th className="text-right">Gg residui</th></>}<th className="text-right">Gap</th><th className="text-right">Mancano</th><th>Stato</th><th className="text-right">€</th></tr></thead>
+          <tbody>{visibili.sort((a, b) => a.station.localeCompare(b.station) || (a.gap ?? 999) - (b.gap ?? 999)).map(riga)}</tbody>
+        </table></div>
+      </details>
+      <p className="text-xs text-ink-muted">Computo = ore lavorate (Standard, Straordinario, Supplementare) + assenze retribuite (ferie, ROL, ExF, 104, permessi sindacali e altri) + permessi non retribuiti e assenze ingiustificate. Le ore di «Accordo» non contano: le paga l&apos;azienda e Adecco non le vede. Malattia e infortunio: ogni giorno da lunedì a sabato di un evento vale le ore di un giorno del monte ore, evento per evento (i giorni lavorati tra due malattie non sono malattia). Zero ore = contratto attivo nel file di Adecco e nessuna riga nel tracking: Adecco integra tutto il MOG. {modo === "settimanale" ? "A rischio = la proiezione a fine mese resta sotto il MOG di oltre 4 h: chiedi agli Ops di assegnare rotte." : "Non in file MOG = assunto dopo la chiusura payroll del file: MOG da chiedere a Erika. Su GLS = nel file MOG della station ma lavora su GLS Castel Maggiore (foglio GLS del tracking): il MOG si controlla sul tracking GLS e non entra nella stima Amazon."}</p>
+      {cons.length > 0 && <details>
+        <summary className="cursor-pointer text-sm font-semibold">Consolidamenti previsti entro {it(limite.slice(0, 7))} ({cons.length})</summary>
+        <p className="mt-1 text-xs text-ink-muted">Dal file MOG: la media delle ore retribuite degli ultimi 6 mesi supera il MOG di oltre il 20 %. Dal mese indicato il contratto può consolidarsi alla nuova % (monte ore più alto). Il controllo usa ancora la % attuale finché non arriva il file aggiornato.</p>
+        <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
+          <thead><tr><th>DS</th><th>Lavoratore</th><th className="text-right">% oggi</th><th className="text-right">Nuova %</th><th className="text-right">MOG h oggi</th><th className="text-right">Nuovo MOG h</th><th>Dal</th></tr></thead>
+          <tbody>{cons.map((c) => <tr key={c.cf}><td>{c.station}</td><td>{c.nome}</td><td className="text-right font-mono">{c.pctMog ?? "—"}</td><td className="text-right font-mono">{c.nuovaPct}</td><td className="text-right font-mono">{h(c.oreMogMese)}</td><td className="text-right font-mono">{h(c.nuovoMonteOre)}</td><td>{it(c.dal)}{c.scadePrima && <span className="ml-1 text-ink-muted">(solo se prorogato)</span>}</td></tr>)}</tbody>
+        </table></div>
+      </details>}
+    </div>
+  );
   return (
     <section className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Controllo MOG">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -98,6 +128,8 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
         // titolare 20/12/2026: dopo l'invio Adecco scrive «questo te lo addebitiamo» e si rimedia mettendo ferie o assenze non
         // giustificate. Qui lo si vede prima: chi è sotto, di quante ore, e in quali giorni vuoti del tracking scriverle
         const da = esiti.map((e) => ({ e, d: daChiudere(e) })).filter((x): x is { e: EsitoMog; d: NonNullable<ReturnType<typeof daChiudere>> } => !!x.d).sort((a, b) => a.e.station.localeCompare(b.e.station) || b.d.ore - a.d.ore);
+        // senza nessun tracking dei somministrati il conto non c'è: non è «nessuno è sotto»
+        if (!esiti.length) return <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn"><b>Prima di mandare i tracking:</b> non ho letto nessun tracking dei somministrati di questo mese, quindi il conto del monte ore non si può fare.</p>;
         if (!da.length) return <p className="rounded-control bg-ok-soft px-4 py-2 text-sm text-ok"><b>Prima di mandare i tracking:</b> nessun somministrato è sotto il monte ore. Per il MOG i tracking possono partire.</p>;
         const ore = da.reduce((t, x) => t + x.d.ore, 0), costo = da.reduce((t, x) => t + x.e.costo, 0);
         const gg = (v: string[]) => v.map((d) => String(Number(d.slice(8)))).join(", ");
@@ -117,29 +149,10 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
           </div>
         );
       })()}
-      <div className="overflow-x-auto"><table className="table-base text-sm">
-        <thead><tr><th>Station</th><th className="text-right">OK</th><th className="text-right">{modo === "settimanale" ? "A rischio" : "Sotto MOG"}</th><th className="text-right">Zero ore</th><th className="text-right">Non in file MOG</th><th className="text-right">Non nel tracking</th><th className="text-right">Su GLS</th><th className="text-right">Ore mancanti</th><th className="text-right">€ integrazione</th>{modo === "settimanale" && <th>Teams</th>}</tr></thead>
-        <tbody>{stations.map((st) => { const r = riepilogoMog(esiti.filter((e) => e.station === st)); const ore = esiti.filter((e) => e.station === st && (e.stato === "A RISCHIO" || e.stato === "SOTTO MOG")).reduce((t, e) => t + e.oreMancanti, 0); return (
-          <tr key={st}><td className="font-semibold">{st}</td><td className="text-right font-mono">{r.ok}</td><td className={`text-right font-mono ${(modo === "settimanale" ? r.aRischio : r.sotto) ? "bg-danger-soft text-danger" : ""}`}>{modo === "settimanale" ? r.aRischio : r.sotto}</td><td className={`text-right font-mono ${r.zeroOre ? "bg-danger-soft text-danger" : ""}`}>{r.zeroOre}</td><td className={`text-right font-mono ${r.nonInFile ? "bg-info-soft text-info" : ""}`}>{r.nonInFile}</td><td className="text-right font-mono">{r.nonNelTracking}</td><td className="text-right font-mono">{r.suGls}</td><td className="text-right font-mono">{h(Math.round(ore * 10) / 10)}</td><td className="text-right font-mono">{eur(r.costo + r.costoZeroOre)}</td>
-            {modo === "settimanale" && <td><button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={async () => { await navigator.clipboard.writeText(teams(st)).catch(() => {}); setCopiato(teams(st)); }}>Copia riga</button></td>}</tr>); })}</tbody>
-      </table></div>
-      {copiato && <p className="whitespace-pre-line rounded-control bg-ok-soft px-3 py-2 text-xs">Copiato: {copiato}</p>}
-      <details open={modo === "settimanale"}>
-        <summary className="cursor-pointer text-sm font-semibold">{modo === "settimanale" ? `Lavoratori da seguire (${visibili.length})` : `Tutti i lavoratori (${visibili.length})`}</summary>
-        <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
-          <thead><tr><th>DS</th><th>Lavoratore</th><th className="text-right">MOG h</th><th className="text-right">%</th><th>Fine contratto</th><th className="text-right">Lavorate</th><th className="text-right">Ass. retrib.</th><th className="text-right">Computo</th>{modo === "settimanale" && <><th className="text-right">Proiezione</th><th className="text-right">Gg residui</th></>}<th className="text-right">Gap</th><th className="text-right">Mancano</th><th>Stato</th><th className="text-right">€</th></tr></thead>
-          <tbody>{visibili.sort((a, b) => a.station.localeCompare(b.station) || (a.gap ?? 999) - (b.gap ?? 999)).map(riga)}</tbody>
-        </table></div>
-      </details>
-      <p className="text-xs text-ink-muted">Computo = ore lavorate (Standard, Straordinario, Supplementare) + assenze retribuite (ferie, ROL, ExF, 104, permessi sindacali e altri) + permessi non retribuiti e assenze ingiustificate. Le ore di «Accordo» non contano: le paga l&apos;azienda e Adecco non le vede. Malattia e infortunio: ogni giorno da lunedì a sabato di un evento vale le ore di un giorno del monte ore, evento per evento (i giorni lavorati tra due malattie non sono malattia). Zero ore = contratto attivo nel file di Adecco e nessuna riga nel tracking: Adecco integra tutto il MOG. {modo === "settimanale" ? "A rischio = la proiezione a fine mese resta sotto il MOG di oltre 4 h: chiedi agli Ops di assegnare rotte." : "Non in file MOG = assunto dopo la chiusura payroll del file: MOG da chiedere a Erika. Su GLS = nel file MOG della station ma lavora su GLS Castel Maggiore (foglio GLS del tracking): il MOG si controlla sul tracking GLS e non entra nella stima Amazon."}</p>
-      {cons.length > 0 && <details>
-        <summary className="cursor-pointer text-sm font-semibold">Consolidamenti previsti entro {it(limite.slice(0, 7))} ({cons.length})</summary>
-        <p className="mt-1 text-xs text-ink-muted">Dal file MOG: la media delle ore retribuite degli ultimi 6 mesi supera il MOG di oltre il 20 %. Dal mese indicato il contratto può consolidarsi alla nuova % (monte ore più alto). Il controllo usa ancora la % attuale finché non arriva il file aggiornato.</p>
-        <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
-          <thead><tr><th>DS</th><th>Lavoratore</th><th className="text-right">% oggi</th><th className="text-right">Nuova %</th><th className="text-right">MOG h oggi</th><th className="text-right">Nuovo MOG h</th><th>Dal</th></tr></thead>
-          <tbody>{cons.map((c) => <tr key={c.cf}><td>{c.station}</td><td>{c.nome}</td><td className="text-right font-mono">{c.pctMog ?? "—"}</td><td className="text-right font-mono">{c.nuovaPct}</td><td className="text-right font-mono">{h(c.oreMogMese)}</td><td className="text-right font-mono">{h(c.nuovoMonteOre)}</td><td>{it(c.dal)}{c.scadePrima && <span className="ml-1 text-ink-muted">(solo se prorogato)</span>}</td></tr>)}</tbody>
-        </table></div>
-      </details>}
+      {modo === "finemese" && avvisoCopiato}
+      {modo === "settimanale" ? tutti : (
+        <Esplodi dentro id="mog-tabella" titolo="Il monte ore di tutti, station per station" riassunto={`${esiti.length} somministrati in ${stations.length} station: chi è in regola, chi è sotto, chi non è nel file di Adecco.`}>{tutti}</Esplodi>
+      )}
       {modo === "finemese" && <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-secondary" onClick={excel}>Excel MOG</button>{canSave && <><button type="button" className="btn-primary" onClick={salva} disabled={!!salvato}>{salvato ? "Salvati ✓" : "Salva esiti MOG"}</button> <Aiuto k="presenze.mog.salva" /></>}{salvato && <span className="text-sm text-ok">{salvato}</span>}</div>}
     </section>
   );

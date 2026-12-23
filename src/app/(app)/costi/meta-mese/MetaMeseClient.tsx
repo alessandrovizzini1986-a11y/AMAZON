@@ -13,6 +13,8 @@ import type { Festivo } from "@/domain/costi/festivi";
 import type { ValorePerData } from "@/domain/costi/tariffe";
 import { ETICHETTE_META, NOME_FILE_STIMA, PERCORSO_FILE_STIMA, PERCORSO_PRESENZE_GLS, VOCI_COSTO, VOCI_META, costiOraBase, giorniDelMese, nomePresenzeGls, oreMetaGls, oreMetaStation, totaliMeta, type CostiOra, type OreMeta, type StimaMeta } from "@/domain/costi/metaMese";
 import { nomeFoglioMeta, STATION_ORDINE } from "@/lib/costi/stimaPersonale";
+import { FILE_RIFIUTATO } from "@/domain/presenze/condivisi";
+import { condividi } from "@/lib/fileCondivisi";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
@@ -26,6 +28,8 @@ const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2,
 const ore = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: "always" });
 const it = (m: string) => m.split("-").reverse().join("/");
 const CHIAVE = "fleetdsp.metaMese.costiOra";
+/** Il titolo della zona è anche la sezione dell'archivio dei file (e la chiave di «Portalo lì»): non cambiarlo. */
+const ZONA = "Tracking del mese e presenze GLS";
 
 export function MetaMeseClient(p: Props) {
   const gMese = giorniDelMese(p.mese);
@@ -37,6 +41,8 @@ export function MetaMeseClient(p: Props) {
   const [lavoro, setLavoro] = useState(false);
   const [stato, setStato] = useState("");
   const [msg, setMsg] = useState<string[]>([]);
+  /** file appena trascinati che non sono entrati, con il motivo */
+  const [nonPresi, setNonPresi] = useState<string[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
   const [ris, setRis] = useState<Ris | null>(null);
   const base = useMemo(() => costiOraBase(p.tariffe, `${p.mese}-01`), [p.tariffe, p.mese]);
@@ -53,16 +59,20 @@ export function MetaMeseClient(p: Props) {
   // scaricarli tutti blocca la pagina. Senza filtro sul mese: a metà mese un tracking con meno di 15 giorni non ha ancora
   // il mese tra i suoi mesi, ma deve arrivare lo stesso, altrimenti si perde l'avviso "contiene solo N giorni"
   const soloTracking = { kind: "TRACKING" };
-  const aggiorna = async (forza = false) => {
-    await sincronizzaCondivisi({ forza, solo: soloTracking });
+  // chi può mettere file sul sito lo dice il sito (chi guarda soltanto li tiene in questo browser)
+  const [suSito, setSuSito] = useState(p.canRun);
+  const aggiorna = async (forza = false, appena: string[] = []) => {
+    const e = await sincronizzaCondivisi({ forza, solo: soloTracking, appena });
+    if (e.puoCaricare !== undefined) setSuSito(e.puoCaricare);
     const f = await elencoFile().catch(() => []);
     setArchivio(f.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, nome: x.nome })));
+    return e;
   };
   useEffect(() => { aggiorna(); }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const aggiungi = async (files: File[]) => {
-    setLavoro(true); setErrore(null); setRis(null);
-    const out: string[] = [];
+    setLavoro(true); setErrore(null); setRis(null); setMsg([]); setNonPresi([]);
+    const out: string[] = [], no: string[] = [], letti: { hash: string; nome: string; msg: string }[] = [], fileGls: File[] = [];
     for (const f of files) {
       try {
         const g = await workbookToGrids(await f.arrayBuffer());
@@ -71,16 +81,24 @@ export function MetaMeseClient(p: Props) {
           const m = mesePresenzeGls(g);
           if (m !== p.mese) throw new Error(`è il file presenze GLS di ${m ? it(m) : "un mese non riconosciuto"}, serve quello di ${it(p.mese)}`);
           setGls({ nome: f.name, dati: leggiPresenzeGls(g, m) });
+          fileGls.push(f);
           out.push(`${f.name}: presenze GLS di ${it(m)}`);
         } else {
           const r = await riconosci(f);
           if (r.kind !== "TRACKING") throw new Error("non è un tracking né il file presenze GLS");
           await salvaFile(r);
-          out.push(`${f.name}: tracking ${r.station} ${r.tipo}, mesi ${r.mesi.map(it).join(", ")}`);
+          letti.push({ hash: r.hash, nome: r.nome, msg: `${f.name}: tracking ${r.station} ${r.tipo}, mesi ${r.mesi.map(it).join(", ")}` });
         }
-      } catch (e) { out.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
+      } catch (e) { no.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
-    setMsg(out); await aggiorna(true); setLavoro(false);
+    // i tracking hanno il loro archivio, quello delle Presenze: nell'archivio dei file va solo il file presenze GLS
+    if (fileGls.length) await condividi(fileGls, { sezione: ZONA, pagina: "/costi/meta-mese", riservato: true });
+    // come nell'Archivio delle Presenze: un file sostituito, se lo si ritrascina, torna in vigore; uno tolto a mano no, e va detto
+    const e = await aggiorna(true, letti.map((x) => x.hash));
+    const rifiutato = (x: { nome: string }) => !!e.rifiutati?.includes(x.nome);
+    setMsg([...out, ...letti.filter((x) => !rifiutato(x)).map((x) => x.msg), ...(letti.length && e.errore ? [`Qualcosa non è andato con i file sul sito (${e.errore}): i tracking letti sono comunque su questo PC.`] : [])]);
+    setNonPresi([...no, ...letti.filter(rifiutato).map((x) => `${x.nome}: ${FILE_RIFIUTATO}`)]);
+    setLavoro(false);
   };
 
   const presenti = (tipo: string) => new Set(archivio.filter((a) => a.tipo === tipo).map((a) => a.station));
@@ -164,8 +182,9 @@ export function MetaMeseClient(p: Props) {
         <p className="mt-2 text-ink-muted">Il file presenze GLS è <b>{nomePresenzeGls(p.mese)}</b> e si trova qui: <span className="font-mono text-[13px]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>. Serve solo il file <b>Delivery</b>, non il Magazzino.</p>
       </section>
 
-      <Dropzone riservato titolo="Tracking del mese e presenze GLS" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={<>Trascina qui i <b>tracking SIC e STD</b> già verificati (se li hai caricati in Presenze sono già qui) e il file <b>presenze GLS Delivery</b> di {it(p.mese)}. Il tipo si riconosce dal contenuto.</>} />
+      <Dropzone riservato condividi="a-parte" titolo={ZONA} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
+        testo={<>Trascina qui i <b>tracking SIC e STD</b> già verificati (se li hai caricati in Presenze sono già qui) e il file <b>presenze GLS Delivery</b> di {it(p.mese)}. Il tipo si riconosce dal contenuto. {suSito ? "I tracking vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "I tracking restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} />
+      {nonPresi.length > 0 && <div role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato." : `${nonPresi.length} file non sono entrati.`}</p><ul className="mt-1">{nonPresi.map((m) => <li key={m} className="break-words">{m}</li>)}</ul></div>}
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
 
       <div className="flex flex-wrap items-center gap-3">

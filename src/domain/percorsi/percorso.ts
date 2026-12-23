@@ -23,6 +23,18 @@ export const completato = (p: Percorso) => p.passi.every((x) => x.stato === "fat
 
 const it = (m: string) => m.split("-").reverse().join("/");
 
+/**
+ * I passi che una pagina propone sotto il suo esito («e adesso?», `PassoDopo`): titolo e indirizzo sono scritti qui una volta
+ * sola e li usano anche i percorsi in testa alle pagine, così le due guide non possono dire cose diverse.
+ */
+export const PASSO = {
+  verifica: () => ({ titolo: "Verifica tracking", href: "/presenze/verifica" }),
+  /** senza mese quando è ancora aperto: la pagina del Fine mese si apre sempre sul mese scorso */
+  fineMese: (mese?: string) => ({ titolo: `Controllo di fine mese ${mese ? `${it(mese)} ` : ""}(tracking vs Zucchetti)`, href: "/presenze/fine-mese" }),
+  stimaCosti: (mese: string) => ({ titolo: "Calcola e salva la stima STD", href: `/costi/fine-mese?mese=${mese}` }),
+};
+export type PassoSotto = { titolo: string; href: string };
+
 /** Costi, giorno di chiusura del mese M. */
 export function percorsoCostiFineMese(x: { mese: string; anagraficaEtaMesi: number | null; aditMesePrec: boolean; stimaStd: boolean; stimaSic: boolean }): Percorso {
   return {
@@ -30,7 +42,7 @@ export function percorsoCostiFineMese(x: { mese: string; anagraficaEtaMesi: numb
     passi: stati([
       { id: "anagrafica", titolo: "Anagrafica CDL aggiornata (al massimo 3 mesi)", href: "/costi/parametri#anagrafica", fatto: x.anagraficaEtaMesi !== null && x.anagraficaEtaMesi <= 3, nota: x.anagraficaEtaMesi === null ? "nessuna anagrafica caricata" : x.anagraficaEtaMesi > 3 ? `ha ${x.anagraficaEtaMesi} mesi: chiedi a HR quella nuova` : undefined },
       { id: "adit", titolo: "ADIT del mese precedente caricato (tariffe STD)", href: "/costi/consuntivo", fatto: x.aditMesePrec },
-      { id: "stima-std", titolo: "Calcola e salva la stima STD", href: `/costi/fine-mese?mese=${x.mese}`, fatto: x.stimaStd },
+      { id: "stima-std", ...PASSO.stimaCosti(x.mese), fatto: x.stimaStd },
       { id: "stima-sic", titolo: "Salva la stima SIC (busta del 27)", href: `/costi/fine-mese?mese=${x.mese}`, fatto: x.stimaSic },
       { id: "teams", titolo: "Manda il testo in Teams e scarica l'Excel", href: `/costi/fine-mese?mese=${x.mese}`, fatto: false, facoltativo: true },
     ]),
@@ -70,7 +82,7 @@ export function percorsoPresenze(x: { settimana: string; runSettimana: boolean; 
       { id: "archivio", titolo: "Carica CSV Amazon e tracking nell'archivio", href: "/presenze/archivio", fatto: x.runSettimana, nota: "questo passo risulta fatto quando salvi il controllo" },
       { id: "settimanale", titolo: `Esegui e salva il controllo della settimana del ${it(x.settimana)}`, href: "/presenze/settimanale", fatto: x.runSettimana },
       { id: "esiti", titolo: "Manda i messaggi agli Ops e segna gli esiti", href: "/presenze", fatto: x.runSettimana && x.esitiAperti === 0, nota: x.esitiAperti ? `${x.esitiAperti} anomalie ancora aperte` : undefined },
-      { id: "fine-mese", titolo: `Controllo di fine mese ${it(x.mese)} (tracking vs Zucchetti)`, href: "/presenze/fine-mese", fatto: x.runFineMese },
+      { id: "fine-mese", ...PASSO.fineMese(x.mese), fatto: x.runFineMese },
     ]),
   };
 }
