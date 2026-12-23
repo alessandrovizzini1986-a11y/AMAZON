@@ -28,6 +28,7 @@ import { salvaStima } from "../actions";
 import { controlloMog, lavoratoriGls } from "@/domain/mog/mog";
 import { Aiuto, Motivo } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
+import { FILE_RIFIUTATO } from "@/domain/presenze/condivisi";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
@@ -76,6 +77,8 @@ export function FineMeseClient(p: Props) {
   const [stato, setStato] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [avvisi, setAvvisi] = useState<string[]>([]);
+  /** file appena trascinati che non sono entrati in archivio, con il motivo */
+  const [nonPresi, setNonPresi] = useState<string[]>([]);
   const [ris, setRis] = useState<{ copertura: { station: string; tipo: string; fino: string | null }[]; ore: OreStation[]; stime: StimaStdStation[]; ctrl: ControlliStation[]; sic: Sic | null; testeStd: Record<string, { ft: number; pt: number; mog: number }>; mogPer: Record<string, number> } | null>(null);
   const [salvataSic, setSalvataSic] = useState<string | null>(null);
   const [teams, setTeams] = useState<string | null>(null);
@@ -88,25 +91,34 @@ export function FineMeseClient(p: Props) {
   // dal sito scarica solo i tracking del mese e del mese prima (SIC): sul telefono l'archivio parte vuoto
   const soloTracking = { kind: "TRACKING", mesi: [p.mese, mesePrima(p.mese)] };
   const [sync, setSync] = useState<{ testo: string; errore?: string } | null>(null);
-  const aggiorna = async (forza = false) => {
+  // chi può mettere file sul sito lo dice il sito (chi guarda soltanto li tiene in questo browser)
+  const [suSito, setSuSito] = useState(p.canRun);
+  const aggiorna = async (forza = false, appena: string[] = []) => {
     setSync({ testo: "Cerco sul sito i tracking caricati da altri…" });
-    const e = await sincronizzaCondivisi({ forza, solo: soloTracking, progress: (m) => setSync({ testo: m }) });
+    const e = await sincronizzaCondivisi({ forza, solo: soloTracking, appena, progress: (m) => setSync({ testo: m }) });
+    if (e.puoCaricare !== undefined) setSuSito(e.puoCaricare);
     setSync(e.errore ? { testo: "", errore: e.errore } : e.scaricati ? { testo: `${e.scaricati} file scaricati dal sito` } : null);
     const f = await elencoFile().catch(() => []);
     setArchivio(f.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, nome: x.nome })));
+    return e;
   };
   useEffect(() => { aggiorna(); }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   // cambiando mese il risultato e i dati letti al clic (foglio F.O., ZTL) sono del mese di prima: si tolgono, così non compaiono sotto il mese nuovo
   useEffect(() => { setRis(null); setDc(null); setSalvata(null); setSalvataSic(null); setTeams(null); }, [p.mese]);
 
   const aggiungi = async (files: File[]) => {
-    setLavoro(true); setErrore(null);
-    const msg: string[] = [];
+    setLavoro(true); setErrore(null); setAvvisi([]); setNonPresi([]);
+    const no: string[] = [], letti: { hash: string; nome: string; msg: string }[] = [];
     for (const f of files) {
-      try { const r = await riconosci(f); if (r.kind !== "TRACKING") throw new Error("non è un tracking"); await salvaFile(r); msg.push(`${f.name}: ${r.station} ${r.tipo}, mesi ${r.mesi.join(", ")}`); }
-      catch (e) { msg.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
+      try { const r = await riconosci(f); if (r.kind !== "TRACKING") throw new Error("non è un tracking"); await salvaFile(r); letti.push({ hash: r.hash, nome: r.nome, msg: `${f.name}: ${r.station} ${r.tipo}, mesi ${r.mesi.join(", ")}` }); }
+      catch (e) { no.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
-    setAvvisi(msg); await aggiorna(true); setLavoro(false);
+    // come nell'Archivio delle Presenze: un file sostituito, se lo si ritrascina, torna in vigore; uno tolto a mano no, e va detto
+    const e = await aggiorna(true, letti.map((x) => x.hash));
+    const rifiutato = (x: { nome: string }) => !!e.rifiutati?.includes(x.nome);
+    setAvvisi(letti.filter((x) => !rifiutato(x)).map((x) => x.msg));
+    setNonPresi([...no, ...letti.filter(rifiutato).map((x) => `${x.nome}: ${FILE_RIFIUTATO}`)]);
+    setLavoro(false);
   };
 
   const stdPresenti = new Set(archivio.filter((a) => a.tipo === "STD").map((a) => a.station));
@@ -375,7 +387,7 @@ export function FineMeseClient(p: Props) {
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Prerequisiti {it(p.mese)}<Guida cosa={"L'elenco di quello che serve per calcolare i costi del mese, con il semaforo di cosa c'è e cosa manca."} da={"i tracking delle presenze in archivio, il controllo Zucchetti di Presenze, l'anagrafica CDL di HR e l'ultimo ADIT caricato"} perche={"Con un prerequisito mancante la stima esce incompleta o non si può calcolare."} /></h2>
         <ul className="flex flex-col gap-1.5 text-sm">
-          <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· non riesco a scaricare dal sito: {sync.errore}</span>}{nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
+          <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· qualcosa non è andato con i file sul sito: {sync.errore}</span>}{nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
           <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze → Fine mese)</>}</Semaforo>
           <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>Anagrafica CDL: {p.anagrafica ? <>versione {it(p.anagrafica.mese)} ({p.anagrafica.eta} mesi){p.anagrafica.eta > 3 && " — più di 3 mesi, chiedi a HR quella nuova"}</> : "nessuna (serve per la stima SIC)"}</Semaforo>
           <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)}{p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)}` : ""} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
@@ -383,7 +395,8 @@ export function FineMeseClient(p: Props) {
           {p.adeguamento && <Semaforo ok={false} warn>Prezzo dell&apos;ora cambiato: il file dell&apos;agenzia del {it(p.adeguamento.versione)} ha {eur(p.adeguamento.costoFile)} €/h, l&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : ""} {eur(p.adeguamento.standardAdit)} €/h ({pct(p.adeguamento.fattore)}). La stima sposta tutte le tariffe a ore della stessa percentuale (carenza e contributo Dignità restano come sono).</Semaforo>}
         </ul>
         <div className="mt-4"><Dropzone condividi={false} titolo="Aggiungi tracking all'archivio" aiuto="costi.tracking" accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
-          testo={<>Gli stessi file del modulo Presenze: se li hai già caricati lì non serve. Restano solo in questo browser.</>} /></div>
+          testo={<>Gli stessi file del modulo Presenze: se li hai già caricati lì non serve. {suSito ? "Vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "Restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} /></div>
+        {nonPresi.length > 0 && <div role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato in archivio." : `${nonPresi.length} file non sono entrati in archivio.`}</p><ul className="mt-1">{nonPresi.map((a) => <li key={a} className="break-words">{a}</li>)}</ul></div>}
         {avvisi.length > 0 && <ul className="mt-3 text-sm text-ink-muted">{avvisi.map((a) => <li key={a}>• {a}</li>)}</ul>}
         {p.canRun && <><button type="button" className="btn-primary mt-4" disabled={lavoro || !p.tariffeStd || stdPresenti.size === 0} onClick={calcola}>Calcola costi</button> <Aiuto k="costi.calcola" /></>}
         {p.canRun && <Motivo testo={!p.tariffeStd ? "Calcola costi è spento: carica prima l'ADIT del mese precedente in Consuntivo." : stdPresenti.size === 0 ? "Calcola costi è spento: aggiungi qui sopra i tracking STD del mese." : null} href={!p.tariffeStd ? "/costi/consuntivo" : undefined} />}

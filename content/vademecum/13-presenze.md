@@ -61,8 +61,9 @@ Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare 
 
 1. Scegli il **mese** (di base quello appena chiuso).
 2. Premi **Esegui controllo**: confronta, giorno per giorno, le ore del tracking SIC (lavoro + assenze, esclusi i riposi) con la riga TOTALE di Zucchetti.
-3. Leggi riepilogo, **Giorni con ore diverse** (con la lettura: "manca su Zucchetti", "ore diverse"…), **Lavoratori non abbinati** e, per ogni station, la matrice tracking/Zucchetti dei soli lavoratori con differenze. In alto: 7 o più giorni consecutivi (rosso) e casi di 6° giorno di domenica.
-4. Copia i messaggi Teams, scarica l'Excel (`Controllo_fine_mese_<AAAA-MM>.xlsx`) e salva l'esecuzione.
+3. In testa c'è la risposta: **Sì**, torna tutto in tutte le station, oppure **No** e, station per station, cosa non torna o quale file manca. Subito sotto, il monte ore dei somministrati da chiudere **prima di mandare i tracking ad Adecco**.
+4. Copia i messaggi Teams e scarica l'Excel (`Controllo_fine_mese_<AAAA-MM>.xlsx`). I dettagli si aprono al tocco: **Giorni con ore diverse** (con la lettura: "manca su Zucchetti", "ore diverse"…), **Persone che ci sono da una parte sola**, la matrice tracking/Zucchetti, le ore di Adecco, i giorni di fila e le domeniche.
+5. Premi **Salva esecuzione**: senza, il controllo si perde uscendo dalla pagina (le ore del mese per Buste paga invece si salvano da sole).
 
 ### Passo 4 — Dopo le risposte
 

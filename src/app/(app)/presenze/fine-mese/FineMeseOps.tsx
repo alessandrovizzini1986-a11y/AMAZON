@@ -27,7 +27,7 @@ const somma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
  * (`controlloFineMese`); i file si leggono nel browser. Niente MOG, niente ore per le buste, niente esecuzioni da salvare:
  * quelle restano dell'ufficio, e le sue azioni a un operations non rispondono.
  */
-export function FineMeseOps({ stations }: { stations: string[] }) {
+export function FineMeseOps({ stations, ultimo = null }: { stations: string[]; /** com'è andato l'ultimo controllo sulle sue station, già scritto dal server */ ultimo?: string | null }) {
   const [mese, setMese] = useState(() => meseDaControllare(oggiIso()));
   const [stato, setStato] = useState("");
   const [avvisi, setAvvisi] = useState<string[]>([]);
@@ -71,6 +71,7 @@ export function FineMeseOps({ stations }: { stations: string[] }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {!esito && ultimo && <p className="text-[15px] font-semibold text-ink">{ultimo}</p>}
       <section data-tour="ops-zucchetti" className="card flex flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-end gap-3">
           <SelettoreMese value={mese} onChange={(m) => { setMese(m); setEsito(null); setAvvisi([]); }} />

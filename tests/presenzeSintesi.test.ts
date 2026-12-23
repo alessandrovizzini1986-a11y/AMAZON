@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { coperturaMese } from "@/domain/presenze/csvAddetti";
-import { elencoGiorni, giorniNelMese, giorniPassati, grigliaMese, ordinaFile, sintesiArchivio, sintesiGriglia, type FileArchivio, type FileRegistrato } from "@/app/(app)/presenze/archivio/sintesi";
+import { elencoGiorni, fraseFile, giorniNelMese, giorniPassati, grigliaMese, ordinaFile, sintesiArchivio, sintesiGriglia, type FileArchivio, type FileRegistrato } from "@/app/(app)/presenze/archivio/sintesi";
 import { sintesiConfigurazione } from "@/app/(app)/presenze/configurazione/sintesi";
 
 // dati inventati: due station, dicembre 2026, oggi è il 6 (quindi i giorni già passati sono 5)
@@ -42,10 +42,11 @@ describe("Presenze → Archivio file, sintesi in testa", () => {
 
   it("i numeri in testa contano le stesse caselle della griglia, solo fino a ieri", () => {
     const s = sintesiGriglia(griglia, passati);
-    expect(s).toMatchObject({ giorniPassati: 5, caselle: 10, csv: 3, portale: 4, senzaDati: 3, fileAttesi: 6, fileCheCiSono: 3, sic: 1, std: 1, zuc: 1 });
+    expect(s).toMatchObject({ giorniPassati: 5, caselle: 10, csv: 3, portale: 4, senzaDati: 3, finito: false, fileAttesi: 4, fileCheCiSono: 2, sic: 1, std: 1, zuc: 1 });
     expect(s.csv + s.portale + s.senzaDati).toBe(s.caselle);
     expect(s.perStation).toEqual([{ st: "DER1", csv: 2, portale: 2, senzaDati: [5] }, { st: "DER2", csv: 1, portale: 2, senzaDati: [4, 5] }]);
-    expect(s.fileMancanti).toEqual([{ st: "DER1", cosa: "Zucchetti" }, { st: "DER2", cosa: "Tracking SIC" }, { st: "DER2", cosa: "Tracking STD" }]);
+    // a mese aperto lo Zucchetti serve «a fine mese»: DER1 non ce l'ha e non manca
+    expect(s.fileMancanti).toEqual([{ st: "DER2", cosa: "Tracking SIC" }, { st: "DER2", cosa: "Tracking STD" }]);
     // i rossi sono i giorni che il giro non ha letto, meno quelli con il CSV
     const rossi = PORTALE.station.map((p, i) => p.mancanti.filter((g) => griglia[i].giorni[g - 1] !== "csv"));
     expect(s.perStation.map((x) => x.senzaDati)).toEqual(rossi);
@@ -54,7 +55,25 @@ describe("Presenze → Archivio file, sintesi in testa", () => {
   it("un mese non ancora cominciato non ha giorni mancanti", () => {
     const futuro = coperturaMese("2027-01", [], "2026-12-06", [...DS]);
     const s = sintesiGriglia(grigliaMese("2027-01", [], [], futuro, DS), giorniPassati(futuro));
-    expect(s).toMatchObject({ caselle: 0, senzaDati: 0, csv: 0, portale: 0, fileCheCiSono: 0, fileAttesi: 6 });
+    expect(s).toMatchObject({ caselle: 0, senzaDati: 0, csv: 0, portale: 0, fileCheCiSono: 0, fileAttesi: 4 });
+  });
+
+  it("a mese finito serve anche lo Zucchetti: tre file per station", () => {
+    const finito = coperturaMese(MESE, [], "2027-01-02", [...DS]);
+    const s = sintesiGriglia(grigliaMese(MESE, REGISTRATI, LOCALI, finito, DS), giorniPassati(finito));
+    expect(s).toMatchObject({ finito: true, fileAttesi: 6, fileCheCiSono: 3 });
+    expect(s.fileMancanti).toEqual([{ st: "DER1", cosa: "Zucchetti" }, { st: "DER2", cosa: "Tracking SIC" }, { st: "DER2", cosa: "Tracking STD" }]);
+  });
+
+  it("la frase in testa: cosa manca con i nomi, oppure «ci sono tutti» e si passa alla verifica", () => {
+    const con = (reg2: FileRegistrato[], oggi = "2026-12-06") => { const c = coperturaMese(MESE, [], oggi, [...DS]); return fraseFile(sintesiGriglia(grigliaMese(MESE, reg2, [], c, DS), giorniPassati(c)), "dicembre 2026"); };
+    const quattro = DS.flatMap((d) => [reg("TRACKING_SIC", d), reg("TRACKING_STD", d)]);
+    expect(con([])).toEqual({ testo: "Per dicembre 2026 non c'è ancora nessun tracking.", pronti: false });
+    expect(con([reg("TRACKING_SIC", "DER1")])).toEqual({ testo: "Mancano ancora 3 tracking di dicembre 2026: dipendenti (SIC) di DER2; somministrati (STD) di tutte le station.", pronti: false });
+    expect(con(quattro.slice(0, 3)).testo).toBe("Manca ancora un tracking di dicembre 2026: somministrati (STD) di DER2.");
+    // a mese aperto dello Zucchetti non si parla; a mese finito sì
+    expect(con(quattro)).toEqual({ testo: "I tracking di dicembre 2026 ci sono tutti.", pronti: true });
+    expect(con([...quattro, reg("ZUCCHETTI", "DER1")], "2027-01-02")).toEqual({ testo: "I tracking di dicembre 2026 ci sono tutti. Per il Fine mese manca ancora l'export Zucchetti di DER2.", pronti: true });
   });
 
   it("l'archivio: file, station nostre, mesi e ultimo caricamento; senza file l'ultimo non c'è", () => {

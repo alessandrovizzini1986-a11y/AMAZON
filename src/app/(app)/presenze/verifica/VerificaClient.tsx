@@ -19,7 +19,11 @@ import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { aggiornaRichieste, richiesteDelMese, sincronizzaRichieste, type RichiestaVista } from "../actions";
-import { STATO_PER_OPERATIONS } from "@/domain/presenze/operations";
+import { PAGINA_ZUCCHETTI, STATO_PER_OPERATIONS } from "@/domain/presenze/operations";
+import { PASSO } from "@/domain/percorsi/percorso";
+import { PassoDopo } from "@/components/PassoDopo";
+import { etichettaMese } from "@/lib/mesi";
+import { rispostaVerifica, type RispostaVerifica } from "./sintesi";
 import { raccogliSigle, type SiglaTrovata } from "@/domain/presenze/sigle";
 import { SigleDaSpiegare } from "./SigleDaSpiegare";
 
@@ -35,6 +39,7 @@ const ultimoDelMese = (mese: string) => { const [y, m] = mese.split("-").map(Num
 const mesePrima = (mese: string) => { const [y, m] = mese.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; };
 const it = (iso: string) => iso.split("-").reverse().join("/");
 const COLORE: Record<Stato, string> = { DA_FARE: "bg-danger-soft text-danger", RICHIESTA: "bg-warn-soft text-warn", OK: "bg-ok-soft text-ok", RISOLTA: "bg-surface-sunken text-ink-muted" };
+const TONO_RISPOSTA: Record<RispostaVerifica["tono"], string> = { no: "text-danger", attesa: "text-warn", ok: "text-ok", vuoto: "text-ink" };
 const etTipo = (t: string) => ETICHETTA_TIPO[t as TipoRichiesta] ?? t;
 type StatoFile = { station: Station; sic: boolean; std: boolean; prima: boolean; csv: number; senzaCsv: string[] };
 
@@ -52,6 +57,8 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   const [sigle, setSigle] = useState<SiglaTrovata[]>([]);
   const [p, setP] = useState(periodoDefault);
   const [righe, setRighe] = useState<RichiestaVista[]>([]);
+  /** le righe salvate del mese: finché non sono arrivate la pagina non dice né «ce ne sono» né «non ce ne sono» */
+  const [lettura, setLettura] = useState<"leggo" | "lette" | "errore">("leggo");
   const [verifica, setVerifica] = useState<EsitoVerifica | null>(null);
   const [file, setFile] = useState<StatoFile[]>([]);
   const [avvisi, setAvvisi] = useState<string[]>([]);
@@ -66,7 +73,12 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   const inputExcel = useRef<HTMLInputElement>(null);
 
   // le richieste già salvate del mese si vedono subito, anche senza rifare il controllo
-  useEffect(() => { let vivo = true; richiesteDelMese(p.mese).then((r) => { if (vivo) setRighe(r); }).catch(() => { /* tabella non ancora creata */ }); return () => { vivo = false; }; }, [p.mese]);
+  useEffect(() => {
+    let vivo = true;
+    setLettura("leggo"); setRighe([]);
+    richiesteDelMese(p.mese).then((r) => { if (vivo) { setRighe(r); setLettura("lette"); } }).catch(() => { if (vivo) setLettura("errore"); });
+    return () => { vivo = false; };
+  }, [p.mese]);
 
   const esegui = async () => {
     setLavoro(true); setAvvisi([]); setEsito(""); setMalattia(""); setMog(""); setVerifica(null); setFile([]); setSigle([]);
@@ -132,7 +144,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
         setMsg("Salvo le richieste…");
         await giorniInviati;
         const s = await sincronizzaRichieste({ mese: p.mese, stations, trovate, finoA: a, mog: mogContate });
-        setRighe(s.richieste); setMalattia(fraseMalattia(s.malattia, p.mese));
+        setRighe(s.richieste); setLettura("lette"); setMalattia(fraseMalattia(s.malattia, p.mese));
         setEsito(ops ? `Fatto: ${s.nuove} ${s.nuove === 1 ? "errore nuovo" : "errori nuovi"}, ${s.sparite} ${s.sparite === 1 ? "sparito" : "spariti"} perché il file è stato corretto, ${s.riaperte} ${s.riaperte === 1 ? "tornato aperto" : "tornati aperti"}.` : `Fatto: ${s.nuove} richieste nuove, ${s.sparite} sparite da sole (tracking corretto), ${s.riaperte} riaperte.`);
       } else setEsito("Controllo fatto. Non hai il permesso di salvare le richieste.");
     } catch (x) {
@@ -168,6 +180,10 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
     finally { if (inputExcel.current) inputExcel.current.value = ""; }
   };
 
+  const nomeMese = etichettaMese(p.mese).toLowerCase();
+  const risposta = rispostaVerifica(righe, nomeMese, !!ops);
+  /** niente di aperto: o la verifica appena fatta non ha trovato errori, o le righe che ci sono sono tutte chiuse */
+  const finita = !lavoro && lettura === "lette" && risposta.aperte === 0 && (righe.length > 0 || (!!verifica && canRun));
   const conta = (s: Stato) => righe.filter((r) => r.stato === s).length;
   const stationsViste = useMemo(() => [...new Set(righe.map((r) => r.station))].sort(), [righe]);
   const gruppiVisti = useMemo(() => GRUPPI_TIPO.filter((g) => righe.some((r) => gruppoDi(r.tipo) === g.id)), [righe]);
@@ -187,25 +203,43 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
 
   return (
     <div className="flex flex-col gap-6">
-      <section data-tour="ops-verifica" className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Passi">
-        {ops ? (
-          <ol className="grid gap-2 text-sm md:grid-cols-4">
-            <li><b>1. File.</b> I tracking dei dipendenti e dei somministrati in <Link className="underline" href="/presenze/archivio">Archivio file</Link>.</li>
-            <li><b>2. Verifica.</b> Scegli fino a che giorno e premi il pulsante.</li>
-            <li><b>3. Correggi.</b> Sistema il file su Excel, ricaricalo e rifai la verifica.</li>
-            <li><b>4. Segna.</b> Nella colonna Stato scrivi a che punto sei, e nella nota il perché.</li>
-          </ol>
-        ) : (
-        <ol className="grid gap-2 text-sm md:grid-cols-4">
-          <li><b>1. File.</b> CSV Amazon e tracking SIC e STD di tutte le station in <Link className="underline" href="/presenze/archivio">Archivio file</Link>.</li>
-          <li><b>2. Verifica.</b> Scegli fino a che giorno e premi il pulsante.</li>
-          <li><b>3. Chiedi.</b> Copia il messaggio di ogni station e segna le righe come chieste.</li>
-          <li><b>4. Chiudi.</b> Quando l&apos;OS risponde metti OK. Al prossimo giro le righe chiuse non tornano.</li>
-        </ol>
+      <section className="flex flex-col gap-3" aria-label="La risposta">
+        {lettura === "leggo" ? <p className="text-sm text-ink-muted" role="status">Leggo le righe già salvate di {nomeMese}…</p>
+          : lettura === "errore" ? <p className="text-sm text-warn" role="status">Non riesco a leggere le righe già salvate di {nomeMese}: ricarica la pagina tra poco.</p>
+            : <p className={`text-[19px] font-semibold leading-snug ${TONO_RISPOSTA[risposta.tono]}`} role="status">{risposta.testo}</p>}
+        {(() => {
+          const subito = righe.filter((r) => r.tipo === TIPO_MAL_AMAZON && r.stato === "DA_FARE"), persone = new Set(subito.map((r) => `${r.station}|${r.driver}`)).size;
+          return subito.length ? (
+            <p role="alert" className="rounded-control border border-danger bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
+              Da verificare subito: {persone === 1 ? "una persona è segnata" : `${persone} persone sono segnate`} in malattia nel tracking, ma quel giorno su Amazon {persone === 1 ? "ha" : "hanno"} consegnato.{" "}
+              <button type="button" className="underline" onClick={() => { setFTipo("MALATTIA"); setFStato("APERTE"); document.getElementById("elenco-errori")?.scrollIntoView({ behavior: "smooth" }); }}>Vedi {subito.length === 1 ? "la riga" : `le ${subito.length} righe`}</button>
+            </p>
+          ) : null;
+        })()}
+        {righe.length > 0 && (
+          <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {tile(ops ? "Da correggere" : "Da chiedere", conta("DA_FARE"), ops ? "ancora da sistemare" : "non ancora mandate all'OS", conta("DA_FARE") ? "border-danger bg-danger-soft" : "", () => setFStato("DA_FARE"), ops
+              ? { cosa: "Quanti errori dei tuoi tracking sono ancora da sistemare.", da: "Gli errori trovati dalla verifica, salvati nel sito per il mese scelto: solo quelli delle tue station.", come: "Si contano le righe nello stato «Da correggere». Toccando il riquadro l'elenco sotto mostra solo quelle.", perche: "È il lavoro ancora da fare: ogni riga va corretta nel file, oppure segnata «Corretto o va bene così» con il perché." }
+              : { cosa: "Quante richieste non sono ancora state mandate all'Operation Supervisor.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «Da chiedere». Toccando il riquadro l'elenco sotto mostra solo quelle.", perche: "È il lavoro ancora da fare: finché non è a zero ci sono domande da mandare." })}
+            {tile(ops ? "Ci sto lavorando" : "Chieste", conta("RICHIESTA"), ops ? "le hai prese in mano" : "aspetto la risposta", conta("RICHIESTA") ? "border-warn bg-warn-soft" : "", () => setFStato("RICHIESTA"), ops
+              ? { cosa: "Quanti errori hai già preso in mano ma non hai ancora finito.", da: "Lo stato che scrivi tu nell'elenco qui sotto (o che ha scritto l'ufficio).", come: "Si contano le righe nello stato «Ci sto lavorando».", perche: "Per ritrovare quello che hai lasciato a metà. L'ufficio lo vede e sa che ci stai pensando tu." }
+              : { cosa: "Quante richieste sono già state mandate e aspettano la risposta dell'Operation Supervisor.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «Chiesta, aspetto risposta».", perche: "Per sapere quante risposte mancano e chi sollecitare." })}
+            {tile(ops ? "Corrette o a posto" : "OK, chiuse", conta("OK"), "non tornano più", "", () => setFStato("OK"), ops
+              ? { cosa: "Quanti errori hai chiuso, perché li hai corretti o perché vanno bene così.", da: "Lo stato scritto nell'elenco qui sotto.", come: "Si contano le righe nello stato «Corretto o va bene così». Alla prossima verifica non tornano, a meno che i dati non siano cambiati.", perche: "Per vedere quanto del lavoro del mese è già fatto." }
+              : { cosa: "Quante richieste hanno avuto risposta e sono state chiuse con OK.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «OK, chiusa». Al prossimo controllo non vengono riproposte.", perche: "Per vedere quanto del lavoro del mese è già chiuso." })}
+            {tile("Sparite da sole", conta("RISOLTA"), ops ? "il file è stato corretto" : "tracking corretto", "", () => setFStato("RISOLTA"), ops
+              ? { cosa: "Quanti errori non ci sono più, perché l'ultima verifica non li ha più trovati.", da: "Gli errori salvati nel sito, confrontati con l'ultima verifica fatta.", come: "Correggi il file, lo ricarichi e rifai la verifica: se l'errore non c'è più, la riga passa da sola a «Sparito da solo».", perche: "È la prova che la correzione è arrivata: non devi segnare niente." }
+              : { cosa: "Quante richieste salvate non servono più, perché l'ultimo controllo non le ha più trovate.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Una richiesta salvata che il nuovo controllo non trova più, in una station appena controllata, passa a «Sparita da sola». Quelle già OK restano OK.", perche: "Di solito vuol dire che la station ha corretto il tracking: non c'è più niente da chiedere." })}
+            {tile("6° giorno di domenica", verifica ? verifica.seiDomenica.length : null, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "", undefined, { cosa: "Quante volte nel mese un driver ha lavorato 5 giorni più la domenica.", da: "L'ultima verifica fatta in questa pagina sui file di tracking delle station. Prima di premere «Fai la verifica» c'è un trattino.", perche: "È dentro la regola dei 6 giorni su 7, ma è il limite: lo vedi già qui, senza aspettare fine mese." })}
+          </section>
         )}
-        <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
+        {finita && <PassoDopo quando={ops ? "Quando il mese è finito" : "Il passo dopo"} passo={ops ? { titolo: "Controllo Zucchetti", href: PAGINA_ZUCCHETTI } : PASSO.fineMese(p.mese)} />}
+      </section>
+
+      <section data-tour="ops-verifica" className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Fai la verifica">
+        <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Mese
-            <input type="month" className="input h-11 w-44" value={p.mese} onChange={(e) => { const mese = e.target.value; if (!mese) return; const fine = ultimoDelMese(mese); setP({ mese, finoA: fine < oggiIso() ? fine : periodoDefault().finoA.startsWith(mese) ? periodoDefault().finoA : fine }); setVerifica(null); setFile([]); }} />
+            <input type="month" className="input h-11 w-44" disabled={lavoro} value={p.mese} onChange={(e) => { const mese = e.target.value; if (!mese) return; const fine = ultimoDelMese(mese); setP({ mese, finoA: fine < oggiIso() ? fine : periodoDefault().finoA.startsWith(mese) ? periodoDefault().finoA : fine }); setVerifica(null); setFile([]); setEsito(""); setMalattia(""); setMog(""); setAvvisi([]); setSigle([]); }} />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Fino al
             <input type="date" className="input h-11 w-44" min={`${p.mese}-01`} max={ultimoDelMese(p.mese)} value={p.finoA} onChange={(e) => e.target.value.startsWith(p.mese) && setP({ ...p, finoA: e.target.value })} />
@@ -221,15 +255,23 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
 
       {avvisi.length > 0 && <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{avvisi.map((e, i) => <li key={i}>• {e}</li>)}</ul>}
 
-      {(() => {
-        const subito = righe.filter((r) => r.tipo === TIPO_MAL_AMAZON && r.stato === "DA_FARE"), persone = new Set(subito.map((r) => `${r.station}|${r.driver}`)).size;
-        return subito.length ? (
-          <p role="alert" className="rounded-control border border-danger bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
-            Da verificare subito: {persone === 1 ? "una persona è segnata" : `${persone} persone sono segnate`} in malattia nel tracking, ma quel giorno su Amazon {persone === 1 ? "ha" : "hanno"} consegnato.{" "}
-            <button type="button" className="underline" onClick={() => { setFTipo("MALATTIA"); setFStato("APERTE"); document.getElementById("elenco-errori")?.scrollIntoView({ behavior: "smooth" }); }}>Vedi {subito.length === 1 ? "la riga" : `le ${subito.length} righe`}</button>
-          </p>
-        ) : null;
-      })()}
+      <Esplodi titolo="Come si fa" riassunto={ops ? "I passi: il file, la verifica, la correzione, lo stato." : "I passi: i file, la verifica, i messaggi alle station, la chiusura."}>
+        {ops ? (
+          <ol className="grid gap-2 text-sm md:grid-cols-4">
+            <li><b>1. File.</b> I tracking dei dipendenti e dei somministrati in <Link className="underline" href="/presenze/archivio">Archivio file</Link>.</li>
+            <li><b>2. Verifica.</b> Scegli fino a che giorno e premi il pulsante.</li>
+            <li><b>3. Correggi.</b> Sistema il file su Excel, ricaricalo e rifai la verifica.</li>
+            <li><b>4. Segna.</b> Nella colonna Stato scrivi a che punto sei, e nella nota il perché.</li>
+          </ol>
+        ) : (
+        <ol className="grid gap-2 text-sm md:grid-cols-4">
+          <li><b>1. File.</b> I tracking SIC e STD di tutte le station in <Link className="underline" href="/presenze/archivio">Archivio file</Link>. I pacchi di Amazon li porta il giro del portale.</li>
+          <li><b>2. Verifica.</b> Scegli fino a che giorno e premi il pulsante.</li>
+          <li><b>3. Chiedi.</b> Copia il messaggio di ogni station e segna le righe come chieste.</li>
+          <li><b>4. Chiudi.</b> Quando l&apos;OS risponde metti OK. Al prossimo giro le righe chiuse non tornano.</li>
+        </ol>
+        )}
+      </Esplodi>
 
       <SigleDaSpiegare trovate={sigle} />
 
@@ -256,17 +298,11 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
 
       {righe.length > 0 && (
         <>
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {tile(ops ? "Da correggere" : "Da chiedere", conta("DA_FARE"), ops ? "ancora da sistemare" : "non ancora mandate all'OS", conta("DA_FARE") ? "border-danger bg-danger-soft" : "", () => setFStato("DA_FARE"), { cosa: "Quante richieste non sono ancora state mandate all'Operation Supervisor.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «Da chiedere». Toccando il riquadro l'elenco sotto mostra solo quelle.", perche: "È il lavoro ancora da fare: finché non è a zero ci sono domande da mandare." })}
-            {tile(ops ? "Ci sto lavorando" : "Chieste", conta("RICHIESTA"), ops ? "le hai prese in mano" : "aspetto la risposta", conta("RICHIESTA") ? "border-warn bg-warn-soft" : "", () => setFStato("RICHIESTA"), { cosa: "Quante richieste sono già state mandate e aspettano la risposta dell'Operation Supervisor.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «Chiesta, aspetto risposta».", perche: "Per sapere quante risposte mancano e chi sollecitare." })}
-            {tile(ops ? "Corrette o a posto" : "OK, chiuse", conta("OK"), "non tornano più", "", () => setFStato("OK"), { cosa: "Quante richieste hanno avuto risposta e sono state chiuse con OK.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Si contano le righe del mese nello stato «OK, chiusa». Al prossimo controllo non vengono riproposte.", perche: "Per vedere quanto del lavoro del mese è già chiuso." })}
-            {tile("Sparite da sole", conta("RISOLTA"), ops ? "il file è stato corretto" : "tracking corretto", "", () => setFStato("RISOLTA"), { cosa: "Quante richieste salvate non servono più, perché l'ultimo controllo non le ha più trovate.", da: "Le richieste della verifica salvate nel sito per il mese scelto.", come: "Una richiesta salvata che il nuovo controllo non trova più, in una station appena controllata, passa a «Sparita da sola». Quelle già OK restano OK.", perche: "Di solito vuol dire che la station ha corretto il tracking: non c'è più niente da chiedere." })}
-            {tile("6° giorno di domenica", verifica ? verifica.seiDomenica.length : null, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "", undefined, { cosa: "Quante volte nel mese un driver ha lavorato 5 giorni più la domenica.", da: "L'ultima verifica fatta in questa pagina sui file di tracking delle station. Prima di premere «Fai la verifica» resta a zero.", perche: "È dentro la regola dei 6 giorni su 7, ma è il limite: lo vedi già qui, senza aspettare fine mese." })}
-          </section>
-
           <section id="elenco-errori" data-tour="ops-errori" className="card flex scroll-mt-28 flex-col gap-3 p-4 md:p-5">
             <div className="flex flex-wrap items-end gap-3">
-              <h2 className="mr-auto text-[19px] font-semibold">{ops ? "Errori da correggere" : "Richieste per gli Operation Supervisor"} ({visibili.length})<Guida cosa="Le righe da far verificare agli Operation Supervisor, con lo stato di ognuna." da="il controllo del tracking contro le rotte Amazon e l'Excel con gli stati ricaricato dalle Ops" perche="Ogni riga è una differenza tra ore scritte e rotte fatte: va chiusa prima della busta." /></h2>
+              <h2 className="mr-auto text-[19px] font-semibold">{ops ? "Errori da correggere" : "Richieste per gli Operation Supervisor"} ({visibili.length}){ops
+                ? <Guida cosa="Le cose che non tornano nei tuoi tracking, una per riga, con lo stato di ognuna." da="La verifica: il tracking contro i pacchi di Amazon, i certificati di malattia, il monte ore e le regole sulle ore." come="Correggi il file su Excel, ricaricalo e rifai la verifica: la riga sistemata sparisce da sola. Se invece va bene così, metti lo stato e scrivi il perché nella nota." perche="Ogni riga aperta è un'ora o un giorno che finirebbe sbagliato in busta." />
+                : <Guida cosa="Le righe da far verificare agli Operation Supervisor, con lo stato di ognuna." da="il controllo del tracking contro le rotte Amazon e l'Excel con gli stati ricaricato dalle Ops" perche="Ogni riga è una differenza tra ore scritte e rotte fatte: va chiusa prima della busta." />}</h2>
               <button type="button" className="btn-secondary h-10" onClick={excel}>Scarica Excel</button> {!ops && <Aiuto k="presenze.verifica.excel" />}
               {canRun && !ops && <><button type="button" className="btn-secondary h-10" onClick={() => inputExcel.current?.click()}>Carica Excel con gli stati</button> <Aiuto k="presenze.verifica.carica" />
                 <input ref={inputExcel} type="file" accept=".xlsx" className="hidden" onChange={(e) => caricaExcel(e.target.files?.[0])} /></>}
@@ -302,11 +338,10 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
           </section>
 
           {!ops && messaggi.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className="text-[19px] font-semibold">Messaggi per gli OS (solo le righe da chiedere)<Guida cosa="Un messaggio già scritto per ogni station, con le sole richieste ancora da mandare." da="Le richieste di questa pagina nello stato «Da chiedere». Il nome nel saluto viene da Presenze → Configurazione." perche="Copi, incolli in Teams e poi segni le righe come chieste: così non le rimandi due volte." /></h2>
-              <p className="text-sm text-ink-muted">Copia il messaggio, incollalo in Teams e poi premi «Segna come chieste» filtrando la station: così al prossimo giro non le rimandi.</p>
+            <Esplodi aperto titolo={`Messaggi pronti per ${messaggi.length === 1 ? "una station" : `${messaggi.length} station`}`} riassunto={`Solo le righe da chiedere: ${messaggi.map((m) => m.station).join(", ")}.`}>
+              <p className="mb-3 text-sm text-ink-muted">Copia il messaggio, incollalo in Teams e poi premi «Segna come chieste» filtrando la station: così al prossimo giro non le rimandi.<Guida cosa="Un messaggio già scritto per ogni station, con le sole richieste ancora da mandare." da="Le richieste di questa pagina nello stato «Da chiedere». Il nome nel saluto viene da Presenze → Configurazione." perche="Copi, incolli in Teams e poi segni le righe come chieste: così non le rimandi due volte." /></p>
               <div className="grid gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
-            </section>
+            </Esplodi>
           )}
         </>
       )}
@@ -322,8 +357,14 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
         </section>
       )}
 
-      {righe.length === 0 && !lavoro && !verifica && <p data-tour="ops-errori" className="card p-5 text-sm text-ink-muted">{ops ? "Per questo mese non c'è ancora nessun errore salvato. Carica i tracking in Archivio file e premi «Fai la verifica»: gli errori compaiono qui." : "Per questo mese non c'è ancora nessuna richiesta salvata. Carica i file nell'archivio e premi «Fai la verifica»."}</p>}
-      {verifica && righe.length === 0 && <p data-tour="ops-errori" className="card p-5 text-sm text-ok">{ops ? "Verifica fatta: nessun errore da correggere." : "Verifica fatta: nessuna richiesta da fare."}</p>}
+      {/* sempre in pagina quando non ci sono righe: è anche il bersaglio del giro guidato degli operations */}
+      {righe.length === 0 && (
+        <p data-tour="ops-errori" className={`card p-5 text-sm ${finita ? "text-ok" : "text-ink-muted"}`}>
+          {lavoro ? "La verifica è in corso: quello che trova compare qui."
+            : finita ? (ops ? "Verifica fatta: nessun errore da correggere." : "Verifica fatta: nessuna richiesta da fare.")
+              : ops ? "Carica i tracking in Archivio file e premi «Fai la verifica»: gli errori compaiono qui." : "Carica i file nell'archivio e premi «Fai la verifica»: le richieste compaiono qui."}
+        </p>
+      )}
     </div>
   );
 }

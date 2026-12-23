@@ -6,6 +6,8 @@ import { Dropzone } from "@/components/Dropzone";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { fogliDiFile } from "@/lib/telepass/ztl";
 import { leggiRegistro, type Certificato } from "@/domain/personale/certificati";
+import { PassoDopo } from "@/components/PassoDopo";
+import { PASSO } from "@/domain/percorsi/percorso";
 import { certificatiGiaSalvati, salvaCertificati } from "./actions";
 
 const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
@@ -51,6 +53,7 @@ export function CaricaRegistro({ finoAl }: { finoAl: string | null }) {
       <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il registro dei certificati di malattia" tipi={["certificati-malattia"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file «Malattie …» dell&apos;azienda (basta l&apos;ultima versione del mese: ogni file contiene anche le precedenti). Si salvano solo le righe delle nostre station; le altre non lasciano questo computer.{finoAl ? ` Oggi il registro arriva ai certificati rilasciati il ${it(finoAl)}.` : ""}</>} />
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}
+      {msg && <PassoDopo quando="Adesso rifai il controllo dei tracking con i certificati nuovi" passo={PASSO.verifica()} />}
       {errore && <p className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{errore}</p>}
       {attesa && (
         <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">

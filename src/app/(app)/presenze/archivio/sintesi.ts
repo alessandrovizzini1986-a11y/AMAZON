@@ -64,14 +64,16 @@ export type SintesiGriglia = {
   /** giorni del mese già passati (gli stessi per tutte le station) */ giorniPassati: number;
   /** station × giorni già passati */ caselle: number; csv: number; portale: number; senzaDati: number;
   perStation: SintesiStation[];
-  /** tracking SIC, tracking STD e Zucchetti: uno per station */ fileAttesi: number; fileCheCiSono: number;
+  /** il mese è finito: solo da allora servono anche gli export Zucchetti (la stessa regola degli operations) */ finito: boolean;
+  /** tracking SIC e STD, uno per station; a mese finito anche lo Zucchetti */ fileAttesi: number; fileCheCiSono: number;
   sic: number; std: number; zuc: number;
   /** quali mancano: station e nome del file */ fileMancanti: { st: string; cosa: string }[];
 };
 
 /**
  * I numeri della griglia. I giorni si contano solo fino a ieri (un giorno non ancora passato non manca), e un giorno letto
- * dal giro non è un giorno mancante.
+ * dal giro non è un giorno mancante. Finché il mese non è finito l'export Zucchetti serve «a fine mese»: non è tra i file
+ * attesi né tra quelli che mancano (se c'è già si vede, ma non si conta).
  */
 export function sintesiGriglia(griglia: RigaGriglia[], passati: number): SintesiGriglia {
   const perStation = griglia.map((r): SintesiStation => {
@@ -81,11 +83,28 @@ export function sintesiGriglia(griglia: RigaGriglia[], passati: number): Sintesi
   const somma = (f: (s: SintesiStation) => number) => perStation.reduce((a, s) => a + f(s), 0);
   const conta = (k: "sic" | "std" | "zuc") => griglia.filter((r) => r[k].ok).length;
   const sic = conta("sic"), std = conta("std"), zuc = conta("zuc");
+  const finito = griglia.length > 0 && passati === griglia[0].giorni.length;
+  const attesi = FILE_DEL_MESE.filter(([k]) => finito || k !== "zuc");
   return {
     giorniPassati: passati, caselle: griglia.length * passati, csv: somma((s) => s.csv), portale: somma((s) => s.portale), senzaDati: somma((s) => s.senzaDati.length),
-    perStation, fileAttesi: griglia.length * FILE_DEL_MESE.length, fileCheCiSono: sic + std + zuc, sic, std, zuc,
-    fileMancanti: griglia.flatMap((r) => FILE_DEL_MESE.flatMap(([k, cosa]) => (r[k].ok ? [] : [{ st: r.st, cosa }]))),
+    perStation, finito, fileAttesi: griglia.length * attesi.length, fileCheCiSono: sic + std + (finito ? zuc : 0), sic, std, zuc,
+    fileMancanti: griglia.flatMap((r) => attesi.flatMap(([k, cosa]) => (r[k].ok ? [] : [{ st: r.st, cosa }]))),
   };
+}
+
+const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+
+/**
+ * La risposta in testa alla pagina: ci sono i tracking del mese? Se sì si passa alla verifica (`pronti`). A mese finito dice
+ * anche a chi manca l'export Zucchetti, che serve per il Fine mese.
+ */
+export function fraseFile(s: SintesiGriglia, nomeMese: string): { testo: string; pronti: boolean } {
+  const quali = (cosa: string) => s.fileMancanti.filter((f) => f.cosa === cosa).map((f) => f.st), tutte = s.perStation.length;
+  const di = (xs: string[]) => (xs.length === tutte ? "tutte le station" : elenco(xs));
+  const sic = quali("Tracking SIC"), std = quali("Tracking STD"), zuc = quali("Zucchetti"), n = sic.length + std.length;
+  if (n === tutte * 2) return { testo: `Per ${nomeMese} non c'è ancora nessun tracking.`, pronti: false };
+  if (n) return { testo: `${n === 1 ? "Manca ancora un tracking" : `Mancano ancora ${n} tracking`} di ${nomeMese}: ${[sic.length && `dipendenti (SIC) di ${di(sic)}`, std.length && `somministrati (STD) di ${di(std)}`].filter(Boolean).join("; ")}.`, pronti: false };
+  return { testo: `I tracking di ${nomeMese} ci sono tutti.${zuc.length ? ` Per il Fine mese ${zuc.length === 1 ? "manca ancora l'export Zucchetti" : "mancano ancora gli export Zucchetti"} di ${di(zuc)}.` : ""}`, pronti: true };
 }
 
 export type SintesiArchivio = {

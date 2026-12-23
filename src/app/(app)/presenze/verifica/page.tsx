@@ -27,8 +27,8 @@ export default async function VerificaPage() {
     <div>
       <PageHeader
         eyebrow="Persone · Presenze · passo 2"
-        title="Verifica tracking: Amazon, CCNL e Accordo"
-        subtitle="Un solo controllo: chi ha lavorato davvero, i 6 giorni, le ore nella riga giusta. Ne esce l'elenco delle richieste per gli Operation Supervisor: quelle già chiuse non tornano."
+        title="Verifica tracking: cosa c'è da chiedere alle station"
+        subtitle="Un solo controllo con Amazon, CCNL e Accordo: chi ha lavorato davvero, i 6 giorni, le ore nella riga giusta. Ne esce l'elenco delle richieste per gli Operation Supervisor: quelle già chiuse non tornano."
       />
       <VerificaClient utente={user.name} giustificativi={cfg.giustificativi} sigleNote={cfg.sigleNote} dispatcher={cfg.dispatcher} mezzi={cfg.mezzi} referenti={cfg.referenti} canRun={can(user, "presenze.run")} certificatiFinoAl={certFinoAl} />
     </div>

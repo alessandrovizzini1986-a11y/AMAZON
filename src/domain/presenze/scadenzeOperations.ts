@@ -73,6 +73,15 @@ export function fileMancanti(s: Scadenza, stations: readonly string[], sulSito: 
   return fileAttesi(s, stations).filter((f) => !ci.has(`${f.station}|${f.cosa}`));
 }
 
+/**
+ * Quello che manca per una scadenza e che la pagina non ha già detto sopra (`detti`: i file mancanti del mese scelto). L'export
+ * Zucchetti manca solo quando il mese è finito: prima serve «a fine mese», come nelle schede della pagina.
+ */
+export function mancaPerScadenza(s: Scadenza, stations: readonly string[], sulSito: readonly FileAtteso[], detti: { mese: string; file: readonly FileAtteso[] }, oggi: string): FileAtteso[] {
+  const gia = new Set(detti.mese === s.mese ? detti.file.map((f) => `${f.station}|${f.cosa}`) : []);
+  return fileMancanti(s, stations, sulSito).filter((f) => !gia.has(`${f.station}|${f.cosa}`) && (f.cosa !== "ZUCCHETTI" || s.mese < oggi.slice(0, 7)));
+}
+
 /** Cosa va fatto entro una scadenza, in una frase (la stessa nella pagina e negli avvisi). */
 export function cosaServe(s: Scadenza, stations: readonly string[]): string {
   const di = stations.length ? ` di ${elenco(stations)}` : "";
