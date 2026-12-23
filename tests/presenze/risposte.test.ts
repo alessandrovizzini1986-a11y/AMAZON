@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { rispostaVerifica } from "@/app/(app)/presenze/verifica/sintesi";
+import { buchiVerifica, chiusuraVerifica, passoDopoVerifica, rispostaVerifica, type EsitoLavoro, type Letto } from "@/app/(app)/presenze/verifica/sintesi";
 import { fraseStatoMese, ultimoSalvato } from "@/app/(app)/presenze/fine-mese/sintesi";
 import { statoOreSalvate } from "@/domain/presenze/oreSalvate";
 import { fraseTutte, fraseUltimo, ultimoControllo, type EsitoStation } from "@/domain/presenze/zucchettiOps";
 import { mancaPerScadenza } from "@/domain/presenze/scadenzeOperations";
+import { rispostaOps } from "@/app/(app)/presenze/archivio/sintesi";
 import { PASSO, percorsoCostiFineMese, percorsoPresenze } from "@/domain/percorsi/percorso";
 
 const leggi = (p: string) => readFileSync(p, "utf8");
@@ -32,13 +33,66 @@ describe("Verifica tracking: la risposta in testa", () => {
   });
   it("la pagina: niente frase prima della lettura, i bersagli del giro guidato ci sono in ogni stato, i messaggi restano aperti", () => {
     const p = leggi("src/app/(app)/presenze/verifica/VerificaClient.tsx");
-    expect(p).toMatch(/lettura === "leggo" \?/);
+    expect(p).toMatch(/lettura === "leggo" && punto !== "non-salvata" \?/);
     expect(p).toMatch(/<section data-tour="ops-verifica"[\s\S]{0,2500}Fai la verifica/);
     expect(p).toMatch(/id="elenco-errori" data-tour="ops-errori"/);
     expect(p).toMatch(/\{righe\.length === 0 && \(\s*<p data-tour="ops-errori"/);
     expect(p).toMatch(/<Esplodi aperto titolo=\{`Messaggi pronti/);
     // sempre in vista fino a che giorno sono arrivati i certificati (titolare 22/12/2026)
     expect(p).toMatch(/riassunto=\{<><b className="text-ink">\{arrivati\}<\/b>/);
+  });
+});
+
+describe("Verifica tracking: il verde solo se è fatta, salvata e intera", () => {
+  const chiudi = (rs: { stato: string }[], esito: EsitoLavoro, buchi: string[] = [], ops = false) =>
+    chiusuraVerifica({ risposta: rispostaVerifica(rs, "dicembre 2026", ops), righe: rs.length, esito, buchi, nomeMese: "dicembre 2026", ops });
+  it("fatta ma non salvata: mai il verde né il passo dopo, nemmeno con le righe di prima tutte chiuse", () => {
+    for (const rs of [[], righe(0, 0, 3), righe(2, 0)]) {
+      const c = chiudi(rs, "non-salvata");
+      expect(c.finita).toBe(false);
+      expect(c.risposta.tono).toBe("attesa");
+      expect(c.risposta.testo).toMatch(/^Ho fatto il controllo ma non sono riuscito a salvare le righe: riprova\./);
+    }
+    expect(chiudi([], "senza-permesso").finita).toBe(false);
+    for (const e of ["in-corso", "fermata"] as const) expect(chiudi(righe(0, 0, 3), e).finita).toBe(false);
+  });
+  it("salvata e intera: finita, e con zero righe lo dice", () => {
+    expect(chiudi([], "salvata")).toEqual({ risposta: { testo: "Verifica fatta: per dicembre 2026 nessuna richiesta da fare.", tono: "ok", aperte: 0 }, finita: true, nota: null });
+    expect(chiudi(righe(0, 0, 2), "salvata").finita).toBe(true);
+    expect(chiudi(righe(1, 0), "salvata").finita).toBe(false);
+    // senza una verifica fatta qui: righe tutte chiuse sì, nessuna riga no
+    expect(chiudi(righe(0, 0, 2), "mai").finita).toBe(true);
+    expect(chiudi([], "mai").finita).toBe(false);
+  });
+  it("salvata ma a metà: dice cosa manca e non è finita", () => {
+    const manca = ["manca il tracking dei somministrati di DLO5"];
+    for (const rs of [[], righe(0, 0, 2)]) expect(chiudi(rs, "salvata", manca, true)).toMatchObject({ finita: false, risposta: { tono: "attesa", testo: "Dove ho potuto controllare non resta niente da correggere, ma il controllo non è completo: manca il tracking dei somministrati di DLO5." } });
+    expect(chiudi(righe(2, 0), "salvata", manca)).toMatchObject({ finita: false, risposta: { tono: "no" }, nota: "Il controllo non è completo: manca il tracking dei somministrati di DLO5." });
+  });
+  it("cosa manca: anche la station di cui non c'è nessun file, e i pacchi di Amazon", () => {
+    const l = (station: string, x: Partial<Letto> = {}): Letto => ({ station, sic: true, std: true, amazon: true, pacchiFinoAl: "2026-12-20", ...x });
+    expect(buchiVerifica(["DLO5", "DVN1"], [l("DLO5"), l("DVN1")], "2026-12-20")).toEqual([]);
+    expect(buchiVerifica(["DLO5", "DVN1"], [l("DVN1")], "2026-12-20")).toEqual(["mancano tutti e due i tracking di DLO5"]);
+    expect(buchiVerifica(["DLO5", "DVN1", "DER1"], [l("DLO5", { std: false, amazon: false, pacchiFinoAl: null }), l("DVN1", { sic: false, amazon: false, pacchiFinoAl: null }), l("DER1", { amazon: false, pacchiFinoAl: null })], "2026-12-20"))
+      .toEqual(["manca il tracking dei dipendenti di DVN1", "manca il tracking dei somministrati di DLO5", "il confronto con i pacchi di Amazon non si è potuto fare per DER1"]);
+    // la domenica chiusa in fondo non conta, due giorni senza pacchi sì
+    expect(buchiVerifica(["DER1"], [l("DER1", { pacchiFinoAl: "2026-12-19" })], "2026-12-20")).toEqual([]);
+    expect(buchiVerifica(["DER1"], [l("DER1", { pacchiFinoAl: "2026-12-15" })], "2026-12-20")).toEqual(["i pacchi di Amazon arrivano solo fino al 15/12 per DER1"]);
+  });
+  it("il passo dopo promette solo il mese che la pagina apre", () => {
+    expect(passoDopoVerifica("2026-12", "2026-12-23", false)).toEqual({ quando: "Quando il mese è finito", passo: { titolo: "Controllo di fine mese (tracking vs Zucchetti)", href: "/presenze/fine-mese" } });
+    expect(passoDopoVerifica("2026-11", "2026-12-23", false)).toEqual({ quando: "Il passo dopo", passo: PASSO.fineMese("2026-11") });
+    expect(passoDopoVerifica("2026-12", "2027-01-02", false)?.passo).toEqual(PASSO.fineMese("2026-12"));
+    expect(passoDopoVerifica("2026-10", "2026-12-23", false)).toBeNull();
+    expect(passoDopoVerifica("2026-12", "2026-12-23", true)?.quando).toBe("Quando il mese è finito");
+    expect(passoDopoVerifica("2026-11", "2026-12-23", true)).toMatchObject({ quando: "Il passo dopo", passo: { titolo: "Controllo Zucchetti" } });
+    expect(passoDopoVerifica("2026-10", "2026-12-23", true)).toBeNull();
+  });
+  it("la pagina: «salvata» si scrive solo dopo la risposta del sito", () => {
+    const p = leggi("src/app/(app)/presenze/verifica/VerificaClient.tsx");
+    expect(p).toMatch(/await sincronizzaRichieste\([^\n]*\n\s*arrivata = "salvata";/);
+    expect(p.match(/arrivata = "salvata"/g)).toHaveLength(1);
+    expect(p).toContain("finally { setPunto(arrivata);");
   });
 });
 
@@ -110,6 +164,18 @@ describe("operations: l'ultimo controllo con Zucchetti dal registro", () => {
   });
 });
 
+describe("letture che non riescono e frasi che invecchiano", () => {
+  it("fine mese: esecuzioni non lette non sono «nessun controllo salvato»", () => {
+    expect(leggi("src/app/(app)/presenze/dati.ts").split("export async function esecuzioni")[1]).toMatch(/catch \{\s*return null;/);
+    expect(leggi("src/app/(app)/presenze/fine-mese/FineMeseClient.tsx")).toContain("runs ? ultimoSalvato(runs, mese) : undefined");
+  });
+  it("operations: dopo un controllo la frase è quella del controllo appena fatto", () => {
+    const p = leggi("src/app/(app)/presenze/fine-mese/FineMeseOps.tsx");
+    expect(p).toContain("setFatto(fraseUltimo(");
+    expect(p).toContain("{fatto ?? ultimo}");
+  });
+});
+
 describe("operations: cosa manca per la scadenza più vicina", () => {
   const FINE = { tipo: "FINE" as const, giorno: "2027-01-01", mese: "2026-12" }, ST = ["DER1"];
   const f = (cosa: "SIC" | "STD" | "ZUCCHETTI") => ({ station: "DER1", cosa });
@@ -120,6 +186,18 @@ describe("operations: cosa manca per la scadenza più vicina", () => {
   it("se la pagina guarda un altro mese lo dice tutto", () => {
     expect(mancaPerScadenza(FINE, ST, [f("SIC")], { mese: "2026-11", file: [f("STD")] }, "2026-12-29")).toEqual([f("STD")]);
     expect(mancaPerScadenza(FINE, ST, [f("SIC"), f("STD"), f("ZUCCHETTI")], { mese: "2026-11", file: [] }, "2027-01-01")).toEqual([]);
+  });
+});
+
+describe("operations: la testa dell'Archivio", () => {
+  const f = (station: string, cosa: "SIC" | "STD" | "ZUCCHETTI") => ({ station, cosa }), DUE = [f("DER1", "SIC"), f("DER1", "STD")];
+  it("a mese finito dice anche a chi manca l'export Zucchetti; a mese aperto no", () => {
+    expect(rispostaOps(["DER1"], DUE, true)).toEqual({ mancano: [], senzaZucchetti: ["DER1"], zucchetti: "Per il controllo con Zucchetti manca ancora l'export di DER1." });
+    expect(rispostaOps(["DER1"], DUE, false)).toEqual({ mancano: [], senzaZucchetti: [], zucchetti: null });
+    expect(rispostaOps(["DER1", "DER2"], [...DUE, f("DER1", "ZUCCHETTI")], true)).toMatchObject({ mancano: [f("DER2", "SIC"), f("DER2", "STD")], senzaZucchetti: ["DER2"] });
+  });
+  it("quello che la testa ha già detto non si ripete nella scadenza", () => {
+    expect(mancaPerScadenza({ tipo: "FINE", giorno: "2027-01-01", mese: "2026-12" }, ["DER1"], DUE, { mese: "2026-12", file: [f("DER1", "ZUCCHETTI")] }, "2027-01-01")).toEqual([]);
   });
 });
 

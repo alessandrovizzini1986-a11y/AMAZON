@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { coperturaMese } from "@/domain/presenze/csvAddetti";
-import { elencoGiorni, fraseFile, giorniNelMese, giorniPassati, grigliaMese, ordinaFile, sintesiArchivio, sintesiGriglia, type FileArchivio, type FileRegistrato } from "@/app/(app)/presenze/archivio/sintesi";
+import { elencoGiorni, fraseFile, giorniNelMese, giorniPassati, grigliaMese, nonPiuQui, ordinaFile, rispostaArchivio, sintesiArchivio, sintesiGriglia, type FileArchivio, type FileRegistrato } from "@/app/(app)/presenze/archivio/sintesi";
 import { sintesiConfigurazione } from "@/app/(app)/presenze/configurazione/sintesi";
 
 // dati inventati: due station, dicembre 2026, oggi è il 6 (quindi i giorni già passati sono 5)
@@ -74,6 +74,21 @@ describe("Presenze → Archivio file, sintesi in testa", () => {
     // a mese aperto dello Zucchetti non si parla; a mese finito sì
     expect(con(quattro)).toEqual({ testo: "I tracking di dicembre 2026 ci sono tutti.", pronti: true });
     expect(con([...quattro, reg("ZUCCHETTI", "DER1")], "2027-01-02")).toEqual({ testo: "I tracking di dicembre 2026 ci sono tutti. Per il Fine mese manca ancora l'export Zucchetti di DER2.", pronti: true });
+  });
+
+  it("«ci sono tutti» solo per i file che si possono leggere davvero: il registro ricorda anche quelli tolti", () => {
+    const c = coperturaMese(MESE, [], "2026-12-06", [...DS]), s = (r: FileRegistrato[], l: FileArchivio[]) => sintesiGriglia(grigliaMese(MESE, r, l, c, DS), giorniPassati(c));
+    const quattro = DS.flatMap((d) => [reg("TRACKING_SIC", d), reg("TRACKING_STD", d)]);
+    const qui = DS.flatMap((station) => ["SIC", "STD"].map((tipo): FileArchivio => ({ hash: station + tipo, nome: `${station}_${tipo}.xlsx`, caricatoIl: "2026-12-04T10:00:00.000Z", kind: "TRACKING", tipo, station, mesi: [MESE] })));
+    const r = (sito: "leggo" | "errore" | "ok", l: FileArchivio[]) => rispostaArchivio({ sito, leggibili: s([], l), registro: s(quattro, l), nomeMese: "dicembre 2026" });
+    expect(r("ok", qui)).toEqual({ testo: "I tracking di dicembre 2026 ci sono tutti.", tono: "ok", pronti: true });
+    // uno è scritto nel registro ma non è più sul sito: niente verde, e si dice
+    expect(nonPiuQui(s([], qui.slice(0, 3)), s(quattro, qui.slice(0, 3)))).toBe(1);
+    expect(r("ok", qui.slice(0, 3))).toEqual({ testo: "Manca ancora un tracking di dicembre 2026: somministrati (STD) di DER2. Un file del mese risulta caricato in passato, ma adesso sul sito non c'è più: i controlli non lo possono leggere.", tono: "manca", pronti: false });
+    // prima della risposta del sito, e se non risponde: mai «passa alla verifica»
+    expect(r("leggo", qui)).toEqual({ testo: "Controllo i file sul sito…", tono: "attesa", pronti: false });
+    expect(r("errore", qui)).toMatchObject({ tono: "avviso", pronti: false });
+    expect(r("errore", qui).testo).toMatch(/vedo solo i file di questo PC/);
   });
 
   it("l'archivio: file, station nostre, mesi e ultimo caricamento; senza file l'ultimo non c'è", () => {

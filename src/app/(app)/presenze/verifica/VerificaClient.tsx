@@ -19,11 +19,10 @@ import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { aggiornaRichieste, richiesteDelMese, sincronizzaRichieste, type RichiestaVista } from "../actions";
-import { PAGINA_ZUCCHETTI, STATO_PER_OPERATIONS } from "@/domain/presenze/operations";
-import { PASSO } from "@/domain/percorsi/percorso";
+import { STATO_PER_OPERATIONS } from "@/domain/presenze/operations";
 import { PassoDopo } from "@/components/PassoDopo";
 import { etichettaMese } from "@/lib/mesi";
-import { rispostaVerifica, type RispostaVerifica } from "./sintesi";
+import { buchiVerifica, chiusuraVerifica, passoDopoVerifica, rispostaVerifica, type EsitoLavoro, type RispostaVerifica } from "./sintesi";
 import { raccogliSigle, type SiglaTrovata } from "@/domain/presenze/sigle";
 import { SigleDaSpiegare } from "./SigleDaSpiegare";
 
@@ -41,7 +40,7 @@ const it = (iso: string) => iso.split("-").reverse().join("/");
 const COLORE: Record<Stato, string> = { DA_FARE: "bg-danger-soft text-danger", RICHIESTA: "bg-warn-soft text-warn", OK: "bg-ok-soft text-ok", RISOLTA: "bg-surface-sunken text-ink-muted" };
 const TONO_RISPOSTA: Record<RispostaVerifica["tono"], string> = { no: "text-danger", attesa: "text-warn", ok: "text-ok", vuoto: "text-ink" };
 const etTipo = (t: string) => ETICHETTA_TIPO[t as TipoRichiesta] ?? t;
-type StatoFile = { station: Station; sic: boolean; std: boolean; prima: boolean; csv: number; senzaCsv: string[] };
+type StatoFile = { station: Station; sic: boolean; std: boolean; prima: boolean; csv: number; senzaCsv: string[]; pacchiFinoAl: string | null };
 
 export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatcher, mezzi, referenti, canRun, ops = null, certificatiFinoAl = null }: {
   utente: string; giustificativi: string[];
@@ -65,6 +64,10 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   const [msg, setMsg] = useState("");
   const [lavoro, setLavoro] = useState(false);
   const [esito, setEsito] = useState("");
+  /** a che punto è la verifica fatta qui: il verde e il passo dopo solo se le righe sono state salvate davvero */
+  const [punto, setPunto] = useState<EsitoLavoro>("mai");
+  /** cosa la verifica fatta qui non ha potuto controllare, fino al giorno chiesto allora */
+  const [buchi, setBuchi] = useState<string[]>([]);
   const [malattia, setMalattia] = useState("");
   const [mog, setMog] = useState("");
   const [fSt, setFSt] = useState("TUTTE");
@@ -82,6 +85,8 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
 
   const esegui = async () => {
     setLavoro(true); setAvvisi([]); setEsito(""); setMalattia(""); setMog(""); setVerifica(null); setFile([]); setSigle([]);
+    setPunto("in-corso");
+    let arrivata: EsitoLavoro = "fermata";
     try {
       const da = `${p.mese}-01`, a = p.finoA;
       const letti = await caricaDatiMese(p.mese, setMsg);
@@ -113,7 +118,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
           }
           catch (x) { err.push(`${st}: ${x instanceof Error ? x.message : "errore nel controllo con Amazon"}`); }
         } else if (!(sic && std)) err.push(`${st}: manca il tracking ${[!sic && "SIC", !std && "STD"].filter(Boolean).join(" e ")}: controllo con Amazon saltato per questa station`);
-        stato.push({ station: st, sic, std, prima: prima.tracking.some((t) => t.station === st), csv: e?.giorniCsv.length ?? 0, senzaCsv: e?.giorniSenzaCsv ?? [] });
+        stato.push({ station: st, sic, std, prima: prima.tracking.some((t) => t.station === st), csv: e?.giorniCsv.length ?? 0, senzaCsv: e?.giorniSenzaCsv ?? [], pacchiFinoAl: e?.giorniCsv.at(-1) ?? null });
       }
       setMsg("Controllo delle ore (CCNL e Accordo)…");
       await new Promise((r) => setTimeout(r, 0));
@@ -139,17 +144,20 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
         fraseDelMog = fraseMog(sintesiMog(esiti, { mese: p.mese, finoA: a, stations: mogContate, versione: file.versione }));
       } catch { fraseDelMog = "Monte ore (MOG): non sono riuscito a leggere il file MOG di Adecco, il conto non è stato fatto. Le righe già salvate restano come sono."; }
       setMog(fraseDelMog);
-      setVerifica(v); setFile(stato); setAvvisi(err); setSigle(raccogliSigle(ignote));
+      setVerifica(v); setFile(stato); setBuchi(buchiVerifica(ops ? ops.stations : STATIONS, stato.map((f) => ({ ...f, amazon: f.csv > 0 })), a)); setAvvisi(err); setSigle(raccogliSigle(ignote));
+      arrivata = canRun ? "non-salvata" : "senza-permesso";
       if (canRun) {
         setMsg("Salvo le richieste…");
         await giorniInviati;
         const s = await sincronizzaRichieste({ mese: p.mese, stations, trovate, finoA: a, mog: mogContate });
+        arrivata = "salvata";
         setRighe(s.richieste); setLettura("lette"); setMalattia(fraseMalattia(s.malattia, p.mese));
         setEsito(ops ? `Fatto: ${s.nuove} ${s.nuove === 1 ? "errore nuovo" : "errori nuovi"}, ${s.sparite} ${s.sparite === 1 ? "sparito" : "spariti"} perché il file è stato corretto, ${s.riaperte} ${s.riaperte === 1 ? "tornato aperto" : "tornati aperti"}.` : `Fatto: ${s.nuove} richieste nuove, ${s.sparite} sparite da sole (tracking corretto), ${s.riaperte} riaperte.`);
       } else setEsito("Controllo fatto. Non hai il permesso di salvare le richieste.");
     } catch (x) {
-      setAvvisi([x instanceof Error ? x.message : "Errore nella lettura dei file"]);
-    } finally { setLavoro(false); setMsg(""); }
+      const errore = x instanceof Error ? x.message : "Errore nella lettura dei file";
+      setAvvisi((prima) => (arrivata === "non-salvata" ? [`Le righe non sono state salvate: ${errore}`, ...prima] : [errore]));
+    } finally { setPunto(arrivata); setLavoro(false); setMsg(""); }
   };
 
   const cambia = async (chiavi: string[], stato: Stato, nota?: string) => {
@@ -181,9 +189,10 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   };
 
   const nomeMese = etichettaMese(p.mese).toLowerCase();
-  const risposta = rispostaVerifica(righe, nomeMese, !!ops);
-  /** niente di aperto: o la verifica appena fatta non ha trovato errori, o le righe che ci sono sono tutte chiuse */
-  const finita = !lavoro && lettura === "lette" && risposta.aperte === 0 && (righe.length > 0 || (!!verifica && canRun));
+  const chiusura = chiusuraVerifica({ risposta: rispostaVerifica(righe, nomeMese, !!ops), righe: righe.length, esito: punto, buchi, nomeMese, ops: !!ops }), risposta = chiusura.risposta;
+  /** niente di aperto e niente rimasto fuori dal controllo */
+  const finita = lettura === "lette" && chiusura.finita;
+  const dopo = finita ? passoDopoVerifica(p.mese, oggiIso(), !!ops) : null;
   const conta = (s: Stato) => righe.filter((r) => r.stato === s).length;
   const stationsViste = useMemo(() => [...new Set(righe.map((r) => r.station))].sort(), [righe]);
   const gruppiVisti = useMemo(() => GRUPPI_TIPO.filter((g) => righe.some((r) => gruppoDi(r.tipo) === g.id)), [righe]);
@@ -204,9 +213,10 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3" aria-label="La risposta">
-        {lettura === "leggo" ? <p className="text-sm text-ink-muted" role="status">Leggo le righe già salvate di {nomeMese}…</p>
-          : lettura === "errore" ? <p className="text-sm text-warn" role="status">Non riesco a leggere le righe già salvate di {nomeMese}: ricarica la pagina tra poco.</p>
+        {lettura === "leggo" && punto !== "non-salvata" ? <p className="text-sm text-ink-muted" role="status">Leggo le righe già salvate di {nomeMese}…</p>
+          : lettura === "errore" && punto !== "non-salvata" ? <p className="text-sm text-warn" role="status">Non riesco a leggere le righe già salvate di {nomeMese}: ricarica la pagina tra poco.</p>
             : <p className={`text-[19px] font-semibold leading-snug ${TONO_RISPOSTA[risposta.tono]}`} role="status">{risposta.testo}</p>}
+        {lettura === "lette" && chiusura.nota && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{chiusura.nota}</p>}
         {(() => {
           const subito = righe.filter((r) => r.tipo === TIPO_MAL_AMAZON && r.stato === "DA_FARE"), persone = new Set(subito.map((r) => `${r.station}|${r.driver}`)).size;
           return subito.length ? (
@@ -233,13 +243,13 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
             {tile("6° giorno di domenica", verifica ? verifica.seiDomenica.length : null, verifica ? "già visti, elenco sotto" : "si vedono dopo il controllo", "", undefined, { cosa: "Quante volte nel mese un driver ha lavorato 5 giorni più la domenica.", da: "L'ultima verifica fatta in questa pagina sui file di tracking delle station. Prima di premere «Fai la verifica» c'è un trattino.", perche: "È dentro la regola dei 6 giorni su 7, ma è il limite: lo vedi già qui, senza aspettare fine mese." })}
           </section>
         )}
-        {finita && <PassoDopo quando={ops ? "Quando il mese è finito" : "Il passo dopo"} passo={ops ? { titolo: "Controllo Zucchetti", href: PAGINA_ZUCCHETTI } : PASSO.fineMese(p.mese)} />}
+        {dopo && <PassoDopo quando={dopo.quando} passo={dopo.passo} />}
       </section>
 
       <section data-tour="ops-verifica" className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Fai la verifica">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Mese
-            <input type="month" className="input h-11 w-44" disabled={lavoro} value={p.mese} onChange={(e) => { const mese = e.target.value; if (!mese) return; const fine = ultimoDelMese(mese); setP({ mese, finoA: fine < oggiIso() ? fine : periodoDefault().finoA.startsWith(mese) ? periodoDefault().finoA : fine }); setVerifica(null); setFile([]); setEsito(""); setMalattia(""); setMog(""); setAvvisi([]); setSigle([]); }} />
+            <input type="month" className="input h-11 w-44" disabled={lavoro} value={p.mese} onChange={(e) => { const mese = e.target.value; if (!mese) return; const fine = ultimoDelMese(mese); setP({ mese, finoA: fine < oggiIso() ? fine : periodoDefault().finoA.startsWith(mese) ? periodoDefault().finoA : fine }); setPunto("mai"); setVerifica(null); setFile([]); setEsito(""); setMalattia(""); setMog(""); setAvvisi([]); setSigle([]); }} />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Fino al
             <input type="date" className="input h-11 w-44" min={`${p.mese}-01`} max={ultimoDelMese(p.mese)} value={p.finoA} onChange={(e) => e.target.value.startsWith(p.mese) && setP({ ...p, finoA: e.target.value })} />
@@ -361,7 +371,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
       {righe.length === 0 && (
         <p data-tour="ops-errori" className={`card p-5 text-sm ${finita ? "text-ok" : "text-ink-muted"}`}>
           {lavoro ? "La verifica è in corso: quello che trova compare qui."
-            : finita ? (ops ? "Verifica fatta: nessun errore da correggere." : "Verifica fatta: nessuna richiesta da fare.")
+            : punto === "salvata" || punto === "non-salvata" || punto === "senza-permesso" ? risposta.testo
               : ops ? "Carica i tracking in Archivio file e premi «Fai la verifica»: gli errori compaiono qui." : "Carica i file nell'archivio e premi «Fai la verifica»: le richieste compaiono qui."}
         </p>
       )}

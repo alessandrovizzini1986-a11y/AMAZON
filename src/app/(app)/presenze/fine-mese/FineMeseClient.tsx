@@ -48,7 +48,7 @@ const somma = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
 const n2 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
 
 export function FineMeseClient({ referenti, runs, ore, canRun, costi }: {
-  referenti: Record<string, string>; runs: RunSalvata[]; canRun: boolean;
+  referenti: Record<string, string>; /** null = il sito non è riuscito a leggerle */ runs: RunSalvata[] | null; canRun: boolean;
   /** le ore del mese già salvate, mese per mese (null = il sito non ha risposto) */ ore: OreSalvatePerMese | null;
   /** può calcolare i costi: a presenze chiuse gli si propone il passo dopo */ costi: boolean;
 }) {
@@ -127,7 +127,7 @@ export function FineMeseClient({ referenti, runs, ore, canRun, costi }: {
   }
   // cambiando mese il risultato di prima si toglie: altrimenti si leggerebbe, e si salverebbe, sotto il mese sbagliato
   const cambiaMese = (m: string) => { if (lavoro) return; setMese(m); setEsito(null); setStations([]); setErrori([]); setSalvata(null); setOreSalvate(null); setMogIn(null); };
-  const salvato = ultimoSalvato(runs, mese);
+  const salvato = runs ? ultimoSalvato(runs, mese) : undefined;
   const prima = fraseStatoMese({ nomeMese: etichettaMese(mese).toLowerCase(), ultimo: salvato ? giornoIt(salvato) : salvato, ore: ore && mese >= ore.da ? ore.perMese[mese] ?? statoOreSalvate([], STATIONS) : null });
   const tutte = esito ? fraseTutte(stations, nomeMese(esito.anno, esito.mese), "in tutte le station") : null;
   const tornano = stations.filter((x) => x.torna).map((x) => x.station), altre = stations.filter((x) => !x.torna);
@@ -301,7 +301,7 @@ export function FineMeseClient({ referenti, runs, ore, canRun, costi }: {
 
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli di fine mese salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>
-        {runs.length === 0 ? <p className="text-sm text-ink-muted">Nessuna esecuzione salvata.</p> : (
+        {!runs ? <p className="text-sm text-warn">Non riesco a leggere le esecuzioni salvate: ricarica la pagina tra poco.</p> : runs.length === 0 ? <p className="text-sm text-ink-muted">Nessuna esecuzione salvata.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>Mese</th><th>Righe</th><th>Ancora aperte</th><th>Eseguita da</th><th>Il</th><th></th></tr></thead>
             <tbody>

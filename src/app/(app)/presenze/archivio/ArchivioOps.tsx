@@ -13,6 +13,7 @@ import { etichettaMese } from "@/lib/mesi";
 import { registraFile, type FileMeta } from "../actions";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
 import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
+import { rispostaOps } from "./sintesi";
 import { cosaServe, giornoScritto, mancaPerScadenza, NOME_FILE, prossimeScadenze, type FileAtteso } from "@/domain/presenze/scadenzeOperations";
 
 // il codice che legge i file si carica quando serve, dopo il primo disegno
@@ -106,12 +107,13 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
   });
   const nomeMese = etichettaMese(mese).toLowerCase();
   const errori = esiti.filter((e) => e.esito === "errore"), buoni = esiti.filter((e) => e.esito === "ok");
-  const mancano = pronto ? stations.flatMap((st) => TIPI.filter(([t]) => !fileDi(st, t)).map(([, nome]) => `${st} ${nome}`)) : [];
+  const testa = rispostaOps(stations, presentiNel(mese), meseFinito);
+  const mancano = pronto ? testa.mancano.map((f) => `${f.station} ${TIPI.find(([t]) => t === f.cosa)![1]}`) : [];
 
   // cosa manca per la scadenza più vicina, solo se in testa alla pagina non c'è già (e solo se il sito ha risposto)
   const primaScadenza = scadenze[0];
   const mancaPerPrima = pronto && !sync?.errore && primaScadenza
-    ? mancaPerScadenza(primaScadenza, stations, presentiNel(primaScadenza.mese), { mese, file: stations.flatMap((station) => TIPI.filter(([t]) => !fileDi(station, t)).map(([cosa]) => ({ station, cosa }))) }, oggi) : [];
+    ? mancaPerScadenza(primaScadenza, stations, presentiNel(primaScadenza.mese), { mese, file: [...testa.mancano, ...testa.senzaZucchetti.map((station) => ({ station, cosa: "ZUCCHETTI" as const }))] }, oggi) : [];
 
   if (!stations.length) return <p className="card p-5 text-sm text-warn">Alla tua utenza non è ancora stata assegnata una station: scrivi all&apos;ufficio.</p>;
 
@@ -125,7 +127,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
             come="Per ogni station servono due file: il tracking dei dipendenti (SIC) e quello dei somministrati (STD). A fine mese serve anche l'export Zucchetti, per il controllo con Zucchetti. Un file nuovo prende il posto di quello vecchio della stessa station e dello stesso mese."
             perche="Per vedere in una schermata se hai tutto quello che serve prima di fare la verifica." /></h2>
           <p className="mt-0.5 text-sm text-ink-muted">
-            {!pronto ? (sincro || "Sto controllando i file…") : mancano.length ? <>Manca ancora: <b className="font-semibold text-danger">{mancano.join(", ")}</b>.</> : <>Ci sono tutti i file. Puoi passare alla <Link href="/presenze/verifica" className="font-semibold text-brand underline">verifica</Link>.</>}
+            {!pronto ? (sincro || "Sto controllando i file…") : mancano.length ? <>Manca ancora: <b className="font-semibold text-danger">{mancano.join(", ")}</b>.</> : <>I tracking ci sono tutti. Puoi passare alla <Link href="/presenze/verifica" className="font-semibold text-brand underline">verifica</Link>.</>}{pronto && testa.zucchetti && <> {testa.zucchetti}</>}
             {sync?.errore && <span className="block text-warn">Sito non raggiungibile adesso: vedo solo i file di questo computer. {sync.errore}</span>}
           </p>
         </div>

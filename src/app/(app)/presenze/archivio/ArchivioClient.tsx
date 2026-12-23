@@ -24,7 +24,7 @@ import { PASSO } from "@/domain/percorsi/percorso";
 import { periodoMese } from "@/domain/statoDato";
 import type { CoperturaMese } from "@/domain/presenze/csvAddetti";
 import { etichettaMese } from "@/lib/mesi";
-import { FILE_DEL_MESE, elencoGiorni, fraseFile, giorniNelMese, giorniPassati, grigliaMese, ordinaFile, sintesiArchivio, sintesiGriglia, type RigaGriglia, type SintesiGriglia, type Spunta } from "./sintesi";
+import { FILE_DEL_MESE, elencoGiorni, giorniNelMese, giorniPassati, grigliaMese, nonPiuQui, ordinaFile, rispostaArchivio, sintesiArchivio, sintesiGriglia, type RigaGriglia, type SintesiGriglia, type Spunta } from "./sintesi";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
@@ -171,6 +171,8 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
   const nGiorni = giorniNelMese(mese), passati = giorniPassati(portale);
   const griglia = useMemo(() => grigliaMese(mese, registrati, locali, portale, STATIONS), [registrati, locali, mese, portale]);
   const sg = useMemo(() => sintesiGriglia(griglia, passati), [griglia, passati]);
+  // i file che i controlli possono leggere davvero: solo quelli arrivati su questo PC, senza le righe del registro
+  const leggibili = useMemo(() => sintesiGriglia(grigliaMese(mese, [], locali, portale, STATIONS), passati), [mese, locali, portale, passati]);
   const sa = useMemo(() => sintesiArchivio(locali, sulSito, STATIONS), [locali, sulSito]);
   const inElenco = useMemo(() => ordinaFile(locali, ordine), [locali, ordine]);
 
@@ -185,7 +187,8 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
   // quanti file del mese mancano, per tipo: «SIC 1 · Zucchetti 6»
   const mancaPerTipo = ([["SIC", sg.sic], ["STD", sg.std], ...(sg.finito ? [["Zucchetti", sg.zuc] as const] : [])] as const).filter(([, n]) => n < griglia.length).map(([nome, n]) => `${nome} ${griglia.length - n}`).join(" · ");
   const cosaServe = sg.finito ? "Tracking e Zucchetti" : "Tracking";
-  const risposta = fraseFile(sg, nomeMese);
+  const risposta = rispostaArchivio({ sito: !sync || sincro ? "leggo" : sync.errore ? "errore" : "ok", leggibili, registro: sg, nomeMese });
+  const persi = controllato && !sync.errore && !sincro ? nonPiuQui(leggibili, sg) : 0;
   const errori = stati.filter((s) => s.esito === "errore"), letti = stati.filter((s) => s.esito !== "errore");
 
   return (
@@ -207,8 +210,8 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
           <SelettoreMese value={mese} href="/presenze/archivio" />
         </div>
         {cominciato && (
-          <p className={`mt-3 text-[17px] font-semibold leading-snug ${!pronto ? "text-ink-muted" : risposta.pronti ? "text-ok" : finito ? "text-danger" : "text-ink"}`} role="status">
-            {!pronto ? "Sto leggendo i file di questo PC…" : <>{risposta.testo}{risposta.pronti && <> <Link href={PASSO.verifica().href} className="text-brand underline">Passa alla verifica</Link></>}</>}
+          <p className={`mt-3 text-[17px] font-semibold leading-snug ${risposta.tono === "attesa" ? "text-ink-muted" : risposta.tono === "ok" ? "text-ok" : risposta.tono === "avviso" ? "text-warn" : finito ? "text-danger" : "text-ink"}`} role="status">
+            {risposta.testo}{risposta.pronti && <> <Link href={PASSO.verifica().href} className="text-brand underline">Passa alla verifica</Link></>}
           </p>
         )}
 
@@ -217,7 +220,7 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
             valore={pronto ? fmt(sg.fileCheCiSono, "numero") : null} unita={`su ${sg.fileAttesi}`} tono={sg.fileMancanti.length && finito ? "text-danger" : "text-ink"}
             sotto={!cominciato ? "il mese non è ancora cominciato" : !pronto ? "sto leggendo i file di questo PC…" : sg.fileMancanti.length
               ? <>{sg.fileMancanti.length === 1 ? "ne manca" : "ne mancano"} {sg.fileMancanti.length}: <b className="font-semibold text-ink">{mancaPerTipo}</b></>
-              : <>ci sono tutti{!sg.finito && " · gli export Zucchetti servono a fine mese"}</>} />
+              : persi ? <>nel registro ci sono tutti, ma {persi} non {persi === 1 ? "è più leggibile" : "sono più leggibili"}</> : <>ci sono tutti{!sg.finito && " · gli export Zucchetti servono a fine mese"}</>} />
           <Numero etichetta="Giorni senza i pacchi di Amazon" href="#cosa-manca" onClick={apri("cosa-manca")} porta="Vedi giorno per giorno"
             valore={pronto && cominciato ? fmt(sg.senzaDati, "numero") : null} unita={`su ${fmt(sg.caselle, "numero")}`} tono={sg.senzaDati ? "text-danger" : "text-ok"}
             sotto={!cominciato ? "il mese non è ancora cominciato" : !pronto ? "sto leggendo i file di questo PC…" : sg.senzaDati

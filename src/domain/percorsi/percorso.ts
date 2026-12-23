@@ -29,7 +29,8 @@ const it = (m: string) => m.split("-").reverse().join("/");
  */
 export const PASSO = {
   verifica: () => ({ titolo: "Verifica tracking", href: "/presenze/verifica" }),
-  fineMese: (mese: string) => ({ titolo: `Controllo di fine mese ${it(mese)} (tracking vs Zucchetti)`, href: "/presenze/fine-mese" }),
+  /** senza mese quando è ancora aperto: la pagina del Fine mese si apre sempre sul mese scorso */
+  fineMese: (mese?: string) => ({ titolo: `Controllo di fine mese ${mese ? `${it(mese)} ` : ""}(tracking vs Zucchetti)`, href: "/presenze/fine-mese" }),
   stimaCosti: (mese: string) => ({ titolo: "Calcola e salva la stima STD", href: `/costi/fine-mese?mese=${mese}` }),
 };
 export type PassoSotto = { titolo: string; href: string };

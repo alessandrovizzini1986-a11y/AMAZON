@@ -1,3 +1,8 @@
+import { PASSO, type PassoSotto } from "@/domain/percorsi/percorso";
+import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
+import { meseDaControllare } from "@/domain/presenze/zucchettiOps";
+import { meseSpostato } from "@/lib/mesi";
+
 /**
  * La risposta in testa alla Verifica tracking: quante righe del mese sono ancora aperte. Regola pura, dalle righe salvate che
  * la pagina legge già all'apertura. Con zero righe non si dice che la verifica «non è stata fatta»: il sito non lo sa (una
@@ -23,4 +28,67 @@ export function rispostaVerifica(righe: readonly { stato: string }[], nomeMese: 
     ? daFare ? `${Mese}: ${n(daFare, "errore da correggere", "errori da correggere")}${inCorso ? ` e ${attesa}` : ""}.` : `${Mese}: niente di nuovo da correggere, ${attesa}.`
     : daFare ? `${Mese}: ${n(daFare, "riga da chiedere", "righe da chiedere")} alle station${inCorso ? `, ${attesa}` : ""}.` : `${Mese}: niente da chiedere, ${n(inCorso, "riga aspetta risposta", "righe aspettano risposta")}.`;
   return { testo, tono: daFare ? "no" : "attesa", aperte: daFare + inCorso };
+}
+
+/**
+ * A che punto è la verifica in questa pagina: non ancora fatta, in corso, fermata prima della fine (file che mancano o che
+ * non si leggono), fatta ma con le righe non salvate, fatta da chi non può salvare, fatta e salvata.
+ */
+export type EsitoLavoro = "mai" | "in-corso" | "fermata" | "non-salvata" | "senza-permesso" | "salvata";
+/** Cosa ha letto la verifica per una station. */
+export type Letto = { station: string; sic: boolean; std: boolean; /** il confronto con i pacchi di Amazon è stato fatto */ amazon: boolean; /** ultimo giorno con i pacchi */ pacchiFinoAl: string | null };
+
+const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+const giorniTra = (da: string, a: string) => Math.round((Date.parse(a) - Date.parse(da)) / 86_400_000);
+
+/**
+ * Cosa manca perché la verifica sia intera, tra le station attese: i tracking che non ci sono (anche tutti e due: quella
+ * station altrimenti non sarebbe nominata da nessuna parte) e i pacchi di Amazon. Un giorno solo senza pacchi in fondo al
+ * periodo non conta: può essere una domenica o un festivo in cui la station era chiusa.
+ */
+export function buchiVerifica(attese: readonly string[], letti: readonly Letto[], finoA: string): string[] {
+  const di = (st: string) => letti.find((l) => l.station === st);
+  const quali = (f: (l: Letto | undefined) => boolean) => attese.filter((st) => f(di(st)));
+  const niente = quali((l) => !l || (!l.sic && !l.std)), sic = quali((l) => !!l && !l.sic && l.std), std = quali((l) => !!l && l.sic && !l.std);
+  const amazon = quali((l) => !!l && l.sic && l.std && !l.amazon);
+  const corti = letti.filter((l) => attese.includes(l.station) && l.amazon && l.pacchiFinoAl && giorniTra(l.pacchiFinoAl, finoA) >= 2);
+  return [
+    niente.length ? `mancano tutti e due i tracking di ${elenco(niente)}` : "",
+    sic.length ? `manca il tracking dei dipendenti di ${elenco(sic)}` : "",
+    std.length ? `manca il tracking dei somministrati di ${elenco(std)}` : "",
+    amazon.length ? `il confronto con i pacchi di Amazon non si è potuto fare per ${elenco(amazon)}` : "",
+    corti.length ? `i pacchi di Amazon arrivano solo fino al ${elenco(corti.map((l) => `${l.pacchiFinoAl!.slice(8)}/${l.pacchiFinoAl!.slice(5, 7)} per ${l.station}`))}` : "",
+  ].filter(Boolean);
+}
+
+/**
+ * La risposta in testa, tenendo conto della verifica appena fatta. `finita` (il verde e il passo dopo) solo se non resta
+ * niente di aperto e, quando una verifica è stata fatta qui, se è stata salvata e se ha controllato tutto. `nota` = quello
+ * che non si è potuto controllare, quando ci sono comunque righe aperte da leggere per prime.
+ */
+export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number; esito: EsitoLavoro; buchi: readonly string[]; nomeMese: string; ops: boolean }): { risposta: RispostaVerifica; finita: boolean; nota: string | null } {
+  const { risposta, esito } = x, prima = x.righe ? " Le righe qui sotto sono quelle salvate prima." : "";
+  const attesa = (testo: string) => ({ risposta: { ...risposta, testo, tono: "attesa" as const }, finita: false, nota: null });
+  if (esito === "non-salvata") return attesa(`Ho fatto il controllo ma non sono riuscito a salvare le righe: riprova.${prima}`);
+  if (esito === "senza-permesso") return attesa(`Ho fatto il controllo, ma la tua utenza non può salvare quello che ha trovato.${prima}`);
+  if (esito === "in-corso" || esito === "fermata") return { risposta, finita: false, nota: null };
+  if (esito === "salvata" && x.buchi.length) {
+    const manca = `${x.buchi.join("; ")}.`;
+    return risposta.aperte ? { risposta, finita: false, nota: `Il controllo non è completo: ${manca}` }
+      : attesa(`Dove ho potuto controllare non resta niente da ${x.ops ? "correggere" : "chiedere"}, ma il controllo non è completo: ${manca}`);
+  }
+  if (risposta.aperte) return { risposta, finita: false, nota: null };
+  if (esito === "salvata" && !x.righe) return { risposta: { testo: `Verifica fatta: per ${x.nomeMese} ${x.ops ? "nessun errore da correggere" : "nessuna richiesta da fare"}.`, tono: "ok", aperte: 0 }, finita: true, nota: null };
+  return { risposta, finita: x.righe > 0, nota: null };
+}
+
+/**
+ * Il passo dopo la verifica di un mese. La pagina che si apre sceglie da sola il suo mese: a mese finito si propone solo se è
+ * proprio quello (altrimenti il pulsante prometterebbe un mese e ne aprirebbe un altro); a mese aperto si dice che è per dopo.
+ */
+export function passoDopoVerifica(mese: string, oggi: string, ops: boolean): { quando: string; passo: PassoSotto } | null {
+  const aperto = mese >= oggi.slice(0, 7), zucchetti = { titolo: "Controllo Zucchetti", href: PAGINA_ZUCCHETTI };
+  if (aperto) return { quando: "Quando il mese è finito", passo: ops ? zucchetti : PASSO.fineMese() };
+  if (mese !== (ops ? meseDaControllare(oggi) : meseSpostato(oggi.slice(0, 7), -1))) return null;
+  return { quando: "Il passo dopo", passo: ops ? zucchetti : PASSO.fineMese(mese) };
 }

@@ -107,6 +107,33 @@ export function fraseFile(s: SintesiGriglia, nomeMese: string): { testo: string;
   return { testo: `I tracking di ${nomeMese} ci sono tutti.${zuc.length ? ` Per il Fine mese ${zuc.length === 1 ? "manca ancora l'export Zucchetti" : "mancano ancora gli export Zucchetti"} di ${di(zuc)}.` : ""}`, pronti: true };
 }
 
+/**
+ * La frase in testa all'Archivio. «Ci sono tutti» e «passa alla verifica» si dicono solo per i file che i controlli possono
+ * davvero leggere, cioè quelli arrivati su questo PC dopo il controllo con il sito (`leggibili`): il registro (`registro`)
+ * ricorda anche i file tolti, rifiutati o scaduti. Prima della risposta del sito non si dice niente; se il sito non risponde
+ * si dice che si vede solo questo PC, e il verde non c'è.
+ */
+export function rispostaArchivio(x: { sito: "leggo" | "errore" | "ok"; leggibili: SintesiGriglia; registro: SintesiGriglia; nomeMese: string }): { testo: string; tono: "attesa" | "avviso" | "manca" | "ok"; pronti: boolean } {
+  if (x.sito === "leggo") return { testo: "Controllo i file sul sito…", tono: "attesa", pronti: false };
+  const f = fraseFile(x.leggibili, x.nomeMese), n = nonPiuQui(x.leggibili, x.registro);
+  if (x.sito === "errore") return { testo: `Il controllo dei file sul sito non è riuscito fino in fondo: vedo solo i file di questo PC. ${f.testo}`, tono: "avviso", pronti: false };
+  const persi = !n ? "" : n === 1 ? " Un file del mese risulta caricato in passato, ma adesso sul sito non c'è più: i controlli non lo possono leggere." : ` ${n} file del mese risultano caricati in passato, ma adesso sul sito non ci sono più: i controlli non li possono leggere.`;
+  return { testo: `${f.testo}${persi}`, tono: f.pronti ? "ok" : "manca", pronti: f.pronti };
+}
+/** Quanti file attesi sono scritti nel registro ma non si possono leggere da nessuna parte. */
+export const nonPiuQui = (leggibili: SintesiGriglia, registro: SintesiGriglia) => Math.max(0, leggibili.fileMancanti.length - registro.fileMancanti.length);
+
+/**
+ * La stessa risposta per un operations: i tracking che mancano (con la station), se può passare alla verifica e, a mese finito,
+ * a quali station manca l'export Zucchetti. «Ci sono tutti» vale per quello che è stato guardato: i tracking.
+ */
+export function rispostaOps(stations: readonly string[], presenti: readonly { station: string; cosa: "SIC" | "STD" | "ZUCCHETTI" }[], finito: boolean): { mancano: { station: string; cosa: "SIC" | "STD" }[]; senzaZucchetti: string[]; zucchetti: string | null } {
+  const ce = (station: string, cosa: string) => presenti.some((p) => p.station === station && p.cosa === cosa);
+  const mancano = stations.flatMap((station) => (["SIC", "STD"] as const).filter((cosa) => !ce(station, cosa)).map((cosa) => ({ station, cosa })));
+  const senzaZucchetti = finito ? stations.filter((s) => !ce(s, "ZUCCHETTI")) : [];
+  return { mancano, senzaZucchetti, zucchetti: senzaZucchetti.length ? `Per il controllo con Zucchetti manca ancora l'export di ${elenco(senzaZucchetti)}.` : null };
+}
+
 export type SintesiArchivio = {
   file: number; /** di questi, quanti sono anche sul sito (condivisi con gli altri PC) */ sulSito: number;
   /** quante delle nostre station hanno almeno un file */ station: number; /** mesi coperti da almeno un file, in ordine */ mesi: string[];

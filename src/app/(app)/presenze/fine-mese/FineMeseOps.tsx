@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import type { SheetGrid } from "@/domain/presenze/grid";
 import { controlloFineMese, type EsitoFineMese } from "@/domain/presenze/controlloFineMese";
-import { esitiPerStation, fraseStation, fraseTutte, meseDaControllare, type EsitoStation } from "@/domain/presenze/zucchettiOps";
+import { esitiPerStation, fraseStation, fraseTutte, fraseUltimo, meseDaControllare, type EsitoStation } from "@/domain/presenze/zucchettiOps";
 import { ddmm } from "@/domain/presenze/messaggi";
 import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { etichettaMese } from "@/lib/mesi";
@@ -33,6 +34,9 @@ export function FineMeseOps({ stations, ultimo = null }: { stations: string[]; /
   const [avvisi, setAvvisi] = useState<string[]>([]);
   const [esito, setEsito] = useState<{ e: EsitoFineMese; righe: EsitoStation[]; mese: string } | null>(null);
   const [lavoro, setLavoro] = useState(false);
+  /** l'ultimo controllo fatto in questa pagina: da allora vale questo, non quello letto all'apertura */
+  const [fatto, setFatto] = useState<string | null>(null);
+  const router = useRouter();
 
   const esegui = async () => {
     setLavoro(true); setAvvisi([]); setEsito(null);
@@ -49,8 +53,10 @@ export function FineMeseOps({ stations, ultimo = null }: { stations: string[]; /
       const righe = esitiPerStation(e, stations, { tracking: Object.keys(sic), zucchetti: Object.keys(zuc) });
       setAvvisi(dati.avvisi.filter((a) => (stations.some((s) => a.startsWith(`${s} `)) || !STATIONS.some((s) => a.startsWith(`${s} `))) && !a.includes("uso i pacchi del portale Amazon")));
       setEsito({ e, righe, mese }); setStato("");
+      const adesso = new Date();
+      setFatto(fraseUltimo({ il: adesso.toISOString(), mese, righe, fuori: [] }, adesso.toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "numeric" }), etichettaMese(mese).toLowerCase()));
       // resta scritto che il controllo è stato fatto e com'è andato (solo conteggi): se non riesce, il controllo vale lo stesso
-      void registraControlloZucchetti({ mese, stations: righe.map((r) => ({ station: r.station as Station, torna: r.torna, giorniDiversi: r.giorniDiversi, soloTracking: r.soloTracking, soloZucchetti: r.soloZucchetti })) }).catch(() => undefined);
+      void registraControlloZucchetti({ mese, stations: righe.map((r) => ({ station: r.station as Station, torna: r.torna, giorniDiversi: r.giorniDiversi, soloTracking: r.soloTracking, soloZucchetti: r.soloZucchetti })) }).then(() => router.refresh()).catch(() => undefined);
     } catch (e) {
       setAvvisi([e instanceof Error ? e.message : "Non sono riuscito a leggere i file"]); setStato("");
     } finally {
@@ -71,7 +77,7 @@ export function FineMeseOps({ stations, ultimo = null }: { stations: string[]; /
 
   return (
     <div className="flex flex-col gap-4">
-      {!esito && ultimo && <p className="text-[15px] font-semibold text-ink">{ultimo}</p>}
+      {!esito && (fatto ?? ultimo) && <p className="text-[15px] font-semibold text-ink">{fatto ?? ultimo}</p>}
       <section data-tour="ops-zucchetti" className="card flex flex-col gap-3 p-4 md:p-5">
         <div className="flex flex-wrap items-end gap-3">
           <SelettoreMese value={mese} onChange={(m) => { setMese(m); setEsito(null); setAvvisi([]); }} />
