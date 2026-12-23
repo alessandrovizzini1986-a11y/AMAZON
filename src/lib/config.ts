@@ -111,6 +111,11 @@ export const CONFIG_DEFAULTS: Record<
     type: "number[]",
     description: "Rotte GLS dai mandati: i PDA (codici dei palmari) che non contano come rotte. Di base le motrici di terzi; il PDA 0 è fuori comunque. Cambia le rotte del controllo giornaliero e i costi per rotta di GLS",
   },
+  "gls.mezzi.furgoni": {
+    value: "[]",
+    type: "string[]",
+    description: "Targhe uscite con un palmare di GLS che non sono nell'anagrafica dei mezzi e che il titolare ha detto di contare come furgoni (controllo giornaliero GLS, divisione per mezzo)",
+  },
   "gls.file.utenti": {
     value: "[]",
     type: "string[]",

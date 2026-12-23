@@ -3,7 +3,9 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { SOCIETA_NOSTRE } from "@/domain/gls/rotte";
 import { pdaFuori } from "@/lib/gls/mandati";
-import { controlloGiornaliero, errorePrevisione, sogliePerformance, type ReportDelGiorno, type RigaGiorno, type SogliePerformance, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
+import { getConfigStringArray } from "@/lib/config";
+import { giornateAutista } from "@/domain/gls/giornataTipo";
+import { controlloGiornaliero, errorePrevisione, sogliePerformance, type ReportDelGiorno, type RigaGiorno, type GruppoMezzo, type SogliePerformance, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
 
 /**
  * Controllo giornaliero di GLS: le letture. I conti li fa il database (una riga per giorno): dal mandato che vale per ogni
@@ -47,6 +49,14 @@ export async function datiControlloGls(oggi: string): Promise<DatiControlloGls> 
 
 const pulita = Prisma.sql`upper(regexp_replace(targa, '[^A-Za-z0-9]', '', 'g'))`;
 
+/** Le targhe senza scheda nel sito che il titolare ha detto di contare come furgoni (Configurazione `gls.mezzi.furgoni`). */
+const furgoniDetti = async () => (await getConfigStringArray("gls.mezzi.furgoni").catch(() => [] as string[])).map((t) => t.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean);
+/** Targa → tipo di mezzo: dalla scheda del mezzo; per le targhe senza un tipo nella scheda, «furgone» se il titolare l'ha detto. */
+const anagraficaSql = (furgoni: string[]) => Prisma.sql`
+  select ${pulita} as targa, max("tipoMezzo") as tipo from "Vehicle" where "tipoMezzo" is not null group by 1
+  union all
+  select f.targa, 'FURGONE' from unnest(${furgoni}::text[]) as f(targa) where not exists (select 1 from "Vehicle" v where upper(regexp_replace(v.targa, '[^A-Za-z0-9]', '', 'g')) = f.targa and v."tipoMezzo" is not null)`;
+
 /**
  * I volumi di ogni giorno divisi per gruppo di mezzo, tra due giorni compresi. La regola è `gruppoDellaRiga`
  * (src/domain/gls/controllo.ts), scritta qui in SQL perché il conto lo faccia il database: al sito arrivano al massimo
@@ -57,10 +67,30 @@ export async function totaliPerMezzo(dal: string, al: string, tipi?: { targa: st
   const nostra = fuori.length ? Prisma.sql`(r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda not in (${Prisma.join(fuori)}))` : Prisma.sql`(r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}))`;
   const anagrafica = tipi
     ? Prisma.sql`select * from unnest(${tipi.map((t) => t.targa)}::text[], ${tipi.map((t) => t.tipo)}::text[]) as x(targa, tipo)`
-    : Prisma.sql`select ${pulita} as targa, max("tipoMezzo") as tipo from "Vehicle" where "tipoMezzo" is not null group by 1`;
+    : anagraficaSql(await furgoniDetti());
   return db.$queryRaw<TotaleGruppo[]>`
-    with a as (${anagrafica}),
-    -- per ogni palmare e giorno: il tipo del primo giro che ha un mezzo con il tipo
+    with ${cteGruppi(dal, al, nostra, anagrafica)}
+    select data, gruppo, (count(*) filter (where gg > 0 and nostra))::int as rotte,
+      sum(cons_affid)::int as affidate, sum(cons_fatte + cons_shop)::int as consegnate, sum(cons_non_fatte)::int as "nonConsegnate",
+      sum(rit_fatti)::int as "ritiriFatti", sum(rit_non_fatti)::int as "ritiriNonFatti", sum(cons_stop_tot)::int as "stopConsegne", sum(rit_stop_tot)::int as "stopRitiri"
+    from g group by data, gruppo order by data`;
+}
+
+/** Il gruppo di mezzo di ogni palmare in ogni giorno (stessa regola di `totaliPerMezzo`): serve alla giornata tipo. */
+export async function gruppiPerPalmare(dal: string, al: string, tipi?: { targa: string; tipo: string }[]): Promise<{ data: string; pda: number; gruppo: GruppoMezzo }[]> {
+  const fuori = await pdaFuori();
+  const nostra = fuori.length ? Prisma.sql`(r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda not in (${Prisma.join(fuori)}))` : Prisma.sql`(r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}))`;
+  const anagrafica = tipi ? Prisma.sql`select * from unnest(${tipi.map((t) => t.targa)}::text[], ${tipi.map((t) => t.tipo)}::text[]) as x(targa, tipo)` : anagraficaSql(await furgoniDetti());
+  // lo stesso palmare può avere due righe nel giorno (due società): come nel calcolo di riferimento vale l'ultima
+  return db.$queryRaw`with ${cteGruppi(dal, al, nostra, anagrafica)} select distinct on (data, pda) data, pda, gruppo from g order by data, pda, societa_cod desc`;
+}
+
+/**
+ * Le righe del mandato con il loro gruppo (`g`): la regola `gruppoDellaRiga` scritta in SQL, in un punto solo.
+ * `m` = per ogni palmare e giorno, il tipo del primo giro del log che ha un mezzo con il tipo.
+ */
+function cteGruppi(dal: string, al: string, nostra: Prisma.Sql, anagrafica: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`a as (${anagrafica}),
     m as (select distinct on (l.data, l.pda) l.data, l.pda, a.tipo from "GlsLogGiro" l join a on a.targa = l.targa where l.data >= ${dal} and l.data <= ${al} order by l.data, l.pda, l.giro, l.n),
     g as (select r.*, ${nostra} as nostra,
       case when not ${nostra} then 'TERZI'
@@ -70,17 +100,40 @@ export async function totaliPerMezzo(dal: string, al: string, tipi?: { targa: st
            when upper(r.descrizione) like '%MOTRICE%' then 'MOTRICE'
            else 'NON ABBINATO' end as gruppo
       from "MandatoRiga" r left join m on m.data = r.data and m.pda = r.pda
-      where r.pda <> 0 and r.data >= ${dal} and r.data <= ${al} and (r.gg > 0 or r.cons_affid <> 0 or r.rit_fatti <> 0 or r.rit_non_fatti <> 0))
-    select data, gruppo, (count(*) filter (where gg > 0 and nostra))::int as rotte,
-      sum(cons_affid)::int as affidate, sum(cons_fatte + cons_shop)::int as consegnate, sum(cons_non_fatte)::int as "nonConsegnate",
-      sum(rit_fatti)::int as "ritiriFatti", sum(rit_non_fatti)::int as "ritiriNonFatti", sum(cons_stop_tot)::int as "stopConsegne", sum(rit_stop_tot)::int as "stopRitiri"
-    from g group by data, gruppo order by data`;
+      where r.pda <> 0 and r.data >= ${dal} and r.data <= ${al} and (r.gg > 0 or r.cons_affid <> 0 or r.rit_fatti <> 0 or r.rit_non_fatti <> 0))`;
 }
 
 /** Le targhe uscite con un palmare di GLS che non hanno il tipo nella scheda (o non hanno una scheda), con le giornate. */
 export async function targheSenzaTipo(dal: string, al: string): Promise<{ targa: string; giornate: number; ultima: string; id: string | null; modello: string | null }[]> {
+  const furgoni = await furgoniDetti();
   return db.$queryRaw`
     with l as (select targa, count(distinct (data, pda))::int as giornate, max(data) as ultima from "GlsLogGiro" where targa is not null and data >= ${dal} and data <= ${al} group by targa),
     v as (select distinct on (${pulita}) ${pulita} as targa, id, modello, "tipoMezzo" from "Vehicle" order by ${pulita}, ("tipoMezzo" is null), "updatedAt" desc)
-    select l.targa, l.giornate, l.ultima, v.id, v.modello from l left join v on v.targa = l.targa where v."tipoMezzo" is null order by l.giornate desc, l.targa`;
+    select l.targa, l.giornate, l.ultima, v.id, v.modello from l left join v on v.targa = l.targa where v."tipoMezzo" is null and not (l.targa = any(${furgoni}::text[])) order by l.giornate desc, l.targa`;
+}
+
+/**
+ * Giornata tipo dell'autista: quello che serve per un periodo (di norma un mese). Dal database escono solo numeri per
+ * palmare, zona e giorno (mai nomi): orari del log, orari delle consegne già contati al caricamento, ore dei ritiri per
+ * zona, pannello zona → palmare, gruppo di mezzo. La mediana la fa `giornataTipo` (src/domain/gls/giornataTipo.ts).
+ */
+export async function datiGiornataTipo(dal: string, al: string, tipi?: { targa: string; tipo: string }[]) {
+  const dove = { data: { gte: dal, lte: al } };
+  const [log, consegne, ritiri, pannello, gruppi] = await Promise.all([
+    db.glsLogGiro.findMany({ where: dove, select: { data: true, pda: true, e1: true, u1: true, e2: true, u2: true } }),
+    db.glsConsegneGiorno.findMany({ where: dove, select: { data: true, pda: true, conOra: true, prima: true, meta: true, fine95: true, fasce: true } }),
+    db.glsRitiriZona.findMany({ where: dove, select: { data: true, zona: true, ore: true } }),
+    db.glsPannelloGiorno.findMany({ where: dove, select: { data: true, pda: true, zona: true } }),
+    gruppiPerPalmare(dal, al, tipi),
+  ]);
+  const giornate = giornateAutista(log, consegne.map((c) => ({ ...c, fasce: (c.fasce ?? {}) as Record<string, number> })), ritiri, pannello, new Map(gruppi.map((g) => [`${g.data}|${g.pda}`, g.gruppo])));
+  const giorni = (xs: { data: string }[]) => new Set(xs.map((x) => x.data)).size;
+  return { giornate, giorniCon: { log: giorni(log), consegne: giorni(consegne), ritiri: giorni(ritiri), pannello: giorni(pannello) } };
+}
+
+/** I mesi che hanno almeno un giorno di consegne o di log caricato (per scegliere il periodo). */
+export async function mesiGiornataTipo(): Promise<{ mese: string; consegne: number; log: number }[]> {
+  return db.$queryRaw`select mese, sum(c)::int as consegne, sum(l)::int as log from (
+    select left(data, 7) as mese, count(distinct data) as c, 0 as l from "GlsConsegneGiorno" group by 1
+    union all select left(data, 7), 0, count(distinct data) from "GlsLogGiro" group by 1) x group by mese order by mese`;
 }
