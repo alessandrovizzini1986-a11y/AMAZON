@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
@@ -34,7 +35,8 @@ const apriTabella = (id: string) => {
   el?.scrollIntoView({ behavior: "smooth", block: "start" });
 };
 
-export function AggiornaClient() {
+/** `riconsegne` e `costi`: le pagine del passo dopo che chi guarda può aprire. */
+export function AggiornaClient({ riconsegne, costi }: { riconsegne: boolean; costi: boolean }) {
   const [lista, setLista] = useState<{ nome: string; attivi: ListaRiga[]; cessati: CessatoRiga[] } | null>(null);
   const [fatture, setFatture] = useState<{ nome: string; fornitore: string; righe: FatturaRiga[] }[]>([]);
   const [preferisciSito, setPreferisciSito] = useState(true);
@@ -183,6 +185,13 @@ export function AggiornaClient() {
                 ))}</tbody>
               </table></div>
               <button type="button" className="btn-primary mt-3" disabled={lavoro || scelte.size === 0} onClick={salvaStime}>Salva {scelte.size} canoni stimati</button>
+            </div>
+          )}
+          {(riconsegne || costi) && (
+            <div className="card flex flex-wrap items-center gap-2 p-4 text-sm">
+              <span className="mr-auto font-semibold">{esito.stime.length > 0 ? "Salvati i canoni che ti servono, il passo dopo:" : "Il passo dopo:"}</span>
+              {riconsegne && <Link href="/vehicles/riconsegne" className="btn-secondary">Guarda le riconsegne</Link>}
+              {costi && <Link href="/vehicles/costi" className="btn-secondary">Guarda il costo del mese</Link>}
             </div>
           )}
         </section>

@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertCan, can } from "@/lib/rbac";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { pianoRiconsegne } from "@/lib/flotta/riconsegne";
 import { Vista } from "./Vista";
@@ -15,5 +15,5 @@ export default async function RiconsegnePage() {
   const user = await requireUser();
   assertCan(user, "vehicle.manage");
   const { righe, flotta, nome, numero } = await pianoRiconsegne();
-  return <Vista righe={righe} flotta={flotta} nome={nome} numero={numero} oggi={oggiRoma()} />;
+  return <Vista righe={righe} flotta={flotta} nome={nome} numero={numero} oggi={oggiRoma()} puoAggiornare={can(user, "import.run")} />;
 }

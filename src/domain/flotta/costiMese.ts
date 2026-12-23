@@ -2,7 +2,7 @@ import { giorniNelMese } from "@/domain/conto/economico";
 import { stationIl, type PeriodoStation } from "@/domain/flotta/spostamenti";
 
 /**
- * Costo mensile dei furgoni per compagnia di noleggio, diviso tra appalto Amazon e GLS: è la tabella della mail
+ * Costo mensile dei furgoni per noleggiatore, diviso tra appalto Amazon e GLS: è la tabella della mail
  * "Stima costi" di ogni mese. Regole decise da Alessandro: sostitutivi esclusi, ALD e ALD MT in una riga sola, i canoni
  * stimati dal sito si contano a parte (23/11/2026); e, dal 23/12/2026 (richiesta n. 11 del sito), il canone conta **in
  * proporzione ai giorni** in cui il mezzo è stato a noleggio nel mese: chi arriva o viene riconsegnato a metà mese paga
@@ -117,3 +117,27 @@ export const mesePrima = (mese: string) => { const [y, m] = mese.split("-").map(
 export const annoPrima = (mese: string) => `${Number(mese.slice(0, 4)) - 1}${mese.slice(4)}`;
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 export const nomeMese = (mese: string) => `${MESI[Number(mese.slice(5)) - 1]} ${mese.slice(0, 4)}`;
+
+const euroInteri = (v: number) => `${String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} €`;
+type BloccoAppalto = { etichetta: string; dati: Pick<Confronto, "totale"> };
+/** Il totale di ogni appalto, uno per uno: Amazon e GLS non si sommano mai. Un appalto senza niente nel mese non compare. */
+export const totaliPerAppalto = (blocchi: readonly BloccoAppalto[]) =>
+  blocchi.filter((b) => b.dati.totale.canone !== 0 || !!b.dati.totale.mezzi).map((b) => ({ nome: b.etichetta === "AMAZON" ? "Amazon" : b.etichetta, euro: euroInteri(b.dati.totale.canone) }));
+/**
+ * La risposta in testa alla tabella: «A dicembre 2026 i furgoni costano X per Amazon e Y per GLS.» «Costano» solo per il mese
+ * in corso, che cambia ancora; null se per quel mese non c'è nessun dato (mancante non è zero).
+ */
+export function fraseCosti(x: { nome: string; corrente: boolean; fonte: "ADESSO" | "SITO" | "MAIL" | "NESSUNO"; blocchi: readonly BloccoAppalto[] }): string | null {
+  const t = x.fonte === "NESSUNO" ? [] : totaliPerAppalto(x.blocchi);
+  if (!t.length) return null;
+  return `${/^a/i.test(x.nome) ? "Ad" : "A"} ${x.nome} i furgoni ${x.corrente ? "costano" : "sono costati"} ${t.map((v) => `${v.euro} per ${v.nome}`).join(" e ")}.`;
+}
+/** Il riassunto di «Come li conto», quando è chiuso: solo quello che c'è davvero in quel mese. */
+export function riassuntoConteggio(x: { parziali: number; spostati: number; senzaCanone: number }): string {
+  const v = [
+    x.parziali > 0 && `${x.parziali} ${x.parziali === 1 ? "conta" : "contano"} solo in parte`,
+    x.spostati > 0 && `${x.spostati} ${x.spostati === 1 ? "spostato" : "spostati"} tra GLS e Amazon`,
+    x.senzaCanone > 0 && `${x.senzaCanone} senza canone`,
+  ].filter(Boolean);
+  return v.length ? v.join(" · ") : "ogni mezzo paga i giorni in cui è a noleggio";
+}

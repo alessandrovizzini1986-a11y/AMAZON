@@ -11,6 +11,7 @@
  * da capo. Misurato il 19/12/2026 con tre telefoni simulati insieme: 30 errori su 60 caricamenti con le tabelle
  * accorciate, 0 su 60 con le tabelle intere.
  */
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
@@ -35,7 +36,7 @@ function quando(g: GiornoPiano) {
 }
 
 /** Una riga del piano, con i furgoni che il sito vede e il modulo per segnare l'esito. */
-function Riga({ r, flotta, fatto }: { r: RigaRiconsegna; flotta: FlottaVoce | undefined; fatto: (righe: RigaRiconsegna[]) => void }) {
+function Riga({ r, flotta, puoAggiornare, fatto }: { r: RigaRiconsegna; flotta: FlottaVoce | undefined; puoAggiornare: boolean; fatto: (righe: RigaRiconsegna[]) => void }) {
   const fatti = fattiDi(r), tutti = r.stato === "FATTO" && fatti === r.quantita;
   return (
     <li className="rounded-control border border-line bg-surface-raised p-3">
@@ -51,7 +52,7 @@ function Riga({ r, flotta, fatto }: { r: RigaRiconsegna; flotta: FlottaVoce | un
         <summary className="cursor-pointer text-sm font-medium text-brand">Sul sito: {flotta ? furgoni(flotta.targhe.length) : "nessun furgone"} di {nomeVoce(r)} a {r.station}</summary>
         {flotta && flotta.targhe.length > 0
           ? <p className="mt-1.5 text-sm leading-relaxed"><span className="font-mono">{flotta.targhe.map((t) => `${t.targa}${STATO_MEZZO[t.stato] ? ` (${STATO_MEZZO[t.stato]})` : ""}`).join(" · ")}</span></p>
-          : <p className="mt-1.5 text-sm text-ink-muted">Il sito non vede furgoni di questo noleggiatore in questa station: o sono già usciti con l&apos;ultima Lista Targhe, o il nome nel piano è diverso da quello della scheda del mezzo.</p>}
+          : <p className="mt-1.5 text-sm text-ink-muted">Il sito non vede furgoni di questo noleggiatore in questa station: o sono già usciti con l&apos;ultima Lista Targhe, o il nome nel piano è diverso da quello della scheda del mezzo.{puoAggiornare && <> Se la Lista Targhe è vecchia, caricane una nuova: <Link href="/vehicles/aggiorna" className="font-medium text-brand underline">Aggiorna da Lista Targhe</Link>.</>}</p>}
       </details>
       <details className="mt-1">
         <summary className="cursor-pointer text-sm font-medium text-brand">Segna l&apos;esito</summary>
@@ -81,7 +82,7 @@ function Riga({ r, flotta, fatto }: { r: RigaRiconsegna; flotta: FlottaVoce | un
 }
 
 /** Un giorno del piano: quanti furgoni, in quali station, il messaggio da mandare e, aprendo, tutto il dettaglio. */
-function Giorno({ g, flotta, nome, numero, aperto, fatto }: { g: GiornoPiano; flotta: Map<string, FlottaVoce>; nome: string | null; numero: string | null; aperto: boolean; fatto: (righe: RigaRiconsegna[]) => void }) {
+function Giorno({ g, flotta, nome, numero, aperto, puoAggiornare, fatto }: { puoAggiornare: boolean; g: GiornoPiano; flotta: Map<string, FlottaVoce>; nome: string | null; numero: string | null; aperto: boolean; fatto: (righe: RigaRiconsegna[]) => void }) {
   const daFare = g.station.some((s) => s.righe.some((r) => r.stato === "DA_FARE"));
   return (
     <section id={`g-${g.giorno}`} className={`card scroll-mt-28 p-4 md:p-5 ${g.quando === "oggi" ? "border-brand" : ""}`}>
@@ -112,7 +113,7 @@ function Giorno({ g, flotta, nome, numero, aperto, fatto }: { g: GiornoPiano; fl
           {g.station.map((s) => (
             <div key={s.station} className="mb-3 last:mb-0">
               <h3 className="mb-1.5 text-sm font-bold">{s.station} · {furgoni(s.restituzioni + s.spostamenti)}</h3>
-              <ul className="space-y-2">{s.righe.map((r) => <Riga key={r.id} r={r} flotta={flotta.get(chiaveVoce(r.station, r.noleggiatore, r.contratto))} fatto={fatto} />)}</ul>
+              <ul className="space-y-2">{s.righe.map((r) => <Riga key={r.id} r={r} flotta={flotta.get(chiaveVoce(r.station, r.noleggiatore, r.contratto))} puoAggiornare={puoAggiornare} fatto={fatto} />)}</ul>
             </div>
           ))}
           {daFare && g.quando !== "futuro" && (
@@ -131,7 +132,7 @@ function Giorno({ g, flotta, nome, numero, aperto, fatto }: { g: GiornoPiano; fl
  * Mezzi → Riconsegne: il ramp down dei furgoni giorno per giorno (titolare 19/12/2026). In testa quattro numeri, il
  * giorno di oggi e le barre per giorno; poi un riquadro per giorno con il messaggio WhatsApp da copiare; il resto si apre.
  */
-export function Vista({ righe: lette, flotta, nome, numero, oggi }: { righe: RigaRiconsegna[]; flotta: FlottaVoce[]; nome: string | null; numero: string | null; oggi: string }) {
+export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare }: { righe: RigaRiconsegna[]; flotta: FlottaVoce[]; nome: string | null; numero: string | null; oggi: string; /** può caricare la Lista Targhe (import.run) */ puoAggiornare: boolean }) {
   // le righe del piano: quelle lette dal server, poi quelle che ogni salvataggio restituisce
   const [righe, setRighe] = useState(lette);
   useEffect(() => setRighe(lette), [lette]);
@@ -177,7 +178,7 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi }: { righe: Rig
         </div>
       )}
 
-      {primo && <div className="mt-4"><Giorno g={primo} flotta={perVoce} nome={nome} numero={numero} aperto={false} fatto={setRighe} /></div>}
+      {primo && <div className="mt-4"><Giorno g={primo} flotta={perVoce} nome={nome} numero={numero} aperto={false} puoAggiornare={puoAggiornare} fatto={setRighe} /></div>}
 
       <Riquadro className="mt-4" domanda="Quanti furgoni tornano, giorno per giorno?" risposta={`In tutto ${furgoni(s.restituzioni)} in ${s.giorni} date.`}
         guida={<Guida cosa="una barra per data: i furgoni da restituire ai noleggiatori quel giorno" da={DA} come="somma delle restituzioni del giorno; gli spostamenti tra station non sono nella barra" perche="per vedere a colpo d'occhio i giorni pesanti" />}>
@@ -185,13 +186,13 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi }: { righe: Rig
       </Riquadro>
 
       <div id="giorni" className="mt-4 scroll-mt-28 space-y-4">
-        {aperti.filter((g) => g.giorno !== primo?.giorno).map((g) => <Giorno key={g.giorno} g={g} flotta={perVoce} nome={nome} numero={numero} aperto={false} fatto={setRighe} />)}
+        {aperti.filter((g) => g.giorno !== primo?.giorno).map((g) => <Giorno key={g.giorno} g={g} flotta={perVoce} nome={nome} numero={numero} aperto={false} puoAggiornare={puoAggiornare} fatto={setRighe} />)}
       </div>
 
       <div className="mt-4 space-y-4">
         {chiusi.length > 0 && (
           <Esplodi id="chiusi" titolo="Giorni già confermati" riassunto={`${chiusi.length} ${chiusi.length === 1 ? "data" : "date"} · ${furgoni(chiusi.reduce((a, g) => a + g.fatti, 0))} restituiti`}>
-            <div className="space-y-4">{chiusi.map((g) => <Giorno key={g.giorno} g={g} flotta={perVoce} nome={nome} numero={numero} aperto={false} fatto={setRighe} />)}</div>
+            <div className="space-y-4">{chiusi.map((g) => <Giorno key={g.giorno} g={g} flotta={perVoce} nome={nome} numero={numero} aperto={false} puoAggiornare={puoAggiornare} fatto={setRighe} />)}</div>
           </Esplodi>
         )}
 
@@ -226,7 +227,7 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi }: { righe: Rig
         </Esplodi>
 
         <Esplodi id="flotta" titolo="Il piano contro i furgoni del sito" riassunto={troppi.length ? `${troppi.length} ${troppi.length === 1 ? "voce" : "voci"} da verificare: il piano chiede più furgoni di quanti il sito ne vede` : "per ogni station e noleggiatore il sito vede abbastanza furgoni"}>
-          <div className="mb-2 text-sm text-ink-muted">Per station e noleggiatore.<Guida cosa="quanti furgoni chiede il piano, quanti ne restano da riconsegnare e quanti il sito ne vede oggi per quel noleggiatore in quella station" da={`${DA}; i furgoni da Mezzi → Elenco (ultima Lista Targhe caricata)`} come="«Restano dopo» = furgoni sul sito meno quelli ancora da riconsegnare. Rosso quando il piano ne chiede più di quanti il sito ne vede: o il piano sbaglia, o la flotta del sito non è aggiornata" perche="per accorgersi prima di un numero sbagliato nel piano, e per sapere cosa resta in station a ramp down finito" /></div>
+          <div className="mb-2 text-sm text-ink-muted">Per station e noleggiatore.<Guida cosa="quanti furgoni chiede il piano, quanti ne restano da riconsegnare e quanti il sito ne vede oggi per quel noleggiatore in quella station" da={`${DA}; i furgoni da Mezzi → Elenco (ultima Lista Targhe caricata)`} come="«Restano dopo» = furgoni sul sito meno quelli ancora da riconsegnare. Rosso quando il piano ne chiede più di quanti il sito ne vede: o il piano sbaglia, o la flotta del sito non è aggiornata" perche="per accorgersi prima di un numero sbagliato nel piano, e per sapere cosa resta in station a ramp down finito" fonte={[{ href: "/vehicles", nome: "Mezzi" }, ...(puoAggiornare ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} /></div>
           <div className="overflow-x-auto">
             <table className="table text-sm" data-tabella-intera>
               <thead><tr>

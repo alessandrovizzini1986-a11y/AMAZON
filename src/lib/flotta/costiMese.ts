@@ -88,7 +88,7 @@ export type SezioneCosti = {
 };
 
 /**
- * Tutto quello che serve alla tabella «Costo dei furgoni per compagnia di noleggio», per le due pagine che la mostrano
+ * Tutto quello che serve alla tabella «Costo dei furgoni per noleggiatore», per le due pagine che la mostrano
  * (Situazione per stazione e Mezzi → Costo per noleggiatore): stesso conto, stessa fotografia del mese.
  */
 export async function sezioneCosti(meseChiesto: string | undefined): Promise<SezioneCosti> {

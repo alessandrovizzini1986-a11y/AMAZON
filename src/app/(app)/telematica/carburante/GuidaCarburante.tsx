@@ -59,7 +59,7 @@ function passi(t: typeof TOLLERANZE, nascosti: readonly string[]): Passo[] {
     {
       id: "filtri", bersaglio: "filtri", titolo: "Filtri ed export",
       testo: [
-        <>Scegli mese, flotta e targa. Regolari e non verificabili sono nascosti: accendili se ti servono.</>,
+        <>Scegli mese, flotta e targa: i numeri qui sotto cambiano. Regolari e non verificabili sono nascosti: li accendi con le caselle sopra l&apos;elenco delle righe.</>,
         <>I filtri restano nell&apos;indirizzo della pagina: <b>Excel</b> e <b>CSV</b> scaricano esattamente quello che vedi.</>,
       ],
     },

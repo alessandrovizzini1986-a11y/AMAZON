@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { MESI, STATION_TELEPASS } from "@/domain/telepass/comune";
 import { cartaNonAttribuita } from "@/domain/telepass/anagrafiche";
+import { fraseMese } from "./sintesi";
 import { runQ8, runTelepass, ultimiImport, type RunRiga } from "./dati";
 
 export const dynamic = "force-dynamic";
@@ -29,26 +30,16 @@ export default async function CarburanteTelepassPage() {
   const nonStd = disp.filter((d) => !d.nonPiuInFile && !STATION_TELEPASS.includes(d.station)).length;
   const nonAttr = carte.filter((c) => !c.nonPiuInFile && cartaNonAttribuita(c.ds)).length;
 
+  const scorso = mesi[0], tScorso = ultimo(tp, scorso.anno, scorso.mese), qScorso = ultimo(q8, scorso.anno, scorso.mese);
+  const frase = fraseMese({ mese: `${MESI[scorso.mese].toLowerCase()} ${scorso.anno}`, telepass: tScorso ? quando(tScorso.eseguitoIl) : null, q8: qScorso ? quando(qScorso.eseguitoIl) : null, anomalie: (tScorso?.anomalie ?? 0) + (qScorso?.anomalie ?? 0) });
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Soldi · Telepass, fuel card e Area C"
         title="Stato del mese: Telepass e carburante"
-        subtitle="Ogni mese: aggiorna le anagrafiche se è cambiato qualcosa, elabora il CSV Telepass e l'export Q8, controlla le anomalie e salva. Qui vedi cosa è già fatto."
       />
-
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Link href="/carburante-telepass/anagrafiche" className="card p-4 hover:border-brand">
-          <div className="text-sm font-medium text-ink-muted">Mappa dispositivi Telepass<Guida cosa={"Quanti dispositivi Telepass ci sono nella mappa che dice a quale station appartiene ognuno."} da={"il file della mappa Telepass caricato in Anagrafiche"} come={"Si contano i dispositivi ancora presenti nell'ultimo file caricato."} perche={"Con la mappa vecchia i pedaggi finiscono sulla station sbagliata o restano non mappati."} /></div>
-          <div className="text-2xl font-bold">{disp.filter((d) => !d.nonPiuInFile).length} dispositivi</div>
-          <div className="text-xs text-ink-muted">Ultimo import: {imp("TELEPASS") ? <><Aggiornato il={imp("TELEPASS")!.eseguitoIl} prefisso="" vecchioDopo={45} /> ({imp("TELEPASS")!.eseguitoDa})</> : "mai"}{nonStd ? ` · ${nonStd} con STATION non standard` : ""}</div>
-        </Link>
-        <Link href="/carburante-telepass/anagrafiche" className={`card p-4 hover:border-brand ${nonAttr ? "border-warn bg-warn-soft" : ""}`}>
-          <div className="text-sm font-medium text-ink-muted">Censimento fuel card<Guida cosa={"Quante carte carburante ci sono nel censimento che dice a quale station appartiene ognuna."} da={"il file del censimento fuel card caricato in Anagrafiche"} come={"Si contano le carte ancora presenti nell'ultimo file caricato. In giallo se ci sono carte senza station."} perche={"Una carta senza station fa finire i suoi rifornimenti tra le anomalie."} /></div>
-          <div className="text-2xl font-bold">{carte.filter((c) => !c.nonPiuInFile).length} carte</div>
-          <div className={`text-xs ${nonAttr ? "font-semibold text-warn" : "text-ink-muted"}`}>Ultimo import: {imp("FUELCARD") ? <><Aggiornato il={imp("FUELCARD")!.eseguitoIl} prefisso="" vecchioDopo={45} /> ({imp("FUELCARD")!.eseguitoDa})</> : "mai"}{nonAttr ? ` · ${nonAttr} carte senza DS` : ""}</div>
-        </Link>
-      </section>
+      <p className="-mt-4 text-[19px] font-semibold leading-snug">{frase}</p>
 
       <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Stato per mese<Guida cosa={"Per gli ultimi 12 mesi se Telepass e Q8 sono già stati elaborati e quante anomalie restano aperte."} da={"le elaborazioni salvate nelle pagine Telepass e Carburante Q8"} come={"Vale l'ultima elaborazione salvata del mese. Anomalie aperte = dispositivi non mappati o ricondotti a GLS + carte non censite o abbinate per identificativo."} perche={"Per sapere a colpo d'occhio quali mesi sono ancora da fare."} /></h2>
@@ -64,13 +55,26 @@ export default async function CarburanteTelepassPage() {
                   <td className="font-semibold">{MESI[mese]} {anno}</td>
                   <td>{t ? <Link href="/carburante-telepass/telepass" className="badge-ok hover:underline">fatto il {quando(t.eseguitoIl)}</Link> : <Link href="/carburante-telepass/telepass" className="badge-neutral hover:underline">da fare</Link>}</td>
                   <td>{q ? <Link href="/carburante-telepass/q8" className="badge-ok hover:underline">fatto il {quando(q.eseguitoIl)}</Link> : <Link href="/carburante-telepass/q8" className="badge-neutral hover:underline">da fare</Link>}</td>
-                  <td className={an ? "font-semibold text-warn" : "text-ink-muted"}>{t || q ? an : "—"}</td>
+                  <td className={an ? "font-semibold text-warn" : "text-ink-muted"}>{!t && !q ? "—" : an ? <><Link href="/carburante-telepass/anagrafiche" className="underline">{an}</Link><span className="block text-xs font-normal text-ink-muted">aggiorna le anagrafiche, poi rielabora il mese</span></> : an}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-ink-faint">Anomalie aperte = dispositivi non mappati o ricondotti a GLS - CASTEL MAGGIORE + carte non censite o abbinate per Identificativo, nell&apos;ultima elaborazione salvata del mese. Si chiudono aggiornando le anagrafiche e rielaborando.</p>
+        <p className="mt-2 text-xs text-ink-faint">Anomalie aperte = dispositivi non mappati o ricondotti a GLS - CASTEL MAGGIORE + carte non censite o abbinate per Identificativo, nell&apos;ultima elaborazione salvata del mese. Si chiudono aggiornando le anagrafiche e rielaborando. Ogni mese: aggiorna le anagrafiche se è cambiato qualcosa, elabora il CSV Telepass e l&apos;export Q8, controlla le anomalie e salva.</p>
+      </section>
+
+      <section className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <Link href="/carburante-telepass/anagrafiche" className="card p-4 hover:border-brand">
+          <div className="text-sm font-medium text-ink-muted">Mappa dispositivi Telepass<Guida cosa={"Quanti dispositivi Telepass ci sono nella mappa che dice a quale station appartiene ognuno."} da={"il file della mappa Telepass caricato in Anagrafiche"} come={"Si contano i dispositivi ancora presenti nell'ultimo file caricato."} perche={"Con la mappa vecchia i pedaggi finiscono sulla station sbagliata o restano non mappati."} /></div>
+          <div className="text-2xl font-bold">{disp.filter((d) => !d.nonPiuInFile).length} dispositivi</div>
+          <div className="text-xs text-ink-muted">Ultimo import: {imp("TELEPASS") ? <><Aggiornato il={imp("TELEPASS")!.eseguitoIl} prefisso="" vecchioDopo={45} /> ({imp("TELEPASS")!.eseguitoDa})</> : "mai"}{nonStd ? ` · ${nonStd} con STATION non standard` : ""}</div>
+        </Link>
+        <Link href="/carburante-telepass/anagrafiche" className={`card p-4 hover:border-brand ${nonAttr ? "border-warn bg-warn-soft" : ""}`}>
+          <div className="text-sm font-medium text-ink-muted">Censimento fuel card<Guida cosa={"Quante carte carburante ci sono nel censimento che dice a quale station appartiene ognuna."} da={"il file del censimento fuel card caricato in Anagrafiche"} come={"Si contano le carte ancora presenti nell'ultimo file caricato. In giallo se ci sono carte senza station."} perche={"Una carta senza station fa finire i suoi rifornimenti tra le anomalie."} /></div>
+          <div className="text-2xl font-bold">{carte.filter((c) => !c.nonPiuInFile).length} carte</div>
+          <div className={`text-xs ${nonAttr ? "font-semibold text-warn" : "text-ink-muted"}`}>Ultimo import: {imp("FUELCARD") ? <><Aggiornato il={imp("FUELCARD")!.eseguitoIl} prefisso="" vecchioDopo={45} /> ({imp("FUELCARD")!.eseguitoDa})</> : "mai"}{nonAttr ? ` · ${nonAttr} carte senza DS` : ""}</div>
+        </Link>
       </section>
     </div>
   );

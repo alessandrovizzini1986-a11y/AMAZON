@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CircleMarker, Map as MappaLeaflet } from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -7,7 +8,7 @@ import { Guida } from "@/components/Guida";
 import { inMovimento, muto } from "@/domain/telematicaLive";
 
 type Posizione = { fonte: "TARGA" | "FLOTTAWEB"; targa: string; nome: string; lat: number; lon: number; velocita: number; quando: string | null; stato: string; station: string | null; autista: string | null };
-type Esito = { posizioni: Posizione[]; errori: { fonte: string; messaggio: string }[]; lettoIl: string };
+type Esito = { posizioni: Posizione[]; errori: { fonte: string; messaggio: string; passo?: string | null }[]; lettoIl: string };
 
 const FONTE = { TARGA: "Targa", FLOTTAWEB: "FlottaWeb" } as const;
 const ora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -16,7 +17,7 @@ const vecchio = (p: Posizione) => muto(p);
 const colore = (p: Posizione) => (vecchio(p) ? "#dc2626" : p.velocita > 3 ? "#059669" : "#64748b");
 const testo = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
-export function MappaClient({ flotta, iniziale = "TUTTE" }: { flotta: { targa: string; station: string }[]; iniziale?: string }) {
+export function MappaClient({ flotta, iniziale = "TUTTE", superAdmin = false }: { flotta: { targa: string; station: string }[]; iniziale?: string; /** utente e password dei portali GPS li cambia solo lui */ superAdmin?: boolean }) {
   const [dati, setDati] = useState<Esito | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [station, setStation] = useState(iniziale);
@@ -108,7 +109,7 @@ export function MappaClient({ flotta, iniziale = "TUTTE" }: { flotta: { targa: s
         <button className="btn-secondary" onClick={carica}>Aggiorna</button>
       </div>
       {errore && <p className="text-sm text-red-700">{errore}</p>}
-      {dati?.errori.map((e) => <p key={e.fonte} className="text-sm text-amber-700">{FONTE[e.fonte as keyof typeof FONTE] ?? e.fonte}: {e.messaggio}</p>)}
+      {dati?.errori.map((e) => <p key={e.fonte} className="text-sm text-amber-700">{FONTE[e.fonte as keyof typeof FONTE] ?? e.fonte}: {e.messaggio}{superAdmin && e.passo === "credenziali" && <> <Link href="/portali" className="font-semibold text-brand underline">Apri Portali fornitori</Link></>}</p>)}
       <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">
         <div ref={div} className="h-[60vh] min-h-[22rem] w-full overflow-hidden rounded-lg border border-slate-200 lg:h-[72vh]" />
         <div className="card max-h-[40vh] overflow-y-auto p-0 lg:max-h-[72vh]">

@@ -12,11 +12,13 @@ import { SPIEGAZIONI } from "@/content/spiegazioni";
 import { Guida } from "@/components/Guida";
 import { ExportExcelButton } from "./ExportExcelButton";
 import { CostiNoleggio } from "./CostiNoleggio";
-import { annoPrima, confronto, mesePrima, nomeMese } from "@/domain/flotta/costiMese";
+import { Esplodi } from "@/components/Esplodi";
+import { totaliPerAppalto } from "@/domain/flotta/costiMese";
 import { sezioneCosti } from "@/lib/flotta/costiMese";
 import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Situazione per stazione — FleetDSP" };
 
 // colori fissi dei due appalti, usati in barre e legenda
 const COLOR_AMAZON = "#1f5fa8";
@@ -96,9 +98,21 @@ export default async function DashboardPage({
 
   const scope = stationList.length === 1 && stationFilter ? stationList[0] : null;
 
-  // Costo per compagnia di noleggio (tabella della mail "Stima costi"): solo vista di tutte le stazioni, per l'admin
+  // Costo per noleggiatore (tabella della mail "Stima costi"): solo vista di tutte le stazioni, per l'admin. Chiusa, con i due
+  // totali nel riassunto (mai sommati); chi sta cambiando mese (?mese=) la ritrova aperta. L'ancora #costo-flotta è dentro e la apre
   let costi: React.ReactNode = null;
-  if (isAdmin && !stationFilter) costi = <CostiNoleggio {...(await sezioneCosti(params.mese))} base="/dashboard" />;
+  if (isAdmin && !stationFilter) {
+    const c = await sezioneCosti(params.mese), totali = c.fonte === "NESSUNO" ? [] : totaliPerAppalto(c.blocchi);
+    const senza = c.blocchi.reduce((t, b) => t + b.dati.totale.senzaCanone, 0);
+    costi = (
+      <div className="mt-6">
+        <Esplodi titolo="Quanto costano i furgoni, noleggiatore per noleggiatore" aperto={!!params.mese}
+          riassunto={totali.length ? `${c.nome}: ${totali.map((t) => `${t.nome} ${t.euro}`).join(" · ")}${senza ? ` · ${senza === 1 ? "un mezzo senza canone, che vale" : `${senza} mezzi senza canone, che valgono`} zero` : ""}` : `${c.nome}: nessun dato salvato`}>
+          <CostiNoleggio {...c} base="/dashboard" dentro />
+        </Esplodi>
+      </div>
+    );
+  }
   const kpiCount = scope ? 3 : altriRows.length > 0 ? 4 : 3;
   const fleetHref = (stationId?: string | null) => (stationId ? `/vehicles?station=${stationId}` : "/vehicles");
 
@@ -190,26 +204,26 @@ export default async function DashboardPage({
         {/* tabella: veicoli per stazione */}
         <section className="card p-5 md:p-[26px] lg:col-span-2">
           <h2 className="text-[19px] font-semibold">Veicoli per stazione<Guida cosa="Quanti veicoli ha ogni stazione, e il totale." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Conta i veicoli di ogni stazione; sostitutivi e dismessi esclusi, perché il sostitutivo copre un veicolo fermo già contato. Tocca il numero (o il codice) per l'elenco delle targhe della stazione, il totale per tutte." perche="Per sapere quanti furgoni ha ogni stazione." /></h2>
-          <table className="mt-4 w-full border-collapse text-[15px]">
+          <table className="mt-3 w-full border-collapse text-[15px]">
             <thead>
               <tr className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                <th className="border-b border-line py-2.5 text-left">Stazione</th>
-                <th className="border-b border-line py-2.5 text-right">Veicoli</th>
+                <th className="border-b border-line py-1.5 md:py-2.5 text-left">Stazione</th>
+                <th className="border-b border-line py-1.5 md:py-2.5 text-right">Veicoli</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.stationId}>
-                  <td className={`border-b border-[#eef1f4] py-2.5 ${!r.amazon && i > 0 && rows[i - 1].amazon ? "border-t border-t-line" : ""}`}>
+                  <td className={`border-b border-[#eef1f4] py-1.5 md:py-2.5 ${!r.amazon && i > 0 && rows[i - 1].amazon ? "border-t border-t-line" : ""}`}>
                     <Link href={fleetHref(r.stationId)} className="font-mono font-semibold text-brand hover:underline">{r.code}</Link>{" "}
                     <span className="text-ink-muted">{r.name}</span>
                   </td>
-                  <td className="border-b border-[#eef1f4] py-2.5 text-right font-semibold tabular-nums"><Link href={fleetHref(r.stationId)} className="hover:text-brand hover:underline" aria-label={`${r.code}: ${fmtNum(r.veicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(r.veicoli)}</Link></td>
+                  <td className="border-b border-[#eef1f4] py-1.5 md:py-2.5 text-right font-semibold tabular-nums"><Link href={fleetHref(r.stationId)} className="hover:text-brand hover:underline" aria-label={`${r.code}: ${fmtNum(r.veicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(r.veicoli)}</Link></td>
                 </tr>
               ))}
               <tr>
-                <td className="py-3 font-bold">Totale</td>
-                <td className="py-3 text-right font-bold tabular-nums"><Link href={fleetHref(stationFilter)} className="hover:text-brand hover:underline" aria-label={`Totale: ${fmtNum(totVeicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(totVeicoli)}</Link></td>
+                <td className="py-2 md:py-3 font-bold">Totale</td>
+                <td className="py-2 md:py-3 text-right font-bold tabular-nums"><Link href={fleetHref(stationFilter)} className="hover:text-brand hover:underline" aria-label={`Totale: ${fmtNum(totVeicoli)} veicoli. Apri l'elenco delle targhe`}>{fmtNum(totVeicoli)}</Link></td>
               </tr>
             </tbody>
           </table>
