@@ -5,7 +5,7 @@ import type { SessionUser } from "@/lib/auth";
 import { getConfigStringArray } from "@/lib/config";
 import { qualitaStazioni } from "@/lib/portale-sync/qualita";
 import { GIRO_SICURO } from "@/content/corsi/sicurezza";
-import { DOMANDE_RIPASSO, DOMANDE_VERIFICA, chiave, pesca, semeDi, type Versione } from "@/domain/corsi/percorso";
+import { DOMANDE_RIPASSO, DOMANDE_VERIFICA, chiave, giroDaRighe, pesca, semeDi, type StatoGiro, type Versione } from "@/domain/corsi/percorso";
 
 /**
  * Letture del «giro sicuro» (docs/corsi/PROMPT_corso_sicurezza_hse.md). L'avanzamento sta in CorsoProgresso, come gli
@@ -17,25 +17,9 @@ const ID = GIRO_SICURO.id;
 export const AMAZON = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
 export const COOKIE_VERSIONE = "giro-versione";
 
-export type StatoGiro = {
-  fatte: Set<string>;
-  verifica: { tentativi: number; superataIl: string | null };
-  firme: Map<string, string>;
-  /** ripassi: avvisato (riga creata) e fatto (superataIl) */
-  ripassi: Map<number, { fattoIl: string | null }>;
-};
-
 export async function statoGiro(userId: string): Promise<StatoGiro> {
   const righe = await db.corsoProgresso.findMany({ where: { userId, lezione: { startsWith: `${ID}/` } } }).catch(() => []);
-  const s: StatoGiro = { fatte: new Set(), verifica: { tentativi: 0, superataIl: null }, firme: new Map(), ripassi: new Map() };
-  for (const r of righe) {
-    const k = r.lezione.slice(ID.length + 1), il = r.superataIl?.toISOString() ?? null;
-    if (k === "_verifica") s.verifica = { tentativi: r.tentativi, superataIl: il };
-    else if (k.startsWith("_firma-")) { if (il) s.firme.set(k.slice(7), il); }
-    else if (k.startsWith("_ripasso-")) s.ripassi.set(Number(k.slice(9)), { fattoIl: il });
-    else if (il) s.fatte.add(k);
-  }
-  return s;
+  return giroDaRighe(ID, righe.map((r) => ({ lezione: r.lezione, tentativi: r.tentativi, superataIl: r.superataIl?.toISOString() ?? null })));
 }
 
 export type Contesto = {

@@ -1,12 +1,22 @@
 import "server-only";
 import { db } from "@/lib/db";
 
-/** Avanzamento di un utente: lezione ("corso/slug") → tentativi, data in cui è stata superata e ultima volta che ci ha lavorato. */
-export async function progresso(userId: string) {
+type Avanzamento = Map<string, { tentativi: number; superataIl: string | null; ultimoIl: string }>;
+
+/**
+ * Avanzamento di un utente: lezione ("corso/slug") → tentativi, data in cui è stata superata e ultima volta che ci ha
+ * lavorato. null = la lettura non è riuscita: non vuol dire che non ha fatto niente.
+ */
+export async function progressoLetto(userId: string): Promise<Avanzamento | null> {
   try {
     const r = await db.corsoProgresso.findMany({ where: { userId } });
     return new Map(r.map((x) => [x.lezione, { tentativi: x.tentativi, superataIl: x.superataIl?.toISOString() ?? null, ultimoIl: x.ultimoIl.toISOString() }]));
-  } catch { return new Map<string, { tentativi: number; superataIl: string | null; ultimoIl: string }>(); } // tabella non ancora creata su questo database
+  } catch { return null; } // rete, database, o tabella non ancora creata
+}
+
+/** Come sopra, ma una lettura non riuscita vale un avanzamento vuoto: la pagina di una lezione si apre lo stesso. */
+export async function progresso(userId: string): Promise<Avanzamento> {
+  return (await progressoLetto(userId)) ?? new Map();
 }
 
 /** Avanzamento di tutti (per chi fa da tutor). */

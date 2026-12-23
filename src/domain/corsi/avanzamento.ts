@@ -56,15 +56,21 @@ export type Testa = {
   dove: string | null;
 };
 
-/** La testa della pagina. `punti` = i corsi che la persona può fare, nell'ordine della pagina (quelli chiusi dal titolare restano fuori). */
-export function testaCorsi(punti: PuntoCorso[]): Testa {
+/**
+ * La testa della pagina. `punti` = i corsi che la persona può fare, nell'ordine della pagina; null = l'avanzamento non si
+ * è potuto leggere, e allora niente conti e niente pulsante («da iniziare» sarebbe falso per chi ha finito).
+ * `chiusi` = quanti corsi il titolare non le ha ancora aperto: fuori dal conto, ma «tutti i corsi» senza dirlo è falso.
+ */
+export function testaCorsi(punti: PuntoCorso[] | null, chiusi = 0): Testa {
+  if (!punti) return { frase: "Non riesco a leggere a che punto sei: riprova tra poco.", aperto: null, dove: null, bottone: null };
   const di = (s: StatoCorso) => punti.filter((p) => p.stato === s);
   const finiti = di("finito").length, corso = di("in-corso"), nuovi = di("da-iniziare"), n = punti.length;
   const aperto = corso.reduce<PuntoCorso | null>((a, p) => (!a || (p.ultimoIl ?? "") > (a.ultimoIl ?? "") ? p : a), null);
   // «1 corso in corso» si dice male: senza corsi finiti davanti diventa «1 corso iniziato»
   const pezzi = ([[finiti, finiti === 1 ? "finito" : "finiti"], [corso.length, finiti ? "in corso" : corso.length === 1 ? "iniziato" : "iniziati"], [nuovi.length, "da iniziare"]] as [number, string][]).filter(([k]) => k > 0);
   const frase = !n ? "Per ora non hai corsi aperti."
-    : finiti === n ? "Hai finito tutti i corsi. Le lezioni restano aperte per ripassare."
+    : finiti === n ? (chiusi === 0 ? "Hai finito tutti i corsi. Le lezioni restano aperte per ripassare."
+      : `Hai finito tutti i corsi aperti per te: ${chiusi === 1 ? "ce n'è ancora uno, te lo apre" : `ce ne sono ancora ${chiusi}, te li apre`} il titolare quando è il momento.`)
     : nuovi.length === n ? `Non hai ancora iniziato nessun corso: ce ${n === 1 ? "n'è uno" : `ne sono ${n}`}.`
     : `${pezzi.map(([k, che], i) => (i ? `${k} ${che}` : `${k} ${k === 1 ? "corso" : "corsi"} ${che}`)).join(", ")}.`;
   const primo = nuovi[0];

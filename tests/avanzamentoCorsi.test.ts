@@ -3,7 +3,7 @@ import { CORSI } from "@/content/corsi";
 import { GIRO_SICURO } from "@/content/corsi/sicurezza";
 import { puntoCorso, puntoGiro, testaCorsi, type PuntoCorso, type RigaProgresso } from "@/domain/corsi/avanzamento";
 import type { Corso } from "@/domain/corsi/corsi";
-import { chiave } from "@/domain/corsi/percorso";
+import { chiave, giroDaRighe } from "@/domain/corsi/percorso";
 
 const lez = (slug: string) => ({ slug, titolo: `Lezione ${slug}`, minuti: 5, obiettivo: "", testo: "", esercizi: [] });
 const corso = (id: string, x: Partial<Corso> = {}): Corso => ({ id, titolo: `Corso ${id}`, descrizione: "", perChi: "", lezioni: [lez("a"), lez("b"), lez("c")], ...x });
@@ -42,6 +42,14 @@ describe("a che punto è il giro sicuro", () => {
   });
 });
 
+describe("lo stato del giro dalle righe dell'avanzamento", () => {
+  it("divide fermate, verifica, firme e ripassi, e salta gli altri corsi", () => {
+    const P = GIRO_SICURO, il = "2026-12-18T10:00:00.000Z", una = (lezione: string, superataIl: string | null = il) => ({ lezione, tentativi: 2, superataIl });
+    const s = giroDaRighe(P.id, [una(chiave.fermata(P.id, "a")), una(chiave.fermata(P.id, "b"), null), una(`${P.id}/_verifica`), una(`${P.id}/_firma-x`), una(`${P.id}/_firma-y`, null), una(chiave.ripasso(P.id, 1), null), una("tracking/a")]);
+    expect(s).toEqual({ fatte: new Set(["a"]), verifica: { tentativi: 2, superataIl: il }, firme: new Map([["x", il]]), ripassi: new Map([[1, { fattoIl: null }]]) });
+  });
+});
+
 describe("la testa della pagina", () => {
   const p = (id: string, stato: PuntoCorso["stato"], ultimoIl: string | null = null, quanto = "1 lezione su 3"): PuntoCorso =>
     ({ id, titolo: `Corso ${id}`, stato, ultimoIl, quanto, prossima: stato === "finito" ? null : { titolo: `lezione di ${id}`, href: `/corsi/${id}/a` } });
@@ -64,6 +72,14 @@ describe("la testa della pagina", () => {
     expect(testaCorsi([p("a", "in-corso", "2026-12-01"), p("b", "da-iniziare")]).frase).toBe("1 corso iniziato, 1 da iniziare.");
     expect(testaCorsi([p("a", "finito")])).toEqual({ frase: "Hai finito tutti i corsi. Le lezioni restano aperte per ripassare.", aperto: null, dove: null, bottone: null });
     expect(testaCorsi([])).toMatchObject({ frase: "Per ora non hai corsi aperti.", bottone: null });
+  });
+  it("lettura non riuscita: lo dice, senza conti e senza «Inizia»", () => {
+    expect(testaCorsi(null, 1)).toEqual({ frase: "Non riesco a leggere a che punto sei: riprova tra poco.", aperto: null, dove: null, bottone: null });
+  });
+  it("finiti quelli aperti ma il titolare ne tiene chiusi altri: non dice «tutti» e basta", () => {
+    expect(testaCorsi([p("a", "finito")], 1)).toMatchObject({ frase: "Hai finito tutti i corsi aperti per te: ce n'è ancora uno, te lo apre il titolare quando è il momento.", bottone: null });
+    expect(testaCorsi([p("a", "finito")], 2).frase).toContain("ce ne sono ancora 2, te li apre il titolare");
+    expect(testaCorsi([p("a", "finito"), p("b", "da-iniziare")], 1).frase).toBe("1 corso finito, 1 da iniziare.");
   });
   it("con i corsi veri ogni passo porta a una lezione che c'è", () => {
     for (const c of CORSI) expect(puntoCorso(c, new Map()).prossima?.href).toBe(`/corsi/${c.id}/${c.lezioni[0].slug}`);

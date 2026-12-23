@@ -5,13 +5,12 @@ import { PageHeader } from "@/components/ui";
 import { CORSI } from "@/content/corsi";
 import { chiaveLezione, statoLezioni } from "@/domain/corsi/corsi";
 import { puntoCorso, puntoGiro, testaCorsi } from "@/domain/corsi/avanzamento";
-import { corsiBloccati, progresso, progressoDiTutti, tuttiIBlocchi } from "./dati";
+import { corsiBloccati, progressoDiTutti, progressoLetto, tuttiIBlocchi } from "./dati";
 import { BloccoCorso } from "./BloccoCorso";
 import { Guida } from "@/components/Guida";
 import { NOME_RUOLO } from "@/domain/ruoli";
 import { GIRO_SICURO } from "@/content/corsi/sicurezza";
-import { fraseGiro, statoFermate } from "@/domain/corsi/percorso";
-import { statoGiro } from "@/lib/corsi/sicurezza";
+import { fraseGiro, giroDaRighe, statoFermate } from "@/domain/corsi/percorso";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Corsi — FleetDSP" };
@@ -21,11 +20,16 @@ const data = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { timeZo
 export default async function CorsiPage() {
   const user = await requireUser();
   const tutor = can(user, "training.admin");
-  const [mio, tutti, bloccati, blocchi, giro] = await Promise.all([progresso(user.id), tutor ? progressoDiTutti() : Promise.resolve([]), corsiBloccati(user.id), user.superAdmin ? tuttiIBlocchi() : Promise.resolve(new Set<string>()), statoGiro(user.id)]);
+  const [letto, tutti, bloccati, blocchi] = await Promise.all([progressoLetto(user.id), tutor ? progressoDiTutti() : Promise.resolve([]), corsiBloccati(user.id), user.superAdmin ? tuttiIBlocchi() : Promise.resolve(new Set<string>())]);
+  // `letto` null = lettura non riuscita: la pagina non dice «da iniziare» a chi magari ha finito tutto. Il giro sicuro
+  // esce dalle stesse righe, così non può mancare a metà
+  const mio = letto ?? new Map<string, never>();
+  const giro = giroDaRighe(GIRO_SICURO.id, [...mio].map(([lezione, r]) => ({ lezione, ...r })));
   const fermateFatte = statoFermate(GIRO_SICURO.fermate, giro.fatte).filter((x) => x === "fatta").length, nFermate = GIRO_SICURO.fermate.length;
   // in testa a che punto è; aperto resta solo il corso su cui ha lavorato per ultimo. I corsi chiusi dal titolare non si contano
   const punti = new Map(CORSI.map((c) => [c.id, puntoCorso(c, mio)]));
-  const testa = testaCorsi([puntoGiro(GIRO_SICURO, giro, mio), ...CORSI.filter((c) => !bloccati.has(c.id)).map((c) => punti.get(c.id)!)]);
+  const aperti = CORSI.filter((c) => !bloccati.has(c.id));
+  const testa = testaCorsi(letto && [puntoGiro(GIRO_SICURO, giro, mio), ...aperti.map((c) => punti.get(c.id)!)], CORSI.length - aperti.length);
 
   return (
     <div className="flex flex-col gap-6">
@@ -36,7 +40,7 @@ export default async function CorsiPage() {
           <p className="text-[17px] font-semibold">{testa.frase} <Guida
             cosa="Quanti corsi hai finito, quanti ne hai a metà e quanti devi ancora iniziare, compreso il giro sicuro. Il pulsante porta alla prossima cosa da fare."
             da="Le lezioni che hai superato o provato: il sito le segna da solo."
-            come="Finito = tutte le lezioni superate. In corso = almeno una lezione superata o provata. Un corso che il titolare non ti ha ancora aperto non si conta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi, e quelle superate restano aperte per ripassare."
+            come="Finito = tutte le lezioni superate. In corso = almeno una lezione superata o provata. Il giro sicuro è finito quando hai fatto tutte le fermate, superato la verifica e messo le firme sulle Golden Rule; i ripassi dopo non lo riaprono. Un corso che il titolare non ti ha ancora aperto non si conta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi, e quelle superate restano aperte per ripassare."
             perche="Per ripartire subito. Sotto resta aperto solo il corso su cui hai lavorato per ultimo: gli altri si aprono al tocco."
             fonte={[]}
           /></p>
@@ -54,12 +58,14 @@ export default async function CorsiPage() {
             <p className="mt-1 text-sm text-ink-muted">{GIRO_SICURO.descrizione}</p>
             <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> chi lavora in ufficio e nelle station. {nFermate} fermate, circa {GIRO_SICURO.fermate.reduce((s, f) => s + f.minuti, 0)} minuti, anche a pezzi.</p>
           </div>
-          <Link href="/corsi/sicurezza" className="btn-primary">{fermateFatte === 0 ? "Parti" : fermateFatte < nFermate ? "Riparti" : "Apri la mappa"}</Link>
+          <Link href="/corsi/sicurezza" className="btn-primary">{!letto ? "Apri la mappa" : fermateFatte === 0 ? "Parti" : fermateFatte < nFermate ? "Riparti" : "Apri la mappa"}</Link>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={nFermate} aria-valuenow={fermateFatte} aria-label="Fermate fatte">
-          <div className="h-full bg-brand" style={{ width: `${(fermateFatte / nFermate) * 100}%` }} />
-        </div>
-        <p className="text-sm">{fraseGiro(nFermate, fermateFatte, !!giro.verifica.superataIl, giro.firme.size, GIRO_SICURO.carte.length)}</p>
+        {letto && <>
+          <div className="h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={nFermate} aria-valuenow={fermateFatte} aria-label="Fermate fatte">
+            <div className="h-full bg-brand" style={{ width: `${(fermateFatte / nFermate) * 100}%` }} />
+          </div>
+          <p className="text-sm">{fraseGiro(nFermate, fermateFatte, !!giro.verifica.superataIl, giro.firme.size, GIRO_SICURO.carte.length)}</p>
+        </>}
       </section>
 
       {CORSI.map((c) => {
@@ -117,7 +123,7 @@ export default async function CorsiPage() {
                   <>
                     <span className="whitespace-nowrap text-xs text-ink-muted">{punto.stato === "in-corso" ? punto.quanto : `${c.lezioni.length} lezioni, circa ${minuti} minuti`}</span>
                     {/* è un collegamento: porta alla lezione senza aprire la riga */}
-                    {punto.prossima && <Link href={punto.prossima.href} aria-label={`${punto.stato === "in-corso" ? "Continua" : "Inizia"}: ${punto.prossima.titolo}`} className="btn-secondary">{punto.stato === "in-corso" ? "Continua" : "Inizia"}</Link>}
+                    {letto && punto.prossima && <Link href={punto.prossima.href} aria-label={`${punto.stato === "in-corso" ? "Continua" : "Inizia"}: ${punto.prossima.titolo}`} className="btn-secondary">{punto.stato === "in-corso" ? "Continua" : "Inizia"}</Link>}
                   </>
                 )}
                 <span className="whitespace-nowrap text-xs font-semibold text-brand"><span className="group-open:hidden">Apri</span><span className="hidden group-open:inline">Chiudi</span> <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span></span>
@@ -128,7 +134,7 @@ export default async function CorsiPage() {
                 <p className="text-sm text-ink-muted">{c.descrizione}</p>
                 {perChi}
               </div>
-              {barra}
+              {letto && barra}
               {lezioni}
             </div>
           </details>
