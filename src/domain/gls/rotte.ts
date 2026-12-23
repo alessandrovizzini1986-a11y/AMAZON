@@ -4,29 +4,35 @@
  *
  *  - **Rotta** = una riga del mandato con GG > 0: un PDA che in quel giorno ha fatto la giornata. GG = 0,5 è solo una regola
  *    di fatturazione di GLS: vale una rotta intera.
- *  - **Perimetro**: solo la nostra società (91); mai il PDA 0 (la riga della società); fuori i PDA che non sono autisti.
- *    Le motrici di terzi (770, 775, 780) sono di altre società e quindi restano fuori da sole.
+ *  - **Perimetro** (docs/gls/SPECIFICA.md, punto 5.1, titolare 23/12/2026): la nostra società, codici 91 e 94 (la taskforce
+ *    del 2026); mai il PDA 0 (la riga della società); fuori le motrici di terzi (770, 775, 780). Dentro le taskforce, i
+ *    dedicati ai clienti (900, 950) e il city depot (8500). Con questa regola le rotte per mese sono uguali alla tabella
+ *    del titolare, 9 mesi su 9. È la regola di tutto il sito: costo per rotta e controllo giornaliero danno lo stesso numero.
  *  - **Elettrica o no**: dal furgone con cui il PDA è uscito quel giorno («GLS Log Giornaliero») e dall'alimentazione scritta
  *    nella scheda del mezzo. Una rotta è elettrica se quel giorno il PDA ha usato almeno un furgone elettrico; se del giorno
  *    non c'è la targa, la rotta è «senza targa»: non si indovina.
  * Puro.
  */
 
-/** La nostra società nel mandato. */
+/** La nostra società nel mandato (Professional Solutions): serve ai volumi e alle sanzioni del mese. */
 export const SOCIETA_NOSTRA = 91;
+/** Le società le cui giornate sono rotte nostre: 91 Professional Solutions e 94 (la taskforce del 2026). */
+export const SOCIETA_NOSTRE: readonly number[] = [91, 94];
 /**
- * PDA fuori dalle rotte: 628 (ritiri annullati), 1000, 8900 e 9002 (backlog) non sono autisti; 8510 (city depot 2) è «da
- * decidere» e resta fuori finché il titolare non decide. In più tutti i PDA da 9000 in su («altri 9xxx»).
- * Il **280** la specifica lo metteva tra i non autisti, ma nei mandati ha giornate con consegne: il titolare ha deciso il
- * 21/12/2026 che **si conta** («il 280 contalo»). Si cambia da Configurazione (`gls.rotte.pdaFuori`) senza toccare il codice.
+ * PDA fuori dalle rotte: le motrici di terzi (770, 775, 780), che hanno i volumi ma non sono rotte nostre. Si cambia da
+ * Configurazione (`gls.rotte.pdaFuori`) senza toccare il codice.
+ * Fino al 23/12/2026 l'elenco era 628, 1000, 8510, 8900, 9002 più tutti i palmari da 9000 in su: nel 2026 nessuno di
+ * quelli ha mai avuto una giornata, quindi i numeri dei due elenchi sono gli stessi, 11 mesi su 11. Se GLS darà una
+ * giornata a uno di quei palmari, con la regola di oggi conta come rotta (detto al titolare). Il 280 si conta («il 280
+ * contalo», titolare 21/12/2026).
  */
-export const PDA_FUORI = [628, 1000, 8510, 8900, 9002];
+export const PDA_FUORI = [770, 775, 780];
 
 export type RigaRotta = { data: string; societa_cod: number; pda: number; gg: number };
 
 /** Una riga del mandato è una rotta di GLS? */
 export function eRotta(r: RigaRotta, fuori: readonly number[] = PDA_FUORI): boolean {
-  return r.societa_cod === SOCIETA_NOSTRA && r.pda !== 0 && r.gg > 0 && r.pda < 9000 && !fuori.includes(r.pda);
+  return SOCIETA_NOSTRE.includes(r.societa_cod) && r.pda !== 0 && r.gg > 0 && !fuori.includes(r.pda);
 }
 
 export type TipoRotta = "elettrica" | "normale" | "senzaTarga";

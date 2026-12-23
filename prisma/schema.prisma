@@ -137,22 +137,22 @@ model Station {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  firstName    String
-  lastName     String
-  role         Role
-  stationId    String? // null per ADMIN cluster-wide
-  station      Station? @relation(fields: [stationId], references: [id])
-  licenseNo    String? // patente, per multe con decurtazione punti
-  phone        String?
-  active       Boolean  @default(true)
-  superAdmin   Boolean  @default(false) // vede tutto e decide quali menu vedono gli altri
-  menuNascosti String[] @default([]) // voci di menu (href) che questo utente non vede e non può aprire
-  stazioni     String[] @default([]) // ruolo OPERATIONS: codici delle station che segue (anche più di una)
-  deveCambiarePassword Boolean @default(false) // password data da altri: al prossimo accesso si apre solo il cambio password
-  createdAt    DateTime @default(now())
+  id                   String   @id @default(cuid())
+  email                String   @unique
+  passwordHash         String
+  firstName            String
+  lastName             String
+  role                 Role
+  stationId            String? // null per ADMIN cluster-wide
+  station              Station? @relation(fields: [stationId], references: [id])
+  licenseNo            String? // patente, per multe con decurtazione punti
+  phone                String?
+  active               Boolean  @default(true)
+  superAdmin           Boolean  @default(false) // vede tutto e decide quali menu vedono gli altri
+  menuNascosti         String[] @default([]) // voci di menu (href) che questo utente non vede e non può aprire
+  stazioni             String[] @default([]) // ruolo OPERATIONS: codici delle station che segue (anche più di una)
+  deveCambiarePassword Boolean  @default(false) // password data da altri: al prossimo accesso si apre solo il cambio password
+  createdAt            DateTime @default(now())
 
   assignments        Assignment[]
   finesAssigned      Fine[]            @relation("fineDriver")
@@ -639,17 +639,17 @@ model PresenzeGiustificativo {
 // Sigle della riga RIPOSO che il sito non conosceva: chi fa la verifica dice cosa vogliono dire, il titolare approva.
 // Solo dopo l'approvazione la sigla entra in PresenzeGiustificativo e il controllo la usa.
 model PresenzeSigla {
-  sigla       String    @id
-  significato String
-  giustifica  Boolean // cosa propone chi l'ha spiegata
-  esempi      Json // dove è stata trovata: station, giorno, testo della cella (poche righe)
-  stato       String    @default("DA_APPROVARE") // APPROVATA, RIFIUTATA
+  sigla        String    @id
+  significato  String
+  giustifica   Boolean // cosa propone chi l'ha spiegata
+  esempi       Json // dove è stata trovata: station, giorno, testo della cella (poche righe)
+  stato        String    @default("DA_APPROVARE") // APPROVATA, RIFIUTATA
   propostaDaId String
-  propostaDa  String
-  propostaIl  DateTime  @default(now())
-  decisaDa    String?
-  decisaIl    DateTime?
-  nota        String?
+  propostaDa   String
+  propostaIl   DateTime  @default(now())
+  decisaDa     String?
+  decisaIl     DateTime?
+  nota         String?
 
   @@index([stato])
 }
@@ -2948,4 +2948,143 @@ model GlsMezzoGiorno {
   caricatoIl DateTime @default(now())
 
   @@id([giorno, pda, targa])
+}
+
+// ── Controllo giornaliero GLS E3 (docs/gls/SPECIFICA.md) ────────────────────────────────────────────────────────────────
+// Ogni file caricato in Soldi → GLS → File GLS, tranne i mandati (che hanno MandatoFile): l'originale resta per sempre,
+// compresso, nelle sue parti. Stato: IN_ARRIVO (parti ancora in viaggio) | VALIDO | SOSTITUITO (ne è arrivato uno nuovo
+// per lo stesso giorno) | DA_VERIFICARE (letto, ma un controllo non torna: non entra nei numeri finché il titolare non conferma).
+model GlsFile {
+  id           String         @id @default(cuid())
+  sha256       String
+  nome         String
+  tipo         String // CONSEGNE | RITIRI_ORARIO | RITIRI_PANNELLO | LOG_GIORNALIERO | REPORT_GIORNALIERO | FORECAST_GLS
+  dal          String? // AAAA-MM-GG, dal contenuto (mai dal nome)
+  al           String?
+  giorni       String[] // i giorni che il file copre; per log e report quelli con la riga compilata
+  stato        String
+  dimensione   Int // byte dell'originale
+  size         Int // byte compressi
+  righe        Int            @default(0)
+  dettaglio    Json? // controlli non superati, note, anomalie contate
+  caricatoDa   String
+  caricatoDaId String?
+  caricatoIl   DateTime       @default(now())
+  parti        GlsFileParte[]
+
+  @@index([sha256])
+  @@index([tipo, stato])
+}
+
+// L'originale, gzip, a pezzi (un invio al sito non può superare qualche MB). Nessuna pagina lo legge: si scarica dall'archivio.
+model GlsFileParte {
+  fileId String
+  n      Int
+  dati   Bytes
+  file   GlsFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, n])
+}
+
+// Previsione delle spedizioni di GLS per la sede E3, un valore per giorno: un valore nuovo sostituisce il vecchio.
+model GlsForecastGiorno {
+  data       String   @id // AAAA-MM-GG
+  fcast      Int
+  fileId     String? // null = caricato dalla sessione (storico 2026 del pacchetto)
+  caricatoIl DateTime @default(now())
+}
+
+// Il «REPORT GIORNALIERO» del deposito, una riga per giorno com'è nel file. null = non compilato, mai zero.
+model GlsReportGiorno {
+  data              String   @id
+  giri_report       Int?
+  aut_indeterminati Int?
+  aut_determinati   Int?
+  malattie          Int?
+  ferie             Int?
+  permessi          Int?
+  altro             Int?
+  tot_autisti       Int?
+  mezzi_van         Int?
+  mezzi_cassonati   Int?
+  mezzi_sponda      Int?
+  mezzi_motrici     Int?
+  tot_mezzi         Int?
+  merce_van         Int?
+  merce_cassonati   Int?
+  merce_sponda      Int?
+  merce_motrici     Int?
+  tot_merce_uscita  Int?
+  backlog_9002      Int?
+  uscita            Int?
+  rientri           Int?
+  mancanze          String?  @db.Text
+  note              String?  @db.Text
+  fileId            String
+  caricatoIl        DateTime @default(now())
+}
+
+// Il «GLS Log Giornaliero», una riga per giorno, palmare e giro: targa, zona, orari in minuti dall'inizio del giorno
+// (E1 arrivo in magazzino, U1 partenza, E2 rientro, U2 fine giro) e km. Il nome dell'autista resta nel file.
+model GlsLogGiro {
+  data   String
+  n      Int // posizione della riga dentro il giorno (lo stesso palmare e giro può comparire due volte)
+  pda    Int
+  giro   Int
+  targa  String?
+  zona   String?
+  e1     Int?
+  u1     Int?
+  e2     Int?
+  u2     Int?
+  km     Int?
+  fileId String
+
+  @@id([data, n])
+  @@index([data, pda])
+}
+
+// Consegne per giorno e palmare, dalla «Stampa PDX Autista»: quanti esiti, quante consegnate, gli orari (primo, metà, 95%)
+// e i conteggi per mezz'ora. Nomi e indirizzi dei destinatari non si salvano.
+model GlsConsegneGiorno {
+  data       String
+  pda        Int
+  esiti      Int
+  consegnate Int
+  conOra     Int
+  prima      Int?
+  meta       Int?
+  fine95     Int?
+  fasce      Json
+  fileId     String
+
+  @@id([data, pda])
+}
+
+// Ritiri per giorno e zona, dalla «Stampa Ritiri del Giorno»: quanti, quanti fatti, e le ore degli esiti (minuti).
+model GlsRitiriZona {
+  data   String
+  zona   String
+  ritiri Int
+  fatti  Int
+  ore    Int[]
+  fileId String
+
+  @@id([data, zona])
+}
+
+// Il pannello dei ritiri: per giorno, palmare e zona, ritiri affidati, fatti e non fatti. Serve a legare la zona al palmare.
+// pda null = zona non ancora assegnata; un numero null = stampato «???» (mancante).
+model GlsPannelloGiorno {
+  data   String
+  n      Int
+  pda    Int?
+  zona   String
+  rit    Int?
+  eff    Int?
+  non    Int?
+  fileId String
+
+  @@id([data, n])
+  @@index([data, zona])
 }

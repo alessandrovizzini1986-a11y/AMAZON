@@ -1,6 +1,6 @@
 """Parser di riferimento dei mandati GLS "E3_AL_ddmmyy.txt" (Mandato di pagamento distribuzione + magazzino).
 
-Scritto e provato il 21/12/2026 su 9 file reali (gennaio-ottobre 2026). Serve come specifica eseguibile:
+Scritto il 21/12/2026, aggiornato il 23/12/2026. Provato su 12 file reali: gennaio-novembre 2026 e il mandato di un solo giorno del 22/12/2026. Serve come specifica eseguibile:
 il codice del sito puo' essere scritto in un altro linguaggio, ma deve dare gli stessi risultati
 (vedi i valori di controllo in MANDATI_E3_formato.md, sezione 9).
 
@@ -82,7 +82,8 @@ RE_RIGA_DIST = re.compile(r"^(\d{2})/(\d{2})/(\d{4}) (\S+)\s")
 RE_RIGA_MAG = re.compile(r"^(\d{2})/(\d{2})/(\d{4})\s")
 RE_RIGA_SANZ = re.compile(r"^(\d{2})/(\d{2})/(\d{2}) ")
 RE_PER = re.compile(r"^\s*(Per Consegne|Per Ritiri)\s+(-?[\d.]+,\d+)\s*$")
-RE_RIEPILOGO = re.compile(r"^\s*(Totale Sanzioni|Totale Imponibile|Imponibile Handling)\s+(-?[\d.]+,\d+)\s*$")
+# Da novembre 2026 la riga "Totale Imponibile" si chiama solo "Totale": stesso significato, stessa chiave.
+RE_RIEPILOGO = re.compile(r"^\s*(Totale Sanzioni|Totale Imponibile|Imponibile Handling|Totale)\s+(-?[\d.]+,\d+)\s*$")
 RE_NUMERICA = re.compile(r"^[\s\d.,-]+$")
 RE_NUM = re.compile(r"^-?\d{1,3}(\.\d{3})+(,\d+)?$|^-?\d+(,\d+)?$")
 
@@ -104,7 +105,8 @@ def decodifica(raw):
     try:
         return raw.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
-        return raw.decode("cp1252"), "cp1252"
+        # alcuni byte (es. 0x9D) non esistono in cp1252: si sostituiscono, le colonne restano allineate
+        return raw.decode("cp1252", errors="replace"), "cp1252"
 
 
 def gruppi_trattini(riga):
@@ -326,6 +328,8 @@ def parse(path):
         m = RE_RIEPILOGO.match(l)
         if m:
             chiave = m.group(1).lower().replace(" ", "_")
+            if chiave == "totale":
+                chiave = "totale_imponibile"
             if sez == "MAGAZZINO":
                 o["magazzino"]["riepilogo"][chiave] = num(m.group(2))
             else:

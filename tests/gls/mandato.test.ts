@@ -96,16 +96,18 @@ describe("mandato GLS: il sito lo riconosce da cosa c'è dentro", () => {
 });
 
 describe("rotte GLS dai mandati", () => {
-  it("rotta = riga con GG > 0 della nostra società; mezza giornata vale una rotta; fuori PDA 0, non autisti e da 9000 in su", () => {
+  it("rotta = riga con GG > 0 della nostra società (91 e 94); mezza giornata vale una rotta; fuori il PDA 0 e le motrici di terzi", () => {
     const o = leggiMandato(mandatoFinto(BASE));
     const rotte = o.righe.filter((r) => eRotta(r));
-    // 200 (1 e 0,5), 280 (deciso dal titolare il 21/12/2026: si conta), 971 taskforce (0,5 e 1); fuori 9002 (backlog), il PDA 0 e le righe a zero
-    expect(rotte.map((r) => `${r.pda}@${r.data.slice(8)}`)).toEqual(["200@03", "200@04", "280@03", "971@03", "971@05"]);
-    expect(PDA_FUORI).toEqual([628, 1000, 8510, 8900, 9002]);
+    // 200 (1 e 0,5), 280, 971 taskforce (0,5 e 1) e, con la regola del 23/12/2026, anche il 9002 se GLS gli dà una giornata; fuori il PDA 0 e le righe a zero
+    expect(rotte.map((r) => `${r.pda}@${r.data.slice(8)}`)).toEqual(["200@03", "200@04", "280@03", "971@03", "971@05", "9002@03"]);
+    expect(PDA_FUORI).toEqual([770, 775, 780]);
     expect(eRotta({ data: "2031-03-03", societa_cod: 92, pda: 770, gg: 1 })).toBe(false); // motrice di terzi: altra società
+    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 775, gg: 1 })).toBe(false); // …e fuori anche se fosse scritta sotto la nostra
+    expect(eRotta({ data: "2031-03-03", societa_cod: 94, pda: 975, gg: 0.5 })).toBe(true); // la taskforce del 2026 è nostra
     expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 280, gg: 1 }, [280])).toBe(false); // l'elenco si cambia dalla Configurazione
-    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 628, gg: 1 })).toBe(false);
-    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 8500, gg: 1 })).toBe(true);
+    for (const pda of [900, 950, 8500]) expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda, gg: 1 })).toBe(true); // dedicati e city depot
+    expect(eRotta({ data: "2031-03-03", societa_cod: 91, pda: 0, gg: 1 })).toBe(false);
   });
   it("elettrica solo se quel giorno il PDA ha usato un furgone elettrico; senza targa non si indovina", () => {
     const el = new Set(["EL001AA"]);

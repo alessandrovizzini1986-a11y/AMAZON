@@ -5,11 +5,12 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getConfigNumberArray } from "@/lib/config";
 import { NUM_DIST, NUM_MAG, controlliMandato, decodificaMandato, giorniDaScrivere, leggiMandato, valoriControllo, type Mandato } from "@/domain/gls/mandato";
-import { PDA_FUORI, SOCIETA_NOSTRA, rotteMese, type MezzoGiorno, type RotteMese, type TipoRotta } from "@/domain/gls/rotte";
+import { PDA_FUORI, SOCIETA_NOSTRA, SOCIETA_NOSTRE, rotteMese, type MezzoGiorno, type RotteMese, type TipoRotta } from "@/domain/gls/rotte";
 
 /**
  * Mandati GLS E3 nel database (docs/gls/MANDATI_E3_formato.md, sezione 10): un file che non passa i controlli non scrive
- * niente; lo stesso file non si ricarica; per ogni giorno vale il file con il periodo più lungo.
+ * niente; lo stesso file non si ricarica; per ogni giorno vale il file con il periodo che finisce più tardi (a parità,
+ * l'ultimo caricato): così il mandato del 10 sostituisce quello del 5 e il mensile sostituisce i giornalieri.
  */
 
 /** Per ogni giorno già nel database, il `periodoAl` del file da cui viene (il più lungo, se righe, sanzioni e magazzino differiscono). */
@@ -65,7 +66,7 @@ export async function importaMandato(bytes: Uint8Array, nomeFile: string, utente
   const dettaglio = [
     `Controlli C0–C8 passati. ${o.righe.length} righe giornaliere, ${o.blocchi.length} blocchi, ${o.sanzioni.length} sanzioni, ${o.magazzino.righe.length} giorni di magazzino.`,
     nuovi.length ? `Giorni nuovi: ${elenco(nuovi)}.` : "", sostituiti.length ? `Giorni sostituiti: ${elenco(sostituiti)}.` : "",
-    saltati.length ? `Giorni non toccati, perché già caricati da un file con il periodo più lungo: ${elenco(saltati)}.` : "",
+    saltati.length ? `Giorni non toccati, perché già caricati da un mandato che arriva più avanti: ${elenco(saltati)}.` : "",
   ].filter(Boolean).join(" ");
   const mag = o.magazzino;
   await db.$transaction(async (tx) => {
@@ -110,12 +111,12 @@ export async function rotteGls(da?: string, a?: string): Promise<RotteMese[]> {
   const fuoriSql = fuori.length ? Prisma.sql`and r.pda not in (${Prisma.join(fuori)})` : Prisma.empty;
   const elSql = elettriche.length ? Prisma.sql`m.targa in (${Prisma.join(elettriche)})` : Prisma.sql`false`;
   const righe = await db.$queryRaw<{ mese: string; tipo: TipoRotta; rotte: number }[]>`
-    with r as (select r.data, r.pda from "MandatoRiga" r where r.societa_cod = ${SOCIETA_NOSTRA} and r.pda <> 0 and r.pda < 9000 and r.gg > 0 and r.data >= ${dal} and r.data <= ${al} ${fuoriSql}),
+    with r as (select r.data, r.pda from "MandatoRiga" r where r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda <> 0 and r.gg > 0 and r.data >= ${dal} and r.data <= ${al} ${fuoriSql}),
     t as (select r.data, r.pda, count(m.targa) as targhe, coalesce(bool_or(${elSql}), false) as el from r left join "GlsMezzoGiorno" m on m.giorno = r.data and m.pda = r.pda group by r.data, r.pda)
     select left(data, 7) as mese, case when targhe = 0 then 'senzaTarga' when el then 'elettrica' else 'normale' end as tipo, count(*)::int as rotte from t group by 1, 2`;
   const giorni = await db.$queryRaw<{ mese: string; giorni: number; primo: string; ultimo: string }[]>`
     select left(r.data, 7) as mese, count(distinct r.data)::int as giorni, min(r.data) as primo, max(r.data) as ultimo
-    from "MandatoRiga" r where r.societa_cod = ${SOCIETA_NOSTRA} and r.pda <> 0 and r.pda < 9000 and r.gg > 0 and r.data >= ${dal} and r.data <= ${al} ${fuoriSql} group by 1`;
+    from "MandatoRiga" r where r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda <> 0 and r.gg > 0 and r.data >= ${dal} and r.data <= ${al} ${fuoriSql} group by 1`;
   return rotteMese(righe, new Map(giorni.map((g) => [g.mese, g])));
 }
 

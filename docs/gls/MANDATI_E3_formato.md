@@ -1,5 +1,12 @@
 # Mandati GLS E3 (`E3_AL_ddmmyy.txt`): come leggerli e salvarli sul sito
 
+> **Aggiornamento del 23/12/2026** (provato su 12 file: gennaio–novembre 2026 più il giornaliero del 22/12).
+> - Da novembre 2026 nel riepilogo della società l'etichetta `Totale Imponibile` è stampata come `Totale`: il parser accetta tutte e due.
+> - Esiste anche il mandato di **un solo giorno**, con nome `E3_A_GGMMAA.txt` (senza la L): stesso formato, periodo dal giorno al giorno stesso.
+> - Regola delle rotte confermata da Alessandro con la sua tabella mensile (9 mesi su 9): `gg > 0`, PDA diverso da 0, società Professional Solutions; dedicati 900/950 e taskforce dentro, motrici di terzi fuori. Vedi `SPECIFICA.md`, punto 5.1.
+> - Dove questo documento parla di "9 file", i file provati oggi sono 12; i numeri delle tabelle del capitolo sui valori di controllo restano validi per i 9 file elencati. Per tutti e 12 vedi `riferimento/valori_controllo.json`.
+
+
 Versione del 21/12/2026. Scritta e provata su 9 mandati reali del 2026:
 - gennaio, marzo, aprile, maggio, giugno, luglio, agosto e settembre completi;
 - ottobre fino al 27/10.
