@@ -52,7 +52,8 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
       </div>
 
       <section id="carica" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Carica i file<Guida cosa="La zona dove trascinare i file di GLS: uno, tanti insieme, o uno zip con le cartelle." da="Le stampe e i file Excel del deposito di Castel Maggiore." come="Il sito apre ogni file e capisce che cos'è da quello che c'è dentro, mai dal nome; la data è quella scritta dentro. Poi lo rilegge, rifà i controlli (per esempio: le righe lette devono essere quante il file dice nei suoi totali) e risponde file per file. Lo stesso file non si carica due volte; un file nuovo per lo stesso giorno prende il posto del vecchio, che resta in archivio." perche="Chi carica non deve sapere che tipo di file ha in mano né rinominarlo: basta trascinarlo." /></h2>
+        <h2 className="mb-2 text-[19px] font-semibold">Carica i file<Guida cosa="La zona dove trascinare i file di GLS: uno, tanti insieme, o uno zip con le cartelle." da="Le stampe e i file Excel del deposito di Castel Maggiore, che stanno nelle cartelle di OneDrive." come="Il sito apre ogni file e capisce che cos'è da quello che c'è dentro, mai dal nome; la data è quella scritta dentro. Poi lo rilegge, rifà i controlli (per esempio: le righe lette devono essere quante il file dice nei suoi totali) e risponde file per file. Lo stesso file non si carica due volte; un file nuovo per lo stesso giorno prende il posto del vecchio, che resta in archivio." perche="Chi carica non deve sapere che tipo di file ha in mano né rinominarlo: basta trascinarlo." /></h2>
+        <p className="mb-3 text-sm text-ink-muted">I file stanno nelle cartelle di OneDrive: trascinali da lì, anche una cartella intera compressa in uno zip. Non serve rinominarli né sceglierli uno per uno.</p>
         <CaricaFileGls />
       </section>
 
