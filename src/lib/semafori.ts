@@ -27,6 +27,7 @@ import { ultimaQueryStd } from "@/lib/personale/std";
 import { inScadenzaNelMese } from "@/domain/personale/std";
 import { copertura, driverDnrInSalita, ultimoImport } from "@/lib/costoPacco/dati";
 import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
+import { contestazioniPerSemaforo } from "@/lib/fatture/contestazioni";
 import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
 
 const ARCHIVIO = "l'Archivio buste: i cedolini letti dai PDF dei LUL";
@@ -41,7 +42,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // soloAnno: per l'anno prima servono solo i controlli che dipendono dall'anno (PER_ANNO); tracking, notti, Area C e ROL
   // non cambiano con l'anno e li fa già il giro dell'anno in corso. Saltati qui restano "senza dato" e vengono scartati.
   const nonAnno = <T,>(f: () => Promise<T>): Promise<T | null> => (soloAnno ? Promise.resolve(null) : prova(f));
-  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak] = await Promise.all([
+  const [salvati, forfait, assenze, anomalie, carenza, confronto, notti, compliance, areaC, rolExf, incroci, queryStd, oreAdecco, scadMezzi, portale, dnr, tariffe, registro, totali, dop, archivio, daControllare, peak, segnate] = await Promise.all([
     statiCasi(),
     prova(() => datiForfait(anno)), prova(() => datiAssenze(anno)), prova(() => datiAnomalie(anno)), prova(() => datiCarenza(anno)), nonAnno(() => datiConfronto()),
     nonAnno(() => db.notteFuoriBase.groupBy({ by: ["stato"], _count: { _all: true } })),
@@ -60,6 +61,8 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     prova(() => db.bustaCedolino.count({ where: { meseBusta: { gte: `${anno}-01`, lte: `${anno}-12` }, daControllare: true } })),
     // incentivi Peak: stessa verifica della pagina (src/lib/incentivi/peak.ts, in cache con versioneDati)
     nonAnno(async () => (await import("@/lib/incentivi/peak")).incentiviPeak(oggi)),
+    // contestazioni segnate a mano (un blocco più corto di quello fatto: il controllo delle tariffe non lo vede dal prezzo)
+    nonAnno(() => contestazioniPerSemaforo()),
   ]);
   // presenze del mese scorso salvate con Presenze → Fine mese, per station e popolazione (review 15/12/2026: un dato che
   // manca deve comparire nei Controlli, non restare invisibile dietro un confronto fatto su un mese più vecchio)
@@ -219,6 +222,11 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: tarA?.length ? `${euro(tarA.reduce((a, x) => a + x.daRecuperare, 0))} da contestare · ` + tarA.slice(0, 2).map((x) => `${x.ds} ${x.numero}`).join(" · ") + gestiti(tarT!.length, tarA.length) : `nessuna${gestiti(tarT?.length ?? 0, 0)}`, href: "/fatture-amazon/contestare",
     impattoEuro: tarA ? tarA.reduce((a, x) => a + x.daRecuperare, 0) : undefined,
     guida: { cosa: "Righe delle fatture Amazon in cui una rotta è pagata meno di quanto la stessa rotta è pagata alle altre station negli stessi giorni.", da: "le fatture Amazon caricate (Importa PDF e storico)", come: "Prezzo della riga = imponibile ÷ rotte; prezzo giusto = il prezzo più pagato per la stessa voce nelle altre station entro 3 giorni (se manca, 15 o 45). Da contestare se è più basso di oltre l'1%. Le correzioni già arrivate («Modifiche») si tolgono.", perche: "È un errore di Amazon che costa soldi: va contestato con il numero della fattura, i giorni e la differenza." } });
+  const manoA = segnate?.filter((x) => aperto("CONTESTA")(x.id)) ?? null;
+  metti({ id: "contestazioni", gruppo: "Amazon", titolo: "Contestazioni segnate a mano ancora aperte", casi: manoA ? manoA.length : null, grave: true,
+    dettaglio: manoA?.length ? [manoA.some((x) => x.importo !== null) ? `${euro(manoA.reduce((a, x) => a + (x.importo ?? 0), 0))} da contestare` : "", manoA.slice(0, 3).map((x) => `${x.ds} ${x.giorno.slice(8)}/${x.giorno.slice(5, 7)}`).join(" · ")].filter(Boolean).join(" · ") + gestiti(segnate!.length, manoA.length) : `nessuna${gestiti(segnate?.length ?? 0, 0)}`,
+    href: "/fatture-amazon/contestare#segnate", impattoEuro: manoA?.length ? manoA.reduce((a, x) => a + (x.importo ?? 0), 0) || undefined : undefined,
+    guida: { cosa: "Errori nelle fatture Amazon che una persona ha segnato a mano e che non sono ancora chiusi: per esempio rotte fatturate con un blocco più corto di quello fatto.", da: "Fatture → Da contestare, «Segna una contestazione»", come: "Si contano le contestazioni non ancora segnate come gestite; gli euro sono la somma degli importi scritti.", perche: "Il prezzo della voce è giusto, è la voce che è sbagliata: il sito da solo non lo vede, e se non resta scritto si dimentica." } });
   const pk = peak?.kpi ?? null;
   const piuPagato = peak ? peak.righe.filter((r) => r.esito === "Pagato in più: controlla rotte" && (!r.stato || r.stato === "aperta")).length : 0;
   metti({ id: "incentivi-peak", gruppo: "Amazon", titolo: "Incentivi Peak da contestare o da controllare", casi: pk ? pk.righeDaContestare + pk.fattureMancanti + piuPagato : null, grave: !!pk && pk.righeDaContestare > 0,

@@ -36,6 +36,7 @@ const SQL = `select concat_ws('|',
   (select count(*) || ':' || coalesce(max("creatoIl")::text, '') || ':' || coalesce(max("avvisataIl")::text, '') from "NotteFuoriBase"),
   (select max("eseguitoIl") from "TelepassRun"), (select max("eseguitoIl") from "Q8Run"),
   (select count(*) || ':' || coalesce(max("vistoIl")::text, '') || ':' || coalesce(max("gestitoIl")::text, '') from "ControlloCaso"),
+  (select count(*) from "ContestazioneFattura"),
   (select max("createdAt") from "AuditLog" where action not like 'errore.%' and action not like 'auth.%' and action not like 'assistente.%'
     and action not like 'corsi.%' and action not like 'telefoni.gattino.%' and action not like 'portali.mostra%')
 ) as v`;
