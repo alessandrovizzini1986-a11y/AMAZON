@@ -75,13 +75,44 @@ export function giorniAttesi(mese: string, oggi: string, conFile: ReadonlySet<st
   return out;
 }
 
-export type GiornoFile = { giorno: string; ha: Record<Casella, boolean>; manca: Casella[] };
-/** Per ogni giorno atteso, le sei caselle: c'è o manca. */
-export function caselleDeiGiorni(giorni: readonly string[], presenti: Record<Casella, ReadonlySet<string>>): GiornoFile[] {
+/**
+ * Le stampe che il sabato non ci sono (titolare 23/12/2026: «sul sabato non ho il file consegne e ritiri txt»): di sabato non
+ * si aspettano e non fanno un giorno incompleto. Se un sabato arrivano, si caricano e valgono come gli altri giorni.
+ */
+export const NON_ATTESI_IL_SABATO: readonly Casella[] = ["CONSEGNE", "RITIRI_ORARIO", "RITIRI_PANNELLO"];
+export const eSabato = (giorno: string) => giornoSettimana(giorno) === 6;
+/** La chiave di un file segnato «non c'è»: giorno e casella. */
+export const chiaveAssente = (giorno: string, tipo: string) => `${giorno}|${tipo}`;
+
+export type GiornoFile = {
+  giorno: string; ha: Record<Casella, boolean>;
+  /** manca davvero: non c'è, è atteso e nessuno ha detto che non esiste */
+  manca: Casella[];
+  /** segnato a mano «non c'è» (e il file non è arrivato) */
+  nonCe: Casella[];
+  /** non atteso quel giorno (le stampe del sabato) */
+  nonPrevisti: Casella[];
+};
+/**
+ * Per ogni giorno atteso, le sei caselle: c'è, manca, è stato segnato «non c'è», o quel giorno non è previsto.
+ * `assenti` = le chiavi (`chiaveAssente`) dei file segnati a mano. Un file che c'è vince sempre: la segnatura non conta più.
+ */
+export function caselleDeiGiorni(giorni: readonly string[], presenti: Record<Casella, ReadonlySet<string>>, assenti: ReadonlySet<string> = new Set()): GiornoFile[] {
   return giorni.map((giorno) => {
     const ha = Object.fromEntries(CASELLE.map((c) => [c, presenti[c].has(giorno)])) as Record<Casella, boolean>;
-    return { giorno, ha, manca: CASELLE.filter((c) => !ha[c]) };
+    const senza = CASELLE.filter((c) => !ha[c]), sabato = eSabato(giorno);
+    const nonCe = senza.filter((c) => assenti.has(chiaveAssente(giorno, c)));
+    const nonPrevisti = senza.filter((c) => sabato && NON_ATTESI_IL_SABATO.includes(c) && !nonCe.includes(c));
+    return { giorno, ha, manca: senza.filter((c) => !nonCe.includes(c) && !nonPrevisti.includes(c)), nonCe, nonPrevisti };
   });
+}
+/** Cosa non va in una segnatura «non c'è»: null se si può salvare. */
+export function erroreAssente(giorno: string, tipi: readonly string[], oggi: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(giorno) || Number.isNaN(Date.parse(`${giorno}T00:00:00Z`))) return "Il giorno non è scritto bene.";
+  if (giorno >= oggi) return "Si può segnare solo un giorno già passato: oggi il file può ancora arrivare.";
+  if (!tipi.length) return "Non c'è niente da segnare.";
+  if (tipi.some((t) => !(CASELLE as readonly string[]).includes(t))) return "Non conosco questo tipo di file.";
+  return null;
 }
 /** «Manca consegne 23.12.26.txt: è la stampa "Stampa PDX Autista" del 23/12/2026.» */
 export const fraseManca = (tipo: Casella, giorno: string) => ({ nome: nomeAtteso(tipo, giorno), cosa: `${COSA_E[tipo]}${tipo === "LOG_GIORNALIERO" || tipo === "REPORT_GIORNALIERO" ? "" : ` del ${lunga(giorno)}`}` });

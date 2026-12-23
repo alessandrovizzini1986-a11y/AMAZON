@@ -44,7 +44,7 @@ export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false }:
       riassunto={righe.length ? <>{cerca ? <>«{cerca}»: </> : null}{nFornitori === 1 ? "1 fornitore" : `${nFornitori.toLocaleString("it-IT")} fornitori`} · consuntivo {copre}</> : cerca ? `Nessun fornitore con «${cerca}» nel nome.` : "Nessun fornitore nel consuntivo."}>
       <h3 className="mb-1 font-semibold">Fornitori, anno per anno<Guida
         cosa="Tutti i fornitori del consuntivo contabile, con quanto sono costati in ogni anno, per Amazon e per GLS. Aprendo un fornitore si vede mese per mese e station per station."
-        da={"Il consuntivo contabile (file \"Outsourcing SOLITO\" / \"FO PER VALERIO\") che carichi in Soldi → Amazon → Rimborsi → «Carica consuntivo contabile»."}
+        da={"Il consuntivo contabile (file \"Outsourcing SOLITO\" / \"FO PER VALERIO\") che carichi in Amazon → Rimborsi → «Carica consuntivo contabile»."}
         come={"Costo = accantonato + effettivo delle righe del fornitore, come nel Cruscotto e nel Conto economico. Sotto ogni importo, in piccolo, il peso sul fatturato dello stesso cliente e degli stessi mesi: Amazon = imponibile delle fatture (come i ricavi del Conto economico; DLZ3 con DLZ2, DVN5 e DVN6 con DVN1), GLS = ricavi del consuntivo. Se un mese non è ancora fatturato fino alla fine, la percentuale non c'è. Le righe senza fornitore sono il costo del lavoro dei dipendenti."}
         perche="Per sapere dove sta un fornitore (per esempio i bagni chimici), quanto costa e su quali station, senza aprire il file della contabilità." /></h3>
       <p className="mb-3 text-sm text-ink-muted">Il consuntivo copre {copre}. In piccolo sotto ogni importo: % del fatturato dello stesso cliente negli stessi mesi.</p>

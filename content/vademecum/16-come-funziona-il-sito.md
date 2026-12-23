@@ -9,20 +9,22 @@ Questa pagina spiega in breve come si usa FleetDSP: dove finiscono i dati che ca
 
 ### Il menu e la Home
 
-Il menu in alto è diviso per domanda; ogni voce apre una tendina con le pagine e una riga che dice a cosa servono. A sinistra ci sono i gruppi del lavoro, a destra Aiuto e Impostazioni:
+Il menu in alto è diviso per domanda; ogni voce apre una tendina con le pagine e una riga che dice a cosa servono. A sinistra ci sono i gruppi del lavoro, a destra Aiuto e Impostazioni. I due appalti, **Amazon** e **GLS**, hanno ognuno il suo gruppo con tutte le loro pagine; in **Soldi** c'è quello che vale per tutti e due:
 
 | Gruppo | Pagine |
 |---|---|
-| **Oggi** | Cruscotto · [Da fare](/home): le scadenze della settimana e del mese · Panoramica per area · Situazione per stazione (per chi ha una station) |
+| **Oggi** | In breve · Cruscotto · [Da fare](/home): le scadenze della settimana e del mese · Panoramica per area · Situazione per stazione (per chi ha una station) |
+| **Amazon** | Dati Amazon (il giro del portale) · Forecast · Fatture e fatturato · Incentivi Peak · Qualità e sicurezza · Costo per pacco |
+| **GLS** | Controllo giornaliero e Giornata tipo (solo il titolare) · File GLS · Mandati GLS · Costi GLS · Presenze GLS |
+| **Soldi** | [Conto economico](/conto-economico) · Quanto costa una rotta · Costo del personale · Carburante · Telepass, fuel card e Area C |
 | **Persone** | Presenze · Buste paga · Assenze e infortuni · Persone per le rotte · Anagrafica HR completa · Divise e DPI |
 | **Mezzi** | Mezzi, con le schede Elenco · In arrivo · Officine · Listini · Aggiorna da Lista Targhe · poi Telematica (Mappa · Giornata · Il mese · A casa) · Telefoni e SIM |
-| **Soldi** | [Conto economico](/conto-economico) · Amazon: fatture e forecast · Costo del personale · Carburante · Telepass, fuel card e Area C |
 | **Controlli** | Tutti i controlli, con le schede Anomalie per rotta e Totali a confronto · Controlli sulle buste · Compliance Tool |
 | **Archivio** | Caricamenti del mese · Archivio buste · [Archivio file](/archivio): i file trascinati, chi li ha caricati |
 | **Aiuto** | [Corsi](/corsi): lezioni ed esercizi · Vademecum, con il [Glossario](/vademecum/18-glossario) · Giri guidati · Strumenti e portali |
 | **Impostazioni** (solo admin) | Utenti · Uso del sito · Richieste di modifica · Registro attività · Configurazione · Collegamento GPS (Targa e FlottaWeb) |
 
-Ognuno vede solo le pagine che può aprire. Le sezioni con più pagine (Mezzi, Telematica, Amazon, Costo del personale, Carburante, Telepass, Tutti i controlli, Strumenti e portali) nel menu sono **una voce sola** e hanno in cima una **barra di schede** con tutte le loro pagine: dal menu entri nella sezione, dalla barra passi da una pagina all'altra.
+Ognuno vede solo le pagine che può aprire. Le sezioni con più pagine (Mezzi, Telematica, Fatture e fatturato, Costo del personale, Carburante, Telepass, Tutti i controlli, Strumenti e portali) nel menu sono **una voce sola** e hanno in cima una **barra di schede** con tutte le loro pagine: dal menu entri nella sezione, dalla barra passi da una pagina all'altra.
 
 Alcune pagine che servono di rado non sono nel menu: si aprono dalla ricerca o dal collegamento nella pagina vicina. Sono Import iniziale, File elaborati Q8 e Telepass (in fondo a Telepass del mese), Stato del mese di Telepass e carburante, Ferie, ROL ed ex festività in euro (da Buste paga → Ferie e permessi), il Glossario e il Training.
 
@@ -32,7 +34,7 @@ Ognuno vede solo le pagine che può usare. Il **mese** si sceglie sempre allo st
 
 **Sul telefono** non si scorre mai a destra e a sinistra: ogni tabella diventa una lista di schede, una per riga, con il nome della colonna accanto a ogni valore (per le tabelle con gruppi di colonne: "Fatturato € · ottobre"). Su computer le tabelle restano come sono.
 
-**Cruscotto del titolare** ([/cruscotto](/cruscotto)): il titolare entrando non vede le cose da fare ma i numeri, station per station. **Capacità**: furgoni, rotta massima delle prossime tre settimane di forecast, persone SIC (organico HR) e STD (file dell'agenzia). **Fatturato e rotte**: ultimo mese completo, mese in corso fino all'ultimo giorno fatturato (confrontato con gli stessi giorni del mese prima), rotte dell'anno e rotte del mese contro il forecast. **Costi per rotta**: carburante lordo (pagato a Q8 ÷ rotte) e netto (pagato a Q8 meno rimborso Amazon, ÷ rotte) da inizio anno, sempre fino all'ultimo giorno fatturato; personale SIC, STD e totale sui mesi con fatture complete: vale il consuntivo contabile caricato (Fatture Soldi → Amazon → Rimborsi → Carica consuntivo contabile), e dove manca il costo salvato in Costi. **Furgoni** per rotta: dal consuntivo contabile (noleggi, lavaggi e servizi, danni e multe) diviso per le rotte degli stessi mesi; se il consuntivo dell'anno non è caricato, i canoni dell'anagrafica sui soli mesi in cui sono completi. Sotto la Capacità c'è la tabellina della **rotta massima per station** di questa settimana e delle due dopo, in rosso dove supera i furgoni disponibili. La "i" accanto a ogni numero mostra da dove viene (quanto paghi, quanto rimborsa Amazon, quante rotte). Le cose da fare restano in Oggi → Da fare.
+**Cruscotto del titolare** ([/cruscotto](/cruscotto)): il titolare entrando non vede le cose da fare ma i numeri, station per station. **Capacità**: furgoni, rotta massima delle prossime tre settimane di forecast, persone SIC (organico HR) e STD (file dell'agenzia). **Fatturato e rotte**: ultimo mese completo, mese in corso fino all'ultimo giorno fatturato (confrontato con gli stessi giorni del mese prima), rotte dell'anno e rotte del mese contro il forecast. **Costi per rotta**: carburante lordo (pagato a Q8 ÷ rotte) e netto (pagato a Q8 meno rimborso Amazon, ÷ rotte) da inizio anno, sempre fino all'ultimo giorno fatturato; personale SIC, STD e totale sui mesi con fatture complete: vale il consuntivo contabile caricato (Fatture Amazon → Rimborsi → Carica consuntivo contabile), e dove manca il costo salvato in Costi. **Furgoni** per rotta: dal consuntivo contabile (noleggi, lavaggi e servizi, danni e multe) diviso per le rotte degli stessi mesi; se il consuntivo dell'anno non è caricato, i canoni dell'anagrafica sui soli mesi in cui sono completi. Sotto la Capacità c'è la tabellina della **rotta massima per station** di questa settimana e delle due dopo, in rosso dove supera i furgoni disponibili. La "i" accanto a ogni numero mostra da dove viene (quanto paghi, quanto rimborsa Amazon, quante rotte). Le cose da fare restano in Oggi → Da fare.
 
 ### Dove finisce un dato: le quattro etichette
 
@@ -93,7 +95,7 @@ Il sito ti ferma solo quando c'è un errore vero:
 
 ### Da telefono
 
-- La **barra in basso** ha Home e i primi gruppi che vedi (per l'admin Flotta, Personale, Telematica) e **Menu**, che apre la casella di ricerca e tutte le pagine divise per gruppo, insieme ad Account ed Esci.
+- La **barra in basso** ha i primi quattro gruppi che vedi (per l'ufficio Oggi, Amazon, GLS e Soldi) e **Menu**, che apre la casella di ricerca e tutte le pagine divise per gruppo, insieme ad Account ed Esci.
 - Le **tabelle larghe** si scorrono di lato: la prima colonna resta ferma e il bordo destro sfumato indica che la tabella continua.
 - Per **caricare un file** da telefono tocca "Oppure scegli il file". Ricorda che "Solo su questo PC" vuol dire solo su quel telefono.
 

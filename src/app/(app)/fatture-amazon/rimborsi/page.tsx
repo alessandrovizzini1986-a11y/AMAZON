@@ -49,7 +49,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Amazon · parcheggi, pedaggi, carburante, training" title="Rimborsi"
+      <PageHeader eyebrow="Amazon · parcheggi, pedaggi, carburante, training" title="Rimborsi"
         subtitle="Per ogni DS quanto Amazon ci ha rimborsato in fattura e quanto abbiamo speso, IVA esclusa. Differenza in rosso = rimborsato meno del costo: da controllare o contestare." />
       <MeseIncompleto mesi={[mese]} domini={["fatturato", "carburante", "pedaggi", "consuntivo"]} cosa="rimborsi e costi" />
       <div className="flex flex-wrap items-end gap-3 text-sm">

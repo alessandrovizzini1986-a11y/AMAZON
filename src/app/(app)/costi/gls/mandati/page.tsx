@@ -34,7 +34,7 @@ export default async function MandatiGlsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Soldi · Costi GLS" title="Mandati GLS: rotte e volumi"
+      <PageHeader eyebrow="GLS · Mandati" title="Mandati GLS: rotte e volumi"
         subtitle="Il mandato è il file che GLS emette ogni mese per il deposito di Castel Maggiore: per ogni palmare e ogni giorno dice consegne, ritiri, fermate e sanzioni. Da qui il sito conta le rotte di GLS, che servono al costo per rotta." />
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href="/conto-economico/rotta?cliente=gls" className="btn-primary">Quanto costa una rotta di GLS</Link>

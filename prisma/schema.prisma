@@ -3001,6 +3001,17 @@ model GlsFile {
 }
 
 // L'originale, gzip, a pezzi (un invio al sito non può superare qualche MB). Nessuna pagina lo legge: si scarica dall'archivio.
+// File GLS che per un giorno non esistono (titolare 23/12/2026: «sul sabato non ho il file consegne e ritiri… dammi la
+// possibilità di flaggare "non ho il file"»): il giorno non risulta incompleto per quel file. Se poi il file arriva, vale il file.
+model GlsFileAssente {
+  giorno    String // AAAA-MM-GG
+  tipo      String // una delle caselle di File GLS: MANDATO, CONSEGNE, RITIRI_ORARIO, RITIRI_PANNELLO, LOG_GIORNALIERO, REPORT_GIORNALIERO
+  segnatoDa String?
+  segnatoIl DateTime @default(now())
+
+  @@id([giorno, tipo])
+}
+
 model GlsFileParte {
   fileId String
   n      Int

@@ -8,6 +8,7 @@ import { requireFileGls, statoFileGls, type FileInArchivio } from "@/lib/gls/fil
 import { CASELLE, NOME_TIPO, SIGLA_TIPO, fraseManca, lunga, periodoScritto, type TipoFile } from "@/domain/gls/fileGls";
 import { CaricaFileGls } from "./CaricaFileGls";
 import { Conferma } from "./Conferma";
+import { NonCe } from "./NonCe";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -34,7 +35,7 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Soldi · GLS" title="File GLS"
+      <PageHeader eyebrow="GLS" title="File GLS"
         subtitle="Ogni giorno il deposito di Castel Maggiore produce sei file: mandato, consegne, due stampe dei ritiri, log e report. Qui si vede quali mancano e si caricano. Il sito li riconosce da quello che c'è dentro e ne tiene l'originale." />
       <div className="flex flex-wrap items-end gap-3">
         <SelettoreMese value={mese} href="/gls/file" da="2026-01" mesiAvanti={0} ricorda={false} />
@@ -46,7 +47,7 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <a href="#manca" className={`card flex flex-col gap-0.5 p-4 hover:border-brand ${s.mancanti ? "border-danger" : ""}`}><span className="text-sm font-semibold text-ink-muted">File che mancano</span><span className={`text-[26px] font-bold leading-tight ${s.mancanti ? "text-danger" : ""}`}>{n(s.mancanti)}</span><span className="text-xs text-ink-muted">a {nomeMese}, fino a ieri</span></a>
-        <a href="#manca" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Giorni completi</span><span className="text-[26px] font-bold leading-tight">{n(s.completi)} <span className="text-base font-semibold text-ink-muted">su {n(s.giorni.length)}</span></span><span className="text-xs text-ink-muted">con tutti e sei i file</span></a>
+        <a href="#manca" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Giorni completi</span><span className="text-[26px] font-bold leading-tight">{n(s.completi)} <span className="text-base font-semibold text-ink-muted">su {n(s.giorni.length)}</span></span><span className="text-xs text-ink-muted">con tutti i file attesi</span></a>
         <a href="#verificare" className={`card flex flex-col gap-0.5 p-4 hover:border-brand ${s.daVerificare.length ? "border-warn" : ""}`}><span className="text-sm font-semibold text-ink-muted">Da verificare</span><span className={`text-[26px] font-bold leading-tight ${s.daVerificare.length ? "text-warn" : ""}`}>{n(s.daVerificare.length)}</span><span className="text-xs text-ink-muted">letti, ma fuori dai numeri</span></a>
         <a href="#archivio" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Forecast di GLS fino al</span><span className="text-[26px] font-bold leading-tight">{s.forecastFinoAl ? lunga(s.forecastFinoAl) : "—"}</span><span className={`text-xs ${s.forecastFinoAl && s.forecastFinoAl >= oggi ? "text-ink-muted" : "text-warn"}`}>{!s.forecastFinoAl ? "non è ancora caricato" : s.forecastFinoAl >= oggi ? "copre anche i prossimi giorni" : "è finito: serve quello nuovo, quando GLS lo manda"}</span></a>
       </div>
@@ -58,12 +59,12 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section id="manca" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Che cosa manca a {nomeMese}<Guida cosa="Per ogni giorno lavorato fino a ieri, quali dei sei file ci sono e quali no." da="I file caricati qui sopra." come="Si guardano i giorni da lunedì a venerdì, senza i festivi, più i sabati in cui c'è almeno un file. Mandato, consegne e ritiri: c'è il file di quel giorno. Log e report sono un file solo che cresce: la casella è verde se l'ultimo caricato ha la riga di quel giorno compilata." perche="Con un giorno incompleto il controllo giornaliero di GLS ha dei buchi: meglio saperlo subito, con il nome del file da cercare." /></h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Che cosa manca a {nomeMese}<Guida cosa="Per ogni giorno lavorato fino a ieri, quali dei sei file ci sono e quali no." da="I file caricati qui sopra." come="Si guardano i giorni da lunedì a venerdì, senza i festivi, più i sabati in cui c'è almeno un file. Il sabato le stampe di consegne e ritiri non si aspettano. Un file che per un giorno non esiste si segna «Non c'è» e non conta più tra i mancanti (si può rimettere). Mandato, consegne e ritiri: c'è il file di quel giorno. Log e report sono un file solo che cresce: la casella è verde se l'ultimo caricato ha la riga di quel giorno compilata." perche="Con un giorno incompleto il controllo giornaliero di GLS ha dei buchi: meglio saperlo subito, con il nome del file da cercare." /></h2>
         {s.giorni.length === 0 ? <p className="text-sm text-ink-muted">A {nomeMese} non c&apos;è ancora nessun giorno da controllare.</p> : conBuchi.length === 0 ? (
-          <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">A {nomeMese} non manca niente: tutti i {n(s.giorni.length)} giorni fino a ieri hanno i sei file.</p>
+          <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">A {nomeMese} non manca niente: tutti i {n(s.giorni.length)} giorni fino a ieri hanno i file attesi.</p>
         ) : (
           <>
-            <p className="mb-3 text-sm text-ink-muted">{conBuchi.length === 1 ? "Un giorno ha" : `${n(conBuchi.length)} giorni hanno`} qualcosa che manca. Dal più recente; tocca un giorno per vedere il nome con cui ogni file di solito arriva. Se mancano molti giorni, trascina qui sopra lo zip con le cartelle: il sito mette ogni file al suo giorno.</p>
+            <p className="mb-3 text-sm text-ink-muted">{conBuchi.length === 1 ? "Un giorno ha" : `${n(conBuchi.length)} giorni hanno`} qualcosa che manca. Dal più recente; tocca un giorno per vedere il nome con cui ogni file di solito arriva. Se un file per quel giorno non esiste, premi «Non c'è». Se mancano molti giorni, trascina qui sopra lo zip con le cartelle: il sito mette ogni file al suo giorno.</p>
             <ul className="flex flex-col gap-2">
               {conBuchi.slice(0, 31).map((g, i) => (
                 <li key={g.giorno}>
@@ -71,16 +72,28 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
                   <details open={i < 2} className="rounded-control border border-line p-3">
                     <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5">
                       <b className="w-20">{giornoScritto(g.giorno)}</b>
-                      {CASELLE.map((c) => <span key={c} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${g.ha[c] ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{g.ha[c] ? "✓" : "✗"} {SIGLA_TIPO[c]}</span>)}
+                      {CASELLE.map((c) => { const grigio = g.nonCe.includes(c) || g.nonPrevisti.includes(c); return <span key={c} title={g.nonCe.includes(c) ? "segnato «non c'è»" : g.nonPrevisti.includes(c) ? "il sabato non è previsto" : undefined} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${g.ha[c] ? "bg-ok-soft text-ok" : grigio ? "bg-surface-sunken text-ink-muted" : "bg-danger-soft text-danger"}`}>{g.ha[c] ? "✓" : grigio ? "–" : "✗"} {SIGLA_TIPO[c]}</span>; })}
                     </summary>
                     <ul className="mt-2 flex flex-col gap-1 text-sm">
-                      {g.manca.map((c) => { const f = fraseManca(c, g.giorno); return <li key={c}>Manca <b className="break-all">{f.nome}</b>: {f.cosa}.</li>; })}
+                      {g.manca.map((c) => { const f = fraseManca(c, g.giorno); return <li key={c} className="flex flex-wrap items-center gap-x-2 gap-y-1"><span>Manca <b className="break-all">{f.nome}</b>: {f.cosa}.</span><NonCe giorno={g.giorno} tipi={[c]} assente piccolo>Non c&apos;è</NonCe></li>; })}
+                      {g.nonPrevisti.length > 0 && <li className="text-ink-muted">Il sabato non si aspettano: {g.nonPrevisti.map((c) => SIGLA_TIPO[c].toLowerCase()).join(", ")}.</li>}
+                      {g.nonCe.map((c) => <li key={c} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted"><span>{SIGLA_TIPO[c]}: segnato «non c&apos;è».</span><NonCe giorno={g.giorno} tipi={[c]} assente={false} piccolo>Rimetti tra i mancanti</NonCe></li>)}
                     </ul>
+                    {g.manca.length > 1 && <div className="mt-2"><NonCe giorno={g.giorno} tipi={g.manca} assente piccolo>Di questo giorno non ho nessuno di questi {g.manca.length} file</NonCe></div>}
                   </details>
                 </li>
               ))}
             </ul>
           </>
+        )}
+        {s.segnati.length > 0 && (
+          <details className="mt-3 rounded-control border border-line p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">File segnati «non c&apos;è» a {nomeMese}: {n(s.segnati.length)}</summary>
+            <p className="mt-2 text-ink-muted">Per questi file il giorno non risulta incompleto. Se il file poi arriva, caricalo: vale il file. Nelle medie e nella giornata tipo un giorno senza quel file semplicemente non entra.</p>
+            <ul className="mt-2 flex flex-col gap-1.5">
+              {s.segnati.map((x) => <li key={`${x.giorno}|${x.tipo}`} className="flex flex-wrap items-center gap-x-2 gap-y-1"><span><b>{giornoScritto(x.giorno)}</b> · {SIGLA_TIPO[x.tipo]}{x.da ? ` · segnato da ${x.da}` : ""}</span><NonCe giorno={x.giorno} tipi={[x.tipo]} assente={false} piccolo>Rimetti tra i mancanti</NonCe></li>)}
+            </ul>
+          </details>
         )}
       </section>
 

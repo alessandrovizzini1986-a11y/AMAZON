@@ -278,7 +278,7 @@ export function Installa({ app, stato }: { app: InfoApp; stato: StatoApp }) {
 
   return (
     <div className="text-sm" data-titolo-pulito>
-      {browser && !browser.telefono && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">Questa pagina serve <b>sul telefono</b>: aprila da lì (Soldi → Amazon → Dati Amazon, oppure cerca «telefono»). Sul computer il preferito si trascina nella barra dei preferiti da Dati Amazon.</p>}
+      {browser && !browser.telefono && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">Questa pagina serve <b>sul telefono</b>: aprila da lì (Amazon → Dati Amazon, oppure cerca «telefono»). Sul computer il preferito si trascina nella barra dei preferiti da Dati Amazon.</p>}
       {browser?.avviso && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">{browser.avviso}</p>}
       <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Che telefono hai">
         <span className="text-ink-muted">Guida per:</span>

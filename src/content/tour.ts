@@ -51,12 +51,26 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
       ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati. I PIN sono nascosti, li legge solo un Admin con Mostra."] : [])],
     quando: v.has("/vehicles/aggiorna") ? "Quando cambia la flotta carichi la Lista Targhe; a fine mese la fattura Europcar." : "Quando ti serve sapere dov'è un furgone.",
   }),
+  amazon: (v) => ({
+    titolo: "Amazon: tutto l'appalto in un menu",
+    testo: [...(v.has("/portale-amazon") ? ["Dati Amazon è il giro del portale di ogni giorno: da lì arrivano rotte, pacchi, fatture e qualità. Forecast dice le rotte previste e la stima del mese."] : []),
+      ...(v.has("/fatture-amazon") || v.has("/fatture-amazon/fatturato") ? ["Fatture e fatturato: registro, fatturato per mese e station, rimborsi, tariffe e rotte da contestare."] : []),
+      ...(v.has("/costo-pacco") ? ["Costo per pacco: costo, ricavo e margine per station e per driver."] : [])],
+    quando: "Ogni giorno il giro del portale; ogni lunedì le fatture.",
+  }),
+  gls: (v) => ({
+    titolo: "GLS: tutto l'appalto in un menu",
+    testo: [...(v.has("/gls/file") ? ["File GLS: trascini i file del giorno di Castel Maggiore, anche uno zip, e il sito dice cosa manca."] : []),
+      ...(v.has("/costi/gls") ? ["Mandati GLS e Costi GLS: rotte, volumi e sanzioni dal mandato, e il costo del personale dell'appalto."] : []),
+      ...(v.has("/presenze/gls") ? ["Presenze GLS: file presenze, Zucchetti, log e timbrature a confronto."] : [])],
+    quando: "Ogni giorno i file di GLS; a fine mese mandato, presenze e costi.",
+  }),
   soldi: (v) => ({
-    titolo: "Soldi: fatture, costi e margini",
-    testo: [...(v.has("/fatture-amazon") ? ["Amazon: fatture, fatturato, rimborsi, carburante e km, forecast" + (v.has("/costo-pacco") ? " e il Costo per pacco, con ricavo e margine per DS e driver." : ".")] : []),
+    titolo: "Soldi: costi e margini",
+    testo: [...(v.has("/conto-economico") ? ["Conto economico: ricavi, costi e margine dei due appalti. «Quanto costa una rotta» divide ogni costo per le rotte."] : []),
       ...(v.has("/costi") ? ["Costo del personale: stime di metà e fine mese e consuntivo" + elencoSoldi(v) + "."] : []),
       ...(v.has("/carburante-telepass/telepass") || v.has("/carburante-telepass/anagrafiche") ? ["Telepass, fuel card e Area C, e Carburante: trascini i file del mese e il sito divide pedaggi e carburante per station."] : [])],
-    quando: "Ogni lunedì le fatture; ogni settimana il portale Amazon; a metà e fine mese i costi.",
+    quando: "A metà e fine mese i costi; ogni mese Telepass e carburante.",
   }),
   controlli: (v) => ({
     titolo: "Controlli: cosa non va",
@@ -109,7 +123,7 @@ export function passiTour({ role, nome, promosso = false, nascosti = [] }: { rol
   const centrali: PassoTour[] = [
     { id: "dafare", bersaglio: "dafare", titolo: "Da fare: parti sempre da qui", testo: ["Ogni lavoro ricorrente è una scheda con i suoi passi: le fatture del lunedì, le presenze, Telepass, i costi di fine mese.", "Le schede si aggiornano da sole con quello che carichi. Premi Vai e arrivi dritto al passo da fare."] },
     { id: "avvisi", bersaglio: "avvisi", facoltativo: true, titolo: "Avvisi: cose da non dimenticare", testo: ["Qui compare quello che sta per scadere o che manca: una tariffa che cambia, un file troppo vecchio.", "In rosso le cose urgenti. Apri ti porta dove si sistema."] },
-    { id: "menu", bersaglio: "menu", titolo: "Il menu", testo: ["Il menu è diviso per domanda: Oggi, Persone, Mezzi, Soldi, Controlli, Archivio. Da telefono le prime sono nella barra in basso, il resto in Menu.", ...(altreHome.length ? [`In Oggi trovi anche: ${elenco(altreHome)}.`] : []), "Ora le guardiamo una per una."] },
+    { id: "menu", bersaglio: "menu", titolo: "Il menu", testo: ["Il menu è diviso per domanda; i due appalti, Amazon e GLS, hanno ognuno il suo gruppo. Da telefono i primi gruppi sono nella barra in basso, il resto in Menu.", ...(altreHome.length ? [`In Oggi trovi anche: ${elenco(altreHome)}.`] : []), "Ora le guardiamo una per una."] },
     ...sezioni,
     { id: "dato", bersaglio: null, tipo: "dato", titolo: "Il ?, la i e dove finisce il dato", testo: ["Accanto ai pulsanti importanti c'è un ?: dice cosa fa il pulsante, cosa controllare prima e dove finisce il dato.", "Accanto ai numeri e sui titoli delle colonne c'è una i: cosa leggi, come si calcola e da dove viene, con «Vai alla fonte».", "Il sito è collegato: un dato caricato in una pagina vale in tutte le altre, senza ricaricarlo."] },
     { id: "chiedi", bersaglio: "chiedi", facoltativo: true, titolo: "✦ Chiedi: l'assistente", testo: ["Fai una domanda sui dati del sito o su come si fa una cosa: risponde con i numeri delle pagine.", "Puoi allegare un file. Se chiedi una modifica al sito, diventa una richiesta di sviluppo."] },

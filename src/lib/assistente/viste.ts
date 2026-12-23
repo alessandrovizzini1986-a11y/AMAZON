@@ -163,7 +163,7 @@ export const VISTE: Vista[] = [
   // ── costo per pacco (portale Amazon): stesse funzioni delle pagine /costo-pacco
   {
     id: "costo_pacco", titolo: "Costo per pacco Amazon per DS: costi, ricavo e margine per pacco, pacchi e rotte", pagina: "/costo-pacco",
-    descr: "Gli stessi numeri di Soldi → Amazon → Costo per pacco, vista Mese: per ogni DS e il Totale del mese scelto pacchi spediti e consegnati (portale Amazon), rotte fatturate, pacchi a rotta, costi in euro con le voci (personale, mezzi, carburante, pedaggi, parcheggi, altri, dal Conto economico), costo per pacco spedito e consegnato, ricavo per pacco (fatture), margine per pacco e stato del periodo (completo, periodo incompleto, costi incompleti, fatture da arrivare: ricavo, rotte e margine sono vuoti finché le fatture non coprono il mese). DLZ3 è in DLZ2, DVN5 e DVN6 in DVN1. Filtri: mese, station.",
+    descr: "Gli stessi numeri di Amazon → Costo per pacco, vista Mese: per ogni DS e il Totale del mese scelto pacchi spediti e consegnati (portale Amazon), rotte fatturate, pacchi a rotta, costi in euro con le voci (personale, mezzi, carburante, pedaggi, parcheggi, altri, dal Conto economico), costo per pacco spedito e consegnato, ricavo per pacco (fatture), margine per pacco e stato del periodo (completo, periodo incompleto, costi incompleti, fatture da arrivare: ricavo, rotte e margine sono vuoti finché le fatture non coprono il mese). DLZ3 è in DLZ2, DVN5 e DVN6 in DVN1. Filtri: mese, station.",
     mesi: async () => { const { copertura } = await import("@/lib/costoPacco/dati"); const c = await copertura(); if (!c) return []; const out: string[] = []; for (let m = c.a.slice(0, 7); m >= c.da.slice(0, 7) && out.length < 18; ) { out.push(m); const [a, b] = m.split("-").map(Number); m = b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, "0")}`; } return out; },
     righe: async (f) => {
       const { vistaStazioni } = await import("@/lib/costoPacco/dati");
@@ -214,7 +214,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "portale_amazon", titolo: "Dati del portale Amazon caricati: copertura, ultimo caricamento, driver collegati", pagina: "/costo-pacco/qualita",
-    descr: "Stato dei dati del portale Amazon (Costo per pacco): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Arriva dal giro del portale di ogni giorno (preferito «FleetDSP – Giro portale», pagina Soldi → Amazon → Dati Amazon). Nessun filtro.",
+    descr: "Stato dei dati del portale Amazon (Costo per pacco): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Arriva dal giro del portale di ogni giorno (preferito «FleetDSP – Giro portale», pagina Amazon → Dati Amazon). Nessun filtro.",
     righe: async () => {
       const [st, imp, tot, coll] = await Promise.all([
         db.volumeStazioneGiorno.groupBy({ by: ["stazione"], _min: { data: true }, _max: { data: true }, _count: { _all: true }, _sum: { spediti: true } }),
