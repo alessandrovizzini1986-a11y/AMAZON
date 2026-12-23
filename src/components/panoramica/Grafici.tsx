@@ -379,7 +379,7 @@ export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220, 
  * tratteggiata (una stima: stesso colore del dato che prolunga). Dove il valore manca la linea si interrompe, mai a zero.
  * Da `stimaDa` in poi lo sfondo cambia: lì i numeri sono stime. Passando sopra (o toccando) si leggono i valori del periodo.
  */
-export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero = false, stimaDa }: {
+export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero = false, stimaDa, formato = "numero", differenza = true }: {
   /** `stretta` = l'etichetta sugli schermi stretti (telefono), dove ce ne stanno meno: "" = niente */
   periodi: { chiave: string; etichetta: string; stretta?: string; nome: string; nota?: string }[];
   serie: { nome: string; colore: string; valori: (number | null)[]; tratteggio?: boolean }[];
@@ -388,6 +388,10 @@ export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero 
   daZero?: boolean;
   /** indice del primo periodo stimato */
   stimaDa?: number | null;
+  /** come scrivere i valori (di base numeri interi); con "pct" i valori sono già in punti percentuali */
+  formato?: Formato;
+  /** false = niente riga «Differenza» tra le prime due serie (non ha senso tra una misura e la sua media) */
+  differenza?: boolean;
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const tutti = serie.flatMap((s) => s.valori).filter((v): v is number => v !== null), n = periodi.length;
@@ -404,7 +408,7 @@ export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero 
       <Legenda voci={[...serie.map((s) => ({ nome: s.nome, colore: s.colore, forma: s.tratteggio ? ("tratto" as const) : ("linea" as const) })), ...(stimaDa != null ? [{ nome: "da qui in poi sono stime", colore: "#e9edf3", forma: "quadro" as const }] : [])]} />
       <div className="relative select-none" style={{ height: altezza }}>
         <div className="absolute inset-y-0 left-0 w-12" style={{ top: 8, bottom: 26 }} aria-hidden>
-          {tk.map((t) => <span key={t} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-muted" style={{ top: `${y(t)}%` }}>{asse(t, "numero")}</span>)}
+          {tk.map((t) => <span key={t} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-ink-muted" style={{ top: `${y(t)}%` }}>{asse(t, formato)}</span>)}
         </div>
         <div role="img" aria-label={descrizione} tabIndex={0} onKeyDown={tasto} onPointerMove={muovi} onPointerDown={muovi} onPointerLeave={() => setSel(null)} onBlur={() => setSel(null)}
           className="absolute right-1 cursor-crosshair rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-brand/40" style={{ left: 48, top: 8, bottom: 26, touchAction: "pan-y" }}>
@@ -420,8 +424,8 @@ export function LineeSerie({ periodi, serie, descrizione, altezza = 240, daZero 
           {scelto && sel !== null && (
             <div className={`pointer-events-none absolute top-0 z-10 w-max rounded-control border border-line bg-surface-raised px-3 py-2 text-xs shadow-lift ${sel > n / 2 ? "-translate-x-full" : ""}`} style={{ left: `${x(sel)}%`, marginLeft: sel > n / 2 ? -8 : 8 }}>
               <div className="mb-1 font-semibold text-ink">{scelto.nome}</div>
-              {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><svg width="14" height="6" aria-hidden><line x1="0" x2="14" y1="3" y2="3" stroke={s.colore} strokeWidth="2" strokeDasharray={s.tratteggio ? "4 3" : undefined} /></svg>{s.nome}</span><b className="tabular-nums text-ink">{s.valori[sel] == null ? "—" : fmt(s.valori[sel]!, "numero")}</b></div>)}
-              {a !== null && b !== null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{b - a > 0 ? "+" : ""}{fmt(b - a, "numero")}{a ? ` (${b - a > 0 ? "+" : ""}${(((b - a) / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%)` : ""}</b></div>}
+              {serie.map((s, j) => <div key={s.nome} className="flex items-center justify-between gap-4"><span className="inline-flex items-center gap-1.5 text-ink-muted"><svg width="14" height="6" aria-hidden><line x1="0" x2="14" y1="3" y2="3" stroke={s.colore} strokeWidth="2" strokeDasharray={s.tratteggio ? "4 3" : undefined} /></svg>{s.nome}</span><b className="tabular-nums text-ink">{s.valori[sel] == null ? "—" : fmt(s.valori[sel]!, formato)}</b></div>)}
+              {differenza && a !== null && b !== null && <div className="mt-1 flex items-center justify-between gap-4 border-t border-line pt-1"><span className="text-ink-muted">Differenza</span><b className="tabular-nums text-ink">{b - a > 0 ? "+" : ""}{fmt(b - a, formato)}{a ? ` (${b - a > 0 ? "+" : ""}${(((b - a) / a) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%)` : ""}</b></div>}
               {scelto.nota && <div className="mt-1 max-w-[200px] text-[11px] leading-snug text-ink-muted">{scelto.nota}</div>}
             </div>
           )}
