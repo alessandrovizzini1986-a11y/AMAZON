@@ -8,9 +8,13 @@ import { SegnaCaso } from "@/components/SegnaCaso";
 import { db } from "@/lib/db";
 import { statiCasi } from "@/lib/casi";
 import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
+import { contestazioniSegnate } from "@/lib/fatture/contestazioni";
+import { fraseBlocchi, sommaAperte } from "@/domain/fatture/contestazioni";
+import { Esplodi } from "@/components/Esplodi";
+import { NuovaContestazione } from "./Nuova";
 import { statoPerChiave } from "@/domain/casi";
 import { chiaveTariffa, SOGLIA_TARIFFA } from "@/domain/fatture/tariffeSotto";
-import { dsAmazon } from "@/domain/fatture/fatturato";
+import { dsAmazon, DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { stationUtente, utenteCon } from "../dati";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +31,13 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
   const p = await searchParams;
   const vista = (p.vista && p.vista in VISTE ? p.vista : "aperti") as keyof typeof VISTE;
   const solo = await stationUtente(user); // RESP_MEZZI: solo la propria station
-  const [tutti, salvati] = await Promise.all([rottePagateMenoCaricate(), statiCasi()]);
+  const [tutti, salvati, segnate] = await Promise.all([rottePagateMenoCaricate(), statiCasi(), contestazioniSegnate(solo)]);
+  // le contestazioni segnate a mano (errori che il controllo delle tariffe non vede da solo): stesso stato delle altre
+  const statoMano = statoPerChiave(salvati, "CONTESTA");
+  const manoGestita = (x: (typeof segnate)[number]) => statoMano[x.id]?.stato === "GESTITO";
+  const manoAperte = segnate.filter((x) => !manoGestita(x));
+  const manoElenco = vista === "aperti" ? manoAperte : vista === "gestiti" ? segnate.filter(manoGestita) : segnate;
+  const manoSoldi = sommaAperte(manoAperte);
   const stato = statoPerChiave(salvati, "TARIFFE");
   const casi = tutti.filter((x) => x.daRecuperare > 0 && (!solo || x.ds === solo));
   const gestito = (x: (typeof casi)[number]) => stato[chiaveTariffa(x)]?.stato === "GESTITO";
@@ -46,11 +56,11 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Soldi · Amazon · fatture" title="Rotte da contestare" subtitle="Rotte pagate da Amazon meno della tariffa: dove, quando, in quale fattura e quanto manca." />
+      <PageHeader eyebrow="Soldi · Amazon · fatture" title="Rotte da contestare" subtitle="Rotte pagate da Amazon meno del giusto: quelle che il sito trova da solo dalla tariffa e quelle segnate a mano. Dove, quando e quanto manca." />
 
       <section className="space-y-3">
         <h2 className="text-[19px] font-semibold">In sintesi<Guida cosa="Quante righe di fattura hanno una rotta pagata meno del giusto e quanti soldi mancano." da="le fatture Amazon caricate (Importa PDF e storico), dall'anno scorso a oggi" come={`Per ogni riga di rotta: prezzo pagato = imponibile ÷ rotte. Prezzo giusto = il prezzo più pagato per la stessa voce (es. «Standard Parcel - Block of 9 Hours») nelle altre station entro 3 giorni; se nessun'altra station la fa in quei giorni si guarda a 15 e poi a 45 giorni. Da contestare se è più basso di oltre l'${pct}% (i cambi di tariffa normali sono sotto l'${pct}%). Le correzioni già arrivate in fattura («Modifiche - rotta - stessa rotta») si tolgono dalla differenza.`} perche="Amazon paga la stessa rotta allo stesso prezzo a tutte le station: una riga più bassa è un errore che costa soldi e va contestato subito." /></h2>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <NumeroDettaglio etichetta="Da recuperare" valore={`${eur(somma(aperti))} €`} href={link("aperti")} attivo={vista === "aperti"} tono={aperti.length ? "danger" : "ok"} anteprima={anteprima(aperti)} totaleRighe={aperti.length}
             sotto={<Quota valore={somma(aperti)} base={baseAperti} su="del fatturato di quelle station in quei mesi" />}
             guida={{ cosa: "Soldi che mancano nelle righe ancora da contestare.", da: "le fatture Amazon caricate", come: "Somma di (prezzo giusto − prezzo pagato) × rotte, meno le correzioni già arrivate. Percentuale: sul fatturato delle stesse station negli stessi mesi.", perche: "È quanto chiedere ad Amazon." }} />
@@ -60,6 +70,9 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
           <NumeroDettaglio etichetta="Già gestite" valore={gestiti.length} href={link("gestiti")} attivo={vista === "gestiti"} anteprima={anteprima(gestiti)} totaleRighe={gestiti.length}
             sotto={gestiti.length ? <>{eur(somma(gestiti))} €</> : "nessuna"}
             guida={{ cosa: "Righe che hai già segnato come gestite (per esempio: contestate, in attesa della correzione).", da: "il pulsante «Segna gestito» di questa pagina", come: "Restano qui finché nella fattura non arriva la correzione; non contano più nei Controlli.", perche: "Per sapere cosa è già partito." }} />
+          <NumeroDettaglio etichetta="Segnate a mano, aperte" valore={manoAperte.length} href="/fatture-amazon/contestare?vista=aperti#segnate" tono={manoAperte.length ? "danger" : "ok"} anteprima={manoAperte.slice(0, 5).map((x) => [`${x.ds} · ${gg(x.giorno)}`, x.importo === null ? "importo da calcolare" : `${eur(x.importo)} €`])} totaleRighe={manoAperte.length}
+            sotto={manoAperte.length ? <>{eur(manoSoldi.euro)} €{manoSoldi.senzaImporto ? ` · ${manoSoldi.senzaImporto} senza importo` : ""}</> : "nessuna"}
+            guida={{ cosa: "Contestazioni che non vengono dal controllo delle tariffe: le ha segnate una persona, per esempio rotte fatturate con un blocco più corto di quello fatto.", da: "il modulo «Segna una contestazione» in fondo a questa pagina", come: "Si contano quelle non ancora segnate come gestite; gli euro sono la somma degli importi scritti (una senza importo si conta e basta).", perche: "Un errore sulla durata del blocco il sito non lo vede dal prezzo: se non si segna, si dimentica." }} />
         </div>
       </section>
 
@@ -71,6 +84,34 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
           <li>Quando Amazon corregge, nella fattura arriva una riga «Modifiche - voce - stessa voce»: al caricamento la differenza si toglie da sola.</li>
         </ol>
         <p className="text-ink-muted">Il controllo gira a ogni caricamento delle fatture (avviso subito in Importa PDF) e ogni notte (avviso in campanella e sul telefono per ogni riga nuova).</p>
+      </section>
+
+      <section id="segnate" className="scroll-mt-28 space-y-3">
+        <h2 className="text-[19px] font-semibold">Segnate a mano · {manoElenco.length}<Guida cosa="Le contestazioni segnate da una persona, con quello che il sito sa di quel giorno." da="Il modulo in fondo alla pagina; le rotte del giorno vengono dai dati che Amazon dà il giorno dopo (Harmony, scaricati dal giro) e, quando arriva, dalla fattura." come="Per ogni contestazione: che cosa non torna, quanto manca, le rotte di quel giorno per durata del blocco secondo Amazon, il testo da mandare. «Segna gestito» la chiude con una nota; non si cancella." perche="Il controllo delle tariffe guarda il prezzo di una voce. Se una rotta lunga viene pagata come una corta il prezzo della voce è giusto: l'errore lo vede solo chi sa che rotta era." /></h2>
+        {manoElenco.length === 0 ? (
+          <p className="card p-4 text-sm text-ink-muted">{vista === "gestiti" ? "Nessuna contestazione segnata a mano è già gestita." : "Nessuna contestazione segnata a mano."}</p>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {manoElenco.map((x) => (
+              <article key={x.id} className="card space-y-2 p-4 text-sm">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h3 className="text-[16px] font-semibold">{x.ds} · {gg(x.giorno)}</h3>
+                  {x.importo !== null ? <span className="font-mono font-semibold text-danger">{eur(x.importo)} € <span className="font-sans text-xs font-normal text-ink-muted">più IVA</span></span> : <span className="text-xs text-ink-muted">importo da calcolare</span>}
+                </div>
+                <p className="font-semibold">{x.titolo}</p>
+                <p className="whitespace-pre-line">{x.cosa}</p>
+                <dl className="space-y-1 rounded-control bg-surface-sunken p-3">
+                  <div><dt className="inline font-semibold">Amazon, il giorno dopo: </dt><dd className="inline">{x.harmony ? fraseBlocchi(x.harmony) : "le rotte di quel giorno non sono state scaricate."}</dd></div>
+                  <div><dt className="inline font-semibold">In fattura: </dt><dd className="inline">{x.fattura ? <>{fraseBlocchi(x.fattura.blocchi)} ({x.fattura.numeri.map((n, i) => <span key={n}>{i ? ", " : ""}<Link className="font-mono text-brand hover:underline" href={`/fatture-amazon/registro?q=${encodeURIComponent(n)}`}>{n}</Link></span>)})</> : "la fattura di quel giorno non è ancora nel sito."}</dd></div>
+                </dl>
+                <details><summary className="cursor-pointer font-semibold text-brand">Testo da copiare</summary><p className="mt-1 select-all whitespace-pre-line rounded-control bg-surface-sunken p-2 text-xs">{x.testo}</p></details>
+                <p className="text-xs text-ink-muted">Segnata il {x.creataIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}{x.creataDa ? ` da ${x.creataDa}` : ""}{x.chiestaDa ? `, su segnalazione di ${x.chiestaDa}` : ""}.</p>
+                {user.superAdmin && <SegnaCaso controllo="CONTESTA" chiave={x.id} titolo={`${x.ds}, ${gg(x.giorno)}: ${x.titolo}`.slice(0, 200)} stato={statoMano[x.id]} />}
+              </article>
+            ))}
+          </div>
+        )}
+        {manoElenco.length > 1 && <p className="text-sm text-ink-muted">In tutto: {manoElenco.length} contestazioni, {eur(sommaAperte(manoElenco).euro)} € con l&apos;importo scritto.</p>}
       </section>
 
       <section id="elenco" className="space-y-3">
@@ -128,6 +169,15 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
           </div>
         )}
       </section>
+
+      {user.superAdmin && (
+        <Esplodi id="segna" titolo="Segna una contestazione" riassunto="Un errore che il sito non trova da solo: per esempio una rotta fatturata con un blocco più corto.">
+          <div className="space-y-3 px-4 pb-4 md:px-5 md:pb-5">
+            <p className="text-sm text-ink-muted">Scrivi la station, il giorno e che cosa non torna. Il sito ci mette accanto le rotte di quel giorno secondo Amazon e, quando arriva, la fattura.<Guida cosa="Il modulo per segnare a mano una contestazione." da="Quello che scrivi tu." come="Salvata, compare in «Segnate a mano» e conta nei Controlli finché non la segni gestita. Non si cancella: se era sbagliata, segnala gestita scrivendo che non serviva." perche="Chi segue la station se ne accorge e lo scrive; qui resta scritto, con i soldi in gioco, finché Amazon non corregge." /></p>
+            <NuovaContestazione station={DS_FATTURATO} />
+          </div>
+        </Esplodi>
+      )}
     </div>
   );
 }

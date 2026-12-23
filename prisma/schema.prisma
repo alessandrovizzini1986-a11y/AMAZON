@@ -934,6 +934,24 @@ model AmazonInvoiceLine {
   @@index([classe])
 }
 
+// Contestazioni delle fatture Amazon segnate a mano (titolare 23/12/2026): un errore che il controllo delle tariffe non può
+// vedere da solo, per esempio rotte fatturate con un blocco più corto di quello fatto. Il sito tiene cosa non torna e il testo
+// da mandare; lo stato (aperta o gestita) sta in ControlloCaso, controllo CONTESTA, chiave = id. Niente si cancella.
+model ContestazioneFattura {
+  id        String   @id @default(cuid())
+  ds        String // DER1 … DVN1
+  giorno    String // AAAA-MM-GG, giorno del servizio
+  titolo    String
+  cosa      String   @db.Text // cosa non torna, in parole
+  testo     String   @db.Text // testo pronto da mandare ad Amazon
+  importo   Decimal? @db.Decimal(12, 2) // imponibile in gioco; null = non calcolato
+  chiestaDa String? // chi l'ha segnalata (ruolo o nome: resta nel database)
+  creataIl  DateTime @default(now())
+  creataDa  String?
+
+  @@index([ds, giorno])
+}
+
 // File di forecast Amazon (PROF_<wk>_next / _same): per station, data e classe vale l'ultimo caricato
 model ForecastFile {
   id           String          @id @default(cuid())
