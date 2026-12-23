@@ -39,7 +39,7 @@ export const CONFIG_DEFAULTS: Record<
   "forecast.promemoria.utenti": {
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Fatture Soldi → Amazon → Forecast",
+    description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Fatture Amazon → Forecast",
   },
   "telematica.case.station": {
     value: "[\"DER2\",\"GLS\"]",
@@ -119,7 +119,7 @@ export const CONFIG_DEFAULTS: Record<
   "gls.file.utenti": {
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) che, oltre al super admin, caricano ogni giorno i file di GLS (mandato, consegne, ritiri, log, report) in Soldi → GLS → File GLS",
+    description: "Utenti (id) che, oltre al super admin, caricano ogni giorno i file di GLS (mandato, consegne, ritiri, log, report) in GLS → File GLS",
   },
   "widget.attivo": {
     value: "true",

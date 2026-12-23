@@ -47,9 +47,9 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   std: { id: "std", nome: "Query STD-SL dell'agenzia", href: "/personale-buste?scheda=organico#std", zona: "Trascina qui la Query STD-SL dell'agenzia", pagina: "Persone → Buste paga → Somministrati" },
   "certificati-malattia": { id: "certificati-malattia", nome: "Registro dei certificati di malattia", href: "/personale-assenze/certificati#carica", zona: null, pagina: "Persone → Assenze e infortuni → Certificati di malattia" },
   leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica", zona: null, pagina: "Persone → Anagrafica HR completa" },
-  consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: "Soldi → Amazon → Rimborsi → Consuntivo" },
-  forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: "Soldi → Amazon → Forecast" },
-  fatture: { id: "fatture", nome: "Fatture Amazon (PDF)", href: "/fatture-amazon/importa", zona: "Trascina qui i PDF delle fatture", pagina: "Soldi → Amazon → Fatture → Importa" },
+  consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: "Amazon → Rimborsi → Consuntivo" },
+  forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: "Amazon → Forecast" },
+  fatture: { id: "fatture", nome: "Fatture Amazon (PDF)", href: "/fatture-amazon/importa", zona: "Trascina qui i PDF delle fatture", pagina: "Amazon → Fatture → Importa" },
   q8: { id: "q8", nome: "Export Q8", href: "/carburante-telepass/q8", zona: "Trascina qui l'export Q8", pagina: "Soldi → Carburante → Spesa Q8 del mese" },
   telepass: { id: "telepass", nome: "CSV Telepass", href: "/carburante-telepass/telepass", zona: "Trascina qui il CSV Telepass", pagina: "Soldi → Telepass, fuel card e Area C → Telepass del mese" },
   areac: { id: "areac", nome: "Scarico Area C di Telepass", href: "/carburante-telepass/area-c", zona: "Trascina qui lo scarico Area C di Telepass", pagina: "Soldi → Telepass, fuel card e Area C → Area C" },
@@ -61,8 +61,8 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   "mandato-gls": { id: "mandato-gls", nome: "Mandato GLS E3 (E3_AL_ggmmaa.txt)", href: "/costi/gls/mandati", zona: "Trascina qui il mandato GLS del mese", pagina: "Soldi → Costi → Mandati GLS" },
   "gls-verifica": { id: "gls-verifica", nome: "File GLS da verificare (log, Zucchetti, timbrature)", href: "/presenze/gls", zona: "File GLS del mese", pagina: "Persone → Presenze → GLS" },
   presenze: { id: "presenze", nome: "Presenze (tracking, CSV Amazon, Zucchetti)", href: "/presenze/archivio", zona: ZONA_PRESENZE, pagina: "Persone → Presenze → Archivio file" },
-  harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: "Soldi → Amazon → Dati Amazon" },
-  "portale-json": { id: "portale-json", nome: "File dell'estrattore del portale Amazon", href: "/costo-pacco/importa", zona: null, pagina: "Soldi → Amazon → Dati Amazon" },
+  harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: "Amazon → Dati Amazon" },
+  "portale-json": { id: "portale-json", nome: "File dell'estrattore del portale Amazon", href: "/costo-pacco/importa", zona: null, pagina: "Amazon → Dati Amazon" },
 };
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];

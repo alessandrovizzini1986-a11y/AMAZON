@@ -5,11 +5,11 @@ category: "Fatture"
 updated: "2026-12-11"
 ---
 
-Quanto ci costa consegnare un pacco Amazon, per DS, per driver e per periodo, con ricavo e margine per pacco. La pagina è in [Soldi → Amazon → Costo per pacco](/costo-pacco). I pacchi vengono dal portale Amazon (logistics.amazon.it), i costi dal [Conto economico](/conto-economico), i ricavi e le rotte dalle fatture Amazon: niente da inserire due volte.
+Quanto ci costa consegnare un pacco Amazon, per DS, per driver e per periodo, con ricavo e margine per pacco. La pagina è in [Amazon → Costo per pacco](/costo-pacco). I pacchi vengono dal portale Amazon (logistics.amazon.it), i costi dal [Conto economico](/conto-economico), i ricavi e le rotte dalle fatture Amazon: niente da inserire due volte.
 
 **Ogni giorno: il giro del portale Amazon (pochi minuti)**
 
-I dati del portale li scarica il sito, con un solo preferito. Tutto è in [Soldi → Amazon → Dati Amazon](/portale-amazon).
+I dati del portale li scarica il sito, con un solo preferito. Tutto è in [Amazon → Dati Amazon](/portale-amazon).
 
 1. La prima volta, su ogni computer: in [Dati Amazon](/portale-amazon) trascina il pulsante **«FleetDSP – Giro portale»** nella barra dei preferiti. È l'unico preferito Amazon che serve: «Estrattore FleetDSP», «Esploratore portale» e il preferito delle fatture si possono cancellare.
 2. Accedi a logistics.amazon.it con il tuo account (password e 2FA restano solo lì).

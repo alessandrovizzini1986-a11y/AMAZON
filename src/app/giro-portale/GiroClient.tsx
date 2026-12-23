@@ -107,7 +107,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         esito.versionePreferito = await saluta();
         // l'app si è collegata: il sito lo segna (con la versione) e, se nel sito ce n'è una più nuova, a fine giro lo dice
         if (inApp && esito.versionePreferito) { setAppVecchia(appDaAggiornare(versioneApp, ultimaApp)); void registraApp("aperta", versioneApp).catch(() => {}); }
-        if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Soldi → Amazon → Dati Amazon nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
+        if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Amazon → Dati Amazon nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
         // un preferito di prima fa il giro di sempre: gli mancano solo le letture nuove (Harmony), e alla fine si dice come rifarlo
         const preferitoVecchio = esito.versionePreferito < VERSIONE_COMPLETA;
         if (preferitoVecchio && !modoFile) { setVecchio(true); log("Il preferito è di una versione vecchia: faccio il giro di sempre, senza le rotte e i km pagati di Harmony."); }

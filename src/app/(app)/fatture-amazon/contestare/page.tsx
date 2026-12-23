@@ -56,7 +56,7 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Soldi · Amazon · fatture" title="Rotte da contestare" subtitle="Rotte pagate da Amazon meno del giusto: quelle che il sito trova da solo dalla tariffa e quelle segnate a mano. Dove, quando e quanto manca." />
+      <PageHeader eyebrow="Amazon · fatture" title="Rotte da contestare" subtitle="Rotte pagate da Amazon meno del giusto: quelle che il sito trova da solo dalla tariffa e quelle segnate a mano. Dove, quando e quanto manca." />
 
       <section className="space-y-3">
         <h2 className="text-[19px] font-semibold">In sintesi<Guida cosa="Quante righe di fattura hanno una rotta pagata meno del giusto e quanti soldi mancano." da="le fatture Amazon caricate (Importa PDF e storico), dall'anno scorso a oggi" come={`Per ogni riga di rotta: prezzo pagato = imponibile ÷ rotte. Prezzo giusto = il prezzo più pagato per la stessa voce (es. «Standard Parcel - Block of 9 Hours») nelle altre station entro 3 giorni; se nessun'altra station la fa in quei giorni si guarda a 15 e poi a 45 giorni. Da contestare se è più basso di oltre l'${pct}% (i cambi di tariffa normali sono sotto l'${pct}%). Le correzioni già arrivate in fattura («Modifiche - rotta - stessa rotta») si tolgono dalla differenza.`} perche="Amazon paga la stessa rotta allo stesso prezzo a tutte le station: una riga più bassa è un errore che costa soldi e va contestato subito." /></h2>

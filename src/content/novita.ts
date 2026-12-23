@@ -40,7 +40,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
       id: "novita-panoramica", bersaglio: null, titolo: "Una schermata per area",
       testo: ["Quando entri atterri su «Come sta andando?»: quattro numeri, un grafico e una porta per ogni area. In Oggi → Panoramica per area ci sono sette schede: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati, Station.",
         "Ogni scheda risponde a una domanda; sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella, e in fondo ci sono le pagine di sempre, in ordine di domanda. Nei Soldi puoi scegliere una station e toccare un mese: tutta la pagina segue.",
-        "Sul telefono i pulsanti in basso (Oggi, Persone, Mezzi, Soldi) aprono la panoramica di quel gruppo; su PC è la prima riga di ogni menu, «In una schermata». Il Cruscotto resta a un tocco, in Oggi."],
+        "Sul telefono i pulsanti in basso aprono la panoramica del loro gruppo, dove c'è; su PC è la prima riga di ogni menu, «In una schermata». Il Cruscotto resta a un tocco, in Oggi."],
       quando: "Quando vuoi capire come va in dieci secondi, prima di entrare nelle tabelle.",
     },
     vede("/panoramica/station") && {
@@ -73,7 +73,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     },
     giro && {
       id: "novita-preferito", bersaglio: null, titolo: "1. Rifai il preferito, una volta sola",
-      testo: ["Vai in Soldi → Amazon → Dati Amazon e trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti. Poi cancella quello vecchio (tasto destro → Elimina). Ci vuole un minuto.",
+      testo: ["Vai in Amazon → Dati Amazon e trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti. Poi cancella quello vecchio (tasto destro → Elimina). Ci vuole un minuto.",
         "Se ti dimentichi non succede niente di male: con il preferito vecchio il giro si fa lo stesso, solo senza Harmony, e il sito te lo ricorda alla fine del giro e in Dati Amazon finché non lo rifai.",
         "Il preferito resta uno solo e si usa come prima: entri in logistics.amazon.it, lo premi e aspetti «Giro finito»."],
       quando: "Adesso, prima del prossimo giro delle 14.",

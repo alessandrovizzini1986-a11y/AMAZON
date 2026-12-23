@@ -6,14 +6,15 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { getConfigStringArray } from "@/lib/config";
+import { audit } from "@/lib/audit";
 import { festiviAnno } from "@/domain/costi/festivi";
 import { classificaTesto, decodificaGls } from "@/domain/gls/lettoriTxt";
-import { CASELLE, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, eCumulativo, eDiUnGiorno, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, type Casella, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
+import { CASELLE, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, chiaveAssente, eCumulativo, eDiUnGiorno, erroreAssente, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, type Casella, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
 import { importaMandato } from "./mandati";
 import { leggiFileGls, type Letto } from "./leggiFile";
 
 /**
- * I file di GLS E3 caricati in Soldi → GLS → File GLS (docs/gls/SPECIFICA.md, punti 3 e 4). Il file arriva intero (compresso,
+ * I file di GLS E3 caricati in GLS → File GLS (docs/gls/SPECIFICA.md, punti 3 e 4). Il file arriva intero (compresso,
  * a pezzi), il sito lo riconosce **dal contenuto**, lo rilegge e lo ricontrolla da capo, e solo allora scrive: quello che ha
  * detto il browser non conta. L'originale resta per sempre in archivio; un file nuovo per lo stesso giorno prende il posto
  * del vecchio, che resta in archivio come «sostituito». Un file che non passa i suoi controlli resta «da verificare» e non
@@ -177,6 +178,8 @@ export async function giaCaricatiGls(hash: string[]): Promise<string[]> {
 export type FileInArchivio = { id: string; mandato: boolean; nome: string; tipo: string; dal: string | null; al: string | null; stato: string; righe: number | null; frasi: string[]; caricatoDa: string | null; caricatoIl: Date };
 export type StatoFileGls = {
   mese: string; giorni: ReturnType<typeof caselleDeiGiorni>; completi: number; mancanti: number;
+  /** i file segnati a mano «non c'è» nel mese (solo quelli che non sono poi arrivati), con chi li ha segnati */
+  segnati: { giorno: string; tipo: Casella; da: string | null }[];
   forecastFinoAl: string | null; mandatiFinoAl: string | null;
   daVerificare: FileInArchivio[]; recenti: FileInArchivio[]; inArchivio: number;
 };
@@ -184,7 +187,7 @@ export type StatoFileGls = {
 /** Cosa c'è e cosa manca nel mese, giorno per giorno, e gli ultimi file arrivati. `oggi` = AAAA-MM-GG a Roma. */
 export async function statoFileGls(mese: string, oggi: string): Promise<StatoFileGls> {
   const da = `${mese}-01`, a = `${mese}-31`;
-  const [mandato, file, log, report, fc, ultimoMandato, recentiGls, recentiMandati, daVer, quanti] = await Promise.all([
+  const [mandato, file, log, report, fc, ultimoMandato, recentiGls, recentiMandati, daVer, quanti, assenti] = await Promise.all([
     db.mandatoRiga.groupBy({ by: ["data"], where: { data: { gte: da, lte: a } } }),
     db.glsFile.findMany({ where: { stato: "VALIDO", tipo: { in: ["CONSEGNE", "RITIRI_ORARIO", "RITIRI_PANNELLO"] }, dal: { gte: da, lte: a } }, select: { tipo: true, dal: true } }),
     db.glsLogGiro.groupBy({ by: ["data"], where: { data: { gte: da, lte: a } } }),
@@ -195,6 +198,7 @@ export async function statoFileGls(mese: string, oggi: string): Promise<StatoFil
     db.mandatoFile.findMany({ orderBy: { caricatoIl: "desc" }, take: 15, select: { id: true, nomeFile: true, periodoDal: true, periodoAl: true, esito: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
     db.glsFile.findMany({ where: { stato: "DA_VERIFICARE" }, orderBy: { caricatoIl: "desc" }, take: 50, select: { id: true, nome: true, tipo: true, dal: true, al: true, stato: true, righe: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
     db.glsFile.count({ where: { stato: { not: "IN_ARRIVO" } } }),
+    db.glsFileAssente.findMany({ where: { giorno: { gte: da, lte: a } } }),
   ]);
   const presenti = Object.fromEntries(CASELLE.map((c) => [c, new Set<string>()])) as Record<Casella, Set<string>>;
   for (const r of mandato) presenti.MANDATO.add(r.data);
@@ -204,16 +208,31 @@ export async function statoFileGls(mese: string, oggi: string): Promise<StatoFil
   const conFile = new Set(CASELLE.flatMap((c) => [...presenti[c]]));
   const anno = Number(mese.slice(0, 4));
   const festivi = new Set(festiviAnno(anno).filter((f) => (f.station === "TUTTE" || f.station === "GLS") && !/semifestiv/i.test(f.descrizione)).map((f) => f.data));
-  const giorni = caselleDeiGiorni(giorniAttesi(mese, oggi, conFile, festivi), presenti);
+  const giorni = caselleDeiGiorni(giorniAttesi(mese, oggi, conFile, festivi), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+  const chi = new Map(assenti.map((x) => [chiaveAssente(x.giorno, x.tipo), x.segnatoDa]));
   const frasiDi = (d: unknown): string[] => { const x = d as { falliti?: string[]; note?: string[] } | null; return [...(x?.falliti ?? []), ...(x?.note ?? [])]; };
   const daGls = (f: (typeof recentiGls)[number]): FileInArchivio => ({ id: f.id, mandato: false, nome: f.nome, tipo: f.tipo, dal: f.dal, al: f.al, stato: f.stato, righe: f.righe, frasi: frasiDi(f.dettaglio), caricatoDa: f.caricatoDa, caricatoIl: f.caricatoIl });
   const recenti = [...recentiGls.map(daGls), ...recentiMandati.map((f): FileInArchivio => ({ id: f.id, mandato: true, nome: f.nomeFile, tipo: "MANDATO", dal: f.periodoDal || null, al: f.periodoAl || null, stato: f.esito === "OK" ? "VALIDO" : "NON_ENTRATO", righe: null, frasi: f.esito === "OK" ? [] : f.dettaglio.split("\n").slice(0, 3), caricatoDa: f.caricatoDa, caricatoIl: f.caricatoIl }))]
     .sort((x, y) => y.caricatoIl.getTime() - x.caricatoIl.getTime()).slice(0, 40);
   return {
     mese, giorni, completi: giorni.filter((g) => !g.manca.length).length, mancanti: giorni.reduce((t, g) => t + g.manca.length, 0),
+    segnati: giorni.flatMap((g) => g.nonCe.map((tipo) => ({ giorno: g.giorno, tipo, da: chi.get(chiaveAssente(g.giorno, tipo)) ?? null }))).reverse(),
     forecastFinoAl: fc._max.data ?? null, mandatiFinoAl: ultimoMandato._max.data ?? null,
     daVerificare: daVer.map(daGls), recenti, inArchivio: quanti,
   };
 }
 
 export { lunga };
+
+/**
+ * Segna (o toglie) «questo file non c'è» per un giorno: il giorno non risulta più incompleto per quei file. Non tocca nessun
+ * file e nessun numero; se il file poi arriva, vale il file. Chi carica i file può farlo; ogni volta resta nel registro.
+ */
+export async function segnaAssentiGls(giorno: string, tipi: string[], assente: boolean, user: SessionUser, oggi: string): Promise<{ ok: true } | { ok: false; errore: string }> {
+  const errore = erroreAssente(giorno, tipi, oggi);
+  if (errore) return { ok: false, errore };
+  if (assente) await db.glsFileAssente.createMany({ data: tipi.map((tipo) => ({ giorno, tipo, segnatoDa: user.name })), skipDuplicates: true });
+  else await db.glsFileAssente.deleteMany({ where: { giorno, tipo: { in: tipi } } });
+  await audit({ userId: user.id, action: "gls.file.assente", entity: "GlsFileAssente", entityId: giorno, meta: { giorno, tipi, assente } });
+  return { ok: true };
+}

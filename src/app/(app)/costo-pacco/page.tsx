@@ -96,11 +96,11 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
 
   const testa = (
     <>
-      <PageHeader eyebrow="Soldi · Amazon" title="Costo per pacco" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />
+      <PageHeader eyebrow="Amazon" title="Costo per pacco" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />
       <SchedeCpp attiva="/costo-pacco" superAdmin={!!user.superAdmin} />
     </>
   );
-  if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: fai il giro del portale in Soldi → Amazon → Dati Amazon." /></div>;
+  if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: fai il giro del portale in Amazon → Dati Amazon." /></div>;
 
   const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);
   const totali = buone.filter((r) => r.stazione === "TOTALE");

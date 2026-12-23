@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { confermaFileGls, giaCaricatiGls, requireFileGls, riceviParteGls } from "@/lib/gls/file";
+import { confermaFileGls, giaCaricatiGls, requireFileGls, riceviParteGls, segnaAssentiGls } from "@/lib/gls/file";
 import type { Verdetto } from "@/domain/gls/fileGls";
 
 /** Prima di caricare: quali di questi file (dal loro sha256) il sito ha già. Non scrive niente. */
@@ -42,5 +42,14 @@ export async function confermaFile(id: string): Promise<{ ok: true } | { ok: fal
   const user = await requireSuperAdmin();
   const r = await confermaFileGls(String(id));
   if (r.ok) { await audit({ userId: user.id, action: "gls.file.confermato", entity: "GlsFile", entityId: String(id) }); revalidatePath("/gls/file"); }
+  return r;
+}
+
+/** «Questo file non c'è» per un giorno (o il contrario): chi carica i file. Il giorno non risulta più incompleto per quei file. */
+export async function segnaAssenti(giorno: string, tipi: string[], assente: boolean): Promise<{ ok: true } | { ok: false; errore: string }> {
+  const user = await requireFileGls();
+  if (typeof giorno !== "string" || !Array.isArray(tipi) || tipi.length > 6) return { ok: false, errore: "La richiesta non è arrivata bene: riprova." };
+  const r = await segnaAssentiGls(giorno, tipi.map(String), assente === true, user, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }));
+  if (r.ok) revalidatePath("/gls/file");
   return r;
 }

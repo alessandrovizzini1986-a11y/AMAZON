@@ -267,3 +267,48 @@ describe.skipIf(!veri)("file veri del pacchetto (prova di accettazione 4)", () =
     expect([fc.righe.length, fc.righe[0].data, fc.righe[fc.righe.length - 1].data, fc.righe.reduce((t, r) => t + r.fcast, 0)]).toEqual([40, "2026-02-02", "2026-03-27", 177158]);
   }, 60_000);
 });
+
+import { caselleDeiGiorni as caselle, chiaveAssente, erroreAssente, eSabato, NON_ATTESI_IL_SABATO, CASELLE as TUTTE } from "@/domain/gls/fileGls";
+
+describe("file che non ci sono (titolare 23/12/2026)", () => {
+  const vuoti = () => Object.fromEntries(TUTTE.map((c) => [c, new Set<string>()])) as Record<(typeof TUTTE)[number], Set<string>>;
+  it("il sabato consegne e ritiri non si aspettano: con mandato, log e report il giorno è completo", () => {
+    expect(eSabato("2026-12-19")).toBe(true); expect(eSabato("2026-12-18")).toBe(false);
+    const p = vuoti(); for (const c of ["MANDATO", "LOG_GIORNALIERO", "REPORT_GIORNALIERO"] as const) { p[c].add("2026-12-19"); p[c].add("2026-12-18"); }
+    const [ven, sab] = caselle(["2026-12-18", "2026-12-19"], p);
+    expect(sab.manca).toEqual([]); expect(sab.nonPrevisti).toEqual([...NON_ATTESI_IL_SABATO]); expect(sab.nonCe).toEqual([]);
+    // lo stesso buco di venerdì manca davvero
+    expect(ven.manca).toEqual(["CONSEGNE", "RITIRI_ORARIO", "RITIRI_PANNELLO"]); expect(ven.nonPrevisti).toEqual([]);
+    // il mandato di sabato si aspetta come gli altri giorni
+    const q = vuoti(); q.LOG_GIORNALIERO.add("2026-12-19");
+    expect(caselle(["2026-12-19"], q)[0].manca).toEqual(["MANDATO", "REPORT_GIORNALIERO"]);
+  });
+  it("un sabato in cui le stampe arrivano: valgono, e non c'è niente di «non previsto»", () => {
+    const p = vuoti(); for (const c of TUTTE) p[c].add("2026-12-19");
+    const [g] = caselle(["2026-12-19"], p);
+    expect(g.manca).toEqual([]); expect(g.nonPrevisti).toEqual([]); expect(Object.values(g.ha).every(Boolean)).toBe(true);
+  });
+  it("un file segnato «non c'è» non manca più; se poi arriva vale il file; tolta la segnatura torna a mancare", () => {
+    const p = vuoti(); for (const c of ["MANDATO", "LOG_GIORNALIERO", "REPORT_GIORNALIERO", "RITIRI_PANNELLO"] as const) p[c].add("2026-12-18");
+    const segnati = new Set([chiaveAssente("2026-12-18", "CONSEGNE")]);
+    let [g] = caselle(["2026-12-18"], p, segnati);
+    expect(g.nonCe).toEqual(["CONSEGNE"]); expect(g.manca).toEqual(["RITIRI_ORARIO"]);
+    // ogni casella sta in un posto solo: c'è, manca, non c'è, non previsto
+    for (const c of TUTTE) expect([g.ha[c], g.manca.includes(c), g.nonCe.includes(c), g.nonPrevisti.includes(c)].filter(Boolean)).toHaveLength(1);
+    p.CONSEGNE.add("2026-12-18");
+    [g] = caselle(["2026-12-18"], p, segnati);
+    expect(g.ha.CONSEGNE).toBe(true); expect(g.nonCe).toEqual([]);
+    p.CONSEGNE.delete("2026-12-18");
+    [g] = caselle(["2026-12-18"], p);
+    expect(g.manca).toEqual(["CONSEGNE", "RITIRI_ORARIO"]);
+    // la segnatura è di quel giorno e di quel file, non degli altri
+    expect(caselle(["2026-12-17"], vuoti(), segnati)[0].manca).toHaveLength(6);
+  });
+  it("si segna solo un giorno passato e solo una casella vera", () => {
+    expect(erroreAssente("2026-12-19", ["CONSEGNE"], "2026-12-23")).toBeNull();
+    expect(erroreAssente("2026-12-23", ["CONSEGNE"], "2026-12-23")).toMatch(/passato/);
+    expect(erroreAssente("19/12/2026", ["CONSEGNE"], "2026-12-23")).not.toBeNull();
+    expect(erroreAssente("2026-12-19", [], "2026-12-23")).not.toBeNull();
+    expect(erroreAssente("2026-12-19", ["FORECAST_GLS"], "2026-12-23")).not.toBeNull();
+  });
+});

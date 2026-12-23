@@ -9,6 +9,8 @@ import type { Role } from "@prisma/client";
 import { bloccato, FUORI_MENU_SUPER, SOLO_SUPER } from "@/components/navModel";
 import { soloCompliance } from "@/domain/compliance/stato";
 import { CASA_OPERATIONS, soloOperations } from "@/domain/presenze/operations";
+import { can } from "./rbac";
+import { getConfigStringArray } from "./config";
 
 const COOKIE = "fleet_session";
 const SESSION_HOURS = 12;
@@ -96,13 +98,21 @@ const permessiFreschi = cache(async (id: string) => {
   try { return await db.user.findUnique({ where: { id }, select: { superAdmin: true, menuNascosti: true, stazioni: true, deveCambiarePassword: true } }); } catch { return null; }
 });
 
+/**
+ * «File GLS» la apre il titolare e chi è in AppConfig `gls.file.utenti` (la pagina si protegge da sola: `requireFileGls`).
+ * Agli altri la voce non si disegna nel menu: una riga che porta a una pagina che non si apre non serve a nessuno.
+ * Una lettura piccola, una volta per richiesta, e solo per chi la voce potrebbe vederla.
+ */
+const fuoriFileGls = cache(async (id: string): Promise<boolean> => { try { return !(await getConfigStringArray("gls.file.utenti")).includes(id); } catch { return false; } });
+
 export async function requireUser(): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/login");
   const f = await permessiFreschi(session.id);
+  const fuori = !f?.superAdmin && session.role !== "OPERATIONS" && can({ role: session.role }, "forecast.view") && (await fuoriFileGls(session.id)) ? ["/gls/file"] : [];
   // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER.
   // Nemmeno un operations: le sue pagine le decide soloOperations, più sotto (voci nascoste rimaste dal ruolo di prima lo chiuderebbero fuori)
-  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || session.role === "OPERATIONS" ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : [], stazioni: f?.stazioni ?? [], deveCambiarePassword: f?.deveCambiarePassword ?? false };
+  const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || session.role === "OPERATIONS" ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], deveCambiarePassword: f?.deveCambiarePassword ?? false };
   // voce di menu tolta dal super admin: la pagina (e le sue chiamate) non si apre nemmeno scrivendo l'indirizzo a mano
   const percorso = (await headers()).get("x-percorso");
   if (percorso && bloccato(percorso, user.nascosti ?? [])) redirect("/");

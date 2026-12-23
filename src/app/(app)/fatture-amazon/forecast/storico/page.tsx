@@ -26,7 +26,7 @@ export default async function StoricoForecastPage({ searchParams }: { searchPara
   const primaSettimana = d.punti.reduce((m, x) => (x.settimana < m ? x.settimana : m), d.settimanaCorrente);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Amazon · forecast" title="Storico forecast e furgoni"
+      <PageHeader eyebrow="Amazon · forecast" title="Storico forecast e furgoni"
         subtitle="Ogni forecast caricato resta come versione; per il ricavo previsto vale la versione più recente (settimana di emissione del file). Qui vedi come si è mosso il forecast, quanto ci ha preso e quanti furgoni servono per station nelle prossime settimane." />
       {d.punti.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Nessun forecast caricato: caricali in <Link className="underline" href="/fatture-amazon/forecast">Forecast</Link>.</p> : <StoricoClient oggi={d.oggi} n={n} settimanaCorrente={d.settimanaCorrente} versioneInUso={d.versioneInUso} precisione={d.precisione} flotta={d.flotta} stations={d.stations} punti={comprimi(recenti)} reale={reale} primaSettimana={primaSettimana} completo={recenti.length === d.punti.length} />}
     </div>

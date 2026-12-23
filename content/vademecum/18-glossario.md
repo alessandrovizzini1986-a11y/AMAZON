@@ -80,8 +80,8 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **DVIC** | Daily Vehicle Inspection Checklist | Il controllo giornaliero del furgone che il driver fa nell'app di Amazon: la scorecard misura quanti sono fatti bene. |
 | **VSA** | Vehicle Safety Audit | Le verifiche di sicurezza dei furgoni fatte da Amazon: la scorecard misura quante sono superate. |
 | **RTS** | Ritorno in station | Pacco riportato in station non consegnato (cliente assente, attività chiusa, accesso o indirizzo). Dal portale Amazon. |
-| **Costo per pacco** | Costi ÷ pacchi spediti | Quanto costa un pacco Amazon: costi del Conto economico divisi per i pacchi spediti del portale. Pagina Soldi → Amazon → Costo per pacco. |
-| **Giro portale** | Preferito «FleetDSP – Giro portale» | L'unico preferito del browser per il portale logistics.amazon.it: premuto sul portale, il sito scarica da solo pacchi, DNR, rotte, qualità e fatture nuove. Ogni giorno alle 14; si trova in Soldi → Amazon → Dati Amazon. |
+| **Costo per pacco** | Costi ÷ pacchi spediti | Quanto costa un pacco Amazon: costi del Conto economico divisi per i pacchi spediti del portale. Pagina Amazon → Costo per pacco. |
+| **Giro portale** | Preferito «FleetDSP – Giro portale» | L'unico preferito del browser per il portale logistics.amazon.it: premuto sul portale, il sito scarica da solo pacchi, DNR, rotte, qualità e fatture nuove. Ogni giorno alle 14; si trova in Amazon → Dati Amazon. |
 | **Transporter ID** | Codice del driver Amazon | Il codice con cui Amazon riconosce ogni driver (ID addetto alla consegna); il sito lo collega alla persona SIC o STD. |
 | **Settimana Amazon** | Settimana domenica–sabato | Come le fatture e il portale: ha lo stesso numero della settimana ISO (lunedì–domenica) ma comincia un giorno prima. |
 | **OTR Services** | Rimborso pedaggi | Da aprile 2025 la riga dei pedaggi in fattura Amazon si chiama così. |

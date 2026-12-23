@@ -1,13 +1,13 @@
-import { SchedeSezione } from "../SchedeSezione";
+import { SchedeGls } from "../schedeGls";
 
 /**
- * Soldi → GLS: «Controllo giornaliero» e «Giornata tipo» sono due schede di una voce sola del menu (solo super admin).
- * Le schede stanno solo su quelle due pagine: «File GLS» (/gls/file) la apre anche chi carica i file, e non le ha.
+ * Le pagine di GLS sotto /gls: controllo giornaliero e giornata tipo (solo super admin) e File GLS (anche chi carica).
+ * In cima la riga di schede di GLS, la stessa di Mandati, Costi e Presenze GLS: ognuno ci trova le pagine che può aprire.
  */
 export default function GlsLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <SchedeSezione sez="gls" soloSu={["/gls/controllo", "/gls/giornata"]} />
+      <SchedeGls />
       {children}
     </>
   );

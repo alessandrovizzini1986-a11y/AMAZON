@@ -85,7 +85,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Amazon · forecast" title="Forecast" subtitle="Quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
+      <PageHeader eyebrow="Amazon · forecast" title="Forecast" subtitle="Quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
 
 
       {nonSalvati.length > 0 && (

@@ -195,7 +195,7 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Soldi · GLS" title="Controllo giornaliero GLS"
+      <PageHeader eyebrow="GLS" title="Controllo giornaliero GLS"
         subtitle="Il deposito di Castel Maggiore giorno per giorno: quante rotte sono uscite, quanti pacchi e ritiri, quanto è stato consegnato, contro quello che GLS aveva previsto. Amazon qui non c'entra: i due clienti non si sommano mai." />
 
       {ultimo && ultimo.volumi ? (

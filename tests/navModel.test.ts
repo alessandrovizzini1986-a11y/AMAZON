@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Role } from "@prisma/client";
-import { GRUPPI, GRUPPI_DESTRA, SEZIONI, comeVoceMenu, schedeSezione, gruppoAttivo, menuAttivo, menuPer, paginaIniziale, voceAttiva, vociBarra, vociPer } from "@/components/navModel";
+import { GRUPPI, GRUPPI_DESTRA, SEGUE, SEZIONI, SOLO_SUPER, comeVoceMenu, schedeSezione, gruppoAttivo, menuAttivo, menuPer, paginaIniziale, voceAttiva, vociBarra, vociPer } from "@/components/navModel";
 import { can } from "@/lib/rbac";
 import { daFare, stati } from "@/domain/percorsi/percorso";
 
@@ -8,16 +8,16 @@ const RUOLI: Role[] = ["ADMIN", "RESP_MEZZI", "CONTROLLO", "STAGISTA", "DRIVER"]
 
 describe("menu a gruppi", () => {
   it("ogni ruolo vede solo le voci permesse, nei gruppi per tema", () => {
-    expect(menuPer("ADMIN").map((g) => g.label)).toEqual(["Oggi", "Persone", "Mezzi", "Soldi", "Controlli", "Archivio", "Aiuto", "Impostazioni"]);
-    expect(menuPer("CONTROLLO").map((g) => g.label)).toEqual(["Oggi", "Persone", "Soldi", "Archivio", "Aiuto"]);
-    expect(menuPer("RESP_MEZZI").map((g) => g.label)).toEqual(["Oggi", "Mezzi", "Soldi", "Aiuto"]);
+    expect(menuPer("ADMIN").map((g) => g.label)).toEqual(["Oggi", "Amazon", "GLS", "Soldi", "Persone", "Mezzi", "Controlli", "Archivio", "Aiuto", "Impostazioni"]);
+    expect(menuPer("CONTROLLO").map((g) => g.label)).toEqual(["Oggi", "Amazon", "GLS", "Soldi", "Persone", "Archivio", "Aiuto"]);
+    expect(menuPer("RESP_MEZZI").map((g) => g.label)).toEqual(["Oggi", "Amazon", "Soldi", "Mezzi", "Aiuto"]);
     expect(menuPer("DRIVER").flatMap((g) => g.items.map((v) => v.href))).toEqual(["/vehicles"]);
     expect(menuPer("STAGISTA").flatMap((g) => g.items.map((v) => v.href))).toEqual(["/corsi", "/vademecum"]);
     const hrefs = GRUPPI.flatMap((g) => g.voci.map((v) => v.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
-  it("menu corto: al massimo 7 gruppi di lavoro e 7 voci per gruppo nel menu (le sezioni contano uno); Aiuto e Impostazioni a destra", () => {
-    expect(GRUPPI.filter((g) => !GRUPPI_DESTRA.includes(g.id)).length).toBeLessThanOrEqual(7);
+  it("menu corto: al massimo 8 gruppi di lavoro (dal 23/12/2026 Amazon e GLS hanno il loro) e 7 voci per gruppo nel menu (le sezioni contano uno); Aiuto e Impostazioni a destra", () => {
+    expect(GRUPPI.filter((g) => !GRUPPI_DESTRA.includes(g.id)).length).toBeLessThanOrEqual(8);
     for (const g of menuPer("ADMIN")) expect(comeVoceMenu(g).items.length, g.id).toBeLessThanOrEqual(7);
     for (const g of GRUPPI) for (const v of g.voci) if (v.sez) expect(SEZIONI[v.sez], v.href).toBeTruthy();
     expect(GRUPPI.slice(-2).map((g) => g.id)).toEqual(GRUPPI_DESTRA);
@@ -32,8 +32,9 @@ describe("menu a gruppi", () => {
     expect(voceAttiva("/vehicles/listini", voci)?.label).toBe("Listini noleggiatori");
     expect(voceAttiva("/vehicles/abc123", voci)?.label).toBe("Mezzi");
     expect(voceAttiva("/costi/gls", voci)?.label).toBe("Costi GLS");
+    expect(gruppoAttivo("/costi/gls", g)?.id).toBe("gls");
     expect(voceAttiva("/costi/fine-mese", voci)?.label).toBe("Costi del personale");
-    expect(gruppoAttivo("/fatture-amazon/rimborsi", g)?.id).toBe("soldi");
+    expect(gruppoAttivo("/fatture-amazon/rimborsi", g)?.id).toBe("amazon");
     expect(gruppoAttivo("/carburante-telepass/q8", g)?.id).toBe("soldi");
     expect(gruppoAttivo("/personale-buste/controlli", g)?.id).toBe("controlli");
     expect(gruppoAttivo("/personale-buste/archivio", g)?.id).toBe("archivio");
@@ -46,6 +47,65 @@ describe("menu a gruppi", () => {
   });
 });
 
+describe("un gruppo per appalto (titolare 23/12/2026)", () => {
+  const menu = (id: string, nascosti: string[] = []) => comeVoceMenu(menuPer("ADMIN", nascosti).find((g) => g.id === id) ?? { id, label: "", icon: "home", items: [] }).items;
+  it("Amazon e GLS stanno subito dopo Oggi, con dentro le loro pagine; gli indirizzi sono quelli di sempre", () => {
+    expect(menu("amazon").map((v) => [v.label, v.href])).toEqual([["Dati Amazon", "/portale-amazon"], ["Forecast", "/fatture-amazon/forecast"], ["Fatture e fatturato", "/fatture-amazon"], ["Incentivi Peak", "/incentivi-peak"], ["Qualità e sicurezza", "/qualita-amazon"], ["Costo per pacco", "/costo-pacco"]]);
+    expect(menu("gls").map((v) => [v.label, v.href])).toEqual([["Controllo giornaliero", "/gls/controllo"], ["File GLS", "/gls/file"], ["Mandati GLS", "/costi/gls/mandati"], ["Costi GLS", "/costi/gls"], ["Presenze GLS", "/presenze/gls"]]);
+    // in Soldi resta quello che vale per tutti e due gli appalti
+    expect(menu("soldi").map((v) => v.label)).toEqual(["Conto economico", "Quanto costa una rotta", "Costo del personale", "Carburante", "Telepass, fuel card e Area C"]);
+    // nessuna pagina di GLS o di Amazon è rimasta fuori dal menu o in un altro gruppo
+    const fuori = GRUPPI.filter((g) => !["amazon", "gls"].includes(g.id)).flatMap((g) => g.voci.map((v) => v.href));
+    for (const h of ["/gls/controllo", "/gls/giornata", "/gls/file", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/portale-amazon", "/incentivi-peak", "/qualita-amazon", "/costo-pacco", "/fatture-amazon"]) expect(fuori, h).not.toContain(h);
+  });
+  it("il gruppo si accende sulle sue pagine, anche su quelle che stanno in un'altra cartella", () => {
+    const g = menuPer("ADMIN");
+    for (const p of ["/gls/controllo", "/gls/giornata", "/gls/file", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/presenze/gls/zucchetti"]) expect(gruppoAttivo(p, g)?.id, p).toBe("gls");
+    for (const p of ["/portale-amazon", "/portale-amazon/telefono", "/fatture-amazon/contestare", "/fatture-amazon/forecast/storico", "/incentivi-peak", "/qualita-amazon", "/costo-pacco/driver", "/panoramica/amazon"]) expect(gruppoAttivo(p, g)?.id, p).toBe("amazon");
+    // le presenze di Amazon, i costi del personale e il costo di una rotta restano dov'erano
+    expect(gruppoAttivo("/presenze/verifica", g)?.id).toBe("personale");
+    expect(gruppoAttivo("/costi/consuntivo", g)?.id).toBe("soldi");
+    expect(gruppoAttivo("/conto-economico/rotta", g)?.id).toBe("soldi");
+  });
+  it("una voce uscita da un'altra la segue: nascosta quella, nascosta anche lei (nessuno si ritrova una pagina aperta in più)", () => {
+    for (const [figlia, madre] of Object.entries(SEGUE)) {
+      expect(menuPer("ADMIN", [madre]).flatMap((x) => x.items.map((v) => v.href)), figlia).not.toContain(figlia);
+      expect(bloccato(figlia, [madre]), figlia).toBe(true);
+      expect(bloccato(`/api${figlia}/qualcosa`, [madre]), figlia).toBe(true);
+      expect(bloccato(figlia, []), figlia).toBe(false);
+      // la madre è una voce vera, e nasconderne un'altra non tocca la figlia
+      expect(GRUPPI.flatMap((x) => x.voci.map((v) => v.href))).toContain(madre);
+      expect(bloccato(figlia, ["/users"]), figlia).toBe(false);
+    }
+    // lo Zucchetti di GLS segue Presenze GLS, che segue Presenze
+    expect(bloccato("/presenze/gls/zucchetti", ["/presenze"])).toBe(true);
+    expect(bloccato("/presenze/gls/zucchetti", ["/presenze/gls"])).toBe(true);
+    // nascondere solo la figlia non nasconde la madre
+    expect(bloccato("/presenze/verifica", ["/presenze/gls"])).toBe(false);
+    expect(bloccato("/costi/gls", ["/gls/file"])).toBe(false);
+    // le pagine dei numeri di GLS restano del solo titolare e non chiudono File GLS a chi carica
+    expect(SOLO_SUPER).toEqual(expect.arrayContaining(["/gls/controllo", "/gls/giornata"]));
+    expect(bloccato("/gls/file", SOLO_SUPER)).toBe(false);
+    expect(menu("gls", SOLO_SUPER).map((v) => v.href)).toEqual(["/gls/file", "/costi/gls/mandati", "/costi/gls", "/presenze/gls"]);
+  });
+  it("sul telefono i due appalti sono tra i quattro pulsanti in basso", () => {
+    expect(vociBarra("ADMIN").barra.map((b) => [b.label, b.href])).toEqual([["Oggi", "/inizio"], ["Amazon", "/panoramica/amazon"], ["GLS", "/gls/controllo"], ["Soldi", "/panoramica/soldi"]]);
+    // chi non vede la panoramica di Amazon né il controllo giornaliero (non è il titolare) apre la prima pagina che vede
+    expect(vociBarra("ADMIN", 4, SOLO_SUPER).barra.map((b) => [b.label, b.href])).toEqual([["Oggi", "/inizio"], ["Amazon", "/portale-amazon"], ["GLS", "/gls/file"], ["Soldi", "/conto-economico"]]);
+    // un ruolo che non ha niente dei due appalti non vede i gruppi
+    expect(menuPer("DRIVER").map((g) => g.id)).toEqual(["flotta"]);
+  });
+  it("la ricerca trova le pagine dei due appalti con le parole di chi lavora", () => {
+    const p = pagineCercabili("ADMIN");
+    expect(cercaPagine("mandati", p)[0].href).toBe("/costi/gls/mandati");
+    expect(cercaPagine("file gls", p)[0].href).toBe("/gls/file");
+    expect(cercaPagine("badgebox", p).map((x) => x.href)).toContain("/presenze/gls");
+    expect(cercaPagine("zucchetti gls", p).map((x) => x.href)).toContain("/presenze/gls/zucchetti");
+    expect(cercaPagine("costa una rotta", p)[0].href).toBe("/conto-economico/rotta");
+    expect(cercaPagine("giro portale", p).map((x) => x.href)).toContain("/portale-amazon");
+  });
+});
+
 describe("barra del telefono", () => {
   it("al massimo 4 gruppi + Menu; tutte le voci restano raggiungibili dal Menu", () => {
     for (const r of RUOLI) {
@@ -53,7 +113,7 @@ describe("barra del telefono", () => {
       expect(barra.length, r).toBeLessThanOrEqual(4);
       expect(barra.every((b) => vociPer(r).some((v) => v.href === b.href)), r).toBe(true);
     }
-    expect(vociBarra("ADMIN").barra.map((b) => b.label)).toEqual(["Oggi", "Persone", "Mezzi", "Soldi"]);
+    expect(vociBarra("ADMIN").barra.map((b) => b.label)).toEqual(["Oggi", "Amazon", "GLS", "Soldi"]);
   });
   it("Menu attivo quando la pagina non è in un gruppo della barra", () => {
     expect(menuAttivo("/costi/fine-mese", "ADMIN")).toBe(false);
@@ -203,7 +263,10 @@ describe("menu dopo il giro del 18/12/2026", () => {
     expect(menuPer("RESP_MEZZI", nascostiMenu({ nascosti: [] })).flatMap((g) => g.items.map((v) => v.href))).toContain("/dashboard");
     // requireUser le mette in `fuoriMenu` (non tra le nascoste, che non si aprono); il guscio disegna il menu senza, la ricerca le tiene
     const auth = readFileSync("src/lib/auth.ts", "utf8"), guscio = readFileSync("src/components/AppShell.tsx", "utf8");
-    expect(auth).toContain("fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : []");
+    expect(auth).toContain("fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori");
+    // «File GLS» fuori dal menu di chi non carica i file: la pagina si protegge da sola, la voce non deve portare a vuoto
+    expect(auth).toContain('(await fuoriFileGls(session.id)) ? ["/gls/file"] : []');
+    expect(menuPer("ADMIN", nascostiMenu({ nascosti: SOLO_SUPER, fuoriMenu: ["/gls/file"] })).find((g) => g.id === "gls")!.items.map((v) => v.href)).toEqual(["/costi/gls/mandati", "/costi/gls", "/presenze/gls"]);
     expect(guscio).toContain("menuPer(user.role, nelMenu)"); expect(guscio).toContain("pagineCercabili(user.role, user.nascosti)");
   });
   it("nel menu si accende una voce sola: quella della pagina, o quella della sua sezione (punto 14: in Oggi erano accese tutte)", () => {
@@ -219,7 +282,9 @@ describe("menu dopo il giro del 18/12/2026", () => {
     expect(accese("/vehicles/listini", "flotta")).toEqual(["Mezzi"]);
     expect(accese("/telematica/mese", "flotta")).toEqual(["Telematica"]);
     expect(accese("/controlli/totali", "controlli")).toEqual(["Tutti i controlli"]);
-    expect(accese("/costi/gls", "soldi")).toEqual(["Costo del personale"]);
+    expect(accese("/costi/consuntivo", "soldi")).toEqual(["Costo del personale"]);
+    expect(accese("/costi/gls", "soldi")).toEqual([]);
+    expect(accese("/costi/gls", "gls")).toEqual(["Costi GLS"]);
     expect(accese("/cruscotto", "soldi")).toEqual([]);
     // un gruppo disegnato con le voci una per una (Aiuto su PC): accesa solo la pagina, non le sue sorelle di sezione
     expect(accese("/portali", "aiuto", false)).toEqual(["Portali fornitori"]);

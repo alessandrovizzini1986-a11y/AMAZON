@@ -27,7 +27,7 @@ export default async function FatturaPage({ params }: { params: Promise<{ numero
   const puo = can(user, "fatture.annulla");
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Soldi · Amazon · registro" title={f.numero}
+      <PageHeader eyebrow="Amazon · registro" title={f.numero}
         subtitle={`${f.tipo} ${f.ds} del ${gg(f.dataFattura)}, periodo ${gg(f.periodoDa)} – ${gg(f.periodoA)} · ${f.nRighe} righe · imponibile ${eur(f.sommaAvere)} € · da ${f.fonte === "PDF" ? `PDF${f.pdfNome ? ` ${f.pdfNome}` : ""} (il PDF resta sul tuo PC: il sito ne tiene solo le righe)` : "storico del file AGGREGATO (fatt_2026)"}`} />
       <Link href="/fatture-amazon/registro" className="text-sm text-brand underline">← Torna al registro</Link>
       {doppie.length > 0 && (
