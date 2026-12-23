@@ -1286,7 +1286,9 @@ model FlottaCostoMese {
   mezzi        Int?
   canone       Decimal  @db.Decimal(12, 2)
   stimati      Int      @default(0) // mezzi con canone stimato dal sito
-  fonte        String   @default("SITO") // SITO | MAIL
+  parziali     Int      @default(0) // mezzi contati solo per una parte del mese (dal 23/12/2026 il canone è in proporzione ai giorni)
+  senzaCanone  Int      @default(0) // mezzi a noleggio nel mese senza canone nella scheda
+  fonte        String   @default("SITO") // SITO | MAIL | FATTURA
   aggiornatoIl DateTime @default(now())
 
   @@unique([mese, appalto, compagnia])
