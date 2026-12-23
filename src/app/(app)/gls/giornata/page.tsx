@@ -9,7 +9,7 @@ import { COLORI } from "@/components/panoramica/colori";
 import { requireSuperAdmin } from "@/lib/auth";
 import { etichettaMese, isMese, meseSpostato } from "@/lib/mesi";
 import { datiGiornataTipo, mesiGiornataTipo } from "@/lib/gls/controllo";
-import { NOME_GRUPPO, type GruppoMezzo } from "@/domain/gls/controllo";
+import { NOME_GRUPPO, meseAnnoPrima, type GruppoMezzo } from "@/domain/gls/controllo";
 import { NOME_ORARIO, NOME_TRATTO, ORARI, TRATTI, durataScritta, giornataTipo, hhmm, trattiDella, type GiornataTipo, type Tratto } from "@/domain/gls/giornataTipo";
 
 export const dynamic = "force-dynamic";
@@ -43,9 +43,12 @@ export default async function GiornataTipoPage({ searchParams }: { searchParams:
   const mese = isMese(sp.mese) ? sp.mese : predefinito;
   const d = await datiGiornataTipo(`${mese}-01`, `${mese}-31`);
   const tipi = giornataTipo(d.giornate), tot = tipi.find((t) => t.gruppo === "TOTALE") ?? null;
+  // lo stesso mese dell'anno prima, se nel sito c'è: si disegna in trasparenza sotto ogni fascia
+  const mesePrima = meseAnnoPrima(mese), haPrima = mesi.some((m) => m.mese === mesePrima);
+  const prima = haPrima ? giornataTipo((await datiGiornataTipo(`${mesePrima}-01`, `${mesePrima}-31`)).giornate) : [];
   const scelto = tipi.find((t) => t.gruppo === sp.gruppo) ?? tot;
   const nomeMese = etichettaMese(mese).toLowerCase();
-  const tutti = tipi.flatMap((t) => trattiDella(t)), da = tutti.length ? Math.floor((Math.min(...tutti.map((p) => p.da)) - 20) / 60) * 60 : 480, a = tutti.length ? Math.ceil((Math.max(...tutti.map((p) => p.a)) + 20) / 60) * 60 : 1140;
+  const tutti = [...tipi, ...prima].flatMap((t) => trattiDella(t)), da = tutti.length ? Math.floor((Math.min(...tutti.map((p) => p.da)) - 20) / 60) * 60 : 480, a = tutti.length ? Math.ceil((Math.max(...tutti.map((p) => p.a)) + 20) / 60) * 60 : 1140;
   const ore = Array.from({ length: (a - da) / 60 + 1 }, (_, i) => da + i * 60);
   const href = (m: string, g?: string) => `/gls/giornata?mese=${m}${g && g !== "TOTALE" ? `&gruppo=${encodeURIComponent(g)}` : ""}`;
   const fasce = scelto ? [...new Set([...scelto.fasceConsegne, ...scelto.fasceRitiri].map((f) => f.minuti))].filter((m) => m >= da - 60 && m <= a + 60).sort((x, y) => x - y) : [];
@@ -89,12 +92,16 @@ export default async function GiornataTipoPage({ searchParams }: { searchParams:
 
         <section id="fasce" className="card scroll-mt-28 p-4 md:p-5">
           <h2 className="mb-1 text-[19px] font-semibold">La giornata sull&apos;orologio, per tipo di mezzo<Guida cosa="Una fascia per ogni tipo di mezzo: i tratti della giornata, uno dopo l'altro, sull'asse delle ore. Sotto, più sottile, quando si fanno i ritiri." da="Gli stessi orari della tabella qui sotto." come="Carico = dall'arrivo alla partenza. Viaggio = dalla partenza alla prima consegna. Consegne = dalla prima al 95% degli esiti. Rientro = dall'ultima cosa fatta (consegna o ritiro) al rientro in magazzino. Chiusura = dal rientro alla fine del giro. I ritiri si fanno mentre si consegna: per questo hanno una riga loro." perche="A colpo d'occhio si vede chi parte prima, chi finisce prima e chi fa ritiri fino a sera." /></h2>
+          {prima.length > 0 && <p className="mb-2 text-sm text-ink-muted">Sotto ogni fascia, più chiara, la stessa di {etichettaMese(mesePrima).toLowerCase()}: un anno prima{prima[0] ? <> (giornata di {durataScritta(prima[0].giornataMin)}, fine consegne alle {hhmm(prima[0].orari.fineConsegne)})</> : null}.</p>}
           <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">{TRATTI.map((k) => <span key={k} className="inline-flex items-center gap-1.5"><span aria-hidden className="inline-block h-2.5 w-4 rounded-sm" style={{ background: COLORE[k] }} />{NOME_TRATTO[k]}</span>)}</div>
           <div className="flex flex-col gap-3">
             {tipi.map((t) => (
               <div key={t.gruppo} className="grid grid-cols-1 items-center gap-1 md:grid-cols-[150px_1fr]">
                 <div className="text-sm"><b>{nome(t.gruppo)}</b> <span className="text-xs text-ink-muted">· {n(t.giornate)} {t.giornate === 1 ? "giornata" : "giornate"}</span></div>
-                <Fascia t={t} da={da} a={a} />
+                <div className="flex flex-col gap-1">
+                  <Fascia t={t} da={da} a={a} />
+                  {prima.find((x) => x.gruppo === t.gruppo) && <div className="opacity-40" title={`${etichettaMese(mesePrima)}, un anno prima`}><Fascia t={prima.find((x) => x.gruppo === t.gruppo)!} da={da} a={a} /></div>}
+                </div>
               </div>
             ))}
             <div className="grid grid-cols-1 md:grid-cols-[150px_1fr]" aria-hidden><span /><div className="relative h-4 text-[11px] text-ink-muted">{ore.map((m, i) => <span key={m} className={`absolute -translate-x-1/2 ${i % 2 ? "hidden sm:inline" : ""}`} style={{ left: `${((m - da) / (a - da)) * 100}%` }}>{String(m / 60).padStart(2, "0")}</span>)}</div></div>

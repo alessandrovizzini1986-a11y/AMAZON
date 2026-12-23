@@ -9,7 +9,7 @@ import { COLORI } from "@/components/panoramica/colori";
 import { requireSuperAdmin } from "@/lib/auth";
 import { etichettaMese, isMese } from "@/lib/mesi";
 import { datiControlloGls, targheSenzaTipo, totaliPerMezzo } from "@/lib/gls/controllo";
-import { NOME_GRUPPO, chiaveWeek, colorePerformance, frecciaDi, giorniCheNonTornano, gruppiSommati, mesiConRotte, perMezzo, riepilogo, type Freccia, type Riepilogo, type RigaGiorno, type RigaGruppo } from "@/domain/gls/controllo";
+import { NOME_GRUPPO, chiaveWeek, colorePerformance, confrontoGiorno, confrontoPeriodo, frecciaDi, giorniCheNonTornano, giornoAnnoPrima, gruppiSommati, meseAnnoPrima, mesiConRotte, perMezzo, riepilogo, settimanaAnnoPrima, type ConfrontoAnno, type Freccia, type Riepilogo, type RigaGiorno, type RigaGruppo, type Scarto } from "@/domain/gls/controllo";
 import type { Colore } from "@/domain/forecast/soglieRotte";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +43,16 @@ function Tendenza({ g }: { g: Pick<RigaGiorno, "perfMedia5" | "perfTendenza"> })
   if (g.perfMedia5 === null) return <>—</>;
   return <span title={g.perfTendenza === null ? "Mancano dieci giorni buoni per dire se sale o scende" : `${FRECCIA[f!].parola}: ${segno(g.perfTendenza * 100)} punti rispetto ai cinque giorni prima`}>{pc(g.perfMedia5)}{f && <span className="ml-1 whitespace-nowrap text-ink-muted"><span aria-hidden>{FRECCIA[f].segno}</span><span className="sr-only">{FRECCIA[f].parola}</span></span>}</span>;
 }
+
+/** La riga piccola sotto un numero: la differenza sull'anno prima (stessa settimana e stesso giorno della settimana). */
+function SuAnno({ x, dec = 0 }: { x: Scarto | null | undefined; dec?: number }) {
+  if (!x) return null;
+  return <span className="block text-[11px] font-normal text-ink-muted" data-quota title="Rispetto all'anno prima: stessa settimana e stesso giorno della settimana">{segno(x.diff, dec)}{x.pct !== null ? ` (${segno(x.pct * 100)}%)` : ""}</span>;
+}
+function SuAnnoPunti({ x }: { x: number | null | undefined }) {
+  return x == null ? null : <span className="block text-[11px] font-normal text-ink-muted" data-quota title="Punti di differenza sull'anno prima">{segno(x * 100)} punti</span>;
+}
+const ND = <span className="block text-[11px] font-normal text-ink-muted" data-quota title="L'anno prima quel giorno il deposito non ha lavorato (festa o sciopero)">n.d.</span>;
 
 type Stato = "fatto" | "futuro" | "oggi" | "chiuso" | "manca";
 /** Che cosa è un giorno per la pagina: con il mandato, chiuso (forecast 0), di oggi o futuro, oppure passato e senza mandato. */
@@ -91,6 +101,11 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
   /** I mezzi usciti scritti nel report per quel tipo, se il report li ha: per dire quando sono diversi dalle rotte. */
   const delReport = (g: RigaGiorno, x: RigaGruppo) => (x.gruppo === "NON ABBINATO" || x.gruppo === "TERZI" ? null : g.report?.mezzi?.[x.gruppo] ?? null);
   const col = (g: RigaGiorno) => colorePerformance(g.volumi?.performance, d.soglie);
+  // confronto con l'anno prima: c'è solo quando del giorno, della settimana o del mese di un anno prima il mandato è nel sito
+  const perData = new Map(d.righe.map((g) => [g.data, g]));
+  const suAnno = (g: RigaGiorno) => confrontoGiorno(g, perData);
+  const totPrima = confrontoPeriodo(tot, week ? d.righe.filter((g) => chiaveWeek(g.data) === settimanaAnnoPrima(week)) : d.righe.filter((g) => g.data.startsWith(meseAnnoPrima(mese))));
+  const haAnnoPrima = periodo.some((g) => { const c = suAnno(g); return c !== null; }) || totPrima !== null;
   const disegno = periodo.filter((g) => g.operativo && g.volumi), passo = Math.max(1, Math.ceil(disegno.length / 8));
   const etichetta = (g: RigaGiorno, i: number) => (i % passo === 0 ? corta(g.data) : "");
   // le settimane del periodo, dalla più recente: i giorni e poi la loro riga di riepilogo
@@ -107,20 +122,20 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
   };
 
   const Riga = ({ g }: { g: RigaGiorno }) => {
-    const st = statoDi(g, oggi), v = g.volumi;
+    const st = statoDi(g, oggi), v = g.volumi, ca = suAnno(g);
     return (
       <tr className={st === "fatto" ? "" : "text-ink-muted"}>
         <td>{g.week}</td><td className="whitespace-nowrap">{g.giorno} {corta(g.data)}</td>
         <td className="text-right">{g.fcast === 0 ? "chiuso" : n(g.fcast)}{g.scostamentoPct !== null && <span className="block text-[11px] text-ink-muted" data-quota>{segno(g.scostamentoPct * 100)}%</span>}</td>
         {v ? (<>
-          <td className="text-right font-semibold" title={dettaglioRotte(g).join("\n") || undefined}>{n(v.rotte)}</td>
-          <td className="text-right">{n(v.affidate)}</td><td className="text-right">{n(v.affidatePerRotta, 1)}</td>
-          <td className="text-right">{n(v.ritiriAffidati)}</td><td className="text-right">{n(v.ritiriPerRotta, 1)}</td><td className="text-right">{n(v.totalePerRotta, 1)}</td>
+          <td className="text-right font-semibold" title={dettaglioRotte(g).join("\n") || undefined}>{n(v.rotte)}{ca === "nd" ? ND : <SuAnno x={ca?.rotte} />}</td>
+          <td className="text-right">{n(v.affidate)}{ca === "nd" ? ND : <SuAnno x={ca?.affidate} />}</td><td className="text-right">{n(v.affidatePerRotta, 1)}{ca !== "nd" && <SuAnno x={ca?.perRotta} dec={1} />}</td>
+          <td className="text-right">{n(v.ritiriAffidati)}{ca === "nd" ? ND : <SuAnno x={ca?.ritiri} />}</td><td className="text-right">{n(v.ritiriPerRotta, 1)}</td><td className="text-right">{n(v.totalePerRotta, 1)}</td>
         </>) : (
           <td colSpan={6} className="text-center">{st === "manca" ? <Link href={`/gls/file?mese=${g.data.slice(0, 7)}`} className="font-semibold text-brand underline">— manca il mandato: caricalo</Link> : st === "chiuso" ? "— deposito chiuso" : st === "oggi" ? "— il mandato di oggi arriva domani" : "— deve ancora venire"}</td>
         )}
         <td className="text-right">{n(g.report?.backlog9002)}</td>
-        <td className="text-right" title={dettaglioPerf(g).join("\n") || undefined}>{v ? <span className="inline-flex items-center justify-end gap-1.5"><Semaforo colore={col(g)} />{pc(v.performance)}</span> : "—"}</td>
+        <td className="text-right" title={dettaglioPerf(g).join("\n") || undefined}>{v ? <span className="inline-flex items-center justify-end gap-1.5"><Semaforo colore={col(g)} />{pc(v.performance)}</span> : "—"}{ca === "nd" ? ND : <SuAnnoPunti x={ca?.performance} />}</td>
         <td className="text-right"><Tendenza g={g} /></td>
         <td className="text-right">{(st === "futuro" || st === "oggi") ? prevista(g) : ""}</td>
         <td className="whitespace-nowrap text-right" title={dettaglioAssenze(g).join("\n") || undefined}>{testoAssenze(g)}</td>
@@ -138,18 +153,18 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
       </tr>
     );
   })}</>);
-  const RigaTotale = ({ t, nome, classe }: { t: Riepilogo; nome: string; classe: string }) => (
+  const RigaTotale = ({ t, nome, classe, c = null }: { t: Riepilogo; nome: string; classe: string; c?: ConfrontoAnno | null }) => (
     <tr className={classe}>
       <td colSpan={2}>{nome} <span className="font-normal text-ink-muted">· {n(t.giorniOperativi)} {t.giorniOperativi === 1 ? "giorno operativo" : "giorni operativi"}</span></td>
       <td className="text-right">{n(t.fcast)}{t.scostamentoPct !== null && <span className="block text-[11px] font-normal text-ink-muted" data-quota>{segno(t.scostamentoPct * 100)}%</span>}</td>
-      <td className="text-right">{t.giorniConMandato ? n(t.rotte) : "—"}</td><td className="text-right">{t.giorniConMandato ? n(t.affidate) : "—"}</td><td className="text-right">{n(t.affidatePerRotta, 1)}</td>
-      <td className="text-right">{t.giorniConMandato ? n(t.ritiriAffidati) : "—"}</td><td className="text-right">{n(t.ritiriPerRotta, 1)}</td><td className="text-right">{n(t.totalePerRotta, 1)}</td>
-      <td></td><td className="text-right">{pc(t.performance)}</td><td></td><td></td><td></td>
+      <td className="text-right">{t.giorniConMandato ? n(t.rotte) : "—"}<SuAnno x={c?.rotte} /></td><td className="text-right">{t.giorniConMandato ? n(t.affidate) : "—"}<SuAnno x={c?.affidate} /></td><td className="text-right">{n(t.affidatePerRotta, 1)}<SuAnno x={c?.perRotta} dec={1} /></td>
+      <td className="text-right">{t.giorniConMandato ? n(t.ritiriAffidati) : "—"}<SuAnno x={c?.ritiri} /></td><td className="text-right">{n(t.ritiriPerRotta, 1)}</td><td className="text-right">{n(t.totalePerRotta, 1)}</td>
+      <td></td><td className="text-right">{pc(t.performance)}<SuAnnoPunti x={c?.performance} /></td><td></td><td></td><td></td>
     </tr>
   );
   /** Sul telefono: una scheda per giorno, con i numeri che contano e il resto da aprire. */
   const Scheda = ({ g }: { g: RigaGiorno }) => {
-    const st = statoDi(g, oggi), v = g.volumi;
+    const st = statoDi(g, oggi), v = g.volumi, ca = suAnno(g);
     return (
       <li className={`rounded-control border border-line p-3 ${st === "fatto" ? "" : "text-ink-muted"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -159,6 +174,7 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
         {v ? (<>
           <p className="mt-1 text-sm"><b>{n(v.rotte)}</b> rotte · <b>{n(v.affidate)}</b> pacchi{g.scostamentoPct !== null ? <> ({segno(g.scostamentoPct * 100)}% sul previsto)</> : null} · <b>{n(v.ritiriAffidati)}</b> ritiri</p>
           <p className="text-sm text-ink-muted">Per rotta: {n(v.affidatePerRotta, 1)} pacchi, {n(v.ritiriPerRotta, 1)} ritiri, {n(v.totalePerRotta, 1)} in tutto</p>
+          {ca === "nd" ? <p className="text-sm text-ink-muted">Un anno prima ({lunga(giornoAnnoPrima(g.data)!)}) il deposito non ha lavorato.</p> : ca ? <p className="text-sm text-ink-muted">Sull&apos;anno prima ({corta(giornoAnnoPrima(g.data)!)}): {segno(ca.rotte.diff, 0)} rotte, {segno(ca.affidate.diff, 0)} pacchi{ca.affidate.pct !== null ? ` (${segno(ca.affidate.pct * 100)}%)` : ""}{ca.performance !== null ? `, consegnato ${segno(ca.performance * 100)} punti` : ""}</p> : null}
           <details className="mt-1 text-sm">
             <summary className="cursor-pointer text-brand">Media 5 giorni <Tendenza g={g} /> · 9002: {n(g.report?.backlog9002)} · {assenzeScritte(g)}</summary>
             <ul className="mt-1 flex flex-col gap-0.5 text-ink-muted">{[...dettaglioPerf(g), ...dettaglioRotte(g), ...dettaglioAssenze(g)].map((x) => <li key={x}>{x}</li>)}</ul>
@@ -278,6 +294,7 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
           </div>
         )}
         <p className="mb-3 hidden text-xs text-ink-muted md:block">Passa il mouse su rotte, performance e assenze per il dettaglio.</p>
+        {haAnnoPrima && <p id="anno-prima" className="mb-3 rounded-control border border-line bg-surface px-3 py-2 text-sm"><b>Sotto ogni numero, in piccolo, la differenza sull&apos;anno prima.</b> Il confronto è con lo stesso giorno della settimana della stessa settimana dell&apos;anno (il martedì della settimana 10 con il martedì della settimana 10), non con la stessa data: così non si confronta un lunedì con una domenica. Le righe di riepilogo confrontano settimana con settimana e mese con mese. «n.d.» = un anno prima quel giorno il deposito non ha lavorato. La settimana 53 non ha confronto negli anni che ne hanno 52.</p>}
 
         <div className="relative hidden overflow-x-auto md:block">
           <table className="table-base text-[13px] [&_td]:px-1.5 [&_th]:px-1.5 [&_th]:normal-case [&_th]:tracking-normal" data-tabella="larga" data-tabella-intera>
@@ -298,10 +315,10 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
               <ThSpiegato className="text-right" cosa="Malattie · ferie · permessi (· altro) degli autisti quel giorno." come="Come sono scritti nel report. Al passaggio del mouse: ogni voce in % sull'organico del giorno, e i presenti. «Altro» comprende anche cose che non sono assenze (affiancamenti)." da="Il report giornaliero del deposito.">Assenze</ThSpiegato>
             </tr></thead>
             <tbody>
-              {blocchi.map((b) => [...b.giorni.flatMap((g) => [<Riga key={g.data} g={g} />, diviso ? <RigheGruppi key={`${g.data}-m`} g={g} /> : null]), !week && b.tot.giorniConMandato > 0 ? <RigaTotale key={b.w} t={b.tot} nome={`Settimana ${Number(b.w.slice(6))}`} classe="bg-surface font-semibold" /> : null])}
+              {blocchi.map((b) => [...b.giorni.flatMap((g) => [<Riga key={g.data} g={g} />, diviso ? <RigheGruppi key={`${g.data}-m`} g={g} /> : null]), !week && b.tot.giorniConMandato > 0 ? <RigaTotale key={b.w} t={b.tot} nome={`Settimana ${Number(b.w.slice(6))}`} classe="bg-surface font-semibold" c={confrontoPeriodo(b.tot, d.righe.filter((g) => chiaveWeek(g.data) === settimanaAnnoPrima(b.w)))} /> : null])}
               {!giorni.length && <tr><td colSpan={14} className="py-6 text-center text-ink-muted">Per questo periodo non c&apos;è ancora niente.</td></tr>}
             </tbody>
-            <tfoot><RigaTotale t={tot} nome="Totale" classe="font-bold" /></tfoot>
+            <tfoot><RigaTotale t={tot} nome="Totale" classe="font-bold" c={totPrima} /></tfoot>
           </table>
         </div>
 
