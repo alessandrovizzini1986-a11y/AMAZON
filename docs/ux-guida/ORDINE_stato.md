@@ -1,0 +1,54 @@
+# Ordine del sito: a che punto è il lavoro
+
+*Questo file serve a chi riprende il lavoro (la stessa sessione dopo una pausa, o una sessione di riserva). Si aggiorna a ogni
+passo. Il prompt di lavoro è `PROMPT_ordine_sito.md`; il verbale finale sarà `ORDINE_2026-12-23.md`.*
+
+## Chi lavora
+
+Una sessione sola alla volta. Prima di toccare qualcosa:
+
+```
+NEON_URL=… node scripts/battito-sessione-neon.mjs ordine-sito leggi
+```
+
+- ultima riga `FINITO` → non c'è niente da fare;
+- ultima riga con meno di 180 minuti → qualcuno sta lavorando: non fare niente;
+- ultima riga `PRESO_IN_CARICO` scritta da un'altra sessione → il lavoro è suo: non fare niente;
+- altrimenti prendi in carico (`scrivi <chi> PRESO_IN_CARICO "…"`) e poi scrivi un battito `IN_CORSO` a ogni passo.
+
+Il titolare ha chiesto (23/12/2026) che il lavoro riparta da solo dopo ogni limite fino alle 13:00 del 24/12/2026 (ora
+italiana) e che, se la sessione principale resta ferma, continui una sessione di riserva. Dopo le 13:00 non si riparte più da
+soli.
+
+## Passi
+
+| # | Passo | Stato |
+|---|---|---|
+| 1 | Prompt di lavoro (`PROMPT_ordine_sito.md`) | fatto |
+| 2 | Misura di tutte le pagine (telefono e computer) e uso vero di dicembre | fatto (numeri nel verbale) |
+| 3 | Studio: una scheda per pagina, cinque letture di traverso, proposte, verifica avversaria, piano | in corso |
+| 4 | Verbale `ORDINE_2026-12-23.md` e piano `ordine/piano.json` nel repo | da fare |
+| 5 | Correzioni del gruppo «si fa subito», un pacchetto alla volta, ognuno provato e pubblicato | da fare |
+| 6 | Risposta al titolare: cosa è cambiato, cosa decide lui | da fare |
+
+## Come si fa il passo 3, se va rifatto da capo
+
+Un workflow con: dieci lettori per area (Oggi; Amazon fatture; Amazon dati; GLS; Soldi; Persone; Presenze; Mezzi; Controlli e
+archivio; Aiuto), ognuno con la scheda di ogni pagina della sua area; cinque lettori di traverso (menu e nomi; tutti i
+caricamenti; lo stesso numero in più pagine; i lavori che si ripetono; avvisi, semafori e «cosa manca»); tre sintesi per
+principio e un elenco solo; verifica avversaria a gruppi; un critico che dice cosa manca; un piano a pacchetti. Tutti in sola
+lettura.
+
+## Come si fa il passo 5
+
+- Solo le proposte con cestino «subito» e verdetto «sì» o «con correzioni» (applicando le correzioni). Quelle «titolare» restano
+  domande per lui: non si fanno.
+- Un pacchetto alla volta: modifica, `npx tsc --noEmit -p .`, `npx vitest run`, prova in locale su computer (1280) e telefono
+  (390): nessuno scorrimento di lato, nessun errore di pagina. Poi commit e `scripts/pubblica-pr.sh "titolo" corpo.md`.
+- Se un test non passa e non è chiaro perché, o c'è un dubbio su un numero o su chi vede cosa: non si pubblica. Si lascia il
+  ramo com'è e si scrive qui cosa è successo.
+- Dopo ogni pacchetto: una riga qui sotto e un battito.
+
+## Diario
+
+- 23/12/2026 sera: prompt scritto, 114 pagine misurate, studio lanciato.
