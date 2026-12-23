@@ -120,6 +120,13 @@ export function leggiFileCensimento(fogli: { nome: string; righe: Cella[][] }[])
   return { risposte, problemi };
 }
 
+/**
+ * Quando è stato caricato l'ultimo file. Contano solo le righe con una risposta (l'uso): segnare un passo su una SIM che non
+ * aveva ancora una riga ne crea una con la data di adesso, ma nessuno ha caricato niente.
+ */
+export const ultimoCaricamento = (rec: { uso: string | null; caricatoIl: Date }[]): Date | null =>
+  rec.reduce<Date | null>((m, r) => (r.uso && (!m || r.caricatoIl > m) ? r.caricatoIl : m), null);
+
 export type RecordCensimento = { numero: string; station: string | null; uso: Uso | null; assegnatoA: string | null; ruolo: string | null; note: string | null; compilatoDa: string | null; altre: string | null };
 
 /**

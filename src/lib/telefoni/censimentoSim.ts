@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { giroCensimento, valutaCensimento, type Uso } from "@/domain/telefoni/censimentoSim";
+import { giroCensimento, ultimoCaricamento, valutaCensimento, type Uso } from "@/domain/telefoni/censimentoSim";
 
 /** Il quadro del censimento SIM: le SIM del sito (Wind e file delle station) con le risposte caricate. */
 export async function quadroCensimento(oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })) {
@@ -9,7 +9,7 @@ export async function quadroCensimento(oggi = new Date().toLocaleDateString("sv-
     db.sim.findMany({ select: { numero: true, iccid: true, station: true, assegnatario: true, inWind: true } }),
     db.simCensimento.findMany(),
   ]);
-  const ultimo = rec.reduce<Date | null>((m, r) => (!m || r.caricatoIl > m ? r.caricatoIl : m), null);
+  const ultimo = ultimoCaricamento(rec);
   // le risposte di un giro vecchio non valgono (si ricomincia ogni 6 mesi); i passi di chiusura invece restano
   const vale = (d: Date) => !giro.soglia || d.toISOString().slice(0, 10) >= giro.soglia;
   const v = valutaCensimento(sim, rec.map((r) => ({ ...r, ...(vale(r.caricatoIl) ? {} : { uso: null, assegnatoA: null, ruolo: null, note: null, compilatoDa: null, altre: null, station: null }), uso: (vale(r.caricatoIl) ? r.uso : null) as Uso | null, faseIl: r.faseIl ? r.faseIl.toISOString().slice(0, 10) : null })));

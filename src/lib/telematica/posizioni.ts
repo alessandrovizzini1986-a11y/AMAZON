@@ -5,7 +5,7 @@ import { accediFlottaweb, leggiFlottaweb } from "./flottaweb";
 import { accediTarga, leggiTarga } from "./targa";
 
 export type Posizione = { fonte: Fonte; targa: string; nome: string; lat: number; lon: number; velocita: number; quando: string | null; stato: string; station: string | null; autista: string | null };
-export type EsitoPosizioni = { posizioni: Posizione[]; errori: { fonte: Fonte; messaggio: string }[]; lettoIl: string };
+export type EsitoPosizioni = { posizioni: Posizione[]; errori: { fonte: Fonte; messaggio: string; /** dove si è fermata: "credenziali" = mancano utente e password */ passo: string | null }[]; lettoIl: string };
 
 export const targaPulita = (t: unknown) => String(t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const num = (x: unknown) => (typeof x === "number" ? x : Number(x) || 0);
@@ -74,7 +74,7 @@ export async function posizioniLive(): Promise<EsitoPosizioni> {
   const posizioni: Posizione[] = [], errori: EsitoPosizioni["errori"] = [];
   esiti.forEach((e, i) => {
     if (e.status === "fulfilled") posizioni.push(...e.value.map((p) => ({ ...p, station: station.get(p.targa) ?? null })));
-    else errori.push({ fonte: fonti[i], messaggio: e.reason instanceof Error ? e.reason.message : "Lettura non riuscita" });
+    else errori.push({ fonte: fonti[i], messaggio: e.reason instanceof Error ? e.reason.message : "Lettura non riuscita", passo: e.reason instanceof ErroreTelematica ? e.reason.passo : null });
   });
   posizioni.sort((a, b) => (a.station ?? "ZZ").localeCompare(b.station ?? "ZZ") || a.targa.localeCompare(b.targa));
   return { posizioni, errori, lettoIl: new Date().toISOString() };

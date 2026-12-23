@@ -124,7 +124,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         <details className="mt-6">
           <summary className="cursor-pointer font-semibold text-sm text-brand">Modifica dati veicolo</summary>
           <div className="mt-3">
-            <VehicleForm action={updateVehicleAction.bind(null, vehicle.id)} stations={stations} vehicle={vehicle} />
+            <VehicleForm action={updateVehicleAction.bind(null, vehicle.id)} stations={stations} vehicle={vehicle} puoAggiornare={can(user, "import.run")} />
           </div>
         </details>
       )}

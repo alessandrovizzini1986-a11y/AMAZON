@@ -89,7 +89,7 @@ export async function updateVehicleAction(vehicleId: string, formData: FormData)
   }
 
   const data = parseVehicleForm(formData);
-  // il cambio stazione passa dal modulo movimentazione (con approvazione), non da qui
+  // la station non si cambia da qui: la cambia la Lista Targhe (per i mezzi di proprietà, chi gestisce il sito)
   data.stationId = before.stationId;
 
   await db.vehicle.update({ where: { id: vehicleId }, data });

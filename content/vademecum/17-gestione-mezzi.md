@@ -119,7 +119,7 @@ Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condi
 
 ### Costo dei furgoni per noleggiatore ([/vehicles/costi](/vehicles/costi), Mezzi → Costo per noleggiatore)
 
-È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni compagnia di noleggio nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per stazione](/dashboard#costo-flotta). **Copia per la mail** la prepara già pronta da incollare.
+È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni noleggiatore nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per stazione](/dashboard#costo-flotta), in una sezione da aprire. **Copia per la mail** la prepara già pronta da incollare.
 
 Come conta i mezzi che non ci sono stati tutto il mese (da dicembre 2026):
 

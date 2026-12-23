@@ -22,6 +22,7 @@ import { giustifica, riapri, righeNascoste } from "./actions";
 import { GuidaCarburante } from "./GuidaCarburante";
 import { LinkPagina } from "./LinkPagina";
 import { PannelloDati } from "./PannelloDati";
+import { datiMancanti, fileQ8Corto, fraseCarburante } from "./sintesi";
 import {
   abilitata, EVENTO_DATI, EVENTO_GUIDA, MOTIVI_GIUSTIFICA, MOTIVO_CON_NOTA, NOME_PANNELLO, PAGINE, STILE_STATO,
   euro, giornoBreve, giornoLungo, litri, litriConSegno, quando, type DatiVista, type MotivoGiustifica, type RigaVista,
@@ -137,22 +138,20 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
   const nascoste = { regolari: conteggi.regolari, nonVerificabili: conteggi.nonVerificabili };
   const scopeCopertura = useMemo(() => dati.copertura.filter((c) => f.flotta === "TUTTE" || c.flotta === f.flotta), [dati.copertura, f.flotta]);
   // zero anomalie non è "tutto a posto" se mancano i pagamenti Q8 o dei giorni di telematica
-  const incompleto = riepilogo.pagamentiQ8 === 0 ? "nessuna transazione Q8 da confrontare" : scopeCopertura.some((c) => c.targa.giorniScaricati < c.targa.giorniDaScaricare) ? "mancano giorni di telematica" : null;
+  const righeContate = Object.values(riepilogo.perStato).reduce((t, n) => t + n, 0);
+  const mancano = datiMancanti(scopeCopertura, dati.mese, new Date().toISOString().slice(0, 10));
+  const incompleto = riepilogo.pagamentiQ8 === 0 ? "nessuna transazione Q8 da confrontare" : mancano;
   const tonoAnomalie = riepilogo.anomalie ? "danger" : incompleto ? "neutro" : "ok";
 
   // avvisi su quello che manca per un incrocio completo
   const avvisi = useMemo(() => {
     const out: Avviso[] = [];
-    const [a, m] = dati.mese.split("-").map(Number);
-    const ultimoDelMese = `${dati.mese}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`;
-    const meseFinito = new Date().toISOString().slice(0, 10) > ultimoDelMese;
-    // un file che finisce 1-2 giorni prima può essere solo un fine mese senza rifornimenti: si avvisa da 3 giorni in su
-    const sogliaFile = new Date(Date.UTC(a, m - 1, new Date(Date.UTC(a, m, 0)).getUTCDate() - 2)).toISOString().slice(0, 10);
+    const oggi = new Date().toISOString().slice(0, 10);
     const versoQ8 = (testo: string) => <LinkPagina href={PAGINE.q8} nascosti={nascosti}>{testo}</LinkPagina>;
     const versoMese = (testo: string) => <LinkPagina href={`${PAGINE.mese}?mese=${dati.mese}`} nascosti={nascosti}>{testo}</LinkPagina>;
     for (const c of scopeCopertura) {
       if (c.q8.transazioni === 0) out.push({ tono: "warn", testo: <><b>{c.flotta}</b>: il file Q8 di {meseMin} non è caricato. {versoQ8(`Caricalo da ${percorsoMenu(PAGINE.q8)}`)}</> });
-      else if (meseFinito && c.q8.ultimoGiorno && c.q8.ultimoGiorno < sogliaFile) out.push({ tono: "info", testo: <><b>{c.flotta}</b>: il file Q8 caricato arriva al {giornoLungo(c.q8.ultimoGiorno)}: i rifornimenti dopo quel giorno risultano non verificabili. {versoQ8(`Carica il file completo da ${percorsoMenu(PAGINE.q8)}`)}</> });
+      else if (fileQ8Corto(c.q8, dati.mese, oggi)) out.push({ tono: "info", testo: <><b>{c.flotta}</b>: il file Q8 caricato arriva al {giornoLungo(c.q8.ultimoGiorno)}: i rifornimenti dopo quel giorno risultano non verificabili. {versoQ8(`Carica il file completo da ${percorsoMenu(PAGINE.q8)}`)}</> });
       const giorni = c.targa.giorniDaScaricare - c.targa.giorniScaricati;
       if (giorni > 0) out.push({ tono: "warn", testo: <><b>{c.flotta}</b>: {num(giorni)} {giorni === 1 ? "giorno" : "giorni"} di {meseMin} senza telematica scaricata. {versoMese(`Scaricali da ${percorsoMenu(PAGINE.mese)}`)}</> });
       // "da completare" con la stessa regola del pulsante di Furgoni → Il mese: dettaglio assente o senza coordinate
@@ -183,7 +182,7 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
 
   return (
     <div className="flex flex-col gap-4">
-      {/* filtri: una riga che va a capo sul telefono */}
+      {/* mese, flotta e targa: tutti i numeri della pagina dipendono da qui, quindi restano sopra */}
       <div className="card flex flex-col gap-3 p-4" data-guida="filtri">
         <div className="flex flex-wrap items-end gap-3">
           <SelettoreMese value={dati.mese} onChange={cambiaMese} ricorda={false} mesiAvanti={0} />
@@ -206,36 +205,14 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
             <a className="btn-secondary" href={exportHref("csv")}>CSV</a>
           </div>
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.regolari} onChange={(e) => cambia({ regolari: e.target.checked })} />Mostra anche i regolari <span className="text-ink-muted">({num(nascoste.regolari)})</span></label>
-          <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.nonVerificabili} onChange={(e) => cambia({ nonVerificabili: e.target.checked })} />Mostra i non verificabili <span className="text-ink-muted">({num(nascoste.nonVerificabili)})</span></label>
-          <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.archiviate} onChange={(e) => cambia({ archiviate: e.target.checked })} />Mostra archiviate <span className="text-ink-muted">({num(archiviate)})</span></label>
-        </div>
         {cambioMese && <p className="text-sm text-ink-muted" role="status">Carico il mese scelto: il calcolo richiede qualche secondo…</p>}
       </div>
 
-      {avvisi.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label="Cosa manca per un incrocio completo">
-          {avvisi.map((a, k) => (
-            <li key={k} className={`flex gap-2 rounded-control border px-3 py-2 text-sm ${a.tono === "warn" ? "border-warn/30 bg-warn-soft text-[#6b4000]" : "border-info/30 bg-info-soft text-ink"}`}>
-              <span aria-hidden>{a.tono === "warn" ? "⚠️" : "ℹ️"}</span><span>{a.testo}</span>
-            </li>
-          ))}
-          <li className="text-xs text-ink-muted">Passi e mesi caricati: <button type="button" className="font-medium text-brand underline" onClick={apriDati}>{NOME_PANNELLO}</button></li>
-        </ul>
-      )}
-
-      {/* copertura dichiarata in testa (prompt «sito intelligente», fase 1): su quante righe il controllo ha potuto lavorare */}
-      {(() => {
-        const tutte = Object.values(perStato).reduce((t, n) => t + n, 0), nv = perStato.NON_VERIFICABILE;
-        if (!tutte) return null;
-        return (
-          <p className={`rounded-control px-3 py-2 text-sm ${nv / tutte > 0.25 ? "bg-warn-soft" : "bg-surface-sunken"}`}>
-            <b>Copertura: {num(tutte - nv)} righe su {num(tutte)} si possono verificare ({Math.round(((tutte - nv) / tutte) * 100)}%)</b>; le altre {num(nv)} non sono verificabili (furgone senza telematica, giorno non scaricato, ora mancante o file Q8 che non arriva fin lì). Anomalie e regolari valgono solo per le righe verificabili.
-            <Guida cosa="Su quante righe del mese il confronto tra Q8 e telematica ha potuto lavorare." da="Le stesse righe delle schede qui sotto: pagamenti Q8 e rifornimenti visti dalla telematica." come="Righe verificabili = tutte le righe meno le non verificabili; percentuale sulle righe totali della flotta e del mese scelti." perche="Zero anomalie su poche righe verificabili non vuol dire che è tutto a posto." />
-          </p>
-        );
-      })()}
+      {/* la risposta: cosa c'è da guardare e su quante righe il controllo ha potuto lavorare (copertura dichiarata in testa) */}
+      <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseCarburante({
+        mese: meseMin, anomalie: riepilogo.anomalie, litriMancanti: riepilogo.litriMancanti, euroMancanti: riepilogo.euroMancanti, righe: righeContate, nonVerificabili: perStato.NON_VERIFICABILE, archiviate,
+        scelta: f.targa ? `la targa ${f.targa}` : f.flotta === "TUTTE" ? null : f.flotta, incompleto: righeContate ? incompleto : mancano,
+      })}</p>
       {/* schede: riepilogo della flotta (e targa) scelta; le righe archiviate non contano */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-guida="schede">
         <div className="card p-3 md:p-4">
@@ -286,7 +263,37 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
         </p>
       </div>
 
+      {/* la copertura per esteso, accanto ai numeri (prompt «sito intelligente», fase 1) */}
+      {(() => {
+        const tutte = Object.values(perStato).reduce((t, n) => t + n, 0), nv = perStato.NON_VERIFICABILE;
+        if (!tutte) return null;
+        return (
+          <p className={`rounded-control px-3 py-2 text-sm ${nv / tutte > 0.25 ? "bg-warn-soft" : "bg-surface-sunken"}`}>
+            <b>Copertura: {num(tutte - nv)} righe su {num(tutte)} si possono verificare ({Math.round(((tutte - nv) / tutte) * 100)}%)</b>; le altre {num(nv)} non sono verificabili (furgone senza telematica, giorno non scaricato, ora mancante o file Q8 che non arriva fin lì). Anomalie e regolari valgono solo per le righe verificabili.
+            <Guida cosa="Su quante righe del mese il confronto tra Q8 e telematica ha potuto lavorare." da="Le stesse righe delle schede qui sopra: pagamenti Q8 e rifornimenti visti dalla telematica." come="Righe verificabili = tutte le righe meno le non verificabili; percentuale sulle righe totali della flotta e del mese scelti." perche="Zero anomalie su poche righe verificabili non vuol dire che è tutto a posto." />
+          </p>
+        );
+      })()}
+
+      {avvisi.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label="Cosa manca per un incrocio completo">
+          {avvisi.map((a, k) => (
+            <li key={k} className={`flex gap-2 rounded-control border px-3 py-2 text-sm ${a.tono === "warn" ? "border-warn/30 bg-warn-soft text-[#6b4000]" : "border-info/30 bg-info-soft text-ink"}`}>
+              <span aria-hidden>{a.tono === "warn" ? "⚠️" : "ℹ️"}</span><span>{a.testo}</span>
+            </li>
+          ))}
+          <li className="text-xs text-ink-muted">Passi e mesi caricati: <button type="button" className="font-medium text-brand underline" onClick={apriDati}>{NOME_PANNELLO}</button></li>
+        </ul>
+      )}
+
       {errore && <p className="text-sm text-danger" role="alert">{errore}</p>}
+
+      {/* quali righe si vedono nell'elenco: le caselle stanno accanto all'elenco che cambiano */}
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.regolari} onChange={(e) => cambia({ regolari: e.target.checked })} />Mostra anche i regolari <span className="text-ink-muted">({num(nascoste.regolari)})</span></label>
+        <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.nonVerificabili} onChange={(e) => cambia({ nonVerificabili: e.target.checked })} />Mostra i non verificabili <span className="text-ink-muted">({num(nascoste.nonVerificabili)})</span></label>
+        <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.archiviate} onChange={(e) => cambia({ archiviate: e.target.checked })} />Mostra archiviate <span className="text-ink-muted">({num(archiviate)})</span></label>
+      </div>
 
       <div id={ID_RIGHE} className="flex scroll-mt-4 flex-wrap items-baseline justify-between gap-2 text-sm">
         <span className="text-ink-muted">{vista && <><b className="text-ink">{NOME_VISTA[vista]}</b> <button type="button" className="font-medium text-brand underline" onClick={() => setVista(null)}>togli il filtro</button> · </>}{righe.length === 0 ? "Nessuna riga" : `${num(righe.length)} ${righe.length === 1 ? "riga" : "righe"}`}{caricandoRighe ? " (altre in arrivo)" : erroreCarico ? " (mancano le righe non caricate)" : ""}, {vista === "AMMANCO" ? "dal valore più alto" : "dalla più grave"}; {f.regolari ? "regolari inclusi" : "regolari nascosti"}, {f.nonVerificabili ? "non verificabili inclusi" : "non verificabili nascosti"}.<Guida cosa="L'elenco qui sotto: una riga per ogni pagamento Q8 o rifornimento visto dalla telematica, con giorno e ora, furgone, tipo, litri pagati, litri entrati nel serbatoio, differenza e luogo." da="Le transazioni delle carte Q8, dal file del portale Q8 Flotte caricato nel sito, e i rifornimenti rilevati dalla telematica Targa, scaricata ogni notte." come="Un pagamento e un rifornimento sono lo stesso se ora, litri e luogo coincidono entro le tolleranze, scritte in «Prerequisiti e file da caricare». In cima le righe più gravi." perche="Per trovare il gasolio pagato che non è entrato nei furgoni." /></span>
