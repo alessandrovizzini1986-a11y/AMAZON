@@ -5,7 +5,7 @@ category: "Personale"
 updated: "2026-12-02"
 ---
 
-Per GLS (Castel Maggiore) non ci sono i CSV di Amazon. Il controllo si fa incrociando **quattro file** nella pagina [Presenze → GLS](/presenze/gls): il file presenze è quello che diventa busta paga, gli altri tre servono a capire se dice il vero.
+Per GLS (Castel Maggiore) non ci sono i CSV di Amazon. Il controllo si fa incrociando **quattro file** nella pagina [GLS → Presenze GLS](/presenze/gls): il file presenze è quello che diventa busta paga, gli altri tre servono a capire se dice il vero.
 
 I file restano **nel tuo browser**: il sito li legge e non li conserva. Non vanno mandati in chat né salvati altrove: hanno nomi, codici fiscali e ore.
 
@@ -79,7 +79,7 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 |---|---|
 | 1 | Compilare lo Zucchetti del mese chiuso con le ore standard (part-time copiati dal mese prima) |
 | 2 | Raccogliere file presenze, log e timbrature dello stesso mese |
-| 3 | Trascinarli in [Presenze → GLS](/presenze/gls) e guardare le righe, nell'ordine sopra |
+| 3 | Trascinarli in [GLS → Presenze GLS](/presenze/gls) e guardare le righe, nell'ordine sopra |
 | 4 | Mandare le domande alla sede: il file presenze **non si corregge da soli** |
 | 5 | Ricaricare il file corretto e rifare la verifica |
 

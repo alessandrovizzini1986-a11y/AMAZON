@@ -11,7 +11,7 @@ import { statoPeggiore, type Stato } from "@/domain/statoDato";
 import { meseSucc, mesiPayroll, stimaSicPagataNel, utenteCosti, versioniCDL } from "./dati";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Costi del personale — FleetDSP" };
+export const metadata = { title: "Costo del personale — FleetDSP" };
 
 const eur = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 
@@ -48,7 +48,7 @@ export default async function CostiPage({ searchParams }: { searchParams: Promis
   const delta = (s?: number, c?: number) => (s && c ? `${(((s - c) / c) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "always" })} %` : "—");
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Costo del personale" title="Costi del personale"
+      <PageHeader pagina="/costi" title="Costo del personale"
         subtitle="STD (Adecco): costo di competenza del mese, confrontato con l'ADIT che arriva ~5 settimane dopo. SIC (interni): busta che si paga il 27 del mese dopo, confrontata con i Costi del personale PS." />
       <FiltroDs base="/costi" attiva={ds} />
       <section className="card p-4 md:p-5">

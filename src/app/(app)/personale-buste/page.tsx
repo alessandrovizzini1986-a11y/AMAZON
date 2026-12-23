@@ -112,7 +112,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const conRolExf = !!rolExf?.persone.some((p) => (p.station === "GLS") === gls);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Persone" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={(gls ? "Autisti GLS. " : "SIC e STD per station. ") + "Costo, voci variabili, ore e straordinari, ferie residue: tutto letto dalle buste paga, mese per mese. La vedi solo tu."} />
+      <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={(gls ? "Autisti GLS. " : "SIC e STD per station. ") + "Costo, voci variabili, ore e straordinari, ferie residue: tutto letto dalle buste paga, mese per mese. La vedi solo tu."} />
       <nav aria-label="Schede di Buste paga" className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Link className={gls ? "btn-secondary" : "btn-primary"} href={`/personale-buste?scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>Amazon</Link>

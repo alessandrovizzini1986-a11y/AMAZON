@@ -206,7 +206,7 @@ export function MetaMeseClient(p: Props) {
           </section>
 
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del tuo foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costi → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
+            <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del tuo foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costo del personale → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
             <p className="text-sm text-ink-muted">Sono i valori del tuo foglio di ottobre. Se li cambi restano salvati su questo PC. Le trasferte vengono dalle tariffe del sito (GLS: {eur(costi.trasfGls)} €).</p>
             <div className="mt-2 flex flex-wrap gap-3">
               {VOCI_COSTO.map((v) => (

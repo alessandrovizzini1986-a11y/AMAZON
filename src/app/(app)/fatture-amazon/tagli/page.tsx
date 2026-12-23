@@ -71,7 +71,7 @@ export default async function TagliPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Amazon · fatture" title="Tagli della mattina" subtitle="Le rotte che Amazon annulla in ritardo: quando succede, quante volte, il giorno più frequente, la settimana e il mese peggiore. Dalle fatture, quindi solo giorni già fatturati." />
+      <PageHeader pagina="/fatture-amazon/tagli" title="Tagli della mattina" subtitle="Le rotte che Amazon annulla in ritardo: quando succede, quante volte, il giorno più frequente, la settimana e il mese peggiore. Dalle fatture, quindi solo giorni già fatturati." />
       <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
         {d.anni.map((a) => <Link key={a} href={`/fatture-amazon/tagli?anno=${a}`} className={a === anno ? "btn-primary" : "btn-secondary"}>{a}</Link>)}
         {d.anni.length > 1 && <Link href="/fatture-amazon/tagli?anno=tutti" className={tutti ? "btn-primary" : "btn-secondary"}>Tutti gli anni</Link>}

@@ -9,6 +9,7 @@ import { CASELLE, NOME_TIPO, SIGLA_TIPO, fraseManca, lunga, periodoScritto, type
 import { CaricaFileGls } from "./CaricaFileGls";
 import { Conferma } from "./Conferma";
 import { NonCe } from "./NonCe";
+import { pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -32,17 +33,15 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
   const s = await statoFileGls(mese, oggi);
   const conBuchi = s.giorni.filter((g) => g.manca.length).reverse();
   const nomeMese = etichettaMese(mese).toLowerCase();
+  const pulsanti = pulsantiGls(user, [...(user.superAdmin ? [{ href: "/costi/gls/mandati", nome: "Mandati GLS: rotte e volumi" }] : []), { href: "/presenze/gls", nome: "Verifica presenze GLS" }]);
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="GLS" title="File GLS"
+      <PageHeader pagina="/gls/file" title="File GLS"
         subtitle="Ogni giorno il deposito di Castel Maggiore produce sei file: mandato, consegne, due stampe dei ritiri, log e report. Qui si vede quali mancano e si caricano. Il sito li riconosce da quello che c'è dentro e ne tiene l'originale." />
       <div className="flex flex-wrap items-end gap-3">
         <SelettoreMese value={mese} href="/gls/file" da="2026-01" mesiAvanti={0} ricorda={false} />
-        <div className="flex flex-wrap gap-2 text-sm">
-          {user.superAdmin && <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS: rotte e volumi</Link>}
-          <Link href="/presenze/gls" className="btn-secondary">Verifica presenze GLS</Link>
-        </div>
+        {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -27,7 +27,7 @@ export default async function ImportPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Impostazioni"
+        pagina="/import"
         title="Import iniziale"
         subtitle="Caricamento iniziale da Excel/CSV: template, anteprima con validazione, import controllato. Solo Admin."
       />

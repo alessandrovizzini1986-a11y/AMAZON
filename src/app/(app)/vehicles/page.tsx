@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { can, stationScope } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { schedeSezione } from "@/components/navModel";
 import { STATUS_LABELS, FUEL_LABELS } from "./VehicleForm";
 import { VehicleTable, type VehicleRow } from "./VehicleTable";
 import type { VehicleStatus } from "@prisma/client";
@@ -156,9 +157,9 @@ export default async function VehiclesPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Mezzi"
+        pagina="/vehicles"
         title={scope.stationId ? "Le targhe della tua stazione" : "Mezzi"}
-        action={can(user, "vehicle.manage") ? <span className="inline-flex flex-wrap items-center gap-2"><Link href="/vehicles/listini" className="btn-secondary">Listini noleggiatori</Link><Link href="/vehicles/new" className="btn-primary">+ Nuovo veicolo</Link><Aiuto k="flotta.nuovo" /></span> : undefined}
+        action={can(user, "vehicle.manage") ? <span className="inline-flex flex-wrap items-center gap-2">{!schedeSezione(user.role, user.nascosti ?? [], "mezzi").some((v) => v.href === "/vehicles/listini") && <Link href="/vehicles/listini" className="btn-secondary">Listini noleggiatori</Link>}<Link href="/vehicles/new" className="btn-primary">+ Nuovo veicolo</Link><Aiuto k="flotta.nuovo" /></span> : undefined}
       />
 
       {params.error && (

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TOLLERANZE } from "@/domain/carburante/riconciliazione";
+import { percorsoMenu } from "@/components/navModel";
 import { segnaGuida } from "./actions";
 import { LinkPagina } from "./LinkPagina";
-import { abilitata, chiaveGuidaLocale, EVENTO_GUIDA, NOME_PANNELLO, PAGINE, percorsoMenu, STILE_STATO } from "./testi";
+import { abilitata, chiaveGuidaLocale, EVENTO_GUIDA, NOME_PANNELLO, PAGINE, STILE_STATO } from "./testi";
 
 type Rett = { top: number; left: number; width: number; height: number };
 type Posto = { modo: "centro" } | { modo: "alto" } | { modo: "basso" } | { modo: "libero"; top: number; left: number };

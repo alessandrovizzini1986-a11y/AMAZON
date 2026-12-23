@@ -132,7 +132,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
   const fattoOggi = !!ultimo?.completato && oggiRoma(ultimo.creatoIl) === oggi;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Amazon" title="Dati Amazon" subtitle={`Tutti i dati del portale Amazon in un posto. Un solo preferito li scarica: ogni giorno alle ${orario} il sito vi chiede il giro e si prende da solo pacchi, DNR, rotte, qualità, fatture nuove e le rotte e i km pagati di Harmony. Qui vedete cosa c'è e da qui andate ai recap.`} />
+      <PageHeader pagina="/portale-amazon" title="Dati Amazon" subtitle={`Tutti i dati del portale Amazon in un posto. Un solo preferito li scarica: ogni giorno alle ${orario} il sito vi chiede il giro e si prende da solo pacchi, DNR, rotte, qualità, fatture nuove e le rotte e i km pagati di Harmony. Qui vedete cosa c'è e da qui andate ai recap.`} />
 
       <section id="giro" className="card scroll-mt-20 p-4 text-sm md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Il giro di oggi {fattoOggi ? <span className="text-sm font-normal text-ok">fatto alle {quando(ultimo!.creatoIl).slice(-5)}</span> : <span className="text-sm font-normal text-warn">da fare</span>}<Guida

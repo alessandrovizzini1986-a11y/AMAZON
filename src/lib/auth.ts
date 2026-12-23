@@ -30,7 +30,7 @@ export type SessionUser = {
   /** letti dal database a ogni richiesta (non stanno nel cookie): valgono subito, senza uscire e rientrare */
   superAdmin?: boolean;
   nascosti?: string[];
-  /** voci che non si disegnano nel menu ma si aprono lo stesso, anche dalla ricerca (oggi solo per il super admin) */
+  /** voci che non si disegnano nel menu ma si aprono lo stesso, anche dalla ricerca (per il super admin FUORI_MENU_SUPER; per gli altri le pagine che si proteggono da sole e a loro non si aprono) */
   fuoriMenu?: string[];
   /** ruolo Operations: i codici delle station che segue (dal database a ogni richiesta) */
   stazioni?: string[];
@@ -105,11 +105,19 @@ const permessiFreschi = cache(async (id: string) => {
  */
 const fuoriFileGls = cache(async (id: string): Promise<boolean> => { try { return !(await getConfigStringArray("gls.file.utenti")).includes(id); } catch { return false; } });
 
+/**
+ * Dati Amazon, Incentivi Peak e Qualità e sicurezza le apre chi fa il giro del portale (`requireGiro`: il super admin e chi è in
+ * AppConfig `portale.utenti`): agli altri le tre voci non si disegnano. Se la lettura non riesce restano.
+ */
+const PAGINE_GIRO = ["/portale-amazon", "/incentivi-peak", "/qualita-amazon"];
+const fuoriGiro = cache(async (id: string): Promise<boolean> => { try { return !(await getConfigStringArray("portale.utenti")).includes(id); } catch { return false; } });
+
 export async function requireUser(): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/login");
   const f = await permessiFreschi(session.id);
-  const fuori = !f?.superAdmin && session.role !== "OPERATIONS" && can({ role: session.role }, "forecast.view") && (await fuoriFileGls(session.id)) ? ["/gls/file"] : [];
+  const vedeForecast = !f?.superAdmin && session.role !== "OPERATIONS" && can({ role: session.role }, "forecast.view");
+  const fuori = [...(vedeForecast && (await fuoriFileGls(session.id)) ? ["/gls/file"] : []), ...(vedeForecast && (await fuoriGiro(session.id)) ? PAGINE_GIRO : [])];
   // il super admin non ha voci nascoste (apre tutto); alcune però non gli si mostrano nel menu: FUORI_MENU_SUPER.
   // Nemmeno un operations: le sue pagine le decide soloOperations, più sotto (voci nascoste rimaste dal ruolo di prima lo chiuderebbero fuori)
   const user: SessionUser = { ...session, superAdmin: f?.superAdmin ?? false, nascosti: f?.superAdmin || session.role === "OPERATIONS" ? [] : [...(f?.menuNascosti ?? []), ...SOLO_SUPER], fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori, stazioni: f?.stazioni ?? [], deveCambiarePassword: f?.deveCambiarePassword ?? false };

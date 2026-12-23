@@ -62,7 +62,7 @@ export default async function GiornataTipoPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="GLS" title="Giornata tipo dell'autista"
+      <PageHeader pagina="/gls/giornata" title="Giornata tipo dell'autista"
         subtitle="A che ora un autista di GLS arriva in magazzino, parte, fa la prima consegna, finisce, ritira e rientra: la giornata «di mezzo» del mese, per tipo di mezzo. Non è la media: è la mediana, così un rientro alle dieci di sera non la sposta." />
       <div className="flex flex-wrap items-end gap-3">
         <SelettoreMese value={mese} href="/gls/giornata" da={mesi[0]?.mese ?? "2026-03"} mesiAvanti={0} ricorda={false} />

@@ -24,8 +24,8 @@ export default async function QualitaPage() {
   const [cop, ultimo, imp] = await Promise.all([copertura(), ultimoImport(), db.portaleImport.findMany({ where: { completato: true }, orderBy: { creatoIl: "desc" }, take: 8, select: { creatoIl: true, periodoDa: true, periodoA: true, nuove: true, aggiornate: true, invariate: true, righeDriver: true, righeRotte: true } })]);
   const testa = (
     <>
-      <PageHeader eyebrow="Amazon" title="Costo per pacco: qualità dei dati" subtitle="Quali giorni e quali station sono coperti dal portale Amazon, cosa non torna nei dati e quando riestrarre." />
-      <SchedeCpp attiva="/costo-pacco/qualita" superAdmin={!!user.superAdmin} />
+      <PageHeader pagina="/costo-pacco/qualita" title="Costo per pacco: qualità dei dati" subtitle="Quali giorni e quali station sono coperti dal portale Amazon, cosa non torna nei dati e quando riestrarre." />
+      <SchedeCpp attiva="/costo-pacco/qualita" user={user} />
     </>
   );
   if (!cop) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon." /></div>;

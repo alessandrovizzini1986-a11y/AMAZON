@@ -31,7 +31,7 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
   ];
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli" title="C'è qualcosa che non va?" subtitle={`Conti fatti alle ${new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati (al più tardi dopo un'ora). Tutti i controlli del sito in una pagina: una riga per controllo, con quanti casi sono aperti. Prima quelli da sistemare. Tocca la riga per aprire il dettaglio, la “i” per sapere cosa guarda. La vedi solo tu.`} />
+      <PageHeader pagina="/controlli" title="C'è qualcosa che non va?" subtitle={`Conti fatti alle ${new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati (al più tardi dopo un'ora). Tutti i controlli del sito in una pagina: una riga per controllo, con quanti casi sono aperti. Prima quelli da sistemare. Tocca la riga per aprire il dettaglio, la “i” per sapere cosa guarda. La vedi solo tu.`} />
       <AvvisoDatiMancanti />
       <p className="text-sm">I totali di persone e mezzi cambiano da una pagina all&apos;altra perché contano cose diverse: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link> li mette uno accanto all&apos;altro e spiega le differenze.</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

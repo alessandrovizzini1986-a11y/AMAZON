@@ -38,7 +38,7 @@ export default async function TariffePage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Amazon · fatture" title="Tariffe delle rotte" subtitle="Quanto paga Amazon ogni voce di rotta, da quando, e cosa è cambiato. Si aggiorna da sola a ogni caricamento delle fatture." />
+      <PageHeader pagina="/fatture-amazon/tariffe" title="Tariffe delle rotte" subtitle="Quanto paga Amazon ogni voce di rotta, da quando, e cosa è cambiato. Si aggiorna da sola a ogni caricamento delle fatture." />
 
       <section className="space-y-3">
         <h2 className="text-[19px] font-semibold">In sintesi<Guida cosa="Le tariffe delle rotte che Amazon paga oggi e quelle cambiate di recente." da={DA} come={`Per ogni voce di rotta (es. «Standard Parcel - Block of 9 Hours»): prezzo = imponibile ÷ rotte di ogni riga; la tariffa è il prezzo pagato dal maggior numero di station nelle ultime 4 settimane in cui la voce compare. Una tariffa è cambiata quando il prezzo di prima, pagato ad almeno 2 station, è diverso di oltre l'${Math.round(SOGLIA_TARIFFA * 100)}%.`} perche="È la tabella delle rate tenuta dalle fatture vere: un aumento si vede subito, senza aggiornarla a mano." /></h2>

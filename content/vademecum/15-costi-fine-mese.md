@@ -5,7 +5,7 @@ category: "Personale"
 updated: "2026-11-22"
 ---
 
-A fine mese il sito stima quanto costa il personale delle sette station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), prima che arrivino le fatture. Si fa tutto nella sezione **Costi del personale**. A metà mese c'è anche la stima parziale, con GLS: è il primo capitolo qui sotto.
+A fine mese il sito stima quanto costa il personale delle sette station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), prima che arrivino le fatture. Si fa tutto nella sezione **Costo del personale**. A metà mese c'è anche la stima parziale, con GLS: è il primo capitolo qui sotto.
 
 Le popolazioni sono due:
 

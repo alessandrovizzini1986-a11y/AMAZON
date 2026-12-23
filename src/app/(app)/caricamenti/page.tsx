@@ -54,7 +54,7 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
   const pillola = (attiva: boolean) => `inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1 text-sm ${attiva ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised hover:border-brand hover:text-brand"}`;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Archivio" title="Caricamenti del mese" subtitle="Cosa c'è, cosa manca e dove si carica ogni file. La vedi solo tu." />
+      <PageHeader pagina="/caricamenti" title="Caricamenti del mese" subtitle="Cosa c'è, cosa manca e dove si carica ogni file. La vedi solo tu." />
 
       <section className="card p-4 md:p-5" aria-label="Cosa c'è e cosa manca">
         <h2 className="mb-1 text-[19px] font-semibold">Cosa c&apos;è e cosa manca<span className="font-normal text-ink-muted"> · oggi, {gma(registro.oggi)}</span><Guida

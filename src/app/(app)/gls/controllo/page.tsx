@@ -11,6 +11,7 @@ import { etichettaMese, isMese } from "@/lib/mesi";
 import { datiControlloGls, targheSenzaTipo, totaliPerMezzo } from "@/lib/gls/controllo";
 import { NOME_GRUPPO, chiaveWeek, colorePerformance, confrontoGiorno, confrontoPeriodo, frecciaDi, giorniCheNonTornano, giornoAnnoPrima, gruppiSommati, meseAnnoPrima, mesiConRotte, perMezzo, riepilogo, settimanaAnnoPrima, type ConfrontoAnno, type Freccia, type Riepilogo, type RigaGiorno, type RigaGruppo, type Scarto } from "@/domain/gls/controllo";
 import type { Colore } from "@/domain/forecast/soglieRotte";
+import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -71,7 +72,7 @@ const dettaglioRotte = (g: RigaGiorno) => [g.report?.giri != null ? `Giri scritt
 const dettaglioPerf = (g: RigaGiorno) => (g.volumi ? [`Consegnate ${n(g.volumi.consegnate)}`, `Non consegnate ${n(g.volumi.nonConsegnate)}`, `Affidate ${n(g.volumi.affidate)}`, ...(g.perfPrevista !== null ? [`La sera prima il sito prevedeva ${pc(g.perfPrevista)}`] : []), ...(g.anomalo ? ["Giorno con meno della metà delle rotte normali: non entra nelle medie"] : [])] : []);
 
 export default async function ControlloGlsPage({ searchParams }: { searchParams: Promise<{ mese?: string; week?: string; mezzi?: string }> }) {
-  await requireSuperAdmin();
+  const user = await requireSuperAdmin();
   const oggi = oggiRoma(), sp = await searchParams;
   const d = await datiControlloGls(oggi);
   const conDati = d.righe.filter((g) => g.haMandato), ultimo = conDati.at(-1) ?? null;
@@ -192,10 +193,11 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
     );
   };
   const PRIME = 6;
+  const pulsanti = pulsantiGls(user, [{ href: "/gls/file", nome: "File GLS: cosa manca" }, { href: "/costi/gls/mandati", nome: "Mandati GLS" }, { href: "/costi/gls", nome: "Costi GLS" }, { href: ROTTA_GLS, nome: "Quanto costa una rotta?" }]);
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="GLS" title="Controllo giornaliero GLS"
+      <PageHeader pagina="/gls/controllo" title="Controllo giornaliero GLS"
         subtitle="Il deposito di Castel Maggiore giorno per giorno: quante rotte sono uscite, quanti pacchi e ritiri, quanto è stato consegnato, contro quello che GLS aveva previsto. Amazon qui non c'entra: i due clienti non si sommano mai." />
 
       {ultimo && ultimo.volumi ? (
@@ -220,12 +222,7 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
 
       <div className="flex flex-wrap items-end gap-3">
         <SelettoreMese value={mese} href={diviso ? "/gls/controllo?mezzi=1" : "/gls/controllo"} da={mesi[0]?.mese ?? "2026-01"} mesiAvanti={1} ricorda={false} />
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link href="/gls/file" className="btn-secondary">File GLS: cosa manca</Link>
-          <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS</Link>
-          <Link href="/costi/gls" className="btn-secondary">Costi GLS</Link>
-          <Link href="/conto-economico/rotta?cliente=gls" className="btn-secondary">Quanto costa una rotta?</Link>
-        </div>
+        {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       </div>
       {settimane.length > 1 && (
         <nav aria-label="Settimana" className="-mt-2 flex gap-2 overflow-x-auto pb-1 text-sm">
@@ -360,6 +357,13 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
           <tfoot><tr className="font-bold"><td>Totale</td><td className="text-right">{n(totAnno.rotte)}</td><td className="text-right">{n(totAnno.giorniOperativi)}</td><td className="text-right">{n(totAnno.affidate)}</td><td className="text-right">{pc(totAnno.performance)}</td></tr></tfoot>
         </table>
       </Esplodi>
+
+      {/* buste e assenze di GLS stanno in Persone, dietro la scelta del cliente: da qui ci si arriva già su GLS */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-ink-muted">Le persone di GLS:</span>
+        <Link href="/personale-buste?cliente=gls" className="btn-secondary">Buste degli autisti</Link>
+        <Link href="/personale-assenze?cliente=gls" className="btn-secondary">Assenze degli autisti</Link>
+      </div>
     </div>
   );
 }

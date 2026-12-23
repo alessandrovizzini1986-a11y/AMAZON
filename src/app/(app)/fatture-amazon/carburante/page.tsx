@@ -95,7 +95,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Carburante · rimborso di Amazon, km pagati, fatturato" title="Carburante e km"
+      <PageHeader pagina="/fatture-amazon/carburante" title="Carburante e km"
         subtitle="Per ogni DS: km che Amazon paga, rimborso carburante, spesa Q8 negli stessi giorni, costo al km e fatturato. IVA esclusa." />
       <MeseIncompleto mesi={[mese]} domini={["fatturato", "carburante"]} cosa="rimborso, spesa Q8 e costo al km" />
       <div className="flex flex-wrap items-end gap-3 text-sm">

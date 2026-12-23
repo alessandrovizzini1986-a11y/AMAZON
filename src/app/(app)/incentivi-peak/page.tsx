@@ -74,7 +74,7 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
   const scadenza = k.primaScadenza ? `prima scadenza ${gma(k.primaScadenza)} (${k.giorniAllaScadenza === 0 ? "oggi" : `tra ${k.giorniAllaScadenza} giorni`})` : k.senzaScadenza ? `${k.senzaScadenza} senza data di emissione` : "nessun ricorso aperto";
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Amazon" title="Incentivi Peak" subtitle={`${p.nome}: quanto vale, quanto ha pagato Amazon e cosa contestare.`} />
+      <PageHeader pagina="/incentivi-peak" title="Incentivi Peak" subtitle={`${p.nome}: quanto vale, quanto ha pagato Amazon e cosa contestare.`} />
 
       {(k.righeDaContestare > 0 || k.fattureMancanti > 0) && (
         <a href="#verifica" className="rounded-control bg-danger-soft px-4 py-2.5 text-sm text-danger hover:underline">

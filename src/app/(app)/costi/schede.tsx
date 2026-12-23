@@ -10,7 +10,7 @@ import { Tabs, type Scheda } from "../fatture-amazon/Tabs";
  * permessi, che ha gli stessi conti (giro del sito, punto 8). La pagina e il suo indirizzo restano.
  */
 const SCHEDE: (Scheda & { perm: Action; soloSuper?: boolean })[] = [
-  { href: "/costi", label: "Riepilogo mesi", exact: true, perm: "costi.view" },
+  { href: "/costi", label: "Costo del personale", exact: true, perm: "costi.view" },
   { href: "/costi/meta-mese", label: "Stima di metà mese", perm: "costi.view" },
   { href: "/costi/fine-mese", label: "Fine mese", perm: "costi.view" },
   { href: "/costi/consuntivo", label: "Consuntivo", perm: "costi.view" },
@@ -27,5 +27,5 @@ export function schedeCosti(user: SessionUser): Scheda[] {
 /** Le stesse schede, per le pagine della sezione che non stanno nella cartella /costi. */
 export async function SchedeCosti() {
   const schede = schedeCosti(await requireUser());
-  return schede.length > 1 ? <Tabs etichetta="Sezioni Costi del personale" schede={schede} /> : null;
+  return schede.length > 1 ? <Tabs etichetta="Sezioni Costo del personale" schede={schede} /> : null;
 }

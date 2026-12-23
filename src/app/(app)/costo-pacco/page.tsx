@@ -96,8 +96,8 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
 
   const testa = (
     <>
-      <PageHeader eyebrow="Amazon" title="Costo per pacco" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />
-      <SchedeCpp attiva="/costo-pacco" superAdmin={!!user.superAdmin} />
+      <PageHeader pagina="/costo-pacco" title="Costo per pacco" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />
+      <SchedeCpp attiva="/costo-pacco" user={user} />
     </>
   );
   if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: fai il giro del portale in Amazon → Dati Amazon." /></div>;

@@ -164,7 +164,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
           { href: "/qualita-amazon", titolo: "Qualità e sicurezza", descr: "la scorecard di Amazon, per station e settimana" },
         ] },
         { domanda: "Quanto costano le persone?", porte: [
-          { href: "/costi", titolo: "Costi del personale", descr: "stima a metà e fine mese, consuntivo" },
+          { href: "/costi", titolo: "Costo del personale", descr: "stima a metà e fine mese, consuntivo" },
           { href: "/personale-rotta", titolo: "Costo per rotta", descr: "quanto costa ogni driver per rotta fatta" },
           { href: "/personale-malattia", titolo: "Costo della malattia", descr: "carenza e integrazione, persona per persona" },
           { href: "/costi/ferie", titolo: "Ferie, ROL ed ex festività", descr: "quanto valgono i saldi e cosa scade a marzo" },

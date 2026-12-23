@@ -27,7 +27,7 @@ export default async function FatturePage() {
   );
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Amazon" title="Fatture"
+      <PageHeader pagina="/fatture-amazon" title="Fatture"
         subtitle="Ogni lunedì: scarica i PDF della settimana e trascinali in Importa. Le righe restano sul sito: non devi più ricaricare il tuo file. Se ti serve il file aggiornato, scaricalo da qui sotto." />
       <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {card("Ultima fattura registrata", ultimo ?? "nessuna", "/fatture-amazon/registro", { cosa: "Il numero più alto tra le fatture Amazon che il sito conosce.", da: "il registro delle fatture (PDF importati e storico)", come: "Tra tutte le fatture con numero INV si prende quella con il progressivo più alto.", perche: "Per sapere fino a dove sei arrivato con i PDF." })}

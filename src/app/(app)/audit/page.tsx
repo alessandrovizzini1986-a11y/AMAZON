@@ -59,7 +59,7 @@ export default async function AuditPage({
   return (
     <div>
       <PageHeader
-        eyebrow="Impostazioni"
+        pagina="/audit"
         title="Registro attività"
         subtitle="Chi ha fatto cosa e quando: ogni operazione fatta sul sito è scritta qui. Lo vede solo chi amministra il sito."
       />

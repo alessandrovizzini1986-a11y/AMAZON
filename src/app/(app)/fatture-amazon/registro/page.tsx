@@ -55,7 +55,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
   const esitoIncentivo = new Map((peak?.righe ?? []).flatMap((r) => r.fatture.map((n) => [n, r] as const)));
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Amazon · registro" title="Registro delle fatture"
+      <PageHeader pagina="/fatture-amazon/registro" title="Registro delle fatture"
         subtitle="Tutte le fatture conosciute dal sito: quelle esportate da Importa e quelle trovate in fatt_2026 con l'allineamento." />
       {doppie.length > 0 && (
         <details className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">

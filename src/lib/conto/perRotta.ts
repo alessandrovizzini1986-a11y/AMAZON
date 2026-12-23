@@ -19,7 +19,7 @@ const nomeTipologia = (s: string) => { const t = s.trim(); return !t ? "Senza ti
  * Gli «altri costi» mese per mese, divisi per tipologia di costo della contabilità (alberghi, software, DPI…): le stesse righe
  * e la stessa regola del Conto economico (`gruppoGls` per GLS; `gruppoDi` per Amazon, tutte le 7 station o una, senza le righe
  * senza DS), quindi sommate danno la voce «Altri costi» del mese. La somma la fa il database; niente nomi di fornitori (si
- * vedono in Costi → Consuntivo). Un mese senza contabilità non ha il dettaglio (per Amazon lì la voce è una stima).
+ * vedono in Costo del personale → Consuntivo). Un mese senza contabilità non ha il dettaglio (per Amazon lì la voce è una stima).
  */
 async function altriCostiDentro(cliente: Cliente, anno: string, ds: string | null): Promise<Record<string, DentroVoce[]>> {
   const righe = await db.consuntivoRiga.groupBy({ by: ["mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno: Number(anno), cdc: cliente === "gls" ? "5565" : "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []);

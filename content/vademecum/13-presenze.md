@@ -123,10 +123,10 @@ Se un MOG chiude il mese sotto il suo monte ore, Adecco fattura comunque la diff
 
 | Passo | Dove | Cosa fai |
 |---|---|---|
-| 1 | Costi → Parametri → MOG | Carichi il file `ADECCO_PS_AAAA_MM.xlsx` del mese (arriva dal payroll). Se ha più di 40 giorni il sito te lo ricorda. Quando arrivano gli aumenti, trascini insieme il PDF `Mog_Cambio_Lavoratore…` e l'Excel `Aumenti MOG PS`: dalla data della lettera il MOG sale. |
+| 1 | Costo del personale → Parametri → MOG | Carichi il file `ADECCO_PS_AAAA_MM.xlsx` del mese (arriva dal payroll). Se ha più di 40 giorni il sito te lo ricorda. Quando arrivano gli aumenti, trascini insieme il PDF `Mog_Cambio_Lavoratore…` e l'Excel `Aumenti MOG PS`: dalla data della lettera il MOG sale. |
 | 2 | Presenze → Settimanale | Il blocco MOG mostra chi è **a rischio** (la proiezione a fine mese è sotto il MOG di oltre 4 h) o a **zero ore**. Copi la riga per Teams: Ops assegna rotte a chi è sotto. |
 | 3 | Presenze → Fine mese | Vedi la tabella completa, scarichi `Controllo_MOG_<DS>_<mese>.xlsx` e salvi gli esiti. |
-| 4 | Costi → Fine mese | La riga "Integrazione MOG" della stima STD usa le ore mancanti × tariffa Standard. |
+| 4 | Costo del personale → Fine mese | La riga "Integrazione MOG" della stima STD usa le ore mancanti × tariffa Standard. |
 
 Come fa Adecco (integrazioni MOG di ottobre 2026): il MOG del mese è ore MOG al giorno (% MOG × 169 / 26) × giorni del contratto da lunedì a sabato nel mese, al massimo 26. Nel computo contano tutte le ore del tracking: lavorate, assenze retribuite (ferie, ROL, ExF, 104, permessi), permessi non retribuiti e assenze ingiustificate. La malattia e l'infortunio valgono le ore MOG di un giorno per ogni giorno da lunedì a sabato del periodo di malattia (dal primo all'ultimo giorno), non le ore scritte nel tracking: chi è in malattia tutto il mese non ha integrazione. Chi ha il contratto anche solo per una parte del mese (anche finito nel mese) e nessuna ora ha l'integrazione del MOG di quei giorni. Il Riposo non conta.
 

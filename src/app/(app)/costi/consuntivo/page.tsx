@@ -100,7 +100,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Soldi · Costo del personale · consuntivo" title="Consuntivo e riconciliazione"
+      <PageHeader pagina="/costi/consuntivo" title="Consuntivo e riconciliazione"
         subtitle="Quanto è costato davvero il personale, mese per mese, e di quanto si è sbagliata la stima." />
 
       <section className="card p-4 md:p-5" aria-label="Costo vero del personale">

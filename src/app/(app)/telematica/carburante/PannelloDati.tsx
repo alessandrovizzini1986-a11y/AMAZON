@@ -3,9 +3,10 @@
 import { useEffect, useRef } from "react";
 import { etichettaMese } from "@/lib/mesi";
 import { Guida } from "@/components/Guida";
+import { percorsoMenu } from "@/components/navModel";
 import { LinkPagina } from "./LinkPagina";
 import type { DatiVista } from "./testi";
-import { EVENTO_DATI, NOME_PANNELLO, PAGINE, giornoLungo, percorsoMenu, quando } from "./testi";
+import { EVENTO_DATI, NOME_PANNELLO, PAGINE, giornoLungo, quando } from "./testi";
 
 const num = (x: number) => x.toLocaleString("it-IT");
 const giornate = (n: number) => `${num(n)} ${n === 1 ? "giornata" : "giornate"}`;

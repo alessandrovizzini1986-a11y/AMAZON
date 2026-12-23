@@ -34,8 +34,8 @@ export default async function CostiLayout({ children }: { children: React.ReactN
   const riepilogo = schede.find((x) => x.href === "/costi") ?? null;
   return (
     <div>
-      <SuPagine tranne={["/costi/ferie"]}><Tabs etichetta="Sezioni Costi del personale" schede={schede} invece={inveceGls(user)} /></SuPagine>
-      <PrimaVolta id="costi" titolo="Costi del personale" passi={["A fine mese controlla in Parametri che l'anagrafica CDL e le tariffe siano aggiornate.", "In Fine mese premi Calcola costi, leggi i controlli rossi e salva le stime STD e SIC.", "Quando arrivano ADIT e paga, caricali in Consuntivo e leggi i delta."]} />
+      <SuPagine tranne={["/costi/ferie"]}><Tabs etichetta="Sezioni Costo del personale" schede={schede} invece={inveceGls(user)} /></SuPagine>
+      <PrimaVolta id="costi" titolo="Costo del personale" passi={["A fine mese controlla in Parametri che l'anagrafica CDL e le tariffe siano aggiornate.", "In Fine mese premi Calcola costi, leggi i controlli rossi e salva le stime STD e SIC.", "Quando arrivano ADIT e paga, caricali in Consuntivo e leggi i delta."]} />
       {percorsi.map((p) => <Percorso key={p.id} p={p} />)}
       <AvvisiCosti brevi={avvisi.map((a) => a.breve)} grave={avvisi.some((a) => a.grave)} dove={riepilogo?.href ?? null} nome={riepilogo?.label ?? ""}>
         <Avvisi avvisi={avvisi} />

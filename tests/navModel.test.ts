@@ -33,7 +33,7 @@ describe("menu a gruppi", () => {
     expect(voceAttiva("/vehicles/abc123", voci)?.label).toBe("Mezzi");
     expect(voceAttiva("/costi/gls", voci)?.label).toBe("Costi GLS");
     expect(gruppoAttivo("/costi/gls", g)?.id).toBe("gls");
-    expect(voceAttiva("/costi/fine-mese", voci)?.label).toBe("Costi del personale");
+    expect(voceAttiva("/costi/fine-mese", voci)?.label).toBe("Costo del personale");
     expect(gruppoAttivo("/fatture-amazon/rimborsi", g)?.id).toBe("amazon");
     expect(gruppoAttivo("/carburante-telepass/q8", g)?.id).toBe("soldi");
     expect(gruppoAttivo("/personale-buste/controlli", g)?.id).toBe("controlli");
@@ -173,7 +173,7 @@ describe("sezioni a schede", () => {
   });
   it("una sezione con una sola voce visibile resta com'è; i gruppi senza sezioni non cambiano", () => {
     const soldi = comeVoceMenu(menuPer("ADMIN", ["/costi/gls", "/personale-rotta", "/personale-malattia"]).find((g) => g.id === "soldi")!);
-    expect(soldi.items.find((v) => v.sez === "costi")!.label).toBe("Costi del personale");
+    expect(soldi.items.find((v) => v.sez === "costi")!.label).toBe("Costo del personale");
     const o = menuPer("ADMIN").find((g) => g.id === "archivio")!;
     expect(comeVoceMenu(o)).toBe(o);
   });
@@ -267,6 +267,12 @@ describe("menu dopo il giro del 18/12/2026", () => {
     expect(auth).toContain("fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori");
     // «File GLS» fuori dal menu di chi non carica i file: la pagina si protegge da sola, la voce non deve portare a vuoto
     expect(auth).toContain('(await fuoriFileGls(session.id)) ? ["/gls/file"] : []');
+    // lo stesso per le pagine di chi fa il giro del portale: gli indirizzi sono voci vere e le tre pagine chiedono requireGiro
+    expect(auth).toContain('(await fuoriGiro(session.id)) ? PAGINE_GIRO : []');
+    expect(auth).toContain('const PAGINE_GIRO = ["/portale-amazon", "/incentivi-peak", "/qualita-amazon"];');
+    for (const h of ["/portale-amazon", "/incentivi-peak", "/qualita-amazon"]) expect(readFileSync(`src/app/(app)${h}/page.tsx`, "utf8"), h).toContain("requireGiro()");
+    const senzaGiro = menuPer("ADMIN", nascostiMenu({ nascosti: SOLO_SUPER, fuoriMenu: ["/portale-amazon", "/incentivi-peak", "/qualita-amazon"] }));
+    expect(comeVoceMenu(senzaGiro.find((g) => g.id === "amazon")!).items.map((v) => v.label)).toEqual(["Forecast", "Fatture e fatturato", "Costo per pacco"]);
     expect(menuPer("ADMIN", nascostiMenu({ nascosti: SOLO_SUPER, fuoriMenu: ["/gls/file"] })).find((g) => g.id === "gls")!.items.map((v) => v.href)).toEqual(["/costi/gls/mandati", "/costi/gls", "/gls/pacco", "/presenze/gls"]);
     expect(guscio).toContain("menuPer(user.role, nelMenu)"); expect(guscio).toContain("pagineCercabili(user.role, user.nascosti)");
   });
@@ -292,5 +298,97 @@ describe("menu dopo il giro del 18/12/2026", () => {
     // i due menu usano la stessa regola
     const m = readFileSync("src/components/MenuMobile.tsx", "utf8");
     expect(m.match(/voceAccesa\(v, corrente, g\.items\)/g)).toHaveLength(2);
+  });
+});
+
+import { readdirSync } from "node:fs";
+import { percorsoMenu, scrittaSopra } from "@/components/navModel";
+
+/** Ordine del sito, 23/12/2026 (docs/ux-guida/PROMPT_ordine_sito.md): ogni pagina si trova cercandola, e il suo posto ha un nome solo. */
+describe("ordine del sito: ricerca", () => {
+  const SOLO_LUI = ["/costo-pacco/driver", "/costo-pacco/collegamento", "/personale-buste/tredicesime"];
+  const NUOVE = ["/fatture-amazon/rimborsi/consuntivo", "/fatture-amazon/tagli", "/costo-pacco/qualita", "/corsi/sicurezza", ...SOLO_LUI];
+  it("le pagine che erano solo una scheda o un pulsante si trovano, con le parole di chi lavora", () => {
+    const p = pagineCercabili("ADMIN"), trova = (q: string) => cercaPagine(q, p).map((x) => x.href);
+    for (const h of NUOVE) expect(p.map((x) => x.href), h).toContain(h);
+    expect(trova("consuntivo")).toEqual(expect.arrayContaining(["/fatture-amazon/rimborsi/consuntivo", "/costi/consuntivo"]));
+    expect(trova("contabilità")).toContain("/fatture-amazon/rimborsi/consuntivo");
+    expect(trova("tredicesima")[0]).toBe("/personale-buste/tredicesime");
+    expect(trova("tagli")[0]).toBe("/fatture-amazon/tagli");
+    expect(trova("sicurezza")).toContain("/corsi/sicurezza");
+    // il nome corto della scheda («Riconsegne») e i nomi dei file
+    expect(trova("riconsegne")).toContain("/vehicles/riconsegne");
+    expect(trova("adit")).toContain("/costi/consuntivo");
+    expect(trova("harmony")).toContain("/portale-amazon");
+    expect(trova("europcar")).toContain("/vehicles/aggiorna");
+    expect(trova("punti ciechi")).toContain("/caricamenti");
+    // il nome di prima porta ancora alla pagina
+    expect(trova("costi del personale")[0]).toBe("/costi");
+  });
+  it("una scheda riservata non esce nella ricerca di chi non la può aprire, anche se vede la sua voce", () => {
+    const ufficio = pagineCercabili("ADMIN", SOLO_SUPER).map((x) => x.href);
+    expect(ufficio).toContain("/costo-pacco"); expect(ufficio).toContain("/costo-pacco/qualita"); expect(ufficio).toContain("/fatture-amazon/rimborsi/consuntivo");
+    for (const h of SOLO_LUI) expect(ufficio, h).not.toContain(h);
+    // chi non può caricare il consuntivo non se lo vede proporre
+    const responsabile = pagineCercabili("RESP_MEZZI", SOLO_SUPER).map((x) => x.href);
+    expect(responsabile).toContain("/fatture-amazon/tagli"); expect(responsabile).not.toContain("/fatture-amazon/rimborsi/consuntivo");
+  });
+  it("aggiungerle non ha aperto né chiuso niente: una pagina resta della voce che ha sopra nell'indirizzo", () => {
+    expect(bloccato("/costo-pacco/driver", ["/costo-pacco"])).toBe(true);
+    expect(bloccato("/corsi/sicurezza", ["/corsi"])).toBe(true);
+    expect(bloccato("/fatture-amazon/tagli", ["/fatture-amazon"])).toBe(true);
+    expect(puoAprire({ role: "RESP_MEZZI" }, "/costo-pacco/driver")).toBe(false);
+  });
+});
+
+describe("ordine del sito: un modo solo di dire dove sta una pagina", () => {
+  it("il percorso si legge dal menu: gruppo, voce, scheda", () => {
+    expect(percorsoMenu("/costi/gls/mandati")).toBe("GLS → Mandati GLS");
+    expect(percorsoMenu("/presenze/gls")).toBe("GLS → Presenze GLS");
+    expect(percorsoMenu("/carburante-telepass/q8")).toBe("Soldi → Carburante → Spesa Q8 del mese");
+    expect(percorsoMenu("/personale-buste/controlli")).toBe("Controlli → Controlli sulle buste");
+    // indirizzo con parametri o ancora, pagina interna con il pezzo in più, pagina fuori dal menu
+    expect(percorsoMenu("/personale-buste?scheda=organico#std", "Somministrati")).toBe("Persone → Buste paga → Somministrati");
+    expect(percorsoMenu("/costi/consuntivo", "Consuntivo")).toBe("Soldi → Costo del personale → Consuntivo");
+    expect(percorsoMenu("/import")).toBe("Impostazioni → Configurazione");
+    expect(percorsoMenu("/non-esiste")).toBe("/non-esiste");
+    // voce e gruppo con lo stesso nome non si ripetono
+    expect(percorsoMenu("/vehicles/aggiorna")).toBe("Mezzi → Aggiorna da Lista Targhe");
+    expect(percorsoMenu("/costi")).toBe("Soldi → Costo del personale");
+  });
+  it("la scritta sopra il titolo è «Gruppo · voce»", () => {
+    expect(scrittaSopra("/vehicles/costi")).toBe("Mezzi · Costo per noleggiatore");
+    expect(scrittaSopra("/officine")).toBe("Mezzi · Officine");
+    expect(scrittaSopra("/fatture-amazon/rimborsi")).toBe("Amazon · Fatture e fatturato");
+    expect(scrittaSopra("/gls/giornata")).toBe("GLS · Controllo giornaliero");
+    expect(scrittaSopra("/conto-economico/rotta")).toBe("Soldi · Quanto costa una rotta");
+    expect(scrittaSopra("/personale-buste/tredicesime")).toBe("Archivio · Archivio buste");
+    expect(scrittaSopra("/fatture-amazon/fatturato", "DER2")).toBe("Amazon · Fatture e fatturato · DER2");
+    expect(scrittaSopra("/costo-pacco", undefined)).toBe("Amazon · Costo per pacco");
+    expect(scrittaSopra("/non-esiste")).toBeUndefined();
+  });
+  it("in ogni pagina la scritta sopra il titolo viene dal menu, o dice le stesse parole", () => {
+    // portano un dato (cedolino, persona, lezione, documento, station) o sono di chi ha un altro menu (operations). /costi/ferie: il posto lo decide il titolare
+    const FUORI = ["/costi/ferie", "/personale-buste/anagrafica", "/personale-buste/archivio", "/compliance/riga/[id]", "/dashboard", "/segnala", "/corsi/[corso]/[lezione]", "/corsi/sicurezza/[fermata]", "/corsi/sicurezza/verifica", "/corsi/sicurezza/carte", "/corsi/sicurezza/ripasso"];
+    const radice = "src/app/(app)", file = (readdirSync(radice, { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx"));
+    let visti = 0;
+    for (const f of file) {
+      const testo = readFileSync(`${radice}/${f}`, "utf8"), rotta = `/${f.replace(/\/?[^/]+$/, "")}`;
+      // l'indirizzo dato all'intestazione è quello della pagina (senza i pezzi variabili)
+      for (const m of testo.matchAll(/<PageHeader\s+(?:[a-zA-Z]+=(?:"[^"]*"|\{[^}]*\})\s+)*pagina="([^"]+)"/g)) {
+        visti++;
+        expect(m[1], f).toBe(rotta.replace(/\/\[.*$/, ""));
+        expect(scrittaSopra(m[1]), f).toBeTruthy();
+      }
+      if (FUORI.includes(rotta)) continue;
+      for (const m of testo.matchAll(/eyebrow=(?:"|\{`)([^"`]+)/g)) {
+        visti++;
+        if (m[1].startsWith("Tracking")) continue;
+        const [gruppo, voce] = m[1].split(" · "), giusta = scrittaSopra(rotta)!;
+        // «Collegamento GPS» è il nome corto della sua voce
+        expect(giusta.startsWith(`${gruppo} · ${voce}`), `${f}: «${m[1]}», nel menu «${giusta}»`).toBe(true);
+      }
+    }
+    expect(visti).toBeGreaterThan(80);
   });
 });

@@ -23,7 +23,7 @@ const mesePrec = (m: string) => { const [a, b] = m.split("-").map(Number); retur
 /** Pagina da cui viene il costo della voce (la stessa fonte scritta in notaCosto). */
 function fonteCosto(voce: string, nota: string, mese: string): { href: string; nome: string } | null {
   if (nota.includes("consuntivo")) return null; // il consuntivo contabile non ha una pagina di consultazione
-  if (voce === "PARCHEGGI") return { href: "/costi/parametri", nome: "Costi → Parametri" };
+  if (voce === "PARCHEGGI") return { href: "/costi/parametri", nome: "Costo del personale → Parametri" };
   if (voce === "PEDAGGI") return { href: "/carburante-telepass/telepass", nome: "Telepass" };
   if (voce === "CARBURANTE") return nota.includes("ultimo giorno") ? { href: `/fatture-amazon/carburante?mese=${mese}`, nome: "Carburante e km" } : { href: "/carburante-telepass/q8", nome: "Q8" };
   return null;
@@ -49,8 +49,8 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Amazon · parcheggi, pedaggi, carburante, training" title="Rimborsi"
-        subtitle="Per ogni DS quanto Amazon ci ha rimborsato in fattura e quanto abbiamo speso, IVA esclusa. Differenza in rosso = rimborsato meno del costo: da controllare o contestare." />
+      <PageHeader pagina="/fatture-amazon/rimborsi" title="Rimborsi"
+        subtitle="Per ogni DS quanto Amazon ci ha rimborsato in fattura (parcheggi, pedaggi, carburante e training) e quanto abbiamo speso, IVA esclusa. Differenza in rosso = rimborsato meno del costo: da controllare o contestare." />
       <MeseIncompleto mesi={[mese]} domini={["fatturato", "carburante", "pedaggi", "consuntivo"]} cosa="rimborsi e costi" />
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href="/fatture-amazon/rimborsi" />
@@ -61,7 +61,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
       <SchedePagina schede={[{ id: "mese", label: `${nomeMese} per DS` }, { id: "andamento", label: `Andamento ${anno} e ${anno - 1}` }, { id: "settimane", label: "Carburante per settimana" }]} />
       {qui.map((r) => (
         <section key={r.voce} data-scheda="mese" className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{ETICHETTA_VOCE[r.voce]} — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon ha rimborsato in fattura per questa voce e quanto ci è costata, nel mese scelto. Il numero di ogni fattura apre la fattura nel registro."} da={"Il rimborsato dalle fatture Amazon (PDF importati). Il costo dalla fonte scritta sotto il titolo: consuntivo contabile, file Telepass del mese, fatture Q8 oppure Costi → Parametri."} come={"Differenza = rimborsato − costo. Le note credito vanno nella voce della fattura che stornano. Per il training al posto del costo c'è l'atteso: nuovi somministrati del mese × l'importo per training. La percentuale in piccolo è l'importo sul fatturato Amazon della stessa station nello stesso mese (tutte le righe di fattura, come in Fatturato e nel Conto economico); nel totale, sul fatturato del mese di tutte le station della tabella. Se il mese non ha fatture non c'è percentuale."} perche={"In rosso dove Amazon ha rimborsato meno del costo: è da controllare o contestare."} /></h2>
+          <h2 className="text-[19px] font-semibold">{ETICHETTA_VOCE[r.voce]} — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon ha rimborsato in fattura per questa voce e quanto ci è costata, nel mese scelto. Il numero di ogni fattura apre la fattura nel registro."} da={"Il rimborsato dalle fatture Amazon (PDF importati). Il costo dalla fonte scritta sotto il titolo: consuntivo contabile, file Telepass del mese, fatture Q8 oppure Costo del personale → Parametri."} come={"Differenza = rimborsato − costo. Le note credito vanno nella voce della fattura che stornano. Per il training al posto del costo c'è l'atteso: nuovi somministrati del mese × l'importo per training. La percentuale in piccolo è l'importo sul fatturato Amazon della stessa station nello stesso mese (tutte le righe di fattura, come in Fatturato e nel Conto economico); nel totale, sul fatturato del mese di tutte le station della tabella. Se il mese non ha fatture non c'è percentuale."} perche={"In rosso dove Amazon ha rimborsato meno del costo: è da controllare o contestare."} /></h2>
           <p className="mt-1 text-xs text-ink-muted">{r.notaCosto}{(() => { const f = fonteCosto(r.voce, r.notaCosto, mese); return f && puoAprire(user, f.href.split("?")[0]) && <> · Fonte del costo: <Link className="underline" href={f.href}>{f.nome}</Link></>; })()}{r.voce === "CARBURANTE" && r.notaCosto.includes("consuntivo") && <> · Attenzione: <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}`}>Carburante e km</Link> usa sempre le fatture Q8 fino all&apos;ultimo giorno fatturato, quindi lì la differenza può essere diversa.</>} · In piccolo sotto gli importi: % del fatturato Amazon della stessa DS nel mese (nel totale, di tutte le DS).</p>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
@@ -79,7 +79,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
 
       {[{ y: anno, righe: tutti }, { y: anno - 1, righe: tuttiPrec }].map(({ y, righe: rr }) => (
         <section key={y} data-scheda="andamento" className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Andamento {y} (tutte le DS)<Guida cosa={"Mese per mese costo, rimborso e differenza di parcheggi, pedaggi, carburante e training, sommando tutte le station."} da={"Il rimborsato dalle fatture Amazon (PDF importati). I costi dal consuntivo contabile dove c'è; altrimenti dal file Telepass, dalle fatture Q8 e da Costi → Parametri."} come={"Il mese è quello della data della riga in fattura. Differenza = rimborsato − costo. La differenza dell'anno conta solo i mesi che hanno un costo. La percentuale in piccolo è l'importo sul fatturato Amazon del mese di tutte le station (tutte le righe di fattura, come in Fatturato e nel Conto economico); nella riga Anno, sul fatturato dei mesi che entrano nel numero (per costo e differenza solo i mesi con un costo)."} perche={"Per capire se una voce è rimborsata poco tutti i mesi o solo ogni tanto."} /></h2>
+          <h2 className="text-[19px] font-semibold">Andamento {y} (tutte le DS)<Guida cosa={"Mese per mese costo, rimborso e differenza di parcheggi, pedaggi, carburante e training, sommando tutte le station."} da={"Il rimborsato dalle fatture Amazon (PDF importati). I costi dal consuntivo contabile dove c'è; altrimenti dal file Telepass, dalle fatture Q8 e da Costo del personale → Parametri."} come={"Il mese è quello della data della riga in fattura. Differenza = rimborsato − costo. La differenza dell'anno conta solo i mesi che hanno un costo. La percentuale in piccolo è l'importo sul fatturato Amazon del mese di tutte le station (tutte le righe di fattura, come in Fatturato e nel Conto economico); nella riga Anno, sul fatturato dei mesi che entrano nel numero (per costo e differenza solo i mesi con un costo)."} perche={"Per capire se una voce è rimborsata poco tutti i mesi o solo ogni tanto."} /></h2>
           <p className="mt-1 text-xs text-ink-muted">In piccolo sotto gli importi: % del fatturato Amazon del mese, di tutte le DS (nella riga Anno, dei mesi che entrano nel numero).</p>
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
@@ -100,7 +100,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
               </tbody>
             </table>
           </div>
-          {y === anno && <p className="mt-2 text-xs text-ink-muted">Il mese è quello della data della riga in fattura (i parcheggi Amazon sono datati il 1° del mese). Le note credito vanno nella voce della fattura che stornano. Pedaggi: da fine aprile 2026 Amazon li rimborsa come &quot;OTR Services&quot;. La differenza dell&apos;anno conta solo i mesi con un costo. Costi parcheggio e € per training si cambiano in Costi → Parametri (PARCHEGGIO_DS, TRAINING_EURO).</p>}
+          {y === anno && <p className="mt-2 text-xs text-ink-muted">Il mese è quello della data della riga in fattura (i parcheggi Amazon sono datati il 1° del mese). Le note credito vanno nella voce della fattura che stornano. Pedaggi: da fine aprile 2026 Amazon li rimborsa come &quot;OTR Services&quot;. La differenza dell&apos;anno conta solo i mesi con un costo. Costi parcheggio e € per training si cambiano in Costo del personale → Parametri (PARCHEGGIO_DS, TRAINING_EURO).</p>}
           {y === anno - 1 && <p className="mt-2 text-xs text-ink-muted">Costi {y} dal consuntivo contabile (Costo Effettivo, CDC 5569; parcheggi = Affitti Amazon), per mese di registrazione: possono esserci sfasamenti di un mese e conguagli.</p>}
         </section>
       ))}

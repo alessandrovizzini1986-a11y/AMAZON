@@ -24,8 +24,8 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
   const cop = await copertura();
   const testa = (
     <>
-      <PageHeader eyebrow="Amazon" title="Costo per pacco: driver" subtitle="Pacchi, DNR e costo per pacco di ogni driver Amazon. Il costo della persona c'è per i SIC collegati (Costo per rotta); furgoni, carburante, pedaggi, parcheggi e altri si dividono sui driver in base ai pacchi. La vedi solo tu." />
-      <SchedeCpp attiva="/costo-pacco/driver" superAdmin={!!user.superAdmin} />
+      <PageHeader pagina="/costo-pacco/driver" title="Costo per pacco: driver" subtitle="Pacchi, DNR e costo per pacco di ogni driver Amazon. Il costo della persona c'è per i SIC collegati (Costo per rotta); furgoni, carburante, pedaggi, parcheggi e altri si dividono sui driver in base ai pacchi. La vedi solo tu." />
+      <SchedeCpp attiva="/costo-pacco/driver" user={user} />
     </>
   );
   if (!cop) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon." /></div>;

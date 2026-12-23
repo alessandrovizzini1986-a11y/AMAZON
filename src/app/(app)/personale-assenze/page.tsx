@@ -27,7 +27,7 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
   const persone: RigaPersona[] = pp.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", codice: r.codice, nome: r.nome, ggLavorati: r.ggLavorati, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, ggAltre: r.ggAltre, ggNonRetribuite: r.ggNonRetribuite, ggIngiustificate: r.ggIngiustificate, ggMalattiaFiglio: r.ggMalattiaFiglio }));
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Persone" title={gls ? "Assenze e infortuni · GLS" : "Assenze e infortuni · Amazon"} subtitle={gls ? "Malattia, infortuni e altre assenze degli autisti GLS, dalle buste paga. Gli addetti alla movimentazione merci non sono contati. La vedi solo tu." : "Malattia e infortuni di SIC e STD per station, dalle buste paga: dove intervenire, chi migliora, chi peggiora e chi pesa di più sul network. La vedi solo tu."} />
+      <PageHeader pagina="/personale-assenze" title={gls ? "Assenze e infortuni · GLS" : "Assenze e infortuni · Amazon"} subtitle={gls ? "Malattia, infortuni e altre assenze degli autisti GLS, dalle buste paga. Gli addetti alla movimentazione merci non sono contati. La vedi solo tu." : "Malattia e infortuni di SIC e STD per station, dalle buste paga: dove intervenire, chi migliora, chi peggiora e chi pesa di più sul network. La vedi solo tu."} />
       <div className="flex flex-wrap gap-2 text-sm">
         <Link className={gls ? "btn-secondary" : "btn-primary"} href="/personale-assenze">Amazon</Link>
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-assenze?cliente=gls">GLS</Link>

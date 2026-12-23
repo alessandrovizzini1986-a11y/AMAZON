@@ -27,7 +27,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
   return (
     <div className="max-w-4xl">
       <PageHeader
-        eyebrow="Impostazioni"
+        pagina="/config"
         title="Configurazione"
         subtitle="Soglie, termini e coefficienti usati dal sito: si cambiano qui, senza toccare il programma. Ogni modifica resta nel registro attività."
         action={<a href="/portali" className="btn-secondary">Portali fornitori</a>}

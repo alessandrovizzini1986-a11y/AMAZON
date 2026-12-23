@@ -18,7 +18,7 @@ export default async function SpedizioniGlsPage() {
   return (
     <div className="flex flex-col gap-5">
       <SchedeStrumenti />
-      <PageHeader eyebrow="Strumenti e portali" title="Spedizioni GLS"
+      <PageHeader pagina="/spedizioni-gls" title="Spedizioni GLS"
         subtitle="Quando spediamo con GLS: da qui entri nel portale con il nostro accesso e compili il bollettino di spedizione, che diventa un PDF da stampare, salvare o inviare. Ogni bollettino fatto resta nello storico qui sotto." />
       {/* la password non arriva mai alla pagina: si legge solo quando premi Copia o Mostra */}
       <SpedizioniClient accesso={{ url: p?.url || URL_GLS, username: p?.username ?? "", sede: sedeDaNota(p?.note ?? null), haPassword: !!p?.passwordCifrata }} storico={storico} />

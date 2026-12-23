@@ -14,7 +14,7 @@ export default async function ImportaPage() {
     db.amazonInvoice.findMany({ where: DAL_GIRO, orderBy: { numero: "asc" }, take: 200, select: { numero: true, ds: true, nRighe: true } }).catch(() => [])]);
   return (
     <div>
-      <PageHeader eyebrow="Amazon · importa" title="Importa le fatture PDF"
+      <PageHeader pagina="/fatture-amazon/importa" title="Importa le fatture PDF"
         subtitle="Le fatture nuove le scarica il giro del portale Amazon (Amazon → Dati Amazon). Qui ne prendi le righe da incollare in fondo a fatt_2026, oppure trascini i PDF a mano." />
       <DalGiro fatture={dalGiro} />
       <ImportaClient ultimo={ultimo} prossimo={prossimo} note={note} macro={macro} />

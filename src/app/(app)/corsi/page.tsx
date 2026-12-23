@@ -25,7 +25,7 @@ export default async function CorsiPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Aiuto" title="Corsi" subtitle="Lezioni brevi, una regola alla volta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi. Quelle superate restano aperte per ripassare." />
+      <PageHeader pagina="/corsi" title="Corsi" subtitle="Lezioni brevi, una regola alla volta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi. Quelle superate restano aperte per ripassare." />
 
       {/* il giro sicuro è un percorso a fermate, con le sue pagine: qui c'è la porta */}
       <section className="card flex flex-col gap-3 p-4 md:p-6">

@@ -9,6 +9,7 @@ import { fileMandati, pdaFuori, rotteGls, statoLogMezzi, volumiGls } from "@/lib
 import { divisioneNota, meseIntero } from "@/domain/gls/rotte";
 import { utenteCosti } from "../../dati";
 import { CaricaLog, CaricaMandato } from "./Carica";
+import { ROTTA_GLS, pulsantiGls } from "../../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -31,16 +32,13 @@ export default async function MandatiGlsPage() {
   const totV = volumi.reduce((s, v) => ({ aff: s.aff + v.affidate, cons: s.cons + v.consegnate, rf: s.rf + v.ritiriFatti, rn: s.rn + v.ritiriNonFatti, sanz: s.sanz + v.sanzioni, ns: s.ns + v.nSanzioni }), { aff: 0, cons: 0, rf: 0, rn: 0, sanz: 0, ns: 0 });
   const ultimoMese = rotte[rotte.length - 1];
   const okFile = file.filter((f) => f.esito === "OK"), koFile = file.filter((f) => f.esito !== "OK");
+  const pulsanti = pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/costi/gls", nome: "Costi GLS" }, { href: "/gls/file", nome: "File GLS del giorno: cosa manca" }]);
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="GLS · Mandati" title="Mandati GLS: rotte e volumi"
+      <PageHeader pagina="/costi/gls/mandati" title="Mandati GLS: rotte e volumi"
         subtitle="Il mandato è il file che GLS emette ogni mese per il deposito di Castel Maggiore: per ogni palmare e ogni giorno dice consegne, ritiri, fermate e sanzioni. Da qui il sito conta le rotte di GLS, che servono al costo per rotta." />
-      <div className="flex flex-wrap gap-2 text-sm">
-        <Link href="/conto-economico/rotta?cliente=gls" className="btn-primary">Quanto costa una rotta di GLS</Link>
-        <Link href="/costi/gls" className="btn-secondary">Costi GLS</Link>
-        <Link href="/gls/file" className="btn-secondary">File GLS del giorno: cosa manca</Link>
-      </div>
+      {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
 
       {rotte.length === 0 ? (
         <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non c&apos;è ancora nessun mandato caricato: le rotte di GLS il sito non le sa.</p>

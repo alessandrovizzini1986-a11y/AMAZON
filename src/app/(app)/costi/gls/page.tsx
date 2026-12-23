@@ -10,6 +10,7 @@ import { GlsClient } from "./GlsClient";
 import { db } from "@/lib/db";
 import { contoEconomico } from "@/lib/conto/dati";
 import type { RigaPayroll } from "@/domain/costi/payroll";
+import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costi GLS — FleetDSP" };
@@ -39,15 +40,12 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   }
   const chiaveGls = (o: Record<string, number> | undefined) => (o ? Object.entries(o).filter(([k]) => k.toUpperCase().startsWith("GLS")).reduce((a, [, v]) => a + v, 0) : null);
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, Number(mese.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
+  const pulsanti = pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Mandati GLS: rotte e volumi" }, { href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/gls/pacco", nome: "Quanto costa un pacco di GLS" }]);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="GLS · Costi · Castel Maggiore (CDC 5565)" title="Costi GLS"
+      <PageHeader pagina="/costi/gls" title="Costi GLS"
         subtitle="Trascina i file presenze di Castel Maggiore (mese e mese prima), il DB_CDL_base con il foglio SIC GLS BO e, se ce l'hai, l'export Badgebox e il payroll del mese. I file restano in questo browser; del payroll il sito conserva le righe del CDC 5565, così non devi ricaricarlo." />
-      <div className="flex flex-wrap gap-2 text-sm">
-        <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS: rotte e volumi</Link>
-        <Link href="/conto-economico/rotta?cliente=gls" className="btn-secondary">Quanto costa una rotta di GLS</Link>
-        <Link href="/gls/pacco" className="btn-secondary">Quanto costa un pacco di GLS</Link>
-      </div>
+      {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       <GlsClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} festivi={[...festPrima, ...fest]}

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { SPIEGAZIONI } from "@/content/spiegazioni";
 import { Guida } from "@/components/Guida";
+import { percorsoMenu } from "@/components/navModel";
 
 const DA_CARBURANTE = "Il file Q8 delle carte carburante e la telematica Targa dei furgoni (rifornimenti visti dal sensore del serbatoio).";
 /** la "i" dei riquadri: i testi già scritti in spiegazioni.ts, più da dove arriva il dato */
@@ -22,7 +23,7 @@ import { GuidaCarburante } from "./GuidaCarburante";
 import { LinkPagina } from "./LinkPagina";
 import { PannelloDati } from "./PannelloDati";
 import {
-  abilitata, EVENTO_DATI, EVENTO_GUIDA, MOTIVI_GIUSTIFICA, MOTIVO_CON_NOTA, NOME_PANNELLO, PAGINE, percorsoMenu, STILE_STATO,
+  abilitata, EVENTO_DATI, EVENTO_GUIDA, MOTIVI_GIUSTIFICA, MOTIVO_CON_NOTA, NOME_PANNELLO, PAGINE, STILE_STATO,
   euro, giornoBreve, giornoLungo, litri, litriConSegno, quando, type DatiVista, type MotivoGiustifica, type RigaVista,
 } from "./testi";
 
