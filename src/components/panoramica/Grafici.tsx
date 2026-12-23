@@ -322,7 +322,7 @@ export function ColonnePezzi({ periodi, serie, descrizione, altezza = 200, forma
             ))}
           </div>
         </div>
-        <div className="absolute bottom-0 right-0 flex h-5" style={{ left: 48 }} aria-hidden>{periodi.map((p, i) => <span key={p.chiave} className={`flex-1 text-center text-[11px] ${sel === i ? "font-semibold text-ink" : "text-ink-muted"}`}>{p.etichetta}</span>)}</div>
+        <div className="absolute bottom-0 right-0 flex h-5" style={{ left: 48 }} aria-hidden>{periodi.map((p, i) => <span key={p.chiave} className={`flex min-w-0 flex-1 whitespace-nowrap text-[11px] ${i === periodi.length - 1 && periodi.length > 12 ? "justify-end" : "justify-center"} ${sel === i ? "font-semibold text-ink" : "text-ink-muted"}`}>{p.etichetta}</span>)}</div>
       </div>
     </figure>
   );
@@ -368,7 +368,7 @@ export function ColonneAffiancate({ periodi, serie, descrizione, altezza = 220, 
             })}
           </div>
         </div>
-        <div className="absolute bottom-0 right-0 flex h-5" style={{ left: 48 }} aria-hidden>{periodi.map((p, i) => <span key={p.chiave} className={`flex-1 text-center text-[11px] ${sel === i ? "font-semibold text-ink" : "text-ink-muted"}`}>{p.etichetta}</span>)}</div>
+        <div className="absolute bottom-0 right-0 flex h-5" style={{ left: 48 }} aria-hidden>{periodi.map((p, i) => <span key={p.chiave} className={`flex min-w-0 flex-1 whitespace-nowrap text-[11px] ${i === periodi.length - 1 && periodi.length > 12 ? "justify-end" : "justify-center"} ${sel === i ? "font-semibold text-ink" : "text-ink-muted"}`}>{p.etichetta}</span>)}</div>
       </div>
     </figure>
   );
