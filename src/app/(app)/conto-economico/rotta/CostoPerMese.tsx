@@ -20,7 +20,7 @@ const pct = (x: number, tot: number) => (tot > 0 ? `${((x / tot) * 100).toLocale
  * mese; e se clicco altro devo capire di cosa si tratta»). Ogni voce ha il suo nome e il suo colore, sempre lo stesso: non c'è
  * più un «tutto il resto». Gli «altri costi» si aprono e dicono di cosa sono fatti.
  */
-export function CostoPerMese({ periodi, fornitori }: { periodi: PeriodoBarra[]; /** dove si vedono i fornitori di una voce */ fornitori?: string }) {
+export function CostoPerMese({ periodi, fornitori, cosa = "una rotta", per = "rotta" }: { periodi: PeriodoBarra[]; /** dove si vedono i fornitori di una voce */ fornitori?: string; /** di che cosa è il costo: «una rotta», «un pacco consegnato» */ cosa?: string; /** «rotta», «pacco» */ per?: string }) {
   const [scelto, setScelto] = useState(periodi[0]?.chiave ?? "");
   const [aperta, setAperta] = useState<string | null>(null);
   const p = periodi.find((x) => x.chiave === scelto) ?? periodi[0];
@@ -38,10 +38,10 @@ export function CostoPerMese({ periodi, fornitori }: { periodi: PeriodoBarra[]; 
       </div>
       <p className="mb-2 text-sm"><b>{p.titolo}</b><span className="text-ink-muted"> · {p.sotto}</span></p>
       {!p.buono || !voci.length ? (
-        <p className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Di questo mese il costo di una rotta non si può dire. {p.perche ? `${p.perche} ` : ""}Il dato manca: non è zero.</p>
+        <p className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Di questo mese il costo di {cosa} non si può dire. {p.perche ? `${p.perche} ` : ""}Il dato manca: non è zero.</p>
       ) : (
         <figure className="m-0">
-          <div className="flex h-9 w-full gap-[2px] overflow-hidden rounded-[5px]" role="img" aria-label={`Costo di una rotta, ${p.titolo}: ${voci.map((v) => `${v.nome} ${eur(v.valore)}`).join(", ")}`}>
+          <div className="flex h-9 w-full gap-[2px] overflow-hidden rounded-[5px]" role="img" aria-label={`Costo di ${cosa}, ${p.titolo}: ${voci.map((v) => `${v.nome} ${eur(v.valore)}`).join(", ")}`}>
             {voci.map((v) => { const q = v.valore / somma; return <span key={v.chiave} title={`${v.nome}: ${eur(v.valore)} (${pct(v.valore, tot)})`} className="flex items-center justify-center text-[12px] font-semibold tabular-nums" style={{ flexGrow: v.valore, flexBasis: 0, minWidth: 3, background: v.colore, color: v.scuro ? "#0b0b0b" : "#fff" }}>{q >= 0.09 ? `${Math.round(q * 100)}%` : ""}</span>; })}
           </div>
           <ul className="mt-3 flex flex-col text-sm">
@@ -59,13 +59,13 @@ export function CostoPerMese({ periodi, fornitori }: { periodi: PeriodoBarra[]; 
                           {Math.abs(altro) >= 0.05 && <li className="flex items-center justify-between gap-3 py-0.5 text-ink-muted"><span>Senza dettaglio (mesi stimati, arrotondamenti)</span><span className="tabular-nums">{eur(altro)}</span></li>}
                         </ul>
                       )}
-                      <p className="mt-1 text-xs text-ink-muted">{dentro.length > 0 && "A destra gli euro per rotta e il peso sul costo di una rotta; sotto ogni nome gli euro spesi."}{fornitori && <> <Link className="underline" href={fornitori}>Vedi i fornitori uno per uno</Link>.</>}</p>
+                      <p className="mt-1 text-xs text-ink-muted">{dentro.length > 0 && `A destra gli euro per ${per} e il peso sul costo di ${cosa}; sotto ogni nome gli euro spesi.`}{fornitori && <> <Link className="underline" href={fornitori}>Vedi i fornitori uno per uno</Link>.</>}</p>
                     </div>
                   )}
                 </li>
               );
             })}
-            <li className="flex items-center justify-between gap-3 border-t-2 border-line py-1.5 font-semibold"><span>Costo di una rotta</span><span className="tabular-nums">{eur(tot)} <span className="text-xs font-normal text-ink-muted">100%</span></span></li>
+            <li className="flex items-center justify-between gap-3 border-t-2 border-line py-1.5 font-semibold"><span>Costo di {cosa}</span><span className="tabular-nums">{eur(tot)} <span className="text-xs font-normal text-ink-muted">100%</span></span></li>
           </ul>
           {p.nota && <p className="mt-1 text-xs text-ink-muted">{p.nota}</p>}
         </figure>

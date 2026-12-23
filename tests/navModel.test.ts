@@ -51,7 +51,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
   const menu = (id: string, nascosti: string[] = []) => comeVoceMenu(menuPer("ADMIN", nascosti).find((g) => g.id === id) ?? { id, label: "", icon: "home", items: [] }).items;
   it("Amazon e GLS stanno subito dopo Oggi, con dentro le loro pagine; gli indirizzi sono quelli di sempre", () => {
     expect(menu("amazon").map((v) => [v.label, v.href])).toEqual([["Dati Amazon", "/portale-amazon"], ["Forecast", "/fatture-amazon/forecast"], ["Fatture e fatturato", "/fatture-amazon"], ["Incentivi Peak", "/incentivi-peak"], ["Qualità e sicurezza", "/qualita-amazon"], ["Costo per pacco", "/costo-pacco"]]);
-    expect(menu("gls").map((v) => [v.label, v.href])).toEqual([["Controllo giornaliero", "/gls/controllo"], ["File GLS", "/gls/file"], ["Mandati GLS", "/costi/gls/mandati"], ["Costi GLS", "/costi/gls"], ["Presenze GLS", "/presenze/gls"]]);
+    expect(menu("gls").map((v) => [v.label, v.href])).toEqual([["Controllo giornaliero", "/gls/controllo"], ["File GLS", "/gls/file"], ["Mandati GLS", "/costi/gls/mandati"], ["Costi GLS", "/costi/gls"], ["Costo per pacco GLS", "/gls/pacco"], ["Presenze GLS", "/presenze/gls"]]);
     // in Soldi resta quello che vale per tutti e due gli appalti
     expect(menu("soldi").map((v) => v.label)).toEqual(["Conto economico", "Quanto costa una rotta", "Costo del personale", "Carburante", "Telepass, fuel card e Area C"]);
     // nessuna pagina di GLS o di Amazon è rimasta fuori dal menu o in un altro gruppo
@@ -60,7 +60,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
   });
   it("il gruppo si accende sulle sue pagine, anche su quelle che stanno in un'altra cartella", () => {
     const g = menuPer("ADMIN");
-    for (const p of ["/gls/controllo", "/gls/giornata", "/gls/file", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/presenze/gls/zucchetti"]) expect(gruppoAttivo(p, g)?.id, p).toBe("gls");
+    for (const p of ["/gls/controllo", "/gls/giornata", "/gls/file", "/gls/pacco", "/costi/gls", "/costi/gls/mandati", "/presenze/gls", "/presenze/gls/zucchetti"]) expect(gruppoAttivo(p, g)?.id, p).toBe("gls");
     for (const p of ["/portale-amazon", "/portale-amazon/telefono", "/fatture-amazon/contestare", "/fatture-amazon/forecast/storico", "/incentivi-peak", "/qualita-amazon", "/costo-pacco/driver", "/panoramica/amazon"]) expect(gruppoAttivo(p, g)?.id, p).toBe("amazon");
     // le presenze di Amazon, i costi del personale e il costo di una rotta restano dov'erano
     expect(gruppoAttivo("/presenze/verifica", g)?.id).toBe("personale");
@@ -86,7 +86,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
     // le pagine dei numeri di GLS restano del solo titolare e non chiudono File GLS a chi carica
     expect(SOLO_SUPER).toEqual(expect.arrayContaining(["/gls/controllo", "/gls/giornata"]));
     expect(bloccato("/gls/file", SOLO_SUPER)).toBe(false);
-    expect(menu("gls", SOLO_SUPER).map((v) => v.href)).toEqual(["/gls/file", "/costi/gls/mandati", "/costi/gls", "/presenze/gls"]);
+    expect(menu("gls", SOLO_SUPER).map((v) => v.href)).toEqual(["/gls/file", "/costi/gls/mandati", "/costi/gls", "/gls/pacco", "/presenze/gls"]);
   });
   it("sul telefono i due appalti sono tra i quattro pulsanti in basso", () => {
     expect(vociBarra("ADMIN").barra.map((b) => [b.label, b.href])).toEqual([["Oggi", "/inizio"], ["Amazon", "/panoramica/amazon"], ["GLS", "/gls/controllo"], ["Soldi", "/panoramica/soldi"]]);
@@ -102,6 +102,7 @@ describe("un gruppo per appalto (titolare 23/12/2026)", () => {
     expect(cercaPagine("badgebox", p).map((x) => x.href)).toContain("/presenze/gls");
     expect(cercaPagine("zucchetti gls", p).map((x) => x.href)).toContain("/presenze/gls/zucchetti");
     expect(cercaPagine("costa una rotta", p)[0].href).toBe("/conto-economico/rotta");
+    expect(cercaPagine("costo pacco gls", p)[0].href).toBe("/gls/pacco");
     expect(cercaPagine("giro portale", p).map((x) => x.href)).toContain("/portale-amazon");
   });
 });
@@ -266,7 +267,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
     expect(auth).toContain("fuoriMenu: f?.superAdmin ? FUORI_MENU_SUPER : fuori");
     // «File GLS» fuori dal menu di chi non carica i file: la pagina si protegge da sola, la voce non deve portare a vuoto
     expect(auth).toContain('(await fuoriFileGls(session.id)) ? ["/gls/file"] : []');
-    expect(menuPer("ADMIN", nascostiMenu({ nascosti: SOLO_SUPER, fuoriMenu: ["/gls/file"] })).find((g) => g.id === "gls")!.items.map((v) => v.href)).toEqual(["/costi/gls/mandati", "/costi/gls", "/presenze/gls"]);
+    expect(menuPer("ADMIN", nascostiMenu({ nascosti: SOLO_SUPER, fuoriMenu: ["/gls/file"] })).find((g) => g.id === "gls")!.items.map((v) => v.href)).toEqual(["/costi/gls/mandati", "/costi/gls", "/gls/pacco", "/presenze/gls"]);
     expect(guscio).toContain("menuPer(user.role, nelMenu)"); expect(guscio).toContain("pagineCercabili(user.role, user.nascosti)");
   });
   it("nel menu si accende una voce sola: quella della pagina, o quella della sua sezione (punto 14: in Oggi erano accese tutte)", () => {

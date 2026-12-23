@@ -46,6 +46,7 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS: rotte e volumi</Link>
         <Link href="/conto-economico/rotta?cliente=gls" className="btn-secondary">Quanto costa una rotta di GLS</Link>
+        <Link href="/gls/pacco" className="btn-secondary">Quanto costa un pacco di GLS</Link>
       </div>
       <GlsClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
