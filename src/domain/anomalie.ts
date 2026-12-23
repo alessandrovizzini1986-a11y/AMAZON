@@ -20,13 +20,28 @@ const pct = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}%`;
 const eur = (x: number) => `${Math.round(x).toLocaleString("it-IT")} €`;
 const val = (p: Punto) => p.num / p.rotte;
 
+/**
+ * Con cosa si confronta un numero: la storia della sua DS e le altre DS dello stesso mese. Null = non si può giudicare (poca
+ * storia o meno di 3 altre DS con il dato): non vuol dire che è nel solito.
+ */
+function confronto(punti: Punto[], p: Punto, soglie: typeof SOGLIE_ANOMALIA): { storia: Punto[]; altre: Punto[] } | null {
+  const storia = punti.filter((x) => x.ds === p.ds && x.metrica === p.metrica && x.mese < p.mese && x.rotte > 0).sort((a, b) => b.mese.localeCompare(a.mese)).slice(0, soglie.finestra);
+  const altre = punti.filter((x) => x.mese === p.mese && x.metrica === p.metrica && x.ds !== p.ds && x.rotte > 0);
+  return storia.length < soglie.mesiStorico || altre.length < 3 ? null : { storia, altre };
+}
+
+/** Le DS del mese con almeno un numero confrontato davvero (la stessa condizione di `anomalie`). */
+export function stationGiudicate(punti: Punto[], mese: string, soglie = SOGLIE_ANOMALIA): string[] {
+  return [...new Set(punti.filter((p) => p.mese === mese && p.rotte > 0 && confronto(punti, p, soglie)).map((p) => p.ds))].sort();
+}
+
 /** Le anomalie del mese `mese`, ognuna con i dati che la reggono e il perché. */
 export function anomalie(punti: Punto[], mese: string, soglie = SOGLIE_ANOMALIA): Anomalia[] {
   const out: Anomalia[] = [];
   for (const p of punti.filter((x) => x.mese === mese && x.rotte > 0)) {
-    const storia = punti.filter((x) => x.ds === p.ds && x.metrica === p.metrica && x.mese < mese && x.rotte > 0).sort((a, b) => b.mese.localeCompare(a.mese)).slice(0, soglie.finestra);
-    const altre = punti.filter((x) => x.mese === mese && x.metrica === p.metrica && x.ds !== p.ds && x.rotte > 0);
-    if (storia.length < soglie.mesiStorico || altre.length < 3) continue;
+    const c = confronto(punti, p, soglie);
+    if (!c) continue;
+    const { storia, altre } = c;
     const v = val(p), mS = mediana(storia.map(val)), mA = mediana(altre.map(val));
     if (!(mS > 0) || !(mA > 0)) continue;
     const dS = (v - mS) / mS, dA = (v - mA) / mA;

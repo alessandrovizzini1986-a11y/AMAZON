@@ -6,7 +6,7 @@ import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { registroCompletezza } from "@/lib/completezza";
 import { DOMINIO, puntiCiechi } from "@/domain/completezza";
 import { totaliAConfronto } from "@/lib/riconciliazione";
-import { eccezioni } from "@/domain/raccordo";
+import { confrontiMancanti, eccezioni } from "@/domain/raccordo";
 import { doppioni } from "@/lib/doppioni";
 import { db } from "@/lib/db";
 import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
@@ -157,7 +157,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // totali tra le pagine che non tornano o tornano con eccezioni (prompt «sito intelligente», fase 2)
   const ecc = totali ? eccezioni(totali) : null;
   metti({ id: "totali", gruppo: "Dati", titolo: "Totali tra le pagine con eccezioni (codici fiscali, schede HR, buste mancanti)", casi: ecc ? ecc.reduce((a, e) => a + e.quanti, 0) : null,
-    dettaglio: ecc?.length ? ecc.slice(0, 3).map((e) => `${e.quanti} ${e.testo}`).join(" · ") : ecc ? "tutti i totali tornano, senza eccezioni" : "", href: "/controlli/totali#eccezioni",
+    dettaglio: ecc?.length ? ecc.slice(0, 3).map((e) => `${e.quanti} ${e.testo}`).join(" · ") : ecc ? (confrontiMancanti(totali!) ? "nessuna eccezione, ma a qualche totale manca un dato: non si sono confrontati tutti" : "tutti i totali tornano, senza eccezioni") : "", href: "/controlli/totali#eccezioni",
     copertura: totali ? `${totali.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte).length, 0)} totali di pagina raccordati in ${totali.length} grandezze` : undefined,
     guida: { cosa: "Persone e righe che fanno differire i totali tra le pagine senza una ragione buona: codice fiscale scritto diverso, busta senza scheda HR, persona in forza senza tracking o senza busta, cedolino senza codice fiscale.", da: "Controlli → Totali a confronto (organico HR, tracking, buste, file dell'agenzia, anagrafica dei mezzi)", come: "Ogni totale di pagina = totale di riferimento ± pezzi con un nome; si contano le persone o righe dei pezzi senza una ragione buona, più le differenze che i pezzi non spiegano.", perche: "Un totale che non torna è un dato sbagliato da qualche parte: il sito dice dove e cosa fare, la correzione si fa sul file." } });
   const dopG = dop ? dop.filter((d) => d.stato === "guardare") : null;

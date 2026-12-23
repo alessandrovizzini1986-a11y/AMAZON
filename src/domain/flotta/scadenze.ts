@@ -23,6 +23,23 @@ export function sogliaRaggiunta(oggi: string, scadenza: string): number | null {
 
 export type ScadenzaMezzo = { vehicleId: string; targa: string; station: string; tipo: TipoScadenza; scadenza: string };
 
+export type MezzoConDate = {
+  id: string; targa: string; station: string; stato: string; proprieta: boolean;
+  /** date AAAA-MM-GG, null = non scritta nella scheda */
+  scadenzaBollo: string | null; prossimaRevisione: string | null; scadenzaAssicurazione: string | null;
+};
+
+/**
+ * Quali scadenze contano per un mezzo: la regola unica per il semaforo, gli avvisi e l'elenco dei Mezzi. Solo i non dismessi;
+ * bollo e assicurazione di chi ha la data; la revisione solo dei mezzi di proprietà (quella dei mezzi a noleggio la segue il
+ * noleggiatore). Un mezzo senza date non compare: manca, non è «a posto». La scheda del mezzo mostra la revisione di tutti.
+ */
+export const scadenzeDeiMezzi = (mezzi: MezzoConDate[]): ScadenzaMezzo[] =>
+  mezzi.filter((m) => m.stato !== "DISMESSO").flatMap((m) =>
+    ([["BOLLO", m.scadenzaBollo], ["REVISIONE", m.proprieta ? m.prossimaRevisione : null], ["ASSICURAZIONE", m.scadenzaAssicurazione]] as [TipoScadenza, string | null][])
+      .filter((x): x is [TipoScadenza, string] => !!x[1])
+      .map(([tipo, d]) => ({ vehicleId: m.id, targa: m.targa, station: m.station, tipo, scadenza: d.slice(0, 10) })));
+
 /** Avvisi da mandare oggi: soglia raggiunta e non ancora avvisata per quella scadenza. */
 export function avvisiDovuti(oggi: string, scadenze: ScadenzaMezzo[], gia: Set<string>): (ScadenzaMezzo & { soglia: number; giorni: number })[] {
   return scadenze.flatMap((s) => {

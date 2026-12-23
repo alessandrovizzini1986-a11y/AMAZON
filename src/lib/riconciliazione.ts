@@ -7,7 +7,7 @@ import { inScadenzaNelMese, riepilogoStd } from "@/domain/personale/std";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
-import { confrontaPersone, type Blocco, type Pezzo, type PersonaRaccordo } from "@/domain/raccordo";
+import { confrontaPersone, voceMancante, type Blocco, type Pezzo, type PersonaRaccordo } from "@/domain/raccordo";
 
 /**
  * Totali a confronto con il raccordo (review del 15/12/2026 e prompt «sito intelligente», fase 2): per ogni grandezza un
@@ -81,7 +81,8 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
           causa: "La station non ha scritto la persona nel tracking del mese (oppure l'ha scritta con un codice fiscale che non si abbina).", azione: "Chiedi alla station il tracking della persona e rifai il Fine mese.", href: "/presenze/fine-mese",
           impatto: `Le sue ore di ${nomeMese(mT)} mancano dalla stima del costo e dal confronto tracking–busta.` }),
       ] });
-  }
+  } else voceSic.push(voceMancante({ pagina: "Buste paga → Tracking", href: "/personale-buste?scheda=tracking", etichetta: mT ? `nel tracking di ${nomeMese(mT)}` : "nel tracking del mese",
+    regola: mT ? "Non si può confrontare: manca il file HR con chi è in forza." : "Non si può confrontare: nel sito non c'è ancora nessun tracking salvato con Presenze → Fine mese." }, mT ? track.length : null));
   // buste dell'ultimo mese in archivio contro chi è in forza oggi
   if (mB && orgV) {
     const fineB = fineMese(mB);
@@ -123,10 +124,13 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
           causa: "Nessun cedolino del mese per una persona in forza: aspettativa o assenza lunga senza paga, oppure cedolino non caricato.", azione: "Guarda la persona in Archivio buste: se lavora, manca la sua busta nel PDF del mese.", href: `/personale-buste/archivio?mese=${mB}&gruppo=SIC`,
           impatto: "Se lavora, manca il suo costo del mese; se è in aspettativa, va bene così." }),
       ] });
-  }
+  } else voceSic.push(voceMancante({ pagina: "Archivio buste → Recap", href: "/personale-buste/archivio?vista=recap", etichetta: mB ? `con una busta a ${nomeMese(mB)}` : "con una busta nel mese",
+    regola: mB ? "Non si può confrontare: manca il file HR con chi è in forza." : "Non si può confrontare: nell'archivio delle buste non c'è ancora nessun cedolino con gli importi." }, mB ? buste.length : null));
   // ROL ed ex festività da far godere (Controlli): un sottoinsieme, non un organico. La review lo leggeva come «SIC 364».
-  const rol = orgV ? await rolExfInScadenza().catch(() => null) : null;
-  if (rol && orgV) {
+  // null = fuori dai mesi in cui si guarda (dicembre-marzo): non è un dato che manca. Una lettura fallita invece sì.
+  const rol = orgV ? await rolExfInScadenza().catch(() => "errore" as const) : null;
+  if (rol === "errore") voceSic.push(voceMancante({ pagina: "Controlli → ROL ed ex festività", href: "/costi/ferie", etichetta: "persone con ore da smaltire", regola: "Non si può confrontare: la lettura dei saldi non è riuscita. Riapri la pagina tra poco." }));
+  else if (rol && orgV) {
     const codici = [...new Set(rol.persone.map((p) => p.codice))];
     const cfDi = new Map((await db.bustaCedolino.findMany({ where: { gruppo: "SIC", codice: { in: codici }, cf: { not: "" } }, distinct: ["codice"], select: { codice: true, cf: true } })).map((x) => [x.codice, x.cf]));
     const conOre: PersonaRaccordo[] = rol.persone.map((p) => ({ cf: cfDi.get(p.codice) ?? `codice ${p.codice}`, nome: p.nome ?? "", station: p.station }));
@@ -137,10 +141,11 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
       pezzi: [
         pezzo("in forza oggi, senza ROL né ex festività da smaltire (già goduti o non maturati)", senzaOre, -1),
         pezzo("dipendenti GLS (il file HR dell'organico non ha GLS)", fuori.filter((p) => p.station === "GLS"), 1),
-        pezzo("con ore da smaltire nell'ultima busta, ma già usciti o non nel file HR", fuori.filter((p) => p.station !== "GLS"), 1, {
-          causa: "La lista di ROL ed ex festività da far godere parte dall'ultima busta di ognuno, anche di chi è già uscito: le sue ore si pagano con la busta di uscita, non si fanno godere.",
-          azione: "Decidi se togliere dalla lista chi è cessato (è un cambio della regola del controllo: lo faccio solo con il tuo OK).", href: "/costi/ferie",
-          impatto: "Il numero di persone e il valore delle ore da smaltire sono un po' più alti del vero." }),
+        // chi è uscito non è più in questa lista (titolare 15/12/2026): qui resta chi il file HR non ha e nessuno dà per uscito
+        pezzo("con ore da smaltire nell'ultima busta, ma non trovati tra chi è in forza nel file HR", fuori.filter((p) => p.station !== "GLS"), 1, {
+          causa: "Chi è uscito viene tolto da questa lista appena il file HR o la sua ultima busta dicono la data di uscita. Per queste persone la data non c'è, ma nel file HR non risultano in forza: o sono uscite senza che nessuno l'abbia scritto, o il codice fiscale è scritto diverso.",
+          azione: "Controlla la persona nell'organico: se è uscita fai scrivere la data di uscita nel file HR, se lavora ancora fai correggere il codice fiscale.", href: "/personale-buste?scheda=organico",
+          impatto: "Se una di queste persone è uscita, il numero di persone e il valore delle ore da smaltire sono un po' più alti del vero." }),
       ] });
   }
   blocchi.push({ id: "sic", titolo: "Persone SIC (dipendenti diretti)", periodo: orgV ? `organico HR di ${nomeMese(orgV.versione)}, in forza oggi; tracking di ${mT ? nomeMese(mT) : "—"}; buste di ${mB ? nomeMese(mB) : "—"}` : "organico HR non caricato", voci: voceSic });
