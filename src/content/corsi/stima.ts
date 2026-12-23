@@ -191,7 +191,7 @@ Il file è qui: ${PERCORSO}.
 | La colonna gialla GLS | Piena, se hai caricato le presenze GLS |
 | Il mese intero | Vicino a quello del foglio del mese prima. Se è molto diverso, cerca il perché prima di avvisare |
 
-**Poi** avvisi che la stima è pronta. Il file si allega alla mail mensile, insieme al costo dei furgoni per compagnia di noleggio (pagina **Situazione per stazione**, in fondo).
+**Poi** avvisi che la stima è pronta. Il file si allega alla mail mensile, insieme al costo dei furgoni per compagnia di noleggio (**Mezzi → Costo per noleggiatore**; la stessa tabella è in fondo a **Situazione per stazione**).
 
 **Regola da ricordare:** il giorno della stima è l'ultimo giorno pieno dei tracking, non la data di oggi.`,
       esercizi: [
@@ -205,7 +205,7 @@ Il file è qui: ${PERCORSO}.
         g("f", scelta("Dove si trova il file in cui va copiato il foglio?", [`${PERCORSO_FILE_STIMA.slice(2).join(" › ")}`, "Nella cartella Download", "Nell'archivio del sito"], 0, `Il file ${NOME_FILE_STIMA} sta nella cartella condivisa: ${PERCORSO}.`)),
         g("g", proiezione(300000, 15, 30, "Novembre"), proiezione(231000, 22, 31, "Luglio"), proiezione(162000, 18, 31, "Marzo")),
       ],
-      approfondisci: [{ href: "/costi/meta-mese", label: "Apri la Stima di metà mese" }, { href: "/dashboard", label: "Costo dei furgoni per compagnia di noleggio" }],
+      approfondisci: [{ href: "/costi/meta-mese", label: "Apri la Stima di metà mese" }, { href: "/vehicles/costi", label: "Costo dei furgoni per compagnia di noleggio" }],
     },
   ],
 };

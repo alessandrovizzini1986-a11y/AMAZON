@@ -13,7 +13,7 @@ import { Guida } from "@/components/Guida";
 import { ExportExcelButton } from "./ExportExcelButton";
 import { CostiNoleggio } from "./CostiNoleggio";
 import { annoPrima, confronto, mesePrima, nomeMese } from "@/domain/flotta/costiMese";
-import { costiDiAdesso, costiSalvati, fotografaMese, meseDiOggi } from "@/lib/flotta/costiMese";
+import { sezioneCosti } from "@/lib/flotta/costiMese";
 import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 
 export const dynamic = "force-dynamic";
@@ -98,21 +98,7 @@ export default async function DashboardPage({
 
   // Costo per compagnia di noleggio (tabella della mail "Stima costi"): solo vista di tutte le stazioni, per l'admin
   let costi: React.ReactNode = null;
-  if (isAdmin && !stationFilter) {
-    const oggi = meseDiOggi();
-    const mese = params.mese && /^\d{4}-\d{2}$/.test(params.mese) && params.mese <= oggi ? params.mese : oggi;
-    const corrente = mese === oggi;
-    const adesso = corrente ? await costiDiAdesso() : null;
-    if (adesso) await fotografaMese(oggi, adesso);
-    const [salvate, prec, anno, fonti] = await Promise.all([
-      corrente ? Promise.resolve([]) : costiSalvati(mese), costiSalvati(mesePrima(mese)), costiSalvati(annoPrima(mese)),
-      db.flottaCostoMese.findMany({ where: { mese }, select: { fonte: true }, take: 1 }).catch(() => []),
-    ]);
-    const righe = adesso ?? salvate;
-    const blocchi = (["AMAZON", "GLS"] as const).map((ap) => ({ titolo: ap === "AMAZON" ? "Appalto Amazon" : "Appalto GLS", etichetta: ap, dati: confronto(ap, righe, prec.length ? prec : null, anno.length ? anno : null) })).filter((b) => b.dati.righe.length > 0);
-    costi = <CostiNoleggio mese={mese} nome={nomeMese(mese)} corrente={corrente} blocchi={blocchi} precNome={nomeMese(mesePrima(mese)).split(" ")[0]} annoNome={nomeMese(annoPrima(mese))} haStorico={prec.length > 0}
-      fonte={corrente ? "ADESSO" : !righe.length ? "NESSUNO" : fonti[0]?.fonte === "MAIL" ? "MAIL" : "SITO"} />;
-  }
+  if (isAdmin && !stationFilter) costi = <CostiNoleggio {...(await sezioneCosti(params.mese))} base="/dashboard" />;
   const kpiCount = scope ? 3 : altriRows.length > 0 ? 4 : 3;
   const fleetHref = (stationId?: string | null) => (stationId ? `/vehicles?station=${stationId}` : "/vehicles");
 

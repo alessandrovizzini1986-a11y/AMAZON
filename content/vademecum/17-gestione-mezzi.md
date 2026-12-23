@@ -117,6 +117,20 @@ Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condi
 - I verbali arrivati a casa del lavoratore si pagano tramite Tesoreria (Nicola Bellopede) e **poi** si addebitano al driver: è una procedura diversa dalle multe normali (vedi [flusso multe](/vademecum/03-multe-flusso)).
 - Controllo fatture: una targa riconsegnata non deve più comparire a canone il mese dopo. La riconciliazione del sito elenca le targhe **fatturate dopo la cessazione**, da contestare al noleggiatore.
 
+### Costo dei furgoni per noleggiatore ([/vehicles/costi](/vehicles/costi), Mezzi → Costo per noleggiatore)
+
+È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni compagnia di noleggio nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per stazione](/dashboard#costo-flotta). **Copia per la mail** la prepara già pronta da incollare.
+
+Come conta i mezzi che non ci sono stati tutto il mese (da dicembre 2026):
+
+- **Ogni mezzo paga i suoi giorni**: canone del mese ÷ giorni del mese × giorni a noleggio. Un furgone riconsegnato il 15 dicembre conta 15 giorni su 31; uno arrivato il 20 ne conta 12. Sotto il numero dei mezzi c'è scritto quanti contano «in parte».
+- **Arrivo** = inizio del contratto nella scheda del mezzo. **Uscita** = data di cessazione della Lista Targhe (foglio Cessati). Una riconsegna che la Lista Targhe non ha ancora registrato conta fino a fine mese: per questo conviene aggiornare la Lista prima di mandare la stima.
+- **Spostati tra GLS e Amazon**: il mezzo costa a un appalto fino al giorno dello spostamento e all'altro dal giorno dopo. Il giorno giusto è quello scritto nelle **note** del mezzo. Scrivile sempre così: `IN GLS FINO AL 22/12/2026` (la station dove stava e l'ultimo giorno), oppure `spostata da DVN1 a GLS in data 07/04/2026`. Una nota senza data («passati da GLS a DLO2») il sito non la può usare: vale il giorno in cui ha letto il cambio di station dalla Lista Targhe.
+- I **sostitutivi** non contano (coprono un mezzo già contato). Un mezzo senza canone nella scheda è contato tra i mezzi ma vale zero: la tabella dice quanti sono.
+- Fino a novembre 2026 la tabella contava il canone intero di chi era in flotta e niente per chi era già stato riconsegnato: il confronto tra dicembre e novembre mescola le due regole.
+
+Lo stesso giorno di spostamento vale anche per il costo dei furgoni station per station nel [Conto economico](/conto-economico).
+
 ### Furgoni la notte a casa ([/telematica/furgoni-casa](/telematica/furgoni-casa), solo super admin)
 
 Ogni notte il sito scarica la telematica del giorno prima. Per le station scelte (impostazione *telematica.case.station*, oggi DER2 e GLS) guarda dove ogni furgone finisce la sera e lo confronta con le **case dei lavoratori**:

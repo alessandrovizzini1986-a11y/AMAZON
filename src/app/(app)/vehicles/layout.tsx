@@ -13,7 +13,7 @@ export default async function VehiclesLayout({ children }: { children: React.Rea
   if (user.role === "STAGISTA") redirect("/training");
   return (
     <>
-      <SchedeSezione sez="mezzi" esatte={["/vehicles"]} soloSu={["/vehicles", "/vehicles/riconsegne", "/vehicles/listini", "/vehicles/aggiorna"]} />
+      <SchedeSezione sez="mezzi" esatte={["/vehicles"]} soloSu={["/vehicles", "/vehicles/riconsegne", "/vehicles/listini", "/vehicles/costi", "/vehicles/aggiorna"]} />
       {children}
     </>
   );

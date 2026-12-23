@@ -12,6 +12,7 @@ import { getConfigStringArray } from "@/lib/config";
 import { cruscotto, type CostoMezzi, type CostoPersonale, type Cruscotto, type Flotta, type Ingresso } from "@/domain/cruscotto";
 import type { Novita } from "@/lib/novita";
 import { canoniMese, type PeriodoMezzo } from "@/domain/conto/economico";
+import { lettoreStation, periodiDelMezzo } from "@/domain/flotta/spostamenti";
 import { gruppoDi } from "@/domain/consuntivo/completo";
 import { mesiTra } from "@/lib/mesi";
 import { giorni, rotteGiorno, settimane, statoAlla } from "@/domain/forecast/storico";
@@ -76,7 +77,7 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
     db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }).catch(() => null),
     ultimaQueryStd().catch(() => null),
     // canoni di noleggio: come nel Conto economico, pro-rata ai giorni passati in ogni station
-    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, leasingCompany: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }).catch(() => []),
+    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, leasingCompany: true, canoneMese: true, note: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }).catch(() => []),
     // contabilità Amazon dell'anno, per mese, DS e tipologia
     db.consuntivoRiga.groupBy({ by: ["mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []),
     // carburante dal consuntivo contabile (stessa regola di Rimborsi e Conto economico: src/domain/fatture/spesaCarburante.ts)
@@ -85,12 +86,10 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   const consuntivo = cons.map((c) => ({ mese: `${anno}-${String(c.mese).padStart(2, "0")}`, ds: c.ds, gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
   const gg0 = (d: Date | null) => (d ? iso(d) : null);
   const fattNol = await fattureNoleggio();
-  const periodi: PeriodoMezzo[] = conCanone.flatMap((v) => {
-    const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO", compagnia: v.leasingCompany };
-    const fineDismesso = v.stato === "DISMESSO" ? gg0(v.contrattoDataFine) ?? "1900-01-01" : null;
-    if (v.stationHistory.length) return v.stationHistory.map((h) => ({ ...base, station: h.station.code, da: gg0(h.fromDate)!, a: gg0(h.toDate) ?? fineDismesso }));
-    return [{ ...base, station: v.station.code, da: gg0(v.contrattoDataInizio) ?? "2000-01-01", a: fineDismesso ?? gg0(v.contrattoDataFine) }];
-  });
+  // stessa regola del Conto economico, con il giorno degli spostamenti preso dalle note: src/domain/flotta/spostamenti.ts
+  const stationDi = lettoreStation(conCanone.flatMap((v) => [v.station.code, ...v.stationHistory.map((h) => h.station.code)]));
+  const periodi: PeriodoMezzo[] = conCanone.flatMap((v) => periodiDelMezzo({ stato: v.stato, compagnia: v.leasingCompany, canone: Number(v.canoneMese), inizio: gg0(v.contrattoDataInizio), fine: gg0(v.contrattoDataFine), station: v.station.code, note: v.note,
+    storia: v.stationHistory.map((h) => ({ station: h.station.code, da: gg0(h.fromDate)!, a: gg0(h.toDate) })) }, stationDi));
   // furgoni: per mese, la contabilità (noleggi, lavaggi e servizi, danni e multe) dove c'è; negli altri mesi i canoni (stessa regola del Conto economico)
   const mezziCons: CostoMezzi[] = consuntivo.filter((c) => GRUPPI_MEZZI.includes(c.gruppo)).map((c) => ({ mese: c.mese, ds: c.ds, importo: c.importo, certo: true }));
   const mezziCanoni: CostoMezzi[] = mesiTra(`${anno}-01`, oggi.slice(0, 7)).flatMap((m) => {

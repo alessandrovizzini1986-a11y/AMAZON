@@ -18,11 +18,17 @@ const nomeMail = (c: string) => (c === "Avis" ? "AVIS MAGGIORE" : c.toUpperCase(
 type Blocco = { titolo: string; etichetta: string; dati: Confronto };
 
 /** Costo dei furgoni per compagnia di noleggio, Amazon e GLS: è la tabella della mail "Stima costi". */
-export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, annoNome, haStorico }: {
+export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, annoNome, haStorico, base, aGiorni, precAGiorni, spostati, spostatiDaNota, nonUsate }: {
   mese: string; nome: string; corrente: boolean; blocchi: Blocco[]; fonte: "ADESSO" | "SITO" | "MAIL" | "NESSUNO"; precNome: string; annoNome: string; haStorico: boolean;
+  /** la pagina in cui sta la tabella: il cambio di mese resta lì */
+  base: string;
+  /** il mese è contato in proporzione ai giorni a noleggio (da dicembre 2026); e il mese prima? */
+  aGiorni: boolean; precAGiorni: boolean;
+  spostati: number; spostatiDaNota: number; nonUsate: { targa: string; station: string; nota: string }[];
 }) {
   const [esito, setEsito] = useState("");
   const stimati = blocchi.reduce((s, b) => s + b.dati.totale.stimati, 0);
+  const parziali = blocchi.reduce((s, b) => s + b.dati.totale.parziali, 0), senzaCanone = blocchi.reduce((s, b) => s + b.dati.totale.senzaCanone, 0);
 
   const copia = async () => {
     const cella = "padding:3px 8px;border:1px solid #8ea9db;font-family:Calibri,Arial,sans-serif;font-size:11pt";
@@ -41,7 +47,7 @@ export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, 
     return (
       <tr key={r.compagnia} className={forte ? "font-bold" : ""}>
         <td className="py-2">{r.compagnia}{r.stimati > 0 && <span className="text-warn" title={`${r.stimati} mezzi con canone stimato`}> *</span>}</td>
-        <td className="py-2 text-right font-mono">{r.mezzi === null ? "—" : r.mezzi.toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)}</td>
+        <td className="py-2 text-right font-mono">{r.mezzi === null ? "—" : r.mezzi.toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)}{r.parziali > 0 && <span className="block text-[11px] font-normal text-ink-muted" data-quota>{r.parziali} in parte</span>}</td>
         <td className="py-2 text-right font-mono">{eur(r.canone)}</td>
         <td className={`whitespace-nowrap py-2 text-right font-mono text-xs ${p.cls}`}>{p.testo}</td>
         <td className={`whitespace-nowrap py-2 text-right font-mono text-xs ${a.cls}`}>{a.testo}</td>
@@ -50,13 +56,13 @@ export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, 
   };
 
   return (
-    <section className="card mt-6 flex flex-col gap-4 p-4 md:p-[22px]" aria-label="Costo dei furgoni per compagnia di noleggio">
+    <section id="costo-flotta" className="card mt-6 flex scroll-mt-28 flex-col gap-4 p-4 md:p-[22px]" aria-label="Costo dei furgoni per compagnia di noleggio">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h2 className="text-[19px] font-semibold">Costo dei furgoni per compagnia di noleggio<Guida cosa="Per ogni compagnia di noleggio: quanti mezzi e quanto canone nel mese scelto, con la differenza sul mese prima e sullo stesso mese dell'anno prima. Amazon e GLS sono separati." da="Per il mese in corso, l'anagrafica dei veicoli del sito com'è adesso. Per i mesi passati, la fotografia salvata dal sito in quel mese oppure gli importi delle mail di stima costi." come="Somma dei canoni mensili interi dei veicoli in flotta, per compagnia; sostitutivi e dismessi esclusi, ALD MT sta con ALD. La differenza è il canone del mese meno quello del mese di confronto." perche="È la tabella della mail di stima costi: con «Copia per la mail» si incolla già pronta." /></h2>
-          <p className="text-sm text-ink-muted">{fonte === "ADESSO" ? `${nome}: la flotta di adesso, canone intero.` : fonte === "SITO" ? `${nome}: ultima fotografia salvata dal sito in quel mese.` : fonte === "MAIL" ? `${nome}: importi presi dalla tua mail di stima costi (numero dei mezzi non noto).` : `${nome}: nessun dato salvato per questo mese.`} Sostitutivi e dismessi esclusi; ALD comprende ALD MT.</p>
+          <h2 className="text-[19px] font-semibold">Costo dei furgoni per compagnia di noleggio<Guida cosa="Per ogni compagnia di noleggio: quanti mezzi e quanto canone nel mese scelto, con la differenza sul mese prima e sullo stesso mese dell'anno prima. Amazon e GLS sono separati." da="Per il mese in corso, l'anagrafica dei veicoli del sito com'è adesso. Per i mesi passati, la fotografia salvata dal sito in quel mese oppure gli importi delle mail di stima costi." come="Da dicembre 2026 ogni mezzo conta per i giorni in cui è stato a noleggio nel mese: canone ÷ giorni del mese × giorni a noleggio. Chi arriva o viene riconsegnato a metà mese paga solo i suoi giorni; chi passa da GLS ad Amazon (o il contrario) costa a ognuno per i suoi giorni. Fino a novembre 2026: canone intero di chi era in flotta. Sostitutivi esclusi, ALD MT sta con ALD. La differenza è il canone del mese meno quello del mese di confronto." perche="È la tabella della mail di stima costi: con «Copia per la mail» si incolla già pronta." /></h2>
+          <p className="text-sm text-ink-muted">{fonte === "ADESSO" ? `${nome}: la flotta com'è oggi, ogni mezzo per i giorni in cui è a noleggio nel mese.` : fonte === "SITO" ? `${nome}: ultima fotografia salvata dal sito in quel mese${aGiorni ? "" : " (canone intero di chi era in flotta)"}.` : fonte === "MAIL" ? `${nome}: importi presi dalla tua mail di stima costi (numero dei mezzi non noto).` : `${nome}: nessun dato salvato per questo mese.`} Sostitutivi esclusi; ALD comprende ALD MT.</p>
         </div>
-        <SelettoreMese value={mese} href="/dashboard" ricorda={false} da="2025-01" mesiAvanti={0} />
+        <SelettoreMese value={mese} href={base} ricorda={false} da="2025-01" mesiAvanti={0} />
         <button type="button" className="btn-secondary h-10" onClick={copia} disabled={fonte === "NESSUNO"}>Copia per la mail</button>
       </div>
       {esito && <p className="text-sm font-semibold text-ok" role="status">{esito}</p>}
@@ -71,6 +77,25 @@ export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, 
               </table>
             </div>
           ))}
+        </div>
+      )}
+      {aGiorni && fonte !== "NESSUNO" && fonte !== "MAIL" && (
+        <div id="come-si-conta" className="rounded-control border border-line bg-surface p-3 text-sm">
+          <p className="font-semibold">Mezzi arrivati, riconsegnati o spostati a metà mese: come li conto</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-ink-muted">
+            <li><b className="text-ink">Ogni mezzo paga i suoi giorni.</b> Canone del mese ÷ giorni del mese × giorni a noleggio. Un furgone riconsegnato il 15 dicembre conta 15 giorni su 31; uno arrivato il 20 ne conta 12.{parziali > 0 ? ` In questo mese ${parziali === 1 ? "un mezzo conta" : `${parziali} mezzi contano`} solo per una parte.` : ""}</li>
+            <li><b className="text-ink">Da quando e fino a quando.</b> Arrivo = inizio del contratto nella scheda del mezzo. Uscita = data di cessazione scritta nella Lista Targhe. Una riconsegna che la Lista Targhe non ha ancora registrato conta fino a fine mese.</li>
+            <li><b className="text-ink">Spostati tra GLS e Amazon.</b> Il mezzo costa a un appalto fino al giorno dello spostamento e all&apos;altro dal giorno dopo, e compare tra i mezzi di tutti e due. Il giorno è quello scritto nelle note del mezzo («IN GLS FINO AL 22/12/2026»); senza nota, quello in cui il sito ha letto il cambio di station.{spostati > 0 ? ` In questo mese: ${spostati === 1 ? "un mezzo" : `${spostati} mezzi`}${spostatiDaNota > 0 ? `, ${spostatiDaNota === spostati ? (spostati === 1 ? "con il giorno preso dalla nota" : "tutti con il giorno preso dalla nota") : `${spostatiDaNota} con il giorno preso dalla nota`}` : ""}.` : ""}</li>
+            {senzaCanone > 0 && <li><b className="text-ink">Senza canone.</b> {senzaCanone === 1 ? "Un mezzo a noleggio nel mese non ha" : `${senzaCanone} mezzi a noleggio nel mese non hanno`} il canone nella scheda: {senzaCanone === 1 ? "è contato" : "sono contati"} tra i mezzi, ma nel totale {senzaCanone === 1 ? "vale" : "valgono"} zero.</li>}
+            {!precAGiorni && haStorico && <li><b className="text-ink">Il confronto con {precNome}.</b> Fino a novembre 2026 la tabella contava il canone intero di chi era in flotta e niente per chi era già stato riconsegnato: la differenza sul mese prima mescola le due regole.</li>}
+          </ul>
+          {nonUsate.length > 0 && (
+            <div className="mt-2 rounded-control border border-warn bg-warn-soft p-2 text-ink">
+              <p className="font-semibold">{nonUsate.length === 1 ? "Una nota parla" : `${nonUsate.length} note parlano`} di uno spostamento tra GLS e Amazon in questo mese, ma non {nonUsate.length === 1 ? "l'ho potuta" : "le ho potute"} usare</p>
+              <p className="text-xs text-ink-muted">Nella storia del mezzo quel passaggio non c&apos;è: non so da quando era nell&apos;altra station. Il mezzo conta dove sta adesso.</p>
+              <ul className="mt-1 space-y-0.5 text-xs">{nonUsate.slice(0, 12).map((x) => <li key={x.targa}><b>{x.targa}</b> ({x.station}): {x.nota}</li>)}</ul>
+            </div>
+          )}
         </div>
       )}
       <p className="text-xs text-ink-muted">

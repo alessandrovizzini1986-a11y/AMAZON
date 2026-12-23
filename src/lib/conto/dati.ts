@@ -1,4 +1,5 @@
 import "server-only";
+import { lettoreStation, periodiDelMezzo } from "@/domain/flotta/spostamenti";
 import { canoniConFatture } from "@/domain/flotta/fattureNoleggio";
 import { fattureNoleggio } from "@/lib/flotta/fattureNoleggio";
 import { db } from "@/lib/db";
@@ -53,7 +54,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
     db.telepassRun.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true } }),
     db.costoConsuntivo.findMany({ where: { anno: { in: anni } } }),
     db.parametro.findMany({ where: { chiave: { startsWith: "PARCHEGGIO_" } } }),
-    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, leasingCompany: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }),
+    db.vehicle.findMany({ where: { canoneMese: { gt: 0 } }, select: { stato: true, leasingCompany: true, canoneMese: true, note: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } } }),
     // carburante Amazon con la regola di Rimborsi: righe FuelAllowance (ultimo giorno in fattura) e rifornimenti Q8 per giorno
     db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(`${primo}-01T00:00:00Z`), lt: new Date(`${fineA}-01T00:00:00Z`) }, descrizione: { startsWith: "Fuel", mode: "insensitive" } }, select: { ds: true, data: true, descrizione: true } }),
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${primo}-01`, lt: `${fineA}-01` } }, _sum: { importoNoIva: true } }),
@@ -139,12 +140,10 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const parametri = par.map((p) => ({ chiave: p.chiave, validaDal: p.validaDal.toISOString().slice(0, 10), valore: Number(p.valore) }));
 
   // mezzi: periodi nelle station dallo storico (se manca, la station attuale per la durata del contratto)
-  const periodi: PeriodoMezzo[] = veicoli.flatMap((v) => {
-    const base = { canone: Number(v.canoneMese), sostitutivo: v.stato === "SOSTITUTIVO", compagnia: v.leasingCompany };
-    const fineDismesso = v.stato === "DISMESSO" ? iso(v.contrattoDataFine) ?? "1900-01-01" : null;
-    if (v.stationHistory.length) return v.stationHistory.map((h) => ({ ...base, station: h.station.code, da: iso(h.fromDate)!, a: iso(h.toDate) ?? fineDismesso }));
-    return [{ ...base, station: v.station.code, da: iso(v.contrattoDataInizio) ?? "2000-01-01", a: fineDismesso ?? iso(v.contrattoDataFine) }];
-  });
+  // il giorno di uno spostamento si prende dalle note della scheda, dove c'è (titolare 23/12/2026): src/domain/flotta/spostamenti.ts
+  const stationDi = lettoreStation(veicoli.flatMap((v) => [v.station.code, ...v.stationHistory.map((h) => h.station.code)]));
+  const periodi: PeriodoMezzo[] = veicoli.flatMap((v) => periodiDelMezzo({ stato: v.stato, compagnia: v.leasingCompany, canone: Number(v.canoneMese), inizio: iso(v.contrattoDataInizio), fine: iso(v.contrattoDataFine), station: v.station.code, note: v.note,
+    storia: v.stationHistory.map((h) => ({ station: h.station.code, da: iso(h.fromDate)!, a: iso(h.toDate) })) }, stationDi));
   const canoniCache = new Map<string, Record<string, number>>();
   const fattNol = await fattureNoleggio();
   // nei mesi con la fattura del noleggiatore valgono gli importi fatturati al posto dei suoi canoni (src/domain/flotta/fattureNoleggio.ts)

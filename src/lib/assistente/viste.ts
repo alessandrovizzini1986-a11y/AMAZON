@@ -609,11 +609,11 @@ export const VISTE: Vista[] = [
     per: "stato",
   },
   {
-    id: "costo_flotta", titolo: "Costo della flotta per mese (canoni per noleggiatore)", pagina: "/dashboard",
-    descr: "Canoni del mese per appalto (Amazon, GLS…) e compagnia di noleggio, con il numero di mezzi. Filtri: mese.",
+    id: "costo_flotta", titolo: "Costo della flotta per mese (canoni per noleggiatore)", pagina: "/vehicles/costi",
+    descr: "Canoni del mese per appalto (Amazon, GLS) e compagnia di noleggio, con il numero di mezzi. Da dicembre 2026 ogni mezzo conta per i giorni in cui è stato a noleggio nel mese (canone ÷ giorni del mese × giorni a noleggio): chi arriva o è riconsegnato a metà mese paga solo i suoi giorni ('di_cui_in_parte' dice quanti), chi passa da GLS ad Amazon costa a ognuno per i suoi giorni. Fino a novembre 2026: canone intero di chi era in flotta. La tabella è in Mezzi → Costo per noleggiatore e in fondo a Situazione per stazione; la vede l'ufficio. Filtri: mese.",
     mesi: async () => distinti((await db.flottaCostoMese.findMany({ distinct: ["mese"], select: { mese: true } })).map((r) => r.mese)),
     righe: async (f) => (await db.flottaCostoMese.findMany({ where: { mese: f.mese! }, orderBy: [{ appalto: "asc" }, { compagnia: "asc" }] }))
-      .map((r) => ({ appalto: r.appalto, compagnia: r.compagnia, mezzi: r.mezzi, canone_eur: n(r.canone), fonte: r.fonte })),
+      .map((r) => ({ appalto: r.appalto, compagnia: r.compagnia, mezzi: r.mezzi, di_cui_in_parte: r.parziali, canone_eur: n(r.canone), fonte: r.fonte })),
     somma: ["mezzi", "canone_eur"], per: "appalto",
   },
   {

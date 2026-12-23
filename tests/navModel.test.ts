@@ -166,7 +166,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
   it("Mezzi e Controlli: tre voci nel menu, le altre pagine sono schede della sezione", () => {
     expect(menu("flotta").map((v) => v.label)).toEqual(["Mezzi", "Telematica", "Telefoni e SIM"]);
     expect(menu("flotta")[0].href).toBe("/vehicles");
-    expect(schedeSezione("ADMIN", [], "mezzi").map((v) => [v.href, v.short ?? v.label])).toEqual([["/vehicles", "Elenco"], ["/orders", "In arrivo"], ["/vehicles/riconsegne", "Riconsegne"], ["/officine", "Officine"], ["/vehicles/listini", "Listini"], ["/vehicles/aggiorna", "Aggiorna da Lista Targhe"]]);
+    expect(schedeSezione("ADMIN", [], "mezzi").map((v) => [v.href, v.short ?? v.label])).toEqual([["/vehicles", "Elenco"], ["/orders", "In arrivo"], ["/vehicles/riconsegne", "Riconsegne"], ["/officine", "Officine"], ["/vehicles/listini", "Listini"], ["/vehicles/costi", "Costo per noleggiatore"], ["/vehicles/aggiorna", "Aggiorna da Lista Targhe"]]);
     expect(menu("controlli").map((v) => v.label)).toEqual(["Tutti i controlli", "Controlli sulle buste", "Compliance Tool"]);
     expect(schedeSezione("ADMIN", [], "controlli").map((v) => v.href)).toEqual(["/controlli", "/controlli/anomalie", "/controlli/totali"]);
     // chi vede una sola pagina della sezione (il driver) ha la voce di sempre, senza schede
@@ -175,7 +175,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
     // la scheda di un mezzo resta sotto Mezzi; le schede della sezione sono solo nelle pagine che sono schede
     const voci = menuPer("ADMIN").flatMap((x) => x.items);
     expect(voceAttiva("/vehicles/abc123", voci)?.href).toBe("/vehicles");
-    expect(readFileSync("src/app/(app)/vehicles/layout.tsx", "utf8")).toContain('soloSu={["/vehicles", "/vehicles/riconsegne", "/vehicles/listini", "/vehicles/aggiorna"]}');
+    expect(readFileSync("src/app/(app)/vehicles/layout.tsx", "utf8")).toContain('soloSu={["/vehicles", "/vehicles/riconsegne", "/vehicles/listini", "/vehicles/costi", "/vehicles/aggiorna"]}');
     for (const f of ["orders", "officine", "controlli"]) expect(readFileSync(`src/app/(app)/${f}/layout.tsx`, "utf8"), f).toContain("<SchedeSezione");
   });
   it("Telematica e Telepass: collegamento GPS nelle Impostazioni, «Telepass del mese» prima scheda; ferie fuori dai costi", () => {
