@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { chiaveWeek, colorePerformance, controlloGiornaliero, errorePrevisione, frecciaDi, giorniCheNonTornano, gruppiSommati, gruppoDellaRiga, gruppoDiTipo, mesiConRotte, perMezzo, riepilogo, settimanaIso, sogliePerformance, type GruppoMezzo, type ReportDelGiorno, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
+import { confrontoGiorno, confrontoPeriodo, giornoAnnoPrima, meseAnnoPrima, settimanaAnnoPrima, chiaveWeek, colorePerformance, controlloGiornaliero, errorePrevisione, frecciaDi, giorniCheNonTornano, gruppiSommati, gruppoDellaRiga, gruppoDiTipo, mesiConRotte, perMezzo, riepilogo, settimanaIso, sogliePerformance, type GruppoMezzo, type ReportDelGiorno, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
 
 const csv = (f: string) => { const r = readFileSync(f, "utf8").trim().split(/\r?\n/).map((x) => x.split(";")); return r.slice(1).map((x) => Object.fromEntries(r[0].map((h, i) => [h, x[i] ?? ""])) as Record<string, string>); };
 const num = (s: string) => (s === "" ? null : Number(s));
@@ -153,5 +153,37 @@ describe("controllo giornaliero GLS: divisione per tipo di mezzo", () => {
     expect(mezzo.length).toBeGreaterThan(1000);
     expect(giorniCheNonTornano(righe, gruppi)).toEqual([]);
     expect(gruppi.get("2026-12-22")!.map((x) => [x.gruppo, x.rotte, x.affidate, Math.round(x.affidatePerRotta! * 10) / 10, x.ritiriAffidati])).toEqual([["VAN", 52, 3097, 59.6, 234], ["CASSONATO", 19, 1093, 57.5, 226], ["SPONDA", 6, 94, 15.7, 32], ["MOTRICE", 2, 25, 12.5, 18]]);
+  });
+});
+
+describe("controllo giornaliero GLS: confronto con l'anno prima", () => {
+  it("stessa settimana ISO e stesso giorno della settimana, non la stessa data; la W53 non ha confronto dove non esiste", () => {
+    expect(giornoAnnoPrima("2027-03-09")).toBe("2026-03-03"); // martedì della W10 2027 con il martedì della W10 2026
+    expect(giornoAnnoPrima("2027-01-04")).toBe("2025-12-29"); // lunedì della W1 2027 con il lunedì della W1 2026, che è a dicembre 2025
+    expect(giornoAnnoPrima("2027-12-31")).toBe("2026-12-25"); // venerdì della W52
+    expect(giornoAnnoPrima("2026-12-29")).toBeNull();          // martedì della W53 2026: il 2025 ha 52 settimane
+    expect(giornoAnnoPrima("2027-01-02")).toBeNull();          // sabato 2 gennaio 2027 è ancora W53 del 2026
+    for (const d of ["2027-03-09", "2027-06-18", "2027-11-27", "2028-02-29"]) { const p = giornoAnnoPrima(d)!; expect(settimanaIso(p).week).toBe(settimanaIso(d).week); expect(new Date(p + "T12:00:00Z").getUTCDay()).toBe(new Date(d + "T12:00:00Z").getUTCDay()); }
+    expect([settimanaAnnoPrima("2027-W10"), meseAnnoPrima("2027-03")]).toEqual(["2026-W10", "2026-03"]);
+  });
+  it("differenze di un giorno: numero e %, performance in punti; «n.d.» se un anno prima il deposito non ha lavorato; niente se manca il mandato", () => {
+    const righe = controlloGiornaliero([tot("2026-03-03", 80, 4000, 3600, 400), tot("2026-03-04", 0, 3, 0), tot("2027-03-09", 88, 4400, 4136, 380), tot("2027-03-10", 85, 4200, 3900), tot("2027-03-11", 84, 4100, 3800)], [], [{ data: "2027-03-12", fcast: 4000 }], []);
+    const per = new Map(righe.map((g) => [g.data, g]));
+    const c = confrontoGiorno(per.get("2027-03-09")!, per);
+    expect(c).not.toBeNull(); expect(c).not.toBe("nd");
+    if (c && c !== "nd") {
+      expect(c.rotte).toEqual({ diff: 8, pct: 0.1 }); expect(c.affidate.diff).toBe(400); expect(c.affidate.pct).toBeCloseTo(0.1); expect(c.ritiri.diff).toBe(-20);
+      expect(c.perRotta!.diff).toBeCloseTo(0); expect(c.performance).toBeCloseTo(0.94 - 0.9);
+    }
+    expect(confrontoGiorno(per.get("2027-03-10")!, per)).toBe("nd");    // il 4 marzo 2026 il mandato c'è ma senza rotte
+    expect(confrontoGiorno(per.get("2027-03-11")!, per)).toBeNull();     // del 5 marzo 2026 non c'è niente
+    expect(confrontoGiorno(per.get("2027-03-12")!, per)).toBeNull();     // giorno futuro, senza mandato
+    expect(confrontoGiorno(per.get("2026-03-03")!, per)).toBeNull();     // del 2025 non c'è niente
+  });
+  it("settimana con settimana e mese con mese, come rapporto di somme", () => {
+    const righe = controlloGiornaliero([tot("2026-03-02", 80, 4000, 3600), tot("2026-03-03", 80, 4000, 3600), tot("2027-03-08", 90, 4500, 4275), tot("2027-03-09", 90, 4500, 4275)], [], [], []);
+    const c = confrontoPeriodo(riepilogo(righe.filter((g) => g.data.startsWith("2027"))), righe.filter((g) => g.data.startsWith("2026")));
+    expect(c!.rotte).toEqual({ diff: 20, pct: 0.125 }); expect(c!.performance).toBeCloseTo(0.05); expect(c!.perRotta!.diff).toBeCloseTo(0);
+    expect(confrontoPeriodo(riepilogo(righe), [])).toBeNull();
   });
 });

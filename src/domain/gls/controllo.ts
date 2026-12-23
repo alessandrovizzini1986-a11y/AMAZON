@@ -182,6 +182,52 @@ export function mesiConRotte(righe: readonly RigaGiorno[]): { mese: string; rott
   return [...per].sort(([a], [b]) => a.localeCompare(b)).map(([mese, gg]) => { const r = riepilogo(gg); return { mese, rotte: r.rotte, giorniOperativi: r.giorniOperativi, affidate: r.affidate, performance: r.performance }; });
 }
 
+// ───────────────────────── confronto con l'anno prima (§8) ─────────────────────────
+
+/**
+ * Lo stesso giorno dell'anno prima: **stessa settimana ISO e stesso giorno della settimana**, non la stessa data (con le
+ * date uguali si confronterebbe un lunedì con una domenica). Il martedì della W10 2027 con il martedì della W10 2026.
+ * null se nell'anno prima quella settimana non c'è (la W53 esiste solo in alcuni anni: il 2026 ce l'ha, il 2027 no).
+ */
+export function giornoAnnoPrima(data: string): string | null {
+  const s = settimanaIso(data), anno = s.anno - 1;
+  const quattro = Date.UTC(anno, 0, 4, 12), lunedi = quattro - ((new Date(quattro).getUTCDay() + 6) % 7) * 86_400_000;
+  const d = new Date(lunedi + ((s.week - 1) * 7 + giornoDellaSettimana(data)) * 86_400_000).toISOString().slice(0, 10);
+  const t = settimanaIso(d);
+  return t.anno === anno && t.week === s.week ? d : null;
+}
+
+export type Scarto = { diff: number; pct: number | null };
+/** Le differenze sull'anno prima: rotte, pacchi, ritiri e media per rotta in numero e in %; la performance in quota (0,01 = un punto). */
+export type ConfrontoAnno = { rotte: Scarto; affidate: Scarto; ritiri: Scarto; perRotta: Scarto | null; performance: number | null };
+const scarto = (ora: number, prima: number): Scarto => ({ diff: ora - prima, pct: prima ? (ora - prima) / prima : null });
+/** Il confronto tra due insiemi di volumi (un giorno, una settimana, un mese). */
+export function confrontoVolumi(ora: Volumi & Rapporti, prima: Volumi & Rapporti): ConfrontoAnno {
+  return { rotte: scarto(ora.rotte, prima.rotte), affidate: scarto(ora.affidate, prima.affidate), ritiri: scarto(ora.ritiriAffidati, prima.ritiriAffidati),
+    perRotta: ora.affidatePerRotta !== null && prima.affidatePerRotta !== null ? scarto(ora.affidatePerRotta, prima.affidatePerRotta) : null,
+    performance: ora.performance !== null && prima.performance !== null ? ora.performance - prima.performance : null };
+}
+
+/**
+ * Un giorno contro lo stesso giorno dell'anno prima. null = non c'è niente da confrontare (questo giorno non ha il mandato,
+ * la settimana non esiste nell'anno prima, o dell'anno prima il mandato non è nel sito). "nd" = l'anno prima quel giorno
+ * il mandato c'è ma non è operativo (festa, sciopero): si scrive «n.d.», non una differenza enorme.
+ */
+export function confrontoGiorno(g: RigaGiorno, per: ReadonlyMap<string, RigaGiorno>): ConfrontoAnno | "nd" | null {
+  if (!g.volumi || !g.operativo) return null;
+  const d = giornoAnnoPrima(g.data), p = d ? per.get(d) : null;
+  if (!p || !p.volumi) return null;
+  return p.operativo ? confrontoVolumi(g.volumi, p.volumi) : "nd";
+}
+
+/** Una settimana contro la stessa settimana ISO dell'anno prima, un mese contro lo stesso mese: null se l'anno prima non ha giorni operativi. */
+export function confrontoPeriodo(ora: Riepilogo, prima: readonly RigaGiorno[]): ConfrontoAnno | null {
+  const p = riepilogo(prima);
+  return ora.giorniOperativi && p.giorniOperativi ? confrontoVolumi(ora, p) : null;
+}
+export const settimanaAnnoPrima = (chiave: string) => `${Number(chiave.slice(0, 4)) - 1}${chiave.slice(4)}`;
+export const meseAnnoPrima = (mese: string) => `${Number(mese.slice(0, 4)) - 1}${mese.slice(4)}`;
+
 // ───────────────────────── divisione per tipo di mezzo (§5.3) ─────────────────────────
 
 /** I cinque tipi della scheda del mezzo e i gruppi della pagina, come nel report giornaliero: l'elettrico sta nei Van. */
