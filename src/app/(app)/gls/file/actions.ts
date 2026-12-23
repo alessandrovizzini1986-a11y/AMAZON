@@ -1,0 +1,46 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireSuperAdmin } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { confermaFileGls, giaCaricatiGls, requireFileGls, riceviParteGls } from "@/lib/gls/file";
+import type { Verdetto } from "@/domain/gls/fileGls";
+
+/** Prima di caricare: quali di questi file (dal loro sha256) il sito ha già. Non scrive niente. */
+export async function fileGiaCaricati(hash: string[]): Promise<string[]> {
+  await requireFileGls();
+  if (!Array.isArray(hash) || hash.length > 2000) throw new Error("Troppi file insieme: caricane al massimo 2.000 per volta.");
+  return giaCaricatiGls(hash.map(String));
+}
+
+/**
+ * Una parte di un file (compresso). All'ultima il sito rimette insieme il file, lo riconosce dal contenuto, lo rilegge, lo
+ * controlla e lo salva: quello che il browser ha capito del file non conta. Ritorna l'id per le parti dopo, o il verdetto.
+ */
+export async function caricaParteGls(dati: FormData): Promise<{ fileId: string } | Verdetto> {
+  const user = await requireFileGls();
+  const parte = dati.get("parte");
+  if (!(parte instanceof Blob) || parte.size === 0 || parte.size > 3_500_000) throw new Error("La parte del file non è arrivata.");
+  const num = (k: string) => Number(dati.get(k));
+  const fileId = dati.get("fileId");
+  const r = await riceviParteGls({
+    fileId: typeof fileId === "string" && fileId ? fileId : null, sha256: String(dati.get("sha256") ?? ""), nome: String(dati.get("nome") ?? "file"),
+    dimensione: num("dimensione"), n: num("n"), parti: num("parti"), dati: new Uint8Array(await parte.arrayBuffer()),
+  }, user);
+  if ("esito" in r) await audit({ userId: user.id, action: "gls.file.caricato", entity: "GlsFile", meta: { file: r.nome, esito: r.esito, tipo: r.tipo, dal: r.dal, al: r.al, righe: r.righe } });
+  return r;
+}
+
+/** A fine caricamento: le pagine che leggono questi dati si rifanno. */
+export async function fineCaricamentoGls(): Promise<void> {
+  await requireFileGls();
+  revalidatePath("/gls/file"); revalidatePath("/gls"); revalidatePath("/costi/gls/mandati"); revalidatePath("/conto-economico/rotta");
+}
+
+/** Il titolare fa entrare nei numeri un file rimasto «da verificare». */
+export async function confermaFile(id: string): Promise<{ ok: true } | { ok: false; errore: string }> {
+  const user = await requireSuperAdmin();
+  const r = await confermaFileGls(String(id));
+  if (r.ok) { await audit({ userId: user.id, action: "gls.file.confermato", entity: "GlsFile", entityId: String(id) }); revalidatePath("/gls/file"); }
+  return r;
+}

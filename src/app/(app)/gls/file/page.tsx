@@ -1,0 +1,126 @@
+import Link from "next/link";
+import { PageHeader } from "@/components/ui";
+import { Guida } from "@/components/Guida";
+import { Esplodi } from "@/components/Esplodi";
+import { SelettoreMese } from "@/components/SelettoreMese";
+import { etichettaMese } from "@/lib/mesi";
+import { requireFileGls, statoFileGls, type FileInArchivio } from "@/lib/gls/file";
+import { CASELLE, NOME_TIPO, SIGLA_TIPO, fraseManca, lunga, periodoScritto, type TipoFile } from "@/domain/gls/fileGls";
+import { CaricaFileGls } from "./CaricaFileGls";
+import { Conferma } from "./Conferma";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+export const metadata = { title: "File GLS — FleetDSP" };
+
+const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" } as unknown as Intl.NumberFormatOptions);
+const GIORNI = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+const giornoScritto = (d: string) => `${GIORNI[new Date(`${d}T12:00:00Z`).getUTCDay()]} ${d.slice(8)}/${d.slice(5, 7)}`;
+const STATO: Record<string, { testo: string; classe: string }> = {
+  VALIDO: { testo: "in uso", classe: "text-ok" }, SOSTITUITO: { testo: "sostituito da uno più nuovo", classe: "text-ink-muted" },
+  DA_VERIFICARE: { testo: "da verificare", classe: "text-warn" }, NON_ENTRATO: { testo: "non entrato", classe: "text-danger" },
+};
+const nomeTipo = (t: string) => NOME_TIPO[t as TipoFile] ?? (t === "ILLEGGIBILE" ? "Non si legge" : t);
+
+export default async function FileGlsPage({ searchParams }: { searchParams: Promise<{ mese?: string }> }) {
+  const user = await requireFileGls();
+  const oggi = oggiRoma(), sp = await searchParams;
+  const mese = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : oggi.slice(0, 7);
+  const s = await statoFileGls(mese, oggi);
+  const conBuchi = s.giorni.filter((g) => g.manca.length).reverse();
+  const nomeMese = etichettaMese(mese).toLowerCase();
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader eyebrow="Soldi · GLS" title="File GLS"
+        subtitle="Ogni giorno il deposito di Castel Maggiore produce sei file: mandato, consegne, due stampe dei ritiri, log e report. Qui si vede quali mancano e si caricano. Il sito li riconosce da quello che c'è dentro e ne tiene l'originale." />
+      <div className="flex flex-wrap items-end gap-3">
+        <SelettoreMese value={mese} href="/gls/file" da="2026-01" mesiAvanti={0} ricorda={false} />
+        <div className="flex flex-wrap gap-2 text-sm">
+          {user.superAdmin && <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS: rotte e volumi</Link>}
+          <Link href="/presenze/gls" className="btn-secondary">Verifica presenze GLS</Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <a href="#manca" className={`card flex flex-col gap-0.5 p-4 hover:border-brand ${s.mancanti ? "border-danger" : ""}`}><span className="text-sm font-semibold text-ink-muted">File che mancano</span><span className={`text-[26px] font-bold leading-tight ${s.mancanti ? "text-danger" : ""}`}>{n(s.mancanti)}</span><span className="text-xs text-ink-muted">a {nomeMese}, fino a ieri</span></a>
+        <a href="#manca" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Giorni completi</span><span className="text-[26px] font-bold leading-tight">{n(s.completi)} <span className="text-base font-semibold text-ink-muted">su {n(s.giorni.length)}</span></span><span className="text-xs text-ink-muted">con tutti e sei i file</span></a>
+        <a href="#verificare" className={`card flex flex-col gap-0.5 p-4 hover:border-brand ${s.daVerificare.length ? "border-warn" : ""}`}><span className="text-sm font-semibold text-ink-muted">Da verificare</span><span className={`text-[26px] font-bold leading-tight ${s.daVerificare.length ? "text-warn" : ""}`}>{n(s.daVerificare.length)}</span><span className="text-xs text-ink-muted">letti, ma fuori dai numeri</span></a>
+        <a href="#archivio" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Forecast di GLS fino al</span><span className="text-[26px] font-bold leading-tight">{s.forecastFinoAl ? lunga(s.forecastFinoAl) : "—"}</span><span className={`text-xs ${s.forecastFinoAl && s.forecastFinoAl >= oggi ? "text-ink-muted" : "text-warn"}`}>{!s.forecastFinoAl ? "non è ancora caricato" : s.forecastFinoAl >= oggi ? "copre anche i prossimi giorni" : "è finito: serve quello nuovo, quando GLS lo manda"}</span></a>
+      </div>
+
+      <section id="carica" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="mb-2 text-[19px] font-semibold">Carica i file<Guida cosa="La zona dove trascinare i file di GLS: uno, tanti insieme, o uno zip con le cartelle." da="Le stampe e i file Excel del deposito di Castel Maggiore." come="Il sito apre ogni file e capisce che cos'è da quello che c'è dentro, mai dal nome; la data è quella scritta dentro. Poi lo rilegge, rifà i controlli (per esempio: le righe lette devono essere quante il file dice nei suoi totali) e risponde file per file. Lo stesso file non si carica due volte; un file nuovo per lo stesso giorno prende il posto del vecchio, che resta in archivio." perche="Chi carica non deve sapere che tipo di file ha in mano né rinominarlo: basta trascinarlo." /></h2>
+        <CaricaFileGls />
+      </section>
+
+      <section id="manca" className="card scroll-mt-28 p-4 md:p-5">
+        <h2 className="mb-1 text-[19px] font-semibold">Che cosa manca a {nomeMese}<Guida cosa="Per ogni giorno lavorato fino a ieri, quali dei sei file ci sono e quali no." da="I file caricati qui sopra." come="Si guardano i giorni da lunedì a venerdì, senza i festivi, più i sabati in cui c'è almeno un file. Mandato, consegne e ritiri: c'è il file di quel giorno. Log e report sono un file solo che cresce: la casella è verde se l'ultimo caricato ha la riga di quel giorno compilata." perche="Con un giorno incompleto il controllo giornaliero di GLS ha dei buchi: meglio saperlo subito, con il nome del file da cercare." /></h2>
+        {s.giorni.length === 0 ? <p className="text-sm text-ink-muted">A {nomeMese} non c&apos;è ancora nessun giorno da controllare.</p> : conBuchi.length === 0 ? (
+          <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">A {nomeMese} non manca niente: tutti i {n(s.giorni.length)} giorni fino a ieri hanno i sei file.</p>
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-ink-muted">{conBuchi.length === 1 ? "Un giorno ha" : `${n(conBuchi.length)} giorni hanno`} qualcosa che manca. Dal più recente; tocca un giorno per vedere il nome con cui ogni file di solito arriva. Se mancano molti giorni, trascina qui sopra lo zip con le cartelle: il sito mette ogni file al suo giorno.</p>
+            <ul className="flex flex-col gap-2">
+              {conBuchi.slice(0, 31).map((g, i) => (
+                <li key={g.giorno}>
+                  {/* i due giorni più recenti aperti; gli altri mostrano le caselle e si aprono per sapere che file cercare */}
+                  <details open={i < 2} className="rounded-control border border-line p-3">
+                    <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <b className="w-20">{giornoScritto(g.giorno)}</b>
+                      {CASELLE.map((c) => <span key={c} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${g.ha[c] ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{g.ha[c] ? "✓" : "✗"} {SIGLA_TIPO[c]}</span>)}
+                    </summary>
+                    <ul className="mt-2 flex flex-col gap-1 text-sm">
+                      {g.manca.map((c) => { const f = fraseManca(c, g.giorno); return <li key={c}>Manca <b className="break-all">{f.nome}</b>: {f.cosa}.</li>; })}
+                    </ul>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {s.daVerificare.length > 0 && (
+        <section id="verificare" className="card scroll-mt-28 border-warn p-4 md:p-5">
+          <h2 className="mb-1 text-[19px] font-semibold">Da verificare<Guida cosa="I file che il sito ha letto ma che non passano uno dei loro controlli." da="I file caricati qui sopra." come="Ogni tipo di file ha i suoi controlli: per esempio, nelle consegne le righe lette per autista devono essere quante il file scrive in «Totale Sped. in Consegna». Se un controllo non torna il file resta in archivio, ma non entra nei numeri." perche="Meglio un giorno senza dato che un giorno con un dato sbagliato. Si rimedia caricando il file giusto; oppure il titolare lo conferma così com'è." /></h2>
+          <ul className="flex flex-col gap-3">
+            {s.daVerificare.map((f) => (
+              <li key={f.id} className="rounded-control bg-warn-soft p-3 text-sm">
+                <p><b>{nomeTipo(f.tipo)}</b> {periodoScritto(f.dal, f.al)} · <span className="break-all">{f.nome}</span> · caricato da {f.caricatoDa ?? "—"} il {quando(f.caricatoIl)}</p>
+                {f.frasi.map((x, i) => <p key={i}>{x}</p>)}
+                <p className="mt-1 text-ink-muted">Cosa fare: carica il file giusto di quel giorno, che prende il posto di questo.{user.superAdmin ? "" : " Oppure lo conferma il titolare."}</p>
+                {user.superAdmin && f.dal && <div className="mt-2"><Conferma id={f.id} /></div>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Esplodi id="archivio" titolo="Archivio: gli ultimi file caricati" riassunto={<>{n(s.inArchivio)} file in archivio, più i mandati. Mandati fino al <b className="text-ink">{s.mandatiFinoAl ? lunga(s.mandatiFinoAl) : "—"}</b>.</>}>
+        <p className="mb-3 flex items-center text-sm text-ink-muted">Gli ultimi 40, dal più recente. Di ogni file il sito tiene l&apos;originale così com&apos;era: non si cancella mai niente.<Guida cosa="Gli ultimi file arrivati, con il tipo, il giorno o il periodo e lo stato." da="I file caricati qui e i mandati." come="«In uso» = è il file che vale per i suoi giorni. «Sostituito» = ne è arrivato uno più nuovo per lo stesso giorno: resta in archivio. «Da verificare» = letto, ma fuori dai numeri." perche="Serve a sapere chi ha caricato che cosa, e a ritrovare l'originale se un numero non torna." /></p>
+        <div className="overflow-x-auto">
+          <table className="table" data-tabella-intera>
+            <thead><tr><th>Caricato</th><th>Tipo</th><th>Giorno o periodo</th><th>File</th><th className="text-right">Righe</th><th>Stato</th>{user.superAdmin && <th>Originale</th>}</tr></thead>
+            <tbody>
+              {s.recenti.map((f: FileInArchivio) => (
+                <tr key={`${f.mandato ? "m" : "g"}${f.id}`}>
+                  <td className="whitespace-nowrap">{quando(f.caricatoIl)}<br /><span className="text-xs text-ink-muted">{f.caricatoDa ?? "—"}</span></td>
+                  <td>{nomeTipo(f.tipo)}</td>
+                  <td className="whitespace-nowrap">{f.dal ? (f.al && f.al !== f.dal ? `${lunga(f.dal)} – ${lunga(f.al)}` : lunga(f.dal)) : "—"}</td>
+                  <td className="break-all">{f.nome}</td>
+                  <td className="text-right font-mono">{f.righe === null ? "—" : n(f.righe)}</td>
+                  <td className={STATO[f.stato]?.classe ?? ""}>{STATO[f.stato]?.testo ?? f.stato}</td>
+                  {user.superAdmin && <td>{f.mandato ? <span className="text-ink-muted">nei mandati</span> : <a className="underline" href={`/api/gls/file/${f.id}`}>Scarica</a>}</td>}
+                </tr>
+              ))}
+              {s.recenti.length === 0 && <tr><td colSpan={user.superAdmin ? 7 : 6} className="text-ink-muted">Non è ancora stato caricato nessun file.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </Esplodi>
+    </div>
+  );
+}

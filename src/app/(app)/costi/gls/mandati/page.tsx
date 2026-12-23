@@ -39,6 +39,7 @@ export default async function MandatiGlsPage() {
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href="/conto-economico/rotta?cliente=gls" className="btn-primary">Quanto costa una rotta di GLS</Link>
         <Link href="/costi/gls" className="btn-secondary">Costi GLS</Link>
+        <Link href="/gls/file" className="btn-secondary">File GLS del giorno: cosa manca</Link>
       </div>
 
       {rotte.length === 0 ? (
@@ -60,7 +61,7 @@ export default async function MandatiGlsPage() {
 
       {rotte.length > 0 && (
         <section id="mesi" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, spedizioni, ritiri e sanzioni." da="I mandati caricati qui; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori i palmari che non sono autisti (${fuori.join(", ")}, e quelli da 9000 in su). Consegnate = fatte più lasciate allo shop.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, spedizioni, ritiri e sanzioni." da="I mandati caricati qui; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}); dentro taskforce, dedicati e city depot. Consegnate = fatte più lasciate allo shop.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
           <p className="mb-3 text-xs text-ink-muted">Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte: negli altri c&apos;è «—», non zero.</p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>

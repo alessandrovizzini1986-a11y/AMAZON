@@ -368,7 +368,7 @@ export function valoriControllo(o: Mandato) {
 
 /**
  * Quale versione vale per un giorno (sezione 10.3). `giaCaricati`: per ogni giorno già nel database, il `periodo_al` del file
- * da cui viene. Un giorno già caricato da un file con il periodo **più lungo** non si tocca; tutti gli altri si sostituiscono
+ * da cui viene. Un giorno già caricato da un file il cui periodo **finisce più tardi** non si tocca; tutti gli altri si sostituiscono
  * per intero (a parità di periodo vince l'ultimo caricamento).
  */
 export function giorniDaScrivere(giorniFile: string[], periodoAl: string, giaCaricati: Map<string, string>) {
