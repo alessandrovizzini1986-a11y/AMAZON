@@ -54,6 +54,8 @@ export const GRUPPI: Gruppo[] = [
       { href: "/gls/file", label: "File GLS", short: "File", icon: "import", perm: "forecast.view", descr: "carica i file del giorno di Castel Maggiore (mandato, consegne, ritiri, pannello, log, report, forecast): cosa manca e l'archivio degli originali" },
       { href: "/costi/gls/mandati", label: "Mandati GLS", short: "Mandati", icon: "receipt", perm: "costi.view", descr: "il mandato E3 del mese: rotte, giri, consegne, ritiri e sanzioni di GLS" },
       { href: "/costi/gls", label: "Costi GLS", short: "Costi", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox" },
+      // titolare 23/12/2026: «quanto mi costa un pacco GLS? Affidato e consegnato, le stesse cose che vedo con Amazon»
+      { href: "/gls/pacco", label: "Costo per pacco GLS", short: "Costo per pacco", icon: "euro", perm: "costi.view", descr: "quanto costa e quanto rende un pacco affidato e un pacco consegnato di GLS, mese per mese" },
       { href: "/presenze/gls", label: "Presenze GLS", short: "Presenze", icon: "presenze", perm: "presenze.view", descr: "file presenze, Zucchetti, log e timbrature (badge, Badgebox) di Castel Maggiore; malattie e certificati" },
     ],
   },
@@ -212,7 +214,7 @@ export const MENU_OPERATIONS: NavGroup[] = [
  * 23/12/2026 stavano «dentro» un'altra voce (schede o pagine fuori menu) e ora hanno la loro riga nel gruppo GLS: chi aveva
  * «Presenze» o «Costi GLS» nascoste non deve ritrovarsele aperte solo perché il menu è stato riordinato.
  */
-export const SEGUE: Record<string, string> = { "/presenze/gls": "/presenze", "/gls/file": "/costi/gls", "/costi/gls/mandati": "/costi/gls", "/conto-economico/rotta": "/conto-economico" };
+export const SEGUE: Record<string, string> = { "/presenze/gls": "/presenze", "/gls/file": "/costi/gls", "/costi/gls/mandati": "/costi/gls", "/gls/pacco": "/costi/gls", "/conto-economico/rotta": "/conto-economico" };
 const nascosta = (href: string, nascosti: string[]) => nascosti.includes(href) || (!!SEGUE[href] && nascosti.includes(SEGUE[href]));
 
 /** Gruppi che nella barra in alto stanno a destra, separati dai gruppi di lavoro. */

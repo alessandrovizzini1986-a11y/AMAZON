@@ -73,6 +73,6 @@ describe("Quanto costa una rotta: mese per mese con i grafici", () => {
     expect(pagina).not.toContain("Tutto il resto");
     const barra = readFileSync("src/app/(app)/conto-economico/rotta/CostoPerMese.tsx", "utf8");
     expect(barra).toContain("cosa c&apos;è dentro"); // gli altri costi si aprono
-    expect(barra).toContain("Costo di una rotta"); // la riga del totale
+    expect(barra).toContain("Costo di {cosa}"); expect(barra).toContain('cosa = "una rotta"'); // la riga del totale
   });
 });
