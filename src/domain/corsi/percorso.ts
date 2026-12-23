@@ -124,6 +124,28 @@ export const chiave = {
   ripasso: (id: string, n: number) => `${id}/_ripasso-${n}`,
 };
 
+/** A che punto è una persona con il giro. `ripassi`: avvisato (la riga c'è) e fatto (`fattoIl`). */
+export type StatoGiro = {
+  fatte: Set<string>;
+  verifica: { tentativi: number; superataIl: string | null };
+  firme: Map<string, string>;
+  ripassi: Map<number, { fattoIl: string | null }>;
+};
+
+/** Lo stato del giro dalle righe dell'avanzamento (chiavi in `chiave`): quelle degli altri corsi si saltano. */
+export function giroDaRighe(id: string, righe: { lezione: string; tentativi: number; superataIl: string | null }[]): StatoGiro {
+  const s: StatoGiro = { fatte: new Set(), verifica: { tentativi: 0, superataIl: null }, firme: new Map(), ripassi: new Map() };
+  for (const { lezione, tentativi, superataIl: il } of righe) {
+    if (!lezione.startsWith(`${id}/`)) continue;
+    const k = lezione.slice(id.length + 1);
+    if (k === "_verifica") s.verifica = { tentativi, superataIl: il };
+    else if (k.startsWith("_firma-")) { if (il) s.firme.set(k.slice(7), il); }
+    else if (k.startsWith("_ripasso-")) s.ripassi.set(Number(k.slice(9)), { fattoIl: il });
+    else if (il) s.fatte.add(k);
+  }
+  return s;
+}
+
 /** Quanto manca: frase corta per la mappa. */
 export function fraseGiro(n: number, fatte: number, verifica: boolean, firme: number, carte: number): string {
   if (fatte < n) return fatte === 0 ? `${n} fermate, pochi minuti l'una. Si parte.` : `${fatte} fermate su ${n}: ne mancano ${n - fatte}.`;
