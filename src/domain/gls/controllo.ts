@@ -17,7 +17,9 @@ export type TotaleMandato = {
   rotte: number; affidate: number; consegnate: number; nonConsegnate: number; ritiriFatti: number; ritiriNonFatti: number; stopConsegne: number; stopRitiri: number;
 };
 /** La riga del report giornaliero compilato a mano dal deposito. Vuoto = non compilato (null), non zero. */
-export type ReportDelGiorno = { data: string; giri: number | null; backlog9002: number | null; malattie: number | null; ferie: number | null; permessi: number | null; altro: number | null; autIndeterminati: number | null; autDeterminati: number | null; totAutisti: number | null };
+export type ReportDelGiorno = { data: string; giri: number | null; backlog9002: number | null; malattie: number | null; ferie: number | null; permessi: number | null; altro: number | null; autIndeterminati: number | null; autDeterminati: number | null; totAutisti: number | null;
+  /** i mezzi usciti per tipo scritti nel report (per il confronto con le rotte per tipo) */
+  mezzi?: { VAN: number | null; CASSONATO: number | null; SPONDA: number | null; MOTRICE: number | null } };
 
 export type Volumi = { rotte: number; affidate: number; consegnate: number; nonConsegnate: number; ritiriAffidati: number; ritiriFatti: number; stopConsegne: number; stopRitiri: number };
 export type Rapporti = { performance: number | null; percRitiriFatti: number | null; affidatePerRotta: number | null; ritiriPerRotta: number | null; totalePerRotta: number | null };
@@ -178,4 +180,68 @@ export function mesiConRotte(righe: readonly RigaGiorno[]): { mese: string; rott
   const per = new Map<string, RigaGiorno[]>();
   for (const g of righe) if (g.volumi) per.set(g.data.slice(0, 7), [...(per.get(g.data.slice(0, 7)) ?? []), g]);
   return [...per].sort(([a], [b]) => a.localeCompare(b)).map(([mese, gg]) => { const r = riepilogo(gg); return { mese, rotte: r.rotte, giorniOperativi: r.giorniOperativi, affidate: r.affidate, performance: r.performance }; });
+}
+
+// ───────────────────────── divisione per tipo di mezzo (§5.3) ─────────────────────────
+
+/** I cinque tipi della scheda del mezzo e i gruppi della pagina, come nel report giornaliero: l'elettrico sta nei Van. */
+export const TIPI_MEZZO = ["FURGONE", "ELETTRICO", "CASSONATO", "SPONDA", "MOTRICE"] as const;
+export type TipoMezzo = (typeof TIPI_MEZZO)[number];
+export const GRUPPI_MEZZO = ["VAN", "CASSONATO", "SPONDA", "MOTRICE", "NON ABBINATO", "TERZI"] as const;
+export type GruppoMezzo = (typeof GRUPPI_MEZZO)[number];
+export const NOME_GRUPPO: Record<GruppoMezzo, string> = { VAN: "Van", CASSONATO: "Cassonati", SPONDA: "Sponde", MOTRICE: "Motrici", "NON ABBINATO": "Non abbinato", TERZI: "Terzi" };
+export const gruppoDiTipo = (tipo: string | null | undefined): GruppoMezzo | null => (tipo === "FURGONE" || tipo === "ELETTRICO" ? "VAN" : tipo === "CASSONATO" || tipo === "SPONDA" || tipo === "MOTRICE" ? tipo : null);
+
+/**
+ * In che gruppo va una riga del mandato (un palmare in un giorno). Catena: palmare → targa del log (del primo giro che ha
+ * un mezzo con il tipo) → tipo nella scheda del mezzo. Senza, la descrizione del palmare nel mandato se dice «sponda» o
+ * «motrice» (ripiego: è giusta 218 volte su 239). Senza niente: «Non abbinato», che si mostra sempre: il tipo non si
+ * indovina e non si spalma sugli altri. Le righe non nostre (altre società, motrici di terzi) vanno in «Terzi».
+ * La stessa regola è scritta in SQL in `totaliPerMezzo` (src/lib/gls/controllo.ts): vanno tenute uguali.
+ */
+export function gruppoDellaRiga(x: { nostra: boolean; tipo: string | null; descrizione: string | null }): GruppoMezzo {
+  if (!x.nostra) return "TERZI";
+  const g = gruppoDiTipo(x.tipo);
+  if (g) return g;
+  const d = (x.descrizione ?? "").toUpperCase();
+  return d.includes("SPONDA") ? "SPONDA" : d.includes("MOTRICE") ? "MOTRICE" : "NON ABBINATO";
+}
+
+export type TotaleGruppo = TotaleMandato & { gruppo: GruppoMezzo };
+export type RigaGruppo = Volumi & Rapporti & { gruppo: GruppoMezzo };
+
+/** Per ogni giorno le righe dei gruppi, nell'ordine della pagina (solo i gruppi che quel giorno hanno qualcosa). */
+export function perMezzo(totali: readonly TotaleGruppo[]): Map<string, RigaGruppo[]> {
+  const out = new Map<string, RigaGruppo[]>();
+  for (const t of [...totali].sort((a, b) => GRUPPI_MEZZO.indexOf(a.gruppo) - GRUPPI_MEZZO.indexOf(b.gruppo))) {
+    const v = volumiDi(t);
+    out.set(t.data, [...(out.get(t.data) ?? []), { gruppo: t.gruppo, ...v, ...rapporti(v) }]);
+  }
+  return out;
+}
+
+/** I gruppi sommati su più giorni (riepilogo del periodo), stesso ordine. */
+export function gruppiSommati(giorni: Iterable<RigaGruppo[]>): RigaGruppo[] {
+  const m = new Map<GruppoMezzo, Volumi>();
+  for (const gg of giorni) for (const g of gg) {
+    const v = m.get(g.gruppo) ?? { rotte: 0, affidate: 0, consegnate: 0, nonConsegnate: 0, ritiriAffidati: 0, ritiriFatti: 0, stopConsegne: 0, stopRitiri: 0 };
+    for (const k of Object.keys(v) as (keyof Volumi)[]) v[k] += g[k];
+    m.set(g.gruppo, v);
+  }
+  return GRUPPI_MEZZO.filter((g) => m.has(g)).map((g) => ({ gruppo: g, ...m.get(g)!, ...rapporti(m.get(g)!) }));
+}
+
+/**
+ * Il controllo da tenere acceso: la somma dei gruppi è uguale al totale del giorno (rotte, affidate, consegnate, ritiri).
+ * Ritorna i giorni in cui non torna (deve essere sempre vuoto).
+ */
+export function giorniCheNonTornano(righe: readonly RigaGiorno[], gruppi: ReadonlyMap<string, RigaGruppo[]>): string[] {
+  const no: string[] = [];
+  for (const g of righe) {
+    const gg = gruppi.get(g.data);
+    if (!g.volumi || !gg) continue;
+    const s = (k: keyof Volumi) => gg.reduce((t, x) => t + x[k], 0);
+    if ((["rotte", "affidate", "consegnate", "ritiriAffidati", "ritiriFatti"] as const).some((k) => s(k) !== g.volumi![k])) no.push(g.data);
+  }
+  return no;
 }

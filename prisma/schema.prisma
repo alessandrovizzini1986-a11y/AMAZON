@@ -185,6 +185,10 @@ model Vehicle {
   contrattoDataInizio DateTime?
   contrattoDataFine   DateTime?
   note                String? // note operative libere (spostamenti tra stazioni, riferimenti mezzo sostituito, ecc.)
+  // tipo di mezzo per il controllo giornaliero di GLS: FURGONE | ELETTRICO | CASSONATO | SPONDA | MOTRICE (null = non si sa:
+  // le sue rotte vanno in «Non abbinato», il tipo non si indovina). La fonte dice da dove viene (file del titolare, scheda, modello)
+  tipoMezzo           String?
+  tipoMezzoFonte      String?
 
   // scadenzario (doppia soglia: km e data — alert sulla prima che scatta)
   prossimoTagliandoData DateTime?

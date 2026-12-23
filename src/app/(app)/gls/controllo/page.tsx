@@ -8,8 +8,8 @@ import { LineeSerie, ColonneAffiancate, ScaricaExcel } from "@/components/panora
 import { COLORI } from "@/components/panoramica/colori";
 import { requireSuperAdmin } from "@/lib/auth";
 import { etichettaMese, isMese } from "@/lib/mesi";
-import { datiControlloGls } from "@/lib/gls/controllo";
-import { chiaveWeek, colorePerformance, frecciaDi, mesiConRotte, riepilogo, type Freccia, type Riepilogo, type RigaGiorno, type SogliePerformance } from "@/domain/gls/controllo";
+import { datiControlloGls, targheSenzaTipo, totaliPerMezzo } from "@/lib/gls/controllo";
+import { NOME_GRUPPO, chiaveWeek, colorePerformance, frecciaDi, giorniCheNonTornano, gruppiSommati, mesiConRotte, perMezzo, riepilogo, type Freccia, type Riepilogo, type RigaGiorno, type RigaGruppo } from "@/domain/gls/controllo";
 import type { Colore } from "@/domain/forecast/soglieRotte";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +60,7 @@ function dettaglioAssenze(g: RigaGiorno): string[] {
 const dettaglioRotte = (g: RigaGiorno) => [g.report?.giri != null ? `Giri scritti nel report: ${n(g.report.giri)}` : "Il report non ha i giri di questo giorno", g.presentiLog !== null ? `Palmari nel log: ${n(g.presentiLog)}` : "Il log non ha questo giorno"];
 const dettaglioPerf = (g: RigaGiorno) => (g.volumi ? [`Consegnate ${n(g.volumi.consegnate)}`, `Non consegnate ${n(g.volumi.nonConsegnate)}`, `Affidate ${n(g.volumi.affidate)}`, ...(g.perfPrevista !== null ? [`La sera prima il sito prevedeva ${pc(g.perfPrevista)}`] : []), ...(g.anomalo ? ["Giorno con meno della metà delle rotte normali: non entra nelle medie"] : [])] : []);
 
-export default async function ControlloGlsPage({ searchParams }: { searchParams: Promise<{ mese?: string; week?: string }> }) {
+export default async function ControlloGlsPage({ searchParams }: { searchParams: Promise<{ mese?: string; week?: string; mezzi?: string }> }) {
   await requireSuperAdmin();
   const oggi = oggiRoma(), sp = await searchParams;
   const d = await datiControlloGls(oggi);
@@ -80,7 +80,16 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
   const mesi = mesiConRotte(d.righe), anno = mese.slice(0, 4), mesiAnno = mesi.filter((m) => m.mese.startsWith(anno));
   const totAnno = riepilogo(d.righe.filter((g) => g.data.startsWith(anno)));
   const oggiRiga = d.righe.find((g) => g.data === oggi) ?? null;
-  const href = (m: string, w?: string | null) => `/gls/controllo?mese=${m}${w ? `&week=${w}` : ""}`;
+  const diviso = sp.mezzi === "1";
+  const href = (m: string, w?: string | null, mezzi = diviso) => `/gls/controllo?mese=${m}${w ? `&week=${w}` : ""}${mezzi ? "&mezzi=1" : ""}`;
+  // divisione per tipo di mezzo: solo quando si chiede, e solo per i giorni in vista
+  const conMandato = periodo.filter((g) => g.haMandato);
+  const [gruppiRighe, senzaTipo] = diviso && conMandato.length ? await Promise.all([totaliPerMezzo(conMandato[0].data, conMandato.at(-1)!.data), targheSenzaTipo(conMandato[0].data, conMandato.at(-1)!.data)]) : [[], []];
+  const gruppi = perMezzo(gruppiRighe), gruppiPeriodo = gruppiSommati(periodo.map((g) => gruppi.get(g.data) ?? []));
+  const nonTorna = diviso ? giorniCheNonTornano(periodo, gruppi) : [];
+  const nonAbbinate = gruppiPeriodo.find((g) => g.gruppo === "NON ABBINATO")?.rotte ?? 0;
+  /** I mezzi usciti scritti nel report per quel tipo, se il report li ha: per dire quando sono diversi dalle rotte. */
+  const delReport = (g: RigaGiorno, x: RigaGruppo) => (x.gruppo === "NON ABBINATO" || x.gruppo === "TERZI" ? null : g.report?.mezzi?.[x.gruppo] ?? null);
   const col = (g: RigaGiorno) => colorePerformance(g.volumi?.performance, d.soglie);
   const disegno = periodo.filter((g) => g.operativo && g.volumi), passo = Math.max(1, Math.ceil(disegno.length / 8));
   const etichetta = (g: RigaGiorno, i: number) => (i % passo === 0 ? corta(g.data) : "");
@@ -118,6 +127,17 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
       </tr>
     );
   };
+  const RigheGruppi = ({ g }: { g: RigaGiorno }) => (<>{(gruppi.get(g.data) ?? []).map((x) => {
+    const rep = delReport(g, x), diverso = rep !== null && rep !== x.rotte;
+    return (
+      <tr key={`${g.data}${x.gruppo}`} className={`bg-surface/60 text-[12px] ${x.gruppo === "NON ABBINATO" ? "text-warn" : "text-ink-muted"}`}>
+        <td></td><td className="pl-4">{NOME_GRUPPO[x.gruppo]}</td><td></td>
+        <td className="text-right" title={rep !== null ? `Mezzi usciti scritti nel report: ${n(rep)}` : undefined}>{n(x.rotte)}{diverso && <span className="ml-1 text-warn" aria-label={`nel report ${n(rep)}`}>≠{n(rep)}</span>}</td>
+        <td className="text-right">{n(x.affidate)}</td><td className="text-right">{n(x.affidatePerRotta, 1)}</td><td className="text-right">{n(x.ritiriAffidati)}</td><td className="text-right">{n(x.ritiriPerRotta, 1)}</td><td className="text-right">{n(x.totalePerRotta, 1)}</td>
+        <td></td><td className="text-right">{pc(x.performance)}</td><td></td><td></td><td></td>
+      </tr>
+    );
+  })}</>);
   const RigaTotale = ({ t, nome, classe }: { t: Riepilogo; nome: string; classe: string }) => (
     <tr className={classe}>
       <td colSpan={2}>{nome} <span className="font-normal text-ink-muted">· {n(t.giorniOperativi)} {t.giorniOperativi === 1 ? "giorno operativo" : "giorni operativi"}</span></td>
@@ -143,6 +163,10 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
             <summary className="cursor-pointer text-brand">Media 5 giorni <Tendenza g={g} /> · 9002: {n(g.report?.backlog9002)} · {assenzeScritte(g)}</summary>
             <ul className="mt-1 flex flex-col gap-0.5 text-ink-muted">{[...dettaglioPerf(g), ...dettaglioRotte(g), ...dettaglioAssenze(g)].map((x) => <li key={x}>{x}</li>)}</ul>
           </details>
+          {diviso && (gruppi.get(g.data) ?? []).length > 0 && (
+            <ul className="mt-1 flex flex-col gap-0.5 border-t border-line pt-1 text-sm">{(gruppi.get(g.data) ?? []).map((x) => { const rep = delReport(g, x); return (
+              <li key={x.gruppo} className={x.gruppo === "NON ABBINATO" ? "text-warn" : ""}><b>{NOME_GRUPPO[x.gruppo]}</b>: {n(x.rotte)} rotte{rep !== null && rep !== x.rotte ? ` (nel report ${n(rep)})` : ""}, {n(x.affidate)} pacchi{x.affidatePerRotta !== null ? ` (${n(x.affidatePerRotta, 1)} per rotta)` : ""}, {n(x.ritiriAffidati)} ritiri{x.performance !== null ? `, consegnato ${pc(x.performance)}` : ""}</li>); })}</ul>
+          )}
         </>) : (
           <p className="mt-1 text-sm">{g.fcast ? <>Previsti da GLS <b>{n(g.fcast)}</b> pacchi. </> : null}
             {st === "manca" ? <Link href={`/gls/file?mese=${g.data.slice(0, 7)}`} className="font-semibold text-brand underline">Manca il mandato: caricalo</Link> : st === "chiuso" ? "Deposito chiuso." : st === "oggi" ? <>Il mandato di oggi arriva domani. Consegnato previsto: <b>{prevista(g)}</b>.</> : <>Consegnato previsto: <b>{prevista(g)}</b>.</>}
@@ -179,7 +203,7 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
       )}
 
       <div className="flex flex-wrap items-end gap-3">
-        <SelettoreMese value={mese} href="/gls/controllo" da={mesi[0]?.mese ?? "2026-01"} mesiAvanti={1} ricorda={false} />
+        <SelettoreMese value={mese} href={diviso ? "/gls/controllo?mezzi=1" : "/gls/controllo"} da={mesi[0]?.mese ?? "2026-01"} mesiAvanti={1} ricorda={false} />
         <div className="flex flex-wrap gap-2 text-sm">
           <Link href="/gls/file" className="btn-secondary">File GLS: cosa manca</Link>
           <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS</Link>
@@ -222,8 +246,37 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
       <section id="giorni" className="card scroll-mt-28 p-4 md:p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[19px] font-semibold">Giorno per giorno<Guida cosa="Una riga per giorno, dal più recente; dopo i giorni di ogni settimana la sua riga di riepilogo, in fondo il totale." da="Mandato di GLS (rotte, pacchi, ritiri, consegnato), forecast di GLS, report giornaliero del deposito (backlog 9002 e assenze), log giornaliero (palmari presenti)." come="Ogni colonna ha la sua «i». I giorni che devono ancora venire hanno il forecast e la previsione del consegnato. Un giorno senza mandato ha un trattino e il collegamento per caricarlo: non è zero." perche="È il controllo di ogni mattina, lo stesso che prima si faceva a mano su Excel." /></h2>
-          <ScaricaExcel {...excel} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={href(mese, week, !diviso) + "#giorni"} className={diviso ? "btn-primary text-sm" : "btn-secondary text-sm"} aria-pressed={diviso}>{diviso ? "✓ Diviso per mezzo" : "Dividi per mezzo"}</Link>
+            <ScaricaExcel {...excel} />
+          </div>
         </div>
+        {diviso && (
+          <div id="mezzi" className="mb-3 scroll-mt-28 rounded-control border border-line p-3 text-sm">
+            <p className="font-semibold">{week ? `La settimana ${Number(week.slice(6))}` : etichettaMese(mese)} per tipo di mezzo<Guida cosa="Le rotte e i volumi del periodo divisi per tipo di mezzo: Van (furgoni, anche elettrici), Cassonati, Sponde, Motrici. «Non abbinato» = rotte di cui non si sa il mezzo. «Terzi» = volumi delle motrici di altre società (zero rotte)." da="Il mandato di GLS per i volumi; il log giornaliero per sapere che targa aveva ogni palmare; il tipo di mezzo scritto nella scheda del mezzo." come="Per ogni palmare e giorno vale il mezzo del primo giro. Se la targa non ha il tipo, si guarda la descrizione del palmare nel mandato (solo se dice sponda o motrice). Se non si trova niente la rotta va in «Non abbinato»: il tipo non si indovina. La somma dei gruppi è sempre uguale al totale." perche="Un cassonato e un furgone non portano gli stessi pacchi: le medie per rotta si leggono per tipo." /></p>
+            {nonTorna.length > 0 && <p className="mt-1 rounded-control border border-danger bg-danger-soft px-2 py-1 font-semibold text-danger">La somma dei gruppi non è uguale al totale in {n(nonTorna.length)} {nonTorna.length === 1 ? "giorno" : "giorni"} ({nonTorna.slice(0, 5).map(corta).join(", ")}): è un errore del sito, da segnalare.</p>}
+            {gruppiPeriodo.length ? (
+              <div className="mt-2 overflow-x-auto">
+                <table className="table-base text-[13px] [&_td]:px-2 [&_th]:px-2" data-tabella-intera>
+                  <thead><tr>
+                    <ThSpiegato cosa="Il gruppo di mezzi, come nel report giornaliero del deposito.">Mezzo</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Le rotte fatte con quel tipo di mezzo.">Rotte</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="I pacchi affidati a quelle rotte.">Pacchi</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Pacchi ÷ rotte dello stesso gruppo.">Per rotta</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="I ritiri affidati a quelle rotte.">Ritiri</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Ritiri ÷ rotte dello stesso gruppo.">Per rotta</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Pacchi e ritiri ÷ rotte dello stesso gruppo.">Totale</ThSpiegato>
+                    <ThSpiegato className="text-right" cosa="Consegnati ÷ affidati del gruppo.">Consegnato</ThSpiegato>
+                  </tr></thead>
+                  <tbody>{gruppiPeriodo.map((x) => <tr key={x.gruppo} className={x.gruppo === "NON ABBINATO" ? "text-warn" : ""}><td>{NOME_GRUPPO[x.gruppo]}</td><td className="text-right">{n(x.rotte)}</td><td className="text-right">{n(x.affidate)}</td><td className="text-right">{n(x.affidatePerRotta, 1)}</td><td className="text-right">{n(x.ritiriAffidati)}</td><td className="text-right">{n(x.ritiriPerRotta, 1)}</td><td className="text-right">{n(x.totalePerRotta, 1)}</td><td className="text-right">{pc(x.performance)}</td></tr>)}</tbody>
+                  <tfoot><tr className="font-bold"><td>Totale</td><td className="text-right">{n(tot.rotte)}</td><td className="text-right">{n(tot.affidate)}</td><td className="text-right">{n(tot.affidatePerRotta, 1)}</td><td className="text-right">{n(tot.ritiriAffidati)}</td><td className="text-right">{n(tot.ritiriPerRotta, 1)}</td><td className="text-right">{n(tot.totalePerRotta, 1)}</td><td className="text-right">{pc(tot.performance)}</td></tr></tfoot>
+                </table>
+              </div>
+            ) : <p className="mt-1 text-ink-muted">Per questo periodo non c&apos;è un mandato da dividere.</p>}
+            {nonAbbinate > 0 && <p className="mt-2 text-ink-muted"><b className="text-warn">{n(nonAbbinate)} rotte non abbinate</b> ({pc(tot.rotte ? nonAbbinate / tot.rotte : null)} del periodo): {d.finoAl.log && conMandato[0] && conMandato[0].data < "2026-03-17" ? "prima del 17 marzo 2026 il log giornaliero non c'è, quindi non si sa che mezzo aveva ogni palmare; dopo, " : ""}mancano il tipo di mezzo nella scheda o la targa nel log. {senzaTipo.length > 0 ? <a href="#targhe" className="font-semibold text-brand underline">Vedi le {n(senzaTipo.length)} targhe senza tipo</a> : null}</p>}
+            <p className="mt-1 text-xs text-ink-muted">Nelle righe dei giorni, «≠ N» accanto alle rotte di un gruppo vuol dire che il report del deposito scrive N mezzi usciti di quel tipo.</p>
+          </div>
+        )}
         <p className="mb-3 hidden text-xs text-ink-muted md:block">Passa il mouse su rotte, performance e assenze per il dettaglio.</p>
 
         <div className="relative hidden overflow-x-auto md:block">
@@ -245,7 +298,7 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
               <ThSpiegato className="text-right" cosa="Malattie · ferie · permessi (· altro) degli autisti quel giorno." come="Come sono scritti nel report. Al passaggio del mouse: ogni voce in % sull'organico del giorno, e i presenti. «Altro» comprende anche cose che non sono assenze (affiancamenti)." da="Il report giornaliero del deposito.">Assenze</ThSpiegato>
             </tr></thead>
             <tbody>
-              {blocchi.map((b) => [...b.giorni.map((g) => <Riga key={g.data} g={g} />), !week && b.tot.giorniConMandato > 0 ? <RigaTotale key={b.w} t={b.tot} nome={`Settimana ${Number(b.w.slice(6))}`} classe="bg-surface font-semibold" /> : null])}
+              {blocchi.map((b) => [...b.giorni.flatMap((g) => [<Riga key={g.data} g={g} />, diviso ? <RigheGruppi key={`${g.data}-m`} g={g} /> : null]), !week && b.tot.giorniConMandato > 0 ? <RigaTotale key={b.w} t={b.tot} nome={`Settimana ${Number(b.w.slice(6))}`} classe="bg-surface font-semibold" /> : null])}
               {!giorni.length && <tr><td colSpan={14} className="py-6 text-center text-ink-muted">Per questo periodo non c&apos;è ancora niente.</td></tr>}
             </tbody>
             <tfoot><RigaTotale t={tot} nome="Totale" classe="font-bold" /></tfoot>
@@ -264,6 +317,17 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
           <p className="mt-3 rounded-control border border-line p-3 text-sm"><b>Totale</b> · {n(tot.giorniOperativi)} giorni operativi: {tot.giorniConMandato ? n(tot.rotte) : "—"} rotte, {tot.giorniConMandato ? n(tot.affidate) : "—"} pacchi, {tot.giorniConMandato ? n(tot.ritiriAffidati) : "—"} ritiri; consegnato {pc(tot.performance)}; {n(tot.totalePerRotta, 1)} per rotta.</p>
         </div>
       </section>
+
+      {diviso && senzaTipo.length > 0 && (
+        <Esplodi id="targhe" titolo="Targhe senza il tipo di mezzo" riassunto={<>{n(senzaTipo.length)} targhe uscite con un palmare di GLS nel periodo, {n(senzaTipo.reduce((t, x) => t + x.giornate, 0))} giornate: le loro rotte sono in «Non abbinato».</>}>
+          <p className="mb-2 text-sm text-ink-muted">Apri la scheda del mezzo e scegli il tipo (furgone, elettrico, cassonato, con sponda, motrice): le rotte passano da sole nel gruppo giusto. Se la scheda non c&apos;è, la targa non è nell&apos;anagrafica dei mezzi del sito.<Guida cosa="Le targhe che nel log giornaliero di GLS sono uscite con un palmare e che non hanno il tipo di mezzo." da="Il log giornaliero di GLS e le schede dei mezzi del sito." come="Una riga per targa, con quante giornate (palmare e giorno) ha fatto nel periodo e l'ultima volta che è uscita." perche="Il tipo non si indovina dal modello quando lo stesso modello esiste furgone e cassonato (Daily, Transit, Master): lo deve dire chi conosce il mezzo." /></p>
+          <table className="table-base text-sm" data-tabella-intera>
+            <thead><tr><ThSpiegato cosa="La targa scritta nel log.">Targa</ThSpiegato><ThSpiegato cosa="Il modello nella scheda del sito, se la scheda c'è.">Modello</ThSpiegato><ThSpiegato className="text-right" cosa="Quante giornate (un palmare in un giorno) ha fatto nel periodo.">Giornate</ThSpiegato><ThSpiegato cosa="L'ultimo giorno in cui è uscita nel periodo.">Ultima uscita</ThSpiegato></tr></thead>
+            <tbody>{senzaTipo.map((x) => <tr key={x.targa}><td className="font-mono">{x.id ? <Link href={`/vehicles/${x.id}`} className="text-brand underline">{x.targa}</Link> : x.targa}</td><td>{x.modello ?? <span className="text-ink-muted">non è nell&apos;anagrafica</span>}</td><td className="text-right">{n(x.giornate)}</td><td>{lunga(x.ultima)}</td></tr>)}</tbody>
+            <tfoot><tr className="font-bold"><td>Totale</td><td>{n(senzaTipo.length)} targhe</td><td className="text-right">{n(senzaTipo.reduce((t, x) => t + x.giornate, 0))}</td><td></td></tr></tfoot>
+          </table>
+        </Esplodi>
+      )}
 
       <Esplodi id="mesi" titolo={`Mese per mese, ${anno}`} riassunto={<>{n(totAnno.rotte)} rotte in {n(totAnno.giorniOperativi)} giorni operativi, consegnato {pc(totAnno.performance)}.</>}>
         <p className="mb-2 text-sm text-ink-muted">Le rotte e i giorni operativi di ogni mese che ha il mandato.<Guida cosa="Per ogni mese: rotte, giorni operativi, pacchi affidati e consegnato." da="I mandati di GLS caricati." come="Giorno operativo = giorno con almeno una rotta; i sabati lavorati contano. Il consegnato del mese è somma dei consegnati diviso somma degli affidati." perche="È la tabellina che si confronta con il conto delle rotte fatto a mano." /></p>
