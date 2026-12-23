@@ -1,0 +1,650 @@
+{
+ "sintesi": "1. Su 159 proposte, 100 si fanno subito in 18 pacchetti e 53 toccano al titolare (12 domande qui sotto, le altre rimandate). 6 restano come sono. Il verdetto ne ha spostate alcune: P07 e P137 passano al titolare, P121 si fa subito.\n2. In ordine: indirizzi, accessi sul server, gruppi per appalto, «In breve», Verifica tracking per gli operations, controllo giornaliero e costo per pacco di GLS. Il computer sta quasi a posto (in media 2,3 schermate per pagina).\n3. Non in ordine: il telefono. Su 114 pagine la media è 4,9 schermate; 30 ne superano 6 e 33 sono sopra le 4 senza niente di chiuso. Le più lunghe: Cruscotto 15,1, Tagli 14,6, Storico forecast 13,7, Corsi 12,9, Da fare 11,7.\n4. PRIMO PROBLEMA, i lavori non sono guidati fino in fondo. Le fasce dei passi non conoscono la Verifica tracking né il giro del portale. Un passo diventa verde quando il lavoro non è finito (fatture, fine mese delle presenze) e sulle pagine di GLS si leggono i passi di Amazon.\n5. SECONDO PROBLEMA, le pagine più usate non rispondono subito. Verifica tracking, Da fare, Cruscotto, Corsi e Fatture (cinque voci, oltre 950 visite a dicembre) aprono con istruzioni, filtri o avvisi, oppure non dicono in una frase cosa resta da fare.\n6. TERZO PROBLEMA, lo stesso dato in due modi. Il totale dei furgoni, i somministrati in forza, il costo per rotta e i giorni a noleggio danno numeri diversi secondo la pagina. Payroll, log di GLS e fattura Europcar hanno più porte con effetti diversi. Qui non si sceglie da soli: si portano i due numeri al titolare.\n7. Ci sono testi non più veri: «il file non va al sito» quando ci va, «riestrarre» al posto del giro, percorsi del menu vecchio, la carenza di malattia descritta come automatica, nomi di persona al posto dei ruoli.\n8. C'è una scadenza: dal 1° gennaio cinque pagine si aprono su un anno senza numeri. Il pacchetto 3 va pubblicato entro il 31 dicembre.\n9. I pacchetti «subito» non cambiano indirizzi, regole di calcolo né accessi. Cambiano solo quando un passo risulta fatto e, in Presenze, quanti file risultano mancanti a mese aperto: va detto al titolare.\n10. Non verificato qui: i numeri veri dei doppi conti (i dati misurati in locale sono di prova), se esiste un utente nel caso di P133 e la causa dei tre errori visti dal computer.",
+ "pacchetti": [
+  {
+   "ordine": 1,
+   "nome": "Menu, ricerca e nomi delle pagine",
+   "proposte": [
+    "P33 Ricerca: aggiungere a PAGINE_INTERNE le sette pagine che mancano (consuntivo contabile, tagli, tredicesime, driver, collegamento, qualità dei dati, giro sicuro) con il permesso che la pagina controlla già. Cercare anche nel nome breve; aggiungere il campo «parole» alle voci. Obbligatorio: filtro anche sull'indirizzo della pagina stessa, con un test, perché driver e collegamento sono solo del super admin. Tredicesime ha come voce madre /personale-buste/archivio.",
+    "P59 Una funzione sola per dire dove sta una pagina: spostare percorsoMenu da telematica/carburante/testi.ts a navModel.ts (non farne una seconda). Togliere # e ?, usare la voce madre per le pagine interne, tenere a parte il terzo pezzo («Consuntivo», «Parametri»). Usarla in riconosciFile.ts e caricamenti.ts; correggere a mano gli altri testi. I titoli delle zone file non si toccano.",
+    "P57 Scritta sopra il titolo sempre «Gruppo · voce», con la stessa funzione. Se voce e gruppo sono uguali si usa la scheda («Mezzi · Costo per noleggiatore»). Fuori: /inizio, viste degli operations, scritte che portano un dato (station, lezione, cedolino). /costi/ferie resta com'è finché non si decide P81.",
+    "P58 Un nome per pagina in voce, scheda, titolo e pulsanti. Restano «Spesa Q8 del mese» (scheda decisa il 17/12) e «Costi del personale PS» (nome del file). Non sostituire in blocco.",
+    "P131 Togliere i pulsanti in testa che ripetono le schede, uno per uno: solo se quell'indirizzo è davvero tra le schede dell'utente. Restano quelli con mese o filtro e «+ Nuovo veicolo».",
+    "P138 Con cliente=gls la riga di schede di GLS resta sulla pagina del costo di una rotta: proprietà facoltativa «attiva» in Tabs. Scritta sopra: «Soldi · Quanto costa una rotta».",
+    "P121 Due pulsanti in fondo al Controllo giornaliero GLS: «Buste degli autisti» e «Assenze degli autisti» (?cliente=gls). La riga di schede non si tocca.",
+    "P133 Non disegnare Dati Amazon, Incentivi e Qualità a chi non le apre (modello fuoriFileGls in auth.ts), anche nelle schede di fatture-amazon e costo-pacco. Prima guardare se un utente così esiste: se no, si salta.",
+    "P135 «Vai alla fonte»: togliere «tariffe» da sola dalla regola dell'anagrafica, aggiungere quella delle tariffe delle rotte, correggere il testo di forecast/page.tsx:148. Il portale resta su /costo-pacco/qualita."
+   ],
+   "file": [
+    "src/components/navModel.ts",
+    "src/lib/auth.ts",
+    "src/domain/fonti.ts",
+    "src/domain/riconosciFile.ts",
+    "src/lib/caricamenti.ts",
+    "src/app/(app)/telematica/carburante/testi.ts",
+    "src/app/(app)/schedeGls.tsx",
+    "src/app/(app)/fatture-amazon/Tabs.tsx",
+    "src/app/(app)/fatture-amazon/layout.tsx",
+    "src/app/(app)/costo-pacco/comune.tsx",
+    "src/app/(app)/costi/schede.tsx",
+    "src/app/(app)/personale-assenze/schede.ts",
+    "src/app/(app)/conto-economico/page.tsx",
+    "src/app/(app)/conto-economico/rotta/page.tsx",
+    "src/app/(app)/gls/controllo/page.tsx",
+    "src/app/(app)/gls/giornata/page.tsx",
+    "src/app/(app)/gls/pacco/page.tsx",
+    "src/app/(app)/gls/file/page.tsx",
+    "src/app/(app)/costi/gls/page.tsx",
+    "src/app/(app)/costi/gls/mandati/page.tsx",
+    "src/app/(app)/vehicles/page.tsx",
+    "src/app/(app)/vehicles/listini/page.tsx",
+    "tests/navModel.test.ts",
+    "tests/fonti.test.ts",
+    "tests/riconosciFile.test.ts"
+   ],
+   "comeProvare": "Test: navModel (aggiungere: driver e collegamento non escono a chi non è super admin; ogni «Gruppo · voce» esiste nel menu), fonti, riconosciFile, tour, cerca. A mano, 390 e 1280: cercare «consuntivo», «riconsegne», «tredicesime», «gls»; aprire le pagine di GLS una dopo l'altra controllando che la riga di schede resti; /vehicles/costi, /fatture-amazon/rimborsi, /costi. Come operations e come ufficio: le stesse voci di prima."
+  },
+  {
+   "ordine": 2,
+   "nome": "Parole vere: testi, aiuti, nomi di persona, vademecum",
+   "proposte": [
+    "P44 Nomi di persona sostituiti dal ruolo, compresi corsi (anche censimentoSim.ts:13 e :208), training e aiuti. «Neri Sara» in tracking.ts è un autista inventato e resta. L'indice della risposta giusta nei corsi non cambia. Per chi segue la station usare un nome che c'è già. Decidere e scrivere quali pagine del vademecum si fanno adesso. Una costante sola per i 40 giorni del file MOG.",
+    "C02 Rileggere tutte le voci di aiuto.ts contro la zona che le usa: dove finisce il file lo scrive la Dropzone da sola (non resta / solo su questo PC / sul sito 90 giorni; oltre 25 MB solo sul PC; riservato), e l'etichetta DoveFinisce deve dire la stessa cosa. Comprende Allinea, File GLS del mese, aumenti MOG. /telefoni è già giusto. Notifica di prova senza «scadenze dei mezzi». Qui dentro anche la frase falsa della Lista Targhe (C03).",
+    "P88 Una riga dove un numero è diverso per scelta: Fatturato (incentivi Peak non pagati), Mezzi (canone intero di oggi), Conto economico e costo per rotta («Pedaggi e Area C» per Amazon, «Pedaggi» per GLS). Il resto nella «i». In breve non prende righe nuove.",
+    "P09 (solo la parte subito) Correggere la «i» dei furgoni in In breve: è uguale al Cruscotto station per station, il totale qui è la somma delle station.",
+    "P51 «Tutti i tipi insieme» sotto il numero delle rotte in Cruscotto e panoramiche, comprese le frasi di amazon/page.tsx:47 e station/page.tsx:66, :119, :144.",
+    "P84 Errore del forecast: una riga di rimando in ognuna delle misure, con scritto euro o rotte. La scheda «Tariffe e mappa» prende un nome corto («Come si calcola»); l'id resta.",
+    "P112 Incentivi Peak: «non ancora in fattura» e «non ancora pagato» al posto dei due «stima». Non cambiare il valore «stima» nelle celle dell'Excel, che le formule cercano, né ?ordine=stima.",
+    "P134 «Fai il giro del portale» al posto di «riestrarre». La frase dice sia da quanto manca il giro sia fino a che giorno arrivano i pacchi. riconosciFile manda a /portale-amazon#file.",
+    "P60 Telefoni: «censimento» solo per il giro di sei mesi. Cambiare tutti e cinque i testi di TelefoniClient.tsx.",
+    "P118 Giro delle novità: correggere le frasi superate (righe 41, 43, 54) senza cambiare NOVITA_VERSIONE.",
+    "P119 Vademecum: rimandi giusti e riga «Novità» in testa al 07. Nel 19 correggere «non li conserva» e dire che lo Zucchetti si compila nel sito; per i costi solo un rimando al 15.",
+    "C13 Vademecum: indice con una frase sola e categorie con i nomi del menu. Scrivere prima l'abbinamento file per file (23 file, index compreso) e cambiarli insieme a CATEGORIES. Riquadri nascosti solo dove si vede la colonna.",
+    "C14 Archivio buste: «Persone in busta, mese per mese» al posto di «Recap», anche in cruscotto, personale-buste e riconciliazione.ts:101. Numeri sopra i filtri, con scritto mese, gruppo e station.",
+    "C06 Otto orari senza fuso (anche costo-pacco/importa): fmtDateTime. Test che ferma i nuovi.",
+    "P139 Import iniziale: due righe in testa, con la strada di ogni mese per mezzi e canoni e per gli utenti.",
+    "P105 (solo la parte subito) Scheda «Configurazione» delle Presenze → «Impostazioni delle presenze»."
+   ],
+   "file": [
+    "src/content/aiuto.ts",
+    "src/components/Dropzone.tsx",
+    "src/content/novita.ts",
+    "src/content/corsi/tracking.ts",
+    "src/content/corsi/stima.ts",
+    "src/content/corsi/censimentoSim.ts",
+    "src/content/corsi/gls.ts",
+    "src/domain/percorsi/percorso.ts",
+    "src/app/(app)/presenze/BloccoMog.tsx",
+    "src/app/(app)/presenze/PresenzeTabs.tsx",
+    "src/app/(app)/training/ui.tsx",
+    "src/app/(app)/training/[day]/GiornoClient.tsx",
+    "src/app/(app)/notifiche/actions.ts",
+    "src/app/(app)/inizio/page.tsx",
+    "src/app/(app)/cruscotto/page.tsx",
+    "src/app/(app)/panoramica/page.tsx",
+    "src/app/(app)/panoramica/amazon/page.tsx",
+    "src/app/(app)/panoramica/station/page.tsx",
+    "src/app/(app)/fatture-amazon/fatturato/page.tsx",
+    "src/app/(app)/fatture-amazon/forecast/page.tsx",
+    "src/app/(app)/fatture-amazon/forecast/storico/StoricoClient.tsx",
+    "src/app/(app)/incentivi-peak/page.tsx",
+    "src/lib/incentivi-peak/excel.ts",
+    "src/lib/semafori.ts",
+    "src/app/(app)/costo-pacco/page.tsx",
+    "src/app/(app)/telefoni/TelefoniClient.tsx",
+    "src/app/(app)/personale-buste/archivio/page.tsx",
+    "src/lib/riconciliazione.ts",
+    "src/app/(app)/import/page.tsx",
+    "src/lib/vademecum.ts",
+    "content/vademecum"
+   ],
+   "comeProvare": "Test: aiuto (chiavi usate, meno di 420 caratteri; nuovo: una zona che condivide non può dire «non va al sito»), vademecum, novita, tour, corsi, glossario, spiegazioni, contoPerRotta, incentivi-peak/excel e vista; nuovi: nomi di persona e orari senza fuso. A mano: aprire l'Excel degli incentivi (ha già avuto problemi di apertura), un corso con test, /vademecum su telefono e computer, tre zone file con regole diverse (Lista Targhe, Telefoni, Anagrafica HR)."
+  },
+  {
+   "ordine": 3,
+   "nome": "Primo gennaio: le pagine che si aprono sull'anno vuoto (entro il 31/12)",
+   "proposte": [
+    "P23 Costo per pacco, Cruscotto, Costo di una rotta, Costo per pacco GLS e Tagli: senza un anno nell'indirizzo, se quello di oggi non ha mesi buoni si apre l'anno prima, con la riga che lo dice. Usare la regola già in src/lib/panoramica.ts (annoCpp). In costo di una rotta e pacco GLS scrivere sempre l'anno nei collegamenti, altrimenti chi tocca 2027 torna al 2026. Leggere l'anno prima solo se serve. Costo per pacco: «Nel 2027 non c'è ancora un mese completo». Tagli: distinguere «nessuna fattura di quest'anno» da «nessun taglio». Dire al titolare che le medie da inizio anno del Cruscotto a gennaio sono vuote."
+   ],
+   "file": [
+    "src/app/(app)/costo-pacco/page.tsx",
+    "src/app/(app)/cruscotto/page.tsx",
+    "src/app/(app)/conto-economico/rotta/page.tsx",
+    "src/app/(app)/gls/pacco/page.tsx",
+    "src/app/(app)/fatture-amazon/tagli/page.tsx",
+    "src/lib/panoramica.ts"
+   ],
+   "comeProvare": "Mettere la scelta dell'anno in una funzione pura con il suo test (nessun mese buono, un mese buono, anno scelto a mano). Provare le cinque pagine in locale con una data finta del 5 gennaio 2027, compresi i pulsanti dell'anno avanti e indietro. Con la data di oggi le pagine devono essere identiche a prima."
+  },
+  {
+   "ordine": 4,
+   "nome": "I passi dei lavori: fasce giuste e solo dove servono",
+   "proposte": [
+    "P02 Presenze: tre passi (file sul sito, Verifica fatta, Fine mese), controllo settimanale facoltativo. Finché il Fine mese del mese scorso non è salvato i passi 1 e 2 riguardano quel mese. Passo 1: solo file completi, non eliminati e non scaduti. Passo 2: fatto solo se le righe di registro sommate coprono tutte e sette le station. Le anomalie aperte di un settimanale salvato restano come nota. Stesse parole in Prima volta e nel vademecum 16.",
+    "P03 Fine mese diviso in «Ore del mese salvate» (le stesse 14 combinazioni del semaforo, STATION_ORDINE) e «Controllo con Zucchetti salvato» (serve premere «Salva esecuzione»).",
+    "P14 Fatture: il passo 1 resta fatto con le fatture della settimana; il passo 2 «Prendi le righe» è facoltativo e fatto quando non ce ne sono in attesa. Aggiornare vademecum 16 riga 91 e aiuto.ts:42; il vademecum 06 va già bene.",
+    "P13 Pagina Fatture: «N fatture arrivate dal giro aspettano» o «Nessuna fattura del giro in attesa» (mai «Niente da fare»). Togliere la casella «Prossimo numero» senza spostarla: in Importa c'è già.",
+    "P06 Da fare: due lavori nuovi, il giro di oggi (giroDiOggi, con l'orario) e i File GLS degli ultimi 7 giorni attesi, a cavallo di due mesi, con una lettura leggera. Usare l'ora di Roma. Frase finale con i nomi dei lavori fatti.",
+    "P67 Costi: collegamenti a #carica solo per i passi che caricano; Report ore e file MOG come passi facoltativi; collegamenti nel messaggio dopo il Report ore. Il titolo della zona non cambia.",
+    "P99 Telepass: anagrafiche facoltative con due date; accanto a «Salva elaborazione» dire se manca l'RMPP e chiederlo al salvataggio. Il CSV resta per primo.",
+    "P66 Via Prima volta, passi e avvisi di Amazon da Costi GLS, Presenze GLS, Ferie e Impostazioni delle presenze. Usare SePagina con l'inizio dell'indirizzo, non SuPagine. Su /costi/gls resta per intero l'avviso della tariffa trasferta GLS."
+   ],
+   "file": [
+    "src/domain/percorsi/percorso.ts",
+    "src/lib/percorsi.ts",
+    "src/components/SuPagine.tsx",
+    "src/app/(app)/presenze/layout.tsx",
+    "src/app/(app)/presenze/PresenzeTabs.tsx",
+    "src/app/(app)/costi/layout.tsx",
+    "src/app/(app)/costi/AvvisiCosti.tsx",
+    "src/app/(app)/costi/consuntivo/ConsuntivoClient.tsx",
+    "src/app/(app)/fatture-amazon/layout.tsx",
+    "src/app/(app)/fatture-amazon/page.tsx",
+    "src/app/(app)/carburante-telepass/layout.tsx",
+    "src/app/(app)/carburante-telepass/telepass/TelepassClient.tsx",
+    "src/app/(app)/home/page.tsx",
+    "src/lib/gls/file.ts",
+    "src/lib/portale-sync/server.ts",
+    "src/content/aiuto.ts",
+    "content/vademecum/16-come-funziona-il-sito.md",
+    "tests/percorsi.test.ts"
+   ],
+   "comeProvare": "Riscrivere tests/percorsi.test.ts: verifica fatta solo per alcune station, 11 combinazioni su 14, passi facoltativi, giro non fatto, sabato e «non c'è» per i file GLS. Rilanciare navModel, gls/fileGls, sollecitiPresenze, completezza. A mano: /home come titolare, come ufficio e senza il permesso del giro; /presenze/archivio, /costi, /costi/gls e /presenze/gls (niente passi di Amazon), /fatture-amazon. Dire al titolare quali lavori oggi verdi tornano «da fare»."
+  },
+  {
+   "ordine": 5,
+   "nome": "Da fare: la frase in testa, niente doppioni, avvisi che portano al posto giusto",
+   "proposte": [
+    "P05 Frase con i numeri al posto delle istruzioni. Leggere la coda una volta sola e passarla a CodaDecisioni; urgenti = gravità vera alta. Coda non letta: dirlo, senza collegamento. Se c'è un avviso grave dirlo a tutti, mai «Nessun lavoro aperto» sopra un avviso rosso.",
+    "P45 Nome nel browser «Da fare»; riquadro «Lavori della settimana e del mese»; «i» degli avvisi corretta (anche il «da»); nel Cruscotto «Da fare». Restano id e data-tour.",
+    "P46 Una voce sola per buco: funzione pura che decide quale tenere. Presenze: togliere solo il mese scorso già coperto. Portale: tenere quella del registro. Incentivi: saltare il punto cieco solo se il semaforo conta davvero fatture mancanti.",
+    "P128 Avviso doppio dell'anagrafica CDL via solo se il lavoro «Chiusura costi» è davvero in vista per quell'utente. L'avviso «nessuna anagrafica» resta.",
+    "P37 Semafori, solleciti e registro aprono il punto dove si risolve: /presenze/fine-mese (senza ?mese=, che non legge), /costi/consuntivo#mog-prima con ben visibile il rimando a Fine mese, /vehicles#scadenze, /telematica/mese#scarico. Test sugli indirizzi.",
+    "P48 Avvisi dal più recente, 10 alla volta, con il numero vero dei non letti e la riga «altri N più vecchi». Fuori dal conto quello del censimento SIM che consegna il gattino. Passare il numero vero anche al titolo della scheda."
+   ],
+   "file": [
+    "src/app/(app)/home/page.tsx",
+    "src/components/CodaDecisioni.tsx",
+    "src/domain/coda.ts",
+    "src/lib/coda.ts",
+    "src/lib/semafori.ts",
+    "src/domain/presenze/solleciti.ts",
+    "src/domain/completezza.ts",
+    "src/lib/caricamenti.ts",
+    "src/app/(app)/telematica/page.tsx",
+    "src/app/(app)/layout.tsx",
+    "src/components/Notifiche.tsx",
+    "src/content/tour.ts",
+    "tests/coda.test.ts",
+    "tests/sollecitiPresenze.test.ts",
+    "tests/semafori.test.ts"
+   ],
+   "comeProvare": "Test: coda (nuova regola dei doppioni), semafori, solleciti, completezza, tour, avvisi. A mano: /home con coda piena, vuota e non leggibile; come utente non titolare; toccare ogni semaforo cambiato e controllare che la sezione chiusa si apra; più di dieci avvisi non letti. Rifare il giro guidato di benvenuto dalla tappa «Da fare»."
+  },
+  {
+   "ordine": 6,
+   "nome": "Presenze: risposta in testa e file che non spariscono",
+   "proposte": [
+    "P01 Verifica tracking: frase e numeri in testa, poi mese e pulsante, i passi in «Come si fa». Finché la lettura non è finita nessuna frase; con zero righe «Per dicembre non c'è nessuna richiesta salvata». I messaggi restano aperti quando ci sono righe da chiedere. ops-verifica sul riquadro con mese e pulsante, ops-errori anche sui paragrafi senza righe. Resta in vista fino a che giorno arrivano i certificati.",
+    "P38 Archivio: a mese aperto lo Zucchetti è «a fine mese», grigio e fuori dal conto (14 tracking; 21 file a mese chiuso). «I tracking ci sono tutti: passa alla verifica».",
+    "P39 Fine mese dell'ufficio: «Sì, torna tutto» o «No» in testa, con «in tutte le station» e non «le tue». #mog-prima resta aperto quando qualcuno è sotto il monte ore (voluto dal titolare). «Ore salvate N su 14» dalla stessa funzione di P03. Ricordare che l'esecuzione si salva solo con il pulsante.",
+    "P40 Operations: due testi per le «i»; ultimo controllo Zucchetti letto sul server, solo le sue station e senza nome di chi l'ha fatto; cosa manca per la scadenza solo se è diverso da quello già scritto sopra.",
+    "P100 Il passo dopo sotto l'esito, preso dal percorso e non scritto a mano: Certificati → Verifica tracking, Fine mese → Costi (con costi.run). In Verifica anche quando le righe ci sono ma sono tutte chiuse.",
+    "P69 Tracking caricati dai Costi: dire che vanno anche sul sito (solo a chi può caricare), mostrare i rifiutati, passare le impronte anche nel ramo «solo». Se una sincronizzazione è in corso aspettarla e farne una nuova. In Metà mese all'archivio generale va solo il file presenze GLS."
+   ],
+   "file": [
+    "src/app/(app)/presenze/verifica/VerificaClient.tsx",
+    "src/app/(app)/presenze/verifica/page.tsx",
+    "src/app/(app)/presenze/archivio/ArchivioClient.tsx",
+    "src/app/(app)/presenze/archivio/ArchivioOps.tsx",
+    "src/app/(app)/presenze/archivio/sintesi.ts",
+    "src/app/(app)/presenze/fine-mese/FineMeseClient.tsx",
+    "src/app/(app)/presenze/fine-mese/page.tsx",
+    "src/app/(app)/presenze/fine-mese/opsActions.ts",
+    "src/domain/presenze/zucchettiOps.ts",
+    "src/lib/presenze/condivisi.ts",
+    "src/app/(app)/costi/fine-mese/FineMeseClient.tsx",
+    "src/app/(app)/costi/meta-mese/MetaMeseClient.tsx",
+    "src/app/(app)/personale-assenze/certificati/CaricaRegistro.tsx",
+    "src/content/tourOperations.ts"
+   ],
+   "comeProvare": "Test: tutta la cartella tests/presenze (operations, verificaMalattia, verificaMog, condivisi con un caso nuovo sul ramo «solo»), presenzeSintesi, tour. A mano come ufficio e come operations con due station: verifica con righe, senza righe e mai fatta; fine mese con e senza Zucchetti; un tracking segnato sostituito e ritrascinato dai Costi deve tornare in vigore; il MOG si salva anche con la tabella chiusa. Rifare il giro guidato degli operations a 390 punti."
+  },
+  {
+   "ordine": 7,
+   "nome": "In breve, Cruscotto e panoramiche",
+   "proposte": [
+    "C01 In breve avvisa solo dei pezzi che usa («Persone per le rotte» e i furgoni e persone di oggi). La foto del giorno si scatta se ogni station ha furgoni e persone sopra zero e le versioni di organico e somministrati ci sono: contare le sette righe non basta. Regole come funzioni pure nel dominio; aggiornare il commento e CLAUDE.md.",
+    "P129 Cruscotto: togliere dalle novità le notti già elencate nel riquadro sopra (stesso giorno e targa), prima del taglio a 12 e del conto. Campo targa facoltativo.",
+    "P07 (solo la parte subito) Cruscotto: sottotitolo in una riga e collegamento a «Quanto costa una rotta».",
+    "P75 Porte delle panoramiche: «Resta per ogni rotta» porta a /conto-economico/rotta con anno e station sull'ancora #mesi; Anomalie tra le porte; «DNR per driver» a /costo-pacco/driver; «Costo per noleggiatore» solo al ruolo ADMIN; al posto dello stato del mese «Cosa manca questo mese → Caricamenti»."
+   ],
+   "file": [
+    "src/lib/inizio.ts",
+    "src/domain/inizio.ts",
+    "src/app/(app)/inizio/page.tsx",
+    "src/app/(app)/cruscotto/page.tsx",
+    "src/lib/novita.ts",
+    "src/app/(app)/panoramica/soldi/page.tsx",
+    "src/app/(app)/panoramica/mezzi/page.tsx",
+    "src/app/(app)/panoramica/amazon/page.tsx",
+    "src/app/(app)/panoramica/station/page.tsx",
+    "tests/inizio.test.ts"
+   ],
+   "comeProvare": "Test: inizio (pezzo fallito che non serve, station a zero), panoramica, cruscotto. A mano: far fallire una lettura non usata e controllare che In breve non avvisi e la foto si faccia; toccare tutte le porte delle panoramiche, anche come responsabile dei mezzi (niente porte che lo rimandano fuori)."
+  },
+  {
+   "ordine": 8,
+   "nome": "Corsi",
+   "proposte": [
+    "P12 In testa quanti finiti, in corso e da iniziare (Giro sicuro compreso, bloccati esclusi) e «Continua: prossima lezione». Aperto solo il corso con l'attività più recente; se niente è iniziato tutti chiusi e «Inizia». Corretto «Per chi». Resta «apri in ripasso» per il tutor.",
+    "P130 In «Avanzamento di tutti» il collegamento a chi ha fatto il giro sicuro.",
+    "P53 L'esercizio con il tracking vero legge soltanto: opzione soloLettura in caricaDatiMese, senza cambiare il parametro «solo». Meglio leggere l'archivio del PC senza sincronizzare, così i due testi della lezione restano veri; altrimenti correggerli."
+   ],
+   "file": [
+    "src/app/(app)/corsi/page.tsx",
+    "src/app/(app)/corsi/dati.ts",
+    "src/app/(app)/corsi/BloccoCorso.tsx",
+    "src/app/(app)/corsi/sicurezza/page.tsx",
+    "src/app/(app)/corsi/[corso]/[lezione]/TrackingVero.tsx",
+    "src/lib/presenze/carica.ts"
+   ],
+   "comeProvare": "Test: corsi, percorsoSicurezza, e uno nuovo che con soloLettura i giorni del tracking non partono. A mano a 390 punti: utente senza corsi iniziati, con due corsi a metà, con tutto finito, e tutor. «Continua» con il tocco e con la tastiera non deve aprire e chiudere la riga."
+  },
+  {
+   "ordine": 9,
+   "nome": "Dati Amazon, forecast e qualità",
+   "proposte": [
+    "P64 Dati Amazon: a giro fatto una riga con l'ora e cosa resta (fatture dallo stesso elenco di Importa, letture da riprovare); passi chiusi solo per chi ha già fatto un giro con il preferito aggiornato. Subito dopo le rotte contro forecast. Il resto in sezioni da aprire. La zona di Harmony resta dentro #harmony.",
+    "P82 Storico forecast: sintesi in testa con un numero che la pagina mostra già («Due settimane prima… sbaglia in media del X%»), filtri dopo con scritto a cosa si riferiscono, sezioni da aprire. L'evoluzione si apre toccando il grafico. La panoramica dei mezzi punta alla sezione dei furgoni.",
+    "P111 Qualità: senza station la griglia colorata settimana × station già in panoramica/amazon, resa comune; con una station la sua linea contro la media delle altre. Metriche e driver chiusi (aperti con ?ds=), riassunto con i giudizi Fair e Poor.",
+    "P115 Qualità dei dati: «Dati del portale: tornano?», risposta con i conteggi per tipo e fino a che giorno arrivano i pacchi. Il confronto fattura/portale non entra nel sì o no. Nome cambiato insieme in Dati Amazon, schede e vademecum 20."
+   ],
+   "file": [
+    "src/app/(app)/portale-amazon/page.tsx",
+    "src/app/giro-portale/GiroClient.tsx",
+    "src/app/(app)/fatture-amazon/forecast/storico/StoricoClient.tsx",
+    "src/app/(app)/panoramica/mezzi/page.tsx",
+    "src/app/(app)/qualita-amazon/page.tsx",
+    "src/app/(app)/panoramica/amazon/page.tsx",
+    "src/app/(app)/costo-pacco/qualita/page.tsx",
+    "src/app/(app)/costo-pacco/comune.tsx",
+    "src/domain/fonti.ts",
+    "content/vademecum/20-costo-per-pacco.md"
+   ],
+   "comeProvare": "Test: portale-sync, forecast, qualitaAmazon, costo-pacco/qualita, spiegazioni, aiuto, fonti. A mano: Dati Amazon a giro fatto da me, fatto da un collega e non fatto, su telefono e computer; tutte le ancore (#giro #telefono #forecast #rotte-forecast #harmony #incentivi #recupero #file) devono aprire la loro sezione; «Portalo lì» con uno ZIP di Harmony."
+  },
+  {
+   "ordine": 10,
+   "nome": "Un file, la sua casa: riconoscimento e Caricamenti",
+   "proposte": [
+    "P26 Consegne, ritiri, pannello, log, report e forecast di GLS riconosciuti verso File GLS (zona nulla). Il log dice due case: prima File GLS, poi la Verifica «se devi controllare le presenze». Stato parco e stampa sbagliata dei ritiri tra i «non si carica». La prova del mandato resta la prima.",
+    "P27 In Mandati e in Verifica GLS scrivere che il log va caricato anche in File GLS (non «invece»). Collegamento solo a chi passa puoCaricareGls, anche per il pulsante già presente in Mandati.",
+    "P98 (dopo P26) Zucchetti di GLS riconosciuto (vuoto: anche «Compila lo Zucchetti»); presenze e Badgebox dicono le due pagine possibili; «tipi» alle zone, elencando tutto quello che accettano. DPI, censimento SIM e RMPP solo se la pagina ha già una funzione che li riconosce.",
+    "P18 Consuntivo: dopo il payroll dire che la parte GLS non è conservata e portare il file a Costi GLS sul mese giusto. In Costi GLS dire sempre se è stato conservato e quale mese ha sostituito. Se il titolare dice sì al caricamento unico (P19) questo passaggio si salta.",
+    "P96 Caricamenti: le righe che mancano, segnate «senza scadenza» (solo «fino al», mai nei conti dei file indietro né nell'avviso del Cruscotto). Restano i tre gruppi Persone, Soldi, Mezzi e i loro id. «Cose da dare a Claude» come filtro. «Ultima Lista letta il …» in Aggiorna da Lista Targhe. Solo letture del massimo."
+   ],
+   "file": [
+    "src/domain/riconosciFile.ts",
+    "src/lib/riconosciFile.ts",
+    "src/app/(app)/caricamenti/CaricaQualsiasi.tsx",
+    "src/app/(app)/caricamenti/page.tsx",
+    "src/app/(app)/caricamenti/sintesi.ts",
+    "src/lib/caricamenti.ts",
+    "src/components/AvvisoDatiMancanti.tsx",
+    "src/app/(app)/costi/gls/mandati/Carica.tsx",
+    "src/app/(app)/costi/gls/mandati/page.tsx",
+    "src/app/(app)/costi/gls/GlsClient.tsx",
+    "src/app/(app)/costi/consuntivo/ConsuntivoClient.tsx",
+    "src/app/(app)/presenze/gls/VerificaGlsClient.tsx",
+    "src/app/(app)/telefoni/TelefoniClient.tsx",
+    "src/app/(app)/costi/parametri/MogClient.tsx",
+    "src/app/(app)/vehicles/aggiorna/page.tsx",
+    "tests/riconosciFile.test.ts",
+    "tests/gls/mandato.test.ts",
+    "tests/sintesiCaricamentiMezzi.test.ts"
+   ],
+   "comeProvare": "Test: riconosciFile (un caso per ogni file nuovo), gls/mandato, gls/fileGls, sintesiCaricamentiMezzi, pokaYokeCaricamenti, costi/payroll. A mano con i file finti: trascinare in Caricamenti log, consegne, Zucchetti GLS, Badgebox, payroll e controllare dove portano; un file sbagliato in ogni zona a cui si mettono i «tipi». I «file indietro» di Cruscotto e Controlli devono restare uguali a prima."
+  },
+  {
+   "ordine": 11,
+   "nome": "Caricamenti a prova di errore: anteprima, conferma, zone in fondo",
+   "proposte": [
+    "P56 useDaConfermare e «Non ancora salvato» su PDF delle fatture, consuntivo contabile, Lista Targhe, file elaborati, import iniziale e file di recupero; sostituire useAvvisoUscita dove c'è solo quello. Lista Targhe: l'avviso resta finché ci sono canoni stimati scelti e non salvati. «Si perde la divisione tra pedaggi e Area C» solo per Telepass. Test allargato, con eccezioni nominate e le due pagine senza Dropzone a parte.",
+    "P101 Anteprima e conferma per Portali («K portali con una password nel file sostituirà quella salvata») e Officine («prima N, adesso M»); gli ordini non si toccano, non sostituiscono niente. Lo storico AGGREGATO in una sezione a parte con conferma.",
+    "C11 Portali: «Modifica» sulla riga riempie tutti i campi tranne la password e blocca il nome; «Annulla»; gestire l'errore dell'invio; avviso se si scrive un nome che esiste già. Zona del file per ultima.",
+    "P15 Fattura Europcar nella zona di sopra: «Fattura letta. I canoni cambiano solo quando applichi la Lista Targhe. Il costo vero del mese non è ancora salvato», con il pulsante che la passa alla zona giusta. Niente verde finché non è salvato.",
+    "P92 Zona in fondo e in una riga: Anagrafica HR, Query STD-SL, Officine, Furgoni in arrivo. Mai dentro una sezione chiusa che nasconde l'anteprima. Esito ed errori in alto. Mandati resta fuori finché non si decide la porta unica."
+   ],
+   "file": [
+    "src/app/(app)/fatture-amazon/importa/ImportaClient.tsx",
+    "src/app/(app)/fatture-amazon/rimborsi/consuntivo/ConsuntivoClient.tsx",
+    "src/app/(app)/fatture-amazon/allinea/AllineaClient.tsx",
+    "src/app/(app)/vehicles/aggiorna/AggiornaClient.tsx",
+    "src/app/(app)/vehicles/aggiorna/FatturaMese.tsx",
+    "src/app/(app)/carburante-telepass/storico/StoricoClient.tsx",
+    "src/app/(app)/carburante-telepass/anagrafiche/AnagraficheClient.tsx",
+    "src/app/(app)/costi/parametri/MogClient.tsx",
+    "src/app/(app)/costi/parametri/ParametriClient.tsx",
+    "src/app/(app)/costi/consuntivo/ConsuntivoClient.tsx",
+    "src/app/(app)/import/ImportWizard.tsx",
+    "src/app/(app)/portale-amazon/FileRecupero.tsx",
+    "src/app/(app)/portali/PortaliClient.tsx",
+    "src/app/(app)/portali/actions.ts",
+    "src/app/(app)/officine/page.tsx",
+    "src/app/(app)/officine/actions.ts",
+    "src/app/(app)/officine/OfficineExplorer.tsx",
+    "src/app/(app)/orders/page.tsx",
+    "src/app/(app)/personale-buste/anagrafica/page.tsx",
+    "src/app/(app)/personale-buste/Somministrati.tsx",
+    "tests/pokaYokeCaricamenti.test.ts"
+   ],
+   "comeProvare": "Test: pokaYokeCaricamenti allargato, portali, officine, orders, flotta. A mano, per ogni pagina: trascinare il file, controllare che l'anteprima venga in vista, uscire senza salvare (deve chiedere), salvare (l'avviso sparisce). Arrivare anche da Caricamenti con ?file=. Nella scheda di rete controllare che nessuna password dei portali arrivi al browser."
+  },
+  {
+   "ordine": 12,
+   "nome": "Mezzi, telematica e telefoni",
+   "proposte": [
+    "P61 Censimento SIM: i passi numerati con i conti già in pagina. Passo 5 con un trattino finché non ci sono risposte e «provvisorio» finché le schede non sono complete. Tenere «scaricalo una volta sola» e «condividilo solo con le persone indicate», e il collegamento al corso.",
+    "P63 «La station si cambia caricando la Lista Targhe» (frase diversa per i mezzi di proprietà); collegamenti nel testo in vista di Riconsegne e Furgoni in arrivo, solo con import.run; dopo l'applicazione «Guarda le riconsegne» e «Guarda il costo del mese» (solo ADMIN).",
+    "P86 Costo per noleggiatore: due cifre separate in testa, «costano» solo nel mese in corso, con i mezzi senza canone accanto; niente frase senza fonte. «Come li conto» chiuso, con in vista l'avviso sulle due regole.",
+    "P113 Furgoni a casa e carburante Q8: numeri prima. Carburante: «N righe da guardare; X litri pagati e non entrati nel serbatoio, circa Y €» con la copertura nella stessa frase; mese e flotta restano sopra. «Recidivi» apre la sezione prima di scorrere.",
+    "C09 Stato del mese di Telepass: prima i mesi con una frase, poi le anagrafiche. Le anomalie portano alle anagrafiche dicendo di rielaborare poi il mese.",
+    "C10 Collegamento GPS: «Sì, il sito entra: ultima prova il …» preso solo dalla riga «login»; letture non riuscite dette a parte; senza prove «Non provato». Collegamento a Portali fornitori solo al super admin e solo per l'errore delle credenziali.",
+    "C12 Situazione per stazione: titolo della scheda, tabella dei costi chiusa in dashboard/page.tsx (non nel componente) e aperta con ?mese=, totali di Amazon e GLS separati. Carte: sei righe che si aprono, con gli id di prima. Listini esclusi: sono già a posto."
+   ],
+   "file": [
+    "src/app/(app)/telefoni/censimento/page.tsx",
+    "src/app/(app)/vehicles/VehicleForm.tsx",
+    "src/app/(app)/vehicles/[id]/page.tsx",
+    "src/app/(app)/vehicles/riconsegne/Vista.tsx",
+    "src/app/(app)/orders/page.tsx",
+    "src/app/(app)/vehicles/aggiorna/AggiornaClient.tsx",
+    "src/app/(app)/dashboard/CostiNoleggio.tsx",
+    "src/app/(app)/dashboard/page.tsx",
+    "src/app/(app)/telematica/furgoni-casa/page.tsx",
+    "src/app/(app)/telematica/furgoni-casa/NottiClient.tsx",
+    "src/app/(app)/telematica/carburante/CarburanteClient.tsx",
+    "src/app/(app)/carburante-telepass/page.tsx",
+    "src/app/(app)/telematica/page.tsx",
+    "src/app/(app)/telematica/TelematicaClient.tsx",
+    "src/app/(app)/telematica/mappa/MappaClient.tsx",
+    "src/app/(app)/corsi/sicurezza/carte/page.tsx"
+   ],
+   "comeProvare": "Test: flotta/costiMese, telefoni-censimento-sim, telematica, carburante, riconsegne, percorsoSicurezza. A mano: scheda di un mezzo di proprietà e di uno a noleggio; Situazione per stazione cambiando mese (la tabella deve restare aperta) e «Copia per la mail» uguale a prima; guida della pagina carburante; carte raggiunte da una fermata e dalla verifica."
+  },
+  {
+   "ordine": 13,
+   "nome": "Costo del personale",
+   "proposte": [
+    "P17 In testa quanto si è sbagliato la stima, con il mese di ogni gruppo e la quota sul fatturato. Per i dipendenti il costo vero di ottobre è la paga del 27 novembre: dirlo. Riga Totale solo sui mesi con tutti e due i numeri. Con ?ds= la frase nomina la station.",
+    "P68 Fine mese: «Somministrati di novembre: X €. Busta dei dipendenti pagata il 27 novembre: Y €», senza un totale unico (sono mesi di lavoro diversi). Riga Totale per colonna; se una station manca, dirlo.",
+    "P35 Costo della malattia: la riduzione vale solo nelle sedi dove l'ufficio paghe la applica. Correggere tutti i punti (colonna dell'Excel, «i», filtro, elenco, commento) e controllare il vademecum 12. Nessun conto cambia.",
+    "P104 Costo di un driver e malattia: frase e numeri prima delle spiegazioni. «La malattia e gli infortuni dei dipendenti sono costati X €, con oneri, nei payroll di …». Il badge con periodo e fonte resta in testa; si chiude solo la spiegazione, con il moltiplicatore nel riassunto.",
+    "C17 (solo la parte subito) Metà mese: «N costi cambiati su questo computer», confrontando con la base di oggi, e «Rimetti quelli di partenza».",
+    "P70 (solo la parte subito) Messaggio di errore quando il file ZTL non è quello giusto.",
+    "P71 (solo la parte subito) I due collegamenti dei parcheggi, da Conto economico e Rimborsi, aprono i parcheggi e non le tariffe di trasferta."
+   ],
+   "file": [
+    "src/app/(app)/costi/page.tsx",
+    "src/app/(app)/costi/fine-mese/page.tsx",
+    "src/app/(app)/costi/fine-mese/FineMeseClient.tsx",
+    "src/app/(app)/costi/meta-mese/MetaMeseClient.tsx",
+    "src/app/(app)/personale-malattia/MalattiaClient.tsx",
+    "src/domain/personale/malattiaCosto.ts",
+    "src/app/(app)/personale-rotta/RottaClient.tsx",
+    "src/app/(app)/conto-economico/page.tsx",
+    "src/app/(app)/fatture-amazon/rimborsi/page.tsx",
+    "content/vademecum/12-regole-contrattuali.md"
+   ],
+   "comeProvare": "Test: tests/costi, malattiaCosto, costoRotta, carenza, vademecum. A mano: /costi con e senza station; un mese con la stima della regola vecchia; Excel della malattia; Metà mese con un costo cambiato e rimesso; file ZTL sbagliato. Confrontare gli euro prima e dopo: identici."
+  },
+  {
+   "ordine": 14,
+   "nome": "Soldi e fatture Amazon: prima la risposta",
+   "proposte": [
+    "P87 Conto economico: i due margini sotto il titolo, poi mese e pulsanti, avvisi in una riga colorata che dice cosa manca. «Perché» e «Non attribuito» da aprire: involucro con data-scheda, id sulla sezione; nel riassunto anche i costi senza station. Via la frase superata sugli altri costi.",
+    "P34 Consuntivo contabile: collegamenti dopo il salvataggio (Conto economico, Costo di una rotta, fornitori, Rimborsi) e dalla sezione fornitori, solo con import.run. Nel Conto economico un collegamento piccolo dove la fonte è una stima. La scheda resta «Consuntivo».",
+    "P89 Fatturato: frase e tre numeri calcolati a parte dalla griglia, grafico, tabella chiusa solo sull'indirizzo nudo (aperta con vista, mese, sett, ds o classe). Export ed elenco fatture fuori dalla parte chiusa. La nota sulle due settimane resta nella «i».",
+    "P90 Rimborsi: per voce «Sì», «No, mancano X €» solo a mese completo, altrimenti «Non si può ancora dire». Parcheggi: «No» solo con le fatture del mese dopo. Non cambiare MeseIncompleto per le altre pagine.",
+    "P106 Carburante e km: risposta prima dei comandi; «non lo so ancora» se manca la spesa Q8 o il taglio delle fatture. Con giorni diversi per station niente «fino al» unico.",
+    "P108 Tagli: frase «il X% delle rotte» e quattro numeri in testa. Tabelle chiuse con il grafico in vista; a settimane e station, che non hanno grafico, aggiungere le barre. Con ?settimane=tutte resta aperta. Lo scorrimento di lato forse è già risolto dal commit cc8e648: rimisurarlo."
+   ],
+   "file": [
+    "src/app/(app)/conto-economico/page.tsx",
+    "src/app/(app)/costi/consuntivo/Fornitori.tsx",
+    "src/app/(app)/fatture-amazon/rimborsi/consuntivo/ConsuntivoClient.tsx",
+    "src/app/(app)/fatture-amazon/fatturato/page.tsx",
+    "src/app/(app)/fatture-amazon/rimborsi/page.tsx",
+    "src/app/(app)/fatture-amazon/carburante/page.tsx",
+    "src/app/(app)/fatture-amazon/tagli/page.tsx"
+   ],
+   "comeProvare": "Test: conto, fatture/fatturato, fatture/rimborsi, carburanteKm, tagliMattina, statoDato e quote se toccate. A mano a 390 punti: un mese completo, uno parziale e uno senza Q8; tutti i collegamenti che arrivano da Cruscotto e panoramiche (#perche, #non-attribuito, #per-ds, ?vista=indicatori, ?ds=); i quattro numeri dei Tagli aprono la loro parte. Larghezza della pagina a 390: zero scorrimento."
+  },
+  {
+   "ordine": 15,
+   "nome": "Persone: buste, organico, assenze",
+   "proposte": [
+    "P76 Buste paga: SIC o STD in una riga piccola, poi i quattro numeri, il grafico e la tabella da aprire. #buste-costo-station si apre da codice, quindi va aperta a mano; anche #multe-persone. Scheda Multe: solo l'apertura, finché P22 non è decisa.",
+    "P77 Al posto della riga in fondo, una riga chiusa sotto il titolo con i passi dopo le buste: arrivi dal registro di completezza, controlli dai semafori tenuti in memoria, SIC e STD con il loro mese, Tredicesime. Nessuna spunta dove il sito non sa.",
+    "P78 Organico: filtro «In forza» nell'anagrafica (la stessa regola del numero) usato dai collegamenti, e «l'elenco è del file di …» se i mesi sono diversi. Titolo della zona «Anagrafica HR completa (LeogruppoCompleto)». «Organico e somministrati» come nome unico; #std resta.",
+    "P91 Assenze: le prime tre frasi in testa, con scritto periodo e persone a cui si riferiscono; non per GLS. «I nomi li vedi solo tu». «Tutte le station insieme» al posto di «network», solo nei testi.",
+    "P109 Persone per le rotte: tre risposte (mancano; bastano se rinnovi almeno N contratti; bastano). Numero di persone con la regola della panoramica. «Settimane scoperte», «Prova sui mesi passati». Tabelle da aprire e niente scorrimento di lato sul computer."
+   ],
+   "file": [
+    "src/app/(app)/personale-buste/page.tsx",
+    "src/app/(app)/personale-buste/BusteClient.tsx",
+    "src/app/(app)/personale-buste/Incroci.tsx",
+    "src/app/(app)/personale-buste/anagrafica/page.tsx",
+    "src/app/(app)/personale-buste/anagrafica/CaricaHr.tsx",
+    "src/lib/caricamenti.ts",
+    "src/app/(app)/personale-assenze/AssenzeClient.tsx",
+    "src/domain/personale/analisi.ts",
+    "src/app/(app)/personale-fabbisogno/page.tsx"
+   ],
+   "comeProvare": "Test: personale/buste, analisi, organico, fabbisogno, certificati, navModel, fonti, inForza. A mano: Buste paga Amazon e GLS, SIC e STD; il numero «in forza» uguale alle righe dell'elenco; collegamenti #std, #adecco, #rol-exf; il numero di persone che mancano uguale a In breve."
+  },
+  {
+   "ordine": 16,
+   "nome": "Controlli, Compliance e Impostazioni",
+   "proposte": [
+    "P20 Compliance: se un mese chiuso, dopo il primo del registro, non ha righe, dirlo in testa con «Crea le righe di …» per chi gestisce. Per gli altri mesi vuoti resta la frase di oggi. Se mancano due mesi nominarli tutti e due. Avvertire che le righe di un mese già scaduto nascono scadute.",
+    "P72 Compliance: «L'ho caricato sul portale» anche nella scheda del documento e nelle urgenze, con lo stesso invito a scrivere il nome del file e «Togli la spunta». LUL: «Il PDF già ripulito te lo dà il titolare ogni mese». La riga dei cinque passi sta sotto le urgenze.",
+    "P102 Tutti i controlli: il nome della voce nel titolo e «N controlli da sistemare e M da guardare, su T; K non si possono fare perché manca un dato». Riga Totale con il numero di controlli, non dei casi. Tenere il caso del registro non letto.",
+    "P103 Totali a confronto: «Sì» solo se nessun totale ha un dato che manca; prima i totali, poi il resto da aprire. Riscrivere causa, impatto e azione dell'eccezione superata (riconciliazione.ts:135-143).",
+    "C08 Anomalie: tre frasi possibili (sì, no, «Non so dirlo» invece di zero). #backtest sui mesi di prova, chiusi; #ultimo resta. Tenere scritto che le soglie sono proposte.",
+    "P132 Una regola sola per le scadenze dei mezzi in src/domain/flotta/scadenze.ts (lasciare l'esportazione in vehicles/sintesi) e rotteDsMese in anomalie.ts. personale-rotta non si tocca.",
+    "P122 Configurazione per gruppi con il nome in parole e la chiave in piccolo; «Altre» prende anche le chiavi non più nel codice. Il gruppo si riapre con ?salvato= e con ?chiave=.",
+    "P123 (solo la parte subito) In fondo a Configurazione i collegamenti alle altre impostazioni.",
+    "P136 Utenti: elenco prima, «Crea un utente» in fondo, che si apre da solo solo se l'errore viene dalla creazione. La password temporanea resta in cima.",
+    "C18 (solo la parte subito) Scrivi all'ufficio: ultimi 100 messaggi. Richieste: sottotitolo che nomina anche «Scrivi all'ufficio».",
+    "P125 (solo la parte subito) Nota sulla riga del portale GLS: si usa e si cambia anche da Spedizioni GLS."
+   ],
+   "file": [
+    "src/app/(app)/compliance/Cruscotto.tsx",
+    "src/app/(app)/compliance/ComplianceClient.tsx",
+    "src/app/(app)/compliance/riga/[id]/page.tsx",
+    "src/app/(app)/compliance/actions.ts",
+    "src/app/(app)/controlli/page.tsx",
+    "src/app/(app)/controlli/totali/page.tsx",
+    "src/app/(app)/controlli/anomalie/page.tsx",
+    "src/app/(app)/panoramica/controlli/page.tsx",
+    "src/lib/riconciliazione.ts",
+    "src/lib/anomalie.ts",
+    "src/domain/flotta/scadenze.ts",
+    "src/lib/flotta/scadenze.ts",
+    "src/app/(app)/vehicles/sintesi.ts",
+    "src/lib/config.ts",
+    "src/app/(app)/config/page.tsx",
+    "src/app/(app)/config/actions.ts",
+    "src/app/(app)/users/page.tsx",
+    "src/app/(app)/users/actions.ts",
+    "src/app/(app)/segnala/page.tsx",
+    "src/app/(app)/richieste/page.tsx",
+    "src/app/(app)/portali/PortaliClient.tsx"
+   ],
+   "comeProvare": "Test: compliance, semafori, raccordo, affidabilita, scadenzeMezzi, sintesiCaricamentiMezzi, aiuto, segnala; nuovo: ogni chiave di configurazione ha un gruppo. A mano: Compliance con ruolo COMPLIANCE e come gestore, segnare e togliere una spunta dalla scheda; collegamenti dei semafori a #eccezioni, #doppioni, #ultimo; un salvataggio riuscito e uno sbagliato in Configurazione. Anomalie prima e dopo: stessi risultati."
+  },
+  {
+   "ordine": 17,
+   "nome": "GLS: la risposta prima dei file",
+   "proposte": [
+    "P93 Verifica GLS: risposta e «Controlla fino al» in testa, zona compatta e caselle in fondo. Sopra restano gli avvisi che bloccano, lo Zucchetti vuoto con «Compilalo», gli errori di lettura e l'avviso rosso «malattia ma era in giro». Una sola zona montata, spostata solo alla vista; il titolo non cambia. Mentre cerca i file, dirlo.",
+    "P94 Costi GLS e Metà mese riprendono da soli il file presenze del mese: prima dal PC poi dal sito, al massimo due file, mese controllato dal contenuto, con chi e quando. Solo il file presenze: mai Badgebox, anagrafica CDL o payroll. Chi non vede i riservati trova la pagina di oggi. Correggere le due frasi non vere.",
+    "P95 Costi GLS: «Costi di novembre: già salvati il … da …, busta dal payroll (o stimata)», senza un totale fatto qui; se serve l'importo, quello del Conto economico con la sua fonte. Dopo il salvataggio la pagina si aggiorna."
+   ],
+   "file": [
+    "src/app/(app)/presenze/gls/VerificaGlsClient.tsx",
+    "src/app/(app)/costi/gls/GlsClient.tsx",
+    "src/app/(app)/costi/gls/page.tsx",
+    "src/app/(app)/costi/meta-mese/MetaMeseClient.tsx",
+    "src/app/(app)/costi/actions.ts",
+    "src/content/aiuto.ts",
+    "src/lib/gls (funzione nuova per gli ultimi file)"
+   ],
+   "comeProvare": "Test: gls-verifica, gls-compila-zucchetti, costi/gls, archivioCondiviso, aiuto. A mano con i file finti: browser nuovo (i file si aprono da soli), file di un altro mese, utente che non vede i riservati, arrivo da ?file=. Contare i file scaricati: non più di due."
+  },
+  {
+   "ordine": 18,
+   "nome": "Totali nelle tabelle, errori all'apertura, letture più leggere",
+   "proposte": [
+    "C05 Tre pagine con un errore dal computer (Impostazioni delle presenze, Collegamento, Costo della malattia): leggere prima il messaggio, 60 aperture in parallelo prima e dopo. Il paragrafo con dentro un modulo diventa un div comunque. Tabelle lunghe con TabellaCorta, compresa quella dei giustificativi, passando le righe filtrate.",
+    "C04 Riga «Totale» dove manca davvero: rifare l'elenco tabella per tabella (carburante, conto economico, consuntivo, archivio, tredicesime, controlli e ordini ce l'hanno già in gran parte). Partire da registro fatture (totale di tutte le righe filtrate, dal database), ferie (Amazon in giorni e GLS in ore, mai sommate), Verifica e Fine mese. Dove la riga è una persona o un file, il totale è un conteggio.",
+    "C07 Letture più leggere, a passi separati: Fatturato (somme nel database, righe intere solo per «Rotte e € per rotta»), Costi (una lettura dei totali), Certificati (ore solo se mancano i giorni). Forecast e Storico dopo aver misurato la dimensione: sopra 2 MB si mette in cache la lettura già sommata, non il risultato. Corsi si lascia."
+   ],
+   "file": [
+    "src/app/(app)/presenze/configurazione/page.tsx",
+    "src/app/(app)/costo-pacco/collegamento/page.tsx",
+    "src/app/(app)/personale-malattia/MalattiaClient.tsx",
+    "src/components/TabellaCorta.tsx",
+    "src/app/(app)/fatture-amazon/registro/page.tsx",
+    "src/app/(app)/fatture-amazon/contestare/page.tsx",
+    "src/app/(app)/costi/ferie/page.tsx",
+    "src/app/(app)/personale-buste/FerieFineAnno.tsx",
+    "src/app/(app)/personale-buste/Confronto.tsx",
+    "src/app/(app)/presenze/verifica/VerificaClient.tsx",
+    "src/app/(app)/presenze/fine-mese/FineMeseClient.tsx",
+    "src/app/(app)/telefoni/censimento/page.tsx",
+    "src/app/(app)/telematica/giornata/GiornataClient.tsx",
+    "src/app/(app)/uso/page.tsx",
+    "src/app/(app)/fatture-amazon/fatturato/page.tsx",
+    "src/app/(app)/costi/dati.ts",
+    "src/app/(app)/costi/page.tsx",
+    "src/app/(app)/personale-assenze/certificati/page.tsx",
+    "src/app/(app)/fatture-amazon/forecast/dati.ts",
+    "src/app/(app)/fatture-amazon/forecast/storico/dati.ts",
+    "src/lib/versioneDati.ts"
+   ],
+   "comeProvare": "Test: tabellaCorta, tabelleMobile, tabelleCorte, totaleVisibile, fatture, forecast, certificati. Errori: 60 aperture in parallelo di ognuna delle tre pagine, zero errori. Totali di Fatturato, Costi e Forecast confrontati al centesimo prima e dopo, con i kB letti. Verifica con filtri: il totale segue il filtro."
+  }
+ ],
+ "perIlTitolare": [
+  {
+   "id": "P07+P08+P47",
+   "domanda": "Nel Cruscotto e in Da fare lascio aperto solo quello che ti serve ogni giorno e chiudo il resto in righe con il numero già scritto?",
+   "cosaCambia": "Cruscotto: restano aperti i quattro numeri, i furgoni a casa (con il pulsante delle notifiche), le novità, i ROL da smaltire e la tabella delle station. Si chiudono capacità, rotta massima, fatturato, costi per rotta e costo per pacco. Da fare: si chiudono il carico delle 8 settimane e l'elenco di tutte le pagine. Niente sparisce: un tocco e si apre.",
+   "consiglio": "Sì. Oggi sul telefono sono 15 e quasi 12 schermate, e quei numeri sono già in In breve e nelle panoramiche."
+  },
+  {
+   "id": "P09+P10",
+   "domanda": "I totali di oggi di furgoni e persone li conto in un modo solo in tutte le pagine: station per station (un sostitutivo di una station non copre un guasto di un'altra) e senza i somministrati con il contratto già finito?",
+   "cosaCambia": "Oggi In breve somma le station, mentre il Cruscotto prende la settimana più piena di tutte insieme. I somministrati si contano al giorno del file dell'agenzia in alcune pagine e a oggi in un'altra. Cambiano di poco i totali del Cruscotto e delle panoramiche; le singole station restano uguali per i furgoni. Prima di farlo ti porto i due numeri di oggi per ognuno dei tre casi, e puoi rispondere diverso su uno.",
+   "consiglio": "Sì: un furgone fermo a Rimini non si copre con uno di Milano, e chi ha finito il contratto non c'è."
+  },
+  {
+   "id": "P11+P16+P21",
+   "domanda": "Quanto costano persone e furgoni lo decide una regola sola, quella del Conto economico, con i giorni a noleggio contati come hai voluto il 23/12?",
+   "cosaCambia": "Il costo per rotta del Cruscotto usa gli stessi mesi e le stesse righe di «Quanto costa una rotta», tenendo dipendenti e somministrati separati. In Buste paga in testa sta il costo vero e sotto la stima fatta dalle buste (solo dipendenti Amazon). I giorni a noleggio valgono uguali anche per il Conto economico e per il foglio F.O. che va in mail. I mesi con la contabilità non cambiano. Prima ti porto i numeri di prima e dopo e i mezzi che fanno la differenza.",
+   "consiglio": "Sì, ma guardando prima i numeri: qui cambiano dei costi, non solo la pagina."
+  },
+  {
+   "id": "P24+P25+P31",
+   "domanda": "Correggo tre numeri che oggi non seguono una regola che hai già dato: rotte previste nella Giornata di consegna, pedaggi mancanti nei Rimborsi, pacchi dei terzi nei Mandati GLS?",
+   "cosaCambia": "Giornata: le previste diventano quelle di In breve (oggi possono essere di una sola linea del forecast). Rimborsi: se il Telepass di una station manca c'è un trattino e il totale è segnato parziale, invece di uno zero. Mandati GLS: i pacchi si contano come nella tua specifica (157 in più in tutto il 2026).",
+   "consiglio": "Sì a tutte e tre: sono regole tue, applicate in un posto e non nell'altro."
+  },
+  {
+   "id": "P41+P42",
+   "domanda": "La Verifica tracking diventa il solo posto dove si segnano le risposte delle station, e salva anche il conto del monte ore?",
+   "cosaCambia": "Il controllo settimanale resta per guardare i giorni uno per uno, le domeniche e i giorni di fila, ma senza un secondo elenco di risposte. I semafori del monte ore si aggiornano a ogni verifica dell'ufficio (non degli operations). Le esecuzioni vecchie si possono ancora aprire. Prima controllo quante volte l'ufficio ha usato il settimanale nell'ultimo mese.",
+   "consiglio": "Sì, se chi lo usa in ufficio è d'accordo."
+  },
+  {
+   "id": "P19+P28+P29+P70",
+   "domanda": "Ogni file si carica in un posto solo, e le altre pagine hanno solo il pulsante che ci porta?",
+   "cosaCambia": "Il payroll si carica una volta in Consuntivo e salva sia Amazon sia GLS (in Costi GLS la busta vera prende il posto della stima nei mesi in cui mancava). Mandato e log di GLS solo in File GLS. Chi timbra e chi no solo in Presenze GLS, dopo averci portato tutto quello che oggi è solo in Costi GLS. Tracking solo in Presenze e file ZTL solo in Telepass. Chi non può aprire la pagina giusta tiene la zona che ha.",
+   "consiglio": "Sì. Il payroll per primo: oggi se ne salva metà senza dirlo."
+  },
+  {
+   "id": "P32+P97",
+   "domanda": "Per dire che un file è in ritardo uso ovunque le scadenze che hai confermato il 15/12, e aggiungo GLS (3 giorni lavorativi per mandato e file del giorno) e il Report ore di Adecco (5 settimane, come l'ADIT)?",
+   "cosaCambia": "Oggi una fattura ferma da 11 giorni è rossa in alto e a posto in basso nella stessa pagina. Con una regola sola vedrai più file indietro in Caricamenti, Cruscotto e Controlli, e i file di GLS che mancano arrivano tra le decisioni. I file del giorno di GLS si contano solo da una data di partenza, non sullo storico. Prima ti porto i due elenchi di oggi.",
+   "consiglio": "Sì. Se 3 giorni sono pochi per GLS dimmi il numero giusto."
+  },
+  {
+   "id": "P55",
+   "domanda": "Metto su tutte le pagine di Amazon la stessa riga di schede, come hai voluto per GLS?",
+   "cosaCambia": "Oggi la riga cambia a ogni pagina: dodici schede sotto le fatture, nessuna in Dati Amazon, Incentivi e Qualità. Diventa una riga uguale dappertutto, con sotto una seconda riga corta solo dove serve (fatture, costo per pacco). I recap di Dati Amazon restano.",
+   "consiglio": "Sì: è lo stesso ordine che hai chiesto per GLS."
+  },
+  {
+   "id": "C03+P123",
+   "domanda": "I file con PIN e numeri di carta (Lista Targhe e Q8, e con loro il CSV Telepass) li rendo riservati, e chi vede i file riservati lo scegli solo tu?",
+   "cosaCambia": "Oggi la Lista Targhe resta sul sito 90 giorni e la può scaricare chiunque apra quella pagina; e un altro amministratore può darsi da solo i file riservati da Configurazione. Dopo, li vedi tu, chi scegli e chi li ha caricati. In Configurazione al posto dei codici degli utenti ci sono i nomi con la spunta. Avevi rimandato la proposta sulla privacy delle liste: questa riguarda solo i file in archivio.",
+   "consiglio": "Sì, almeno per la Lista Targhe."
+  },
+  {
+   "id": "P49+P65+C16",
+   "domanda": "Gli avvisi: mai di notte sul telefono, uno solo per lavoro, e si chiudono da soli quando il lavoro è fatto?",
+   "cosaCambia": "Controlli gravi, notti confermate, censimento SIM e gattino suonano alle 8 invece che tra le 3 e le 5 di notte (nel sito li trovi subito). Per il giro del portale resta solo il promemoria delle 14, che dice da quanti giorni è fermo e diventa urgente oltre 45. A giro fatto o tracking completo gli avvisi vecchi spariscono dalla testa delle pagine. L'avviso delle 20 sui furgoni a casa e quelli dei casi non cambiano.",
+   "consiglio": "Sì."
+  },
+  {
+   "id": "P54",
+   "domanda": "Tieni ancora il tuo file fatt_2026?",
+   "cosaCambia": "Se no: tolgo dalla vista «copia le righe» e «controllo con il tuo file», e il lavoro delle fatture diventa un passo solo. Prima però metto un «Conferma e salva» per i PDF trascinati a mano, che oggi entrano nel sito solo quando copi o scarichi le righe. Il caricamento dello storico resta raggiungibile. Se sì: resta tutto com'è.",
+   "consiglio": "Se non lo apri più, no: il sito ti dà già il file completo quando vuoi."
+  },
+  {
+   "id": "P30+P43+P50",
+   "domanda": "Metto in fila, con quello che manca, anche il mese di GLS, la stima di metà mese e l'invio dei tracking?",
+   "cosaCambia": "In testa alle pagine e in Da fare compaiono i passi di GLS (Zucchetti, verifica, mandato, costi, payroll) e, dal venerdì prima del terzo lunedì, quelli della stima di metà mese. A fine mese due spunte facoltative: mandati a payroll, mandati ad Adecco. Il sito non manda niente e scrive solo chi, quando e quante righe, senza nomi di lavoratori. Il promemoria del tracking resta dal giorno 20, come hai deciso.",
+   "consiglio": "Sì per GLS e metà mese. Le due spunte solo se qualcuno le userà davvero."
+  }
+ ],
+ "nonToccare": [
+  "P85 La tabella dei costi per noleggiatore resta in Mezzi e in Situazione per stazione: doppione voluto dal titolare il 23/12, con la stessa funzione. Basta un rimando dal canone di oggi a quella tabella.",
+  "P126 In breve e le sette panoramiche restano: due livelli decisi dal titolare, ancora con pochi giorni di uso. A gennaio si portano solo i numeri d'uso.",
+  "P127 Caricamenti resta solo del titolare: parla di buste, payroll e certificati. Da fare copre l'ufficio solo in parte, ed è una scelta.",
+  "P140 Costo per pacco: «assegnato», «spedito» e, per GLS, «affidato» sono parole del titolare. Al massimo una frase nella «i».",
+  "P141 Telepass e carburante restano in due sezioni del menu: decisione del 17/12. La fascia dei passi li tiene insieme.",
+  "P142 Le buste paga continua a caricarle la sessione: processo deciso, dati sensibili e controlli a mano.",
+  "P04 Rimandata: sesto giorno di domenica e giorni di fila. Il Fine mese segue la sua regola scritta («dal 7 in poi»); prima serve l'elenco dei nomi in più su novembre e dicembre.",
+  "P22 Rimandata: multe e danni in due pagine. Prima i due totali dell'anno e perché non tornano; la casa più adatta è Buste paga, che ha il dettaglio per station e mese.",
+  "P36 Rimandata: quali voci contano come carenza ridotta. Prima due numeri separati: chi ha 37,5% o zero, e chi è contato solo per il 50%.",
+  "P52 Rimandata: definizione di «ultimo mese completo». Prima contare sul 2026 i giorni in cui le due regole danno mesi diversi; se sono pochi basta scriverlo nella «i».",
+  "P117 Rimandata: costo di un somministrato da fattura o da contabilità. Prima contare i mesi con l'ADIT e confrontare un mese persona per persona.",
+  "P62 Rimandata a dopo il 15 gennaio: il Censimento SIM si accorcia a giro finito, chi lo segue lo usa in questi giorni.",
+  "P71 Rimandata: dividere i Parametri dei costi e riordinare le schede. I due collegamenti dei parcheggi si correggono subito (pacchetto 13).",
+  "P74 Rimandata a gennaio: numeri sopra il riquadro delle rotte nella Panoramica. Il riquadro in testa è una richiesta del titolare del 17/12.",
+  "P79 Rimandata alle prossime buste: chiedere allora se LeogruppoCompleto e il file dell'organico sono lo stesso file, confrontando le due tabelle dello stesso mese.",
+  "P80 Rimandata: «Organico e somministrati» come voce di menu. Porterebbe Persone al massimo di sette voci e chiede regole nuove per la voce accesa.",
+  "P81 Rimandata: ferie, ROL ed ex festività in una pagina sola. Il titolare ha già deciso il 18/12 che si apre da Buste paga; ha dentro anche GLS e i valori in euro.",
+  "P83 Rimandata: togliere «furgoni» dal nome dello Storico forecast. La tabella ha dettagli che In breve non ha.",
+  "P105 Rimandata: nomi di «Archivio file» e «Costo per rotta». Se si fa: «File trascinati», mai «File caricati» (regola poka-yoke). La sola scheda delle Presenze si rinomina subito.",
+  "P107 Rimandata: togliere il fatturato da Carburante e km. Non è un doppione pieno, lì contano solo i giorni confrontabili con il Q8.",
+  "P110 Rimandata a gennaio: panoramica di Amazon solo sui giudizi. Cinque visite sono poche, e cambia quello che si apre toccando «Amazon» sul telefono.",
+  "P114 Rimandata: pagina dei driver con i pacchi non ricevuti in testa. Da due pagine ci si arriva cercando il costo.",
+  "P116 Rimandata: confronto tra rotte in fattura e rotte del portale, già «da chiarire» con il titolare. Aggiornamento e giorni coperti restano, chi non è super admin li vede solo lì.",
+  "P120 Rimandata: vademecum su Excel in una categoria a parte (solo 07 e 08, la 06 serve ancora) e rubrica fuori dal codice, che è un lavoro a sé.",
+  "P124 Rimandata: sciogliere «Strumenti e portali». È una scelta già scritta; Persone e Impostazioni arriverebbero al massimo di sette voci.",
+  "P137 Rimandata: sul computer una voce sola come sul telefono. Un tocco in più, e cade se si scioglie «Strumenti e portali».",
+  "P125 Rimandata: chiedere la propria password anche in Spedizioni GLS. Oggi quella pagina la apre solo chi è amministratore; la nota in Portali si mette subito.",
+  "C15 Rimandata: la barra delle voci nel Costo per pacco Amazon. Aggiunge una sezione e questo giro toglie; le voci si leggono già nell'Excel e in «Quanto costa una rotta».",
+  "C17 Rimandata: costi orari di metà mese salvati sul sito. Cambierebbe la stima di chi ha valori suoi; l'avviso «N costi cambiati su questo computer» si fa subito.",
+  "C18 Rimandata: «richieste da approvare» tra le Decisioni di oggi, pagina già lunga. La correzione dei messaggi in «Scrivi all'ufficio» si fa subito.",
+  "Indirizzi delle pagine, regole di calcolo e accessi: non cambiano in nessun pacchetto «subito»; gli id delle sezioni a cui puntano altre pagine si conservano.",
+  "Titoli delle zone di caricamento: non cambiano dove «Portalo lì» li usa come chiave (File GLS del mese, Mandati, Consuntivo, Lista Targhe, fattura Europcar).",
+  "I quattro pulsanti del telefono (Oggi, Amazon, GLS, Soldi), la riga di schede di GLS e «In breve» come prima pagina: confermati dal titolare, non si riaprono."
+ ]
+}

@@ -26,9 +26,9 @@ soli.
 |---|---|---|
 | 1 | Prompt di lavoro (`PROMPT_ordine_sito.md`) | fatto |
 | 2 | Misura di tutte le pagine (telefono e computer) e uso vero di dicembre | fatto (numeri nel verbale) |
-| 3 | Studio: una scheda per pagina, cinque letture di traverso, proposte, verifica avversaria, piano | in corso |
-| 4 | Verbale `ORDINE_2026-12-23.md` e piano `ordine/piano.json` nel repo | da fare |
-| 5 | Correzioni del gruppo «si fa subito», un pacchetto alla volta, ognuno provato e pubblicato | da fare |
+| 3 | Studio: una scheda per pagina, cinque letture di traverso, proposte, verifica avversaria, piano | fatto il 24/12 alle 00:26 |
+| 4 | Verbale `ORDINE_2026-12-23.md` e piano `ordine/piano.json` nel repo | fatto |
+| 5 | Correzioni del gruppo «si fa subito», un pacchetto alla volta, ognuno provato e pubblicato | in corso (vedi diario) |
 | 6 | Risposta al titolare: cosa è cambiato, cosa decide lui | da fare |
 
 ## Come si fa il passo 3, se va rifatto da capo
@@ -52,3 +52,5 @@ lettura.
 ## Diario
 
 - 23/12/2026 sera: prompt scritto, 114 pagine misurate, studio lanciato.
+- 24/12/2026, 00:26: studio finito (125 schede, 160 proposte, 18 pacchetti da fare subito, 12 decisioni per il titolare).
+- I pacchetti si fanno a ondate, ognuno in una copia di lavoro sua, poi si uniscono e si pubblicano insieme: prima ondata 1, 6, 8, 12, 16; seconda 3, 4, 9, 10, 15; terza 5, 7, 11, 14, 17; quarta 2, 13, 18.
