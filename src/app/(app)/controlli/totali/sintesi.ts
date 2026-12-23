@@ -32,3 +32,9 @@ export function fraseTotali(blocchi: Blocco[]): { testo: string; tono: "ok" | "w
   if (manca) return { testo: `Non so dirlo per tutti: ${manca}. ${somma((x) => x.confrontati) > mancano ? `Gli altri tornano${daSistemare ? `, con ${daSistemare}` : ""}.` : ""}`.trim(), tono: "warn" };
   return daSistemare ? { testo: `Sì, i totali tornano, ma con ${daSistemare}.`, tono: "warn" } : { testo: "Sì, i totali tornano tutti.", tono: "ok" };
 }
+
+/** Il riassunto di «Rotte: Harmony contro fattura»: quanti confronti (settimana e station) e quanti con una differenza. */
+export function fraseRotteHarmony(confronti: number, diversi: number): string {
+  if (confronti === 1) return `1 confronto tra settimana e station: ${diversi ? "con una differenza" : "uguale"}`;
+  return `${confronti} confronti tra settimana e station: ${diversi ? `${diversi} con una differenza` : "tutti uguali"}`;
+}

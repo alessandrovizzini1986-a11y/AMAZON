@@ -8,8 +8,8 @@ import { Esplodi } from "@/components/Esplodi";
 import { totaliAConfronto } from "@/lib/riconciliazione";
 import { doppioni } from "@/lib/doppioni";
 import { raccordoRotteHarmony } from "@/lib/portale-sync/raccordoRotte";
-import { eccezioni, fraseRaccordo, residuo, riferimentoDi } from "@/domain/raccordo";
-import { esitoBlocco, fraseBlocco, fraseTotali } from "./sintesi";
+import { confrontiMancanti, eccezioni, fraseRaccordo, residuo, riferimentoDi } from "@/domain/raccordo";
+import { esitoBlocco, fraseBlocco, fraseRotteHarmony, fraseTotali } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Totali a confronto — FleetDSP" };
@@ -28,7 +28,7 @@ export default async function TotaliPage() {
   const ecc = eccezioni(blocchi);
   const persone = ecc.reduce((a, e) => a + e.quanti, 0);
   const nonTornano = blocchi.flatMap((b) => b.voci.filter((v) => residuo(v, riferimentoDi(b)))).length;
-  const risposta = fraseTotali(blocchi);
+  const risposta = fraseTotali(blocchi), mancano = confrontiMancanti(blocchi); // con un confronto che manca niente zeri verdi
   const diverse = rh.righe.filter((r) => r.differenza !== 0);
   const tot3 = (lato: "harmony" | "fattura") => (["next", "mfn", "same"] as const).map((k) => num(rh.righe.reduce((a, r) => a + r[lato][k], 0))).join(" · ");
   const diffTot = rh.righe.reduce((a, r) => a + r.differenza, 0);
@@ -38,13 +38,13 @@ export default async function TotaliPage() {
         subtitle="Persone e mezzi si contano in modo diverso nelle varie pagine. Per ogni cosa c'è un totale di riferimento; ogni altro totale è raccordato a quello con pezzi che hanno un nome. Quello che i dati non spiegano diventa un'eccezione, con la causa probabile e cosa fare. La vedi solo tu." />
       <p className={`-mt-3 text-base font-semibold ${risposta.tono === "ok" ? "text-ok" : risposta.tono === "danger" ? "text-danger" : ""}`}>{risposta.testo}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <NumeroDettaglio etichetta="Totali raccordati" valore={blocchi.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte).length, 0)} href="#totali"
+        <NumeroDettaglio etichetta="Totali raccordati" valore={blocchi.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte).length, 0) - mancano} href="#totali" sotto={mancano ? `a ${mancano} manca un dato` : undefined}
           guida={{ cosa: "Quanti totali di pagina sono raccordati a un totale di riferimento.", da: "le stesse regole delle pagine, rifatte qui dagli stessi dati", come: "Un totale per ogni pagina che conta la stessa cosa in un altro modo." }} />
-        <NumeroDettaglio etichetta="Eccezioni aperte" valore={ecc.length} href="#eccezioni" tono={ecc.length ? "warn" : "ok"} totaleRighe={ecc.length}
+        <NumeroDettaglio etichetta="Eccezioni aperte" valore={ecc.length} href="#eccezioni" tono={ecc.length ? "warn" : mancano ? undefined : "ok"} totaleRighe={ecc.length}
           anteprima={ecc.length && ecc.length <= 15 ? ecc.map((e) => [e.testo, `${e.quanti}`]) : undefined}
           sotto={ecc.length ? `${persone} tra persone e righe` : undefined}
           guida={{ cosa: "Pezzi di differenza che non hanno una ragione buona (codice fiscale diverso, persona senza scheda HR, persona in forza senza busta…) e differenze che i dati non spiegano.", da: "il raccordo di questa pagina", come: "Una riga per tipo di eccezione; il numero sotto conta le persone o le righe coinvolte.", perche: "Sono le cose da sistemare: una volta corrette spariscono da sole." }} />
-        <NumeroDettaglio etichetta="Totali che non tornano" valore={nonTornano} href="#totali" tono={nonTornano ? "danger" : "ok"}
+        <NumeroDettaglio etichetta="Totali che non tornano" valore={nonTornano} href="#totali" tono={nonTornano ? "danger" : mancano ? undefined : "ok"}
           guida={{ cosa: "Totali di pagina per cui i pezzi conosciuti non spiegano tutta la differenza con il riferimento.", da: "il raccordo di questa pagina", come: "Totale della pagina − riferimento − somma dei pezzi ≠ 0." }} />
         <NumeroDettaglio etichetta="Doppioni da guardare" valore={daGuardare.length} href="#doppioni" tono={daGuardare.length ? "warn" : "ok"} totaleRighe={daGuardare.length}
           anteprima={daGuardare.length ? daGuardare.map((d) => [d.titolo, `${d.quanti}`]) : undefined}
@@ -86,9 +86,9 @@ export default async function TotaliPage() {
         })}
       </div>
 
-      <Esplodi id="eccezioni" titolo={`Eccezioni (${ecc.length})`} riassunto={ecc.length ? `${persone.toLocaleString("it-IT")} tra persone e righe: cosa non torna, perché e cosa fare` : "nessuna: tutte le differenze hanno una ragione"}>
+      <Esplodi id="eccezioni" titolo={`Eccezioni (${ecc.length})`} riassunto={ecc.length ? `${persone.toLocaleString("it-IT")} tra persone e righe: cosa non torna, perché e cosa fare` : mancano ? "nessuna tra i totali che si sono potuti confrontare" : "nessuna: tutte le differenze hanno una ragione"}>
         <p className="flex items-center text-sm text-ink-muted">Come si legge<Guida cosa="Le differenze tra i totali che non hanno una ragione buona, con chi c'è dentro." da="il raccordo dei totali di questa pagina" come="Per le persone si abbinano organico HR, tracking e buste per codice fiscale; due codici fiscali diversi di al massimo 4 caratteri nella stessa station (o con lo stesso nome) sono probabilmente la stessa persona." perche="Ogni eccezione ha la causa probabile, quanto pesa e cosa fare: il sito propone, la correzione la fai tu sul file." /></p>
-        {ecc.length === 0 ? <p className="mt-2 text-sm text-ok">Nessuna eccezione: tutte le differenze tra i totali hanno una ragione.</p> : (
+        {ecc.length === 0 ? <p className="mt-2 text-sm text-ok">{mancano ? "Nessuna eccezione tra i totali che si sono potuti confrontare." : "Nessuna eccezione: tutte le differenze tra i totali hanno una ragione."}</p> : (
           <div className="mt-2"><table className="table-base text-sm">
             <thead><tr>
               <ThSpiegato cosa="Il totale e la pagina in cui si vede la differenza." da="il raccordo">Dove</ThSpiegato>
@@ -135,7 +135,7 @@ export default async function TotaliPage() {
         </table></div>
       </Esplodi>
 
-      <Esplodi id="rotte-harmony" titolo="Rotte: Harmony contro fattura" riassunto={rh.righe.length === 0 ? "manca il dato: nessuna settimana ha ancora sia Harmony sia la fattura" : `${rh.righe.length} confronti tra settimana e station: ${diverse.length ? `${diverse.length} con una differenza` : "tutti uguali"}`}>
+      <Esplodi id="rotte-harmony" titolo="Rotte: Harmony contro fattura" riassunto={rh.righe.length === 0 ? "manca il dato: nessuna settimana ha ancora sia Harmony sia la fattura" : fraseRotteHarmony(rh.righe.length, diverse.length)}>
         <p className="flex items-center text-sm text-ink-muted">Come si legge<Guida
           cosa="Per ogni settimana già fatturata e ogni DS: le rotte che Harmony mostrava il giorno dopo, contro le rotte che Amazon ha messo in fattura."
           da="Harmony (Dati Amazon → Rotte e km pagati, letto dal giro) e le righe delle fatture Amazon."

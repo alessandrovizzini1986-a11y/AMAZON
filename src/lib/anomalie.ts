@@ -4,18 +4,19 @@ import { oggiRoma } from "@/lib/compliance/dati";
 import { contoEconomico } from "@/lib/conto/dati";
 import { rotteDsMese } from "@/lib/conto/perche";
 import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
-import { anomalie, type Anomalia, type Metrica, type Punto } from "@/domain/anomalie";
+import { anomalie, stationGiudicate, type Anomalia, type Metrica, type Punto } from "@/domain/anomalie";
 
 /**
  * Anomalie dei numeri per rotta (regole in src/domain/anomalie.ts), con il backtest degli ultimi mesi chiusi: per ognuno le
  * anomalie che il sito avrebbe segnalato con la storia di allora. Costi e ricavi dal Conto economico (stessa funzione della
  * pagina), rotte fatturate con la regola di Fatturato. Solo mesi completi. In cache finché non cambiano i dati.
  */
-export type RisultatoAnomalie = { mesi: string[]; esclusi: { ds: string; mese: string; motivo: string }[]; perMese: Record<string, Anomalia[]> };
+/** `giudicate`: per ogni mese le DS confrontate davvero (con troppe poche DS complete nessuna, e «niente fuori dal solito» non si può dire). */
+export type RisultatoAnomalie = { mesi: string[]; esclusi: { ds: string; mese: string; motivo: string }[]; perMese: Record<string, Anomalia[]>; giudicate: Record<string, string[]> };
 
 export async function anomalieRotte(oggi = oggiRoma()): Promise<RisultatoAnomalie> {
   const v = await versioneDati();
-  return unstable_cache(() => calcola(oggi), ["anomalie", oggi, v], { revalidate: CACHE_MAX_SECONDI })();
+  return unstable_cache(() => calcola(oggi), ["anomalie-2", oggi, v], { revalidate: CACHE_MAX_SECONDI })();
 }
 
 async function calcola(oggi: string): Promise<RisultatoAnomalie> {
@@ -38,5 +39,5 @@ async function calcola(oggi: string): Promise<RisultatoAnomalie> {
   }
   // gli ultimi 4 mesi con punti: il più recente è «oggi», gli altri sono il backtest
   const mesi = [...new Set(punti.map((p) => p.mese))].sort().slice(-4);
-  return { mesi, esclusi: esclusi.filter((e) => e.mese >= (mesi[0] ?? "")), perMese: Object.fromEntries(mesi.map((m) => [m, anomalie(punti, m)])) };
+  return { mesi, esclusi: esclusi.filter((e) => e.mese >= (mesi[0] ?? "")), perMese: Object.fromEntries(mesi.map((m) => [m, anomalie(punti, m)])), giudicate: Object.fromEntries(mesi.map((m) => [m, stationGiudicate(punti, m)])) };
 }
