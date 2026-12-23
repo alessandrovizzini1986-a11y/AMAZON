@@ -79,6 +79,7 @@ export const GRUPPI: Gruppo[] = [
       // dal 23/12/2026 (titolare: «vedo io e carica Sara»): il controllo giornaliero di GLS, solo super admin. L'indirizzo non è
       // /gls: lì sotto c'è /gls/file, che carica anche chi non è super admin, e una voce riservata lo chiuderebbe (`bloccato`)
       { href: "/gls/controllo", label: "Controllo giornaliero GLS", short: "Controllo giornaliero", icon: "dashboard", perm: "users.manage", descr: "Castel Maggiore giorno per giorno: rotte, pacchi, ritiri, consegnato, forecast", sez: "gls" },
+      { href: "/gls/giornata", label: "Giornata tipo dell'autista GLS", short: "Giornata tipo", icon: "dashboard", perm: "users.manage", descr: "a che ora arriva, parte, consegna, ritira e rientra un autista di GLS, per tipo di mezzo", sez: "gls" },
       // dal 17/12/2026 una sezione sola per il carburante (titolare): quanto mi rimborsano, quanto spendo, se i rifornimenti sono veri
       { href: "/fatture-amazon/carburante", label: "Carburante e km", short: "Rimborso e km", icon: "fuel", perm: "fatturato.view", descr: "rimborso al km contro Q8, stessi giorni", sez: "carburante" },
       { href: "/carburante-telepass/q8", label: "Carburante Q8 del mese", short: "Spesa Q8 del mese", icon: "fuel", perm: "telepass.run", descr: "elabora l'export Q8", sez: "carburante" },
@@ -140,7 +141,7 @@ export const SEZIONI: Record<string, { label: string; icon: IconName; descr: str
   telematica: { label: "Telematica", icon: "map", descr: "mappa, giornata di consegna, il mese, furgoni a casa" },
   amazon: { label: "Amazon: fatture e forecast", icon: "receipt", descr: "fatture, fatturato, rimborsi, costo per pacco, forecast, incentivi, qualità" },
   costi: { label: "Costo del personale", icon: "euro", descr: "stima e consuntivo, Amazon e GLS, costo per rotta, costo della malattia" },
-  gls: { label: "GLS: controllo giornaliero", icon: "dashboard", descr: "Castel Maggiore giorno per giorno: rotte, pacchi, ritiri, consegnato contro il forecast di GLS" },
+  gls: { label: "GLS: controllo giornaliero", icon: "dashboard", descr: "Castel Maggiore giorno per giorno: rotte, pacchi, ritiri, consegnato contro il forecast di GLS; la giornata tipo dell'autista" },
   carburante: { label: "Carburante", icon: "fuel", descr: "rimborso e km di Amazon, spesa Q8 del mese, rifornimenti visti dai furgoni" },
   spese: { label: "Telepass, fuel card e Area C", icon: "fuel", descr: "Telepass del mese, fuel card, Area C" },
   controlli: { label: "Tutti i controlli", icon: "audit", descr: "cosa non va, con i semafori; anomalie dei numeri per rotta; totali a confronto" },
@@ -212,7 +213,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/gls/controllo", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/gls/controllo", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/richieste", "/telematica/furgoni-casa", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /**
  * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per stazione» per lui
