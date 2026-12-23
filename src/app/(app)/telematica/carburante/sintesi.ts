@@ -1,15 +1,45 @@
+import { giornoBreve } from "./testi";
+
+/** quello che serve della copertura di una flotta (`CoperturaFlotta`) */
+type Coperta = { flotta: string; q8: { transazioni: number; ultimoGiorno: string | null }; targa: { giorniScaricati: number; giorniDaScaricare: number } };
+
+/**
+ * L'ultimo giorno del file Q8, se il mese è finito e il file si ferma prima (null = arriva in fondo, o il mese non è finito).
+ * Un file che finisce uno o due giorni prima può essere solo un fine mese senza rifornimenti: conta da tre giorni in su.
+ */
+export function fileQ8Corto(q8: Coperta["q8"], mese: string, oggi: string): string | null {
+  const [a, m] = mese.split("-").map(Number), giorni = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  const giorno = (g: number) => `${mese}-${String(g).padStart(2, "0")}`;
+  return oggi > giorno(giorni) && q8.transazioni > 0 && q8.ultimoGiorno && q8.ultimoGiorno < giorno(giorni - 2) ? q8.ultimoGiorno : null;
+}
+
+/** Cosa manca al confronto del mese, in parole (null = niente): file Q8 mai caricato o fermo prima della fine, giorni di telematica. */
+export function datiMancanti(copertura: Coperta[], mese: string, oggi: string): string | null {
+  const senza = copertura.filter((c) => c.q8.transazioni === 0).map((c) => c.flotta);
+  const parti = senza.length ? [`manca il file Q8 di ${senza.join(" e di ")}`] : [];
+  for (const c of copertura) { const g = fileQ8Corto(c.q8, mese, oggi); if (g) parti.push(`il file Q8 di ${c.flotta} arriva solo al ${giornoBreve(g)}`); }
+  if (copertura.some((c) => c.targa.giorniScaricati < c.targa.giorniDaScaricare)) parti.push("mancano giorni di telematica");
+  return parti.length ? parti.join(", ") : null;
+}
+
 /**
  * La risposta in testa a «Carburante: Q8 e telematica», con la copertura nella stessa frase: poche righe da guardare su poche
  * righe verificabili non vuol dire che è tutto a posto. Sono i numeri delle schede, nessun conto nuovo. Le «righe da guardare»
  * comprendono i rifornimenti senza pagamento, che non hanno litri mancanti: per questo i litri si dicono a parte.
+ * Le righe archiviate non sono nei numeri: se sono archiviate tutte il mese non è vuoto, e la frase lo dice.
  */
-export function fraseCarburante(x: { mese: string; anomalie: number; litriMancanti: number; euroMancanti: number; righe: number; nonVerificabili: number; /** cosa manca, in parole; null = i dati ci sono tutti */ incompleto: string | null }): string {
+export function fraseCarburante(x: {
+  mese: string; anomalie: number; litriMancanti: number; euroMancanti: number; righe: number; nonVerificabili: number; archiviate: number;
+  /** targa o flotta scelta («la targa AB123CD», «GLS»); null = tutto il mese */ scelta: string | null;
+  /** cosa manca, in parole; null = i dati ci sono tutti */ incompleto: string | null;
+}): string {
   const n = (v: number, d = 0) => v.toLocaleString("it-IT", { maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions);
-  if (!x.righe) return `Per ${x.mese} non c'è ancora niente da confrontare.`;
-  const verificabili = x.righe - x.nonVerificabili, prima = x.incompleto ? `I dati non sono completi (${x.incompleto}). Per ora: ` : "";
-  if (!verificabili) return `${prima}${prima ? "non" : "Non"} te lo so dire, nessuna delle ${n(x.righe)} righe si può verificare.`;
+  const di = (testo: string) => (x.incompleto ? `I dati non sono completi (${x.incompleto}). Per ora: ${testo}` : testo[0].toUpperCase() + testo.slice(1));
+  if (!x.righe && x.archiviate > 0) return di(`nessuna riga da guardare: ${x.archiviate === 1 ? "l'unica riga è già archiviata" : `le ${n(x.archiviate)} righe sono già archiviate`}.`);
+  if (!x.righe) return x.scelta ? di(`per ${x.scelta} a ${x.mese} non c'è niente da confrontare.`) : `Per ${x.mese} non c'è ancora niente da confrontare.`;
+  const verificabili = x.righe - x.nonVerificabili;
+  if (!verificabili) return di(`non te lo so dire, ${x.righe === 1 ? "l'unica riga non" : `nessuna delle ${n(x.righe)} righe`} si può verificare.`);
   const righe = x.anomalie === 0 ? "nessuna riga da guardare" : x.anomalie === 1 ? "una riga da guardare" : `${n(x.anomalie)} righe da guardare`;
   const litri = x.litriMancanti > 0 ? `; ${n(x.litriMancanti, 1)} litri pagati e non entrati nel serbatoio, circa ${n(x.euroMancanti)} €` : "";
-  const testo = `${righe}${litri}, su ${n(verificabili)} righe verificabili di ${n(x.righe)} (${Math.round((verificabili / x.righe) * 100)}%).`;
-  return prima ? prima + testo : testo[0].toUpperCase() + testo.slice(1);
+  return di(`${righe}${litri}, su ${verificabili === 1 ? "una riga verificabile" : `${n(verificabili)} righe verificabili`} di ${n(x.righe)} (${Math.round((verificabili / x.righe) * 100)}%).`);
 }

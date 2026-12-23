@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { passiCensimento } from "@/app/(app)/telefoni/censimento/sintesi";
-import { fraseMese } from "@/app/(app)/carburante-telepass/sintesi";
+import { fraseMese, statoElaborazione } from "@/app/(app)/carburante-telepass/sintesi";
 import { fraseNotti } from "@/app/(app)/telematica/furgoni-casa/sintesi";
-import { fraseCarburante } from "@/app/(app)/telematica/carburante/sintesi";
+import { datiMancanti, fileQ8Corto, fraseCarburante } from "@/app/(app)/telematica/carburante/sintesi";
+import { ultimoCaricamento } from "@/domain/telefoni/censimentoSim";
 import { fraseCosti, riassuntoConteggio, totaliPerAppalto, type RigaConfronto } from "@/domain/flotta/costiMese";
 import { esitoCollegamento, fraseCollegamento } from "@/domain/telematicaProva";
 
@@ -22,6 +23,13 @@ describe("censimento SIM: i passi", () => {
   });
   it("un file del giro di prima non vale per questo giro, anche se qualche numero è già cessato", () => {
     expect(passiCensimento(q([1, 0], { ultimo: "2027-01-10T10:00:00.000Z", soglia: "2027-05-31" }))).toMatchObject({ caricatoIl: null, senzaPadrone: null, provvisorio: false });
+  });
+  it("una riga nata solo da un passo su una SIM non è un file caricato", () => {
+    const d = (g: string) => new Date(`${g}T10:00:00Z`);
+    expect(ultimoCaricamento([{ uso: null, caricatoIl: d("2027-06-20") }])).toBeNull();
+    const ultimo = ultimoCaricamento([{ uso: "ASSEGNATO", caricatoIl: d("2027-01-10") }, { uso: null, caricatoIl: d("2027-06-20") }]);
+    expect(ultimo).toEqual(d("2027-01-10"));
+    expect(passiCensimento(q([1, 0], { ultimo: ultimo!.toISOString(), soglia: "2027-05-31" }))).toMatchObject({ caricatoIl: null, senzaPadrone: null });
   });
   it("nessuna SIM nel sito: le schede non sono «tutte complete»", () => {
     expect(passiCensimento(q([])).schede).toEqual({ complete: 0, tutte: 0, finite: false });
@@ -46,10 +54,22 @@ describe("costo dei furgoni: la risposta in testa", () => {
 });
 
 describe("Telepass e carburante: lo stato del mese", () => {
+  const il = (g: string) => ({ il: `${g}T09:00:00.000Z` });
+  const base = { anno: 2026, mese: 11, telepass: il("2026-12-05"), q8: il("2026-12-07"), anomalie: 0 };
   it("sì, no e anomalie", () => {
-    expect(fraseMese({ mese: "novembre 2026", telepass: "05/12/2026", q8: null, anomalie: 0 })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 05/12/2026, Q8 da fare.");
-    expect(fraseMese({ mese: "novembre 2026", telepass: "05/12/2026", q8: "07/12/2026", anomalie: 0 })).toBe("Sì, novembre 2026 è fatto: Telepass fatto il 05/12/2026, Q8 fatto il 07/12/2026.");
-    expect(fraseMese({ mese: "novembre 2026", telepass: "05/12/2026", q8: "07/12/2026", anomalie: 4 })).toContain("ma restano 4 anomalie da chiudere");
+    expect(fraseMese({ ...base, q8: "DA_FARE" })).toBe("No, novembre 2026 non è ancora completo: Telepass fatto il 05/12/2026, Q8 da fare.");
+    expect(fraseMese(base)).toBe("Sì, novembre 2026 è fatto: Telepass fatto il 05/12/2026, Q8 fatto il 07/12/2026.");
+    expect(fraseMese({ ...base, anomalie: 4 })).toContain("ma restano 4 anomalie da chiudere");
+  });
+  it("se la lettura non riesce non risponde «no»", () => {
+    expect(fraseMese({ ...base, telepass: "NON_LETTA", q8: "NON_LETTA" })).toBe("Non te lo so dire: non sono riuscito a leggere le elaborazioni di Telepass e Q8. Riprova tra poco.");
+    expect(fraseMese({ ...base, q8: "NON_LETTA" })).toContain("le elaborazioni di Q8.");
+  });
+  it("un'elaborazione fatta prima della fine del mese non è un «sì»", () => {
+    expect(fraseMese({ ...base, telepass: il("2026-11-20") })).toBe("No, novembre 2026 non è ancora completo: Telepass elaborato il 20/11/2026, prima della fine del mese (va rifatto con il file intero), Q8 fatto il 07/12/2026.");
+    // le 23:30 UTC del 30 novembre a Roma sono già il 1° dicembre
+    expect(statoElaborazione({ il: "2026-11-30T23:30:00.000Z" }, 2026, 11)).toEqual({ stato: "FATTO", il: "01/12/2026" });
+    expect(statoElaborazione(il("2027-01-04"), 2026, 12)).toMatchObject({ stato: "FATTO" });
   });
 });
 
@@ -77,7 +97,7 @@ describe("furgoni a casa e carburante: prima la risposta", () => {
     expect(fraseNotti({ notti: 9, daVerificare: 0, recidivi: 0, letta: true })).toBe("Nessuna notte da guardare, nessuno lo fa spesso.");
     expect(fraseNotti({ notti: 0, daVerificare: 0, recidivi: 0, letta: false })).toContain("Non te lo so dire");
   });
-  const base = { mese: "novembre 2026", anomalie: 12, litriMancanti: 340.5, euroMancanti: 561.2, righe: 1000, nonVerificabili: 200, incompleto: null };
+  const base = { mese: "novembre 2026", anomalie: 12, litriMancanti: 340.5, euroMancanti: 561.2, righe: 1000, nonVerificabili: 200, archiviate: 0, scelta: null, incompleto: null };
   it("righe, litri ed euro con la copertura nella stessa frase", () => {
     expect(fraseCarburante(base)).toBe("12 righe da guardare; 340,5 litri pagati e non entrati nel serbatoio, circa 561 €, su 800 righe verificabili di 1.000 (80%).");
     expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, euroMancanti: 0 })).toBe("Nessuna riga da guardare, su 800 righe verificabili di 1.000 (80%).");
@@ -86,5 +106,26 @@ describe("furgoni a casa e carburante: prima la risposta", () => {
     expect(fraseCarburante({ ...base, anomalie: 0, litriMancanti: 0, incompleto: "mancano giorni di telematica" })).toBe("I dati non sono completi (mancano giorni di telematica). Per ora: nessuna riga da guardare, su 800 righe verificabili di 1.000 (80%).");
     expect(fraseCarburante({ ...base, righe: 5, nonVerificabili: 5 })).toBe("Non te lo so dire, nessuna delle 5 righe si può verificare.");
     expect(fraseCarburante({ ...base, righe: 0, nonVerificabili: 0 })).toBe("Per novembre 2026 non c'è ancora niente da confrontare.");
+  });
+  it("righe tutte archiviate o targa senza righe: il mese non è vuoto", () => {
+    const zero = { ...base, anomalie: 0, litriMancanti: 0, euroMancanti: 0, righe: 0, nonVerificabili: 0 };
+    expect(fraseCarburante({ ...zero, archiviate: 7, scelta: "la targa AB123CD" })).toBe("Nessuna riga da guardare: le 7 righe sono già archiviate.");
+    expect(fraseCarburante({ ...zero, archiviate: 1 })).toBe("Nessuna riga da guardare: l'unica riga è già archiviata.");
+    expect(fraseCarburante({ ...zero, scelta: "la targa AB123CD" })).toBe("Per la targa AB123CD a novembre 2026 non c'è niente da confrontare.");
+    expect(fraseCarburante({ ...zero, scelta: "GLS", incompleto: "manca il file Q8 di GLS" })).toBe("I dati non sono completi (manca il file Q8 di GLS). Per ora: per GLS a novembre 2026 non c'è niente da confrontare.");
+  });
+  it("una riga sola", () => {
+    const una = { ...base, righe: 1, litriMancanti: 0, scelta: "la targa AB123CD" };
+    expect(fraseCarburante({ ...una, anomalie: 0, nonVerificabili: 1 })).toBe("Non te lo so dire, l'unica riga non si può verificare.");
+    expect(fraseCarburante({ ...una, anomalie: 1, nonVerificabili: 0 })).toBe("Una riga da guardare, su una riga verificabile di 1 (100%).");
+  });
+  it("il file Q8 che si ferma prima della fine del mese è un dato incompleto", () => {
+    const c = (flotta: string, ultimoGiorno: string | null, x: { transazioni?: number; giorniScaricati?: number } = {}) => ({ flotta, q8: { transazioni: x.transazioni ?? 50, ultimoGiorno }, targa: { giorniScaricati: x.giorniScaricati ?? 30, giorniDaScaricare: 30 } });
+    expect(datiMancanti([c("DER2", "2026-11-10"), c("GLS", "2026-11-29")], "2026-11", "2026-12-20")).toBe("il file Q8 di DER2 arriva solo al 10/11");
+    expect(datiMancanti([c("DER2", "2026-11-30"), c("GLS", null, { transazioni: 0, giorniScaricati: 28 })], "2026-11", "2026-12-20")).toBe("manca il file Q8 di GLS, mancano giorni di telematica");
+    expect(datiMancanti([c("DER2", "2026-11-28"), c("GLS", "2026-11-30")], "2026-11", "2026-12-20")).toBeNull();
+    // a mese aperto un file fermo a ieri è normale
+    expect(fileQ8Corto({ transazioni: 50, ultimoGiorno: "2026-11-10" }, "2026-11", "2026-11-12")).toBeNull();
+    expect(fileQ8Corto({ transazioni: 50, ultimoGiorno: "2026-11-27" }, "2026-11", "2026-12-01")).toBe("2026-11-27");
   });
 });

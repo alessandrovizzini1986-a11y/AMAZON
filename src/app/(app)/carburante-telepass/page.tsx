@@ -5,17 +5,24 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { MESI, STATION_TELEPASS } from "@/domain/telepass/comune";
 import { cartaNonAttribuita } from "@/domain/telepass/anagrafiche";
-import { fraseMese } from "./sintesi";
-import { runQ8, runTelepass, ultimiImport, type RunRiga } from "./dati";
+import { fraseMese, statoElaborazione, type Elaborazione } from "./sintesi";
+import { leggiRunQ8, leggiRunTelepass, ultimiImport, type RunRiga } from "./dati";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Telepass e carburante — FleetDSP" };
 
-const quando = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" });
+/** la casella di un mese in tabella: stessa regola della frase in testa */
+function Casella({ e, anno, mese, href }: { e: Elaborazione; anno: number; mese: number; href: string }) {
+  const s = statoElaborazione(e, anno, mese);
+  if (s.stato === "NON_LETTO") return <span className="text-ink-muted">—</span>;
+  if (s.stato === "DA_FARE") return <Link href={href} className="badge-neutral hover:underline">da fare</Link>;
+  if (s.stato === "PRIMA") return <><Link href={href} className="badge-warn hover:underline">elaborato il {s.il}</Link><span className="block text-xs text-ink-muted">prima della fine del mese: va rifatto</span></>;
+  return <Link href={href} className="badge-ok hover:underline">fatto il {s.il}</Link>;
+}
 
 export default async function CarburanteTelepassPage() {
   const [tp, q8, imports, disp, carte] = await Promise.all([
-    runTelepass(), runQ8(), ultimiImport(),
+    leggiRunTelepass(), leggiRunQ8(), ultimiImport(),
     db.telepassDispositivo.findMany({ select: { station: true, nonPiuInFile: true } }).catch(() => []),
     db.cartaCarburante.findMany({ select: { ds: true, nonPiuInFile: true } }).catch(() => []),
   ]);
@@ -25,13 +32,15 @@ export default async function CarburanteTelepassPage() {
     const d = new Date(Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth() - 1 - i, 1));
     return { anno: d.getUTCFullYear(), mese: d.getUTCMonth() + 1 };
   });
-  const ultimo = (runs: RunRiga[], a: number, m: number) => runs.find((r) => r.anno === a && r.mese === m); // runs già in ordine decrescente
+  const ultimo = (runs: RunRiga[] | null, a: number, m: number) => runs?.find((r) => r.anno === a && r.mese === m); // runs già in ordine decrescente
+  // lettura non riuscita: non si sa, e non si può dire «da fare»
+  const elaborazione = (runs: RunRiga[] | null, r: RunRiga | undefined): Elaborazione => (!runs ? "NON_LETTA" : r ? { il: r.eseguitoIl } : "DA_FARE");
   const imp = (t: string) => imports.find((i) => i.tipo === t);
   const nonStd = disp.filter((d) => !d.nonPiuInFile && !STATION_TELEPASS.includes(d.station)).length;
   const nonAttr = carte.filter((c) => !c.nonPiuInFile && cartaNonAttribuita(c.ds)).length;
 
   const scorso = mesi[0], tScorso = ultimo(tp, scorso.anno, scorso.mese), qScorso = ultimo(q8, scorso.anno, scorso.mese);
-  const frase = fraseMese({ mese: `${MESI[scorso.mese].toLowerCase()} ${scorso.anno}`, telepass: tScorso ? quando(tScorso.eseguitoIl) : null, q8: qScorso ? quando(qScorso.eseguitoIl) : null, anomalie: (tScorso?.anomalie ?? 0) + (qScorso?.anomalie ?? 0) });
+  const frase = fraseMese({ ...scorso, telepass: elaborazione(tp, tScorso), q8: elaborazione(q8, qScorso), anomalie: (tScorso?.anomalie ?? 0) + (qScorso?.anomalie ?? 0) });
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,7 +51,7 @@ export default async function CarburanteTelepassPage() {
       <p className="-mt-4 text-[19px] font-semibold leading-snug">{frase}</p>
 
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Stato per mese<Guida cosa={"Per gli ultimi 12 mesi se Telepass e Q8 sono già stati elaborati e quante anomalie restano aperte."} da={"le elaborazioni salvate nelle pagine Telepass e Carburante Q8"} come={"Vale l'ultima elaborazione salvata del mese. Anomalie aperte = dispositivi non mappati o ricondotti a GLS + carte non censite o abbinate per identificativo."} perche={"Per sapere a colpo d'occhio quali mesi sono ancora da fare."} /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">Stato per mese<Guida cosa={"Per gli ultimi 12 mesi se Telepass e Q8 sono già stati elaborati e quante anomalie restano aperte."} da={"le elaborazioni salvate nelle pagine Telepass e Carburante Q8"} come={"Vale l'ultima elaborazione salvata del mese; se è stata fatta prima della fine del mese il file non era intero, e va rifatta. Anomalie aperte = dispositivi non mappati o ricondotti a GLS + carte non censite o abbinate per identificativo."} perche={"Per sapere a colpo d'occhio quali mesi sono ancora da fare."} /></h2>
         <table className="table-base text-sm">
           <thead><tr><th>Mese</th><th>Telepass</th><th>Q8</th><th>Anomalie aperte</th></tr></thead>
           <tbody>
@@ -53,9 +62,9 @@ export default async function CarburanteTelepassPage() {
               return (
                 <tr key={`${anno}-${mese}`}>
                   <td className="font-semibold">{MESI[mese]} {anno}</td>
-                  <td>{t ? <Link href="/carburante-telepass/telepass" className="badge-ok hover:underline">fatto il {quando(t.eseguitoIl)}</Link> : <Link href="/carburante-telepass/telepass" className="badge-neutral hover:underline">da fare</Link>}</td>
-                  <td>{q ? <Link href="/carburante-telepass/q8" className="badge-ok hover:underline">fatto il {quando(q.eseguitoIl)}</Link> : <Link href="/carburante-telepass/q8" className="badge-neutral hover:underline">da fare</Link>}</td>
-                  <td className={an ? "font-semibold text-warn" : "text-ink-muted"}>{!t && !q ? "—" : an ? <><Link href="/carburante-telepass/anagrafiche" className="underline">{an}</Link><span className="block text-xs font-normal text-ink-muted">aggiorna le anagrafiche, poi rielabora il mese</span></> : an}</td>
+                  <td><Casella e={elaborazione(tp, t)} anno={anno} mese={mese} href="/carburante-telepass/telepass" /></td>
+                  <td><Casella e={elaborazione(q8, q)} anno={anno} mese={mese} href="/carburante-telepass/q8" /></td>
+                  <td className={an ? "font-semibold text-warn" : "text-ink-muted"}>{!tp || !q8 || (!t && !q) ? "—" : an ? <><Link href="/carburante-telepass/anagrafiche" className="underline">{an}</Link><span className="block text-xs font-normal text-ink-muted">aggiorna le anagrafiche, poi rielabora il mese</span></> : an}</td>
                 </tr>
               );
             })}

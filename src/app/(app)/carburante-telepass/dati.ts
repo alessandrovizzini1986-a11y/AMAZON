@@ -37,22 +37,28 @@ export async function ultimiImport() {
 export type RunRiga = { id: string; anno: number; mese: number; nomeFile: string; righe: number; anomalie: number; totale: number; totali: Record<string, Record<string, number>>; eseguitoDa: string; eseguitoIl: string; /** solo Telepass: totali per station divisi in pedaggi, Area C, altro (null nelle elaborazioni salvate prima) */ voci?: Record<string, VociTelepass> | null };
 
 /** L'ultima elaborazione salvata di ognuno degli ultimi 24 mesi (non le ultime 24 in assoluto: un mese rielaborato più volte non spinge fuori gli altri). */
-export async function runTelepass(): Promise<RunRiga[]> {
+export const runTelepass = async (): Promise<RunRiga[]> => (await leggiRunTelepass()) ?? [];
+
+/** Come runTelepass, ma null se la lettura non riesce: «non lo so» non è «da fare». */
+export async function leggiRunTelepass(): Promise<RunRiga[] | null> {
   try {
     const r = await db.telepassRun.findMany({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { eseguitoIl: "desc" }], distinct: ["anno", "mese"], take: 24 });
     return r.map((x) => ({ id: x.id, anno: x.anno, mese: x.mese, nomeFile: x.nomeFile, righe: x.righe, anomalie: x.nonMappati + x.ricondotti, totale: x.totale, totali: x.totaliJson as RunRiga["totali"], voci: (x.vociJson ?? null) as RunRiga["voci"], eseguitoDa: x.eseguitoDa, eseguitoIl: x.eseguitoIl.toISOString() }));
   } catch {
-    return [];
+    return null;
   }
 }
 
 /** Come runTelepass: l'ultima elaborazione di ogni mese, per gli ultimi 24 mesi. */
-export async function runQ8(): Promise<RunRiga[]> {
+export const runQ8 = async (): Promise<RunRiga[]> => (await leggiRunQ8()) ?? [];
+
+/** Come runQ8, ma null se la lettura non riesce: «non lo so» non è «da fare». */
+export async function leggiRunQ8(): Promise<RunRiga[] | null> {
   try {
     const r = await db.q8Run.findMany({ orderBy: [{ anno: "desc" }, { mese: "desc" }, { eseguitoIl: "desc" }], distinct: ["anno", "mese"], take: 24 });
     return r.map((x) => ({ id: x.id, anno: x.anno, mese: x.mese, nomeFile: x.nomeFile, righe: x.tenute, anomalie: x.nonCensite + x.perIdentificativo, totale: x.totale, totali: x.totaliJson as RunRiga["totali"], eseguitoDa: x.eseguitoDa, eseguitoIl: x.eseguitoIl.toISOString() }));
   } catch {
-    return [];
+    return null;
   }
 }
 

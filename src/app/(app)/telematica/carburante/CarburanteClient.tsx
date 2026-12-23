@@ -21,7 +21,7 @@ import { giustifica, riapri, righeNascoste } from "./actions";
 import { GuidaCarburante } from "./GuidaCarburante";
 import { LinkPagina } from "./LinkPagina";
 import { PannelloDati } from "./PannelloDati";
-import { fraseCarburante } from "./sintesi";
+import { datiMancanti, fileQ8Corto, fraseCarburante } from "./sintesi";
 import {
   abilitata, EVENTO_DATI, EVENTO_GUIDA, MOTIVI_GIUSTIFICA, MOTIVO_CON_NOTA, NOME_PANNELLO, PAGINE, percorsoMenu, STILE_STATO,
   euro, giornoBreve, giornoLungo, litri, litriConSegno, quando, type DatiVista, type MotivoGiustifica, type RigaVista,
@@ -137,22 +137,20 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
   const nascoste = { regolari: conteggi.regolari, nonVerificabili: conteggi.nonVerificabili };
   const scopeCopertura = useMemo(() => dati.copertura.filter((c) => f.flotta === "TUTTE" || c.flotta === f.flotta), [dati.copertura, f.flotta]);
   // zero anomalie non è "tutto a posto" se mancano i pagamenti Q8 o dei giorni di telematica
-  const incompleto = riepilogo.pagamentiQ8 === 0 ? "nessuna transazione Q8 da confrontare" : scopeCopertura.some((c) => c.targa.giorniScaricati < c.targa.giorniDaScaricare) ? "mancano giorni di telematica" : null;
+  const righeContate = Object.values(riepilogo.perStato).reduce((t, n) => t + n, 0);
+  const mancano = datiMancanti(scopeCopertura, dati.mese, new Date().toISOString().slice(0, 10));
+  const incompleto = riepilogo.pagamentiQ8 === 0 ? "nessuna transazione Q8 da confrontare" : mancano;
   const tonoAnomalie = riepilogo.anomalie ? "danger" : incompleto ? "neutro" : "ok";
 
   // avvisi su quello che manca per un incrocio completo
   const avvisi = useMemo(() => {
     const out: Avviso[] = [];
-    const [a, m] = dati.mese.split("-").map(Number);
-    const ultimoDelMese = `${dati.mese}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`;
-    const meseFinito = new Date().toISOString().slice(0, 10) > ultimoDelMese;
-    // un file che finisce 1-2 giorni prima può essere solo un fine mese senza rifornimenti: si avvisa da 3 giorni in su
-    const sogliaFile = new Date(Date.UTC(a, m - 1, new Date(Date.UTC(a, m, 0)).getUTCDate() - 2)).toISOString().slice(0, 10);
+    const oggi = new Date().toISOString().slice(0, 10);
     const versoQ8 = (testo: string) => <LinkPagina href={PAGINE.q8} nascosti={nascosti}>{testo}</LinkPagina>;
     const versoMese = (testo: string) => <LinkPagina href={`${PAGINE.mese}?mese=${dati.mese}`} nascosti={nascosti}>{testo}</LinkPagina>;
     for (const c of scopeCopertura) {
       if (c.q8.transazioni === 0) out.push({ tono: "warn", testo: <><b>{c.flotta}</b>: il file Q8 di {meseMin} non è caricato. {versoQ8(`Caricalo da ${percorsoMenu(PAGINE.q8)}`)}</> });
-      else if (meseFinito && c.q8.ultimoGiorno && c.q8.ultimoGiorno < sogliaFile) out.push({ tono: "info", testo: <><b>{c.flotta}</b>: il file Q8 caricato arriva al {giornoLungo(c.q8.ultimoGiorno)}: i rifornimenti dopo quel giorno risultano non verificabili. {versoQ8(`Carica il file completo da ${percorsoMenu(PAGINE.q8)}`)}</> });
+      else if (fileQ8Corto(c.q8, dati.mese, oggi)) out.push({ tono: "info", testo: <><b>{c.flotta}</b>: il file Q8 caricato arriva al {giornoLungo(c.q8.ultimoGiorno)}: i rifornimenti dopo quel giorno risultano non verificabili. {versoQ8(`Carica il file completo da ${percorsoMenu(PAGINE.q8)}`)}</> });
       const giorni = c.targa.giorniDaScaricare - c.targa.giorniScaricati;
       if (giorni > 0) out.push({ tono: "warn", testo: <><b>{c.flotta}</b>: {num(giorni)} {giorni === 1 ? "giorno" : "giorni"} di {meseMin} senza telematica scaricata. {versoMese(`Scaricali da ${percorsoMenu(PAGINE.mese)}`)}</> });
       // "da completare" con la stessa regola del pulsante di Furgoni → Il mese: dettaglio assente o senza coordinate
@@ -210,7 +208,10 @@ export function CarburanteClient({ dati, guidaVista, utente, nascosti }: { dati:
       </div>
 
       {/* la risposta: cosa c'è da guardare e su quante righe il controllo ha potuto lavorare (copertura dichiarata in testa) */}
-      <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseCarburante({ mese: meseMin, anomalie: riepilogo.anomalie, litriMancanti: riepilogo.litriMancanti, euroMancanti: riepilogo.euroMancanti, righe: Object.values(perStato).reduce((t, n) => t + n, 0), nonVerificabili: perStato.NON_VERIFICABILE, incompleto: incompleto ?? (scopeCopertura.some((c) => c.q8.transazioni === 0) ? "manca il file Q8 di una delle due flotte" : null) })}</p>
+      <p className="text-[19px] font-bold leading-snug md:text-[22px]">{fraseCarburante({
+        mese: meseMin, anomalie: riepilogo.anomalie, litriMancanti: riepilogo.litriMancanti, euroMancanti: riepilogo.euroMancanti, righe: righeContate, nonVerificabili: perStato.NON_VERIFICABILE, archiviate,
+        scelta: f.targa ? `la targa ${f.targa}` : f.flotta === "TUTTE" ? null : f.flotta, incompleto: righeContate ? incompleto : mancano,
+      })}</p>
       {/* schede: riepilogo della flotta (e targa) scelta; le righe archiviate non contano */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-guida="schede">
         <div className="card p-3 md:p-4">
