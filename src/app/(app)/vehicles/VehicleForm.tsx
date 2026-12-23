@@ -56,6 +56,18 @@ export function VehicleForm({
         <input className="input" name="allestimento" defaultValue={vehicle?.allestimento ?? ""} />
       </div>
       <div>
+        <label className="label">Tipo di mezzo (per il controllo di GLS)</label>
+        <select className="input" name="tipoMezzo" defaultValue={vehicle?.tipoMezzo ?? ""}>
+          <option value="">Non so</option>
+          <option value="FURGONE">Furgone</option>
+          <option value="ELETTRICO">Furgone elettrico</option>
+          <option value="CASSONATO">Cassonato</option>
+          <option value="SPONDA">Con sponda</option>
+          <option value="MOTRICE">Motrice</option>
+        </select>
+        {vehicle?.tipoMezzoFonte && <p className="mt-1 text-xs text-ink-muted">Oggi viene da: {vehicle.tipoMezzoFonte}.</p>}
+      </div>
+      <div>
         <label className="label">VIN (numero di telaio)</label>
         <input className="input font-mono" name="vin" defaultValue={vehicle?.vin ?? ""} maxLength={17} placeholder="17 caratteri" />
       </div>

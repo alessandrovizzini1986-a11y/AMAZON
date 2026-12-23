@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { chiaveWeek, colorePerformance, controlloGiornaliero, errorePrevisione, frecciaDi, mesiConRotte, riepilogo, settimanaIso, sogliePerformance, type ReportDelGiorno, type TotaleMandato } from "@/domain/gls/controllo";
+import { chiaveWeek, colorePerformance, controlloGiornaliero, errorePrevisione, frecciaDi, giorniCheNonTornano, gruppiSommati, gruppoDellaRiga, gruppoDiTipo, mesiConRotte, perMezzo, riepilogo, settimanaIso, sogliePerformance, type GruppoMezzo, type ReportDelGiorno, type TotaleGruppo, type TotaleMandato } from "@/domain/gls/controllo";
 
 const csv = (f: string) => { const r = readFileSync(f, "utf8").trim().split(/\r?\n/).map((x) => x.split(";")); return r.slice(1).map((x) => Object.fromEntries(r[0].map((h, i) => [h, x[i] ?? ""])) as Record<string, string>); };
 const num = (s: string) => (s === "" ? null : Number(s));
@@ -120,5 +120,38 @@ describe("controllo giornaliero GLS: i numeri attesi del 2026", () => {
     // la specifica scrive 88,5% e 85,1% (mediana 90,1%): con il modo di contare del sito, lo stesso delle rotte Amazon, un decimo in meno
     expect(s.giallo! * 100).toBeCloseTo(88.44, 1); expect(s.rosso! * 100).toBeCloseTo(85.0, 1); expect(s.mediana! * 100).toBeCloseTo(90.11, 1);
     expect(e.giorni).toBe(215); expect(e.medio! * 100).toBeCloseTo(2.2, 1);
+  });
+});
+
+describe("controllo giornaliero GLS: divisione per tipo di mezzo", () => {
+  it("il gruppo di una riga: targa con il tipo, poi la descrizione del palmare, poi «Non abbinato»; mai indovinato", () => {
+    expect([gruppoDiTipo("FURGONE"), gruppoDiTipo("ELETTRICO"), gruppoDiTipo("CASSONATO"), gruppoDiTipo("SPONDA"), gruppoDiTipo("MOTRICE"), gruppoDiTipo(null), gruppoDiTipo("BOH")]).toEqual(["VAN", "VAN", "CASSONATO", "SPONDA", "MOTRICE", null, null]);
+    expect(gruppoDellaRiga({ nostra: true, tipo: "ELETTRICO", descrizione: "200,Sponda P" })).toBe("VAN"); // la targa vince sulla descrizione
+    expect(gruppoDellaRiga({ nostra: true, tipo: null, descrizione: "200,Sponda P" })).toBe("SPONDA");
+    expect(gruppoDellaRiga({ nostra: true, tipo: null, descrizione: "330,Motrice" })).toBe("MOTRICE");
+    expect(gruppoDellaRiga({ nostra: true, tipo: null, descrizione: "TKS 13" })).toBe("NON ABBINATO");
+    expect(gruppoDellaRiga({ nostra: true, tipo: null, descrizione: null })).toBe("NON ABBINATO");
+    expect(gruppoDellaRiga({ nostra: false, tipo: "FURGONE", descrizione: "Motrice" })).toBe("TERZI");
+  });
+  const g = (data: string, gruppo: GruppoMezzo, rotte: number, affidate: number, consegnate: number, rit = 0): TotaleGruppo => ({ ...tot(data, rotte, affidate, consegnate, rit), gruppo });
+  it("i gruppi di un giorno nell'ordine della pagina, le medie del gruppo, il riepilogo del periodo e il controllo della somma", () => {
+    const m = perMezzo([g("2026-03-02", "NON ABBINATO", 1, 50, 40), g("2026-03-02", "CASSONATO", 2, 200, 150, 20), g("2026-03-02", "VAN", 8, 800, 760), g("2026-03-03", "VAN", 10, 900, 810), g("2026-03-03", "TERZI", 0, 10, 10)]);
+    expect(m.get("2026-03-02")!.map((x) => x.gruppo)).toEqual(["VAN", "CASSONATO", "NON ABBINATO"]);
+    expect(m.get("2026-03-02")![1]).toMatchObject({ rotte: 2, affidate: 200, ritiriAffidati: 20, affidatePerRotta: 100, totalePerRotta: 110, performance: 0.75 });
+    expect(m.get("2026-03-03")![1]).toMatchObject({ gruppo: "TERZI", rotte: 0, affidatePerRotta: null }); // zero rotte: la media manca, non è zero
+    const s = gruppiSommati(m.values());
+    expect(s.map((x) => [x.gruppo, x.rotte, x.affidate])).toEqual([["VAN", 18, 1700], ["CASSONATO", 2, 200], ["NON ABBINATO", 1, 50], ["TERZI", 0, 10]]);
+    expect(s[0].performance).toBeCloseTo(1570 / 1700); // somma diviso somma
+    const giorni = controlloGiornaliero([tot("2026-03-02", 11, 1050, 950, 20), tot("2026-03-03", 10, 910, 820)], [], [], []);
+    expect(giorniCheNonTornano(giorni, m)).toEqual([]);
+    expect(giorniCheNonTornano(giorni, perMezzo([g("2026-03-02", "VAN", 10, 1050, 950, 20), g("2026-03-03", "VAN", 10, 910, 820)]))).toEqual(["2026-03-02"]); // manca una rotta
+  });
+  it("nei numeri attesi del 2026 la somma dei gruppi è il totale di ogni giorno, e il 22/12 è quello della specifica", () => {
+    const giorno = csv("docs/gls/dati_2026/controllo_giornaliero_2026.csv"), mezzo = csv("docs/gls/dati_2026/controllo_giornaliero_per_mezzo_2026.csv");
+    const righe = controlloGiornaliero(giorno.filter((a) => a.affidate !== "").map((a) => ({ data: a.data, rotte: +a.rotte, affidate: +a.affidate, consegnate: +a.consegnate, nonConsegnate: +a.non_consegnate, ritiriFatti: +a.ritiri_fatti, ritiriNonFatti: +a.ritiri_affidati - +a.ritiri_fatti, stopConsegne: +a.stop_consegne, stopRitiri: +a.stop_ritiri })), [], [], []);
+    const gruppi = perMezzo(mezzo.map((a) => ({ data: a.data, gruppo: a.gruppo as GruppoMezzo, rotte: +a.rotte, affidate: +a.affidate, consegnate: +a.consegnate, nonConsegnate: +a.affidate - +a.consegnate, ritiriFatti: +a.ritiri_fatti, ritiriNonFatti: +a.ritiri_affidati - +a.ritiri_fatti, stopConsegne: +a.stop_consegne, stopRitiri: +a.stop_ritiri })));
+    expect(mezzo.length).toBeGreaterThan(1000);
+    expect(giorniCheNonTornano(righe, gruppi)).toEqual([]);
+    expect(gruppi.get("2026-12-22")!.map((x) => [x.gruppo, x.rotte, x.affidate, Math.round(x.affidatePerRotta! * 10) / 10, x.ritiriAffidati])).toEqual([["VAN", 52, 3097, 59.6, 234], ["CASSONATO", 19, 1093, 57.5, 226], ["SPONDA", 6, 94, 15.7, 32], ["MOTRICE", 2, 25, 12.5, 18]]);
   });
 });

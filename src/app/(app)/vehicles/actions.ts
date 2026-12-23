@@ -13,6 +13,7 @@ const vehicleSchema = z.object({
   targa: z.string().min(5).transform((v) => v.toUpperCase().replace(/\s/g, "")),
   modello: z.string().min(2),
   allestimento: z.string().optional(),
+  tipoMezzo: z.enum(["FURGONE", "ELETTRICO", "CASSONATO", "SPONDA", "MOTRICE"]).optional().nullable(),
   vin: z.string().optional().transform((v) => (v ? v.toUpperCase().replace(/\s/g, "") || undefined : undefined)),
   alimentazione: z.enum(["DIESEL", "DIESEL_HVO", "BENZINA", "ELETTRICO", "METANO", "GPL", "IBRIDO"]).default("DIESEL"),
   hvoCompatibile: z.coerce.boolean().optional(),
@@ -42,7 +43,9 @@ function parseVehicleForm(formData: FormData) {
   for (const [k, v] of Object.entries(raw)) {
     clean[k] = v === "" ? undefined : v;
   }
-  const data = vehicleSchema.parse(clean);
+  const data: z.infer<typeof vehicleSchema> & { tipoMezzoFonte?: string | null } = vehicleSchema.parse(clean);
+  // il tipo di mezzo scelto a mano nella scheda vince su quello ricavato dal modello; «non so» lo toglie (le rotte GLS vanno in «Non abbinato»)
+  if ("tipoMezzo" in raw) { data.tipoMezzo = data.tipoMezzo ?? null; data.tipoMezzoFonte = data.tipoMezzo ? "scheda del mezzo" : null; }
   data.modello = normalizeModello(data.modello);
   data.leasingCompany = normalizeLeasingCompany(data.leasingCompany) ?? undefined;
   return data;
