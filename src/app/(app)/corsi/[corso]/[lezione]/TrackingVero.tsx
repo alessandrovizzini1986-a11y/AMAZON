@@ -7,7 +7,6 @@ import { GIORNI_DEMO, type Cella, type TrackingDemo } from "@/domain/corsi/corsi
 import { addDays, weekday } from "@/domain/presenze/grid";
 import { leggiContratto, personeDelMese, ripartoAtteso, tettoAccordo, TOLLERANZA, type Persona } from "@/domain/presenze/verifica";
 import { tuttiIFile } from "@/lib/presenze/archivioLocale";
-import { sincronizzaCondivisi } from "@/lib/presenze/condivisi";
 import { caricaDatiMese } from "@/lib/presenze/carica";
 
 type Caso = { t: TrackingDemo; station: string; pop: string; settimana: string; tot: number; ass: number; atteso: { std: number; sup: number; acc: number; str: number }; reale: { std: number; sup: number; acc: number; str: number }; giorni: number; tetto: number; pt: boolean };
@@ -33,7 +32,8 @@ function caso(p: Persona, lun: string): Caso | null {
 
 /**
  * "Ritrovalo nel tuo tracking": prende un driver vero dai tracking dell'archivio di questo PC e lo mostra con lo
- * stesso disegno delle lezioni. I file non lasciano il computer: nessun dato va al server.
+ * stesso disegno delle lezioni. Legge soltanto (`soloLettura`): i file non lasciano il computer e
+ * nessun dato va al server.
  */
 export function TrackingVero() {
   const [casi, setCasi] = useState<Caso[] | null>(null);
@@ -45,11 +45,10 @@ export function TrackingVero() {
   const carica = async () => {
     setBusy(true); setMsg("");
     try {
-      await sincronizzaCondivisi();
       const mesi = [...new Set((await tuttiIFile()).filter((f) => f.kind === "TRACKING").flatMap((f) => f.mesi))].sort();
-      if (!mesi.length) { setMsg("Nell'archivio di questo computer non c'è ancora nessun tracking."); return; }
+      if (!mesi.length) { setMsg("Su questo computer non c'è ancora nessun tracking. Apri Archivio file: la pagina prende da sola quelli già caricati sul sito, poi torna qui."); return; }
       const mese = mesi.at(-1)!;
-      const dati = await caricaDatiMese(mese, setMsg);
+      const dati = await caricaDatiMese(mese, setMsg, undefined, { soloLettura: true });
       const { persone } = personeDelMese(dati.tracking, mese);
       let lun = `${mese}-01`; while (weekday(lun) !== 0) lun = addDays(lun, 1);
       const lunedi = [lun, addDays(lun, 7), addDays(lun, 14)].filter((l) => addDays(l, 6).startsWith(mese));
@@ -72,7 +71,7 @@ export function TrackingVero() {
     <section className="card flex flex-col gap-4 p-4 md:p-6" aria-label="Un tracking vero">
       <div>
         <h2 className="text-[19px] font-semibold">Ritrovalo in un tracking vero</h2>
-        <p className="text-sm text-ink-muted">Qui vedi un driver preso dai tracking che hai caricato su questo computer, con lo stesso disegno delle lezioni. I file restano sul tuo PC. È un allenamento: non conta per passare la lezione.</p>
+        <p className="text-sm text-ink-muted">Qui vedi un driver preso dai tracking che sono su questo computer, con lo stesso disegno delle lezioni. I file restano sul tuo PC. È un allenamento: non conta per passare la lezione.</p>
       </div>
       {!casi && (
         <div className="flex flex-wrap items-center gap-3">

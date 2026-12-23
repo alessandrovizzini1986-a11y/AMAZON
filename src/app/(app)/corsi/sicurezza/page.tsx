@@ -92,7 +92,7 @@ export default async function GiroSicuroPage() {
       </ol>
 
       {tutor && (
-        <section className="card overflow-x-auto p-4 md:p-6">
+        <section id="chi-ha-fatto-il-giro" className="card scroll-mt-28 overflow-x-auto p-4 md:p-6">
           <h2 className="flex items-center gap-1 text-[19px] font-semibold">Chi ha fatto il giro <Guida
             cosa="Per ogni persona che usa il sito: fermate fatte, verifica, firme sulle Golden Rule e ripassi."
             da="L'avanzamento che il sito salva quando si consegna una fermata, si supera la verifica o si firma una Golden Rule."

@@ -4,6 +4,7 @@ import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { CORSI } from "@/content/corsi";
 import { chiaveLezione, statoLezioni } from "@/domain/corsi/corsi";
+import { puntoCorso, puntoGiro, testaCorsi } from "@/domain/corsi/avanzamento";
 import { corsiBloccati, progresso, progressoDiTutti, tuttiIBlocchi } from "./dati";
 import { BloccoCorso } from "./BloccoCorso";
 import { Guida } from "@/components/Guida";
@@ -22,10 +23,27 @@ export default async function CorsiPage() {
   const tutor = can(user, "training.admin");
   const [mio, tutti, bloccati, blocchi, giro] = await Promise.all([progresso(user.id), tutor ? progressoDiTutti() : Promise.resolve([]), corsiBloccati(user.id), user.superAdmin ? tuttiIBlocchi() : Promise.resolve(new Set<string>()), statoGiro(user.id)]);
   const fermateFatte = statoFermate(GIRO_SICURO.fermate, giro.fatte).filter((x) => x === "fatta").length, nFermate = GIRO_SICURO.fermate.length;
+  // in testa a che punto è; aperto resta solo il corso su cui ha lavorato per ultimo. I corsi chiusi dal titolare non si contano
+  const punti = new Map(CORSI.map((c) => [c.id, puntoCorso(c, mio)]));
+  const testa = testaCorsi([puntoGiro(GIRO_SICURO, giro, mio), ...CORSI.filter((c) => !bloccati.has(c.id)).map((c) => punti.get(c.id)!)]);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Aiuto" title="Corsi" subtitle="Lezioni brevi, una regola alla volta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi. Quelle superate restano aperte per ripassare." />
+      <PageHeader eyebrow="Aiuto" title="Corsi" subtitle="Lezioni brevi, una regola alla volta: riparti da dove eri rimasto." />
+
+      <section className="card flex flex-wrap items-center gap-3 p-4 md:p-6" aria-label="A che punto sei">
+        <div className="mr-auto min-w-0 max-w-2xl">
+          <p className="text-[17px] font-semibold">{testa.frase} <Guida
+            cosa="Quanti corsi hai finito, quanti ne hai a metà e quanti devi ancora iniziare, compreso il giro sicuro. Il pulsante porta alla prossima cosa da fare."
+            da="Le lezioni che hai superato o provato: il sito le segna da solo."
+            come="Finito = tutte le lezioni superate. In corso = almeno una lezione superata o provata. Un corso che il titolare non ti ha ancora aperto non si conta. Alla fine di ogni lezione c'è il test, a parte e senza il testo davanti: la lezione dopo si apre quando lo superi, e quelle superate restano aperte per ripassare."
+            perche="Per ripartire subito. Sotto resta aperto solo il corso su cui hai lavorato per ultimo: gli altri si aprono al tocco."
+            fonte={[]}
+          /></p>
+          {testa.dove && <p className="mt-1 text-sm text-ink-muted">{testa.dove}</p>}
+        </div>
+        {testa.bottone && <Link href={testa.bottone.href} className="btn-primary">{testa.bottone.testo}</Link>}
+      </section>
 
       {/* il giro sicuro è un percorso a fermate, con le sue pagine: qui c'è la porta */}
       <section className="card flex flex-col gap-3 p-4 md:p-6">
@@ -34,7 +52,7 @@ export default async function CorsiPage() {
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sicurezza · nuovo</p>
             <h2 className="text-[22px] font-semibold">{GIRO_SICURO.titolo}</h2>
             <p className="mt-1 text-sm text-ink-muted">{GIRO_SICURO.descrizione}</p>
-            <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> tutti quelli che usano il sito. {nFermate} fermate, circa {GIRO_SICURO.fermate.reduce((s, f) => s + f.minuti, 0)} minuti, anche a pezzi.</p>
+            <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> chi lavora in ufficio e nelle station. {nFermate} fermate, circa {GIRO_SICURO.fermate.reduce((s, f) => s + f.minuti, 0)} minuti, anche a pezzi.</p>
           </div>
           <Link href="/corsi/sicurezza" className="btn-primary">{fermateFatte === 0 ? "Parti" : fermateFatte < nFermate ? "Riparti" : "Apri la mappa"}</Link>
         </div>
@@ -54,10 +72,8 @@ export default async function CorsiPage() {
         );
         const superate = new Set(c.lezioni.filter((l) => mio.get(chiaveLezione(c.id, l.slug))?.superataIl).map((l) => l.slug));
         const stati = statoLezioni(c, superate);
-        const prossima = c.lezioni[stati.indexOf("aperta")];
+        const punto = punti.get(c.id)!;
         const minuti = c.lezioni.reduce((s, l) => s + l.minuti, 0);
-        // corso finito: tutte le lezioni superate (giro del 18/12/2026: si chiude in una riga, e si apre al tocco)
-        const completato = c.lezioni.length > 0 && superate.size === c.lezioni.length;
         const ultimaSuperata = c.lezioni.map((l) => mio.get(chiaveLezione(c.id, l.slug))?.superataIl ?? "").sort().at(-1) || null;
         const perChi = <p className="mt-1 text-sm text-ink-muted"><b>Per chi:</b> {c.perChi} · {c.lezioni.length} lezioni, circa {minuti} minuti di lettura{c.guida ? ", con i consigli pratici (niente esercizi)" : " più gli esercizi"}.</p>;
         const barra = (
@@ -86,13 +102,24 @@ export default async function CorsiPage() {
               })}
             </ol>
         );
-        if (completato) return (
-          <details key={c.id} className="card group">
-            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 md:px-6 [&::-webkit-details-marker]:hidden">
+        // ogni corso è una riga che si apre al tocco; aperto da solo c'è quello su cui si sta lavorando
+        return (
+          <details key={c.id} open={testa.aperto?.id === c.id} className="card group">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4 md:px-6 [&::-webkit-details-marker]:hidden">
               <h2 className="min-w-0 text-[17px] font-semibold leading-snug">{c.titolo}</h2>
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <span className="whitespace-nowrap rounded-full bg-ok-soft px-3 py-1 font-semibold text-ok">Corso completato ✓</span>
-                {ultimaSuperata && <span className="whitespace-nowrap text-xs text-ink-muted">ultima lezione {c.guida ? "letta" : "superata"} il {data(ultimaSuperata)}</span>}
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                {punto.stato === "finito" ? (
+                  <>
+                    <span className="whitespace-nowrap rounded-full bg-ok-soft px-3 py-1 font-semibold text-ok">Corso completato ✓</span>
+                    {ultimaSuperata && <span className="whitespace-nowrap text-xs text-ink-muted">ultima lezione {c.guida ? "letta" : "superata"} il {data(ultimaSuperata)}</span>}
+                  </>
+                ) : (
+                  <>
+                    <span className="whitespace-nowrap text-xs text-ink-muted">{punto.stato === "in-corso" ? punto.quanto : `${c.lezioni.length} lezioni, circa ${minuti} minuti`}</span>
+                    {/* è un collegamento: porta alla lezione senza aprire la riga */}
+                    {punto.prossima && <Link href={punto.prossima.href} aria-label={`${punto.stato === "in-corso" ? "Continua" : "Inizia"}: ${punto.prossima.titolo}`} className="btn-secondary">{punto.stato === "in-corso" ? "Continua" : "Inizia"}</Link>}
+                  </>
+                )}
                 <span className="whitespace-nowrap text-xs font-semibold text-brand"><span className="group-open:hidden">Apri</span><span className="hidden group-open:inline">Chiudi</span> <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span></span>
               </span>
             </summary>
@@ -105,22 +132,6 @@ export default async function CorsiPage() {
               {lezioni}
             </div>
           </details>
-        );
-        return (
-          <section key={c.id} className="card flex flex-col gap-4 p-4 md:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="max-w-2xl">
-                <h2 className="text-[22px] font-semibold">{c.titolo}</h2>
-                <p className="mt-1 text-sm text-ink-muted">{c.descrizione}</p>
-                {perChi}
-              </div>
-              {prossima
-                ? <Link href={`/corsi/${c.id}/${prossima.slug}`} className="btn-primary">{superate.size ? "Continua" : "Inizia"}: {prossima.titolo}</Link>
-                : <span className="rounded-full bg-ok-soft px-4 py-2 text-sm font-semibold text-ok">Corso completato ✓</span>}
-            </div>
-            {barra}
-            {lezioni}
-          </section>
         );
       })}
 
@@ -138,6 +149,7 @@ export default async function CorsiPage() {
           </summary>
           <div className="overflow-x-auto border-t border-line p-4 md:p-6">
           <p className="mb-3 text-sm text-ink-muted">Lo vede solo chi fa da tutor. Il numero piccolo è quanti tentativi sono serviti.{user.superAdmin ? " Nella colonna Accesso puoi tenere chiuso un corso a una persona finché non è il momento." : ""}</p>
+          <p className="mb-3 text-sm">Il giro sicuro ha la sua tabella: <Link href="/corsi/sicurezza#chi-ha-fatto-il-giro" className="font-semibold text-brand underline">Il giro sicuro: chi l&apos;ha fatto</Link>.</p>
           {CORSI.map((c) => (
             <table key={c.id} className="table-base text-sm">
               <thead><tr><th>{c.titolo}</th><th>Ruolo</th>{c.lezioni.map((l, i) => <th key={l.slug} title={l.titolo} className="text-center">{i + 1}</th>)}<th className="text-right">Superate</th><th>Ultima attività</th>{user.superAdmin && <th>Accesso</th>}</tr></thead>

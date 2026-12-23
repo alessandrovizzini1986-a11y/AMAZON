@@ -1,12 +1,12 @@
 import "server-only";
 import { db } from "@/lib/db";
 
-/** Avanzamento di un utente: lezione ("corso/slug") → tentativi e data in cui è stata superata. */
+/** Avanzamento di un utente: lezione ("corso/slug") → tentativi, data in cui è stata superata e ultima volta che ci ha lavorato. */
 export async function progresso(userId: string) {
   try {
     const r = await db.corsoProgresso.findMany({ where: { userId } });
-    return new Map(r.map((x) => [x.lezione, { tentativi: x.tentativi, superataIl: x.superataIl?.toISOString() ?? null }]));
-  } catch { return new Map<string, { tentativi: number; superataIl: string | null }>(); } // tabella non ancora creata su questo database
+    return new Map(r.map((x) => [x.lezione, { tentativi: x.tentativi, superataIl: x.superataIl?.toISOString() ?? null, ultimoIl: x.ultimoIl.toISOString() }]));
+  } catch { return new Map<string, { tentativi: number; superataIl: string | null; ultimoIl: string }>(); } // tabella non ancora creata su questo database
 }
 
 /** Avanzamento di tutti (per chi fa da tutor). */
