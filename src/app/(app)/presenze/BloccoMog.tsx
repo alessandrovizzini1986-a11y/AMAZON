@@ -4,10 +4,12 @@ import { avvisa } from "@/lib/avvisi";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type ExcelJS from "exceljs";
 import Link from "next/link";
-import { leggiLavoratori } from "@/domain/presenze/lavoratori";
+import { leggiLavoratori, ultimoGiornoLavorato } from "@/domain/presenze/lavoratori";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 import { consolidamentiPrevisti, controlloMog, daChiudere, lavoratoriGls, messaggioChiusuraMog, riepilogoMog, type ContrattoMog, type EsitoMog, type VariazioneMog } from "@/domain/mog/mog";
-import { righeEsitiMog } from "@/domain/mog/salvataggio";
+import { fraseMogFermi, fraseSalvataggioMog, mogDaSalvare, mogFermi, type ContoMog } from "@/domain/mog/salvataggio";
+import { STATIONS_COSTI } from "@/domain/costi/festivi";
+import { giornoRoma } from "@/domain/telematica";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
 import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { Aiuto } from "@/components/Aiuto";
@@ -23,6 +25,7 @@ const h = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", 
 const eur = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const it = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
+const NON_SALVATO = "Il conto del monte ore non sono riuscito a salvarlo: i controlli mostrano ancora quello di prima. Rifai il controllo tra poco.";
 const TONO: Record<string, string> = { OK: "badge-ok", "SOTTO MOG": "badge-danger", "A RISCHIO": "badge-warn", "ZERO ORE": "badge-danger", "NON IN FILE MOG": "badge-info", "NON NEL TRACKING": "badge-neutral", "SU GLS": "badge-info" };
 
 /**
@@ -42,20 +45,35 @@ export function BloccoMog(p: { mese: string; finoA: string; tracking: TrackingIn
 function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese: string; finoA: string; tracking: TrackingInput[]; mog: DatiMogClient; modo: "settimanale" | "finemese"; canSave: boolean }) {
   const [anno, mm] = mese.split("-").map(Number);
   const [salvato, setSalvato] = useState<string | null>(null);
+  const [nota, setNota] = useState<{ testo: string; errore?: boolean } | null>(null);
   const [copiato, setCopiato] = useState<string | null>(null);
-  const esiti = useMemo(() => tracking.filter((t) => t.tipo === "STD").flatMap((t) => {
-    try { return controlloMog({ station: t.station, mese, lavoratori: leggiLavoratori(t.sheets, anno, mm).lavoratori, contratti: mog.contratti, variazioni: mog.variazioni, finoA, tariffa: mog.tariffa, suGls: lavoratoriGls(t.sheets) }); } catch { return []; }
+  const conti = useMemo(() => tracking.filter((t) => t.tipo === "STD").flatMap((t): ContoMog[] => {
+    try {
+      const lavoratori = leggiLavoratori(t.sheets, anno, mm).lavoratori;
+      return [{ station: t.station, fino: ultimoGiornoLavorato(lavoratori, finoA), esiti: controlloMog({ station: t.station, mese, lavoratori, contratti: mog.contratti, variazioni: mog.variazioni, finoA, tariffa: mog.tariffa, suGls: lavoratoriGls(t.sheets) }) }];
+    } catch { return []; }
   }), [tracking, mog, mese, finoA, anno, mm]);
+  const esiti = useMemo(() => conti.flatMap((c) => c.esiti), [conti]);
   // gli esiti vanno al sito da soli a ogni controllo (titolare 20/12/2026: «occhio alle integrazioni MOG, anche lì va messo un
   // controllo automatico»): servono al confronto con le integrazioni fatturate da Adecco e a dire chi è a rischio nel mese
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, mm, 0)).getUTCDate()).padStart(2, "0")}`;
   const finoAEff = finoA < fineMese ? finoA : fineMese;
+  // si salvano solo le station con il tracking arrivato fino al giorno controllato, come nella Verifica (titolare 24/12/2026):
+  // con un tracking fermo a metà le ore che mancano sembrerebbero un'integrazione da pagare
+  const fermi = mogFermi(conti, finoAEff), nonLette = STATIONS_COSTI.filter((s) => !conti.some((c) => c.station === s));
+  const oggi = giornoRoma(new Date()), futuro = finoAEff > oggi;
+  const manda = async (automatico: boolean) => {
+    const m = mogDaSalvare(conti, { finoA: finoAEff, oggi, tariffa: mog.tariffa });
+    const salvate = m.righe.length ? (await salvaEsitiMog({ mese, righe: m.righe, finoA: finoAEff, automatico })).salvate : 0;
+    return { salvate, testo: fraseSalvataggioMog({ righe: m.righe.length, salvate, saltate: m.saltate, finoA: finoAEff, oggi }) };
+  };
   const mandati = useRef("");
   useEffect(() => {
     const chiave = `${mese}|${finoAEff}|${esiti.length}|${esiti.reduce((t, e) => t + e.computo, 0)}`;
     if (!canSave || !esiti.length || !mog.versione || mandati.current === chiave) return;
     mandati.current = chiave;
-    salvaEsitiMog({ mese, righe: righeEsitiMog(esiti), finoA: finoAEff, automatico: true }).catch(() => { mandati.current = ""; });
+    setSalvato(null); setNota(null);
+    manda(true).then((r) => { if (mandati.current === chiave) setNota({ testo: r.testo }); }).catch(() => { if (mandati.current === chiave) { mandati.current = ""; setNota({ testo: NON_SALVATO, errore: true }); } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [esiti, mese, finoAEff, canSave, mog.versione]);
   if (!mog.versione) return <section className="card p-4 text-sm"><h2 className="mb-1 text-[19px] font-semibold">MOG</h2><p className="text-warn">Nessun file MOG di Adecco caricato: caricalo in <Link className="underline" href="/costi/parametri#mog">Costo del personale → Parametri e anagrafica</Link>.</p></section>;
@@ -73,9 +91,11 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
     await scarica(wb, `Controllo_MOG_${stations.length === 1 ? stations[0] : "tutte"}_${mese}.xlsx`);
   };
   const salva = async () => {
-    await salvaEsitiMog({ mese, righe: righeEsitiMog(esiti), finoA: finoAEff });
-    setSalvato("Esiti MOG salvati: li trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG».");
-    avvisa("Esiti MOG salvati");
+    try {
+      const r = await manda(false);
+      setNota(null); setSalvato(r.testo);
+      if (r.salvate) avvisa("Esiti MOG salvati");
+    } catch { setSalvato(null); setNota({ testo: NON_SALVATO, errore: true }); }
   };
   const riga = (e: EsitoMog) => (
     <tr key={`${e.station}|${e.cf}|${e.nome}`}>
@@ -124,18 +144,25 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
         <span className="text-xs text-ink-muted">file MOG del {it(mog.versione)} · tariffa {mog.tariffa.toLocaleString("it-IT")} €/h{mog.meseTariffa ? ` (ADIT ${it(mog.meseTariffa)})` : ""}</span>
       </div>
       {vecchio && <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn">Il file MOG ha più di {GIORNI_FILE_MOG} giorni: chiedi il file aggiornato al referente dell&apos;agenzia.</p>}
+      {fermi.length > 0 && <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn">{fraseMogFermi(fermi, finoAEff)}</p>}
+      {nota?.testo && <p className={`text-sm ${nota.errore ? "text-danger" : "text-ink-muted"}`}>{nota.testo}</p>}
       {modo === "finemese" && (() => {
         // titolare 20/12/2026: dopo l'invio Adecco scrive «questo te lo addebitiamo» e si rimedia mettendo ferie o assenze non
         // giustificate. Qui lo si vede prima: chi è sotto, di quante ore, e in quali giorni vuoti del tracking scriverle
-        const da = esiti.map((e) => ({ e, d: daChiudere(e) })).filter((x): x is { e: EsitoMog; d: NonNullable<ReturnType<typeof daChiudere>> } => !!x.d).sort((a, b) => a.e.station.localeCompare(b.e.station) || b.d.ore - a.d.ore);
+        // chi sta in una station con il tracking a metà non si conta: gli mancano giorni non ancora scritti, non ore da chiudere
+        const intere = esiti.filter((e) => !fermi.some((f) => f.station === e.station));
+        const da = intere.map((e) => ({ e, d: daChiudere(e) })).filter((x): x is { e: EsitoMog; d: NonNullable<ReturnType<typeof daChiudere>> } => !!x.d).sort((a, b) => a.e.station.localeCompare(b.e.station) || b.d.ore - a.d.ore);
         // senza nessun tracking dei somministrati il conto non c'è: non è «nessuno è sotto»
         if (!esiti.length) return <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn"><b>Prima di mandare i tracking:</b> non ho letto nessun tracking dei somministrati di questo mese, quindi il conto del monte ore non si può fare.</p>;
+        // «possono partire» solo se il conto c'è per tutte le station e arriva a fine mese
+        const incompleto = [futuro && "il mese non è ancora finito", fermi.length > 0 && `${fermi.map((f) => f.station).join(", ")} non ${fermi.length === 1 ? "è contata" : "sono contate"} perché il tracking si ferma prima`, nonLette.length > 0 && `manca il tracking dei somministrati di ${nonLette.join(", ")}`].filter(Boolean).join("; ");
+        if (!da.length && incompleto) return <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn"><b>Prima di mandare i tracking:</b> nei tracking completi nessun somministrato è sotto il monte ore, ma il conto non è completo: {incompleto}.</p>;
         if (!da.length) return <p className="rounded-control bg-ok-soft px-4 py-2 text-sm text-ok"><b>Prima di mandare i tracking:</b> nessun somministrato è sotto il monte ore. Per il MOG i tracking possono partire.</p>;
         const ore = da.reduce((t, x) => t + x.d.ore, 0), costo = da.reduce((t, x) => t + x.e.costo, 0);
         const gg = (v: string[]) => v.map((d) => String(Number(d.slice(8)))).join(", ");
         return (
           <div id="mog-prima" className="scroll-mt-28 rounded-control border border-warn/40 bg-warn-soft p-3 text-sm">
-            <p><b>Prima di mandare i tracking ad Adecco:</b> {da.length} {da.length === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per {h(ore)} ore. Se i tracking partono così, Adecco addebita circa <b>{eur(costo)} €</b> di integrazione. Si chiude prima: le ore mancanti si scrivono nel tracking come ferie o assenza non giustificata, nei giorni vuoti. Poi ricarica il tracking e rifai il controllo: questo riquadro deve diventare verde.</p>
+            <p><b>Prima di mandare i tracking ad Adecco:</b> {da.length} {da.length === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per {h(ore)} ore. Se i tracking partono così, Adecco addebita circa <b>{eur(costo)} €</b> di integrazione. Si chiude prima: le ore mancanti si scrivono nel tracking come ferie o assenza non giustificata, nei giorni vuoti. Poi ricarica il tracking e rifai il controllo: questo riquadro deve diventare verde.{incompleto && ` Il conto non è completo: ${incompleto}.`}</p>
             <div className="mt-2 overflow-x-auto"><table className="table-base text-xs" data-tabella-intera>
               <thead><tr><th>DS</th><th>Lavoratore</th><th>Stato</th><th className="text-right">Ore mancanti</th><th>Giorni vuoti del mese (lun–sab)</th><th className="text-right">€ se parte così</th></tr></thead>
               <tbody>{da.map(({ e, d }) => <tr key={`${e.station}|${e.cf}|${e.nome}`}><td>{e.station}</td><td>{e.nome}</td><td><span className={TONO[e.stato]}>{e.stato === "ZERO ORE" ? "nessuna riga nel tracking" : "sotto MOG"}</span></td><td className="text-right font-mono">{h(d.ore)}</td><td>{e.stato === "ZERO ORE" ? "tutti i giorni del contratto nel mese" : d.giorniVuoti.length ? gg(d.giorniVuoti) : "nessuno: controllare le ore scritte"}</td><td className="text-right font-mono">{eur(e.costo)}</td></tr>)}</tbody>
@@ -153,7 +180,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
       {modo === "settimanale" ? tutti : (
         <Esplodi dentro id="mog-tabella" titolo="Il monte ore di tutti, station per station" riassunto={`${esiti.length} somministrati in ${stations.length} station: chi è in regola, chi è sotto, chi non è nel file di Adecco.`}>{tutti}</Esplodi>
       )}
-      {modo === "finemese" && <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-secondary" onClick={excel}>Excel MOG</button>{canSave && <><button type="button" className="btn-primary" onClick={salva} disabled={!!salvato}>{salvato ? "Salvati ✓" : "Salva esiti MOG"}</button> <Aiuto k="presenze.mog.salva" /></>}{salvato && <span className="text-sm text-ok">{salvato}</span>}</div>}
+      {modo === "finemese" && <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-secondary" onClick={excel}>Excel MOG</button>{canSave && <><button type="button" className="btn-primary" onClick={salva} disabled={!!salvato}>{salvato ? "Fatto ✓" : "Salva esiti MOG"}</button> <Aiuto k="presenze.mog.salva" /></>}{salvato && <span className="text-sm text-ink-muted">{salvato}</span>}</div>}
     </section>
   );
 }

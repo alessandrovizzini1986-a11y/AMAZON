@@ -70,8 +70,8 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
               </table>
             </div></TabellaCorta>
           )}
-        </>) : <p className="text-sm text-ink-muted">{rotta ? "Non sono riuscito a leggere il conto: ricarica la pagina tra poco. " : scoperto ? "" : "Nessun mese chiuso in attesa di fattura. "}Il prossimo compare qui da solo quando fai la Verifica tracking fino all&apos;ultimo giorno del mese, o il controllo di fine mese: prima di mandare i tracking dice chi è sotto il monte ore.</p>}
-        {manca && <p className="mt-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Attenzione: {manca}. Prima di mandare quei tracking fai la Verifica tracking fino all&apos;ultimo giorno del mese, o il controllo di fine mese.</p>}
+        </>) : <p className="text-sm text-ink-muted">{rotta ? "Non sono riuscito a leggere il conto: ricarica la pagina tra poco. " : scoperto ? "" : "Nessun mese chiuso in attesa di fattura. "}Il prossimo compare qui da solo quando fai la Verifica tracking fino all&apos;ultimo giorno del mese, o il controllo di fine mese, con i tracking dei somministrati compilati fino in fondo: prima di mandare i tracking dice chi è sotto il monte ore.</p>}
+        {manca && <p className="mt-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Attenzione: {manca}. Prima di mandare quei tracking fai la Verifica tracking fino all&apos;ultimo giorno del mese, o il controllo di fine mese, quando il tracking è compilato fino in fondo.</p>}
       </div>
 
       <div id="mog-rischio" className="scroll-mt-28">

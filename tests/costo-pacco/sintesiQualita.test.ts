@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { datiVecchi, quantoFa, rispostaDati } from "@/app/(app)/costo-pacco/qualita/sintesi";
+import { giorniDalGiro, giroFermo, quantoFa } from "@/domain/costoPacco/giroFermo";
+import { cellaGiorni, DOMINI } from "@/domain/completezza";
+import { datiVecchi, rispostaDati } from "@/app/(app)/costo-pacco/qualita/sintesi";
 import { controlliQualita, type Anomalia } from "@/lib/costo-pacco/qualita";
 
 const a = (codice: string, gravita: Anomalia["gravita"], valore?: number): Anomalia => ({ codice, gravita, dettaglio: "", valore });
@@ -21,11 +23,29 @@ describe("Dati del portale: tornano?", () => {
     const volumi = [{ data: "2026-01-01", stazione: "DER1", spediti: 10, consegnati: 12, dnr: 0, rotte: 0, rts: 0 }];
     expect(rispostaDati(controlliQualita({ volumi, periodo: { da: "2026-01-01", a: "2026-01-01" } })).frase).not.toMatch(/[A-Z]{3}_/);
   });
-  it("vecchi oltre 14 giorni, o mai caricati, o con il giro fatto e i pacchi fermi", () => {
-    expect([datiVecchi(14, 14), datiVecchi(15, 1), datiVecchi(null, 1)]).toEqual([null, "giro", "giro"]);
-    expect(datiVecchi(0, 21)).toBe("pacchi"); // giro di oggi riuscito a metà: i pacchi si fermano a tre settimane fa
-    expect(datiVecchi(20, 21)).toBe("giro");
-    expect([quantoFa(0), quantoFa(1), quantoFa(3), quantoFa(null)]).toEqual(["nelle ultime 24 ore", "1 giorno fa", "3 giorni fa", "mai"]);
+  it("vecchi dal terzo giorno, o mai caricati, o con il giro fatto e i pacchi fermi", () => {
+    const d = (giro: number | null, pacchi: string) => datiVecchi(giro, pacchi, "2026-11-24");
+    expect([d(2, "2026-11-21"), d(3, "2026-11-20"), d(null, "2026-11-20")]).toEqual([null, "giro", "giro"]);
+    expect([d(0, "2026-11-20"), d(0, "2026-11-03")]).toEqual(["pacchi", "pacchi"]); // giro fatto oggi, ma i pacchi non sono arrivati
+    // il giro si è fermato a metà per tre giorni (login, captcha) ma i pacchi li aveva già portati: i dati non sono vecchi
+    expect([d(3, "2026-11-23"), d(null, "2026-11-23")]).toEqual([null, null]);
+    expect([quantoFa(0), quantoFa(1), quantoFa(3), quantoFa(null)]).toEqual(["oggi", "ieri", "3 giorni fa", "mai"]);
+  });
+
+  it("la soglia è quella del registro di completezza: un giro porta i pacchi fino al giorno prima", () => {
+    const portale = DOMINI.find((d) => d.id === "portale")!;
+    // giro fatto il 10: pacchi fino al 9. Il registro e il semaforo cambiano lo stesso giorno
+    for (const g of ["10", "11", "12", "13", "14"]) {
+      const giorni = giorniDalGiro("2026-11-10T13:10:00Z", `2026-11-${g}`);
+      expect(cellaGiorni(portale, "2026-11", `2026-11-${g}`, "2026-11-09").stato === "mancante", g).toBe(giroFermo(giorni));
+    }
+    expect([giroFermo(2), giroFermo(3), giroFermo(null)]).toEqual([false, true, true]);
+  });
+  it("i giorni sono quelli del calendario di Roma, non le 24 ore", () => {
+    // giro alle 23:30 di Roma del 10 dicembre, guardato la mattina dopo
+    expect([giorniDalGiro("2026-12-10T22:30:00Z", "2026-12-11"), giorniDalGiro("2026-12-10T23:30:00Z", "2026-12-11"), giorniDalGiro(null, "2026-12-11")]).toEqual([1, 0, null]);
+    // cambio dell'ora di ottobre: resta un giorno
+    expect(giorniDalGiro("2026-10-24T12:00:00Z", "2026-10-25")).toBe(1);
   });
 
   it("con una data la risposta è sulle ultime settimane, e i buchi vecchi si contano a parte", () => {
