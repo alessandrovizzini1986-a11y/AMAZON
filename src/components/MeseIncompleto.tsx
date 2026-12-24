@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { registroCompletezza } from "@/lib/completezza";
-import { fraseMese, hrefBuco, type IdDominio } from "@/domain/completezza";
+import { fraseMese, hrefBuco, nonLettiInParole, type IdDominio } from "@/domain/completezza";
 import { etichettaMese } from "@/lib/mesi";
 
 /**
@@ -11,7 +11,8 @@ export async function MeseIncompleto({ mesi, domini, cosa = "i numeri di questo 
   const r = await registroCompletezza().catch(() => null);
   if (!r) return null;
   const righe = mesi.map((m) => ({ m, frasi: fraseMese(r.righe, m, domini) })).filter((x) => x.frasi.length);
-  if (!righe.length) return null;
+  const nonLetti = nonLettiInParole(r.nonLetti, domini);
+  if (!righe.length && !nonLetti) return null;
   const rosso = righe.some((x) => x.frasi.some((f) => f.stato === "mancante"));
   return (
     <div className={`rounded-card border px-4 py-3 text-sm ${rosso ? "border-danger/40 bg-danger-soft" : "border-warn/40 bg-warn-soft"}`} role="note">
@@ -23,6 +24,7 @@ export async function MeseIncompleto({ mesi, domini, cosa = "i numeri di questo 
           ))}.
         </p>
       ))}
+      {nonLetti && <p className="mb-1 last:mb-0"><b>Adesso non riesco a leggere: {nonLetti}.</b> Non so dire se per questi dati manca qualcosa: riprova tra qualche minuto.</p>}
       <p className="mt-1 text-xs text-ink-muted">Dettaglio, scadenze e chi deve dare ogni dato nel <Link className="underline" href="/caricamenti?sezione=registro#registro">registro di completezza</Link>.</p>
     </div>
   );

@@ -1,5 +1,5 @@
 import { registroCompletezza } from "@/lib/completezza";
-import { fraseMese, rigaAvvisi, type IdDominio } from "@/domain/completezza";
+import { fraseMese, nonLettiInParole, rigaAvvisi, type IdDominio } from "@/domain/completezza";
 import { etichettaMese } from "@/lib/mesi";
 import { MeseIncompleto } from "@/components/MeseIncompleto";
 
@@ -9,7 +9,8 @@ import { MeseIncompleto } from "@/components/MeseIncompleto";
  */
 export async function AvvisiMese({ mese, domini, cosa, altro = [], children }: { mese: string; domini: IdDominio[]; cosa: string; altro?: string[]; children?: React.ReactNode }) {
   const r = await registroCompletezza().catch(() => null);
-  const riga = rigaAvvisi(etichettaMese(mese), r && fraseMese(r.righe, mese, domini), altro);
+  const nonLetti = r && nonLettiInParole(r.nonLetti, domini);
+  const riga = rigaAvvisi(etichettaMese(mese), r && fraseMese(r.righe, mese, domini), nonLetti ? [...altro, `adesso non riesco a leggere ${nonLetti}`] : altro);
   if (!riga) return null;
   return (
     <details className={`rounded-card border px-4 py-3 text-sm ${riga.rosso ? "border-danger/40 bg-danger-soft" : "border-warn/40 bg-warn-soft"}`}>

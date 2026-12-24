@@ -3,6 +3,8 @@ import { caricamenti } from "@/lib/caricamenti";
 import { registroCompletezza, type Registro } from "@/lib/completezza";
 import { dataLeggibile } from "@/domain/semafori";
 
+const RIQUADRO = "rounded-control border border-warn bg-warn-soft px-4 py-3 text-sm text-warn";
+
 /**
  * Un avviso solo per i dati mancanti o vecchi (review del 15/12/2026: «alert unico per dati mancanti critici»): i file che
  * non sono mai arrivati o sono in ritardo, dalla stessa regola di Archivio → Caricamenti (le scadenze del registro di
@@ -13,10 +15,14 @@ export async function AvvisoDatiMancanti({ registro }: { registro?: Registro | n
   const letto = registro === undefined ? await registroCompletezza().catch(() => null) : registro;
   const tutti = letto && (await caricamenti(letto).catch(() => null));
   // non letto non vuol dire «non manca niente»
-  if (!tutti) return <p className="rounded-control border border-warn bg-warn-soft px-4 py-3 text-sm text-warn">Non sono riuscito a controllare se manca qualche dato: ricarica la pagina.</p>;
-  const mancano = tutti.filter((c) => !c.senzaScadenza && (c.stato === "nd" || c.stato === "guarda" || c.stato === "rosso"));
-  if (!mancano.length) return null;
+  if (!tutti) return <p className={RIQUADRO}>Non sono riuscito a controllare se manca qualche dato: ricarica la pagina.</p>;
+  const mancano = tutti.filter((c) => !c.senzaScadenza && !c.nonControllato && (c.stato === "nd" || c.stato === "guarda" || c.stato === "rosso"));
+  const boh = tutti.filter((c) => c.nonControllato);
+  const nonControllati = boh.length > 0 && <p className={RIQUADRO}>Adesso non riesco a controllare se {boh.length === 1 ? "è arrivato" : "sono arrivati"}: {boh.map((c) => c.file).join(" · ")}. Riprova tra qualche minuto.</p>;
+  if (!mancano.length) return nonControllati || null;
   return (
+    <>
+    {nonControllati}
     <details className="rounded-control border border-warn bg-warn-soft px-4 py-3 text-sm text-warn">
       <summary className="cursor-pointer font-semibold">Dati mancanti o vecchi: {mancano.length} file — i numeri che ne dipendono sono parziali o stimati</summary>
       <ul className="mt-2 flex flex-col gap-1 text-ink">
@@ -31,5 +37,6 @@ export async function AvvisoDatiMancanti({ registro }: { registro?: Registro | n
       </ul>
       <p className="mt-2 text-xs">Elenco completo con le date in <Link className="underline" href="/caricamenti">Archivio → Caricamenti</Link>.</p>
     </details>
+    </>
   );
 }

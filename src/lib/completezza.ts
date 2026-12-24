@@ -1,11 +1,11 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
-import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
+import { tieniSeCompleto } from "@/lib/tieniSeCompleto";
+import { versioneDati } from "@/lib/versioneDati";
 import {
   CASELLE_GLS, DOMINI, DOMINIO, cellaFileGls, cellaGiorni, cellaMese, giornoSpostato, meseDi, meseSpostato, responsabili, ultimoGiorno,
   type Cella, type IdDominio, type RigaRegistro,
@@ -20,16 +20,19 @@ export type Registro = {
   responsabili: Partial<Record<IdDominio, string>>;
   /** station senza dispositivi Telepass in nessuna elaborazione dell'anno: lì il pedaggio è zero vero, non un buco */
   senzaTelepass: string[];
+  /** i dati che in questo momento non si sono letti: le loro righe non ci sono, e «ci sono tutti» non si può dire */
+  nonLetti: IdDominio[];
 };
 
 /**
  * Registro di completezza: per ogni dato del sito, station e mese dell'anno, se c'è, se è atteso o se manca (regole in
  * src/domain/completezza.ts). Solo somme e massimi fatti dal database: al sito arrivano poche centinaia di righe.
- * Si tiene in cache finché non cambiano i dati (versioneDati), al massimo un'ora.
+ * Si tiene in cache finché non cambiano i dati (versioneDati), al massimo un'ora; letto a metà, solo tre minuti
+ * (`tieniSeCompleto`): un errore passeggero non deve restare un'ora in tutte le pagine.
  */
 export async function registroCompletezza(oggi = oggiRoma()): Promise<Registro> {
   const v = await versioneDati();
-  return unstable_cache(() => calcola(oggi), ["completezza", "2", oggi, v], { revalidate: CACHE_MAX_SECONDI })();
+  return tieniSeCompleto(["completezza", "3", oggi, v], () => calcola(oggi), (r) => !r.nonLetti.length, ["completezza"]);
 }
 
 async function calcola(oggi: string): Promise<Registro> {
@@ -37,33 +40,36 @@ async function calcola(oggi: string): Promise<Registro> {
   // tutto l'anno (per «manca dal …») più dicembre dell'anno prima, perché a gennaio servono i mesi dell'anno prima
   const primo = `${anno - 1}-12`;
   const mesi: string[] = [];
+  // una lettura che non riesce non è un dato che manca: quei dati escono dal registro e lo si dice
+  const nonLetti = new Set<IdDominio>();
+  const leggi = async <T,>(domini: IdDominio[], f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { for (const d of domini) nonLetti.add(d); return vuoto; } };
   for (let m = primo; m <= meseOggi; m = meseSpostato(m, 1)) mesi.push(m);
   const [track, fileTrack, gls, buste, fatt, portale, q8, tp, tele, cons, adit, pay, resp, utentiPortale, harmony, incentivi, stagione, certificati, oreAdecco, fileGls] = await Promise.all([
-    prova(() => db.trackingPersonaMese.groupBy({ by: ["mese", "station", "gruppo"], where: { mese: { gte: primo } } }), []),
-    prova(() => db.presenzeFile.groupBy({ by: ["tipo", "station"], where: { anno, mese: Number(meseOggi.slice(5)), tipo: { in: ["TRACKING_SIC", "TRACKING_STD"] } } }), []),
-    prova(() => db.stimaCosti.groupBy({ by: ["mese"], where: { popolazione: "GLS", mese: { gte: primo } } }), []),
-    prova(() => db.bustaCedolino.groupBy({ by: ["gruppo", "station", "meseBusta"], where: { meseBusta: { gte: primo } } }), []),
-    prova(() => db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { gte: anno - 1 } }, _max: { data: true } }), []),
-    prova(() => db.$queryRaw<{ st: string; m: string; fino: string }[]>`select stazione as st, left(data, 7) as m, max(data) as fino from "VolumeStazioneGiorno" where data >= ${`${primo}-01`} group by 1, 2`, []),
-    prova(() => db.$queryRaw<{ st: string | null; m: string; fino: string }[]>`select station as st, left(giorno, 7) as m, max(giorno) as fino from "Q8Transazione" where giorno >= ${`${primo}-01`} group by 1, 2`, []),
-    prova(() => db.telepassRun.findMany({ where: { anno: { gte: anno - 1 } }, select: { anno: true, mese: true, totaliJson: true } }), []),
-    prova(() => db.telematicaScarico.findMany({ where: { giorno: { gte: `${primo}-01` } }, select: { giorno: true } }), []),
-    prova(() => db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "cdc"], where: { anno: { gte: anno - 1 } } }), []),
-    prova(() => db.aditRiga.groupBy({ by: ["meseCompetenza"], where: { meseCompetenza: { gte: primo } } }), []),
-    prova(() => db.payrollRiga.groupBy({ by: ["mesePaga"], where: { mesePaga: { gte: primo } } }), []),
+    leggi(["presenze-sic", "presenze-std"], () => db.trackingPersonaMese.groupBy({ by: ["mese", "station", "gruppo"], where: { mese: { gte: primo } } }), []),
+    leggi(["presenze-sic", "presenze-std"], () => db.presenzeFile.groupBy({ by: ["tipo", "station"], where: { anno, mese: Number(meseOggi.slice(5)), tipo: { in: ["TRACKING_SIC", "TRACKING_STD"] } } }), []),
+    leggi(["presenze-gls"], () => db.stimaCosti.groupBy({ by: ["mese"], where: { popolazione: "GLS", mese: { gte: primo } } }), []),
+    leggi(["buste-sic", "buste-std"], () => db.bustaCedolino.groupBy({ by: ["gruppo", "station", "meseBusta"], where: { meseBusta: { gte: primo } } }), []),
+    leggi(["fatturato"], () => db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { gte: anno - 1 } }, _max: { data: true } }), []),
+    leggi(["portale"], () => db.$queryRaw<{ st: string; m: string; fino: string }[]>`select stazione as st, left(data, 7) as m, max(data) as fino from "VolumeStazioneGiorno" where data >= ${`${primo}-01`} group by 1, 2`, []),
+    leggi(["carburante"], () => db.$queryRaw<{ st: string | null; m: string; fino: string }[]>`select station as st, left(giorno, 7) as m, max(giorno) as fino from "Q8Transazione" where giorno >= ${`${primo}-01`} group by 1, 2`, []),
+    leggi(["pedaggi"], () => db.telepassRun.findMany({ where: { anno: { gte: anno - 1 } }, select: { anno: true, mese: true, totaliJson: true } }), []),
+    leggi(["telematica"], () => db.telematicaScarico.findMany({ where: { giorno: { gte: `${primo}-01` } }, select: { giorno: true } }), []),
+    leggi(["consuntivo"], () => db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "cdc"], where: { anno: { gte: anno - 1 } } }), []),
+    leggi(["adit"], () => db.aditRiga.groupBy({ by: ["meseCompetenza"], where: { meseCompetenza: { gte: primo } } }), []),
+    leggi(["payroll"], () => db.payrollRiga.groupBy({ by: ["mesePaga"], where: { mesePaga: { gte: primo } } }), []),
     prova(() => getConfigStringArray("completezza.responsabili"), [] as string[]),
     prova(() => getConfigStringArray("portale.utenti"), [] as string[]),
-    prova(() => db.$queryRaw<{ st: string; m: string; fino: string; da: string }[]>`select stazione as st, left(data, 7) as m, max(data) as fino, (select min(data) from "HarmonyGiorno" h where h.stazione = g.stazione) as da from "HarmonyGiorno" g where data >= ${`${primo}-01`} group by 1, 2`, []),
+    leggi(["harmony"], () => db.$queryRaw<{ st: string; m: string; fino: string; da: string }[]>`select stazione as st, left(data, 7) as m, max(data) as fino, (select min(data) from "HarmonyGiorno" h where h.stazione = g.stazione) as da from "HarmonyGiorno" g where data >= ${`${primo}-01`} group by 1, 2`, []),
     // fatture «Incentivo stagionale»: la riga porta la domenica della settimana servita, che arriva fino al sabato dopo
-    prova(() => db.$queryRaw<{ st: string; m: string; fino: Date }[]>`select l.ds as st, to_char(l.data + interval '6 day', 'YYYY-MM') as m, max(l.data + interval '6 day') as fino from "AmazonInvoiceLine" l where l.descrizione = 'Incentivo stagionale' and l.data >= ${new Date(`${primo}-01T00:00:00Z`)} group by 1, 2`, []),
-    prova(async () => (await import("@/lib/incentivi/dati")).parametriStagione(), null),
-    prova(() => db.certificatiImport.findMany({ select: { rilascioDa: true, rilascioA: true } }), []),
-    prova(() => db.adeccoOreGiorno.groupBy({ by: ["mese"], where: { mese: { gte: primo } } }), []),
-    // le stesse caselle di GLS → File GLS; null = non letti: le righe di GLS non si scrivono, invece di dire che manca tutto
-    prova(async () => (await import("@/lib/gls/file")).fileGlsDal(`${primo}-01`, oggi), null),
+    leggi(["incentivi"], () => db.$queryRaw<{ st: string; m: string; fino: Date }[]>`select l.ds as st, to_char(l.data + interval '6 day', 'YYYY-MM') as m, max(l.data + interval '6 day') as fino from "AmazonInvoiceLine" l where l.descrizione = 'Incentivo stagionale' and l.data >= ${new Date(`${primo}-01T00:00:00Z`)} group by 1, 2`, []),
+    leggi(["incentivi"], async () => (await import("@/lib/incentivi/dati")).parametriStagione(), null),
+    leggi(["certificati"], () => db.certificatiImport.findMany({ select: { rilascioDa: true, rilascioA: true } }), []),
+    leggi(["ore-adecco"], () => db.adeccoOreGiorno.groupBy({ by: ["mese"], where: { mese: { gte: primo } } }), []),
+    // le stesse caselle di GLS → File GLS
+    leggi(["mandati-gls", "file-gls"], async () => (await import("@/lib/gls/file")).fileGlsDal(`${primo}-01`, oggi), null),
   ]);
   // primo mese con dati di ogni tipo (in assoluto): prima il sito non li raccoglieva
-  const [inizi] = await Promise.all([prova(() => db.$queryRaw<{ k: string; m: string | null }[]>`
+  const inizi = await leggi(DOMINI.map((d) => d.id), () => db.$queryRaw<{ k: string; m: string | null }[]>`
     select 'presenze-sic' as k, min(mese) as m from "TrackingPersonaMese" where gruppo = 'SIC'
     union all select 'presenze-std', min(mese) from "TrackingPersonaMese" where gruppo = 'STD'
     union all select 'presenze-gls', min(mese) from "StimaCosti" where popolazione = 'GLS'
@@ -82,7 +88,7 @@ async function calcola(oggi: string): Promise<Registro> {
     union all select 'fatturato', min(anno * 100 + mese)::text from "AmazonInvoiceLine"
     union all select 'harmony', min(data) from "HarmonyGiorno"
     union all select 'certificati', min("rilascioDa") from "CertificatiImport"
-    union all select 'incentivi', to_char(min(data), 'YYYY-MM-DD') from "AmazonInvoiceLine" where descrizione = 'Incentivo stagionale' and data >= '2026-10-01'`, [])]);
+    union all select 'incentivi', to_char(min(data), 'YYYY-MM-DD') from "AmazonInvoiceLine" where descrizione = 'Incentivo stagionale' and data >= '2026-10-01'`, []);
   const inizio = new Map(inizi.map((r) => [r.k, !r.m ? null : /^\d{6}$/.test(r.m) ? `${r.m.slice(0, 4)}-${r.m.slice(4)}` : r.m.slice(0, 7)]));
 
   const righe: RigaRegistro[] = [];
@@ -187,5 +193,5 @@ async function calcola(oggi: string): Promise<Registro> {
     if (u.length) nomi.portale = u.map((x) => `${x.firstName} ${x.lastName}`.trim()).join(", ");
   }
   righe.sort((a, b) => DOMINI.findIndex((d) => d.id === a.dominio) - DOMINI.findIndex((d) => d.id === b.dominio));
-  return { oggi, mesi, mostrati: mesi.slice(-4), righe, responsabili: nomi, senzaTelepass };
+  return { oggi, mesi, mostrati: mesi.slice(-4), righe: righe.filter((x) => !nonLetti.has(x.dominio)), responsabili: nomi, senzaTelepass: nonLetti.has("pedaggi") ? [] : senzaTelepass, nonLetti: [...nonLetti] };
 }

@@ -250,7 +250,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
         </Riquadro>
       </div>
 
-      <Riquadro id="manca" domanda={`Cosa manca o scade a ${ds}?`} risposta={ciechi.length || scadenze.length || (man && man.rinnovi) ? undefined : "Niente oltre la scadenza: nessun dato della station manca, e non ci sono scadenze dei mezzi nelle prossime 8 settimane."}
+      <Riquadro id="manca" domanda={`Cosa manca o scade a ${ds}?`} risposta={ciechi.length || scadenze.length || (man && man.rinnovi) ? undefined : d.controlli.datiNonLetti ? `Tra i dati che ho letto non manca niente, ma adesso non riesco a leggere ${d.controlli.datiNonLetti}.` : "Niente oltre la scadenza: nessun dato della station manca, e non ci sono scadenze dei mezzi nelle prossime 8 settimane."}
         guida={<Guida cosa="I dati della station che mancano oltre la scadenza, le scadenze dei suoi mezzi (bollo, revisione, assicurazione scritti nella scheda) e i contratti STD da rinnovare per coprire le rotte." da="Registro di completezza, Mezzi, Persone per le rotte" come="Un dato manca quando la sua scadenza è passata (stesse regole del Registro). Scadenze dei mezzi: bollo, revisione e assicurazione nelle prossime 8 settimane. Rinnovi: quanti dei contratti STD in scadenza servono come minimo." perche="Sono le cose della station che non si sistemano da sole." />}
         approfondisci={[{ href: "/caricamenti?sezione=registro", testo: "Registro di completezza" }, { href: "/home", testo: "Da fare" }, { href: "/controlli", testo: "Controlli" }]}>
         {(ciechi.length > 0 || scadenze.length > 0 || (man && man.rinnovi > 0)) && (

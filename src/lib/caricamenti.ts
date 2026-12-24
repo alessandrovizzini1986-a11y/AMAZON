@@ -16,7 +16,9 @@ export type Caricamento = { id: string; gruppo: string; file: string; ogni: stri
   /** nessuno ha deciso entro quando deve arrivare: si dice solo «fino al», mai «indietro» o «mai caricato» nei conti */
   senzaScadenza?: true;
   /** il sito non è riuscito a leggere fino a dove arriva */
-  nonLetto?: true };
+  nonLetto?: true;
+  /** il registro non ha letto quel dato: se è in ritardo adesso non si sa, e non conta né tra i file indietro né tra quelli a posto */
+  nonControllato?: true };
 const mm = (a: number, m: number) => `${a}-${String(m).padStart(2, "0")}`;
 const g = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
@@ -29,7 +31,7 @@ const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { retu
  * lo stato da lì, con le scadenze confermate dal titolare (`statoArrivo`); gli altri hanno la loro tolleranza in giorni. Il
  * registro lo passa chi chiama: qui non si rilegge.
  */
-export async function caricamenti(registro: Pick<Registro, "oggi" | "righe">): Promise<Caricamento[]> {
+export async function caricamenti(registro: Pick<Registro, "oggi" | "righe" | "nonLetti">): Promise<Caricamento[]> {
   const oggi = registro.oggi;
   const [certificati, busteSic, busteStd, scheda, organico, std, payroll, payrollGls, adit, cons, fatt, fc, fcFile, q8, tp, track, areaC, tele, cdl, mog, oreAdecco, fattNol, presenze, portale, harmony, mandati, gls] = await Promise.all([
     prova(() => db.certificatiImport.aggregate({ _max: { rilascioA: true } })),
@@ -53,9 +55,10 @@ export async function caricamenti(registro: Pick<Registro, "oggi" | "righe">): P
   const metti = ({ tolleranza, dati, casella, ...c }: Omit<Caricamento, "stato" | "scadenza" | "nota"> & ({ tolleranza: number; dati?: undefined; casella?: undefined } | { dati: IdDominio[]; casella?: Casella; tolleranza?: undefined })) => {
     if (!dati) { r.push({ ...c, stato: statoCaricamento(c.finoA, oggi, tolleranza), scadenza: `uno nuovo entro ${tolleranza} giorni` }); return; }
     const a = statoArrivo(registro.righe, dati, oggi, casella), scadenza = scadenzaBreve(dati[0]);
-    if (c.finoA === null) r.push({ ...c, stato: "nd", scadenza });
-    // il registro non ha letto quel dato: non si può dire che è a posto
-    else r.push({ ...c, stato: !a || a.indietro ? "guarda" : "ok", scadenza, nota: a ? a.nota : "non sono riuscito a controllare la scadenza: ricarica la pagina" });
+    // il registro non ha letto quel dato: non si può dire né che è a posto né che è indietro, e nemmeno che non è mai arrivato
+    if (dati.some((d) => registro.nonLetti.includes(d)) || (!a && c.finoA !== null)) r.push({ ...c, stato: "ok", nonControllato: true, scadenza, nota: "adesso non riesco a controllare se è in ritardo: riprova tra qualche minuto" });
+    else if (c.finoA === null) r.push({ ...c, stato: "nd", scadenza });
+    else r.push({ ...c, stato: a!.indietro ? "guarda" : "ok", scadenza, nota: a!.nota });
   };
   const P = "Persone", S = "Soldi", M = "Mezzi";
   metti({ id: "buste-sic", gruppo: P, file: "Buste paga SIC (PDF dei LUL, uno per station)", ogni: "mese", finoA: busteSic?._max.meseBusta ?? null, dati: ["buste-sic"], chi: "sessione", href: "/personale-buste/archivio?vista=persone", dove: "Li dai a Claude in sessione: li legge, li archivia e ti rende i PDF ripuliti",
@@ -96,7 +99,7 @@ export async function caricamenti(registro: Pick<Registro, "oggi" | "righe">): P
     guida: { cosa: "Il giorno dell'ultimo file di forecast caricato.", da: "il file di forecast di Amazon", come: "Data dell'ultimo caricamento.", perche: "Dice le rotte previste e la rotta massima delle prossime settimane." } });
   metti({ id: "portale-amazon", gruppo: S, file: "Portale Amazon: pacchi, DNR, rotte e fatture (giro del portale)", ogni: "giorno", finoA: portale?._max.data ?? null, dati: ["portale"], chi: "tu", href: "/portale-amazon", dove: `${percorsoMenu("/portale-amazon")} (preferito «FleetDSP – Giro portale»)`,
     guida: { cosa: "L'ultimo giorno con i pacchi del portale Amazon.", da: "il giro del portale Amazon", come: "Giorno più recente tra i pacchi per station.", perche: "Dà i pacchi del costo per pacco e i DNR dei driver; il portale tiene le rotte solo 92 giorni, quindi il giro va fatto ogni giorno." } });
-  metti({ id: "mandato-gls", gruppo: S, file: "Mandato GLS E3 (E3_AL_ggmmaa.txt): rotte e volumi di GLS", ogni: "giorno", finoA: mandati?._max.data ?? null, dati: ["mandati-gls"], chi: "tu", href: "/costi/gls/mandati", dove: percorsoMenu("/costi/gls/mandati"),
+  metti({ id: "mandato-gls", gruppo: S, file: "Mandato GLS E3 (E3_AL_ggmmaa.txt): rotte e volumi di GLS", ogni: "giorno", finoA: mandati?._max.data ?? null, dati: ["mandati-gls"], casella: "MANDATO", chi: "tu", href: "/costi/gls/mandati", dove: percorsoMenu("/costi/gls/mandati"),
     guida: { cosa: "L'ultimo giorno dei mandati GLS caricati.", da: "il file di testo del mandato: GLS lo emette ogni giorno e, a fine mese, per tutto il mese", come: "Ultimo giorno con una riga del mandato. Quali giorni mancano in mezzo si vede in File GLS.", perche: "Dai mandati vengono le rotte di GLS: senza, il costo per rotta di GLS non si può dire." } });
   // i file del giorno di GLS, uno per uno: stesse caselle e stesse regole di File GLS (il mandato ha la sua riga qui sopra)
   for (const t of CASELLE_GLS["file-gls"]) metti({ id: `gls-${t.toLowerCase()}`, gruppo: S, file: `${NOME_TIPO[t]} di GLS`, ogni: "giorno", finoA: gls?.find((x) => x.tipo === t)?._max.al ?? null, dati: ["file-gls"], casella: t, chi: "tu", href: "/gls/file#manca", dove: percorsoMenu("/gls/file"),

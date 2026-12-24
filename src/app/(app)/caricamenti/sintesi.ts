@@ -1,4 +1,4 @@
-import { DOMINI, DOMINIO, puntiCiechi, type RigaRegistro } from "@/domain/completezza";
+import { DOMINI, DOMINIO, puntiCiechi, type IdDominio, type RigaRegistro } from "@/domain/completezza";
 import type { Livello } from "@/domain/semafori";
 
 /**
@@ -22,7 +22,8 @@ export type ContoRegistro = {
   utili: number;
 };
 export type SintesiRegistro = ContoRegistro & {
-  perGruppo: (ContoRegistro & { gruppo: GruppoRegistro })[];
+  /** `nonLetti` = dati di quella parte che adesso non si leggono: le loro righe non sono nei conti */
+  perGruppo: (ContoRegistro & { gruppo: GruppoRegistro; nonLetti: number })[];
   /** nomi dei dati con almeno un punto cieco, nell'ordine del registro */
   datiCiechi: string[];
 };
@@ -38,11 +39,11 @@ function conta(righe: RigaRegistro[], corrente: string): ContoRegistro {
 }
 
 /** I numeri del registro di completezza: in tutto e per parte del sito. `corrente` = il mese in corso (AAAA-MM). */
-export function sintesiRegistro(righe: RigaRegistro[], corrente: string): SintesiRegistro {
+export function sintesiRegistro(righe: RigaRegistro[], corrente: string, nonLetti: readonly IdDominio[] = []): SintesiRegistro {
   const conCiechi = new Set(puntiCiechi(righe).map((r) => r.dominio));
   return {
     ...conta(righe, corrente),
-    perGruppo: GRUPPI_REGISTRO.map((gruppo) => ({ gruppo, ...conta(righe.filter((r) => DOMINIO[r.dominio]?.gruppo === gruppo), corrente) })),
+    perGruppo: GRUPPI_REGISTRO.map((gruppo) => ({ gruppo, ...conta(righe.filter((r) => DOMINIO[r.dominio]?.gruppo === gruppo), corrente), nonLetti: nonLetti.filter((d) => DOMINIO[d].gruppo === gruppo).length })),
     datiCiechi: DOMINI.filter((d) => conCiechi.has(d.id)).map((d) => d.nome),
   };
 }
@@ -50,20 +51,24 @@ export function sintesiRegistro(righe: RigaRegistro[], corrente: string): Sintes
 /** Quante righe hanno il mese oltre la scadenza: la riga «Mancano» in fondo alla griglia dei mesi. */
 export const mancantiNelMese = (righe: RigaRegistro[], mese: string) => righe.filter((r) => r.celle[mese]?.stato === "mancante").length;
 
-export const STATI_FILE = { ok: "A posto", indietro: "Indietro", mai: "Mai caricati", senza: "Senza scadenza" } as const;
+export const STATI_FILE = { ok: "A posto", indietro: "Indietro", mai: "Mai caricati", senza: "Senza scadenza", dubbio: "Non controllati" } as const;
 export type StatoFile = keyof typeof STATI_FILE;
 /** Lo stato di un file con una scadenza: indietro = ultimo periodo vecchio; mai = nessun dato; tutto il resto è a posto. */
 export const statoFile = (livello: Livello): StatoFile => (livello === "guarda" ? "indietro" : livello === "nd" ? "mai" : "ok");
-/** Un file senza una scadenza decisa non è mai «indietro» né «mai caricato»: si dice solo fino a dove arriva. */
-export const statoDi = (x: { stato: Livello; senzaScadenza?: true }): StatoFile => (x.senzaScadenza ? "senza" : statoFile(x.stato));
+type PerStato = { stato: Livello; senzaScadenza?: true; nonControllato?: true };
+/**
+ * Un file senza una scadenza decisa non è mai «indietro» né «mai caricato»: si dice solo fino a dove arriva. «Non controllati» =
+ * il registro adesso non ha letto quel dato: non si sa se è in ritardo, quindi non conta né tra gli indietro né tra quelli a posto.
+ */
+export const statoDi = (x: PerStato): StatoFile => (x.senzaScadenza ? "senza" : x.nonControllato ? "dubbio" : statoFile(x.stato));
 
-/** `tutti` = i file dell'elenco; `conScadenza` = quelli che possono essere a posto, indietro o mai caricati. */
-export type ContoFile = { tutti: number; conScadenza: number; ok: number; indietro: number; mai: number; senza: number };
+/** `tutti` = i file dell'elenco; `conScadenza` = quelli che possono essere a posto, indietro, mai caricati o (adesso) non controllati. */
+export type ContoFile = { tutti: number; conScadenza: number; ok: number; indietro: number; mai: number; senza: number; dubbio: number };
 /** I file seguiti contati per stato: in tutto e per parte del sito (nell'ordine in cui compaiono). */
-export function sintesiFile(file: { gruppo: string; stato: Livello; senzaScadenza?: true }[]): ContoFile & { perGruppo: (ContoFile & { gruppo: string })[] } {
-  const di = (xs: { stato: Livello; senzaScadenza?: true }[]): ContoFile => {
+export function sintesiFile(file: (PerStato & { gruppo: string })[]): ContoFile & { perGruppo: (ContoFile & { gruppo: string })[] } {
+  const di = (xs: PerStato[]): ContoFile => {
     const n = (s: StatoFile) => xs.filter((x) => statoDi(x) === s).length;
-    return { tutti: xs.length, conScadenza: xs.length - n("senza"), ok: n("ok"), indietro: n("indietro"), mai: n("mai"), senza: n("senza") };
+    return { tutti: xs.length, conScadenza: xs.length - n("senza"), ok: n("ok"), indietro: n("indietro"), mai: n("mai"), senza: n("senza"), dubbio: n("dubbio") };
   };
   return { ...di(file), perGruppo: [...new Set(file.map((x) => x.gruppo))].map((gruppo) => ({ gruppo, ...di(file.filter((x) => x.gruppo === gruppo)) })) };
 }

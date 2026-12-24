@@ -64,7 +64,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
   const fattureFinoA = (giorno: string) => dsList.every((ds) => ultimoFatturato(ds) >= giorno);
   const fattureMese = fattureFinoA(fineMese(mese)), fattureMeseDopo = fattureFinoA(fineMese(meseSpostato(mese, 1)));
   const risposte = qui.map((r) => { const contabilita = r.notaCosto.includes("consuntivo"); return rispostaVoce(r, { fattureMese, fattureMeseDopo, contabilita,
-    costoIncompleto: costoIncompleto(r.voce, { mese, dsList, contabilita, versioneContratti, telepass, registro }), nonLetto: nonLette[r.voce] ?? (ultimi ? null : "fino a che giorno arrivano le fatture Amazon") }); });
+    costoIncompleto: costoIncompleto(r.voce, { mese, dsList, contabilita, versioneContratti, telepass, registro: registro?.nonLetti.includes(r.voce === "PEDAGGI" ? "pedaggi" : "carburante") ? null : registro }), nonLetto: nonLette[r.voce] ?? (ultimi ? null : "fino a che giorno arrivano le fatture Amazon") }); });
   // base delle percentuali: fatturato Amazon della stessa DS e dello stesso mese (tutte le DS della pagina per i totali)
   const fattDs = (m: string, ds: string) => fatturato[m]?.[ds] ?? null;
   const fattMese = (m: string) => (fatturato[m] ? dsList.reduce((s, ds) => s + (fatturato[m][ds] ?? 0), 0) : null);

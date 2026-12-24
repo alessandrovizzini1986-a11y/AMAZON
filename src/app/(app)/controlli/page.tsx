@@ -36,7 +36,7 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/controlli" title="Tutti i controlli" subtitle={`Conti fatti alle ${new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}`} />
-      <p className={`-mt-3 text-base font-semibold ${frase.tuttoOk ? "text-ok" : ""}`}>{frase.testo}{ciechi ? <span className="font-normal"> Mancano dati che dovevano già esserci: <Link className="text-brand underline" href="/caricamenti?sezione=registro#punti-ciechi">vedi quali ({ciechi})</Link>. I numeri che ne dipendono sono stime.</span> : ciechi === null ? <span className="font-normal"> Il registro di completezza non è stato letto.</span> : null}</p>
+      <p className={`-mt-3 text-base font-semibold ${frase.tuttoOk ? "text-ok" : ""}`}>{frase.testo}{ciechi ? <span className="font-normal"> Mancano dati che dovevano già esserci: <Link className="text-brand underline" href="/caricamenti?sezione=registro#punti-ciechi">vedi quali ({ciechi})</Link>. I numeri che ne dipendono sono stime.</span> : ciechi === null ? <span className="font-normal"> Non sono riuscito a leggere tutto il registro di completezza: non so dire se manca qualche dato.</span> : null}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tessere.map((t) => <NumeroDettaglio key={t.l} etichetta={LIVELLI[t.l]} valore={t.v} href={filtro === t.l ? "/controlli#elenco" : `/controlli?livello=${t.l}#elenco`} attivo={filtro === t.l} anteprima={t.v <= 15 ? anteprima(t.l) : undefined} totaleRighe={t.v} tono={t.v ? t.t : undefined} guida={t.g} />)}
       </div>

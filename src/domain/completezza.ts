@@ -191,7 +191,9 @@ export function cellaFileGls(mese: string, oggi: string, giorni: readonly Giorno
   }
   const file = conBuchi.reduce((t, g) => t + mancano(g).length, 0), dal = conBuchi[0].giorno;
   const quali = (Object.keys(perFile) as Casella[]).map((c) => NOME_TIPO[c].toLowerCase()).join(", ");
-  return { stato: "mancante", finoAl, scadenza, dovutoIl: dovutoIlGls(dal, festivi), perFile, nota: `${file === 1 ? `manca un file, del ${gma(dal)}` : conBuchi.length === 1 ? `mancano ${file} file del ${gma(dal)}` : `mancano ${file} file in ${conBuchi.length} giorni, dal ${gma(dal)}`}: ${quali}` };
+  // ogni file che manca ha il suo ultimo giorno dovuto: per chi guarda il dato intero sono solo buchi più vecchi
+  const buco = Object.values(perFile).every((x) => x.buco);
+  return { stato: "mancante", finoAl, scadenza, dovutoIl: dovutoIlGls(dal, festivi), perFile, ...(buco ? { buco: true as const } : {}), nota: `${file === 1 ? `manca un file, del ${gma(dal)}` : conBuchi.length === 1 ? `mancano ${file} file del ${gma(dal)}` : `mancano ${file} file in ${conBuchi.length} giorni, dal ${gma(dal)}`}: ${quali}` };
 }
 
 /** Il peggiore tra più celle, per i riepiloghi: mancante > utile > atteso > parziale > ok > prima. */
@@ -220,7 +222,6 @@ export function responsabili(righe: string[]): Partial<Record<IdDominio, string>
 /** La scadenza in poche parole, senza la spiegazione che segue: «ogni giorno entro 7 giorni», «entro il 27 del mese dopo». */
 export const scadenzaBreve = (id: IdDominio) => DOMINIO[id].regola.split(/[;:(]/)[0].split(", ")[0].trim();
 
-/** `mai` = il sito non ha mai ricevuto questo dato: manca da sempre, non da un mese preciso. */
 /** I dati la cui pagina sa aprirsi sul mese che manca (`?mese=`): senza, un buco del mese scorso aprirebbe il mese in corso. */
 const APRE_IL_MESE = new Set<IdDominio>(["telematica", "presenze-sic", "presenze-std", "mandati-gls", "file-gls"]);
 /** Dove si rimedia a un dato che manca, sul mese che manca se la pagina lo legge. */
@@ -231,6 +232,7 @@ export function hrefBuco(id: IdDominio, mese?: string | null): string {
   return `${pagina}?mese=${mese}${ancora ? `#${ancora}` : ""}`;
 }
 
+/** `mai` = il sito non ha mai ricevuto questo dato: manca da sempre, non da un mese preciso. */
 export type RigaRegistro = { dominio: IdDominio; station: string; celle: Record<string, Cella>; mancaDal: string | null; mai: boolean };
 
 /** Punti ciechi: righe (dato × station) con almeno un mese mancante. Zero problemi solo se zero punti ciechi. */
@@ -278,6 +280,17 @@ export function rigaAvvisi(nomeMese: string, frasi: { testo: string; stato: Stat
 }
 
 const elenco = (xs: readonly string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+/**
+ * I dati del registro che adesso non si riescono a leggere, in parole («Mandati GLS e File del giorno di GLS»). Le loro righe
+ * nel registro non ci sono: finché mancano non si dice «ci sono tutti». `domini` = solo quelli che interessano alla pagina.
+ * null = si è letto tutto.
+ */
+export function nonLettiInParole(nonLetti: readonly IdDominio[], domini?: readonly IdDominio[]): string | null {
+  const miei = DOMINI.filter((d) => nonLetti.includes(d.id) && (!domini || domini.includes(d.id))).map((d) => d.nome);
+  return !miei.length ? null : miei.length > 4 ? `${miei.slice(0, 3).join(", ")} e altri ${miei.length - 3} dati` : elenco(miei);
+}
+/** Quanti punti ciechi, o null se non se ne vede nessuno ma qualche dato non si è letto: lì lo zero non si sa. */
+export const quantiCiechi = (r: { righe: RigaRegistro[]; nonLetti: readonly IdDominio[] }): number | null => { const n = puntiCiechi(r.righe).length; return n || !r.nonLetti.length ? n : null; };
 /** Come si chiama ogni dato quando un file ne riempie due (il tracking salvato con Fine mese). */
 const PARTE: Partial<Record<IdDominio, string>> = { "presenze-sic": "dipendenti", "presenze-std": "somministrati" };
 export type Arrivo = { indietro: boolean; nota: string | null };
@@ -287,19 +300,29 @@ export type Arrivo = { indietro: boolean; nota: string | null };
  * sola). Si guarda **solo l'ultimo periodo dovuto** di ogni station: basta una station senza, e la nota dice quale e cosa manca.
  * Un buco più vecchio non fa di un file un file indietro: la nota lo dice e manda al registro. `file` = un file solo dei file
  * del giorno di GLS. null = il registro non ha quel dato: non si può dire.
+ *
+ * Q8: il file è uno per tutta la flotta e arriva una volta al mese. Se i rifornimenti di tutte le station insieme arrivano in
+ * fondo al mese il file c'è tutto, e una station che negli ultimi giorni non ha fatto rifornimento non è un file che manca
+ * (la stessa regola di Carburante e km, con la stessa tolleranza: conta un distacco di tre giorni o più).
  */
 export function statoArrivo(righe: readonly RigaRegistro[], domini: readonly IdDominio[], oggi: string, file?: Casella): Arrivo | null {
   const mie = righe.filter((r) => domini.includes(r.dominio));
   if (!mie.length) return null;
   const manca = (c: Cella) => c.stato === "mancante" && (!file || !!c.perFile?.[file]);
   const dovuta = (d: Dominio, c: Cella) => c.stato !== "prima" && (d.tipo === "mese" || d.scadenza ? oggi > c.scadenza : c.stato !== "atteso");
-  const note: string[] = [];
+  const note: string[] = [], sapere: string[] = [];
   let vecchi = false;
   for (const id of domini) {
-    const d = DOMINIO[id], sue = mie.filter((r) => r.dominio === id), perche = new Map<string, string[]>();
+    const d = DOMINIO[id], sue = mie.filter((r) => r.dominio === id), perche = new Map<string, string[]>(), fermi = new Map<string, string[]>();
+    const finoTutte = sue.flatMap((r) => Object.values(r.celle)).map((c) => c.finoAl ?? "").sort().at(-1) ?? "";
     for (const r of sue) {
       const mesi = Object.keys(r.celle).sort().reverse(), ultimo = mesi.find((m) => dovuta(d, r.celle[m])), c = ultimo ? r.celle[ultimo] : null;
       if (!c || !manca(c) || (file ? c.perFile![file]!.buco : c.buco)) { vecchi ||= mesi.some((m) => manca(r.celle[m])); continue; }
+      if (id === "carburante" && c.finoAl && finoTutte > giornoSpostato(ultimoGiorno(ultimo!), -3)) {
+        fermi.set(c.finoAl, [...(fermi.get(c.finoAl) ?? []), r.station]);
+        vecchi ||= mesi.some((m) => m < ultimo! && manca(r.celle[m]));
+        continue;
+      }
       const pf = file && c.perFile![file]!;
       // dati a giorni: dove si ferma davvero, anche se è un mese prima
       const fermo = d.tipo === "giorno" ? mesi.filter((m) => m <= ultimo!).map((m) => r.celle[m].finoAl).find((x) => !!x) : null;
@@ -308,8 +331,10 @@ export function statoArrivo(righe: readonly RigaRegistro[], domini: readonly IdD
       perche.set(t, [...(perche.get(t) ?? []), r.station]);
     }
     const parti = [...perche].map(([t, st]) => (st.length === sue.length ? `${t}${st.length > 1 ? " in tutte le station" : ""}` : `${t} per ${elenco(st)}`));
+    if (fermi.size) sapere.push(`il file c'è tutto: ${[...fermi].sort().map(([g, st]) => `l'ultimo rifornimento di ${elenco(st)} è del ${gma(g)}`).join("; ")}`);
     if (parti.length) note.push(`${domini.length > 1 && PARTE[id] ? `${PARTE[id]}: ` : ""}${parti.join("; ")}`);
   }
   if (note.length) return { indietro: true, nota: note.join(" · ") };
-  return { indietro: false, nota: vecchi ? "arriva fin dove deve, ma prima manca qualcosa: vedi il Registro di completezza" : null };
+  if (vecchi) sapere.unshift("arriva fin dove deve, ma prima manca qualcosa: vedi il Registro di completezza");
+  return { indietro: false, nota: sapere.length ? sapere.join(" · ") : null };
 }

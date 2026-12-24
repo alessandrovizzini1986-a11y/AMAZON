@@ -1,10 +1,10 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
-import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
+import { tieniSeCompleto } from "@/lib/tieniSeCompleto";
+import { versioneDati } from "@/lib/versioneDati";
 import { meseSpostato } from "@/lib/mesi";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { registroCompletezza } from "@/lib/completezza";
-import { DOMINIO, puntiCiechi } from "@/domain/completezza";
+import { DOMINIO, nonLettiInParole, puntiCiechi, quantiCiechi } from "@/domain/completezza";
 import { totaliAConfronto } from "@/lib/riconciliazione";
 import { confrontiMancanti, eccezioni } from "@/domain/raccordo";
 import { doppioni } from "@/lib/doppioni";
@@ -156,9 +156,9 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     copertura: oreAdecco?.mese ? `${oreAdecco.righe.length} persone; ${oreAdecco.righe.filter((r) => r.esito === "SOLO_ADECCO" || r.esito === "SOLO_TRACKING").length} solo da una parte (Adecco o tracking)` : undefined,
     guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costo del personale → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
   // punti ciechi del registro di completezza: «tutto a posto» solo se non ce ne sono (prompt «sito intelligente», fase 1)
-  const ciechi = registro ? puntiCiechi(registro.righe) : null;
-  metti({ id: "punti-ciechi", gruppo: "Dati", titolo: "Dati che dovevano esserci e mancano (punti ciechi)", casi: ciechi ? ciechi.length : null,
-    dettaglio: ciechi?.length ? [...new Set(ciechi.map((x) => DOMINIO[x.dominio].nome))].slice(0, 4).join(" · ") : ciechi ? "tutti i dati dovuti ci sono" : "", href: "/caricamenti?sezione=registro#punti-ciechi",
+  const ciechi = registro ? puntiCiechi(registro.righe) : null, nonLetti = registro && nonLettiInParole(registro.nonLetti);
+  metti({ id: "punti-ciechi", gruppo: "Dati", titolo: "Dati che dovevano esserci e mancano (punti ciechi)", casi: registro ? quantiCiechi(registro) : null, ...(!soloAnno && (!registro || nonLetti) ? { aMeta: true as const } : {}),
+    dettaglio: [ciechi?.length ? [...new Set(ciechi.map((x) => DOMINIO[x.dominio].nome))].slice(0, 4).join(" · ") : ciechi && !nonLetti ? "tutti i dati dovuti ci sono" : "", nonLetti ? `adesso non riesco a leggere ${nonLetti}` : ""].filter(Boolean).join("; "), href: "/caricamenti?sezione=registro#punti-ciechi",
     copertura: registro ? `${registro.righe.length} righe del registro (dato × station), ${registro.mesi.length} mesi` : undefined,
     guida: { cosa: "Dati del sito che dovevano già esserci (scadenza passata) e non ci sono, contati per dato e station.", da: "il registro di completezza in Archivio → Caricamenti", come: "Righe del registro con almeno un mese oltre la scadenza: tracking entro il 5 del mese dopo, buste entro il 27, fatture entro 7 giorni, Q8 entro il 7 del mese dopo, ADIT entro 5 settimane, file di GLS entro 3 giorni lavorativi e le altre regole scritte nel registro.", perche: "Un dato che manca non vale zero: finché ci sono punti ciechi i numeri che ne dipendono sono stime, e i controlli non possono dire che è tutto a posto." } });
   // totali tra le pagine che non tornano o tornano con eccezioni (prompt «sito intelligente», fase 2)
@@ -261,9 +261,9 @@ export async function semaforiConAnnoPrima(oggi = oggiRoma()): Promise<Semaforo[
 
 /**
  * I semafori di Controlli tenuti finché i dati non cambiano (versioneDati), al massimo un'ora: leggono tutti i cedolini
- * dell'anno. Li usano la pagina Controlli e la coda delle decisioni di Da fare, con la stessa copia; segnare un caso la azzera.
+ * dell'anno. Se il registro si è letto a metà la copia dura tre minuti (`tieniSeCompleto`). Li usano la pagina Controlli e la coda delle decisioni di Da fare, con la stessa copia; segnare un caso la azzera.
  */
 export async function semaforiTenuti(): Promise<{ s: Semaforo[]; alle: string }> {
   const v = await versioneDati();
-  return unstable_cache(async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), ["semafori", v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
+  return tieniSeCompleto(["semafori", v], async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), (x) => !x.s.some((y) => y.aMeta), ["semafori"]);
 }

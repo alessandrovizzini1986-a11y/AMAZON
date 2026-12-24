@@ -1,5 +1,6 @@
 import { aMese, etichettaMese } from "@/lib/mesi";
 import type { RigaCruscotto, SettimanaRottaMax } from "@/domain/cruscotto";
+import { nonLettiInParole, type IdDominio, type StatoCella } from "@/domain/completezza";
 import type { Novita } from "@/lib/novita";
 
 /**
@@ -101,4 +102,18 @@ export function riassuntoPacco(x: { mese: string; costo: number | null | undefin
     ...(avvisi.length ? { avviso: avvisi.join(" "), tono: perde ? "danger" as const : "warn" as const } : {}),
     testo: `${maiuscola(aMese(x.mese))} un pacco spedito costa ${euro(x.costo, 3)} e rende ${euro(x.ricavo, 3)}${perde ? "" : `: restano ${euro(m, 3)}`}.`,
   };
+}
+
+/**
+ * La riga chiusa «Dati» sotto i numeri del Cruscotto. Quello che manca si dice per primo; «in regola» solo se si è letto tutto:
+ * `nonLetti` null = il registro non si legge per niente, un elenco = i dati che adesso non si leggono. `frasi` = cosa non è
+ * completo nei due mesi (`fraseMese`), solo dati di Amazon.
+ */
+export function rigaDati(frasi: readonly { stato: StatoCella }[], nonLetti: readonly IdDominio[] | null): { testo: string; tono: "danger" | "warn" | "ok" } {
+  if (!nonLetti) return { testo: "Dati: non riesco a leggere se manca qualcosa, ricarica la pagina", tono: "warn" };
+  const boh = nonLettiInParole(nonLetti), coda = boh ? `; adesso non riesco a leggere ${boh}` : "";
+  const mancano = frasi.filter((f) => f.stato === "mancante").length;
+  if (mancano) return { testo: `Dati: ${mancano} ${mancano === 1 ? "manca" : "mancano"} oltre la scadenza in questi due mesi${coda}`, tono: "danger" };
+  if (frasi.length) return { testo: `Dati: alcuni numeri di questi due mesi sono parziali o stimati${coda}`, tono: "warn" };
+  return boh ? { testo: `Dati: non so dire se manca qualcosa, adesso non riesco a leggere ${boh}`, tono: "warn" } : { testo: "Dati Amazon di questi due mesi in regola", tono: "ok" };
 }

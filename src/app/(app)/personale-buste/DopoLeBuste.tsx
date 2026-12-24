@@ -46,7 +46,7 @@ const PassiLetti = async ({ dati }: { dati: Dati }) => <Passi x={await dati} />;
 export function DopoLeBuste({ gls }: { gls: boolean }) {
   const attesa = dopoLeBuste({ gls, registro: undefined, semafori: undefined });
   const dati: Dati = Promise.all([registroCompletezza().catch(() => null), semaforiTenuti().catch(() => null)])
-    .then(([registro, semafori]) => dopoLeBuste({ gls, registro: registro?.righe ?? null, semafori: semafori?.s ?? null }));
+    .then(([registro, semafori]) => dopoLeBuste({ gls, registro: registro && !registro.nonLetti.some((d) => d === "buste-sic" || d === "buste-std") ? registro.righe : null, semafori: semafori?.s ?? null }));
   return (
     <div className="-mt-3 print:hidden">
       <Esplodi titolo="Dopo le buste: cosa guardare, in fila" riassunto={<Suspense fallback={attesa.riassunto}><Riassunto dati={dati} /></Suspense>}>

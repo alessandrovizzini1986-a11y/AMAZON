@@ -93,7 +93,7 @@ async function calcolaVoci(oggi: string): Promise<Voci> {
     prova(() => semaforiTenuti()), prova(() => registroCompletezza(oggi)), prova(() => totaliAConfronto()), prova(() => anomalieRotte(oggi)),
     prova(() => fabbisognoPersone(oggi)), prova(() => caricoScadenze(oggi)), prova(() => doppioni()),
   ]);
-  const nonLette = ([["i controlli", sem], ["i dati che mancano", reg], ["i totali tra le pagine", tot], ["le anomalie per rotta", ano], ["le persone per le rotte", fab?.stdLetto ? fab : null], ["il carico delle scadenze", car], ["i doppioni", dop]] as const).filter(([, x]) => x === null).map(([nome]) => nome);
+  const nonLette = ([["i controlli", sem], ["i dati che mancano", reg?.nonLetti.length ? null : reg], ["i totali tra le pagine", tot], ["le anomalie per rotta", ano], ["le persone per le rotte", fab?.stdLetto ? fab : null], ["il carico delle scadenze", car], ["i doppioni", dop]] as const).filter(([, x]) => x === null).map(([nome]) => nome);
 
   // un controllo e un dato del registro che dicono lo stesso buco fanno una voce sola (regola in src/domain/coda.ts)
   const tuttiBuchi = reg ? puntiCiechi(reg.righe).flatMap((r) => Object.entries(r.celle).filter(([, c]) => c.stato === "mancante").map(([mese, c]) => ({ dominio: r.dominio, st: r.station, mese, c }))) : [];

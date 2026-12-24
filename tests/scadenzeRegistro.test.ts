@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CASELLE_GLS, DOMINIO, cellaFileGls, cellaGiorni, cellaMese, fraseMese, hrefBuco, scadenzaBreve, statoArrivo, type Cella, type IdDominio, type RigaRegistro } from "@/domain/completezza";
+import { CASELLE_GLS, DOMINIO, cellaFileGls, cellaGiorni, cellaMese, fraseMese, hrefBuco, nonLettiInParole, quantiCiechi, scadenzaBreve, statoArrivo, type Cella, type IdDominio, type RigaRegistro } from "@/domain/completezza";
 import { CASELLE, DA_QUANDO_GLS, caselleDeiGiorni, chiaveAssente, dovutoFinoGls, dovutoIlGls, giorniAttesi, type Casella } from "@/domain/gls/fileGls";
 import { unaVocePerBuco } from "@/domain/coda";
+import { rigaDati } from "@/app/(app)/cruscotto/sintesi";
+import { sintesiFile, sintesiRegistro, statoDi } from "@/app/(app)/caricamenti/sintesi";
 
 /** Titolare 24/12/2026: «in ritardo» ha una regola sola, e i file di GLS entrano nel registro di completezza. Dati inventati. */
 const riga = (dominio: IdDominio, station: string, celle: Record<string, Cella>): RigaRegistro => ({ dominio, station, celle, mancaDal: null, mai: false });
@@ -63,6 +65,18 @@ describe("file di GLS: tre giorni lavorativi, da lunedì a sabato senza i festiv
     expect(statoArrivo(righe, ["file-gls"], "2030-12-14", "CONSEGNE")).toMatchObject({ indietro: false, nota: expect.stringContaining("prima manca qualcosa") });
     expect(statoArrivo(righe, ["file-gls"], "2030-12-14", "RITIRI_ORARIO")).toEqual({ indietro: false, nota: null });
   });
+  it("un mandato che manca in mezzo, con gli altri arrivati, non fa del mandato un file indietro", () => {
+    const con = (senza: string[]) => [riga("mandati-gls", "GLS", { "2030-12": mandati("2030-12-14", caselle(["2030-12"], "2030-12-14", senza)) })];
+    // con la casella (Caricamenti) e senza (chi guarda il dato intero) la risposta è la stessa
+    for (const casella of ["MANDATO", undefined] as const) {
+      expect(statoArrivo(con([chiaveAssente("2030-12-04", "MANDATO")]), ["mandati-gls"], "2030-12-14", casella)).toMatchObject({ indietro: false, nota: expect.stringContaining("prima manca qualcosa") });
+      expect(statoArrivo(con([chiaveAssente("2030-12-11", "MANDATO")]), ["mandati-gls"], "2030-12-14", casella)!.indietro).toBe(true);
+    }
+    // più file mancanti: basta che uno sia indietro perché il dato intero lo sia
+    const c = file("2030-12-14", caselle(["2030-12"], "2030-12-14", [chiaveAssente("2030-12-04", "CONSEGNE"), chiaveAssente("2030-12-11", "LOG_GIORNALIERO")]));
+    expect(c.buco).toBeUndefined();
+    expect(readFileSync("src/lib/caricamenti.ts", "utf8")).toMatch(/id: "mandato-gls"[^\n]*casella: "MANDATO"/);
+  });
   it("il collegamento apre File GLS sul mese che manca", () => {
     for (const id of ["mandati-gls", "file-gls"] as const) expect(hrefBuco(id, "2026-12")).toBe("/gls/file?mese=2026-12#manca");
     expect(readFileSync("src/app/(app)/gls/file/page.tsx", "utf8")).toContain("sp.mese");
@@ -85,6 +99,17 @@ describe("«è in ritardo»: solo l'ultimo periodo dovuto, con le scadenze del r
     expect(statoArrivo([c(["2030-12-22"])], ["telematica"], OGGI)!.indietro).toBe(false);
     expect(statoArrivo([c(["2030-12-20"])], ["telematica"], OGGI)).toEqual({ indietro: true, nota: "manca dal 05/12/2030" });
   });
+  it("Q8: una station senza rifornimenti negli ultimi giorni non è un file che manca, se le altre arrivano in fondo", () => {
+    const o = "2031-02-10", q8 = (st: string, gen: string | null, dic = "2030-12-31") => riga("carburante", st, { "2030-12": cellaGiorni(DOMINIO.carburante, "2030-12", o, dic, { dopo: !!gen }), "2031-01": cellaGiorni(DOMINIO.carburante, "2031-01", o, gen), "2031-02": cellaGiorni(DOMINIO.carburante, "2031-02", o, null) });
+    const di = (...r: RigaRegistro[]) => statoArrivo(r, ["carburante"], o)!;
+    expect(di(q8("AA1", "2031-01-31"), q8("GLS", "2031-01-30"))).toEqual({ indietro: false, nota: "il file c'è tutto: l'ultimo rifornimento di GLS è del 30/01/2031" });
+    // anche se l'ultimo giorno del mese non ha fatto rifornimento nessuno
+    expect(di(q8("AA1", "2031-01-29"), q8("GLS", "2031-01-20")).indietro).toBe(false);
+    // il file si ferma tre giorni prima della fine: manca per tutte
+    expect(di(q8("AA1", "2031-01-28"), q8("GLS", "2031-01-20"))).toEqual({ indietro: true, nota: "manca dal 29/01/2031 per AA1; manca dal 21/01/2031 per GLS" });
+    // nel mese dovuto quella station non ha nessun rifornimento
+    expect(di(q8("AA1", "2031-01-31"), q8("GLS", null))).toEqual({ indietro: true, nota: "manca dal 01/01/2031 per GLS" });
+  });
   it("il tracking guarda dipendenti e somministrati; il mese in corso non è ancora dovuto", () => {
     const t = (id: "presenze-sic" | "presenze-std", st: string, nov: boolean) => riga(id, st, { "2030-10": cellaMese(DOMINIO[id], "2030-10", OGGI, true), "2030-11": cellaMese(DOMINIO[id], "2030-11", OGGI, nov), "2030-12": cellaMese(DOMINIO[id], "2030-12", OGGI, false, { fileCaricato: true }) });
     const dati = ["presenze-sic", "presenze-std"] as const;
@@ -100,6 +125,35 @@ describe("«è in ritardo»: solo l'ultimo periodo dovuto, con le scadenze del r
   });
   it("la scadenza si dice in poche parole", () => {
     expect((["fatturato", "carburante", "buste-std", "file-gls", "ore-adecco", "certificati", "presenze-sic"] as const).map(scadenzaBreve)).toEqual(["ogni giorno entro 7 giorni", "tutto il mese entro il 7 del mese dopo", "entro il 27 del mese dopo", "ogni giorno entro 3 giorni lavorativi", "entro 5 settimane dalla fine del mese", "ogni giorno entro 8 giorni", "entro il 5 del mese dopo"]);
+  });
+});
+
+describe("un registro letto a metà non dice «ci sono tutti»", () => {
+  const ok: Cella = { stato: "ok", finoAl: null, scadenza: "2031-01-05", nota: "c'è" }, no: Cella = { ...ok, stato: "mancante" };
+  const righe = [riga("fatturato", "AA1", { "2030-12": ok })], GLS: IdDominio[] = ["mandati-gls", "file-gls"];
+  it("i dati non letti si dicono per nome, e lo zero non si sa", () => {
+    expect(nonLettiInParole([])).toBeNull();
+    expect(nonLettiInParole(GLS)).toBe("Mandati GLS e File del giorno di GLS");
+    expect(nonLettiInParole(GLS, ["fatturato"])).toBeNull();
+    expect(quantiCiechi({ righe, nonLetti: [] })).toBe(0);
+    expect(quantiCiechi({ righe, nonLetti: GLS })).toBeNull();
+    expect(quantiCiechi({ righe: [riga("fatturato", "AA1", { "2030-12": no })], nonLetti: GLS })).toBe(1);
+    expect(sintesiRegistro(righe, "2030-12", GLS).perGruppo.map((g) => g.nonLetti)).toEqual([0, 2, 0]);
+  });
+  it("un file non controllato non conta né tra gli indietro né tra quelli a posto", () => {
+    const boh = { gruppo: "Soldi", stato: "ok", nonControllato: true } as const;
+    expect(statoDi(boh)).toBe("dubbio");
+    expect(sintesiFile([boh, { gruppo: "Soldi", stato: "ok" }])).toMatchObject({ conScadenza: 2, ok: 1, indietro: 0, mai: 0, dubbio: 1 });
+  });
+  it("Cruscotto: «in regola» solo se si è letto tutto", () => {
+    expect(rigaDati([], null)).toEqual({ testo: "Dati: non riesco a leggere se manca qualcosa, ricarica la pagina", tono: "warn" });
+    expect(rigaDati([], [])).toEqual({ testo: "Dati Amazon di questi due mesi in regola", tono: "ok" });
+    expect(rigaDati([], GLS)).toEqual({ testo: "Dati: non so dire se manca qualcosa, adesso non riesco a leggere Mandati GLS e File del giorno di GLS", tono: "warn" });
+    expect(rigaDati([{ stato: "mancante" }, { stato: "atteso" }], GLS)).toMatchObject({ testo: expect.stringContaining("1 manca oltre la scadenza"), tono: "danger" });
+    expect(rigaDati([{ stato: "atteso" }], [])).toMatchObject({ tono: "warn" });
+  });
+  it("registro e semafori letti a metà non restano un'ora in cache", () => {
+    for (const f of ["completezza", "semafori"]) { const t = readFileSync(`src/lib/${f}.ts`, "utf8"); expect(t, f).toContain("tieniSeCompleto(["); expect(t, f).not.toContain("unstable_cache"); }
   });
 });
 

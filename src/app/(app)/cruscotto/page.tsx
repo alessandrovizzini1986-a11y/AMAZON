@@ -28,7 +28,7 @@ import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
 import { PERSONE_PER_MESE } from "@/domain/personale/recapBuste";
 import type { InfoDato } from "@/domain/statoDato";
 import { Esplodi } from "@/components/Esplodi";
-import { riassuntoCapacita, riassuntoCosti, riassuntoFatturato, riassuntoPacco, riassuntoRottaMassima, riassuntoRotte, senzaNottiGiaMostrate, sottoForecast, type Riassunto } from "./sintesi";
+import { riassuntoCapacita, riassuntoCosti, riassuntoFatturato, riassuntoPacco, riassuntoRottaMassima, riassuntoRotte, rigaDati, senzaNottiGiaMostrate, sottoForecast, type Riassunto } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cruscotto — FleetDSP" };
@@ -148,7 +148,7 @@ export default async function CruscottoPage() {
   const dominiAvviso: IdDominio[] = ["fatturato", "portale", "presenze-sic", "presenze-std", "carburante", "consuntivo"];
   const registro = await registroCompletezza().catch(() => null);
   const frasiDati = registro ? mesiAvviso.flatMap((m) => fraseMese(registro.righe, m, dominiAvviso)) : [];
-  const datiMancanti = frasiDati.filter((f) => f.stato === "mancante").length, datiParziali = frasiDati.length > 0;
+  const dati = rigaDati(frasiDati, registro ? registro.nonLetti : null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -176,8 +176,8 @@ export default async function CruscottoPage() {
           guida={<Guida cosa="Quanto costa il personale (SIC e STD) per ogni rotta fatturata, nei mesi pieni dell'anno." da="Conto economico e fatture Amazon" come="Costo del personale dei mesi pieni ÷ rotte fatturate degli stessi mesi; la percentuale è sul fatturato per rotta degli stessi mesi." perche="Il personale è la voce più grande: qui si vede quanto pesa." />} />
       </div>
       {/* gli avvisi sui dati in una riga sola, che si apre: dicono quanto fidarsi dei numeri, non sono la prima cosa da leggere */}
-      <details className={`rounded-card border px-4 py-3 text-sm ${datiMancanti ? "border-danger/40 bg-danger-soft" : datiParziali ? "border-warn/40 bg-warn-soft" : "border-line bg-surface-raised"}`}>
-        <summary className="cursor-pointer font-semibold">{datiMancanti ? `Dati: ${datiMancanti} ${datiMancanti === 1 ? "manca" : "mancano"} oltre la scadenza in questi due mesi` : datiParziali ? "Dati: alcuni numeri di questi due mesi sono parziali o stimati" : "Dati in regola"}<span className="font-normal text-ink-muted"> · apri per vedere cosa manca e come leggere i numeri</span></summary>
+      <details className={`rounded-card border px-4 py-3 text-sm ${dati.tono === "danger" ? "border-danger/40 bg-danger-soft" : dati.tono === "warn" ? "border-warn/40 bg-warn-soft" : "border-line bg-surface-raised"}`}>
+        <summary className="cursor-pointer font-semibold">{dati.testo}<span className="font-normal text-ink-muted"> · apri per vedere cosa manca e come leggere i numeri</span></summary>
         <div className="mt-3 flex flex-col gap-3">
           <AvvisoDatiMancanti registro={registro} />
           <MeseIncompleto mesi={mesiAvviso} domini={dominiAvviso} cosa="i numeri del Cruscotto per quel mese" />
