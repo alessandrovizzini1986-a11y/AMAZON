@@ -35,7 +35,7 @@ export default async function ImportPage() {
       />
       <div className="mb-5 flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3 text-sm">
         <p><b>I mezzi e i canoni di ogni mese</b> non si caricano da qui: arrivano dalla Lista Targhe e dalle fatture dei noleggiatori, in {puoAprire(user, "/vehicles/aggiorna") ? <Link className="font-semibold text-brand underline" href="/vehicles/aggiorna">Aggiorna da Lista Targhe</Link> : "Aggiorna da Lista Targhe"}.</p>
-        <p><b>Un utente nuovo</b> si crea in <Link className="font-semibold text-brand underline" href="/users">Utenti</Link>.</p>
+        <p><b>Un utente nuovo</b> si crea in <Link className="font-semibold text-brand underline" href="/users">Utenti e accessi</Link>.</p>
       </div>
       <ImportWizard specs={specs} />
 

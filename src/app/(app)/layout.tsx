@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
 import { Tour } from "@/components/Tour";
 import { Notifiche } from "@/components/Notifiche";
-import { nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
+import { nascostiElenchi, nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
 import { chiaveNovita, passiNovita } from "@/content/novita";
 import { getConfigStringArray } from "@/lib/config";
 import { apreFileGls } from "@/lib/gls/accesso";
@@ -84,7 +84,7 @@ async function TourDiBenvenuto({ user }: { user: Awaited<ReturnType<typeof requi
 /**
  * Giro delle novità del sito (src/content/novita.ts). Parte da solo una volta per il super admin e per chi è in
  * portale.utenti o tour.novita.utenti, ma solo dopo il benvenuto (i due tour non si sovrappongono); per gli altri c'è
- * solo da Aiuto → Giri guidati.
+ * solo da Aiuto → Tour del sito.
  */
 async function TourDelleNovita({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
   let auto = false, solleciti = !!user.superAdmin;
@@ -104,6 +104,6 @@ async function TourDelleNovita({ user }: { user: Awaited<ReturnType<typeof requi
     }
   } catch { /* senza database niente giro automatico: resta quello dal menu Aiuto */ }
   const nome = user.name.trim().split(/\s+/)[0] || user.name;
-  const pagine = new Set(pagineCercabili(user.role, user.nascosti).map((p) => p.href.split(/[?#]/)[0]));
+  const pagine = new Set(pagineCercabili(user.role, nascostiElenchi(user)).map((p) => p.href.split(/[?#]/)[0]));
   return <Tour variante="novita" passi={passiNovita({ nome, superAdmin: !!user.superAdmin, pagine, solleciti: !!solleciti })} chiave={chiaveNovita()} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
 }

@@ -69,7 +69,7 @@ export function verificaGlsFatta(x: { mese: string; verifiche: readonly RigaLavo
   const righe = x.verifiche.map(verifica).sort((a, b) => a.il.localeCompare(b.il)), buona = righe.filter((r) => r.finoA >= fine && r.giri).at(-1);
   if (buona) {
     const resta = [
-      buona.righe ? `${buona.righe} ${buona.righe === 1 ? "riga" : "righe"} da guardare nella Verifica GLS del ${ggmm(buona.il)}` : "",
+      buona.righe ? `${buona.righe} ${buona.righe === 1 ? "riga" : "righe"} da guardare nella verifica delle presenze GLS del ${ggmm(buona.il)}` : "",
       buona.badgebox ? `${buona.badgebox} ${buona.badgebox === 1 ? "persona" : "persone"} da guardare nel controllo Badgebox, fatto il ${ggmm(buona.il)}` : "",
       buona.senzaLog ? `${buona.senzaLog} ${buona.senzaLog === 1 ? "giorno che nel log manca" : "giorni che nel log mancano"}, in cui non si è guardato chi era in giro` : "",
       buona.malattie ? "" : "le malattie, non ancora confrontate tutte con i certificati",

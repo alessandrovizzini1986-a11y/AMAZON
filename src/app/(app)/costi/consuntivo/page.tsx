@@ -18,7 +18,7 @@ import { LineeMese } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Consuntivo costi del personale — FleetDSP" };
+export const metadata = { title: "Consuntivo del costo del personale — FleetDSP" };
 
 const eur = (v: number) => (Math.round(v) || 0).toLocaleString("it-IT");
 const it = (m: string) => m.split("-").reverse().join("/");

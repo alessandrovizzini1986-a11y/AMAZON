@@ -22,7 +22,7 @@ import { GraficoCpp } from "./Grafico";
 import { VISTE, vistaValida, eur, cpp, int, etichettaPeriodo, dataIt } from "./comune";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Costo per pacco — FleetDSP" };
+export const metadata = { title: "Costo di un pacco Amazon — FleetDSP" };
 
 const ETICHETTA_CAT: Record<string, string> = { personale: "Personale", mezzi: "Furgoni", carburante: "Carburante", pedaggi: "Pedaggi", parcheggi: "Parcheggi", altri: "Altri" };
 
@@ -103,8 +103,8 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
     buono: ({ v, vm }) => riepilogoMese((vm ?? v)?.righe ?? []) !== null,
   });
 
-  const testa = <PageHeader pagina="/costo-pacco" title="Costo per pacco" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />;
-  if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: fai il giro del portale in Amazon → Dati Amazon." /></div>;
+  const testa = <PageHeader pagina="/costo-pacco" title="Costo di un pacco Amazon" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />;
+  if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: fai il giro del portale in Amazon → Rotte fatte." /></div>;
 
   const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);
   const totali = buone.filter((r) => r.stazione === "TOTALE");
@@ -151,7 +151,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
       {pacchiFermi(v.copertura.a, oggiRoma()) && (
         <details className="rounded-control bg-warn-soft px-4 py-2.5 text-sm text-warn">
           <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` e l'ultimo giro del portale è di ${quantoFa(giorniVecchi)}` : " e non risulta nessun giro del portale"}: {user.fuoriMenu?.includes("/portale-amazon") ? "serve il giro del portale, chiedilo a chi lo segue" : "fai il giro del portale"}.</summary>
-          <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Il giro si fa in Dati Amazon." : <>Il giro si fa in <Link className="underline" href="/portale-amazon#giro">Dati Amazon</Link>.</>} Quali giorni rileggere lo decide il sito: DNR e resi si assestano in circa due settimane. Se passano più di 60 giorni tra due giri si perdono rotte.</p>
+          <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Il giro si fa in Rotte fatte." : <>Il giro si fa in <Link className="underline" href="/portale-amazon#giro">Rotte fatte</Link>.</>} Quali giorni rileggere lo decide il sito: DNR e resi si assestano in circa due settimane. Se passano più di 60 giorni tra due giri si perdono rotte.</p>
         </details>
       )}
       {v.mesiSenzaPersonale.length > 0 && (
@@ -165,7 +165,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
         <section className="card p-4 md:p-5" aria-label={`Costo per pacco di ${nomeM(rm.mese)}`}>
           <h2 className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[19px] font-semibold">
             <span>{maiuscola(nomeM(rm.mese))} · {perimetro}<Guida cosa="I cinque numeri del mese scelto: costo per pacco assegnato e consegnato, fatturato per pacco spedito e consegnato, margine per pacco. Sotto, le station a confronto." da="Pacchi: il portale Amazon. Costi: il Conto economico. Ricavi e rotte: le fatture Amazon." come="Costo per pacco = costi ÷ pacchi spediti (o consegnati); fatturato per pacco = imponibile delle fatture ÷ pacchi spediti (o consegnati); margine = fatturato − costo. Senza scelta vale l'ultimo mese completo: un mese con le fatture ancora da arrivare avrebbe il ricavo troppo basso. Da inizio anno somma costi, ricavi e pacchi dei soli mesi completi, poi divide." perche="Per vedere subito se il pacco rende, e dove costa di più." /></span>
-            <BadgeDato info={{ stato: pieno ? "definitivo" : "parziale", periodo: nomeM(rm.mese), fonte: "pacchi dal portale Amazon, ricavi dalle fatture, costi dal Conto economico", nota: "Nei mesi senza consuntivo contabile i costi del personale e dei furgoni sono la stima di Costi: vedi il Conto economico." }} />
+            <BadgeDato info={{ stato: pieno ? "definitivo" : "parziale", periodo: nomeM(rm.mese), fonte: "pacchi dal portale Amazon, ricavi dalle fatture, costi dal Conto economico", nota: "Nei mesi senza consuntivo contabile i costi del personale e dei furgoni sono la stima di Costi: vedi «Quanto ci resta»." }} />
           </h2>
           {!pieno && <p className="mb-2 text-xs text-warn">Mese non completo: {[!riga.completo ? "il portale non copre tutti i giorni" : null, !riga.costiCompleti ? "manca una parte del costo del personale (il costo per pacco è troppo basso)" : null, !riga.rotteComplete ? "ricavo e margine si vedono quando arrivano tutte le fatture" : null].filter(Boolean).join("; ")}.</p>}
           {ds && !rigaDs && <p className="mb-2 text-xs text-ink-muted">{ds} non ha pacchi in questo mese: i numeri sono di tutte le station.</p>}

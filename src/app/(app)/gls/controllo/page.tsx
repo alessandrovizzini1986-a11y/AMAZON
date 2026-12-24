@@ -15,7 +15,7 @@ import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-export const metadata = { title: "Controllo giornaliero GLS — FleetDSP" };
+export const metadata = { title: "Com'è andata GLS — FleetDSP" };
 
 const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const n = (x: number | null | undefined, d = 0) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" } as unknown as Intl.NumberFormatOptions));
@@ -193,11 +193,11 @@ export default async function ControlloGlsPage({ searchParams }: { searchParams:
     );
   };
   const PRIME = 6;
-  const pulsanti = pulsantiGls(user, [{ href: "/gls/file", nome: "File GLS: cosa manca" }, { href: "/costi/gls/mandati", nome: "Mandati GLS" }, { href: "/costi/gls", nome: "Costi GLS" }, { href: ROTTA_GLS, nome: "Quanto costa una rotta?" }]);
+  const pulsanti = pulsantiGls(user, [{ href: "/gls/file", nome: "Quali file mancano" }, { href: "/costi/gls/mandati", nome: "Penali e mandati GLS" }, { href: "/costi/gls", nome: "Costo del personale GLS" }, { href: ROTTA_GLS, nome: "Quanto costa una rotta?" }]);
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/gls/controllo" title="Controllo giornaliero GLS"
+      <PageHeader pagina="/gls/controllo" title="Com'è andata GLS"
         subtitle="Il deposito di Castel Maggiore giorno per giorno: quante rotte sono uscite, quanti pacchi e ritiri, quanto è stato consegnato, contro quello che GLS aveva previsto. Amazon qui non c'entra: i due clienti non si sommano mai." />
 
       {ultimo && ultimo.volumi ? (

@@ -37,73 +37,64 @@ const RUOLO: Partial<Record<Role, { nome: string; cosa: string }>> = {
 type Voci = Set<string>;
 const elenco = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs.at(-1)}` : xs[0] ?? "");
 const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; quando: string }> = {
-  personale: (v) => ({
-    titolo: "Persone: presenze e buste",
-    testo: ["Presenze controlla le giornate dei driver contro il tracking; la Verifica prepara le richieste per gli OS e Fine mese chiude il mese.",
-      ...(v.has("/personale-buste") ? ["Buste paga, Assenze e infortuni e Costo della malattia leggono l'archivio dei cedolini: niente da ricaricare."] : []),
-      ...(v.has("/divise-dpi") ? ["Divise e DPI: le giacenze dal form di inventario e gli ordini."] : [])],
-    quando: "Ogni settimana le presenze; a inizio mese le buste.",
-  }),
-  flotta: (v) => ({
-    titolo: "Mezzi: furgoni, telematica, telefoni",
-    testo: ["Mezzi ha le sue schede: l'elenco con ogni targa e il suo canone, i furgoni in arrivo, le officine" + (v.has("/vehicles/listini") ? " e i listini dei noleggiatori." : "."),
-      ...(v.has("/telematica/mappa") ? ["Telematica ha le sue schede: mappa, giornata, il mese per targa (con i pacchi), carburante" + (v.has("/telematica/furgoni-casa") ? ", i furgoni la notte a casa, controllati ogni sera alle 20" + (v.has("/telematica/soste") ? ", e le soste durante il giro." : ".") : ".")] : []),
-      ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati. I PIN sono nascosti, li legge solo un Admin con Mostra."] : [])],
-    quando: v.has("/vehicles/aggiorna") ? "Quando cambia la flotta carichi la Lista Targhe; a fine mese la fattura Europcar." : "Quando ti serve sapere dov'è un furgone.",
-  }),
   amazon: (v) => ({
     titolo: "Amazon: tutto l'appalto in un menu",
-    testo: [...(v.has("/portale-amazon") ? ["Dati Amazon è il giro del portale di ogni giorno: da lì arrivano rotte, pacchi, fatture e qualità. Forecast dice le rotte previste e la stima del mese."] : []),
-      ...(v.has("/fatture-amazon") || v.has("/fatture-amazon/fatturato") ? ["Fatture e fatturato: registro, fatturato per mese e station, rimborsi, tariffe e rotte da contestare."] : []),
-      ...(v.has("/costo-pacco") ? ["Costo per pacco: costo, ricavo e margine per station e per driver."] : [])],
+    testo: [...(v.has("/portale-amazon") || v.has("/fatture-amazon/forecast") ? [[v.has("/fatture-amazon/forecast") ? "Rotte previste: quante ne prevede Amazon e la stima del mese." : "", v.has("/portale-amazon") ? "Rotte fatte: quelle vere, giorno per giorno; qui si fa il giro del portale delle 14." : ""].filter(Boolean).join(" ")] : []),
+      ...(v.has("/fatture-amazon") || v.has("/fatture-amazon/fatturato") ? ["Fatturato, fatture e rimborsi: le fatture una per una, il fatturato per mese e station, le rotte da contestare."] : []),
+      ...(() => { const s = [v.has("/qualita-amazon") ? "come ci giudica Amazon" : "", v.has("/incentivi-peak") ? "i premi di Natale" : "", v.has("/costo-pacco") ? "quanto costa un pacco" : "", v.has("/compliance") ? "i documenti da mandare" : ""].filter(Boolean); return s.length ? [`Ci trovi anche ${elenco(s)}.`] : []; })()],
     quando: "Ogni giorno il giro del portale, che porta anche le fatture nuove.",
   }),
   gls: (v) => ({
     titolo: "GLS: tutto l'appalto in un menu",
-    testo: [...(v.has("/gls/file") ? ["File GLS: trascini i file del giorno di Castel Maggiore, anche uno zip, e il sito dice cosa manca."] : []),
-      ...(v.has("/costi/gls") ? ["Mandati GLS e Costi GLS: rotte, volumi e sanzioni dal mandato, e il costo del personale dell'appalto."] : []),
+    testo: [...(v.has("/gls/file") ? ["Carica i file GLS: trascini i file del giorno di Castel Maggiore, anche uno zip, e il sito dice cosa manca."] : []),
+      ...(v.has("/costi/gls") ? ["Penali e mandati GLS: rotte, volumi e sanzioni di ogni mese. Accanto, quanto costano un pacco e le persone di GLS."] : []),
       ...(v.has("/presenze/gls") ? ["Presenze GLS: file presenze, Zucchetti, log e timbrature a confronto."] : [])],
     quando: "Ogni giorno i file di GLS; a fine mese mandato, presenze e costi.",
   }),
   soldi: (v) => ({
-    titolo: "Soldi: costi e margini",
-    testo: [...(v.has("/conto-economico") ? ["Conto economico: ricavi, costi e margine dei due appalti. «Quanto costa una rotta» divide ogni costo per le rotte."] : []),
-      ...(v.has("/costi") ? ["Costo del personale: stime di metà e fine mese e consuntivo" + elencoSoldi(v) + "."] : []),
-      ...(v.has("/carburante-telepass/telepass") || v.has("/carburante-telepass/anagrafiche") ? ["Telepass, fuel card e Area C, e Carburante: trascini i file del mese e il sito divide pedaggi e carburante per station."] : [])],
-    quando: "A metà e fine mese i costi; ogni mese Telepass e carburante.",
+    titolo: "Soldi: costi e guadagno",
+    testo: [...(v.has("/conto-economico") ? ["Quanto ci resta: ricavi, costi e guadagno dei due appalti. «Quanto costa una rotta» divide ogni costo per le rotte."] : []),
+      ...(v.has("/costi") ? ["Costo del personale Amazon: le stime di metà e fine mese e il costo vero" + (v.has("/personale-rotta") ? ", anche per rotta." : ".")] : []),
+      ...(v.has("/carburante-telepass/telepass") || v.has("/carburante-telepass/anagrafiche") ? ["Gasolio, e Telepass e Area C: trascini i file del mese e il sito divide la spesa per station."] : [])],
+    quando: "A metà e fine mese i costi; ogni mese Telepass e gasolio.",
   }),
+  personale: (v) => ({
+    titolo: "Persone: presenze, buste, ferie",
+    testo: ["Presenze Amazon: carichi i tracking, la Verifica ti dice cosa non torna e Fine mese chiude il mese.",
+      ...(v.has("/personale-buste") ? ["Buste paga: cedolini, costi e controlli in una voce sola. Accanto ci sono Ferie e permessi, Malattie e infortuni e i contratti in scadenza."] : []),
+      ...(v.has("/divise-dpi") ? ["Divise e DPI: cosa c'è in magazzino e cosa ordinare."] : [])],
+    quando: "Ogni settimana le presenze; a inizio mese le buste.",
+  }),
+  flotta: (v) => ({
+    titolo: "Mezzi: furgoni, GPS, telefoni",
+    testo: [[v.has("/panoramica/mezzi") ? "Bastano i furgoni? Quanti ne servono e quanti ne abbiamo." : "", v.has("/vehicles") ? "Elenco dei furgoni: targhe e canoni, e nelle schede gli arrivi e le officine." : ""].filter(Boolean).join(" "),
+      ...(v.has("/telematica/mappa") ? ["Dove sono i furgoni: sulla mappa adesso, la loro giornata, i km del mese" + (v.has("/telematica/furgoni-casa") ? " e quelli fermi la notte a casa, controllati ogni sera alle 20." : ".")] : []),
+      ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati. I PIN sono nascosti, li legge solo un Admin con Mostra."] : [])],
+    quando: v.has("/vehicles/aggiorna") ? "Quando cambia la flotta carichi la Lista Targhe; a fine mese la fattura Europcar." : "Quando ti serve sapere dov'è un furgone.",
+  }),
+  // dal 24/12/2026 «Controlli» e «Archivio» sono un gruppo solo
   controlli: (v) => ({
-    titolo: "Controlli: cosa non va",
-    testo: [...(v.has("/controlli") ? ["Tutti i controlli in una pagina, con un semaforo: buste, ore Adecco, scadenze dei mezzi, notti a casa, DNR dei driver. Nelle schede: anomalie per rotta e totali a confronto."] : []),
-      ...(v.has("/personale-buste/controlli") ? ["I casi si segnano «gestito» con una nota: restano in elenco ma non contano più nel semaforo."] : []),
-      ...(v.has("/compliance") ? ["Compliance Tool: i documenti da caricare sul portale di Amazon, chi li deve dare ed entro quando."] : [])],
-    quando: "Dopo ogni caricamento e quando vuoi sapere se c'è qualcosa da sistemare.",
-  }),
-  archivio: (v) => ({
-    titolo: "Archivio: file e dati caricati",
-    testo: [...(v.has("/caricamenti") ? ["Caricamenti del mese: ogni file del sito con «caricato fino a» e il colore se è ora di aggiornarlo."] : []),
-      "Archivio file: i file trascinati nelle pagine da te e dai colleghi, con chi li ha caricati e quando."],
-    quando: "Quando ti serve un file già caricato o vuoi sapere cosa manca.",
+    titolo: "File e controlli",
+    testo: [...(v.has("/caricamenti") ? ["Carica un file: lo trascini e il sito capisce dove va. Sotto vedi quali file mancano ancora."] : []),
+      ...(v.has("/controlli") ? ["Cosa non torna: tutti i controlli in una pagina, con un semaforo. Un caso guardato si segna «gestito» con una nota e non conta più."] : []),
+      ...(v.has("/archivio") ? ["File già caricati: quelli trascinati nelle pagine da te e dai colleghi, con chi li ha messi e quando."] : [])],
+    quando: v.has("/controlli") ? "Quando hai un file da caricare, e dopo ogni caricamento." : v.has("/caricamenti") ? "Ogni volta che hai un file da caricare." : "Quando ti serve un file già caricato.",
   }),
   aiuto: (v) => ({
     titolo: "Aiuto: quando hai un dubbio",
-    testo: [...(v.has("/corsi") ? ["Nei Corsi impari una regola alla volta, con gli esercizi. Il Vademecum spiega le procedure e, nel suo Glossario, le sigle."] : ["Il Vademecum spiega ogni procedura passo per passo. Il suo Glossario traduce le sigle del lavoro: DSP, CDC, SIC, ADIT e le altre."]),
-      ...(v.has("/giri") ? ["In Giri guidati puoi rifare questo tour quando vuoi, e rivedere le novità del sito."] : []),
-      // Strumenti e portali: nel menu una voce sola del gruppo Aiuto; si nominano solo le schede che il ruolo vede
-      ...(() => { const s = [v.has("/spedizioni-gls") ? "Spedizioni GLS" : "", v.has("/portali") ? "Portali fornitori" : "", v.has("/segnalibri") ? "Segnalibri" : ""].filter(Boolean); return s.length ? [`Strumenti e portali: ${elenco(s)}.`] : []; })()],
+    testo: [(v.has("/corsi") ? "Istruzioni: come si fa ogni lavoro, passo per passo, e le sigle spiegate. Corsi: una regola alla volta, con gli esercizi." : "Istruzioni: come si fa ogni lavoro, passo per passo, e le sigle spiegate."),
+      ...(v.has("/giri") ? ["In Tour del sito puoi rifare questo giro quando vuoi, e rivedere le novità."] : []),
+      // Siti dei fornitori: nel menu una voce sola del gruppo Aiuto; si nominano solo le schede che il ruolo vede
+      ...(() => { const s = [v.has("/spedizioni-gls") ? "Spedizioni GLS" : "", v.has("/portali") ? "Portali fornitori" : "", v.has("/segnalibri") ? "Segnalibri" : ""].filter(Boolean); return s.length > 1 ? [`Siti dei fornitori: ${elenco(s)}.`] : s.length ? [`Ci trovi anche ${s[0]}.`] : []; })()],
     quando: "Ogni volta che non sai come si fa una cosa, o devi entrare in un portale.",
   }),
   gestione: (v) => ({
     titolo: "Impostazioni: solo per Admin",
-    testo: ["Crei gli utenti e scegli ruolo e voci di menu. Nel Registro attività c'è chi ha fatto cosa, e quando.",
+    testo: ["Utenti e accessi: chi entra e cosa vede. In «Chi ha fatto cosa» c'è il registro delle attività.",
       ...(v.has("/richieste") ? ["Richieste di modifica: quello che chiedi all'assistente diventa una richiesta per la prossima sessione di sviluppo."] : [])],
     quando: "Di rado: quando entra una persona nuova o cambia un'impostazione.",
   }),
 };
-function elencoSoldi(v: Voci) {
-  const x = [v.has("/costi/gls") ? "GLS" : "", v.has("/personale-rotta") ? "Costo per rotta" : "", v.has("/conto-economico") ? "Conto economico" : ""].filter(Boolean);
-  return x.length ? `; poi ${elenco(x)}` : "";
-}
 
 /**
  * Tappe del tour per un ruolo. `promosso` = il ruolo è stato appena cambiato da un Admin.
@@ -123,7 +114,7 @@ export function passiTour({ role, nome, promosso = false, nascosti = [] }: { rol
   const centrali: PassoTour[] = [
     { id: "dafare", bersaglio: "dafare", titolo: "Da fare: parti sempre da qui", testo: ["In cima alla pagina una frase dice quanti lavori hai aperti e se c'è un avviso urgente.", "Qui ogni lavoro è una scheda con i suoi passi: le fatture della settimana, le presenze, Telepass, i costi di fine mese.", "Le schede si aggiornano da sole con quello che carichi. Premi Vai e arrivi dritto al passo da fare."] },
     { id: "avvisi", bersaglio: "avvisi", facoltativo: true, titolo: "Avvisi: cose da non dimenticare", testo: ["Qui compare quello che sta per scadere o che manca: una tariffa che cambia, un file troppo vecchio.", "In rosso le cose urgenti. Apri ti porta dove si sistema."] },
-    { id: "menu", bersaglio: "menu", titolo: "Il menu", testo: ["Il menu è diviso per domanda; i due appalti, Amazon e GLS, hanno ognuno il suo gruppo. Da telefono i primi gruppi sono nella barra in basso, il resto in Menu.", ...(altreHome.length ? [`In Oggi trovi anche: ${elenco(altreHome)}.`] : []), "Ora le guardiamo una per una."] },
+    { id: "menu", bersaglio: "menu", titolo: "Il menu", testo: ["Un gruppo per ogni parte del lavoro; Amazon e GLS hanno ognuno il suo. Sul telefono i primi gruppi sono in basso e gli altri in Menu: ne tocchi uno e si aprono le sue voci, spiegate.", ...(altreHome.length ? [`In Oggi trovi anche: ${elenco(altreHome)}.`] : []), "Ora le guardiamo una per una."] },
     ...sezioni,
     { id: "dato", bersaglio: null, tipo: "dato", titolo: "Il ?, la i e dove finisce il dato", testo: ["Accanto ai pulsanti importanti c'è un ?: dice cosa fa il pulsante, cosa controllare prima e dove finisce il dato.", "Accanto ai numeri e sui titoli delle colonne c'è una i: cosa leggi, come si calcola e da dove viene, con «Vai alla fonte».", "Il sito è collegato: un dato caricato in una pagina vale in tutte le altre, senza ricaricarlo."] },
     { id: "chiedi", bersaglio: "chiedi", facoltativo: true, titolo: "✦ Chiedi: l'assistente", testo: ["Fai una domanda sui dati del sito o su come si fa una cosa: risponde con i numeri delle pagine.", "Puoi allegare un file. Se chiedi una modifica al sito, diventa una richiesta di sviluppo."] },

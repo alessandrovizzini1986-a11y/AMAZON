@@ -63,7 +63,7 @@ export function VademecumSearch() {
 
   return (
     <div className="relative print:hidden">
-      <label className="sr-only" htmlFor="vademecum-search">Cerca nel vademecum</label>
+      <label className="sr-only" htmlFor="vademecum-search">Cerca nelle istruzioni</label>
       <div className="relative z-30">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" aria-hidden>
           <circle cx="11" cy="11" r="7" />

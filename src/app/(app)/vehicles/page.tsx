@@ -158,7 +158,7 @@ export default async function VehiclesPage({
     <div className="flex flex-col gap-5">
       <PageHeader
         pagina="/vehicles"
-        title={scope.stationId ? "Le targhe della tua stazione" : "Mezzi"}
+        title={scope.stationId ? "Le targhe della tua stazione" : "Elenco dei furgoni"}
         action={can(user, "vehicle.manage") ? <span className="inline-flex flex-wrap items-center gap-2">{!schedeSezione(user.role, user.nascosti ?? [], "mezzi").some((v) => v.href === "/vehicles/listini") && <Link href="/vehicles/listini" className="btn-secondary">Listini noleggiatori</Link>}<Link href="/vehicles/new" className="btn-primary">+ Nuovo veicolo</Link><Aiuto k="flotta.nuovo" /></span> : undefined}
       />
 
@@ -231,7 +231,7 @@ export default async function VehiclesPage({
 
       <Esplodi id="scadenze" titolo="Bollo, revisione e assicurazione"
         riassunto={scad.tutte.length === 0 ? "Nessuna data scritta nelle schede di questi mezzi." : <>{scad.vicine.length ? <b className={scad.scadute ? "text-danger" : "text-warn"}>{pl(scad.vicine.length, "scadenza", "scadenze")} entro {GIORNI_VICINA} giorni</b> : `Nessuna scadenza nei prossimi ${GIORNI_VICINA} giorni`} · {pl(scad.tutte.length, "data", "date")} nelle schede</>}>
-        <p className="mb-2 text-sm text-ink-muted">Le scadenze scritte nelle schede dei mezzi in elenco, dalla più vicina.<Guida cosa="Bollo, revisione e assicurazione dei mezzi in elenco che hanno la data scritta nella scheda, dalla scadenza più vicina." da="le date nella scheda di ogni mezzo (oggi le hanno i mezzi di proprietà)" come={`Giorni tra oggi e la scadenza: «vicina» = entro ${GIORNI_VICINA} giorni o già passata, come nel semaforo dei Controlli. Bollo e assicurazione di ogni mezzo che ha la data; la revisione solo dei mezzi di proprietà (quella dei mezzi a noleggio la segue il noleggiatore). Un mezzo senza date non compare: la data manca, non vuol dire che è a posto.`} perche="Un mezzo con il bollo, la revisione o l'assicurazione scaduti non può circolare. Gli avvisi arrivano 30, 14, 7 e 1 giorno prima e alla scadenza." /></p>
+        <p className="mb-2 text-sm text-ink-muted">Le scadenze scritte nelle schede dei mezzi in elenco, dalla più vicina.<Guida cosa="Bollo, revisione e assicurazione dei mezzi in elenco che hanno la data scritta nella scheda, dalla scadenza più vicina." da="le date nella scheda di ogni mezzo (oggi le hanno i mezzi di proprietà)" come={`Giorni tra oggi e la scadenza: «vicina» = entro ${GIORNI_VICINA} giorni o già passata, come nel controllo di «Cosa non torna». Bollo e assicurazione di ogni mezzo che ha la data; la revisione solo dei mezzi di proprietà (quella dei mezzi a noleggio la segue il noleggiatore). Un mezzo senza date non compare: la data manca, non vuol dire che è a posto.`} perche="Un mezzo con il bollo, la revisione o l'assicurazione scaduti non può circolare. Gli avvisi arrivano 30, 14, 7 e 1 giorno prima e alla scadenza." /></p>
         {scad.tutte.length === 0 ? <p className="text-sm text-ink-muted">Nessuno dei mezzi in elenco ha una data di bollo, revisione o assicurazione nella scheda. Le date si scrivono nella scheda del mezzo (per i mezzi di proprietà).</p> : (
           <table className="table-base text-sm">
             <thead><tr>

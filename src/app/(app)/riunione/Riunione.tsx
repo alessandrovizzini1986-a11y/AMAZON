@@ -43,7 +43,7 @@ export function Riunione({ dati, cliente, ds: dsIniziale }: { dati: DatiRiunione
   return (
     <div className="mx-auto max-w-[1240px]">
       <header className="flex items-center justify-between gap-3">
-        <div><h1 className="text-[22px] font-semibold leading-tight lg:text-[26px]">Riunione</h1><p className="text-[13px] text-ink-muted">{new Date(`${dati.oggi}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}</p></div>
+        <div><h1 className="text-[22px] font-semibold leading-tight lg:text-[26px]">Numeri per la riunione</h1><p className="text-[13px] text-ink-muted">{new Date(`${dati.oggi}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}</p></div>
         <Copia testo={testo} />
       </header>
       <div role="tablist" aria-label="Appalto" className="mt-2 grid grid-cols-2 border-b border-line lg:max-w-[320px]">
@@ -104,7 +104,7 @@ function Amazon({ dati, ds, setDs, bozza, setBozza }: { dati: DatiRiunione; ds: 
             <GraficoTocca nome={`${MISURE.find((m) => m.id === misura)!.nome} ${passo === "settimana" ? "settimana per settimana" : "mese per mese"}`} colonne={colonne} scelta={p.chiave} tocca={scegli} />
           </div>
           <div ref={risposta} className="rounded-b-card border-2 border-brand bg-surface-raised p-3 lg:p-4" aria-live="polite">
-            <div className="flex items-center justify-between gap-2"><h2 className="text-[14px] font-medium leading-tight text-ink-muted"><b className="text-[16px] font-semibold text-ink">{nomePeriodo(p, posto)}{ds ? ` a ${ds}` : ""}</b> {passo === "settimana" ? tra(p.dal, p.al) : p.chiave.slice(0, 4)}</h2><span className="flex shrink-0 items-center gap-1"><Stato s={p.stato} mese={passo === "mese"} /><Guida cosa="Rotte totali, rotte massime ed euro del periodo scelto, contro quello che Amazon aveva previsto, il periodo prima e un anno fa." da="Fatture Amazon, poi Harmony, poi il giro del portale per le rotte fatte; Forecast per quelle previste. Gli euro: fatture dove ci sono, altrimenti stima del Forecast." come="Un anno fa = 52 settimane prima. Gli euro contano rotte, carburante, bonus e annullate, non gli incentivi: così il confronto è alla pari. Dove Amazon non ha ancora dato i ritiri SWA li aggiungo dalla stima di un anno fa, quindi gennaio può essere un po' più alto che nel Forecast." perche="È la prima cosa che si chiede in riunione." /></span></div>
+            <div className="flex items-center justify-between gap-2"><h2 className="text-[14px] font-medium leading-tight text-ink-muted"><b className="text-[16px] font-semibold text-ink">{nomePeriodo(p, posto)}{ds ? ` a ${ds}` : ""}</b> {passo === "settimana" ? tra(p.dal, p.al) : p.chiave.slice(0, 4)}</h2><span className="flex shrink-0 items-center gap-1"><Stato s={p.stato} mese={passo === "mese"} /><Guida cosa="Rotte totali, rotte massime ed euro del periodo scelto, contro quello che Amazon aveva previsto, il periodo prima e un anno fa." da="Fatture Amazon, poi Harmony, poi il giro del portale per le rotte fatte; il forecast di Amazon per quelle previste. Gli euro: fatture dove ci sono, altrimenti la stima di «Rotte previste»." come="Un anno fa = 52 settimane prima. Gli euro contano rotte, carburante, bonus e annullate, non gli incentivi: così il confronto è alla pari. Dove Amazon non ha ancora dato i ritiri SWA li aggiungo dalla stima di un anno fa, quindi gennaio può essere un po' più alto che in «Rotte previste»." perche="È la prima cosa che si chiede in riunione." /></span></div>
             <Voce>{frasiAmazon(p, posto).map((x, k) => <span key={k}>{k > 0 && " "}<Detto xs={x} /></span>)}</Voce>
             {!conf && <div className="mt-2.5"><table className="w-full table-fixed border-collapse" {...senzaTabelle}>
               <colgroup><col style={{ width: "24%" }} /><col /><col /><col style={{ width: "29%" }} /></colgroup>
@@ -139,7 +139,7 @@ function StationPerStation({ dati, chiave, mese, titolo, ds, setDs }: { dati: Da
   const righe = dati.flotta.map((f) => ({ ds: f.ds, p: di(a.perDs[f.ds]) })), t = di(a.tutte), f = t.stato === "finita";
   const col = incompleto;
   return (
-    <Sezione id="station" guida={<Guida cosa="La stessa settimana (o lo stesso mese) per ogni station: rotte, previste, un anno fa e rotte massime." da="Fatture Amazon, Harmony e giro del portale per le rotte fatte; Forecast per quelle previste." come="Le rotte massime sono il giorno più pieno di ogni station; il totale le somma." perche="Per vedere chi tira su e chi tira giù." />} titolo={`Station per station, ${titolo}`}>
+    <Sezione id="station" guida={<Guida cosa="La stessa settimana (o lo stesso mese) per ogni station: rotte, previste, un anno fa e rotte massime." da="Fatture Amazon, Harmony e giro del portale per le rotte fatte; il forecast di Amazon per quelle previste." come="Le rotte massime sono il giorno più pieno di ogni station; il totale le somma." perche="Per vedere chi tira su e chi tira giù." />} titolo={`Station per station, ${titolo}`}>
       <div className="mt-2"><table className="w-full table-fixed border-collapse" {...senzaTabelle}>
         <colgroup><col style={{ width: "15%" }} /><col style={{ width: "17%" }} /><col /><col /><col /></colgroup>
         <thead><tr><Th primo>Station</Th><Th>{f ? "Rotte fatte" : "Rotte"}</Th><Th>{f ? "Erano previste" : "Amazon dice"}</Th><Th>Un anno fa</Th><Th>Rotte massime</Th></tr></thead>
@@ -163,7 +163,7 @@ function Risorse({ dati, ds, bozza, setBozza }: { dati: DatiRiunione; ds: string
   const idee = proposte({ furgoni: dati.conRiconsegne ? f : [], teste: pers?.perDs ?? null }).filter((p) => !ds || p.testo.includes(ds));
   return (
     <div className="mt-3 grid gap-3 lg:mt-4 lg:grid-cols-2 lg:items-start lg:gap-4">
-      <Sezione id="furgoni" guida={<Guida cosa="Quanti furgoni servono nel giorno più pieno, quanti ne ho oggi e quanti ne restano finite le riconsegne del piano." da="Forecast (rotte massime), scheda dei mezzi, Mezzi → Riconsegne." come="Oggi ne ho = furgoni attivi più i sostitutivi, meno quelli in officina, come nel Cruscotto. Dopo = oggi, meno quelli da restituire (anche quelli con la data passata e senza esito), più gli arrivi del piano." perche="Per decidere cosa restituire e dove spostare." />} titolo={`Abbiamo abbastanza furgoni${ds ? ` a ${ds}` : ""}?`}>
+      <Sezione id="furgoni" guida={<Guida cosa="Quanti furgoni servono nel giorno più pieno, quanti ne ho oggi e quanti ne restano finite le riconsegne del piano." da="Il forecast di Amazon (rotte massime), la scheda dei mezzi, Mezzi → Furgoni da restituire." come="Oggi ne ho = furgoni attivi più i sostitutivi, meno quelli in officina, come nel Cruscotto. Dopo = oggi, meno quelli da restituire (anche quelli con la data passata e senza esito), più gli arrivi del piano." perche="Per decidere cosa restituire e dove spostare." />} titolo={`Abbiamo abbastanza furgoni${ds ? ` a ${ds}` : ""}?`}>
         <Voce><Detto xs={fraseFurgoni(vista, f, ds, dati.conRiconsegne, nonLetto)} /></Voce>
         <div className="mt-2"><table className="w-full table-fixed border-collapse" {...senzaTabelle}>
           <colgroup><col style={{ width: "22%" }} /><col /><col /><col style={{ width: "30%" }} /></colgroup>
@@ -182,7 +182,7 @@ function Risorse({ dati, ds, bozza, setBozza }: { dati: DatiRiunione; ds: string
           <Nota>Ogni riga è una settimana, non si sommano. Vale il giorno più pieno di ognuna.</Nota></div>}
       </Sezione>
 
-      <Sezione id="persone" guida={<Guida cosa="Settimana per settimana: quante persone servono, quante ne resta se non si rinnova nessun contratto, e il minimo da rinnovare." da="Persone per le rotte: organico HR, contratti dei somministrati, forecast." come="Servono = rotte previste × persone per rotta di oggi. I rinnovi si contano station per station." perche="Per decidere quanti contratti rinnovare, e dove." />} titolo={`Abbiamo abbastanza persone${ds ? ` a ${ds}` : ""}?`}>
+      <Sezione id="persone" guida={<Guida cosa="Settimana per settimana: quante persone servono, quante ne resta se non si rinnova nessun contratto, e il minimo da rinnovare." da="Autisti e contratti in scadenza: organico HR, contratti dei somministrati, forecast." come="Servono = rotte previste × persone per rotta di oggi. I rinnovi si contano station per station." perche="Per decidere quanti contratti rinnovare, e dove." />} titolo={`Abbiamo abbastanza persone${ds ? ` a ${ds}` : ""}?`}>
         <Voce><Detto xs={frasePersone(xs, pers?.perDs ?? [], ds, (d) => addGiorni(d, -1))} /></Voce>
         {xs.length > 0 && <div className="mt-2"><table className="w-full table-fixed border-collapse" {...senzaTabelle}>
           <colgroup><col style={{ width: "30%" }} /><col /><col /><col /></colgroup>
@@ -267,7 +267,7 @@ type Finestra = NonNullable<NonNullable<DatiRiunione["gls"]>["giornata"]>;
 /** «Con i file consegne e ritiri vedi cosa abbiamo combinato»: cosa non è andato e perché. */
 function Combinato({ g }: { g: Finestra | null }) {
   const [q, setQ] = useState<"ultimo" | "settimana" | "prima" | "mese">("ultimo"), [intero, setIntero] = useState(false);
-  if (!g) return <Sezione id="giornata" titolo="Com'è andata la giornata?"><Voce>Non ho ancora le stampe delle consegne e dei ritiri: si caricano in File GLS.</Voce></Sezione>;
+  if (!g) return <Sezione id="giornata" titolo="Com'è andata la giornata?"><Voce>Non ho ancora le stampe delle consegne e dei ritiri: si caricano in «Carica i file GLS».</Voce></Sezione>;
   const x = g[q], nome = q === "ultimo" ? `${maiuscola(new Date(`${x.dal}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", timeZone: "UTC" }))} ${giorno(x.dal)}` : q === "mese" ? `A ${nomeMese(x.al)}` : (q === "settimana" && g.settimanaDiOggi) ? "Questa settimana" : (q === "settimana" ? g.unaIndietro : g.settimanaDiOggi) ? "La settimana scorsa" : `Nella settimana ${tra(x.dal, x.al)}`;
   const corta = (y: { dal: string; al: string }) => (y.dal.slice(0, 7) === y.al.slice(0, 7) ? `${Number(y.dal.slice(8))}–${Number(y.al.slice(8))} ${nomeMese(y.al).slice(0, 3)}` : `${Number(y.dal.slice(8))} ${nomeMese(y.dal).slice(0, 3)} – ${Number(y.al.slice(8))}`);
   const lista = (tutti: { id: string; nome: string; quanti: number; daGuardare: boolean }[], tot: number) => { const xs = inPochi(tutti, intero); return (
@@ -276,7 +276,7 @@ function Combinato({ g }: { g: Finestra | null }) {
   const nascosti = !intero && [x.consegne?.perche ?? [], x.ritiri?.perche ?? []].some((l) => inPochi(l, false).length < l.length);
   const guarda = [...(x.consegne?.perche ?? []), ...(x.ritiri?.perche ?? [])].some((m) => m.daGuardare);
   return (
-    <Sezione id="giornata" titolo="Cosa abbiamo combinato?" guida={<Guida cosa="Quante consegne e quanti ritiri avevamo, quanti ne abbiamo fatti, e perché gli altri no." da="File GLS: stampe delle consegne e dei ritiri di ogni giorno." come="Il motivo è quello scritto da chi consegna sul palmare, contato per tipo. Nessun nome si salva." perche="Per capire cosa dipende da noi." />}>
+    <Sezione id="giornata" titolo="Cosa abbiamo combinato?" guida={<Guida cosa="Quante consegne e quanti ritiri avevamo, quanti ne abbiamo fatti, e perché gli altri no." da="I file di GLS: le stampe delle consegne e dei ritiri di ogni giorno." come="Il motivo è quello scritto da chi consegna sul palmare, contato per tipo. Nessun nome si salva." perche="Per capire cosa dipende da noi." />}>
       <div className="mt-2"><Scelta nome="Periodo" voci={[{ id: "ultimo", nome: `Il ${Number(g.ultimo.dal.slice(8))}` }, { id: "settimana", nome: corta(g.settimana) }, { id: "prima", nome: corta(g.prima) }, { id: "mese", nome: maiuscola(nomeMese(g.mese.al)) }]} scelta={q} cambia={setQ} /></div>
       <Voce><Detto xs={fraseGiornata(x, nome)} /></Voce>
       <div className="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">

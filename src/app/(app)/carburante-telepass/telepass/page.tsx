@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { puoAprire } from "@/components/navModel";
+import { puoGiro } from "@/lib/portale-sync/server";
 import { mappaTelepass, permessiZtl, rmppSalvati, runTelepass } from "../dati";
 import { TelepassClient } from "./TelepassClient";
 
@@ -12,19 +13,19 @@ export const metadata = { title: "Telepass del mese — FleetDSP" };
 export default async function TelepassPage() {
   const user = await requireUser();
   const [mappa, runs, ztl, rmpp] = await Promise.all([mappaTelepass(), runTelepass(), permessiZtl(), rmppSalvati()]);
-  // «Stato del mese» non è più una scheda (giro del sito del 18/12/2026): cosa manca lo dice Caricamenti; chi non può aprirlo
-  // (è del solo titolare) va alla pagina di prima, che resta al suo indirizzo
-  const caricamenti = puoAprire(user, "/caricamenti");
+  // «Stato del mese» non è più una scheda (giro del sito del 18/12/2026): cosa manca lo dice «Carica un file»; chi non può aprirlo
+  // (la apre chi fa il giro del portale) va alla pagina di prima, che resta al suo indirizzo
+  const caricamenti = puoAprire(user, "/caricamenti") && (await puoGiro(user));
   return (
     <div>
       <PageHeader
-        eyebrow="Soldi · Telepass, fuel card e Area C"
+        pagina="/carburante-telepass/telepass"
         title="Telepass del mese"
         subtitle="Trascina il CSV scaricato da Telepass Business: il sito attribuisce ogni transazione a una station con la mappa dei dispositivi, mostra l'anteprima e genera l'Excel del mese."
       />
       <p className="-mt-3 mb-5 text-sm print:hidden">
         {caricamenti
-          ? <Link className="font-medium text-brand underline" href="/caricamenti">Cosa manca questo mese <span aria-hidden>→</span> Caricamenti</Link>
+          ? <Link className="font-medium text-brand underline" href="/caricamenti">Cosa manca questo mese <span aria-hidden>→</span> Carica un file</Link>
           : <Link className="font-medium text-brand underline" href="/carburante-telepass">Cosa manca questo mese <span aria-hidden>→</span> Stato del mese</Link>}
       </p>
       <TelepassClient mappa={mappa} runs={runs} canRun={can(user, "telepass.run")} ztl={ztl} rmpp={rmpp} />

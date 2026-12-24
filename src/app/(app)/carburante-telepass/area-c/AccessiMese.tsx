@@ -55,7 +55,7 @@ export function SintesiAreaC({ mesi, targhe, scarico, puoCaricare }: { mesi: Mes
     <section className="card p-4 md:p-5" aria-label="Area C in sintesi">
       <h2 className="mb-3 text-[19px] font-semibold">Quanto entriamo in Area C e quanto costa<Guida
         cosa={"Gli ingressi nell'Area C di Milano e il loro costo nell'ultimo mese salvato e nell'anno, quante targhe sono da sistemare sul portale Telepass e la targa che entra di più."}
-        da={"le elaborazioni Telepass salvate in Telepass, fuel card e Area C → Telepass del mese (accessi e costo) e lo scarico Area C del portale Telepass confrontato con i mezzi del sito (targhe da sistemare)"}
+        da={"le elaborazioni Telepass salvate in Telepass e Area C → Telepass del mese (accessi e costo) e lo scarico Area C del portale Telepass confrontato con i mezzi del sito (targhe da sistemare)"}
         come={"Ogni accesso vale 7,50 € e va a DLO4. L'anno è la somma dei mesi salvati di quell'anno. La percentuale è sul fatturato Amazon di DLO4 degli stessi mesi; se un mese non è fatturato fino alla fine non c'è. Un mese non ancora elaborato manca: non è zero."}
         perche={"Per vedere subito quanto costa l'Area C e se c'è qualcosa da sistemare, senza aprire le tabelle."} /></h2>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -97,7 +97,7 @@ export function AccessiMese({ mesi, targhe }: { mesi: MeseAreaC[]; targhe: Targa
       <Esplodi id="mesi" titolo="Accessi mese per mese" riassunto={mesi.length ? <>{pl(mesi.length, "mese", "mesi")} · {pl(tot.accessi, "accesso", "accessi")} · {eur(tot.euro)} €</> : "Nessun accesso salvato."}>
         <h3 className="mb-1 font-semibold">Accessi e costo di ogni mese<Guida
           cosa={"Quante volte i nostri furgoni sono entrati nell'Area C di Milano ogni mese e quanto è costato, con le targhe che entrano di più."}
-          da={"le elaborazioni Telepass salvate in Telepass, fuel card e Area C → Telepass del mese: ogni transazione pagata con la targa è un accesso Area C."}
+          da={"le elaborazioni Telepass salvate in Telepass e Area C → Telepass del mese: ogni transazione pagata con la targa è un accesso Area C."}
           come={"Ogni accesso vale 7,50 € e va a DLO4 (regola del 3/11/2026): anche quelli che Telepass ha scritto a 4,50 € si contano a 7,50 €. La percentuale è sul fatturato Amazon di DLO4 dello stesso mese."}
           perche={"Per avere il costo dell'Area C mese per mese senza aspettare il consuntivo contabile, e per sapere quali furgoni entrano più spesso a Milano."} /></h3>
         {mesi.length === 0 ? <p className="text-sm text-ink-muted">Nessun accesso salvato: si salvano elaborando il file Telepass del mese.</p> : (
@@ -125,7 +125,7 @@ export function AccessiMese({ mesi, targhe }: { mesi: MeseAreaC[]; targhe: Targa
       <Esplodi id="targhe" titolo="Le targhe che entrano di più" riassunto={targhe.length ? <>Le prime {targhe.length} in tutti i mesi salvati · {pl(totTarghe.accessi, "accesso", "accessi")} · {eur(totTarghe.euro)} €</> : "Nessun accesso salvato."}>
         <h3 className="mb-2 font-semibold">Le prime {targhe.length || 10} targhe (tutti i mesi salvati)<Guida
           cosa={"Le targhe che sono entrate più volte nell'Area C di Milano, sommando tutti i mesi salvati."}
-          da={"le elaborazioni Telepass salvate in Telepass, fuel card e Area C → Telepass del mese: ogni transazione pagata con la targa è un accesso Area C."}
+          da={"le elaborazioni Telepass salvate in Telepass e Area C → Telepass del mese: ogni transazione pagata con la targa è un accesso Area C."}
           come={"Accessi della targa in tutti i mesi salvati; costo = accessi × 7,50 €. In piccolo la quota sul costo dell'Area C di tutti i mesi. La riga Totale somma solo le targhe dell'elenco, non tutte."}
           perche={"Per sapere quali furgoni entrano più spesso a Milano."} /></h3>
         {targhe.length === 0 ? <p className="text-sm text-ink-muted">Nessun accesso salvato: si salvano elaborando il file Telepass del mese.</p> : (

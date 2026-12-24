@@ -126,7 +126,7 @@ export function excelFOGls(x: InputFOGls): ExcelJS.Workbook {
     S(`C${rt + 1}`, "Controllo: Totale − P58 (deve essere 0)"); S(`D${rt + 1}`, f(`ROUND(D${rt}-P58,2)`), eur);
     ws.getCell(`C${rt}`).font = { bold: true }; ws.getCell(`D${rt}`).font = { bold: true };
   }
-  S("C75", "Compilato da FleetDSP (Costi GLS). Celle colorate = dati dal sito; le righe dei fornitori, multe, DPI e visite si compilano a mano.");
+  S("C75", "Compilato da FleetDSP (Costo del personale GLS). Celle colorate = dati dal sito; le righe dei fornitori, multe, DPI e visite si compilano a mano.");
   ws.getColumn("B").width = 16; ws.getColumn("C").width = 42; ws.getColumn("D").width = 16; ws.getColumn("K").width = 60; ws.getColumn("M").width = 40;
   ws.getColumn("O").width = 22; ws.getColumn("P").width = 16; ws.getColumn("Q").width = 60;
   stileFO(ws, { righeEvidenziate: [{ riga: 7, colore: "FFFF0000" }] });

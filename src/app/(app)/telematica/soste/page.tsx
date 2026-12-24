@@ -1,5 +1,6 @@
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
+import { percorsoMenu } from "@/components/navModel";
 import { Esplodi } from "@/components/Esplodi";
 import { Guida } from "@/components/Guida";
 import { SelettoreMese } from "@/components/SelettoreMese";
@@ -15,7 +16,7 @@ import { fraseCopertura, fraseSoste, giornoPrima } from "./sintesi";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Soste del giro — FleetDSP" };
 
-const DA_LOG = "il log di GLS caricato in GLS → File GLS";
+const DA_LOG = `il log di GLS caricato in ${percorsoMenu("/gls/file")}`;
 
 /** Furgoni che durante il giro si fermano vicino a casa di chi guida, o a lungo altrove (richiesta n. 13 del sito). Solo il super admin. */
 export default async function SosteGiroPage({ searchParams }: { searchParams: Promise<{ mese?: string }> }) {

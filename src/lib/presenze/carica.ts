@@ -112,7 +112,7 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   for (const f of files.filter((x) => x.kind === "FLEX").sort((a, b) => a.caricatoIl.localeCompare(b.caricatoIl))) {
     for (const r of f.flexRows ?? []) flexMap.set(`${r.station}|${r.driverId}|${r.data}`, r);
   }
-  // giorni e station senza CSV Amazon: si usano i pacchi del portale Amazon (Amazon → Dati Amazon), stesse colonne
+  // giorni e station senza CSV Amazon: si usano i pacchi del portale Amazon (Amazon → Rotte fatte), stesse colonne
   if (!soloLettura) try {
     const { righeAmazonPortaleMese } = await import("@/app/(app)/presenze/portaleAmazon");
     const conCsv = new Set([...flexMap.values()].map((r) => `${r.station}|${r.data}`));
@@ -123,7 +123,7 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
       flexMap.set(`${r.station}|${r.driverId}|${r.data}`, r);
       aggiunti.add(k);
     }
-    if (aggiunti.size) avvisi.push(`Per ${aggiunti.size} ${aggiunti.size === 1 ? "giornata" : "giornate"} (station e giorno) senza CSV Amazon uso i pacchi del portale Amazon caricati in Costo per pacco.`);
+    if (aggiunti.size) avvisi.push(`Per ${aggiunti.size} ${aggiunti.size === 1 ? "giornata" : "giornate"} (station e giorno) senza CSV Amazon uso i pacchi del portale Amazon, arrivati con il giro (Rotte fatte).`);
   } catch { /* fuori dal sito (test) o portale non raggiungibile: solo i CSV */ }
   return { tracking, zucchetti, flex: [...flexMap.values()], avvisi };
 }

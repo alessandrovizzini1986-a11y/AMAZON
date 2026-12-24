@@ -9,7 +9,7 @@ import type { Corso, Esercizio, Gruppo } from "@/domain/corsi/corsi";
 const scelta = (domanda: string, opzioni: string[], giusta: number, perche: string): Esercizio => ({ tipo: "scelta", domanda, opzioni, giusta, perche });
 const numeri = (domanda: string, campi: [string, number][], perche: string): Esercizio => ({ tipo: "numeri", domanda, campi: campi.map(([nome, valore]) => ({ nome, valore })), perche });
 const g = (id: string, ...alternative: Esercizio[]): Gruppo => ({ id, alternative });
-const VADEMECUM = { href: "/vademecum/21-penali-gls", label: "Vademecum: tutte le penali GLS" };
+const VADEMECUM = { href: "/vademecum/21-penali-gls", label: "Istruzioni: tutte le penali GLS" };
 const GLOSSARIO = { href: "/vademecum/21-penali-gls#le-parole-di-gls", label: "Le parole di GLS" };
 
 /** € con la virgola, per i testi delle soluzioni */

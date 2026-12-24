@@ -1,7 +1,7 @@
 /**
  * Solleciti a gradini per il tracking delle presenze (prompt «sito intelligente», fase 4, sul modello del gattino):
  * promemoria gentile, poi urgenza che sale, poi la conseguenza detta chiara. Conta solo l'aggiornamento vero: il tracking
- * salvato con Presenze → Fine mese (righe di TrackingPersonaMese per station e popolazione); aprire la pagina non basta.
+ * salvato con Presenze Amazon → Fine mese (righe di TrackingPersonaMese per station e popolazione); aprire la pagina non basta.
  *
  * Mese scorso (scadenza: il 5 del mese, come il registro di completezza):
  * - giorni 1–2: gentile, solo campanella;
@@ -40,9 +40,9 @@ export function solleciti(x: { oggi: string; combinazioni: Combinazione[]; salva
     const g = gradinoDelGiorno(giorno);
     const elenco = mancano.join(", ");
     const testi = {
-      gentile: { titolo: `Presenze di ${nomeMese(prima)}: da salvare entro il ${GIORNO_SCADENZA}`, testo: `Manca il tracking salvato di ${elenco}. Si salva in Presenze → Fine mese; c'è tempo fino al ${GIORNO_SCADENZA}.` },
+      gentile: { titolo: `Presenze di ${nomeMese(prima)}: da salvare entro il ${GIORNO_SCADENZA}`, testo: `Manca il tracking salvato di ${elenco}. Si salva in Presenze Amazon → Fine mese; c'è tempo fino al ${GIORNO_SCADENZA}.` },
       urgente: { titolo: `Presenze di ${nomeMese(prima)}: scadono il ${GIORNO_SCADENZA}`, testo: `Ancora da salvare: ${elenco}. Dopo il ${GIORNO_SCADENZA} il mese resta scoperto.` },
-      scaduto: { titolo: `Presenze di ${nomeMese(prima)}: in ritardo`, testo: `Il tracking di ${elenco} non è salvato e la scadenza del ${GIORNO_SCADENZA} è passata. Conseguenza: per quelle station il costo per rotta e il Conto economico di ${nomeMese(prima)} restano stimati, il confronto con le buste e con le ore di Adecco non si fa, e il registro di completezza lo segna come punto cieco.` },
+      scaduto: { titolo: `Presenze di ${nomeMese(prima)}: in ritardo`, testo: `Il tracking di ${elenco} non è salvato e la scadenza del ${GIORNO_SCADENZA} è passata. Conseguenza: per quelle station il costo per rotta e il conto economico di ${nomeMese(prima)} restano stimati, il confronto con le buste e con le ore di Adecco non si fa, e il registro di completezza lo segna come punto cieco.` },
     }[g];
     out.push({ gradino: g, mese: prima, mancano, ...testi, push: g !== "gentile", href: `/presenze/fine-mese?mese=${prima}` });
   }

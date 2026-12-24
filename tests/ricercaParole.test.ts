@@ -17,6 +17,12 @@ describe("la ricerca capisce le parole di chi cerca", () => {
   it.each([
     ["dove sono i furgoni", "/telematica/mappa"], ["furgoni il mese", "/telematica/mese"], ["multe", "/personale-buste"], ["password", "/account"], ["bollo", "/vehicles"], ["scadenza bollo", "/vehicles"], ["dove metto il file adit", "/costi/consuntivo"],
   ])("«%s» apre proprio %s", (q, href) => { expect((cercaPagine(q, pagine)[0] ?? cercaPagine(q, pagine, 8, true)[0])?.href).toBe(href); });
+  // il giro delle novità promette che i nomi di prima si trovano ancora: anche quelli delle sezioni, che non sono pagine
+  it.each([
+    ["tutta l'azienda", "/panoramica"], ["panoramica per area", "/panoramica"], ["in breve", "/inizio"], ["telematica", "/telematica/mappa"], ["cosa non torna", "/controlli"], ["siti dei fornitori", "/portali"], ["strumenti e portali", "/portali"],
+    ["telepass e area c", "/carburante-telepass/area-c"], ["telepass, fuel card e area c", "/carburante-telepass/anagrafiche"], ["fatture e fatturato", "/fatture-amazon/fatturato"], ["fatturato, fatture e rimborsi", "/fatture-amazon/fatturato"],
+    ["conto economico", "/conto-economico"], ["dati amazon", "/portale-amazon"], ["caricamenti", "/caricamenti"], ["giri guidati", "/giri"], ["mandati gls", "/costi/gls/mandati"], ["compliance tool", "/compliance"], ["archivio buste", "/personale-buste/archivio"],
+  ])("il nome di prima o della sezione, «%s», porta a %s", (q, href) => { expect(primi(q, 5), primi(q, 8).join(" ")).toContain(href); });
   it("un nome e cognome o una targa con gli spazi non aprono una pagina", () => {
     for (const q of ["rossi mario", "costa anna", "conti marco", "testa marco", "hassan ali", "GL 123 AB", "bruni luca"]) expect(cercaPagine(q, pagine).map((p) => p.href), q).toEqual([]);
   });

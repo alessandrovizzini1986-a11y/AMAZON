@@ -1,38 +1,38 @@
 ---
-title: "Costo per pacco e portale Amazon"
+title: "Costo di un pacco Amazon e giro del portale"
 order: 20
 category: "Amazon"
 updated: "2026-12-24"
 ---
 
-Quanto ci costa consegnare un pacco Amazon, per DS, per driver e per periodo, con ricavo e margine per pacco. La pagina è in [Amazon → Costo per pacco](/costo-pacco). I pacchi vengono dal portale Amazon (logistics.amazon.it), i costi dal [Conto economico](/conto-economico), i ricavi e le rotte dalle fatture Amazon: niente da inserire due volte.
+Quanto ci costa consegnare un pacco Amazon, per DS, per driver e per periodo, con ricavo e margine per pacco. La pagina è in [Amazon → Costo di un pacco Amazon](/costo-pacco). I pacchi vengono dal portale Amazon (logistics.amazon.it), i costi da [Quanto ci resta](/conto-economico), i ricavi e le rotte dalle fatture Amazon: niente da inserire due volte.
 
 **Ogni giorno: il giro del portale Amazon (pochi minuti)**
 
-I dati del portale li scarica il sito, con un solo preferito. Tutto è in [Amazon → Dati Amazon](/portale-amazon).
+I dati del portale li scarica il sito, con un solo preferito. Tutto è in [Amazon → Rotte fatte](/portale-amazon).
 
-1. La prima volta, su ogni computer: in [Dati Amazon](/portale-amazon) trascina il pulsante **«FleetDSP – Giro portale»** nella barra dei preferiti. È l'unico preferito Amazon che serve: «Estrattore FleetDSP», «Esploratore portale» e il preferito delle fatture si possono cancellare.
+1. La prima volta, su ogni computer: in [Rotte fatte](/portale-amazon) trascina il pulsante **«FleetDSP – Giro portale»** nella barra dei preferiti. È l'unico preferito Amazon che serve: «Estrattore FleetDSP», «Esploratore portale» e il preferito delle fatture si possono cancellare.
 2. Accedi a logistics.amazon.it con il tuo account (password e 2FA restano solo lì).
 3. Sulla pagina del portale premi il preferito: si apre una finestra del sito che scarica da sola quello che manca (pacchi, DNR, rotte, qualità e sicurezza, rotte di oggi, fatture nuove). Tieni aperte tutte e due le finestre finché non dice «Giro finito».
 
-I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare). Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: il giro di ogni giorno li salva prima che spariscano. Alle 14 il sito ricorda il giro (campanella e telefono); se l'ultimo giro ha 7 giorni o più arriva anche il promemoria della sera, e già dal terzo giorno senza giro si accende il semaforo «Giro del portale Amazon da rifare» nei [Controlli](/controlli). Un vecchio file dell'estrattore (`amazon_portale_….json`) si può ancora caricare in fondo a [Dati Amazon](/portale-amazon#file).
+I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare). Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: il giro di ogni giorno li salva prima che spariscano. Alle 14 il sito ricorda il giro (campanella e telefono); se l'ultimo giro ha 7 giorni o più arriva anche il promemoria della sera, e già dal terzo giorno senza giro si accende il semaforo «Giro del portale Amazon da rifare» in [Cosa non torna](/controlli). Un vecchio file dell'estrattore (`amazon_portale_….json`) si può ancora caricare in fondo a [Rotte fatte](/portale-amazon#file).
 
 **Le pagine**
 
 | Pagina | Cosa c'è | Chi la vede |
 |---|---|---|
-| [Costo per pacco](/costo-pacco) | Per DS e periodo (mese, settimana Amazon, settimana ISO): pacchi spediti e consegnati, rotte fatturate, pacchi a rotta, costi con le voci, costo per pacco spedito e consegnato, ricavo e margine per pacco, stato del periodo. Grafico nel tempo, stress test, Excel. | Amministratori |
+| [Costo di un pacco Amazon](/costo-pacco) | Per DS e periodo (mese, settimana Amazon, settimana ISO): pacchi spediti e consegnati, rotte fatturate, pacchi a rotta, costi con le voci, costo per pacco spedito e consegnato, ricavo e margine per pacco, stato del periodo. Grafico nel tempo, stress test, Excel. | Amministratori |
 | [Driver](/costo-pacco/driver) | Per ogni driver: pacchi, DNR ogni mille, costo della persona, quota di furgoni e spese, costo per pacco diretto e pieno. In alto i driver con DNR in salita. Excel. | Solo il titolare |
 | [Collegamento driver](/costo-pacco/collegamento) | Ogni codice Amazon del driver collegato alla persona del sito (SIC con il codice busta, STD con la matricola). | Solo il titolare |
 | [Dati del portale: tornano?](/costo-pacco/qualita) | In testa se i dati tornano e fino a che giorno arrivano; poi cosa non torna, giorni coperti per station e mese, storico dei caricamenti, rotte in fattura contro rotte del portale. | Amministratori |
-| [File del vecchio estrattore](/portale-amazon#file) | Non è più una scheda: il caricamento è in fondo a Dati Amazon. | Solo il titolare |
+| [File del vecchio estrattore](/portale-amazon#file) | Non è più una scheda: il caricamento è in fondo a Rotte fatte. | Solo il titolare |
 
 Ogni titolo di colonna ha la sua «i»: cosa si legge, come si calcola, da dove viene.
 
 **Come si calcola**
 
 - **Costo per pacco** = costi del periodo ÷ pacchi spediti. **Costo per consegnato** = costi ÷ pacchi consegnati (circa 2–6 % più alto).
-- **Costi**: le voci del Conto economico per DS e mese (personale, furgoni, carburante, pedaggi, parcheggi, altri), con la stessa regola di Cruscotto e Conto economico: contabilità dove c'è, altrimenti stime, canoni, Q8 e Telepass. Il costo di un mese si spalma sui giorni in proporzione ai pacchi spediti; se il portale copre solo una parte del mese, conta solo la parte coperta.
+- **Costi**: le voci di Quanto ci resta per DS e mese (personale, furgoni, carburante, pedaggi, parcheggi, altri), con la stessa regola del Cruscotto: contabilità dove c'è, altrimenti stime, canoni, Q8 e Telepass. Il costo di un mese si spalma sui giorni in proporzione ai pacchi spediti; se il portale copre solo una parte del mese, conta solo la parte coperta.
 - **Ricavo per pacco** = imponibile (AVERE) delle righe di fattura dei giorni del periodo ÷ pacchi spediti. **Margine per pacco** = ricavo − costo.
 - **Rotte** = rotte fatturate, con la regola di Fatturato: next day tutte, same day giro A più il maggiore tra B e C dello stesso giorno. Le rotte del portale si contano in modo diverso (rotte brevi, cargo bike): si vedono solo in «Dati del portale: tornano?», per confronto.
 - **DS accorpate**: DLZ3 è contata in DLZ2, DVN5 e DVN6 in DVN1, come nelle fatture.
@@ -50,10 +50,10 @@ Ogni titolo di colonna ha la sua «i»: cosa si legge, come si calcola, da dove 
 **Dove compaiono i dati del portale negli altri posti del sito**
 
 - [Cruscotto](/cruscotto): costo, ricavo e margine per pacco dell'ultimo mese completo, con il dettaglio per DS.
-- [Controlli](/controlli): «Giro del portale Amazon da rifare» e «Driver con DNR in salita».
-- [Telematica → Il mese](/telematica/mese): pacchi e pacchi a km per furgone (abbinando l'autista del giorno al driver del portale).
-- Presenze e Giornata della telematica: nei giorni senza CSV «Addetti alla consegna» si usano i pacchi del portale (lo dicono gli avvisi).
-- [Caricamenti del mese](/caricamenti): la voce «Portale Amazon», da aggiornare ogni giorno con il giro del portale: dopo 3 giorni risulta indietro.
+- [Cosa non torna](/controlli): «Giro del portale Amazon da rifare» e «Driver con DNR in salita».
+- [Dove sono i furgoni → Il mese](/telematica/mese): pacchi e pacchi a km per furgone (abbinando l'autista del giorno al driver del portale).
+- Presenze Amazon e la Giornata dei furgoni (Dove sono i furgoni → Giornata): nei giorni senza CSV «Addetti alla consegna» si usano i pacchi del portale (lo dicono gli avvisi).
+- [Carica un file](/caricamenti): la voce «Portale Amazon», da aggiornare ogni giorno con il giro del portale: dopo 3 giorni risulta indietro.
 
 **Km pagati per rotta**
 

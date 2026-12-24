@@ -13,7 +13,7 @@ import { COLORI } from "@/components/panoramica/colori";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Qualità e sicurezza — FleetDSP" };
+export const metadata = { title: "Come ci giudica Amazon — FleetDSP" };
 
 const CLASSE: Record<Giudizio, string> = { "Fantastic+": "badge-ok", Fantastic: "badge-ok", Great: "badge-info", Fair: "badge-warn", Poor: "badge-danger" };
 const TESTO: Record<Giudizio, string> = { "Fantastic+": "text-ok", Fantastic: "text-ok", Great: "", Fair: "text-warn", Poor: "text-danger" };
@@ -32,7 +32,7 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
   const user = await requireGiro();
   const sp = await searchParams;
   const dati = await qualitaStazioni(8);
-  const testa = <PageHeader pagina="/qualita-amazon" title="Qualità e sicurezza" subtitle="La scorecard di Amazon per ogni station, settimana per settimana: punteggio, qualità delle consegne e sicurezza dei furgoni. I dati arrivano dal giro del portale: qui non c'è niente da caricare." />;
+  const testa = <PageHeader pagina="/qualita-amazon" title="Come ci giudica Amazon" subtitle="La scorecard di Amazon per ogni station, settimana per settimana: punteggio, qualità delle consegne e sicurezza dei furgoni. I dati arrivano dal giro del portale: qui non c'è niente da caricare." />;
   if (!dati.settimane.length) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Il giro del portale non ha ancora salvato dati di qualità: mancano, non sono a zero." /></div>;
 
   // settimana di default: l'ultima che ha la qualità (la sicurezza arriva una settimana prima)
@@ -187,7 +187,7 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
                   ))}</tbody>
                 </table>
               </div>
-              <p className="mt-2 text-xs text-ink-muted">In rosso il DNR DPMO di chi ha 3 o più DNR nella settimana (con uno o due casi il DPMO inganna). Costo e pacchi per driver sul mese: <Link className="underline" href={`/costo-pacco/driver?ds=${ds}`}>Costo per pacco → Driver</Link>.</p>
+              <p className="mt-2 text-xs text-ink-muted">In rosso il DNR DPMO di chi ha 3 o più DNR nella settimana (con uno o due casi il DPMO inganna). Costo e pacchi per driver sul mese: <Link className="underline" href={`/costo-pacco/driver?ds=${ds}`}>Costo di un pacco Amazon → Driver</Link>.</p>
             </>
           )}
         </Esplodi>

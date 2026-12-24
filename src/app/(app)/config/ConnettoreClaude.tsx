@@ -14,10 +14,10 @@ export function ConnettoreClaude({ indirizzo, dal }: { indirizzo: string; dal: s
     <section aria-labelledby="connettore" className="card mb-6 flex flex-col gap-3 p-4">
       <h2 id="connettore" className="font-semibold">Connettore per Claude<Guida
         cosa="L'accesso riservato con cui Claude, e il widget sul telefono, leggono i numeri del sito: furgoni per station e rotte contro il forecast."
-        da="Gli stessi dati della mappa della Telematica e di Dati Amazon. Solo conteggi per station: niente targhe, posizioni, persone o importi."
+        da="Gli stessi dati della Mappa dei furgoni e di Rotte fatte. Solo conteggi per station: niente targhe, posizioni, persone o importi."
         come="Si genera un codice e si incolla in Claude, nella pagina dei connettori. Il sito tiene solo un'impronta del codice: non si può rileggere, se lo perdi ne generi un altro e quello vecchio smette di valere."
         perche="Per avere questi numeri fuori dal sito senza renderli leggibili a tutti."
-        fonte={[{ href: "/telematica/mappa", nome: "Mappa dei furgoni" }, { href: "/portale-amazon", nome: "Dati Amazon" }]}
+        fonte={[{ href: "/telematica/mappa", nome: "Mappa dei furgoni" }, { href: "/portale-amazon", nome: "Rotte fatte" }]}
       /></h2>
       <p className="text-sm text-ink-muted">{dal ? <>Codice attivo, generato il <b>{dal}</b>.</> : "Nessun codice attivo: per ora Claude non può leggere niente."}</p>
       {nuovo.codice && dal && (

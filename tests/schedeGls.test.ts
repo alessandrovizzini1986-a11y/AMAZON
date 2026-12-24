@@ -10,7 +10,9 @@ const nomi = (u: Parameters<typeof pulsantiGls>[0]) => pulsantiGls(u, PULSANTI).
 describe("pulsanti delle pagine di GLS", () => {
   it("chi ha la riga di schede non si ritrova gli stessi collegamenti sotto il titolo", () => {
     const titolare = { role: "ADMIN" as const, nascosti: [] };
-    expect(schedeGls(titolare).map((s) => s.href)).toEqual(["/gls/controllo", "/gls/giornata", "/gls/file", "/costi/gls/mandati", "/costi/gls", "/gls/pacco", "/presenze/gls", ROTTA_GLS]);
+    expect(schedeGls(titolare).map((s) => s.href)).toEqual(["/gls/controllo", "/gls/giornata", "/gls/file", "/costi/gls/mandati", "/gls/pacco", "/costi/gls", "/presenze/gls", ROTTA_GLS]);
+    // nella riga i nomi corti: il «GLS» lo dice già il gruppo
+    expect(schedeGls(titolare).map((s) => s.label)).toEqual(["Com'è andata", "Giornata tipo", "Carica i file", "Penali e mandati", "Costo di un pacco", "Costo del personale", "Presenze", "Costo di una rotta"]);
     expect(nomi(titolare)).toEqual(["Costo per pacco di Amazon"]);
   });
   it("una pagina che nella riga non c'è tiene il suo pulsante, uno per uno", () => {

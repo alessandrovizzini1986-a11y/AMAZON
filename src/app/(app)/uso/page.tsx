@@ -110,12 +110,12 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
       <section className="card flex flex-col gap-2 p-4">
         <h2 className="flex items-center gap-1 text-base font-semibold">Operazioni fatte nel periodo <Guida
           cosa="Quante volte è stata fatta ogni operazione nel periodo (le 40 più frequenti). Ogni riga apre il registro filtrato su quell'operazione."
-          da="Registro attività: ogni caricamento, salvataggio o controllo fatto sul sito ci scrive una riga."
+          da="Chi ha fatto cosa: ogni caricamento, salvataggio o controllo fatto sul sito ci scrive una riga."
           come={`Righe del registro dal ${it(dal)} a oggi${scelto ? ", solo di questa persona" : ""}, contate per tipo di operazione.`}
           perche="Aprire una pagina non vuol dire usarla: questo dice se la si usa davvero."
-          fonte={{ href: "/audit", nome: "Registro attività" }}
+          fonte={{ href: "/audit", nome: "Chi ha fatto cosa" }}
         /></h2>
-        <p className="text-sm text-slate-600">Aprire una pagina non vuol dire usarla: qui c&apos;è quante volte è stata fatta davvero un&apos;operazione (un caricamento, un salvataggio, un controllo), dal registro attività.</p>
+        <p className="text-sm text-slate-600">Aprire una pagina non vuol dire usarla: qui c&apos;è quante volte è stata fatta davvero un&apos;operazione (un caricamento, un salvataggio, un controllo). Viene da «Chi ha fatto cosa».</p>
         {azioni.length === 0 ? <p className="text-sm text-slate-500">Nessuna operazione registrata nel periodo.</p> : (
           <div className="grid gap-x-8 gap-y-0.5 text-sm sm:grid-cols-2 lg:grid-cols-3">{azioni.map((a) => <Link key={a.action} href={`/audit?${new URLSearchParams({ action: a.action, esatta: "1", dal, ...(scelto ? { user: scelto.email } : {}) })}`} title={a.action} className="flex justify-between gap-3 border-b border-slate-100 py-0.5 hover:bg-slate-50"><span className="truncate">{nomeAzione(a.action)}</span><span className="tabular-nums text-slate-600">{a._count._all}</span></Link>)}</div>
         )}

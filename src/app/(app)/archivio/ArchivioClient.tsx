@@ -31,7 +31,7 @@ export function ArchivioClient() {
         <span className="text-ink-muted">{file.length} file, {kb(tot)} · si tengono {LIMITI.giorni} giorni dall&apos;ultimo uso</span>
         {file.length > 0 && <button type="button" className="btn-danger" onClick={() => { const prima = file; conAnnulla({ testo: "Archivio di questo PC svuotato (i dati salvati sul sito restano)", prima: () => setFile([]), ripristina: () => setFile(prima), esegui: () => svuota(), dopo: () => void ricarica() }); }}>Svuota archivio</button>}
       </div>
-      {presenze !== null && <p className="text-sm">I file delle presenze (tracking, CSV Amazon, Zucchetti) hanno il loro archivio: <Link className="text-brand underline" href="/presenze/archivio">{presenze} file in Presenze → Archivio</Link>.</p>}
+      {presenze !== null && <p className="text-sm">I file delle presenze (tracking, CSV Amazon, Zucchetti) hanno il loro archivio: <Link className="text-brand underline" href="/presenze/archivio">{presenze} file in Presenze Amazon → Archivio file</Link>.</p>}
       <section className="card overflow-x-auto p-4 md:p-5">
         {vis.length === 0 ? <p className="text-sm text-ink-muted">Ancora nessun file: quelli che trascini nelle pagine (fatture, Q8, Telepass, GLS, costi, flotta…) compaiono qui.</p> : (
           <table className="table-base text-sm">

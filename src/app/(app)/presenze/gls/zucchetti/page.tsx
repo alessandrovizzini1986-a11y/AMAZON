@@ -21,7 +21,7 @@ export default async function CompilaZucchettiPage() {
         title="Compila lo Zucchetti di GLS"
         subtitle="Lo Zucchetti del mese nuovo arriva vuoto. Il sito legge gli orari del mese prima e li riporta sulle date nuove, giorno della settimana per giorno della settimana. Se una persona è nuova o il suo orario non è chiaro, si ferma e te lo chiede."
       />
-      <p className="mb-4 text-sm"><Link href="/presenze/gls" className="font-semibold text-brand underline">← Torna alla Verifica GLS</Link></p>
+      <p className="mb-4 text-sm"><Link href="/presenze/gls" className="font-semibold text-brand underline">← Torna a Presenze GLS</Link></p>
       <CompilaZucchettiClient festivi={festivi} />
     </div>
   );

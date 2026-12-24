@@ -8,7 +8,7 @@ import { caricaRimborsi } from "./dati";
 /**
  * Dati dell'Excel dei rimborsi, letti al clic e non al caricamento della pagina
  * (prima viaggiavano nella pagina tutte le righe di fattura dell'anno).
- * Stessi conti della pagina: recap di tutti i mesi, righe di fattura dell'anno. Il carburante per settimana sta in Carburante e km → Settimane.
+ * Stessi conti della pagina: recap di tutti i mesi, righe di fattura dell'anno. Il carburante per settimana sta in Gasolio: spesa e rimborso → Settimane.
  */
 export async function datiExcelRimborsi(anno: number) {
   const user = await requireUser();

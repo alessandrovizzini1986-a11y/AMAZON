@@ -82,9 +82,9 @@ describe("la Verifica dell'ufficio salva il conto del monte ore", () => {
     expect([siFermaPrima("2026-12-24", "2026-12-27", "DER1"), siFermaPrima("2026-12-23", "2026-12-27", "DER1"), siFermaPrima("2026-12-18", "2026-12-20", "DER1"), siFermaPrima("2026-12-19", "2026-12-20", "DER1")]).toEqual([false, true, true, false]);
   });
   it("la frase dice cosa è stato salvato e cosa no", () => {
-    expect(fraseSalvataggioMog({ righe: 5, salvate: 5, saltate: [], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG».");
+    expect(fraseSalvataggioMog({ righe: 5, salvate: 5, saltate: [], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Il conto è salvato: lo trovi in Cosa non torna e in Costo del personale Amazon → Consuntivo, «Integrazioni MOG».");
     expect(fraseSalvataggioMog({ righe: 5, salvate: 0, saltate: [], finoA: "2026-11-15", oggi: "2026-12-01" })).toBe("Resta il conto già salvato, che arriva più avanti nel mese.");
-    expect(fraseSalvataggioMog({ righe: 5, salvate: 3, saltate: ["DER1", "DLO2"], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG». Per qualche station resta il conto già salvato, che arriva più avanti nel mese. Per DER1 e DLO2 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
+    expect(fraseSalvataggioMog({ righe: 5, salvate: 3, saltate: ["DER1", "DLO2"], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Il conto è salvato: lo trovi in Cosa non torna e in Costo del personale Amazon → Consuntivo, «Integrazioni MOG». Per qualche station resta il conto già salvato, che arriva più avanti nel mese. Per DER1 e DLO2 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
     expect(fraseSalvataggioMog({ righe: 0, salvate: 0, saltate: ["DER1"], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Per DER1 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
   });
   it("solo l'ufficio: un operations non riceve la tariffa e non salva; un errore non fa sembrare fallita la verifica", () => {

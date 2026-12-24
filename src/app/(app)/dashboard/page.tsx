@@ -119,7 +119,8 @@ export default async function DashboardPage({
   return (
     <div>
       <PageHeader
-        eyebrow={scope ? `Oggi · Stazione ${scope.code} · ${scope.name}` : "Oggi · Situazione per stazione"}
+        pagina={scope ? undefined : "/dashboard"}
+        eyebrow={scope ? `Oggi · Stazione ${scope.code} · ${scope.name}` : undefined}
         title={scope ? "Veicoli e canone della stazione" : "Situazione per stazione"}
         action={
           isAdmin ? (
@@ -134,7 +135,7 @@ export default async function DashboardPage({
         }
       />
 
-      <p className="-mt-4 mb-4 text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `oggi, ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`, fonte: "anagrafica dei mezzi (Mezzi, aggiornata dalla Lista Targhe)", nota: "È la fotografia di oggi: non è il costo di un mese. Il costo vero dei furgoni del mese è nel Conto economico (fatture Europcar dove ci sono)." }} /> Fotografia di oggi della flotta: canoni di contratto, non il costo fatturato del mese.</p>
+      <p className="-mt-4 mb-4 text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `oggi, ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`, fonte: "anagrafica dei mezzi (Elenco dei furgoni, aggiornato dalla Lista Targhe)", nota: "È la fotografia di oggi: non è il costo di un mese. Il costo vero dei furgoni del mese è in «Quanto ci resta» (fatture Europcar dove ci sono)." }} /> Fotografia di oggi della flotta: canoni di contratto, non il costo fatturato del mese.</p>
       {/* KPI */}
       <div className={`mb-6 grid grid-cols-2 gap-3 md:gap-4 ${kpiCount === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Kpi k="flotta.veicoli" label="Veicoli in flotta" value={fmtNum(totVeicoli)} note="esclusi sostitutivi e dismessi; il Cruscotto conta i furgoni disponibili per le rotte (senza quelli a uso ufficio)" href={fleetHref(stationFilter)} />
@@ -170,7 +171,7 @@ export default async function DashboardPage({
         {/* grafico: canone mensile per stazione */}
         <section className="card p-5 md:p-[26px] lg:col-span-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Impegno di oggi: somma del canone mensile intero dei veicoli che la stazione ha adesso (anche quelli a uso ufficio); sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. Non è il costo di un mese: il Conto economico e il Cruscotto contano i canoni a giorni e seguono gli spostamenti tra stazioni. In piccolo sotto l'importo: % del canone di tutte le stazioni dello stesso appalto (Amazon con Amazon, gli altri con gli altri). Non c'è la % sul fatturato: è l'impegno di oggi, non un mese fatturato." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
+            <h2 className="text-[19px] font-semibold">Canone mensile per stazione<Guida cosa="Una barra per stazione: il canone di noleggio che si paga ogni mese per i suoi veicoli." da="L'anagrafica dei veicoli del sito, aggiornata dalla Lista Targhe." come="Impegno di oggi: somma del canone mensile intero dei veicoli che la stazione ha adesso (anche quelli a uso ufficio); sostitutivi e dismessi esclusi. Chi non ha il canone scritto vale zero. Non è il costo di un mese: «Quanto ci resta» e il Cruscotto contano i canoni a giorni e seguono gli spostamenti tra stazioni. In piccolo sotto l'importo: % del canone di tutte le stazioni dello stesso appalto (Amazon con Amazon, gli altri con gli altri). Non c'è la % sul fatturato: è l'impegno di oggi, non un mese fatturato." perche="Per vedere dove pesa di più il costo fisso dei furgoni. Un clic sulla barra apre le targhe." /></h2>
           {/* percentuale: sul canone delle stazioni dello stesso appalto (Amazon e gli altri non si mescolano) */}
             {altriRows.length > 0 && amazonRows.length > 0 && (
               <div className="flex gap-4 text-[13px] text-[#3c4a5c]">

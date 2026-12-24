@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   // una volta sola a notte: il secondo giro (2:45 UTC) serve solo a riprovare lo scarico della telematica.
   // ?casi=1 la forza a mano.
   if (new Date().getUTCMinutes() < 30 || req.nextUrl.searchParams.get("casi") === "1") await registraCasi().catch(() => null);
-  // la foto del giorno (furgoni e persone per station): serve ai confronti di «In breve» con la settimana e l'anno prima.
+  // la foto del giorno (furgoni e persone per station): serve ai confronti di «Come va» con la settimana e l'anno prima.
   // Si scatta anche quando qualcuno apre la pagina; qui copre i giorni in cui non entra nessuno.
   if (new Date().getUTCMinutes() < 30) await fotografaOggi().catch(() => 0);
   try {

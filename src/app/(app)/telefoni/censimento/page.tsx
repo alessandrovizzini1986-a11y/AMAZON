@@ -57,7 +57,7 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Mezzi · Telefoni e SIM" title="Censimento SIM" backHref="/telefoni" backLabel="Telefoni e SIM"
+      <PageHeader pagina="/telefoni/censimento" title="Censimento SIM" backHref="/telefoni" backLabel="Telefoni e SIM"
         subtitle={`Le station dicono, numero per numero, a chi è ogni SIM. Questo giro: dal ${it(q.giro.inizio)} al ${it(q.giro.scadenza)}; si rifà ogni 6 mesi (prossimo: ${it(q.giro.prossimo)}). Nessun numero si chiude per una risposta sola.`} />
 
       <section className="space-y-3">

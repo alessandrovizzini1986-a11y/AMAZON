@@ -84,7 +84,7 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt, costoPerso
     await scarica(wb, `Costo_malattia_SIC${station ? `_${station}` : ""}.xlsx`);
   };
 
-  if (!persone.length) return <p className="card p-4 text-sm text-slate-600">Non c&apos;è ancora un report payroll con le voci di carenza e integrazione: caricalo in Costo del personale → Consuntivo.</p>;
+  if (!persone.length) return <p className="card p-4 text-sm text-slate-600">Non c&apos;è ancora un report payroll con le voci di carenza e integrazione: caricalo in Costo del personale Amazon → Consuntivo.</p>;
   return (
     <div className="flex flex-col gap-5">
       <p className="text-[17px] font-semibold leading-snug">{fraseMalattia({ costo: tot.costo, carenza: tot.carenza, lordo, mesi: perMese.map((m) => m.mesePaga), station, filtrate: soloRipetitori || cerca ? filtrate.length : null })}</p>
@@ -196,7 +196,7 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt, costoPerso
         <div className="text-sm text-slate-700">
           <p>I primi 3 giorni di ogni evento di malattia (carenza) l&apos;INPS non li paga: li paga l&apos;azienda. Dal 4° giorno l&apos;INPS paga il 50% (66,66% dal 21°) e l&apos;azienda integra la differenza; la quota INPS l&apos;azienda la anticipa e la recupera, quindi non è costo. Il costo qui è carenza + integrazione (+ infortunio), con oneri e TFR stimati (× {molt.toLocaleString("it-IT", { maximumFractionDigits: 3 })}).</p>
           <p className="mt-1"><b>Carenza ridotta in busta.</b> In alcune sedi l&apos;ufficio paghe riduce la paga dei primi tre giorni a chi si ammala spesso a ridosso dei riposi. Quali casi verificare lo dice <Link className="font-semibold text-brand underline" href="/personale-buste/controlli?vista=carenza&station=tutte">Controlli sulle buste → Carenza</Link>.</p>
-          <p className="mt-1 text-slate-500">Payroll caricati: {perMese.map((m) => nomeMese(m.mesePaga)).join(", ")} (malattia dei mesi di lavoro {perMese.map((m) => nomeMese(m.meseLavoro)).join(", ")}). Per l&apos;anno intero carica gli altri mesi in Costo del personale → Consuntivo. Giorni di carenza stimati dagli euro e dalla paga di un giorno{pagaMediana ? ` (mediana ${eur(pagaMediana)})` : ""}. Gli eventi vengono dal calendario delle buste; nei mesi senza calendario si mostra il minimo stimato (≥ n).</p>
+          <p className="mt-1 text-slate-500">Payroll caricati: {perMese.map((m) => nomeMese(m.mesePaga)).join(", ")} (malattia dei mesi di lavoro {perMese.map((m) => nomeMese(m.meseLavoro)).join(", ")}). Per l&apos;anno intero carica gli altri mesi in Costo del personale Amazon → Consuntivo. Giorni di carenza stimati dagli euro e dalla paga di un giorno{pagaMediana ? ` (mediana ${eur(pagaMediana)})` : ""}. Gli eventi vengono dal calendario delle buste; nei mesi senza calendario si mostra il minimo stimato (≥ n).</p>
         </div>
       </Esplodi>
     </div>

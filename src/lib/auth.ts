@@ -99,17 +99,18 @@ const permessiFreschi = cache(async (id: string) => {
 });
 
 /**
- * «File GLS» la apre il titolare e chi è in AppConfig `gls.file.utenti` (la pagina si protegge da sola: `requireFileGls`).
+ * «Carica i file GLS» la apre il titolare e chi è in AppConfig `gls.file.utenti` (la pagina si protegge da sola: `requireFileGls`).
  * Agli altri la voce non si disegna nel menu: una riga che porta a una pagina che non si apre non serve a nessuno.
  * Una lettura piccola, una volta per richiesta, e solo per chi la voce potrebbe vederla.
  */
 const fuoriFileGls = cache(async (id: string): Promise<boolean> => { try { return !(await getConfigStringArray("gls.file.utenti")).includes(id); } catch { return false; } });
 
 /**
- * Dati Amazon, Incentivi Peak e Qualità e sicurezza le apre chi fa il giro del portale (`requireGiro`: il super admin e chi è in
- * AppConfig `portale.utenti`): agli altri le tre voci non si disegnano. Se la lettura non riesce restano.
+ * Rotte fatte, Premi di Natale da Amazon, Come ci giudica Amazon e, dal 24/12/2026, Carica un file le apre chi fa il giro del
+ * portale (`requireGiro`: il super admin e chi è in AppConfig `portale.utenti`): agli altri le quattro voci non si disegnano. Se la
+ * lettura non riesce restano. «Carica un file» ha il permesso `import.run` e non `forecast.view`: li hanno gli stessi ruoli (c'è un test).
  */
-const PAGINE_GIRO = ["/portale-amazon", "/incentivi-peak", "/qualita-amazon"];
+const PAGINE_GIRO = ["/portale-amazon", "/incentivi-peak", "/qualita-amazon", "/caricamenti"];
 const fuoriGiro = cache(async (id: string): Promise<boolean> => { try { return !(await getConfigStringArray("portale.utenti")).includes(id); } catch { return false; } });
 
 export async function requireUser(): Promise<SessionUser> {

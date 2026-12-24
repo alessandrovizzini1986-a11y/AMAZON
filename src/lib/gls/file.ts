@@ -17,7 +17,7 @@ import { leggiFileGls, type Letto } from "./leggiFile";
 import { personeGlsNote } from "./autisti";
 
 /**
- * I file di GLS E3 caricati in GLS → File GLS (docs/gls/SPECIFICA.md, punti 3 e 4). Il file arriva intero (compresso,
+ * I file di GLS E3 caricati in GLS → Carica i file GLS (docs/gls/SPECIFICA.md, punti 3 e 4). Il file arriva intero (compresso,
  * a pezzi), il sito lo riconosce **dal contenuto**, lo rilegge e lo ricontrolla da capo, e solo allora scrive: quello che ha
  * detto il browser non conta. L'originale resta per sempre in archivio; un file nuovo per lo stesso giorno prende il posto
  * del vecchio, che resta in archivio come «sostituito». Un file che non passa i suoi controlli resta «da verificare» e non

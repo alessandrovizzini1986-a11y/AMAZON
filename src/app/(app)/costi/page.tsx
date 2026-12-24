@@ -13,7 +13,7 @@ import { colonnaSalvata, fraseNonLetti, fraseStima, nomeMese, scartoScritto, tot
 import { leggiMesiPayroll, leggiStimaSalvata, meseSucc, stimaSicPagataNel, utenteCosti, versioniCDL } from "./dati";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Costo del personale — FleetDSP" };
+export const metadata = { title: "Costo del personale Amazon — FleetDSP" };
 
 const eur = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 
@@ -75,7 +75,7 @@ export default async function CostiPage({ searchParams }: { searchParams: Promis
   const tot = { STD: totaleConfrontabile(righe, "STD"), SIC: totaleConfrontabile(righe, "SIC") };
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader pagina="/costi" title="Costo del personale"
+      <PageHeader pagina="/costi" title="Costo del personale Amazon"
         subtitle="La stima che facciamo a fine mese contro quello che paghiamo davvero." />
       {(elenco.length > 0 || avviso) && (
         <section className="flex flex-col gap-3" aria-label="Di quanto abbiamo sbagliato l'ultima stima">

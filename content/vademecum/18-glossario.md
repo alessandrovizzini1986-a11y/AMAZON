@@ -81,8 +81,8 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **DVIC** | Daily Vehicle Inspection Checklist | Il controllo giornaliero del furgone che il driver fa nell'app di Amazon: la scorecard misura quanti sono fatti bene. |
 | **VSA** | Vehicle Safety Audit | Le verifiche di sicurezza dei furgoni fatte da Amazon: la scorecard misura quante sono superate. |
 | **RTS** | Ritorno in station | Pacco riportato in station non consegnato (cliente assente, attività chiusa, accesso o indirizzo). Dal portale Amazon. |
-| **Costo per pacco** | Costi ÷ pacchi spediti | Quanto costa un pacco Amazon: costi del Conto economico divisi per i pacchi spediti del portale. Pagina Amazon → Costo per pacco. |
-| **Giro portale** | Preferito «FleetDSP – Giro portale» | L'unico preferito del browser per il portale logistics.amazon.it: premuto sul portale, il sito scarica da solo pacchi, DNR, rotte, qualità e fatture nuove. Ogni giorno alle 14; si trova in Amazon → Dati Amazon. |
+| **Costo per pacco** | Costi ÷ pacchi spediti | Quanto costa un pacco Amazon: i costi del mese (gli stessi di Quanto ci resta) divisi per i pacchi spediti del portale. Pagina Amazon → Costo di un pacco Amazon. |
+| **Giro portale** | Preferito «FleetDSP – Giro portale» | L'unico preferito del browser per il portale logistics.amazon.it: premuto sul portale, il sito scarica da solo pacchi, DNR, rotte, qualità e fatture nuove. Ogni giorno alle 14; si trova in Amazon → Rotte fatte. |
 | **Transporter ID** | Codice del driver Amazon | Il codice con cui Amazon riconosce ogni driver (ID addetto alla consegna); il sito lo collega alla persona SIC o STD. |
 | **Settimana Amazon** | Settimana domenica–sabato | Come le fatture e il portale: ha lo stesso numero della settimana ISO (lunedì–domenica) ma comincia un giorno prima. |
 | **OTR Services** | Rimborso pedaggi | Da aprile 2025 la riga dei pedaggi in fattura Amazon si chiama così. |
@@ -106,7 +106,7 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **ROD** | Ritorno documenti firmati | Servizio in cui l'autista fa firmare (o timbrare) un documento al destinatario e lo riporta. Busta vuota o documento non firmato: SA13 15 €, poi OP26 250 €. E-ROD è la versione con il documento da scansionare. |
 | **FDV** | Foglio di viaggio | Il documento della linea: con la lettura del foglio di viaggio e del badge dell'autista all'arrivo si fissa l'ora di arrivo, cioè la prova di un ritardo linea. |
 | **OPS** | Ufficio operativo di GLS | La direzione operativa GLS: riceve le notifiche dei problemi in distribuzione (PDX 19) e decide sulle controversie, per esempio sui disconoscimenti di firma (150 € alla sede che perde). |
-| **PO.00** | Procedura Addebiti & Sanzioni | La procedura GLS con tutte le sanzioni e i loro importi (Rev.65 del 30/04/2026). Tutte le tabelle sono nel vademecum «Penali GLS». |
+| **PO.00** | Procedura Addebiti & Sanzioni | La procedura GLS con tutte le sanzioni e i loro importi (Rev.65 del 30/04/2026). Tutte le tabelle sono in Aiuto → Istruzioni, alla pagina delle penali GLS. |
 | **Giacenza** | Spedizione in attesa di istruzioni | Spedizione non consegnabile (assente al 2° passaggio, rifiutata, indirizzo errato…) che resta in sede finché il mittente non dà lo svincolo. Si apre la sera stessa. |
 | **Svincolo** | Istruzioni su una giacenza | La risposta del mittente su una giacenza: riconsegna, reso, inoltro. Se arriva entro le 18:00 si lavora in giornata; se non si rispetta: SA03 5 €. |
 | **Backlog** | Arretrato | Le spedizioni ancora in sede che dovevano essere consegnate. Il lunedì costa 5 € ognuna oltre il 5% della media degli arrivi, a meno di consegnare il 155% della media tra sabato e lunedì. |

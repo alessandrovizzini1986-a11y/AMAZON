@@ -7,9 +7,9 @@ import { FRASI_FESTA, type Festa, type Maschera } from "../feste/calendario";
 /** Cosa dice il furgoncino: promemoria sul lavoro (la pagina è pubblica: niente dati) e frasi sul meteo. */
 const FRASI = [
   "Buon lavoro! 🚐", "Hai guardato il Da fare di oggi?", "Le fatture Amazon le hai caricate?", "Il tracking del lunedì l'hai controllato?",
-  "Fine mese: Zucchetti e tracking tornano?", "Forecast nuovo caricato? 📈", "Compliance: cosa manca da caricare?", "Ricordati il Telepass del mese!",
+  "Fine mese: Zucchetti e tracking tornano?", "Forecast nuovo caricato? 📈", "Documenti da mandare: cosa manca?", "Ricordati il Telepass del mese!",
   "Export Q8 elaborato? ⛽", "Furgoni in arrivo: date confermate?", "Rotte pagate meno? Guarda «Da contestare»", "Quanti furgoni per station?",
-  "Un dubbio? C'è il Vademecum 📖", "Una sigla strana? Prova il Glossario", "Costo per pacco: margine positivo?", "Le buste del mese sono arrivate?",
+  "Un dubbio? Ci sono le Istruzioni 📖", "Una sigla strana? Prova il Glossario", "Costo di un pacco: margine positivo?", "Le buste del mese sono arrivate?",
 ];
 const FRASI_METEO: Record<string, string[]> = {
   sole: ["Bella giornata per consegnare! ☀", "Occhiali da sole: pronti 😎", "Acqua in cabina, fa caldo?"],

@@ -42,7 +42,7 @@ export type Riconosciuto = Destinazione & { periodo: string | null; station: str
 export type DaNonCaricare = { nonServe: true; nome: string; cosa: string };
 export type Lettura = { nome: string; csv?: string; fogli?: SheetGrid[]; pdf?: string; json?: unknown };
 
-/** Zona di Presenze → Archivio file (non è una Dropzone: ha il suo archivio, ma prende il file all'arrivo allo stesso modo). */
+/** Zona di Presenze Amazon → Archivio file (non è una Dropzone: ha il suo archivio, ma prende il file all'arrivo allo stesso modo). */
 export const ZONA_PRESENZE = "Presenze";
 export const ZONA_HARMONY = "Trascina qui lo ZIP settimanale di Harmony";
 
@@ -83,9 +83,9 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
 };
 
 /**
- * Zone di riserva: chi non apre la pagina di un file, ma lo usa, lo carica qui. Il mandato in Mandati GLS (senza File GLS), le
- * timbrature in Costi GLS (senza Presenze GLS), e sempre in Costi GLS il payroll e l'anagrafica CDL (senza «Costo del
- * personale»): lì servono alla parte di GLS. Il file presenze di GLS in Presenze GLS (senza Costi GLS). Una pagina che prende un file destinato altrove va aggiunta qui.
+ * Zone di riserva: chi non apre la pagina di un file, ma lo usa, lo carica qui. Il mandato in «Penali e mandati GLS» (senza «Carica i file GLS»), le
+ * timbrature in Costo del personale GLS (senza Presenze GLS), e sempre lì il payroll e l'anagrafica CDL (senza «Costo del
+ * personale Amazon»): servono alla parte di GLS. Il file presenze di GLS in Presenze GLS (senza Costo del personale GLS). Una pagina che prende un file destinato altrove va aggiunta qui.
  */
 const COSTI_GLS = { href: "/costi/gls", zona: "File GLS del mese", pagina: percorsoMenu("/costi/gls") };
 const RISERVA: Record<string, Pick<Destinazione, "href" | "zona" | "pagina">> = {
@@ -150,7 +150,7 @@ export function daNonCaricare(nome: string): DaNonCaricare | null {
 
 /**
  * File da non caricare che si riconoscono solo da quello che c'è dentro: lo «Stato parco» di GLS (ha i PIN delle carte) e la
- * stampa dei ritiri di un solo autista o di una sola zona. Stesse frasi di File GLS.
+ * stampa dei ritiri di un solo autista o di una sola zona. Stesse frasi di «Carica i file GLS».
  */
 export function daNonCaricareDentro(l: Lettura): DaNonCaricare | null {
   if (l.csv !== undefined && classificaTesto(l.csv) === "RITIRI_ALTRA_STAMPA") return { nonServe: true, nome: l.nome, cosa: FRASE_STAMPA_SBAGLIATA };
@@ -234,7 +234,7 @@ export function riconosciLettura(l: Lettura): Riconosciuto | null {
 export const stessaPagina = (d: Destinazione, qui: string) => d.href.split(/[?#]/)[0] === qui.split(/[?#]/)[0];
 /**
  * Un file di un altro tipo va fermato? Sì se si carica in un'altra pagina, e anche nella stessa quando ha un punto tutto suo
- * (un'ancora e nessuna zona): il file del vecchio estrattore sulla zona dello ZIP di Harmony, in Dati Amazon.
+ * (un'ancora e nessuna zona): il file del vecchio estrattore sulla zona dello ZIP di Harmony, in Rotte fatte.
  */
 export const daPortareAltrove = (d: Destinazione, qui: string) => !stessaPagina(d, qui) || (!d.zona && d.href.includes("#"));
 /**

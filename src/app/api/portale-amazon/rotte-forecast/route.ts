@@ -4,7 +4,7 @@ import { oggiRoma, requireGiro, rotteForecastSettimana } from "@/lib/portale-syn
 
 export const dynamic = "force-dynamic";
 
-/** Excel di «Rotte contro forecast»: recap, giorno per giorno e grafico della settimana, gli stessi numeri della pagina Dati Amazon (`?settimana=AAAA-Wnn` per una settimana passata). */
+/** Excel di «Rotte contro forecast»: recap, giorno per giorno e grafico della settimana, gli stessi numeri della pagina «Rotte fatte» (`?settimana=AAAA-Wnn` per una settimana passata). */
 export async function GET(req: Request) {
   const user = await requireGiro();
   const rf = await rotteForecastSettimana(oggiRoma(), new URL(req.url).searchParams.get("settimana") ?? undefined);

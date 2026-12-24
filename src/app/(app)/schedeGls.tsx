@@ -10,7 +10,7 @@ export const ROTTA_GLS = "/conto-economico/rotta?cliente=gls";
 /**
  * Le schede di GLS (titolare 23/12/2026: «devo trovare bene le cose GLS»). Le pagine di GLS stanno in cartelle diverse
  * (/gls, /costi/gls, /presenze/gls): su ognuna c'è la stessa riga di schede, così da una si passa a tutte le altre.
- * Sono le voci del gruppo GLS che l'utente vede nel menu (permessi, voci nascoste e «File GLS» solo per chi carica), più il
+ * Sono le voci del gruppo GLS che l'utente vede nel menu (permessi, voci nascoste e «Carica i file GLS» solo per chi carica), più il
  * costo di una rotta di GLS.
  */
 export function schedeGls(user: { role: Role; nascosti?: string[]; fuoriMenu?: string[] }): Scheda[] {

@@ -11,7 +11,7 @@ import { AssentiOggi } from "./AssentiOggi";
 import { caselleSenzaRotte, fraseScoperte, rispostaPersone, stationPersone } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Persone per le rotte — FleetDSP" };
+export const metadata = { title: "Autisti e contratti in scadenza — FleetDSP" };
 
 const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const n1 = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
@@ -36,11 +36,11 @@ export default async function FabbisognoPage() {
   const da = "forecast di Amazon (rotte previste), fatture Amazon (rotte fatte), file HR dell'organico, file dell'agenzia «Query STD-SL», buste paga (prova sui mesi passati)";
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-fabbisogno" title="Persone per le rotte"
+      <PageHeader pagina="/personale-fabbisogno" title="Autisti e contratti in scadenza"
         subtitle={`Bastano le persone che ci sono per le rotte delle prossime ${SETTIMANE_AVANTI} settimane? È una stima, station per station: nessun avviso parte da solo finché non hai visto la prova sui mesi passati. La vedi solo tu.`} />
       <section aria-label="La risposta" className="card -mt-3 p-4 md:p-5">
         <p className="text-[17px] leading-snug"><b className={risposta.stato === "no" ? "text-danger" : risposta.stato === "rinnovi" ? "text-warn" : risposta.stato === "si" && !risposta.parziale ? "text-ok" : ""}>{risposta.parola}</b> {risposta.testo}
-          <Guida cosa="Se le persone in forza bastano per le rotte previste, contando le station che hanno sia le rotte previste sia quelle fatte." da={da} come="Per ogni station vale la settimana peggiore, arrotondata in su; poi si sommano le station. Mancano davvero solo le persone che non si coprono nemmeno rinnovando tutti i contratti in scadenza, e solo oltre la soglia della station: sotto è l'errore del conto. È lo stesso numero di «In breve» e della panoramica." perche="È la domanda di questa pagina: il resto spiega da dove viene la risposta." /></p>
+          <Guida cosa="Se le persone in forza bastano per le rotte previste, contando le station che hanno sia le rotte previste sia quelle fatte." da={da} come="Per ogni station vale la settimana peggiore, arrotondata in su; poi si sommano le station. Mancano davvero solo le persone che non si coprono nemmeno rinnovando tutti i contratti in scadenza, e solo oltre la soglia della station: sotto è l'errore del conto. È lo stesso numero di «Come va» e della panoramica." perche="È la domanda di questa pagina: il resto spiega da dove viene la risposta." /></p>
         {risposta.nota && <p className="mt-1 text-sm text-ink-muted">{risposta.nota}</p>}
         {risposta.errore && <p className="mt-1 text-sm text-ink-muted">{risposta.errore}</p>}
       </section>

@@ -11,6 +11,6 @@ import type { Invece, Scheda } from "./fatture-amazon/Tabs";
 export function schedeCarburante(user: { role: Role; nascosti?: string[] }): { invece: Invece | null; sola: Scheda[] } {
   const voci = schedeSezione(user.role, user.nascosti ?? [], "carburante");
   const schede = voci.map((v) => ({ href: v.href, label: v.short ?? v.label }));
-  if (voci.length >= 2) return { invece: { su: voci.map((v) => v.href), schede, etichetta: "Sezioni Carburante" }, sola: [] };
+  if (voci.length >= 2) return { invece: { su: voci.map((v) => v.href), schede, etichetta: "Schede del gasolio" }, sola: [] };
   return { invece: null, sola: voci.map((v) => ({ href: v.href, label: v.label })) };
 }

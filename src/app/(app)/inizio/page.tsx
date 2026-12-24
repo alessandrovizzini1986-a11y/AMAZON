@@ -21,7 +21,7 @@ import { PEZZI_PERSONE, nonSo, type Confronto } from "@/domain/inizio";
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti della panoramica e dello storico delle rotte: gli si dà tempo
 export const maxDuration = 60;
-export const metadata = { title: "In breve — FleetDSP" };
+export const metadata = { title: "Come va — FleetDSP" };
 
 const num = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Math.round(n).toLocaleString("it-IT"));
 const pct = (p: number | null) => (p === null ? "" : `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
@@ -136,7 +136,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     { href: "/controlli", titolo: "Cosa non torna?", descr: "tutti i controlli, con il semaforo" },
     { href: "/caricamenti", titolo: "Devo caricare un file", descr: "trascinalo: il sito dice dove va" },
     { href: "/panoramica", titolo: "Tutta l'azienda in una schermata", descr: "grafici e numeri, area per area" },
-  ].filter((x) => puoAprire(user, x.href) && (!x.href.startsWith("/portale-amazon") || faGiro));
+  ].filter((x) => puoAprire(user, x.href) && (!["/portale-amazon", "/caricamenti"].includes(x.href) || faGiro));
 
   return (
     <div>
@@ -147,7 +147,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         </p>
         {nonLetti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Non sono riuscito a leggere: {nonLetti.join(", ")}. Dove vedi «—» il numero manca, non è zero.</p>}
       </header>
-      {puoAprire(user, "/riunione") && <p className="mb-3 text-[15px]"><Link href="/riunione" className="font-semibold text-brand underline">Apri la riunione della settimana</Link> <span className="text-ink-muted">com&apos;è andata, cosa ci aspetta, cosa decidiamo</span></p>}
+      {puoAprire(user, "/riunione") && <p className="mb-3 text-[15px]"><Link href="/riunione" className="font-semibold text-brand underline">Apri i numeri per la riunione</Link> <span className="text-ink-muted">com&apos;è andata, cosa ci aspetta, cosa decidiamo</span></p>}
       {can(user, "vehicle.manage") && <div className="mb-4"><RiconsegneInEvidenza station={scelta} riquadro /></div>}
 
       {vedeRotte && (
@@ -218,7 +218,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
 
         {vedePersone && (
           <Scheda id="persone" domanda="Abbiamo abbastanza persone?" numero={num(p.inForza)} unita={`persone oggi${dove}`} href="/personale-fabbisogno" vai="Vedi chi serve, settimana per settimana"
-            guida={<Guida cosa="quante persone guidano per noi oggi, e quante ne servono per le rotte previste" da="il file dei dipendenti e il file dell'agenzia per i somministrati, gli ultimi caricati. Quante ne servono viene dalla pagina Persone per le rotte" come="servono tante persone quante rotte sono previste, con lo stesso rapporto di oggi tra persone e rotte; si guarda la settimana più stretta delle prossime sei, e chi ha il contratto che finisce non si conta" perche="per decidere in tempo rinnovi, spostamenti e nuove persone" />}
+            guida={<Guida cosa="quante persone guidano per noi oggi, e quante ne servono per le rotte previste" da="il file dei dipendenti e il file dell'agenzia per i somministrati, gli ultimi caricati. Quante ne servono viene dalla pagina Autisti e contratti in scadenza" come="servono tante persone quante rotte sono previste, con lo stesso rapporto di oggi tra persone e rotte; si guarda la settimana più stretta delle prossime sei, e chi ha il contratto che finisce non si conta" perche="per decidere in tempo rinnovi, spostamenti e nuove persone" />}
             risposta={<>{!scelta && p.mancano === null && personeCorte.length > 0 ? <><b>No.</b> <b className="text-danger">Mancano persone</b>: {personeCorte.map((x) => `${x.ds} ${num(x.mancano)}`).join(", ")}. Di {personeIgnote.join(", ")} non so dirlo: mi mancano le rotte previste.</>
                 : p.servono === null || p.mancano === null ? nonSo("le persone", p.inForza, d.falliti)
                 : p.mancano > 0 ? <><b>No.</b> Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>: <b className="text-danger">ne mancano {num(p.mancano)}</b>{!scelta && personeCorte.length > 0 && <> ({personeCorte.map((x) => `${x.ds} ${num(x.mancano)}`).join(", ")})</>}.</>
@@ -248,10 +248,10 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
                     <ThSpiegato className="text-right" cosa="quante in più o in meno degli stessi giorni della settimana prima" come="la percentuale è sulla settimana prima">Rispetto alla settimana prima</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="quante in più o in meno della stessa settimana di un anno fa" come="la percentuale è su un anno fa">Rispetto a un anno fa</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="rotte che Amazon ha annullato la mattina" da="fatture di Amazon o portale">Annullate la mattina</ThSpiegato></>}
-                  {vedeFurgoni && <><ThSpiegato className="text-right" cosa="furgoni che possono uscire oggi" da="elenco dei mezzi">Furgoni pronti</ThSpiegato>
+                  {vedeFurgoni && <><ThSpiegato className="text-right" cosa="furgoni che possono uscire oggi" da="elenco dei furgoni">Furgoni pronti</ThSpiegato>
                     <ThSpiegato className="text-right" cosa="furgoni che servono nel giorno più pieno, da oggi e per le prossime settimane" da="rotte previste da Amazon">Ne servono</ThSpiegato></>}
                   {vedePersone && <><ThSpiegato className="text-right" cosa="persone che guidano per noi oggi, dipendenti e somministrati" da="file dei dipendenti e file dell'agenzia">Persone</ThSpiegato>
-                    <ThSpiegato className="text-right" cosa="persone che servono per le rotte previste, nella settimana più stretta" da="pagina Persone per le rotte">Ne servono</ThSpiegato></>}
+                    <ThSpiegato className="text-right" cosa="persone che servono per le rotte previste, nella settimana più stretta" da="pagina Autisti e contratti in scadenza">Ne servono</ThSpiegato></>}
                 </tr></thead>
                 <tbody>
                   {d.ds.map((x) => {

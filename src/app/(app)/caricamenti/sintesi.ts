@@ -1,8 +1,37 @@
+import { bloccato, SOLO_SUPER } from "@/components/navModel";
 import { DOMINI, DOMINIO, puntiCiechi, type IdDominio, type RigaRegistro } from "@/domain/completezza";
+import { DESTINAZIONI, perChi, type Destinazione, type PerLei } from "@/domain/riconosciFile";
 import type { Livello } from "@/domain/semafori";
 
 /**
- * Sintesi in testa ad Archivio → Caricamenti (titolare 18/12/2026: «prima la sintesi, il resto si apre»).
+ * Chi guarda la pagina «Carica un file». Il titolare vede tutto; chi fa il giro del portale (24/12/2026) vede solo i file e i
+ * dati le cui pagine può aprire. `apribili` = gli indirizzi delle sue pagine (`pagineApribili`).
+ */
+export type ChiGuarda = { titolare: boolean; apribili: readonly string[] };
+/** Restano del titolare anche se la pagina dove si caricano (Consuntivo) si apre ad altri: niente righe sul payroll. */
+const DEL_TITOLARE: { domini: readonly IdDominio[]; file: readonly string[] } = { domini: ["payroll"], file: ["payroll", "payroll-gls"] };
+const apre = (chi: ChiGuarda, href: string | null) => !!href && chi.apribili.includes(href.split(/[?#]/)[0]);
+
+/** I dati del registro che questa persona vede, nell'ordine del registro. */
+export const dominiVisibili = (chi: ChiGuarda): IdDominio[] => DOMINI.filter((d) => chi.titolare || (apre(chi, d.href) && !DEL_TITOLARE.domini.includes(d.id))).map((d) => d.id);
+/** Il registro com'è per il titolare; per gli altri solo le righe dei dati che vedono, e i ruoli al posto dei nomi. */
+export function registroVisibile<R extends { righe: RigaRegistro[]; nonLetti: IdDominio[]; responsabili: Partial<Record<IdDominio, string>>; senzaTelepass: string[] }>(r: R, chi: ChiGuarda): R {
+  if (chi.titolare) return r;
+  const miei = new Set(dominiVisibili(chi));
+  return { ...r, righe: r.righe.filter((x) => miei.has(x.dominio)), nonLetti: r.nonLetti.filter((d) => miei.has(d)), responsabili: {}, senzaTelepass: miei.has("pedaggi") ? r.senzaTelepass : [] };
+}
+/** I file dell'elenco che questa persona vede: quelli che può caricare lei, non quelli che il titolare dà alla sessione di lavoro. */
+export const fileVisibili = <F extends { id: string; href: string | null; chi: "tu" | "sessione" | "da solo" }>(file: F[], chi: ChiGuarda): F[] =>
+  chi.titolare ? file : file.filter((x) => x.chi !== "sessione" && apre(chi, x.href) && !DEL_TITOLARE.file.includes(x.id));
+
+/** Dove si può portare a mano un file non riconosciuto: solo pagine che la persona apre, con la zona di riserva se c'è. */
+export const scelteAMano = (apribili: readonly string[] | null): PerLei<Destinazione>[] => Object.values(DESTINAZIONI).map((d) => perChi(d, apribili)).filter((d) => !d.chiusa);
+/** Chi carica un file la cui pagina è chiusa a chi lo ha in mano. */
+export const chiLoCarica = (href: string): string =>
+  bloccato(href.split(/[?#]/)[0], SOLO_SUPER) ? "Questo lo carica il titolare: dallo a lui." : "Questo lo carica chi segue quella pagina, che tu non puoi aprire. Se non sai chi è, chiedi al titolare.";
+
+/**
+ * Sintesi di «Cosa c'è e cosa manca», nella pagina Carica un file (titolare 18/12/2026: «prima la sintesi, il resto si apre»).
  * Nessun conto nuovo: si contano le righe che la pagina legge già (registro di completezza e file seguiti).
  */
 
@@ -47,6 +76,9 @@ export function sintesiRegistro(righe: RigaRegistro[], corrente: string, nonLett
     datiCiechi: DOMINI.filter((d) => conCiechi.has(d.id)).map((d) => d.nome),
   };
 }
+
+/** Le parti del sito da mostrare: una senza righe non si mostra, a meno che i suoi dati adesso non si leggano. */
+export const gruppiConDati = (s: SintesiRegistro) => s.perGruppo.filter((g) => g.righe > 0 || g.nonLetti > 0);
 
 /** Quante righe hanno il mese oltre la scadenza: la riga «Mancano» in fondo alla griglia dei mesi. */
 export const mancantiNelMese = (righe: RigaRegistro[], mese: string) => righe.filter((r) => r.celle[mese]?.stato === "mancante").length;

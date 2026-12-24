@@ -583,7 +583,7 @@ function applicaRegoleNuove(x: {
   sogliaPacchi: number;
 }) {
   const codici = new Set((x.p.giustificativi ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean));
-  // sigle conosciute che non giustificano: quelle di sempre più quelle imparate (Presenze → Impostazioni delle presenze)
+  // sigle conosciute che non giustificano: quelle di sempre più quelle imparate (Presenze Amazon → Impostazioni delle presenze)
   const note = new Set([...SIGLE_NOTE_DI_BASE, ...(x.p.sigleNote ?? [])].map((c) => c.trim().toUpperCase()).filter(Boolean));
   const dispatcher = new Set((x.p.dispatcher ?? []).map(normName));
   const altri = indiceAltriTracking(x.altriTracking.filter((t) => t.station !== x.st), x.p.da, x.p.a);

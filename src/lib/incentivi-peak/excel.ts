@@ -108,7 +108,7 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     '1. Stazioni: baseline e importo P1 per rotta',
     'Cosa leggi: per ogni stazione (DS) e linea (ND = Next-Day, SD = Same-Day) le rotte di base al giorno e quanto vale ogni rotta idonea nel periodo P1.',
     'Come si compila: baseline comunicata da Amazon (media WK34-36). Baseline vuota = la stazione ha solo il P1 (es. DVN5, DVN6 Away Team).',
-    'Da dove arriva: impostazioni Incentivi Peak del sito (regole verificate sulle fatture wk41-wk44 2026).',
+    'Da dove arriva: impostazioni della pagina Premi di Natale da Amazon del sito (regole verificate sulle fatture wk41-wk44 2026).',
   ], [
     { nome: 'Chiave', nota: 'DS + linea. E\' la chiave usata in Rotte e Calcolo.', val: i => chiavi[i] },
     { nome: 'DS', nota: 'Codice stazione Amazon.', val: i => chiavi[i].split(' ')[0] },
@@ -500,7 +500,7 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     'Dati di appoggio della dashboard (non modificare)',
     'Cosa leggi: una riga per DS in ordine alfabetico con i numeri che servono alla tabella sopra, il motivo e la posizione in ogni ordine.',
     'Come si calcola: SOMMA.PIÙ.SE su Pagato_Amazon e Calcolo. Il perché confronta le DS con una baseline next day: chi sta sotto la mediana dell\'incentivo ha "Baseline alta" se le sue rotte superano la baseline meno delle altre (rotte / baseline rispetto alla mediana), "Poche rotte" se è piccola (rotte al giorno rispetto alla mediana). Vale il motivo più lontano dalla mediana.',
-    'Da dove arriva: fogli Pagato_Amazon, Calcolo e Parametri. Stessa regola della pagina Incentivi Peak del sito.',
+    'Da dove arriva: fogli Pagato_Amazon, Calcolo e Parametri. Stessa regola della pagina Premi di Natale da Amazon del sito.',
   ], [
     { nome: 'N°', nota: 'Posizione in ordine alfabetico.', val: i => perDs[i].n },
     { nome: 'DS', nota: 'Stazione.', val: i => perDs[i].ds },
@@ -550,7 +550,7 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     { nome: 'Rotte in più al giorno', nota: 'Media - baseline: decide il livello del P2.', val: (i, r) => ({ formula: IX('N', r), result: ordinati[i].fattore ?? '' }) },
     { nome: '€ per rotta', nota: 'Stimato / rotte del P2 (tutte le linee).', fmt: EUR2, val: (i, r) => ({ formula: `IFERROR(F${r}/${IX('I', r)},"")`, result: ordinati[i].rotte ? ordinati[i].stima / ordinati[i].rotte : '' }) },
     { nome: 'Motivo', nota: 'Solo P1 (niente baseline next day), Sopra la mediana, Baseline alta (le rotte superano poco la baseline), Poche rotte (DS piccola).', larg: 18, val: (i, r) => ({ formula: IX('T', r), result: ordinati[i].motivo }) },
-    { nome: 'Perché', nota: 'La spiegazione con i numeri. Stessa regola della pagina Incentivi Peak del sito.', larg: 90, val: (i, r) => ({ formula: IX('U', r), result: ordinati[i].frase }) },
+    { nome: 'Perché', nota: 'La spiegazione con i numeri. Stessa regola della pagina Premi di Natale da Amazon del sito.', larg: 90, val: (i, r) => ({ formula: IX('U', r), result: ordinati[i].frase }) },
   ], nDs, { 0: 'TOTALE', 2: sumCol('C', hDs + 6, hDs + 5 + nDs), 3: sumCol('D', hDs + 6, hDs + 5 + nDs), 4: sumCol('E', hDs + 6, hDs + 5 + nDs), 5: sumCol('F', hDs + 6, hDs + 5 + nDs), 6: sumCol('G', hDs + 6, hDs + 5 + nDs) });
   if (tDd.ultimo + 3 !== a0 || tAp.primo !== a0 + 6) throw new Error(`Dashboard: appoggio in riga ${a0}, attesa ${tDd.ultimo + 3}`);
   // Altezza fissa delle righe con il perché (titolare 16/12/2026): Excel non alza da solo le righe di un testo a formula che va a capo.

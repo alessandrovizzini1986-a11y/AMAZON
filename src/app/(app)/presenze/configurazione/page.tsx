@@ -147,7 +147,7 @@ export default async function ConfigurazionePresenzePage() {
       <section id="sigle" className={`card scroll-mt-24 p-4 md:p-5 ${daApprovare.length ? "border-warn" : ""}`} aria-label="Sigle nuove da approvare">
         <h2 className="text-[17px] font-semibold leading-snug md:text-[19px]">Sigle nuove trovate nei tracking{daApprovare.length ? ` (${daApprovare.length} da approvare)` : ""}<Guida
           cosa="Le sigle della riga RIPOSO che il sito non conosceva, con quello che ne ha detto chi stava facendo la verifica (l'ufficio o un operations)."
-          da="Presenze → Verifica tracking: quando il controllo trova una sigla sconosciuta in un giorno dove potrebbe spiegare un errore, chiede cosa vuol dire."
+          da="Presenze Amazon → Verifica tracking: quando il controllo trova una sigla sconosciuta in un giorno dove potrebbe spiegare un errore, chiede cosa vuol dire."
           come="Finché non decidi il sito non la usa e la riga resta tra gli errori. «Giustifica» = la giornata non va più tra gli errori. «La conosco, ma non giustifica» = non la chiede più, l'errore resta. «Non va usata» = resta sconosciuta e chi l'ha proposta riceve il motivo."
           perche="Una sigla nuova la decide il titolare: così nessuno può far sparire un errore scrivendo una parola a caso nel tracking." /></h2>
         {daApprovare.length === 0 ? <p className="mt-1 text-sm text-ink-muted">Nessuna sigla aspetta una decisione.</p> : (

@@ -27,7 +27,7 @@ export default async function VerificaPage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <PageHeader
-        eyebrow="Persone · Presenze · passo 2"
+        pagina="/presenze/verifica" poi="passo 2"
         title="Verifica tracking: cosa c'è da chiedere alle station"
         subtitle="Un solo controllo con Amazon, CCNL e Accordo: chi ha lavorato davvero, i 6 giorni, le ore nella riga giusta. Ne esce l'elenco delle richieste per gli Operation Supervisor: quelle già chiuse non tornano."
       />

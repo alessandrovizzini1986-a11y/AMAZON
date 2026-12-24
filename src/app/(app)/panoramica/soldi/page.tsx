@@ -10,7 +10,7 @@ import type { VoceCosto } from "@/domain/conto/economico";
 import { BarraParti, BarreClassifica, LineeMese, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Porte, Riquadro, Testa, Variazione } from "@/components/panoramica/Pezzi";
-import { eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
+import { DA, eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime, sopra } from "../comune";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -70,7 +70,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Soldi · Panoramica" domanda="Guadagno? Dove vanno i soldi?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
+      <Testa area={sopra("/panoramica/soldi", "Soldi")} domanda="Guadagno? Dove vanno i soldi?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
       <nav aria-label="Scegli la station" className="-mt-2 flex flex-wrap items-center gap-2">
         <Link href={qui({ ds: null })} scroll={false} aria-current={!ds ? "true" : undefined} className={pillola(!ds)}>Tutta Amazon</Link>
@@ -82,8 +82,8 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
         <NumeroGrande grande etichetta={ultimo ? `Margine di ${chi}, ${meseNome(ultimo.mese)}` : `Margine di ${chi}`} valore={ultimo ? `${pieno ? "" : "≈ "}${eur(ultimo.margine) ?? "—"}` : null} info={ultimo ? infoMese(ultimo) : { stato: "mancante" }}
           variazione={ultimo && prima && pieno ? <Variazione pct={variazionePct(ultimo.margine, prima.margine)} rispetto={`su ${meseNome(prima.mese)}`} /> : undefined}
           sotto={ultimo ? (pieno ? <>{pct(ultimo.marginePct)} dei ricavi{prima ? <> · {meseNome(prima.mese)}: {pct(prima.marginePct)}</> : null}{rigaStime(ultimo) ? <span className="mt-0.5 block text-xs">{rigaStime(ultimo)}</span> : null}</> : "Provvisorio: il mese non è pieno o manca una voce di costo.") : "Serve un mese con le fatture fino all'ultimo giorno e tutti i costi."}
-          href={conto(ultimo?.mese)} vai="Apri il Conto economico"
-          guida={<Guida cosa="Ricavi meno costi nel mese scelto: l'ultimo mese pieno, o quello toccato nel grafico." da="Conto economico" come="Ricavi delle fatture meno personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese. Con una station scelta, solo i suoi ricavi e i suoi costi." perche="È il risultato del mese." />} />
+          href={conto(ultimo?.mese)} vai="Vedi quanto ci resta"
+          guida={<Guida cosa="Ricavi meno costi nel mese scelto: l'ultimo mese pieno, o quello toccato nel grafico." da={DA.conto} come="Ricavi delle fatture meno personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese. Con una station scelta, solo i suoi ricavi e i suoi costi." perche="È il risultato del mese." />} />
         <NumeroGrande etichetta={s.meseCorr ? `Fatturato di ${meseNome(s.meseCorr)}, finora` : "Fatturato del mese"} valore={eur(corr?.fattCorr)}
           info={s.meseCorr && corr?.fattCorr !== null && corr?.fattCorr !== undefined ? { stato: "parziale", periodo: corr.taglioCorr ? `01–${ggmm(corr.taglioCorr)}` : `fino al ${ggmm(s.taglioCorrMin)}–${ggmm(s.taglioCorrMax)}`, fonte: "fatture Amazon" } : { stato: "mancante", nota: percheManca(d.falliti, "fatturato", "Nessuna fattura del mese in corso.") }}
           variazione={<Variazione pct={variazionePct(corr?.fattCorr, corr?.fattPrecStessiGiorni)} rispetto={`su ${meseNome(s.mesePrec)}, stessi giorni`} />}
@@ -93,17 +93,17 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
           variazione={resta(iUlt) !== null && resta(iPrima) !== null ? <Variazione pct={variazionePct(resta(iUlt), resta(iPrima))} rispetto={`su ${meseNome(prima!.mese)}`} /> : undefined}
           sotto={resta(iUlt) !== null ? <>Ricavo {eur(ricRotta[iUlt], 2) ?? "—"} · costo {eur(cosRotta[iUlt], 2) ?? "—"} · {num(ultimo!.rotte) ?? "—"} rotte</> : undefined}
           href={versoRotta(ultimo?.mese, ds)} vai="Apri Quanto costa una rotta"
-          guida={<Guida cosa="Quanto resta di ogni rotta fatturata dopo aver pagato tutti i costi." da="Conto economico e fatture Amazon" come="(Ricavi − costi del mese) ÷ rotte fatturate nello stesso mese." perche="Toglie l'effetto del numero di rotte: dice se una rotta rende più o meno di prima." />} />
-        <NumeroGrande etichetta="Costo per pacco consegnato" valore={cpp ? eur(cpp.costoPacco, 3) : null} info={cpp?.mese && cpp.costoPacco !== null ? (meseCpp ? { ...infoMese(meseCpp), periodo: meseNome(cpp.mese), fonte: "Costo per pacco, con i costi del Conto economico" } : { stato: "stima", periodo: meseNome(cpp.mese), fonte: "Costo per pacco", nota: "Lo stato dei costi di questo mese non si legge." }) : { stato: "mancante", nota: "Serve un mese con pacchi, costi e fatture fino all'ultimo giorno." }}
+          guida={<Guida cosa="Quanto resta di ogni rotta fatturata dopo aver pagato tutti i costi." da={`${DA.conto} e le fatture Amazon`} come="(Ricavi − costi del mese) ÷ rotte fatturate nello stesso mese." perche="Toglie l'effetto del numero di rotte: dice se una rotta rende più o meno di prima." />} />
+        <NumeroGrande etichetta="Costo per pacco consegnato" valore={cpp ? eur(cpp.costoPacco, 3) : null} info={cpp?.mese && cpp.costoPacco !== null ? (meseCpp ? { ...infoMese(meseCpp), periodo: meseNome(cpp.mese), fonte: "costo per pacco, con i costi del conto economico" } : { stato: "stima", periodo: meseNome(cpp.mese), fonte: "costo per pacco", nota: "Lo stato dei costi di questo mese non si legge." }) : { stato: "mancante", nota: "Serve un mese con pacchi, costi e fatture fino all'ultimo giorno." }}
           sotto={cpp ? <>Ricavo {eur(cpp.ricavoPacco, 3) ?? "—"} · margine {eur(cpp.marginePacco, 3) ?? "—"} per pacco</> : undefined}
-          href="/costo-pacco" vai="Apri Costo per pacco"
-          guida={<Guida cosa="Quanto costa consegnare un pacco, nell'ultimo mese completo del portale." da="Costo per pacco" come="Costi del mese ÷ pacchi consegnati dello stesso mese, dal portale Amazon." perche="È il numero che Amazon guarda per confrontare i fornitori." />} />
+          href="/costo-pacco" vai="Vedi il costo di un pacco"
+          guida={<Guida cosa="Quanto costa consegnare un pacco, nell'ultimo mese completo del portale." da="Il costo per pacco di Amazon calcolato dal sito" come="Costi del mese ÷ pacchi consegnati dello stesso mese, dal portale Amazon." perche="È il numero che Amazon guarda per confrontare i fornitori." />} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-5">
         <Riquadro className="xl:col-span-3" domanda="I ricavi coprono i costi, mese per mese?" risposta={`${chi}. Lo spazio tra le due linee è il margine; un mese con il pallino vuoto non è pieno: si vedono solo i ricavi fatturati finora. Tocca un mese per vederlo in tutta la pagina.`}
-          guida={<Guida cosa="Ricavi e costi per ogni mese dell'anno, di tutta Amazon o della station scelta." da="Conto economico" come="Ricavi = fatture del mese. Costi = tutte le voci del Conto economico, dalla contabilità dove c'è e dalla stima dove manca." perche="Fa vedere un mese in cui i costi salgono più dei ricavi." />}
-          approfondisci={[{ href: conto(ultimo?.mese), testo: "Conto economico" }, { href: `${conto(ultimo?.mese)}#perche`, testo: "Perché si muove il margine" }]}>
+          guida={<Guida cosa="Ricavi e costi per ogni mese dell'anno, di tutta Amazon o della station scelta." da={DA.conto} come="Ricavi = fatture del mese. Costi = tutte le voci del conto economico, dalla contabilità dove c'è e dalla stima dove manca." perche="Fa vedere un mese in cui i costi salgono più dei ricavi." />}
+          approfondisci={[{ href: conto(ultimo?.mese), testo: "Quanto ci resta" }, { href: `${conto(ultimo?.mese)}#perche`, testo: "Perché si muove il margine" }]}>
           <LineeMese mesi={mesi} formato="euro" descrizione={`Ricavi e costi di ${chi} per mese`} vaiA={qui({ mese: "{mese}" }).replace("%7Bmese%7D", "{mese}")} scelto={ultimo?.mese ?? null}
             serie={[{ nome: "Ricavi", colore: COLORI.blu, valori: serieMesi.map((m) => m.ricavi) }, { nome: "Costi", colore: COLORI.arancio, valori: costiGrafico }]}
             extra={[{ nome: "Margine", valori: serieMesi.map(margineScritto) }]} />
@@ -111,8 +111,8 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
         </Riquadro>
 
         <Riquadro className="xl:col-span-2" domanda={ultimo ? `Dove sono andati i soldi a ${meseNome(ultimo.mese)}?` : "Dove vanno i soldi?"} risposta={parti.length ? `${chi}: ${NOME_VOCE[parti[0].voce].toLowerCase()} è la voce più grande, ${pct(parti[0].quota * 100)} dei costi.` : undefined}
-          guida={<Guida cosa="I costi del mese scelto, divisi per voce." da="Conto economico" come="Ogni voce in euro e in percentuale del totale dei costi dello stesso mese. Una voce che manca non compare: non è zero." perche="Dice dove ha senso guardare per primo se si vuole spendere meno." />}
-          approfondisci={ultimo ? [{ href: conto(ultimo.mese), testo: "Le voci nel Conto economico" }, { href: "/costi/consuntivo#fornitori", testo: "Per fornitore" }] : undefined}>
+          guida={<Guida cosa="I costi del mese scelto, divisi per voce." da={DA.conto} come="Ogni voce in euro e in percentuale del totale dei costi dello stesso mese. Una voce che manca non compare: non è zero." perche="Dice dove ha senso guardare per primo se si vuole spendere meno." />}
+          approfondisci={ultimo ? [{ href: conto(ultimo.mese), testo: "Le voci del conto economico" }, { href: "/costi/consuntivo#fornitori", testo: "Per fornitore" }] : undefined}>
           <BarraParti formato="euro" descrizione={`Costi di ${chi} per voce`} parti={parti.map((p) => ({ nome: NOME_VOCE[p.voce], valore: p.valore, href: PAGINA_VOCE[p.voce] }))} />
           {ultimo && ultimo.ricavi ? <p className="mt-3 text-xs text-ink-muted">Sul fatturato dello stesso mese{pieno ? "" : " (parziale)"}: {parti.slice(0, 3).map((p) => `${NOME_VOCE[p.voce].toLowerCase()} ${pct((p.valore / ultimo.ricavi!) * 100)}`).join(", ")}.</p> : null}
         </Riquadro>
@@ -120,7 +120,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Riquadro domanda={ultimo ? `Quale DS rende di più, a ${meseNome(ultimo.mese)}?` : "Quale DS rende di più?"} risposta="Margine in percentuale dei ricavi della DS. La linea tratteggiata è il margine di tutta Amazon. Tocca una DS per vedere solo lei."
-          guida={<Guida cosa="Il margine di ogni DS nel mese scelto, in percentuale dei suoi ricavi." da="Conto economico" come="(Ricavi − costi della DS) ÷ ricavi della DS. Una DS con il mese non pieno resta senza barra." perche="Mette le station sulla stessa base, grandi e piccole." />}
+          guida={<Guida cosa="Il margine di ogni DS nel mese scelto, in percentuale dei suoi ricavi." da={DA.conto} come="(Ricavi − costi della DS) ÷ ricavi della DS. Una DS con il mese non pieno resta senza barra." perche="Mette le station sulla stessa base, grandi e piccole." />}
           approfondisci={[{ href: ds ? `/panoramica/station?ds=${ds}` : "/panoramica/station", testo: ds ? `${ds} in una schermata` : "Una station in una schermata" }, { href: "/controlli/anomalie", testo: "Anomalie per rotta" }, { href: "/cruscotto#st", testo: "Station per station" }]}>
           <BarreClassifica formato="pct" descrizione="Margine percentuale per DS" largoValore={104} riferimento={amazonMese && mesePieno(amazonMese) && amazonMese.marginePct !== null ? { valore: amazonMese.marginePct, nome: "Tutta Amazon" } : undefined}
             righe={[...dsUlt].sort((a, b) => ((b.m && mesePieno(b.m) ? b.m.marginePct : null) ?? -Infinity) - ((a.m && mesePieno(a.m) ? a.m.marginePct : null) ?? -Infinity)).map((x) => ({ nome: x.ds, valore: x.m && mesePieno(x.m) ? x.m.marginePct : null, dopo: x.m && mesePieno(x.m) && x.m.margine !== null ? eur(x.m.margine) ?? undefined : undefined, href: qui({ ds: x.ds }), spento: !!ds && ds !== x.ds, nota: x.m ? `${x.ds}: ricavi ${eur(x.m.ricavi) ?? "—"}, costi ${eur(x.m.costi) ?? "—"}` : undefined }))} />
@@ -128,7 +128,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
         </Riquadro>
 
         <Riquadro domanda="Una rotta rende più o meno di prima?" risposta={`${chi}: ricavo e costo per rotta fatturata, solo nei mesi pieni. Toglie l'effetto del numero di rotte.`}
-          guida={<Guida cosa="Quanto si incassa e quanto si spende per ogni rotta fatturata, per mese." da="Conto economico e fatture Amazon" come="Ricavi del mese ÷ rotte fatturate e costi del mese ÷ rotte fatturate. Le rotte si contano come nel Fatturato." perche="Se le due linee si avvicinano, il margine si sta stringendo anche se il fatturato sale." />}
+          guida={<Guida cosa="Quanto si incassa e quanto si spende per ogni rotta fatturata, per mese." da={`${DA.conto} e le fatture Amazon`} come="Ricavi del mese ÷ rotte fatturate e costi del mese ÷ rotte fatturate. Le rotte si contano come nel Fatturato." perche="Se le due linee si avvicinano, il margine si sta stringendo anche se il fatturato sale." />}
           approfondisci={[{ href: versoRotta(ultimo?.mese, ds), testo: "Quanto costa una rotta" }, { href: "/fatture-amazon/tariffe", testo: "Tariffe delle rotte" }, { href: "/personale-rotta", testo: "Costo del personale per rotta" }]}>
           <LineeMese mesi={mesi} formato="euro2" descrizione={`Ricavo e costo per rotta di ${chi}, per mese`} altezza={220} daZero={false} scelto={ultimo?.mese ?? null}
             serie={[{ nome: "Ricavo per rotta", colore: COLORI.blu, valori: ricRotta }, { nome: "Costo per rotta", colore: COLORI.arancio, valori: cosRotta }]}
@@ -143,46 +143,46 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
             <div className="text-[13px] font-semibold text-ink-muted">GLS, margine di {meseNome(glsUlt.mese)} <BadgeDato info={infoMese(glsUlt)} className="ml-1" /></div>
             <div className="mt-1 text-[26px] font-bold tabular-nums tracking-[-0.02em] text-ink">{eur(glsUlt.margine) ?? "—"} <span className="text-[15px] font-semibold text-ink-muted">{pct(glsUlt.marginePct) ?? "—"} su {eur(glsUlt.ricavi) ?? "—"} di ricavi</span></div>
           </div>
-          <div className="text-[13px] text-ink-muted">GLS è un cliente a parte: non si somma ad Amazon. <span className="font-semibold text-brand">Apri il Conto economico <span aria-hidden>→</span></span></div>
+          <div className="text-[13px] text-ink-muted">GLS è un cliente a parte: non si somma ad Amazon. <span className="font-semibold text-brand">Vedi quanto ci resta <span aria-hidden>→</span></span></div>
         </Link>
       )}
 
       <Porte gruppi={[
         { domanda: "Quanto guadagno?", porte: [
-          { href: "/conto-economico", titolo: "Conto economico", descr: "ricavi, costi e margine per cliente, mese e DS" },
+          { href: "/conto-economico", titolo: "Quanto ci resta", descr: "ricavi, costi e margine per cliente, mese e DS" },
           { href: `/conto-economico/rotta?cliente=amazon${ds ? `&ds=${ds}` : ""}`, titolo: "Quanto costa una rotta", descr: "voce per voce e mese per mese, Amazon e GLS" },
-          { href: "/costo-pacco", titolo: "Costo per pacco", descr: "costo, ricavo e margine per pacco, per DS e driver" },
+          { href: "/costo-pacco", titolo: "Costo di un pacco Amazon", descr: "costo, ricavo e margine per pacco, per DS e driver" },
           { href: "/controlli/anomalie", titolo: "Anomalie dei numeri per rotta", descr: "costi e ricavi per rotta fuori dal solito, con il perché" },
         ] },
         { domanda: "Quanto fatturo, e quanto fatturerò?", porte: [
           { href: "/fatture-amazon/fatturato", titolo: "Fatturato", descr: "per mese, DS e classe; rotte e € per rotta" },
-          { href: "/fatture-amazon/forecast", titolo: "Forecast", descr: "rotte previste, stima del mese e affidabilità" },
-          { href: "/incentivi-peak", titolo: "Incentivi Peak", descr: "calcolati, pagati, da contestare, stima" },
+          { href: "/fatture-amazon/forecast", titolo: "Rotte previste", descr: "settimana per settimana, stima del mese e affidabilità" },
+          { href: "/incentivi-peak", titolo: "Premi di Natale da Amazon", descr: "calcolati, pagati, da contestare, stima" },
           { href: "/fatture-amazon/tariffe", titolo: "Tariffe delle rotte", descr: "prezzo in vigore per ogni voce, e gli aumenti" },
         ] },
         { domanda: "Amazon mi paga il giusto?", porte: [
           { href: "/fatture-amazon/registro", titolo: "Registro delle fatture", descr: "tutte le fatture, con i controlli" },
           { href: "/fatture-amazon/contestare", titolo: "Rotte da contestare", descr: "pagate meno della tariffa, con il testo pronto" },
           { href: "/fatture-amazon/rimborsi", titolo: "Rimborsi", descr: "parcheggi, pedaggi, carburante, training" },
-          { href: "/fatture-amazon/carburante", titolo: "Carburante e km", descr: "rimborso al km contro la spesa Q8, stessi giorni" },
-          { href: "/qualita-amazon", titolo: "Qualità e sicurezza", descr: "la scorecard di Amazon, per station e settimana" },
+          { href: "/fatture-amazon/carburante", titolo: "Gasolio: spesa e rimborso", descr: "rimborso al km contro la spesa Q8, stessi giorni" },
+          { href: "/qualita-amazon", titolo: "Come ci giudica Amazon", descr: "la scorecard di Amazon, per station e settimana" },
         ] },
         { domanda: "Quanto costano le persone?", porte: [
-          { href: "/costi", titolo: "Costo del personale", descr: "stima a metà e fine mese, consuntivo" },
+          { href: "/costi", titolo: "Costo del personale Amazon", descr: "stima a metà e fine mese, consuntivo" },
           { href: "/personale-rotta", titolo: "Costo per rotta", descr: "quanto costa ogni driver per rotta fatta" },
           { href: "/personale-malattia", titolo: "Costo della malattia", descr: "carenza e integrazione, persona per persona" },
-          { href: "/costi/ferie", titolo: "Ferie, ROL ed ex festività", descr: "quanto valgono i saldi e cosa scade a marzo" },
-          { href: "/costi/gls", titolo: "Costi GLS", descr: "l'appalto di Castel Maggiore" },
+          { href: "/costi/ferie", titolo: "Ferie e permessi", descr: "quanto valgono i saldi e cosa scade a marzo" },
+          { href: "/costi/gls", titolo: "Costo del personale GLS", descr: "l'appalto di Castel Maggiore" },
         ] },
-        { domanda: "Carburante, pedaggi e fornitori", porte: [
-          { href: "/caricamenti?sezione=registro#registro-mezzi", titolo: "Cosa manca questo mese", descr: "Telepass, Q8 e telematica in Caricamenti, station per station" },
+        { domanda: "Gasolio, pedaggi e fornitori", porte: [
+          { href: "/caricamenti?sezione=registro#registro-mezzi", titolo: "Cosa manca questo mese", descr: "Telepass, Q8 e telematica, station per station" },
           { href: "/carburante-telepass/telepass", titolo: "Telepass del mese", descr: "pedaggi, Area C e altro, per station" },
           { href: "/carburante-telepass/q8", titolo: "Carburante Q8 del mese", descr: "la spesa per station" },
           { href: "/costi/consuntivo#fornitori", titolo: "Costi per fornitore", descr: "ogni fornitore, per mese e DS" },
         ] },
         { domanda: "Da dove arrivano questi numeri?", porte: [
-          { href: "/portale-amazon", titolo: "Dati Amazon", descr: "il giro del portale e cosa c'è nel sito" },
-          { href: "/caricamenti", titolo: "Caricamenti", descr: "ogni file: caricato fino a quando" },
+          { href: "/portale-amazon", titolo: "Rotte fatte", descr: "il giro del portale e cosa c'è nel sito" },
+          { href: "/caricamenti", titolo: "Carica un file", descr: "ogni file: caricato fino a quando" },
           { href: "/controlli/totali", titolo: "Totali a confronto", descr: "perché due pagine danno numeri diversi" },
         ] },
       ]} />

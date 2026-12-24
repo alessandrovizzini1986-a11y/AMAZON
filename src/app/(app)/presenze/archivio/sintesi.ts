@@ -1,5 +1,5 @@
 /**
- * Sintesi di Presenze → Archivio file (titolare 18/12/2026: prima i numeri, il resto si apre). Regole pure, senza letture:
+ * Sintesi di Presenze Amazon → Archivio file (titolare 18/12/2026: prima i numeri, il resto si apre). Regole pure, senza letture:
  * tutto si ricava da quello che la pagina ha già (registro dei file del mese, archivio di questo PC, giorni letti dal giro
  * del portale). La griglia «Cosa c'è e cosa manca» e i numeri in testa escono dalla stessa funzione: non possono dire due
  * cose diverse. Un dato che non c'è resta null (si scrive «—»), mai zero.

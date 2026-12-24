@@ -32,7 +32,7 @@ describe("la riga chiusa degli avvisi del mese", () => {
   });
 });
 
-describe("Conto economico: le sezioni chiuse", () => {
+describe("Quanto ci resta: le sezioni chiuse", () => {
   const p = (ds: string, delta: number | null): PercheDs => ({ ds, stima: false, motivo: delta === null ? "questo mese non è completo" : null, spiegazione: delta === null ? null : { prima: 0, dopo: delta, delta, pezzi: [], frase: `frase ${ds}` } });
   it("dice dove sale, dove scende, dove non si può dire e la differenza più grande", () => {
     expect(riassuntoPerche([p("AA1", 1000), p("BB2", -2500), p("CC3", null)])).toBe("Il margine sale in 1 station, scende in 1 station, in 1 station non si può ancora dire. La differenza più grande è a BB2: −2.500 €.");
@@ -81,7 +81,7 @@ describe("Conto economico: le sezioni chiuse", () => {
     const s = pagina("conto-economico/page.tsx");
     expect(s).toContain("riassuntoNonAttribuito(fuoriConto, mese, senzaDs !== null)"); expect(s).toContain("fuoriConto.length > 0 || senzaDs === null");
   });
-  it("la sezione del Conto economico usa quelle righe, e il Cruscotto ci arriva con il mese giusto", () => {
+  it("la sezione di Quanto ci resta usa quelle righe, e il Cruscotto ci arriva con il mese giusto", () => {
     expect(pagina("conto-economico/page.tsx")).toContain("righeNonAttribuite(senzaDs, conti)");
     expect(pagina("cruscotto/page.tsx")).toMatch(/\/conto-economico\?mese=\$\{[^}]+\}#non-attribuito/);
   });
@@ -199,7 +199,7 @@ describe("Rimborsi: «No» solo a dati completi", () => {
   });
 });
 
-describe("Carburante e km: la risposta", () => {
+describe("Gasolio, rimborso e km: la risposta", () => {
   const fuel = (ds: string, giorno: number, euro: number): RigaFattura => ({ ds, data: `2030-11-${String(giorno).padStart(2, "0")}`, classe: "EXTRA_CARBURANTE", descrizione: "FuelAllowance", quantita: 1000, avere: euro });
   const q8 = (ds: string, giorno: number, euro: number) => ({ ds, giorno: `2030-11-${String(giorno).padStart(2, "0")}`, litri: 100, euro });
   const fino = (q: { giorno: string }[]) => q.map((x) => x.giorno).sort().at(-1) ?? null;
@@ -272,7 +272,7 @@ describe("consuntivo contabile: ci si arriva e se ne esce", () => {
     for (const h of ["/conto-economico?mese={mese}", "/conto-economico/rotta", "/costi/consuntivo?fornitori=1#fornitori", "/fatture-amazon/rimborsi?mese={mese}"]) expect(s).toContain(h);
     expect(s).toContain("puoAprire(user, d.href");
   });
-  it("in Conto economico e nei fornitori il collegamento c'è solo per chi può caricare", () => {
+  it("in Quanto ci resta e nei fornitori il collegamento c'è solo per chi può caricare", () => {
     for (const f of ["conto-economico/page.tsx", "costi/consuntivo/page.tsx"]) expect(pagina(f)).toContain('can(user, "import.run") && puoAprire(user, "/fatture-amazon/rimborsi/consuntivo")');
   });
 });

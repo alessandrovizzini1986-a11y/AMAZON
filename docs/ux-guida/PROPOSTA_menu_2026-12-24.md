@@ -1,6 +1,6 @@
-# Menu nuovo: proposta del 24/12/2026 (in attesa del sì del titolare)
+# Menu nuovo: proposta del 24/12/2026 (approvato dal titolare lo stesso giorno: «Si a tutto»)
 
-Dallo studio sulla fruibilità (`PROMPT_rivoluzione_fruibilita.md`). **Non è nel sito finché il titolare non dice sì** (ha chiesto di vedere le immagini prima).
+Dallo studio sulla fruibilità (`PROMPT_rivoluzione_fruibilita.md`). Il titolare ha visto le immagini prima e ha detto sì; anche chi fa il giro del portale vede «Carica un file». Una differenza dalla tabella: `/costi/gls/mandati` si chiama «Penali e mandati GLS» e non «Quanto ci paga GLS, e penali», perché nel mandato gli importi sono sempre a zero e in euro ci sono solo le sanzioni.
 
 - Telefono: nove righe chiuse, con sotto cosa c'è; toccandone una si aprono le voci, ognuna con una riga che la spiega; si apre già il gruppo in cui si è. Computer: le stesse tendine, con i nomi nuovi.
 - Gli indirizzi non cambiano. I nomi di prima si trovano ancora con la ricerca. I quattro pulsanti in basso restano Oggi, Amazon, GLS, Soldi.
@@ -45,7 +45,7 @@ Da sapere: i nomi li ha scritti chi conosceva già i 40 bisogni, quindi il risul
 |---|---|---|---|
 | Com'è andata GLS | Castel Maggiore giorno per giorno: rotte, pacchi, consegnati | Controllo giornaliero | /gls/controllo /gls/giornata |
 | Carica i file GLS | i file di ogni giorno di Castel Maggiore, e quali mancano | File GLS | /gls/file |
-| Quanto ci paga GLS, e penali | il mandato di ogni mese e le sanzioni | Mandati GLS | /costi/gls/mandati |
+| Penali e mandati GLS | le sanzioni, le rotte e i pacchi del mandato | Mandati GLS | /costi/gls/mandati |
 | Costo di un pacco GLS | quanto costa e quanto rende | Costo per pacco GLS | /gls/pacco |
 | Costo del personale GLS | le persone di Castel Maggiore, mese per mese | Costi GLS | /costi/gls |
 | Presenze GLS | ore, timbrature e malattie di Castel Maggiore | uguale | /presenze/gls |

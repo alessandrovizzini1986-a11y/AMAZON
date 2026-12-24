@@ -101,7 +101,7 @@ export default async function TagliPage({ searchParams }: { searchParams: Promis
         {anni.length > 1 && <Link href="/fatture-amazon/tagli?anno=tutti" className={tutti ? "btn-primary" : "btn-secondary"}>Tutti gli anni</Link>}
         <a href={`/api/fatture-amazon/tagli?${qs}`} className="btn-primary">Scarica Excel</a>
       </div>
-      <p className="text-sm text-ink-muted">Periodo: <b>{periodo}</b>{solo ? <>, solo <b>{solo}</b></> : null}{d.fino ? <>. Fatture complete fino al <b>{dataIt(d.fino)}</b>: i giorni dopo non ci sono ancora (per quelli c&apos;è Harmony, in <Link className="underline" href="/portale-amazon#harmony">Dati Amazon → Rotte e km pagati</Link>)</> : null}. «Peggiore» vuol dire con più rotte tagliate; accanto c&apos;è sempre la percentuale su tutte le rotte, fatturate e tagliate. Nell&apos;Excel ci sono tutti i giorni, uno per riga, pronti per le pivot.</p>
+      <p className="text-sm text-ink-muted">Periodo: <b>{periodo}</b>{solo ? <>, solo <b>{solo}</b></> : null}{d.fino ? <>. Fatture complete fino al <b>{dataIt(d.fino)}</b>: i giorni dopo non ci sono ancora (per quelli c&apos;è Harmony, in <Link className="underline" href="/portale-amazon#harmony">Rotte fatte → Rotte e km pagati</Link>)</> : null}. «Peggiore» vuol dire con più rotte tagliate; accanto c&apos;è sempre la percentuale su tutte le rotte, fatturate e tagliate. Nell&apos;Excel ci sono tutti i giorni, uno per riga, pronti per le pivot.</p>
 
       <AnnoPrima vuoto={aperto?.vuoto ?? null} anno={String(anno)} href={`/fatture-amazon/tagli?anno=${aperto?.vuoto}`} manca={`nessuna rotta in fattura${solo ? ` per ${solo}` : ""}`} />
 

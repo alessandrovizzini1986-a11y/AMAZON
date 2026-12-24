@@ -1,5 +1,5 @@
 ---
-title: "Vademecum"
+title: "Istruzioni"
 order: -1
 category: "Il sito"
 updated: "2026-12-24"

@@ -31,7 +31,7 @@ type Colonna = { k: keyof RiepilogoTarga; nome: string; dec?: number; testo?: bo
 const SOGLIA_SPAZIO_MB = 400;
 const COLONNE: Colonna[] = [
   { k: "targa", nome: "Targa", testo: true, cosa: "La targa del furgone. Apre la giornata dell'ultimo giorno in cui è stato usato.", da: TELEMATICA },
-  { k: "station", nome: "Station", testo: true, cosa: "La station del furgone. Vuoto: la targa non è tra i mezzi del sito.", da: "Anagrafica dei veicoli del sito (Mezzi)." },
+  { k: "station", nome: "Station", testo: true, cosa: "La station del furgone. Vuoto: la targa non è tra i mezzi del sito.", da: "Anagrafica dei veicoli del sito (Mezzi → Elenco dei furgoni)." },
   { k: "giorniUsati", nome: "Giorni usati", cosa: "In quanti giorni del mese il furgone ha lavorato.", come: "Giorni con almeno 1 km.", da: TELEMATICA },
   { k: "km", nome: "Km totali", cosa: "I km fatti nel mese.", come: "Somma dei km di ogni giorno scaricato.", da: TELEMATICA },
   { k: "kmMedi", nome: "Km al giorno", dec: 1, cosa: "Quanti km fa in un giorno di lavoro.", come: "Km totali diviso i giorni usati. Nel totale: tutti i km diviso tutti i giorni usati.", da: TELEMATICA },
@@ -41,7 +41,7 @@ const COLONNE: Colonna[] = [
   { k: "rifornimenti", nome: "Rifornimenti", cosa: "Quanti rifornimenti ha visto la telematica nel mese. Per DER2 e GLS apre il confronto con le carte Q8.", da: TELEMATICA },
   { k: "litri", nome: "Litri", dec: 1, cosa: "I litri dei rifornimenti visti dalla telematica.", da: TELEMATICA },
   { k: "litri100km", nome: "L/100 km", dec: 1, cosa: "Quanto consuma: litri ogni 100 km.", come: "Litri diviso km, per cento. C'è solo se ci sono sia litri sia km. Nel totale contano solo le targhe che li hanno tutti e due.", da: TELEMATICA },
-  { k: "pacchi", nome: "Pacchi (portale)", cosa: "Pacchi spediti nei giorni in cui l'autista del furgone (telematica) è un driver del portale Amazon con lo stesso nome.", come: "Giorni senza autista o con un nome non trovato non contano.", da: "Portale Amazon (Amazon → Dati Amazon) e telematica." },
+  { k: "pacchi", nome: "Pacchi (portale)", cosa: "Pacchi spediti nei giorni in cui l'autista del furgone (telematica) è un driver del portale Amazon con lo stesso nome.", come: "Giorni senza autista o con un nome non trovato non contano.", da: "Portale Amazon (Amazon → Rotte fatte) e telematica." },
   { k: "pacchiKm", nome: "Pacchi a km", dec: 2, cosa: "Quanti pacchi consegna per ogni km. Più è alto, più il furgone consegna per ogni km.", come: "Pacchi (portale) diviso i km fatti nei soli giorni in cui i pacchi sono stati abbinati. Nel totale non c'è: la pagina ha quei km solo targa per targa.", da: "Portale Amazon e telematica." },
 ];
 

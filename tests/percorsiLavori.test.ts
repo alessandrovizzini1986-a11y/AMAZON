@@ -29,7 +29,7 @@ describe("il mese di GLS in fila", () => {
   const V = { mese: "2031-03", festivi, daQuando: "2031-01-10" };
 
   it("la verifica conta se arriva in fondo al mese e ha potuto guardare chi era in giro; le righe restano dette", () => {
-    expect(verificaGlsFatta({ ...V, verifiche: [verifica("2031-04-02", { righe: 12 }), verifica("2031-04-03", { righe: 3 })] })).toEqual({ fatto: true, nota: "l'ultima il 03/04/2031", resta: "3 righe da guardare nella Verifica GLS del 03/04" });
+    expect(verificaGlsFatta({ ...V, verifiche: [verifica("2031-04-02", { righe: 12 }), verifica("2031-04-03", { righe: 3 })] })).toEqual({ fatto: true, nota: "l'ultima il 03/04/2031", resta: "3 righe da guardare nella verifica delle presenze GLS del 03/04" });
     expect(sa(verificaGlsFatta({ ...V, verifiche: [verifica("2031-04-03")] })).resta).toBeUndefined();
     expect(verificaGlsFatta({ ...V, verifiche: [verifica("2031-03-19", { finoA: "2031-03-18" })] })).toEqual({ fatto: false, nota: "l'ultima arriva al 18/03" });
     expect(verificaGlsFatta({ ...V, verifiche: [verifica("2031-04-02", { giri: false })] })).toMatchObject({ fatto: false, nota: expect.stringContaining("manca il log") });
@@ -43,14 +43,14 @@ describe("il mese di GLS in fila", () => {
     expect(di({ senzaLog: 10 })).toMatchObject({ fatto: true, resta: "10 giorni che nel log mancano, in cui non si è guardato chi era in giro" });
     expect(di({ senzaLog: 1 }).resta).toBe("1 giorno che nel log manca, in cui non si è guardato chi era in giro");
     expect(di({ malattie: false })).toMatchObject({ fatto: true, resta: "le malattie, non ancora confrontate tutte con i certificati" });
-    expect(di({ righe: 2, malattie: false }).resta).toBe("2 righe da guardare nella Verifica GLS del 03/04; le malattie, non ancora confrontate tutte con i certificati");
+    expect(di({ righe: 2, malattie: false }).resta).toBe("2 righe da guardare nella verifica delle presenze GLS del 03/04; le malattie, non ancora confrontate tutte con i certificati");
   });
   it("le righe della verifica e le persone della tabella Badgebox si dicono a parte: una persona non è mai una riga", () => {
     const di = (x: Parameters<typeof verifica>[1]) => sa(verificaGlsFatta({ ...V, verifiche: [verifica("2031-04-03", x)] })).resta;
-    expect(di({ righe: 3, badgebox: 4 })).toBe("3 righe da guardare nella Verifica GLS del 03/04; 4 persone da guardare nel controllo Badgebox, fatto il 03/04");
+    expect(di({ righe: 3, badgebox: 4 })).toBe("3 righe da guardare nella verifica delle presenze GLS del 03/04; 4 persone da guardare nel controllo Badgebox, fatto il 03/04");
     expect(di({ badgebox: 1 })).toBe("1 persona da guardare nel controllo Badgebox, fatto il 03/04");
     // una riga del registro scritta prima, senza quel conto
-    expect(sa(verificaGlsFatta({ ...V, verifiche: [riga("2031-04-03", { finoA: "2031-03-31", righe: 2, controlli: { giri: true, malattie: true } })] })).resta).toBe("2 righe da guardare nella Verifica GLS del 03/04");
+    expect(sa(verificaGlsFatta({ ...V, verifiche: [riga("2031-04-03", { finoA: "2031-03-31", righe: 2, controlli: { giri: true, malattie: true } })] })).resta).toBe("2 righe da guardare nella verifica delle presenze GLS del 03/04");
   });
   it("quello che il sito non può sapere non si dice: né fatto né da fare", () => {
     // nessuna riga per nessun mese
@@ -125,7 +125,7 @@ describe("il mese di GLS in fila", () => {
   });
 });
 
-describe("quello che resta scritto della Verifica GLS", () => {
+describe("quello che resta scritto della verifica delle presenze GLS", () => {
   const letto: LettoVerificaGls = { righe: 4, persone: 3, fino: "2031-03-31", presenzeFinoAl: "2031-03-31", log: { finoAl: "2031-03-31", dopo: [], mancano: [] }, conTimbrature: false, conOrari: true, malattia: { certificatiFinoAl: "2031-04-01", giudicatoFinoAl: "2031-03-31", nonGiudicabili: 0 } };
   it("mese, giorno e conteggi: nessun nome e nessun codice fiscale", () => {
     const t = tracciaVerificaGls("2031-03", letto)!;

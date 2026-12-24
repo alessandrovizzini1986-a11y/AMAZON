@@ -176,7 +176,7 @@ function PercorsoPreferito({ guida }: { guida: Guida }) {
       {android && !riuscita && (
         <details className="mb-3 rounded-control border border-line px-3 py-2">
           <summary className="cursor-pointer font-semibold">Usi Chrome anche sul computer? Forse il preferito c&apos;è già</summary>
-          <p className="mt-2">Se sul computer e sul telefono Chrome ha lo stesso account Google, i preferiti passano da soli. Sul computer vai in Dati Amazon e trascina di nuovo il pulsante «★ FleetDSP – Giro portale» nella barra dei preferiti (così arriva la versione che sa lavorare sul telefono). Poi qui vai alla prova e scrivi <b>FleetDSP</b> al posto di <b>giro</b>.</p>
+          <p className="mt-2">Se sul computer e sul telefono Chrome ha lo stesso account Google, i preferiti passano da soli. Sul computer vai in Rotte fatte e trascina di nuovo il pulsante «★ FleetDSP – Giro portale» nella barra dei preferiti (così arriva la versione che sa lavorare sul telefono). Poi qui vai alla prova e scrivi <b>FleetDSP</b> al posto di <b>giro</b>.</p>
           <button type="button" className="btn-secondary mt-2" onClick={() => { setCopiato("si"); setSalvato(true); setIncollato(true); }}>L&apos;ho rifatto sul computer: vai alla prova</button>
         </details>
       )}
@@ -278,7 +278,7 @@ export function Installa({ app, stato }: { app: InfoApp; stato: StatoApp }) {
 
   return (
     <div className="text-sm" data-titolo-pulito>
-      {browser && !browser.telefono && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">Questa pagina serve <b>sul telefono</b>: aprila da lì (Amazon → Dati Amazon, oppure cerca «telefono»). Sul computer il preferito si trascina nella barra dei preferiti da Dati Amazon.</p>}
+      {browser && !browser.telefono && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">Questa pagina serve <b>sul telefono</b>: aprila da lì (Amazon → Rotte fatte, oppure cerca «telefono»). Sul computer il preferito si trascina nella barra dei preferiti da Rotte fatte.</p>}
       {browser?.avviso && <p className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2">{browser.avviso}</p>}
       <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Che telefono hai">
         <span className="text-ink-muted">Guida per:</span>

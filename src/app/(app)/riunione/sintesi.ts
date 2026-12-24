@@ -1,5 +1,5 @@
 /**
- * Le frasi della pagina «Riunione»: si leggono ad alta voce così come sono, in riunione, con il numero dentro e senza sigle. Una frase è
+ * Le frasi della pagina «Numeri per la riunione»: si leggono ad alta voce così come sono, in riunione, con il numero dentro e senza sigle. Una frase è
  * una fila di pezzi: il testo e, dove serve, il tono («su» verde, «giu» rosso, «forte»); la stessa fila diventa il testo da copiare.
  * Se manca un dato la frase lo dice e il confronto non si fa: mai una risposta sicura su un pezzo solo. Puro.
  */

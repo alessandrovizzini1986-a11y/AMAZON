@@ -109,7 +109,7 @@ function Giorno({ g, flotta, nome, numero, aperto, puoAggiornare, fatto }: { puo
       <div className="mt-4"><Messaggio testo={messaggioWhatsapp(g, nome)} numero={numero} nome={nome} /></div>
       <div className="mt-3">
         <Esplodi dentro aperto={aperto} id={`d-${g.giorno}`} titolo="Dettaglio station per station" riassunto="targhe, dove vanno portati, i furgoni che il sito vede e l'esito di ogni riga">
-          <div className="mb-3 text-sm text-ink-muted">Ogni riga è una station e un noleggiatore.<Guida cosa="le righe del piano di questo giorno, con le note di chi lo ha scritto, i furgoni di quel noleggiatore che il sito vede in quella station e l'esito segnato qui" da={`${DA}; i furgoni vengono da Mezzi → Elenco`} come="«Sul sito» conta i furgoni non dismessi di quel noleggiatore in quella station (per ALD lungo termine solo i contratti LT). L'esito lo segna chi apre questa pagina" perche="per controllare, quando arriva la risposta, cosa è tornato davvero e cosa no" /></div>
+          <div className="mb-3 text-sm text-ink-muted">Ogni riga è una station e un noleggiatore.<Guida cosa="le righe del piano di questo giorno, con le note di chi lo ha scritto, i furgoni di quel noleggiatore che il sito vede in quella station e l'esito segnato qui" da={`${DA}; i furgoni vengono da Mezzi → Elenco dei furgoni`} come="«Sul sito» conta i furgoni non dismessi di quel noleggiatore in quella station (per ALD lungo termine solo i contratti LT). L'esito lo segna chi apre questa pagina" perche="per controllare, quando arriva la risposta, cosa è tornato davvero e cosa no" /></div>
           {g.station.map((s) => (
             <div key={s.station} className="mb-3 last:mb-0">
               <h3 className="mb-1.5 text-sm font-bold">{s.station} · {furgoni(s.restituzioni + s.spostamenti)}</h3>
@@ -129,7 +129,7 @@ function Giorno({ g, flotta, nome, numero, aperto, puoAggiornare, fatto }: { puo
 }
 
 /**
- * Mezzi → Riconsegne: il ramp down dei furgoni giorno per giorno (titolare 19/12/2026). In testa quattro numeri, il
+ * Mezzi → Furgoni da restituire: il ramp down dei furgoni giorno per giorno (titolare 19/12/2026). In testa quattro numeri, il
  * giorno di oggi e le barre per giorno; poi un riquadro per giorno con il messaggio WhatsApp da copiare; il resto si apre.
  */
 export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare }: { righe: RigaRiconsegna[]; flotta: FlottaVoce[]; nome: string | null; numero: string | null; oggi: string; /** può caricare la Lista Targhe (import.run) */ puoAggiornare: boolean }) {
@@ -147,14 +147,14 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
 
   if (!righe.length) return (
     <>
-      <PageHeader eyebrow="Mezzi · Riconsegne" title="Furgoni da riconsegnare" subtitle="Il piano delle restituzioni ai noleggiatori, giorno per giorno." />
+      <PageHeader pagina="/vehicles/riconsegne" title="Furgoni da restituire" subtitle="Il piano delle restituzioni ai noleggiatori, giorno per giorno." />
       <div className="card p-6 text-sm text-ink-muted">Non c&apos;è nessun piano di riconsegne caricato. Quando arriva il testo con date, station e noleggiatori, mandalo alla sessione di lavoro: lo carica e lo trovi qui.</div>
     </>
   );
 
   return (
     <>
-      <PageHeader eyebrow="Mezzi · Riconsegne" title="Furgoni da riconsegnare"
+      <PageHeader pagina="/vehicles/riconsegne" title="Furgoni da restituire"
         subtitle={s.oggi ? `Oggi ${giornoLungo(s.oggi.giorno)}: ${furgoni(s.oggi.restituzioni)} da restituire in ${s.oggi.station.filter((x) => x.restituzioni > 0).length} station${s.oggi.spostamenti ? `, più ${s.oggi.spostamenti} da spostare` : ""}.` : s.prossimo ? `Oggi nessuna restituzione. La prossima è ${giornoLungo(s.prossimo.giorno)}: ${furgoni(s.prossimo.restituzioni)}.` : "Il piano è finito: non ci sono altre date."} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -227,15 +227,15 @@ export function Vista({ righe: lette, flotta, nome, numero, oggi, puoAggiornare 
         </Esplodi>
 
         <Esplodi id="flotta" titolo="Il piano contro i furgoni del sito" riassunto={troppi.length ? `${troppi.length} ${troppi.length === 1 ? "voce" : "voci"} da verificare: il piano chiede più furgoni di quanti il sito ne vede` : "per ogni station e noleggiatore il sito vede abbastanza furgoni"}>
-          <div className="mb-2 text-sm text-ink-muted">Per station e noleggiatore.<Guida cosa="quanti furgoni chiede il piano, quanti ne restano da riconsegnare e quanti il sito ne vede oggi per quel noleggiatore in quella station" da={`${DA}; i furgoni da Mezzi → Elenco (ultima Lista Targhe caricata)`} come="«Restano dopo» = furgoni sul sito meno quelli ancora da riconsegnare. Rosso quando il piano ne chiede più di quanti il sito ne vede: o il piano sbaglia, o la flotta del sito non è aggiornata" perche="per accorgersi prima di un numero sbagliato nel piano, e per sapere cosa resta in station a ramp down finito" fonte={[{ href: "/vehicles", nome: "Mezzi" }, ...(puoAggiornare ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} /></div>
+          <div className="mb-2 text-sm text-ink-muted">Per station e noleggiatore.<Guida cosa="quanti furgoni chiede il piano, quanti ne restano da riconsegnare e quanti il sito ne vede oggi per quel noleggiatore in quella station" da={`${DA}; i furgoni da Mezzi → Elenco dei furgoni (ultima Lista Targhe caricata)`} come="«Restano dopo» = furgoni sul sito meno quelli ancora da riconsegnare. Rosso quando il piano ne chiede più di quanti il sito ne vede: o il piano sbaglia, o la flotta del sito non è aggiornata" perche="per accorgersi prima di un numero sbagliato nel piano, e per sapere cosa resta in station a ramp down finito" fonte={[{ href: "/vehicles", nome: "Elenco dei furgoni" }, ...(puoAggiornare ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} /></div>
           <div className="overflow-x-auto">
             <table className="table text-sm" data-tabella-intera>
               <thead><tr>
                 <ThSpiegato cosa="la station" da={DA}>Station</ThSpiegato>
-                <ThSpiegato cosa="il noleggiatore, come è scritto nella scheda del mezzo" da="Mezzi → Elenco">Noleggiatore</ThSpiegato>
+                <ThSpiegato cosa="il noleggiatore, come è scritto nella scheda del mezzo" da="Mezzi → Elenco dei furgoni">Noleggiatore</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="i furgoni che il piano fa uscire, su tutte le date" come="somma delle righe" da={DA}>Nel piano</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="quelli non ancora segnati come riconsegnati" come="piano meno gli esiti segnati" da="questa pagina">Ancora da fare</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="i furgoni non dismessi di quel noleggiatore in quella station" come="conteggio dalla flotta del sito, sostitutivi compresi" da="Mezzi → Elenco">Sul sito oggi</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="i furgoni non dismessi di quel noleggiatore in quella station" come="conteggio dalla flotta del sito, sostitutivi compresi" da="Mezzi → Elenco dei furgoni">Sul sito oggi</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="quanti ne resterebbero in station a piano finito" come="sul sito oggi meno ancora da fare" da="questa pagina">Restano dopo</ThSpiegato>
               </tr></thead>
               <tbody>

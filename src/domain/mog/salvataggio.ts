@@ -1,6 +1,6 @@
 /**
  * Il conto del monte ore (MOG) che va al sito, in `MogEsito`: lo leggono i semafori, le Decisioni di oggi e la sezione
- * «Integrazioni MOG» di Costi → Consuntivo (`src/lib/costi/mogControllo.ts`). La stima dei costi del mese no: rifà il conto
+ * «Integrazioni MOG» di Costo del personale Amazon → Consuntivo (`src/lib/costi/mogControllo.ts`). La stima dei costi del mese no: rifà il conto
  * dai tracking. Lo mandano da soli il controllo settimanale, il Fine mese (`BloccoMog`) e la Verifica tracking dell'ufficio; mai
  * quella di un operations. Salvare una station sostituisce le sue righe del mese: tutti e tre mandano solo quelle il cui conto è
  * stato fatto per intero (`mogDaSalvare`, titolare 24/12/2026; prima il settimanale e il Fine mese non lo guardavano).
@@ -36,7 +36,7 @@ const elenco = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.
 export function fraseSalvataggioMog(x: { righe: number; salvate: number; saltate: readonly string[]; finoA: string; oggi: string }): string {
   const gm = `${x.finoA.slice(8, 10)}/${x.finoA.slice(5, 7)}`;
   return [
-    x.salvate ? "Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG»." : "",
+    x.salvate ? "Il conto è salvato: lo trovi in Cosa non torna e in Costo del personale Amazon → Consuntivo, «Integrazioni MOG»." : "",
     x.salvate < x.righe ? `${x.salvate ? "Per qualche station resta" : "Resta"} il conto già salvato, che arriva più avanti nel mese.` : "",
     x.saltate.length && x.finoA > x.oggi ? `Il conto non l'ho salvato: il ${gm} deve ancora venire. Rifai il controllo quando il periodo è finito.` : x.saltate.length ? `Per ${elenco(x.saltate)} non l'ho salvato: il tracking dei somministrati non arriva ancora fino al ${gm}.` : "",
   ].filter(Boolean).join(" ");

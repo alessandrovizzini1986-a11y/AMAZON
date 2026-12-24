@@ -75,7 +75,7 @@ Le station sono sette: DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1. Quindi i file d
         g("b", scelta("Quanti tracking arrivano ogni mese, in tutto?", ["7", "14", "2"], 1, "Sette station, e per ognuna un file SIC e uno STD: 14 file.")),
         g("c", scelta("Trovi un errore nel tracking di DLO2. Cosa fai?", ["Lo correggo io nel file", "Lo scrivo all'Operation Supervisor di DLO2, che corregge e rimanda il file", "Lo segno e aspetto la fine del mese"], 1, "Il tracking lo corregge solo chi lo ha compilato: tu controlli e chiedi all'OS.")),
       ],
-      approfondisci: [{ href: "/vademecum/13-presenze", label: "Vademecum: Controlli presenze" }],
+      approfondisci: [{ href: "/vademecum/13-presenze", label: "Istruzioni: Controlli presenze" }],
     },
     {
       slug: "le-righe", titolo: "Le righe di un driver", minuti: 8,
@@ -234,7 +234,7 @@ Un limite in più: lo **Straordinario non supera mai 12 ore in una settimana**. 
         g("f", scelta("Perché le ore da 39 a 42 non sono pagate come straordinario?", ["Perché sono poche", "Perché il driver prende la diaria (indennità di trasferta): l'Accordo le considera già compensate da quella", "Perché le recupera la settimana dopo"], 1, "L'Accordo prevede l'assorbimento perché al driver spetta la diaria per ogni giorno lavorato: quelle ore sono già compensate dall'indennità di trasferta.")),
         g("e", scelta("Qual è il tetto dell'Accordo oggi, cioè il numero di ore fino a cui il lavoro è assorbito?", ["39", "42", "44"], 1, "42 ore dal 01/06/2026 (era 43 prima, sarà 41 dal 01/07/2027).")),
       ],
-      approfondisci: [{ href: "/vademecum/12-regole-contrattuali", label: "Vademecum: Regole contrattuali" }],
+      approfondisci: [{ href: "/vademecum/12-regole-contrattuali", label: "Istruzioni: Regole contrattuali" }],
     },
     {
       slug: "ore-part-time", titolo: "Le ore della settimana: part time", minuti: 8,
@@ -346,7 +346,7 @@ Attenzione: **SB, L1, R, C1, D, F, P non sono spiegazioni**. Sono nomi di turni 
           scelta("Quale di queste sigle NON è una spiegazione valida nella riga RIPOSO?", ["L1", "RESCUE", "VM"], 0, "L1 è il nome di una rotta standard, non una spiegazione. RESCUE e VM invece sì.")),
         g("f", scelta("Amazon vede un driver con 8 pacchi consegnati. Per il controllo è «in rotta»?", ["Sì", "No: servono più di 10 pacchi", "Dipende dalla station"], 1, "Un driver è in rotta solo se ha consegnato più di 10 pacchi.")),
       ],
-      approfondisci: [{ href: "/vademecum/13-presenze", label: "Vademecum: i simboli e le regole fisse" }],
+      approfondisci: [{ href: "/vademecum/13-presenze", label: "Istruzioni: i simboli e le regole fisse" }],
     },
     {
       slug: "trova-errore-ore", titolo: "Trova l'errore: le ore", minuti: 10,
@@ -459,7 +459,7 @@ Negli esercizi clicchi **una cella del giorno** che chiederesti all'OS. Va bene 
     {
       slug: "la-verifica", titolo: "Fare la verifica sul sito", minuti: 8,
       obiettivo: "Usare la pagina Verifica tracking: dai file alle richieste per gli Operation Supervisor.",
-      testo: `Adesso sai cosa controllare. Il sito fa i conti al posto tuo: la pagina è **Persone → Presenze → Verifica tracking**.
+      testo: `Adesso sai cosa controllare. Il sito fa i conti al posto tuo: la pagina è **Persone → Presenze Amazon → Verifica tracking**.
 
 **I quattro passi**
 
@@ -492,7 +492,7 @@ Negli esercizi clicchi **una cella del giorno** che chiederesti all'OS. Va bene 
         g("e", scelta("Nel riquadro «Cosa ho letto» la colonna «Mese prima» dice «manca». Cosa vuol dire?", ["Che il controllo è sbagliato", "Che la prima settimana, a cavallo dei due mesi, può non essere controllata", "Che devo rifare tutto"], 1, "Senza il tracking del mese prima la settimana a cavallo non si può controllare per intero: il sito la salta e lo scrive.")),
       ],
       trackingVero: true,
-      approfondisci: [{ href: "/presenze/verifica", label: "Apri la Verifica tracking" }, { href: "/vademecum/13-presenze", label: "Vademecum: Controlli presenze" }],
+      approfondisci: [{ href: "/presenze/verifica", label: "Apri la Verifica tracking" }, { href: "/vademecum/13-presenze", label: "Istruzioni: Controlli presenze" }],
     },
     {
       slug: "prova-finale", titolo: "Prova finale", minuti: 12,

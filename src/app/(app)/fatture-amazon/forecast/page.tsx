@@ -20,7 +20,7 @@ import { BarreClassifica } from "@/components/panoramica/Grafici";
 import { forecastLettiNonSalvati, indirizzoRiprendi } from "@/lib/forecast/nonSalvati";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Forecast ricavi Amazon — FleetDSP" };
+export const metadata = { title: "Rotte previste — FleetDSP" };
 
 const eur = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 0 }));
 const pct = (x: number) => `${x > 0 ? "+" : ""}${x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -78,7 +78,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader pagina="/fatture-amazon/forecast" title="Forecast" subtitle="Quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
+      <PageHeader pagina="/fatture-amazon/forecast" title="Rotte previste" subtitle="Quante rotte prevede Amazon e quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
 
 
       {nonSalvati.length > 0 && (
@@ -108,10 +108,10 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         <section className="card p-4 text-sm md:p-5">
           <h2 className="mb-1 text-[19px] font-semibold">Incentivi Peak non ancora pagati (a parte)<Guida
             cosa="Gli incentivi Peak (P1 + P2) delle settimane che Amazon non ha ancora pagato, per mese di calendario e per settimana ISO. Non sono dentro la previsione qui sopra: si sommano a parte."
-            da="La pagina Incentivi Peak: rotte di fatture, Harmony, giro e forecast; regole della stagione."
+            da="La pagina Premi di Natale da Amazon: rotte di fatture, Harmony, giro e forecast; regole della stagione."
             come="P1 esatto per giorno; P2 settimanale ripartito sui giorni in proporzione alle rotte. Le settimane già pagate sono nel fatturato (riga «Incentivo stagionale») e qui non entrano."
             perche="Il Peak vale molto e oggi non sta nella previsione dei ricavi: così si vede quanto arriverà in più, mese per mese." /></h2>
-          <p className="mb-2">{peak.nonPagati.mesi.map((m) => `${m.mese.slice(5)}/${m.mese.slice(0, 4)}: ${eur(m.totale)} €`).join(" · ")}. È una stima: con ±10% di rotte si muove molto di più (vedi <Link className="underline" href="/incentivi-peak#previsione">Incentivi Peak</Link>).</p>
+          <p className="mb-2">{peak.nonPagati.mesi.map((m) => `${m.mese.slice(5)}/${m.mese.slice(0, 4)}: ${eur(m.totale)} €`).join(" · ")}. È una stima: con ±10% di rotte si muove molto di più (vedi <Link className="underline" href="/incentivi-peak#previsione">Premi di Natale da Amazon</Link>).</p>
           <p className="text-xs text-ink-muted">Per settimana ISO: {peak.nonPagati.iso.map((w) => `${w.settimana.replace(/^\d{4}-/, "")} ${eur(w.totale)} €`).join(" · ")}</p>
         </section>
       )}

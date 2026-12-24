@@ -29,7 +29,7 @@ Il file `Lista_Targhe` (cartella Teste+mezzi) dice **quali targhe sono attive, i
 1. **Attivi**: una riga per targa in flotta. Distingui sempre **attivo** e **sostitutivo**: cambia il costo. Nelle note scrivi quale targa sostituisce ("sostituisce GD…") o il passaggio tra station ("passata da DLO5 a GLS", "in GLS fino al 25/9").
 2. **Cessati**: quando una targa viene riconsegnata o il contratto si chiude, **sposti la riga** in Cessati con la data di fine. Non cancellarla: è lo storico che conferma le uscite.
 3. **Sul sito**: la riconciliazione flotta legge Attivi e Cessati più le fatture dei noleggiatori. Crea le targhe nuove, dismette quelle uscite (solo se sono in Cessati), aggiorna stato, contratto e canone. Le regole sono in `docs/flotta-kit/PROMPT_aggiorna_targhe_tariffe.md`.
-4. **Come si fa** ([/vehicles/aggiorna](/vehicles/aggiorna), Mezzi → Aggiorna da Lista Targhe): trascini la Lista Targhe (e, se le hai, le fatture dei noleggiatori del mese), guardi l'anteprima (nuove, rientrate, dismesse, cambi campo per campo, targhe da verificare) e premi **Applica**. Se nel frattempo qualcuno ha cambiato la flotta, il sito chiede di rifare l'anteprima. Con "tieni il canone del sito" acceso (consigliato se non carichi fatture) il canone già sul sito non viene sovrascritto dalla tariffa della Lista. Alla fine trovi i controlli (attivi senza canone, sostitutivi con canone, doppie) e puoi salvare un **canone stimato** (mediana dei mezzi uguali) o scriverlo a mano per i mezzi senza un simile. La fattura Europcar serve anche al **costo vero del mese**, che si salva a parte: se l'hai messa insieme alla Lista, premi **Salvalo come costo del mese** e poi conferma nel riquadro in fondo.
+4. **Come si fa** ([/vehicles/aggiorna](/vehicles/aggiorna), Mezzi → Elenco dei furgoni → Aggiorna da Lista Targhe): trascini la Lista Targhe (e, se le hai, le fatture dei noleggiatori del mese), guardi l'anteprima (nuove, rientrate, dismesse, cambi campo per campo, targhe da verificare) e premi **Applica**. Se nel frattempo qualcuno ha cambiato la flotta, il sito chiede di rifare l'anteprima. Con "tieni il canone del sito" acceso (consigliato se non carichi fatture) il canone già sul sito non viene sovrascritto dalla tariffa della Lista. Alla fine trovi i controlli (attivi senza canone, sostitutivi con canone, doppie) e puoi salvare un **canone stimato** (mediana dei mezzi uguali) o scriverlo a mano per i mezzi senza un simile. La fattura Europcar serve anche al **costo vero del mese**, che si salva a parte: se l'hai messa insieme alla Lista, premi **Salvalo come costo del mese** e poi conferma nel riquadro in fondo.
 
 ### Attività e periodicità
 
@@ -96,7 +96,7 @@ Alcuni fornitori mandano un riepilogo mensile o bimensile, altri lavorano a ordi
 
 ### Portali
 
-Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condivisi (utente e password) sono sul sito in [Portali fornitori](/portali) (Aiuto → Strumenti e portali): le password sono cifrate e le vede solo un ADMIN, dopo aver riscritto la propria password. Ogni visualizzazione resta nel log. Le password condivise durante il passaggio di consegne vanno cambiate e poi aggiornate lì.
+Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condivisi (utente e password) sono sul sito in [Portali fornitori](/portali) (Aiuto → Siti dei fornitori): le password sono cifrate e le vede solo un ADMIN, dopo aver riscritto la propria password. Ogni visualizzazione resta nel log. Le password condivise durante il passaggio di consegne vanno cambiate e poi aggiornate lì.
 
 | Portale | A cosa serve | Come avere l'accesso |
 |---|---|---|
@@ -117,7 +117,7 @@ Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condi
 - I verbali arrivati a casa del lavoratore si pagano tramite Tesoreria (Nicola Bellopede) e **poi** si addebitano al driver: è una procedura diversa dalle multe normali (vedi [flusso multe](/vademecum/03-multe-flusso)).
 - Controllo fatture: una targa riconsegnata non deve più comparire a canone il mese dopo. La riconciliazione del sito elenca le targhe **fatturate dopo la cessazione**, da contestare al noleggiatore.
 
-### Costo dei furgoni per noleggiatore ([/vehicles/costi](/vehicles/costi), Mezzi → Costo per noleggiatore)
+### Costo dei furgoni per noleggiatore ([/vehicles/costi](/vehicles/costi), Mezzi → Elenco dei furgoni → Costo per noleggiatore)
 
 È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni noleggiatore nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per stazione](/dashboard#costo-flotta), in una sezione da aprire. **Copia per la mail** la prepara già pronta da incollare.
 
@@ -130,7 +130,7 @@ Come conta i mezzi che non ci sono stati tutto il mese (da dicembre 2026):
 - I **sostitutivi** non contano (coprono un mezzo già contato). Un mezzo senza canone nella scheda è contato tra i mezzi ma vale zero: la tabella dice quanti sono.
 - Fino a novembre 2026 la tabella contava il canone intero di chi era in flotta e niente per chi era già stato riconsegnato: il confronto tra dicembre e novembre mescola le due regole.
 
-Gli stessi giorni, mezzo per mezzo, valgono anche per il costo dei furgoni station per station nel [Conto economico](/conto-economico), per il [Cruscotto](/cruscotto) e per il foglio F.O. dei [costi a fine mese](/costi/fine-mese): la regola è una sola.
+Gli stessi giorni, mezzo per mezzo, valgono anche per il costo dei furgoni station per station in [Quanto ci resta](/conto-economico), per il [Cruscotto](/cruscotto) e per il foglio F.O. dei [costi a fine mese](/costi/fine-mese): la regola è una sola.
 
 ### Furgoni la notte a casa ([/telematica/furgoni-casa](/telematica/furgoni-casa), solo super admin)
 
@@ -158,7 +158,7 @@ Si confrontano solo **via e comune**, scritti in modo uniforme: *V.le* e *Viale*
 
 Gli indirizzi non escono dal sito: nessun servizio esterno di mappe. Le case di chi è uscito si cancellano 30 giorni dopo la cessazione.
 
-### Soste del giro ([/telematica/soste](/telematica/soste), Mezzi → Telematica → Soste del giro, solo super admin)
+### Soste del giro ([/telematica/soste](/telematica/soste), Mezzi → Dove sono i furgoni → Soste del giro, solo super admin)
 
 «A casa» guarda solo la sera. Qui si guardano le soste **durante il giro**, per i furgoni di GLS. Ce ne sono di due tipi:
 
@@ -169,7 +169,7 @@ Gli indirizzi non escono dal sito: nessun servizio esterno di mappe. Le case di 
 
 Come fa il sito a saperlo:
 
-- Il GPS dice dove si è fermato il furgone, ma **non dice mai chi guidava**. Lo dice il **log giornaliero** che si carica in [File GLS](/gls/file). Senza il log di quel giorno la risposta è «Non so dirlo».
+- Il GPS dice dove si è fermato il furgone, ma **non dice mai chi guidava**. Lo dice il **log giornaliero** che si carica in [Carica i file GLS](/gls/file). Senza il log di quel giorno la risposta è «Non so dirlo».
 - Il nome scritto nel log si confronta con le persone che il sito conosce: dipendenti dalle buste, somministrati dal file dell'agenzia. Deve avere le stesse parole, in qualunque ordine. Il nome del file **non si salva**: resta solo il collegamento alla persona. Se non la riconosce, o se due persone hanno lo stesso nome, l'uscita finisce in **Autisti che non riconosco**, con il giorno e la targa.
 - Se quel giorno il furgone ha avuto **due autisti**, vale quello del giro in corso a quell'ora. Se non si capisce, la sosta resta senza nome.
 - La casa si conosce **solo per i dipendenti** (via e comune, dalle buste). Dei somministrati si vedono solo le soste lunghe: nella tabella per autista hanno un trattino, non zero.

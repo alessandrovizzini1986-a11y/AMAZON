@@ -16,14 +16,14 @@ export const metadata = { title: "Tredicesime — FleetDSP" };
 const eur = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €");
 const mesi = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 3 }));
 const data = (s: string | null) => (s ? s.slice(0, 10).split("-").reverse().join("/") : "—");
-const FONTE = "i PDF delle tredicesime (LUL Zucchetti) letti dalla sessione e salvati a parte dall'Archivio buste";
+const FONTE = "i PDF delle tredicesime (LUL Zucchetti) letti dalla sessione e salvati a parte dall'archivio dei cedolini";
 type Voce = { sezione?: string; codice?: string; descrizione?: string; quantita?: number; unitario?: number; competenza?: number; trattenuta?: number; esclusa?: string };
 
 export default async function TredicesimePage({ searchParams }: { searchParams: Promise<{ anno?: string; station?: string; esito?: string; id?: string }> }) {
   const sp = await searchParams;
   await requireSuperAdmin();
   const d = await datiTredicesime(sp.anno ? Number(sp.anno) : undefined);
-  const testa = (sub: string) => <PageHeader eyebrow="Archivio · Archivio buste" title={`Tredicesime${d ? ` ${d.anno}` : ""}`} subtitle={sub} />;
+  const testa = (sub: string) => <PageHeader pagina="/personale-buste/tredicesime" poi="Cedolini" title={`Tredicesime${d ? ` ${d.anno}` : ""}`} subtitle={sub} />;
   if (!d) return <div className="flex flex-col gap-5">{testa("Le tredicesime pagate a dicembre, tenute a parte dalla busta ordinaria.")}<p className="text-sm text-ink-muted">Nessuna tredicesima caricata. I PDF li legge la sessione quando il titolare li manda.</p></div>;
 
   const base = `/personale-buste/tredicesime?anno=${d.anno}`;
@@ -72,7 +72,7 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
       <thead><tr>
         <ThSpiegato cosa="La station scritta sul cedolino (sede di lavoro)." da="PDF della tredicesima">Station</ThSpiegato>
         <ThSpiegato className="text-right" cosa="Persone con un cedolino di tredicesima." come="Un cedolino per persona." da="PDF della tredicesima">Persone</ThSpiegato>
-        <ThSpiegato className="text-right" cosa="Persone della station nell'organico HR di dicembre, e quante di loro non hanno la tredicesima." come="Abbinate per codice fiscale o per matricola. «—» = organico non disponibile per questa station." da="file HR di dicembre (Persone → organico)">In organico</ThSpiegato>
+        <ThSpiegato className="text-right" cosa="Persone della station nell'organico HR di dicembre, e quante di loro non hanno la tredicesima." come="Abbinate per codice fiscale o per matricola. «—» = organico non disponibile per questa station." da="file HR di dicembre (Buste paga → Organico e somministrati)">In organico</ThSpiegato>
         <ThSpiegato className="text-right" cosa="Persone con i mesi pagati uguali a quelli attesi." come="Mesi attesi = mesi in forza nell'anno (almeno 15 giorni nel mese) × percentuale di orario. Tolleranza 0,15 mesi." da="cedolino e organico HR">Mesi in linea</ThSpiegato>
         <ThSpiegato className="text-right" cosa="Persone pagate per meno o per più mesi di quelli attesi. È un segnale da guardare: cambi di orario durante l'anno e assenze che non maturano la tredicesima dall'organico non si vedono." come="Mesi del cedolino contro mesi attesi." da="cedolino e organico HR">Mesi diversi</ThSpiegato>
         <ThSpiegato className="text-right" cosa="Tredicesima lorda: le voci «Tredicesima» e «Tredicesima E.d.r.»." come="Somma delle due voci di tutti i cedolini della station. Sotto, il peso sul totale delle 7 station." da="PDF della tredicesima">Lordo</ThSpiegato>
@@ -99,7 +99,7 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
     <div className="flex flex-col gap-5">
       {testa("Le tredicesime pagate a dicembre, tenute a parte dalla busta ordinaria: chi l'ha ricevuta, per quanti mesi e quanto.")}
       <div className="flex flex-wrap gap-2 text-sm print:hidden">
-        <Link href="/personale-buste/archivio" className="btn-secondary">← Archivio buste</Link>
+        <Link href="/personale-buste/archivio" className="btn-secondary">← Cedolini</Link>
         {d.anni.length > 1 && d.anni.map((a) => <Link key={a} href={`/personale-buste/tredicesime?anno=${a}`} className={a === d.anno ? "btn-primary" : "btn-secondary"}>{a}</Link>)}
       </div>
       <p className="text-sm text-ink-muted">Il costo del personale del sito conta già ogni mese il rateo di tredicesima: questi importi <b>non si sommano</b> al costo di dicembre. {d.caricatoIl && <>Caricate il {d.caricatoIl.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.</>}</p>
@@ -118,7 +118,7 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
 
       {altre.length > 0 && (
         <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">GLS<Guida cosa="Le tredicesime di GLS: solo autisti, team leader e supervisor, come nell'Archivio buste." da={FONTE} come="GLS non è nell'organico HR delle station Amazon: il confronto dei mesi qui non si fa («—» vuol dire dato mancante, non zero)." perche="GLS è un altro cliente: i suoi numeri non si sommano a quelli di Amazon." /></h2>
+          <h2 className="text-[19px] font-semibold">GLS<Guida cosa="Le tredicesime di GLS: solo autisti, team leader e supervisor, come nell'archivio dei cedolini." da={FONTE} come="GLS non è nell'organico HR delle station Amazon: il confronto dei mesi qui non si fa («—» vuol dire dato mancante, non zero)." perche="GLS è un altro cliente: i suoi numeri non si sommano a quelli di Amazon." /></h2>
           <Tabella righe={altre} totale={false} />
         </section>
       )}

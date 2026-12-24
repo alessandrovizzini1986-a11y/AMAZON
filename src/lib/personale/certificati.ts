@@ -37,7 +37,7 @@ export async function mesiTracking(quanti = 4): Promise<string[]> {
   return r.map((x) => x.mese);
 }
 
-/** Il tracking di un mese (quello salvato con Presenze → Fine mese, SIC) contro i certificati. */
+/** Il tracking di un mese (quello salvato con Presenze Amazon → Fine mese, SIC) contro i certificati. */
 export async function trackingControCertificati(mese: string) {
   const [tr, reg] = await Promise.all([
     db.trackingPersonaMese.findMany({ where: { mese, gruppo: "SIC" }, select: { cf: true, nome: true, station: true, oreMalattia: true } }),

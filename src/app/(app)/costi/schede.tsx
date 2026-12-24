@@ -4,13 +4,13 @@ import { bloccato } from "@/components/navModel";
 import { Tabs, type Scheda } from "../fatture-amazon/Tabs";
 
 /**
- * Le schede di «Costo del personale». Dal 17/12/2026 ci sono anche «Costo per rotta» e «Costo della malattia» (titolare: una
+ * Le schede di «Costo del personale Amazon». Dal 17/12/2026 ci sono anche «Costo per rotta» e «Costo della malattia» (titolare: una
  * porta sola per il costo delle persone): le due pagine stanno in altre cartelle e mettono le stesse schede con `SchedeCosti`.
- * Dal 18/12/2026 «Ferie, ROL ed ex festività» (/costi/ferie) non è più una scheda: ci si arriva da Buste paga → Ferie e
- * permessi, che ha gli stessi conti (giro del sito, punto 8). La pagina e il suo indirizzo restano.
+ * Dal 18/12/2026 «Ferie, ROL ed ex festività» (/costi/ferie) non è più una scheda (giro del sito, punto 8): dal
+ * 24/12/2026 è la voce «Ferie e permessi» del gruppo Persone. Gli stessi conti, persona per persona, sono in Buste paga.
  */
 const SCHEDE: (Scheda & { perm: Action; soloSuper?: boolean })[] = [
-  { href: "/costi", label: "Costo del personale", exact: true, perm: "costi.view" },
+  { href: "/costi", label: "Costo del personale Amazon", exact: true, perm: "costi.view" },
   { href: "/costi/meta-mese", label: "Stima di metà mese", perm: "costi.view" },
   { href: "/costi/fine-mese", label: "Fine mese", perm: "costi.view" },
   { href: "/costi/consuntivo", label: "Consuntivo", perm: "costi.view" },
@@ -27,5 +27,5 @@ export function schedeCosti(user: SessionUser): Scheda[] {
 /** Le stesse schede, per le pagine della sezione che non stanno nella cartella /costi. */
 export async function SchedeCosti() {
   const schede = schedeCosti(await requireUser());
-  return schede.length > 1 ? <Tabs etichetta="Sezioni Costo del personale" schede={schede} /> : null;
+  return schede.length > 1 ? <Tabs etichetta="Sezioni Costo del personale Amazon" schede={schede} /> : null;
 }

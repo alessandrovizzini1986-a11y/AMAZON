@@ -65,7 +65,7 @@ async function calcola(oggi: string): Promise<Registro> {
     leggi(["incentivi"], async () => (await import("@/lib/incentivi/dati")).parametriStagione(), null),
     leggi(["certificati"], () => db.certificatiImport.findMany({ select: { rilascioDa: true, rilascioA: true } }), []),
     leggi(["ore-adecco"], () => db.adeccoOreGiorno.groupBy({ by: ["mese"], where: { mese: { gte: primo } } }), []),
-    // le stesse caselle di GLS → File GLS
+    // le stesse caselle di «Carica i file GLS»
     leggi(["mandati-gls", "file-gls"], async () => (await import("@/lib/gls/file")).fileGlsDal(`${primo}-01`, oggi), null),
   ]);
   // primo mese con dati di ogni tipo (in assoluto): prima il sito non li raccoglieva

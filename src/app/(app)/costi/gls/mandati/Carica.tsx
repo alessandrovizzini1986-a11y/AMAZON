@@ -18,7 +18,7 @@ const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" } as 
 type Attesa = { file: File; sintesi: SintesiMandato; ant: AnteprimaMandato };
 
 /**
- * Carica un mandato GLS: la zona di riserva, per chi segue i costi ma non può aprire File GLS, che è la casa di questi file
+ * Carica un mandato GLS: la zona di riserva, per chi segue i costi ma non può aprire «Carica i file GLS», che è la casa di questi file
  * (titolare 24/12/2026). Il file si legge e si controlla nel browser per l'anteprima (stesse regole del sito); salvando, il
  * sito lo rilegge e lo ricontrolla da capo. Un file che non passa i controlli non entra: resta scritto perché.
  */
@@ -90,7 +90,7 @@ type AttesaLog = { nome: string; righe: MezzoGiorno[]; scartate: number; giorni:
 
 /**
  * Carica il «GLS Log Giornaliero»: si legge nel browser e al sito vanno solo giorno, PDA e targa (i nomi restano nel file).
- * La casa del log è File GLS, che salva anche giri e orari: questa zona è solo per chi quella pagina non la può aprire.
+ * La casa del log è «Carica i file GLS», che salva anche giri e orari: questa zona è solo per chi quella pagina non la può aprire.
  */
 export function CaricaLog({ finoAl }: { finoAl: string | null }) {
   const router = useRouter();
@@ -124,7 +124,7 @@ export function CaricaLog({ finoAl }: { finoAl: string | null }) {
     <div className="flex flex-col gap-3">
       <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file «GLS_Log_Giornaliero.xlsx» del deposito (foglio LOG_GIORNALIERO). Dice con che furgone è uscito ogni palmare ogni giorno: serve a sapere quali rotte sono fatte con un furgone elettrico. Al sito vanno solo giorno, codice del palmare e targa: i nomi restano nel file.{finoAl ? ` Oggi il sito arriva al ${it(finoAl)}.` : ""}</>} />
-      <p className="text-sm text-ink-muted">Qui il log aggiorna solo quali rotte sono elettriche e quali normali. Per il controllo giornaliero e la giornata tipo lo deve caricare in File GLS chi segue quella pagina: aggiorna anche questa, e allora qui non serve.</p>
+      <p className="text-sm text-ink-muted">Qui il log aggiorna solo quali rotte sono elettriche e quali normali. Per «Com'è andata GLS» e la giornata tipo lo deve caricare in «Carica i file GLS» chi segue quella pagina: aggiorna anche questa, e allora qui non serve.</p>
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}
       {errore && <p className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{errore}</p>}
       {attesa && (

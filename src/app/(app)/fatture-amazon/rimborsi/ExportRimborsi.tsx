@@ -28,7 +28,7 @@ export function ExportRimborsi({ anno }: { anno: number }) {
     for (const x of [...righe].sort((a, b) => a.voce.localeCompare(b.voce) || a.ds.localeCompare(b.ds) || a.data.localeCompare(b.data))) d.addRow([ETICHETTA_VOCE[x.voce], x.ds, x.data, x.numero, x.descrizione, x.quantita, x.avere, x.storno ? "sì" : ""]);
     d.getColumn(7).numFmt = eur;
     d.columns.forEach((c, i) => (c.width = [16, 7, 11, 22, 50, 10, 16, 8][i]));
-    // Il confronto settimanale carburante non è più qui: sta in Carburante e km → Settimane (un solo conto).
+    // Il confronto settimanale carburante non è più qui: sta in Gasolio: spesa e rimborso → Settimane (un solo conto).
     for (const w of [r, d]) w.views = [{ state: "frozen", ySplit: avviso ? 2 : 1 }];
     await scarica(wb, `Rimborsi_Amazon_${anno}.xlsx`);
   };

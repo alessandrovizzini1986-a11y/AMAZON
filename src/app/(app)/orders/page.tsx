@@ -146,7 +146,7 @@ export default async function OrdersPage({
               <Link href="/orders?vista=non-in-flotta#elenco" className="font-semibold text-warn hover:underline">
                 {fmtNum(nonInFlotta)} furgoni ritirati non sono ancora tra i mezzi
               </Link>
-              <Guida cosa="Furgoni con la data di ritiro oggi o già passata la cui targa non è tra i veicoli non dismessi del sito (o non ha ancora una targa)." da="L'export «Lista Ordini» di Ayvens e l'anagrafica dei veicoli del sito." come="Ordini ritirati senza targa, o con una targa che non è tra i veicoli non dismessi." perche="Un furgone ritirato deve entrare in flotta: questi vanno aggiunti, per esempio con Aggiorna da Lista Targhe." fonte={[{ href: "/vehicles", nome: "Mezzi" }, ...(canUpload ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} />
+              <Guida cosa="Furgoni con la data di ritiro oggi o già passata la cui targa non è tra i veicoli non dismessi del sito (o non ha ancora una targa)." da="L'export «Lista Ordini» di Ayvens e l'anagrafica dei veicoli del sito." come="Ordini ritirati senza targa, o con una targa che non è tra i veicoli non dismessi." perche="Un furgone ritirato deve entrare in flotta: questi vanno aggiunti, per esempio con Aggiorna da Lista Targhe." fonte={[{ href: "/vehicles", nome: "Elenco dei furgoni" }, ...(canUpload ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} />
               {canUpload && puoAprire(user, "/vehicles/aggiorna") && <span className="block text-ink-muted">Entrano in flotta con la Lista Targhe nuova: <Link href="/vehicles/aggiorna" className="font-medium text-brand underline">Aggiorna da Lista Targhe</Link>.</span>}
             </div>
           )}

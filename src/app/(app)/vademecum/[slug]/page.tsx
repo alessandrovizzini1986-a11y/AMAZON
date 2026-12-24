@@ -10,7 +10,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const doc = getDoc((await params).slug);
-  return { title: doc ? `${doc.title} — Vademecum` : "Vademecum" };
+  return { title: doc ? `${doc.title} — Istruzioni` : "Istruzioni" };
 }
 
 function fmtUpdated(iso: string): string {

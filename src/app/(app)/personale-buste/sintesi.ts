@@ -91,7 +91,7 @@ export type MeseCostoConto = {
   /** station senza il costo in quel mese: il totale non si scrive */
   mancano: string[];
 };
-const FONTE_CONTO: Record<FontePersonale, string> = { contabilità: "contabilità", consuntivo: "consuntivo (report delle paghe)", stima: "stima salvata in Costo del personale" };
+const FONTE_CONTO: Record<FontePersonale, string> = { contabilità: "contabilità", consuntivo: "consuntivo (report delle paghe)", stima: "stima salvata in Costo del personale Amazon" };
 export const fonteConto = (f: FontePersonale | null) => (f ? FONTE_CONTO[f] : null);
 
 /**
@@ -227,7 +227,7 @@ export function dopoLeBuste({ gls, registro, semafori }: { gls: boolean; registr
     passi.push({ titolo: "Ore del tracking contro ore pagate", testo: !semafori ? attesa(semafori) : !t || t.casi === null ? "Non posso confrontarle: mi manca un dato o non riesco a leggerlo."
       : `${t.casi ? `${t.casi} ${t.casi === 1 ? "persona ha" : "persone hanno"} ore diverse` : "Tornano tutte"}${su ? `, su ${su}` : ""} (${t.dettaglio}).${senzaTracking.length ? ` Manca il tracking di ${elenco(senzaTracking)}: lì non ho confrontato niente.` : tutte ? "" : " Non so se ci sono tutte le station."}`,
       fatto: !t || t.casi === null ? null : t.casi > 0 ? false : tutte ? true : null, link: [{ href: "/personale-buste?scheda=tracking", testo: "Tracking contro buste" }] });
-    passi.push({ titolo: "Cedolini ripuliti per il Compliance Tool", testo: "Te li dà Claude in sessione, un PDF per station. Se li hai già caricati sul portale qui non si vede: si segna in Compliance.", fatto: null, link: [{ href: "/compliance", testo: "Compliance Tool" }] });
+    passi.push({ titolo: "Cedolini ripuliti per il Compliance Tool", testo: "Te li dà Claude in sessione, un PDF per station. Se li hai già caricati sul portale qui non si vede: si segna in Documenti da mandare.", fatto: null, link: [{ href: "/compliance", testo: "Documenti da mandare" }] });
   }
   return { riassunto: registro ? `${gruppi.map(([, n, a]) => breve(n, a, gls)).join(" · ")}${controlli ? ` · ${aperti || !senza ? casi : "controlli da completare"}` : ""}` : attesa(registro), passi };
 }

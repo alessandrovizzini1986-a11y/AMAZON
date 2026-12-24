@@ -17,7 +17,7 @@ import type { AzioniGiro } from "./azioni";
 
 /** Zona di Fatture → Importa: i PDF del giro stanno insieme a quelli trascinati lì. */
 const IMPORTA = DESTINAZIONI.fatture;
-/** Mette il PDF nell'archivio condiviso. Chi fa il giro senza poter aprire Fatture → Importa lo lascia sotto Dati Amazon. Non blocca mai il giro. */
+/** Mette il PDF nell'archivio condiviso. Chi fa il giro senza poter aprire Fatture → Importa lo lascia sotto «Rotte fatte». Non blocca mai il giro. */
 async function archiviaPdf(pdf: ArrayBuffer, nome: string) {
   try {
     const file = new File([pdf.slice(0)], nome, { type: "application/pdf" });

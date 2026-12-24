@@ -65,7 +65,7 @@ export function ConsuntivoClient({ dopo }: { /** le pagine che usano questo file
       const tutto = completo?.righe.length ? await salvaConsuntivoCompleto({ anno, nomeFile: file.nome, righe: completo.righe }) : null;
       const r = righe.length ? await salvaConsuntivo({ anno, nomeFile: file.nome, righe }) : null;
       const ultimo = Math.max(0, ...(completo?.mesi ?? []), ...righe.map((x) => x.mese));
-      setFatto({ mese: ultimo ? `${anno}-${String(ultimo).padStart(2, "0")}` : null, testo: `Salvati i mesi del ${anno}: ${tutto ? `${tutto.righe} voci di costo e ricavo su ${tutto.mesi} mesi (Amazon e GLS) per il Conto economico e il Cruscotto` : "nessuna voce completa"}${r ? `; ${r.righe} importi di carburante, pedaggi e parcheggi per i Rimborsi` : ""}.` });
+      setFatto({ mese: ultimo ? `${anno}-${String(ultimo).padStart(2, "0")}` : null, testo: `Salvati i mesi del ${anno}: ${tutto ? `${tutto.righe} voci di costo e ricavo su ${tutto.mesi} mesi (Amazon e GLS) per «Quanto ci resta» e il Cruscotto` : "nessuna voce completa"}${r ? `; ${r.righe} importi di carburante, pedaggi e parcheggi per i Rimborsi` : ""}.` });
       setFile(null); setRighe([]); setEsist(null); setCompleto(null);
     } catch (e) { setMsg((e as Error).message); } finally { setLavoro(false); }
   };

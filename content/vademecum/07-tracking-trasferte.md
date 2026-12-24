@@ -5,7 +5,7 @@ category: "Persone"
 updated: "2026-12-24"
 ---
 
-> **Novità**: il controllo dei tracking ora si fa dal sito, in [Presenze](/presenze): carichi i file in [Archivio file](/presenze/archivio) e fai la [Verifica tracking](/presenze/verifica); i passi sono in [Controlli presenze Amazon](/vademecum/13-presenze). I pacchi di Amazon li porta già il giro del portale. Questa pagina resta come riferimento per com'è fatto il tracking e per il vecchio file Excel.
+> **Novità**: il controllo dei tracking ora si fa dal sito, in [Presenze Amazon](/presenze): carichi i file in [Archivio file](/presenze/archivio) e fai la [Verifica tracking](/presenze/verifica); i passi sono in [Controlli presenze Amazon](/vademecum/13-presenze). I pacchi di Amazon li porta già il giro del portale. Questa pagina resta come riferimento per com'è fatto il tracking e per il vecchio file Excel.
 
 I file di tracking sono la base di tutto il costo del personale: le ore che ci sono lì finiscono in busta paga e nella stima costi. Un errore nel tracking è un errore in busta.
 

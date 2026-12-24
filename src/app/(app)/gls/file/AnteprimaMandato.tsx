@@ -2,7 +2,7 @@ import type { EffettoMandato, SintesiMandato } from "@/domain/gls/anteprimaManda
 
 /**
  * Cosa c'è in un mandato di GLS e cosa cambia nel sito caricandolo (giorni nuovi, sostituiti, non toccati): la stessa
- * anteprima in File GLS e nella zona di riserva di Mandati GLS.
+ * anteprima in Carica i file GLS e nella zona di riserva di Penali e mandati GLS.
  */
 const it = (d: string | null | undefined) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
 const corto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;

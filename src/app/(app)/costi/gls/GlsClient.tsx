@@ -210,7 +210,7 @@ export function GlsClient(p: Props) {
         { voce: "DANNI", importo: n(danni), quantita: null },
         { voce: "ALTRI", importo: Math.round((n(elettrico) + n(wind) + n(elmec)) * 100) / 100, quantita: null },
       ] });
-      setSalvato(`Costi GLS di ${it(p.mese)} salvati: li trovi nel Conto economico.`);
+      setSalvato(`Costi GLS di ${it(p.mese)} salvati: li trovi in «Quanto ci resta».`);
       avvisa(`Costi GLS di ${it(p.mese)} salvati`);
     } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); }
   };
@@ -240,7 +240,7 @@ export function GlsClient(p: Props) {
       cdlBase: conCdl.reduce((s, x) => s + x.c!.cdl, 0),
       tariffe: { trasf: tr, trasfDom: tr + ex, ...p.tariffeStd }, fonte: "",
       note: [
-        `Compilato da FleetDSP (Costi GLS): presenze Castel Maggiore di ${it(p.mese)}, CDL GLS${cdl.versione ? " " + it(cdl.versione) : ""}, tariffe ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"}. Celle gialle = dati dal sito; le altre sono formule.`,
+        `Compilato da FleetDSP (Costo del personale GLS): presenze Castel Maggiore di ${it(p.mese)}, CDL GLS${cdl.versione ? " " + it(cdl.versione) : ""}, tariffe ADIT ${p.meseTariffe ? it(p.meseTariffe) : "—"}. Celle gialle = dati dal sito; le altre sono formule.`,
         "SIC: teste e costo medio per contratto dal CDL (foglio SIC GLS BO) per i SIC attivi nell'Anagrafica del file presenze; ore (Ordinarie, Straordinari) e trasferte (Indennità Trasferta) dalla griglia del mese. MAGG 50% e STR 65% = ore su domenica o festivo.",
         "STD: ore e trasferte degli STD della griglia; teste FT/PT dall'Anagrafica (MOG non è nel file presenze). Riga 32 ALTRE VOCI ADIT = festività, ferie godute, carenza, CTRB e altro stimati come per Amazon.",
         "Rotte (riga 6) non compilate.",

@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { CATEGORIES, getDoc, getPages, renderMarkdown } from "@/lib/vademecum";
 import { VademecumContent } from "./VademecumContent";
 
-export const metadata = { title: "Vademecum — FleetDSP" };
+export const metadata = { title: "Istruzioni — FleetDSP" };
 
 export default function VademecumIndexPage() {
   const intro = getDoc("index");
@@ -11,7 +11,7 @@ export default function VademecumIndexPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Aiuto · Vademecum" title={intro?.title ?? "Vademecum"} />
+      <PageHeader pagina="/vademecum" title={intro?.title ?? "Istruzioni"} />
       {intro && (
         // HTML prodotto da renderMarkdown, già sanificato con whitelist
         <VademecumContent className="card mb-8 p-5 md:p-7" html={renderMarkdown(intro.content)} />

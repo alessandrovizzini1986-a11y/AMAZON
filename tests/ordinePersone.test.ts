@@ -12,7 +12,7 @@ import { DESTINAZIONI } from "@/domain/riconosciFile";
 const pagina = (f: string) => readFileSync(`src/app/(app)/${f}`, "utf8");
 const riga = (settimana: string, x: Partial<RigaFabbisogno & { allarme: boolean }>) => ({ settimana, rotte: 100, necessari: 50, disponibili: 50, mancano: 0, mancanoConRinnovi: 0, escono: 0, daRinnovare: 0, rinnoviNecessari: 0, stdInScadenza: 0, allarme: false, ...x });
 
-describe("Persone per le rotte: la risposta in testa", () => {
+describe("Autisti e contratti in scadenza: la risposta in testa", () => {
   it("una station: vale la settimana in allarme peggiore, arrotondata in su; senza rotte previste il dato manca", () => {
     expect(mancanoDs([riga("2027-01-03", { mancanoConRinnovi: 4.2, allarme: true }), riga("2027-01-10", { mancanoConRinnovi: 6.1, allarme: true, rinnoviNecessari: 2 }), riga("2027-01-17", { mancanoConRinnovi: 2 })])).toMatchObject({ settimana: "2027-01-10", mancano: 7, allarme: true, rinnovi: 2 });
     expect(mancanoDs([riga("2027-01-03", { mancanoConRinnovi: 2 })]).mancano).toBe(0);
@@ -65,7 +65,7 @@ describe("Persone per le rotte: la risposta in testa", () => {
     expect(stationPersone("CC3", [riga(W[0], { mancanoConRinnovi: 6, allarme: true })]).dentroErrore).toBe(0);
     expect(rispostaPersone([stationPersone("DD4", [riga(W[0], { mancanoConRinnovi: -2 })])]).errore).toBeNull();
   });
-  it("la panoramica e «In breve» usano la stessa regola, e gli id della pagina restano", () => {
+  it("la panoramica e «Come va» usano la stessa regola, e gli id della pagina restano", () => {
     expect(readFileSync("src/lib/panoramica.ts", "utf8")).toContain("...mancanoDs(d.righe)");
     const p = pagina("personale-fabbisogno/page.tsx");
     for (const id of ["tabella", "backtest"]) { expect(p).toContain(`<Esplodi id="${id}"`); expect(p).toContain(`href="#${id}"`); }
@@ -218,7 +218,7 @@ describe("Organico: il numero «in forza» apre le persone che conta", () => {
     expect(pagina("personale-buste/anagrafica/CaricaHr.tsx")).toContain('titolo="Anagrafica HR completa (LeogruppoCompleto)"');
   });
   it("un nome solo per la scheda: Organico e somministrati", () => {
-    expect(DESTINAZIONI.std.pagina).toBe("Persone → Buste paga → Organico e somministrati");
+    expect(DESTINAZIONI.std.pagina).toBe("Persone → Buste paga → Costi, ferie e multe → Organico e somministrati");
     expect(readFileSync("src/lib/caricamenti.ts", "utf8")).toContain('percorsoMenu("/personale-buste", "Organico e somministrati")');
     expect(pagina("personale-buste/page.tsx")).toContain('["organico", "Organico e somministrati"');
     expect(DESTINAZIONI.std.href).toBe("/personale-buste?scheda=organico#std-carica");

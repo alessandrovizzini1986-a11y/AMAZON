@@ -59,7 +59,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/gls/controllo", label: "Com'è andata GLS", short: "Com'è andata", icon: "dashboard", perm: "users.manage", descr: "Castel Maggiore giorno per giorno: rotte, pacchi, consegnati", sez: "gls", prima: "Controllo giornaliero GLS" },
       { href: "/gls/giornata", label: "Giornata tipo dell'autista GLS", short: "Giornata tipo", icon: "dashboard", perm: "users.manage", descr: "a che ora arriva, parte, consegna, ritira e rientra un autista di GLS, per tipo di mezzo", sez: "gls" },
       { href: "/gls/file", label: "Carica i file GLS", short: "Carica i file", icon: "import", perm: "forecast.view", descr: "i file di ogni giorno di Castel Maggiore, e quali mancano", prima: "File GLS", parole: "mandato consegne ritiri pannello log report forecast archivio originali" },
-      { href: "/costi/gls/mandati", label: "Quanto ci paga GLS, e penali", short: "Quanto ci paga", icon: "receipt", perm: "costi.view", descr: "il mandato di ogni mese e le sanzioni", prima: "Mandati GLS" },
+      { href: "/costi/gls/mandati", label: "Penali e mandati GLS", short: "Penali e mandati", icon: "receipt", perm: "costi.view", descr: "le sanzioni, le rotte e i pacchi del mandato, mese per mese", prima: "Mandati GLS" },
       { href: "/gls/pacco", label: "Costo di un pacco GLS", short: "Costo di un pacco", icon: "orders", perm: "costi.view", descr: "quanto costa e quanto rende", prima: "Costo per pacco GLS" },
       { href: "/costi/gls", label: "Costo del personale GLS", short: "Costo del personale", icon: "euro", perm: "costi.view", descr: "le persone di Castel Maggiore, mese per mese", prima: "Costi GLS" },
       { href: "/presenze/gls", label: "Presenze GLS", short: "Presenze", icon: "presenze", perm: "presenze.view", descr: "ore, timbrature e malattie di Castel Maggiore", parole: "zucchetti log badge badgebox certificati verifica" },
@@ -71,7 +71,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/conto-economico", label: "Quanto ci resta", icon: "euro", perm: "costi.view", descr: "ricavi, costi e guadagno del mese: Amazon e GLS", prima: "Conto economico" },
       // dal 23/12/2026 una voce sua (prima un pulsante nel Conto economico): vale per i due appalti, si sceglie nella pagina
       { href: "/conto-economico/rotta", label: "Quanto costa una rotta", short: "Costo di una rotta", icon: "map", perm: "costi.view", descr: "e di cosa è fatto quel costo: Amazon o GLS" },
-      { href: "/costi", label: "Costo del personale Amazon", icon: "users", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "riepilogo mesi", prima: "Costi del personale" },
+      { href: "/costi", label: "Costo del personale Amazon", icon: "users", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "riepilogo mesi", prima: "Costo del personale / Costi del personale" },
       // dal 17/12/2026 schede di «Costo del personale» (titolare: una porta sola per il costo delle persone)
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze", sez: "costi" },
       { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)", sez: "costi" },
@@ -123,7 +123,7 @@ export const GRUPPI: Gruppo[] = [
     // dal 24/12/2026 un gruppo solo: prima «Controlli» e «Archivio», con le buste e i documenti di Amazon mescolati dentro
     id: "controlli", label: "File e controlli", icon: "import", descr: "carica un file, cosa non torna", voci: [
       { href: "/caricamenti", label: "Carica un file", icon: "import", perm: "import.run", descr: "trascinalo qui: il sito capisce dove va", prima: "Caricamenti del mese", parole: "registro di completezza punti ciechi cosa manca" },
-      { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", descr: "cosa non va: una riga per controllo, con i casi aperti", sez: "controlli" },
+      { href: "/controlli", label: "Tutti i controlli", icon: "audit", perm: "users.manage", prima: "Controlli", descr: "cosa non va: una riga per controllo, con i casi aperti", sez: "controlli" },
       { href: "/controlli/anomalie", label: "Anomalie dei numeri per rotta", short: "Anomalie per rotta", icon: "audit", perm: "users.manage", descr: "costi e ricavi per rotta fuori dal solito, con il perché", sez: "controlli" },
       { href: "/controlli/totali", label: "Totali a confronto", icon: "audit", perm: "users.manage", descr: "persone e mezzi contati nelle varie pagine: perché i numeri sono diversi", sez: "controlli" },
       { href: "/archivio", label: "File già caricati", icon: "book", perm: "home.view", descr: "chi li ha messi e quando, da riscaricare", prima: "Archivio file" },
@@ -171,8 +171,8 @@ export const SEZIONI: Record<string, { label: string; icon: IconName; descr: str
 };
 
 /**
- * La panoramica di un gruppo: nel menu, in cima alle voci del gruppo, c'è «In una schermata» che la apre (solo per chi la
- * vede). Non è una voce in più: le voci restano quelle, con i loro indirizzi di sempre.
+ * La panoramica di un gruppo: la aprono i pulsanti in basso del telefono (solo per chi la vede). Dal 24/12/2026 nel menu non c'è
+ * più la riga «In una schermata»: le panoramiche sono le schede di «Tutta l'azienda».
  */
 export const PANORAMICA_DI: Record<string, string> = { amazon: "/panoramica/amazon", personale: "/panoramica/persone", flotta: "/panoramica/mezzi", soldi: "/panoramica/soldi", controlli: "/panoramica/controlli" };
 export const panoramicaDi = (gruppoId: string, tutti: NavGroup[]): string | null => { const h = PANORAMICA_DI[gruppoId]; return h && tutti.some((g) => g.items.some((v) => v.href === h)) ? h : null; };
@@ -243,7 +243,7 @@ export const vociPer = (role: Role, nascosti: string[] = []) => menuPer(role, na
 const TUTTI_GLI_HREF = GRUPPI.flatMap((g) => g.voci.map((v) => v.href)).filter((h) => !h.includes("?"));
 
 /** Voci riservate al super admin: agli altri non compaiono mai e non si aprono (requireUser le aggiunge alle nascoste). */
-export const SOLO_SUPER = ["/riunione", "/gls/controllo", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/caricamenti", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
+export const SOLO_SUPER = ["/riunione", "/gls/controllo", "/gls/giornata", "/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station", "/controlli", "/uso", "/personale-assenze", "/personale-buste", "/personale-buste/controlli", "/controlli/anomalie", "/controlli/totali", "/personale-buste/archivio", "/personale-buste/anagrafica", "/personale-malattia", "/personale-fabbisogno", "/personale-rotta", "/costi/ferie", "/richieste", "/telematica/furgoni-casa", "/telematica/soste", "/costo-pacco/driver", "/costo-pacco/collegamento", "/costo-pacco/importa"];
 
 /**
  * Voci che al super admin non si mostrano nel menu (giro del sito del 18/12/2026, punto 11): «Situazione per stazione» per lui
@@ -301,7 +301,8 @@ function postoNelMenu(href: string): { gruppo: string; voce: string; scheda: str
     const sezione = v.sez && g.voci.filter((x) => x.sez === v.sez).length > 1 ? SEZIONI[v.sez].label : null;
     // la scheda si dice solo per le pagine che lo sono: per una pagina interna il pezzo in più lo scrive chi chiama
     const scheda = sezione && voce === p ? v.short ?? v.label : null;
-    if (!sezione || scheda === sezione) return { gruppo: g.label, voce: sezione ?? v.label, scheda: null };
+    // il nome della sezione non si ripete, nemmeno accorciato («Com'è andata GLS → Com'è andata»)
+    if (!sezione || scheda === sezione || (scheda && v.label === sezione && sezione.startsWith(scheda))) return { gruppo: g.label, voce: sezione ?? v.label, scheda: null };
     return sezione === g.label ? { gruppo: g.label, voce: v.short ?? v.label, scheda: null } : { gruppo: g.label, voce: sezione, scheda };
   }
   return null;
@@ -335,10 +336,14 @@ export const nomeVoce = (href: string): string => postoNelMenu(href)?.voce ?? hr
  */
 export function bloccato(pathname: string, nascosti: string[]): boolean {
   if (!nascosti.length) return false;
-  const p = pathname.startsWith("/api/") ? pathname.slice(4) : pathname;
+  // la chiamata delle posizioni è della mappa, non della prova di accesso ai portali (/telematica)
+  const p = (pathname.startsWith("/api/") ? pathname.slice(4) : pathname).replace(/^\/telematica\/posizioni(?=\/|$)/, "/telematica/mappa");
   let voce: string | null = null;
   for (const h of TUTTI_GLI_HREF) if ((p === h || p.startsWith(`${h}/`)) && (!voce || h.length > voce.length)) voce = h;
-  voce ??= internaDi(p)?.voce ?? null;
+  // una pagina uscita dal menu resta chiusa a chi l'aveva già tra le voci nascoste con il suo indirizzo
+  const interna = voce ? null : internaDi(p);
+  if (interna && nascosti.includes(interna.href)) return true;
+  voce ??= interna?.voce ?? null;
   return !!voce && nascosta(voce, nascosti);
 }
 
@@ -506,6 +511,7 @@ export function cercaPagine(q: string, pagine: Pagina[], max = 8, somiglianti = 
       s += (titolo.startsWith(w) || norm(p.prima ?? "").startsWith(w) ? 0.5 : titolo.startsWith(r) ? 0.3 : 0) + (comuni.split(" ").includes(w) ? 0.3 : 0);
     }
     if (intera.length > 5 && tutto.includes(intera)) s += 2; // proprio quelle parole, in fila
+    if ([p.label, ...(p.prima ?? "").split(" / ")].some((x) => norm(x) === intera)) s += 2; // è proprio il suo nome, di adesso o di prima
     return { p, s, trovate, i };
   });
   const rara = (w: string) => 1 / voti.filter((x) => x.trovate.includes(w)).length, peso = (x: (typeof voti)[number]) => (somiglianti ? Math.max(...x.trovate.map(rara)) : 0);
