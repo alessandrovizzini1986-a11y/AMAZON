@@ -25,6 +25,7 @@ export type IconName =
   | "logout"
   | "menu"
   | "map"
+  | "phone"
   | "search";
 
 const PATHS: Record<IconName, React.ReactNode> = {
@@ -38,6 +39,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11Z" />
       <circle cx="12" cy="10" r="2.2" />
+    </>
+  ),
+  phone: (
+    <>
+      <rect x="6" y="2" width="12" height="20" rx="2" />
+      <path d="M11 18h2" />
     </>
   ),
   home: (

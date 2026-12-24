@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NavIcon, type IconName } from "./icons";
-import { destinazioneGruppo, gruppoAttivo, type NavGroup } from "./navModel";
+import { comeVoceMenu, destinazioneGruppo, gruppoAttivo, type NavGroup } from "./navModel";
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -46,11 +46,13 @@ export function BottomNavLink({ href, label, short, icon }: { href: string; labe
 /** Voce della barra in basso per un gruppo: apre la prima voce del gruppo, è attiva su tutte le sue pagine. */
 export function BottomGruppoLink({ gruppo, tutti }: { gruppo: NavGroup; tutti: NavGroup[] }) {
   const active = gruppoAttivo(usePathname(), tutti)?.id === gruppo.id;
+  // chi di un gruppo vede una pagina sola legge il nome della pagina, non quello del gruppo («Documenti da mandare», non «Amazon»)
+  const voci = comeVoceMenu(gruppo).items, sola = voci.length === 1 ? voci[0] : null;
   return (
     <Link href={destinazioneGruppo(gruppo, tutti)} aria-current={active ? "page" : undefined}
       className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${active ? "text-brand" : "text-ink-faint"}`}>
-      <NavIcon name={gruppo.icon} className="h-5 w-5" />
-      {gruppo.label}
+      <NavIcon name={sola?.icon ?? gruppo.icon} className="h-5 w-5" />
+      {sola ? sola.short ?? sola.label : gruppo.label}
     </Link>
   );
 }
