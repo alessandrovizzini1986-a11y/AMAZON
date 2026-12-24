@@ -7,7 +7,7 @@
 export const PAROLE_RICERCA: Record<string, string> = {
   "/inizio": "rotte tagliate furgoni bastano come va oggi",
   // dal 24/12/2026 il menu ha nomi nuovi: qui ci sono anche i nomi delle sezioni, nuovi e di prima (quelli delle voci stanno in `prima`)
-  "/cruscotto": "tutta azienda riassunto",
+  "/cruscotto": "dashboard tutta azienda riassunto",
   "/panoramica": "tutta azienda per area riassunto in una schermata",
   "/riunione": "riunione furgoni bastano servono prossima settimana previsione mese prossimo gennaio decisioni teste",
   "/home": "cosa devo fare compiti urgenze lavori oggi scadenze",
@@ -58,7 +58,7 @@ export const PAROLE_RICERCA: Record<string, string> = {
   "/vehicles/riconsegne": "restituire restituzione riconsegna noleggio noleggiatori furgoni da ridare",
   "/officine": "officina riparazione guasto carrozzeria",
   "/vehicles/listini": "noleggio tariffa canone prezzo furgone",
-  "/vehicles/costi": "noleggio canone canoni quanto costano i furgoni",
+  "/vehicles/costi": "noleggio canone canoni quanto costano i furgoni van mail email forecast dashboard flotta mensile",
   "/vehicles/aggiorna": "lista targhe file noleggio",
   "/telematica/mappa": "dov'è il furgone dove sono i furgoni adesso posizione gps telematica",
   "/telematica/giornata": "giro furgone posizione gps soste",

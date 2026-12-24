@@ -26,7 +26,7 @@ Elenco di tutte le attività seguite dal team Business Analysis (da `Lista attiv
 | Costi | Controllo file valorizzazione istituti | Somministrati: report ore lavorate / doc. emessi; SIC: valorizzazione istituti | erika.amodio@adecco.it | metà mese | |
 | Costi | Controllo trasferte SIC | File "Costi del Personale" in Condivisione File Amazon | | metà mese | 7 |
 | Costi | Controllo trasferte STD | Da Report ore lavorate / Doc. emessi (`04_Costo personale/report ore lavorate`) | erika.amodio@adecco.it | | 7 |
-| Costi | Stima costi (personale + mezzi + multe) per Annalisa | `04_Costo personale/stima costi per annalisa` | Annalisa Pinazzi | ultima settimana del mese | 8 |
+| Costi | Stima costi (personale + mezzi + multe) per Annalisa. Mezzi: [Stima costi dei mezzi](/vehicles/costi), «Copia per la mail» | `04_Costo personale/stima costi per annalisa` | Annalisa Pinazzi | ultima settimana del mese | 8 |
 | Costi | Stima costi del personale da tracking + multe + Q8 + Telepass + ferie + costi mezzi | `04_Costo personale` | | inizio mese | 8 |
 | Costi | Verifica mensile associazioni Telepass / DS | Cartella `015_Telepass Business`; profilo portale Telepass | | fine mese | |
 | Costi | Verifica associazioni tessere Q8 / DS | | | fine mese | |

@@ -107,9 +107,10 @@ export const GRUPPI: Gruppo[] = [
       { href: "/orders", label: "Furgoni in arrivo", short: "In arrivo", icon: "orders", perm: "orders.view", descr: "ordini ai noleggiatori", sez: "mezzi" },
       { href: "/officine", label: "Officine", icon: "wrench", perm: "officine.view", descr: "officine e carrozzerie autorizzate", sez: "mezzi" },
       { href: "/vehicles/listini", label: "Listini noleggiatori", short: "Listini", icon: "receipt", perm: "vehicle.manage", descr: "tariffe e confronto per classe", sez: "mezzi" },
-      // richiesta n. 12 del sito (23/12/2026): la tabella della mail «Stima costi» anche qui, non solo in fondo a Situazione per stazione
-      { href: "/vehicles/costi", label: "Costo dei furgoni per noleggiatore", short: "Costo per noleggiatore", icon: "euro", perm: "dashboard.cluster", descr: "canoni del mese per Amazon e GLS e per noleggiatore: la tabella della stima costi", sez: "mezzi" },
       { href: "/vehicles/aggiorna", label: "Aggiorna da Lista Targhe", icon: "import", perm: "import.run", descr: "attivi, cessati e canoni dal file", sez: "mezzi", parole: "europcar fattura noleggiatori" },
+      // una voce sua, con le parole di chi la cerca (titolare 24/12/2026: «la cerco sempre quando devo mandare la stima costi dei mezzi
+      // … ma io non la trovo»): era una scheda dentro «Elenco dei furgoni» e si chiamava «Costo per noleggiatore»
+      { href: "/vehicles/costi", label: "Stima costi dei mezzi", short: "Stima costi", icon: "euro", perm: "dashboard.cluster", descr: "la tabella da mandare via mail: Amazon e GLS, per noleggiatore", prima: "Costo dei furgoni per noleggiatore / Costo per noleggiatore" },
       { href: "/vehicles/riconsegne", label: "Furgoni da restituire", icon: "swap", perm: "vehicle.manage", descr: "cosa torna ai noleggiatori, giorno per giorno", prima: "Furgoni da riconsegnare", parole: "riconsegne ramp down" },
       { href: "/telematica/mappa", label: "Mappa dei furgoni", short: "Mappa", icon: "map", perm: "users.manage", descr: "dove sono adesso i mezzi", sez: "telematica" },
       { href: "/telematica/giornata", label: "Giornata di consegna", short: "Giornata", icon: "map", perm: "users.manage", descr: "cosa ha fatto ogni furgone in un giorno", sez: "telematica" },

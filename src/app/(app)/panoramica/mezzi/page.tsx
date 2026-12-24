@@ -128,7 +128,7 @@ export default async function PanoramicaMezziPage() {
         ] },
         { domanda: "Quanto costano?", porte: [
           // la pagina è del solo ruolo ADMIN: agli altri la porta non si mostra, li rimanderebbe all'elenco dei mezzi
-          ...(user.role === "ADMIN" ? [{ href: "/vehicles/costi", titolo: "Costo per noleggiatore", descr: "i canoni del mese, Amazon e GLS a parte, per noleggiatore" }] : []),
+          ...(user.role === "ADMIN" ? [{ href: "/vehicles/costi", titolo: "Stima costi dei mezzi", descr: "la tabella da mandare via mail: Amazon e GLS, per noleggiatore" }] : []),
           { href: "/vehicles/listini", titolo: "Listini noleggiatori", descr: "tariffe e confronto per classe" },
           { href: "/fatture-amazon/carburante", titolo: "Gasolio: spesa e rimborso", descr: "rimborso al km contro la spesa Q8" },
           { href: "/telematica/carburante", titolo: "Carburante: Q8 e telematica", descr: "pagamenti contro rifornimenti visti dai furgoni" },

@@ -150,7 +150,7 @@ describe("panoramiche: porte", () => {
     expect(pagina("soldi")).toContain('href: "/caricamenti?sezione=registro#registro-mezzi"');
     expect(pagina("soldi")).toContain('{ href: "/controlli/anomalie", titolo: "Anomalie dei numeri per rotta"');
   });
-  it("«Costo per noleggiatore» solo a chi lo apre davvero (ruolo ADMIN)", () => {
+  it("«Stima costi dei mezzi» solo a chi lo apre davvero (ruolo ADMIN)", () => {
     expect(pagina("mezzi")).toMatch(/user\.role === "ADMIN" \? \[\{ href: "\/vehicles\/costi"/);
     expect(readFileSync("src/app/(app)/vehicles/costi/page.tsx", "utf8")).toContain('if (user.role !== "ADMIN") redirect("/vehicles");');
   });

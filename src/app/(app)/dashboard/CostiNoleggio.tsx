@@ -69,7 +69,7 @@ export function CostiNoleggio({ mese, nome, corrente, blocchi, fonte, precNome, 
           <p className="mt-1 text-sm text-ink-muted">{fonte === "ADESSO" ? `${nome}: la flotta com'è oggi, ogni mezzo per i giorni in cui è a noleggio nel mese.` : fonte === "SITO" ? `${nome}: ultima fotografia salvata dal sito in quel mese${aGiorni ? "" : " (canone intero di chi era in flotta)"}.` : fonte === "MAIL" ? `${nome}: importi presi dalla tua mail di stima costi (numero dei mezzi non noto).` : `${nome}: nessun dato salvato per questo mese.`} Sostitutivi esclusi; ALD comprende ALD MT.</p>
         </div>
         <SelettoreMese value={mese} href={base} ricorda={false} da="2025-01" mesiAvanti={0} />
-        <button type="button" className="btn-secondary h-10" onClick={copia} disabled={fonte === "NESSUNO"}>Copia per la mail</button>
+        <button type="button" className="btn-primary h-10" onClick={copia} disabled={fonte === "NESSUNO"}>Copia per la mail</button>
       </div>
       {esito && <p className="text-sm font-semibold text-ok" role="status">{esito}</p>}
       {fonte === "NESSUNO" ? <p className="text-sm text-ink-muted">Lo storico parte da quando il sito ha iniziato a salvarlo. Per i mesi prima servono le mail di stima costi: mandale e vengono inserite.</p> : (
