@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { DAL_GIRO } from "@/domain/fatture/allinea";
 import { meseDelleVerifiche, percorsoConsuntivo, percorsoCostiFineMese, percorsoFatture, percorsoPresenze, percorsoTelepass, type Percorso } from "@/domain/percorsi/percorso";
 import { statoOreSalvate } from "@/domain/presenze/oreSalvate";
+import { verificheSalvate } from "@/domain/presenze/verificheSalvate";
+import { statoElaborazione } from "@/domain/telepass/elaborazione";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { meseSpostato } from "@/lib/mesi";
 
@@ -10,6 +12,8 @@ const oggiRoma = (ora = new Date()) => ora.toLocaleDateString("sv-SE", { timeZon
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const mesePrec = (m: string) => meseSpostato(m, -1), meseSucc = (m: string) => meseSpostato(m, 1);
 const etaMesi = (mese: string, oggi: string) => { const [a, m] = mese.split("-").map(Number); const [ao, mo] = oggi.split("-").map(Number); return (ao - a) * 12 + (mo - m); };
+/** un elenco di testi scritto nei dettagli di una riga di registro; undefined se non c'è */
+const testi = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : undefined);
 const giorniFa = (n: number) => new Date(Date.now() - n * 864e5);
 /** Una lettura che non riesce dà `d` (niente percorso): in Da fare non è mai un lavoro «fatto». */
 const sicuro = async <T,>(f: () => Promise<T>, d: T): Promise<T> => { try { return await f(); } catch { return d; } };
@@ -64,16 +68,20 @@ export async function percorsoPresenzeOra(oggi = oggiRoma()): Promise<Percorso |
     ]);
     const oreSalvate = statoOreSalvate(ore, STATION_ORDINE), zucchettiSalvato = fm > 0;
     const mese = meseDelleVerifiche({ oreSalvate, zucchettiSalvato, meseScorso: M, meseInCorso });
-    const [file, verifiche, richiesteAperte, aperte] = await Promise.all([
+    const [file, verifiche, richieste, aperte] = await Promise.all([
       db.presenzeFileCondiviso.findMany({ where: { kind: "TRACKING", mesi: { has: mese }, completo: true, eliminatoIl: null, scadeIl: { gt: new Date() } }, select: { station: true, tipo: true } }),
-      // ogni «Fai la verifica» salvata lascia una riga nel registro, con il mese e le station controllate
+      // ogni «Fai la verifica» salvata lascia una riga nel registro, con il mese, le station controllate e fino a che giorno
       db.auditLog.findMany({ where: { entity: "PresenzeRichiesta", action: "presenze.verifica", createdAt: { gte: new Date(`${mese}-01T00:00:00Z`) }, meta: { path: ["mese"], equals: mese } }, orderBy: { createdAt: "desc" }, take: 500, select: { meta: true, createdAt: true } }),
-      db.presenzeRichiesta.count({ where: { mese, stato: { in: ["DA_FARE", "RICHIESTA"] } } }),
+      // anche quelle del mese scorso: chiuso il Fine mese, chi non ha ancora risposto si deve vedere lo stesso
+      db.presenzeRichiesta.groupBy({ by: ["mese"], where: { mese: { in: [...new Set([M, mese])] }, stato: { in: ["DA_FARE", "RICHIESTA"] } }, _count: { _all: true } }),
       sett ? db.presenzeRisultato.count({ where: { runId: sett.id, esitoOps: "aperto" } }) : 0,
     ]);
-    const verificate = verifiche.flatMap((v) => { const s = (v.meta as { stations?: unknown } | null)?.stations; return Array.isArray(s) ? s.filter((x): x is string => typeof x === "string") : []; });
+    const salvate = verifiche.map((v) => {
+      const x = (v.meta ?? {}) as { stations?: unknown; intere?: unknown; finoA?: unknown };
+      return { salvataIl: oggiRoma(v.createdAt), stations: testi(x.stations) ?? [], intere: testi(x.intere), finoA: typeof x.finoA === "string" ? x.finoA : null };
+    });
     return percorsoPresenze({
-      mese, stations: STATION_ORDINE, file, verificate, ultimaVerifica: verifiche[0] ? oggiRoma(verifiche[0].createdAt) : null, richiesteAperte,
+      mese, stations: STATION_ORDINE, file, verifiche: verificheSalvate(salvate, mese, oggi), richiesteAperte: richieste.map((r) => ({ mese: r.mese, n: r._count._all })),
       meseFine: M, oreSalvate, zucchettiSalvato, settimana: iso(dom), settimanale: sett ? { id: sett.id, aperte } : null,
     });
   }, null);
@@ -85,10 +93,11 @@ export async function percorsoTelepassOra(oggi = oggiRoma()): Promise<Percorso |
     const M = mesePrec(oggi.slice(0, 7)), [a, m] = M.split("-").map(Number);
     const [anag, tp, q8] = await Promise.all([
       db.anagraficaImport.groupBy({ by: ["tipo"], _max: { eseguitoIl: true } }),
-      db.telepassRun.count({ where: { anno: a, mese: m } }),
-      db.q8Run.count({ where: { anno: a, mese: m } }),
+      db.telepassRun.aggregate({ where: { anno: a, mese: m }, _max: { eseguitoIl: true } }),
+      db.q8Run.aggregate({ where: { anno: a, mese: m }, _max: { eseguitoIl: true } }),
     ]);
     const di = (tipo: string) => { const d = anag.find((x) => x.tipo === tipo)?._max.eseguitoIl; return d ? oggiRoma(d) : null; };
-    return percorsoTelepass({ mese: M, oggi, anagrafiche: { telepass: di("TELEPASS"), fuelcard: di("FUELCARD") }, telepass: tp > 0, q8: q8 > 0 });
+    const elaborato = (d: Date | null) => statoElaborazione(d ? { il: d.toISOString() } : "DA_FARE", a, m);
+    return percorsoTelepass({ mese: M, oggi, anagrafiche: { telepass: di("TELEPASS"), fuelcard: di("FUELCARD") }, telepass: elaborato(tp._max.eseguitoIl), q8: elaborato(q8._max.eseguitoIl) });
   }, null);
 }

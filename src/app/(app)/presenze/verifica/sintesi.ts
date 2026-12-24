@@ -1,6 +1,7 @@
 import { PASSO, type PassoSotto } from "@/domain/percorsi/percorso";
 import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
 import { meseDaControllare } from "@/domain/presenze/zucchettiOps";
+import { domenicaOFestivo, festiviAnno } from "@/domain/costi/festivi";
 import { meseSpostato } from "@/lib/mesi";
 
 /**
@@ -42,16 +43,29 @@ const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, 
 const giorniTra = (da: string, a: string) => Math.round((Date.parse(a) - Date.parse(da)) / 86_400_000);
 
 /**
+ * I pacchi di Amazon si fermano prima della fine del periodo. Un giorno solo in fondo non conta (può essere una domenica o un
+ * festivo in cui la station era chiusa), e nemmeno più giorni se sono tutti domeniche o feste nazionali (Natale).
+ */
+function pacchiCorti(l: Letto, finoA: string): boolean {
+  if (!l.amazon || !l.pacchiFinoAl) return false;
+  const n = giorniTra(l.pacchiFinoAl, finoA), feste = festiviAnno(Number(finoA.slice(0, 4))).filter((f) => f.descrizione.startsWith("Nazionale"));
+  if (n < 2) return false;
+  return Array.from({ length: n }, (_, i) => new Date(Date.parse(finoA) - i * 86_400_000).toISOString().slice(0, 10)).some((d) => !domenicaOFestivo(d, l.station, feste));
+}
+
+/** Le station controllate per intero: i due tracking e i pacchi di Amazon fino in fondo. Sono quelle di cui `buchiVerifica` non dice niente. */
+export const stationIntere = (letti: readonly Letto[], finoA: string): string[] => letti.filter((l) => l.sic && l.std && l.amazon && !pacchiCorti(l, finoA)).map((l) => l.station);
+
+/**
  * Cosa manca perché la verifica sia intera, tra le station attese: i tracking che non ci sono (anche tutti e due: quella
- * station altrimenti non sarebbe nominata da nessuna parte) e i pacchi di Amazon. Un giorno solo senza pacchi in fondo al
- * periodo non conta: può essere una domenica o un festivo in cui la station era chiusa.
+ * station altrimenti non sarebbe nominata da nessuna parte) e i pacchi di Amazon (`pacchiCorti`).
  */
 export function buchiVerifica(attese: readonly string[], letti: readonly Letto[], finoA: string): string[] {
   const di = (st: string) => letti.find((l) => l.station === st);
   const quali = (f: (l: Letto | undefined) => boolean) => attese.filter((st) => f(di(st)));
   const niente = quali((l) => !l || (!l.sic && !l.std)), sic = quali((l) => !!l && !l.sic && l.std), std = quali((l) => !!l && l.sic && !l.std);
   const amazon = quali((l) => !!l && l.sic && l.std && !l.amazon);
-  const corti = letti.filter((l) => attese.includes(l.station) && l.amazon && l.pacchiFinoAl && giorniTra(l.pacchiFinoAl, finoA) >= 2);
+  const corti = letti.filter((l) => attese.includes(l.station) && pacchiCorti(l, finoA));
   return [
     niente.length ? `mancano tutti e due i tracking di ${elenco(niente)}` : "",
     sic.length ? `manca il tracking dei dipendenti di ${elenco(sic)}` : "",

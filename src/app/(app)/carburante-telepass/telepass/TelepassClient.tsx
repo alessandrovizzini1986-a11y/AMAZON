@@ -27,7 +27,7 @@ import { useAvvisoUscita } from "@/components/Percorso";
 
 const eur = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmppSalvato }: { mappa: Record<string, string>; runs: RunRiga[]; canRun: boolean; ztl: ZtlSalvato | null; rmpp: RmppSalvato[] }) {
+export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmppSalvato }: { mappa: Record<string, string>; runs: RunRiga[]; canRun: boolean; ztl: ZtlSalvato | null; /** null = il sito non è riuscito a leggere i file RMPP salvati */ rmpp: RmppSalvato[] | null }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState<React.ReactNode>(null);
@@ -47,7 +47,8 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
       setZtl({ nome: f.name, il: new Date().toISOString(), permessi });
     } catch (x) { setMsgZtl(x instanceof Error ? x.message : String(x)); }
   };
-  const [rmpp, setRmpp] = useState(rmppSalvato);
+  const [rmpp, setRmpp] = useState(rmppSalvato ?? []);
+  const [rmppLetto] = useState(rmppSalvato !== null);
   const [msgRmpp, setMsgRmpp] = useState("");
   const caricaFileRmpp = async (files: File[]) => {
     setMsgRmpp("");
@@ -67,7 +68,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
   const rmppMese = rmpp.find((x) => x.mese === meseIso) ?? null;
   const rieRmpp = rmppMese ? riepilogoRmpp(rmppMese.righe) : null;
   // gli RMPP (pedaggi non pagati) entrano nel totale solo se il loro file c'è: se manca si dice prima, e si chiede al salvataggio
-  const manca = e ? avvisoRmpp(!!rmppMese, `${MESI[e.mese]} ${e.anno}`) : null;
+  const manca = e ? avvisoRmpp(rmppMese ? "C'È" : rmppLetto ? "MANCA" : "NON_LETTO", `${MESI[e.mese]} ${e.anno}`) : null;
   const giaFatto = e ? runs.find((r) => r.anno === e.anno && r.mese === e.mese) : undefined;
 
   const carica = async (files: File[]) => {
@@ -126,7 +127,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
       {msgZtl && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgZtl}</p>}
       {canRun && (
         <Dropzone compatta titolo="File RMPP del mese (facoltativo)" aiuto="telepass.rmpp" accept=".xlsx" lavoro={false} onFiles={caricaFileRmpp}
-          testo={<>RMPP_&lt;MESE&gt;_&lt;AA&gt;.xlsx, anche più mesi insieme: il mese si legge dal nome del file. Resta salvato; ricaricare un mese lo sostituisce. {rmpp.length ? <>Salvati: {rmpp.slice(0, 6).map((x) => `${x.mese.slice(5)}/${x.mese.slice(0, 4)} (${x.righe.length})`).join(", ")}{rmpp.length > 6 ? "…" : ""}.</> : "Nessun mese salvato."}</>} />
+          testo={<>RMPP_&lt;MESE&gt;_&lt;AA&gt;.xlsx, anche più mesi insieme: il mese si legge dal nome del file. Resta salvato; ricaricare un mese lo sostituisce. {rmpp.length ? <>Salvati: {rmpp.slice(0, 6).map((x) => `${x.mese.slice(5)}/${x.mese.slice(0, 4)} (${x.righe.length})`).join(", ")}{rmpp.length > 6 ? "…" : ""}.</> : rmppLetto ? "Nessun mese salvato." : "Non riesco a leggere i mesi salvati: ricarica la pagina."}</>} />
       )}
       {msgRmpp && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgRmpp}</p>}
       {errore && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{errore}</p>}
@@ -161,7 +162,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
             {canRun && !salvata && manca && <p className="mb-2 text-sm text-warn">{manca.riga}</p>}
             {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
             <Griglia titolo="STATION" settimane={e.settimane} stazioni={e.stazioni} totali={e.totali} perStation={e.perStation} totale={e.totale} />
-            <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP e le Anomalie. Foglio RMPP: {!rmppMese ? "vuoto, carica il file RMPP del mese qui sopra" : `${rmppMese.righe.length} rapporti = ${eur(rieRmpp!.totale)} € (${Object.entries(rieRmpp!.perStation).map(([st, v]) => `${st} ${eur(v)}`).join(", ")})`}.{rieRmpp && rieRmpp.senzaStation.length > 0 && <b className="text-warn"> {rieRmpp.senzaStation.length} rapporti senza station ({[...new Set(rieRmpp.senzaStation.map((x) => x.targa))].join(", ")}): nel PVT non vengono sommati, correggi la colonna DS nel file e ricaricalo.</b>}{rieRmpp && rieRmpp.doppi.length > 0 && <b className="text-warn"> Rapporti presenti due volte: {rieRmpp.doppi.join(", ")}.</b>} Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>
+            <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP e le Anomalie. Foglio RMPP: {!rmppMese ? (rmppLetto ? "vuoto, carica il file RMPP del mese qui sopra" : "vuoto, perché non riesco a leggere i file RMPP salvati: ricarica la pagina") : `${rmppMese.righe.length} rapporti = ${eur(rieRmpp!.totale)} € (${Object.entries(rieRmpp!.perStation).map(([st, v]) => `${st} ${eur(v)}`).join(", ")})`}.{rieRmpp && rieRmpp.senzaStation.length > 0 && <b className="text-warn"> {rieRmpp.senzaStation.length} rapporti senza station ({[...new Set(rieRmpp.senzaStation.map((x) => x.targa))].join(", ")}): nel PVT non vengono sommati, correggi la colonna DS nel file e ricaricalo.</b>}{rieRmpp && rieRmpp.doppi.length > 0 && <b className="text-warn"> Rapporti presenti due volte: {rieRmpp.doppi.join(", ")}.</b>} Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>
           </section>
 
           <section className="card overflow-x-auto p-4 md:p-5">

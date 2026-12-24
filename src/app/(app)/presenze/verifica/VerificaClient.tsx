@@ -22,17 +22,17 @@ import { aggiornaRichieste, richiesteDelMese, sincronizzaRichieste, type Richies
 import { STATO_PER_OPERATIONS } from "@/domain/presenze/operations";
 import { PassoDopo } from "@/components/PassoDopo";
 import { etichettaMese } from "@/lib/mesi";
-import { buchiVerifica, chiusuraVerifica, passoDopoVerifica, rispostaVerifica, type EsitoLavoro, type RispostaVerifica } from "./sintesi";
+import { buchiVerifica, chiusuraVerifica, passoDopoVerifica, rispostaVerifica, stationIntere, type EsitoLavoro, type RispostaVerifica } from "./sintesi";
 import { raccogliSigle, type SiglaTrovata } from "@/domain/presenze/sigle";
 import { SigleDaSpiegare } from "./SigleDaSpiegare";
 
 const oggiIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-/** Di base: il mese di ieri, fino all'ultima domenica passata (le settimane si controllano intere). */
+/** Di base: il mese di ieri, fino all'ultima domenica passata (le settimane si controllano intere); il primo del mese fino alla fine di quello appena finito. */
 function periodoDefault() {
   const ieri = addDays(oggiIso(), -1);
   let dom = ieri; while (weekday(dom) !== 6) dom = addDays(dom, -1);
   const mese = ieri.slice(0, 7);
-  return { mese, finoA: dom.startsWith(mese) ? dom : ieri };
+  return { mese, finoA: dom.startsWith(mese) && mese === oggiIso().slice(0, 7) ? dom : ieri };
 }
 const ultimoDelMese = (mese: string) => { const [y, m] = mese.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 /** Il mese scelto a mano o dall'indirizzo: fino alla fine se è passato, altrimenti fino a dove si controlla di solito. */
@@ -151,12 +151,13 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
         fraseDelMog = fraseMog(sintesiMog(esiti, { mese: p.mese, finoA: a, stations: mogContate, versione: file.versione }));
       } catch { fraseDelMog = "Monte ore (MOG): non sono riuscito a leggere il file MOG di Adecco, il conto non è stato fatto. Le righe già salvate restano come sono."; }
       setMog(fraseDelMog);
-      setVerifica(v); setFile(stato); setBuchi(buchiVerifica(ops ? ops.stations : STATIONS, stato.map((f) => ({ ...f, amazon: f.csv > 0 })), a)); setAvvisi(err); setSigle(raccogliSigle(ignote));
+      const letto = stato.map((f) => ({ ...f, amazon: f.csv > 0 }));
+      setVerifica(v); setFile(stato); setBuchi(buchiVerifica(ops ? ops.stations : STATIONS, letto, a)); setAvvisi(err); setSigle(raccogliSigle(ignote));
       arrivata = canRun ? "non-salvata" : "senza-permesso";
       if (canRun) {
         setMsg("Salvo le richieste…");
         await giorniInviati;
-        const s = await sincronizzaRichieste({ mese: p.mese, stations, trovate, finoA: a, mog: mogContate });
+        const s = await sincronizzaRichieste({ mese: p.mese, stations, intere: stationIntere(letto, a), trovate, finoA: a, mog: mogContate });
         arrivata = "salvata";
         setRighe(s.richieste); setLettura("lette"); setMalattia(fraseMalattia(s.malattia, p.mese));
         setEsito(ops ? `Fatto: ${s.nuove} ${s.nuove === 1 ? "errore nuovo" : "errori nuovi"}, ${s.sparite} ${s.sparite === 1 ? "sparito" : "spariti"} perché il file è stato corretto, ${s.riaperte} ${s.riaperte === 1 ? "tornato aperto" : "tornati aperti"}.` : `Fatto: ${s.nuove} richieste nuove, ${s.sparite} sparite da sole (tracking corretto), ${s.riaperte} riaperte.`);

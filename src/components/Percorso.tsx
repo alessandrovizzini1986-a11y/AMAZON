@@ -20,9 +20,10 @@ export function Percorso({ p }: { p: P }) {
   const ora = p.passi.find((x) => x.stato === "ora");
   // i passi facoltativi non hanno un numero e non entrano nel conto, nemmeno quando sono fatti
   const numerati = p.passi.filter((x) => !x.facoltativo), numero = (x: P["passi"][number]) => numerati.indexOf(x) + 1;
+  // sul telefono la fascia sparisce solo quando non c'è più niente da dire: finché resta qualcosa di aperto si vede
   const resta = cosaResta(p);
   return (
-    <section aria-label={`Percorso: ${p.titolo}`} className={`mb-3 rounded-control border px-4 py-2 text-sm print:hidden ${ora ? "border-brand/30 bg-brand-light" : `border-ok/30 bg-ok-soft ${aperto ? "" : "max-sm:hidden"}`}`}>
+    <section aria-label={`Percorso: ${p.titolo}`} className={`mb-3 rounded-control border px-4 py-2 text-sm print:hidden ${ora ? "border-brand/30 bg-brand-light" : `border-ok/30 bg-ok-soft ${aperto || resta.length ? "" : "max-sm:hidden"}`}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold">{p.titolo}</span>
         {ora ? (

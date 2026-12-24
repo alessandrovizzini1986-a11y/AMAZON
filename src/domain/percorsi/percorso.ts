@@ -1,6 +1,7 @@
 import { percorsoMenu } from "@/components/navModel";
 import type { GiornoFile } from "@/domain/gls/fileGls";
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
+import type { StatoElaborazione } from "@/domain/telepass/elaborazione";
 
 /**
  * Percorsi a binario dei moduli: lo stato di ogni passo si calcola dai dati veri.
@@ -59,8 +60,8 @@ export type PassoSotto = { titolo: string; href: string };
 /** Il giro del portale Amazon di oggi: un passo solo. `fattoAlle` = «14:32», null se oggi nessuno l'ha ancora fatto. */
 export function percorsoGiro(x: { orario: string; fattoAlle: string | null }): Percorso {
   return {
-    id: "giro-portale", titolo: `Giro del portale di oggi (dalle ${x.orario})`,
-    passi: stati([{ id: "giro", titolo: "Entra in logistics.amazon.it e premi il preferito del giro", href: "/portale-amazon", fatto: !!x.fattoAlle, nota: x.fattoAlle ? `fatto alle ${x.fattoAlle}` : undefined }]),
+    id: "giro-portale", titolo: `Giro del portale di oggi${x.fattoAlle ? `, fatto alle ${x.fattoAlle}` : ` (dalle ${x.orario})`}`,
+    passi: stati([{ id: "giro", titolo: "Entra in logistics.amazon.it e premi il preferito del giro", href: "/portale-amazon", fatto: !!x.fattoAlle }]),
   };
 }
 
@@ -136,28 +137,29 @@ export const meseDelleVerifiche = (x: { oreSalvate: OreSalvate; zucchettiSalvato
 /**
  * Presenze: gli stessi passi delle schede (file, verifica, fine mese). Il fine mese sono due fatti diversi: le ore salvate
  * (14 combinazioni, come il semaforo e i solleciti) e il controllo con Zucchetti salvato. La verifica è fatta solo se quelle
- * salvate, messe insieme, coprono tutte le station: quella di un operations vale per le sue. Il controllo settimanale è
+ * salvate, messe insieme, coprono tutte le station fino al giorno che serve (`verificheSalvate`): quella di un operations vale per le sue. Il controllo settimanale è
  * facoltativo, ma le anomalie ancora aperte di uno salvato si vedono sempre.
  */
 export function percorsoPresenze(x: {
   /** il mese di cui si guardano i file e la verifica (`meseDelleVerifiche`) */ mese: string; stations: readonly string[];
   /** tracking che i controlli possono leggere dal sito */ file: readonly { station: string | null; tipo: string | null }[];
-  /** station toccate dalle verifiche salvate del mese */ verificate: readonly string[];
-  /** giorno dell'ultima verifica salvata */ ultimaVerifica: string | null;
-  richiesteAperte: number;
+  /** le verifiche salvate del mese che contano (`verificheSalvate`) */ verifiche: { stations: readonly string[]; ultima: string | null; finoA: string };
+  /** richieste della verifica ancora aperte, mese per mese: anche quelle del mese scorso, quando il Fine mese è già salvato */ richiesteAperte: readonly { mese: string; n: number }[];
   /** il mese scorso, quello del Fine mese */ meseFine: string; oreSalvate: OreSalvate; zucchettiSalvato: boolean;
   /** la settimana scorsa, e il controllo salvato se c'è */ settimana: string; settimanale: { id: string; aperte: number } | null;
 }): Percorso {
   const ci = new Set(x.file.map((f) => `${f.station} ${f.tipo}`)), attesi = x.stations.flatMap((s) => [`${s} SIC`, `${s} STD`]);
-  const senzaFile = attesi.filter((k) => !ci.has(k)), senzaVerifica = x.stations.filter((s) => !x.verificate.includes(s)), sett = x.settimanale;
+  const senzaFile = attesi.filter((k) => !ci.has(k)), senzaVerifica = x.stations.filter((s) => !x.verifiche.stations.includes(s)), sett = x.settimanale;
+  // prima della prima domenica del mese non c'è un giorno da nominare
+  const fino = x.verifiche.finoA.startsWith(x.mese) ? ` fino al ${ggmm(x.verifiche.finoA)}` : "", aperte = x.richiesteAperte.filter((r) => r.n > 0).sort((a, b) => a.mese.localeCompare(b.mese));
   return {
     id: "presenze", titolo: "Controlli presenze",
     passi: stati([
       { id: "archivio", titolo: `File del tracking di ${it(x.mese)} sul sito`, href: `/presenze/archivio?mese=${x.mese}`, fatto: !senzaFile.length, nota: mancanoSu(senzaFile, attesi.length) },
       {
         id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: `${PASSO.verifica().href}?mese=${x.mese}`, fatto: !senzaVerifica.length,
-        nota: senzaVerifica.length === x.stations.length ? "nessuna station ancora verificata" : senzaVerifica.length ? `manca${senzaVerifica.length > 1 ? "no" : ""} ${elenco(senzaVerifica)}` : x.ultimaVerifica ? `l'ultima il ${it(x.ultimaVerifica)}` : undefined,
-        resta: x.richiesteAperte ? `${x.richiesteAperte} ${x.richiesteAperte === 1 ? "richiesta ancora aperta" : "richieste ancora aperte"} nella verifica` : undefined,
+        nota: senzaVerifica.length === x.stations.length ? `nessuna station ancora verificata per intero${fino}` : senzaVerifica.length ? `manca${senzaVerifica.length > 1 ? "no" : ""} ${elenco(senzaVerifica)}${fino}` : x.verifiche.ultima ? `l'ultima il ${it(x.verifiche.ultima)}` : undefined,
+        resta: aperte.length ? aperte.map((r) => `${r.n} ${r.n === 1 ? "richiesta" : "richieste"} di ${it(r.mese)} ancora ${r.n === 1 ? "aperta" : "aperte"} nella verifica`).join(", ") : undefined,
       },
       { id: "ore", titolo: `Ore del mese ${it(x.meseFine)} salvate`, href: PASSO.fineMese().href, fatto: !x.oreSalvate.mancano.length, nota: mancanoSu(x.oreSalvate.mancano, x.oreSalvate.su) },
       { id: "fine-mese", ...PASSO.fineMese(x.meseFine), fatto: x.zucchettiSalvato, nota: x.zucchettiSalvato ? "salvato" : "è fatto quando premi «Salva esecuzione»" },
@@ -172,16 +174,20 @@ export function percorsoPresenze(x: {
 /** Da quanti giorni un'anagrafica Telepass o fuel card conta come aggiornata. */
 const GIORNI_ANAGRAFICHE = 35;
 
-/** Telepass e carburante del mese M. Le due anagrafiche si caricano solo quando arriva una mail di cambi: facoltative. */
-export function percorsoTelepass(x: { mese: string; oggi: string; anagrafiche: { telepass: string | null; fuelcard: string | null }; telepass: boolean; q8: boolean }): Percorso {
+/**
+ * Telepass e carburante del mese M. Le due anagrafiche si caricano solo quando arriva una mail di cambi: facoltative.
+ * Un'elaborazione salvata prima della fine del mese non è fatta: la stessa regola di «Stato del mese» (`statoElaborazione`).
+ */
+export function percorsoTelepass(x: { mese: string; oggi: string; anagrafiche: { telepass: string | null; fuelcard: string | null }; telepass: StatoElaborazione; q8: StatoElaborazione }): Percorso {
   const { telepass, fuelcard } = x.anagrafiche, fresca = (d: string | null) => !!d && giorniTra(d, x.oggi) <= GIORNI_ANAGRAFICHE;
   const quando = (d: string | null) => (d ? `del ${it(d)}` : "mai caricata");
+  const presto = (e: StatoElaborazione) => (e.stato === "PRIMA" ? `elaborato il ${e.il}, prima della fine del mese: va rifatto` : null), doveQ8 = `sta in ${percorsoMenu("/carburante-telepass/q8")}`;
   return {
     id: "telepass", titolo: `Telepass e carburante ${it(x.mese)}`,
     passi: stati([
       { id: "anagrafiche", titolo: "Anagrafiche Telepass e fuel card, solo se è arrivata una mail di cambi", href: "/carburante-telepass/anagrafiche", fatto: fresca(telepass) && fresca(fuelcard), facoltativo: true, nota: `Telepass ${quando(telepass)}, fuel card ${quando(fuelcard)}` },
-      { id: "telepass", titolo: "Elabora il CSV Telepass e scarica l'Excel", href: "/carburante-telepass/telepass", fatto: x.telepass },
-      { id: "q8", titolo: "Elabora l'export Q8 e scarica l'Excel", href: "/carburante-telepass/q8", fatto: x.q8, nota: `sta in ${percorsoMenu("/carburante-telepass/q8")}` },
+      { id: "telepass", titolo: "Elabora il CSV Telepass e scarica l'Excel", href: "/carburante-telepass/telepass", fatto: x.telepass.stato === "FATTO", nota: presto(x.telepass) ?? undefined },
+      { id: "q8", titolo: "Elabora l'export Q8 e scarica l'Excel", href: "/carburante-telepass/q8", fatto: x.q8.stato === "FATTO", nota: [presto(x.q8), doveQ8].filter(Boolean).join("; ") },
     ]),
   };
 }

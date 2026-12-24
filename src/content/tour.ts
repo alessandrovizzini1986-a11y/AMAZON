@@ -56,7 +56,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     testo: [...(v.has("/portale-amazon") ? ["Dati Amazon è il giro del portale di ogni giorno: da lì arrivano rotte, pacchi, fatture e qualità. Forecast dice le rotte previste e la stima del mese."] : []),
       ...(v.has("/fatture-amazon") || v.has("/fatture-amazon/fatturato") ? ["Fatture e fatturato: registro, fatturato per mese e station, rimborsi, tariffe e rotte da contestare."] : []),
       ...(v.has("/costo-pacco") ? ["Costo per pacco: costo, ricavo e margine per station e per driver."] : [])],
-    quando: "Ogni giorno il giro del portale; ogni lunedì le fatture.",
+    quando: "Ogni giorno il giro del portale, che porta anche le fatture nuove.",
   }),
   gls: (v) => ({
     titolo: "GLS: tutto l'appalto in un menu",

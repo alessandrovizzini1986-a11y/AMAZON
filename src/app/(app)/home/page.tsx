@@ -65,7 +65,7 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader eyebrow={`Oggi · Da fare · ${oggi}`} title={`Ciao ${nome}, ecco cosa c'è da fare`}
-        subtitle="I lavori del giorno, della settimana e del mese si aggiornano da sole con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
+        subtitle="I lavori del giorno, della settimana e del mese si aggiornano da soli con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
       {/* coda delle decisioni (prompt «sito intelligente», fase 4): prima di tutto, solo per il super admin; i dati mancanti
           sono voci della coda (punti ciechi), per questo qui non c'è l'avviso dei dati mancanti di Cruscotto e Controlli */}
       {user.superAdmin && <CodaDecisioni oggi={oggiRoma()} />}
@@ -83,9 +83,10 @@ export default async function HomePage() {
               <article key={x.id} className="card flex flex-col gap-2 p-4 md:p-5">
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="font-semibold">{x.titolo}</h3>
-                  <span className="shrink-0 text-xs text-ink-muted">{x.fatti} di {x.obbligatori} passi</span>
+                  {/* un lavoro di un passo solo non ha un conto da mostrare */}
+                  {x.obbligatori > 1 && <span className="shrink-0 text-xs text-ink-muted">{x.fatti} di {x.obbligatori} passi</span>}
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-surface" aria-hidden><div className="h-full rounded-full bg-brand" style={{ width: `${(x.fatti / Math.max(1, x.obbligatori)) * 100}%` }} /></div>
+                {x.obbligatori > 1 && <div className="h-1.5 overflow-hidden rounded-full bg-surface" aria-hidden><div className="h-full rounded-full bg-brand" style={{ width: `${(x.fatti / x.obbligatori) * 100}%` }} /></div>}
                 {x.prossimo && (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span><span className="text-ink-muted">Ora: </span>{x.prossimo.titolo}{x.prossimo.nota && <span className="text-ink-muted"> ({x.prossimo.nota})</span>}</span>
