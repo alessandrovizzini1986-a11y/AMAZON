@@ -54,3 +54,4 @@ lettura.
 - 23/12/2026 sera: prompt scritto, 114 pagine misurate, studio lanciato.
 - 24/12/2026, 00:26: studio finito (125 schede, 160 proposte, 18 pacchetti da fare subito, 12 decisioni per il titolare).
 - I pacchetti si fanno a ondate, ognuno in una copia di lavoro sua, poi si uniscono e si pubblicano insieme: prima ondata 1, 6, 8, 12, 16; seconda 3, 4, 9, 10, 15; terza 5, 7, 11, 14, 17; quarta 2, 13, 18.
+- 24/12/2026, 01:30: prima ondata unita e provata (pacchetti 1, 6, 8, 12, 16): 114 pagine aperte senza fallire, telefono da 555 a 509 schermate; corretto per tutte l'errore di accensione delle tabelle lunghe. In pubblicazione. Seconda ondata in corso nelle copie `/home/user/wt/p03…p15`.

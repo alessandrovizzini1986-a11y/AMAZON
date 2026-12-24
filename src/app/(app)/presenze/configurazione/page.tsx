@@ -160,7 +160,7 @@ export default async function ConfigurazionePresenzePage() {
           </ul>
         )}
         {(nonGiustificano.length > 0 || rifiutate.length > 0) && (
-          <p className="mt-3 text-[13px] text-ink-muted">
+          <div className="mt-3 text-[13px] text-ink-muted">
             {nonGiustificano.length > 0 && <>Conosciute, ma non giustificano: {nonGiustificano.map((g) => (
               <span key={g.codice} className="mr-2 inline-flex items-center gap-1"><b className="font-semibold text-ink">{g.codice}</b>{g.descrizione ? ` (${g.descrizione})` : ""}
                 {/* toglierla la fa tornare sconosciuta: alla prossima verifica viene chiesta di nuovo */}
@@ -168,7 +168,7 @@ export default async function ConfigurazionePresenzePage() {
               </span>
             ))}</>}
             {rifiutate.length > 0 && <>Non vanno usate: <b className="font-semibold text-ink">{rifiutate.map((g) => `${g.sigla}${g.nota ? ` (${g.nota})` : ""}`).join(", ")}</b>.</>}
-          </p>
+          </div>
         )}
       </section>
 
