@@ -1,6 +1,8 @@
 import { CATEGORIE, type Gruppo, type VoceMese } from "@/domain/personale/buste";
 import type { RigaRegistro } from "@/domain/completezza";
-import { MESI_NOMI } from "@/lib/mesi";
+import { MESI_NOMI, aMese } from "@/lib/mesi";
+import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
+import type { FontePersonale } from "@/domain/costi/personaleMese";
 import { sommaDi } from "@/domain/righeTotale";
 
 const nomeMese = (m: string) => `${MESI_NOMI[Number(m.slice(5, 7)) - 1].toLowerCase()} ${m.slice(0, 4)}`;
@@ -72,6 +74,67 @@ export function totaliVoci(voci: VoceMese[], mesi: string[]): { nome: string; pe
 export function totaleAndamentoFerie(righe: { mese: string; ferie: number; oltre: number; negativi: number }[], mesi: string[], ultima: string | undefined) {
   const di = (m: string | undefined, f: (r: (typeof righe)[number]) => number) => { const r = righe.filter((x) => x.mese === m); return r.length ? sommaDi(r, f) : null; };
   return { perMese: mesi.map((m) => di(m, (r) => r.ferie)), oltre: di(ultima, (r) => r.oltre), negativi: di(ultima, (r) => r.negativi) };
+}
+
+// ───────────────────────── il costo del Conto economico, in testa alla scheda Costo ─────────────────────────
+
+/** Il costo dei dipendenti di un mese e di una station com'è nel Conto economico (`costoPersonaleAmazon`, solo SIC). */
+export type RigaCostoConto = { mese: string; ds: string; importo: number; fonte: FontePersonale };
+export type MeseCostoConto = {
+  mese: string;
+  /** null = il Conto economico non ce l'ha (o non per tutte le station) */
+  costo: number | null; fonte: FontePersonale | null;
+  /** la stima fatta dalle buste dello stesso mese; null = non c'è la busta */
+  stima: number | null;
+  /** stima meno costo, in euro e in % del costo; null se manca uno dei due */
+  differenza: number | null; pct: number | null;
+  /** station senza il costo in quel mese: il totale non si scrive */
+  mancano: string[];
+};
+const FONTE_CONTO: Record<FontePersonale, string> = { contabilità: "contabilità", consuntivo: "consuntivo (report delle paghe)", stima: "stima salvata in Costo del personale" };
+export const fonteConto = (f: FontePersonale | null) => (f ? FONTE_CONTO[f] : null);
+
+/**
+ * Mese per mese il costo dei dipendenti Amazon del Conto economico accanto alla stima delle buste (titolare 24/12/2026).
+ * Tutte le station = la somma delle sette, come nel Conto economico: le righe senza una station restano fuori anche qui. La
+ * busta di un mese e il costo di quel mese contano la stessa paga (quella del 27), quindi si confrontano mese con mese.
+ */
+export function mesiCostoConto(righe: RigaCostoConto[], stime: { mese: string; stima: number | null }[], station: string): MeseCostoConto[] {
+  const quali = station === "TUTTE" ? DS_FATTURATO : [dsAmazon(station)];
+  const mesi = [...new Set([...stime.map((s) => s.mese), ...righe.map((r) => r.mese)])].sort();
+  return mesi.map((mese) => {
+    const mie = righe.filter((r) => r.mese === mese && quali.includes(r.ds)), mancano = quali.filter((d) => !mie.some((r) => r.ds === d));
+    const costo = mancano.length ? null : mie.reduce((t, r) => t + r.importo, 0), stima = stime.find((s) => s.mese === mese)?.stima ?? null;
+    const differenza = costo === null || stima === null ? null : stima - costo;
+    return { mese, costo, fonte: costo === null ? null : mie[0].fonte, stima, differenza, pct: differenza === null || !costo ? null : (differenza / costo) * 100, mancano };
+  });
+}
+
+/** Da inizio anno, mele con mele: solo i mesi che hanno tutti e due i numeri. */
+export function totaleCostoConto(mesi: MeseCostoConto[]): { mesi: string[]; costo: number; stima: number } | null {
+  const con = mesi.filter((m) => m.differenza !== null);
+  return con.length ? { mesi: con.map((m) => m.mese), costo: sommaDi(con, (m) => m.costo), stima: sommaDi(con, (m) => m.stima) } : null;
+}
+
+const euroInteri = (x: number) => `${Math.round(x).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`;
+const chiSono = (station: string) => (station === "TUTTE" ? "i dipendenti Amazon" : `i dipendenti di ${station}`);
+/** La risposta in testa. `letto` false = il Conto economico in questo momento non si legge. */
+export function fraseCostoConto(m: MeseCostoConto | null, station: string, letto: boolean): string {
+  if (!letto) return "Il costo del Conto economico in questo momento non si legge: ricarica la pagina. Qui sotto resta la stima dalle buste.";
+  if (!m) return "Non ci sono ancora buste né costi per quest'anno.";
+  const quando = aMese(m.mese);
+  if (m.costo === null) return `Quanto sono costati ${quando} ${chiSono(station)} il Conto economico non lo sa ancora${station === "TUTTE" && m.mancano.length < DS_FATTURATO.length ? ` (manca ${elenco(m.mancano)})` : ""}. Qui sotto c'è la stima dalle buste.`;
+  const Quando = `${quando[0].toUpperCase()}${quando.slice(1)}`;
+  if (m.fonte === "stima") return `${Quando} ${chiSono(station)} costano circa ${euroInteri(m.costo)}: è ancora una stima, il consuntivo di quel mese non c'è.`;
+  return `${Quando} ${chiSono(station)} sono costati ${euroInteri(m.costo)}: ${m.fonte === "contabilità" ? "lo dice la contabilità" : "lo dice il consuntivo, dal report delle paghe"}.`;
+}
+/** Quanto distano, per quel mese, la stima dalle buste e il costo del Conto economico; null se non si possono confrontare. */
+export function fraseDistanza(m: MeseCostoConto | null): string | null {
+  if (!m || m.differenza === null || m.stima === null) return null;
+  const d = Math.round(m.differenza), due = m.fonte === "stima" ? " Sono due stime fatte in modo diverso: nessuna delle due è il costo vero." : "";
+  if (!d) return `La stima dalle buste di ${nomeMese(m.mese)} è uguale al costo del Conto economico.${due}`;
+  const p = Math.abs(m.pct ?? 0).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `La stima dalle buste di ${nomeMese(m.mese)} è ${euroInteri(m.stima)}: ${euroInteri(Math.abs(d))} in ${d > 0 ? "più" : "meno"} del costo del Conto economico (${d > 0 ? "+" : "−"}${p}%).${due}`;
 }
 
 // ───────────────────────── dopo le buste: cosa guardare, in fila ─────────────────────────
