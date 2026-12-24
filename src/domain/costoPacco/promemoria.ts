@@ -1,13 +1,17 @@
 /**
  * Promemoria dell'estrazione del portale Amazon (richiesta del titolare, 9/12/2026: "una notifica ogni volta che devo
- * scaricare"). Si scarica ogni settimana: il promemoria parte quando l'ultimo caricamento ha 7 giorni o più, al massimo
+ * scaricare"). Il giro si ricorda ogni giorno alle 14 e dopo 3 giorni i Controlli lo segnano da rifare (`giroFermo.ts`): questo
+ * avviso della sera, sul telefono, è il richiamo in più e parte quando l'ultimo caricamento ha 7 giorni o più, al massimo
  * una volta ogni 6 giorni. Oltre 45 giorni è urgente: dopo 60 giorni tra due estrazioni il portale ha già perso rotte.
  */
+import { giornoRoma } from "@/domain/telematica";
+import { giorniDalGiro } from "./giroFermo";
+
 export const OGNI_GIORNI = 7;
 export const URGENTE_GIORNI = 45;
 
 export function promemoriaPortale(o: { ora: Date; ultimoImport: Date | null; ultimoAvviso: Date | null }): { titolo: string; testo: string; urgente: boolean } | null {
-  const giorni = o.ultimoImport ? Math.floor((o.ora.getTime() - o.ultimoImport.getTime()) / 864e5) : null;
+  const giorni = giorniDalGiro(o.ultimoImport, giornoRoma(o.ora));
   if (giorni !== null && giorni < OGNI_GIORNI) return null;
   if (o.ultimoAvviso && o.ora.getTime() - o.ultimoAvviso.getTime() < 6 * 864e5) return null;
   const urgente = giorni === null || giorni >= URGENTE_GIORNI;

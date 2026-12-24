@@ -16,7 +16,7 @@ import { Esplodi } from "@/components/Esplodi";
 import { AnnoPrima } from "@/components/AnnoPrima";
 import { annoScelto, apriAnno } from "@/domain/annoDaAprire";
 import { oggiRoma } from "@/lib/compliance/dati";
-import { giorniDalGiro, giroFermo, quantoFa } from "@/domain/costoPacco/giroFermo";
+import { giorniDalGiro, pacchiFermi, quantoFa } from "@/domain/costoPacco/giroFermo";
 import { BarreClassifica } from "@/components/panoramica/Grafici";
 import { GraficoCpp } from "./Grafico";
 import { VISTE, vistaValida, eur, cpp, int, etichettaPeriodo, dataIt } from "./comune";
@@ -148,10 +148,10 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
       {testa}
       <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? "", mese: "" })} />
 
-      {giroFermo(giorniVecchi) && (
+      {pacchiFermi(v.copertura.a, oggiRoma()) && (
         <details className="rounded-control bg-warn-soft px-4 py-2.5 text-sm text-warn">
-          <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` e l'ultimo giro del portale è di ${quantoFa(giorniVecchi)}` : " e non risulta nessun giro del portale"}: fai il giro del portale.</summary>
-          <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Il giro si fa in Dati Amazon: chiedilo a chi lo segue." : <>Il giro si fa in <Link className="underline" href="/portale-amazon#giro">Dati Amazon</Link>.</>} Quali giorni rileggere lo decide il sito: DNR e resi si assestano in circa due settimane. Se passano più di 60 giorni tra due giri si perdono rotte.</p>
+          <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` e l'ultimo giro del portale è di ${quantoFa(giorniVecchi)}` : " e non risulta nessun giro del portale"}: {user.fuoriMenu?.includes("/portale-amazon") ? "serve il giro del portale, chiedilo a chi lo segue" : "fai il giro del portale"}.</summary>
+          <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Il giro si fa in Dati Amazon." : <>Il giro si fa in <Link className="underline" href="/portale-amazon#giro">Dati Amazon</Link>.</>} Quali giorni rileggere lo decide il sito: DNR e resi si assestano in circa due settimane. Se passano più di 60 giorni tra due giri si perdono rotte.</p>
         </details>
       )}
       {v.mesiSenzaPersonale.length > 0 && (

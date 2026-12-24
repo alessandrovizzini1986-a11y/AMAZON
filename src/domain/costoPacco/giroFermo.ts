@@ -16,7 +16,11 @@ export function giorniDalGiro(ultimo: Date | string | null | undefined, oggi: st
 
 /** Il giro va rifatto: mai fatto, o fatto tre giorni fa o prima. */
 export const giroFermo = (giorni: number | null): boolean => giorni === null || giorni >= GIORNI_GIRO_FERMO;
-/** I pacchi non arrivano dove dovrebbero: l'ultimo giorno che c'è è di più di tre giorni fa (la stessa regola del registro). */
-export const pacchiFermi = (giorniDaiPacchi: number): boolean => giorniDaiPacchi > GIORNI_GIRO_FERMO;
+/**
+ * I pacchi non arrivano dove dovrebbero: l'ultimo giorno che c'è è di più di tre giorni fa (la stessa regola del registro).
+ * Un giro fermato a metà (login, captcha) può aver già portato i pacchi: si dice «dati fermi» solo se lo sono davvero i pacchi.
+ * Nei festivi senza consegne Amazon manda lo stesso le righe, con zero pacchi (visto sui dati del 2026): non servono eccezioni.
+ */
+export const pacchiFermi = (ultimoGiorno: string, oggi: string): boolean => Math.round((Date.parse(oggi) - Date.parse(ultimoGiorno)) / 864e5) > GIORNI_GIRO_FERMO;
 /** «oggi», «ieri», «4 giorni fa», «mai». */
 export const quantoFa = (giorni: number | null): string => (giorni === null ? "mai" : giorni === 0 ? "oggi" : giorni === 1 ? "ieri" : `${giorni} giorni fa`);

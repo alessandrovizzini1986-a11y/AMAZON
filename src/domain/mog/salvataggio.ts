@@ -33,12 +33,12 @@ export const mogFermi = (conti: readonly ContoMog[], finoA: string): { station: 
 const elenco = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
 
 /** La frase sul salvataggio, uguale nelle tre pagine. `salvate` = quante righe ha tenuto il sito: non sostituisce mai un conto fatto più avanti nel mese. */
-export function fraseSalvataggioMog(x: { righe: number; salvate: number; saltate: readonly string[]; finoA: string }): string {
+export function fraseSalvataggioMog(x: { righe: number; salvate: number; saltate: readonly string[]; finoA: string; oggi: string }): string {
   const gm = `${x.finoA.slice(8, 10)}/${x.finoA.slice(5, 7)}`;
   return [
     x.salvate ? "Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG»." : "",
     x.salvate < x.righe ? `${x.salvate ? "Per qualche station resta" : "Resta"} il conto già salvato, che arriva più avanti nel mese.` : "",
-    x.saltate.length ? `Per ${elenco(x.saltate)} non l'ho salvato: il tracking dei somministrati non arriva ancora fino al ${gm}.` : "",
+    x.saltate.length && x.finoA > x.oggi ? `Il conto non l'ho salvato: il ${gm} deve ancora venire. Rifai il controllo quando il periodo è finito.` : x.saltate.length ? `Per ${elenco(x.saltate)} non l'ho salvato: il tracking dei somministrati non arriva ancora fino al ${gm}.` : "",
   ].filter(Boolean).join(" ");
 }
 

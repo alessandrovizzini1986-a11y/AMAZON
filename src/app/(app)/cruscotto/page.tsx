@@ -11,7 +11,7 @@ import { fraseMese, type IdDominio } from "@/domain/completezza";
 import { MeseIncompleto } from "@/components/MeseIncompleto";
 import { meseSpostato as meseSpostatoM } from "@/lib/mesi";
 import { oggiRoma } from "@/lib/compliance/dati";
-import { giorniDalGiro, giroFermo } from "@/domain/costoPacco/giroFermo";
+import { pacchiFermi } from "@/domain/costoPacco/giroFermo";
 import { RigheSuggerimento, Suggerimento } from "@/components/Suggerimento";
 import { datiCruscotto } from "@/lib/cruscotto";
 import { LETTURE, percheManca, type RigaCruscotto } from "@/domain/cruscotto";
@@ -115,7 +115,7 @@ export default async function CruscottoPage() {
     const d = mese - annoV, su = d > 0.005, giu = d < -0.005;
     return <span className={su ? "text-danger" : giu ? "text-ok" : "text-ink-muted"}>{nomeMese(um.mese)}: {eur(mese, 2)} {su ? "▲" : giu ? "▼" : "="} {su || giu ? `${eur(Math.abs(d), 2)} ${su ? "sopra" : "sotto"} l\u2019anno` : "come l\u2019anno"}</span>;
   };
-  const portaleFermo = !!cpp?.ultimoImport && giroFermo(giorniDalGiro(cpp.ultimoImport, oggiRoma()));
+  const portaleFermo = !!cpp && pacchiFermi(cpp.fineDati, oggiRoma());
   const t = c.totale;
   const righe = [...c.righe, t];
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });

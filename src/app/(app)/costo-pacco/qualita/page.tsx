@@ -31,7 +31,7 @@ export default async function QualitaPage() {
   const giorni = new Map<string, number>();
   for (const v of q.volumi) if (v.spediti > 0) giorni.set(`${v.stazione}|${v.data.slice(0, 7)}`, (giorni.get(`${v.stazione}|${v.data.slice(0, 7)}`) ?? 0) + 1);
   const giorniDa = giorniDalGiro(ultimo?.creatoIl, oggiRoma());
-  const vecchi = datiVecchi(giorniDa, Math.round((Date.parse(oggiRoma()) - Date.parse(cop.a)) / 864e5));
+  const vecchi = datiVecchi(giorniDa, cop.a, oggiRoma());
   const risposta = rispostaDati(q.anomalie, new Date(Date.parse(`${cop.a}T00:00:00Z`) - 27 * 864e5).toISOString().slice(0, 10), vecchi ? it(cop.a) : null), tipi = perTipo(q.anomalie);
   const settimane = [...new Set(rotte.map((r) => r.settimana))].sort().slice(-8);
   const dsR = [...new Set(rotte.map((r) => r.ds))].sort();
@@ -44,7 +44,7 @@ export default async function QualitaPage() {
         {risposta.segnali && <p className="mt-1 text-sm text-ink-muted">{risposta.segnali}</p>}
         {risposta.prima > 0 && <p className="mt-1 text-sm text-ink-muted">Più indietro {risposta.prima === 1 ? "c'è 1 giorno che non torna" : `ci sono ${risposta.prima.toLocaleString("it-IT")} casi che non tornano`}: sono nell&apos;elenco qui sotto.</p>}
         <p className="mt-1 text-sm">I pacchi arrivano fino al <b>{it(cop.a)}</b>. Ultimo giro del portale: {quantoFa(giorniDa)}.</p>
-        {vecchi && <p className="mt-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm"><b>I dati sono vecchi.</b> {vecchi === "pacchi" ? `I pacchi si fermano al ${it(cop.a)}, anche se il giro è stato fatto: forse le letture dei pacchi non sono riuscite. Rifai il giro del portale` : "Serve il giro del portale"}{user.fuoriMenu?.includes("/portale-amazon") ? "" : <> (<Link className="underline" href="/portale-amazon#giro">Dati Amazon</Link>)</>}: Amazon cancella le rotte dopo circa 92 giorni e non si recuperano più.</p>}
+        {vecchi && <p className="mt-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm"><b>I dati sono vecchi.</b> {vecchi === "pacchi" ? `I pacchi si fermano al ${it(cop.a)}, anche se il giro è stato fatto: forse le letture dei pacchi non sono riuscite. Rifai il giro del portale` : "Serve il giro del portale"}{user.fuoriMenu?.includes("/portale-amazon") ? " (chiedilo a chi lo segue)" : <> (<Link className="underline" href="/portale-amazon#giro">Dati Amazon</Link>)</>}: Amazon cancella le rotte dopo circa 92 giorni e non si recuperano più.</p>}
       </section>
 
       <section className="card p-4 md:p-5">

@@ -24,10 +24,11 @@ describe("Dati del portale: tornano?", () => {
     expect(rispostaDati(controlliQualita({ volumi, periodo: { da: "2026-01-01", a: "2026-01-01" } })).frase).not.toMatch(/[A-Z]{3}_/);
   });
   it("vecchi dal terzo giorno, o mai caricati, o con il giro fatto e i pacchi fermi", () => {
-    expect([datiVecchi(2, 3), datiVecchi(3, 1), datiVecchi(null, 1)]).toEqual([null, "giro", "giro"]);
-    expect(datiVecchi(0, 4)).toBe("pacchi");
-    expect(datiVecchi(0, 21)).toBe("pacchi"); // giro di oggi riuscito a metà: i pacchi si fermano a tre settimane fa
-    expect(datiVecchi(20, 21)).toBe("giro");
+    const d = (giro: number | null, pacchi: string) => datiVecchi(giro, pacchi, "2026-11-24");
+    expect([d(2, "2026-11-21"), d(3, "2026-11-20"), d(null, "2026-11-20")]).toEqual([null, "giro", "giro"]);
+    expect([d(0, "2026-11-20"), d(0, "2026-11-03")]).toEqual(["pacchi", "pacchi"]); // giro fatto oggi, ma i pacchi non sono arrivati
+    // il giro si è fermato a metà per tre giorni (login, captcha) ma i pacchi li aveva già portati: i dati non sono vecchi
+    expect([d(3, "2026-11-23"), d(null, "2026-11-23")]).toEqual([null, null]);
     expect([quantoFa(0), quantoFa(1), quantoFa(3), quantoFa(null)]).toEqual(["oggi", "ieri", "3 giorni fa", "mai"]);
   });
 

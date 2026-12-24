@@ -38,6 +38,12 @@ describe("la Verifica dell'ufficio salva il conto del monte ore", () => {
     expect(b).toMatch(/const m = mogDaSalvare\(conti,[\s\S]{0,200}salvaEsitiMog\(\{ mese, righe: m\.righe/);
     expect([b.includes("manda(true)"), b.includes("await manda(false)")]).toEqual([true, true]);
   });
+  it("un giorno che deve ancora venire si dice, senza dare la colpa al tracking", () => {
+    // gennaio 2027 finisce di domenica: sabato 30 il tracking arriva fino in fondo, ma il mese non è finito
+    expect(fraseSalvataggioMog({ righe: 0, salvate: 0, saltate: ["DER1"], finoA: "2027-01-31", oggi: "2027-01-30" })).toBe("Il conto non l'ho salvato: il 31/01 deve ancora venire. Rifai il controllo quando il periodo è finito.");
+    const b = leggi("src/app/(app)/presenze/BloccoMog.tsx");
+    expect([b.includes("futuro && "), b.includes("const da = intere.map(")]).toEqual([true, true]);
+  });
   it("un tracking a metà si dice sopra i numeri, station per station", () => {
     const conti = [conto("DER1", A, 14, 4), conto("DER2", B, 30, 4), conto("DLO5", A, 14, 4), { station: "DLO2", esiti: [], fino: null }];
     expect(mogFermi(conti, "2026-11-30")).toEqual([{ station: "DER1", fino: "2026-11-14" }, { station: "DLO5", fino: "2026-11-14" }, { station: "DLO2", fino: null }]);
@@ -76,10 +82,10 @@ describe("la Verifica dell'ufficio salva il conto del monte ore", () => {
     expect([siFermaPrima("2026-12-24", "2026-12-27", "DER1"), siFermaPrima("2026-12-23", "2026-12-27", "DER1"), siFermaPrima("2026-12-18", "2026-12-20", "DER1"), siFermaPrima("2026-12-19", "2026-12-20", "DER1")]).toEqual([false, true, true, false]);
   });
   it("la frase dice cosa è stato salvato e cosa no", () => {
-    expect(fraseSalvataggioMog({ righe: 5, salvate: 5, saltate: [], finoA: "2026-11-30" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG».");
-    expect(fraseSalvataggioMog({ righe: 5, salvate: 0, saltate: [], finoA: "2026-11-15" })).toBe("Resta il conto già salvato, che arriva più avanti nel mese.");
-    expect(fraseSalvataggioMog({ righe: 5, salvate: 3, saltate: ["DER1", "DLO2"], finoA: "2026-11-30" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG». Per qualche station resta il conto già salvato, che arriva più avanti nel mese. Per DER1 e DLO2 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
-    expect(fraseSalvataggioMog({ righe: 0, salvate: 0, saltate: ["DER1"], finoA: "2026-11-30" })).toBe("Per DER1 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
+    expect(fraseSalvataggioMog({ righe: 5, salvate: 5, saltate: [], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG».");
+    expect(fraseSalvataggioMog({ righe: 5, salvate: 0, saltate: [], finoA: "2026-11-15", oggi: "2026-12-01" })).toBe("Resta il conto già salvato, che arriva più avanti nel mese.");
+    expect(fraseSalvataggioMog({ righe: 5, salvate: 3, saltate: ["DER1", "DLO2"], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG». Per qualche station resta il conto già salvato, che arriva più avanti nel mese. Per DER1 e DLO2 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
+    expect(fraseSalvataggioMog({ righe: 0, salvate: 0, saltate: ["DER1"], finoA: "2026-11-30", oggi: "2026-12-01" })).toBe("Per DER1 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
   });
   it("solo l'ufficio: un operations non riceve la tariffa e non salva; un errore non fa sembrare fallita la verifica", () => {
     const v = leggi("src/app/(app)/presenze/verifica/VerificaClient.tsx");

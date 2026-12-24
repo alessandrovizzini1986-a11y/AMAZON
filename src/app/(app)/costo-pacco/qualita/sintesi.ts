@@ -54,11 +54,11 @@ export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: strin
 }
 
 /**
- * I dati sono vecchi? «giro» = l'ultimo è di tre giorni fa o più; «pacchi» = il giro è stato fatto, ma i pacchi si fermano
- * prima (un giro risulta fatto anche se le letture dei pacchi non sono riuscite); null = no. La soglia è quella di tutto il sito
+ * I dati sono vecchi? «giro» = i pacchi sono fermi e l'ultimo giro è di tre giorni fa o più; «pacchi» = i pacchi sono fermi
+ * anche se il giro è stato fatto (le letture dei pacchi possono non essere riuscite); null = i pacchi ci sono. La soglia è quella di tutto il sito
  * (`giroFermo.ts`).
  */
-export function datiVecchi(giorniDalGiro: number | null, giorniDaiPacchi: number): "giro" | "pacchi" | null {
-  if (giroFermo(giorniDalGiro)) return "giro";
-  return pacchiFermi(giorniDaiPacchi) ? "pacchi" : null;
+export function datiVecchi(giorniDalGiro: number | null, pacchiFinoAl: string, oggi: string): "giro" | "pacchi" | null {
+  if (!pacchiFermi(pacchiFinoAl, oggi)) return null;
+  return giroFermo(giorniDalGiro) ? "giro" : "pacchi";
 }

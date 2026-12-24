@@ -175,7 +175,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
         if (salvaMog && contiMog.length) try {
           const m = mogDaSalvare(contiMog, { finoA: a, oggi: oggiIso(), tariffa: tariffa ?? 0 });
           const salvate = m.righe.length ? (await salvaEsitiMog({ mese: p.mese, righe: m.righe, finoA: a, automatico: true })).salvate : 0;
-          setMog([fraseDelMog, fraseSalvataggioMog({ righe: m.righe.length, salvate, saltate: m.saltate, finoA: a })].filter(Boolean).join(" "));
+          setMog([fraseDelMog, fraseSalvataggioMog({ righe: m.righe.length, salvate, saltate: m.saltate, finoA: a, oggi: oggiIso() })].filter(Boolean).join(" "));
         } catch { setAvvisi((xs) => [...xs, MOG_NON_SALVATO]); }
       } else setEsito("Controllo fatto. Non hai il permesso di salvare le richieste.");
     } catch (x) {

@@ -61,10 +61,11 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   // si salvano solo le station con il tracking arrivato fino al giorno controllato, come nella Verifica (titolare 24/12/2026):
   // con un tracking fermo a metà le ore che mancano sembrerebbero un'integrazione da pagare
   const fermi = mogFermi(conti, finoAEff), nonLette = STATIONS_COSTI.filter((s) => !conti.some((c) => c.station === s));
+  const oggi = giornoRoma(new Date()), futuro = finoAEff > oggi;
   const manda = async (automatico: boolean) => {
-    const m = mogDaSalvare(conti, { finoA: finoAEff, oggi: giornoRoma(new Date()), tariffa: mog.tariffa });
+    const m = mogDaSalvare(conti, { finoA: finoAEff, oggi, tariffa: mog.tariffa });
     const salvate = m.righe.length ? (await salvaEsitiMog({ mese, righe: m.righe, finoA: finoAEff, automatico })).salvate : 0;
-    return { salvate, testo: fraseSalvataggioMog({ righe: m.righe.length, salvate, saltate: m.saltate, finoA: finoAEff }) };
+    return { salvate, testo: fraseSalvataggioMog({ righe: m.righe.length, salvate, saltate: m.saltate, finoA: finoAEff, oggi }) };
   };
   const mandati = useRef("");
   useEffect(() => {
@@ -148,17 +149,20 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
       {modo === "finemese" && (() => {
         // titolare 20/12/2026: dopo l'invio Adecco scrive «questo te lo addebitiamo» e si rimedia mettendo ferie o assenze non
         // giustificate. Qui lo si vede prima: chi è sotto, di quante ore, e in quali giorni vuoti del tracking scriverle
-        const da = esiti.map((e) => ({ e, d: daChiudere(e) })).filter((x): x is { e: EsitoMog; d: NonNullable<ReturnType<typeof daChiudere>> } => !!x.d).sort((a, b) => a.e.station.localeCompare(b.e.station) || b.d.ore - a.d.ore);
+        // chi sta in una station con il tracking a metà non si conta: gli mancano giorni non ancora scritti, non ore da chiudere
+        const intere = esiti.filter((e) => !fermi.some((f) => f.station === e.station));
+        const da = intere.map((e) => ({ e, d: daChiudere(e) })).filter((x): x is { e: EsitoMog; d: NonNullable<ReturnType<typeof daChiudere>> } => !!x.d).sort((a, b) => a.e.station.localeCompare(b.e.station) || b.d.ore - a.d.ore);
         // senza nessun tracking dei somministrati il conto non c'è: non è «nessuno è sotto»
         if (!esiti.length) return <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn"><b>Prima di mandare i tracking:</b> non ho letto nessun tracking dei somministrati di questo mese, quindi il conto del monte ore non si può fare.</p>;
         // «possono partire» solo se il conto c'è per tutte le station e arriva a fine mese
-        if (!da.length && (fermi.length || nonLette.length)) return <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn"><b>Prima di mandare i tracking:</b> nei tracking che ho letto nessun somministrato è sotto il monte ore, ma il conto non è completo.{nonLette.length > 0 && ` Manca il tracking dei somministrati di ${nonLette.join(", ")}.`}</p>;
+        const incompleto = [futuro && "il mese non è ancora finito", fermi.length > 0 && `${fermi.map((f) => f.station).join(", ")} non ${fermi.length === 1 ? "è contata" : "sono contate"} perché il tracking si ferma prima`, nonLette.length > 0 && `manca il tracking dei somministrati di ${nonLette.join(", ")}`].filter(Boolean).join("; ");
+        if (!da.length && incompleto) return <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn"><b>Prima di mandare i tracking:</b> nei tracking completi nessun somministrato è sotto il monte ore, ma il conto non è completo: {incompleto}.</p>;
         if (!da.length) return <p className="rounded-control bg-ok-soft px-4 py-2 text-sm text-ok"><b>Prima di mandare i tracking:</b> nessun somministrato è sotto il monte ore. Per il MOG i tracking possono partire.</p>;
         const ore = da.reduce((t, x) => t + x.d.ore, 0), costo = da.reduce((t, x) => t + x.e.costo, 0);
         const gg = (v: string[]) => v.map((d) => String(Number(d.slice(8)))).join(", ");
         return (
           <div id="mog-prima" className="scroll-mt-28 rounded-control border border-warn/40 bg-warn-soft p-3 text-sm">
-            <p><b>Prima di mandare i tracking ad Adecco:</b> {da.length} {da.length === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per {h(ore)} ore. Se i tracking partono così, Adecco addebita circa <b>{eur(costo)} €</b> di integrazione. Si chiude prima: le ore mancanti si scrivono nel tracking come ferie o assenza non giustificata, nei giorni vuoti. Poi ricarica il tracking e rifai il controllo: questo riquadro deve diventare verde.</p>
+            <p><b>Prima di mandare i tracking ad Adecco:</b> {da.length} {da.length === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per {h(ore)} ore. Se i tracking partono così, Adecco addebita circa <b>{eur(costo)} €</b> di integrazione. Si chiude prima: le ore mancanti si scrivono nel tracking come ferie o assenza non giustificata, nei giorni vuoti. Poi ricarica il tracking e rifai il controllo: questo riquadro deve diventare verde.{incompleto && ` Il conto non è completo: ${incompleto}.`}</p>
             <div className="mt-2 overflow-x-auto"><table className="table-base text-xs" data-tabella-intera>
               <thead><tr><th>DS</th><th>Lavoratore</th><th>Stato</th><th className="text-right">Ore mancanti</th><th>Giorni vuoti del mese (lun–sab)</th><th className="text-right">€ se parte così</th></tr></thead>
               <tbody>{da.map(({ e, d }) => <tr key={`${e.station}|${e.cf}|${e.nome}`}><td>{e.station}</td><td>{e.nome}</td><td><span className={TONO[e.stato]}>{e.stato === "ZERO ORE" ? "nessuna riga nel tracking" : "sotto MOG"}</span></td><td className="text-right font-mono">{h(d.ore)}</td><td>{e.stato === "ZERO ORE" ? "tutti i giorni del contratto nel mese" : d.giorniVuoti.length ? gg(d.giorniVuoti) : "nessuno: controllare le ore scritte"}</td><td className="text-right font-mono">{eur(e.costo)}</td></tr>)}</tbody>
