@@ -177,7 +177,7 @@ Come fa il sito a saperlo:
 
 Cosa puoi fare:
 
-- **Giustifica / Conferma / Riapri**, con una nota, come per le notti. Le giustificate restano in elenco ma non contano nei numeri. Ogni cambio resta nel registro attività. Una sosta già guardata resta di chi era quando l'hai guardata, anche se poi il log viene corretto: al massimo si aggiornano gli orari.
+- **Giustifica / Conferma / Riapri**, con una nota, come per le notti. Le giustificate restano in elenco ma non contano nei numeri. Ogni cambio resta scritto in «Chi ha fatto cosa». Una sosta già guardata resta di chi era quando l'hai guardata, anche se poi il log viene corretto: al massimo si aggiornano gli orari.
 - **Autista per autista**: quante soste, quanto tempo e in quanti giorni nel mese, con lo scarico in Excel.
 - Le soste si cercano ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Se il log arriva tardi, o correggi un nome e lo ricarichi, il sito rifà anche i giorni più vecchi, un mese per volta, finché ha i loro percorsi. Le soste restano nel sito 24 mesi, anche quando la telematica cancella i percorsi (dopo 120 giorni). Non parte nessun avviso.
 - Minuti, metri e station si cambiano in [Configurazione](/config), «Soste del giro». Si possono aggiungere station Amazon, ma lì chi guidava non si sa: si trovano solo le soste lunghe, e si contano a parte da quelle di GLS.
@@ -196,4 +196,4 @@ Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *termina
 
 - **Situazione** (tabellina in alto e filtro, di base *Solo attivi*): *assegnato* e *a rotazione* come scritto nei file; *scorta* per scorta, backup, scatole e uffici; *dismesso* quando stato o note dicono rotto, spedito, restituito, smarrito, furto, batteria, da cessare o da bloccare; dove lo stato manca (DER2, DLZ2) conta l'assegnatario. Il resto è *attivo, stato non indicato*: da completare nei file delle station.
 - **Comanda Wind**: se per Wind la SIM (o il noleggio del telefono) è *Attivo*, non è mai dismessa, anche se le note della station dicono il contrario.
-- **Correggere a mano**: sotto il badge della situazione c'è una tendina (chi carica i file). La scelta vince sul calcolo, il badge mostra ✎, resta anche dopo un nuovo caricamento e finisce nel registro attività; *Dai file* la riporta al calcolo automatico.
+- **Correggere a mano**: sotto il badge della situazione c'è una tendina (chi carica i file). La scelta vince sul calcolo, il badge mostra ✎, resta anche dopo un nuovo caricamento e resta scritta in «Chi ha fatto cosa»; *Dai file* la riporta al calcolo automatico.

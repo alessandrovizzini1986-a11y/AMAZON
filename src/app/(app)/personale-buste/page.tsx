@@ -129,7 +129,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
           <Link className={gls ? "btn-primary" : "btn-secondary"} href={`/personale-buste?cliente=gls&scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>GLS</Link>
           <a className="btn-secondary ml-auto" href={`/api/personale/buste${gls ? "?cliente=gls" : ""}`}>Scarica Excel</a>
         </div>
-        <div className="[&>nav]:!mb-0"><Tabs etichetta="Schede di Buste paga" attiva={url({ scheda })} schede={SCHEDE.filter(([id]) => !(gls && SOLO_AMAZON.includes(id))).map(([id, nome]) => ({ href: url({ scheda: id }), label: nome }))} /></div>
+        <div className="[&>nav]:!mb-0"><Tabs etichetta="Pagine di «Costi, ferie e multe»" posto="sotto" attiva={url({ scheda })} schede={SCHEDE.filter(([id]) => !(gls && SOLO_AMAZON.includes(id))).map(([id, nome]) => ({ href: url({ scheda: id }), label: nome }))} /></div>
         {anni.length > 1 && SCHEDA_CLIENT[scheda] && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Anno"><span className="mr-1 text-xs font-semibold text-ink-muted">Anno</span>{anni.map((a) => <Link key={a} href={url({ anno: a })} className={pill(anno === a)}>{a}</Link>)}</div>}
       </div>
       <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}{SCHEDA_CLIENT[scheda] ? ` · ${anno}` : ""}</span><Guida {...GUIDE[scheda]} /></h2>

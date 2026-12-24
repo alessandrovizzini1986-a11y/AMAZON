@@ -90,7 +90,6 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
 
       {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
       <div className="-mt-2 flex flex-wrap gap-2 text-sm print:hidden">
-        <Link href="/cruscotto" className="btn-secondary">Cruscotto, station per station</Link>
         <Link href="/home" className="btn-secondary">Da fare</Link>
       </div>
 
@@ -144,7 +143,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
             </Link>
           ))}
         </div>
-        <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">Controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon nella scorecard.</p>
+        <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon nella scorecard.</p>
       </section>
 
       <section aria-label="Le station">

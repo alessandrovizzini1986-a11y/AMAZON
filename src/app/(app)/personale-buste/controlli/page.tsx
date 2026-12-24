@@ -334,7 +334,6 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
       <PageHeader pagina="/personale-buste/controlli" title="Controlli sulle buste" subtitle="Sei controlli fatti sui cedolini in archivio, senza altri file. Scegli il controllo, poi la station. Tocca la “i” accanto a un titolo o a un numero per sapere cosa stai guardando, da dove arriva e come è calcolato. Li vedi solo tu." />
       <nav aria-label="Controlli" className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
           {VISTE.map(([v, l, d]) => <Link key={v} href={url({ vista: v })} title={d} aria-current={vista === v ? "page" : undefined} className={pill(vista === v)}>{l}</Link>)}
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Station">

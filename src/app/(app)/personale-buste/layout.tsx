@@ -8,7 +8,7 @@ import { SchedeSezione } from "../SchedeSezione";
 export default function BusteLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <SchedeSezione sez="buste" esatte={["/personale-buste"]} soloSu={["/personale-buste", "/personale-buste/archivio", "/personale-buste/tredicesime", "/personale-buste/controlli"]} />
+      <SchedeSezione sez="buste" esatte={["/personale-buste"]} conSotto={{ "/personale-buste/archivio": ["/personale-buste/tredicesime"] }} soloSu={["/personale-buste", "/personale-buste/archivio", "/personale-buste/tredicesime", "/personale-buste/controlli"]} />
       {children}
     </>
   );

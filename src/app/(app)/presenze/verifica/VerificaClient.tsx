@@ -316,7 +316,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
 
       {file.length > 0 && (
         <section className="card overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">Cosa ho letto<Guida cosa="Per ogni station, quali file ha trovato la verifica: tracking SIC e STD, tracking del mese prima, giorni con e senza CSV di Amazon." da="I file caricati in Archivio file." come="«Manca» in rosso = il file non c'è e quel controllo non si può fare. Senza il tracking del mese prima la settimana a cavallo dei due mesi può non essere controllata." perche="Prima di fidarti del risultato guarda che la verifica abbia letto tutto." /></h2>
+          <h2 className="mb-2 text-[19px] font-semibold">Cosa ho letto<Guida cosa="Per ogni station, quali file ha trovato la verifica: tracking SIC e STD, tracking del mese prima, giorni con e senza CSV di Amazon." da="I file delle presenze caricati in Archivio file." come="«Manca» in rosso = il file non c'è e quel controllo non si può fare. Senza il tracking del mese prima la settimana a cavallo dei due mesi può non essere controllata." perche="Prima di fidarti del risultato guarda che la verifica abbia letto tutto." /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th>Tracking SIC</th><th>Tracking STD</th><th>Mese prima</th><th>{ops ? "Giorni con i pacchi di Amazon" : "Giorni con CSV Amazon"}</th><th>{ops ? "Giorni senza pacchi" : "Giorni senza CSV"}</th></tr></thead>
             <tbody>{file.map((f) => (

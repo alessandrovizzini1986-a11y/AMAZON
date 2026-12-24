@@ -71,7 +71,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/conto-economico", label: "Quanto ci resta", icon: "euro", perm: "costi.view", descr: "ricavi, costi e guadagno del mese: Amazon e GLS", prima: "Conto economico" },
       // dal 23/12/2026 una voce sua (prima un pulsante nel Conto economico): vale per i due appalti, si sceglie nella pagina
       { href: "/conto-economico/rotta", label: "Quanto costa una rotta", short: "Costo di una rotta", icon: "map", perm: "costi.view", descr: "e di cosa è fatto quel costo: Amazon o GLS" },
-      { href: "/costi", label: "Costo del personale Amazon", icon: "users", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "riepilogo mesi", prima: "Costo del personale / Costi del personale" },
+      { href: "/costi", label: "Costo del personale Amazon", icon: "users", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "riepilogo mesi", prima: "Costi del personale / Costo del personale" },
       // dal 17/12/2026 schede di «Costo del personale» (titolare: una porta sola per il costo delle persone)
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze", sez: "costi" },
       { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)", sez: "costi" },
@@ -99,7 +99,7 @@ export const GRUPPI: Gruppo[] = [
     ],
   },
   {
-    id: "flotta", label: "Mezzi", icon: "fleet", descr: "bastano, elenco, da restituire, dove sono, telefoni", voci: [
+    id: "flotta", label: "Mezzi", icon: "fleet", descr: "bastano, dove sono, da restituire", voci: [
       // la risposta che tutti cercavano qui e stava in Oggi: resta anche una scheda di «Tutta l'azienda» (`sez`)
       { href: "/panoramica/mezzi", label: "Bastano i furgoni?", short: "Mezzi", icon: "dashboard", perm: "dashboard.station", descr: "quanti ne servono e quanti ne abbiamo", sez: "panoramica", prima: "Panoramica dei mezzi" },
       // dal 18/12/2026 una voce sola per l'elenco con le sue schede (giro del sito, punto 10)
@@ -263,6 +263,14 @@ export const nascostiElenchi = (user: { nascosti?: string[]; fuoriMenu?: string[
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);
 
 /**
+ * Pagine uscite dal menu che una persona aveva già tra le voci nascoste: in Utenti restano una spunta, così salvando il resto del menu
+ * non si riaprono da sole, e si possono riaprire apposta.
+ */
+export const nascosteFuoriMenu = (nascosti: string[]): { href: string; label: string }[] => PAGINE_INTERNE.filter((p) => nascosti.includes(p.href)).map((p) => ({ href: p.href, label: p.label }));
+/** Le voci nascoste da salvare: quelle non spuntate, tra le voci del ruolo e le pagine uscite dal menu che erano già nascoste. */
+export const nascostiDaSalvare = (role: Role, prima: string[], visibili: Set<string>): string[] => [...vociDelRuolo(role).flatMap((g) => g.items.map((i) => i.href)), ...nascosteFuoriMenu(prima).map((p) => p.href)].filter((h) => !visibili.has(h));
+
+/**
  * A quale voce di menu appartiene una pagina (quella con il percorso più lungo che combacia): è l'unità della statistica d'uso.
  * Le pagine fuori menu finiscono sotto "altro:/primo-pezzo".
  */
@@ -337,6 +345,7 @@ export const nomeVoce = (href: string): string => postoNelMenu(href)?.voce ?? hr
 export function bloccato(pathname: string, nascosti: string[]): boolean {
   if (!nascosti.length) return false;
   // la chiamata delle posizioni è della mappa, non della prova di accesso ai portali (/telematica)
+  if (nascosti.includes("/telematica") && /^\/api\/telematica\/posizioni(\/|$)/.test(pathname)) return true; // chi l'aveva nascosta non le riceveva: resta così
   const p = (pathname.startsWith("/api/") ? pathname.slice(4) : pathname).replace(/^\/telematica\/posizioni(?=\/|$)/, "/telematica/mappa");
   let voce: string | null = null;
   for (const h of TUTTI_GLI_HREF) if ((p === h || p.startsWith(`${h}/`)) && (!voce || h.length > voce.length)) voce = h;

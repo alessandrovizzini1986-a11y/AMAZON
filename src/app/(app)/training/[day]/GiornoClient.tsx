@@ -80,7 +80,7 @@ export function GiornoClient(props: {
       {props.prima && (
         <div className="card border-dashed p-5 text-center">
           <p className="text-lg font-semibold">Si parte {props.prima.toLowerCase()} alle 9:00</p>
-          <p className="mt-1 text-sm text-ink-muted">Puoi già leggere le sezioni del vademecum qui sopra. Le spunte contano dal primo giorno.</p>
+          <p className="mt-1 text-sm text-ink-muted">Puoi già leggere le istruzioni qui sopra. Le spunte contano dal primo giorno.</p>
         </div>
       )}
 
@@ -206,7 +206,7 @@ function AggiungiExtra({ day, opzioni, onFatto }: { day: number; opzioni: string
         <label className="flex flex-col gap-1 text-sm"><span className="label">Durata (minuti)</span><input className="input" inputMode="numeric" value={f.durata} onChange={(e) => setF({ ...f, durata: e.target.value })} /></label>
       </div>
       <label className="flex flex-col gap-1 text-sm"><span className="label">Testo</span><textarea className="input min-h-[90px]" value={f.testo} onChange={(e) => setF({ ...f, testo: e.target.value })} /></label>
-      <label className="flex flex-col gap-1 text-sm"><span className="label">Sezioni del vademecum (facoltative, separate da virgola: 04-multe-albero-template o 04-multe-albero-template#ancora)</span>
+      <label className="flex flex-col gap-1 text-sm"><span className="label">Sezioni delle istruzioni (facoltative, separate da virgola: 04-multe-albero-template o 04-multe-albero-template#ancora)</span>
         <input className="input" list="t-sezioni" value={f.sezioni} onChange={(e) => setF({ ...f, sezioni: e.target.value })} />
         <datalist id="t-sezioni">{opzioni.map((o) => <option key={o} value={o} />)}</datalist>
       </label>

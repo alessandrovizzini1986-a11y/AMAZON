@@ -70,18 +70,18 @@ async function calcola(oggi: string) {
   const meseA = oggi.slice(0, 7), meseDa = meseSpostato(meseA, -11);
   const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual, stazioniDb] = await Promise.all([
     datiCruscotto(oggi),
-    tenta("Conto economico", () => contoUltimiMesi(oggi), []), // la stessa lettura del Cruscotto, fatta una volta sola
+    tenta("conto economico", () => contoUltimiMesi(oggi), []), // la stessa lettura del Cruscotto, fatta una volta sola
     tenta("rotte fatturate", () => rotteDsMese(meseDa, meseA), new Map<string, number>()),
     tenta("Controlli", () => semaforiTenuti(), null),
     tenta("Da fare", () => codaDecisioni(oggi), null),
     tenta("Registro di completezza", () => registroCompletezza(oggi), null),
-    tenta("Persone per le rotte", () => fabbisognoPersone(oggi), null),
-    tenta("Archivio buste", () => righeRecapBuste(meseDa, { rilancia: true }), []),
+    tenta("persone che servono per le rotte", () => fabbisognoPersone(oggi), null),
+    tenta("cedolini in archivio", () => righeRecapBuste(meseDa, { rilancia: true }), []),
     tenta("ROL ed ex festività", () => rolExfInScadenza(oggi), null),
     tenta("carico delle scadenze", () => caricoScadenze(oggi), null),
     tenta("scadenze dei mezzi", () => scadenzeMezzi(), []),
     tenta("rotte contro forecast", () => rotteForecastSettimana(oggi), null),
-    tenta("Costo per pacco", () => riassuntoCruscotto(oggi), null),
+    tenta("costo per pacco", () => riassuntoCruscotto(oggi), null),
     tenta("noleggiatori", () => db.vehicle.groupBy({ by: ["leasingCompany"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } }), []),
     tenta("scorecard di Amazon", () => qualitaStazioni(8), null),
     // per i collegamenti alle pagine che filtrano per id della station (Mezzi, Situazione per stazione, Telematica)

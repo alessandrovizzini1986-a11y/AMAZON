@@ -76,7 +76,7 @@ export async function aggiungiExtra(input: z.infer<typeof extra>) {
   if (!getPiano().giorni.some((g) => g.day === x.day)) return { errore: "Giorno inesistente." };
   const { indice } = indiceVademecum();
   const sbagliate = x.sezioni.filter((s) => { const [slug, anc] = s.split("#"); return !indice.has(slug) || (anc && !indice.get(slug)!.has(anc)); });
-  if (sbagliate.length) return { errore: `Sezioni del vademecum inesistenti: ${sbagliate.join(", ")}` };
+  if (sbagliate.length) return { errore: `Sezioni delle istruzioni inesistenti: ${sbagliate.join(", ")}` };
   const r = await db.trainingExtra.create({ data: { ...x, createdBy: user.id } });
   await audit({ userId: user.id, action: "training.extra.crea", entity: "TrainingExtra", entityId: r.id, meta: { day: x.day, tipo: x.tipo } });
   revalidatePath("/training", "layout");

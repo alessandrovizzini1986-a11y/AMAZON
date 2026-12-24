@@ -179,7 +179,7 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
               <tfoot><tr className="font-bold"><td>Totale</td><td className="text-right tabular-nums">{inArrivo.certificati.length}</td><td className="text-right tabular-nums">{inArrivo.station.reduce((a, s) => a + s.brevi, 0)}</td><td className="text-right tabular-nums">{new Set(inArrivo.certificati.map((c) => c.cf)).size}</td></tr></tfoot>
             </table>
           </div>
-          <p className="mt-2 text-sm">La riduzione della carenza dal quarto evento è in <Link className="font-semibold text-brand underline" href={`/personale-buste/controlli?vista=carenza&station=tutte&anno=${oggi.slice(0, 4)}`}>Controlli sulle buste → Carenza di malattia</Link>.</p>
+          <p className="mt-2 text-sm">La riduzione della carenza dal quarto evento è in <Link className="font-semibold text-brand underline" href={`/personale-buste/controlli?vista=carenza&station=tutte&anno=${oggi.slice(0, 4)}`}>Buste paga → Controlli → Carenza</Link>.</p>
         </Esplodi>
 
         <Esplodi id="tracking" aperto={!!sp.mese} titolo="Tracking contro certificati" riassunto={gg ? `${meseNome(mese!)}, giorno per giorno: ${gg.senzaCertificato.length} con malattia senza certificato, ${gg.lavoroConCertificato.length} con giorni lavorati durante un certificato, ${gg.altraAssenza.length} con ferie o permesso al posto della malattia` : conf ? `${meseNome(mese!)}: ${conf.conMalattia} persone con malattia nel tracking, ${conf.senzaCertificato.length} senza certificato, ${conf.senzaOre.length} con certificato e zero ore` : "nessun tracking nel sito"}>

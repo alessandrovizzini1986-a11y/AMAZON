@@ -164,7 +164,7 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
             </div>
             {!scelto && notaRicavo && <p className="text-xs text-ink-muted">{notaRicavo}</p>}
             <p className="flex items-center text-xs text-ink-muted">I ritiri non sono pacchi consegnati: non entrano nel conto{vista && tot && !scelto ? ` (nel periodo ${num(tot.ritiri)} ritiri fatti)` : rigaScelta?.p ? ` (nel mese ${num(rigaScelta.p.ritiri)} ritiri fatti)` : ""}.
-              <Guida cosa="I cinque numeri del costo per pacco di GLS: costo per pacco affidato e consegnato, ricavo per pacco affidato e consegnato, e quanto resta." da="Costi e ricavi: il conto economico di GLS (contabilità, e dove manca le stime di Costo del personale GLS), gli stessi di «Quanto costa una rotta». Pacchi: i mandati GLS, gli stessi totali di Com'è andata GLS." come="Costi del mese ÷ pacchi affidati e ÷ pacchi consegnati (consegnati a mano più GLS Point). Lo stesso per i ricavi. Resta = ricavo − costo per pacco consegnato. La media è costi sommati ÷ pacchi sommati dei mesi buoni, non la media delle medie." perche="Per sapere se un pacco di GLS si paga da solo, e per confrontarlo con un pacco di Amazon con gli stessi cinque numeri." />
+              <Guida cosa="I cinque numeri del costo per pacco di GLS: costo per pacco affidato e consegnato, ricavo per pacco affidato e consegnato, e quanto resta." da="Costi e ricavi: il conto economico di GLS (contabilità, e dove manca le stime di Costo del personale GLS), gli stessi di «Quanto costa una rotta». Pacchi: i mandati GLS, gli stessi totali di «Com'è andata GLS»." come="Costi del mese ÷ pacchi affidati e ÷ pacchi consegnati (consegnati a mano più GLS Point). Lo stesso per i ricavi. Resta = ricavo − costo per pacco consegnato. La media è costi sommati ÷ pacchi sommati dei mesi buoni, non la media delle medie." perche="Per sapere se un pacco di GLS si paga da solo, e per confrontarlo con un pacco di Amazon con gli stessi cinque numeri." />
             </p>
           </section>
 
@@ -193,7 +193,7 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
             <table className="table-base text-sm" data-tabella="larga" data-tabella-intera>
               <thead><tr>
                 <th>Mese</th>
-                <ThSpiegato className="text-right" cosa="Pacchi che GLS ci ha dato da consegnare nel mese." da="I mandati di GLS (colonna delle consegne affidate), gli stessi di Com'è andata GLS.">Affidati</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Pacchi che GLS ci ha dato da consegnare nel mese." da="I mandati di GLS (colonna delle consegne affidate), gli stessi di «Com'è andata GLS».">Affidati</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Pacchi consegnati: a mano più quelli lasciati al GLS Point." da="I mandati di GLS.">Consegnati</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Quanti pacchi affidati sono stati consegnati." come="Consegnati ÷ affidati.">Cons. %</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Ritiri fatti nel mese. Non entrano nel costo per pacco." da="I mandati di GLS.">Ritiri</ThSpiegato>

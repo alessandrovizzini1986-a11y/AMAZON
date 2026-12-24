@@ -109,7 +109,7 @@ Dopo 90 giorni il file si cancella dal sito; restano i riepiloghi che ogni pagin
 
 ### Il binario: il sito ti dice il prossimo passo
 
-In testa a Presenze Amazon, Telepass e Area C, Gasolio, Fatture, Costo del personale Amazon e alle pagine di GLS c'è una **fascia sottile** con il giro del modulo. Gli stessi lavori sono in [Da fare](/home). Il sito calcola i passi dai dati veri:
+In testa a Presenze Amazon, Telepass e Area C, Spesa Q8 del mese (scheda di Gasolio), Fatture, Costo del personale Amazon e alle pagine di GLS c'è una **fascia sottile** con il giro del modulo. Gli stessi lavori sono in [Da fare](/home). Il sito calcola i passi dai dati veri:
 
 - **✓**: fatto;
 - **→**: da fare ora, con il pulsante **Vai**;
@@ -149,7 +149,7 @@ Il sito ti ferma solo quando c'è un errore vero:
 
 In **Aiuto → Siti dei fornitori → Spedizioni GLS** (solo Admin) trovi due cose:
 
-1. **Il portale GLS**: il pulsante apre la pagina di accesso; nome utente e password si copiano da qui con **Copia** (la password resta nascosta e ogni copia finisce nel registro attività), la sede si sceglie nella tendina del portale. Il portale non accetta dati già compilati da un altro sito, per questo si copiano.
+1. **Il portale GLS**: il pulsante apre la pagina di accesso; nome utente e password si copiano da qui con **Copia** (la password resta nascosta e ogni copia resta scritta in «Chi ha fatto cosa»), la sede si sceglie nella tendina del portale. Il portale non accetta dati già compilati da un altro sito, per questo si copiano.
 2. **Il bollettino di spedizione**: scrivi mittente, destinatario, colli e servizio; l'anteprima a fianco mostra il modulo GLS originale compilato. **Scarica il PDF** lo salva, **Apri per stampare** lo apre in una scheda, **Invia…** lo passa alla condivisione del dispositivo o, dove non c'è, lo scarica e apre una mail a cui allegarlo. Firma e timbro si mettono a mano sulla stampa.
 
 Il mittente e i destinatari usati restano **solo su questo PC**, pronti per la volta dopo. Se cambia la password del portale: **Modifica accesso**.
@@ -178,7 +178,7 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 | Dire in quale pagina si trova una cosa | Mostrare codici fiscali, PIN o PUK |
 | Fare i totali per station (li calcola il sito, non l'intelligenza artificiale) | Rispondere a domande che non riguardano il sito |
 
-**Modifiche con conferma.** Se chiedi di cambiare un dato, l'assistente prepara la modifica e ti mostra una scheda con com'è ora e come diventa: cambia solo se premi **Conferma** (entro 30 minuti), con i tuoi permessi, e resta nel registro attività. Per ora: situazione di telefoni e SIM (assegnato, a rotazione, scorta, attivo, dismesso; resta anche quando si ricaricano i file delle station), stato e nota delle anomalie presenze, stato dei documenti da mandare ad Amazon, stato degli ordini di divise e DPI. Esempio: "il telefono S292A mettilo a rotazione".
+**Modifiche con conferma.** Se chiedi di cambiare un dato, l'assistente prepara la modifica e ti mostra una scheda con com'è ora e come diventa: cambia solo se premi **Conferma** (entro 30 minuti), con i tuoi permessi, e resta scritta in «Chi ha fatto cosa». Per ora: situazione di telefoni e SIM (assegnato, a rotazione, scorta, attivo, dismesso; resta anche quando si ricaricano i file delle station), stato e nota delle anomalie presenze, stato dei documenti da mandare ad Amazon, stato degli ordini di divise e DPI. Esempio: "il telefono S292A mettilo a rotazione".
 
 **Allegati.** Con la graffetta 📎 (o trascinando il file nella finestra) alleghi PDF, foto, Excel e CSV, fino a 3 MB: l'assistente li legge e risponde sul contenuto, per esempio "questo documento va bene per il Compliance Tool?".
 

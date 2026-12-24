@@ -19,7 +19,7 @@ describe("giro delle novità", () => {
     expect(tappa(p, "novita-spostate").testo[2]).toContain("Persone → Buste paga → Cedolini");
     expect(tappa(p, "novita-azienda").testo[0]).toContain("In Oggi → Tutta l'azienda ci sono");
     expect(tappa(p, "novita-controlli").testo[0]).toContain("In File e controlli → Cosa non torna c'è");
-    expect(tappa(p, "novita-cerca").testo[0]).toMatch(/numeri delle SIM.*persone/);
+    expect(tappa(p, "novita-cerca").testo.join(" ")).toMatch(/numeri delle SIM.*persone/);
   });
   it("chi fa il giro del portale vede «Carica un file», ma niente riunione, ferie, cedolini e decisioni", () => {
     const p = passiNovita({ nome: "Prova", superAdmin: false, pagine: chiFaIlGiro, solleciti: true });

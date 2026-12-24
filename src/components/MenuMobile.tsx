@@ -20,12 +20,15 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
   const pathname = usePathname();
   const corrente = voceCorrente(pathname, gruppi.flatMap((g) => g.items));
   useEffect(() => { ref.current?.close(); }, [pathname]);
+  // il gruppo in cui sta la voce accesa: le panoramiche di Soldi o Persone accendono il pulsante in basso, ma la loro voce è in Oggi
+  const suo = gruppi.find((g) => g.items.some((v) => v.href === corrente?.href)) ?? gruppoAttivo(pathname, gruppi);
   // con uno o due gruppi (chi vede poche pagine) non c'è niente da aprire: le voci si vedono subito
   const pochi = gruppi.length <= 2;
-  const apri = () => { flushSync(() => { setCerca(""); setAperto(gruppoAttivo(pathname, gruppi)?.id ?? null); setGiro((n) => n + 1); }); ref.current?.showModal(); };
+  const chiudi = () => ref.current?.close();
+  const apri = () => { flushSync(() => { setCerca(""); setAperto(suo?.id ?? null); setGiro((n) => n + 1); }); ref.current?.showModal(); };
   return (
     <>
-      <button type="button" onClick={apri} aria-haspopup="dialog" aria-current={attivo ? "page" : undefined}
+      <button type="button" data-tour="cerca" onClick={apri} aria-haspopup="dialog" aria-current={attivo ? "page" : undefined}
         className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${attivo ? "text-brand" : "text-ink-faint"}`}>
         <NavIcon name="menu" className="h-5 w-5" />
         Menu
@@ -45,7 +48,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
             {gruppi.map(comeVoceMenu).map((g) => {
               // un gruppo con una voce sola si chiama come la voce: toccando un nome si apre la pagina con quel nome
               const sola = g.items.length === 1 ? g.items[0] : null, on = pochi || aperto === g.id;
-              if (sola) return <VoceMobile key={g.id} v={sola} on={voceAccesa(sola, corrente, g.items)} icona />;
+              if (sola) return <VoceMobile key={g.id} v={sola} on={voceAccesa(sola, corrente, g.items)} vai={chiudi} icona />;
               return (
                 <div key={g.id}>
                   <button type="button" aria-expanded={on} aria-controls={`menu-${g.id}`} disabled={pochi} onClick={() => setAperto(on ? null : g.id)} className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left">
@@ -57,7 +60,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
                     {!pochi && <span aria-hidden className={`text-xs text-ink-muted transition-transform ${on ? "rotate-180" : ""}`}>▼</span>}
                   </button>
                   {on && <div id={`menu-${g.id}`} className="mb-3 ml-12 flex flex-col divide-y divide-line border-t border-line">
-                    {g.items.map((v) => <VoceMobile key={v.href} v={v} on={voceAccesa(v, corrente, g.items)} />)}
+                    {g.items.map((v) => <VoceMobile key={v.href} v={v} on={voceAccesa(v, corrente, g.items)} vai={chiudi} />)}
                   </div>}
                 </div>
               );
@@ -65,7 +68,7 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
           </nav>
           <p className="mt-3 text-[13px] text-ink-muted">{utente.nome} · {utente.ruolo}</p>
           <div className="mt-1 grid grid-cols-2 gap-2">
-            <Link href="/account" className="flex min-h-[48px] items-center gap-3 rounded-control px-1 text-[15px] text-ink"><NavIcon name="user" className="h-5 w-5" />Il mio account</Link>
+            <Link href="/account" onClick={chiudi} className="flex min-h-[48px] items-center gap-3 rounded-control px-1 text-[15px] text-ink"><NavIcon name="user" className="h-5 w-5" />Il mio account</Link>
             <form action={logoutAction}><button className="flex min-h-[48px] w-full items-center gap-3 rounded-control px-1 text-[15px] text-ink"><NavIcon name="logout" className="h-5 w-5" />Esci</button></form>
           </div>
         </div>}
@@ -75,9 +78,9 @@ export function MenuMobile({ gruppi, attivo, utente, pagine, segnaposto }: { gru
 }
 
 /** Una voce nel menu del telefono: il nome e, sotto, la riga che dice cosa ci trovi. Una sezione a schede è una voce sola, accesa su ogni sua pagina. */
-function VoceMobile({ v, on, icona = false }: { v: NavItem; on: boolean; icona?: boolean }) {
+function VoceMobile({ v, on, vai, icona = false }: { v: NavItem; on: boolean; /** chiude il menu anche se la pagina è già questa */ vai: () => void; icona?: boolean }) {
   return (
-    <Link href={v.href} aria-current={on ? "page" : undefined} className={`flex min-h-[52px] items-center gap-3 py-2 ${on ? "rounded-control bg-brand-light px-2" : ""}`}>
+    <Link href={v.href} onClick={vai} aria-current={on ? "page" : undefined} className={`flex min-h-[52px] items-center gap-3 py-2 ${on ? "rounded-control bg-brand-light px-2" : ""}`}>
       {icona && <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-light text-brand"><NavIcon name={v.icon} className="h-5 w-5" /></span>}
       <span className="min-w-0 flex-1">
         <span className={`block text-[16px] leading-snug text-brand ${on ? "font-semibold" : "font-medium"}`}>{v.label}</span>
@@ -103,9 +106,10 @@ export function GruppoMenu({ gruppi, etichetta, tutti, allineaDestra = false }: 
     document.addEventListener("mousedown", fuori); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
   }, [aperto]);
-  const attivo = gruppoAttivo(pathname, tutti);
-  const on = !!attivo && gruppi.some((g) => g.id === attivo.id);
   const corrente = voceCorrente(pathname, tutti.flatMap((g) => g.items));
+  // acceso è il gruppo che contiene la voce accesa: aprendolo la si trova
+  const attivo = tutti.find((g) => g.items.some((v) => v.href === corrente?.href)) ?? gruppoAttivo(pathname, tutti);
+  const on = !!attivo && gruppi.some((g) => g.id === attivo.id);
   const stile = `whitespace-nowrap rounded-control px-2.5 py-2.5 text-[15px] transition-colors ${on ? "bg-brand-light font-semibold text-brand" : "font-medium text-[#3c4a5c] hover:bg-surface hover:text-ink"}`;
   if (gruppi.length === 1 && gruppi[0].items.length === 1) {
     const v = gruppi[0].items[0];

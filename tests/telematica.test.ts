@@ -125,7 +125,7 @@ describe("telematica: giorno e mese", () => {
   });
 });
 
-import { bloccato, menuPer, paginaIniziale } from "@/components/navModel";
+import { bloccato, nascosteFuoriMenu, nascostiDaSalvare, menuPer, paginaIniziale } from "@/components/navModel";
 import { riservato } from "@/lib/telematica/riservato";
 
 describe("menu per utente (flag del super admin)", () => {
@@ -149,6 +149,14 @@ describe("menu per utente (flag del super admin)", () => {
     // la mappa chiede le posizioni a /api/telematica/posizioni: chi ha nascosta solo la Configurazione deve vederla come prima
     expect(bloccato("/telematica/mappa", ["/config"])).toBe(false);
     expect(bloccato("/api/telematica/posizioni", ["/config"])).toBe(false);
+  });
+  it("salvando il menu di una persona le pagine uscite dal menu restano chiuse, e si possono riaprire apposta", () => {
+    const visibili = new Set(["/home"]), dopo = nascostiDaSalvare("ADMIN", ["/telematica", "/corsi"], visibili);
+    expect(dopo).toContain("/telematica"); expect(bloccato("/telematica", dopo)).toBe(true);
+    expect(nascosteFuoriMenu(["/telematica", "/corsi"]).map((p) => p.href)).toEqual(["/telematica"]);
+    expect(nascostiDaSalvare("ADMIN", ["/telematica"], new Set(["/telematica"]))).not.toContain("/telematica");
+    expect(nascostiDaSalvare("ADMIN", [], visibili)).not.toContain("/telematica");
+    expect(bloccato("/api/telematica/posizioni", ["/telematica"])).toBe(true); // come prima
   });
   it("vale la voce più precisa: nascondere una sezione non nasconde la sua sorella", () => {
     expect(bloccato("/costi/gls", ["/costi"])).toBe(false); expect(bloccato("/costi/meta-mese", ["/costi"])).toBe(true);

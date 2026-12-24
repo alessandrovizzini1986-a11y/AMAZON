@@ -32,7 +32,7 @@ export default async function FeriePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader pagina="/costi/ferie" title="Ferie e permessi" subtitle="Le ferie, i ROL e le ex festività che i dipendenti SIC non hanno ancora fatto: quanto vale oggi, quanto varrà al 31 dicembre e cosa va smaltito entro il 31 marzo." />
+      <PageHeader pagina="/costi/ferie" title="Ferie e permessi" subtitle="Le ferie, i ROL e le ex festività che i dipendenti SIC non hanno ancora fatto: quanto valgono oggi, quanto varranno al 31 dicembre e cosa va smaltito entro il 31 marzo." />
 
       <section className="space-y-3">
         <h2 className="text-[19px] font-semibold">In sintesi<Guida cosa="Quanto valgono le ferie, i ROL e le ex festività non goduti dei SIC: oggi, a fine anno e quelli in scadenza a marzo." da={DA} come="Per ogni persona: saldo positivo × valore di un giorno di ferie o di un'ora di ROL ed ex festività (anagrafica CDL; chi non c'è vale la media della station). Al 31/12 = saldo di oggi + quanto matura al mese × mesi che mancano. GLS senza valore: non è nell'anagrafica dei costi." perche="Le ferie e i permessi non goduti sono soldi che l'azienda deve: o si fanno godere o si pagano." /></h2>

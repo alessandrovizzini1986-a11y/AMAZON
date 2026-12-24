@@ -203,7 +203,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
 
           {benvenuto && (
             <ul className="mt-3 grid gap-1 text-[13px] sm:mt-4 sm:grid-cols-3 sm:gap-2">
-              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Il menu", "un gruppo per riga"], ["2", "I nomi", "dicono cosa trovi"], ["3", "La lente", "trova anche i nomi vecchi"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
+              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Il menu", "un gruppo per riga"], ["2", "I nomi", "dicono cosa trovi"], ["3", "La ricerca", "trova anche i nomi vecchi"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
                 <li key={n} className="flex items-center gap-2.5 rounded-control py-0.5 sm:flex-col sm:items-start sm:gap-1.5 sm:border sm:border-line sm:px-3 sm:py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{n}</span>
                   <span><span className="font-semibold sm:block">{a}</span><span className="text-ink-muted"><span className="sm:hidden">: </span>{b}</span></span>
@@ -233,7 +233,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
             <ol className="mt-3 flex flex-col gap-2 text-sm">
               {[
                 { n: 1, testo: <>Apri il menu e leggi le righe sotto i nomi: bastano due minuti.</> },
-                { n: 2, testo: <>Se una pagina non è più dov&apos;era, cercala con la <b>lente</b>: il nome di prima vale ancora.</> },
+                { n: 2, testo: <>Se una pagina non è più dov&apos;era, <b>cercala</b>: sul telefono nella casella in cima al Menu, sul computer con la lente. Il nome di prima vale ancora.</> },
                 { n: 3, testo: <>Se un numero ti sembra strano, apri la sua <b>i</b>: dice cosa conta e da dove viene.</> },
               ].map((x) => (
                 <li key={x.n} className="flex items-start gap-2.5 rounded-control border border-line px-3 py-2.5">

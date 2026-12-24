@@ -20,7 +20,7 @@ Il controllo si fa **nel tuo browser**. I file che trascini restano su questo PC
 
 Il sito riconosce i file dal contenuto: si possono trascinare tutti insieme, con qualsiasi nome. Basta il file presenze per cominciare; ogni file in più accende i suoi controlli. Un'area senza file **non ha controllato niente**: zero righe lì non vuol dire "tutto a posto".
 
-Il **log giornaliero** va caricato anche in GLS → Carica i file GLS: Com'è andata GLS e la Giornata tipo lo leggono da lì, non da questa pagina.
+Il **log giornaliero** va caricato anche in GLS → Carica i file GLS: le pagine «Com'è andata GLS» e «Giornata tipo» lo leggono da lì, non da questa pagina.
 
 ## Lo Zucchetti: ore standard
 

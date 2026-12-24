@@ -282,7 +282,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       {porte.length > 0 && (
         <section className="mt-8" aria-labelledby="porte-t" id="porte">
           <h2 id="porte-t" className="text-base font-bold">Vuoi vedere altro?</h2>
-          <p className="mb-3 text-sm text-ink-muted">Il resto del sito è qui. Se non trovi una cosa, cercala con la lente in alto.</p>
+          <p className="mb-3 text-sm text-ink-muted">Il resto del sito è qui. Se non trovi una cosa, cercala: sul telefono nella casella in cima al Menu, sul computer con la lente in alto.</p>
           <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
             {porte.map((x) => (
               <li key={x.href}><Link href={x.href} className="card group flex h-full min-h-[56px] items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:border-brand sm:px-4 sm:py-3">

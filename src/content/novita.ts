@@ -45,7 +45,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
       testo: [
         "Sul telefono tocca «Menu»: ogni riga è un gruppo, la tocchi e si aprono le sue voci, spiegate una per una. Sul computer i gruppi sono in alto.",
         ...(nomi.length ? [`Alcuni nomi sono cambiati: ${nomi.join(", ")}.`] : []),
-        "Se cerchi una pagina con il nome vecchio, la lente la trova lo stesso.",
+        "Se cerchi una pagina con il nome vecchio, la ricerca la trova lo stesso: sul telefono è la casella in cima al Menu, sul computer la lente in alto.",
       ],
     },
     spostate.length > 0 && {
@@ -67,7 +67,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     vede("/panoramica") && {
       id: "novita-azienda", bersaglio: null, titolo: "Tutta l'azienda in una schermata",
       testo: [`In ${percorsoMenu("/cruscotto").split(" → ").slice(0, 2).join(" → ")} ci sono il Cruscotto e una scheda per i soldi, le persone, i mezzi, le rotte e i controlli: pochi numeri, un grafico e, sotto, le pagine per approfondire.`,
-        ...(vede("/panoramica/station") ? ["Nella scheda Station ne scegli una e vedi come va. Ci arrivi anche scrivendo DER2 nella lente."] : [])],
+        ...(vede("/panoramica/station") ? ["Nella scheda Station ne scegli una e vedi come va. Ci arrivi anche scrivendo DER2 nella ricerca."] : [])],
       quando: "Quando ti chiedono «come va DER2?».",
     },
     superAdmin && vede("/home") && {
@@ -98,7 +98,8 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     },
     {
       id: "novita-cerca", bersaglio: "cerca", facoltativo: true, titolo: "Cerca tutto da qui",
-      testo: [`Con la lente (o Ctrl K) trovi pagine, station e targhe${vede("/telefoni") ? ", e anche i numeri delle SIM" : ""}${superAdmin ? ". Le persone dell'archivio buste le trovi solo tu" : ""}. Scrivi come parli: «gasolio», «busta paga», «giacche».`],
+      testo: ["Sul telefono tocca «Menu» e scrivi nella casella in alto; sul computer usa la lente (o Ctrl K).",
+        `Trovi pagine, station e targhe${vede("/telefoni") ? ", e anche i numeri delle SIM" : ""}${superAdmin ? ". Le persone dell'archivio buste le trovi solo tu" : ""}. Scrivi come parli: «gasolio», «busta paga», «giacche».`],
       quando: "Quando sai cosa cerchi ma non dove sta.",
     },
     {

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
 import { Tour } from "@/components/Tour";
 import { Notifiche } from "@/components/Notifiche";
-import { nascostiElenchi, nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
+import { bloccato, nascostiElenchi, nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
 import { chiaveNovita, passiNovita } from "@/content/novita";
 import { getConfigStringArray } from "@/lib/config";
 import { apreFileGls } from "@/lib/gls/accesso";
@@ -77,8 +77,9 @@ async function TourDiBenvenuto({ user }: { user: Awaited<ReturnType<typeof requi
       promosso = !!m && m.a === user.role && m.da !== user.role;
     }
   } catch { /* senza database il sito resta usabile: niente tour automatico */ }
+  // le tappe indicano le cose di «Da fare»: il giro sta lì, non sulla pagina d'ingresso
   const nome = user.name.trim().split(/\s+/)[0] || user.name;
-  return <Tour passi={passiTour({ role: user.role, nome, promosso, nascosti: nascostiMenu(user) })} chiave={chiave} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
+  return <Tour passi={passiTour({ role: user.role, nome, promosso, nascosti: nascostiMenu(user) })} chiave={chiave} auto={auto} home={bloccato("/home", user.nascosti ?? []) ? paginaIniziale(user.role, user.nascosti, user.superAdmin) : "/home"} />;
 }
 
 /**

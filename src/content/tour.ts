@@ -40,7 +40,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
   amazon: (v) => ({
     titolo: "Amazon: tutto l'appalto in un menu",
     testo: [...(v.has("/portale-amazon") || v.has("/fatture-amazon/forecast") ? [[v.has("/fatture-amazon/forecast") ? "Rotte previste: quante ne prevede Amazon e la stima del mese." : "", v.has("/portale-amazon") ? "Rotte fatte: quelle vere, giorno per giorno; qui si fa il giro del portale delle 14." : ""].filter(Boolean).join(" ")] : []),
-      ...(v.has("/fatture-amazon") || v.has("/fatture-amazon/fatturato") ? ["Fatturato, fatture e rimborsi: le fatture una per una, il fatturato per mese e station, le rotte da contestare."] : []),
+      ...(v.has("/fatture-amazon/fatturato") ? [`Fatturato, fatture e rimborsi: ${v.has("/fatture-amazon") ? "le fatture una per una, " : ""}il fatturato per mese e station, le rotte da contestare.`] : v.has("/fatture-amazon") ? ["Fatture: carichi i PDF e trovi il registro, una per una."] : []),
       ...(() => { const s = [v.has("/qualita-amazon") ? "come ci giudica Amazon" : "", v.has("/incentivi-peak") ? "i premi di Natale" : "", v.has("/costo-pacco") ? "quanto costa un pacco" : "", v.has("/compliance") ? "i documenti da mandare" : ""].filter(Boolean); return s.length ? [`Ci trovi anche ${elenco(s)}.`] : []; })()],
     quando: "Ogni giorno il giro del portale, che porta anche le fatture nuove.",
   }),
@@ -55,7 +55,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     titolo: "Soldi: costi e guadagno",
     testo: [...(v.has("/conto-economico") ? ["Quanto ci resta: ricavi, costi e guadagno dei due appalti. «Quanto costa una rotta» divide ogni costo per le rotte."] : []),
       ...(v.has("/costi") ? ["Costo del personale Amazon: le stime di metà e fine mese e il costo vero" + (v.has("/personale-rotta") ? ", anche per rotta." : ".")] : []),
-      ...(v.has("/carburante-telepass/telepass") || v.has("/carburante-telepass/anagrafiche") ? ["Gasolio, e Telepass e Area C: trascini i file del mese e il sito divide la spesa per station."] : [])],
+      ...(v.has("/carburante-telepass/telepass") || v.has("/carburante-telepass/anagrafiche") ? [`${v.has("/fatture-amazon/carburante") ? "Gasolio, e Telepass e Area C" : "Carburante Q8 del mese, e Telepass e Area C"}: trascini i file del mese e il sito divide la spesa per station.`] : [])],
     quando: "A metà e fine mese i costi; ogni mese Telepass e gasolio.",
   }),
   personale: (v) => ({

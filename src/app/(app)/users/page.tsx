@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, StatusBadge, SourceNote } from "@/components/ui";
 import { createUserAction, toggleUserActiveAction, resetUserPasswordAction, changeUserRoleAction, setUserPasswordAction, setUserMenuAction } from "./actions";
-import { vociDelRuolo } from "@/components/navModel";
+import { nascosteFuoriMenu, vociDelRuolo } from "@/components/navModel";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
@@ -125,6 +125,14 @@ export default async function UsersPage({
                             </div>
                           </fieldset>
                         ))}
+                        {nascosteFuoriMenu(u.menuNascosti).length > 0 && (
+                          <fieldset>
+                            <legend className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Pagine fuori dal menu, chiuse a questa persona</legend>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1">
+                              {nascosteFuoriMenu(u.menuNascosti).map((i) => <label key={i.href} className="flex items-center gap-1.5 text-xs"><input type="checkbox" name="v" value={i.href} />{i.label}</label>)}
+                            </div>
+                          </fieldset>
+                        )}
                         <div><button className="btn-primary py-1 px-3 text-xs">Salva menu</button></div>
                       </form>
                     </details>

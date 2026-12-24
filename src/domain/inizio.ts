@@ -86,7 +86,7 @@ export function fotoDel(foto: Foto[], ds: string, giorno: string, tolleranza = T
 }
 
 /** Le letture che servono solo alla scheda «persone», che vede solo il titolare: agli altri non si nominano. */
-const PEZZI_DELLE_PERSONE: string[] = ["Persone per le rotte", LETTURE.std, LETTURE.organico];
+const PEZZI_DELLE_PERSONE: string[] = ["persone che servono per le rotte", LETTURE.std, LETTURE.organico];
 /** I pezzi della panoramica che «In breve» mostra davvero: furgoni e persone di oggi, la rotta massima del forecast e quante persone mancano per le rotte. */
 export const PEZZI_PANORAMICA: string[] = [...PEZZI_DELLE_PERSONE, LETTURE.furgoni, LETTURE.forecast];
 /** Tra le letture non riuscite della panoramica, solo quelle che servono a «In breve»: della scorecard o del Conto economico qui non c'è niente. */

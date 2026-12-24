@@ -221,7 +221,6 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
       </section>
 
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
-        <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
         <Link href={`${base}&vista=recap`} className="btn-primary">{PERSONE_PER_MESE}</Link>
         <Link href="/personale-buste/tredicesime" className="btn-secondary">Tredicesime</Link>
         <SelettoreMese value={mese} href={url({ mese: "" }).replace(/[?&]$/, "")} da="2026-01" mesiAvanti={0} />
