@@ -7,6 +7,8 @@ import { aditMese, etaMesi, festivi, mesePrec, oggiIso, parametri, stimaSalvata,
 import { FineMeseClient } from "./FineMeseClient";
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { Esplodi } from "@/components/Esplodi";
+import { colonnaSalvata, fraseSalvata, senzaStation } from "../sintesi";
 
 import { MARCA_SIC_MESE } from "@/domain/costi/sic";
 import { tariffeQueryStd } from "@/lib/personale/std";
@@ -41,6 +43,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
   const salvSicNuova = !!salvSic?.versioneParametri?.includes(MARCA_SIC_MESE);
   const tStdSalv = totSalv(salvStd), tSicSalv = totSalv(salvSic);
   const stationSalv = [...new Set([...tStdSalv.keys(), ...tSicSalv.keys()])].sort();
+  const colStd = colonnaSalvata(tStdSalv), colSic = colonnaSalvata(tSicSalv);
   const tAdit = aditT.length ? tariffeDaAdit(aditT.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
   // se il file dell'agenzia è più recente dell'ADIT e il prezzo dell'ora è cambiato oltre l'1%, la stima segue il file
   const adeg = tAdit && tQuery && meseTariffe && tQuery.versione.slice(0, 7) > meseTariffe ? adeguaTariffe(tAdit, tQuery.costoComune) : null;
@@ -54,16 +57,20 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/fine-mese" title="Costi a fine mese"
         subtitle="Il giorno di chiusura: controlla il semaforo, premi Calcola costi, leggi i controlli rossi, salva la stima. I tracking si leggono qui nel browser dall'archivio del modulo Presenze." />
-      {stationSalv.length > 0 && (
-        <section className="card p-4 md:p-5">
-          <h2 className="mb-3 text-[19px] font-semibold">Stima salvata di {mese.split("-").reverse().join("/")}<Guida cosa={"Il costo del personale del mese già salvato, per station. La colonna STD è la «Stima STD» della riga di questo mese nella tabella «Mesi» di Costo del personale. La colonna SIC è la busta pagata il 27 di questo mese: in quella tabella sta nella riga del mese prima, dove si confronta con quella paga (con le stime salvate prima della regola nuova, che valgono per la busta del mese dopo, sta nella riga di questo mese)."} da={"le stime salvate in Costo del personale → Fine mese con «Salva stima»"} come={"Totale per station dell'ultima stima salvata del mese. STD = competenza del mese; SIC = busta pagata il 27 del mese (con le stime salvate prima della regola nuova: busta del mese dopo)."} perche={"Per vedere il dettaglio del numero della tabella «Mesi» di Costo del personale senza rifare il calcolo dai tracking."} /></h2>
-          <p className="mb-2 text-xs text-ink-muted">{salvStd ? `STD salvata il ${new Date(salvStd.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : "STD non salvata"} · {salvSic ? `SIC salvata il ${new Date(salvSic.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}${salvSicNuova ? "" : " (regola vecchia: busta del mese dopo)"}` : "SIC non salvata"}. Il dettaglio per voce è nel <Link className="underline" href={`/costi/consuntivo?mese=${mese}`}>Consuntivo</Link> quando arrivano ADIT e paga.</p>
-          <table className="table-base text-sm">
-            <thead><tr><th>Station</th><th className="text-right">STD €</th><th className="text-right">SIC €</th></tr></thead>
-            <tbody>{stationSalv.map((st) => <tr key={st}><td>{st}</td><td className="text-right font-mono">{tStdSalv.has(st) ? eur(tStdSalv.get(st)!) : "—"}</td><td className="text-right font-mono">{tSicSalv.has(st) ? eur(tSicSalv.get(st)!) : "—"}</td></tr>)}</tbody>
-          </table>
-        </section>
-      )}
+      <section className="card p-4 md:p-5">
+        <h2 className="mb-2 text-[19px] font-semibold">Stima salvata di {mese.split("-").reverse().join("/")}<Guida cosa={"Il costo del personale del mese già salvato, per station. La colonna STD è la «Stima STD» della riga di questo mese nella tabella «Mese per mese» di Costo del personale. La colonna SIC è la busta pagata il 27 di questo mese: in quella tabella sta nella riga del mese prima, dove si confronta con quella paga (con le stime salvate prima della regola nuova, che valgono per la busta del mese dopo, sta nella riga di questo mese)."} da={"le stime salvate in Costo del personale → Fine mese con «Salva stima»"} come={"Totale per station dell'ultima stima salvata del mese. STD = competenza del mese; SIC = busta pagata il 27 del mese (con le stime salvate prima della regola nuova: busta del mese dopo). La riga Totale somma le station di ogni colonna; le due colonne non si sommano tra loro, perché sono due mesi di lavoro diversi."} perche={"Per vedere il dettaglio del numero della tabella «Mese per mese» di Costo del personale senza rifare il calcolo dai tracking."} /></h2>
+        <p className="text-[17px] font-semibold leading-snug">{fraseSalvata(mese, colStd, colSic, salvSicNuova)}</p>
+        {stationSalv.length === 0 ? <p className="mt-1 text-sm text-ink-muted">{can(user, "costi.run") ? "Per farla premi «Calcola costi» qui sotto e poi salva le due stime." : "La fa chi chiude i costi del mese."}</p> : <>
+          <p className="my-2 text-xs text-ink-muted">{salvStd ? `STD salvata il ${new Date(salvStd.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : "STD non salvata"} · {salvSic ? `SIC salvata il ${new Date(salvSic.creataIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}${salvSicNuova ? "" : " (regola vecchia: busta del mese dopo)"}` : "SIC non salvata"}. Il dettaglio per voce è nel <Link className="underline" href={`/costi/consuntivo?mese=${mese}`}>Consuntivo</Link> quando arrivano ADIT e paga.</p>
+          <Esplodi dentro titolo="Station per station" riassunto={`${stationSalv.length} station, con il totale di ogni colonna`}>
+            <table className="table-base text-sm">
+              <thead><tr><th>Station</th><th className="text-right">STD €</th><th className="text-right">SIC €</th></tr></thead>
+              <tbody>{stationSalv.map((st) => <tr key={st}><td>{st}</td><td className="text-right font-mono">{tStdSalv.has(st) ? eur(tStdSalv.get(st)!) : "—"}</td><td className="text-right font-mono">{tSicSalv.has(st) ? eur(tSicSalv.get(st)!) : "—"}</td></tr>)}</tbody>
+              <tfoot><tr className="font-semibold"><td>Totale</td>{[colStd, colSic].map((c, i) => <td key={i} className="text-right font-mono">{c ? eur(c.totale) : "—"}{c && c.mancano.length > 0 && <span className="block text-xs font-normal text-warn">{senzaStation(c.mancano)}</span>}</td>)}</tr></tfoot>
+            </table>
+          </Esplodi>
+        </>}
+      </section>
       <FineMeseClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} versioneParametri={versioneParametri(par, fineMese)}

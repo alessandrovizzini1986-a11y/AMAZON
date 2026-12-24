@@ -33,7 +33,7 @@ export default async function PersonaleMalattiaPage() {
     <div className="flex flex-col gap-5">
       <SchedeCosti />
       <PageHeader eyebrow="Soldi · Costo del personale" title="Costo della malattia"
-        subtitle="Quanto costa all'azienda la malattia dei SIC, persona per persona, dal report payroll: carenza (i primi 3 giorni di ogni evento, al 100%) e integrazione. Chi costa di più non è chi ha più giorni, ma chi ha più eventi. La vedi solo tu." />
+        subtitle="Quanto costa all'azienda la malattia dei SIC, persona per persona, dal report payroll: carenza (i primi 3 giorni di ogni evento) e integrazione. Chi costa di più non è chi ha più giorni, ma chi ha più eventi. La vedi solo tu." />
       <MalattiaClient {...dati} molt={molt} costoPersonale={costoPersonale} />
     </div>
   );

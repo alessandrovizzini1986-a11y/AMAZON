@@ -25,6 +25,8 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
   const [tar, par, fest, versioni, vMog, cMog, varMog] = await Promise.all([tariffe(), parametri(), festivi(anno), versioniCDL(), versioniMog(), contrattiMog(), variazioniMog()]);
   const voci = [...new Set(tar.map((t) => t.voce))];
   const chiavi = [...new Set([...Object.keys(PARAMETRI), ...par.map((p) => p.chiave)])];
+  // #parcheggi: ci arrivano il costo dei parcheggi del Conto economico e quello dei Rimborsi
+  const primoParcheggio = chiavi.find((k) => k.startsWith("PARCHEGGIO_"));
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/parametri" title="Parametri e anagrafica"
@@ -61,7 +63,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
             const att = [...st].reverse().find((p) => p.validaDal <= oggi);
             const fut = st.filter((p) => p.validaDal > oggi);
             const u = PARAMETRI[k]?.unita ?? "";
-            return <tr key={k}><td>{PARAMETRI[k]?.gruppo ?? "—"}</td><td>{PARAMETRI[k]?.etichetta ?? k} <span className="font-mono text-xs text-ink-muted">{k}</span></td>
+            return <tr key={k} id={k === primoParcheggio ? "parcheggi" : undefined} className="scroll-mt-32"><td>{PARAMETRI[k]?.gruppo ?? "—"}</td><td>{PARAMETRI[k]?.etichetta ?? k} <span className="font-mono text-xs text-ink-muted">{k}</span></td>
               <td className="text-right font-mono font-semibold">{att ? `${num(att.valore, u)}${u && u !== "%" ? ` ${u}` : ""}` : "—"}</td><td>{att ? it(att.validaDal) : ""}</td>
               <td className="text-xs text-ink-muted">{st.filter((p) => p !== att).map((p) => `${it(p.validaDal)}: ${num(p.valore, u)}${fut.includes(p) ? " (futuro)" : ""}`).join(" · ")}</td></tr>;
           })}</tbody>

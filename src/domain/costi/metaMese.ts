@@ -90,6 +90,11 @@ export function costiOraBase(tariffe: ValorePerData[], data: string): CostiOra {
   return { ...COSTO_ORA_BASE, trasfOrd: t, trasfDom: r2(t + ex), trasfGls: trasfertaGls(tariffe, data) };
 }
 
+/** I costi orari diversi da quelli di partenza di oggi (le trasferte no: vengono sempre dalle tariffe del sito). */
+export function costiCambiati(costi: CostiOra, base: CostiOra): { voce: VoceCosto; ora: number; partenza: number }[] {
+  return VOCI_COSTO.filter((v) => !v.startsWith("trasf") && Math.abs(costi[v] - base[v]) > 1e-9).map((voce) => ({ voce, ora: costi[voce], partenza: base[voce] }));
+}
+
 export type StimaMeta = {
   mese: string; giorno: number; giorniMese: number; costi: CostiOra;
   sic: Record<string, OreMeta>; std: Record<string, OreMeta>; glsSic: OreMeta | null; glsStd: OreMeta | null;

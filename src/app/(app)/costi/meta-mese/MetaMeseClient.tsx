@@ -11,7 +11,7 @@ import { leggiLavoratori } from "@/domain/presenze/lavoratori";
 import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, type PresenzeGls } from "@/domain/gls/presenze";
 import type { Festivo } from "@/domain/costi/festivi";
 import type { ValorePerData } from "@/domain/costi/tariffe";
-import { ETICHETTE_META, NOME_FILE_STIMA, PERCORSO_FILE_STIMA, PERCORSO_PRESENZE_GLS, VOCI_COSTO, VOCI_META, costiOraBase, giorniDelMese, nomePresenzeGls, oreMetaGls, oreMetaStation, totaliMeta, type CostiOra, type OreMeta, type StimaMeta } from "@/domain/costi/metaMese";
+import { ETICHETTE_META, NOME_FILE_STIMA, PERCORSO_FILE_STIMA, PERCORSO_PRESENZE_GLS, VOCI_COSTO, VOCI_META, costiCambiati, costiOraBase, giorniDelMese, nomePresenzeGls, oreMetaGls, oreMetaStation, totaliMeta, type CostiOra, type OreMeta, type StimaMeta } from "@/domain/costi/metaMese";
 import { nomeFoglioMeta, STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { FILE_RIFIUTATO } from "@/domain/presenze/condivisi";
 import { condividi } from "@/lib/fileCondivisi";
@@ -149,6 +149,10 @@ export function MetaMeseClient(p: Props) {
     try { localStorage.setItem(CHIAVE, JSON.stringify(Object.fromEntries(Object.entries(nuovi).filter(([k]) => !k.startsWith("trasf"))))); } catch { /* ok */ }
   };
 
+  const cambiati = costiCambiati(costi, base);
+  const rimetti = () => { setCosti(base); try { localStorage.removeItem(CHIAVE); } catch { /* ok */ } };
+  const bottoneRimetti = <button type="button" className="btn-secondary mt-2" onClick={rimetti}>Rimetti quelli di partenza</button>;
+
   const tabella = (titolo: string, per: Record<string, OreMeta>, voci: readonly (keyof OreMeta)[], glsOre: OreMeta | null, guida: { cosa: string; da: string; come?: string; perche?: string }) => (
     <section className="card p-4 md:p-5">
       <h2 className="text-[19px] font-semibold">{titolo}<Guida {...guida} /></h2>
@@ -201,6 +205,14 @@ export function MetaMeseClient(p: Props) {
       {nonPresi.length > 0 && <div role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato." : `${nonPresi.length} file non sono entrati.`}</p><ul className="mt-1">{nonPresi.map((m) => <li key={m} className="break-words">{m}</li>)}</ul></div>}
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
 
+      {cambiati.length > 0 && (
+        <div role="status" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">
+          <p className="font-semibold">{cambiati.length === 1 ? "Un costo orario cambiato su questo computer." : `${cambiati.length} costi orari cambiati su questo computer.`}</p>
+          <p className="mt-1">La stima qui li usa: fatta da un altro computer può dare un numero diverso. {cambiati.map((c) => `${ETICHETTE_META[c.voce]}: ${eur(c.ora)} € invece di ${eur(c.partenza)} €`).join(" · ")}.</p>
+          {bottoneRimetti}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn btn-primary" disabled={lavoro || !p.canRun || archivio.length === 0} onClick={calcola}>{lavoro ? stato || "Lavoro…" : `Calcola la stima al ${giorno}/${p.mese.slice(5)}`}</button>
         {!p.canRun && <span className="text-sm text-ink-muted">Il tuo ruolo può solo guardare.</span>}
@@ -240,14 +252,16 @@ export function MetaMeseClient(p: Props) {
 
           <section className="card p-4 md:p-5">
             <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del tuo foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costo del personale → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
-            <p className="text-sm text-ink-muted">Sono i valori del tuo foglio di ottobre. Se li cambi restano salvati su questo PC. Le trasferte vengono dalle tariffe del sito (GLS: {eur(costi.trasfGls)} €).</p>
+            <p className="text-sm text-ink-muted">Sono i valori del tuo foglio di ottobre. Se li cambi valgono solo su questo computer. Le trasferte vengono dalle tariffe del sito (GLS: {eur(costi.trasfGls)} €).</p>
             <div className="mt-2 flex flex-wrap gap-3">
               {VOCI_COSTO.map((v) => (
                 <label key={v} className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">{ETICHETTE_META[v]}
                   <input className="input h-10 w-28" inputMode="decimal" defaultValue={String(costi[v]).replace(".", ",")} key={`${v}-${costi[v]}`} disabled={v.startsWith("trasf")} onBlur={(e) => cambia(v, e.target.value)} />
+                  {cambiati.some((c) => c.voce === v) && <span className="font-normal text-warn">di partenza {eur(base[v])}</span>}
                 </label>
               ))}
             </div>
+            {cambiati.length > 0 && bottoneRimetti}
           </section>
 
           {tabella("Ore dipendenti (SIC)", ris.sic, VOCI_META, ris.glsSic, { cosa: "Le ore dei dipendenti per voce, in totale, per station e per GLS, fino al giorno scelto.", da: "i tracking delle presenze SIC del mese e il file presenze GLS", come: "Somma delle ore di ogni voce dal 1° del mese al giorno scelto.", perche: "Sono le ore che, moltiplicate per il costo orario, danno la stima." })}

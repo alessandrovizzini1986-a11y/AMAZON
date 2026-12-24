@@ -27,7 +27,7 @@ const VISTE = [
   ["forfait", "Straordinario a forfait", "chi ha il forfait e straordinari pagati insieme"],
   ["assenze", "Assenze non retribuite", "sospensioni e permessi non retribuiti: sono stati tolti dalla paga?"],
   ["anomalie", "Buste da guardare", "netto a zero, cessati, trasferte"],
-  ["carenza", "Carenza di malattia", "dal quarto evento a ridosso del riposo la carenza va ridotta"],
+  ["carenza", "Carenza di malattia", "dal quarto evento a ridosso del riposo, solo nelle sedi dove l'ufficio paghe la riduce"],
   ["std", "Costo per rotta STD", "quanto costa ogni somministrato per rotta"],
   ["trattenute", "Multe, danni e trattenute", "per persona, tutto l'anno"],
 ] as const;

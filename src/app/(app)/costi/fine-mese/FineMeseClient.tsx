@@ -20,7 +20,7 @@ import { valoreAlla } from "@/domain/costi/tariffe";
 import { leggiFileZtl as leggiZtlFile } from "@/lib/telepass/ztl";
 import { caricaZtl } from "../../carburante-telepass/ztl";
 import { blocchiDaCalcolo, nomeFoglio, tipoStd } from "@/lib/costi/stimaPersonale";
-import { foglioFO, mesePrima, ztlDelMese, type PermessoZtl } from "@/domain/costi/fo";
+import { foglioFO, mesePrima, nonEFileZtl, ztlDelMese, type PermessoZtl } from "@/domain/costi/fo";
 import type { DatiCalcolo } from "./dati";
 import { datiCalcoloFineMese } from "./actions";
 import { scarica } from "@/lib/presenze/excelUtil";
@@ -104,7 +104,7 @@ export function FineMeseClient(p: Props) {
   };
   useEffect(() => { aggiorna(); }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   // cambiando mese il risultato e i dati letti al clic (foglio F.O., ZTL) sono del mese di prima: si tolgono, così non compaiono sotto il mese nuovo
-  useEffect(() => { setRis(null); setDc(null); setSalvata(null); setSalvataSic(null); setTeams(null); }, [p.mese]);
+  useEffect(() => { setRis(null); setDc(null); setSalvata(null); setSalvataSic(null); setTeams(null); setErroreZtl(null); }, [p.mese]);
 
   const aggiungi = async (files: File[]) => {
     setLavoro(true); setErrore(null); setAvvisi([]); setNonPresi([]);
@@ -325,12 +325,16 @@ export function FineMeseClient(p: Props) {
   // file ZTL: quello appena trascinato qui, altrimenti quello salvato sul sito (letto con «Calcola costi», solo i permessi del mese)
   const [ztlCaricato, setZtl] = useState<{ nome: string; permessi: PermessoZtl[] } | null>(null);
   const ztl = ztlCaricato ?? dc?.ztlSalvato ?? null;
+  const [erroreZtl, setErroreZtl] = useState<string | null>(null);
   const leggiFileZtl = async (files: File[]) => {
     const f = files[0]; if (!f) return;
-    const permessi = await leggiZtlFile(f);
+    setErroreZtl(null);
+    const permessi = await leggiZtlFile(f).catch(() => null);
+    // un file sbagliato non prende il posto di quello buono: i permessi di prima restano in uso
+    if (!permessi?.length) { setErroreZtl(`${permessi ? nonEFileZtl(f.name) : `${f.name}: non riesco ad aprirlo.`}${ztl ? ` Continuo a usare ${ztl.nome}.` : ""}`); return; }
     setZtl({ nome: f.name, permessi });
     // resta salvato: serve anche al foglio ztlrimini del Telepass e non va ricaricato ogni volta
-    if (permessi.length && p.canRun) await caricaZtl({ nomeFile: f.name, permessi }).catch(() => undefined);
+    if (p.canRun) await caricaZtl({ nomeFile: f.name, permessi }).catch(() => setErroreZtl(`${f.name}: l'ho letto e lo uso per questo foglio, ma non sono riuscito a salvarlo sul sito. Trascinalo di nuovo.`));
   };
 
   /** Foglio "AMZ <Mmm> <AAAA>" del file Costi F.O., compilato dai dati del sito. */
@@ -494,7 +498,7 @@ export function FineMeseClient(p: Props) {
                 <li>Fatturato stimato: {dc?.fatturatoStimato ? `${eur(dc.fatturatoStimato.totale)} €` : <span className="text-warn">non disponibile</span>}</li>
                 <li>ZTL Rimini/Cesena (DER2): {ztl ? (() => { const z = ztlDelMese(ztl.permessi, p.mese); return `${z.permessi} permessi richiesti nel mese = ${eur(z.importo)} € (${ztl.nome})`; })() : "carica il file TARGHE_ZTL qui sotto (resta salvato)"}</li>
               </ul>
-              <div className="mt-2"><Dropzone compatta titolo="File ZTL Rimini/Cesena (facoltativo)" testo={<>TARGHE_ZTL_RIMINI_CESENA.xlsx: conta i permessi con data di richiesta nel mese.</>} accept=".xlsx" lavoro={false} onFiles={leggiFileZtl} aiuto="costi.ztl" /></div>
+              <div className="mt-2"><Dropzone compatta titolo="File ZTL Rimini/Cesena (facoltativo)" testo={<>TARGHE_ZTL_RIMINI_CESENA.xlsx: conta i permessi con data di richiesta nel mese.</>} accept=".xlsx" lavoro={false} onFiles={leggiFileZtl} aiuto="costi.ztl" />{erroreZtl && <p role="alert" className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{erroreZtl}</p>}</div>
             </div>
             {teams && <><p className="text-sm text-ok">Copiato negli appunti: incollalo nella chat Teams (se non è stato copiato, selezionalo qui sotto).</p><textarea className="input h-56 w-full font-mono text-xs" readOnly value={teams} /></>}
           </section>

@@ -49,7 +49,7 @@ Un festivo infrasettimanale lavorato come **6° giorno** non va al 50% ma al **6
 
 **I conti**
 
-- Costo di una riga = ore × costo orario. Il costo orario si può cambiare dalla pagina e resta salvato su quel PC; le trasferte seguono le tariffe del sito.
+- Costo di una riga = ore × costo orario. Il costo orario si può cambiare dalla pagina, ma vale solo su quel PC: finché è cambiato la pagina lo dice, con il pulsante **Rimetti quelli di partenza**. Le trasferte seguono le tariffe del sito.
 - **Mese intero = totale ÷ giorno della stima × giorni del mese.** I giorni del mese li mette il sito.
 - Nel totale **SIC** entra solo la parte variabile, dalla Maggiorazione 50% alle trasferte: lo Standard dei dipendenti no. Nel totale **STD** entrano tutte le righe. Il totale **GLS** somma dipendenti e somministrati.
 

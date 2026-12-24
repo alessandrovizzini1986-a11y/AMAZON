@@ -17,7 +17,7 @@ import { caricaRmpp, caricaZtl } from "../ztl";
 import { fogliDiFile, leggiFileZtl } from "@/lib/telepass/ztl";
 import { leggiRmpp, meseRmpp, riepilogoRmpp } from "@/domain/telepass/rmpp";
 import { avvisoRmpp } from "./sintesi";
-import { ztlDelMese } from "@/domain/costi/fo";
+import { nonEFileZtl, ztlDelMese } from "@/domain/costi/fo";
 import { Dropzone } from "@/components/Dropzone";
 import { Griglia } from "../Griglia";
 import { Storico } from "../Storico";
@@ -42,7 +42,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
     setMsgZtl("");
     try {
       const permessi = await leggiFileZtl(f);
-      if (!permessi.length) { setMsgZtl(`${f.name}: non trovo la tabella dei permessi (servono le colonne ZTL e TARGA).`); return; }
+      if (!permessi.length) { setMsgZtl(nonEFileZtl(f.name)); return; }
       await caricaZtl({ nomeFile: f.name, permessi });
       setZtl({ nome: f.name, il: new Date().toISOString(), permessi });
     } catch (x) { setMsgZtl(x instanceof Error ? x.message : String(x)); }

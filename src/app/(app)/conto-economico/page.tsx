@@ -49,7 +49,7 @@ function fonteCella(voce: string, st: string, m: string): string | undefined {
   if (voce === "personale") return st === "GLS" ? `/costi/gls?mese=${m}` : `/costi/consuntivo?mese=${m}`;
   if (voce === "carburante") return st === "GLS" ? "/carburante-telepass/q8" : `/fatture-amazon/carburante?mese=${m}${st === "Amazon" ? "" : `&ds=${encodeURIComponent(st)}`}`;
   if (voce === "pedaggi") return "/carburante-telepass/telepass";
-  if (voce === "parcheggi") return st === "GLS" ? undefined : "/costi/parametri"; // GLS: parcheggi a zero, senza fonte
+  if (voce === "parcheggi") return st === "GLS" ? undefined : "/costi/parametri#parcheggi"; // GLS: parcheggi a zero, senza fonte
   return undefined;
 }
 /** Margine della riga; se il mese è parziale o mancano voci è provvisorio: in grigio, con «≈», senza percentuale. */

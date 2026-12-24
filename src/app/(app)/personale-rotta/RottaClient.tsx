@@ -3,11 +3,13 @@
 import { BadgeDato } from "@/components/BadgeDato";
 
 import { useMemo, useState } from "react";
+import { Esplodi } from "@/components/Esplodi";
 import { Guida } from "@/components/Guida";
 import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import { perPersona, type RigaRotta } from "@/domain/personale/costoRotta";
 import { espandi, type RigheCompatte } from "./compatta";
+import { fraseRotta, infoRotta } from "./sintesi";
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -15,6 +17,7 @@ const nomeMese = (m: string) => `${MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)
 const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap", thn = th + " text-right";
 const td = "px-2 py-1.5 border-b border-slate-100", tdn = td + " text-right tabular-nums";
 const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const unDecimale = (n: number) => Math.round(n * 10) / 10;
 type Ordine = "costoRotta" | "costoAssenze" | "rotte" | "ggAssenze" | "senzaAssenze";
 type Tipo = "" | "FT" | "PT";
 const NOME_ORDINE: Record<Ordine, string> = { costoRotta: "costo per rotta più alto", costoAssenze: "costo delle assenze più alto", ggAssenze: "più giorni di assenza", rotte: "meno rotte", senzaAssenze: "costo per rotta senza assenze più alto" };
@@ -64,8 +67,10 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
   const medFT = mediana(filtrate.filter((r) => !r.pctPt && r.costoRotta != null).map((r) => r.costoRotta!));
   const medPT = mediana(filtrate.filter((r) => r.pctPt && r.costoRotta != null).map((r) => r.costoRotta!));
   const perStation = useMemo(() => stations.map((s) => ({ s, ...somma(delPeriodo.filter((r) => r.station === s)) })).sort((a, b) => (b.costoRotta ?? 0) - (a.costoRotta ?? 0)), [delPeriodo, stations]);
+  const totStation = somma(delPeriodo.filter((r) => r.station));
   const stimate = filtrate.filter((r) => r.rotteStimate).length;
   const inTabella = tipo ? ordinate.filter((r) => (tipo === "PT" ? !!r.pctPt : !r.pctPt)) : ordinate;
+  const totTabella = somma(inTabella);
   const apri = (o: Ordine, t: Tipo = "") => { setOrdine(o); setTipo(t); setTutte(false); requestAnimationFrame(scorri); };
   const primi = (l: RigaRotta[], f: (r: RigaRotta) => number | null, n = 5): [string, string][] =>
     l.filter((r) => (f(r) ?? 0) > 0).sort((a, b) => (f(b) ?? 0) - (f(a) ?? 0)).slice(0, n).map((r) => [r.nome, eur(f(r)!)]);
@@ -91,21 +96,9 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
   if (!mesi.length) return <p className="card p-4 text-sm text-slate-600">Serve almeno un mese di lavoro con il costo di quel mese e del mese dopo (dal payroll o dalle buste). Payroll caricati: {mesiPayroll.join(", ") || "nessuno"}.</p>;
   return (
     <div className="flex flex-col gap-5">
-      <div className="card p-4 text-sm text-slate-700">
-        <p className="mb-2"><BadgeDato info={{ stato: mesiBuste.some((m) => !mesiPayroll.includes(m)) ? "stima" : "definitivo", periodo: mesi.length > 1 ? `${nomeMese(mesi[0])}–${nomeMese(mesi.at(-1)!)}` : nomeMese(mesi[0]), fonte: "payroll (dove c'è) o buste paga, rotte dal calendario delle buste", nota: mesiBuste.some((m) => !mesiPayroll.includes(m)) ? "Nei mesi senza payroll il costo è stimato dalle buste × 1,3." : "Solo mesi con il payroll del mese e del mese dopo." }} /></p>
-        <p><b>Come si calcola.</b> Costo del mese di lavoro = parte fissa del suo payroll (paga base, ratei di 13ª/14ª, ferie, TFR, indennità fisse) + parte variabile del payroll del mese dopo (trasferte, straordinari, festività, carenza e integrazione, assenze trattenute), con gli oneri. Rotte = giornate lavorate (più di 4 ore) dal calendario delle buste.</p>
-        <p className="mt-1"><b>Costo delle assenze</b> = quanto si è pagato per le rotte non fatte per malattia, infortunio e tutte le altre assenze (anche quelle tutelate: sono comunque un costo). Ferie e ROL sono fisiologici: restano dentro il costo per rotta, ma non nel costo delle assenze. &quot;Senza assenze&quot; = quanto costerebbe la rotta se quei giorni li avesse lavorati.</p>
-        <p className="mt-1"><b>Senza payroll</b> il costo viene dalle buste: (competenze + quota TFR) × 1,3, il coefficiente tarato sul payroll vero (contributi, INAIL e ratei compresi). Il payroll, dove c&apos;è, vince.</p>
-        <p className="mt-1 text-slate-500">Mesi completi: {mesi.map(nomeMese).join(", ")}. Costo dal payroll: {mesiPayroll.map(nomeMese).join(", ") || "nessun mese"}; dalle buste: {mesiBuste.map(nomeMese).join(", ") || "nessun mese"} (per ogni mese di lavoro servono quel mese e il dopo). Solo driver: {esclusi} dispatcher e impiegati esclusi.{stimate ? ` Per ${stimate} driver le rotte sono stimate dalle ore lavorate (in busta non c'è il conteggio delle giornate).` : ""}</p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <select className="input w-auto" value={mese} onChange={(e) => setMese(e.target.value)} aria-label="Mese">
-          {mesi.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
-          {mesi.length > 1 && <option value="TUTTI">Tutti i mesi completi</option>}
-        </select>
-        <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station"><option value="">Tutte le station</option>{stations.map((s) => <option key={s}>{s}</option>)}</select>
-        <button type="button" className="btn-secondary ml-auto" onClick={excel}>Scarica Excel</button>
+      <div>
+        <p className="text-[17px] font-semibold leading-snug">{fraseRotta({ mesi: mesiSel, station, cerca: !!cerca, driver: tot.driver, costoRotta: tot.costoRotta, senza: tot.senza, assenze: tot.ass })}</p>
+        <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink-muted"><BadgeDato info={infoRotta(mesiSel, filtrate.length ? filtrate : delPeriodo)} /> Solo i driver: dispatcher e impiegati sono fuori.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -144,6 +137,15 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
         })}
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <select className="input w-auto" value={mese} onChange={(e) => setMese(e.target.value)} aria-label="Mese">
+          {mesi.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
+          {mesi.length > 1 && <option value="TUTTI">Tutti i mesi completi</option>}
+        </select>
+        <select className="input w-auto" value={station} onChange={(e) => setStation(e.target.value)} aria-label="Station"><option value="">Tutte le station</option>{stations.map((s) => <option key={s}>{s}</option>)}</select>
+        <button type="button" className="btn-secondary ml-auto" onClick={excel}>Scarica Excel</button>
+      </div>
+
       <section className="card flex flex-col gap-2 p-4">
         <h2 className="text-base font-semibold">Per station<Guida {...{ cosa: "Costo, rotte e costo per rotta dei driver SIC station per station, dalla più cara. Cliccando una riga filtri l'elenco dei driver.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo per rotta = costo dei driver della station diviso le loro rotte. Senza assenze = costo diviso rotte più giorni di assenza. Rotte perse = giorni di assenza diviso rotte più giorni di assenza. In piccolo: sotto il costo, il peso sul fatturato Amazon della DS negli stessi mesi (imponibile delle fatture); sotto costo per rotta e senza assenze, il peso sul fatturato per rotta della DS (fatturato diviso le rotte fatturate, contate come in Fatturato e nel Cruscotto); sotto il costo delle assenze, la quota sul costo della station. Se un mese non è fatturato, o la station non è una DS, la percentuale sul fatturato non c'è.", perche: "Dice in quali station una rotta costa di più e quanto dipende dalle assenze." }} /></h2>
         <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -154,6 +156,10 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
               <td className={tdn + " font-semibold"}>{s.costoRotta != null ? eur(s.costoRotta) : "—"}<Quota valore={s.costoRotta} base={base(s.s)?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{s.senza != null ? eur(s.senza) : "—"}<Quota valore={s.senza} base={base(s.s)?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{eur(s.ass)}<Quota valore={s.ass || null} base={s.costo} su="del costo" className="block" /></td><td className={tdn}>{Math.round(s.perse * 100)}%</td>
             </tr>
           ))}</tbody>
+          <tfoot><tr className="font-semibold">
+            <td className={td}>Totale</td><td className={tdn}>{totStation.driver}</td><td className={tdn}>{eur(totStation.costo)}<Quota valore={totStation.costo} base={base("")?.fatturato} su="del fatturato" className="block" /></td><td className={tdn}>{totStation.rotte}</td>
+            <td className={tdn}>{totStation.costoRotta != null ? eur(totStation.costoRotta) : "—"}<Quota valore={totStation.costoRotta} base={base("")?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{totStation.senza != null ? eur(totStation.senza) : "—"}<Quota valore={totStation.senza} base={base("")?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{eur(totStation.ass)}<Quota valore={totStation.ass || null} base={totStation.costo} su="del costo" className="block" /></td><td className={tdn}>{Math.round(totStation.perse * 100)}%</td>
+          </tr></tfoot>
         </table></div>
       </section>
 
@@ -182,6 +188,10 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
               <td className={tdn}>{r.costoRottaSenzaAssenze != null ? eur(r.costoRottaSenzaAssenze) : "—"}<Quota valore={r.costoRottaSenzaAssenze} base={r.station ? base(r.station)?.perRotta : null} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{r.costoAssenze ? eur(r.costoAssenze) : ""}<Quota valore={r.costoAssenze || null} base={r.costo} su="del costo" className="block" /></td>
             </tr>
           ))}</tbody>
+          <tfoot><tr className="font-semibold">
+            <td className={td}>Totale</td><td className={td}>{inTabella.length} driver</td><td className={td}></td><td className={tdn}></td><td className={tdn}>{eur(totTabella.costo)}</td><td className={tdn}>{totTabella.rotte}</td><td className={tdn}>{unDecimale(totTabella.gg)}</td><td className={tdn}>{unDecimale(inTabella.reduce((x, r) => x + r.ggFerieRol, 0))}</td>
+            <td className={tdn}>{totTabella.costoRotta != null ? eur(totTabella.costoRotta) : "—"}<Quota valore={totTabella.costoRotta} base={baseTot?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{totTabella.senza != null ? eur(totTabella.senza) : "—"}<Quota valore={totTabella.senza} base={baseTot?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{eur(totTabella.ass)}<Quota valore={totTabella.ass || null} base={totTabella.costo} su="del costo" className="block" /></td>
+          </tr></tfoot>
         </table></div>
         {inTabella.length > RIGHE_SUBITO && (tutte
           ? <p className="flex flex-wrap items-center gap-3 text-sm text-ink-muted"><button type="button" className="btn-secondary" onClick={() => setTutte(false)}>Mostra solo le prime {RIGHE_SUBITO}</button></p>
@@ -189,6 +199,15 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
             <button type="button" className="btn-secondary" onClick={() => setTutte(true)}>Mostra tutte le {inTabella.length} righe</button></p>)}
         <p className="text-xs text-ink-muted">* rotte stimate dalle ore lavorate · ° costo stimato dalle buste (manca il payroll). Passa il mouse sui giorni di assenza per il dettaglio.</p>
       </section>
+
+      <Esplodi id="come-si-calcola" titolo="Come si calcola" riassunto="Costo pieno del mese diviso le giornate lavorate. Dove manca il payroll: buste × 1,3.">
+        <div className="text-sm text-slate-700">
+          <p>Costo del mese di lavoro = parte fissa del suo payroll (paga base, ratei di 13ª/14ª, ferie, TFR, indennità fisse) + parte variabile del payroll del mese dopo (trasferte, straordinari, festività, carenza e integrazione, assenze trattenute), con gli oneri. Rotte = giornate lavorate (più di 4 ore) dal calendario delle buste.</p>
+          <p className="mt-1"><b>Costo delle assenze</b> = quanto si è pagato per le rotte non fatte per malattia, infortunio e tutte le altre assenze (anche quelle tutelate: sono comunque un costo). Ferie e ROL sono fisiologici: restano dentro il costo per rotta, ma non nel costo delle assenze. &quot;Senza assenze&quot; = quanto costerebbe la rotta se quei giorni li avesse lavorati.</p>
+          <p className="mt-1"><b>Senza payroll</b> il costo viene dalle buste: (competenze + quota TFR) × 1,3, il coefficiente tarato sul payroll vero (contributi, INAIL e ratei compresi). Il payroll, dove c&apos;è, vince.</p>
+          <p className="mt-1 text-slate-500">Mesi completi: {mesi.map(nomeMese).join(", ")}. Costo dal payroll: {mesiPayroll.map(nomeMese).join(", ") || "nessun mese"}; dalle buste: {mesiBuste.map(nomeMese).join(", ") || "nessun mese"} (per ogni mese di lavoro servono quel mese e il dopo). Solo driver: {esclusi} dispatcher e impiegati esclusi.{stimate ? ` Per ${stimate} driver le rotte sono stimate dalle ore lavorate (in busta non c'è il conteggio delle giornate).` : ""}</p>
+        </div>
+      </Esplodi>
     </div>
   );
 }

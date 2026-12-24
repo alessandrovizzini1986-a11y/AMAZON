@@ -2,7 +2,7 @@
 title: "Regole contrattuali per i controlli"
 order: 12
 category: "Riferimenti"
-updated: "2026-12-05"
+updated: "2026-12-24"
 ---
 
 Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e l'**Accordo di secondo livello Assoespressi per Amazon** del 26/05/2025 (valido 01/05/2025 - 30/04/2028). Quando i due dicono cose diverse vale l'Accordo. I driver sono qualifica G, parametro 1; i dispatcher sono 3° livello (Accordo art. 2). Qui ci sono solo le regole che servono per fare i controlli, con l'articolo da citare se qualcuno chiede "perché".
@@ -25,8 +25,8 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 | Ferie | 22 giorni/anno; il sabato non è giorno lavorativo ai fini ferie; anno di ingresso/uscita per dodicesimi | Residui ferie nel Report Ferie vs tracking | CCNL art. 24 |
 | ROL ed ex festività | 4 festività abolite (art. 14) + 4,5 giorni di permesso retribuito per i viaggianti (art. 11 c.11); ROL ed ex festività dell'anno vanno fatti godere entro il 31 marzo dell'anno dopo; quelli non goduti si pagano nella busta di aprile (paga del 27 aprile, LUL di marzo) | A dicembre: ROL ed ex festività residui > 0 = da far godere entro marzo, altrimenti a payroll vanno pagati ad aprile | CCNL art. 14, art. 11 c.11 |
 | Permessi | 20 h/anno a richiesta (10 retribuite per visite ed esami); lutto 3 gg (4 se fuori provincia) | Permessi oltre 20 h = verifica con Alessandro | CCNL art. 20 |
-| Malattia a ridosso del riposo | Dal 4° evento nell'anno che inizia il giorno prima/dopo un giorno non lavorativo, l'integrazione aziendale scende: 75%, 50%, 25%, poi 0. Non vale per ricoveri e prognosi iniziale ≥ 7 giorni | Contatore eventi "a ridosso del riposo" per driver: dal 3° avvisa Alessandro | CCNL art. 54 bis |
-| Malattia: chi paga | Primi 3 giorni di ogni evento (carenza): l'INPS non paga, li paga l'azienda al 100% (ridotta dal 4° evento a ridosso del riposo, vedi sopra). Dal 4° giorno l'INPS paga il 50% (66,66% dal 21°), anticipato in busta e recuperato; l'azienda integra la differenza. Per questo costano di più tanti eventi brevi che una malattia lunga | Soldi → Costo del personale → Costo della malattia: classifica per persona dal payroll (voci "Carenza malattia…", "Integr.malattia") | INPS; CCNL art. 63 |
+| Malattia a ridosso del riposo | Dal 4° evento nell'anno che inizia il giorno prima/dopo un giorno non lavorativo, i primi 3 giorni si possono pagare meno: 75%, 50%, 25%, poi 0. **Non scatta da sola**: serve una verifica in azienda con i sindacati del territorio, quindi vale solo nelle sedi dove l'ufficio paghe la applica. Altrove pagare per intero è giusto. Non vale per ricoveri e prognosi iniziale ≥ 7 giorni | Quali casi verificare lo dice [Controlli sulle buste → Carenza](/personale-buste/controlli?vista=carenza&station=tutte) (solo per il titolare) | CCNL art. 54 bis |
+| Malattia: chi paga | Primi 3 giorni di ogni evento (carenza): l'INPS non paga, li paga l'azienda al 100% (meno solo nelle sedi dove l'ufficio paghe applica la riduzione, vedi sopra). Dal 4° giorno l'INPS paga il 50% (66,66% dal 21°), anticipato in busta e recuperato; l'azienda integra la differenza. Per questo costano di più tanti eventi brevi che una malattia lunga | Soldi → Costo del personale → Costo della malattia: classifica per persona dal payroll (voci "Carenza malattia…", "Integr.malattia") | INPS; CCNL art. 63 |
 | Comporto malattia | 245 giorni di calendario (anzianità ≤ 5 anni), 365 oltre | Assenze lunghe: segnala a Erika / payroll | CCNL art. 63 |
 | Ritiro patente | Il driver deve comunicarlo subito per iscritto; conservazione del posto 6 mesi senza retribuzione | Ore su un driver con patente ritirata = blocco | CCNL art. 31 |
 
