@@ -44,7 +44,7 @@ export default async function CostiLayout({ children }: { children: React.ReactN
       <SePagina inizia={["/costi/gls"]} allora={<Avvisi avvisi={avvisi.filter((a) => a.id === "tar-TRASFERTA_GLS")} />} altrimenti={null} />
       <SePagina inizia={["/costi/gls", "/costi/ferie"]} allora={null} altrimenti={<>
         <PrimaVolta id="costi" titolo="Costo del personale" passi={["A fine mese controlla in Parametri che l'anagrafica CDL e le tariffe siano aggiornate.", "In Fine mese premi Calcola costi, leggi i controlli rossi e salva le stime STD e SIC.", "Quando arrivano ADIT e paga, caricali in Consuntivo e leggi i delta."]} />
-        {/* solo dal venerdì prima del terzo lunedì, e finché il foglio non è scaricato */}
+        {/* solo dal venerdì prima del terzo lunedì, e finché non è scaricato un foglio con tutti i file */}
         {stimaMeta && <Percorso p={stimaMeta} />}
         {percorsi.map((p) => <Percorso key={p.id} p={p} />)}
         <AvvisiCosti brevi={avvisi.map((a) => a.breve)} grave={avvisi.some((a) => a.grave)} dove={riepilogo?.href ?? null} nome={riepilogo?.label ?? ""}>

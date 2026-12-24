@@ -52,7 +52,8 @@ export default async function HomePage() {
   const visibili = letti.flatMap((x) => x.p ?? []).filter((p) => !tuttiNascosti(p));
   const nonLetti = letti.filter((x) => (x.p === null || (Array.isArray(x.p) && !x.p.length)) && !nascosta(x.href)).map((x) => x.nome);
   const lista = daFare(visibili);
-  const aperti = lista.filter((x) => !x.completo), chiusi = lista.filter((x) => x.completo);
+  // senza un passo da fare ma con qualcosa che il sito non sa: né aperti né fatti
+  const aperti = lista.filter((x) => x.prossimo), chiusi = lista.filter((x) => x.completo), incerti = lista.filter((x) => !x.completo && !x.prossimo);
   // un lavoro finito può avere ancora qualcosa di aperto (richieste, anomalie, fatture da prendere): si dice accanto al nome
   const elencoChiusi = chiusi.map((x) => `${x.titolo}${x.resta.length ? ` (resta aperto: ${x.resta.join(", ")})` : ""}`).join(" · ");
 
@@ -73,7 +74,7 @@ export default async function HomePage() {
   const coda = await codaLetta;
   const frase = rispostaDaFare({
     decisioni: coda && { quante: coda.inVista.length + coda.altre.length, urgenti: [...coda.inVista, ...coda.altre].filter((v) => v.gravitaVera === "alta").length, nonLette: coda.nonLette, senzaDato: coda.senzaDato },
-    lavoriAperti: aperti.length, lavoriNonLetti: nonLetti.length > 0, resta: chiusi.some((x) => x.resta.length > 0), avvisiUrgenti: avvisiVisti.filter((a) => a.grave).length,
+    lavoriAperti: aperti.length, lavoriNonLetti: nonLetti.length > 0, resta: chiusi.some((x) => x.resta.length > 0), avvisiUrgenti: avvisiVisti.filter((a) => a.grave).length, incerti: incerti.map((x) => x.titolo),
   });
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
 
@@ -92,7 +93,7 @@ export default async function HomePage() {
         {nonLetti.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere a che punto {nonLetti.length === 1 ? "è questo lavoro" : "sono questi lavori"}: {nonLetti.join(", ")}. Riprova tra poco.</p>}
         {lista.length === 0 ? nonLetti.length > 0 ? null : (
           <p className="rounded-control bg-surface px-4 py-3 text-sm text-ink-muted">Nessun lavoro a scadenza tra le pagine che usi.</p>
-        ) : aperti.length === 0 ? (
+        ) : aperti.length === 0 ? chiusi.length > 0 && (
           <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Questi lavori sono tutti fatti: {elencoChiusi}.</p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
@@ -111,11 +112,13 @@ export default async function HomePage() {
                   </div>
                 )}
                 {x.resta.length > 0 && <p className="text-xs text-ink-muted">Resta aperto: {x.resta.join(", ")}.</p>}
+                {x.nonSo && <p className="text-xs text-ink-muted">{x.nonSo}</p>}
               </article>
             ))}
           </div>
         )}
         {aperti.length > 0 && chiusi.length > 0 && <p className="mt-3 text-sm text-ok">✓ Già fatto: {elencoChiusi}</p>}
+        {incerti.map((x) => <p key={x.id} className="mt-3 rounded-control bg-surface px-4 py-3 text-sm"><b>{x.titolo}</b>: i passi che vedo sono fatti. {x.nonSo}{x.resta.length > 0 && ` Resta aperto: ${x.resta.join(", ")}.`}</p>)}
       </section>
 
       {avvisiVisti.length > 0 && (

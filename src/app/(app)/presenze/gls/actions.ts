@@ -49,7 +49,7 @@ export async function malattieGls(input: z.input<typeof Input>): Promise<EsitoMa
 const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const meseRe = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), conteggio = z.number().int().min(0).max(100000);
 const Traccia = z.object({
-  mese: meseRe, finoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), righe: conteggio, persone: conteggio,
+  mese: meseRe, finoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), righe: conteggio, persone: conteggio, senzaLog: conteggio,
   controlli: z.object({ giri: z.boolean(), malattie: z.boolean(), timbrature: z.boolean(), orario: z.boolean() }).strict(),
 }).strict();
 

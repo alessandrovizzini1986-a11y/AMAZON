@@ -78,5 +78,6 @@ export function rispostaVerificaGls(x: LettoVerificaGls): RispostaGls {
  */
 export function tracciaVerificaGls(mese: string, x: LettoVerificaGls): TracciaVerificaGls | null {
   if (!x.presenzeFinoAl || x.superato || x.malattia === "attesa") return null;
-  return { mese, finoA: x.presenzeFinoAl, righe: x.righe, persone: x.persone, controlli: { giri: !!x.log?.finoAl && !x.log.dopo.length, malattie: x.malattia !== "no", timbrature: x.conTimbrature, orario: x.conOrari } };
+  // «malattie» è vero solo se la pagina non ha niente da dire sui certificati: la stessa regola della nota sotto la risposta
+  return { mese, finoA: x.presenzeFinoAl, righe: x.righe, persone: x.persone, senzaLog: x.log?.mancano.length ?? 0, controlli: { giri: !!x.log?.finoAl && !x.log.dopo.length, malattie: x.malattia !== "no" && !notaCertificati(x.malattia, x.presenzeFinoAl), timbrature: x.conTimbrature, orario: x.conOrari } };
 }

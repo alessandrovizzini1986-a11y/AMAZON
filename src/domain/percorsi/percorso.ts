@@ -4,7 +4,7 @@ import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
 import { giornoScritto } from "@/domain/presenze/scadenzeOperations";
 import type { StatoElaborazione } from "@/domain/telepass/elaborazione";
-import { DESTINATARI, INVIO, type FoglioMeta, type Invii, type PassoSaputo } from "./lavori";
+import { DESTINATARI, INVIO, NON_SO, type FoglioMeta, type Invii, type StatoLavoro } from "./lavori";
 
 /**
  * Percorsi a binario dei moduli: lo stato di ogni passo si calcola dai dati veri.
@@ -19,7 +19,11 @@ export type PassoDef = {
 };
 /** `facoltativo` resta scritto anche quando il passo è fatto: non entra mai nel conto «N di M passi» */
 export type Passo = Omit<PassoDef, "fatto"> & { stato: StatoPasso };
-export type Percorso = { id: string; titolo: string; passi: Passo[] };
+export type Percorso = {
+  id: string; titolo: string; passi: Passo[];
+  /** quello che il sito non sa di questo lavoro, in una frase: finché c'è, il lavoro non è mai «tutto fatto», nemmeno con tutti i passi a posto */
+  nonSo?: string;
+};
 
 export function stati(passi: PassoDef[]): Passo[] {
   let trovato = false;
@@ -32,7 +36,8 @@ export function stati(passi: PassoDef[]): Passo[] {
 }
 
 export const prossimo = (p: Percorso) => p.passi.find((x) => x.stato === "ora") ?? null;
-export const completato = (p: Percorso) => p.passi.every((x) => x.stato === "fatto" || x.stato === "facoltativo");
+/** Tutto fatto: nessun passo da fare e niente che il sito non sappia. */
+export const completato = (p: Percorso) => !p.nonSo && p.passi.every((x) => x.stato === "fatto" || x.stato === "facoltativo");
 /** Cosa resta aperto in un percorso, in ordine di passo. */
 export const cosaResta = (p: Percorso) => p.passi.flatMap((x) => (x.resta ? [x.resta] : []));
 
@@ -89,47 +94,64 @@ export function percorsoFileGls(giorni: readonly GiornoFile[]): Percorso {
 
 /**
  * Il mese di GLS appena chiuso, in fila: Zucchetti, presenze, mandato, costi, payroll (titolare 24/12/2026). Un passo a null
- * non c'è: o la sua pagina quella persona non la apre, o il sito non sa se è fatto (`lavori.ts`) e allora non lo dice. Il
- * mandato è un lavoro di ogni giorno: qui conta solo che copra tutto il mese. Null = nessun passo da mostrare.
+ * non è di questa persona: la sua pagina non la apre, e il titolo nomina solo la parte che vede. Uno di cui il sito non sa se
+ * è fatto (`NON_SO`) non è un passo ma si dice in `nonSo`, così il mese non risulta mai «tutto fatto». Il mandato è un lavoro
+ * di ogni giorno: qui conta solo che copra tutto il mese. Null = nessun passo da mostrare.
  */
 export function percorsoGls(x: {
-  mese: string; zucchetti: PassoSaputo | null; verifica: PassoSaputo | null;
+  mese: string; zucchetti: StatoLavoro | null; verifica: StatoLavoro | null;
   /** i giorni attesi del mese senza mandato (le regole di File GLS) e la pagina in cui questa persona lo carica */ mandato: { mancano: readonly string[]; href: string } | null;
   /** i costi salvati nel conto economico: il giorno dell'ultima volta, null se mai */ costi: { il: string | null } | null;
   payroll: boolean | null;
 }): Percorso | null {
   const m = it(x.mese), g = x.mandato ? [...x.mandato.mancano].sort() : [];
   const passi: PassoDef[] = [
-    ...(x.zucchetti ? [{ id: "zucchetti", titolo: `Zucchetti di GLS di ${m} compilato`, href: "/presenze/gls/zucchetti", ...x.zucchetti }] : []),
-    ...(x.verifica ? [{ id: "verifica", titolo: `Presenze GLS di ${m} verificate`, href: "/presenze/gls", ...x.verifica }] : []),
+    ...(x.zucchetti && x.zucchetti !== NON_SO ? [{ id: "zucchetti", titolo: `Zucchetti di GLS di ${m} compilato`, href: "/presenze/gls/zucchetti", ...x.zucchetti }] : []),
+    ...(x.verifica && x.verifica !== NON_SO ? [{ id: "verifica", titolo: `Presenze GLS di ${m} verificate`, href: "/presenze/gls", ...x.verifica }] : []),
     ...(x.mandato ? [{ id: "mandato", titolo: `Mandato di ${m} con tutti i giorni`, href: x.mandato.href, fatto: !g.length, nota: !g.length ? undefined : g.length === 1 ? `manca il ${ggmm(g[0])}` : `mancano ${g.length} giorni, dal ${ggmm(g[0])} al ${ggmm(g[g.length - 1])}` }] : []),
     ...(x.costi ? [{ id: "costi", titolo: `Costi GLS di ${m} salvati`, href: `/costi/gls?mese=${x.mese}`, fatto: !!x.costi.il, nota: x.costi.il ? `il ${it(x.costi.il)}` : undefined }] : []),
     ...(x.payroll !== null ? [{ id: "payroll", titolo: `Payroll GLS di ${m}, quando arriva`, href: `/costi/gls?mese=${x.mese}`, fatto: x.payroll, facoltativo: true }] : []),
   ];
-  return passi.length ? { id: "gls-mese", titolo: `Mese di GLS ${m}`, passi: stati(passi) } : null;
+  if (!passi.length) return null;
+  const parti = [...(x.zucchetti || x.verifica ? ["presenze"] : []), ...(x.mandato ? ["mandato"] : []), ...(x.costi ? ["costi"] : [])], nome = elenco(parti);
+  const ignoti = [...(x.zucchetti === NON_SO ? ["se lo Zucchetti è stato compilato"] : []), ...(x.verifica === NON_SO ? ["se le presenze sono state verificate"] : [])];
+  return {
+    id: "gls-mese", titolo: `${parti.length === 3 ? "Mese di" : nome[0].toUpperCase() + nome.slice(1)} GLS ${m}`, passi: stati(passi),
+    ...(ignoti.length ? { nonSo: `Non so dirti ${elenco(ignoti)}: di ${m} il sito non ha traccia.` } : {}),
+  };
 }
 
 /**
  * La stima di metà mese, i quattro passi del vademecum. Si vede solo quando è il momento (`metaMeseAperta`) e finché non è
- * fatta: è fatta quando qualcuno ha scaricato un foglio che arriva alla domenica prima del terzo lunedì. Null = non c'è.
+ * fatta: è fatta quando qualcuno ha scaricato un foglio che arriva alla domenica prima del terzo lunedì. Se a quel foglio
+ * mancavano dei file il lavoro è fatto lo stesso, ma la fascia resta e lo dice. Null = non c'è.
  */
 export function percorsoMetaMese(x: {
   /** da `metaMeseAperta` */ mese: string; lunedi: string; finoA: string; stations: readonly string[];
   /** `verificheSalvate` fino a quella domenica */ verifiche: { stations: readonly string[]; ultima: string | null; finoA: string };
   /** quando è stato caricato l'ultimo file presenze GLS di quel mese; null = non c'è */ presenzeGls: string | null;
+  /** l'ultimo file presenze GLS che nel nome non dice nessun mese: quale sia lo vede solo la pagina, aprendolo */ presenzeSenzaMese?: string | null;
   fogli: readonly FoglioMeta[];
 }): Percorso | null {
   const serve = Number(x.finoA.slice(8)), ultimo = [...x.fogli].sort((a, b) => a.il.localeCompare(b.il)).at(-1);
-  if (x.fogli.some((f) => f.giorno >= serve)) return null;
-  const pagina = `/costi/meta-mese?mese=${x.mese}`;
+  const buoni = x.fogli.filter((f) => f.giorno >= serve).sort((a, b) => a.il.localeCompare(b.il)), buono = buoni.at(-1);
+  if (buoni.some((f) => !f.mancano)) return null;
+  const pagina = `/costi/meta-mese?mese=${x.mese}`, ilFoglio = "Scarica il foglio e copialo nel file Stima Costi";
+  const id = "meta-mese", titolo = `Stima di metà mese, ${giornoScritto(x.lunedi)}`;
+  // scaricato, ma senza qualche file: non c'è più niente da fare per forza, e quello che manca resta detto
+  if (buono) return { id, titolo, passi: stati([{ id: "foglio", titolo: ilFoglio, href: pagina, fatto: true, nota: `scaricato il ${ggmm(buono.il)}`, resta: `al foglio scaricato il ${ggmm(buono.il)} ${buono.mancano === 1 ? "mancava 1 file" : `mancavano ${buono.mancano} file`} tra tracking e presenze GLS` }]) };
+  const gls = x.presenzeGls, ignoto = x.presenzeSenzaMese ?? null, glsFatto = !!gls && gls > x.finoA;
+  const notaGls = gls && glsFatto ? `caricate il ${it(gls)}`
+    : ignoto && (!gls || ignoto > x.finoA) ? `c'è un file del ${ggmm(ignoto)} che nel nome non dice il mese: lo controlla la pagina quando la apri`
+    : gls ? `le ultime sono del ${ggmm(gls)}: servono fino al ${ggmm(x.finoA)}` : "non le trovo tra i file che puoi aprire";
   return {
-    id: "meta-mese", titolo: `Stima di metà mese, ${giornoScritto(x.lunedi)}`,
+    id, titolo,
     passi: stati([
       { id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: x.stations.every((s) => x.verifiche.stations.includes(s)), nota: notaVerifica(x.stations, x.verifiche, x.mese) },
       // un file caricato prima di quella domenica non può arrivarci: serve quello nuovo
-      { id: "presenze-gls", titolo: `Presenze GLS di ${it(x.mese)} (Delivery)`, href: pagina, fatto: !!x.presenzeGls && x.presenzeGls > x.finoA, nota: !x.presenzeGls ? "non le trovo tra i file caricati" : x.presenzeGls > x.finoA ? `caricate il ${it(x.presenzeGls)}` : `le ultime sono del ${ggmm(x.presenzeGls)}: servono fino al ${ggmm(x.finoA)}` },
+      { id: "presenze-gls", titolo: `Presenze GLS di ${it(x.mese)} (Delivery)`, href: pagina, fatto: glsFatto, nota: notaGls },
       { id: "stima", titolo: `Calcola la stima fino al ${ggmm(x.finoA)}`, href: pagina, fatto: false, nota: ultimo ? `il foglio scaricato il ${ggmm(ultimo.il)} arriva al ${ultimo.giorno}` : undefined },
-      { id: "foglio", titolo: "Scarica il foglio e copialo nel file Stima Costi", href: pagina, fatto: false },
+      { id: "foglio", titolo: ilFoglio, href: pagina, fatto: false },
     ]),
   };
 }
@@ -247,14 +269,14 @@ export function percorsoTelepass(x: { mese: string; oggi: string; anagrafiche: {
   };
 }
 
-export type DaFare = { id: string; titolo: string; completo: boolean; fatti: number; obbligatori: number; prossimo: Passo | null; /** cosa resta aperto senza fermare il lavoro */ resta: string[] };
+export type DaFare = { id: string; titolo: string; completo: boolean; fatti: number; obbligatori: number; prossimo: Passo | null; /** cosa resta aperto senza fermare il lavoro */ resta: string[]; /** quello che il sito non sa: senza un prossimo passo il lavoro non è né aperto né fatto */ nonSo: string | null };
 
 /** Riepilogo per la Home: per ogni percorso quanti passi obbligatori sono fatti e il prossimo; prima quelli da fare. */
 export function daFare(percorsi: Percorso[]): DaFare[] {
   return percorsi
     .map((p) => {
       const obb = p.passi.filter((x) => !x.facoltativo);
-      return { id: p.id, titolo: p.titolo, completo: completato(p), fatti: obb.filter((x) => x.stato === "fatto").length, obbligatori: obb.length, prossimo: prossimo(p), resta: cosaResta(p) };
+      return { id: p.id, titolo: p.titolo, completo: completato(p), fatti: obb.filter((x) => x.stato === "fatto").length, obbligatori: obb.length, prossimo: prossimo(p), resta: cosaResta(p), nonSo: p.nonSo ?? null };
     })
     .sort((a, b) => Number(a.completo) - Number(b.completo));
 }

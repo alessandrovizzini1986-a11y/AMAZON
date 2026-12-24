@@ -79,7 +79,7 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 
 ## Il giro del mese
 
-In testa alle pagine di GLS, e in [Da fare](/home), c'è una fascia con i passi del mese appena chiuso: Zucchetti compilato, presenze verificate, mandato con tutti i giorni, costi salvati e, facoltativo, il payroll. Ognuno vede i passi delle pagine che può aprire.
+In testa alle pagine di GLS, e in [Da fare](/home), c'è una fascia con i passi del mese appena chiuso: Zucchetti compilato, presenze verificate, mandato con tutti i giorni, costi salvati e, facoltativo, il payroll. Ognuno vede i passi delle pagine che può aprire, e il titolo della fascia nomina solo quelli (per esempio «Mandato GLS»).
 
 | Passo | Cosa |
 |---|---|
@@ -93,7 +93,7 @@ In testa alle pagine di GLS, e in [Da fare](/home), c'è una fascia con i passi 
 
 Il mandato e gli altri file del giorno si caricano in [File GLS](/gls/file); rotte e volumi si leggono in Mandati GLS.
 
-**Che cosa ricorda il sito.** Il controllo resta nel tuo browser. Sul sito resta scritto solo che la verifica è stata fatta: il mese, fino a che giorno, quante righe c'erano da guardare e quali file c'erano. Per lo Zucchetti: il mese e quanti orari. Mai i nomi. La verifica conta come fatta quando le presenze arrivano in fondo al mese e c'è il log per tutti quei giorni; le righe da guardare non la fermano, ma restano dette. Se la fascia non parla dello Zucchetti o della verifica, è perché per quel mese il sito non lo sa.
+**Che cosa ricorda il sito.** Il controllo resta nel tuo browser. Sul sito resta scritto solo che la verifica è stata fatta: il mese, fino a che giorno, quante righe c'erano da guardare, quali file c'erano e quanti giorni mancavano nel log. Per lo Zucchetti: il mese e quanti orari. Mai i nomi. La verifica conta come fatta quando le presenze arrivano in fondo al mese e il log arriva fin lì. Le righe da guardare, i giorni che nel log mancano in mezzo al mese e le malattie non ancora confrontate con i certificati non la fermano, ma restano dette. Se per quel mese il sito non sa se lo Zucchetti e la verifica sono stati fatti, la fascia scrive «Non so dirti…» e non dice mai «tutto fatto».
 
 ## Altre cose da ricordare
 

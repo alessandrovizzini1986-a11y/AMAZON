@@ -13,6 +13,7 @@ import { metaMeseAperta } from "@/domain/presenze/scadenzeOperations";
 import { verificheSalvate, type VerificaSalvata } from "@/domain/presenze/verificheSalvate";
 import { statoElaborazione } from "@/domain/telepass/elaborazione";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
+import { elencoFileCondivisi } from "@/lib/fileCondivisiServer";
 import { giorniSenzaMandato, puoCaricareGls } from "@/lib/gls/file";
 import { inviiPerMese, lavoriGlsDaQuando, righeLavoro } from "@/lib/lavori";
 import { meseSpostato } from "@/lib/mesi";
@@ -153,10 +154,11 @@ export async function percorsoMetaMeseOra(oggi = oggiRoma()): Promise<Percorso |
     const [fogli, salvate, file] = await Promise.all([
       righeLavoro(LAVORO.metaMese, mese),
       verificheDelMese(mese),
-      // solo i nomi: il file presenze di Castel Maggiore ha il mese scritto nel nome
-      db.fileCondiviso.findMany({ where: { pagina: { in: PAGINE_PRESENZE_GLS }, completo: true, scadeIl: { gt: new Date() }, caricatoIl: { gte: new Date(`${mese}-01T00:00:00Z`) } }, orderBy: { caricatoIl: "desc" }, select: { nome: true, caricatoIl: true } }),
+      // solo i nomi, e solo i file che questa persona può aprire (sono riservati): gli stessi che la pagina riprende da sola
+      elencoFileCondivisi(PAGINE_PRESENZE_GLS),
     ]);
-    const presenze = file.find((f) => mesePresenzeDalNome(f.nome) === mese);
-    return percorsoMetaMese({ ...quando, stations: STATION_ORDINE, verifiche: verificheSalvate(salvate, mese, oggi, finoA), presenzeGls: presenze ? oggiRoma(presenze.caricatoIl) : null, fogli: fogli.map(foglioMeta) }) ?? undefined;
+    // il più recente con quel mese nel nome, o con nessun mese: di questi il mese lo legge la pagina dal contenuto
+    const ultimo = (m: string | null) => { const f = file.find((x) => x.caricatoIl >= `${mese}-01` && mesePresenzeDalNome(x.nome) === m); return f ? oggiRoma(new Date(f.caricatoIl)) : null; };
+    return percorsoMetaMese({ ...quando, stations: STATION_ORDINE, verifiche: verificheSalvate(salvate, mese, oggi, finoA), presenzeGls: ultimo(mese), presenzeSenzaMese: ultimo(null), fogli: fogli.map(foglioMeta) }) ?? undefined;
   }, null);
 }
