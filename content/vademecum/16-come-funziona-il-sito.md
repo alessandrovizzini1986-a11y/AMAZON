@@ -13,7 +13,7 @@ Il menu in alto è diviso per domanda; ogni voce apre una tendina con le pagine 
 
 | Gruppo | Pagine |
 |---|---|
-| **Oggi** | In breve · Cruscotto · [Da fare](/home): le scadenze della settimana e del mese · Panoramica per area · Situazione per stazione (per chi ha una station) |
+| **Oggi** | In breve · Riunione (tutto quello che serve nella riunione della settimana, Amazon e GLS: solo chi gestisce il sito) · Cruscotto · [Da fare](/home): le scadenze della settimana e del mese · Panoramica per area · Situazione per stazione (per chi ha una station) |
 | **Amazon** | Dati Amazon (il giro del portale) · Forecast · Fatture e fatturato · Incentivi Peak · Qualità e sicurezza · Costo per pacco |
 | **GLS** | Controllo giornaliero e Giornata tipo (solo il titolare) · File GLS · Mandati GLS · Costi GLS · Costo per pacco GLS · Presenze GLS |
 | **Soldi** | [Conto economico](/conto-economico) · Quanto costa una rotta · Costo del personale · Carburante · Telepass, fuel card e Area C |

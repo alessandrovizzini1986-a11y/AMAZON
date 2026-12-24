@@ -3170,3 +3170,23 @@ model GlsPannelloGiorno {
   @@id([data, n])
   @@index([data, zona])
 }
+
+/// Cosa si è deciso nella riunione della settimana (pagina «Riunione»): si rilegge in testa finché non è fatto o lasciato. Niente si cancella.
+model DecisioneRiunione {
+  id         String    @id @default(cuid())
+  appalto    String // AMAZON | GLS
+  settimana  String // domenica della settimana in cui è stata presa
+  testo      String    @db.Text
+  chi        String? // chi se ne occupa, com'è stato detto in riunione
+  entro      String? // AAAA-MM-GG
+  stato      String    @default("APERTA") // APERTA | FATTA | LASCIATA
+  nota       String?   @db.Text
+  creatoDa   String?
+  creatoDaId String?
+  chiusaIl   DateTime?
+  chiusaDa   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([stato, settimana])
+}

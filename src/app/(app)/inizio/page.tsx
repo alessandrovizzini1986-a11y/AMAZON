@@ -144,6 +144,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         </p>
         {nonLetti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Non sono riuscito a leggere: {nonLetti.join(", ")}. Dove vedi «—» il numero manca, non è zero.</p>}
       </header>
+      {puoAprire(user, "/riunione") && <p className="mb-3 text-[15px]"><Link href="/riunione" className="font-semibold text-brand underline">Apri la riunione della settimana</Link> <span className="text-ink-muted">com&apos;è andata, cosa ci aspetta, cosa decidiamo</span></p>}
       {can(user, "vehicle.manage") && <div className="mb-4"><RiconsegneInEvidenza station={scelta} riquadro /></div>}
 
       {vedeRotte && (
