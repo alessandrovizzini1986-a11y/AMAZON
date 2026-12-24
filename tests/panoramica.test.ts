@@ -157,9 +157,9 @@ describe("panoramiche: porte", () => {
 });
 
 describe("panoramiche: menu", () => {
-  it("una voce sola nel menu (sezione); in Oggi prima «In breve» (dal 20/12/2026), poi il Cruscotto", () => {
+  it("una voce sola nel menu (sezione); in Oggi prima «In breve» (dal 20/12/2026), poi la Riunione (24/12/2026)", () => {
     const voci = GRUPPI.find((g) => g.id === "home")!.voci;
-    expect(voci.slice(0, 2).map((v) => v.href)).toEqual(["/inizio", "/cruscotto"]);
+    expect(voci.slice(0, 2).map((v) => v.href)).toEqual(["/inizio", "/riunione"]);
     const pan = voci.filter((v) => v.sez === "panoramica").map((v) => v.href);
     expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station"]);
     expect(SEZIONI.panoramica).toBeTruthy();
