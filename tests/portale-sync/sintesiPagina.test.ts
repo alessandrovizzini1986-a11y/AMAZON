@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { daRiprovare, passiChiusi, riassuntoScadenze, rispostaGiro, vociResta } from "@/app/(app)/portale-amazon/sintesi";
+import { daRiprovare, passiChiusi, riassuntoDati, riassuntoScadenze, rispostaGiro, ultimiGiri, ultimoFatturato, versionePreferito, vociResta } from "@/app/(app)/portale-amazon/sintesi";
 
 describe("Dati Amazon: la risposta sul giro di oggi", () => {
   it("fatto, non finito, da fare", () => {
@@ -24,13 +24,50 @@ describe("Dati Amazon: la risposta sul giro di oggi", () => {
     expect(vociResta({ fatture: 1, letture: 2, inScadenza: 3 }).map((v) => v.testo)).toEqual([
       "1 fattura nuova da prendere in Fatture → Importa", "2 letture non riuscite: le riprova da solo il prossimo giro", "3 dati che il portale sta per cancellare e che il sito non ha: serve un altro giro"]);
   });
+  // mercoledì 23/12: la settimana in corso comincia domenica 20
+  const x = { oggi: "2026-12-23", ultimoGiro: "2026-12-23", harmony: { modo: "attivo" as const, nelSito: [], fatturatoFinoAl: { DER1: "2026-12-12", DLO5: "2026-12-05", DVN1: "2026-12-12" } } };
+  const e = (fonte: string, periodo: string, stazione = "DER1", esito = "errore") => ({ fonte, stazione, periodo, esito });
   it("da riprovare: solo le letture che il prossimo giro rifà davvero", () => {
-    const x = { oggi: "2026-12-23", ultimoGiro: "2026-12-23", harmony: "attivo" as const, fatturatoFinoAl: "2026-12-12" };
-    const e = (fonte: string, periodo: string) => ({ fonte, stazione: "DER1", periodo });
-    const si = [e("rotte_oggi", "2026-12-23"), e("rotte_giorno", "2026-12-20"), e("fatture", "2026-12-23"), e("harmony", "2026-12-13"), e("qualita_driver_settimana", "2026-W50")];
+    const si = [e("rotte_oggi", "2026-12-23"), e("rotte_giorno", "2026-12-10"), e("fatture", "2026-12-23"), e("harmony", "2026-12-13"), e("harmony", "2026-12-20"), e("qualita_driver_settimana", "2026-W50")];
     const no = [e("rotte_oggi", "2026-12-22"), e("rotte_giorno", "2026-03-01"), e("fatture", "2026-12-20"), e("harmony", "2026-12-06"), e("harmony", "2026-10-04"), e("harmony_prova", "2026-12-13"), e("driver_settimana", "2026-W50")];
     expect(daRiprovare([...si, ...no], x)).toEqual(si);
-    expect(daRiprovare(si, { ...x, harmony: "spento" }).map((y) => y.fonte)).not.toContain("harmony");
+    expect(daRiprovare(si, { ...x, harmony: { ...x.harmony, modo: "spento" } }).map((y) => y.fonte)).not.toContain("harmony");
+  });
+  it("da riprovare: la rilettura fallita di un periodo già letto bene conta, se il giro lo rilegge ancora", () => {
+    const si = [e("rotte_oggi", "2026-12-23", "DER1", "ok"), e("rotte_giorno", "2026-12-21", "DER1", "ok"), e("stazione_giorno", "2026-12-16", "DER1", "vuoto"), e("harmony", "2026-12-13", "DER1", "ok")];
+    const no = [e("rotte_oggi", "2026-12-22", "DER1", "ok"), e("rotte_giorno", "2026-12-20", "DER1", "ok"), e("stazione_giorno", "2026-12-15", "DER1", "ok"), e("harmony", "2026-12-06", "DER1", "ok")];
+    expect(daRiprovare([...si, ...no], x)).toEqual(si);
+    // Harmony: una settimana chiusa, o già letta oggi in un altro modo, il giro non la chiede più
+    const letta = (o: object) => ({ ...x, harmony: { ...x.harmony, nelSito: [{ stazione: "DER1", domenica: "2026-12-13", lettaIl: "2026-12-22T13:00:00.000Z", aperti: 0, ...o }] } });
+    expect(daRiprovare([si[3]], letta({}))).toEqual([]);
+    expect(daRiprovare([si[3]], letta({ aperti: 1 }))).toEqual([si[3]]);
+    expect(daRiprovare([si[3]], letta({ aperti: 1, lettaOggi: true }))).toEqual([]);
+  });
+  it("da riprovare: Harmony guarda l'ultima fattura di ogni station, non una data sola", () => {
+    const l = [e("harmony", "2026-12-06", "DER1"), e("harmony", "2026-12-06", "DLO5"), e("harmony", "2026-12-06", "DVN5"), e("harmony", "2026-12-06", "DLO2")];
+    // DLO5 è fatturata fino al 5: la settimana dal 6 serve ancora; DVN5 segue DVN1; DLO2 senza fatture note guarda solo la settimana scorsa
+    expect(daRiprovare(l, x).map((y) => y.stazione)).toEqual(["DLO5"]);
+  });
+  it("la versione del preferito: un giro interrotto non dice niente, vale quello chiuso prima", () => {
+    const aperto = { chiamate: 40, rimandate: 0, recupero: false }, chiuso = (v?: number | null) => ({ chiamate: 40, errori: 0, fermato: null, ...(v === undefined ? {} : { versionePreferito: v }) });
+    expect(versionePreferito([])).toBeNull();
+    expect(versionePreferito([aperto])).toBeNull();
+    expect(versionePreferito([aperto, chiuso(5), chiuso(2)])).toBe(5);
+    expect(versionePreferito([chiuso(), chiuso()])).toBe(2);
+    expect(versionePreferito([aperto, chiuso(null)])).toBe(2);
+  });
+  it("il recupero su file aperto non è un giro non finito", () => {
+    const g = (nomeFile: string, completato: boolean) => ({ nomeFile, completato });
+    const ieri = g("Giro portale 2026-12-22", true);
+    expect(ultimiGiri([g("Recupero portale (file) 2026-12-23", false), ieri])).toEqual({ giro: ieri, daMostrare: ieri });
+    const caricato = g("Recupero portale (file) 2026-12-23", true);
+    expect(ultimiGiri([caricato, ieri])).toEqual({ giro: ieri, daMostrare: caricato });
+    expect(ultimiGiri([])).toEqual({ giro: null, daMostrare: null });
+  });
+  it("il riassunto dei dati: le rotte in fattura della station più avanti", () => {
+    expect(ultimoFatturato(x.harmony.fatturatoFinoAl)).toBe("2026-12-12");
+    expect(ultimoFatturato({})).toBeNull();
+    expect(riassuntoDati({ pacchi: "22/12/2026", rotte: "22/12/2026", fatturate: "—" })).toBe("Pacchi fino al 22/12/2026, rotte fino al 22/12/2026, rotte in fattura fino al —");
   });
   it("il riassunto delle scadenze", () => {
     expect(riassuntoScadenze(0, 0, 0)).toBe("Nessun dato in scadenza · nessuna lettura non riuscita");

@@ -14,12 +14,12 @@ import { Segnalibro } from "./Segnalibro";
 import { Esplodi } from "@/components/Esplodi";
 import { FileRecupero } from "./FileRecupero";
 import { HarmonyZip } from "./HarmonyZip";
-import { harmonyDalGiro, statoHarmony } from "@/lib/portale-sync/harmony";
+import { fatturatoFinoAl, harmonyDalGiro, modoHarmonySito, nelSitoPerIlGiro, statoHarmony } from "@/lib/portale-sync/harmony";
 import { HarmonyModo } from "./HarmonyModo";
 import { incentiviPeak } from "@/lib/incentivi/peak";
 import { DAL_GIRO } from "@/domain/fatture/allinea";
 import { ImportaClient as FileEstrattore } from "../costo-pacco/importa/ImportaClient";
-import { daRiprovare, passiChiusi, riassuntoDati, riassuntoScadenze, rispostaGiro, vociResta } from "./sintesi";
+import { daRiprovare, passiChiusi, riassuntoDati, riassuntoScadenze, rispostaGiro, ultimiGiri, ultimoFatturato, versionePreferito, vociResta } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dati Amazon — FleetDSP" };
@@ -101,22 +101,27 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
   const settimanaChiesta = (await searchParams).settimana;
   const user = await requireGiro();
   const oggi = oggiRoma();
-  const [rf, scad, { orario, soglia, budget }, ultimo, errori, dati, har, hg, mioGiro, fattoAlle, fattureNuove] = await Promise.all([
+  const [rf, scad, { orario, soglia, budget }, giri, fallite, dati, har, hg, mieiGiri, fattoAlle, fattureNuove, harmonyNelSito, fatturato] = await Promise.all([
     rotteForecastSettimana(oggi, settimanaChiesta),
     scadenzeGiro(oggi),
     impostazioniGiro(),
-    db.portaleImport.findFirst({ where: { versioneEstrattore: { startsWith: "giro:" } }, orderBy: { creatoIl: "desc" } }),
-    db.portaleSyncPeriodo.findMany({ where: { esito: "errore" }, orderBy: { aggiornatoIl: "desc" }, take: 200, select: { fonte: true, stazione: true, periodo: true, tentativi: true, errore: true } }),
+    db.portaleImport.findMany({ where: { versioneEstrattore: { startsWith: "giro:" } }, orderBy: { creatoIl: "desc" }, take: 10, select: { creatoIl: true, completato: true, nuove: true, nomeFile: true } }),
+    // anche le riletture fallite di un periodo già letto bene: l'esito resta «ok» e c'è solo l'errore annotato, ma il giro le riprova
+    db.portaleSyncPeriodo.findMany({ where: { OR: [{ esito: "errore" }, { errore: { not: null } }] }, orderBy: { aggiornatoIl: "desc" }, take: 400, select: { fonte: true, stazione: true, periodo: true, esito: true, tentativi: true, errore: true } }),
     statoDatiAmazon(),
     statoHarmony(),
     harmonyDalGiro(oggi),
-    db.portaleImport.findFirst({ where: { caricatoDaId: user.id, versioneEstrattore: { startsWith: "giro:" }, nomeFile: { startsWith: "Giro portale" } }, orderBy: { creatoIl: "desc" }, select: { avvisi: true } }),
+    db.portaleImport.findMany({ where: { caricatoDaId: user.id, versioneEstrattore: { startsWith: "giro:" }, nomeFile: { startsWith: "Giro portale" } }, orderBy: { creatoIl: "desc" }, take: 5, select: { avvisi: true } }),
     giroDiOggi(oggi),
     // lo stesso elenco di Fatture → Importa, «Arrivate dal giro del portale»: qui solo quante sono, a chi le può prendere
     can(user, "fatture.import") ? db.amazonInvoice.count({ where: DAL_GIRO }).catch(() => null) : Promise.resolve(undefined),
+    // gli stessi dati con cui il giro decide quali settimane di Harmony chiedere
+    modoHarmonySito().then((m) => nelSitoPerIlGiro(oggi, m)),
+    fatturatoFinoAl(oggi),
   ]);
+  const { giro: ultimoGiro, daMostrare: ultimo } = ultimiGiri(giri);
   // chi ha già fatto un giro con il preferito di prima lo deve rifare una volta: il sito glielo dice finché non lo vede fare un giro con quello nuovo
-  const versioneMia = mioGiro ? Number((mioGiro.avvisi as { versionePreferito?: number } | null)?.versionePreferito ?? 2) : null;
+  const versioneMia = versionePreferito(mieiGiri.map((g) => g.avvisi));
   const preferitoVecchio = versioneMia !== null && versioneMia < VERSIONE_COMPLETA;
   const provaOk = hg.prova.filter((g) => g.kmTornano !== false && (!g.sito || (g.sito.rotte === g.rotte && Math.abs(g.sito.km - g.km) <= 0.5)));
   const provaNo = hg.prova.filter((g) => !provaOk.includes(g));
@@ -134,8 +139,12 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
     { nome: "Fatture", guida: `l'ultima fattura del registro${dati.fatture.inRevisione ? `; sul portale ${dati.fatture.inRevisione} in revisione da Amazon al ${gg(dati.fatture.revisioneAl)} (non si importano finché non sono definitive)` : ""}`, da: dati.fatture.ultima ?? "—", a: gg(dati.fatture.finoAl), righe: 0, usi: [vai("/fatture-amazon/registro", "Fatture"), vai("/fatture-amazon/fatturato", "Fatturato"), vai("/fatture-amazon/contestare", "Rotte da contestare")] },
   ];
   const inScadenza = scad.reduce((t, x) => t + x.periodi.length, 0);
-  const riprova = daRiprovare(errori, { oggi, ultimoGiro: ultimo ? oggiRoma(ultimo.creatoIl) : null, harmony: hg.modo, fatturatoFinoAl: dati.fatture.finoAl });
-  const nonFinitoAlle = ultimo && !ultimo.completato && oggiRoma(ultimo.creatoIl) === oggi ? quando(ultimo.creatoIl).slice(-5) : null;
+  const riprova = daRiprovare(fallite, { oggi, ultimoGiro: ultimoGiro ? oggiRoma(ultimoGiro.creatoIl) : null, harmony: { modo: hg.modo, nelSito: harmonyNelSito, fatturatoFinoAl: fatturato } });
+  // l'elenco in fondo: le letture mai riuscite, più le riletture ancora da rifare (così il conto in testa si ritrova lì)
+  const errori = fallite.filter((e) => e.esito === "errore" || riprova.includes(e));
+  const riprovaHar = riprova.filter((e) => e.fonte.startsWith("harmony"));
+  const vecchieHar = hg.errori.filter((e) => !riprovaHar.some((r) => r.stazione === e.stazione && r.periodo === e.settimana && (r.fonte === "harmony_prova") === e.prova));
+  const nonFinitoAlle = ultimoGiro && !ultimoGiro.completato && oggiRoma(ultimoGiro.creatoIl) === oggi ? quando(ultimoGiro.creatoIl).slice(-5) : null;
   const resta = vociResta({ fatture: fattureNuove, letture: riprova.length, inScadenza });
   // finché il giro di oggi manca, letture fallite e dati in scadenza li sistema il giro stesso: resta da dire solo delle fatture
   const restaOra = fattoAlle ? resta : resta.filter((v) => v.chiave === "fatture");
@@ -341,7 +350,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
       )}
 
       <Esplodi id="harmony" titolo="Rotte e km pagati (Harmony)" aperto={hg.modo !== "attivo"}
-        riassunto={<>{harUltimo ? <>Ultimo giorno {gg(harUltimo.data)}: {harUltimo.rotte.toLocaleString("it-IT")} rotte e {harUltimo.km.toLocaleString("it-IT")} km pagati in {harUltimo.station} station</> : "Nessun dato salvato ancora"}{hg.errori.length > 0 && <span className="text-danger"> · {hg.errori.length} {hg.errori.length === 1 ? "lettura non riuscita" : "letture non riuscite"}</span>}</>}>
+        riassunto={<>{harUltimo ? <>Ultimo giorno {gg(harUltimo.data)}: {harUltimo.rotte.toLocaleString("it-IT")} rotte e {harUltimo.km.toLocaleString("it-IT")} km pagati in {harUltimo.station} station</> : "Nessun dato salvato ancora"}{riprovaHar.length > 0 && <span className="text-danger"> · {riprovaHar.length} {riprovaHar.length === 1 ? "lettura da riprovare" : "letture da riprovare"}</span>}</>}>
         <p className="mb-2 text-sm text-ink-muted">Quello che Amazon paga, il giorno dopo.<Guida
           cosa="Le rotte che Amazon paga e i km che rimborsa, per DS e giorno, il giorno dopo invece che a fine settimana con la fattura."
           da="Lo ZIP dell'«Esportazione settimanale» di Harmony (portale Amazon Logistics → DSP portal), uno per station: lo scarica il giro del portale, per ultimo; si può ancora caricare a mano qui sotto."
@@ -385,7 +394,8 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
           )}
           {hg.modo === "prova" && <p className="mb-2 text-ink-muted">Quando i numeri della prova tornano, il super admin accende il salvataggio: da quel giro in poi le tabelle qui sotto si riempiono da sole.</p>}
           {hg.avvisi.length > 0 && <ul className="mb-2 list-disc pl-5 text-xs text-warn">{hg.avvisi.map((a) => <li key={a}>{a}</li>)}</ul>}
-          {hg.errori.length > 0 && <p className="mb-2 text-xs text-danger">Letture non riuscite (si riprovano al prossimo giro): {hg.errori.slice(0, 8).map((e) => `${e.stazione} settimana dal ${gg(e.settimana)}: ${e.errore}${e.volte > 1 ? ` (${e.volte} volte)` : ""}`).join(" · ")}</p>}
+          {riprovaHar.length > 0 && <p className="mb-2 text-xs text-danger">Letture non riuscite (si riprovano al prossimo giro): {riprovaHar.slice(0, 8).map((e) => `${e.stazione} settimana dal ${gg(e.periodo)}: ${e.errore ?? ""}${e.tentativi > 1 ? ` (${e.tentativi} volte)` : ""}`).join(" · ")}{riprovaHar.length > 8 ? ` · e altre ${riprovaHar.length - 8}` : ""}</p>}
+          {vecchieHar.length > 0 && <p className="mb-2 text-xs text-ink-muted">Letture non riuscite che il giro non rifà più (la settimana è già in fattura o già letta, oppure era una prova): {vecchieHar.slice(0, 8).map((e) => `${e.stazione} settimana dal ${gg(e.settimana)}: ${e.errore}${e.volte > 1 ? ` (${e.volte} volte)` : ""}`).join(" · ")}{vecchieHar.length > 8 ? ` · e altre ${vecchieHar.length - 8}` : ""}</p>}
           {user.superAdmin && <HarmonyModo modo={hg.modo} pronto={hg.prova.length > 0 && provaNo.length === 0} />}
         </div>
         {har.giorni.length === 0 ? <p className="mb-3 text-sm text-ink-muted">Nessun dato salvato ancora{hg.modo === "prova" ? ": Harmony è in prova" : ""}.</p> : (() => {
@@ -433,7 +443,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
         </details>
       </Esplodi>
 
-      <Esplodi titolo="Cosa c'è nel sito" riassunto={riassuntoDati({ pacchi: gg(dati.stazione.a), rotte: gg(dati.rotte.a), fatture: gg(dati.fatture.finoAl) })}>
+      <Esplodi titolo="Cosa c'è nel sito" riassunto={riassuntoDati({ pacchi: gg(dati.stazione.a), rotte: gg(dati.rotte.a), fatturate: gg(ultimoFatturato(fatturato)) })}>
         <p className="mb-2 text-sm text-ink-muted">Per ogni dato del portale, da quando a quando è salvato e quali pagine lo usano.<Guida
           cosa="Per ogni dato del portale Amazon: da quando a quando è salvato nel sito e quali pagine lo usano."
           da="Le tabelle riempite dal giro del portale (e dal file dell'estrattore del 9/12): le stesse che leggono Costo per pacco, Presenze, Fatture e il confronto con il forecast."
@@ -486,7 +496,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
         )}
         {errori.length > 0 && (
           <div className="overflow-x-auto">
-          {errori.length > 15 && <p className="mt-3 text-xs text-ink-muted">Le ultime 15 di {errori.length >= 200 ? "oltre 200" : errori.length}.</p>}
+          {errori.length > 15 && <p className="mt-3 text-xs text-ink-muted">Le ultime 15 di {fallite.length >= 400 ? `oltre ${errori.length}` : errori.length}.</p>}
           <table className="table-base mt-3 text-xs">
             <thead><tr><ThSpiegato cosa="Il dato del portale.">Fonte</ThSpiegato><ThSpiegato cosa="La station del portale.">Station</ThSpiegato><ThSpiegato cosa="Giorno o settimana Amazon.">Periodo</ThSpiegato><ThSpiegato cosa="Errori di fila sullo stesso periodo.">Volte</ThSpiegato><ThSpiegato cosa="Cosa ha risposto il portale.">Errore</ThSpiegato></tr></thead>
             <tbody>{errori.slice(0, 15).map((e) => <tr key={`${e.fonte}|${e.stazione}|${e.periodo}`}><td>{NOMI[e.fonte] ?? e.fonte}</td><td>{e.stazione}</td><td>{e.periodo}</td><td className={e.tentativi >= 3 ? "font-semibold text-danger" : ""}>{e.tentativi}</td><td className="text-ink-muted">{e.errore}</td></tr>)}</tbody>

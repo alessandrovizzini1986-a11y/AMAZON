@@ -21,8 +21,10 @@ describe("Dati del portale: tornano?", () => {
     const volumi = [{ data: "2026-01-01", stazione: "DER1", spediti: 10, consegnati: 12, dnr: 0, rotte: 0, rts: 0 }];
     expect(rispostaDati(controlliQualita({ volumi, periodo: { da: "2026-01-01", a: "2026-01-01" } })).frase).not.toMatch(/[A-Z]{3}_/);
   });
-  it("vecchi oltre 14 giorni, o mai caricati", () => {
-    expect([datiVecchi(14), datiVecchi(15), datiVecchi(null)]).toEqual([false, true, true]);
+  it("vecchi oltre 14 giorni, o mai caricati, o con il giro fatto e i pacchi fermi", () => {
+    expect([datiVecchi(14, 14), datiVecchi(15, 1), datiVecchi(null, 1)]).toEqual([null, "giro", "giro"]);
+    expect(datiVecchi(0, 21)).toBe("pacchi"); // giro di oggi riuscito a metà: i pacchi si fermano a tre settimane fa
+    expect(datiVecchi(20, 21)).toBe("giro");
     expect([quantoFa(0), quantoFa(1), quantoFa(3), quantoFa(null)]).toEqual(["nelle ultime 24 ore", "1 giorno fa", "3 giorni fa", "mai"]);
   });
 });

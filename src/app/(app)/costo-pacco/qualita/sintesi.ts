@@ -40,6 +40,14 @@ export function rispostaDati(anomalie: Anomalia[]): { torna: boolean; frase: str
   };
 }
 
-/** Da quanti giorni nessuno porta dati nuovi: oltre 14 (la stessa soglia del semaforo dei Controlli) i dati sono vecchi. */
-export const datiVecchi = (giorniDa: number | null): boolean => giorniDa === null || giorniDa > 14;
+/** Oltre questi giorni i dati sono vecchi (la stessa soglia del semaforo dei Controlli). */
+const GIORNI_VECCHI = 14;
+/**
+ * I dati sono vecchi? «giro» = da più di 14 giorni nessuno fa il giro; «pacchi» = il giro è stato fatto, ma i pacchi si fermano a più
+ * di 14 giorni fa (un giro risulta fatto anche se le letture dei pacchi non sono riuscite); null = no.
+ */
+export function datiVecchi(giorniDalGiro: number | null, giorniDaiPacchi: number): "giro" | "pacchi" | null {
+  if (giorniDalGiro === null || giorniDalGiro > GIORNI_VECCHI) return "giro";
+  return giorniDaiPacchi > GIORNI_VECCHI ? "pacchi" : null;
+}
 export const quantoFa = (giorniDa: number | null): string => (giorniDa === null ? "mai" : giorniDa === 0 ? "nelle ultime 24 ore" : giorniDa === 1 ? "1 giorno fa" : `${giorniDa} giorni fa`);

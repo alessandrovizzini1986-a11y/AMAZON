@@ -156,7 +156,7 @@ export async function pianoHarmony(input: { stazioni: z.infer<typeof Stazione>[]
   await requireGiro();
   const portale = z.array(Stazione).max(100).parse(input.stazioni);
   const oggi = oggiRoma();
-  const { fatturatoFinoAl, modoHarmonySito, settimaneHarmonyNelSito, settimaneProvaLetteOggi } = await import("@/lib/portale-sync/harmony");
+  const { fatturatoFinoAl, modoHarmonySito, nelSitoPerIlGiro } = await import("@/lib/portale-sync/harmony");
   const { settimaneDaLeggere } = await import("@/domain/harmonyGiro");
   const { DS_FATTURATO, dsAmazon } = await import("@/domain/fatture/fatturato");
   const modo = await modoHarmonySito();
@@ -165,7 +165,7 @@ export async function pianoHarmony(input: { stazioni: z.infer<typeof Stazione>[]
   const peso = (c: string) => (DS_FATTURATO.includes(c) ? 0 : 1);
   const st = portale.filter((s) => volute.includes(s.codice) && /^[A-Z]{3}\d$/.test(s.codice) && s.serviceAreaId).sort((a, b) => peso(a.codice) - peso(b.codice) || a.codice.localeCompare(b.codice));
   // Harmony serve solo per i giorni non ancora a consuntivo con le fatture: una station esterna segue la fattura della sua DS
-  const [nelSito, fatt] = modo === "attivo" ? await Promise.all([settimaneHarmonyNelSito(oggi), fatturatoFinoAl(oggi)]) : [await settimaneProvaLetteOggi(oggi), {} as Record<string, string>];
+  const [nelSito, fatt] = await Promise.all([nelSitoPerIlGiro(oggi, modo), modo === "attivo" ? fatturatoFinoAl(oggi) : ({} as Record<string, string>)]);
   const fatturato = Object.fromEntries(st.map((s) => [s.codice, fatt[s.codice] ?? fatt[dsAmazon(s.codice)] ?? null]));
   const { letture, rimandate } = settimaneDaLeggere(oggi, st.map((s) => s.codice), nelSito, modo, fatturato);
   return { modo, oggi, rimandate, letture: letture.map((l) => ({ ...l, serviceAreaId: st.find((s) => s.codice === l.stazione)!.serviceAreaId })) };
