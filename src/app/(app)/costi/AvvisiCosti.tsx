@@ -6,8 +6,8 @@ import { usePathname } from "next/navigation";
 /**
  * Gli avvisi di «Costo del personale» (tariffe in cambio, file MOG vecchio, anagrafica CDL che manca o è vecchia) stanno nel
  * layout, quindi comparivano uguali in cima a tutte le schede (giro del 18/12/2026). Per intero si leggono solo nella
- * prima scheda (`dove`, il Riepilogo mesi); nelle altre resta una riga con di cosa si tratta e il collegamento.
- * Se la persona non vede il Riepilogo (`dove` null) restano per intero ovunque: un avviso non deve sparire.
+ * prima scheda (`dove`, «Costo del personale»); nelle altre resta una riga con di cosa si tratta e il collegamento.
+ * Se la persona non vede quella scheda (`dove` null) restano per intero ovunque: un avviso non deve sparire.
  */
 export function AvvisiCosti({ brevi, grave, dove, nome, children }: { brevi: string[]; grave: boolean; dove: string | null; nome: string; children: React.ReactNode }) {
   const p = usePathname();

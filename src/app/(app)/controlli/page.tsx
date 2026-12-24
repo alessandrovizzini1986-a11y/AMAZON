@@ -6,6 +6,7 @@ import { PallinoSemaforo } from "@/components/Semaforo";
 import { semaforiTenuti } from "@/lib/semafori";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
+import { fraseControlli } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Controlli — FleetDSP" };
@@ -21,6 +22,9 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
   const di = (l: string) => s.filter((x) => x.livello === l);
   const n = (l: string) => di(l).length;
   const righe = filtro ? di(filtro) : s;
+  // i dati che mancano oltre la scadenza sono già uno dei controlli: qui solo il collegamento, senza contarli due volte
+  const ciechi = s.find((x) => x.id === "punti-ciechi")?.casi ?? null;
+  const frase = fraseControlli(s.map((x) => x.livello));
   const anteprima = (l: string): [string, string][] => di(l).slice(0, 12).map((x) => [x.titolo, x.casi === null || x.casi === undefined ? "—" : `${x.casi} casi`]);
   const tocca = " Tocca il numero per vedere solo questi controlli nella tabella.";
   const tessere: { l: LivelloFiltro; v: number; t?: "danger" | "warn" | "ok"; g: { cosa: string; da: string; come: string; perche?: string } }[] = [
@@ -31,22 +35,15 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
   ];
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli" title="C'è qualcosa che non va?" subtitle={`Conti fatti alle ${new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati (al più tardi dopo un'ora). Tutti i controlli del sito in una pagina: una riga per controllo, con quanti casi sono aperti. Prima quelli da sistemare. Tocca la riga per aprire il dettaglio, la “i” per sapere cosa guarda. La vedi solo tu.`} />
-      <AvvisoDatiMancanti />
-      <p className="text-sm">I totali di persone e mezzi cambiano da una pagina all&apos;altra perché contano cose diverse: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link> li mette uno accanto all&apos;altro e spiega le differenze.</p>
+      <PageHeader pagina="/controlli" title="Tutti i controlli" subtitle={`Conti fatti alle ${new Date(alle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}`} />
+      <p className={`-mt-3 text-base font-semibold ${frase.tuttoOk ? "text-ok" : ""}`}>{frase.testo}{ciechi ? <span className="font-normal"> Mancano dati che dovevano già esserci: <Link className="text-brand underline" href="/caricamenti?sezione=registro#punti-ciechi">vedi quali ({ciechi})</Link>. I numeri che ne dipendono sono stime.</span> : ciechi === null ? <span className="font-normal"> Il registro di completezza non è stato letto.</span> : null}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tessere.map((t) => <NumeroDettaglio key={t.l} etichetta={LIVELLI[t.l]} valore={t.v} href={filtro === t.l ? "/controlli#elenco" : `/controlli?livello=${t.l}#elenco`} attivo={filtro === t.l} anteprima={t.v <= 15 ? anteprima(t.l) : undefined} totaleRighe={t.v} tono={t.v ? t.t : undefined} guida={t.g} />)}
       </div>
-      {/* «tutto a posto» solo con zero casi, zero controlli senza dato e zero punti ciechi (prompt «sito intelligente», fase 1) */}
-      {(() => {
-        const ciechi = s.find((x) => x.id === "punti-ciechi")?.casi ?? null;
-        const tuttoOk = n("rosso") + n("guarda") + n("nd") === 0;
-        return tuttoOk
-          ? <p className="text-sm font-semibold text-ok">Tutto a posto: nessun caso aperto, nessun controllo senza dato, nessun punto cieco.</p>
-          : <p className="text-sm">Non si può dire che è tutto a posto{ciechi ? <>: tra l&apos;altro mancano dati che dovevano già esserci (<Link className="text-brand underline" href="/caricamenti?sezione=registro#punti-ciechi">{ciechi} punti ciechi</Link>), e i numeri che ne dipendono sono stime</> : ciechi === null ? ": il registro di completezza non è stato letto" : ""}.</p>;
-      })()}
+      <AvvisoDatiMancanti />
+      <p className="text-sm">I totali di persone e mezzi cambiano da una pagina all&apos;altra perché contano cose diverse: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link> li mette uno accanto all&apos;altro e spiega le differenze.</p>
       <section id="elenco" className="card scroll-mt-4 p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">I controlli{filtro ? ` · ${LIVELLI[filtro]} — ${righe.length}` : ""}{filtro && <Link href="/controlli#elenco" className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa="Una riga per ogni controllo che il sito sa fare, con il numero di casi aperti oggi." da="Ogni numero viene dalla pagina che fa quel controllo: qui non si rifà nessun conto." come="Rosso = controllo grave con casi aperti; giallo = segnali da valutare; verde = nessun caso; grigio = manca il dato. Tocca il numero dei casi per aprire il controllo." perche="Per non dover ricordare dove sta ogni controllo: si parte da qui." /></h2>
+        <h2 className="text-[19px] font-semibold">I controlli{filtro ? ` · ${LIVELLI[filtro]} — ${righe.length}` : ""}{filtro && <Link href="/controlli#elenco" className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa="Una riga per ogni controllo che il sito sa fare, con il numero di casi aperti oggi." da="Ogni numero viene dalla pagina che fa quel controllo: qui non si rifà nessun conto." come="Rosso = controllo grave con casi aperti; giallo = segnali da valutare; verde = nessun caso; grigio = manca il dato. Tocca il numero dei casi per aprire il controllo. I conti si rifanno quando cambiano i dati, al più tardi dopo un'ora." perche="Per non dover ricordare dove sta ogni controllo: si parte da qui." /></h2>
         <div className="mt-2">
           <table className="table-base text-sm">
             <thead><tr><th>Controllo</th><th>Dove</th><th className="text-right">Casi aperti</th><th>Stato</th><th>In breve</th><th /></tr></thead>
@@ -62,6 +59,7 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
                 </tr>
               ))}
             </tbody>
+            <tfoot><tr className="font-semibold"><td>Totale</td><td>{righe.length} {righe.length === 1 ? "controllo" : "controlli"}</td><td /><td colSpan={3}>{(Object.keys(LIVELLI) as LivelloFiltro[]).filter((l) => righe.some((x) => x.livello === l)).map((l) => `${LIVELLI[l]}: ${righe.filter((x) => x.livello === l).length}`).join(" · ")}</td></tr></tfoot>
           </table>
         </div>
       </section>

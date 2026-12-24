@@ -14,6 +14,7 @@ import { etichettaMese } from "@/lib/mesi";
 import { costiPerPaccoGls } from "@/lib/gls/perPacco";
 import { cinqueDelMese, cinqueDelPeriodo, mesiPerPacco, type CinquePacco } from "@/domain/gls/perPacco";
 import { ETICHETTA_ROTTA, VOCI_ROTTA, meseBuono, perRotta, periodo, totaleCosti, type MeseCosti, type VoceRotta } from "@/domain/conto/perRotta";
+import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -119,13 +120,13 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="GLS" title="Quanto costa un pacco GLS?"
+      <PageHeader pagina="/gls/pacco" title="Quanto costa un pacco GLS?"
         subtitle="Quanto ci costa un pacco che GLS ci affida e un pacco che consegniamo, quanto ci rende e quanto resta. Gli stessi cinque numeri del costo per pacco di Amazon." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link href={`/gls/pacco?anno=${Number(anno) - 1}`} className="btn-secondary">← {Number(anno) - 1}</Link>
         {anno < oggi && <Link href={Number(anno) + 1 === Number(oggi) ? "/gls/pacco" : `/gls/pacco?anno=${Number(anno) + 1}`} className="btn-secondary">{Number(anno) + 1} →</Link>}
         <span className="ml-auto flex flex-wrap gap-2">
-          <Link href="/conto-economico/rotta?cliente=gls" className="btn-secondary">Quanto costa una rotta</Link>
+          {pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
           <Link href="/costo-pacco" className="btn-secondary">Costo per pacco di Amazon</Link>
         </span>
       </div>

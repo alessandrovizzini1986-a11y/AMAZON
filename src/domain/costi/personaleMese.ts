@@ -3,8 +3,8 @@
  *
  * Ordine delle fonti, per mese e popolazione (SIC e STD separati):
  * 1. contabilità (consuntivo contabile, gruppi PERSONALE_SIC + PERSONALE_ALTRO per i SIC, PERSONALE_STD per gli STD);
- * 2. consuntivo riconciliato in Costi → Consuntivo;
- * 3. ultima stima salvata in Costi → Fine mese.
+ * 2. consuntivo riconciliato in Costo del personale → Consuntivo;
+ * 3. ultima stima salvata in Costo del personale → Fine mese.
  *
  * Competenza SIC: il costo SIC del mese M è la busta pagata il 27 di M (base di M + istituti di M-1), come la stima
  * SIC salvata con la regola nuova. La riconciliazione SIC salvata sul mese M-1 contiene proprio la paga del 27 di M,

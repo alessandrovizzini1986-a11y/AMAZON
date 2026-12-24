@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import type { RigaVista } from "@/lib/compliance/dati";
-import { giorniA, it, MESI } from "@/domain/compliance/scadenze";
+import { giorniA, it, MESI, nomeMese } from "@/domain/compliance/scadenze";
+import { mesiDaCreare, nasceScaduto, passiDelMese, type MeseRegistro, type Passo } from "@/domain/compliance/registro";
 import { colorePortale, mia, puoSpuntare, type ColorePortale } from "@/domain/compliance/stato";
 import { nomeEntita } from "@/domain/compliance/mail";
 
@@ -65,20 +66,32 @@ function Voce({ r, oggi, io, attesa, spunta }: { r: RigaVista; oggi: string; io:
  * La pagina di partenza del registro: prima le urgenze di tutti i mesi, poi per ogni entità gli anelli dei mesi
  * (come sul portale) e il mese scelto diviso in tre colonne — manca, in validazione, a posto.
  */
-export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa, spunta }: { righe: RigaVista[]; oggi: string; meseSel: string; setMeseSel: (m: string) => void; entita: "TUTTE" | "PS" | "ADECCO"; io: { nome: string; cognome: string }; attesa: boolean; spunta: (r: RigaVista) => void }) {
+export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa, spunta, gestisce, apri, crea }: { righe: RigaVista[]; oggi: string; meseSel: string; setMeseSel: (m: string) => void; entita: "TUTTE" | "PS" | "ADECCO"; io: { nome: string; cognome: string }; attesa: boolean; spunta: (r: RigaVista) => void; gestisce: boolean; apri: (v: "GESTIONE" | "MAIL" | "SMISTA") => void; crea: (m: MeseRegistro) => void }) {
   const anno = Number(meseSel.slice(0, 4)), mese = Number(meseSel.slice(5));
   const vive = righe.filter((r) => r.usato && r.stato !== "NON_APPLICABILE" && (entita === "TUTTE" || r.entita === entita));
   const urgenti = vive.filter((r) => gruppo(r) === "MANCA" && (r.stato === "RESPINTO" || (r.scadenzaPortale !== null && giorniA(r.scadenzaPortale, oggi) <= 3))).sort((a, b) => (a.scadenzaPortale ?? "9999").localeCompare(b.scadenzaPortale ?? "9999"));
   const urgente = (r: RigaVista) => (
-                <li key={r.id} className="flex items-center justify-between gap-2 rounded-control bg-red-50 px-3 py-2">
-                  <Link href={`/compliance/riga/${r.id}`} className="min-w-0 text-sm hover:underline"><span className="font-semibold">{r.folder}</span><span className="block text-xs text-ink-muted">{r.entita === "PS" ? "Prof. Solutions" : "Adecco"} · {MESI[r.mese - 1].toLowerCase()} · {mia(r.owner, io) ? "tocca a te" : r.owner}{r.stato === "RESPINTO" ? " · RESPINTO" : ""}</span></Link>
+                <li key={r.id} className="flex items-start justify-between gap-2 rounded-control bg-red-50 px-3 py-2">
+                  <div className="min-w-0"><Link href={`/compliance/riga/${r.id}`} className="block break-words text-sm hover:underline"><span className="font-semibold">{r.folder}</span><span className="block text-xs text-ink-muted">{r.entita === "PS" ? "Prof. Solutions" : "Adecco"} · {MESI[r.mese - 1].toLowerCase()} · {mia(r.owner, io) ? "tocca a te" : r.owner}{r.stato === "RESPINTO" ? " · RESPINTO" : ""}</span></Link>
+                    {puoSpuntare(r.stato) && <button type="button" className="min-h-[32px] text-left text-xs font-semibold text-brand underline" disabled={attesa} onClick={() => spunta(r)}>L&apos;ho caricato sul portale</button>}</div>
                   <Tempo data={r.scadenzaPortale} oggi={oggi} />
                 </li>
   );
   const quali = (["PS", "ADECCO"] as const).filter((e) => entita === "TUTTE" || entita === e);
+  const mancanti = mesiDaCreare(righe, oggi), nomi = mancanti.map((m) => nomeMese(m.anno, m.mese).toLowerCase());
+  const passi = passiDelMese(vive.filter((r) => r.anno === anno && r.mese === mese), gestisce);
+  const portaA: Record<Passo["id"], "GESTIONE" | "MAIL" | "SMISTA" | null> = { crea: "GESTIONE", chiedi: "MAIL", nome: "SMISTA", carica: null, controlla: null };
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <section className={`card flex flex-col gap-2 p-3 md:p-4 ${urgenti.length ? "border-2 border-red-300" : "bg-ok-soft"}`}>
+      {mancanti.length > 0 && (
+        <section className="card flex flex-col gap-2 border-2 border-amber-400 p-3 md:p-4">
+          <h2 className="text-base font-semibold">I documenti di {nomi.length > 1 ? `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1)}` : nomi[0]} non sono ancora nel registro<Guida cosa="I mesi già finiti per cui nel registro non c'è neanche una riga." da="Il registro Compliance del sito." come="Le righe di un mese nascono quando chi gestisce il registro preme il pulsante. Si guardano i mesi dal secondo del registro fino all'ultimo finito." perche="Finché le righe non ci sono il registro non può dire cosa manca di quel mese." /></h2>
+          <p className="text-sm">Finché non ci sono, qui non si vede cosa manca di {mancanti.length > 1 ? "quei mesi" : "quel mese"}.{gestisce ? "" : " Chiedi a chi gestisce il registro di crearle."}{urgenti.length === 0 ? " Per gli altri mesi non c'è niente di respinto e niente che chiude nei prossimi 3 giorni." : ""}</p>
+          {gestisce && <div className="flex flex-wrap gap-2">{mancanti.map((m, i) => <button key={nomi[i]} type="button" className="btn-primary min-h-[44px]" disabled={attesa} onClick={() => crea(m)}>Crea le righe di {nomi[i]}</button>)}</div>}
+          {gestisce && mancanti.some((m) => nasceScaduto(m, oggi)) && <p className="text-xs text-ink-muted">Attenzione: i documenti che il portale ha già chiuso nascono scaduti e finiscono subito tra le urgenze. Se li avete già caricati, segnateli.</p>}
+        </section>
+      )}
+      {(urgenti.length > 0 || mancanti.length === 0) && <section className={`card flex flex-col gap-2 p-3 md:p-4 ${urgenti.length ? "border-2 border-red-300" : "bg-ok-soft"}`}>
         {urgenti.length === 0 ? <p className="text-sm font-semibold text-ok">✓ Nessuna urgenza: niente di respinto e niente che chiude nei prossimi 3 giorni.</p> : (
           <>
             <h2 className="text-base font-semibold text-red-800">Urgenze: {urgenti.length} {urgenti.length === 1 ? "documento" : "documenti"} da sistemare subito<Guida cosa="I documenti che non possono aspettare, di qualsiasi mese." da="Il registro Compliance del sito. Il sito non si collega al portale: si segna chi ha caricato cosa." come="Entrano i documenti respinti da Amazon e quelli non ancora caricati che sono già scaduti o che il portale chiude entro 3 giorni. Prima quelli con la scadenza più vicina." perche="Alla scadenza il portale chiude il folder e non lo riapre: questi vanno fatti per primi." /></h2>
@@ -87,8 +100,20 @@ export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa
             {urgenti.length > 9 && <details className="text-sm"><summary className="min-h-[36px] cursor-pointer py-1 font-semibold text-brand">Mostra le altre {urgenti.length - 9}</summary><ul className="mt-1 grid gap-1.5 md:grid-cols-2 xl:grid-cols-3">{urgenti.slice(9).map(urgente)}</ul></details>}
           </>
         )}
+      </section>}
+
+      <section className="card p-3 md:p-4">
+        <h2 className="text-base font-semibold">A che punto siamo con {nomeMese(anno, mese).toLowerCase()}<Guida cosa="I passi del lavoro di ogni mese, in fila, con quello che manca a ognuno." da="Il registro Compliance del sito: gli stati dei documenti del mese scelto." come="Il segno ✓ c'è quando a quel passo non resta più niente. Tocca un passo per andare dove si fa." perche="Per sapere da dove ripartire senza cercare tra le viste." /></h2>
+        <ol className="mt-2 flex flex-wrap gap-2">
+          {passi.map((p, i) => {
+            const vista = portaA[p.id], classe = `flex h-full w-full flex-col rounded-control border px-3 py-2 text-left hover:border-brand ${p.fatto ? "border-line bg-ok-soft" : "border-[#d5dbe3] bg-surface-raised"}`;
+            const dentro = <><span className="text-sm font-semibold">{p.fatto ? "✓" : `${i + 1}.`} {p.nome}</span><span className="text-xs text-ink-muted">{p.conto}</span></>;
+            return <li key={p.id} className="min-w-0 flex-[1_1_150px]">{vista ? <button type="button" className={classe} onClick={() => apri(vista)}>{dentro}</button> : <a className={classe} href="#mese-scelto">{dentro}</a>}</li>;
+          })}
+        </ol>
       </section>
 
+      <div id="mese-scelto" className="flex min-w-0 scroll-mt-28 flex-col gap-4">
       {quali.map((e) => {
         const sue = vive.filter((r) => r.entita === e && r.anno === anno);
         const delMese = sue.filter((r) => r.mese === mese).sort((a, b) => (a.scadenzaPortale ?? "9999").localeCompare(b.scadenzaPortale ?? "9999") || a.ordine - b.ordine);
@@ -122,6 +147,7 @@ export function Cruscotto({ righe, oggi, meseSel, setMeseSel, entita, io, attesa
           </section>
         );
       })}
+      </div>
     </div>
   );
 }

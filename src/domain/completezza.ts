@@ -102,7 +102,7 @@ export const DOMINI: Dominio[] = [
     blocca: ["costi veri del personale e dei furgoni per rotta (Cruscotto): dove manca vale la stima", "Rimborsi con i costi registrati"] },
   { id: "adit", nome: "ADIT (fattura Adecco)", gruppo: "Soldi", ruolo: "Titolare (mail di Adecco)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di competenza", scadenza: (m) => giornoSpostato(ultimoGiorno(m), 35), regola: "entro 5 settimane dalla fine del mese",
-    blocca: ["costo vero degli STD (Costi → Consuntivo)", "costo per pacco degli STD"] },
+    blocca: ["costo vero degli STD (Costo del personale → Consuntivo)", "costo per pacco degli STD"] },
   { id: "payroll", nome: "Payroll Amazon (Costi del personale PS)", gruppo: "Soldi", ruolo: "Titolare (report payroll)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di paga", scadenza: (m) => giornoDel(meseSpostato(m, 2), 10), regola: "entro il 10 del secondo mese dopo",
     blocca: ["costo vero dei SIC", "costo della malattia", "costo per rotta nei mesi senza busta"] },

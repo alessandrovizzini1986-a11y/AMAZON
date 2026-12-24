@@ -13,6 +13,7 @@ import { SmistaFile } from "./SmistaFile";
 import { Cruscotto } from "./Cruscotto";
 import { MessaggiRapidi } from "./MessaggiRapidi";
 import { Guida } from "@/components/Guida";
+import { chiediNomeFile } from "./chiediNomeFile";
 import { anteprimaImport, applicaImport, cambiaStato, generaMeseAzione, salvaTemplate, segnaRichiesti, spunta, togliSpunta } from "./actions";
 
 type Tpl = { id: string; entita: string; area: string; folder: string; documento: string; formato: string; nomeFileStandard: string; regolaScadenza: string; mesiAttivi: string; owner: string; ownerEmail: string; usato: boolean };
@@ -71,7 +72,7 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
   const filtrate = righe.filter((r) => (entita === "TUTTE" || r.entita === entita) && (!soloMie || mia(r.owner, io)));
   const aperte = filtrate.filter((r) => !chiusa(r.stato, r.workflow)).sort((a, b) => (a.scadenzaInterna ?? "9999").localeCompare(b.scadenzaInterna ?? "9999") || a.entita.localeCompare(b.entita));
 
-  const spuntaRiga = (r: RigaVista) => { const n = window.prompt(`Nome del file caricato sul portale (facoltativo)\n${r.nomeFileStandard ? `Standard: ${r.nomeFileStandard}` : ""}`, ""); if (n === null) return; fai(() => spunta(r.id, n)); };
+  const spuntaRiga = (r: RigaVista) => { const n = chiediNomeFile(r.nomeFileStandard); if (n === null) return; fai(() => spunta(r.id, n)); };
 
   const Riga = ({ r }: { r: RigaVista }) => (
     <article className="card flex flex-col gap-2 p-3 md:p-4">
@@ -134,7 +135,7 @@ export function ComplianceClient({ righe, oggi, admin, io, template }: Props) {
       )}
       {errore && <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800">{errore}</p>}
 
-      {vista === "HOME" && <Cruscotto righe={righe} oggi={oggi} meseSel={meseSel} setMeseSel={setMeseSel} entita={entita} io={io} attesa={attesa} spunta={spuntaRiga} />}
+      {vista === "HOME" && <Cruscotto righe={righe} oggi={oggi} meseSel={meseSel} setMeseSel={setMeseSel} entita={entita} io={io} attesa={attesa} spunta={spuntaRiga} gestisce={admin} apri={setVista} crea={(m) => fai(async () => { await generaMeseAzione(m.anno, m.mese); setMeseSel(`${m.anno}-${String(m.mese).padStart(2, "0")}`); })} />}
 
       {vista === "SMISTA" && <SmistaFile righe={righe} oggi={oggi} attesa={attesa} fai={fai} />}
 

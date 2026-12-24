@@ -21,7 +21,7 @@ export default async function TelefoniPage({ searchParams }: { searchParams: Pro
   const { riepilogo, subito } = riepiloga(sim, telefoni);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Mezzi" title="Telefoni e SIM" action={<Link className="btn-secondary" href="/telefoni/censimento">Censimento SIM con le station</Link>}
+      <PageHeader pagina="/telefoni" title="Telefoni e SIM" action={<Link className="btn-secondary" href="/telefoni/censimento">Censimento SIM con le station</Link>}
         subtitle="Il file Wind ufficiale dice cosa paghiamo (SIM e telefoni a canone); i file delle station dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. Qui li vedi abbinati: in giallo quello che paghiamo ma non risulta da nessuna parte." />
       <TelefoniClient subito={subito} riepilogo={riepilogo} aggiornatoIl={ultimo?.toISOString() ?? null} puoCaricare={can(user, "telefoni.manage")} puoCodici={can(user, "telefoni.codici")} cercato={cerca} />
     </div>

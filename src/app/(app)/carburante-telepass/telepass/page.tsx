@@ -19,7 +19,7 @@ export default async function TelepassPage() {
     <div>
       <PageHeader
         eyebrow="Soldi · Telepass, fuel card e Area C"
-        title="Transazioni Telepass del mese"
+        title="Telepass del mese"
         subtitle="Trascina il CSV scaricato da Telepass Business: il sito attribuisce ogni transazione a una station con la mappa dei dispositivi, mostra l'anteprima e genera l'Excel del mese."
       />
       <p className="-mt-3 mb-5 text-sm print:hidden">

@@ -2,12 +2,13 @@ import Link from "next/link";
 import type { TipoPeriodo } from "@/lib/costo-pacco/periods";
 
 /** Schede del Costo per pacco: Driver e Collegamento solo per il super admin (nomi dei driver). I dati arrivano da Dati Amazon. */
-export function SchedeCpp({ attiva, superAdmin }: { attiva: string; superAdmin: boolean }) {
+export function SchedeCpp({ attiva, user }: { attiva: string; user: { superAdmin?: boolean; fuoriMenu?: string[] } }) {
   const schede = [
-    { href: "/costo-pacco", label: "Panoramica" },
-    ...(superAdmin ? [{ href: "/costo-pacco/driver", label: "Driver" }, { href: "/costo-pacco/collegamento", label: "Collegamento driver" }] : []),
+    { href: "/costo-pacco", label: "Costo per pacco" },
+    ...(user.superAdmin ? [{ href: "/costo-pacco/driver", label: "Driver" }, { href: "/costo-pacco/collegamento", label: "Collegamento driver" }] : []),
     { href: "/costo-pacco/qualita", label: "Qualità dei dati" },
-    { href: "/portale-amazon", label: "Dati Amazon (giro del portale)" },
+    // solo a chi la può aprire (chi fa il giro del portale): la stessa regola del menu
+    ...(user.fuoriMenu?.includes("/portale-amazon") ? [] : [{ href: "/portale-amazon", label: "Dati Amazon (giro del portale)" }]),
   ];
   return (
     // sul telefono le schede stanno su una riga che scorre: non spingono giù i numeri e non allargano la pagina

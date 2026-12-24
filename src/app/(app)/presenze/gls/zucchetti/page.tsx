@@ -17,7 +17,7 @@ export default async function CompilaZucchettiPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="GLS · Presenze · Castel Maggiore"
+        pagina="/presenze/gls/zucchetti"
         title="Compila lo Zucchetti di GLS"
         subtitle="Lo Zucchetti del mese nuovo arriva vuoto. Il sito legge gli orari del mese prima e li riporta sulle date nuove, giorno della settimana per giorno della settimana. Se una persona è nuova o il suo orario non è chiaro, si ferma e te lo chiede."
       />

@@ -6,7 +6,7 @@ import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { registroCompletezza } from "@/lib/completezza";
 import { DOMINIO, puntiCiechi } from "@/domain/completezza";
 import { totaliAConfronto } from "@/lib/riconciliazione";
-import { eccezioni } from "@/domain/raccordo";
+import { confrontiMancanti, eccezioni } from "@/domain/raccordo";
 import { doppioni } from "@/lib/doppioni";
 import { db } from "@/lib/db";
 import { livello, ordinaSemafori, type Semaforo } from "@/domain/semafori";
@@ -147,7 +147,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   metti({ id: "ore-adecco", gruppo: "Buste paga", titolo: "Ore pagate da Adecco diverse dal tracking", casi: oreAdecco?.mese ? adeccoDiv : null,
     dettaglio: oreAdecco?.mese ? (() => { const piu = oreAdecco.righe.filter((r) => r.esito === "PAGA_DI_PIU" || r.esito === "SOLO_ADECCO"); const ore = Math.round(piu.reduce((t, r) => t + r.differenza, 0)); return `mese ${oreAdecco.mese.split("-").reverse().join("/")}: ${piu.length} persone pagate più del tracking (${ore} h)`; })() : "manca un mese con il Report ore lavorate e il tracking insieme", href: "/personale-buste?scheda=tracking#adecco",
     copertura: oreAdecco?.mese ? `${oreAdecco.righe.length} persone; ${oreAdecco.righe.filter((r) => r.esito === "SOLO_ADECCO" || r.esito === "SOLO_TRACKING").length} solo da una parte (Adecco o tracking)` : undefined,
-    guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costi → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
+    guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costo del personale → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
   // punti ciechi del registro di completezza: «tutto a posto» solo se non ce ne sono (prompt «sito intelligente», fase 1)
   const ciechi = registro ? puntiCiechi(registro.righe) : null;
   metti({ id: "punti-ciechi", gruppo: "Dati", titolo: "Dati che dovevano esserci e mancano (punti ciechi)", casi: ciechi ? ciechi.length : null,
@@ -157,7 +157,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   // totali tra le pagine che non tornano o tornano con eccezioni (prompt «sito intelligente», fase 2)
   const ecc = totali ? eccezioni(totali) : null;
   metti({ id: "totali", gruppo: "Dati", titolo: "Totali tra le pagine con eccezioni (codici fiscali, schede HR, buste mancanti)", casi: ecc ? ecc.reduce((a, e) => a + e.quanti, 0) : null,
-    dettaglio: ecc?.length ? ecc.slice(0, 3).map((e) => `${e.quanti} ${e.testo}`).join(" · ") : ecc ? "tutti i totali tornano, senza eccezioni" : "", href: "/controlli/totali#eccezioni",
+    dettaglio: ecc?.length ? ecc.slice(0, 3).map((e) => `${e.quanti} ${e.testo}`).join(" · ") : ecc ? (confrontiMancanti(totali!) ? "nessuna eccezione, ma a qualche totale manca un dato: non si sono confrontati tutti" : "tutti i totali tornano, senza eccezioni") : "", href: "/controlli/totali#eccezioni",
     copertura: totali ? `${totali.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte).length, 0)} totali di pagina raccordati in ${totali.length} grandezze` : undefined,
     guida: { cosa: "Persone e righe che fanno differire i totali tra le pagine senza una ragione buona: codice fiscale scritto diverso, busta senza scheda HR, persona in forza senza tracking o senza busta, cedolino senza codice fiscale.", da: "Controlli → Totali a confronto (organico HR, tracking, buste, file dell'agenzia, anagrafica dei mezzi)", come: "Ogni totale di pagina = totale di riferimento ± pezzi con un nome; si contano le persone o righe dei pezzi senza una ragione buona, più le differenze che i pezzi non spiegano.", perche: "Un totale che non torna è un dato sbagliato da qualche parte: il sito dice dove e cosa fare, la correzione si fa sul file." } });
   const dopG = dop ? dop.filter((d) => d.stato === "guardare") : null;

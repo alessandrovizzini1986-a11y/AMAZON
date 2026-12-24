@@ -27,6 +27,12 @@ export function residuo(v: Voce, rif: Voce | null): number | null {
   return v.valore - rif.valore - v.pezzi.reduce((a, p) => a + p.valore, 0);
 }
 
+/** Un totale che si dovrebbe confrontare ma non si può (il dato manca o la lettura è fallita): resta in elenco come «manca un dato», mai saltato in silenzio. */
+export const voceMancante = (v: Pick<Voce, "pagina" | "href" | "etichetta" | "regola">, valore: number | null = null): Voce => ({ ...v, valore, pezzi: [] });
+
+/** Quanti totali non si sono potuti confrontare: finché ce n'è uno non si può dire che tornano tutti. */
+export const confrontiMancanti = (blocchi: Blocco[]) => blocchi.reduce((a, b) => a + b.voci.filter((v) => !v.riferimento && !v.aParte && residuo(v, riferimentoDi(b)) === null).length, 0);
+
 const segno = (n: number) => (n >= 0 ? `+ ${n.toLocaleString("it-IT")}` : `− ${(-n).toLocaleString("it-IT")}`);
 
 /** La riga di raccordo leggibile: «393 = 388 in forza oggi + 5 usciti dopo − 3 …». */

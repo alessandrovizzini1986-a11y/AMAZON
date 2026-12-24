@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Station, Vehicle } from "@prisma/client";
 
 const FUEL_LABELS: Record<string, string> = {
@@ -35,11 +36,13 @@ export function VehicleForm({
   stations,
   vehicle,
   lockStation,
+  puoAggiornare = false,
 }: {
   action: (formData: FormData) => Promise<void>;
   stations: Station[];
   vehicle?: Vehicle;
   lockStation?: string; // stationId imposto (resp. mezzi)
+  puoAggiornare?: boolean; // può aprire «Aggiorna da Lista Targhe» (import.run)
 }) {
   return (
     <form action={action} className="card p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -89,7 +92,11 @@ export function VehicleForm({
             .map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}</option>)}
         </select>
         {vehicle ? (
-          <p className="text-[11px] text-ink-faint mt-1">Il cambio stazione passa dal modulo Movimentazione.</p>
+          <p className="mt-1 text-xs text-ink-muted">
+            {vehicle.proprieta ? "È un mezzo di proprietà: la Lista Targhe non lo tocca. Se cambia station, la cambia chi gestisce il sito."
+              : puoAggiornare ? <>La station si cambia caricando la Lista Targhe: <Link href="/vehicles/aggiorna" className="text-brand underline">Aggiorna da Lista Targhe</Link>.</>
+              : "La station si cambia caricando la Lista Targhe: la aggiorna l'ufficio."}
+          </p>
         ) : null}
         {vehicle && <input type="hidden" name="stationId" value={vehicle.stationId} />}
       </div>

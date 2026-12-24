@@ -447,7 +447,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "costi_consuntivo", titolo: "Costi consuntivi per station (ADIT e altri)", pagina: "/costi",
-    descr: "Costi veri caricati in Costi → Consuntivo, per DS (station) e voce. Filtri: station, mese.",
+    descr: "Costi veri caricati in Costo del personale → Consuntivo, per DS (station) e voce. Filtri: station, mese.",
     mesi: async () => distinti((await db.costoConsuntivo.findMany({ distinct: ["anno", "mese"], select: { anno: true, mese: true } })).map((r) => meseDi(r.anno, r.mese))),
     righe: async (f) => { const [a, m] = f.mese!.split("-").map(Number); return (await db.costoConsuntivo.findMany({ where: { anno: a, mese: m, ds: ST(f) }, orderBy: [{ ds: "asc" }, { voce: "asc" }] })).map((r) => ({ station: r.ds, voce: r.voce, importo_eur: n(r.importo), fonte: r.fonte })); },
     somma: ["importo_eur"], per: "station",

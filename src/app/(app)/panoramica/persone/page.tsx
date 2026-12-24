@@ -105,7 +105,7 @@ export default async function PanoramicaPersonePage() {
         ] },
         { domanda: "Quanto costano?", porte: [
           { href: "/personale-buste", titolo: "Buste paga", descr: "costo, straordinari, ferie e permessi, multe e danni" },
-          { href: "/costi", titolo: "Costi del personale", descr: "stima a metà e fine mese, consuntivo" },
+          { href: "/costi", titolo: "Costo del personale", descr: "stima a metà e fine mese, consuntivo" },
           { href: "/personale-rotta", titolo: "Costo per rotta", descr: "quanto costa ogni driver per rotta fatta" },
           { href: "/personale-malattia", titolo: "Costo della malattia", descr: "carenza e integrazione, persona per persona" },
           { href: "/costi/ferie", titolo: "Ferie, ROL ed ex festività", descr: "quanto valgono i saldi e cosa scade a marzo" },

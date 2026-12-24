@@ -5,7 +5,7 @@ import { censimento, runQ8 } from "../dati";
 import { Q8Client } from "./Q8Client";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Carte carburante Q8 del mese — FleetDSP" };
+export const metadata = { title: "Carburante Q8 del mese — FleetDSP" };
 
 export default async function Q8Page() {
   const user = await requireUser();

@@ -18,7 +18,7 @@ Il menu in alto è diviso per domanda; ogni voce apre una tendina con le pagine 
 | **GLS** | Controllo giornaliero e Giornata tipo (solo il titolare) · File GLS · Mandati GLS · Costi GLS · Costo per pacco GLS · Presenze GLS |
 | **Soldi** | [Conto economico](/conto-economico) · Quanto costa una rotta · Costo del personale · Carburante · Telepass, fuel card e Area C |
 | **Persone** | Presenze · Buste paga · Assenze e infortuni · Persone per le rotte · Anagrafica HR completa · Divise e DPI |
-| **Mezzi** | Mezzi, con le schede Elenco · In arrivo · Officine · Listini · Aggiorna da Lista Targhe · poi Telematica (Mappa · Giornata · Il mese · A casa) · Telefoni e SIM |
+| **Mezzi** | Mezzi, con le schede Elenco · In arrivo · Riconsegne · Officine · Listini · Costo per noleggiatore · Aggiorna da Lista Targhe · poi Telematica (Mappa · Giornata · Il mese · A casa) · Telefoni e SIM |
 | **Controlli** | Tutti i controlli, con le schede Anomalie per rotta e Totali a confronto · Controlli sulle buste · Compliance Tool |
 | **Archivio** | Caricamenti del mese · Archivio buste · [Archivio file](/archivio): i file trascinati, chi li ha caricati |
 | **Aiuto** | [Corsi](/corsi): lezioni ed esercizi · Vademecum, con il [Glossario](/vademecum/18-glossario) · Giri guidati · Strumenti e portali |
@@ -34,7 +34,7 @@ Ognuno vede solo le pagine che può usare. Il **mese** si sceglie sempre allo st
 
 **Sul telefono** non si scorre mai a destra e a sinistra: ogni tabella diventa una lista di schede, una per riga, con il nome della colonna accanto a ogni valore (per le tabelle con gruppi di colonne: "Fatturato € · ottobre"). Su computer le tabelle restano come sono.
 
-**Cruscotto del titolare** ([/cruscotto](/cruscotto)): il titolare entrando non vede le cose da fare ma i numeri, station per station. **Capacità**: furgoni, rotta massima delle prossime tre settimane di forecast, persone SIC (organico HR) e STD (file dell'agenzia). **Fatturato e rotte**: ultimo mese completo, mese in corso fino all'ultimo giorno fatturato (confrontato con gli stessi giorni del mese prima), rotte dell'anno e rotte del mese contro il forecast. **Costi per rotta**: carburante lordo (pagato a Q8 ÷ rotte) e netto (pagato a Q8 meno rimborso Amazon, ÷ rotte) da inizio anno, sempre fino all'ultimo giorno fatturato; personale SIC, STD e totale sui mesi con fatture complete: vale il consuntivo contabile caricato (Fatture Amazon → Rimborsi → Carica consuntivo contabile), e dove manca il costo salvato in Costi. **Furgoni** per rotta: dal consuntivo contabile (noleggi, lavaggi e servizi, danni e multe) diviso per le rotte degli stessi mesi; se il consuntivo dell'anno non è caricato, i canoni dell'anagrafica sui soli mesi in cui sono completi. Sotto la Capacità c'è la tabellina della **rotta massima per station** di questa settimana e delle due dopo, in rosso dove supera i furgoni disponibili. La "i" accanto a ogni numero mostra da dove viene (quanto paghi, quanto rimborsa Amazon, quante rotte). Le cose da fare restano in Oggi → Da fare.
+**Cruscotto del titolare** ([/cruscotto](/cruscotto)): il titolare entrando non vede le cose da fare ma i numeri, station per station. **Capacità**: furgoni, rotta massima delle prossime tre settimane di forecast, persone SIC (organico HR) e STD (file dell'agenzia). **Fatturato e rotte**: ultimo mese completo, mese in corso fino all'ultimo giorno fatturato (confrontato con gli stessi giorni del mese prima), rotte dell'anno e rotte del mese contro il forecast. **Costi per rotta**: carburante lordo (pagato a Q8 ÷ rotte) e netto (pagato a Q8 meno rimborso Amazon, ÷ rotte) da inizio anno, sempre fino all'ultimo giorno fatturato; personale SIC, STD e totale sui mesi con fatture complete: vale il consuntivo contabile caricato (Amazon → Rimborsi → Carica consuntivo contabile), e dove manca il costo salvato in Costi. **Furgoni** per rotta: dal consuntivo contabile (noleggi, lavaggi e servizi, danni e multe) diviso per le rotte degli stessi mesi; se il consuntivo dell'anno non è caricato, i canoni dell'anagrafica sui soli mesi in cui sono completi. Sotto la Capacità c'è la tabellina della **rotta massima per station** di questa settimana e delle due dopo, in rosso dove supera i furgoni disponibili. La "i" accanto a ogni numero mostra da dove viene (quanto paghi, quanto rimborsa Amazon, quante rotte). Le cose da fare restano in Oggi → Da fare.
 
 ### Dove finisce un dato: le quattro etichette
 
@@ -66,7 +66,7 @@ Dopo 90 giorni il file si cancella dal sito; restano i riepiloghi che ogni pagin
 
 ### Il binario: il sito ti dice il prossimo passo
 
-In testa a Presenze, Telepass e carburante, Fatture Amazon e Costi del personale c'è una **fascia sottile** con il giro del modulo. Il sito calcola i passi dai dati veri:
+In testa a Presenze, Telepass e carburante, Fatture Amazon e Costo del personale c'è una **fascia sottile** con il giro del modulo. Il sito calcola i passi dai dati veri:
 
 - **✓**: fatto;
 - **→**: da fare ora, con il pulsante **Vai**;
@@ -90,7 +90,7 @@ Il sito ti ferma solo quando c'è un errore vero:
 | [Telepass e carburante](/carburante-telepass) | a inizio mese | 1. Anagrafiche aggiornate → 2. Elabora il CSV Telepass e scarica l'Excel → 3. Elabora l'export Q8 e scarica l'Excel |
 | [Fatture Amazon](/fatture-amazon) | ogni lunedì | 1. Importa i PDF dal prossimo numero → 2. Incolla le righe in fatt_2026 → 3. Allinea il registro |
 | [Stima di metà mese](/costi/meta-mese) | il terzo lunedì del mese | 1. Verifica tracking fatta → 2. Presenze GLS Delivery → 3. Calcola la stima fino all'ultima domenica → 4. Scarica il foglio e copialo in Stima Costi_.xlsx |
-| [Costi del personale](/costi) | a chiusura del mese | 1. Anagrafica CDL al massimo di 3 mesi → 2. ADIT del mese prima → 3. Calcola e salva le stime STD e SIC → 4. Teams ed Excel |
+| [Costo del personale](/costi) | a chiusura del mese | 1. Anagrafica CDL al massimo di 3 mesi → 2. ADIT del mese prima → 3. Calcola e salva le stime STD e SIC → 4. Teams ed Excel |
 | [Consuntivo costi](/costi/consuntivo) | quando arrivano ADIT e paga | 1. ADIT del mese → 2. Riconciliazione STD → 3. Costi del personale del mese dopo → 4. Riconciliazione SIC → 5. Aggiorna parametri, solo con l'ok di Alessandro |
 
 ### Da telefono

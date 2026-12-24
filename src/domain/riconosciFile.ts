@@ -4,6 +4,7 @@
  * Usa le stesse funzioni con cui ogni pagina riconosce il suo file: nessuna regola nuova. Regole pure; la lettura del
  * file (Excel, CSV, PDF) sta in src/lib/riconosciFile.ts, nel browser.
  */
+import { percorsoMenu } from "@/components/navModel";
 import { text, type SheetGrid } from "@/domain/presenze/grid";
 import { isAdit } from "@/domain/costi/adit";
 import { isPayroll } from "@/domain/costi/payroll";
@@ -26,7 +27,7 @@ import { isZucchettiName } from "@/domain/presenze/controlloFineMese";
 import { stationFromName } from "@/domain/presenze/regole";
 import { tipoFromName } from "@/domain/presenze/tracking";
 
-/** Dove va un file: pagina e zona di caricamento (il titolo della Dropzone, per caricarlo da solo all'arrivo). */
+/** Dove va un file: indirizzo, zona di caricamento (il titolo della Dropzone, per caricarlo da solo all'arrivo) e il posto nel menu, preso dal menu vero. */
 export type Destinazione = { id: string; nome: string; href: string; zona: string | null; pagina: string };
 export type Riconosciuto = Destinazione & { periodo: string | null; station: string | null; perche: string };
 /** File che non si caricano nel sito: si dice cosa farne. */
@@ -38,31 +39,31 @@ export const ZONA_PRESENZE = "Presenze";
 export const ZONA_HARMONY = "Trascina qui lo ZIP settimanale di Harmony";
 
 export const DESTINAZIONI: Record<string, Destinazione> = {
-  adit: { id: "adit", nome: "Fattura ADIT di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: "Soldi → Costi → Consuntivo" },
-  "ore-adecco": { id: "ore-adecco", nome: "Report ore lavorate di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: "Soldi → Costi → Consuntivo" },
-  payroll: { id: "payroll", nome: "Report «Costi del personale PS» (payroll)", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: "Soldi → Costi → Consuntivo" },
-  cdl: { id: "cdl", nome: "Anagrafica CDL", href: "/costi/parametri#anagrafica", zona: "Trascina qui l'anagrafica CDL", pagina: "Soldi → Costi → Parametri" },
-  mog: { id: "mog", nome: "File MOG di Adecco", href: "/costi/parametri#mog", zona: "Trascina qui il file MOG di Adecco", pagina: "Soldi → Costi → Parametri" },
-  "mog-aumenti": { id: "mog-aumenti", nome: "Aumenti MOG", href: "/costi/parametri#mog", zona: "Trascina qui gli aumenti MOG (PDF e/o Excel)", pagina: "Soldi → Costi → Parametri" },
-  std: { id: "std", nome: "Query STD-SL dell'agenzia", href: "/personale-buste?scheda=organico#std", zona: "Trascina qui la Query STD-SL dell'agenzia", pagina: "Persone → Buste paga → Somministrati" },
-  "certificati-malattia": { id: "certificati-malattia", nome: "Registro dei certificati di malattia", href: "/personale-assenze/certificati#carica", zona: null, pagina: "Persone → Assenze e infortuni → Certificati di malattia" },
-  leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica", zona: null, pagina: "Persone → Anagrafica HR completa" },
-  consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: "Amazon → Rimborsi → Consuntivo" },
-  forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: "Amazon → Forecast" },
-  fatture: { id: "fatture", nome: "Fatture Amazon (PDF)", href: "/fatture-amazon/importa", zona: "Trascina qui i PDF delle fatture", pagina: "Amazon → Fatture → Importa" },
-  q8: { id: "q8", nome: "Export Q8", href: "/carburante-telepass/q8", zona: "Trascina qui l'export Q8", pagina: "Soldi → Carburante → Spesa Q8 del mese" },
-  telepass: { id: "telepass", nome: "CSV Telepass", href: "/carburante-telepass/telepass", zona: "Trascina qui il CSV Telepass", pagina: "Soldi → Telepass, fuel card e Area C → Telepass del mese" },
-  areac: { id: "areac", nome: "Scarico Area C di Telepass", href: "/carburante-telepass/area-c", zona: "Trascina qui lo scarico Area C di Telepass", pagina: "Soldi → Telepass, fuel card e Area C → Area C" },
-  anagrafiche: { id: "anagrafiche", nome: "Mappa Telepass o censimento fuel card", href: "/carburante-telepass/anagrafiche", zona: "Trascina qui i file delle anagrafiche", pagina: "Soldi → Telepass, fuel card e Area C → Fuel card e Telepass" },
-  "lista-targhe": { id: "lista-targhe", nome: "Lista Targhe", href: "/vehicles/aggiorna", zona: "File della flotta", pagina: "Mezzi → Aggiorna da Lista Targhe" },
-  "fattura-europcar": { id: "fattura-europcar", nome: "Fattura del mese di Europcar", href: "/vehicles/aggiorna", zona: "Trascina qui la fattura Europcar del mese", pagina: "Mezzi → Aggiorna da Lista Targhe" },
-  wind: { id: "wind", nome: "File Wind delle SIM", href: "/telefoni", zona: "File Wind e file delle station", pagina: "Mezzi → Telefoni e SIM" },
-  "gls-mese": { id: "gls-mese", nome: "File GLS del mese (presenze, Badgebox)", href: "/costi/gls", zona: "File GLS del mese", pagina: "Soldi → Costi → GLS" },
-  "mandato-gls": { id: "mandato-gls", nome: "Mandato GLS E3 (E3_AL_ggmmaa.txt)", href: "/costi/gls/mandati", zona: "Trascina qui il mandato GLS del mese", pagina: "Soldi → Costi → Mandati GLS" },
-  "gls-verifica": { id: "gls-verifica", nome: "File GLS da verificare (log, Zucchetti, timbrature)", href: "/presenze/gls", zona: "File GLS del mese", pagina: "Persone → Presenze → GLS" },
-  presenze: { id: "presenze", nome: "Presenze (tracking, CSV Amazon, Zucchetti)", href: "/presenze/archivio", zona: ZONA_PRESENZE, pagina: "Persone → Presenze → Archivio file" },
-  harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: "Amazon → Dati Amazon" },
-  "portale-json": { id: "portale-json", nome: "File dell'estrattore del portale Amazon", href: "/costo-pacco/importa", zona: null, pagina: "Amazon → Dati Amazon" },
+  adit: { id: "adit", nome: "Fattura ADIT di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
+  "ore-adecco": { id: "ore-adecco", nome: "Report ore lavorate di Adecco", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
+  payroll: { id: "payroll", nome: "Report «Costi del personale PS» (payroll)", href: "/costi/consuntivo", zona: "Trascina qui la fattura ADIT o i Costi del personale PS", pagina: percorsoMenu("/costi/consuntivo", "Consuntivo") },
+  cdl: { id: "cdl", nome: "Anagrafica CDL", href: "/costi/parametri#anagrafica", zona: "Trascina qui l'anagrafica CDL", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
+  mog: { id: "mog", nome: "File MOG di Adecco", href: "/costi/parametri#mog", zona: "Trascina qui il file MOG di Adecco", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
+  "mog-aumenti": { id: "mog-aumenti", nome: "Aumenti MOG", href: "/costi/parametri#mog", zona: "Trascina qui gli aumenti MOG (PDF e/o Excel)", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
+  std: { id: "std", nome: "Query STD-SL dell'agenzia", href: "/personale-buste?scheda=organico#std", zona: "Trascina qui la Query STD-SL dell'agenzia", pagina: percorsoMenu("/personale-buste", "Somministrati") },
+  "certificati-malattia": { id: "certificati-malattia", nome: "Registro dei certificati di malattia", href: "/personale-assenze/certificati#carica", zona: null, pagina: percorsoMenu("/personale-assenze/certificati", "Certificati di malattia") },
+  leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica", zona: null, pagina: percorsoMenu("/personale-buste/anagrafica") },
+  consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: percorsoMenu("/fatture-amazon/rimborsi", "Carica consuntivo contabile") },
+  forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: percorsoMenu("/fatture-amazon/forecast") },
+  fatture: { id: "fatture", nome: "Fatture Amazon (PDF)", href: "/fatture-amazon/importa", zona: "Trascina qui i PDF delle fatture", pagina: percorsoMenu("/fatture-amazon/importa", "Importa PDF") },
+  q8: { id: "q8", nome: "Export Q8", href: "/carburante-telepass/q8", zona: "Trascina qui l'export Q8", pagina: percorsoMenu("/carburante-telepass/q8") },
+  telepass: { id: "telepass", nome: "CSV Telepass", href: "/carburante-telepass/telepass", zona: "Trascina qui il CSV Telepass", pagina: percorsoMenu("/carburante-telepass/telepass") },
+  areac: { id: "areac", nome: "Scarico Area C di Telepass", href: "/carburante-telepass/area-c", zona: "Trascina qui lo scarico Area C di Telepass", pagina: percorsoMenu("/carburante-telepass/area-c") },
+  anagrafiche: { id: "anagrafiche", nome: "Mappa Telepass o censimento fuel card", href: "/carburante-telepass/anagrafiche", zona: "Trascina qui i file delle anagrafiche", pagina: percorsoMenu("/carburante-telepass/anagrafiche") },
+  "lista-targhe": { id: "lista-targhe", nome: "Lista Targhe", href: "/vehicles/aggiorna", zona: "File della flotta", pagina: percorsoMenu("/vehicles/aggiorna") },
+  "fattura-europcar": { id: "fattura-europcar", nome: "Fattura del mese di Europcar", href: "/vehicles/aggiorna", zona: "Trascina qui la fattura Europcar del mese", pagina: percorsoMenu("/vehicles/aggiorna") },
+  wind: { id: "wind", nome: "File Wind delle SIM", href: "/telefoni", zona: "File Wind e file delle station", pagina: percorsoMenu("/telefoni") },
+  "gls-mese": { id: "gls-mese", nome: "File GLS del mese (presenze, Badgebox)", href: "/costi/gls", zona: "File GLS del mese", pagina: percorsoMenu("/costi/gls") },
+  "mandato-gls": { id: "mandato-gls", nome: "Mandato GLS E3 (E3_AL_ggmmaa.txt)", href: "/costi/gls/mandati", zona: "Trascina qui il mandato GLS del mese", pagina: percorsoMenu("/costi/gls/mandati") },
+  "gls-verifica": { id: "gls-verifica", nome: "File GLS da verificare (log, Zucchetti, timbrature)", href: "/presenze/gls", zona: "File GLS del mese", pagina: percorsoMenu("/presenze/gls") },
+  presenze: { id: "presenze", nome: "Presenze (tracking, CSV Amazon, Zucchetti)", href: "/presenze/archivio", zona: ZONA_PRESENZE, pagina: percorsoMenu("/presenze/archivio", "Archivio file") },
+  harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: percorsoMenu("/portale-amazon") },
+  "portale-json": { id: "portale-json", nome: "File dell'estrattore del portale Amazon", href: "/portale-amazon#file", zona: null, pagina: percorsoMenu("/portale-amazon") },
 };
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -155,3 +156,8 @@ export function riconosciLettura(l: Lettura): Riconosciuto | null {
 
 /** Il file è nella pagina giusta? `qui` = indirizzo della pagina dove è stato trascinato. */
 export const stessaPagina = (d: Destinazione, qui: string) => d.href.split(/[?#]/)[0] === qui.split(/[?#]/)[0];
+/**
+ * Un file di un altro tipo va fermato? Sì se si carica in un'altra pagina, e anche nella stessa quando ha un punto tutto suo
+ * (un'ancora e nessuna zona): il file del vecchio estrattore sulla zona dello ZIP di Harmony, in Dati Amazon.
+ */
+export const daPortareAltrove = (d: Destinazione, qui: string) => !stessaPagina(d, qui) || (!d.zona && d.href.includes("#"));

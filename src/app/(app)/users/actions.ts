@@ -22,10 +22,12 @@ const userSchema = z.object({
 });
 
 const errore = (m: string): never => redirect(`/users?error=${encodeURIComponent(m)}`);
+/** Un errore del modulo «Crea un utente»: la pagina si riapre con il modulo aperto (gli altri errori della pagina no). */
+const erroreCrea = (m: string): never => redirect(`/users?error=${encodeURIComponent(m)}&nuovo=1`);
 /** Solo il super admin tocca un super admin e solo lui dà il ruolo Admin: altrimenti un Admin potrebbe prendersi tutto. */
-async function proteggi(admin: SessionUser, x: { bersaglio?: string; nuovoRuolo?: string }) {
+async function proteggi(admin: SessionUser, x: { bersaglio?: string; nuovoRuolo?: string }, no = errore) {
   if (admin.superAdmin) return;
-  if (x.nuovoRuolo === "ADMIN") errore("Solo il super admin può dare il ruolo Admin.");
+  if (x.nuovoRuolo === "ADMIN") no("Solo il super admin può dare il ruolo Admin.");
   if (x.bersaglio) {
     const u = await db.user.findUnique({ where: { id: x.bersaglio }, select: { superAdmin: true, role: true } });
     if (u?.superAdmin) errore("Questo account è del super admin: non si può modificare.");
@@ -41,17 +43,15 @@ export async function createUserAction(formData: FormData) {
   const clean: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw)) clean[k] = v === "" ? undefined : v;
   const data = userSchema.parse(clean);
-  await proteggi(admin, { nuovoRuolo: data.role });
-  if ((data.role === "DRIVER" || data.role === "RESP_MEZZI") && !data.stationId) {
-    redirect(`/users?error=${encodeURIComponent("Stazione obbligatoria per Driver e Responsabile Mezzi")}`);
-  }
+  await proteggi(admin, { nuovoRuolo: data.role }, erroreCrea);
+  if ((data.role === "DRIVER" || data.role === "RESP_MEZZI") && !data.stationId) erroreCrea("Stazione obbligatoria per Driver e Responsabile Mezzi");
 
   const existing = await db.user.findUnique({ where: { email: data.email } });
-  if (existing) redirect(`/users?error=${encodeURIComponent(`Email ${data.email} già registrata`)}`);
+  if (existing) erroreCrea(`Email ${data.email} già registrata`);
 
   // gli operations seguono una o più station (caselle «stazioni»): senza, non vedrebbero niente
   const stazioni = data.role === "OPERATIONS" ? stationsOperations(formData.getAll("stazioni").map(String)) : [];
-  if (data.role === "OPERATIONS" && !stazioni.length) errore("Per un Operations scegli almeno una station.");
+  if (data.role === "OPERATIONS" && !stazioni.length) erroreCrea("Per un Operations scegli almeno una station.");
   const tempPassword = crypto.randomBytes(6).toString("base64url");
   const user = await db.user.create({
     // la password temporanea la conosce chi crea l'utenza: al primo accesso va cambiata

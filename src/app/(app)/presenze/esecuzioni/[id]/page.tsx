@@ -27,7 +27,7 @@ export default async function EsecuzionePage({ params }: { params: Promise<{ id:
       <PageHeader
         backHref={back}
         backLabel="Torna al controllo"
-        eyebrow={run.tipo === "SETTIMANALE" ? "Controllo settimanale salvato" : "Controllo di fine mese salvato"}
+        pagina="/presenze/esecuzioni" poi={run.tipo === "SETTIMANALE" ? "controllo settimanale salvato" : "controllo di fine mese salvato"}
         title={`${run.station ?? "Tutte le station"} · ${ddmm(run.periodoDa)}–${ddmm(run.periodoA)}/${run.periodoA.getUTCFullYear()}`}
         subtitle={`Eseguito da ${run.eseguitoDa} il ${run.eseguitoIl.toLocaleString("it-IT")} · ${run.risultati.length} righe, ${aperti} ancora aperte`}
       />

@@ -3,6 +3,7 @@ import { SchedePagina } from "@/components/SchedePagina";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
+import { schedeSezione } from "@/components/navModel";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
@@ -26,7 +27,7 @@ export default async function ListiniPage({ searchParams }: { searchParams: Prom
   const chip = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-3.5 text-sm font-semibold ${on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand"}`;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Mezzi" title="Listini noleggiatori" subtitle="€/mese per 30 giorni, IVA esclusa. Per confrontare un preventivo o un canone fatturato." action={<Link href="/vehicles" className="btn-secondary">← Mezzi</Link>} />
+      <PageHeader pagina="/vehicles/listini" title="Listini noleggiatori" subtitle="€/mese per 30 giorni, IVA esclusa. Per confrontare un preventivo o un canone fatturato." action={schedeSezione(user.role, user.nascosti ?? [], "mezzi").some((v) => v.href === "/vehicles") ? undefined : <Link href="/vehicles" className="btn-secondary">← Mezzi</Link>} />
       <SchedePagina schede={[{ id: "confronto", label: "Miglior prezzo e canone medio" }, { id: "listini", label: "Listini per fornitore" }]} />
       <section data-scheda="confronto" className="card p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Miglior prezzo per classe<Guida cosa="Per ogni classe di furgone, il listino più economico tra quelli validi oggi: fornitore, gruppo, modello e prezzo al mese." da="I listini dei noleggiatori scritti nel sito (scheda «Listini per fornitore»): ognuno dice il documento da cui viene." come="Per ogni classe si prende il prezzo al mese più basso. Sono esclusi i listini scaduti e quelli da usare solo nei picchi di Natale." perche="Per confrontare un preventivo o un canone fatturato con il prezzo migliore che abbiamo." fonte={{ href: "/vehicles/listini?sezione=listini", nome: "Listini per fornitore" }} /></h2>

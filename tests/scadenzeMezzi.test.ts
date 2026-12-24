@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avvisiDovuti, chiaveAvviso, sogliaRaggiunta, testoAvviso } from "@/domain/flotta/scadenze";
+import { avvisiDovuti, chiaveAvviso, scadenzeDeiMezzi, sogliaRaggiunta, testoAvviso } from "@/domain/flotta/scadenze";
 
 describe("scadenze dei mezzi", () => {
   it("soglie: un mese, 2 settimane, 1 settimana, 1 giorno, scaduta", () => {
@@ -17,5 +17,12 @@ describe("scadenze dei mezzi", () => {
     expect(avvisiDovuti("2026-12-20", [s], new Set([chiaveAvviso(s, 14)]))).toEqual([]);
     expect(testoAvviso({ ...s, giorni: 11 })).toBe("Bollo di PR000VA (PRV1) scade tra 11 giorni, il 31/12/2026");
     expect(testoAvviso({ ...s, tipo: "REVISIONE", giorni: -2 })).toBe("Revisione di PR000VA (PRV1) è scaduta il 31/12/2026");
+  });
+  it("quali scadenze contano: niente dismessi, revisione solo dei mezzi di proprietà", () => {
+    const x = { id: "v1", targa: "PR000VA", station: "PRV1", stato: "ATTIVO", proprieta: false, scadenzaBollo: null, prossimaRevisione: "2027-03-01", scadenzaAssicurazione: "2027-02-01" };
+    expect(scadenzeDeiMezzi([x]).map((s) => s.tipo)).toEqual(["ASSICURAZIONE"]);
+    expect(scadenzeDeiMezzi([{ ...x, proprieta: true }])).toEqual([
+      { vehicleId: "v1", targa: "PR000VA", station: "PRV1", tipo: "REVISIONE", scadenza: "2027-03-01" }, { vehicleId: "v1", targa: "PR000VA", station: "PRV1", tipo: "ASSICURAZIONE", scadenza: "2027-02-01" }]);
+    expect(scadenzeDeiMezzi([{ ...x, stato: "DISMESSO" }])).toEqual([]);
   });
 });

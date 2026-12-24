@@ -72,6 +72,30 @@ function accorcia(t: HTMLTableElement) {
   b.setAttribute("aria-expanded", String(aperta));
 }
 
+/** React ha già acceso questo elemento? (Sul nodo mette le sue chiavi `__reactFiber$…`.) */
+const acceso = (el: Element) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+/** Un pezzo di testo scritto come HTML (vademecum, corsi): React quei nodi non li conosce e non li accenderà mai. */
+function testoHtml(el: Element) {
+  for (let x = el.parentElement; x; x = x.parentElement) {
+    const k = Object.keys(x).find((c) => c.startsWith("__reactProps$"));
+    if (k) return !!(x as unknown as Record<string, { dangerouslySetInnerHTML?: unknown }>)[k]?.dangerouslySetInnerHTML;
+  }
+  return false;
+}
+/**
+ * La tabella si può toccare solo quando React ha finito di accenderla. Prima, il pulsante aggiunto in fondo sembrerebbe a React
+ * una pagina diversa da quella disegnata: errore #418 e tutto ridisegnato da capo (telefoni lenti, più pagine aperte insieme).
+ * React accende in ordine, dall'alto in basso: se l'ultimo elemento della tabella è acceso lo sono anche gli altri.
+ */
+function pronta(t: HTMLTableElement) {
+  if (t.hasAttribute("data-corta") || t.hasAttribute("data-accesa")) return true;
+  const dentro = [...t.querySelectorAll(":scope *")].filter((x) => !x.closest("caption[data-corta-comando]"));
+  const ultimo = dentro[dentro.length - 1] ?? t;
+  if (!(acceso(t) && (acceso(ultimo) || testoHtml(ultimo))) && !testoHtml(t)) return false;
+  t.setAttribute("data-accesa", "");
+  return false; // si tocca al giro dopo: intanto React chiude anche i contenitori
+}
+
 /** L'indirizzo per cui l'ancora è già stata seguita: chi poi chiude la sezione a mano non se la vede riaprire al primo filtro. */
 let ancoraSeguita: string | null = null;
 
@@ -111,26 +135,31 @@ export function TabelleMobile() {
   useEffect(() => {
     const mq = window.matchMedia(STRETTO);
     let attesa: ReturnType<typeof setTimeout> | null = null;
-    let giro = 0;
+    let giro = 0, prove = 0;
     const passa = async () => {
       attesa = null;
       const mio = ++giro;
       // prima le tabelle lunghe (anche quelle «larghe»): così il telefono etichetta lo stesso numero di righe
-      for (const t of document.querySelectorAll<HTMLTableElement>("main table")) accorcia(t);
-      apriAncora();
+      let inAttesa = false;
+      for (const t of document.querySelectorAll<HTMLTableElement>("main table")) { if (pronta(t)) accorcia(t); else inAttesa = true; }
+      if (inAttesa) chiedi(++prove > 40 ? 1000 : 120); else prove = 0;
+      // un punto dentro una tabella lunga si apre dopo che la tabella è stata accorciata, altrimenti resterebbe nascosto
+      if (!inAttesa || prove > 10) apriAncora();
       // su schermo largo le etichette non servono: si tolgono solo i ruoli messi per il telefono
       for (const t of document.querySelectorAll<HTMLTableElement>('main table:not([data-tabella="larga"])')) {
         if (mio !== giro) return;
+        if (!t.hasAttribute("data-accesa")) continue; // non ancora acceso: ci pensa il giro dopo
         if (mq.matches || t.hasAttribute("data-ruolo-mobile")) await etichetta(t, mq.matches, () => mio === giro);
       }
     };
-    const chiedi = () => { if (attesa === null) attesa = setTimeout(passa, 80); };
+    function chiedi(ms = 80) { if (attesa === null) attesa = setTimeout(passa, ms); }
     // il primo giro subito dopo l'apertura, non dentro: sul telefono lento la pagina compare prima
     const annulla = quandoLibero(() => { void passa(); }, 150);
     // solo le tabelle dentro <main>: le modifiche fuori (menu, avvisi, addobbi) non fanno ripartire il giro
-    const oss = new MutationObserver(chiedi);
+    const oss = new MutationObserver(() => chiedi());
     oss.observe(document.querySelector("main") ?? document.body, { childList: true, subtree: true });
-    mq.addEventListener("change", chiedi);
+    const cambia = () => chiedi();
+    mq.addEventListener("change", cambia);
     window.addEventListener("hashchange", apriAncora);
     // un collegamento alla stessa ancora che è già nell'indirizzo non cambia niente: la sezione si riapre lo stesso
     const stessaAncora = (e: MouseEvent) => {
@@ -144,7 +173,7 @@ export function TabelleMobile() {
     const dopoLaStampa = () => { for (const d of document.querySelectorAll<HTMLDetailsElement>("main details[data-aperta-per-stampa]")) { d.open = false; d.removeAttribute("data-aperta-per-stampa"); } };
     window.addEventListener("beforeprint", primaDiStampare);
     window.addEventListener("afterprint", dopoLaStampa);
-    return () => { giro++; annulla(); oss.disconnect(); mq.removeEventListener("change", chiedi); window.removeEventListener("hashchange", apriAncora); document.removeEventListener("click", stessaAncora); window.removeEventListener("beforeprint", primaDiStampare); window.removeEventListener("afterprint", dopoLaStampa); if (attesa !== null) clearTimeout(attesa); };
+    return () => { giro++; annulla(); oss.disconnect(); mq.removeEventListener("change", cambia); window.removeEventListener("hashchange", apriAncora); document.removeEventListener("click", stessaAncora); window.removeEventListener("beforeprint", primaDiStampare); window.removeEventListener("afterprint", dopoLaStampa); if (attesa !== null) clearTimeout(attesa); };
   }, []);
   return null;
 }

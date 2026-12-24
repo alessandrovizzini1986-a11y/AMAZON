@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TOLLERANZE } from "@/domain/carburante/riconciliazione";
+import { percorsoMenu } from "@/components/navModel";
 import { segnaGuida } from "./actions";
 import { LinkPagina } from "./LinkPagina";
-import { abilitata, chiaveGuidaLocale, EVENTO_GUIDA, NOME_PANNELLO, PAGINE, percorsoMenu, STILE_STATO } from "./testi";
+import { abilitata, chiaveGuidaLocale, EVENTO_GUIDA, NOME_PANNELLO, PAGINE, STILE_STATO } from "./testi";
 
 type Rett = { top: number; left: number; width: number; height: number };
 type Posto = { modo: "centro" } | { modo: "alto" } | { modo: "basso" } | { modo: "libero"; top: number; left: number };
@@ -59,7 +60,7 @@ function passi(t: typeof TOLLERANZE, nascosti: readonly string[]): Passo[] {
     {
       id: "filtri", bersaglio: "filtri", titolo: "Filtri ed export",
       testo: [
-        <>Scegli mese, flotta e targa. Regolari e non verificabili sono nascosti: accendili se ti servono.</>,
+        <>Scegli mese, flotta e targa: i numeri qui sotto cambiano. Regolari e non verificabili sono nascosti: li accendi con le caselle sopra l&apos;elenco delle righe.</>,
         <>I filtri restano nell&apos;indirizzo della pagina: <b>Excel</b> e <b>CSV</b> scaricano esattamente quello che vedi.</>,
       ],
     },

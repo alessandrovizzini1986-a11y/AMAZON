@@ -27,7 +27,7 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Aiuto · Training (tutor)" title={`Percorso di ${sogg.nome}`} subtitle={sogg.seStesso ? "Nessun utente con ruolo STAGISTA: stai vedendo il tuo percorso di prova. Crealo in Utenti." : `${av.fatte}/${av.totali} attività · ${av.giorniCompleti}/${av.nGiorni} giorni completati`} />
+      <PageHeader pagina="/training/admin" title={`Percorso di ${sogg.nome}`} subtitle={sogg.seStesso ? "Nessun utente con ruolo STAGISTA: stai vedendo il tuo percorso di prova. Crealo in Utenti." : `${av.fatte}/${av.totali} attività · ${av.giorniCompleti}/${av.nGiorni} giorni completati`} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {stagiste.map((s) => <Link key={s.id} href={`/training/admin?u=${s.id}`} className={`rounded-control border px-3 py-2 ${s.id === sogg.id ? "border-info bg-info-soft font-semibold text-info" : "border-line bg-surface-raised"}`}>{s.nome}</Link>)}
         <Link href={`/training${q}`} className="btn-secondary">Vista percorso</Link>

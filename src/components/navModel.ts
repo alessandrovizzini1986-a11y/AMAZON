@@ -7,7 +7,7 @@ import type { Role } from "@prisma/client";
 import { can, type Action } from "@/lib/rbac";
 import type { IconName } from "./icons";
 
-export type NavItem = { href: string; label: string; short?: string; icon: IconName; descr?: string; /** sezione: vedi SEZIONI */ sez?: string };
+export type NavItem = { href: string; label: string; short?: string; icon: IconName; descr?: string; /** sezione: vedi SEZIONI */ sez?: string; /** altre parole con cui si cerca la pagina (nomi dei file, modi di dire): non si vedono */ parole?: string; /** il nome che la voce aveva prima: nella ricerca vale come il titolo, non si vede */ prima?: string };
 export type NavGroup = { id: string; label: string; icon: IconName; items: NavItem[] };
 
 type Voce = NavItem & { perm: Action };
@@ -35,7 +35,7 @@ export const GRUPPI: Gruppo[] = [
     // dal 23/12/2026 (titolare: «devo trovare bene le cose GLS e AMAZON, se necessario separa i 2 appalti»): un gruppo per
     // appalto, subito dopo Oggi. Gli indirizzi sono quelli di sempre; in Soldi resta quello che vale per tutti e due.
     id: "amazon", label: "Amazon", icon: "receipt", voci: [
-      { href: "/portale-amazon", label: "Dati Amazon", icon: "refresh", perm: "forecast.view", descr: "il giro del portale di ogni giorno, rotte contro forecast, cosa c'è nel sito" },
+      { href: "/portale-amazon", label: "Dati Amazon", icon: "refresh", perm: "forecast.view", descr: "il giro del portale di ogni giorno, rotte contro forecast, cosa c'è nel sito", parole: "harmony km pagati" },
       { href: "/fatture-amazon/forecast", label: "Forecast", icon: "refresh", perm: "forecast.view", descr: "rotte previste, stima del mese e storico" },
       { href: "/fatture-amazon", label: "Fatture", icon: "receipt", perm: "fatture.registro", descr: "importa i PDF, registro e allineamento", sez: "amazon" },
       { href: "/fatture-amazon/fatturato", label: "Fatturato", icon: "dashboard", perm: "fatturato.view", descr: "per mese, DS e classe", sez: "amazon" },
@@ -65,7 +65,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/conto-economico", label: "Conto economico", icon: "euro", perm: "costi.view", descr: "ricavi, costi e margine per cliente" },
       // dal 23/12/2026 una voce sua (prima un pulsante nel Conto economico): vale per i due appalti, si sceglie nella pagina
       { href: "/conto-economico/rotta", label: "Quanto costa una rotta", short: "Costo di una rotta", icon: "euro", perm: "costi.view", descr: "Amazon o GLS: personale, furgoni, carburante, elettricità e pedaggi divisi per le rotte" },
-      { href: "/costi", label: "Costi del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi" },
+      { href: "/costi", label: "Costo del personale", icon: "euro", perm: "costi.view", descr: "stima a metà e fine mese, consuntivo Amazon", sez: "costi", parole: "riepilogo mesi", prima: "Costi del personale" },
       // dal 17/12/2026 schede di «Costo del personale» (titolare: una porta sola per il costo delle persone)
       { href: "/personale-rotta", label: "Costo per rotta", short: "Per rotta", icon: "euro", perm: "users.manage", descr: "quanto costa ogni driver SIC per rotta fatta, e quanto pesano le assenze", sez: "costi" },
       { href: "/personale-malattia", label: "Costo della malattia", short: "Malattia", icon: "euro", perm: "users.manage", descr: "carenza e integrazione per persona: chi costa di più (SIC)", sez: "costi" },
@@ -97,8 +97,8 @@ export const GRUPPI: Gruppo[] = [
       { href: "/officine", label: "Officine", icon: "wrench", perm: "officine.view", descr: "officine e carrozzerie autorizzate", sez: "mezzi" },
       { href: "/vehicles/listini", label: "Listini noleggiatori", short: "Listini", icon: "receipt", perm: "vehicle.manage", descr: "tariffe e confronto per classe", sez: "mezzi" },
       // richiesta n. 12 del sito (23/12/2026): la tabella della mail «Stima costi» anche qui, non solo in fondo a Situazione per stazione
-      { href: "/vehicles/costi", label: "Costo dei furgoni per noleggiatore", short: "Costo per noleggiatore", icon: "euro", perm: "dashboard.cluster", descr: "canoni del mese per Amazon e GLS e per compagnia: la tabella della stima costi", sez: "mezzi" },
-      { href: "/vehicles/aggiorna", label: "Aggiorna da Lista Targhe", icon: "import", perm: "import.run", descr: "attivi, cessati e canoni dal file", sez: "mezzi" },
+      { href: "/vehicles/costi", label: "Costo dei furgoni per noleggiatore", short: "Costo per noleggiatore", icon: "euro", perm: "dashboard.cluster", descr: "canoni del mese per Amazon e GLS e per noleggiatore: la tabella della stima costi", sez: "mezzi" },
+      { href: "/vehicles/aggiorna", label: "Aggiorna da Lista Targhe", icon: "import", perm: "import.run", descr: "attivi, cessati e canoni dal file", sez: "mezzi", parole: "europcar fattura noleggiatori" },
       { href: "/telematica/mappa", label: "Mappa dei furgoni", short: "Mappa", icon: "map", perm: "users.manage", descr: "dove sono adesso i mezzi", sez: "telematica" },
       { href: "/telematica/giornata", label: "Giornata di consegna", short: "Giornata", icon: "map", perm: "users.manage", descr: "cosa ha fatto ogni furgone in un giorno", sez: "telematica" },
       { href: "/telematica/mese", label: "Furgoni: il mese", short: "Il mese", icon: "map", perm: "users.manage", descr: "km, ore, soste e rifornimenti per targa", sez: "telematica" },
@@ -118,7 +118,7 @@ export const GRUPPI: Gruppo[] = [
   },
   {
     id: "archivio", label: "Archivio", icon: "import", voci: [
-      { href: "/caricamenti", label: "Caricamenti del mese", short: "Caricamenti", icon: "import", perm: "users.manage", descr: "ogni file: caricato fino a quando, e dove si carica" },
+      { href: "/caricamenti", label: "Caricamenti del mese", short: "Caricamenti", icon: "import", perm: "users.manage", descr: "ogni file: caricato fino a quando, e dove si carica", parole: "registro di completezza punti ciechi cosa manca" },
       { href: "/personale-buste/archivio", label: "Archivio buste", icon: "import", perm: "users.manage", descr: "tutti i cedolini, voce per voce, e le persone per mese" },
       { href: "/archivio", label: "Archivio file", icon: "import", perm: "home.view", descr: "i file trascinati, chi li ha caricati" },
     ],
@@ -139,7 +139,7 @@ export const GRUPPI: Gruppo[] = [
     id: "gestione", label: "Impostazioni", icon: "settings", voci: [
       { href: "/users", label: "Utenti", icon: "users", perm: "users.manage", descr: "chi entra, ruolo, password e voci che vede" },
       { href: "/uso", label: "Uso del sito", icon: "dashboard", perm: "users.manage", descr: "quali pagine si usano davvero, e quali no" },
-      { href: "/richieste", label: "Richieste di modifica", icon: "wrench", perm: "users.manage", descr: "chieste nella chat dell'assistente, per Claude Code" },
+      { href: "/richieste", label: "Richieste di modifica", icon: "wrench", perm: "users.manage", descr: "dalla chat dell'assistente e da «Scrivi all'ufficio»" },
       { href: "/audit", label: "Registro attività", icon: "audit", perm: "audit.viewFull", descr: "chi ha fatto cosa, e quando" },
       { href: "/config", label: "Configurazione", icon: "settings", perm: "config.manage", descr: "impostazioni del sito" },
       // è una pagina di impostazione, non di lavoro: dal 18/12/2026 sta qui e non tra le schede della Telematica
@@ -277,8 +277,44 @@ function internaDi(pathname: string): Interna | null {
 }
 
 /**
+ * Dove sta una pagina, con i nomi che si leggono nel menu: gruppo, voce (per una sezione il nome della sezione) e, dentro la
+ * sezione, la scheda. Una pagina che non è una voce prende il posto della voce a cui appartiene. Se la voce si chiama come il
+ * gruppo («Mezzi» dentro Mezzi) si usa il nome della scheda. Null = la pagina non sta nel menu.
+ */
+function postoNelMenu(href: string): { gruppo: string; voce: string; scheda: string | null } | null {
+  const p = href.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  const interna = internaDi(p), sua = voceDi(p);
+  const voce = interna && (sua.startsWith("altro:") || interna.href.length > sua.length) ? interna.voce : sua;
+  for (const g of GRUPPI) {
+    const v = g.voci.find((x) => x.href === voce);
+    if (!v) continue;
+    const sezione = v.sez && g.voci.filter((x) => x.sez === v.sez).length > 1 ? SEZIONI[v.sez].label : null;
+    // la scheda si dice solo per le pagine che lo sono: per una pagina interna il pezzo in più lo scrive chi chiama
+    const scheda = sezione && voce === p ? v.short ?? v.label : null;
+    if (!sezione || scheda === sezione) return { gruppo: g.label, voce: sezione ?? v.label, scheda: null };
+    return sezione === g.label ? { gruppo: g.label, voce: v.short ?? v.label, scheda: null } : { gruppo: g.label, voce: sezione, scheda };
+  }
+  return null;
+}
+
+/**
+ * Il percorso per arrivare a una pagina, da scrivere nei testi: «GLS → Mandati GLS», «Soldi → Carburante → Spesa Q8 del mese».
+ * Si legge dal menu vero, così non resta scritto un posto di prima. `poi` = il pezzo che nel menu non c'è («Consuntivo»).
+ */
+export function percorsoMenu(href: string, poi?: string): string {
+  const x = postoNelMenu(href);
+  return x ? [x.gruppo, x.voce, x.scheda, poi].filter(Boolean).join(" → ") : href;
+}
+
+/** La scritta piccola sopra il titolo di una pagina: «Gruppo · voce», con gli stessi nomi del menu. `poi` = un dato in più (station, passo). */
+export function scrittaSopra(href: string, poi?: string): string | undefined {
+  const x = postoNelMenu(href);
+  return x ? [x.gruppo, x.voce, poi].filter(Boolean).join(" · ") : poi;
+}
+
+/**
  * Una pagina (o una sua chiamata /api/…) è bloccata se la voce di menu a cui appartiene è tra le nascoste.
- * Vale la voce con il percorso più lungo: nascondere "Costi del personale" non nasconde "Costi GLS".
+ * Vale la voce con il percorso più lungo: nascondere "Costo del personale" non nasconde "Costi GLS".
  * Una pagina tolta dal menu segue la voce a cui appartiene (`internaDi`).
  */
 export function bloccato(pathname: string, nascosti: string[]): boolean {
@@ -366,15 +402,25 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/presenze/configurazione", label: "Presenze: configurazione", descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze" },
   { href: "/costi/meta-mese", label: "Costi: stima di metà mese", descr: "quanto costa il personale a metà mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/fine-mese", label: "Costi: fine mese", descr: "stima completa del mese", perm: "costi.view", voce: "/costi" },
-  { href: "/costi/consuntivo", label: "Costi: consuntivo", descr: "stima contro buste e fattura agenzia", perm: "costi.view", voce: "/costi", parole: "adecco std" },
-  { href: "/costi/parametri", label: "Costi: parametri e anagrafica", descr: "tariffe, contratti e persone", perm: "costi.view", voce: "/costi", parole: "cdl tariffe" },
+  { href: "/costi/consuntivo", label: "Costi: consuntivo", descr: "stima contro buste e fattura agenzia", perm: "costi.view", voce: "/costi", parole: "adecco std adit payroll mog report ore" },
+  { href: "/costi/parametri", label: "Costi: parametri e anagrafica", descr: "tariffe, contratti e persone", perm: "costi.view", voce: "/costi", parole: "cdl tariffe mog" },
   { href: "/fatture-amazon/importa", label: "Fatture: importa le fatture PDF", descr: "carica le fatture Amazon", perm: "fatture.import", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/registro", label: "Fatture: registro", descr: "tutte le fatture caricate", perm: "fatture.registro", voce: "/fatture-amazon" },
+  // il file della contabilità di ogni mese: ci si arriva solo da un pulsante dei Rimborsi
+  { href: "/fatture-amazon/rimborsi/consuntivo", label: "Carica il consuntivo contabile (file FO)", descr: "costi e ricavi registrati in contabilità, per Amazon e GLS", perm: "import.run", voce: "/fatture-amazon/rimborsi", parole: "contabilità fo outsourcing solito fornitori" },
+  { href: "/fatture-amazon/tagli", label: "Fatture: tagli della mattina", descr: "le rotte che Amazon annulla in ritardo: quando e quante volte", perm: "fatturato.view", voce: "/fatture-amazon/fatturato", parole: "late cancel annullate" },
   { href: "/fatture-amazon/allinea", label: "Fatture: controllo con il tuo file", descr: "allineamento con il tuo Excel", perm: "fatture.allinea", voce: "/fatture-amazon" },
   { href: "/fatture-amazon/contestare", label: "Fatture: rotte da contestare", descr: "rotte pagate meno della tariffa", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
   { href: "/telefoni/censimento", label: "Censimento SIM", descr: "le station dicono a chi è ogni SIM; chiusura solo dopo i controlli", perm: "telefoni.view", voce: "/telefoni" },
   { href: "/fatture-amazon/tariffe", label: "Fatture: tariffe delle rotte", descr: "tariffe in vigore e aumenti, dalle fatture", perm: "fatturato.view", voce: "/fatture-amazon/fatturato" },
   { href: "/fatture-amazon/forecast/storico", label: "Storico forecast e furgoni", descr: "forecast dei mesi passati", perm: "forecast.view", voce: "/fatture-amazon/forecast" },
+  // Driver e Collegamento sono solo del super admin (SOLO_SUPER): la voce a cui appartengono la vedono anche altri, quindi in
+  // `pagineCercabili` si guarda anche l'indirizzo della pagina stessa
+  { href: "/costo-pacco/driver", label: "Costo per pacco: driver", descr: "pacchi, DNR e costo per pacco di ogni driver Amazon", perm: "costi.view", voce: "/costo-pacco", parole: "autisti" },
+  { href: "/costo-pacco/collegamento", label: "Costo per pacco: collegamento driver", descr: "ogni driver di Amazon collegato alla persona del sito", perm: "costi.view", voce: "/costo-pacco", parole: "autisti transporter" },
+  { href: "/costo-pacco/qualita", label: "Costo per pacco: qualità dei dati", descr: "quali giorni e quali station sono coperti dal portale Amazon", perm: "costi.view", voce: "/costo-pacco" },
+  { href: "/personale-buste/tredicesime", label: "Tredicesime", descr: "chi l'ha ricevuta, lordo e netto per station, cedolino voce per voce", perm: "users.manage", voce: "/personale-buste/archivio", parole: "tredicesima mensilità dicembre" },
+  { href: "/corsi/sicurezza", label: "Il giro sicuro", descr: "il percorso sulla sicurezza, a fermate", perm: "vademecum.view", voce: "/corsi", parole: "sicurezza hse qhse golden rule corso" },
   // tolte dal menu il 18/12/2026 (giro del sito, deciso dal titolare): l'indirizzo è lo stesso, si trovano dalla ricerca e da un
   // collegamento nella pagina della loro voce. Si rimettono nel menu riportandole in GRUPPI.
   { href: "/carburante-telepass", label: "Telepass e carburante: stato del mese", descr: "cosa manca per Telepass e carburante", perm: "telepass.view", voce: "/carburante-telepass/telepass" },
@@ -386,16 +432,21 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/import", label: "Import iniziale", descr: "caricamenti massivi da Excel, di rado", perm: "import.run", voce: "/config" },
 ];
 
-export type Pagina = NavItem & { gruppo: string; parole?: string };
+export type Pagina = NavItem & { gruppo: string };
 
-/** Tutte le pagine che l'utente può cercare: le voci del suo menu più le schede interne delle voci che vede. */
+/**
+ * Tutte le pagine che l'utente può cercare: le voci del suo menu più le schede interne delle voci che vede. Una scheda interna
+ * può essere riservata anche se la sua voce non lo è (SOLO_SUPER): si guarda anche il suo indirizzo. E può stare sotto l'indirizzo
+ * di un'altra voce, nascosta (i tagli della mattina sono del Fatturato ma stanno sotto Fatture): lì `bloccato` la chiude, e
+ * proporla porterebbe altrove.
+ */
 export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
   const gruppi = menuPer(role, nascosti);
   const voci = gruppi.flatMap((g) => g.items.map((v) => ({ ...v, gruppo: g.label })));
   const viste = new Set(voci.map((v) => v.href));
   // chi segue il training da tutor non ha un training suo: «Il mio training» non gli si propone (come prima nel menu)
   const tutor = can({ role }, "training.admin");
-  const interne = PAGINE_INTERNE.filter((p) => viste.has(p.voce) && can({ role }, p.perm) && !(p.href === "/training" && tutor)).map(({ perm: _p, voce, ...p }) => ({
+  const interne = PAGINE_INTERNE.filter((p) => viste.has(p.voce) && !nascosti.includes(p.href) && !bloccato(p.href, nascosti) && can({ role }, p.perm) && !(p.href === "/training" && tutor)).map(({ perm: _p, voce, ...p }) => ({
     ...p, icon: voci.find((v) => v.href === voce)!.icon, gruppo: voci.find((v) => v.href === voce)!.gruppo,
   }));
   return [...voci, ...interne, { href: "/account", label: "Il mio account", icon: "user", descr: "nome, password e dati di accesso", gruppo: "Account" }];
@@ -403,14 +454,16 @@ export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Cerca tra le pagine: tutte le parole devono comparire; prima chi ha la parola all'inizio del titolo, poi nel titolo, poi altrove. */
+/** Cerca tra le pagine: tutte le parole devono comparire; prima chi ha la parola all'inizio del titolo
+ * (o del nome di prima), poi nel titolo o all'inizio del nome breve e delle altre parole, poi altrove. */
 export function cercaPagine(q: string, pagine: Pagina[], max = 8): Pagina[] {
   const parole = norm(q).split(/\s+/).filter(Boolean);
   if (!parole.length) return [];
   const punteggio = (p: Pagina) => {
-    const titolo = norm(p.label), tutto = `${titolo} ${norm(p.descr ?? "")} ${norm(p.gruppo)} ${norm(p.parole ?? "")}`;
+    const titolo = norm(`${p.label} ${p.prima ?? ""}`), altre = norm(`${p.short ?? ""} ${p.parole ?? ""}`), tutto = `${titolo} ${altre} ${norm(p.descr ?? "")} ${norm(p.gruppo)}`;
+    const comincia = (testo: string, w: string) => testo.split(/[\s:,]+/).some((t) => t.startsWith(w));
     if (!parole.every((w) => tutto.includes(w))) return -1;
-    return parole.reduce((s, w) => s + (titolo.split(/[\s:,]+/).some((t) => t.startsWith(w)) ? 3 : titolo.includes(w) ? 2 : 1), 0);
+    return parole.reduce((s, w) => s + (comincia(titolo, w) ? 3 : titolo.includes(w) || comincia(altre, w) ? 2 : 1), 0);
   };
   return pagine.map((p, i) => ({ p, s: punteggio(p), i })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, max).map((x) => x.p);
 }

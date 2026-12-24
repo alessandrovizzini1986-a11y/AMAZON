@@ -21,7 +21,8 @@ export default async function SegnalaPage({ searchParams }: { searchParams: Prom
   if (!can(user, "segnala.invia")) redirect("/");
   const { da = "" } = await searchParams;
   const partenza = /^\/[a-z0-9\-/]{1,80}$/i.test(da) ? da : "";
-  const miei = await db.richiestaSviluppo.findMany({ where: { creatoDaId: user.id }, orderBy: { creatoIl: "asc" }, take: 100, include: { allegati: { select: { id: true, nome: true } } } });
+  // gli ultimi 100, rimessi dal più vecchio al più nuovo: prendendo i primi 100 i messaggi nuovi un giorno non si vedrebbero più
+  const miei = (await db.richiestaSviluppo.findMany({ where: { creatoDaId: user.id }, orderBy: { creatoIl: "desc" }, take: 100, include: { allegati: { select: { id: true, nome: true } } } })).reverse();
   // il testo com'è stato scritto: la prima riga della descrizione dice solo chi e come, e a chi scrive non serve
   const testo = (d: string) => d.replace(/^[^\n]*senza l'assistente\.\n\n/, "");
 

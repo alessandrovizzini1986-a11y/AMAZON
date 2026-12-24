@@ -18,7 +18,9 @@ const REGOLE: [RegExp, string, string][] = [
   [/consuntivo contabile|contabilit[àa]/i, "/fatture-amazon/rimborsi/consuntivo", "Consuntivo contabile"],
   [/payroll|costi del personale ps/i, "/costi/consuntivo", "Payroll (consuntivo dei costi)"],
   [/\badit\b|fattur[ae] dell.agenzia/i, "/costi/parametri", "ADIT e parametri dei costi"],
-  [/anagrafica (dei costi|cdl)|\bcdl\b|tariffe/i, "/costi/parametri", "Parametri e anagrafica dei costi"],
+  // «tariffe» da sola non basta: quelle delle rotte Amazon stanno tra le fatture, quelle dell'agenzia e delle trasferte nei costi
+  [/tariffe (delle rotte|amazon)/i, "/fatture-amazon/tariffe", "Tariffe delle rotte"],
+  [/anagrafica (dei costi|cdl)|\bcdl\b|tariffe (std|dell.agenzia|dell.adit|dei costi)|costo del personale → parametri/i, "/costi/parametri", "Parametri e anagrafica dei costi"],
   [/query std|file dell.agenzia|somministrati/i, "/personale-buste?scheda=organico#std", "Somministrati STD"],
   [/leogruppo|anagrafica hr/i, "/personale-buste/anagrafica", "Anagrafica HR"],
   [/organico/i, "/personale-buste?scheda=organico", "Organico"],

@@ -31,7 +31,7 @@ type Riga = { id: string; meseBusta: string; gruppo: string; station: string; co
 export default async function ArchivioBustePage({ searchParams }: { searchParams: Promise<{ mese?: string; gruppo?: string; station?: string; q?: string; id?: string; codice?: string; vista?: string; tutte?: string; controllare?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
-  // ?codice=…&mese=… apre il cedolino di quella persona in quel mese (lo usano i Controlli dalle buste); se non c'è, o senza mese,
+  // ?codice=…&mese=… apre il cedolino di quella persona in quel mese (lo usano i Controlli sulle buste); se non c'è, o senza mese,
   // elenca tutti i cedolini di quel codice esatto (la ricerca libera troverebbe anche i codici che lo contengono: 45 → 145, 450…)
   const gruppoCodice = sp.gruppo === "STD" || sp.gruppo === "SIC" ? sp.gruppo : undefined;
   let codiceEsatto: string | undefined;
@@ -153,7 +153,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
     );
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader eyebrow="Archivio · Buste paga · Archivio" title="Recap dalle buste" subtitle="Quante persone hanno avuto una busta ogni mese, station per station, chi è entrato e uscito e quanto sono le competenze. Tutto dai cedolini in archivio." />
+        <PageHeader pagina="/personale-buste/archivio" title="Recap dalle buste" subtitle="Quante persone hanno avuto una busta ogni mese, station per station, chi è entrato e uscito e quanto sono le competenze. Tutto dai cedolini in archivio." />
         <div className="flex flex-wrap gap-2 text-sm print:hidden"><Link href={`${base}&vista=persone`} className="btn-secondary">← Archivio buste</Link><Link href="/cruscotto" className="btn-secondary">Cruscotto</Link></div>
         {gruppi.map((g) => g.mesi.length > 0 && (
           <section key={g.gruppo} className="card p-4 md:p-5">
@@ -201,7 +201,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Archivio · Buste paga" title="Archivio buste"
+      <PageHeader pagina="/personale-buste/archivio" title="Archivio buste"
         subtitle="Tutti i cedolini caricati, voce per voce: righe, totali, ratei e calendario. Li vedi solo tu. I PDF non servono più: i dati restano qui." />
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
         <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>

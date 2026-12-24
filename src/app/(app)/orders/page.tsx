@@ -113,7 +113,7 @@ export default async function OrdersPage({
 
   return (
     <div>
-      <PageHeader eyebrow="Mezzi · ordini Ayvens e appalto GLS" title="Furgoni in arrivo" action={upload} />
+      <PageHeader pagina="/orders" title="Furgoni in arrivo" subtitle="Gli ordini fatti ad Ayvens e i furgoni in arrivo per l'appalto GLS." action={upload} />
 
       {params.ok && (
         <p className="mb-4 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">
@@ -139,7 +139,8 @@ export default async function OrdersPage({
               <Link href="/orders?vista=non-in-flotta#elenco" className="font-semibold text-warn hover:underline">
                 {fmtNum(nonInFlotta)} furgoni ritirati non sono ancora tra i mezzi
               </Link>
-              <Guida cosa="Furgoni con la data di ritiro oggi o già passata la cui targa non è tra i veicoli non dismessi del sito (o non ha ancora una targa)." da="L'export «Lista Ordini» di Ayvens e l'anagrafica dei veicoli del sito." come="Ordini ritirati senza targa, o con una targa che non è tra i veicoli non dismessi." perche="Un furgone ritirato deve entrare in flotta: questi vanno aggiunti, per esempio con Aggiorna da Lista Targhe." />
+              <Guida cosa="Furgoni con la data di ritiro oggi o già passata la cui targa non è tra i veicoli non dismessi del sito (o non ha ancora una targa)." da="L'export «Lista Ordini» di Ayvens e l'anagrafica dei veicoli del sito." come="Ordini ritirati senza targa, o con una targa che non è tra i veicoli non dismessi." perche="Un furgone ritirato deve entrare in flotta: questi vanno aggiunti, per esempio con Aggiorna da Lista Targhe." fonte={[{ href: "/vehicles", nome: "Mezzi" }, ...(canUpload ? [{ href: "/vehicles/aggiorna", nome: "Aggiorna da Lista Targhe" }] : [])]} />
+              {canUpload && <span className="block text-ink-muted">Entrano in flotta con la Lista Targhe nuova: <Link href="/vehicles/aggiorna" className="font-medium text-brand underline">Aggiorna da Lista Targhe</Link>.</span>}
             </div>
           )}
 

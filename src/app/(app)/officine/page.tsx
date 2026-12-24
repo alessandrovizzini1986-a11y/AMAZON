@@ -39,9 +39,9 @@ export default async function OfficinePage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <PageHeader
-        eyebrow="Mezzi · rete Ayvens per i veicoli commerciali"
+        pagina="/officine"
         title="Officine"
-        subtitle={fonte && caricato ? `File ${fonte} · caricato il ${caricato.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : undefined}
+        subtitle={`Le officine della rete Ayvens per i veicoli commerciali.${fonte && caricato ? ` File ${fonte}, caricato il ${caricato.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}.` : ""}`}
         action={upload}
       />
       {params.ok && (

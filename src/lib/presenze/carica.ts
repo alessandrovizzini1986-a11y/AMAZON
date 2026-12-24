@@ -32,14 +32,18 @@ export type DatiMese = {
 /** Mese scritto in testa al nome del file ("11_Tracking…" → 11), o null. */
 export const prefissoMese = (nome: string): number | null => { const m = /^(\d{2})_/.exec(nome); const n = m ? Number(m[1]) : 0; return n >= 1 && n <= 12 ? n : null; };
 
-/** Tracking e Zucchetti che coprono il mese (AAAA-MM), CSV Amazon tutti (deduplicati). */
-export async function caricaDatiMese(mese: string, progress?: (msg: string) => void, solo?: import("./condivisi").SoloCondivisi): Promise<DatiMese> {
+/**
+ * Tracking e Zucchetti che coprono il mese (AAAA-MM), CSV Amazon tutti (deduplicati).
+ * `soloLettura` = legge soltanto l'archivio di questo PC: non si collega al sito, non manda file né giorni del tracking e non
+ * chiede i pacchi del portale. È per chi guarda e basta (l'esercizio dei Corsi); i controlli non la usano.
+ */
+export async function caricaDatiMese(mese: string, progress?: (msg: string) => void, solo?: import("./condivisi").SoloCondivisi, { soloLettura = false }: { soloLettura?: boolean } = {}): Promise<DatiMese> {
   // prima prende dal sito i file caricati da altri PC (e manda quelli che ha solo questo)
   // import al momento: questo modulo si usa anche nei test, dove le azioni del server non si caricano
-  const sync = await (await import("./condivisi")).sincronizzaCondivisi({ progress, solo });
+  const sync = soloLettura ? null : await (await import("./condivisi")).sincronizzaCondivisi({ progress, solo });
   const files = await tuttiIFile();
   const avvisi: string[] = [];
-  if (sync.errore) avvisi.push(`File condivisi sul sito: ${sync.errore}. Il controllo usa i file di questo PC.`);
+  if (sync?.errore) avvisi.push(`File condivisi sul sito: ${sync.errore}. Il controllo usa i file di questo PC.`);
   const recenti = (a: FileLocale, b: FileLocale) => b.caricatoIl.localeCompare(a.caricatoIl);
   const tracking: TrackingInput[] = [];
   const sicLetti: FileLocale[] = [];
@@ -75,7 +79,8 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   }
   // i giorni del tracking SIC (lavoro, malattia, ferie…: una lettera per persona e giorno) vanno al sito, che li incrocia
   // con i certificati di malattia. Il file resta qui. Non blocca e non rallenta il controllo: se non riesce, pazienza
-  invioGiorni = (async () => {
+  // in sola lettura non parte niente, e `giorniMandati` resta l'invio di prima
+  if (!soloLettura) invioGiorni = (async () => {
     try {
       const { giorniDaTracking } = await import("@/domain/personale/malattiaTracking");
       const righe = [];
@@ -107,8 +112,8 @@ export async function caricaDatiMese(mese: string, progress?: (msg: string) => v
   for (const f of files.filter((x) => x.kind === "FLEX").sort((a, b) => a.caricatoIl.localeCompare(b.caricatoIl))) {
     for (const r of f.flexRows ?? []) flexMap.set(`${r.station}|${r.driverId}|${r.data}`, r);
   }
-  // giorni e station senza CSV Amazon: si usano i pacchi del portale Amazon (Costo per pacco → Importa), stesse colonne
-  try {
+  // giorni e station senza CSV Amazon: si usano i pacchi del portale Amazon (Amazon → Dati Amazon), stesse colonne
+  if (!soloLettura) try {
     const { righeAmazonPortaleMese } = await import("@/app/(app)/presenze/portaleAmazon");
     const conCsv = new Set([...flexMap.values()].map((r) => `${r.station}|${r.data}`));
     const aggiunti = new Set<string>();

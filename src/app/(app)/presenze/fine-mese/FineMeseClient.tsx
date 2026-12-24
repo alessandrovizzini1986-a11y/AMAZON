@@ -10,7 +10,13 @@ import { controlloFineMese, type EsitoFineMese } from "@/domain/presenze/control
 import { giorniDelMese } from "@/domain/presenze/domeniche";
 import { messaggioFineMese, nomeMese, risultatiFineMese, stationsConDati } from "@/domain/presenze/vistaFineMese";
 import { ddmm, entroGiorniLavorativi } from "@/domain/presenze/messaggi";
-import type { Station } from "@/domain/presenze/regole";
+import { STATIONS, type Station } from "@/domain/presenze/regole";
+import { esitiPerStation, fraseStation, fraseTutte, type EsitoStation } from "@/domain/presenze/zucchettiOps";
+import type { OreSalvatePerMese } from "@/lib/presenze/oreSalvate";
+import { statoOreSalvate } from "@/domain/presenze/oreSalvate";
+import { PASSO } from "@/domain/percorsi/percorso";
+import { etichettaMese } from "@/lib/mesi";
+import { fraseStatoMese, ultimoSalvato } from "./sintesi";
 import { caricaDatiMese } from "@/lib/presenze/carica";
 import { MalattieMese } from "../MalattieMese";
 import { scarica } from "@/lib/presenze/excelUtil";
@@ -21,6 +27,8 @@ import { CopiaMessaggio } from "../CopiaMessaggio";
 import type { RunSalvata } from "../settimanale/SettimanaleClient";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { Esplodi } from "@/components/Esplodi";
+import { PassoDopo } from "@/components/PassoDopo";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { BloccoMog } from "../BloccoMog";
 import { BloccoAdecco } from "../BloccoAdecco";
@@ -32,16 +40,26 @@ const mesePrecedente = () => {
   d.setUTCMonth(d.getUTCMonth() - 1);
   return d.toISOString().slice(0, 7);
 };
+/** GG/MM/AAAA a Roma: scritto uguale dal server e da ogni browser */
+const giornoIt = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }).split("-").reverse().join("/");
+const TONO = { ok: "text-ok", no: "text-danger", manca: "text-warn" } as const;
+const quanti = (q: number, uno: string, tanti: string) => `${q} ${q === 1 ? uno : tanti}`;
+const somma = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
 const n2 = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
 
-export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<string, string>; runs: RunSalvata[]; canRun: boolean }) {
+export function FineMeseClient({ referenti, runs, ore, canRun, costi }: {
+  referenti: Record<string, string>; /** null = il sito non è riuscito a leggerle */ runs: RunSalvata[] | null; canRun: boolean;
+  /** le ore del mese già salvate, mese per mese (null = il sito non ha risposto) */ ore: OreSalvatePerMese | null;
+  /** può calcolare i costi: a presenze chiuse gli si propone il passo dopo */ costi: boolean;
+}) {
   const router = useRouter();
   const [mese, setMese] = useState(mesePrecedente);
   const [stato, setStato] = useState("");
   const [errori, setErrori] = useState<string[]>([]);
   const [esito, setEsito] = useState<EsitoFineMese | null>(null);
+  /** la risposta station per station: anche quelle a cui manca un file */
+  const [stations, setStations] = useState<EsitoStation[]>([]);
   const [lavoro, setLavoro] = useState(false);
-  const [vista, setVista] = useState<"" | "consec" | "6dom">("");
   const [stMatrice, setStMatrice] = useState<Station | "">("");
   const [mogIn, setMogIn] = useState<{ mese: string; finoA: string; tracking: TrackingInput[] } | null>(null);
   const [salvata, setSalvata] = useState<string | null>(null);
@@ -51,7 +69,7 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
   useAvvisoUscita(!!esito && !salvata);
 
   const esegui = async () => {
-    setLavoro(true); setErrori([]); setEsito(null); setSalvata(null);
+    setLavoro(true); setErrori([]); setEsito(null); setSalvata(null); setOreSalvate(null);
     try {
       const dati = await caricaDatiMese(mese, setStato);
       setMogIn({ mese: mese, finoA: `${mese}-31`, tracking: dati.tracking.filter((t) => t.tipo === "STD") });
@@ -69,14 +87,15 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
       if (canRun) {
         const [anno, m] = [Number(mese.slice(0, 4)), Number(mese.slice(5, 7))];
         const ore = dati.tracking.flatMap((t) => { try { return oreDalTracking(leggiLavoratori(t.sheets, anno, m).lavoratori, mese, t.station, t.tipo); } catch { return []; } });
-        try { const { ok } = await salvaOreTracking(ore.map((o) => ({ ...o, gruppo: o.gruppo as "SIC" | "STD" }))); setOreSalvate(ok); } catch { setOreSalvate(null); err.push("Non sono riuscito a salvare le ore del mese per Buste paga: riprova il controllo."); }
+        try { const { ok } = await salvaOreTracking(ore.map((o) => ({ ...o, gruppo: o.gruppo as "SIC" | "STD" }))); setOreSalvate(ok); if (ok) router.refresh(); } catch { setOreSalvate(null); err.push("Non sono riuscito a salvare le ore del mese per Buste paga: riprova il controllo."); }
       }
+      setStations(esitiPerStation(e, STATIONS, { tracking: Object.keys(sic), zucchetti: Object.keys(zuc) }));
       setEsito(e); setErrori(err); setStato(""); setGiro((x) => x + 1);
       setStMatrice(e.riepilogo[0]?.station ?? "");
     } catch (e) {
       setErrori([e instanceof Error ? e.message : "Errore nella lettura dei file"]);
     } finally {
-      setLavoro(false);
+      setLavoro(false); setStato("");
     }
   };
 
@@ -106,16 +125,51 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
     if (!perLav.has(x.matricola)) perLav.set(x.matricola, { nome: x.lavoratore, g: new Map() });
     perLav.get(x.matricola)!.g.set(x.data, x);
   }
+  // cambiando mese il risultato di prima si toglie: altrimenti si leggerebbe, e si salverebbe, sotto il mese sbagliato
+  const cambiaMese = (m: string) => { if (lavoro) return; setMese(m); setEsito(null); setStations([]); setErrori([]); setSalvata(null); setOreSalvate(null); setMogIn(null); };
+  const salvato = runs ? ultimoSalvato(runs, mese) : undefined;
+  const prima = fraseStatoMese({ nomeMese: etichettaMese(mese).toLowerCase(), ultimo: salvato ? giornoIt(salvato) : salvato, ore: ore && mese >= ore.da ? ore.perMese[mese] ?? statoOreSalvate([], STATIONS) : null });
+  const tutte = esito ? fraseTutte(stations, nomeMese(esito.anno, esito.mese), "in tutte le station") : null;
+  const tornano = stations.filter((x) => x.torna).map((x) => x.station), altre = stations.filter((x) => !x.torna);
+  const personeDelta = esito ? new Set(esito.delta.map((d) => `${d.station}|${d.matricola}`)).size : 0;
   const conDelta = [...perLav.entries()].filter(([, v]) => [...v.g.values()].some((c) => Math.abs(c.delta) > 0.01));
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="card flex flex-wrap items-end gap-3 p-4 md:p-5">
-        <SelettoreMese value={mese} onChange={setMese} />
-        <div className="text-xs text-ink-muted">Servono: tracking SIC (e STD per i consecutivi) e file Zucchetti del mese, per ogni station.</div>
-        <button type="button" className="btn-primary ml-auto h-11" onClick={esegui} disabled={lavoro || !mese}>{lavoro ? "Controllo in corso…" : "Esegui controllo"}</button> <Aiuto k="presenze.finemese.esegui" />
-        {stato && <p className="w-full text-sm text-ink-muted">{stato}</p>}
+      <section className="card flex flex-col gap-3 p-4 md:p-5">
+        {!esito && prima && <p className="text-[17px] font-semibold leading-snug">{prima}</p>}
+        <div className="flex flex-wrap items-end gap-3">
+          <SelettoreMese value={mese} onChange={cambiaMese} />
+          <div className="text-xs text-ink-muted">Servono: tracking SIC (e STD per i consecutivi) e file Zucchetti del mese, per ogni station.</div>
+          <button type="button" className="btn-primary ml-auto h-11" onClick={esegui} disabled={lavoro || !mese}>{lavoro ? "Controllo in corso…" : "Esegui controllo"}</button> <Aiuto k="presenze.finemese.esegui" />
+        </div>
+        {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       </section>
+
+      {esito && tutte && (
+        <section className="card flex flex-col gap-3 p-4 md:p-5" aria-live="polite">
+          <div>
+            <h2 className="text-[15px] font-semibold text-ink-muted">{etichettaMese(mese)}: torna tutto con Zucchetti?<Guida
+              cosa="Per ogni station, se le ore del tracking dei dipendenti e quelle del cartellino Zucchetti sono uguali, giorno per giorno."
+              da="I tracking SIC e gli export Zucchetti del mese, caricati in Presenze → Archivio file."
+              come="Torna tutto quando non c'è nessun giorno con ore diverse e nessuna persona che compare da una parte sola. Dove manca uno dei due file il confronto non si può fare e la risposta non è mai «sì»."
+              perche="Le buste si fanno con Zucchetti: una differenza qui diventa una busta sbagliata." /></h2>
+            <p className={`mt-1 text-[19px] font-semibold leading-snug ${TONO[tutte.tono]}`}>{tutte.testo}</p>
+          </div>
+          {altre.length > 0 && <ul className="flex flex-col gap-1.5 text-sm">
+            {altre.map((r) => <li key={r.station}><b className="font-mono">{r.station}</b> <span className={r.torna === null ? "text-warn" : "text-danger"}>{fraseStation(r)}</span></li>)}
+            {tornano.length > 0 && <li><b className="font-mono">{tornano.join(", ")}</b> <span className="text-ok">Sì, torna tutto.</span></li>}
+          </ul>}
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            {canRun && <><button type="button" className="btn-primary h-10" onClick={salva} disabled={!!salvata}>{salvata ? "Salvata ✓" : "Salva esecuzione"}</button> <Aiuto k="presenze.salva" /></>}
+            <button type="button" className="btn-secondary h-10" onClick={excel}>Scarica Excel</button> <Aiuto k="presenze.finemese.excel" />
+            {salvata && <Link className="text-sm font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${salvata}`}>Apri per segnare gli esiti →</Link>}
+          </div>
+          {canRun && !salvata && <p className="text-sm text-warn">Questo controllo non è ancora salvato: se esci dalla pagina si perde. Per tenerlo premi «Salva esecuzione».</p>}
+          {oreSalvate !== null && oreSalvate > 0 && <p className="text-sm text-ok">✓ Le ore del mese di {oreSalvate} persone invece sono già salvate per Buste paga: stima di ferie e permessi a fine mese e confronto tra tracking e buste.</p>}
+          {salvata && costi && <PassoDopo quando="Presenze salvate, adesso i costi" passo={PASSO.stimaCosti(mese)} />}
+        </section>
+      )}
 
       {errori.length > 0 && (
         <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
@@ -123,68 +177,12 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
         </ul>
       )}
 
+      {canRun && mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} modo="finemese" canSave={canRun} />}
+
       {esito && <MalattieMese mese={mese} quando={giro} />}
-      {esito && oreSalvate !== null && oreSalvate > 0 && <p className="mb-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Ore del mese di {oreSalvate} persone salvate per Buste paga: stima di ferie e permessi a fine mese e confronto tra tracking e buste.</p>}
+
       {esito && (
         <>
-          <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button type="button" onClick={() => setVista(vista === "consec" ? "" : "consec")} className={`card p-4 text-left ${nConsec > 0 ? "border-danger bg-danger-soft" : ""}`}>
-              <div className="text-sm font-medium text-ink-muted">Lavoratori con 7 o più giorni consecutivi<Guida cosa="Quanti lavoratori SIC e STD hanno lavorato 7 o più giorni di fila nel mese." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ognuno si cerca la serie più lunga di giorni con ore di lavoro nel tracking del mese." perche="Più di 6 giorni di fila è una violazione: va vista prima di chiudere il mese." /></div>
-              <div className={`text-3xl font-bold ${nConsec > 0 ? "text-danger" : ""}`}>{nConsec}</div>
-              <div className="text-xs text-brand">{nConsec ? "Mostra elenco ↓" : "Nessuna violazione"}</div>
-            </button>
-            <button type="button" onClick={() => setVista(vista === "6dom" ? "" : "6dom")} className="card p-4 text-left">
-              <div className="text-sm font-medium text-ink-muted">6° giorno di domenica (SIC): 5 giorni + la domenica<Guida cosa="Quante volte nel mese un dipendente SIC ha lavorato la domenica come sesto giorno." da="I file di tracking SIC caricati dalle station in Presenze → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="È dentro la regola dei 6 giorni su 7, ma è il limite: a fine mese va guardato." /></div>
-              <div className="text-3xl font-bold">{seiDom.length}</div>
-              <div className="text-xs text-brand">{seiDom.length ? "Mostra elenco ↓" : "Nessun caso"}</div>
-            </button>
-          </section>
-
-          {vista === "consec" && (
-            <section className="card overflow-x-auto p-4 md:p-5">
-              <h2 className="mb-3 text-[19px] font-semibold">7 o più giorni consecutivi<Guida cosa="L'elenco dei lavoratori con 7 o più giorni di fila, con le date della serie e quanti giorni sono." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ognuno è la serie più lunga di giorni con ore di lavoro nel mese." perche="Per sapere chi sono e in quali giorni, e chiederne conto agli Ops." /></h2>
-              {nConsec === 0 ? <p className="text-sm text-ink-muted">Nessuno.</p> : (
-                <table className="table-base text-sm">
-                  <thead><tr><th>Station</th><th>Tipo</th><th>Lavoratore</th><th>Dal–al</th><th>N. giorni</th></tr></thead>
-                  <tbody>{esito.consecutivi.map((c, i) => <tr key={i}><td className="font-mono">{c.station}</td><td>{c.tipo}</td><td className="font-semibold">{c.lavoratore}</td><td>{ddmm(c.dal)}–{ddmm(c.al)}</td><td className="font-bold text-danger">{c.giorni}</td></tr>)}</tbody>
-                </table>
-              )}
-            </section>
-          )}
-
-          {vista === "6dom" && (
-            <section className="card overflow-x-auto p-4 md:p-5">
-              <h2 className="mb-3 text-[19px] font-semibold">6° giorno di domenica (SIC)<Guida cosa="Chi ha lavorato la domenica come sesto giorno, e in quale domenica." da="I file di tracking SIC caricati dalle station in Presenze → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="Per avere i nomi dietro al numero del riquadro in alto." /></h2>
-              {seiDom.length === 0 ? <p className="text-sm text-ink-muted">Nessun caso.</p> : (
-                <table className="table-base text-sm">
-                  <thead><tr><th>Station</th><th>Domenica</th><th>Lavoratore</th></tr></thead>
-                  <tbody>{seiDom.map((x, i) => <tr key={i}><td className="font-mono">{x.station}</td><td>{String(x.dom).padStart(2, "0")}/{mese.slice(5, 7)}</td><td>{x.nome}</td></tr>)}</tbody>
-                </table>
-              )}
-            </section>
-          )}
-
-          <section className="card overflow-x-auto p-4 md:p-5">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Riepilogo {nomeMese(esito.anno, esito.mese)}<Guida cosa="Per ogni station i casi trovati nel mese: differenze di ore tra tracking e Zucchetti, persone non abbinate, domeniche e giorni consecutivi." da="il tracking SIC e il cartellino Zucchetti caricati nell'archivio Presenze" perche="Per sapere cosa sistemare prima della chiusura delle buste." /></h2>
-              <button type="button" className="btn-secondary h-10" onClick={excel}>Scarica Excel</button> <Aiuto k="presenze.finemese.excel" />
-              {canRun && <><button type="button" className="btn-primary h-10" onClick={salva} disabled={!!salvata}>{salvata ? "Salvata ✓" : "Salva esecuzione"}</button> <Aiuto k="presenze.salva" /></>}
-              {salvata && <Link className="text-sm font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${salvata}`}>Apri per segnare gli esiti →</Link>}
-            </div>
-            <table className="table-base text-sm">
-              <thead><tr><th>Station</th><th>Lav. tracking</th><th>Lav. Zucchetti</th><th>Abbinati</th><th>Solo tracking</th><th>Solo Zucchetti</th><th>Giorni con delta</th><th>Delta ore</th><th>Ore tracking</th><th>Ore Zucchetti</th></tr></thead>
-              <tbody>
-                {esito.riepilogo.map((r) => (
-                  <tr key={r.station}>
-                    <td className="font-mono font-semibold">{r.station}</td><td>{r.lavoratoriTracking}</td><td>{r.lavoratoriZucchetti}</td><td>{r.abbinati}</td>
-                    <td className={r.soloTracking ? "font-bold text-warn" : ""}>{r.soloTracking}</td><td className={r.soloZucchetti ? "font-bold text-warn" : ""}>{r.soloZucchetti}</td>
-                    <td className={r.giorniConDelta ? "font-bold text-danger" : ""}>{r.giorniConDelta}</td><td>{n2(r.deltaOreTot)}</td><td>{n2(r.oreTrackingTot)}</td><td>{n2(r.oreZucchettiTot)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
           {messaggi.length > 0 && (
             <section>
               <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da sistemare, con la tabella dei casi." da="Il controllo di fine mese appena eseguito. Il nome nel saluto viene da Presenze → Configurazione." come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
@@ -192,43 +190,48 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
             </section>
           )}
 
-          <section className="card overflow-x-auto p-4 md:p-5">
-            <h2 className="mb-3 text-[19px] font-semibold">Giorni con ore diverse ({esito.delta.length})<Guida cosa="I giorni in cui le ore del tracking e quelle di Zucchetti non coincidono, per i dipendenti SIC." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Delta = ore del tracking (lavoro e assenze) meno ore di Zucchetti. «Manca su Zucchetti» = ore solo nel tracking; «manca su tracking» = ore solo su Zucchetti; negli altri casi «ore diverse»." perche="Ogni differenza va chiarita con la station prima di chiudere il mese." /></h2>
-            {esito.delta.length === 0 ? <p className="text-sm text-ink-muted">Nessuna differenza: tracking e Zucchetti coincidono.</p> : (
-              <table className="table-base text-sm">
-                <thead><tr><th>Station</th><th>Matricola</th><th>Lavoratore</th><th>Giorno</th><th>Ore tracking</th><th>Ore Zucchetti</th><th>Delta</th><th>Lettura</th><th>Voci tracking</th></tr></thead>
-                <tbody>
-                  {esito.delta.map((d, i) => (
-                    <tr key={i}>
-                      <td className="font-mono">{d.station}</td><td className="font-mono">{d.matricola}</td><td className="font-semibold">{d.lavoratore}</td><td>{d.giorno} {ddmm(d.data)}</td>
-                      <td>{n2(d.oreTracking)}</td><td>{n2(d.oreZucchetti)}</td><td className={`font-bold ${d.delta > 0 ? "text-danger" : "text-warn"}`}>{d.delta > 0 ? "+" : ""}{n2(d.delta)}</td><td>{d.lettura}</td><td className="text-ink-muted">{d.vociTracking}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <Esplodi id="giorni-diversi" titolo="Giorni con ore diverse" riassunto={esito.delta.length ? <b>{quanti(esito.delta.length, "giorno", "giorni")}, {quanti(personeDelta, "persona", "persone")}</b> : "Nessun giorno diverso dove il confronto si è potuto fare."}>
+            <p className="mb-2 text-sm text-ink-muted">Persona per persona, i giorni in cui tracking e Zucchetti non hanno le stesse ore.<Guida cosa="I giorni in cui le ore del tracking e quelle di Zucchetti non coincidono, per i dipendenti SIC." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Delta = ore del tracking (lavoro e assenze) meno ore di Zucchetti. «Manca su Zucchetti» = ore solo nel tracking; «manca su tracking» = ore solo su Zucchetti; negli altri casi «ore diverse»." perche="Ogni differenza va chiarita con la station prima di chiudere il mese." /></p>
+            {esito.delta.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="table-base text-sm">
+                  <thead><tr><th>Station</th><th>Matricola</th><th>Lavoratore</th><th>Giorno</th><th>Ore tracking</th><th>Ore Zucchetti</th><th>Delta</th><th>Lettura</th><th>Voci tracking</th></tr></thead>
+                  <tbody>
+                    {esito.delta.map((d, i) => (
+                      <tr key={i}>
+                        <td className="font-mono">{d.station}</td><td className="font-mono">{d.matricola}</td><td className="font-semibold">{d.lavoratore}</td><td>{d.giorno} {ddmm(d.data)}</td>
+                        <td>{n2(d.oreTracking)}</td><td>{n2(d.oreZucchetti)}</td><td className={`font-bold ${d.delta > 0 ? "text-danger" : "text-warn"}`}>{d.delta > 0 ? "+" : ""}{n2(d.delta)}</td><td>{d.lettura}</td><td className="text-ink-muted">{d.vociTracking}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quanti(personeDelta, "persona", "persone")}</td><td>{quanti(esito.delta.length, "giorno", "giorni")}</td><td>{n2(somma(esito.delta.map((d) => d.oreTracking)))}</td><td>{n2(somma(esito.delta.map((d) => d.oreZucchetti)))}</td><td>{n2(somma(esito.delta.map((d) => d.delta)))}</td><td></td><td></td></tr></tfoot>
+                </table>
+              </div>
             )}
-          </section>
+          </Esplodi>
 
-          <section className="card overflow-x-auto p-4 md:p-5">
-            <h2 className="mb-3 text-[19px] font-semibold">Lavoratori non abbinati ({esito.nonAbbinati.length})<Guida cosa="Chi compare solo nel tracking o solo in Zucchetti." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Le persone si abbinano per matricola e, se non basta, per nome. Chi resta fuori finisce qui con le sue ore del mese." perche="Chi non è abbinato non viene confrontato: può essere un nuovo assunto, un cessato o un nome scritto in modo diverso." /></h2>
-            {esito.nonAbbinati.length === 0 ? <p className="text-sm text-ink-muted">Tutti abbinati.</p> : (
-              <table className="table-base text-sm">
-                <thead><tr><th>Station</th><th>Dove</th><th>Matricola</th><th>Lavoratore</th><th>Contratto</th><th>Ore mese</th><th>Nota</th></tr></thead>
-                <tbody>{esito.nonAbbinati.map((x, i) => <tr key={i}><td className="font-mono">{x.station}</td><td>{x.fonte === "TRACKING" ? "solo tracking" : "solo Zucchetti"}</td><td className="font-mono">{x.matricola}</td><td className="font-semibold">{x.lavoratore}</td><td>{x.contratto}</td><td>{n2(x.oreMese)}</td><td className="text-ink-muted">{x.nota}</td></tr>)}</tbody>
-              </table>
+          <Esplodi id="non-abbinati" titolo="Persone che ci sono da una parte sola" riassunto={esito.nonAbbinati.length ? <b>{quanti(esito.nonAbbinati.length, "persona", "persone")}</b> : "Nessuna: sono tutte abbinate."}>
+            <p className="mb-2 text-sm text-ink-muted">Chi compare solo nel tracking o solo in Zucchetti.<Guida cosa="Chi compare solo nel tracking o solo in Zucchetti." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Le persone si abbinano per matricola e, se non basta, per nome. Chi resta fuori finisce qui con le sue ore del mese." perche="Chi non è abbinato non viene confrontato: può essere un nuovo assunto, un cessato o un nome scritto in modo diverso." /></p>
+            {esito.nonAbbinati.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="table-base text-sm">
+                  <thead><tr><th>Station</th><th>Dove</th><th>Matricola</th><th>Lavoratore</th><th>Contratto</th><th>Ore mese</th><th>Nota</th></tr></thead>
+                  <tbody>{esito.nonAbbinati.map((x, i) => <tr key={i}><td className="font-mono">{x.station}</td><td>{x.fonte === "TRACKING" ? "solo tracking" : "solo Zucchetti"}</td><td className="font-mono">{x.matricola}</td><td className="font-semibold">{x.lavoratore}</td><td>{x.contratto}</td><td>{n2(x.oreMese)}</td><td className="text-ink-muted">{x.nota}</td></tr>)}</tbody>
+                  <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td></td><td>{quanti(esito.nonAbbinati.length, "persona", "persone")}</td><td></td><td>{n2(somma(esito.nonAbbinati.map((x) => x.oreMese)))}</td><td></td></tr></tfoot>
+                </table>
+              </div>
             )}
-          </section>
+          </Esplodi>
 
-          <section className="card p-4 md:p-5">
+          <Esplodi id="matrice" titolo="Matrice tracking | Zucchetti, giorno per giorno" riassunto="Una station alla volta: le ore delle due parti di chi ha almeno un giorno diverso.">
             <div className="mb-3 flex flex-wrap items-end gap-3">
-              <h2 className="mr-auto text-[19px] font-semibold">Matrice tracking | Zucchetti | delta<Guida cosa="Per la station scelta, giorno per giorno, le ore del tracking e quelle di Zucchetti di chi ha almeno una differenza." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="In ogni cella: ore tracking / ore Zucchetti. Rosso = il tracking ha più ore; giallo = ne ha meno; grigio = coincidono." perche="Per vedere a colpo d'occhio in quali giorni cade la differenza di ogni persona." /></h2>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Station
                 <select className="input h-10 w-32" value={stMatrice} onChange={(e) => setStMatrice(e.target.value as Station)}>
                   {esito.riepilogo.map((r) => <option key={r.station}>{r.station}</option>)}
                 </select>
               </label>
+              <p className="min-w-0 flex-1 text-sm text-ink-muted">Solo i lavoratori con almeno un giorno diverso ({conDelta.length} su {perLav.size}). Per ogni giorno: ore tracking / ore Zucchetti.<Guida cosa="Per la station scelta, giorno per giorno, le ore del tracking e quelle di Zucchetti di chi ha almeno una differenza." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="In ogni cella: ore tracking / ore Zucchetti. Rosso = il tracking ha più ore; giallo = ne ha meno; grigio = coincidono." perche="Per vedere a colpo d'occhio in quali giorni cade la differenza di ogni persona." /></p>
             </div>
-            <p className="mb-2 text-sm text-ink-muted">Solo i lavoratori con almeno un giorno diverso ({conDelta.length} su {perLav.size}). Per ogni giorno: ore tracking / ore Zucchetti.</p>
             {conDelta.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-xs">
@@ -248,16 +251,57 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
                 </table>
               </div>
             )}
-          </section>
+          </Esplodi>
+
+          <Esplodi id="riepilogo" titolo="I numeri station per station" riassunto={`${quanti(somma(esito.riepilogo.map((r) => r.abbinati)), "persona confrontata", "persone confrontate")} in ${quanti(esito.riepilogo.length, "station", "station")}.`}>
+            <p className="mb-2 text-sm text-ink-muted">Persone, differenze e ore del mese, per ogni station.<Guida cosa="Per ogni station i casi trovati nel mese: differenze di ore tra tracking e Zucchetti, persone non abbinate, domeniche e giorni consecutivi." da="il tracking SIC e il cartellino Zucchetti caricati nell'archivio Presenze" perche="Per sapere cosa sistemare prima della chiusura delle buste." /></p>
+            <div className="overflow-x-auto">
+              <table className="table-base text-sm">
+                <thead><tr><th>Station</th><th>Lav. tracking</th><th>Lav. Zucchetti</th><th>Abbinati</th><th>Solo tracking</th><th>Solo Zucchetti</th><th>Giorni con delta</th><th>Delta ore</th><th>Ore tracking</th><th>Ore Zucchetti</th></tr></thead>
+                <tbody>
+                  {esito.riepilogo.map((r) => (
+                    <tr key={r.station}>
+                      <td className="font-mono font-semibold">{r.station}</td><td>{r.lavoratoriTracking}</td><td>{r.lavoratoriZucchetti}</td><td>{r.abbinati}</td>
+                      <td className={r.soloTracking ? "font-bold text-warn" : ""}>{r.soloTracking}</td><td className={r.soloZucchetti ? "font-bold text-warn" : ""}>{r.soloZucchetti}</td>
+                      <td className={r.giorniConDelta ? "font-bold text-danger" : ""}>{r.giorniConDelta}</td><td>{n2(r.deltaOreTot)}</td><td>{n2(r.oreTrackingTot)}</td><td>{n2(r.oreZucchettiTot)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot><tr className="font-semibold"><td>Totale</td><td>{somma(esito.riepilogo.map((r) => r.lavoratoriTracking))}</td><td>{somma(esito.riepilogo.map((r) => r.lavoratoriZucchetti))}</td><td>{somma(esito.riepilogo.map((r) => r.abbinati))}</td><td>{somma(esito.riepilogo.map((r) => r.soloTracking))}</td><td>{somma(esito.riepilogo.map((r) => r.soloZucchetti))}</td><td>{somma(esito.riepilogo.map((r) => r.giorniConDelta))}</td><td>{n2(somma(esito.riepilogo.map((r) => r.deltaOreTot)))}</td><td>{n2(somma(esito.riepilogo.map((r) => r.oreTrackingTot)))}</td><td>{n2(somma(esito.riepilogo.map((r) => r.oreZucchettiTot)))}</td></tr></tfoot>
+              </table>
+            </div>
+          </Esplodi>
         </>
       )}
 
-      {canRun && mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} modo="finemese" canSave={canRun} />}
       {canRun && mogIn && !lavoro && <BloccoAdecco mese={mogIn.mese} tracking={mogIn.tracking} />}
+
+      {esito && (
+        <Esplodi id="giorni-di-fila" titolo="Giorni di fila e domeniche" riassunto={<>{nConsec ? <b className="text-danger">{quanti(nConsec, "persona", "persone")} con 7 o più giorni di fila</b> : "Nessuno con 7 o più giorni di fila"} · 6° giorno di domenica: {quanti(seiDom.length, "caso", "casi")}</>}>
+          <h3 className="mb-2 text-[15px] font-semibold">7 o più giorni consecutivi ({nConsec})<Guida cosa="L'elenco dei lavoratori con 7 o più giorni di fila, con le date della serie e quanti giorni sono." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ognuno è la serie più lunga di giorni con ore di lavoro nel mese." perche="Per sapere chi sono e in quali giorni, e chiederne conto agli Ops." /></h3>
+          {nConsec === 0 ? <p className="text-sm text-ink-muted">Nessuno.</p> : (
+            <div className="overflow-x-auto">
+              <table className="table-base text-sm">
+                <thead><tr><th>Station</th><th>Tipo</th><th>Lavoratore</th><th>Dal–al</th><th>N. giorni</th></tr></thead>
+                <tbody>{esito.consecutivi.map((c, i) => <tr key={i}><td className="font-mono">{c.station}</td><td>{c.tipo}</td><td className="font-semibold">{c.lavoratore}</td><td>{ddmm(c.dal)}–{ddmm(c.al)}</td><td className="font-bold text-danger">{c.giorni}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
+          <h3 className="mb-2 mt-5 text-[15px] font-semibold">6° giorno di domenica (SIC): 5 giorni + la domenica ({seiDom.length})<Guida cosa="Chi ha lavorato la domenica come sesto giorno, e in quale domenica." da="I file di tracking SIC caricati dalle station in Presenze → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="Per avere i nomi dietro al numero del riquadro in alto." /></h3>
+          {seiDom.length === 0 ? <p className="text-sm text-ink-muted">Nessun caso.</p> : (
+            <div className="overflow-x-auto">
+              <table className="table-base text-sm">
+                <thead><tr><th>Station</th><th>Domenica</th><th>Lavoratore</th></tr></thead>
+                <tbody>{seiDom.map((x, i) => <tr key={i}><td className="font-mono">{x.station}</td><td>{String(x.dom).padStart(2, "0")}/{mese.slice(5, 7)}</td><td>{x.nome}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </Esplodi>
+      )}
 
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli di fine mese salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>
-        {runs.length === 0 ? <p className="text-sm text-ink-muted">Nessuna esecuzione salvata.</p> : (
+        {!runs ? <p className="text-sm text-warn">Non riesco a leggere le esecuzioni salvate: ricarica la pagina tra poco.</p> : runs.length === 0 ? <p className="text-sm text-ink-muted">Nessuna esecuzione salvata.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>Mese</th><th>Righe</th><th>Ancora aperte</th><th>Eseguita da</th><th>Il</th><th></th></tr></thead>
             <tbody>
@@ -265,7 +309,7 @@ export function FineMeseClient({ referenti, runs, canRun }: { referenti: Record<
                 <tr key={r.id}>
                   <td>{r.a.slice(5, 7)}/{r.a.slice(0, 4)}</td><td>{r.nAlert}</td>
                   <td className={r.aperti ? "font-semibold text-warn" : "text-ok"}>{r.aperti}</td><td>{r.eseguitoDa}</td>
-                  <td>{new Date(r.eseguitoIl).toLocaleString("it-IT")}</td>
+                  <td>{new Date(r.eseguitoIl).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</td>
                   <td><Link className="font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${r.id}`}>Apri</Link></td>
                 </tr>
               ))}

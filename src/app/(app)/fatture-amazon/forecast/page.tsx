@@ -85,7 +85,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Amazon · forecast" title="Forecast" subtitle="Quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
+      <PageHeader pagina="/fatture-amazon/forecast" title="Forecast" subtitle="Quanto entrerà: fatture già arrivate più il forecast di Amazon per i giorni che mancano." />
 
 
       {nonSalvati.length > 0 && (
@@ -145,7 +145,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       )}
 
       {scheda === "previsione" && <section className="card p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Le prossime settimane<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"il file di forecast di Amazon (rotte) e le fatture Amazon (tariffe)"} come={"Rotte del forecast × tariffa della loro classe, ricavata dalle ultime settimane chiuse, più gli extra per rotta. Incentivi e voci una tantum non sono previsti."} perche={"Per sapere quanto entrerà nelle prossime settimane."} /></h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Le prossime settimane<Guida cosa={"Il fatturato previsto per ogni settimana non ancora chiusa, station per station."} da={"il file di forecast di Amazon (rotte) e le tariffe delle rotte, ricavate dalle fatture Amazon"} come={"Rotte del forecast × tariffa della loro classe, ricavata dalle ultime settimane chiuse, più gli extra per rotta. Incentivi e voci una tantum non sono previsti."} perche={"Per sapere quanto entrerà nelle prossime settimane."} /></h2>
         {settimane.length === 0 ? <p className="text-sm text-ink-muted">Nessun forecast per le prossime settimane.</p> : (
           <>
             <p className="mb-3 text-sm text-ink-muted">Fatturato previsto per ogni settimana non ancora chiusa, tutte le station insieme{dsSel ? <> (la tabella sotto mostra solo {dsSel})</> : null}.</p>

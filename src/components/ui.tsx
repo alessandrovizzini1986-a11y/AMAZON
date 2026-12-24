@@ -1,15 +1,22 @@
 import Link from "next/link";
+import { scrittaSopra } from "./navModel";
 import { ConSigle } from "./Sigle";
 
 export function PageHeader({
-  eyebrow,
+  pagina,
+  poi,
+  eyebrow = pagina ? scrittaSopra(pagina, poi) : undefined,
   title,
   subtitle,
   action,
   backHref,
   backLabel = "Indietro",
 }: {
-  /** Etichetta piccola maiuscola sopra il titolo (es. "Situazione flotta"). */
+  /** Indirizzo della pagina: la scritta piccola sopra il titolo è «Gruppo · voce» presa dal menu, così resta uguale al menu. */
+  pagina?: string;
+  /** Con `pagina`: un dato in più dopo la voce (station, passo). */
+  poi?: string;
+  /** La stessa scritta, a mano: solo dove porta un dato (cedolino, lezione) o dove il menu è un altro (operations). */
   eyebrow?: string;
   title: string;
   subtitle?: string;

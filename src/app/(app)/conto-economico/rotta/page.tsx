@@ -17,6 +17,7 @@ import { etichettaMese } from "@/lib/mesi";
 import { costiPerRotta, type Cliente } from "@/lib/conto/perRotta";
 import { ETICHETTA_ROTTA, VOCI_ROTTA, meseBuono, perRotta, periodo, totaleCosti, type MeseCosti, type VoceRotta } from "@/domain/conto/perRotta";
 import type { InfoDato } from "@/domain/statoDato";
+import { ROTTA_GLS, SchedeGls, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -82,7 +83,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
   const fuori = d.mesi.filter((m) => !meseBuono(m));
   const parziali = voci.filter((v) => p.voci[v] && p.voci[v]!.mesi < p.mesi.length);
   const quando = p.mesi.length ? `${tratti(p.mesi)} ${anno}` : "";
-  const fonteRotte = cliente === "gls" ? "i mandati GLS caricati in Costi → Mandati GLS" : "le rotte fatturate da Amazon (regola di Fatturato)";
+  const fonteRotte = cliente === "gls" ? "i mandati GLS caricati in GLS → Mandati GLS" : "le rotte fatturate da Amazon (regola di Fatturato)";
 
   // I grafici mese per mese: gli stessi numeri delle tabelle. Un mese fuori dalla media non si disegna (manca, non è zero).
   const righe = d.mesi.map((m) => ({ m, x: perRotta(m), ok: meseBuono(m) }));
@@ -119,8 +120,11 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
   const tuttoFormati: (Formato | null)[] = [null, fRotte, "euro2", ...voci.map(() => "euro2" as const), "euro2", "euro2"];
 
   return (
+    <>
+    {/* è l'ultima scheda di GLS: arrivando da lì la riga resta, e si torna alle altre pagine di GLS */}
+    {cliente === "gls" && <SchedeGls attiva={ROTTA_GLS} />}
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Soldi · Conto economico" title="Quanto costa una rotta?"
+      <PageHeader pagina="/conto-economico/rotta" title="Quanto costa una rotta?"
         subtitle="I costi del Conto economico divisi per le rotte dello stesso mese, voce per voce. Scegli Amazon o GLS: le voci sono le stesse, così si confrontano." />
       <div className="flex flex-wrap items-center gap-2">
         <Link href={qs({ cliente: "amazon" })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
@@ -129,7 +133,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
           <Link href={qs({ anno: String(Number(anno) - 1) })} className="btn-secondary">← {Number(anno) - 1}</Link>
           {anno < oggi && <Link href={qs({ anno: String(Number(anno) + 1) })} className="btn-secondary">{Number(anno) + 1} →</Link>}
           <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
-          {cliente === "gls" && <Link href="/costi/gls/mandati" className="btn-secondary">Mandati GLS</Link>}
+          {cliente === "gls" && pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Mandati GLS" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
         </span>
       </div>
       {cliente === "amazon" && <FiltroDs base="/conto-economico/rotta" parametri={{ cliente: "amazon", anno: anno === oggi ? undefined : anno }} attiva={ds} />}
@@ -295,5 +299,6 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
         </div>
       </Esplodi>
     </div>
+    </>
   );
 }

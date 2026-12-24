@@ -190,7 +190,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
 
         <Riquadro className="xl:col-span-2" domanda={ultimo ? `Dove sono andati i soldi di ${ds} a ${meseNome(ultimo.mese)}?` : `Dove vanno i soldi di ${ds}?`} risposta={parti.length ? `${NOME_VOCE[parti[0].voce]} è la voce più grande: ${pct(parti[0].quota * 100)} dei costi.` : undefined}
           guida={<Guida cosa="I costi della station nel suo ultimo mese pieno, divisi per voce." da="Conto economico" come="Ogni voce in euro e in percentuale del totale dei costi dello stesso mese. Una voce che manca non compare: non è zero." perche="Dice dove ha senso guardare per primo." />}
-          approfondisci={ultimo ? [{ href: conto(ultimo.mese), testo: "Le voci nel Conto economico" }, { href: `/costi?ds=${ds}`, testo: "Costi del personale" }] : undefined}>
+          approfondisci={ultimo ? [{ href: conto(ultimo.mese), testo: "Le voci nel Conto economico" }, { href: `/costi?ds=${ds}`, testo: "Costo del personale" }] : undefined}>
           <BarraParti formato="euro" descrizione={`Costi di ${ds} per voce`} parti={parti.map((x) => ({ nome: NOME_VOCE[x.voce], valore: x.valore, href: PAGINA_VOCE[x.voce] }))} />
           {ultimo && ultimo.ricavi ? <p className="mt-3 text-xs text-ink-muted">Sul fatturato della station nello stesso mese: {parti.slice(0, 3).map((x) => `${NOME_VOCE[x.voce].toLowerCase()} ${pct((x.valore / ultimo.ricavi!) * 100)}`).join(", ")}.</p> : null}
         </Riquadro>
@@ -265,7 +265,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
           { href: `/panoramica/soldi?ds=${ds}`, titolo: "Panoramica dei soldi", descr: "ricavo e costo per rotta, mese da scegliere" },
           { href: `/fatture-amazon/fatturato?ds=${ds}`, titolo: "Fatturato", descr: "per mese e classe; rotte e € per rotta" },
           { href: `/costo-pacco?ds=${ds}`, titolo: "Costo per pacco", descr: "costo, ricavo e margine per pacco" },
-          { href: `/costi?ds=${ds}`, titolo: "Costi del personale", descr: "stima e consuntivo della station" },
+          { href: `/costi?ds=${ds}`, titolo: "Costo del personale", descr: "stima e consuntivo della station" },
         ] },
         { domanda: "Rotte e Amazon", porte: [
           { href: `/fatture-amazon/forecast?ds=${ds}`, titolo: "Forecast", descr: "rotte previste e stima del mese" },

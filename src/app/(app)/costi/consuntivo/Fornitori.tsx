@@ -21,7 +21,7 @@ function ricavo(cdc: string, mese: string, ds: string | null, rm: RicaviMese | n
 }
 
 /**
- * Costi per fornitore dal consuntivo contabile, in Costi → Consuntivo (titolare 15/12/2026: «aggiungi l'elenco per
+ * Costi per fornitore dal consuntivo contabile, in Costo del personale → Consuntivo (titolare 15/12/2026: «aggiungi l'elenco per
  * fornitore», nato dalla domanda su dove stesse Sebach, i bagni chimici). Si cerca un nome, si apre il dettaglio.
  */
 export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false }: { cerca: string; fornitore: string | null; cdc: string; mese: string | null; /** resta aperta anche senza ricerca né dettaglio (chi chiude il dettaglio resta nell'elenco) */ aperta?: boolean }) {

@@ -8,6 +8,11 @@ describe("dalla spiegazione alla fonte", () => {
     expect(h("le fatture Amazon (righe Fuel Allowance) e le fatture Q8")).toEqual(["/fatture-amazon/registro", "/carburante-telepass/q8"]);
     expect(h("il consuntivo contabile (fatture dell'agenzia per station e mese) e l'Archivio buste degli STD")).toEqual(["/personale-buste/archivio?vista=persone", "/fatture-amazon/rimborsi/consuntivo", "/costi/parametri"]);
     expect(h("La telematica dei furgoni (portali Targa e FlottaWeb), scaricata ogni notte.")).toEqual(["/telematica/giornata"]);
+    // le tariffe delle rotte Amazon stanno tra le fatture; quelle dell'agenzia e delle trasferte nei costi
+    expect(h("il file di forecast di Amazon (rotte) e le tariffe delle rotte, ricavate dalle fatture Amazon", "/fatture-amazon/forecast")).toEqual(["/fatture-amazon/registro", "/fatture-amazon/tariffe"]);
+    expect(h("le trasferte vengono dalle tariffe di Costo del personale → Parametri.")).toEqual(["/costi/parametri"]);
+    expect(h("le tariffe dell'ultimo ADIT")).toEqual(["/costi/parametri"]);
+    expect(h("le fatture (tariffe)")).toEqual([]);
     expect(h("valori inseriti a mano in questa pagina")).toEqual([]);
   });
   it("non propone la pagina in cui si è già e non supera il massimo", () => {

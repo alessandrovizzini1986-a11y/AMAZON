@@ -6,7 +6,7 @@ import { valoriAssenze } from "./ratei";
 import { rolExfInScadenza } from "./rolExf";
 
 /**
- * Ferie, ROL ed ex festività come debito dell'azienda (Costi → Ferie, ROL ed ex festività). Stessi conti di Buste paga →
+ * Ferie, ROL ed ex festività come debito dell'azienda (Buste paga → Ferie, ROL ed ex festività). Stessi conti di Buste paga →
  * Ferie e permessi: ultima busta di ogni SIC, stima del goduto con il tracking (`stimeSaldi`), proiezione al 31/12
  * (`fineAnno`) e valore di un giorno o di un'ora dall'anagrafica dei costi (`valoriAssenze`, solo SIC Amazon). Solo i
  * saldi positivi: chi è sotto zero non abbassa il debito degli altri. In più i ROL ed ex festività da smaltire entro il

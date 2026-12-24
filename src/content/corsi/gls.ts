@@ -49,7 +49,7 @@ Come su Amazon, due gruppi: i **dipendenti** (SIC) e i **somministrati** (STD). 
 |---|---|
 | A inizio mese | Si compila lo Zucchetti del mese appena chiuso con le ore standard |
 | Subito dopo | Si raccolgono presenze, log e timbrature dello stesso mese |
-| Poi | Si trascinano tutti nella pagina **Presenze → GLS** e si guardano le righe |
+| Poi | Si trascinano tutti nella pagina **GLS → Presenze GLS** e si guardano le righe |
 
 **Regola da ricordare:** su GLS non c'è un file che ha ragione. Ha ragione quello che tre file su quattro dicono insieme.`,
       esercizi: [
@@ -286,8 +286,8 @@ Il secondo caso è serio: le ore di una persona finiscono sul conto sbagliato.
     },
     {
       slug: "la-verifica-nel-sito", titolo: "La verifica nel sito, dall'inizio alla fine", minuti: 8,
-      obiettivo: "Fare il controllo del mese nella pagina Presenze → GLS e sapere cosa chiedere.",
-      testo: `Tutto quello che hai visto nelle lezioni prima il sito lo fa da solo, in una pagina: **Persone → Presenze → GLS**.
+      obiettivo: "Fare il controllo del mese nella pagina GLS → Presenze GLS e sapere cosa chiedere.",
+      testo: `Tutto quello che hai visto nelle lezioni prima il sito lo fa da solo, in una pagina: **GLS → Presenze GLS**.
 
 **I passi**
 

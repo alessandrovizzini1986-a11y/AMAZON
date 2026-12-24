@@ -6,10 +6,11 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { iso, oggiRoma } from "@/lib/compliance/dati";
 import { giorniA, it, NOME_REGOLA, nomeMese, type Regola } from "@/domain/compliance/scadenze";
-import { COLORE_STATO, NOME_STATO, type Stato } from "@/domain/compliance/stato";
+import { COLORE_STATO, NOME_STATO, puoSpuntare, puoTogliereSpunta, type Stato } from "@/domain/compliance/stato";
 import { FAC_SIMILE } from "@/domain/compliance/seed";
 import { nomeEntita } from "@/domain/compliance/mail";
 import { ScadenzaForm } from "./ScadenzaForm";
+import { SpuntaRiga } from "./SpuntaRiga";
 import { Guida } from "@/components/Guida";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,9 @@ export default async function RigaPage({ params }: { params: Promise<{ id: strin
           <div><dt className="inline text-ink-muted">Validazione: </dt><dd className="inline">{t.workflow ? "sì, da SD Worx" : "no (No workflow: lo vede solo Amazon)"}</dd></div>
         </dl>
         {r.caricatoDa && r.caricatoIl && <p>✓ Caricato da <b>{r.caricatoDa}</b> il {quando(r.caricatoIl)}{r.nomeFileCaricato ? ` · ${r.nomeFileCaricato}` : ""}</p>}
+        {r.note && <p>Nota: {r.note}</p>}
+        {lul && <p className="rounded-control bg-brand-light px-3 py-2">Il PDF già ripulito te lo dà il titolare ogni mese.</p>}
+        <SpuntaRiga id={r.id} nomeStandard={t.nomeFileStandard} puoMettere={puoSpuntare(r.stato)} puoTogliere={puoTogliereSpunta(r, { id: user.id, admin: can(user, "compliance.manage") })} />
         {(t.facSimile ? FAC_SIMILE[t.facSimile] ?? [] : []).length > 0 && <p className="flex flex-wrap gap-3">{FAC_SIMILE[t.facSimile!].map((f) => <a key={f.file} className="underline" href={`/api/compliance/fac-simile/${encodeURIComponent(f.file)}`}>Fac-simile: {f.nome}</a>)}</p>}
         <ul className="list-disc pl-5 text-ink-muted">
           <li>File PDF originale (non una scansione, dove possibile), al massimo 2 MB per file.</li>
@@ -47,8 +51,7 @@ export default async function RigaPage({ params }: { params: Promise<{ id: strin
           <li>Alla scadenza il portale chiude il folder e non lo riapre. Considera come ultimo momento utile la sera del giorno prima.</li>
           {lul && <li>Il LUL deve essere vidimato e numerato; per Professional Solutions serve anche il riepilogo paghe (Cedolone).</li>}
         </ul>
-        {can(user, "compliance.manage") && <ScadenzaForm id={r.id} scadenza={portale} nota={r.note ?? ""} />}
-        {r.note && !can(user, "compliance.manage") && <p>Nota: {r.note}</p>}
+        {can(user, "compliance.manage") && <ScadenzaForm id={r.id} scadenza={portale} />}
       </section>
       <section className="card p-4">
         <h2 className="mb-2 text-base font-semibold">Storia della riga<Guida cosa="Tutti i cambi di stato di questo documento, dal più recente: quando, chi e da quale stato a quale." da="Il registro Compliance del sito: ogni spunta, ogni cambio di stato e ogni import dal portale lascia una riga." perche="Per sapere chi ha fatto cosa e quando, se nasce un dubbio su un caricamento." /></h2>

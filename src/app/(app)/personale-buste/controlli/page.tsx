@@ -14,7 +14,7 @@ import { statiCasi } from "@/lib/casi";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Controlli dalle buste — FleetDSP" };
+export const metadata = { title: "Controlli sulle buste — FleetDSP" };
 
 const MESI = ["", "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const mm = (m: string) => `${MESI[Number(m.slice(5, 7))]} ${m.slice(2, 4)}`;
@@ -266,7 +266,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <Tessera l="Giorni lavorati" href="#std-station" v={num(tot.g, 0)} g={{ cosa: "Le rotte: i giorni con più di 4 ore nel calendario delle buste STD.", da: "i calendari dei LUL dell'agenzia", come: "Un giorno lavorato = una rotta." }} />
           <Tessera l="Costo medio per rotta" href="#std-station" v={tot.g ? `${num(tot.c / tot.g)} €` : "—"} g={{ cosa: "Quanto costa in media una rotta fatta da un somministrato.", da, come: "Costo dell'agenzia ÷ giorni lavorati.", perche: "Da confrontare con il costo per rotta dei SIC e con il ricavo per rotta." }} />
         </div>
-        <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">Mesi contati: {s.mesi.map(mm).join(", ") || "nessuno"}.{s.senzaCalendario.length ? ` Esclusi perché le buste non hanno il calendario: ${s.senzaCalendario.map(mm).join(", ")}.` : ""} I mesi senza consuntivo contabile non si contano: si aggiungono caricandolo in Fatture Amazon → Rimborsi.</p>
+        <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">Mesi contati: {s.mesi.map(mm).join(", ") || "nessuno"}.{s.senzaCalendario.length ? ` Esclusi perché le buste non hanno il calendario: ${s.senzaCalendario.map(mm).join(", ")}.` : ""} I mesi senza consuntivo contabile non si contano: si aggiungono caricandolo in Amazon → Rimborsi.</p>
         <Sezione id="std-station" titolo="Per station" g={{ cosa: "Il costo degli STD di ogni station e il costo per rotta.", da, come: "\"Costo ÷ lordo\" dice quante volte il costo dell'agenzia vale il lordo delle buste.", perche: "Per vedere quale station ha i somministrati più cari per rotta." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th className="text-right">Persone</th><th className="text-right">Costo agenzia €</th><th className="text-right">Lordo delle buste €</th><th className="text-right">Costo ÷ lordo</th><th className="text-right">Giorni lavorati</th><th className="text-right">Costo per rotta €</th></tr></thead>
@@ -311,7 +311,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
   const attiva = VISTE.find(([v]) => v === vista)!;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli · Buste paga" title="Controlli dalle buste" subtitle="Sei controlli fatti sui cedolini in archivio, senza altri file. Scegli il controllo, poi la station. Tocca la “i” accanto a un titolo o a un numero per sapere cosa stai guardando, da dove arriva e come è calcolato. Li vedi solo tu." />
+      <PageHeader pagina="/personale-buste/controlli" title="Controlli sulle buste" subtitle="Sei controlli fatti sui cedolini in archivio, senza altri file. Scegli il controllo, poi la station. Tocca la “i” accanto a un titolo o a un numero per sapere cosa stai guardando, da dove arriva e come è calcolato. Li vedi solo tu." />
       <nav aria-label="Controlli" className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>

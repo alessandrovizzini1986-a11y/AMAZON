@@ -49,3 +49,6 @@ export function unisci(parti: Uint8Array[]): Uint8Array {
   for (const p of parti) { out.set(p, o); o += p.length; }
   return out;
 }
+
+/** Un file appena trascinato che il sito non riprende, perché l'ufficio l'aveva tolto a mano: chi l'ha trascinato lo deve sapere. */
+export const FILE_RIFIUTATO = "questo file era stato tolto dal sito a mano: non l'ho rimesso in archivio";

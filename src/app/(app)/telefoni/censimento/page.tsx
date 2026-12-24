@@ -9,6 +9,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { quadroCensimento } from "@/lib/telefoni/censimentoSim";
 import { FASI, GIORNI_SOSPENSIONE, USI, fasiPossibili, giorniAllaCessazione, type NumeroValutato } from "@/domain/telefoni/censimentoSim";
 import { CaricaCensimento, PassiChiusura } from "./CensimentoClient";
+import { passiCensimento } from "./sintesi";
 import { db } from "@/lib/db";
 import { padroniGattino } from "@/lib/telefoni/gattino";
 import { NOME_STATO, VITE, energia, statoDi, tempoChe } from "@/domain/telefoni/gattino";
@@ -21,6 +22,19 @@ const it = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
 const DA = "il file unico del censimento compilato dalle station (caricato qui) e le SIM del sito (file Wind e file delle station)";
 const VISTE = { chiusura: "Candidate alla chiusura", ferme: "Ferme: da decidere", spostate: "Cambiano station", conflitti: "Conflitti", doppioni: "Più SIM alla stessa persona", fuori: "Trovate ma non nel sito" } as const;
 
+/** Un passo del censimento. `fatto` solo dove il sito lo sa davvero: per gli altri resta il numero. */
+function Passo({ n, titolo, stato, fatto = false, children }: { n: number; titolo: string; stato?: React.ReactNode; fatto?: boolean; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${fatto ? "bg-ok text-white" : "border border-line bg-surface-sunken"}`}>{fatto ? "✓" : n}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="text-[15px] font-semibold"><span className="sr-only">Passo {n}{fatto ? ", fatto" : ""}: </span>{titolo}</span>{stato}</div>
+        <div className="mt-0.5 text-ink-muted">{children}</div>
+      </div>
+    </li>
+  );
+}
+
 export default async function CensimentoPage({ searchParams }: { searchParams: Promise<{ vista?: string; tutte?: string }> }) {
   const user = await requireUser();
   if (!can(user, "telefoni.view")) redirect("/");
@@ -31,6 +45,7 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
   const puo = can(user, "telefoni.manage");
   const tot = q.schede.reduce((a, s) => ({ n: a.n + s.numeri, c: a.c + s.compilati }), { n: 0, c: 0 });
   const giorni = Math.ceil((Date.parse(q.giro.scadenza + "T23:59:59Z") - Date.now()) / 864e5);
+  const passi = passiCensimento(q);
   const link = (v: keyof typeof VISTE) => `/telefoni/censimento?vista=${v}#elenco`;
   // le liste lunghe si aprono a richiesta: prima le prime RIGHE
   const RIGHE = 60, tutte = p.tutte === "1";
@@ -61,6 +76,28 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
         </div>
       </section>
 
+      <section id="passi" className="card space-y-3 p-4 md:p-5">
+        <h2 className="text-[19px] font-semibold">Il censimento, passo per passo<Guida cosa="I cinque passi del censimento, in fila, e a che punto siamo per quelli che il sito può vedere." da="le SIM del sito, al momento in cui scarichi il file, e il file compilato caricato qui" come="Il file ha una scheda per station con i numeri già scritti, «Senza station», «Numeri in più» e «Avanzamento»; si scrive solo nelle celle gialle. Una scheda è completa quando ogni suo numero ha l'Uso scelto. I primi due passi il sito non li può controllare, quindi non hanno una spunta." perche="Un file solo e un passo alla volta: ogni station trova anche i suoi numeri finiti nella scheda sbagliata." /></h2>
+        <ol className="space-y-3 text-sm">
+          <Passo n={1} titolo="Trova chi compila in ogni station">Chiedilo agli operations. Come fare è nella lezione <Link className="text-brand underline" href="/corsi/censimento-sim/chi-compila">Primo passo: chi se ne occupa</Link>.</Passo>
+          <Passo n={2} titolo="Scarica il file e mettilo su SharePoint">
+            <a className="btn-primary my-1 inline-flex" href="/api/telefoni/censimento-sim">Scarica il file del censimento</a>
+            <span className="block">Ha sempre i numeri di oggi: scaricalo una volta sola, all&apos;inizio. Condividilo solo con le persone indicate, con il permesso di modifica.</span>
+          </Passo>
+          <Passo n={3} titolo="Ricaricalo qui quando vuoi vedere a che punto sono" stato={passi.caricatoIl ? <span className="badge-ok">ultimo caricamento: {new Date(passi.caricatoIl).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" })}</span> : <span className="badge-neutral">nessun file caricato in questo giro</span>}>
+            <span className="mb-2 block">Scaricalo da SharePoint, anche a metà lavoro, e trascinalo qui.</span>
+            {puo ? <CaricaCensimento /> : <span className="block">Per caricare il file serve il permesso di gestire i telefoni.</span>}
+          </Passo>
+          <Passo n={4} fatto={passi.schede.finite} titolo="Fai completare tutte le schede" stato={<Link href="#avanzamento" className={`${passi.schede.finite ? "badge-ok" : "badge-warn"} hover:underline`}>{passi.schede.tutte ? `${passi.schede.complete} complete su ${passi.schede.tutte}` : "—"}</Link>}>
+            {passi.schede.finite ? "Sono tutte compilate." : "Qui sotto vedi chi sollecitare. Finché manca una scheda nessun numero si può sospendere."}
+          </Passo>
+          <Passo n={5} titolo="Cerca il padrone delle SIM rimaste" stato={<Link href={link("chiusura")} className={`${passi.senzaPadrone === 0 && !passi.provvisorio ? "badge-ok" : "badge-neutral"} hover:underline`}>{passi.senzaPadrone === null ? "—" : `${passi.senzaPadrone} SIM senza padrone${passi.provvisorio ? ", provvisorio" : ""}`}</Link>}>
+            {passi.senzaPadrone === null ? "Si vede dopo il primo file caricato." : passi.provvisorio ? "Il numero scende man mano che le station finiscono le loro schede." : "Prima l'elenco a tutti, poi la prova: i passi sono accanto a ogni numero."}
+          </Passo>
+        </ol>
+        <p className="text-xs text-ink-muted">Tutto il lavoro spiegato con calma è nel corso <Link className="text-brand underline" href="/corsi/censimento-sim/a-cosa-serve">Censimento delle SIM</Link>.</p>
+      </section>
+
       <section id="avanzamento" className="space-y-3">
         <h2 className="text-[19px] font-semibold">Avanzamento per scheda<Guida cosa="Quanti numeri ha compilato ogni station." da={DA} come="Numeri della scheda con l'Uso scelto ÷ numeri della scheda. «Senza station» = numeri che il sito non attribuisce a nessuna station." perche="Per sapere chi sollecitare." /></h2>
         <div className="card overflow-x-auto">
@@ -75,14 +112,6 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
             <tbody>{q.schede.map((s) => <tr key={s.scheda}><td className="font-semibold">{s.scheda}</td><td className="text-right font-mono">{s.numeri}</td><td className="text-right font-mono">{s.compilati}</td><td className={`text-right font-mono ${s.numeri - s.compilati ? "text-warn" : "text-ok"}`}>{s.numeri - s.compilati}</td><td className="text-right font-mono">{pct(s.compilati, s.numeri)}</td></tr>)}</tbody>
           </table>
         </div>
-      </section>
-
-      <section className="card space-y-3 p-4">
-        <h2 className="text-[17px] font-semibold">Il file<Guida cosa="Il file unico da mettere su SharePoint e da ricaricare qui." da="le SIM del sito, al momento in cui lo scarichi" come="Una scheda per station con i numeri già scritti, «Senza station», «Numeri in più» e «Avanzamento». Si scrive solo nelle celle gialle." perche="Un file solo: ogni station trova anche i suoi numeri finiti nella scheda sbagliata." /></h2>
-        <p className="text-sm">1. <a className="btn-primary inline-flex" href="/api/telefoni/censimento-sim">Scarica il file del censimento</a> <span className="text-ink-muted">(sempre con i numeri di oggi; scaricalo una volta sola, all&apos;inizio)</span></p>
-        <p className="text-sm">2. Mettilo su SharePoint e condividilo solo con le persone indicate, con il permesso di modifica. 3. Quando vuoi vedere a che punto sono, scaricalo da SharePoint e trascinalo qui sotto.</p>
-        {puo ? <CaricaCensimento /> : <p className="text-sm text-ink-muted">Per caricare il file serve il permesso di gestire i telefoni.</p>}
-        <p className="text-xs text-ink-muted">{q.ultimo ? `Ultimo caricamento: ${new Date(q.ultimo).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}` : "Nessun file caricato."} Il passo per passo è nel corso <Link className="text-brand underline" href="/corsi/censimento-sim/a-cosa-serve">Censimento delle SIM</Link>.</p>
       </section>
 
       <section id="elenco" className="space-y-3">

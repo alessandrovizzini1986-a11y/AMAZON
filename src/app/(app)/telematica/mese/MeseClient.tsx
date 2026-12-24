@@ -41,7 +41,7 @@ const COLONNE: Colonna[] = [
   { k: "rifornimenti", nome: "Rifornimenti", cosa: "Quanti rifornimenti ha visto la telematica nel mese. Per DER2 e GLS apre il confronto con le carte Q8.", da: TELEMATICA },
   { k: "litri", nome: "Litri", dec: 1, cosa: "I litri dei rifornimenti visti dalla telematica.", da: TELEMATICA },
   { k: "litri100km", nome: "L/100 km", dec: 1, cosa: "Quanto consuma: litri ogni 100 km.", come: "Litri diviso km, per cento. C'è solo se ci sono sia litri sia km. Nel totale contano solo le targhe che li hanno tutti e due.", da: TELEMATICA },
-  { k: "pacchi", nome: "Pacchi (portale)", cosa: "Pacchi spediti nei giorni in cui l'autista del furgone (telematica) è un driver del portale Amazon con lo stesso nome.", come: "Giorni senza autista o con un nome non trovato non contano.", da: "Portale Amazon (Costo per pacco → Importa) e telematica." },
+  { k: "pacchi", nome: "Pacchi (portale)", cosa: "Pacchi spediti nei giorni in cui l'autista del furgone (telematica) è un driver del portale Amazon con lo stesso nome.", come: "Giorni senza autista o con un nome non trovato non contano.", da: "Portale Amazon (Amazon → Dati Amazon) e telematica." },
   { k: "pacchiKm", nome: "Pacchi a km", dec: 2, cosa: "Quanti pacchi consegna per ogni km. Più è alto, più il furgone consegna per ogni km.", come: "Pacchi (portale) diviso i km fatti nei soli giorni in cui i pacchi sono stati abbinati. Nel totale non c'è: la pagina ha quei km solo targa per targa.", da: "Portale Amazon e telematica." },
 ];
 

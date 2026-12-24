@@ -30,7 +30,7 @@ export default async function VademecumPage({ params }: { params: Promise<{ slug
 
   return (
     <article>
-      <PageHeader eyebrow={`Vademecum · ${doc.category}`} title={doc.title} subtitle={`Aggiornato il ${fmtUpdated(doc.updated)}`} />
+      <PageHeader pagina="/vademecum" poi={doc.category} title={doc.title} subtitle={`Aggiornato il ${fmtUpdated(doc.updated)}`} />
       {/* HTML prodotto da renderMarkdown, già sanificato con whitelist */}
       <VademecumContent html={renderMarkdown(doc.content, { sigle: doc.slug !== "18-glossario" })} />
       <nav className="mt-12 flex flex-wrap justify-between gap-3 border-t border-line pt-6 print:hidden" aria-label="Pagine vicine">

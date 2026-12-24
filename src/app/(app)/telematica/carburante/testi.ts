@@ -2,7 +2,7 @@
 import { ETICHETTA_STATO, type Stato } from "@/domain/carburante/riconciliazione";
 import type { DatiRiconciliazione, RigaPagina } from "@/lib/carburante/riconciliazione";
 import { indiceScope, righeIniziali, type GruppoNascosto, type IndiceScope } from "@/lib/carburante/filtro";
-import { bloccato, GRUPPI } from "@/components/navModel";
+import { bloccato } from "@/components/navModel";
 
 /** riga come arriva al browser: senza i rifornimenti grezzi e, dei pagamenti Q8, solo la carta (quanti sono lo dice la lunghezza): pagina più leggera */
 export type RigaVista = Omit<RigaPagina, "eventi" | "q8"> & { q8: { identificativo: string | null }[] };
@@ -41,14 +41,6 @@ export const MOTIVO_CON_NOTA: MotivoGiustifica = "Altro";
 
 /** pagine collegate (voci del menu): i link si mostrano solo se la voce non è nascosta a quell'utente */
 export const PAGINE = { giornata: "/telematica/giornata", mese: "/telematica/mese", q8: "/carburante-telepass/q8" } as const;
-/** "Gruppo → Voce" del menu per quella pagina, letto dal menu vero (così non si disallinea se cambia un nome) */
-export function percorsoMenu(href: string): string {
-  for (const g of GRUPPI) {
-    const v = g.voci.find((x) => x.href === href);
-    if (v) return `${g.label} → ${v.label}`;
-  }
-  return href;
-}
 /** la pagina (con o senza parametri) si può aprire con queste voci nascoste? */
 export const abilitata = (href: string, nascosti: readonly string[]) => !bloccato(href.split("?")[0], [...nascosti]);
 

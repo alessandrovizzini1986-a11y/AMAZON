@@ -30,7 +30,7 @@ export default async function FattureLayout({ children }: { children: React.Reac
   const user = await requireUser();
   // «Carburante e km» sta nella sezione Carburante: qui torna tra le schede solo per chi non vede le altre due pagine
   const carb = schedeCarburante(user);
-  const schede = [...SCHEDE.filter((s) => can(user, s.perm)).map(({ perm: _perm, ...s }) => s), ...carb.sola.filter((s) => s.href.startsWith("/fatture-amazon"))];
+  const schede = [...SCHEDE.filter((s) => can(user, s.perm) && !user.fuoriMenu?.includes(s.href)).map(({ perm: _perm, ...s }) => s), ...carb.sola.filter((s) => s.href.startsWith("/fatture-amazon"))];
   if (!schede.length) redirect("/");
   const percorso = can(user, "fatture.import") ? await percorsoFattureSettimana() : null;
   return (

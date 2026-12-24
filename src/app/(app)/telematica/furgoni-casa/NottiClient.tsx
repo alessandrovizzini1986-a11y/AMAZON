@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Esplodi } from "@/components/Esplodi";
 import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { quantoVicina } from "@/domain/telematicaVicine";
 import { ricalcolaNotti, segnaNotte } from "./actions";
+import { fraseNotti } from "./sintesi";
 
 export type Notte = { id: string; giorno: string; station: string; targa: string; luogo: string; metri: number | null; persona: string; autista: string | null; dalle: string | null; alle: string | null; stato: string; nota: string | null };
 export type Persona = { persona: string; station: string; notti: number; giustificate: number; n30: number; n90: number; recidivo: boolean; ultima: string; targhe: string; date: string[] };
@@ -16,7 +18,8 @@ const STATO: Record<string, string> = { DA_VERIFICARE: "Da verificare", GIUSTIFI
 const th = "px-2 py-1.5 text-left text-xs font-semibold text-slate-600 border-b border-slate-300 whitespace-nowrap", thn = th + " text-right";
 const td = "px-2 py-1.5 border-b border-slate-100 align-top", tdn = td + " text-right tabular-nums";
 
-export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { persone: Persona[]; notti: Notte[]; giorno: string | null; primoGiorno: string | null; oggi: string }) {
+/** `children` = la regola e le station controllate: stanno sotto i numeri. */
+export function NottiClient({ persone, notti, giorno, primoGiorno, oggi, children }: { persone: Persona[]; notti: Notte[]; giorno: string | null; primoGiorno: string | null; oggi: string; children: React.ReactNode }) {
   const router = useRouter();
   const [filtro, setFiltro] = useState<string>(giorno ? `g:${giorno}` : "TUTTE");
   const [lavoro, setLavoro] = useState("");
@@ -24,6 +27,8 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
   const da30 = new Date(Date.parse(oggi + "T12:00:00Z") - 30 * 864e5).toISOString().slice(0, 10);
   const lista = notti.filter((n) => filtro === "TUTTE" || (filtro === "30" ? n.giorno > da30 && n.stato !== "GIUSTIFICATO" : filtro.startsWith("g:") ? n.giorno === filtro.slice(2) : filtro.startsWith("p:") ? n.persona === filtro.slice(2) : n.stato === filtro));
   const vaiNotti = (f: string) => { setFiltro(f); document.getElementById("notti")?.scrollIntoView({ behavior: "smooth" }); };
+  // la sezione è chiusa: prima si apre, poi ci si va
+  const vaiPersone = () => { const el = document.getElementById("persone"); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({ behavior: "smooth" }); };
   const nRecidivi = persone.filter((p) => p.recidivo).length;
   const nDaVerificare = notti.filter((n) => n.stato === "DA_VERIFICARE").length;
   const n30 = notti.filter((n) => n.giorno > da30 && n.stato !== "GIUSTIFICATO").length;
@@ -70,18 +75,21 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
   };
   return (
     <div className="flex flex-col gap-5">
+      <p className="-mt-6 text-[19px] font-bold leading-snug md:text-[22px]">{fraseNotti({ notti: notti.length, daVerificare: nDaVerificare, recidivi: nRecidivi, letta: !!primoGiorno })}</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {riquadro("Recidivi", nRecidivi, vaiPersone, <Guida cosa="Quante persone hanno il furgone a casa troppo spesso." da="La telematica dei furgoni, confrontata con le case dei lavoratori." come="Almeno 2 notti in 30 giorni o 3 in 90. Le notti giustificate non contano." perche="Sono i casi da affrontare per primi. Il numero porta all'elenco per persona, dove i recidivi sono in rosso." />, true)}
+        {riquadro("Notti da verificare", nDaVerificare, () => vaiNotti("DA_VERIFICARE"), <Guida cosa="Notti a casa non ancora giustificate né confermate." da="La telematica dei furgoni, confrontata con le case dei lavoratori." come="Notti dell'ultimo anno con stato «Da verificare»." perche="Ognuna va guardata e segnata. Il numero apre l'elenco delle notti già filtrato." />)}
+        {riquadro("Notti negli ultimi 30 giorni", n30, () => vaiNotti("30"), <Guida cosa="Quante notti a casa ci sono state nell'ultimo mese." da="La telematica dei furgoni, confrontata con le case dei lavoratori." come="Notti degli ultimi 30 giorni, senza le giustificate." perche="Dice se il fenomeno cresce o cala. Il numero apre l'elenco delle notti già filtrato." />)}
+      </div>
+      {children}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn-secondary" onClick={excel} disabled={!notti.length}>Scarica Excel</button>
         <button type="button" className="btn-secondary" onClick={ricalcola} disabled={!!lavoro || !primoGiorno}>Ricalcola dai dati della telematica{primoGiorno ? ` (dal ${it(primoGiorno)})` : ""}</button>
         {lavoro && <span className="text-sm text-ink-muted">{lavoro}</span>}
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {riquadro("Recidivi", nRecidivi, () => document.getElementById("persone")?.scrollIntoView({ behavior: "smooth" }), <Guida cosa="Quante persone hanno il furgone a casa troppo spesso." da="La telematica dei furgoni, confrontata con le case dei lavoratori." come="Almeno 2 notti in 30 giorni o 3 in 90. Le notti giustificate non contano." perche="Sono i casi da affrontare per primi. Il numero porta all'elenco per persona, dove i recidivi sono in rosso." />, true)}
-        {riquadro("Notti da verificare", nDaVerificare, () => vaiNotti("DA_VERIFICARE"), <Guida cosa="Notti a casa non ancora giustificate né confermate." da="La telematica dei furgoni, confrontata con le case dei lavoratori." come="Notti dell'ultimo anno con stato «Da verificare»." perche="Ognuna va guardata e segnata. Il numero apre l'elenco delle notti già filtrato." />)}
-        {riquadro("Notti negli ultimi 30 giorni", n30, () => vaiNotti("30"), <Guida cosa="Quante notti a casa ci sono state nell'ultimo mese." da="La telematica dei furgoni, confrontata con le case dei lavoratori." come="Notti degli ultimi 30 giorni, senza le giustificate." perche="Dice se il fenomeno cresce o cala. Il numero apre l'elenco delle notti già filtrato." />)}
-      </div>
-      <section id="persone" className="card flex flex-col gap-2 p-4">
-        <h2 className="text-base font-semibold">Per persona: chi, quante volte, quando<Guida cosa="Una riga per ogni lavoratore nella cui via un furgone ha passato la notte: quante notti, quante negli ultimi 30 e 90 giorni, l'ultima, le targhe e le date. In rosso i recidivi." da="La telematica dei furgoni, scaricata ogni notte, confrontata con le case dei lavoratori (prese dalle buste o segnate a mano)." come="Si guarda dove il furgone è fermo la sera: se via e comune sono quelli di un lavoratore, o la via è vicina alla sua (entro 100 m, cercando sulla mappa solo via e comune), è una notte a casa. Si contano le notti dell'ultimo anno; le giustificate sono contate a parte. Recidivo = almeno 2 notti in 30 giorni o 3 in 90." perche="Per vedere chi porta a casa il furgone, quante volte e quando." /></h2>
+      <Esplodi id="persone" titolo="Per persona: chi, quante volte, quando" aperto={!persone.length}
+        riassunto={persone.length ? `${persone.length} ${persone.length === 1 ? "persona" : "persone"} nell'ultimo anno, ${nRecidivi === 1 ? "una recidiva" : `${nRecidivi} recidive`}` : "nessuna notte a casa trovata"}>
+        <p className="mb-2 text-sm text-ink-muted">In rosso chi lo fa spesso.<Guida cosa="Una riga per ogni lavoratore nella cui via un furgone ha passato la notte: quante notti, quante negli ultimi 30 e 90 giorni, l'ultima, le targhe e le date. In rosso i recidivi." da="La telematica dei furgoni, scaricata ogni notte, confrontata con le case dei lavoratori (prese dalle buste o segnate a mano)." come="Si guarda dove il furgone è fermo la sera: se via e comune sono quelli di un lavoratore, o la via è vicina alla sua (entro 100 m, cercando sulla mappa solo via e comune), è una notte a casa. Si contano le notti dell'ultimo anno; le giustificate sono contate a parte. Recidivo = almeno 2 notti in 30 giorni o 3 in 90." perche="Per vedere chi porta a casa il furgone, quante volte e quando." /></p>
         {!persone.length ? <p className="text-sm text-ink-muted">Nessuna notte a casa trovata. Se le case dei lavoratori non sono ancora caricate, il controllo vede solo quelle segnate a mano nei luoghi della telematica.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr><th className={th}>Persona (casa)</th><th className={th}>Station</th><th className={thn}>Notti</th><th className={thn}>30 gg</th><th className={thn}>90 gg</th><th className={th}>Ultima</th><th className={th}>Targhe</th><th className={th}>Date</th></tr></thead>
@@ -91,7 +99,7 @@ export function NottiClient({ persone, notti, giorno, primoGiorno, oggi }: { per
             ))}</tbody>
           </table></div>
         )}
-      </section>
+      </Esplodi>
       <section id="notti" className="card flex flex-col gap-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-semibold">Le notti<Guida cosa="Una riga per ogni notte: giorno, targa, posto, di chi è la casa, chi guidava e gli orari. Ogni notte si può giustificare, confermare o riaprire." da="La telematica dei furgoni, scaricata ogni notte, confrontata con le case dei lavoratori (prese dalle buste o segnate a mano). Chi guidava lo dice il portale, quando lo sa." come="La targa apre la giornata del furgone: il percorso che mostra dove si è fermato. «Dalle» è l'ora del rientro la sera. «Alle» è l'ora in cui il furgone riparte la mattina dopo dallo stesso posto. Officine e centri autorizzati non contano." perche="Per controllare ogni caso e segnare quelli autorizzati: le notti giustificate non contano per i recidivi." /></h2>
