@@ -1,8 +1,8 @@
 ---
 title: "Controlli presenze Amazon"
 order: 13
-category: "Personale"
-updated: "2026-11-22"
+category: "Persone"
+updated: "2026-12-24"
 ---
 
 Il **controllo presenze** confronta i tracking delle station con quello che vede Amazon (e, a fine mese, con Zucchetti). Serve a intercettare **prima della chiusura payroll** trasferte pagate non dovute, giornate lavorate non registrate nel tracking e driver nel tracking che Amazon non ha visto lavorare. Si fa tutto dal sito, nella sezione **Presenze**: trascini i file, il sito fa i conti e prepara i messaggi per gli Ops.
@@ -31,14 +31,14 @@ I file stanno nell'archivio del browser e vanno **anche sul sito per qualche set
 
 | Tipo di richiesta | Cosa vuol dire |
 |---|---|
-| 7 o più giorni di fila | Violazione: il massimo è 6. Si vede anche a cavallo del mese se c'è il tracking del mese prima. Avvisa subito Alessandro |
+| 7 o più giorni di fila | Violazione: il massimo è 6. Si vede anche a cavallo del mese se c'è il tracking del mese prima. Avvisa subito il titolare |
 | Straordinario prima delle 39 ore | Lo Straordinario parte solo dopo 39 ore di Standard nella settimana (Standard e Supplementare per i part time): le ore scritte nella riga Accordo non contano per arrivare a 39. La riga Accordo **non compilata non è un errore**: se lo Standard è a 39, le ore dopo possono stare nello Straordinario (deciso il 24/11/2026). Resta un errore l'Accordo di domenica Un'eccezione: le ore oltre l'**ottava lavorata nello stesso giorno** possono stare in Straordinario anche se la settimana è sotto le 39 (tipico dei part time) |
 | Assenza segnata senza le ore | Nella riga RIPOSO c'è la sigla di un'assenza (F, ROL, EXF, M, I) ma nella riga dell'assenza non ci sono ore. Le ore servono solo se quel giorno la persona doveva lavorare **da contratto**, e il tracking non dice quali sono i giorni di contratto. Per questo si chiede solo ai **tempo pieno** che nella settimana hanno meno di 5 giorni tra lavorati e assenze con le ore. **Non si chiede** a MOG e part time, né di domenica o nei festivi (deciso il 25/11/2026 dopo le risposte degli OS). Per i part time la sigla conta lo stesso verso le 39 ore |
 | Standard oltre le ore di contratto | Full time oltre 39 ore, o part time oltre le sue ore, nella riga Standard. Per chi non è part time le ore in più vanno **tutte in Straordinario**, non divise con l'Accordo: se da lunedì a sabato ci sono già 39 ore, la domenica va tutta in Straordinario. **A DER2 i controlli sul Supplementare non si fanno**: lì i part time sono gestiti come MOG, quindi né «Standard oltre le ore del part time» né «Supplementare su un non part time» |
 | Supplementare su un non part time | Il Supplementare è solo per i part time |
 | Ore e assenze: troppe nella settimana | Ore lavorate più assenze ben oltre una settimana piena: una delle due è sbagliata |
 | Straordinario oltre 12 h in settimana | Limite del CCNL e dell'Accordo. Lo Standard oltre 8h24 in un giorno **non si segnala più** (deciso il 24/11/2026) |
-| +1, −1, H, A, ORE | Gli stessi del controllo con Amazon (tabella dei simboli più sotto). L'**ACC** (Accordo di domenica dei somministrati) nella Verifica tracking non compare più tra le richieste: lo controlla Alessandro (deciso il 24/11/2026) |
+| +1, −1, H, A, ORE | Gli stessi del controllo con Amazon (tabella dei simboli più sotto). L'**ACC** (Accordo di domenica dei somministrati) nella Verifica tracking non compare più tra le richieste: lo controlla il titolare (deciso il 24/11/2026) |
 
 Nel conto delle 39 ore entrano anche le **assenze non retribuite** (sciopero, permesso non retribuito, assenza ingiustificata): non si pagano, ma il giorno conta. Per questo, in una settimana con ferie o sciopero, il sabato lavorato può stare in Straordinario.
 
@@ -70,7 +70,7 @@ Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare 
 1. Gli Ops correggono il tracking e lo rimandano.
 2. Ricarica il nuovo tracking nell'archivio (il più recente sostituisce il vecchio per lo stesso mese).
 3. Rilancia il controllo sullo stesso periodo: devono restare solo gli alert non ancora spiegati.
-4. Nell'esecuzione salvata segna l'esito di ogni riga; a fine settimana manda ad Alessandro il riepilogo per station (Trasferte, Rotte Amazon, +1, −1, H, A, € +1) e gli alert ancora aperti.
+4. Nell'esecuzione salvata segna l'esito di ogni riga; a fine settimana manda al titolare il riepilogo per station (Trasferte, Rotte Amazon, +1, −1, H, A, € +1) e gli alert ancora aperti.
 
 **Simboli del controllo settimanale** (una riga per driver, una colonna per giorno)
 
@@ -90,34 +90,34 @@ Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare 
 
 - Rotta Amazon = pacchi consegnati **più di 10**. Trasferta dovuta solo se le ore lavorate sono **più di 4** (servizi da 4 ore: nessun alert).
 - Trasferta a 0 nel tracking non genera mai alert: se gli Ops l'hanno messa a zero, è voluto.
-- Un **giustificativo** nella riga RIPOSO chiude il giorno senza alert: MEZZI, SM (spostamento mezzi), UFF, UFFICIO, CORSO, FORMAZIONE, RESCUE, VM, **AFFIANCAMENTO, AFFIANCO, AFF**, **SWA** (Ship with Amazon), **4H**, **8H**, i turni **L1, L2, L3, L4, C1, C1+, N**, DVN5, DVN6 e le sigle o i nomi delle altre station (DLO4, ORIGGIO, BUCCINASCO…). Il sito legge anche i **commenti** nelle celle del giorno: se contengono uno di questi codici valgono come giustificativo e lo riporta in nota. L'elenco lo gestisce Alessandro.
-- I **dispatcher** sono esclusi da ogni alert: non guidano e non hanno trasferta. L'elenco lo gestisce Alessandro.
+- Un **giustificativo** nella riga RIPOSO chiude il giorno senza alert: MEZZI, SM (spostamento mezzi), UFF, UFFICIO, CORSO, FORMAZIONE, RESCUE, VM, **AFFIANCAMENTO, AFFIANCO, AFF**, **SWA** (Ship with Amazon), **4H**, **8H**, i turni **L1, L2, L3, L4, C1, C1+, N**, DVN5, DVN6 e le sigle o i nomi delle altre station (DLO4, ORIGGIO, BUCCINASCO…). Il sito legge anche i **commenti** nelle celle del giorno: se contengono uno di questi codici valgono come giustificativo e lo riporta in nota. L'elenco lo gestisce il titolare.
+- I **dispatcher** sono esclusi da ogni alert: non guidano e non hanno trasferta. L'elenco lo gestisce il titolare.
 - **Malattia e infortunio battono il lavorato**: se nel tracking il giorno ha ore di malattia o infortunio (e 0 ore di lavoro) e Amazon lo vede in rotta, **nessun −1** (nota "malattia batte il lavorato"). Se è davvero andato a lavorare in malattia è un tema HR, non un errore di tracking: non va in questo controllo.
-- Gli **addetti ai mezzi** (elenco in Presenze → Configurazione, accanto ai dispatcher) spostano i furgoni e Amazon non li vede in rotta: per loro non si chiede «cosa ha fatto?» (+1 e H). Il −1 e i controlli sulle ore restano.
+- Gli **addetti ai mezzi** (elenco in Presenze → Impostazioni delle presenze, accanto ai dispatcher) spostano i furgoni e Amazon non li vede in rotta: per loro non si chiede «cosa ha fatto?» (+1 e H). Il −1 e i controlli sulle ore restano.
 - Il segnalibro dei CSV scarica anche **DVN5 e DVN6 dentro DVN1** e **DLZ3 dentro DLZ2**: le rotte fatte lì non risultano più come giornate senza Amazon.
 - **Driver in tutti e due i tracking**: se lo stesso lavoratore (stesso codice fiscale, ID driver o nome) è sia nel tracking STD sia in quello SIC della station, la Verifica tracking lo segnala come prima cosa: è l'anomalia più grave, perché le ore finiscono due volte nei costi.
 - Se nel blocco di un driver manca il suo ID e in una riga c'è l'ID di un altro driver (cella finita nella riga sbagliata), quell'ID non viene usato: il driver si cerca per nome e non viene più confuso con il collega.
 - Se lo stesso driver (stesso ID o stesso nome) ha ore **sia nel tracking STD sia in quello SIC** nello stesso giorno, le ore si sommano: il messaggio ORE lo dice e indica le ore dei due file.
-- **ORE** si segnala sempre, anche quando trasferta e rotta coincidono, e ha una sezione propria nel messaggio Teams. L'Accordo di domenica dei somministrati (ACC) non si segnala più, né qui né nella Verifica tracking: lo controlla Alessandro (deciso il 24/11/2026).
+- **ORE** si segnala sempre, anche quando trasferta e rotta coincidono, e ha una sezione propria nel messaggio Teams. L'Accordo di domenica dei somministrati (ACC) non si segnala più, né qui né nella Verifica tracking: lo controlla il titolare (deciso il 24/11/2026).
 - **Non** sono giustificativi: SB (turno "Same B"), R, D, F, P. Se c'è un codice di assenza ma anche ore lavorate, è un errore di compilazione da segnalare.
 - Fine mese: **6° giorno di domenica** = 5 giorni lavorati più la domenica, 6 in tutto nella settimana che finisce di domenica; **7 o più giorni consecutivi** è sempre una violazione da segnalare subito.
 
 **Attenzione: trappole note**
 
 - Driver di una station che lavora in un'altra (DLO2↔DLO4 succede spesso): compare come **A** nella station Amazon e come +1/H nella station del tracking. Il sito cerca il driver anche negli altri tracking caricati: carica sempre tutte le station. Si chiude se gli Ops scrivono la sigla della station nella riga RIPOSO.
-- Nomi scritti diversi (D'Andrea / Dandrea, Amin Elkadimi / Amin Skalli Elkadimi) o due account Amazon per lo stesso driver: compaiono un A e un +1 per lo stesso periodo. È la stessa persona: far inserire il Driver ID nel tracking.
+- Nomi scritti diversi (D'Andrea / Dandrea, Rossi Mario / Rossi Bianchi Mario) o due account Amazon per lo stesso driver: compaiono un A e un +1 per lo stesso periodo. È la stessa persona: far inserire il Driver ID nel tracking.
 - Driver senza Driver ID nel tracking: il sito lo aggancia per nome, ma segnala agli Ops di inserire l'ID.
-- Driver con contratto scaduto che compare ancora su Amazon (es. Manfredi DLO4, 3/10): segnalarlo subito ad Alessandro, non agli Ops.
+- Driver con contratto scaduto che compare ancora su Amazon: segnalarlo subito al titolare, non agli Ops.
 - Tracking che sconfinano nel mese precedente o successivo (DLO4, DLO5, DVN1) o con colonne "totale" in mezzo alle date: il sito legge solo i giorni del periodo scelto; non modificare le date in intestazione.
-- Un foglio con un nome che non corrisponde al mese (es. "08.26" che contiene settembre): il sito guarda le date dentro il foglio, non il nome. Se il mese riconosciuto non torna, dillo ad Alessandro.
+- Un foglio con un nome che non corrisponde al mese (es. "08.26" che contiene settembre): il sito guarda le date dentro il foglio, non il nome. Se il mese riconosciuto non torna, dillo al titolare.
 - Archivio vuoto su un altro PC o dopo aver cancellato i dati del browser: apri Archivio, i file ancora sul sito arrivano da soli. Ricarica solo quelli che non ci sono più (scaduti o tolti).
 
 **Escalation**
 
-- Ops che non rispondono entro 2 giorni lavorativi → Alessandro.
-- File che il sito non riconosce e non capisci perché → Alessandro, con il messaggio di errore.
-- Driver A senza altra station in nota e non confermati dagli Ops come nuovi assunti → Alessandro (possibile uso improprio dell'account).
-- Qualsiasi caso di 7 o più giorni consecutivi → Alessandro subito.
+- Ops che non rispondono entro 2 giorni lavorativi → al titolare.
+- File che il sito non riconosce e non capisci perché → al titolare, con il messaggio di errore.
+- Driver A senza altra station in nota e non confermati dagli Ops come nuovi assunti → al titolare (possibile uso improprio dell'account).
+- Qualsiasi caso di 7 o più giorni consecutivi → al titolare subito.
 
 ## Controllo MOG (somministrati con monte ore garantito)
 Se un MOG chiude il mese sotto il suo monte ore, Adecco fattura comunque la differenza come "Integrazione MOG" (20,86 €/h). Il controllo serve a vederlo **durante** il mese.
@@ -125,7 +125,7 @@ Se un MOG chiude il mese sotto il suo monte ore, Adecco fattura comunque la diff
 | Passo | Dove | Cosa fai |
 |---|---|---|
 | 1 | Costo del personale → Parametri → MOG | Carichi il file `ADECCO_PS_AAAA_MM.xlsx` del mese (arriva dal payroll). Se ha più di 40 giorni il sito te lo ricorda. Quando arrivano gli aumenti, trascini insieme il PDF `Mog_Cambio_Lavoratore…` e l'Excel `Aumenti MOG PS`: dalla data della lettera il MOG sale. |
-| 2 | Presenze → Settimanale | Il blocco MOG mostra chi è **a rischio** (la proiezione a fine mese è sotto il MOG di oltre 4 h) o a **zero ore**. Copi la riga per Teams: Ops assegna rotte a chi è sotto. |
+| 2 | [Presenze → Controllo settimanale](/presenze/settimanale) | Il blocco MOG mostra chi è **a rischio** (la proiezione a fine mese è sotto il MOG di oltre 4 h) o a **zero ore**. Copi la riga per Teams: Ops assegna rotte a chi è sotto. |
 | 3 | Presenze → Fine mese | Vedi la tabella completa, scarichi `Controllo_MOG_<DS>_<mese>.xlsx` e salvi gli esiti. |
 | 4 | Costo del personale → Fine mese | La riga "Integrazione MOG" della stima STD usa le ore mancanti × tariffa Standard. |
 

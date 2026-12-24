@@ -100,6 +100,12 @@ export function Porte({ titolo = "Approfondisci", gruppi }: { titolo?: string; g
   );
 }
 
+/** Le letture che in questo momento non sono riuscite: una riga in testa alla pagina, mai uno zero al loro posto. */
+export function NonLetti({ nomi, className = "" }: { nomi?: string[]; className?: string }) {
+  if (!nomi?.length) return null;
+  return <p role="status" className={`max-w-3xl rounded-control bg-warn-soft px-3 py-2 text-sm text-warn ${className}`}>In questo momento non si riesce a leggere: {nomi.join(", ")}. I numeri che ne dipendono sono vuoti: mancano, non sono a zero. Ricarica la pagina tra poco.</p>;
+}
+
 /**
  * Testa di una panoramica: la domanda dell'area in grande e la risposta in una frase. Sul telefono è più bassa (giro del
  * 18/12/2026: nella prima schermata non c'era nessun numero): titolo e frase più piccoli, e «Conti fatti alle…» diventa
@@ -121,7 +127,7 @@ export function Testa({ area, domanda, frase, alle, falliti }: { area: string; d
       <h1 className="mt-1 text-[24px] font-bold leading-[1.1] tracking-[-0.02em] sm:mt-1.5 sm:text-[28px] md:text-[40px]">{domanda}</h1>
       {frase && <p className="mt-1.5 max-w-3xl text-sm leading-snug text-ink sm:mt-2.5 sm:text-[15px] sm:leading-relaxed md:text-[17px]">{frase}</p>}
       {alle && <p className="mt-1.5 hidden text-xs text-ink-faint sm:block">Conti fatti alle {alle}: si rifanno quando cambiano i dati. Importi IVA esclusa.</p>}
-      {falliti && falliti.length > 0 && <p role="status" className="mt-2 max-w-3xl rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">In questo momento non si riesce a leggere: {falliti.join(", ")}. I numeri che ne dipendono sono vuoti: mancano, non sono a zero. Ricarica la pagina tra poco.</p>}
+      <NonLetti nomi={falliti} className="mt-2" />
     </header>
   );
 }

@@ -57,3 +57,7 @@ export function frasePresenzeFerme(mese: string, fermeAl: string | null): string
   if (fermeAl === null) return "";
   return `Il file delle presenze di ${it(mese)} ${fermeAl ? `arriva solo al ${fermeAl.slice(8, 10)}/${fermeAl.slice(5, 7)}` : "non ha ancora ore lavorate"}: i costi escono più bassi del vero. Trascina quello completo.`;
 }
+
+/** Il payroll con cui si aprono i conti di un mese: quello conservato per quel mese, o niente. Quello del mese di prima non resta mai. */
+export const payrollConservato = <R,>(salvato: { righe: R[]; dipendenti: number } | null): { nome: string; righe: R[]; dipendenti: number } | null =>
+  (salvato ? { nome: "già conservato nel sito", ...salvato } : null);

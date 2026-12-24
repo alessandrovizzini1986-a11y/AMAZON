@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { BadgeDato } from "@/components/BadgeDato";
+import { quante } from "@/domain/righeTotale";
 import { SOGLIA_FERIE, type FineAnno, type RateiPersona, type ValoreAssenza, type VoceFineAnno } from "@/domain/personale/buste";
 
 const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -116,6 +117,10 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls 
                 {conEuro && <><td className={tdn + " border-l border-line font-semibold"}>{eur(euroTot(rs, "fineAnno"))}</td><td className={tdn}>{eur(euro(rs, "rol", "fineAnno") + euro(rs, "exfest", "fineAnno"))}</td></>}
               </tr>); })}
           </tbody>
+          {stations.length > 1 && <tfoot><tr className="border-t border-line font-semibold"><td className={td}>Totale</td><td className={tdn}>{righe.length}</td>
+            {(["ferie", "rol", "exfest"] as const).map((k) => [<td key={k + "o"} className={tdn}>{n1(tot(righe, k, "oggi"))}</td>, <td key={k + "f"} className={tdn}>{n1(tot(righe, k, "fineAnno"))}</td>])}
+            {conEuro && <><td className={tdn + " border-l border-line"}>{eur(euroTot(righe, "fineAnno"))}</td><td className={tdn}>{eur(euro(righe, "rol", "fineAnno") + euro(righe, "exfest", "fineAnno"))}</td></>}
+          </tr></tfoot>}
         </table>
       </div>
       <div id="ferie-persone" className="card scroll-mt-4 overflow-x-auto p-3">
@@ -128,6 +133,10 @@ export function FerieFineAnno({ persone, fineAnno, valori, stations, unita, gls 
           <tbody>
             {(tutte ? ordinate : ordinate.slice(0, RIGHE_SUBITO)).map(({ x, f, v }) => { const alta = (x.ferieSaldo ?? 0) > SOGLIA_FERIE[x.ferieUnita]; return <tr key={x.station + x.gruppo + x.codice} className={"border-t border-line" + (alta ? " bg-amber-50" : "")}><td className={td}>{nomeBusta(x.codice, x.gruppo, x.nome, gls)}{alta && <span className="ml-1 text-xs text-amber-700">▲ ferie alte</span>}</td><td className={td}>{x.station}</td><td className={td}>{x.qualifica}</td><Cella v={f.ferie} um={um} titolo={`In busta: ${it1(x.ferieSaldo)} ${um} · maturate nell'anno ${it1(x.ferieMatur)} · godute nell'anno ${it1(x.ferieGoduto)}`} /><Cella v={f.rol} um="h" titolo={`In busta: ${it1(x.rolSaldo)} h`} /><Cella v={f.exfest} um="h" titolo={`In busta: ${it1(x.exfestSaldo)} h`} />{conEuro && <td className={tdn + " border-l border-line"}>{v ? eur(euroTot([{ x, f, v }], "fineAnno")) : "—"}</td>}</tr>; })}
           </tbody>
+          {/* di tutte le persone dell'elenco, anche di quelle non ancora mostrate; come nei riquadri, chi è sotto zero non toglie */}
+          <tfoot><tr className="border-t border-line font-semibold"><td className={td}>Totale</td><td className={td}></td><td className={td}>{quante(ordinate.length, "persona", "persone")}</td>
+            {(["ferie", "rol", "exfest"] as const).map((k) => [<td key={k + "o"} className={tdn + " border-l border-line"}>{n1(tot(ordinate, k, "oggi"))}</td>, <td key={k + "f"} className={tdn}>{n1(tot(ordinate, k, "fineAnno"))}</td>])}
+            {conEuro && <td className={tdn + " border-l border-line"}>{eur(euroTot(ordinate, "fineAnno"))}</td>}</tr></tfoot>
         </table>
         {ordinate.length > RIGHE_SUBITO && <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-muted">{!tutte && <>Vedi le prime {RIGHE_SUBITO} di {ordinate.length}, da chi ha più {NOME[ordine]} da smaltire.</>}<button type="button" className="btn-secondary text-sm" onClick={() => setTutte(!tutte)}>{tutte ? `Mostra solo le prime ${RIGHE_SUBITO}` : `Mostra tutte le ${ordinate.length} righe`}</button></p>}
       </div>

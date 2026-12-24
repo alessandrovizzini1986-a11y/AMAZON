@@ -8,6 +8,7 @@ import { confrontaGiorni, NOME_TIPO, type GiornoAdecco, type GiornoDiverso, type
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { caricaOreAdecco } from "./mogAction";
+import { diversi as diversiValori, quante, sommaDi } from "@/domain/righeTotale";
 
 const h = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 2 });
 const it = (s: string) => s.split("-").reverse().join("/");
@@ -58,6 +59,8 @@ export function BloccoAdecco({ mese, tracking }: { mese: string; tracking: Track
                 <td className="text-right font-mono text-ink-muted">{d.accordo ? h(d.accordo) : ""}</td>
               </tr>
             ))}</tbody>
+            {visti.length > 0 && (() => { const ore = (x: { lavoro: number; straord: number; suppl: number }) => x.lavoro + x.straord + x.suppl, due = (x: number) => Math.round(x * 100) / 100, dif = due(sommaDi(visti, (d) => d.differenza)), acc = due(sommaDi(visti, (d) => d.accordo)); return (
+              <tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(diversiValori(visti, (d) => d.cf || d.nome), "persona", "persone")}</td><td>{quante(visti.length, "giorno", "giorni")}</td><td></td><td className="text-right font-mono">{h(due(sommaDi(visti, (d) => ore(d.tracking))))}</td><td className="text-right font-mono">{h(due(sommaDi(visti, (d) => ore(d.adecco))))}</td><td className="text-right font-mono">{dif > 0 ? "+" : ""}{h(dif)}</td><td className="text-right font-mono text-ink-muted">{acc ? h(acc) : ""}</td></tr></tfoot>); })()}
           </table></div>
         )}
         <p className="text-xs text-ink-muted">Tocca un riquadro per vedere solo quel tipo. Differenza positiva = Adecco paga più ore del tracking.</p>

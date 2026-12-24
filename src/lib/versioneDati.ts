@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
  * telematica, casi dei controlli, impostazioni) e l'ultima azione registrata che cambia dei dati (non login, domande all'assistente, corsi, gattino). Una sola lettura da poche centinaia di byte.
  * I conti pesanti si tengono in cache finché la versione non cambia (al massimo un'ora): un file nuovo o una modifica
  * li rifà subito, altrimenti il database non rimanda le stesse decine di MB a ogni apertura (titolare 15/12/2026: il piano
- * di Neon aveva finito il traffico del mese).
+ * di Neon aveva finito il traffico del mese). Le righe di un forecast arrivano a blocchi dopo il file: si contano anche
+ * quelle, così un caricamento a metà non resta in cache.
  */
 const SQL = `select concat_ws('|',
   (select count(*) from "AmazonInvoiceLine"), (select max("createdAt") from "AmazonInvoice"),
@@ -15,6 +16,7 @@ const SQL = `select concat_ws('|',
   (select count(*) from "PayrollRiga"),
   (select count(*) || ':' || coalesce(max("caricatoIl")::text, '') from "BustaCedolino"),
   (select count(*) || ':' || coalesce(max("caricatoIl")::text, '') from "ForecastFile"),
+  (select count(*) from "ForecastRoute"),
   (select coalesce(max(versione), '') || ':' || count(*) from "OrganicoPersona"),
   (select count(*) || ':' || coalesce(max("caricatoIl")::text, '') from "StdContratto"),
   (select count(*) || ':' || coalesce(max("caricatoIl")::text, '') from "CertificatoMalattia"),

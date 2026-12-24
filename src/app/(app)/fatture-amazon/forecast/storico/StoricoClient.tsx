@@ -1,6 +1,7 @@
 "use client";
 
 import { Guida } from "@/components/Guida";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type ExcelJS from "exceljs";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
@@ -331,7 +332,7 @@ export function StoricoClient(p0: Props) {
 
       <Esplodi id="precisione" titolo="Precisione per anticipo" riassunto={["stessa settimana", "1 prima", "2 prima", "3 o più prima"].map((l, a) => `${l} ${prec(a) ? `${it(prec(a)!.errore, 1)} %` : "—"}`).join(" · ")}>
         <div className="flex max-w-3xl flex-col gap-3">
-          <p className="text-sm text-ink-muted">Errore medio |previsto − fatturato| / fatturato, in euro, sulle settimane chiuse.<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro. Gli errori medi in alto (forecast della settimana e 2 settimane prima) si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></p>
+          <p className="text-sm text-ink-muted">Errore medio |previsto − fatturato| / fatturato, in euro, sulle settimane chiuse, secondo quanto tempo prima è stato fatto il forecast. Il giudizio sul mese è in <Link className="underline" href="/fatture-amazon/forecast#affidabilita">Forecast → Quanto ci si può fidare del forecast</Link>.<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro. Gli errori medi in alto (forecast della settimana e 2 settimane prima) si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></p>
           <TabellaPrecisione prec={p.precisione} stations={p.stations} />
         </div>
       </Esplodi>
@@ -354,7 +355,7 @@ export function StoricoClient(p0: Props) {
         </div>
       </Esplodi>
 
-      <Esplodi id="furgoni" titolo="Furgoni necessari nelle prossime settimane" riassunto={riassuntoFurgoni(p.stations.map((s) => ({ ds: s, flotta: flottaDisp(s), max: massimoDs(s) })))}>
+      <Esplodi id="furgoni" titolo="Furgoni necessari nelle prossime settimane" riassunto={riassuntoFurgoni(p.stations.map((s) => ({ ds: s, flotta: flottaDisp(s), max: massimoDs(s) })), { settimane: settFut.length, ultima: settFut.length ? wk(settFut[settFut.length - 1]) : "" })}>
         <div className="flex flex-col gap-3">
           <p className="text-xs text-ink-muted">nel giorno più carico: next (senza cargo bike) + il giro same day più grande dello stesso giorno · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Per ogni giorno: next con furgone (senza cargo bike) + il giro same day più grande tra A, B e C dello stesso giorno; si prende il giorno più alto della settimana (stesso conto del Cruscotto). Il picco del next e quello del same day non si sommano se cadono in giorni diversi. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></p>
         <div className="overflow-x-auto"><table className="table-base text-sm">

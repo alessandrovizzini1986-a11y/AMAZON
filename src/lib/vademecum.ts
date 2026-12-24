@@ -11,7 +11,11 @@ import { REGEX_SIGLE, voceDi } from "@/content/glossario";
  * index.md è la pagina introduttiva (/vademecum), gli altri file sono /vademecum/<slug>.
  */
 
-export const CATEGORIES = ["Base", "Acquisti", "Multe", "Fatture", "Personale", "Riferimenti"] as const;
+/**
+ * Gli stessi nomi e lo stesso ordine dei gruppi del menu (un test li confronta), con «Il sito» davanti e in fondo i «Riferimenti»,
+ * che non sono di un gruppo solo: chi cerca una cosa nel Vademecum la trova dove la cerca nel menu.
+ */
+export const CATEGORIES = ["Il sito", "Amazon", "GLS", "Soldi", "Persone", "Mezzi", "Riferimenti"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export type VademecumDoc = {

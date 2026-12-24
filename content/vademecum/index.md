@@ -1,10 +1,10 @@
 ---
-title: "Vademecum Business Analysis"
+title: "Vademecum"
 order: -1
-category: "Base"
-updated: "2026-10-27"
+category: "Il sito"
+updated: "2026-12-24"
 ---
 
-Bozza v4.2 del 27/10/2026 – Alessandro Vizzini
+Come si fa, passo per passo: cerca qui sopra o scegli la pagina.
 
-Vademecum operativo per la stagista Data Analyst (Fleet & Business Analysis). Ogni attività ha la stessa scheda: Trigger, Input, Passi, Output, Check finale, Errori tipici, Esempio reale. Regola di fondo: non interpretare, eseguire; se un dato manca, fermarsi e chiedere.
+Molte pagine hanno una **scheda** con le stesse voci: quando si comincia, cosa serve, i passi, cosa ne esce, il controllo finale. Regola di fondo: non interpretare, eseguire; se un dato manca, fermarsi e chiedere.

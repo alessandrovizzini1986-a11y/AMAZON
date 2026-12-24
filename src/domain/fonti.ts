@@ -21,9 +21,9 @@ const REGOLE: [RegExp, string, string][] = [
   // «tariffe» da sola non basta: quelle delle rotte Amazon stanno tra le fatture, quelle dell'agenzia e delle trasferte nei costi
   [/tariffe (delle rotte|amazon)/i, "/fatture-amazon/tariffe", "Tariffe delle rotte"],
   [/anagrafica (dei costi|cdl)|\bcdl\b|tariffe (std|dell.agenzia|dell.adit|dei costi)|costo del personale → parametri/i, "/costi/parametri", "Parametri e anagrafica dei costi"],
-  [/query std|file dell.agenzia|somministrati/i, "/personale-buste?scheda=organico#std", "Somministrati STD"],
+  [/query std|file dell.agenzia|somministrati/i, "/personale-buste?scheda=organico#std", "Organico e somministrati"],
   [/leogruppo|anagrafica hr/i, "/personale-buste/anagrafica", "Anagrafica HR"],
-  [/organico/i, "/personale-buste?scheda=organico", "Organico"],
+  [/organico/i, "/personale-buste?scheda=organico", "Organico e somministrati"],
   [/tracking|addetti alla consegna|presenze/i, "/presenze/archivio", "File delle presenze"],
   [/telematica|portal[ei] targa|flottaweb/i, "/telematica/giornata", "Telematica"],
   [/lista targhe|anagrafica dei veicoli|flotta del sito|mezzi del sito|canon/i, "/vehicles", "Mezzi"],
@@ -39,7 +39,8 @@ const REGOLE: [RegExp, string, string][] = [
 export function fontiDaTesto(testo: string, qui = "", max = 3): Fonte[] {
   const out: Fonte[] = [], percorso = qui.split(/[?#]/)[0];
   for (const [re, href, nome] of REGOLE) {
-    if (!re.test(testo) || out.some((f) => f.href === href)) continue;
+    // dipendenti e somministrati stanno nella stessa scheda: due collegamenti con lo stesso nome sarebbero uno in più
+    if (!re.test(testo) || out.some((f) => f.href === href || f.nome === nome)) continue;
     if (percorso && href.split(/[?#]/)[0] === percorso) continue;
     out.push({ href, nome });
     if (out.length >= max) break;

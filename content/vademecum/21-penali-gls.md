@@ -1,7 +1,7 @@
 ---
 title: "Penali GLS: tutte le tabelle"
 order: 21
-category: "Riferimenti"
+category: "GLS"
 updated: "2026-12-10"
 ---
 

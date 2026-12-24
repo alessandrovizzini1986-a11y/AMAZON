@@ -248,6 +248,11 @@ export const SOLO_SUPER = ["/gls/controllo", "/gls/giornata", "/cruscotto", "/pa
 export const FUORI_MENU_SUPER = ["/dashboard"];
 /** Le voci da non disegnare nel menu di un utente: quelle nascoste (che nemmeno si aprono) più quelle solo fuori menu. */
 export const nascostiMenu = (user: { nascosti?: string[]; fuoriMenu?: string[] }): string[] => [...(user.nascosti ?? []), ...(user.fuoriMenu ?? [])];
+/**
+ * Le pagine da non proporre negli elenchi (ricerca, «Tutte le sezioni», assistente). Per il super admin `fuoriMenu` è solo una
+ * scelta di ordine, e le pagine si trovano lo stesso; per gli altri sono pagine che non li fanno entrare: proporle li rimanderebbe indietro.
+ */
+export const nascostiElenchi = (user: { nascosti?: string[]; fuoriMenu?: string[]; superAdmin?: boolean }): string[] => (user.superAdmin ? user.nascosti ?? [] : nascostiMenu(user));
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);
@@ -296,6 +301,9 @@ function postoNelMenu(href: string): { gruppo: string; voce: string; scheda: str
   }
   return null;
 }
+
+/** Il nome della scheda /presenze/configurazione, uguale nella scheda, nel titolo e nei testi che ci mandano («Configurazione» è un'altra pagina). */
+export const IMPOSTAZIONI_PRESENZE = "Impostazioni delle presenze";
 
 /**
  * Il percorso per arrivare a una pagina, da scrivere nei testi: «GLS → Mandati GLS», «Soldi → Carburante → Spesa Q8 del mese».
@@ -399,7 +407,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "tracking contro le rotte Amazon, settimana per settimana", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/gls/zucchetti", label: "Compila lo Zucchetti di GLS", descr: "gli orari del mese prima riportati sul mese nuovo; si ferma se una persona è nuova", perm: "presenze.run", voce: "/presenze/gls", parole: "zucchetti gls orari standard castel maggiore compila autisti" },
-  { href: "/presenze/configurazione", label: "Presenze: configurazione", descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze" },
+  { href: "/presenze/configurazione", label: IMPOSTAZIONI_PRESENZE, descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze", parole: "configurazione sigle" },
   { href: "/costi/meta-mese", label: "Costi: stima di metà mese", descr: "quanto costa il personale a metà mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/fine-mese", label: "Costi: fine mese", descr: "stima completa del mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/consuntivo", label: "Costi: consuntivo", descr: "stima contro buste e fattura agenzia", perm: "costi.view", voce: "/costi", parole: "adecco std adit payroll mog report ore" },

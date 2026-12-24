@@ -13,7 +13,8 @@ import type { InfoDato } from "@/domain/statoDato";
 import { Esplodi } from "@/components/Esplodi";
 import { LineeMese, VediNumeri } from "@/components/panoramica/Grafici";
 import { SERIE } from "@/components/panoramica/colori";
-import { mesiPerGrafico, pagatoETolto, riferimento, vociInTesta } from "./sintesi";
+import { mesiPerGrafico, pagatoETolto, riferimento, totaleAndamentoFerie, totaliVoci, vociInTesta } from "./sintesi";
+import { quante, sommaDi } from "@/domain/righeTotale";
 
 /** Il nome apre nell'Archivio buste tutti i cedolini della persona (stesso codice). Per GLS l'archivio non ha buste. */
 const nomeBusta = (codice: string, nome: string, gls: boolean) => gls || !codice ? nome : <Link className="text-brand underline" href={`/personale-buste/archivio?${new URLSearchParams({ codice })}`} onClick={(e) => e.stopPropagation()}>{nome}</Link>;
@@ -226,7 +227,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
           </Riquadro>
         </>}
         {inTesta.length === 0 && sceltaStation}
-        <Sezione id="voci-tabella" riassunto={totVoci ? `Da inizio anno: ${eur(totVoci.pagato)} pagati in busta e ${eur(totVoci.tolto)} tolti dalla busta (multe, danni, anticipi, cessioni, assenze non pagate). Mese per mese, ogni voce si apre.` : "Nessuna voce per questa scelta."} guida={{ cosa: "Tutte le voci delle buste raggruppate per tipo: quello che si paga, quello che si toglie e le voci solo informative. Una colonna per mese.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD.", come: "Per ogni gruppo di voci si sommano gli importi lordi di tutte le buste del mese. L'ultima colonna conta le persone che hanno quella voce nell'ultimo mese.", perche: "Fa capire di cosa è fatto il lordo e quali voci crescono." }} titolo={`Voci della busta · ${g}${station === "TUTTE" ? "" : ` · ${station}`}`} sotto="Importi lordi per mese della busta. Clicca una voce per vedere il dettaglio. Le trattenute sono soldi tolti dalla busta della persona (non sono costi in meno, tranne le assenze non pagate).">
+        <Sezione id="voci-tabella" riassunto={totVoci ? `Da inizio anno: ${eur(totVoci.pagato)} pagati in busta e ${eur(totVoci.tolto)} tolti dalla busta (multe, danni, anticipi, cessioni${g === "STD" ? "" : ", assenze non pagate"}). Mese per mese, ogni voce si apre.` : "Nessuna voce per questa scelta."} guida={{ cosa: "Tutte le voci delle buste raggruppate per tipo: quello che si paga, quello che si toglie e le voci solo informative. Una colonna per mese.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD.", come: "Per ogni gruppo di voci si sommano gli importi lordi di tutte le buste del mese. L'ultima colonna conta le persone che hanno quella voce nell'ultimo mese. In fondo i totali sono due, quello che si paga e quello che si toglie; le assenze non pagate dei dipendenti contano come soldi tolti anche quando in busta hanno il segno meno; quelle dei somministrati no, perché la loro paga è a ore e non è una trattenuta.", perche: "Fa capire di cosa è fatto il lordo e quali voci crescono." }} titolo={`Voci della busta · ${g}${station === "TUTTE" ? "" : ` · ${station}`}`} sotto="Importi lordi per mese della busta. Clicca una voce per vedere il dettaglio. Le trattenute sono soldi tolti dalla busta della persona (non sono costi in meno, tranne le assenze non pagate).">
           <Tab>
             <thead><tr><th className={th}>Voce</th>{mesi.map((m) => <th key={m} className={thn}>{mb(m)}</th>)}<th className={thn}>Anno</th><th className={thn}>Persone (ult. mese)</th></tr></thead>
             <tbody>
@@ -255,6 +256,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
                 </Fragment>
               ))}
             </tbody>
+            <tfoot>{totaliVoci(voci, mesi).map((t) => <tr key={t.nome} className="font-semibold"><td className={td}>{t.nome}</td>{t.perMese.map((v, i) => <td key={mesi[i]} className={tdn}>{v ? eur(v) : "—"}</td>)}<td className={tdn}>{eur(t.anno)}</td><td className={tdn}></td></tr>)}</tfoot>
           </Tab>
         </Sezione>
         </>
@@ -264,7 +266,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
         const os = dati.oreStation.filter(nelFiltro);
         const str = dati.voci.filter((v) => nelFiltro(v) && v.voce === "" && (v.categoria === "STRAORDINARI" || v.categoria === "MAGGIORAZIONI"));
         const cella = (s: string, m?: string) => { const r = os.filter((x) => (s === "NETWORK" || x.station === s) && (!m || x.mese === m)); const lav = r.reduce((a, x) => a + x.oreLav, 0), st = r.reduce((a, x) => a + x.oreStr, 0); return { lav, st, pct: lav ? (st / lav) * 100 : null }; };
-        const persone = piuStraordinari(dati.oreStr.filter((x) => nelFiltro(x) && (periodoStr === "ANNO" || x.mese === periodoStr)).map((x) => ({ ...x, qualifica: "", ggLav: null, oreMagg: 0 })), 30);
+        const persone = piuStraordinari(dati.oreStr.filter((x) => nelFiltro(x) && (periodoStr === "ANNO" || x.mese === periodoStr)).map((x) => ({ ...x, qualifica: "", ggLav: null, oreMagg: 0 })), Infinity);
         const totStr = cella("NETWORK"), euro = str.filter((v) => v.categoria === "STRAORDINARI").reduce((a, v) => a + v.importo, 0);
         // le tessere portano a «Chi fa più straordinari» con il periodo della tessera; l'anteprima sono le prime persone di quel periodo
         const chiPiu = (periodo: string) => () => { setPeriodoStr(periodo); vaiA("ore-persone"); };
@@ -290,11 +292,12 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
                 <tbody>{[...stations.filter((s) => station === "TUTTE" || s === station), ...(station === "TUTTE" && stations.length > 1 ? ["NETWORK"] : [])].map((s) => <tr key={s} className={s === "NETWORK" ? "font-semibold" : ""}><td className={td}>{s === "NETWORK" ? "Totale" : s}</td>{[...mesi, undefined].map((m) => { const c = cella(s, m); return <td key={m ?? "a"} className={tdn}>{c.st ? <>{n0(c.st)} <span className="text-xs text-slate-500">({c.pct !== null ? n1(c.pct) : "—"}%)</span></> : "—"}</td>; })}</tr>)}</tbody>
               </Tab>
             </Sezione>
-            <Sezione id="ore-persone" riassunto={persone[0] ? `In testa ${persone[0].nome} (${persone[0].station}): ${n1(persone[0].oreStr)} ore ${periodoStr === "ANNO" ? "da inizio anno" : `a ${mb(periodoStr)}`}.` : "Nessuno, nel periodo scelto."} guida={{ cosa: "Le persone con più ore in più pagate in busta, da inizio anno o in un mese.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. Le ore in più sono le voci di straordinario e supplementare della busta; le ore lavorate vengono dal calendario presenze della stessa busta.", come: "Si sommano le ore in più di ogni persona nel periodo scelto. Mesi = buste con ore in più sul totale delle sue buste. Mese più alto = la busta con più ore.", perche: "Per sapere su chi pesa il lavoro in più e se è sempre sulle stesse persone." }} titolo="Chi fa più straordinari" sotto="Ore in più pagate in busta. Mesi = buste in cui ne ha fatte.">
+            <Sezione id="ore-persone" riassunto={persone[0] ? `In testa ${persone[0].nome} (${persone[0].station}): ${n1(persone[0].oreStr)} ore ${periodoStr === "ANNO" ? "da inizio anno" : `a ${mb(periodoStr)}`}.` : "Nessuno, nel periodo scelto."} guida={{ cosa: "Le persone con più ore in più pagate in busta, da inizio anno o in un mese.", da: "Le buste paga caricate ogni mese: il LUL per i SIC, i cedolini dell'agenzia per gli STD. Le ore in più sono le voci di straordinario e supplementare della busta; le ore lavorate vengono dal calendario presenze della stessa busta.", come: "Si sommano le ore in più di ogni persona nel periodo scelto. Mesi = buste con ore in più sul totale delle sue buste. Mese più alto = la busta con più ore. In elenco le prime 30 persone; il totale conta le ore di tutte. Quanto pesano su tutte le ore lavorate è nella tabella per station.", perche: "Per sapere su chi pesa il lavoro in più e se è sempre sulle stesse persone." }} titolo="Chi fa più straordinari" sotto="Ore in più pagate in busta. Mesi = buste in cui ne ha fatte.">
               <div className="flex flex-wrap gap-2 text-sm"><button className={periodoStr === "ANNO" ? "btn-primary" : "btn-secondary"} onClick={() => setPeriodoStr("ANNO")}>Da inizio anno</button><select className="input w-auto" value={periodoStr === "ANNO" ? "" : periodoStr} onChange={(e) => setPeriodoStr(e.target.value || "ANNO")} aria-label="Mese"><option value="">Un mese…</option>{mesi.map((m) => <option key={m} value={m}>{mb(m)} {m.slice(0, 4)}</option>)}</select></div>
               <Tab>
                 <thead><tr><th className={th}>#</th><th className={th}>Persona</th><th className={th}>Station</th><th className={thn}>Ore in più</th><th className={thn}>% sulle ore lavorate</th><th className={thn}>Mesi</th><th className={thn}>Mese più alto</th></tr></thead>
-                <tbody>{persone.map((p, i) => <tr key={p.gruppo + p.codice}><td className={td}>{i + 1}</td><td className={td}>{nomeBusta(p.codice, p.nome, gls)}</td><td className={td}>{p.station}</td><td className={tdn + " font-semibold"}>{n1(p.oreStr)}</td><td className={tdn}>{p.oreLav ? `${n1((p.oreStr / p.oreLav) * 100)}%` : "—"}</td><td className={tdn}>{p.mesiCon}/{p.mesi}</td><td className={tdn}>{n1(p.max)} h · {mb(p.meseMax)}</td></tr>)}</tbody>
+                <tbody>{persone.slice(0, 30).map((p, i) => <tr key={p.gruppo + p.codice}><td className={td}>{i + 1}</td><td className={td}>{nomeBusta(p.codice, p.nome, gls)}</td><td className={td}>{p.station}</td><td className={tdn + " font-semibold"}>{n1(p.oreStr)}</td><td className={tdn}>{p.oreLav ? `${n1((p.oreStr / p.oreLav) * 100)}%` : "—"}</td><td className={tdn}>{p.mesiCon}/{p.mesi}</td><td className={tdn}>{n1(p.max)} h · {mb(p.meseMax)}</td></tr>)}</tbody>
+                {persone.length > 0 && <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={td}>{quante(persone.length, "persona", "persone")}{persone.length > 30 && <span className="block text-xs font-normal text-slate-500">in elenco le prime 30</span>}</td><td className={td}></td><td className={tdn}>{n1(sommaDi(persone, (p) => p.oreStr))}</td><td className={tdn}></td><td className={tdn}></td><td className={tdn}></td></tr></tfoot>}
               </Tab>
             </Sezione>
           </>
@@ -306,7 +309,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
         const meseF = ult[0]?.mese;
         const u = (ult[0]?.ferieUnita ?? (g === "STD" ? "ORE" : "GG")) as "GG" | "ORE";
         const fs = dati.ferieStation.filter(nelFiltro);
-        const mesiF = [...new Set(fs.map((x) => x.mese))].sort();
+        const mesiF = [...new Set(fs.map((x) => x.mese))].sort(), totFerie = totaleAndamentoFerie(fs, mesiF, meseF);
         return (
           <>
             <FerieFineAnno persone={ult} fineAnno={dati.fineAnno} valori={dati.valoriAssenze} stations={stations.filter((s) => station === "TUTTE" || s === station)} unita={u} gls={gls} />
@@ -317,6 +320,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
                 <Tab>
                   <thead><tr><th className={th}>Station</th>{mesiF.map((m) => <th key={m} className={thn}>{mb(m)}</th>)}<th className={thn}>Oltre soglia</th><th className={thn}>Saldo negativo</th></tr></thead>
                   <tbody>{stations.filter((s) => station === "TUTTE" || s === station).map((s) => { const r = fs.filter((x) => x.station === s); const l = r.find((x) => x.mese === meseF); return <tr key={s}><td className={td}>{s}</td>{mesiF.map((m) => { const x = r.find((y) => y.mese === m); return <td key={m} className={tdn}>{x ? n0(x.ferie) : "—"}</td>; })}<td className={tdn}>{l?.oltre ?? "—"}</td><td className={tdn}>{l?.negativi ?? "—"}</td></tr>; })}</tbody>
+                  {station === "TUTTE" && stations.length > 1 && <tfoot><tr className="font-semibold"><td className={td}>Totale</td>{totFerie.perMese.map((v, i) => <td key={mesiF[i]} className={tdn}>{v === null ? "—" : n0(v)}</td>)}<td className={tdn}>{totFerie.oltre ?? "—"}</td><td className={tdn}>{totFerie.negativi ?? "—"}</td></tr></tfoot>}
                 </Tab>
               </details>
             </section>
@@ -355,6 +359,7 @@ export function BusteClient({ dati: arrivati, gls, scheda }: { dati: DatiBuste; 
                     <tr className="cursor-pointer hover:bg-slate-50" onClick={() => setPersAperta(ap ? null : k)}><td className={td}>{ap ? "▾ " : "▸ "}{nomeBusta(p.codice, p.nome, gls)}</td><td className={td}>{p.station}</td><td className={tdn}>{p.MULTA ? eur(p.MULTA) : "—"}</td><td className={tdn}>{p.DANNO ? eur(p.DANNO) : "—"}</td><td className={tdn}>{p.DISCIPLINARE ? eur(p.DISCIPLINARE) : "—"}</td><td className={tdn + " font-semibold"}>{eur(p.totale)}</td><td className={tdn}>{p.volte}</td><td className={td}>{p.mesi.map(mb).join(", ")}</td></tr>
                     {ap && p.righe.map((x, i) => <tr key={i} className="text-xs text-slate-600"><td className={td + " pl-6"}>{mb(x.mese)} {x.mese.slice(0, 4)}</td><td className={td} colSpan={4}>{NOME_ADDEBITO[x.tipo]} · {x.voce}</td><td className={tdn}>{eur(x.importo)}</td><td className={td} colSpan={2}></td></tr>)}
                   </Fragment>); })}</tbody>
+                {persone.length > 0 && <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={td}>{quante(persone.length, "persona", "persone")}</td>{TIPI.map((t) => { const v = somma(sel, t); return <td key={t} className={tdn}>{v ? eur(v) : "—"}</td>; })}<td className={tdn}>{eur(somma(sel))}</td><td className={tdn}>{sommaDi(persone, (p) => p.volte)}</td><td className={td}></td></tr></tfoot>}
               </Tab>
               {!persone.length && <p className="text-sm text-slate-500">Nessun addebito nel periodo.</p>}
             </Sezione>

@@ -12,6 +12,8 @@ import { EsportaExcel } from "@/components/EsportaExcel";
 import { SegnaCaso } from "@/components/SegnaCaso";
 import { chiaveCaso, statoPerChiave } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
+import { quante, sommaDi } from "@/domain/righeTotale";
+import { totaleDriver } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costo per pacco: driver — FleetDSP" };
@@ -43,6 +45,8 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
   const righe = (v?.righe ?? []).filter((r) => r.spediti > 0 && (!ds || r.stazioni.includes(ds)))
     .sort((x, y) => x.periodo.localeCompare(y.periodo) || (ordine === "pacchi" ? y.spediti - x.spediti : ordine === "dnr" ? (y.dnrPerMille ?? 0) - (x.dnrPerMille ?? 0) : (y.conCosto ? y.cppPieno ?? 0 : -1) - (x.conCosto ? x.cppPieno ?? 0 : -1)));
   const nonCollegati = righe.filter((r) => !r.persona);
+  // il totale è di tutti i driver scelti, anche di quelli non mostrati
+  const tot = totaleDriver(righe);
   const q = (o: Record<string, string>) => `/costo-pacco/driver?${new URLSearchParams({ vista: tipo, mese, ds, ordine, ...o })}`;
   // pagina leggera: le prime 100 righe nell'ordine scelto, tutte a richiesta (l'Excel le ha sempre tutte)
   const MAX = 100, tutti = sp.tutti === "1", mostrate = tutti ? righe : righe.slice(0, MAX);
@@ -68,6 +72,7 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
             <tbody>{dnr.driver.map((d) => (
               <tr key={d.transporterId}><td>{d.nome}</td><td>{d.stazione}</td><td className="text-right font-mono">{int(d.consegnatiRecenti)}</td><td className="text-right font-mono">{d.dnrRecenti}</td><td className="text-right font-mono font-semibold text-danger">{eur(d.perMilleRecente, 2)}</td><td className="text-right font-mono">{eur(d.perMillePrima, 2)}</td><td className="text-right font-mono">{eur(d.perMilleStation, 2)}</td><td><SegnaCaso controllo="DNR" chiave={chiaveCaso.dnr(d, dnr.fine)} titolo={`${d.nome} (${d.stazione}): ${d.dnrRecenti} DNR`} stato={statoDnr[chiaveCaso.dnr(d, dnr.fine)]} /></td></tr>
             ))}</tbody>
+            <tfoot><tr className="font-semibold"><td>Totale</td><td>{dnr.driver.length} driver</td><td className="text-right font-mono">{int(sommaDi(dnr.driver, (d) => d.consegnatiRecenti))}</td><td className="text-right font-mono">{sommaDi(dnr.driver, (d) => d.dnrRecenti)}</td><td className="text-right font-mono">{eur((sommaDi(dnr.driver, (d) => d.dnrRecenti) / (sommaDi(dnr.driver, (d) => d.consegnatiRecenti) || 1)) * 1000, 2)}</td><td></td><td></td><td></td></tr></tfoot>
           </table>
         </section>
       )}
@@ -99,6 +104,17 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
               </tr>
             );
           })}</tbody>
+          {tot && (
+            <tfoot><tr className="font-semibold">
+              <td>Totale</td>{tipo !== "mese" && <td>{quante(righe.length, "riga", "righe")}</td>}<td></td><td>{tot.driver} driver</td>
+              <td className="text-right font-mono">{int(tot.spediti)}</td>
+              <td className="text-right font-mono">{tot.consegnatiPct === null ? "—" : `${tot.consegnatiPct.toLocaleString("it-IT", { maximumFractionDigits: 1 })} %`}</td>
+              <td className="text-right font-mono">{eur(tot.dnrPerMille, 2)}</td>
+              <td className="text-right font-mono">{eur(tot.costoPersone)}</td>
+              <td className="text-right font-mono">{eur(tot.struttura)}</td>
+              <td className="text-right font-mono">{cpp(tot.cppDiretto)}</td><td className="text-right font-mono">{cpp(tot.cppPieno)}</td><td></td><td></td>
+            </tr></tfoot>
+          )}
         </table>
         {righe.length > MAX && <p className="mt-2 text-sm">{tutti ? <Link className="underline" href={q({})}>Mostra solo le prime {MAX}</Link> : <>Sono le prime {MAX} righe su {righe.length}. <Link className="font-semibold text-brand underline" href={q({ tutti: "1" })}>Mostra tutti i {righe.length}</Link> (l&apos;Excel le ha sempre tutte).</>}</p>}
       </section>

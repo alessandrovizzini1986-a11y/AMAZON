@@ -7,15 +7,17 @@ import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Esplodi } from "@/components/Esplodi";
+import { TabellaCorta } from "@/components/TabellaCorta";
 import {
   aggiungiDispatcher, aggiungiGiustificativo, attivaDispatcher, attivaGiustificativo,
   eliminaDispatcher, eliminaGiustificativo, salvaReferenti,
 } from "./actions";
 import { DecidiSigla } from "./DecidiSigla";
+import { IMPOSTAZIONI_PRESENZE } from "@/components/navModel";
 import { sintesiConfigurazione } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Configurazione presenze — FleetDSP" };
+export const metadata = { title: `${IMPOSTAZIONI_PRESENZE} — FleetDSP` };
 
 /** Un numero della testa: tutto il riquadro porta alla sezione che lo spiega (un collegamento a una sezione chiusa la apre). */
 function Numero({ etichetta, valore, unita, sotto, href, porta }: { etichetta: string; valore: string; unita?: string; sotto?: React.ReactNode; href: string; porta: string }) {
@@ -51,7 +53,7 @@ export default async function ConfigurazionePresenzePage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         pagina="/presenze/configurazione"
-        title="Configurazione dei controlli"
+        title={IMPOSTAZIONI_PRESENZE}
         subtitle="Referenti da salutare nei messaggi Teams, dispatcher esclusi dagli alert e codici della riga RIPOSO che giustificano il giorno. Le modifiche valgono dal prossimo controllo."
       />
 
@@ -181,8 +183,8 @@ export default async function ConfigurazionePresenzePage() {
           <span className="flex items-center gap-2"><button className="btn-primary h-10">Aggiungi</button> <Aiuto k="presenze.config.lista" /></span>
         </form>
         {giustificativi.length === 0 ? <p className="text-sm text-ink-muted">Nessun codice in elenco.</p> : (
-          <div className="overflow-x-auto">
-            <table className="table-base text-sm">
+          <TabellaCorta righe={giustificativi.length}><div className="overflow-x-auto">
+            <table className="table-base text-sm" data-tabella-intera>
               <thead><tr>
                 <ThSpiegato cosa="Il codice da scrivere nella riga RIPOSO del tracking, o in un commento della cella." come="Solo lettere e numeri, senza spazi; maiuscole e minuscole sono uguali.">Codice</ThSpiegato>
                 <ThSpiegato cosa="Cosa vuol dire il codice, in parole.">Descrizione</ThSpiegato>
@@ -212,7 +214,7 @@ export default async function ConfigurazionePresenzePage() {
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </div></TabellaCorta>
         )}
       </Esplodi>
     </div>

@@ -1,8 +1,8 @@
 ---
 title: "Gestione mezzi e noleggiatori"
 order: 17
-category: "Base"
-updated: "2026-12-05"
+category: "Mezzi"
+updated: "2026-12-24"
 ---
 
 Questa pagina riassume il passaggio di consegne sulla gestione dei mezzi (15/05/2026): cosa si fa e quando, con chi si parla, dove si trovano tariffe e portali. Le **password non sono qui**: i portali hanno account personali da chiedere (vedi *Portali*). Le multe hanno le loro pagine: [flusso](/vademecum/03-multe-flusso), [albero e template](/vademecum/04-multe-albero-template), [foglio 2026](/vademecum/05-multe-foglio-2026).
@@ -96,15 +96,15 @@ Alcuni fornitori mandano un riepilogo mensile o bimensile, altri lavorano a ordi
 
 ### Portali
 
-Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condivisi (utente e password) sono sul sito in [Portali e credenziali](/portali): le password sono cifrate e le vede solo un ADMIN, dopo aver riscritto la propria password. Ogni visualizzazione resta nel log. Le password condivise durante il passaggio di consegne vanno cambiate e poi aggiornate lì.
+Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condivisi (utente e password) sono sul sito in [Portali fornitori](/portali) (Aiuto → Strumenti e portali): le password sono cifrate e le vede solo un ADMIN, dopo aver riscritto la propria password. Ogni visualizzazione resta nel log. Le password condivise durante il passaggio di consegne vanno cambiate e poi aggiornate lì.
 
 | Portale | A cosa serve | Come avere l'accesso |
 |---|---|---|
 | My Ayvens (passport.aldautomotive.it) | ★ Contratti attivi, libretti e assicurazioni, ordini in arrivo, lungo termine. Per i BT si apre il Forms | Account personale da chiedere a Graziano Sarcone |
 | My Arval (my.arval.com) | Contratti Arval, reclami sui mezzi in manutenzione | Oggi è intestato a Valerio Solito: chiedi a lui |
 | Telepass Business | Associazione e dissociazione targhe, Area C | Oggi è intestato a Valerio Solito: chiedi a lui |
-| Europcar Business (europcar.biz) | Prenotazioni e contratti Europcar | Chiedi ad Alessandro |
-| Hertz (programma aziende) | Prenotazioni Hertz | Chiedi ad Alessandro |
+| Europcar Business (europcar.biz) | Prenotazioni e contratti Europcar | Chiedi al titolare |
+| Hertz (programma aziende) | Prenotazioni Hertz | Chiedi al titolare |
 | Intranet Adecco | Tagliandi assicurativi dei lungo termine | Simona Negri |
 
 ### Note chiave
@@ -159,10 +159,10 @@ Gli indirizzi non escono dal sito: nessun servizio esterno di mappe. Le case di 
 
 ### Telefoni e SIM ([/telefoni](/telefoni), menu Mezzi)
 
-Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *terminali* = telefoni) dice cosa paghiamo a canone; i file **&lt;DS&gt;_GESTIONE_BYOD** delle station (e QUERY_BYOD, planning_DEVICE) dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. In fondo alla pagina, nella riga **File Wind e file delle station**, li trascini tutti insieme: il sito abbina le SIM per numero di telefono e i telefoni per IMEI, mostra l'anteprima e, con **Salva**, sostituisce il censimento. Se un file è protetto da password, aprilo e salvalo senza prima di trascinarlo.
+Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *terminali* = telefoni) dice cosa paghiamo a canone; i file **&lt;DS&gt;_GESTIONE_BYOD** delle station (e QUERY_BYOD, planning_DEVICE) dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. In fondo alla pagina, nella riga **File Wind e file delle station**, li trascini tutti insieme: il sito abbina le SIM per numero di telefono e i telefoni per IMEI, mostra l'anteprima e, con **Salva**, sostituisce l'elenco di SIM e telefoni. Il **Censimento SIM** è un'altra cosa: è il giro di ogni sei mesi con le station, e questo caricamento non lo tocca. Se un file è protetto da password, aprilo e salvalo senza prima di trascinarlo.
 
-- **SIM Wind non censite** (righe gialle, filtro *Solo Wind*): le paghiamo ma nessuna station le ha: da cercare o da far cessare.
-- **Solo censimento**: SIM o telefoni che le station hanno ma che non sono a canone Wind (cessati, restituiti, di proprietà o di altri contratti).
+- **SIM solo Wind** (righe gialle, filtro *Solo Wind*): le paghiamo ma nessuna station le ha: da cercare o da far cessare.
+- **Solo nei file delle station**: SIM o telefoni che le station hanno ma che non sono a canone Wind (cessati, restituiti, di proprietà o di altri contratti).
 - **PIN e PUK ufficiali** arrivano da Wind nel file *consistenza con pin puk iccid* (protetto da password: aprilo e salvalo senza prima di trascinarlo): caricato insieme agli altri, i suoi codici e ICCID vincono su quelli dei file delle station. Se una station ha cambiato il PIN sul telefono (es. 0000) resta scritto nelle note.
 - **PIN e PUK** non compaiono mai nelle tabelle né nell'Excel: li legge solo l'amministratore con **Mostra**, e ogni lettura resta nell'Audit.
 - Quando più file dicono cose diverse sulla stessa SIM vale il file di gestione della station, poi i fogli per station di QUERY_BYOD, poi i riepiloghi; i fogli dei restituiti e da cessare contano per ultimi.

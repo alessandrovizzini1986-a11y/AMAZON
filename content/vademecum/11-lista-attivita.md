@@ -2,10 +2,10 @@
 title: "Lista attività completa del ruolo"
 order: 11
 category: "Riferimenti"
-updated: "2026-10-27"
+updated: "2026-12-24"
 ---
 
-Elenco di tutte le attività seguite dal team Business Analysis (da `Lista attività.xlsx`). Le attività con sezione indicata sono quelle della stagista; le altre restano in carico ad Alessandro finché non viene detto diversamente.
+Elenco di tutte le attività seguite dal team Business Analysis (da `Lista attività.xlsx`). Le attività con sezione indicata sono quelle della stagista; le altre restano in carico al titolare finché non viene detto diversamente.
 
 | Area | Attività | Note operative | Referente | Periodicità | Sez. |
 |---|---|---|---|---|---|
@@ -32,7 +32,7 @@ Elenco di tutte le attività seguite dal team Business Analysis (da `Lista attiv
 | Costi | Verifica associazioni tessere Q8 / DS | | | fine mese | |
 | Gestione personale | Gestione scadenze STD | Report da Sara Sacchetti; cartella `Mezzi+Teste/SCADENZE` | | | |
 | Presenze | Controllo file Tracking (split + indennità) | | | inizio settimana + chiusura fine mese | 7 |
-| Presenze | Controllo Report Ferie di Erika vs tracking | | | metà mese | 7 |
+| Presenze | Controllo Report ferie di payroll vs tracking | | | metà mese | 7 |
 | Presenze | Problematiche buste paga: dubbi di ps.payroll e dei lavoratori | | | metà e fine mese | |
 | Presenze | Chiarimenti a Payroll su accordo II livello | | dario.vampore@adecco.it | | |
 | Presenze | Invio presenze parziali STD | | aqssc@adecco.it | ultima settimana del mese | 7 |

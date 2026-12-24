@@ -4,8 +4,10 @@
  * Regola (INPS + CCNL Logistica): i primi 3 giorni di ogni evento (carenza) l'INPS non li paga e li paga l'azienda al 100%;
  * dal 4° giorno l'INPS paga il 50% (66,66% dal 21°) e l'azienda integra la differenza. La quota INPS l'azienda la anticipa
  * e la recupera: non è costo. Per questo chi ha tanti eventi brevi costa più di chi ha una malattia lunga.
- * CCNL art. 54 bis: dal 4° evento nell'anno a ridosso del riposo la carenza scende al 75%, 50%, 25%, poi 0
- * (voci "Carenza malattia 75% / 50% / 25%"): chi le ha è un ripetitore.
+ * CCNL art. 54 bis: la riduzione della carenza (75%, 50%, 25%, poi 0) non scatta da sola, vale solo nelle sedi dove l'ufficio
+ * paghe la applica; quali casi verificare lo dice `carenza.ts` (Controlli sulle buste → Carenza). Qui si contano soltanto le
+ * persone che in busta hanno una voce "Carenza malattia 75% / 50% / 25%"; quella al 50% di solito è un'altra cosa (la metà paga
+ * dopo i mesi a paga intera, art. 63).
  */
 export type VoceMalattia = "CARENZA" | "CARENZA_RIDOTTA" | "INTEGRAZIONE" | "INFORTUNIO";
 
@@ -47,6 +49,7 @@ export type PersonaMalattia = {
   /** almeno questi eventi: ogni evento ha al massimo 3 giorni di carenza */
   eventiMin: number | null;
   euroGiorno: number | null;
+  /** ha in busta una voce di carenza ridotta (75%, 50% o 25%): non dice perché, né se la riduzione era dovuta */
   ripetitore: boolean;
   mesi: { mesePaga: string; malattia: number; infortunio: number; giorni: number }[];
 };

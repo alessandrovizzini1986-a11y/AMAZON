@@ -3,6 +3,7 @@ import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
 import { meseDaControllare } from "@/domain/presenze/zucchettiOps";
 import { domenicaOFestivo, festiviAnno } from "@/domain/costi/festivi";
 import { meseSpostato } from "@/lib/mesi";
+import { diversi, quante } from "@/domain/righeTotale";
 
 /**
  * La risposta in testa alla Verifica tracking: quante righe del mese sono ancora aperte. Regola pura, dalle righe salvate che
@@ -75,12 +76,13 @@ export function buchiVerifica(attese: readonly string[], letti: readonly Letto[]
   ].filter(Boolean);
 }
 
+const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /**
  * La risposta in testa, tenendo conto della verifica appena fatta. `finita` (il verde e il passo dopo) solo se non resta
  * niente di aperto e, quando una verifica è stata fatta qui, se è stata salvata e se ha controllato tutto. `nota` = quello
  * che non si è potuto controllare, quando ci sono comunque righe aperte da leggere per prime.
  */
-export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number; esito: EsitoLavoro; buchi: readonly string[]; nomeMese: string; ops: boolean }): { risposta: RispostaVerifica; finita: boolean; nota: string | null } {
+export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number; esito: EsitoLavoro; buchi: readonly string[]; nomeMese: string; ops: boolean; /** il giorno fino a cui si è controllato, e fin dove il mese andava controllato (solo se è finito) */ finoA?: string; fineMese?: string | null }): { risposta: RispostaVerifica; finita: boolean; nota: string | null } {
   const { risposta, esito } = x, prima = x.righe ? " Le righe qui sotto sono quelle salvate prima." : "";
   const attesa = (testo: string) => ({ risposta: { ...risposta, testo, tono: "attesa" as const }, finita: false, nota: null });
   if (esito === "non-salvata") return attesa(`Ho fatto il controllo ma non sono riuscito a salvare le righe: riprova.${prima}`);
@@ -92,8 +94,12 @@ export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number;
       : attesa(`Dove ho potuto controllare non resta niente da ${x.ops ? "correggere" : "chiedere"}, ma il controllo non è completo: ${manca}`);
   }
   if (risposta.aperte) return { risposta, finita: false, nota: null };
-  if (esito === "salvata" && !x.righe) return { risposta: { testo: `Verifica fatta: per ${x.nomeMese} ${x.ops ? "nessun errore da correggere" : "nessuna richiesta da fare"}.`, tono: "ok", aperte: 0 }, finita: true, nota: null };
-  return { risposta, finita: x.righe > 0, nota: null };
+  // nessuna verifica fatta qui: le righe chiuse sono quelle di una volta prima, magari di metà mese. Si dice, senza il verde e senza il passo dopo
+  if (esito === "mai") return x.righe ? { risposta: { ...risposta, tono: "attesa" }, finita: false, nota: "Sono le righe già salvate. Per essere sicuro che non ci sia altro, fai la verifica." } : { risposta, finita: false, nota: null };
+  // un mese finito controllato solo fino a metà non è un mese verificato
+  if (x.finoA && x.fineMese && x.finoA < x.fineMese) return attesa(`Fino al ${gm(x.finoA)} non resta niente da ${x.ops ? "correggere" : "chiedere"}, ma ${x.nomeMese} è finito: rifai la verifica fino al ${gm(x.fineMese)}.`);
+  if (!x.righe) return { risposta: { testo: `Verifica fatta${x.finoA ? ` fino al ${gm(x.finoA)}` : ""}: per ${x.nomeMese} ${x.ops ? "nessun errore da correggere" : "nessuna richiesta da fare"}.`, tono: "ok", aperte: 0 }, finita: true, nota: null };
+  return { risposta, finita: true, nota: null };
 }
 
 /**
@@ -105,4 +111,14 @@ export function passoDopoVerifica(mese: string, oggi: string, ops: boolean): { q
   if (aperto) return { quando: "Quando il mese è finito", passo: ops ? zucchetti : PASSO.fineMese() };
   if (mese !== (ops ? meseDaControllare(oggi) : meseSpostato(oggi.slice(0, 7), -1))) return null;
   return { quando: "Il passo dopo", passo: ops ? zucchetti : PASSO.fineMese(mese) };
+}
+
+/** La riga «Totale» dell'elenco: sempre delle righe che restano con i filtri scelti, comprese quelle oltre le prime 400. */
+export function totaleElenco(righe: readonly { driver: string; stato: string }[], ops: boolean) {
+  const conta = (s: StatoRiga) => righe.filter((r) => r.stato === s).length, daFare = conta("DA_FARE"), inCorso = conta("RICHIESTA");
+  return {
+    persone: quante(diversi(righe, (r) => r.driver), "persona", "persone"),
+    righe: quante(righe.length, "riga", "righe"),
+    aperte: daFare || inCorso ? [daFare ? `${daFare} da ${ops ? "correggere" : "chiedere"}` : "", inCorso ? `${inCorso} ${ops ? "in lavorazione" : inCorso === 1 ? "chiesta" : "chieste"}` : ""].filter(Boolean).join(", ") : "nessuna aperta in elenco",
+  };
 }

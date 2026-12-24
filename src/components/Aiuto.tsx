@@ -16,7 +16,7 @@ export function DoveFinisce({ tipo, className = "" }: { tipo: Dove; className?: 
  * Pulsante "?" con la spiegazione di un'azione: cosa fa, cosa fare prima, dove finisce il dato.
  * Si apre al tocco o al clic (non solo al passaggio del mouse), si chiude con Esc o toccando fuori.
  */
-export function Aiuto({ k, className = "" }: { k: string; className?: string }) {
+export function Aiuto({ k, className = "", file = null }: { k: string; className?: string; /** dove resta il file trascinato: lo passa la zona di caricamento */ file?: string | null }) {
   const v = AIUTO[k];
   const [aperto, setAperto] = useState(false);
   const id = useId();
@@ -40,6 +40,7 @@ export function Aiuto({ k, className = "" }: { k: string; className?: string }) 
           <span className="block"><b>Cosa fa:</b> <ConSigle testo={v.fa} /></span>
           <span className="mt-1.5 block"><b>Prima di premere:</b> <ConSigle testo={v.prima} /></span>
           <span className="mt-1.5 block"><b>Dove finisce:</b> <DoveFinisce tipo={v.dove} className="ml-1" /><span className="mt-1 block text-ink-muted">{d.spiega}</span></span>
+          {file && <span className="mt-1.5 block text-ink-muted"><b>Il file</b> {file}</span>}
           {v.nota && <span className="mt-1.5 block text-ink-muted">{v.nota}</span>}
         </span>
       )}

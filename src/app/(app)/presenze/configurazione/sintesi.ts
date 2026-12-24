@@ -1,5 +1,5 @@
 /**
- * Sintesi di Presenze → Configurazione (titolare 18/12/2026: prima i numeri, il resto si apre). Regola pura, senza letture:
+ * Sintesi di Presenze → Impostazioni delle presenze (titolare 18/12/2026: prima i numeri, il resto si apre). Regola pura, senza letture:
  * conta quello che la pagina ha già letto (referenti, dispatcher e addetti ai mezzi, giustificativi).
  */
 export type SintesiConfigurazione = {

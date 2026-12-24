@@ -185,7 +185,7 @@ export default async function VehiclesPage({
           {isAdmin ? (
             <Numero href={vHref(params.stato, params.station, "canone")} etichetta="Canoni al mese" valore={rows.some((r) => r.canoneMese) ? `${Math.round(canoniElenco).toLocaleString("it-IT")} €` : "—"}>
               {Math.round(canoniElenco) !== Math.round(canoniBase) && <Quota valore={canoniElenco} base={canoniBase} su="dei canoni della flotta" className="block" />}
-              <span className="text-xs text-ink-muted">apre l&apos;elenco dal canone più alto</span>
+              <span className="text-xs text-ink-muted">canone intero dei mezzi di oggi: il costo di un mese è in Costo per noleggiatore</span>
             </Numero>
           ) : (
             <Numero href={vHref("SOSTITUTIVO")} etichetta="Sostitutivi" valore={conta("SOSTITUTIVO").toLocaleString("it-IT")}>

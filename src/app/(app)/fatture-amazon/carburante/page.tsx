@@ -66,14 +66,16 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
   const da = new Date(`${mese}-01T00:00:00Z`), a = new Date(`${fineMese(mese)}T23:59:59Z`);
   const stazioni = solo ? codiciDs(solo) : undefined;
 
-  const [linee, q8, tel, veicoli, ultimoQ8] = await Promise.all([
-    db.amazonInvoiceLine.findMany({ where: { data: { gte: da, lte: a }, ...filtroDs }, select: { ds: true, data: true, classe: true, descrizione: true, quantita: true, avere: true } }).catch(() => []),
-    db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${mese}-01`, lte: fineMese(mese) }, ...(stazioni ? { station: { in: stazioni } } : {}) }, _sum: { litri: true, importoNoIva: true } }).catch(() => []),
+  // una lettura che non riesce è null: «non riesco a leggere» e «il dato non c'è» sono due risposte diverse
+  const [lineeLette, q8Letto, tel, veicoli, ultimoQ8] = await Promise.all([
+    db.amazonInvoiceLine.findMany({ where: { data: { gte: da, lte: a }, ...filtroDs }, select: { ds: true, data: true, classe: true, descrizione: true, quantita: true, avere: true } }).catch(() => null),
+    db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${mese}-01`, lte: fineMese(mese) }, ...(stazioni ? { station: { in: stazioni } } : {}) }, _sum: { litri: true, importoNoIva: true } }).catch(() => null),
     db.telematicaGiorno.findMany({ where: { giorno: { gte: `${mese}-01`, lte: fineMese(mese) } }, select: { targa: true, giorno: true, km: true, litri: true, fermoMotoreAccSec: true } }).catch(() => []),
     db.vehicle.findMany({ where: { stato: { not: "DISMESSO" } }, select: { targa: true, stato: true, station: { select: { code: true } } } }).catch(() => []),
     // fin dove arriva il file Q8 del mese: conta tutta Amazon anche quando la pagina mostra una station sola
     db.q8Transazione.aggregate({ where: { giorno: { gte: `${mese}-01`, lte: fineMese(mese) }, station: { in: DS_FATTURATO.flatMap(codiciDs) }, litri: { gt: 0 } }, _max: { giorno: true } }).catch(() => null),
   ]);
+  const linee = lineeLette ?? [], q8 = q8Letto ?? [], nonLetto = !lineeLette ? "le fatture Amazon" : !q8Letto || !ultimoQ8 ? "la spesa Q8" : null;
   const stationDi = new Map(veicoli.map((v) => [v.targa.replace(/\s/g, "").toUpperCase(), dsAmazon(v.station.code)]));
   const flotta: Record<string, number> = {};
   for (const v of veicoli) if (v.stato !== "UFFICIO") { const s = dsAmazon(v.station.code); flotta[s] = (flotta[s] ?? 0) + 1; }
@@ -89,7 +91,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
   const tagliUguali = c.taglioMin && c.taglioMin === c.taglioMax && c.righe.every((r) => r.taglio === c.taglioMin);
   const fine = fineMese(mese);
   // la risposta in testa; dove manca la spesa Q8 (o le fatture) la differenza è un trattino: con la spesa a zero sembrerebbe un avanzo
-  const q8FinoAl = ultimoQ8?._max.giorno ?? null, senzaQ8 = senzaSpesaQ8(c, q8FinoAl), risposta = rispostaCarburante(c, senzaQ8, solo, fine);
+  const q8FinoAl = ultimoQ8?._max.giorno ?? null, senzaQ8 = senzaSpesaQ8(c, q8FinoAl), risposta = rispostaCarburante(c, senzaQ8, solo, fine, nonLetto);
   const v = vistaCarburante(c, senzaQ8, q8FinoAl), t = v.totale, righe = [...v.righe, t];
   const conFatture = !!c.taglioMax, haQ8 = conFatture && !!t.q8Litri, diffTotale = t.differenza;
   const filtri = [scelta && `ds=${scelta}`, kml && "unita=kml"].filter(Boolean).join("&");
@@ -138,7 +140,7 @@ export default async function CarburanteKmPage({ searchParams }: { searchParams:
       {!dsUtente && <FiltroDs base="/fatture-amazon/carburante" parametri={{ mese, unita: kml ? "kml" : undefined }} attiva={scelta} />}
 
       <div role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">
-        {!c.taglioMax ? <>Nessuna fattura di carburante per {nomeMese}: il confronto parte quando arrivano le fatture.</> : tagliUguali
+        {!lineeLette ? <>Non riesco a leggere le fatture Amazon: ricarica la pagina tra poco.</> : !c.taglioMax ? <>Nessuna fattura di carburante per {nomeMese}: il confronto parte quando arrivano le fatture.</> : tagliUguali
           ? <>Confronto allineato: fatture e spesa Q8 dal 1° al <b>{etichettaTaglio(c.taglioMin)}</b>{c.taglioMin! < fine ? <> (ultimo giorno fatturato). I rifornimenti dopo questa data aspettano le prossime fatture.</> : <> (mese intero).</>}</>
           : <>Confronto allineato station per station, fino all&apos;ultimo giorno fatturato: {c.righe.map((r) => `${r.ds} ${etichettaTaglio(r.taglio)}`).join(" · ")}.</>}
       </div>

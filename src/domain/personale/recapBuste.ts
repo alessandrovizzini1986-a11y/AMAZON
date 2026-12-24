@@ -1,3 +1,6 @@
+/** Il nome della vista per mese dell'Archivio buste (?vista=recap), uguale nel pulsante, nel titolo e nelle pagine che ci portano. */
+export const PERSONE_PER_MESE = "Persone in busta, mese per mese";
+
 /**
  * Recap dalle buste in archivio (BustaCedolino): quante persone hanno una busta ogni mese, per station e gruppo,
  * quante sono entrate e uscite e quanto è il totale delle competenze. Lo usano l'Archivio buste e il Cruscotto.

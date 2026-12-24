@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { arrivoBuste, dopoLeBuste, mesiPerGrafico, pagatoETolto, riferimento, vociInTesta } from "../src/app/(app)/personale-buste/sintesi";
+import { arrivoBuste, dopoLeBuste, mesiPerGrafico, pagatoETolto, riferimento, totaleAndamentoFerie, totaliVoci, vociInTesta } from "../src/app/(app)/personale-buste/sintesi";
 import { diChi } from "../src/app/(app)/personale-assenze/sintesi";
 import { caselleSenzaRotte, fraseScoperte, rispostaPersone, stationPersone } from "../src/app/(app)/personale-fabbisogno/sintesi";
 import { mancanoDs, type RigaFabbisogno } from "@/domain/personale/fabbisogno";
@@ -112,6 +112,17 @@ describe("Buste paga: i numeri in testa", () => {
     const v = (categoria: string, importo: number, voce = "") => ({ mese: "2026-01", station: "A", gruppo: "SIC" as const, categoria, voce, importo, ore: 0, persone: 1 });
     expect(pagatoETolto([v("RETRIBUZIONE", 900), v("PREMI", 100), v("PREMI", 100, "PDR"), v("T_MULTE", 30), v("ASSENZE_NON_PAGATE", -20), v("ANTICIPI_INPS", 500)])).toEqual({ pagato: 1000, tolto: 50 });
     expect(pagatoETolto([])).toBeNull();
+    // somministrati: paga a ore, le assenze non pagate sono righe figurative e non sono soldi tolti
+    expect(pagatoETolto([v("RETRIBUZIONE", 900), v("T_MULTE", 30), v("ASSENZE_NON_PAGATE", 200)].map((x) => ({ ...x, gruppo: "STD" as const })))).toEqual({ pagato: 900, tolto: 30 });
+  });
+  it("i totali in fondo alle tabelle: pagato e tolto mese per mese, ferie di tutte le station; un mese senza righe manca", () => {
+    const v = (mese: string, categoria: string, importo: number) => ({ mese, station: "A", gruppo: "SIC" as const, categoria, voce: "", importo, ore: 0, persone: 1 });
+    const x = [v("2026-01", "RETRIBUZIONE", 900), v("2026-02", "RETRIBUZIONE", 100), v("2026-02", "T_MULTE", 30)];
+    expect(totaliVoci(x, ["2026-01", "2026-02", "2026-03"])).toEqual([{ nome: "Totale pagato in busta", perMese: [900, 100, null], anno: 1000 }, { nome: "Totale tolto dalla busta", perMese: [0, 30, null], anno: 30 }]);
+    expect(totaliVoci([], ["2026-01"])).toEqual([]);
+    const f = (mese: string, ferie: number, oltre: number, negativi: number) => ({ mese, ferie, oltre, negativi });
+    expect(totaleAndamentoFerie([f("2026-01", 10, 9, 9), f("2026-02", 20, 1, 0), f("2026-02", 5, 2, 1)], ["2026-01", "2026-02", "2026-03"], "2026-02")).toEqual({ perMese: [10, 25, null], oltre: 3, negativi: 1 });
+    expect(totaleAndamentoFerie([], [], undefined)).toEqual({ perMese: [], oltre: null, negativi: null });
   });
   it("le voci in testa sono righe della tabella: le più grandi dopo la retribuzione, e una voce che manca non è zero", () => {
     const v = (mese: string, categoria: string, importo: number, voce = "") => ({ mese, station: "A", gruppo: "SIC" as const, categoria, voce, importo, ore: 0, persone: 1 });

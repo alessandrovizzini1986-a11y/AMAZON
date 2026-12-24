@@ -274,7 +274,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
     const senzaGiro = menuPer("ADMIN", nascostiMenu({ nascosti: SOLO_SUPER, fuoriMenu: ["/portale-amazon", "/incentivi-peak", "/qualita-amazon"] }));
     expect(comeVoceMenu(senzaGiro.find((g) => g.id === "amazon")!).items.map((v) => v.label)).toEqual(["Forecast", "Fatture e fatturato", "Costo per pacco"]);
     expect(menuPer("ADMIN", nascostiMenu({ nascosti: SOLO_SUPER, fuoriMenu: ["/gls/file"] })).find((g) => g.id === "gls")!.items.map((v) => v.href)).toEqual(["/costi/gls/mandati", "/costi/gls", "/gls/pacco", "/presenze/gls"]);
-    expect(guscio).toContain("menuPer(user.role, nelMenu)"); expect(guscio).toContain("pagineCercabili(user.role, user.nascosti)");
+    expect(guscio).toContain("menuPer(user.role, nelMenu)"); expect(guscio).toContain("pagineCercabili(user.role, nascostiElenchi(user))");
   });
   it("nel menu si accende una voce sola: quella della pagina, o quella della sua sezione (punto 14: in Oggi erano accese tutte)", () => {
     const tutti = menuPer("ADMIN"), voci = tutti.flatMap((g) => g.items);

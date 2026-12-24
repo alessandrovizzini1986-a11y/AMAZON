@@ -1,5 +1,6 @@
 import { percorsoMenu } from "@/components/navModel";
 import type { GiornoFile } from "@/domain/gls/fileGls";
+import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
 import type { StatoElaborazione } from "@/domain/telepass/elaborazione";
 
@@ -50,7 +51,7 @@ function mancanoSu(mancano: readonly string[], su: number): string | undefined {
  * sola e li usano anche i percorsi in testa alle pagine, così le due guide non possono dire cose diverse.
  */
 export const PASSO = {
-  verifica: () => ({ titolo: "Verifica tracking", href: "/presenze/verifica" }),
+  verifica: (mese?: string) => ({ titolo: "Verifica tracking", href: `/presenze/verifica${mese ? `?mese=${mese}` : ""}` }),
   /** senza mese quando è ancora aperto: la pagina del Fine mese si apre sempre sul mese scorso */
   fineMese: (mese?: string) => ({ titolo: `Controllo di fine mese ${mese ? `${it(mese)} ` : ""}(tracking vs Zucchetti)`, href: "/presenze/fine-mese" }),
   stimaCosti: (mese: string) => ({ titolo: "Calcola e salva la stima STD", href: `/costi/fine-mese?mese=${mese}` }),
@@ -82,9 +83,6 @@ export function percorsoFileGls(giorni: readonly GiornoFile[]): Percorso {
   };
 }
 
-/** Il file MOG di Adecco è recente: meno di 40 giorni, la stessa soglia dell'avviso «file MOG vecchio». */
-const GIORNI_MOG = 40;
-
 /** Costi, giorno di chiusura del mese M. `mogVersione` = data del file MOG più recente (AAAA-MM-GG). */
 export function percorsoCostiFineMese(x: { mese: string; oggi: string; anagraficaEtaMesi: number | null; aditMesePrec: boolean; mogVersione: string | null; stimaStd: boolean; stimaSic: boolean }): Percorso {
   return {
@@ -92,7 +90,7 @@ export function percorsoCostiFineMese(x: { mese: string; oggi: string; anagrafic
     passi: stati([
       { id: "anagrafica", titolo: "Anagrafica CDL aggiornata (al massimo 3 mesi)", href: "/costi/parametri#anagrafica", fatto: x.anagraficaEtaMesi !== null && x.anagraficaEtaMesi <= 3, nota: x.anagraficaEtaMesi === null ? "nessuna anagrafica caricata" : x.anagraficaEtaMesi > 3 ? `ha ${x.anagraficaEtaMesi} mesi: chiedi a HR quella nuova` : undefined },
       { id: "adit", titolo: "ADIT del mese precedente caricato (tariffe STD)", href: "/costi/consuntivo#carica", fatto: x.aditMesePrec },
-      { id: "mog", titolo: "File MOG di Adecco aggiornato", href: "/costi/parametri#mog", facoltativo: true, fatto: !!x.mogVersione && giorniTra(x.mogVersione, x.oggi) < GIORNI_MOG, nota: x.mogVersione ? `del ${it(x.mogVersione)}` : "nessun file caricato" },
+      { id: "mog", titolo: "File MOG di Adecco aggiornato", href: "/costi/parametri#mog", facoltativo: true, fatto: !!x.mogVersione && giorniTra(x.mogVersione, x.oggi) < GIORNI_FILE_MOG, nota: x.mogVersione ? `del ${it(x.mogVersione)}` : "nessun file caricato" },
       { id: "stima-std", ...PASSO.stimaCosti(x.mese), fatto: x.stimaStd },
       { id: "stima-sic", titolo: "Salva la stima SIC (busta del 27)", href: `/costi/fine-mese?mese=${x.mese}`, fatto: x.stimaSic },
       { id: "teams", titolo: "Manda il testo in Teams e scarica l'Excel", href: `/costi/fine-mese?mese=${x.mese}`, fatto: false, facoltativo: true },
@@ -110,7 +108,7 @@ export function percorsoConsuntivo(x: { mese: string; aditMese: boolean; reportO
       { id: "ric-std", titolo: "Leggi e salva la riconciliazione STD", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricStd },
       { id: "payroll", titolo: "Carica il payroll del mese dopo (Costi del personale PS, dopo il 27)", href: "/costi/consuntivo#carica", fatto: x.payrollMeseSucc },
       { id: "ric-sic", titolo: "Leggi e salva la riconciliazione SIC", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricSic },
-      { id: "parametri", titolo: "Aggiorna i parametri (solo con l'ok di Alessandro)", href: `/costi/consuntivo?mese=${x.mese}`, fatto: false, facoltativo: true },
+      { id: "parametri", titolo: "Aggiorna i parametri (solo con l'ok del titolare)", href: `/costi/consuntivo?mese=${x.mese}`, fatto: false, facoltativo: true },
     ]),
   };
 }
@@ -157,7 +155,7 @@ export function percorsoPresenze(x: {
     passi: stati([
       { id: "archivio", titolo: `File del tracking di ${it(x.mese)} sul sito`, href: `/presenze/archivio?mese=${x.mese}`, fatto: !senzaFile.length, nota: mancanoSu(senzaFile, attesi.length) },
       {
-        id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: `${PASSO.verifica().href}?mese=${x.mese}`, fatto: !senzaVerifica.length,
+        id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: !senzaVerifica.length,
         nota: senzaVerifica.length === x.stations.length ? `nessuna station ancora verificata per intero${fino}` : senzaVerifica.length ? `manca${senzaVerifica.length > 1 ? "no" : ""} ${elenco(senzaVerifica)}${fino}` : x.verifiche.ultima ? `l'ultima il ${it(x.verifiche.ultima)}` : undefined,
         resta: aperte.length ? aperte.map((r) => `${r.n} ${r.n === 1 ? "richiesta" : "richieste"} di ${it(r.mese)} ancora ${r.n === 1 ? "aperta" : "aperte"} nella verifica`).join(", ") : undefined,
       },
@@ -178,16 +176,17 @@ const GIORNI_ANAGRAFICHE = 35;
  * Telepass e carburante del mese M. Le due anagrafiche si caricano solo quando arriva una mail di cambi: facoltative.
  * Un'elaborazione salvata prima della fine del mese non è fatta: la stessa regola di «Stato del mese» (`statoElaborazione`).
  */
-export function percorsoTelepass(x: { mese: string; oggi: string; anagrafiche: { telepass: string | null; fuelcard: string | null }; telepass: StatoElaborazione; q8: StatoElaborazione }): Percorso {
+export function percorsoTelepass(x: { mese: string; oggi: string; anagrafiche: { telepass: string | null; fuelcard: string | null }; telepass: StatoElaborazione; q8: StatoElaborazione; /** le anomalie dell'ultima elaborazione, le stesse di «Stato del mese» */ anomalie?: { telepass: number; q8: number } }): Percorso {
   const { telepass, fuelcard } = x.anagrafiche, fresca = (d: string | null) => !!d && giorniTra(d, x.oggi) <= GIORNI_ANAGRAFICHE;
   const quando = (d: string | null) => (d ? `del ${it(d)}` : "mai caricata");
+  const aperte = (e: StatoElaborazione, n: number | undefined, di: string) => (e.stato === "FATTO" && n ? `${n} ${n === 1 ? "anomalia" : "anomalie"} di ${di}` : undefined);
   const presto = (e: StatoElaborazione) => (e.stato === "PRIMA" ? `elaborato il ${e.il}, prima della fine del mese: va rifatto` : null), doveQ8 = `sta in ${percorsoMenu("/carburante-telepass/q8")}`;
   return {
     id: "telepass", titolo: `Telepass e carburante ${it(x.mese)}`,
     passi: stati([
       { id: "anagrafiche", titolo: "Anagrafiche Telepass e fuel card, solo se è arrivata una mail di cambi", href: "/carburante-telepass/anagrafiche", fatto: fresca(telepass) && fresca(fuelcard), facoltativo: true, nota: `Telepass ${quando(telepass)}, fuel card ${quando(fuelcard)}` },
-      { id: "telepass", titolo: "Elabora il CSV Telepass e scarica l'Excel", href: "/carburante-telepass/telepass", fatto: x.telepass.stato === "FATTO", nota: presto(x.telepass) ?? undefined },
-      { id: "q8", titolo: "Elabora l'export Q8 e scarica l'Excel", href: "/carburante-telepass/q8", fatto: x.q8.stato === "FATTO", nota: [presto(x.q8), doveQ8].filter(Boolean).join("; ") },
+      { id: "telepass", titolo: "Elabora il CSV Telepass e scarica l'Excel", href: "/carburante-telepass/telepass", fatto: x.telepass.stato === "FATTO", nota: presto(x.telepass) ?? undefined, resta: aperte(x.telepass, x.anomalie?.telepass, "Telepass") },
+      { id: "q8", titolo: "Elabora l'export Q8 e scarica l'Excel", href: "/carburante-telepass/q8", fatto: x.q8.stato === "FATTO", nota: [presto(x.q8), doveQ8].filter(Boolean).join("; "), resta: aperte(x.q8, x.anomalie?.q8, "Q8") },
     ]),
   };
 }

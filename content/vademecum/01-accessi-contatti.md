@@ -1,7 +1,7 @@
 ---
 title: "Accessi e contatti"
 order: 1
-category: "Base"
+category: "Riferimenti"
 updated: "2026-10-27"
 ---
 

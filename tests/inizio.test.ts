@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PEZZI_PANORAMICA, PEZZI_PERSONE, bastano, fotoCompleta, fotoDel, inParole, pezziCheServono, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
+import { PEZZI_PANORAMICA, PEZZI_PERSONE, bastano, fotoCompleta, fotoDel, inParole, nonSo, pezziCheServono, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
+import { LETTURE } from "@/domain/cruscotto";
 import type { GiornoStorico } from "@/domain/forecast/previsioneRotte";
 
 // dati inventati: due station, una settimana Amazon (domenica 13 → sabato 19 dicembre 2026)
@@ -91,11 +92,27 @@ describe("in breve: cosa si avvisa e quando si scatta la foto", () => {
     expect(pezziCheServono(["scorecard di Amazon", "Conto economico", "ROL ed ex festività"])).toEqual([]);
     expect(pezziCheServono(["scorecard di Amazon", "Persone per le rotte", "contratti dei somministrati"])).toEqual(["Persone per le rotte", "contratti dei somministrati"]);
     // i nomi sono quelli che usa davvero la panoramica: se là cambiano, l'avviso sparirebbe in silenzio
-    const t = readFileSync("src/lib/panoramica.ts", "utf8");
-    for (const x of PEZZI_PANORAMICA) expect(t).toContain(`"${x}"`);
+    // (o il Cruscotto, le cui letture non riuscite la panoramica aggiunge alle sue)
+    const t = readFileSync("src/lib/panoramica.ts", "utf8"), delCruscotto: string[] = Object.values(LETTURE);
+    for (const x of PEZZI_PANORAMICA) expect(t.includes(`"${x}"`) || delCruscotto.includes(x), x).toBe(true);
+    expect(t).toContain("falliti.push(...c.falliti");
+    // chi non vede la scheda delle persone legge comunque che i furgoni non si contano
+    expect(PEZZI_PANORAMICA).toContain(LETTURE.furgoni); expect(PEZZI_PERSONE).not.toContain(LETTURE.furgoni); expect(PEZZI_PERSONE).toContain(LETTURE.organico);
     const i = readFileSync("src/lib/inizio.ts", "utf8");
     expect(i).toContain(`prova("${PEZZI_PERSONE.at(-1)}"`);
     expect(i).not.toMatch(/pan\.falliti\.length/);
+  });
+  it("«Non so dirlo» dice la causa vera: non li conto, non leggo quanti ne servono, oppure le rotte previste mancano", () => {
+    // organico o somministrati non letti: mancano le persone, non le rotte previste
+    for (const x of [LETTURE.organico, LETTURE.std]) expect(nonSo("le persone", null, [x, "Persone per le rotte"])).toBe("Non so dirlo: adesso non riesco a contare le persone.");
+    expect(nonSo("i furgoni", null, [LETTURE.furgoni])).toBe("Non so dirlo: adesso non riesco a contare i furgoni.");
+    // le persone si contano, il conto di quante ne servono no
+    expect(nonSo("le persone", 210, ["Persone per le rotte"])).toBe("Non so dirlo: adesso non riesco a leggere quante ne servono.");
+    expect(nonSo("i furgoni", 90, [LETTURE.forecast])).toBe("Non so dirlo: adesso non riesco a leggere quanti ne servono.");
+    // letto tutto: le rotte previste non ci sono davvero (una lettura delle persone non c'entra con i furgoni)
+    expect(nonSo("le persone", 210, [])).toMatch(/mi mancano le rotte previste/); expect(nonSo("i furgoni", 90, [LETTURE.organico])).toMatch(/mi mancano le rotte previste/);
+    const pagina = readFileSync("src/app/(app)/inizio/page.tsx", "utf8");
+    expect(pagina).toContain('nonSo("le persone", p.inForza, d.falliti)'); expect(pagina).toContain('nonSo("i furgoni", f.disponibili, d.falliti)');
   });
   const f = (ds: string, x: Partial<Foto> = {}): Foto => ({ giorno: "2026-12-24", ds, attivi: 50, officina: 2, sostitutivi: 1, disponibili: 51, sic: 40, std: 30, ...x });
   const due = ["AAA1", "BBB2"], file = { organico: "2026-12", std: "2026-12-20" };

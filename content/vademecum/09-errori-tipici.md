@@ -2,7 +2,7 @@
 title: "Errori tipici e cose da non fare"
 order: 9
 category: "Riferimenti"
-updated: "2026-10-27"
+updated: "2026-12-24"
 ---
 
 | Procedura | Non fare | Fai invece |
@@ -14,7 +14,7 @@ updated: "2026-10-27"
 | Multe | Mandare l'addebito STD senza il PDF del verbale | Checklist del Template C |
 | Multe | Scrivere un motivo non presente in `MACROAREE_VERBALI` | Aggiungilo lì prima |
 | Multe | Lasciare Driver vuoto oltre 5 giorni | Sollecito alla station con lo stesso oggetto mail |
-| Multe | Promettere o valutare un ricorso | Passa ad Alessandro entro il giorno stesso |
+| Multe | Promettere o valutare un ricorso | Passa al titolare entro il giorno stesso |
 | Multe | Lasciare passare più di 5 giorni tra modulo richiesto e PEC inviata | Costi accessori a carico del driver: tieni le due date nel foglio |
 | Tracking | Segnalare come anomalia la trasferta di un driver in rescue su rotta annullata | Rescue = trasferta dovuta (Accordo art. 8) |
 | Stima costi | Mettere il sabato al 50% | Sabato oltre orario = STR 30% |
@@ -32,8 +32,8 @@ updated: "2026-10-27"
 | Tracking | Ore straordinarie nella riga Standard | Split corretto per tipo contratto |
 | Presenze | Incollare i CSV Amazon dalla colonna A, o il tracking con le formule | Dalla colonna B; tracking con Incolla speciale → Valori in A1 |
 | Presenze | Accettare "mezzi" scritto nei commenti delle celle | Il codice va nella riga RIPOSO, altrimenti è un +1 |
-| Presenze | Mandare un driver A sconosciuto agli Ops | Ad Alessandro: possibile account improprio |
+| Presenze | Mandare un driver A sconosciuto agli Ops | Al titolare: possibile account improprio |
 | Stima costi | Modificare il costo orario in riga | Solo dal foglio `Costo orario` / colonna `COSTO/H` |
 | Stima costi | Inviare senza il controllo OK | Prima OK, poi mail |
-| Tutte | Inviare una mail senza Thomas e Alessandro in cc quando previsto | Gruppi contatti Outlook |
-| Tutte | Inventare un dato mancante | Cella vuota + domanda ad Alessandro |
+| Tutte | Inviare una mail senza chi segue i mezzi e il titolare in cc quando previsto | Gruppi contatti Outlook |
+| Tutte | Inventare un dato mancante | Cella vuota + domanda al titolare |

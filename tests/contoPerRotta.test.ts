@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meseBuono, perRotta, periodo, totaleCosti, type MeseCosti } from "@/domain/conto/perRotta";
+import { nomeVoceRotta, meseBuono, perRotta, periodo, totaleCosti, type MeseCosti } from "@/domain/conto/perRotta";
 import { eEnergiaElettrica } from "@/domain/consuntivo/completo";
 
 const mese = (x: Partial<MeseCosti> & { mese: string }): MeseCosti => ({ rotte: 1000, intero: true, ricavi: 400_000, costi: { personale: 250_000, furgoni: 60_000, carburante: 18_000, elettricita: 600, pedaggi: 400, parcheggi: 0, altri: 5_000 }, elettriche: 100, normali: 900, mancanti: [], stime: [], ...x });
@@ -60,5 +60,10 @@ describe("costi per rotta (Amazon e GLS)", () => {
   it("i fornitori dell'energia elettrica sono Gewiss e JoinOn", () => {
     expect(["GEWISS SPA", "JoinOn", "JOIN ON SRL"].every(eEnergiaElettrica)).toBe(true);
     expect(["KUWAIT PETROLEUM ITALIA SPA", "TELEPASS SPA", ""].some(eEnergiaElettrica)).toBe(false);
+  });
+  it("i pedaggi di Amazon si chiamano «Pedaggi e Area C», quelli di GLS «Pedaggi»; le altre voci non cambiano", () => {
+    expect(nomeVoceRotta("pedaggi", "amazon")).toBe("Pedaggi e Area C");
+    expect(nomeVoceRotta("pedaggi", "gls")).toBe("Pedaggi");
+    expect(nomeVoceRotta("furgoni", "amazon")).toBe(nomeVoceRotta("furgoni", "gls"));
   });
 });

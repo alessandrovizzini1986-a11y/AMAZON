@@ -311,7 +311,7 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     { nome: 'Inizio settimana', nota: 'Domenica.', fmt: DATA, val: i => xlDate(settimane[i]) },
     { nome: 'Stazioni fatturate', nota: 'DS con almeno una fattura incentivo per la settimana.', val: (i, r) => ({ formula: `COUNTIFS(${D('B')},B${r},${D('H')},">0")` }) },
     { nome: 'Calcolato totale €', nota: 'Tutte le DS, anche stimate.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${D('F')},${D('B')},B${r})` }) },
-    { nome: 'di cui stima €', nota: 'Parte del calcolato basata su forecast o portale.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${D('F')},${D('B')},B${r},${D('G')},"stima")` }) },
+    { nome: 'di cui non ancora in fattura €', nota: 'Parte del calcolato basata su forecast o portale.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${D('F')},${D('B')},B${r},${D('G')},"stima")` }) },
     { nome: 'Calcolato fatturato €', nota: 'Calcolato delle sole DS fatturate.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${D('F')},${D('B')},B${r},${D('H')},">0")` }) },
     { nome: 'Pagato €', nota: 'Pagato delle DS fatturate.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${D('I')},${D('B')},B${r},${D('H')},">0")` }) },
     { nome: 'Delta €', nota: 'Pagato - Calcolato fatturato.', fmt: EUR, val: (i, r) => ({ formula: `G${r}-F${r}` }) },
@@ -360,7 +360,7 @@ export async function costruisciExcel(inp: InputExcel): Promise<ExcelJS.Workbook
     { nome: 'P2 € (rotte incrementali)', nota: 'Somma P2 € del Calcolo.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${C('U')},${C('C')},A${r})` }) },
     { nome: 'P1 € (rotte idonee)', nota: 'Somma P1 € del Calcolo.', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${C('X')},${C('C')},A${r})` }) },
     { nome: 'Totale €', nota: 'P1 + P2.', fmt: EUR, val: (i, r) => ({ formula: `B${r}+C${r}` }) },
-    { nome: 'di cui stima €', nota: 'Parte basata su settimane non ancora fatturate (stima o misto).', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${C('Y')},${C('C')},A${r},${C('AB')},"stima")+SUMIFS(${C('Y')},${C('C')},A${r},${C('AB')},"misto")` }) },
+    { nome: 'di cui non ancora in fattura €', nota: 'Parte basata su settimane non ancora fatturate (stima o misto).', fmt: EUR, val: (i, r) => ({ formula: `SUMIFS(${C('Y')},${C('C')},A${r},${C('AB')},"stima")+SUMIFS(${C('Y')},${C('C')},A${r},${C('AB')},"misto")` }) },
   ], nDs, { 0: 'TOTALE', 1: sumCol('B', 7, 6 + nDs), 2: sumCol('C', 7, 6 + nDs), 3: sumCol('D', 7, 6 + nDs), 4: sumCol('E', 7, 6 + nDs) });
   const tR2 = tabella(wsR, 'tRiepSett', tR1.ultimo + 3, [
     'Incentivi per settimana Amazon (domenica-sabato)',

@@ -154,8 +154,8 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
 
       {(giorniVecchi === null || giorniVecchi > 14) && (
         <details className="rounded-control bg-warn-soft px-4 py-2.5 text-sm text-warn">
-          <summary className="cursor-pointer">I dati del portale sono fermi al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` (ultimo caricamento ${giorniVecchi} giorni fa)` : ""}: vanno riestratti dal portale.</summary>
-          <p className="mt-1.5">Rifai il giro del portale in <Link className="underline" href="/portale-amazon">Dati Amazon</Link>. DNR e resi si assestano in circa due settimane, quindi estrai sempre almeno le ultime 4 settimane; oltre 60 giorni tra due estrazioni si perdono rotte.</p>
+          <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` e l'ultimo giro del portale è di ${giorniVecchi} giorni fa` : " e non risulta nessun giro del portale"}: fai il giro del portale.</summary>
+          <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Il giro si fa in Dati Amazon: chiedilo a chi lo segue." : <>Il giro si fa in <Link className="underline" href="/portale-amazon#giro">Dati Amazon</Link>.</>} Quali giorni rileggere lo decide il sito: DNR e resi si assestano in circa due settimane. Se passano più di 60 giorni tra due giri si perdono rotte.</p>
         </details>
       )}
       {v.mesiSenzaPersonale.length > 0 && (

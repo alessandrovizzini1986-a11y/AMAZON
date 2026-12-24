@@ -1,6 +1,7 @@
 import { CATEGORIE, type Gruppo, type VoceMese } from "@/domain/personale/buste";
 import type { RigaRegistro } from "@/domain/completezza";
 import { MESI_NOMI } from "@/lib/mesi";
+import { sommaDi } from "@/domain/righeTotale";
 
 const nomeMese = (m: string) => `${MESI_NOMI[Number(m.slice(5, 7)) - 1].toLowerCase()} ${m.slice(0, 4)}`;
 const elenco = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs.at(-1)}`);
@@ -44,16 +45,33 @@ export function vociInTesta(voci: VoceMese[], mesi: string[], quante = 4): VoceI
 
 /**
  * Quanto si è pagato e quanto si è tolto da inizio anno: la somma delle righe della tabella delle voci, per il suo riassunto.
- * Le assenze non pagate possono essere scritte con il meno (paga tolta): qui contano sempre come soldi tolti.
+ * Le assenze non pagate possono essere scritte con il meno (paga tolta): qui contano sempre come soldi tolti. Per i
+ * somministrati no: la loro paga è a ore e quelle righe sono figurative (`derivaStd`), nessuno toglie niente.
  */
 export function pagatoETolto(voci: VoceMese[]): { pagato: number; tolto: number } | null {
   const righe = voci.filter((v) => v.voce === "");
   if (!righe.length) return null;
+  const std = righe[0].gruppo === "STD";
   const somma = (tipo: "COMPETENZA" | "TRATTENUTA") => CATEGORIE.filter((c) => c.tipo === tipo).reduce((a, c) => {
+    if (c.id === "ASSENZE_NON_PAGATE" && std) return a;
     const t = righe.filter((v) => v.categoria === c.id).reduce((x, v) => x + v.importo, 0);
     return a + (c.id === "ASSENZE_NON_PAGATE" ? Math.abs(t) : t);
   }, 0);
   return { pagato: somma("COMPETENZA"), tolto: somma("TRATTENUTA") };
+}
+
+/** Le due righe di totale della tabella delle voci: quello che si paga e quello che si toglie, per mese e da inizio anno (gli stessi del riassunto). */
+export function totaliVoci(voci: VoceMese[], mesi: string[]): { nome: string; perMese: (number | null)[]; anno: number }[] {
+  const anno = pagatoETolto(voci);
+  if (!anno) return [];
+  const per = mesi.map((m) => pagatoETolto(voci.filter((v) => v.mese === m)));
+  return [{ nome: "Totale pagato in busta", perMese: per.map((x) => x?.pagato ?? null), anno: anno.pagato }, { nome: "Totale tolto dalla busta", perMese: per.map((x) => x?.tolto ?? null), anno: anno.tolto }];
+}
+
+/** Ferie residue di tutte le station, busta per busta; oltre soglia e saldo negativo sono dell'ultima busta. Un mese senza righe manca, non è zero. */
+export function totaleAndamentoFerie(righe: { mese: string; ferie: number; oltre: number; negativi: number }[], mesi: string[], ultima: string | undefined) {
+  const di = (m: string | undefined, f: (r: (typeof righe)[number]) => number) => { const r = righe.filter((x) => x.mese === m); return r.length ? sommaDi(r, f) : null; };
+  return { perMese: mesi.map((m) => di(m, (r) => r.ferie)), oltre: di(ultima, (r) => r.oltre), negativi: di(ultima, (r) => r.negativi) };
 }
 
 // ───────────────────────── dopo le buste: cosa guardare, in fila ─────────────────────────

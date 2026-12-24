@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDateTime } from "@/lib/format";
 import { avvisa } from "@/lib/avvisi";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { useState } from "react";
@@ -27,6 +28,7 @@ import { CopiaMessaggio } from "../CopiaMessaggio";
 import type { RunSalvata } from "../settimanale/SettimanaleClient";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { IMPOSTAZIONI_PRESENZE, percorsoMenu } from "@/components/navModel";
 import { Esplodi } from "@/components/Esplodi";
 import { PassoDopo } from "@/components/PassoDopo";
 import { useAvvisoUscita } from "@/components/Percorso";
@@ -186,7 +188,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
         <>
           {messaggi.length > 0 && (
             <section>
-              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da sistemare, con la tabella dei casi." da="Il controllo di fine mese appena eseguito. Il nome nel saluto viene da Presenze → Configurazione." come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
+              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da sistemare, con la tabella dei casi." da={`Il controllo di fine mese appena eseguito. Il nome nel saluto viene da ${percorsoMenu("/presenze/configurazione", IMPOSTAZIONI_PRESENZE)}.`} come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </section>
           )}
@@ -249,6 +251,8 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot><tr className="border-t border-[#eef1f4] font-semibold"><td className="sticky left-0 whitespace-nowrap bg-surface-raised px-2 py-1.5">Totale</td>
+                    {giorni.map((d) => { const xs = conDelta.map(([, v]) => v.g.get(d)), t = somma(xs.map((c) => c?.tracking ?? 0)), z = somma(xs.map((c) => c?.zucchetti ?? 0)); return <td key={d} className="whitespace-nowrap px-1 text-center">{t || z ? `${n2(t)}/${n2(z)}` : ""}</td>; })}</tr></tfoot>
                 </table>
               </div>
             )}
@@ -285,6 +289,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
               <table className="table-base text-sm">
                 <thead><tr><th>Station</th><th>Tipo</th><th>Lavoratore</th><th>Dal–al</th><th>N. giorni</th></tr></thead>
                 <tbody>{esito.consecutivi.map((c, i) => <tr key={i}><td className="font-mono">{c.station}</td><td>{c.tipo}</td><td className="font-semibold">{c.lavoratore}</td><td>{ddmm(c.dal)}–{ddmm(c.al)}</td><td className="font-bold text-danger">{c.giorni}</td></tr>)}</tbody>
+                <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quanti(nConsec, "persona", "persone")}</td><td></td><td>la serie più lunga: {Math.max(...esito.consecutivi.map((c) => c.giorni))}</td></tr></tfoot>
               </table>
             </div>
           )}
@@ -294,6 +299,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
               <table className="table-base text-sm">
                 <thead><tr><th>Station</th><th>Domenica</th><th>Lavoratore</th></tr></thead>
                 <tbody>{seiDom.map((x, i) => <tr key={i}><td className="font-mono">{x.station}</td><td>{String(x.dom).padStart(2, "0")}/{mese.slice(5, 7)}</td><td>{x.nome}</td></tr>)}</tbody>
+                <tfoot><tr className="font-semibold"><td>Totale</td><td>{quanti(seiDom.length, "caso", "casi")}</td><td>{quanti(new Set(seiDom.map((x) => `${x.station}|${x.nome}`)).size, "persona", "persone")}</td></tr></tfoot>
               </table>
             </div>
           )}
@@ -310,11 +316,12 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
                 <tr key={r.id}>
                   <td>{r.a.slice(5, 7)}/{r.a.slice(0, 4)}</td><td>{r.nAlert}</td>
                   <td className={r.aperti ? "font-semibold text-warn" : "text-ok"}>{r.aperti}</td><td>{r.eseguitoDa}</td>
-                  <td>{new Date(r.eseguitoIl).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</td>
+                  <td>{fmtDateTime(r.eseguitoIl)}</td>
                   <td><Link className="font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${r.id}`}>Apri</Link></td>
                 </tr>
               ))}
             </tbody>
+            <tfoot><tr className="font-semibold"><td>Totale</td><td>{somma(runs.map((r) => r.nAlert))}</td><td>{somma(runs.map((r) => r.aperti))}</td><td>{quanti(runs.length, "controllo", "controlli")}</td><td></td><td></td></tr></tfoot>
           </table>
         )}
       </section>

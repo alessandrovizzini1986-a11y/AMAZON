@@ -1,13 +1,13 @@
 ---
 title: "Telepass e carte carburante"
 order: 14
-category: "Fatture"
-updated: "2026-11-03"
+category: "Soldi"
+updated: "2026-12-24"
 ---
 
-Ogni mese i pedaggi, l'Area C e i parcheggi dei furgoni (**Telepass**) e i rifornimenti con le carte carburante (**Q8**) vanno attribuiti a una delivery station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), a GLS o alla SEDE. Si fa tutto dal sito, nella sezione **Telepass e carburante**: trascini il file, controlli l'anteprima e scarichi l'Excel del mese, già nel formato che usa Alessandro.
+Ogni mese i pedaggi, l'Area C e i parcheggi dei furgoni (**Telepass**) e i rifornimenti con le carte carburante (**Q8**) vanno attribuiti a una delivery station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), a GLS o alla SEDE. Si fa tutto dal sito, nella sezione **Telepass e carburante**: trascini il file, controlli l'anteprima e scarichi l'Excel del mese, già nel formato che usa il titolare.
 
-I file restano **sul tuo PC**: il sito li legge nel browser; sul server vanno solo le anagrafiche, il nome del file e i totali per station.
+Con **Salva elaborazione** il sito tiene i totali per station; per il Q8 anche i rifornimenti uno per uno, per il Telepass anche gli accessi Area C con giorno e targa. I file che trascini restano su questo PC e, per 90 giorni, nell'archivio del sito.
 
 **Quando**: a inizio mese, sul mese appena chiuso (Telepass e Q8 sono due elaborazioni separate). Lo stato di ogni mese lo vedi in [/carburante-telepass](/carburante-telepass).
 
@@ -28,7 +28,7 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno at
 2. Trascinalo nella pagina. Nell'anteprima controlla: mese, numero di transazioni, totale e la griglia **station × settimana**.
 3. Guarda **prima di generare** il riquadro Anomalie:
    - **dispositivi non mappati** (NON MAPPATO): manca il dispositivo nella mappa → aggiungilo in TBusiness_carica_veicoli, reimporta l'anagrafica e rielabora;
-   - **ricondotti a GLS - CASTEL MAGGIORE**: nella mappa la STATION non è standard (es. VALERIO, VIZZINI); la regola li porta a GLS - CASTEL MAGGIORE, è normale, ma segnalali ad Alessandro se compaiono nomi nuovi;
+   - **ricondotti a GLS - CASTEL MAGGIORE**: nella mappa la STATION non è standard (es. un nome di persona); la regola li porta a GLS - CASTEL MAGGIORE, è normale, ma segnalali al titolare se compaiono nomi nuovi;
    - **righe fuori dal mese**: il CSV contiene giorni di un altro mese; restano nel file ma controlla di aver scaricato il periodo giusto.
 4. Sotto la griglia c'è il riquadro **Pedaggi, Area C e altro per station**: lo stesso totale diviso per voce (gli RMPP del mese stanno nei pedaggi). Serve a vedere il costo dell'Area C del mese senza aspettare il consuntivo contabile.
 5. Premi **Genera Excel** (`MM_Telepass_<Mese>_<AAAA>.xlsx`) e poi **Salva elaborazione**. Salvando, il sito tiene anche l'elenco degli accessi Area C del mese (giorno e targa: l'Area C si paga una volta al giorno): il riepilogo mese per mese è in [/carburante-telepass/area-c](/carburante-telepass/area-c).
@@ -44,7 +44,7 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno at
 
 ### Passo 4 — Consegna
 
-1. Manda ad Alessandro i due Excel del mese.
+1. Manda al titolare i due Excel del mese.
 2. Il foglio **ztlrimini** si riempie da solo se nel sito è stato caricato il file `TARGHE_ZTL_RIMINI_CESENA.xlsx` (dalla pagina Telepass o da Costi a fine mese: si carica una volta e resta salvato, va ricaricato quando si aggiungono permessi). Ci finiscono i permessi con **data di richiesta nel mese**; il loro importo (colonna NOTE) va nella colonna ZTL del foglio PVT, su DER2. Il foglio **RMPP** si riempie allo stesso modo dal file `RMPP_<MESE>_<AA>.xlsx` caricato nella pagina Telepass (il mese si legge dal nome del file; si possono trascinare più mesi insieme, e ricaricare un mese lo sostituisce). Il costo va nel **mese del file**, non nella data del passaggio; l'importo è IMPORTO DOVUTO (se vuoto: importo + spese − versato) e finisce nella colonna RMPP del PVT per station. Le righe con una DS che non è una nostra station (`#N/D`, vuota) non vengono sommate: la pagina le elenca. Salvando l'elaborazione, gli RMPP entrano nel costo Telepass del mese.
 3. In [/carburante-telepass](/carburante-telepass) il mese deve risultare "fatto" per Telepass e Q8.
 
@@ -53,7 +53,7 @@ Le carte con **DS vuoto o "Da verificare"** sono evidenziate in giallo: vanno at
 | File | Fogli | Note |
 |---|---|---|
 | Telepass | tabella **Toll** (una riga per transazione, colonna STATION, WEEK), **PVT** (somma Importo per station e settimana, con RMPP, ZTL e TOTALE), **ztlrimini**, **RMPP**, **Voci** (pedaggi, Area C e altro per station), **Area C** (un accesso per riga: giorno, targa, 7,50 €), **Anomalie** | gli importi sono negativi come nel CSV; TOTALE = −Totale + RMPP + ZTL |
-| Q8 | **Recap** (Imp. Scontato no IVA per station e settimana + giornaliero della station scelta), tabella **Q8_** (una riga per rifornimento, colonne STATION, AMZ, WEEK), **Anomalie** | le griglie sono a formule: se Alessandro vuole la pivot la aggiunge lui |
+| Q8 | **Recap** (Imp. Scontato no IVA per station e settimana + giornaliero della station scelta), tabella **Q8_** (una riga per rifornimento, colonne STATION, AMZ, WEEK), **Anomalie** | le griglie sono a formule: se il titolare vuole la pivot la aggiunge lui |
 
 ### Mesi elaborati fuori dal sito ([/carburante-telepass/storico](/carburante-telepass/storico))
 
@@ -76,5 +76,5 @@ Per i mesi lavorati a mano (prima del sito, o in emergenza) trascini i file già
 
 **Escalation**
 
-- STATION non standard nuova nella mappa, carte senza DS che non sai attribuire, dispositivi non mappati che non trovi in TBusiness → Alessandro.
-- Un file che il sito non riconosce → Alessandro, con il messaggio di errore.
+- STATION non standard nuova nella mappa, carte senza DS che non sai attribuire, dispositivi non mappati che non trovi in TBusiness → al titolare.
+- Un file che il sito non riconosce → al titolare, con il messaggio di errore.

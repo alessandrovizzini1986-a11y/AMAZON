@@ -1,8 +1,8 @@
 ---
 title: "Fatture Amazon: compilazione di fatt_2026"
 order: 6
-category: "Fatture"
-updated: "2026-12-11"
+category: "Amazon"
+updated: "2026-12-24"
 ---
 
 Ogni riga della sezione **"Dettagli fattura"** del PDF diventa una riga del foglio `fatt_2026`. Non si usa mai il "Riepilogo" in testa alla fattura: è aggregato per descrizione, non per giorno.
@@ -11,7 +11,7 @@ Ogni riga della sezione **"Dettagli fattura"** del PDF diventa una riga del fogl
 
 1. Le fatture nuove le scarica il **giro del portale** di ogni giorno ([Dati Amazon](/portale-amazon), preferito «FleetDSP – Giro portale»): legge i PDF, salva le righe e le mette nel riquadro **«Arrivate dal giro del portale»** in cima alla pagina, con Scarica Excel e Copia righe (poi passa al punto 3). Le fatture in revisione da Amazon non si importano finché non sono definitive. Trascina i PDF a mano solo per una fattura che il giro non ha preso (o rivista da Amazon con lo stesso numero): in alto leggi "ultima fattura registrata" e "prossimo numero da scaricare".
 2. Trascina tutti i PDF (o lo zip) nella pagina. Ogni file ha uno stato: **nuova**, **già presente** (esportata il … / presente in fatt_2026), **doppione nel caricamento**, **errore** (es. PDF non Amazon). Controlla la colonna **Delta** (importo PDF − somma righe): tra −3 e +3 € è normale, oltre compare "controllare". Guarda le descrizioni marcate **nuova**: vanno aggiunte al foglio MACROAREA.
-3. Premi **Scarica Excel** (foglio `righe` con le 16 colonne di fatt_2026) oppure **Copia righe** e incolla in fondo a `fatt_2026` dalla colonna DS. Le fatture entrano nel sito in quel momento, non quando trascini i PDF: finché non scarichi o copi, la pagina scrive «non ancora salvate» e te lo ricorda se esci. Da quel momento risultano "esportate": ricaricandole il sito le segna "già presente", così non si inseriscono due volte. Le fatture esportate ma non ancora viste in fatt_2026 sono elencate nel [registro](/fatture-amazon/registro) finché Alessandro non riallinea il file.
+3. Premi **Scarica Excel** (foglio `righe` con le 16 colonne di fatt_2026) oppure **Copia righe** e incolla in fondo a `fatt_2026` dalla colonna DS. Le fatture entrano nel sito in quel momento, non quando trascini i PDF: finché non scarichi o copi, la pagina scrive «non ancora salvate» e te lo ricorda se esci. Da quel momento risultano "esportate": ricaricandole il sito le segna "già presente", così non si inseriscono due volte. Le fatture esportate ma non ancora viste in fatt_2026 sono elencate nel [registro](/fatture-amazon/registro) finché il titolare non riallinea il file.
 4. **Non devi più ricaricare il tuo file sul sito.** Le righe importate restano nel registro. Quando ti serve il file aggiornato, in [Fatture → Stato](/fatture-amazon) premi **Scarica il file completo**: è un Excel con tutte le fatture dell'anno e tutte le righe nelle 16 colonne di `fatt_2026`, più l'elenco delle fatture e, in un foglio a parte, le righe di servizi dell'anno prima fatturati quest'anno (quelle vanno nel file dell'anno del servizio). La scheda **Controllo con il tuo file** resta, ma è facoltativa: serve solo se vuoi verificare che nel tuo Excel ci siano tutti i numeri.
 
 **I due formati di fattura**
@@ -48,7 +48,7 @@ Ogni riga della sezione **"Dettagli fattura"** del PDF diventa una riga del fogl
 | Totale (€) | numero | Dal PDF, IVA inclusa |
 | AVERE | numero | Imponibile: `=Totale-Importo IVA`. **Solo numeri**, mai nomi o testo |
 | MICROAREA | formula | `=SE.ERRORE(CERCA.VERT(Descrizione;MACROAREA!A:C;3;FALSO);"")` |
-| MACROAREA | formula | `=CERCA.VERT(Descrizione;MACROAREA!A:C;2;FALSO)`. Se dà #N/D, la descrizione è nuova: aggiungila al foglio `MACROAREA` con Alessandro, non scriverla a mano |
+| MACROAREA | formula | `=CERCA.VERT(Descrizione;MACROAREA!A:C;2;FALSO)`. Se dà #N/D, la descrizione è nuova: aggiungila al foglio `MACROAREA` con il titolare, non scriverla a mano |
 | WEEK | formula | `=NUM.SETTIMANA(Data;21)` (settimana ISO) |
 | MESE / ANNO | formula | `=MESE(Data)` / `=ANNO(Data)` |
 | Numero | testo | Numero fattura, uguale su tutte le righe della stessa fattura (es. `INV-IT3JDBF-0002484`) |

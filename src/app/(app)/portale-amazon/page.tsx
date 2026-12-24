@@ -10,6 +10,7 @@ import { ColonneAffiancate } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { giroDiOggi, impostazioniGiro, oggiRoma, requireGiro, rotteForecastSettimana, scadenzeGiro, statoDatiAmazon } from "@/lib/portale-sync/server";
 import { can, type Action } from "@/lib/rbac";
+import { puoAprire } from "@/components/navModel";
 import { Segnalibro } from "./Segnalibro";
 import { Esplodi } from "@/components/Esplodi";
 import { FileRecupero } from "./FileRecupero";
@@ -114,7 +115,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
     db.portaleImport.findMany({ where: { caricatoDaId: user.id, versioneEstrattore: { startsWith: "giro:" }, nomeFile: { startsWith: "Giro portale" } }, orderBy: { creatoIl: "desc" }, take: 5, select: { avvisi: true } }),
     giroDiOggi(oggi),
     // lo stesso elenco di Fatture → Importa, «Arrivate dal giro del portale»: qui solo quante sono, a chi le può prendere
-    can(user, "fatture.import") ? db.amazonInvoice.count({ where: DAL_GIRO }).catch(() => null) : Promise.resolve(undefined),
+    can(user, "fatture.import") && puoAprire(user, "/fatture-amazon/importa") ? db.amazonInvoice.count({ where: DAL_GIRO }).catch(() => null) : Promise.resolve(undefined),
     // gli stessi dati con cui il giro decide quali settimane di Harmony chiedere
     modoHarmonySito().then((m) => nelSitoPerIlGiro(oggi, m)),
     fatturatoFinoAl(oggi),

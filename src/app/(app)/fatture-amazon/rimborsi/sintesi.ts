@@ -81,3 +81,21 @@ export function fraseRimborsi(risposte: RispostaVoce[], recap: RecapVoce[], mese
   if (!si.length) return `Niente da rimborsare ${quando}: nessuna spesa e nessun rimborso.`;
   return `Sì: ${quando} Amazon ha rimborsato almeno quanto abbiamo speso.${parziali}`;
 }
+
+/** Per voce, cosa non si è riusciti a leggere (`caricaRimborsi`). Vuoto = si è letto tutto. */
+export type NonLette = Partial<Record<VoceRimborso, string>>;
+export type RigaExcel = (string | number | null)[];
+
+/**
+ * Le righe del foglio «Recap» dell'Excel. Una voce che in quel mese non si è letta tutta ha le celle vuote e dice perché
+ * nella colonna della fonte: uno zero scritto in un file si userebbe per una contestazione. `avviso` va in testa al foglio.
+ */
+export function righeRecapExcel(mesi: { mese: string; recap: RecapVoce[]; nonLette: NonLette }[]): { righe: RigaExcel[]; avviso: string | null } {
+  const righe = mesi.flatMap((m) => m.recap.flatMap((v) => Object.entries(v.perDs).map(([ds, c]): RigaExcel => {
+    const nonLetto = m.nonLette[v.voce];
+    return nonLetto ? [m.mese, ETICHETTA_VOCE[v.voce], ds, null, null, null, null, `Manca: non sono riuscito a leggere ${nonLetto}`]
+      : [m.mese, ETICHETTA_VOCE[v.voce], ds, c.costo, c.rimborsato, c.differenza, c.fatture.join(", "), v.notaCosto];
+  })));
+  const cosa = [...new Set(mesi.flatMap((m) => Object.values(m.nonLette)))];
+  return { righe, avviso: cosa.length ? `Attenzione: non sono riuscito a leggere ${elenco(cosa)}. Le celle vuote mancano, non sono zero: riscarica il file tra poco.` : null };
+}

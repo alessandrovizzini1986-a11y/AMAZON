@@ -1,8 +1,8 @@
 ---
 title: "Glossario"
 order: 18
-category: "Base"
-updated: "2026-12-17"
+category: "Il sito"
+updated: "2026-12-24"
 ---
 
 Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.
@@ -44,6 +44,7 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Tracking** | Fogli presenze delle station | I file con ore e giornate di ogni autista, SIC e STD separati: base delle stime dei costi. |
 | **Badgebox** | Timbrature GLS | L'app con cui il personale GLS timbra: il sito la confronta con le presenze per trovare chi non timbra. |
 | **Teste** | Persone | Numero di persone (per contratto o station), da non confondere con le ore o le giornate. |
+| **OS** | Operation Supervisor | Chi segue una station e ne corregge il tracking. Nei testi si trova anche «Ops» o «operations»: sono le stesse persone. |
 | **Rischio** | Punteggio di rischio delle assenze | Da 0 a 100: 50 = come tutte le station insieme, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste. |
 
 ### Sito

@@ -6,7 +6,7 @@
 const AREE: Record<string, string> = {
   archivio: "Archivio file", assistente: "Assistente", auth: "Accesso", carburante: "Carburante", carte: "Carte carburante",
   compliance: "Compliance", config: "Configurazione", consuntivo: "Consuntivo contabile", controlli: "Controlli", corsi: "Corsi",
-  costi: "Costi del personale", dpi: "DPI", export: "Esportazione", fatture: "Fatture", flotta: "Flotta", forecast: "Forecast",
+  costi: "Costo del personale", dpi: "DPI", export: "Esportazione", fatture: "Fatture", flotta: "Flotta", forecast: "Forecast",
   import: "Import", officine: "Officine", orders: "Ordini", organico: "Organico", personale: "Personale", portali: "Portali",
   presenze: "Presenze", richiesta: "Richieste di modifica", segnalibri: "Segnalibri", spedizioni: "Spedizioni GLS",
   telefoni: "Telefoni", telematica: "Telematica", telepass: "Telepass", training: "Training", user: "Utenti", vehicle: "Mezzi",

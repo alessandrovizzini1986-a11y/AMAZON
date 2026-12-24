@@ -8,10 +8,12 @@ import { proponiNotifiche, segnalaPronto } from "@/lib/avvisi";
 import Link from "next/link";
 import { Aiuto, DoveFinisce } from "./Aiuto";
 import { AIUTO } from "@/content/aiuto";
-import { accetta, archivia, riprendi, tuttiMeta } from "@/lib/archivioFile";
+import { accetta, archivia, LIMITI, riprendi, tuttiMeta } from "@/lib/archivioFile";
+import { doveRestaIlFile } from "@/domain/archivio/doveResta";
+import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 import { usePathname, useRouter } from "next/navigation";
 import { daFermare, stessaPagina, type DaNonCaricare, type Destinazione, type Riconosciuto } from "@/domain/riconosciFile";
-import { condividi as mandaAlSito, scaricaCondiviso } from "@/lib/fileCondivisi";
+import { condividi as mandaAlSito, MAX_CONDIVISO, scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
 
 /** Una riga di "Dall'archivio": file di questo PC, del sito, o di tutti e due. */
@@ -26,6 +28,7 @@ const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toLocaleString("it-IT"
  * (src/lib/archivioFile.ts) e va anche sul sito per 90 giorni (src/lib/fileCondivisi.ts): gli altri vedono chi ha
  * caricato cosa e lo riprendono con "Dall'archivio". riservato = lo vedono solo il super admin e chi sceglie lui.
  * archivio={false} = il file non resta da nessuna parte (per esempio fogli con password).
+ * Dove resta il file lo scrive la zona da sola (src/domain/archivio/doveResta.ts): nel testo e nell'aiuto non si ripete.
  */
 /** Indirizzo della pagina di destinazione con il file da caricare all'arrivo (?file=impronta&zona=titolo della zona). */
 export function indirizzoConFile(href: string, hash: string, zona: string) {
@@ -63,6 +66,8 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
 }) {
   const pagina = usePathname();
   const sulSito = archivio && !!condividi;
+  const voceAiuto = aiuto ? AIUTO[aiuto] : undefined;
+  const ilFile = doveRestaIlFile({ archivio, condividi, riservato, suoArchivio: voceAiuto?.dove === "CONDIVISO", giorniPc: LIMITI.giorni, mbPc: LIMITI.maxByte / 1024 / 1024, mbSito: MAX_CONDIVISO / 1024 / 1024 });
   const [drag, setDrag] = useState(false);
   const [larga, setLarga] = useState(false);
   useAvvisoUscita(lavoro);
@@ -178,9 +183,10 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
         </p>
       ) : (
         <>
-          <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{titolo}{aiuto && <Aiuto k={aiuto} />}</p>
-          {aiuto && AIUTO[aiuto] && <DoveFinisce tipo={AIUTO[aiuto].dove} />}
+          <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{titolo}{aiuto && <Aiuto k={aiuto} file={ilFile} />}</p>
           <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
+          {voceAiuto && <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-ink-muted">{voceAiuto.dove === "CONDIVISO" ? "Il file:" : "I dati letti:"} <DoveFinisce tipo={voceAiuto.dove} /></p>}
+          {ilFile && <p className="max-w-xl text-xs text-ink-muted">Il file {ilFile}</p>}
         </>
       )}
       <input ref={input} type="file" multiple={multiple} accept={accept} className="hidden" onChange={(e) => { void usa([...(e.target.files ?? [])]); e.target.value = ""; }} />
@@ -214,7 +220,7 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
       )}
       {elenco && (
         <div className="w-full max-w-2xl rounded-control border border-line bg-surface-raised p-3 text-left text-sm">
-          {elenco.length === 0 ? <p className="text-ink-muted">Nessun file adatto nell&apos;archivio. I file che trascini restano su questo PC 120 giorni{sulSito ? " e sul sito 90" : ""}.</p> : (
+          {elenco.length === 0 ? <p className="text-ink-muted">Nessun file adatto nell&apos;archivio. I file che trascini restano su questo PC {LIMITI.giorni} giorni{sulSito ? ` e sul sito ${GIORNI_CONDIVISI}` : ""}.</p> : (
             <>
               <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
                 {elenco.map((x) => (

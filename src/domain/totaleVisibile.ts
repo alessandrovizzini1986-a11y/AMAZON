@@ -20,3 +20,31 @@ export function coppieTotale(etichette: string[], celle: { testo: string; colSpa
   });
   return out;
 }
+
+/**
+ * Quali righe del piede sono totali: con Amazon e GLS nello stesso elenco sono due («Totale Amazon», «Totale GLS») e nella
+ * striscia vanno tutte, ognuna con la sua etichetta. `primeCelle` = la prima cella di ogni riga del piede.
+ */
+export const righeDiTotale = (primeCelle: string[]): number[] => primeCelle.flatMap((c, i) => (eTotale(c) ? [i] : []));
+
+type Misura = { top: number; bottom: number };
+/**
+ * La striscia serve? Sì quando la tabella è sullo schermo e il suo totale non si vede ancora. `basso` = dove finisce la
+ * parte di schermo libera. Una tabella dentro un riquadro che scorre (`riquadro`) si vede solo dentro il riquadro: il
+ * totale è nascosto anche se sta sotto il suo bordo, e quando il riquadro è salito oltre metà schermo la striscia sparisce,
+ * per non coprire quello che c'è sotto.
+ */
+export function totaleNascosto({ tabella, totale, riquadro, basso }: { tabella: Misura; totale: { top: number }; riquadro?: Misura | null; basso: number }): boolean {
+  const top = Math.max(tabella.top, riquadro?.top ?? -Infinity), bottom = Math.min(tabella.bottom, riquadro?.bottom ?? Infinity);
+  return top < basso - 80 && bottom > basso / 2 && totale.top > Math.min(basso, riquadro?.bottom ?? Infinity);
+}
+
+/**
+ * Dove scorrere per portare il totale a metà: prima dentro il riquadro (`riquadro` = nuovo scrollTop, null se non c'è),
+ * poi la pagina, contando di quanto la riga si è già spostata scorrendo il riquadro.
+ */
+export function versoIlTotale({ totale, riquadro, pagina }: { totale: { top: number }; riquadro?: { top: number; altezza: number; scroll: number; scrollMax: number } | null; pagina: { scroll: number; altezza: number } }): { riquadro: number | null; pagina: number } {
+  const r = riquadro ? Math.min(riquadro.scrollMax, Math.max(0, riquadro.scroll + totale.top - riquadro.top - riquadro.altezza / 2)) : null;
+  const top = totale.top - (riquadro && r !== null ? r - riquadro.scroll : 0);
+  return { riquadro: r, pagina: Math.max(0, pagina.scroll + top - pagina.altezza / 2) };
+}

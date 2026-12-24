@@ -19,7 +19,7 @@ import { elencoCompleto, impostaSituazione, mostraCodici, salvaCensimento } from
 import { conSituazione, RIGHE_SUBITO, STATIONS, type Riepilogo, type RigaStation, type SimVista, type TelVista } from "./riepilogo";
 import { sintesiTelefoni } from "./sintesi";
 
-const PROV = { tutte: "Tutte", wind: "Wind: tutte quelle a canone", abbinate: "Wind e censimento", soloWind: "Solo Wind: paghiamo, non censite", soloCens: "Solo censimento: non a canone Wind" } as const;
+const PROV = { tutte: "Tutte", wind: "Wind: tutte quelle a canone", abbinate: "Wind e file delle station", soloWind: "Solo Wind: paghiamo, non sono nei file delle station", soloCens: "Solo nei file delle station: non a canone Wind" } as const;
 type Prov = keyof typeof PROV;
 const it = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const BADGE: Record<Situazione, string> = { ASSEGNATO: "badge-ok", ROTAZIONE: "badge-ok", SCORTA: "badge-neutral", ATTIVO: "badge-neutral", DISMESSO: "badge-warn" };
@@ -192,7 +192,7 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
         }
         let tot = 0;
         for (const s of fogli) { const r = righeLocali(f.name, s, (await matriceFoglio(buf, s)) as never); tot += r.length; locali.push(...r.map((x) => ({ ...x, rango: rangoFoglio(f.name, s) }))); }
-        out.push(tot ? `${f.name}: censimento, ${tot} righe` : `${f.name}: nessuna riga con IMEI, ICCID o numero`);
+        out.push(tot ? `${f.name}: file delle station, ${tot} righe` : `${f.name}: nessuna riga con IMEI, ICCID o numero`);
       } catch (e) { out.push(`${f.name}: ${(e as Error).message}`); }
     }
     setMsg(out);
@@ -246,17 +246,17 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
     <div className="flex flex-col gap-5">
       {/* in testa: i numeri che contano e un grafico; tutto il resto si apre (titolare 18/12/2026) */}
       <section className="card p-4 md:p-5" aria-label="Telefoni e SIM in sintesi">
-        <h2 className="mb-1 text-[19px] font-semibold">Quanti telefoni e quante SIM abbiamo<Guida cosa="I numeri che contano su telefoni e SIM: quanti sono attivi, quante SIM paghiamo senza sapere dove sono, quanti non hanno una station. Sotto, i telefoni attivi station per station." da={DA_FILE} come="Attivi = tutto tranne i dismessi (rotti, restituiti, spediti, smarriti, da cessare). Non censita = è nel file Wind ma in nessun file delle station. Senza station = nessun file dice in che station è. Sono gli stessi conti della tabella «Telefoni attivi per station» e dell'elenco, più sotto." perche="Per vedere subito la situazione senza aprire le tabelle: ogni numero apre l'elenco già filtrato." /></h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Quanti telefoni e quante SIM abbiamo<Guida cosa="I numeri che contano su telefoni e SIM: quanti sono attivi, quante SIM paghiamo senza sapere dove sono, quanti non hanno una station. Sotto, i telefoni attivi station per station." da={DA_FILE} come="Attivi = tutto tranne i dismessi (rotti, restituiti, spediti, smarriti, da cessare). Fuori dai file delle station = è nel file Wind ma nessuna station ce l'ha nel suo file. Senza station = nessun file dice in che station è. Sono gli stessi conti della tabella «Telefoni attivi per station» e dell'elenco, più sotto." perche="Per vedere subito la situazione senza aprire le tabelle: ogni numero apre l'elenco già filtrato." /></h2>
         <p className="mb-3 text-xs text-ink-muted">Ultimo caricamento: <Aggiornato il={aggiornatoIl} prefisso="" vecchioDopo={40} />.{puoCaricare && <> Hai i file nuovi? <a className="text-brand underline" href="#carica">Caricali in fondo alla pagina</a>.</>}</p>
         {S.vuoto && <p className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non è ancora stato caricato nessun file: i numeri qui sotto mancano, non sono a zero. {puoCaricare ? <a className="font-semibold underline" href="#carica">Carica il file Wind e i file delle station</a> : "Li carica chi gestisce telefoni e SIM."}</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Kpi vai={() => apri({ scheda: "tel", sit: "attivi" })} titolo="Telefoni attivi" valore={S.vuoto ? null : R.telAttivi}
-            nota={S.vuoto ? "nessun file caricato" : `${num(R.telWind)} a noleggio Wind (${num(R.telWindNonCensiti)} non censiti) · ${num(R.telDismessi)} dismessi`}
+            nota={S.vuoto ? "nessun file caricato" : `${num(R.telWind)} a noleggio Wind (${num(R.telWindNonCensiti)} non sono nei file delle station) · ${num(R.telDismessi)} dismessi`}
             guida={{ cosa: "I telefoni in uso o pronti all'uso.", come: "Tutti i telefoni tranne quelli segnati come dismessi (rotti, restituiti, smarriti). Se per Wind è attivo, conta come attivo.", perche: "Per sapere quanti telefoni abbiamo davvero. Sotto vedi quanti sono a noleggio Wind e quanti dismessi. Il numero apre l'elenco dei telefoni attivi." }} />
           <Kpi vai={() => apri({ scheda: "sim", sit: "attivi" })} titolo="SIM attive" valore={S.vuoto ? null : R.simAttive}
             nota={S.vuoto ? "nessun file caricato" : `su ${num(R.sim)} SIM in elenco · ${num(S.simDismesse)} dismesse`}
             guida={{ cosa: "Le SIM in uso o pronte all'uso.", come: "Tutte le SIM tranne quelle segnate come dismesse. Se per Wind la linea è attiva, non conta come dismessa. Le correzioni fatte a mano vincono.", perche: "Per sapere quante SIM abbiamo davvero in giro. Il numero apre l'elenco delle SIM attive." }} />
-          <Kpi vai={() => apri({ scheda: "sim", prov: "soloWind", sit: "tutti" })} titolo="SIM Wind non censite" valore={S.vuoto ? null : R.simWindNonCensite} tono={R.simWindNonCensite > 0 ? "text-warn" : ""}
+          <Kpi vai={() => apri({ scheda: "sim", prov: "soloWind", sit: "tutti" })} titolo="SIM Wind che non sono nei file delle station" valore={S.vuoto ? null : R.simWindNonCensite} tono={R.simWindNonCensite > 0 ? "text-warn" : ""}
             nota={S.vuoto ? "nessun file caricato" : R.simWindNonCensite > 0 ? "paghiamo ma non sappiamo dove sono: da cercare o cessare" : "tutte le SIM che paghiamo a Wind sono in un file delle station"}
             guida={{ cosa: "SIM che paghiamo ma che nessuna station ha nel suo file.", come: "SIM del file Wind non trovate in nessun file delle station.", perche: "Ognuna è un costo senza padrone: va cercata oppure cessata. Il numero apre l'elenco di queste SIM." }} />
           <Kpi vai={() => apri({ scheda: S.senzaStation.telefoni >= S.senzaStation.sim ? "tel" : "sim", st: "?", sit: "attivi" })} titolo="Attivi senza station" valore={S.vuoto ? null : S.senzaStation.telefoni + S.senzaStation.sim} tono={S.senzaStation.telefoni + S.senzaStation.sim > 0 ? "text-warn" : ""}
@@ -377,17 +377,17 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
           {err && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{err}</p>}
           {anteprima && (
             <section ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 outline-none md:p-5">
-              <NonAncoraSalvato bottone="Salva e sostituisci il censimento" piu={anteprima.file.length > 1} />
+              <NonAncoraSalvato bottone="Salva e sostituisci i file" piu={anteprima.file.length > 1} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{lavoro ? "Salvo…" : "Salva e sostituisci il censimento"}</button>
+                <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{lavoro ? "Salvo…" : "Salva e sostituisci i file"}</button>
                 <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setAnteprima(null); setMsg([]); }}>Annulla</button>
                 <Aiuto k="telefoni.salva" />
               </div>
-              <h2 className="mb-2 mt-4 text-[19px] font-semibold">Anteprima<Guida cosa="Il risultato dell'abbinamento tra il file Wind e i file delle station appena letti, prima di salvarlo." da="I file che hai appena trascinato: non sono ancora salvati." come="SIM e telefoni del file Wind si cercano nei file delle station: chi c'è è «trovato», chi manca è «non censito». Quelli che stanno solo nei file delle station sono contati a parte." perche="Per controllare i numeri prima di sostituire l'elenco salvato." /></h2>
+              <h2 className="mb-2 mt-4 text-[19px] font-semibold">Anteprima<Guida cosa="Il risultato dell'abbinamento tra il file Wind e i file delle station appena letti, prima di salvarlo." da="I file che hai appena trascinato: non sono ancora salvati." come="SIM e telefoni del file Wind si cercano nei file delle station: chi c'è è «trovato», chi manca è contato come «non è nei file delle station». Quelli che stanno solo nei file delle station sono contati a parte." perche="Per controllare i numeri prima di sostituire l'elenco salvato." /></h2>
               <table className="table-base text-sm" data-tabella-intera><tbody>
-                <tr><td>SIM nel file Wind</td><td className="text-right font-mono">{anteprima.esito.riepilogo.simWind}</td><td className="text-xs text-ink-muted">{anteprima.esito.riepilogo.simWindTrovate} trovate nei file delle station, {anteprima.esito.riepilogo.simWindSenzaCensimento} non censite</td></tr>
+                <tr><td>SIM nel file Wind</td><td className="text-right font-mono">{anteprima.esito.riepilogo.simWind}</td><td className="text-xs text-ink-muted">{anteprima.esito.riepilogo.simWindTrovate} trovate nei file delle station, {anteprima.esito.riepilogo.simWindSenzaCensimento} no</td></tr>
                 <tr><td>SIM solo nei file delle station</td><td className="text-right font-mono">{anteprima.esito.riepilogo.simSoloCensimento}</td><td className="text-xs text-ink-muted">non sono a canone Wind: cessate, restituite o di altri contratti</td></tr>
-                <tr><td>Telefoni nel file Wind</td><td className="text-right font-mono">{anteprima.esito.riepilogo.telWind}</td><td className="text-xs text-ink-muted">{anteprima.esito.riepilogo.telWindTrovati} trovati, {anteprima.esito.riepilogo.telWindSenzaCensimento} non censiti</td></tr>
+                <tr><td>Telefoni nel file Wind</td><td className="text-right font-mono">{anteprima.esito.riepilogo.telWind}</td><td className="text-xs text-ink-muted">{anteprima.esito.riepilogo.telWindTrovati} trovati nei file delle station, {anteprima.esito.riepilogo.telWindSenzaCensimento} no</td></tr>
                 <tr><td>Telefoni solo nei file delle station</td><td className="text-right font-mono">{anteprima.esito.riepilogo.telSoloCensimento}</td><td className="text-xs text-ink-muted">di proprietà, di altri noleggi o restituiti</td></tr>
                 <tr><td>SIM con PIN / PUK</td><td className="text-right font-mono">{anteprima.esito.riepilogo.simConPin} / {anteprima.esito.riepilogo.simConPuk}</td><td /></tr>
               </tbody></table>

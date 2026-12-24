@@ -1,3 +1,4 @@
+import { fmtDateTime } from "@/lib/format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -29,7 +30,7 @@ export default async function EsecuzionePage({ params }: { params: Promise<{ id:
         backLabel="Torna al controllo"
         pagina="/presenze/esecuzioni" poi={run.tipo === "SETTIMANALE" ? "controllo settimanale salvato" : "controllo di fine mese salvato"}
         title={`${run.station ?? "Tutte le station"} · ${ddmm(run.periodoDa)}–${ddmm(run.periodoA)}/${run.periodoA.getUTCFullYear()}`}
-        subtitle={`Eseguito da ${run.eseguitoDa} il ${run.eseguitoIl.toLocaleString("it-IT")} · ${run.risultati.length} righe, ${aperti} ancora aperte`}
+        subtitle={`Eseguito da ${run.eseguitoDa} il ${fmtDateTime(run.eseguitoIl)} · ${run.risultati.length} righe, ${aperti} ancora aperte`}
       />
       {run.risultati.length === 0 ? (
         <p className="card p-6 text-sm text-ink-muted">Nessuna anomalia in questa esecuzione.</p>

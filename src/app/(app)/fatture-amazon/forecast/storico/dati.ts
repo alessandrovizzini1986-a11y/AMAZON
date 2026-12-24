@@ -1,11 +1,11 @@
 import "server-only";
-import { dsAmazon } from "@/domain/fatture/fatturato";
 import { db } from "@/lib/db";
-import { calibra, finestra, type Calibrazione, type RigaCalibrazione } from "@/domain/forecast/tariffe";
+import { calibra, finestra, type Calibrazione } from "@/domain/forecast/tariffe";
 import { reale, realeGiorni } from "@/domain/forecast/previsione";
 import { addGiorni, chiusa, fatturataTutta, inizioSettimana, numeroSettimana } from "@/domain/forecast/settimane";
 import { precisione, storico, ultimaVersione, type PuntoVersione, type Precisione } from "@/domain/forecast/storico";
 import { versioniForecast } from "@/lib/forecastVersioni";
+import { lettureForecast } from "@/lib/forecast/letture";
 import { calibraPrima, righePerSettimana } from "../dati";
 
 export type DatiStorico = {
@@ -20,15 +20,12 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
   const prima = (await db.forecastRoute.aggregate({ _min: { data: true } }))._min.data?.toISOString().slice(0, 10) ?? null;
   const primaData = prima !== null && prima < addGiorni(oggi, -14) ? prima : addGiorni(oggi, -14);
   const daQuando = addGiorni(inizioSettimana(primaData), -7 * (n + 8));
-  const [vers, rotte, veicoli, linee, stationsDb] = await Promise.all([
+  const [vers, { rotte: righeFc, righe }, veicoli, stationsDb] = await Promise.all([
     versioniForecast(),
-    db.forecastRoute.findMany({ select: { fileId: true, data: true, station: true, cycle: true, classe: true, routes: true } }),
+    lettureForecast(daQuando),
     db.vehicle.groupBy({ by: ["stationId", "stato"], where: { stato: { in: ["ATTIVO", "SOSTITUTIVO", "IN_OFFICINA"] } }, _count: { _all: true } }),
-    db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(daQuando + "T00:00:00Z") } }, select: { ds: true, data: true, classe: true, quantita: true, avere: true } }),
     db.station.findMany({ select: { id: true, code: true } }),
   ]);
-  const righeFc = rotte.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes }));
-  const righe: RigaCalibrazione[] = linee.map((l) => ({ ds: dsAmazon(l.ds), data: l.data.toISOString().slice(0, 10), classe: l.classe, quantita: l.quantita, avere: Number(l.avere) }));
   const calOggi = calibra(righe, finestra(righe, n, oggi));
   // i conti su una settimana sola (calibrazione di una settimana chiusa, fatturato) si fanno sulle righe di quelle settimane: stesso risultato
   const sett = righePerSettimana(righe);

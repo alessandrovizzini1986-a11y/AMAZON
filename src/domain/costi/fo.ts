@@ -87,6 +87,9 @@ export function leggiZtl(righe: unknown[][]): PermessoZtl[] {
   });
 }
 
+/** Il messaggio quando il file trascinato non ha la tabella dei permessi: lo stesso in Costi a fine mese e in Telepass. */
+export const nonEFileZtl = (nome: string) => `${nome}: non trovo la tabella dei permessi (servono le colonne ZTL e TARGA). Non è il file ZTL giusto.`;
+
 /** Nome del foglio come nel file F.O.: "AMZ Ott 2026". */
 const MESI_FO = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
 export const foglioFO = (mese: string) => `AMZ ${MESI_FO[Number(mese.slice(5, 7)) - 1]} ${mese.slice(0, 4)}`;

@@ -58,7 +58,7 @@ export function passiOperations({ nome, stations }: { nome: string; stations: st
       id: "verifica", bersaglio: "ops-verifica", pagina: VERIFICA, titolo: "Fai la verifica",
       testo: [
         "Scegli il mese e fino a che giorno controllare, poi premi «Fai la verifica». Il sito legge i tuoi file, li confronta con i pacchi di Amazon e controlla le ore.",
-        "Ci mette qualche secondo. I file restano sul tuo computer: al sito arriva solo l'elenco degli errori.",
+        "Ci mette qualche secondo. Il controllo si fa sul tuo computer: il sito tiene l'elenco degli errori.",
       ],
     },
     {

@@ -1,8 +1,8 @@
 ---
 title: "Multe: albero decisionale e template mail"
 order: 4
-category: "Multe"
-updated: "2026-10-27"
+category: "Mezzi"
+updated: "2026-12-24"
 ---
 
 Il tipo di contratto decide a chi scrivi e se alleghi il verbale. Prima di inviare, controlla la riga della tabella: destinatari e allegato devono coincidere.
@@ -17,7 +17,7 @@ Il tipo di contratto decide a chi scrivi e se alleghi il verbale. Prima di invia
 | Non imputabile | Driver non identificabile, dati non forniti | Metodo = "NO - Costo Aziendale", motivo DATI PERSONALI | Nessuna mail | | | |
 | Verbale arrivato a casa del driver (mezzo a breve termine) | Te lo gira il responsabile station, non Sanzioni | Procedura della sezione 4b | Tesoreria + ps.payroll o Driver PS | | Sì | GP626KV |
 | Mancato pagamento pedaggio (RMPP) | Lettera Autostrade/concessionaria, non è un verbale | Procedura della sezione 4c | Tesoreria | | | |
-| Ricorso richiesto | Il driver lo chiede | Passa ad Alessandro | | | | |
+| Ricorso richiesto | Il driver lo chiede | Passa al titolare | | | | |
 
 **Template A: richiesta nominativo alla station** (inoltro della mail Sanzioni)
 
@@ -32,7 +32,7 @@ Oggetto: `I: (40689) TARGA GS587JN - VERBALE N. V4681055 /2026 - AMAZON` (lascia
 Oggetto: `R: (40689) TARGA GS587JN - VERBALE N. V4681055 /2026 - AMAZON` · TO: ADE IT SANZIONI CDS DL; ADE IT OPERATIONS AMZ PS DL · CC: Simona Negri; Valerio Solito
 
 > Buongiorno, \
-> richiedo trattenuta in busta per Russo Giovanni CTI DER1 \
+> richiedo trattenuta in busta per Rossi Mario CTI DER1 \
 > in attesa di riscontro \
 > grazie
 
@@ -82,10 +82,10 @@ Oggetto: `Richiesta addebito verbale <n. verbale 1> - <n. verbale 2>` · TO: ps.
 
 > Buongiorno, \
 > la presente per richiedere i seguenti addebiti in busta paga alle seguenti risorse DLO2: \
-> Steven Perez: \
+> Rossi Mario: \
 > • €79,90 per verbale n° V/3835Z/2025 (vedi allegato, il verbale è stato pagato da nostra tesoreria) \
 > • €66,10 per verbale n° 2025/R2147 (vedi allegato, il verbale è stato pagato da nostra tesoreria) \
-> Carlo Prestori: \
+> Bianchi Luca: \
 > • €136,90 per verbale n° V/12230R/2025 (vedi allegato, il verbale è stato pagato da nostra tesoreria) \
 > Resto in attesa di riscontro \
 > Buon lavoro

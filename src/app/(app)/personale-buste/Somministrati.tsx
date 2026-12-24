@@ -8,6 +8,7 @@ import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { fogliDiFile } from "@/lib/telepass/ztl";
 import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_STD, riepilogoStd, tariffeMedie, type ContrattoStd } from "@/domain/personale/std";
+import { quante, sommaDi } from "@/domain/righeTotale";
 import { caricaQueryStd } from "./actions";
 import { spacchetta, type Pacco } from "./pacco";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
@@ -121,6 +122,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
                 <td className={td + " font-medium"}>{nomeSt(r.station)}</td><td className={tdn}>{r.attivi}</td><td className={tdn}>{r.tempoPieno || ""}</td><td className={tdn}>{r.indeterminato || ""}</td><td className={tdn}>{r.prorogati || ""}</td><td className={tdn + (r.scadono ? " font-semibold" : "")}>{r.scadono || ""}</td><td className={tdn}>{r.cessati || ""}</td>
               </tr>
             ))}</tbody>
+            {riep.length > 1 && <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={tdn}>{tot.attivi}</td><td className={tdn}>{sommaDi(riep, (r) => r.tempoPieno)}</td><td className={tdn}>{sommaDi(riep, (r) => r.indeterminato)}</td><td className={tdn}>{sommaDi(riep, (r) => r.prorogati)}</td><td className={tdn}>{tot.scadono}</td><td className={tdn}>{tot.cessati}</td></tr></tfoot>}
           </table>
         </div>
       )}
@@ -159,6 +161,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
                     </tr>
                   );
                 })}</tbody>
+                <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={td}></td><td className={td}>{quante(lista.length, "contratto", "contratti")}</td><td className={tdn}></td><td className={td}></td><td className={td}></td><td className={tdn}></td><td className={td}></td><td className={td}></td><td className={tdn}></td></tr></tfoot>
               </table>
             </div>
           )}
@@ -167,7 +170,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
       {/* in fondo, in una riga: la pagina si apre per leggere, il file arriva una volta al mese (l'anteprima e l'esito vengono in vista da soli) */}
       <div id="std-carica" className="flex scroll-mt-28 flex-col gap-3">
         <Dropzone compatta riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
-          testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
+          testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Codici fiscali e indirizzi, che nel file ci sono, il sito non li salva.</>} />
         {msg && <p ref={esito} tabIndex={-1} role="status" className="scroll-mt-24 text-sm font-medium outline-none">{msg}</p>}
         {attesa && confronto && (
           <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">

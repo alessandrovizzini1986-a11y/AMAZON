@@ -95,19 +95,21 @@ export async function settimaneHarmonyNelSito(oggi: string): Promise<SettimanaNe
   const dal = indietro(domenicaDi(oggi), 7 * SETTIMANE_INDIETRO);
   const [imp, reg, giorni] = await Promise.all([
     db.harmonyImport.groupBy({ by: ["stazione", "settimana"], where: { settimana: { gte: dal } }, _max: { estrattoIl: true } }),
-    db.portaleSyncPeriodo.findMany({ where: { fonte: "harmony", periodo: { gte: dal }, esito: { in: ["ok", "vuoto"] } }, select: { stazione: true, periodo: true, aggiornatoIl: true, errore: true } }),
+    // solo le letture andate bene: se la rilettura di una settimana già letta fallisce, la riga resta «ok» con l'errore annotato e
+    // la data è quella del tentativo fallito, che non è una lettura (la settimana sembrerebbe chiusa e non si rileggerebbe più).
+    // Quando è stata letta bene lo dice comunque il file salvato (`HarmonyImport`)
+    db.portaleSyncPeriodo.findMany({ where: { fonte: "harmony", periodo: { gte: dal }, esito: { in: ["ok", "vuoto"] }, errore: null }, select: { stazione: true, periodo: true, aggiornatoIl: true } }),
     db.harmonyGiorno.findMany({ where: { data: { gte: dal } }, select: { data: true, stazione: true, provvisorie: true, daVerificare: true, swaMancanti: true } }),
   ]);
   const m = new Map<string, SettimanaNelSito>();
   const riga = (stazione: string, domenica: string) => m.get(`${stazione}|${domenica}`) ?? m.set(`${stazione}|${domenica}`, { stazione, domenica, lettaIl: null, aperti: 0 }).get(`${stazione}|${domenica}`)!;
   const giornoRoma = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
-  // `bene` = la lettura è andata a buon fine (nel registro un errore annotato dopo non conta come letta oggi)
-  const letta = (r: SettimanaNelSito, quando: Date | null, bene = true) => {
+  const letta = (r: SettimanaNelSito, quando: Date | null) => {
     const t = quando?.toISOString() ?? null; if (t && (!r.lettaIl || t > r.lettaIl)) r.lettaIl = t;
-    if (quando && bene && giornoRoma(quando) === oggi) r.lettaOggi = true;
+    if (quando && giornoRoma(quando) === oggi) r.lettaOggi = true;
   };
   for (const i of imp) for (const st of i.stazione.split(",")) letta(riga(st, i.settimana), i._max.estrattoIl);
-  for (const r of reg) letta(riga(r.stazione, r.periodo), r.aggiornatoIl, !r.errore);
+  for (const r of reg) letta(riga(r.stazione, r.periodo), r.aggiornatoIl);
   for (const g of giorni) if (g.provvisorie > 0 || g.daVerificare > 0 || g.swaMancanti) riga(g.stazione, domenicaDi(g.data)).aperti++;
   return [...m.values()];
 }

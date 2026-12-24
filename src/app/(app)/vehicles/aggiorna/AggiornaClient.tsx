@@ -146,7 +146,7 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
       </section>
 
       <Dropzone titolo="File della flotta" tipi={["lista-targhe", "fattura-europcar"]} aiuto="flotta.aggiorna.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
-        testo={<>Trascina la <b>Lista Targhe</b> e, se le hai, le <b>fatture dei noleggiatori</b>. Il tipo si riconosce dal contenuto; i file non si salvano.</>} />
+        testo={<>Trascina la <b>Lista Targhe</b> e, se le hai, le <b>fatture dei noleggiatori</b>. Il tipo si riconosce dal contenuto.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}

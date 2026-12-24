@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { registroCompletezza } from "@/lib/completezza";
-import { DOMINIO, fraseMese, type IdDominio } from "@/domain/completezza";
+import { fraseMese, hrefBuco, type IdDominio } from "@/domain/completezza";
 import { etichettaMese } from "@/lib/mesi";
 
 /**
@@ -19,7 +19,7 @@ export async function MeseIncompleto({ mesi, domini, cosa = "i numeri di questo 
         <p key={m} className="mb-1 last:mb-0">
           <b>{etichettaMese(m).replace(/^./, (c) => c.toUpperCase())} non è completo</b>, quindi {cosa} sono parziali o stimati:{" "}
           {frasi.map((f, i) => (
-            <span key={f.dominio}>{i > 0 && " · "}<Link className={`underline ${f.stato === "mancante" ? "text-danger" : ""}`} href={DOMINIO[f.dominio].href}>{f.testo}</Link></span>
+            <span key={f.dominio}>{i > 0 && " · "}<Link className={`underline ${f.stato === "mancante" ? "text-danger" : ""}`} href={hrefBuco(f.dominio, m)}>{f.testo}</Link></span>
           ))}.
         </p>
       ))}

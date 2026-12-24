@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
+import { PageHeader } from "@/components/ui";
 import { getPiano } from "@/lib/training/piano";
 import { avanzamentoPercorso, dataLunga, giornoDiOggi, moduloSuperato } from "@/domain/training/piano";
 import { extraPerGiorno, oggiRoma, soggetto, statoUtente } from "./dati";
@@ -22,6 +23,7 @@ export default async function TrainingHome({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader pagina="/training" title={sogg.seStesso ? "Il mio training" : `Il training di ${sogg.nome}`} subtitle="Il percorso giorno per giorno: apri un giorno per vedere le attività e segnare quelle fatte." />
       {/* avanzamento sempre in vista sotto la barra del sito */}
       <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur md:top-[68px] md:-mx-8 md:px-8">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -44,7 +46,7 @@ export default async function TrainingHome({ searchParams }: { searchParams: Pro
         <section className="card overflow-hidden">
           <div className="bg-info-soft px-5 py-6 md:px-8 md:py-8">
             <p className="text-sm font-semibold uppercase tracking-wide text-info">Si parte</p>
-            <h1 className="mt-1 text-[26px] font-bold leading-tight md:text-[32px]">{dataLunga(g1.date)} alle 9:00</h1>
+            <p className="mt-1 text-[26px] font-bold leading-tight md:text-[32px]">{dataLunga(g1.date)} alle 9:00</p>
             <p className="mt-2 max-w-2xl text-ink-muted">{piano.giorni.length} giorni, {av.totali} attività, {piano.moduli.length} moduli. Il primo giorno: {g1.title.toLowerCase()}.</p>
           </div>
           <div className="flex flex-wrap gap-3 px-5 py-4 md:px-8">

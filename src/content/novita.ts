@@ -38,9 +38,9 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     // panoramiche per area (titolare 16 e 17/12/2026): subito dopo il benvenuto, per chi le vede
     panoramiche && {
       id: "novita-panoramica", bersaglio: null, titolo: "Una schermata per area",
-      testo: ["Quando entri atterri su «Come sta andando?»: quattro numeri, un grafico e una porta per ogni area. In Oggi → Panoramica per area ci sono sette schede: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati, Station.",
+      testo: ["Quando entri si apre «In breve», con le risposte su rotte, furgoni e persone. Il passo dopo è Oggi → Panoramica per area: comincia da «Come sta andando?», con quattro numeri e un grafico, e ha sette schede: Azienda, Soldi, Persone, Mezzi, Rotte e qualità, Controlli e dati, Station.",
         "Ogni scheda risponde a una domanda; sotto ogni grafico «Vedi i numeri» apre la stessa cosa in tabella, e in fondo ci sono le pagine di sempre, in ordine di domanda. Nei Soldi puoi scegliere una station e toccare un mese: tutta la pagina segue.",
-        "Sul telefono i pulsanti in basso aprono la panoramica del loro gruppo, dove c'è; su PC è la prima riga di ogni menu, «In una schermata». Il Cruscotto resta a un tocco, in Oggi."],
+        "Dove un gruppo ha la sua panoramica è la prima riga del menu, «In una schermata»; sul telefono la apre anche il pulsante in basso di quel gruppo, tranne Oggi, che apre In breve. Il Cruscotto resta a un tocco, in Oggi."],
       quando: "Quando vuoi capire come va in dieci secondi, prima di entrare nelle tabelle.",
     },
     vede("/panoramica/station") && {
@@ -51,7 +51,7 @@ export function passiNovita({ nome, superAdmin, pagine, solleciti }: Chi): Passo
     },
     soloMezzi && {
       id: "novita-panoramica-mezzi", bersaglio: null, titolo: "I mezzi in una schermata",
-      testo: ["In Oggi → Panoramica dei mezzi (e sul telefono dal pulsante Mezzi) vedi quanti furgoni possono uscire oggi, station per station, e da quale noleggiatore vengono.",
+      testo: ["In Oggi → Panoramica dei mezzi (e sul telefono nel gruppo Mezzi, prima riga «In una schermata») vedi quanti furgoni possono uscire oggi, station per station, e da quale noleggiatore vengono.",
         "Sotto ci sono le pagine di sempre: elenco dei mezzi, furgoni in arrivo, officine, telefoni. Non è stato tolto niente."],
       quando: "Quando vuoi sapere a colpo d'occhio se i furgoni bastano.",
     },

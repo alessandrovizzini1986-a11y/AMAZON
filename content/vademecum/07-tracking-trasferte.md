@@ -1,9 +1,11 @@
 ---
 title: "Controllo tracking e presenze vs Amazon"
 order: 7
-category: "Personale"
-updated: "2026-10-27"
+category: "Persone"
+updated: "2026-12-24"
 ---
+
+> **Novità**: il controllo dei tracking ora si fa dal sito, in [Presenze](/presenze): carichi i file in [Archivio file](/presenze/archivio) e fai la [Verifica tracking](/presenze/verifica); i passi sono in [Controlli presenze Amazon](/vademecum/13-presenze). I pacchi di Amazon li porta già il giro del portale. Questa pagina resta come riferimento per com'è fatto il tracking e per il vecchio file Excel.
 
 I file di tracking sono la base di tutto il costo del personale: le ore che ci sono lì finiscono in busta paga e nella stima costi. Un errore nel tracking è un errore in busta.
 
@@ -22,7 +24,7 @@ I file di tracking sono la base di tutto il costo del personale: le ore che ci s
 | Scheda: controllo settimanale tracking | |
 |---|---|
 | Trigger | Ogni lunedì per la settimana precedente; chiusura finale entro il 1° del mese successivo (invio presenze a payroll) |
-| Input | File tracking SIC e STD della station, Report ore lavorate / Doc. Harmony, Report ferie di Erika |
+| Input | File tracking SIC e STD della station, Report ore lavorate / Doc. Harmony, Report ferie di payroll |
 | Passi | 1. Apri il foglio del mese. 2. Per ogni driver verifica che la riga `Totali` sia coerente con `GIORNI DA CONTRATTO` (es. MART-VEN-SAB: ore solo in quei giorni). 3. Controlla lo split: ore oltre l'orario contrattuale devono stare in Supplementare (part time) o Straordinario (full time), non in Standard. 4. Confronta ferie/ROL/malattie con il Report ferie. 5. Segnala alla station le anomalie con una mail per station, elenco puntato: driver, giorno, cosa non torna. 6. Dopo la correzione, ricontrolla solo le righe segnalate. |
 | Output | Tracking corretto; mail anomalie inviata e archiviata |
 | Check finale | Per ogni driver `delta` spiegato (ferie, malattia, ingresso/cessazione a metà mese) oppure segnalato; nessuna cella con testo dove servono numeri; nessun giorno con ore su un driver in RIPOSO |
@@ -35,7 +37,7 @@ Serve a intercettare, prima della chiusura payroll, tre cose: trasferte pagate m
 |---|---|
 | Trigger | Ogni lunedì sui giorni fino alla domenica precedente; in ogni caso entro il 25 del mese sul periodo 1-25, per la stima parziale |
 | Input | CSV Amazon per station e giorno (portale logistics.amazon.it → Performance → Addetti alla consegna); tracking STD e SIC della station, foglio del mese |
-| Output | Tabella RISULTATO filtrata su "Da verificare" > 0 inviata agli Ops della station; riga RIEPILOGO di START inviata ad Alessandro |
+| Output | Tabella RISULTATO filtrata su "Da verificare" > 0 inviata agli Ops della station; riga RIEPILOGO di START inviata al titolare |
 | Check finale | Semaforo VERDE in START; dopo le risposte degli Ops, tracking reincollato e alert residui contati |
 
 **Passo 1 – Scarica i CSV Amazon**
@@ -57,7 +59,7 @@ Scegli Station dal menu a tendina, poi Anno, Mese, Giorno DA, Giorno A. Le sogli
 3. Foglio TRK_SIC: stessa cosa con il tracking SIC.
 4. Al primo incolla il file ricalcola per 20-60 secondi: aspetta che in basso sparisca "Calcolo".
 
-Alternativa senza incolla (la imposta Alessandro una volta, solo Excel): Dati → Recupera dati → Da file → Da cartella → cartella dei CSV → Combina e trasforma; colonna personalizzata `Station = Text.Start([Source.Name],4)` portata per prima; Carica in → Foglio esistente → `AMAZON!$A$2`. Da quel momento metti i CSV nella cartella e fai Dati → Aggiorna tutto.
+Alternativa senza incolla (la imposta il titolare una volta, solo Excel): Dati → Recupera dati → Da file → Da cartella → cartella dei CSV → Combina e trasforma; colonna personalizzata `Station = Text.Start([Source.Name],4)` portata per prima; Carica in → Foglio esistente → `AMAZON!$A$2`. Da quel momento metti i CSV nella cartella e fai Dati → Aggiorna tutto.
 
 **Passo 4 – Semaforo in START**
 
@@ -65,16 +67,16 @@ Alternativa senza incolla (la imposta Alessandro una volta, solo Excel): Dati �
 |---|---|---|
 | VERDE | Tutto letto | Vai in RISULTATO |
 | VERDE con avvisi | Ci sono driver senza Driver ID nel tracking: il file li aggancia per nome | Va bene, ma segnala agli Ops di inserire gli ID |
-| ROSSO | La riga rossa dice cosa manca: CSV di un giorno, tracking del mese sbagliato, incollato non in A1, CSV incollato dalla colonna A | Correggi quello che dice la riga; se non si risolve, screenshot di START ad Alessandro |
+| ROSSO | La riga rossa dice cosa manca: CSV di un giorno, tracking del mese sbagliato, incollato non in A1, CSV incollato dalla colonna A | Correggi quello che dice la riga; se non si risolve, screenshot di START al titolare |
 
 ![Semaforo ROSSO: manca il CSV del giorno 4 e 12 driver senza ID (esempio DVN1)](img/start_dvn1.png)
 
 **Passo 5 – Invio agli Ops**
 
 1. In RISULTATO filtra la colonna "Da verificare" > 0, copia le righe (Tipo, Driver, Driver ID, Giorni da verificare, Nota).
-2. Mandale al responsabile Operations della station (per DLO2 e DLO4 Marco Carretta; gli altri referenti nella tabella capi station, sezione 1). Chiedi risposta entro 2 giorni lavorativi.
+2. Mandale al responsabile Operations della station (i nomi sono nella tabella dei capi station, in [Accessi e contatti](/vademecum/01-accessi-contatti)). Chiedi risposta entro 2 giorni lavorativi.
 3. Le risposte arrivano come correzioni sui tracking: reincolla il tracking corretto e ricontrolla.
-4. Copia ad Alessandro la riga RIEPILOGO di START (Trasferte, Rotte Amazon, +1, −1, H, A, € +1).
+4. Copia al titolare la riga RIEPILOGO di START (Trasferte, Rotte Amazon, +1, −1, H, A, € +1).
 5. Per un'altra station: Salva con nome, cancella TRK_STD e TRK_SIC (Ctrl+A, Canc), cambia Station in START. AMAZON resta com'è.
 
 **Simboli del foglio RISULTATO** (una riga per driver, una colonna per giorno)
@@ -106,9 +108,9 @@ La colonna "Giorni da verificare" è l'elenco già pronto dei giorni con simbolo
 | Caso | Come si presenta | Cosa fare |
 |---|---|---|
 | Driver di una station che lavora in un'altra (DLO2 ↔ DLO4 spesso) | A nella station Amazon, +1 o H nella station del tracking | Si chiude da solo se gli Ops scrivono la sigla della station nella riga RIPOSO |
-| Nome scritto diverso (D'Andrea / Dandrea, Amin Elkadimi / Amin Skalli Elkadimi) | Il file aggancia se primo e ultimo nome coincidono; altrimenti un A e un +1 sullo stesso periodo | È la stessa persona: far inserire il Driver ID nel tracking |
+| Nome scritto diverso (D'Andrea / Dandrea, Rossi Mario / Rossi Bianchi Mario) | Il file aggancia se primo e ultimo nome coincidono; altrimenti un A e un +1 sullo stesso periodo | È la stessa persona: far inserire il Driver ID nel tracking |
 | Due account Amazon per lo stesso driver | Stesso effetto | Stessa soluzione: Driver ID nel tracking |
-| Driver con contratto scaduto ancora attivo in Amazon (es. Manfredi DLO4, 3/10) | A senza altra station in Nota, non confermato come nuovo assunto | Subito ad Alessandro, non agli Ops: possibile uso improprio dell'account |
+| Driver con contratto scaduto ancora attivo in Amazon  | A senza altra station in Nota, non confermato come nuovo assunto | Subito al titolare, non agli Ops: possibile uso improprio dell'account |
 | Tracking che sconfinano nel mese precedente o successivo (DLO4, DLO5, DVN1) | Nessun sintomo | Il file legge solo i giorni del periodo scelto: non modificare le date in intestazione |
 | CSV incollato dalla colonna A | Semaforo ROSSO su "AMAZON incollato" | Cancella e reincolla dalla colonna B |
 | Data del CSV nel formato 2026-10-05 | Excel la riconosce; se resta testo il file la converte comunque | Nulla |
@@ -116,8 +118,8 @@ La colonna "Giorni da verificare" è l'elenco già pronto dei giorni con simbolo
 
 **Escalation**
 
-- Ops che non rispondono entro 2 giorni lavorativi → Alessandro.
-- Semaforo ROSSO che non si risolve → Alessandro con screenshot di START.
-- Driver sconosciuti (A) senza altra station in Nota e non confermati dagli Ops come nuovi assunti → Alessandro.
+- Ops che non rispondono entro 2 giorni lavorativi → al titolare.
+- Semaforo ROSSO che non si risolve → al titolare con screenshot di START.
+- Driver sconosciuti (A) senza altra station in Nota e non confermati dagli Ops come nuovi assunti → al titolare.
 
 Esempi da tenere accanto al template: `Controllo_Trasferte_v3_ESEMPIO_DLO4.xlsx` (ottobre 1-25, semaforo verde, caso pulito) e `Controllo_Trasferte_v3_ESEMPIO_DVN1.xlsx` (tracking senza ID, giustificativi nei commenti, manca un CSV: tutte le trappole in un file).

@@ -38,9 +38,11 @@ export async function fotografaOggi(oggi = oggiRoma()): Promise<number> {
 
 /** La foto di oggi, una riga per station; vuota se i numeri di oggi non sono completi. */
 function fotoDiOggi(oggi: string, pan: Awaited<ReturnType<typeof datiPanoramica>>): Foto[] {
-  const righe = pan.mezzi.flotta.filter((f) => DS_FATTURATO.includes(f.ds)).map((f) => {
+  const righe = pan.mezzi.flotta.filter((f) => DS_FATTURATO.includes(f.ds)).flatMap((f): Foto[] => {
     const p = pan.persone.perDs.find((x) => x.ds === f.ds);
-    return { giorno: oggi, ds: f.ds, attivi: f.attivi, officina: f.officina, sostitutivi: f.sostitutivi, disponibili: f.disponibili, sic: p?.sic ?? 0, std: p?.std ?? 0 };
+    // un numero che manca non diventa zero: senza la sua riga la foto non è completa e non si scatta
+    if (f.attivi === null || f.officina === null || f.sostitutivi === null || f.disponibili === null || !p || p.sic === null || p.std === null) return [];
+    return [{ giorno: oggi, ds: f.ds, attivi: f.attivi, officina: f.officina, sostitutivi: f.sostitutivi, disponibili: f.disponibili, sic: p.sic, std: p.std }];
   });
   return fotoCompleta(righe, DS_FATTURATO, { organico: pan.persone.versioneOrganico, std: pan.persone.versioneStd }) ? righe : [];
 }
@@ -115,12 +117,12 @@ export async function datiInizio(oggi = oggiRoma()) {
     const p = pan?.persone.perDs.find((x) => x.ds === d) ?? null, m = pan?.persone.mancano.find((x) => x.ds === d) ?? null;
     const fs = fotoDel(vecchie, d, giornoSett), fa = fotoDel(vecchie, d, giornoAnno);
     return {
-      ds: d, sic: p?.sic ?? null, std: p?.std ?? null, inForza: p ? p.sic + p.std : null,
-      servono: m?.necessari ?? null, mancano: m?.mancano ?? null, settimanaCheServe: m?.settimana ?? null,
+      ds: d, sic: p?.sic ?? null, std: p?.std ?? null, inForza: p?.inForza ?? null,
+      servono: m?.necessari ?? null, mancano: m?.mancano ?? null, rinnovi: m && m.mancano !== null ? m.rinnovi : null, settimanaCheServe: m?.settimana ?? null,
       settimanaPrima: fs ? fs.sic + fs.std : null, annoPrima: fa ? fa.sic + fa.std : null, sicAnnoPrima: testeAnno(d, "SIC"), stdAnnoPrima: testeAnno(d, "STD"),
     };
   });
-  const personeTot = { sic: tot(personePerDs, "sic"), std: tot(personePerDs, "std"), inForza: tot(personePerDs, "inForza"), servono: tot(personePerDs, "servono"), mancano: tot(personePerDs, "mancano"),
+  const personeTot = { sic: tot(personePerDs, "sic"), std: tot(personePerDs, "std"), inForza: tot(personePerDs, "inForza"), servono: tot(personePerDs, "servono"), mancano: tot(personePerDs, "mancano"), rinnovi: tot(personePerDs, "rinnovi"),
     settimanaPrima: tot(personePerDs, "settimanaPrima"), annoPrima: tot(personePerDs, "annoPrima"), sicAnnoPrima: tot(personePerDs, "sicAnnoPrima"), stdAnnoPrima: tot(personePerDs, "stdAnnoPrima") };
 
   return {

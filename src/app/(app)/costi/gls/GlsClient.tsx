@@ -29,9 +29,8 @@ import type { Bucket } from "@/domain/costi/sic";
 import { trovaCDL } from "@/domain/costi/anagrafica";
 import { salvaCostiGls, salvaPayrollGls } from "../actions";
 import { OPEN_BOOK } from "@/domain/conto/economico";
-import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme } from "./sintesi";
+import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme, payrollConservato } from "./sintesi";
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
-import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 
 type Props = {
   mese: string; fineMese: string; canRun: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
@@ -72,14 +71,14 @@ export function GlsClient(p: Props) {
   }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cdl, setCdl] = useState<{ nome: string; righe: RigaCDL[]; versione: string | null } | null>(null);
   const [bb, setBb] = useState<{ nome: string; dati: Badgebox } | null>(null);
-  const [pay, setPay] = useState<{ nome: string; righe: RigaPayroll[]; dipendenti: number } | null>(p.payrollSalvato ? { nome: "già conservato nel sito", ...p.payrollSalvato } : null);
+  const [pay, setPay] = useState<{ nome: string; righe: RigaPayroll[]; dipendenti: number } | null>(payrollConservato(p.payrollSalvato));
   // cambiando mese la pagina resta montata: payroll e Badgebox sono di un mese solo. Le presenze adesso si aprono da sole, e
   // senza questo si salverebbe il mese nuovo con la busta di quello di prima
   const meseDi = useRef(p.mese);
   useEffect(() => {
     if (meseDi.current === p.mese) return;
     meseDi.current = p.mese;
-    setPay(p.payrollSalvato ? { nome: "già conservato nel sito", ...p.payrollSalvato } : null); setBb(null); setSalvato(null);
+    setPay(payrollConservato(p.payrollSalvato)); setBb(null); setSalvato(null);
   }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lavoro, setLavoro] = useState(false);
   const [salvato, setSalvato] = useState<string | null>(null);
@@ -291,7 +290,7 @@ export function GlsClient(p: Props) {
       </section>
 
       <Dropzone compatta riservato titolo="File GLS del mese" tipi={["gls-mese", "cdl", "payroll"]} nonApribili={p.puoFile ? [] : ["file-gls"]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>, l&apos;export <b>Badgebox</b> e (se c&apos;è) i <b>Costi del personale</b> del mese. Il tipo si riconosce dal contenuto. I file restano su questo PC e per {GIORNI_CONDIVISI} giorni nell&apos;archivio del sito, dove li vedono chi li ha caricati, il titolare e chi sceglie lui.</>} />
+        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>, l&apos;export <b>Badgebox</b> e (se c&apos;è) i <b>Costi del personale</b> del mese. Il tipo si riconosce dal contenuto.</>} />
       {msg.length > 0 && <ul ref={rifEsito} tabIndex={-1} className="scroll-mt-28 text-sm text-ink-muted outline-none [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {domanda && (
         <div ref={rifDomanda} tabIndex={-1} className="flex scroll-mt-28 flex-col gap-2 rounded-control border-2 border-warn bg-warn-soft px-4 py-3 text-sm outline-none [overflow-wrap:anywhere]">

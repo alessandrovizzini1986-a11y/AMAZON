@@ -87,7 +87,7 @@ const inModulo = (p: Portale): Riga => ({ portale: p.portale, url: p.url, userna
 type Esito = { ok: boolean; testo: string } | null;
 const Messaggio = ({ e }: { e: Esito }) => (e ? <p role={e.ok ? "status" : "alert"} className={`mt-2 rounded-control px-3 py-2 text-sm ${e.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{e.testo}</p> : null);
 
-export function PortaliClient({ portali, superAdmin }: { portali: Portale[]; superAdmin: boolean }) {
+export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Portale[]; superAdmin: boolean; spedizioni: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [nuovo, setNuovo] = useState<Riga>(VUOTA);
@@ -152,7 +152,7 @@ export function PortaliClient({ portali, superAdmin }: { portali: Portale[]; sup
               <td className="break-all">{p.username}</td>
               <td><Mostra p={p} /></td>
               <td><Telefono p={p} /></td>
-              <td className="max-w-72 text-xs">{p.note}{p.portale === PORTALE_GLS && <span className="block text-ink-muted">Si usa e si cambia anche da <Link className="text-brand underline" href="/spedizioni-gls">Spedizioni GLS</Link>.</span>}</td>
+              <td className="max-w-72 text-xs">{p.note}{p.portale === PORTALE_GLS && spedizioni && <span className="block text-ink-muted">Si usa e si cambia anche da <Link className="text-brand underline" href="/spedizioni-gls">Spedizioni GLS</Link>.</span>}</td>
               <td><span className="flex flex-wrap gap-2"><button type="button" className="btn-secondary" onClick={() => modifica(p)}>Modifica</button><button type="button" className="btn-secondary" onClick={(e) => { if (inModifica === p.portale) svuota(); const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></span></td>
             </tr>))}</tbody>
         </table></div>
@@ -186,7 +186,7 @@ export function PortaliClient({ portali, superAdmin }: { portali: Portale[]; sup
 
       <section id="carica" className="flex scroll-mt-28 flex-col gap-2">
         <Dropzone compatta archivio={false} titolo="Trascina il file con il foglio Portali" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="portali.importa"
-          testo={<>Es. <code>Passaggio_Consegne_Mezzi.xlsx</code>, foglio Portali (colonne Portale, URL, Username, Password, Note). Il file si legge nel browser e non si salva; sul sito va solo la password cifrata.</>} />
+          testo={<>Es. <code>Passaggio_Consegne_Mezzi.xlsx</code>, foglio Portali (colonne Portale, URL, Username, Password, Note). Le password sul sito sono cifrate.</>} />
         <Messaggio e={esitoFile} />
         {attesa && confronto && (
           <div ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 text-sm outline-none">

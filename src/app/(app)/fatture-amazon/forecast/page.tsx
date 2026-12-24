@@ -29,7 +29,7 @@ const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const SCHEDE = [
   ["previsione", "Previsione", "quanto entrerà nel mese e nelle prossime settimane"],
   ["confronto", "Previsto e fatturato", "grafico e backtest: quanto ci ha preso la previsione"],
-  ["tariffe", "Tariffe e mappa", "i numeri e le regole su cui si basa la previsione"],
+  ["tariffe", "Come si calcola", "i numeri e le regole su cui si basa la previsione"],
   ["file", "File caricati", "i forecast caricati sul sito"],
 ] as const;
 /** Righe mostrate subito nelle tabelle lunghe: il resto con "Mostra tutte". */
@@ -81,7 +81,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const fileMostrati = tutte ? files : files.slice(0, FILE_SUBITO);
   const url = (q: Record<string, string>) => `/fatture-amazon/forecast?${new URLSearchParams({ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(dsSel ? { ds: dsSel } : {}), ...q })}`;
   const pill = (attivo: boolean) => `inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
-  const avvisoNonMappate = d && d.nonMappate > 0 ? <p className="text-sm text-warn">{d.nonMappate} rotte con servizio NON_MAPPATO non entrano nella previsione: aggiungi la regola nella mappa{scheda === "tariffe" ? " qui sotto" : <>, nella scheda <Link className="underline" href={url({ scheda: "tariffe" })}>Tariffe e mappa</Link></>}.</p> : null;
+  const avvisoNonMappate = d && d.nonMappate > 0 ? <p className="text-sm text-warn">{d.nonMappate} rotte con servizio NON_MAPPATO non entrano nella previsione: aggiungi la regola nella mappa{scheda === "tariffe" ? " qui sotto" : <>, nella scheda <Link className="underline" href={url({ scheda: "tariffe" })}>Come si calcola</Link></>}.</p> : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -134,7 +134,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           </table>
         )}
         {files.length > FILE_SUBITO && <p className="mt-3 text-sm text-ink-muted">{tutte ? <>Vedi tutti i {files.length} file. <Link className="text-brand underline" href={url({ scheda: "file" })}>Mostra solo gli ultimi {FILE_SUBITO}</Link></> : <>Vedi gli ultimi {FILE_SUBITO} file caricati. <Link className="btn-secondary ml-1 px-3 py-1 text-sm" href={url({ scheda: "file", tutte: "1" })}>Mostra tutti i {files.length} file</Link></>}</p>}
-        <p className="mt-2 text-sm text-ink-muted">Se un file ha rotte NON_MAPPATO, aggiungi la regola nella scheda <Link className="text-brand underline" href={url({ scheda: "tariffe" })}>Tariffe e mappa</Link>.</p>
+        <p className="mt-2 text-sm text-ink-muted">Se un file ha rotte NON_MAPPATO, aggiungi la regola nella scheda <Link className="text-brand underline" href={url({ scheda: "tariffe" })}>Come si calcola</Link>.</p>
       </section>}
 
       {scheda === "confronto" && punti.length > 0 && (
@@ -180,7 +180,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
       {scheda === "confronto" && <section className="card overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">Backtest<Guida cosa={"Per le settimane già chiuse, il confronto tra quello che il sito avrebbe previsto e quello che è stato fatturato."} da={"il file di forecast di Amazon e le fatture Amazon"} come={"Previsto con le tariffe delle settimane precedenti. Errore = (previsto − fatturato) ÷ fatturato. L'errore sulle rotte dice se lo sbaglio viene dal numero di rotte o dalla tariffa."} perche={"Per capire quanto ci si può fidare della previsione."} /></h2>
-        <p className="mb-3 text-sm text-ink-muted">Settimane chiuse coperte da un forecast: previsto con le tariffe delle {n} settimane precedenti contro il fatturato (rotte + extra previsti). L&apos;errore sulle rotte separa l&apos;errore di volume da quello di tariffa.</p>
+        <p className="mb-3 text-sm text-ink-muted">Settimane chiuse coperte da un forecast: previsto con le tariffe delle {n} settimane precedenti contro il fatturato (rotte + extra previsti). L&apos;errore sulle rotte separa l&apos;errore di volume da quello di tariffa. Qui si guarda settimana per settimana, in euro: il giudizio sul mese è in <Link className="underline" href={`${url({ scheda: "previsione" })}#affidabilita`}>Quanto ci si può fidare del forecast</Link>.</p>
         {btSett.length === 0 ? <p className="text-sm text-ink-muted">Nessuna settimana chiusa con forecast.</p> : (
           <table className="table-base text-sm">
             <thead><tr><th>Settimana</th><th>DS</th><th className="text-right">Previsto</th><th className="text-right">Fatturato</th><th className="text-right">Errore</th><th className="text-right">Rotte previste</th><th className="text-right">Rotte fatturate</th><th className="text-right">Errore rotte</th></tr></thead>

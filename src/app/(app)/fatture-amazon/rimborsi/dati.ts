@@ -7,6 +7,7 @@ import { parametriAlla } from "@/domain/costi/parametri";
 import { type Rifornimento } from "@/domain/fatture/carburanteKm";
 import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
 import type { Elaborazione } from "@/domain/telepass/elaborazione";
+import type { NonLette } from "./sintesi";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const meseSucc = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; };
@@ -87,21 +88,24 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
       return recapVoce(v, m, righe, (ds) => (mog.length ? (nuovi[ds] ?? 0) * euroTraining : null), mog.length ? `atteso = nuovi STD del mese (inizio contratto nel file MOG ${mogV!.versione.split("-").reverse().join("/")}) × ${euroTraining} €; i nuovi SIC non sono contati` : "file MOG non caricato", dsList);
     });
   };
-  /** Per ogni voce del mese scelto, cosa non si è riusciti a leggere: lì i numeri sarebbero sbagliati e non si risponde. */
-  const nonLette: Partial<Record<VoceRimborso, string>> = {};
-  const segna = (manca: boolean, cosa: string, voci: readonly VoceRimborso[]) => { if (manca) for (const v of voci) nonLette[v] ??= cosa; };
-  segna(!lineeL || !righeRifL, "le fatture Amazon", VOCI_RIMBORSO);
-  segna(!consL, "i costi della contabilità", ["PARCHEGGI", "PEDAGGI", "CARBURANTE"]);
-  segna(!parL, "i parametri dei costi", haCons(mese, "PARCHEGGI") ? ["TRAINING"] : ["PARCHEGGI", "TRAINING"]);
-  segna(!tpL && !haCons(mese, "PEDAGGI"), "le elaborazioni del Telepass", ["PEDAGGI"]);
-  segna((!q8gL || (!q8L && !rifornimenti.some((x) => x.giorno.startsWith(mese)))) && !haCons(mese, "CARBURANTE"), "la spesa Q8", ["CARBURANTE"]);
-  segna(mogV === undefined || !mogRigheL, "il file dei contratti", ["TRAINING"]);
+  /** Per ogni voce di un mese, cosa non si è riusciti a leggere: lì i numeri sarebbero sbagliati e non si risponde. */
+  const nonLetteDi = (m: string): NonLette => {
+    const nonLette: NonLette = {};
+    const segna = (manca: boolean, cosa: string, voci: readonly VoceRimborso[]) => { if (manca) for (const v of voci) nonLette[v] ??= cosa; };
+    segna(!lineeL || !righeRifL, "le fatture Amazon", VOCI_RIMBORSO);
+    segna(!consL, "i costi della contabilità", ["PARCHEGGI", "PEDAGGI", "CARBURANTE"]);
+    segna(!parL, "i parametri dei costi", haCons(m, "PARCHEGGI") ? ["TRAINING"] : ["PARCHEGGI", "TRAINING"]);
+    segna(!tpL && !haCons(m, "PEDAGGI"), "le elaborazioni del Telepass", ["PEDAGGI"]);
+    segna((!q8gL || (!q8L && !rifornimenti.some((x) => x.giorno.startsWith(m)))) && !haCons(m, "CARBURANTE"), "la spesa Q8", ["CARBURANTE"]);
+    segna(mogV === undefined || !mogRigheL, "il file dei contratti", ["TRAINING"]);
+    return nonLette;
+  };
   const tpMese = ultimo(tp, mese), telepass: Elaborazione = !tpL ? "NON_LETTA" : tpMese ? { il: tpMese.eseguitoIl.toISOString() } : "DA_FARE";
   const oggiM = meseSucc(new Date().toISOString().slice(0, 7));
-  const tutti = mesiDi(anno).filter((m) => m <= oggiM).map((m) => ({ mese: m, recap: recapMese(m) }));
+  const tutti = mesiDi(anno).filter((m) => m <= oggiM).map((m) => ({ mese: m, recap: recapMese(m), nonLette: nonLetteDi(m) }));
   const tuttiPrec = mesiDi(anno - 1).map((m) => ({ mese: m, recap: recapMese(m) }));
   const ultimi = (y: number) => mesiDi(y).map((m) => ultimo(q8, m)?.totaliJson).filter(Boolean);
   const settimane = carburanteSettimane(righe.filter((r) => r.data.startsWith(String(anno))), ultimi(anno), dsList);
   const qui = tutti.find((x) => x.mese === mese)?.recap ?? recapMese(mese);
-  return { anno, nonLette, telepass, versioneContratti: mogV?.versione ?? null, dsList, tutti, tuttiPrec, settimane, qui, fatturato, righeAnno: righe.filter((r) => r.data.startsWith(String(anno))) };
+  return { anno, nonLette: nonLetteDi(mese), telepass, versioneContratti: mogV?.versione ?? null, dsList, tutti, tuttiPrec, settimane, qui, fatturato, righeAnno: righe.filter((r) => r.data.startsWith(String(anno))) };
 }

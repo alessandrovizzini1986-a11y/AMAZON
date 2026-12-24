@@ -6,7 +6,7 @@ import type { SessionUser } from "@/lib/auth";
 import { logoutAction } from "@/app/login/actions";
 import { BottomGruppoLink } from "./NavLink";
 import { NavIcon } from "./icons";
-import { GRUPPI_DESTRA, bloccato, comeVoceMenu, menuPer, nascostiMenu, pagineCercabili, vociBarra } from "./navModel";
+import { GRUPPI_DESTRA, bloccato, comeVoceMenu, menuPer, nascostiElenchi, nascostiMenu, pagineCercabili, vociBarra } from "./navModel";
 import { can } from "@/lib/rbac";
 import { CercaPagine } from "./CercaPagine";
 import { Assistente } from "./Assistente";
@@ -39,7 +39,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
   const nelMenu = nascostiMenu(user);
   const gruppi = menuPer(user.role, nelMenu);
   const operativi = gruppi.filter((g) => !GRUPPI_DESTRA.includes(g.id)), destra = gruppi.filter((g) => GRUPPI_DESTRA.includes(g.id));
-  const pagine = pagineCercabili(user.role, user.nascosti);
+  const pagine = pagineCercabili(user.role, nascostiElenchi(user));
   // le persone si cercano solo per il super admin (scelta del titolare): il testo della casella lo dice
   const sim = can(user, "telefoni.view") && !bloccato("/telefoni", user.nascosti ?? []);
   const segnaposto = `Cerca pagine, station, targhe${sim ? ", numeri SIM" : ""}${user.superAdmin ? ", persone" : ""}…`;

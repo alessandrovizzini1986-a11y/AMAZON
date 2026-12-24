@@ -17,14 +17,16 @@ import { Esplodi } from "@/components/Esplodi";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { IMPOSTAZIONI_PRESENZE, percorsoMenu } from "@/components/navModel";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { aggiornaRichieste, richiesteDelMese, sincronizzaRichieste, type RichiestaVista } from "../actions";
 import { STATO_PER_OPERATIONS } from "@/domain/presenze/operations";
 import { PassoDopo } from "@/components/PassoDopo";
 import { etichettaMese } from "@/lib/mesi";
-import { buchiVerifica, chiusuraVerifica, passoDopoVerifica, rispostaVerifica, stationIntere, type EsitoLavoro, type RispostaVerifica } from "./sintesi";
+import { buchiVerifica, chiusuraVerifica, passoDopoVerifica, rispostaVerifica, stationIntere, totaleElenco, type EsitoLavoro, type RispostaVerifica } from "./sintesi";
 import { raccogliSigle, type SiglaTrovata } from "@/domain/presenze/sigle";
 import { SigleDaSpiegare } from "./SigleDaSpiegare";
+import { diversi, quante, sommaDi } from "@/domain/righeTotale";
 
 const oggiIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 /** Di base: il mese di ieri, fino all'ultima domenica passata (le settimane si controllano intere); il primo del mese fino alla fine di quello appena finito. */
@@ -73,6 +75,8 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
   const [esito, setEsito] = useState("");
   /** a che punto è la verifica fatta qui: il verde e il passo dopo solo se le righe sono state salvate davvero */
   const [punto, setPunto] = useState<EsitoLavoro>("mai");
+  /** il giorno fino a cui è arrivata la verifica fatta qui: la data scelta sopra si può cambiare dopo */
+  const [controllatoFino, setControllatoFino] = useState("");
   /** cosa la verifica fatta qui non ha potuto controllare, fino al giorno chiesto allora */
   const [buchi, setBuchi] = useState<string[]>([]);
   const [malattia, setMalattia] = useState("");
@@ -152,7 +156,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
       } catch { fraseDelMog = "Monte ore (MOG): non sono riuscito a leggere il file MOG di Adecco, il conto non è stato fatto. Le righe già salvate restano come sono."; }
       setMog(fraseDelMog);
       const letto = stato.map((f) => ({ ...f, amazon: f.csv > 0 }));
-      setVerifica(v); setFile(stato); setBuchi(buchiVerifica(ops ? ops.stations : STATIONS, letto, a)); setAvvisi(err); setSigle(raccogliSigle(ignote));
+      setVerifica(v); setFile(stato); setControllatoFino(a); setBuchi(buchiVerifica(ops ? ops.stations : STATIONS, letto, a)); setAvvisi(err); setSigle(raccogliSigle(ignote));
       arrivata = canRun ? "non-salvata" : "senza-permesso";
       if (canRun) {
         setMsg("Salvo le richieste…");
@@ -197,7 +201,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
   };
 
   const nomeMese = etichettaMese(p.mese).toLowerCase();
-  const chiusura = chiusuraVerifica({ risposta: rispostaVerifica(righe, nomeMese, !!ops), righe: righe.length, esito: punto, buchi, nomeMese, ops: !!ops }), risposta = chiusura.risposta;
+  const chiusura = chiusuraVerifica({ risposta: rispostaVerifica(righe, nomeMese, !!ops), righe: righe.length, esito: punto, buchi, nomeMese, ops: !!ops, finoA: controllatoFino, fineMese: ultimoDelMese(p.mese) < oggiIso() ? ultimoDelMese(p.mese) : null }), risposta = chiusura.risposta;
   /** niente di aperto e niente rimasto fuori dal controllo */
   const finita = lettura === "lette" && chiusura.finita;
   const dopo = finita ? passoDopoVerifica(p.mese, oggiIso(), !!ops) : null;
@@ -206,6 +210,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
   const gruppiVisti = useMemo(() => GRUPPI_TIPO.filter((g) => righe.some((r) => gruppoDi(r.tipo) === g.id)), [righe]);
   const visibili = righe.filter((r) => (fSt === "TUTTE" || r.station === fSt) && (fTipo === "TUTTI" || gruppoDi(r.tipo) === fTipo) && (fStato === "TUTTE" || (fStato === "APERTE" ? r.stato === "DA_FARE" || r.stato === "RICHIESTA" : r.stato === fStato)))
     .sort((a, b) => a.station.localeCompare(b.station) || ORDINE_TIPO.indexOf(a.tipo as TipoRichiesta) - ORDINE_TIPO.indexOf(b.tipo as TipoRichiesta) || a.driver.localeCompare(b.driver) || a.rif.localeCompare(b.rif));
+  const totale = totaleElenco(visibili, !!ops);
   const messaggi: Messaggio[] = stationsViste.map((st) => {
     const mie = righe.filter((r) => r.station === st && r.stato === "DA_FARE");
     // una tabellina sola per station: un punto per riga, per driver e giorno (formato chiesto dagli OS)
@@ -309,6 +314,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
                 <td className="font-mono">{f.csv}</td>
                 <td className={f.senzaCsv.length ? "bg-danger-soft text-danger" : "text-ok"}>{f.senzaCsv.length ? f.senzaCsv.map((d) => d.slice(8)).join(", ") : "nessuno"}</td></tr>
             ))}</tbody>
+            <tfoot><tr className="font-semibold"><td>Totale</td><td>{file.filter((f) => f.sic).length} su {file.length}</td><td>{file.filter((f) => f.std).length} su {file.length}</td><td>{file.filter((f) => f.prima).length} su {file.length}</td><td></td><td></td></tr></tfoot>
           </table>
           {verifica && verifica.nonVerificabili.length > 0 && <p className="mt-2 text-xs text-warn">{verifica.nonVerificabili.length} settimane a cavallo non controllate perché manca il tracking del mese prima: l&apos;elenco è nel foglio Avvisi dell&apos;Excel.</p>}
         </section>
@@ -349,6 +355,8 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
                       {r.aggiornataDa && (r.stato !== "DA_FARE" || r.nota) && <div className="mt-0.5 text-[11px] text-ink-faint">{r.aggiornataDa}</div>}</td>
                   </tr>
                 ))}</tbody>
+                {/* conta tutte le righe dei filtri, anche oltre le prime 400 */}
+                {visibili.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{totale.persone}</td><td></td><td>{totale.righe}</td><td>{totale.aperte}</td><td></td></tr></tfoot>}
               </table>
             </div>
             {visibili.length > 400 && <p className="text-xs text-ink-muted">Mostro le prime 400 righe: filtra per station o per tipo, oppure scarica l&apos;Excel.</p>}
@@ -357,7 +365,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
 
           {!ops && messaggi.length > 0 && (
             <Esplodi aperto titolo={`Messaggi pronti per ${messaggi.length === 1 ? "una station" : `${messaggi.length} station`}`} riassunto={`Solo le righe da chiedere: ${messaggi.map((m) => m.station).join(", ")}.`}>
-              <p className="mb-3 text-sm text-ink-muted">Copia il messaggio, incollalo in Teams e poi premi «Segna come chieste» filtrando la station: così al prossimo giro non le rimandi.<Guida cosa="Un messaggio già scritto per ogni station, con le sole richieste ancora da mandare." da="Le richieste di questa pagina nello stato «Da chiedere». Il nome nel saluto viene da Presenze → Configurazione." perche="Copi, incolli in Teams e poi segni le righe come chieste: così non le rimandi due volte." /></p>
+              <p className="mb-3 text-sm text-ink-muted">Copia il messaggio, incollalo in Teams e poi premi «Segna come chieste» filtrando la station: così al prossimo giro non le rimandi.<Guida cosa="Un messaggio già scritto per ogni station, con le sole richieste ancora da mandare." da={`Le richieste di questa pagina nello stato «Da chiedere». Il nome nel saluto viene da ${percorsoMenu("/presenze/configurazione", IMPOSTAZIONI_PRESENZE)}.`} perche="Copi, incolli in Teams e poi segni le righe come chieste: così non le rimandi due volte." /></p>
               <div className="grid gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </Esplodi>
           )}
@@ -371,6 +379,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th>Pop.</th><th>Driver</th><th>Contratto</th><th>Domenica</th><th>Giorno di riposo</th><th className="text-right">Ore della settimana</th></tr></thead>
             <tbody>{verifica.seiDomenica.filter((s) => fSt === "TUTTE" || s.station === fSt).map((s, i) => <tr key={i}><td className="font-semibold">{s.station}</td><td>{s.pop}</td><td>{s.driver}</td><td>{s.contratto}</td><td className="font-mono">{it(s.domenica)}</td><td>{s.riposo}</td><td className="text-right font-mono">{s.ore.toLocaleString("it-IT")}</td></tr>)}</tbody>
+            {(() => { const xs = verifica.seiDomenica.filter((s) => fSt === "TUTTE" || s.station === fSt); return <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quante(diversi(xs, (s) => `${s.station}|${s.driver}`), "persona", "persone")}</td><td></td><td>{quante(xs.length, "caso", "casi")}</td><td></td><td className="text-right font-mono">{sommaDi(xs, (s) => s.ore).toLocaleString("it-IT", { maximumFractionDigits: 2 })}</td></tr></tfoot>; })()}
           </table>
         </section>
       )}

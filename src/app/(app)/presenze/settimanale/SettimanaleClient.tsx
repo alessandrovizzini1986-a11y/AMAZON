@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDateTime } from "@/lib/format";
 import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -16,8 +17,10 @@ import { salvaEsecuzione } from "../actions";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { IMPOSTAZIONI_PRESENZE, percorsoMenu } from "@/components/navModel";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { BloccoMog } from "../BloccoMog";
+import { quante, sommaDi } from "@/domain/righeTotale";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 
 export type RunSalvata = { id: string; station: string | null; da: string; a: string; nAlert: number; eseguitoDa: string; eseguitoIl: string; aperti: number };
@@ -192,12 +195,13 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
                   </tr>
                 ))}
               </tbody>
+              <tfoot><tr className="font-semibold"><td>Totale</td>{(["driver", "trasferte", "rotte", "piu1", "meno1", "h", "a", "ore"] as const).map((k) => <td key={k}>{sommaDi(riep, (r) => r[k])}</td>)}<td>{sommaDi(riep, (r) => r.eurPiu1).toLocaleString("it-IT", { style: "currency", currency: "EUR" })}</td><td></td></tr></tfoot>
             </table>
           </section>
 
           {messaggi.length > 0 && (
             <section>
-              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da verificare, con la tabella dei casi." da="Il controllo appena eseguito. Il nome nel saluto viene da Presenze → Configurazione." come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
+              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da verificare, con la tabella dei casi." da={`Il controllo appena eseguito. Il nome nel saluto viene da ${percorsoMenu("/presenze/configurazione", IMPOSTAZIONI_PRESENZE)}.`} come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </section>
           )}
@@ -244,6 +248,10 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
                     </tr>
                   ))}
                 </tbody>
+                {visibili.length > 0 && <tfoot><tr className="border-t border-[#eef1f4] font-semibold">
+                  <td className="sticky left-0 z-[1] bg-surface-raised px-2 py-1.5">Totale</td><td></td><td></td><td></td><td className="whitespace-nowrap px-2">{visibili.length} driver</td>
+                  {(["giorniLavorati", "trasferte", "rotte", "piu1", "meno1", "h", "a", "ore"] as const).map((k) => <td key={k} className="px-1 text-center">{sommaDi(visibili, (r) => r[k])}</td>)}
+                  <td></td>{giorni.map((d) => <td key={d}></td>)}<td></td></tr></tfoot>}
               </table>
             </div>
             <p className="mt-2 text-[11px] text-ink-faint">+1 trasferta senza rotta Amazon · −1 rotta Amazon senza ore nel tracking · H ore nel tracking, assente su Amazon, senza trasferta · A su Amazon ma in nessun tracking · ORE oltre 10 h lavorate o valore &gt; 24 in una cella · ok coincidono · ? CSV del giorno mancante</p>
@@ -266,6 +274,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
                     </tr>
                   ))}
                 </tbody>
+                <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quante(domVisibili.length, "persona", "persone")}</td><td>{sommaDi(domVisibili, (d) => d.giorniLavorati)}</td><td>{quante(sommaDi(domVisibili, (d) => d.seiPiuDom.length), "caso", "casi")}</td><td></td><td></td><td>{domVisibili.filter((d) => d.oltre6).length} SI</td></tr></tfoot>
               </table>
             )}
           </section>
@@ -284,11 +293,12 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
                 <tr key={r.id}>
                   <td>{ddmm(r.da)}–{ddmm(r.a)}/{r.a.slice(0, 4)}</td><td>{r.station ?? "Tutte"}</td><td>{r.nAlert}</td>
                   <td className={r.aperti ? "font-semibold text-warn" : "text-ok"}>{r.aperti}</td><td>{r.eseguitoDa}</td>
-                  <td>{new Date(r.eseguitoIl).toLocaleString("it-IT")}</td>
+                  <td>{fmtDateTime(r.eseguitoIl)}</td>
                   <td><Link className="font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${r.id}`}>Apri</Link></td>
                 </tr>
               ))}
             </tbody>
+            <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{sommaDi(runs, (r) => r.nAlert)}</td><td>{sommaDi(runs, (r) => r.aperti)}</td><td>{quante(runs.length, "controllo", "controlli")}</td><td></td><td></td></tr></tfoot>
           </table>
         )}
       </section>

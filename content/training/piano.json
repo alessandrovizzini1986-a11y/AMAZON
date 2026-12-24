@@ -32,7 +32,7 @@
     {
       "id": "Consegna",
       "titolo": "Giornata tipo",
-      "esame": "Giornata gestita da sola con Alessandro solo in cc (giorno 10).",
+      "esame": "Giornata gestita da sola con il tutor solo in cc (giorno 10).",
       "valida": "d10a4"
     }
   ],
@@ -51,14 +51,14 @@
         {
           "id": "d1a1",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 45,
           "testo": "Chi siamo, le 7 station, cosa fa il team, il sito e il vademecum: come si cerca, come si legge una scheda (Trigger, Input, Passi, Output, Check)."
         },
         {
           "id": "d1a2",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 45,
           "testo": "Giro di SharePoint: 01. Costi, 06_Fatture/2026, 05_DPI, Multe+Danni, Teste+mezzi, 015_Telepass Business. Apertura di ogni file della tabella 'Dove vive ogni file'.",
           "ancore": [
@@ -80,12 +80,12 @@
           "tipo": "do",
           "chi": "Stagista",
           "durata": 30,
-          "testo": "Apre Lista Targhe e trova la station di 5 targhe dettate da Alessandro."
+          "testo": "Apre Lista Targhe e trova la station di 5 targhe dettate dal tutor."
         },
         {
           "id": "d1a5",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 15,
           "testo": "Verifica: 8 gruppi contatti con i membri giusti; tutti i file della mappa aperti almeno una volta; accessi Bruneau, Lyreco, Amazon Business, portale Amazon funzionanti.",
           "ancore": [
@@ -116,14 +116,14 @@
         {
           "id": "d2a1",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "Il flusso in 8 passi, il numero progressivo come chiave, la regola importo scontato (Accordo art. 19)."
         },
         {
           "id": "d2a2",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 45,
           "testo": "Una pratica vera dalla mail alla riga: lettura del verbale PDF (dove sono numero, targa, date, importo, punti), Lista Targhe, Template A ai capi station, riga nel foglio 2026.",
           "ancore": [
@@ -134,9 +134,9 @@
         {
           "id": "d2a3",
           "tipo": "do",
-          "chi": "Stagista con Alessandro accanto",
+          "chi": "Stagista con il tutor accanto",
           "durata": 90,
-          "testo": "3 pratiche reali del giorno: ognuna fino alla riga nel foglio e alla mail Template A pronta in bozza. Alessandro approva prima dell'invio."
+          "testo": "3 pratiche reali del giorno: ognuna fino alla riga nel foglio e alla mail Template A pronta in bozza. Il tutor approva prima dell'invio."
         },
         {
           "id": "d2a4",
@@ -148,7 +148,7 @@
         {
           "id": "d2a5",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 20,
           "testo": "Check finale sezione 3: nessuna riga con colonne obbligatorie vuote; verbale copiato esatto; importo = importo scontato; bozze con TO/CC giusti."
         }
@@ -173,7 +173,7 @@
         {
           "id": "d3a1",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "L'albero: CTI/SIC → rispondi a Sanzioni (B2); STD/MOG → Driver PS con PDF (C); veicolo non nostro (B); GLS e accordo Franchigie; non imputabile.",
           "ancore": [
@@ -185,7 +185,7 @@
         {
           "id": "d3a2",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 45,
           "testo": "Un verbale arrivato a casa dall'inizio alla fine: Template D a Tesoreria, poi E o F con 'pagato da nostra tesoreria'.",
           "ancore": [
@@ -196,7 +196,7 @@
         {
           "id": "d3a3",
           "tipo": "do",
-          "chi": "Stagista con Alessandro accanto",
+          "chi": "Stagista con il tutor accanto",
           "durata": 120,
           "testo": "Chiude le pratiche aperte ieri per cui la station ha risposto: per ognuna sceglie il template, prepara la bozza, aggiorna Driver / Contratto / Metodo nel foglio."
         },
@@ -210,7 +210,7 @@
         {
           "id": "d3a5",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 20,
           "testo": "Checklist Template C: PDF allegato, driver.ps in TO, CC completi, nome come in busta paga. Per ogni pratica: destinatario coerente con il contratto.",
           "ancore": [
@@ -240,9 +240,9 @@
         {
           "id": "d4a1",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
-          "testo": "Punti patente: regola dei 5 giorni, modulo conducente, Template G a Servizi Generali. RMPP: pagamento tesoreria, file RMPP, nessun addebito. Pivot e TABELLA_ADDEBITI_SIC per Annalisa.",
+          "testo": "Punti patente: regola dei 5 giorni, modulo conducente, Template G a Servizi Generali. RMPP: pagamento tesoreria, file RMPP, nessun addebito. Pivot e TABELLA_ADDEBITI_SIC per chi segue i costi.",
           "ancore": [
             "04-multe-albero-template#template-g-richiesta-invio-pec-per-comunicazione-dati-conducente-punti",
             "04-multe-albero-template#4c-mancati-pagamenti-pedaggio-rmpp",
@@ -252,7 +252,7 @@
         {
           "id": "d4a2",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "Una richiesta PEC reale (anche vecchia) e la chiusura mensile di ottobre sulle pivot."
         },
@@ -261,7 +261,7 @@
           "tipo": "do",
           "chi": "Stagista da sola",
           "durata": 150,
-          "testo": "ESAME: tutte le mail Sanzioni del giorno + le pratiche in sospeso. Alessandro è in cc ma non corregge: conta gli errori sui check finali."
+          "testo": "ESAME: tutte le mail Sanzioni del giorno + le pratiche in sospeso. Il tutor è in cc ma non corregge: conta gli errori sui check finali."
         },
         {
           "id": "d4a4",
@@ -273,7 +273,7 @@
         {
           "id": "d4a5",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "Esito esame: 0 errori sui check finali = modulo Multe superato. Altrimenti si ripete venerdì mattina la parte sbagliata."
         }
@@ -300,7 +300,7 @@
         {
           "id": "d5a1",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "Portali (Bruneau, Lyreco, Amazon Business), quando si ordina, regola unica Ordini_bis, 12 colonne e formule.",
           "ancore": [
@@ -311,7 +311,7 @@
         {
           "id": "d5a2",
           "tipo": "do",
-          "chi": "Stagista con Alessandro accanto",
+          "chi": "Stagista con il tutor accanto",
           "durata": 60,
           "testo": "Registra gli ultimi 3 ordini reali in Ordini_bis (una riga per prodotto+misura); PREZZO TOTALE a formula; quadratura con la conferma ordine.",
           "ancore": [
@@ -322,7 +322,7 @@
         {
           "id": "d5a3",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "Fatture Amazon: settimanale vs incentivi, Dettagli fattura vs Riepilogo, date MM/GG, naming PDF DS_WK / DS_MESE, colonne di fatt_2026 e il mapping MACROAREA.",
           "ancore": [
@@ -333,7 +333,7 @@
         {
           "id": "d5a4",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 60,
           "testo": "Una fattura settimanale inserita riga per riga in fatt_2026, con quadratura (somma Totale = Importo dovuto, scarto < 0,02 €).",
           "ancore": [
@@ -345,7 +345,7 @@
           "tipo": "do",
           "chi": "Stagista",
           "durata": 90,
-          "testo": "Inserisce una fattura incentivi (poche righe) e una settimanale piccola, su fatt_2026 reale, con Alessandro che controlla la quadratura prima di salvare.",
+          "testo": "Inserisce una fattura incentivi (poche righe) e una settimanale piccola, su fatt_2026 reale, con il tutor che controlla la quadratura prima di salvare.",
           "ancore": [
             "06-fatture-amazon#esempio-fattura-incentivi-der1-inv-it3jdbf-0002151"
           ]
@@ -353,7 +353,7 @@
         {
           "id": "d5a6",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 15,
           "testo": "Ordini_bis: nessuna cella obbligatoria vuota, totale = conferma. fatt_2026: Numero su ogni riga, MACROAREA da formula, quadratura ok.",
           "ancore": [
@@ -385,7 +385,7 @@
           "tipo": "do",
           "chi": "Stagista da sola",
           "durata": 240,
-          "testo": "Settimana precedente: tutte le fatture settimanali delle 7 station in fatt_2026, PDF rinominati DS_WK_NFATTURA. Alessandro disponibile per domande, non per correzioni."
+          "testo": "Settimana precedente: tutte le fatture settimanali delle 7 station in fatt_2026, PDF rinominati DS_WK_NFATTURA. Il tutor disponibile per domande, non per correzioni."
         },
         {
           "id": "d6a2",
@@ -400,7 +400,7 @@
         {
           "id": "d6a3",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "Una cella di quadratura per fattura (SOMMA.SE su Numero): tutte verdi. Descrizioni nuove aggiunte a MACROAREA, non scritte a mano. Modulo Fatture superato se 0 scarti."
         }
@@ -427,7 +427,7 @@
         {
           "id": "d7a1",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 45,
           "testo": "Il tracking: blocco per driver, righe Tipo, Ore Totali / ore del mese / delta. Regole contrattuali che servono: 42 h e 8h24, supplementare = giorni non da contratto, straordinario oltre l'orario, domenica 50/65, rotta annullata e rescue.",
           "ancore": [
@@ -438,14 +438,14 @@
         {
           "id": "d7a2",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 60,
           "testo": "Controllo settimanale di una station: coerenza Totali vs GIORNI DA CONTRATTO, split Standard/Supplementare/Straordinario, ferie vs Report Ferie, mail anomalie agli Ops."
         },
         {
           "id": "d7a3",
           "tipo": "do",
-          "chi": "Stagista con Alessandro accanto",
+          "chi": "Stagista con il tutor accanto",
           "durata": 120,
           "testo": "Controllo della settimana scorsa su 2 station (STD + SIC), mail anomalie in bozza."
         },
@@ -459,7 +459,7 @@
         {
           "id": "d7a5",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 20,
           "testo": "Per ogni driver delta spiegato o segnalato; nessuna ora su RIPOSO; nessun testo dove servono numeri; mail con elenco driver / giorno / cosa non torna."
         }
@@ -484,7 +484,7 @@
         {
           "id": "d8a1",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 60,
           "testo": "Portale Amazon → CSV, foglio START, incolla AMAZON e tracking, semaforo, RISULTATO, simboli, invio. Esempio DLO4 pulito e DVN1 sporco.",
           "ancore": [
@@ -495,7 +495,7 @@
         {
           "id": "d8a2",
           "tipo": "do",
-          "chi": "Stagista con Alessandro accanto",
+          "chi": "Stagista con il tutor accanto",
           "durata": 120,
           "testo": "Una station reale sul periodo 1-15 novembre: CSV, template, semaforo verde, tabella filtrata agli Ops."
         },
@@ -504,14 +504,14 @@
           "tipo": "do",
           "chi": "Stagista da sola",
           "durata": 120,
-          "testo": "Seconda e terza station. Riga RIEPILOGO di ciascuna ad Alessandro."
+          "testo": "Seconda e terza station. Riga RIEPILOGO di ciascuna al titolare."
         },
         {
           "id": "d8a4",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 20,
-          "testo": "Semaforo verde su tutte; nessun +1 segnalato per un rescue su rotta annullata; driver A sconosciuti passati ad Alessandro e non agli Ops.",
+          "testo": "Semaforo verde su tutte; nessun +1 segnalato per un rescue su rotta annullata; driver A sconosciuti passati al titolare e non agli Ops.",
           "ancore": [
             "07-tracking-trasferte#passo-4-semaforo-in-start",
             "07-tracking-trasferte#attenzione-trappole-note"
@@ -540,7 +540,7 @@
         {
           "id": "d9a1",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 45,
           "testo": "Stima_Costi (parziale, terza settimana, data di taglio = ultima domenica con tracking) e Stima_Costo_personale (totale, fine mese). Categorie di ore e da dove si prendono nel tracking. Costo orario solo dal foglio dedicato.",
           "ancore": [
@@ -550,14 +550,14 @@
         {
           "id": "d9a2",
           "tipo": "show",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 60,
           "testo": "Stima parziale di ottobre rifatta insieme per una station, poi confronto con la totale di ottobre: dove e perché differiscono."
         },
         {
           "id": "d9a3",
           "tipo": "do",
-          "chi": "Stagista con Alessandro accanto",
+          "chi": "Stagista con il tutor accanto",
           "durata": 120,
           "testo": "Stima parziale di novembre (al 15/11) per 2 station: ore per categoria da tracking, cella di controllo OK."
         },
@@ -571,7 +571,7 @@
         {
           "id": "d9a5",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 20,
           "testo": "Cella controllo OK; somma HH = ore tracking alla stessa data; categorie a zero giustificate; trasferte 22,50 / 29,50.",
           "ancore": [
@@ -597,14 +597,14 @@
         "10-da-confermare-bonifiche",
         "11-lista-attivita"
       ],
-      "obiettivo": "Gestisce una giornata intera (multe, fatture, tracking) con Alessandro solo in cc. Il piano della settimana prossima è scritto da lei.",
+      "obiettivo": "Gestisce una giornata intera (multe, fatture, tracking) con il tutor solo in cc. Il piano della settimana prossima è scritto da lei.",
       "attivita": [
         {
           "id": "d10a1",
           "tipo": "do",
           "chi": "Stagista da sola",
           "durata": 240,
-          "testo": "Giornata tipo: mail Sanzioni del giorno, fatture della settimana, controllo tracking di una station, aggiornamento foglio multe. Alessandro in cc su tutto, interviene solo se c'è un invio sbagliato."
+          "testo": "Giornata tipo: mail Sanzioni del giorno, fatture della settimana, controllo tracking di una station, aggiornamento foglio multe. Il tutor in cc su tutto, interviene solo se c'è un invio sbagliato."
         },
         {
           "id": "d10a2",
@@ -616,14 +616,14 @@
         {
           "id": "d10a3",
           "tipo": "tell",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 60,
           "testo": "Retro: errori della settimana, cosa aggiungere al vademecum, cosa automatizzare. Validazione finale dei moduli."
         },
         {
           "id": "d10a4",
           "tipo": "check",
-          "chi": "Alessandro",
+          "chi": "Tutor",
           "durata": 30,
           "testo": "Tutti i moduli validati; lista 'non so ancora fare' trasformata in attività per la settimana 23-27/11 nel piano."
         }

@@ -5,6 +5,7 @@ import { calibra, finestra, type Calibrazione, type RigaCalibrazione } from "@/d
 import { confronta, perMese, prevedi, type Backtest, type Previsione, type RigaForecast } from "@/domain/forecast/previsione";
 import { addGiorni, chiusa, inizioSettimana } from "@/domain/forecast/settimane";
 import { versioniForecast } from "@/lib/forecastVersioni";
+import { lettureForecast } from "@/lib/forecast/letture";
 import { statoAlla } from "@/domain/forecast/storico";
 import { mesiStima, stimaMese, type RigaStimaMese } from "@/domain/forecast/stimaMese";
 import { affidabilita, scomponi, type Affidabilita, type ErroreMese } from "@/domain/forecast/affidabilita";
@@ -83,18 +84,16 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
   // righe dal più vecchio tra la finestra di calibrazione e lo stesso mese dell'anno prima (per il confronto)
   const daStima = `${Number(mesi[0].slice(0, 4)) - 1}${mesi[0].slice(4)}-01`;
   const da = daStima < daQuando ? daStima : daQuando;
-  const [rotte, vers, linee, harmony] = await Promise.all([
-    db.forecastRoute.findMany({ select: { data: true, station: true, cycle: true, classe: true, routes: true, fileId: true } }),
+  const [{ rotte, righe }, vers, harmony] = await Promise.all([
+    lettureForecast(da),
     versGia ?? versioniForecast(),
-    db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(da + "T00:00:00Z") } }, select: { ds: true, data: true, classe: true, quantita: true, avere: true } }),
     // rotte pagate secondo Harmony degli ultimi giorni (gruppi contati dal database): servono per i giorni passati non ancora in fattura
     db.harmonyRotta.groupBy({ by: ["data", "stazione", "tipoServizio", "durataMin"], where: { data: { gte: addGiorni(oggi, -35), lt: oggi } }, _count: { _all: true } }).catch(() => []),
   ]);
   // "ultimo" = per station, giorno e linea il file con versione più alta (settimana di emissione), poi caricato più tardi:
   // ricaricare un file vecchio non scavalca i nuovi e le classi sparite dalla versione nuova non sopravvivono
-  const fc: RigaForecast[] = statoAlla(vers, rotte.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31")
+  const fc: RigaForecast[] = statoAlla(vers, rotte, "9999-12-31")
     .map((r) => ({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }));
-  const righe: RigaCalibrazione[] = linee.map((l) => ({ ds: dsAmazon(l.ds), data: l.data.toISOString().slice(0, 10), classe: l.classe, quantita: l.quantita, avere: Number(l.avere) }));
   const cal = calibra(righe, finestra(righe, n, oggi));
 
   // fatturato per DS e settimana: una passata sola sulle righe (stesso ordine di somma di prima)
@@ -129,9 +128,8 @@ export async function calcolaForecast(n: number, oggi: string, { conBacktest = t
   const erroriMese: ErroreMese[] = [];
   let scostamento: DatiForecast["scostamento"] = { mese: oggi.slice(0, 7), dal: null, righe: [] };
   if (conAffidabilita) {
-    const storico = rotte.map((r) => ({ fileId: r.fileId, data: r.data.toISOString().slice(0, 10), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes }));
     const vigiliaDi = (m: string) => addGiorni(`${m}-01`, -1);
-    const fcAlla = (m: string) => statoAlla(vers, storico, vigiliaDi(m)).map((r) => ({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }));
+    const fcAlla = (m: string) => statoAlla(vers, rotte, vigiliaDi(m)).map((r) => ({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }));
     const confrontabile = (r: RigaCalibrazione) => isRotta(r.classe) || CLASSI_EXTRA_PREVISTE.includes(r.classe);
     const meseOggi = oggi.slice(0, 7);
     for (let k = 6; k >= 1; k--) {

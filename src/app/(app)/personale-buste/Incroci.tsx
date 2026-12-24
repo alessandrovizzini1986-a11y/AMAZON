@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { sommaDi } from "@/domain/righeTotale";
 import type { incrociOrganico } from "@/lib/personale/organico";
 
 type Dati = NonNullable<Awaited<ReturnType<typeof incrociOrganico>>>;
@@ -31,6 +32,7 @@ export function Incroci({ d }: { d: Dati }) {
   // «in forza» apre l'anagrafica dello stesso mese del numero, se c'è (se no l'ultima, e la pagina dice di che mese è)
   const inForza = (station: string, filtro = "forza") => `${anagrafica(station, filtro)}&versione=${d.versione}`;
   const usciti = (ps: Dati["usciti"], conStation: boolean) => ps.slice(0, 12).map((p) => [`${chi(p)}${conStation ? ` (${p.station})` : ""}`, `uscito il ${data(p.dataCessazione!)}`] as [string, string]);
+  const autisti = sommaDi(d.perStation, (s) => s.autisti);
   const niente = !d.daRitirare.length && !d.inScadenza.length && !d.mancanoInCdl.length && !d.cdlDaTogliere.length && !d.stationDiversa.length;
   return (
     <section className="card flex flex-col gap-4 p-4 md:p-5" aria-labelledby="incroci">
@@ -42,6 +44,7 @@ export function Incroci({ d }: { d: Dati }) {
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-ink-muted"><th className="py-1 pr-3 font-normal">Station</th><th className="py-1 pr-3 text-right font-normal">In forza</th><th className="py-1 pr-3 text-right font-normal">di cui autisti</th><th className="py-1 pr-3 text-right font-normal">A termine</th><th className="py-1 pr-3 text-right font-normal">Usciti nel mese</th></tr></thead>
           <tbody>{d.perStation.map((s) => <tr key={s.station} className="border-t border-line"><td className="py-1 pr-3 font-medium">{s.station}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.attivi} href={inForza(s.station)} etichetta={`In forza ${s.station}`} />{s.attivi ? "" : "0"}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.autisti} href={inForza(s.station, "autisti")} etichetta={`Autisti ${s.station}`} />{s.autisti ? "" : "0"}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.aTermine} href={anagrafica(s.station, "termine")} etichetta={`A termine ${s.station}`} /></td><td className="py-1 pr-3 text-right tabular-nums"><Num n={s.usciti} href={anagrafica(s.station, "cessati")} righe={usciti(d.usciti.filter((p) => p.station === s.station), false)} etichetta={`Usciti ${s.station}`} /></td></tr>)}</tbody>
+          <tfoot><tr className="border-t border-line font-semibold"><td className="py-1 pr-3">Totale</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={d.attivi} href={inForza("tutte")} etichetta="In forza in tutto" />{d.attivi ? "" : "0"}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={autisti} href={inForza("tutte", "autisti")} etichetta="Autisti in tutto" />{autisti ? "" : "0"}</td><td className="py-1 pr-3 text-right tabular-nums"><Num n={sommaDi(d.perStation, (s) => s.aTermine)} href={anagrafica("tutte", "termine")} etichetta="A termine in tutto" /></td><td className="py-1 pr-3 text-right tabular-nums"><Num n={d.usciti.length} href={anagrafica("tutte", "cessati")} righe={usciti(d.usciti, true)} etichetta="Usciti in tutto" /></td></tr></tfoot>
         </table>
       </div>
       {niente && <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Nessuna cosa da fare dal confronto.</p>}

@@ -3,6 +3,7 @@ import { RolExfAzioni } from "./RolExfAzioni";
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { impacca } from "./pacco";
+import { quante } from "@/domain/righeTotale";
 
 /** Righe della tabella per persona mostrate subito: le altre con il collegamento "Mostra tutte". */
 const RIGHE_SUBITO = 40;
@@ -40,6 +41,7 @@ export function RolExf({ d, gls, tutte, hrefTutte }: { d: RolExfInScadenza; gls:
           <thead><tr><th className={th}>Station</th><th className={thn}>Persone</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th><th className={thn}>Totale (h)</th><th className={thn}>Da programmare al mese (h)</th>{conValore && <th className={thn}>Valore</th>}</tr></thead>
           <tbody>{stations.map((s) => { const xs = persone.filter((p) => p.station === s), t = S(xs, (p) => p.rol + p.exfest); return (
             <tr key={s}><td className={td + " font-medium"}>{s}</td><td className={tdn}>{xs.length}</td><td className={tdn}>{n1(S(xs, (p) => p.rol))}</td><td className={tdn}>{n1(S(xs, (p) => p.exfest))}</td><td className={tdn + " font-semibold"}>{n1(t)}</td><td className={tdn}>{n1(t / mesi)}</td>{conValore && <td className={tdn}>{eur(S(xs, (p) => p.valore ?? 0))}</td>}</tr>); })}</tbody>
+          {stations.length > 1 && <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={tdn}>{persone.length}</td><td className={tdn}>{n1(S(persone, (p) => p.rol))}</td><td className={tdn}>{n1(S(persone, (p) => p.exfest))}</td><td className={tdn}>{n1(S(persone, (p) => p.rol + p.exfest))}</td><td className={tdn}>{n1(S(persone, (p) => p.rol + p.exfest) / mesi)}</td>{conValore && <td className={tdn}>{eur(S(persone, (p) => p.valore ?? 0))}</td>}</tr></tfoot>}
         </table>
       </div>
       <details open={tutte}>
@@ -50,6 +52,7 @@ export function RolExf({ d, gls, tutte, hrefTutte }: { d: RolExfInScadenza; gls:
             <tbody>{(tutte ? persone : persone.slice(0, RIGHE_SUBITO)).map((p) => (
               <tr key={p.station + p.codice}><td className={td + " font-medium"}>{gls || !p.codice ? p.nome : <Link className="text-brand underline" href={`/personale-buste/archivio?${new URLSearchParams({ codice: p.codice, gruppo: p.gruppo })}`}>{p.nome}</Link>}</td><td className={td}>{p.station}</td><td className={td}>{p.qualifica}</td><td className={tdn}>{n1(p.rol)}</td><td className={tdn}>{n1(p.exfest)}</td><td className={tdn + " font-semibold"}>{n1(p.rol + p.exfest)}</td><td className={tdn}>{n1((p.rol + p.exfest) / mesi)}</td>{conValore && <td className={tdn}>{p.valore === null ? "—" : eur(p.valore)}</td>}<td className={td + " text-xs text-ink-muted"}>{p.fonte}</td></tr>
             ))}</tbody>
+            <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={td}></td><td className={td}>{quante(persone.length, "persona", "persone")}</td><td className={tdn}>{n1(S(persone, (p) => p.rol))}</td><td className={tdn}>{n1(S(persone, (p) => p.exfest))}</td><td className={tdn}>{n1(S(persone, (p) => p.rol + p.exfest))}</td><td className={tdn}>{n1(S(persone, (p) => p.rol + p.exfest) / mesi)}</td>{conValore && <td className={tdn}>{eur(S(persone, (p) => p.valore ?? 0))}</td>}<td className={td}></td></tr></tfoot>
           </table>
         </div>
         {!tutte && persone.length > RIGHE_SUBITO && <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi le prime {RIGHE_SUBITO} di {persone.length}, da chi ne ha di più. I totali qui sopra e l&apos;Excel contano tutte le persone. <Link className="btn-secondary" href={hrefTutte} scroll={false}>Mostra tutte le {persone.length} righe</Link></p>}
@@ -60,6 +63,7 @@ export function RolExf({ d, gls, tutte, hrefTutte }: { d: RolExfInScadenza; gls:
           <table className="mt-2 w-full text-sm">
             <thead><tr><th className={th}>Persona</th><th className={th}>Station</th><th className={th}>Uscito il</th><th className={thn}>ROL (h)</th><th className={thn}>Ex fest. (h)</th></tr></thead>
             <tbody>{usciti.map((p) => <tr key={p.station + p.codice}><td className={td + " font-medium"}>{p.nome}</td><td className={td}>{p.station}</td><td className={td}>{it(p.uscitoIl)}</td><td className={tdn}>{n1(p.rol)}</td><td className={tdn}>{n1(p.exfest)}</td></tr>)}</tbody>
+            <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={td}></td><td className={td}>{quante(usciti.length, "persona", "persone")}</td><td className={tdn}>{n1(usciti.reduce((a, p) => a + p.rol, 0))}</td><td className={tdn}>{n1(usciti.reduce((a, p) => a + p.exfest, 0))}</td></tr></tfoot>
           </table>
         </details>
       )}

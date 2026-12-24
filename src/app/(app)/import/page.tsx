@@ -1,15 +1,17 @@
+import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { IMPORT_SPECS } from "@/domain/importing";
 import { PageHeader, SourceNote } from "@/components/ui";
 import { StatusBadge } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
+import { puoAprire } from "@/components/navModel";
 import { ImportWizard } from "./ImportWizard";
 
 export const dynamic = "force-dynamic";
 
 export default async function ImportPage() {
-  await requireRole("ADMIN");
+  const user = await requireRole("ADMIN");
 
   const jobs = await db.importJob.findMany({
     orderBy: { createdAt: "desc" },
@@ -31,6 +33,10 @@ export default async function ImportPage() {
         title="Import iniziale"
         subtitle="Caricamento iniziale da Excel/CSV: template, anteprima con validazione, import controllato. Solo Admin."
       />
+      <div className="mb-5 flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3 text-sm">
+        <p><b>I mezzi e i canoni di ogni mese</b> non si caricano da qui: arrivano dalla Lista Targhe e dalle fatture dei noleggiatori, in {puoAprire(user, "/vehicles/aggiorna") ? <Link className="font-semibold text-brand underline" href="/vehicles/aggiorna">Aggiorna da Lista Targhe</Link> : "Aggiorna da Lista Targhe"}.</p>
+        <p><b>Un utente nuovo</b> si crea in <Link className="font-semibold text-brand underline" href="/users">Utenti</Link>.</p>
+      </div>
       <ImportWizard specs={specs} />
 
       <section className="card p-5 mt-6">

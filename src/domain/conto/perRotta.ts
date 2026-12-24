@@ -14,6 +14,11 @@
 export const VOCI_ROTTA = ["personale", "furgoni", "carburante", "elettricita", "pedaggi", "parcheggi", "altri"] as const;
 export type VoceRotta = (typeof VOCI_ROTTA)[number];
 export const ETICHETTA_ROTTA: Record<VoceRotta, string> = { personale: "Personale", furgoni: "Furgoni", carburante: "Carburante", elettricita: "Elettricità", pedaggi: "Pedaggi", parcheggi: "Parcheggi", altri: "Altri costi" };
+/**
+ * Il nome della voce per cliente: per Amazon «pedaggi» è tutto il totale Telepass del mese, Area C compresa, e si chiama così
+ * anche in pagina; per GLS sono i pedaggi della contabilità.
+ */
+export const nomeVoceRotta = (v: VoceRotta, cliente: "amazon" | "gls"): string => (v === "pedaggi" && cliente === "amazon" ? "Pedaggi e Area C" : ETICHETTA_ROTTA[v]);
 
 export type MeseCosti = {
   mese: string;

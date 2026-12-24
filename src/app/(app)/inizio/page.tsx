@@ -16,7 +16,7 @@ import { WidgetRotte } from "./WidgetRotte";
 import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
 import { puoAprire } from "@/components/navModel";
 import { dsAmazon } from "@/domain/fatture/fatturato";
-import { PEZZI_PERSONE, type Confronto } from "@/domain/inizio";
+import { PEZZI_PERSONE, nonSo, type Confronto } from "@/domain/inizio";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti della panoramica e dello storico delle rotte: gli si dà tempo
@@ -85,7 +85,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     : { adesso: d.rotte.totale.tagli.adesso.tagliate, prima: d.rotte.totale.tagli.settimanaPrima.tagliate, anno: d.rotte.totale.tagli.annoPrima.tagliate };
   const f = scelta ? d.furgoni.perDs.find((x) => x.ds === scelta)! : d.furgoni.totale;
   const p = scelta ? d.persone.perDs.find((x) => x.ds === scelta)! : d.persone.totale;
-  const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0);
+  const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0), personeIgnote = d.persone.perDs.filter((x) => x.mancano === null).map((x) => x.ds);
   const nonLetti = vedePersone ? d.falliti : d.falliti.filter((x) => !PEZZI_PERSONE.includes(x));
   const viste = adesso ? visteWidget(adesso.widget, mia, adesso.daAssegnare) : null;
   // il grafico di andamento: le ultime dodici settimane complete, per tutte le station o per quella scelta
@@ -133,7 +133,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     { href: "/controlli", titolo: "Cosa non torna?", descr: "tutti i controlli, con il semaforo" },
     { href: "/caricamenti", titolo: "Devo caricare un file", descr: "trascinalo: il sito dice dove va" },
     { href: "/panoramica", titolo: "Tutta l'azienda in una schermata", descr: "grafici e numeri, area per area" },
-  ].filter((x) => puoAprire(user, x.href));
+  ].filter((x) => puoAprire(user, x.href) && (!x.href.startsWith("/portale-amazon") || faGiro));
 
   return (
     <div>
@@ -149,7 +149,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       {vedeRotte && (
         <div className="grid gap-4 lg:grid-cols-2">
           {viste ? (
-            <WidgetRotte oggi={viste.oggi} settimana={viste.settimana} vai={puoAprire(user, "/portale-amazon") ? "/portale-amazon#forecast" : null} giro={faGiro ? "/portale-amazon" : null}
+            <WidgetRotte oggi={viste.oggi} settimana={viste.settimana} vai={faGiro && puoAprire(user, "/portale-amazon") ? "/portale-amazon#forecast" : null} giro={faGiro ? "/portale-amazon" : null}
               guida={<Guida cosa="le rotte di oggi e della settimana, station per station: le Next contro quelle che Amazon aveva previsto, più same day, ritiri e, nella settimana, le rotte annullate la mattina. Sono gli stessi numeri del widget del telefono" da="oggi: le rotte in programma lette dall'ultimo giro del portale, provvisorie: quelle che hanno già l'autista e quelle che devono ancora partire, anche se l'autista sul portale non c'è ancora. Settimana: i giorni chiusi, con le rotte pagate che Amazon mostra nel portale e, dove manca, quelle del giro. Le previste sono i file del forecast caricati nel sito" come="la differenza e la percentuale sono sulle sole Next, contro le Next previste negli stessi giorni. Il segno accanto alla station dice se lo scostamento è normale per quella station: verde se è nella norma, giallo se è tra i tre giorni peggiori su dieci dell'ultimo anno, rosso se è tra i peggiori uno su dieci. Senza storico o senza numero non c'è segno" perche="è la prima cosa che si chiede la mattina: Amazon ci sta dando le rotte che aveva promesso, e dove no?" />} />
           ) : (
             <section id="rotte" className="card min-w-0 p-5"><h2 className="text-base font-bold">Stanno tagliando le rotte?</h2><p className="mt-2 text-[15px]">Adesso non riesco a leggere le rotte di oggi e della settimana. Riprova tra poco: il grafico qui accanto e il resto della pagina ci sono.</p></section>
@@ -201,8 +201,8 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       <div className={`grid gap-4 lg:grid-cols-2 ${vedeRotte ? "mt-4" : ""}`}>
         {vedeFurgoni && (
           <Scheda id="furgoni" domanda="Abbiamo abbastanza furgoni?" numero={num(f.disponibili)} unita={`furgoni pronti a uscire oggi${dove}`} href="/vehicles" vai="Vedi i furgoni"
-            guida={<Guida cosa="quanti furgoni possono uscire oggi, e quanti ne servono nel giorno più pieno" da="l'elenco dei mezzi del sito: quelli attivi, più i sostitutivi che coprono quelli fermi in officina. Quanti ne servono viene dalle rotte previste da Amazon" come="il giorno più pieno è quello con più rotte insieme, in questa settimana e nelle due dopo. È lo stesso numero del Cruscotto" perche="per sapere se si può restituire un furgone o se ne va cercato uno" />}
-            risposta={f.stato === "non-so" ? <>Non so dirlo: mi mancano le rotte previste per le prossime settimane.</>
+            guida={<Guida cosa="quanti furgoni possono uscire oggi, e quanti ne servono nel giorno più pieno" da="l'elenco dei mezzi del sito: quelli attivi, più i sostitutivi che coprono quelli fermi in officina. Quanti ne servono viene dalle rotte previste da Amazon" come="il giorno più pieno è quello con più rotte insieme, in questa settimana e nelle due dopo. Per ogni station è lo stesso numero del Cruscotto; il totale qui è la somma delle station, ognuna con il suo giorno più pieno, e può essere diverso da quello del Cruscotto" perche="per sapere se si può restituire un furgone o se ne va cercato uno" />}
+            risposta={f.stato === "non-so" ? nonSo("i furgoni", f.disponibili, d.falliti)
               : f.stato === "bastano" ? <><b>Sì.</b> Nel giorno più pieno ne servono <span className="tabular-nums">{num(f.servono)}</span>: {f.differenza === 0 ? "sono giusti giusti" : <>ne avanzano {num(f.differenza)}</>}.{!scelta && furgoniCorti.length > 0 && <> Però <b className="text-danger">{furgoniCorti.map((x) => `a ${x.ds} ne mancano ${num(-(x.differenza ?? 0))}`).join(", ")}</b>.</>}</>
               : <><b>No.</b> Nel giorno più pieno ne servono <span className="tabular-nums">{num(f.servono)}</span>: <b className="text-danger">ne mancano {num(-(f.differenza ?? 0))}</b>.</>}>
             {f.settimanaPrima !== null && f.disponibili !== null && <Frase><Differenza n={f.disponibili - f.settimanaPrima} inizio /> di una settimana fa<Nota>(ne avevamo {num(f.settimanaPrima)}).</Nota></Frase>}
@@ -215,10 +215,14 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         {vedePersone && (
           <Scheda id="persone" domanda="Abbiamo abbastanza persone?" numero={num(p.inForza)} unita={`persone oggi${dove}`} href="/personale-fabbisogno" vai="Vedi chi serve, settimana per settimana"
             guida={<Guida cosa="quante persone guidano per noi oggi, e quante ne servono per le rotte previste" da="il file dei dipendenti e il file dell'agenzia per i somministrati, gli ultimi caricati. Quante ne servono viene dalla pagina Persone per le rotte" come="servono tante persone quante rotte sono previste, con lo stesso rapporto di oggi tra persone e rotte; si guarda la settimana più stretta delle prossime sei, e chi ha il contratto che finisce non si conta" perche="per decidere in tempo rinnovi, spostamenti e nuove persone" />}
-            risposta={<>{p.servono === null || p.mancano === null ? <>Non so dirlo: mi mancano le rotte previste per le prossime settimane.</>
+            risposta={<>{!scelta && p.mancano === null && personeCorte.length > 0 ? <><b>No.</b> <b className="text-danger">Mancano persone</b>: {personeCorte.map((x) => `${x.ds} ${num(x.mancano)}`).join(", ")}. Di {personeIgnote.join(", ")} non so dirlo: mi mancano le rotte previste.</>
+                : p.servono === null || p.mancano === null ? nonSo("le persone", p.inForza, d.falliti)
                 : p.mancano > 0 ? <><b>No.</b> Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>: <b className="text-danger">ne mancano {num(p.mancano)}</b>{!scelta && personeCorte.length > 0 && <> ({personeCorte.map((x) => `${x.ds} ${num(x.mancano)}`).join(", ")})</>}.</>
+                : p.rinnovi ? <><b>Sì, ma solo se rinnovi</b> almeno {p.rinnovi === 1 ? "un contratto" : `${num(p.rinnovi)} contratti`} di somministrati tra quelli in scadenza. Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>.</>
                 : <><b>Sì.</b> Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>.</>}</>}>
-            <Frase>Sono <span className="tabular-nums">{num(p.sic)}</span> dipendenti e <span className="tabular-nums">{num(p.std)}</span> somministrati.</Frase>
+            {p.sic !== null && p.std !== null ? <Frase>Sono <span className="tabular-nums">{num(p.sic)}</span> dipendenti e <span className="tabular-nums">{num(p.std)}</span> somministrati.</Frase>
+              : p.sic !== null ? <Frase>I dipendenti sono <span className="tabular-nums">{num(p.sic)}</span>. I somministrati adesso non riesco a contarli.</Frase>
+              : p.std !== null ? <Frase>I somministrati sono <span className="tabular-nums">{num(p.std)}</span>. I dipendenti adesso non riesco a contarli.</Frase> : null}
             {p.settimanaPrima !== null && p.inForza !== null && <Frase><Differenza n={p.inForza - p.settimanaPrima} inizio /> di una settimana fa<Nota>(eravamo in {num(p.settimanaPrima)}).</Nota></Frase>}
             {p.annoPrima !== null && p.inForza !== null ? <Frase><Differenza n={p.inForza - p.annoPrima} inizio /> di un anno fa<Nota>(eravamo in {num(p.annoPrima)}).</Nota></Frase>
               : p.sicAnnoPrima !== null && p.stdAnnoPrima !== null && p.inForza !== null ? <Frase><Differenza n={p.inForza - p.sicAnnoPrima - p.stdAnnoPrima} inizio /> di un anno fa<Nota>(a {allora} eravamo in {num(p.sicAnnoPrima + p.stdAnnoPrima)}: {num(p.sicAnnoPrima)} dipendenti e {num(p.stdAnnoPrima)} somministrati).</Nota></Frase>
