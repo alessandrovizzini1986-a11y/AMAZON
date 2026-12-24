@@ -150,7 +150,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-5">
       {testa}
-      <AnnoPrima vuoto={vuoto} anno={anno} href={`/costo-pacco?anno=${vuoto}`} />
+      <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? "", mese: "" })} />
 
       {(giorniVecchi === null || giorniVecchi > 14) && (
         <details className="rounded-control bg-warn-soft px-4 py-2.5 text-sm text-warn">
@@ -209,7 +209,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
         </section>
       ) : (
         <section className="card p-4 text-sm md:p-5">
-          <p>Nel {anno} non c&apos;è {anno < oggi.slice(0, 4) ? "" : "ancora "}un mese completo (pacchi, costi e fatture): i numeri di sintesi mancano, non sono a zero. <Link className="underline" href={`/costo-pacco?anno=${Number(anno) - 1}`}>Vedi il {Number(anno) - 1}</Link></p>
+          <p>Nel {anno} non c&apos;è {anno < oggi.slice(0, 4) ? "" : "ancora "}un mese completo (pacchi, costi e fatture): i numeri di sintesi mancano, non sono a zero. <Link className="underline" href={qs({ anno: String(Number(anno) - 1) })}>Vedi il {Number(anno) - 1}</Link></p>
           <div className="mt-3">{bottoneExcel}</div>
         </section>
       )}

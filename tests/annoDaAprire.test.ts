@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { annoScelto, annoUltimoMeseFinito, apriAnno, fraseAnnoPrima } from "@/domain/annoDaAprire";
-import { fraseSenzaTagli } from "@/domain/fatture/tagli";
+import { anniTagli, fraseSenzaTagli } from "@/domain/fatture/tagli";
 
 /** Mesi completi per anno (inventati): il lettore finto dice anche quali anni ha letto. */
 const apri = async (mesi: Record<string, string[]>, oggi: string, scelto: string | null = null, mesiFiniti = true) => {
@@ -52,12 +52,25 @@ describe("le pagine che ragionano per anno", () => {
     for (const p of ["costo-pacco", "conto-economico/rotta", "gls/pacco", "fatture-amazon/tagli"]) { expect(pagina(p), p).toContain("await apriAnno({"); expect(pagina(p), p).toContain("<AnnoPrima "); }
     expect(pagina("cruscotto")).toContain("<AnnoPrima vuoto={cpp.vuoto}");
   });
-  it("scrivono sempre l'anno nei collegamenti: senza, chi tocca l'anno nuovo tornerebbe a quello prima", () => {
+  it("scrivono sempre l'anno nei collegamenti che lo cambiano: senza, chi tocca l'anno nuovo tornerebbe a quello prima", () => {
     for (const p of ["conto-economico/rotta", "gls/pacco"]) expect(pagina(p), p).not.toMatch(/anno === oggi|=== Number\(oggi\)/);
+  });
+  it("Costo di una rotta: cambiando cliente o station passa solo l'anno scelto a mano, perché l'anno buono può essere un altro", () => {
+    const p = pagina("conto-economico/rotta");
+    expect(p).toContain("const annoChiesto = annoScelto(sp.anno) ?? undefined;");
+    expect(p.match(/anno: annoChiesto/g)).toHaveLength(3); // Amazon, GLS, station
+  });
+  it("Costo per pacco: passando a un altro anno restano la station e la vista", () => {
+    expect(pagina("costo-pacco")).not.toMatch(/`\/costo-pacco\?anno=/);
   });
 });
 
 describe("tagli: «nessuna fattura» non è «nessun taglio»", () => {
+  it("l'anno di oggi si può sempre scegliere, anche senza tagli", () => {
+    expect(anniTagli([2026, 2025], 2027)).toEqual([2027, 2026, 2025]);
+    expect(anniTagli([2026, 2025], 2026)).toEqual([2026, 2025]);
+    expect(anniTagli([], 2027)).toEqual([2027]);
+  });
   it("lo zero vero e il dato che manca", () => {
     expect(fraseSenzaTagli(12, 2027, 2027)).toBe("Nessuna rotta tagliata nelle fatture di questo periodo.");
     expect(fraseSenzaTagli(0, 2027, 2027)).toBe("Nel 2027 non c'è ancora nessuna rotta in fattura: non si può dire se Amazon ha tagliato.");

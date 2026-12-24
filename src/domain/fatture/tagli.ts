@@ -98,6 +98,9 @@ export function peggiore(gruppi: GruppoTagli[]): GruppoTagli | null {
   return conTagli.length ? conTagli.reduce((a, b) => (b.tagliate > a.tagliate || (b.tagliate === a.tagliate && (b.pct ?? 0) > (a.pct ?? 0)) ? b : a)) : null;
 }
 
+/** Gli anni da scegliere, dal più recente: quello di oggi c'è sempre, anche quando non ha ancora nessun taglio e se ne guarda un altro (altrimenti dalla pagina non ci si torna più). */
+export const anniTagli = (anni: number[], corrente: number): number[] => (anni.includes(corrente) ? anni : [corrente, ...anni]);
+
 /** Perché la pagina non ha tagli da mostrare: senza rotte in fattura non si sa (il dato manca), con le rotte in fattura è uno zero vero. */
 export function fraseSenzaTagli(giorniInFattura: number, anno: number | null, corrente: number, station: string | null = null): string {
   if (giorniInFattura > 0) return "Nessuna rotta tagliata nelle fatture di questo periodo.";

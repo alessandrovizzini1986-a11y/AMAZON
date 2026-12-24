@@ -10,7 +10,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { ColonneAffiancate } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { datiTagli } from "@/lib/fatture/tagli";
-import { GIORNI_SETTIMANA, fraseSenzaTagli, peggiore, perGiornoSettimana, perMese, perSettimana, perStation, totaleTagli, type GruppoTagli } from "@/domain/fatture/tagli";
+import { GIORNI_SETTIMANA, anniTagli, fraseSenzaTagli, peggiore, perGiornoSettimana, perMese, perSettimana, perStation, totaleTagli, type GruppoTagli } from "@/domain/fatture/tagli";
 import { stationUtente, utenteCon } from "../dati";
 
 export const dynamic = "force-dynamic";
@@ -65,8 +65,7 @@ export default async function TagliPage({ searchParams }: { searchParams: Promis
   // senza un anno nell'indirizzo: quello dell'ultima fattura (a gennaio, finché le prime fatture non arrivano, l'anno prima)
   const aperto = tutti ? null : await apriAnno({ scelto: annoScelto(sp.anno), oggi, mesiFiniti: false, leggi: (a) => datiTagli(Number(a), solo), buono: (x) => x.righe.length > 0 });
   const anno = aperto ? Number(aperto.anno) : null, d = aperto ? aperto.dati : await datiTagli(null, solo);
-  // l'anno di oggi ha il suo pulsante anche quando non c'è ancora nessun taglio
-  const anni = anno === corrente && !d.anni.includes(corrente) ? [corrente, ...d.anni] : d.anni;
+  const anni = anniTagli(d.anni, corrente);
   const giorni = perGiornoSettimana(d.righe), mesi = perMese(d.righe), settimane = perSettimana(d.righe), station = perStation(d.righe), tot = totaleTagli(d.righe);
   const sette = GIORNI_SETTIMANA.map((nome, i) => giorni.find((g) => g.chiave === String(i)) ?? { chiave: String(i), nome, tagliate: 0, volte: 0, giorni: 0, giorniTotali: 0, importo: 0, fatturate: 0, pct: null });
   const pG = peggiore(giorni), pS = peggiore(settimane), pM = peggiore(mesi);
@@ -86,7 +85,7 @@ export default async function TagliPage({ searchParams }: { searchParams: Promis
       </div>
       <p className="text-sm text-ink-muted">Periodo: <b>{periodo}</b>{solo ? <>, solo <b>{solo}</b></> : null}{d.fino ? <>. Fatture complete fino al <b>{dataIt(d.fino)}</b>: i giorni dopo non ci sono ancora (per quelli c&apos;è Harmony, in <Link className="underline" href="/portale-amazon#harmony">Dati Amazon → Rotte e km pagati</Link>)</> : null}. «Peggiore» vuol dire con più rotte tagliate; accanto c&apos;è sempre la percentuale sulle rotte previste.</p>
 
-      <AnnoPrima vuoto={aperto?.vuoto ?? null} anno={String(anno)} href={`/fatture-amazon/tagli?anno=${aperto?.vuoto}`} manca="nessuna rotta in fattura" />
+      <AnnoPrima vuoto={aperto?.vuoto ?? null} anno={String(anno)} href={`/fatture-amazon/tagli?anno=${aperto?.vuoto}`} manca={`nessuna rotta in fattura${solo ? ` per ${solo}` : ""}`} />
 
       {!tot || tot.tagliate === 0 ? <p className="card p-4 text-sm text-ink-muted">{fraseSenzaTagli(d.righe.length, anno, corrente, solo)}</p> : (
         <>

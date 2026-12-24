@@ -81,7 +81,9 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
   const p = periodo(d.mesi);
   const voci = VOCI_ROTTA.filter((v) => d.mesi.some((m) => v in m.costi));
   const nome = cliente === "gls" ? "GLS" : ds || "Amazon";
-  // l'anno si scrive sempre: senza, a gennaio chi tocca l'anno nuovo tornerebbe a quello prima
+  // l'anno si scrive nei collegamenti che cambiano anno: senza, a gennaio chi tocca l'anno nuovo tornerebbe a quello prima.
+  // Chi cambia cliente o station porta con sé solo un anno che ha scelto: se no la pagina sceglie quello giusto per l'arrivo.
+  const annoChiesto = annoScelto(sp.anno) ?? undefined;
   const qs = (x: Record<string, string | undefined>) => { const q = new URLSearchParams(Object.entries({ cliente, ds: ds || undefined, anno, ...x }).filter(([, v]) => !!v) as [string, string][]).toString(); return `/conto-economico/rotta${q ? `?${q}` : ""}`; };
   const pill = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-5 text-[15px] font-semibold ${on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const fuori = d.mesi.filter((m) => !meseBuono(m));
@@ -131,8 +133,8 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
       <PageHeader pagina="/conto-economico/rotta" title="Quanto costa una rotta?"
         subtitle="I costi del Conto economico divisi per le rotte dello stesso mese, voce per voce. Scegli Amazon o GLS: le voci sono le stesse, così si confrontano." />
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={qs({ cliente: "amazon" })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
-        <Link href={qs({ cliente: "gls", ds: undefined })} className={pill(cliente === "gls")} aria-current={cliente === "gls" ? "page" : undefined}>GLS</Link>
+        <Link href={qs({ cliente: "amazon", anno: annoChiesto })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
+        <Link href={qs({ cliente: "gls", ds: undefined, anno: annoChiesto })} className={pill(cliente === "gls")} aria-current={cliente === "gls" ? "page" : undefined}>GLS</Link>
         <span className="ml-auto flex flex-wrap gap-2 text-sm">
           <Link href={qs({ anno: String(Number(anno) - 1) })} className="btn-secondary">← {Number(anno) - 1}</Link>
           {anno < oggi && <Link href={qs({ anno: String(Number(anno) + 1) })} className="btn-secondary">{Number(anno) + 1} →</Link>}
@@ -140,7 +142,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
           {cliente === "gls" && pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Mandati GLS" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
         </span>
       </div>
-      {cliente === "amazon" && <FiltroDs base="/conto-economico/rotta" parametri={{ cliente: "amazon", anno }} attiva={ds} />}
+      {cliente === "amazon" && <FiltroDs base="/conto-economico/rotta" parametri={{ cliente: "amazon", anno: annoChiesto }} attiva={ds} />}
       <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? undefined })} />
 
       {p.mesi.length === 0 ? (
