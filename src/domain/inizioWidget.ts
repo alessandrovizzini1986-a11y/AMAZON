@@ -27,7 +27,7 @@ export type VistaWidget = {
   righe: RigaWidget[]; totale: RigaWidget;
   /** oggi: l'ora dell'ultimo giro (ISO); settimana: quanti giorni chiusi sono dentro */ alle?: string | null; giorniChiusi?: number;
   /** le station senza numero: finché ce ne sono il totale è di una parte sola, e la risposta non è «sì» né «no» */ mancano: string[];
-  /** settimana: le station a cui manca qualche giorno già chiuso (i loro giorni restano fuori anche dalle previste) */ indietro?: string[];
+  /** settimana: le station con meno giorni letti delle altre (i giorni che mancano restano fuori anche dalle previste) */ indietro?: string[];
   /** oggi: quante delle rotte contate non avevano ancora l'autista sul portale quando il giro le ha lette */ daAssegnare?: number;
 };
 
@@ -54,7 +54,7 @@ export function visteWidget(w: RotteWidget, solo: string | null = null, daAssegn
   const settMancano = w.settimana.finoAl ? senzaNumero(settRighe) : [];
   const settimana: VistaWidget = {
     chi: "settimana", giorno: w.settimana.finoAl, righe: settRighe, mancano: settMancano,
-    indietro: tieni(w.settimana.ds).filter((x) => x.giorni > 0 && x.giorniMancanti > 0).map((x) => x.ds),
+    indietro: tieni(w.settimana.ds).filter((x) => x.giorni > 0 && x.giorni < Math.max(...w.settimana.ds.map((y) => y.giorni))).map((x) => x.ds),
     totale: solo ? { ...(settRighe[0] ?? NIENTE(solo)) } : giudica(riga("Totale", w.settimana.totale, s?.settimana.totale), settMancano),
     giorniChiusi: Math.max(0, ...tieni(w.settimana.ds).map((x) => x.giorni)),
   };
@@ -105,9 +105,12 @@ export function andamentoRotte(storico: GiornoStorico[], oggi: string, ds: reado
     const senza = ds.filter((d) => !per.has(d));
     return { rotte: senza.length ? null : [...per.values()].reduce((t, x) => t + x, 0), senza };
   };
+  // fin dove una station è in fattura un giorno senza righe è un giorno senza rotte (annullate tutte, o ferma): uno zero vero
+  const inFattura = new Map<string, string>();
+  for (const g of storico) if (g.fonte === "fattura" && g.data > (inFattura.get(g.ds) ?? "")) inFattura.set(g.ds, g.data);
   const senzaRotte = (dom: string) => {
     const a = addGiorni(dom, 6), giorni = new Map<string, number>();
-    for (const g of storico) if (g.data >= dom && g.data <= a && g.rotte === null && (g.uso ?? 0) > 0 && ds.includes(g.ds)) giorni.set(g.ds, (giorni.get(g.ds) ?? 0) + 1);
+    for (const g of storico) if (g.data >= dom && g.data <= a && g.rotte === null && (g.fonte !== null || g.data > (inFattura.get(g.ds) ?? "")) && (g.uso ?? 0) > 0 && ds.includes(g.ds)) giorni.set(g.ds, (giorni.get(g.ds) ?? 0) + 1);
     return ds.filter((d) => giorni.has(d)).map((d) => `${d} (${giorni.get(d) === 1 ? "un giorno" : `${giorni.get(d)} giorni`})`);
   };
   for (let i = n; i >= 1; i--) {

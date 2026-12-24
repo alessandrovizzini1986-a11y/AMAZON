@@ -474,36 +474,38 @@ export const pagineApribili = (user: { role: Role; nascosti?: string[]; fuoriMen
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Parole che non dicono cosa si cerca («dov'è la busta di ottobre»): si tolgono, se resta qualcosa. */
-const VUOTE = new Set("a ad al alla alle ai agli allo che chi ci con come cosa da dal dalla dei del della delle dello degli di dove dov e ed ho il in io la le lo gli i l un una uno mi mio mia nel nella per piu quale quali quanto quanti quante quanta questo questa se si sono su sul sulla sta stanno vedo vedere trovo trovare voglio devo serve mese".split(" "));
+const VUOTE = new Set("a ad al alla alle ai agli allo che chi ci con come cosa da dal dalla dei del della delle dello degli di dove dov e ed ho il in io la le lo gli i l un una uno mi mio mia nel nella per piu quale quali quanto quanti quante quanta questo questa se si sono su sul sulla sta stanno vedo vedere trovo trovare voglio devo dobbiamo abbiamo ho hai serve metto mettere gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(" "));
 /** La parola senza la vocale finale, da cinque lettere in su: «fattura» trova anche «fatture», «busta» anche «buste». */
 const radice = (w: string) => (w.length >= 5 ? w.replace(/[aeio]$/, "") : w);
+const comincia = (testo: string, w: string) => testo.split(/[^a-z0-9]+/).some((t) => t.startsWith(w));
 
 /**
  * Cerca tra le pagine come parla una persona: singolare e plurale sono la stessa parola, le parole vuote non contano, e ogni pagina
- * ha anche le parole di tutti i giorni (`PAROLE_RICERCA`). Prima le pagine che hanno tutte le parole; se non ce n'è nessuna e le parole
- * sono almeno due, quelle che ne hanno almeno la metà: «Niente» si dice solo quando non c'è proprio niente.
- * Vale di più la frase intera, poi la parola scritta uguale all'inizio del titolo (o del nome di prima), poi nel titolo o tra le altre parole, poi altrove.
+ * ha anche le parole di tutti i giorni (`PAROLE_RICERCA`). Una parola vale solo dall'inizio di una parola della pagina, mai in mezzo
+ * («ferie» non è dentro «preferito»). Vale di più la frase intera, poi la parola all'inizio del titolo (o del nome di prima), poi nel
+ * titolo o tra le altre parole, poi altrove. Con `somiglianti` si prendono invece le pagine che hanno solo una parte delle parole,
+ * dalla parola più rara: servono quando non c'è altro, e chi le mostra deve dirlo (un nome e cognome non deve aprire una pagina).
  */
-export function cercaPagine(q: string, pagine: Pagina[], max = 8): Pagina[] {
+export function cercaPagine(q: string, pagine: Pagina[], max = 8, somiglianti = false): Pagina[] {
   const tutte = norm(q).split(/[^a-z0-9]+/).filter(Boolean), piene = tutte.filter((w) => !VUOTE.has(w)), parole = piene.length ? piene : tutte;
-  if (!parole.length) return [];
-  const comincia = (testo: string, w: string) => testo.split(/[^a-z0-9]+/).some((t) => t.startsWith(w));
+  if (!parole.length || (somiglianti && parole.length < 2)) return [];
   const intera = norm(q).trim().replace(/\s+/g, " ");
   const voti = pagine.map((p, i) => {
     const titolo = norm(`${p.label} ${p.prima ?? ""}`), comuni = norm(PAROLE_RICERCA[p.href] ?? ""), altre = `${norm(`${p.short ?? ""} ${p.parole ?? ""}`)} ${comuni}`, tutto = `${titolo} ${altre} ${norm(p.descr ?? "")} ${norm(p.gruppo)}`;
-    let trovate = 0, s = 0;
+    const trovate: string[] = []; let s = 0;
     for (const w of parole) {
       const r = radice(w);
-      if (!tutto.includes(r)) continue;
-      trovate++;
-      s += comincia(titolo, w) ? 3 : comincia(titolo, r) ? 2.6 : titolo.includes(r) || comincia(altre, r) ? 2 : 1;
+      if (!comincia(tutto, r)) continue;
+      trovate.push(w);
+      s += comincia(titolo, w) ? 3 : comincia(titolo, r) ? 2.6 : comincia(altre, r) ? 2 : 1;
       s += (titolo.startsWith(w) || norm(p.prima ?? "").startsWith(w) ? 0.5 : titolo.startsWith(r) ? 0.3 : 0) + (comuni.split(" ").includes(w) ? 0.3 : 0);
     }
     if (intera.length > 5 && tutto.includes(intera)) s += 2; // proprio quelle parole, in fila
     return { p, s, trovate, i };
   });
-  const servono = voti.some((x) => x.trovate === parole.length) ? parole.length : parole.length > 1 ? Math.ceil(parole.length / 2) : 1;
-  return voti.filter((x) => x.trovate >= servono).sort((a, b) => b.trovate - a.trovate || b.s - a.s || a.i - b.i).slice(0, max).map((x) => x.p);
+  const rara = (w: string) => 1 / voti.filter((x) => x.trovate.includes(w)).length, peso = (x: (typeof voti)[number]) => (somiglianti ? Math.max(...x.trovate.map(rara)) : 0);
+  return voti.filter((x) => (somiglianti ? x.trovate.length > 0 && x.trovate.length < parole.length : x.trovate.length === parole.length))
+    .sort((a, b) => peso(b) - peso(a) || b.s - a.s || a.i - b.i).slice(0, max).map((x) => x.p);
 }
 
 /**

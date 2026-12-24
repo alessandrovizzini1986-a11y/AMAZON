@@ -415,7 +415,7 @@ Prima ondata del lavoro sulla fruibilità (studio: 8 persone finte, 24 compiti, 
 - **Il Conto economico si apre sull'ultimo mese intero** (`ultimoMeseIntero`), non su quello appena finito e a metà, e lo dice con il collegamento all'altro. Un mese scelto a mano vale sempre.
 - **Perché si muove il margine**: tra i motivi solo quello che spinge nello stesso verso; il resto è «In senso contrario».
 - Un numero che porta al dettaglio porta con sé mese e station.
-- **Ricerca** (`cercaPagine`): singolare e plurale sono uguali, le parole vuote non contano, se nessuna pagina ha tutte le parole si mostrano quelle che ne hanno metà. Le parole di tutti i giorni e i nomi dei file stanno in `src/components/paroleRicerca.ts`: una pagina nuova si aggiunge lì.
+- **Ricerca** (`cercaPagine`): singolare e plurale sono uguali, le parole vuote non contano, una parola vale solo dall'inizio di una parola della pagina. Le pagine «somiglianti» (solo una parte delle parole) escono solo se non c'è altro, dopo la risposta del server e con scritto «Forse cercavi»: mai prima di una persona o di una targa; l'assistente non le riceve. Le parole di tutti i giorni e i nomi dei file stanno in `src/components/paroleRicerca.ts`: una pagina nuova si aggiunge lì.
 - **Telefono**: la regola che fa delle pillole un pulsante (`globals.css`, `main a[class*="rounded"]`) non tocca più i riquadri interi. Nei CSS non scrivere `.block` o `.card` in un selettore: Tailwind copia la regola in ogni `@apply` che usa quella classe; si scrive `[class~="block"]`.
 
 ## Regola del titolare: ordine e spiegazioni in ogni pagina
