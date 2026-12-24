@@ -69,7 +69,7 @@ export function excelFO(x: InputFO): ExcelJS.Workbook {
   for (const riga of [6, 9, 10, 11, 12, 13, 14, 15, 16, 17]) {
     const celle = x.noleggi.filter((c) => c.riga === riga);
     for (const c of celle) set(`${COL[DS_FO.indexOf(c.station as never)]}${riga}`, c.importo, eur, true);
-    if (celle.length) set(`K${riga}`, `flotta: canone €/mese pro-rata sui giorni del mese, sostitutivi esclusi (${celle.reduce((s, c) => s + c.mezzi, 0)} mezzi${riga === 17 ? ": " + [...new Set(celle.flatMap((c) => c.societa))].join(", ") : ""})`);
+    if (celle.length) set(`K${riga}`, `flotta: canone €/mese per i giorni a noleggio nella station, sostitutivi esclusi (${celle.reduce((s, c) => s + c.mezzi, 0)} mezzi${riga === 17 ? ": " + [...new Set(celle.flatMap((c) => c.societa))].join(", ") : ""})`);
   }
   perDs(53, x.telepass, "Telepass: pedaggi, parcheggi e Area C del mese per DS (Telepass e carburante → Telepass)");
   if (x.ztl) { set("E55", x.ztl.importo, eur, true); set("K55", `ZTL Rimini/Cesena su DER2: ${x.ztl.permessi} permessi richiesti nel mese`); }

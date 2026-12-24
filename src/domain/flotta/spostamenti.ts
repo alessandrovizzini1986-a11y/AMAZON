@@ -1,3 +1,5 @@
+import { periodiNoleggio } from "./noleggio";
+
 /**
  * Spostamenti dei mezzi tra le station letti dalle note della scheda (titolare 23/12/2026: «anche se sono stati spostati,
  * che lo leggi dalle note, cambia da lì il costo»).
@@ -98,20 +100,6 @@ export function storiaConNote(storia: readonly PeriodoStation[], nota: string | 
 /** Uno spostamento letto in una nota cade nel mese AAAA-MM? (una data senza anno: basta il mese) */
 export const nelMese = (s: Spostamento, mese: string) => (s.dal ? s.dal.startsWith(mese) : !!s.senzaAnno && s.senzaAnno.mese === Number(mese.slice(5)));
 
-/**
- * In che station è un mezzo in un giorno: il periodo che lo contiene (se due si toccano, quello che comincia dopo); in un
- * buco della storia, l'ultima station conosciuta prima di quel giorno; prima di tutta la storia, la prima; senza storia,
- * quella della scheda.
- */
-export function stationIl(giorno: string, periodi: readonly PeriodoStation[], attuale: string): string {
-  let dentro: PeriodoStation | null = null, prima: PeriodoStation | null = null;
-  for (const p of periodi) {
-    if (p.da <= giorno && (!p.a || giorno <= p.a) && (!dentro || p.da >= dentro.da)) dentro = p;
-    if (p.da <= giorno && (!prima || p.da >= prima.da)) prima = p;
-  }
-  return (dentro ?? prima ?? [...periodi].sort((x, y) => x.da.localeCompare(y.da))[0])?.station ?? attuale;
-}
-
 /** Riconosce una station scritta in una nota: il codice, oppure «gls» e «castelmaggiore» per il deposito di GLS. */
 export function lettoreStation(codici: Iterable<string>): (testo: string) => string | null {
   const noti = new Map([...codici].map((c) => [c.toUpperCase(), c]));
@@ -122,13 +110,11 @@ export function lettoreStation(codici: Iterable<string>): (testo: string) => str
 export type MezzoConStoria = { stato: string; compagnia: string | null; canone: number; inizio: string | null; fine: string | null; station: string; note: string | null; storia: PeriodoStation[] };
 
 /**
- * I periodi di un mezzo nelle station, per i canoni del Conto economico e del Cruscotto: la storia delle station con i
- * giorni degli spostamenti presi dalle note (`storiaConNote`); senza storia, la station della scheda per la durata del
- * contratto. Un mezzo cessato chiude l'ultimo periodo alla fine del contratto (senza data non conta).
+ * I giorni a noleggio di un mezzo, station per station, con il canone: la storia delle station con i giorni degli
+ * spostamenti presi dalle note (`storiaConNote`), poi la regola unica del sito (`periodiNoleggio`, src/domain/flotta/noleggio.ts).
+ * La leggono la tabella per noleggiatore, il Conto economico e il foglio F.O.
  */
-export function periodiDelMezzo(v: MezzoConStoria, stationDi: (testo: string) => string | null, conNote = true): { station: string; da: string; a: string | null; canone: number; sostitutivo: boolean; compagnia: string | null }[] {
-  const base = { canone: v.canone, sostitutivo: v.stato === "SOSTITUTIVO", compagnia: v.compagnia };
-  const fineDismesso = v.stato === "DISMESSO" ? v.fine ?? "1900-01-01" : null;
-  if (v.storia.length) return (conNote ? storiaConNote(v.storia, v.note, stationDi).periodi : v.storia).map((h) => ({ ...base, station: h.station, da: h.da, a: h.a ?? fineDismesso }));
-  return [{ ...base, station: v.station, da: v.inizio ?? "2000-01-01", a: fineDismesso ?? v.fine }];
+export function periodiDelMezzo(v: MezzoConStoria, stationDi: (testo: string) => string | null): { station: string; da: string; a: string | null; canone: number; sostitutivo: boolean; compagnia: string | null }[] {
+  return periodiNoleggio({ dismesso: v.stato === "DISMESSO", inizio: v.inizio, fine: v.fine, station: v.station, storia: storiaConNote(v.storia, v.note, stationDi).periodi })
+    .map((p) => ({ ...p, canone: v.canone, sostitutivo: v.stato === "SOSTITUTIVO", compagnia: v.compagnia }));
 }

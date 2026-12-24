@@ -242,7 +242,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-ink-muted">Personale Amazon, con la stessa regola del Cruscotto: prima il consuntivo contabile, poi il consuntivo riconciliato in Costi (ADIT, payroll), poi la stima salvata. Il costo SIC del mese è la busta pagata il 27 di quel mese. I mezzi Amazon sono il consuntivo contabile (noleggi, servizi, danni e multe) dove il mese c&apos;è; negli altri mesi i canoni del sito pro-rata ai giorni nella station, senza danni, officine e multe.</p>
+          <p className="mt-2 text-xs text-ink-muted">Personale Amazon, con la stessa regola del Cruscotto: prima il consuntivo contabile, poi il consuntivo riconciliato in Costi (ADIT, payroll), poi la stima salvata. Il costo SIC del mese è la busta pagata il 27 di quel mese. I mezzi Amazon sono il consuntivo contabile (noleggi, servizi, danni e multe) dove il mese c&apos;è; negli altri mesi i canoni del sito, ogni furgone per i giorni a noleggio nella station (gli stessi della tabella per noleggiatore), senza danni, officine e multe.</p>
         </section>
       )}
     </div>

@@ -1,5 +1,5 @@
 import "server-only";
-import { noleggiFO } from "@/domain/costi/fo";
+import { mezziConCanoneFO, noleggiFO } from "@/domain/costi/fo";
 import { calcolaForecast } from "../../fatture-amazon/forecast/dati";
 import { permessiZtl } from "../../carburante-telepass/dati";
 import { anagraficaRighe, contrattiMog, datiFO, oggiIso, variazioniMog } from "../dati";
@@ -25,7 +25,7 @@ export async function datiCalcolo(mese: string, anagrafica: string | null, mog: 
   return {
     righeCdl,
     mog: { contratti: c?.contratti ?? [], variazioni: variazioni.map((v) => ({ cf: v.cf, pctNuova: v.pctNuova, validaDal: v.validaDal })) },
-    fo: { ...resto, nMezzi: mezzi.length, noleggi: noleggiFO(mezzi, mese) },
+    fo: { ...resto, nMezzi: mezziConCanoneFO(mezzi, mese), noleggi: noleggiFO(mezzi, mese) },
     fatturatoStimato: st.length ? { totale: st.reduce((a, r) => a + r.totale, 0), certo: st.reduce((a, r) => a + r.fatturato, 0) } : null,
     // del file ZTL salvato servono solo i permessi chiesti nel mese (è quello che conta ztlDelMese)
     ztlSalvato: ztl ? { nome: ztl.nome, permessi: ztl.permessi.filter((x) => x.richiesta?.startsWith(mese)) } : null,

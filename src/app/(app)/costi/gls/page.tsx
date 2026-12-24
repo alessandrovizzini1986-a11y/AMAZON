@@ -37,8 +37,8 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   const tStd = adit.length ? tariffeDaAdit(adit.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
   // noleggi della flotta GLS per riga del foglio F.O. GLS (canone pro-rata, sostitutivi esclusi)
   const per = new Map<number, CellaNoleggioGls>();
-  for (const m of fo.mezzi.filter((x) => x.station === "GLS")) {
-    const qq = quotaCanone(m, mese);
+  for (const m of fo.mezzi) {
+    const qq = quotaCanone(m, mese, "GLS");
     if (!qq) continue;
     const riga = rigaNoleggioGls(m.leasingCompany);
     const c = per.get(riga) ?? { riga, importo: 0, mezzi: 0, societa: [] };

@@ -136,8 +136,8 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   };
   const parametri = par.map((p) => ({ chiave: p.chiave, validaDal: p.validaDal.toISOString().slice(0, 10), valore: Number(p.valore) }));
 
-  // mezzi: periodi nelle station dallo storico (se manca, la station attuale per la durata del contratto)
-  // il giorno di uno spostamento si prende dalle note della scheda, dove c'è (titolare 23/12/2026): src/domain/flotta/spostamenti.ts
+  // mezzi: i giorni a noleggio in ogni station, con la regola unica del sito (la stessa della tabella per noleggiatore e del
+  // foglio F.O.: src/domain/flotta/noleggio.ts) e il giorno degli spostamenti preso dalle note, dove c'è
   const stationDi = lettoreStation(veicoli.flatMap((v) => [v.station.code, ...v.stationHistory.map((h) => h.station.code)]));
   const periodi: PeriodoMezzo[] = veicoli.flatMap((v) => periodiDelMezzo({ stato: v.stato, compagnia: v.leasingCompany, canone: Number(v.canoneMese), inizio: iso(v.contrattoDataInizio), fine: iso(v.contrattoDataFine), station: v.station.code, note: v.note,
     storia: v.stationHistory.map((h) => ({ station: h.station.code, da: iso(h.fromDate)!, a: iso(h.toDate) })) }, stationDi));

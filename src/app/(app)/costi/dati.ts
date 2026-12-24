@@ -1,6 +1,7 @@
 import "server-only";
 import { MARCA_SIC_MESE } from "@/domain/costi/sic";
 import { vociBusta } from "@/domain/costi/fo";
+import { lettoreStation, periodiDelMezzo } from "@/domain/flotta/spostamenti";
 import type { TotaleStima } from "@/domain/costi/stimeSalvate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -225,8 +226,9 @@ export async function datiFO(mese: string) {
     db.q8Run.findFirst({ where: { anno, mese: m }, orderBy: { eseguitoIl: "desc" } }).catch(() => null),
     db.telepassRun.findFirst({ where: { anno, mese: m }, orderBy: { eseguitoIl: "desc" } }).catch(() => null),
     db.vehicle.findMany({
-      where: { OR: [{ stato: { not: "DISMESSO" } }, { contrattoDataFine: { gte: primo } }] },
-      select: { stato: true, leasingCompany: true, canoneMese: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } } },
+      // in flotta, oppure cessati con una data dentro il mese o dopo: come nella tabella per noleggiatore
+      where: { canoneMese: { gt: 0 }, stato: { not: "SOSTITUTIVO" }, OR: [{ stato: { not: "DISMESSO" } }, { contrattoDataFine: { gte: primo } }, { stationHistory: { some: { toDate: { gte: primo } } } }] },
+      select: { stato: true, leasingCompany: true, canoneMese: true, note: true, contrattoDataInizio: true, contrattoDataFine: true, station: { select: { code: true } }, stationHistory: { select: { fromDate: true, toDate: true, station: { select: { code: true } } } } },
     }).catch(() => []),
     stimaSicPagataNel(mese),
     db.payrollRiga.groupBy({ by: ["station", "componente"], where: { mesePaga: mese, componente: { notIn: ["RECLASS", "GLS"] } }, _sum: { importo: true } }).catch(() => []),
@@ -235,11 +237,14 @@ export async function datiFO(mese: string) {
   const stimaPrec = prec ? prec.righe.filter((r) => r.voce === "TOTALE" && r.station !== "TOTALE").reduce((a, r) => a + r.importo, 0) : null;
   const bustaSic = pay.length ? { importo: pay.reduce((a, r) => a + Number(r._sum.importo ?? 0), 0), fonte: "payroll" as const, il: null, meseStima: null, voci: vociBusta(pay.map((r) => ({ station: r.station ?? "", voce: r.componente, importo: Number(r._sum.importo ?? 0) })), "payroll") }
     : stimaPrec !== null ? { importo: stimaPrec, fonte: "stima" as const, il: prec!.creataIl, meseStima: prec!.versioneParametri?.includes(MARCA_SIC_MESE) ? mese : mesePrec(mese), voci: vociBusta(prec!.righe, "stima") } : null;
+  const stationDi = lettoreStation(mezzi.flatMap((v) => [v.station.code, ...v.stationHistory.map((h) => h.station.code)])), data = (d: Date | null) => (d ? iso(d) : null);
   const trasfPrec = prec ? prec.righe.filter((r) => r.voce === "TRASFERTA").reduce((a, r) => a + r.importo, 0) : null;
   return {
     q8: q8 ? { file: q8.nomeFile, il: q8.eseguitoIl.toISOString(), perStation: perStationRun(q8.totaliJson) } : null,
     telepass: tp ? { file: tp.nomeFile, il: tp.eseguitoIl.toISOString(), perStation: perStationRun(tp.totaliJson) } : null,
-    mezzi: mezzi.map((v) => ({ station: v.station.code, stato: v.stato, leasingCompany: v.leasingCompany, canoneMese: v.canoneMese === null ? null : Number(v.canoneMese), inizio: v.contrattoDataInizio ? iso(v.contrattoDataInizio) : null, fine: v.contrattoDataFine ? iso(v.contrattoDataFine) : null })),
+    // i giorni a noleggio e la station di ogni giorno: la regola unica del sito (src/domain/flotta/noleggio.ts)
+    mezzi: mezzi.map((v) => ({ stato: v.stato, leasingCompany: v.leasingCompany, canoneMese: Number(v.canoneMese), periodi: periodiDelMezzo({ stato: v.stato, compagnia: v.leasingCompany, canone: Number(v.canoneMese), inizio: data(v.contrattoDataInizio), fine: data(v.contrattoDataFine), station: v.station.code, note: v.note,
+      storia: v.stationHistory.map((h) => ({ station: h.station.code, da: iso(h.fromDate), a: data(h.toDate) })) }, stationDi) })),
     trasfertaSicPrec: trasfPrec === null ? null : { importo: trasfPrec, salvataIl: prec!.creataIl },
     bustaSic,
   };

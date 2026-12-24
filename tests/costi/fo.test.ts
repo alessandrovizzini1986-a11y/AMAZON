@@ -9,14 +9,17 @@ describe("F.O.: noleggi", () => {
   it("riga per società come nel file F.O.", () => {
     expect(["ALD MT", "ALD", "Ayvens", "Arval", "Avis", "Europcar", "Noleggiare", "Vem", "Hertz", "Autovia", "NoloExpress", "Torental"].map(rigaNoleggio)).toEqual([15, 16, 16, 6, 9, 10, 11, 12, 13, 14, 17, 17]);
   });
-  it("canone pro-rata sui giorni del mese; sostitutivi e dismessi senza data esclusi", () => {
-    const base = { station: "DER2", stato: "ATTIVO", leasingCompany: "Europcar", canoneMese: 930, inizio: "2026-10-16", fine: null };
-    expect(quotaCanone(base, "2026-10")).toBeCloseTo((930 * 16) / 31, 6); // dal 16 al 31 ottobre
-    expect(quotaCanone({ ...base, inizio: "2026-01-01" }, "2026-10")).toBe(930);
-    expect(quotaCanone({ ...base, inizio: "2026-01-01", stato: "DISMESSO", fine: "2026-10-10" }, "2026-10")).toBeCloseTo(300, 6);
-    expect(quotaCanone({ ...base, stato: "SOSTITUTIVO" }, "2026-10")).toBe(0);
-    expect(quotaCanone({ ...base, stato: "DISMESSO", fine: null }, "2026-10")).toBe(0);
-    const n = noleggiFO([{ ...base, inizio: "2026-01-01" }, { ...base, inizio: "2026-01-01", station: "GLS" }, { ...base, inizio: "2026-01-01", leasingCompany: "NoloExpress" }], "2026-10");
+  it("canone per i giorni a noleggio in quella station; sostitutivi esclusi", () => {
+    // i giorni li dà la regola unica (periodiNoleggio): qui si prova solo il conto sul mese. I casi stanno in tests/flotta/noleggio.test.ts
+    const base = { stato: "ATTIVO", leasingCompany: "Europcar", canoneMese: 930, periodi: [{ station: "DER2", da: "2026-10-16", a: null as string | null }] };
+    const tutto = [{ station: "DER2", da: "2026-01-01", a: null }];
+    expect(quotaCanone(base, "2026-10", "DER2")).toBeCloseTo((930 * 16) / 31, 6); // dal 16 al 31 ottobre
+    expect(quotaCanone(base, "2026-10", "DER1")).toBe(0);
+    expect(quotaCanone({ ...base, periodi: tutto }, "2026-10", "DER2")).toBe(930);
+    expect(quotaCanone({ ...base, stato: "DISMESSO", periodi: [{ ...tutto[0], a: "2026-10-10" }] }, "2026-10", "DER2")).toBeCloseTo(300, 6);
+    expect(quotaCanone({ ...base, stato: "SOSTITUTIVO" }, "2026-10", "DER2")).toBe(0);
+    expect(quotaCanone({ ...base, stato: "DISMESSO", periodi: [] }, "2026-10", "DER2")).toBe(0);
+    const n = noleggiFO([{ ...base, periodi: tutto }, { ...base, periodi: [{ ...tutto[0], station: "GLS" }] }, { ...base, periodi: tutto, leasingCompany: "NoloExpress" }], "2026-10");
     expect(n.map((c) => [c.riga, c.station, c.importo])).toEqual([[10, "DER2", 930], [17, "DER2", 930]]);
   });
 });
