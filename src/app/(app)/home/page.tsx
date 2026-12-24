@@ -11,7 +11,7 @@ import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
 import { bloccato, menuPer, nascostiElenchi } from "@/components/navModel";
-import { percorsiCosti, percorsoFattureSettimana, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
+import { percorsiCosti, percorsoFattureSettimana, percorsoGlsOra, percorsoMetaMeseOra, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
 import { percorsoFileGlsOra, percorsoGiroOggi } from "@/lib/percorsiGiorno";
 import { puoGiro } from "@/lib/portale-sync/server";
 import { puoCaricareGls } from "@/lib/gls/file";
@@ -42,6 +42,9 @@ export default async function HomePage() {
     (can(user, "presenze.run") ? percorsoPresenzeOra() : Promise.resolve(undefined)).then((p) => ({ nome: "le presenze", href: "/presenze", p })),
     (can(user, "telepass.run") ? percorsoTelepassOra() : Promise.resolve(undefined)).then((p) => ({ nome: "Telepass e carburante", href: "/carburante-telepass/telepass", p })),
     (can(user, "costi.run") ? percorsiCosti() : Promise.resolve(undefined)).then((p) => ({ nome: "i costi", href: "/costi", p })),
+    (can(user, "costi.run") ? percorsoMetaMeseOra() : Promise.resolve(undefined)).then((p) => ({ nome: "la stima di metà mese", href: "/costi/meta-mese", p })),
+    // senza indirizzo: ha già solo i passi delle pagine che questa persona apre
+    percorsoGlsOra(user).then((p) => ({ nome: "il mese di GLS", href: "", p })),
   ]);
   // le pagine che il super admin ha nascosto a questo utente non si propongono: niente "Vai" verso di loro, e via i percorsi tutti nascosti
   const nascosta = (href?: string) => !!href && bloccato(href.split(/[?#]/)[0], user.nascosti ?? []);
@@ -85,7 +88,7 @@ export default async function HomePage() {
       {coda && <CodaDecisioni oggi={giorno} c={coda} />}
 
       <section aria-labelledby="dafare" data-tour="dafare">
-        <h2 id="dafare" className="mb-3 scroll-mt-28 text-[19px] font-semibold">Lavori di oggi, della settimana e del mese {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori di oggi, della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito, e si aggiorna da solo: giro del portale, file di GLS, fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti. Per i file di GLS si guardano solo gli ultimi 7 giorni di lavoro." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
+        <h2 id="dafare" className="mb-3 scroll-mt-28 text-[19px] font-semibold">Lavori di oggi, della settimana e del mese {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori di oggi, della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito, e si aggiorna da solo: giro del portale, file di GLS, fatture, presenze, Telepass e carburante, costi, mese di GLS e, quando è il momento, stima di metà mese. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti. Per i file di GLS si guardano solo gli ultimi 7 giorni di lavoro." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
         {nonLetti.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere a che punto {nonLetti.length === 1 ? "è questo lavoro" : "sono questi lavori"}: {nonLetti.join(", ")}. Riprova tra poco.</p>}
         {lista.length === 0 ? nonLetti.length > 0 ? null : (
           <p className="rounded-control bg-surface px-4 py-3 text-sm text-ink-muted">Nessun lavoro a scadenza tra le pagine che usi.</p>

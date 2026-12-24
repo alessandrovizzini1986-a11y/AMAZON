@@ -8,6 +8,7 @@ import { stationsOperations } from "@/domain/presenze/operations";
 import { fraseUltimo } from "@/domain/presenze/zucchettiOps";
 import { ultimoControlloZucchetti } from "@/lib/presenze/ultimoZucchetti";
 import { oreSalvatePerMese } from "@/lib/presenze/oreSalvate";
+import { inviiPerMese } from "@/lib/lavori";
 import { puoAprire } from "@/components/navModel";
 import { etichettaMese, isMese, meseSpostato } from "@/lib/mesi";
 
@@ -28,7 +29,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
     );
   }
   const unAnnoFa = meseSpostato(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 7), -12);
-  const [cfg, runs, ore] = await Promise.all([configPresenze(), esecuzioni("FINE_MESE"), oreSalvatePerMese(unAnnoFa)]);
+  const [cfg, runs, ore, invii] = await Promise.all([configPresenze(), esecuzioni("FINE_MESE"), oreSalvatePerMese(unAnnoFa), inviiPerMese().catch(() => null)]);
   return (
     <div>
       <PageHeader
@@ -36,7 +37,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
         title="Fine mese: il tracking torna con Zucchetti?"
         subtitle="Confronta le ore del tracking SIC con il cartellino Zucchetti, giorno per giorno, e controlla domeniche e giorni consecutivi. Usa i file dell'archivio, anche quelli caricati da un altro PC."
       />
-      <FineMeseClient key={mese} mese={mese} referenti={cfg.referenti} runs={runs} ore={ore} canRun={can(user, "presenze.run")} costi={can(user, "costi.run") && puoAprire(user, "/costi/fine-mese")} />
+      <FineMeseClient key={mese} mese={mese} referenti={cfg.referenti} runs={runs} ore={ore} invii={invii} canRun={can(user, "presenze.run")} costi={can(user, "costi.run") && puoAprire(user, "/costi/fine-mese")} />
     </div>
   );
 }

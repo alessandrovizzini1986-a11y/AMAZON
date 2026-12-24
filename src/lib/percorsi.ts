@@ -1,11 +1,20 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { DAL_GIRO } from "@/domain/fatture/allinea";
-import { meseDelleVerifiche, percorsoConsuntivo, percorsoCostiFineMese, percorsoFatture, percorsoPresenze, percorsoTelepass, type Percorso } from "@/domain/percorsi/percorso";
+import type { SessionUser } from "@/lib/auth";
+import { can } from "@/lib/rbac";
+import { bloccato, puoAprire } from "@/components/navModel";
+import { festiviAnno } from "@/domain/costi/festivi";
+import { mesePresenzeDalNome, PAGINE_PRESENZE_GLS } from "@/domain/gls/ultimiFile";
+import { foglioMeta, LAVORO, statoInvii, verificaGlsFatta, zucchettiGlsFatto } from "@/domain/percorsi/lavori";
+import { meseDelleVerifiche, percorsoConsuntivo, percorsoCostiFineMese, percorsoFatture, percorsoGls, percorsoMetaMese, percorsoPresenze, percorsoTelepass, type Percorso } from "@/domain/percorsi/percorso";
 import { statoOreSalvate } from "@/domain/presenze/oreSalvate";
-import { verificheSalvate } from "@/domain/presenze/verificheSalvate";
+import { metaMeseAperta } from "@/domain/presenze/scadenzeOperations";
+import { verificheSalvate, type VerificaSalvata } from "@/domain/presenze/verificheSalvate";
 import { statoElaborazione } from "@/domain/telepass/elaborazione";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
+import { giorniSenzaMandato, puoCaricareGls } from "@/lib/gls/file";
+import { inviiPerMese, lavoriGlsDaQuando, righeLavoro } from "@/lib/lavori";
 import { meseSpostato } from "@/lib/mesi";
 
 const oggiRoma = (ora = new Date()) => ora.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
@@ -52,6 +61,15 @@ export async function percorsoFattureSettimana(): Promise<Percorso | null> {
   }, null);
 }
 
+/** Le verifiche del tracking salvate per un mese: ogni «Fai la verifica» salvata lascia una riga nel registro, con il mese, le station controllate e fino a che giorno. */
+async function verificheDelMese(mese: string): Promise<VerificaSalvata[]> {
+  const righe = await db.auditLog.findMany({ where: { entity: "PresenzeRichiesta", action: "presenze.verifica", createdAt: { gte: new Date(`${mese}-01T00:00:00Z`) }, meta: { path: ["mese"], equals: mese } }, orderBy: { createdAt: "desc" }, take: 500, select: { meta: true, createdAt: true } });
+  return righe.map((v) => {
+    const x = (v.meta ?? {}) as { stations?: unknown; intere?: unknown; finoA?: unknown };
+    return { salvataIl: oggiRoma(v.createdAt), stations: testi(x.stations) ?? [], intere: testi(x.intere), finoA: typeof x.finoA === "string" ? x.finoA : null };
+  });
+}
+
 /**
  * Presenze: file e verifica del mese da chiudere (il mese scorso finché il suo Fine mese non è salvato, poi quello in corso),
  * ore e controllo con Zucchetti del mese scorso.
@@ -60,26 +78,23 @@ export async function percorsoFattureSettimana(): Promise<Percorso | null> {
 export async function percorsoPresenzeOra(oggi = oggiRoma()): Promise<Percorso | null> {
   return sicuro(async () => {
     const meseInCorso = oggi.slice(0, 7), M = mesePrec(meseInCorso), [a, m] = M.split("-").map(Number);
-    const [fm, ore] = await Promise.all([
+    const [fm, ore, invii] = await Promise.all([
       db.presenzeRun.count({ where: { tipo: "FINE_MESE", periodoDa: { lte: new Date(Date.UTC(a, m - 1, 28)) }, periodoA: { gte: new Date(Date.UTC(a, m - 1, 1)) } } }),
       db.trackingPersonaMese.groupBy({ by: ["station", "gruppo"], where: { mese: M } }),
+      // le due spunte sono facoltative: se non si leggono i loro passi non ci sono, e il resto si vede lo stesso
+      inviiPerMese(M).then((x) => x[M] ?? statoInvii([])).catch(() => undefined),
     ]);
     const oreSalvate = statoOreSalvate(ore, STATION_ORDINE), zucchettiSalvato = fm > 0;
     const mese = meseDelleVerifiche({ oreSalvate, zucchettiSalvato, meseScorso: M, meseInCorso });
-    const [file, verifiche, richieste] = await Promise.all([
+    const [file, salvate, richieste] = await Promise.all([
       db.presenzeFileCondiviso.findMany({ where: { kind: "TRACKING", mesi: { has: mese }, completo: true, eliminatoIl: null, scadeIl: { gt: new Date() } }, select: { station: true, tipo: true } }),
-      // ogni «Fai la verifica» salvata lascia una riga nel registro, con il mese, le station controllate e fino a che giorno
-      db.auditLog.findMany({ where: { entity: "PresenzeRichiesta", action: "presenze.verifica", createdAt: { gte: new Date(`${mese}-01T00:00:00Z`) }, meta: { path: ["mese"], equals: mese } }, orderBy: { createdAt: "desc" }, take: 500, select: { meta: true, createdAt: true } }),
+      verificheDelMese(mese),
       // anche quelle del mese scorso: chiuso il Fine mese, chi non ha ancora risposto si deve vedere lo stesso
       db.presenzeRichiesta.groupBy({ by: ["mese"], where: { mese: { in: [...new Set([M, mese])] }, stato: { in: ["DA_FARE", "RICHIESTA"] } }, _count: { _all: true } }),
     ]);
-    const salvate = verifiche.map((v) => {
-      const x = (v.meta ?? {}) as { stations?: unknown; intere?: unknown; finoA?: unknown };
-      return { salvataIl: oggiRoma(v.createdAt), stations: testi(x.stations) ?? [], intere: testi(x.intere), finoA: typeof x.finoA === "string" ? x.finoA : null };
-    });
     return percorsoPresenze({
       mese, stations: STATION_ORDINE, file, verifiche: verificheSalvate(salvate, mese, oggi), richiesteAperte: richieste.map((r) => ({ mese: r.mese, n: r._count._all })),
-      meseFine: M, oreSalvate, zucchettiSalvato,
+      meseFine: M, oreSalvate, zucchettiSalvato, invii,
     });
   }, null);
 }
@@ -96,5 +111,52 @@ export async function percorsoTelepassOra(oggi = oggiRoma()): Promise<Percorso |
     const di = (tipo: string) => { const d = anag.find((x) => x.tipo === tipo)?._max.eseguitoIl; return d ? oggiRoma(d) : null; };
     const elaborato = (d: Date | null | undefined) => statoElaborazione(d ? { il: d.toISOString() } : "DA_FARE", a, m);
     return percorsoTelepass({ mese: M, oggi, anagrafiche: { telepass: di("TELEPASS"), fuelcard: di("FUELCARD") }, telepass: elaborato(tp?.eseguitoIl), q8: elaborato(q8?.eseguitoIl), anomalie: { telepass: tp ? tp.nonMappati + tp.ricondotti : 0, q8: q8 ? q8.nonCensite + q8.perIdentificativo : 0 } });
+  }, null);
+}
+
+/**
+ * Il mese di GLS appena chiuso, solo con i passi delle pagine che questa persona apre. Undefined = non è un lavoro suo (o non
+ * c'è ancora niente da dire); null = la lettura non è riuscita. Poche letture e piccole: la fascia sta su tutte le pagine di GLS.
+ */
+export async function percorsoGlsOra(user: SessionUser, oggi = oggiRoma()): Promise<Percorso | null | undefined> {
+  const presenze = can(user, "presenze.run") && puoAprire(user, "/presenze/gls"), costi = can(user, "costi.run") && puoAprire(user, "/costi/gls");
+  // il mandato si carica in File GLS (chi segue quella pagina) o, per gli altri, in Mandati GLS
+  const mandato = (await puoCaricareGls(user)) && !bloccato("/gls/file", user.nascosti ?? []) ? "file" : costi && puoAprire(user, "/costi/gls/mandati") ? "mandati" : null;
+  if (!presenze && !costi && !mandato) return undefined;
+  return sicuro(async () => {
+    const mese = mesePrec(oggi.slice(0, 7));
+    const [zucchetti, verifiche, daQuando, mancano, salvati, payroll] = await Promise.all([
+      presenze ? righeLavoro(LAVORO.zucchettiGls, mese, 1) : [],
+      presenze ? righeLavoro(LAVORO.verificaGls, mese) : [],
+      presenze ? lavoriGlsDaQuando() : null,
+      mandato ? giorniSenzaMandato(mese, oggi) : null,
+      costi ? db.stimaCosti.findFirst({ where: { mese, popolazione: "GLS" }, orderBy: { creataIl: "desc" }, select: { creataIl: true } }) : null,
+      costi ? db.payrollGlsRiga.findFirst({ where: { mesePaga: mese }, select: { id: true } }) : null,
+    ]);
+    return percorsoGls({
+      mese,
+      zucchetti: daQuando && zucchettiGlsFatto({ mese, zucchetti, verifiche, daQuando: daQuando.zucchetti }),
+      verifica: daQuando && verificaGlsFatta({ mese, verifiche, daQuando: daQuando.verifica, festivi: festiviAnno(Number(mese.slice(0, 4))) }),
+      mandato: mandato && mancano ? { mancano, href: mandato === "file" ? `/gls/file?mese=${mese}#manca` : "/costi/gls/mandati#carica" } : null,
+      costi: costi ? { il: salvati ? oggiRoma(salvati.creataIl) : null } : null,
+      payroll: costi ? !!payroll : null,
+    }) ?? undefined;
+  }, null);
+}
+
+/** La stima di metà mese. Undefined = non è il momento, o è già fatta: fuori da quei giorni non si legge niente. Null = la lettura non è riuscita. */
+export async function percorsoMetaMeseOra(oggi = oggiRoma()): Promise<Percorso | null | undefined> {
+  const quando = metaMeseAperta(oggi);
+  if (!quando) return undefined;
+  return sicuro(async () => {
+    const { mese, finoA } = quando;
+    const [fogli, salvate, file] = await Promise.all([
+      righeLavoro(LAVORO.metaMese, mese),
+      verificheDelMese(mese),
+      // solo i nomi: il file presenze di Castel Maggiore ha il mese scritto nel nome
+      db.fileCondiviso.findMany({ where: { pagina: { in: PAGINE_PRESENZE_GLS }, completo: true, scadeIl: { gt: new Date() }, caricatoIl: { gte: new Date(`${mese}-01T00:00:00Z`) } }, orderBy: { caricatoIl: "desc" }, select: { nome: true, caricatoIl: true } }),
+    ]);
+    const presenze = file.find((f) => mesePresenzeDalNome(f.nome) === mese);
+    return percorsoMetaMese({ ...quando, stations: STATION_ORDINE, verifiche: verificheSalvate(salvate, mese, oggi, finoA), presenzeGls: presenze ? oggiRoma(presenze.caricatoIl) : null, fogli: fogli.map(foglioMeta) }) ?? undefined;
   }, null);
 }

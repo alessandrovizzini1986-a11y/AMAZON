@@ -1,8 +1,11 @@
 "use server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { can } from "@/lib/rbac";
+import { assertCan, can } from "@/lib/rbac";
 import { db } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { ENTITA_LAVORO, erroreMeseLavoro, LAVORO, stessaTraccia } from "@/domain/percorsi/lavori";
+import { righeLavoro } from "@/lib/lavori";
 import { copertura, estremiMese, type Certificato, type TipoCertificato } from "@/domain/personale/certificati";
 import { controlloGiorni, GIORNI_VALIDI, statoCertificato, type StatoCertificato } from "@/domain/personale/malattiaTracking";
 import { richiesteMalattiaGls, STATION_GLS, type EsitoMalattiaGls } from "@/domain/gls/malattia";
@@ -41,4 +44,37 @@ export async function malattieGls(input: z.input<typeof Input>): Promise<EsitoMa
     giro, righe: richiesteMalattiaGls(c, "SIC", salta), persone: persone.length, conMalattia: c.copertura.conMalattia,
     certificatiFinoAl: reg.finoAl, giudicatoFinoAl: c.copertura.giudicatoFinoAl, nonGiudicabili: c.copertura.nonGiudicabili,
   };
+}
+
+const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+const meseRe = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), conteggio = z.number().int().min(0).max(100000);
+const Traccia = z.object({
+  mese: meseRe, finoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), righe: conteggio, persone: conteggio,
+  controlli: z.object({ giri: z.boolean(), malattie: z.boolean(), timbrature: z.boolean(), orario: z.boolean() }).strict(),
+}).strict();
+
+/**
+ * La Verifica GLS è stata fatta: una riga di registro con il mese, fino a che giorno, quante righe da guardare e che cosa si è
+ * potuto controllare (titolare 24/12/2026). Niente nomi: il controllo resta nel browser. Se l'ultima riga del mese dice già le
+ * stesse cose non se ne scrive un'altra, così riaprire la pagina non riempie il registro.
+ */
+export async function registraVerificaGls(input: z.input<typeof Traccia>): Promise<{ nuova: boolean }> {
+  const user = await requireUser();
+  assertCan(user, "presenze.run");
+  const t = Traccia.parse(input), errore = erroreMeseLavoro(t.mese, oggiRoma(), "in-corso") ?? (t.finoA.startsWith(t.mese) ? null : "Il giorno non è del mese controllato.");
+  if (errore) throw new Error(errore);
+  const [ultima] = await righeLavoro(LAVORO.verificaGls, t.mese, 1);
+  if (ultima && stessaTraccia(ultima, t)) return { nuova: false };
+  await audit({ userId: user.id, action: LAVORO.verificaGls, entity: ENTITA_LAVORO, entityId: t.mese, meta: t });
+  return { nuova: true };
+}
+
+/** Lo Zucchetti di GLS è stato scaricato compilato: una riga di registro con il mese, quante persone e quanti orari, senza nomi. */
+export async function registraZucchettiGls(input: { mese: string; persone: number; orari: number }): Promise<{ ok: true }> {
+  const user = await requireUser();
+  assertCan(user, "presenze.run");
+  const mese = meseRe.parse(input.mese), errore = erroreMeseLavoro(mese, oggiRoma(), "prossimo");
+  if (errore) throw new Error(errore);
+  await audit({ userId: user.id, action: LAVORO.zucchettiGls, entity: ENTITA_LAVORO, entityId: mese, meta: { mese, persone: conteggio.parse(input.persone), orari: conteggio.parse(input.orari) } });
+  return { ok: true };
 }

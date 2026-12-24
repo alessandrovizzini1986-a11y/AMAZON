@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Guida } from "@/components/Guida";
 import { Dropzone } from "@/components/Dropzone";
 import { Esplodi } from "@/components/Esplodi";
@@ -15,6 +16,7 @@ import {
   type Fascia, type NeiFestivi, type PersonaPiano, type Scelta, type Settimana,
 } from "@/domain/gls/compilaZucchetti";
 import { etichettaMese } from "@/lib/mesi";
+import { registraZucchettiGls } from "../actions";
 
 /** La stessa zona della Verifica GLS: lo Zucchetti compilato va lì, così la verifica lo trova da sola. */
 const ZONA = "File GLS del mese", PAGINA_GLS = "/presenze/gls";
@@ -49,6 +51,7 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
   const [aperta, setAperta] = useState<string | null>(null);
   const [fatto, setFatto] = useState<{ nome: string; celle: number; sulSito: boolean } | null>(null);
   const toccato = useRef(false);
+  const router = useRouter();
 
   const leggi = async (file: File, chi?: string): Promise<Letto | null> => {
     const buffer = await file.arrayBuffer();
@@ -139,6 +142,8 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
       void archivia([file], ZONA);
       const sulSito = (await condividi([file], { sezione: ZONA, pagina: PAGINA_GLS, riservato: true }).catch(() => 0)) > 0;
       setFatto({ nome: nuovo.nome, celle: esito.scritte, sulSito });
+      // resta scritto che lo Zucchetti del mese è compilato (solo conteggi): se non riesce, il file vale lo stesso
+      void registraZucchettiGls({ mese: piano.mese, persone: piano.persone.length, orari: esito.scritte }).then(() => router.refresh()).catch(() => undefined);
     } catch (e) { setErrori([e instanceof Error ? e.message : String(e)]); }
     setLavoro(false);
   };

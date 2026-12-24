@@ -1,3 +1,5 @@
+import type { TracciaVerificaGls } from "@/domain/percorsi/lavori";
+
 /**
  * La risposta in testa alla Verifica GLS: le presenze tornano? «Sì» si dice solo se tutti i controlli sono stati fatti e
  * arrivano fino al giorno scelto; se manca un file, se il log o i certificati si fermano prima, o se il confronto con i
@@ -37,7 +39,7 @@ export function notaCertificati(c: CoperturaCertificati, fino: string): string |
   return null;
 }
 
-export function rispostaVerificaGls(x: {
+export type LettoVerificaGls = {
   righe: number; persone: number;
   /** il giorno scelto («Controlla fino al») */ fino: string;
   /** l'ultimo giorno con ore lavorate nel file presenze, senza andare oltre il giorno scelto; null = nessuno */ presenzeFinoAl: string | null;
@@ -51,7 +53,8 @@ export function rispostaVerificaGls(x: {
    * «no» = le timbrature ci sono ma quel controllo non si è potuto fare; senza timbrature non si passa
    */ badgebox?: number | "no";
   /** c'è un file presenze più recente che non si è aperto: la risposta è su quello di prima */ superato?: boolean;
-}): RispostaGls {
+};
+export function rispostaVerificaGls(x: LettoVerificaGls): RispostaGls {
   const saltati = [x.log ? "" : "chi era in giro", x.malattia === "no" ? "le malattie con i certificati" : "", x.conTimbrature ? "" : "chi timbra", x.conTimbrature && x.badgebox === "no" ? "lo scarto delle ore timbrate nel mese" : "", x.conOrari ? "" : "l'orario di contratto"].filter(Boolean);
   const daSede = x.conTimbrature && typeof x.badgebox === "number" ? x.badgebox : 0;
   const nota = [
@@ -67,4 +70,13 @@ export function rispostaVerificaGls(x: {
   if (daSede) return { tono: "forse", frase: "Nelle righe giorno per giorno non trovo niente da correggere", nota };
   if (nota) return { tono: "forse", frase: "Per ora non trovo niente da correggere", nota };
   return { tono: "si", frase: "Sì, tornano: non c'è niente da correggere", nota: null };
+}
+
+/**
+ * Quello che resta scritto nel registro di una verifica (mese, fino a che giorno, conteggi): serve ai passi del mese di GLS.
+ * Null se non c'è ancora una risposta intera: malattie in attesa, file presenze più recente che non si è aperto, nessuna ora lavorata.
+ */
+export function tracciaVerificaGls(mese: string, x: LettoVerificaGls): TracciaVerificaGls | null {
+  if (!x.presenzeFinoAl || x.superato || x.malattia === "attesa") return null;
+  return { mese, finoA: x.presenzeFinoAl, righe: x.righe, persone: x.persone, controlli: { giri: !!x.log?.finoAl && !x.log.dopo.length, malattie: x.malattia !== "no", timbrature: x.conTimbrature, orario: x.conOrari } };
 }

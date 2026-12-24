@@ -29,6 +29,17 @@ export function terzoLunedi(anno: number, mese: number): string {
   return iso(new Date(Date.UTC(anno, mese - 1, 1 + alLunedi + 14)));
 }
 
+/** Il primo mese in cui il sito sa se la stima di metà mese è stata fatta: prima nessuno lo scriveva, e non si dice «da fare» per un lavoro forse già fatto. */
+export const PRIMO_MESE_META = "2027-01";
+/**
+ * La stima di metà mese dell'ufficio, quando è il momento: dal venerdì prima del terzo lunedì alla fine del mese. `finoA` = la
+ * domenica prima di quel lunedì, il giorno a cui devono arrivare la verifica e la stima. Negli altri giorni null.
+ */
+export function metaMeseAperta(oggi: string): { mese: string; lunedi: string; finoA: string } | null {
+  const mese = oggi.slice(0, 7), lunedi = terzoLunedi(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)));
+  return mese >= PRIMO_MESE_META && oggi >= piu(lunedi, -GIORNI_PRIMA) ? { mese, lunedi, finoA: piu(lunedi, -1) } : null;
+}
+
 /** Le due scadenze che riguardano i tracking di un mese: il suo terzo lunedì e il primo del mese dopo. */
 export function scadenzeDelMese(mese: string): Scadenza[] {
   const [a, m] = mese.split("-").map(Number);

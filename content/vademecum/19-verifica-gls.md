@@ -79,6 +79,8 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 
 ## Il giro del mese
 
+In testa alle pagine di GLS, e in [Da fare](/home), c'è una fascia con i passi del mese appena chiuso: Zucchetti compilato, presenze verificate, mandato con tutti i giorni, costi salvati e, facoltativo, il payroll. Ognuno vede i passi delle pagine che può aprire.
+
 | Passo | Cosa |
 |---|---|
 | 1 | Compilare lo Zucchetti del mese: lo fa il sito, in [Compila lo Zucchetti di GLS](/presenze/gls/zucchetti). Prende gli orari dal mese prima e si ferma a chiedere per chi è nuovo o ha un orario non regolare |
@@ -86,8 +88,12 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 | 3 | Aprire [GLS → Presenze GLS](/presenze/gls): la risposta è in testa, i file si trascinano in fondo se non si sono già aperti da soli. Poi guardare le righe, nell'ordine sopra |
 | 4 | Mandare le domande alla sede: il file presenze **non si corregge da soli** |
 | 5 | Ricaricare il file corretto e rifare la verifica |
+| 6 | Controllare che il mandato copra tutti i giorni del mese ([Mandati GLS](/costi/gls/mandati)): la fascia dice quali mancano |
+| 7 | Salvare i costi e la fattura open book in [Costi GLS](/costi/gls), con i passi in [Costi del personale a fine mese](/vademecum/15-costi-fine-mese). Quando arriva, anche il payroll |
 
-Il resto del mese di GLS sta altrove: il mandato e gli altri file del giorno si caricano in [File GLS](/gls/file), rotte e volumi si leggono in [Mandati GLS](/costi/gls/mandati), i costi e la fattura open book si fanno in [Costi GLS](/costi/gls), con i passi in [Costi del personale a fine mese](/vademecum/15-costi-fine-mese).
+Il mandato e gli altri file del giorno si caricano in [File GLS](/gls/file); rotte e volumi si leggono in Mandati GLS.
+
+**Che cosa ricorda il sito.** Il controllo resta nel tuo browser. Sul sito resta scritto solo che la verifica è stata fatta: il mese, fino a che giorno, quante righe c'erano da guardare e quali file c'erano. Per lo Zucchetti: il mese e quanti orari. Mai i nomi. La verifica conta come fatta quando le presenze arrivano in fondo al mese e c'è il log per tutti quei giorni; le righe da guardare non la fermano, ma restano dette. Se la fascia non parla dello Zucchetti o della verifica, è perché per quel mese il sito non lo sa.
 
 ## Altre cose da ricordare
 

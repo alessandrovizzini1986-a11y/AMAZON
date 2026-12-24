@@ -2,7 +2,9 @@ import { percorsoMenu } from "@/components/navModel";
 import type { GiornoFile } from "@/domain/gls/fileGls";
 import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
+import { giornoScritto } from "@/domain/presenze/scadenzeOperations";
 import type { StatoElaborazione } from "@/domain/telepass/elaborazione";
+import { DESTINATARI, INVIO, type FoglioMeta, type Invii, type PassoSaputo } from "./lavori";
 
 /**
  * Percorsi a binario dei moduli: lo stato di ogni passo si calcola dai dati veri.
@@ -36,6 +38,8 @@ export const cosaResta = (p: Percorso) => p.passi.flatMap((x) => (x.resta ? [x.r
 
 const it = (m: string) => m.split("-").reverse().join("/");
 const ggmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+/** da una data con l'ora al giorno di Roma, GG/MM/AAAA */
+const giornoRoma = (il: string) => it(new Date(il).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }));
 const elenco = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
 const giorniTra = (da: string, a: string) => Math.round((Date.parse(a) - Date.parse(da)) / 864e5);
 /** «mancano 3 su 14: DER1 SIC, DLO4 SIC e DLO4 STD»; se sono tante, le prime tre e quante altre. */
@@ -80,6 +84,53 @@ export function percorsoFileGls(giorni: readonly GiornoFile[]): Percorso {
       id: "file", titolo: "Carica i file che mancano, o segna quelli che non ci sono", href: ultimo ? `/gls/file?mese=${ultimo.slice(0, 7)}#manca` : "/gls/file", fatto: file === 0,
       nota: !file ? undefined : `${file === 1 ? "manca 1 file" : `mancano ${file} file`}${primo === ultimo ? `, del ${ggmm(primo)}` : `, dal ${ggmm(primo)} al ${ggmm(ultimo)}`}`,
     }]),
+  };
+}
+
+/**
+ * Il mese di GLS appena chiuso, in fila: Zucchetti, presenze, mandato, costi, payroll (titolare 24/12/2026). Un passo a null
+ * non c'è: o la sua pagina quella persona non la apre, o il sito non sa se è fatto (`lavori.ts`) e allora non lo dice. Il
+ * mandato è un lavoro di ogni giorno: qui conta solo che copra tutto il mese. Null = nessun passo da mostrare.
+ */
+export function percorsoGls(x: {
+  mese: string; zucchetti: PassoSaputo | null; verifica: PassoSaputo | null;
+  /** i giorni attesi del mese senza mandato (le regole di File GLS) e la pagina in cui questa persona lo carica */ mandato: { mancano: readonly string[]; href: string } | null;
+  /** i costi salvati nel conto economico: il giorno dell'ultima volta, null se mai */ costi: { il: string | null } | null;
+  payroll: boolean | null;
+}): Percorso | null {
+  const m = it(x.mese), g = x.mandato ? [...x.mandato.mancano].sort() : [];
+  const passi: PassoDef[] = [
+    ...(x.zucchetti ? [{ id: "zucchetti", titolo: `Zucchetti di GLS di ${m} compilato`, href: "/presenze/gls/zucchetti", ...x.zucchetti }] : []),
+    ...(x.verifica ? [{ id: "verifica", titolo: `Presenze GLS di ${m} verificate`, href: "/presenze/gls", ...x.verifica }] : []),
+    ...(x.mandato ? [{ id: "mandato", titolo: `Mandato di ${m} con tutti i giorni`, href: x.mandato.href, fatto: !g.length, nota: !g.length ? undefined : g.length === 1 ? `manca il ${ggmm(g[0])}` : `mancano ${g.length} giorni, dal ${ggmm(g[0])} al ${ggmm(g[g.length - 1])}` }] : []),
+    ...(x.costi ? [{ id: "costi", titolo: `Costi GLS di ${m} salvati`, href: `/costi/gls?mese=${x.mese}`, fatto: !!x.costi.il, nota: x.costi.il ? `il ${it(x.costi.il)}` : undefined }] : []),
+    ...(x.payroll !== null ? [{ id: "payroll", titolo: `Payroll GLS di ${m}, quando arriva`, href: `/costi/gls?mese=${x.mese}`, fatto: x.payroll, facoltativo: true }] : []),
+  ];
+  return passi.length ? { id: "gls-mese", titolo: `Mese di GLS ${m}`, passi: stati(passi) } : null;
+}
+
+/**
+ * La stima di metà mese, i quattro passi del vademecum. Si vede solo quando è il momento (`metaMeseAperta`) e finché non è
+ * fatta: è fatta quando qualcuno ha scaricato un foglio che arriva alla domenica prima del terzo lunedì. Null = non c'è.
+ */
+export function percorsoMetaMese(x: {
+  /** da `metaMeseAperta` */ mese: string; lunedi: string; finoA: string; stations: readonly string[];
+  /** `verificheSalvate` fino a quella domenica */ verifiche: { stations: readonly string[]; ultima: string | null; finoA: string };
+  /** quando è stato caricato l'ultimo file presenze GLS di quel mese; null = non c'è */ presenzeGls: string | null;
+  fogli: readonly FoglioMeta[];
+}): Percorso | null {
+  const serve = Number(x.finoA.slice(8)), ultimo = [...x.fogli].sort((a, b) => a.il.localeCompare(b.il)).at(-1);
+  if (x.fogli.some((f) => f.giorno >= serve)) return null;
+  const pagina = `/costi/meta-mese?mese=${x.mese}`;
+  return {
+    id: "meta-mese", titolo: `Stima di metà mese, ${giornoScritto(x.lunedi)}`,
+    passi: stati([
+      { id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: x.stations.every((s) => x.verifiche.stations.includes(s)), nota: notaVerifica(x.stations, x.verifiche, x.mese) },
+      // un file caricato prima di quella domenica non può arrivarci: serve quello nuovo
+      { id: "presenze-gls", titolo: `Presenze GLS di ${it(x.mese)} (Delivery)`, href: pagina, fatto: !!x.presenzeGls && x.presenzeGls > x.finoA, nota: !x.presenzeGls ? "non le trovo tra i file caricati" : x.presenzeGls > x.finoA ? `caricate il ${it(x.presenzeGls)}` : `le ultime sono del ${ggmm(x.presenzeGls)}: servono fino al ${ggmm(x.finoA)}` },
+      { id: "stima", titolo: `Calcola la stima fino al ${ggmm(x.finoA)}`, href: pagina, fatto: false, nota: ultimo ? `il foglio scaricato il ${ggmm(ultimo.il)} arriva al ${ultimo.giorno}` : undefined },
+      { id: "foglio", titolo: "Scarica il foglio e copialo nel file Stima Costi", href: pagina, fatto: false },
+    ]),
   };
 }
 
@@ -128,6 +179,15 @@ export function percorsoFatture(x: { importateSettimana: number; ultima: string 
   };
 }
 
+/** Quali station non hanno ancora la verifica che serve, e fino a che giorno; se ci sono tutte, quando è stata fatta l'ultima. */
+function notaVerifica(stations: readonly string[], v: { stations: readonly string[]; ultima: string | null; finoA: string }, mese: string): string | undefined {
+  // prima della prima domenica del mese non c'è un giorno da nominare
+  const senza = stations.filter((s) => !v.stations.includes(s)), fino = v.finoA.startsWith(mese) ? ` fino al ${ggmm(v.finoA)}` : "";
+  if (senza.length === stations.length) return `nessuna station ancora verificata per intero${fino}`;
+  if (senza.length) return `manca${senza.length > 1 ? "no" : ""} ${elenco(senza)}${fino}`;
+  return v.ultima ? `l'ultima il ${it(v.ultima)}` : undefined;
+}
+
 /** Di quale mese parlano i file e la verifica: il mese scorso finché il suo Fine mese non è salvato tutto, poi quello in corso. */
 export const meseDelleVerifiche = (x: { oreSalvate: OreSalvate; zucchettiSalvato: boolean; meseScorso: string; meseInCorso: string }) =>
   x.zucchettiSalvato && !x.oreSalvate.mancano.length ? x.meseInCorso : x.meseScorso;
@@ -144,22 +204,23 @@ export function percorsoPresenze(x: {
   /** le verifiche salvate del mese che contano (`verificheSalvate`) */ verifiche: { stations: readonly string[]; ultima: string | null; finoA: string };
   /** richieste della verifica ancora aperte, mese per mese: anche quelle del mese scorso, quando il Fine mese è già salvato */ richiesteAperte: readonly { mese: string; n: number }[];
   /** il mese scorso, quello del Fine mese */ meseFine: string; oreSalvate: OreSalvate; zucchettiSalvato: boolean;
+  /** le due spunte «tracking mandati» del mese scorso: facoltative, il sito non manda niente. Senza, i due passi non ci sono */ invii?: Invii;
 }): Percorso {
   const ci = new Set(x.file.map((f) => `${f.station} ${f.tipo}`)), attesi = x.stations.flatMap((s) => [`${s} SIC`, `${s} STD`]);
   const senzaFile = attesi.filter((k) => !ci.has(k)), senzaVerifica = x.stations.filter((s) => !x.verifiche.stations.includes(s));
-  // prima della prima domenica del mese non c'è un giorno da nominare
-  const fino = x.verifiche.finoA.startsWith(x.mese) ? ` fino al ${ggmm(x.verifiche.finoA)}` : "", aperte = x.richiesteAperte.filter((r) => r.n > 0).sort((a, b) => a.mese.localeCompare(b.mese));
+  const invii = x.invii, aperte = x.richiesteAperte.filter((r) => r.n > 0).sort((a, b) => a.mese.localeCompare(b.mese));
   return {
     id: "presenze", titolo: "Controlli presenze",
     passi: stati([
       { id: "archivio", titolo: `File del tracking di ${it(x.mese)} sul sito`, href: `/presenze/archivio?mese=${x.mese}`, fatto: !senzaFile.length, nota: mancanoSu(senzaFile, attesi.length) },
       {
         id: "verifica", titolo: `${PASSO.verifica().titolo} di ${it(x.mese)}`, href: PASSO.verifica(x.mese).href, fatto: !senzaVerifica.length,
-        nota: senzaVerifica.length === x.stations.length ? `nessuna station ancora verificata per intero${fino}` : senzaVerifica.length ? `manca${senzaVerifica.length > 1 ? "no" : ""} ${elenco(senzaVerifica)}${fino}` : x.verifiche.ultima ? `l'ultima il ${it(x.verifiche.ultima)}` : undefined,
+        nota: notaVerifica(x.stations, x.verifiche, x.mese),
         resta: aperte.length ? aperte.map((r) => `${r.n} ${r.n === 1 ? "richiesta" : "richieste"} di ${it(r.mese)} ancora ${r.n === 1 ? "aperta" : "aperte"} nella verifica`).join(", ") : undefined,
       },
       { id: "ore", titolo: `Ore del mese ${it(x.meseFine)} salvate`, href: PASSO.fineMese().href, fatto: !x.oreSalvate.mancano.length, nota: mancanoSu(x.oreSalvate.mancano, x.oreSalvate.su) },
       { id: "fine-mese", ...PASSO.fineMese(x.meseFine), fatto: x.zucchettiSalvato, nota: x.zucchettiSalvato ? "salvato" : "è fatto quando premi «Salva esecuzione»" },
+      ...(invii ? DESTINATARI.map((d) => ({ id: `invio-${d.toLowerCase()}`, titolo: INVIO[d].titolo, href: `/presenze/fine-mese?mese=${x.meseFine}#invio`, facoltativo: true, fatto: !!invii[d], nota: invii[d] ? `segnato il ${giornoRoma(invii[d]!.il)}${invii[d]!.da ? ` da ${invii[d]!.da}` : ""}` : undefined })) : []),
     ]),
   };
 }

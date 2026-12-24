@@ -7,7 +7,9 @@ import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { differenzeCDL, riepilogoCDL, type RigaCDL } from "@/domain/costi/anagrafica";
-import { contrattiMog } from "./dati";
+import { giorniDelMese } from "@/domain/costi/metaMese";
+import { ENTITA_LAVORO, erroreMeseLavoro, LAVORO } from "@/domain/percorsi/lavori";
+import { contrattiMog, oggiIso } from "./dati";
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const mese = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -292,6 +294,20 @@ export async function salvaCostiGls(input: { mese: string; voci: z.infer<typeof 
   await audit({ userId: user.id, action: "costi.gls", entity: "StimaCosti", meta: { mese: m, voci: voci.map((v) => [v.voce, v.importo]) } });
   revalidatePath("/conto-economico"); revalidatePath("/costi/gls"); // la riga in testa dice subito che il mese è salvato
   return { creataIl: creataIl.toISOString() };
+}
+
+/**
+ * Il foglio della stima di metà mese è stato scaricato: una riga di registro con il mese, fino a che giorno arriva e quanti
+ * file mancavano. Serve solo a togliere quel lavoro da Costi e da Da fare; nessun importo.
+ */
+export async function registraFoglioMeta(input: { mese: string; giorno: number; mancano: number }): Promise<{ ok: true }> {
+  const user = await requireUser();
+  assertCan(user, "costi.run");
+  const m = mese.parse(input.mese), errore = erroreMeseLavoro(m, oggiIso(), "in-corso");
+  if (errore) throw new Error(errore);
+  const giorno = z.number().int().min(1).max(giorniDelMese(m)).parse(input.giorno), mancano = z.number().int().min(0).max(50).parse(input.mancano);
+  await audit({ userId: user.id, action: LAVORO.metaMese, entity: ENTITA_LAVORO, entityId: m, meta: { mese: m, giorno, mancano } });
+  return { ok: true };
 }
 
 const rigaPayGls = z.object({ matr: z.string().max(20), dipe: z.string().max(120), cod1: z.string().max(10), cod2: z.string().max(40), descrizione: z.string().max(200), conto: z.string().max(20), importo: z.number().finite(), componente: z.string().max(30), istituto: z.string().max(30).nullable() });

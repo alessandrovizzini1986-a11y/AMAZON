@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Guida } from "@/components/Guida";
 import { Dropzone } from "@/components/Dropzone";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
@@ -13,8 +14,8 @@ import { useInVista } from "@/components/InVista";
 import { elencoFileCondivisi } from "@/lib/fileCondivisiServer";
 import { prendiFile, quandoChi } from "@/lib/gls/ultimiFile";
 import { apriPerVerifica, daAprireInVerifica, PAGINE_PRESENZE_GLS, type TipoFileGls } from "@/domain/gls/ultimiFile";
-import { malattieGls } from "./actions";
-import { coperturaLog, notaLog, rispostaVerificaGls } from "./sintesi";
+import { malattieGls, registraVerificaGls } from "./actions";
+import { coperturaLog, notaLog, rispostaVerificaGls, tracciaVerificaGls } from "./sintesi";
 import {
   AREA, TITOLO, ultimoGiornoCompilatoGls, csvVerificaGls, isGiornalieroGls, isLogGls, isTimbrature, isZucchetti, leggiGiornalieroGls, leggiLogGls, leggiTimbrature, leggiZucchetti, riepilogoVerificaGls, verificaGls,
   type AreaGls, type CodiceGls, type GiornalieroGls, type LogGls, type Timbrature, type Zucchetti,
@@ -195,11 +196,21 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
   const lavorati = useMemo(() => (f.presenze && fino ? [...new Set(f.presenze.dati.giorni.filter((g) => g.oreLavorate > 0 && g.data <= fino && g.data < oggiIso()).map((g) => g.data))].sort() : []), [f.presenze, fino]);
   const copLog = useMemo(() => (log?.giri.length && fino ? coperturaLog(lavorati, log.date, fino) : null), [log, lavorati, fino]);
   const nLog = copLog && fino ? notaLog(copLog, fino) : null;
-  const risposta = esito && fino && rispostaVerificaGls({
+  const letto = esito && fino ? {
     righe: esito.richieste.length, persone: new Set(esito.richieste.map((r) => r.cf)).size, fino, presenzeFinoAl: lavorati[lavorati.length - 1] ?? null, superato: nonAperti.some((x) => x.presenze),
-    log: copLog, conTimbrature: esito.conTimbrature, badgebox: badgebox ? badgebox.length : "no", conOrari: esito.conZucchetti && f.zucchetti!.dati.persone.some((p) => Object.keys(p.giorni).length > 0),
-    malattia: mal.stato === "ok" && mal.esito ? mal.esito : mal.stato === "negato" || mal.stato === "errore" ? "no" : "attesa",
-  });
+    log: copLog, conTimbrature: esito.conTimbrature, badgebox: badgebox ? badgebox.length : "no" as const, conOrari: esito.conZucchetti && f.zucchetti!.dati.persone.some((p) => Object.keys(p.giorni).length > 0),
+    malattia: mal.stato === "ok" && mal.esito ? mal.esito : mal.stato === "negato" || mal.stato === "errore" ? "no" as const : "attesa" as const,
+  } : null;
+  const risposta = letto && rispostaVerificaGls(letto);
+  // resta scritto che la verifica del mese è fatta: solo il mese e dei conteggi, e solo per il controllo intero (non quello
+  // fermato a un altro giorno o con le ore). Si aspetta un momento: cambiando file il confronto con i certificati si rifà
+  const router = useRouter();
+  const traccia = puoCompilare && letto && mese && !finoA && !conOre ? tracciaVerificaGls(mese, letto) : null, chiaveTraccia = traccia && JSON.stringify(traccia);
+  useEffect(() => {
+    if (!chiaveTraccia) return;
+    const t = setTimeout(() => { registraVerificaGls(JSON.parse(chiaveTraccia)).then((r) => { if (r.nuova) router.refresh(); }).catch(() => undefined); }, 1500);
+    return () => clearTimeout(t);
+  }, [chiaveTraccia, router]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -221,7 +232,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
 
           <section id="risposta" className="card flex scroll-mt-28 flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="min-w-0 text-[19px] font-semibold"><span className="block text-sm font-normal text-ink-muted">Le presenze di {it(esito.mese)} tornano, fino al {gma(fino ?? "").slice(0, 5)}?</span><span className={risposta.tono === "si" ? "text-ok" : ""}>{risposta.frase}.</span><Guida cosa="Se le presenze del mese tornano con gli altri file, e quante righe ci sono da guardare." da="Gli ultimi file GLS caricati, da chiunque, o quelli che trascini tu. Il controllo si fa in questo browser: al sito vanno solo le lettere dei giorni, per il confronto con i certificati." come="È il totale delle righe dei controlli qui sotto. I controlli che dipendono da un file non caricato non partono." perche="Per capire subito quanto lavoro c'è; l'elenco intero si scarica in CSV." /></h2>
+              <h2 className="min-w-0 text-[19px] font-semibold"><span className="block text-sm font-normal text-ink-muted">Le presenze di {it(esito.mese)} tornano, fino al {gma(fino ?? "").slice(0, 5)}?</span><span className={risposta.tono === "si" ? "text-ok" : ""}>{risposta.frase}.</span><Guida cosa="Se le presenze del mese tornano con gli altri file, e quante righe ci sono da guardare." da="Gli ultimi file GLS caricati, da chiunque, o quelli che trascini tu. Il controllo si fa in questo browser: al sito vanno solo le lettere dei giorni, per il confronto con i certificati, e quante righe ci sono da guardare, senza nomi." come="È il totale delle righe dei controlli qui sotto. I controlli che dipendono da un file non caricato non partono." perche="Per capire subito quanto lavoro c'è; l'elenco intero si scarica in CSV." /></h2>
               <button type="button" className="btn-secondary text-sm" onClick={scarica} disabled={!esito.richieste.length}>Scarica l&apos;elenco (CSV)</button>
             </div>
             {risposta.nota && <p className="text-sm font-semibold text-warn">{risposta.nota}</p>}

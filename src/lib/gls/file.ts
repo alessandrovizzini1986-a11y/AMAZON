@@ -224,6 +224,13 @@ export async function ultimiFileGls(oggi: string): Promise<GiornoFile[]> {
   return caselleDeiGiorni(ultimiGiorniAttesi(oggi, conFile, new Set([...festiviGls(anno - 1), ...festiviGls(anno)])), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
 }
 
+/** I giorni attesi di un mese che non hanno il mandato (e che nessuno ha segnato «non c'è»), per i passi del mese di GLS: la stessa regola di File GLS. */
+export async function giorniSenzaMandato(mese: string, oggi: string): Promise<string[]> {
+  const { presenti, conFile, assenti } = await leggiCaselle(`${mese}-01`, `${mese}-31`);
+  const giorni = caselleDeiGiorni(giorniAttesi(mese, oggi, conFile, festiviGls(Number(mese.slice(0, 4)))), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+  return giorni.filter((g) => g.manca.includes("MANDATO")).map((g) => g.giorno);
+}
+
 /** Le caselle di tutti i giorni attesi dal giorno da cui i file di GLS si contano (o da `da`, se è dopo) fino a ieri, per il registro di completezza. */
 export async function fileGlsDal(da: string, oggi: string): Promise<{ giorni: GiornoFile[]; festivi: Set<string> }> {
   const dal = da > DA_QUANDO_GLS ? da : DA_QUANDO_GLS, anno = Number(oggi.slice(0, 4));

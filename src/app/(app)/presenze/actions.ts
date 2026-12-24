@@ -13,6 +13,8 @@ import { eTipoMalattia, salvateDaToccare, type EsitoMalattia } from "@/domain/pr
 import { salvateSenzaMog, TIPO_MOG } from "@/domain/presenze/verificaMog";
 import { richiesteMalattiaMese } from "@/lib/presenze/verificaMalattia";
 import { accessoLettura, accessoScrittura, copre } from "@/lib/presenze/accesso";
+import { DESTINATARI, ENTITA_LAVORO, erroreMeseLavoro, INVIO, LAVORO, statoInvii, type Invii } from "@/domain/percorsi/lavori";
+import { inviiPerMese } from "@/lib/lavori";
 import { can } from "@/lib/rbac";
 
 const station = z.enum(STATIONS);
@@ -197,4 +199,25 @@ export async function salvaOreTracking(righe: z.input<typeof orePersona>[]): Pro
   ]);
   await audit({ userId: user.id, action: "presenze.oreTracking", entity: "TrackingPersonaMese", entityId: r[0].mese, meta: { righe: r.length, blocchi: blocchi.length } });
   return { ok: r.length };
+}
+
+/**
+ * Segna (o annulla) che i tracking completi di un mese sono stati mandati: i dipendenti a payroll, i somministrati ad Adecco
+ * (titolare 24/12/2026). Il sito non manda niente e nessun controllo cambia: resta una riga di registro con il mese, chi l'ha
+ * segnato e quante persone avevano le ore salvate, senza nomi. Solo l'ufficio: un operations non ha `presenze.run`.
+ */
+export async function segnaInvioTracking(input: { mese: string; destinatario: string; segnato: boolean }): Promise<Invii> {
+  const user = await requireUser();
+  assertCan(user, "presenze.run");
+  const mese = meseRe.parse(input.mese), destinatario = z.enum(DESTINATARI).parse(input.destinatario), segnato = z.boolean().parse(input.segnato);
+  const errore = erroreMeseLavoro(mese, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }), "finito");
+  if (errore) throw new Error(errore);
+  const leggi = async () => (await inviiPerMese(mese))[mese] ?? statoInvii([]);
+  const prima = await leggi();
+  // già così (un doppio clic, o l'ha fatto un collega): niente righe in più, e resta chi l'ha segnato per primo
+  if (!!prima[destinatario] === segnato) return prima;
+  const righe = segnato ? await db.trackingPersonaMese.count({ where: { mese, gruppo: INVIO[destinatario].gruppo } }) : 0;
+  await audit({ userId: user.id, action: LAVORO.invio, entity: ENTITA_LAVORO, entityId: mese, meta: { mese, destinatario, segnato, ...(segnato ? { righe } : {}) } });
+  revalidatePath("/presenze", "layout");
+  return leggi();
 }

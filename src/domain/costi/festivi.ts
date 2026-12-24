@@ -65,3 +65,13 @@ export function domenicaOFestivo(d: string, station: string, festivi: Festivo[])
 /** Festivi del mese per la station (per le ore festività STD e le festività non godute SIC). */
 export const festiviMese = (anno: number, mese: number, station: string, festivi: Festivo[]) =>
   festivi.filter((f) => f.data.startsWith(`${anno}-${String(mese).padStart(2, "0")}`) && (f.station === "TUTTE" || f.station === station));
+
+/** L'ultimo giorno lavorativo del mese per una station: dal lunedì al venerdì, senza festivi e semifestivi. */
+export function ultimoLavorativo(mese: string, station: string, festivi: Festivo[]): string | null {
+  const chiusi = new Set(festivi.filter((f) => f.station === "TUTTE" || f.station === station).map((f) => f.data));
+  for (let g = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 0)).getUTCDate(); g > 0; g--) {
+    const d = `${mese}-${String(g).padStart(2, "0")}`, gs = new Date(`${d}T12:00:00Z`).getUTCDay();
+    if (gs !== 0 && gs !== 6 && !chiusi.has(d)) return d;
+  }
+  return null;
+}

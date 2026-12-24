@@ -2,6 +2,8 @@
 
 import { Guida } from "@/components/Guida";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { elencoFile, salvaFile } from "@/lib/presenze/archivioLocale";
@@ -18,6 +20,8 @@ import { condividi } from "@/lib/fileCondivisi";
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
 import { useAlRitorno } from "@/components/useAlRitorno";
 import { firmaTracking, sitoNonLetto, statoTracking, type TrackingArchivio } from "@/domain/costi/trackingArchivio";
+import { PASSO } from "@/domain/percorsi/percorso";
+import { registraFoglioMeta } from "../actions";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
@@ -39,6 +43,7 @@ const CHIAVE = "fleetdsp.metaMese.costiOra";
 const ZONA = "Tracking del mese e presenze GLS";
 
 export function MetaMeseClient(p: Props) {
+  const router = useRouter();
   const gMese = giorniDelMese(p.mese);
   // giorno proposto: ieri se il mese è quello in corso, altrimenti l'ultimo del mese
   const proposto = p.oggi.startsWith(p.mese) ? Math.max(1, Number(p.oggi.slice(8)) - 1) : gMese;
@@ -160,6 +165,12 @@ export function MetaMeseClient(p: Props) {
 
   const stima: StimaMeta | null = ris ? { mese: p.mese, giorno: ris.giorno, giorniMese: gMese, costi, sic: ris.sic, std: ris.std, glsSic: ris.glsSic, glsStd: ris.glsStd } : null;
   const tot = stima ? totaliMeta(stima) : null;
+  const scaricaFoglio = async () => {
+    if (!stima || !ris) return;
+    await scarica((await import("@/lib/costi/excelMetaMese")).excelMetaMese(stima), `Stima_Costi_${nomeFoglioMeta(p.mese)}_al_${String(ris.giorno).padStart(2, "0")}.xlsx`);
+    // resta scritto che la stima di metà mese è fatta (mese, giorno e quanti file mancavano): se non riesce, il foglio vale lo stesso
+    void registraFoglioMeta({ mese: p.mese, giorno: ris.giorno, mancano: ris.mancano.length }).then(() => router.refresh()).catch(() => undefined);
+  };
   const cambia = (v: keyof CostiOra, s: string) => {
     const n = Number(s.replace(",", "."));
     if (!Number.isFinite(n) || n < 0) return;
@@ -206,9 +217,14 @@ export function MetaMeseClient(p: Props) {
 
       <section className="card p-4 text-sm">
         <h2 className="text-[19px] font-semibold">Cosa serve<Guida cosa={"Quali file ci sono già e quali mancano per fare la stima di metà mese."} da={p.puoArchivio ? "i tracking caricati in Presenze → Archivio file, e il file presenze GLS" : "i tracking già caricati in Presenze o trascinati qui, e il file presenze GLS"} perche={"Se manca una station la stima esce più bassa del vero."} /></h2>
-        <ul className="mt-2 flex flex-col gap-1">
+        <h3 className="mt-2 font-semibold">1. I tracking, dopo la verifica</h3>
+        <ul className="mt-1 flex flex-col gap-1">
           <li className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${!archivioLetto ? "bg-warn" : !tracking.mancano.length ? "bg-ok" : tracking.ci ? "bg-warn" : "bg-danger"}`} aria-hidden />
             <span className="min-w-0"><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono"}</b>.{archivioLetto && sito.errore && <span className="text-danger [overflow-wrap:anywhere]"> Qualcosa non è andato con i file sul sito: {sito.errore}.</span>}{p.puoArchivio && archivioLetto && <> {tracking.incerto ? "Quali ci sono si vede in" : tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={`/presenze/archivio?mese=${p.mese}`} target="_blank" rel="noopener">Presenze → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda: quando torni qui rileggo l&apos;archivio da solo)</span></>}</span></li>
+        </ul>
+        <p className="mt-1 text-ink-muted">Se non l&apos;hai ancora fatta, prima c&apos;è la <Link className="underline" href={PASSO.verifica(p.mese).href}>Verifica tracking</Link>: un errore nel tracking diventa un errore nella stima.</p>
+        <h3 className="mt-3 font-semibold">2. Le presenze GLS</h3>
+        <ul className="mt-1 flex flex-col gap-1">
           <li className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${gls ? "bg-ok" : "bg-warn"}`} aria-hidden /><span>Presenze GLS di {it(p.mese)} {gls ? `— ${gls.nome}${gls.chi ? `, caricato ${gls.chi}` : ""}` : ripresa.cerco ? "— le cerco tra i file già caricati…" : "— non caricate: la colonna GLS resta vuota"}</span></li>
         </ul>
         {gls?.chi && <p className="mt-2 text-ink-muted">Le presenze GLS le ho aperte da solo: se trascini un file nuovo dello stesso mese, prende il loro posto.</p>}
@@ -232,6 +248,7 @@ export function MetaMeseClient(p: Props) {
       )}
 
       <div className="flex flex-wrap items-center gap-3">
+        <h2 className="w-full text-[19px] font-semibold">3. Calcola la stima</h2>
         <button type="button" className="btn btn-primary" disabled={lavoro || !p.canRun || archivio.length === 0} onClick={calcola}>{lavoro ? stato || "Lavoro…" : `Calcola la stima al ${giorno}/${p.mese.slice(5)}`}</button>
         {!p.canRun && <span className="text-sm text-ink-muted">Il tuo ruolo può solo guardare.</span>}
         {errore && <p role="alert" className="text-sm text-danger">{errore}</p>}
@@ -253,8 +270,9 @@ export function MetaMeseClient(p: Props) {
               </table>
             </div>
             <p className="mt-2 text-sm text-ink-muted">Mese intero = totale fino al giorno ÷ {ris.giorno} × {gMese}. {ris.sesto > 0 && <>Festivo lavorato come 6° giorno: {ore(ris.sesto)} ore passate dal 50% al 65%.</>}</p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <button type="button" className="btn btn-primary" onClick={async () => scarica((await import("@/lib/costi/excelMetaMese")).excelMetaMese(stima), `Stima_Costi_${nomeFoglioMeta(p.mese)}_al_${String(ris.giorno).padStart(2, "0")}.xlsx`)}>Scarica il foglio {nomeFoglioMeta(p.mese)}</button>
+            <h3 className="mt-4 font-semibold">4. Scarica il foglio e copialo nel file</h3>
+            <div className="mt-2 flex flex-wrap gap-3">
+              <button type="button" className="btn btn-primary" onClick={scaricaFoglio}>Scarica il foglio {nomeFoglioMeta(p.mese)}</button>
             </div>
             <div className="mt-4 rounded-control border border-line p-3 text-sm">
               <p className="font-semibold">Come metterlo nel file che si allega alla mail</p>

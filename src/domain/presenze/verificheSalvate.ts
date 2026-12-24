@@ -19,9 +19,8 @@ export function limiteVerifica(mese: string, oggi: string): string {
   return piu(oggi, -(new Date(`${oggi}T00:00:00Z`).getUTCDay() || 7));
 }
 
-/** `ultima` = quando è stata salvata l'ultima verifica che conta. Il giorno chiesto non basta: si può chiedere il 30 già il 10. */
-export function verificheSalvate(righe: readonly VerificaSalvata[], mese: string, oggi: string): { stations: string[]; ultima: string | null; finoA: string } {
-  const finoA = limiteVerifica(mese, oggi);
+/** `ultima` = quando è stata salvata l'ultima verifica che conta. Il giorno chiesto non basta: si può chiedere il 30 già il 10. `finoA` si passa solo se serve un altro giorno (la stima di metà mese). */
+export function verificheSalvate(righe: readonly VerificaSalvata[], mese: string, oggi: string, finoA = limiteVerifica(mese, oggi)): { stations: string[]; ultima: string | null; finoA: string } {
   const buone = righe.filter((r) => r.salvataIl > finoA && (!r.finoA || r.finoA >= finoA)).map((r) => ({ il: r.salvataIl, stations: r.intere ?? r.stations })).filter((r) => r.stations.length);
   return { stations: [...new Set(buone.flatMap((r) => r.stations))], ultima: buone.map((r) => r.il).sort().at(-1) ?? null, finoA };
 }
