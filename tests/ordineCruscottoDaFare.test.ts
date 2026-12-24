@@ -6,7 +6,7 @@ import { riassuntoCarico } from "@/domain/carico";
 
 /** Cruscotto e Da fare: aperto quello di ogni giorno, il resto chiuso con i numeri nella riga. Station e numeri inventati. */
 const flotta = (totale: number | null) => ({ attivi: totale, sostitutivi: 0, officina: 0, totale }) as never;
-const sett = (week: number, perDs: Record<string, number | null>, parziale = false) => ({ week, parziale, perDs: Object.fromEntries(Object.entries(perDs).map(([k, v]) => [k, v === null ? null : { valore: v, parziale: false }])) });
+const sett = (week: number, perDs: Record<string, number | null>, parziali: string[] = []) => ({ week, perDs: Object.fromEntries(Object.entries(perDs).map(([k, v]) => [k, v === null ? null : { valore: v, parziale: parziali.includes(k) }])) });
 
 describe("Cruscotto: le righe chiuse", () => {
   it("rotte contro forecast: il giallo da −5% in giù resta nella riga", () => {
@@ -20,12 +20,30 @@ describe("Cruscotto: le righe chiuse", () => {
   });
   it("rotta massima: dice dove i furgoni non bastano, e «bastano» solo se c'è tutto", () => {
     const righe = [{ ds: "AA1", flotta: flotta(50) }, { ds: "BB2", flotta: flotta(20) }];
-    expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 50, BB2: 20 }), sett(1, { AA1: 40, BB2: 10 })])).toEqual({ testo: "In ogni station i furgoni bastano, dalla settimana 52 alla 1." });
+    expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 50, BB2: 20 }), sett(1, { AA1: 40, BB2: 10 })])).toEqual({ testo: "In ogni station i furgoni bastano nelle settimane 52 e 1." });
     expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 51, BB2: 20 }), sett(1, { AA1: 60, BB2: 21 })])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimane 52 e 1) e BB2 (settimana 1).", tono: "danger", testo: "" });
-    expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 40, BB2: null }, true)])).toEqual({ testo: "Nelle altre station i furgoni bastano. Di BB2 non so dirlo: manca un dato. Il forecast della settimana 52 è parziale." });
-    expect(riassuntoRottaMassima([{ ds: "AA1", flotta: flotta(null) }], [sett(52, { AA1: 40 })]).testo).toBe("Non so dire se i furgoni bastano: manca un dato.");
+    expect(riassuntoRottaMassima([{ ds: "AA1", flotta: flotta(null) }], [sett(52, { AA1: 40 })]).testo).toBe("Non so dire se i furgoni bastano: manca il numero dei furgoni.");
+    expect(riassuntoRottaMassima([righe[0], { ds: "BB2", flotta: flotta(null) }], [sett(52, { AA1: 40, BB2: 10 })]).testo).toBe("Dove posso dirlo i furgoni bastano nella settimana 52. Di BB2 non so dirlo: manca il numero dei furgoni.");
     expect(riassuntoRottaMassima(righe, []).testo).toBe("Nessun forecast caricato per queste settimane.");
     expect(riassuntoRottaMassima(righe, [], true).testo).toBe("Il forecast in questo momento non si legge.");
+  });
+  it("rotta massima: una settimana con le sole same day non dice mai che i furgoni bastano", () => {
+    const righe = [{ ds: "AA1", flotta: flotta(50) }, { ds: "BB2", flotta: flotta(20) }], piena = sett(52, { AA1: 45, BB2: 18 });
+    // solo same day in tutte, o una station senza nessuna riga: la settimana si dice una volta sola
+    for (const w of [sett(1, { AA1: 5, BB2: 3 }, ["AA1", "BB2"]), sett(1, { AA1: 5, BB2: null }, ["AA1"])]) {
+      expect(riassuntoRottaMassima(righe, [piena, w])).toEqual({ testo: "In ogni station i furgoni bastano nella settimana 52. Della settimana 1 non so dirlo: nel forecast mancano le next." });
+      expect(riassuntoRottaMassima(righe, [w])).toEqual({ testo: "Non so dire se i furgoni bastano: nel forecast mancano le next." });
+    }
+    // manca a una station sola
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: 40, BB2: 3 }, ["BB2"])]).testo).toBe("Dove posso dirlo i furgoni bastano nelle settimane 52 e 1. Di BB2 (settimana 1) non so dirlo: nel forecast mancano le next.");
+    expect(riassuntoRottaMassima(righe, [sett(52, { AA1: 40, BB2: null })]).testo).toBe("Dove posso dirlo i furgoni bastano nella settimana 52. Di BB2 non so dirlo: nel forecast mancano le next.");
+    // se le sole same day superano già i furgoni, il problema c'è
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: 51, BB2: 3 }, ["AA1", "BB2"])])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 1).", tono: "danger", testo: "Di BB2 (settimana 1) non so dirlo: nel forecast mancano le next." });
+  });
+  it("rotta massima: una station che supera in una settimana e manca nell'altra non si contraddice", () => {
+    const righe = [{ ds: "AA1", flotta: flotta(50) }, { ds: "BB2", flotta: flotta(20) }], piena = sett(52, { AA1: 60, BB2: 18 });
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: null, BB2: 10 })])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 52).", tono: "danger", testo: "Di AA1 (settimana 1) non so dirlo: nel forecast mancano le next." });
+    expect(riassuntoRottaMassima(righe, [piena, sett(1, { AA1: null, BB2: 3 }, ["BB2"])])).toEqual({ avviso: "I furgoni non bastano a AA1 (settimana 52).", tono: "danger", testo: "Della settimana 1 non so dirlo: nel forecast mancano le next." });
   });
   it("fatturato: mese in corso, ultimo mese completo e rotte contro il forecast", () => {
     const x = { mesePrec: "2026-11", meseCorr: "2026-12", fattPrec: 200000, fattCorr: 90000, variazione: 2.5, controForecast: -3 };
@@ -73,16 +91,25 @@ describe("Da fare: carico delle settimane e tutte le sezioni", () => {
     expect(riassuntoCarico([r("2026-12-20", 0), r("2026-12-27", 0)])).toBeNull();
     expect(riassuntoCarico([r("2026-12-20", 0), r("2026-12-27", 1)])).toEqual({ testo: "Una scadenza, nella settimana dal 27/12." });
     expect(riassuntoCarico([r("2026-12-20", 3), r("2026-12-27", 30, true), r("2027-01-03", 2)])).toEqual({ testo: "35 scadenze; la settimana più piena è quella dal 27/12, con 30.", avviso: "Una settimana è molto più piena delle altre." });
-    expect(riassuntoCarico([r("2026-12-20", 20, true), r("2026-12-27", 20, true)])!.avviso).toBe("2 settimane sono molto più piene delle altre.");
+  });
+  it("il carico a pari merito non sceglie una settimana a caso", () => {
+    expect(riassuntoCarico([r("2026-12-20", 20, true), r("2026-12-27", 20, true), r("2027-01-03", 1)])).toEqual({ testo: "41 scadenze; le settimane più piene sono quelle dal 20/12 e dal 27/12, con 20 ognuna.", avviso: "2 settimane sono molto più piene delle altre." });
+    expect(riassuntoCarico([r("2026-12-20", 1), r("2026-12-27", 1), r("2027-01-03", 1)])).toEqual({ testo: "3 scadenze; al massimo 1 in una settimana." });
   });
   it("tutte le sezioni: quante pagine e quanti gruppi", () => {
-    expect(riassuntoSezioni([{ items: [1, 2] }, { items: [3] }])).toBe("Le 3 pagine che puoi aprire, in 2 gruppi, come nel menu.");
-    expect(riassuntoSezioni([{ items: [1] }])).toBe("Una pagina che puoi aprire, in un gruppo, come nel menu.");
+    expect(riassuntoSezioni([{ items: [1, 2] }, { items: [3] }])).toBe("3 pagine in 2 gruppi, con una riga che dice a cosa serve ognuna.");
+    expect(riassuntoSezioni([{ items: [1] }])).toBe("Una pagina in un gruppo, con una riga che dice a cosa serve ognuna.");
   });
   it("il carico tiene il suo punto (ci portano le decisioni e la panoramica delle persone), una volta sola", () => {
     const c = readFileSync("src/components/CaricoSettimane.tsx", "utf8"), h = readFileSync("src/app/(app)/home/page.tsx", "utf8");
     expect(c.split('id="carico"').length - 1).toBe(1); expect(c).toContain('<Esplodi id="carico"');
     expect(h).toContain('<Esplodi id="sezioni"'); expect(h).toContain("data-tour={`gruppo-${g.id}`}");
+  });
+  it("una voce della coda che porta al carico, nella stessa pagina, apre la sezione: non passa da Next", () => {
+    const c = readFileSync("src/components/CodaDecisioni.tsx", "utf8");
+    expect(c).toContain('href.startsWith("/home#") ? <a href={href.slice("/home".length)}');
+    expect(c.match(/<Vai href=/g)).toHaveLength(3); // titolo, scelte e voci messe da parte
+    expect(c).not.toMatch(/<Link href=\{(v|o|voce)\.href\}/);
   });
   it("il giro guidato apre la sezione chiusa che contiene la tappa, prima di indicarla", () => {
     const g = readFileSync("src/components/Tour.tsx", "utf8");

@@ -17,9 +17,12 @@ const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 export function riassuntoCarico(righe: Pick<RigaCarico, "settimana" | "totale" | "collo">[]): { testo: string; avviso?: string } | null {
   const totale = righe.reduce((a, r) => a + r.totale, 0);
   if (!totale) return null;
-  const piena = righe.reduce((a, r) => (r.totale > a.totale ? r : a)), colli = righe.filter((r) => r.collo).length;
+  const max = Math.max(...righe.map((r) => r.totale)), piene = righe.filter((r) => r.totale === max).map((r) => gm(r.settimana)), colli = righe.filter((r) => r.collo).length;
+  const n = (x: number) => x.toLocaleString("it-IT");
+  // a pari merito non c'è «la settimana più piena»: due si nominano tutte e due, di più si dice solo quante al massimo
+  const dove = piene.length === 1 ? `la settimana più piena è quella dal ${piene[0]}, con ${n(max)}` : piene.length === 2 ? `le settimane più piene sono quelle dal ${piene[0]} e dal ${piene[1]}, con ${n(max)} ognuna` : `al massimo ${n(max)} in una settimana`;
   return {
-    testo: totale === 1 ? `Una scadenza, nella settimana dal ${gm(piena.settimana)}.` : `${totale.toLocaleString("it-IT")} scadenze; la settimana più piena è quella dal ${gm(piena.settimana)}, con ${piena.totale.toLocaleString("it-IT")}.`,
+    testo: totale === 1 ? `Una scadenza, nella settimana dal ${piene[0]}.` : `${n(totale)} scadenze; ${dove}.`,
     ...(colli ? { avviso: colli === 1 ? "Una settimana è molto più piena delle altre." : `${colli} settimane sono molto più piene delle altre.` } : {}),
   };
 }

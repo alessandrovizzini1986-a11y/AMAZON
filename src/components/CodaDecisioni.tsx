@@ -8,12 +8,20 @@ const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
 const ETICHETTA = { alta: "Urgente", media: "Importante", bassa: "Quando puoi" } as const;
 const CLASSE = { alta: "badge-danger", media: "badge-warn", bassa: "badge-neutral" } as const;
 
+/**
+ * Il collegamento di una voce. La coda sta in Da fare: una voce che porta a un punto di Da fare (il carico delle settimane)
+ * resta nella stessa pagina, e lì serve un collegamento normale: quello di Next non apre la sezione chiusa.
+ */
+function Vai({ href, className, children }: { href: string; className: string; children: React.ReactNode }) {
+  return href.startsWith("/home#") ? <a href={href.slice("/home".length)} className={className}>{children}</a> : <Link href={href} className={className}>{children}</Link>;
+}
+
 function Voce({ v, oggi }: { v: VoceMostrata; oggi: string }) {
   const tardi = v.scadenza && v.scadenza < oggi;
   return (
     <article className="card flex flex-col gap-2 p-4 md:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold"><Link href={v.href} className="hover:underline">{v.titolo}</Link></h3>
+        <h3 className="font-semibold"><Vai href={v.href} className="hover:underline">{v.titolo}</Vai></h3>
         <span className={CLASSE[v.gravitaVera]}>{ETICHETTA[v.gravitaVera]}</span>
       </div>
       <p className="text-sm">{v.contesto}</p>
@@ -24,7 +32,7 @@ function Voce({ v, oggi }: { v: VoceMostrata; oggi: string }) {
       </dl>
       <ul className="flex flex-col gap-1 text-sm">
         {v.opzioni.map((o) => (
-          <li key={o.etichetta}><span className="font-medium">{o.href ? <Link href={o.href} className="text-brand underline">{o.etichetta}</Link> : o.etichetta}</span> <span className="text-ink-muted">→ {o.conseguenza}</span></li>
+          <li key={o.etichetta}><span className="font-medium">{o.href ? <Vai href={o.href} className="text-brand underline">{o.etichetta}</Vai> : o.etichetta}</span> <span className="text-ink-muted">→ {o.conseguenza}</span></li>
         ))}
       </ul>
       {v.nota && <p className="rounded-control bg-warn-soft px-3 py-1.5 text-xs text-warn">{v.nota}</p>}
@@ -67,7 +75,7 @@ export function CodaDecisioni({ oggi, c }: { oggi: string; c: CodaLetta }) {
           <summary className="cursor-pointer text-sm text-ink-muted">Messe da parte: {c.parte.length}</summary>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {c.parte.map(({ voce, decisione }) => (
-              <li key={voce.chiave}><Link href={voce.href} className="underline">{voce.titolo}</Link> <span className="text-ink-muted">— {decisione.azione === "RIMANDATO" ? `rimandata fino al ${gma(decisione.finoAl!)}` : `«non serve» dal ${gma(decisione.creataIl.slice(0, 10))}, torna se il dato cambia`}: {decisione.motivo}</span></li>
+              <li key={voce.chiave}><Vai href={voce.href} className="underline">{voce.titolo}</Vai> <span className="text-ink-muted">— {decisione.azione === "RIMANDATO" ? `rimandata fino al ${gma(decisione.finoAl!)}` : `«non serve» dal ${gma(decisione.creataIl.slice(0, 10))}, torna se il dato cambia`}: {decisione.motivo}</span></li>
             ))}
           </ul>
         </details>

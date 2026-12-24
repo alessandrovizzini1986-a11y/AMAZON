@@ -43,17 +43,35 @@ export function riassuntoCapacita(t: Pick<RigaCruscotto, "flotta" | "rottaMax" |
   return { testo: `${n(t.flotta.totale)} furgoni, ${max}, ${n(t.sic)} dipendenti e ${n(t.std)} somministrati.` };
 }
 
-/** `righe` sono le station, senza la riga Totale. «Bastano» si dice solo se di ogni station c'è tutto, settimana per settimana. */
-export function riassuntoRottaMassima(righe: Pick<RigaCruscotto, "ds" | "flotta">[], settimane: Pick<SettimanaRottaMax, "week" | "perDs" | "parziale">[], forecastNonLetto = false): Riassunto {
+/**
+ * `righe` sono le station, senza la riga Totale. Si giudica station per station e settimana per settimana: «bastano» si dice
+ * solo dove ci sono i furgoni e il forecast con le next. Una settimana parziale ha solo le same day: la sua rotta massima è
+ * più bassa di quella vera, quindi un «bastano» lì non vale; se invece supera già i furgoni, è vero lo stesso.
+ */
+export function riassuntoRottaMassima(righe: Pick<RigaCruscotto, "ds" | "flotta">[], settimane: Pick<SettimanaRottaMax, "week" | "perDs">[], forecastNonLetto = false): Riassunto {
   if (!settimane.length) return { testo: forecastNonLetto ? "Il forecast in questo momento non si legge." : "Nessun forecast caricato per queste settimane." };
-  const corte = righe.map((r) => ({ ds: r.ds, settimane: settimane.filter((w) => r.flotta.totale !== null && (w.perDs[r.ds]?.valore ?? 0) > r.flotta.totale).map((w) => String(w.week)) })).filter((r) => r.settimane.length);
-  const senza = righe.filter((r) => r.flotta.totale === null || settimane.some((w) => !w.perDs[r.ds])).map((r) => r.ds);
-  const parziali = settimane.filter((w) => w.parziale || righe.some((r) => w.perDs[r.ds]?.parziale)).map((w) => String(w.week));
-  const nota = parziali.length ? ` Il forecast ${parziali.length === 1 ? "della settimana" : "delle settimane"} ${elenco(parziali)} è parziale.` : "";
-  const nonSo = senza.length === righe.length ? "Non so dire se i furgoni bastano: manca un dato." : senza.length ? `Di ${elenco(senza)} non so dirlo: manca un dato.` : "";
-  if (corte.length) return { avviso: `I furgoni non bastano a ${elenco(corte.map((r) => `${r.ds} (${r.settimane.length === 1 ? "settimana" : "settimane"} ${elenco(r.settimane)})`))}.`, tono: "danger", testo: `${nonSo}${nota}`.trim() };
-  if (senza.length === righe.length) return { testo: `${nonSo}${nota}` };
-  return { testo: `${senza.length ? `Nelle altre station i furgoni bastano. ${nonSo}` : `In ogni station i furgoni bastano, dalla settimana ${settimane[0].week} alla ${settimane.at(-1)!.week}.`}${nota}` };
+  const senzaFurgoni = righe.filter((r) => r.flotta.totale === null).map((r) => r.ds);
+  const station = righe.filter((r) => r.flotta.totale !== null).map((r) => ({
+    ds: r.ds,
+    esiti: settimane.map((w) => { const v = w.perDs[r.ds]; return v && v.valore > r.flotta.totale! ? "corta" : !v || v.parziale ? "nonSo" : "basta"; }),
+  }));
+  const week = (i: number) => String(settimane[i].week), indici = settimane.map((_, i) => i);
+  const inSettimane = (xs: number[]) => `${xs.length === 1 ? "settimana" : "settimane"} ${elenco(xs.map(week))}`;
+  const quali = (e: string, dove: number[]) => station.map((s) => ({ ds: s.ds, xs: dove.filter((i) => s.esiti[i] === e) })).filter((s) => s.xs.length);
+
+  // settimane che non si possono giudicare per nessuna station: si dicono una volta sola, non station per station
+  const buie = indici.filter((i) => station.every((s) => s.esiti[i] === "nonSo")), chiare = indici.filter((i) => !buie.includes(i));
+  if (!station.length) return { testo: "Non so dire se i furgoni bastano: manca il numero dei furgoni." };
+  if (!chiare.length) return { testo: "Non so dire se i furgoni bastano: nel forecast mancano le next." };
+  const corte = quali("corta", chiare), dubbie = quali("nonSo", chiare);
+  const nonSo = [
+    ...(buie.length ? [`${buie.length === 1 ? "Della" : "Delle"} ${inSettimane(buie)} non so dirlo: nel forecast mancano le next.`] : []),
+    ...(dubbie.length ? [`Di ${elenco(dubbie.map((s) => (s.xs.length === chiare.length ? s.ds : `${s.ds} (${inSettimane(s.xs)})`)))} non so dirlo: nel forecast mancano le next.`] : []),
+    ...(senzaFurgoni.length ? [`Di ${elenco(senzaFurgoni)} non so dirlo: manca il numero dei furgoni.`] : []),
+  ].join(" ");
+  if (corte.length) return { avviso: `I furgoni non bastano a ${elenco(corte.map((s) => `${s.ds} (${inSettimane(s.xs)})`))}.`, tono: "danger", testo: nonSo };
+  const quando = chiare.length === 1 ? `nella ${inSettimane(chiare)}` : `nelle ${inSettimane(chiare)}`;
+  return { testo: `${dubbie.length || senzaFurgoni.length ? "Dove posso dirlo" : "In ogni station"} i furgoni bastano ${quando}.${nonSo ? ` ${nonSo}` : ""}` };
 }
 
 /** `variazione` = mese in corso sugli stessi giorni del mese prima; `controForecast` = rotte del mese contro il forecast. */

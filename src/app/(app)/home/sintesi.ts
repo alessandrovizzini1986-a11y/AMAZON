@@ -7,12 +7,12 @@ import { NIENTE_NEI_CONTROLLI_FATTI, possonoEsserePiu, sonoSenzaDato } from "@/d
 export type PezzoFrase = { testo: string; href?: string; urgente?: boolean };
 
 const n = (x: number) => x.toLocaleString("it-IT");
-/** La riga chiusa di «Tutte le sezioni»: quante pagine ci sono dentro, tra quelle che la persona può aprire. */
+const conta = (x: number, uno: string, piu: string) => (x === 1 ? uno : `${n(x)} ${piu}`);
+/** La riga chiusa di «Tutte le sezioni»: quante pagine ci sono dentro. Non sono tutte quelle che si possono aprire: le pagine fuori dal menu si trovano con la ricerca. */
 export const riassuntoSezioni = (gruppi: { items: unknown[] }[]) => {
   const pagine = gruppi.reduce((a, g) => a + g.items.length, 0);
-  return `${pagine === 1 ? "Una pagina che puoi" : `Le ${n(pagine)} pagine che puoi`} aprire, in ${gruppi.length === 1 ? "un gruppo" : `${n(gruppi.length)} gruppi`}, come nel menu.`;
+  return `${conta(pagine, "Una pagina", "pagine")} in ${conta(gruppi.length, "un gruppo", "gruppi")}, con una riga che dice a cosa serve ognuna.`;
 };
-const conta = (x: number, uno: string, piu: string) => (x === 1 ? uno : `${n(x)} ${piu}`);
 
 export function rispostaDaFare(x: {
   /** solo per il titolare: undefined = non sono di questa persona, null = la coda non si è letta */

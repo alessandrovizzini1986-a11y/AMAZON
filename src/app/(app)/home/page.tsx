@@ -130,7 +130,7 @@ export default async function HomePage() {
 
       {user.superAdmin && <CaricoSettimane />}
       <Esplodi id="sezioni" titolo="Tutte le sezioni" riassunto={riassuntoSezioni(gruppi)}>
-        <p className="mb-3 text-sm text-ink-muted">Le stesse pagine del menu, con una riga che dice a cosa serve ognuna.<Guida cosa="Tutte le pagine del sito che puoi aprire, raggruppate come nel menu." da="Il menu del sito: ci sono solo le pagine consentite al tuo ruolo e non nascoste per te." perche="Per arrivare a qualsiasi pagina da qui, con una riga che dice a cosa serve." /></p>
+        <p className="mb-3 text-sm text-ink-muted">Le pagine del sito divise per gruppo, con una riga che dice a cosa serve ognuna. Le altre si trovano con la ricerca.<Guida cosa="Le pagine principali del sito, divise negli stessi gruppi del menu. Quelle che si aprono da dentro un'altra pagina non sono in questo elenco: si trovano con la ricerca." da="Il menu del sito: ci sono solo le pagine consentite al tuo ruolo e non nascoste per te." perche="Per arrivare a qualsiasi pagina da qui, con una riga che dice a cosa serve." /></p>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {gruppi.map((g) => (
             <div key={g.id} data-tour={`gruppo-${g.id}`} className="min-w-0 rounded-control border border-line p-4">
