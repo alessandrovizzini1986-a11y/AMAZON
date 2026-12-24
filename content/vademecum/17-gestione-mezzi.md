@@ -119,7 +119,7 @@ Ogni portale ha il suo account: **chiedi il tuo** appena puoi. Gli accessi condi
 
 ### Stima costi dei mezzi ([/vehicles/costi](/vehicles/costi), Mezzi → Stima costi dei mezzi)
 
-È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni noleggiatore nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per stazione](/dashboard#costo-flotta), in una sezione da aprire. **Copia per la mail** la prepara già pronta da incollare. Di solito si manda nell'ultima settimana del mese.
+È la tabella che va nella mail della **stima dei costi**: per Amazon e per GLS, quanto costa ogni noleggiatore nel mese e quanti mezzi ha. La stessa tabella è anche in fondo a [Situazione per stazione](/dashboard#costo-flotta), in una sezione da aprire. **Copia per la mail** la prepara già pronta da incollare. Di solito si manda nell'ultima settimana del mese: il lunedì di quella settimana, alle 14, il sito lo ricorda al titolare nella campanella e sul telefono.
 
 Come conta i mezzi che non ci sono stati tutto il mese (da dicembre 2026):
 

@@ -23,6 +23,7 @@ export default async function CostiMezziPage({ searchParams }: { searchParams: P
     <div className="flex flex-col gap-2">
       <PageHeader pagina="/vehicles/costi" title="Stima costi dei mezzi"
         subtitle="Quanto costano i furgoni nel mese, Amazon e GLS a parte, noleggiatore per noleggiatore. Di solito si manda nell'ultima settimana del mese: premi «Copia per la mail» e incollala." />
+      {user.superAdmin && <p className="mb-2 text-sm text-ink-muted">Il lunedì dell'ultima settimana del mese, alle 14, il sito ti ricorda di mandarla.</p>}
       <CostiNoleggio {...dati} base="/vehicles/costi" />
       {can(user, "import.run") && puoAprire(user, "/vehicles/aggiorna") && <p className="mt-2 text-sm"><Link href="/vehicles/aggiorna#fattura-mese" className="text-brand underline">Carica la fattura Europcar del mese</Link>: nel mese della fattura Cruscotto e «Quanto ci resta» usano quello che Europcar ha fatturato davvero.</p>}
       {puoAprire(user, "/costi/meta-mese") && <p className="mt-2 text-sm">Nella stessa mail va anche il costo delle persone: <Link href="/costi/meta-mese" className="text-brand underline">Stima di metà mese</Link>.</p>}

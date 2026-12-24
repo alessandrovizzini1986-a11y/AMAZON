@@ -3,6 +3,7 @@ import { ricordaGiroPortale } from "@/lib/portale-sync/promemoria";
 import { sollecitaPresenze } from "@/lib/presenze/solleciti";
 import { ricordaRipassi } from "@/lib/corsi/ripassi";
 import { ricordaForecastNonSalvati } from "@/lib/forecast/nonSalvati";
+import { ricordaStimaMezzi } from "@/lib/flotta/promemoriaStima";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -18,5 +19,7 @@ export async function GET(req: NextRequest) {
   const ripassi = await ricordaRipassi().catch(() => 0);
   // forecast trascinati e rimasti all'anteprima: a chi li ha trascinati e ai super admin, una volta sola per file
   const forecast = await ricordaForecastNonSalvati().catch(() => 0);
-  return NextResponse.json({ avvisati, presenze, ripassi, forecast });
+  // stima costi dei mezzi: una volta al mese, il lunedì dell'ultima settimana
+  const stimaMezzi = await ricordaStimaMezzi().catch(() => 0);
+  return NextResponse.json({ avvisati, presenze, ripassi, forecast, stimaMezzi });
 }
