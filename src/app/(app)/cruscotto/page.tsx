@@ -169,7 +169,7 @@ export default async function CruscottoPage() {
       </details>
       <div className="flex flex-wrap gap-2 text-sm print:hidden">
         <Link href="/panoramica" className="btn-secondary">In una schermata</Link>
-        <Link href="/home" className="btn-secondary">Cose da fare</Link>
+        <Link href="/home" className="btn-secondary">Da fare</Link>
         <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
         <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
         <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone per mese (dalle buste)</Link>

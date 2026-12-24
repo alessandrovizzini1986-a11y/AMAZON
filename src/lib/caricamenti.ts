@@ -90,7 +90,7 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "L'ultimo mese di Telepass elaborato.", da: "il file Telepass", come: "Mese più recente elaborato.", perche: "Pedaggi e parcheggi per station." } });
   metti({ id: "areac", gruppo: M, file: "Area C (scarico del portale Telepass, data dell'ultimo caricamento)", ogni: "quando serve", finoA: g(areaC?._max.caricatoIl), tolleranza: 90, chi: "tu", href: "/carburante-telepass/area-c", dove: percorsoMenu("/carburante-telepass/area-c"),
     guida: { cosa: "Il giorno dell'ultimo scarico Area C caricato.", da: "il portale Telepass", come: "Data dell'ultimo caricamento.", perche: "Serve al controllo delle targhe con l'Area C attiva." } });
-  metti({ id: "telematica", gruppo: M, file: "Telematica dei furgoni", ogni: "giorno", finoA: tele?._max.giorno ?? null, tolleranza: 3, chi: "da solo", href: "/telematica", dove: "Si scarica da sola ogni notte",
+  metti({ id: "telematica", gruppo: M, file: "Telematica dei furgoni", ogni: "giorno", finoA: tele?._max.giorno ?? null, tolleranza: 3, chi: "da solo", href: "/telematica/mese#scarico", dove: "Si scarica da sola ogni notte",
     guida: { cosa: "L'ultimo giorno scaricato dalla telematica.", da: "i portali Targa e FlottaWeb", come: "Giorno più recente scaricato.", perche: "Se si ferma, mancano giornate, km e notti a casa." } });
   return r;
 }

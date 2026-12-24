@@ -94,7 +94,7 @@ export const DOMINI: Dominio[] = [
   { id: "pedaggi", nome: "Telepass (pedaggi e Area C)", gruppo: "Mezzi", ruolo: "Ufficio (CSV Telepass)", href: "/carburante-telepass/telepass", tipo: "mese",
     mese: "mese dei passaggi", scadenza: (m) => ultimoGiorno(meseSpostato(m, 1)), regola: "entro la fine del mese dopo",
     blocca: ["pedaggi e parcheggi nel Conto economico", "Rimborsi"] },
-  { id: "telematica", nome: "Telematica dei furgoni", gruppo: "Mezzi", ruolo: "Automatica, ogni notte", href: "/telematica", tipo: "giorno", ritardo: 2,
+  { id: "telematica", nome: "Telematica dei furgoni", gruppo: "Mezzi", ruolo: "Automatica, ogni notte", href: "/telematica/mese#scarico", tipo: "giorno", ritardo: 2,
     mese: "giorni del mese", regola: "ogni giorno entro 2 giorni: si scarica da sola",
     blocca: ["furgoni la notte a casa", "giornata di consegna", "km e rifornimenti visti dai furgoni"] },
   { id: "consuntivo", nome: "Consuntivo contabile", gruppo: "Soldi", ruolo: "Titolare (file della contabilità)", href: "/fatture-amazon/rimborsi/consuntivo", tipo: "mese",

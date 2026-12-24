@@ -13,6 +13,7 @@ import { CASA_OPERATIONS, stationsOperations } from "@/domain/presenze/operation
 import { Gattino } from "@/components/gattino/Gattino";
 import { ProtezioneGattino } from "@/components/gattino/Protezione";
 import { gattinoDi, padroniGattino } from "@/lib/telefoni/gattino";
+import { AVVISI_IN_PAGINA } from "@/domain/notifiche";
 
 export default async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -29,15 +30,22 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   );
 }
 
-/** Avvisi mandati a questa persona e non ancora letti: compaiono al primo accesso e su ogni pagina finché non li chiude. */
+/**
+ * Avvisi mandati a questa persona e non ancora letti: compaiono al primo accesso e su ogni pagina finché non li chiude.
+ * Dal più recente (un furgone a casa stasera viene prima dei promemoria vecchi), pochi alla volta, con il numero vero di quanti sono.
+ */
 async function AvvisiPersonali({ userId }: { userId: string }) {
   let n: { id: string; titolo: string; testo: string; href: string | null; etichetta: string | null }[] = [];
-  try { n = await db.notificaUtente.findMany({ where: { userId, lettaIl: null }, orderBy: { creataIl: "asc" }, take: 5, select: { id: true, titolo: true, testo: true, href: true, etichetta: true } }); } catch { /* tabella non ancora creata: nessun avviso */ }
-  // l'incarico del censimento SIM lo consegna il gattino a chi lo ha (components/gattino): qui non si ripete
+  let totale = 0;
+  // l'incarico del censimento SIM lo consegna il gattino a chi lo ha (components/gattino): qui non si ripete e non si conta.
+  // Senza l'elenco si vede l'avviso normale
+  const delGattino = await padroniGattino().then((p) => p.includes(userId)).catch(() => false);
+  const where = { userId, lettaIl: null, ...(delGattino ? { NOT: { titolo: { startsWith: "Censimento SIM" } } } : {}) };
   try {
-    if (n.some((x) => x.titolo.startsWith("Censimento SIM")) && (await padroniGattino()).includes(userId)) n = n.filter((x) => !x.titolo.startsWith("Censimento SIM"));
-  } catch { /* senza l'elenco si vede l'avviso normale */ }
-  return <Notifiche notifiche={n} />;
+    n = await db.notificaUtente.findMany({ where, orderBy: { creataIl: "desc" }, take: AVVISI_IN_PAGINA, select: { id: true, titolo: true, testo: true, href: true, etichetta: true } });
+    totale = n.length < AVVISI_IN_PAGINA ? n.length : await db.notificaUtente.count({ where });
+  } catch { /* tabella non ancora creata: nessun avviso */ }
+  return <Notifiche notifiche={n} totale={totale} />;
 }
 
 /** Il gattino del censimento SIM: solo per chi coordina il censimento (e per il super admin quello di prova). */

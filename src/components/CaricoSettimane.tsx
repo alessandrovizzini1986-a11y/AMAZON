@@ -5,7 +5,7 @@ import { NOME_TIPO, SOGLIE_CARICO, type TipoScadenza } from "@/domain/carico";
 
 const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const TIPI: TipoScadenza[] = ["std", "sic", "compliance", "mezzi"];
-const HREF: Record<TipoScadenza, string> = { std: "/personale-buste?scheda=organico#std", sic: "/personale-buste?scheda=organico", compliance: "/compliance", mezzi: "/vehicles" };
+const HREF: Record<TipoScadenza, string> = { std: "/personale-buste?scheda=organico#std", sic: "/personale-buste?scheda=organico", compliance: "/compliance", mezzi: "/vehicles#scadenze" };
 
 /** Carico delle scadenze delle prossime settimane, con i colli di bottiglia (prompt «sito intelligente», fase 3). Solo super admin. */
 export async function CaricoSettimane() {

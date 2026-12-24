@@ -1,0 +1,43 @@
+/**
+ * La risposta in testa a Da fare: quante cose ci sono da decidere, quanti lavori sono aperti e se c'è un avviso urgente.
+ * Conta quello che la pagina mostra sotto, senza conti suoi. Una lettura non riuscita si dice: non è mai uno zero.
+ */
+export type PezzoFrase = { testo: string; href?: string; urgente?: boolean };
+
+const n = (x: number) => x.toLocaleString("it-IT");
+const conta = (x: number, uno: string, piu: string) => (x === 1 ? uno : `${n(x)} ${piu}`);
+const elenco = (xs: readonly string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+
+export function rispostaDaFare(x: {
+  /** solo per il titolare: undefined = non sono di questa persona, null = la coda non si è letta */
+  decisioni?: { quante: number; urgenti: number; nonLette: readonly string[] } | null;
+  lavoriAperti: number;
+  /** almeno un lavoro di cui non si sa a che punto è (l'elenco dei nomi sta nel riquadro dei lavori) */
+  lavoriNonLetti: boolean;
+  /** lavori finiti che hanno ancora qualcosa di aperto (richieste, fatture da prendere) */
+  resta: boolean;
+  avvisiUrgenti: number;
+}): PezzoFrase[] {
+  const d = x.decisioni, cose: PezzoFrase[][] = [];
+  if (d?.quante) cose.push([{ testo: conta(d.quante, "una cosa da decidere", "cose da decidere"), href: "#decisioni" }, ...(d.urgenti ? [{ testo: ` (${conta(d.urgenti, "una urgente", "urgenti")})`, urgente: true }] : [])]);
+  if (x.lavoriAperti) cose.push([{ testo: conta(x.lavoriAperti, "un lavoro aperto", "lavori aperti"), href: "#dafare" }]);
+  if (x.avvisiUrgenti) cose.push([{ testo: conta(x.avvisiUrgenti, "un avviso urgente", "avvisi urgenti"), href: "#avvisi", urgente: true }]);
+
+  const out: PezzoFrase[] = [];
+  if (cose.length) {
+    out.push({ testo: "Hai " });
+    cose.forEach((c, i) => { if (i) out.push({ testo: i === cose.length - 1 ? " e " : ", " }); out.push(...c); });
+    out.push({ testo: "." });
+  }
+  // quello che non c'è si dice solo se si è letto tutto, e mai accanto a un avviso urgente
+  const nienteDaDecidere = !!d && !d.quante && !d.nonLette.length, nessunLavoro = !x.lavoriAperti && !x.lavoriNonLetti;
+  const vuoti = x.avvisiUrgenti ? [] : [...(nienteDaDecidere ? ["niente da decidere"] : []), ...(nessunLavoro ? [x.resta ? "i lavori sono fatti, ma resta qualcosa di aperto" : "nessun lavoro aperto"] : [])];
+  if (vuoti.length) { const f = vuoti.join(" e "); out.push({ testo: `${out.length ? " " : ""}${f[0].toUpperCase()}${f.slice(1)}.` }); }
+
+  const nonSo = [
+    ...(d === null ? ["Le decisioni non riesco a leggerle adesso."] : d?.nonLette.length ? [`Le decisioni possono essere di più: non riesco a leggere ${elenco(d.nonLette)}.`] : []),
+    ...(x.lavoriNonLetti ? ["Di qualche lavoro non riesco a leggere a che punto è."] : []),
+  ].join(" ");
+  if (nonSo) out.push({ testo: `${out.length ? " " : ""}${nonSo}` });
+  return out;
+}

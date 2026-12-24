@@ -5,6 +5,7 @@ import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { CaricoSettimane } from "@/components/CaricoSettimane";
 import { CodaDecisioni } from "@/components/CodaDecisioni";
+import { codaDecisioni } from "@/lib/coda";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
@@ -15,19 +16,22 @@ import { puoGiro } from "@/lib/portale-sync/server";
 import { puoCaricareGls } from "@/lib/gls/file";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "../costi/dati";
+import { rispostaDaFare } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Home — FleetDSP" };
+export const metadata = { title: "Da fare — FleetDSP" };
 
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const it = (s: string) => s.split("-").reverse().join("/");
 
-/** Home: cosa c'è da fare questa settimana e questo mese (dai percorsi dei moduli), gli avvisi e tutte le sezioni. */
+/** Da fare: la risposta in testa, le decisioni (titolare), i lavori dai percorsi dei moduli, gli avvisi e tutte le sezioni. */
 export default async function HomePage() {
   const user = await requireUser();
   if (!can(user, "home.view")) redirect("/");
   // tutto in parallelo: percorsi, avvisi sui costi e incroci dell'organico non dipendono l'uno dall'altro
   const allerte = can(user, "costi.view") ? Promise.all([allerteTariffe(), versioniCDL(), versioniMog()]) : null;
+  // la coda delle decisioni si legge una volta sola: serve alla frase in testa e al riquadro. null = non si è letta
+  const giorno = oggiRoma(), codaLetta = user.superAdmin ? codaDecisioni(giorno).catch(() => null) : undefined;
   // undefined = non è un lavoro di questa persona; null (o nessun percorso) = la lettura non è riuscita, e si dice
   const letti: { nome: string; href: string; p: Percorso[] | Percorso | null | undefined }[] = await Promise.all([
     puoGiro(user).then(async (si) => ({ nome: "il giro del portale", href: "/portale-amazon", p: si ? await percorsoGiroOggi() : undefined })),
@@ -52,7 +56,8 @@ export default async function HomePage() {
     const [tar, cdl, mog] = await allerte;
     for (const a of tar) avvisi.push({ testo: <>Cambio tariffa {a.voce === "TRASFERTA" ? "trasferta" : a.voce === "TRASFERTA_GLS" ? "trasferta GLS" : "extra domenica"} tra <b>{a.giorni} giorni</b>: dal {it(a.validaDal!)} {eur(a.precedente ?? 0)} → {eur(a.valore!)} €/giorno</>, href: "/costi/parametri#tariffe", grave: a.allerta === 7 });
     if (!cdl[0]) avvisi.push({ testo: "Nessuna anagrafica CDL caricata: la stima SIC non si può fare", href: "/costi/parametri#anagrafica", grave: true });
-    else if (etaMesi(cdl[0].mese) > 3) avvisi.push({ testo: <>L&apos;anagrafica CDL più recente è del {it(cdl[0].mese)}: ha più di 3 mesi, chiedi a HR quella aggiornata</>, href: "/costi/parametri#anagrafica" });
+    // l'anagrafica vecchia è già il primo passo di «Chiusura costi»: qui solo a chi quel lavoro non lo vede
+    else if (etaMesi(cdl[0].mese) > 3 && !visibili.some((p) => p.id === "costi-fine-mese")) avvisi.push({ testo: <>L&apos;anagrafica CDL più recente è del {it(cdl[0].mese)}: ha più di 3 mesi, chiedi a HR quella aggiornata</>, href: "/costi/parametri#anagrafica" });
     if (mog[0] && (Date.now() - Date.parse(mog[0].versione)) / 864e5 > 40) avvisi.push({ testo: <>Il file MOG di Adecco è del {it(mog[0].versione)}: ha più di 40 giorni, chiedi quello aggiornato al referente dell'agenzia</>, href: "/costi/parametri#mog" });
   }
   // telefoni da ritirare, contratti in scadenza, anagrafica dei costi e ROL ed ex festività per il super admin stanno nella
@@ -60,18 +65,25 @@ export default async function HomePage() {
   const avvisiVisti = avvisi.filter((a) => !nascosta(a.href));
   const gruppi = menuPer(user.role, user.nascosti).map((g) => (g.id === "home" ? { ...g, items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);
   const nome = user.name.split(" ")[0];
+  const coda = await codaLetta;
+  const frase = rispostaDaFare({
+    decisioni: coda && { quante: coda.inVista.length + coda.altre.length, urgenti: [...coda.inVista, ...coda.altre].filter((v) => v.gravitaVera === "alta").length, nonLette: coda.nonLette },
+    lavoriAperti: aperti.length, lavoriNonLetti: nonLetti.length > 0, resta: chiusi.some((x) => x.resta.length > 0), avvisiUrgenti: avvisiVisti.filter((a) => a.grave).length,
+  });
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader eyebrow={`Oggi · Da fare · ${oggi}`} title={`Ciao ${nome}, ecco cosa c'è da fare`}
-        subtitle="I lavori del giorno, della settimana e del mese si aggiornano da soli con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
+      <div>
+        <PageHeader eyebrow={`Oggi · Da fare · ${oggi}`} title={`Ciao ${nome}, ecco cosa c'è da fare`} />
+        <p className="-mt-4 text-base font-semibold">{frase.map((x, i) => x.href ? <a key={i} href={x.href} className={`underline ${x.urgente ? "text-danger" : "text-brand"}`}>{x.testo}</a> : <span key={i} className={x.urgente ? "text-danger" : ""}>{x.testo}</span>)}</p>
+      </div>
       {/* coda delle decisioni (prompt «sito intelligente», fase 4): prima di tutto, solo per il super admin; i dati mancanti
           sono voci della coda (punti ciechi), per questo qui non c'è l'avviso dei dati mancanti di Cruscotto e Controlli */}
-      {user.superAdmin && <CodaDecisioni oggi={oggiRoma()} />}
+      {coda && <CodaDecisioni oggi={giorno} c={coda} />}
 
       <section aria-labelledby="dafare" data-tour="dafare">
-        <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Da fare {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori di oggi, della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito: giro del portale, file di GLS, fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti. Per i file di GLS si guardano solo gli ultimi 7 giorni di lavoro." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
+        <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Lavori di oggi, della settimana e del mese {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori di oggi, della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito, e si aggiorna da solo: giro del portale, file di GLS, fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti. Per i file di GLS si guardano solo gli ultimi 7 giorni di lavoro." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
         {nonLetti.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere a che punto {nonLetti.length === 1 ? "è questo lavoro" : "sono questi lavori"}: {nonLetti.join(", ")}. Riprova tra poco.</p>}
         {lista.length === 0 ? nonLetti.length > 0 ? null : (
           <p className="rounded-control bg-surface px-4 py-3 text-sm text-ink-muted">Nessun lavoro a scadenza tra le pagine che usi.</p>
@@ -103,7 +115,7 @@ export default async function HomePage() {
 
       {avvisiVisti.length > 0 && (
         <section aria-labelledby="avvisi" data-tour="avvisi">
-          <h2 id="avvisi" className="mb-3 text-[19px] font-semibold">Avvisi<Guida cosa="Le cose che stanno per scadere o che non tornano: cambi di tariffa, anagrafiche vecchie, contratti in scadenza, telefoni da ritirare, ROL ed ex festività ancora da godere." da="I parametri dei costi, l'organico HR, il file dei somministrati dell'agenzia e le buste paga. Alcuni avvisi li vede solo il titolare." come="Si ricalcolano ogni volta che apri la pagina: rosso = urgente, giallo = da tenere d'occhio." perche="Per non scoprire una scadenza quando è già passata: «Apri» porta alla pagina dove si sistema." /></h2>
+          <h2 id="avvisi" className="mb-3 text-[19px] font-semibold">Avvisi<Guida cosa="Tre cose dei costi: una tariffa che sta per cambiare, l'anagrafica CDL che manca o ha più di 3 mesi, il file MOG di Adecco con più di 40 giorni." da="Costo del personale → Parametri: le tariffe, l'anagrafica CDL e il file MOG caricati nel sito." come="Si ricalcolano ogni volta che apri la pagina: rosso = urgente, giallo = da tenere d'occhio. L'anagrafica CDL vecchia, se vedi il lavoro «Chiusura costi», è il suo primo passo e qui non si ripete." perche="Per non scoprire una scadenza quando è già passata: «Apri» porta alla pagina dove si sistema." /></h2>
           <ul className="flex flex-col gap-2">
             {avvisiVisti.map((a, i) => (
               <li key={i} className={`flex flex-wrap items-center justify-between gap-2 rounded-control px-4 py-3 text-sm ${a.grave ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>

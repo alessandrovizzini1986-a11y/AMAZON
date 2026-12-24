@@ -58,6 +58,25 @@ export function perche(v: VoceCoda, gravita: Gravita, declassata: boolean, oggi:
   return `È qui per: ${p.join(" · ")}.`;
 }
 
+/** Il semaforo del portale guarda lo stesso buco del registro, ma il registro è più preciso (station e giorni) e scatta prima. */
+const MEGLIO_NEL_REGISTRO: Record<string, string> = { "portale-amazon": "portale" };
+
+/**
+ * Una voce sola per ogni cosa che manca: un controllo e un dato del registro che dicono lo stesso buco non fanno due schede.
+ * - Il controllo dice quali buchi copre (`copre`): quelli escono dai punti ciechi. Solo quelli: se manca anche un mese più
+ *   vecchio, il punto cieco resta per quel mese.
+ * - Per il portale Amazon è il contrario: resta il punto cieco e il controllo si salta.
+ * Si toglie solo quando l'altra voce c'è davvero: `controlli` sono quelli con casi aperti, `buchi` quelli letti dal registro;
+ * se uno dei due elenchi non si è potuto leggere (vuoto) l'altro resta intero.
+ */
+export function unaVocePerBuco<C extends { id: string; copre?: { dominio: string; mese?: string }[] }, B extends { dominio: string; mese: string }>(controlli: C[], buchi: B[]): { controlli: C[]; buchi: B[] } {
+  const coperto = (b: B) => controlli.some((c) => c.copre?.some((x) => x.dominio === b.dominio && (!x.mese || x.mese === b.mese)));
+  return {
+    controlli: controlli.filter((c) => !buchi.some((b) => b.dominio === MEGLIO_NEL_REGISTRO[c.id])),
+    buchi: buchi.filter((b) => !coperto(b)),
+  };
+}
+
 /** Applica le decisioni, ordina e taglia: le prime `MAX_VOCI` in vista, le altre in «altre», le messe da parte a parte. */
 export function coda(voci: VoceCoda[], dec: Decisione[], oggi: string) {
   const ultima = new Map<string, Decisione>();

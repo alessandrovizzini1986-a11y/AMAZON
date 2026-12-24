@@ -14,7 +14,7 @@ import { DOMINIO, giornoSpostato, gma, puntiCiechi, type IdDominio } from "@/dom
 import { eccezioni } from "@/domain/raccordo";
 import { NOME_METRICA } from "@/domain/anomalie";
 import { NOME_TIPO, SOGLIE_CARICO } from "@/domain/carico";
-import { coda, type Decisione, type Gravita, type Opzione, type VoceCoda } from "@/domain/coda";
+import { coda, unaVocePerBuco, type Decisione, type Gravita, type Opzione, type VoceCoda } from "@/domain/coda";
 import type { Semaforo } from "@/domain/semafori";
 
 /**
@@ -69,11 +69,15 @@ const opzioniGeneriche = (s: Semaforo): Opzione[] => [
 /** Controlli che la coda prende da altre fonti più precise (punti ciechi, totali, doppioni, contratti STD dai rinnovi). */
 const DA_ALTRE_FONTI = new Set(["punti-ciechi", "totali", "doppioni", "std-scadenza"]);
 
+const idBase = (s: Semaforo) => s.id.replace(/-\d{4}$/, "");
+/** I controlli che diventano una voce: con casi aperti e non già presi da una fonte più precisa. */
+const inCoda = (s: Semaforo) => !DA_ALTRE_FONTI.has(idBase(s)) && s.livello !== "ok" && s.livello !== "nd" && !!s.casi;
+
 function daSemafori(ss: Semaforo[], oggi: string): VoceCoda[] {
   const out: VoceCoda[] = [];
   for (const s of ss) {
-    const base = s.id.replace(/-\d{4}$/, "");
-    if (DA_ALTRE_FONTI.has(base) || s.livello === "ok" || s.livello === "nd" || !s.casi) continue;
+    const base = idBase(s);
+    if (!s.casi) continue;
     const gravita: Gravita = s.livello === "rosso" ? "alta" : s.impattoEuro ? "media" : "bassa";
     out.push({
       chiave: `semaforo:${s.id}`, tipo: `semaforo:${base}`, titolo: s.titolo,
@@ -87,21 +91,29 @@ function daSemafori(ss: Semaforo[], oggi: string): VoceCoda[] {
   return out;
 }
 
-async function calcolaVoci(oggi: string): Promise<VoceCoda[]> {
+/** Le voci e le fonti che non si sono lette: senza una fonte «niente da decidere» non si può dire. */
+type Voci = { voci: VoceCoda[]; nonLette: string[] };
+
+async function calcolaVoci(oggi: string): Promise<Voci> {
   const [sem, reg, tot, ano, fab, car, dop] = await Promise.all([
     prova(() => semaforiTenuti()), prova(() => registroCompletezza(oggi)), prova(() => totaliAConfronto()), prova(() => anomalieRotte(oggi)),
     prova(() => fabbisognoPersone(oggi)), prova(() => caricoScadenze(oggi)), prova(() => doppioni()),
   ]);
-  const voci: VoceCoda[] = sem ? daSemafori(sem.s, oggi) : [];
+  const nonLette = ([["i controlli", sem], ["i dati che mancano", reg], ["i totali tra le pagine", tot], ["le anomalie per rotta", ano], ["le persone per le rotte", fab?.stdLetto ? fab : null], ["il carico delle scadenze", car], ["i doppioni", dop]] as const).filter(([, x]) => x === null).map(([nome]) => nome);
+
+  // un controllo e un dato del registro che dicono lo stesso buco fanno una voce sola (regola in src/domain/coda.ts)
+  const tuttiBuchi = reg ? puntiCiechi(reg.righe).flatMap((r) => Object.entries(r.celle).filter(([, c]) => c.stato === "mancante").map(([mese, c]) => ({ dominio: r.dominio, st: r.station, mese, c }))) : [];
+  const { controlli, buchi } = unaVocePerBuco((sem?.s ?? []).filter(inCoda), tuttiBuchi);
+  const voci: VoceCoda[] = daSemafori(controlli, oggi);
 
   // punti ciechi: una voce per dato, con le station e i mesi che mancano
   if (reg) {
     const per = new Map<IdDominio, { st: string; mese: string; scad: string; nota: string }[]>();
-    for (const r of puntiCiechi(reg.righe)) for (const [mese, c] of Object.entries(r.celle)) if (c.stato === "mancante") {
-      const d = DOMINIO[r.dominio];
+    for (const { dominio, st, mese, c } of buchi) {
+      const d = DOMINIO[dominio];
       // dati a giorni: in ritardo dal giorno in cui era dovuto il primo giorno che manca, non dalla fine del mese
       const scad = d.tipo === "giorno" && !d.scadenza ? giornoSpostato(c.finoAl && c.finoAl >= `${mese}-01` ? giornoSpostato(c.finoAl, 1) : `${mese}-01`, d.ritardo ?? 0) : c.scadenza;
-      const x = per.get(r.dominio) ?? []; x.push({ st: r.station, mese, scad, nota: c.nota }); per.set(r.dominio, x);
+      const x = per.get(dominio) ?? []; x.push({ st, mese, scad, nota: c.nota }); per.set(dominio, x);
     }
     for (const [id, xs] of per) {
       const d = DOMINIO[id], mai = reg.righe.filter((r) => r.dominio === id && xs.some((x) => x.st === r.station)).every((r) => r.mai);
@@ -189,12 +201,17 @@ async function calcolaVoci(oggi: string): Promise<VoceCoda[]> {
     opzioni: [{ etichetta: d.proposta, conseguenza: "il totale per station torna; i dati si toccano solo dopo la tua conferma", href: d.href }, { etichetta: "Lascia da verificare", conseguenza: "i dati restano come sono" }],
     impronta: `${d.quanti}|${d.righe.join(",")}`.slice(0, 500),
   });
-  return voci;
+  return { voci, nonLette };
 }
 
-export async function vociCoda(oggi = oggiRoma()): Promise<VoceCoda[]> {
+/** Un risultato a metà si mostra, ma non si tiene in cache: un errore passeggero non deve durare un'ora. */
+class Incompleta extends Error { constructor(public dati: Voci) { super("coda delle decisioni letta a metà"); } }
+
+export async function vociCoda(oggi = oggiRoma()): Promise<Voci> {
   const v = await versioneDati();
-  return unstable_cache(() => calcolaVoci(oggi), ["coda", oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
+  try {
+    return await unstable_cache(async () => { const x = await calcolaVoci(oggi); if (x.nonLette.length) throw new Incompleta(x); return x; }, ["coda", "2", oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
+  } catch (e) { if (e instanceof Incompleta) return e.dati; throw e; }
 }
 
 /** Le decisioni degli ultimi 120 giorni (servono 90 per imparare e 30 per i «non serve»). */
@@ -205,6 +222,7 @@ export async function decisioniRecenti(oggi = oggiRoma()): Promise<Decisione[]> 
 }
 
 export async function codaDecisioni(oggi = oggiRoma()) {
-  const [voci, dec] = await Promise.all([vociCoda(oggi), decisioniRecenti(oggi)]);
-  return { ...coda(voci, dec, oggi), totale: voci.length };
+  const [{ voci, nonLette }, dec] = await Promise.all([vociCoda(oggi), decisioniRecenti(oggi)]);
+  return { ...coda(voci, dec, oggi), totale: voci.length, nonLette };
 }
+export type CodaLetta = Awaited<ReturnType<typeof codaDecisioni>>;
