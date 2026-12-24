@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PEAK_2026, rotteDaFatture, type RotteGiorno } from "@/lib/incentivi-peak";
 import {
   applicaCorrezioni, consuntivoFinoA, crDelGiorno, dsIncentivo, fattureIncentivo, portaleUnito, righeServizio, rotteDaForecastInUso, rotteDaGiro,
-  rotteDaHarmony, rotteIncentivi, settimaneProvvisorie,
+  dataPortale, rotteDaHarmony, rotteIncentivi, settimaneProvvisorie,
 } from "@/domain/incentivi/adattatori";
 
 // Dati inventati: station vere, numeri di fattura e rotte finti.
@@ -64,7 +64,11 @@ describe("forecast e consuntivo", () => {
     expect(consuntivoFinoA({ ...ultimi, DLZ3: "2026-11-13" }, PEAK_2026)).toBe("2026-12-05");
   });
   it("settimane provvisorie dalle fatture in revisione (data di emissione = sabato della settimana servita)", () => {
-    expect(settimaneProvvisorie([{ ds: "DER1", data: "12/12/2026" }, { ds: "DER1", data: "12/12/2026" }, { ds: "DLO2", data: null }])).toEqual([{ ds: "DER1", inizio: "2026-12-06" }]);
+    expect(settimaneProvvisorie([{ ds: "DER1", data: "12/12/2026", lettaIl: "2026-12-16" }, { ds: "DER1", data: "12/12/2026", lettaIl: "2026-12-16" }, { ds: "DLO2", data: null, lettaIl: "2026-12-16" }])).toEqual([{ ds: "DER1", inizio: "2026-12-06" }]);
+    // le date all'americana del portale (dal 22 al 24/12/2026 fermavano la pagina degli incentivi)
+    expect(settimaneProvvisorie([{ ds: "DER1", data: "12/19/2026", lettaIl: "2026-12-23" }, { ds: "DLO2", data: "99/99/2026", lettaIl: "2026-12-23" }])).toEqual([{ ds: "DER1", inizio: "2026-12-13" }]);
+    expect([["19/12/2026", "2026-12-23"], ["01/02/2027", "2027-01-05"], ["01/09/2027", "2027-01-12"], ["02/01/2027", "2027-02-05"], ["2026-12-19", "2026-12-23"], ["", "2026-12-23"]].map(([d, l]) => dataPortale(d, l)))
+      .toEqual(["2026-12-19", "2027-01-02", "2027-01-09", "2027-02-01", "2026-12-19", null]);
   });
 });
 

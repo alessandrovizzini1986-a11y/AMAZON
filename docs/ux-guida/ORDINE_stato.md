@@ -59,3 +59,4 @@ lettura.
 - 24/12/2026, 01:55: terza ondata unita e provata (5, 7, 11, 14, 17): 0 errori su 114 pagine, telefono da 555 a 443 schermate. Quarta e ultima ondata in corso (2, 13, 18 e il 19: difetti trovati per strada).
 - 24/12/2026, 02:25: quarta ondata unita e provata (2, 13, 18, 19). Prima di pubblicare: confronto dei numeri sui dati veri e rilettura finale di tutta la notte.
 - 24/12/2026, 03:20: rilettura finale di tutto l'insieme da cinque punti di vista (accessi, numeri, frasi, collegamenti, prova nel browser), ogni difetto riverificato: 23 segnalazioni, 21 confermate e corrette (alcune contate due volte, sei c'erano già prima), 2 non erano difetti. Nessun dato mostrato a chi non deve. Prove rifatte: 114 pagine senza errori, telefono da 555 a 449 schermate, computer da 261 a 236.
+- 24/12/2026: il titolare ha risposto alle 12 decisioni (tabella nel verbale). In lavoro i pacchetti 21–25, poi 26 e 27; per P09, P10, P11, P16 e P21 prima si misurano i numeri.

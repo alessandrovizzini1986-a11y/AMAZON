@@ -93,13 +93,28 @@ export function consuntivoFinoA(ultimoPerDs: Record<string, string | null | unde
   return (giorni as string[]).sort()[0];
 }
 
+/**
+ * Una data dell'elenco fatture del portale. Amazon la scrive anche all'americana («12/19/2026» = 19 dicembre), e fino al giorno 12
+ * i due modi si confondono: le fatture in revisione sono recenti, quindi vale la data più vicina al giorno in cui il giro l'ha
+ * letta, senza superarlo. Una data che non esiste in nessuno dei due modi è null: non deve fermare il calcolo.
+ */
+export function dataPortale(s: string | null | undefined, lettaIl: string): string | null {
+  const vera = (a: string, m: string, g: string) => { const iso = `${a}-${m}-${g}`, d = new Date(`${iso}T00:00:00Z`); return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso ? null : iso; };
+  const i = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? "");
+  if (i) return vera(i[1], i[2], i[3]);
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s ?? "");
+  if (!m) return null;
+  const x = m[1].padStart(2, "0"), y = m[2].padStart(2, "0");
+  const date = [vera(m[3], y, x), vera(m[3], x, y)].filter((d): d is string => !!d), passate = date.filter((d) => d <= lettaIl).sort();
+  return passate.at(-1) ?? date.sort()[0] ?? null;
+}
+
 /** Fatture in revisione annotate dal giro (data = emissione, il sabato della settimana servita) → settimane provvisorie. */
-export function settimaneProvvisorie(revisione: { ds: string; data: string | null }[]): { ds: string; inizio: string }[] {
+export function settimaneProvvisorie(revisione: { ds: string; data: string | null; /** il giorno del giro che l'ha letta */ lettaIl: string }[]): { ds: string; inizio: string }[] {
   const out = new Map<string, { ds: string; inizio: string }>();
   for (const r of revisione) {
-    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(r.data ?? "") ?? /^(\d{4})-(\d{2})-(\d{2})/.exec(r.data ?? "");
-    if (!m || !r.ds) continue;
-    const iso = m[0].includes("/") ? `${m[3]}-${m[2]}-${m[1]}` : m[0].slice(0, 10);
+    const iso = dataPortale(r.data, r.lettaIl);
+    if (!iso || !r.ds) continue;
     const inizio = inizioSettimana(iso);
     out.set(`${r.ds}|${inizio}`, { ds: r.ds, inizio });
   }
