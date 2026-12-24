@@ -15,7 +15,7 @@ I dati del portale li scarica il sito, con un solo preferito. Tutto è in [Amazo
 2. Accedi a logistics.amazon.it con il tuo account (password e 2FA restano solo lì).
 3. Sulla pagina del portale premi il preferito: si apre una finestra del sito che scarica da sola quello che manca (pacchi, DNR, rotte, qualità e sicurezza, rotte di oggi, fatture nuove). Tieni aperte tutte e due le finestre finché non dice «Giro finito».
 
-I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare). Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: il giro di ogni giorno li salva prima che spariscano. Alle 14 il sito ricorda il giro (campanella e telefono); se l'ultimo giro ha 7 giorni o più arriva anche il promemoria della sera, e oltre 14 giorni si accende il semaforo «Giro del portale Amazon da rifare» nei [Controlli](/controlli). Un vecchio file dell'estrattore (`amazon_portale_….json`) si può ancora caricare in fondo a [Dati Amazon](/portale-amazon#file).
+I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare). Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: il giro di ogni giorno li salva prima che spariscano. Alle 14 il sito ricorda il giro (campanella e telefono); se l'ultimo giro ha 7 giorni o più arriva anche il promemoria della sera, e già dal terzo giorno senza giro si accende il semaforo «Giro del portale Amazon da rifare» nei [Controlli](/controlli). Un vecchio file dell'estrattore (`amazon_portale_….json`) si può ancora caricare in fondo a [Dati Amazon](/portale-amazon#file).
 
 **Le pagine**
 

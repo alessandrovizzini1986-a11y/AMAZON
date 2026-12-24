@@ -16,6 +16,7 @@ import { Esplodi } from "@/components/Esplodi";
 import { AnnoPrima } from "@/components/AnnoPrima";
 import { annoScelto, apriAnno } from "@/domain/annoDaAprire";
 import { oggiRoma } from "@/lib/compliance/dati";
+import { giorniDalGiro, giroFermo, quantoFa } from "@/domain/costoPacco/giroFermo";
 import { BarreClassifica } from "@/components/panoramica/Grafici";
 import { GraficoCpp } from "./Grafico";
 import { VISTE, vistaValida, eur, cpp, int, etichettaPeriodo, dataIt } from "./comune";
@@ -120,7 +121,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
   const excel = [{ foglio: "Costo per pacco", colonne: [{ name: "Periodo" }, { name: "Dal", date: true }, { name: "Al", date: true }, { name: "DS" }, { name: "Spediti" }, { name: "Consegnati" }, { name: "Rotte fatturate" }, { name: "Pacchi a rotta", numFmt: "0.0" }, { name: "Costi €", numFmt: "#,##0.00" }, ...["personale", "mezzi", "carburante", "pedaggi", "parcheggi", "altri"].map((c) => ({ name: `di cui ${ETICHETTA_CAT[c]} €`, numFmt: "#,##0.00" })), { name: "Ricavi €", numFmt: "#,##0.00" }, { name: "Costo per pacco €", numFmt: "0.000" }, { name: "Costo per consegnato €", numFmt: "0.000" }, { name: "Fatturato per pacco spedito €", numFmt: "0.000" }, { name: "Fatturato per pacco consegnato €", numFmt: "0.000" }, { name: "Margine per pacco €", numFmt: "0.000" }, { name: "Margine % del fatturato", numFmt: "0.0" }, { name: "Costi % del fatturato", numFmt: "0.0" }, { name: "Stato" }],
     righe: righe.map((r) => [r.periodo, r.da, r.a, r.stazione === "TOTALE" ? "Totale" : r.stazione, r.spediti, r.consegnati, r.rotte, r.pacchiPerRotta, r.costo, ...["personale", "mezzi", "carburante", "pedaggi", "parcheggi", "altri"].map((c) => r.costoPerCategoria[c] ?? 0), r.ricavo, r.cppSpediti, r.cppConsegnati, r.ricavoPerPacco, r.ricavoPerPacco != null && r.consegnati ? r.ricavo / r.consegnati : null, r.marginePerPacco, r.ricavoPerPacco != null ? quota(r.ricavo - r.costo, r.ricavo) : null, r.ricavoPerPacco != null ? quota(r.costo, r.ricavo) : null, !r.completo ? "periodo incompleto" : !r.costiCompleti ? "costi incompleti" : !r.rotteComplete ? "fatture da arrivare" : "completo"]) }];
   const bottoneExcel = <EsportaExcel nome={`costo-per-pacco-${anno}-${tipo}${ds ? `-${ds}` : ""}.xlsx`} fogli={excel} />;
-  const giorniVecchi = v.ultimo ? Math.floor((Date.now() - Date.parse(v.ultimo.creatoIl)) / 864e5) : null;
+  const giorniVecchi = giorniDalGiro(v.ultimo?.creatoIl, oggiRoma());
   const nomeVista = VISTE.find((x) => x.id === tipo)?.label ?? tipo;
 
   // ── la testa: i cinque numeri del mese scelto (di tutte le station, o della station scelta) e le barre per station ──
@@ -147,9 +148,9 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
       {testa}
       <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? "", mese: "" })} />
 
-      {(giorniVecchi === null || giorniVecchi > 14) && (
+      {giroFermo(giorniVecchi) && (
         <details className="rounded-control bg-warn-soft px-4 py-2.5 text-sm text-warn">
-          <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` e l'ultimo giro del portale è di ${giorniVecchi} giorni fa` : " e non risulta nessun giro del portale"}: fai il giro del portale.</summary>
+          <summary className="cursor-pointer">I pacchi arrivano fino al {v.copertura.a.split("-").reverse().join("/")}{giorniVecchi !== null ? ` e l'ultimo giro del portale è di ${quantoFa(giorniVecchi)}` : " e non risulta nessun giro del portale"}: fai il giro del portale.</summary>
           <p className="mt-1.5">{user.fuoriMenu?.includes("/portale-amazon") ? "Il giro si fa in Dati Amazon: chiedilo a chi lo segue." : <>Il giro si fa in <Link className="underline" href="/portale-amazon#giro">Dati Amazon</Link>.</>} Quali giorni rileggere lo decide il sito: DNR e resi si assestano in circa due settimane. Se passano più di 60 giorni tra due giri si perdono rotte.</p>
         </details>
       )}

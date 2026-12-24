@@ -27,6 +27,7 @@ import { incrociOrganico } from "@/lib/personale/organico";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { inScadenzaNelMese } from "@/domain/personale/std";
 import { copertura, driverDnrInSalita, ultimoImport } from "@/lib/costoPacco/dati";
+import { giorniDalGiro, giroFermo, GIORNI_GIRO_FERMO, quantoFa } from "@/domain/costoPacco/giroFermo";
 import { rottePagateMenoCaricate } from "@/lib/fatture/tariffeSotto";
 import { contestazioniPerSemaforo } from "@/lib/fatture/contestazioni";
 import { chiaveTariffa } from "@/domain/fatture/tariffeSotto";
@@ -217,10 +218,10 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: queryStd ? `${scadAmz} Amazon + ${(scadStd ?? 0) - scadAmz} GLS, compresi quelli già finiti dal 1° del mese · file dell'agenzia al ${queryStd.versione.split("-").reverse().join("/")}` : "manca il file \"Query STD-SL\"", href: "/personale-buste?scheda=organico#std",
     guida: { cosa: "Somministrati con la fine del contratto in questo mese e senza motivo di cessazione.", da: "l'ultimo file \"Query STD-SL\" dell'agenzia", come: "Data di fine reale nel mese di oggi e nessun motivo di cessazione.", perche: "Da prorogare o lasciar scadere, prima che finiscano." } });
   // portale Amazon (Costo per pacco): dati vecchi e DNR in salita
-  const giorniPortale = portale?.ultimo ? Math.floor((Date.now() - portale.ultimo.creatoIl.getTime()) / 864e5) : null;
-  metti({ id: "portale-amazon", gruppo: "Amazon", titolo: "Giro del portale Amazon da rifare", casi: portale ? (giorniPortale === null || giorniPortale > 14 ? 1 : 0) : null,
-    dettaglio: portale?.cop ? `${giorniPortale === null ? "nessun giro fatto" : giorniPortale === 0 ? "ultimo giro oggi" : `ultimo giro ${giorniPortale === 1 ? "ieri" : `${giorniPortale} giorni fa`}`}, pacchi fino al ${portale.cop.a.split("-").reverse().join("/")}` : "nessun dato del portale: fai il giro", href: "/portale-amazon#giro",
-    guida: { cosa: "Se dall'ultimo giro del portale Amazon (pacchi, DNR, rotte) sono passati più di 14 giorni.", da: "il giro del portale Amazon (Amazon → Dati Amazon)", come: "Giorni dall'ultimo giro (o caricamento) completato.", perche: "Il portale tiene le rotte solo 92 giorni e i DNR si assestano in due settimane: il giro va fatto ogni giorno." } });
+  const giorniPortale = giorniDalGiro(portale?.ultimo?.creatoIl, oggi);
+  metti({ id: "portale-amazon", gruppo: "Amazon", titolo: "Giro del portale Amazon da rifare", casi: portale ? (giroFermo(giorniPortale) ? 1 : 0) : null,
+    dettaglio: portale?.cop ? `${giorniPortale === null ? "nessun giro fatto" : `ultimo giro ${quantoFa(giorniPortale)}`}, pacchi fino al ${portale.cop.a.split("-").reverse().join("/")}` : "nessun dato del portale: fai il giro", href: "/portale-amazon#giro",
+    guida: { cosa: `Se l'ultimo giro del portale Amazon (pacchi, DNR, rotte) è di ${GIORNI_GIRO_FERMO} giorni fa o più.`, da: "il giro del portale Amazon (Amazon → Dati Amazon)", come: "Giorni di calendario dall'ultimo giro (o caricamento). È la stessa scadenza del Registro di completezza.", perche: "Il portale tiene le rotte solo 92 giorni e i DNR si assestano in due settimane: il giro va fatto ogni giorno." } });
   const dnrT = dnr?.driver ?? null, dnrA = dnrT?.filter((d) => aperto("DNR")(chiaveCaso.dnr(d, dnr!.fine))) ?? null;
   metti({ id: "dnr", gruppo: "Amazon", titolo: "Driver con DNR in salita", casi: dnrA ? dnrA.length : null,
     dettaglio: dnrA?.length ? dnrA.slice(0, 3).map((d) => `${d.nome} (${d.stazione}) ${d.perMilleRecente.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ‰`).join(" · ") + gestiti(dnrT!.length, dnrA.length) : `nessun driver${gestiti(dnrT?.length ?? 0, 0)}`, href: "/costo-pacco/driver",

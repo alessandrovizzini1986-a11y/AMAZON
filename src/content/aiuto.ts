@@ -30,7 +30,7 @@ export const AIUTO: Record<string, VoceAiuto> = {
   "presenze.verifica.carica": { fa: "Legge gli stati che hai messo nell'Excel (Chiesta, OK) e li salva nel sito.", prima: "Usa l'Excel scaricato da questa pagina, senza toccare la colonna Chiave.", dove: "SITO" },
   "presenze.finemese.esegui": { fa: "Confronta le ore dei tracking con Zucchetti per ogni lavoratore e giorno del mese.", prima: "Carica nell'archivio i tracking del mese e gli export Zucchetti delle 7 station.", dove: "TEMP", nota: "Il risultato resta finché non premi Salva esecuzione." },
   "presenze.finemese.excel": { fa: "Scarica l'Excel del controllo di fine mese.", prima: "Esegui prima il controllo.", dove: "FILE" },
-  "presenze.mog.salva": { fa: "Salva gli esiti MOG del mese per lavoratore: la riga Integrazione MOG della stima STD prende da qui il costo.", prima: "Controlla i SOTTO MOG e i NON IN FILE (MOG da chiedere al referente dell'agenzia).", dove: "SITO" },
+  "presenze.mog.salva": { fa: "Salva il conto del monte ore del mese per lavoratore: lo usano i Controlli e Costi → Consuntivo, «Integrazioni MOG». Il sito lo salva già da solo a ogni controllo, solo per le station con il tracking arrivato fino in fondo.", prima: "Controlla i SOTTO MOG e i NON IN FILE (MOG da chiedere al referente dell'agenzia).", dove: "SITO" },
   "presenze.config.referenti": { fa: "Salva il nome del referente Ops di ogni station, usato nei messaggi (\"Ciao …\").", prima: "Scrivi un nome per station.", dove: "SITO" },
   "presenze.config.lista": { fa: "Aggiunge o toglie una voce dall'elenco (dispatcher esclusi dagli alert, codici che giustificano il giorno).", prima: "Controlla nome e station.", dove: "SITO" },
 

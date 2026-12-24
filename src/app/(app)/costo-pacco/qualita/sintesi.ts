@@ -4,6 +4,7 @@
  */
 import type { Anomalia } from "@/lib/costo-pacco/qualita";
 import { dsAmazon } from "@/domain/fatture/fatturato";
+import { giroFermo, pacchiFermi } from "@/domain/costoPacco/giroFermo";
 
 const elencoE = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
 
@@ -52,14 +53,12 @@ export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: strin
   };
 }
 
-/** Oltre questi giorni i dati sono vecchi (la stessa soglia del semaforo dei Controlli). */
-const GIORNI_VECCHI = 14;
 /**
- * I dati sono vecchi? «giro» = da più di 14 giorni nessuno fa il giro; «pacchi» = il giro è stato fatto, ma i pacchi si fermano a più
- * di 14 giorni fa (un giro risulta fatto anche se le letture dei pacchi non sono riuscite); null = no.
+ * I dati sono vecchi? «giro» = l'ultimo è di tre giorni fa o più; «pacchi» = il giro è stato fatto, ma i pacchi si fermano
+ * prima (un giro risulta fatto anche se le letture dei pacchi non sono riuscite); null = no. La soglia è quella di tutto il sito
+ * (`giroFermo.ts`).
  */
 export function datiVecchi(giorniDalGiro: number | null, giorniDaiPacchi: number): "giro" | "pacchi" | null {
-  if (giorniDalGiro === null || giorniDalGiro > GIORNI_VECCHI) return "giro";
-  return giorniDaiPacchi > GIORNI_VECCHI ? "pacchi" : null;
+  if (giroFermo(giorniDalGiro)) return "giro";
+  return pacchiFermi(giorniDaiPacchi) ? "pacchi" : null;
 }
-export const quantoFa = (giorniDa: number | null): string => (giorniDa === null ? "mai" : giorniDa === 0 ? "nelle ultime 24 ore" : giorniDa === 1 ? "1 giorno fa" : `${giorniDa} giorni fa`);

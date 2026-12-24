@@ -1,6 +1,6 @@
 /**
- * Di quali station il sito ha davvero il conto del monte ore (MOG) di un mese, e fino a che giorno. La Verifica tracking
- * salva solo le station con il tracking arrivato fino in fondo (`mogDaSalvare`), quindi un mese contato a metà è normale:
+ * Di quali station il sito ha davvero il conto del monte ore (MOG) di un mese, e fino a che giorno. Verifica tracking,
+ * controllo settimanale e Fine mese salvano solo le station con il tracking arrivato fino in fondo (`mogDaSalvare`), quindi un mese contato a metà è normale:
  * finché manca una station non si può dire «nessuno sotto il monte ore», né che i tracking possono partire. Puro.
  */
 import { STATIONS_COSTI } from "@/domain/costi/festivi";
