@@ -3,6 +3,9 @@
  * (`controlliQualita`). Le rotte in fattura contro quelle del portale non c'entrano: si contano in modo diverso, non è un controllo.
  */
 import type { Anomalia } from "@/lib/costo-pacco/qualita";
+import { dsAmazon } from "@/domain/fatture/fatturato";
+
+const elencoE = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
 
 /** Per tipo di controllo: il titolo nell'elenco e come si dice in una frase (uno, tanti). */
 export const NOMI_ANOMALIE: Record<string, { titolo: string; uno: string; tanti: string }> = {
@@ -29,14 +32,21 @@ export function perTipo(anomalie: Anomalia[]): { codice: string; righe: Anomalia
  * «Sì» se nessun controllo dà un errore o un avviso; i segnali che sono solo da sapere (per esempio i giorni con molte rotte
  * brevi) si dicono a parte e non fanno un «No».
  */
-export function rispostaDati(anomalie: Anomalia[]): { torna: boolean; frase: string; segnali: string } {
-  const tipi = perTipo(anomalie);
+export function rispostaDati(anomalie: Anomalia[], dal?: string): { torna: boolean; frase: string; segnali: string; prima: number } {
+  // con `dal` la risposta è sulle ultime settimane: un «No» fisso per i buchi di mesi fa non direbbe niente a nessuno
+  const daAllora = dal ? anomalie.filter((a) => !a.data || a.data >= dal) : anomalie;
+  // DVN5, DVN6 e DLZ3 lavorano solo in certi periodi: un giorno senza i loro dati non è un buco, si dice e basta
+  const figlia = (a: Anomalia) => a.codice === "GIORNO_MANCANTE" && !!a.stazione && dsAmazon(a.stazione) !== a.stazione;
+  const recenti = daAllora.filter((a) => !figlia(a)), figlie = [...new Set(daAllora.filter(figlia).map((a) => a.stazione!))].sort();
+  const vecchie = perTipo(anomalie.filter((a) => !daAllora.includes(a) && !figlia(a))).filter((x) => x.conta).reduce((t, x) => t + x.quante, 0);
+  const tipi = perTipo(recenti);
   const parole = (x: { codice: string; quante: number }) => { const n = NOMI_ANOMALIE[x.codice]; return `${x.quante.toLocaleString("it-IT")} ${n ? (x.quante === 1 ? n.uno : n.tanti) : x.codice}`; };
-  const no = tipi.filter((x) => x.conta), info = tipi.filter((x) => !x.conta);
+  const no = tipi.filter((x) => x.conta), info = tipi.filter((x) => !x.conta), quando = dal ? "nelle ultime 4 settimane " : "";
   return {
     torna: no.length === 0,
-    frase: no.length ? `No, qualcosa non torna: ${no.map(parole).join(", ")}.` : "Sì, i dati del portale tornano.",
-    segnali: info.length ? `Da sapere, ma non è un errore: ${info.map(parole).join(", ")}.` : "",
+    frase: no.length ? `No, ${quando}qualcosa non torna: ${no.map(parole).join(", ")}.` : `Sì, ${quando}i dati del portale tornano.`,
+    segnali: [info.length ? `Da sapere, ma non è un errore: ${info.map(parole).join(", ")}.` : "", figlie.length ? `${elencoE(figlie)} non ${figlie.length === 1 ? "ha" : "hanno"} dati tutti i giorni: ${figlie.length === 1 ? "lavora" : "lavorano"} solo in certi periodi.` : ""].filter(Boolean).join(" "),
+    prima: vecchie,
   };
 }
 
