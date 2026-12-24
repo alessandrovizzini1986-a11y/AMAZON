@@ -4,16 +4,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Una lettura non riuscita del Cruscotto è un dato che manca: null, il suo nome in testa alla pagina, e niente copia di un'ora.
  * Database e cache finti, dati inventati.
  */
-const st = vi.hoisted(() => ({ rotti: new Set<string>(), letture: 0, conti: 0, v: 0, cache: new Map<string, unknown>() }));
+const st = vi.hoisted(() => ({ rotti: new Set<string>(), letture: 0, conti: 0, v: 0, senzaVersione: false, cache: new Map<string, unknown>() }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({
-  unstable_cache: (f: () => Promise<unknown>, chiave: string[]) => async () => {
-    const k = chiave.join("|");
-    if (!st.cache.has(k)) st.cache.set(k, await f());
-    return st.cache.get(k);
-  },
-}));
-vi.mock("@/lib/versioneDati", () => ({ CACHE_MAX_SECONDI: 3600, versioneDati: async () => `v${st.v}` }));
+vi.mock("next/cache", async () => {
+  // come fa Next: dentro un'altra copia la copia non si rilegge, il conto si rifà
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  const dentro = new AsyncLocalStorage<boolean>();
+  return {
+    unstable_cache: (f: () => Promise<unknown>, chiave: string[]) => async () => {
+      const k = chiave.join("|");
+      if (dentro.getStore() || !st.cache.has(k)) st.cache.set(k, await dentro.run(true, f));
+      return st.cache.get(k);
+    },
+  };
+});
+vi.mock("@/lib/versioneDati", () => ({ CACHE_MAX_SECONDI: 3600, versioneDati: async () => (st.senzaVersione ? "" : `v${st.v}`) }));
 vi.mock("@/lib/config", () => ({ getConfigStringArray: async () => ["GLS"] }));
 vi.mock("@/lib/novita", () => ({ novita: async () => [] }));
 vi.mock("@/lib/db", () => {
@@ -38,12 +43,12 @@ import { LETTURE, percheManca } from "@/domain/cruscotto";
 import { MINUTI_A_META, tieniSeCompleto } from "@/lib/tieniSeCompleto";
 
 const OGGI = "2030-12-02";
-/** Le copie del Cruscotto: quella del Conto economico, letto bene, resta anche se il resto è a metà. */
+/** Le copie del Cruscotto. */
 const copie = () => [...st.cache.keys()].filter((k) => k.startsWith("cruscotto|")).length;
 const der1 = (c: Awaited<ReturnType<typeof datiCruscotto>>) => c.righe.find((r) => r.ds === "DER1")!;
 
 describe("Cruscotto: una lettura non riuscita manca, non è zero", () => {
-  beforeEach(() => { st.rotti.clear(); st.cache.clear(); st.letture = 0; st.v++; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2030-12-02T10:00:00Z")); vi.spyOn(console, "error").mockImplementation(() => {}); return () => vi.useRealTimers(); });
+  beforeEach(() => { st.rotti.clear(); st.senzaVersione = false; st.cache.clear(); st.letture = 0; st.v++; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2030-12-02T10:00:00Z")); vi.spyOn(console, "error").mockImplementation(() => {}); return () => vi.useRealTimers(); });
 
   it("letto tutto: gli stessi numeri di sempre, e la copia si tiene", async () => {
     const c = await datiCruscotto(OGGI);
@@ -130,6 +135,25 @@ describe("Cruscotto: una lettura non riuscita manca, non è zero", () => {
     // la panoramica passa da qui, non rifà il conto per conto suo
     const p = readFileSync("src/lib/panoramica.ts", "utf8");
     expect(p).toContain("contoUltimiMesi(oggi)"); expect(p).not.toContain("contoEconomico(");
+  });
+
+  it("anche aperte una dopo l'altra, ognuna dentro la sua copia: una lettura sola, finché i dati non cambiano o passa un'ora", async () => {
+    st.conti = 0;
+    const panoramica = (n: number) => tieniSeCompleto(["panoramica", String(n)], () => contoUltimiMesi(OGGI), () => true, []);
+    await datiCruscotto(OGGI);
+    expect(await panoramica(1)).toHaveLength(12);
+    expect(st.conti).toBe(2);
+    st.v++; await panoramica(2); // un file nuovo: si rilegge subito
+    expect(st.conti).toBe(4);
+    vi.setSystemTime(new Date(Date.now() + 3_601_000));
+    await panoramica(3);
+    expect(st.conti).toBe(6);
+    // senza versione non si sa se i dati sono cambiati: chi arriva insieme divide la lettura, chi arriva dopo rilegge
+    st.senzaVersione = true;
+    await Promise.all([contoUltimiMesi(OGGI), contoUltimiMesi(OGGI)]);
+    expect(st.conti).toBe(8);
+    await contoUltimiMesi(OGGI);
+    expect(st.conti).toBe(10);
   });
 
   it("una lettura del Conto economico non riuscita non resta in memoria", async () => {

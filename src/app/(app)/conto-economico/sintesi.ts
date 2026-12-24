@@ -1,4 +1,5 @@
 import type { NonAttribuito } from "@/lib/consuntivo/nonAttribuito";
+import type { ContoMese, PersonaleFuori } from "@/lib/conto/dati";
 import type { PercheDs } from "@/lib/conto/perche";
 import { aMese } from "@/lib/mesi";
 
@@ -21,9 +22,29 @@ export function riassuntoPerche(perche: PercheDs[]): string {
   return `Il margine ${parti.join(", ")}.${Math.abs(d) >= 1 ? ` La differenza più grande è a ${primo.ds}: ${d > 0 ? "+" : "−"}${eur(d)}.` : ""}`;
 }
 
-/** «Non attribuito», chiusa: i costi della contabilità Amazon senza station del mese e dell'anno. Un mese senza righe non è «zero». */
-export function riassuntoNonAttribuito(righe: NonAttribuito[], mese: string): string {
-  const qui = righe.find((x) => x.mese === mese), anno = mese.slice(0, 4), tot = righe.reduce((s, x) => s + x.importo, 0);
+/** `pop` null = una riga della contabilità; `furgoni` e `righe` null = lì il dato non c'è. */
+export type RigaNonAttribuita = { mese: string; fonte: string; pop: PersonaleFuori["pop"] | null; importo: number; personale: number; furgoni: number | null; righe: number | null; tipologie: string[] };
+
+/**
+ * Tutti i costi Amazon senza una station, mese per mese: la contabilità senza DS e, nei mesi in cui il personale non viene
+ * dalla contabilità, le persone che non sono nell'anagrafica dei costi. `personale` e `furgoni` sono le cifre che il
+ * Cruscotto scrive in «Non attribuito» (`personaleFuori` e `mezziFuori` del Conto economico): qui si ritrovano tutte. Una
+ * riga della contabilità può valere di più o di meno della loro somma, perché ci sono anche gli altri costi.
+ */
+export function righeNonAttribuite(contabilita: NonAttribuito[], conti: Pick<ContoMese, "mese" | "personaleFuori" | "mezziFuori">[]): RigaNonAttribuita[] {
+  const somma = (xs: PersonaleFuori[]) => Math.round(xs.reduce((t, x) => t + x.importo, 0) * 100) / 100;
+  return conti.flatMap((c) => {
+    const cont = contabilita.find((x) => x.mese === c.mese), personale = somma(c.personaleFuori.filter((x) => x.fonte === "contabilità"));
+    const dellaContabilita: RigaNonAttribuita[] = cont?.importo || personale || c.mezziFuori
+      ? [{ mese: c.mese, fonte: "contabilità", pop: null, importo: cont?.importo ?? Math.round((personale + c.mezziFuori) * 100) / 100, personale, furgoni: c.mezziFuori, righe: cont?.righe ?? null, tipologie: cont?.tipologie ?? [] }] : [];
+    const altre = c.personaleFuori.filter((x) => x.fonte !== "contabilità" && x.importo !== 0);
+    return [...dellaContabilita, ...altre.map((x) => ({ mese: c.mese, fonte: x.fonte, pop: x.pop, importo: x.importo, personale: x.importo, furgoni: null, righe: null, tipologie: [] }))];
+  });
+}
+
+/** «Non attribuito», chiusa: i costi Amazon senza station del mese e dell'anno. Un mese senza righe non è «zero». */
+export function riassuntoNonAttribuito(righe: { mese: string; importo: number }[], mese: string): string {
+  const delMese = righe.filter((x) => x.mese === mese), qui = delMese.length ? { importo: delMese.reduce((s, x) => s + x.importo, 0) } : null, anno = mese.slice(0, 4), tot = righe.reduce((s, x) => s + x.importo, 0);
   const segno = (x: number) => `${x < 0 ? "−" : ""}${eur(x)}`;
   return `${qui ? `${segno(qui.importo)} ${aMese(mese)}` : `Nessuna riga ${aMese(mese)}`}, ${segno(tot)} in tutto il ${anno}: fuori dai conti delle station e dal totale Amazon.`;
 }

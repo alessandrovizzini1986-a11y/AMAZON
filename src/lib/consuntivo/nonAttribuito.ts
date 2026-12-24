@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 
 /**
  * Righe della contabilità Amazon (CDC 5569) senza DS: «non attribuito» (titolare 15/12/2026: visibili, nessuna assegnazione
- * d'ufficio). Agicom non c'è: è già divisa in parti uguali sulle 7 station alla lettura del file. Somme fatte dal database.
+ * d'ufficio). Un mese con righe che si annullano resta, a zero: dentro ci possono essere personale e furgoni con il segno opposto. Agicom non c'è: è già divisa in parti uguali sulle 7 station alla lettura del file. Somme fatte dal database.
  */
 export type NonAttribuito = { mese: string; importo: number; righe: number; tipologie: string[] };
 
@@ -21,5 +21,5 @@ export async function nonAttribuito(anno: number): Promise<NonAttribuito[]> {
     if (x.tipologia && !y.tipologie.includes(x.tipologia)) y.tipologie.push(x.tipologia);
     per.set(m, y);
   }
-  return [...per.values()].map((x) => ({ ...x, importo: Math.round(x.importo * 100) / 100 })).filter((x) => x.importo !== 0).sort((a, b) => a.mese.localeCompare(b.mese));
+  return [...per.values()].map((x) => ({ ...x, importo: Math.round(x.importo * 100) / 100 })).sort((a, b) => a.mese.localeCompare(b.mese));
 }

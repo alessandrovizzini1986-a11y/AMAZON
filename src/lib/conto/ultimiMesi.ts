@@ -1,22 +1,25 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
 import { contoEconomico, type ContoMese } from "@/lib/conto/dati";
 import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
 import { meseSpostato } from "@/lib/mesi";
 
-const inCorso = new Map<string, Promise<ContoMese[]>>();
+/** L'ultima lettura, in corso o riuscita: una sola, quella della versione dei dati di adesso. */
+let ultima: { chiave: string; fino: number; dati: Promise<ContoMese[]> } | null = null;
 
 /**
  * Il Conto economico degli ultimi 12 mesi (l'anno in corso c'è sempre tutto), letto una volta sola per Cruscotto e
- * panoramiche: partono insieme e senza questa copia farebbero due volte le stesse letture. Chi arriva mentre l'altro sta
- * leggendo aspetta la stessa lettura; dopo, si tiene finché i dati non cambiano (al massimo un'ora). Una lettura non
- * riuscita si rilancia e non si tiene: il numero manca, non lascia il posto a una stima.
+ * panoramiche. Resta nella memoria del server finché i dati non cambiano (`versioneDati`), al massimo un'ora: chi arriva
+ * mentre l'altro legge aspetta la stessa lettura, chi arriva dopo la trova pronta. Non sta in `unstable_cache` perché chi la
+ * chiama è già dentro una copia sua, e lì Next la copia interna non la rilegge. Vale per lo stesso server: se il sito ne
+ * accende un altro, quello legge per conto suo. Una lettura non riuscita si rilancia e non si tiene; senza la versione
+ * dei dati non si sa se sono cambiati, e si divide solo la lettura in corso. Chi la usa non deve modificare le righe.
  */
 export async function contoUltimiMesi(oggi: string): Promise<ContoMese[]> {
-  const a = oggi.slice(0, 7), chiave = `${a}|${await versioneDati()}`, gia = inCorso.get(chiave);
-  if (gia) return gia;
-  // il «1» cambia se cambia la forma di ContoMese o la regola dei conti: la copia in cache sopravvive alle pubblicazioni
-  const p = unstable_cache(() => contoEconomico(meseSpostato(a, -11), a, { rilancia: true }), ["conto-ultimi-mesi", "1", chiave], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })().finally(() => inCorso.delete(chiave));
-  inCorso.set(chiave, p);
-  return p;
+  const a = oggi.slice(0, 7), v = await versioneDati(), chiave = `${a}|${v}`;
+  if (ultima && ultima.chiave === chiave && ultima.fino > Date.now()) return ultima.dati;
+  const questa = { chiave, fino: Date.now() + CACHE_MAX_SECONDI * 1000, dati: contoEconomico(meseSpostato(a, -11), a, { rilancia: true }) };
+  ultima = questa;
+  const togli = () => { if (ultima === questa) ultima = null; };
+  questa.dati.then(() => { if (!v) togli(); }, togli);
+  return questa.dati;
 }

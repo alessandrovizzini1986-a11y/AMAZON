@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { riassuntoNonAttribuito, riassuntoPerche, stimaDaContabilita } from "../src/app/(app)/conto-economico/sintesi";
+import { riassuntoNonAttribuito, righeNonAttribuite, riassuntoPerche, stimaDaContabilita } from "../src/app/(app)/conto-economico/sintesi";
 import { rispostaCarburante, senzaSpesaQ8, vistaCarburante } from "../src/app/(app)/fatture-amazon/carburante/sintesi";
 import { testaFatturato } from "../src/app/(app)/fatture-amazon/fatturato/sintesi";
 import { completoNelRegistro, costoIncompleto, fraseRimborsi, rispostaVoce } from "../src/app/(app)/fatture-amazon/rimborsi/sintesi";
@@ -47,6 +47,34 @@ describe("Conto economico: le sezioni chiuse", () => {
     const r = [{ mese: "2026-08", importo: 1500, righe: 2, tipologie: [] }];
     expect(riassuntoNonAttribuito(r, "2026-08")).toContain("1.500 € ad agosto 2026, 1.500 € in tutto il 2026");
     expect(riassuntoNonAttribuito(r, "2026-11")).toContain("Nessuna riga a novembre 2026");
+  });
+  it("non attribuito: le cifre della riga del Cruscotto si ritrovano tutte, contabilità e persone non in anagrafica", () => {
+    // marzo dalla contabilità (dentro ci sono anche altri costi), ottobre dal consuntivo del personale: station e numeri inventati
+    const conti = [
+      { mese: "2026-03", personaleFuori: [{ ds: "", pop: "SIC" as const, fonte: "contabilità", importo: -700 }], mezziFuori: -90 },
+      { mese: "2026-04", personaleFuori: [], mezziFuori: 0 },
+      { mese: "2026-10", personaleFuori: [{ ds: "(non in anagrafica)", pop: "SIC" as const, fonte: "consuntivo", importo: 450 }, { ds: "(non in anagrafica)", pop: "STD" as const, fonte: "consuntivo", importo: 50.5 }], mezziFuori: 0 },
+    ];
+    const righe = righeNonAttribuite([{ mese: "2026-03", importo: -500, righe: 4, tipologie: ["TELEFONICHE"] }], conti);
+    expect(righe.map((x) => [x.mese, x.fonte, x.pop, x.importo, x.personale, x.furgoni, x.righe])).toEqual([
+      ["2026-03", "contabilità", null, -500, -700, -90, 4], ["2026-10", "consuntivo", "SIC", 450, 450, null, null], ["2026-10", "consuntivo", "STD", 50.5, 50.5, null, null]]);
+    // mese per mese, le due colonne sono i numeri che scrive il Cruscotto
+    for (const c of conti) {
+      const qui = righe.filter((x) => x.mese === c.mese);
+      expect(qui.reduce((t, x) => t + x.personale, 0)).toBe(c.personaleFuori.reduce((t, x) => t + x.importo, 0));
+      expect(qui.reduce((t, x) => t + (x.furgoni ?? 0), 0)).toBe(c.mezziFuori);
+    }
+    expect(riassuntoNonAttribuito(righe, "2026-10")).toContain("501 € a ottobre 2026, 1 € in tutto il 2026"); // −500 + 450 + 50,50
+    // righe della contabilità che si annullano: il mese resta, con le due cifre del Cruscotto; un mese tutto a zero no
+    expect(righeNonAttribuite([{ mese: "2026-03", importo: 0, righe: 3, tipologie: [] }], conti.slice(0, 1))).toMatchObject([{ importo: 0, personale: -700, furgoni: -90, righe: 3 }]);
+    expect(righeNonAttribuite([{ mese: "2026-04", importo: 0, righe: 2, tipologie: [] }], conti.slice(1, 2))).toEqual([]);
+    // senza le righe della contabilità le due cifre restano in vista lo stesso
+    expect(righeNonAttribuite([], conti.slice(0, 1))).toMatchObject([{ importo: -790, personale: -700, furgoni: -90, righe: null }]);
+    expect(righeNonAttribuite([], conti.slice(1, 2))).toEqual([]);
+  });
+  it("la sezione del Conto economico usa quelle righe, e il Cruscotto ci arriva con il mese giusto", () => {
+    expect(pagina("conto-economico/page.tsx")).toContain("righeNonAttribuite(senzaDs, conti)");
+    expect(pagina("cruscotto/page.tsx")).toMatch(/\/conto-economico\?mese=\$\{[^}]+\}#non-attribuito/);
   });
   it("il collegamento al consuntivo solo dove la stima sparisce con quel file", () => {
     expect(stimaDaContabilita(["parcheggi (Parametri)"])).toBe(false);

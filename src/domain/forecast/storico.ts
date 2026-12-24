@@ -6,6 +6,7 @@
 import { addGiorni, inizioSettimana, numeroSettimana } from "./settimane";
 import { prevedi, type RigaForecast } from "./previsione";
 import type { Calibrazione } from "./tariffe";
+import { SETTIMANE_ROTTA_MAX, settimanaPiuPiena } from "@/domain/flotta/capacita";
 
 export type Intervallo = { da: string; a: string };
 export type FileVersione = { id: string; linea: string; versione: string; caricatoIl: string;
@@ -179,17 +180,30 @@ export function settimane(gs: Giorno[]): Settimana[] {
  * Quanti furgoni servono adesso: per ogni station e settimana il giorno più pieno tra quelli **da oggi in avanti** (oggi
  * compreso) e prima di `fine` (titolare 24/12/2026: i giorni già passati della settimana non chiedono più furgoni). Se una
  * settimana è parziale lo dicono tutti i suoi giorni, anche quelli passati. Una settimana in corso a cui restano solo giorni
- * senza rotte (un festivo) ha bisogno di zero furgoni: è uno zero vero.
+ * senza rotte (un festivo) ha bisogno di zero furgoni: è uno zero vero, ma solo se il forecast della station ha ancora giorni
+ * da oggi in avanti (anche oltre `fine`: per questo `gs` li deve avere tutti). Se è finito prima, quella settimana manca.
  */
 export function picchiDaOggi(gs: Giorno[], oggi: string, fine: string): Settimana[] {
   const intere = settimane(gs.filter((g) => g.data >= inizioSettimana(oggi) && g.data < fine));
   const resto = new Map(settimane(gs.filter((g) => g.data >= oggi && g.data < fine)).map((w) => [`${w.station}|${w.settimana}`, w]));
-  return intere.map((w) => ({ ...(resto.get(`${w.station}|${w.settimana}`) ?? { ...w, piccoStessoGiorno: 0, giornoPicco: null }), parziale: w.parziale }));
+  const ancora = new Set(gs.filter((g) => g.data >= oggi).map((g) => g.station));
+  return intere.filter((w) => ancora.has(w.station)).map((w) => ({ ...(resto.get(`${w.station}|${w.settimana}`) ?? { ...w, piccoStessoGiorno: 0, giornoPicco: null }), parziale: w.parziale }));
+}
+
+/**
+ * «Ne servono» per station, dal forecast in uso: lo stesso conto del Cruscotto (`picchiDaOggi` sulle tre settimane, poi
+ * `settimanaPiuPiena`), senza i ritiri SWA stimati. Una station che non c'è = non si sa.
+ */
+export function servonoAdesso(files: FileVersione[], righe: RigaStorico[], oggi: string): Record<string, { picco: number; parziale: boolean }> {
+  const S = inizioSettimana(oggi), perDs = new Map<string, { settimana: string; picco: number; parziale: boolean }[]>();
+  // bastano le righe da questa settimana in poi; i giorni coperti da ogni file si leggono da `intervalli`
+  for (const w of picchiDaOggi(giorni(statoAlla(files, righe.filter((r) => r.data >= S), "9999-12-31")), oggi, addGiorni(S, 7 * SETTIMANE_ROTTA_MAX))) perDs.set(w.station, [...(perDs.get(w.station) ?? []), { settimana: w.settimana, picco: w.piccoStessoGiorno, parziale: w.parziale }]);
+  return Object.fromEntries([...perDs].map(([ds, xs]) => { const w = settimanaPiuPiena(xs)!; return [ds, { picco: w.picco, parziale: w.parziale }]; }));
 }
 
 export type PuntoVersione = Settimana & { versione: string; versioneWeek: number; anticipo: number; eur: number; eurND: number; eurSD: number;
-  /** solo per la settimana in corso, se si passa `oggi`: il giorno più pieno da oggi in avanti */
-  piccoDaOggi?: number };
+  /** solo per la settimana in corso, se si passa `oggi`: il giorno più pieno da oggi in avanti; null = il forecast della station finisce prima di oggi */
+  piccoDaOggi?: number | null };
 
 /**
  * Per ogni versione: stato del forecast, SWA simulate, rotte/furgoni e € per station × settimana
@@ -241,6 +255,8 @@ export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (se
     const sett = settimane(sim.giorni.filter((g) => sett0(g.data) >= v));
     const inCorso = oggi ? sett0(oggi) : null;
     const daOggi = new Map(oggi && inCorso ? settimane(sim.giorni.filter((g) => g.data >= oggi && sett0(g.data) === inCorso)).map((w) => [w.station, w.piccoStessoGiorno]) : []);
+    // i ritiri stimati non fanno un forecast: la station deve avere giorni veri da oggi in avanti
+    const ancora = new Set(oggi ? stato.filter((r) => r.data >= oggi).map((r) => r.station) : []);
     const perW = new Map<string, RigaForecast[]>();
     for (const r of tutte) { const w = sett0(r.data); if (!perW.has(w)) perW.set(w, []); perW.get(w)!.push({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }); }
     const eur = new Map<string, { t: number; nd: number; sd: number }>();
@@ -250,7 +266,7 @@ export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (se
     }
     for (const s of sett) {
       const e = eur.get(`${s.station}|${s.settimana}`) ?? { t: 0, nd: 0, sd: 0 };
-      out.push({ ...s, ...(s.settimana === inCorso ? { piccoDaOggi: daOggi.get(s.station) ?? 0 } : {}), versione: v, versioneWeek: numeroSettimana(v), anticipo: Math.round((Date.parse(s.settimana) - Date.parse(v)) / (7 * 864e5)), eur: e.t, eurND: e.nd, eurSD: e.sd });
+      out.push({ ...s, ...(s.settimana === inCorso ? { piccoDaOggi: ancora.has(s.station) ? daOggi.get(s.station) ?? 0 : null } : {}), versione: v, versioneWeek: numeroSettimana(v), anticipo: Math.round((Date.parse(s.settimana) - Date.parse(v)) / (7 * 864e5)), eur: e.t, eurND: e.nd, eurSD: e.sd });
     }
   }
   return out;

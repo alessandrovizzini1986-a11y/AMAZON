@@ -353,7 +353,7 @@ export default async function CruscottoPage() {
           </div>
           {fraseMesiFuori(c.mesiFuori) && <p className="mt-2 text-xs text-warn">{fraseMesiFuori(c.mesiFuori)}</p>}
           {fraseMesiInAttesa(c.mesiFuori) && <p className="mt-2 text-xs text-ink-muted">{fraseMesiInAttesa(c.mesiFuori)}</p>}
-          {fraseNonAttribuito(c.nonAttribuito) && <p className="mt-2 text-xs text-ink-muted">{fraseNonAttribuito(c.nonAttribuito)} <Link className="text-brand underline" href="/conto-economico#non-attribuito">Vedi le righe nel Conto economico</Link>.</p>}
+          {fraseNonAttribuito(c.nonAttribuito) && <p className="mt-2 text-xs text-ink-muted">{fraseNonAttribuito(c.nonAttribuito)} <Link className="text-brand underline" href={`/conto-economico?mese=${c.nonAttribuito.at(-1)!.mese}#non-attribuito`}>Vedi le righe nel Conto economico</Link>.</p>}
           <p className="mt-3 text-sm print:hidden"><Link className="font-medium text-brand underline" href="/conto-economico/rotta?cliente=amazon">Quanto costa una rotta, voce per voce e mese per mese <span aria-hidden>→</span></Link></p>
         </Esplodi>
 

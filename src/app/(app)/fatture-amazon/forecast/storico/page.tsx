@@ -31,7 +31,7 @@ export default async function StoricoForecastPage({ searchParams }: { searchPara
       <PageHeader pagina="/fatture-amazon/forecast/storico" title="Storico forecast e furgoni"
         subtitle="Ogni forecast caricato resta come versione; per il ricavo previsto vale la versione più recente (settimana di emissione del file). Qui vedi come si è mosso il forecast, quanto ci ha preso e quanti furgoni servono per station nelle prossime settimane." />
       <SchedeForecast attiva="storico" />
-      {d.punti.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Nessun forecast caricato: caricali in <Link className="underline" href="/fatture-amazon/forecast">Forecast</Link>.</p> : <StoricoClient oggi={d.oggi} n={n} settimanaCorrente={d.settimanaCorrente} versioneInUso={d.versioneInUso} precisione={d.precisione} flotta={d.flotta} daOggi={d.daOggi} stations={d.stations} punti={comprimi(recenti)} reale={reale} primaSettimana={primaSettimana} completo={recenti.length === d.punti.length} />}
+      {d.punti.length === 0 ? <p className="card p-5 text-sm text-ink-muted">Nessun forecast caricato: caricali in <Link className="underline" href="/fatture-amazon/forecast">Forecast</Link>.</p> : <StoricoClient oggi={d.oggi} n={n} settimanaCorrente={d.settimanaCorrente} versioneInUso={d.versioneInUso} precisione={d.precisione} flotta={d.flotta} daOggi={d.daOggi} servono={d.servono} stations={d.stations} punti={comprimi(recenti)} reale={reale} primaSettimana={primaSettimana} completo={recenti.length === d.punti.length} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { calibra, finestra, type Calibrazione } from "@/domain/forecast/tariffe";
 import { reale, realeGiorni } from "@/domain/forecast/previsione";
 import { addGiorni, chiusa, fatturataTutta, inizioSettimana, numeroSettimana } from "@/domain/forecast/settimane";
-import { precisione, storico, ultimaVersione, type PuntoVersione, type Precisione } from "@/domain/forecast/storico";
+import { precisione, servonoAdesso, storico, ultimaVersione, type PuntoVersione, type Precisione } from "@/domain/forecast/storico";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 import { versioniForecast } from "@/lib/forecastVersioni";
 import { lettureForecast } from "@/lib/forecast/letture";
@@ -13,8 +13,10 @@ export type DatiStorico = {
   oggi: string; settimanaCorrente: string; versioneInUso: { nd: string | null; sd: string | null };
   punti: PuntoVersione[]; reale: Record<string, { eur: number; rotte: number; eurND: number; rotteND: number; eurSD: number; rotteSD: number; giorniND: number[]; giorniSD: number[] }>; precisione: Precisione[];
   flotta: Record<string, { attivi: number; sostitutivi: number; officina: number }>; stations: string[];
-  /** furgoni che servono nel giorno più pieno di questa settimana, da oggi in avanti, per station (ultima versione del forecast) */
-  daOggi: Record<string, number>;
+  /** furgoni che servono nel giorno più pieno di questa settimana, da oggi in avanti, per station (ultima versione del forecast, ritiri SWA stimati compresi); null = il forecast finisce prima */
+  daOggi: Record<string, number | null>;
+  /** «Ne servono», per station: il numero del Cruscotto, senza ritiri stimati; una station che non c'è = non si sa */
+  servono: Record<string, { picco: number; parziale: boolean }>;
 };
 
 /** Tutte le versioni dei forecast caricati, con € calcolati con la calibrazione adatta a ogni settimana target. */
@@ -66,5 +68,6 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
     versioneInUso: { nd: nd ? `wk ${numeroSettimana(nd.versione)} · ${nd.nome}` : null, sd: sd ? `wk ${numeroSettimana(sd.versione)} · ${sd.nome}` : null },
     stations: [...new Set(punti.map((p) => p.station))].sort(),
     daOggi: Object.fromEntries(ultimaVersione(punti).filter((p) => p.piccoDaOggi !== undefined).map((p) => [p.station, p.piccoDaOggi!])),
+    servono: servonoAdesso(vers, righeFc, oggi),
   };
 }
