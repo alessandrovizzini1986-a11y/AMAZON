@@ -56,7 +56,7 @@ const risultato = z.object({
   trasferte: z.number().int(), rotte: z.number().int(), nota: z.string().max(2000),
 });
 const run = z.object({
-  tipo: z.enum(["SETTIMANALE", "FINE_MESE"]),
+  tipo: z.literal("FINE_MESE"),
   station: station.nullable(),
   periodoDa: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   periodoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -65,7 +65,10 @@ const run = z.object({
 });
 export type RunInput = z.infer<typeof run>;
 
-/** Salva un'esecuzione: riepilogo + una riga per driver e categoria di anomalia. */
+/**
+ * Salva un controllo di fine mese: riepilogo + una riga per driver e categoria di anomalia. Il controllo settimanale non si salva più
+ * (titolare 24/12/2026): le risposte delle station stanno solo nella Verifica. Quelli salvati prima restano e si rileggono.
+ */
 export async function salvaEsecuzione(input: RunInput): Promise<{ id: string }> {
   const user = await requireUser();
   assertCan(user, "presenze.run");
@@ -78,7 +81,6 @@ export async function salvaEsecuzione(input: RunInput): Promise<{ id: string }> 
     },
   });
   await audit({ userId: user.id, action: "presenze.run", entity: "PresenzeRun", entityId: created.id, meta: { tipo: r.tipo, station: r.station, da: r.periodoDa, a: r.periodoA, alert: r.risultati.length } });
-  revalidatePath("/presenze/settimanale");
   revalidatePath("/presenze/fine-mese");
   return { id: created.id };
 }

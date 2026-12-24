@@ -44,7 +44,7 @@ describe("sintesi di Archivio → Caricamenti (titolare 18/12/2026: prima la sin
     expect([statoFile("ok"), statoFile("guarda"), statoFile("nd"), statoFile("rosso")]).toEqual(["ok", "indietro", "mai", "ok"]);
     const f = sintesiFile([{ gruppo: "Persone", stato: "ok" }, { gruppo: "Persone", stato: "guarda" }, { gruppo: "Mezzi", stato: "nd" }, { gruppo: "Mezzi", stato: "ok" }, { gruppo: "Mezzi", stato: "ok" }]);
     expect(f).toMatchObject({ tutti: 5, ok: 3, indietro: 1, mai: 1 });
-    expect(f.perGruppo).toEqual([{ gruppo: "Persone", tutti: 2, conScadenza: 2, ok: 1, indietro: 1, mai: 0, senza: 0 }, { gruppo: "Mezzi", tutti: 3, conScadenza: 3, ok: 2, indietro: 0, mai: 1, senza: 0 }]);
+    expect(f.perGruppo).toEqual([{ gruppo: "Persone", tutti: 2, conScadenza: 2, ok: 1, indietro: 1, mai: 0, senza: 0, dubbio: 0 }, { gruppo: "Mezzi", tutti: 3, conScadenza: 3, ok: 2, indietro: 0, mai: 1, senza: 0, dubbio: 0 }]);
     expect(sintesiFile([])).toMatchObject({ tutti: 0, ok: 0, indietro: 0, mai: 0, perGruppo: [] });
   });
   it("un file senza scadenza si conta a parte: mai indietro, mai «mai caricato», mai «a posto»", () => {

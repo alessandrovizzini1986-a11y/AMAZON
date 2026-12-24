@@ -95,7 +95,7 @@ export default async function PanoramicaPersonePage() {
 
       <Porte gruppi={[
         { domanda: "Chi ha lavorato, e quanto?", porte: [
-          { href: "/presenze", titolo: "Presenze", descr: "tracking, controllo settimanale e fine mese" },
+          { href: "/presenze", titolo: "Presenze", descr: "file del tracking, verifica e fine mese" },
           { href: "/personale-assenze", titolo: "Assenze e infortuni", descr: "malattia e infortuni di SIC e STD: dove intervenire" },
           { href: "/personale-buste?scheda=organico", titolo: "Organico", descr: "chi è in forza, station per station" },
         ] },

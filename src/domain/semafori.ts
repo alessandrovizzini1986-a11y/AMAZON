@@ -10,7 +10,9 @@ export type Semaforo = { id: string; gruppo: string; titolo: string; casi: numbe
   impattoEuro?: number;
   /** i buchi del registro di completezza che questo controllo dice già (senza `mese` = tutti i mesi di quel dato): in Da fare
       il controllo e il dato che manca fanno una voce sola (`unaVocePerBuco` in src/domain/coda.ts) */
-  copre?: { dominio: string; mese?: string }[] };
+  copre?: { dominio: string; mese?: string }[];
+  /** il controllo è stato fatto su dati letti a metà: la copia dei semafori non si tiene un'ora, si riprova dopo tre minuti */
+  aMeta?: true };
 
 /** null = il dato non c'è (nd); 0 = verde; da 1 in su giallo, oppure rosso se il controllo è di quelli gravi. */
 export function livello(casi: number | null, grave = false): Livello {

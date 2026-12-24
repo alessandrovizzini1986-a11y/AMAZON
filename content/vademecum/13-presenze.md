@@ -50,12 +50,14 @@ Per i part time un giorno in più è Supplementare anche se la settimana resta s
 
 ### Controllo settimanale con Amazon, facoltativo ([/presenze/settimanale](/presenze/settimanale))
 
-Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare un'esecuzione come una volta.
+Serve quando vuoi guardare i giorni di una station uno per uno: le rotte, le domeniche, i giorni di fila, le giornate troppo lunghe, il monte ore dei somministrati. L'elenco dei giorni non si salva e non ci sono messaggi (si salva solo il conto del monte ore): **le richieste alle station si segnano nella [Verifica tracking](/presenze/verifica)**.
 
 1. Scegli **Dal** e **Al** (stesso mese) e la station, oppure "Tutte".
-2. Premi **Esegui controllo**. In alto quattro riquadri sempre visibili: driver con più di 6 giorni consecutivi nel mese (rosso se ce ne sono), casi di 6° giorno di domenica nel periodo, **ORE** (giornate oltre 10 h o valori anomali) e **ACC** (Accordo di domenica dei somministrati). Cliccando ORE o ACC la tabella mostra solo quei driver.
+2. Premi **Esegui controllo**. In alto tre riquadri: driver con più di 6 giorni consecutivi nel mese (rosso se ce ne sono), casi di 6° giorno di domenica nel periodo e **ORE** (giornate oltre 10 h o valori anomali). Toccando ORE la tabella mostra solo quei driver.
 3. Leggi il riepilogo per station e la tabella driver (di base mostra solo quelli da verificare). La colonna **Giorni da verificare** è già pronta, es. `5(-1), 6(H)`.
-4. Copia il **messaggio Teams** di ogni station (bottone "Copia" per il testo, "Copia tabella" per incollarlo come tabella) e mandalo al referente Ops. Scarica l'**Excel per le Ops** se serve allegarlo. Poi **Salva esecuzione**: da "Apri per segnare gli esiti" segni per ogni riga *chiuso* o *giustificato* quando gli Ops rispondono.
+4. Premi **Scarica Excel** se ti serve il file con tutti i giorni.
+
+I controlli settimanali salvati prima si aprono ancora, in fondo alla pagina, ma solo per rileggerli.
 
 ### Passo 3 — Controllo di fine mese ([/presenze/fine-mese](/presenze/fine-mese))
 
@@ -70,7 +72,8 @@ Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare 
 1. Gli Ops correggono il tracking e lo rimandano.
 2. Ricarica il nuovo tracking nell'archivio (il più recente sostituisce il vecchio per lo stesso mese).
 3. Rilancia il controllo sullo stesso periodo: devono restare solo gli alert non ancora spiegati.
-4. Nell'esecuzione salvata segna l'esito di ogni riga; a fine settimana manda al titolare il riepilogo per station (Trasferte, Rotte Amazon, +1, −1, H, A, € +1) e gli alert ancora aperti.
+4. Le risposte delle station segnale nella **Verifica tracking**, nella colonna Stato. Per il fine mese segna l'esito di ogni riga nel controllo salvato.
+5. A fine settimana manda al titolare il riepilogo per station (Trasferte, Rotte Amazon, +1, −1, H, A, € +1), che trovi nell'Excel del [Controllo settimanale](/presenze/settimanale), e le righe ancora aperte della Verifica tracking.
 
 **Simboli del controllo settimanale** (una riga per driver, una colonna per giorno)
 
@@ -98,7 +101,7 @@ Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare 
 - **Driver in tutti e due i tracking**: se lo stesso lavoratore (stesso codice fiscale, ID driver o nome) è sia nel tracking STD sia in quello SIC della station, la Verifica tracking lo segnala come prima cosa: è l'anomalia più grave, perché le ore finiscono due volte nei costi.
 - Se nel blocco di un driver manca il suo ID e in una riga c'è l'ID di un altro driver (cella finita nella riga sbagliata), quell'ID non viene usato: il driver si cerca per nome e non viene più confuso con il collega.
 - Se lo stesso driver (stesso ID o stesso nome) ha ore **sia nel tracking STD sia in quello SIC** nello stesso giorno, le ore si sommano: il messaggio ORE lo dice e indica le ore dei due file.
-- **ORE** si segnala sempre, anche quando trasferta e rotta coincidono, e ha una sezione propria nel messaggio Teams. L'Accordo di domenica dei somministrati (ACC) non si segnala più, né qui né nella Verifica tracking: lo controlla il titolare (deciso il 24/11/2026).
+- **ORE** si segnala sempre, anche quando trasferta e rotta coincidono. L'Accordo di domenica dei somministrati (ACC) non si segnala più, né qui né nella Verifica tracking: lo controlla il titolare (deciso il 24/11/2026).
 - **Non** sono giustificativi: SB (turno "Same B"), R, D, F, P. Se c'è un codice di assenza ma anche ore lavorate, è un errore di compilazione da segnalare.
 - Fine mese: **6° giorno di domenica** = 5 giorni lavorati più la domenica, 6 in tutto nella settimana che finisce di domenica; **7 o più giorni consecutivi** è sempre una violazione da segnalare subito.
 
@@ -125,11 +128,11 @@ Se un MOG chiude il mese sotto il suo monte ore, Adecco fattura comunque la diff
 | Passo | Dove | Cosa fai |
 |---|---|---|
 | 1 | Costo del personale → Parametri → MOG | Carichi il file `ADECCO_PS_AAAA_MM.xlsx` del mese (arriva dal payroll). Se ha più di 40 giorni il sito te lo ricorda. Quando arrivano gli aumenti, trascini insieme il PDF `Mog_Cambio_Lavoratore…` e l'Excel `Aumenti MOG PS`: dalla data della lettera il MOG sale. |
-| 2 | [Presenze → Controllo settimanale](/presenze/settimanale) | Il blocco MOG mostra chi è **a rischio** (la proiezione a fine mese è sotto il MOG di oltre 4 h) o a **zero ore**. Copi la riga per Teams: Ops assegna rotte a chi è sotto. |
+| 2 | [Presenze → Verifica tracking](/presenze/verifica) | Tra le righe da chiedere c'è chi è **a rischio** (la proiezione a fine mese è sotto il MOG di oltre 4 h) o a **zero ore**: sono già nel messaggio della station, che assegna rotte a chi è sotto. Quando la verifica la fa l'ufficio, il conto si salva da solo e i controlli si aggiornano. Per vedere la tabella completa: Controllo settimanale. |
 | 3 | Presenze → Fine mese | Vedi la tabella completa, scarichi `Controllo_MOG_<DS>_<mese>.xlsx` e salvi gli esiti. |
 | 4 | Costo del personale → Fine mese | La riga "Integrazione MOG" della stima STD usa le ore mancanti × tariffa Standard. |
 
-Come fa Adecco (integrazioni MOG di ottobre 2026): il MOG del mese è ore MOG al giorno (% MOG × 169 / 26) × giorni del contratto da lunedì a sabato nel mese, al massimo 26. Nel computo contano tutte le ore del tracking: lavorate, assenze retribuite (ferie, ROL, ExF, 104, permessi), permessi non retribuiti e assenze ingiustificate. La malattia e l'infortunio valgono le ore MOG di un giorno per ogni giorno da lunedì a sabato del periodo di malattia (dal primo all'ultimo giorno), non le ore scritte nel tracking: chi è in malattia tutto il mese non ha integrazione. Chi ha il contratto anche solo per una parte del mese (anche finito nel mese) e nessuna ora ha l'integrazione del MOG di quei giorni. Il Riposo non conta.
+Come fa Adecco (integrazioni MOG di ottobre 2026): il MOG del mese è ore MOG al giorno (% MOG × 169 / 26) × giorni del contratto da lunedì a sabato nel mese, al massimo 26. Nel computo contano le ore del tracking: lavorate, assenze retribuite (ferie, ROL, ExF, 104, permessi), permessi non retribuiti e assenze ingiustificate. La malattia e l'infortunio valgono le ore MOG di un giorno per ogni giorno da lunedì a sabato di ogni evento, non le ore scritte nel tracking: chi è in malattia tutto il mese non ha integrazione. Si conta evento per evento: un giorno lavorato, o un'altra assenza, chiude l'evento; i giorni senza niente scritto tra due giorni di malattia restano nello stesso evento. Le ore di «Accordo» le paga l'azienda e Adecco non le vede: non entrano nel computo. Chi ha il contratto anche solo per una parte del mese (anche finito nel mese) e nessuna ora ha l'integrazione del MOG di quei giorni. Il Riposo non conta.
 
 **Consolidamento:** se la media delle ore retribuite degli ultimi 6 mesi supera il MOG di oltre il 20 %, il contratto può consolidarsi a una % più alta. Il sito legge la previsione dal file MOG e la mostra in Parametri e nel blocco MOG. "Non in file MOG" = assunto dopo la chiusura del payroll: chiedi il MOG. "Non nel tracking" = nel file ma senza righe: cessato o dimenticato.
 

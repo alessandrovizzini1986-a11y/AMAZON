@@ -17,7 +17,8 @@ import { puoGiro } from "@/lib/portale-sync/server";
 import { puoCaricareGls } from "@/lib/gls/file";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "../costi/dati";
-import { rispostaDaFare } from "./sintesi";
+import { Esplodi } from "@/components/Esplodi";
+import { rispostaDaFare, riassuntoSezioni } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Da fare — FleetDSP" };
@@ -25,7 +26,7 @@ export const metadata = { title: "Da fare — FleetDSP" };
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const it = (s: string) => s.split("-").reverse().join("/");
 
-/** Da fare: la risposta in testa, le decisioni (titolare), i lavori dai percorsi dei moduli, gli avvisi e tutte le sezioni. */
+/** Da fare: la risposta in testa, le decisioni (titolare), i lavori dai percorsi dei moduli, gli avvisi. Il carico delle settimane e tutte le sezioni sono chiusi, con i numeri nella riga. */
 export default async function HomePage() {
   const user = await requireUser();
   if (!can(user, "home.view")) redirect("/");
@@ -128,11 +129,11 @@ export default async function HomePage() {
       )}
 
       {user.superAdmin && <CaricoSettimane />}
-      <section aria-labelledby="sezioni">
-        <h2 id="sezioni" className="mb-3 text-[19px] font-semibold">Tutte le sezioni<Guida cosa="Tutte le pagine del sito che puoi aprire, raggruppate come nel menu." da="Il menu del sito: ci sono solo le pagine consentite al tuo ruolo e non nascoste per te." perche="Per arrivare a qualsiasi pagina da qui, con una riga che dice a cosa serve." /></h2>
+      <Esplodi id="sezioni" titolo="Tutte le sezioni" riassunto={riassuntoSezioni(gruppi)}>
+        <p className="mb-3 text-sm text-ink-muted">Le pagine del sito divise per gruppo, con una riga che dice a cosa serve ognuna. Le altre si trovano con la ricerca.<Guida cosa="Le pagine principali del sito, divise negli stessi gruppi del menu. Quelle che si aprono da dentro un'altra pagina non sono in questo elenco: si trovano con la ricerca." da="Il menu del sito: ci sono solo le pagine consentite al tuo ruolo e non nascoste per te." perche="Per arrivare a qualsiasi pagina da qui, con una riga che dice a cosa serve." /></p>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {gruppi.map((g) => (
-            <div key={g.id} data-tour={`gruppo-${g.id}`} className="card p-4 md:p-5">
+            <div key={g.id} data-tour={`gruppo-${g.id}`} className="min-w-0 rounded-control border border-line p-4">
               <h3 className="mb-2 flex items-center gap-2 font-semibold"><NavIcon name={g.icon} className="h-4 w-4 text-brand" />{g.label}</h3>
               <ul className="flex flex-col">
                 {g.items.map((v) => (
@@ -144,7 +145,7 @@ export default async function HomePage() {
             </div>
           ))}
         </div>
-      </section>
+      </Esplodi>
     </div>
   );
 }

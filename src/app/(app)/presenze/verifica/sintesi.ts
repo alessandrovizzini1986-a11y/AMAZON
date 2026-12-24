@@ -1,7 +1,7 @@
 import { PASSO, type PassoSotto } from "@/domain/percorsi/percorso";
 import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
 import { meseDaControllare } from "@/domain/presenze/zucchettiOps";
-import { domenicaOFestivo, festiviAnno } from "@/domain/costi/festivi";
+import { siFermaPrima } from "@/domain/presenze/copertura";
 import { meseSpostato } from "@/lib/mesi";
 import { diversi, quante } from "@/domain/righeTotale";
 
@@ -41,18 +41,9 @@ export type EsitoLavoro = "mai" | "in-corso" | "fermata" | "non-salvata" | "senz
 export type Letto = { station: string; sic: boolean; std: boolean; /** il confronto con i pacchi di Amazon è stato fatto */ amazon: boolean; /** ultimo giorno con i pacchi */ pacchiFinoAl: string | null };
 
 const elenco = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
-const giorniTra = (da: string, a: string) => Math.round((Date.parse(a) - Date.parse(da)) / 86_400_000);
 
-/**
- * I pacchi di Amazon si fermano prima della fine del periodo. Un giorno solo in fondo non conta (può essere una domenica o un
- * festivo in cui la station era chiusa), e nemmeno più giorni se sono tutti domeniche o feste nazionali (Natale).
- */
-function pacchiCorti(l: Letto, finoA: string): boolean {
-  if (!l.amazon || !l.pacchiFinoAl) return false;
-  const n = giorniTra(l.pacchiFinoAl, finoA), feste = festiviAnno(Number(finoA.slice(0, 4))).filter((f) => f.descrizione.startsWith("Nazionale"));
-  if (n < 2) return false;
-  return Array.from({ length: n }, (_, i) => new Date(Date.parse(finoA) - i * 86_400_000).toISOString().slice(0, 10)).some((d) => !domenicaOFestivo(d, l.station, feste));
-}
+/** I pacchi di Amazon si fermano prima della fine del periodo (`siFermaPrima`: domeniche e festivi in fondo non contano). */
+const pacchiCorti = (l: Letto, finoA: string) => l.amazon && !!l.pacchiFinoAl && siFermaPrima(l.pacchiFinoAl, finoA, l.station);
 
 /** Le station controllate per intero: i due tracking e i pacchi di Amazon fino in fondo. Sono quelle di cui `buchiVerifica` non dice niente. */
 export const stationIntere = (letti: readonly Letto[], finoA: string): string[] => letti.filter((l) => l.sic && l.std && l.amazon && !pacchiCorti(l, finoA)).map((l) => l.station);

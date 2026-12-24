@@ -7,6 +7,7 @@ import Link from "next/link";
 import { leggiLavoratori } from "@/domain/presenze/lavoratori";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 import { consolidamentiPrevisti, controlloMog, daChiudere, lavoratoriGls, messaggioChiusuraMog, riepilogoMog, type ContrattoMog, type EsitoMog, type VariazioneMog } from "@/domain/mog/mog";
+import { righeEsitiMog } from "@/domain/mog/salvataggio";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
 import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { Aiuto } from "@/components/Aiuto";
@@ -26,7 +27,7 @@ const TONO: Record<string, string> = { OK: "badge-ok", "SOTTO MOG": "badge-dange
 
 /**
  * Blocco MOG per Presenze. Settimanale (finoA < fine mese): lavoratori A RISCHIO / ZERO ORE con la
- * proiezione e una riga per Teams. Fine mese: tabella completa per station, Excel e salvataggio.
+ * proiezione (cosa chiedere alle station sta nella Verifica tracking). Fine mese: tabella completa per station, Excel e salvataggio.
  */
 /** I dati MOG (con nomi e codici fiscali) non arrivano con la pagina: si leggono qui, dopo "Esegui controllo". */
 export function BloccoMog(p: { mese: string; finoA: string; tracking: TrackingInput[]; modo: "settimanale" | "finemese"; canSave: boolean }) {
@@ -45,7 +46,6 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   const esiti = useMemo(() => tracking.filter((t) => t.tipo === "STD").flatMap((t) => {
     try { return controlloMog({ station: t.station, mese, lavoratori: leggiLavoratori(t.sheets, anno, mm).lavoratori, contratti: mog.contratti, variazioni: mog.variazioni, finoA, tariffa: mog.tariffa, suGls: lavoratoriGls(t.sheets) }); } catch { return []; }
   }), [tracking, mog, mese, finoA, anno, mm]);
-  const daSalvare = () => esiti.map((e) => ({ station: e.station, cf: e.cf, nome: e.nome, oreLav: e.oreLavorate, oreAssRetrib: e.assenzeRetribuite, computo: e.computo, oreMog: e.oreMog, gap: e.gap, stato: e.stato, proiezioneFineMese: e.proiezione, costoIntegrazione: e.costo }));
   // gli esiti vanno al sito da soli a ogni controllo (titolare 20/12/2026: «occhio alle integrazioni MOG, anche lì va messo un
   // controllo automatico»): servono al confronto con le integrazioni fatturate da Adecco e a dire chi è a rischio nel mese
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, mm, 0)).getUTCDate()).padStart(2, "0")}`;
@@ -55,7 +55,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
     const chiave = `${mese}|${finoAEff}|${esiti.length}|${esiti.reduce((t, e) => t + e.computo, 0)}`;
     if (!canSave || !esiti.length || !mog.versione || mandati.current === chiave) return;
     mandati.current = chiave;
-    salvaEsitiMog({ mese, righe: daSalvare(), finoA: finoAEff, automatico: true }).catch(() => { mandati.current = ""; });
+    salvaEsitiMog({ mese, righe: righeEsitiMog(esiti), finoA: finoAEff, automatico: true }).catch(() => { mandati.current = ""; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [esiti, mese, finoAEff, canSave, mog.versione]);
   if (!mog.versione) return <section className="card p-4 text-sm"><h2 className="mb-1 text-[19px] font-semibold">MOG</h2><p className="text-warn">Nessun file MOG di Adecco caricato: caricalo in <Link className="underline" href="/costi/parametri#mog">Costo del personale → Parametri e anagrafica</Link>.</p></section>;
@@ -66,11 +66,6 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   const cons = consolidamentiPrevisti(mog.contratti, mese, mog.variazioni).filter((c) => stations.includes(c.station) && c.dal <= limite);
   const vecchio = (Date.parse(finoA) - Date.parse(mog.versione)) / 864e5 > GIORNI_FILE_MOG;
 
-  const teams = (st: string) => {
-    const x = esiti.filter((e) => e.station === st && (e.stato === "A RISCHIO" || e.stato === "ZERO ORE"));
-    if (!x.length) return `MOG ${st}: nessun lavoratore sotto proiezione.`;
-    return `MOG ${st}: ${x.length} lavoratori sotto proiezione (${x.map((e) => `${e.nome} ${h(e.oreMancanti)} h`).join(", ")}) — assegnare rotte entro fine mese.`;
-  };
   const excel = async () => {
     const wb = new (await import("exceljs")).default.Workbook(); wb.creator = "FleetDSP";
     for (const st of stations) tabella(wb.addWorksheet(`MOG_${st}`), `MOG_${st}`, [{ name: "Lavoratore", width: 30 }, { name: "Ore MOG mese", numFmt: "0.0" }, { name: "% MOG" }, { name: "Fine contratto", date: true }, { name: "Ore lavorate", numFmt: "0.0" }, { name: "Assenze retribuite", numFmt: "0.0" }, { name: "Non retribuite", numFmt: "0.0" }, { name: "Computo", numFmt: "0.0" }, { name: "Gap", numFmt: "0.0" }, { name: "Stato", width: 18 }, { name: "Costo integrazione €", numFmt: "#,##0.00" }],
@@ -78,8 +73,8 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
     await scarica(wb, `Controllo_MOG_${stations.length === 1 ? stations[0] : "tutte"}_${mese}.xlsx`);
   };
   const salva = async () => {
-    await salvaEsitiMog({ mese, righe: daSalvare(), finoA: finoAEff });
-    setSalvato("Esiti MOG salvati: la riga Integrazione MOG dei costi li userà.");
+    await salvaEsitiMog({ mese, righe: righeEsitiMog(esiti), finoA: finoAEff });
+    setSalvato("Esiti MOG salvati: li trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG».");
     avvisa("Esiti MOG salvati");
   };
   const riga = (e: EsitoMog) => (
@@ -96,14 +91,12 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   const tutti = (
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto"><table className="table-base text-sm">
-        <thead><tr><th>Station</th><th className="text-right">OK</th><th className="text-right">{modo === "settimanale" ? "A rischio" : "Sotto MOG"}</th><th className="text-right">Zero ore</th><th className="text-right">Non in file MOG</th><th className="text-right">Non nel tracking</th><th className="text-right">Su GLS</th><th className="text-right">Ore mancanti</th><th className="text-right">€ integrazione</th>{modo === "settimanale" && <th>Teams</th>}</tr></thead>
+        <thead><tr><th>Station</th><th className="text-right">OK</th><th className="text-right">{modo === "settimanale" ? "A rischio" : "Sotto MOG"}</th><th className="text-right">Zero ore</th><th className="text-right">Non in file MOG</th><th className="text-right">Non nel tracking</th><th className="text-right">Su GLS</th><th className="text-right">Ore mancanti</th><th className="text-right">€ integrazione</th></tr></thead>
         <tbody>{stations.map((st) => { const r = riepilogoMog(esiti.filter((e) => e.station === st)); const ore = esiti.filter((e) => e.station === st && (e.stato === "A RISCHIO" || e.stato === "SOTTO MOG")).reduce((t, e) => t + e.oreMancanti, 0); return (
-          <tr key={st}><td className="font-semibold">{st}</td><td className="text-right font-mono">{r.ok}</td><td className={`text-right font-mono ${(modo === "settimanale" ? r.aRischio : r.sotto) ? "bg-danger-soft text-danger" : ""}`}>{modo === "settimanale" ? r.aRischio : r.sotto}</td><td className={`text-right font-mono ${r.zeroOre ? "bg-danger-soft text-danger" : ""}`}>{r.zeroOre}</td><td className={`text-right font-mono ${r.nonInFile ? "bg-info-soft text-info" : ""}`}>{r.nonInFile}</td><td className="text-right font-mono">{r.nonNelTracking}</td><td className="text-right font-mono">{r.suGls}</td><td className="text-right font-mono">{h(Math.round(ore * 10) / 10)}</td><td className="text-right font-mono">{eur(r.costo + r.costoZeroOre)}</td>
-            {modo === "settimanale" && <td><button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={async () => { await navigator.clipboard.writeText(teams(st)).catch(() => {}); setCopiato(teams(st)); }}>Copia riga</button></td>}</tr>); })}</tbody>
+          <tr key={st}><td className="font-semibold">{st}</td><td className="text-right font-mono">{r.ok}</td><td className={`text-right font-mono ${(modo === "settimanale" ? r.aRischio : r.sotto) ? "bg-danger-soft text-danger" : ""}`}>{modo === "settimanale" ? r.aRischio : r.sotto}</td><td className={`text-right font-mono ${r.zeroOre ? "bg-danger-soft text-danger" : ""}`}>{r.zeroOre}</td><td className={`text-right font-mono ${r.nonInFile ? "bg-info-soft text-info" : ""}`}>{r.nonInFile}</td><td className="text-right font-mono">{r.nonNelTracking}</td><td className="text-right font-mono">{r.suGls}</td><td className="text-right font-mono">{h(Math.round(ore * 10) / 10)}</td><td className="text-right font-mono">{eur(r.costo + r.costoZeroOre)}</td></tr>); })}</tbody>
         {(() => { const r = riepilogoMog(esiti), ore = sommaDi(esiti.filter((e) => e.stato === "A RISCHIO" || e.stato === "SOTTO MOG"), (e) => e.oreMancanti), oreZero = sommaDi(esiti.filter((e) => e.stato === "ZERO ORE"), (e) => e.oreMancanti); return (
-          <tfoot><tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{r.ok}</td><td className="text-right font-mono">{modo === "settimanale" ? r.aRischio : r.sotto}</td><td className="text-right font-mono">{r.zeroOre}</td><td className="text-right font-mono">{r.nonInFile}</td><td className="text-right font-mono">{r.nonNelTracking}</td><td className="text-right font-mono">{r.suGls}</td><td className="text-right font-mono">{h(Math.round(ore * 10) / 10)}{oreZero > 0 && <span data-quota className="block text-xs font-normal text-ink-muted">più {h(r1(oreZero))} di chi ha zero ore</span>}</td><td className="text-right font-mono">{eur(r.costo + r.costoZeroOre)}</td>{modo === "settimanale" && <td></td>}</tr></tfoot>); })()}
+          <tfoot><tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{r.ok}</td><td className="text-right font-mono">{modo === "settimanale" ? r.aRischio : r.sotto}</td><td className="text-right font-mono">{r.zeroOre}</td><td className="text-right font-mono">{r.nonInFile}</td><td className="text-right font-mono">{r.nonNelTracking}</td><td className="text-right font-mono">{r.suGls}</td><td className="text-right font-mono">{h(Math.round(ore * 10) / 10)}{oreZero > 0 && <span data-quota className="block text-xs font-normal text-ink-muted">più {h(r1(oreZero))} di chi ha zero ore</span>}</td><td className="text-right font-mono">{eur(r.costo + r.costoZeroOre)}</td></tr></tfoot>); })()}
       </table></div>
-      {modo === "settimanale" && avvisoCopiato}
       <details open={modo === "settimanale"}>
         <summary className="cursor-pointer text-sm font-semibold">{modo === "settimanale" ? `Lavoratori da seguire (${visibili.length})` : `Tutti i lavoratori (${visibili.length})`}</summary>
         <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
@@ -112,7 +105,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
           {visibili.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(visibili.length, "persona", "persone")}</td><td></td><td></td><td></td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.oreLavorate)))}</td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.assenzeRetribuite)))}</td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.computo)))}</td>{modo === "settimanale" && <><td></td><td></td></>}<td></td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.oreMancanti)))}</td><td></td><td className="text-right font-mono">{eur(sommaDi(visibili, (e) => e.costo))}</td></tr></tfoot>}
         </table></div>
       </details>
-      <p className="text-xs text-ink-muted">Computo = ore lavorate (Standard, Straordinario, Supplementare) + assenze retribuite (ferie, ROL, ExF, 104, permessi sindacali e altri) + permessi non retribuiti e assenze ingiustificate. Le ore di «Accordo» non contano: le paga l&apos;azienda e Adecco non le vede. Malattia e infortunio: ogni giorno da lunedì a sabato di un evento vale le ore di un giorno del monte ore, evento per evento (i giorni lavorati tra due malattie non sono malattia). Zero ore = contratto attivo nel file di Adecco e nessuna riga nel tracking: Adecco integra tutto il MOG. {modo === "settimanale" ? "A rischio = la proiezione a fine mese resta sotto il MOG di oltre 4 h: chiedi agli Ops di assegnare rotte." : "Non in file MOG = assunto dopo la chiusura payroll del file: MOG da chiedere al referente dell'agenzia. Su GLS = nel file MOG della station ma lavora su GLS Castel Maggiore (foglio GLS del tracking): il MOG si controlla sul tracking GLS e non entra nella stima Amazon."}</p>
+      <p className="text-xs text-ink-muted">Computo = ore lavorate (Standard, Straordinario, Supplementare) + assenze retribuite (ferie, ROL, ExF, 104, permessi sindacali e altri) + permessi non retribuiti e assenze ingiustificate. Le ore di «Accordo» non contano: le paga l&apos;azienda e Adecco non le vede. Malattia e infortunio: ogni giorno da lunedì a sabato di un evento vale le ore di un giorno del monte ore, evento per evento (i giorni lavorati tra due malattie non sono malattia). Zero ore = contratto attivo nel file di Adecco e nessuna riga nel tracking: Adecco integra tutto il MOG. {modo === "settimanale" ? "A rischio = la proiezione a fine mese resta sotto il MOG di oltre 4 h: servono rotte entro fine mese. Le righe da chiedere alle station sono nella Verifica tracking." : "Non in file MOG = assunto dopo la chiusura payroll del file: MOG da chiedere al referente dell'agenzia. Su GLS = nel file MOG della station ma lavora su GLS Castel Maggiore (foglio GLS del tracking): il MOG si controlla sul tracking GLS e non entra nella stima Amazon."}</p>
       {cons.length > 0 && <details>
         <summary className="cursor-pointer text-sm font-semibold">Consolidamenti previsti entro {it(limite.slice(0, 7))} ({cons.length})</summary>
         <p className="mt-1 text-xs text-ink-muted">Dal file MOG: la media delle ore retribuite degli ultimi 6 mesi supera il MOG di oltre il 20 %. Dal mese indicato il contratto può consolidarsi alla nuova % (monte ore più alto). Il controllo usa ancora la % attuale finché non arriva il file aggiornato.</p>

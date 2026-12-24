@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { backtestPersone, fabbisogno, falsiAllarmi, leve, sogliaAllarme } from "@/domain/personale/fabbisogno";
+import { readFileSync } from "node:fs";
+import { backtestPersone, fabbisogno, falsiAllarmi, fattureDal, leve, sogliaAllarme } from "@/domain/personale/fabbisogno";
 
 describe("persone per le rotte", () => {
+  it("le rotte in fattura si leggono da un anno prima: il 1° gennaio la risposta non diventa «non so»", () => {
+    expect(fattureDal("2027-01-01")).toBe("2026-01-01"); expect(fattureDal("2026-12-24")).toBe("2025-12-01");
+    expect(readFileSync("src/lib/personale/fabbisogno.ts", "utf8")).not.toContain("-01-01T00:00:00Z");
+  });
   it("necessari, disponibili, rinnovi e mancanza vera", () => {
     const [r] = fabbisogno({ settimane: [{ settimana: "2027-01-10", rotte: 400 }], k: 0.25, inForza: 100, uscite: [
       { giorno: "2026-12-31", gruppo: "STD" }, { giorno: "2026-12-31", gruppo: "STD" }, { giorno: "2027-01-05", gruppo: "SIC" }, { giorno: "2027-02-01", gruppo: "STD" },

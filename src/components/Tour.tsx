@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DOVE, type Dove } from "@/content/aiuto";
 import type { PassoTour } from "@/content/tour";
+import { apriSezioni } from "@/components/InVista";
 import { segnaTour } from "@/app/(app)/tour-actions";
 
 type Rett = { top: number; left: number; width: number; height: number };
@@ -16,6 +17,8 @@ const TONO: Record<string, string> = { ok: "badge-ok", info: "badge-info", warn:
 
 /** Primo elemento visibile con quel data-tour (lo stesso nome sta su menu diversi per computer, tablet e telefono). */
 const trova = (b: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-tour~="${b}"]`)).find((e) => e.getClientRects().length > 0) ?? null;
+/** Lo stesso elemento dentro una sezione chiusa della pagina («Tutte le sezioni» in Da fare): c'è, ma prima va aperta. */
+const inSezioneChiusa = (b: string) => document.querySelector<HTMLElement>(`main details:not([open]) [data-tour~="${b}"]`);
 const fermo = (e: HTMLElement | null): boolean => { for (let x = e; x && x !== document.body; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === "fixed" || p === "sticky") return true; } return false; };
 const pocoMoto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rett = (e: HTMLElement): Rett => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left, width: r.width, height: r.height }; };
@@ -81,7 +84,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
   // sulla Home: toglie le tappe facoltative il cui elemento non c'è (es. nessun avviso)
   useEffect(() => {
     if (i === null || !aCasa || filtrato.current) return;
-    const t = setTimeout(() => { filtrato.current = true; setLista((l) => l.filter((p, k) => k <= i || !p.facoltativo || !p.bersaglio || trova(p.bersaglio))); }, 150);
+    const t = setTimeout(() => { filtrato.current = true; setLista((l) => l.filter((p, k) => k <= i || !p.facoltativo || !p.bersaglio || trova(p.bersaglio) || inSezioneChiusa(p.bersaglio))); }, 150);
     return () => clearTimeout(t);
   }, [i, aCasa]);
 
@@ -94,6 +97,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
     const misura = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (el) setRect(rett(el)); }); };
     const cerca = () => {
       el = trova(passo.bersaglio!);
+      if (!el) { apriSezioni(inSezioneChiusa(passo.bersaglio!)); el = trova(passo.bersaglio!); }
       if (!el) { if (++tentativi < 30) timer = setTimeout(cerca, 100); else setRect(null); return; }
       if (!fermo(el)) {
         const r = el.getBoundingClientRect(), testata = window.innerWidth < 768 ? 68 : 92;

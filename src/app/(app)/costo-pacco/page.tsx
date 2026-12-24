@@ -18,7 +18,7 @@ import { annoScelto, apriAnno } from "@/domain/annoDaAprire";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { BarreClassifica } from "@/components/panoramica/Grafici";
 import { GraficoCpp } from "./Grafico";
-import { SchedeCpp, VISTE, vistaValida, eur, cpp, int, etichettaPeriodo, dataIt } from "./comune";
+import { VISTE, vistaValida, eur, cpp, int, etichettaPeriodo, dataIt } from "./comune";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Costo per pacco — FleetDSP" };
@@ -102,12 +102,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
     buono: ({ v, vm }) => riepilogoMese((vm ?? v)?.righe ?? []) !== null,
   });
 
-  const testa = (
-    <>
-      <PageHeader pagina="/costo-pacco" title="Costo per pacco" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />
-      <SchedeCpp attiva="/costo-pacco" user={user} />
-    </>
-  );
+  const testa = <PageHeader pagina="/costo-pacco" title="Costo per pacco" subtitle="Quanto ci costa consegnare un pacco Amazon, quanto ci paga Amazon e quanto resta." />;
   if (!v) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon: fai il giro del portale in Amazon → Dati Amazon." /></div>;
 
   const buone = v.righe.filter((r) => r.completo && r.costiCompleti && r.rotteComplete);

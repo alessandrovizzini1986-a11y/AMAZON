@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Esplodi } from "@/components/Esplodi";
-import { DOMINI, DOMINIO, ETICHETTA_CELLA, gm, gma, hrefBuco, puntiCiechi, type Cella, type StatoCella } from "@/domain/completezza";
+import { DOMINI, DOMINIO, ETICHETTA_CELLA, gm, gma, hrefBuco, nonLettiInParole, puntiCiechi, type Cella, type StatoCella } from "@/domain/completezza";
 import type { Registro } from "@/lib/completezza";
 import { eAltri, GRUPPI_REGISTRO, mancantiNelMese, pl, type SintesiRegistro } from "./sintesi";
 
@@ -28,22 +28,23 @@ function Casella({ c }: { c: Cella | undefined }) {
  * per ogni parte del sito, la griglia dei mesi. `aperto` = la pagina è stata aperta sul registro (`?sezione=registro`).
  */
 export function RegistroCompletezza({ r, s, aperto }: { r: Registro; s: SintesiRegistro; aperto: boolean }) {
-  const ciechi = puntiCiechi(r.righe);
+  const ciechi = puntiCiechi(r.righe), nonLetti = nonLettiInParole(r.nonLetti);
   const corrente = r.mostrati.at(-1)!;
   // nel codice solo il ruolo; il nome arriva dalla configurazione (completezza.responsabili)
   const chi = (id: keyof typeof DOMINIO) => r.responsabili[id] ? `${DOMINIO[id].ruolo} — ${r.responsabili[id]}` : DOMINIO[id].ruolo;
-  const da = "le tabelle che ogni caricamento riempie (tracking, buste, fatture, portale, Q8, Telepass, telematica, contabilità, ADIT, payroll)";
+  const da = "le tabelle che ogni caricamento riempie (tracking, buste, fatture, portale, Q8, Telepass, telematica, contabilità, ADIT, Report ore di Adecco, payroll, mandati e file del giorno di GLS)";
   const primoCieco = ciechi.filter((x) => !x.mai && x.mancaDal).map((x) => x.mancaDal!).sort()[0];
   return (
     <section id="registro" className="flex scroll-mt-28 flex-col gap-3">
       <h2 className="text-[19px] font-semibold">Registro di completezza<Guida cosa="Per ogni dato del sito, station per station e mese per mese: c'è, è atteso (non ancora dovuto) o manca (la scadenza è passata). Con chi lo deve dare e quali conti restano bloccati."
-        da={da} come="Dati a mese: c'è se il mese è salvato; se no è atteso fino alla scadenza e poi manca. Dati a giorni (fatture, Q8, portale, telematica): ogni giorno è dovuto pochi giorni dopo; «fino al» = arrivati fino a quel giorno e in regola. Giallo «atteso, utile»: il tracking del mese in corso dal 20, perché serve alla stima di metà mese. «—» = mese prima che il sito raccogliesse quel dato."
+        da={da} come="Dati a mese: c'è se il mese è salvato; se no è atteso fino alla scadenza e poi manca. Dati a giorni (fatture, Q8, portale, telematica): ogni giorno è dovuto pochi giorni dopo; «fino al» = arrivati fino a quel giorno e in regola. I file di GLS si contano con le stesse caselle di File GLS, dal 1° dicembre 2026, e sono dovuti entro 3 giorni lavorativi. Giallo «atteso, utile»: il tracking del mese in corso dal 20, perché serve alla stima di metà mese. «—» = mese prima che il sito raccogliesse quel dato."
         perche="Per sapere cosa il sito non sa prima di leggere un numero: un dato che manca non vale zero, e i conti che ne dipendono sono stime o restano bloccati." /></h2>
 
       <Esplodi id="punti-ciechi" aperto={aperto} titolo="Punti ciechi: i dati che mancano"
-        riassunto={ciechi.length === 0 ? "Nessuno: tutti i dati dovuti ci sono." : <>{pl(ciechi.length, "riga", "righe")} oltre la scadenza · {s.datiCiechi.slice(0, 3).join(" · ")}{eAltri(s.datiCiechi.length - 3)}{primoCieco ? <> · il più vecchio da {meseLungo(primoCieco)}</> : null}</>}>
+        riassunto={ciechi.length === 0 ? (nonLetti ? `Non lo so: adesso non riesco a leggere ${nonLetti}.` : "Nessuno: tutti i dati dovuti ci sono.") : <>{pl(ciechi.length, "riga", "righe")} oltre la scadenza · {s.datiCiechi.slice(0, 3).join(" · ")}{eAltri(s.datiCiechi.length - 3)}{primoCieco ? <> · il più vecchio da {meseLungo(primoCieco)}</> : null}</>}>
         <p className="mb-2 text-sm text-ink-muted">Ogni dato che doveva già esserci e non c&apos;è: da quando, chi lo deve dare e quali conti blocca.<Guida cosa="Ogni dato che manca, da quando, chi lo deve dare e quali conti blocca." da={da} come="Le righe del registro con almeno un mese oltre la scadenza; «da» = il primo mese mancante da dicembre dell'anno scorso." perche="È la lista delle cose da recuperare: dopo il caricamento la riga sparisce da sola." /></p>
-        {ciechi.length === 0 ? <p className="text-sm text-ok">Nessun punto cieco: tutti i dati dovuti ci sono.</p> : (
+        {nonLetti && <p className="mb-2 text-sm text-warn">Adesso non riesco a leggere: {nonLetti}. Qui non ci sono: riprova tra qualche minuto.</p>}
+        {ciechi.length === 0 ? <p className={`text-sm ${nonLetti ? "text-ink-muted" : "text-ok"}`}>{nonLetti ? "Tra i dati che ho letto non ne manca nessuno." : "Nessun punto cieco: tutti i dati dovuti ci sono."}</p> : (
           <table className="table-base text-sm">
             <thead><tr>
               <ThSpiegato cosa="Il dato che manca." da="il registro qui sotto">Dato</ThSpiegato>
@@ -80,7 +81,7 @@ export function RegistroCompletezza({ r, s, aperto }: { r: Registro; s: SintesiR
           const n = s.perGruppo.find((x) => x.gruppo === gr)!;
           return (
             <Esplodi key={gr} id={`registro-${gr.toLowerCase()}`} aperto={aperto} titolo={`${gr}: dati per mese`}
-              riassunto={<>{pl(domini.length, "dato", "dati")}, {pl(n.righe, "riga", "righe")} · {n.ciechi ? <b className="text-danger">{pl(n.ciechi, "manca", "mancano")} oltre la scadenza</b> : "niente manca"} · {pl(n.attesi, "atteso", "attesi")} per {nomeMese(corrente)}</>}>
+              riassunto={<>{pl(domini.length, "dato", "dati")}, {pl(n.righe, "riga", "righe")} · {n.ciechi ? <b className="text-danger">{pl(n.ciechi, "manca", "mancano")} oltre la scadenza</b> : n.nonLetti ? "non lo so: qualche dato adesso non si legge" : "niente manca"} · {pl(n.attesi, "atteso", "attesi")} per {nomeMese(corrente)}</>}>
               <p className="mb-2 text-sm text-ink-muted">Una riga per station, una colonna per mese (gli ultimi {r.mostrati.length}).<Guida cosa={`I dati della parte «${gr}», station per station, negli ultimi ${r.mostrati.length} mesi.`} da={da} come="Ogni casella dice lo stato in parole: c'è, fino al giorno (in regola), atteso, atteso ma utile, manca. Passa sopra una casella per la spiegazione: scadenza, fin dove è arrivato il dato. Accanto al nome del dato c'è chi lo deve dare. L'ultima riga conta le righe oltre la scadenza in ogni mese. La scadenza di ogni dato, a che mese si riferisce la colonna e cosa resta bloccato se manca sono in fondo, in «Scadenze e cosa blocca»." perche="Per vedere di colpo quale mese e quale station non sono completi." /></p>
               {/* griglia fatta di riquadri e non una tabella: sul telefono le tabelle diventano schede, e questa deve restare una griglia */}
               <div role="table" aria-label={`${gr}: dati per mese`} className="grid max-w-3xl items-stretch gap-1 text-sm" style={{ gridTemplateColumns: `minmax(3.25rem, auto) repeat(${r.mostrati.length}, minmax(0, 1fr))` }}>

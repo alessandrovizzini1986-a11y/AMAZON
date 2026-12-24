@@ -1,10 +1,10 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
-import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
+import { tieniSeCompleto } from "@/lib/tieniSeCompleto";
+import { versioneDati } from "@/lib/versioneDati";
 import { meseSpostato } from "@/lib/mesi";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { registroCompletezza } from "@/lib/completezza";
-import { DOMINIO, puntiCiechi } from "@/domain/completezza";
+import { DOMINIO, nonLettiInParole, puntiCiechi, quantiCiechi } from "@/domain/completezza";
 import { totaliAConfronto } from "@/lib/riconciliazione";
 import { confrontiMancanti, eccezioni } from "@/domain/raccordo";
 import { doppioni } from "@/lib/doppioni";
@@ -126,23 +126,29 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   const mogA = soloAnno ? null : await prova(async () => (await import("@/lib/costi/mogControllo")).controlloMogAutomatico(oggi));
   if (!soloAnno) {
     const c = mogA?.chiuso ?? null, r = mogA?.rischio ?? null;
-    metti({ id: "mog-fatturato", gruppo: "Buste paga", titolo: "Integrazioni MOG fatturate da Adecco oltre il conto del sito", casi: c ? c.daGuardare.length : null,
-      dettaglio: !mogA ? "non sono riuscito a leggere i dati del MOG" : c ? `${mm(c.mese)}: il sito calcola ${euro(c.calcolato)} per ${c.personeCalcolate} ${c.personeCalcolate === 1 ? "persona" : "persone"}, Adecco ne fattura ${euro(c.fatturato)} per ${c.personeFatturate}${c.daGuardare.length ? `; ${euro(c.inPiu)} chiesti oltre il conto` : ""}${(() => { const n = c.righe.filter((x) => x.esito === "NON_FATTURATA").length; return n ? `; ${n} ${n === 1 ? "calcolata e non fatturata" : "calcolate e non fatturate"}` : ""; })()}`
+    // la Verifica tracking salva solo le station contate per intero: finché ne manca una il numero può essere «N», mai «nessuno»
+    const { buchiMog, casiMog } = await import("@/domain/mog/coperturaConto");
+    const buchiC = c ? buchiMog(c.copertura) : "", buchiR = r ? buchiMog(r.copertura) : "";
+    const gm = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}` : "—"), dopo = (x: string) => (x ? `; ${x}` : "");
+    metti({ id: "mog-fatturato", gruppo: "Buste paga", titolo: "Integrazioni MOG fatturate da Adecco oltre il conto del sito", casi: c ? casiMog(c.daGuardare.length, !buchiC) : null,
+      dettaglio: !mogA ? "non sono riuscito a leggere i dati del MOG" : c ? `${mm(c.mese)}: il sito calcola ${euro(c.calcolato)} per ${c.personeCalcolate} ${c.personeCalcolate === 1 ? "persona" : "persone"}, Adecco ne fattura ${euro(c.fatturato)} per ${c.personeFatturate}${c.daGuardare.length ? `; ${euro(c.inPiu)} chiesti oltre il conto` : ""}${(() => { const n = c.righe.filter((x) => x.esito === "NON_FATTURATA").length; return n ? `; ${n} ${n === 1 ? "calcolata e non fatturata" : "calcolate e non fatturate"}` : ""; })()}${dopo(buchiC)}`
         : "nessun mese con il conto del sito e la fattura di Adecco insieme",
       href: c ? `/costi/consuntivo?mese=${c.mese}#mog` : "/costi/consuntivo#mog", impattoEuro: c?.daGuardare.length ? c.inPiu : undefined,
       copertura: c ? `${c.righe.length} persone con un'integrazione calcolata o fatturata` : undefined,
-      guida: { cosa: "Somministrati per cui Adecco ha fatturato un'integrazione MOG più alta di quella che il sito calcola, o che per il sito non era dovuta.", da: "il conto del MOG che il sito salva da solo a ogni controllo delle presenze e le righe «INTEGRAZIONE MOG» dell'ADIT, per mese di competenza", come: "Per persona (codice fiscale): integrazione fatturata meno integrazione calcolata (ore mancanti al monte ore × tariffa Standard); conta se la differenza supera 5 €. Si guarda l'ultimo mese chiuso che ha tutti e due i dati.", perche: "L'integrazione sono ore pagate senza essere lavorate: se Adecco ne chiede più del dovuto va contestata con il conto in mano." } });
+      guida: { cosa: "Somministrati per cui Adecco ha fatturato un'integrazione MOG più alta di quella che il sito calcola, o che per il sito non era dovuta.", da: "il conto del MOG che il sito salva da solo a ogni controllo delle presenze dell'ufficio (Verifica tracking, settimanale, fine mese) e le righe «INTEGRAZIONE MOG» dell'ADIT, per mese di competenza", come: "Per persona (codice fiscale): integrazione fatturata meno integrazione calcolata (ore mancanti al monte ore × tariffa Standard); conta se la differenza supera 5 €. Si guarda l'ultimo mese chiuso che ha tutti e due i dati.", perche: "L'integrazione sono ore pagate senza essere lavorate: se Adecco ne chiede più del dovuto va contestata con il conto in mano." } });
     const pr = mogA?.prima ?? null;
-    metti({ id: "mog-prima", gruppo: "Buste paga", titolo: "MOG da chiudere prima di mandare i tracking", casi: pr ? pr.persone : mogA ? 0 : null,
-      dettaglio: pr ? (pr.persone ? `${mm(pr.mese)}: ${pr.persone} ${pr.persone === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per ${Math.round(pr.ore).toLocaleString("it-IT")} ore; se i tracking partono così Adecco addebita circa ${euro(pr.costo)}. Si chiude scrivendo ferie o assenze non giustificate nei giorni vuoti` : `${mm(pr.mese)}: nessuno sotto il monte ore, per il MOG i tracking possono partire`) : "nessun mese chiuso in attesa di fattura: si aggiorna al prossimo controllo di fine mese delle presenze",
+    const buchiP = [pr ? buchiMog(pr.copertura) : "", mogA?.scoperto ? `per ${mm(mogA.scoperto)} il conto fino a fine mese non c'è ancora` : ""].filter(Boolean).join("; ");
+    metti({ id: "mog-prima", gruppo: "Buste paga", titolo: "MOG da chiudere prima di mandare i tracking", casi: mogA ? casiMog(pr?.persone ?? 0, !buchiP) : null,
+      dettaglio: pr ? (pr.persone ? `${mm(pr.mese)}: ${pr.persone} ${pr.persone === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per ${Math.round(pr.ore).toLocaleString("it-IT")} ore; se i tracking partono così Adecco addebita circa ${euro(pr.costo)}. Si chiude scrivendo ferie o assenze non giustificate nei giorni vuoti${dopo(buchiP)}` : buchiP ? `${mm(pr.mese)}, non posso ancora dirlo: ${buchiP}` : `${mm(pr.mese)}: nessuno sotto il monte ore, per il MOG i tracking possono partire`)
+        : !mogA ? "non sono riuscito a leggere i dati del MOG" : buchiP ? `non posso ancora dirlo: ${buchiP}. Si aggiorna alla prossima Verifica tracking dell'ufficio, o al controllo di fine mese` : "nessun mese chiuso in attesa di fattura: si aggiorna alla prossima Verifica tracking dell'ufficio, o al controllo di fine mese",
       href: "/costi/consuntivo#mog-prima", impattoEuro: pr?.persone ? pr.costo : undefined,
-      copertura: pr ? `conto dell'ultimo controllo di fine mese delle presenze; il mese resta qui finché non arriva l'ADIT di Adecco` : undefined,
-      guida: { cosa: "Somministrati che chiudono il mese sotto il loro monte ore garantito, nel mese di cui Adecco non ha ancora mandato la fattura.", da: "il conto del MOG che il sito salva da solo quando si fa il controllo di fine mese delle presenze", come: "Ore mancanti al monte ore × tariffa Standard. Il mese si guarda finché non arriva il suo ADIT. In Presenze → Fine mese ci sono, persona per persona, i giorni vuoti del tracking dove scrivere le ore e il messaggio da mandare alla station.", perche: "Prima dell'invio si sistema in pochi minuti scrivendo ferie o assenze non giustificate; dopo, Adecco scrive che addebita l'integrazione e il tracking va rifatto." } });
-    metti({ id: "mog-rischio", gruppo: "Buste paga", titolo: "Somministrati a rischio di integrazione MOG questo mese", casi: r ? r.persone : null,
-      dettaglio: r ? (r.persone ? `${mm(r.mese)}, conto al ${r.finoA ? `${r.finoA.slice(8)}/${r.finoA.slice(5, 7)}` : "—"}: mancano ${Math.round(r.ore).toLocaleString("it-IT")} ore al monte ore, circa ${euro(r.stima)} di integrazione se non si danno rotte` : `${mm(r.mese)}: nessuno sotto la proiezione`) : "nessun conto del MOG per il mese in corso: si aggiorna al primo controllo settimanale delle presenze",
+      copertura: pr ? `${pr.copertura.chiuse.length} station con il conto di tutto il mese; conto dell'ultima Verifica tracking dell'ufficio o dell'ultimo controllo di fine mese; il mese resta qui finché non arriva l'ADIT di Adecco` : undefined,
+      guida: { cosa: "Somministrati che chiudono il mese sotto il loro monte ore garantito, nel mese di cui Adecco non ha ancora mandato la fattura.", da: "il conto del MOG che il sito salva da solo quando l'ufficio fa la Verifica tracking o il controllo di fine mese", come: "Ore mancanti al monte ore × tariffa Standard. Il mese si guarda finché non arriva il suo ADIT. In Presenze → Fine mese ci sono, persona per persona, i giorni vuoti del tracking dove scrivere le ore e il messaggio da mandare alla station.", perche: "Prima dell'invio si sistema in pochi minuti scrivendo ferie o assenze non giustificate; dopo, Adecco scrive che addebita l'integrazione e il tracking va rifatto." } });
+    metti({ id: "mog-rischio", gruppo: "Buste paga", titolo: "Somministrati a rischio di integrazione MOG questo mese", casi: r ? casiMog(r.persone, !r.copertura.mancano.length) : null,
+      dettaglio: r ? (r.persone ? `${mm(r.mese)}, conto al ${gm(r.finoA)}: mancano ${Math.round(r.ore).toLocaleString("it-IT")} ore al monte ore, circa ${euro(r.stima)} di integrazione se non si danno rotte${dopo(buchiR)}` : r.copertura.mancano.length ? `${mm(r.mese)}, non posso ancora dirlo: ${buchiR}` : `${mm(r.mese)}, conto al ${gm(r.finoA)}: nessuno sotto la proiezione${dopo(buchiR)}`) : "nessun conto del MOG per il mese in corso: si aggiorna alla prossima Verifica tracking dell'ufficio",
       href: "/costi/consuntivo#mog-rischio", impattoEuro: r?.persone ? r.stima : undefined,
-      copertura: r ? `conto fatto dal tracking STD fino al ${r.finoA ? `${r.finoA.slice(8)}/${r.finoA.slice(5, 7)}` : "—"}; tariffa ${r.tariffa.toLocaleString("it-IT")} €/h` : undefined,
-      guida: { cosa: "Somministrati che, andando avanti così, finiranno il mese sotto il loro monte ore garantito (o che hanno un contratto attivo e nessuna ora).", da: "il conto del MOG dell'ultimo controllo settimanale delle presenze del mese in corso", come: "Proiezione a fine mese delle ore fatte finora; «a rischio» se resta più di 4 ore sotto il monte ore. Stima = ore mancanti × tariffa Standard dell'ADIT.", perche: "Finché il mese è aperto si può rimediare dando rotte a queste persone: dopo, quelle ore si pagano lo stesso." } });
+      copertura: r ? `conto fatto dal tracking STD fino al ${gm(r.finoA)}${dopo(buchiR)}; tariffa ${r.tariffa.toLocaleString("it-IT")} €/h` : undefined,
+      guida: { cosa: "Somministrati che, andando avanti così, finiranno il mese sotto il loro monte ore garantito (o che hanno un contratto attivo e nessuna ora).", da: "il conto del MOG dell'ultima Verifica tracking dell'ufficio (o dell'ultimo controllo settimanale) del mese in corso", come: "Proiezione a fine mese delle ore fatte finora; «a rischio» se resta più di 4 ore sotto il monte ore. Stima = ore mancanti × tariffa Standard dell'ADIT.", perche: "Finché il mese è aperto si può rimediare dando rotte a queste persone: dopo, quelle ore si pagano lo stesso." } });
   }
   const adeccoDiv = oreAdecco ? oreAdecco.righe.filter((r) => r.esito !== "UGUALE").length : null;
   metti({ id: "ore-adecco", gruppo: "Buste paga", titolo: "Ore pagate da Adecco diverse dal tracking", casi: oreAdecco?.mese ? adeccoDiv : null,
@@ -150,11 +156,11 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     copertura: oreAdecco?.mese ? `${oreAdecco.righe.length} persone; ${oreAdecco.righe.filter((r) => r.esito === "SOLO_ADECCO" || r.esito === "SOLO_TRACKING").length} solo da una parte (Adecco o tracking)` : undefined,
     guida: { cosa: "Somministrati per cui le ore pagate da Adecco nel mese non tornano con quelle del tracking.", da: "il Report ore lavorate di Adecco (Costo del personale → Consuntivo) e il tracking di Presenze → Fine mese", come: "Per persona: ore lavorate + straordinario + supplementare pagati, contro le stesse ore del tracking salvato; differenze sotto un'ora non contano. Il dettaglio giorno per giorno è in Presenze → Fine mese.", perche: "Ore pagate e non lavorate si contestano ad Adecco; ore lavorate e non pagate il lavoratore le reclamerà." } });
   // punti ciechi del registro di completezza: «tutto a posto» solo se non ce ne sono (prompt «sito intelligente», fase 1)
-  const ciechi = registro ? puntiCiechi(registro.righe) : null;
-  metti({ id: "punti-ciechi", gruppo: "Dati", titolo: "Dati che dovevano esserci e mancano (punti ciechi)", casi: ciechi ? ciechi.length : null,
-    dettaglio: ciechi?.length ? [...new Set(ciechi.map((x) => DOMINIO[x.dominio].nome))].slice(0, 4).join(" · ") : ciechi ? "tutti i dati dovuti ci sono" : "", href: "/caricamenti?sezione=registro#punti-ciechi",
+  const ciechi = registro ? puntiCiechi(registro.righe) : null, nonLetti = registro && nonLettiInParole(registro.nonLetti);
+  metti({ id: "punti-ciechi", gruppo: "Dati", titolo: "Dati che dovevano esserci e mancano (punti ciechi)", casi: registro ? quantiCiechi(registro) : null, ...(!soloAnno && (!registro || nonLetti) ? { aMeta: true as const } : {}),
+    dettaglio: [ciechi?.length ? [...new Set(ciechi.map((x) => DOMINIO[x.dominio].nome))].slice(0, 4).join(" · ") : ciechi && !nonLetti ? "tutti i dati dovuti ci sono" : "", nonLetti ? `adesso non riesco a leggere ${nonLetti}` : ""].filter(Boolean).join("; "), href: "/caricamenti?sezione=registro#punti-ciechi",
     copertura: registro ? `${registro.righe.length} righe del registro (dato × station), ${registro.mesi.length} mesi` : undefined,
-    guida: { cosa: "Dati del sito che dovevano già esserci (scadenza passata) e non ci sono, contati per dato e station.", da: "il registro di completezza in Archivio → Caricamenti", come: "Righe del registro con almeno un mese oltre la scadenza: tracking entro il 5 del mese dopo, buste entro il 27, fatture e Q8 entro 7 giorni, ADIT entro 5 settimane e le altre regole scritte nel registro.", perche: "Un dato che manca non vale zero: finché ci sono punti ciechi i numeri che ne dipendono sono stime, e i controlli non possono dire che è tutto a posto." } });
+    guida: { cosa: "Dati del sito che dovevano già esserci (scadenza passata) e non ci sono, contati per dato e station.", da: "il registro di completezza in Archivio → Caricamenti", come: "Righe del registro con almeno un mese oltre la scadenza: tracking entro il 5 del mese dopo, buste entro il 27, fatture entro 7 giorni, Q8 entro il 7 del mese dopo, ADIT entro 5 settimane, file di GLS entro 3 giorni lavorativi e le altre regole scritte nel registro.", perche: "Un dato che manca non vale zero: finché ci sono punti ciechi i numeri che ne dipendono sono stime, e i controlli non possono dire che è tutto a posto." } });
   // totali tra le pagine che non tornano o tornano con eccezioni (prompt «sito intelligente», fase 2)
   const ecc = totali ? eccezioni(totali) : null;
   metti({ id: "totali", gruppo: "Dati", titolo: "Totali tra le pagine con eccezioni (codici fiscali, schede HR, buste mancanti)", casi: ecc ? ecc.reduce((a, e) => a + e.quanti, 0) : null,
@@ -255,9 +261,9 @@ export async function semaforiConAnnoPrima(oggi = oggiRoma()): Promise<Semaforo[
 
 /**
  * I semafori di Controlli tenuti finché i dati non cambiano (versioneDati), al massimo un'ora: leggono tutti i cedolini
- * dell'anno. Li usano la pagina Controlli e la coda delle decisioni di Da fare, con la stessa copia; segnare un caso la azzera.
+ * dell'anno. Se il registro si è letto a metà la copia dura tre minuti (`tieniSeCompleto`). Li usano la pagina Controlli e la coda delle decisioni di Da fare, con la stessa copia; segnare un caso la azzera.
  */
 export async function semaforiTenuti(): Promise<{ s: Semaforo[]; alle: string }> {
   const v = await versioneDati();
-  return unstable_cache(async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), ["semafori", v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
+  return tieniSeCompleto(["semafori", v], async () => ({ s: await semaforiConAnnoPrima(), alle: new Date().toISOString() }), (x) => !x.s.some((y) => y.aMeta), ["semafori"]);
 }

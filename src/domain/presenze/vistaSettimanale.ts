@@ -1,17 +1,13 @@
 /**
- * Dal risultato del controllo settimanale alle viste per la pagina, l'Excel,
- * i messaggi Teams e il salvataggio: riepilogo per station, alert driver×giorno,
- * domeniche / giorni consecutivi.
+ * Dal risultato del controllo settimanale alle viste per la pagina e per
+ * l'Excel: riepilogo per station, alert driver×giorno, domeniche / giorni
+ * consecutivi. I messaggi alle station li prepara la Verifica tracking.
  */
-import { righePerDriver, type EsitoSettimanale, type RigaDriver, type TrackingInput } from "./controlloSettimanale";
-
-/** Dalla nota del −1 "Ha lavorato in altra DS": dove e quanti pacchi. */
-const altraDs = (nota: string) => { const m = nota.match(/^Ha lavorato in altra DS: rotta Amazon su (.+?) \((\d+) pacchi\)/); return m ? { dove: m[1], pacchi: `${m[2]} su ${m[1]}` } : null; };
-const ALERT_CAT = ["+1", "-1", "H", "A", "ORE", "ACC"] as const;
+import type { EsitoSettimanale, TrackingInput } from "./controlloSettimanale";
 import { leggiLavoratori, oreLavoro } from "./lavoratori";
 import { controlloDomenica } from "./domeniche";
-import { daysBetween, g, weekday } from "./grid";
-import { componi, ddmm, TESTI, type Messaggio, type Sezione } from "./messaggi";
+import { daysBetween, weekday } from "./grid";
+import { ddmm } from "./messaggi";
 import { IND_EUR, type Station } from "./regole";
 
 export type RiepilogoStation = {
@@ -84,46 +80,6 @@ export function domenicheStation(station: Station, tracking: TrackingInput[], da
         giorniLavorati: Object.keys(ore).length, seiPiuDom, maxConsecutivi: c.maxConsecutivi,
         consecDal: c.maxConsecutivi ? iso(c.consecDal) : "", consecAl: c.maxConsecutivi ? iso(c.consecAl) : "",
         oltre6: c.maxConsecutivi >= 7,
-      });
-    }
-  }
-  return out;
-}
-
-/** Messaggio Teams per la station (vuoto se nessuna anomalia). */
-export function messaggioSettimanale(e: EsitoSettimanale, referente: string | null, entro: string): Messaggio {
-  const alert = alertRighe(e);
-  const per = (cat: string) => {
-    const m = new Map<string, AlertRiga[]>();
-    for (const r of alert.filter((x) => x.categoria === cat)) m.set(r.driver + "|" + r.driverId, [...(m.get(r.driver + "|" + r.driverId) ?? []), r]);
-    return [...m.values()];
-  };
-  const sezioni: Sezione[] = [
-    { titolo: TESTI.piu1, colonne: ["Driver", "Giorni", "Ore", "Cosa chiediamo"], righe: per("+1").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => g(r.ore)).join(", "), TESTI.chiedi.piu1]) },
-    { titolo: TESTI.meno1, colonne: ["Driver", "Giorni", "Pacchi Amazon", "Cosa chiediamo"], righe: per("-1").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => r.pacchi !== null ? String(r.pacchi) : altraDs(r.nota)?.pacchi ?? "").join(", "), rs.some((r) => altraDs(r.nota)) ? `ha lavorato in altra DS (${[...new Set(rs.flatMap((r) => altraDs(r.nota)?.dove ?? []))].join(", ")}): inserite la giornata nel vostro tracking` : TESTI.chiedi.meno1]) },
-    { titolo: TESTI.h, colonne: ["Driver", "Giorni", "Ore", "Cosa chiediamo"], righe: per("H").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => g(r.ore)).join(", "), TESTI.chiedi.h]) },
-    { titolo: TESTI.a, colonne: ["Driver", "ID", "Giorni", "Pacchi", "Nota"], righe: per("A").map((rs) => [rs[0].driver, rs[0].driverId, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => String(r.pacchi ?? "")).join(", "), rs[0].nota]) },
-    { titolo: TESTI.ore, colonne: ["Driver", "Giorni", "Cosa abbiamo letto", "Cosa chiediamo"], righe: per("ORE").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => `${ddmm(r.data)}: ${r.nota.replace(/: verificare e correggere il tracking$/, "")}`).join("; "), TESTI.chiedi.ore]) },
-    { titolo: TESTI.acc, colonne: ["Driver", "Domeniche", "Ore Accordo", "Cosa chiediamo"], righe: per("ACC").map((rs) => [rs[0].driver, rs.map((r) => ddmm(r.data)).join(", "), rs.map((r) => (r.nota.match(/: ([\d.,]+) h nella riga/)?.[1] ?? "")).join(", "), TESTI.chiedi.acc]) },
-  ];
-  return componi(e.station, TESTI.aperturaSettimanale(TESTI.saluto(referente), e.station, ddmm(e.da), ddmm(e.a), entro), sezioni);
-}
-
-/** Righe da salvare: una per driver e categoria di anomalia. */
-export function risultatiDaSalvare(e: EsitoSettimanale) {
-  const rows = righePerDriver(e);
-  const alert = alertRighe(e);
-  const out: { station: Station; tipo: string; driver: string; driverId: string; categoria: string; giorni: unknown[]; oreTracking: number; trasferte: number; rotte: number; nota: string }[] = [];
-  for (const cat of ALERT_CAT) {
-    const by = new Map<string, AlertRiga[]>();
-    for (const r of alert.filter((x) => x.categoria === cat)) by.set(`${r.tipo}|${r.driver}|${r.driverId}`, [...(by.get(`${r.tipo}|${r.driver}|${r.driverId}`) ?? []), r]);
-    for (const rs of by.values()) {
-      const rd: RigaDriver | undefined = rows.find((x) => x.driver === rs[0].driver && x.tipo === rs[0].tipo);
-      out.push({
-        station: e.station, tipo: rs[0].tipo, driver: rs[0].driver, driverId: rs[0].driverId, categoria: cat,
-        giorni: rs.map((r) => ({ data: r.data, ore: r.ore, trasferta: r.trasferta, pacchi: r.pacchi, riposo: r.riposo })),
-        oreTracking: rs.reduce((s, r) => s + r.ore, 0), trasferte: rd?.trasferte ?? 0, rotte: rd?.rotte ?? rs.length,
-        nota: rs[0].nota.slice(0, 2000),
       });
     }
   }

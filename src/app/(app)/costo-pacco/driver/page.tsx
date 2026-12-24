@@ -6,7 +6,7 @@ import { copertura, driverDnrInSalita, vistaDriver, vistaStazioni } from "@/lib/
 import { Quota } from "@/components/Quota";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { ThSpiegato } from "@/components/ThSpiegato";
-import { SchedeCpp, VISTE, vistaValida, eur, cpp, int, etichettaPeriodo } from "../comune";
+import { VISTE, vistaValida, eur, cpp, int, etichettaPeriodo } from "../comune";
 import { intervalloPeriodo } from "@/lib/costo-pacco/periods";
 import { EsportaExcel } from "@/components/EsportaExcel";
 import { SegnaCaso } from "@/components/SegnaCaso";
@@ -20,16 +20,11 @@ export const metadata = { title: "Costo per pacco: driver — FleetDSP" };
 
 /** Costo per pacco di ogni driver Amazon: nomi del portale, solo il super admin. */
 export default async function DriverPage({ searchParams }: { searchParams: Promise<{ vista?: string; mese?: string; ds?: string; ordine?: string; tutti?: string }> }) {
-  const user = await requireSuperAdmin();
+  await requireSuperAdmin();
   const sp = await searchParams;
   const tipo = vistaValida(sp.vista);
   const cop = await copertura();
-  const testa = (
-    <>
-      <PageHeader pagina="/costo-pacco/driver" title="Costo per pacco: driver" subtitle="Pacchi, DNR e costo per pacco di ogni driver Amazon. Il costo della persona c'è per i SIC collegati (Costo per rotta); furgoni, carburante, pedaggi, parcheggi e altri si dividono sui driver in base ai pacchi. La vedi solo tu." />
-      <SchedeCpp attiva="/costo-pacco/driver" user={user} />
-    </>
-  );
+  const testa = <PageHeader pagina="/costo-pacco/driver" title="Costo per pacco: driver" subtitle="Pacchi, DNR e costo per pacco di ogni driver Amazon. Il costo della persona c'è per i SIC collegati (Costo per rotta); furgoni, carburante, pedaggi, parcheggi e altri si dividono sui driver in base ai pacchi. La vedi solo tu." />;
   if (!cop) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon." /></div>;
   // mese di default: l'ultimo mese intero coperto dal portale
   const ultimoIntero = intervalloPeriodo(cop.a.slice(0, 7), "mese").a === cop.a ? cop.a.slice(0, 7) : new Date(Date.parse(`${cop.a.slice(0, 7)}-01T00:00:00Z`) - 864e5).toISOString().slice(0, 7);

@@ -76,11 +76,12 @@ describe("presenze", () => {
   const ST = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"];
   const tutti = ST.flatMap((station) => ["SIC", "STD"].map((tipo) => ({ station, tipo })));
   const ore = (n: number) => statoOreSalvate(tutti.slice(0, n).map((x) => ({ station: x.station, gruppo: x.tipo })), ST);
-  const base = { mese: "2026-11", stations: ST, file: tutti, verifiche: { stations: ST, ultima: "2026-12-01", finoA: "2026-11-30" }, richiesteAperte: [], meseFine: "2026-11", oreSalvate: ore(14), zucchettiSalvato: true, settimana: "2026-12-06", settimanale: null };
+  const base = { mese: "2026-11", stations: ST, file: tutti, verifiche: { stations: ST, ultima: "2026-12-01", finoA: "2026-11-30" }, richiesteAperte: [], meseFine: "2026-11", oreSalvate: ore(14), zucchettiSalvato: true };
   const fatte = (stations: string[], ultima: string | null = "2026-12-01") => ({ stations, ultima, finoA: "2026-11-30" });
-  it("tutto fatto anche senza il controllo settimanale, che è facoltativo", () => {
+  it("nessun passo aspetta più un controllo settimanale salvato (titolare 24/12/2026)", () => {
     const p = percorsoPresenze(base);
-    expect(s(p)).toBe("archivio:fatto verifica:fatto ore:fatto fine-mese:fatto settimanale:facoltativo");
+    expect(s(p)).toBe("archivio:fatto verifica:fatto ore:fatto fine-mese:fatto");
+    expect(leggi("src/lib/percorsi.ts")).not.toMatch(/SETTIMANALE|presenzeRisultato/);
     expect([completato(p), daFare([p])[0].obbligatori]).toEqual([true, 4]);
   });
   it("la verifica di un operations vale per le sue station: per le altre manca", () => {
@@ -135,13 +136,11 @@ describe("presenze", () => {
     expect(prossimo(percorsoPresenze({ ...base, file: tutti.slice(0, 2) }))!.nota).toBe("mancano 12 su 14: DER2 SIC, DER2 STD, DLO2 SIC e altri 9");
     expect(prossimo(percorsoPresenze({ ...base, file: [] }))!.nota).toBe("mancano 14 su 14");
   });
-  it("richieste e anomalie aperte non fermano, ma non spariscono", () => {
-    const p = percorsoPresenze({ ...base, richiesteAperte: [{ mese: "2026-12", n: 1 }, { mese: "2026-11", n: 3 }], settimanale: { id: "run1", aperte: 4 } });
+  it("le richieste aperte non fermano, ma non spariscono", () => {
+    const p = percorsoPresenze({ ...base, richiesteAperte: [{ mese: "2026-12", n: 1 }, { mese: "2026-11", n: 3 }] });
     expect(completato(p)).toBe(true);
-    expect(cosaResta(p)).toEqual(["3 richieste di 11/2026 ancora aperte nella verifica, 1 richiesta di 12/2026 ancora aperta nella verifica", "4 anomalie ancora aperte nel controllo settimanale"]);
-    expect(daFare([p])[0].resta).toHaveLength(2);
-    // da lì si segnano gli esiti
-    expect(passo(p, "settimanale").href).toBe("/presenze/esecuzioni/run1");
+    expect(cosaResta(p)).toEqual(["3 richieste di 11/2026 ancora aperte nella verifica, 1 richiesta di 12/2026 ancora aperta nella verifica"]);
+    expect(daFare([p])[0].resta).toHaveLength(1);
     // sul telefono la fascia sparisce solo quando non resta niente
     expect(leggi("src/components/Percorso.tsx")).toContain('aperto || resta.length ? "" : "max-sm:hidden"');
   });
@@ -151,7 +150,7 @@ describe("presenze", () => {
     expect(meseDelleVerifiche({ ...m, oreSalvate: ore(14), zucchettiSalvato: false })).toBe("2026-11");
     expect(meseDelleVerifiche({ ...m, oreSalvate: ore(14), zucchettiSalvato: true })).toBe("2026-12");
   });
-  it("le schede hanno la stessa fila: i tre passi, poi il controllo facoltativo", () => {
+  it("le schede hanno la stessa fila: i tre passi, poi il controllo settimanale, che non è un passo", () => {
     const t = leggi("src/app/(app)/presenze/PresenzeTabs.tsx");
     const righe = [...t.matchAll(/\{ href: "[^"]+", label: "([^"]+)" \}/g)].map((x) => x[1]);
     expect(righe.slice(0, 5)).toEqual(["1. Archivio file", "2. Verifica tracking", "3. Fine mese", "Controllo settimanale (facoltativo)", "GLS"]);

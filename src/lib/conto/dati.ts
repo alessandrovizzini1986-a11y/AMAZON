@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { costoParcheggio } from "@/domain/fatture/rimborsi";
 import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
+import { costoDaElaborazioni } from "@/domain/telepass/costoStation";
 import { mesiTra, meseSpostato } from "@/lib/mesi";
 import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
 import { GRUPPI, eEnergiaElettrica, gruppoDi, gruppoGls, type Gruppo } from "@/domain/consuntivo/completo";
@@ -109,12 +110,8 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const daRun = (runs: Map<string, Record<string, number>>, voce: string, nome: string) => (m: string, st: string): Fonte => {
     // una DS che non compare nel consuntivo o nell'elaborazione non ha speso zero: il dato manca (review del 15/12/2026)
     if (st !== "GLS" && haCons(m, voce)) { const v = consMap.get(`${m}|${voce}|${st}`); return v === undefined ? { valore: null, fonte: `${voce.toLowerCase()} ${st}: la DS non c'è nel consuntivo contabile del mese` } : { valore: Math.round(v * 100) / 100, fonte: "consuntivo contabile" }; }
-    const r = runs.get(m);
-    if (!r) return { valore: null, fonte: `${nome} non elaborato` };
-    if (r[st]) return { valore: Math.round(r[st] * 100) / 100, fonte: nome };
-    // una station che non compare in nessuna elaborazione dell'anno non ha dispositivi o tessere: lì zero è vero
-    if (![...runs.values()].some((x) => x[st])) return { valore: 0, fonte: `${nome}: la station non compare in nessuna elaborazione (nessun dispositivo)` };
-    return { valore: null, fonte: `${nome} ${st}: la station non c'è nell'elaborazione del mese` };
+    // mese non elaborato o station assente = manca; zero solo dove non ci sono dispositivi: la stessa regola dei Rimborsi
+    return costoDaElaborazioni(runs, m, st, nome);
   };
   const pedaggi = daRun(runTp, "PEDAGGI", "Telepass");
   // carburante: per GLS l'elaborazione Q8 del mese; per le DS Amazon la stessa regola di Rimborsi

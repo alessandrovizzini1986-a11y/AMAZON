@@ -82,6 +82,24 @@ export function ultimiGiorniAttesi(oggi: string, conFile: ReadonlySet<string>, f
 }
 
 /**
+ * Entro quando un file di GLS deve esserci (titolare 24/12/2026): tre giorni lavorativi, da lunedì a sabato senza i festivi,
+ * per il mandato e per i file del giorno. Si contano solo i giorni dal 1° dicembre 2026: lo storico caricato a pezzi non è un
+ * dato che manca.
+ */
+export const GIORNI_LAVORATIVI_GLS = 3;
+export const DA_QUANDO_GLS = "2026-12-01";
+const giornoPiu = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+function spostaLavorativi(giorno: string, verso: 1 | -1, festivi: ReadonlySet<string>): string {
+  let d = giorno;
+  for (let k = 0; k < GIORNI_LAVORATIVI_GLS;) { d = giornoPiu(d, verso); if (giornoSettimana(d) !== 0 && !festivi.has(d)) k++; }
+  return d;
+}
+/** L'ultimo giorno di cui oggi i file devono già esserci. */
+export const dovutoFinoGls = (oggi: string, festivi: ReadonlySet<string>) => spostaLavorativi(oggi, -1, festivi);
+/** Il giorno in cui i file di `giorno` devono esserci. */
+export const dovutoIlGls = (giorno: string, festivi: ReadonlySet<string>) => spostaLavorativi(giorno, 1, festivi);
+
+/**
  * Le stampe che il sabato non ci sono (titolare 23/12/2026: «sul sabato non ho il file consegne e ritiri txt»): di sabato non
  * si aspettano e non fanno un giorno incompleto. Se un sabato arrivano, si caricano e valgono come gli altri giorni.
  */

@@ -213,7 +213,7 @@ describe("operations: la testa dell'Archivio", () => {
 
 describe("il passo dopo, sotto l'esito", () => {
   it("ha le stesse parole e lo stesso indirizzo del percorso in testa", () => {
-    const presenze = percorsoPresenze({ mese: "2026-11", stations: ["DER1"], file: [], verifiche: { stations: [], ultima: null, finoA: "2026-11-30" }, richiesteAperte: [], meseFine: "2026-11", oreSalvate: { fatte: 0, su: 2, mancano: ["DER1 SIC", "DER1 STD"] }, zucchettiSalvato: false, settimana: "2026-11-29", settimanale: null });
+    const presenze = percorsoPresenze({ mese: "2026-11", stations: ["DER1"], file: [], verifiche: { stations: [], ultima: null, finoA: "2026-11-30" }, richiesteAperte: [], meseFine: "2026-11", oreSalvate: { fatte: 0, su: 2, mancano: ["DER1 SIC", "DER1 STD"] }, zucchettiSalvato: false });
     const costi = percorsoCostiFineMese({ mese: "2026-11", oggi: "2026-12-05", anagraficaEtaMesi: 1, aditMesePrec: true, mogVersione: null, stimaStd: false, stimaSic: false });
     expect(presenze.passi.find((x) => x.id === "fine-mese")).toMatchObject(PASSO.fineMese("2026-11"));
     expect(costi.passi.find((x) => x.id === "stima-std")).toMatchObject(PASSO.stimaCosti("2026-11"));

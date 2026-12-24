@@ -12,6 +12,21 @@ export type RigaCarico = { settimana: string; perTipo: Record<TipoScadenza, numb
 
 const addGiorni = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
+const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+/** La riga chiusa del carico: quante scadenze, quale settimana è la più piena, e se ce ne sono di molto più piene del solito. */
+export function riassuntoCarico(righe: Pick<RigaCarico, "settimana" | "totale" | "collo">[]): { testo: string; avviso?: string } | null {
+  const totale = righe.reduce((a, r) => a + r.totale, 0);
+  if (!totale) return null;
+  const max = Math.max(...righe.map((r) => r.totale)), piene = righe.filter((r) => r.totale === max).map((r) => gm(r.settimana)), colli = righe.filter((r) => r.collo).length;
+  const n = (x: number) => x.toLocaleString("it-IT");
+  // a pari merito non c'è «la settimana più piena»: due si nominano tutte e due, di più si dice solo quante al massimo
+  const dove = piene.length === 1 ? `la settimana più piena è quella dal ${piene[0]}, con ${n(max)}` : piene.length === 2 ? `le settimane più piene sono quelle dal ${piene[0]} e dal ${piene[1]}, con ${n(max)} ognuna` : `al massimo ${n(max)} in una settimana`;
+  return {
+    testo: totale === 1 ? `Una scadenza, nella settimana dal ${piene[0]}.` : `${n(totale)} scadenze; ${dove}.`,
+    ...(colli ? { avviso: colli === 1 ? "Una settimana è molto più piena delle altre." : `${colli} settimane sono molto più piene delle altre.` } : {}),
+  };
+}
+
 export function carico(eventi: Evento[], settimane: string[], soglie = SOGLIE_CARICO): RigaCarico[] {
   const righe = settimane.map((w) => {
     const fine = addGiorni(w, 6);

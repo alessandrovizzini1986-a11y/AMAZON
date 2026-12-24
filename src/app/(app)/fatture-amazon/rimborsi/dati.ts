@@ -6,6 +6,7 @@ import { carburanteSettimane, classificaRighe, costoParcheggio, fatturaStornata,
 import { parametriAlla } from "@/domain/costi/parametri";
 import { type Rifornimento } from "@/domain/fatture/carburanteKm";
 import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
+import { costoDaElaborazioni } from "@/domain/telepass/costoStation";
 import type { Elaborazione } from "@/domain/telepass/elaborazione";
 import type { NonLette } from "./sintesi";
 
@@ -71,15 +72,18 @@ export async function caricaRimborsi(solo: string | null, mese: string) {
   const parametri = par.map((p) => ({ chiave: p.chiave, validaDal: iso(p.validaDal), valore: Number(p.valore) }));
   const ultimo = <T extends { anno: number; mese: number }>(runs: T[], m: string) => [...runs].reverse().find((r) => r.anno === Number(m.slice(0, 4)) && r.mese === Number(m.slice(5, 7))) ?? null;
   const mesiDi = (y: number) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
+  // pedaggi: totali di ogni elaborazione (dello stesso mese vale l'ultima) e, per i mesi di un anno, le elaborazioni fino a quell'anno,
+  // le stesse del Conto economico: lì si vede se una station non ha dispositivi (zero vero) o se manca
+  const totaliTp = new Map(tp.map((r) => [`${r.anno}-${String(r.mese).padStart(2, "0")}`, totaliRun(r.totaliJson, dsList)]));
+  const tpFinoA = (y: string) => new Map([...totaliTp].filter(([k]) => k.slice(0, 4) <= y));
   const recapMese = (m: string): RecapVoce[] => {
-    const t = ultimo(tp, m), f = ultimo(q8, m);
-    const tTot = t ? totaliRun(t.totaliJson, dsList) : null;
+    const t = ultimo(tp, m), f = ultimo(q8, m), elaborazioni = tpFinoA(m.slice(0, 4));
     const nuovi = nuoviStd(mog, m);
     const euroTraining = parametriAlla(parametri, `${m}-01`).TRAINING_EURO ?? 80;
     return VOCI_RIMBORSO.map((v) => {
       if (v !== "TRAINING" && v !== "CARBURANTE" && haCons(m, v)) return recapVoce(v, m, righe, daCons(m, v), "costo da consuntivo contabile (mese di registrazione: i pedaggi sono di solito del mese prima)", dsList);
       if (v === "PARCHEGGI") return recapVoce(v, m, righe, (ds) => costoParcheggio(parametri, ds, m), "costo da Parametri (PARCHEGGIO_<DS>, pro-rata ai giorni)", dsList);
-      if (v === "PEDAGGI") return recapVoce(v, m, righe, (ds) => (tTot ? tTot[ds] ?? 0 : null), t ? `Telepass: ${t.nomeFile}` : "Telepass del mese non elaborato", dsList);
+      if (v === "PEDAGGI") return recapVoce(v, m, righe, (ds) => costoDaElaborazioni(elaborazioni, m, ds, "Telepass").valore, t ? `Telepass: ${t.nomeFile}` : "Telepass del mese non elaborato", dsList, true);
       if (v === "CARBURANTE") {
         // regola unica della spesa di carburante (anche in Conto economico): src/domain/fatture/spesaCarburante.ts
         const s = spesaCarburanteMese({ mese: m, dsList, consuntivo: consRighe, rifornimenti, righeFattura, run: f });

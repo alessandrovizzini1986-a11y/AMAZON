@@ -1,24 +1,20 @@
 "use client";
 
 import { fmtDateTime } from "@/lib/format";
-import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { controlloSettimanale, righePerDriver, type Categoria, type EsitoSettimanale } from "@/domain/presenze/controlloSettimanale";
-import { domenicheStation, messaggioSettimanale, riepilogoStation, risultatiDaSalvare, type DomenicaRigaSett } from "@/domain/presenze/vistaSettimanale";
+import { domenicheStation, riepilogoStation, type DomenicaRigaSett } from "@/domain/presenze/vistaSettimanale";
 import { daysBetween, GG, weekday } from "@/domain/presenze/grid";
-import { entroGiorniLavorativi, ddmm } from "@/domain/presenze/messaggi";
+import { ddmm } from "@/domain/presenze/messaggi";
 import { STATIONS, type Station } from "@/domain/presenze/regole";
 import { caricaDatiMese } from "@/lib/presenze/carica";
 import { MalattieMese } from "../MalattieMese";
 import { scarica } from "@/lib/presenze/excelUtil";
-import { salvaEsecuzione } from "../actions";
-import { CopiaMessaggio } from "../CopiaMessaggio";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
-import { IMPOSTAZIONI_PRESENZE, percorsoMenu } from "@/components/navModel";
-import { useAvvisoUscita } from "@/components/Percorso";
+import { Esplodi } from "@/components/Esplodi";
+import { PASSO } from "@/domain/percorsi/percorso";
 import { BloccoMog } from "../BloccoMog";
 import { quante, sommaDi } from "@/domain/righeTotale";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
@@ -47,10 +43,9 @@ function periodoDefault() {
   return { da: a.slice(0, 8) + "01", a };
 }
 
-export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, referenti, runs, canRun }: {
-  utente: string; giustificativi: string[]; dispatcher: string[]; mezzi: string[]; referenti: Record<string, string>; runs: RunSalvata[]; canRun: boolean;
+export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, runs, canRun }: {
+  utente: string; giustificativi: string[]; dispatcher: string[]; mezzi: string[]; /** i controlli salvati quando le risposte si segnavano anche qui (fino al 24/12/2026); null = non si leggono adesso */ runs: RunSalvata[] | null; canRun: boolean;
 }) {
-  const router = useRouter();
   const [p, setP] = useState(periodoDefault);
   const [station, setStation] = useState<"TUTTE" | Station>("TUTTE");
   const [stato, setStato] = useState("");
@@ -62,15 +57,13 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
   const [filtroEsito, setFiltroEsito] = useState("ALERT");
   const [vistaDom, setVistaDom] = useState<"" | "consec" | "6dom">("");
   const [mogIn, setMogIn] = useState<{ mese: string; finoA: string; tracking: TrackingInput[] } | null>(null);
-  const [salvata, setSalvata] = useState<string | null>(null);
   /** mese dell'ultimo controllo fatto e quanti ne sono stati fatti: il riquadro delle malattie si rilegge a ogni controllo */
   const [giro, setGiro] = useState<{ mese: string; n: number } | null>(null);
-  useAvvisoUscita(esiti.length > 0 && !salvata);
 
   const esegui = async () => {
     if (p.da > p.a) { setErrori(["La data di inizio è dopo quella di fine."]); return; }
     if (p.da.slice(0, 7) !== p.a.slice(0, 7)) { setErrori(["Il periodo deve stare in un solo mese (i tracking sono mensili)."]); return; }
-    setLavoro(true); setErrori([]); setEsiti([]); setDom([]); setSalvata(null);
+    setLavoro(true); setErrori([]); setEsiti([]); setDom([]);
     try {
       const dati = await caricaDatiMese(p.a.slice(0, 7), setStato);
       setMogIn({ mese: p.a.slice(0, 7), finoA: p.a, tracking: dati.tracking.filter((t) => t.tipo === "STD") });
@@ -106,8 +99,6 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
     (filtroEsito === "TUTTI" || (filtroEsito === "ALERT" ? r.piu1 + r.meno1 + r.h + r.a + r.ore + r.acc > 0 : filtroEsito === "+1" ? r.piu1 > 0 : filtroEsito === "-1" ? r.meno1 > 0 : filtroEsito === "H" ? r.h > 0 : filtroEsito === "ORE" ? r.ore > 0 : filtroEsito === "ACC" ? r.acc > 0 : r.a > 0)));
   const riep = esiti.map(riepilogoStation);
   const nOre = riep.reduce((s, r) => s + r.ore, 0);
-  const entro = entroGiorniLavorativi(oggiIso());
-  const messaggi = esiti.map((e) => messaggioSettimanale(e, referenti[e.station] ?? null, entro)).filter((m) => m.nAnomalie > 0);
   const nConsec = dom.filter((d) => d.oltre6).length;
   const nSeiDom = dom.reduce((s, d) => s + d.seiPiuDom.length, 0);
   const domVisibili = dom.filter((d) => (vistaDom === "consec" ? d.oltre6 : vistaDom === "6dom" ? d.seiPiuDom.length > 0 : d.oltre6 || d.seiPiuDom.length > 0));
@@ -115,20 +106,10 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
   const excel = async () => {
     await scarica((await import("@/lib/presenze/excelSettimanale")).excelSettimanale(esiti, dom, { da: p.da, a: p.a, utente, giustificativi, dispatcher: dispatcher.length }), `Controllo_settimanale_${p.da}_${p.a}.xlsx`);
   };
-  const salva = async () => {
-    const risultati = esiti.flatMap(risultatiDaSalvare);
-    const { id } = await salvaEsecuzione({
-      tipo: "SETTIMANALE", station: station === "TUTTE" ? null : station, periodoDa: p.da, periodoA: p.a,
-      riepilogo: { stations: esiti.map(riepilogoStation), consecutivi: nConsec, seiPiuDom: nSeiDom },
-      risultati,
-    });
-    setSalvata(id);
-    avvisa("Esecuzione salvata");
-    router.refresh();
-  };
 
   return (
     <div className="flex flex-col gap-6">
+      <p className="text-sm">Le richieste alle station si segnano nella Verifica: <Link className="font-semibold text-brand underline" href={PASSO.verifica(p.a.slice(0, 7)).href}>apri la Verifica tracking</Link>.</p>
       <section className="card flex flex-wrap items-end gap-3 p-4 md:p-5">
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Dal
           <input type="date" className="input h-11 w-44" value={p.da} onChange={(e) => setP({ ...p, da: e.target.value })} />
@@ -177,10 +158,8 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
 
           <section className="card overflow-x-auto p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">Riepilogo per station<Guida cosa="Per ogni station quanti casi ha trovato il controllo, per tipo. +1 = trasferta senza rotta; −1 = rotta senza ore; H = ore nel tracking senza la rotta Amazon; A = driver Amazon che non è nei tracking." da="i file del tracking SIC e STD e il CSV delle rotte Amazon dell'archivio Presenze" perche="Per vedere quale station ha più righe da far verificare alle Ops." /></h2>
-              <button type="button" className="btn-secondary h-10" onClick={excel}>Excel per le Ops</button> <Aiuto k="presenze.settimanale.excel" />
-              {canRun && <><button type="button" className="btn-primary h-10" onClick={salva} disabled={!!salvata}>{salvata ? "Salvata ✓" : "Salva esecuzione"}</button> <Aiuto k="presenze.salva" /></>}
-              {salvata && <Link className="text-sm font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${salvata}`}>Apri per segnare gli esiti →</Link>}
+              <h2 className="mr-auto text-[19px] font-semibold">Riepilogo per station<Guida cosa="Per ogni station quanti casi ha trovato il controllo, per tipo. +1 = trasferta senza rotta; −1 = rotta senza ore; H = ore nel tracking senza la rotta Amazon; A = driver Amazon che non è nei tracking." da="i file del tracking SIC e STD e il CSV delle rotte Amazon dell'archivio Presenze" perche="Per vedere quale station ha più giorni che non tornano." /></h2>
+              <button type="button" className="btn-secondary h-10" onClick={excel}>Scarica Excel</button> <Aiuto k="presenze.settimanale.excel" />
             </div>
             <table className="table-base text-sm">
               <thead><tr><th>Station</th><th>Driver</th><th>Trasferte</th><th>Rotte Amazon</th><th>+1</th><th>−1</th><th>H</th><th>A</th><th>ORE</th><th>€ +1</th><th>Giorni senza CSV</th></tr></thead>
@@ -199,16 +178,9 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
             </table>
           </section>
 
-          {messaggi.length > 0 && (
-            <section>
-              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da verificare, con la tabella dei casi." da={`Il controllo appena eseguito. Il nome nel saluto viene da ${percorsoMenu("/presenze/configurazione", IMPOSTAZIONI_PRESENZE)}.`} come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
-            </section>
-          )}
-
           <section className="card p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-end gap-3">
-              <h2 className="mr-auto text-[19px] font-semibold">Driver ({visibili.length})<Guida cosa="Una riga per driver, con l'esito di ogni giorno del periodo." da="Il confronto tra i tracking SIC e STD delle station e i CSV giornalieri di Amazon, caricati in Presenze → Archivio file." come="+1 = trasferta senza rotta Amazon. −1 = rotta Amazon senza ore nel tracking. H = ore nel tracking ma assente su Amazon, senza trasferta. A = su Amazon ma in nessun tracking. ORE = oltre 10 ore o valore impossibile. ? = manca il CSV del giorno. Vale come rotta Amazon una giornata con più di 10 pacchi." perche="È l'elenco di lavoro: giorno per giorno vedi cosa chiedere agli Ops." /></h2>
+              <h2 className="mr-auto text-[19px] font-semibold">Driver ({visibili.length})<Guida cosa="Una riga per driver, con l'esito di ogni giorno del periodo." da="Il confronto tra i tracking SIC e STD delle station e i CSV giornalieri di Amazon, caricati in Presenze → Archivio file." come="+1 = trasferta senza rotta Amazon. −1 = rotta Amazon senza ore nel tracking. H = ore nel tracking ma assente su Amazon, senza trasferta. A = su Amazon ma in nessun tracking. ORE = oltre 10 ore o valore impossibile. ? = manca il CSV del giorno. Vale come rotta Amazon una giornata con più di 10 pacchi." perche="Per guardare i giorni di un driver uno per uno. Cosa chiedere alla station lo dice la Verifica tracking." /></h2>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Station
                 <select className="input h-10 w-32" value={filtroSt} onChange={(e) => setFiltroSt(e.target.value)}>
                   <option value="TUTTE">Tutte</option>
@@ -283,25 +255,24 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
 
       {canRun && mogIn && !lavoro && <BloccoMog mese={mogIn.mese} finoA={mogIn.finoA} tracking={mogIn.tracking} modo="settimanale" canSave={canRun} />}
 
-      <section className="card p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">Esecuzioni salvate<Guida cosa="Gli ultimi 20 controlli settimanali salvati: quante righe avevano e quante sono ancora aperte." da="I controlli salvati nel sito con il pulsante «Salva esecuzione»." come="«Ancora aperte» = righe a cui non è stato ancora dato l'esito Chiuso o Giustificato." perche="Per riaprire un controllo già fatto e segnare le risposte degli Ops." /></h2>
-        {runs.length === 0 ? <p className="text-sm text-ink-muted">Nessuna esecuzione salvata.</p> : (
-          <table className="table-base text-sm">
-            <thead><tr><th>Periodo</th><th>Station</th><th>Righe</th><th>Ancora aperte</th><th>Eseguita da</th><th>Il</th><th></th></tr></thead>
+      {!runs ? <p className="text-sm text-warn">Non riesco a leggere i controlli salvati prima: ricarica la pagina tra poco.</p> : runs.length > 0 && (
+        <Esplodi id="controlli-salvati" titolo="Controlli settimanali salvati prima" riassunto={`${quante(runs.length, "controllo", "controlli")}, solo da consultare. Le risposte nuove si segnano nella Verifica.`}>
+          <div className="mb-2 text-sm text-ink-muted">Fino al 24/12/2026 le risposte delle station si potevano segnare anche qui.<Guida cosa="Gli ultimi 20 controlli settimanali salvati: quante righe avevano e quante erano rimaste senza risposta." da="I controlli salvati nel sito da questa pagina, quando si potevano salvare." come="«Rimaste aperte» = righe a cui non era stato dato l'esito Chiuso o Giustificato." perche="Per rileggere un controllo di allora. Quello che c'è da chiedere oggi sta nella Verifica tracking." /></div>
+          <div className="overflow-x-auto"><table className="table-base text-sm">
+            <thead><tr><th>Periodo</th><th>Station</th><th>Righe</th><th>Rimaste aperte</th><th>Eseguita da</th><th>Il</th><th></th></tr></thead>
             <tbody>
               {runs.map((r) => (
                 <tr key={r.id}>
-                  <td>{ddmm(r.da)}–{ddmm(r.a)}/{r.a.slice(0, 4)}</td><td>{r.station ?? "Tutte"}</td><td>{r.nAlert}</td>
-                  <td className={r.aperti ? "font-semibold text-warn" : "text-ok"}>{r.aperti}</td><td>{r.eseguitoDa}</td>
+                  <td>{ddmm(r.da)}–{ddmm(r.a)}/{r.a.slice(0, 4)}</td><td>{r.station ?? "Tutte"}</td><td>{r.nAlert}</td><td>{r.aperti}</td><td>{r.eseguitoDa}</td>
                   <td>{fmtDateTime(r.eseguitoIl)}</td>
                   <td><Link className="font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${r.id}`}>Apri</Link></td>
                 </tr>
               ))}
             </tbody>
             <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{sommaDi(runs, (r) => r.nAlert)}</td><td>{sommaDi(runs, (r) => r.aperti)}</td><td>{quante(runs.length, "controllo", "controlli")}</td><td></td><td></td></tr></tfoot>
-          </table>
-        )}
-      </section>
+          </table></div>
+        </Esplodi>
+      )}
     </div>
   );
 }

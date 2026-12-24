@@ -53,7 +53,7 @@ Ogni titolo di colonna ha la sua «i»: cosa si legge, come si calcola, da dove 
 - [Controlli](/controlli): «Giro del portale Amazon da rifare» e «Driver con DNR in salita».
 - [Telematica → Il mese](/telematica/mese): pacchi e pacchi a km per furgone (abbinando l'autista del giorno al driver del portale).
 - Presenze e Giornata della telematica: nei giorni senza CSV «Addetti alla consegna» si usano i pacchi del portale (lo dicono gli avvisi).
-- [Caricamenti del mese](/caricamenti): la voce «Portale Amazon», da aggiornare ogni settimana.
+- [Caricamenti del mese](/caricamenti): la voce «Portale Amazon», da aggiornare ogni giorno con il giro del portale: dopo 3 giorni risulta indietro.
 
 **Km pagati per rotta**
 

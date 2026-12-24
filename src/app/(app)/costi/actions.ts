@@ -256,7 +256,8 @@ const esitoMog = z.object({
  * Salva gli esiti MOG del mese (sostituisce quelli già salvati per le stesse station). Dal 20/12/2026 lo fa da solo ogni
  * controllo delle presenze (`automatico`), perché il sito possa confrontare le integrazioni calcolate con quelle che Adecco
  * fattura e dire chi è a rischio nel mese in corso. Un salvataggio automatico non sostituisce mai un conto fatto più avanti
- * nel mese (un controllo settimanale rifatto dopo il Fine mese non cancella le integrazioni definitive).
+ * nel mese (un controllo settimanale rifatto dopo il Fine mese non cancella le integrazioni definitive). Dal 24/12/2026 lo
+ * manda anche la Verifica tracking dell'ufficio (`mogDaSalvare`); un operations no: qui serve `presenze.run`.
  */
 export async function salvaEsitiMog(input: { mese: string; righe: z.infer<typeof esitoMog>[]; finoA?: string; automatico?: boolean }): Promise<{ salvate: number }> {
   const user = await requireUser();

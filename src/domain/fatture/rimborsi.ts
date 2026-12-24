@@ -56,13 +56,17 @@ export function costoParcheggio(par: ParametroStorico[], ds: string, mese: strin
 }
 
 export type CellaRecap = { costo: number | null; rimborsato: number; quantita: number; differenza: number | null; fatture: string[]; storni: number };
-export type RecapVoce = { voce: VoceRimborso; mese: string; perDs: Record<string, CellaRecap>; totale: CellaRecap; notaCosto: string };
+export type RecapVoce = { voce: VoceRimborso; mese: string; perDs: Record<string, CellaRecap>; totale: CellaRecap; notaCosto: string;
+  /** il totale confronta solo le station che hanno il costo: chi manca, e il rimborsato delle altre (quello della differenza) */
+  parziale?: { mancano: string[]; rimborsato: number } };
 
 /**
  * Recap di una voce in un mese: per DS rimborsato in fattura, nostro costo (null = non disponibile) e differenza
  * rimborsato − costo (negativa = rimborsato meno di quanto speso: da contestare).
+ * `soloConCosto` (pedaggi, titolare 24/12/2026): se ad alcune station manca il costo, la differenza del totale confronta solo le
+ * altre e `parziale` dice chi manca; il rimborsato del totale resta la somma della colonna. Senza, il totale è quello di sempre.
  */
-export function recapVoce(voce: VoceRimborso, mese: string, righe: RigaClassificata[], costo: (ds: string) => number | null, notaCosto: string, dsList: string[] = DS_FATTURATO): RecapVoce {
+export function recapVoce(voce: VoceRimborso, mese: string, righe: RigaClassificata[], costo: (ds: string) => number | null, notaCosto: string, dsList: string[] = DS_FATTURATO, soloConCosto = false): RecapVoce {
   const r = righe.filter((x) => x.voce === voce && x.mese === mese);
   const perDs: Record<string, CellaRecap> = {};
   for (const ds of dsList) {
@@ -78,8 +82,10 @@ export function recapVoce(voce: VoceRimborso, mese: string, righe: RigaClassific
     rimborsato: Math.round(v.reduce((a, x) => a + x.rimborsato, 0) * 100) / 100,
     quantita: v.reduce((a, x) => a + x.quantita, 0), differenza: null, fatture: [...new Set(v.flatMap((x) => x.fatture))], storni: v.reduce((a, x) => a + x.storni, 0),
   };
-  tot.differenza = tot.costo === null ? null : Math.round((tot.rimborsato - tot.costo) * 100) / 100;
-  return { voce, mese, perDs, totale: tot, notaCosto };
+  const mancano = dsList.filter((ds) => perDs[ds].costo === null);
+  const parziale = soloConCosto && conCosto.length && mancano.length ? { mancano, rimborsato: Math.round(conCosto.reduce((a, x) => a + x.rimborsato, 0) * 100) / 100 } : undefined;
+  tot.differenza = tot.costo === null ? null : Math.round(((parziale?.rimborsato ?? tot.rimborsato) - tot.costo) * 100) / 100;
+  return { voce, mese, perDs, totale: tot, notaCosto, ...(parziale && { parziale }) };
 }
 
 /** Nuovi STD del mese per station: contratti MOG con data inizio nel mese (ultima versione del file MOG). */

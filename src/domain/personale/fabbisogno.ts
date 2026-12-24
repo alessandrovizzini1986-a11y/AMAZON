@@ -100,3 +100,9 @@ export function leve(x: { mancano: number; costoStdMese: number | null; surplusA
   if (resto > 0) out.push({ leva: "Nuove somministrazioni", persone: resto, costoMese: x.costoStdMese === null ? null : Math.round(resto * x.costoStdMese), nota: "costo medio di un STD attivo della station" });
   return out;
 }
+
+/**
+ * Da che giorno si leggono le rotte in fattura: dal primo del mese di un anno fa. Partendo dal 1° gennaio dell'anno in corso, nei
+ * primi giorni dell'anno non ci sarebbe nessuna fattura e «bastano le persone?» direbbe «non so» in tutte le station.
+ */
+export const fattureDal = (oggi: string): string => `${Number(oggi.slice(0, 4)) - 1}-${oggi.slice(5, 7)}-01`;

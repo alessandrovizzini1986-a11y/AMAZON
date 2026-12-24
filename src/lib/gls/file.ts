@@ -9,8 +9,9 @@ import { getConfigStringArray } from "@/lib/config";
 import { audit } from "@/lib/audit";
 import { festiviAnno } from "@/domain/costi/festivi";
 import { classificaTesto, decodificaGls } from "@/domain/gls/lettoriTxt";
-import { CASELLE, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, chiaveAssente, eCumulativo, eDiUnGiorno, erroreAssente, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, ultimiGiorniAttesi, type Casella, type GiornoFile, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
+import { CASELLE, DA_QUANDO_GLS, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, chiaveAssente, eCumulativo, eDiUnGiorno, erroreAssente, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, ultimiGiorniAttesi, type Casella, type GiornoFile, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
 import { addGiorni } from "@/lib/costo-pacco/periods";
+import { mesiTra } from "@/lib/mesi";
 import { importaMandato } from "./mandati";
 import { leggiFileGls, type Letto } from "./leggiFile";
 
@@ -208,6 +209,16 @@ export async function ultimiFileGls(oggi: string): Promise<GiornoFile[]> {
   // tre settimane bastano sempre per sette giorni attesi, anche con i festivi di fine anno
   const { presenti, conFile, assenti } = await leggiCaselle(addGiorni(oggi, -21), oggi), anno = Number(oggi.slice(0, 4));
   return caselleDeiGiorni(ultimiGiorniAttesi(oggi, conFile, new Set([...festiviGls(anno - 1), ...festiviGls(anno)])), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+}
+
+/** Le caselle di tutti i giorni attesi dal giorno da cui i file di GLS si contano (o da `da`, se è dopo) fino a ieri, per il registro di completezza. */
+export async function fileGlsDal(da: string, oggi: string): Promise<{ giorni: GiornoFile[]; festivi: Set<string> }> {
+  const dal = da > DA_QUANDO_GLS ? da : DA_QUANDO_GLS, anno = Number(oggi.slice(0, 4));
+  // anche l'anno dopo: a fine dicembre la scadenza cade a gennaio
+  const festivi = new Set([anno - 1, anno, anno + 1].flatMap((a) => [...festiviGls(a)]));
+  const { presenti, conFile, assenti } = await leggiCaselle(dal, oggi);
+  const attesi = mesiTra(dal.slice(0, 7), oggi.slice(0, 7)).flatMap((m) => giorniAttesi(m, oggi, conFile, festivi));
+  return { giorni: caselleDeiGiorni(attesi, presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo)))), festivi };
 }
 
 /** Cosa c'è e cosa manca nel mese, giorno per giorno, e gli ultimi file arrivati. `oggi` = AAAA-MM-GG a Roma. */

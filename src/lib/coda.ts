@@ -93,7 +93,7 @@ async function calcolaVoci(oggi: string): Promise<Voci> {
     prova(() => semaforiTenuti()), prova(() => registroCompletezza(oggi)), prova(() => totaliAConfronto()), prova(() => anomalieRotte(oggi)),
     prova(() => fabbisognoPersone(oggi)), prova(() => caricoScadenze(oggi)), prova(() => doppioni()),
   ]);
-  const nonLette = ([["i controlli", sem], ["i dati che mancano", reg], ["i totali tra le pagine", tot], ["le anomalie per rotta", ano], ["le persone per le rotte", fab?.stdLetto ? fab : null], ["il carico delle scadenze", car], ["i doppioni", dop]] as const).filter(([, x]) => x === null).map(([nome]) => nome);
+  const nonLette = ([["i controlli", sem], ["i dati che mancano", reg?.nonLetti.length ? null : reg], ["i totali tra le pagine", tot], ["le anomalie per rotta", ano], ["le persone per le rotte", fab?.stdLetto ? fab : null], ["il carico delle scadenze", car], ["i doppioni", dop]] as const).filter(([, x]) => x === null).map(([nome]) => nome);
 
   // un controllo e un dato del registro che dicono lo stesso buco fanno una voce sola (regola in src/domain/coda.ts)
   const tuttiBuchi = reg ? puntiCiechi(reg.righe).flatMap((r) => Object.entries(r.celle).filter(([, c]) => c.stato === "mancante").map(([mese, c]) => ({ dominio: r.dominio, st: r.station, mese, c }))) : [];
@@ -107,21 +107,21 @@ async function calcolaVoci(oggi: string): Promise<Voci> {
     for (const { dominio, st, mese, c } of buchi) {
       const d = DOMINIO[dominio];
       // dati a giorni: in ritardo dal giorno in cui era dovuto il primo giorno che manca, non dalla fine del mese
-      const scad = d.tipo === "giorno" && !d.scadenza ? giornoSpostato(c.finoAl && c.finoAl >= `${mese}-01` ? giornoSpostato(c.finoAl, 1) : `${mese}-01`, d.ritardo ?? 0) : c.scadenza;
+      const scad = c.dovutoIl ? c.dovutoIl : d.tipo === "giorno" && !d.scadenza ? giornoSpostato(c.finoAl && c.finoAl >= `${mese}-01` ? giornoSpostato(c.finoAl, 1) : `${mese}-01`, d.ritardo ?? 0) : c.scadenza;
       const x = per.get(dominio) ?? []; x.push({ st, mese, scad, nota: c.nota }); per.set(dominio, x);
     }
     for (const [id, xs] of per) {
       const d = DOMINIO[id], mai = reg.righe.filter((r) => r.dominio === id && xs.some((x) => x.st === r.station)).every((r) => r.mai);
       const stazioni = [...new Set(xs.map((x) => x.st))], mesi = [...new Set(xs.map((x) => x.mese))].sort();
       const scad = xs.map((x) => x.scad).sort()[0];
-      const dove = stazioni.length === 1 && stazioni[0] === "tutte" ? "" : stazioni.length > 1 ? ` in ${stazioni.length} station` : ` (${stazioni[0]})`;
+      const dove = stazioni.length === 1 && (stazioni[0] === "tutte" || d.nome.includes(stazioni[0])) ? "" : stazioni.length > 1 ? ` in ${stazioni.length} station` : ` (${stazioni[0]})`;
       // dati a giorni: la nota del registro dice da che giorno mancano; uguale per più station = una frase sola
       const note = [...new Map(xs.map((x) => [x.nota, xs.filter((y) => y.nota === x.nota).map((y) => y.st)])).entries()].map(([t, st]) => `${t[0].toUpperCase()}${t.slice(1)}${stazioni.length > 1 ? ` (${st.join(", ")})` : ""}`);
       const cosa = mai ? `Il sito non l'ha mai ricevuto per ${stazioni.join(", ")}.` : d.tipo === "giorno" && !d.scadenza ? `${note.join(". ")}.` : `Mancano ${mesi.map(nomeMese).join(", ")}${dove ? ` per ${stazioni.join(", ")}` : ""}.`;
       voci.push({
         chiave: `ciechi:${id}`, tipo: "ciechi", titolo: `${d.nome}: ${d.tipo === "giorno" && !d.scadenza && !mai ? "in ritardo" : "manca"}${dove}`,
         contesto: `${cosa} Senza questo dato restano bloccati o stimati: ${d.blocca.join(", ")}.`,
-        gravita: mai ? "bassa" : "media", impattoEuro: null, impattoTesto: d.tipo === "giorno" && !d.scadenza ? `${stazioni.length} station in ritardo` : `${mesi.length} ${mesi.length === 1 ? "mese" : "mesi"}${stazioni.length > 1 ? ` in ${stazioni.length} station` : ""}`, scadenza: scad,
+        gravita: mai ? "bassa" : "media", impattoEuro: null, impattoTesto: d.tipo === "giorno" && !d.scadenza ? (dove ? `${stazioni.length} station in ritardo` : "in ritardo") : `${mesi.length} ${mesi.length === 1 ? "mese" : "mesi"}${stazioni.length > 1 ? ` in ${stazioni.length} station` : ""}`, scadenza: scad,
         responsabile: reg.responsabili[id] ?? d.ruolo, href: "/caricamenti?sezione=registro#punti-ciechi",
         opzioni: [{ etichetta: "Carica il dato", conseguenza: `i conti di ${d.blocca[0] ?? "quel mese"} diventano definitivi`, href: hrefBuco(id, mesi[0]) }, { etichetta: "Lascia stimato", conseguenza: "i numeri di quei mesi restano provvisori (≈) e il punto cieco resta rosso" }],
         impronta: xs.map((x) => `${x.st}${x.mese}`).sort().join(","),
@@ -209,7 +209,7 @@ export async function vociCoda(oggi = oggiRoma()): Promise<Voci> {
   const v = await versioneDati(), chiave = `${oggi}|${v}`;
   if (incompleta && incompleta.chiave === chiave && incompleta.fino > Date.now()) return incompleta.dati;
   try {
-    const r = await unstable_cache(async () => { const x = await calcolaVoci(oggi); if (x.nonLette.length) throw new Incompleta(x); return x; }, ["coda", "3", oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
+    const r = await unstable_cache(async () => { const x = await calcolaVoci(oggi); if (x.nonLette.length) throw new Incompleta(x); return x; }, ["coda", "4", oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["semafori"] })();
     incompleta = null;
     return r;
   } catch (e) {
