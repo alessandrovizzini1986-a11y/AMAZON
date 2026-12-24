@@ -77,22 +77,22 @@ La stessa fattura ha più righe con la stessa descrizione nello stesso giorno ma
 
 ### Rimborsi da controllare ([/fatture-amazon/rimborsi](/fatture-amazon/rimborsi))
 
-Nella scheda **Rimborsi** ci sono quattro tabelline per mese e DS, IVA esclusa, da tenere a portata di mano per le contestazioni:
+In testa alla scheda **Rimborsi** c'è la risposta, voce per voce: **Sì**, **No, mancano X €** oppure **Non si può ancora dire**. «No» si legge solo quando le fatture del mese e il nostro costo ci sono tutti; per i parcheggi, che Amazon paga in una fattura del mese dopo, si aspettano anche le fatture di quel mese. Toccando un numero si apre la sua tabella, per mese e DS, IVA esclusa, da tenere a portata di mano per le contestazioni:
 
 - **Parcheggi**: rimborso in fattura (*Incentivi - Parcheggio*, datato il 1° del mese) contro il costo del parcheggio di ogni DS (Costo del personale → Parametri, `PARCHEGGIO_<DS>`, con la data da cui vale: DLO2 dal 15/11/2026 è 0 perché il parcheggio è di Amazon; DER2 ha il temporaneo da 3.500 €/mese dal 01/10/2026 al 15/01/2027).
 - **Pedaggi**: righe *Pedaggi* e, da fine aprile 2026, *OTR Services* (settimanali) contro l'elaborazione Telepass del mese (pedaggi + RMPP + ZTL).
 - **Carburante**: *FuelAllowance* contro la spesa Q8 **fino all'ultimo giorno fatturato** di ogni DS (se le fatture arrivano al 21, il Q8 si conta fino al 21: i rifornimenti dopo aspettano le prossime fatture). Per i mesi senza le transazioni Q8 nel sito vale il totale dell'elaborazione del mese.
 - **Training**: giornate *Training Day* (80 € l'una) contro i nuovi STD del mese (data inizio contratto nel file MOG) × 80 €. I nuovi SIC non hanno data di assunzione nel sito: se ci sono, il fatturato è giustamente più alto.
 
-Sotto ci sono l'andamento dell'anno e di quello prima (il 2025 usa i costi del consuntivo contabile, per mese di registrazione) e la tabella del **carburante per settimana** (FuelAllowance contro Q8 della stessa settimana Amazon), utile per contestare le settimane scoperte.
+Nella seconda scheda c'è l'andamento dell'anno e di quello prima (il 2025 usa i costi del consuntivo contabile, per mese di registrazione). Il **carburante per settimana** (FuelAllowance contro Q8 della stessa settimana Amazon), utile per contestare le settimane scoperte, è in [Carburante e km](/fatture-amazon/carburante?sezione=settimane): il collegamento è nella voce Carburante.
 
 **Consuntivo contabile** ([/fatture-amazon/rimborsi/consuntivo](/fatture-amazon/rimborsi/consuntivo), pulsante "Carica consuntivo contabile"): trascini `consuntivo_costi_fatturato_AAAA.xlsx`; dal foglio SOLITO il sito somma il Costo Effettivo del CDC 5569 per mese, DS e voce (carburante, pedaggi, parcheggi = Affitti Amazon). In anteprima vedi file contro sito; salvando, per i mesi del file i costi della contabilità sostituiscono quelli stimati. Controlla l'anno (si prende dal nome del file).
 
-Lo stesso caricamento accetta anche il file **MM_AA_FO_PER_VALERIO** (foglio Outsourcing) e salva **tutte le voci**, per Amazon e per GLS: personale SIC (busta, accantonamenti, buoni pasto), personale STD (fatture dell'agenzia), furgoni (noleggi, lavaggi e servizi), danni e multe, carburante, pedaggi, parcheggi e gli altri costi, più i ricavi. Si tengono le somme per mese, DS, tipo di costo e fornitore; niente note e niente nomi di dipendenti. L'anteprima mostra i totali per mese e gruppo. Queste voci servono al **Cruscotto** per i costi per rotta. Controlla l'anno: "09_26" è il 2026; se nel nome non c'è, il sito lo chiede prima di salvare.
+Lo stesso caricamento accetta anche il file **MM_AA_FO_PER_VALERIO** (foglio Outsourcing) e salva **tutte le voci**, per Amazon e per GLS: personale SIC (busta, accantonamenti, buoni pasto), personale STD (fatture dell'agenzia), furgoni (noleggi, lavaggi e servizi), danni e multe, carburante, pedaggi, parcheggi e gli altri costi, più i ricavi. Si tengono le somme per mese, DS, tipo di costo e fornitore; niente note e niente nomi di dipendenti. L'anteprima mostra i totali per mese e gruppo. Queste voci servono al **Conto economico**, al costo di una rotta e al **Cruscotto**; dopo il salvataggio il sito dà i collegamenti per guardarle. Controlla l'anno: "09_26" è il 2026; se nel nome non c'è, il sito lo chiede prima di salvare.
 
 ### Carburante e km ([/fatture-amazon/carburante](/fatture-amazon/carburante))
 
-Per ogni DS e mese, sempre negli stessi giorni (dal 1° all'ultimo giorno fatturato, scritto in cima alla pagina):
+In testa la risposta: il rimborso copre la spesa Q8 del mese? **Sì, avanzano X €**, **No, mancano X €**, oppure **Non lo so ancora** se mancano le fatture o la spesa Q8. Sotto, per ogni DS e mese, sempre negli stessi giorni (dal 1° all'ultimo giorno fatturato, scritto sopra le schede):
 
 - **Carburante**: km pagati da Amazon (quantità delle righe FuelAllowance), rimborso e € per km pagato, spesa Q8 con litri e € al litro, rimborso − Q8, costo Q8 per km pagato, litri ogni 100 km pagati e **pareggio**: i litri ogni 100 km a cui il rimborso copre la spesa (€ al km pagato ÷ € al litro). Sopra il pareggio la DS perde sul carburante.
 - **Perché**: per ogni DS, in parole semplici, se perde per il consumo, per il prezzo al litro o per km fatti e non pagati. I km fatti si vedono solo dove c'è la telematica: dove copre pochi furgoni il sito lo dice.

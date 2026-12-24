@@ -8,7 +8,9 @@ import { can } from "@/lib/rbac";
 import { meseScelto } from "@/lib/meseServer";
 import { etichettaMese, meseSpostato } from "@/lib/mesi";
 import { PageHeader } from "@/components/ui";
-import { MeseIncompleto } from "@/components/MeseIncompleto";
+import { AvvisiMese } from "@/components/AvvisiMese";
+import { Esplodi } from "@/components/Esplodi";
+import { puoAprire } from "@/components/navModel";
 import { nonAttribuito } from "@/lib/consuntivo/nonAttribuito";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { SchedePagina } from "@/components/SchedePagina";
@@ -18,6 +20,7 @@ import { Spiega } from "@/components/Spiega";
 import { VOCI_COSTO, margineProvvisorio, type Fonte, type RigaConto } from "@/domain/conto/economico";
 import { BadgeDato } from "@/components/BadgeDato";
 import { periodoMese, type InfoDato } from "@/domain/statoDato";
+import { riassuntoNonAttribuito, riassuntoPerche, stimaDaContabilita } from "./sintesi";
 
 /** Badge del mese di una riga: definitivo, parziale (fatture fino al…), stima o manca, con il motivo passandoci sopra. */
 function infoRiga(r: RigaConto, mese: string): InfoDato | null {
@@ -69,7 +72,7 @@ function Margine({ r }: { r: RigaConto }) {
   );
 }
 /** Tessera del margine: il margine porta alla tabella per DS (col mouse sopra, il margine di ogni riga), ricavi e personale alla pagina da cui vengono. */
-function Kpi({ titolo, r, nota, mese, righe }: { titolo: string; r: RigaConto; nota: string; mese: string; righe: RigaConto[] }) {
+function Kpi({ titolo, r, nota, mese, righe, carica }: { titolo: string; r: RigaConto; nota: string; mese: string; righe: RigaConto[]; /** chi guarda può caricare il file della contabilità */ carica: boolean }) {
   const lk = "underline decoration-dotted hover:text-brand";
   const ricavi = fonteCella("ricavi", r.chiave, mese), personale = fonteCella("personale", r.chiave, mese);
   const info = infoRiga(r, mese), provv = margineProvvisorio(r), c = r.completezza;
@@ -84,7 +87,7 @@ function Kpi({ titolo, r, nota, mese, righe }: { titolo: string; r: RigaConto; n
       ) : (
         <Link href={`/conto-economico?mese=${mese}#per-ds`} className="text-[26px] font-bold hover:underline" aria-label={`${titolo}: margine ${r.margine === null ? "non calcolabile" : `${eur(r.margine)} €`}. Apri la tabella per DS`}>{r.margine === null ? "—" : `${eur(r.margine)} €`}<span aria-hidden className="ml-1 text-sm font-normal text-ink-muted">›</span></Link>
       )}
-      {c?.stime.length ? <div className="text-xs text-info">Stimati: {c.stime.join(", ")}.</div> : null}
+      {c?.stime.length ? <div className="text-xs text-info">Stimati: {c.stime.join(", ")}.{carica && stimaDaContabilita(c.stime) && <> <Link className="underline" href="/fatture-amazon/rimborsi/consuntivo">Carica il consuntivo contabile (file FO)</Link></>}</div> : null}
       <div className="text-sm">margine {r.marginePct === null || provv ? "" : `(${r.marginePct.toLocaleString("it-IT")} %)`} · ricavi {ricavi ? <Link className={lk} href={ricavi}>{eur(r.ricavi.valore)}</Link> : eur(r.ricavi.valore)} € · costi <Link className={lk} href={`/conto-economico?mese=${mese}#per-ds`}>{eur(r.totaleCosti)}</Link> €</div>
       {r.costi.personale.valore === null && <div className="text-xs font-semibold text-warn">Manca il costo del personale: il margine non è attendibile.{personale && <> <Link className="underline" href={personale}>Vai al costo del personale</Link></>}</div>}
       <div className="text-xs text-ink-muted">{nota} Tocca il margine o i costi per la tabella per DS, i ricavi per le fatture da cui vengono.</div>
@@ -112,38 +115,45 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
   const prima = meseSpostato(mese, -1);
   const contiPerche = prima.slice(0, 4) === anno ? conti : [...(await contoEconomico(prima, prima).catch(() => [])), ...conti];
   const perche = (await percheMargine(contiPerche, mese, ETICHETTA).catch(() => [])).filter((x) => !ds || x.ds === ds);
-  const mancanti = [...qui.perStation.flatMap((r) => [r.ricavi, ...VOCI_COSTO.map((v) => r.costi[v])]).filter((f) => f.valore === null && f.fonte).map((f) => f.fonte)];
+  const mancanti = [...new Set(qui.perStation.flatMap((r) => [r.ricavi, ...VOCI_COSTO.map((v) => r.costi[v])]).filter((f) => f.valore === null && f.fonte).map((f) => f.fonte))];
+  // il file della contabilità lo carica solo chi può: agli altri il collegamento non si mostra
+  const carica = can(user, "import.run") && puoAprire(user, "/fatture-amazon/rimborsi/consuntivo");
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/conto-economico" title="Conto economico"
-        subtitle="Per cliente e mese: ricavi meno costi di personale, mezzi, carburante, pedaggi e parcheggi, con quello che il sito ha già. Amazon (CDC 5569) per DS, GLS (CDC 5565) dal consuntivo contabile, e con la fattura open book stimata nei mesi che non ce l'hanno. È una vista di controllo: i numeri ufficiali restano quelli dei file F.O." />
-      <MeseIncompleto mesi={[mese]} domini={["fatturato", "presenze-sic", "presenze-std", "presenze-gls", "carburante", "pedaggi", "consuntivo", "adit"]} cosa="ricavi, costi e margine" />
+        subtitle="Quanto resta con Amazon e con GLS: i ricavi del mese meno i costi. È una vista di controllo: i numeri ufficiali restano quelli dei file F.O." />
+      <div className="grid gap-3 md:grid-cols-2">
+        <Kpi titolo={`Amazon · ${etichettaMese(mese)}`} r={qui.amazon} mese={mese} righe={qui.perStation.filter((x) => x.chiave !== "GLS")} carica={carica} nota="Ricavi = imponibile delle fatture Amazon caricate nel mese." />
+        <Kpi titolo={`GLS · ${etichettaMese(mese)}`} r={qui.gls} mese={mese} righe={[]} carica={carica} nota={qui.gls.ricavi.fonte.startsWith("consuntivo") ? "Ricavi e costi dal consuntivo contabile GLS (CDC 5565), staff escluso." : "Ricavi = fattura open book stimata (costi del mese prima + accessori + 7 % + 6,5 %): per questo mese non c'è il consuntivo contabile GLS."} />
+      </div>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href={ds ? `/conto-economico?ds=${ds}` : "/conto-economico"} />
         <Link href="/conto-economico/rotta" className="btn-primary">Quanto costa una rotta</Link>
         <Link href="/costi/fine-mese" className="btn-secondary">Costi a fine mese (fogli F.O.)</Link>
         <Link href="/costi/gls" className="btn-secondary">Costi GLS</Link>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <Kpi titolo={`Amazon · ${etichettaMese(mese)}`} r={qui.amazon} mese={mese} righe={qui.perStation.filter((x) => x.chiave !== "GLS")} nota="Ricavi = imponibile delle fatture Amazon caricate nel mese." />
-        <Kpi titolo={`GLS · ${etichettaMese(mese)}`} r={qui.gls} mese={mese} righe={[]} nota={qui.gls.ricavi.fonte.startsWith("consuntivo") ? "Ricavi e costi dal consuntivo contabile GLS (CDC 5565), staff escluso." : "Ricavi = fattura open book stimata (costi del mese prima + accessori + 7 % + 6,5 %): per questo mese non c'è il consuntivo contabile GLS."} />
-      </div>
-      {mancanti.length > 0 && (
-        <details className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
-          <summary className="cursor-pointer font-semibold">Dati mancanti per {etichettaMese(mese)}: {new Set(mancanti).size}</summary>
-          <ul className="mt-1 list-disc pl-5">{[...new Set(mancanti)].map((m) => <li key={m}>{m}</li>)}</ul>
-        </details>
-      )}
-      {qui.personaleFuori.length > 0 && (
-        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Costo del personale senza DS, fuori da tutte le righe e dal totale Amazon: {qui.personaleFuori.map((x, i) => (
-          <span key={`${x.pop}|${x.fonte}|${x.ds}`}>{i > 0 && ", "}{x.pop} {x.ds || "senza DS"} {eur(x.importo)} € ({x.fonte === "consuntivo" ? <Link className="underline" href={`/costi/consuntivo?mese=${x.pop === "SIC" ? meseSpostato(mese, -1) : mese}`}>consuntivo</Link> : x.fonte})</span>
-        ))}. Nel consuntivo sono persone della paga (SIC) o dell&apos;ADIT (STD) non abbinate a una DS: completa l&apos;anagrafica dei costi. Nella contabilità sono voci senza DS.</p>
-      )}
+      <AvvisiMese mese={mese} domini={["fatturato", "presenze-sic", "presenze-std", "presenze-gls", "carburante", "pedaggi", "consuntivo", "adit"]} cosa="ricavi, costi e margine"
+        altro={[
+          ...(mancanti.length ? [mancanti.length === 1 ? "nel conto manca 1 dato" : `nel conto mancano ${mancanti.length} dati`] : []),
+          ...(qui.personaleFuori.length ? [`costo del personale senza station, fuori dai totali: ${eur(qui.personaleFuori.reduce((t, x) => t + x.importo, 0))} €`] : []),
+        ]}>
+        {mancanti.length > 0 && (
+          <div>
+            <b>Dati mancanti per {etichettaMese(mese)}</b>
+            <ul className="mt-1 list-disc pl-5">{mancanti.map((m) => <li key={m}>{m}</li>)}</ul>
+          </div>
+        )}
+        {qui.personaleFuori.length > 0 && (
+          <p>Costo del personale senza DS, fuori da tutte le righe e dal totale Amazon: {qui.personaleFuori.map((x, i) => (
+            <span key={`${x.pop}|${x.fonte}|${x.ds}`}>{i > 0 && ", "}{x.pop} {x.ds || "senza DS"} {eur(x.importo)} € ({x.fonte === "consuntivo" ? <Link className="underline" href={`/costi/consuntivo?mese=${x.pop === "SIC" ? meseSpostato(mese, -1) : mese}`}>consuntivo</Link> : x.fonte})</span>
+          ))}. Nel consuntivo sono persone della paga (SIC) o dell&apos;ADIT (STD) non abbinate a una DS: completa l&apos;anagrafica dei costi. Nella contabilità sono voci senza DS.</p>
+        )}
+      </AvvisiMese>
       <FiltroDs base="/conto-economico" parametri={{ mese }} attiva={ds} ancora="#per-ds" />
       <SchedePagina schede={[{ id: "mese", label: `${etichettaMese(mese)} per DS` }, { id: "anno", label: `Andamento ${anno}${ds ? ` · ${ds}` : ""}` }]} />
       <section id="per-ds" data-scheda="mese" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
         <h2 className="mb-1 text-[19px] font-semibold">{etichettaMese(mese)} per DS (€, IVA esclusa)<Guida cosa={"Per ogni station e per GLS i ricavi, i costi per voce e il margine del mese."} da={"Ricavi: le fatture Amazon. GLS: nei mesi con il consuntivo contabile (file «FO PER VALERIO», CDC 5565) ricavi e costi vengono da lì, staff escluso, con pedaggi, ZTL e parcheggi spostati dagli automezzi nelle loro voci (decisione del titolare del 16/12/2026); negli altri mesi fattura open book stimata e costi salvati in Costi GLS. Personale: il consuntivo contabile dove c'è, poi il consuntivo riconciliato in Costo del personale → Consuntivo (ADIT e payroll entrano solo dopo «Salva riconciliazione»: se sono caricati ma non salvati vale ancora la stima), altrimenti la stima salvata in Costi; è la stessa regola del Cruscotto, SIC e STD scelti ciascuno per conto suo. Mezzi: per Amazon il consuntivo contabile (noleggi, servizi, danni e multe) nei mesi in cui c'è, altrimenti i canoni dei mezzi del sito, come nel Cruscotto; per GLS canoni e danni. Carburante (DS Amazon): la stessa regola di Rimborsi: il consuntivo contabile se c'è, altrimenti i rifornimenti Q8 fino all'ultimo giorno in fattura (per un mese chiuso è il mese intero), altrimenti l'elaborazione Q8 del mese; per GLS l'elaborazione Q8. Pedaggi: il file Telepass del mese oppure il consuntivo contabile. Parcheggi: il consuntivo contabile oppure Costo del personale → Parametri."} come={"Margine = ricavi − somma dei costi. Il canone di ogni mezzo conta in proporzione ai giorni passati nella station."} perche={"Per vedere quale station guadagna e quale no, con quello che il sito ha già."} /></h2>
-        <p className="mb-3 text-xs text-ink-muted">Accanto alla DS lo stato del mese: <b>parziale</b> = fatture solo fino al giorno indicato, <b>manca</b> = una voce non c&apos;è (passa sopra per sapere quale), <b>stima</b> = c&apos;è una voce stimata. Con un mese parziale o una voce mancante il margine è <b>provvisorio</b> (≈, in grigio, senza %): non si confronta con i mesi chiusi. Sotto ogni costo, in piccolo, il suo peso in % sui ricavi della stessa riga. Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante (nella colonna Altri delle DS Amazon: voce non ancora gestita dal sito).</p>
+        <p className="mb-3 text-xs text-ink-muted">Accanto alla DS lo stato del mese: <b>parziale</b> = fatture solo fino al giorno indicato, <b>manca</b> = una voce non c&apos;è (passa sopra per sapere quale), <b>stima</b> = c&apos;è una voce stimata. Con un mese parziale o una voce mancante il margine è <b>provvisorio</b> (≈, in grigio, senza %): non si confronta con i mesi chiusi. Sotto ogni costo, in piccolo, il suo peso in % sui ricavi della stessa riga. Tocca un numero per aprire la pagina da cui viene; col mouse sopra vedi anche la fonte. — = dato mancante.</p>
         <table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Ricavi</th>{VOCI_COSTO.map((v) => <th key={v} className="text-right">{ETICHETTA[v]}</th>)}<th className="text-right">Costi</th><th className="text-right">Margine</th><th className="text-right">%</th></tr></thead>
           <tbody>
@@ -157,9 +167,9 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
         </table>
       </section>
       {perche.length > 0 && (
-        <section id="perche" data-scheda="mese" className="card scroll-mt-28 p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Perché si muove il margine: {etichettaMese(mese)} contro {etichettaMese(prima).toLowerCase()}<Guida cosa="Per ogni DS una frase sul perché il margine è salito o sceso rispetto al mese prima, con i due motivi che pesano di più." da="Gli stessi numeri della tabella sopra (Conto economico) e le rotte fatturate di Fatturato, per i due mesi." come="Differenza del margine = effetto rotte (rotte in più o in meno × margine per rotta del mese prima) + effetto ricavo per rotta (rotte di questo mese × differenza del ricavo per rotta) − per ogni voce di costo le rotte di questo mese × differenza del costo per rotta. I pezzi sommati danno esattamente la differenza; nella frase vanno i due più grandi. Si scrive solo se tutti e due i mesi sono completi." perche="Per sapere subito se il margine si muove per il volume, per il prezzo o per un costo, senza rifare i conti." /></h2>
-          <p className="mb-2 text-xs text-ink-muted">Frasi scritte dal sito solo con i dati: ogni pezzo è un conto che si rifà a mano. Apri la DS per vedere tutti i pezzi; «stima» = in uno dei due mesi qualche costo è stimato.</p>
+        <div data-scheda="mese">
+        <Esplodi id="perche" titolo={`Perché si muove il margine: ${etichettaMese(mese)} contro ${etichettaMese(prima).toLowerCase()}`} riassunto={riassuntoPerche(perche)}>
+          <p className="mb-2 text-xs text-ink-muted"><Guida cosa="Per ogni DS una frase sul perché il margine è salito o sceso rispetto al mese prima, con i due motivi che pesano di più." da="Gli stessi numeri della tabella sopra (Conto economico) e le rotte fatturate di Fatturato, per i due mesi." come="Differenza del margine = effetto rotte (rotte in più o in meno × margine per rotta del mese prima) + effetto ricavo per rotta (rotte di questo mese × differenza del ricavo per rotta) − per ogni voce di costo le rotte di questo mese × differenza del costo per rotta. I pezzi sommati danno esattamente la differenza; nella frase vanno i due più grandi. Si scrive solo se tutti e due i mesi sono completi." perche="Per sapere subito se il margine si muove per il volume, per il prezzo o per un costo, senza rifare i conti." /> Frasi scritte dal sito solo con i dati: ogni pezzo è un conto che si rifà a mano. Apri la DS per vedere tutti i pezzi; «stima» = in uno dei due mesi qualche costo è stimato.</p>
           <ul className="flex flex-col gap-2 text-sm">
             {perche.map((x) => (
               <li key={x.ds}>
@@ -179,18 +189,23 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
               </li>
             ))}
           </ul>
-        </section>
+        </Esplodi>
+        </div>
       )}
       {senzaDs.length > 0 && (
-        <section id="non-attribuito" data-scheda="mese" className="card scroll-mt-28 p-4 md:p-5">
-          <h2 className="text-[17px] font-semibold">Non attribuito: contabilità Amazon senza DS ({anno})<Guida cosa="Costi del consuntivo contabile Amazon (CDC 5569) che non hanno una DS: non entrano in nessuna riga qui sopra né nel totale Amazon." da="il consuntivo contabile caricato in Rimborsi" come="Somma di accantonato ed effettivo delle righe senza DS, mese per mese. Agicom non c'è: si divide già sulle 7 station." perche="Restano visibili, senza assegnarle d'ufficio a una DS (titolare 15/12/2026): sono soldi veri che il conto per DS non vede." /></h2>
+        <div data-scheda="mese">
+        <Esplodi id="non-attribuito" titolo={`Non attribuito: contabilità Amazon senza DS (${anno})`} riassunto={riassuntoNonAttribuito(senzaDs, mese)}>
+          <p className="text-xs text-ink-muted"><Guida cosa="Costi del consuntivo contabile Amazon (CDC 5569) che non hanno una DS: non entrano in nessuna riga qui sopra né nel totale Amazon." da="il consuntivo contabile caricato in Rimborsi" come="Somma di accantonato ed effettivo delle righe senza DS, mese per mese. Agicom non c'è: si divide già sulle 7 station." perche="Restano visibili, senza assegnarle d'ufficio a una DS (titolare 15/12/2026): sono soldi veri che il conto per DS non vede." /> Costi veri che non hanno una station: il sito li mostra e non li assegna.</p>
           <table className="table-base mt-2 text-sm">
             <thead><tr><th>Mese</th><th className="text-right">Importo</th><th>Righe</th><th>Tipologie</th></tr></thead>
             <tbody>{senzaDs.map((x) => (
               <tr key={x.mese} className={x.mese === mese ? "bg-warn-soft font-semibold" : ""}><td>{etichettaMese(x.mese)}</td><td className="text-right font-mono">{x.importo.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</td><td>{x.righe}</td><td className="text-xs">{x.tipologie.join(", ") || "—"}</td></tr>
-            ))}</tbody>
+            ))}
+              <tr className="font-semibold"><td>Totale {anno}</td><td className="text-right font-mono">{senzaDs.reduce((t, x) => t + x.importo, 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</td><td>{senzaDs.reduce((t, x) => t + x.righe, 0)}</td><td /></tr>
+            </tbody>
           </table>
-        </section>
+        </Esplodi>
+        </div>
       )}
       {ds ? (
         <section data-scheda="anno" className="card overflow-x-auto p-4 md:p-5">

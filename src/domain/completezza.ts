@@ -210,3 +210,17 @@ export function fraseMese(righe: RigaRegistro[], mese: string, domini: IdDominio
   }
   return out;
 }
+
+/**
+ * La riga chiusa degli avvisi di un mese, sotto i numeri (Conto economico, Rimborsi): dice subito cosa manca, il resto si apre.
+ * Prima quello che manca oltre la scadenza (rosso), al massimo tre voci. `altro` = cose del conto che il registro non conosce.
+ * `frasi` null = il registro non si legge: non vuol dire che il mese è completo. Niente riga (null) se non c'è niente da dire.
+ */
+export function rigaAvvisi(nomeMese: string, frasi: { testo: string; stato: StatoCella }[] | null, altro: string[] = []): { testo: string; rosso: boolean } | null {
+  const rosso = !!frasi?.some((f) => f.stato === "mancante"), extra = altro.join(" · ");
+  if (!frasi) return { testo: `Non riesco a leggere se ${nomeMese} è completo: riprova tra poco${extra ? `. Intanto: ${extra}` : ""}.`, rosso };
+  if (!frasi.length) return extra ? { testo: `${nomeMese}: ${extra}.`, rosso } : null;
+  const inOrdine = [...frasi.filter((f) => f.stato === "mancante"), ...frasi.filter((f) => f.stato !== "mancante")].map((f) => f.testo);
+  const resto = inOrdine.length - 3;
+  return { testo: `${nomeMese} non è completo: ${inOrdine.slice(0, 3).join(" · ")}${resto > 0 ? ` e ${resto === 1 ? "un altro dato" : `altri ${resto} dati`}` : ""}${extra ? ` · ${extra}` : ""}.`, rosso };
+}

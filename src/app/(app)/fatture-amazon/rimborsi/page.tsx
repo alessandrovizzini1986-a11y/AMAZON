@@ -2,16 +2,25 @@ import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { meseScelto } from "@/lib/meseServer";
 import { SelettoreMese } from "@/components/SelettoreMese";
-import { MeseIncompleto } from "@/components/MeseIncompleto";
+import { AvvisiMese } from "@/components/AvvisiMese";
+import { BadgeDato } from "@/components/BadgeDato";
+import { Esplodi } from "@/components/Esplodi";
+import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import { SchedePagina } from "@/components/SchedePagina";
 import { PageHeader } from "@/components/ui";
 import { Quota } from "@/components/Quota";
+import { db } from "@/lib/db";
+import { meseSpostato } from "@/lib/mesi";
+import { registroCompletezza } from "@/lib/completezza";
+import { dsAmazon } from "@/domain/fatture/fatturato";
+import { fineMese } from "@/domain/fatture/carburanteKm";
 import { ETICHETTA_VOCE, VOCI_RIMBORSO } from "@/domain/fatture/rimborsi";
 import { can } from "@/lib/rbac";
 import { puoAprire } from "@/components/navModel";
 import { stationUtente, utenteCon } from "../dati";
 import { ExportRimborsi } from "./ExportRimborsi";
 import { caricaRimborsi } from "./dati";
+import { ANCORA, completoNelRegistro, fraseRimborsi, rispostaVoce } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Rimborsi Amazon — FleetDSP" };
@@ -29,6 +38,14 @@ function fonteCosto(voce: string, nota: string, mese: string): { href: string; n
   return null;
 }
 
+/** Il registro di completezza che ha dentro il mese scelto: quello di oggi, o com'era alla fine di quell'anno per i mesi più vecchi. */
+async function registroDi(mese: string) {
+  const r = await registroCompletezza().catch(() => null);
+  return !r || r.mesi.includes(mese) || mese >= r.mesi[0] ? r : registroCompletezza(`${mese.slice(0, 4)}-12-31`).catch(() => null);
+}
+
+const conSegno = (x: number | null) => (x === null ? "—" : `${x > 0.5 ? "+" : x < -0.5 ? "−" : ""}${Math.round(Math.abs(x)).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`);
+
 function Diff({ v }: { v: number | null }) {
   if (v === null) return <span className="text-ink-muted">—</span>;
   return <span className={v < -0.5 ? "font-semibold text-danger" : v > 0.5 ? "text-ok" : ""}>{eur(v)}</span>;
@@ -39,7 +56,16 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
   const solo = await stationUtente(user);
   const q = (await searchParams).mese;
   const mese = await meseScelto(q, mesePrec(new Date().toISOString().slice(0, 7)));
-  const { anno, dsList, tutti, tuttiPrec, qui, fatturato } = await caricaRimborsi(solo, mese);
+  const [{ anno, dsList, tutti, tuttiPrec, qui, fatturato }, registro, ultimi] = await Promise.all([
+    caricaRimborsi(solo, mese), registroDi(mese),
+    db.amazonInvoiceLine.groupBy({ by: ["ds"], _max: { data: true } }).catch(() => []),
+  ]);
+  // la risposta voce per voce: «No» solo a dati completi (rimborsi/sintesi.ts)
+  const ultimoFatturato = (ds: string) => ultimi.filter((u) => dsAmazon(u.ds) === ds).map((u) => u._max.data?.toISOString().slice(0, 10) ?? "").sort().at(-1) ?? "";
+  const fattureFinoA = (giorno: string) => dsList.every((ds) => ultimoFatturato(ds) >= giorno);
+  const fattureMese = fattureFinoA(fineMese(mese)), fattureMeseDopo = fattureFinoA(fineMese(meseSpostato(mese, 1)));
+  const risposte = qui.map((r) => rispostaVoce(r, { fattureMese, fattureMeseDopo, contabilita: r.notaCosto.includes("consuntivo"),
+    costoCompleto: r.notaCosto.includes("consuntivo") || (r.voce !== "PEDAGGI" && r.voce !== "CARBURANTE") || completoNelRegistro(registro, r.voce === "PEDAGGI" ? "pedaggi" : "carburante", mese, dsList) }));
   // base delle percentuali: fatturato Amazon della stessa DS e dello stesso mese (tutte le DS della pagina per i totali)
   const fattDs = (m: string, ds: string) => fatturato[m]?.[ds] ?? null;
   const fattMese = (m: string) => (fatturato[m] ? dsList.reduce((s, ds) => s + (fatturato[m][ds] ?? 0), 0) : null);
@@ -50,19 +76,29 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/fatture-amazon/rimborsi" title="Rimborsi"
-        subtitle="Per ogni DS quanto Amazon ci ha rimborsato in fattura (parcheggi, pedaggi, carburante e training) e quanto abbiamo speso, IVA esclusa. Differenza in rosso = rimborsato meno del costo: da controllare o contestare." />
-      <MeseIncompleto mesi={[mese]} domini={["fatturato", "carburante", "pedaggi", "consuntivo"]} cosa="rimborsi e costi" />
+        subtitle="Quanto Amazon ci ha rimborsato in fattura e quanto abbiamo speso, voce per voce e IVA esclusa. In rosso dove manca qualcosa: da controllare o contestare." />
+      <p className="text-[17px] font-semibold">{fraseRimborsi(risposte, qui, mese, solo)}</p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {qui.map((r, i) => { const x = risposte[i], incerto = x.stato === "non-si-sa"; return (
+          <NumeroDettaglio key={r.voce} etichetta={ETICHETTA_VOCE[r.voce]} valore={conSegno(r.totale.differenza)} href={`#${ANCORA[r.voce]}`} tono={x.stato === "no" ? "danger" : x.stato === "si" ? "ok" : undefined}
+            sotto={incerto ? <><BadgeDato info={{ stato: r.totale.costo === null ? "mancante" : "parziale", periodo: nomeMese, nota: x.testo }} /> non si può ancora dire</> : x.stato === "no" ? "No, mancano" : x.stato === "niente" ? "niente da rimborsare" : x.sotto.length ? `Sì in totale, ma non a ${x.sotto.map((q) => q.ds).join(", ")}` : "Sì, rimborsato"}
+            anteprima={dsList.length > 1 ? dsList.map((ds): [string, string] => [ds, conSegno(r.perDs[ds].differenza)]) : undefined}
+            guida={{ cosa: `Rimborsato da Amazon meno ${r.voce === "TRAINING" ? "atteso" : "nostro costo"} di ${ETICHETTA_VOCE[r.voce].toLowerCase()}, nel mese scelto.`, da: "le fatture Amazon e la fonte del costo scritta nella tabella", come: `«No» si dice solo quando le fatture del mese e il costo ci sono tutti${r.voce === "PARCHEGGI" ? "; i parcheggi arrivano in una fattura del mese dopo, quindi si aspettano anche quelle" : ""}. Fino ad allora il numero è parziale: un rimborso non ancora arrivato conta zero.`, perche: "Per sapere subito se c'è da contestare. Tocca il numero per la tabella station per station." }} />
+        ); })}
+      </div>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <SelettoreMese value={mese} href="/fatture-amazon/rimborsi" />
         <ExportRimborsi anno={anno} />
         {can(user, "import.run") && <Link href="/fatture-amazon/rimborsi/consuntivo" className="btn-secondary">Carica consuntivo contabile</Link>}
       </div>
+      <AvvisiMese mese={mese} domini={["fatturato", "carburante", "pedaggi", "consuntivo"]} cosa="rimborsi e costi" />
 
-      <SchedePagina schede={[{ id: "mese", label: `${nomeMese} per DS` }, { id: "andamento", label: `Andamento ${anno} e ${anno - 1}` }, { id: "settimane", label: "Carburante per settimana" }]} />
-      {qui.map((r) => (
-        <section key={r.voce} data-scheda="mese" className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{ETICHETTA_VOCE[r.voce]} — {nomeMese}<Guida cosa={"Per ogni station quanto Amazon ha rimborsato in fattura per questa voce e quanto ci è costata, nel mese scelto. Il numero di ogni fattura apre la fattura nel registro."} da={"Il rimborsato dalle fatture Amazon (PDF importati). Il costo dalla fonte scritta sotto il titolo: consuntivo contabile, file Telepass del mese, fatture Q8 oppure Costo del personale → Parametri."} come={"Differenza = rimborsato − costo. Le note credito vanno nella voce della fattura che stornano. Per il training al posto del costo c'è l'atteso: nuovi somministrati del mese × l'importo per training. La percentuale in piccolo è l'importo sul fatturato Amazon della stessa station nello stesso mese (tutte le righe di fattura, come in Fatturato e nel Conto economico); nel totale, sul fatturato del mese di tutte le station della tabella. Se il mese non ha fatture non c'è percentuale."} perche={"In rosso dove Amazon ha rimborsato meno del costo: è da controllare o contestare."} /></h2>
-          <p className="mt-1 text-xs text-ink-muted">{r.notaCosto}{(() => { const f = fonteCosto(r.voce, r.notaCosto, mese); return f && puoAprire(user, f.href.split("?")[0]) && <> · Fonte del costo: <Link className="underline" href={f.href}>{f.nome}</Link></>; })()}{r.voce === "CARBURANTE" && r.notaCosto.includes("consuntivo") && <> · Attenzione: <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}`}>Carburante e km</Link> usa sempre le fatture Q8 fino all&apos;ultimo giorno fatturato, quindi lì la differenza può essere diversa.</>} · In piccolo sotto gli importi: % del fatturato Amazon della stessa DS nel mese (nel totale, di tutte le DS).</p>
+      <SchedePagina schede={[{ id: "mese", label: `${nomeMese} per DS` }, { id: "andamento", label: `Andamento ${anno} e ${anno - 1}` }]} />
+      {qui.map((r, i) => (
+        <div key={r.voce} data-scheda="mese">
+        <Esplodi id={ANCORA[r.voce]} titolo={`${ETICHETTA_VOCE[r.voce]} — ${nomeMese}`} riassunto={<>{risposte[i].testo} {r.voce === "TRAINING" ? "Atteso" : "Nostro costo"} {r.totale.costo === null ? "—" : `${eur(r.totale.costo)} €`}, rimborsato {eur(r.totale.rimborsato)} €.</>}>
+          <p className="text-xs text-ink-muted"><Guida cosa={"Per ogni station quanto Amazon ha rimborsato in fattura per questa voce e quanto ci è costata, nel mese scelto. Il numero di ogni fattura apre la fattura nel registro."} da={"Il rimborsato dalle fatture Amazon (PDF importati). Il costo dalla fonte scritta sotto il titolo: consuntivo contabile, file Telepass del mese, fatture Q8 oppure Costo del personale → Parametri."} come={"Differenza = rimborsato − costo. Le note credito vanno nella voce della fattura che stornano. Per il training al posto del costo c'è l'atteso: nuovi somministrati del mese × l'importo per training. La percentuale in piccolo è l'importo sul fatturato Amazon della stessa station nello stesso mese (tutte le righe di fattura, come in Fatturato e nel Conto economico); nel totale, sul fatturato del mese di tutte le station della tabella. Se il mese non ha fatture non c'è percentuale."} perche={"In rosso dove Amazon ha rimborsato meno del costo: è da controllare o contestare."} /> {r.notaCosto}{(() => { const f = fonteCosto(r.voce, r.notaCosto, mese); return f && puoAprire(user, f.href.split("?")[0]) && <> · Fonte del costo: <Link className="underline" href={f.href}>{f.nome}</Link></>; })()}{r.voce === "CARBURANTE" && r.notaCosto.includes("consuntivo") && <> · Attenzione: <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}`}>Carburante e km</Link> usa sempre le fatture Q8 fino all&apos;ultimo giorno fatturato, quindi lì la differenza può essere diversa.</>} · In piccolo sotto gli importi: % del fatturato Amazon della stessa DS nel mese (nel totale, di tutte le DS).</p>
+          {r.voce === "CARBURANTE" && <p className="mt-1 text-sm">Settimana per settimana, sugli stessi giorni fatturati: <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}&sezione=settimane`}>Carburante e km → Settimane</Link>.</p>}
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>DS</th><th className="text-right">{r.voce === "TRAINING" ? "Atteso" : "Nostro costo"}</th><th className="text-right">Rimborsato</th><th className="text-right">Differenza</th>{r.voce === "TRAINING" && <th className="text-right">Giornate</th>}<th>Fatture</th></tr></thead>
@@ -74,7 +110,8 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
               </tbody>
             </table>
           </div>
-        </section>
+        </Esplodi>
+        </div>
       ))}
 
       {[{ y: anno, righe: tutti }, { y: anno - 1, righe: tuttiPrec }].map(({ y, righe: rr }) => (
@@ -104,11 +141,6 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
           {y === anno - 1 && <p className="mt-2 text-xs text-ink-muted">Costi {y} dal consuntivo contabile (Costo Effettivo, CDC 5569; parcheggi = Affitti Amazon), per mese di registrazione: possono esserci sfasamenti di un mese e conguagli.</p>}
         </section>
       ))}
-
-      <section data-scheda="settimane" className="card p-4 md:p-5">
-        <h2 className="text-[19px] font-semibold">Carburante per settimana<Guida cosa={"Il confronto settimana per settimana tra il rimborso carburante di Amazon e la spesa Q8 sta in una pagina sola: Carburante e km → Settimane."} da={"le fatture Amazon (rimborso carburante) e i rifornimenti Q8 caricati in Carburante → Spesa Q8 del mese"} come={"Lì la settimana Amazon si calcola dalla data e i rifornimenti Q8 si contano solo fino all'ultimo giorno fatturato di ogni station. Il costo carburante di questa pagina è uguale solo quando viene dalle fatture Q8: se viene dal consuntivo contabile, lo dice la riga sotto il titolo della voce."} perche={"Un solo conto, così i numeri delle due pagine non si contraddicono."} fonte={{ href: `/fatture-amazon/carburante?mese=${mese}&sezione=settimane`, nome: "Carburante e km → Settimane" }} /></h2>
-        <p className="mt-2 text-sm">Il confronto settimanale rimborso meno Q8 è in <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}&sezione=settimane`}>Carburante e km → Settimane</Link>, mese per mese e allineato ai giorni fatturati.</p>
-      </section>
     </div>
   );
 }

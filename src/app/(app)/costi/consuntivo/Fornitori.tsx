@@ -24,7 +24,7 @@ function ricavo(cdc: string, mese: string, ds: string | null, rm: RicaviMese | n
  * Costi per fornitore dal consuntivo contabile, in Costo del personale → Consuntivo (titolare 15/12/2026: «aggiungi l'elenco per
  * fornitore», nato dalla domanda su dove stesse Sebach, i bagni chimici). Si cerca un nome, si apre il dettaglio.
  */
-export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false }: { cerca: string; fornitore: string | null; cdc: string; mese: string | null; /** resta aperta anche senza ricerca né dettaglio (chi chiude il dettaglio resta nell'elenco) */ aperta?: boolean }) {
+export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false, puoCaricare = false }: { cerca: string; fornitore: string | null; cdc: string; mese: string | null; /** resta aperta anche senza ricerca né dettaglio (chi chiude il dettaglio resta nell'elenco) */ aperta?: boolean; /** può caricare il file della contabilità da cui nasce l'elenco */ puoCaricare?: boolean }) {
   const { righe, anni, mesiPerAnno } = await elencoFornitori(cerca);
   const [rm, gls] = await Promise.all([anni.length ? ricaviPerDsMese(anni).catch(() => null) : null, ricaviGlsMese().catch(() => ({}) as Record<string, number>)]);
   const mesiAnno = (a: number) => Array.from({ length: mesiPerAnno[a] ?? 0 }, (_, i) => `${a}-${String(i + 1).padStart(2, "0")}`);
@@ -47,7 +47,7 @@ export async function Fornitori({ cerca, fornitore, cdc, mese, aperta = false }:
         da={"Il consuntivo contabile (file \"Outsourcing SOLITO\" / \"FO PER VALERIO\") che carichi in Amazon → Rimborsi → «Carica consuntivo contabile»."}
         come={"Costo = accantonato + effettivo delle righe del fornitore, come nel Cruscotto e nel Conto economico. Sotto ogni importo, in piccolo, il peso sul fatturato dello stesso cliente e degli stessi mesi: Amazon = imponibile delle fatture (come i ricavi del Conto economico; DLZ3 con DLZ2, DVN5 e DVN6 con DVN1), GLS = ricavi del consuntivo. Se un mese non è ancora fatturato fino alla fine, la percentuale non c'è. Le righe senza fornitore sono il costo del lavoro dei dipendenti."}
         perche="Per sapere dove sta un fornitore (per esempio i bagni chimici), quanto costa e su quali station, senza aprire il file della contabilità." /></h3>
-      <p className="mb-3 text-sm text-ink-muted">Il consuntivo copre {copre}. In piccolo sotto ogni importo: % del fatturato dello stesso cliente negli stessi mesi.</p>
+      <p className="mb-3 text-sm text-ink-muted">Il consuntivo copre {copre}. In piccolo sotto ogni importo: % del fatturato dello stesso cliente negli stessi mesi.{puoCaricare && <> Manca un mese? <Link className="underline" href="/fatture-amazon/rimborsi/consuntivo">Carica il consuntivo contabile (file FO)</Link>.</>}</p>
       <form action="#fornitori" className="mb-3 flex flex-wrap items-center gap-2">
         {mese && <input type="hidden" name="mese" value={mese} />}
         <input className="input w-64" type="search" name="cerca" defaultValue={cerca} placeholder="Cerca un fornitore, es. Sebach" aria-label="Cerca un fornitore" />

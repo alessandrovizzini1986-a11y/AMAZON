@@ -15,7 +15,10 @@ import { consuntivoEsistente, salvaConsuntivo, salvaConsuntivoCompleto } from ".
 const VOCI = ["CARBURANTE", "PEDAGGI", "PARCHEGGI"] as const;
 const eur = (v: number | undefined) => (v === undefined ? "—" : v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-export function ConsuntivoClient() {
+/** Dove si vedono i numeri appena salvati, in fila. `{mese}` = l'ultimo mese del file. */
+export type DoveSiVede = { href: string; nome: string };
+
+export function ConsuntivoClient({ dopo }: { /** le pagine che usano questo file, solo quelle che chi carica può aprire */ dopo: DoveSiVede[] }) {
   const [file, setFile] = useState<{ nome: string; m: unknown[][] } | null>(null);
   const [anno, setAnno] = useState<number>(new Date().getFullYear() - 1);
   const [righe, setRighe] = useState<RigaConsuntivo[]>([]);
@@ -26,7 +29,7 @@ export function ConsuntivoClient() {
   const [esist, setEsist] = useState<Awaited<ReturnType<typeof consuntivoEsistente>> | null>(null);
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [fatto, setFatto] = useState<string | null>(null);
+  const [fatto, setFatto] = useState<{ testo: string; mese: string | null } | null>(null);
   // un file senza importi di Amazon e senza voci di GLS si vede lo stesso, ma non c'è niente da salvare e niente da perdere
   const salvabile = righe.length > 0 || !!completo?.righe.length;
   const daConfermare = useDaConfermare<HTMLElement>(!!file && salvabile, !!file);
@@ -61,7 +64,8 @@ export function ConsuntivoClient() {
     try {
       const tutto = completo?.righe.length ? await salvaConsuntivoCompleto({ anno, nomeFile: file.nome, righe: completo.righe }) : null;
       const r = righe.length ? await salvaConsuntivo({ anno, nomeFile: file.nome, righe }) : null;
-      setFatto(`Salvati i mesi del ${anno}: ${tutto ? `${tutto.righe} voci di costo e ricavo su ${tutto.mesi} mesi (Amazon e GLS) per il Cruscotto` : "nessuna voce completa"}${r ? `; ${r.righe} importi di carburante, pedaggi e parcheggi per i Rimborsi` : ""}.`);
+      const ultimo = Math.max(0, ...(completo?.mesi ?? []), ...righe.map((x) => x.mese));
+      setFatto({ mese: ultimo ? `${anno}-${String(ultimo).padStart(2, "0")}` : null, testo: `Salvati i mesi del ${anno}: ${tutto ? `${tutto.righe} voci di costo e ricavo su ${tutto.mesi} mesi (Amazon e GLS) per il Conto economico e il Cruscotto` : "nessuna voce completa"}${r ? `; ${r.righe} importi di carburante, pedaggi e parcheggi per i Rimborsi` : ""}.` });
       setFile(null); setRighe([]); setEsist(null); setCompleto(null);
     } catch (e) { setMsg((e as Error).message); } finally { setLavoro(false); }
   };
@@ -73,7 +77,12 @@ export function ConsuntivoClient() {
       <Dropzone riservato titolo="Consuntivo contabile" tipi={["consuntivo"]} aiuto="consuntivo.file" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
         testo={<>Trascina il file della contabilità: <b>Outsourcing SOLITO del mese di …</b> (foglio SOLITO) o <b>MM_AA_FO_PER_VALERIO</b> (foglio Outsourcing). Il file non si salva: il sito tiene le somme per mese, DS, tipo di costo e fornitore, senza note e senza nomi di dipendenti.</>} />
       {msg && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{msg}</p>}
-      {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ {fatto} <Link className="underline" href="/fatture-amazon/rimborsi">Apri Rimborsi</Link></p>}
+      {fatto && (
+        <div role="status" className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">
+          <p>✓ {fatto.testo}</p>
+          {dopo.length > 0 && <p className="mt-1.5">Adesso guarda: {dopo.map((d, i) => <span key={d.nome}>{i > 0 && " · "}<Link className="underline" href={d.href.replace("{mese}", fatto.mese ?? "")}>{d.nome}</Link></span>)}</p>}
+        </div>
+      )}
       {file && (
         <section ref={daConfermare} tabIndex={-1} className={`card scroll-mt-24 p-4 outline-none md:p-5 ${salvabile ? "border-2 border-warn" : ""}`}>
           {salvabile ? <NonAncoraSalvato bottone={`Salva il consuntivo ${anno}`} />
