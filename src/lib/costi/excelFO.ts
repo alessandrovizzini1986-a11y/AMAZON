@@ -15,7 +15,7 @@ export type InputFO = {
   carburante: Record<string, number> | null;
   noleggi: CellaNoleggio[];
   telepass: Record<string, number> | null;
-  ztl: { importo: number; permessi: number } | null;
+  ztl: { importo: number; permessi: number } | null; /** i permessi salvati non si sono letti: non è «il file non c'è» */ ztlNonLetto?: boolean;
   /** riga 60: € straordinari, supplementari, ore dom/festive e festività non godute SIC del mese per DS, a costo SIC (€/h SIC × oneri) */
   accStraord: Record<string, number> | null;
   /** riga 61: saving ferie/ROL/ExF SIC del mese per DS */
@@ -69,11 +69,11 @@ export function excelFO(x: InputFO): ExcelJS.Workbook {
   for (const riga of [6, 9, 10, 11, 12, 13, 14, 15, 16, 17]) {
     const celle = x.noleggi.filter((c) => c.riga === riga);
     for (const c of celle) set(`${COL[DS_FO.indexOf(c.station as never)]}${riga}`, c.importo, eur, true);
-    if (celle.length) set(`K${riga}`, `flotta: canone €/mese pro-rata sui giorni del mese, sostitutivi esclusi (${celle.reduce((s, c) => s + c.mezzi, 0)} mezzi${riga === 17 ? ": " + [...new Set(celle.flatMap((c) => c.societa))].join(", ") : ""})`);
+    if (celle.length) set(`K${riga}`, `flotta: canone €/mese per i giorni a noleggio nella station, sostitutivi esclusi (${celle[0].mezziRiga} mezzi${riga === 17 ? ": " + [...new Set(celle.flatMap((c) => c.societa))].join(", ") : ""})`);
   }
   perDs(53, x.telepass, "Telepass: pedaggi, parcheggi e Area C del mese per DS (Telepass e carburante → Telepass)");
   if (x.ztl) { set("E55", x.ztl.importo, eur, true); set("K55", `ZTL Rimini/Cesena su DER2: ${x.ztl.permessi} permessi richiesti nel mese`); }
-  else set("K55", "ZTL Rimini/Cesena: carica il file TARGHE_ZTL per compilarla");
+  else set("K55", x.ztlNonLetto ? "ZTL Rimini/Cesena: il sito non è riuscito a leggere i permessi salvati. Rifai il foglio" : "ZTL Rimini/Cesena: carica il file TARGHE_ZTL per compilarla");
   DS_FO.forEach((_, i) => { set(`${COL[i]}58`, x.wind, eur, true); set(`${COL[i]}59`, x.elmec, eur, true); });
   perDs(60, x.accStraord, "SIC: straordinari, supplementari, ore dom/festive e festività non godute del mese a costo SIC (€/h SIC × oneri)", "M");
   perDs(61, x.accFerie, "SIC: saving ferie (gg × Saving FE) + ROL e ExF (h × costo rateo) con l'ultima anagrafica CDL", "M");

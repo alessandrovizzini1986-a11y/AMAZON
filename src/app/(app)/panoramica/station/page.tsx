@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
-import { etichettaMese } from "@/lib/mesi";
+import { etichettaMese, periodoMesi } from "@/lib/mesi";
 import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { NOME_VOCE, costiDaDisegnare, mesePieno, partiCosto, posto, postoScritto, ultimiPieni, variazionePct } from "@/domain/panoramica";
@@ -11,7 +11,7 @@ import { BarraParti, BarrePezzi, LineeMese, StrisciaConfronto, VediNumeri, type 
 import { fmt, type Formato } from "@/components/panoramica/formati";
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Porte, Riquadro, Testa, Variazione } from "@/components/panoramica/Pezzi";
-import { eur, ggmm, infoMese, margineScritto, meseCorto, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
+import { eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -106,8 +106,8 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
   const idSt = d.idStation[ds];
   const conto = (mese?: string | null) => `/conto-economico?${mese ? `mese=${mese}&` : ""}ds=${ds}`;
   const hrefMezzi = idSt ? `/vehicles?station=${idSt}` : "/vehicles";
-  const periodoPers = d.persone.mesiPersonale.length ? (d.persone.mesiPersonale.length === 1 ? meseNome(d.persone.mesiPersonale[0]) : `${meseCorto(d.persone.mesiPersonale[0])}–${meseCorto(d.persone.mesiPersonale.at(-1)!)}`) : undefined;
-  const periodoMezzi = d.mezzi.mesiMezzi.length ? (d.mezzi.mesiMezzi.length === 1 ? meseNome(d.mezzi.mesiMezzi[0]) : `${meseCorto(d.mezzi.mesiMezzi[0])}–${meseCorto(d.mezzi.mesiMezzi.at(-1)!)}`) : undefined;
+  const periodoPers = periodoMesi(d.persone.mesiPersonale, true) || undefined;
+  const periodoMezzi = periodoMesi(d.mezzi.mesiMezzi, true) || undefined;
   const cpp = s.costoPaccoDs[ds] ?? null;
 
   // dove sta la station tra le altre: una riga per misura, tutte le station sulla stessa linea
@@ -145,7 +145,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
   const frase = [
     !ultimo ? `${ds} non ha ancora un mese pieno: i numeri dei soldi qui sotto sono parziali.` : `A ${meseNome(ultimo.mese)} ${ds} ha reso ${ultimo.stato === "stima" ? "circa " : ""}${eur(ultimo.margine)} su ${eur(ultimo.ricavi)} di ricavi (${pct(ultimo.marginePct)})${postoMargine && postoMargine.su > 1 ? `: per margine è ${postoMargine.posto}ª su ${postoMargine.su}` : ""}.`,
     r && r.pct !== null ? `Questa settimana le rotte, tutti i tipi insieme, sono ${r.pct === 0 ? "in linea con il forecast" : `${r.pct > 0 ? "sopra" : "sotto"} il forecast del ${pct(Math.abs(r.pct))}`}.` : null,
-    p ? `Ha ${num(p.inForza)} persone${f ? ` e ${num(f.disponibili)} furgoni che possono uscire` : ""}${man && man.mancano ? `; per le rotte previste mancano ${num(man.mancano)} persone` : ""}${f && f.liberi !== null && f.liberi < 0 ? `; nella settimana più carica mancano ${num(-f.liberi)} furgoni` : ""}.` : null,
+    p ? `Ha ${num(p.inForza)} persone${f ? ` e ${num(f.disponibili)} furgoni che possono uscire` : ""}${man && man.mancano ? `; per le rotte previste mancano ${num(man.mancano)} persone` : ""}${f && f.liberi !== null && f.liberi < 0 ? `; nel giorno più pieno, da oggi in avanti, mancano ${num(-f.liberi)} furgoni` : ""}.` : null,
     g?.giudizio ? `Amazon la giudica ${g.giudizio} (settimana ${sett(settQ!)}).` : null,
   ].filter(Boolean).join(" ");
 
@@ -171,7 +171,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
         <NumeroGrande etichetta="Furgoni che possono uscire, oggi" valore={f ? num(f.disponibili) : null} info={f ? { stato: "definitivo", periodo: "oggi", fonte: "Mezzi" } : { stato: "mancante" }}
           sotto={f ? <>{f.rottaMax !== null ? <>rotta massima {num(f.rottaMax)} · </> : null}{f.liberi !== null ? (f.liberi < 0 ? <>mancano {num(-f.liberi)} · </> : <>{num(f.liberi)} {f.liberi === 1 ? "libero" : "liberi"} · </>) : null}{num(f.officina)} in officina</> : undefined}
           href={hrefMezzi} vai="Apri i mezzi della station"
-          guida={<Guida cosa="I furgoni della station che oggi possono fare una rotta, contro la rotta massima prevista." da="Mezzi e forecast" come="In servizio, più i sostitutivi solo se coprono un mezzo segnato in officina (non si sommano). Liberi = furgoni che possono uscire meno il giorno con più rotte delle prossime settimane di forecast." perche="Dice se servono altri furgoni o se se ne possono restituire." />} />
+          guida={<Guida cosa="I furgoni della station che oggi possono fare una rotta, contro la rotta massima prevista." da="Mezzi e forecast" come="In servizio, più i sostitutivi solo se coprono un mezzo segnato in officina (non si sommano). Liberi = furgoni che possono uscire meno il giorno con più rotte da oggi in avanti, in questa settimana e nelle due dopo." perche="Dice se servono altri furgoni o se se ne possono restituire." />} />
       </div>
 
       <Riquadro id="confronto" domanda={`Dove sta ${ds} tra le altre station?`} risposta="Una riga per misura: ogni punto è una station, quello blu è questa. Ogni riga ha la sua scala, dal valore più basso al più alto. Chi non ha il dato non ha il punto."
@@ -201,7 +201,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Riquadro domanda={`${ds} ha persone e furgoni per le rotte?`} risposta="Se la barra arriva oltre il segno scuro, bastano."
-          guida={<Guida cosa="Le persone in forza contro quelle che servono per le rotte previste, e i furgoni che possono uscire contro la rotta massima." da="Persone per le rotte, Mezzi e forecast" come="Ne servono = rotte previste × persone per rotta di oggi, nella settimana con il buco più grande. Rotta massima = il giorno con più furgoni fuori nelle prossime settimane di forecast." perche="Sono le due cose che fermano una rotta: chi la guida e con che cosa." />}
+          guida={<Guida cosa="Le persone in forza contro quelle che servono per le rotte previste, e i furgoni che possono uscire contro la rotta massima." da="Persone per le rotte, Mezzi e forecast" come="Ne servono = rotte previste × persone per rotta di oggi, nella settimana con il buco più grande. Rotta massima = il giorno con più furgoni fuori da oggi in avanti, in questa settimana e nelle due dopo." perche="Sono le due cose che fermano una rotta: chi la guida e con che cosa." />}
           approfondisci={[{ href: "/personale-fabbisogno", testo: "Persone per le rotte" }, { href: "/cruscotto#rm", testo: "Rotta massima per station" }, { href: hrefMezzi, testo: "I mezzi della station" }]}>
           {p && <BarrePezzi largoNome={64} descrizione={`Persone in forza a ${ds} e persone che servono`} serie={[{ nome: "SIC", colore: COLORI.blu }, { nome: "STD", colore: COLORI.arancio }]} segnoNome={man && man.mancano !== null && man.necessari !== null ? "ne servono" : undefined}
             righe={[{ nome: "Persone", parti: [p.sic, p.std], segno: man && man.mancano !== null ? man.necessari : null, href: "/personale-fabbisogno", dopo: !man ? undefined : man.mancano === null ? "senza previsione" : man.mancano ? `mancano ${num(man.mancano)}` : man.rinnovi ? `${num(man.rinnovi)} rinnovi` : "bastano", nota: man && man.mancano !== null ? `In forza ${num(p.inForza)}, ne servono ${num(man.necessari) ?? "—"} nella settimana del ${ggmm(man.settimana)}; rinnovi che servono come minimo: ${num(man.rinnovi)}` : undefined }]} />}

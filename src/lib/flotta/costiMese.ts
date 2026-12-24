@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getConfigStringArray } from "@/lib/config";
 import { STATI_FUORI_FLOTTA } from "@/domain/flotta/stati";
 import { annoPrima, confronto, mesePrima, nomeMese, quotePerAppalto, splitCosti, type Appalto, type Confronto, type RigaCosto } from "@/domain/flotta/costiMese";
-import { lettoreStation, nelMese, storiaConNote } from "@/domain/flotta/spostamenti";
+import { lettoreStation, nelMese, periodiDelMezzo, storiaConNote } from "@/domain/flotta/spostamenti";
 
 /** Mese di oggi a Roma (AAAA-MM). */
 export const meseDiOggi = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 7);
@@ -23,8 +23,8 @@ export type CostiDelMese = {
 
 /**
  * Il costo del mese com'è adesso (di base il mese in corso): ogni mezzo conta per i giorni in cui è a noleggio nel mese e,
- * giorno per giorno, per l'appalto della station in cui era (`quotePerAppalto`; i giorni degli spostamenti dalle note:
- * `storiaConNote`). Dentro ci sono i mezzi in flotta (fino a fine mese) e quelli cessati nel mese, fino al giorno della
+ * giorno per giorno, per l'appalto della station in cui era (`periodiDelMezzo`, la stessa regola del Conto economico e del
+ * foglio F.O.). Dentro ci sono i mezzi in flotta (fino a fine mese) e quelli cessati nel mese, fino al giorno della
  * cessazione; i sostitutivi no. Un mezzo cessato senza nessuna data non si può contare.
  */
 export async function costiDelMese(mese: string = meseDiOggi()): Promise<CostiDelMese> {
@@ -43,11 +43,11 @@ export async function costiDelMese(mese: string = meseDiOggi()): Promise<CostiDe
   const voci = veicoli.flatMap((v) => {
     const storia = v.stationHistory.map((h) => ({ station: h.station.code, da: giorno(h.fromDate)!, a: giorno(h.toDate) }));
     const letta = storiaConNote(storia, v.note, stationDi);
-    const quote = quotePerAppalto(mese, { dismesso: v.stato === "DISMESSO", inizio: giorno(v.contrattoDataInizio), fine: giorno(v.contrattoDataFine), storia }, letta.periodi, v.station.code, eAmazon);
+    const base = { compagnia: v.leasingCompany, canone: v.canoneMese === null ? null : Number(v.canoneMese), stimato: /canone stimato/i.test(v.note ?? "") };
+    const quote = quotePerAppalto(mese, periodiDelMezzo({ stato: v.stato, compagnia: v.leasingCompany, canone: base.canone ?? 0, inizio: giorno(v.contrattoDataInizio), fine: giorno(v.contrattoDataFine), station: v.station.code, note: v.note, storia }, stationDi), eAmazon);
     if (quote.AMAZON > 0 && quote.GLS > 0) { spostati++; if (letta.usati.some((u) => u.dal.startsWith(mese))) spostatiDaNota++; }
     // una nota non usata interessa questa tabella solo se è di questo mese e parla di un passaggio tra i due appalti
     if (quote.AMAZON + quote.GLS > 0 && letta.nonUsati.some((x) => nelMese(x, mese) && eAmazon(x.prima) !== eAmazon(x.dopo ?? v.station.code))) nonUsate.push({ targa: v.targa, station: v.station.code, nota: (v.note ?? "").slice(0, 160) });
-    const base = { compagnia: v.leasingCompany, canone: v.canoneMese === null ? null : Number(v.canoneMese), stimato: /canone stimato/i.test(v.note ?? "") };
     return (["AMAZON", "GLS"] as const).filter((ap) => quote[ap] > 1e-9).map((ap) => ({ ...base, amazon: ap === "AMAZON", quota: Math.min(1, quote[ap]) }));
   });
   return { righe: splitCosti(voci), spostati, spostatiDaNota, nonUsate };

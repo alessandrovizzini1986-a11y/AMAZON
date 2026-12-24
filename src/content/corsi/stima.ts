@@ -165,7 +165,7 @@ In una riga sola: **mese intero = totale ÷ giorno della stima × giorni del mes
 **Sul sito**
 
 1. Controlla il **mese** in alto.
-2. Guarda il riquadro **Cosa serve**: i tracking SIC e STD devono essere **7 su 7**. Quelli caricati per la verifica ci sono già. Se ne manca uno, trascinalo nel riquadro.
+2. Guarda il riquadro **Cosa serve**: deve dire **Tracking 14 su 14** (7 SIC e 7 STD). Quelli caricati per la verifica ci sono già. Se ne manca uno, caricalo in **Presenze → Archivio file** con il collegamento del riquadro: quando torni la pagina lo vede da sola.
 3. Trascina il file **presenze GLS Delivery** del mese (cartella GLS › 04-PRESENZE, solo il file _Delivery). Se la pagina l'ha già aperto da sola, controlla solo la data.
 4. In **Stima fino al giorno** scrivi l'ultimo giorno che i tracking coprono **per intero**: di solito la domenica appena passata.
 5. Premi **Calcola la stima**. Compaiono i tre totali (Amazon SIC, Amazon STD, GLS) e le ore per station.
@@ -197,7 +197,7 @@ Il file è qui: ${PERCORSO}.
       esercizi: [
         g("a", scelta("Oggi è lunedì 16. I tracking sono compilati fino a domenica 15. Che giorno scrivi in «Stima fino al giorno»?", ["16", "15", "30"], 1, "Si mette l'ultimo giorno coperto per intero dai tracking: domenica 15."),
           scelta("Oggi è lunedì 19. I tracking sono compilati fino a domenica 18. Che giorno scrivi in «Stima fino al giorno»?", ["18", "19", "31"], 0, "Si mette l'ultimo giorno coperto per intero dai tracking: domenica 18.")),
-        g("b", scelta("Il riquadro «Cosa serve» dice «Tracking STD: 6 su 7 — mancano DLO5». Cosa fai?", ["Calcolo lo stesso e mando", "Recupero il tracking STD di DLO5, lo trascino e poi calcolo", "Scrivo le ore di DLO5 a mano"], 1, "Senza quel tracking il totale STD non conta una station intera: prima si aggiunge il file.")),
+        g("b", scelta("Il riquadro «Cosa serve» dice «Tracking 13 su 14: manca DLO5 STD». Cosa fai?", ["Calcolo lo stesso e mando", "Recupero il tracking STD di DLO5, lo carico in Presenze → Archivio file e poi calcolo", "Scrivo le ore di DLO5 a mano"], 1, "Senza quel tracking il totale STD non conta una station intera: prima si aggiunge il file.")),
         g("c", scelta("Come porti il foglio scaricato dentro il file Stima Costi?", ["Copio e incollo le celle una per una", "Tasto destro sulla linguetta → Sposta o copia → scelgo il file, in fondo, con «Crea una copia»", "Rinomino il file scaricato"], 1, "Con Sposta o copia il foglio entra nel file con formule e colori, senza incollare niente a mano.")),
         g("d", scelta("Nel foglio la colonna di DLZ2 è tutta a zero. Cosa vuol dire?", ["Che a DLZ2 non ha lavorato nessuno", "Quasi certamente manca il tracking di DLZ2: lo aggiungo e ricalcolo", "Che va bene così"], 1, "Una station tutta a zero vuol dire quasi sempre che manca il file: si aggiunge e si ricalcola."),
           scelta("Dopo il calcolo compare la scritta «Stima incompleta». Cosa fai?", ["La ignoro", "Leggo cosa manca, aggiungo il file e ricalcolo", "Aumento i totali a occhio"], 1, "La scritta dice quali file mancano: i totali non li comprendono finché non li aggiungi.")),

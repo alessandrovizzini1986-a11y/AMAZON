@@ -12,7 +12,7 @@
  * STD — ore del mese M dalla griglia (persone STD in anagrafica) × tariffe ADIT, con stimaStd.
  */
 import type { RigaCDL } from "@/domain/costi/anagrafica";
-import type { Festivo } from "@/domain/costi/festivi";
+import { ultimoLavorativo, type Festivo } from "@/domain/costi/festivi";
 import type { ParametriSic } from "@/domain/costi/sic";
 import { stimaStd, type OreStation, type ParametriStd, type StimaStdStation } from "@/domain/costi/std";
 import type { TariffeStd } from "@/domain/costi/adit";
@@ -21,6 +21,8 @@ import { trovaCDL } from "@/domain/costi/anagrafica";
 import { attivoNel, totVoce, type PersonaAnagraficaGls, type PersonaGrigliaGls, type PresenzeGls } from "./presenze";
 
 export const STATION_GLS = "GLS";
+/** I costi di GLS sono stati salvati con la busta stimata? Lo dice la nota del salvataggio («payroll 11/2026» o «stima busta dalle presenze»); senza nota non si sa, e non si dice. */
+export const bustaStimata = (nota: string | null | undefined): boolean => !!nota && !/payroll/i.test(nota);
 export const CDC_GLS = 5565;
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -48,12 +50,8 @@ export function presenzeFermeAl(p: Pick<PresenzeGls, "mese" | "griglia">, festiv
   const voci = ["Ordinarie", "Notturno", "Straordinari", "Straordinari notturni"] as const;
   let ultimo = "";
   for (const x of p.griglia) for (const v of voci) for (const [d, ore] of Object.entries(x.voci[v] ?? {})) if (ore > 0 && d > ultimo) ultimo = d;
-  const chiusi = new Set(festivi.filter((f) => f.station === "TUTTE" || f.station === STATION_GLS).map((f) => f.data));
-  for (let g = Number(ultimoGiorno(p.mese).slice(8)); g > 0; g--) {
-    const d = `${p.mese}-${String(g).padStart(2, "0")}`;
-    if (!isWeekend(d) && !chiusi.has(d)) return ultimo >= d ? null : ultimo;
-  }
-  return null;
+  const fine = ultimoLavorativo(p.mese, STATION_GLS, festivi);
+  return !fine || ultimo >= fine ? null : ultimo;
 }
 
 const lavoraIl = (p: PersonaGrigliaGls | undefined, d: string) => !!p && ((p.voci.Ordinarie?.[d] ?? 0) + (p.voci.Straordinari?.[d] ?? 0) + (p.voci["Straordinari notturni"]?.[d] ?? 0)) > 0;

@@ -53,7 +53,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/gls/giornata", label: "Giornata tipo dell'autista GLS", short: "Giornata tipo", icon: "dashboard", perm: "users.manage", descr: "a che ora arriva, parte, consegna, ritira e rientra un autista di GLS, per tipo di mezzo", sez: "gls" },
       { href: "/gls/file", label: "File GLS", short: "File", icon: "import", perm: "forecast.view", descr: "carica i file del giorno di Castel Maggiore (mandato, consegne, ritiri, pannello, log, report, forecast): cosa manca e l'archivio degli originali" },
       { href: "/costi/gls/mandati", label: "Mandati GLS", short: "Mandati", icon: "receipt", perm: "costi.view", descr: "il mandato E3 del mese: rotte, giri, consegne, ritiri e sanzioni di GLS" },
-      { href: "/costi/gls", label: "Costi GLS", short: "Costi", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox" },
+      { href: "/costi/gls", label: "Costi GLS", short: "Costi", icon: "euro", perm: "costi.view", descr: "quanto costa il personale di Castel Maggiore nel mese, e i fogli da mandare" },
       // titolare 23/12/2026: «quanto mi costa un pacco GLS? Affidato e consegnato, le stesse cose che vedo con Amazon»
       { href: "/gls/pacco", label: "Costo per pacco GLS", short: "Costo per pacco", icon: "euro", perm: "costi.view", descr: "quanto costa e quanto rende un pacco affidato e un pacco consegnato di GLS, mese per mese" },
       { href: "/presenze/gls", label: "Presenze GLS", short: "Presenze", icon: "presenze", perm: "presenze.view", descr: "file presenze, Zucchetti, log e timbrature (badge, Badgebox) di Castel Maggiore; malattie e certificati" },
@@ -460,6 +460,13 @@ export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
   }));
   return [...voci, ...interne, { href: "/account", label: "Il mio account", icon: "user", descr: "nome, password e dati di accesso", gruppo: "Account" }];
 }
+
+/**
+ * Gli indirizzi delle pagine che una persona apre davvero, per non proporle di portare un file dove verrebbe rimandata indietro:
+ * le stesse della ricerca. File GLS fa eccezione, perché la apre chi è in un elenco e non chi ha un permesso (`apreFileGls`).
+ */
+export const pagineApribili = (user: { role: Role; nascosti?: string[]; fuoriMenu?: string[]; superAdmin?: boolean }, fileGls: boolean): string[] =>
+  [...pagineCercabili(user.role, nascostiElenchi(user)).map((p) => p.href).filter((h) => h !== "/gls/file"), ...(fileGls ? ["/gls/file"] : [])];
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 

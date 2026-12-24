@@ -35,6 +35,6 @@ describe("altri costi di Amazon nel Conto economico", () => {
     expect(dati).toContain("altriCostiAmazon(contAmazon)");
     expect(dati).not.toContain('altri: { valore: null, fonte: "" }');
     expect(dati).toContain("altri costi (media dei mesi con la contabilità)");
-    expect(readFileSync("src/lib/conto/perRotta.ts", "utf8")).toContain("riga.costi.altri.valore === null ? {} : { altri: riga.costi.altri.valore }");
+    expect(readFileSync("src/domain/conto/perRotta.ts", "utf8")).toContain("c.altri.valore === null ? {} : { altri: c.altri.valore }");
   });
 });

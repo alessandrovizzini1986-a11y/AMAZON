@@ -23,6 +23,8 @@ export function rispostaDaFare(x: {
   /** lavori finiti che hanno ancora qualcosa di aperto (richieste, fatture da prendere) */
   resta: boolean;
   avvisiUrgenti: number;
+  /** i lavori senza passi da fare di cui il sito non sa se sono finiti: non sono aperti, ma nemmeno «nessun lavoro aperto» */
+  incerti?: readonly string[];
 }): PezzoFrase[] {
   const d = x.decisioni, cose: PezzoFrase[][] = [];
   if (d?.quante) cose.push([{ testo: conta(d.quante, "una cosa da decidere", "cose da decidere"), href: "#decisioni" }, ...(d.urgenti ? [{ testo: ` (${conta(d.urgenti, "una urgente", "urgenti")})`, urgente: true }] : [])]);
@@ -36,7 +38,7 @@ export function rispostaDaFare(x: {
     out.push({ testo: "." });
   }
   // quello che non c'è si dice solo se si è letto tutto, e mai accanto a un avviso urgente
-  const vuota = !!d && !d.quante && !d.nonLette.length, nienteDaDecidere = vuota && !d.senzaDato, nessunLavoro = !x.lavoriAperti && !x.lavoriNonLetti;
+  const vuota = !!d && !d.quante && !d.nonLette.length, nienteDaDecidere = vuota && !d.senzaDato, nessunLavoro = !x.lavoriAperti && !x.lavoriNonLetti && !x.incerti?.length;
   const vuoti = x.avvisiUrgenti ? [] : [...(nienteDaDecidere ? ["niente da decidere"] : []), ...(nessunLavoro ? [x.resta ? "i lavori sono fatti, ma resta qualcosa di aperto" : "nessun lavoro aperto"] : [])];
   if (vuoti.length) { const f = vuoti.join(" e "); out.push({ testo: `${out.length ? " " : ""}${f[0].toUpperCase()}${f.slice(1)}.` }); }
   if (vuota && d.senzaDato && !x.avvisiUrgenti) out.push({ testo: `${out.length ? " " : ""}${NIENTE_NEI_CONTROLLI_FATTI}: ` }, { testo: sonoSenzaDato(d.senzaDato), href: "/controlli" }, { testo: "." });
@@ -44,6 +46,7 @@ export function rispostaDaFare(x: {
   const nonSo = [
     ...(d === null ? ["Le decisioni non riesco a leggerle adesso."] : d?.nonLette.length ? [`Le decisioni ${possonoEsserePiu(d.nonLette)}.`] : []),
     ...(x.lavoriNonLetti ? ["Di qualche lavoro non riesco a leggere a che punto è."] : []),
+    ...(x.incerti?.length ? [`Non so dirti se è tutto fatto: ${x.incerti.join(", ")}.`] : []),
   ].join(" ");
   if (nonSo) out.push({ testo: `${out.length ? " " : ""}${nonSo}` });
   return out;

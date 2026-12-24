@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
-import { getConfigStringArray } from "@/lib/config";
 import { audit } from "@/lib/audit";
 import { festiviAnno } from "@/domain/costi/festivi";
 import { classificaTesto, decodificaGls } from "@/domain/gls/lettoriTxt";
 import { CASELLE, DA_QUANDO_GLS, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, chiaveAssente, eCumulativo, eDiUnGiorno, erroreAssente, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, ultimiGiorniAttesi, type Casella, type GiornoFile, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
 import { addGiorni } from "@/lib/costo-pacco/periods";
 import { mesiTra } from "@/lib/mesi";
+import { puoCaricareGls } from "./accesso";
 import { importaMandato } from "./mandati";
 import { leggiFileGls, type Letto } from "./leggiFile";
 import { personeGlsNote } from "./autisti";
@@ -24,11 +24,6 @@ import { personeGlsNote } from "./autisti";
  * entra nei numeri finché il titolare non lo conferma.
  */
 
-/** Chi carica i file di GLS: il titolare e gli utenti di AppConfig `gls.file.utenti` (deciso dal titolare il 23/12/2026). */
-export async function puoCaricareGls(user: Pick<SessionUser, "id" | "superAdmin">): Promise<boolean> {
-  if (user.superAdmin) return true;
-  return (await getConfigStringArray("gls.file.utenti").catch(() => [] as string[])).includes(user.id);
-}
 export async function requireFileGls(): Promise<SessionUser> {
   const user = await requireUser();
   if (!(await puoCaricareGls(user))) redirect("/");
@@ -219,6 +214,13 @@ export async function ultimiFileGls(oggi: string): Promise<GiornoFile[]> {
   // tre settimane bastano sempre per sette giorni attesi, anche con i festivi di fine anno
   const { presenti, conFile, assenti } = await leggiCaselle(addGiorni(oggi, -21), oggi), anno = Number(oggi.slice(0, 4));
   return caselleDeiGiorni(ultimiGiorniAttesi(oggi, conFile, new Set([...festiviGls(anno - 1), ...festiviGls(anno)])), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+}
+
+/** I giorni attesi di un mese che non hanno il mandato (e che nessuno ha segnato «non c'è»), per i passi del mese di GLS: la stessa regola di File GLS. */
+export async function giorniSenzaMandato(mese: string, oggi: string): Promise<string[]> {
+  const { presenti, conFile, assenti } = await leggiCaselle(`${mese}-01`, `${mese}-31`);
+  const giorni = caselleDeiGiorni(giorniAttesi(mese, oggi, conFile, festiviGls(Number(mese.slice(0, 4)))), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+  return giorni.filter((g) => g.manca.includes("MANDATO")).map((g) => g.giorno);
 }
 
 /** Le caselle di tutti i giorni attesi dal giorno da cui i file di GLS si contano (o da `da`, se è dopo) fino a ieri, per il registro di completezza. */

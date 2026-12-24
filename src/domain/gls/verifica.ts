@@ -11,6 +11,7 @@
 import { at, isoOf, num, text, weekday, type Cell, type SheetGrid } from "@/domain/presenze/grid";
 import { normCf } from "@/domain/costi/anagrafica";
 import { MESI_IT, leggiAnagraficaGls } from "./presenze";
+import { NOME_BADGEBOX } from "./badgebox";
 
 const s = (v: Cell) => text(v).trim();
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -520,7 +521,7 @@ export function riepilogoVerificaGls(e: EsitoVerificaGls) {
 /** Elenco da mandare o da tenere: una riga per richiesta, apribile con Excel. */
 export function csvVerificaGls(e: EsitoVerificaGls): string {
   const r = [["Area", "Cosa", "Persona", "SIC/STD", "Giorno", "Dettaglio"]];
-  const AREE: Record<AreaGls, string> = { PRESENZE: "Presenze", ZUCCHETTI: "Zucchetti", LOG: "Log giornaliero", MALATTIA: "Malattia e certificati", TIMBRATURE: "Timbrature" };
+  const AREE: Record<AreaGls, string> = { PRESENZE: "Presenze", ZUCCHETTI: "Zucchetti", LOG: "Log giornaliero", MALATTIA: "Malattia e certificati", TIMBRATURE: NOME_BADGEBOX };
   for (const x of e.richieste) r.push([AREE[AREA[x.codice]], TITOLO[x.codice], x.nome, x.tipo, x.data ? `${x.data.slice(8, 10)}/${x.data.slice(5, 7)}/${x.data.slice(0, 4)}` : "", x.breve]);
   return "﻿" + r.map((y) => y.map((v) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(";")).join("\r\n");
 }

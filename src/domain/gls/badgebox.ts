@@ -8,6 +8,8 @@ import { at, num, text, type Cell, type SheetGrid } from "@/domain/presenze/grid
 import { normCf } from "@/domain/costi/anagrafica";
 import { totVoce, type PersonaAnagraficaGls, type PersonaGrigliaGls } from "./presenze";
 
+/** Il nome di questo file in tutto il sito: l'app si chiama Badgebox, dentro ci sono le timbrature (ordine del sito, 24/12/2026). */
+export const NOME_BADGEBOX = "Badgebox (timbrature)";
 export const GRUPPO_GLS = "GLS - Castel Maggiore (BO)";
 
 export type PersonaBadgebox = { cf: string; nome: string; gruppo: string; ore: Record<string, number> };

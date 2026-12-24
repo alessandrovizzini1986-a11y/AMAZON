@@ -12,7 +12,6 @@ import { puoAprire } from "@/components/navModel";
 import { db } from "@/lib/db";
 import { contoEconomico } from "@/lib/conto/dati";
 import type { RigaPayroll } from "@/domain/costi/payroll";
-import { puoCaricareGls } from "@/lib/gls/file";
 import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +36,8 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   const tStd = adit.length ? tariffeDaAdit(adit.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
   // noleggi della flotta GLS per riga del foglio F.O. GLS (canone pro-rata, sostitutivi esclusi)
   const per = new Map<number, CellaNoleggioGls>();
-  for (const m of fo.mezzi.filter((x) => x.station === "GLS")) {
-    const qq = quotaCanone(m, mese);
+  for (const m of fo.mezzi) {
+    const qq = quotaCanone(m, mese, "GLS");
     if (!qq) continue;
     const riga = rigaNoleggioGls(m.leasingCompany);
     const c = per.get(riga) ?? { riga, importo: 0, mezzi: 0, societa: [] };
@@ -48,18 +47,22 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   }
   const chiaveGls = (o: Record<string, number> | undefined) => (o ? Object.entries(o).filter(([k]) => k.toUpperCase().startsWith("GLS")).reduce((a, [, v]) => a + v, 0) : null);
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, Number(mese.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
+  // chi timbra si controlla nella Verifica GLS; chi non la può aprire tiene qui il controllo
+  const puoVerifica = puoAprire(user, "/presenze/gls");
+  // il payroll si carica in Consuntivo; chi non lo può aprire (la voce «Costo del personale» nascosta) lo trascina qui
+  const puoConsuntivo = puoAprire(user, "/costi/consuntivo");
   const pulsanti = pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Mandati GLS: rotte e volumi" }, { href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/gls/pacco", nome: "Quanto costa un pacco di GLS" }]);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/gls" title="Costi GLS"
-        subtitle="Quanto costa il personale di GLS nel mese. Servono le presenze di Castel Maggiore del mese e del mese prima (se qualcuno le ha già caricate e puoi vederle, si aprono da sole), il DB_CDL_base con il foglio SIC GLS BO e, se ce l'hai, l'export Badgebox e il payroll del mese." />
+        subtitle={`Quanto costa il personale di GLS nel mese. Servono le presenze di Castel Maggiore del mese e del mese prima (se qualcuno le ha già caricate e puoi vederle, si aprono da sole) e il DB_CDL_base con il foglio SIC GLS BO. Il payroll del mese, se è già stato caricato${puoConsuntivo ? " in Consuntivo" : ""}, c'è già.`} />
       <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control px-4 py-3 text-[17px] font-semibold ${stato.salvati ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
         <span className="min-w-0">{stato.frase}</span>
         {stato.salvati && puoAprire(user, "/conto-economico") && <Link href={`/conto-economico?mese=${mese}`} className="text-sm underline">Apri il Conto economico</Link>}
       </p>
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       <GlsClient
-        mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")} puoFile={await puoCaricareGls(user)}
+        mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")} puoVerifica={puoVerifica} puoConsuntivo={puoConsuntivo}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} festivi={[...festPrima, ...fest]}
         tariffeStd={tStd} meseTariffe={meseTariffe} fatturaOb={fatturaOb}
         payrollSalvato={paySalvato.length ? { righe: paySalvato.map((r) => ({ ...r, importo: Number(r.importo) })) as RigaPayroll[], dipendenti: new Set(paySalvato.map((r) => r.matr)).size } : null}

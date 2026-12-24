@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getConfigNumberArray } from "@/lib/config";
 import { NUM_DIST, NUM_MAG, controlliMandato, decodificaMandato, giorniDaScrivere, leggiMandato, valoriControllo, type Mandato } from "@/domain/gls/mandato";
+import { giorniMandato } from "@/domain/gls/anteprimaMandati";
 import { PDA_FUORI, SOCIETA_NOSTRE, rotteMese, type MezzoGiorno, type RotteMese, type TipoRotta } from "@/domain/gls/rotte";
 
 /**
@@ -25,7 +26,6 @@ export async function giorniCaricati(giorni: string[]): Promise<Map<string, stri
   return new Map(r.map((x) => [x.data, x.al]));
 }
 
-const giorniDi = (o: Mandato) => [...new Set([...o.righe.map((r) => r.data), ...o.sanzioni.map((r) => r.data), ...o.magazzino.righe.map((r) => r.data)])].sort();
 const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const elenco = (g: string[]) => (g.length <= 6 ? g.map(it).join(", ") : `${g.slice(0, 3).map(it).join(", ")} … ${it(g[g.length - 1])} (${g.length} giorni)`);
 
@@ -59,7 +59,7 @@ export async function importaMandato(bytes: Uint8Array, nomeFile: string, utente
   const c = controlliMandato(o);
   if (!c.ok) return fallito(c.errori, o);
 
-  const giorni = giorniDi(o), periodoAl = o.periodo_al!;
+  const giorni = giorniMandato(o), periodoAl = o.periodo_al!;
   const { nuovi, sostituiti, saltati } = giorniDaScrivere(giorni, periodoAl, await giorniCaricati(giorni));
   const scrivo = new Set([...nuovi, ...sostituiti]);
   const valori = valoriControllo(o);

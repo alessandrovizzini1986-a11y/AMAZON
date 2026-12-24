@@ -83,7 +83,7 @@ export function excelFOGls(x: InputFOGls): ExcelJS.Workbook {
   if (x.elettrico !== null) { S("D5", r2(x.elettrico), eur, true); S("K5", "ricariche elettriche: valore inserito a mano"); }
   for (const c of x.noleggi) {
     S(`D${c.riga}`, r2(c.importo), eur, true);
-    S(`K${c.riga}`, `flotta GLS: canone €/mese pro-rata sui giorni del mese, sostitutivi esclusi (${c.mezzi} mezzi${c.riga === 17 && c.societa.some((s) => !/^VEM/i.test(s)) ? ": " + c.societa.join(", ") : ""})`);
+    S(`K${c.riga}`, `flotta GLS: canone €/mese per i giorni a noleggio in GLS, sostitutivi esclusi (${c.mezzi} mezzi${c.riga === 17 && c.societa.some((s) => !/^VEM/i.test(s)) ? ": " + c.societa.join(", ") : ""})`);
   }
   S("D18", x.danni, eur, true); S("K18", "danni: forfait mensile (parametro)");
   if (x.autostrade !== null) { S("D53", r2(x.autostrade), eur, true); S("K53", "Telepass: pedaggi del mese, station GLS"); } else S("K53", "Telepass del mese non elaborato");

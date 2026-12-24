@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { annoPrima, compagniaMail, confronto, mesePrima, nomeMese, periodoNoleggio, quotaNelMese, quotePerAppalto, splitCosti, type DateMezzo, type RigaCosto } from "@/domain/flotta/costiMese";
-import { lettoreStation, nelMese, parlaDiSpostamento, periodiDelMezzo, spostamentiDaNota, stationIl, storiaConNote } from "@/domain/flotta/spostamenti";
+import { annoPrima, compagniaMail, confronto, mesePrima, nomeMese, quotePerAppalto, splitCosti, type RigaCosto } from "@/domain/flotta/costiMese";
+import { lettoreStation, nelMese, parlaDiSpostamento, periodiDelMezzo, spostamentiDaNota, storiaConNote } from "@/domain/flotta/spostamenti";
+import { periodiNoleggio, type MezzoANoleggio } from "@/domain/flotta/noleggio";
 
 const v = (compagnia: string | null, canone: number | null, amazon = true, stimato = false) => ({ compagnia, canone, amazon, stimato });
 
@@ -30,7 +31,8 @@ describe("costo dei furgoni per compagnia di noleggio", () => {
 
 // Richiesta n. 11 del sito (23/12/2026): il canone conta in proporzione ai giorni a noleggio nel mese.
 describe("costo dei furgoni: mezzi arrivati o cessati a metà mese", () => {
-  const m = (x: Partial<DateMezzo>): DateMezzo => ({ dismesso: false, inizio: null, fine: null, storia: [], ...x });
+  const m = (x: Partial<Omit<MezzoANoleggio, "storia">> & { storia?: { da: string; a: string | null }[] }): MezzoANoleggio => ({ dismesso: false, inizio: null, fine: null, station: "DER1", ...x, storia: (x.storia ?? []).map((p) => ({ station: "DER1", ...p })) });
+  const quotaNelMese = (mese: string, v: MezzoANoleggio) => quotePerAppalto(mese, periodiNoleggio(v), () => true).AMAZON;
   it("in flotta: tutto il mese, anche con la fine del contratto passata; arrivato il 20 dicembre: 12 giorni su 31", () => {
     expect(quotaNelMese("2026-12", m({ inizio: "2025-03-01", fine: "2026-06-30" }))).toBe(1);
     expect(quotaNelMese("2026-12", m({}))).toBe(1); // senza date: da sempre
@@ -43,7 +45,7 @@ describe("costo dei furgoni: mezzi arrivati o cessati a metà mese", () => {
     expect(quotaNelMese("2026-12", m({ dismesso: true, fine: "2026-12-10", storia: [{ da: "2025-01-10", a: null }] }))).toBeCloseTo(10 / 31);
     expect(quotaNelMese("2026-12", m({ dismesso: true, fine: "2026-11-30" }))).toBe(0);
     expect(quotaNelMese("2026-12", m({ dismesso: true }))).toBe(0);
-    expect(periodoNoleggio(m({ dismesso: true })).noto).toBe(false);
+    expect(periodiNoleggio(m({ dismesso: true }))).toEqual([]);
   });
   it("un contratto rinnovato a metà mese non toglie i giorni prima: vale la data più vecchia", () => {
     expect(quotaNelMese("2026-12", m({ inizio: "2026-12-15", storia: [{ da: "2026-07-08", a: null }] }))).toBe(1);
@@ -88,27 +90,24 @@ describe("spostamenti dei mezzi letti dalle note", () => {
     expect(storiaConNote([{ station: "DVN1", da: "2026-01-01", a: "2026-04-10" }, { station: "DER2", da: "2026-04-10", a: null }], "spostata da DVN1 a GLS in data 07/04/2026", st).usati).toEqual([]);
     const senza = storiaConNote(storia, "PASSATI DA GLS A DLO2", st); expect(senza.senzaData).toBe(true); expect(senza.periodi).toEqual(storia);
   });
-  it("in che station era un giorno: nei buchi vale l'ultima conosciuta, senza storia quella della scheda", () => {
-    const p = [{ station: "DLO4", da: "2025-09-24", a: "2026-05-12" }, { station: "DLZ2", da: "2026-12-17", a: null }];
-    expect([stationIl("2026-01-10", p, "X"), stationIl("2026-08-01", p, "X"), stationIl("2026-12-20", p, "X"), stationIl("2025-01-01", p, "X"), stationIl("2026-12-20", [], "DER1")]).toEqual(["DLO4", "DLO4", "DLZ2", "DLO4", "DER1"]);
-  });
   it("un furgone passato da GLS ad Amazon a metà mese costa a ognuno per i suoi giorni, e la somma è il mese intero", () => {
     const storia = [{ station: "GLS", da: "2026-10-19", a: "2026-12-23" }, { station: "DER2", da: "2026-12-23", a: null }];
     const letta = storiaConNote(storia, "IN GLS FINO AL 21/12/2026", st);
-    const q = quotePerAppalto("2026-12", { dismesso: false, inizio: "2026-10-19", fine: null, storia }, letta.periodi, "DER2", (s) => s !== "GLS");
+    const q = quotePerAppalto("2026-12", periodiNoleggio({ dismesso: false, inizio: "2026-10-19", fine: null, station: "DER2", storia: letta.periodi }), (s) => s !== "GLS");
     expect(q.GLS).toBeCloseTo(21 / 31); expect(q.AMAZON).toBeCloseTo(10 / 31); expect(q.GLS + q.AMAZON).toBeCloseTo(1);
     // un mese intero dà 1 esatto: altrimenti tutti i mezzi risulterebbero «in parte»
-    expect(quotePerAppalto("2026-12", { dismesso: false, inizio: null, fine: null, storia: [] }, [], "DER1", () => true)).toEqual({ AMAZON: 1, GLS: 0 });
+    expect(quotePerAppalto("2026-12", periodiNoleggio({ dismesso: false, inizio: null, fine: null, station: "DER1", storia: [] }), () => true)).toEqual({ AMAZON: 1, GLS: 0 });
     // cessato il 15: solo i suoi giorni, tutti dove stava
-    const c = quotePerAppalto("2026-12", { dismesso: true, inizio: null, fine: null, storia: [{ da: "2026-01-01", a: "2026-12-15" }] }, [{ station: "GLS", da: "2026-01-01", a: "2026-12-15" }], "GLS", (s) => s !== "GLS");
+    const c = quotePerAppalto("2026-12", periodiNoleggio({ dismesso: true, inizio: null, fine: null, station: "GLS", storia: [{ station: "GLS", da: "2026-01-01", a: "2026-12-15" }] }), (s) => s !== "GLS");
     expect(c.AMAZON).toBe(0); expect(c.GLS).toBeCloseTo(15 / 31);
   });
   it("i periodi per il Conto economico: con le note il giorno dello spostamento non si conta due volte", () => {
     const v = { stato: "ATTIVO", compagnia: "ALD", canone: 620, inizio: "2026-10-19", fine: null, station: "DER2", note: "IN GLS FINO AL 21/12/2026", storia: [{ station: "GLS", da: "2026-10-19", a: "2026-12-23" }, { station: "DER2", da: "2026-12-23", a: null }] };
     expect(periodiDelMezzo(v, st).map((p) => [p.station, p.da, p.a])).toEqual([["GLS", "2026-10-19", "2026-12-21"], ["DER2", "2026-12-22", null]]);
-    expect(periodiDelMezzo(v, st, false).map((p) => [p.station, p.da, p.a])).toEqual([["GLS", "2026-10-19", "2026-12-23"], ["DER2", "2026-12-23", null]]);
+    // senza nota vale il giorno registrato dal sito, una volta sola: è della station nuova
+    expect(periodiDelMezzo({ ...v, note: null }, st).map((p) => [p.station, p.da, p.a])).toEqual([["GLS", "2026-10-19", "2026-12-22"], ["DER2", "2026-12-23", null]]);
     // cessato senza storia: fino alla fine del contratto; cessato senza date: non conta
     expect(periodiDelMezzo({ ...v, stato: "DISMESSO", storia: [], fine: "2026-12-10" }, st)[0].a).toBe("2026-12-10");
-    expect(periodiDelMezzo({ ...v, stato: "DISMESSO", storia: [], fine: null }, st)[0].a).toBe("1900-01-01");
+    expect(periodiDelMezzo({ ...v, stato: "DISMESSO", storia: [], fine: null }, st)).toEqual([]);
   });
 });

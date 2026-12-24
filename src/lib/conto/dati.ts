@@ -9,6 +9,7 @@ import { spesaCarburanteMese } from "@/domain/fatture/spesaCarburante";
 import { costoDaElaborazioni } from "@/domain/telepass/costoStation";
 import { mesiTra, meseSpostato } from "@/lib/mesi";
 import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
+import type { CostoPersonaleMese } from "@/domain/costi/personaleMese";
 import { GRUPPI, eEnergiaElettrica, gruppoDi, gruppoGls, type Gruppo } from "@/domain/consuntivo/completo";
 import { GRUPPI_MEZZI, mezziPerMese } from "@/domain/conto/mezziMese";
 import { altriCostiAmazon } from "@/domain/conto/altriCosti";
@@ -34,15 +35,18 @@ const ultimaPer = <T,>(xs: T[], k: (x: T) => string) => { const m = new Map<stri
  * "(non in anagrafica)" nel consuntivo riconciliato, o una voce contabile senza DS): non entra in nessuna riga né nel
  * totale, la pagina lo segnala con popolazione e fonte. */
 export type PersonaleFuori = { ds: string; pop: "SIC" | "STD"; fonte: string; importo: number };
+/** `mezziFuori`: costo dei furgoni Amazon del mese che la contabilità scrive senza station (con il segno): non entra in nessuna riga né nel totale. */
+/** `costoPersonale`: le righe del personale Amazon del mese da cui nasce la voce, SIC e STD separati (anche quelle senza una DS). */
 /** `glsOpenBook`: la fattura open book GLS stimata del mese (foglio MMAA_ft di Costi GLS), anche quando i ricavi GLS vengono dalla contabilità. */
 /**
  * `glsElettricita`: l'energia dei furgoni elettrici GLS nel mese (Gewiss, JoinOn), già dentro i «mezzi» della riga GLS; null
  * se del mese non c'è il consuntivo contabile GLS (manca, non è zero).
  */
-export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto; personaleFuori: PersonaleFuori[]; glsOpenBook: number | null; glsElettricita: number | null };
+export type ContoMese = { mese: string; perStation: RigaConto[]; amazon: RigaConto; gls: RigaConto; costoPersonale: CostoPersonaleMese[]; personaleFuori: PersonaleFuori[]; mezziFuori: number; glsOpenBook: number | null; glsElettricita: number | null };
 
 /** Conto economico dei mesi da `da` ad `a` (AAAA-MM). Carica anche i due mesi prima per l'open book GLS. */
-export async function contoEconomico(da: string, a: string): Promise<ContoMese[]> {
+export async function contoEconomico(da: string, a: string, opz: { /** true = un errore di lettura si rilancia, invece di lasciare il posto a una stima senza dirlo */ rilancia?: boolean } = {}): Promise<ContoMese[]> {
+  const seFallisce = (e: unknown): never[] => { if (opz.rilancia) throw e; return []; };
   const mesi = mesiTra(da, a);
   const primo = meseSpostato(da, -2);
   const anni = [...new Set(mesiTra(primo, a).map((m) => Number(m.slice(0, 4))))];
@@ -50,7 +54,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const [righeFatt, stime, costoPers, q8, tp, cons, par, veicoli, righeFuel, q8g, consGls] = await Promise.all([
     db.amazonInvoiceLine.groupBy({ by: ["anno", "mese", "ds"], where: { anno: { gte: Math.min(...anni) } }, _sum: { avere: true }, _max: { data: true } }),
     db.stimaCosti.findMany({ where: { mese: { gte: primo, lte: a }, OR: [{ voce: "TOTALE", popolazione: { in: ["STD", "SIC"] } }, { popolazione: "GLS" }] }, orderBy: { creataIl: "asc" }, select: { mese: true, popolazione: true, station: true, voce: true, importo: true, quantita: true, creataIl: true, versioneAnagrafica: true } }),
-    costoPersonaleAmazon(da, a),
+    costoPersonaleAmazon(da, a, opz),
     db.q8Run.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true, nomeFile: true } }),
     db.telepassRun.findMany({ where: { anno: { in: anni } }, orderBy: { eseguitoIl: "asc" }, select: { anno: true, mese: true, totaliJson: true } }),
     db.costoConsuntivo.findMany({ where: { anno: { in: anni } } }),
@@ -60,7 +64,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
     db.amazonInvoiceLine.findMany({ where: { data: { gte: new Date(`${primo}-01T00:00:00Z`), lt: new Date(`${fineA}-01T00:00:00Z`) }, descrizione: { startsWith: "Fuel", mode: "insensitive" } }, select: { ds: true, data: true, descrizione: true } }),
     db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${primo}-01`, lt: `${fineA}-01` } }, _sum: { importoNoIva: true } }),
     // GLS (CDC 5565) dal consuntivo contabile: somme per mese e voce, fatte dal database
-    db.consuntivoRiga.groupBy({ by: ["anno", "mese", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5565" }, _sum: { accantonato: true, effettivo: true, fatturato: true } }).catch(() => []),
+    db.consuntivoRiga.groupBy({ by: ["anno", "mese", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5565" }, _sum: { accantonato: true, effettivo: true, fatturato: true } }).catch(seFallisce),
   ]);
 
   const ricavi = new Map<string, number>();
@@ -136,17 +140,17 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   };
   const parametri = par.map((p) => ({ chiave: p.chiave, validaDal: p.validaDal.toISOString().slice(0, 10), valore: Number(p.valore) }));
 
-  // mezzi: periodi nelle station dallo storico (se manca, la station attuale per la durata del contratto)
-  // il giorno di uno spostamento si prende dalle note della scheda, dove c'è (titolare 23/12/2026): src/domain/flotta/spostamenti.ts
+  // mezzi: i giorni a noleggio in ogni station, con la regola unica del sito (la stessa della tabella per noleggiatore e del
+  // foglio F.O.: src/domain/flotta/noleggio.ts) e il giorno degli spostamenti preso dalle note, dove c'è
   const stationDi = lettoreStation(veicoli.flatMap((v) => [v.station.code, ...v.stationHistory.map((h) => h.station.code)]));
   const periodi: PeriodoMezzo[] = veicoli.flatMap((v) => periodiDelMezzo({ stato: v.stato, compagnia: v.leasingCompany, canone: Number(v.canoneMese), inizio: iso(v.contrattoDataInizio), fine: iso(v.contrattoDataFine), station: v.station.code, note: v.note,
     storia: v.stationHistory.map((h) => ({ station: h.station.code, da: iso(h.fromDate)!, a: iso(h.toDate) })) }, stationDi));
   const canoniCache = new Map<string, Record<string, number>>();
-  const fattNol = await fattureNoleggio();
+  const fattNol = await fattureNoleggio(opz);
   // nei mesi con la fattura del noleggiatore valgono gli importi fatturati al posto dei suoi canoni (src/domain/flotta/fattureNoleggio.ts)
   const canoni = (m: string) => { if (!canoniCache.has(m)) canoniCache.set(m, canoniConFatture(m, periodi, fattNol, canoniMese)); return canoniCache.get(m)!; };
   // furgoni Amazon: stessa regola del Cruscotto (contabilità nei mesi in cui c'è, altrimenti canoni), src/domain/conto/mezziMese.ts
-  const contAmazon = (await db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(() => []))
+  const contAmazon = (await db.consuntivoRiga.groupBy({ by: ["anno", "mese", "ds", "categoria", "tipologia", "fornitore"], where: { anno: { in: anni }, cdc: "5569", categoria: { not: "RICAVO" } }, _sum: { accantonato: true, effettivo: true } }).catch(seFallisce))
     .map((c) => ({ mese: chiaveMese(c.anno, c.mese), ds: dsAmazon(c.ds), gruppo: gruppoDi(c.categoria, c.tipologia, c.fornitore), importo: Number(c._sum.accantonato ?? 0) + Number(c._sum.effettivo ?? 0) }));
   const contMezzi = contAmazon.filter((c) => GRUPPI_MEZZI.includes(c.gruppo));
   // altri costi Amazon (titolare 21/12/2026): il gruppo «Altri costi» della contabilità; nei mesi senza, la media degli ultimi
@@ -161,7 +165,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
   const mezziAmazon = (m: string, st: string): Fonte => {
     const righe = mezziPerMese(contMezzi.filter((c) => c.mese === m), Object.entries(canoni(m)).map(([ds, importo]) => ({ mese: m, ds, importo })));
     const x = righe.filter((r) => r.ds === st);
-    return { valore: Math.round(x.reduce((t, r) => t + r.importo, 0) * 100) / 100, fonte: righe.some((r) => r.certo) ? "consuntivo contabile (noleggi, servizi, danni e multe)" : "canoni" };
+    return { valore: Math.round(x.reduce((t, r) => t + r.importo, 0) * 100) / 100, fonte: righe.some((r) => r.certo) ? "consuntivo contabile (noleggi, servizi, danni e multe)" : fattNol.some((f) => f.mese === m) ? "canoni e fatture dei noleggiatori" : "canoni" };
   };
 
   const lavoroGlsMese = (m: string) => { const g = gls(m); return g ? lavoroGls(g, gls(meseSpostato(m, -1))) : null; };
@@ -227,7 +231,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
         ricaviFinoAl: fineFatt.get(`${m}|${st}`) ?? null, ricaviCompleti: (ultimoFatt.get(st) ?? "") > m,
         mancanti: [rv === undefined ? "ricavi (nessuna fattura)" : "", ...(["SIC", "STD"] as const).filter((p) => !pops.has(p)).map((p) => `personale ${p}`),
           costi.carburante.valore === null ? "carburante" : "", costi.pedaggi.valore === null ? "pedaggi" : ""].filter(Boolean),
-        stime: [...(incStima ? [`incentivi Peak non ancora pagati (${Math.round(incStima).toLocaleString("it-IT")} €)`] : []), ...(costoPers.some((y) => y.mese === m && y.ds === st && y.fonte === "stima") ? ["personale (stima)"] : []), ...(costi.mezzi.fonte === "canoni" ? ["mezzi (canoni, senza danni e multe)"] : []), ...(parch.fonte === "Parametri" ? ["parcheggi (Parametri)"] : []), ...(altriStimati ? ["altri costi (media dei mesi con la contabilità)"] : [])],
+        stime: [...(incStima ? [`incentivi Peak non ancora pagati (${Math.round(incStima).toLocaleString("it-IT")} €)`] : []), ...(costoPers.some((y) => y.mese === m && y.ds === st && y.fonte === "stima") ? ["personale (stima)"] : []), ...(costi.mezzi.fonte.startsWith("canoni") ? ["mezzi (canoni, senza danni e multe)"] : []), ...(parch.fonte === "Parametri" ? ["parcheggi (Parametri)"] : []), ...(altriStimati ? ["altri costi (media dei mesi con la contabilità)"] : [])],
       }) };
     });
     const dsRighe = perStation.filter((r) => r.chiave !== "GLS");
@@ -241,6 +245,7 @@ export async function contoEconomico(da: string, a: string): Promise<ContoMese[]
       fuori.set(k, x);
     }
     const personaleFuori = [...fuori.values()].map((x) => ({ ...x, importo: Math.round(x.importo * 100) / 100 }));
-    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")!, personaleFuori, glsOpenBook: fatturaOpenBookGls(m), glsElettricita: contGls.has(m) ? r2c(elettrGls.get(m) ?? 0) : null };
+    const mezziFuori = r2c(contMezzi.filter((c) => c.mese === m && !STATION_CONTO.includes(c.ds)).reduce((t, c) => t + c.importo, 0));
+    return { mese: m, perStation, amazon, gls: perStation.find((r) => r.chiave === "GLS")!, costoPersonale: costoPers.filter((y) => y.mese === m), personaleFuori, mezziFuori, glsOpenBook: fatturaOpenBookGls(m), glsElettricita: contGls.has(m) ? r2c(elettrGls.get(m) ?? 0) : null };
   });
 }

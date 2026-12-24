@@ -16,7 +16,7 @@ Il controllo si fa **nel tuo browser**. I file che trascini restano su questo PC
 | **Zucchetti** (foglio ORARI) | L'orario standard dei dipendenti, giorno per giorno | Noi, a inizio mese |
 | **File presenze** | Ore lavorate e giustificativi, per persona e giorno | La sede di Castel Maggiore |
 | **Log giornaliero** | Chi è uscito in giro, con quale mezzo, per quanto | La sede |
-| **Timbrature** | Entrate e uscite dei badge | Il lettore dei badge |
+| **Badgebox (timbrature)** | Entrate e uscite dei badge | Il lettore dei badge |
 
 Il sito riconosce i file dal contenuto: si possono trascinare tutti insieme, con qualsiasi nome. Basta il file presenze per cominciare; ogni file in più accende i suoi controlli. Un'area senza file **non ha controllato niente**: zero righe lì non vuol dire "tutto a posto".
 
@@ -48,9 +48,11 @@ Tre fogli contano: **Presenze** (una riga per persona e giorno: è qui che si sc
 | **Presenze e orario di contratto** | Zucchetti | Giorno di contratto vuoto · ore sotto o sopra il contratto · part-time con ore in un giorno non suo · orario diverso · riposo da controllare |
 | **Zucchetti** | Zucchetti | Dipendente che manca nello Zucchetti o nel file presenze · percentuale part-time diversa |
 | **Log giornaliero** | Log | In giro senza ore · ore senza giro · ore nel file sopra o sotto la durata del giro · driver non riconosciuto |
-| **Timbrature** | Timbrature | Chi non timbra mai · giorni lavorati senza timbratura · timbrature senza ore · una sola timbratura · ore sopra o sotto il timbrato |
+| **Badgebox (timbrature)** | Badgebox | Chi non timbra mai · giorni lavorati senza timbratura · timbrature senza ore · una sola timbratura · ore sopra o sotto il timbrato |
 
-In fondo alla pagina c'è la tabella di tutte le persone (ore del file, ore timbrate, giorni senza timbratura) e il pulsante per scaricare l'elenco in CSV.
+Dopo i controlli c'è la tabella di tutte le persone (ore del file, ore timbrate, giorni senza timbratura). L'elenco delle righe si scarica in CSV dal riquadro in testa.
+
+Subito sotto c'è **chi timbra, sul mese intero**: chi non timbra mai, i giorni senza timbratura, chi ha più di 8 ore di scarto nel mese, le timbrature dispari e chi timbra nel gruppo GLS senza essere nel file presenze. Il pulsante scarica la tabella Excel da mandare al referente di sede. Qui le ore timbrate sono quelle scritte dall'app nel foglio «Quantità verticali», non il tempo tra entrata e uscita: i due numeri non sono uguali.
 
 ### Come vengono lette le timbrature
 
@@ -77,6 +79,8 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 
 ## Il giro del mese
 
+In testa alle pagine di GLS, e in [Da fare](/home), c'è una fascia con i passi del mese appena chiuso: Zucchetti compilato, presenze verificate, mandato con tutti i giorni, costi salvati e, facoltativo, il payroll. Ognuno vede i passi delle pagine che può aprire, e il titolo della fascia nomina solo quelli (per esempio «Mandato GLS»).
+
 | Passo | Cosa |
 |---|---|
 | 1 | Compilare lo Zucchetti del mese: lo fa il sito, in [Compila lo Zucchetti di GLS](/presenze/gls/zucchetti). Prende gli orari dal mese prima e si ferma a chiedere per chi è nuovo o ha un orario non regolare |
@@ -84,8 +88,12 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 | 3 | Aprire [GLS → Presenze GLS](/presenze/gls): la risposta è in testa, i file si trascinano in fondo se non si sono già aperti da soli. Poi guardare le righe, nell'ordine sopra |
 | 4 | Mandare le domande alla sede: il file presenze **non si corregge da soli** |
 | 5 | Ricaricare il file corretto e rifare la verifica |
+| 6 | Controllare che il mandato copra tutti i giorni del mese: la fascia dice quali mancano. Si carica in [File GLS](/gls/file), con gli altri file del giorno; chi quella pagina non la apre lo carica in [Mandati GLS](/costi/gls/mandati) |
+| 7 | Salvare i costi e la fattura open book in [Costi GLS](/costi/gls), con i passi in [Costi del personale a fine mese](/vademecum/15-costi-fine-mese). Quando arriva, il payroll si carica in [Consuntivo](/costi/consuntivo), che salva insieme Amazon e GLS; chi quella pagina non la apre lo trascina in Costi GLS. Se i costi erano già salvati con la busta stimata, la fascia lo dice: si riapre Costi GLS e si salvano di nuovo |
 
-Il resto del mese di GLS sta altrove: il mandato si carica in [Mandati GLS](/costi/gls/mandati), i costi e la fattura open book si fanno in [Costi GLS](/costi/gls), con i passi in [Costi del personale a fine mese](/vademecum/15-costi-fine-mese).
+Rotte e volumi del mandato si leggono in Mandati GLS.
+
+**Che cosa ricorda il sito.** Il controllo resta nel tuo browser. Sul sito resta scritto solo che la verifica è stata fatta: il mese, fino a che giorno, quante righe c'erano da guardare, quante persone nel controllo Badgebox, quali file c'erano e quanti giorni mancavano nel log. Per lo Zucchetti: il mese e quanti orari. Mai i nomi. La verifica conta come fatta quando le presenze arrivano in fondo al mese e il log arriva fin lì. Le righe da guardare, le persone del controllo Badgebox, i giorni che nel log mancano in mezzo al mese e le malattie non ancora confrontate con i certificati non la fermano, ma restano dette. Se per quel mese il sito non sa se lo Zucchetti e la verifica sono stati fatti, la fascia scrive «Non so dirti…» e non dice mai «tutto fatto».
 
 ## Altre cose da ricordare
 

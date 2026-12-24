@@ -2,6 +2,8 @@
  * Costi F.O. mensili Amazon (CDC 5569), docs/costi-kit/PROMPT_FO_mensile.md: regole pure per le righe del
  * foglio "AMZ <Mmm> <AAAA>" (noleggi per società e DS pro-rata, ZTL per data di richiesta, voci SIC/STD).
  */
+import { giorniNelMese } from "@/domain/conto/economico";
+
 export const DS_FO = ["DER1", "DER2", "DLO2", "DLO4", "DLO5", "DLZ2", "DVN1"] as const;
 
 /** Riga del foglio per società di noleggio (17 = altre società, non presente nel modello). */
@@ -20,43 +22,38 @@ export function rigaNoleggio(societa: string | null): number {
 }
 
 const giorniMese = (mese: string) => { const [a, m] = mese.split("-").map(Number); return new Date(Date.UTC(a, m, 0)).getUTCDate(); };
-const g = (iso: string) => Date.parse(iso + "T00:00:00Z") / 864e5;
 
-export type MezzoFO = { station: string; stato: string; leasingCompany: string | null; canoneMese: number | null; inizio: string | null; fine: string | null };
+/** `periodi` = i giorni a noleggio del mezzo, station per station (`periodiDelMezzo`: la stessa regola della tabella per noleggiatore e del Conto economico). */
+export type MezzoFO = { stato: string; leasingCompany: string | null; canoneMese: number | null; periodi: readonly { station: string; da: string; a: string | null }[] };
 
-/**
- * Quota del canone del mese: canone × giorni di presenza nel mese / giorni del mese. Presenza = da inizio contratto
- * (o inizio mese) a fine contratto / uscita (o fine mese). I sostitutivi non si pagano; un dismesso senza data
- * di fine non si conta (non si sa fino a quando c'era).
- */
-export function quotaCanone(m: MezzoFO, mese: string): number {
+/** Quota del canone del mese che tocca a una station: canone × giorni a noleggio lì ÷ giorni del mese. I sostitutivi non si pagano. */
+export function quotaCanone(m: MezzoFO, mese: string, station: string): number {
   if (!m.canoneMese || m.canoneMese <= 0 || m.stato === "SOSTITUTIVO") return 0;
-  const n = giorniMese(mese), primo = `${mese}-01`, ultimo = `${mese}-${String(n).padStart(2, "0")}`;
-  if (m.stato === "DISMESSO" && !m.fine) return 0;
-  const da = m.inizio && m.inizio > primo ? m.inizio : primo;
-  const a = m.fine && m.fine < ultimo ? m.fine : ultimo;
-  if (a < da) return 0;
-  return (m.canoneMese * (g(a) - g(da) + 1)) / n;
+  const giorni = m.periodi.filter((p) => p.station === station).reduce((t, p) => t + giorniNelMese(mese, p.da, p.a), 0);
+  return (m.canoneMese * giorni) / giorniMese(mese);
 }
 
-export type CellaNoleggio = { riga: number; station: string; importo: number; mezzi: number; societa: string[] };
+export type CellaNoleggio = { riga: number; station: string; importo: number; mezzi: number; /** mezzi diversi della riga, su tutte le DS: uno spostato nel mese conta una volta */ mezziRiga: number; societa: string[] };
 
-/** Noleggi del mese per riga (società) e DS. */
+/** Noleggi del mese per riga (società) e DS. Un mezzo spostato nel mese sta nella riga di tutte e due le DS, ognuna per i suoi giorni. */
 export function noleggiFO(mezzi: MezzoFO[], mese: string): CellaNoleggio[] {
   const per = new Map<string, CellaNoleggio>();
-  for (const m of mezzi) {
-    if (!(DS_FO as readonly string[]).includes(m.station)) continue;
-    const q = quotaCanone(m, mese);
+  const perRiga = new Map<number, Set<MezzoFO>>();
+  for (const m of mezzi) for (const station of DS_FO) {
+    const q = quotaCanone(m, mese, station);
     if (!q) continue;
     const riga = rigaNoleggio(m.leasingCompany);
-    const k = `${riga}|${m.station}`;
-    const c = per.get(k) ?? { riga, station: m.station, importo: 0, mezzi: 0, societa: [] };
+    (perRiga.get(riga) ?? perRiga.set(riga, new Set()).get(riga)!).add(m);
+    const k = `${riga}|${station}`;
+    const c = per.get(k) ?? { riga, station, importo: 0, mezzi: 0, mezziRiga: 0, societa: [] };
     c.importo += q; c.mezzi++;
     if (m.leasingCompany && !c.societa.includes(m.leasingCompany)) c.societa.push(m.leasingCompany);
     per.set(k, c);
   }
-  return [...per.values()].map((c) => ({ ...c, importo: Math.round(c.importo * 100) / 100 }));
+  return [...per.values()].map((c) => ({ ...c, mezziRiga: perRiga.get(c.riga)!.size, importo: Math.round(c.importo * 100) / 100 }));
 }
+/** Quanti mezzi diversi costano qualcosa alle 7 DS nel mese (uno spostato conta una volta). */
+export const mezziConCanoneFO = (mezzi: MezzoFO[], mese: string) => mezzi.filter((m) => DS_FO.some((d) => quotaCanone(m, mese, d) > 0)).length;
 
 export type PermessoZtl = { ztl: string; targa: string; richiesta: string | null; dal: string | null; al: string | null; importo: number | null };
 
@@ -64,6 +61,16 @@ export type PermessoZtl = { ztl: string; targa: string; richiesta: string | null
 export function ztlDelMese(permessi: PermessoZtl[], mese: string) {
   const r = permessi.filter((p) => p.richiesta?.startsWith(mese) && p.importo !== null && p.importo > 0);
   return { permessi: r.length, importo: Math.round(r.reduce((s, p) => s + (p.importo ?? 0), 0) * 100) / 100, senzaImporto: permessi.filter((p) => p.richiesta?.startsWith(mese) && !(p.importo && p.importo > 0)).length };
+}
+
+/** I permessi ZTL come li dà il sito: null = il file non c'è, "non-letto" = la lettura non è riuscita (non vuol dire che manca). */
+export type ZtlSito = { nome: string; permessi: PermessoZtl[] } | null | "non-letto";
+/** La riga dello ZTL in Costi a fine mese. `altrove` = il file si carica in Telepass del mese, non nella zona della pagina. */
+export function fraseZtl(ztl: ZtlSito, mese: string, altrove: boolean): string {
+  if (ztl === "non-letto") return "non riesco a leggere i permessi salvati, e il foglio F.O. uscirebbe senza. Premi di nuovo «Calcola costi»";
+  if (!ztl) return altrove ? "il file TARGHE_ZTL non c'è ancora" : "carica il file TARGHE_ZTL qui sotto (resta salvato)";
+  const z = ztlDelMese(ztl.permessi, mese);
+  return `${z.permessi === 1 ? "1 permesso richiesto" : `${z.permessi} permessi richiesti`} nel mese = ${z.importo.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € (${ztl.nome})`;
 }
 
 /** Lettura del file TARGHE_ZTL (foglio con intestazione ZTL, TARGA, DATA RICHIESTA, DAL, AL, NOTE). */

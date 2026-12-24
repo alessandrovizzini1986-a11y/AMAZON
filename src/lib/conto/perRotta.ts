@@ -6,7 +6,7 @@ import { rotteDsMese } from "@/lib/conto/perche";
 import { rotteGls } from "@/lib/gls/mandati";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { divisioneNota, meseIntero, type RotteMese } from "@/domain/gls/rotte";
-import type { MeseCosti } from "@/domain/conto/perRotta";
+import { meseAmazon, type MeseCosti } from "@/domain/conto/perRotta";
 
 export type Cliente = "amazon" | "gls";
 /** Di cosa è fatta una voce in un mese: nome (la tipologia di costo della contabilità) ed euro. */
@@ -71,14 +71,7 @@ export async function costiPerRotta(cliente: Cliente, anno: string, ds: string |
     const riga = ds ? c.perStation.find((x) => x.chiave === ds) : c.amazon;
     if (!riga) return null;
     const rr = ds ? rotte.get(`${ds}|${c.mese}`) ?? 0 : DS_FATTURATO.reduce((s, d) => s + (rotte.get(`${d}|${c.mese}`) ?? 0), 0);
-    if (riga.ricavi.valore === null && !rr) return null;
-    const k = riga.completezza;
-    return {
-      mese: c.mese, rotte: rr || null, intero: riga.ricavi.valore !== null && k?.stato !== "parziale" && !k?.ricaviFinoAl, ricavi: riga.ricavi.valore,
-      costi: { personale: riga.costi.personale.valore, furgoni: riga.costi.mezzi.valore, carburante: riga.costi.carburante.valore, pedaggi: riga.costi.pedaggi.valore, parcheggi: riga.costi.parcheggi.valore, ...(riga.costi.altri.valore === null ? {} : { altri: riga.costi.altri.valore }) },
-      elettriche: null, normali: null,
-      mancanti: [...(k?.mancanti ?? []), ...(k?.ricaviFinoAl ? [`fatture solo fino al ${k.ricaviFinoAl.split("-").reverse().join("/")}`] : [])], stime: k?.stime ?? [],
-    };
+    return meseAmazon(c.mese, riga, rr);
   }).filter((m): m is MeseCosti => m !== null);
   return { cliente, ds, anno, mesi, rotteGls: [], altri };
 }

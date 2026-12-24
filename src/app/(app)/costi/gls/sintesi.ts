@@ -1,3 +1,4 @@
+import { bustaStimata } from "@/domain/gls/costo";
 import { etichettaMese } from "@/lib/mesi";
 
 /**
@@ -48,7 +49,7 @@ export function fraseCostiGls(x: {
   if (x.salvati === undefined) return { salvati: null, frase: `Non riesco a leggere se i costi di GLS di ${m} sono già salvati: ricarica la pagina.` };
   if (!x.salvati) return { salvati: false, frase: `No, i costi di GLS di ${m} non sono ancora salvati.${cont}` };
   const d = new Date(x.salvati.il), f = (o: Intl.DateTimeFormatOptions) => d.toLocaleString("it-IT", { ...o, timeZone: "Europe/Rome" });
-  const busta = !x.salvati.nota ? "" : /payroll/i.test(x.salvati.nota) ? ", con la busta presa dal payroll" : ", con la busta stimata";
+  const busta = !x.salvati.nota ? "" : bustaStimata(x.salvati.nota) ? ", con la busta stimata" : ", con la busta presa dal payroll";
   return { salvati: true, frase: `Sì, i costi di GLS di ${m} sono già salvati: il ${f({ day: "2-digit", month: "2-digit", year: "numeric" })} alle ${f({ hour: "2-digit", minute: "2-digit" })}${x.salvati.da ? ` da ${x.salvati.da}` : ""}${busta}.${cont}` };
 }
 

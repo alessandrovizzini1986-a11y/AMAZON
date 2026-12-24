@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 /**
  * Versione dei dati del sito: quante righe ci sono e quando sono cambiate le tabelle che alimentano Cruscotto, Controlli e
  * Costo per pacco (fatture, Q8, payroll, buste, forecast, organico, somministrati, contabilità, mezzi, portale Amazon,
- * file di GLS, telematica, casi dei controlli, impostazioni) e l'ultima azione registrata che cambia dei dati (non login, domande all'assistente, corsi, gattino). Una sola lettura da poche centinaia di byte.
+ * file di GLS, telematica, casi dei controlli, impostazioni) e l'ultima azione registrata che cambia dei dati (non login, domande all'assistente, corsi, gattino, lavori segnati fatti). Una sola lettura da poche centinaia di byte.
  * I conti pesanti si tengono in cache finché la versione non cambia (al massimo un'ora): un file nuovo o una modifica
  * li rifà subito, altrimenti il database non rimanda le stesse decine di MB a ogni apertura (titolare 15/12/2026: il piano
  * di Neon aveva finito il traffico del mese). Le righe di un forecast arrivano a blocchi dopo il file: si contano anche
@@ -43,7 +43,7 @@ const SQL = `select concat_ws('|',
   (select count(*) || ':' || coalesce(max("vistoIl")::text, '') || ':' || coalesce(max("gestitoIl")::text, '') from "ControlloCaso"),
   (select count(*) from "ContestazioneFattura"),
   (select max("createdAt") from "AuditLog" where action not like 'errore.%' and action not like 'auth.%' and action not like 'assistente.%'
-    and action not like 'corsi.%' and action not like 'telefoni.gattino.%' and action not like 'portali.mostra%')
+    and action not like 'corsi.%' and action not like 'telefoni.gattino.%' and action not like 'portali.mostra%' and action not like 'lavori.%')
 ) as v`;
 
 export async function versioneDati(): Promise<string> {

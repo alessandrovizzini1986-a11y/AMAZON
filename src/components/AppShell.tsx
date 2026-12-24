@@ -6,7 +6,7 @@ import type { SessionUser } from "@/lib/auth";
 import { logoutAction } from "@/app/login/actions";
 import { BottomGruppoLink } from "./NavLink";
 import { NavIcon } from "./icons";
-import { GRUPPI_DESTRA, bloccato, comeVoceMenu, menuPer, nascostiElenchi, nascostiMenu, pagineCercabili, vociBarra } from "./navModel";
+import { GRUPPI_DESTRA, bloccato, comeVoceMenu, menuPer, nascostiElenchi, nascostiMenu, pagineApribili, pagineCercabili, vociBarra } from "./navModel";
 import { can } from "@/lib/rbac";
 import { CercaPagine } from "./CercaPagine";
 import { Assistente } from "./Assistente";
@@ -34,7 +34,7 @@ function initials(name: string): string {
  * Guscio dell'app: barra in alto con i gruppi del menu (tendine per tema), su telefono header compatto
  * + barra in basso con i primi 4 gruppi e "Menu". Gestione (solo admin) a destra, separata.
  */
-export function AppShell({ user, children }: { user: SessionUser; children: React.ReactNode }) {
+export function AppShell({ user, fileGls, children }: { user: SessionUser; /** apre File GLS (`apreFileGls`): è un elenco di persone, dal ruolo non si vede */ fileGls: boolean; children: React.ReactNode }) {
   // il menu non disegna le voci «fuori menu» dell'utente (vedi FUORI_MENU_SUPER); la ricerca, più sotto, le trova lo stesso
   const nelMenu = nascostiMenu(user);
   const gruppi = menuPer(user.role, nelMenu);
@@ -111,7 +111,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
 
       <Suspense fallback={null}><BarraCaricamento /></Suspense>
       <Suspense fallback={null}><Interfaccia /></Suspense>
-      <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-6 md:px-8 md:pb-16 md:pt-10 print:max-w-none print:p-0"><FontiVisibili nascoste={user.nascosti ?? []}>{children}</FontiVisibili></main>
+      <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-6 md:px-8 md:pb-16 md:pt-10 print:max-w-none print:p-0"><FontiVisibili nascoste={user.nascosti ?? []} apribili={pagineApribili(user, fileGls)}>{children}</FontiVisibili></main>
       <TabelleMobile />
       <TotaleVisibile />
 

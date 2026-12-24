@@ -4,6 +4,7 @@
  * (si salvano da sole a ogni controllo). Quello che il sito non sa non si dice.
  */
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
+import type { Invio } from "@/domain/percorsi/lavori";
 
 export function fraseStatoMese(x: {
   /** «novembre 2026» */ nomeMese: string;
@@ -27,3 +28,7 @@ export function ultimoSalvato(runs: readonly { a: string; eseguitoIl: string }[]
   if (mie.length) return mie[mie.length - 1];
   return runs.length >= limite && mese < runs.map((r) => r.a.slice(0, 7)).sort()[0] ? undefined : null;
 }
+
+/** «Segnato il 02/01/2031, 09:15 da …: 390 persone con le ore salvate.» `quando` = data e ora già scritte. */
+export const fraseInvio = (v: Invio, quando: string): string =>
+  `Segnato il ${quando}${v.da ? ` da ${v.da}` : ""}: ${v.righe ? `${v.righe.toLocaleString("it-IT")} ${v.righe === 1 ? "persona" : "persone"} con le ore del mese salvate sul sito` : "sul sito le ore del mese non erano ancora salvate"}.`;

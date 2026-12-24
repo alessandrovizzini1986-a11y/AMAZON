@@ -7,7 +7,7 @@ const AREE: Record<string, string> = {
   archivio: "Archivio file", assistente: "Assistente", auth: "Accesso", carburante: "Carburante", carte: "Carte carburante",
   compliance: "Compliance", config: "Configurazione", consuntivo: "Consuntivo contabile", controlli: "Controlli", corsi: "Corsi",
   costi: "Costo del personale", dpi: "DPI", export: "Esportazione", fatture: "Fatture", flotta: "Flotta", forecast: "Forecast",
-  import: "Import", officine: "Officine", orders: "Ordini", organico: "Organico", personale: "Personale", portali: "Portali",
+  import: "Import", lavori: "Lavori del mese", officine: "Officine", orders: "Ordini", organico: "Organico", personale: "Personale", portali: "Portali",
   presenze: "Presenze", richiesta: "Richieste di modifica", segnalibri: "Segnalibri", spedizioni: "Spedizioni GLS",
   telefoni: "Telefoni", telematica: "Telematica", telepass: "Telepass", training: "Training", user: "Utenti", vehicle: "Mezzi",
 };
@@ -29,6 +29,7 @@ const PAROLE: Record<string, string> = {
   prova: "prova", scarica: "scaricamento", areac: "Area C", rmpp: "RMPP", ztl: "ZTL", carta: "carta", dispositivo: "dispositivo",
   extra: "corso extra", dispatcher: "dispatcher", esitoOps: "esito Ops", giustificativo: "giustificativo",
   mog: "MOG", oreTracking: "ore tracking", referenti: "referenti", richieste: "richieste", verifica: "verifica", pin: "PIN",
+  gls: "GLS", zucchetti: "Zucchetti", metaMese: "foglio di metà mese scaricato", invio: "tracking mandati",
 };
 
 export function nomeAzione(action: string): string {

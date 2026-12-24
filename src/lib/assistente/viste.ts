@@ -267,16 +267,16 @@ export const VISTE: Vista[] = [
   },
   {
     id: "cruscotto", titolo: "Cruscotto del titolare: capacità, fatturato, rotte e costi per rotta per station", pagina: "/cruscotto",
-    descr: "Gli stessi numeri della pagina Cruscotto, una riga per station più il Totale: furgoni, rotta massima delle prossime settimane, persone SIC e STD, fatturato dell'ultimo mese completo e del mese in corso, rotte dell'anno, rotte del mese contro il forecast, costo per rotta di carburante (lordo = pagato a Q8; netto = meno il rimborso Amazon), furgoni e personale (SIC, STD, totale). Nessun filtro.",
+    descr: "Gli stessi numeri della pagina Cruscotto, una riga per station più il Totale: furgoni che possono uscire, rotta massima (il giorno più pieno da oggi in avanti, tre settimane; nel Totale è la somma delle station), persone SIC e STD, fatturato dell'ultimo mese completo e del mese in corso, rotte dell'anno, rotte del mese contro il forecast, costo per rotta di carburante (lordo = pagato a Q8; netto = meno il rimborso Amazon), furgoni e personale (SIC, STD, totale). Nessun filtro.",
     righe: async () => {
       const c = await datiCruscotto();
       return [...c.righe, c.totale].map((r) => ({
-        station: r.ds, furgoni: r.flotta.totale, rotta_massima: r.rottaMax?.valore ?? null, furgoni_liberi: r.furgoniLiberi, persone_sic: r.sic, persone_std: r.std,
+        station: r.ds, furgoni: r.flotta.totale, rotta_massima: r.rottaMax && !r.rottaMax.parziale ? r.rottaMax.valore : null, furgoni_liberi: r.furgoniLiberi, persone_sic: r.sic, persone_std: r.std,
         [`fatturato_${c.mesePrec ?? "mese_completo"}_eur`]: r.fattPrec, [`fatturato_${c.meseCorr ?? "mese_in_corso"}_fino_al_${c.taglioCorrMax ?? ""}_eur`]: r.fattCorr,
         rotte_anno: r.rotteYtd, rotte_mese_in_corso: r.rotteCorr, rotte_forecast: r.rotteForecast,
         carburante_lordo_per_rotta: r.carbLordo, carburante_netto_per_rotta: r.carbNetto, pagato_q8_eur: r.q8Ytd, rimborso_amazon_eur: r.rimborsoYtd,
         furgoni_per_rotta: r.mezziRotta, personale_sic_per_rotta: r.persSicRotta, personale_std_per_rotta: r.persStdRotta, personale_totale_per_rotta: r.persTotRotta,
-        nota: `personale sui mesi ${c.mesiPersonale.join(", ")}; furgoni sui mesi ${c.mesiMezzi.join(", ")}`,
+        nota: `personale e furgoni per rotta sui mesi ${c.mesiPersonale.join(", ") || "—"} (gli stessi di «Quanto costa una rotta»)`,
       }));
     },
   },

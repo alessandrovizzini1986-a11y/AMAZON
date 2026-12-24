@@ -1,5 +1,5 @@
 import { giorniNelMese } from "@/domain/conto/economico";
-import { stationIl, type PeriodoStation } from "@/domain/flotta/spostamenti";
+import type { PeriodoStation } from "@/domain/flotta/spostamenti";
 
 /**
  * Costo mensile dei furgoni per noleggiatore, diviso tra appalto Amazon e GLS: è la tabella della mail
@@ -7,7 +7,8 @@ import { stationIl, type PeriodoStation } from "@/domain/flotta/spostamenti";
  * stimati dal sito si contano a parte (23/11/2026); e, dal 23/12/2026 (richiesta n. 11 del sito), il canone conta **in
  * proporzione ai giorni** in cui il mezzo è stato a noleggio nel mese: chi arriva o viene riconsegnato a metà mese paga
  * solo i suoi giorni. Prima valeva il canone intero di chi era in flotta nel momento in cui si guardava, e niente per chi
- * era già cessato. La proporzione è la stessa del Conto economico (`giorniNelMese`: giorni a noleggio ÷ giorni del mese).
+ * era già cessato. I giorni a noleggio di un mezzo li dice una regola sola, la stessa del Conto economico e del foglio F.O.
+ * (`periodiNoleggio` in src/domain/flotta/noleggio.ts, titolare 24/12/2026).
  */
 export type Appalto = "AMAZON" | "GLS";
 export type RigaCosto = {
@@ -18,34 +19,6 @@ export type RigaCosto = {
   senzaCanone?: number;
 };
 export type VeicoloCosto = { compagnia: string | null; canone: number | null; amazon: boolean; stimato: boolean; /** parte del mese a noleggio, da 0 a 1 (senza: tutto il mese) */ quota?: number };
-
-/** Le date che dicono quando un mezzo è stato a noleggio (AAAA-MM-GG). `storia` = i periodi nelle station. */
-export type DateMezzo = { dismesso: boolean; inizio: string | null; fine: string | null; storia: { da: string; a: string | null }[] };
-
-/**
- * Da quando a quando un mezzo è a noleggio. Ingresso = la data più vecchia tra inizio del contratto e primo giorno in una
- * station (un contratto rinnovato a metà mese non fa sparire i giorni prima); senza date = da sempre.
- * Uscita: solo per un mezzo cessato, ed è il giorno in cui è uscito dall'ultima station (la data di cessazione scritta
- * dalla Lista Targhe); se la storia non c'è o è rimasta aperta vale la fine del contratto. Un cessato senza nessuna data
- * non si può contare: `noto` è false. Un mezzo in flotta non ha uscita: conta fino a fine mese, anche se la data di fine
- * contratto è passata (i contratti si prorogano).
- */
-export function periodoNoleggio(v: DateMezzo): { da: string | null; a: string | null; noto: boolean } {
-  const ingressi = [v.inizio, ...v.storia.map((p) => p.da)].filter((x): x is string => !!x).sort();
-  const da = ingressi[0] ?? null;
-  if (!v.dismesso) return { da, a: null, noto: true };
-  const chiusa = v.storia.length > 0 && v.storia.every((p) => !!p.a);
-  const a = chiusa ? v.storia.map((p) => p.a!).sort().at(-1)! : v.fine;
-  return { da, a, noto: !!a };
-}
-
-/** La parte del mese (AAAA-MM) in cui il mezzo è stato a noleggio: da 0 (niente) a 1 (tutto il mese). */
-export function quotaNelMese(mese: string, v: DateMezzo): number {
-  const p = periodoNoleggio(v);
-  if (!p.noto) return 0;
-  const [y, m] = mese.split("-").map(Number), giorni = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return giorniNelMese(mese, p.da ?? "2000-01-01", p.a) / giorni;
-}
 
 /** Nome della compagnia come nella mail: ALD MT sta con ALD. */
 export function compagniaMail(c: string | null | undefined): string {
@@ -95,22 +68,15 @@ export function confronto(appalto: Appalto, mese: RigaCosto[], prec: RigaCosto[]
 }
 
 /**
- * Un mezzo nel mese, diviso tra i due appalti: per ogni giorno a noleggio conta la station in cui era quel giorno
- * (`periodi` = la storia delle station, già corretta con le note: `storiaConNote`). Un furgone passato da GLS ad Amazon a
- * metà mese costa a GLS fino al giorno dello spostamento e ad Amazon da lì in poi. Le due quote sommate danno la parte
- * del mese a noleggio (`quotaNelMese`).
+ * Un mezzo nel mese, diviso tra i due appalti: ogni giorno a noleggio conta per la station in cui era quel giorno
+ * (`periodi` da `periodiDelMezzo`: in fila, senza sovrapposizioni). Un furgone passato da GLS ad Amazon a metà mese costa a
+ * GLS fino al giorno dello spostamento e ad Amazon da lì in poi. Le due quote sommate danno la parte del mese a noleggio.
  */
-export function quotePerAppalto(mese: string, v: DateMezzo, periodi: readonly PeriodoStation[], stationAttuale: string, eAmazon: (station: string) => boolean): Record<Appalto, number> {
-  const p = periodoNoleggio(v), out: Record<Appalto, number> = { AMAZON: 0, GLS: 0 };
-  if (!p.noto) return out;
+export function quotePerAppalto(mese: string, periodi: readonly PeriodoStation[], eAmazon: (station: string) => boolean): Record<Appalto, number> {
   const [y, m] = mese.split("-").map(Number), giorni = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  for (let g = 1; g <= giorni; g++) {
-    const d = `${mese}-${String(g).padStart(2, "0")}`;
-    if ((p.da && d < p.da) || (p.a && d > p.a)) continue;
-    out[eAmazon(stationIl(d, periodi, stationAttuale)) ? "AMAZON" : "GLS"]++;
-  }
   // si contano i giorni interi e si divide alla fine: un mese intero dà 1 esatto, non 0,9999
-  return { AMAZON: out.AMAZON / giorni, GLS: out.GLS / giorni };
+  const conta = (amazon: boolean) => periodi.filter((p) => eAmazon(p.station) === amazon).reduce((t, p) => t + giorniNelMese(mese, p.da, p.a), 0) / giorni;
+  return { AMAZON: conta(true), GLS: conta(false) };
 }
 
 export const mesePrima = (mese: string) => { const [y, m] = mese.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; };

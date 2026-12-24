@@ -90,7 +90,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
   const fuori = d.mesi.filter((m) => !meseBuono(m));
   const parziali = voci.filter((v) => p.voci[v] && p.voci[v]!.mesi < p.mesi.length);
   const quando = p.mesi.length ? `${tratti(p.mesi)} ${anno}` : "";
-  const fonteRotte = cliente === "gls" ? "i mandati GLS caricati in GLS → Mandati GLS" : "le rotte fatturate da Amazon (regola di Fatturato)";
+  const fonteRotte = cliente === "gls" ? "i mandati di GLS (quali ci sono e quali mancano si vede in GLS → Mandati GLS)" : "le rotte fatturate da Amazon (regola di Fatturato)";
 
   // I grafici mese per mese: gli stessi numeri delle tabelle. Un mese fuori dalla media non si disegna (manca, non è zero).
   const righe = d.mesi.map((m) => ({ m, x: perRotta(m), ok: meseBuono(m) }));
@@ -147,7 +147,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
       <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? undefined })} />
 
       {p.mesi.length === 0 ? (
-        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nome} nel {anno} non c&apos;è ancora un mese con le rotte di tutto il mese e tutti i costi: il costo per rotta non si può dire.{cliente === "gls" && <> Le rotte di GLS vengono dai mandati: <Link className="underline" href="/costi/gls/mandati">caricali qui</Link>.</>}</p>
+        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nome} nel {anno} non c&apos;è ancora un mese con le rotte di tutto il mese e tutti i costi: il costo per rotta non si può dire.{cliente === "gls" && <> Le rotte di GLS vengono dai mandati: <Link className="underline" href="/costi/gls/mandati">guarda quali mancano in Mandati GLS</Link>.</>}</p>
       ) : (
         <>
           <p className="text-[17px] leading-snug">

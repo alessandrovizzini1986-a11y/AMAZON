@@ -7,7 +7,9 @@ import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { differenzeCDL, riepilogoCDL, type RigaCDL } from "@/domain/costi/anagrafica";
-import { contrattiMog } from "./dati";
+import { giorniDelMese } from "@/domain/costi/metaMese";
+import { ENTITA_LAVORO, erroreMeseLavoro, LAVORO } from "@/domain/percorsi/lavori";
+import { contrattiMog, oggiIso } from "./dati";
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const mese = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -294,6 +296,20 @@ export async function salvaCostiGls(input: { mese: string; voci: z.infer<typeof 
   return { creataIl: creataIl.toISOString() };
 }
 
+/**
+ * Il foglio della stima di metà mese è stato scaricato: una riga di registro con il mese, fino a che giorno arriva e quanti
+ * file mancavano. Serve solo a togliere quel lavoro da Costi e da Da fare; nessun importo.
+ */
+export async function registraFoglioMeta(input: { mese: string; giorno: number; mancano: number }): Promise<{ ok: true }> {
+  const user = await requireUser();
+  assertCan(user, "costi.run");
+  const m = mese.parse(input.mese), errore = erroreMeseLavoro(m, oggiIso(), "in-corso");
+  if (errore) throw new Error(errore);
+  const giorno = z.number().int().min(1).max(giorniDelMese(m)).parse(input.giorno), mancano = z.number().int().min(0).max(50).parse(input.mancano);
+  await audit({ userId: user.id, action: LAVORO.metaMese, entity: ENTITA_LAVORO, entityId: m, meta: { mese: m, giorno, mancano } });
+  return { ok: true };
+}
+
 const rigaPayGls = z.object({ matr: z.string().max(20), dipe: z.string().max(120), cod1: z.string().max(10), cod2: z.string().max(40), descrizione: z.string().max(200), conto: z.string().max(20), importo: z.number().finite(), componente: z.string().max(30), istituto: z.string().max(30).nullable() });
 
 /** Conserva nel sito il payroll GLS (CDC 5565) del mese, a blocchi: il primo blocco sostituisce quello che c'era. */
@@ -333,7 +349,7 @@ export async function concludiImportOreAdecco(c: { mese: string; file: string; r
  * Il caricamento con cui confrontare un file prima di salvarlo (prompt «sito intelligente», fase 5): lo stesso mese se è
  * già salvato (il file nuovo lo sostituisce), altrimenti l'ultimo mese prima. Solo somme per station fatte dal database.
  */
-export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL"; mese: string }): Promise<{ mese: string; stesso: boolean; perStation: Record<string, number> } | null> {
+export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL" | "PAYROLL_GLS"; mese: string }): Promise<{ mese: string; stesso: boolean; perStation: Record<string, number> } | null> {
   const user = await requireUser();
   assertCan(user, "costi.run");
   const m = mese.parse(input.mese);
@@ -349,6 +365,13 @@ export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL"
     if (!rif) return null;
     const g = await db.adeccoOreGiorno.groupBy({ by: ["station"], where: { mese: rif }, _sum: { lavoro: true } });
     return { mese: rif, stesso: rif === m, perStation: somma(g.map((x) => ({ station: x.station, v: x._sum.lavoro ?? 0 }))) };
+  }
+  // la parte GLS del payroll: un totale solo, senza le riclassifiche (lo stesso di Costi GLS)
+  if (input.tipo === "PAYROLL_GLS") {
+    const rif = (await db.payrollGlsRiga.findFirst({ where: { mesePaga: { lte: m } }, orderBy: { mesePaga: "desc" }, select: { mesePaga: true } }))?.mesePaga;
+    if (!rif) return null;
+    const t = await db.payrollGlsRiga.aggregate({ where: { mesePaga: rif, componente: { notIn: ["RECLASS", "GLS"] } }, _sum: { importo: true } });
+    return { mese: rif, stesso: rif === m, perStation: somma([{ station: "GLS", v: Number(t._sum.importo ?? 0) }]) };
   }
   const rif = (await db.payrollRiga.findFirst({ where: { mesePaga: { lte: m } }, orderBy: { mesePaga: "desc" }, select: { mesePaga: true } }))?.mesePaga;
   if (!rif) return null;

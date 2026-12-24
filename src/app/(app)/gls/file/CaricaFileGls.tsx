@@ -1,19 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { classificaTesto, decodificaGls } from "@/domain/gls/lettoriTxt";
 import { FRASE_STAMPA_SBAGLIATA, NOME_TIPO, type EsitoFile, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
-import { caricaParteGls, fileGiaCaricati, fineCaricamentoGls } from "./actions";
+import { effettoInsieme, effettoMandati, sintesiMandato, type EffettoMandato, type SintesiMandato } from "@/domain/gls/anteprimaMandati";
+import { riprendi } from "@/lib/archivioFile";
+import { EffettoGiorni, RiepilogoMandato } from "./AnteprimaMandato";
+import { caricaParteGls, fileGiaCaricati, fineCaricamentoGls, giorniMandatiNelSito } from "./actions";
 
 /**
  * Trascina qui i file di GLS: uno, tanti, o uno zip con dentro le cartelle (serve per lo storico). Il browser li apre solo
  * per dire subito che cosa sono e quali il sito ha già; poi, con «Carica», ogni file parte intero e il sito lo riconosce
  * dal contenuto, lo rilegge, lo controlla e risponde in chiaro. Un file letto e non ancora caricato non sembra caricato.
+ * Per i mandati l'anteprima dice prima quali giorni sono nuovi, quali si sostituiscono e quali non si toccano.
  */
+/** Il titolo della zona è anche la chiave di «Portalo lì e caricalo» (`DESTINAZIONI`): non cambiarlo. */
+const ZONA = "Trascina qui i file di GLS";
+/** Un mandato letto: cosa c'è e cosa cambia, oppure perché non entrerebbe. */
+type MandatoLetto = { sintesi: SintesiMandato; effetto: EffettoMandato | null } | { errori: string[] };
 
-type InAttesa = { nome: string; bytes: Uint8Array; sha: string; cosa: string; gia: boolean; scarto: string | null };
+type InAttesa = { nome: string; bytes: Uint8Array; sha: string; cosa: string; gia: boolean; scarto: string | null; mandato?: MandatoLetto };
 const PARTE = 2_500_000;
 const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" } as unknown as Intl.NumberFormatOptions);
 const eZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
@@ -86,10 +94,36 @@ export function CaricaFileGls() {
         lista.push({ ...g, sha, ...aOcchio(g.nome, g.bytes), gia: false });
       }
       const gia = new Set(await fileGiaCaricati(lista.map((x) => x.sha)));
-      setAttesa(lista.map((x) => ({ ...x, gia: gia.has(x.sha) })));
+      const tutti: InAttesa[] = lista.map((x) => ({ ...x, gia: gia.has(x.sha) }));
+      // i mandati nuovi, nell'ordine in cui si caricano: cosa c'è dentro e cosa cambia nei giorni che il sito ha già
+      const mandati = tutti.filter((x) => !x.gia && x.cosa === NOME_TIPO.MANDATO);
+      if (mandati.length) {
+        setLavoro(mandati.length === 1 ? "Controllo il mandato…" : `Controllo ${n(mandati.length)} mandati…`);
+        await new Promise((r) => setTimeout(r, 0));
+        const letti = mandati.map((x) => ({ x, r: sintesiMandato(x.bytes, x.nome) }));
+        const buoni = letti.flatMap(({ x, r }) => ("sintesi" in r ? [{ x, sintesi: r.sintesi }] : []));
+        const nelSito = buoni.length ? await giorniMandatiNelSito([...new Set(buoni.flatMap((b) => b.sintesi.giorni))]).catch(() => null) : [];
+        const effetti = nelSito && effettoMandati(buoni.map((b) => b.sintesi), new Map(nelSito));
+        for (const { x, r } of letti) if ("errori" in r) x.mandato = r;
+        buoni.forEach((b, i) => { b.x.mandato = { sintesi: b.sintesi, effetto: effetti ? effetti[i] : null }; });
+      }
+      setAttesa(tutti);
     } catch { setErrore("Non riesco ad aprire questi file. Se è uno zip molto grande, prova a caricare una cartella per volta."); }
     finally { setLavoro(""); }
   };
+
+  // arrivato da «Portalo lì e caricalo» (?file=…&zona=…): il file si prende dall'archivio di questo PC, una volta sola
+  const arrivato = useRef(false);
+  useEffect(() => {
+    if (arrivato.current) return;
+    const sp = new URLSearchParams(window.location.search), h = sp.get("file");
+    if (!h || sp.get("zona") !== ZONA) return;
+    arrivato.current = true;
+    sp.delete("file"); sp.delete("zona");
+    window.history.replaceState(null, "", `${window.location.pathname}${sp.size ? `?${sp}` : ""}${window.location.hash}`);
+    const nonTrovato = () => setErrore("Il file non è più su questo computer: trascinalo qui.");
+    riprendi([h], ZONA).then((f) => (f.length ? leggi(f) : nonTrovato())).catch(nonTrovato);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const carica = async () => {
     if (!attesa || lavoro) return;
@@ -123,6 +157,7 @@ export function CaricaFileGls() {
   };
 
   const daCaricare = attesa?.filter((x) => !x.gia && !x.scarto) ?? [], gia = attesa?.filter((x) => x.gia) ?? [], scarti = attesa?.filter((x) => x.scarto && !x.gia) ?? [];
+  const mandati = daCaricare.flatMap((x) => (x.mandato && "sintesi" in x.mandato ? [{ ...x, letto: x.mandato }] : [])), rotti = daCaricare.flatMap((x) => (x.mandato && "errori" in x.mandato ? [{ ...x, errori: x.mandato.errori }] : []));
   const perTipo = [...daCaricare.reduce((m, x) => m.set(x.cosa, (m.get(x.cosa) ?? 0) + 1), new Map<string, number>())];
   const guardare = esiti.filter((e) => DA_GUARDARE.includes(e.esito)), bene = esiti.filter((e) => !DA_GUARDARE.includes(e.esito));
   const conta = (e: EsitoFile) => esiti.filter((x) => x.esito === e).length;
@@ -134,7 +169,7 @@ export function CaricaFileGls() {
         onDragOver={(e) => { e.preventDefault(); setSopra(true); }} onDragLeave={() => setSopra(false)}
         onDrop={(e) => { e.preventDefault(); setSopra(false); void leggi([...e.dataTransfer.files]); }}
         className={`flex flex-col items-center gap-2 rounded-card border-2 border-dashed px-4 py-8 text-center ${sopra ? "border-brand bg-surface-sunken" : "border-line"}`}>
-        <p className="text-base font-semibold">Trascina qui i file di GLS</p>
+        <p className="text-base font-semibold">{ZONA}</p>
         <p className="max-w-xl text-sm text-ink-muted">Anche tanti insieme, anche uno zip con le cartelle. Non serve dire che cosa sono né rinominarli: il sito li riconosce da quello che c&apos;è dentro.</p>
         <button type="button" className="btn-secondary h-11" disabled={!!lavoro} onClick={() => input.current?.click()}>Scegli i file</button>
         <input ref={input} type="file" multiple accept=".txt,.xlsx,.xlsm,.zip" className="hidden" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; void leggi(f); }} />
@@ -156,6 +191,19 @@ export function CaricaFileGls() {
             {scarti.length > 0 && <>Che non carico: <b>{n(scarti.length)}</b>.</>}
           </p>
           {scarti.length > 0 && <ul className="flex flex-col gap-1 text-sm">{scarti.slice(0, 20).map((x) => <li key={x.sha} className="rounded-control bg-danger-soft px-3 py-2 text-danger"><b>{x.nome}</b>: {x.scarto}</li>)}{scarti.length > 20 && <li className="text-ink-muted">…e altri {n(scarti.length - 20)}.</li>}</ul>}
+          {rotti.length > 0 && (
+            <div role="alert" className="flex flex-col gap-1 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
+              <p className="font-semibold">{rotti.length === 1 ? "Un mandato non passa i controlli" : `${n(rotti.length)} mandati non passano i controlli`}: se {rotti.length === 1 ? "lo carichi resta scritto che non è entrato" : "li carichi resta scritto che non sono entrati"}, e nel sito non cambia niente.</p>
+              <ul>{rotti.slice(0, 5).map((x) => <li key={x.sha} className="[overflow-wrap:anywhere]"><b>{x.nome}</b>: {x.errori.slice(0, 3).join(" ")}</li>)}{rotti.length > 5 && <li>…e altri {n(rotti.length - 5)}.</li>}</ul>
+            </div>
+          )}
+          {mandati.length > 0 && mandati.length <= 3 && mandati.map((x) => <div key={x.sha} className="flex flex-col gap-2 rounded-control border border-line p-3"><RiepilogoMandato nome={x.nome} sintesi={x.letto.sintesi} effetto={x.letto.effetto} /></div>)}
+          {mandati.length > 3 && (
+            <div className="flex flex-col gap-1 rounded-control border border-line p-3">
+              <p className="text-sm font-semibold">I {n(mandati.length)} mandati, tutti insieme</p>
+              <EffettoGiorni effetto={mandati.every((x) => x.letto.effetto) ? effettoInsieme(mandati.map((x) => x.letto.effetto!)) : null} />
+            </div>
+          )}
           {daCaricare.length > 0 && daCaricare.length <= 12 && <ul className="flex flex-col gap-0.5 text-sm text-ink-muted">{daCaricare.map((x) => <li key={x.sha}>{x.nome} · {x.cosa}</li>)}</ul>}
           {daCaricare.length > 40 && <p className="text-sm text-ink-muted">Sono tanti: ci vorrà qualche minuto. Tieni aperta questa pagina finché non ha finito; se si interrompe, ritrascina gli stessi file: quelli già entrati non si ricaricano.</p>}
         </div>

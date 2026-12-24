@@ -23,7 +23,7 @@ export function Percorso({ p }: { p: P }) {
   // sul telefono la fascia sparisce solo quando non c'è più niente da dire: finché resta qualcosa di aperto si vede
   const resta = cosaResta(p);
   return (
-    <section aria-label={`Percorso: ${p.titolo}`} className={`mb-3 rounded-control border px-4 py-2 text-sm print:hidden ${ora ? "border-brand/30 bg-brand-light" : `border-ok/30 bg-ok-soft ${aperto || resta.length ? "" : "max-sm:hidden"}`}`}>
+    <section aria-label={`Percorso: ${p.titolo}`} className={`mb-3 rounded-control border px-4 py-2 text-sm print:hidden ${ora ? "border-brand/30 bg-brand-light" : p.nonSo ? "border-line bg-surface" : `border-ok/30 bg-ok-soft ${aperto || resta.length ? "" : "max-sm:hidden"}`}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold">{p.titolo}</span>
         {ora ? (
@@ -32,9 +32,11 @@ export function Percorso({ p }: { p: P }) {
             <span>{ora.titolo}{ora.nota && <span className="text-ink-muted"> ({ora.nota})</span>}</span>
             {ora.href && <Link href={ora.href} className="btn-primary px-3 py-1.5 text-xs">Vai</Link>}
           </>
-        ) : <span className="text-ok">✓ {resta.length ? "passi fatti" : "tutto fatto"}</span>}
+        ) : p.nonSo ? <span>I passi che vedo sono fatti.</span> : <span className="text-ok">✓ {resta.length ? "passi fatti" : "tutto fatto"}</span>}
         {/* sul telefono, se c'è un passo da fare, quello che resta degli altri si legge aprendo i passi */}
         {resta.length > 0 && <span className={`text-ink-muted ${ora ? "max-sm:hidden" : ""}`}>Resta aperto: {resta.join(", ")}.</span>}
+        {/* quello che il sito non sa si legge sempre, anche sul telefono: senza, sembrerebbe tutto fatto */}
+        {p.nonSo && <span className="text-ink-muted">{p.nonSo}</span>}
         <button type="button" onClick={cambia} aria-expanded={aperto} className="ml-auto text-xs font-semibold text-brand underline">{aperto ? "Nascondi i passi" : "Mostra i passi"}</button>
       </div>
       {aperto && (

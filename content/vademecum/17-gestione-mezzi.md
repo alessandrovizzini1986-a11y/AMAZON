@@ -125,11 +125,12 @@ Come conta i mezzi che non ci sono stati tutto il mese (da dicembre 2026):
 
 - **Ogni mezzo paga i suoi giorni**: canone del mese ÷ giorni del mese × giorni a noleggio. Un furgone riconsegnato il 15 dicembre conta 15 giorni su 31; uno arrivato il 20 ne conta 12. Sotto il numero dei mezzi c'è scritto quanti contano «in parte».
 - **Arrivo** = inizio del contratto nella scheda del mezzo. **Uscita** = data di cessazione della Lista Targhe (foglio Cessati). Una riconsegna che la Lista Targhe non ha ancora registrato conta fino a fine mese: per questo conviene aggiornare la Lista prima di mandare la stima.
-- **Spostati tra GLS e Amazon**: il mezzo costa a un appalto fino al giorno dello spostamento e all'altro dal giorno dopo. Il giorno giusto è quello scritto nelle **note** del mezzo. Scrivile sempre così: `IN GLS FINO AL 22/12/2026` (la station dove stava e l'ultimo giorno), oppure `spostata da DVN1 a GLS in data 07/04/2026`. Una nota senza data («passati da GLS a DLO2») il sito non la può usare: vale il giorno in cui ha letto il cambio di station dalla Lista Targhe.
+- **Restituito e poi tornato**: i giorni in cui non l'avevamo non si contano, si riparte dal giorno del contratto nuovo. Un mezzo che la scheda dà in flotta conta comunque, anche se la data di fine contratto è passata o è quella del noleggio di prima.
+- **Spostati tra GLS e Amazon**: il mezzo costa a un appalto fino all'ultimo giorno in cui ci lavorava e all'altro dal giorno in cui arriva. Il giorno giusto è quello scritto nelle **note** del mezzo. Scrivile sempre così: `IN GLS FINO AL 22/12/2026` (la station dove stava e l'ultimo giorno), oppure `spostata da DVN1 a GLS in data 07/04/2026`. Una nota senza data («passati da GLS a DLO2») il sito non la può usare: vale il giorno in cui ha letto il cambio di station dalla Lista Targhe.
 - I **sostitutivi** non contano (coprono un mezzo già contato). Un mezzo senza canone nella scheda è contato tra i mezzi ma vale zero: la tabella dice quanti sono.
 - Fino a novembre 2026 la tabella contava il canone intero di chi era in flotta e niente per chi era già stato riconsegnato: il confronto tra dicembre e novembre mescola le due regole.
 
-Lo stesso giorno di spostamento vale anche per il costo dei furgoni station per station nel [Conto economico](/conto-economico).
+Gli stessi giorni, mezzo per mezzo, valgono anche per il costo dei furgoni station per station nel [Conto economico](/conto-economico), per il [Cruscotto](/cruscotto) e per il foglio F.O. dei [costi a fine mese](/costi/fine-mese): la regola è una sola.
 
 ### Furgoni la notte a casa ([/telematica/furgoni-casa](/telematica/furgoni-casa), solo super admin)
 

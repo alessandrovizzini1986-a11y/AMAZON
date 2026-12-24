@@ -6,7 +6,7 @@ import { oggiRoma } from "@/lib/compliance/dati";
 import { datiCruscotto } from "@/lib/cruscotto";
 import { LETTURE } from "@/domain/cruscotto";
 import { sommaIntera } from "@/domain/inizio";
-import { contoEconomico } from "@/lib/conto/dati";
+import { contoUltimiMesi } from "@/lib/conto/ultimiMesi";
 import { rotteDsMese } from "@/lib/conto/perche";
 import { semaforiTenuti } from "@/lib/semafori";
 import { codaDecisioni } from "@/lib/coda";
@@ -30,7 +30,7 @@ import { addGiorni } from "@/domain/forecast/settimane";
 import { meseSpostato } from "@/lib/mesi";
 
 /** Cambiala se cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni. */
-const VERSIONE = 13;
+const VERSIONE = 14;
 
 /** Un pezzo che non si riesce a leggere non ferma la pagina: prende il suo ripiego e finisce nell'elenco dei falliti. */
 const tentaCon = (falliti: string[]) => async <T>(nome: string, p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { falliti.push(nome); return se; } };
@@ -70,7 +70,7 @@ async function calcola(oggi: string) {
   const meseA = oggi.slice(0, 7), meseDa = meseSpostato(meseA, -11);
   const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual, stazioniDb] = await Promise.all([
     datiCruscotto(oggi),
-    tenta("Conto economico", () => contoEconomico(meseDa, meseA), []),
+    tenta("Conto economico", () => contoUltimiMesi(oggi), []), // la stessa lettura del Cruscotto, fatta una volta sola
     tenta("rotte fatturate", () => rotteDsMese(meseDa, meseA), new Map<string, number>()),
     tenta("Controlli", () => semaforiTenuti(), null),
     tenta("Da fare", () => codaDecisioni(oggi), null),
@@ -111,7 +111,7 @@ async function calcola(oggi: string) {
   // sostitutivi che prendono il posto di un mezzo segnato in officina: solo questi entrano nei furgoni che possono uscire
   const alPosto = (f: { totale: number | null; attivi: number | null }) => (f.totale === null || f.attivi === null ? null : f.totale - f.attivi);
   // ── Mezzi: flotta per DS con la rotta massima, noleggiatori, scadenze ──
-  const flotta = [...c.righe.map((r) => ({ ds: r.ds, attivi: r.flotta.attivi, alPosto: alPosto(r.flotta), sostitutivi: r.flotta.sostitutivi, officina: r.flotta.officina, disponibili: r.flotta.totale, rottaMax: r.rottaMax?.valore ?? null, liberi: r.furgoniLiberi, mezziRotta: r.mezziRotta, fattRottaMezzi: r.fattRottaMezzi }))];
+  const flotta = [...c.righe.map((r) => ({ ds: r.ds, attivi: r.flotta.attivi, alPosto: alPosto(r.flotta), sostitutivi: r.flotta.sostitutivi, officina: r.flotta.officina, disponibili: r.flotta.totale, rottaMax: r.rottaMax && !r.rottaMax.parziale ? r.rottaMax.valore : null, liberi: r.furgoniLiberi, mezziRotta: r.mezziRotta, fattRottaMezzi: r.fattRottaMezzi }))];
   const perNome = new Map<string, number>();
   for (const n of noleggiatori) { const nome = (n.leasingCompany ?? "").trim() || "Senza noleggiatore"; perNome.set(nome, (perNome.get(nome) ?? 0) + n._count._all); }
   const perNoleggiatore = [...perNome].map(([nome, mezzi]) => ({ nome, mezzi })).sort((a, b) => b.mezzi - a.mezzi);
@@ -154,7 +154,7 @@ async function calcola(oggi: string) {
       flotta, totale: { attivi: c.totale.flotta.attivi, alPosto: alPosto(c.totale.flotta), sostitutivi: c.totale.flotta.sostitutivi, officina: c.totale.flotta.officina, disponibili: c.totale.flotta.totale, liberi: c.totale.furgoniLiberi },
       gls: { ...c.gls.flotta, disponibili: c.gls.flotta.totale }, perNoleggiatore,
       scadenze: scadenze.filter((s) => s.scadenza <= fine8).map((s) => ({ tipo: s.tipo, scadenza: s.scadenza, station: s.station, passata: s.scadenza < oggi })),
-      mezziRotta: c.totale.mezziRotta, fattRottaMezzi: c.totale.fattRottaMezzi, mesiMezzi: c.mesiMezzi, daContabilita: c.mezziDaContabilita,
+      mezziRotta: c.totale.mezziRotta, fattRottaMezzi: c.totale.fattRottaMezzi, mesiMezzi: c.mesiMezzi, mesiMezziStimati: c.mesiMezziStimati,
       carbLordo: c.totale.carbLordo, carbNetto: c.totale.carbNetto, carbFinoAl: c.totale.carbFinoAl,
       settimaneRottaMax: c.rotteMax.map((w) => ({ week: w.week, settimana: w.settimana, totale: w.totale, parziale: w.parziale })),
     },

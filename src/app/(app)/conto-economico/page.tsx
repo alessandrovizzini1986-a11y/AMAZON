@@ -20,7 +20,7 @@ import { Spiega } from "@/components/Spiega";
 import { VOCI_COSTO, margineProvvisorio, type Fonte, type RigaConto } from "@/domain/conto/economico";
 import { BadgeDato } from "@/components/BadgeDato";
 import { periodoMese, type InfoDato } from "@/domain/statoDato";
-import { riassuntoNonAttribuito, riassuntoPerche, stimaDaContabilita } from "./sintesi";
+import { riassuntoNonAttribuito, riassuntoPerche, righeNonAttribuite, stimaDaContabilita } from "./sintesi";
 
 /** Badge del mese di una riga: definitivo, parziale (fatture fino al…), stima o manca, con il motivo passandoci sopra. */
 function infoRiga(r: RigaConto, mese: string): InfoDato | null {
@@ -34,6 +34,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Conto economico — FleetDSP" };
 
 const eur = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 0 }));
+const euro2 = (x: number | null) => (x === null ? "—" : `${x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 const ETICHETTA: Record<string, string> = { personale: "Personale", mezzi: "Mezzi", carburante: "Carburante", pedaggi: "Pedaggi", parcheggi: "Parcheggi", altri: "Altri" };
 /** Le intestazioni delle tabelle: per Amazon «pedaggi» è tutto il totale Telepass, Area C compresa (per GLS lo dice la «i»). */
 const COLONNA: Record<string, string> = { ...ETICHETTA, pedaggi: "Pedaggi e Area C" };
@@ -111,8 +112,9 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
   const ds = dsScelta(sp.ds);
   const mese = await meseScelto(sp.mese, meseSpostato(new Date().toISOString().slice(0, 7), -1));
   const anno = mese.slice(0, 4);
-  const [conti, senzaDs] = await Promise.all([contoEconomico(`${anno}-01`, `${anno}-12`), nonAttribuito(Number(anno)).catch(() => [])]);
+  const [conti, senzaDs] = await Promise.all([contoEconomico(`${anno}-01`, `${anno}-12`), nonAttribuito(Number(anno)).catch(() => null)]);
   const qui = conti.find((c) => c.mese === mese)!;
+  const fuoriConto = righeNonAttribuite(senzaDs, conti);
   // perché si muove il margine di ogni DS rispetto al mese prima (a gennaio serve dicembre dell'anno prima)
   const prima = meseSpostato(mese, -1);
   const contiPerche = prima.slice(0, 4) === anno ? conti : [...(await contoEconomico(prima, prima).catch(() => [])), ...conti];
@@ -194,18 +196,24 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
         </Esplodi>
         </div>
       )}
-      {senzaDs.length > 0 && (
+      {(fuoriConto.length > 0 || senzaDs === null) && (
         <div data-scheda="mese">
-        <Esplodi id="non-attribuito" titolo={`Non attribuito: contabilità Amazon senza DS (${anno})`} riassunto={riassuntoNonAttribuito(senzaDs, mese)}>
-          <p className="text-xs text-ink-muted"><Guida cosa="Costi del consuntivo contabile Amazon (CDC 5569) che non hanno una DS: non entrano in nessuna riga qui sopra né nel totale Amazon." da="il consuntivo contabile caricato in Rimborsi" come="Somma di accantonato ed effettivo delle righe senza DS, mese per mese. Agicom non c'è: si divide già sulle 7 station." perche="Restano visibili, senza assegnarle d'ufficio a una DS (titolare 15/12/2026): sono soldi veri che il conto per DS non vede." /> Costi veri che non hanno una station: il sito li mostra e non li assegna.</p>
+        <Esplodi id="non-attribuito" titolo={`Non attribuito: costi Amazon senza una station (${anno})`} riassunto={riassuntoNonAttribuito(fuoriConto, mese, senzaDs !== null)}>
+          <p className="text-xs text-ink-muted"><Guida cosa="I costi Amazon che non hanno una station: non entrano in nessuna riga qui sopra né nel totale Amazon." da="Il consuntivo contabile caricato in Rimborsi (CDC 5569, righe senza DS); nei mesi in cui il personale non viene da lì, il consuntivo o la stima di Costo del personale, per le persone senza una station." come="Contabilità: somma di accantonato ed effettivo delle righe senza DS, mese per mese; Agicom non c'è, si divide già sulle 7 station. «Di cui personale» e «di cui furgoni» sono le cifre che il Cruscotto scrive in «Non attribuito»; il resto della riga sono altri costi." perche="Restano visibili, senza assegnarle d'ufficio a una DS (titolare 15/12/2026): sono soldi veri che il conto per DS non vede." /> Costi veri che non hanno una station: il sito li mostra e non li assegna.</p>
+          {senzaDs === null && <p className="mt-2 text-sm text-danger">In questo momento la contabilità non si legge: l&apos;importo delle sue righe manca e può mancare qualche mese. Ricarica la pagina.</p>}
+          {fuoriConto.length > 0 && <div className="overflow-x-auto">
           <table className="table-base mt-2 text-sm">
-            <thead><tr><th>Mese</th><th className="text-right">Importo</th><th>Righe</th><th>Tipologie</th></tr></thead>
-            <tbody>{senzaDs.map((x) => (
-              <tr key={x.mese} className={x.mese === mese ? "bg-warn-soft font-semibold" : ""}><td>{etichettaMese(x.mese)}</td><td className="text-right font-mono">{x.importo.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</td><td>{x.righe}</td><td className="text-xs">{x.tipologie.join(", ") || "—"}</td></tr>
+            <thead><tr><th>Mese</th><th>Da dove arriva</th><th className="text-right">Importo</th><th className="text-right">Di cui personale</th><th className="text-right">Di cui furgoni</th><th className="text-right">Righe</th><th>Cosa c&apos;è dentro</th></tr></thead>
+            <tbody>{fuoriConto.map((x, i) => (
+              <tr key={i} className={x.mese === mese ? "bg-warn-soft font-semibold" : ""}><td>{etichettaMese(x.mese)}</td>
+                <td>{x.pop === null ? "contabilità" : x.fonte === "consuntivo" ? <Link className="underline" href={`/costi/consuntivo?mese=${x.pop === "SIC" ? meseSpostato(x.mese, -1) : x.mese}`}>consuntivo del personale</Link> : `${x.fonte} del personale`}</td>
+                <td className="text-right font-mono">{euro2(x.importo)}</td><td className="text-right font-mono">{euro2(x.personale)}</td><td className="text-right font-mono">{euro2(x.furgoni)}</td><td className="text-right font-mono">{x.righe ?? "—"}</td>
+                <td className="text-xs">{x.pop === null ? x.tipologie.join(", ") || "—" : `${x.pop === "SIC" ? "dipendenti" : "somministrati"} senza una station: completa l'anagrafica dei costi`}</td></tr>
             ))}
-              <tr className="font-semibold"><td>Totale {anno}</td><td className="text-right font-mono">{senzaDs.reduce((t, x) => t + x.importo, 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</td><td>{senzaDs.reduce((t, x) => t + x.righe, 0)}</td><td /></tr>
+              <tr className="font-semibold"><td>Totale {anno}</td><td /><td className="text-right font-mono">{euro2(senzaDs === null ? null : fuoriConto.reduce((t, x) => t + (x.importo ?? 0), 0))}</td><td className="text-right font-mono">{euro2(fuoriConto.reduce((t, x) => t + x.personale, 0))}</td><td className="text-right font-mono">{euro2(fuoriConto.reduce((t, x) => t + (x.furgoni ?? 0), 0))}</td><td className="text-right font-mono">{senzaDs === null ? "—" : fuoriConto.reduce((t, x) => t + (x.righe ?? 0), 0)}</td><td /></tr>
             </tbody>
           </table>
+          </div>}
         </Esplodi>
         </div>
       )}
@@ -242,7 +250,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-ink-muted">Personale Amazon, con la stessa regola del Cruscotto: prima il consuntivo contabile, poi il consuntivo riconciliato in Costi (ADIT, payroll), poi la stima salvata. Il costo SIC del mese è la busta pagata il 27 di quel mese. I mezzi Amazon sono il consuntivo contabile (noleggi, servizi, danni e multe) dove il mese c&apos;è; negli altri mesi i canoni del sito pro-rata ai giorni nella station, senza danni, officine e multe.</p>
+          <p className="mt-2 text-xs text-ink-muted">Personale Amazon, con la stessa regola del Cruscotto: prima il consuntivo contabile, poi il consuntivo riconciliato in Costi (ADIT, payroll), poi la stima salvata. Il costo SIC del mese è la busta pagata il 27 di quel mese. I mezzi Amazon sono il consuntivo contabile (noleggi, servizi, danni e multe) dove il mese c&apos;è; negli altri mesi i canoni del sito, ogni furgone per i giorni a noleggio nella station (gli stessi della tabella per noleggiatore), senza danni, officine e multe.</p>
         </section>
       )}
     </div>

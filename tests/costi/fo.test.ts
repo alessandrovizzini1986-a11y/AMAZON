@@ -9,14 +9,17 @@ describe("F.O.: noleggi", () => {
   it("riga per società come nel file F.O.", () => {
     expect(["ALD MT", "ALD", "Ayvens", "Arval", "Avis", "Europcar", "Noleggiare", "Vem", "Hertz", "Autovia", "NoloExpress", "Torental"].map(rigaNoleggio)).toEqual([15, 16, 16, 6, 9, 10, 11, 12, 13, 14, 17, 17]);
   });
-  it("canone pro-rata sui giorni del mese; sostitutivi e dismessi senza data esclusi", () => {
-    const base = { station: "DER2", stato: "ATTIVO", leasingCompany: "Europcar", canoneMese: 930, inizio: "2026-10-16", fine: null };
-    expect(quotaCanone(base, "2026-10")).toBeCloseTo((930 * 16) / 31, 6); // dal 16 al 31 ottobre
-    expect(quotaCanone({ ...base, inizio: "2026-01-01" }, "2026-10")).toBe(930);
-    expect(quotaCanone({ ...base, inizio: "2026-01-01", stato: "DISMESSO", fine: "2026-10-10" }, "2026-10")).toBeCloseTo(300, 6);
-    expect(quotaCanone({ ...base, stato: "SOSTITUTIVO" }, "2026-10")).toBe(0);
-    expect(quotaCanone({ ...base, stato: "DISMESSO", fine: null }, "2026-10")).toBe(0);
-    const n = noleggiFO([{ ...base, inizio: "2026-01-01" }, { ...base, inizio: "2026-01-01", station: "GLS" }, { ...base, inizio: "2026-01-01", leasingCompany: "NoloExpress" }], "2026-10");
+  it("canone per i giorni a noleggio in quella station; sostitutivi esclusi", () => {
+    // i giorni li dà la regola unica (periodiNoleggio): qui si prova solo il conto sul mese. I casi stanno in tests/flotta/noleggio.test.ts
+    const base = { stato: "ATTIVO", leasingCompany: "Europcar", canoneMese: 930, periodi: [{ station: "DER2", da: "2026-10-16", a: null as string | null }] };
+    const tutto = [{ station: "DER2", da: "2026-01-01", a: null }];
+    expect(quotaCanone(base, "2026-10", "DER2")).toBeCloseTo((930 * 16) / 31, 6); // dal 16 al 31 ottobre
+    expect(quotaCanone(base, "2026-10", "DER1")).toBe(0);
+    expect(quotaCanone({ ...base, periodi: tutto }, "2026-10", "DER2")).toBe(930);
+    expect(quotaCanone({ ...base, stato: "DISMESSO", periodi: [{ ...tutto[0], a: "2026-10-10" }] }, "2026-10", "DER2")).toBeCloseTo(300, 6);
+    expect(quotaCanone({ ...base, stato: "SOSTITUTIVO" }, "2026-10", "DER2")).toBe(0);
+    expect(quotaCanone({ ...base, stato: "DISMESSO", periodi: [] }, "2026-10", "DER2")).toBe(0);
+    const n = noleggiFO([{ ...base, periodi: tutto }, { ...base, periodi: [{ ...tutto[0], station: "GLS" }] }, { ...base, periodi: tutto, leasingCompany: "NoloExpress" }], "2026-10");
     expect(n.map((c) => [c.riga, c.station, c.importo])).toEqual([[10, "DER2", 930], [17, "DER2", 930]]);
   });
 });
@@ -41,7 +44,7 @@ describe("F.O.: foglio", () => {
   it("nome e formula del costo SIC: busta del mese ± accantonamenti, trasferte non sommate (già in busta)", () => {
     expect(foglioFO("2026-10")).toBe("AMZ Ott 2026");
     expect(mesePrima("2026-01")).toBe("2025-12");
-    const wb = excelFO({ mese: "2026-10", carburante: { DER1: 100 }, noleggi: [{ riga: 16, station: "DER2", importo: 500, mezzi: 1, societa: ["ALD"] }], telepass: { DER1: 50 }, ztl: { importo: 606.1, permessi: 38 },
+    const wb = excelFO({ mese: "2026-10", carburante: { DER1: 100 }, noleggi: [{ riga: 16, station: "DER2", importo: 500, mezzi: 1, mezziRiga: 1, societa: ["ALD"] }], telepass: { DER1: 50 }, ztl: { importo: 606.1, permessi: 38 },
       accStraord: { DER1: 10 }, accFerie: { DER1: 5 }, bustaSic: 1000, bustaNota: "", costoStd: 300, fatturato: 2000, fatturatoNota: "", wind: 1500, elmec: 119.9 });
     const ws = wb.getWorksheet("AMZ Ott 2026")!;
     expect([ws.getCell("D3").value, ws.getCell("E16").value, ws.getCell("D53").value, ws.getCell("E55").value, ws.getCell("D60").value, ws.getCell("D61").value]).toEqual([100, 500, 50, 606.1, 10, 5]);

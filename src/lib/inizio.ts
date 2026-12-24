@@ -7,6 +7,7 @@ import { datiTagli } from "@/lib/fatture/tagli";
 import { storicoMassime } from "@/domain/forecast/previsioneRotte";
 import { addGiorni } from "@/domain/forecast/settimane";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
+import { capacitaInsieme } from "@/domain/flotta/capacita";
 import { GIORNI_ANNO_PRIMA, GIORNI_SETTIMANA_PRIMA, TOLLERANZA_FOTO, bastano, fotoCompleta, fotoDel, pezziCheServono, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
 
 /**
@@ -101,7 +102,8 @@ export async function datiInizio(oggi = oggiRoma()) {
     };
   });
   const tot = <K extends string>(righe: Record<K, number | null>[], k: K) => sommaIntera(righe.map((r) => r[k]));
-  const furgoniTot = { disponibili: tot(furgoniPerDs, "disponibili"), attivi: tot(furgoniPerDs, "attivi"), officina: tot(furgoniPerDs, "officina"), servono: tot(furgoniPerDs, "servono"),
+  const insieme = capacitaInsieme(furgoniPerDs);
+  const furgoniTot = { disponibili: insieme.disponibili, servono: insieme.servono, attivi: tot(furgoniPerDs, "attivi"), officina: tot(furgoniPerDs, "officina"),
     settimanaPrima: tot(furgoniPerDs, "settimanaPrima"), annoPrima: tot(furgoniPerDs, "annoPrima"), usatiAnnoPrima: tot(furgoniPerDs, "usatiAnnoPrima") };
 
   // persone di un anno fa senza la foto: chi ha avuto una busta per quel mese di lavoro (`PersonaleMese`, dalle buste).

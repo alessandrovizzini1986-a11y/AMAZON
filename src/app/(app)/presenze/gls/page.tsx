@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
-import { puoCaricareGls } from "@/lib/gls/file";
+import { apreFileGls } from "@/lib/gls/accesso";
 import { PageHeader } from "@/components/ui";
 import { VerificaGlsClient } from "./VerificaGlsClient";
 
@@ -16,7 +16,7 @@ export default async function VerificaGlsPage() {
         title="Verifica GLS: presenze, Zucchetti, log e timbrature"
         subtitle="Il file presenze torna con chi era in giro, con i certificati di malattia, con le timbrature e con l'orario di contratto? La pagina apre da sola gli ultimi file GLS caricati, da chiunque: tu scegli fino a che giorno controllare."
       />
-      <VerificaGlsClient puoCompilare={can(user, "presenze.run")} puoFile={await puoCaricareGls(user)} />
+      <VerificaGlsClient puoCompilare={can(user, "presenze.run")} puoFile={await apreFileGls(user)} />
     </div>
   );
 }

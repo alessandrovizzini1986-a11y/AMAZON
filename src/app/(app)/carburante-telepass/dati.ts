@@ -65,14 +65,13 @@ export async function leggiRunQ8(): Promise<RunRiga[] | null> {
 export type ZtlSalvato = { nome: string; il: string; permessi: { ztl: string; targa: string; richiesta: string | null; dal: string | null; al: string | null; importo: number | null }[] };
 
 /** Permessi ZTL Rimini/Cesena dell'ultimo file caricato (null se non è mai stato caricato). */
-export async function permessiZtl(): Promise<ZtlSalvato | null> {
-  try {
-    const d = await db.ztlPermesso.findMany({ orderBy: [{ richiesta: "asc" }, { targa: "asc" }] });
-    if (!d.length) return null;
-    return { nome: d[0].nomeFile, il: d[0].caricatoIl.toISOString(), permessi: d.map((x) => ({ ztl: x.ztl, targa: x.targa, richiesta: x.richiesta, dal: x.dal, al: x.al, importo: x.importo === null ? null : Number(x.importo) })) };
-  } catch {
-    return null;
-  }
+export const permessiZtl = async (): Promise<ZtlSalvato | null> => leggiPermessiZtl().catch(() => null);
+
+/** Come permessiZtl, ma se la lettura non riesce dà errore: «non lo so» non è «il file non c'è». */
+export async function leggiPermessiZtl(): Promise<ZtlSalvato | null> {
+  const d = await db.ztlPermesso.findMany({ orderBy: [{ richiesta: "asc" }, { targa: "asc" }] });
+  if (!d.length) return null;
+  return { nome: d[0].nomeFile, il: d[0].caricatoIl.toISOString(), permessi: d.map((x) => ({ ztl: x.ztl, targa: x.targa, richiesta: x.richiesta, dal: x.dal, al: x.al, importo: x.importo === null ? null : Number(x.importo) })) };
 }
 
 export type RmppSalvato = { mese: string; nome: string; il: string; righe: import("@/domain/telepass/rmpp").RigaRmpp[] };

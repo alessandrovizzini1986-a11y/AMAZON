@@ -1,5 +1,6 @@
 import { aMese, etichettaMese } from "@/lib/mesi";
-import type { RigaCruscotto, SettimanaRottaMax } from "@/domain/cruscotto";
+import { ASPETTA_FATTURE } from "@/domain/conto/perRotta";
+import type { MeseFuori, NonAttribuitoMese, RigaCruscotto, SettimanaRottaMax } from "@/domain/cruscotto";
 import { nonLettiInParole, type IdDominio, type StatoCella } from "@/domain/completezza";
 import type { Novita } from "@/lib/novita";
 
@@ -39,8 +40,11 @@ export function riassuntoRotte(x: { rotte: number; forecast: number; differenzaP
     : { testo: `${testo}${x.differenzaPct === null ? "" : `: ${perc(x.differenzaPct)}`}.` };
 }
 
+/** Quando cade la rotta massima: le station insieme possono avere il giorno più pieno in settimane diverse. */
+export const quandoMassima = (m: { week: number | null; parziale: boolean }): string => `${m.week === null ? "ogni station nel suo giorno più pieno" : `settimana ${m.week}`}${m.parziale ? " (forecast parziale)" : ""}`;
+
 export function riassuntoCapacita(t: Pick<RigaCruscotto, "flotta" | "rottaMax" | "sic" | "std">): Riassunto {
-  const max = t.rottaMax ? `rotta massima ${n(t.rottaMax.valore)} nella settimana ${t.rottaMax.week}${t.rottaMax.parziale ? " (forecast parziale)" : ""}` : "rotta massima —";
+  const max = t.rottaMax ? `da oggi ne servono al massimo ${n(t.rottaMax.valore)} (${quandoMassima({ ...t.rottaMax, parziale: false })}${t.rottaMax.parziale ? ", forecast parziale" : ""})` : "quanti ne servono —";
   return { testo: `${n(t.flotta.totale)} furgoni, ${max}, ${n(t.sic)} dipendenti e ${n(t.std)} somministrati.` };
 }
 
@@ -86,10 +90,47 @@ export function riassuntoFatturato(x: { mesePrec: string | null; meseCorr: strin
   return { testo: `${maiuscola(pezzi.join(", "))}.${x.meseCorr && x.controForecast !== null ? ` Rotte di ${mese(x.meseCorr)} contro il forecast: ${perc(x.controForecast)}.` : ""}` };
 }
 
-export function riassuntoCosti(t: Pick<RigaCruscotto, "mezziRotta" | "carbLordo" | "carbNetto" | "persTotRotta">, mesiSenzaPersonale = 0): Riassunto {
+/** Un mese a cui non manca niente: è fatturato tutto e aspetta solo la prima fattura del mese dopo. */
+const aspettaSolo = (m: MeseFuori) => m.mancanti.length > 0 && m.mancanti.every((x) => x === ASPETTA_FATTURE);
+/** I mesi fuori dalla media a cui manca davvero un dato: solo questi accendono l'avviso. */
+export const mesiCheMancano = (fuori: MeseFuori[]) => fuori.filter((m) => !aspettaSolo(m));
+
+/**
+ * I mesi con le fatture complete che restano fuori dalla media del personale e dei furgoni, e cosa manca (senza ripetere la
+ * station: «DER1: pedaggi», «DVN1: pedaggi» → pedaggi). null = nessuno.
+ */
+export function fraseMesiFuori(tutti: MeseFuori[]): string | null {
+  const fuori = mesiCheMancano(tutti);
+  if (!fuori.length) return null;
+  const cosa = (m: MeseFuori) => { const v = [...new Set(m.mancanti.filter((x) => x !== ASPETTA_FATTURE).map((x) => x.replace(/^[^:]+: /, "")))]; return `${mese(m.mese).split(" ")[0]}${v.length ? ` (manca: ${v.join(", ")})` : ""}`; };
+  return `${fuori.length === 1 ? "Un mese resta" : `${fuori.length} mesi restano`} fuori dalla media di personale e furgoni, perché manca qualcosa: ${elenco(fuori.map(cosa))}.`;
+}
+
+/** Il mese fatturato fino all'ultimo giorno che entra nella media con la prima fattura del mese dopo: non manca niente. null = nessuno. */
+export function fraseMesiInAttesa(tutti: MeseFuori[]): string | null {
+  const mm = tutti.filter(aspettaSolo).map((m) => maiuscola(mese(m.mese).split(" ")[0]));
+  return mm.length ? `${elenco(mm)}: le fatture ci sono tutte, ma nella media di personale e furgoni ${mm.length === 1 ? "entra" : "entrano"} con la prima fattura del mese dopo, come in «Quanto costa una rotta».` : null;
+}
+
+/**
+ * I costi che la contabilità scrive senza una station, nei mesi della media: restano scritti, con il loro segno, e non entrano
+ * nel costo per rotta (titolare 15/12/2026: visibili, mai assegnati). null = non ce ne sono.
+ */
+export function fraseNonAttribuito(righe: NonAttribuitoMese[]): string | null {
+  const di = (voce: NonAttribuitoMese["voce"]) => {
+    const xs = righe.filter((r) => r.voce === voce);
+    if (!xs.length) return [];
+    const quali = xs.length === 1 ? mese(xs[0].mese).split(" ")[0] : xs.map((x) => `${mese(x.mese).split(" ")[0]} ${euro(x.importo)}`).join(", ");
+    return [`${voce} ${euro(xs.reduce((t, x) => t + x.importo, 0))} (${quali})`];
+  };
+  const pezzi = [...di("personale"), ...di("furgoni")];
+  return pezzi.length ? `Non attribuito, fuori dal costo per rotta: ${pezzi.join("; ")}. Sono costi registrati senza una station; con il segno meno abbassano la spesa.` : null;
+}
+
+export function riassuntoCosti(t: Pick<RigaCruscotto, "mezziRotta" | "carbLordo" | "carbNetto" | "persTotRotta">, mesiFuori = 0): Riassunto {
   const netto = t.carbNetto === null ? "" : t.carbNetto > 0 ? `, di cui ${euro(t.carbNetto, 2)} a tuo carico` : ", coperto dal rimborso di Amazon";
   return {
-    ...(mesiSenzaPersonale ? { avviso: `Manca il costo del personale di ${mesiSenzaPersonale === 1 ? "un mese" : `${mesiSenzaPersonale} mesi`}.`, tono: "warn" as const } : {}),
+    ...(mesiFuori ? { avviso: `${mesiFuori === 1 ? "Un mese è" : `${mesiFuori} mesi sono`} fuori dalla media: manca un dato.`, tono: "warn" as const } : {}),
     testo: `Per rotta: personale ${euro(t.persTotRotta, 2)}; furgoni ${euro(t.mezziRotta, 2)}; carburante ${euro(t.carbLordo, 2)}${netto}.`,
   };
 }

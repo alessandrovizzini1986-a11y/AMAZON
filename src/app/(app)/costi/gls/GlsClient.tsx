@@ -4,6 +4,7 @@ import { Guida } from "@/components/Guida";
 import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { avvisa } from "@/lib/avvisi";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
@@ -20,7 +21,8 @@ import { parametriAlla, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri"
 import type { ParametriSic } from "@/domain/costi/sic";
 import { valoreAlla, type ValorePerData } from "@/domain/costi/tariffe";
 import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, testeAttive, attivoNel, type PresenzeGls } from "@/domain/gls/presenze";
-import { controlloBadgebox, isBadgebox, leggiBadgebox, riepilogoBadgebox, type Badgebox } from "@/domain/gls/badgebox";
+import { controlloBadgebox, isBadgebox, leggiBadgebox, NOME_BADGEBOX, type Badgebox } from "@/domain/gls/badgebox";
+import { ControlloBadgebox } from "@/components/gls/ControlloBadgebox";
 import { accantonamentiGls, bustaGls, CDC_GLS, festiviGls, mesePrecGls, oreGls, presenzeFermeAl, stimaStdGls, testeStdGls } from "@/domain/gls/costo";
 import type { CellaNoleggioGls } from "@/lib/costi/excelFOGls";
 import { foglioFOGls } from "@/lib/costi/stimaPersonale";
@@ -33,7 +35,7 @@ import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme, payrollConserva
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
 
 type Props = {
-  mese: string; fineMese: string; canRun: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
+  mese: string; fineMese: string; canRun: boolean; /** può aprire la Verifica GLS, dove si controlla chi timbra: se no il controllo resta qui */ puoVerifica: boolean; /** può aprire Consuntivo, dove si carica il payroll: se no lo trascina qui */ puoConsuntivo: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
   tariffeStd: TariffeStd | null; meseTariffe: string | null;
   /** fattura open book GLS stimata del mese (Conto economico); null se mancano i costi GLS salvati del mese prima */
   fatturaOb: number | null;
@@ -45,7 +47,6 @@ const MESI3 = ["GEN", "FEB", "MAR", "APR", "MAG", "GIU", "LUG", "AGO", "SET", "O
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const h1 = (v: number) => v.toLocaleString("it-IT", { maximumFractionDigits: 1 });
 const it = (m: string) => m.split("-").reverse().join("/");
-const giorno = (d: string) => d.slice(8, 10);
 /** Peso in piccolo accanto a un importo: « (4,2 % della fattura)», niente se la fattura stimata non c'è. */
 const pesoTesto = (v: number | null | undefined, base: number | null) => { const t = fmtQuota(quota(v, base), "della fattura"); return t ? ` (${t})` : ""; };
 
@@ -130,9 +131,10 @@ export function GlsClient(p: Props) {
           setCdl({ nome: f.name, righe: r.righe, versione: r.meseVersione });
           out.push(`${f.name}: CDL GLS (${r.righe.length} righe, ${eur(r.righe.reduce((a, x) => a + x.cdl, 0))} €)`);
         } else if (isBadgebox(g)) {
+          if (p.puoVerifica) throw new Error(`è l'export ${NOME_BADGEBOX}: chi timbra si controlla in GLS → Presenze GLS, qui non serve`);
           const dati = leggiBadgebox(g, p.mese);
           setBb({ nome: f.name, dati });
-          out.push(`${f.name}: Badgebox (${dati.persone.length} persone nel gruppo GLS; ${dati.altriGruppi} di altri gruppi ignorate)`);
+          out.push(`${f.name}: ${NOME_BADGEBOX}, ${dati.persone.length} persone nel gruppo GLS; ${dati.altriGruppi} di altri gruppi ignorate`);
         } else if (isPayroll(g)) {
           const r = leggiPayroll(g, CDC_GLS);
           setPay({ nome: f.name, righe: r.righe, dipendenti: r.dipendenti });
@@ -144,7 +146,7 @@ export function GlsClient(p: Props) {
           if (e.chiedi) domandare = { nome: f.name, meseFile, righe: r.righe, dipendenti: r.dipendenti };
           out.push(e.frase);
         } else if (isAnagraficaCDL(g)) throw new Error(`è un DB_CDL_base senza il foglio "${FOGLIO_CDL_GLS}"`);
-        else throw new Error("file non riconosciuto (presenze GLS, DB_CDL_base, Badgebox o Costi del personale)");
+        else throw new Error(`file non riconosciuto (presenze GLS, DB_CDL_base${p.puoVerifica ? "" : `, ${NOME_BADGEBOX}`} o Costi del personale)`);
       } catch (e) { out.push(`${f.name}: ${(e as Error).message}`); }
     }
     setMsg(out); setDaConservare(domandare); setLavoro(false);
@@ -247,18 +249,6 @@ export function GlsClient(p: Props) {
     await scarica(wb, `${nome}_per_Stima_Costo_personale.xlsx`);
   };
 
-  const scaricaBadgebox = async () => {
-    if (!ris?.esiti) return;
-    const wb = new (await import("exceljs")).default.Workbook();
-    const ws = wb.addWorksheet(`Badgebox ${MESI3[Number(p.mese.slice(5, 7)) - 1]} ${p.mese.slice(0, 4)}`);
-    ws.addRow(["Nome", "SIC/STD", "Ore file presenze", "Ore Badgebox", "Scarto (h)", "Mai timbrato", "Giorni lavorati senza timbratura", "Giorni con timbrature senza ore nel file", "Timbrature dispari (entrata senza uscita)", "Timbra ma non è nel file presenze (giorni)"]).font = { bold: true };
-    for (const e of ris.esiti) ws.addRow([e.nome, e.tipo, e.oreFile, e.oreBadgebox, e.scarto, e.maiTimbra ? "SÌ" : "", e.giorniSenzaTimbratura.map(giorno).join(", "), e.giorniSenzaOre.map(giorno).join(", "), e.timbratureDispari.map(giorno).join(", "), e.nonNelFile || ""]);
-    ws.columns.forEach((c, i) => { c.width = i === 0 ? 32 : i >= 6 ? 34 : 14; });
-    ws.views = [{ state: "frozen", ySplit: 1 }];
-    await scarica(wb, `Controllo_Badgebox_GLS_${p.mese}.xlsx`);
-  };
-
-  const rb = ris?.esiti ? riepilogoBadgebox(ris.esiti) : null;
   const b = ris?.busta;
   /** Peso di una voce della busta: sulla fattura open book stimata e sul totale della busta. */
   const peso = (v: number) => {
@@ -274,23 +264,24 @@ export function GlsClient(p: Props) {
           <span className="pb-3 text-ink-muted">busta SIC pagata il 27/{p.mese.slice(5, 7)} con le variabili di {it(mPrec)}</span>
         </div>
         <ul className="mt-3 flex flex-col gap-1 text-sm">
-          <Semaforo ok={!!presM && !fermaM} warn={!!fermaM}>Presenze di {it(p.mese)} {presM ? `— ${daDove(p.mese)}${fermaM ? `. ${fermaM}` : ""}` : "— servono per STD, accantonamenti, teste del foglio _ft e Badgebox"}</Semaforo>
+          <Semaforo ok={!!presM && !fermaM} warn={!!fermaM}>Presenze di {it(p.mese)} {presM ? `— ${daDove(p.mese)}${fermaM ? `. ${fermaM}` : ""}` : `— servono per STD, accantonamenti, teste del foglio _ft${p.puoVerifica ? "" : ` e ${NOME_BADGEBOX}`}`}</Semaforo>
           <Semaforo ok={!!presP && !fermaP} warn={!!fermaP}>Presenze di {it(mPrec)} {presP ? `— ${daDove(mPrec)}${fermaP ? `. ${fermaP}` : ""}` : "— servono per le variabili della busta del mese"}</Semaforo>
           <Semaforo ok={!!cdl}>CDL GLS (DB_CDL_base, foglio SIC GLS BO) {cdl ? `— ${cdl.nome}` : ""}</Semaforo>
           <Semaforo ok={!!p.tariffeStd} warn>Tariffe STD dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "— non caricato"} (Amazon, finché non arriva l&apos;ADIT CDC 5565)</Semaforo>
           <Semaforo ok={p.fo.carburante !== null} warn>Q8 di {it(p.mese)} {p.fo.carburante !== null ? `— ${eur(p.fo.carburante)} €${pesoTesto(p.fo.carburante, p.fatturaOb)}` : "non elaborato"}</Semaforo>
           <Semaforo ok={p.fo.autostrade !== null} warn>Telepass di {it(p.mese)} {p.fo.autostrade !== null ? `— ${eur(p.fo.autostrade)} €${pesoTesto(p.fo.autostrade, p.fatturaOb)}` : "non elaborato"}</Semaforo>
           <Semaforo ok={p.fatturaOb !== null} warn>Fattura open book GLS stimata di {it(p.mese)} {p.fatturaOb !== null ? `— ${eur(p.fatturaOb)} €: è la base delle percentuali «della fattura» della pagina` : "— mancano i costi GLS salvati del mese prima: niente percentuali sulla fattura"}</Semaforo>
-          <Semaforo ok={!!bb} warn>Badgebox {bb ? `— ${bb.nome}` : "(facoltativo: controllo di chi timbra)"}</Semaforo>
-          <Semaforo ok={!!pay} warn>Payroll del mese {pay ? `— ${pay.nome}` : "(facoltativo: se c'è, la busta vera sostituisce la stima)"}</Semaforo>
+          {!p.puoVerifica && <Semaforo ok={!!bb} warn>{NOME_BADGEBOX} {bb ? `— ${bb.nome}` : "(facoltativo: controllo di chi timbra)"}</Semaforo>}
+          <Semaforo ok={!!pay} warn>Payroll del mese {pay ? `— ${pay.nome}` : <>(facoltativo: se c&apos;è, la busta vera sostituisce la stima; {p.puoConsuntivo ? <>si carica in <Link className="underline" href="/costi/consuntivo#carica">Consuntivo</Link>, che salva insieme Amazon e GLS</> : "si trascina qui sotto"})</>}</Semaforo>
         </ul>
+        {p.puoVerifica && <p className="mt-3 text-sm">Chi timbra e chi no: <Link className="font-semibold text-brand underline" href="/presenze/gls">Verifica presenze GLS</Link>, con l&apos;export {NOME_BADGEBOX} e la tabella da mandare alla sede.</p>}
         {ripresa.cerco && !(presM && presP) && <p className="mt-2 text-sm text-ink-muted" role="status">Cerco i file presenze tra quelli già caricati…</p>}
         {(pres[p.mese]?.chi || pres[mPrec]?.chi) && <p className="mt-2 text-sm text-ink-muted">Le presenze già caricate le ho aperte da solo: se trascini un file nuovo dello stesso mese, prende il suo posto.</p>}
         {!(presM && presP) && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non sono riuscito ad aprirlo: trascinalo qui sotto.</p>)}
       </section>
 
-      <Dropzone compatta riservato titolo="File GLS del mese" tipi={["gls-mese", "cdl", "payroll"]} nonApribili={p.puoFile ? [] : ["file-gls"]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>, l&apos;export <b>Badgebox</b> e (se c&apos;è) i <b>Costi del personale</b> del mese. Il tipo si riconosce dal contenuto.</>} />
+      <Dropzone compatta riservato titolo="File GLS del mese" tipi={p.puoVerifica ? ["gls-mese", "cdl", "payroll"] : ["gls-mese", "cdl", "payroll", "badgebox-gls"]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
+        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>{!p.puoVerifica && <>, l&apos;export <b>{NOME_BADGEBOX}</b></>}{!p.puoConsuntivo && <> e, se c&apos;è, il file dei <b>Costi del personale</b></>}. Il tipo si riconosce dal contenuto.{p.puoConsuntivo && <> I <b>Costi del personale</b> si caricano in Consuntivo, che salva anche la parte GLS: qui servono solo se quel mese lì non è stato caricato.</>}</>} />
       {msg.length > 0 && <ul ref={rifEsito} tabIndex={-1} className="scroll-mt-28 text-sm text-ink-muted outline-none [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {domanda && (
         <div ref={rifDomanda} tabIndex={-1} className="flex scroll-mt-28 flex-col gap-2 rounded-control border-2 border-warn bg-warn-soft px-4 py-3 text-sm outline-none [overflow-wrap:anywhere]">
@@ -355,32 +346,7 @@ export function GlsClient(p: Props) {
         </section>
       )}
 
-      {rb && ris?.esiti && (
-        <section className="card p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Controllo Badgebox: chi timbra<Guida cosa={"Per ogni persona le ore del file presenze contro le ore timbrate, con le anomalie."} da={"il file presenze di Castel Maggiore e l'export Badgebox del mese"} come={"Scarto = ore del file presenze − ore Badgebox. Si segnalano chi non timbra mai, i giorni lavorati senza timbratura e le timbrature dispari."} perche={"È un controllo da mandare al referente di sede: il costo si calcola sempre dal file presenze."} /></h2>
-          <p className="text-sm text-ink-muted">È un controllo, non una correzione: il costo si calcola sempre dal file presenze. La tabella si manda al referente di sede.</p>
-          <ul className="mt-2 flex flex-col gap-1 text-sm">
-            <li>Lavorano nel file presenze ma non timbrano mai: <b>{rb.maiTimbra}</b> ({rb.maiTimbraStd} STD, {rb.maiTimbraSic} SIC)</li>
-            <li>Giorni lavorati nel file senza ore Badgebox: <b>{rb.giorniSenzaTimbratura}</b> su {rb.personeSenzaTimbratura} persone</li>
-            <li>Scarto ore file − Badgebox oltre 8 h nel mese: <b>{rb.oltreSoglia}</b> persone</li>
-            <li>Giorni con timbrature e nessuna ora nel file: {rb.giorniSenzaOre}; timbrature dispari: {rb.dispari}; timbrano nel gruppo GLS ma non sono nel file presenze: {rb.nonNelFile}</li>
-          </ul>
-          <div className="mt-3 max-h-96 overflow-auto">
-            <table className="table-base text-sm">
-              <thead><tr><th>Nome</th><th>Tipo</th><th className="text-right">Ore file</th><th className="text-right">Ore Badgebox</th><th className="text-right">Scarto</th><th>Anomalie</th></tr></thead>
-              <tbody>
-                {ris.esiti.map((e) => (
-                  <tr key={e.cf}>
-                    <td>{e.nome}</td><td>{e.tipo}</td><td className="text-right">{h1(e.oreFile)}</td><td className="text-right">{h1(e.oreBadgebox)}</td><td className="text-right">{h1(e.scarto)}</td>
-                    <td>{[e.maiTimbra && "mai timbrato", e.nonNelFile && `non nel file presenze (${e.nonNelFile} gg timbrati)`, e.giorniSenzaTimbratura.length && `senza timbratura il ${e.giorniSenzaTimbratura.map(giorno).join(", ")}`, e.giorniSenzaOre.length && `timbra senza ore il ${e.giorniSenzaOre.map(giorno).join(", ")}`, e.timbratureDispari.length && `dispari il ${e.timbratureDispari.map(giorno).join(", ")}`].filter(Boolean).join("; ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <button type="button" className="btn-secondary mt-3" onClick={scaricaBadgebox}>Scarica anomalie Badgebox (Excel)</button><Aiuto k="costi.gls.badgebox" />
-        </section>
-      )}
+      {ris?.esiti && <ControlloBadgebox esiti={ris.esiti} mese={p.mese} />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { confermaFileGls, giaCaricatiGls, requireFileGls, riceviParteGls, segnaAssentiGls } from "@/lib/gls/file";
 import { registraSosteRecenti } from "@/lib/telematica/soste";
+import { giorniCaricati } from "@/lib/gls/mandati";
 import type { Verdetto } from "@/domain/gls/fileGls";
 
 const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
@@ -17,6 +18,13 @@ export async function fileGiaCaricati(hash: string[]): Promise<string[]> {
   await requireFileGls();
   if (!Array.isArray(hash) || hash.length > 2000) throw new Error("Troppi file insieme: caricane al massimo 2.000 per volta.");
   return giaCaricatiGls(hash.map(String));
+}
+
+/** Prima di caricare dei mandati: quali di questi giorni ci sono già, e fin dove arrivava il file da cui vengono. Non scrive niente. */
+export async function giorniMandatiNelSito(giorni: string[]): Promise<[string, string][]> {
+  await requireFileGls();
+  if (!Array.isArray(giorni) || giorni.length > 4000 || !giorni.every((g) => typeof g === "string" && /^\d{4}-\d{2}-\d{2}$/.test(g))) throw new Error("Giorni non validi.");
+  return [...(await giorniCaricati(giorni))];
 }
 
 /**
