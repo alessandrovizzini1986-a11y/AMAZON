@@ -57,7 +57,7 @@ export async function datiIncentivi(): Promise<DatiIncentivi> {
     db.capacityReliabilityGiorno.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, ds: true, linea: true, cr100: true, creatoIl: true }, orderBy: { creatoIl: "asc" } }),
     db.rotteIncentivoCorrezione.findMany({ where: { data: { gte: da, lte: a } }, select: { data: true, ds: true, linea: true, rotte: true, creatoIl: true }, orderBy: { creatoIl: "asc" } }),
     db.portaleDatoGrezzo.findFirst({ where: { fonte: "fatture_in_revisione" }, orderBy: { periodo: "desc" }, select: { periodo: true } })
-      .then((u) => (u ? db.portaleDatoGrezzo.findMany({ where: { fonte: "fatture_in_revisione", periodo: u.periodo }, select: { dati: true } }) : [])),
+      .then((u) => (u ? db.portaleDatoGrezzo.findMany({ where: { fonte: "fatture_in_revisione", periodo: u.periodo }, select: { dati: true, periodo: true } }) : [])),
   ]);
 
   const ultimoPerDs = Object.fromEntries(ultimi.map((u) => [u.ds, g(u.ultimo)]));
@@ -85,7 +85,7 @@ export async function datiIncentivi(): Promise<DatiIncentivi> {
     correzioni: correzioni.map((c) => ({ ...c, creatoIl: c.creatoIl.toISOString() })),
   });
   const fatture = fattureIncentivo(incentivi.map((r) => ({ ...r, data: g(r.data), dataFattura: g(r.dataFattura), avere: Number(r.avere) })));
-  const provvisorie = calcolaProvvisorie(revisione.map((r) => r.dati as { ds: string; data: string | null }));
+  const provvisorie = calcolaProvvisorie(revisione.map((r) => ({ ...(r.dati as { ds: string; data: string | null }), lettaIl: r.periodo })));
   const crGiorni = crDelGiorno(cr.map((c) => ({ ...c, creatoIl: c.creatoIl.toISOString() })));
   const senzaEmissione = fatture.filter((f) => !f.dataEmissione).map((f) => f.numero);
 
