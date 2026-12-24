@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/auth";
@@ -8,7 +7,8 @@ import { audit } from "@/lib/audit";
 import { oggiRoma } from "@/lib/portale-sync/server";
 import { inizioSettimana } from "@/domain/forecast/settimane";
 
-/** Le decisioni della riunione: si scrivono, si segnano fatte o lasciate, si riaprono. Niente si cancella e nessun altro dato cambia. */
+/** Le decisioni della riunione: si scrivono, si segnano fatte o lasciate, si riaprono. Niente si cancella e nessun altro dato cambia. La pagina si
+ * rilegge da sola (`router.refresh`): niente `revalidatePath`, che butterebbe via le copie dei conti pesanti di tutto il sito. */
 type Esito = { ok: true } | { errore: string };
 export async function scriviDecisione(input: { appalto: "AMAZON" | "GLS"; testo: string; chi?: string; entro?: string }): Promise<Esito> {
   const user = await requireSuperAdmin();
@@ -17,7 +17,6 @@ export async function scriviDecisione(input: { appalto: "AMAZON" | "GLS"; testo:
   const { appalto, testo, chi, entro } = x.data;
   const d = await db.decisioneRiunione.create({ data: { appalto, testo, chi: chi || null, entro: entro || null, settimana: inizioSettimana(oggiRoma()), creatoDa: user.name, creatoDaId: user.id } });
   await audit({ userId: user.id, action: "riunione.decisione", entity: "DecisioneRiunione", entityId: d.id, meta: { appalto } });
-  revalidatePath("/riunione");
   return { ok: true };
 }
 export async function segnaDecisione(id: string, stato: "APERTA" | "FATTA" | "LASCIATA"): Promise<Esito> {
@@ -26,6 +25,5 @@ export async function segnaDecisione(id: string, stato: "APERTA" | "FATTA" | "LA
   const r = await db.decisioneRiunione.updateMany({ where: { id: String(id) }, data: { stato, chiusaIl: stato === "APERTA" ? null : new Date(), chiusaDa: stato === "APERTA" ? null : user.name } });
   if (!r.count) return { errore: "Questa decisione non c'è più: ricarica la pagina." };
   await audit({ userId: user.id, action: "riunione.decisione.stato", entity: "DecisioneRiunione", entityId: String(id), meta: { stato } });
-  revalidatePath("/riunione");
   return { ok: true };
 }

@@ -1,12 +1,14 @@
+import { readFileSync } from "node:fs";
+import { settimanaInFattura, type GiornoStorico } from "@/domain/forecast/previsioneRotte";
 import { describe, expect, it } from "vitest";
-import { confrontabile, daRileggere, euroPer, furgoniInsieme, furgoniRiunione, ilGiorno, penaliPerMese, proposte, scarto, testeInsieme, type Decisione, type TesteSettimana } from "@/domain/riunione";
+import { confrontabile, daRileggere, euroPer, furgoniInsieme, furgoniRiunione, ilGiorno, penaliPerMese, proposte, scarto, testeDs, testeInsieme, type Decisione, type TesteSettimana } from "@/domain/riunione";
 import { differenza, euroVoce, fraseFurgoni, fraseGiornata, fraseGls, frasePenali, frasePersone, frasiAmazon, inTesto, riga } from "@/app/(app)/riunione/sintesi";
 import type { PeriodoAmazon, PeriodoGls } from "@/lib/riunione";
 
 const p = (x: Partial<Omit<PeriodoAmazon, "rotte" | "massime" | "euro">> & { rotte?: Partial<PeriodoAmazon["rotte"]>; massime?: Partial<PeriodoAmazon["massime"]>; euro?: Partial<PeriodoAmazon["euro"]> } = {}): PeriodoAmazon => ({
-  chiave: "2031-03-09", dal: "2031-03-09", al: "2031-03-15", stato: "finita", senza: [], giorniSenza: 0, ...x,
+  chiave: "2031-03-09", dal: "2031-03-09", al: "2031-03-15", stato: "finita", senza: [], giorniSenza: 0, tipi: null, ...x,
   rotte: { ora: 100, previste: 110, prima: 90, annoFa: 80, fatte: null, da: null, a: null, errore: null, dalloStorico: false, ...x.rotte },
-  massime: { ora: 20, previste: 22, prima: 18, annoFa: 20, giorno: null, ...x.massime }, euro: { ora: 31_000, previste: null, prima: 28_000, annoFa: 25_000, inFattura: 31_000, tipo: "fattura", ...x.euro },
+  massime: { ora: 20, previste: 22, prima: 18, annoFa: 20, giorno: null, vere: true, ...x.massime }, euro: { ora: 31_000, previste: null, prima: 28_000, annoFa: 25_000, inFattura: 31_000, tipo: "fattura", ...x.euro },
 });
 const testo = (x: PeriodoAmazon, posto: number) => frasiAmazon(x, posto).map(inTesto).join(" ");
 
@@ -50,8 +52,16 @@ describe("furgoni dopo le riconsegne", () => {
   const f = furgoniRiunione(flotta, [giro("DER1", "2031-03-08", 2), giro("DER1", "2031-03-12", 3), giro("DER1", "2031-03-01", 4, { stato: "FATTO", fatti: 4 }), giro("DER2", "2031-03-12", 5, { fatti: 1, stato: "PROBLEMA" }), giro("GLS", "2031-03-12", 6, { tipo: "SPOSTAMENTO", dove: "DER2" })], "2031-03-10", { DER1: [{ domenica: "2031-03-16", servono: 15 }, { domenica: "2031-03-23", servono: 19 }] });
   it("toglie quelle da fare, conta a parte quelle scadute senza esito, aggiunge gli arrivi; le fatte non si tolgono due volte", () => {
     expect(f[0]).toMatchObject({ avanza: 2, daRestituire: 3, senzaEsito: 2, dopo: 15, avanzaDopo: -3, peggio: { domenica: "2031-03-23", servono: 19, avanza: -4 } });
-    expect(f[1]).toMatchObject({ daRestituire: 4, arrivi: 6, dopo: 42, avanzaDopo: 22, peggio: null });
+    expect(f[1]).toMatchObject({ daRestituire: 4, arrivi: 6, arriviSenzaEsito: 0, dopo: 42, avanzaDopo: 22, peggio: null });
     expect(furgoniInsieme(f)).toMatchObject({ ho: 60, servono: 38, dopo: 57, avanzaDopo: 19 });
+  });
+  it("uno spostamento non è una restituzione; un arrivo con la data passata non si conta due volte", () => {
+    const g = furgoniRiunione([{ ds: "DLO2", ho: 30, servono: 20 }, { ds: "DLO4", ho: 10, servono: 9 }], [giro("DLO2", "2031-03-12", 7, { tipo: "SPOSTAMENTO", dove: "DLO4" }), giro("GLS", "2031-03-08", 3, { tipo: "SPOSTAMENTO", dove: "DLO4" })], "2031-03-10");
+    expect(g[0]).toMatchObject({ daRestituire: 0, spostati: 7, dopo: 23 }); expect(g[1]).toMatchObject({ arrivi: 7, arriviSenzaEsito: 3, dopo: 17 });
+  });
+  it("senza riconsegne non si propone di restituirne di meno", () => {
+    const g = furgoniRiunione([{ ds: "DER1", ho: 50, servono: 60 }, { ds: "DER2", ho: 40, servono: 20 }], [], "2031-03-10");
+    expect(proposte({ furgoni: g, teste: null })[0].testo).toBe("DER1: mancano 10 furgoni. Prenderli da DER2, che ne avrebbe 20 in più.");
   });
   it("il totale basta ma una station resta corta: la frase lo dice", () => {
     expect(inTesto(fraseFurgoni(furgoniInsieme(f), f, null, true))).toBe("Oggi sì. Nel giorno più pieno delle prossime tre settimane ne servono 38 e ne abbiamo 60: 22 in più. Finite le riconsegne in programma ne restano 57: 19 in più. Ma ne mancano 3 a DER1.");
@@ -68,24 +78,48 @@ describe("furgoni dopo le riconsegne", () => {
   });
 });
 
-const w = (domenica: string, rinnovi: number, x: Partial<TesteSettimana> = {}): TesteSettimana => ({ domenica, servono: 10, senzaRinnovi: 12, conRinnovi: 15, inScadenza: 3, rinnovi, ...x });
+const w = (domenica: string, rinnovi: number, x: Partial<TesteSettimana> = {}): TesteSettimana => ({ domenica, si: true, mancano: 0, servono: 10, senzaRinnovi: 12, conRinnovi: 15, inScadenza: 3, rinnovi, ...x });
 describe("persone", () => {
   const per = [{ ds: "DER1", settimane: [w("2031-03-16", 0), w("2031-03-23", 2)] }, { ds: "DER2", settimane: [w("2031-03-16", 0), w("2031-03-23", 5)] }];
   it("una data sola e dove; i rinnovi sono la somma di quelli di ogni station", () => {
     const t = testeInsieme(per.map((x) => x.settimane)); expect(t[1]).toMatchObject({ rinnovi: 7, servono: 20 });
     expect(inTesto(frasePersone(t, per, null, () => "2031-03-22"))).toBe("Adesso sì, poi no. Entro il 22 marzo vanno rinnovati almeno 7 contratti: 5 a DER2 e 2 a DER1.");
-    expect(inTesto(frasePersone([w("2031-03-16", 0)], [], "DER1", (d) => d))).toMatch(/^Sì\. /);
-    expect(inTesto(frasePersone([], [], null, (d) => d))).toMatch(/^Non te lo so dire/); expect(testeInsieme([[], per[0].settimane])).toEqual([]);
+    expect(inTesto(frasePersone([w("2031-03-16", 0)], per, "DER1", (d) => d))).toMatch(/^Sì\. /);
+    expect(inTesto(frasePersone([], [], null, (d) => d))).toMatch(/^Adesso non te lo so dire: non riesco a leggere/); expect(testeInsieme([[], per[0].settimane])).toEqual([]);
   });
 });
 
+describe("persone: mai un «sì» quando non si sa o quando mancano comunque", () => {
+  const per = (settimane: TesteSettimana[]) => [{ ds: "DER1", settimane }];
+  it("mancano anche rinnovando tutti", () => {
+    const xs = testeDs([{ settimana: "2031-03-16", rotte: 480, necessari: 120, disponibili: 109, daRinnovare: 1, rinnoviNecessari: 1 }]); expect(xs[0]).toMatchObject({ si: true, mancano: 10 });
+    expect(inTesto(frasePersone(xs, per(xs), "DER1", (d) => d))).toBe("No. Nella settimana del 16 marzo ne mancano 10 a DER1, anche rinnovando tutti i contratti.");
+    expect(proposte({ furgoni: [], teste: per(xs) }).map((x) => x.id)).toEqual(["persone-2031-03-16", "rinnovi-2031-03-16"]);
+  });
+  it("oltre il forecast non lo so", () => {
+    const xs = testeDs([{ settimana: "2031-03-16", rotte: 100, necessari: 20, disponibili: 30, daRinnovare: 0, rinnoviNecessari: 0 }, { settimana: "2031-03-23", rotte: 0, necessari: 0, disponibili: 5, daRinnovare: 25, rinnoviNecessari: 0 }]);
+    const t = inTesto(frasePersone(xs, per(xs), null, (d) => d)); expect(t).not.toMatch(/^Sì/); expect(t).toContain("Oltre la settimana del 16 marzo non lo so");
+  });
+  it("una station senza rotte in fattura: si dice quale, non si dà la colpa ai contratti", () => {
+    expect(inTesto(frasePersone([], [{ ds: "DER1", settimane: [w("2031-03-16", 0)] }, { ds: "DVN1", settimane: [] }], null, (d) => d))).toContain("per DVN1 non ho ancora rotte in fattura");
+  });
+});
+it("una settimana che finisce con due festivi è in fattura quando lo è il suo ultimo giorno con rotte", () => {
+  const g = (data: string, rotte: number | null, uso: number | null) => ({ data, ds: "DER1", rotte, fonte: null, uso, settimana: null, prima: null }) as GiornoStorico;
+  const xs = [g("2031-12-23", 5, 5), g("2031-12-24", 4, 4), g("2031-12-25", null, 0)];
+  expect([settimanaInFattura(xs, "2031-12-27", "2031-12-24"), settimanaInFattura(xs, "2031-12-27", "2031-12-23"), settimanaInFattura(xs, "2031-12-27", undefined)]).toEqual([true, false, false]);
+});
+it("le decisioni non buttano via le copie dei conti pesanti", () => { expect(readFileSync("src/lib/versioneDati.ts", "utf8")).toContain("action not like 'riunione.%'"); expect(readFileSync("src/app/(app)/riunione/actions.ts", "utf8")).not.toContain("revalidatePath("); });
+
 describe("GLS", () => {
   const n = (affidateRotta: number) => ({ rotte: 100, affidate: affidateRotta * 100, affidateRotta, stopConsegne: 50, stopRitiri: 6, ritiri: 700, ritiriRotta: 7, performance: 0.92 });
-  const g = (chiave: string, a: number, x: Partial<PeriodoGls> = {}): PeriodoGls => ({ chiave, dal: chiave, al: "2031-03-08", finoAl: "2031-03-08", giorni: 5, inCorso: false, previste: null, tutti: n(a), mezzi: [], ...x });
+  const g = (chiave: string, a: number, x: Partial<PeriodoGls> = {}): PeriodoGls => ({ chiave, dal: chiave, al: "2031-03-08", finoAl: "2031-03-08", giorni: 5, inCorso: false, scorsa: true, primaStessi: null, previste: null, tutti: n(a), mezzi: [], ...x });
   it("meglio o peggio contro la settimana prima; una settimana a metà non riceve un voto", () => {
     expect(inTesto(fraseGls(g("2031-03-03", 67), g("2031-02-24", 62.8), null, null, false))).toBe("Meglio. La settimana scorsa ogni rotta è uscita in media con 67 spedizioni affidate: 4,2 in più della settimana prima. Facciamo 20 rotte al giorno, 1340 spedizioni e 140 ritiri al giorno.".replace("1340", (1340).toLocaleString("it-IT", { useGrouping: true })));
     const t = inTesto(fraseGls(g("2031-03-10", 59, { inCorso: true, giorni: 2, finoAl: "2031-03-11" }), g("2031-03-03", 67), null, null, true));
     expect(t).not.toMatch(/Meglio|Peggio/); expect(t).toContain("Sono solo 2 giorni, fino all'11 marzo.");
+    const s = inTesto(fraseGls(g("2031-03-10", 59, { inCorso: true, giorni: 2, finoAl: "2031-03-11", primaStessi: { giorni: 2, tutti: n(60), mezzi: [] } }), g("2031-03-03", 67), null, null, true)); expect(s).toContain("1 in meno degli stessi giorni della settimana prima");
+    expect(inTesto(fraseGls(g("2031-02-24", 60, { scorsa: false, al: "2031-03-01" }), null, null, null, false))).toMatch(/^Nella settimana 24 febbraio – 1 marzo ogni rotta/);
   });
   it("le penali: di oggi non si sa, si dice l'ultimo mese e perché", () => {
     const x = penaliPerMese([{ mese: "2031-02", causale: "NAP INCONGRUENTE", quante: 1, euro: -25 }, { mese: "2031-02", causale: "nap incongruente", quante: 1, euro: -25 }, { mese: "2031-02", causale: "EXCHANGE NON EFFETTUATO", quante: 1, euro: -100 }]);
@@ -97,8 +131,8 @@ describe("GLS", () => {
   });
 });
 
-it("le decisioni aperte si rileggono finché non sono chiuse; una chiusa resta per una riunione", () => {
-  const d = (settimana: string, stato: Decisione["stato"]): Decisione => ({ id: settimana + stato, appalto: "AMAZON", settimana, testo: "x", chi: null, entro: null, stato, nota: null, da: null, il: "" });
-  const xs = [d("2031-03-09", "APERTA"), d("2031-03-02", "FATTA"), d("2031-02-23", "FATTA"), d("2031-01-05", "APERTA")];
-  expect(daRileggere(xs, "2031-03-11").map((x) => x.settimana + x.stato)).toEqual(["2031-03-02FATTA", "2031-01-05APERTA"]);
+it("le decisioni aperte si rileggono finché non sono chiuse; una chiusa resta una settimana", () => {
+  const d = (settimana: string, stato: Decisione["stato"], chiusaIl: string | null = null): Decisione => ({ id: settimana + stato, appalto: "AMAZON", settimana, testo: "x", chi: null, entro: null, stato, chiusaIl });
+  const xs = [d("2031-03-09", "APERTA"), d("2031-01-12", "FATTA", "2031-03-11"), d("2031-02-23", "FATTA", "2031-02-28"), d("2031-01-05", "APERTA")];
+  expect(daRileggere(xs, "2031-03-11").map((x) => x.settimana + x.stato)).toEqual(["2031-01-12FATTA", "2031-01-05APERTA"]); // conta quando è stata chiusa, non quando è stata presa
 });

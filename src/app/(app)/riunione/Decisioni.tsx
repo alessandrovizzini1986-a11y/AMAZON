@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { DatiRiunione } from "@/lib/riunione";
 import { daRileggere, diQuestaSettimana, type Decisione, type Proposta } from "@/domain/riunione";
 import { scriviDecisione, segnaDecisione } from "./actions";
@@ -40,9 +40,7 @@ export function Decidiamo({ appalto, dati, idee, bozza, setBozza }: { appalto: "
   const router = useRouter(), [aspetta, parti] = useTransition(), [errore, setErrore] = useState(""), modulo = useRef<HTMLFormElement>(null), campo = useRef<HTMLTextAreaElement>(null);
   const b = bozza ?? { testo: "", chi: "", entro: "" }, metti = (x: Partial<Bozza>) => setBozza({ ...b, ...x });
   const s = useSegna(), nuove = diQuestaSettimana((dati.decisioni ?? []).filter((d) => d.appalto === appalto), dati.oggi);
-  // una decisione scritta e non ancora salvata non si perde uscendo per sbaglio
-  const inSospeso = !!b.testo.trim();
-  useEffect(() => { if (!inSospeso) return; const f = (e: BeforeUnloadEvent) => { e.preventDefault(); }; window.addEventListener("beforeunload", f); return () => window.removeEventListener("beforeunload", f); }, [inSospeso]);
+  const inSospeso = !!b.testo.trim(); // l'avviso a chi esce senza salvare sta in Riunione.tsx, per tutte e due le bozze
   const salva = () => parti(async () => { try { const r = await scriviDecisione({ appalto, ...b }); if ("errore" in r) { setErrore(r.errore); return; } setErrore(""); setBozza(null); router.refresh(); } catch { setErrore("Non sono riuscito a salvarla: riprova, il testo è ancora qui."); } });
   return (
     <Sezione id="decidiamo" titolo="Cosa decidiamo?" larga>

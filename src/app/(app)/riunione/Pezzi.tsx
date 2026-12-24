@@ -8,10 +8,10 @@ export const Detto = ({ xs }: { xs: readonly Pezzo[] }) => <>{xs.map((x, i) => (
 export const Voce = ({ children }: { children: ReactNode }) => <p className="mt-2 text-[17px] leading-[1.38] lg:text-[18px]">{children}</p>;
 export const Nota = ({ children }: { children: ReactNode }) => <p className="mt-2.5 text-[13.5px] leading-snug text-ink-muted">{children}</p>;
 
-export function Sezione({ id, titolo, children, larga }: { id: string; titolo: string; children: ReactNode; larga?: boolean }) {
+export function Sezione({ id, titolo, children, larga, guida }: { id: string; titolo: string; children: ReactNode; larga?: boolean; guida?: ReactNode }) {
   return (
     <section id={id} className={`scroll-mt-28 rounded-card border border-line bg-surface-raised p-3.5 lg:p-5 ${larga ? "lg:col-span-2" : ""}`}>
-      <h2 className="text-[18px] font-semibold leading-tight">{titolo}</h2>
+      <div className="flex items-start justify-between gap-2"><h2 className="text-[18px] font-semibold leading-tight">{titolo}</h2>{guida}</div>
       {children}
     </section>
   );

@@ -357,6 +357,16 @@ export function prevediTipi(storico: GiornoStorico[], oggi: string, o: Orizzonte
 // station ha i suoi furgoni.
 
 /**
+ * Una settimana è tutta in fattura quando le fatture arrivano all'ultimo giorno che ha rotte (fatte o previste), non per forza al
+ * sabato: `fatturatoFinoAl` è l'ultimo giorno con rotte, e in una settimana che finisce con due festivi si ferma prima.
+ */
+export function settimanaInFattura(giorni: readonly GiornoStorico[], sabato: string, finoAl: string | undefined): boolean {
+  if (!finoAl) return false;
+  const ultimo = giorni.filter((g) => g.data <= sabato && ((g.rotte ?? 0) > 0 || (g.uso ?? 0) > 0)).reduce((m, g) => (g.data > m ? g.data : m), "");
+  return finoAl >= (ultimo || sabato);
+}
+
+/**
  * Lo storico delle rotte massime: una riga per station e settimana (datata il sabato), con la massima vera (solo settimane
  * tutte in fattura: le altre fonti non distinguono i giri same day) e la massima del forecast nei tre momenti. Ha la stessa
  * forma dello storico dei giorni, così prove, previsione e «guarda avanti» sono le stesse funzioni. `tipo` = la massima
@@ -377,7 +387,7 @@ export function storicoMassime(storico: GiornoStorico[], oggi: string, fatturato
   const out: GiornoStorico[] = [];
   for (const [k, gg] of per) {
     const [ds, dom] = k.split("|"), sabato = addGiorni(dom, 6);
-    const vera = sabato < oggi && sabato <= (fatturatoFinoAl[ds] ?? "") ? massimo(gg.map((g) => val(g.furgoniTipi))) : null;
+    const vera = sabato < oggi && settimanaInFattura(gg, sabato, fatturatoFinoAl[ds]) ? massimo(gg.map((g) => val(g.furgoniTipi))) : null;
     const coperta = sabato <= (orizzonte.get(ds) ?? "") && sabato <= fine; // una settimana coperta a metà non ha una massima
     out.push({ data: sabato, ds, rotte: vera, fonte: vera === null ? null : "fattura", uso: coperta ? massimo(gg.map((g) => val(g.furgoni?.uso))) : null,
       settimana: massimo(gg.map((g) => val(g.furgoni?.settimana))), prima: massimo(gg.map((g) => val(g.furgoni?.prima))) });
