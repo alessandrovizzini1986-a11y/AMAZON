@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { daNonCaricare, periodoDaNome, daPortareAltrove, riconosciLettura, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
+import { daFermare, daNonCaricare, daNonCaricareDentro, periodoDaNome, daPortareAltrove, riconosciLettura, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
 import { GRUPPI } from "@/components/navModel";
 import type { SheetGrid } from "@/domain/presenze/grid";
 
@@ -66,5 +68,86 @@ describe("riconoscimento dei file", () => {
     expect(daPortareAltrove(DESTINAZIONI.harmony, "/portale-amazon")).toBe(false);
     expect(daPortareAltrove(DESTINAZIONI.std, "/personale-buste")).toBe(false);
     expect(daPortareAltrove(DESTINAZIONI.adit, "/costi/parametri")).toBe(true);
+  });
+});
+
+// dati inventati: nessuna persona, targa o numero veri
+describe("i file di GLS del giorno vanno in File GLS", () => {
+  const testo = (nome: string, csv: string) => riconosciLettura({ nome, csv });
+  it("consegne, ritiri con l'orario e pannello: dal testo, senza passare dall'archivio del PC", () => {
+    const r = [testo("consegne 03.03.31.txt", "GLS  Stampa PDX Autista\nriga"), testo("a.txt", "Stampa Ritiri del Giorno\nN.Ritiro       Rag. Sociale   x"), testo("b.txt", "Stampa Pannello di Gestione\nx")];
+    expect(r.map((x) => [x?.id, x?.nome])).toEqual([["file-gls", "Consegne di GLS"], ["file-gls", "Ritiri con l'orario di GLS"], ["file-gls", "Pannello dei ritiri di GLS"]]);
+    expect(r[0]).toMatchObject({ periodo: "2031-03-03", station: "GLS", zona: null, pagina: "GLS → File GLS" });
+    expect(r[0]?.anche).toBeUndefined();
+  });
+  it("report e forecast: dalle intestazioni del primo foglio", () => {
+    expect(xlsx("a.xlsx", foglio("Foglio1", [["", "ORGANICO"], ["DATA", "GIRI", "AUTISTI INDETERMINATI"], ["MEZZI USCITI"]]))).toMatchObject({ id: "file-gls", nome: "Report giornaliero di GLS" });
+    expect(xlsx("b.xlsx", foglio("Foglio1", [["Previsione Volumi per data prevista consegna"]]))).toMatchObject({ id: "file-gls", nome: "Forecast di GLS" });
+  });
+  it("la stampa sbagliata dei ritiri e lo Stato parco non si caricano: si dice perché", () => {
+    expect(daNonCaricareDentro({ nome: "r.txt", csv: "Stampa Ritiri del Giorno\nAutista 200" })?.cosa).toMatch(/solo autista/);
+    expect(riconosciLettura({ nome: "r.txt", csv: "Stampa Ritiri del Giorno\nAutista 200" })).toBeNull();
+    expect(daNonCaricareDentro({ nome: "x.xlsx", fogli: [foglio("Stato parco", [])] })?.cosa).toMatch(/PIN/);
+    expect(daNonCaricareDentro({ nome: "x.xlsx", fogli: [foglio("LOG_GIORNALIERO", []), foglio("Stato parco", [])] })).toBeNull(); // il log del deposito resta il log
+    expect(daNonCaricareDentro({ nome: "consegne.txt", csv: "Stampa PDX Autista" })).toBeNull();
+  });
+});
+
+describe("file GLS che servono in due pagine", () => {
+  const log = xlsx("log.xlsx", foglio("LOG_GIORNALIERO", []))!;
+  const badgebox = xlsx("export.xlsx", foglio("Quantità verticali", [["Gruppo"]]), foglio("Timbrature verticali", [["Codice", "V"]]))!;
+  const zucchetti = (e1: unknown) => xlsx("GLS_2031_03_Castelmaggiore__Autisti.xlsm", foglio("ORARI", [["MATR", "CODICE FISCALE", "COGNOME NOME", "%PT", "VERSO", "2031-03-03"], ["1", "AAAAAA00A00A000A", "PROVA UNO", "", "E1", e1], ["1", "AAAAAA00A00A000A", "PROVA UNO", "", "U1", e1 === null ? null : 0.7]]))!;
+  it("Badgebox: Costi GLS, e la verifica delle presenze", () => {
+    expect([badgebox.id, badgebox.anche?.id, badgebox.anche?.zona]).toEqual(["gls-mese", "gls-verifica", "File GLS del mese"]);
+    // le presenze senza il foglio che la verifica legge vanno solo nei costi; con quel foglio in tutte e due
+    const pres = [foglio("Anagrafica", [["CODICE FISCALE"]]), foglio("MARZO", [])];
+    expect(xlsx("p.xlsx", ...pres)).toMatchObject({ id: "gls-mese" });
+    expect(xlsx("p.xlsx", ...pres)?.anche).toBeUndefined();
+    expect(xlsx("p.xlsx", ...pres, foglio("Presenze", [["Codice fiscale", "Ore lavorate"]]))?.anche?.id).toBe("gls-verifica");
+  });
+  it("Zucchetti di GLS: Presenze GLS; se è vuoto anche la pagina che lo compila", () => {
+    expect([zucchetti(0.35).id, zucchetti(0.35).anche]).toEqual(["gls-verifica", undefined]);
+    expect([zucchetti(null).id, zucchetti(null).anche?.id, zucchetti(null).anche?.href]).toEqual(["gls-verifica", "zucchetti-gls", "/presenze/gls/zucchetti"]);
+    // quello di Amazon si riconosce dal nome e resta alle presenze di Amazon
+    expect(xlsx("Amazon_2031_03_Rimini.xlsx", foglio("ORARI", [["MATR", "VERSO"]]))?.id).toBe("presenze");
+  });
+  it("una zona ferma un file di un'altra pagina, ma non uno che serve anche lì", () => {
+    const verifica = ["gls-verifica", "gls-mese"], costi = ["gls-mese", "cdl", "payroll"];
+    expect(daFermare(log, verifica, "/presenze/gls")).toBe(false);
+    expect(daFermare(log, ["gls-verifica"], "/costi/gls/mandati")).toBe(false);
+    expect(daFermare(badgebox, verifica, "/presenze/gls")).toBe(false);
+    expect(daFermare(riconosciLettura({ nome: "c.txt", csv: "Stampa PDX Autista" })!, verifica, "/presenze/gls")).toBe(true);
+    expect([log, zucchetti(null)].map((r) => daFermare(r, costi, "/costi/gls"))).toEqual([true, true]);
+    for (const ok of [badgebox, xlsx("b.xlsx", foglio("Det", [["CDC", "IMPORTO"]]))!, xlsx("c.xlsx", foglio("SIC Amazon TR", [["x"]]))!]) expect(daFermare(ok, costi, "/costi/gls"), ok.id).toBe(false);
+  });
+});
+
+describe("RMPP, form DPI e censimento SIM: con le funzioni delle loro pagine", () => {
+  it("si riconoscono dalle colonne", () => {
+    expect(xlsx("RMPP_MARZO_31.xlsx", foglio("Foglio1", [["N. RAPPORTO", "TARGA", "DS"], ["1", "XX000XX", "DER1"]]))).toMatchObject({ id: "rmpp", periodo: "2031-03" });
+    expect(xlsx("inv.xlsx", foglio("Sheet1", [["Id", "Ora di completamento", "DS", "Data", "Gilet"]]))?.id).toBe("dpi-form");
+    expect(xlsx("sim.xlsx", foglio("DER1", [["Titolo"], ["Numero", "Uso"], ["3330000001", ""]]))?.id).toBe("censimento-sim");
+  });
+  it("un file di telefoni di una station non è il censimento, e un form vuoto non si indovina", () => {
+    expect(xlsx("DER1_GESTIONE_BYOD.xlsx", foglio("DER1", [["TAG BYOD", "MODELLO", "IMEI", "NUMERO"], ["A", "B", "1", "3330000001"]]))).toBeNull();
+    expect(xlsx("x.xlsx", foglio("Foglio1", [["Id", "DS"]]))).toBeNull();
+  });
+});
+
+describe("zone di caricamento e destinazioni", () => {
+  const file = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? file(p) : p.endsWith(".tsx") ? [p] : []; });
+  const pagine = file("src/app").map((p) => readFileSync(p, "utf8"));
+  it("ogni «Portalo lì» trova una zona con lo stesso titolo", () => {
+    for (const d of Object.values(DESTINAZIONI)) if (d.zona && d.id !== "harmony" && d.id !== "presenze") expect(pagine.some((s) => s.includes(`"${d.zona}"`)), d.id).toBe(true);
+  });
+  it("i tipi scritti nelle zone esistono", () => {
+    const tipi = pagine.flatMap((s) => [...s.matchAll(/tipi=\{\[([^\]]+)\]\}/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1])));
+    expect(tipi.length).toBeGreaterThan(20);
+    for (const t of tipi) expect(Object.keys(DESTINAZIONI)).toContain(t);
+  });
+  it("le zone di GLS non mandano a File GLS chi non la può aprire", () => {
+    const gls = pagine.flatMap((s) => [...s.matchAll(/<Dropzone[^>]*?tipi=\{\[[^\]]*"(?:gls-mese|gls-verifica|mandato-gls)"[^\]]*\]\}([^\n]*)/g)].map((m) => m[1]));
+    expect(gls.length).toBe(4);
+    for (const x of gls) expect(x).toMatch(/nonApribili=\{(p\.)?puoFile \? \[\] : \["file-gls"\]\}/);
   });
 });

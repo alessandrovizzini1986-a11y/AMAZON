@@ -13,6 +13,9 @@ import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { riepilogoMese } from "@/domain/costoPacco/voci";
 import { EsportaExcel } from "@/components/EsportaExcel";
 import { Esplodi } from "@/components/Esplodi";
+import { AnnoPrima } from "@/components/AnnoPrima";
+import { annoScelto, apriAnno } from "@/domain/annoDaAprire";
+import { oggiRoma } from "@/lib/compliance/dati";
 import { BarreClassifica } from "@/components/panoramica/Grafici";
 import { GraficoCpp } from "./Grafico";
 import { SchedeCpp, VISTE, vistaValida, eur, cpp, int, etichettaPeriodo, dataIt } from "./comune";
@@ -90,9 +93,14 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
   if (!can(user, "costi.view")) redirect("/");
   const sp = await searchParams;
   const tipo = vistaValida(sp.vista);
-  const anno = /^\d{4}$/.test(sp.anno ?? "") ? sp.anno! : new Date().toISOString().slice(0, 4);
   const ds = DS_FATTURATO.includes(sp.ds ?? "") ? sp.ds! : "";
-  const [v, vm] = await Promise.all([vistaStazioni(tipo, `${anno}-01-01`, `${anno}-12-31`), tipo === "mese" ? null : vistaStazioni("mese", `${anno}-01-01`, `${anno}-12-31`)]);
+  const oggi = oggiRoma();
+  // senza un anno nell'indirizzo: quello di oggi, o quello prima finché l'anno nuovo non ha un mese completo
+  const { anno, dati: { v, vm }, vuoto } = await apriAnno({
+    scelto: annoScelto(sp.anno, sp.mese), oggi,
+    leggi: async (a) => { const [v, vm] = await Promise.all([vistaStazioni(tipo, `${a}-01-01`, `${a}-12-31`), tipo === "mese" ? null : vistaStazioni("mese", `${a}-01-01`, `${a}-12-31`)]); return { v, vm }; },
+    buono: ({ v, vm }) => riepilogoMese((vm ?? v)?.righe ?? []) !== null,
+  });
 
   const testa = (
     <>
@@ -142,6 +150,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-5">
       {testa}
+      <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? "", mese: "" })} />
 
       {(giorniVecchi === null || giorniVecchi > 14) && (
         <details className="rounded-control bg-warn-soft px-4 py-2.5 text-sm text-warn">
@@ -200,7 +209,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
         </section>
       ) : (
         <section className="card p-4 text-sm md:p-5">
-          <p>Nel {anno} non c&apos;è ancora un mese con i pacchi del portale: i numeri di sintesi mancano, non sono a zero. <Link className="underline" href={`/costo-pacco?anno=${Number(anno) - 1}`}>Vedi il {Number(anno) - 1}</Link></p>
+          <p>Nel {anno} non c&apos;è {anno < oggi.slice(0, 4) ? "" : "ancora "}un mese completo (pacchi, costi e fatture): i numeri di sintesi mancano, non sono a zero. <Link className="underline" href={qs({ anno: String(Number(anno) - 1) })}>Vedi il {Number(anno) - 1}</Link></p>
           <div className="mt-3">{bottoneExcel}</div>
         </section>
       )}
@@ -298,7 +307,7 @@ export default async function CostoPaccoPage({ searchParams }: { searchParams: P
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-ink-muted">Punti deboli: gli ultimi 7 giorni del portale non sono ancora assestati (DNR e resi); i mesi senza contabilità usano la stima del personale; le fatture a cavallo di due mesi spostano un po&apos; di ricavo tra i mesi. I dettagli sono in <Link className="underline" href="/costo-pacco/qualita">Qualità dei dati</Link>. Pacchi coperti dal portale: {dataIt(v.copertura.da)}/{v.copertura.da.slice(0, 4)} – {dataIt(v.copertura.a)}/{v.copertura.a.slice(0, 4)}.</p>
+          <p className="mt-2 text-xs text-ink-muted">Punti deboli: gli ultimi 7 giorni del portale non sono ancora assestati (DNR e resi); i mesi senza contabilità usano la stima del personale; le fatture a cavallo di due mesi spostano un po&apos; di ricavo tra i mesi. I dettagli sono in <Link className="underline" href="/costo-pacco/qualita">Dati del portale: tornano?</Link>. Pacchi coperti dal portale: {dataIt(v.copertura.da)}/{v.copertura.da.slice(0, 4)} – {dataIt(v.copertura.a)}/{v.copertura.a.slice(0, 4)}.</p>
         </Esplodi>
       )}
 

@@ -24,7 +24,7 @@ export function Tabs({ schede, etichetta = "Sezioni Fatture Amazon", invece, una
     // si sposta solo la riga (scrollIntoView muoverebbe anche la pagina): la scheda accesa al centro
     const a = nav.getBoundingClientRect(), b = accesa.getBoundingClientRect();
     nav.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
-  }, [p, unaRiga]);
+  }, [p, unaRiga, attiva]); // `attiva`: a parità di percorso può cambiare solo il parametro («?scheda=»)
   const qui = (h: string) => p === h || p.startsWith(`${h}/`);
   const altro = invece && invece.su.some(qui) ? invece : null;
   const lista = altro ? altro.schede : schede;

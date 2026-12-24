@@ -157,11 +157,11 @@ export function riepilogo(a: ReturnType<typeof analisi>, tutte: RigaMese[], vist
   const out: { tono: Livello | "INFO"; testo: string }[] = [], s = a.stations;
   if (!s.length) return out;
   const primo = s[0];
-  out.push({ tono: primo.livello, testo: `Dove intervenire per primo: ${primo.station} (priorità ${primo.priorita} su 100). Pesa per il ${primo.quotaGiorni}% dei giorni persi del network con il ${primo.quotaPersone}% delle persone; a trainare è ${NOME_TRAINO[primo.traino]}.` });
+  out.push({ tono: primo.livello, testo: `Dove intervenire per primo: ${primo.station} (priorità ${primo.priorita} su 100). Pesa per il ${primo.quotaGiorni}% dei giorni persi di tutte le station insieme, con il ${primo.quotaPersone}% delle persone; a trainare è ${NOME_TRAINO[primo.traino]}.` });
   const rischioso = [...s].sort((x, y) => y.rischio - x.rischio)[0];
-  if (rischioso.station !== primo.station) out.push({ tono: rischioso.livelloRischio, testo: `Il rischio più alto è a ${rischioso.station} (${rischioso.rischio} su 100), per ${NOME_TRAINO[rischioso.traino]}, ma pesa meno sul network (${rischioso.quotaGiorni}% dei giorni persi): è un problema locale da correggere.` });
+  if (rischioso.station !== primo.station) out.push({ tono: rischioso.livelloRischio, testo: `Il rischio più alto è a ${rischioso.station} (${rischioso.rischio} su 100), per ${NOME_TRAINO[rischioso.traino]}, ma sul totale di tutte le station insieme pesa meno (${rischioso.quotaGiorni}% dei giorni persi): è un problema locale da correggere.` });
   const migliore = [...s].sort((x, y) => x.rischio - y.rischio)[0];
-  out.push({ tono: "OK", testo: `Chi sta meglio: ${migliore.station} (rischio ${migliore.rischio}): ${v(migliore.tasso.pct)}% di assenteismo contro il ${v(a.tassoNetwork.pct)}% del network. È la station da cui capire cosa funziona.` });
+  out.push({ tono: "OK", testo: `Chi sta meglio: ${migliore.station} (rischio ${migliore.rischio}): ${v(migliore.tasso.pct)}% di assenteismo contro il ${v(a.tassoNetwork.pct)}% di tutte le station insieme. È la station da cui capire cosa funziona.` });
   const peggiora = s.filter((x) => x.tendenza?.verso === "PEGGIORA").sort((x, y) => y.tendenza!.variazione - x.tendenza!.variazione);
   if (peggiora.length) out.push({ tono: "CRITICA", testo: `In peggioramento negli ultimi 3 mesi: ${peggiora.map((x) => `${x.station} (+${x.tendenza!.variazione}%, da ${x.tendenza!.prima} a ${x.tendenza!.ora} giorni persi ogni 100 lavoratori)`).join(", ")}. Da seguire nelle prossime settimane.` });
   const migliora = s.filter((x) => x.tendenza?.verso === "MIGLIORA").sort((x, y) => x.tendenza!.variazione - y.tendenza!.variazione);
@@ -177,7 +177,7 @@ export function riepilogo(a: ReturnType<typeof analisi>, tutte: RigaMese[], vist
   const conInf = s.filter((x) => x.mis.infortunati >= 3);
   if (conInf.length) {
     const freq = [...conInf].sort((x, y) => y.mis.frequenza - x.mis.frequenza)[0], grav = [...conInf].sort((x, y) => y.mis.gravita - x.mis.gravita)[0];
-    out.push({ tono: "ATTENZIONE", testo: `Infortuni: succedono più spesso a ${freq.station} (${freq.mis.infortunati} persone, ${freq.mis.frequenza} ogni 1.000 rotte contro ${a.misNetwork.frequenza} del network); durano di più a ${grav.station} (${grav.mis.gravita} giorni per infortunato contro ${a.misNetwork.gravita}). Vale una verifica con l'RSPP.` });
+    out.push({ tono: "ATTENZIONE", testo: `Infortuni: succedono più spesso a ${freq.station} (${freq.mis.infortunati} persone, ${freq.mis.frequenza} ogni 1.000 rotte contro ${a.misNetwork.frequenza} di tutte le station insieme); durano di più a ${grav.station} (${grav.mis.gravita} giorni per infortunato contro ${a.misNetwork.gravita}). Vale una verifica con l'RSPP.` });
   }
   const anomali = s.flatMap((x) => mesiAnomali(serieMensile(tutte, vista, mesi, x.station)).map((m) => `${x.station} a ${meseBreve(m.mese)} (${m.valore} contro una media di ${m.media})`));
   if (anomali.length) out.push({ tono: "INFO", testo: `Mesi fuori dal normale: ${anomali.slice(0, 4).join(", ")} giorni persi ogni 100 lavoratori. Da capire se è stato un evento isolato.` });

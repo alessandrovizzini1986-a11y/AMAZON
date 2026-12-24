@@ -75,6 +75,12 @@ export function giorniAttesi(mese: string, oggi: string, conFile: ReadonlySet<st
   return out;
 }
 
+/** Gli ultimi giorni attesi fino a ieri, anche a cavallo di due mesi: servono a dire cosa manca del lavoro di tutti i giorni. */
+export function ultimiGiorniAttesi(oggi: string, conFile: ReadonlySet<string>, festivi: ReadonlySet<string>, quanti = 7): string[] {
+  const [a, m] = oggi.split("-").map(Number), prima = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+  return [prima, oggi.slice(0, 7)].flatMap((mese) => giorniAttesi(mese, oggi, conFile, festivi)).slice(-quanti);
+}
+
 /**
  * Le stampe che il sabato non ci sono (titolare 23/12/2026: «sul sabato non ho il file consegne e ritiri txt»): di sabato non
  * si aspettano e non fanno un giorno incompleto. Se un sabato arrivano, si caricano e valgono come gli altri giorni.

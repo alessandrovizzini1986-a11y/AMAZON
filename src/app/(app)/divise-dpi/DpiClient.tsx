@@ -277,7 +277,7 @@ export function DpiClient({ inventari, ordini, oggi }: { inventari: Inventario[]
 
       {/* il caricamento sta in fondo, in una riga: non è il motivo per cui si apre la pagina */}
       <div id="carica" className="flex scroll-mt-28 flex-col gap-3">
-        <Dropzone compatta riservato titolo="Trascina qui l'export del form di inventario" accept=".xlsx" lavoro={lavoro} onFiles={carica} aiuto="dpi.form"
+        <Dropzone compatta riservato titolo="Trascina qui l'export del form di inventario" tipi={["dpi-form"]} accept=".xlsx" lavoro={lavoro} onFiles={carica} aiuto="dpi.form"
           testo={<>Inventario_DPI_e_DIVISE.xlsx, scaricato da Microsoft Forms. Il sito legge solo il foglio delle risposte e aggiunge i form nuovi: puoi ricaricare lo stesso file ogni mese. Salvati: {inventari.length} form{ultimoForm ? <>, l&apos;ultimo compilato <Aggiornato il={ultimoForm} prefisso="" vecchioDopo={GIORNI_FORM_VECCHIO} /></> : null}.</>} />
         {msg && <p className="rounded-control bg-brand-light px-4 py-3 text-sm" role="status">{msg}</p>}
         {err && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{err}</p>}

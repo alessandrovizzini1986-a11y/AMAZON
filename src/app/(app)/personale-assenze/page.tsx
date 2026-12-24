@@ -25,16 +25,16 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
   ]);
   const dati: RigaMese[] = righe.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", teste: r.teste, calendario: r.calendario, rotte: r.rotte, rotteTd: r.rotteTd, ggLavorati: r.ggLavorati, ggAltre: r.ggAltre, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, persMalattia: r.persMalattia, persInfortunio: r.persInfortunio, persAssenti: r.persAssenti }));
   const persone: RigaPersona[] = pp.map((r) => ({ mese: r.mese, station: r.station, gruppo: r.gruppo as "SIC" | "STD", codice: r.codice, nome: r.nome, ggLavorati: r.ggLavorati, ggMalattia: r.ggMalattia, ggInfortunio: r.ggInfortunio, ggAltre: r.ggAltre, ggNonRetribuite: r.ggNonRetribuite, ggIngiustificate: r.ggIngiustificate, ggMalattiaFiglio: r.ggMalattiaFiglio }));
+  const coperti = ultimo && <p className="text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `${MESI_NOMI[0].toLowerCase()}–${etichettaMese(ultimo.mese).toLowerCase()}`, fonte: "calendari delle buste paga (mese di lavoro)", nota: "Il mese di lavoro dopo arriva con le buste del mese seguente: vedi il registro di completezza." }} /> Mesi di lavoro coperti dalle buste caricate.</p>;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-assenze" title={gls ? "Assenze e infortuni · GLS" : "Assenze e infortuni · Amazon"} subtitle={gls ? "Malattia, infortuni e altre assenze degli autisti GLS, dalle buste paga. Gli addetti alla movimentazione merci non sono contati. La vedi solo tu." : "Malattia e infortuni di SIC e STD per station, dalle buste paga: dove intervenire, chi migliora, chi peggiora e chi pesa di più sul network. La vedi solo tu."} />
+      <PageHeader pagina="/personale-assenze" title={gls ? "Assenze e infortuni · GLS" : "Assenze e infortuni · Amazon"} subtitle={gls ? "Malattia, infortuni e altre assenze degli autisti GLS, dalle buste paga. Gli addetti alla movimentazione merci non sono contati. La vedi solo tu." : "Malattia e infortuni di SIC e STD per station, dalle buste paga: dove intervenire, chi migliora, chi peggiora e chi pesa di più sul totale. La vedi solo tu."} />
       <div className="flex flex-wrap gap-2 text-sm">
         <Link className={gls ? "btn-secondary" : "btn-primary"} href="/personale-assenze">Amazon</Link>
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-assenze?cliente=gls">GLS</Link>
         <Link className="btn-secondary ml-auto" href="/personale-assenze/certificati">Certificati di malattia: chi è assente oggi</Link>
       </div>
-      {ultimo && <p className="text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `${MESI_NOMI[0].toLowerCase()}–${etichettaMese(ultimo.mese).toLowerCase()}`, fonte: "calendari delle buste paga (mese di lavoro)", nota: "Il mese di lavoro dopo arriva con le buste del mese seguente: vedi il registro di completezza." }} /> Mesi di lavoro coperti dalle buste caricate.</p>}
-      {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora dati caricati.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={compatta(persone)} gls={gls} scheda={scheda} />}
+      {dati.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora dati caricati.</p> : <AssenzeClient key={gls ? "gls" : "amazon"} righe={dati} persone={compatta(persone)} gls={gls} scheda={scheda} coperti={coperti} />}
     </div>
   );
 }

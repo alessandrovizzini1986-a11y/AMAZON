@@ -1,69 +1,103 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { percorsoConsuntivo, percorsoCostiFineMese, percorsoFatture, percorsoPresenze, percorsoTelepass, type Percorso } from "@/domain/percorsi/percorso";
+import { DAL_GIRO } from "@/domain/fatture/allinea";
+import { meseDelleVerifiche, percorsoConsuntivo, percorsoCostiFineMese, percorsoFatture, percorsoPresenze, percorsoTelepass, type Percorso } from "@/domain/percorsi/percorso";
+import { statoOreSalvate } from "@/domain/presenze/oreSalvate";
+import { verificheSalvate } from "@/domain/presenze/verificheSalvate";
+import { statoElaborazione } from "@/domain/telepass/elaborazione";
+import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
+import { meseSpostato } from "@/lib/mesi";
 
+const oggiRoma = (ora = new Date()) => ora.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const mesePrec = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, "0")}`; };
-const meseSucc = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`; };
+const mesePrec = (m: string) => meseSpostato(m, -1), meseSucc = (m: string) => meseSpostato(m, 1);
 const etaMesi = (mese: string, oggi: string) => { const [a, m] = mese.split("-").map(Number); const [ao, mo] = oggi.split("-").map(Number); return (ao - a) * 12 + (mo - m); };
+/** un elenco di testi scritto nei dettagli di una riga di registro; undefined se non c'è */
+const testi = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : undefined);
 const giorniFa = (n: number) => new Date(Date.now() - n * 864e5);
+/** Una lettura che non riesce dà `d` (niente percorso): in Da fare non è mai un lavoro «fatto». */
 const sicuro = async <T,>(f: () => Promise<T>, d: T): Promise<T> => { try { return await f(); } catch { return d; } };
 
 /** Costi: chiusura del mese scorso e consuntivo del mese prima (l'ADIT arriva ~5 settimane dopo). */
-export async function percorsiCosti(oggi = iso(new Date())): Promise<Percorso[]> {
+export async function percorsiCosti(oggi = oggiRoma()): Promise<Percorso[]> {
   const M = mesePrec(oggi.slice(0, 7)), C = mesePrec(M);
   return sicuro(async () => {
-    const [anag, aditPrec, std, sic, aditC, payC, ric] = await Promise.all([
+    const [anag, aditPrec, mog, std, sic, aditC, oreC, payC, ric] = await Promise.all([
       db.anagraficaCDL.findFirst({ orderBy: { meseVersione: "desc" }, select: { meseVersione: true } }),
       db.aditRiga.count({ where: { meseFattura: mesePrec(M) } }),
+      db.mogContratto.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }),
       db.stimaCosti.count({ where: { mese: M, popolazione: "STD" } }),
       db.stimaCosti.count({ where: { mese: M, popolazione: "SIC" } }),
       db.aditRiga.count({ where: { meseFattura: C } }),
+      db.adeccoOreGiorno.findFirst({ where: { mese: C }, select: { mese: true } }),
       db.payrollRiga.count({ where: { mesePaga: meseSucc(C) } }),
       db.riconciliazione.groupBy({ by: ["popolazione"], where: { mese: C } }),
     ]);
     return [
-      percorsoCostiFineMese({ mese: M, anagraficaEtaMesi: anag ? etaMesi(anag.meseVersione, oggi) : null, aditMesePrec: aditPrec > 0, stimaStd: std > 0, stimaSic: sic > 0 }),
-      percorsoConsuntivo({ mese: C, aditMese: aditC > 0, payrollMeseSucc: payC > 0, ricStd: ric.some((r) => r.popolazione === "STD"), ricSic: ric.some((r) => r.popolazione === "SIC") }),
+      percorsoCostiFineMese({ mese: M, oggi, anagraficaEtaMesi: anag ? etaMesi(anag.meseVersione, oggi) : null, aditMesePrec: aditPrec > 0, mogVersione: mog?.versione ?? null, stimaStd: std > 0, stimaSic: sic > 0 }),
+      percorsoConsuntivo({ mese: C, aditMese: aditC > 0, reportOre: !!oreC, payrollMeseSucc: payC > 0, ricStd: ric.some((r) => r.popolazione === "STD"), ricSic: ric.some((r) => r.popolazione === "SIC") }),
     ];
   }, []);
 }
 
-/** Fatture: il giro della settimana (ultimi 7 giorni). */
+/** Fatture: il giro della settimana (ultimi 7 giorni) e quante arrivate dal giro aspettano di essere prese per il proprio file. */
 export async function percorsoFattureSettimana(): Promise<Percorso | null> {
   return sicuro(async () => {
-    const da = giorniFa(7);
-    const importate = await db.amazonInvoice.count({ where: { fonte: "PDF", createdAt: { gte: da } } });
-    return percorsoFatture({ importateSettimana: importate });
+    const [importate, ultima, inAttesa] = await Promise.all([
+      db.amazonInvoice.count({ where: { fonte: "PDF", createdAt: { gte: giorniFa(7) } } }),
+      db.amazonInvoice.aggregate({ _max: { dataFattura: true } }),
+      db.amazonInvoice.count({ where: DAL_GIRO }),
+    ]);
+    return percorsoFatture({ importateSettimana: importate, ultima: ultima._max.dataFattura ? iso(ultima._max.dataFattura) : null, inAttesa });
   }, null);
 }
 
-/** Presenze: settimana scorsa (domenica–sabato) e mese scorso. */
-export async function percorsoPresenzeOra(oggi = new Date()): Promise<Percorso | null> {
+/**
+ * Presenze: file e verifica del mese da chiudere (il mese scorso finché il suo Fine mese non è salvato, poi quello in corso),
+ * ore e controllo con Zucchetti del mese scorso, e il controllo della settimana scorsa (domenica–sabato), che è facoltativo.
+ * Solo schede e conteggi: i file non si aprono.
+ */
+export async function percorsoPresenzeOra(oggi = oggiRoma()): Promise<Percorso | null> {
   return sicuro(async () => {
-    const dom = new Date(Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth(), oggi.getUTCDate() - oggi.getUTCDay() - 7));
-    const sab = new Date(dom.getTime() + 6 * 864e5);
-    const M = mesePrec(iso(oggi).slice(0, 7));
-    const [a, m] = M.split("-").map(Number);
-    const [sett, fm] = await Promise.all([
+    const D = new Date(`${oggi}T00:00:00Z`), dom = new Date(D.getTime() - (D.getUTCDay() + 7) * 864e5), sab = new Date(dom.getTime() + 6 * 864e5);
+    const meseInCorso = oggi.slice(0, 7), M = mesePrec(meseInCorso), [a, m] = M.split("-").map(Number);
+    const [sett, fm, ore] = await Promise.all([
       db.presenzeRun.findFirst({ where: { tipo: "SETTIMANALE", periodoDa: { lte: sab }, periodoA: { gte: dom } }, orderBy: { eseguitoIl: "desc" }, select: { id: true } }),
       db.presenzeRun.count({ where: { tipo: "FINE_MESE", periodoDa: { lte: new Date(Date.UTC(a, m - 1, 28)) }, periodoA: { gte: new Date(Date.UTC(a, m - 1, 1)) } } }),
+      db.trackingPersonaMese.groupBy({ by: ["station", "gruppo"], where: { mese: M } }),
     ]);
-    const aperti = sett ? await db.presenzeRisultato.count({ where: { runId: sett.id, esitoOps: "aperto" } }) : 0;
-    return percorsoPresenze({ settimana: iso(dom), runSettimana: !!sett, esitiAperti: aperti, mese: M, runFineMese: fm > 0 });
+    const oreSalvate = statoOreSalvate(ore, STATION_ORDINE), zucchettiSalvato = fm > 0;
+    const mese = meseDelleVerifiche({ oreSalvate, zucchettiSalvato, meseScorso: M, meseInCorso });
+    const [file, verifiche, richieste, aperte] = await Promise.all([
+      db.presenzeFileCondiviso.findMany({ where: { kind: "TRACKING", mesi: { has: mese }, completo: true, eliminatoIl: null, scadeIl: { gt: new Date() } }, select: { station: true, tipo: true } }),
+      // ogni «Fai la verifica» salvata lascia una riga nel registro, con il mese, le station controllate e fino a che giorno
+      db.auditLog.findMany({ where: { entity: "PresenzeRichiesta", action: "presenze.verifica", createdAt: { gte: new Date(`${mese}-01T00:00:00Z`) }, meta: { path: ["mese"], equals: mese } }, orderBy: { createdAt: "desc" }, take: 500, select: { meta: true, createdAt: true } }),
+      // anche quelle del mese scorso: chiuso il Fine mese, chi non ha ancora risposto si deve vedere lo stesso
+      db.presenzeRichiesta.groupBy({ by: ["mese"], where: { mese: { in: [...new Set([M, mese])] }, stato: { in: ["DA_FARE", "RICHIESTA"] } }, _count: { _all: true } }),
+      sett ? db.presenzeRisultato.count({ where: { runId: sett.id, esitoOps: "aperto" } }) : 0,
+    ]);
+    const salvate = verifiche.map((v) => {
+      const x = (v.meta ?? {}) as { stations?: unknown; intere?: unknown; finoA?: unknown };
+      return { salvataIl: oggiRoma(v.createdAt), stations: testi(x.stations) ?? [], intere: testi(x.intere), finoA: typeof x.finoA === "string" ? x.finoA : null };
+    });
+    return percorsoPresenze({
+      mese, stations: STATION_ORDINE, file, verifiche: verificheSalvate(salvate, mese, oggi), richiesteAperte: richieste.map((r) => ({ mese: r.mese, n: r._count._all })),
+      meseFine: M, oreSalvate, zucchettiSalvato, settimana: iso(dom), settimanale: sett ? { id: sett.id, aperte } : null,
+    });
   }, null);
 }
 
 /** Telepass e carburante: mese scorso. */
-export async function percorsoTelepassOra(oggi = iso(new Date())): Promise<Percorso | null> {
+export async function percorsoTelepassOra(oggi = oggiRoma()): Promise<Percorso | null> {
   return sicuro(async () => {
-    const M = mesePrec(oggi.slice(0, 7));
-    const [a, m] = M.split("-").map(Number);
+    const M = mesePrec(oggi.slice(0, 7)), [a, m] = M.split("-").map(Number);
     const [anag, tp, q8] = await Promise.all([
-      db.anagraficaImport.count({ where: { eseguitoIl: { gte: giorniFa(35) } } }),
-      db.telepassRun.count({ where: { anno: a, mese: m } }),
-      db.q8Run.count({ where: { anno: a, mese: m } }),
+      db.anagraficaImport.groupBy({ by: ["tipo"], _max: { eseguitoIl: true } }),
+      db.telepassRun.aggregate({ where: { anno: a, mese: m }, _max: { eseguitoIl: true } }),
+      db.q8Run.aggregate({ where: { anno: a, mese: m }, _max: { eseguitoIl: true } }),
     ]);
-    return percorsoTelepass({ mese: M, anagraficheAggiornate: anag > 0, telepass: tp > 0, q8: q8 > 0 });
+    const di = (tipo: string) => { const d = anag.find((x) => x.tipo === tipo)?._max.eseguitoIl; return d ? oggiRoma(d) : null; };
+    const elaborato = (d: Date | null) => statoElaborazione(d ? { il: d.toISOString() } : "DA_FARE", a, m);
+    return percorsoTelepass({ mese: M, oggi, anagrafiche: { telepass: di("TELEPASS"), fuelcard: di("FUELCARD") }, telepass: elaborato(tp._max.eseguitoIl), q8: elaborato(q8._max.eseguitoIl) });
   }, null);
 }

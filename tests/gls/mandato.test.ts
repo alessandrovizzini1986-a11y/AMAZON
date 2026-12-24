@@ -91,7 +91,9 @@ describe("mandato GLS: il sito lo riconosce da cosa c'è dentro", () => {
   it("il log GLS resta il log anche se dentro ha un foglio con l'export Q8", () => {
     const q8 = { name: "Q8", rows: [["Cod. Main", "PAN Carta", "N. carta", "N. ticket", "Data", "Targa", "Imp. Scontato no IVA"], ["1", "7000", "1", "2", "2031-03-03", "AB123CD", 10]] };
     const log = { name: "LOG_GIORNALIERO", rows: [["DATA", "COD", "DRIVER", "TARGA"], ["2031-03-03", 200, "Nome Inventato", "AB123CD"]] };
-    expect(riconosciLettura({ nome: "GLS_Log_Giornaliero.xlsx", fogli: [q8, log] as never })?.id).toBe("gls-verifica");
+    // la sua casa è File GLS (salva giri e furgoni); serve anche alla Verifica GLS, quindi si dicono tutte e due
+    const r = riconosciLettura({ nome: "GLS_Log_Giornaliero.xlsx", fogli: [q8, log] as never });
+    expect([r?.id, r?.href, r?.zona, r?.anche?.id]).toEqual(["file-gls", "/gls/file#carica", null, "gls-verifica"]);
   });
 });
 

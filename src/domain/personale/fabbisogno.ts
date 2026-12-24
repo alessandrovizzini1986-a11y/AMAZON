@@ -36,6 +36,22 @@ export function fabbisogno(x: { settimane: SettimanaRotte[]; k: number; inForza:
   });
 }
 
+/**
+ * Una station in una riga: quante persone le mancano nelle settimane guardate. Contano solo le settimane in allarme (oltre la
+ * soglia della station), arrotondate in su; vale la settimana peggiore. Una station senza rotte previste (o senza rotte
+ * fatturate, quindi senza righe) non ha il dato: null, non «zero persone che mancano». Una regola sola per «In breve»,
+ * le panoramiche e Persone per le rotte.
+ */
+export function mancanoDs(righe: (RigaFabbisogno & { allarme: boolean })[]): { settimana: string | null; necessari: number | null; disponibili: number | null; mancano: number | null; allarme: boolean; rinnovi: number } {
+  const conRotte = righe.filter((r) => r.rotte > 0), inAllarme = conRotte.filter((r) => r.allarme);
+  const peggio = [...(inAllarme.length ? inAllarme : conRotte)].sort((x, y) => y.mancanoConRinnovi - x.mancanoConRinnovi || y.necessari - x.necessari)[0] ?? null;
+  return {
+    settimana: peggio?.settimana ?? null, necessari: peggio ? Math.ceil(peggio.necessari) : null, disponibili: peggio?.disponibili ?? null,
+    mancano: !conRotte.length ? null : inAllarme.length ? Math.max(...inAllarme.map((r) => Math.ceil(r.mancanoConRinnovi))) : 0,
+    allarme: inAllarme.length > 0, rinnovi: conRotte.reduce((m, r) => Math.max(m, r.rinnoviNecessari), 0),
+  };
+}
+
 export type PuntoStorico = { ds: string; mese: string; persone: number; rotteSettimana: number };
 
 /**

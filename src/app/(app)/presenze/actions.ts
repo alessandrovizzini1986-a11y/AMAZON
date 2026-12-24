@@ -118,13 +118,15 @@ export async function richiesteDelMese(mese: string): Promise<RichiestaVista[]> 
  * Salva l'esito di una verifica: le richieste nuove nascono "da chiedere", quelle già note tengono lo stato,
  * quelle sparite dal controllo (tracking corretto) diventano "sparita da sola". Regole: fondiRichieste.
  */
-export async function sincronizzaRichieste(input: { mese: string; stations: string[]; trovate: z.infer<typeof richiesta>[]; finoA?: string; /** le station per cui il browser ha fatto il conto del MOG */ mog?: string[] }): Promise<{ nuove: number; riaperte: number; sparite: number; richieste: RichiestaVista[]; malattia: EsitoMalattia | null }> {
+export async function sincronizzaRichieste(input: { mese: string; stations: string[]; trovate: z.infer<typeof richiesta>[]; finoA?: string; /** le station controllate per intero: due tracking e pacchi di Amazon */ intere?: string[]; /** le station per cui il browser ha fatto il conto del MOG */ mog?: string[] }): Promise<{ nuove: number; riaperte: number; sparite: number; richieste: RichiestaVista[]; malattia: EsitoMalattia | null }> {
   const user = await requireUser();
   const accesso = can(user, "presenze.run") ? ({ tutte: true } as const) : can(user, "presenze.station") ? accessoScrittura(user) : null;
   if (!accesso) throw new Error("Permesso negato");
   const mese = meseRe.parse(input.mese);
   // un operations salva solo per le sue station: quelle che non sono sue si scartano qui, qualunque cosa mandi il browser
   const stations = z.array(station).max(7).parse(input.stations).filter((s) => copre(accesso, s));
+  // la fascia dei passi conta queste: una station senza un tracking o senza i pacchi non è stata confrontata con Amazon
+  const intere = input.intere && z.array(station).max(7).parse(input.intere).filter((s) => stations.includes(s));
   // le righe di malattia non le manda mai il browser: le calcola il sito qui sotto, dai certificati
   let trovate = z.array(richiesta).max(20000).parse(input.trovate).filter((t) => t.mese === mese && !eTipoMalattia(t.tipo));
   let salvate = await db.presenzeRichiesta.findMany({ where: { mese, ...(accesso.tutte ? {} : { station: { in: accesso.stations } }) }, select: { chiave: true, stato: true, testo: true, breve: true } });
@@ -151,7 +153,7 @@ export async function sincronizzaRichieste(input: { mese: string; stations: stri
     for (const a of f.aggiorna) await tx.presenzeRichiesta.update({ where: { chiave: a.chiave }, data: { stato: a.stato, testo: a.testo, ...(a.breve !== undefined ? { breve: a.breve } : {}), ...(a.riaperta ? { nota: "riaperta: i dati sono cambiati" } : {}) } });
   }, { timeout: 60_000 });
   const sparite = f.aggiorna.filter((a) => a.stato === "RISOLTA").length, riaperte = f.aggiorna.filter((a) => a.riaperta).length;
-  await audit({ userId: user.id, action: "presenze.verifica", entity: "PresenzeRichiesta", meta: { mese, stations, trovate: trovate.length, nuove: f.crea.length, riaperte, sparite, malattia: malattia?.righe ?? null, mog: [...mogContate] } });
+  await audit({ userId: user.id, action: "presenze.verifica", entity: "PresenzeRichiesta", meta: { mese, stations, finoA, ...(intere ? { intere } : {}), trovate: trovate.length, nuove: f.crea.length, riaperte, sparite, malattia: malattia?.righe ?? null, mog: [...mogContate] } });
   revalidatePath("/presenze/verifica");
   return { nuove: f.crea.length, riaperte, sparite, richieste: await richiesteDelMese(mese), malattia };
 }

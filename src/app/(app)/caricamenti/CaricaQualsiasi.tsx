@@ -60,7 +60,7 @@ export function CaricaQualsiasi() {
         <button type="button" className="btn-primary" disabled={lavoro} onClick={() => input.current?.click()}>{lavoro ? "Riconosco i file…" : "Scegli i file"}</button>
         {stretta && <button type="button" className="text-sm text-brand underline" aria-expanded={false} onClick={() => setLarga(true)}>Come funziona</button>}
       </div>
-      {!stretta && <p className="mt-2 text-sm text-ink-muted">Excel, CSV, PDF o JSON, anche più file insieme: trascinali su questo riquadro o scegli i file. Il sito dice che file è ognuno e ti porta nella pagina dove si carica; lì anteprima e conferma restano quelle di sempre.</p>}
+      {!stretta && <p className="mt-2 text-sm text-ink-muted">Excel, CSV, testo, PDF o JSON, anche più file insieme: trascinali su questo riquadro o scegli i file. Il sito dice che file è ognuno e ti porta nella pagina dove si carica; lì anteprima e conferma restano quelle di sempre.</p>}
       {esiti.length > 0 && (
         <ul className="mt-3 flex flex-col gap-2 text-sm">
           {esiti.map((e) => {
@@ -72,8 +72,10 @@ export function CaricaQualsiasi() {
                   <>
                     <span className="block">È il file <b>{e.r.nome}</b>: {e.r.perche}.</span>
                     <span className="block text-xs text-ink-muted">Dal nome: periodo {periodo(e.r.periodo)} · station {e.r.station ?? "—"} (la pagina lo controlla di nuovo sul contenuto). Va in {e.r.pagina}.</span>
+                    {e.r.anche && <span className="block">Portalo anche in <b>{e.r.anche.pagina}</b>, {e.r.anche.quando}.</span>}
                     <span className="mt-1.5 flex flex-wrap gap-2">
                       <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void vai(e.file, e.r!)}>{e.r.zona ? "Portalo lì e caricalo" : "Apri la pagina (trascinalo lì)"}</button>
+                      {e.r.anche && <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => void vai(e.file, e.r!.anche!)}>{e.r.anche.zona ? "Portalo in" : "Apri"} {e.r.anche.pagina}</button>}
                     </span>
                   </>
                 ) : e.nonServe ? (
@@ -95,7 +97,7 @@ export function CaricaQualsiasi() {
           })}
         </ul>
       )}
-      {!stretta && <p className="mt-2 text-xs text-ink-muted">Le buste paga (PDF dei LUL) non si caricano qui: le legge la sessione di lavoro del mese. Elenco completo dei file e delle loro pagine più sotto, in <a className="underline" href="#file">File, uno per uno</a>; per GLS e i file facoltativi (ZTL, RMPP) vai direttamente alla pagina: <Link className="underline" href="/costi/gls">Costi GLS</Link>, <Link className="underline" href="/carburante-telepass/telepass">Telepass</Link>.</p>}
+      {!stretta && <p className="mt-2 text-xs text-ink-muted">Le buste paga (PDF dei LUL) non si caricano qui: le legge la sessione di lavoro del mese. Elenco completo dei file e delle loro pagine più sotto, in <a className="underline" href="#file">File, uno per uno</a>. I file di GLS del giorno (consegne, ritiri, log, report) si trascinano in <Link className="underline" href="/gls/file#carica">File GLS</Link>, anche tutti insieme. Il file ZTL non lo riconosco: si carica in <Link className="underline" href="/carburante-telepass/telepass">Telepass del mese</Link>.</p>}
     </section>
   );
 }

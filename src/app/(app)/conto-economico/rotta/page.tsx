@@ -5,6 +5,9 @@ import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
+import { AnnoPrima } from "@/components/AnnoPrima";
+import { annoScelto, apriAnno } from "@/domain/annoDaAprire";
+import { oggiRoma } from "@/lib/compliance/dati";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { BadgeDato } from "@/components/BadgeDato";
 import { ColonnePezzi, LineeMese, ScaricaExcel, VediNumeri, type PuntoMese } from "@/components/panoramica/Grafici";
@@ -72,13 +75,16 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
   const sp = await searchParams;
   const cliente: Cliente = sp.cliente === "gls" ? "gls" : "amazon";
   const ds = cliente === "amazon" ? dsScelta(sp.ds) : "";
-  const oggi = new Date().toISOString().slice(0, 4);
-  const anno = /^\d{4}$/.test(sp.anno ?? "") ? sp.anno! : oggi;
-  const d = await costiPerRotta(cliente, anno, ds || null);
+  const oggi = oggiRoma().slice(0, 4);
+  // senza un anno nell'indirizzo: quello di oggi, o quello prima finché l'anno nuovo non ha un mese buono
+  const { anno, dati: d, vuoto } = await apriAnno({ scelto: annoScelto(sp.anno), oggi: oggiRoma(), leggi: (a) => costiPerRotta(cliente, a, ds || null), buono: (x) => x.mesi.some(meseBuono) });
   const p = periodo(d.mesi);
   const voci = VOCI_ROTTA.filter((v) => d.mesi.some((m) => v in m.costi));
   const nome = cliente === "gls" ? "GLS" : ds || "Amazon";
-  const qs = (x: Record<string, string | undefined>) => { const q = new URLSearchParams(Object.entries({ cliente, ds: ds || undefined, anno: anno === oggi ? undefined : anno, ...x }).filter(([, v]) => !!v) as [string, string][]).toString(); return `/conto-economico/rotta${q ? `?${q}` : ""}`; };
+  // l'anno si scrive nei collegamenti che cambiano anno: senza, a gennaio chi tocca l'anno nuovo tornerebbe a quello prima.
+  // Chi cambia cliente o station porta con sé solo un anno che ha scelto: se no la pagina sceglie quello giusto per l'arrivo.
+  const annoChiesto = annoScelto(sp.anno) ?? undefined;
+  const qs = (x: Record<string, string | undefined>) => { const q = new URLSearchParams(Object.entries({ cliente, ds: ds || undefined, anno, ...x }).filter(([, v]) => !!v) as [string, string][]).toString(); return `/conto-economico/rotta${q ? `?${q}` : ""}`; };
   const pill = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-5 text-[15px] font-semibold ${on ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const fuori = d.mesi.filter((m) => !meseBuono(m));
   const parziali = voci.filter((v) => p.voci[v] && p.voci[v]!.mesi < p.mesi.length);
@@ -127,8 +133,8 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
       <PageHeader pagina="/conto-economico/rotta" title="Quanto costa una rotta?"
         subtitle="I costi del Conto economico divisi per le rotte dello stesso mese, voce per voce. Scegli Amazon o GLS: le voci sono le stesse, così si confrontano." />
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={qs({ cliente: "amazon" })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
-        <Link href={qs({ cliente: "gls", ds: undefined })} className={pill(cliente === "gls")} aria-current={cliente === "gls" ? "page" : undefined}>GLS</Link>
+        <Link href={qs({ cliente: "amazon", anno: annoChiesto })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
+        <Link href={qs({ cliente: "gls", ds: undefined, anno: annoChiesto })} className={pill(cliente === "gls")} aria-current={cliente === "gls" ? "page" : undefined}>GLS</Link>
         <span className="ml-auto flex flex-wrap gap-2 text-sm">
           <Link href={qs({ anno: String(Number(anno) - 1) })} className="btn-secondary">← {Number(anno) - 1}</Link>
           {anno < oggi && <Link href={qs({ anno: String(Number(anno) + 1) })} className="btn-secondary">{Number(anno) + 1} →</Link>}
@@ -136,7 +142,8 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
           {cliente === "gls" && pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Mandati GLS" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
         </span>
       </div>
-      {cliente === "amazon" && <FiltroDs base="/conto-economico/rotta" parametri={{ cliente: "amazon", anno: anno === oggi ? undefined : anno }} attiva={ds} />}
+      {cliente === "amazon" && <FiltroDs base="/conto-economico/rotta" parametri={{ cliente: "amazon", anno: annoChiesto }} attiva={ds} />}
+      <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? undefined })} />
 
       {p.mesi.length === 0 ? (
         <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nome} nel {anno} non c&apos;è ancora un mese con le rotte di tutto il mese e tutti i costi: il costo per rotta non si può dire.{cliente === "gls" && <> Le rotte di GLS vengono dai mandati: <Link className="underline" href="/costi/gls/mandati">caricali qui</Link>.</>}</p>

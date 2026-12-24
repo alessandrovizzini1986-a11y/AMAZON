@@ -20,6 +20,8 @@ I file restano **nel tuo browser**: il sito li legge e non li conserva. Non vann
 
 Il sito riconosce i file dal contenuto: si possono trascinare tutti insieme, con qualsiasi nome. Basta il file presenze per cominciare; ogni file in più accende i suoi controlli. Un'area senza file **non ha controllato niente**: zero righe lì non vuol dire "tutto a posto".
 
+Il **log giornaliero** va caricato anche in GLS → File GLS: il controllo giornaliero e la giornata tipo lo leggono da lì, non da questa pagina.
+
 ## Lo Zucchetti: ore standard
 
 Nello Zucchetti di GLS si scrive il **contratto**, non quello che è successo. Per ogni dipendente cinque righe: E1, U1, E2, U2 e TOTALE (formula, non si tocca).

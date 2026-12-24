@@ -7,6 +7,7 @@ import { caricaCostoPerRotta } from "@/lib/personale/costoRotta";
 import { costoPerPaccoStazione, type RigaCpp, type Voce, type VolumeDriverGiorno, type VolumeStazioneGiorno } from "@/lib/costo-pacco/calcolo";
 import { intervalloPeriodo, settimanaAmazon, type TipoPeriodo } from "@/lib/costo-pacco/periods";
 import { contaRotte, dsAmazon } from "@/domain/fatture/fatturato";
+import { apriAnno } from "@/domain/annoDaAprire";
 import { controlliQualita } from "@/lib/costo-pacco/qualita";
 import { tariffeDaAdit, type VoceAdit } from "@/domain/costi/adit";
 import { kmPagatiPerRotta } from "@/domain/fatture/kmRotta";
@@ -222,8 +223,16 @@ export async function rotteFatturaPortale(da: string, a: string) {
   return [...per].map(([k, v]) => { const [ds, settimana] = k.split("|"); return { ds, settimana, fattura: contaRotte(v.fattura), portale: v.portale }; }).sort((p, q) => p.settimana.localeCompare(q.settimana) || p.ds.localeCompare(q.ds));
 }
 
-/** Per il Cruscotto: ultimo mese completo (pacchi e costi) dell'anno, totale DS e per DS. In cache come il Cruscotto. */
-export async function riassuntoCruscotto(anno: string) {
+/**
+ * Per il Cruscotto e le panoramiche: l'ultimo mese completo (pacchi, costi e fatture), totale DS e per DS. Finché l'anno nuovo
+ * non ne ha uno vale l'anno prima (`vuoto` = l'anno ancora senza un mese completo: la pagina lo dice).
+ */
+export async function riassuntoCruscotto(oggi: string) {
+  const { anno, dati, vuoto } = await apriAnno({ scelto: null, oggi, leggi: riassuntoAnno, buono: (d) => !!d?.mese });
+  return dati && { ...dati, anno, vuoto };
+}
+/** Ultimo mese completo di un anno. In cache come il Cruscotto. */
+async function riassuntoAnno(anno: string) {
   const { unstable_cache } = await import("next/cache");
   return unstable_cache(async () => {
     const v = await vistaStazioni("mese", `${anno}-01-01`, `${anno}-12-31`);

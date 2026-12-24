@@ -77,8 +77,8 @@ export async function permessiZtl(): Promise<ZtlSalvato | null> {
 
 export type RmppSalvato = { mese: string; nome: string; il: string; righe: import("@/domain/telepass/rmpp").RigaRmpp[] };
 
-/** Rapporti RMPP salvati, per mese del file (gli ultimi 18 mesi). */
-export async function rmppSalvati(): Promise<RmppSalvato[]> {
+/** Rapporti RMPP salvati, per mese del file (gli ultimi 18 mesi). Null = la lettura non è riuscita: non vuol dire che i file mancano. */
+export async function rmppSalvati(): Promise<RmppSalvato[] | null> {
   try {
     const d = await db.rmppRiga.findMany({ orderBy: [{ mese: "desc" }, { ordine: "asc" }], take: 6000 });
     const per = new Map<string, RmppSalvato>();
@@ -88,6 +88,6 @@ export async function rmppSalvati(): Promise<RmppSalvato[]> {
     }
     return [...per.values()].slice(0, 18);
   } catch {
-    return [];
+    return null;
   }
 }

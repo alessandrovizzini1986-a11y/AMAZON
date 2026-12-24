@@ -10,10 +10,10 @@ import { BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { dataLeggibile } from "@/domain/semafori";
 import { gma } from "@/domain/completezza";
-import { caricamenti } from "@/lib/caricamenti";
+import { caricamenti, caricamentiSenzaScadenza } from "@/lib/caricamenti";
 import { registroCompletezza } from "@/lib/completezza";
 import { meseLungo, RegistroCompletezza } from "./Registro";
-import { eAltri, pl, sintesiFile, sintesiRegistro, STATI_FILE, statoFile, type StatoFile } from "./sintesi";
+import { eAltri, pl, sintesiFile, sintesiRegistro, STATI_FILE, statoDi, type StatoFile } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Caricamenti del mese — FleetDSP" };
@@ -37,14 +37,18 @@ function Numero({ href, etichetta, valore, tono = "", children }: { href: string
   return href.startsWith("#") ? <a href={href} className={classe}>{dentro}</a> : <Link href={href} className={classe}>{dentro}</Link>;
 }
 
-export default async function CaricamentiPage({ searchParams }: { searchParams: Promise<{ stato?: string; sezione?: string }> }) {
+export default async function CaricamentiPage({ searchParams }: { searchParams: Promise<{ stato?: string; sezione?: string; chi?: string }> }) {
   await requireSuperAdmin();
-  const [tutti, registro] = await Promise.all([caricamenti(), registroCompletezza()]);
+  const [conScadenza, senzaScadenza, registro] = await Promise.all([caricamenti(), caricamentiSenzaScadenza(), registroCompletezza()]);
+  const tutti = [...conScadenza, ...senzaScadenza];
   const sp = await searchParams;
   const filtro = sp.stato && sp.stato in STATI_FILE ? (sp.stato as StatoFile) : null;
+  // «Da dare a Claude» è un filtro sulle stesse righe, non un elenco a parte
+  const aClaude = !filtro && sp.chi === "sessione", nClaude = tutti.filter((x) => x.chi === "sessione").length;
+  const scelto = filtro ? STATI_FILE[filtro] : aClaude ? "Da dare a Claude" : null;
   // ?sezione=registro apre il registro, ?sezione=file (o un filtro di stato) apre i file: gli indirizzi di sempre
   const sezione = SEZIONI.find((x) => x === sp.sezione) ?? null;
-  const c = filtro ? tutti.filter((x) => statoFile(x.stato) === filtro) : tutti;
+  const c = filtro ? tutti.filter((x) => statoDi(x) === filtro) : aClaude ? tutti.filter((x) => x.chi === "sessione") : tutti;
   const gruppi = [...new Set(c.map((x) => x.gruppo))];
   const corrente = registro.mostrati.at(-1) ?? registro.oggi.slice(0, 7);
   const sr = sintesiRegistro(registro.righe, corrente), sf = sintesiFile(tutti);
@@ -73,7 +77,7 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
             <span className="text-xs text-ink-muted">non ancora dovuti{sr.utili ? <> · <b className="text-warn">{sr.utili} già utili ora</b> (tracking, dal 20)</> : null}</span>
           </Numero>
           <Numero href={`/caricamenti?sezione=file&stato=${sf.indietro || !sf.mai ? "indietro" : "mai"}#elenco`} etichetta="File indietro" valore={sf.indietro} tono={sf.indietro ? "text-warn" : ""}>
-            <span className="text-xs text-ink-muted">{sf.mai ? <>{pl(sf.mai, "mai caricato", "mai caricati")} · </> : null}{sf.ok} a posto su {pl(sf.tutti, "file", "file")}</span>
+            <span className="text-xs text-ink-muted">{sf.mai ? <>{pl(sf.mai, "mai caricato", "mai caricati")} · </> : null}{sf.ok} a posto su {pl(sf.conScadenza, "file", "file")} con una scadenza</span>
           </Numero>
         </div>
         <figure className="m-0">
@@ -93,21 +97,22 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
 
       <section id="file" className="flex scroll-mt-28 flex-col gap-3">
         <h2 className="text-[19px] font-semibold">File, uno per uno<Guida cosa="Tutti i file che alimentano il sito, divisi per parte, con l'ultimo periodo caricato, chi lo carica e dove." da={da}
-          come="Per ogni file si legge il mese o il giorno più recente tra i dati salvati. «Indietro» = dalla fine di quel periodo sono passati più giorni della tolleranza del file (per esempio 45 per un file mensile). «Mai caricati» = il sito non ha nessun dato di quel file. I pulsanti qui sotto filtrano l'elenco."
+          come="Per ogni file si legge il mese o il giorno più recente tra i dati salvati. «Indietro» = dalla fine di quel periodo sono passati più giorni della tolleranza del file (per esempio 45 per un file mensile). «Mai caricati» = il sito non ha nessun dato di quel file. «Senza scadenza» = nessuno ha deciso entro quando deve arrivare: si vede solo fino a dove arriva, e non conta mai tra i file indietro. «Da dare a Claude» = i file che lavora la sessione, con cosa ti torna indietro. I pulsanti qui sotto filtrano l'elenco."
           perche="Per sapere a colpo d'occhio cosa manca prima di guardare i numeri, e andare alla pagina giusta." /></h2>
         <nav aria-label="Filtra i file per stato" className="flex items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] print:hidden [&::-webkit-scrollbar]:hidden">
-          <Link href="/caricamenti?sezione=file#elenco" aria-current={!filtro ? "true" : undefined} className={pillola(!filtro)}>Tutti · {sf.tutti}</Link>
+          <Link href="/caricamenti?sezione=file#elenco" aria-current={!scelto ? "true" : undefined} className={pillola(!scelto)}>Tutti · {sf.tutti}</Link>
           {(Object.keys(STATI_FILE) as StatoFile[]).map((f) => <Link key={f} href={href(f)} aria-current={filtro === f ? "true" : undefined} className={pillola(filtro === f)}>{STATI_FILE[f]} · {sf[f]}</Link>)}
+          <Link href={aClaude ? "/caricamenti?sezione=file#elenco" : "/caricamenti?sezione=file&chi=sessione#elenco"} aria-current={aClaude ? "true" : undefined} className={pillola(aClaude)}>Da dare a Claude · {nClaude}</Link>
         </nav>
         <div id="elenco" className="flex scroll-mt-28 flex-col gap-3">
-          {filtro && <p className="text-sm text-ink-muted"><b className="text-ink">{STATI_FILE[filtro]} — {pl(c.length, "file", "file")}</b><Link href="/caricamenti?sezione=file#elenco" className="ml-3 text-brand underline">togli il filtro</Link></p>}
-          {filtro && c.length === 0 && <p className="card p-4 text-sm text-ink-muted">Nessun file in questo stato.</p>}
+          {scelto && <p className="text-sm text-ink-muted"><b className="text-ink">{scelto} — {pl(c.length, "file", "file")}</b><Link href="/caricamenti?sezione=file#elenco" className="ml-3 text-brand underline">togli il filtro</Link>{aClaude && <span className="block">Non si caricano nelle pagine: li dai a Claude nella sessione di lavoro. Nella colonna «Dove si carica» c&apos;è cosa ti torna indietro.</span>}</p>}
+          {scelto && c.length === 0 && <p className="card p-4 text-sm text-ink-muted">Nessun file in questo stato.</p>}
           {gruppi.map((gr) => {
             const righe = c.filter((x) => x.gruppo === gr);
             const n = sintesiFile(righe);
             return (
-              <Esplodi key={gr} id={`file-${gr.toLowerCase()}`} aperto={sezione === "file" || !!filtro} titolo={`${gr}: i file`}
-                riassunto={<>{pl(n.tutti, "file", "file")}{filtro ? ` (${STATI_FILE[filtro].toLowerCase()})` : ""} · {n.ok} a posto{n.indietro ? <> · <b className="text-warn">{n.indietro} indietro</b></> : null}{n.mai ? <> · {pl(n.mai, "mai caricato", "mai caricati")}</> : null}</>}>
+              <Esplodi key={gr} id={`file-${gr.toLowerCase()}`} aperto={sezione === "file" || !!scelto} titolo={`${gr}: i file`}
+                riassunto={<>{pl(n.tutti, "file", "file")}{scelto ? ` (${scelto.replace(/^./, (x) => x.toLowerCase())})` : ""}{n.conScadenza ? <> · {n.ok} a posto</> : null}{n.indietro ? <> · <b className="text-warn">{n.indietro} indietro</b></> : null}{n.mai ? <> · {pl(n.mai, "mai caricato", "mai caricati")}</> : null}{n.senza && filtro !== "senza" ? <> · {n.senza} senza scadenza</> : null}</>}>
                 {/* una «i» per riquadro (giro del 18/12/2026): quella di ogni file è diventata la riga piccola sotto il nome e l'elenco chiuso in fondo */}
                 <p className="mb-2 text-sm text-ink-muted">Sotto il nome di ogni file c&apos;è a cosa serve.<Guida cosa={`I file della parte "${gr}" del sito, con l'ultimo periodo caricato. Sotto il nome di ogni file c'è a cosa serve.`} da={da} come="Per ogni file si legge il mese o il giorno più recente tra i dati salvati. «Indietro» = dalla fine di quel periodo sono passati più giorni della tolleranza del file (per esempio 45 per un file mensile). Il conto preciso di ogni file è in fondo, in «Come si legge ogni file»." perche="Per sapere a colpo d'occhio cosa manca prima di guardare i numeri." /></p>
                 <table className="table-base text-sm">
@@ -115,7 +120,7 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
                     <ThSpiegato cosa="Il file e, sotto in piccolo, a cosa serve." da="l'elenco dei file che il sito segue">File</ThSpiegato>
                     <ThSpiegato cosa="Ogni quanto arriva il file." da="l'elenco dei file che il sito segue">Ogni</ThSpiegato>
                     <ThSpiegato cosa="L'ultimo periodo salvato sul sito." come="Il mese o il giorno più recente tra i dati che quel file riempie." da={da}>Caricato fino a</ThSpiegato>
-                    <ThSpiegato cosa="A posto, indietro o mai caricato." come="Indietro = dalla fine dell'ultimo periodo sono passati più giorni della tolleranza del file. Mai caricato = il sito non ha nessun dato di quel file." da={da}>Stato</ThSpiegato>
+                    <ThSpiegato cosa="A posto, indietro, mai caricato, o senza scadenza." come="Senza scadenza = nessuno ha deciso entro quando deve arrivare: conta solo la data. Indietro = dalla fine dell'ultimo periodo sono passati più giorni della tolleranza del file. Mai caricato = il sito non ha nessun dato di quel file." da={da}>Stato</ThSpiegato>
                     <ThSpiegato cosa="Chi lo carica: tu, la sessione di lavoro con Claude, oppure si aggiorna da solo." da="l'elenco dei file che il sito segue">Chi</ThSpiegato>
                     <ThSpiegato cosa="La pagina del sito dove va caricato." da="l'elenco dei file che il sito segue">Dove si carica</ThSpiegato>
                     <th />
@@ -125,8 +130,8 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
                       <tr key={x.id}>
                         <td className="font-semibold">{x.file}{x.guida.perche && <span className="mt-0.5 block text-xs font-normal leading-snug text-ink-muted">{x.guida.perche}</span>}</td>
                         <td>{x.ogni}</td>
-                        <td className="font-semibold">{dataLeggibile(x.finoA)}</td>
-                        <td><PallinoSemaforo livello={x.stato} etichetta={x.stato === "guarda" ? "indietro" : x.stato === "nd" ? "mai caricato" : "a posto"} /></td>
+                        <td className="font-semibold">{x.nonLetto ? <>—<span className="block text-xs font-normal text-ink-muted">non riesco a leggerlo</span></> : dataLeggibile(x.finoA)}</td>
+                        <td>{x.senzaScadenza ? <span className="text-xs text-ink-muted">senza scadenza</span> : <PallinoSemaforo livello={x.stato} etichetta={x.stato === "guarda" ? "indietro" : x.stato === "nd" ? "mai caricato" : "a posto"} />}</td>
                         <td className="text-xs">{CHI[x.chi]}</td>
                         <td className="text-xs text-ink-muted">{x.dove}</td>
                         <td>{x.href && <Link className="btn-secondary" href={x.href}>{x.chi === "tu" ? "Carica" : "Apri"}</Link>}</td>
@@ -135,7 +140,7 @@ export default async function CaricamentiPage({ searchParams }: { searchParams: 
                   </tbody>
                   <tfoot><tr>
                     <td className="font-semibold">Totale: {pl(n.tutti, "file", "file")}</td><td /><td />
-                    <td className="text-xs">{n.ok} a posto · {n.indietro} indietro · {n.mai} mai caricati</td>
+                    <td className="text-xs">{n.ok} a posto · {n.indietro} indietro · {n.mai} mai caricati · {n.senza} senza scadenza</td>
                     <td /><td /><td />
                   </tr></tfoot>
                 </table>

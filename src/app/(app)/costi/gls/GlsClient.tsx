@@ -7,12 +7,13 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
+import { NonAncoraSalvato, useDaConfermare, useInVista } from "@/components/InVista";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { Aiuto } from "@/components/Aiuto";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { isAnagraficaCDL, leggiAnagraficaCDL, type RigaCDL } from "@/domain/costi/anagrafica";
-import { isPayroll, leggiPayroll, totalePayroll, type RigaPayroll } from "@/domain/costi/payroll";
+import { isPayroll, leggiPayroll, meseDaNomePayroll, totalePayroll, type RigaPayroll } from "@/domain/costi/payroll";
 import type { TariffeStd } from "@/domain/costi/adit";
 import type { Festivo } from "@/domain/costi/festivi";
 import { parametriAlla, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri";
@@ -28,9 +29,10 @@ import type { Bucket } from "@/domain/costi/sic";
 import { trovaCDL } from "@/domain/costi/anagrafica";
 import { salvaCostiGls, salvaPayrollGls } from "../actions";
 import { OPEN_BOOK } from "@/domain/conto/economico";
+import { domandaPayrollGls, esitoPayrollGls } from "./sintesi";
 
 type Props = {
-  mese: string; fineMese: string; canRun: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
+  mese: string; fineMese: string; canRun: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
   tariffeStd: TariffeStd | null; meseTariffe: string | null;
   /** fattura open book GLS stimata del mese (Conto economico); null se mancano i costi GLS salvati del mese prima */
   fatturaOb: number | null;
@@ -61,15 +63,35 @@ export function GlsClient(p: Props) {
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
+  // payroll letto ma non conservato perché il nome del file non dice il mese, o ne dice un altro: lo decide chi l'ha caricato
+  const [daConservare, setDaConservare] = useState<{ nome: string; meseFile: string | null; righe: RigaPayroll[]; dipendenti: number } | null>(null);
+  // la domanda, o altrimenti com'è andata, viene in vista da sola: il file può arrivare da un'altra pagina («Portalo in Costi
+  // GLS») e la zona sta sotto i semafori, sul telefono fuori dallo schermo
+  const rifDomanda = useDaConfermare<HTMLDivElement>(!!daConservare), rifEsito = useInVista<HTMLUListElement>(msg.length > 0 && !daConservare);
   const [elettrico, setElettrico] = useState("1500");
   const [danni, setDanni] = useState("4050");
   const [wind, setWind] = useState("1000");
   const [elmec, setElmec] = useState("119,90");
   const n = (s: string) => Number(s.replace(/\./g, "").replace(",", ".")) || 0;
 
-  const aggiungi = async (files: File[]) => {
+  const conservaPayroll = async (righe: RigaPayroll[]) => {
+    for (let i = 0; i < righe.length; i += 4000) await salvaPayrollGls({ mese: p.mese, righe: righe.slice(i, i + 4000), primo: i === 0 });
+    router.refresh(); // così la pagina sa che per questo mese adesso c'è
+  };
+  const conservaQui = async () => {
+    if (!daConservare) return;
     setLavoro(true); setErrore(null);
+    try {
+      await conservaPayroll(daConservare.righe);
+      setMsg((m) => [...m, esitoPayrollGls({ righe: daConservare.righe.length, dipendenti: daConservare.dipendenti, meseFile: p.mese, mesePagina: p.mese, puoSalvare: true, cera: !!p.payrollSalvato }).frase]);
+      setDaConservare(null);
+    } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); }
+  };
+
+  const aggiungi = async (files: File[]) => {
+    setLavoro(true); setErrore(null); setDaConservare(null); setMsg([]);
     const out: string[] = [];
+    let domandare: typeof daConservare = null;
     for (const f of files) {
       try {
         const g = await workbookToGrids(await f.arrayBuffer());
@@ -92,16 +114,16 @@ export function GlsClient(p: Props) {
           setPay({ nome: f.name, righe: r.righe, dipendenti: r.dipendenti });
           out.push(`${f.name}: payroll, CDC ${CDC_GLS}: ${r.dipendenti} dipendenti, ${eur(totalePayroll(r.righe))} €`);
           // il sito conserva le righe GLS solo se il file è del mese della pagina (dal nome: …_MMAA_…)
-          const mm = /_(\d{2})(\d{2})_/.exec(f.name), meseFile = mm ? `20${mm[2]}-${mm[1]}` : null;
-          if (p.canRun && meseFile === p.mese) {
-            for (let i = 0; i < r.righe.length; i += 4000) await salvaPayrollGls({ mese: p.mese, righe: r.righe.slice(i, i + 4000), primo: i === 0 });
-            out.push("Payroll GLS conservato nel sito: la prossima volta non serve ricaricarlo.");
-          } else if (meseFile && meseFile !== p.mese) out.push(`Attenzione: il nome del file dice ${it(meseFile)}, la pagina è su ${it(p.mese)}: lo uso ma non lo conservo.`);
+          const meseFile = meseDaNomePayroll(f.name);
+          const e = esitoPayrollGls({ righe: r.righe.length, dipendenti: r.dipendenti, meseFile, mesePagina: p.mese, puoSalvare: p.canRun, cera: !!p.payrollSalvato });
+          if (e.conserva) await conservaPayroll(r.righe);
+          if (e.chiedi) domandare = { nome: f.name, meseFile, righe: r.righe, dipendenti: r.dipendenti };
+          out.push(e.frase);
         } else if (isAnagraficaCDL(g)) throw new Error(`è un DB_CDL_base senza il foglio "${FOGLIO_CDL_GLS}"`);
         else throw new Error("file non riconosciuto (presenze GLS, DB_CDL_base, Badgebox o Costi del personale)");
       } catch (e) { out.push(`${f.name}: ${(e as Error).message}`); }
     }
-    setMsg(out); setLavoro(false);
+    setMsg(out); setDaConservare(domandare); setLavoro(false);
   };
 
   const presM = pres[p.mese]?.dati ?? null, presP = pres[mPrec]?.dati ?? null;
@@ -215,6 +237,7 @@ export function GlsClient(p: Props) {
     const t = [fmtQuota(quota(v, p.fatturaOb), "della fattura"), fmtQuota(quota(v, b?.totali.totale), "della busta")].filter(Boolean).join(" · ");
     return t ? <span className="block text-xs font-normal text-ink-muted">{t}</span> : null;
   };
+  const domanda = daConservare && domandaPayrollGls({ nome: daConservare.nome, meseFile: daConservare.meseFile, mesePagina: p.mese, cera: !!p.payrollSalvato });
   return (
     <div className="flex flex-col gap-6">
       <section className="card p-4 md:p-5">
@@ -235,9 +258,19 @@ export function GlsClient(p: Props) {
         </ul>
       </section>
 
-      <Dropzone compatta riservato titolo="File GLS del mese" aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
+      <Dropzone compatta riservato titolo="File GLS del mese" tipi={["gls-mese", "cdl", "payroll"]} nonApribili={p.puoFile ? [] : ["file-gls"]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
         testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>, l&apos;export <b>Badgebox</b> e (se c&apos;è) i <b>Costi del personale</b> del mese. Il tipo si riconosce dal contenuto.</>} />
-      {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
+      {msg.length > 0 && <ul ref={rifEsito} tabIndex={-1} className="scroll-mt-28 text-sm text-ink-muted outline-none [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
+      {domanda && (
+        <div ref={rifDomanda} tabIndex={-1} className="flex scroll-mt-28 flex-col gap-2 rounded-control border-2 border-warn bg-warn-soft px-4 py-3 text-sm outline-none [overflow-wrap:anywhere]">
+          <NonAncoraSalvato bottone={domanda.bottone} />
+          <p>{domanda.domanda}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void conservaQui()}>{domanda.bottone}</button>
+            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setDaConservare(null)}>No, usalo solo adesso</button>
+          </div>
+        </div>
+      )}
       {errore && <p role="alert" className="text-sm text-danger">{errore}</p>}
 
       {b && (

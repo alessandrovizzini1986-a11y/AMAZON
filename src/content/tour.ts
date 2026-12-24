@@ -56,7 +56,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
     testo: [...(v.has("/portale-amazon") ? ["Dati Amazon è il giro del portale di ogni giorno: da lì arrivano rotte, pacchi, fatture e qualità. Forecast dice le rotte previste e la stima del mese."] : []),
       ...(v.has("/fatture-amazon") || v.has("/fatture-amazon/fatturato") ? ["Fatture e fatturato: registro, fatturato per mese e station, rimborsi, tariffe e rotte da contestare."] : []),
       ...(v.has("/costo-pacco") ? ["Costo per pacco: costo, ricavo e margine per station e per driver."] : [])],
-    quando: "Ogni giorno il giro del portale; ogni lunedì le fatture.",
+    quando: "Ogni giorno il giro del portale, che porta anche le fatture nuove.",
   }),
   gls: (v) => ({
     titolo: "GLS: tutto l'appalto in un menu",
@@ -121,7 +121,7 @@ export function passiTour({ role, nome, promosso = false, nascosti = [] }: { rol
   const sezioni: PassoTour[] = gruppi.filter((g) => g.id !== "home" && GRUPPO[g.id]).map((g) => ({ id: `gruppo-${g.id}`, bersaglio: `gruppo-${g.id}`, ...GRUPPO[g.id](voci) }));
 
   const centrali: PassoTour[] = [
-    { id: "dafare", bersaglio: "dafare", titolo: "Da fare: parti sempre da qui", testo: ["Ogni lavoro ricorrente è una scheda con i suoi passi: le fatture del lunedì, le presenze, Telepass, i costi di fine mese.", "Le schede si aggiornano da sole con quello che carichi. Premi Vai e arrivi dritto al passo da fare."] },
+    { id: "dafare", bersaglio: "dafare", titolo: "Da fare: parti sempre da qui", testo: ["Ogni lavoro ricorrente è una scheda con i suoi passi: le fatture della settimana, le presenze, Telepass, i costi di fine mese.", "Le schede si aggiornano da sole con quello che carichi. Premi Vai e arrivi dritto al passo da fare."] },
     { id: "avvisi", bersaglio: "avvisi", facoltativo: true, titolo: "Avvisi: cose da non dimenticare", testo: ["Qui compare quello che sta per scadere o che manca: una tariffa che cambia, un file troppo vecchio.", "In rosso le cose urgenti. Apri ti porta dove si sistema."] },
     { id: "menu", bersaglio: "menu", titolo: "Il menu", testo: ["Il menu è diviso per domanda; i due appalti, Amazon e GLS, hanno ognuno il suo gruppo. Da telefono i primi gruppi sono nella barra in basso, il resto in Menu.", ...(altreHome.length ? [`In Oggi trovi anche: ${elenco(altreHome)}.`] : []), "Ora le guardiamo una per una."] },
     ...sezioni,

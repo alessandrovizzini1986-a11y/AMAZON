@@ -9,7 +9,8 @@ import { getConfigStringArray } from "@/lib/config";
 import { audit } from "@/lib/audit";
 import { festiviAnno } from "@/domain/costi/festivi";
 import { classificaTesto, decodificaGls } from "@/domain/gls/lettoriTxt";
-import { CASELLE, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, chiaveAssente, eCumulativo, eDiUnGiorno, erroreAssente, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, type Casella, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
+import { CASELLE, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, chiaveAssente, eCumulativo, eDiUnGiorno, erroreAssente, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, ultimiGiorniAttesi, type Casella, type GiornoFile, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
+import { addGiorni } from "@/lib/costo-pacco/periods";
 import { importaMandato } from "./mandati";
 import { leggiFileGls, type Letto } from "./leggiFile";
 
@@ -184,20 +185,13 @@ export type StatoFileGls = {
   daVerificare: FileInArchivio[]; recenti: FileInArchivio[]; inArchivio: number;
 };
 
-/** Cosa c'è e cosa manca nel mese, giorno per giorno, e gli ultimi file arrivati. `oggi` = AAAA-MM-GG a Roma. */
-export async function statoFileGls(mese: string, oggi: string): Promise<StatoFileGls> {
-  const da = `${mese}-01`, a = `${mese}-31`;
-  const [mandato, file, log, report, fc, ultimoMandato, recentiGls, recentiMandati, daVer, quanti, assenti] = await Promise.all([
+/** Quali caselle hanno il loro file tra due giorni, e quali sono state segnate «non c'è»: solo i giorni, niente dentro i file. */
+async function leggiCaselle(da: string, a: string) {
+  const [mandato, file, log, report, assenti] = await Promise.all([
     db.mandatoRiga.groupBy({ by: ["data"], where: { data: { gte: da, lte: a } } }),
     db.glsFile.findMany({ where: { stato: "VALIDO", tipo: { in: ["CONSEGNE", "RITIRI_ORARIO", "RITIRI_PANNELLO"] }, dal: { gte: da, lte: a } }, select: { tipo: true, dal: true } }),
     db.glsLogGiro.groupBy({ by: ["data"], where: { data: { gte: da, lte: a } } }),
     db.glsReportGiorno.findMany({ where: { data: { gte: da, lte: a }, OR: [{ giri_report: { gt: 0 } }, { tot_autisti: { gt: 0 } }] }, select: { data: true } }),
-    db.glsForecastGiorno.aggregate({ _max: { data: true } }),
-    db.mandatoRiga.aggregate({ _max: { data: true } }),
-    db.glsFile.findMany({ where: { stato: { not: "IN_ARRIVO" } }, orderBy: { caricatoIl: "desc" }, take: 40, select: { id: true, nome: true, tipo: true, dal: true, al: true, stato: true, righe: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
-    db.mandatoFile.findMany({ orderBy: { caricatoIl: "desc" }, take: 15, select: { id: true, nomeFile: true, periodoDal: true, periodoAl: true, esito: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
-    db.glsFile.findMany({ where: { stato: "DA_VERIFICARE" }, orderBy: { caricatoIl: "desc" }, take: 50, select: { id: true, nome: true, tipo: true, dal: true, al: true, stato: true, righe: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
-    db.glsFile.count({ where: { stato: { not: "IN_ARRIVO" } } }),
     db.glsFileAssente.findMany({ where: { giorno: { gte: da, lte: a } } }),
   ]);
   const presenti = Object.fromEntries(CASELLE.map((c) => [c, new Set<string>()])) as Record<Casella, Set<string>>;
@@ -205,10 +199,29 @@ export async function statoFileGls(mese: string, oggi: string): Promise<StatoFil
   for (const f of file) if (f.dal) presenti[f.tipo as Casella].add(f.dal);
   for (const r of log) presenti.LOG_GIORNALIERO.add(r.data);
   for (const r of report) presenti.REPORT_GIORNALIERO.add(r.data);
-  const conFile = new Set(CASELLE.flatMap((c) => [...presenti[c]]));
-  const anno = Number(mese.slice(0, 4));
-  const festivi = new Set(festiviAnno(anno).filter((f) => (f.station === "TUTTE" || f.station === "GLS") && !/semifestiv/i.test(f.descrizione)).map((f) => f.data));
-  const giorni = caselleDeiGiorni(giorniAttesi(mese, oggi, conFile, festivi), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+  return { presenti, conFile: new Set(CASELLE.flatMap((c) => [...presenti[c]])), assenti };
+}
+const festiviGls = (anno: number) => new Set(festiviAnno(anno).filter((f) => (f.station === "TUTTE" || f.station === "GLS") && !/semifestiv/i.test(f.descrizione)).map((f) => f.data));
+
+/** Le caselle degli ultimi 7 giorni attesi, anche a cavallo di due mesi, per Da fare: le stesse regole della pagina, con meno letture. */
+export async function ultimiFileGls(oggi: string): Promise<GiornoFile[]> {
+  // tre settimane bastano sempre per sette giorni attesi, anche con i festivi di fine anno
+  const { presenti, conFile, assenti } = await leggiCaselle(addGiorni(oggi, -21), oggi), anno = Number(oggi.slice(0, 4));
+  return caselleDeiGiorni(ultimiGiorniAttesi(oggi, conFile, new Set([...festiviGls(anno - 1), ...festiviGls(anno)])), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
+}
+
+/** Cosa c'è e cosa manca nel mese, giorno per giorno, e gli ultimi file arrivati. `oggi` = AAAA-MM-GG a Roma. */
+export async function statoFileGls(mese: string, oggi: string): Promise<StatoFileGls> {
+  const [{ presenti, conFile, assenti }, fc, ultimoMandato, recentiGls, recentiMandati, daVer, quanti] = await Promise.all([
+    leggiCaselle(`${mese}-01`, `${mese}-31`),
+    db.glsForecastGiorno.aggregate({ _max: { data: true } }),
+    db.mandatoRiga.aggregate({ _max: { data: true } }),
+    db.glsFile.findMany({ where: { stato: { not: "IN_ARRIVO" } }, orderBy: { caricatoIl: "desc" }, take: 40, select: { id: true, nome: true, tipo: true, dal: true, al: true, stato: true, righe: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
+    db.mandatoFile.findMany({ orderBy: { caricatoIl: "desc" }, take: 15, select: { id: true, nomeFile: true, periodoDal: true, periodoAl: true, esito: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
+    db.glsFile.findMany({ where: { stato: "DA_VERIFICARE" }, orderBy: { caricatoIl: "desc" }, take: 50, select: { id: true, nome: true, tipo: true, dal: true, al: true, stato: true, righe: true, dettaglio: true, caricatoDa: true, caricatoIl: true } }),
+    db.glsFile.count({ where: { stato: { not: "IN_ARRIVO" } } }),
+  ]);
+  const giorni = caselleDeiGiorni(giorniAttesi(mese, oggi, conFile, festiviGls(Number(mese.slice(0, 4)))), presenti, new Set(assenti.map((x) => chiaveAssente(x.giorno, x.tipo))));
   const chi = new Map(assenti.map((x) => [chiaveAssente(x.giorno, x.tipo), x.segnatoDa]));
   const frasiDi = (d: unknown): string[] => { const x = d as { falliti?: string[]; note?: string[] } | null; return [...(x?.falliti ?? []), ...(x?.note ?? [])]; };
   const daGls = (f: (typeof recentiGls)[number]): FileInArchivio => ({ id: f.id, mandato: false, nome: f.nome, tipo: f.tipo, dal: f.dal, al: f.al, stato: f.stato, righe: f.righe, frasi: frasiDi(f.dettaglio), caricatoDa: f.caricatoDa, caricatoIl: f.caricatoIl });

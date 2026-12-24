@@ -5,6 +5,9 @@ import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
+import { AnnoPrima } from "@/components/AnnoPrima";
+import { annoScelto, apriAnno } from "@/domain/annoDaAprire";
+import { oggiRoma } from "@/lib/compliance/dati";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Quota } from "@/components/Quota";
 import { LineeMese, ScaricaExcel, VediNumeri, type PuntoMese } from "@/components/panoramica/Grafici";
@@ -63,9 +66,9 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
   const user = await requireUser();
   if (!can(user, "costi.view")) redirect("/");
   const sp = await searchParams;
-  const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 4);
-  const anno = /^\d{4}$/.test(sp.anno ?? "") ? sp.anno! : /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese!.slice(0, 4) : oggi;
-  const d = await costiPerPaccoGls(anno);
+  const oggi = oggiRoma().slice(0, 4);
+  // senza un anno nell'indirizzo: quello di oggi, o quello prima finché l'anno nuovo non ha un mese buono
+  const { anno, dati: d, vuoto } = await apriAnno({ scelto: annoScelto(sp.anno, sp.mese), oggi: oggiRoma(), leggi: costiPerPaccoGls, buono: (x) => cinqueDelPeriodo(x.mesi, x.pacchi) !== null });
   const pacchi = new Map(d.pacchi.map((p) => [p.mese, p]));
   const media = cinqueDelPeriodo(d.mesi, d.pacchi);
   // mese per mese: gli stessi conti, un mese alla volta; un mese non buono non ha numeri (manca, non è zero)
@@ -77,7 +80,8 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
   const quando = media ? `${tratti(media.mesi)} ${anno}` : "";
   const ricavoParziale = !!media && media.mesiRicavo.length > 0 && media.mesiRicavo.length < media.mesi.length;
   const notaRicavo = ricavoParziale ? `Ricavo e margine: solo ${tratti(media!.mesiRicavo)} (${media!.mesiRicavo.length} mesi su ${media!.mesi.length}), perché negli altri il ricavo di GLS nel sito manca. Il margine è ricavo meno costo di quei mesi, non la differenza dei due numeri qui sopra.` : "";
-  const qs = (x: Record<string, string | undefined>) => { const q = new URLSearchParams(Object.entries({ anno: anno === oggi ? undefined : anno, ...x }).filter(([, v]) => !!v) as [string, string][]).toString(); return `/gls/pacco${q ? `?${q}` : ""}`; };
+  // l'anno si scrive sempre: senza, a gennaio chi tocca l'anno nuovo tornerebbe a quello prima
+  const qs = (x: Record<string, string | undefined>) => { const q = new URLSearchParams(Object.entries({ anno, ...x }).filter(([, v]) => !!v) as [string, string][]).toString(); return `/gls/pacco${q ? `?${q}` : ""}`; };
   const pill = (on: boolean, spento = false) => `inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-sm font-semibold ${on ? "border-brand bg-brand text-white" : spento ? "border-dashed border-line text-ink-muted hover:border-brand" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
 
   // grafico: costo e ricavo di un pacco consegnato, mese per mese
@@ -124,12 +128,14 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
         subtitle="Quanto ci costa un pacco che GLS ci affida e un pacco che consegniamo, quanto ci rende e quanto resta. Gli stessi cinque numeri del costo per pacco di Amazon." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link href={`/gls/pacco?anno=${Number(anno) - 1}`} className="btn-secondary">← {Number(anno) - 1}</Link>
-        {anno < oggi && <Link href={Number(anno) + 1 === Number(oggi) ? "/gls/pacco" : `/gls/pacco?anno=${Number(anno) + 1}`} className="btn-secondary">{Number(anno) + 1} →</Link>}
+        {anno < oggi && <Link href={`/gls/pacco?anno=${Number(anno) + 1}`} className="btn-secondary">{Number(anno) + 1} →</Link>}
         <span className="ml-auto flex flex-wrap gap-2">
           {pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
           <Link href="/costo-pacco" className="btn-secondary">Costo per pacco di Amazon</Link>
         </span>
       </div>
+
+      <AnnoPrima vuoto={vuoto} anno={anno} href={`/gls/pacco?anno=${vuoto}`} />
 
       {!media ? (
         <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per GLS nel {anno} non c&apos;è ancora un mese con il mandato di tutto il mese e tutti i costi: il costo per pacco non si può dire. I pacchi vengono dai mandati: <Link className="underline" href="/costi/gls/mandati">Mandati GLS</Link>.</p>

@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useAvvisoUscita } from "./Percorso";
 import { quandoLibero } from "./quandoLibero";
+import { apriSezioni } from "./InVista";
 import { proponiNotifiche, segnalaPronto } from "@/lib/avvisi";
 import Link from "next/link";
 import { Aiuto, DoveFinisce } from "./Aiuto";
 import { AIUTO } from "@/content/aiuto";
 import { accetta, archivia, riprendi, tuttiMeta } from "@/lib/archivioFile";
 import { usePathname, useRouter } from "next/navigation";
-import { daPortareAltrove, stessaPagina, type DaNonCaricare, type Riconosciuto } from "@/domain/riconosciFile";
+import { daFermare, stessaPagina, type DaNonCaricare, type Destinazione, type Riconosciuto } from "@/domain/riconosciFile";
 import { condividi as mandaAlSito, scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
 
@@ -35,7 +36,7 @@ export function indirizzoConFile(href: string, hash: string, zona: string) {
   return `${path}?${p}${ancora ? `#${ancora}` : ""}`;
 }
 
-export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi, compatta = false }: {
+export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi, nonApribili = [], compatta = false }: {
   titolo: string; testo: React.ReactNode; accept: string; multiple?: boolean; lavoro: boolean; onFiles: (f: File[]) => void;
   /** chiave di src/content/aiuto.ts: mostra "?" e dove finisce il dato */
   aiuto?: string;
@@ -52,6 +53,8 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
    * prima di leggerlo: uno che va in un'altra pagina si ferma con «Portalo lì» o «Caricalo qui lo stesso».
    */
   tipi?: string[];
+  /** Le destinazioni che chi usa la pagina non può aprire: il file si ferma lo stesso, ma senza il pulsante che lo rimanderebbe alla prima pagina. */
+  nonApribili?: string[];
   /**
    * Una riga sola con «Scegli il file», da usare dove il caricamento non è il motivo per cui si apre la pagina (titolare
    * 18/12/2026): si allarga da sola quando ci si trascina sopra un file, mentre legge, o toccando «Come si carica».
@@ -97,12 +100,12 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
       const daControllare = files.filter((f) => !(tipi.includes("fatture") && /\.(pdf|zip)$/i.test(f.name)));
       const esiti = await Promise.all(daControllare.map(riconosciFile));
       // si ferma solo quello che il sito riconosce con certezza come un file di un'altra pagina, o da non caricare
-      const altrove = esiti.filter((e) => e.nonServe || (e.r && !tipi.includes(e.r.id) && daPortareAltrove(e.r, pagina)));
+      const altrove = esiti.filter((e) => e.nonServe || (e.r && daFermare(e.r, tipi, pagina)));
       setFermi(altrove);
       procedi(files.filter((f) => !altrove.some((e) => e.file === f)));
     } catch { procedi(files); } finally { setControllo(false); }
   };
-  const portaLi = async (f: File, r: Riconosciuto) => {
+  const portaLi = async (f: File, r: Destinazione) => {
     if (!r.zona) {
       const ancora = r.href.split("#")[1];
       if (!ancora || !stessaPagina(r, pagina)) return router.push(r.href);
@@ -121,6 +124,7 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
     const h = sp.get("file");
     if (!h || sp.get("zona") !== titolo) return;
     arrivato.current = true;
+    apriSezioni(input.current); // la zona può stare in una sezione chiusa (lo ZIP di Harmony in Dati Amazon): così si vede cosa succede
     sp.delete("file"); sp.delete("zona");
     window.history.replaceState(null, "", `${window.location.pathname}${sp.size ? `?${sp}` : ""}${window.location.hash}`);
     riprendi([h], titolo).then(async (out) => {
@@ -192,9 +196,10 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
           {fermi.map((e) => (
             <li key={`${e.file.name}${e.file.size}`} role="alert" className="rounded-control bg-warn-soft px-3 py-2 text-warn">
               <b className="break-all">{e.file.name}</b>{" "}
-              {e.nonServe ? e.nonServe.cosa : <>sembra il file <b>{e.r!.nome}</b> ({e.r!.perche}): va caricato in <b>{e.r!.pagina}</b>{stessaPagina(e.r!, pagina) ? ", in un altro punto di questa pagina" : ""}.</>}
+              {e.nonServe ? e.nonServe.cosa : <>sembra il file <b>{e.r!.nome}</b> ({e.r!.perche}): va caricato in <b>{e.r!.pagina}</b>{nonApribili.includes(e.r!.id) ? ": lo carica chi segue quella pagina, che tu non puoi aprire" : stessaPagina(e.r!, pagina) ? ", in un altro punto di questa pagina" : ""}.{e.r!.anche && <> Va anche in <b>{e.r!.anche.pagina}</b>, {e.r!.anche.quando}.</>}</>}
               <span className="mt-1.5 flex flex-wrap gap-2">
-                {e.r && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!)}>{e.r.zona ? "Portalo lì e caricalo" : stessaPagina(e.r, pagina) ? "Apri il punto giusto" : "Apri la pagina giusta"}</button>}
+                {e.r && !nonApribili.includes(e.r.id) && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!)}>{e.r.zona ? "Portalo lì e caricalo" : stessaPagina(e.r, pagina) ? "Apri il punto giusto" : "Apri la pagina giusta"}</button>}
+                {e.r?.anche && !nonApribili.includes(e.r.anche.id) && <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!.anche!)}>{e.r.anche.zona ? "Portalo in" : "Apri"} {e.r.anche.pagina}</button>}
                 <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => { setFermi(fermi.filter((x) => x !== e)); procedi([e.file]); }}>Caricalo qui lo stesso</button>
               </span>
             </li>

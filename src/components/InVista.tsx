@@ -3,6 +3,11 @@
 import { useEffect, useRef } from "react";
 import { useAvvisoUscita } from "./Percorso";
 
+/** Apre le sezioni chiuse che contengono il punto: un'anteprima o una zona di caricamento dentro una sezione chiusa non si vedrebbe. */
+export function apriSezioni(el: HTMLElement | null) {
+  for (let x = el; x; x = x.parentElement) if (x instanceof HTMLDetailsElement) x.open = true;
+}
+
 /**
  * Porta in vista un riquadro appena compare. Serve alle anteprime «letto, non ancora salvato»: dove la zona di caricamento
  * sta in fondo alla pagina, o il file arriva da un'altra pagina, l'anteprima nascerebbe fuori dallo schermo e il file
@@ -13,6 +18,7 @@ export function useInVista<T extends HTMLElement>(attivo: boolean) {
   useEffect(() => {
     if (!attivo || !ref.current) return;
     const fermo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    apriSezioni(ref.current);
     // in alto, non al centro: un riquadro più lungo dello schermo deve mostrare il suo inizio (titolo e pulsanti)
     ref.current.scrollIntoView({ block: "start", behavior: fermo ? "auto" : "smooth" });
     ref.current.focus({ preventScroll: true });

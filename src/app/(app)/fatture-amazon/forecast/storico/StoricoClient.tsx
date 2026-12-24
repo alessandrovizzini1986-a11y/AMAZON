@@ -12,6 +12,8 @@ import { Aiuto } from "@/components/Aiuto";
 import { espandi, type PuntiCompatti } from "./compatta";
 import { storicoCompleto } from "./actions";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
+import { Esplodi } from "@/components/Esplodi";
+import { fraseErrore, fraseFiltri, riassuntoFurgoni } from "./sintesi";
 
 /** `punti` e `reale` arrivano solo per le settimane recenti e future (`completo` = non c'è altro): il resto si chiede con `storicoCompleto`. */
 type Props = Omit<DatiStorico, "punti"> & { n: number; punti: PuntiCompatti; primaSettimana: string; completo: boolean };
@@ -81,6 +83,15 @@ export function StoricoClient(p0: Props) {
     const f = Array.from({ length: 12 }, (_, i) => addGiorni(S, 7 * (i - 9)));
     return [...f].reverse().reduce((b, w) => (n(w) > n(b) ? w : b), f[f.length - 1]);
   });
+
+  /** Toccando una settimana (sul grafico o tra i pulsanti) si apre la sua evoluzione: chiusa, il tocco sembrerebbe non fare niente. */
+  const scegliSettimana = (w: string) => {
+    setSel(w);
+    const e = document.getElementById("evoluzione");
+    if (!(e instanceof HTMLDetailsElement)) return;
+    e.open = true;
+    e.scrollIntoView({ block: "nearest" });
+  };
 
   const gLinea = (nd: number[], sd: number[]) => nd.map((x, i) => (linea === "SD" ? 0 : x) + (linea === "ND" ? 0 : sd[i]));
   const valore = (x: PuntoVersione) => (misura === "eur" ? (linea === "ND" ? x.eurND : linea === "SD" ? x.eurSD : x.eur) : linea === "ND" ? x.rotteND : linea === "SD" ? x.rotteSD : x.rotte);
@@ -160,7 +171,11 @@ export function StoricoClient(p0: Props) {
     return m;
   }, [p.punti]);
   const settFut = [...new Set([...ult.values()].map((x) => x.settimana).filter((w) => w >= S))].sort().slice(0, 13);
+  const nomeMisura = misura === "eur" ? "euro previsti" : misura === "picco" ? "rotte del giorno più carico" : "rotte";
+  const nomeLinea = linea === "TUTTE" ? "next day e same day" : linea === "ND" ? "solo next day" : "solo same day";
   const flottaDisp = (s: string) => furgoniDisponibili(p.flotta[s] ?? { attivi: 0, officina: 0, sostitutivi: 0 });
+
+  const massimoDs = (s: string) => Math.max(0, ...settFut.map((w) => { const x = ult.get(`${s}|${w}`); return x && !x.parziale ? x.piccoStessoGiorno : 0; }));
 
   const excel = async () => {
     const t = await serveTutto();
@@ -175,9 +190,10 @@ export function StoricoClient(p0: Props) {
   };
 
   const seg = <T extends string>(val: T, set: (v: T) => void, opts: [T, string][], label: string) => (
-    <div className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">{label}
-      <div role="group" aria-label={label} className="flex flex-wrap overflow-hidden rounded-control border border-[#d5dbe3]">
-        {opts.map(([v, l], i) => <button key={v} type="button" aria-pressed={val === v} onClick={() => set(v)} className={`h-10 px-4 text-sm ${i ? "border-l border-[#d5dbe3]" : ""} ${val === v ? "bg-brand font-semibold text-white" : "bg-surface-raised text-ink"}`}>{l}</button>)}
+    // sul telefono ogni filtro è una riga che scorre di lato, non un blocco di pulsanti
+    <div className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-semibold text-ink-muted">{label}
+      <div role="group" aria-label={label} className="flex overflow-x-auto rounded-control border border-[#d5dbe3] [scrollbar-width:none] max-sm:flex-nowrap sm:flex-wrap [&::-webkit-scrollbar]:hidden">
+        {opts.map(([v, l], i) => <button key={v} type="button" aria-pressed={val === v} onClick={() => set(v)} className={`h-10 shrink-0 whitespace-nowrap px-4 text-sm ${i ? "border-l border-[#d5dbe3]" : ""} ${val === v ? "bg-brand font-semibold text-white" : "bg-surface-raised text-ink"}`}>{l}</button>)}
       </div>
     </div>
   );
@@ -197,7 +213,17 @@ export function StoricoClient(p0: Props) {
 
   return (
     <div className="flex flex-col gap-6">
+      <p className="text-base font-semibold">{fraseErrore(prec(2)?.errore ?? null, prec(0)?.errore ?? null, ds === "TUTTE" ? null : ds)}</p>
+
+      <section className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Sintesi">
+        {kpi("Versione in uso", p.versioneInUso.nd?.split(" · ")[0] ?? "—", `ND ${p.versioneInUso.nd?.split(" · ")[1] ?? "—"} · SD ${p.versioneInUso.sd?.split(" · ")[1] ?? "—"}`, { href: "#settimana-versione" }, "forecast.versione")}
+        {kpi(`${misura === "picco" ? "Rotte del giorno più carico" : "Previsto"} ${wk(S)}–${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sulla versione precedente`, { href: "#settimana-versione", anteprima: prossime.map((w): [string, string] => [wk(w), ultimo(w) ? fmtM(ultimo(w)!.v, misura) : "—"]) }, "forecast.previsto")}
+        {kpi("Errore medio, forecast della settimana", prec(0) ? `${it(prec(0)!.errore, 1)} %` : "—", prec(0) ? `${prec(0)!.settimane} settimane chiuse · ${ds === "TUTTE" ? "tutte le DS" : ds}` : "servono settimane chiuse con forecast", { href: "#precisione", anteprima: precDs(0) }, "forecast.errore0")}
+        {kpi("Errore medio, forecast 2 settimane prima", prec(2) ? `${it(prec(2)!.errore, 1)} %` : "—", prec(2) ? `${prec(2)!.settimane} settimane chiuse` : "servono più versioni", { href: "#precisione", anteprima: precDs(2) }, "forecast.errore2")}
+      </section>
+
       <section className="card flex flex-wrap items-end gap-4 p-4" aria-label="Filtri">
+        <p className="w-full text-sm text-ink-muted">{fraseFiltri(ds === "TUTTE" ? null : ds, nomeLinea, nomeMisura)} Qui sotto scegli cosa guardare.</p>
         {seg(ds, setDs, [["TUTTE", "Tutte"], ...p.stations.map((s) => [s, s] as [string, string])], "DS")}
         {seg(linea, setLinea, [["TUTTE", "ND + SD"], ["ND", "ND"], ["SD", "SD"]], "Linea")}
         {seg(misura, setMisura, [["eur", "€ previsti"], ["rotte", "Rotte"], ["picco", "Rotte del giorno più carico"]], "Misura")}
@@ -210,13 +236,6 @@ export function StoricoClient(p0: Props) {
         {carico && <span className="text-sm text-ink-muted" role="status">Leggo tutto lo storico…</span>}
         {errore && <span className="text-sm text-danger" role="alert">Non sono riuscito a leggere lo storico: riprova.</span>}
         <button type="button" className="btn-secondary ml-auto h-10" onClick={excel} disabled={carico}>Scarica Excel</button> <Aiuto k="forecast.storico.excel" />
-      </section>
-
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Sintesi">
-        {kpi("Versione in uso", p.versioneInUso.nd?.split(" · ")[0] ?? "—", `ND ${p.versioneInUso.nd?.split(" · ")[1] ?? "—"} · SD ${p.versioneInUso.sd?.split(" · ")[1] ?? "—"}`, { href: "#settimana-versione" }, "forecast.versione")}
-        {kpi(`${misura === "picco" ? "Rotte del giorno più carico" : "Previsto"} ${wk(S)}–${wk(addGiorni(S, 14))}`, misura === "picco" ? `${it(totUltimo)} rotte` : fmtM(totUltimo, misura), d === null ? "—" : `${d >= 0 ? "+" : ""}${it(d, 1)} % sulla versione precedente`, { href: "#settimana-versione", anteprima: prossime.map((w): [string, string] => [wk(w), ultimo(w) ? fmtM(ultimo(w)!.v, misura) : "—"]) }, "forecast.previsto")}
-        {kpi("Errore medio, forecast della settimana", prec(0) ? `${it(prec(0)!.errore, 1)} %` : "—", prec(0) ? `${prec(0)!.settimane} settimane chiuse · ${ds === "TUTTE" ? "tutte le DS" : ds}` : "servono settimane chiuse con forecast", { href: "#precisione", anteprima: precDs(0) }, "forecast.errore0")}
-        {kpi("Errore medio, forecast 2 settimane prima", prec(2) ? `${it(prec(2)!.errore, 1)} %` : "—", prec(2) ? `${prec(2)!.settimane} settimane chiuse` : "servono più versioni", { href: "#precisione", anteprima: precDs(2) }, "forecast.errore2")}
       </section>
 
       <section className="card flex flex-col gap-3 p-4 md:p-5">
@@ -234,15 +253,15 @@ export function StoricoClient(p0: Props) {
           <svg viewBox={`0 0 ${W} ${H}`} className="block w-full min-w-[760px]" role="img" aria-label={`Tendenza del forecast ${wk(finestra[0])}–${wk(finestra.at(-1)!)}`}>
             {tick.map((t, i) => <g key={i}><line x1={L} x2={R} y1={Y(t)} y2={Y(t)} stroke="#e7e9ee" /><text x={L - 8} y={Y(t) + 4} textAnchor="end" fontSize="11" fill="#5b6778">{misura === "eur" ? `${it(t / 1000)} k€` : it(t)}</text></g>)}
             {iCorr >= 0 && <><rect x={X(iCorr) - step / 2} y={T} width={R - (X(iCorr) - step / 2)} height={B - T} fill="#f0f2f5" /><text x={X(iCorr) - step / 2 + 8} y={T + 14} fontSize="11" fill="#5b6778">settimana in corso e prossime</text></>}
-            {finestra.map((w, i) => <rect key={`c-${w}`} x={X(i) - step / 2} y={T} width={step} height={B - T + 30} fill="transparent" style={{ cursor: "pointer" }} onClick={() => setSel(w)}><title>{`${wk(w)}: clicca per vedere l'evoluzione`}</title></rect>)}
+            {finestra.map((w, i) => <rect key={`c-${w}`} x={X(i) - step / 2} y={T} width={step} height={B - T + 30} fill="transparent" style={{ cursor: "pointer" }} onClick={() => scegliSettimana(w)}><title>{`${wk(w)}: clicca per vedere l'evoluzione`}</title></rect>)}
             {finestra.map((w, i) => { const xs = perSett(w).map((a) => a.v); return xs.length > 1 ? <rect key={w} x={X(i) - (fitta ? 3 : 6)} y={Y(Math.max(...xs))} width={fitta ? 6 : 12} pointerEvents="none" height={Math.max(1, Y(Math.min(...xs)) - Y(Math.max(...xs)))} fill={BLU} fillOpacity={0.1} rx={6} /> : null; })}
             {realPath && <path d={realPath} fill="none" stroke={ARANCIO} strokeWidth={2.5} strokeLinejoin="round" />}
             {lastPath && <path d={lastPath} fill="none" stroke={BLU} strokeWidth={2.5} strokeLinejoin="round" />}
             {finestra.map((w, i) => perSett(w).map((a, j, arr) => {
               const last = j === arr.length - 1;
-              return <circle key={a.versione} cx={X(i)} cy={Y(a.v)} r={fitta ? (last ? 3.5 : 2.5) : last ? 4.5 : 4} fill={last ? BLU : SEQ[Math.min(3, Math.max(1, a.anticipo))]} stroke={BLU} style={{ cursor: "pointer" }} onClick={() => setSel(w)}><title>{`${wk(w)} · versione ${wk(a.versione)} · anticipo ${a.anticipo} sett. · ${fmtM(a.v, misura)}${misura === "eur" ? "" : ` · giorno più alto ${giornoDi(w, iMax(a.g))}: ${it(Math.max(...a.g))} rotte`}${a.parziale ? " · parziale (senza next)" : ""}${a.swa ? ` · ${it(a.swa)} rotte SWA simulate` : ""}`}</title></circle>;
+              return <circle key={a.versione} cx={X(i)} cy={Y(a.v)} r={fitta ? (last ? 3.5 : 2.5) : last ? 4.5 : 4} fill={last ? BLU : SEQ[Math.min(3, Math.max(1, a.anticipo))]} stroke={BLU} style={{ cursor: "pointer" }} onClick={() => scegliSettimana(w)}><title>{`${wk(w)} · versione ${wk(a.versione)} · anticipo ${a.anticipo} sett. · ${fmtM(a.v, misura)}${misura === "eur" ? "" : ` · giorno più alto ${giornoDi(w, iMax(a.g))}: ${it(Math.max(...a.g))} rotte`}${a.parziale ? " · parziale (senza next)" : ""}${a.swa ? ` · ${it(a.swa)} rotte SWA simulate` : ""}`}</title></circle>;
             }))}
-            {finestra.map((w, i) => reale(w) !== null && <circle key={w} cx={X(i)} cy={Y(reale(w)!)} r={fitta ? 3 : 4} fill={ARANCIO} style={{ cursor: "pointer" }} onClick={() => setSel(w)}><title>{`${wk(w)} · fatturato ${fmtM(reale(w)!, misura)}${misura === "eur" ? "" : ` · giorno più alto ${giornoDi(w, iMax(realeG(w)!))}: ${it(Math.max(...realeG(w)!))} rotte`}${ultimo(w)?.v ? ` · ${reale(w)! >= ultimo(w)!.v ? "+" : "−"}${it(Math.abs((reale(w)! - ultimo(w)!.v) / ultimo(w)!.v) * 100, 1)} % sul previsto` : ""}`}</title></circle>)}
+            {finestra.map((w, i) => reale(w) !== null && <circle key={w} cx={X(i)} cy={Y(reale(w)!)} r={fitta ? 3 : 4} fill={ARANCIO} style={{ cursor: "pointer" }} onClick={() => scegliSettimana(w)}><title>{`${wk(w)} · fatturato ${fmtM(reale(w)!, misura)}${misura === "eur" ? "" : ` · giorno più alto ${giornoDi(w, iMax(realeG(w)!))}: ${it(Math.max(...realeG(w)!))} rotte`}${ultimo(w)?.v ? ` · ${reale(w)! >= ultimo(w)!.v ? "+" : "−"}${it(Math.abs((reale(w)! - ultimo(w)!.v) / ultimo(w)!.v) * 100, 1)} % sul previsto` : ""}`}</title></circle>)}
             {finestra.map((w, i) => {
               // fatturato contro ultima versione del forecast: + = fatto più del previsto
               const r = reale(w), u = ultimo(w)?.v;
@@ -269,7 +288,7 @@ export function StoricoClient(p0: Props) {
             <>
               {piccoPrev && <span>Giorno più alto previsto: <b className="font-mono">{it(piccoPrev.v)}</b> rotte ({giornoDi(piccoPrev.settimana, iMax(piccoPrev.g))}, {wk(piccoPrev.settimana)})</span>}
               {conf.length > 0 && <span>Giorno più alto fatturato: <b className="font-mono">{it(sReal)}</b> rotte</span>}
-              <span className="text-ink-muted">Qui si contano le rotte, cargo bike comprese, per confrontarle con quelle fatturate. I furgoni che servono (senza cargo bike, next e same day dello stesso giorno) sono nella tabella «Furgoni necessari» qui sotto e nel Cruscotto.</span>
+              <span className="text-ink-muted">Qui si contano le rotte, cargo bike comprese, per confrontarle con quelle fatturate. I furgoni che servono (senza cargo bike, next e same day dello stesso giorno) sono in <a className="underline" href="#furgoni">Furgoni necessari</a> qui sotto e nel Cruscotto.</span>
             </>
           ) : conf.length === 0 ? <span className="text-ink-muted">nessuna settimana con forecast e fatturato insieme</span> : (
             <>
@@ -282,15 +301,17 @@ export function StoricoClient(p0: Props) {
         </div>
         {fitta ? <p className="text-xs font-semibold text-ink-muted">Clicca una settimana sul grafico per vederne l&apos;evoluzione qui sotto. Passa il mouse sui punti per i valori.</p> : (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Settimana per l'evoluzione">
-            {finestra.map((w) => <button key={w} type="button" aria-pressed={w === sel} onClick={() => setSel(w)} className={`h-9 rounded-full border px-3 text-xs ${w === sel ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised"}`}>{wk(w)}</button>)}
+            {finestra.map((w) => <button key={w} type="button" aria-pressed={w === sel} onClick={() => scegliSettimana(w)} className={`h-9 rounded-full border px-3 text-xs ${w === sel ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised"}`}>{wk(w)}</button>)}
           </div>
         )}
-        <p className="text-xs text-ink-muted">I punti chiari sono i forecast fatti 1, 2, 3 settimane prima: se stanno sotto la linea blu il forecast è cresciuto avvicinandosi alla settimana; la distanza dalla linea arancione è l&apos;errore finale: la percentuale sopra il punto arancione è il fatturato contro l&apos;ultimo forecast (+ = abbiamo fatto più del previsto). Le rotte SWA/MFN pickup oltre le 3 settimane del next sono simulate. Le rotte fatturate si contano come nel forecast: next tutte (SWA/MFN comprese), same day ogni giorno A + il maggiore tra B e C. Con <b>Rotta massima</b> vedi, per ogni settimana, il giorno più carico: rotte next di quel giorno più il giro same day più grande (il maggiore tra A, B e C, non la somma).</p>
+        <Esplodi dentro titolo="Come si legge il grafico">
+        <p className="text-sm text-ink-muted">I punti chiari sono i forecast fatti 1, 2, 3 settimane prima: se stanno sotto la linea blu il forecast è cresciuto avvicinandosi alla settimana; la distanza dalla linea arancione è l&apos;errore finale: la percentuale sopra il punto arancione è il fatturato contro l&apos;ultimo forecast (+ = abbiamo fatto più del previsto). Le rotte SWA/MFN pickup oltre le 3 settimane del next sono simulate. Le rotte fatturate si contano come nel forecast: next tutte (SWA/MFN comprese), same day ogni giorno A + il maggiore tra B e C. Con <b>Rotta massima</b> vedi, per ogni settimana, il giorno più carico: rotte next di quel giorno più il giro same day più grande (il maggiore tra A, B e C, non la somma).</p>
+        </Esplodi>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="card flex flex-col gap-3 p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">Evoluzione della {wk(sel)}<Guida cosa={"Come è cambiata la previsione di questa settimana da un forecast all'altro."} da={"tutte le versioni del file di forecast di Amazon che coprono la settimana"} perche={"Per capire se Amazon sta alzando o abbassando i volumi di quella settimana."} /></h2>
+      <Esplodi id="evoluzione" titolo={`Evoluzione della ${wk(sel)}`} riassunto={evo.length === 0 ? "Nessuna versione di forecast per questa settimana" : evo.length === 1 ? `Una versione sola: ${fmtM(evo[0].v, misura)}` : `Da ${fmtM(evo[0].v, misura)} a ${fmtM(evo.at(-1)!.v, misura)} in ${evo.length} versioni`}>
+        <div className="flex max-w-3xl flex-col gap-3">
+          <p className="text-sm text-ink-muted">Tocca una settimana sul grafico qui sopra per cambiarla.<Guida cosa={"Come è cambiata la previsione di questa settimana da un forecast all'altro."} da={"tutte le versioni del file di forecast di Amazon che coprono la settimana"} perche={"Per capire se Amazon sta alzando o abbassando i volumi di quella settimana."} /></p>
           {evo.length === 0 ? <p className="text-sm text-ink-muted">Nessuna versione di forecast per questa settimana.</p> : (
             <svg viewBox="0 0 640 296" className="block w-full" role="img" aria-label={`${wk(sel)}: da ${fmtM(evo[0].v, misura)} a ${fmtM(evo.at(-1)!.v, misura)}`}>
               {[0, 1, 2, 3].map((i) => { const t = elo + ((ehi - elo) * i) / 3; return <g key={i}><line x1={56} x2={620} y1={ey(t)} y2={ey(t)} stroke="#e7e9ee" /><text x={48} y={ey(t) + 4} textAnchor="end" fontSize="11" fill="#5b6778">{misura === "eur" ? it(t / 1000) : it(t)}</text></g>; })}
@@ -305,22 +326,19 @@ export function StoricoClient(p0: Props) {
             </svg>
           )}
           {evo.length > 0 && <p className="text-xs text-ink-muted">Sotto ogni punto c&apos;è la settimana in cui Amazon ha emesso quel forecast. {misura === "eur" ? "Valori in k€." : misura === "picco" ? `Valori: rotte del giorno più carico. Nell'ultimo forecast è ${giornoDi(sel, iMax(evo.at(-1)!.g))}.` : "Valori in rotte."}</p>}
-        </section>
-
-        <section id="precisione" className="card flex scroll-mt-4 flex-col gap-3 p-4 md:p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[19px] font-semibold">Precisione per anticipo<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro. Gli errori medi in alto (forecast della settimana e 2 settimane prima) si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></h2>
-            <span className="text-xs text-ink-muted">errore medio |previsto − fatturato| / fatturato, € · settimane chiuse</span>
-          </div>
-          <TabellaPrecisione prec={p.precisione} stations={p.stations} />
-        </section>
-      </div>
-
-      <section id="settimana-versione" className="card flex scroll-mt-4 flex-col gap-3 p-4 md:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Settimana × versione<Guida cosa={"Per ogni settimana il valore previsto da ciascuna versione del forecast e, quando c'è, il fatturato."} da={"tutte le versioni del file di forecast di Amazon caricate e le fatture Amazon"} come={"Tra parentesi la variazione sulla versione prima: fino a ±5 % neutra, fino a 15 % gialla, oltre rossa. Il fatturato compare quando le fatture coprono tutti e 7 i giorni. «Versione in uso» e «Previsto» in alto si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per vedere i numeri esatti dietro ai grafici."} /></h2>
-          <span className="text-xs text-ink-muted">{misura === "eur" ? "k€ previsti" : misura === "picco" ? "rotte nel giorno più alto" : "rotte"} · in grassetto la versione in uso · tra parentesi la variazione sulla versione prima</span>
         </div>
+      </Esplodi>
+
+      <Esplodi id="precisione" titolo="Precisione per anticipo" riassunto={["stessa settimana", "1 prima", "2 prima", "3 o più prima"].map((l, a) => `${l} ${prec(a) ? `${it(prec(a)!.errore, 1)} %` : "—"}`).join(" · ")}>
+        <div className="flex max-w-3xl flex-col gap-3">
+          <p className="text-sm text-ink-muted">Errore medio |previsto − fatturato| / fatturato, in euro, sulle settimane chiuse.<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro. Gli errori medi in alto (forecast della settimana e 2 settimane prima) si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></p>
+          <TabellaPrecisione prec={p.precisione} stations={p.stations} />
+        </div>
+      </Esplodi>
+
+      <Esplodi id="settimana-versione" titolo="Settimana × versione" riassunto={`${finestra.length} settimane, le ultime ${versioni.length} versioni del forecast e il fatturato`}>
+        <div className="flex flex-col gap-3">
+          <p className="text-xs text-ink-muted">{misura === "eur" ? "k€ previsti" : misura === "picco" ? "rotte nel giorno più alto" : "rotte"} · in grassetto la versione in uso · tra parentesi la variazione sulla versione prima<Guida cosa={"Per ogni settimana il valore previsto da ciascuna versione del forecast e, quando c'è, il fatturato."} da={"tutte le versioni del file di forecast di Amazon caricate e le fatture Amazon"} come={"Tra parentesi la variazione sulla versione prima: fino a ±5 % neutra, fino a 15 % gialla, oltre rossa. Il fatturato compare quando le fatture coprono tutti e 7 i giorni. «Versione in uso» e «Previsto» in alto si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per vedere i numeri esatti dietro ai grafici."} /></p>
         <div className="overflow-x-auto"><table className="table-base min-w-[820px] text-sm">
           <thead><tr><th>Settimana target</th>{versioni.map((v) => <th key={v} className="text-right">versione {numeroSettimana(v)}</th>)}{<><th className="text-right">Fatturato</th><th className="text-right">Errore</th></>}</tr></thead>
           <tbody>{finestra.map((w) => {
@@ -333,19 +351,18 @@ export function StoricoClient(p0: Props) {
           })}</tbody>
         </table></div>
         <p className="text-xs text-ink-muted">* parziale: settimana oltre l&apos;orizzonte del next (solo same day e SWA simulate). Variazione entro ±5 % neutra, fino a 15 % gialla, oltre rossa. Il fatturato compare appena le fatture coprono tutti e 7 i giorni della settimana (al più tardi 14 giorni dopo il sabato).</p>
-      </section>
-
-      <section className="card flex flex-col gap-3 p-4 md:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px] font-semibold">Furgoni necessari nelle prossime settimane<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Per ogni giorno: next con furgone (senza cargo bike) + il giro same day più grande tra A, B e C dello stesso giorno; si prende il giorno più alto della settimana (stesso conto del Cruscotto). Il picco del next e quello del same day non si sommano se cadono in giorni diversi. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></h2>
-          <span className="text-xs text-ink-muted">nel giorno più carico: next (senza cargo bike) + il giro same day più grande dello stesso giorno · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)</span>
         </div>
+      </Esplodi>
+
+      <Esplodi id="furgoni" titolo="Furgoni necessari nelle prossime settimane" riassunto={riassuntoFurgoni(p.stations.map((s) => ({ ds: s, flotta: flottaDisp(s), max: massimoDs(s) })))}>
+        <div className="flex flex-col gap-3">
+          <p className="text-xs text-ink-muted">nel giorno più carico: next (senza cargo bike) + il giro same day più grande dello stesso giorno · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Per ogni giorno: next con furgone (senza cargo bike) + il giro same day più grande tra A, B e C dello stesso giorno; si prende il giorno più alto della settimana (stesso conto del Cruscotto). Il picco del next e quello del same day non si sommano se cadono in giorni diversi. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></p>
         <div className="overflow-x-auto"><table className="table-base text-sm">
           <thead><tr><th>DS</th><th className="text-right">Flotta</th><th className="text-right">In officina</th>{settFut.map((w) => <th key={w} className="text-right">{wk(w)}</th>)}<th className="text-right">Max</th><th className="text-right">Delta al max</th></tr></thead>
           <tbody>
             {p.stations.map((s) => {
               const xs = settFut.map((w) => ult.get(`${s}|${w}`) ?? null);
-              const max = Math.max(0, ...xs.map((x) => (x && !x.parziale ? x.piccoStessoGiorno : 0)));
+              const max = massimoDs(s);
               const fl = flottaDisp(s), dmax = fl - max;
               return <tr key={s}><td className="font-semibold">{s}</td><td className="text-right font-mono">{fl}</td><td className="text-right font-mono text-ink-muted">{p.flotta[s]?.officina ?? 0}</td>
                 {xs.map((x, i) => { if (!x) return <td key={i} className="text-right text-ink-faint">—</td>; const dl = fl - x.piccoStessoGiorno;
@@ -358,7 +375,8 @@ export function StoricoClient(p0: Props) {
           </tbody>
         </table></div>
         <p className="text-xs text-ink-muted">Rosso: mancano furgoni rispetto alla flotta della station. * parziale: settimana senza next nel forecast (solo same day e SWA simulate), esclusa dal massimo. Passa il mouse su una cella per il dettaglio.</p>
-      </section>
+        </div>
+      </Esplodi>
     </div>
   );
 }

@@ -24,7 +24,7 @@ I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare).
 | [Costo per pacco](/costo-pacco) | Per DS e periodo (mese, settimana Amazon, settimana ISO): pacchi spediti e consegnati, rotte fatturate, pacchi a rotta, costi con le voci, costo per pacco spedito e consegnato, ricavo e margine per pacco, stato del periodo. Grafico nel tempo, stress test, Excel. | Amministratori |
 | [Driver](/costo-pacco/driver) | Per ogni driver: pacchi, DNR ogni mille, costo della persona, quota di furgoni e spese, costo per pacco diretto e pieno. In alto i driver con DNR in salita. Excel. | Solo il titolare |
 | [Collegamento driver](/costo-pacco/collegamento) | Ogni codice Amazon del driver collegato alla persona del sito (SIC con il codice busta, STD con la matricola). | Solo il titolare |
-| [Qualità dei dati](/costo-pacco/qualita) | Giorni coperti per station e mese, cosa non torna, storico dei caricamenti, rotte in fattura contro rotte del portale. | Amministratori |
+| [Dati del portale: tornano?](/costo-pacco/qualita) | In testa se i dati tornano e fino a che giorno arrivano; poi cosa non torna, giorni coperti per station e mese, storico dei caricamenti, rotte in fattura contro rotte del portale. | Amministratori |
 | [File del vecchio estrattore](/portale-amazon#file) | Non è più una scheda: il caricamento è in fondo a Dati Amazon. | Solo il titolare |
 
 Ogni titolo di colonna ha la sua «i»: cosa si legge, come si calcola, da dove viene.
@@ -34,7 +34,7 @@ Ogni titolo di colonna ha la sua «i»: cosa si legge, come si calcola, da dove 
 - **Costo per pacco** = costi del periodo ÷ pacchi spediti. **Costo per consegnato** = costi ÷ pacchi consegnati (circa 2–6 % più alto).
 - **Costi**: le voci del Conto economico per DS e mese (personale, furgoni, carburante, pedaggi, parcheggi, altri), con la stessa regola di Cruscotto e Conto economico: contabilità dove c'è, altrimenti stime, canoni, Q8 e Telepass. Il costo di un mese si spalma sui giorni in proporzione ai pacchi spediti; se il portale copre solo una parte del mese, conta solo la parte coperta.
 - **Ricavo per pacco** = imponibile (AVERE) delle righe di fattura dei giorni del periodo ÷ pacchi spediti. **Margine per pacco** = ricavo − costo.
-- **Rotte** = rotte fatturate, con la regola di Fatturato: next day tutte, same day giro A più il maggiore tra B e C dello stesso giorno. Le rotte del portale si contano in modo diverso (rotte brevi, cargo bike): si vedono solo in Qualità dei dati, per confronto.
+- **Rotte** = rotte fatturate, con la regola di Fatturato: next day tutte, same day giro A più il maggiore tra B e C dello stesso giorno. Le rotte del portale si contano in modo diverso (rotte brevi, cargo bike): si vedono solo in «Dati del portale: tornano?», per confronto.
 - **DS accorpate**: DLZ3 è contata in DLZ2, DVN5 e DVN6 in DVN1, come nelle fatture.
 - **Stato del periodo**: «periodo incompleto» se il portale non copre tutti i giorni; «costi incompleti» se manca il costo del personale di una DS; «fatture da arrivare» se le fatture non arrivano ancora alla fine del periodo (rotte, ricavo e margine non si mostrano). Solo i periodi «completo» entrano nei numeri in alto, nel grafico e nel Cruscotto.
 - **Settimane**: la settimana Amazon va da domenica a sabato e ha lo stesso numero della settimana ISO (lunedì–domenica): guarda sempre le date accanto.

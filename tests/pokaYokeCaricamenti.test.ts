@@ -11,7 +11,7 @@ function file(dir: string): string[] {
 describe("caricamenti poka-yoke (titolare 18/12/2026)", () => {
   // Un file letto che aspetta la conferma non deve sembrare caricato: l'anteprima viene in vista e uscire senza salvare avvisa.
   it("ogni zona di caricamento con un'anteprima da confermare usa useDaConfermare (o almeno l'avviso di uscita)", () => {
-    const conAnteprima = file("src/app").filter((p) => { const s = readFileSync(p, "utf8"); return s.includes("<Dropzone") && /<ConfrontoPrima|Conferma e (salva|carica)/.test(s); });
+    const conAnteprima = file("src/app").filter((p) => { const s = readFileSync(p, "utf8"); return s.includes("<Dropzone") && /<ConfrontoPrima|<NonAncoraSalvato|Conferma e (salva|carica)/.test(s); });
     expect(conAnteprima.length).toBeGreaterThanOrEqual(6);
     const senza = conAnteprima.filter((p) => !/useDaConfermare|useAvvisoUscita/.test(readFileSync(p, "utf8")));
     expect(senza).toEqual([]);

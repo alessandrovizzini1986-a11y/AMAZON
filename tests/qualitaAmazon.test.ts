@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { andamento, driverDa, giudizio, METRICHE, scorecardDa } from "@/domain/qualitaAmazon";
+import { andamento, driverDa, giudizio, METRICHE, riassuntoMetriche, scorecardDa, stationControAltre } from "@/domain/qualitaAmazon";
 
 // dati inventati, con i nomi dei campi di Amazon
 const Q = { dsp_metric: 74.71, dsp_final_tier: "GREAT", quality_swc_category_score: "70.78", quality_swc_category_tier: "Great", safety_compl_category_score: 89.6, safety_compl_category_tier: "Fantastic",
@@ -42,5 +42,22 @@ describe("scorecard di Amazon per station e settimana", () => {
   it("riga del driver: percentuali e conteggi, senza nomi", () => {
     expect(driverDa("DER1", "T1", { delivered: "640", dispatched: 655, dcr_metric: 0.9771, dnr: 2, dnr_dpmo_metric: 3125, dsc_dpmo: 0, cdf_dpmo: "", pod_metric: 0.98, cc_metric: 1, escalations_count: 0, da_name: "Nome Inventato" }))
       .toEqual({ transporterId: "T1", stazione: "DER1", consegnati: 640, spediti: 655, dcr: 97.71, dnr: 2, dnrDpmo: 3125, dscDpmo: 0, cdfDpmo: null, pod: 98, cc: 100, reclami: 0 });
+  });
+  it("la station contro la media delle altre: quello che manca resta vuoto, le settimane con la sola sicurezza non si confrontano", () => {
+    const r = (stazione: string, settimana: string, punteggio: number | null) => ({ stazione, settimana, punteggio });
+    const righe = [r("DER1", "2026-W48", 70), r("DER2", "2026-W48", 80), r("DLO2", "2026-W48", null), r("DLO4", "2026-W48", 91), r("DVN5", "2026-W48", 10), r("DER2", "2026-W49", 82), r("DER1", "2026-W50", 99), r("DER2", "2026-W50", 99)];
+    expect(stationControAltre(righe, ["2026-W48", "2026-W49", "2026-W50"], ["DER1", "DER2", "DLO2", "DLO4"], "DER1", "2026-W49")).toEqual([
+      { settimana: "2026-W48", suo: 70, altre: 85.5, quante: 2 },
+      { settimana: "2026-W49", suo: null, altre: 82, quante: 1 },
+      { settimana: "2026-W50", suo: null, altre: null, quante: 0 },
+    ]);
+  });
+  it("il riassunto delle metriche: dove sono Fair o Poor, e una senza giudizio non è a posto", () => {
+    const g = (x: Record<string, "Great" | "Fair" | "Poor" | null>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, { valore: 1, giudizio: v }]));
+    const righe = [{ st: "DER1", metriche: g({ dcr: "Fair", dnr: "Great", pod: null }) }, { st: "DLO2", metriche: g({ dcr: "Poor", dnr: "Great" }) }, { st: "DLO4", metriche: null }];
+    expect(riassuntoMetriche(righe, null)).toBe("2 metriche con un giudizio, 1 Fair o Poor: DCR (DER1, DLO2)");
+    expect(riassuntoMetriche(righe, "DLO2")).toBe("DLO2: 2 metriche con un giudizio, 1 Fair o Poor: DCR (Poor)");
+    expect(riassuntoMetriche([{ st: "DER1", metriche: g({ dcr: "Great" }) }], null)).toBe("1 metrica con un giudizio, nessuna Fair o Poor");
+    expect(riassuntoMetriche(righe, "DLO4")).toBe("DLO4: Amazon non ha ancora dato i giudizi di questa settimana");
   });
 });

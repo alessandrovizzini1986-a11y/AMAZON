@@ -6,7 +6,7 @@ export function SchedeCpp({ attiva, user }: { attiva: string; user: { superAdmin
   const schede = [
     { href: "/costo-pacco", label: "Costo per pacco" },
     ...(user.superAdmin ? [{ href: "/costo-pacco/driver", label: "Driver" }, { href: "/costo-pacco/collegamento", label: "Collegamento driver" }] : []),
-    { href: "/costo-pacco/qualita", label: "Qualità dei dati" },
+    { href: "/costo-pacco/qualita", label: "Dati del portale: tornano?" },
     // solo a chi la può aprire (chi fa il giro del portale): la stessa regola del menu
     ...(user.fuoriMenu?.includes("/portale-amazon") ? [] : [{ href: "/portale-amazon", label: "Dati Amazon (giro del portale)" }]),
   ];

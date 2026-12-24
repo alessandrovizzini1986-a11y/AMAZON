@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { Tabs } from "../fatture-amazon/Tabs";
-import { SuPagine } from "@/components/SuPagine";
+import { SePagina, SuPagine } from "@/components/SuPagine";
 import { schedeCosti } from "./schede";
 import { inveceGls } from "../schedeGls";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "./dati";
@@ -35,11 +35,16 @@ export default async function CostiLayout({ children }: { children: React.ReactN
   return (
     <div>
       <SuPagine tranne={["/costi/ferie"]}><Tabs etichetta="Sezioni Costo del personale" schede={schede} invece={inveceGls(user)} /></SuPagine>
-      <PrimaVolta id="costi" titolo="Costo del personale" passi={["A fine mese controlla in Parametri che l'anagrafica CDL e le tariffe siano aggiornate.", "In Fine mese premi Calcola costi, leggi i controlli rossi e salva le stime STD e SIC.", "Quando arrivano ADIT e paga, caricali in Consuntivo e leggi i delta."]} />
-      {percorsi.map((p) => <Percorso key={p.id} p={p} />)}
-      <AvvisiCosti brevi={avvisi.map((a) => a.breve)} grave={avvisi.some((a) => a.grave)} dove={riepilogo?.href ?? null} nome={riepilogo?.label ?? ""}>
-        <Avvisi avvisi={avvisi} />
-      </AvvisiCosti>
+      {/* sotto /costi/gls (Mandati compresi) passi e avvisi di Amazon non c'entrano: resta, per intero, la tariffa di trasferta di GLS.
+          In Ferie, ROL ed ex festività non serve niente di tutto questo */}
+      <SePagina inizia={["/costi/gls"]} allora={<Avvisi avvisi={avvisi.filter((a) => a.id === "tar-TRASFERTA_GLS")} />} altrimenti={null} />
+      <SePagina inizia={["/costi/gls", "/costi/ferie"]} allora={null} altrimenti={<>
+        <PrimaVolta id="costi" titolo="Costo del personale" passi={["A fine mese controlla in Parametri che l'anagrafica CDL e le tariffe siano aggiornate.", "In Fine mese premi Calcola costi, leggi i controlli rossi e salva le stime STD e SIC.", "Quando arrivano ADIT e paga, caricali in Consuntivo e leggi i delta."]} />
+        {percorsi.map((p) => <Percorso key={p.id} p={p} />)}
+        <AvvisiCosti brevi={avvisi.map((a) => a.breve)} grave={avvisi.some((a) => a.grave)} dove={riepilogo?.href ?? null} nome={riepilogo?.label ?? ""}>
+          <Avvisi avvisi={avvisi} />
+        </AvvisiCosti>
+      </>} />
       {children}
     </div>
   );

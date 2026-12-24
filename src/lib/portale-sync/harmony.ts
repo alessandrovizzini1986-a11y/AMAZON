@@ -122,6 +122,10 @@ export async function settimaneProvaLetteOggi(oggi: string): Promise<SettimanaNe
     .map((r) => ({ stazione: r.stazione, domenica: r.periodo, lettaIl: r.aggiornatoIl.toISOString(), aperti: 0, lettaOggi: true }));
 }
 
+/** Le settimane che il giro guarda per sapere cosa chiedere, secondo il modo: la pagina Dati Amazon usa le stesse per dire cosa resta da riprovare. */
+export const nelSitoPerIlGiro = (oggi: string, modo: ModoHarmony): Promise<SettimanaNelSito[]> =>
+  modo === "attivo" ? settimaneHarmonyNelSito(oggi) : modo === "prova" ? settimaneProvaLetteOggi(oggi) : Promise.resolve([]);
+
 /**
  * Ultimo giorno fatturato per station: il sabato della settimana dell'ultima riga di km pagati (FuelAllowance), come `taglioPerDs`
  * del Cruscotto. Da lì in poi le rotte le dà Harmony; prima sono già a consuntivo con le fatture. Il conto lo fa il database.

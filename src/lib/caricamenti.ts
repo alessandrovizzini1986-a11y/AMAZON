@@ -4,8 +4,14 @@ import { percorsoMenu } from "@/components/navModel";
 import { db } from "@/lib/db";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { statoCaricamento, type Livello, type Spiegazione } from "@/domain/semafori";
+import { CASELLE, COSA_E, NOME_TIPO, type TipoFile } from "@/domain/gls/fileGls";
+import { ultimaListaTarghe } from "@/lib/flotta/ultimaLista";
 
-export type Caricamento = { id: string; gruppo: string; file: string; ogni: string; finoA: string | null; stato: Livello; chi: "tu" | "sessione" | "da solo"; href: string | null; dove: string; guida: Spiegazione };
+export type Caricamento = { id: string; gruppo: string; file: string; ogni: string; finoA: string | null; stato: Livello; chi: "tu" | "sessione" | "da solo"; href: string | null; dove: string; guida: Spiegazione;
+  /** nessuno ha deciso entro quando deve arrivare: si dice solo «fino al», mai «indietro» o «mai caricato» nei conti */
+  senzaScadenza?: true;
+  /** il sito non è riuscito a leggere fino a dove arriva */
+  nonLetto?: true };
 const mm = (a: number, m: number) => `${a}-${String(m).padStart(2, "0")}`;
 const g = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const prova = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
@@ -38,13 +44,13 @@ export async function caricamenti(): Promise<Caricamento[]> {
   const P = "Persone", S = "Soldi", M = "Mezzi";
   metti({ id: "buste-sic", gruppo: P, file: "Buste paga SIC (PDF dei LUL, uno per station)", ogni: "mese", finoA: busteSic?._max.meseBusta ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste/archivio?vista=persone", dove: "Li dai a Claude in sessione: li legge, li archivia e ti rende i PDF ripuliti",
     guida: { cosa: "L'ultima busta dei dipendenti in archivio.", da: "l'Archivio buste", come: "Mese più recente tra i cedolini SIC.", perche: "Dalle buste vengono costi, ferie, controlli e le case per la telematica." } });
-  metti({ id: "buste-std", gruppo: P, file: "Buste paga STD (PDF dell'agenzia)", ogni: "mese", finoA: busteStd?._max.meseBusta ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste/archivio?vista=persone", dove: "Li dai a Claude in sessione",
+  metti({ id: "buste-std", gruppo: P, file: "Buste paga STD (PDF dell'agenzia)", ogni: "mese", finoA: busteStd?._max.meseBusta ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste/archivio?vista=persone", dove: "Li dai a Claude in sessione: li archivia e ti rende i PDF ripuliti",
     guida: { cosa: "L'ultima busta dei somministrati in archivio.", da: "l'Archivio buste", come: "Mese più recente tra i cedolini STD.", perche: "Servono al costo per rotta degli STD e ai saldi di ferie e permessi." } });
   metti({ id: "leogruppo", gruppo: P, file: "Anagrafica HR \"LeogruppoCompleto\"", ogni: "mese", finoA: scheda?._max.versione ?? null, tolleranza: 45, chi: "tu", href: "/personale-buste/anagrafica", dove: percorsoMenu("/personale-buste/anagrafica"),
     guida: { cosa: "L'ultima versione dell'anagrafica completa del personale.", da: "il file HR che carichi tu", come: "Mese scritto nel nome del file.", perche: "È la scheda di ogni persona, visibile solo a te." } });
-  metti({ id: "organico", gruppo: P, file: "Organico HR (attivi e cessati)", ogni: "mese", finoA: organico?._max.versione ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste?scheda=organico", dove: "Lo dai a Claude in sessione insieme alle buste",
+  metti({ id: "organico", gruppo: P, file: "Organico HR (attivi e cessati)", ogni: "mese", finoA: organico?._max.versione ?? null, tolleranza: 45, chi: "sessione", href: "/personale-buste?scheda=organico", dove: "Lo dai a Claude in sessione insieme alle buste: non torna indietro niente",
     guida: { cosa: "L'ultima versione dell'organico usata per contare le persone attive.", da: "il file HR dell'organico", come: "Mese del file.", perche: "Lo usano il Cruscotto e i controlli incrociati." } });
-  metti({ id: "std", gruppo: P, file: "Somministrati \"Query STD-SL\"", ogni: "mese", finoA: std?._max.versione ?? null, tolleranza: 45, chi: "tu", href: "/personale-buste?scheda=organico", dove: percorsoMenu("/personale-buste", "Somministrati STD"),
+  metti({ id: "std", gruppo: P, file: "Somministrati \"Query STD-SL\"", ogni: "mese", finoA: std?._max.versione ?? null, tolleranza: 45, chi: "tu", href: "/personale-buste?scheda=organico", dove: percorsoMenu("/personale-buste", "Organico e somministrati"),
     guida: { cosa: "L'ultimo elenco dei contratti dei somministrati.", da: "il file dell'agenzia", come: "Data scritta nel nome del file.", perche: "Dice quanti STD ci sono, i contratti in scadenza e il costo orario." } });
   metti({ id: "certificati-malattia", gruppo: P, file: "Registro dei certificati di malattia", ogni: "settimana", finoA: certificati?._max.rilascioA ?? null, tolleranza: GIORNI_REGISTRO_FRESCO, chi: "tu", href: "/personale-assenze/certificati#carica", dove: percorsoMenu("/personale-assenze", "Certificati di malattia"),
     guida: { cosa: "L'ultimo giorno di rilascio dei certificati che il sito ha.", da: "il file «Malattie …» dell'azienda, di cui si salvano solo le righe delle nostre station", come: "Ultimo giorno di rilascio tra i file caricati.", perche: "Dice chi è assente oggi, cosa non è ancora in busta e rende certo il controllo della carenza." } });
@@ -62,7 +68,7 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "L'ultimo mese di lavoro con le ore del tracking salvate.", da: "Presenze → Fine mese", come: "Mese più recente salvato.", perche: "Aggiorna i saldi di ferie e permessi prima che arrivi la busta." } });
   metti({ id: "payroll", gruppo: S, file: "Report \"Costi del personale PS\" (payroll Amazon)", ogni: "mese", finoA: payroll?._max.mesePaga ?? null, tolleranza: 60, chi: "tu", href: "/costi/consuntivo", dove: percorsoMenu("/costi/consuntivo", "Consuntivo"),
     guida: { cosa: "L'ultimo mese di payroll Amazon caricato.", da: "il report payroll", come: "Mese di paga più recente.", perche: "È il costo vero del personale: alimenta consuntivo, costo della malattia e costo per rotta." } });
-  metti({ id: "payroll-gls", gruppo: S, file: "Report payroll, parte GLS", ogni: "mese", finoA: payrollGls?._max.mesePaga ?? null, tolleranza: 60, chi: "tu", href: "/costi/gls", dove: "È nello stesso file del payroll Amazon",
+  metti({ id: "payroll-gls", gruppo: S, file: "Report payroll, parte GLS", ogni: "mese", finoA: payrollGls?._max.mesePaga ?? null, tolleranza: 60, chi: "tu", href: "/costi/gls", dove: `Stesso file del payroll Amazon, da trascinare anche in ${percorsoMenu("/costi/gls")}`,
     guida: { cosa: "L'ultimo mese di payroll GLS caricato.", da: "lo stesso report payroll", come: "Mese di paga più recente.", perche: "Serve alla pagina Costi GLS." } });
   metti({ id: "adit", gruppo: S, file: "ADIT (fattura dell'agenzia)", ogni: "mese", finoA: adit?._max.meseFattura ?? null, tolleranza: 60, chi: "tu", href: "/costi/consuntivo", dove: percorsoMenu("/costi/consuntivo", "Consuntivo"),
     guida: { cosa: "L'ultima fattura dell'agenzia caricata.", da: "il file ADIT", come: "Mese di fattura più recente.", perche: "Dà le tariffe con cui si stima il costo degli STD." } });
@@ -86,5 +92,57 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "Il giorno dell'ultimo scarico Area C caricato.", da: "il portale Telepass", come: "Data dell'ultimo caricamento.", perche: "Serve al controllo delle targhe con l'Area C attiva." } });
   metti({ id: "telematica", gruppo: M, file: "Telematica dei furgoni", ogni: "giorno", finoA: tele?._max.giorno ?? null, tolleranza: 3, chi: "da solo", href: "/telematica", dove: "Si scarica da sola ogni notte",
     guida: { cosa: "L'ultimo giorno scaricato dalla telematica.", da: "i portali Targa e FlottaWeb", come: "Giorno più recente scaricato.", perche: "Se si ferma, mancano giornate, km e notti a casa." } });
+  return r;
+}
+
+/**
+ * Gli altri file che il sito riceve e che non hanno una scadenza decisa: si dice solo fino a dove arrivano. Stanno a parte da
+ * `caricamenti()` perché li legge la sola pagina Caricamenti: Cruscotto e Controlli non fanno una lettura in più e il loro
+ * avviso dei dati mancanti non cambia. Una lettura per file, solo l'ultima data. Il gruppo è tra Persone, Soldi e Mezzi.
+ */
+export async function caricamentiSenzaScadenza(): Promise<Caricamento[]> {
+  const [gls, glsFc, lista, mappa, carte, rmpp, ztl, wind, censimento, dpi, tredicesime, riconsegne] = await Promise.all([
+    prova(() => db.glsFile.groupBy({ by: ["tipo"], where: { stato: "VALIDO" }, _max: { al: true } })),
+    prova(() => db.glsForecastGiorno.aggregate({ _max: { data: true } })),
+    prova(async () => ({ il: await ultimaListaTarghe() })),
+    prova(() => db.anagraficaImport.aggregate({ where: { tipo: "TELEPASS" }, _max: { eseguitoIl: true } })),
+    prova(() => db.anagraficaImport.aggregate({ where: { tipo: "FUELCARD" }, _max: { eseguitoIl: true } })),
+    prova(() => db.rmppRiga.aggregate({ _max: { mese: true } })),
+    prova(() => db.ztlPermesso.aggregate({ _max: { caricatoIl: true } })),
+    prova(() => db.sim.aggregate({ _max: { aggiornatoIl: true } })),
+    // contano solo le righe con una risposta, come nella pagina del censimento (`ultimoCaricamento`)
+    prova(() => db.simCensimento.aggregate({ where: { uso: { not: null } }, _max: { caricatoIl: true } })),
+    prova(() => db.dpiInventario.aggregate({ _max: { data: true } })),
+    prova(() => db.tredicesimaCedolino.aggregate({ _max: { anno: true } })),
+    prova(() => db.riconsegnaPrevista.aggregate({ _max: { giorno: true } })),
+  ]);
+  const roma = (d: Date | null | undefined) => (d ? d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }) : null);
+  const r: Caricamento[] = [];
+  // `letto`: la risposta del database. null = lettura non riuscita: si dice che non si sa, non «mai caricato»
+  const metti = ({ letto, ...x }: Omit<Caricamento, "stato" | "senzaScadenza" | "nonLetto"> & { letto: unknown }) => r.push({ ...x, stato: "ok", senzaScadenza: true, ...(letto === null ? { nonLetto: true as const } : {}) });
+  const glsAl = (t: TipoFile) => (t === "FORECAST_GLS" ? glsFc?._max.data : gls?.find((x) => x.tipo === t)?._max.al) ?? null;
+  const daGls = ([...CASELLE, "FORECAST_GLS"] as TipoFile[]).filter((t) => t !== "MANDATO"); // il mandato ha già la sua riga, con la scadenza
+  for (const t of daGls) metti({ letto: t === "FORECAST_GLS" ? glsFc : gls, id: `gls-${t.toLowerCase()}`, gruppo: "Soldi", file: t === "FORECAST_GLS" ? NOME_TIPO[t] : `${NOME_TIPO[t]} di GLS`, ogni: t === "FORECAST_GLS" ? "quando GLS lo manda" : "giorno", finoA: glsAl(t), chi: "tu", href: "/gls/file", dove: percorsoMenu("/gls/file"),
+    guida: { cosa: `${COSA_E[t][0].toUpperCase()}${COSA_E[t].slice(1)}.`, da: "i file di GLS caricati in File GLS", come: "L'ultimo giorno coperto da un file valido. Quali giorni mancano in mezzo si vede in File GLS.", perche: t === "FORECAST_GLS" ? "È la previsione dei pacchi con cui si confronta il controllo giornaliero." : "Serve al controllo giornaliero di GLS o alla giornata tipo dell'autista." } });
+  metti({ letto: lista, id: "lista-targhe", gruppo: "Mezzi", file: "Lista Targhe (data dell'ultima letta)", ogni: "quando cambia", finoA: roma(lista?.il), chi: "tu", href: "/vehicles/aggiorna", dove: percorsoMenu("/vehicles/aggiorna"),
+    guida: { cosa: "Il giorno dell'ultima Lista Targhe applicata al sito.", da: "il registro delle attività: gli aggiornamenti fatti dalla pagina e quelli fatti dalla sessione", come: "L'anteprima da sola non conta.", perche: "Da qui vengono station, contratti e uscite dei furgoni." } });
+  metti({ letto: mappa, id: "mappa-telepass", gruppo: "Mezzi", file: "Mappa dei dispositivi Telepass (data dell'ultimo caricamento)", ogni: "quando cambia", finoA: roma(mappa?._max.eseguitoIl), chi: "tu", href: "/carburante-telepass/anagrafiche", dove: percorsoMenu("/carburante-telepass/anagrafiche"),
+    guida: { cosa: "Il giorno dell'ultima mappa Telepass caricata.", da: "il file «TBusiness_carica_veicoli»", perche: "Dice in che station è ogni dispositivo: senza, le spese Telepass restano senza station." } });
+  metti({ letto: carte, id: "censimento-fuel-card", gruppo: "Mezzi", file: "Censimento delle fuel card (data dell'ultimo caricamento)", ogni: "quando cambia", finoA: roma(carte?._max.eseguitoIl), chi: "tu", href: "/carburante-telepass/anagrafiche", dove: percorsoMenu("/carburante-telepass/anagrafiche"),
+    guida: { cosa: "Il giorno dell'ultimo censimento delle carte Q8 caricato.", da: "il file del censimento, foglio Carte Q8 Flotte", perche: "Dice in che station è ogni carta: senza, i rifornimenti restano senza station." } });
+  metti({ letto: rmpp, id: "rmpp", gruppo: "Mezzi", file: "RMPP (mancati pagamenti di pedaggio)", ogni: "mese, se ce ne sono", finoA: rmpp?._max.mese ?? null, chi: "tu", href: "/carburante-telepass/telepass", dove: percorsoMenu("/carburante-telepass/telepass"),
+    guida: { cosa: "L'ultimo mese con un file RMPP caricato.", da: "il file «RMPP_<MESE>_<AA>»", perche: "I pedaggi non pagati si aggiungono a quelli del mese." } });
+  metti({ letto: ztl, id: "ztl", gruppo: "Mezzi", file: "Permessi ZTL di Rimini e Cesena (data dell'ultimo caricamento)", ogni: "quando cambia", finoA: roma(ztl?._max.caricatoIl), chi: "tu", href: "/carburante-telepass/telepass", dove: percorsoMenu("/carburante-telepass/telepass"),
+    guida: { cosa: "Il giorno dell'ultimo file dei permessi caricato.", da: "il file «TARGHE_ZTL_RIMINI_CESENA»", perche: "Serve al foglio delle ZTL nell'Excel del Telepass e ai costi di fine mese." } });
+  metti({ letto: wind, id: "wind", gruppo: "Mezzi", file: "File Wind e file delle station (data dell'ultimo caricamento)", ogni: "mese", finoA: roma(wind?._max.aggiornatoIl), chi: "tu", href: "/telefoni#carica", dove: percorsoMenu("/telefoni"),
+    guida: { cosa: "Il giorno dell'ultimo caricamento di telefoni e SIM.", da: "il file Wind del mese e i file delle station, caricati insieme", perche: "Dice quali SIM e telefoni paghiamo e dove sono." } });
+  metti({ letto: censimento, id: "censimento-sim", gruppo: "Mezzi", file: "Censimento SIM compilato (data dell'ultimo caricamento)", ogni: "6 mesi", finoA: roma(censimento?._max.caricatoIl), chi: "tu", href: "/telefoni/censimento", dove: percorsoMenu("/telefoni", "Censimento SIM"),
+    guida: { cosa: "Il giorno dell'ultimo file del censimento ricaricato.", da: "il file compilato dalle station su SharePoint", perche: "Dice a chi è ogni SIM. La scadenza del giro è nella pagina del censimento." } });
+  metti({ letto: riconsegne, id: "riconsegne", gruppo: "Mezzi", file: "Piano dei furgoni da riconsegnare (ultimo giorno previsto)", ogni: "quando arriva", finoA: riconsegne?._max.giorno ?? null, chi: "sessione", href: "/vehicles/riconsegne", dove: "Lo dai a Claude in sessione: lo mette nel sito e ti dice cosa non torna nei totali",
+    guida: { cosa: "L'ultimo giorno del piano delle riconsegne che è nel sito.", da: "il messaggio di chi segue i mezzi", perche: "Dice quanti furgoni tornano ogni giorno a ogni noleggiatore." } });
+  metti({ letto: dpi, id: "dpi", gruppo: "Persone", file: "Form di inventario di divise e DPI (data dell'ultimo form)", ogni: "mese", finoA: dpi?._max.data ?? null, chi: "tu", href: "/divise-dpi#carica", dove: percorsoMenu("/divise-dpi"),
+    guida: { cosa: "Il giorno dell'ultimo inventario compilato da una station.", da: "l'export di Microsoft Forms", perche: "La giacenza di ogni station è il suo ultimo form." } });
+  metti({ letto: tredicesime, id: "tredicesime", gruppo: "Persone", file: "Tredicesime (PDF unico, in uno zip)", ogni: "anno", finoA: tredicesime?._max.anno ? `${tredicesime._max.anno}-12` : null, chi: "sessione", href: "/personale-buste/tredicesime", dove: "Le dai a Claude in sessione: ti rende un PDF per station, senza la tua busta",
+    guida: { cosa: "L'ultimo dicembre con le tredicesime nel sito.", da: "il PDF delle tredicesime", perche: "Dice chi l'ha ricevuta e se i mesi pagati tornano." } });
   return r;
 }
