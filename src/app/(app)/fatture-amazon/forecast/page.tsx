@@ -10,6 +10,7 @@ import { calcolaForecast } from "./dati";
 import { versioniForecast } from "@/lib/forecastVersioni";
 import { eliminaRegolaMappa, salvaRegolaMappa } from "./actions";
 import { ExportForecast, ForecastUpload } from "./ForecastClient";
+import { SCHEDE_FORECAST, SchedeForecast } from "./SchedeForecast";
 import { GraficoSettimane } from "./Grafico";
 import { StimaDelMese } from "./StimaDelMese";
 import { Aiuto } from "@/components/Aiuto";
@@ -25,13 +26,6 @@ const eur = (x: number | null | undefined) => (x === null || x === undefined ? "
 const pct = (x: number) => `${x > 0 ? "+" : ""}${x.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const gg = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-/** Le schede: [indirizzo, nome, cosa c'è]. Ognuna legge e calcola solo quello che mostra. */
-const SCHEDE = [
-  ["previsione", "Previsione", "quanto entrerà nel mese e nelle prossime settimane"],
-  ["confronto", "Previsto e fatturato", "grafico e backtest: quanto ci ha preso la previsione"],
-  ["tariffe", "Come si calcola", "i numeri e le regole su cui si basa la previsione"],
-  ["file", "File caricati", "i forecast caricati sul sito"],
-] as const;
 /** Righe mostrate subito nelle tabelle lunghe: il resto con "Mostra tutte". */
 const SETTIMANE_SUBITO = 4, FILE_SUBITO = 15;
 
@@ -41,7 +35,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const n = Math.min(12, Math.max(1, Number(p.n) || 5));
   const oggi = p.oggi && /^\d{4}-\d{2}-\d{2}$/.test(p.oggi) ? p.oggi : new Date().toISOString().slice(0, 10);
   // una scheda per indirizzo: la pagina intera era lunga 33 schermate e rifaceva il backtest a ogni apertura
-  const scheda = SCHEDE.some(([id]) => id === p.scheda) ? p.scheda! : "previsione";
+  const scheda = SCHEDE_FORECAST.some(([id]) => id === p.scheda) ? p.scheda! : "previsione";
   const serve = (...ids: string[]) => ids.includes(scheda);
   const tutte = p.tutte === "1";
   const puoImport = can(user, "forecast.import");
@@ -80,7 +74,6 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const btMostrate = tutte ? btSett : btSett.slice(-SETTIMANE_SUBITO);
   const fileMostrati = tutte ? files : files.slice(0, FILE_SUBITO);
   const url = (q: Record<string, string>) => `/fatture-amazon/forecast?${new URLSearchParams({ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(dsSel ? { ds: dsSel } : {}), ...q })}`;
-  const pill = (attivo: boolean) => `inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 py-1 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
   const avvisoNonMappate = d && d.nonMappate > 0 ? <p className="text-sm text-warn">{d.nonMappate} rotte con servizio NON_MAPPATO non entrano nella previsione: aggiungi la regola nella mappa{scheda === "tariffe" ? " qui sotto" : <>, nella scheda <Link className="underline" href={url({ scheda: "tariffe" })}>Come si calcola</Link></>}.</p> : null;
 
   return (
@@ -104,9 +97,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      <nav aria-label="Schede del forecast" className="flex gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] print:hidden max-sm:flex-nowrap sm:flex-wrap [&::-webkit-scrollbar]:hidden">
-        {SCHEDE.map(([id, nome, descr]) => <Link key={id} href={url(id === "previsione" ? {} : { scheda: id })} title={descr} aria-current={scheda === id ? "page" : undefined} className={pill(scheda === id)}>{nome}</Link>)}
-      </nav>
+      <SchedeForecast attiva={scheda} url={url} />
       {(scheda === "previsione" || scheda === "confronto") && <FiltroDs base="/fatture-amazon/forecast" parametri={{ ...(p.n ? { n: String(n) } : {}), ...(p.oggi ? { oggi } : {}), ...(scheda !== "previsione" ? { scheda } : {}) }} attiva={dsSel} />}
 
       {scheda === "previsione" && d && <StimaDelMese stima={d.stima} affidabilita={d.affidabilita} erroriMese={d.erroriMese} scostamento={d.scostamento} />}

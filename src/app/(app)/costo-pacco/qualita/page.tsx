@@ -10,7 +10,7 @@ import { copertura, qualita, rotteFatturaPortale, ultimoImport } from "@/lib/cos
 import { intervalloPeriodo } from "@/lib/costo-pacco/periods";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Esplodi } from "@/components/Esplodi";
-import { SchedeCpp, int, dataIt } from "../comune";
+import { int, dataIt } from "../comune";
 import { datiVecchi, NOMI_ANOMALIE, perTipo, quantoFa, rispostaDati } from "./sintesi";
 
 export const dynamic = "force-dynamic";
@@ -22,12 +22,7 @@ export default async function QualitaPage() {
   const user = await requireUser();
   if (!can(user, "costi.view")) redirect("/");
   const [cop, ultimo, imp] = await Promise.all([copertura(), ultimoImport(), db.portaleImport.findMany({ where: { completato: true }, orderBy: { creatoIl: "desc" }, take: 8, select: { creatoIl: true, periodoDa: true, periodoA: true, nuove: true, aggiornate: true, invariate: true, righeDriver: true, righeRotte: true } })]);
-  const testa = (
-    <>
-      <PageHeader pagina="/costo-pacco/qualita" title="Dati del portale: tornano?" subtitle="I pacchi e le rotte che arrivano da Amazon: cosa non torna, e fino a che giorno ci sono." />
-      <SchedeCpp attiva="/costo-pacco/qualita" user={user} />
-    </>
-  );
+  const testa = <PageHeader pagina="/costo-pacco/qualita" title="Dati del portale: tornano?" subtitle="I pacchi e le rotte che arrivano da Amazon: cosa non torna, e fino a che giorno ci sono." />;
   if (!cop) return <div className="flex flex-col gap-5">{testa}<EmptyState message="Nessun dato del portale Amazon." /></div>;
   const [q, rotte, rotteRange] = await Promise.all([qualita(cop.da, cop.a), rotteFatturaPortale(new Date(Date.parse(`${cop.a}T00:00:00Z`) - 70 * 864e5).toISOString().slice(0, 10), cop.a), db.rottaGiorno.aggregate({ _min: { data: true }, _max: { data: true }, _count: { _all: true } })]);
   const stazioni = [...new Set(q.volumi.map((v) => v.stazione))].sort();

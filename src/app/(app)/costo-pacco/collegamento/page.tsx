@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { personeCollegabili } from "@/lib/costoPacco/dati";
 import { ThSpiegato } from "@/components/ThSpiegato";
-import { SchedeCpp, int } from "../comune";
+import { int } from "../comune";
 import { salvaCollegamento } from "../actions";
 import { CollegaAuto } from "./CollegaAuto";
 import { TabellaCorta } from "@/components/TabellaCorta";
@@ -15,7 +15,7 @@ export const metadata = { title: "Costo per pacco: collegamento driver — Fleet
 
 /** Driver Amazon (transporter_id) ↔ persone del sito (SIC per codice busta, STD per matricola). Solo super admin. */
 export default async function CollegamentoPage({ searchParams }: { searchParams: Promise<{ tutti?: string }> }) {
-  const user = await requireSuperAdmin();
+  await requireSuperAdmin();
   const tutti = (await searchParams).tutti === "1";
   const [trasp, pacchi, persone] = await Promise.all([
     db.transporterAmazon.findMany({ orderBy: { ultimoGiorno: "desc" } }),
@@ -31,7 +31,6 @@ export default async function CollegamentoPage({ searchParams }: { searchParams:
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/costo-pacco/collegamento" title="Collegamento driver" subtitle="Ogni driver Amazon (ID del portale) va collegato alla persona del sito, per mettere il suo costo accanto ai suoi pacchi. Il sito collega da solo chi ha lo stesso nome di una sola persona; qui sistemi gli altri. La vedi solo tu." />
-      <SchedeCpp attiva="/costo-pacco/collegamento" user={user} />
       <section className="card p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Stato del collegamento<Guida cosa="Quanti driver Amazon sono collegati a una persona del sito e quanti pacchi restano senza persona." da="Il portale Amazon (driver e nomi) e le persone del sito: SIC dall'Archivio buste (codice busta), STD dal file dell'agenzia «Query STD-SL» (matricola)." come="Collegamento automatico: stesso nome, senza accenti e in qualsiasi ordine, e una sola persona con quel nome. Gli altri si collegano a mano." perche="Senza collegamento i pacchi del driver contano nel totale della DS, ma il suo costo per pacco non si può calcolare." /></h2>
         <p className="text-sm">{int(trasp.length - liberi.length)} driver collegati su {int(trasp.length)}; {int(liberi.length)} senza persona, con {int(pacchiLiberi)} pacchi ({pacchiTot ? ((pacchiLiberi / pacchiTot) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }) : 0} % del totale).</p>
