@@ -22,7 +22,7 @@ type Attesa = { file: File; valori: ReturnType<typeof valoriControllo>; rotte: n
  * Carica un mandato GLS. Il file si legge e si controlla nel browser per l'anteprima (stesse regole del sito); salvando, il
  * sito lo rilegge e lo ricontrolla da capo. Un file che non passa i controlli non entra: resta scritto perché.
  */
-export function CaricaMandato({ puoCaricare }: { puoCaricare: boolean }) {
+export function CaricaMandato({ puoCaricare, puoFile }: { puoCaricare: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false), [msg, setMsg] = useState(""), [errori, setErrori] = useState<string[]>([]);
   const [attesa, setAttesa] = useState<Attesa | null>(null);
@@ -68,7 +68,7 @@ export function CaricaMandato({ puoCaricare }: { puoCaricare: boolean }) {
   const v = attesa?.valori, a = attesa?.ant;
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo="Trascina qui il mandato GLS del mese" tipi={["mandato-gls"]} accept=".txt" lavoro={lavoro} onFiles={carica}
+      <Dropzone titolo="Trascina qui il mandato GLS del mese" tipi={["mandato-gls"]} nonApribili={puoFile ? [] : ["file-gls"]} accept=".txt" lavoro={lavoro} onFiles={carica}
         testo={<>Il file di testo «E3_AL_ggmmaa.txt» che GLS emette per il mese (e riemette durante il mese con più giorni). Il sito lo controlla riga per riga prima di salvarlo: se un totale non torna, non entra. Un file più recente sostituisce i giorni di quello di prima.</>} />
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}
       {errori.length > 0 && (
@@ -138,7 +138,7 @@ export function CaricaLog({ puoCaricare, finoAl, puoFile }: { puoCaricare: boole
   if (!puoCaricare) return null;
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
+      <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} nonApribili={puoFile ? [] : ["file-gls"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file «GLS_Log_Giornaliero.xlsx» del deposito (foglio LOG_GIORNALIERO). Dice con che furgone è uscito ogni palmare ogni giorno: serve a sapere quali rotte sono fatte con un furgone elettrico. Al sito vanno solo giorno, codice del palmare e targa: i nomi restano nel file.{finoAl ? ` Oggi il sito arriva al ${it(finoAl)}.` : ""}</>} />
       <p className="text-sm text-ink-muted">Qui il log aggiorna solo quali rotte sono elettriche e quali normali. Per il controllo giornaliero e la giornata tipo va caricato anche in {puoFile ? <Link className="text-brand underline" href="/gls/file#carica">File GLS</Link> : "File GLS"}, che aggiorna anche questa pagina: se lo carichi lì, qui non serve.</p>
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}

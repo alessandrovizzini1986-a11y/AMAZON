@@ -55,7 +55,7 @@ export default async function MandatiGlsPage() {
 
       <section id="carica" className="card scroll-mt-28 p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Carica un mandato<Guida cosa="La zona dove trascinare il file di testo del mandato." da="Il file «E3_AL_ggmmaa.txt» che arriva da GLS." come="Il sito legge ogni colonna dall'intestazione, rifà le somme di ogni blocco, della società, delle sanzioni e del magazzino e le confronta con i totali scritti nel file: se una non torna, o c'è una riga che non riconosce, il file non entra. Lo stesso file non si carica due volte. Per ogni giorno vale il file con il periodo più lungo." perche="Un mandato letto male darebbe rotte sbagliate senza che nessuno se ne accorga." /></h2>
-        <CaricaMandato puoCaricare={can(user, "costi.run")} />
+        <CaricaMandato puoCaricare={can(user, "costi.run")} puoFile={puoFile} />
       </section>
 
       {rotte.length > 0 && (

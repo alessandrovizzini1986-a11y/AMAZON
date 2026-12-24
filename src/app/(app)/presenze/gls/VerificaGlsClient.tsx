@@ -190,7 +190,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
   return (
     <div className="flex flex-col gap-6">
       <Dropzone
-        titolo={ZONA} tipi={["gls-verifica", "gls-mese"]} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} riservato
+        titolo={ZONA} tipi={["gls-verifica", "gls-mese"]} nonApribili={puoFile ? [] : ["file-gls"]} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} riservato
         testo={<>Quattro file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) <b>log giornaliero</b> (<code className="break-all">GLS_Log_Giornaliero.xlsx</code>, foglio LOG_GIORNALIERO) e <b>timbrature</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri aggiungono i loro controlli.</>}
       />
       <p className="text-sm text-ink-muted"><b className="text-ink">Il log giornaliero va anche in {puoFile ? <a href="/gls/file#carica" className="text-brand underline">File GLS</a> : "File GLS"}.</b> Qui resta tra i file GLS del mese e serve a questo controllo; il controllo giornaliero e la giornata tipo lo leggono solo da lì.</p>

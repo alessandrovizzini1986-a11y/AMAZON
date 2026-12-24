@@ -145,4 +145,9 @@ describe("zone di caricamento e destinazioni", () => {
     expect(tipi.length).toBeGreaterThan(20);
     for (const t of tipi) expect(Object.keys(DESTINAZIONI)).toContain(t);
   });
+  it("le zone di GLS non mandano a File GLS chi non la può aprire", () => {
+    const gls = pagine.flatMap((s) => [...s.matchAll(/<Dropzone[^>]*?tipi=\{\[[^\]]*"(?:gls-mese|gls-verifica|mandato-gls)"[^\]]*\]\}([^\n]*)/g)].map((m) => m[1]));
+    expect(gls.length).toBe(4);
+    for (const x of gls) expect(x).toMatch(/nonApribili=\{(p\.)?puoFile \? \[\] : \["file-gls"\]\}/);
+  });
 });
