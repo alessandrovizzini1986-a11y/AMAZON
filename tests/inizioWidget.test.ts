@@ -24,7 +24,8 @@ describe("il widget delle rotte di «In breve»", () => {
   it("settimana: Next contro le previste, same day, ritiri, altre e annullate, station per station e in totale", () => {
     expect(v.settimana.righe[0]).toEqual({ ds: "DER1", next: 8, previste: 10, differenza: -2, pct: -20, same: 4, swa: 3, altre: 2, totale: 17, annullate: 3, colore: "giallo" });
     expect(v.settimana.righe[1]).toMatchObject({ ds: "DLO2", next: 21, differenza: 1, pct: 5, colore: "verde", annullate: 0 });
-    expect(v.settimana.totale).toMatchObject({ ds: "Totale", next: 29, previste: 30, differenza: -1, totale: 38, annullate: 3, colore: "giallo" }); // −3,3% sotto la soglia gialla del totale (−3)
+    expect(v.settimana.totale).toMatchObject({ ds: "Totale", next: 29, previste: 30, differenza: -1, totale: 38, annullate: 3, colore: null }); // manca una station: il totale è di una parte, quindi niente semaforo né «sì»/«no»
+    expect(v.settimana.mancano).toEqual([v.settimana.righe[2].ds]);
     expect([v.settimana.giorno, v.settimana.giorniChiusi]).toEqual([IERI, 1]);
   });
   it("il semaforo è sulle sole Next: la soglia di tutte le rotte non conta", () => {
@@ -143,7 +144,13 @@ describe("«Come sta andando?» tipo per tipo: ogni tipo di rotta ha la sua tari
   it("un giorno senza la divisione per tipo manca per ogni tipo: non conta zero", () => {
     const senza = storico.map((g) => (g.ds === "DLO4" && g.data === DOM ? { ...g, rotteTipi: null } : g));
     expect(storicoPerTipo(senza, "next").find((g) => g.ds === "DLO4" && g.data === DOM)!.rotte).toBeNull();
-    expect(ultimo(andamentoTipo(senza, "next", OGGI, ["DLO4"])).rotte).toBe(6 * 54); // sei giorni, non sette con uno a zero
+    // la settimana non si disegna: sei giorni su sette sembrerebbero un calo
+    expect(ultimo(andamentoTipo(senza, "next", OGGI, ["DLO4"]))).toMatchObject({ rotte: null, nota: "Non la disegno: mancano le rotte di DLO4 (un giorno)." });
+  });
+  it("un giorno già in fattura senza rotte è uno zero vero: la settimana si disegna", () => {
+    const ferma = storico.map((g) => (g.ds === "DLO4" && g.data === DOM ? { ...g, rotte: null, fonte: null, rotteTipi: null, uso: 3 } : g)), coda = { ...storico.find((g) => g.ds === "DLO4")!, data: OGGI, fonte: "fattura" as const };
+    expect(ultimo(andamentoRotte([...ferma, coda], OGGI, ["DLO4"])).rotte).not.toBeNull();
+    expect(ultimo(andamentoRotte(ferma.map((g) => ({ ...g, fonte: g.fonte ? ("giro" as const) : null })), OGGI, ["DLO4"])).rotte).toBeNull();
   });
   it("un tipo che lì non esiste non si mostra", () => {
     const presenti = (ds: string) => TIPI_ANDAMENTO.filter((t) => tipoPresente(andamentoTipo(storico, t, OGGI, [ds])));

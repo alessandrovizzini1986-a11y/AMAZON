@@ -11,7 +11,7 @@ type Voce = { href: string; label: string; descr: string; icon: Parameters<typeo
 const ICONA = { station: "dashboard", targa: "fleet", sim: "settings", persona: "user" } as const;
 
 /** Station, targhe e (solo super admin) persone dal server, 250 ms dopo l'ultimo tasto; la richiesta vecchia si annulla. */
-function useRisultatiServer(q: string): Risultato[] {
+function useRisultatiServer(q: string): { r: Risultato[]; risposto: boolean } {
   const [ris, setRis] = useState<{ q: string; r: Risultato[] }>({ q: "", r: [] });
   useEffect(() => {
     if (!daCercare(q)) return;
@@ -20,11 +20,12 @@ function useRisultatiServer(q: string): Risultato[] {
       fetch(`/api/cerca?q=${encodeURIComponent(q.trim())}`, { signal: ctl.signal })
         .then((r) => (r.ok ? r.json() : { risultati: [] }))
         .then((j: { risultati?: Risultato[] }) => setRis({ q, r: j.risultati ?? [] }))
-        .catch(() => {});
+        .catch((e: unknown) => { if ((e as Error)?.name !== "AbortError") setRis({ q, r: [] }); });
     }, 250);
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q]);
-  return daCercare(q) && ris.q === q ? ris.r : [];
+  const risposto = !daCercare(q) || ris.q === q;
+  return { r: daCercare(q) && ris.q === q ? ris.r : [], risposto };
 }
 
 /**
@@ -36,10 +37,13 @@ export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai, segn
   const [sel, setSel] = useState(0);
   const router = useRouter();
   const id = useId();
-  const server = useRisultatiServer(q);
+  const { r: server, risposto } = useRisultatiServer(q);
   // prima le pagine, poi station, targhe, numeri SIM e persone: una lista sola per frecce e Invio
+  const esatte = cercaPagine(q, pagine, server.length ? 6 : 8);
+  // le pagine che hanno solo una parte delle parole escono quando non c'è altro: mai prima di una persona o di una targa
+  const vicine = !esatte.length && !server.length && risposto ? cercaPagine(q, pagine, 5, true) : [];
   const risultati: Voce[] = [
-    ...cercaPagine(q, pagine, server.length ? 6 : 8).map((p) => ({ href: p.href, label: p.label, descr: p.descr ?? "", icon: p.icon, gruppo: p.gruppo })),
+    ...[...esatte, ...vicine].map((p) => ({ href: p.href, label: p.label, descr: p.descr ?? "", icon: p.icon, gruppo: p.gruppo })),
     ...server.map((r) => ({ href: r.href, label: r.label, descr: r.descr, icon: ICONA[r.tipo], gruppo: TITOLO_TIPO[r.tipo] })),
   ];
   const scrivi = (v: string) => { setQ(v); setSel(0); onScrivi?.(v); };
@@ -60,6 +64,7 @@ export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai, segn
       </label>
       {q.trim() && (
         <ul id={id} role="listbox" aria-label="Risultati" className="mt-2 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
+          {vicine.length > 0 && <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">Niente con tutte queste parole. Forse cercavi:</li>}
           {risultati.map((p, i) => (
             <li key={p.href} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
               {/* titolo del tipo sopra il primo risultato del server di ogni tipo */}
@@ -74,7 +79,7 @@ export function RicercaPagine({ pagine, autoFocus = false, onScrivi, onVai, segn
               </Link>
             </li>
           ))}
-          {!risultati.length && <li className="px-3 py-2 text-sm text-ink-muted">Niente con queste parole.</li>}
+          {!risultati.length && <li role="presentation" className="px-3 py-2 text-sm text-ink-muted">{risposto ? "Niente con queste parole." : "Cerco…"}</li>}
         </ul>
       )}
     </div>

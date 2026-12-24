@@ -147,6 +147,19 @@ export function freschezza(finoAl: string | null, oggi: string): { giorni: numbe
   return { giorni: g, fresco: g <= GIORNI_REGISTRO_FRESCO };
 }
 
+/**
+ * Chi è in malattia oggi, detto con quello che il registro sa davvero: con un file a settimana i certificati si fermano quasi
+ * sempre a qualche giorno fa, quindi «nessuno» e «N persone» valgono fino a quel giorno, non per oggi.
+ */
+export function fraseAssenti(quanti: number, finoAl: string, oggi: string): string {
+  const fino = `${finoAl.slice(8)}/${finoAl.slice(5, 7)}`, aggiornato = finoAl >= oggi;
+  const chi = quanti === 1 ? "1 persona" : `${quanti} persone`;
+  if (aggiornato) return quanti ? `Oggi ${quanti === 1 ? "è" : "sono"} in malattia ${chi}.` : "Oggi non è in malattia nessuno.";
+  return quanti
+    ? `Oggi ${quanti === 1 ? "è" : "sono"} in malattia almeno ${chi}. I certificati arrivano fino al ${fino}: chi si è ammalato dopo non lo so.`
+    : `Non lo so: i certificati arrivano fino al ${fino}. Di quelli che ho nessuno copre oggi, ma chi si è ammalato dopo non c'è.`;
+}
+
 export type TrackingMalattia = { cf: string; nome: string; station: string; oreMalattia: number };
 export type RigaConfronto = { cf: string; nome: string; station: string; oreMalattia: number; giorniCertificati: number; certificati: number };
 /**

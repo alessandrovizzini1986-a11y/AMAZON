@@ -37,9 +37,9 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
   return (
     <section className="card p-4 md:p-5" aria-label="Stima del fatturato del mese">
       <h2 className="mb-1 text-[19px] font-semibold">Stima del fatturato del mese<Guida cosa={"Per ogni station quanto dovresti fatturare nel mese: la parte già in fattura più quella prevista per i giorni che mancano."} da={"le fatture Amazon già sul sito e il file di forecast di Amazon in uso"} come={"Totale stimato = fatturato + previsto. Il previsto vale solo per le settimane non ancora in fattura; le settimane a cavallo di due mesi si dividono per giorni. Quota già fatturata = fatturato ÷ totale stimato."} perche={"Per sapere prima della fine del mese dove chiuderà il fatturato."} /></h2>
-      <div className="mb-3 grid gap-3 sm:grid-cols-2">
+      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {sintesi.slice(0, 2).map((s) => (
-          <a key={s.m} href={`#mese-${s.m}`} className="rounded-control border border-line bg-surface p-4 hover:bg-surface-sunken">
+          <a key={s.m} href={`#mese-${s.m}`} className="min-w-0 rounded-control border border-line bg-surface p-4 hover:bg-surface-sunken">
             <span className="block text-sm text-ink-muted">{s.nome} · stima del mese intero</span>
             <span className="block text-[32px] font-semibold leading-tight tracking-tight">{eur(s.T)} €</span>
             <span className="block text-sm">{s.T ? <><b>{pct(s.F / s.T)}</b> già in fattura</> : "ancora niente in fattura"}{s.fascia ? <> · tra {eur(s.fascia.basso)} e {eur(s.fascia.alto)} €</> : null}</span>

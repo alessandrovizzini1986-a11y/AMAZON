@@ -92,6 +92,8 @@ export default async function CruscottoPage() {
   // rotte che Amazon ci sta dando questa settimana contro il forecast (giro del portale): fuori dalla cache, così il giro delle 14 si vede subito
   const rvf = await rotteForecastSettimana().catch(() => null);
   const rvfTot = rvf?.totale.giorni.length ? rvf.totale : null;
+  // le station senza nemmeno un giorno letto: il totale è solo delle altre, e va detto accanto al numero
+  const rvfSenza = rvf ? DS_FATTURATO.filter((d) => !rvf.stazioni.some((x) => x.stazione === d && x.giorni.length > 0)) : [];
   const novita = senzaNottiGiaMostrate(c.novita, furgoniCasa?.notti ?? []);
   const um = c.ultimoMese;
   // periodo e stato di ogni numero grande: niente confronti tra periodi diversi senza saperlo (review 15/12/2026)
@@ -169,7 +171,7 @@ export default async function CruscottoPage() {
           guida={<Guida cosa="L'imponibile delle fatture Amazon del mese in corso, fino all'ultimo giorno fatturato." da="Fatturato" come="Somma delle righe di fattura del mese; il confronto è con gli stessi giorni del mese prima." perche="Dice a che punto è il mese. Station per station è nella tabella più sotto." />} />
         <NumeroGrande etichetta="Rotte della settimana contro il forecast" valore={rvfTot && rvfTot.tutte.forecast > 0 ? `${segno(rvfTot.tutte.differenzaPct)}%` : null}
           info={rvfTot && rvfTot.tutte.forecast > 0 ? { stato: "parziale", periodo: `${ggmm(rvfTot.giorni[0])}–${ggmm(rvfTot.giorni.at(-1) ?? null)}`, fonte: "giro del portale, Harmony e forecast" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte scaricate." }}
-          sotto={rvfTot && rvfTot.tutte.forecast > 0 ? <span className={sottoForecast(rvfTot.tutte.differenzaPct) ? "font-semibold text-warn" : ""}>{num(rvfTot.tutte.rotte)} rotte contro {num(rvfTot.tutte.forecast)} previste, stessi giorni, tutti i tipi insieme</span> : undefined} href={rvfTot && rvfTot.tutte.forecast > 0 ? "#rvf" : "/portale-amazon#forecast"} vai="Vedi rotte contro forecast"
+          sotto={rvfTot && rvfTot.tutte.forecast > 0 ? <span className={sottoForecast(rvfTot.tutte.differenzaPct) ? "font-semibold text-warn" : ""}>{num(rvfTot.tutte.rotte)} rotte contro {num(rvfTot.tutte.forecast)} previste, stessi giorni, tutti i tipi insieme{rvfSenza.length > 0 && `. Mancano ${rvfSenza.join(", ")}: non è tutta Amazon`}</span> : undefined} href={rvfTot && rvfTot.tutte.forecast > 0 ? "#rvf" : "/portale-amazon#forecast"} vai="Vedi rotte contro forecast"
           guida={<Guida cosa="Le rotte della settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da="Dati Amazon" come="Solo i giorni chiusi con le rotte scaricate; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
         <NumeroGrande etichetta="Furgoni liberi nel giorno più pieno" valore={t.furgoniLiberi === null ? null : num(t.furgoniLiberi)}
           info={t.furgoniLiberi === null ? { stato: "mancante", nota: nonLetto(LETTURE.furgoni) ? "L'elenco dei mezzi in questo momento non si legge." : nonLetto(LETTURE.forecast) ? "Il forecast in questo momento non si legge." : t.rottaMax?.parziale ? "Nel forecast mancano le next dei prossimi giorni." : "Serve il forecast delle prossime settimane." } : { stato: "stima", periodo: "da oggi, prossime settimane", fonte: "forecast e Mezzi" }}

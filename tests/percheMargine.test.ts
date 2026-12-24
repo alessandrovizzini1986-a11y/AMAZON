@@ -18,6 +18,15 @@ describe("perché si muove il margine", () => {
     expect(s.pezzi[0].chiave).toBe("personale");
     expect(s.frase).toMatch(/^Il margine di DS1 è sceso di 6000 € perché personale per rotta \+10% \(−6000 €\)\.$/);
   });
+  it("quello che spinge al contrario non finisce tra i motivi", () => {
+    // il margine sale grazie al personale, anche se i mezzi costano di più
+    const s = spiegaMargine("DS1", { ricavi: 100_000, costi: { personale: 70_000, mezzi: 10_000 }, rotte: 400 }, { ricavi: 100_000, costi: { personale: 60_000, mezzi: 14_000 }, rotte: 400 }, NOMI)!;
+    expect(s.frase).toBe("Il margine di DS1 è salito di 6000 € perché personale per rotta −14% (+10.000 €). In senso contrario: mezzi per rotta +40% (−4000 €).");
+  });
+  it("margine uguale: nessun perché", () => {
+    const s = spiegaMargine("DS1", { ricavi: 100_000, costi: { personale: 70_000, mezzi: 10_000 }, rotte: 400 }, { ricavi: 100_000, costi: { personale: 60_000, mezzi: 20_000 }, rotte: 400 }, NOMI)!;
+    expect(s.frase).toBe("Il margine di DS1 è rimasto uguale.");
+  });
   it("senza rotte non scrive niente", () => {
     expect(spiegaMargine("DS1", { ricavi: 1, costi: {}, rotte: 0 }, { ricavi: 1, costi: {}, rotte: 3 }, NOMI)).toBeNull();
   });

@@ -8,7 +8,7 @@ import { Esplodi } from "@/components/Esplodi";
 import { TabellaCorta } from "@/components/TabellaCorta";
 import { NumeroGrande, Riquadro } from "@/components/panoramica/Pezzi";
 import { BarreClassifica } from "@/components/panoramica/Grafici";
-import { assentiIl, freschezza, meseCoperto, nonAncoraInBusta, confrontoTracking, NOME_TIPO, STATION_CERTIFICATI, type RigaConfronto } from "@/domain/personale/certificati";
+import { assentiIl, fraseAssenti, freschezza, meseCoperto, nonAncoraInBusta, confrontoTracking, NOME_TIPO, STATION_CERTIFICATI, type RigaConfronto } from "@/domain/personale/certificati";
 import { controlloGiorniMese, mesiGiorniTracking, mesiTracking, registroCertificati, ultimoMeseInBusta } from "@/lib/personale/certificati";
 import { giorniInParole, totaleGiorni, type RigaGiorni } from "@/domain/personale/malattiaTracking";
 import { db } from "@/lib/db";
@@ -107,12 +107,12 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader eyebrow="Persone · Assenze e infortuni" title="Certificati di malattia" backHref="/personale-assenze" backLabel="Assenze e infortuni"
-        subtitle={fr.fresco ? `Oggi risultano in malattia ${persone(assenti.length)}. Il registro arriva ai certificati rilasciati il ${it(cop.finoAl)}.` : `Il registro è fermo ai certificati rilasciati il ${it(cop.finoAl)} (${fr.giorni} giorni fa): chi è assente oggi non si può dire con certezza. Carica il file più recente.`} />
+        subtitle={fr.fresco ? fraseAssenti(assenti.length, cop.finoAl!, oggi) : `Il registro è fermo ai certificati rilasciati il ${it(cop.finoAl)} (${fr.giorni} giorni fa): chi è assente oggi non si può dire con certezza. Carica il file più recente.`} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <NumeroGrande etichetta="In malattia oggi" valore={String(assenti.length)} unita={assenti.length === 1 ? "persona" : "persone"} href="#oggi" vai="Vedi chi"
-          info={fr.fresco ? undefined : { stato: "parziale", periodo: `registro al ${it(cop.finoAl)}`, fonte: "registro dei certificati", nota: "Mancano i certificati degli ultimi giorni" }}
-          sotto={fr.fresco ? `registro al ${gm(cop.finoAl)}` : `registro fermo al ${gm(cop.finoAl)}: numero incompleto`}
+        <NumeroGrande etichetta="In malattia oggi" valore={assenti.length || fr.giorni === 0 ? String(assenti.length) : null} unita={assenti.length === 1 ? "persona" : assenti.length || fr.giorni === 0 ? "persone" : undefined} href="#oggi" vai="Vedi chi"
+          info={fr.giorni === 0 ? undefined : { stato: "parziale", periodo: `registro al ${it(cop.finoAl)}`, fonte: "registro dei certificati", nota: "Mancano i certificati degli ultimi giorni" }}
+          sotto={fr.giorni === 0 ? "certificati arrivati fino a oggi" : `certificati fino al ${gm(cop.finoAl)}: chi si è ammalato dopo non c'è`}
           guida={<Guida cosa="le persone delle nostre station che oggi hanno un certificato di malattia in corso" da={DA} come="per ogni persona vale l'ultimo certificato che copre oggi (dall'inizio alla fine scritte sul certificato)" perche="per sapere chi manca oggi e fino a quando, prima di guardare le rotte" />} />
         <NumeroGrande etichetta="Malattie non ancora in busta" valore={String(inArrivo.certificati.length)} href="#in-arrivo" vai="Vedi per station"
           sotto={ultimoBusta ? `cominciate dopo ${meseNome(ultimoBusta)}, l'ultimo mese che le buste coprono` : "nessuna busta in archivio"}
@@ -139,13 +139,13 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
         </div>
       )}
 
-      <Riquadro className="mt-4" domanda="Dove sono gli assenti di oggi?" risposta={assenti.length ? `${persone(assenti.length)} in ${new Set(assenti.map((a) => a.station)).size} station.` : "Nessuno risulta in malattia oggi."}
+      <Riquadro className="mt-4" domanda="Dove sono gli assenti di oggi?" risposta={assenti.length ? `${persone(assenti.length)} in ${new Set(assenti.map((a) => a.station)).size} station${fr.giorni === 0 ? "" : `, con i certificati arrivati fino al ${gm(cop.finoAl)}`}.` : fraseAssenti(0, cop.finoAl!, oggi)}
         guida={<Guida cosa="una barra per station: le persone in malattia oggi" da={DA} come="persone con un certificato in corso oggi, per station dell'appalto" perche="per vedere a colpo d'occhio dove manca gente" />}>
         <BarreClassifica righe={st.map((s) => ({ nome: s, valore: assenti.filter((a) => a.station === s).length, href: "#oggi" }))} formato="numero" descrizione="Persone in malattia oggi per station" />
       </Riquadro>
 
       <div className="mt-4 space-y-4">
-        <Esplodi id="oggi" titolo="Chi è in malattia oggi" riassunto={assenti.length ? `${persone(assenti.length)} · rientri previsti: ${assenti.filter((a) => a.fino === oggi).length} oggi è l'ultimo giorno` : "nessuno"}>
+        <Esplodi id="oggi" titolo="Chi è in malattia oggi" riassunto={assenti.length ? `${persone(assenti.length)} · rientri previsti: ${assenti.filter((a) => a.fino === oggi).length} oggi è l'ultimo giorno` : fr.giorni === 0 ? "nessuno" : `nessuno tra i certificati arrivati fino al ${gm(cop.finoAl)}`}>
           <div className="mb-2 text-sm text-ink-muted">Una riga per persona.<Guida cosa="chi ha un certificato in corso oggi, da quando è assente e fino a quando arriva il certificato" da={DA} come="«Dal» è l'inizio della malattia contando i certificati attaccati; «Fino al» è l'ultimo giorno dell'ultimo certificato: può arrivare una continuazione" perche="per organizzare le rotte dei prossimi giorni" /></div>
           <TabellaCorta righe={assenti.length}><div className="overflow-x-auto">
             <table className="table text-sm" data-tabella-intera>
