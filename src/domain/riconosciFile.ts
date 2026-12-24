@@ -83,12 +83,17 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
 };
 
 /**
- * Zone di riserva: chi non apre la pagina di un file, ma lo usa, lo carica qui. Il mandato in Mandati GLS (senza File GLS) e le
- * timbrature in Costi GLS (senza Presenze GLS), dove la zona resta solo per loro.
+ * Zone di riserva: chi non apre la pagina di un file, ma lo usa, lo carica qui. Il mandato in Mandati GLS (senza File GLS), le
+ * timbrature in Costi GLS (senza Presenze GLS), e sempre in Costi GLS il payroll e l'anagrafica CDL (senza «Costo del
+ * personale»): lì servono alla parte di GLS. Il file presenze di GLS in Presenze GLS (senza Costi GLS). Una pagina che prende un file destinato altrove va aggiunta qui.
  */
+const COSTI_GLS = { href: "/costi/gls", zona: "File GLS del mese", pagina: percorsoMenu("/costi/gls") };
 const RISERVA: Record<string, Pick<Destinazione, "href" | "zona" | "pagina">> = {
   "mandato-gls": { href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: percorsoMenu("/costi/gls/mandati") },
-  "badgebox-gls": { href: "/costi/gls", zona: "File GLS del mese", pagina: percorsoMenu("/costi/gls") },
+  "badgebox-gls": COSTI_GLS,
+  payroll: COSTI_GLS,
+  cdl: COSTI_GLS,
+  "gls-mese": { href: "/presenze/gls", zona: "File GLS del mese", pagina: percorsoMenu("/presenze/gls") },
 };
 /** Una destinazione vista da una persona: `chiusa` = quella pagina non la può aprire, e non si propone di portarci il file. */
 export type PerLei<D extends Destinazione> = Omit<D, "anche"> & { chiusa: boolean; anche?: AncheQui & { chiusa: boolean } };

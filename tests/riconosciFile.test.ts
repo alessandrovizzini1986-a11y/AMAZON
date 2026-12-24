@@ -172,6 +172,21 @@ describe("zone di caricamento e destinazioni", () => {
     expect(perChi(badgebox, pagineApribili(utente("ADMIN", ["/presenze"]), false))).toMatchObject({ id: "badgebox-gls", href: "/costi/gls", zona: "File GLS del mese", pagina: "GLS → Costi GLS", perche: badgebox.perche, chiusa: false });
     expect(perChi(badgebox, pagineApribili(utente("ADMIN", ["/presenze", "/costi/gls"]), false)).chiusa).toBe(true);
   });
+  it("chi non apre «Costo del personale» porta payroll e anagrafica CDL in Costi GLS; senza nemmeno quella, nessun pulsante", () => {
+    for (const id of ["payroll", "cdl"]) for (const ruolo of ["ADMIN", "CONTROLLO"] as const) {
+      expect(perChi(DESTINAZIONI[id], pagineApribili(utente(ruolo, ["/costi"]), false)), `${id} ${ruolo}`).toEqual({ ...DESTINAZIONI[id], href: "/costi/gls", zona: "File GLS del mese", pagina: "GLS → Costi GLS", chiusa: false });
+      expect(perChi(DESTINAZIONI[id], pagineApribili(utente(ruolo, ["/costi", "/costi/gls"]), false)), `${id} ${ruolo}`).toEqual({ ...DESTINAZIONI[id], chiusa: true });
+      // chi la apre va nella pagina di sempre
+      expect(perChi(DESTINAZIONI[id], pagineApribili(utente(ruolo), false))).toEqual({ ...DESTINAZIONI[id], chiusa: false });
+    }
+    // la zona di Costi GLS li prende tutti e due, per chiunque
+    expect(readFileSync("src/app/(app)/costi/gls/GlsClient.tsx", "utf8").match(/\["gls-mese", "cdl", "payroll"/g)).toHaveLength(2);
+  });
+  it("chi non apre Costi GLS porta il file presenze di GLS in Presenze GLS, che lo prende anche lei", () => {
+    expect(perChi(DESTINAZIONI["gls-mese"], pagineApribili(utente("ADMIN", ["/costi/gls"]), false))).toEqual({ ...DESTINAZIONI["gls-mese"], href: "/presenze/gls", zona: "File GLS del mese", pagina: "GLS → Presenze GLS", chiusa: false });
+    expect(perChi(DESTINAZIONI["gls-mese"], pagineApribili(utente("ADMIN", ["/costi/gls", "/presenze"]), false)).chiusa).toBe(true);
+    expect(readFileSync("src/app/(app)/presenze/gls/VerificaGlsClient.tsx", "utf8")).toMatch(/titolo=\{ZONA\} tipi=\{\[[^\]]*"gls-mese"/);
+  });
   it("vale per ogni file: chi carica in Consuntivo non viene mandato in una pagina che lo rimanda indietro", () => {
     const chiuse = (u: ReturnType<typeof utente>) => { const apre = pagineApribili(u, false); return Object.keys(DESTINAZIONI).filter((id) => perChi(DESTINAZIONI[id], apre).chiusa); };
     // il consuntivo contabile vuole un permesso suo, anche se la voce sopra (Rimborsi) si apre
