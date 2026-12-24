@@ -5,7 +5,7 @@
 import type { Formato } from "@/components/panoramica/formati";
 import { formatoExcel, nomeFile, righeFoglio, type Cella } from "@/domain/tabellaDati";
 
-export async function scaricaTabella(x: { file: string; colonne: string[]; righe: (Cella | undefined)[][]; totale?: (Cella | undefined)[]; formati?: (Formato | null)[]; nota?: string }) {
+export async function scaricaTabella(x: { file: string; colonne: string[]; righe: (Cella | undefined)[][]; totale?: (Cella | undefined)[]; /** più righe di totale (Amazon e GLS non si sommano) */ totali?: (Cella | undefined)[][]; formati?: (Formato | null)[]; nota?: string }) {
   const ExcelJS = (await import("exceljs")).default;
   const { scarica } = await import("@/lib/presenze/excelUtil");
   const f = righeFoglio(x.colonne, x.righe, x.totale);
@@ -14,6 +14,7 @@ export async function scaricaTabella(x: { file: string; colonne: string[]; righe
   ws.addRow(f.intestazione).font = { bold: true };
   for (const r of f.righe) ws.addRow(r);
   if (f.totale) ws.addRow(f.totale).font = { bold: true };
+  for (const t of x.totali ?? []) ws.addRow(righeFoglio(x.colonne, [], t).totale!).font = { bold: true };
   f.intestazione.forEach((c, i) => {
     const col = ws.getColumn(i + 1);
     col.width = Math.min(40, Math.max(12, c.length + 4));

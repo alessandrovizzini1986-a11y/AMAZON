@@ -1591,6 +1591,46 @@ model NotteFuoriBase {
   @@index([persona])
 }
 
+// Una sosta durante il giro di un furgone, trovata dai percorsi della telematica (richiesta n. 13 del sito, 23/12/2026):
+// CASA = nella via di casa di chi guidava quel giorno, o in una via vicina; LUNGA = oltre la soglia, lontano da casa, dal
+// deposito, dai parcheggi e dalle officine. Si salvano perché i percorsi si cancellano dopo 120 giorni; restano 24 mesi.
+// Dati personali: li vede solo il super admin. Regole in src/domain/telematicaSoste.ts.
+model SostaGiro {
+  id            String   @id @default(cuid())
+  giorno        String // AAAA-MM-GG
+  station       String
+  targa         String
+  dalle         String // HH:MM
+  alle          String
+  minuti        Int
+  luogo         String // via e comune, senza numero civico
+  tipo          String // CASA | LUNGA
+  persona       String? // chi guidava: SIC:<codice busta> | STD:<matricola>; null = non si sa
+  nome          String? // il suo nome, dalle buste o dal file dei somministrati (mai quello scritto nel log)
+  autistaIgnoto Boolean  @default(false) // nel log c'era un nome che il sito non riconosce
+  metri         Int? // solo CASA: null = stessa via di casa; altrimenti distanza dalla via di casa
+  stato         String   @default("DA_VERIFICARE") // DA_VERIFICARE | GIUSTIFICATO | CONFERMATO
+  nota          String?
+  aggiornatoDa  String?
+  creatoIl      DateTime @default(now())
+
+  @@unique([giorno, targa, dalle])
+  @@index([station, giorno])
+  @@index([persona])
+}
+
+// Di quali giorni le soste sono state cercate, e su quante uscite: senza questa riga «nessuna sosta» sarebbe uno zero falso
+// (il log di GLS, che dice chi guidava, arriva dopo la telematica).
+model SostaGiroGiorno {
+  giorno      String // AAAA-MM-GG
+  station     String
+  viste       Int // furgoni con il percorso del GPS
+  conCasa     Int // uscite viste di cui si sapeva chi guidava e dove abita: solo su queste si può dire «vicino a casa»
+  calcolatoIl DateTime @default(now())
+
+  @@id([giorno, station])
+}
+
 // Statistica d'uso del sito: una riga per giorno, persona e voce di menu (contatori, non la cronologia dei clic).
 // Serve a decidere, dati alla mano, cosa tenere, cosa ridurre e cosa togliere.
 model UsoPagina {
@@ -3060,7 +3100,8 @@ model GlsReportGiorno {
 }
 
 // Il «GLS Log Giornaliero», una riga per giorno, palmare e giro: targa, zona, orari in minuti dall'inizio del giorno
-// (E1 arrivo in magazzino, U1 partenza, E2 rientro, U2 fine giro) e km. Il nome dell'autista resta nel file.
+// (E1 arrivo in magazzino, U1 partenza, E2 rientro, U2 fine giro) e km. Il nome dell'autista resta nel file:
+// qui c'è solo la chiave della persona, se il sito l'ha riconosciuta.
 model GlsLogGiro {
   data   String
   n      Int // posizione della riga dentro il giorno (lo stesso palmare e giro può comparire due volte)
@@ -3074,6 +3115,9 @@ model GlsLogGiro {
   u2     Int?
   km     Int?
   fileId String
+
+  persona       String? // chi guidava, se il nome del log è di una sola persona GLS che il sito conosce: SIC:<codice busta> | STD:<matricola>
+  autistaIgnoto Boolean @default(false) // nel log c'era un nome, ma non è di nessuno che il sito conosca (o è di due persone)
 
   @@id([data, n])
   @@index([data, pda])

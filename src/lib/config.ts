@@ -61,6 +61,30 @@ export const CONFIG_DEFAULTS: Record<
     type: "number",
     description: "Furgoni la notte a casa: conta anche una via vicina a quella di casa entro questi metri (0 = solo la stessa via). Le vie si cercano sulla mappa solo come via e comune",
   },
+  "telematica.soste.station": {
+    nome: "Station controllate durante il giro", gruppo: "Soste del giro",
+    value: "[\"GLS\"]",
+    type: "string[]",
+    description: "Station dove si cercano le soste durante il giro (Mezzi → Telematica → Soste). Solo per GLS si sa chi guidava, dal log giornaliero: per una station Amazon si trovano solo le soste lunghe, senza autista",
+  },
+  "telematica.soste.casaMinuti": {
+    nome: "Sosta vicino a casa: da quanti minuti", gruppo: "Soste del giro",
+    value: "20",
+    type: "number",
+    description: "Soste durante il giro: da quanti minuti conta una sosta nella via di casa di chi guidava (o in una via vicina)",
+  },
+  "telematica.soste.casaMetri": {
+    nome: "Sosta vicino a casa: entro quanti metri", gruppo: "Soste del giro",
+    value: "100",
+    type: "number",
+    description: "Soste durante il giro: conta anche una via vicina a quella di casa entro questi metri (0 = solo la stessa via). Valgono solo le vie già cercate sulla mappa",
+  },
+  "telematica.soste.lungaMinuti": {
+    nome: "Sosta lunga: da quanti minuti", gruppo: "Soste del giro",
+    value: "75",
+    type: "number",
+    description: "Soste durante il giro: da quanti minuti una sosta lontano da casa, dal deposito, dai parcheggi e dalle officine è «lunga»",
+  },
   "telefoni.censimento.utenti": {
     nome: "Censimento delle SIM", gruppo: "Chi riceve gli avvisi",
     value: "[]",

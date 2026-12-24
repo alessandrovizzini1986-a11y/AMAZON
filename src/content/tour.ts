@@ -47,7 +47,7 @@ const GRUPPO: Record<string, (v: Voci) => { titolo: string; testo: string[]; qua
   flotta: (v) => ({
     titolo: "Mezzi: furgoni, telematica, telefoni",
     testo: ["Mezzi ha le sue schede: l'elenco con ogni targa e il suo canone, i furgoni in arrivo, le officine" + (v.has("/vehicles/listini") ? " e i listini dei noleggiatori." : "."),
-      ...(v.has("/telematica/mappa") ? ["Telematica ha le sue schede: mappa, giornata, il mese per targa (con i pacchi), carburante" + (v.has("/telematica/furgoni-casa") ? " e i furgoni la notte a casa, controllati ogni sera alle 20." : ".")] : []),
+      ...(v.has("/telematica/mappa") ? ["Telematica ha le sue schede: mappa, giornata, il mese per targa (con i pacchi), carburante" + (v.has("/telematica/furgoni-casa") ? ", i furgoni la notte a casa, controllati ogni sera alle 20" + (v.has("/telematica/soste") ? ", e le soste durante il giro." : ".") : ".")] : []),
       ...(v.has("/telefoni") ? ["Telefoni e SIM: a chi sono assegnati. I PIN sono nascosti, li legge solo un Admin con Mostra."] : [])],
     quando: v.has("/vehicles/aggiorna") ? "Quando cambia la flotta carichi la Lista Targhe; a fine mese la fattura Europcar." : "Quando ti serve sapere dov'è un furgone.",
   }),

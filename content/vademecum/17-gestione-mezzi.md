@@ -157,6 +157,32 @@ Si confrontano solo **via e comune**, scritti in modo uniforme: *V.le* e *Viale*
 
 Gli indirizzi non escono dal sito: nessun servizio esterno di mappe. Le case di chi è uscito si cancellano 30 giorni dopo la cessazione.
 
+### Soste del giro ([/telematica/soste](/telematica/soste), Mezzi → Telematica → Soste del giro, solo super admin)
+
+«A casa» guarda solo la sera. Qui si guardano le soste **durante il giro**, per i furgoni di GLS. Ce ne sono di due tipi:
+
+- **vicino a casa**: almeno 20 minuti nella via di casa di **chi guidava quel furgone quel giorno**, o in una via entro 100 metri. La casa degli altri autisti non conta: lì si passa per consegnare;
+- **sosta lunga**: almeno 75 minuti in un altro posto, che non è il deposito, un parcheggio o un'officina.
+
+**È un segnale, non una colpa.** A metà giornata può essere la pausa: guarda l'ora, e apri la giornata del furgone toccando la targa.
+
+Come fa il sito a saperlo:
+
+- Il GPS dice dove si è fermato il furgone, ma **non dice mai chi guidava**. Lo dice il **log giornaliero** che si carica in [File GLS](/gls/file). Senza il log di quel giorno la risposta è «Non so dirlo».
+- Il nome scritto nel log si confronta con le persone che il sito conosce: dipendenti dalle buste, somministrati dal file dell'agenzia. Deve avere le stesse parole, in qualunque ordine. Il nome del file **non si salva**: resta solo il collegamento alla persona. Se non la riconosce, o se due persone hanno lo stesso nome, l'uscita finisce in **Autisti che non riconosco**, con il giorno e la targa.
+- Se quel giorno il furgone ha avuto **due autisti**, vale quello del giro in corso a quell'ora. Se non si capisce, la sosta resta senza nome.
+- La casa si conosce **solo per i dipendenti** (via e comune, dalle buste). Dei somministrati si vedono solo le soste lunghe: nella tabella per autista hanno un trattino, non zero.
+- **Il GPS non è su tutti i furgoni**: in testa alla pagina c'è scritto quante uscite vede. Chi non compare può semplicemente guidare un furgone senza GPS.
+
+Cosa puoi fare:
+
+- **Giustifica / Conferma / Riapri**, con una nota, come per le notti. Le giustificate restano in elenco ma non contano nei numeri. Ogni cambio resta nel registro attività. Una sosta già guardata resta di chi era quando l'hai guardata, anche se poi il log viene corretto: al massimo si aggiornano gli orari.
+- **Autista per autista**: quante soste, quanto tempo e in quanti giorni nel mese, con lo scarico in Excel.
+- Le soste si cercano ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Se il log arriva tardi, o correggi un nome e lo ricarichi, il sito rifà anche i giorni più vecchi, un mese per volta, finché ha i loro percorsi. Le soste restano nel sito 24 mesi, anche quando la telematica cancella i percorsi (dopo 120 giorni). Non parte nessun avviso.
+- Minuti, metri e station si cambiano in [Configurazione](/config), «Soste del giro». Si possono aggiungere station Amazon, ma lì chi guidava non si sa: si trovano solo le soste lunghe, e si contano a parte da quelle di GLS.
+
+Vale anche qui quello che è scritto sopra sulla **privacy**: prima di usare queste soste per una contestazione, verifica con HR o il consulente l'informativa ai lavoratori e l'accordo sui localizzatori.
+
 ### Telefoni e SIM ([/telefoni](/telefoni), menu Mezzi)
 
 Il **file Wind ufficiale** del mese (fogli *Mobile Ricaricabile* = SIM, *terminali* = telefoni) dice cosa paghiamo a canone; i file **&lt;DS&gt;_GESTIONE_BYOD** delle station (e QUERY_BYOD, planning_DEVICE) dicono dove sono, a chi sono assegnati, in che stato, e PIN/PUK. In fondo alla pagina, nella riga **File Wind e file delle station**, li trascini tutti insieme: il sito abbina le SIM per numero di telefono e i telefoni per IMEI, mostra l'anteprima e, con **Salva**, sostituisce l'elenco di SIM e telefoni. Il **Censimento SIM** è un'altra cosa: è il giro di ogni sei mesi con le station, e questo caricamento non lo tocca. Se un file è protetto da password, aprilo e salvalo senza prima di trascinarlo.

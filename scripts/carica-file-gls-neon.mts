@@ -15,6 +15,7 @@ import { gzipSync } from "node:zlib";
 import { neon, neonConfig } from "@neondatabase/serverless";
 import { ProxyAgent, fetch as uf } from "undici";
 import { leggiFileGls } from "../src/lib/gls/leggiFile.ts";
+import { personeGls } from "../src/domain/gls/autisti.ts";
 import { eCumulativo, eDiUnGiorno } from "../src/domain/gls/fileGls.ts";
 if (process.env.HTTPS_PROXY) { const agent = new ProxyAgent(process.env.HTTPS_PROXY); neonConfig.fetchFunction = (u: any, o: any) => uf(u, { ...o, dispatcher: agent }); }
 const sql = neon(process.env.NEON_URL!);
@@ -65,7 +66,13 @@ for (const p of file) {
     const vecchi = eCumulativo(l.tipo) ? await sql.query(`select id from "GlsFile" where tipo = $1 and stato = 'VALIDO'`, [l.tipo])
       : eDiUnGiorno(l.tipo) && l.dal ? await sql.query(`select id from "GlsFile" where tipo = $1 and stato = 'VALIDO' and dal = $2`, [l.tipo, l.dal]) : [];
     if (vecchi.length) q.push(sql.query(`update "GlsFile" set stato = 'SOSTITUITO' where id = any($1)`, [vecchi.map((v: any) => v.id)]));
-    await l.scrivi(fila(q), fid);
+    // per il log: le persone GLS che il sito conosce, per sapere chi guidava (si salva solo la chiave, mai il nome)
+    const persone = l.tipo !== "LOG_GIORNALIERO" ? [] : personeGls({
+      cedolini: await sql`select "meseBusta", codice, cf, nome, "dataAssunzione", "dataCessazione" from "BustaCedolino" where station = 'GLS' and gruppo = 'SIC'`,
+      case_: await sql`select chiave, nome from "CasaLavoratore" where station = 'GLS'`,
+      std: await sql`select matricola, cognome, nome, "dataInizio", "primaFine", "fineProroga", "dataRealeFine" from "StdContratto" where cliente = 'GLS'`,
+    } as any);
+    await l.scrivi(fila(q), fid, persone);
     caricati++;
   } else daVerificare++;
   q.push(sql.query(`insert into "AuditLog" (id, action, entity, "entityId", meta, "createdAt") values ($1, 'gls.file.caricato', 'GlsFile', $2, $3::jsonb, now())`, [id(), fid, JSON.stringify({ sessione: true, nome: nome.slice(0, 200), tipo: l.tipo, esito: ok ? "CARICATO" : "DA_VERIFICARE", righe: l.righe })]));

@@ -8,6 +8,8 @@ import { inviaAvvisoRolExf } from "@/lib/personale/rolExf";
 import { avvisaScadenzeMezzi } from "@/lib/flotta/scadenze";
 import { ricordaCensimentoSim } from "@/lib/telefoni/censimentoSim";
 import { avvisaNotti, puliziaCase, registraNotti } from "@/lib/telematica/notti";
+import { registraSosteRecenti } from "@/lib/telematica/soste";
+import { giornoRoma } from "@/domain/telematica";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +47,9 @@ export async function GET(req: NextRequest) {
       await registraNotti(e.giorno).catch(() => 0);
       if ((await db.telematicaScarico.findUnique({ where: { giorno: e.giorno } }))?.definitivo) await avvisaNotti(e.giorno).catch(() => 0);
     }
+    // soste durante il giro degli ultimi 7 giorni (il log che dice chi guidava arriva dopo). Una volta sola a notte, nel secondo
+    // giro (2:45 UTC), quando lo scarico è già fatto: nel primo si rischierebbe il tempo massimo. ?soste=1 le forza a mano.
+    if (new Date().getUTCMinutes() >= 30 || req.nextUrl.searchParams.get("soste") === "1") await registraSosteRecenti(giornoRoma(new Date())).catch(() => 0);
     await puliziaCase().catch(() => undefined);
     return NextResponse.json("fatto" in e ? { fatto: false } : { giorno: e.giorno, mezzi: e.mezzi, errori: e.errori });
   } catch { return NextResponse.json({ errore: "scarico non riuscito" }, { status: 500 }); }

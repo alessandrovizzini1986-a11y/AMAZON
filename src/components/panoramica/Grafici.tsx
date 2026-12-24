@@ -31,11 +31,11 @@ type DatiTabella = {
  * «Scarica in Excel»: i numeri di un grafico o di una tabella in un file, una riga per dato e il totale in fondo
  * (titolare 21/12/2026: «con la possibilità di esportare i dati»). Il file nasce nel browser, al momento.
  */
-export function ScaricaExcel({ colonne, righe, nota, totale, formati, file, testo = "Scarica in Excel" }: DatiTabella & { testo?: string }) {
+export function ScaricaExcel({ colonne, righe, nota, totale, totali, formati, file, testo = "Scarica in Excel" }: DatiTabella & { testo?: string; /** al posto di `totale`, quando Amazon e GLS hanno ognuno la sua riga */ totali?: CellaTabella[][] }) {
   const [stato, setStato] = useState<"" | "attesa" | "errore">("");
   const scarica = async () => {
     setStato("attesa");
-    try { await (await import("@/lib/xlsxTabella")).scaricaTabella({ file: file ?? colonne.slice(0, 3).join(" "), colonne, righe, totale, formati, nota }); setStato(""); }
+    try { await (await import("@/lib/xlsxTabella")).scaricaTabella({ file: file ?? colonne.slice(0, 3).join(" "), colonne, righe, totale, totali, formati, nota }); setStato(""); }
     catch { setStato("errore"); }
   };
   return (
