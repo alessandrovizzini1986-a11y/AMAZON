@@ -16,7 +16,8 @@ export default function VademecumIndexPage() {
         // HTML prodotto da renderMarkdown, già sanificato con whitelist
         <VademecumContent className="card mb-8 p-5 md:p-7" html={renderMarkdown(intro.content)} />
       )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {/* da lg in su lo stesso elenco è già nella colonna accanto (VademecumNav): i riquadri servono dove la colonna non si vede */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:hidden">
         {CATEGORIES.map((category) => {
           const list = pages.filter((p) => p.category === category);
           if (list.length === 0) return null;

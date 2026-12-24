@@ -34,7 +34,7 @@ export function BarraOperations() {
 
 export function PresenzeTabs({ config }: { config: boolean }) {
   const p = usePathname();
-  const tabs = config ? [...TABS, { href: "/presenze/configurazione", label: "Configurazione" }] : TABS;
+  const tabs = config ? [...TABS, { href: "/presenze/configurazione", label: "Impostazioni delle presenze" }] : TABS;
   // sul telefono una riga sola che scorre, come in tutte le altre sezioni: il titolo e la risposta salgono
   return <Tabs schede={tabs} etichetta="Sezioni presenze" attiva={p.startsWith("/presenze/esecuzioni") ? "/presenze/settimanale" : undefined} />;
 }

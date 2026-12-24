@@ -42,7 +42,7 @@ export default async function PanoramicaAmazonPage() {
   const sottoFc = r ? [...r.perDs].sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0)) : [];
   const amazonAperti = d.controlli.semafori.filter((s) => s.gruppo === "Amazon" && s.livello !== "ok" && s.livello !== "nd");
   const frase = [
-    r ? (r.pct === null ? `Questa settimana sono state fatte ${num(r.rotte)} rotte, ma manca il forecast di quei giorni: il confronto non si può fare` : `Questa settimana le rotte sono ${r.pct === 0 ? "in linea con il forecast" : `${r.pct > 0 ? "sopra" : "sotto"} il forecast del ${pct(Math.abs(r.pct))}`} (${num(r.rotte)} contro ${num(r.forecast)}, negli stessi giorni)`) + `${sottoFc.length && (sottoFc[0].pct ?? 0) < 0 ? `; la station più indietro è ${sottoFc[0].ds} (${pct(sottoFc[0].pct)})` : ""}.` : "Per le rotte della settimana serve il giro del portale.",
+    r ? (r.pct === null ? `Questa settimana sono state fatte ${num(r.rotte)} rotte, ma manca il forecast di quei giorni: il confronto non si può fare` : `Questa settimana le rotte, tutti i tipi insieme, sono ${r.pct === 0 ? "in linea con il forecast" : `${r.pct > 0 ? "sopra" : "sotto"} il forecast del ${pct(Math.abs(r.pct))}`} (${num(r.rotte)} contro ${num(r.forecast)}, negli stessi giorni)`) + `${sottoFc.length && (sottoFc[0].pct ?? 0) < 0 ? `; la station più indietro è ${sottoFc[0].ds} (${pct(sottoFc[0].pct)})` : ""}.` : "Per le rotte della settimana serve il giro del portale.",
     ultimaConPunteggio ? `Nella settimana ${sett(ultimaConPunteggio)} Amazon giudica ${alti.length} station su ${oggiQ.length} Great o meglio${bassi.length ? `; ${bassi.map((x) => `${x.ds} è ${x.giudizio}`).join(", ")}` : ""}.` : "La scorecard di Amazon non è ancora stata scaricata.",
   ].join(" ");
 
@@ -53,7 +53,7 @@ export default async function PanoramicaAmazonPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta="Rotte della settimana contro il forecast" valore={r ? `${(r.pct ?? 0) > 0 ? "+" : ""}${pct(r.pct) ?? "—"}` : null}
           info={r ? { stato: "parziale", periodo: `${ggmm(r.giorni[0])}–${ggmm(r.giorni.at(-1))}`, fonte: "giro del portale, Harmony e forecast" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte scaricate." }}
-          sotto={r ? <>{num(r.rotte)} rotte contro {num(r.forecast)} previste, negli stessi giorni</> : "Si riempie dopo il giro del portale."} href="/portale-amazon#forecast" vai="Apri Rotte contro forecast"
+          sotto={r ? <>{num(r.rotte)} rotte contro {num(r.forecast)} previste, negli stessi giorni, tutti i tipi insieme</> : "Si riempie dopo il giro del portale."} href="/portale-amazon#forecast" vai="Apri Rotte contro forecast"
           guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da="Dati Amazon" come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
         <NumeroGrande etichetta="Station giudicate Great o meglio" valore={ultimaConPunteggio ? num(alti.length) : null} unita={ultimaConPunteggio ? `su ${oggiQ.length}` : undefined}
           info={ultimaConPunteggio ? { stato: "definitivo", periodo: `settimana ${sett(ultimaConPunteggio)}`, fonte: "scorecard di Amazon" } : { stato: "mancante", nota: "Il giro del portale non ha ancora scaricato la scorecard." }}

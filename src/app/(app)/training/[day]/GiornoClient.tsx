@@ -174,7 +174,7 @@ function Note({ day, iniziale, agg, modificabile }: { day: number; iniziale: str
         <span className="text-xs text-ink-muted" aria-live="polite">{stato}</span>
       </div>
       {modificabile ? (
-        <textarea className="input mt-2 min-h-[140px] w-full text-[15px]" value={testo} onChange={(e) => cambia(e.target.value)} placeholder="Dubbi, cose fatte, cosa non sai ancora fare… Si salva da solo. Alessandro la legge la sera." />
+        <textarea className="input mt-2 min-h-[140px] w-full text-[15px]" value={testo} onChange={(e) => cambia(e.target.value)} placeholder="Dubbi, cose fatte, cosa non sai ancora fare… Si salva da solo. Il tutor la legge la sera." />
       ) : (
         <p className="mt-2 whitespace-pre-wrap text-[15px]">{testo || <span className="text-ink-muted">Nessuna nota per questo giorno.</span>}</p>
       )}

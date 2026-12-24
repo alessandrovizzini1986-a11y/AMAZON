@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDateTime } from "@/lib/format";
 import { avvisa } from "@/lib/avvisi";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { useState } from "react";
@@ -314,7 +315,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
                 <tr key={r.id}>
                   <td>{r.a.slice(5, 7)}/{r.a.slice(0, 4)}</td><td>{r.nAlert}</td>
                   <td className={r.aperti ? "font-semibold text-warn" : "text-ok"}>{r.aperti}</td><td>{r.eseguitoDa}</td>
-                  <td>{new Date(r.eseguitoIl).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</td>
+                  <td>{fmtDateTime(r.eseguitoIl)}</td>
                   <td><Link className="font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${r.id}`}>Apri</Link></td>
                 </tr>
               ))}

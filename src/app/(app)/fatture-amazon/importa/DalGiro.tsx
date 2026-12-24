@@ -37,7 +37,7 @@ export function DalGiro({ fatture }: { fatture: { numero: string; ds: string; nR
     <section className="card mb-6 p-4 text-sm md:p-5">
       <h2 className="mb-1 text-[19px] font-semibold">Arrivate dal giro del portale: {fatture.length} {fatture.length === 1 ? "fattura" : "fatture"} da incollare in fatt_2026<Guida
         cosa="Le fatture che il giro del portale Amazon ha scaricato e registrato nel sito, ma che non hai ancora incollato nel tuo file fatt_2026."
-        da="Il giro del portale (Amazon → Dati Amazon): scarica i PDF delle sole fatture nuove, li legge come questa pagina e ne salva le righe. Il PDF non si conserva."
+        da="Il giro del portale (Amazon → Dati Amazon): scarica i PDF delle sole fatture nuove, li legge come questa pagina e ne salva le righe."
         come="Stesse righe e stesse colonne dei PDF trascinati qui sotto. Con Scarica Excel o Copia righe le fatture diventano «esportate», come da Importa."
         perche="Fatturato, tariffe e rotte da contestare si aggiornano subito; fatt_2026 resta il tuo file e ci scrivi tu." /></h2>
       {fatture.length > 0 && <p className="mb-2 text-ink-muted">{fatture.map((f) => `${f.numero} (${f.ds}, ${f.nRighe} righe)`).join(" · ")}</p>}

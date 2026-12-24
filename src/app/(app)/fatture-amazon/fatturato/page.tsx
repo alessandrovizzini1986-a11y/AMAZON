@@ -3,6 +3,7 @@ import Link from "next/link";
 import { can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
+import { puoAprire } from "@/components/navModel";
 import { Quota } from "@/components/Quota";
 import { DS_FATTURATO, bloccoCorto, codiciDs, dsAmazon, indicatoriDs, meseClasse, meseDs, settimanaDs, type Griglia, type RigaFatturato } from "@/domain/fatture/fatturato";
 import { stationUtente, utenteCon } from "../dati";
@@ -132,6 +133,8 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
               sotto={testa.annoPrima ? `da allora ${testa.annoPrima.delta >= 0 ? "+" : "−"}${Math.abs(testa.annoPrima.delta).toLocaleString("it-IT", { maximumFractionDigits: 1 })} %` : testa.mese ? "Un anno prima, in quel mese, non ci sono fatture nel sito." : undefined}
               guida={guidaTesta("Lo stesso mese dell'anno prima, per capire se si cresce.", "Differenza = (ultimo mese chiuso − stesso mese dell'anno prima) ÷ anno prima.")} />
           </div>
+          {/* il Conto economico conta anche gli incentivi maturati e non pagati: senza dirlo i due ricavi sembrano sbagliati */}
+          {!annoChiuso && <p className="text-sm text-ink-muted">Qui c&apos;è solo quello che Amazon ha già fatturato: gli incentivi Peak non ancora pagati non ci sono.{puoAprire(user, "/conto-economico") && <> Nel <Link className="underline" href="/conto-economico">Conto economico</Link> sì, come stima: per questo lì i ricavi possono essere più alti.</>}</p>}
         </>
       )}
       {anni.length > 1 && (

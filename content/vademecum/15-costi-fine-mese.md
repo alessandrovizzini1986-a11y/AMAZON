@@ -1,8 +1,8 @@
 ---
 title: "Costi del personale a fine mese"
 order: 15
-category: "Personale"
-updated: "2026-11-22"
+category: "Soldi"
+updated: "2026-12-24"
 ---
 
 A fine mese il sito stima quanto costa il personale delle sette station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), prima che arrivino le fatture. Si fa tutto nella sezione **Costo del personale**. A metà mese c'è anche la stima parziale, con GLS: è il primo capitolo qui sotto.
@@ -86,7 +86,7 @@ Per impararlo passo per passo c'è il corso **La stima di metà mese** in [Corsi
    - **SIC**: la paga del 27 di M+1 contro la stima di quella busta (stima SIC di M+1).
    
    Colori: entro ±5 % verde, entro ±15 % giallo, oltre rosso. **Salva riconciliazione** la conserva.
-3. **Aggiorna parametri** ricalcola i coefficienti SIC: €/h di straordinario, supplementare, domenica e malattia, carenza e moltiplicatore oneri. È la media degli ultimi 3 mesi di paga e vale dal mese successivo. Mostra prima/dopo: premilo **solo se Alessandro conferma**.
+3. **Aggiorna parametri** ricalcola i coefficienti SIC: €/h di straordinario, supplementare, domenica e malattia, carenza e moltiplicatore oneri. È la media degli ultimi 3 mesi di paga e vale dal mese successivo. Mostra prima/dopo: premilo **solo se il titolare conferma**.
 
 ### Anagrafica CDL ([/costi/parametri](/costi/parametri))
 

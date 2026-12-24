@@ -76,13 +76,13 @@ describe("panoramiche: regole", () => {
     expect(contaLivelli([{ livello: "rosso" }, { livello: "ok" }, { livello: "ok" }, { livello: "nd" }])).toEqual({ ok: 2, guarda: 0, rosso: 1, nd: 1 });
   });
   it("la frase dell'azienda dice solo quello che c'è", () => {
-    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 15.5, rottePct: -3.6, rossi: 7, puntiCiechi: 24 })).toBe("A ottobre il margine Amazon è stato del 15,5% sul fatturato; questa settimana le rotte sono sotto il forecast del 3,6%; 7 controlli sono rossi; 24 dati mancano oltre la scadenza.");
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: 15.5, rottePct: -3.6, rossi: 7, puntiCiechi: 24 })).toBe("A ottobre il margine Amazon è stato del 15,5% sul fatturato; questa settimana le rotte, tutti i tipi insieme, sono sotto il forecast del 3,6%; 7 controlli sono rossi; 24 dati mancano oltre la scadenza.");
     expect(fraseAzienda({ meseNome: "novembre", marginePct: 27.3, stima: true, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("A novembre il margine Amazon è stimato al 27,3% del fatturato (alcuni costi sono ancora stime); nessun controllo è rosso.");
     // senza i controlli (non disponibili) la frase non dice «nessun controllo è rosso»
     expect(fraseAzienda({ meseNome: "ottobre", marginePct: 10, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("A ottobre il margine Amazon è stato del 10% sul fatturato.");
     expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: null, puntiCiechi: 0 })).toBe("");
     expect(fraseAzienda({ meseNome: null, marginePct: null, rottePct: null, rossi: 0, puntiCiechi: 0 })).toBe("Nessun controllo è rosso.");
-    expect(fraseAzienda({ meseNome: "ottobre", marginePct: null, rottePct: 2, rossi: 1, puntiCiechi: 1 })).toBe("Questa settimana le rotte sono sopra il forecast del 2%; 1 controllo è rosso; 1 dato manca oltre la scadenza.");
+    expect(fraseAzienda({ meseNome: "ottobre", marginePct: null, rottePct: 2, rossi: 1, puntiCiechi: 1 })).toBe("Questa settimana le rotte, tutti i tipi insieme, sono sopra il forecast del 2%; 1 controllo è rosso; 1 dato manca oltre la scadenza.");
   });
 });
 

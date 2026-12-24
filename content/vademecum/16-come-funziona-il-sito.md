@@ -1,13 +1,13 @@
 ---
 title: "Come funziona il sito"
 order: 16
-category: "Base"
-updated: "2026-12-05"
+category: "Il sito"
+updated: "2026-12-24"
 ---
 
 Questa pagina spiega in breve come si usa FleetDSP: dove finiscono i dati che carichi, come ti guida il sito e come usarlo da telefono.
 
-### Il menu e la Home
+### Il menu e la prima pagina
 
 Il menu in alto è diviso per domanda; ogni voce apre una tendina con le pagine e una riga che dice a cosa servono. A sinistra ci sono i gruppi del lavoro, a destra Aiuto e Impostazioni. I due appalti, **Amazon** e **GLS**, hanno ognuno il suo gruppo con tutte le loro pagine; in **Soldi** c'è quello che vale per tutti e due:
 
@@ -30,33 +30,32 @@ Alcune pagine che servono di rado non sono nel menu: si aprono dalla ricerca o d
 
 **Cerca una pagina.** Da computer premi **Ctrl+K** (⌘K sul Mac) o la lente in alto a destra; da telefono scrivi nella casella in cima al **Menu**. Bastano poche lettere, senza accenti: "telepass", "meta mese", "verifica tracking". Trova anche le schede che non sono nel menu (Stima di metà mese, Registro fatture, Storico forecast). Frecce per scegliere, Invio per aprire. Trovi solo le pagine che puoi aprire.
 
-Ognuno vede solo le pagine che può usare. Il **mese** si sceglie sempre allo stesso modo (‹ Ottobre 2026 ›) e resta quello scelto anche cambiando sezione, finché non chiudi il browser. Le pagine lunghe (Parametri, Listini, Rimborsi, Training) sono divise in **schede** sotto il titolo; i link con #sezione aprono la scheda giusta. Entrando nel sito si apre la **Home**: ogni scheda "Da fare" mostra quanti passi sono fatti e il prossimo, con **Vai** che porta dritto alla pagina giusta. Le scadenze si aggiornano da sole con quello che carichi.
+Ognuno vede solo le pagine che può usare. Il **mese** si sceglie sempre allo stesso modo (‹ Ottobre 2026 ›) e resta quello scelto anche cambiando sezione, finché non chiudi il browser. Le pagine lunghe (Parametri, Listini, Rimborsi, Training) sono divise in **schede** sotto il titolo; i link con #sezione aprono la scheda giusta. Entrando nel sito si apre **In breve**, con le risposte su rotte, furgoni e persone (chi non la può aprire entra nella sua prima pagina). I lavori da fare sono in **Oggi → [Da fare](/home)**: ogni scheda mostra quanti passi sono fatti e il prossimo, con **Vai** che porta dritto alla pagina giusta. Le scadenze si aggiornano da sole con quello che carichi.
 
 **Sul telefono** non si scorre mai a destra e a sinistra: ogni tabella diventa una lista di schede, una per riga, con il nome della colonna accanto a ogni valore (per le tabelle con gruppi di colonne: "Fatturato € · ottobre"). Su computer le tabelle restano come sono.
 
-**Cruscotto del titolare** ([/cruscotto](/cruscotto)): il titolare entrando non vede le cose da fare ma i numeri, station per station. **Capacità**: furgoni, rotta massima delle prossime tre settimane di forecast, persone SIC (organico HR) e STD (file dell'agenzia). **Fatturato e rotte**: ultimo mese completo, mese in corso fino all'ultimo giorno fatturato (confrontato con gli stessi giorni del mese prima), rotte dell'anno e rotte del mese contro il forecast. **Costi per rotta**: carburante lordo (pagato a Q8 ÷ rotte) e netto (pagato a Q8 meno rimborso Amazon, ÷ rotte) da inizio anno, sempre fino all'ultimo giorno fatturato; personale SIC, STD e totale sui mesi con fatture complete: vale il consuntivo contabile caricato (Amazon → Rimborsi → Carica consuntivo contabile), e dove manca il costo salvato in Costi. **Furgoni** per rotta: dal consuntivo contabile (noleggi, lavaggi e servizi, danni e multe) diviso per le rotte degli stessi mesi; se il consuntivo dell'anno non è caricato, i canoni dell'anagrafica sui soli mesi in cui sono completi. Sotto la Capacità c'è la tabellina della **rotta massima per station** di questa settimana e delle due dopo, in rosso dove supera i furgoni disponibili. La "i" accanto a ogni numero mostra da dove viene (quanto paghi, quanto rimborsa Amazon, quante rotte). Le cose da fare restano in Oggi → Da fare.
+**Cruscotto del titolare** ([/cruscotto](/cruscotto)): i numeri del titolare, station per station. **Capacità**: furgoni, rotta massima delle prossime tre settimane di forecast, persone SIC (organico HR) e STD (file dell'agenzia). **Fatturato e rotte**: ultimo mese completo, mese in corso fino all'ultimo giorno fatturato (confrontato con gli stessi giorni del mese prima), rotte dell'anno e rotte del mese contro il forecast. **Costi per rotta**: carburante lordo (pagato a Q8 ÷ rotte) e netto (pagato a Q8 meno rimborso Amazon, ÷ rotte) da inizio anno, sempre fino all'ultimo giorno fatturato; personale SIC, STD e totale sui mesi con fatture complete: vale il consuntivo contabile caricato (Amazon → Rimborsi → Carica consuntivo contabile), e dove manca il costo salvato in Costi. **Furgoni** per rotta: dal consuntivo contabile (noleggi, lavaggi e servizi, danni e multe) diviso per le rotte degli stessi mesi; se il consuntivo dell'anno non è caricato, i canoni dell'anagrafica sui soli mesi in cui sono completi. Sotto la Capacità c'è la tabellina della **rotta massima per station** di questa settimana e delle due dopo, in rosso dove supera i furgoni disponibili. La "i" accanto a ogni numero mostra da dove viene (quanto paghi, quanto rimborsa Amazon, quante rotte). Le cose da fare restano in Oggi → Da fare.
 
-### Dove finisce un dato: le quattro etichette
+### Dove finisce un dato: le cinque etichette
 
-Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: toccalo per leggere cosa fa, cosa fare prima e **dove finisce il dato**. Le etichette sono sempre queste quattro.
+Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: toccalo per leggere cosa fa, cosa fare prima e **dove finisce il dato**. Le etichette sono sempre queste cinque e parlano dei **dati letti**; dove resta il **file** che hai trascinato lo dice la riga sotto, in ogni zona di caricamento.
 
 | Etichetta | Cosa vuol dire | La volta dopo lo ritrovi? |
 |---|---|---|
 | **Salvato sul sito** | Il dato è nel database del sito. | Sì, anche da un altro PC; lo vede chi ha il permesso. |
-| **Solo su questo PC** | Il file resta nell'archivio di questo browser (succede con i file del modulo Presenze). | Sì, ma solo da questo PC e da questo browser. Non lo trovi da un altro PC; sparisce se cancelli i dati del browser. |
+| **Solo su questo PC** | Il dato resta in questo browser. | Sì, ma solo da questo PC e da questo browser. Non lo trovi da un altro PC; sparisce se cancelli i dati del browser. |
 | **Sul sito per qualche settimana** | Il file resta nell'archivio di questo browser e va anche sul sito (succede con i file del modulo Presenze). | Sì, anche da un altro PC, finché serve ai controlli; poi si cancella da solo. |
 | **Temporaneo: salva o scarica** | Il risultato esiste solo mentre la pagina è aperta. | No, se non premi **Salva** o non scarichi l'Excel. Se provi a uscire, il sito ti avvisa. |
 | **Scarichi un file** | Il file va nella cartella Download di questo PC. | Il sito non ne tiene copia: per riaverlo rifai il passo. |
 
-I file originali (PDF, Excel, CSV) **non vengono mai salvati sul sito**: si leggono nel browser e al sito arrivano solo i dati che servono.
-
-**Archivio file.** Ogni file che trascini va anche sul sito per 90 giorni e resta nel browser di questo PC per 120 giorni dall'ultimo uso. Sotto la zona di trascinamento leggi chi ha caricato gli ultimi file di quella pagina e quando; con **Dall'archivio** riprendi un file tuo o di un collega senza ritrascinarlo. In [Archivio file](/archivio) vedi tutti i file sul sito (con chi li ha caricati e fino a quando restano), li riscarichi o li togli.
+**Archivio file.** I file (PDF, Excel, CSV) si leggono nel browser: tra i dati il sito tiene solo quelli che servono. Il file che trascini resta nel browser di questo PC per 120 giorni dall'ultimo uso e, di solito, va anche nell'archivio del sito per 90 giorni; fanno eccezione quelli della tabella qui sotto e i file oltre 25 MB, che restano solo sul PC. Sotto la zona di trascinamento leggi chi ha caricato gli ultimi file di quella pagina e quando; con **Dall'archivio** riprendi un file tuo o di un collega senza ritrascinarlo. In [Archivio file](/archivio) vedi tutti i file sul sito (con chi li ha caricati e fino a quando restano), li riscarichi o li togli.
 
 | File | Chi li vede sul sito |
 |---|---|
 | Fatture, forecast, Q8, Telepass, Area C, ZTL, RMPP, flotta | Chi può aprire la pagina da cui sono stati caricati |
 | 🔒 Riservati: costi del personale, anagrafica CDL, MOG, file GLS, consuntivo rimborsi, DPI | Solo il super admin e le persone che sceglie lui in Archivio file |
-| Telefoni (PIN e PUK) e Portali (credenziali) | Nessuno: i telefoni restano solo su questo PC, Portali da nessuna parte |
+| Telefoni (PIN e PUK), censimento SIM, somministrati (Query STD-SL), ZIP di Harmony | Nessuno: restano solo su questo PC |
+| Portali (credenziali), Anagrafica HR completa, registro dei certificati, Zucchetti GLS da compilare | Nessuno: non restano da nessuna parte |
 
 Dopo 90 giorni il file si cancella dal sito; restano i riepiloghi che ogni pagina ha salvato (totali, righe, fatture).
 
@@ -93,7 +92,7 @@ Il sito ti ferma solo quando c'è un errore vero:
 | [Fatture Amazon](/fatture-amazon) | ogni settimana | 1. Le fatture nuove le porta il giro del portale; a mano solo se ne manca una. Facoltativo: prendi le righe per il tuo file, in Importa PDF |
 | [Stima di metà mese](/costi/meta-mese) | il terzo lunedì del mese | 1. Verifica tracking fatta → 2. Presenze GLS Delivery → 3. Calcola la stima fino all'ultima domenica → 4. Scarica il foglio e copialo in Stima Costi_.xlsx |
 | [Costo del personale](/costi) | a chiusura del mese | 1. Anagrafica CDL al massimo di 3 mesi → 2. ADIT del mese prima → 3. Calcola e salva le stime STD e SIC. Facoltativi: file MOG di Adecco aggiornato, Teams ed Excel |
-| [Consuntivo costi](/costi/consuntivo) | quando arrivano ADIT e paga | 1. ADIT del mese → 2. Riconciliazione STD → 3. Costi del personale del mese dopo → 4. Riconciliazione SIC. Facoltativi: Report ore lavorate di Adecco, aggiornare i parametri (solo con l'ok di Alessandro) |
+| [Consuntivo costi](/costi/consuntivo) | quando arrivano ADIT e paga | 1. ADIT del mese → 2. Riconciliazione STD → 3. Costi del personale del mese dopo → 4. Riconciliazione SIC. Facoltativi: Report ore lavorate di Adecco, aggiornare i parametri (solo con l'ok del titolare) |
 
 ### Da telefono
 
@@ -112,7 +111,7 @@ Il mittente e i destinatari usati restano **solo su questo PC**, pronti per la v
 
 ### Il tour di benvenuto
 
-Al **primo accesso** (e ogni volta che un Admin ti cambia ruolo) il sito ti dà il benvenuto e ti propone un tour di circa 3 minuti: la Home con le cose da fare, il menu, una tappa per ogni sezione che puoi aprire, il **?** e il tuo account.
+Al **primo accesso** (e ogni volta che un Admin ti cambia ruolo) il sito ti dà il benvenuto e ti propone un tour di circa 3 minuti: la prima pagina, il menu, una tappa per ogni sezione che puoi aprire, il **?** e il tuo account.
 
 - **Inizia il tour**: le tappe illuminano il pezzo di pagina di cui parlano. Ti muovi con **Avanti** e **Indietro** (o con le frecce della tastiera).
 - **Più tardi** (o la ✕, o Esc): lo chiude e te lo ripropone al prossimo accesso.
@@ -138,7 +137,7 @@ In alto, accanto alla ricerca, il pulsante **✦ Chiedi** apre l'assistente: un'
 
 **Allegati.** Con la graffetta 📎 (o trascinando il file nella finestra) alleghi PDF, foto, Excel e CSV, fino a 3 MB: l'assistente li legge e risponde sul contenuto, per esempio "questo documento va bene per il Compliance Tool?".
 
-**Richieste di modifica.** Se scrivi cosa vorresti cambiare nel sito, l'assistente lo riassume e ti chiede se mandarlo: con un sì la richiesta, con gli allegati, finisce in [Richieste di modifica](/richieste), dove la legge Claude Code alla sessione di sviluppo. Le chiede il super admin; possono chiederle anche gli utenti scelti da lui (oggi Sara): le loro richieste arrivano al super admin come "da approvare", con un avviso, e lui le approva o le scarta con una nota. Chi l'ha chiesta riceve un avviso con l'esito.
+**Richieste di modifica.** Se scrivi cosa vorresti cambiare nel sito, l'assistente lo riassume e ti chiede se mandarlo: con un sì la richiesta, con gli allegati, finisce in [Richieste di modifica](/richieste), dove la legge Claude Code alla sessione di sviluppo. Le chiede il super admin; possono chiederle anche gli utenti scelti da lui: le loro richieste arrivano al super admin come "da approvare", con un avviso, e lui le approva o le scarta con una nota. Chi l'ha chiesta riceve un avviso con l'esito.
 
 Se non dici il mese, usa l'ultimo caricato e te lo dice. Esempi: "ferie residue a DER2", "chi ha più straordinari a DLO4 a ottobre", "quanto abbiamo speso di Q8 a DVN1", "anomalie presenze ancora aperte", "giacche taglia L in magazzino".
 

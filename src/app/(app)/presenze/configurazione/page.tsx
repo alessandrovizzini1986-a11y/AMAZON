@@ -16,7 +16,7 @@ import { DecidiSigla } from "./DecidiSigla";
 import { sintesiConfigurazione } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Configurazione presenze — FleetDSP" };
+export const metadata = { title: "Impostazioni delle presenze — FleetDSP" };
 
 /** Un numero della testa: tutto il riquadro porta alla sezione che lo spiega (un collegamento a una sezione chiusa la apre). */
 function Numero({ etichetta, valore, unita, sotto, href, porta }: { etichetta: string; valore: string; unita?: string; sotto?: React.ReactNode; href: string; porta: string }) {
@@ -52,7 +52,7 @@ export default async function ConfigurazionePresenzePage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         pagina="/presenze/configurazione"
-        title="Configurazione dei controlli"
+        title="Impostazioni delle presenze"
         subtitle="Referenti da salutare nei messaggi Teams, dispatcher esclusi dagli alert e codici della riga RIPOSO che giustificano il giorno. Le modifiche valgono dal prossimo controllo."
       />
 

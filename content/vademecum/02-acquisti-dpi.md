@@ -1,8 +1,8 @@
 ---
 title: "Acquisti DPI"
 order: 2
-category: "Acquisti"
-updated: "2026-10-27"
+category: "Persone"
+updated: "2026-12-24"
 ---
 
 Regola unica: **ogni ordine, su qualsiasi portale, diventa righe nel foglio `Ordini_bis` di Query_DPI.xlsx prima di chiudere la giornata.** Un ordine non registrato non esiste.
@@ -44,7 +44,7 @@ Un ordine con 5 taglie diverse = 5 righe, stessa DATA ORDINE e stesso N° ORDINE
 
 ## Giacenze nel sito: pagina Divise e DPI
 
-In **Strumenti → [Divise e DPI](/divise-dpi)** il sito tiene le giacenze di ogni station.
+In **Persone → [Divise e DPI](/divise-dpi)** il sito tiene le giacenze di ogni station.
 
 | Cosa | Come |
 |---|---|

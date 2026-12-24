@@ -66,7 +66,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
       const m = meseTutte ? s.perDs[k].find((x) => x.mese === meseTutte) ?? null : null, r = rotteDi(k), p = personeLette(k), f = furgoniLetti(k), g = giudizioDi(k, settQ), man = mancanoDi(k);
       return { ds: k, righe: [
         { nome: meseTutte ? `Margine di ${meseNome(meseTutte)}` : "Margine", valore: m && mesePieno(m) ? `${pct(m.marginePct) ?? "—"}` : m && m.margine !== null ? "≈ provvisorio" : null, dopo: m && mesePieno(m) ? eur(m.margine) : null },
-        { nome: "Rotte della settimana contro il forecast", valore: r ? conSegno(r.pct) : null, dopo: r ? `${num(r.rotte)} su ${num(r.forecast)}` : null },
+        { nome: "Rotte della settimana contro il forecast", valore: r ? conSegno(r.pct) : null, dopo: r ? `${num(r.rotte)} su ${num(r.forecast)}, tutti i tipi` : null },
         { nome: "Persone in forza", valore: p ? num(p.inForza) : null, dopo: man && man.mancano ? `mancano ${num(man.mancano)}` : null },
         { nome: "Furgoni che possono uscire", valore: f ? num(f.disponibili) : null, dopo: f && f.liberi !== null ? (f.liberi < 0 ? `mancano ${num(-f.liberi)}` : `${num(f.liberi)} liberi`) : null },
         { nome: settQ ? `Giudizio di Amazon, settimana ${sett(settQ)}` : "Giudizio di Amazon", valore: g?.giudizio ?? null, dopo: g && g.punteggio !== null ? `punteggio ${num(g.punteggio, g.punteggio % 1 ? 1 : 0)}` : null },
@@ -119,7 +119,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
     { nome: "Personale per rotta", periodo: periodoPers, formato: "euro2", verso: "basso", di: (k) => personeDi(k)?.persTotRotta ?? null, tutte: d.persone.persTotRotta, href: `/conto-economico?ds=${ds}#per-ds` },
     { nome: "Furgoni per rotta", periodo: periodoMezzi, formato: "euro2", verso: "basso", di: (k) => flottaDi(k)?.mezziRotta ?? null, tutte: d.mezzi.mezziRotta, href: `/conto-economico?ds=${ds}#per-ds` },
     { nome: "Costo per pacco consegnato", periodo: s.costoPacco?.mese ? meseNome(s.costoPacco.mese) : undefined, formato: "euro3", verso: "basso", di: (k) => s.costoPaccoDs[k]?.costoPacco ?? null, tutte: s.costoPacco?.costoPacco ?? null, href: `/costo-pacco?ds=${ds}` },
-    { nome: "Rotte contro il forecast", periodo: d.rotte ? `settimana in corso, ${ggmm(d.rotte.giorni[0])}–${ggmm(d.rotte.giorni.at(-1))}` : undefined, formato: "pct", verso: "alto", di: (k) => rotteDi(k)?.pct ?? null, tutte: d.rotte?.pct ?? null, href: "/portale-amazon#forecast" },
+    { nome: "Rotte contro il forecast", periodo: d.rotte ? `tutti i tipi insieme, settimana in corso, ${ggmm(d.rotte.giorni[0])}–${ggmm(d.rotte.giorni.at(-1))}` : undefined, formato: "pct", verso: "alto", di: (k) => rotteDi(k)?.pct ?? null, tutte: d.rotte?.pct ?? null, href: "/portale-amazon#forecast" },
     { nome: "Punteggio di Amazon", periodo: settQ ? `settimana ${sett(settQ)}` : undefined, formato: "numero1", verso: "alto", di: (k) => giudizioDi(k, settQ)?.punteggio ?? null, tutte: null, href: `/qualita-amazon?ds=${ds}` },
   ];
   const strisce: (RigaStriscia & { verso: "alto" | "basso" })[] = misure.map((m) => {
@@ -144,7 +144,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
 
   const frase = [
     !ultimo ? `${ds} non ha ancora un mese pieno: i numeri dei soldi qui sotto sono parziali.` : `A ${meseNome(ultimo.mese)} ${ds} ha reso ${ultimo.stato === "stima" ? "circa " : ""}${eur(ultimo.margine)} su ${eur(ultimo.ricavi)} di ricavi (${pct(ultimo.marginePct)})${postoMargine && postoMargine.su > 1 ? `: per margine è ${postoMargine.posto}ª su ${postoMargine.su}` : ""}.`,
-    r && r.pct !== null ? `Questa settimana le rotte sono ${r.pct === 0 ? "in linea con il forecast" : `${r.pct > 0 ? "sopra" : "sotto"} il forecast del ${pct(Math.abs(r.pct))}`}.` : null,
+    r && r.pct !== null ? `Questa settimana le rotte, tutti i tipi insieme, sono ${r.pct === 0 ? "in linea con il forecast" : `${r.pct > 0 ? "sopra" : "sotto"} il forecast del ${pct(Math.abs(r.pct))}`}.` : null,
     p ? `Ha ${num(p.inForza)} persone${f ? ` e ${num(f.disponibili)} furgoni che possono uscire` : ""}${man && man.mancano ? `; per le rotte previste mancano ${num(man.mancano)} persone` : ""}${f && f.liberi !== null && f.liberi < 0 ? `; nella settimana più carica mancano ${num(-f.liberi)} furgoni` : ""}.` : null,
     g?.giudizio ? `Amazon la giudica ${g.giudizio} (settimana ${sett(settQ!)}).` : null,
   ].filter(Boolean).join(" ");
@@ -162,7 +162,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
           guida={<Guida cosa="Ricavi meno costi della station nel suo ultimo mese pieno." da="Conto economico" come="Ricavi delle fatture della DS meno personale, furgoni, carburante, pedaggi, parcheggi e altri costi della DS nello stesso mese." perche="È il risultato del mese della station." />} />
         <NumeroGrande etichetta="Rotte della settimana contro il forecast" valore={r ? conSegno(r.pct) ?? "—" : null}
           info={r && d.rotte ? { stato: "parziale", periodo: `${r.giorni} ${r.giorni === 1 ? "giorno chiuso" : "giorni chiusi"}`, fonte: "giro del portale, Harmony e forecast" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte scaricate per questa station." }}
-          sotto={r ? <>{num(r.rotte)} rotte contro {num(r.forecast)} previste{d.rotte && d.rotte.pct !== null ? <> · tutte le station: {conSegno(d.rotte.pct)}</> : null}</> : "Si riempie dopo il giro del portale."} href="/portale-amazon#forecast" vai="Apri Rotte contro forecast"
+          sotto={r ? <>{num(r.rotte)} rotte contro {num(r.forecast)} previste, tutti i tipi insieme{d.rotte && d.rotte.pct !== null ? <> · tutte le station: {conSegno(d.rotte.pct)}</> : null}</> : "Si riempie dopo il giro del portale."} href="/portale-amazon#forecast" vai="Apri Rotte contro forecast"
           guida={<Guida cosa="Le rotte fatte dalla station nella settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da="Dati Amazon" come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
         <NumeroGrande etichetta="Persone in forza oggi" valore={p ? num(p.inForza) : null} info={p ? { stato: "definitivo", periodo: "oggi", fonte: `organico HR ${d.persone.versioneOrganico ?? "—"}, file dell'agenzia ${d.persone.versioneStd ?? "—"}` } : { stato: "mancante" }}
           sotto={p ? <>{num(p.sic)} SIC · {num(p.std)} STD{man ? (man.mancano === null ? " · senza previsione delle rotte" : man.mancano ? <> · per le rotte mancano {num(man.mancano)}</> : man.rinnovi ? <> · bastano, rinnovando almeno {num(man.rinnovi)} STD</> : " · bastano per le rotte previste") : null}</> : undefined}

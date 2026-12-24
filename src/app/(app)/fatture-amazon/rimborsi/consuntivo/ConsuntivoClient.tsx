@@ -75,7 +75,7 @@ export function ConsuntivoClient({ dopo }: { /** le pagine che usano questo file
   return (
     <div className="flex flex-col gap-5">
       <Dropzone riservato titolo="Consuntivo contabile" tipi={["consuntivo"]} aiuto="consuntivo.file" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
-        testo={<>Trascina il file della contabilità: <b>Outsourcing SOLITO del mese di …</b> (foglio SOLITO) o <b>MM_AA_FO_PER_VALERIO</b> (foglio Outsourcing). Il file non si salva: il sito tiene le somme per mese, DS, tipo di costo e fornitore, senza note e senza nomi di dipendenti.</>} />
+        testo={<>Trascina il file della contabilità: <b>Outsourcing SOLITO del mese di …</b> (foglio SOLITO) o <b>MM_AA_FO_PER_VALERIO</b> (foglio Outsourcing). Tra i dati il sito tiene le somme per mese, DS, tipo di costo e fornitore, senza note e senza nomi di dipendenti.</>} />
       {msg && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{msg}</p>}
       {fatto && (
         <div role="status" className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">

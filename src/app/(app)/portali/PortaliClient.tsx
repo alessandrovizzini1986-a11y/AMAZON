@@ -186,7 +186,7 @@ export function PortaliClient({ portali, superAdmin }: { portali: Portale[]; sup
 
       <section id="carica" className="flex scroll-mt-28 flex-col gap-2">
         <Dropzone compatta archivio={false} titolo="Trascina il file con il foglio Portali" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="portali.importa"
-          testo={<>Es. <code>Passaggio_Consegne_Mezzi.xlsx</code>, foglio Portali (colonne Portale, URL, Username, Password, Note). Il file si legge nel browser e non si salva; sul sito va solo la password cifrata.</>} />
+          testo={<>Es. <code>Passaggio_Consegne_Mezzi.xlsx</code>, foglio Portali (colonne Portale, URL, Username, Password, Note). Le password sul sito sono cifrate.</>} />
         <Messaggio e={esitoFile} />
         {attesa && confronto && (
           <div ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 text-sm outline-none">

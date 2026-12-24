@@ -170,7 +170,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
       {/* in fondo, in una riga: la pagina si apre per leggere, il file arriva una volta al mese (l'anteprima e l'esito vengono in vista da soli) */}
       <div id="std-carica" className="flex scroll-mt-28 flex-col gap-3">
         <Dropzone compatta riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
-          testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
+          testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Codici fiscali e indirizzi, che nel file ci sono, il sito non li salva.</>} />
         {msg && <p ref={esito} tabIndex={-1} role="status" className="scroll-mt-24 text-sm font-medium outline-none">{msg}</p>}
         {attesa && confronto && (
           <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">

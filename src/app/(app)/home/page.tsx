@@ -7,6 +7,7 @@ import { CaricoSettimane } from "@/components/CaricoSettimane";
 import { CodaDecisioni } from "@/components/CodaDecisioni";
 import { codaDecisioni } from "@/lib/coda";
 import { oggiRoma } from "@/lib/compliance/dati";
+import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
 import { bloccato, menuPer } from "@/components/navModel";
@@ -58,7 +59,7 @@ export default async function HomePage() {
     if (!cdl[0]) avvisi.push({ testo: "Nessuna anagrafica CDL caricata: la stima SIC non si può fare", href: "/costi/parametri#anagrafica", grave: true });
     // l'anagrafica vecchia è già il primo passo di «Chiusura costi»: qui solo a chi quel lavoro non lo vede
     else if (etaMesi(cdl[0].mese) > 3 && !visibili.some((p) => p.id === "costi-fine-mese")) avvisi.push({ testo: <>L&apos;anagrafica CDL più recente è del {it(cdl[0].mese)}: ha più di 3 mesi, chiedi a HR quella aggiornata</>, href: "/costi/parametri#anagrafica" });
-    if (mog[0] && (Date.now() - Date.parse(mog[0].versione)) / 864e5 > 40) avvisi.push({ testo: <>Il file MOG di Adecco è del {it(mog[0].versione)}: ha più di 40 giorni, chiedi quello aggiornato al referente dell'agenzia</>, href: "/costi/parametri#mog" });
+    if (mog[0] && (Date.now() - Date.parse(mog[0].versione)) / 864e5 > GIORNI_FILE_MOG) avvisi.push({ testo: <>Il file MOG di Adecco è del {it(mog[0].versione)}: ha più di {GIORNI_FILE_MOG} giorni, chiedi quello aggiornato al referente dell'agenzia</>, href: "/costi/parametri#mog" });
   }
   // telefoni da ritirare, contratti in scadenza, anagrafica dei costi e ROL ed ex festività per il super admin stanno nella
   // coda delle decisioni (stessi semafori dei Controlli): qui non si ripetono
@@ -115,7 +116,7 @@ export default async function HomePage() {
 
       {avvisiVisti.length > 0 && (
         <section aria-labelledby="avvisi" data-tour="avvisi">
-          <h2 id="avvisi" className="mb-3 scroll-mt-28 text-[19px] font-semibold">Avvisi<Guida cosa="Tre cose dei costi: una tariffa che sta per cambiare, l'anagrafica CDL che manca o ha più di 3 mesi, il file MOG di Adecco con più di 40 giorni." da="Costo del personale → Parametri: le tariffe, l'anagrafica CDL e il file MOG caricati nel sito." come="Si ricalcolano ogni volta che apri la pagina: rosso = urgente, giallo = da tenere d'occhio. L'anagrafica CDL vecchia, se vedi il lavoro «Chiusura costi», è il suo primo passo e qui non si ripete." perche="Per non scoprire una scadenza quando è già passata: «Apri» porta alla pagina dove si sistema." /></h2>
+          <h2 id="avvisi" className="mb-3 scroll-mt-28 text-[19px] font-semibold">Avvisi<Guida cosa={`Tre cose dei costi: una tariffa che sta per cambiare, l'anagrafica CDL che manca o ha più di 3 mesi, il file MOG di Adecco con più di ${GIORNI_FILE_MOG} giorni.`} da="Costo del personale → Parametri: le tariffe, l'anagrafica CDL e il file MOG caricati nel sito." come="Si ricalcolano ogni volta che apri la pagina: rosso = urgente, giallo = da tenere d'occhio. L'anagrafica CDL vecchia, se vedi il lavoro «Chiusura costi», è il suo primo passo e qui non si ripete." perche="Per non scoprire una scadenza quando è già passata: «Apri» porta alla pagina dove si sistema." /></h2>
           <ul className="flex flex-col gap-2">
             {avvisiVisti.map((a, i) => (
               <li key={i} className={`flex flex-wrap items-center justify-between gap-2 rounded-control px-4 py-3 text-sm ${a.grave ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>

@@ -8,6 +8,7 @@ import { leggiLavoratori } from "@/domain/presenze/lavoratori";
 import type { TrackingInput } from "@/domain/presenze/controlloSettimanale";
 import { consolidamentiPrevisti, controlloMog, daChiudere, lavoratoriGls, messaggioChiusuraMog, riepilogoMog, type ContrattoMog, type EsitoMog, type VariazioneMog } from "@/domain/mog/mog";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
+import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
@@ -63,7 +64,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   // consolidamenti previsti nei 3 mesi dopo questo (dal file PS: media 6 mesi oltre il MOG + 20 %)
   const limite = (() => { const d = new Date(Date.UTC(anno, mm + 2, 1)); return d.toISOString().slice(0, 10); })();
   const cons = consolidamentiPrevisti(mog.contratti, mese, mog.variazioni).filter((c) => stations.includes(c.station) && c.dal <= limite);
-  const vecchio = (Date.parse(finoA) - Date.parse(mog.versione)) / 864e5 > 40;
+  const vecchio = (Date.parse(finoA) - Date.parse(mog.versione)) / 864e5 > GIORNI_FILE_MOG;
 
   const teams = (st: string) => {
     const x = esiti.filter((e) => e.station === st && (e.stato === "A RISCHIO" || e.stato === "ZERO ORE"));
@@ -111,7 +112,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
           {visibili.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(visibili.length, "persona", "persone")}</td><td></td><td></td><td></td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.oreLavorate)))}</td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.assenzeRetribuite)))}</td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.computo)))}</td>{modo === "settimanale" && <><td></td><td></td></>}<td></td><td className="text-right font-mono">{h(r1(sommaDi(visibili, (e) => e.oreMancanti)))}</td><td></td><td className="text-right font-mono">{eur(sommaDi(visibili, (e) => e.costo))}</td></tr></tfoot>}
         </table></div>
       </details>
-      <p className="text-xs text-ink-muted">Computo = ore lavorate (Standard, Straordinario, Supplementare) + assenze retribuite (ferie, ROL, ExF, 104, permessi sindacali e altri) + permessi non retribuiti e assenze ingiustificate. Le ore di «Accordo» non contano: le paga l&apos;azienda e Adecco non le vede. Malattia e infortunio: ogni giorno da lunedì a sabato di un evento vale le ore di un giorno del monte ore, evento per evento (i giorni lavorati tra due malattie non sono malattia). Zero ore = contratto attivo nel file di Adecco e nessuna riga nel tracking: Adecco integra tutto il MOG. {modo === "settimanale" ? "A rischio = la proiezione a fine mese resta sotto il MOG di oltre 4 h: chiedi agli Ops di assegnare rotte." : "Non in file MOG = assunto dopo la chiusura payroll del file: MOG da chiedere a Erika. Su GLS = nel file MOG della station ma lavora su GLS Castel Maggiore (foglio GLS del tracking): il MOG si controlla sul tracking GLS e non entra nella stima Amazon."}</p>
+      <p className="text-xs text-ink-muted">Computo = ore lavorate (Standard, Straordinario, Supplementare) + assenze retribuite (ferie, ROL, ExF, 104, permessi sindacali e altri) + permessi non retribuiti e assenze ingiustificate. Le ore di «Accordo» non contano: le paga l&apos;azienda e Adecco non le vede. Malattia e infortunio: ogni giorno da lunedì a sabato di un evento vale le ore di un giorno del monte ore, evento per evento (i giorni lavorati tra due malattie non sono malattia). Zero ore = contratto attivo nel file di Adecco e nessuna riga nel tracking: Adecco integra tutto il MOG. {modo === "settimanale" ? "A rischio = la proiezione a fine mese resta sotto il MOG di oltre 4 h: chiedi agli Ops di assegnare rotte." : "Non in file MOG = assunto dopo la chiusura payroll del file: MOG da chiedere al referente dell'agenzia. Su GLS = nel file MOG della station ma lavora su GLS Castel Maggiore (foglio GLS del tracking): il MOG si controlla sul tracking GLS e non entra nella stima Amazon."}</p>
       {cons.length > 0 && <details>
         <summary className="cursor-pointer text-sm font-semibold">Consolidamenti previsti entro {it(limite.slice(0, 7))} ({cons.length})</summary>
         <p className="mt-1 text-xs text-ink-muted">Dal file MOG: la media delle ore retribuite degli ultimi 6 mesi supera il MOG di oltre il 20 %. Dal mese indicato il contratto può consolidarsi alla nuova % (monte ore più alto). Il controllo usa ancora la % attuale finché non arriva il file aggiornato.</p>
@@ -129,7 +130,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
         <h2 className="text-[19px] font-semibold">MOG somministrati STD — {modo === "settimanale" ? `proiezione a fine mese (dati al ${it(finoA)})` : `fine mese ${it(mese)}`}<Guida cosa="Per ogni station, quanti somministrati STD raggiungono le ore minime garantite dal contratto (MOG) e quanti no, con le ore che mancano e il costo dell'integrazione." da="I file di tracking STD delle station e il file MOG di Adecco caricato in Costo del personale → Parametri e anagrafica." come="Computo = ore lavorate (senza le ore di Accordo, che Adecco non vede) più assenze. Si confronta con le ore MOG del mese: a fine mese, se mancano ore, il costo è ore mancanti per la tariffa oraria. Durante il mese si usa la proiezione a fine mese: è a rischio chi resta sotto il MOG di oltre 4 ore." perche="Le ore sotto il MOG si pagano comunque: saperlo prima permette di assegnare rotte a chi è sotto." /></h2>
         <span className="text-xs text-ink-muted">file MOG del {it(mog.versione)} · tariffa {mog.tariffa.toLocaleString("it-IT")} €/h{mog.meseTariffa ? ` (ADIT ${it(mog.meseTariffa)})` : ""}</span>
       </div>
-      {vecchio && <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn">Il file MOG ha più di 40 giorni: chiedi a Erika il file aggiornato.</p>}
+      {vecchio && <p className="rounded-control bg-warn-soft px-4 py-2 text-sm text-warn">Il file MOG ha più di {GIORNI_FILE_MOG} giorni: chiedi il file aggiornato al referente dell&apos;agenzia.</p>}
       {modo === "finemese" && (() => {
         // titolare 20/12/2026: dopo l'invio Adecco scrive «questo te lo addebitiamo» e si rimedia mettendo ferie o assenze non
         // giustificate. Qui lo si vede prima: chi è sotto, di quante ore, e in quali giorni vuoti del tracking scriverle

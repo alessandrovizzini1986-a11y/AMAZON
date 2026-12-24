@@ -2,8 +2,8 @@ import type { StatoGiorno } from "@/domain/training/piano";
 import type { Tipo } from "@/domain/training/tipi";
 
 export const TIPO: Record<Tipo, { label: string; spiega: string; cls: string }> = {
-  tell: { label: "Tell", spiega: "Alessandro spiega", cls: "badge-info" },
-  show: { label: "Show", spiega: "Alessandro fa", cls: "badge-neutral" },
+  tell: { label: "Tell", spiega: "il tutor spiega", cls: "badge-info" },
+  show: { label: "Show", spiega: "il tutor fa", cls: "badge-neutral" },
   do: { label: "Do", spiega: "la stagista fa", cls: "badge-ok" },
   check: { label: "Check", spiega: "verifica", cls: "badge-warn" },
 };

@@ -103,7 +103,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     const senzaCfSoli = c0.soloA.filter((p) => p.cf.startsWith("?"));
     const usciti = c.soloA.filter((p) => inOrg.has(p.cf)), sconosciuti = c.soloA.filter((p) => !inOrg.has(p.cf));
     const assuntiDopo = c.soloB.filter((p) => (p.assunto ?? "") > fineB), senzaBusta = c.soloB.filter((p) => (p.assunto ?? "") <= fineB);
-    voceSic.push({ pagina: "Archivio buste → Recap", href: "/personale-buste/archivio?vista=recap", etichetta: `con una busta a ${nomeMese(mB)}`, valore: buste.length,
+    voceSic.push({ pagina: "Archivio buste → Persone in busta, mese per mese", href: "/personale-buste/archivio?vista=recap", etichetta: `con una busta a ${nomeMese(mB)}`, valore: buste.length,
       regola: "Cedolini SIC con importi nell'ultimo mese in archivio, tutte le station, GLS compreso. È un mese passato, non oggi.",
       pezzi: [
         { testo: "buste GLS (il file HR dell'organico non ha GLS)", valore: gls.length },
@@ -128,7 +128,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
           causa: "Nessun cedolino del mese per una persona in forza: aspettativa o assenza lunga senza paga, oppure cedolino non caricato.", azione: "Guarda la persona in Archivio buste: se lavora, manca la sua busta nel PDF del mese.", href: `/personale-buste/archivio?mese=${mB}&gruppo=SIC`,
           impatto: "Se lavora, manca il suo costo del mese; se è in aspettativa, va bene così." }),
       ] });
-  } else voceSic.push(voceMancante({ pagina: "Archivio buste → Recap", href: "/personale-buste/archivio?vista=recap", etichetta: mB ? `con una busta a ${nomeMese(mB)}` : "con una busta nel mese",
+  } else voceSic.push(voceMancante({ pagina: "Archivio buste → Persone in busta, mese per mese", href: "/personale-buste/archivio?vista=recap", etichetta: mB ? `con una busta a ${nomeMese(mB)}` : "con una busta nel mese",
     regola: mB ? "Non si può confrontare: manca il file HR con chi è in forza." : "Non si può confrontare: nell'archivio delle buste non c'è ancora nessun cedolino con gli importi." }, mB ? buste.length : null));
   // ROL ed ex festività da far godere (Controlli): un sottoinsieme, non un organico. La review lo leggeva come «SIC 364».
   // null = fuori dai mesi in cui si guarda (dicembre-marzo): non è un dato che manca. Una lettura fallita invece sì.

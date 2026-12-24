@@ -283,7 +283,7 @@ Due cose che invece **sono giuste**:
 
 **La regola.** Un driver non può lavorare più di **6 giorni di fila**. Il settimo deve essere riposo.
 
-**7 o più giorni di fila** è una violazione: va segnalata **subito ad Alessandro**, oltre che all'OS. Attenzione: i giorni si contano anche **a cavallo di due mesi**. Chi lavora dal 28 ottobre al 3 novembre ha fatto 7 giorni di fila, anche se in ogni mese ne vedi pochi.
+**7 o più giorni di fila** è una violazione: va segnalata **subito al titolare**, oltre che all'OS. Attenzione: i giorni si contano anche **a cavallo di due mesi**. Chi lavora dal 28 ottobre al 3 novembre ha fatto 7 giorni di fila, anche se in ogni mese ne vedi pochi.
 
 **«6° giorno di domenica»** è un'altra cosa: il driver ha lavorato 5 giorni più la domenica, quindi **6 giorni in tutto** nella settimana da lunedì a domenica, con un giorno di riposo in mezzo. Non sono 7. **Non è un errore**: è dentro la regola, ma è il limite. Per questo il sito ti prepara l'elenco: sai già chi sono senza doverli cercare a fine mese.
 
@@ -291,7 +291,7 @@ Due cose che invece **sono giuste**:
 |---|---|---|
 | 5 giorni lavorati, 2 di riposo | No | Niente |
 | 5 giorni + la domenica = 6 giorni | No, ma è il limite | Li trovi nell'elenco «6° giorno di domenica» |
-| 7 o più giorni di fila | **Sì** | Avvisi subito Alessandro e chiedi all'OS |
+| 7 o più giorni di fila | **Sì** | Avvisi subito il titolare e chiedi all'OS |
 
 **Come si conta «ha lavorato».** Un giorno conta come lavorato se c'è almeno un'ora in una delle quattro righe del lavoro. Un giorno di ferie o di malattia **interrompe** la fila.
 
@@ -302,7 +302,7 @@ Due cose che invece **sono giuste**:
           scelta("Un driver lavora dal 27 settembre al 3 ottobre compresi, senza riposi. Quanti giorni di fila sono?", ["3", "4, perché a settembre sono solo 4", "7, perché i giorni si contano anche a cavallo del mese"], 2, "27, 28, 29, 30 settembre + 1, 2, 3 ottobre = 7 giorni di fila. Il cambio di mese non interrompe la fila.")),
         g("c", scelta("Un driver lavora lunedì, martedì, giovedì, venerdì, sabato e domenica (riposo il mercoledì). Cosa fai?", ["Lo segnalo come violazione", "Niente da chiedere: è «6° giorno di domenica», dentro la regola. Lo trovo nell'elenco", "Chiedo all'OS di togliere la domenica"], 1, "Sei giorni lavorati su sette, con la domenica: è il limite, non un errore.")),
         g("d", scelta("Un driver lavora 4 giorni, poi ha un giorno di ferie, poi lavora altri 4 giorni. Quanti giorni di fila ha fatto al massimo?", ["9", "8", "4"], 2, "Il giorno di ferie non è un giorno lavorato: interrompe la fila. Le due file sono da 4 giorni.")),
-        g("e", scelta("Trovi un driver con 8 giorni di lavoro di fila. Chi avvisi?", ["Solo l'OS", "Subito Alessandro, e chiedo all'OS", "Nessuno fino a fine mese"], 1, "Sette o più giorni di fila vanno segnalati subito ad Alessandro, oltre alla richiesta all'OS.")),
+        g("e", scelta("Trovi un driver con 8 giorni di lavoro di fila. Chi avvisi?", ["Solo l'OS", "Subito il titolare, e chiedo all'OS", "Nessuno fino a fine mese"], 1, "Sette o più giorni di fila vanno segnalati subito al titolare, oltre alla richiesta all'OS.")),
       ],
     },
     {
@@ -323,7 +323,7 @@ Il sito confronta le due cose: quello che dice il tracking e quello che ha visto
 | **H** | Ha ore nel tracking, ma Amazon non lo vede e non c'è trasferta né spiegazione | Cosa ha fatto? |
 | **A** | Amazon lo vede in rotta, ma non è in nessun tracking della station | È un prestito, un nuovo assunto o un errore? |
 | **ORE** | Più di 10 ore lavorate in un giorno, o un numero impossibile (es. 78) | Di controllare le ore |
-| **ACC** | Un somministrato (STD) ha ore nella riga Accordo di domenica | La domenica è già pagata con maggiorazione: la cella va tolta. Non lo chiedi tu agli OS: lo controlla Alessandro |
+| **ACC** | Un somministrato (STD) ha ore nella riga Accordo di domenica | La domenica è già pagata con maggiorazione: la cella va tolta. Non lo chiedi tu agli OS: lo controlla il titolare |
 
 **Le spiegazioni che chiudono il caso.** Se quel giorno il driver non ha guidato ma ha fatto altro, l'OS lo scrive nella riga RIPOSO con una sigla: **MEZZI** o **SM** (spostamento mezzi), **UFF** (ufficio), **CORSO** o **FORMAZIONE**, **RESCUE**, **VM** (visita medica), oppure la sigla di un'altra station (prestito). Con una di queste sigle il sito non segnala niente.
 
@@ -424,7 +424,7 @@ Negli esercizi clicchi **la cella sbagliata** direttamente nel tracking. Se è t
 | Più di 10 pacchi, ma nel tracking è in MALATTIA | malattia batte lavorato | Niente |
 | Trasferta 1 con 4 ore o meno | trasferta non dovuta | Chiedi di toglierla |
 | Un numero impossibile (78) o più di 10 ore in un giorno | **ORE** | Chiedi di controllare |
-| Sette giorni lavorati di fila | violazione | Avvisi Alessandro e chiedi all'OS |
+| Sette giorni lavorati di fila | violazione | Avvisi il titolare e chiedi all'OS |
 
 Ricorda: **SB, L1, R** non spiegano niente. Sono turni e riposi.
 
@@ -452,8 +452,8 @@ Negli esercizi clicchi **una cella del giorno** che chiederesti all'OS. Va bene 
           cella(TROVA_GIORNO, trk("Bianchi Luca", "CTI FT", { Standard: riga(8, 8, 8, 78, 7, _, _), RIPOSO: riga(_, _, _, _, _, "R", "R"), Trasferta: riga(1, 1, 1, 1, 1, 0, 0) }, { amazon: riga(135, 140, 129, 137, 131, _, _) }), ["*|3"], "Giovedì nella riga Standard c'è 78: in un giorno non è possibile, è un errore di battitura (forse 7,8). Si chiede all'OS di correggere."),
           cella(TROVA_GIORNO, trk("Verdi Anna", "CTI FT", { Standard: riga(8, 8, 8, 8, 7, _, _), Straordinario: riga(_, 4, _, _, _, _, _), RIPOSO: riga(_, _, _, _, _, "R", "R"), Trasferta: riga(1, 1, 1, 1, 1, 0, 0) }, { amazon: riga(132, 160, 128, 141, 136, _, _) }), ["*|1"], "Martedì ha 8 ore di Standard più 4 di Straordinario: 12 ore in un giorno. Oltre le 10 ore al giorno si chiede sempre all'OS di controllare.")),
         g("h",
-          { ...scelta("Guarda la settimana: ha lavorato tutti e sette i giorni. Cosa fai?", ["Niente: 42 ore sono dentro il tetto dell'Accordo", "È il 6° giorno di domenica: è al limite ma va bene", "È una violazione: 7 giorni di fila. Avviso Alessandro e chiedo all'OS"], 2, "Le ore tornano (42), ma i giorni no: sette giorni di fila superano il massimo di 6. Si avvisa subito Alessandro e si chiede all'OS."), tracking: trk("Moretti Ivo", "CTI FT", { Standard: riga(6, 6, 6, 6, 6, 6, 3), Accordo: riga(_, _, _, _, _, _, 3), Trasferta: riga(1, 1, 1, 1, 1, 1, 1) }, { amazon: riga(110, 118, 121, 109, 115, 120, 112) }) },
-          { ...scelta("Guarda la settimana: 5 giorni più la domenica, riposo il sabato. Cosa fai?", ["È una violazione: avviso Alessandro", "È il 6° giorno di domenica: 6 giorni in tutto, è al limite ma va bene. Non chiedo niente", "Chiedo all'OS di togliere la domenica"], 1, "Ha lavorato 6 giorni su 7 con un riposo in mezzo: è il 6° giorno di domenica, dentro la regola. Lo trovi nell'elenco, non è una richiesta."), tracking: trk("Serra Gaia", "CTI FT", { Standard: riga(7, 7, 7, 7, 7, _, 4), Accordo: riga(_, _, _, _, _, _, 3), RIPOSO: riga(_, _, _, _, _, "R", _), Trasferta: riga(1, 1, 1, 1, 1, 0, 1) }, { amazon: riga(125, 131, 128, 119, 133, _, 121) }) }),
+          { ...scelta("Guarda la settimana: ha lavorato tutti e sette i giorni. Cosa fai?", ["Niente: 42 ore sono dentro il tetto dell'Accordo", "È il 6° giorno di domenica: è al limite ma va bene", "È una violazione: 7 giorni di fila. Avviso il titolare e chiedo all'OS"], 2, "Le ore tornano (42), ma i giorni no: sette giorni di fila superano il massimo di 6. Si avvisa subito il titolare e si chiede all'OS."), tracking: trk("Moretti Ivo", "CTI FT", { Standard: riga(6, 6, 6, 6, 6, 6, 3), Accordo: riga(_, _, _, _, _, _, 3), Trasferta: riga(1, 1, 1, 1, 1, 1, 1) }, { amazon: riga(110, 118, 121, 109, 115, 120, 112) }) },
+          { ...scelta("Guarda la settimana: 5 giorni più la domenica, riposo il sabato. Cosa fai?", ["È una violazione: avviso il titolare", "È il 6° giorno di domenica: 6 giorni in tutto, è al limite ma va bene. Non chiedo niente", "Chiedo all'OS di togliere la domenica"], 1, "Ha lavorato 6 giorni su 7 con un riposo in mezzo: è il 6° giorno di domenica, dentro la regola. Lo trovi nell'elenco, non è una richiesta."), tracking: trk("Serra Gaia", "CTI FT", { Standard: riga(7, 7, 7, 7, 7, _, 4), Accordo: riga(_, _, _, _, _, _, 3), RIPOSO: riga(_, _, _, _, _, "R", _), Trasferta: riga(1, 1, 1, 1, 1, 0, 1) }, { amazon: riga(125, 131, 128, 119, 133, _, 121) }) }),
       ],
     },
     {
@@ -514,7 +514,7 @@ Ripasso veloce delle regole:
         g("b", riparto("CTI PT 32H", "Un part time da 32 ore", 43, true), riparto("CTI PT 24H", "Un part time da 24 ore", 45, true), riparto("CTI PT 20H", "Un part time da 20 ore", 42, true)),
         g("c", scelta("Un full time ha lavorato 40 ore: Standard 40, Straordinario 0. Cosa chiedi all'OS?", ["Niente, è giusto", "Di spostare 1 ora dallo Standard allo Straordinario", "Di togliere 1 ora"], 1, "Lo Standard di un full time si ferma a 39: l'ora in più va nello Straordinario."),
           scelta("Un full time ha 39 ore di Standard da lunedì a sabato e poi lavora la domenica 8 ore, scritte in Standard. Cosa chiedi all'OS?", ["Di spostare tutte le 8 ore della domenica nello Straordinario", "Niente, è giusto", "Di mettere 3 ore in Accordo e 5 in Straordinario"], 0, "Fatte le 39 ore di Standard, il resto va tutto in Straordinario: le 8 ore della domenica non si dividono con l'Accordo.")),
-        g("d", scelta("Un driver lavora dal 30 novembre al 6 dicembre compresi. Cosa fai?", ["Niente: in ogni mese sono pochi giorni", "È una violazione (7 giorni di fila): avviso Alessandro e chiedo all'OS", "Lo metto nell'elenco «6° giorno di domenica»"], 1, "30 novembre + dall'1 al 6 dicembre = 7 giorni di fila. La fila si conta anche a cavallo del mese.")),
+        g("d", scelta("Un driver lavora dal 30 novembre al 6 dicembre compresi. Cosa fai?", ["Niente: in ogni mese sono pochi giorni", "È una violazione (7 giorni di fila): avviso il titolare e chiedo all'OS", "Lo metto nell'elenco «6° giorno di domenica»"], 1, "30 novembre + dall'1 al 6 dicembre = 7 giorni di fila. La fila si conta anche a cavallo del mese.")),
         g("e", scelta("Amazon vede un driver con 120 pacchi il 12 del mese. Nel tracking il 12 ha 8 ore di MALATTIA e nessuna ora di lavoro. Cosa succede?", ["È un −1 da chiedere all'OS", "Non si segnala: malattia batte lavorato", "Si toglie la malattia"], 1, "Se il tracking dice malattia e Amazon lo vede in rotta, non è un errore di compilazione: non si segnala in questo controllo.")),
         g("f", scelta("Un somministrato (STD) ha 3 ore nella riga Accordo di domenica. Che simbolo compare e perché?", ["+1, perché manca la rotta", "ACC, perché la domenica è già pagata con maggiorazione e quella cella va tolta", "ORE, perché ha lavorato troppo"], 1, "ACC: per i somministrati la domenica non va nella riga Accordo.")),
         g("g", scelta("Un driver ha 6 ore nel tracking, la trasferta a 1, e su Amazon 0 pacchi. Nella riga RIPOSO c'è scritto «SB». Cosa fai?", ["Niente: SB spiega la giornata", "Chiedo all'OS cosa ha fatto: SB è un turno, non una spiegazione", "Tolgo io la trasferta"], 1, "SB non è una spiegazione valida: resta un +1 da chiedere. E il tracking non lo correggi tu.")),

@@ -141,7 +141,7 @@ In una riga sola: **mese intero = totale ÷ giorno della stima × giorni del mes
 | **STD** | Tutte, **con** la riga STANDARD | Adecco fattura ogni ora lavorata |
 | **GLS** | Dipendenti e somministrati insieme | È un appalto solo |
 
-**La cella accanto.** Vicino a ogni mese intero c'è una cella con «÷ 3 × 4»: è un secondo conto che usa Alessandro. Non toccarla.
+**La cella accanto.** Vicino a ogni mese intero c'è una cella con «÷ 3 × 4»: è un secondo conto che usa il titolare. Non toccarla.
 
 **Quanto è affidabile.** La stima immagina che il resto del mese vada come la prima parte. Se nei primi giorni c'è stato un festivo o un picco di lavoro, il mese intero esce un po' alto; se nel finale ci sarà un picco, esce basso. Se sai una cosa così, scrivila quando avvisi che la stima è pronta.
 

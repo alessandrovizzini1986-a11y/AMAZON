@@ -1,8 +1,8 @@
 ---
 title: "Costo per pacco e portale Amazon"
 order: 20
-category: "Fatture"
-updated: "2026-12-11"
+category: "Amazon"
+updated: "2026-12-24"
 ---
 
 Quanto ci costa consegnare un pacco Amazon, per DS, per driver e per periodo, con ricavo e margine per pacco. La pagina è in [Amazon → Costo per pacco](/costo-pacco). I pacchi vengono dal portale Amazon (logistics.amazon.it), i costi dal [Conto economico](/conto-economico), i ricavi e le rotte dalle fatture Amazon: niente da inserire due volte.
@@ -15,7 +15,7 @@ I dati del portale li scarica il sito, con un solo preferito. Tutto è in [Amazo
 2. Accedi a logistics.amazon.it con il tuo account (password e 2FA restano solo lì).
 3. Sulla pagina del portale premi il preferito: si apre una finestra del sito che scarica da sola quello che manca (pacchi, DNR, rotte, qualità e sicurezza, rotte di oggi, fatture nuove). Tieni aperte tutte e due le finestre finché non dice «Giro finito».
 
-I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare). Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: il giro di ogni giorno li salva prima che spariscano. Alle 14 il sito ricorda il giro (campanella e telefono); se l'ultimo giro ha 7 giorni o più arriva anche il promemoria della sera, e oltre 14 giorni si accende il semaforo «Dati del portale Amazon da riestrarre» nei [Controlli](/controlli). Un vecchio file dell'estrattore (`amazon_portale_….json`) si può ancora caricare in fondo a [Dati Amazon](/portale-amazon#file).
+I nomi dei driver restano solo nell'anagrafica dei driver (pagine del titolare). Il portale tiene i dati per driver circa 53 settimane e le rotte circa 92 giorni: il giro di ogni giorno li salva prima che spariscano. Alle 14 il sito ricorda il giro (campanella e telefono); se l'ultimo giro ha 7 giorni o più arriva anche il promemoria della sera, e oltre 14 giorni si accende il semaforo «Giro del portale Amazon da rifare» nei [Controlli](/controlli). Un vecchio file dell'estrattore (`amazon_portale_….json`) si può ancora caricare in fondo a [Dati Amazon](/portale-amazon#file).
 
 **Le pagine**
 
@@ -50,7 +50,7 @@ Ogni titolo di colonna ha la sua «i»: cosa si legge, come si calcola, da dove 
 **Dove compaiono i dati del portale negli altri posti del sito**
 
 - [Cruscotto](/cruscotto): costo, ricavo e margine per pacco dell'ultimo mese completo, con il dettaglio per DS.
-- [Controlli](/controlli): «Dati del portale Amazon da riestrarre» e «Driver con DNR in salita».
+- [Controlli](/controlli): «Giro del portale Amazon da rifare» e «Driver con DNR in salita».
 - [Telematica → Il mese](/telematica/mese): pacchi e pacchi a km per furgone (abbinando l'autista del giorno al driver del portale).
 - Presenze e Giornata della telematica: nei giorni senza CSV «Addetti alla consegna» si usano i pacchi del portale (lo dicono gli avvisi).
 - [Caricamenti del mese](/caricamenti): la voce «Portale Amazon», da aggiornare ogni settimana.
@@ -61,7 +61,7 @@ Dalle fatture: km rimborsati (righe FuelAllowance) ÷ rotte fatturate, per DS e 
 
 **Errori tipici**
 
-- Estrarre solo l'ultima settimana: DNR e resi della settimana prima restano quelli non ancora assestati. Estrai sempre 4 settimane.
-- Lasciar passare più di due mesi: le rotte più vecchie spariscono dal portale.
+- Saltare il giro per giorni: DNR e resi delle ultime settimane restano quelli non ancora assestati. Quante settimane rileggere lo decide il sito, a ogni giro.
+- Lasciar passare più di due mesi senza giro: le rotte più vecchie spariscono dal portale.
 - Confrontare i pacchi a rotta di DLO2, DLO4 o DVN1 con le altre DS: hanno molte rotte brevi.
 - Leggere il margine di un periodo con «fatture da arrivare»: il ricavo è incompleto, per questo il sito non lo mostra.

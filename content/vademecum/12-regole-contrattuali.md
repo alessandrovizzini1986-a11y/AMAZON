@@ -1,7 +1,7 @@
 ---
 title: "Regole contrattuali per i controlli"
 order: 12
-category: "Riferimenti"
+category: "Persone"
 updated: "2026-12-24"
 ---
 
@@ -12,7 +12,7 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 | Regola | Valore | Controllo che fai | Fonte |
 |---|---|---|---|
 | Orario ordinario driver (regime di discontinuità) | 42 h/settimana; max 8h24/giorno + 30' pausa non retribuita; su max 6 giorni; conguagliabile su 4 settimane. Dal luglio 2027: 41 h e 8h12 | Riga Standard > 8h24 in un giorno = errore di split. Ore della settimana > 42 senza riga Straordinario = segnalazione | Accordo art. 4; CCNL art. 11 c.1, 11 quinquies c.2 |
-| Straordinario, limiti | Max 2 h/giorno, 12 h/settimana, 165 h/anno (fino a 250 con banca ore) | Contatore straordinario per driver da inizio anno: a 150 h avvisa Alessandro | CCNL art. 13 c.1, c.9 |
+| Straordinario, limiti | Max 2 h/giorno, 12 h/settimana, 165 h/anno (fino a 250 con banca ore) | Contatore straordinario per driver da inizio anno: a 150 h avvisa il titolare | CCNL art. 13 c.1, c.9 |
 | Straordinario, maggiorazioni viaggianti | Feriale e sabato oltre orario: +30%. Domenica: +50% entro orario, +65% oltre. Festivi: +50% | Categorie della stima costi (sezione 8) | CCNL art. 13 c.6, art. 12 c.4; Accordo art. 22f |
 | Supplementare part time | Solo nei giorni/ore non previsti dal contratto; +18%; max 30% annuo della prestazione concordata, oltre +40%. Di sabato si applicano le maggiorazioni dello straordinario | Contatore supplementare per driver da inizio anno / ore contratto annue; sopra 30% cambia la maggiorazione | CCNL art. 56 c.16-17 |
 | Part time, minimi | Min 20 h/settimana; prestazione giornaliera min 4 h, continuativa fino a 6 h; variazioni comunicate con 7 giorni di preavviso | Riga Standard < 4 h su un PT = anomalia | CCNL art. 56 c.4-5, c.12 |
@@ -24,10 +24,10 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 | Semifestivi 24 e 31 dicembre | Per Amazon si lavora la giornata intera, solo volontari, pagata con maggiorazione festiva (+ straordinario se oltre orario) | A dicembre: chi lavora quei giorni deve stare in MAGG 50% | Accordo art. 10 |
 | Ferie | 22 giorni/anno; il sabato non è giorno lavorativo ai fini ferie; anno di ingresso/uscita per dodicesimi | Residui ferie nel Report Ferie vs tracking | CCNL art. 24 |
 | ROL ed ex festività | 4 festività abolite (art. 14) + 4,5 giorni di permesso retribuito per i viaggianti (art. 11 c.11); ROL ed ex festività dell'anno vanno fatti godere entro il 31 marzo dell'anno dopo; quelli non goduti si pagano nella busta di aprile (paga del 27 aprile, LUL di marzo) | A dicembre: ROL ed ex festività residui > 0 = da far godere entro marzo, altrimenti a payroll vanno pagati ad aprile | CCNL art. 14, art. 11 c.11 |
-| Permessi | 20 h/anno a richiesta (10 retribuite per visite ed esami); lutto 3 gg (4 se fuori provincia) | Permessi oltre 20 h = verifica con Alessandro | CCNL art. 20 |
+| Permessi | 20 h/anno a richiesta (10 retribuite per visite ed esami); lutto 3 gg (4 se fuori provincia) | Permessi oltre 20 h = verifica con il titolare | CCNL art. 20 |
 | Malattia a ridosso del riposo | Dal 4° evento nell'anno che inizia il giorno prima/dopo un giorno non lavorativo, i primi 3 giorni si possono pagare meno: 75%, 50%, 25%, poi 0. **Non scatta da sola**: serve una verifica in azienda con i sindacati del territorio, quindi vale solo nelle sedi dove l'ufficio paghe la applica. Altrove pagare per intero è giusto. Non vale per ricoveri e prognosi iniziale ≥ 7 giorni | Quali casi verificare lo dice [Controlli sulle buste → Carenza](/personale-buste/controlli?vista=carenza&station=tutte) (solo per il titolare) | CCNL art. 54 bis |
 | Malattia: chi paga | Primi 3 giorni di ogni evento (carenza): l'INPS non paga, li paga l'azienda al 100% (meno solo nelle sedi dove l'ufficio paghe applica la riduzione, vedi sopra). Dal 4° giorno l'INPS paga il 50% (66,66% dal 21°), anticipato in busta e recuperato; l'azienda integra la differenza. Per questo costano di più tanti eventi brevi che una malattia lunga | Soldi → Costo del personale → Costo della malattia: classifica per persona dal payroll (voci "Carenza malattia…", "Integr.malattia") | INPS; CCNL art. 63 |
-| Comporto malattia | 245 giorni di calendario (anzianità ≤ 5 anni), 365 oltre | Assenze lunghe: segnala a Erika / payroll | CCNL art. 63 |
+| Comporto malattia | 245 giorni di calendario (anzianità ≤ 5 anni), 365 oltre | Assenze lunghe: segnala a payroll | CCNL art. 63 |
 | Ritiro patente | Il driver deve comunicarlo subito per iscritto; conservazione del posto 6 mesi senza retribuzione | Ore su un driver con patente ritirata = blocco | CCNL art. 31 |
 
 **Perché le ore da 39 al tetto sono assorbite.** Il driver prende la diaria (indennità di trasferta) per ogni giorno lavorato: per questo l'Accordo non le fa pagare come straordinario. Nel tracking stanno nella riga Accordo.
@@ -70,7 +70,7 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 | Parcheggi a pagamento in servizio: a carico azienda | Coerente con RMPP e parcheggi mai addebitati | Accordo art. 19 |
 | Il driver risponde delle contravvenzioni imputabili a negligenza; se azienda e driver fanno opposizione insieme, i costi sono aziendali | Base del campo IMPUTABILE / Non imputabile | CCNL art. 30 c.3-4 |
 
-**Danni ai mezzi (per il check trimestrale, oggi in carico ad Alessandro)**
+**Danni ai mezzi (per il check trimestrale, oggi in carico al titolare)**
 
 | Regola | Fonte |
 |---|---|
@@ -84,7 +84,7 @@ Due fonti: il **CCNL Logistica, Trasporto merci e Spedizione** del 06/12/2024 e 
 
 Solo per il titolare. Tutti i cedolini caricati (SIC e STD), persona per persona: scegli il mese, SIC o STD e la station, oppure cerca un nome o un codice in tutti i mesi. Aprendo un cedolino vedi **tutte le righe** (voce, ore o giorni, importo unitario, competenze, trattenute) divise in voci retributive, trattenute previdenziali, imposta del mese, addizionali e imposta sul TFR; poi i totali, gli elementi della retribuzione, i ratei di ferie, ROL ed ex festività e il **calendario** del mese di lavoro. In alto i mesi della stessa persona, per passare da una busta all'altra. "Totali per voce" somma ogni voce su tutto il mese; "Scarica Excel" dà l'elenco mostrato. I cedolini segnati **da controllare** sono quelli in cui la somma delle righe lette non coincide con i totali: vanno guardati sul PDF. I PDF non si conservano e non vanno ricaricati: i dati restano nel sito.
 
-**Recap dalle buste** (pulsante "Recap: persone per mese"): per SIC e STD, station per station e mese per mese, quante persone hanno avuto una busta, chi è entrato e uscito nel mese e il totale delle competenze, con la media dei mesi. Gli stessi numeri compaiono nel Cruscotto, nella "i" delle persone SIC e STD.
+**Persone in busta, mese per mese** (il pulsante ha lo stesso nome): per SIC e STD, station per station e mese per mese, quante persone hanno avuto una busta, chi è entrato e uscito nel mese e il totale delle competenze, con la media dei mesi. Gli stessi numeri compaiono nel Cruscotto, nella "i" delle persone SIC e STD.
 
 ### Anagrafica HR completa ([/personale-buste/anagrafica](/personale-buste/anagrafica))
 

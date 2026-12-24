@@ -108,7 +108,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
           guida={<Guida cosa="L'imponibile delle fatture Amazon del mese in corso, fino all'ultimo giorno fatturato." da="Fatturato" come="Somma delle righe di fattura del mese. Il confronto è con il mese prima negli stessi giorni, non con il mese intero." perche="Dice a che punto è il mese senza aspettare la fine." />} />
         <NumeroGrande etichetta="Rotte della settimana contro il forecast" valore={d.rotte ? `${(d.rotte.pct ?? 0) > 0 ? "+" : ""}${pct(d.rotte.pct) ?? "—"}` : null}
           info={d.rotte ? { stato: "parziale", periodo: `${ggmm(d.rotte.giorni[0])}–${ggmm(d.rotte.giorni.at(-1))}`, fonte: "giro del portale, Harmony e forecast" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte scaricate." }}
-          sotto={d.rotte ? <>{num(d.rotte.rotte)} rotte contro {num(d.rotte.forecast)} previste, negli stessi giorni</> : "Si riempie dopo il giro del portale."}
+          sotto={d.rotte ? <>{num(d.rotte.rotte)} rotte contro {num(d.rotte.forecast)} previste, negli stessi giorni, tutti i tipi insieme</> : "Si riempie dopo il giro del portale."}
           href="/portale-amazon#forecast" vai="Apri Rotte contro forecast"
           guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da="Dati Amazon" come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
         <NumeroGrande etichetta="Decisioni che aspettano te" valore={dec ? num(dec.totale) : null}

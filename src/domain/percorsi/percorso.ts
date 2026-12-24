@@ -1,5 +1,6 @@
 import { percorsoMenu } from "@/components/navModel";
 import type { GiornoFile } from "@/domain/gls/fileGls";
+import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import type { OreSalvate } from "@/domain/presenze/oreSalvate";
 import type { StatoElaborazione } from "@/domain/telepass/elaborazione";
 
@@ -82,9 +83,6 @@ export function percorsoFileGls(giorni: readonly GiornoFile[]): Percorso {
   };
 }
 
-/** Il file MOG di Adecco è recente: meno di 40 giorni, la stessa soglia dell'avviso «file MOG vecchio». */
-const GIORNI_MOG = 40;
-
 /** Costi, giorno di chiusura del mese M. `mogVersione` = data del file MOG più recente (AAAA-MM-GG). */
 export function percorsoCostiFineMese(x: { mese: string; oggi: string; anagraficaEtaMesi: number | null; aditMesePrec: boolean; mogVersione: string | null; stimaStd: boolean; stimaSic: boolean }): Percorso {
   return {
@@ -92,7 +90,7 @@ export function percorsoCostiFineMese(x: { mese: string; oggi: string; anagrafic
     passi: stati([
       { id: "anagrafica", titolo: "Anagrafica CDL aggiornata (al massimo 3 mesi)", href: "/costi/parametri#anagrafica", fatto: x.anagraficaEtaMesi !== null && x.anagraficaEtaMesi <= 3, nota: x.anagraficaEtaMesi === null ? "nessuna anagrafica caricata" : x.anagraficaEtaMesi > 3 ? `ha ${x.anagraficaEtaMesi} mesi: chiedi a HR quella nuova` : undefined },
       { id: "adit", titolo: "ADIT del mese precedente caricato (tariffe STD)", href: "/costi/consuntivo#carica", fatto: x.aditMesePrec },
-      { id: "mog", titolo: "File MOG di Adecco aggiornato", href: "/costi/parametri#mog", facoltativo: true, fatto: !!x.mogVersione && giorniTra(x.mogVersione, x.oggi) < GIORNI_MOG, nota: x.mogVersione ? `del ${it(x.mogVersione)}` : "nessun file caricato" },
+      { id: "mog", titolo: "File MOG di Adecco aggiornato", href: "/costi/parametri#mog", facoltativo: true, fatto: !!x.mogVersione && giorniTra(x.mogVersione, x.oggi) < GIORNI_FILE_MOG, nota: x.mogVersione ? `del ${it(x.mogVersione)}` : "nessun file caricato" },
       { id: "stima-std", ...PASSO.stimaCosti(x.mese), fatto: x.stimaStd },
       { id: "stima-sic", titolo: "Salva la stima SIC (busta del 27)", href: `/costi/fine-mese?mese=${x.mese}`, fatto: x.stimaSic },
       { id: "teams", titolo: "Manda il testo in Teams e scarica l'Excel", href: `/costi/fine-mese?mese=${x.mese}`, fatto: false, facoltativo: true },
@@ -110,7 +108,7 @@ export function percorsoConsuntivo(x: { mese: string; aditMese: boolean; reportO
       { id: "ric-std", titolo: "Leggi e salva la riconciliazione STD", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricStd },
       { id: "payroll", titolo: "Carica il payroll del mese dopo (Costi del personale PS, dopo il 27)", href: "/costi/consuntivo#carica", fatto: x.payrollMeseSucc },
       { id: "ric-sic", titolo: "Leggi e salva la riconciliazione SIC", href: `/costi/consuntivo?mese=${x.mese}`, fatto: x.ricSic },
-      { id: "parametri", titolo: "Aggiorna i parametri (solo con l'ok di Alessandro)", href: `/costi/consuntivo?mese=${x.mese}`, fatto: false, facoltativo: true },
+      { id: "parametri", titolo: "Aggiorna i parametri (solo con l'ok del titolare)", href: `/costi/consuntivo?mese=${x.mese}`, fatto: false, facoltativo: true },
     ]),
   };
 }

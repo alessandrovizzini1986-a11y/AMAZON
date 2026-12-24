@@ -1,3 +1,4 @@
+import { fmtDateTime } from "@/lib/format";
 import { Guida } from "@/components/Guida";
 import type { RunRiga } from "./dati";
 import { MESI } from "@/domain/telepass/comune";
@@ -22,7 +23,7 @@ export function Storico({ runs, etichettaRighe }: { runs: RunRiga[]; etichettaRi
                 {conVoci && <td className="font-mono">{areaC(r) === null ? "—" : eur(areaC(r)!)}</td>}
                 <td className="text-xs">{Object.entries(r.totali).map(([st, w]) => `${st} ${eur(Object.values(w).reduce((a, b) => a + b, 0))}`).join(" · ")}</td>
                 <td className={r.anomalie ? "font-semibold text-warn" : "text-ok"}>{r.anomalie}</td>
-                <td className="text-xs text-ink-muted">{r.nomeFile}</td><td>{r.eseguitoDa}</td><td>{new Date(r.eseguitoIl).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</td>
+                <td className="text-xs text-ink-muted">{r.nomeFile}</td><td>{r.eseguitoDa}</td><td>{fmtDateTime(r.eseguitoIl)}</td>
               </tr>
             ))}
           </tbody>

@@ -4,7 +4,7 @@ import { GLOSSARIO } from "../src/content/glossario";
 
 export function glossarioMd(oggi: string) {
   const temi = [...new Set(GLOSSARIO.map((g) => g.tema))];
-  const righe = [`---`, `title: "Glossario"`, `order: 18`, `category: "Base"`, `updated: "${oggi}"`, `---`, ``,
+  const righe = [`---`, `title: "Glossario"`, `order: 18`, `category: "Il sito"`, `updated: "${oggi}"`, `---`, ``,
     `Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle sottolineate a puntini mostrano la spiegazione al passaggio del mouse e portano qui.`, ``];
   for (const t of temi) {
     righe.push(`### ${t}`, ``, `| Sigla | Significato | In pratica |`, `|---|---|---|`);

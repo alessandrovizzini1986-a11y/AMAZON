@@ -45,6 +45,7 @@ export const GLOSSARIO: VoceGlossario[] = [
   { sigla: "Tracking", nome: "Fogli presenze delle station", spiega: "I file con ore e giornate di ogni autista, SIC e STD separati: base delle stime dei costi.", tema: "Persone e costi" },
   { sigla: "Badgebox", nome: "Timbrature GLS", spiega: "L'app con cui il personale GLS timbra: il sito la confronta con le presenze per trovare chi non timbra.", tema: "Persone e costi" },
   { sigla: "Teste", nome: "Persone", spiega: "Numero di persone (per contratto o station), da non confondere con le ore o le giornate.", tema: "Persone e costi" },
+  { sigla: "OS", nome: "Operation Supervisor", spiega: "Chi segue una station e ne corregge il tracking. Nei testi si trova anche «Ops» o «operations»: sono le stesse persone.", tema: "Persone e costi" },
   { sigla: "fatt_2026", nome: "Foglio delle righe di fattura Amazon", spiega: "Nel file AGGREGATO: una riga per ogni riga delle fatture Amazon, con DS, data, descrizione, imponibile (AVERE) e macroarea.", tema: "Amazon" },
   { sigla: "AVERE", nome: "Imponibile", spiega: "L'importo senza IVA di una riga di fattura.", tema: "Amazon" },
   { sigla: "Week", nome: "Settimana Amazon", spiega: "Le settimane Amazon vanno da domenica a sabato: la numerazione può differire da quella del calendario.", tema: "Amazon" },

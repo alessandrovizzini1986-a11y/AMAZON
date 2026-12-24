@@ -1,6 +1,7 @@
 "use client";
 
 import { Guida } from "@/components/Guida";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type ExcelJS from "exceljs";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
@@ -331,7 +332,7 @@ export function StoricoClient(p0: Props) {
 
       <Esplodi id="precisione" titolo="Precisione per anticipo" riassunto={["stessa settimana", "1 prima", "2 prima", "3 o più prima"].map((l, a) => `${l} ${prec(a) ? `${it(prec(a)!.errore, 1)} %` : "—"}`).join(" · ")}>
         <div className="flex max-w-3xl flex-col gap-3">
-          <p className="text-sm text-ink-muted">Errore medio |previsto − fatturato| / fatturato, in euro, sulle settimane chiuse.<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro. Gli errori medi in alto (forecast della settimana e 2 settimane prima) si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></p>
+          <p className="text-sm text-ink-muted">Errore medio |previsto − fatturato| / fatturato, in euro, sulle settimane chiuse, secondo quanto tempo prima è stato fatto il forecast. Il giudizio sul mese è in <Link className="underline" href="/fatture-amazon/forecast#affidabilita">Forecast → Quanto ci si può fidare del forecast</Link>.<Guida cosa={"Di quanto sbaglia in media il forecast, a seconda di quante settimane prima è stato fatto."} da={"le versioni del file di forecast di Amazon e le fatture Amazon delle settimane chiuse"} come={"Errore medio = differenza tra previsto e fatturato (senza segno) ÷ fatturato, in euro. Gli errori medi in alto (forecast della settimana e 2 settimane prima) si aprono qui: tocca il numero per arrivare a questa tabella."} perche={"Per sapere quanto fidarsi di un forecast fatto con 1, 2 o 3 settimane di anticipo."} /></p>
           <TabellaPrecisione prec={p.precisione} stations={p.stations} />
         </div>
       </Esplodi>

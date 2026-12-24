@@ -130,7 +130,7 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
               </tr>
             ))}</tbody>
           </table></div>
-          <p className="mt-1 text-xs text-ink-muted">Il perché di ogni giudizio è nel riquadro che compare passandoci sopra. In arancione i mesi con un errore oltre il {SOGLIE_AFFIDABILITA.media}%.</p>
+          <p className="mt-1 text-xs text-ink-muted">Il perché di ogni giudizio è nel riquadro che compare passandoci sopra. In arancione i mesi con un errore oltre il {SOGLIE_AFFIDABILITA.media}%. Qui si guarda mese per mese, in euro: l&apos;errore di ogni settimana è in <Link className="underline" href="/fatture-amazon/forecast?scheda=confronto">Previsto e fatturato</Link>, quello con 1, 2 o 3 settimane di anticipo nello <Link className="underline" href="/fatture-amazon/forecast/storico#precisione">Storico forecast</Link>.</p>
         </Esplodi></div>
       )}
       {scostamento && scostamento.righe.length > 0 && (

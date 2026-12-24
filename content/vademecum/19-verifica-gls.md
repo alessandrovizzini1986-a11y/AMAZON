@@ -1,8 +1,8 @@
 ---
 title: "Verifica presenze GLS"
 order: 19
-category: "Personale"
-updated: "2026-12-02"
+category: "GLS"
+updated: "2026-12-24"
 ---
 
 Per GLS (Castel Maggiore) non ci sono i CSV di Amazon. Il controllo si fa incrociando **quattro file** nella pagina [GLS → Presenze GLS](/presenze/gls): il file presenze è quello che diventa busta paga, gli altri tre servono a capire se dice il vero.
@@ -24,7 +24,7 @@ Il **log giornaliero** va caricato anche in GLS → File GLS: il controllo giorn
 
 ## Lo Zucchetti: ore standard
 
-Nello Zucchetti di GLS si scrive il **contratto**, non quello che è successo. Per ogni dipendente cinque righe: E1, U1, E2, U2 e TOTALE (formula, non si tocca).
+Nello Zucchetti di GLS si scrive il **contratto**, non quello che è successo. Si compila nel sito, in [Compila lo Zucchetti di GLS](/presenze/gls/zucchetti): dai il file vuoto del mese e quello compilato del mese prima (se qualcuno li ha già caricati si aprono da soli), e scarichi quello pronto. Le regole che il sito segue sono queste. Per ogni dipendente cinque righe: E1, U1, E2, U2 e TOTALE (formula, non si tocca).
 
 - **Tempo pieno:** lunedì–venerdì 08:00–12:00 e 13:00–16:48, cioè 7,8 ore al giorno e 39 a settimana.
 - **Part-time:** i giorni di contratto **si copiano dallo Zucchetti del mese prima**. Non si calcolano dalla percentuale: due persone con la stessa percentuale possono avere giorni diversi (verticale = alcuni giorni interi; orizzontale = tutti i giorni, meno ore).
@@ -79,11 +79,13 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 
 | Passo | Cosa |
 |---|---|
-| 1 | Compilare lo Zucchetti del mese chiuso con le ore standard (part-time copiati dal mese prima) |
+| 1 | Compilare lo Zucchetti del mese: lo fa il sito, in [Compila lo Zucchetti di GLS](/presenze/gls/zucchetti). Prende gli orari dal mese prima e si ferma a chiedere per chi è nuovo o ha un orario non regolare |
 | 2 | Raccogliere file presenze, log e timbrature dello stesso mese |
 | 3 | Aprire [GLS → Presenze GLS](/presenze/gls): la risposta è in testa, i file si trascinano in fondo se non si sono già aperti da soli. Poi guardare le righe, nell'ordine sopra |
 | 4 | Mandare le domande alla sede: il file presenze **non si corregge da soli** |
 | 5 | Ricaricare il file corretto e rifare la verifica |
+
+Il resto del mese di GLS sta altrove: il mandato si carica in [Mandati GLS](/costi/gls/mandati), i costi e la fattura open book si fanno in [Costi GLS](/costi/gls), con i passi in [Costi del personale a fine mese](/vademecum/15-costi-fine-mese).
 
 ## Altre cose da ricordare
 

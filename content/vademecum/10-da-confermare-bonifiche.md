@@ -2,10 +2,10 @@
 title: "Bonifiche e controlli automatici"
 order: 10
 category: "Riferimenti"
-updated: "2026-10-27"
+updated: "2026-12-24"
 ---
 
-**Da confermare con Alessandro prima di consegnare il vademecum**
+**Da confermare con il titolare prima di consegnare il vademecum**
 
 - Rinominare i PDF fattura già presenti nelle cartelle station con il naming standard (oggi convivono `37.pdf`, `DER1_APR_INV-...pdf`, `apr2154.pdf`)
 - Percorso esatto di tracking e Format controllo trasferte
@@ -27,5 +27,5 @@ updated: "2026-10-27"
 2. Formattazione condizionale rossa sulle celle obbligatorie vuote (Numero fattura, MACROAREA, Driver dopo 5 giorni dalla notifica).
 3. Cella di quadratura in fatt_2026: `=SOMMA.SE(Numero;"INV-...";Totale)` da confrontare con l'importo dovuto del PDF; verde se scarto < 0,02 €.
 4. Formule bloccate (protezione foglio) su TEMPISTICA, PREZZO TOTALE, AVERE, WEEK, MESE, ANNO, COSTO/H.
-5. Gruppi contatti Outlook per station e per tipo mail (Sanzioni SIC/CTI, driver.ps STD, Annalisa), così destinatari e cc non si scrivono mai a mano.
+5. Gruppi contatti Outlook per station e per tipo mail (Sanzioni SIC/CTI, driver.ps STD, chi segue i costi), così destinatari e cc non si scrivono mai a mano.
 6. Modelli Outlook (.oft) per i Template A, B, C con l'allegato già richiesto nel corpo come promemoria.

@@ -7,7 +7,7 @@ import { dopoLeBuste, type DopoBuste } from "./sintesi";
 
 /** Le pagine che partono dalle buste e non sono un passo da fare: prima erano la riga «Cerchi altro?» in fondo. */
 const ALTRE: [string, string][] = [
-  ["/personale-buste/archivio?vista=persone", "Archivio buste"], ["/personale-buste/archivio?vista=recap", "Persone per mese"],
+  ["/personale-buste/archivio?vista=persone", "Archivio buste"], ["/personale-buste/archivio?vista=recap", "Persone in busta, mese per mese"],
   ["/personale-buste/tredicesime", "Tredicesime"], ["/personale-buste/anagrafica", "Anagrafica HR completa"],
 ];
 

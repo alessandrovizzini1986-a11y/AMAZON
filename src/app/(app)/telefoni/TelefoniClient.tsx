@@ -19,7 +19,7 @@ import { elencoCompleto, impostaSituazione, mostraCodici, salvaCensimento } from
 import { conSituazione, RIGHE_SUBITO, STATIONS, type Riepilogo, type RigaStation, type SimVista, type TelVista } from "./riepilogo";
 import { sintesiTelefoni } from "./sintesi";
 
-const PROV = { tutte: "Tutte", wind: "Wind: tutte quelle a canone", abbinate: "Wind e censimento", soloWind: "Solo Wind: paghiamo, non censite", soloCens: "Solo censimento: non a canone Wind" } as const;
+const PROV = { tutte: "Tutte", wind: "Wind: tutte quelle a canone", abbinate: "Wind e file delle station", soloWind: "Solo Wind: paghiamo, non sono nei file delle station", soloCens: "Solo nei file delle station: non a canone Wind" } as const;
 type Prov = keyof typeof PROV;
 const it = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const BADGE: Record<Situazione, string> = { ASSEGNATO: "badge-ok", ROTAZIONE: "badge-ok", SCORTA: "badge-neutral", ATTIVO: "badge-neutral", DISMESSO: "badge-warn" };
@@ -192,7 +192,7 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
         }
         let tot = 0;
         for (const s of fogli) { const r = righeLocali(f.name, s, (await matriceFoglio(buf, s)) as never); tot += r.length; locali.push(...r.map((x) => ({ ...x, rango: rangoFoglio(f.name, s) }))); }
-        out.push(tot ? `${f.name}: censimento, ${tot} righe` : `${f.name}: nessuna riga con IMEI, ICCID o numero`);
+        out.push(tot ? `${f.name}: file delle station, ${tot} righe` : `${f.name}: nessuna riga con IMEI, ICCID o numero`);
       } catch (e) { out.push(`${f.name}: ${(e as Error).message}`); }
     }
     setMsg(out);
@@ -377,9 +377,9 @@ export function TelefoniClient({ subito, riepilogo: R, aggiornatoIl, puoCaricare
           {err && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{err}</p>}
           {anteprima && (
             <section ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 outline-none md:p-5">
-              <NonAncoraSalvato bottone="Salva e sostituisci il censimento" piu={anteprima.file.length > 1} />
+              <NonAncoraSalvato bottone="Salva e sostituisci i file" piu={anteprima.file.length > 1} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{lavoro ? "Salvo…" : "Salva e sostituisci il censimento"}</button>
+                <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{lavoro ? "Salvo…" : "Salva e sostituisci i file"}</button>
                 <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setAnteprima(null); setMsg([]); }}>Annulla</button>
                 <Aiuto k="telefoni.salva" />
               </div>

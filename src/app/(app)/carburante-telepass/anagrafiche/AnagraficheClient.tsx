@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDateTime } from "@/lib/format";
 import { Guida } from "@/components/Guida";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -27,7 +28,7 @@ function MostraTutte({ totale, onClick }: { totale: number; onClick: () => void 
   return <div className="border-t border-line p-3 text-center"><button type="button" className="btn-secondary" onClick={onClick}>Mostra tutte le {totale} righe</button></div>;
 }
 
-const data = (iso: string) => new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
+const data = fmtDateTime;
 
 export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports }: { canEdit: boolean; puoPin: boolean; dispositivi: DispRiga[]; carte: CartaRiga[]; imports: ImportRiga[] }) {
   const router = useRouter();

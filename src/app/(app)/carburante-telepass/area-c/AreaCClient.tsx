@@ -54,7 +54,7 @@ export function CaricaAreaC() {
     <section ref={zona} id="carica" aria-label="Carica lo scarico Area C" className="flex scroll-mt-28 flex-col gap-3">
       <Dropzone compatta
         titolo="Trascina qui lo scarico Area C di Telepass" tipi={["areac"]}
-        testo={<>Il file <code>telepass_areaC_tutte_*.csv</code> scaricato dal portale Telepass: targa di ogni dispositivo e se l&apos;Area C è attiva. Sostituisce lo scarico precedente; sul sito restano solo le righe, non il file.</>}
+        testo={<>Il file <code>telepass_areaC_tutte_*.csv</code> scaricato dal portale Telepass: targa di ogni dispositivo e se l&apos;Area C è attiva. Sostituisce lo scarico precedente; tra i dati il sito tiene una riga per dispositivo.</>}
         accept=".csv" lavoro={lavoro} onFiles={carica}
       />
       {errore && <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800">{errore}</p>}

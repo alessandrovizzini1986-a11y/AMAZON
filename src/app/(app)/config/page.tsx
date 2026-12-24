@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 /** Le impostazioni che si cambiano dove si usano: qui solo il collegamento, per chi quella pagina la può aprire. */
 const ALTROVE: { href: string; nome: string; cosa: string; soloSuper?: boolean }[] = [
-  { href: "/presenze/configurazione", nome: "Presenze", cosa: "giustificativi, dispatcher, referenti" },
+  { href: "/presenze/configurazione", nome: "Impostazioni delle presenze", cosa: "giustificativi, dispatcher, referenti" },
   { href: "/costi/parametri", nome: "Costo del personale", cosa: "tariffe, coefficienti, festivi, file MOG, anagrafica CDL" },
   { href: "/incentivi-peak#impostazioni", nome: "Incentivi Peak", cosa: "regole della stagione, CR e correzioni", soloSuper: true },
   { href: "/compliance?vista=GESTIONE", nome: "Compliance Tool", cosa: "elenco dei documenti, chi li fornisce, scadenze" },

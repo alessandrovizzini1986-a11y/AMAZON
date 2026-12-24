@@ -1,6 +1,6 @@
 /**
- * Corso "Censimento delle SIM": il compito dato a Sara dal titolare il 10/12/2026 (dal 14/12/2026 al 15/01/2027).
- * Nel testo solo i ruoli (operations, dispatcher): i nomi veri sono nella notifica a Sara, nel database.
+ * Corso "Censimento delle SIM": il compito dato dal titolare a chi lo segue il 10/12/2026 (dal 14/12/2026 al 15/01/2027).
+ * Nel testo solo i ruoli (operations, dispatcher): i nomi veri sono nella notifica, nel database.
  * Regole in src/domain/telefoni/censimentoSim.ts.
  */
 import type { Corso } from "@/domain/corsi/corsi";
@@ -10,7 +10,7 @@ export const CORSO_CENSIMENTO_SIM: Corso = {
   id: "censimento-sim",
   titolo: "Censimento delle SIM",
   descrizione: "Come chiedere a tutte le station, con un solo file su SharePoint, a chi è ogni SIM che paghiamo; come seguire il lavoro e perché nessun numero si chiude per sbaglio.",
-  perChi: "Sara, che segue il censimento dal 14 dicembre al 15 gennaio, e chi la aiuta.",
+  perChi: "Chi segue il censimento delle SIM, e chi aiuta.",
   // da leggere, senza test: al posto degli esercizi i consigli pratici (titolare 10/12/2026)
   guida: true,
   lezioni: [
@@ -204,8 +204,8 @@ Ogni **lunedì** guarda la scheda «Avanzamento» (o la pagina del sito) e scriv
 
 | Passo | Chi | Cosa vuol dire |
 |---|---|---|
-| 1. Elenco mandato a tutti | Sara | mandi a **tutti** i dispatcher, insieme, l'elenco dei numeri senza padrone: «qualcuno ha questi numeri?» |
-| 2. Prova | Sara | chiami o mandi un SMS al numero. Se qualcuno risponde: «qualcuno ce l'ha» e scrivi chi. Se no: «nessuno risponde» |
+| 1. Elenco mandato a tutti | Chi segue il censimento | mandi a **tutti** i dispatcher, insieme, l'elenco dei numeri senza padrone: «qualcuno ha questi numeri?» |
+| 2. Prova | Chi segue il censimento | chiami o mandi un SMS al numero. Se qualcuno risponde: «qualcuno ce l'ha» e scrivi chi. Se no: «nessuno risponde» |
 | 3. Sospensione | **il titolare** | si chiede a Wind di **sospendere**, non di cessare. Solo quando **tutte le schede sono compilate** |
 | 4. Cessazione | **il titolare** | solo dopo **30 giorni** di sospensione senza reclami |
 

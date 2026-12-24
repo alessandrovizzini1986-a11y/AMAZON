@@ -1,5 +1,6 @@
 import "server-only";
 import { GIORNI_REGISTRO_FRESCO } from "@/domain/personale/certificati";
+import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { percorsoMenu } from "@/components/navModel";
 import { db } from "@/lib/db";
 import { oggiRoma } from "@/lib/compliance/dati";
@@ -62,8 +63,8 @@ export async function caricamenti(): Promise<Caricamento[]> {
     guida: { cosa: "L'ultimo mese con la fattura Europcar caricata come costo vero.", da: "il file \"EUROPCAR <MESE> <ANNO>.xlsx\"", come: "Mese più recente tra le fatture salvate; in ritardo dopo 45 giorni.", perche: "Nei mesi con la fattura, Cruscotto e Conto economico usano il costo fatturato invece dei canoni stimati." } });
   metti({ id: "ore-adecco", gruppo: S, file: "Report ore lavorate di Adecco (ore STD giorno per giorno)", ogni: "mese", finoA: oreAdecco?._max.mese ?? null, tolleranza: 45, chi: "tu", href: "/costi/consuntivo", dove: percorsoMenu("/costi/consuntivo", "Consuntivo"),
     guida: { cosa: "L'ultimo mese del Report ore lavorate di Adecco caricato.", da: "il file \"Report ore lavorate MM AAAA\" che arriva con l'ADIT", come: "Mese più recente nelle ore salvate; in ritardo dopo 45 giorni.", perche: "Serve al confronto tra ore pagate da Adecco e tracking (Presenze → Fine mese e Buste paga → Tracking)." } });
-  metti({ id: "mog", gruppo: P, file: "File MOG dell'agenzia (contratti STD)", ogni: "mese", finoA: mog?._max.versione ?? null, tolleranza: 40, chi: "tu", href: "/costi/parametri#mog", dove: percorsoMenu("/costi/parametri", "Parametri e anagrafica → File MOG"),
-    guida: { cosa: "La data dell'ultimo file MOG caricato.", da: "il file MOG dell'agenzia", come: "Data di chiusura del payroll scritta nel file; in ritardo dopo 40 giorni, come l'avviso di Da fare.", perche: "Serve alla stima degli STD e al training atteso in Rimborsi." } });
+  metti({ id: "mog", gruppo: P, file: "File MOG dell'agenzia (contratti STD)", ogni: "mese", finoA: mog?._max.versione ?? null, tolleranza: GIORNI_FILE_MOG, chi: "tu", href: "/costi/parametri#mog", dove: percorsoMenu("/costi/parametri", "Parametri e anagrafica → File MOG"),
+    guida: { cosa: "La data dell'ultimo file MOG caricato.", da: "il file MOG dell'agenzia", come: `Data di chiusura del payroll scritta nel file; in ritardo dopo ${GIORNI_FILE_MOG} giorni, come l'avviso di Da fare.`, perche: "Serve alla stima degli STD e al training atteso in Rimborsi." } });
   metti({ id: "tracking", gruppo: P, file: "Tracking presenze", ogni: "mese", finoA: track?._max.mese ?? null, tolleranza: 45, chi: "da solo", href: "/presenze/fine-mese", dove: "Si salva da solo quando esegui Presenze → Fine mese",
     guida: { cosa: "L'ultimo mese di lavoro con le ore del tracking salvate.", da: "Presenze → Fine mese", come: "Mese più recente salvato.", perche: "Aggiorna i saldi di ferie e permessi prima che arrivi la busta." } });
   metti({ id: "payroll", gruppo: S, file: "Report \"Costi del personale PS\" (payroll Amazon)", ogni: "mese", finoA: payroll?._max.mesePaga ?? null, tolleranza: 60, chi: "tu", href: "/costi/consuntivo", dove: percorsoMenu("/costi/consuntivo", "Consuntivo"),

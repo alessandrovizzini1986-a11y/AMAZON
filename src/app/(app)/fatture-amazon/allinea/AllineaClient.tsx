@@ -97,7 +97,7 @@ export function AllineaClient({ canStorico }: { canStorico: boolean }) {
     <div className="flex flex-col gap-6">
       <p className="text-sm text-ink-muted">Legge solo la colonna Numero del foglio fatt_2026 e segna nel registro le fatture già incollate. Da fare dopo ogni incolla in fatt_2026.</p>
       <Dropzone titolo="Trascina qui il file AGGREGATO" aiuto="fatture.allinea" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={daFile}
-        testo={<><code>AGGREGATO DETTAGLI FATTURA_conto_economico.xlsx</code> (anche 37 MB): si legge qui nel browser, in background, e non viene inviato al sito.</>} />
+        testo={<><code>AGGREGATO DETTAGLI FATTURA_conto_economico.xlsx</code> (anche 37 MB): si legge in background, tra i dati il sito tiene solo i numeri delle fatture.</>} />
       {stato && <p className="text-sm text-ink-muted">{stato}</p>}
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {report && <Esito report={report} />}

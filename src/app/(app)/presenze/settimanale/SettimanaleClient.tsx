@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDateTime } from "@/lib/format";
 import { avvisa } from "@/lib/avvisi";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -291,7 +292,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
                 <tr key={r.id}>
                   <td>{ddmm(r.da)}–{ddmm(r.a)}/{r.a.slice(0, 4)}</td><td>{r.station ?? "Tutte"}</td><td>{r.nAlert}</td>
                   <td className={r.aperti ? "font-semibold text-warn" : "text-ok"}>{r.aperti}</td><td>{r.eseguitoDa}</td>
-                  <td>{new Date(r.eseguitoIl).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</td>
+                  <td>{fmtDateTime(r.eseguitoIl)}</td>
                   <td><Link className="font-semibold text-brand hover:underline" href={`/presenze/esecuzioni/${r.id}`}>Apri</Link></td>
                 </tr>
               ))}

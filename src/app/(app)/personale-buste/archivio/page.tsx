@@ -12,6 +12,7 @@ const STATION_BUSTE = [...DS_FATTURATO, "GLS"];
 import { nomeRateo, perSezione, type CalendarioCedolino, type TotaleVoce, type VoceCedolino, SEZIONI, posto } from "@/domain/personale/cedolino";
 import { ExportArchivio } from "./ExportArchivio";
 import { doveArchivio } from "./filtro";
+import { diCosaSono, PERSONE_PER_MESE } from "./sintesi";
 import { recapBuste, type RecapGruppo } from "@/domain/personale/recapBuste";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { quante, sommaDi, totaliPerAppalto } from "@/domain/righeTotale";
@@ -154,7 +155,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
     );
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader pagina="/personale-buste/archivio" title="Recap dalle buste" subtitle="Quante persone hanno avuto una busta ogni mese, station per station, chi è entrato e uscito e quanto sono le competenze. Tutto dai cedolini in archivio." />
+        <PageHeader pagina="/personale-buste/archivio" title={PERSONE_PER_MESE} subtitle="Quante persone hanno avuto una busta ogni mese, station per station, chi è entrato e uscito e quanto sono le competenze. Tutto dai cedolini in archivio." />
         <div className="flex flex-wrap gap-2 text-sm print:hidden"><Link href={`${base}&vista=persone`} className="btn-secondary">← Archivio buste</Link><Link href="/cruscotto" className="btn-secondary">Cruscotto</Link></div>
         {gruppi.map((g) => g.mesi.length > 0 && (
           <section key={g.gruppo} className="card p-4 md:p-5">
@@ -199,14 +200,31 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   const hrefDaContr = `${conFiltri({ vista: "persone", controllare: "1" })}#elenco`;
   const hrefTogli = `${conFiltri({})}#elenco`;
   const mesiCon = new Set(mesi.filter((m) => m.gruppo === gruppo).map((m) => m.meseBusta));
+  // il mese non è in archivio: i numeri mancano, non sono zero
+  const vuoto = !q && !mesiCon.has(mese);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/personale-buste/archivio" title="Archivio buste"
         subtitle="Tutti i cedolini caricati, voce per voce: righe, totali, ratei e calendario. Li vedi solo tu. I PDF non servono più: i dati restano qui." />
+      {vuoto && <p role="note" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nomeMese(mese)} non ci sono cedolini {gruppo} in archivio. Mesi presenti: {[...mesiCon].map((m) => MESI[Number(m.slice(5, 7))]).join(", ") || "nessuno"}.</p>}
+      <section className="flex flex-col gap-2" aria-label="I numeri dell'elenco">
+        <p className="text-[15px] font-semibold">{diCosaSono({ q, gruppo, station, mese: nomeMese(mese) })}</p>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          {/* con la ricerca le righe sono di mesi e gruppi diversi: si mostra solo quanti cedolini, gli importi sommati non dicono niente */}
+          {/* ogni numero porta all'elenco dei cedolini che somma (#elenco, senza il filtro «da controllare»); «Da controllare» filtra l'elenco a quei cedolini */}
+          {([["Cedolini", num(righe.length, 0), "Quanti cedolini ci sono nell'elenco qui sotto.", "Conta i cedolini trovati. Tocca il numero per l'elenco."], ...(q ? [] : [["Competenze", num(somma((r) => r.totCompetenze), 0), "Il totale delle competenze dei cedolini dell'elenco.", "Somma del totale competenze scritto in ogni busta. Tocca il numero per l'elenco, con le competenze di ogni busta."], ["Trattenute", num(somma((r) => r.totTrattenute), 0), "Il totale delle trattenute dei cedolini dell'elenco.", "Somma del totale trattenute scritto in ogni busta. Tocca il numero per l'elenco, con le trattenute di ogni busta."], ["Netto", num(somma((r) => r.netto), 0), "Il netto pagato con i cedolini dell'elenco.", "Somma del netto scritto in ogni busta. Tocca il numero per l'elenco, con il netto di ogni busta."]])] as string[][]).map(([l, v, cosa, come]) => (
+            <NumeroDettaglio key={l} etichetta={l} valore={vuoto ? "—" : v} href={voci ? "#elenco" : hrefTogli} guida={{ cosa, da: "i PDF dei LUL letti e salvati nell'Archivio buste", come, perche: "Per avere i numeri dell'elenco prima di aprire le buste." }} />
+          ))}
+          <NumeroDettaglio etichetta="Da controllare" valore={vuoto ? "—" : num(daContr, 0)} href={hrefDaContr} attivo={soloDaContr} tono={daContr ? "warn" : undefined}
+            anteprima={daContrRighe.slice(0, 12).map((r) => [`${r.nome || "(senza nome)"}${station ? "" : ` (${r.station})`}`, q ? nomeMese(r.meseBusta) : r.codice] as [string, string])} totaleRighe={daContr}
+            guida={{ cosa: "Cedolini in cui la somma delle righe lette non torna con i totali della busta.", da: "i PDF dei LUL letti e salvati nell'Archivio buste", come: "Righe lette dal PDF confrontate con i totali del cedolino; sono segnati nella colonna a destra dell'elenco. Tocca il numero per vedere nell'elenco solo questi cedolini; passandoci sopra vedi i primi.", perche: "Per avere i numeri dell'elenco prima di aprire le buste." }} />
+        </div>
+      </section>
+
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
         <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
-        <Link href={`${base}&vista=recap`} className="btn-primary">Recap: persone per mese</Link>
+        <Link href={`${base}&vista=recap`} className="btn-primary">{PERSONE_PER_MESE}</Link>
         <Link href="/personale-buste/tredicesime" className="btn-secondary">Tredicesime</Link>
         <SelettoreMese value={mese} href={url({ mese: "" }).replace(/[?&]$/, "")} da="2026-01" mesiAvanti={0} />
         <div role="group" aria-label="Gruppo" className="flex gap-1">{(["SIC", "STD"] as const).map((g) => <Link key={g} href={url({ gruppo: g })} className={pill(gruppo === g)}>{g}</Link>)}</div>
@@ -225,18 +243,6 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
           <Link href={url({ vista: "voci" })} className={pill(sp.vista === "voci")}>Totali per voce</Link>
         </div>
       )}
-      {!q && !mesiCon.has(mese) && <p role="note" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nomeMese(mese)} non ci sono cedolini {gruppo} in archivio. Mesi presenti: {[...mesiCon].map((m) => MESI[Number(m.slice(5, 7))]).join(", ") || "nessuno"}.</p>}
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {/* con la ricerca le righe sono di mesi e gruppi diversi: si mostra solo quanti cedolini, gli importi sommati non dicono niente */}
-        {/* ogni numero porta all'elenco dei cedolini che somma (#elenco, senza il filtro «da controllare»); «Da controllare» filtra l'elenco a quei cedolini */}
-        {([["Cedolini", num(righe.length, 0), "Quanti cedolini ci sono nell'elenco qui sotto.", "Conta i cedolini trovati. Tocca il numero per l'elenco."], ...(q ? [] : [["Competenze", num(somma((r) => r.totCompetenze), 0), "Il totale delle competenze dei cedolini dell'elenco.", "Somma del totale competenze scritto in ogni busta. Tocca il numero per l'elenco, con le competenze di ogni busta."], ["Trattenute", num(somma((r) => r.totTrattenute), 0), "Il totale delle trattenute dei cedolini dell'elenco.", "Somma del totale trattenute scritto in ogni busta. Tocca il numero per l'elenco, con le trattenute di ogni busta."], ["Netto", num(somma((r) => r.netto), 0), "Il netto pagato con i cedolini dell'elenco.", "Somma del netto scritto in ogni busta. Tocca il numero per l'elenco, con il netto di ogni busta."]])] as string[][]).map(([l, v, cosa, come]) => (
-          <NumeroDettaglio key={l} etichetta={l} valore={v} href={voci ? "#elenco" : hrefTogli} guida={{ cosa, da: "i PDF dei LUL letti e salvati nell'Archivio buste", come, perche: "Per avere i numeri dell'elenco prima di aprire le buste." }} />
-        ))}
-        <NumeroDettaglio etichetta="Da controllare" valore={num(daContr, 0)} href={hrefDaContr} attivo={soloDaContr} tono={daContr ? "warn" : undefined}
-          anteprima={daContrRighe.slice(0, 12).map((r) => [`${r.nome || "(senza nome)"}${station ? "" : ` (${r.station})`}`, q ? nomeMese(r.meseBusta) : r.codice] as [string, string])} totaleRighe={daContr}
-          guida={{ cosa: "Cedolini in cui la somma delle righe lette non torna con i totali della busta.", da: "i PDF dei LUL letti e salvati nell'Archivio buste", come: "Righe lette dal PDF confrontate con i totali del cedolino; sono segnati nella colonna a destra dell'elenco. Tocca il numero per vedere nell'elenco solo questi cedolini; passandoci sopra vedi i primi.", perche: "Per avere i numeri dell'elenco prima di aprire le buste." }} />
-      </div>
 
       {voci ? (
         <section id="elenco" className="scroll-mt-4 card p-4 md:p-5">

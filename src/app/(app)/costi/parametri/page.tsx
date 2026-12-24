@@ -1,3 +1,4 @@
+import { fmtDateTime } from "@/lib/format";
 import { Guida } from "@/components/Guida";
 import { can } from "@/lib/rbac";
 import { SchedePagina } from "@/components/SchedePagina";
@@ -5,6 +6,7 @@ import { PageHeader } from "@/components/ui";
 import { PARAMETRI } from "@/domain/costi/parametri";
 import { prossimoCambio, valoreAlla } from "@/domain/costi/tariffe";
 import { STATIONS_COSTI } from "@/domain/costi/festivi";
+import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { consolidamentiPrevisti } from "@/domain/mog/mog";
 import { contrattiMog, festivi, oggiIso, parametri, tariffe, utenteCosti, variazioniMog, versioniCDL, versioniMog } from "../dati";
 import { AumentiMog, ConsolidamentiMog, MogClient, VariazioneMog } from "./MogClient";
@@ -87,10 +89,10 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
 
       <section id="mog" data-scheda="mog" className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">File MOG Adecco (somministrati STD)<Guida cosa={"Le versioni caricate del file dell'agenzia con il monte ore garantito di ogni somministrato."} da={"il file MOG di Adecco, caricato da questa pagina"} perche={"Serve ai controlli MOG di Presenze e alla riga Integrazione MOG dei costi: sotto le ore garantite l'agenzia fattura la differenza."} /></h2>
-        <p className="mb-3 text-sm text-ink-muted">Monte ore garantito: se un somministrato chiude il mese sotto le sue ore MOG, Adecco fattura la differenza come &quot;Integrazione MOG&quot;. Il file serve ai controlli MOG di Presenze (settimanale e fine mese) e alla riga Integrazione MOG dei costi. Va aggiornato ogni mese: oltre 40 giorni il sito lo segnala.</p>
+        <p className="mb-3 text-sm text-ink-muted">Monte ore garantito: se un somministrato chiude il mese sotto le sue ore MOG, Adecco fattura la differenza come &quot;Integrazione MOG&quot;. Il file serve ai controlli MOG di Presenze (settimanale e fine mese) e alla riga Integrazione MOG dei costi. Va aggiornato ogni mese: oltre {GIORNI_FILE_MOG} giorni il sito lo segnala.</p>
         {vMog.length > 0 && (
           <table className="table-base mb-4 text-sm"><thead><tr><th>Chiusura payroll</th><th className="text-right">Lavoratori</th><th>Per station</th><th>Caricato il</th></tr></thead>
-            <tbody>{vMog.map((v, i) => <tr key={v.versione} className={i === 0 ? "font-semibold" : ""}><td>{it(v.versione)}{i === 0 ? " (in uso)" : ""}</td><td className="text-right font-mono">{v.teste}</td><td className="text-xs">{Object.entries(v.perStation).sort().map(([s, n]) => `${s} ${n}`).join(" · ")}</td><td>{v.caricatoIl ? new Date(v.caricatoIl).toLocaleString("it-IT") : ""}</td></tr>)}</tbody>
+            <tbody>{vMog.map((v, i) => <tr key={v.versione} className={i === 0 ? "font-semibold" : ""}><td>{it(v.versione)}{i === 0 ? " (in uso)" : ""}</td><td className="text-right font-mono">{v.teste}</td><td className="text-xs">{Object.entries(v.perStation).sort().map(([s, n]) => `${s} ${n}`).join(" · ")}</td><td>{v.caricatoIl ? fmtDateTime(v.caricatoIl) : ""}</td></tr>)}</tbody>
           </table>
         )}
         {cMog.contratti.length > 0 && <ConsolidamentiMog cons={consolidamentiPrevisti(cMog.contratti, oggiIso().slice(0, 7), varMog)} />}
@@ -108,7 +110,7 @@ export default async function ParametriPage({ searchParams }: { searchParams: Pr
         <p className="mb-3 text-sm text-ink-muted">File di HR <code>DB_CDL_base_MMAA_AmazonGLS_BO.xlsx</code>, foglio <code>SIC Amazon TR</code>. Ogni caricamento è una nuova versione per mese; la stima usa l&apos;ultima disponibile e scrive quale. Il file non viene salvato: si leggono solo le colonne che servono.</p>
         {versioni.length > 0 && (
           <table className="table-base mb-4 text-sm"><thead><tr><th>Versione</th><th className="text-right">Teste</th><th className="text-right">CDL totale €</th><th>Caricata il</th></tr></thead>
-            <tbody>{versioni.map((v, i) => <tr key={v.mese} className={i === 0 ? "font-semibold" : ""}><td>{v.mese.split("-").reverse().join("/")}{i === 0 ? " (in uso)" : ""}</td><td className="text-right font-mono">{v.teste}</td><td className="text-right font-mono">{eur(v.cdl)}</td><td>{v.caricatoIl ? new Date(v.caricatoIl).toLocaleString("it-IT") : ""}</td></tr>)}</tbody>
+            <tbody>{versioni.map((v, i) => <tr key={v.mese} className={i === 0 ? "font-semibold" : ""}><td>{v.mese.split("-").reverse().join("/")}{i === 0 ? " (in uso)" : ""}</td><td className="text-right font-mono">{v.teste}</td><td className="text-right font-mono">{eur(v.cdl)}</td><td>{v.caricatoIl ? fmtDateTime(v.caricatoIl) : ""}</td></tr>)}</tbody>
           </table>
         )}
         {edit ? <AnagraficaCDLClient /> : <p className="text-sm text-ink-muted">Solo chi ha il permesso parametri può caricare l&apos;anagrafica.</p>}

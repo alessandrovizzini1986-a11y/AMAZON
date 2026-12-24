@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import MiniSearch from "minisearch";
 import { CATEGORIES, getAllDocs, renderMarkdown, docBlocks, getSearchBlocks, slugify } from "@/lib/vademecum";
+import { GRUPPI } from "@/components/navModel";
 import { MINISEARCH_OPTIONS, tokenize, snippet } from "@/domain/vademecumSearch";
 
 const docs = getAllDocs();
@@ -18,6 +19,14 @@ describe("contenuti del vademecum", () => {
       expect(CATEGORIES, d.slug).toContain(d.category);
       expect(d.updated, d.slug).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
+  });
+
+  it("le categorie hanno i nomi e l'ordine dei gruppi del menu", () => {
+    const gruppi = GRUPPI.map((g) => g.label);
+    const inMezzo = CATEGORIES.slice(1, -1) as readonly string[];
+    expect([CATEGORIES[0], CATEGORIES.at(-1)]).toEqual(["Il sito", "Riferimenti"]);
+    expect(inMezzo).toEqual(gruppi.filter((g) => inMezzo.includes(g)));
+    for (const c of CATEGORIES) expect(docs.some((d) => d.category === c), c).toBe(true);
   });
 
   it("gli slug sono unici e già in forma URL", () => {

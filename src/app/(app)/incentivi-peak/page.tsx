@@ -96,7 +96,7 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
           <Numero href="#calcolo" etichetta="Maturato (rotte già in fattura)" valore={nessunaFattura ? "—" : eur(k.consuntivo)}
             sotto={nessunaFattura ? "nessuna settimana tutta in fattura" : "calcolato dal sito; Amazon paga due settimane dopo"} />
           <Numero href="#stress" etichetta="Stimato a fine Peak" valore={eur(k.stagione)}
-            sotto={<>stima{stagMeno && stagPiu ? <>: tra <b>{eur(stagMeno.totale)}</b> e <b>{eur(stagPiu.totale)}</b> con ±10% di rotte</> : null} · di cui {eur(k.stima)} non da fatture</>} />
+            sotto={<>stima{stagMeno && stagPiu ? <>: tra <b>{eur(stagMeno.totale)}</b> e <b>{eur(stagPiu.totale)}</b> con ±10% di rotte</> : null} · di cui {eur(k.stima)} non ancora in fattura</>} />
           <Numero href="#verifica" etichetta="Da contestare" valore={k.righeDaContestare ? eur(k.daContestare) : "niente"} tono={k.righeDaContestare ? "text-danger" : "text-ok"}
             sotto={<>{scadenza}{k.righeScadute ? ` · scaduti ${eur(k.scaduti)} (${k.righeScadute})` : ""}</>} />
         </div>
@@ -108,9 +108,9 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
         {recapDs.length > 0 && (
           <figure className="mt-4">
             <figcaption className="mb-2 text-sm font-semibold">Stimato a fine Peak, station per station</figcaption>
-            <BarrePezzi formato="euro" descrizione="Incentivo stimato a fine Peak per station: la parte delle settimane già pagate e la stima delle settimane non ancora pagate."
-              serie={[{ nome: "Calcolato sulle settimane già pagate", colore: COLORI.blu }, { nome: "Stima delle settimane non ancora pagate", colore: COLORI.grigio }]}
-              righe={recapDs.map((r) => ({ nome: r.ds, parti: [r.stagione - r.stima, r.stima], href: url({ ds: r.ds }, "#verifica"), dopo: r.settimanePagate ? `pagato ${eur(r.pagato)}` : "niente pagato", nota: `${r.ds}: stimato a fine Peak ${eur(r.stagione)}, di cui ${eur(r.stima)} stima delle settimane non ancora pagate. Pagato da Amazon finora ${eur(r.pagato)}. Tocca per vedere le sue settimane.` }))} />
+            <BarrePezzi formato="euro" descrizione="Incentivo stimato a fine Peak per station: la parte delle settimane già pagate e quella non ancora pagata."
+              serie={[{ nome: "Calcolato sulle settimane già pagate", colore: COLORI.blu }, { nome: "Non ancora pagato", colore: COLORI.grigio }]}
+              righe={recapDs.map((r) => ({ nome: r.ds, parti: [r.stagione - r.stima, r.stima], href: url({ ds: r.ds }, "#verifica"), dopo: r.settimanePagate ? `pagato ${eur(r.pagato)}` : "niente pagato", nota: `${r.ds}: stimato a fine Peak ${eur(r.stagione)}, di cui ${eur(r.stima)} non ancora pagato. Pagato da Amazon finora ${eur(r.pagato)}. Tocca per vedere le sue settimane.` }))} />
           </figure>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-xs text-ink-muted">
@@ -127,11 +127,11 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
         </Esplodi>
       )}
 
-      <Esplodi id="per-ds" titolo="Incentivo per DS" riassunto={<>Pagato <b>{eur(T.pagato)}</b> · calcolato {eur(T.calcolatoPagato)} · differenza {segno(T.delta)} · stima delle settimane non pagate {eur(T.stima)}</>}>
+      <Esplodi id="per-ds" titolo="Incentivo per DS" riassunto={<>Pagato <b>{eur(T.pagato)}</b> · calcolato {eur(T.calcolatoPagato)} · differenza {segno(T.delta)} · non ancora pagato {eur(T.stima)}</>}>
         <p className="mb-1 text-sm text-ink-muted">Quanto ha preso ogni DS, quanto doveva prendere e quanto vale ancora.<Guida
           cosa="Quanto incentivo Peak ha preso ogni DS da Amazon, quanto ne avrebbe dovuto prendere secondo il calcolo e quanto vale ancora."
           da="Fatture «Incentivo stagionale» (pagato) e calcolo del sito (P1 + P2) sulle rotte di fatture, Harmony, giro e forecast."
-          come={`Pagato = somma delle fatture incentivo della DS. Differenza = pagato − calcolato sulle stesse settimane. Stima = calcolato delle settimane non ancora pagate. % = pagato sul fatturato della DS nelle settimane già pagate${x.periodoPagato ? ` (dal ${gm(x.periodoPagato.da)} al ${gm(addGiorni(x.periodoPagato.a, 6))})` : ""}, incentivi esclusi.`}
+          come={`Pagato = somma delle fatture incentivo della DS. Differenza = pagato − calcolato sulle stesse settimane. Non ancora pagato = calcolato delle settimane che Amazon non ha ancora pagato, anche se le rotte sono già in fattura. % = pagato sul fatturato della DS nelle settimane già pagate${x.periodoPagato ? ` (dal ${gm(x.periodoPagato.da)} al ${gm(addGiorni(x.periodoPagato.a, 6))})` : ""}, incentivi esclusi.`}
           perche="Per vedere chi porta più incentivo e dove Amazon ha pagato meno del dovuto." /></p>
         <nav aria-label="Ordine delle DS" className={`mb-2 ${FILA}`}>
           <span className="mr-1 shrink-0 text-xs font-semibold uppercase tracking-wide text-ink-muted">Ordine</span>
@@ -144,8 +144,8 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
               <ThSpiegato cosa="Incentivo pagato da Amazon finora." da="fatture «Incentivo stagionale»" come="% = pagato ÷ fatturato della DS nelle stesse settimane, senza incentivi.">Pagato</ThSpiegato>
               <ThSpiegato cosa="Calcolato dal sito sulle settimane già pagate." come="P1 + P2 con le regole della stagione.">Calcolato</ThSpiegato>
               <ThSpiegato cosa="Pagato − calcolato sulle stesse settimane." come="Negativo = Amazon ha pagato meno.">Differenza</ThSpiegato>
-              <ThSpiegato cosa="Incentivo delle settimane non ancora pagate (fatturate in attesa, giro, forecast)." come="Calcolo del sito: è una stima.">Stima</ThSpiegato>
-              <ThSpiegato cosa="Incentivo calcolato di tutta la stagione, settimane pagate e no." come="Calcolato delle settimane pagate + stima.">Stagione</ThSpiegato>
+              <ThSpiegato cosa="Incentivo delle settimane non ancora pagate (fatturate in attesa, giro, forecast)." come="Calcolo del sito, non è un importo di Amazon.">Non ancora pagato</ThSpiegato>
+              <ThSpiegato cosa="Incentivo calcolato di tutta la stagione, settimane pagate e no." come="Calcolato delle settimane pagate + non ancora pagato.">Stagione</ThSpiegato>
               <ThSpiegato cosa="Di cui P1 (rotte idonee) e P2 (rotte incrementali), calcolati.">P1 · P2</ThSpiegato>
               <ThSpiegato cosa="Perché la DS prende tanto o poco: baseline alta o poche rotte." come="Linea next day, giorni del P2: rotte al giorno, baseline e rotte in più al giorno. Sotto la mediana delle DS, il motivo principale è il più lontano dalla mediana tra rapporto rotte ÷ baseline (baseline alta) e rotte al giorno (poche rotte)." da="calcolo del sito">Perché</ThSpiegato>
             </tr></thead>
@@ -252,18 +252,18 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
         </Esplodi>
       )}
 
-      <Esplodi id="previsione" titolo="Quanto vale ancora il Peak" riassunto={baseStima && meno && piu ? <>Stima delle settimane non fatturate: <b>{eur(baseStima.totale)}</b>, tra {eur(meno.totale)} e {eur(piu.totale)} con il 10% di rotte in meno o in più</> : <>{settimane(x.previsione.length)} non ancora pagate</>}>
+      <Esplodi id="previsione" titolo="Quanto vale ancora il Peak" riassunto={baseStima && meno && piu ? <>Non ancora in fattura: <b>{eur(baseStima.totale)}</b>, tra {eur(meno.totale)} e {eur(piu.totale)} con il 10% di rotte in meno o in più</> : <>{settimane(x.previsione.length)} non ancora pagate</>}>
         <p className="mb-2 text-sm text-ink-muted">Le settimane non ancora pagate. È una stima: va letta come fascia.<Guida
           cosa="Le settimane non ancora pagate da Amazon: incentivo stimato, con la fascia se le rotte fossero il 10% in meno o in più."
           da="Fatture già arrivate, poi Harmony e giro per i giorni non fatturati, poi l'ultimo forecast PROF next e same."
           come="Stesso calcolo P1 + P2; la fascia rifà il calcolo con tutte le rotte giornaliere −10% e +10%. Le soglie a gradino fanno muovere l'incentivo molto più delle rotte."
           perche="La stima va letta come fascia, non come numero secco." /></p>
-        {baseStima && meno && piu && <p className="mb-2">Stima delle settimane non fatturate: <b>{eur(baseStima.totale)}</b>, tra <b>{eur(meno.totale)}</b> (rotte −10%, {meno.deltaPct}%) e <b>{eur(piu.totale)}</b> (rotte +10%, +{piu.deltaPct}%).</p>}
+        {baseStima && meno && piu && <p className="mb-2">Non ancora in fattura: <b>{eur(baseStima.totale)}</b>, tra <b>{eur(meno.totale)}</b> (rotte −10%, {meno.deltaPct}%) e <b>{eur(piu.totale)}</b> (rotte +10%, +{piu.deltaPct}%).</p>}
         <div className="overflow-x-auto">
           <table className="table-base text-sm">
             <thead><tr>
               <ThSpiegato cosa="Settimana Amazon non ancora pagata.">Settimana</ThSpiegato>
-              <ThSpiegato cosa="Incentivo stimato con le rotte previste." da="fatture, Harmony, giro, forecast">Stima</ThSpiegato>
+              <ThSpiegato cosa="Incentivo stimato con le rotte previste." da="fatture, Harmony, giro, forecast">Con le rotte previste</ThSpiegato>
               <ThSpiegato cosa="Con tutte le rotte −10%." come="Stesso calcolo, rotte × 0,9.">Rotte −10%</ThSpiegato>
               <ThSpiegato cosa="Con tutte le rotte +10%." come="Stesso calcolo, rotte × 1,1.">Rotte +10%</ThSpiegato>
             </tr></thead>

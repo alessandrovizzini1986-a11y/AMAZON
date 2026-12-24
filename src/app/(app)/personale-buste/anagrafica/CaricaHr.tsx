@@ -50,7 +50,7 @@ export function CaricaHr({ vuota = false }: { vuota?: boolean }) {
   return (
     <div id="carica" className="flex scroll-mt-28 flex-col gap-3 print:hidden">
       <Dropzone compatta={!vuota} archivio={false} riservato titolo="Anagrafica HR completa (LeogruppoCompleto)" tipi={["leogruppo"]} accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
-        testo={<>Trascina <b>LeogruppoCompleto_MMAAAA_….xlsx</b>. Il file non si salva: il sito tiene le schede, che vedi solo tu. Qui si aggiorna l&apos;anagrafica: l&apos;organico, da cui viene il numero di chi è in forza, lo carica Claude in sessione.</>} />
+        testo={<>Trascina <b>LeogruppoCompleto_MMAAAA_….xlsx</b>. Il sito tiene le schede, che vedi solo tu. Qui si aggiorna l&apos;anagrafica: l&apos;organico, da cui viene il numero di chi è in forza, lo carica Claude in sessione.</>} />
       {msg && <p ref={esito} tabIndex={-1} role={msg.ok ? "status" : "alert"} className={`scroll-mt-24 rounded-control outline-none px-4 py-3 text-sm ${msg.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{msg.testo}</p>}
       {pronto && (
         <div ref={daConfermare} tabIndex={-1} className="card flex scroll-mt-24 flex-wrap items-end gap-3 border-2 border-warn p-4 text-sm outline-none">

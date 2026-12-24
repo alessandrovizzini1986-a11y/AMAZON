@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { IMPORT_SPECS } from "@/domain/importing";
@@ -31,6 +32,10 @@ export default async function ImportPage() {
         title="Import iniziale"
         subtitle="Caricamento iniziale da Excel/CSV: template, anteprima con validazione, import controllato. Solo Admin."
       />
+      <div className="mb-5 flex flex-col gap-1 rounded-control bg-surface-sunken px-4 py-3 text-sm">
+        <p><b>I mezzi e i canoni di ogni mese</b> non si caricano da qui: arrivano dalla Lista Targhe e dalle fatture dei noleggiatori, in <Link className="font-semibold text-brand underline" href="/vehicles/aggiorna">Aggiorna da Lista Targhe</Link>.</p>
+        <p><b>Un utente nuovo</b> si crea in <Link className="font-semibold text-brand underline" href="/users">Utenti</Link>.</p>
+      </div>
       <ImportWizard specs={specs} />
 
       <section className="card p-5 mt-6">
