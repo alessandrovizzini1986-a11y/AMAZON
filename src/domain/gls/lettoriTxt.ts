@@ -11,6 +11,7 @@
  *  - un valore «???» è un numero più largo della colonna: diventa null (mancante), non zero.
  * **Nomi e indirizzi dei destinatari non escono da qui**: i lettori non li estraggono nemmeno. Puro.
  */
+import { motivoConsegna, motivoRitiro } from "@/domain/gls/motivi";
 
 export type TipoTxt = "MANDATO" | "CONSEGNE" | "RITIRI_ORARIO" | "RITIRI_PANNELLO" | "RITIRI_ALTRA_STAMPA";
 
@@ -67,7 +68,7 @@ const C_TOTALI: Record<string, "tot_in_consegna" | "tot_consegnate" | null> = {
   "PDX": null, "PDX Palmare": null, "Sped. in Consegna": "tot_in_consegna", "Consegnate": "tot_consegnate", "Non Consegnate": null, "Shop": null, "Senza Esito": null, "Trasmesse via SMS": null,
 };
 
-export type RigaConsegna = { data: string; pda: number; spedizione: string; firmato: string; consegnata: boolean; /** minuti dall'inizio del giorno, null se l'ora manca o non è valida */ ora: number | null };
+export type RigaConsegna = { data: string; pda: number; spedizione: string; firmato: string; consegnata: boolean; /** lasciata al GLS Point (conta come consegnata) */ point: boolean; /** perché non è stata consegnata (`src/domain/gls/motivi.ts`); null = consegnata */ motivo: string | null; /** minuti dall'inizio del giorno, null se l'ora manca o non è valida */ ora: number | null };
 export type BloccoConsegne = { pda: number; data: string; n_righe: number; tot_in_consegna?: number; tot_consegnate?: number };
 export type Consegne = { tipo: "CONSEGNE"; data: string | null; stampato_il: string | null; righe: RigaConsegna[]; blocchi: BloccoConsegne[]; avvisi: string[]; anomalie: { ore_non_valide: number; righe_di_sistema: number } };
 
@@ -107,8 +108,8 @@ export function leggiConsegne(bytes: Uint8Array): Consegne {
       if (ora && !(/^\d{2}:\d{2}$/.test(ora) && ora.slice(0, 2) < "24" && ora.slice(3) < "60")) { out.anomalie.ore_non_valide++; ora = ""; } // es. «:» senza cifre: la riga resta, senza ora
       const firmato = f("firmato");
       if (!["S", "N", "*", " ", ""].includes(firmato)) throw new Error(`riga ${i + 1}: nella colonna «S» c'è «${firmato}»`);
-      const puntoGls = f("esito").toUpperCase().includes("GLS POINT");
-      out.righe.push({ data: blocco.data, pda: blocco.pda, spedizione: `${f("sig").trim()} ${f("sped").trim()}`, firmato: firmato.trim(), consegnata: firmato === "S" || puntoGls, ora: ora ? minuti(ora) : null });
+      const esito = f("esito"), puntoGls = esito.toUpperCase().includes("GLS POINT"), consegnata = firmato === "S" || puntoGls;
+      out.righe.push({ data: blocco.data, pda: blocco.pda, spedizione: `${f("sig").trim()} ${f("sped").trim()}`, firmato: firmato.trim(), consegnata, point: puntoGls, motivo: consegnata ? null : motivoConsegna(esito), ora: ora ? minuti(ora) : null });
       blocco.n_righe++;
       return;
     }
@@ -145,7 +146,7 @@ const R_TRATTINI = "-------------- ----------------- ----------------- ---------
 const R_NOMI = ["n_ritiro", "ragione_sociale", "indirizzo", "localita", "richiedente", "zona", "intras", "esito_sn", "cod", "motivazione", "data_esito", "ora_esito", "ddt", "spedizione", "nc"] as const;
 const RE_R_TOT = /^\s*(\d+)\s+Ritiri Totali\s*$/;
 
-export type RigaRitiro = { n_ritiro: string; zona: string; fatto: boolean; data_esito: string | null; /** minuti dall'inizio del giorno */ ora: number | null };
+export type RigaRitiro = { n_ritiro: string; zona: string; fatto: boolean; /** perché non è stato fatto; null = fatto */ motivo: string | null; data_esito: string | null; /** minuti dall'inizio del giorno */ ora: number | null };
 export type RitiriOrario = { tipo: "RITIRI_ORARIO"; data: string | null; dal: string | null; al: string | null; righe: RigaRitiro[]; avvisi: string[]; totale_dichiarato: number | null; anomalie: { ore_non_valide: number; righe_di_sistema: number; righe_ripetute: number } };
 
 /** Una riga per ritiro. Le righe di continuazione (solo la colonna Spedizione) appartengono al ritiro prima. */
@@ -176,7 +177,7 @@ export function leggiRitiriOrario(bytes: Uint8Array): RitiriOrario {
       const n = f("n_ritiro"), de = f("data_esito");
       // dopo un messaggio di sistema la stampa ripete la riga dello stesso ritiro: è lo stesso ritiro, non uno nuovo
       if (out.righe.length && out.righe[out.righe.length - 1].n_ritiro === n) { out.anomalie.righe_ripetute++; return; }
-      out.righe.push({ n_ritiro: n, zona: f("zona").toUpperCase(), fatto: f("esito_sn") === "S", data_esito: /^\d{2}\/\d{2}\/\d{2}$/.test(de) ? data2(de) : null, ora: ora ? minuti(ora) : null });
+      out.righe.push({ n_ritiro: n, zona: f("zona").toUpperCase(), fatto: f("esito_sn") === "S", motivo: f("esito_sn") === "S" ? null : motivoRitiro(f("esito_sn"), f("cod")), data_esito: /^\d{2}\/\d{2}\/\d{2}$/.test(de) ? data2(de) : null, ora: ora ? minuti(ora) : null });
       return;
     }
     if (dec(lb.subarray(0, pos.spedizione[0])).trim() === "" && f("spedizione") && out.righe.length) return; // un'altra spedizione dello stesso ritiro
@@ -256,7 +257,7 @@ export function controlliRitiriPannello(o: RitiriPannello): ControlliLettore {
 
 // ------------------------------------------------------------------------------------------------ quello che si salva
 /** Per giorno e palmare: quanti esiti, quante consegnate, gli orari (primo, metà, 95%) e i conteggi per mezz'ora. Niente destinatari. */
-export type ConsegneGiornoPda = { data: string; pda: number; esiti: number; consegnate: number; conOra: number; prima: number | null; meta: number | null; fine95: number | null; fasce: Record<string, number> };
+export type ConsegneGiornoPda = { data: string; pda: number; esiti: number; consegnate: number; conOra: number; prima: number | null; meta: number | null; fine95: number | null; fasce: Record<string, number>; /** quante lasciate al GLS Point */ point: number; /** le non consegnate, per motivo */ motivi: Record<string, number> };
 
 /** Conteggi per mezz'ora: chiave = minuti dall'inizio del giorno (540 = dalle 9:00 alle 9:29). */
 export function fasceMezzora(ore: readonly number[]): Record<string, number> {
@@ -275,24 +276,24 @@ export function orariEsiti(ore: readonly number[]): { prima: number | null; meta
 }
 
 export function consegnePerPda(o: Consegne): ConsegneGiornoPda[] {
-  const per = new Map<string, { data: string; pda: number; esiti: number; consegnate: number; ore: number[] }>();
+  const per = new Map<string, { data: string; pda: number; esiti: number; consegnate: number; ore: number[]; point: number; motivi: Record<string, number> }>();
   for (const r of o.righe) {
     const k = `${r.data}|${r.pda}`;
-    const x = per.get(k) ?? { data: r.data, pda: r.pda, esiti: 0, consegnate: 0, ore: [] };
-    x.esiti++; if (r.consegnata) x.consegnate++; if (r.ora !== null) x.ore.push(r.ora);
+    const x = per.get(k) ?? { data: r.data, pda: r.pda, esiti: 0, consegnate: 0, ore: [], point: 0, motivi: {} };
+    x.esiti++; if (r.consegnata) x.consegnate++; if (r.point) x.point++; if (r.motivo) x.motivi[r.motivo] = (x.motivi[r.motivo] ?? 0) + 1; if (r.ora !== null) x.ore.push(r.ora);
     per.set(k, x);
   }
-  return [...per.values()].map((x) => ({ data: x.data, pda: x.pda, esiti: x.esiti, consegnate: x.consegnate, conOra: x.ore.length, ...orariEsiti(x.ore), fasce: fasceMezzora(x.ore) }));
+  return [...per.values()].map((x) => ({ data: x.data, pda: x.pda, esiti: x.esiti, consegnate: x.consegnate, conOra: x.ore.length, ...orariEsiti(x.ore), fasce: fasceMezzora(x.ore), point: x.point, motivi: x.motivi }));
 }
 
 /** Per giorno e zona: quanti ritiri, quanti fatti, e le ore degli esiti chiusi quel giorno (in minuti). La zona si lega al palmare con il pannello. */
-export type RitiriGiornoZona = { data: string; zona: string; ritiri: number; fatti: number; ore: number[] };
+export type RitiriGiornoZona = { data: string; zona: string; ritiri: number; fatti: number; ore: number[]; /** i non fatti, per motivo */ motivi: Record<string, number> };
 export function ritiriPerZona(o: RitiriOrario): RitiriGiornoZona[] {
   if (!o.data) return [];
   const per = new Map<string, RitiriGiornoZona>();
   for (const r of o.righe) {
-    const x = per.get(r.zona) ?? { data: o.data, zona: r.zona, ritiri: 0, fatti: 0, ore: [] };
-    x.ritiri++; if (r.fatto) x.fatti++;
+    const x = per.get(r.zona) ?? { data: o.data, zona: r.zona, ritiri: 0, fatti: 0, ore: [], motivi: {} };
+    x.ritiri++; if (r.fatto) x.fatti++; if (r.motivo) x.motivi[r.motivo] = (x.motivi[r.motivo] ?? 0) + 1;
     if (r.ora !== null && r.data_esito === o.data) x.ore.push(r.ora);
     per.set(r.zona, x);
   }

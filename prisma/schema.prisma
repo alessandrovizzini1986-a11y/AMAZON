@@ -3135,6 +3135,8 @@ model GlsConsegneGiorno {
   meta       Int?
   fine95     Int?
   fasce      Json
+  point      Int? // lasciate al GLS Point; null = file letto prima che il sito tenesse i motivi
+  motivi     Json? // non consegnate per motivo (elenco chiuso in src/domain/gls/motivi.ts, mai nomi)
   fileId     String
 
   @@id([data, pda])
@@ -3147,6 +3149,7 @@ model GlsRitiriZona {
   ritiri Int
   fatti  Int
   ore    Int[]
+  motivi Json? // non fatti per motivo
   fileId String
 
   @@id([data, zona])

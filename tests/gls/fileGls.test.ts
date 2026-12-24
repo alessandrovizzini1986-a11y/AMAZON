@@ -30,7 +30,7 @@ function consegne(dest: number[]) {
     testo("Sig  N. Sped.  Lettura"),
     testo(C_TRATTINI),
     sped("100001", dest, "S", "Consegnata", "09:10"),
-    sped("100002", testo("Rossi"), "N", "Assente", "09:40"),
+    sped("100002", testo("Rossi"), "N", "ASSENTE AL PRIMO PASSAGGIO", "09:40"),
     testo("mv: cannot stat '/usr/dcom/X': No such file or directory"),
     sped("100003", testo("Bianchi"), " ", "Lasciata al GLS Point", "10:05"),
     sped("100004", testo("Verdi"), "S", "Consegnata", ":"),
@@ -63,8 +63,8 @@ describe("stampa delle consegne", () => {
     const o = leggiConsegne(consegne(testo("Uno")));
     const per = consegnePerPda(o);
     expect(per).toEqual([
-      { data: "2031-03-04", pda: 201, esiti: 4, consegnate: 3, conOra: 3, prima: 550, meta: 580, fine95: 605, fasce: { "540": 1, "570": 1, "600": 1 } },
-      { data: "2031-03-04", pda: 305, esiti: 1, consegnate: 1, conOra: 1, prima: 660, meta: 660, fine95: 660, fasce: { "660": 1 } },
+      { data: "2031-03-04", pda: 201, esiti: 4, consegnate: 3, conOra: 3, prima: 550, meta: 580, fine95: 605, fasce: { "540": 1, "570": 1, "600": 1 }, point: 1, motivi: { assente1: 1 } },
+      { data: "2031-03-04", pda: 305, esiti: 1, consegnate: 1, conOra: 1, prima: 660, meta: 660, fine95: 660, fasce: { "660": 1 }, point: 0, motivi: {} },
     ]);
     expect(JSON.stringify(per) + JSON.stringify(o.righe)).not.toMatch(/Rossi|Bianchi|Verdi|Neri/);
   });
@@ -86,7 +86,7 @@ describe("stampa delle consegne", () => {
 
 const R_TRATTINI = "-------------- ----------------- ----------------- ------------- ------------------ ---- ------- - --- --------------- -------- -------- ----------- ---------------- ---";
 const R_POS = [...R_TRATTINI.matchAll(/-+/g)].map((m) => m.index!);
-const ritiro = (num: string, zona: string, sn: string, data: string, ora: string, sp = "") => riga(R_TRATTINI.length, [[R_POS[0], num], [R_POS[1], "Cliente Prova"], [R_POS[5], zona], [R_POS[7], sn], [R_POS[10], data], [R_POS[11], ora], [R_POS[13], sp]]);
+const ritiro = (num: string, zona: string, sn: string, data: string, ora: string, sp = "") => riga(R_TRATTINI.length, [[R_POS[0], num], [R_POS[1], "Cliente Prova"], [R_POS[5], zona], [R_POS[7], sn], [R_POS[8], sn === "N" ? "08" : "00"], [R_POS[10], data], [R_POS[11], ora], [R_POS[13], sp]]);
 const ritiriOrario = (totale: string) => file([
   testo("  Stampa Ritiri del Giorno"),
   testo("  Dal: 04/03/31  Al: 04/03/31"),
@@ -107,7 +107,7 @@ describe("stampe dei ritiri", () => {
     expect([o.data, o.righe.length, o.totale_dichiarato]).toEqual(["2031-03-04", 3, 3]);
     expect(o.anomalie).toEqual({ ore_non_valide: 1, righe_di_sistema: 1, righe_ripetute: 1 });
     expect(controlliRitiriOrario(o).ok).toBe(true);
-    expect(ritiriPerZona(o)).toEqual([{ data: "2031-03-04", zona: "Z10", ritiri: 2, fatti: 1, ore: [615] }, { data: "2031-03-04", zona: "Z22", ritiri: 1, fatti: 1, ore: [] }]);
+    expect(ritiriPerZona(o)).toEqual([{ data: "2031-03-04", zona: "Z10", ritiri: 2, fatti: 1, ore: [615], motivi: { senzaMotivo: 1 } }, { data: "2031-03-04", zona: "Z22", ritiri: 1, fatti: 1, ore: [], motivi: {} }]);
     expect(controlliRitiriOrario(leggiRitiriOrario(ritiriOrario("4"))).ok).toBe(false); // il file dice 4 ritiri, ne ho letti 3
   });
   it("la stampa di un solo autista o di una sola zona si riconosce e non si legge", () => {
