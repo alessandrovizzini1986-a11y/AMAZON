@@ -31,7 +31,8 @@ vi.mock("@/lib/db", () => {
   return { db: new Proxy({}, { get: (_t, m: string) => modello(m) }) };
 });
 import { datiCruscotto } from "@/lib/cruscotto";
-import { LETTURE } from "@/domain/cruscotto";
+import { readFileSync } from "node:fs";
+import { LETTURE, percheManca } from "@/domain/cruscotto";
 import { MINUTI_A_META, tieniSeCompleto } from "@/lib/tieniSeCompleto";
 
 const OGGI = "2030-12-02";
@@ -85,6 +86,22 @@ describe("Cruscotto: una lettura non riuscita manca, non è zero", () => {
     // le fatture dei noleggiatori non lette: niente canoni al loro posto
     st.rotti = new Set(["noleggioFatturaRiga.groupBy"]); st.v++;
     expect((await datiCruscotto(OGGI)).falliti).toEqual([LETTURE.costoFurgoni]);
+  });
+
+  it("il perché di un «—»: non si legge adesso, oppure il dato non c'è", async () => {
+    st.rotti = new Set(["forecastRoute.findMany"]);
+    const c = await datiCruscotto(OGGI);
+    expect(c.totale.rottaMax).toBeNull();
+    expect(percheManca(c.falliti, "furgoniLiberi", "Serve il forecast.")).toBe("In questo momento non si legge.");
+    expect(percheManca(c.falliti, "furgoniRotta", "Servono i canoni.")).toBe("Servono i canoni.");
+    // il costo per rotta ha bisogno anche delle rotte in fattura
+    for (const n of ["furgoniRotta", "carburanteRotta", "personaleRotta"] as const) expect(percheManca([LETTURE.fatture], n, "Manca.", "non letto")).toBe("non letto");
+  });
+
+  it("nel Cruscotto una tessera con «—» ha il badge «manca» e non dice che il carburante resta a carico", () => {
+    const t = readFileSync("src/app/(app)/cruscotto/page.tsx", "utf8");
+    expect(t).toContain('stato: t.mezziRotta === null ? "mancante"'); expect(t).toContain('stato: !t.rottaMax ? "mancante"');
+    expect(t).toContain('t.carbNetto === null ? senzaCarb : t.carbNetto > 0 ? "resta a tuo carico"');
   });
 
   it("un risultato a metà non dura un'ora: tre minuti in memoria, poi si rilegge", async () => {

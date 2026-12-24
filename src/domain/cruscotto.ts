@@ -38,6 +38,14 @@ export const LETTURE = {
   forecast: "forecast", organico: "organico dei dipendenti", std: "contratti dei somministrati", buste: "Archivio buste", novita: "cosa è cambiato negli ultimi giorni",
 } as const;
 
+/** Le letture da cui dipende ogni numero: se una è caduta il numero manca per quello, non perché il dato non sia mai arrivato. */
+export const LETTURE_DI: Record<"furgoniLiberi" | "furgoniRotta" | "carburanteRotta" | "personaleRotta" | "fatturato", string[]> = {
+  furgoniLiberi: [LETTURE.furgoni, LETTURE.forecast], furgoniRotta: [LETTURE.costoFurgoni, LETTURE.fatture],
+  carburanteRotta: [LETTURE.carburante, LETTURE.fatture], personaleRotta: [LETTURE.personale, LETTURE.fatture], fatturato: [LETTURE.fatture],
+};
+/** Perché un numero manca: la lettura è caduta (`nonLetto`, si ricarica la pagina) oppure il dato non c'è (`nonCe`, va caricato). */
+export const percheManca = (falliti: string[], numero: keyof typeof LETTURE_DI, nonCe: string, nonLetto = "In questo momento non si legge."): string => (LETTURE_DI[numero].some((x) => falliti.includes(x)) ? nonLetto : nonCe);
+
 /** `null` = in questo momento non si riesce a leggere, o il file non c'è: il numero manca, non è zero. */
 export type Ingresso = {
   /** AAAA-MM-GG */

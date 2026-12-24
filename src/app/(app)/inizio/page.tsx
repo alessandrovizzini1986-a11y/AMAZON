@@ -16,7 +16,7 @@ import { WidgetRotte } from "./WidgetRotte";
 import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
 import { puoAprire } from "@/components/navModel";
 import { dsAmazon } from "@/domain/fatture/fatturato";
-import { PEZZI_PERSONE, type Confronto } from "@/domain/inizio";
+import { PEZZI_PERSONE, nonSo, type Confronto } from "@/domain/inizio";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti della panoramica e dello storico delle rotte: gli si dà tempo
@@ -202,7 +202,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         {vedeFurgoni && (
           <Scheda id="furgoni" domanda="Abbiamo abbastanza furgoni?" numero={num(f.disponibili)} unita={`furgoni pronti a uscire oggi${dove}`} href="/vehicles" vai="Vedi i furgoni"
             guida={<Guida cosa="quanti furgoni possono uscire oggi, e quanti ne servono nel giorno più pieno" da="l'elenco dei mezzi del sito: quelli attivi, più i sostitutivi che coprono quelli fermi in officina. Quanti ne servono viene dalle rotte previste da Amazon" come="il giorno più pieno è quello con più rotte insieme, in questa settimana e nelle due dopo. È lo stesso numero del Cruscotto" perche="per sapere se si può restituire un furgone o se ne va cercato uno" />}
-            risposta={f.disponibili === null ? <>Non so dirlo: adesso non riesco a contare i furgoni.</> : f.stato === "non-so" ? <>Non so dirlo: mi mancano le rotte previste per le prossime settimane.</>
+            risposta={f.stato === "non-so" ? nonSo("i furgoni", f.disponibili, d.falliti)
               : f.stato === "bastano" ? <><b>Sì.</b> Nel giorno più pieno ne servono <span className="tabular-nums">{num(f.servono)}</span>: {f.differenza === 0 ? "sono giusti giusti" : <>ne avanzano {num(f.differenza)}</>}.{!scelta && furgoniCorti.length > 0 && <> Però <b className="text-danger">{furgoniCorti.map((x) => `a ${x.ds} ne mancano ${num(-(x.differenza ?? 0))}`).join(", ")}</b>.</>}</>
               : <><b>No.</b> Nel giorno più pieno ne servono <span className="tabular-nums">{num(f.servono)}</span>: <b className="text-danger">ne mancano {num(-(f.differenza ?? 0))}</b>.</>}>
             {f.settimanaPrima !== null && f.disponibili !== null && <Frase><Differenza n={f.disponibili - f.settimanaPrima} inizio /> di una settimana fa<Nota>(ne avevamo {num(f.settimanaPrima)}).</Nota></Frase>}
@@ -215,10 +215,12 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         {vedePersone && (
           <Scheda id="persone" domanda="Abbiamo abbastanza persone?" numero={num(p.inForza)} unita={`persone oggi${dove}`} href="/personale-fabbisogno" vai="Vedi chi serve, settimana per settimana"
             guida={<Guida cosa="quante persone guidano per noi oggi, e quante ne servono per le rotte previste" da="il file dei dipendenti e il file dell'agenzia per i somministrati, gli ultimi caricati. Quante ne servono viene dalla pagina Persone per le rotte" come="servono tante persone quante rotte sono previste, con lo stesso rapporto di oggi tra persone e rotte; si guarda la settimana più stretta delle prossime sei, e chi ha il contratto che finisce non si conta" perche="per decidere in tempo rinnovi, spostamenti e nuove persone" />}
-            risposta={<>{p.servono === null || p.mancano === null ? <>Non so dirlo: mi mancano le rotte previste per le prossime settimane.</>
+            risposta={<>{p.servono === null || p.mancano === null ? nonSo("le persone", p.inForza, d.falliti)
                 : p.mancano > 0 ? <><b>No.</b> Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>: <b className="text-danger">ne mancano {num(p.mancano)}</b>{!scelta && personeCorte.length > 0 && <> ({personeCorte.map((x) => `${x.ds} ${num(x.mancano)}`).join(", ")})</>}.</>
                 : <><b>Sì.</b> Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>.</>}</>}>
-            <Frase>Sono <span className="tabular-nums">{num(p.sic)}</span> dipendenti e <span className="tabular-nums">{num(p.std)}</span> somministrati.</Frase>
+            {p.sic !== null && p.std !== null ? <Frase>Sono <span className="tabular-nums">{num(p.sic)}</span> dipendenti e <span className="tabular-nums">{num(p.std)}</span> somministrati.</Frase>
+              : p.sic !== null ? <Frase>I dipendenti sono <span className="tabular-nums">{num(p.sic)}</span>. I somministrati adesso non riesco a contarli.</Frase>
+              : p.std !== null ? <Frase>I somministrati sono <span className="tabular-nums">{num(p.std)}</span>. I dipendenti adesso non riesco a contarli.</Frase> : null}
             {p.settimanaPrima !== null && p.inForza !== null && <Frase><Differenza n={p.inForza - p.settimanaPrima} inizio /> di una settimana fa<Nota>(eravamo in {num(p.settimanaPrima)}).</Nota></Frase>}
             {p.annoPrima !== null && p.inForza !== null ? <Frase><Differenza n={p.inForza - p.annoPrima} inizio /> di un anno fa<Nota>(eravamo in {num(p.annoPrima)}).</Nota></Frase>
               : p.sicAnnoPrima !== null && p.stdAnnoPrima !== null && p.inForza !== null ? <Frase><Differenza n={p.inForza - p.sicAnnoPrima - p.stdAnnoPrima} inizio /> di un anno fa<Nota>(a {allora} eravamo in {num(p.sicAnnoPrima + p.stdAnnoPrima)}: {num(p.sicAnnoPrima)} dipendenti e {num(p.stdAnnoPrima)} somministrati).</Nota></Frase>

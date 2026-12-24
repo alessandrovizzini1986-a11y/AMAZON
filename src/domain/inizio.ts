@@ -92,6 +92,16 @@ export const PEZZI_PANORAMICA: string[] = [...PEZZI_DELLE_PERSONE, LETTURE.furgo
 /** Tra le letture non riuscite della panoramica, solo quelle che servono a «In breve»: della scorecard o del Conto economico qui non c'è niente. */
 export const pezziCheServono = (falliti: string[]): string[] => falliti.filter((x) => PEZZI_PANORAMICA.includes(x));
 export const PEZZI_PERSONE = [...PEZZI_DELLE_PERSONE, "persone di un anno fa"];
+/**
+ * Perché non si risponde a «bastano?»: non si sa quanti ce ne sono, non si riesce a leggere quanti ne servono, oppure le
+ * rotte previste non ci sono davvero. La causa si dice solo se è quella.
+ */
+export function nonSo(cosa: "i furgoni" | "le persone", quanti: number | null, falliti: string[]): string {
+  if (quanti === null) return `Non so dirlo: adesso non riesco a contare ${cosa}.`;
+  const furgoni = cosa === "i furgoni", letture: string[] = furgoni ? [LETTURE.forecast] : [LETTURE.forecast, ...PEZZI_DELLE_PERSONE];
+  if (falliti.some((x) => letture.includes(x))) return `Non so dirlo: adesso non riesco a leggere ${furgoni ? "quanti" : "quante"} ne servono.`;
+  return "Non so dirlo: mi mancano le rotte previste per le prossime settimane.";
+}
 
 /**
  * La foto di oggi si scatta solo se è completa: ogni station deve avere furgoni e persone (una lettura non riuscita dà null

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
+import { percheManca } from "@/domain/cruscotto";
 import { fraseDecisioni } from "@/domain/coda";
 import { costiDaDisegnare, fraseAzienda, salute, ultimiPieni, variazionePct, type Salute } from "@/domain/panoramica";
 import { LineeMese, Scintilla, VediNumeri } from "@/components/panoramica/Grafici";
@@ -101,7 +102,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
           href={ultimo ? `/conto-economico?mese=${ultimo.mese}` : "/conto-economico"} vai="Apri il Conto economico"
           guida={<Guida cosa="Il margine di Amazon nell'ultimo mese pieno: ricavi meno costi, in percentuale dei ricavi." da="Conto economico" come="Ricavi delle fatture Amazon meno personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese. Vale l'ultimo mese con le fatture fino all'ultimo giorno e senza voci mancanti." perche="È il numero che dice se il mese ha guadagnato." />} />
         <NumeroGrande etichetta={s.meseCorr ? `Fatturato Amazon di ${meseNome(s.meseCorr)}` : "Fatturato Amazon del mese"} valore={eur(s.fattCorr)}
-          info={s.meseCorr && s.fattCorr !== null ? { stato: "parziale", periodo: s.taglioCorrMin === s.taglioCorrMax ? `01–${ggmm(s.taglioCorrMax)}` : `fino al ${ggmm(s.taglioCorrMin)}–${ggmm(s.taglioCorrMax)}`, fonte: "fatture Amazon" } : { stato: "mancante", nota: "Nessuna fattura del mese in corso." }}
+          info={s.meseCorr && s.fattCorr !== null ? { stato: "parziale", periodo: s.taglioCorrMin === s.taglioCorrMax ? `01–${ggmm(s.taglioCorrMax)}` : `fino al ${ggmm(s.taglioCorrMin)}–${ggmm(s.taglioCorrMax)}`, fonte: "fatture Amazon" } : { stato: "mancante", nota: percheManca(d.falliti, "fatturato", "Nessuna fattura del mese in corso.") }}
           variazione={<Variazione pct={variazionePct(s.fattCorr, s.fattPrecStessiGiorni)} rispetto={`su ${meseNome(s.mesePrec)}, stessi giorni`} />}
           sotto={<>Da inizio anno: {eur(s.fattYtd) ?? "—"}</>} href="/fatture-amazon/fatturato" vai="Apri il Fatturato"
           guida={<Guida cosa="L'imponibile delle fatture Amazon del mese in corso, fino all'ultimo giorno fatturato." da="Fatturato" come="Somma delle righe di fattura del mese. Il confronto è con il mese prima negli stessi giorni, non con il mese intero." perche="Dice a che punto è il mese senza aspettare la fine." />} />
