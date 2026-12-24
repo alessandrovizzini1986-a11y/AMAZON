@@ -87,7 +87,7 @@ export function Legenda({ voci }: { voci: { nome: string; colore: string; forma?
 // ───────────────────────── andamento per mese (linee) ─────────────────────────
 
 export type PuntoMese = { chiave: string; etichetta: string; nome: string; /** false = mese parziale o con dati mancanti: non si collega come un mese pieno */ pieno: boolean; nota?: string };
-export type SerieLinea = { nome: string; colore: string; valori: (number | null)[] };
+export type SerieLinea = { nome: string; colore: string; valori: (number | null)[]; /** quali mesi sono pieni per questa serie, se non sono quelli del grafico (es. l'anno prima, che è già chiuso). Senza, valgono i mesi del grafico */ pieni?: boolean[] };
 
 /**
  * Andamento mese per mese di una o più serie sullo stesso asse. I mesi non pieni hanno il pallino vuoto e il tratto
@@ -110,9 +110,10 @@ export function LineeMese({ mesi, serie, formato, descrizione, extra, altezza = 
   const tk = tacche(Math.min(...tutti), Math.max(...tutti), 4, daZero);
   const lo = tk[0], hi = tk[tk.length - 1], n = mesi.length;
   const x = (i: number) => ((i + 0.5) / n) * 100, y = (v: number) => (1 - (v - lo) / (hi - lo || 1)) * 100;
+  const pieno = (s: SerieLinea, i: number) => s.pieni?.[i] ?? mesi[i].pieno;
   const tratti = (s: SerieLinea) => {
     const out: { d: string; pieno: boolean }[] = [];
-    for (let i = 1; i < n; i++) { const a = s.valori[i - 1], b = s.valori[i]; if (a === null || b === null) continue; out.push({ d: `M${x(i - 1)},${y(a)} L${x(i)},${y(b)}`, pieno: mesi[i - 1].pieno && mesi[i].pieno }); }
+    for (let i = 1; i < n; i++) { const a = s.valori[i - 1], b = s.valori[i]; if (a === null || b === null) continue; out.push({ d: `M${x(i - 1)},${y(a)} L${x(i)},${y(b)}`, pieno: pieno(s, i - 1) && pieno(s, i) }); }
     return out;
   };
   const muovi = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); setSel(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))); };
@@ -137,7 +138,7 @@ export function LineeMese({ mesi, serie, formato, descrizione, extra, altezza = 
           </svg>
           {sel !== null && <span aria-hidden className="absolute inset-y-0 w-px bg-ink-faint/60" style={{ left: `${x(sel)}%` }} />}
           {serie.map((s) => s.valori.map((v, i) => v === null ? null : (
-            <span key={`${s.nome}${i}`} aria-hidden className="absolute rounded-full" style={{ left: `${x(i)}%`, top: `${y(v)}%`, width: sel === i ? 11 : 8, height: sel === i ? 11 : 8, transform: "translate(-50%,-50%)", background: mesi[i].pieno ? s.colore : "#fff", border: mesi[i].pieno ? "none" : `2px solid ${s.colore}`, boxShadow: "0 0 0 2px #fff" }} />
+            <span key={`${s.nome}${i}`} aria-hidden className="absolute rounded-full" style={{ left: `${x(i)}%`, top: `${y(v)}%`, width: sel === i ? 11 : 8, height: sel === i ? 11 : 8, transform: "translate(-50%,-50%)", background: pieno(s, i) ? s.colore : "#fff", border: pieno(s, i) ? "none" : `2px solid ${s.colore}`, boxShadow: "0 0 0 2px #fff" }} />
           )))}
           {/* un collegamento vero per ogni mese con dati: tocco, clic, tastiera, «apri in un'altra scheda» */}
           {vaiA && mesi.map((m, i) => (serie.some((s) => s.valori[i] !== null) ? <Link key={m.chiave} href={vaiA.replace("{mese}", m.chiave)} scroll={false} aria-label={`Vedi ${m.nome} in tutta la pagina`} aria-current={iScelto === i ? "true" : undefined} onFocus={() => setSel(i)} className="absolute inset-y-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-brand/50" style={{ left: `${(i / n) * 100}%`, width: `${100 / n}%` }} /> : null))}
@@ -228,7 +229,7 @@ export function BarreClassifica({ righe, formato, descrizione, riferimento, colo
 
 // ───────────────────────── barre a pezzi (una per riga, con un segno) ─────────────────────────
 
-export type RigaPezzi = { nome: string; parti: (number | null)[]; segno?: number | null; href?: string; nota?: string; dopo?: string };
+export type RigaPezzi = { nome: string; parti: (number | null)[]; /** il dato non si è letto: in punta «—», non zero e non la sola parte che c'è */ manca?: boolean; segno?: number | null; href?: string; nota?: string; dopo?: string };
 
 /**
  * Una barra per riga divisa in pezzi (es. furgoni attivi, sostitutivi, in officina), con il totale in punta e, se serve,
@@ -251,7 +252,7 @@ export function BarrePezzi({ righe, serie, segnoNome, descrizione, formato = "nu
                 </span>
                 {r.segno !== null && r.segno !== undefined && <span aria-hidden className="absolute top-0 h-6 w-[3px] -translate-x-1/2 rounded-sm bg-ink" style={{ left: `${(r.segno / max) * 100}%`, boxShadow: "0 0 0 2px #fff" }} />}
               </span>
-              <span className="w-[92px] shrink-0 text-right text-sm tabular-nums text-ink"><b className="font-semibold">{fmt(tot(r), formato)}</b>{r.dopo && <span className="block text-[11px] font-normal leading-tight text-ink-muted">{r.dopo}</span>}</span>
+              <span className="w-[92px] shrink-0 text-right text-sm tabular-nums text-ink"><b className="font-semibold">{r.manca ? "—" : fmt(tot(r), formato)}</b>{r.dopo && <span className="block text-[11px] font-normal leading-tight text-ink-muted">{r.dopo}</span>}</span>
             </>
           );
           const titolo = r.nota ?? `${r.nome}: ${serie.map((s, i) => `${s.nome} ${fmt(r.parti[i], formato)}`).join(", ")}${segnoNome && r.segno !== null && r.segno !== undefined ? `; ${segnoNome} ${fmt(r.segno, formato)}` : ""}`;

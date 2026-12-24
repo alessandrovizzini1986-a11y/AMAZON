@@ -29,7 +29,7 @@ import type { Bucket } from "@/domain/costi/sic";
 import { trovaCDL } from "@/domain/costi/anagrafica";
 import { salvaCostiGls, salvaPayrollGls } from "../actions";
 import { OPEN_BOOK } from "@/domain/conto/economico";
-import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme } from "./sintesi";
+import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme, payrollConservato } from "./sintesi";
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
 import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 
@@ -72,14 +72,14 @@ export function GlsClient(p: Props) {
   }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cdl, setCdl] = useState<{ nome: string; righe: RigaCDL[]; versione: string | null } | null>(null);
   const [bb, setBb] = useState<{ nome: string; dati: Badgebox } | null>(null);
-  const [pay, setPay] = useState<{ nome: string; righe: RigaPayroll[]; dipendenti: number } | null>(p.payrollSalvato ? { nome: "già conservato nel sito", ...p.payrollSalvato } : null);
+  const [pay, setPay] = useState<{ nome: string; righe: RigaPayroll[]; dipendenti: number } | null>(payrollConservato(p.payrollSalvato));
   // cambiando mese la pagina resta montata: payroll e Badgebox sono di un mese solo. Le presenze adesso si aprono da sole, e
   // senza questo si salverebbe il mese nuovo con la busta di quello di prima
   const meseDi = useRef(p.mese);
   useEffect(() => {
     if (meseDi.current === p.mese) return;
     meseDi.current = p.mese;
-    setPay(p.payrollSalvato ? { nome: "già conservato nel sito", ...p.payrollSalvato } : null); setBb(null); setSalvato(null);
+    setPay(payrollConservato(p.payrollSalvato)); setBb(null); setSalvato(null);
   }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lavoro, setLavoro] = useState(false);
   const [salvato, setSalvato] = useState<string | null>(null);

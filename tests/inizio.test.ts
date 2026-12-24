@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PEZZI_PANORAMICA, PEZZI_PERSONE, bastano, fotoCompleta, fotoDel, inParole, pezziCheServono, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
+import { LETTURE } from "@/domain/cruscotto";
 import type { GiornoStorico } from "@/domain/forecast/previsioneRotte";
 
 // dati inventati: due station, una settimana Amazon (domenica 13 → sabato 19 dicembre 2026)
@@ -91,8 +92,12 @@ describe("in breve: cosa si avvisa e quando si scatta la foto", () => {
     expect(pezziCheServono(["scorecard di Amazon", "Conto economico", "ROL ed ex festività"])).toEqual([]);
     expect(pezziCheServono(["scorecard di Amazon", "Persone per le rotte", "contratti dei somministrati"])).toEqual(["Persone per le rotte", "contratti dei somministrati"]);
     // i nomi sono quelli che usa davvero la panoramica: se là cambiano, l'avviso sparirebbe in silenzio
-    const t = readFileSync("src/lib/panoramica.ts", "utf8");
-    for (const x of PEZZI_PANORAMICA) expect(t).toContain(`"${x}"`);
+    // (o il Cruscotto, le cui letture non riuscite la panoramica aggiunge alle sue)
+    const t = readFileSync("src/lib/panoramica.ts", "utf8"), delCruscotto: string[] = Object.values(LETTURE);
+    for (const x of PEZZI_PANORAMICA) expect(t.includes(`"${x}"`) || delCruscotto.includes(x), x).toBe(true);
+    expect(t).toContain("falliti.push(...c.falliti");
+    // chi non vede la scheda delle persone legge comunque che i furgoni non si contano
+    expect(PEZZI_PANORAMICA).toContain(LETTURE.furgoni); expect(PEZZI_PERSONE).not.toContain(LETTURE.furgoni); expect(PEZZI_PERSONE).toContain(LETTURE.organico);
     const i = readFileSync("src/lib/inizio.ts", "utf8");
     expect(i).toContain(`prova("${PEZZI_PERSONE.at(-1)}"`);
     expect(i).not.toMatch(/pan\.falliti\.length/);

@@ -54,7 +54,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
     {
       titolo: "Persone", href: "/panoramica/persone", salute: salutePer(["Persone", "Buste paga"], "Persone"), domanda: "Ho le persone che servono?",
       righe: [
-        { nome: "In forza oggi (SIC + STD)", valore: num(d.persone.sic + d.persone.std) },
+        { nome: "In forza oggi (SIC + STD)", valore: num(d.persone.inForza) },
         { nome: "Mancano per le rotte previste", valore: conDato.length ? num(mancanoTot) : null },
       ],
       grafico: <Scintilla valori={d.persone.inBusta.map((m) => (m.sic === null || m.std === null ? null : m.sic + m.std))} colore={COLORI.acqua} />,
@@ -85,7 +85,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-6">
       <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
-      <RottePrevisione vista={sp.rv} ds={sp.rds} tipo={sp.rt} rotte={sp.rc} misura={sp.rm} furgoni={Object.fromEntries(d.mezzi.flotta.map((f) => [f.ds, f.disponibili]))} />
+      <RottePrevisione vista={sp.rv} ds={sp.rds} tipo={sp.rt} rotte={sp.rc} misura={sp.rm} furgoni={d.mezzi.totale.disponibili === null ? null : Object.fromEntries(d.mezzi.flotta.map((f) => [f.ds, f.disponibili ?? 0]))} />
 
       {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
       <div className="-mt-2 flex flex-wrap gap-2 text-sm print:hidden">

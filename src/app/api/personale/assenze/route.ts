@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const nomeMese = (m: string) => `${MESI[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const FONDO: Record<Livello, string> = { OK: "FFDCFCE7", ATTENZIONE: "FFFEF9C3", CRITICA: "FFFFEDD5", PRIORITARIA: "FFFEE2E2" };
+/** La riga che mette insieme tutte le station: le stesse parole della pagina. */
+const TUTTE = "Tutte insieme";
 const BLU = "FF1E3A5F", GRIGIO = "FFF1F5F9";
 
 /** Excel "Rotte e assenze SIC e STD": primo foglio = recap da leggere in un minuto, poi i fogli di dettaglio. Solo super admin. */
@@ -71,13 +73,13 @@ export async function GET(req: NextRequest) {
   titolo(rc, `2. Assenteismo (${periodo(tassi.TOTALE.mesi)})`, "Giorni di assenza sui giorni in cui si doveva lavorare. Altre assenze = non retribuite e ingiustificate.");
   { const r0 = testa(rc, ["Station", "Assenteismo SIC + STD", "di cui malattia", "di cui infortunio", "di cui altre assenze", "Assenteismo SIC", "Assenteismo STD"]).number;
     for (const st of stations) { const t = ytdDi("TOTALE", st); percento(rc.addRow([st, fr(t.pct), fr(t.malattiaPct), fr(t.infortunioPct), fr(t.altrePct), fr(ytdDi("SIC", st).pct), fr(ytdDi("STD", st).pct)]), 2); }
-    const t = ytdDi("TOTALE"), u = rc.addRow(["Network", fr(t.pct), fr(t.malattiaPct), fr(t.infortunioPct), fr(t.altrePct), fr(ytdDi("SIC").pct), fr(ytdDi("STD").pct)]); totale(u); percento(u, 2); riquadra(rc, r0, u.number, 7);
-    rc.addRow([`In una riga: nel network l'assenteismo è ${String(t.pct).replace(".", ",")}%, di cui ${String(t.malattiaPct).replace(".", ",")}% malattia, ${String(t.infortunioPct).replace(".", ",")}% infortunio e ${String(t.altrePct).replace(".", ",")}% altre assenze. SIC ${String(ytdDi("SIC").pct).replace(".", ",")}%, STD ${String(ytdDi("STD").pct).replace(".", ",")}%. Il mese per mese è nei fogli "Assenteismo".`]).font = { bold: true }; }
+    const t = ytdDi("TOTALE"), u = rc.addRow([TUTTE, fr(t.pct), fr(t.malattiaPct), fr(t.infortunioPct), fr(t.altrePct), fr(ytdDi("SIC").pct), fr(ytdDi("STD").pct)]); totale(u); percento(u, 2); riquadra(rc, r0, u.number, 7);
+    rc.addRow([`In una riga: in tutte le station insieme l'assenteismo è ${String(t.pct).replace(".", ",")}%, di cui ${String(t.malattiaPct).replace(".", ",")}% malattia, ${String(t.infortunioPct).replace(".", ",")}% infortunio e ${String(t.altrePct).replace(".", ",")}% altre assenze. SIC ${String(ytdDi("SIC").pct).replace(".", ",")}%, STD ${String(ytdDi("STD").pct).replace(".", ",")}%. Il mese per mese è nei fogli "Assenteismo".`]).font = { bold: true }; }
   rc.addRow([]);
-  titolo(rc, `3. Priorità di intervento (${periodo(mesiAss)})`, "Rischio: malattia 50%, numero di infortuni 25%, durata degli infortuni 25%, rispetto al network (50 = come il network). Priorità = rischio 60% + peso sui giorni persi 40%.");
+  titolo(rc, `3. Priorità di intervento (${periodo(mesiAss)})`, "Rischio: malattia 50%, numero di infortuni 25%, durata degli infortuni 25%, rispetto a tutte le station insieme (50 = come tutte insieme). Priorità = rischio 60% + peso sui giorni persi 40%.");
   testa(rc, ["Station", "Persone (media)", "Malattia (% dei giorni)", "Persone infortunate", "Infortunati ogni 1.000 rotte", "Giorni per infortunato", "Rischio", "Priorità", "Stato", "Ultimi 3 mesi"]);
   for (const s of a.stations) { const r = rc.addRow([s.station, s.ind.headcount, s.mis.malattiaPct / 100, s.mis.infortunati, s.mis.frequenza, s.mis.gravita, s.rischio, s.priorita, ETICHETTA_LIVELLO[s.livello], s.tendenza ? `${s.tendenza.verso === "PEGGIORA" ? "peggiora" : s.tendenza.verso === "MIGLIORA" ? "migliora" : "stabile"} ${s.tendenza.variazione > 0 ? "+" : ""}${s.tendenza.variazione}%` : ""]); r.getCell(9).fill = { type: "pattern", pattern: "solid", fgColor: { argb: FONDO[s.livello] } }; r.getCell(5).numFmt = "0.00"; }
-  { const r = rc.addRow(["Network", a.network.headcount, a.misNetwork.malattiaPct / 100, a.misNetwork.infortunati, a.misNetwork.frequenza, a.misNetwork.gravita, 50, "", "", ""]); totale(r); r.getCell(5).numFmt = "0.00"; }
+  { const r = rc.addRow([TUTTE, a.network.headcount, a.misNetwork.malattiaPct / 100, a.misNetwork.infortunati, a.misNetwork.frequenza, a.misNetwork.gravita, 50, "", "", ""]); totale(r); r.getCell(5).numFmt = "0.00"; }
   rc.addRow([]);
   titolo(rc, "4. SIC contro STD");
   testa(rc, ["Gruppo", "Persone (media)", "% persone assenti", "Giorni malattia /100", "Giorni infortunio /100", "Giorni di infortunio", "Persone infortunate", "Giorni di infortunio ogni 1.000 rotte", "Persone infortunate ogni 1.000 rotte"]);
@@ -98,7 +100,7 @@ export async function GET(req: NextRequest) {
     g.eachCell((c, n) => { if (n > 1) { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.alignment = { horizontal: "center" }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: n < 6 ? BLU : n < 10 ? "FF257DE0" : "FF00916E" } }; } });
     const h = testa(ay, ["Station", ...Array(3).fill(["Assenteismo", "Malattia", "Infortunio", "Altre"]).flat()]); h.eachCell((c) => { c.alignment = { horizontal: "center" }; });
     const riga = (nome: string, st?: string) => { const r = ay.addRow([nome, ...(["TOTALE", "SIC", "STD"] as Vista[]).flatMap((v) => { const t = ytdDi(v, st); return [fr(t.pct), fr(t.malattiaPct), fr(t.infortunioPct), fr(t.altrePct)]; })]); percento(r, 2); for (const c0 of [2, 6, 10]) r.getCell(c0).font = { bold: true }; return r; };
-    for (const st of stations) riga(st, st); const u = riga("Network"); totale(u); riquadra(ay, g.number, u.number, 13);
+    for (const st of stations) riga(st, st); const u = riga(TUTTE); totale(u); riquadra(ay, g.number, u.number, 13);
     for (const c0 of ["B", "F", "J"]) ay.addConditionalFormatting({ ref: `${c0}${h.number + 1}:${c0}${u.number - 1}`, rules: [{ type: "colorScale", priority: 1, cfvo: [{ type: "min" }, { type: "max" }], color: [{ argb: "FFFFFFFF" }, { argb: "FFF4A6A6" }] }] }); }
   ay.addRow([]); ay.addRow(["Come leggere: 8% vuol dire che su 100 giorni in cui si doveva lavorare, 8 sono stati di assenza. Malattia + infortunio + altre = assenteismo."]).font = { italic: true, color: { argb: "FF64748B" } };
   ay.addRow(["I tre gruppi sono confrontati sugli stessi mesi. I fogli seguenti hanno il mese per mese."]).font = { italic: true, color: { argb: "FF64748B" } };
@@ -111,7 +113,7 @@ export async function GET(req: NextRequest) {
       ws.addRow([]); ws.addRow([nome]).font = { bold: true, size: 12 };
       const h = testa(ws, ["Station", ...t.mesi.map((m) => `${MESI[Number(m.slice(5)) - 1].slice(0, 3)} ${m.slice(2, 4)}`), "Da inizio anno"]); h.eachCell((c, n) => { if (n > 1) c.alignment = { horizontal: "center" }; });
       for (const s of t.stations) { const r = ws.addRow([s.station, ...s.perMese.map((x) => fr(x[k])), fr(s.ytd[k])]); percento(r, 2); r.getCell(t.mesi.length + 2).font = { bold: true }; }
-      const u = ws.addRow(["Network", ...t.network.perMese.map((x) => fr(x[k])), fr(t.network.ytd[k])]); percento(u, 2); totale(u); riquadra(ws, h.number, u.number, t.mesi.length + 2);
+      const u = ws.addRow([TUTTE, ...t.network.perMese.map((x) => fr(x[k])), fr(t.network.ytd[k])]); percento(u, 2); totale(u); riquadra(ws, h.number, u.number, t.mesi.length + 2);
       if (t.stations.length) ws.addConditionalFormatting({ ref: `B${h.number + 1}:${ws.getColumn(t.mesi.length + 1).letter}${u.number - 1}`, rules: [{ type: "colorScale", priority: 1, cfvo: [{ type: "min" }, { type: "max" }], color: [{ argb: "FFFFFFFF" }, { argb: "FFF4A6A6" }] }] });
     }
   }
@@ -173,11 +175,11 @@ export async function GET(req: NextRequest) {
     ["Altre assenze", "Assenze e permessi non retribuiti (STD: ANR, PNR; SIC: AN, PN) e assenze ingiustificate (AI, AIG). Il codice ARR delle buste STD non è contato: è l'arretrato di un permesso di legge (per esempio nascita figlio)."],
     ["Malattia", "Comprende il ricovero in ospedale (MO)."],
     ["Non contati", "Ferie, ROL, ex festività, permessi retribuiti, scioperi e congedi di legge (parentale MF, maternità, paternità): non sono né assenze né giorni lavorati."],
-    ["Rischio (0–100)", "Tre misure rispetto al network (50 = uguale, 100 = il doppio o più): malattia in % dei giorni dovuti (peso 50%), persone infortunate ogni 1.000 rotte (25%), giorni per infortunato (25%)."],
+    ["Rischio (0–100)", "Tre misure rispetto a tutte le station insieme (50 = uguale, 100 = il doppio o più): malattia in % dei giorni dovuti (peso 50%), persone infortunate ogni 1.000 rotte (25%), giorni per infortunato (25%)."],
     ["Giorno lavorato", "Un giorno del calendario della busta con più di 4 ore lavorate. Vale per tutto il personale in busta, non solo per i driver."],
     ["% persone assenti", "Persone con almeno un giorno di malattia o infortunio nel mese, sul totale delle persone in busta."],
     ["Giorni /100", "Giorni di malattia (o di infortunio) ogni 100 lavoratori in un mese. Si usano i giorni e non le ore perché una giornata STD vale 3–4 ore in busta, una SIC quasi 8."],
-    ["Priorità (0–100)", "Mette insieme quanto la station è peggio della media del network (60%) e quanto pesa sui giorni persi di tutto il network (40%)."],
+    ["Priorità (0–100)", "Mette insieme quanto la station è peggio della media di tutte le station insieme (60%) e quanto pesa sui giorni persi di tutte (40%)."],
     ["Stato", "0–30 sotto controllo · 31–60 attenzione · 61–80 criticità · 81–100 intervento prioritario."],
     ["Ultimi 3 mesi", "Giorni persi ogni 100 lavoratori negli ultimi 3 mesi contro i 3 prima. Oltre ±15% è peggioramento o miglioramento."],
     ["Infortuni e rotte", "Due misure diverse: i GIORNI di infortunio ogni 1.000 rotte dicono quanto pesano gli infortuni (un solo infortunio lungo li alza molto); le PERSONE infortunate ogni 1.000 rotte dicono quante volte succede. Le rotte dei SIC sono quelle dei driver, i giorni di infortunio sono di tutto il personale SIC."],

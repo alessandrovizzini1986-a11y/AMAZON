@@ -80,7 +80,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
   // un mese è parziale se non è ancora finito da 2 settimane o se le fatture non arrivano alla sua fine: lì il confronto con l'anno prima non dice nulla
   const ultimoGiorno = att.reduce<string>((m, r) => (r.data && r.data > m ? r.data : m), "");
   const limite = (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() - 14); const o = d.toISOString().slice(0, 10); return ultimoGiorno && ultimoGiorno < o ? ultimoGiorno : o; })();
-  const parziale = (m: number) => new Date(Date.UTC(anno, m, 0)).toISOString().slice(0, 10) > limite;
+  const parziale = (m: number, a = anno) => new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10) > limite;
   const cella = (k: string, c: string): Record<string, string> => (vista === "classe" ? { mese: k, classe: c } : vista === "settimana" ? { sett: k, ds: c } : { mese: k, ds: c });
   const puoRegistro = can(user, "fatture.registro");
   const etichetta = vista === "settimana" ? "Settimana" : "Mese";
@@ -102,7 +102,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       <h2 className="mb-3 text-[19px] font-semibold">Quanto abbiamo fatturato ogni mese?<Guida {...guidaTesta(`Il fatturato Amazon senza IVA mese per mese${gPrec ? `, nel ${anno} e nel ${anno - 1}` : ""}. Tocca un mese per le sue fatture.`, "Somma dell'imponibile delle righe, messe nel giorno in cui è stato fatto il servizio: gli stessi totali della vista Mese × DS.")} /></h2>
       <LineeMese descrizione={`Fatturato Amazon mese per mese, ${anno}${gPrec ? ` e ${anno - 1}` : ""}`} formato="euro" vaiA={versoMese(0).replace("mese=0", "mese={mese}")} scelto={mese ? String(mese) : null}
         mesi={mesiGrafico.map((m) => ({ chiave: String(m), etichetta: MESI[m], nome: nomeMese(m).split(" ")[0], pieno: m > ultimoMese || !parziale(m), nota: m <= ultimoMese && parziale(m) ? `${nomeMese(m)} non è chiuso: non confrontarlo con un mese intero.` : undefined }))}
-        serie={[{ nome: String(anno), colore: COLORI.blu, valori: mesiGrafico.map((m) => diMese(gMesi, m)) }, ...(gPrec ? [{ nome: String(anno - 1), colore: COLORI.arancio, valori: mesiGrafico.map((m) => diMese(gPrec, m)) }] : [])]} />
+        serie={[{ nome: String(anno), colore: COLORI.blu, valori: mesiGrafico.map((m) => diMese(gMesi, m)) }, ...(gPrec ? [{ nome: String(anno - 1), colore: COLORI.arancio, valori: mesiGrafico.map((m) => diMese(gPrec, m)), pieni: mesiGrafico.map((m) => !parziale(m, anno - 1)) }] : [])]} />
       <VediNumeri file={`fatturato_amazon_${anno}${solo ? `_${solo}` : ""}`} colonne={["Mese", String(anno), ...(gPrec ? [String(anno - 1), "Differenza"] : [])]} formati={[null, "euro", ...(gPrec ? ["euro" as const, "pct" as const] : [])]}
         righe={mesiGrafico.map((m) => { const a = diMese(gMesi, m), b = diMese(gPrec, m); return [`${nomeMese(m).split(" ")[0]}${m <= ultimoMese && parziale(m) ? " *" : ""}`, a, ...(gPrec ? [b, a && b && !parziale(m) ? ((a - b) / b) * 100 : null] : [])]; })}
         totale={["Totale", gMesi.totale, ...(gPrec ? [gPrec.totale, null] : [])]} nota={annoChiuso ? undefined : `* mese non ancora chiuso: il confronto con l'anno prima non si fa.${gPrec ? ` Il totale del ${anno - 1} è di tutto l'anno.` : ""}`} />

@@ -11,6 +11,7 @@
  *    non è zero, e la pagina dice da quando il sito tiene il conto.
  */
 import { addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
+import { LETTURE } from "@/domain/cruscotto";
 import type { GiornoStorico } from "@/domain/forecast/previsioneRotte";
 
 /** Una settimana e un anno prima, negli stessi giorni della settimana (52 settimane = 364 giorni). */
@@ -84,17 +85,18 @@ export function fotoDel(foto: Foto[], ds: string, giorno: string, tolleranza = T
   return scelta;
 }
 
-/** I pezzi della panoramica che «In breve» mostra davvero: quante persone mancano per le rotte. Furgoni e persone di oggi vengono dal Cruscotto. */
-export const PEZZI_PANORAMICA = ["Persone per le rotte", "contratti dei somministrati"];
+/** Le letture che servono solo alla scheda «persone», che vede solo il titolare: agli altri non si nominano. */
+const PEZZI_DELLE_PERSONE: string[] = ["Persone per le rotte", LETTURE.std, LETTURE.organico];
+/** I pezzi della panoramica che «In breve» mostra davvero: furgoni e persone di oggi, la rotta massima del forecast e quante persone mancano per le rotte. */
+export const PEZZI_PANORAMICA: string[] = [...PEZZI_DELLE_PERSONE, LETTURE.furgoni, LETTURE.forecast];
 /** Tra le letture non riuscite della panoramica, solo quelle che servono a «In breve»: della scorecard o del Conto economico qui non c'è niente. */
 export const pezziCheServono = (falliti: string[]): string[] => falliti.filter((x) => PEZZI_PANORAMICA.includes(x));
-/** Le letture che servono solo alla scheda «persone», che vede solo il titolare: agli altri non si nominano. */
-export const PEZZI_PERSONE = [...PEZZI_PANORAMICA, "persone di un anno fa"];
+export const PEZZI_PERSONE = [...PEZZI_DELLE_PERSONE, "persone di un anno fa"];
 
 /**
- * La foto di oggi si scatta solo se è completa. Il Cruscotto, quando una lettura non riesce, mette zero senza dirlo: contare
- * le station non basta, le righe ci sono sempre. Quindi ogni station deve avere furgoni e persone, i file di organico e
- * somministrati devono esserci, e un gruppo a zero in tutte le station vuol dire che non si è letto.
+ * La foto di oggi si scatta solo se è completa: ogni station deve avere furgoni e persone (una lettura non riuscita dà null
+ * e la riga non c'è), i file di organico e somministrati devono esserci, e un gruppo a zero in tutte le station vuol dire
+ * che qualcosa non va: una foto sbagliata è peggio di una foto che manca.
  */
 export function fotoCompleta(righe: Foto[], stations: readonly string[], file: { organico: string | null; std: string | null }): boolean {
   if (!stations.length || file.organico === null || file.std === null) return false;

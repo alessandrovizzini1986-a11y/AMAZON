@@ -8,6 +8,10 @@ import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { confrontaPersone, voceMancante, type Blocco, type Pezzo, type PersonaRaccordo } from "@/domain/raccordo";
+import { percorsoMenu } from "@/components/navModel";
+
+/** Dipendenti e somministrati stanno nella stessa scheda di Buste paga: il posto si legge dal menu, la scheda si chiama così. */
+const ORGANICO = percorsoMenu("/personale-buste", "Organico e somministrati");
 
 /**
  * Totali a confronto con il raccordo (review del 15/12/2026 e prompt «sito intelligente», fase 2): per ogni grandezza un
@@ -51,7 +55,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
   const fuoriDs = new Map<string, PersonaRaccordo[]>();
   for (const p of persOrg) if (p.forzaCrusc && !DS_FATTURATO.includes(dsAmazon(p.station))) fuoriDs.set(p.station || "senza station", [...(fuoriDs.get(p.station || "senza station") ?? []), p]);
   const voceSic: Blocco["voci"] = [
-    { pagina: "Buste paga → Organico", href: "/personale-buste?scheda=organico", etichetta: "in forza oggi", valore: orgV ? forza.length : null, riferimento: true, pezzi: [],
+    { pagina: ORGANICO, href: "/personale-buste?scheda=organico", etichetta: "in forza oggi", valore: orgV ? forza.length : null, riferimento: true, pezzi: [],
       regola: `In forza oggi nell'ultimo file HR${orgV ? ` (${nomeMese(orgV.versione)})` : ""}, in tutte le station del file. È il totale di riferimento.` },
     { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone SIC", valore: orgV ? persOrg.filter((p) => p.forzaCrusc && DS_FATTURATO.includes(dsAmazon(p.station))).length : null,
       regola: "In forza oggi nell'ultimo file HR, solo nelle 7 DS Amazon (DLZ3 con DLZ2, DVN5 e DVN6 con DVN1).",
@@ -117,7 +121,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
           impatto: "Busta e scheda HR non si abbinano." }),
         pezzo("le stesse persone, nel file HR", c.coppie.map((x) => x.b), -1),
         pezzo("busta di una persona che il file HR non ha", sconosciuti, 1, {
-          causa: "La persona ha la busta ma non è nell'ultimo file HR: file HR incompleto o codice fiscale diverso.", azione: "Controlla la persona nel prossimo file HR («Organico»).", href: "/personale-buste?scheda=organico",
+          causa: "La persona ha la busta ma non è nell'ultimo file HR: file HR incompleto o codice fiscale diverso.", azione: "Controlla la persona nel prossimo file HR («Organico e somministrati»).", href: "/personale-buste?scheda=organico",
           impatto: "Non conta nelle persone in forza del Cruscotto e nei controlli che usano il file HR." }),
         pezzo(`assunti dopo ${nomeMese(mB)}`, assuntiDopo, -1),
         pezzo(`in forza a ${nomeMese(mB)} ma senza busta`, senzaBusta, -1, {
@@ -160,7 +164,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
     blocchi.push({
       id: "std", titolo: "Persone STD (somministrati)", periodo: `file dell'agenzia "Query STD-SL" al ${gm(std.versione)}`,
       voci: [
-        { pagina: "Buste paga → Somministrati", href: "/personale-buste?scheda=organico#std", etichetta: "attivi Amazon", valore: attiviAmazon, riferimento: true, pezzi: [], regola: "Contratti Amazon attivi alla data del file, comprese le persone su più station o senza station. È il totale di riferimento." },
+        { pagina: ORGANICO, href: "/personale-buste?scheda=organico#std", etichetta: "attivi Amazon", valore: attiviAmazon, riferimento: true, pezzi: [], regola: "Contratti Amazon attivi alla data del file, comprese le persone su più station o senza station. È il totale di riferimento." },
         { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Persone STD", valore: attiviDs, regola: "Contratti Amazon attivi alla data del file, solo nelle 7 DS Amazon.",
           pezzi: altri.map((x) => ({ testo: x.station === "PIU_STATION" ? "su più station" : x.station === "?" ? "senza station nel file" : `in ${x.station}, fuori dalle 7 DS`, valore: -x.attivi })) },
         { pagina: "Cruscotto (sotto)", href: "/cruscotto", etichetta: "GLS", valore: gls, aParte: true, pezzi: [], regola: "Contratti GLS Bologna attivi: un'altra cosa, a parte, non sommata ad Amazon." },
@@ -173,7 +177,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
       id: "std-scadenza", titolo: "Contratti STD che scadono questo mese", periodo: `dal 1° alla fine di ${oggi.slice(5, 7)}/${oggi.slice(0, 4)}, file al ${gm(std.versione)}; ${finiti} già finiti tra il 1° e oggi, contati in tutte e due`,
       voci: [
         { pagina: "Da fare e Controlli", href: "/home", etichetta: "contratti STD scadono", valore: scad.length, riferimento: true, pezzi: [], regola: "Amazon e GLS insieme. È il totale di riferimento." },
-        { pagina: "Buste paga → Somministrati", href: "/personale-buste?scheda=organico#std", etichetta: "scadono questo mese", valore: amz, regola: "Solo contratti Amazon.", pezzi: [{ testo: "contratti GLS Bologna", valore: -(scad.length - amz) }] },
+        { pagina: ORGANICO, href: "/personale-buste?scheda=organico#std", etichetta: "scadono questo mese", valore: amz, regola: "Solo contratti Amazon.", pezzi: [{ testo: "contratti GLS Bologna", valore: -(scad.length - amz) }] },
       ],
     });
   }
