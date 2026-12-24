@@ -88,6 +88,15 @@ Quante rotte stiamo facendo? Oggi abbiamo avuto penali? Perché?»). Stessa form
   del 2026). «Oggi» non si può sapere: si dice, e si mostrano l'ultimo mese con i motivi e i ritiri del giorno rimasti **senza
   esito**, da chiudere. Non sono penali: controllato sui file del 2026, sono circa 200 al mese contro 1–4 penali sui ritiri. Titolare, 24/12/2026: «GLS non mi manda nulla, ho solo il file
   mandato»: non c'è un'altra fonte, non richiederla.
+- «Poi con i file consegne e ritiri vedi cosa abbiamo combinato»: l'ultimo giorno caricato, in parole: quante da consegnare, quante
+  consegnate, quante no **e perché** (nessuno in casa, indirizzo sbagliato, rifiutato…); lo stesso per i ritiri. In evidenza solo quello
+  che dipende da noi: «non consegnata» senza un motivo, problemi in distribuzione, ritiri senza esito. Si salvano i conteggi per
+  motivo, mai nomi: la stessa colonna del file porta anche il nome di chi firma, quindi vale solo un elenco chiuso di motivi, il resto
+  è «altri motivi». Gli originali restano in archivio e si rileggono quando serve un dato nuovo (titolare, 24/12/2026).
+
+**Euro alla pari.** Una previsione conta rotte, carburante, bonus e annullate; una fattura vecchia ha dentro anche gli incentivi
+stagionali e le voci una tantum. Confrontarle così com'è dà la risposta sbagliata (la settimana 13–19 dicembre sembrava sotto l'anno
+prima ed era sopra). Nella pagina gli euro sono sempre quelli confrontabili, e gli incentivi stanno a parte, scritti.
 
 ## Il menu
 
