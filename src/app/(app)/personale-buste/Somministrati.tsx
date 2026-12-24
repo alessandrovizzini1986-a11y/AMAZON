@@ -8,6 +8,7 @@ import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
 import { fogliDiFile } from "@/lib/telepass/ztl";
 import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_STD, riepilogoStd, tariffeMedie, type ContrattoStd } from "@/domain/personale/std";
+import { quante, sommaDi } from "@/domain/righeTotale";
 import { caricaQueryStd } from "./actions";
 import { spacchetta, type Pacco } from "./pacco";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
@@ -121,6 +122,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
                 <td className={td + " font-medium"}>{nomeSt(r.station)}</td><td className={tdn}>{r.attivi}</td><td className={tdn}>{r.tempoPieno || ""}</td><td className={tdn}>{r.indeterminato || ""}</td><td className={tdn}>{r.prorogati || ""}</td><td className={tdn + (r.scadono ? " font-semibold" : "")}>{r.scadono || ""}</td><td className={tdn}>{r.cessati || ""}</td>
               </tr>
             ))}</tbody>
+            {riep.length > 1 && <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={tdn}>{tot.attivi}</td><td className={tdn}>{sommaDi(riep, (r) => r.tempoPieno)}</td><td className={tdn}>{sommaDi(riep, (r) => r.indeterminato)}</td><td className={tdn}>{sommaDi(riep, (r) => r.prorogati)}</td><td className={tdn}>{tot.scadono}</td><td className={tdn}>{tot.cessati}</td></tr></tfoot>}
           </table>
         </div>
       )}
@@ -159,6 +161,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
                     </tr>
                   );
                 })}</tbody>
+                <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={td}></td><td className={td}>{quante(lista.length, "contratto", "contratti")}</td><td className={tdn}></td><td className={td}></td><td className={td}></td><td className={tdn}></td><td className={td}></td><td className={td}></td><td className={tdn}></td></tr></tfoot>
               </table>
             </div>
           )}

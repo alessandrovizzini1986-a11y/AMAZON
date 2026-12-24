@@ -249,6 +249,8 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot><tr className="border-t border-[#eef1f4] font-semibold"><td className="sticky left-0 whitespace-nowrap bg-surface-raised px-2 py-1.5">Totale</td>
+                    {giorni.map((d) => { const xs = conDelta.map(([, v]) => v.g.get(d)), t = somma(xs.map((c) => c?.tracking ?? 0)), z = somma(xs.map((c) => c?.zucchetti ?? 0)); return <td key={d} className="whitespace-nowrap px-1 text-center">{t || z ? `${n2(t)}/${n2(z)}` : ""}</td>; })}</tr></tfoot>
                 </table>
               </div>
             )}
@@ -285,6 +287,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
               <table className="table-base text-sm">
                 <thead><tr><th>Station</th><th>Tipo</th><th>Lavoratore</th><th>Dal–al</th><th>N. giorni</th></tr></thead>
                 <tbody>{esito.consecutivi.map((c, i) => <tr key={i}><td className="font-mono">{c.station}</td><td>{c.tipo}</td><td className="font-semibold">{c.lavoratore}</td><td>{ddmm(c.dal)}–{ddmm(c.al)}</td><td className="font-bold text-danger">{c.giorni}</td></tr>)}</tbody>
+                <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quanti(nConsec, "persona", "persone")}</td><td></td><td>la serie più lunga: {Math.max(...esito.consecutivi.map((c) => c.giorni))}</td></tr></tfoot>
               </table>
             </div>
           )}
@@ -294,6 +297,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
               <table className="table-base text-sm">
                 <thead><tr><th>Station</th><th>Domenica</th><th>Lavoratore</th></tr></thead>
                 <tbody>{seiDom.map((x, i) => <tr key={i}><td className="font-mono">{x.station}</td><td>{String(x.dom).padStart(2, "0")}/{mese.slice(5, 7)}</td><td>{x.nome}</td></tr>)}</tbody>
+                <tfoot><tr className="font-semibold"><td>Totale</td><td>{quanti(seiDom.length, "caso", "casi")}</td><td>{quanti(new Set(seiDom.map((x) => `${x.station}|${x.nome}`)).size, "persona", "persone")}</td></tr></tfoot>
               </table>
             </div>
           )}
@@ -315,6 +319,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, canRun
                 </tr>
               ))}
             </tbody>
+            <tfoot><tr className="font-semibold"><td>Totale</td><td>{somma(runs.map((r) => r.nAlert))}</td><td>{somma(runs.map((r) => r.aperti))}</td><td>{quanti(runs.length, "controllo", "controlli")}</td><td></td><td></td></tr></tfoot>
           </table>
         )}
       </section>

@@ -1,3 +1,4 @@
+import { quante, sommaDi } from "@/domain/righeTotale";
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
@@ -50,6 +51,8 @@ export function ConfrontoAdecco({ d, url }: { d: { mesi: string[]; mese: string 
               <td className="text-right font-mono">{r.differenza > 0 ? "+" : ""}{h(r.differenza)}</td><td className="text-right font-mono">{h(r.adecco.straord + r.adecco.suppl)}</td><td className="text-right font-mono text-ink-muted">{r.accordo ? h(r.accordo) : ""}</td>
             </tr>
           ))}</tbody>)}
+          {(() => { const p = sommaDi(diverse, (r) => pagate(r.tracking)), a = sommaDi(diverse, (r) => pagate(r.adecco)), dif = Math.round(sommaDi(diverse, (r) => r.differenza) * 100) / 100, acc = sommaDi(diverse, (r) => r.accordo); return (
+            <tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(diverse.length, "persona", "persone")}</td><td></td><td className="text-right font-mono">{h(p)}</td><td className="text-right font-mono">{h(a)}</td><td className="text-right font-mono">{dif > 0 ? "+" : ""}{h(dif)}</td><td className="text-right font-mono">{h(sommaDi(diverse, (r) => r.adecco.straord + r.adecco.suppl))}</td><td className="text-right font-mono text-ink-muted">{acc ? h(acc) : ""}</td></tr></tfoot>); })()}
         </table></div>
       )}
     </section>

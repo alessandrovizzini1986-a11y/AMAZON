@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui";
 import { tutteLeVoci, menuPer, FUORI_MENU_SUPER, PAGINE_INTERNE, SOLO_SUPER } from "@/components/navModel";
 import { Guida } from "@/components/Guida";
 import { nomeAzione } from "@/domain/azioni";
+import { quante, sommaDi } from "@/domain/righeTotale";
 import { giornoRoma, piuGiorni } from "@/domain/telematica";
 
 export const dynamic = "force-dynamic";
@@ -94,6 +95,14 @@ export default async function UsoPage({ searchParams }: { searchParams: Promise<
               </tr>
             ); })}
           </tbody>
+          <tfoot><tr className="border-t border-slate-200 font-semibold">
+            <td className="px-3 py-1.5">Totale</td><td className="px-2 py-1.5">{quante(tutte.length, "pagina", "pagine")}</td>
+            {/* giorni e persone contati una volta sola: chi apre dieci pagine in un giorno vale un giorno e una persona */}
+            <td className="px-2 py-1.5 text-right tabular-nums">{new Set(tutte.flatMap((v) => [...(v.s?.giorni ?? [])])).size}</td>
+            <td className="px-2 py-1.5 text-right tabular-nums">{sommaDi(tutte, (v) => v.s?.visite)}</td>
+            <td className="px-2 py-1.5 text-right tabular-nums">{minuti(sommaDi(tutte, (v) => v.s?.secondi))}</td>
+            <td className="px-2 py-1.5">{quante(new Set(tutte.flatMap((v) => [...(v.s?.persone ?? [])])).size, "persona", "persone")}</td><td className="px-2 py-1.5"></td><td className="px-2 py-1.5"></td>
+          </tr></tfoot>
         </table>
       </div>
       <p className="text-xs text-slate-500">Giorni d&apos;uso = in quanti giorni diversi la pagina è stata aperta. «Usata» = almeno un giorno a settimana nel periodo. I minuti contano solo il tempo con la pagina in vista, al massimo 30 per volta.</p>

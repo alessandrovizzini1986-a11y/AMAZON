@@ -11,6 +11,7 @@ import { DA_INCOLLARE } from "@/domain/fatture/allinea";
 import { codiciDs } from "@/domain/fatture/fatturato";
 import { oggiRoma, puoGiro } from "@/lib/portale-sync/server";
 import { STATI_RICORSO } from "@/domain/incentivi/stati";
+import { quante } from "@/domain/righeTotale";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Registro fatture Amazon — FleetDSP" };
@@ -39,14 +40,16 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
   };
   // subito le prime RIGHE_SUBITO fatture; con ?tutte=1 fino a MASSIMO. Filtri e conteggio lavorano sempre su tutto il registro.
   const tutte = p.tutte === "1";
-  const quante = tutte ? MASSIMO : RIGHE_SUBITO;
-  const [fatture, n, dsList, doppie] = await Promise.all([
-    db.amazonInvoice.findMany({ where, orderBy: { numero: "desc" }, take: quante, select: { id: true, numero: true, ds: true, tipo: true, dataFattura: true, periodoDa: true, periodoA: true, importoDovuto: true, sommaAvere: true, nRighe: true, fonte: true, esportataIl: true, presenteInFatt2026Il: true } }),
-    db.amazonInvoice.count({ where }),
+  const limite = tutte ? MASSIMO : RIGHE_SUBITO;
+  const [fatture, tot, dsList, doppie] = await Promise.all([
+    db.amazonInvoice.findMany({ where, orderBy: { numero: "desc" }, take: limite, select: { id: true, numero: true, ds: true, tipo: true, dataFattura: true, periodoDa: true, periodoA: true, importoDovuto: true, sommaAvere: true, nRighe: true, fonte: true, esportataIl: true, presenteInFatt2026Il: true } }),
+    // quante sono e quanto fanno in tutto, con gli stessi filtri: il totale in fondo vale anche per le fatture non mostrate
+    db.amazonInvoice.aggregate({ where, _count: { _all: true }, _sum: { importoDovuto: true, sommaAvere: true, nRighe: true } }),
     db.amazonInvoice.findMany({ distinct: ["ds"], select: { ds: true }, orderBy: { ds: "asc" } }),
     // fatture con righe forse doppie (stesso giorno, quantità e imponibile; rotte escluse): stesso criterio di src/domain/fatture/doppioni.ts
     db.$queryRaw<{ numero: string; gruppi: bigint }[]>`select i.numero, count(*) gruppi from (select "invoiceId" from "AmazonInvoiceLine" where abs(avere) >= 0.005 and descrizione !~* 'block of' group by "invoiceId", data::date, quantita, avere having count(*) > 1) x join "AmazonInvoice" i on i.id = x."invoiceId" group by i.numero order by i.numero`.catch(() => []),
   ]);
+  const n = tot._count._all;
   const filtri = new URLSearchParams(Object.entries({ q: p.q, ds: p.ds, da: p.da, a: p.a, stato: p.stato, incentivi: p.incentivi }).filter((x): x is [string, string] => !!x[1]));
   const indirizzo = (conTutte: boolean) => { const u = new URLSearchParams(filtri); if (conTutte) u.set("tutte", "1"); const t = u.toString(); return `/fatture-amazon/registro${t ? `?${t}` : ""}`; };
   const puoAnnullare = can(user, "fatture.annulla");
@@ -77,7 +80,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
         <button className="btn-primary h-10">Filtra</button> <Aiuto k="fatture.annulla" />
       </form>
       <section className="card overflow-x-auto p-4 md:p-5">
-        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT")} fatture{n > fatture.length ? ` (prime ${fatture.length})` : ""}<Guida cosa={`L'elenco delle fatture Amazon che rispettano i filtri qui sopra, dalla più recente. Subito le prime ${RIGHE_SUBITO}; con "Mostra tutte" fino a ${MASSIMO} per volta. Il numero nel titolo e i filtri contano sempre tutte le fatture.`} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Importo = importo dovuto scritto in fattura. AVERE = somma delle righe senza IVA. Esportata = scaricata o copiata da Importa. In fatt_2026 = trovata nel tuo file con Controllo con il tuo file → Allinea."} perche={"Per sapere quali fatture il sito conosce e quali devi ancora incollare nel tuo file."} /></h2>
+        <h2 className="mb-3 text-[19px] font-semibold">{n.toLocaleString("it-IT")} fatture{n > fatture.length ? ` (prime ${fatture.length})` : ""}<Guida cosa={`L'elenco delle fatture Amazon che rispettano i filtri qui sopra, dalla più recente. Subito le prime ${RIGHE_SUBITO}; con "Mostra tutte" fino a ${MASSIMO} per volta. Il numero nel titolo, i filtri e la riga «Totale» contano sempre tutte le fatture, anche quelle non mostrate.`} da={"le fatture Amazon (PDF importati e storico del file AGGREGATO)"} come={"Importo = importo dovuto scritto in fattura. AVERE = somma delle righe senza IVA. Esportata = scaricata o copiata da Importa. In fatt_2026 = trovata nel tuo file con Controllo con il tuo file → Allinea."} perche={"Per sapere quali fatture il sito conosce e quali devi ancora incollare nel tuo file."} /></h2>
         <table className="table-base text-sm">
           <thead><tr><th>Numero</th><th>DS</th><th>Tipo</th><th>Data fattura</th><th>Periodo</th><th className="text-right">Importo</th><th className="text-right">AVERE</th><th>Righe</th><th>Fonte</th><th>Esportata</th><th>In fatt_2026</th>{puoAnnullare && <th></th>}</tr></thead>
           <tbody>
@@ -99,6 +102,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
               </tr>
             ))}
           </tbody>
+          {n > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{n > fatture.length ? `tutte le ${quante(n, "fattura", "fatture")}` : quante(n, "fattura", "fatture")}</td><td></td><td></td><td className="text-right font-mono">{eur(tot._sum.importoDovuto ?? 0)}</td><td className="text-right font-mono">{eur(tot._sum.sommaAvere ?? 0)}</td><td>{(tot._sum.nRighe ?? 0).toLocaleString("it-IT")}</td><td></td><td></td><td></td>{puoAnnullare && <td></td>}</tr></tfoot>}
         </table>
         {!tutte && n > fatture.length && <p className="mt-3 text-sm"><Link className="btn-secondary" href={indirizzo(true)} scroll={false}>{n > MASSIMO ? `Mostra le prime ${MASSIMO} di ${n.toLocaleString("it-IT")} fatture` : `Mostra tutte le ${n.toLocaleString("it-IT")} fatture`}</Link> <span className="text-ink-muted">Per trovarne una usa i filtri qui sopra: cercano in tutto il registro.</span></p>}
         {tutte && n > RIGHE_SUBITO && <p className="mt-3 text-sm"><Link className="btn-secondary" href={indirizzo(false)}>Mostra solo le prime {RIGHE_SUBITO}</Link>{n > MASSIMO && <span className="text-ink-muted"> Sono mostrate le prime {MASSIMO}: per le altre restringi con i filtri.</span>}</p>}

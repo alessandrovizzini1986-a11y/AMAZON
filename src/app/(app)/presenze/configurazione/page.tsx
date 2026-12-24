@@ -7,6 +7,7 @@ import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Esplodi } from "@/components/Esplodi";
+import { TabellaCorta } from "@/components/TabellaCorta";
 import {
   aggiungiDispatcher, aggiungiGiustificativo, attivaDispatcher, attivaGiustificativo,
   eliminaDispatcher, eliminaGiustificativo, salvaReferenti,
@@ -181,8 +182,8 @@ export default async function ConfigurazionePresenzePage() {
           <span className="flex items-center gap-2"><button className="btn-primary h-10">Aggiungi</button> <Aiuto k="presenze.config.lista" /></span>
         </form>
         {giustificativi.length === 0 ? <p className="text-sm text-ink-muted">Nessun codice in elenco.</p> : (
-          <div className="overflow-x-auto">
-            <table className="table-base text-sm">
+          <TabellaCorta righe={giustificativi.length}><div className="overflow-x-auto">
+            <table className="table-base text-sm" data-tabella-intera>
               <thead><tr>
                 <ThSpiegato cosa="Il codice da scrivere nella riga RIPOSO del tracking, o in un commento della cella." come="Solo lettere e numeri, senza spazi; maiuscole e minuscole sono uguali.">Codice</ThSpiegato>
                 <ThSpiegato cosa="Cosa vuol dire il codice, in parole.">Descrizione</ThSpiegato>
@@ -212,7 +213,7 @@ export default async function ConfigurazionePresenzePage() {
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </div></TabellaCorta>
         )}
       </Esplodi>
     </div>

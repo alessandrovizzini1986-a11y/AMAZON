@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
+import { quante, sommaDi } from "@/domain/righeTotale";
 import { NOME_VOCE, VOCI, type Esito, type RigaConfronto } from "@/domain/personale/confronto";
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -38,6 +39,7 @@ export function Confronto({ d }: { d: { mesi: string[]; mese: string | null; rig
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-ink-muted"><th className="py-1 pr-3 font-normal">Station</th><th className="py-1 pr-3 text-right font-normal">Uguali</th><th className="py-1 pr-3 text-right font-normal">Voce diversa</th><th className="py-1 pr-3 text-right font-normal">Ore diverse</th><th className="py-1 pr-3 text-right font-normal">Solo nel tracking</th><th className="py-1 pr-3 text-right font-normal">Solo in busta</th></tr></thead>
           <tbody>{stations.map((s) => <tr key={s} className="border-t border-line"><td className="py-1 pr-3 font-medium">{s}</td>{(["UGUALE", "VOCE_DIVERSA", "ORE_DIVERSE", "SOLO_TRACKING", "SOLO_BUSTA"] as Esito[]).map((e) => <td key={e} className="py-1 pr-3 text-right tabular-nums">{conta(s, e) || ""}</td>)}</tr>)}</tbody>
+          <tfoot><tr className="border-t border-line font-semibold"><td className="py-1 pr-3">Totale</td>{(["UGUALE", "VOCE_DIVERSA", "ORE_DIVERSE", "SOLO_TRACKING", "SOLO_BUSTA"] as Esito[]).map((e) => <td key={e} className="py-1 pr-3 text-right tabular-nums">{d.righe.filter((r) => r.esito === e).length || "—"}</td>)}</tr></tfoot>
         </table>
       </div>
       {diverse.length === 0 ? <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Tracking e buste combaciano per tutti.</p> : (
@@ -59,6 +61,7 @@ export function Confronto({ d }: { d: { mesi: string[]; mese: string | null; rig
                 );
               })}
             </tbody>
+            <tfoot><tr className="border-t border-line font-semibold"><td className="py-1.5 pr-3">Totale</td><td className="py-1.5 pr-3"></td><td className="py-1.5 pr-3">{quante(diverse.length, "persona", "persone")}</td>{VOCI.map((v) => <td key={v} className="whitespace-nowrap py-1.5 pr-2 text-right tabular-nums">{ore(sommaDi(diverse, (r) => r.tracking[v])) || "0"} / {ore(sommaDi(diverse, (r) => r.busta[v])) || "0"}</td>)}</tr></tfoot>
           </table>
         </div>
       )}

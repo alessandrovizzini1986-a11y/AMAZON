@@ -9,6 +9,7 @@ import { possibiliDoppioni } from "@/domain/fatture/doppioni";
 import { codiciDs } from "@/domain/fatture/fatturato";
 import { stationUtente, utenteCon } from "../../dati";
 import { EliminaRiga } from "../EliminaRiga";
+import { quante, sommaDi } from "@/domain/righeTotale";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fattura Amazon — FleetDSP" };
@@ -54,6 +55,7 @@ export default async function FatturaPage({ params }: { params: Promise<{ numero
               );
             })}
           </tbody>
+          <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td></td><td>{quante(f.righe.length, "riga", "righe")}</td><td></td><td className="text-right font-mono">{eur(sommaDi(f.righe, (r) => Number(r.avere)))}</td><td className="text-right font-mono">{eur(sommaDi(f.righe, (r) => Number(r.totale)))}</td><td></td>{puo && <td></td>}</tr></tfoot>
         </table>
       </section>
     </div>

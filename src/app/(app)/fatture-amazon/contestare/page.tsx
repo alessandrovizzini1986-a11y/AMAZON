@@ -16,6 +16,7 @@ import { statoPerChiave } from "@/domain/casi";
 import { chiaveTariffa, SOGLIA_TARIFFA } from "@/domain/fatture/tariffeSotto";
 import { dsAmazon, DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { stationUtente, utenteCon } from "../dati";
+import { quante, sommaDi } from "@/domain/righeTotale";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Rotte da contestare — FleetDSP" };
@@ -165,6 +166,14 @@ export default async function ContestarePage({ searchParams }: { searchParams: P
                   );
                 })}
               </tbody>
+              <tfoot><tr className="font-semibold">
+                <td>Totale</td><td>{quante(elenco.length, "riga", "righe")}</td><td></td><td></td>
+                <td className="text-right font-mono">{sommaDi(elenco, (x) => x.rotte).toLocaleString("it-IT")}</td><td></td><td></td>
+                <td className="text-right font-mono">{eur(sommaDi(elenco, (x) => x.differenza))}</td>
+                <td className="text-right font-mono">{elenco.some((x) => x.corretto) ? eur(sommaDi(elenco, (x) => x.corretto)) : "—"}</td>
+                <td className="text-right font-mono text-danger">{eur(sommaDi(elenco, (x) => x.daRecuperare))}<Quota className="block" valore={sommaDi(elenco, (x) => x.daRecuperare)} base={sommaDi(elenco, (x) => x.pagato * x.rotte)} su="del pagato" /></td>
+                <td></td>
+              </tr></tfoot>
             </table>
           </div>
         )}

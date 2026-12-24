@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { RIGHE_IN_VISTA } from "@/components/TabellaCorta";
 
 describe("TabellaCorta", () => {
@@ -11,7 +11,20 @@ describe("TabellaCorta", () => {
   });
 
   it("le tabelle accorciate così restano intere per TabelleMobile", () => {
-    const pagina = readFileSync("src/app/(app)/personale-assenze/certificati/page.tsx", "utf8");
-    for (const pezzo of pagina.split("<TabellaCorta").slice(1)) expect(pezzo.slice(0, pezzo.indexOf("</TabellaCorta>"))).toContain("data-tabella-intera");
+    for (const f of ["personale-assenze/certificati/page.tsx", "presenze/configurazione/page.tsx", "costo-pacco/collegamento/page.tsx", "personale-malattia/MalattiaClient.tsx"]) {
+      const pezzi = readFileSync(`src/app/(app)/${f}`, "utf8").split("<TabellaCorta").slice(1);
+      expect(pezzi.length, f).toBeGreaterThan(0);
+      for (const pezzo of pezzi) expect(pezzo.slice(0, pezzo.indexOf("</TabellaCorta>")), f).toContain("data-tabella-intera");
+    }
+  });
+
+  it("dove si filtra, il numero di righe è quello delle righe filtrate", () => {
+    expect(readFileSync("src/app/(app)/personale-malattia/MalattiaClient.tsx", "utf8")).toContain("<TabellaCorta righe={inTabella.length}>");
+  });
+
+  it("nessun modulo dentro un paragrafo: il browser lo sposta fuori e la pagina si ridisegna da capo", () => {
+    const pagine = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? pagine(`${d}/${x.name}`) : x.name.endsWith(".tsx") ? [`${d}/${x.name}`] : []));
+    const sbagliate = pagine("src").filter((f) => readFileSync(f, "utf8").split(/<p[\s>]/).slice(1).some((p) => /<(form|table|ul|ol|section)[\s>]/.test(p.slice(0, Math.max(0, p.indexOf("</p>"))))));
+    expect(sbagliate).toEqual([]);
   });
 });

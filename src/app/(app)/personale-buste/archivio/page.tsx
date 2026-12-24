@@ -14,6 +14,7 @@ import { ExportArchivio } from "./ExportArchivio";
 import { doveArchivio } from "./filtro";
 import { recapBuste, type RecapGruppo } from "@/domain/personale/recapBuste";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
+import { quante, sommaDi, totaliPerAppalto } from "@/domain/righeTotale";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Archivio buste — FleetDSP" };
@@ -243,6 +244,8 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
           <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Sezione</th><th>Voce</th><th>Descrizione</th><th className="text-right">Persone</th><th className="text-right">Ore / giorni</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th></tr></thead>
             <tbody>{[...voci].sort((a, b) => posto(a.sezione) - posto(b.sezione)).map((v) => <tr key={`${v.sezione}|${v.codice}`}><td>{SEZIONI[v.sezione] ?? v.sezione}</td><td className="font-mono">{v.codice}</td><td>{v.descrizione}</td><td className="text-right font-mono">{v.persone}</td><td className="text-right font-mono">{num(v.quantita, 2)}</td><td className="text-right font-mono">{num(v.competenze || null)}</td><td className="text-right font-mono">{num(v.trattenute || null)}</td></tr>)}</tbody>
+            {/* ore e giorni di voci diverse non si sommano, e la stessa persona ha più voci: il totale è solo degli importi */}
+            {voci.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quante(voci.length, "voce", "voci")}</td><td></td><td></td><td className="text-right font-mono">{num(sommaDi(voci, (v) => v.competenze))}</td><td className="text-right font-mono">{num(sommaDi(voci, (v) => v.trattenute))}</td></tr></tfoot>}
           </table></div>
         </section>
       ) : (
@@ -261,6 +264,8 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
               ))}
               {!elenco.length && <tr><td colSpan={9} className="text-ink-muted">Nessun cedolino{soloDaContr ? " da controllare" : ""}.</td></tr>}
             </tbody>
+            {/* di tutto l'elenco scelto, anche dei cedolini non ancora mostrati; con la ricerca gli importi di mesi e gruppi diversi non si sommano */}
+            {elenco.length > 0 && <tfoot>{totaliPerAppalto(elenco, (r) => r.station === "GLS").map(({ nome, righe: g }) => <tr key={nome} className="font-semibold"><td>{nome}</td>{q && <td></td>}<td></td><td></td><td>{quante(g.length, "cedolino", "cedolini")}</td><td className="text-right font-mono">{q ? "" : num(sommaDi(g, (r) => r.oreLav), 0)}</td><td className="text-right font-mono">{q ? "" : num(sommaDi(g, (r) => r.totCompetenze))}</td><td className="text-right font-mono">{q ? "" : num(sommaDi(g, (r) => r.totTrattenute))}</td><td className="text-right font-mono">{q ? "" : num(sommaDi(g, (r) => r.netto))}</td><td></td></tr>)}</tfoot>}
           </table></div>
           {q && righe.length >= 1500 && <p className="mt-3 text-sm text-warn">La ricerca mostra al massimo 1500 cedolini: scrivi un nome o un codice più preciso.</p>}
           {aVideo.length < elenco.length && <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">Vedi i primi {aVideo.length} cedolini di {elenco.length}. I numeri in alto e l&apos;Excel li contano tutti. Cerca un nome qui sopra, oppure <Link className="btn-secondary" href={hrefTutte} scroll={false}>Mostra tutte le {elenco.length} righe</Link></p>}

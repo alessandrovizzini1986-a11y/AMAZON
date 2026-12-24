@@ -6,6 +6,8 @@ import { Guida } from "@/components/Guida";
 import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { Esplodi } from "@/components/Esplodi";
 import { fraseMalattia } from "./sintesi";
+import { TabellaCorta } from "@/components/TabellaCorta";
+import { sommaDi, totaliPerAppalto } from "@/domain/righeTotale";
 import { quotaTop, type MeseMalattia, type PersonaMalattia } from "@/domain/personale/malattiaCosto";
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -56,12 +58,10 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt, costoPerso
   // righe Totale: la somma delle righe di ogni tabella; la quota sul personale lascia fuori GLS, come il numero in testa
   const senzaGls = persone.filter((p) => p.station !== "GLS").reduce((x, p) => x + p.totaleConOneri, 0);
   const totMesi = perMese.reduce((t, m) => ({ carenza: t.carenza + m.carenza + m.ridotta, integrazione: t.integrazione + m.integrazione, infortunio: t.infortunio + m.infortunio, lordo: t.lordo + m.carenza + m.ridotta + m.integrazione + m.infortunio, giorni: t.giorni + m.giorni }), { carenza: 0, integrazione: 0, infortunio: 0, lordo: 0, giorni: 0 });
-  const totStation = perStation.reduce((t, s) => ({ persone: t.persone + s.persone, costo: t.costo + s.costo, giorni: t.giorni + s.giorni, malattia: t.malattia + s.malattia, ripetitori: t.ripetitori + s.ripetitori }), { persone: 0, costo: 0, giorni: 0, malattia: 0, ripetitori: 0 });
   const SU_PERS = "del costo del personale";
   // il primo 20% per costo: stesse persone di quotaTop (ordine per costo, primi ceil(20%))
   const top20 = useMemo(() => new Set([...filtrate].sort((a, b) => b.totaleConOneri - a.totaleConOneri).slice(0, Math.ceil(filtrate.length * 0.2)).map((p) => p.matr)), [filtrate]);
   const inTabella = soloTop ? ordinate.filter((p) => top20.has(p.matr)) : ordinate;
-  const somma = (f: (p: PersonaMalattia) => number) => inTabella.reduce((x, p) => x + f(p), 0);
   const primi = (f: (p: PersonaMalattia) => number, n = 5): [string, string][] => [...filtrate].sort((a, b) => f(b) - f(a)).slice(0, n).filter((p) => f(p) > 0).map((p) => [p.nome, eur(f(p))]);
   const apri = (o: Ordine, top = false, rip = false) => { setOrdine(o); setSoloTop(top); if (rip) setSoloRipetitori(true); requestAnimationFrame(scorri); };
   const top10Giorni = new Set([...filtrate].sort((a, b) => b.giorni - a.giorni).slice(0, 10).map((p) => p.matr));
@@ -148,7 +148,9 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt, costoPerso
             <tbody>{perStation.map((s) => (
               <tr key={s.st} className={s.st ? "cursor-pointer hover:bg-slate-50" : ""} onClick={s.st ? () => setStation(s.st === station ? "" : s.st) : undefined}><td className={td + " font-medium"}>{s.st || "Senza station"}</td><td className={tdn}>{s.persone}</td><td className={tdn + " font-semibold"}>{eur(s.costo)}<Quota valore={s.costo} base={s.st ? personaleDi(s.st) : null} su="del personale" className="block" /></td><td className={tdn}>{eur(s.costo / s.persone)}</td><td className={tdn}>{s.giorni}</td><td className={tdn}>{s.euroGiorno != null ? eur(s.euroGiorno) : "—"}</td><td className={tdn}>{s.ripetitori}</td></tr>
             ))}</tbody>
-            <tfoot><tr className="font-semibold"><td className={td}>Totale</td><td className={tdn}>{totStation.persone}</td><td className={tdn}>{eur(totStation.costo)}<Quota valore={senzaGls} base={personaleDi("")} su="del personale" className="block" /></td><td className={tdn}>{totStation.persone ? eur(totStation.costo / totStation.persone) : "—"}</td><td className={tdn}>{gg(totStation.giorni)}</td><td className={tdn}>{totStation.giorni ? eur(totStation.malattia / totStation.giorni) : "—"}</td><td className={tdn}>{totStation.ripetitori}</td></tr></tfoot>
+            {/* di Amazon soltanto: GLS è una station sola, la sua riga è già il suo totale */}
+            {totaliPerAppalto(persone, (p) => p.station === "GLS").slice(0, 1).map(({ nome, righe }) => { const costo = sommaDi(righe, (p) => p.totaleConOneri), giorni = sommaDi(righe, (p) => p.giorni); return (
+              <tfoot key={nome}><tr className="font-semibold"><td className={td}>{nome}</td><td className={tdn}>{righe.length}</td><td className={tdn}>{eur(costo)}<Quota valore={costo} base={personaleDi(righe.every((p) => p.station === "GLS") ? "GLS" : "")} su="del personale" className="block font-normal" /></td><td className={tdn}>{eur(costo / righe.length)}</td><td className={tdn}>{gg(giorni)}</td><td className={tdn}>{giorni ? eur(sommaDi(righe, (p) => p.malattia) / giorni) : "—"}</td><td className={tdn}>{righe.filter((p) => p.ripetitore).length}</td></tr></tfoot>); })}
           </table></div>
         </section>
       </div>
@@ -167,7 +169,7 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt, costoPerso
         <p className="text-sm font-semibold">{inTabella.length} {inTabella.length === 1 ? "persona" : "persone"} · {NOME_ORDINE[ordine]}{soloRipetitori ? " · solo chi ha la carenza ridotta" : ""}{soloTop ? " · solo il 20% più costoso" : ""}{station ? ` · ${station}` : ""}
           {(soloRipetitori || soloTop || station || cerca) && <button type="button" className="ml-3 text-sm font-normal text-brand underline" onClick={() => { setSoloRipetitori(false); setSoloTop(false); setStation(""); setCerca(""); }}>togli i filtri</button>}</p>
         {ordine === "costo" && !soloTop && filtrate.length > 20 && <p className="text-sm text-ink-muted">Dei primi 10 per costo, {inComune} su 10 sono anche tra i primi 10 per giorni di malattia: gli altri costano per il numero di eventi, non per la durata.</p>}
-        <div className="max-h-[640px] overflow-auto"><table className="w-full text-sm">
+        <TabellaCorta righe={inTabella.length}><div className="max-h-[640px] overflow-auto"><table className="w-full text-sm" data-tabella-intera>
           <thead className="sticky top-0 bg-white"><tr>
             <th className={th}>#</th><th className={th}>Persona</th><th className={th}>Station</th><th className={thn}>Giorni</th><th className={thn} title="giorni pagati come carenza, stimati dagli euro">Gg carenza</th><th className={thn} title="eventi dal calendario delle buste; se mancano, il minimo (3 giorni di carenza per evento)">Eventi</th>
             <th className={thn}>Carenza</th><th className={thn}>Integrazione</th><th className={thn}>Infortunio</th><th className={thn}>Totale con oneri</th><th className={thn}>€ per giorno</th>
@@ -182,12 +184,11 @@ export function MalattiaClient({ persone, perMese, pagaMediana, molt, costoPerso
               <td className={tdn + " font-semibold"}>{eur(p.totaleConOneri)}<Quota valore={p.totaleConOneri} base={tot.costo} su="del totale" className="block" /></td><td className={tdn}>{p.euroGiorno != null ? eur(p.euroGiorno) : "—"}</td>
             </tr>
           ))}</tbody>
-          <tfoot><tr className="font-semibold">
-            <td className={td}>Totale</td><td className={td}>{inTabella.length} {inTabella.length === 1 ? "persona" : "persone"}</td><td className={td}></td><td className={tdn}>{gg(somma((p) => p.giorni))}</td><td className={tdn}></td><td className={tdn}></td>
-            {[somma((p) => p.carenza + p.ridotta), somma((p) => p.integrazione), somma((p) => p.infortunio)].map((v, j) => <td key={j} className={tdn}>{eur(v)}<Quota valore={v || null} base={somma((p) => p.carenza + p.ridotta + p.integrazione + p.infortunio)} su="della malattia" className="block" /></td>)}
-            <td className={tdn}>{eur(somma((p) => p.totaleConOneri))}<Quota valore={somma((p) => p.totaleConOneri)} base={tot.costo} su="del totale" className="block" /></td><td className={tdn}></td>
-          </tr></tfoot>
-        </table></div>
+          {inTabella.length > 0 && <tfoot>{totaliPerAppalto(inTabella, (p) => p.station === "GLS").map(({ nome, righe }) => { const c = sommaDi(righe, (p) => p.carenza + p.ridotta), i = sommaDi(righe, (p) => p.integrazione), f = sommaDi(righe, (p) => p.infortunio), costo = sommaDi(righe, (p) => p.totaleConOneri), giorni = sommaDi(righe, (p) => p.giorni); return (
+            <tr key={nome} className="font-semibold"><td className={td}>{nome}</td><td className={td}>{righe.length} {righe.length === 1 ? "persona" : "persone"}</td><td className={td}></td><td className={tdn}>{gg(giorni)}</td><td className={tdn}></td><td className={tdn}></td>
+              {[c, i, f].map((v, j) => <td key={j} className={tdn}>{eur(v)}<Quota valore={v || null} base={c + i + f} su="della malattia" className="block font-normal" /></td>)}
+              <td className={tdn}>{eur(costo)}</td><td className={tdn}>{giorni ? eur(sommaDi(righe, (p) => p.malattia) / giorni) : "—"}</td></tr>); })}</tfoot>}
+        </table></div></TabellaCorta>
       </section>
 
       <Esplodi id="come-si-calcola" titolo="Come si calcola" riassunto={`Primi tre giorni pagati dall'azienda più integrazione e infortuni, aumentati di oneri e TFR stimati (× ${molt.toLocaleString("it-IT", { maximumFractionDigits: 3 })}).`}>

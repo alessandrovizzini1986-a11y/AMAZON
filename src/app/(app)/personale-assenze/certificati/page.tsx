@@ -84,11 +84,11 @@ export default async function CertificatiPage({ searchParams }: { searchParams: 
   const st = STATION_CERTIFICATI.filter((s) => certificati.some((c) => c.station === s));
   const inArrivo = nonAncoraInBusta(certificati, ultimoBusta);
   const mese = mesi.includes(sp.mese ?? "") ? sp.mese! : mesi[0] ?? null;
-  const tracking = mese ? await db.trackingPersonaMese.findMany({ where: { mese, gruppo: "SIC" }, select: { cf: true, nome: true, station: true, oreMalattia: true } }) : [];
-  const conf = mese ? confrontoTracking(tracking, certificati.filter((c) => c.station !== "GLS"), mese) : null;
   const coperto = mese ? meseCoperto(cop.tratti, mese) : false;
   // giorno per giorno, se il sito ha i giorni del tracking di quel mese: è il confronto buono. Altrimenti restano le ore del mese
   const gg = mese ? await controlloGiorniMese(mese) : null;
+  const tracking = mese && !gg ? await db.trackingPersonaMese.findMany({ where: { mese, gruppo: "SIC" }, select: { cf: true, nome: true, station: true, oreMalattia: true } }) : [];
+  const conf = mese && !gg ? confrontoTracking(tracking, certificati.filter((c) => c.station !== "GLS"), mese) : null;
 
   const carica = (
     <section id="carica" className="scroll-mt-28">

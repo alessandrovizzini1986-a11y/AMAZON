@@ -1,6 +1,7 @@
 import "server-only";
 import { MARCA_SIC_MESE } from "@/domain/costi/sic";
 import { vociBusta } from "@/domain/costi/fo";
+import type { TotaleStima } from "@/domain/costi/stimeSalvate";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -92,6 +93,12 @@ export async function stimaSalvata(mese: string, popolazione: "STD" | "SIC") {
 async function righeStima(mese: string, popolazione: "STD" | "SIC", ultima: { creataIl: Date }) {
   const r = await db.stimaCosti.findMany({ where: { mese, popolazione, creataIl: ultima.creataIl } });
   return { creataIl: ultima.creataIl.toISOString(), righe: r.map((x) => ({ station: x.station, voce: x.voce, quantita: x.quantita === null ? null : Number(x.quantita), importo: Number(x.importo) })), versioneAnagrafica: r[0]?.versioneAnagrafica ?? null, versioneParametri: r[0]?.versioneParametri ?? null };
+}
+
+/** I totali di tutte le stime salvate, per station, in una lettura sola: con `totaliStime` la pagina ne ricava ogni mese. */
+export async function totaliStimeSalvate(): Promise<TotaleStima[]> {
+  const r = await db.stimaCosti.groupBy({ by: ["mese", "popolazione", "creataIl", "versioneParametri", "station"], where: { voce: "TOTALE" }, _sum: { importo: true } }).catch(() => []);
+  return r.map((x) => ({ mese: x.mese, popolazione: x.popolazione, creataIl: x.creataIl.toISOString(), versioneParametri: x.versioneParametri, station: x.station, importo: Number(x._sum.importo ?? 0) }));
 }
 
 /**

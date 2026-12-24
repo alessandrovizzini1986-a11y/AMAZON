@@ -6,6 +6,7 @@ import { Quota } from "@/components/Quota";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { requireSuperAdmin } from "@/lib/auth";
 import { debitoFerie } from "@/lib/personale/debitoFerie";
+import { totaleFerie } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ferie, ROL ed ex festività — FleetDSP" };
@@ -23,6 +24,7 @@ export default async function FeriePage() {
   const { stazioni, marzo } = await debitoFerie();
   const somma = (f: (s: (typeof stazioni)[number]) => number | null) => stazioni.reduce((a, s) => a + (f(s) ?? 0), 0);
   const totOggi = somma((s) => s.oggi.valore), totAnno = somma((s) => s.fineAnno.valore), totMarzo = marzo?.totali.valore ?? 0;
+  const amazon = stazioni.filter((s) => s.station !== "GLS"), tot = totaleFerie(amazon);
   const busta = stazioni.reduce((a, s) => (s.busta > a ? s.busta : a), "");
   const BUSTE = "/personale-buste?scheda=ferie";
   const giorniMarzo = marzo ? Math.ceil((Date.parse(marzo.scadenza + "T23:59:59Z") - Date.now()) / 864e5) : null;
@@ -49,7 +51,7 @@ export default async function FeriePage() {
       </section>
 
       <section id="station" className="space-y-3">
-        <h2 className="text-[19px] font-semibold">Per station<Guida cosa="Per ogni station: persone, saldi di oggi e al 31/12, valore e ROL ed ex festività da smaltire entro marzo." da={DA} come="Solo saldi positivi (chi è sotto zero è contato a parte). Ferie in giorni per i SIC Amazon, in ore per GLS. Percentuale in piccolo: la station sul valore totale." perche="Per vedere dove si accumulano le ferie da far godere." /></h2>
+        <h2 className="text-[19px] font-semibold">Per station<Guida cosa="Per ogni station: persone, saldi di oggi e al 31/12, valore e ROL ed ex festività da smaltire entro marzo." da={DA} come="Solo saldi positivi (chi è sotto zero è contato a parte). Accanto al numero c'è l'unità delle ferie: giorni (gg) o ore (h). Percentuale in piccolo: la station sul valore totale. Il totale in fondo è solo di Amazon: i due appalti non si sommano." perche="Per vedere dove si accumulano le ferie da far godere." /></h2>
         <div className="card overflow-x-auto">
           <table className="table-base">
             <thead>
@@ -82,6 +84,16 @@ export default async function FeriePage() {
                 </tr>
               ))}
             </tbody>
+            {/* solo Amazon: i due appalti non si sommano, e la riga di GLS è già il suo totale */}
+            {tot && <tfoot><tr className="font-semibold">
+              <td>Totale Amazon</td><td className="text-right font-mono">{tot.persone}</td>
+              <td className="text-right font-mono">{n1(tot.oggi.ferie)} {unita(amazon[0])}</td><td className="text-right font-mono">{n1(tot.oggi.rol)} h</td><td className="text-right font-mono">{n1(tot.oggi.exfest)} h</td>
+              <td className="text-right font-mono">{eur(tot.oggi.valore)}</td>
+              <td className="text-right font-mono text-sm">{n1(tot.fineAnno.ferie)} {unita(amazon[0])}<span className="block">{n1(tot.fineAnno.rol)} h ROL · {n1(tot.fineAnno.exfest)} h ex f.</span></td>
+              <td className="text-right font-mono">{eur(tot.fineAnno.valore)}</td>
+              <td className="text-right font-mono">{tot.marzo.persone ? <>{n1(tot.marzo.rol + tot.marzo.exfest)} h<span className="block text-xs text-ink-muted">{tot.marzo.persone} persone · {eur(tot.marzo.valore)}</span></> : "—"}</td>
+              <td className="text-right font-mono">{tot.negativi || "—"}</td>
+            </tr></tfoot>}
           </table>
         </div>
         <p className="text-sm text-ink-muted">Persona per persona, con la proiezione e l&apos;andamento busta per busta: <Link className="text-brand underline" href={BUSTE}>Buste paga → Ferie e permessi</Link>. Gli STD non ci sono: ferie e permessi li paga l&apos;agenzia ogni mese.</p>

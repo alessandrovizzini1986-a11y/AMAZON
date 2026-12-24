@@ -12,12 +12,15 @@ import { SegnaCaso } from "@/components/SegnaCaso";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
 import { db } from "@/lib/db";
+import { diversi, quante, sommaDi, totaliPerAppalto } from "@/domain/righeTotale";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Controlli sulle buste — FleetDSP" };
 
 const MESI = ["", "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const mm = (m: string) => `${MESI[Number(m.slice(5, 7))]} ${m.slice(2, 4)}`;
+/** Quanti casi ha la tabella: quelli già gestiti restano in elenco, ma i numeri in alto non li contano. */
+const casi = (n: number, gestiti: number) => `${quante(n, "caso", "casi")}${gestiti ? `, di cui ${gestiti} già ${gestiti === 1 ? "gestito" : "gestiti"}` : ""}`;
 const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const data = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
 const ARCHIVIO = "l'Archivio buste: le voci e il calendario di ogni cedolino letto dai PDF dei LUL";
@@ -53,6 +56,12 @@ const hrefBusta = (codice: string, mese: string, gruppo?: string) => `/personale
 const cedolinoDi = (codice: string, mese: string, nome: string, gruppo?: string) => <Link className="font-semibold text-brand underline" href={hrefBusta(codice, mese, gruppo)}>{nome || "(senza nome)"}</Link>;
 /** Righe sull'anno: il nome apre l'Archivio con tutti i cedolini della persona (ricerca per codice). */
 const persona = (codice: string, nome: string, gruppo?: string) => <Link className="font-semibold text-brand underline" href={`/personale-buste/archivio?${new URLSearchParams({ codice, ...(gruppo ? { gruppo } : {}) })}`}>{nome || "(senza nome)"}</Link>;
+
+/** La riga dei totali: Amazon e GLS su due righe quando ci sono tutti e due, mai insieme. */
+function Piede<T extends { station: string }>({ righe, celle }: { righe: T[]; celle: (g: T[]) => React.ReactNode }) {
+  if (!righe.length) return null;
+  return <tfoot>{totaliPerAppalto(righe, (r) => r.station === "GLS").map(({ nome, righe: g }) => <tr key={nome} className="font-semibold"><td>{nome}</td>{celle(g)}</tr>)}</tfoot>;
+}
 
 export default async function ControlliBustePage({ searchParams }: { searchParams: Promise<{ vista?: string; station?: string; gruppo?: string; anno?: string; tutte?: string }> }) {
   await requireSuperAdmin();
@@ -103,6 +112,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
               {errTutti.map((x) => <tr key={`${x.codice}|${x.mese}`} className={sf.gestito(kf(x)) ? "opacity-60" : ""}><td>{cedolinoDi(x.codice, x.mese, x.nome)}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.forfait)}</td><td className="text-right font-mono font-semibold text-danger">{num(x.straordinari)}</td><td className="text-right font-mono">{num(x.oreStraordinari + x.oreSupplementari, 1)}</td><td className="text-right font-mono">{x.supplementari ? num(x.supplementari) : ""}</td><td className="text-right font-mono">{x.maggiorazioni ? num(x.maggiorazioni) : ""}</td><td className="text-xs">{x.voci.join(", ")}</td><td><SegnaCaso controllo="FORFAIT" chiave={kf(x)} titolo={`${x.nome} (${x.station}), busta ${x.mese.split("-").reverse().join("/")}`} stato={sf.di(kf(x))} /></td></tr>)}
               {!errTutti.length && <tr><td colSpan={10} className="text-ok">Nessuna busta con forfait e straordinari pagati insieme.</td></tr>}
             </tbody>
+            <Piede righe={errTutti} celle={(g) => <><td>{casi(g.length, g.filter((x) => sf.gestito(kf(x))).length)}</td><td></td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.forfait))}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.straordinari))}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.oreStraordinari + x.oreSupplementari), 1)}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.supplementari))}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.maggiorazioni))}</td><td></td><td></td></>} />
           </table>
         </Sezione>
         <Sezione id="chi-forfait" titolo={`Chi ha il forfait, ${anno}`} g={{ cosa: "Il riepilogo dell'anno per ogni persona con il forfait. Il nome apre tutti i suoi cedolini.", da: ARCHIVIO, come: "Somma mese per mese di forfait, straordinari, supplementari e maggiorazioni; \"mesi con errore\" conta le buste da contestare.", perche: "Per vedere se il problema è di una persona o di tutti." }}
@@ -110,6 +120,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Mesi con forfait</th><th className="text-right">Forfait pagato €</th><th className="text-right">Straordinari pagati €</th><th className="text-right">Supplementari €</th><th className="text-right">Maggiorazioni €</th><th className="text-right">Mesi con errore</th></tr></thead>
             <tbody>{pers.map((p) => <tr key={p.codice}><td>{persona(p.codice, p.nome)}</td><td>{p.station}</td><td className="text-right font-mono">{p.mesiForfait}</td><td className="text-right font-mono">{num(p.forfait)}</td><td className={`text-right font-mono ${p.straordinari ? "font-semibold text-danger" : ""}`}>{num(p.straordinari)}</td><td className="text-right font-mono">{num(p.supplementari)}</td><td className="text-right font-mono">{num(p.maggiorazioni)}</td><td className="text-right font-mono">{p.mesiConErrore || ""}</td></tr>)}</tbody>
+            <Piede righe={pers} celle={(g) => <><td>{quante(g.length, "persona", "persone")}</td><td className="text-right font-mono">{sommaDi(g, (p) => p.mesiForfait)}</td><td className="text-right font-mono">{num(sommaDi(g, (p) => p.forfait))}</td><td className="text-right font-mono">{num(sommaDi(g, (p) => p.straordinari))}</td><td className="text-right font-mono">{num(sommaDi(g, (p) => p.supplementari))}</td><td className="text-right font-mono">{num(sommaDi(g, (p) => p.maggiorazioni))}</td><td className="text-right font-mono">{sommaDi(g, (p) => p.mesiConErrore)}</td></>} />
           </table>
         </Sezione>
       </>
@@ -130,6 +141,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           {xs.map((x) => <tr key={`${x.codice}|${x.famiglia}`} className={conCaso && sa.gestito(ka(x)) ? "opacity-60" : ""}><td>{persona(x.codice, x.nome, "SIC")}</td><td>{x.station}</td><td>{ASSENZE_NON_RETRIBUITE[x.famiglia].nome}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono">{num(x.ore, 0)}</td><td className="text-right font-mono">{num(x.trattenuto)}</td><td className="text-right font-mono">{x.euroOra === null ? "—" : num(x.euroOra)}</td><td className={`text-right font-mono ${x.mancante ? "font-semibold text-danger" : ""}`}>{x.mancante ? num(x.mancante, 0) : ""}</td><td className="text-xs">{mesi(x.codice, x.mesiCalendario)}</td><td className="text-xs">{x.mesiTrattenuta.length ? mesi(x.codice, x.mesiTrattenuta) : "nessuna"}</td><td>{x.segnale && <span className="badge-warn">{x.segnale}</span>}</td>{conCaso && <td><SegnaCaso controllo="ASSENZE" chiave={ka(x)} titolo={`${x.nome} (${x.station}): ${ASSENZE_NON_RETRIBUITE[x.famiglia].nome.toLowerCase()}, ${x.segnale}`} stato={sa.di(ka(x))} /></td>}</tr>)}
           {!xs.length && <tr><td colSpan={12} className="text-ok">{vuoto}</td></tr>}
         </tbody>
+        <Piede righe={xs} celle={(g) => <><td>{conCaso ? casi(g.length, g.filter((x) => sa.gestito(ka(x))).length) : quante(g.length, "caso", "casi")}</td><td>{quante(diversi(g, (x) => x.codice), "persona", "persone")}</td><td className="text-right font-mono">{sommaDi(g, (x) => x.giorni)}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.ore), 0)}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.trattenuto))}</td><td></td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.mancante), 0)}</td><td></td><td></td><td></td>{conCaso && <td></td>}</>} />
       </table>
     );
     corpo = (
@@ -168,18 +180,21 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th><th>Busta</th><th className="text-right">Competenze €</th><th className="text-right">Trattenute €</th><th className="text-right">Netto €</th><th /></tr></thead>
             <tbody>{neT.map((x) => <tr key={x.id} className={sn.gestito(kb(x)) ? "opacity-60" : ""}><td>{cedolino(x.id, x.nome)}</td><td>{x.gruppo}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.competenze)}</td><td className="text-right font-mono">{num(x.trattenute)}</td><td className="text-right font-mono font-semibold text-danger">{num(x.netto)}</td>{caso("NETTO", sn, x)}</tr>)}{!neT.length && <tr><td colSpan={8} className="text-ok">Nessun caso.</td></tr>}</tbody>
+            <Piede righe={neT} celle={(g) => <><td></td><td></td><td>{casi(g.length, g.filter((x) => sn.gestito(kb(x))).length)}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.competenze))}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.trattenute))}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.netto))}</td><td></td></>} />
           </table>
         </Sezione>
         <Sezione id="cessati" titolo="Buste emesse dopo la cessazione" nota={nota} g={{ cosa: "Buste con importi a persone cessate da più di un mese.", da: ARCHIVIO, come: "Mese della busta oltre il mese successivo alla data di cessazione.", perche: "Per distinguere i conguagli dovuti da pagamenti non dovuti." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th><th>Cessato il</th><th>Busta</th><th className="text-right">Competenze €</th><th className="text-right">Netto €</th><th /></tr></thead>
             <tbody>{ceT.map((x) => <tr key={x.id} className={sc.gestito(kb(x)) ? "opacity-60" : ""}><td>{cedolino(x.id, x.nome)}</td><td>{x.gruppo}</td><td>{x.station}</td><td>{data(x.cessatoIl)}</td><td>{mm(x.mese)}</td><td className="text-right font-mono">{num(x.competenze)}</td><td className="text-right font-mono">{num(x.netto)}</td>{caso("CESSATI", sc, x)}</tr>)}{!ceT.length && <tr><td colSpan={8} className="text-ok">Nessun caso.</td></tr>}</tbody>
+            <Piede righe={ceT} celle={(g) => <><td></td><td></td><td></td><td>{casi(g.length, g.filter((x) => sc.gestito(kb(x))).length)}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.competenze))}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.netto))}</td><td></td></>} />
           </table>
         </Sezione>
         <Sezione id="trasferte" titolo="Trasferte pagate per più giorni di quelli lavorati" nota={nota} g={{ cosa: "Buste SIC con giorni di trasferta superiori ai giorni lavorati.", da: ARCHIVIO, come: "Giorni delle voci di trasferta contro i giorni con ore nel calendario.", perche: "La differenza è trasferta pagata senza un giorno di lavoro corrispondente." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th>Busta</th><th className="text-right">Giorni di trasferta</th><th className="text-right">Giorni lavorati</th><th className="text-right">Trasferte pagate €</th><th /></tr></thead>
             <tbody>{trT.map((x) => <tr key={x.id} className={st.gestito(kb(x)) ? "opacity-60" : ""}><td>{cedolino(x.id, x.nome)}</td><td>{x.station}</td><td>{mm(x.mese)}</td><td className="text-right font-mono font-semibold text-danger">{x.giorniA}</td><td className="text-right font-mono">{x.giorniB}</td><td className="text-right font-mono">{num(x.importo)}</td>{caso("TRASFERTE", st, x)}</tr>)}{!trT.length && <tr><td colSpan={7} className="text-ok">Nessun caso.</td></tr>}</tbody>
+            <Piede righe={trT} celle={(g) => <><td></td><td>{casi(g.length, g.filter((x) => st.gestito(kb(x))).length)}</td><td className="text-right font-mono">{sommaDi(g, (x) => x.giorniA)}</td><td className="text-right font-mono">{sommaDi(g, (x) => x.giorniB)}</td><td className="text-right font-mono">{num(sommaDi(g, (x) => x.importo))}</td><td></td></>} />
           </table>
         </Sezione>
       </>
@@ -271,6 +286,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th className="text-right">Persone</th><th className="text-right">Costo agenzia €</th><th className="text-right">Lordo delle buste €</th><th className="text-right">Costo ÷ lordo</th><th className="text-right">Giorni lavorati</th><th className="text-right">Costo per rotta €</th></tr></thead>
             <tbody>{perSt.map((x) => <tr key={x.d}><td>{x.d}</td><td className="text-right font-mono">{x.n}</td><td className="text-right font-mono">{num(x.c, 0)}</td><td className="text-right font-mono">{num(x.l, 0)}</td><td className="text-right font-mono">{x.l ? num(x.c / x.l) : "—"}</td><td className="text-right font-mono">{num(x.g, 0)}</td><td className="text-right font-mono font-semibold">{x.g ? num(x.c / x.g) : "—"}</td></tr>)}</tbody>
+            {perSt.length > 0 && (() => { const [n, c, l, g] = [sommaDi(perSt, (x) => x.n), sommaDi(perSt, (x) => x.c), sommaDi(perSt, (x) => x.l), sommaDi(perSt, (x) => x.g)]; return <tfoot><tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{n}</td><td className="text-right font-mono">{num(c, 0)}</td><td className="text-right font-mono">{num(l, 0)}</td><td className="text-right font-mono">{l ? num(c / l) : "—"}</td><td className="text-right font-mono">{num(g, 0)}</td><td className="text-right font-mono">{g ? num(c / g) : "—"}</td></tr></tfoot>; })()}
           </table>
         </Sezione>
         <Sezione id="std-persone" titolo="Per persona, dal più caro per rotta" g={{ cosa: "Ogni somministrato con il costo attribuito, i giorni lavorati e il costo per rotta. Il nome apre i suoi cedolini.", da, come, perche: "Chi lavora pochi giorni rispetto a quanto è pagato costa di più per rotta: assenze, ferie liquidate, pochi turni." }}>
@@ -278,6 +294,8 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Station</th><th className="text-right">Mesi</th><th className="text-right">Lordo buste €</th><th className="text-right">Costo attribuito €</th><th className="text-right">Giorni lavorati</th><th className="text-right">Costo per rotta €</th></tr></thead>
             <tbody>{prime(righe).map((x) => <tr key={x.codice}><td>{persona(x.codice, x.nome, "STD")}</td><td>{x.station}</td><td className="text-right font-mono">{x.mesi}</td><td className="text-right font-mono">{num(x.competenze, 0)}</td><td className="text-right font-mono">{num(x.costo, 0)}</td><td className="text-right font-mono">{x.giorni}</td><td className="text-right font-mono font-semibold">{num(x.costoRotta)}</td></tr>)}</tbody>
+            {/* di tutte le persone, anche di quelle non ancora mostrate */}
+            {righe.length > 0 && (() => { const c = sommaDi(righe, (x) => x.costo), g = sommaDi(righe, (x) => x.giorni); return <tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(righe.length, "persona", "persone")}</td><td className="text-right font-mono">{sommaDi(righe, (x) => x.mesi)}</td><td className="text-right font-mono">{num(sommaDi(righe, (x) => x.competenze), 0)}</td><td className="text-right font-mono">{num(c, 0)}</td><td className="text-right font-mono">{num(g, 0)}</td><td className="text-right font-mono">{g ? num(c / g) : "—"}</td></tr></tfoot>; })()}
           </table>
         </Sezione>
       </>
@@ -302,6 +320,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <table className="table-base text-sm">
             <thead><tr><th>Nome</th><th>Gruppo</th><th>Station</th>{tipi.map((k) => <th key={k} className="text-right">{TIPI_TRATTENUTA[k]} €</th>)}<th className="text-right">Totale €</th><th>Voci</th></tr></thead>
             <tbody>{prime(t).map((x) => <tr key={`${x.gruppo}|${x.codice}`}><td>{persona(x.codice, x.nome, x.gruppo)}</td><td>{x.gruppo}</td><td>{x.station}</td>{tipi.map((k) => <td key={k} className="text-right font-mono">{x[k] ? num(x[k]) : ""}</td>)}<td className="text-right font-mono font-semibold">{num(x.totale)}</td><td className="text-xs">{x.voci.join(", ")}</td></tr>)}</tbody>
+            <Piede righe={t} celle={(g) => <><td></td><td>{quante(g.length, "persona", "persone")}</td>{tipi.map((k) => <td key={k} className="text-right font-mono">{num(sommaDi(g, (x) => x[k]))}</td>)}<td className="text-right font-mono">{num(sommaDi(g, (x) => x.totale))}</td><td></td></>} />
           </table>
         </Sezione>
       </>

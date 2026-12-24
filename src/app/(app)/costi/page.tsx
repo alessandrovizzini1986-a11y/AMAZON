@@ -42,7 +42,7 @@ export default async function CostiPage({ searchParams }: { searchParams: Promis
   }
   const ad = new Map(adit.map((a) => { mesi.add(a.meseFattura); return [a.meseFattura, Number(a._sum.costo ?? 0)]; }));
   // Stesso abbinamento del Consuntivo: per il mese M, paga del 27 di M+1 (senza riclassifiche e GLS, mesiPayroll)
-  // contro la stima della busta pagata quel giorno (stimaSicPagataNel(M+1)).
+  // contro la stima della busta pagata quel giorno (sicPagataNel(M+1), la regola di stimaSicPagataNel).
   const prec = (m: string) => { const [a, b] = m.split("-").map(Number); return b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, "0")}`; };
   const pa = new Map(payroll.map((p) => { mesi.add(prec(p.mese)); return [prec(p.mese), p.importo]; }));
   const elenco = [...mesi].sort().reverse();

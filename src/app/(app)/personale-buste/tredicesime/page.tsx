@@ -7,6 +7,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import { Quota } from "@/components/Quota";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
+import { quante, sommaDi } from "@/domain/righeTotale";
 import { datiTredicesime, type RigaTredicesima, type StationTredicesime } from "@/lib/personale/tredicesime";
 
 export const dynamic = "force-dynamic";
@@ -129,6 +130,7 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
             <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><ThSpiegato cosa="Cognome e nome dall'organico HR." da="file HR di dicembre">Persona</ThSpiegato><ThSpiegato cosa="Station dell'organico HR." da="file HR di dicembre">Station</ThSpiegato><ThSpiegato cosa="Data di assunzione." da="file HR di dicembre">Assunzione</ThSpiegato><ThSpiegato cosa="Data di cessazione, se c'è." da="file HR di dicembre">Cessazione</ThSpiegato></tr></thead>
               <tbody>{senzaAmazon.map((s) => <tr key={s.station + s.matricola}><td>{s.nome}</td><td>{s.station}</td><td>{data(s.dataAssunzione)}</td><td>{data(s.dataCessazione)}</td></tr>)}</tbody>
+              <tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(senzaAmazon.length, "persona", "persone")}</td><td></td><td></td></tr></tfoot>
             </table></div>
           )}
         </section>
@@ -166,6 +168,7 @@ export default async function TredicesimePage({ searchParams }: { searchParams: 
                   </tr>
                 ))}
               </tbody>
+              <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quante(elenco.length, "persona", "persone")}</td><td></td><td></td><td></td><td></td><td className="text-right font-mono">{eur(sommaDi(elenco, (r) => r.lordo))}</td><td className="text-right font-mono">{eur(sommaDi(elenco, (r) => r.netto))}</td></tr></tfoot>
             </table></div>
           )}
         </section>

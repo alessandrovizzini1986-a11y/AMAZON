@@ -14,6 +14,7 @@ import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import { LineeMese, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
 import { etichettaMese } from "@/lib/mesi";
+import { quante, sommaDi } from "@/domain/righeTotale";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fatturato Amazon — FleetDSP" };
@@ -23,6 +24,7 @@ const eur = (x: number | null | undefined) => (x === null || x === undefined ? "
 const eur0 = (x: number) => `${Math.round(x).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`;
 const VISTE = { ds: "Mese × DS", classe: "Mese × classe", settimana: "Settimana × DS", indicatori: "Rotte e € per rotta" } as const;
 
+/** Le righe intere: servono solo alla vista «Rotte e € per rotta», che conta le rotte giorno per giorno e riconosce i blocchi corti. */
 async function righe(anno: number, ds: string | null): Promise<RigaFatturato[]> {
   const r = await db.amazonInvoiceLine.findMany({
     where: { anno, ...(ds ? { ds: { in: codiciDs(ds) } } : {}) },
@@ -32,10 +34,13 @@ async function righe(anno: number, ds: string | null): Promise<RigaFatturato[]> 
   return r.map(({ descrizione, ...x }) => ({ ...x, ds: dsAmazon(x.ds), avere: Number(x.avere), data: x.data.toISOString().slice(0, 10), corto: bloccoCorto(x.classe, descrizione) }));
 }
 
-/** Le somme mese × DS di un anno, fatte dal database: per il confronto con l'anno prima non servono le righe una per una. */
-async function sommeMese(anno: number, ds: string | null): Promise<RigaFatturato[]> {
-  const r = await db.amazonInvoiceLine.groupBy({ by: ["ds", "mese"], where: { anno, ...(ds ? { ds: { in: codiciDs(ds) } } : {}) }, _sum: { avere: true } });
-  return r.map((x) => ({ ds: dsAmazon(x.ds), anno, mese: x.mese, week: 0, classe: "", avere: Number(x._sum.avere ?? 0), quantita: 0 }));
+/**
+ * Le somme mese × DS di un anno, fatte dal database (`per`: divise anche per classe o per settimana, per la vista che le
+ * mostra). `data` = l'ultimo giorno in fattura del gruppo: basta a sapere fin dove arrivano le fatture.
+ */
+async function somme(anno: number, ds: string | null, per?: "classe" | "week"): Promise<RigaFatturato[]> {
+  const r = await db.amazonInvoiceLine.groupBy({ by: ["ds", "mese", ...(per ? [per] : [])] as ("ds" | "mese" | "classe" | "week")[], where: { anno, ...(ds ? { ds: { in: codiciDs(ds) } } : {}) }, _sum: { avere: true }, _max: { data: true } });
+  return r.map((x) => ({ ds: dsAmazon(x.ds), anno, mese: x.mese, week: x.week ?? 0, classe: x.classe ?? "", avere: Number(x._sum.avere ?? 0), quantita: 0, data: x._max.data?.toISOString().slice(0, 10) }));
 }
 
 export default async function FatturatoPage({ searchParams }: { searchParams: Promise<{ anno?: string; vista?: string; mese?: string; ds?: string; sett?: string; classe?: string }> }) {
@@ -47,7 +52,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
   const anno = Number(p.anno) || anni[0] || new Date().getFullYear();
   const vista = (p.vista && p.vista in VISTE ? p.vista : "ds") as keyof typeof VISTE;
   // l'anno prima serve sempre: ai numeri in testa, al grafico e alla vista Mese × DS
-  const [att, prec] = await Promise.all([righe(anno, solo), sommeMese(anno - 1, solo)]);
+  const [att, prec] = await Promise.all([vista === "indicatori" ? righe(anno, solo) : somme(anno, solo, vista === "classe" ? "classe" : vista === "settimana" ? "week" : undefined), somme(anno - 1, solo)]);
   const colDs = solo ? [solo] : DS_FATTURATO;
   const g: Griglia = vista === "classe" ? meseClasse(att, anno) : vista === "settimana" ? settimanaDs(att, anno, colDs) : meseDs(att, anno, colDs);
   const gPrec = prec.length ? meseDs(prec, anno - 1, colDs) : null;
@@ -224,6 +229,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
                 </tr>
               ))}
             </tbody>
+            {dett.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quante(dett.length, "fattura", "fatture")}</td><td></td><td className="text-right font-mono">{eur(sommaDi(dett, (f) => sommaDi(f.righe, (x) => Number(x.avere))))}</td><td className="text-right font-mono">{eur(sommaDi(dett, (f) => Number(f.sommaAvere)))}</td></tr></tfoot>}
           </table>
         </section>
       )}

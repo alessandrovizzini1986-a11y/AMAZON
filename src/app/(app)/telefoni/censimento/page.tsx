@@ -13,6 +13,7 @@ import { passiCensimento } from "./sintesi";
 import { db } from "@/lib/db";
 import { padroniGattino } from "@/lib/telefoni/gattino";
 import { NOME_STATO, VITE, energia, statoDi, tempoChe } from "@/domain/telefoni/gattino";
+import { quante, sommaDi } from "@/domain/righeTotale";
 import { PausaFerie, ProvaGattinoPannello } from "@/components/gattino/Prova";
 
 export const dynamic = "force-dynamic";
@@ -110,6 +111,7 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
               <ThSpiegato className="text-right" cosa="Quanto manca alla fine." come="Compilati ÷ numeri." da="calcolo">%</ThSpiegato>
             </tr></thead>
             <tbody>{q.schede.map((s) => <tr key={s.scheda}><td className="font-semibold">{s.scheda}</td><td className="text-right font-mono">{s.numeri}</td><td className="text-right font-mono">{s.compilati}</td><td className={`text-right font-mono ${s.numeri - s.compilati ? "text-warn" : "text-ok"}`}>{s.numeri - s.compilati}</td><td className="text-right font-mono">{pct(s.compilati, s.numeri)}</td></tr>)}</tbody>
+            {q.schede.length > 0 && (() => { const n = sommaDi(q.schede, (s) => s.numeri), c = sommaDi(q.schede, (s) => s.compilati); return <tfoot><tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{n}</td><td className="text-right font-mono">{c}</td><td className="text-right font-mono">{n - c}</td><td className="text-right font-mono">{pct(c, n)}</td></tr></tfoot>; })()}
           </table>
         </div>
       </section>
@@ -133,7 +135,7 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
                 <tr key={n.numero}>{cell(n)}<td>{n.station ?? "—"}</td><td>{n.uso ? USI[n.uso] : <span className="text-warn">da compilare</span>}</td>
                   <td className="text-sm">{n.fase ? <>{FASI[n.fase]}<span className="block text-xs text-ink-muted">{n.faseIl ? it(n.faseIl) : ""}{n.faseNota ? ` · ${n.faseNota}` : ""}{n.fase === "SOSPESA" ? ` · cessabile tra ${giorniAllaCessazione(n.faseIl, oggi)} giorni` : ""}</span></> : "—"}</td>
                   <td>{puo && <PassiChiusura numero={n.numero} fasi={fasiPossibili(n, { tutteComplete: q.tutteComplete, oggi, titolare: !!user.superAdmin })} />}</td></tr>
-              ))}</tbody>
+              ))}</tbody><tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(q.candidate.length, "numero", "numeri")}</td><td></td><td></td><td></td></tr></tfoot>
             </table>))}
           {vista === "ferme" && (q.ferme.length === 0 ? <p className="p-4 text-sm text-ink-muted">Nessuna SIM ferma.</p> : (
             <table className="table-base">
@@ -142,12 +144,12 @@ export default async function CensimentoPage({ searchParams }: { searchParams: P
                 <tr key={n.numero}>{cell(n)}<td>{n.nuovaStation ?? n.station ?? "—"}</td><td className="text-sm">{n.assegnatoA ?? ""}</td>
                   <td className="text-sm">{n.fase ? <>{FASI[n.fase]}<span className="block text-xs text-ink-muted">{n.faseIl ? it(n.faseIl) : ""}{n.faseNota ? ` · ${n.faseNota}` : ""}{n.fase === "SOSPESA" ? ` · cessabile tra ${giorniAllaCessazione(n.faseIl, oggi)} giorni` : ""}</span></> : "—"}</td>
                   <td>{puo && <PassiChiusura numero={n.numero} fasi={fasiPossibili(n, { tutteComplete: q.tutteComplete, oggi, titolare: !!user.superAdmin })} />}</td></tr>
-              ))}</tbody>
+              ))}</tbody><tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(q.ferme.length, "numero", "numeri")}</td><td></td><td></td><td></td></tr></tfoot>
             </table>))}
-          {vista === "spostate" && <table className="table-base"><thead><tr><th>Numero</th><th>Station del sito</th><th>Rivendicata da</th><th>Uso</th><th>Assegnato a</th><th>Altre station</th></tr></thead><tbody>{taglia(q.spostate).map((n) => <tr key={n.numero}>{cell(n)}<td>{n.station ?? "—"}</td><td className="font-semibold">{n.nuovaStation}</td><td>{n.uso ? USI[n.uso] : "—"}</td><td>{n.assegnatoA ?? "—"}</td><td className="text-danger">{n.conflitto ?? ""}</td></tr>)}</tbody></table>}
-          {vista === "conflitti" && <table className="table-base"><thead><tr><th>Numero</th><th>Rivendicata da</th><th>Anche da</th><th>Assegnato a</th></tr></thead><tbody>{taglia(q.conflitti).map((n) => <tr key={n.numero}>{cell(n)}<td>{n.nuovaStation ?? n.station}</td><td className="text-danger">{n.conflitto}</td><td>{n.assegnatoA ?? "—"}</td></tr>)}</tbody></table>}
-          {vista === "doppioni" && <table className="table-base"><thead><tr><th>Persona</th><th>SIM</th><th>Numeri</th></tr></thead><tbody>{taglia(q.doppioni).map((d) => <tr key={d[0].numero}><td>{d[0].assegnatoA}</td><td className="font-mono">{d.length}</td><td className="font-mono text-sm">{d.map((n) => `${n.numero} (${n.nuovaStation ?? n.station})`).join(", ")}</td></tr>)}</tbody></table>}
-          {vista === "fuori" && <table className="table-base"><thead><tr><th>Numero</th><th>Station</th><th>Uso</th><th>Assegnato a</th><th>Note</th></tr></thead><tbody>{taglia(q.fuoriElenco).map((r) => <tr key={r.numero}><td className="font-mono">{r.numero}</td><td>{r.station ?? "—"}</td><td>{r.uso ? USI[r.uso] : "—"}</td><td>{r.assegnatoA ?? "—"}</td><td>{r.note ?? ""}</td></tr>)}</tbody></table>}
+          {vista === "spostate" && <table className="table-base"><thead><tr><th>Numero</th><th>Station del sito</th><th>Rivendicata da</th><th>Uso</th><th>Assegnato a</th><th>Altre station</th></tr></thead><tbody>{taglia(q.spostate).map((n) => <tr key={n.numero}>{cell(n)}<td>{n.station ?? "—"}</td><td className="font-semibold">{n.nuovaStation}</td><td>{n.uso ? USI[n.uso] : "—"}</td><td>{n.assegnatoA ?? "—"}</td><td className="text-danger">{n.conflitto ?? ""}</td></tr>)}</tbody><tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(q.spostate.length, "numero", "numeri")}</td><td></td><td></td><td></td><td></td></tr></tfoot></table>}
+          {vista === "conflitti" && <table className="table-base"><thead><tr><th>Numero</th><th>Rivendicata da</th><th>Anche da</th><th>Assegnato a</th></tr></thead><tbody>{taglia(q.conflitti).map((n) => <tr key={n.numero}>{cell(n)}<td>{n.nuovaStation ?? n.station}</td><td className="text-danger">{n.conflitto}</td><td>{n.assegnatoA ?? "—"}</td></tr>)}</tbody><tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(q.conflitti.length, "numero", "numeri")}</td><td></td><td></td></tr></tfoot></table>}
+          {vista === "doppioni" && <table className="table-base"><thead><tr><th>Persona</th><th>SIM</th><th>Numeri</th></tr></thead><tbody>{taglia(q.doppioni).map((d) => <tr key={d[0].numero}><td>{d[0].assegnatoA}</td><td className="font-mono">{d.length}</td><td className="font-mono text-sm">{d.map((n) => `${n.numero} (${n.nuovaStation ?? n.station})`).join(", ")}</td></tr>)}</tbody><tfoot><tr className="font-semibold"><td>Totale</td><td className="font-mono">{sommaDi(q.doppioni, (d) => d.length)}</td><td>{quante(q.doppioni.length, "persona", "persone")}</td></tr></tfoot></table>}
+          {vista === "fuori" && <table className="table-base"><thead><tr><th>Numero</th><th>Station</th><th>Uso</th><th>Assegnato a</th><th>Note</th></tr></thead><tbody>{taglia(q.fuoriElenco).map((r) => <tr key={r.numero}><td className="font-mono">{r.numero}</td><td>{r.station ?? "—"}</td><td>{r.uso ? USI[r.uso] : "—"}</td><td>{r.assegnatoA ?? "—"}</td><td>{r.note ?? ""}</td></tr>)}</tbody><tfoot><tr className="font-semibold"><td>Totale</td><td>{quante(q.fuoriElenco.length, "numero", "numeri")}</td><td></td><td></td><td></td></tr></tfoot></table>}
         </div>
         {!tutte && lunghezza > RIGHE && <Link className="text-sm text-brand underline" href={`/telefoni/censimento?vista=${vista}&tutte=1#elenco`}>Mostra tutte le {lunghezza} righe</Link>}
       </section>

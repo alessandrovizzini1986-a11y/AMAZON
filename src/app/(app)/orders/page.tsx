@@ -1,3 +1,4 @@
+import { quante } from "@/domain/righeTotale";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
@@ -295,6 +296,7 @@ export default async function OrdersPage({
                       );
                     })}
                   </tbody>
+                  <tfoot><tr className="font-semibold"><td>Totale</td><td className="whitespace-nowrap">{quante(listed.length, "ordine", "ordini")}</td><td></td><td></td><td></td><td></td><td></td><td></td><td className="whitespace-nowrap">{listed.filter((o) => o.targa && inFlotta.has(o.targa)).length} in flotta</td></tr></tfoot>
                 </table>
               </div>
             )}

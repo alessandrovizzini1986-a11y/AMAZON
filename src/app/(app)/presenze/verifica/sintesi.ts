@@ -3,6 +3,7 @@ import { PAGINA_ZUCCHETTI } from "@/domain/presenze/operations";
 import { meseDaControllare } from "@/domain/presenze/zucchettiOps";
 import { domenicaOFestivo, festiviAnno } from "@/domain/costi/festivi";
 import { meseSpostato } from "@/lib/mesi";
+import { diversi, quante } from "@/domain/righeTotale";
 
 /**
  * La risposta in testa alla Verifica tracking: quante righe del mese sono ancora aperte. Regola pura, dalle righe salvate che
@@ -105,4 +106,14 @@ export function passoDopoVerifica(mese: string, oggi: string, ops: boolean): { q
   if (aperto) return { quando: "Quando il mese è finito", passo: ops ? zucchetti : PASSO.fineMese() };
   if (mese !== (ops ? meseDaControllare(oggi) : meseSpostato(oggi.slice(0, 7), -1))) return null;
   return { quando: "Il passo dopo", passo: ops ? zucchetti : PASSO.fineMese(mese) };
+}
+
+/** La riga «Totale» dell'elenco: sempre delle righe che restano con i filtri scelti, comprese quelle oltre le prime 400. */
+export function totaleElenco(righe: readonly { driver: string; stato: string }[], ops: boolean) {
+  const conta = (s: StatoRiga) => righe.filter((r) => r.stato === s).length, daFare = conta("DA_FARE"), inCorso = conta("RICHIESTA");
+  return {
+    persone: quante(diversi(righe, (r) => r.driver), "persona", "persone"),
+    righe: quante(righe.length, "riga", "righe"),
+    aperte: daFare || inCorso ? [daFare ? `${daFare} da ${ops ? "correggere" : "chiedere"}` : "", inCorso ? `${inCorso} ${ops ? "in lavorazione" : inCorso === 1 ? "chiesta" : "chieste"}` : ""].filter(Boolean).join(", ") : "nessuna aperta in elenco",
+  };
 }

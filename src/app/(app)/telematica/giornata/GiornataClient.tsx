@@ -9,6 +9,7 @@ import type { FlexRow } from "@/domain/presenze/flex";
 import { tuttiIFile } from "@/lib/presenze/archivioLocale";
 import { SOGLIA_PACCHI } from "@/domain/presenze/regole";
 import { segnaLuogoTelematica } from "../actions";
+import { quante, sommaDi } from "@/domain/righeTotale";
 
 const data = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const n0 = (x: number) => Math.round(x).toLocaleString("it-IT");
@@ -146,6 +147,17 @@ export function GiornataClient({ dati, stations, oggi, evidenzia = null }: { dat
                 ))}
                 {righe.length === 0 && <tr><td colSpan={10} className="px-3 py-4 text-slate-500">Nessun furgone in questo elenco.</td></tr>}
               </tbody>
+              {righe.length > 0 && (() => { const soste = sommaDi(righe, (r) => r.soste), litri = sommaDi(righe, (r) => (r.rifornimenti ? r.litri : 0)), vel = Math.max(0, ...righe.map((r) => r.velMax ?? 0)), segn = sommaDi(righe, (r) => r.avvisi.filter((a) => !a.info).length); return (
+                <tfoot><tr className="border-t border-slate-200 font-semibold">
+                  <td className="whitespace-nowrap px-3 py-1.5">Totale</td><td className="px-2 py-1.5" colSpan={2}>{quante(righe.length, "furgone", "furgoni")}</td>
+                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{oreMinuti(sommaDi(righe, (r) => (r.partenza ? r.fuoriMin : 0)))}</td>
+                  <td className="px-2 py-1.5 text-right tabular-nums">{n0(sommaDi(righe, (r) => (r.km >= 1 ? r.km : 0)))}</td>
+                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{soste ? `${soste} · ${oreMinuti(sommaDi(righe, (r) => (r.soste ? r.sosteMin : 0)))}` : "—"}</td>
+                  <td className="px-2 py-1.5"></td>
+                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{vel ? `la più alta ${vel}` : "—"}</td>
+                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{litri ? `${litri.toLocaleString("it-IT", { maximumFractionDigits: 2 })} l` : "—"}</td>
+                  <td className="px-2 py-1.5">{quante(segn, "segnalazione", "segnalazioni")}</td>
+                </tr></tfoot>); })()}
             </table>
           </div>
 
