@@ -35,6 +35,11 @@ function periodoDefault() {
   return { mese, finoA: dom.startsWith(mese) ? dom : ieri };
 }
 const ultimoDelMese = (mese: string) => { const [y, m] = mese.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+/** Il mese scelto a mano o dall'indirizzo: fino alla fine se è passato, altrimenti fino a dove si controlla di solito. */
+function periodoDi(mese: string) {
+  const fine = ultimoDelMese(mese), solito = periodoDefault().finoA;
+  return { mese, finoA: fine < oggiIso() ? fine : solito.startsWith(mese) ? solito : fine };
+}
 const mesePrima = (mese: string) => { const [y, m] = mese.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; };
 const it = (iso: string) => iso.split("-").reverse().join("/");
 const COLORE: Record<Stato, string> = { DA_FARE: "bg-danger-soft text-danger", RICHIESTA: "bg-warn-soft text-warn", OK: "bg-ok-soft text-ok", RISOLTA: "bg-surface-sunken text-ink-muted" };
@@ -42,7 +47,9 @@ const TONO_RISPOSTA: Record<RispostaVerifica["tono"], string> = { no: "text-dang
 const etTipo = (t: string) => ETICHETTA_TIPO[t as TipoRichiesta] ?? t;
 type StatoFile = { station: Station; sic: boolean; std: boolean; prima: boolean; csv: number; senzaCsv: string[]; pacchiFinoAl: string | null };
 
-export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatcher, mezzi, referenti, canRun, ops = null, certificatiFinoAl = null }: {
+export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigleNote = [], dispatcher, mezzi, referenti, canRun, ops = null, certificatiFinoAl = null }: {
+  /** mese dell'indirizzo (?mese=): lo usa il percorso, che propone la verifica di un mese preciso */
+  mese?: string;
   utente: string; giustificativi: string[];
   /** sigle conosciute che non giustificano (imparate dopo l'approvazione del titolare) */
   sigleNote?: string[];
@@ -54,7 +61,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
 }) {
   const etStato = (s: Stato) => (ops ? STATO_PER_OPERATIONS[s] : ETICHETTA_STATO[s]);
   const [sigle, setSigle] = useState<SiglaTrovata[]>([]);
-  const [p, setP] = useState(periodoDefault);
+  const [p, setP] = useState(() => (meseChiesto ? periodoDi(meseChiesto) : periodoDefault()));
   const [righe, setRighe] = useState<RichiestaVista[]>([]);
   /** le righe salvate del mese: finché non sono arrivate la pagina non dice né «ce ne sono» né «non ce ne sono» */
   const [lettura, setLettura] = useState<"leggo" | "lette" | "errore">("leggo");
@@ -249,7 +256,7 @@ export function VerificaClient({ utente, giustificativi, sigleNote = [], dispatc
       <section data-tour="ops-verifica" className="card flex flex-col gap-3 p-4 md:p-5" aria-label="Fai la verifica">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Mese
-            <input type="month" className="input h-11 w-44" disabled={lavoro} value={p.mese} onChange={(e) => { const mese = e.target.value; if (!mese) return; const fine = ultimoDelMese(mese); setP({ mese, finoA: fine < oggiIso() ? fine : periodoDefault().finoA.startsWith(mese) ? periodoDefault().finoA : fine }); setPunto("mai"); setVerifica(null); setFile([]); setEsito(""); setMalattia(""); setMog(""); setAvvisi([]); setSigle([]); }} />
+            <input type="month" className="input h-11 w-44" disabled={lavoro} value={p.mese} onChange={(e) => { const mese = e.target.value; if (!mese) return; setP(periodoDi(mese)); setPunto("mai"); setVerifica(null); setFile([]); setEsito(""); setMalattia(""); setMog(""); setAvvisi([]); setSigle([]); }} />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Fino al
             <input type="date" className="input h-11 w-44" min={`${p.mese}-01`} max={ultimoDelMese(p.mese)} value={p.finoA} onChange={(e) => e.target.value.startsWith(p.mese) && setP({ ...p, finoA: e.target.value })} />

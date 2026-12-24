@@ -223,7 +223,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
 
       <Fornitori cerca={(sp.cerca ?? "").slice(0, 80)} fornitore={sp.f != null ? sp.f.slice(0, 200) : null} cdc={sp.cdc === "5565" ? "5565" : "5569"} mese={q && /^\d{4}-\d{2}$/.test(q) ? q : null} aperta={sp.fornitori === "1"} />
 
-      {can(user, "costi.run") && <ConsuntivoClient righeCdl={righeCdl} />}
+      {can(user, "costi.run") && <ConsuntivoClient righeCdl={righeCdl} vedeBuste={!!user.superAdmin} />}
     </div>
   );
 }

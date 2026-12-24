@@ -39,7 +39,7 @@ export const AIUTO: Record<string, VoceAiuto> = {
   "telepass.excel": { fa: "Scarica l'Excel del mese nel formato di Alessandro e salva i totali per station.", prima: "Controlla l'anteprima, soprattutto le righe senza station.", dove: "FILE", nota: "I totali per station restano sul sito, l'Excel no." },
 
   // ── Fatture Amazon
-  "fatture.importa": { fa: "Legge i PDF delle fatture Amazon, controlla i numeri e le somme, e segna nel registro quelle nuove.", prima: "Scarica da Amazon i PDF dal prossimo numero indicato nella pagina Stato.", dove: "SITO", nota: "I PDF non si salvano: restano numero, importi e righe." },
+  "fatture.importa": { fa: "Legge i PDF delle fatture Amazon, controlla i numeri e le somme, e segna nel registro quelle nuove.", prima: "Le fatture nuove le porta il giro del portale: trascina qui un PDF solo se ne manca una.", dove: "SITO", nota: "I PDF non si salvano: restano numero, importi e righe." },
   "fatture.excel": { fa: "Scarica le righe delle fatture importate, nel formato delle colonne di fatt_2026.", prima: "Importa prima i PDF.", dove: "FILE" },
   "fatture.copia": { fa: "Copia le righe negli appunti, pronte da incollare in fondo a fatt_2026.", prima: "Apri fatt_2026 e posizionati sulla prima riga vuota.", dove: "FILE", nota: "Dopo l'incolla fai Allinea, così il registro sa che sono in fatt_2026." },
   "fatture.annulla": { fa: "Toglie il segno \"esportata\" dalle fatture selezionate, per rifare l'Excel.", prima: "Usalo solo se l'Excel non è stato incollato in fatt_2026.", dove: "SITO" },

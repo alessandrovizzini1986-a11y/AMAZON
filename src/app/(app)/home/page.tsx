@@ -10,6 +10,9 @@ import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
 import { bloccato, menuPer } from "@/components/navModel";
 import { percorsiCosti, percorsoFattureSettimana, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
+import { percorsoFileGlsOra, percorsoGiroOggi } from "@/lib/percorsiGiorno";
+import { puoGiro } from "@/lib/portale-sync/server";
+import { puoCaricareGls } from "@/lib/gls/file";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "../costi/dati";
 
@@ -25,18 +28,24 @@ export default async function HomePage() {
   if (!can(user, "home.view")) redirect("/");
   // tutto in parallelo: percorsi, avvisi sui costi e incroci dell'organico non dipendono l'uno dall'altro
   const allerte = can(user, "costi.view") ? Promise.all([allerteTariffe(), versioniCDL(), versioniMog()]) : null;
-  const [costi, fatture, presenze, telepass] = await Promise.all([
-    can(user, "costi.run") ? percorsiCosti() : Promise.resolve([] as Percorso[]),
-    can(user, "fatture.import") ? percorsoFattureSettimana() : Promise.resolve(null),
-    can(user, "presenze.run") ? percorsoPresenzeOra() : Promise.resolve(null),
-    can(user, "telepass.run") ? percorsoTelepassOra() : Promise.resolve(null),
+  // undefined = non è un lavoro di questa persona; null (o nessun percorso) = la lettura non è riuscita, e si dice
+  const letti: { nome: string; href: string; p: Percorso[] | Percorso | null | undefined }[] = await Promise.all([
+    puoGiro(user).then(async (si) => ({ nome: "il giro del portale", href: "/portale-amazon", p: si ? await percorsoGiroOggi() : undefined })),
+    puoCaricareGls(user).then(async (si) => ({ nome: "i file GLS", href: "/gls/file", p: si ? await percorsoFileGlsOra() : undefined })),
+    (can(user, "fatture.import") ? percorsoFattureSettimana() : Promise.resolve(undefined)).then((p) => ({ nome: "le fatture", href: "/fatture-amazon", p })),
+    (can(user, "presenze.run") ? percorsoPresenzeOra() : Promise.resolve(undefined)).then((p) => ({ nome: "le presenze", href: "/presenze", p })),
+    (can(user, "telepass.run") ? percorsoTelepassOra() : Promise.resolve(undefined)).then((p) => ({ nome: "Telepass e carburante", href: "/carburante-telepass/telepass", p })),
+    (can(user, "costi.run") ? percorsiCosti() : Promise.resolve(undefined)).then((p) => ({ nome: "i costi", href: "/costi", p })),
   ]);
   // le pagine che il super admin ha nascosto a questo utente non si propongono: niente "Vai" verso di loro, e via i percorsi tutti nascosti
   const nascosta = (href?: string) => !!href && bloccato(href.split(/[?#]/)[0], user.nascosti ?? []);
   const tuttiNascosti = (p: Percorso) => { const h = p.passi.filter((x) => x.href); return h.length > 0 && h.every((x) => nascosta(x.href)); };
-  const visibili = [fatture, presenze, telepass, ...costi].filter((p): p is Percorso => !!p && !tuttiNascosti(p));
+  const visibili = letti.flatMap((x) => x.p ?? []).filter((p) => !tuttiNascosti(p));
+  const nonLetti = letti.filter((x) => (x.p === null || (Array.isArray(x.p) && !x.p.length)) && !nascosta(x.href)).map((x) => x.nome);
   const lista = daFare(visibili);
   const aperti = lista.filter((x) => !x.completo), chiusi = lista.filter((x) => x.completo);
+  // un lavoro finito può avere ancora qualcosa di aperto (richieste, anomalie, fatture da prendere): si dice accanto al nome
+  const elencoChiusi = chiusi.map((x) => `${x.titolo}${x.resta.length ? ` (resta aperto: ${x.resta.join(", ")})` : ""}`).join(" · ");
 
   const avvisi: { testo: React.ReactNode; href: string; grave?: boolean }[] = [];
   if (allerte) {
@@ -56,17 +65,18 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader eyebrow={`Oggi · Da fare · ${oggi}`} title={`Ciao ${nome}, ecco cosa c'è da fare`}
-        subtitle="Le scadenze della settimana e del mese si aggiornano da sole con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
+        subtitle="I lavori del giorno, della settimana e del mese si aggiornano da sole con quello che carichi nel sito. Premi Vai per andare dritto al passo da fare." />
       {/* coda delle decisioni (prompt «sito intelligente», fase 4): prima di tutto, solo per il super admin; i dati mancanti
           sono voci della coda (punti ciechi), per questo qui non c'è l'avviso dei dati mancanti di Cruscotto e Controlli */}
       {user.superAdmin && <CodaDecisioni oggi={oggiRoma()} />}
 
       <section aria-labelledby="dafare" data-tour="dafare">
-        <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Da fare {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori a scadenza della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito: fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
-        {lista.length === 0 ? (
+        <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Da fare {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori di oggi, della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito: giro del portale, file di GLS, fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti. Per i file di GLS si guardano solo gli ultimi 7 giorni di lavoro." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
+        {nonLetti.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere a che punto {nonLetti.length === 1 ? "è questo lavoro" : "sono questi lavori"}: {nonLetti.join(", ")}. Riprova tra poco.</p>}
+        {lista.length === 0 ? nonLetti.length > 0 ? null : (
           <p className="rounded-control bg-surface px-4 py-3 text-sm text-ink-muted">Nessun lavoro a scadenza tra le pagine che usi.</p>
         ) : aperti.length === 0 ? (
-          <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Tutto fatto per questa settimana e questo mese.</p>
+          <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Questi lavori sono tutti fatti: {elencoChiusi}.</p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {aperti.map((x) => (
@@ -82,11 +92,12 @@ export default async function HomePage() {
                     {x.prossimo.href && !nascosta(x.prossimo.href) && <Link href={x.prossimo.href} className="btn-primary px-3 py-1.5 text-sm">Vai</Link>}
                   </div>
                 )}
+                {x.resta.length > 0 && <p className="text-xs text-ink-muted">Resta aperto: {x.resta.join(", ")}.</p>}
               </article>
             ))}
           </div>
         )}
-        {chiusi.length > 0 && <p className="mt-3 text-sm text-ok">✓ Già fatto: {chiusi.map((x) => x.titolo).join(" · ")}</p>}
+        {aperti.length > 0 && chiusi.length > 0 && <p className="mt-3 text-sm text-ok">✓ Già fatto: {elencoChiusi}</p>}
       </section>
 
       {avvisiVisti.length > 0 && (

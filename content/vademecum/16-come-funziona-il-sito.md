@@ -86,12 +86,14 @@ Il sito ti ferma solo quando c'è un errore vero:
 
 | Modulo | Quando | Passi |
 |---|---|---|
-| [Presenze](/presenze) | ogni settimana e a fine mese | 1. Carica i CSV Amazon e i tracking nell'archivio → 2. Esegui e salva il controllo → 3. Manda i messaggi agli Ops e segna gli esiti → 4. A fine mese: tracking contro Zucchetti |
-| [Telepass e carburante](/carburante-telepass) | a inizio mese | 1. Anagrafiche aggiornate → 2. Elabora il CSV Telepass e scarica l'Excel → 3. Elabora l'export Q8 e scarica l'Excel |
-| [Fatture Amazon](/fatture-amazon) | ogni lunedì | 1. Importa i PDF dal prossimo numero → 2. Incolla le righe in fatt_2026 → 3. Allinea il registro |
+| [Giro del portale](/portale-amazon) (chi lo fa) | ogni giorno | 1. Entra in logistics.amazon.it e premi il preferito del giro |
+| [File GLS](/gls/file) (chi li carica) | ogni giorno | 1. Carica i file degli ultimi giorni, o segna quelli che non ci sono |
+| [Presenze](/presenze) | ogni settimana e a fine mese | 1. File del tracking sul sito, dipendenti e somministrati di ogni station → 2. Verifica tracking, fatta quando copre tutte e sette le station → 3. Ore del mese salvate (si salvano da sole quando fai il controllo di fine mese) → 4. Controllo con Zucchetti, fatto quando premi «Salva esecuzione». Facoltativo: il controllo settimanale con Amazon |
+| [Telepass e carburante](/carburante-telepass) | a inizio mese | 1. Elabora il CSV Telepass (con il file RMPP del mese, se c'è) e scarica l'Excel → 2. Elabora l'export Q8 e scarica l'Excel. Facoltativo: le anagrafiche, solo se è arrivata una mail di cambi |
+| [Fatture Amazon](/fatture-amazon) | ogni settimana | 1. Le fatture nuove le porta il giro del portale; a mano solo se ne manca una. Facoltativo: prendi le righe per il tuo file, in Importa PDF |
 | [Stima di metà mese](/costi/meta-mese) | il terzo lunedì del mese | 1. Verifica tracking fatta → 2. Presenze GLS Delivery → 3. Calcola la stima fino all'ultima domenica → 4. Scarica il foglio e copialo in Stima Costi_.xlsx |
-| [Costo del personale](/costi) | a chiusura del mese | 1. Anagrafica CDL al massimo di 3 mesi → 2. ADIT del mese prima → 3. Calcola e salva le stime STD e SIC → 4. Teams ed Excel |
-| [Consuntivo costi](/costi/consuntivo) | quando arrivano ADIT e paga | 1. ADIT del mese → 2. Riconciliazione STD → 3. Costi del personale del mese dopo → 4. Riconciliazione SIC → 5. Aggiorna parametri, solo con l'ok di Alessandro |
+| [Costo del personale](/costi) | a chiusura del mese | 1. Anagrafica CDL al massimo di 3 mesi → 2. ADIT del mese prima → 3. Calcola e salva le stime STD e SIC. Facoltativi: file MOG di Adecco aggiornato, Teams ed Excel |
+| [Consuntivo costi](/costi/consuntivo) | quando arrivano ADIT e paga | 1. ADIT del mese → 2. Riconciliazione STD → 3. Costi del personale del mese dopo → 4. Riconciliazione SIC. Facoltativi: Report ore lavorate di Adecco, aggiornare i parametri (solo con l'ok di Alessandro) |
 
 ### Da telefono
 

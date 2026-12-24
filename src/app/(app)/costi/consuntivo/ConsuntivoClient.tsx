@@ -3,7 +3,8 @@
 import { Quota } from "@/components/Quota";
 import { Guida } from "@/components/Guida";
 import { SelettoreMese } from "@/components/SelettoreMese";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
@@ -25,14 +26,14 @@ type Letto =
   | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number }
   | { tipo: "ORE"; nome: string; mese: string; giorni: GiornoAdecco[]; altriClienti: number };
 
-/** Import dal contenuto: estrazione ADIT o "Costi del personale PS". */
-export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[] }) {
+/** Import dal contenuto: estrazione ADIT, Report ore lavorate di Adecco o "Costi del personale PS". */
+export function ConsuntivoClient({ righeCdl, vedeBuste }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [stato, setStato] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [letto, setLetto] = useState<Letto | null>(null);
-  const [fatto, setFatto] = useState<string | null>(null);
+  const [fatto, setFatto] = useState<ReactNode>(null);
   useAvvisoUscita(!!letto);
   // il caricamento sta in fondo alla pagina: quando c'è qualcosa da leggere (lettura, anteprima da confermare, errore, esito)
   // la zona si porta in vista da sola, anche se il file è arrivato da un'altra pagina («Portalo lì e caricalo»)
@@ -76,7 +77,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
         for (let i = 0; i < letto.giorni.length; i += 4000) { setStato(`Invio ${Math.min(i + 4000, letto.giorni.length)}/${letto.giorni.length}…`); await importaOreAdecco({ mese: letto.mese, righe: letto.giorni.slice(i, i + 4000), primo: i === 0 }); }
         const persone = new Set(letto.giorni.map((g) => g.cf)).size;
         await concludiImportOreAdecco({ mese: letto.mese, file: letto.nome, righe: letto.giorni.length, persone });
-        setFatto(`Ore Adecco di ${it(letto.mese)} salvate: ${persone} persone. Il confronto con il tracking è in Presenze → Fine mese e in Buste paga → Tracking.`);
+        setFatto(<>Ore Adecco di {it(letto.mese)} salvate: {persone} persone. Il confronto con il tracking è <Link className="underline" href="/presenze/fine-mese">giorno per giorno in Presenze → Fine mese</Link>{vedeBuste ? <> e <Link className="underline" href={`/personale-buste?scheda=tracking&adecco=${letto.mese}#adecco`}>per tutto il mese in Buste paga → Tracking</Link></> : " e, per tutto il mese, in Buste paga → Tracking"}.</>);
       } else {
         if (!/^\d{4}-\d{2}$/.test(letto.mesePaga)) throw new Error("indica il mese di paga");
         for (let i = 0; i < letto.righe.length; i += 4000) { setStato(`Invio ${Math.min(i + 4000, letto.righe.length)}/${letto.righe.length}…`); await importaPayroll({ mesePaga: letto.mesePaga, righe: letto.righe.slice(i, i + 4000).map(({ station, ...r }) => ({ ...r, station })), primo: i === 0 }); }
@@ -92,7 +93,7 @@ export function ConsuntivoClient({ righeCdl }: { righeCdl: Pick<RigaCDL, "cognom
   return (
     <section ref={zona} id="carica" aria-label="Carica consuntivo" className="flex scroll-mt-28 flex-col gap-3">
       <h2 className="text-[17px] font-semibold">Carica consuntivo<Guida cosa={"Il punto dove trascini i file del costo vero: la fattura dell'agenzia o il report delle paghe."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\""} perche={"Senza il costo vero la pagina non può confrontare la stima."} /></h2>
-      <p className="text-sm text-ink-muted">Le fatture ADIT arrivano circa 5 settimane dopo il mese, i Costi del personale PS dopo il 27. Il sito confronta la stima STD del mese con l&apos;ADIT dello stesso mese, e la stima SIC del mese con la paga del mese dopo.</p>
+      <p className="text-sm text-ink-muted">Le fatture ADIT arrivano circa 5 settimane dopo il mese; con la stessa mail di Adecco arriva il Report ore lavorate, da caricare qui (serve al confronto con il tracking). I Costi del personale PS arrivano dopo il 27. Il sito confronta la stima STD del mese con l&apos;ADIT dello stesso mese, e la stima SIC del mese con la paga del mese dopo.</p>
       <Dropzone compatta riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" tipi={["adit", "ore-adecco", "payroll"]} aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
         testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD), <code>Report ore lavorate MM AAAA.xlsx</code> (ore pagate da Adecco giorno per giorno) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto, letti nel browser. Al sito vanno solo le righe CDC 5569; il file non viene salvato.</>} />
       {stato && <p className="text-sm text-ink-muted" role="status">{stato}</p>}

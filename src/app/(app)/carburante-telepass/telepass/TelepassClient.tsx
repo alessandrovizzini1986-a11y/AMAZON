@@ -16,6 +16,7 @@ import type { RmppSalvato, RunRiga, ZtlSalvato } from "../dati";
 import { caricaRmpp, caricaZtl } from "../ztl";
 import { fogliDiFile, leggiFileZtl } from "@/lib/telepass/ztl";
 import { leggiRmpp, meseRmpp, riepilogoRmpp } from "@/domain/telepass/rmpp";
+import { avvisoRmpp } from "./sintesi";
 import { ztlDelMese } from "@/domain/costi/fo";
 import { Dropzone } from "@/components/Dropzone";
 import { Griglia } from "../Griglia";
@@ -65,6 +66,8 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
   const ztlMese = ztl && meseIso ? ztl.permessi.filter((x) => x.richiesta?.startsWith(meseIso)) : [];
   const rmppMese = rmpp.find((x) => x.mese === meseIso) ?? null;
   const rieRmpp = rmppMese ? riepilogoRmpp(rmppMese.righe) : null;
+  // gli RMPP (pedaggi non pagati) entrano nel totale solo se il loro file c'è: se manca si dice prima, e si chiede al salvataggio
+  const manca = e ? avvisoRmpp(!!rmppMese, `${MESI[e.mese]} ${e.anno}`) : null;
   const giaFatto = e ? runs.find((r) => r.anno === e.anno && r.mese === e.mese) : undefined;
 
   const carica = async (files: File[]) => {
@@ -92,7 +95,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
 
   const genera = async () => { if (e) { setLavoro(true); try { await scarica((await import("@/lib/telepass/excelTelepass")).excelTelepass(e, ztlMese, rmppMese?.righe ?? []), e.nomeFile); } finally { setLavoro(false); } } };
   const salva = async () => {
-    if (!e) return;
+    if (!e || (manca && !confirm(manca.domanda))) return;
     await salvaTelepassRun({
       nomeFile: e.origine, hash: e.hash, anno: e.anno, mese: e.mese, righe: e.righe.length, fuoriMese: e.fuoriMese,
       nonMappati: e.nonMappati.length, ricondotti: e.ricondotti.length,
@@ -155,6 +158,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
               <button type="button" className="btn-primary h-10" disabled={lavoro} onClick={genera}>Genera Excel</button> <Aiuto k="telepass.excel" />
               {canRun && <button type="button" className="btn-secondary h-10" disabled={salvata} onClick={salva}>{salvata ? "Salvata ✓" : "Salva elaborazione"}</button>}
             </div>
+            {canRun && !salvata && manca && <p className="mb-2 text-sm text-warn">{manca.riga}</p>}
             {giaFatto && !salvata && <p className="mb-2 text-sm text-warn">{MESI[e.mese]} {e.anno} è già stato elaborato il {new Date(giaFatto.eseguitoIl).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {giaFatto.eseguitoDa}: salvando ne registri una nuova versione.</p>}
             <Griglia titolo="STATION" settimane={e.settimane} stazioni={e.stazioni} totali={e.totali} perStation={e.perStation} totale={e.totale} />
             <p className="mt-2 text-xs text-ink-faint">Settimane WEEKNUM di Excel (inizio domenica). L&apos;Excel {e.nomeFile} contiene la tabella Toll, il foglio PVT a formule (con RMPP, ZTL e TOTALE), il foglio RMPP e le Anomalie. Foglio RMPP: {!rmppMese ? "vuoto, carica il file RMPP del mese qui sopra" : `${rmppMese.righe.length} rapporti = ${eur(rieRmpp!.totale)} € (${Object.entries(rieRmpp!.perStation).map(([st, v]) => `${st} ${eur(v)}`).join(", ")})`}.{rieRmpp && rieRmpp.senzaStation.length > 0 && <b className="text-warn"> {rieRmpp.senzaStation.length} rapporti senza station ({[...new Set(rieRmpp.senzaStation.map((x) => x.targa))].join(", ")}): nel PVT non vengono sommati, correggi la colonna DS nel file e ricaricalo.</b>}{rieRmpp && rieRmpp.doppi.length > 0 && <b className="text-warn"> Rapporti presenti due volte: {rieRmpp.doppi.join(", ")}.</b>} Foglio ztlrimini: {!ztl ? "vuoto, carica il file ZTL qui sopra" : ztlMese.length ? `${ztlMese.length} permessi richiesti nel mese = ${eur(ztlDelMese(ztlMese, meseIso!).importo)} € su DER2` : `nessun permesso con data di richiesta nel mese in ${ztl.nome}`}.</p>

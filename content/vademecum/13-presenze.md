@@ -48,7 +48,7 @@ Nel conto delle 39 ore entrano anche le **assenze non retribuite** (sciopero, pe
 
 Per i part time un giorno in più è Supplementare anche se la settimana resta sotto le ore di contratto. La mezz'ora o l'ora in più del giorno scritta nella riga Accordo va bene anche sotto le 39 ore, per tutti (part time e MOG compresi), fino a 3 ore a settimana. Le assenze retribuite possono contare o no verso le 39 ore: il sito segnala solo se le ore non tornano in nessuno dei due modi. I dispatcher sono esclusi dal controllo delle ore.
 
-### Controllo solo con Amazon, in dettaglio ([/presenze/settimanale](/presenze/settimanale))
+### Controllo settimanale con Amazon, facoltativo ([/presenze/settimanale](/presenze/settimanale))
 
 Serve quando vuoi vedere la griglia giorno per giorno di una station, o salvare un'esecuzione come una volta.
 

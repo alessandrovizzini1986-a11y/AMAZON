@@ -36,7 +36,7 @@ export default async function FattureLayout({ children }: { children: React.Reac
   return (
     <div>
       <Tabs schede={schede} invece={carb.invece} />
-      <SuPagine solo={PAGINE_FATTURE}><PrimaVolta id="fatture" titolo="Fatture Amazon" passi={["Ogni lunedì scarica da Amazon i PDF dal prossimo numero e trascinali in Importa PDF.", "Scarica l'Excel o copia le righe e incollale in fondo a fatt_2026.", "Poi apri Controllo con il tuo file e premi Allinea: il registro sa che sono in fatt_2026 e non le reimporti."]} /></SuPagine>
+      <SuPagine solo={PAGINE_FATTURE}><PrimaVolta id="fatture" titolo="Fatture Amazon" passi={["Le fatture nuove le porta il giro del portale Amazon. Se ne manca una, trascina il PDF in Importa PDF.", "Se tieni il tuo file fatt_2026, in Importa PDF prendi le righe nuove (Scarica Excel o Copia righe) e incollale in fondo: è facoltativo.", "Sempre facoltativo: in Controllo con il tuo file premi Allinea e il registro sa quali fatture hai già nel file."]} /></SuPagine>
       {percorso && <SuPagine solo={PAGINE_FATTURE}><Percorso p={percorso} /></SuPagine>}
       {children}
     </div>
