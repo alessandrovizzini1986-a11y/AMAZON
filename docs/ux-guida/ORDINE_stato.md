@@ -28,7 +28,7 @@ soli.
 | 2 | Misura di tutte le pagine (telefono e computer) e uso vero di dicembre | fatto (numeri nel verbale) |
 | 3 | Studio: una scheda per pagina, cinque letture di traverso, proposte, verifica avversaria, piano | fatto il 24/12 alle 00:26 |
 | 4 | Verbale `ORDINE_2026-12-23.md` e piano `ordine/piano.json` nel repo | fatto |
-| 5 | Correzioni del gruppo «si fa subito», un pacchetto alla volta, ognuno provato e pubblicato | in corso (vedi diario) |
+| 5 | Correzioni del gruppo «si fa subito», un pacchetto alla volta, ognuno provato e pubblicato | fatto il 24/12: quattro ondate più la rilettura finale |
 | 6 | Risposta al titolare: cosa è cambiato, cosa decide lui | da fare |
 
 ## Come si fa il passo 3, se va rifatto da capo
@@ -58,3 +58,4 @@ lettura.
 - 24/12/2026, 01:26: seconda ondata unita e provata (3, 4, 9, 10, 15): 0 errori e nessuno scorrimento di lato su 114 pagine, telefono da 555 a 471 schermate; con la data finta del 5 gennaio 2027 le pagine per anno si aprono sul 2026 e lo dicono. Terza ondata (5, 7, 11, 14, 17) in corso.
 - 24/12/2026, 01:55: terza ondata unita e provata (5, 7, 11, 14, 17): 0 errori su 114 pagine, telefono da 555 a 443 schermate. Quarta e ultima ondata in corso (2, 13, 18 e il 19: difetti trovati per strada).
 - 24/12/2026, 02:25: quarta ondata unita e provata (2, 13, 18, 19). Prima di pubblicare: confronto dei numeri sui dati veri e rilettura finale di tutta la notte.
+- 24/12/2026, 03:20: rilettura finale di tutto l'insieme da cinque punti di vista (accessi, numeri, frasi, collegamenti, prova nel browser), ogni difetto riverificato: 23 segnalazioni, 21 confermate e corrette (alcune contate due volte, sei c'erano già prima), 2 non erano difetti. Nessun dato mostrato a chi non deve. Prove rifatte: 114 pagine senza errori, telefono da 555 a 449 schermate, computer da 261 a 236.

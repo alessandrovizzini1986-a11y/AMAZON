@@ -112,6 +112,8 @@ describe("Buste paga: i numeri in testa", () => {
     const v = (categoria: string, importo: number, voce = "") => ({ mese: "2026-01", station: "A", gruppo: "SIC" as const, categoria, voce, importo, ore: 0, persone: 1 });
     expect(pagatoETolto([v("RETRIBUZIONE", 900), v("PREMI", 100), v("PREMI", 100, "PDR"), v("T_MULTE", 30), v("ASSENZE_NON_PAGATE", -20), v("ANTICIPI_INPS", 500)])).toEqual({ pagato: 1000, tolto: 50 });
     expect(pagatoETolto([])).toBeNull();
+    // somministrati: paga a ore, le assenze non pagate sono righe figurative e non sono soldi tolti
+    expect(pagatoETolto([v("RETRIBUZIONE", 900), v("T_MULTE", 30), v("ASSENZE_NON_PAGATE", 200)].map((x) => ({ ...x, gruppo: "STD" as const })))).toEqual({ pagato: 900, tolto: 30 });
   });
   it("i totali in fondo alle tabelle: pagato e tolto mese per mese, ferie di tutte le station; un mese senza righe manca", () => {
     const v = (mese: string, categoria: string, importo: number) => ({ mese, station: "A", gruppo: "SIC" as const, categoria, voce: "", importo, ore: 0, persone: 1 });

@@ -93,11 +93,11 @@ export async function percorsoTelepassOra(oggi = oggiRoma()): Promise<Percorso |
     const M = mesePrec(oggi.slice(0, 7)), [a, m] = M.split("-").map(Number);
     const [anag, tp, q8] = await Promise.all([
       db.anagraficaImport.groupBy({ by: ["tipo"], _max: { eseguitoIl: true } }),
-      db.telepassRun.aggregate({ where: { anno: a, mese: m }, _max: { eseguitoIl: true } }),
-      db.q8Run.aggregate({ where: { anno: a, mese: m }, _max: { eseguitoIl: true } }),
+      db.telepassRun.findFirst({ where: { anno: a, mese: m }, orderBy: { eseguitoIl: "desc" }, select: { eseguitoIl: true, nonMappati: true, ricondotti: true } }),
+      db.q8Run.findFirst({ where: { anno: a, mese: m }, orderBy: { eseguitoIl: "desc" }, select: { eseguitoIl: true, nonCensite: true, perIdentificativo: true } }),
     ]);
     const di = (tipo: string) => { const d = anag.find((x) => x.tipo === tipo)?._max.eseguitoIl; return d ? oggiRoma(d) : null; };
-    const elaborato = (d: Date | null) => statoElaborazione(d ? { il: d.toISOString() } : "DA_FARE", a, m);
-    return percorsoTelepass({ mese: M, oggi, anagrafiche: { telepass: di("TELEPASS"), fuelcard: di("FUELCARD") }, telepass: elaborato(tp._max.eseguitoIl), q8: elaborato(q8._max.eseguitoIl) });
+    const elaborato = (d: Date | null | undefined) => statoElaborazione(d ? { il: d.toISOString() } : "DA_FARE", a, m);
+    return percorsoTelepass({ mese: M, oggi, anagrafiche: { telepass: di("TELEPASS"), fuelcard: di("FUELCARD") }, telepass: elaborato(tp?.eseguitoIl), q8: elaborato(q8?.eseguitoIl), anomalie: { telepass: tp ? tp.nonMappati + tp.ricondotti : 0, q8: q8 ? q8.nonCensite + q8.perIdentificativo : 0 } });
   }, null);
 }

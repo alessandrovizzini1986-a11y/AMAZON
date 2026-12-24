@@ -85,7 +85,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     : { adesso: d.rotte.totale.tagli.adesso.tagliate, prima: d.rotte.totale.tagli.settimanaPrima.tagliate, anno: d.rotte.totale.tagli.annoPrima.tagliate };
   const f = scelta ? d.furgoni.perDs.find((x) => x.ds === scelta)! : d.furgoni.totale;
   const p = scelta ? d.persone.perDs.find((x) => x.ds === scelta)! : d.persone.totale;
-  const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0);
+  const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0), personeIgnote = d.persone.perDs.filter((x) => x.mancano === null).map((x) => x.ds);
   const nonLetti = vedePersone ? d.falliti : d.falliti.filter((x) => !PEZZI_PERSONE.includes(x));
   const viste = adesso ? visteWidget(adesso.widget, mia, adesso.daAssegnare) : null;
   // il grafico di andamento: le ultime dodici settimane complete, per tutte le station o per quella scelta
@@ -133,7 +133,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     { href: "/controlli", titolo: "Cosa non torna?", descr: "tutti i controlli, con il semaforo" },
     { href: "/caricamenti", titolo: "Devo caricare un file", descr: "trascinalo: il sito dice dove va" },
     { href: "/panoramica", titolo: "Tutta l'azienda in una schermata", descr: "grafici e numeri, area per area" },
-  ].filter((x) => puoAprire(user, x.href));
+  ].filter((x) => puoAprire(user, x.href) && (!x.href.startsWith("/portale-amazon") || faGiro));
 
   return (
     <div>
@@ -149,7 +149,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
       {vedeRotte && (
         <div className="grid gap-4 lg:grid-cols-2">
           {viste ? (
-            <WidgetRotte oggi={viste.oggi} settimana={viste.settimana} vai={puoAprire(user, "/portale-amazon") ? "/portale-amazon#forecast" : null} giro={faGiro ? "/portale-amazon" : null}
+            <WidgetRotte oggi={viste.oggi} settimana={viste.settimana} vai={faGiro && puoAprire(user, "/portale-amazon") ? "/portale-amazon#forecast" : null} giro={faGiro ? "/portale-amazon" : null}
               guida={<Guida cosa="le rotte di oggi e della settimana, station per station: le Next contro quelle che Amazon aveva previsto, più same day, ritiri e, nella settimana, le rotte annullate la mattina. Sono gli stessi numeri del widget del telefono" da="oggi: le rotte in programma lette dall'ultimo giro del portale, provvisorie: quelle che hanno già l'autista e quelle che devono ancora partire, anche se l'autista sul portale non c'è ancora. Settimana: i giorni chiusi, con le rotte pagate che Amazon mostra nel portale e, dove manca, quelle del giro. Le previste sono i file del forecast caricati nel sito" come="la differenza e la percentuale sono sulle sole Next, contro le Next previste negli stessi giorni. Il segno accanto alla station dice se lo scostamento è normale per quella station: verde se è nella norma, giallo se è tra i tre giorni peggiori su dieci dell'ultimo anno, rosso se è tra i peggiori uno su dieci. Senza storico o senza numero non c'è segno" perche="è la prima cosa che si chiede la mattina: Amazon ci sta dando le rotte che aveva promesso, e dove no?" />} />
           ) : (
             <section id="rotte" className="card min-w-0 p-5"><h2 className="text-base font-bold">Stanno tagliando le rotte?</h2><p className="mt-2 text-[15px]">Adesso non riesco a leggere le rotte di oggi e della settimana. Riprova tra poco: il grafico qui accanto e il resto della pagina ci sono.</p></section>
@@ -215,8 +215,10 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         {vedePersone && (
           <Scheda id="persone" domanda="Abbiamo abbastanza persone?" numero={num(p.inForza)} unita={`persone oggi${dove}`} href="/personale-fabbisogno" vai="Vedi chi serve, settimana per settimana"
             guida={<Guida cosa="quante persone guidano per noi oggi, e quante ne servono per le rotte previste" da="il file dei dipendenti e il file dell'agenzia per i somministrati, gli ultimi caricati. Quante ne servono viene dalla pagina Persone per le rotte" come="servono tante persone quante rotte sono previste, con lo stesso rapporto di oggi tra persone e rotte; si guarda la settimana più stretta delle prossime sei, e chi ha il contratto che finisce non si conta" perche="per decidere in tempo rinnovi, spostamenti e nuove persone" />}
-            risposta={<>{p.servono === null || p.mancano === null ? nonSo("le persone", p.inForza, d.falliti)
+            risposta={<>{!scelta && p.mancano === null && personeCorte.length > 0 ? <><b>No.</b> <b className="text-danger">Mancano persone</b>: {personeCorte.map((x) => `${x.ds} ${num(x.mancano)}`).join(", ")}. Di {personeIgnote.join(", ")} non so dirlo: mi mancano le rotte previste.</>
+                : p.servono === null || p.mancano === null ? nonSo("le persone", p.inForza, d.falliti)
                 : p.mancano > 0 ? <><b>No.</b> Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>: <b className="text-danger">ne mancano {num(p.mancano)}</b>{!scelta && personeCorte.length > 0 && <> ({personeCorte.map((x) => `${x.ds} ${num(x.mancano)}`).join(", ")})</>}.</>
+                : p.rinnovi ? <><b>Sì, ma solo se rinnovi</b> almeno {p.rinnovi === 1 ? "un contratto" : `${num(p.rinnovi)} contratti`} di somministrati tra quelli in scadenza. Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>.</>
                 : <><b>Sì.</b> Per le rotte previste ne servono <span className="tabular-nums">{num(p.servono)}</span>.</>}</>}>
             {p.sic !== null && p.std !== null ? <Frase>Sono <span className="tabular-nums">{num(p.sic)}</span> dipendenti e <span className="tabular-nums">{num(p.std)}</span> somministrati.</Frase>
               : p.sic !== null ? <Frase>I dipendenti sono <span className="tabular-nums">{num(p.sic)}</span>. I somministrati adesso non riesco a contarli.</Frase>

@@ -22,10 +22,12 @@ export const fraseFiltri = (station: string | null, linea: string, misura: strin
  * Il riassunto dei furgoni: in quali station la settimana più carica ne chiede più di quanti ce ne sono. `max` 0 = nessuna
  * settimana con il forecast delle next: lì non si sa.
  */
-export function riassuntoFurgoni(righe: { ds: string; flotta: number; max: number }[]): string {
+export function riassuntoFurgoni(righe: { ds: string; flotta: number; max: number }[], periodo: { settimane: number; ultima: string }): string {
   const note = righe.filter((r) => r.max > 0), corte = note.filter((r) => r.flotta < r.max);
   if (!note.length) return "Nessuna delle prossime settimane ha il forecast delle next";
   const resto = note.length < righe.length ? ` (${righe.length - note.length} senza forecast)` : "";
-  if (!corte.length) return `Bastano ${note.length === 1 ? `a ${note[0].ds}` : `in tutte le ${note.length} station`} anche nel giorno più carico${resto}`;
-  return `Non bastano in ${corte.length} station su ${note.length}: ${corte.map((r) => `${r.ds} ne mancano ${r.max - r.flotta}`).join(", ")}${resto}`;
+  // il periodo si dice: «In breve» e Cruscotto guardano solo tre settimane e possono rispondere il contrario
+  const quando = `Nelle prossime ${periodo.settimane} settimane (fino alla ${periodo.ultima})`;
+  if (!corte.length) return `${quando} bastano ${note.length === 1 ? `a ${note[0].ds}` : `in tutte le ${note.length} station`} anche nel giorno più carico${resto}`;
+  return `${quando} non bastano in ${corte.length} station su ${note.length}: ${corte.map((r) => `${r.ds} ne mancano ${r.max - r.flotta}`).join(", ")}${resto}`;
 }

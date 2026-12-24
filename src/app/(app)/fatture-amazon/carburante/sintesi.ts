@@ -40,8 +40,9 @@ export function vistaCarburante(c: CarburanteKm, senzaQ8: string[], fileFinoAl: 
 }
 
 /** La risposta in testa a Carburante e km: il rimborso copre la spesa Q8? `station` = la sola station che la pagina mostra. */
-export function rispostaCarburante(c: CarburanteKm, senzaQ8: string[], station: string | null, fineMese: string): { stato: "si" | "no" | "non-so"; testo: string } {
+export function rispostaCarburante(c: CarburanteKm, senzaQ8: string[], station: string | null, fineMese: string, nonLetto: string | null = null): { stato: "si" | "no" | "non-so"; testo: string } {
   const dove = `${station ? `a ${station}, ` : ""}${aMese(c.mese)}`;
+  if (nonLetto) return { stato: "non-so", testo: `Non te lo so dire: non riesco a leggere ${nonLetto}. Ricarica la pagina tra poco.` };
   if (!c.taglioMax) return { stato: "non-so", testo: `Non lo so ancora: ${dove} non c'è nessuna fattura di carburante, il confronto parte quando arrivano le fatture.` };
   if (senzaQ8.length) return { stato: "non-so", testo: `Non lo so ancora: ${dove} manca la spesa Q8${station || senzaQ8.length === c.righe.length ? "" : ` di ${elenco(senzaQ8)}`}${c.totale.q8Litri ? ", tutta o in parte" : ""}.` };
   const uguali = c.righe.every((r) => r.taglio === c.taglioMax), senzaFatture = c.righe.filter((r) => !r.taglio).map((r) => r.ds);

@@ -32,7 +32,7 @@ export function perTipo(anomalie: Anomalia[]): { codice: string; righe: Anomalia
  * «Sì» se nessun controllo dà un errore o un avviso; i segnali che sono solo da sapere (per esempio i giorni con molte rotte
  * brevi) si dicono a parte e non fanno un «No».
  */
-export function rispostaDati(anomalie: Anomalia[], dal?: string): { torna: boolean; frase: string; segnali: string; prima: number } {
+export function rispostaDati(anomalie: Anomalia[], dal?: string, fermiAl?: string | null): { torna: boolean; frase: string; segnali: string; prima: number } {
   // con `dal` la risposta è sulle ultime settimane: un «No» fisso per i buchi di mesi fa non direbbe niente a nessuno
   const daAllora = dal ? anomalie.filter((a) => !a.data || a.data >= dal) : anomalie;
   // DVN5, DVN6 e DLZ3 lavorano solo in certi periodi: un giorno senza i loro dati non è un buco, si dice e basta
@@ -42,9 +42,11 @@ export function rispostaDati(anomalie: Anomalia[], dal?: string): { torna: boole
   const tipi = perTipo(recenti);
   const parole = (x: { codice: string; quante: number }) => { const n = NOMI_ANOMALIE[x.codice]; return `${x.quante.toLocaleString("it-IT")} ${n ? (x.quante === 1 ? n.uno : n.tanti) : x.codice}`; };
   const no = tipi.filter((x) => x.conta), info = tipi.filter((x) => !x.conta), quando = dal ? "nelle ultime 4 settimane " : "";
+  // dati fermi: le «ultime 4 settimane» sono quelle prima di quel giorno, e un «Sì» verde parlerebbe di giorni che non ci sono
+  const fermi = fermiAl ? `I dati si fermano al ${fermiAl}: nelle 4 settimane prima ${no.length ? `qualcosa non torna, ${no.map(parole).join(", ")}` : "tornano"}.` : null;
   return {
-    torna: no.length === 0,
-    frase: no.length ? `No, ${quando}qualcosa non torna: ${no.map(parole).join(", ")}.` : `Sì, ${quando}i dati del portale tornano.`,
+    torna: no.length === 0 && !fermi,
+    frase: fermi ? fermi : no.length ? `No, ${quando}qualcosa non torna: ${no.map(parole).join(", ")}.` : `Sì, ${quando}i dati del portale tornano.`,
     segnali: [info.length ? `Da sapere, ma non è un errore: ${info.map(parole).join(", ")}.` : "", figlie.length ? `${elencoE(figlie)} non ${figlie.length === 1 ? "ha" : "hanno"} dati tutti i giorni: ${figlie.length === 1 ? "lavora" : "lavorano"} solo in certi periodi.` : ""].filter(Boolean).join(" "),
     prima: vecchie,
   };

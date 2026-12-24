@@ -1,5 +1,4 @@
 import { ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
-import { Suspense } from "react";
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -9,7 +8,7 @@ import { costo, feriePerStation, fineAnno, orePerStation, ultimiRatei, type Grup
 import { COLONNE_FINE_ANNO, conChiave, fineAnnoInRighe, impacca } from "./pacco";
 import type { ContrattoStd } from "@/domain/personale/std";
 import { Tabs } from "../fatture-amazon/Tabs";
-import { DopoLeBuste, DopoLeBusteAttesa } from "./DopoLeBuste";
+import { DopoLeBuste } from "./DopoLeBuste";
 import { BusteClient, type SchedaBuste, type DatiBuste } from "./BusteClient";
 import { Incroci } from "./Incroci";
 import { Confronto } from "./Confronto";
@@ -118,7 +117,7 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={`${gls ? "Autisti GLS" : "SIC e STD per station"}: tutto letto dalle buste paga, mese per mese. La vedi solo tu.`} />
-      <Suspense fallback={<DopoLeBusteAttesa gls={gls} />}><DopoLeBuste gls={gls} /></Suspense>
+      <DopoLeBuste gls={gls} />
       <div className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Link className={gls ? "btn-secondary" : "btn-primary"} href={`/personale-buste?scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>Amazon</Link>

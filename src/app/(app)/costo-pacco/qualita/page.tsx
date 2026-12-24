@@ -34,9 +34,9 @@ export default async function QualitaPage() {
   const mesi = [...new Set(q.volumi.map((v) => v.data.slice(0, 7)))].sort();
   const giorni = new Map<string, number>();
   for (const v of q.volumi) if (v.spediti > 0) giorni.set(`${v.stazione}|${v.data.slice(0, 7)}`, (giorni.get(`${v.stazione}|${v.data.slice(0, 7)}`) ?? 0) + 1);
-  const risposta = rispostaDati(q.anomalie, new Date(Date.parse(`${cop.a}T00:00:00Z`) - 27 * 864e5).toISOString().slice(0, 10)), tipi = perTipo(q.anomalie);
   const giorniDa = ultimo ? Math.floor((Date.now() - ultimo.creatoIl.getTime()) / 864e5) : null;
   const vecchi = datiVecchi(giorniDa, Math.round((Date.parse(oggiRoma()) - Date.parse(cop.a)) / 864e5));
+  const risposta = rispostaDati(q.anomalie, new Date(Date.parse(`${cop.a}T00:00:00Z`) - 27 * 864e5).toISOString().slice(0, 10), vecchi ? it(cop.a) : null), tipi = perTipo(q.anomalie);
   const settimane = [...new Set(rotte.map((r) => r.settimana))].sort().slice(-8);
   const dsR = [...new Set(rotte.map((r) => r.ds))].sort();
 

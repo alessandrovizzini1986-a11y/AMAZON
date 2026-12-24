@@ -1,4 +1,15 @@
 import { etichettaMese } from "@/lib/mesi";
+import { sommaDi } from "@/domain/righeTotale";
+
+/**
+ * Il totale di «Totali per voce»: con tutte le station i dipendenti di Amazon e di GLS stanno nelle stesse voci, ma i due appalti
+ * non si sommano mai, quindi le righe sono due. `compGls` e `trattGls` = la parte di GLS di ogni voce.
+ */
+export function totaliDelleVoci(voci: { competenze: number; trattenute: number; compGls: number; trattGls: number }[], station: string): { nome: string; voci: number | null; competenze: number; trattenute: number }[] {
+  const comp = sommaDi(voci, (v) => v.competenze), tratt = sommaDi(voci, (v) => v.trattenute), cg = sommaDi(voci, (v) => v.compGls), tg = sommaDi(voci, (v) => v.trattGls);
+  if (station || (!cg && !tg)) return [{ nome: "Totale", voci: voci.length, competenze: comp, trattenute: tratt }];
+  return [{ nome: "Totale Amazon", voci: null, competenze: comp - cg, trattenute: tratt - tg }, { nome: "Totale GLS", voci: null, competenze: cg, trattenute: tg }];
+}
 
 /**
  * Di quali cedolini sono i numeri in testa all'Archivio buste. I filtri stanno sotto i numeri: senza questa riga non si saprebbe

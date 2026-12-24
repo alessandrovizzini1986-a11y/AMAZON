@@ -88,7 +88,7 @@ export function ImportaClient() {
               </table>
               <p className="mt-2 text-sm">Pacchi spediti per station: {st.map((s) => `${s.codice} ${s.spediti_periodo.toLocaleString("it-IT")}`).join(" · ")}.</p>
               {a.avvisi.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-warn">{a.avvisi.map((x) => <li key={x}>{x}</li>)}</ul>}
-              {Object.keys(a.anomalie).length > 0 && <p className="mt-2 text-sm text-ink-muted">Segnali di qualità: {Object.entries(a.anomalie).map(([k, v]) => `${k.toLowerCase().replaceAll("_", " ")} ${v}`).join(" · ")} (dettaglio in Qualità dei dati, dopo il caricamento).</p>}
+              {Object.keys(a.anomalie).length > 0 && <p className="mt-2 text-sm text-ink-muted">Segnali di qualità: {Object.entries(a.anomalie).map(([k, v]) => `${k.toLowerCase().replaceAll("_", " ")} ${v}`).join(" · ")} (dettaglio in «Dati del portale: tornano?», dopo il caricamento).</p>}
               <button className="btn-primary mt-3" disabled={lavoro} onClick={conferma}>Conferma e carica</button>
             </>
           )}

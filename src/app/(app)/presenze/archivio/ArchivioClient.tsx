@@ -211,7 +211,7 @@ export function ArchivioClient({ mese, registrati, canRun, portale }: { mese: st
         </div>
         {cominciato && (
           <p className={`mt-3 text-[17px] font-semibold leading-snug ${risposta.tono === "attesa" ? "text-ink-muted" : risposta.tono === "ok" ? "text-ok" : risposta.tono === "avviso" ? "text-warn" : finito ? "text-danger" : "text-ink"}`} role="status">
-            {risposta.testo}{risposta.pronti && <> <Link href={PASSO.verifica().href} className="text-brand underline">Passa alla verifica</Link></>}
+            {risposta.testo}{risposta.pronti && <> <Link href={PASSO.verifica(mese).href} className="text-brand underline">Passa alla verifica</Link></>}
           </p>
         )}
 

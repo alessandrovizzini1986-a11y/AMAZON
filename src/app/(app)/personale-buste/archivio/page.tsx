@@ -10,7 +10,7 @@ import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { nomeRateo, perSezione, type CalendarioCedolino, type TotaleVoce, type VoceCedolino, SEZIONI, posto } from "@/domain/personale/cedolino";
 import { ExportArchivio } from "./ExportArchivio";
 import { doveArchivio, STATION_BUSTE } from "./filtro";
-import { diCosaSono, fraseSenzaBuste } from "./sintesi";
+import { diCosaSono, fraseSenzaBuste, totaliDelleVoci } from "./sintesi";
 import { PERSONE_PER_MESE, recapBuste, type RecapGruppo } from "@/domain/personale/recapBuste";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { quante, sommaDi, totaliPerAppalto } from "@/domain/righeTotale";
@@ -176,9 +176,10 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
     db.bustaCedolino.groupBy({ by: ["meseBusta", "gruppo", "station"], _count: { _all: true }, orderBy: { meseBusta: "asc" } }),
   ]);
   const cond = Prisma.sql`c."meseBusta" = ${mese} and c.gruppo = ${gruppo} ${station ? Prisma.sql`and c.station = ${station}` : Prisma.empty}`;
-  const voci = sp.vista === "voci" && !q ? await db.$queryRaw<TotaleVoce[]>`
+  const voci = sp.vista === "voci" && !q ? await db.$queryRaw<(TotaleVoce & { compGls: number; trattGls: number })[]>`
     select v->>'sezione' as sezione, v->>'codice' as codice, max(v->>'descrizione') as descrizione, count(distinct c.id)::int as persone,
-      coalesce(sum((v->>'quantita')::float8), 0) as quantita, coalesce(sum((v->>'competenza')::float8), 0) as competenze, coalesce(sum((v->>'trattenuta')::float8), 0) as trattenute
+      coalesce(sum((v->>'quantita')::float8), 0) as quantita, coalesce(sum((v->>'competenza')::float8), 0) as competenze, coalesce(sum((v->>'trattenuta')::float8), 0) as trattenute,
+      coalesce(sum((v->>'competenza')::float8) filter (where c.station = 'GLS'), 0) as "compGls", coalesce(sum((v->>'trattenuta')::float8) filter (where c.station = 'GLS'), 0) as "trattGls"
     from "BustaCedolino" c, jsonb_array_elements(c.voci) v where ${cond} and v->>'esclusa' is null
     group by 1, 2 having coalesce(sum((v->>'competenza')::float8), 0) <> 0 or coalesce(sum((v->>'trattenuta')::float8), 0) <> 0 or coalesce(sum((v->>'quantita')::float8), 0) <> 0
     order by 1, 6 desc, 7 desc` : null;
@@ -248,7 +249,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
             <thead><tr><th>Sezione</th><th>Voce</th><th>Descrizione</th><th className="text-right">Persone</th><th className="text-right">Ore / giorni</th><th className="text-right">Competenze</th><th className="text-right">Trattenute</th></tr></thead>
             <tbody>{[...voci].sort((a, b) => posto(a.sezione) - posto(b.sezione)).map((v) => <tr key={`${v.sezione}|${v.codice}`}><td>{SEZIONI[v.sezione] ?? v.sezione}</td><td className="font-mono">{v.codice}</td><td>{v.descrizione}</td><td className="text-right font-mono">{v.persone}</td><td className="text-right font-mono">{num(v.quantita, 2)}</td><td className="text-right font-mono">{num(v.competenze || null)}</td><td className="text-right font-mono">{num(v.trattenute || null)}</td></tr>)}</tbody>
             {/* ore e giorni di voci diverse non si sommano, e la stessa persona ha più voci: il totale è solo degli importi */}
-            {voci.length > 0 && <tfoot><tr className="font-semibold"><td>Totale</td><td></td><td>{quante(voci.length, "voce", "voci")}</td><td></td><td></td><td className="text-right font-mono">{num(sommaDi(voci, (v) => v.competenze))}</td><td className="text-right font-mono">{num(sommaDi(voci, (v) => v.trattenute))}</td></tr></tfoot>}
+            {voci.length > 0 && <tfoot>{totaliDelleVoci(voci, station).map((t) => <tr key={t.nome} className="font-semibold"><td>{t.nome}</td><td></td><td>{t.voci !== null && quante(t.voci, "voce", "voci")}</td><td></td><td></td><td className="text-right font-mono">{num(t.competenze)}</td><td className="text-right font-mono">{num(t.trattenute)}</td></tr>)}</tfoot>}
           </table></div>
         </section>
       ) : (

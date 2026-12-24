@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PASSO } from "@/domain/percorsi/percorso";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SelettoreMese } from "@/components/SelettoreMese";
@@ -127,7 +128,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
             come="Per ogni station servono due file: il tracking dei dipendenti (SIC) e quello dei somministrati (STD). A fine mese serve anche l'export Zucchetti, per il controllo con Zucchetti. Un file nuovo prende il posto di quello vecchio della stessa station e dello stesso mese."
             perche="Per vedere in una schermata se hai tutto quello che serve prima di fare la verifica." /></h2>
           <p className="mt-0.5 text-sm text-ink-muted">
-            {!pronto ? (sincro || "Sto controllando i file…") : mancano.length ? <>Manca ancora: <b className="font-semibold text-danger">{mancano.join(", ")}</b>.</> : <>I tracking ci sono tutti. Puoi passare alla <Link href="/presenze/verifica" className="font-semibold text-brand underline">verifica</Link>.</>}{pronto && testa.zucchetti && <> {testa.zucchetti}</>}
+            {!pronto ? (sincro || "Sto controllando i file…") : mancano.length ? <>Manca ancora: <b className="font-semibold text-danger">{mancano.join(", ")}</b>.</> : <>I tracking ci sono tutti. Puoi passare alla <Link href={PASSO.verifica(mese).href} className="font-semibold text-brand underline">verifica</Link>.</>}{pronto && testa.zucchetti && <> {testa.zucchetti}</>}
             {sync?.errore && <span className="block text-warn">Sito non raggiungibile adesso: vedo solo i file di questo computer. {sync.errore}</span>}
           </p>
         </div>
@@ -183,7 +184,7 @@ export function ArchivioOps({ mese, stations, portale, oggi }: { mese: string; s
           </ul>
           {!lavoro && buoni.length > 0 && (
             <p className="mt-3 flex flex-wrap gap-2">
-              {buoni.some((b) => !b.zucchetti) && <Link href="/presenze/verifica" className="btn-primary">Adesso fai la verifica</Link>}
+              {buoni.some((b) => !b.zucchetti) && <Link href={PASSO.verifica(mese).href} className="btn-primary">Adesso fai la verifica</Link>}
               {buoni.some((b) => b.zucchetti) && <Link href={PAGINA_ZUCCHETTI} className={buoni.some((b) => !b.zucchetti) ? "btn-secondary" : "btn-primary"}>Fai il controllo con Zucchetti</Link>}
             </p>
           )}

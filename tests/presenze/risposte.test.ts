@@ -60,9 +60,19 @@ describe("Verifica tracking: il verde solo se è fatta, salvata e intera", () =>
     expect(chiudi([], "salvata")).toEqual({ risposta: { testo: "Verifica fatta: per dicembre 2026 nessuna richiesta da fare.", tono: "ok", aperte: 0 }, finita: true, nota: null });
     expect(chiudi(righe(0, 0, 2), "salvata").finita).toBe(true);
     expect(chiudi(righe(1, 0), "salvata").finita).toBe(false);
-    // senza una verifica fatta qui: righe tutte chiuse sì, nessuna riga no
-    expect(chiudi(righe(0, 0, 2), "mai").finita).toBe(true);
+    // senza una verifica fatta qui non c'è mai il verde: le righe chiuse possono essere di metà mese
+    expect(chiudi(righe(0, 0, 2), "mai")).toMatchObject({ finita: false, risposta: { tono: "attesa" }, nota: "Sono le righe già salvate. Per essere sicuro che non ci sia altro, fai la verifica." });
     expect(chiudi([], "mai").finita).toBe(false);
+  });
+  it("dice fino a che giorno, e un mese finito controllato a metà non è finito", () => {
+    const fino = (finoA: string, fineMese: string | null, n = 0) => chiusuraVerifica({ risposta: rispostaVerifica(righe(0, 0, n), "novembre 2026", false), righe: n, esito: "salvata", buchi: [], nomeMese: "novembre 2026", ops: false, finoA, fineMese });
+    expect(fino("2026-11-20", null)).toMatchObject({ finita: true, risposta: { testo: "Verifica fatta fino al 20/11: per novembre 2026 nessuna richiesta da fare." } });
+    for (const n of [0, 3]) expect(fino("2026-11-15", "2026-11-30", n)).toMatchObject({ finita: false, risposta: { tono: "attesa", testo: "Fino al 15/11 non resta niente da chiedere, ma novembre 2026 è finito: rifai la verifica fino al 30/11." } });
+    expect(fino("2026-11-30", "2026-11-30", 3).finita).toBe(true);
+  });
+  it("il passo della verifica porta il mese, quando si sa", () => {
+    expect(PASSO.verifica("2026-12").href).toBe("/presenze/verifica?mese=2026-12");
+    for (const f of ["ArchivioClient", "ArchivioOps"]) expect(leggi(`src/app/(app)/presenze/archivio/${f}.tsx`)).not.toMatch(/PASSO\.verifica\(\)|href="\/presenze\/verifica"/);
   });
   it("salvata ma a metà: dice cosa manca e non è finita", () => {
     const manca = ["manca il tracking dei somministrati di DLO5"];

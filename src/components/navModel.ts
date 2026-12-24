@@ -248,6 +248,11 @@ export const SOLO_SUPER = ["/gls/controllo", "/gls/giornata", "/cruscotto", "/pa
 export const FUORI_MENU_SUPER = ["/dashboard"];
 /** Le voci da non disegnare nel menu di un utente: quelle nascoste (che nemmeno si aprono) più quelle solo fuori menu. */
 export const nascostiMenu = (user: { nascosti?: string[]; fuoriMenu?: string[] }): string[] => [...(user.nascosti ?? []), ...(user.fuoriMenu ?? [])];
+/**
+ * Le pagine da non proporre negli elenchi (ricerca, «Tutte le sezioni», assistente). Per il super admin `fuoriMenu` è solo una
+ * scelta di ordine, e le pagine si trovano lo stesso; per gli altri sono pagine che non li fanno entrare: proporle li rimanderebbe indietro.
+ */
+export const nascostiElenchi = (user: { nascosti?: string[]; fuoriMenu?: string[]; superAdmin?: boolean }): string[] => (user.superAdmin ? user.nascosti ?? [] : nascostiMenu(user));
 
 /** Le voci che un ruolo potrebbe vedere, per gruppo: è l'elenco dei flag che il super admin accende o spegne. */
 export const vociDelRuolo = (role: Role) => menuPer(role, SOLO_SUPER);

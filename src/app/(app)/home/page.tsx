@@ -10,7 +10,7 @@ import { oggiRoma } from "@/lib/compliance/dati";
 import { GIORNI_FILE_MOG } from "@/domain/mog/fileMog";
 import { NavIcon } from "@/components/icons";
 import { Guida } from "@/components/Guida";
-import { bloccato, menuPer } from "@/components/navModel";
+import { bloccato, menuPer, nascostiElenchi } from "@/components/navModel";
 import { percorsiCosti, percorsoFattureSettimana, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
 import { percorsoFileGlsOra, percorsoGiroOggi } from "@/lib/percorsiGiorno";
 import { puoGiro } from "@/lib/portale-sync/server";
@@ -64,7 +64,7 @@ export default async function HomePage() {
   // telefoni da ritirare, contratti in scadenza, anagrafica dei costi e ROL ed ex festività per il super admin stanno nella
   // coda delle decisioni (stessi semafori dei Controlli): qui non si ripetono
   const avvisiVisti = avvisi.filter((a) => !nascosta(a.href));
-  const gruppi = menuPer(user.role, user.nascosti).map((g) => (g.id === "home" ? { ...g, items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);
+  const gruppi = menuPer(user.role, nascostiElenchi(user)).map((g) => (g.id === "home" ? { ...g, items: g.items.filter((v) => v.href !== "/home") } : g)).filter((g) => g.items.length > 0);
   const nome = user.name.split(" ")[0];
   const coda = await codaLetta;
   const frase = rispostaDaFare({

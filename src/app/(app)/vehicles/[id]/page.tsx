@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { can, stationScope } from "@/lib/rbac";
+import { puoAprire } from "@/components/navModel";
 import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { PageHeader, StatusBadge, SourceNote } from "@/components/ui";
@@ -124,7 +125,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         <details className="mt-6">
           <summary className="cursor-pointer font-semibold text-sm text-brand">Modifica dati veicolo</summary>
           <div className="mt-3">
-            <VehicleForm action={updateVehicleAction.bind(null, vehicle.id)} stations={stations} vehicle={vehicle} puoAggiornare={can(user, "import.run")} />
+            <VehicleForm action={updateVehicleAction.bind(null, vehicle.id)} stations={stations} vehicle={vehicle} puoAggiornare={can(user, "import.run") && puoAprire(user, "/vehicles/aggiorna")} />
           </div>
         </details>
       )}

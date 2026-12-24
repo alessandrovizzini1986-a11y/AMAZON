@@ -76,12 +76,13 @@ export function buchiVerifica(attese: readonly string[], letti: readonly Letto[]
   ].filter(Boolean);
 }
 
+const gm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /**
  * La risposta in testa, tenendo conto della verifica appena fatta. `finita` (il verde e il passo dopo) solo se non resta
  * niente di aperto e, quando una verifica è stata fatta qui, se è stata salvata e se ha controllato tutto. `nota` = quello
  * che non si è potuto controllare, quando ci sono comunque righe aperte da leggere per prime.
  */
-export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number; esito: EsitoLavoro; buchi: readonly string[]; nomeMese: string; ops: boolean }): { risposta: RispostaVerifica; finita: boolean; nota: string | null } {
+export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number; esito: EsitoLavoro; buchi: readonly string[]; nomeMese: string; ops: boolean; /** il giorno fino a cui si è controllato, e fin dove il mese andava controllato (solo se è finito) */ finoA?: string; fineMese?: string | null }): { risposta: RispostaVerifica; finita: boolean; nota: string | null } {
   const { risposta, esito } = x, prima = x.righe ? " Le righe qui sotto sono quelle salvate prima." : "";
   const attesa = (testo: string) => ({ risposta: { ...risposta, testo, tono: "attesa" as const }, finita: false, nota: null });
   if (esito === "non-salvata") return attesa(`Ho fatto il controllo ma non sono riuscito a salvare le righe: riprova.${prima}`);
@@ -93,8 +94,12 @@ export function chiusuraVerifica(x: { risposta: RispostaVerifica; righe: number;
       : attesa(`Dove ho potuto controllare non resta niente da ${x.ops ? "correggere" : "chiedere"}, ma il controllo non è completo: ${manca}`);
   }
   if (risposta.aperte) return { risposta, finita: false, nota: null };
-  if (esito === "salvata" && !x.righe) return { risposta: { testo: `Verifica fatta: per ${x.nomeMese} ${x.ops ? "nessun errore da correggere" : "nessuna richiesta da fare"}.`, tono: "ok", aperte: 0 }, finita: true, nota: null };
-  return { risposta, finita: x.righe > 0, nota: null };
+  // nessuna verifica fatta qui: le righe chiuse sono quelle di una volta prima, magari di metà mese. Si dice, senza il verde e senza il passo dopo
+  if (esito === "mai") return x.righe ? { risposta: { ...risposta, tono: "attesa" }, finita: false, nota: "Sono le righe già salvate. Per essere sicuro che non ci sia altro, fai la verifica." } : { risposta, finita: false, nota: null };
+  // un mese finito controllato solo fino a metà non è un mese verificato
+  if (x.finoA && x.fineMese && x.finoA < x.fineMese) return attesa(`Fino al ${gm(x.finoA)} non resta niente da ${x.ops ? "correggere" : "chiedere"}, ma ${x.nomeMese} è finito: rifai la verifica fino al ${gm(x.fineMese)}.`);
+  if (!x.righe) return { risposta: { testo: `Verifica fatta${x.finoA ? ` fino al ${gm(x.finoA)}` : ""}: per ${x.nomeMese} ${x.ops ? "nessun errore da correggere" : "nessuna richiesta da fare"}.`, tono: "ok", aperte: 0 }, finita: true, nota: null };
+  return { risposta, finita: true, nota: null };
 }
 
 /**

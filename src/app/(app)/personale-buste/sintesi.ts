@@ -45,12 +45,15 @@ export function vociInTesta(voci: VoceMese[], mesi: string[], quante = 4): VoceI
 
 /**
  * Quanto si è pagato e quanto si è tolto da inizio anno: la somma delle righe della tabella delle voci, per il suo riassunto.
- * Le assenze non pagate possono essere scritte con il meno (paga tolta): qui contano sempre come soldi tolti.
+ * Le assenze non pagate possono essere scritte con il meno (paga tolta): qui contano sempre come soldi tolti. Per i
+ * somministrati no: la loro paga è a ore e quelle righe sono figurative (`derivaStd`), nessuno toglie niente.
  */
 export function pagatoETolto(voci: VoceMese[]): { pagato: number; tolto: number } | null {
   const righe = voci.filter((v) => v.voce === "");
   if (!righe.length) return null;
+  const std = righe[0].gruppo === "STD";
   const somma = (tipo: "COMPETENZA" | "TRATTENUTA") => CATEGORIE.filter((c) => c.tipo === tipo).reduce((a, c) => {
+    if (c.id === "ASSENZE_NON_PAGATE" && std) return a;
     const t = righe.filter((v) => v.categoria === c.id).reduce((x, v) => x + v.importo, 0);
     return a + (c.id === "ASSENZE_NON_PAGATE" ? Math.abs(t) : t);
   }, 0);

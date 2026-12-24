@@ -75,6 +75,8 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
   const [esito, setEsito] = useState("");
   /** a che punto è la verifica fatta qui: il verde e il passo dopo solo se le righe sono state salvate davvero */
   const [punto, setPunto] = useState<EsitoLavoro>("mai");
+  /** il giorno fino a cui è arrivata la verifica fatta qui: la data scelta sopra si può cambiare dopo */
+  const [controllatoFino, setControllatoFino] = useState("");
   /** cosa la verifica fatta qui non ha potuto controllare, fino al giorno chiesto allora */
   const [buchi, setBuchi] = useState<string[]>([]);
   const [malattia, setMalattia] = useState("");
@@ -154,7 +156,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
       } catch { fraseDelMog = "Monte ore (MOG): non sono riuscito a leggere il file MOG di Adecco, il conto non è stato fatto. Le righe già salvate restano come sono."; }
       setMog(fraseDelMog);
       const letto = stato.map((f) => ({ ...f, amazon: f.csv > 0 }));
-      setVerifica(v); setFile(stato); setBuchi(buchiVerifica(ops ? ops.stations : STATIONS, letto, a)); setAvvisi(err); setSigle(raccogliSigle(ignote));
+      setVerifica(v); setFile(stato); setControllatoFino(a); setBuchi(buchiVerifica(ops ? ops.stations : STATIONS, letto, a)); setAvvisi(err); setSigle(raccogliSigle(ignote));
       arrivata = canRun ? "non-salvata" : "senza-permesso";
       if (canRun) {
         setMsg("Salvo le richieste…");
@@ -199,7 +201,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
   };
 
   const nomeMese = etichettaMese(p.mese).toLowerCase();
-  const chiusura = chiusuraVerifica({ risposta: rispostaVerifica(righe, nomeMese, !!ops), righe: righe.length, esito: punto, buchi, nomeMese, ops: !!ops }), risposta = chiusura.risposta;
+  const chiusura = chiusuraVerifica({ risposta: rispostaVerifica(righe, nomeMese, !!ops), righe: righe.length, esito: punto, buchi, nomeMese, ops: !!ops, finoA: controllatoFino, fineMese: ultimoDelMese(p.mese) < oggiIso() ? ultimoDelMese(p.mese) : null }), risposta = chiusura.risposta;
   /** niente di aperto e niente rimasto fuori dal controllo */
   const finita = lettura === "lette" && chiusura.finita;
   const dopo = finita ? passoDopoVerifica(p.mese, oggiIso(), !!ops) : null;

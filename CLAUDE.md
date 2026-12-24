@@ -374,6 +374,11 @@ Titolare 23/12/2026 («ora parliamo di ordine vero… ogni pagina deve dare una 
 - Registro del giro (`PortaleSyncPeriodo`): `aggiornatoIl` si sposta anche quando una rilettura fallisce (la riga resta «ok» con `errore`). Chi vuole sapere quando un periodo è stato letto bene filtra `errore: null`.
 - `LineeMese`: una serie può avere i suoi mesi pieni (`pieni`), per esempio l'anno prima. `BarrePezzi`: una riga con `manca` scrive «—» e non la somma delle parti che ci sono.
 - **Tabelle e accensione della pagina**: `TabelleMobile` tocca una tabella solo dopo che React l'ha accesa (`pronta`, 24/12/2026). Prima, sui telefoni lenti, la pagina si ridisegnava da capo: ora 0 errori su 55 aperture con tre telefoni insieme (prima 16 pagine su 228). `data-tabella-intera` non serve più per evitare quell'errore, solo per lasciare intera una tabella. Un `<form>` dentro un `<p>` dà lo stesso errore: si usa un `<div>`.
+- **Rilettura finale** (24/12/2026; prove in `tests/ordineRilettura.test.ts`). Un collegamento a un'altra pagina guarda il permesso **e** `puoAprire` (le voci nascoste a quella persona): solo `can` rimanda indietro senza spiegare. Gli elenchi di pagine (ricerca, «Tutte le sezioni», assistente) usano `nascostiElenchi(user)`.
+- Verifica tracking: senza una verifica fatta in quella pagina non c'è mai il verde né il passo dopo; un mese finito controllato solo fino a metà non è finito (`finoA`, `fineMese` in `chiusuraVerifica`). Il collegamento alla Verifica porta il mese: `PASSO.verifica(mese)`.
+- Buste paga: per i somministrati le assenze non pagate non sono nel «Totale tolto» (paga a ore, righe figurative). Archivio buste, «Totali per voce»: Amazon e GLS su due righe (`totaliDelleVoci`).
+- «In breve», persone: «Sì, ma solo se rinnovi N contratti» quando i rinnovi servono; se una station manca di persone la risposta è «No» anche se di un'altra non si sa.
+- Una sezione che aspetta dei dati tiene l'`Esplodi` **fuori** da `Suspense` e ci mette dentro solo riassunto e contenuto (`DopoLeBuste`): altrimenti chi l'ha aperta la vede richiudersi.
 
 ## Regola del titolare: ordine e spiegazioni in ogni pagina
 

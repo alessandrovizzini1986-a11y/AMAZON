@@ -118,11 +118,11 @@ export async function datiInizio(oggi = oggiRoma()) {
     const fs = fotoDel(vecchie, d, giornoSett), fa = fotoDel(vecchie, d, giornoAnno);
     return {
       ds: d, sic: p?.sic ?? null, std: p?.std ?? null, inForza: p?.inForza ?? null,
-      servono: m?.necessari ?? null, mancano: m?.mancano ?? null, settimanaCheServe: m?.settimana ?? null,
+      servono: m?.necessari ?? null, mancano: m?.mancano ?? null, rinnovi: m && m.mancano !== null ? m.rinnovi : null, settimanaCheServe: m?.settimana ?? null,
       settimanaPrima: fs ? fs.sic + fs.std : null, annoPrima: fa ? fa.sic + fa.std : null, sicAnnoPrima: testeAnno(d, "SIC"), stdAnnoPrima: testeAnno(d, "STD"),
     };
   });
-  const personeTot = { sic: tot(personePerDs, "sic"), std: tot(personePerDs, "std"), inForza: tot(personePerDs, "inForza"), servono: tot(personePerDs, "servono"), mancano: tot(personePerDs, "mancano"),
+  const personeTot = { sic: tot(personePerDs, "sic"), std: tot(personePerDs, "std"), inForza: tot(personePerDs, "inForza"), servono: tot(personePerDs, "servono"), mancano: tot(personePerDs, "mancano"), rinnovi: tot(personePerDs, "rinnovi"),
     settimanaPrima: tot(personePerDs, "settimanaPrima"), annoPrima: tot(personePerDs, "annoPrima"), sicAnnoPrima: tot(personePerDs, "sicAnnoPrima"), stdAnnoPrima: tot(personePerDs, "stdAnnoPrima") };
 
   return {
