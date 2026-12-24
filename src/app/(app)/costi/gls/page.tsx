@@ -7,6 +7,8 @@ import { quotaCanone } from "@/domain/costi/fo";
 import { rigaNoleggioGls, type CellaNoleggioGls } from "@/lib/costi/excelFOGls";
 import { aditMese, datiFO, festivi, mesePrec, oggiIso, parametri, tariffe, ultimoAdit, utenteCosti } from "../dati";
 import { GlsClient } from "./GlsClient";
+import { fraseCostiGls } from "./sintesi";
+import { puoAprire } from "@/components/navModel";
 import { db } from "@/lib/db";
 import { contoEconomico } from "@/lib/conto/dati";
 import type { RigaPayroll } from "@/domain/costi/payroll";
@@ -26,7 +28,12 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   const paySalvato = await db.payrollGlsRiga.findMany({ where: { mesePaga: mese }, select: { matr: true, dipe: true, cod1: true, cod2: true, descrizione: true, conto: true, importo: true, componente: true, istituto: true } });
   const adit = meseTariffe ? await aditMese(meseTariffe) : [];
   // fattura open book GLS stimata del mese, la stessa del Conto economico: base delle percentuali «della fattura»
-  const fatturaOb = await contoEconomico(mese, mese).then((c) => c[0]?.glsOpenBook ?? null).catch(() => null);
+  const conto = await contoEconomico(mese, mese).then((c) => c[0] ?? null).catch(() => null);
+  const fatturaOb = conto?.glsOpenBook ?? null;
+  // il mese è già salvato? vale l'ultima versione, come nel Conto economico; undefined = lettura non riuscita
+  const ultima = await db.stimaCosti.findFirst({ where: { mese, popolazione: "GLS" }, orderBy: { creataIl: "desc" }, select: { creataIl: true, creataDa: true, versioneAnagrafica: true } }).catch(() => undefined);
+  // l'elettricità di GLS c'è solo nei mesi che hanno la contabilità di GLS
+  const stato = fraseCostiGls({ mese, salvati: ultima && { il: ultima.creataIl.toISOString(), da: ultima.creataDa, nota: ultima.versioneAnagrafica }, contabilita: conto?.glsElettricita != null });
   const tStd = adit.length ? tariffeDaAdit(adit.map((r) => ({ ...r, voce: r.voce as VoceAdit }))) : null;
   // noleggi della flotta GLS per riga del foglio F.O. GLS (canone pro-rata, sostitutivi esclusi)
   const per = new Map<number, CellaNoleggioGls>();
@@ -45,7 +52,11 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <PageHeader pagina="/costi/gls" title="Costi GLS"
-        subtitle="Trascina i file presenze di Castel Maggiore (mese e mese prima), il DB_CDL_base con il foglio SIC GLS BO e, se ce l'hai, l'export Badgebox e il payroll del mese. I file restano in questo browser; del payroll il sito conserva le righe del CDC 5565, così non devi ricaricarlo." />
+        subtitle="Quanto costa il personale di GLS nel mese. Servono le presenze di Castel Maggiore del mese e del mese prima (se qualcuno le ha già caricate e puoi vederle, si aprono da sole), il DB_CDL_base con il foglio SIC GLS BO e, se ce l'hai, l'export Badgebox e il payroll del mese." />
+      <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control px-4 py-3 text-[17px] font-semibold ${stato.salvati ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
+        <span className="min-w-0">{stato.frase}</span>
+        {stato.salvati && puoAprire(user, "/conto-economico") && <Link href={`/conto-economico?mese=${mese}`} className="text-sm underline">Apri il Conto economico</Link>}
+      </p>
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       <GlsClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")} puoFile={await puoCaricareGls(user)}

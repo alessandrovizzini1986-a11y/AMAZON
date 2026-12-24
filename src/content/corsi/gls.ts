@@ -293,9 +293,9 @@ Il secondo caso è serio: le ore di una persona finiscono sul conto sbagliato.
 
 | Passo | Cosa fai |
 |---|---|
-| 1 | Trascini i file nella zona grigia. Il sito li riconosce dal contenuto: non conta il nome |
-| 2 | Controlli i quattro riquadri: per ogni file dice «caricato» o «manca» |
-| 3 | Leggi il numero di righe da guardare |
+| 1 | Apri la pagina: se puoi vederli, gli ultimi file già caricati si aprono da soli. Se no, li trascini tu. Il sito li riconosce dal contenuto: non conta il nome |
+| 2 | Leggi la risposta in testa: se le presenze tornano, quante righe ci sono da guardare e che cosa non è stato controllato |
+| 3 | In fondo alla pagina guardi i quattro riquadri: per ogni file dicono «caricato» o «manca», e lì trascini quello che manca |
 | 4 | Apri le voci una per una, area per area |
 | 5 | Scarichi l'elenco in CSV, se ti serve mandarlo |
 
@@ -327,7 +327,7 @@ Quando la stessa persona compare in due aree per lo stesso giorno, la cosa è qu
 **Cosa non fare**
 
 - **Non correggere tu** il file presenze. Chiedi alla sede, che conosce il motivo.
-- **Non mandare i file in chat.** Hanno nomi, codici fiscali e ore: restano nel tuo browser, e il sito non li conserva.
+- **Non mandare i file in chat.** Hanno nomi, codici fiscali e ore: il controllo si fa nel tuo browser, e nell'archivio del sito i file li vedono solo chi li ha caricati, il titolare e chi sceglie lui, per 90 giorni.
 - **Non fidarti del verde.** Zero righe in un'area spenta vuol dire solo che manca il file.
 
 **Ogni mese, lo stesso giro**
@@ -341,7 +341,7 @@ Zucchetti compilato, quattro file caricati, righe guardate, domande alla sede, f
           scelta("Una persona compare sia tra «in giro senza ore» sia tra «timbrature senza ore», lo stesso giorno. Come lo leggi?", ["Sono due errori diversi", "È quasi certo che ha lavorato: due file dicono lo stesso", "È un doppione da ignorare"], 1, "Quando log e timbrature concordano, il file presenze è quasi sicuramente quello sbagliato.")),
         g("c", scelta("Hai trovato un giorno di contratto vuoto. Cosa fai?", ["Scrivo io le ferie nel file", "Chiedo alla sede il giustificativo", "Lo ignoro"], 1, "Il file presenze non si corregge da soli: il motivo lo conosce la sede.")),
         g("d", scelta("Come fa il sito a capire quale dei quattro file hai trascinato?", ["Dal nome del file", "Dal contenuto: fogli e intestazioni", "Dall'ordine in cui li trascini"], 1, "Il sito guarda dentro: puoi trascinarli tutti insieme, con qualsiasi nome.")),
-        g("e", scelta("Dove finiscono i file che trascini nella pagina?", ["Vengono salvati sul sito", "Restano nel tuo browser: il sito non li conserva", "Vengono mandati alla sede"], 1, "I file hanno dati personali: il sito li legge nel browser e non li salva."),
+        g("e", scelta("Dove finiscono i file che trascini nella pagina?", ["Li vede chiunque entra nel sito", "Su questo PC e, per 90 giorni, nell'archivio del sito, dove li vedono solo in pochi", "Vengono mandati alla sede"], 1, "I file hanno dati personali: nell'archivio del sito li vedono solo chi li ha caricati, il titolare e chi sceglie lui."),
           scelta("Un collega ti chiede di mandargli in chat il file presenze per dargli un'occhiata. Cosa fai?", ["Glielo mando", "Non lo giro: ha nomi, codici fiscali e ore", "Lo carico sul sito per lui"], 1, "Sono dati personali: il file non si manda in chat.")),
       ],
       approfondisci: [PAGINA, VADEMECUM],

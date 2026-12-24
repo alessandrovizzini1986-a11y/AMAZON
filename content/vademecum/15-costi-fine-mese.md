@@ -12,7 +12,7 @@ Le popolazioni sono due:
 - **STD** (somministrati Adecco): costo di **competenza del mese M**. Si confronta con la fattura **ADIT di M**, che arriva circa 5 settimane dopo.
 - **SIC** (dipendenti interni): costo del mese M = **busta pagata il 27 di M**: base CDL del mese + istituti, assenze e ferie godute dei tracking del **mese prima** (M-1), perché si pagano un mese dopo. Si confronta con i **Costi del personale PS** di M. Le stime SIC salvate prima del 04/12/2026 erano la busta del mese dopo: il sito le legge ancora così.
 
-I file restano **sul tuo PC**: il sito li legge nel browser. Sul server vanno solo le righe che servono (CDC 5569) e i risultati. Il sito non fa nessuna chiamata a servizi esterni.
+Il sito legge i file **nel tuo browser** e tiene i risultati e solo le righe che servono. I file che trascini restano su questo PC e, per 90 giorni, nell'archivio del sito. Il sito non fa nessuna chiamata a servizi esterni.
 
 ### A metà mese: la stima parziale ([/costi/meta-mese](/costi/meta-mese))
 
@@ -28,7 +28,7 @@ Il **terzo lunedì del mese**, dopo la [Verifica tracking](/vademecum/13-presenz
 **I passi**
 
 1. Scegli il **mese** e guarda il riquadro **Cosa serve**: i tracking devono essere 7 su 7 per SIC e per STD.
-2. Trascina il file **presenze GLS Delivery**. Il file Magazzino viene rifiutato: per ora non serve.
+2. Trascina il file **presenze GLS Delivery**. Se qualcuno l'ha già caricato e puoi vederlo, si apre da solo: controlla la data. Il file Magazzino viene rifiutato: per ora non serve.
 3. In **Stima fino al giorno** scrivi l'ultimo giorno che i tracking coprono per intero, di solito la domenica appena passata. Non la data di oggi.
 4. Premi **Calcola la stima**. Escono i tre totali (Amazon SIC, Amazon STD, GLS) e le ore per station. Se compare **Stima incompleta**, manca un file: aggiungilo e ricalcola.
 5. Premi **Scarica il foglio**: è un Excel con un solo foglio (es. `Nov_26`), con gli stessi colori e le stesse formule dei mesi precedenti.
@@ -100,7 +100,7 @@ Per impararlo passo per passo c'è il corso **La stima di metà mese** in [Corsi
 
 L'appalto GLS (CDC **5565**) è **open book**: ogni mese si fatturano a GLS i costi del mese prima più le percentuali del contratto. Le ore non vengono dai tracking ma dal **file presenze di Castel Maggiore** compilato in sede.
 
-1. Trascina insieme nella scheda **GLS**: le presenze di Castel Maggiore del **mese** e del **mese prima**, il **DB_CDL_base** (il sito legge il foglio **SIC GLS BO**), l'export **Badgebox** del mese e, se è già arrivato, il **Costi del personale** del mese. Il sito riconosce i file dal contenuto e non li salva. Fa eccezione la parte GLS del Costi del personale: si conserva per il mese della pagina. Se il nome del file non dice il mese, o ne dice un altro, il sito te lo chiede prima di conservarla.
+1. Trascina insieme nella scheda **GLS**: le presenze di Castel Maggiore del **mese** e del **mese prima**, il **DB_CDL_base** (il sito legge il foglio **SIC GLS BO**), l'export **Badgebox** del mese e, se è già arrivato, il **Costi del personale** del mese. Le presenze già caricate da qualcuno (qui, in Presenze GLS o in Metà mese) si aprono da sole, se puoi vederle: la pagina dice chi le ha caricate e quando. Il sito riconosce i file dal contenuto; quelli che trascini restano 90 giorni nell'archivio del sito, dove li vedono chi li ha caricati, il titolare e chi sceglie lui. La parte GLS del Costi del personale si conserva per il mese della pagina. Se il nome del file non dice il mese, o ne dice un altro, il sito te lo chiede prima di conservarla.
 2. **Busta SIC pagata il 27**: CDL dei SIC attivi nel mese + variabili del mese prima (trasferte, straordinari, festività non godute, malattia netta della carenza, assenze non pagate, ferie/ROL/ExF godute). Stesse regole e parametri di Amazon. Su settembre 2026 la stima (circa 297.900 €) era a +2,2 % dal payroll vero (291.633 €). La trasferta GLS è 25 € al giorno, anche la domenica (che non si lavora). Se carichi il payroll, nel F.O. va la busta vera.
 3. **STD**: ore degli STD del file presenze × tariffe ADIT (oggi quelle Amazon, finché il sito non legge anche il CDC 5565 dell'ADIT).
 4. Scarica i fogli **MM_AA** e **MMAA_ft** per il file **GLS_Costi_F.O.** e il foglio **GLS_MMM_AA** per **Stima_Costo_personale**, e spostali nei tuoi file con *Sposta o copia*.

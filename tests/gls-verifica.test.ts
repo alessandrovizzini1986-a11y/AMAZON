@@ -269,7 +269,7 @@ describe("GLS: fino a che giorno, solo presente o assente, malattie", async () =
     // la pagina propone l'ultimo giorno compilato e di base non confronta le ore
     expect(pagina).toContain("ultimoGiornoCompilatoGls(f.presenze.dati, oggiIso())");
     expect(pagina).toContain("useState(false);\n  const compilatoFinoA");
-    // e apre da sola gli ultimi file caricati in questa zona
-    expect(pagina).toContain('elencoFileCondivisi("/presenze/gls")');
+    // e apre da sola gli ultimi file caricati in questa zona, più il file presenze trascinato in Costi GLS o in Metà mese
+    expect(pagina).toContain('daAprireInVerifica(await elencoFileCondivisi(PAGINE_PRESENZE_GLS), "/presenze/gls", ZONA, ULTIMI)');
   });
 });

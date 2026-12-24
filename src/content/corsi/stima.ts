@@ -166,7 +166,7 @@ In una riga sola: **mese intero = totale ÷ giorno della stima × giorni del mes
 
 1. Controlla il **mese** in alto.
 2. Guarda il riquadro **Cosa serve**: i tracking SIC e STD devono essere **7 su 7**. Quelli caricati per la verifica ci sono già. Se ne manca uno, trascinalo nel riquadro.
-3. Trascina il file **presenze GLS Delivery** del mese (cartella GLS › 04-PRESENZE, solo il file _Delivery).
+3. Trascina il file **presenze GLS Delivery** del mese (cartella GLS › 04-PRESENZE, solo il file _Delivery). Se la pagina l'ha già aperto da sola, controlla solo la data.
 4. In **Stima fino al giorno** scrivi l'ultimo giorno che i tracking coprono **per intero**: di solito la domenica appena passata.
 5. Premi **Calcola la stima**. Compaiono i tre totali (Amazon SIC, Amazon STD, GLS) e le ore per station.
 6. Se compare **Stima incompleta**, manca un file: i totali non lo contano. Aggiungilo e ricalcola.

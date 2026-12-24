@@ -16,14 +16,14 @@ export type FileSulSito = {
 
 const riservatiIds = () => getConfigStringArray("archivio.riservati.utenti").catch(() => [] as string[]);
 
-/** Elenco dei file condivisi che questo utente può vedere (di una pagina, o tutti). Senza contenuto. */
-export async function elencoFileCondivisi(pagina?: string): Promise<FileSulSito[]> {
+/** Elenco dei file condivisi che questo utente può vedere (di una pagina, di più pagine, o tutti), dal più recente. Senza contenuto. */
+export async function elencoFileCondivisi(pagina?: string | string[]): Promise<FileSulSito[]> {
   const user = await requireUser();
   // gli operations non usano l'archivio generale dei file: i loro tracking stanno nell'archivio delle presenze
   if (user.role === "OPERATIONS") return [];
   const ids = await riservatiIds();
   const righe = await db.fileCondiviso.findMany({
-    where: { completo: true, scadeIl: { gt: new Date() }, ...(pagina ? { pagina } : {}) },
+    where: { completo: true, scadeIl: { gt: new Date() }, ...(pagina ? { pagina: Array.isArray(pagina) ? { in: pagina } : pagina } : {}) },
     select: { hash: true, nome: true, tipo: true, dimensione: true, sezione: true, pagina: true, riservato: true, parti: true, caricatoDaId: true, caricatoDa: true, caricatoIl: true, scadeIl: true },
     orderBy: { caricatoIl: "desc" },
     take: 500,
