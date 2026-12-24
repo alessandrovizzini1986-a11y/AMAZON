@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { EV_NON_LETTI } from "@/lib/avvisi";
+import { contoAvvisi } from "@/domain/notifiche";
 import Link from "next/link";
 import { segnaLetta } from "@/app/(app)/notifiche/actions";
 
@@ -16,17 +17,20 @@ const lungo = (testo: string) => testo.includes("\n") || testo.length > 60;
  * 20/12/2026 anche sul computer (titolare: «troppa roba tutta insieme… ordine ed essenzialità»: tre avvisi in fila
  * spingevano la pagina fuori dallo schermo): titolo, l'inizio del testo, quanti altri ce ne sono e «Ho letto»;
  * toccando il titolo si aprono tutti per intero.
+ * Arrivano dal più recente, pochi alla volta: `totale` è quanti sono davvero i non letti, compresi i più vecchi che qui non
+ * ci sono ancora (compaiono man mano che si chiudono gli altri).
  */
-export function Notifiche({ notifiche }: { notifiche: Notifica[] }) {
+export function Notifiche({ notifiche, totale }: { notifiche: Notifica[]; totale: number }) {
   const [chiuse, setChiuse] = useState<string[]>([]);
   const [aperto, setAperto] = useState(false);
   const [estese, setEstese] = useState<string[]>([]);
   const [, avvia] = useTransition();
   const aperte = notifiche.filter((n) => !chiuse.includes(n.id));
-  useEffect(() => { window.dispatchEvent(new CustomEvent(EV_NON_LETTI, { detail: aperte.length })); }, [aperte.length]);
+  const { nonLetti, piuVecchi } = contoAvvisi(notifiche, chiuse, totale);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(EV_NON_LETTI, { detail: nonLetti })); }, [nonLetti]);
   if (!aperte.length) return null;
   const chiudi = (id: string) => { setChiuse((x) => [...x, id]); avvia(() => { void segnaLetta(id); }); };
-  const prima = aperte[0], altri = aperte.length - 1;
+  const prima = aperte[0], altri = nonLetti - 1;
   return (
     <div className="mb-4 print:hidden sm:mb-6" role="region" aria-label="Avvisi per te">
       {/* una riga */}
@@ -66,6 +70,7 @@ export function Notifiche({ notifiche }: { notifiche: Notifica[] }) {
             </div>
           );
         })}
+        {piuVecchi > 0 && <p className="px-1 text-sm text-ink-muted">{piuVecchi === 1 ? "E un altro più vecchio: compare quando premi «Ho letto»." : `E altri ${piuVecchi} più vecchi: compaiono man mano che premi «Ho letto».`}</p>}
       </div>
     </div>
   );

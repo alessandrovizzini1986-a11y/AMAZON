@@ -65,7 +65,7 @@ export function StimaDelMese({ stima, affidabilita = [], erroriMese = [], scosta
             righe={ds.map((d) => { const x = stima.find((y) => y.mese === primo.m && y.ds === d); return { nome: d, parti: [x?.fatturato ?? null, x?.previsto ?? null] }; })} />
         </figure>
       )}
-      {nessunFatturato && <p className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Sul sito non ci sono ancora righe di fatturato: carica lo storico in <Link className="underline" href="/fatture-amazon/allinea">Controllo con il tuo file → Carica storico righe</Link> (file AGGREGATO), altrimenti la stima è solo il previsto.</p>}
+      {nessunFatturato && <p className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Sul sito non ci sono ancora righe di fatturato: carica lo storico in <Link className="underline" href="/fatture-amazon/allinea#storico">Controllo con il tuo file → Carica lo storico</Link> (file AGGREGATO), altrimenti la stima è solo il previsto.</p>}
       <div className="flex flex-col gap-2">
         {mesi.map((m) => {
           const r = (d: string) => stima.find((x) => x.mese === m && x.ds === d)!;

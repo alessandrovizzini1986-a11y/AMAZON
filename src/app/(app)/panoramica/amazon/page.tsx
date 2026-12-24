@@ -79,7 +79,7 @@ export default async function PanoramicaAmazonPage() {
 
         <Riquadro domanda="Su cosa perdo punti?" risposta={ultimaConPunteggio ? (perMetrica.length ? `Settimana ${sett(ultimaConPunteggio)}: per ogni metrica, quante station hanno da Amazon il giudizio Fair o Poor.` : `Settimana ${sett(ultimaConPunteggio)}: nessuna metrica è Fair o Poor in nessuna station.`) : "La scorecard non è ancora stata scaricata."}
           guida={<Guida cosa="Le metriche della scorecard in cui almeno una station ha il giudizio Fair o Poor, dalla più diffusa." da="Qualità e sicurezza" come="Si contano le station con giudizio Fair o Poor per ogni metrica, nell'ultima settimana scaricata. I giudizi sono di Amazon." perche="Separa un problema di una station da un problema di tutta l'azienda." />}
-          approfondisci={[{ href: "/qualita-amazon#metriche", testo: "Tutte le metriche, per station" }, { href: "/costo-pacco", testo: "DNR per driver" }]}>
+          approfondisci={[{ href: "/qualita-amazon#metriche", testo: "Tutte le metriche, per station" }, { href: "/costo-pacco/driver", testo: "DNR per driver" }]}>
           <BarreClassifica nomeSopra formato="numero" descrizione="Station Fair o Poor per metrica" colore="#d99400" righe={perMetrica.map((x) => ({ nome: `${x.m.sigla}${x.m.nome !== x.m.sigla ? ` · ${x.m.nome}` : ""}`, valore: x.ds.length, dopo: x.ds.join(", "), href: "/qualita-amazon#metriche", nota: x.m.cosa || undefined }))} />
         </Riquadro>
       </div>

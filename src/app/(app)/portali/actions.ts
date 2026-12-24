@@ -17,11 +17,14 @@ const riga = z.object({
   telefono: z.string().trim().max(40).nullable().optional(), telefonoToni: z.string().trim().max(60).nullable().optional(),
 });
 
-/** Salva (crea o aggiorna) uno o più portali. Una password vuota non cancella quella salvata. */
-export async function salvaPortali(input: { righe: z.infer<typeof riga>[]; fonte: string }) {
+/**
+ * Salva (crea o aggiorna) uno o più portali. Una password vuota non cancella quella salvata. Il rifiuto torna come risposta e
+ * non come eccezione: sul sito pubblicato il testo di un'eccezione non arriva al browser e chi salva non saprebbe perché.
+ */
+export async function salvaPortali(input: { righe: z.infer<typeof riga>[]; fonte: string }): Promise<{ righe: number } | { errore: string }> {
   const user = await requireRole("ADMIN");
   const righe = z.array(riga).min(1).max(100).parse(input.righe);
-  if (!user.superAdmin && righe.some((r) => riservato(r.portale))) throw new Error(NEGATO);
+  if (!user.superAdmin && righe.some((r) => riservato(r.portale))) return { errore: NEGATO };
   for (const r of righe) {
     const dati = { url: r.url || null, username: r.username || null, note: r.note || null, aggiornatoDa: user.name, ...(r.password ? { passwordCifrata: cifra(r.password) } : {}),
       ...(r.telefono !== undefined ? { telefono: r.telefono || null } : {}), ...(r.telefonoToni !== undefined ? { telefonoToni: r.telefonoToni || null } : {}) };

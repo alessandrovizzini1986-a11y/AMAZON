@@ -26,6 +26,7 @@ import { rotteForecastSettimana } from "@/lib/portale-sync/server";
 import { BadgeDato } from "@/components/BadgeDato";
 import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
 import type { InfoDato } from "@/domain/statoDato";
+import { senzaNottiGiaMostrate } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cruscotto — FleetDSP" };
@@ -83,6 +84,7 @@ export default async function CruscottoPage() {
   // rotte che Amazon ci sta dando questa settimana contro il forecast (giro del portale): fuori dalla cache, così il giro delle 14 si vede subito
   const rvf = await rotteForecastSettimana().catch(() => null);
   const rvfTot = rvf?.totale.giorni.length ? rvf.totale : null;
+  const novita = senzaNottiGiaMostrate(c.novita, furgoniCasa?.notti ?? []);
   const um = c.ultimoMese;
   // periodo e stato di ogni numero grande: niente confronti tra periodi diversi senza saperlo (review 15/12/2026)
   const fineMeseGm = (m: string) => { const [a, b] = m.split("-").map(Number); return ggmm(new Date(Date.UTC(a, b, 0)).toISOString().slice(0, 10)); };
@@ -138,7 +140,8 @@ export default async function CruscottoPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow={`Oggi · Cruscotto · ${oggi}`} title={`Ciao ${user.name.split(" ")[0]}, ecco come sta andando`}
-        subtitle={`Capacità, fatturato, rotte e costi per rotta, station per station. Importi IVA esclusa. Tocca la “i” accanto a un numero per vedere da dove viene.${" "}Conti fatti alle ${new Date(c.calcolatoAlle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati, al più tardi dopo un'ora.`} />
+        subtitle="Furgoni, persone, fatturato e costi, station per station. Importi IVA esclusa." />
+      <p className="-mt-10 text-xs text-ink-muted">Conti fatti alle {new Date(c.calcolatoAlle).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}: si rifanno quando cambiano i dati, al più tardi dopo un&apos;ora. La “i” accanto a un numero dice da dove viene.</p>
       {/* prima i numeri, poi gli avvisi (titolare 17/12/2026): quattro numeri che portano alla loro sezione qui sotto */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande etichetta={c.meseCorr ? `Fatturato di ${nomeMese(c.meseCorr)}, finora` : "Fatturato del mese"} valore={t.fattCorr === null ? null : eur(t.fattCorr)}
@@ -169,7 +172,7 @@ export default async function CruscottoPage() {
       </details>
       <div className="flex flex-wrap gap-2 text-sm print:hidden">
         <Link href="/panoramica" className="btn-secondary">In una schermata</Link>
-        <Link href="/home" className="btn-secondary">Cose da fare</Link>
+        <Link href="/home" className="btn-secondary">Da fare</Link>
         <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
         <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
         <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone per mese (dalle buste)</Link>
@@ -202,13 +205,13 @@ export default async function CruscottoPage() {
         </section>
       )}
 
-      {c.novita.length > 0 && (
+      {novita.length > 0 && (
         <section aria-labelledby="nov" className="card p-4 md:p-5">
-          <h2 id="nov" className="text-[19px] font-semibold">Cosa è cambiato negli ultimi 3 giorni<Guida cosa="Le cose nuove dagli ultimi tre giorni: casi comparsi nei controlli, furgoni rimasti la notte a casa di un lavoratore, file caricati." da="Le date che ogni sezione del sito salva già quando registra un caso o un caricamento." come="Si prendono i casi dei controlli comparsi per la prima volta, le notti a casa e i caricamenti con data negli ultimi tre giorni, dal più recente." perche="Per accorgerti di cosa è cambiato senza aprire ogni pagina." /></h2>
+          <h2 id="nov" className="text-[19px] font-semibold">Cosa è cambiato negli ultimi 3 giorni<Guida cosa="Le cose nuove dagli ultimi tre giorni: casi comparsi nei controlli, furgoni rimasti la notte a casa di un lavoratore, file caricati. Le notti scritte nel riquadro dei furgoni a casa, qui sopra, non si ripetono." da="Le date che ogni sezione del sito salva già quando registra un caso o un caricamento." come="Si prendono i casi dei controlli comparsi per la prima volta, le notti a casa e i caricamenti con data negli ultimi tre giorni, dal più recente." perche="Per accorgerti di cosa è cambiato senza aprire ogni pagina." /></h2>
           <ul className="mt-2 flex flex-col gap-1.5 text-sm">
-            {c.novita.slice(0, 12).map((n, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-2"><span className="w-12 shrink-0 font-mono text-xs text-ink-muted">{ggmm(n.giorno)}</span><span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${n.tipo === "controllo" ? "bg-danger" : "bg-slate-300"}`} /><Link className="hover:underline" href={n.href}>{n.testo}</Link></li>)}
+            {novita.slice(0, 12).map((n, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-2"><span className="w-12 shrink-0 font-mono text-xs text-ink-muted">{ggmm(n.giorno)}</span><span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${n.tipo === "controllo" ? "bg-danger" : "bg-slate-300"}`} /><Link className="hover:underline" href={n.href}>{n.testo}</Link></li>)}
           </ul>
-          {c.novita.length > 12 && <p className="mt-2 text-xs text-ink-muted">E altre {c.novita.length - 12}. Tutti i casi aperti sono in <Link className="text-brand underline" href="/controlli">Controlli</Link>.</p>}
+          {novita.length > 12 && <p className="mt-2 text-xs text-ink-muted">E altre {novita.length - 12}. Tutti i casi aperti sono in <Link className="text-brand underline" href="/controlli">Controlli</Link>.</p>}
         </section>
       )}
       {rolExf && rolExf.totali.persone > 0 && (() => {
@@ -291,6 +294,7 @@ export default async function CruscottoPage() {
           <Tessera titolo="Personale totale" badge={c.mesiPersonale.length ? { stato: statoFonti(c.fontiPersonale), periodo: mesiPers, fonte: c.fontiPersonale.join(", ") } : { stato: "mancante", fonte: "Costi" }} peso={fmtQuota(quota(t.persTotRotta, t.fattRottaPers), "del fatturato")} valore={eur(t.persTotRotta, 2)} mese={mesePrima(um?.persTotRotta ?? null, t.persTotRotta, um?.personaleAllaPari)} href={hrefPers} sotto={mesiPers ? `per rotta · ${mesiPers}` : "manca il costo salvato"}><RigheSuggerimento righe={righePers(t)} nota={notaPers} /></Tessera>
         </div>
         {c.mesiSenzaPersonale.length > 0 && <p className="mt-2 text-xs text-warn">Il costo del personale non copre tutto l&apos;anno: mancano {c.mesiSenzaPersonale.map(nomeMese).join(", ")}. Si completa salvando la stima o il consuntivo di quei mesi in Costi.</p>}
+        <p className="mt-3 text-sm print:hidden"><Link className="font-medium text-brand underline" href="/conto-economico/rotta?cliente=amazon">Quanto costa una rotta, voce per voce e mese per mese <span aria-hidden>→</span></Link></p>
       </section>
 
       {cpp?.totale && (

@@ -1,3 +1,5 @@
+import { etichettaMese } from "@/lib/mesi";
+
 /**
  * Cosa succede alla parte GLS del payroll trascinato in Costi GLS: si conserva da sola solo se il nome del file dice il mese
  * della pagina. Se il nome non dice il mese, o ne dice un altro, lo decide chi carica (`domandaPayrollGls`). La pagina lo
@@ -31,4 +33,27 @@ export function domandaPayrollGls(x: { nome: string; meseFile: string | null; me
     ? `Nel nome di «${x.nome}» c'è scritto ${it(x.meseFile)}, ma la pagina è su ${m}. È davvero il payroll pagato a ${m}?`
     : `«${x.nome}» è il payroll pagato a ${m}?`;
   return { domanda: `${chiede} Se sì lo conservo per ${m}${x.cera ? ", al posto di quello che c'è già" : ""}. Se è di un altro mese, scegli quel mese in cima alla pagina e poi conferma qui.`, bottone: `Sì, conservalo per ${m}` };
+}
+
+/**
+ * La riga in testa a Costi GLS: i costi del mese sono già salvati? Nessun totale fatto qui (le voci salvate non sono tutto il
+ * costo di GLS): quello è nel Conto economico. `salvati` null = non ci sono, undefined = il sito non è riuscito a leggerlo.
+ */
+export function fraseCostiGls(x: {
+  mese: string;
+  salvati: { il: string; da: string | null; /** la fonte della busta scritta al salvataggio («payroll 11/2026» o «stima busta dalle presenze») */ nota: string | null } | null | undefined;
+  /** nel Conto economico quel mese c'è già la contabilità di GLS */ contabilita: boolean;
+}): { salvati: boolean | null; frase: string } {
+  const m = etichettaMese(x.mese).toLowerCase(), cont = x.contabilita ? " Nel Conto economico per questo mese vale comunque la contabilità." : "";
+  if (x.salvati === undefined) return { salvati: null, frase: `Non riesco a leggere se i costi di GLS di ${m} sono già salvati: ricarica la pagina.` };
+  if (!x.salvati) return { salvati: false, frase: `No, i costi di GLS di ${m} non sono ancora salvati.${cont}` };
+  const d = new Date(x.salvati.il), f = (o: Intl.DateTimeFormatOptions) => d.toLocaleString("it-IT", { ...o, timeZone: "Europe/Rome" });
+  const busta = !x.salvati.nota ? "" : /payroll/i.test(x.salvati.nota) ? ", con la busta presa dal payroll" : ", con la busta stimata";
+  return { salvati: true, frase: `Sì, i costi di GLS di ${m} sono già salvati: il ${f({ day: "2-digit", month: "2-digit", year: "numeric" })} alle ${f({ hour: "2-digit", minute: "2-digit" })}${x.salvati.da ? ` da ${x.salvati.da}` : ""}${busta}.${cont}` };
+}
+
+/** Il file presenze aperto si ferma prima della fine del mese (`presenzeFermeAl`): la frase, per il semaforo e accanto a «Salva». Vuota se arriva in fondo. */
+export function frasePresenzeFerme(mese: string, fermeAl: string | null): string {
+  if (fermeAl === null) return "";
+  return `Il file delle presenze di ${it(mese)} ${fermeAl ? `arriva solo al ${fermeAl.slice(8, 10)}/${fermeAl.slice(5, 7)}` : "non ha ancora ore lavorate"}: i costi escono più bassi del vero. Trascina quello completo.`;
 }

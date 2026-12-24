@@ -2,7 +2,7 @@ import { ricavoMese, ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
 import { Guida } from "@/components/Guida";
 import Link from "next/link";
 import { can } from "@/lib/rbac";
-import { bloccato } from "@/components/navModel";
+import { bloccato, puoAprire } from "@/components/navModel";
 import { PageHeader } from "@/components/ui";
 import { coefficientiMese, mediaMobile, riconciliaSic, riconciliaStd, type Colore } from "@/domain/costi/riconciliazione";
 import { parametriAlla, PARAMETRI, SIC_MOLT_ONERI_RISERVA } from "@/domain/costi/parametri";
@@ -222,7 +222,7 @@ export default async function ConsuntivoPage({ searchParams }: { searchParams: P
         </div>
       </Esplodi>
 
-      <Fornitori cerca={(sp.cerca ?? "").slice(0, 80)} fornitore={sp.f != null ? sp.f.slice(0, 200) : null} cdc={sp.cdc === "5565" ? "5565" : "5569"} mese={q && /^\d{4}-\d{2}$/.test(q) ? q : null} aperta={sp.fornitori === "1"} />
+      <Fornitori cerca={(sp.cerca ?? "").slice(0, 80)} fornitore={sp.f != null ? sp.f.slice(0, 200) : null} cdc={sp.cdc === "5565" ? "5565" : "5569"} mese={q && /^\d{4}-\d{2}$/.test(q) ? q : null} aperta={sp.fornitori === "1"} puoCaricare={can(user, "import.run") && puoAprire(user, "/fatture-amazon/rimborsi/consuntivo")} />
 
       {can(user, "costi.run") && <ConsuntivoClient righeCdl={righeCdl} vedeBuste={!!user.superAdmin} puoGls={!bloccato("/costi/gls", user.nascosti ?? [])} />}
     </div>

@@ -3,7 +3,7 @@
 import { Guida } from "@/components/Guida";
 import { Quota, fmtQuota, quota } from "@/components/Quota";
 import { avvisa } from "@/lib/avvisi";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type ExcelJS from "exceljs";
 import { Dropzone } from "@/components/Dropzone";
@@ -21,7 +21,7 @@ import type { ParametriSic } from "@/domain/costi/sic";
 import { valoreAlla, type ValorePerData } from "@/domain/costi/tariffe";
 import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, testeAttive, attivoNel, type PresenzeGls } from "@/domain/gls/presenze";
 import { controlloBadgebox, isBadgebox, leggiBadgebox, riepilogoBadgebox, type Badgebox } from "@/domain/gls/badgebox";
-import { accantonamentiGls, bustaGls, CDC_GLS, festiviGls, mesePrecGls, oreGls, stimaStdGls, testeStdGls } from "@/domain/gls/costo";
+import { accantonamentiGls, bustaGls, CDC_GLS, festiviGls, mesePrecGls, oreGls, presenzeFermeAl, stimaStdGls, testeStdGls } from "@/domain/gls/costo";
 import type { CellaNoleggioGls } from "@/lib/costi/excelFOGls";
 import { foglioFOGls } from "@/lib/costi/stimaPersonale";
 import { bloccoOre } from "@/lib/costi/stimaPersonale";
@@ -29,7 +29,9 @@ import type { Bucket } from "@/domain/costi/sic";
 import { trovaCDL } from "@/domain/costi/anagrafica";
 import { salvaCostiGls, salvaPayrollGls } from "../actions";
 import { OPEN_BOOK } from "@/domain/conto/economico";
-import { domandaPayrollGls, esitoPayrollGls } from "./sintesi";
+import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme } from "./sintesi";
+import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
+import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 
 type Props = {
   mese: string; fineMese: string; canRun: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
@@ -56,11 +58,31 @@ function Semaforo({ ok, warn, children }: { ok: boolean; warn?: boolean; childre
 export function GlsClient(p: Props) {
   const router = useRouter();
   const mPrec = mesePrecGls(p.mese);
-  const [pres, setPres] = useState<Record<string, { nome: string; dati: PresenzeGls }>>({});
+  const [pres, setPres] = useState<Record<string, { nome: string; dati: PresenzeGls; /** chi l'ha caricato e quando, se è stato ripreso da solo */ chi?: string }>>({});
+  // il file presenze del mese e quello del mese prima si riaprono da soli se qualcuno li ha già caricati (qui, in Presenze GLS
+  // o in Metà mese); solo quelli: gli altri file di questa pagina si trascinano. Uno trascinato a mano vince sempre
+  const [ripresa, setRipresa] = useState<{ cerco: boolean; nonAperti: string[] }>({ cerco: true, nonAperti: [] });
+  useEffect(() => {
+    let vivo = true;
+    setRipresa({ cerco: true, nonAperti: [] });
+    riprendiPresenzeGls([p.mese, mPrec].filter((m) => !pres[m]), () => vivo)
+      .then((x) => { if (!vivo) return; setPres((y) => ({ ...x.trovati, ...y })); setRipresa({ cerco: false, nonAperti: x.nonAperti }); })
+      .catch(() => { if (vivo) setRipresa({ cerco: false, nonAperti: [] }); });
+    return () => { vivo = false; };
+  }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cdl, setCdl] = useState<{ nome: string; righe: RigaCDL[]; versione: string | null } | null>(null);
   const [bb, setBb] = useState<{ nome: string; dati: Badgebox } | null>(null);
   const [pay, setPay] = useState<{ nome: string; righe: RigaPayroll[]; dipendenti: number } | null>(p.payrollSalvato ? { nome: "già conservato nel sito", ...p.payrollSalvato } : null);
+  // cambiando mese la pagina resta montata: payroll e Badgebox sono di un mese solo. Le presenze adesso si aprono da sole, e
+  // senza questo si salverebbe il mese nuovo con la busta di quello di prima
+  const meseDi = useRef(p.mese);
+  useEffect(() => {
+    if (meseDi.current === p.mese) return;
+    meseDi.current = p.mese;
+    setPay(p.payrollSalvato ? { nome: "già conservato nel sito", ...p.payrollSalvato } : null); setBb(null); setSalvato(null);
+  }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lavoro, setLavoro] = useState(false);
+  const [salvato, setSalvato] = useState<string | null>(null);
   const [msg, setMsg] = useState<string[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
   // payroll letto ma non conservato perché il nome del file non dice il mese, o ne dice un altro: lo decide chi l'ha caricato
@@ -78,11 +100,14 @@ export function GlsClient(p: Props) {
     for (let i = 0; i < righe.length; i += 4000) await salvaPayrollGls({ mese: p.mese, righe: righe.slice(i, i + 4000), primo: i === 0 });
     router.refresh(); // così la pagina sa che per questo mese adesso c'è
   };
+  // chi ha cambiato mese prima di rispondere alla domanda: il file vale per il mese che si vede adesso
+  const usaPayroll = (x: NonNullable<typeof daConservare>) => setPay({ nome: x.nome, righe: x.righe, dipendenti: x.dipendenti });
   const conservaQui = async () => {
     if (!daConservare) return;
     setLavoro(true); setErrore(null);
     try {
       await conservaPayroll(daConservare.righe);
+      usaPayroll(daConservare);
       setMsg((m) => [...m, esitoPayrollGls({ righe: daConservare.righe.length, dipendenti: daConservare.dipendenti, meseFile: p.mese, mesePagina: p.mese, puoSalvare: true, cera: !!p.payrollSalvato }).frase]);
       setDaConservare(null);
     } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); }
@@ -142,6 +167,11 @@ export function GlsClient(p: Props) {
     return { busta, acc, oreSic, oreStd, std, esiti, testeFt: testeAttive(presM.anagrafica), testeStd: testeStdGls(presM.anagrafica, p.mese) };
   }, [presM, presP, cdl, bb, p.mese, p.tariffe, p.festivi, p.tariffeStd]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const daDove = (m: string) => `${pres[m].nome}${pres[m].chi ? `, caricato ${pres[m].chi}` : ""}`;
+
+  // un file presenze caricato a metà mese (per la stima) si apre da solo anche qui: va detto, sopra e accanto a «Salva»
+  const [fermaM, fermaP] = useMemo(() => [presM, presP].map((x) => (x ? frasePresenzeFerme(x.mese, presenzeFermeAl(x, p.festivi)) : "")), [presM, presP, p.festivi]);
+
   const payTot = pay ? totalePayroll(pay.righe) : null;
   const bustaSic = payTot ?? ris?.busta?.totali.totale ?? null;
 
@@ -166,7 +196,6 @@ export function GlsClient(p: Props) {
     await scarica(wb, `${foglioFOGls(p.mese).trim()}_GLS_per_Costi_FO.xlsx`);
   };
 
-  const [salvato, setSalvato] = useState<string | null>(null);
   const salvaConto = async () => {
     if (!ris || bustaSic === null) return;
     setLavoro(true); setErrore(null);
@@ -246,8 +275,8 @@ export function GlsClient(p: Props) {
           <span className="pb-3 text-ink-muted">busta SIC pagata il 27/{p.mese.slice(5, 7)} con le variabili di {it(mPrec)}</span>
         </div>
         <ul className="mt-3 flex flex-col gap-1 text-sm">
-          <Semaforo ok={!!presM}>Presenze di {it(p.mese)} {presM ? `— ${pres[p.mese].nome}` : "— servono per STD, accantonamenti, teste del foglio _ft e Badgebox"}</Semaforo>
-          <Semaforo ok={!!presP}>Presenze di {it(mPrec)} {presP ? `— ${pres[mPrec].nome}` : "— servono per le variabili della busta del mese"}</Semaforo>
+          <Semaforo ok={!!presM && !fermaM} warn={!!fermaM}>Presenze di {it(p.mese)} {presM ? `— ${daDove(p.mese)}${fermaM ? `. ${fermaM}` : ""}` : "— servono per STD, accantonamenti, teste del foglio _ft e Badgebox"}</Semaforo>
+          <Semaforo ok={!!presP && !fermaP} warn={!!fermaP}>Presenze di {it(mPrec)} {presP ? `— ${daDove(mPrec)}${fermaP ? `. ${fermaP}` : ""}` : "— servono per le variabili della busta del mese"}</Semaforo>
           <Semaforo ok={!!cdl}>CDL GLS (DB_CDL_base, foglio SIC GLS BO) {cdl ? `— ${cdl.nome}` : ""}</Semaforo>
           <Semaforo ok={!!p.tariffeStd} warn>Tariffe STD dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "— non caricato"} (Amazon, finché non arriva l&apos;ADIT CDC 5565)</Semaforo>
           <Semaforo ok={p.fo.carburante !== null} warn>Q8 di {it(p.mese)} {p.fo.carburante !== null ? `— ${eur(p.fo.carburante)} €${pesoTesto(p.fo.carburante, p.fatturaOb)}` : "non elaborato"}</Semaforo>
@@ -256,10 +285,13 @@ export function GlsClient(p: Props) {
           <Semaforo ok={!!bb} warn>Badgebox {bb ? `— ${bb.nome}` : "(facoltativo: controllo di chi timbra)"}</Semaforo>
           <Semaforo ok={!!pay} warn>Payroll del mese {pay ? `— ${pay.nome}` : "(facoltativo: se c'è, la busta vera sostituisce la stima)"}</Semaforo>
         </ul>
+        {ripresa.cerco && !(presM && presP) && <p className="mt-2 text-sm text-ink-muted" role="status">Cerco i file presenze tra quelli già caricati…</p>}
+        {(pres[p.mese]?.chi || pres[mPrec]?.chi) && <p className="mt-2 text-sm text-ink-muted">Le presenze già caricate le ho aperte da solo: se trascini un file nuovo dello stesso mese, prende il suo posto.</p>}
+        {!(presM && presP) && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non sono riuscito ad aprirlo: trascinalo qui sotto.</p>)}
       </section>
 
       <Dropzone compatta riservato titolo="File GLS del mese" tipi={["gls-mese", "cdl", "payroll"]} nonApribili={p.puoFile ? [] : ["file-gls"]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>, l&apos;export <b>Badgebox</b> e (se c&apos;è) i <b>Costi del personale</b> del mese. Il tipo si riconosce dal contenuto.</>} />
+        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>, l&apos;export <b>Badgebox</b> e (se c&apos;è) i <b>Costi del personale</b> del mese. Il tipo si riconosce dal contenuto. I file restano su questo PC e per {GIORNI_CONDIVISI} giorni nell&apos;archivio del sito, dove li vedono chi li ha caricati, il titolare e chi sceglie lui.</>} />
       {msg.length > 0 && <ul ref={rifEsito} tabIndex={-1} className="scroll-mt-28 text-sm text-ink-muted outline-none [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {domanda && (
         <div ref={rifDomanda} tabIndex={-1} className="flex scroll-mt-28 flex-col gap-2 rounded-control border-2 border-warn bg-warn-soft px-4 py-3 text-sm outline-none [overflow-wrap:anywhere]">
@@ -267,7 +299,7 @@ export function GlsClient(p: Props) {
           <p>{domanda.domanda}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void conservaQui()}>{domanda.bottone}</button>
-            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setDaConservare(null)}>No, usalo solo adesso</button>
+            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { if (daConservare) usaPayroll(daConservare); setDaConservare(null); }}>No, usalo solo adesso</button>
           </div>
         </div>
       )}
@@ -317,6 +349,9 @@ export function GlsClient(p: Props) {
             <button type="button" className="btn-secondary" disabled={!cdl || !p.tariffeStd} onClick={scaricaPersonale}>Foglio GLS_{MESI3[Number(p.mese.slice(5, 7)) - 1]}_{p.mese.slice(2, 4)} (Stima costo personale)</button><Aiuto k="costi.gls.personale" />
             {p.canRun && <><button type="button" className="btn-secondary" disabled={lavoro || bustaSic === null} onClick={salvaConto}>Salva nel conto economico</button><Aiuto k="costi.gls.conto" /></>}
           </div>
+          {/* le presenze del mese prima servono solo alla busta stimata: con il payroll non contano */}
+          {[fermaM, pay ? "" : fermaP].filter(Boolean).map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn">{x}</p>)}
+          {p.canRun && bustaSic !== null && !ris.acc && <p className="mt-2 text-sm text-warn">Manca il CDL GLS: se salvi adesso, gli accantonamenti di straordinari e ferie restano a zero.</p>}
           {salvato && <p className="mt-2 text-sm text-ok">✓ {salvato} <a className="underline" href={`/conto-economico?mese=${p.mese}`}>Apri</a></p>}
         </section>
       )}

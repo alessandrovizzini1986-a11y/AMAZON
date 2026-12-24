@@ -6,6 +6,14 @@
  */
 import { mesePrevalente, weeknumExcel } from "./comune";
 
+/**
+ * Cosa si perde salvando il file già elaborato sopra un mese che il sito ha già: il file Telepass porta solo il totale per
+ * station, senza la divisione in pedaggi, Area C e altro. Il Q8 non ha divisioni: non si perde niente.
+ */
+export function cosaSiPerde(tipo: "Q8" | "TELEPASS", sulSito: { divisa: boolean } | null | undefined): string | null {
+  return tipo === "TELEPASS" && sulSito?.divisa ? "Con il file elaborato si perde la divisione tra pedaggi e Area C che il sito ha già." : null;
+}
+
 type Cella = string | number | boolean | Date | null | undefined;
 export type TotaliRun = Record<string, Record<string, number>>;
 

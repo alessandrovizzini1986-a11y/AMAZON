@@ -212,7 +212,7 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
 
         <Riquadro id="amazon" domanda={`Come giudica Amazon ${ds}?`} risposta={!q ? "La scorecard non è ancora stata scaricata dal giro del portale." : g?.giudizio ? `Settimana ${sett(settQ!)}: ${g.giudizio}${g.punteggio !== null ? `, punteggio ${num(g.punteggio, g.punteggio % 1 ? 1 : 0)}` : ""}.${bassi.length ? ` Fair o Poor: ${bassi.map((m) => m.sigla).join(", ")}.` : " Nessuna metrica è Fair o Poor."}` : "Amazon non ha ancora dato un giudizio a questa station."}
           guida={<Guida cosa="La scorecard di Amazon della station nelle ultime settimane: il punteggio e ogni metrica, con il valore e il giudizio." da="Qualità e sicurezza" come="Valori e giudizi (Fantastic, Great, Fair, Poor) sono quelli di Amazon, letti dal giro del portale: il sito non li ricalcola e non mette soglie sue. Quello che manca resta vuoto, mai zero. Passa sopra una sigla per il suo nome completo." perche="Il giudizio pesa sui rapporti con Amazon e sugli incentivi: qui si vede su quale metrica la station perde punti." />}
-          approfondisci={[{ href: `/qualita-amazon?ds=${ds}`, testo: "Qualità e sicurezza" }, { href: `/costo-pacco?ds=${ds}`, testo: "Pacchi e DNR per driver" }, { href: `/incentivi-peak?ds=${ds}`, testo: "Incentivi Peak" }]}>
+          approfondisci={[{ href: `/qualita-amazon?ds=${ds}`, testo: "Qualità e sicurezza" }, { href: `/costo-pacco/driver?ds=${ds}`, testo: "Pacchi e DNR per driver" }, { href: `/incentivi-peak?ds=${ds}`, testo: "Incentivi Peak" }]}>
           {q && settimane.length > 0 && (
             <>
               {/* griglia fatta di riquadri e non una tabella: sul telefono le tabelle diventano schede */}

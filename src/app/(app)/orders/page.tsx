@@ -8,6 +8,7 @@ import { PHASE_LABEL, isoWeek, orderPhase, orderRefDate, todayRome, weekRecap, t
 import { uploadAyvensOrdersAction } from "./actions";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { Esplodi } from "@/components/Esplodi";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ const fmtDay = (d: Date | null) =>
   d ? d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }) : "—";
 const fmtShort = (d: Date | null) => (d ? d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "UTC" }) : "");
 
-const DA_AYVENS = "L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato con il pulsante in alto.";
+const DA_AYVENS = "L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato in fondo a questa pagina.";
 
 /** Riquadro di sintesi: il numero apre l'elenco sotto, già filtrato sulla sua vista. */
 function Kpi({ label, value, note, color, href, guida }: { label: string; value: number; note: string; color?: string; href: string; guida: { cosa: string; come: string; perche: string; da?: string } }) {
@@ -101,19 +102,20 @@ export default async function OrdersPage({
   const nonInFlotta = withPhase.filter(nonInFlottaFn).length;
   const listed = withPhase.filter((o) => inVista(vista, o));
 
-  const upload = canUpload ? (
-    <form action={uploadAyvensOrdersAction} className="flex flex-wrap items-end gap-2.5">
-      <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">
-        File ordini Ayvens (.xlsx)
-        <input type="file" name="file" accept=".xlsx" required className="input h-11 w-64 py-2 text-sm font-normal" />
-      </label>
-      <button className="btn-primary h-11 px-[18px] text-[15px]">Carica ordini</button> <Aiuto k="ordini.carica" />
-    </form>
-  ) : undefined;
+  // gli ordini del file si aggiungono o si aggiornano e nessuno sparisce: si salva subito, l'esito è in alto
+  const carica = canUpload && !tableMissing ? (
+    <section id="carica" className="scroll-mt-28 print:hidden">
+      <form action={uploadAyvensOrdersAction} className="card flex flex-wrap items-center gap-x-3 gap-y-2 border-2 border-dashed border-[#c4ccd6] p-3 text-sm">
+        <label htmlFor="file-ordini" className="min-w-0 flex-1 basis-56"><b>File ordini Ayvens</b> <span className="text-ink-muted">«Lista Ordini» (.xlsx): aggiorna gli ordini che ci sono e aggiunge i nuovi, senza toglierne nessuno.</span></label>
+        <input id="file-ordini" type="file" name="file" accept=".xlsx" required className="input h-11 w-64 max-w-full py-2 text-sm font-normal" />
+        <span className="flex items-center gap-1"><button className="btn-secondary h-11">Carica ordini</button> <Aiuto k="ordini.carica" /></span>
+      </form>
+    </section>
+  ) : null;
 
   return (
     <div>
-      <PageHeader pagina="/orders" title="Furgoni in arrivo" subtitle="Gli ordini fatti ad Ayvens e i furgoni in arrivo per l'appalto GLS." action={upload} />
+      <PageHeader pagina="/orders" title="Furgoni in arrivo" subtitle="Gli ordini fatti ad Ayvens e i furgoni in arrivo per l'appalto GLS." action={carica && orders.length > 0 ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined} />
 
       {params.ok && (
         <p className="mb-4 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">
@@ -125,7 +127,10 @@ export default async function OrdersPage({
       {tableMissing ? (
         <EmptyState message="La sezione ordini non è ancora attiva su questo database (manca l'aggiornamento della struttura dati)." />
       ) : orders.length === 0 ? (
-        <EmptyState message="Nessun ordine caricato. Carica l'export &quot;Lista Ordini&quot; di Ayvens con il pulsante in alto." />
+        <div className="flex flex-col gap-4">
+          {carica}
+          <EmptyState message={carica ? "Nessun ordine caricato: scegli qui sopra l'export «Lista Ordini» di Ayvens." : "Nessun ordine caricato."} />
+        </div>
       ) : (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
@@ -147,7 +152,7 @@ export default async function OrdersPage({
           {/* riepilogo per settimana */}
           <section className="card mb-6 p-4 md:p-[26px]">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="text-[19px] font-semibold">Riepilogo per settimana<Guida cosa="Quanti furgoni ordinati ci sono in ogni settimana, divisi in ritirati, con ritiro fissato e da arrivare." da="L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato con il pulsante in alto." come="Ogni ordine va nella settimana della data di ritiro; se non c'è, in quella della consegna prevista da Ayvens. Ritirato = la data di ritiro è oggi o è già passata. Ritiro fissato = la data di ritiro deve ancora venire. Da arrivare = senza data di ritiro." perche="Per sapere quanti furgoni arrivano e quando." /></h2>
+              <h2 className="text-[19px] font-semibold">Riepilogo per settimana<Guida cosa="Quanti furgoni ordinati ci sono in ogni settimana, divisi in ritirati, con ritiro fissato e da arrivare." da="L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato in fondo a questa pagina." come="Ogni ordine va nella settimana della data di ritiro; se non c'è, in quella della consegna prevista da Ayvens. Ritirato = la data di ritiro è oggi o è già passata. Ritiro fissato = la data di ritiro deve ancora venire. Da arrivare = senza data di ritiro." perche="Per sapere quanti furgoni arrivano e quando." /></h2>
               <div className="flex flex-wrap gap-4 text-[13px] text-[#3c4a5c]">
                 {(["RITIRATO", "RITIRO_FISSATO", "IN_ARRIVO"] as const).map((p) => (
                   <div key={p} className="flex items-center gap-1.5">
@@ -218,7 +223,8 @@ export default async function OrdersPage({
           </section>
 
           {/* elenco ordini */}
-          <section id="elenco">
+          <div className="mb-6">
+          <Esplodi id="elenco" titolo="Tutti gli ordini, uno per uno" aperto={!!params.vista} riassunto={`${fmtNum(count("IN_ARRIVO"))} da arrivare, ${fmtNum(count("RITIRO_FISSATO"))} con data di ritiro, ${fmtNum(count("RITIRATO"))} già ritirati`}>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               {VISTE.map((v) => {
                 const n = withPhase.filter((o) => inVista(v, o)).length;
@@ -226,7 +232,7 @@ export default async function OrdersPage({
                 return (
                   <Link
                     key={v.key}
-                    href={`/orders?vista=${v.key}`}
+                    href={`/orders?vista=${v.key}#elenco`}
                     className={`inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
                       active ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"
                     }`}
@@ -236,7 +242,7 @@ export default async function OrdersPage({
                   </Link>
                 );
               })}
-              <Guida cosa="L'elenco degli ordini della vista scelta: ordine, targa, fase, stato Ayvens, date, punto di ritiro e se il furgone è già in flotta. Il numero accanto a ogni vista dice quanti ordini contiene." da="L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato con il pulsante in alto. «In flotta» viene dall'anagrafica dei veicoli del sito." come="In flotta = la targa dell'ordine è tra i veicoli non dismessi del sito. Gli ordini sono in ordine di data: quella di ritiro o, se manca, quella di consegna prevista." perche="Per seguire ogni furgone fino al ritiro e vedere se è già stato messo in flotta." />
+              <Guida cosa="L'elenco degli ordini della vista scelta: ordine, targa, fase, stato Ayvens, date, punto di ritiro e se il furgone è già in flotta. Il numero accanto a ogni vista dice quanti ordini contiene." da="L'export «Lista Ordini» di Ayvens per l'appalto GLS, caricato in fondo a questa pagina. «In flotta» viene dall'anagrafica dei veicoli del sito." come="In flotta = la targa dell'ordine è tra i veicoli non dismessi del sito. Gli ordini sono in ordine di data: quella di ritiro o, se manca, quella di consegna prevista." perche="Per seguire ogni furgone fino al ritiro e vedere se è già stato messo in flotta." />
             </div>
             {listed.length === 0 ? (
               <EmptyState message="Nessun ordine in questa vista." />
@@ -296,7 +302,9 @@ export default async function OrdersPage({
               export &quot;Lista Ordini&quot; Ayvens · {listed.length} di {orders.length} ordini · ultimo aggiornamento{" "}
               {fmtDay(orders.reduce<Date | null>((m, o) => (!m || o.updatedAt > m ? o.updatedAt : m), null))}
             </SourceNote>
-          </section>
+          </Esplodi>
+          </div>
+          {carica}
         </>
       )}
     </div>

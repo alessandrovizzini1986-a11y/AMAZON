@@ -21,14 +21,14 @@ import { qualitaStazioni } from "@/lib/portale-sync/qualita";
 import { METRICHE } from "@/domain/qualitaAmazon";
 import { recapBuste } from "@/domain/personale/recapBuste";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
-import { DOMINI, DOMINIO, puntiCiechi } from "@/domain/completezza";
+import { DOMINI, DOMINIO, hrefBuco, puntiCiechi } from "@/domain/completezza";
 import { STATI_FURGONI_ROTTE, furgoniDisponibili } from "@/domain/flotta/stati";
 import { contaLivelli, meseDaRiga, type MeseConto } from "@/domain/panoramica";
 import { addGiorni } from "@/domain/forecast/settimane";
 import { meseSpostato } from "@/lib/mesi";
 
 /** Cambiala se cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni. */
-const VERSIONE = 10;
+const VERSIONE = 11;
 
 /** Un pezzo che non si riesce a leggere non ferma la pagina: prende il suo ripiego e finisce nell'elenco dei falliti. */
 const tentaCon = (falliti: string[]) => async <T>(nome: string, p: () => Promise<T>, se: T): Promise<T> => { try { return await p(); } catch { falliti.push(nome); return se; } };
@@ -50,7 +50,7 @@ export async function datiPanoramica(oggi = oggiRoma()): Promise<DatiPanoramica>
   const v = await versioneDati(), chiave = `${VERSIONE}|${oggi}|${v}`;
   if (incompleto && incompleto.chiave === chiave && incompleto.fino > Date.now()) return incompleto.dati;
   try {
-    const r = await unstable_cache(async () => { const x = await calcola(oggi); if (x.falliti.length) throw new Incompleto(x); return x; }, ["panoramica", String(VERSIONE), oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })();
+    const r = await unstable_cache(async () => { const x = await calcola(oggi); if (x.falliti.length || x.controlli.decisioni?.nonLette.length) throw new Incompleto(x); return x; }, ["panoramica", String(VERSIONE), oggi, v], { revalidate: CACHE_MAX_SECONDI, tags: ["cruscotto"] })();
     incompleto = null;
     return r;
   } catch (e) {
@@ -161,10 +161,11 @@ async function calcola(oggi: string) {
     carico: settimaneCarico,
     controlli: {
       livelli, perGruppo, alle: sem?.alle ?? null,
-      decisioni: coda ? { totale: vociCoda.length, urgenti: vociCoda.filter((x) => x.gravitaVera === "alta").length, euro: vociCoda.reduce((a, x) => a + (x.impattoEuro ?? 0), 0), prime: vociCoda.slice(0, 3).map((x) => ({ titolo: x.titolo, gravita: x.gravitaVera })) } : null,
+      // `nonLette` non va tra i `falliti`: la foto dei furgoni e delle persone di ogni giorno non dipende dalla coda e si scatta lo stesso
+      decisioni: coda ? { nonLette: coda.nonLette, senzaDato: coda.senzaDato, totale: vociCoda.length, urgenti: vociCoda.filter((x) => x.gravitaVera === "alta").length, euro: vociCoda.reduce((a, x) => a + (x.impattoEuro ?? 0), 0), prime: vociCoda.slice(0, 3).map((x) => ({ titolo: x.titolo, gravita: x.gravitaVera })) } : null,
       puntiCiechi: ciechi ? ciechi.length : null, ciechiPerArea,
       // i punti ciechi uno per uno (dato × station), per la schermata di una station
-      ciechiElenco: (ciechi ?? []).map((r) => ({ station: r.station, dato: DOMINIO[r.dominio]?.nome ?? r.dominio, gruppo: DOMINIO[r.dominio]?.gruppo ?? "Soldi", mancaDal: r.mancaDal, href: DOMINIO[r.dominio]?.href ?? "/caricamenti?sezione=registro" })),
+      ciechiElenco: (ciechi ?? []).map((r) => ({ station: r.station, dato: DOMINIO[r.dominio]?.nome ?? r.dominio, gruppo: DOMINIO[r.dominio]?.gruppo ?? "Soldi", mancaDal: r.mancaDal, href: DOMINIO[r.dominio] ? hrefBuco(r.dominio, r.mancaDal) : "/caricamenti?sezione=registro" })),
       semafori: (sem?.s ?? []).map((x) => ({ id: x.id, titolo: x.titolo, gruppo: x.gruppo, livello: x.livello, casi: x.casi, href: x.href, euro: x.impattoEuro ?? null, dettaglio: x.dettaglio })),
       coda: vociCoda.slice(0, 5).map((x) => ({ titolo: x.titolo, gravita: x.gravitaVera, euro: x.impattoEuro, scadenza: x.scadenza, contesto: x.contesto })),
       mesiRegistro, matrice,

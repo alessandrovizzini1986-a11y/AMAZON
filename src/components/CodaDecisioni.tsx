@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { BottoniDecisione } from "@/components/BottoniDecisione";
-import { codaDecisioni } from "@/lib/coda";
-import { MAX_VOCI, GIORNI_NON_SERVE, NON_SERVE_PER_DECLASSARE, type VoceMostrata } from "@/domain/coda";
+import type { CodaLetta } from "@/lib/coda";
+import { MAX_VOCI, GIORNI_NON_SERVE, NON_SERVE_PER_DECLASSARE, NIENTE_NEI_CONTROLLI_FATTI, sonoSenzaDato, type VoceMostrata } from "@/domain/coda";
 
 const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const ETICHETTA = { alta: "Urgente", media: "Importante", bassa: "Quando puoi" } as const;
@@ -34,24 +34,28 @@ function Voce({ v, oggi }: { v: VoceMostrata; oggi: string }) {
   );
 }
 
-/** «Decisioni di oggi» in Da fare (solo super admin): le poche cose da decidere, prima le più gravi e con più soldi in gioco. */
-export async function CodaDecisioni({ oggi }: { oggi: string }) {
-  const c = await codaDecisioni(oggi).catch(() => null);
-  if (!c) return null;
+/**
+ * «Decisioni di oggi» in Da fare (solo super admin): le poche cose da decidere, prima le più gravi e con più soldi in gioco.
+ * La coda la legge la pagina, una volta sola: serve anche alla frase in testa.
+ */
+export function CodaDecisioni({ oggi, c }: { oggi: string; c: CodaLetta }) {
   return (
-    <section aria-labelledby="decisioni-titolo" id="decisioni" data-tour="decisioni" className="scroll-mt-4">
-      <h2 id="decisioni-titolo" className="mb-1 text-[19px] font-semibold">Decisioni di oggi {c.inVista.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{c.inVista.length + c.altre.length}</span>}
+    <section aria-labelledby="decisioni-titolo" id="decisioni" data-tour="decisioni" className="scroll-mt-28">
+      <h2 id="decisioni-titolo" className="mb-3 text-[19px] font-semibold">Decisioni di oggi {c.inVista.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{c.inVista.length + c.altre.length}</span>}
         <Guida cosa="Le cose che chiedono una tua decisione, ognuna con il contesto, chi la deve fare, entro quando, i soldi in gioco e cosa succede con ogni scelta."
           da="Quello che il sito sa già: semafori dei Controlli, registro di completezza (punti ciechi), Totali a confronto, anomalie per rotta, persone per le rotte, carico delle scadenze e doppioni."
-          come={`Ordine: gravità (urgente, importante, quando puoi), poi quelle con la scadenza passata, poi i soldi in gioco, poi la scadenza più vicina. In vista le prime ${MAX_VOCI}. «Fatto» non nasconde la voce: sparisce solo quando il dato cambia davvero. «Rimanda» la nasconde fino alla data scelta. «Non serve» la nasconde per ${GIORNI_NON_SERVE} giorni, ma torna se il dato cambia; ${NON_SERVE_PER_DECLASSARE} «non serve» dello stesso tipo in 90 giorni ne abbassano la gravità di un gradino (il sito lo dice sulla voce).`}
+          come={`Ordine: gravità (urgente, importante, quando puoi), poi quelle con la scadenza passata, poi i soldi in gioco, poi la scadenza più vicina. In vista le prime ${MAX_VOCI}. «Fatto» non nasconde la voce: sparisce solo quando il dato cambia davvero. «Rimanda» la nasconde fino alla data scelta. «Non serve» la nasconde per ${GIORNI_NON_SERVE} giorni, ma torna se il dato cambia; ${NON_SERVE_PER_DECLASSARE} «non serve» dello stesso tipo in 90 giorni ne abbassano la gravità di un gradino (il sito lo dice sulla voce). Il sito propone, tu decidi: nessuna voce cambia i dati da sola, e le decisioni restano registrate.`}
           perche="Per partire ogni giorno da poche decisioni, le più importanti, invece che da tutte le pagine." />
       </h2>
-      <p className="mb-3 text-xs text-ink-muted">Il sito propone, tu decidi: nessuna voce cambia i dati da sola. Le decisioni restano registrate.</p>
-      {c.inVista.length === 0 ? (
+      {c.nonLette.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere: {c.nonLette.join(", ")}. Le decisioni che vengono da lì non ci sono: riprova tra poco.</p>}
+      {c.inVista.length === 0 ? c.nonLette.length > 0 ? null : c.senzaDato > 0 ? (
+        <p className="rounded-control bg-surface px-4 py-3 text-sm">{NIENTE_NEI_CONTROLLI_FATTI}: <Link href="/controlli" className="text-brand underline">{sonoSenzaDato(c.senzaDato)}</Link>{c.parte.length ? ` (${c.parte.length} messe da parte)` : ""}.</p>
+      ) : (
         <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Niente da decidere oggi{c.parte.length ? ` (${c.parte.length} messe da parte)` : ""}.</p>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">{c.inVista.map((v) => <Voce key={v.chiave} v={v} oggi={oggi} />)}</div>
       )}
+      {c.senzaDato > 0 && (c.inVista.length > 0 || c.nonLette.length > 0) && <p className="mt-3 text-sm text-ink-muted">Dei controlli, <Link href="/controlli" className="underline">{sonoSenzaDato(c.senzaDato)}</Link>: lì non so se c&apos;è qualcosa da decidere.</p>}
       {c.altre.length > 0 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-sm font-semibold">Altre {c.altre.length} da decidere, meno urgenti</summary>

@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { previewImportAction, commitImportAction, type PreviewResult, type CommitResult } from "./actions";
 import { Aiuto } from "@/components/Aiuto";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
 type SpecField = { key: string; label: string; required: boolean };
 type SpecInfo = { entity: string; label: string; description: string; fields: SpecField[] };
@@ -16,6 +17,8 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const spec = specs.find((s) => s.entity === entity)!;
+  const daSalvare = !!preview && !preview.error && preview.validCount > 0;
+  const daConfermare = useDaConfermare<HTMLDivElement>(daSalvare);
 
   function buildFormData(withMapping: boolean) {
     const file = fileRef.current?.files?.[0];
@@ -95,7 +98,8 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
         )}
 
         {preview && !preview.error && (
-          <div className="mt-5 space-y-5">
+          <div ref={daConfermare} tabIndex={-1} className="mt-5 scroll-mt-24 space-y-5 outline-none">
+            {daSalvare && <NonAncoraSalvato bottone="Importa" />}
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="rounded-control bg-ok-soft py-3">
                 <div className="text-2xl font-bold text-ok">{preview.validCount}</div>
@@ -179,7 +183,7 @@ export function ImportWizard({ specs }: { specs: SpecInfo[] }) {
                 <span>Blocco totale: non importare nulla se ci sono errori o duplicati</span>
               </label>
               <button className="btn-primary" onClick={commit} disabled={pending || preview.validCount === 0}>
-                {pending ? "Import in corso…" : `Importa`}
+                {pending ? "Import in corso…" : "Importa"}
               </button>
             </div>
           </div>

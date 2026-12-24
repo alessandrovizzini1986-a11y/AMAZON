@@ -3,6 +3,8 @@ export const MESI_NOMI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "G
 export const COOKIE_MESE = "fleetdsp_mese";
 
 export const etichettaMese = (m: string) => `${MESI_NOMI[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+/** Il mese dentro una frase: «a novembre 2026», «ad aprile 2026». */
+export const aMese = (m: string) => { const n = etichettaMese(m).toLowerCase(); return `${n.startsWith("a") ? "ad" : "a"} ${n}`; };
 
 export function meseSpostato(m: string, n: number): string {
   const [a, b] = m.split("-").map(Number);

@@ -2,10 +2,10 @@
 
 import type ExcelJS from "exceljs";
 import { scarica, tabella } from "@/lib/presenze/excelUtil";
-import type { CarburanteKm } from "@/domain/fatture/carburanteKm";
+import type { VistaCarburante } from "./sintesi";
 
-/** Excel del mese: station (carburante, fatturato, telematica), motivi e settimane. */
-export function ExportCarburanteKm({ dati }: { dati: CarburanteKm }) {
+/** Excel del mese: station (carburante, fatturato, telematica), motivi e settimane. Dove la spesa Q8 manca la differenza è vuota, come in pagina. */
+export function ExportCarburanteKm({ dati }: { dati: VistaCarburante }) {
   const vai = async () => {
     const wb: ExcelJS.Workbook = new (await import("exceljs")).default.Workbook();
     const eur = "#,##0.00", n3 = "0.000", n1 = "0.0", int = "#,##0";

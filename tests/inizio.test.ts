@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bastano, fotoDel, inParole, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
+import { PEZZI_PANORAMICA, PEZZI_PERSONE, bastano, fotoCompleta, fotoDel, inParole, pezziCheServono, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
 import type { GiornoStorico } from "@/domain/forecast/previsioneRotte";
 
 // dati inventati: due station, una settimana Amazon (domenica 13 → sabato 19 dicembre 2026)
@@ -82,5 +83,36 @@ describe("in breve: tagli, foto e «bastano?»", () => {
     expect(bastano(90, null)).toEqual({ stato: "non-so", differenza: null });
     expect(sommaIntera([1, 2, null])).toBeNull(); expect(sommaIntera([1, 2])).toBe(3); expect(sommaIntera([])).toBeNull();
     expect(inParole(12)).toBe("12 in più"); expect(inParole(-3)).toBe("3 in meno"); expect(inParole(0)).toBe("uguale"); expect(inParole(null)).toBeNull();
+  });
+});
+
+describe("in breve: cosa si avvisa e quando si scatta la foto", () => {
+  it("un pezzo della panoramica che la pagina non usa non si nomina", () => {
+    expect(pezziCheServono(["scorecard di Amazon", "Conto economico", "ROL ed ex festività"])).toEqual([]);
+    expect(pezziCheServono(["scorecard di Amazon", "Persone per le rotte", "contratti dei somministrati"])).toEqual(["Persone per le rotte", "contratti dei somministrati"]);
+    // i nomi sono quelli che usa davvero la panoramica: se là cambiano, l'avviso sparirebbe in silenzio
+    const t = readFileSync("src/lib/panoramica.ts", "utf8");
+    for (const x of PEZZI_PANORAMICA) expect(t).toContain(`"${x}"`);
+    const i = readFileSync("src/lib/inizio.ts", "utf8");
+    expect(i).toContain(`prova("${PEZZI_PERSONE.at(-1)}"`);
+    expect(i).not.toMatch(/pan\.falliti\.length/);
+  });
+  const f = (ds: string, x: Partial<Foto> = {}): Foto => ({ giorno: "2026-12-24", ds, attivi: 50, officina: 2, sostitutivi: 1, disponibili: 51, sic: 40, std: 30, ...x });
+  const due = ["AAA1", "BBB2"], file = { organico: "2026-12", std: "2026-12-20" };
+  it("si scatta quando ogni station ha furgoni e persone", () => {
+    expect(fotoCompleta([f("AAA1"), f("BBB2")], due, file)).toBe(true);
+    // una station con soli dipendenti è una station vera
+    expect(fotoCompleta([f("AAA1"), f("BBB2", { std: 0 })], due, file)).toBe(true);
+  });
+  it("le righe ci sono sempre: una station a zero vuol dire che non si è letto, e la foto non si fa", () => {
+    expect(fotoCompleta([f("AAA1"), f("BBB2", { attivi: 0 })], due, file)).toBe(false);
+    expect(fotoCompleta([f("AAA1"), f("BBB2", { sic: 0, std: 0 })], due, file)).toBe(false);
+    expect(fotoCompleta([f("AAA1")], due, file)).toBe(false);
+    expect(fotoCompleta([], [], file)).toBe(false);
+  });
+  it("senza il file dell'organico o quello dei somministrati la foto non si fa, e nemmeno con un gruppo a zero ovunque", () => {
+    expect(fotoCompleta([f("AAA1"), f("BBB2")], due, { ...file, organico: null })).toBe(false);
+    expect(fotoCompleta([f("AAA1"), f("BBB2")], due, { ...file, std: null })).toBe(false);
+    expect(fotoCompleta([f("AAA1", { sic: 0 }), f("BBB2", { sic: 0 })], due, file)).toBe(false);
   });
 });

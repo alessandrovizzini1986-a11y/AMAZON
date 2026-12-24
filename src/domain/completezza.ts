@@ -94,7 +94,7 @@ export const DOMINI: Dominio[] = [
   { id: "pedaggi", nome: "Telepass (pedaggi e Area C)", gruppo: "Mezzi", ruolo: "Ufficio (CSV Telepass)", href: "/carburante-telepass/telepass", tipo: "mese",
     mese: "mese dei passaggi", scadenza: (m) => ultimoGiorno(meseSpostato(m, 1)), regola: "entro la fine del mese dopo",
     blocca: ["pedaggi e parcheggi nel Conto economico", "Rimborsi"] },
-  { id: "telematica", nome: "Telematica dei furgoni", gruppo: "Mezzi", ruolo: "Automatica, ogni notte", href: "/telematica", tipo: "giorno", ritardo: 2,
+  { id: "telematica", nome: "Telematica dei furgoni", gruppo: "Mezzi", ruolo: "Automatica, ogni notte", href: "/telematica/mese#scarico", tipo: "giorno", ritardo: 2,
     mese: "giorni del mese", regola: "ogni giorno entro 2 giorni: si scarica da sola",
     blocca: ["furgoni la notte a casa", "giornata di consegna", "km e rifornimenti visti dai furgoni"] },
   { id: "consuntivo", nome: "Consuntivo contabile", gruppo: "Soldi", ruolo: "Titolare (file della contabilità)", href: "/fatture-amazon/rimborsi/consuntivo", tipo: "mese",
@@ -169,6 +169,16 @@ export function responsabili(righe: string[]): Partial<Record<IdDominio, string>
 }
 
 /** `mai` = il sito non ha mai ricevuto questo dato: manca da sempre, non da un mese preciso. */
+/** I dati la cui pagina sa aprirsi sul mese che manca (`?mese=`): senza, un buco del mese scorso aprirebbe il mese in corso. */
+const APRE_IL_MESE = new Set<IdDominio>(["telematica", "presenze-sic", "presenze-std"]);
+/** Dove si rimedia a un dato che manca, sul mese che manca se la pagina lo legge. */
+export function hrefBuco(id: IdDominio, mese?: string | null): string {
+  const { href } = DOMINIO[id];
+  if (!mese || !APRE_IL_MESE.has(id)) return href;
+  const [pagina, ancora] = href.split("#");
+  return `${pagina}?mese=${mese}${ancora ? `#${ancora}` : ""}`;
+}
+
 export type RigaRegistro = { dominio: IdDominio; station: string; celle: Record<string, Cella>; mancaDal: string | null; mai: boolean };
 
 /** Punti ciechi: righe (dato × station) con almeno un mese mancante. Zero problemi solo se zero punti ciechi. */
@@ -199,4 +209,18 @@ export function fraseMese(righe: RigaRegistro[], mese: string, domini: IdDominio
     }
   }
   return out;
+}
+
+/**
+ * La riga chiusa degli avvisi di un mese, sotto i numeri (Conto economico, Rimborsi): dice subito cosa manca, il resto si apre.
+ * Prima quello che manca oltre la scadenza (rosso), al massimo tre voci. `altro` = cose del conto che il registro non conosce.
+ * `frasi` null = il registro non si legge: non vuol dire che il mese è completo. Niente riga (null) se non c'è niente da dire.
+ */
+export function rigaAvvisi(nomeMese: string, frasi: { testo: string; stato: StatoCella }[] | null, altro: string[] = []): { testo: string; rosso: boolean } | null {
+  const rosso = !!frasi?.some((f) => f.stato === "mancante"), extra = altro.join(" · ");
+  if (!frasi) return { testo: `Non riesco a leggere se ${nomeMese} è completo: riprova tra poco${extra ? `. Intanto: ${extra}` : ""}.`, rosso };
+  if (!frasi.length) return extra ? { testo: `${nomeMese}: ${extra}.`, rosso } : null;
+  const inOrdine = [...frasi.filter((f) => f.stato === "mancante"), ...frasi.filter((f) => f.stato !== "mancante")].map((f) => f.testo);
+  const resto = inOrdine.length - 3;
+  return { testo: `${nomeMese} non è completo: ${inOrdine.slice(0, 3).join(" · ")}${resto > 0 ? ` e ${resto === 1 ? "un altro dato" : `altri ${resto} dati`}` : ""}${extra ? ` · ${extra}` : ""}.`, rosso };
 }

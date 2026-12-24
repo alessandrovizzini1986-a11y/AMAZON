@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Esplodi } from "@/components/Esplodi";
-import { DOMINI, DOMINIO, ETICHETTA_CELLA, gm, gma, puntiCiechi, type Cella, type StatoCella } from "@/domain/completezza";
+import { DOMINI, DOMINIO, ETICHETTA_CELLA, gm, gma, hrefBuco, puntiCiechi, type Cella, type StatoCella } from "@/domain/completezza";
 import type { Registro } from "@/lib/completezza";
 import { eAltri, GRUPPI_REGISTRO, mancantiNelMese, pl, type SintesiRegistro } from "./sintesi";
 
@@ -63,7 +63,7 @@ export function RegistroCompletezza({ r, s, aperto }: { r: Registro; s: SintesiR
                     <td className="whitespace-nowrap" title={c?.nota}>{x.mai ? "mai arrivato" : `${meseLungo(x.mancaDal!)}${c?.finoAl ? ` (dopo il ${gma(c.finoAl)})` : ""}`}</td>
                     <td className="text-xs">{chi(x.dominio)}</td>
                     <td className="text-xs text-ink-muted">{d.blocca.join("; ")}</td>
-                    <td><Link className="btn-secondary" href={d.href}>Apri</Link></td>
+                    <td><Link className="btn-secondary" href={hrefBuco(x.dominio, x.mancaDal)}>Apri</Link></td>
                   </tr>
                 );
               })}

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, posto, postoScritto, salute, tacche, ultimiPieni, variazionePct } from "@/domain/panoramica";
+import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, posto, postoScritto, salute, tacche, ultimiPieni, variazionePct, versoRotta } from "@/domain/panoramica";
 import { rigaConto, type Fonte, type VoceCosto } from "@/domain/conto/economico";
 import { GRUPPI, PANORAMICA_DI, SEZIONI, SOLO_SUPER, destinazioneGruppo, gruppoAttivo, menuPer, panoramicaDi, vociBarra } from "@/components/navModel";
 
@@ -130,6 +130,29 @@ describe("panoramiche: accesso", () => {
     expect(t).toMatch(/\{titolare && \(\s+<Riquadro domanda="Dove un furgone costa di più/);
     expect(menuPer("DRIVER").flatMap((g) => g.items.map((v) => v.href))).not.toContain("/panoramica/mezzi");
     expect(menuPer("RESP_MEZZI", SOLO_SUPER).flatMap((g) => g.items.map((v) => v.href))).toContain("/panoramica/mezzi");
+  });
+});
+
+describe("panoramiche: porte", () => {
+  const pagina = (c: string) => readFileSync(`src/app/(app)/panoramica/${c}/page.tsx`, "utf8");
+  it("«Resta per ogni rotta» arriva ai mesi dell'anno giusto, con la station scelta", () => {
+    expect(versoRotta("2026-11")).toBe("/conto-economico/rotta?cliente=amazon&anno=2026#mesi");
+    expect(versoRotta("2025-12", "DER1")).toBe("/conto-economico/rotta?cliente=amazon&ds=DER1&anno=2025#mesi");
+    // senza un mese l'anno lo sceglie la pagina di arrivo
+    expect(versoRotta(null)).toBe("/conto-economico/rotta?cliente=amazon#mesi");
+    expect(readFileSync("src/app/(app)/conto-economico/rotta/page.tsx", "utf8")).toContain('id="mesi"');
+    expect(pagina("soldi")).toMatch(/href=\{versoRotta\(ultimo\?\.mese, ds\)\} vai="Apri Quanto costa una rotta"/);
+  });
+  it("i DNR per driver aprono la pagina dei driver, e lo stato del mese lascia il posto a Caricamenti", () => {
+    expect(pagina("amazon")).toContain('{ href: "/costo-pacco/driver", testo: "DNR per driver" }');
+    expect(pagina("station")).toContain("{ href: `/costo-pacco/driver?ds=${ds}`, testo: \"Pacchi e DNR per driver\" }");
+    expect(pagina("soldi")).not.toContain('href: "/carburante-telepass",');
+    expect(pagina("soldi")).toContain('href: "/caricamenti?sezione=registro#registro-mezzi"');
+    expect(pagina("soldi")).toContain('{ href: "/controlli/anomalie", titolo: "Anomalie dei numeri per rotta"');
+  });
+  it("«Costo per noleggiatore» solo a chi lo apre davvero (ruolo ADMIN)", () => {
+    expect(pagina("mezzi")).toMatch(/user\.role === "ADMIN" \? \[\{ href: "\/vehicles\/costi"/);
+    expect(readFileSync("src/app/(app)/vehicles/costi/page.tsx", "utf8")).toContain('if (user.role !== "ADMIN") redirect("/vehicles");');
   });
 });
 

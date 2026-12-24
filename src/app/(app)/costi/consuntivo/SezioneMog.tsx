@@ -43,7 +43,8 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
       <div id="mog-prima" className="scroll-mt-28">
         <h3 className="mb-1 text-sm font-bold">Prima di mandare i tracking: da chiudere</h3>
         {pr ? (<>
-          <p className="mb-2 text-sm text-ink-muted">{it(pr.mese)}: {pr.persone ? <>se i tracking partono così Adecco addebita circa <b>{eur(pr.costo)}</b> ({pr.ore.toLocaleString("it-IT")} ore). Si chiude prima, scrivendo nel tracking ferie o assenze non giustificate nei giorni vuoti: in <Link className="font-semibold underline" href="/presenze/fine-mese">Presenze → Fine mese</Link> ci sono i giorni vuoti di ogni persona e il messaggio da mandare alla station. Rifatto il controllo con il tracking corretto, qui torna a zero.</> : "nessuno è sotto il monte ore: per il MOG i tracking possono partire."}</p>
+          <p className="mb-2 text-sm text-ink-muted">{it(pr.mese)}: {pr.persone ? <>se i tracking partono così Adecco addebita circa <b>{eur(pr.costo)}</b> ({pr.ore.toLocaleString("it-IT")} ore). Si chiude prima, scrivendo nel tracking ferie o assenze non giustificate nei giorni vuoti: in Presenze → Fine mese, fatto il controllo, ci sono i giorni vuoti di ogni persona e il messaggio da mandare alla station. Rifatto il controllo con il tracking corretto, qui torna a zero.</> : "nessuno è sotto il monte ore: per il MOG i tracking possono partire."}</p>
+          {pr.persone > 0 && <p className="mb-3"><Link className="btn-primary text-sm" href={`/presenze/fine-mese?mese=${pr.mese}`}>Apri Fine mese di {it(pr.mese)} e chiudi il MOG</Link></p>}
           {pr.persone > 0 && (
             <TabellaCorta righe={pr.righe.length}><div className="overflow-x-auto">
               <table className="table text-sm" data-tabella-intera>

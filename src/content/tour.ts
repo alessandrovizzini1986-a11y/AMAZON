@@ -121,7 +121,7 @@ export function passiTour({ role, nome, promosso = false, nascosti = [] }: { rol
   const sezioni: PassoTour[] = gruppi.filter((g) => g.id !== "home" && GRUPPO[g.id]).map((g) => ({ id: `gruppo-${g.id}`, bersaglio: `gruppo-${g.id}`, ...GRUPPO[g.id](voci) }));
 
   const centrali: PassoTour[] = [
-    { id: "dafare", bersaglio: "dafare", titolo: "Da fare: parti sempre da qui", testo: ["Ogni lavoro ricorrente è una scheda con i suoi passi: le fatture della settimana, le presenze, Telepass, i costi di fine mese.", "Le schede si aggiornano da sole con quello che carichi. Premi Vai e arrivi dritto al passo da fare."] },
+    { id: "dafare", bersaglio: "dafare", titolo: "Da fare: parti sempre da qui", testo: ["In cima alla pagina una frase dice quanti lavori hai aperti e se c'è un avviso urgente.", "Qui ogni lavoro è una scheda con i suoi passi: le fatture della settimana, le presenze, Telepass, i costi di fine mese.", "Le schede si aggiornano da sole con quello che carichi. Premi Vai e arrivi dritto al passo da fare."] },
     { id: "avvisi", bersaglio: "avvisi", facoltativo: true, titolo: "Avvisi: cose da non dimenticare", testo: ["Qui compare quello che sta per scadere o che manca: una tariffa che cambia, un file troppo vecchio.", "In rosso le cose urgenti. Apri ti porta dove si sistema."] },
     { id: "menu", bersaglio: "menu", titolo: "Il menu", testo: ["Il menu è diviso per domanda; i due appalti, Amazon e GLS, hanno ognuno il suo gruppo. Da telefono i primi gruppi sono nella barra in basso, il resto in Menu.", ...(altreHome.length ? [`In Oggi trovi anche: ${elenco(altreHome)}.`] : []), "Ora le guardiamo una per una."] },
     ...sezioni,

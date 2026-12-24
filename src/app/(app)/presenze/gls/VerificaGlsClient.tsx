@@ -7,10 +7,12 @@ import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { mesePresenzeGls } from "@/domain/gls/presenze";
 import { giorniGls, type EsitoMalattiaGls } from "@/domain/gls/malattia";
 import { fraseCertificato } from "@/domain/personale/malattiaTracking";
-import { archivia, riprendi } from "@/lib/archivioFile";
-import { scaricaCondiviso } from "@/lib/fileCondivisi";
-import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
+import { useInVista } from "@/components/InVista";
+import { elencoFileCondivisi } from "@/lib/fileCondivisiServer";
+import { prendiFile, quandoChi } from "@/lib/gls/ultimiFile";
+import { apriPerVerifica, daAprireInVerifica, PAGINE_PRESENZE_GLS, type TipoFileGls } from "@/domain/gls/ultimiFile";
 import { malattieGls } from "./actions";
+import { coperturaLog, notaLog, rispostaVerificaGls } from "./sintesi";
 import {
   AREA, TITOLO, ultimoGiornoCompilatoGls, csvVerificaGls, isGiornalieroGls, isLogGls, isTimbrature, isZucchetti, leggiGiornalieroGls, leggiLogGls, leggiTimbrature, leggiZucchetti, riepilogoVerificaGls, verificaGls,
   type AreaGls, type CodiceGls, type GiornalieroGls, type LogGls, type Timbrature, type Zucchetti,
@@ -23,7 +25,7 @@ const n1 = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 1, 
 const giorno = (iso: string) => `${["dom", "lun", "mar", "mer", "gio", "ven", "sab"][new Date(iso + "T12:00:00Z").getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const AREE: { id: AreaGls; titolo: string; cosa: string; guida: { cosa: string; da: string; come?: string; perche?: string } }[] = [
   { id: "LOG", titolo: "Chi era in giro: log giornaliero e file presenze", cosa: "Chi nel log è uscito in giro ma nel file presenze quel giorno non ha ore. Il driver si riconosce dal nome.", guida: { cosa: "Chi è uscito in giro senza ore nel file presenze, e chi ha ore senza essere uscito.", da: "Il log giornaliero GLS e il file presenze del mese, trascinati in questa pagina. Il driver si riconosce dal nome.", perche: "Per trovare giornate lavorate e non segnate, o segnate e non lavorate." } },
-  { id: "MALATTIA", titolo: "Malattia e certificati", cosa: "La malattia scritta nel file presenze dei dipendenti, confrontata giorno per giorno con i certificati arrivati all'azienda.", guida: { cosa: "I giorni in cui il file presenze e i certificati di malattia non vanno d'accordo: ore di lavoro o ferie in un giorno coperto da un certificato, oppure malattia senza certificato.", da: "Il file presenze GLS del mese (resta in questo browser: al sito vanno solo le lettere dei giorni) e il registro dei certificati di malattia caricato dal titolare.", come: "Stesso confronto di Amazon. «Malattia senza certificato» compare solo per i giorni di cui i certificati sono già arrivati. Il giorno in cui una malattia comincia non si segnala se ci sono ore di lavoro. Vale per i dipendenti, non per i somministrati.", perche: "Per correggere il file presenze prima di mandarlo, e per chiedere i certificati che mancano. La pagina non mostra mai il certificato." } },
+  { id: "MALATTIA", titolo: "Malattia e certificati", cosa: "La malattia scritta nel file presenze dei dipendenti, confrontata giorno per giorno con i certificati arrivati all'azienda.", guida: { cosa: "I giorni in cui il file presenze e i certificati di malattia non vanno d'accordo: ore di lavoro o ferie in un giorno coperto da un certificato, oppure malattia senza certificato.", da: "Il file presenze GLS del mese (il controllo si fa in questo browser: al confronto vanno solo le lettere dei giorni) e il registro dei certificati di malattia caricato dal titolare.", come: "Stesso confronto di Amazon. «Malattia senza certificato» compare solo per i giorni di cui i certificati sono già arrivati. Il giorno in cui una malattia comincia non si segnala se ci sono ore di lavoro. Vale per i dipendenti, non per i somministrati.", perche: "Per correggere il file presenze prima di mandarlo, e per chiedere i certificati che mancano. La pagina non mostra mai il certificato." } },
   { id: "TIMBRATURE", titolo: "Timbrature", cosa: "Chi non timbra, e dove le ore del file non corrispondono al tempo tra entrata e uscita.", guida: { cosa: "Chi ha giorni lavorati senza timbratura, e dove le ore del file non tornano con quelle timbrate.", da: "L'export delle timbrature e il file presenze del mese, trascinati in questa pagina.", come: "Le ore timbrate sono il tempo tra entrata e uscita, pausa compresa.", perche: "Per sapere chi non timbra e in quali giorni." } },
   { id: "PRESENZE", titolo: "Presenze e orario di contratto", cosa: "Le ore scritte nel file presenze, confrontate con l'orario standard dello Zucchetti.", guida: { cosa: "I giorni in cui le ore scritte nel file presenze non tornano con l'orario di contratto.", da: "Il file presenze GLS del mese e lo Zucchetti con gli orari standard, trascinati in questa pagina.", perche: "Per trovare le ore da correggere prima di chiudere il mese." } },
   { id: "ZUCCHETTI", titolo: "Zucchetti", cosa: "Chi manca da una parte o dall'altra e chi ha un part-time diverso tra i due file.", guida: { cosa: "Le persone che sono in un file e non nell'altro, e quelle con un part-time diverso tra i due.", da: "Il file presenze GLS e lo Zucchetti del mese, trascinati in questa pagina.", perche: "Se i due file non parlano delle stesse persone, i controlli sulle ore non valgono per tutti." } },
@@ -63,7 +65,6 @@ const ULTIMI = 8;
 const oggiIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const ultimoDelMese = (mese: string) => { const [y, m] = mese.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 const gma = (iso: string) => iso.split("-").reverse().join("/");
-const quandoChi = (f: Pick<FileSulSito, "caricatoDa" | "caricatoIl" | "mio">) => `${f.mio ? "da te" : `da ${f.caricatoDa}`} il ${new Date(f.caricatoIl).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}`;
 
 type Caricati = { presenze?: { nome: string; dati: GiornalieroGls; chi?: string }; zucchetti?: { nome: string; dati: Zucchetti; chi?: string }; timbrature?: { nome: string; grids: SheetGrid[]; chi?: string }; log?: { nome: string; grids: SheetGrid[]; chi?: string } };
 
@@ -72,6 +73,8 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string[]>([]);
   const [errori, setErrori] = useState<string[]>([]);
+  // file più recenti di quelli aperti da soli che non si sono aperti: si dicono, perché la risposta è su quelli di prima
+  const [nonAperti, setNonAperti] = useState<{ nome: string; chi: string; presenze: boolean }[]>([]);
   const [aperti, setAperti] = useState<Set<CodiceGls>>(new Set());
   const [soloPersone, setSoloPersone] = useState(false);
 
@@ -93,7 +96,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
     return null;
   };
   const aggiungi = async (files: File[]) => {
-    setLavoro(true); toccato.current = true;
+    setLavoro(true); setErrori([]); toccato.current = true;
     const out: string[] = [], err: string[] = [];
     let nuovo: Caricati = { ...f };
     for (const file of files) {
@@ -103,39 +106,30 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
         else err.push(`${file.name}: non lo riconosco. Servono il file presenze GLS, lo Zucchetti (foglio ORARI), il log giornaliero e l'export delle timbrature.`);
       } catch (e) { err.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
-    setF(nuovo); setMsg(out); setErrori(err); setLavoro(false); setFinoA(null);
+    setF(nuovo); setMsg(out); setErrori(err); setNonAperti((v) => (nuovo.presenze !== f.presenze ? v.filter((x) => !x.presenze) : v)); setLavoro(false); setFinoA(null); setApertura("");
   };
 
   // All'apertura la pagina prende da sola gli ultimi file caricati in questa zona, da chiunque (titolare 22/12/2026: «come
   // mai Sara ha caricato i file GLS e io non li vedo?»). Prima li cerca su questo PC, poi sul sito; quelli scaricati restano
   // sul PC, così la volta dopo non si riscaricano. Per ogni tipo vale il più recente; chi trascina un file lo sostituisce.
+  // Il file presenze vale anche se è stato trascinato in Costi GLS o in Metà mese; quale vale lo decide il contenuto
+  // (`apriPerVerifica`).
   const toccato = useRef(false);
-  const [apertura, setApertura] = useState<"" | "cerco" | "fatto" | "niente">("");
+  const [apertura, setApertura] = useState<"" | "cerco" | "fatto" | "niente">("cerco");
   useEffect(() => {
     let vivo = true;
     (async () => {
       setApertura("cerco");
       try {
-        const sito = (await elencoFileCondivisi("/presenze/gls")).filter((x) => x.sezione === ZONA).slice(0, ULTIMI);
-        let nuovo: Caricati = {};
-        const out: string[] = [];
-        for (const x of sito) {
-          if (!vivo || toccato.current) return;
-          if (nuovo.presenze && nuovo.zucchetti && nuovo.log && nuovo.timbrature) break;
-          try {
-            let file = (await riprendi([x.hash], ZONA))[0];
-            if (!file) { file = await scaricaCondiviso(x); void archivia([file], ZONA); }
-            const letto = await leggi(file, quandoChi(x));
-            if (!letto) continue;
-            const k = Object.keys(letto.pezzo)[0] as keyof Caricati;
-            // dal più recente: un tipo già trovato non si sostituisce con una versione più vecchia
-            if (nuovo[k]) continue;
-            // lo Zucchetti deve essere del mese del file presenze
-            if (k === "zucchetti" && nuovo.presenze && letto.pezzo.zucchetti!.dati.mese !== nuovo.presenze.dati.mese) continue;
-            nuovo = { ...nuovo, ...letto.pezzo }; out.push(`${letto.detto} (caricato ${quandoChi(x)})`);
-          } catch { /* un file che non si legge più: si passa al prossimo */ }
-        }
-        if (!vivo || toccato.current) return;
+        const sito = daAprireInVerifica(await elencoFileCondivisi(PAGINE_PRESENZE_GLS), "/presenze/gls", ZONA, ULTIMI);
+        const esito = await apriPerVerifica(sito, "/presenze/gls", async (x) => {
+          const letto = await leggi(await prendiFile(x), quandoChi(x));
+          return letto && { ...letto, tipo: Object.keys(letto.pezzo)[0] as TipoFileGls, mese: letto.pezzo.presenze?.dati.mese ?? letto.pezzo.zucchetti?.dati.mese ?? null };
+        }, () => vivo && !toccato.current);
+        if (!esito || !vivo || toccato.current) return;
+        const nuovo = esito.presi.reduce<Caricati>((a, y) => ({ ...a, ...y.letto.pezzo }), {});
+        const out = esito.presi.map(({ x, letto }) => `${letto.detto} (caricato ${quandoChi(x)})`);
+        setNonAperti(esito.nonAperti.map(({ x, presenze }) => ({ nome: x.nome, chi: quandoChi(x), presenze })));
         if (Object.keys(nuovo).length) { setF(nuovo); setMsg(out); setApertura("fatto"); } else setApertura("niente");
       } catch { if (vivo) setApertura("niente"); }
     })();
@@ -187,43 +181,43 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
   };
   const apri = (c: CodiceGls) => setAperti((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n; });
 
+  const rifErrori = useInVista<HTMLDivElement>(errori.length > 0); // gli errori stanno in testa, la zona in fondo
+  const inFondo = apertura === "cerco" || !!f.presenze;
+  // fin dove si è potuto controllare davvero: i giorni con ore nel file presenze, il log e i certificati possono fermarsi prima
+  const lavorati = useMemo(() => (f.presenze && fino ? [...new Set(f.presenze.dati.giorni.filter((g) => g.oreLavorate > 0 && g.data <= fino && g.data < oggiIso()).map((g) => g.data))].sort() : []), [f.presenze, fino]);
+  const copLog = useMemo(() => (log?.giri.length && fino ? coperturaLog(lavorati, log.date, fino) : null), [log, lavorati, fino]);
+  const nLog = copLog && fino ? notaLog(copLog, fino) : null;
+  const risposta = esito && fino && rispostaVerificaGls({
+    righe: esito.richieste.length, persone: new Set(esito.richieste.map((r) => r.cf)).size, fino, presenzeFinoAl: lavorati[lavorati.length - 1] ?? null, superato: nonAperti.some((x) => x.presenze),
+    log: copLog, conTimbrature: esito.conTimbrature, conOrari: esito.conZucchetti && f.zucchetti!.dati.persone.some((p) => Object.keys(p.giorni).length > 0),
+    malattia: mal.stato === "ok" && mal.esito ? mal.esito : mal.stato === "negato" || mal.stato === "errore" ? "no" : "attesa",
+  });
+
   return (
     <div className="flex flex-col gap-6">
-      <Dropzone
-        titolo={ZONA} tipi={["gls-verifica", "gls-mese"]} nonApribili={puoFile ? [] : ["file-gls"]} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} riservato
-        testo={<>Quattro file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) <b>log giornaliero</b> (<code className="break-all">GLS_Log_Giornaliero.xlsx</code>, foglio LOG_GIORNALIERO) e <b>timbrature</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri aggiungono i loro controlli.</>}
-      />
-      <p className="text-sm text-ink-muted"><b className="text-ink">Il log giornaliero va anche in {puoFile ? <a href="/gls/file#carica" className="text-brand underline">File GLS</a> : "File GLS"}.</b> Qui resta tra i file GLS del mese e serve a questo controllo; il controllo giornaliero e la giornata tipo lo leggono solo da lì.</p>
+      {errori.length > 0 && <div ref={rifErrori} tabIndex={-1} className="flex scroll-mt-28 flex-col gap-2 outline-none">{errori.map((e) => <p key={e} role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800 [overflow-wrap:anywhere]">{e}</p>)}</div>}
+      {nonAperti.map((x) => <p key={`${x.nome}|${x.chi}`} role="alert" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn [overflow-wrap:anywhere]">{x.presenze ? (f.presenze ? "C'è un file presenze più recente di quello che sto usando" : "C'è già un file presenze") : "C'è un altro file GLS tra gli ultimi caricati"}, «{x.nome}» (caricato {x.chi}), ma non sono riuscito ad aprirlo: {x.presenze ? "trascinalo" : "se serve, trascinalo"} nella <a href="#file" className="font-semibold underline">zona dei file</a>.</p>)}
+      {apertura === "cerco" && !lavoro && <p className="card p-4 text-sm text-ink-muted" role="status">Cerco gli ultimi file GLS caricati sul sito e li apro…</p>}
       {f.zucchetti && f.zucchetti.dati.persone.every((p) => !Object.keys(p.giorni).length) && (
         <p className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">Lo Zucchetti di {it(f.zucchetti.dati.mese)} è ancora vuoto: non ha nessun orario scritto, quindi i controlli sull&apos;orario di contratto non si possono fare.{puoCompilare && <> <a href="/presenze/gls/zucchetti" className="font-semibold underline">Compilalo dagli orari del mese prima</a>.</>}</p>
       )}
-      {puoCompilare && <p className="text-sm"><a href="/presenze/gls/zucchetti" className="font-semibold text-brand underline">Compila lo Zucchetti del mese nuovo dagli orari del mese prima →</a></p>}
-      {apertura === "cerco" && !toccato.current && <p className="text-sm text-ink-muted" role="status">Cerco gli ultimi file GLS caricati sul sito e li apro…</p>}
-      {apertura === "fatto" && <p className="text-sm text-ink-muted">Ho aperto da solo gli ultimi file caricati in questa pagina. Se ne trascini uno nuovo, prende il posto del suo.</p>}
-      {errori.map((e) => <p key={e} role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800 [overflow-wrap:anywhere]">{e}</p>)}
-      {msg.length > 0 && <ul className="rounded-control bg-green-50 px-3 py-2 text-sm text-green-800 [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {([["presenze", "File presenze", "obbligatorio"], ["zucchetti", "Zucchetti", "orario di contratto"], ["log", "Log giornaliero", "chi è uscito in giro"], ["timbrature", "Timbrature", "chi timbra e quanto"]] as const).map(([k, t, d]) => (
-          <div key={k} className="card min-w-0 p-3">
-            <div className="text-xs text-ink-muted">{t} · {d}</div>
-            <div className={`mt-1 text-sm font-semibold ${f[k] ? "text-green-700" : "text-ink-faint"}`}>{f[k] ? "caricato" : "manca"}</div>
-            {f[k] && <div className="truncate text-xs text-ink-muted" title={f[k]!.nome}>{f[k]!.nome}</div>}
-            {f[k]?.chi && <div className="truncate text-xs text-ink-faint">caricato {f[k]!.chi}</div>}
-          </div>
-        ))}
-      </div>
       {zAltroMese && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Lo Zucchetti è di {it(f.zucchetti!.dati.mese)}, il file presenze di {it(mese!)}: i controlli sull&apos;orario di contratto non partono finché i mesi non coincidono.</p>}
       {f.log && mese && (!log || !log.giri.length) && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Nel log giornaliero non trovo righe di {it(mese)}.</p>}
       {timbrature === null && f.timbrature && mese && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Non riesco a leggere le timbrature di {it(mese)} da questo file.</p>}
 
-      {esito && (
+      {esito && risposta && (
         <>
-          <section className="card flex flex-col gap-3 p-4">
+          {esito.richieste.some((r) => r.codice === "MAL_GIRO") && (
+            <p role="alert" className="rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">Da verificare subito: {(() => { const n = new Set(esito.richieste.filter((r) => r.codice === "MAL_GIRO").map((r) => r.cf)).size; return n === 1 ? "una persona è segnata" : `${n} persone sono segnate`; })()} in malattia nel file presenze, ma quel giorno nel log {new Set(esito.richieste.filter((r) => r.codice === "MAL_GIRO").map((r) => r.cf)).size === 1 ? "era" : "erano"} in giro. Le trovi sotto, in «Malattia e certificati».</p>
+          )}
+
+          <section id="risposta" className="card flex scroll-mt-28 flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[17px] font-semibold">{it(esito.mese)}, fino al {gma(fino ?? "").slice(0, 5)}: {esito.richieste.length ? `${esito.richieste.length} righe da guardare` : "tutto a posto"}<Guida cosa="Il mese controllato e quante righe la verifica ha trovato da guardare." da="I file GLS del mese trascinati in questa pagina. Restano in questo browser." come="È il totale delle righe dei controlli qui sotto. I controlli che dipendono da un file non caricato non partono." perche="Per capire subito quanto lavoro c'è; l'elenco intero si scarica in CSV." /></h2>
+              <h2 className="min-w-0 text-[19px] font-semibold"><span className="block text-sm font-normal text-ink-muted">Le presenze di {it(esito.mese)} tornano, fino al {gma(fino ?? "").slice(0, 5)}?</span><span className={risposta.tono === "si" ? "text-ok" : ""}>{risposta.frase}.</span><Guida cosa="Se le presenze del mese tornano con gli altri file, e quante righe ci sono da guardare." da="Gli ultimi file GLS caricati, da chiunque, o quelli che trascini tu. Il controllo si fa in questo browser: al sito vanno solo le lettere dei giorni, per il confronto con i certificati." come="È il totale delle righe dei controlli qui sotto. I controlli che dipendono da un file non caricato non partono." perche="Per capire subito quanto lavoro c'è; l'elenco intero si scarica in CSV." /></h2>
               <button type="button" className="btn-secondary text-sm" onClick={scarica} disabled={!esito.richieste.length}>Scarica l&apos;elenco (CSV)</button>
             </div>
+            {risposta.nota && <p className="text-sm font-semibold text-warn">{risposta.nota}</p>}
+            <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">File presenze: {f.presenze!.nome}{f.presenze!.chi ? `, caricato ${f.presenze!.chi}` : ", trascinato adesso"}. <a href="#file" className="text-brand underline">Vedi i file o caricane uno nuovo</a></p>
             <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">Controlla fino al
                 <input type="date" className="input h-11 w-44" min={`${esito.mese}-01`} max={ultimoDelMese(esito.mese)} value={fino ?? ""} onChange={(e) => e.target.value.startsWith(esito.mese) && setFinoA(e.target.value)} />
@@ -237,30 +231,28 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
             </div>
             <p className="text-sm text-ink-muted">
               {esito.persone.length} persone nel file presenze.
-              {" "}{esito.conLog ? `Log giornaliero: ${esito.persone.filter((p) => p.giorniLog > 0).length} driver riconosciuti.` : "Senza il log giornaliero non controllo chi è uscito in giro."}
-              {" "}{esito.conTimbrature ? "Timbrature confrontate giorno per giorno." : "Senza l'export delle timbrature non controllo chi timbra."}
-              {" "}{esito.conZucchetti ? `Orario di contratto dallo Zucchetti per ${esito.persone.filter((p) => p.inZucchetti).length} dipendenti.` : "Senza Zucchetti non controllo l'orario di contratto."}
+              {esito.conLog && ` Log giornaliero: ${esito.persone.filter((p) => p.giorniLog > 0).length} driver riconosciuti.`}
+              {esito.conTimbrature && " Timbrature confrontate giorno per giorno."}
+              {esito.conZucchetti && ` Orario di contratto dallo Zucchetti per ${esito.persone.filter((p) => p.inZucchetti).length} dipendenti.`}
               {" "}{conOre ? "Confronto anche quante ore ha fatto." : "Guardo solo se la persona c'era o no, non quante ore ha fatto."}
             </p>
           </section>
 
-          {esito.richieste.some((r) => r.codice === "MAL_GIRO") && (
-            <p role="alert" className="rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">Da verificare subito: {(() => { const n = new Set(esito.richieste.filter((r) => r.codice === "MAL_GIRO").map((r) => r.cf)).size; return n === 1 ? "una persona è segnata" : `${n} persone sono segnate`; })()} in malattia nel file presenze, ma quel giorno nel log {new Set(esito.richieste.filter((r) => r.codice === "MAL_GIRO").map((r) => r.cf)).size === 1 ? "era" : "erano"} in giro. Le trovi sotto, in «Malattia e certificati».</p>
-          )}
-
           {AREE.map((a) => {
             const voci = riepilogo.filter((r) => r.area === a.id);
-            const spenta = (a.id === "TIMBRATURE" && !esito.conTimbrature) || (a.id === "ZUCCHETTI" && !esito.conZucchetti) || (a.id === "LOG" && !esito.conLog);
+            const spenta = (a.id === "TIMBRATURE" && !esito.conTimbrature) || (a.id === "ZUCCHETTI" && !esito.conZucchetti) || (a.id === "LOG" && !copLog), vuoto = a.id === "LOG" && !!copLog && !copLog.finoAl;
             return (
               <section key={a.id} className="flex flex-col gap-2">
                 <div>
                   <h2 className="text-[17px] font-semibold">{a.titolo}<Guida {...a.guida} /></h2>
                   <p className="text-sm text-ink-muted">{a.cosa}</p>
                 </div>
+                {a.id === "LOG" && nLog && <p className="text-sm font-semibold">{nLog}</p>}
                 {a.id === "MALATTIA" && <p className="text-sm">{mal.esito ? <><b>{mal.esito.certificatiFinoAl ? `Certificati arrivati fino al ${gma(mal.esito.certificatiFinoAl)}.` : "Certificati di malattia: non ne è ancora arrivato nessuno."}</b>{" "}<span className="text-ink-muted">{mal.esito.persone} dipendenti confrontati, {mal.esito.conMalattia} con almeno un giorno di malattia nel file.{mal.esito.nonGiudicabili > 0 && ` ${mal.esito.nonGiudicabili} ${mal.esito.nonGiudicabili === 1 ? "giorno di malattia non si può" : "giorni di malattia non si possono"} ancora giudicare: i certificati di quei giorni non sono arrivati.`}</span></> : null}</p>}
                 {a.id === "MALATTIA" && mal.stato !== "ok" && <p className="card p-3 text-sm text-ink-muted">{mal.stato === "negato" ? "Il confronto con i certificati lo vede solo chi fa i controlli delle presenze." : mal.stato === "errore" ? "Non sono riuscito a fare il confronto con i certificati: ricarica la pagina." : "Confronto con i certificati in corso…"}</p>}
                 {a.id === "MALATTIA" && mal.stato !== "ok" && !voci.length ? null
-                  : spenta ? <p className="card p-3 text-sm text-ink-muted">Carica il file per fare questo controllo.</p>
+                  : spenta ? <p className="card p-3 text-sm text-ink-muted"><a href="#file" className="text-brand underline">Carica il file</a> per fare questo controllo.</p>
+                  : !voci.length && vuoto ? null
                   : !voci.length ? <p className="card p-3 text-sm text-green-800">Niente da segnalare.</p>
                   : voci.map((v) => {
                     const righe = esito.richieste.filter((r) => r.codice === v.codice), on = aperti.has(v.codice);
@@ -309,7 +301,31 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
           )}
         </>
       )}
-      {!esito && <p className="card p-4 text-sm text-ink-muted">Carica almeno il file presenze del mese.</p>}
+      {!esito && apertura !== "cerco" && !lavoro && <p className="card p-4 text-sm text-ink-muted">Carica almeno il file presenze del mese.</p>}
+
+      {/* i file: in fondo quando la risposta c'è già, in testa quando servono. La zona è sempre la stessa e cambia posto solo
+          alla vista (`order`): smontarla farebbe perdere un file che sta arrivando */}
+      <section id="file" aria-label="I file della verifica" className={`flex scroll-mt-28 flex-col gap-4 ${inFondo ? "" : "order-first"}`}>
+        <Dropzone compatta={inFondo}
+          titolo={ZONA} tipi={["gls-verifica", "gls-mese"]} nonApribili={puoFile ? [] : ["file-gls"]} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} riservato
+          testo={<>Quattro file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) <b>log giornaliero</b> (<code className="break-all">GLS_Log_Giornaliero.xlsx</code>, foglio LOG_GIORNALIERO) e <b>timbrature</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri aggiungono i loro controlli.</>}
+        />
+        {msg.length > 0 && <ul className="rounded-control bg-green-50 px-3 py-2 text-sm text-green-800 [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
+        {msg.length > 0 && esito && <p className="text-sm"><a href="#risposta" className="font-semibold text-brand underline">Torna al risultato ↑</a></p>}
+        {apertura === "fatto" && <p className="text-sm text-ink-muted">Ho aperto da solo gli ultimi file caricati. Se ne trascini uno nuovo, prende il posto del suo.</p>}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {([["presenze", "File presenze", "obbligatorio"], ["zucchetti", "Zucchetti", "orario di contratto"], ["log", "Log giornaliero", "chi è uscito in giro"], ["timbrature", "Timbrature", "chi timbra e quanto"]] as const).map(([k, t, d]) => (
+            <div key={k} className="card min-w-0 p-3">
+              <div className="text-xs text-ink-muted">{t} · {d}</div>
+              <div className={`mt-1 text-sm font-semibold ${f[k] ? "text-green-700" : "text-ink-faint"}`}>{f[k] ? "caricato" : "manca"}</div>
+              {f[k] && <div className="truncate text-xs text-ink-muted" title={f[k]!.nome}>{f[k]!.nome}</div>}
+              {f[k]?.chi && <div className="truncate text-xs text-ink-faint">caricato {f[k]!.chi}</div>}
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-ink-muted"><b className="text-ink">Il log giornaliero va anche in {puoFile ? <a href="/gls/file#carica" className="text-brand underline">File GLS</a> : "File GLS"}.</b> Qui resta tra i file GLS del mese e serve a questo controllo; il controllo giornaliero e la giornata tipo lo leggono solo da lì.</p>
+        {puoCompilare && <p className="text-sm"><a href="/presenze/gls/zucchetti" className="font-semibold text-brand underline">Compila lo Zucchetti del mese nuovo dagli orari del mese prima →</a></p>}
+      </section>
     </div>
   );
 }

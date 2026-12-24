@@ -15,13 +15,15 @@ export async function runEsistenti(input: z.infer<typeof mese>[]) {
   const user = await requireUser();
   assertCan(user, "telepass.run");
   const m = z.array(mese).max(60).parse(input);
-  const out: Record<string, { il: string; da: string; file: string; totale: number; perStation: Record<string, number> } | null> = {};
+  const out: Record<string, { il: string; da: string; file: string; totale: number; perStation: Record<string, number>; /** solo Telepass: il totale è diviso in pedaggi, Area C e altro */ divisa: boolean } | null> = {};
   for (const x of m) {
     const where = { anno: x.anno, mese: x.mese };
     const sel = { eseguitoIl: true, eseguitoDa: true, nomeFile: true, totaliJson: true } as const;
-    const r = x.tipo === "Q8" ? await db.q8Run.findFirst({ where, orderBy: { eseguitoIl: "desc" }, select: sel }) : await db.telepassRun.findFirst({ where, orderBy: { eseguitoIl: "desc" }, select: sel });
+    const q8 = x.tipo === "Q8" ? await db.q8Run.findFirst({ where, orderBy: { eseguitoIl: "desc" }, select: sel }) : null;
+    const tp = x.tipo === "TELEPASS" ? await db.telepassRun.findFirst({ where, orderBy: { eseguitoIl: "desc" }, select: { ...sel, vociJson: true } }) : null;
+    const r = q8 ?? tp;
     const ps = r ? perStationRun(r.totaliJson as TotaliRun) : {};
-    out[`${x.tipo}|${x.anno}-${x.mese}`] = r ? { il: r.eseguitoIl.toISOString(), da: r.eseguitoDa, file: r.nomeFile, totale: Math.round(Object.values(ps).reduce((a, v) => a + v, 0) * 100) / 100, perStation: ps } : null;
+    out[`${x.tipo}|${x.anno}-${x.mese}`] = r ? { il: r.eseguitoIl.toISOString(), da: r.eseguitoDa, file: r.nomeFile, totale: Math.round(Object.values(ps).reduce((a, v) => a + v, 0) * 100) / 100, perStation: ps, divisa: !!tp?.vociJson } : null;
   }
   return out;
 }

@@ -84,7 +84,8 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/personale-buste/anagrafica" title="Anagrafica HR completa"
-        subtitle="La scheda completa di ogni dipendente dal file HR del mese: contratto, livello, part-time, anzianità, contatti, dati di nascita, collocamento obbligatorio. La vedi solo tu." />
+        subtitle="La scheda completa di ogni dipendente dal file HR del mese: contratto, livello, part-time, anzianità, contatti, dati di nascita, collocamento obbligatorio. La vedi solo tu."
+        action={versione ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined} />
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">
         <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
         {versioni.map((v) => <Link key={v.versione} href={`/personale-buste/anagrafica?versione=${v.versione}&station=${station || "tutte"}`} className={pill(v.versione === versione)}>{MESI[Number(v.versione.slice(5, 7))]} {v.versione.slice(0, 4)} ({v._count._all})</Link>)}
@@ -94,8 +95,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
           <button className="btn-secondary h-10">Cerca</button>
         </form>
       </div>
-      <CaricaHr />
-      {!versione ? <p className="text-sm text-ink-muted">Nessun file HR caricato.</p> : (
+      {!versione ? <><p className="text-sm text-ink-muted">Nessun file HR caricato: mettilo qui.</p><CaricaHr vuota /></> : (
         <>
           <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Station">
             <Link href={`${base}&station=tutte`} className={pill(!station)}>Tutte</Link>
@@ -127,6 +127,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
               </tbody>
             </table></div>
           </section>
+          <CaricaHr />
         </>
       )}
     </div>

@@ -16,7 +16,7 @@ import { WidgetRotte } from "./WidgetRotte";
 import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
 import { puoAprire } from "@/components/navModel";
 import { dsAmazon } from "@/domain/fatture/fatturato";
-import type { Confronto } from "@/domain/inizio";
+import { PEZZI_PERSONE, type Confronto } from "@/domain/inizio";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti della panoramica e dello storico delle rotte: gli si dà tempo
@@ -86,6 +86,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const f = scelta ? d.furgoni.perDs.find((x) => x.ds === scelta)! : d.furgoni.totale;
   const p = scelta ? d.persone.perDs.find((x) => x.ds === scelta)! : d.persone.totale;
   const furgoniCorti = d.furgoni.perDs.filter((x) => x.stato === "mancano"), personeCorte = d.persone.perDs.filter((x) => (x.mancano ?? 0) > 0);
+  const nonLetti = vedePersone ? d.falliti : d.falliti.filter((x) => !PEZZI_PERSONE.includes(x));
   const viste = adesso ? visteWidget(adesso.widget, mia, adesso.daAssegnare) : null;
   // il grafico di andamento: le ultime dodici settimane complete, per tutte le station o per quella scelta
   // tipo per tipo (titolare 22/12/2026: next con next, same con same, SWA/Micro con SWA/Micro: ogni tipo ha la sua
@@ -141,7 +142,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
         <p className="mt-1 max-w-3xl text-[15px] text-ink-muted" id="settimana">
           Le rotte di oggi arrivano dal giro del portale e sono provvisorie; quelle della settimana sono i giorni già chiusi. Furgoni e persone sono quelli di oggi.
         </p>
-        {d.falliti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Non sono riuscito a leggere: {d.falliti.join(", ")}. Dove vedi «—» il numero manca, non è zero.</p>}
+        {nonLetti.length > 0 && <p className="mt-2 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">Non sono riuscito a leggere: {nonLetti.join(", ")}. Dove vedi «—» il numero manca, non è zero.</p>}
       </header>
       {can(user, "vehicle.manage") && <div className="mb-4"><RiconsegneInEvidenza station={scelta} riquadro /></div>}
 

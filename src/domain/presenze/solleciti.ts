@@ -44,12 +44,12 @@ export function solleciti(x: { oggi: string; combinazioni: Combinazione[]; salva
       urgente: { titolo: `Presenze di ${nomeMese(prima)}: scadono il ${GIORNO_SCADENZA}`, testo: `Ancora da salvare: ${elenco}. Dopo il ${GIORNO_SCADENZA} il mese resta scoperto.` },
       scaduto: { titolo: `Presenze di ${nomeMese(prima)}: in ritardo`, testo: `Il tracking di ${elenco} non è salvato e la scadenza del ${GIORNO_SCADENZA} è passata. Conseguenza: per quelle station il costo per rotta e il Conto economico di ${nomeMese(prima)} restano stimati, il confronto con le buste e con le ore di Adecco non si fa, e il registro di completezza lo segna come punto cieco.` },
     }[g];
-    out.push({ gradino: g, mese: prima, mancano, ...testi, push: g !== "gentile", href: "/presenze" });
+    out.push({ gradino: g, mese: prima, mancano, ...testi, push: g !== "gentile", href: `/presenze/fine-mese?mese=${prima}` });
   }
   if (giorno >= GIORNO_META_MESE) {
     const conFile = new Set(x.fileMese);
     const senza = [...new Set(x.combinazioni.map((c) => c.station))].filter((s) => !conFile.has(s));
-    if (senza.length) out.push({ gradino: "meta-mese", mese, mancano: senza, push: false, href: "/presenze",
+    if (senza.length) out.push({ gradino: "meta-mese", mese, mancano: senza, push: false, href: "/presenze/archivio",
       titolo: `Presenze di ${nomeMese(mese)}: carica il tracking di metà mese`,
       testo: `${senza.join(", ")} non ${senza.length === 1 ? "ha" : "hanno"} ancora un file del tracking di ${nomeMese(mese)}. Caricarlo ora serve alle stime del mese (costi e persone); non è ancora una scadenza.` });
   }

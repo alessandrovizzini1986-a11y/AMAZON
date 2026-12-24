@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Lotto } from "@/lib/portale-sync/lotto";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { chiudiGiro, salvaLottoGiro } from "./actions";
 
 type FileGiro = { formato: string; giroId: string; dsp: string; creatoIl: string; lotti: Lotto[] };
@@ -21,6 +22,7 @@ export function FileRecupero() {
   const [file, setFile] = useState<FileGiro | null>(null);
   const [stato, setStato] = useState("");
   const [lavoro, setLavoro] = useState(false);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!file);
   const riepilogo = file ? Object.entries(file.lotti.reduce<Record<string, { lotti: number; righe: number; errori: number }>>((m, l) => {
     const x = (m[l.fonte] ??= { lotti: 0, righe: 0, errori: 0 }); x.lotti++; x.righe += l.righe.length; if (l.esito === "errore") x.errori++; return m;
   }, {})) : [];
@@ -53,15 +55,19 @@ export function FileRecupero() {
   return (
     <div className="flex flex-col gap-2">
       <input type="file" accept=".gz,.json,application/json,application/gzip" disabled={lavoro} onChange={async (e) => {
-        const f = e.target.files?.[0]; if (!f) return;
+        const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; // così lo stesso file si può riscegliere
         try { setFile(await leggi(f)); setStato(""); } catch (x) { setFile(null); setStato(x instanceof Error ? x.message : "File illeggibile."); }
       }} />
       {file && (
-        <>
+        <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn p-3 outline-none">
+          <NonAncoraSalvato bottone="Carica nel sito" />
           <p>Giro del {new Date(file.creatoIl).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}, {file.lotti.length.toLocaleString("it-IT")} lotti:</p>
           <ul className="list-disc pl-5">{riepilogo.map(([f, x]) => <li key={f}>{f}: {x.lotti} lotti, {x.righe.toLocaleString("it-IT")} righe{x.errori ? `, ${x.errori} errori` : ""}</li>)}</ul>
-          <button type="button" className="btn-primary self-start" disabled={lavoro} onClick={carica}>Carica nel sito</button>
-        </>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" disabled={lavoro} onClick={carica}>Carica nel sito</button>
+            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setFile(null); setStato(""); }}>Annulla</button>
+          </div>
+        </div>
       )}
       {stato && <p className="text-ink-muted" role="status">{stato}</p>}
     </div>

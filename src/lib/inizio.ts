@@ -7,7 +7,7 @@ import { datiTagli } from "@/lib/fatture/tagli";
 import { storicoMassime } from "@/domain/forecast/previsioneRotte";
 import { addGiorni } from "@/domain/forecast/settimane";
 import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
-import { GIORNI_ANNO_PRIMA, GIORNI_SETTIMANA_PRIMA, TOLLERANZA_FOTO, bastano, fotoDel, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
+import { GIORNI_ANNO_PRIMA, GIORNI_SETTIMANA_PRIMA, TOLLERANZA_FOTO, bastano, fotoCompleta, fotoDel, pezziCheServono, rotteSettimana, settimanaInVista, sommaIntera, tagliateSettimana, type Foto } from "@/domain/inizio";
 
 /**
  * I numeri della pagina «In breve» (src/app/(app)/inizio). Nessun conto nuovo: rotte effettive dallo storico (fattura >
@@ -15,8 +15,9 @@ import { GIORNI_ANNO_PRIMA, GIORNI_SETTIMANA_PRIMA, TOLLERANZA_FOTO, bastano, fo
  * confronti con la settimana prima e con un anno prima. I pezzi pesanti (panoramica, storico, tagli) sono già in cache.
  *
  * La foto del giorno (`FotoStation`) si scatta qui, alla prima lettura della giornata, e nel lavoro della notte: così tra
- * una settimana e tra un anno il sito sa quanti furgoni e quante persone c'erano. Si scrive solo se i conti di oggi sono
- * completi: una foto sbagliata è peggio di una foto che manca.
+ * una settimana e tra un anno il sito sa quanti furgoni e quante persone c'erano. Si scrive solo se ogni station ha furgoni
+ * e persone e se organico e somministrati si sono letti (`fotoCompleta`): una foto sbagliata è peggio di una foto che manca.
+ * Una scorecard o un Conto economico che non si leggono non c'entrano: né con la foto, né con l'avviso in testa alla pagina.
  */
 import { TIPI_ANDAMENTO, andamentoRotte, andamentoTipo, storicoPerTipo, type PuntoAndamento, type TipoAndamento } from "@/domain/inizioWidget";
 export type DatiInizio = Awaited<ReturnType<typeof datiInizio>>;
@@ -28,19 +29,20 @@ async function scatta(oggi: string, righe: Foto[], gia: Foto[]): Promise<void> {
 
 /** Scatta la foto di oggi senza preparare la pagina: la chiama il lavoro della notte, per i giorni in cui nessuno entra. */
 export async function fotografaOggi(oggi = oggiRoma()): Promise<number> {
-  const pan = await datiPanoramica(oggi);
-  if (pan.falliti.length) return 0;
-  const righe = fotoDiOggi(oggi, pan);
+  const righe = fotoDiOggi(oggi, await datiPanoramica(oggi));
+  if (!righe.length) return 0;
   const gia = await db.fotoStation.findMany({ where: { giorno: oggi } });
   await scatta(oggi, righe, gia);
   return righe.length;
 }
 
+/** La foto di oggi, una riga per station; vuota se i numeri di oggi non sono completi. */
 function fotoDiOggi(oggi: string, pan: Awaited<ReturnType<typeof datiPanoramica>>): Foto[] {
-  return pan.mezzi.flotta.filter((f) => DS_FATTURATO.includes(f.ds)).map((f) => {
+  const righe = pan.mezzi.flotta.filter((f) => DS_FATTURATO.includes(f.ds)).map((f) => {
     const p = pan.persone.perDs.find((x) => x.ds === f.ds);
     return { giorno: oggi, ds: f.ds, attivi: f.attivi, officina: f.officina, sostitutivi: f.sostitutivi, disponibili: f.disponibili, sic: p?.sic ?? 0, std: p?.std ?? 0 };
   });
+  return fotoCompleta(righe, DS_FATTURATO, { organico: pan.persone.versioneOrganico, std: pan.persone.versioneStd }) ? righe : [];
 }
 
 export async function datiInizio(oggi = oggiRoma()) {
@@ -54,7 +56,7 @@ export async function datiInizio(oggi = oggiRoma()) {
     prova("foto dei giorni passati", () => db.fotoStation.findMany({ where: { OR: [{ giorno: oggi }, { giorno: { gte: addGiorni(giornoSett, -TOLLERANZA_FOTO), lte: giornoSett } }, { giorno: { gte: addGiorni(giornoAnno, -TOLLERANZA_FOTO), lte: giornoAnno } }] } })),
     prova("prima foto", () => db.fotoStation.findFirst({ orderBy: { giorno: "asc" }, select: { giorno: true } })),
   ]);
-  if (pan) falliti.push(...pan.falliti);
+  if (pan) falliti.push(...pezziCheServono(pan.falliti));
   const ds = DS_FATTURATO;
 
   // ── rotte: la settimana in vista, contro forecast, settimana prima e un anno prima
@@ -80,7 +82,7 @@ export async function datiInizio(oggi = oggiRoma()) {
   const sommaTagli = (k: "adesso" | "settimanaPrima" | "annoPrima") => { const con = tagliPerDs.filter((t) => t[k].tagliate !== null); return { tagliate: con.length ? con.reduce((a, t) => a + t[k].tagliate!, 0) : null, station: con.length }; };
 
   // ── furgoni e persone: oggi dal Cruscotto, allora dalla foto
-  const fotoOggi = pan && !pan.falliti.length ? fotoDiOggi(oggi, pan) : [];
+  const fotoOggi = pan ? fotoDiOggi(oggi, pan) : [];
   if (fotoOggi.length && foto) await prova("foto di oggi", () => scatta(oggi, fotoOggi, foto.filter((f) => f.giorno === oggi)));
   const vecchie = (foto ?? []).filter((f) => f.giorno !== oggi);
   // furgoni usciti nel giorno più pieno della stessa settimana di un anno fa: dalle fatture (rotta massima effettiva)

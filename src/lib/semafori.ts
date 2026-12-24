@@ -19,6 +19,7 @@ import { datiOreAdecco } from "@/lib/personale/oreAdecco";
 import { scadenzeMezzi } from "@/lib/flotta/scadenze";
 import { giorniA, NOME_SCADENZA } from "@/domain/flotta/scadenze";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
+import { finestraRolExf } from "@/domain/personale/buste";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
@@ -134,7 +135,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     const pr = mogA?.prima ?? null;
     metti({ id: "mog-prima", gruppo: "Buste paga", titolo: "MOG da chiudere prima di mandare i tracking", casi: pr ? pr.persone : mogA ? 0 : null,
       dettaglio: pr ? (pr.persone ? `${mm(pr.mese)}: ${pr.persone} ${pr.persone === 1 ? "somministrato è" : "somministrati sono"} sotto il monte ore per ${Math.round(pr.ore).toLocaleString("it-IT")} ore; se i tracking partono così Adecco addebita circa ${euro(pr.costo)}. Si chiude scrivendo ferie o assenze non giustificate nei giorni vuoti` : `${mm(pr.mese)}: nessuno sotto il monte ore, per il MOG i tracking possono partire`) : "nessun mese chiuso in attesa di fattura: si aggiorna al prossimo controllo di fine mese delle presenze",
-      href: "/presenze/fine-mese", impattoEuro: pr?.persone ? pr.costo : undefined,
+      href: "/costi/consuntivo#mog-prima", impattoEuro: pr?.persone ? pr.costo : undefined,
       copertura: pr ? `conto dell'ultimo controllo di fine mese delle presenze; il mese resta qui finché non arriva l'ADIT di Adecco` : undefined,
       guida: { cosa: "Somministrati che chiudono il mese sotto il loro monte ore garantito, nel mese di cui Adecco non ha ancora mandato la fattura.", da: "il conto del MOG che il sito salva da solo quando si fa il controllo di fine mese delle presenze", come: "Ore mancanti al monte ore × tariffa Standard. Il mese si guarda finché non arriva il suo ADIT. In Presenze → Fine mese ci sono, persona per persona, i giorni vuoti del tracking dove scrivere le ore e il messaggio da mandare alla station.", perche: "Prima dell'invio si sistema in pochi minuti scrivendo ferie o assenze non giustificate; dopo, Adecco scrive che addebita l'integrazione e il tracking va rifatto." } });
     metti({ id: "mog-rischio", gruppo: "Buste paga", titolo: "Somministrati a rischio di integrazione MOG questo mese", casi: r ? r.persone : null,
@@ -168,13 +169,14 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   const mancaPres = presenze ? STATION_ORDINE.flatMap((st) => (["SIC", "STD"] as const).filter((g) => !presenze.some((x) => x.station === st && x.gruppo === g)).map((g) => `${st} ${g}`)) : null;
   // nei primi 5 giorni del mese il mese scorso si sta ancora chiudendo: giallo; dopo, rosso
   metti({ id: "presenze-mese", gruppo: "Buste paga", titolo: "Presenze del mese scorso salvate", casi: mancaPres ? mancaPres.length : null, grave: Number(oggi.slice(8)) > 5,
-    dettaglio: mancaPres?.length ? `${meseScorso.split("-").reverse().join("/")}: mancano ${mancaPres.join(", ")}` : mancaPres ? `${meseScorso.split("-").reverse().join("/")}: tutte le 7 station, SIC e STD` : "", href: "/presenze",
+    dettaglio: mancaPres?.length ? `${meseScorso.split("-").reverse().join("/")}: mancano ${mancaPres.join(", ")}` : mancaPres ? `${meseScorso.split("-").reverse().join("/")}: tutte le 7 station, SIC e STD` : "", href: "/presenze/fine-mese",
+    copre: [{ dominio: "presenze-sic", mese: meseScorso }, { dominio: "presenze-std", mese: meseScorso }],
     copertura: presenze ? `7 station × SIC e STD = 14 combinazioni; ${presenze.length} salvate` : undefined,
     guida: { cosa: "Se il tracking delle presenze del mese scorso è salvato per tutte le 7 station, SIC e STD.", da: "Presenze → Fine mese (tabella del tracking per persona e mese)", come: `Per ogni station e popolazione: ci sono righe del mese ${meseScorso}? Il mese in corso non si controlla: si chiude a fine mese.`, perche: "Senza il tracking del mese chiuso mancano i confronti con buste e Adecco, i saldi stimati di ferie e ROL e il costo per rotta." } });
   const daVer = notti ? notti.find((x) => x.stato === "DA_VERIFICARE")?._count._all ?? 0 : null;
   const vicine = scadMezzi ? scadMezzi.map((s) => ({ ...s, g: giorniA(oggi, s.scadenza) })).filter((s) => s.g <= 30).sort((a, b) => a.g - b.g) : null;
   metti({ id: "scadenze-mezzi", gruppo: "Mezzi", titolo: "Bollo, revisione e assicurazione in scadenza", casi: vicine ? vicine.length : null, grave: !!vicine?.some((s) => s.g < 0),
-    dettaglio: vicine?.length ? vicine.slice(0, 3).map((s) => `${NOME_SCADENZA[s.tipo]} ${s.targa}: ${s.g < 0 ? "scaduta" : s.g === 0 ? "oggi" : `tra ${s.g} gg`}`).join(" · ") : scadMezzi?.length ? "nessuna nei prossimi 30 giorni" : "nessuna scadenza inserita", href: vicine?.length === 1 ? `/vehicles/${vicine[0].vehicleId}` : "/vehicles",
+    dettaglio: vicine?.length ? vicine.slice(0, 3).map((s) => `${NOME_SCADENZA[s.tipo]} ${s.targa}: ${s.g < 0 ? "scaduta" : s.g === 0 ? "oggi" : `tra ${s.g} gg`}`).join(" · ") : scadMezzi?.length ? "nessuna nei prossimi 30 giorni" : "nessuna scadenza inserita", href: vicine?.length === 1 ? `/vehicles/${vicine[0].vehicleId}` : "/vehicles#scadenze",
     copertura: scadMezzi ? `${new Set(scadMezzi.map((x) => x.vehicleId)).size} mezzi con almeno una data scritta (i mezzi di proprietà)` : undefined,
     guida: { cosa: "Mezzi con bollo, revisione o assicurazione che scadono entro 30 giorni o sono già scaduti.", da: "le date nella scheda dei mezzi (oggi i mezzi di proprietà)", come: "Giorni tra oggi e la scadenza. Gli avvisi arrivano 30, 14, 7 e 1 giorno prima e alla scadenza.", perche: "Un mezzo con il bollo, la revisione o l'assicurazione scaduti non può circolare." } });
   metti({ id: "notti", gruppo: "Mezzi", titolo: "Furgoni la notte a casa di un lavoratore", casi: daVer, grave: true,
@@ -189,8 +191,8 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}${(() => { const v = compliance.filter((r) => inValidazioneOltre(r, r.workflow, oggi)).length; return v ? `; ${v} caricati e ancora in validazione oltre la scadenza (non contano: solo da aspettare)` : ""; })()}` : "", href: "/compliance",
     copertura: compliance ? `${compliance.length} documenti nel registro del ${anno}` : undefined,
     guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale che mancano ancora.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e documento non caricato o respinto. I caricati che aspettano la validazione di Amazon non contano: sono a parte nel dettaglio.", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
-  metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
-    dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
+  metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : finestraRolExf(oggi) ? null : 0,
+    dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : finestraRolExf(oggi) ? "non sono riuscito a leggere i saldi" : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
     guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });
   const INCROCI = "l'organico HR (ultimo file) incrociato con telefoni, SIM e anagrafica dei costi";
   metti({ id: "ritiro", gruppo: "Persone", titolo: "Telefoni e SIM a nome di chi è uscito", casi: incroci ? incroci.daRitirare.length : null, grave: true,
@@ -231,7 +233,7 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
   const piuPagato = peak ? peak.righe.filter((r) => r.esito === "Pagato in più: controlla rotte" && (!r.stato || r.stato === "aperta")).length : 0;
   metti({ id: "incentivi-peak", gruppo: "Amazon", titolo: "Incentivi Peak da contestare o da controllare", casi: pk ? pk.righeDaContestare + pk.fattureMancanti + piuPagato : null, grave: !!pk && pk.righeDaContestare > 0,
     dettaglio: pk ? [pk.righeDaContestare ? `${euro(pk.daContestare)} da contestare${pk.primaScadenza ? ` entro il ${pk.primaScadenza.split("-").reverse().join("/")}` : ""}` : "", pk.fattureMancanti ? `${pk.fattureMancanti} fatture incentivo mancanti` : "", piuPagato ? `${piuPagato} settimane pagate più del calcolo (mancano rotte nelle fatture?)` : ""].filter(Boolean).join(" · ") || "tutto pagato come calcolato" : "non calcolato",
-    href: "/incentivi-peak#verifica", impattoEuro: pk?.daContestare || undefined,
+    href: "/incentivi-peak#verifica", impattoEuro: pk?.daContestare || undefined, copre: pk?.fattureMancanti ? [{ dominio: "incentivi" }] : undefined,
     guida: { cosa: "Settimane del Peak in cui Amazon ha pagato meno del calcolo (ricorso da fare), fatture incentivo che dovevano arrivare e non ci sono, settimane pagate più del calcolo.", da: "la pagina Incentivi Peak: fatture settimanali e fatture «Incentivo stagionale»", come: "Calcolo P1 + P2 con le regole della stagione; differenza oltre la soglia; ricorso entro 14 giorni dall'emissione. Le settimane già decise (contestate, non contestate, chiuse) non contano.", perche: "Un pagato in meno va contestato entro 14 giorni; un pagato in più dice che nelle fatture settimanali mancano rotte (e ricavo)." } });
   return ordinaSemafori(s);
 }

@@ -289,7 +289,7 @@ export async function salvaCostiGls(input: { mese: string; voci: z.infer<typeof 
   const creataIl = new Date();
   await db.stimaCosti.createMany({ data: voci.map((v) => ({ mese: m, popolazione: "GLS", station: "GLS", voce: v.voce, importo: v.importo, quantita: v.quantita, creataIl, creataDa: user.name, versioneAnagrafica: z.string().max(300).parse(input.nota) })) }); // per GLS il campo tiene la fonte della busta (payroll o stima)
   await audit({ userId: user.id, action: "costi.gls", entity: "StimaCosti", meta: { mese: m, voci: voci.map((v) => [v.voce, v.importo]) } });
-  revalidatePath("/conto-economico");
+  revalidatePath("/conto-economico"); revalidatePath("/costi/gls"); // la riga in testa dice subito che il mese è salvato
   return { creataIl: creataIl.toISOString() };
 }
 

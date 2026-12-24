@@ -260,3 +260,29 @@ export function describeFiltri(f: Filtri): [string, string][] {
   for (const k of FLAG_FIELDS) out.push([LABELS[k], f[k] ? "Solo Si" : "Tutti"]);
   return out;
 }
+
+// ---------------------------------------------------------------- frasi della pagina
+
+/** I filtri accesi in una riga, per la sezione chiusa: chi guarda l'elenco deve sapere cosa sta vedendo. */
+export function filtriAccesi(f: Filtri): string {
+  const flag = FLAG_FIELDS.filter((k) => f[k]).map((k) => LABELS[k]);
+  const multi = MULTI_FIELDS.filter((k) => f[k].length).map((k) => `${LABELS[k]}: ${f[k].length > 3 ? `${f[k].slice(0, 3).join(", ")} e altri ${f[k].length - 3}` : f[k].join(", ")}`);
+  const tutti = [...flag, ...multi];
+  return tutti.length ? `Accesi ora: ${tutti.join(" · ")}` : "Nessun filtro: vedi tutti i centri.";
+}
+
+/** Filtri diversi da come si apre la pagina, a parte la provincia (che si sceglie dalle station): la sezione parte aperta. */
+export function altriFiltri(f: Filtri): boolean {
+  return [...filtriToParams({ ...f, provincia: [] }).keys()].length > 0;
+}
+
+/**
+ * Prima di sostituire l'elenco: quanti centri ci sono e quanti ce ne saranno. Il file nuovo cancella quello di prima per intero,
+ * quindi un file a metà si deve vedere: `guarda` quando i centri calano di oltre un decimo.
+ */
+export function confrontoCentri(prima: number, adesso: number): { testo: string; guarda: boolean } {
+  const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: true });
+  if (!prima) return { testo: `Nel file ci sono ${n(adesso)} centri. Nel sito oggi non ce n'è nessuno.`, guarda: false };
+  const guarda = adesso < prima * 0.9;
+  return { testo: `Prima ${n(prima)} centri, adesso ${n(adesso)}: l'elenco di prima viene sostituito per intero.${guarda ? " Sono parecchi in meno: controlla che il file sia quello completo." : ""}`, guarda };
+}

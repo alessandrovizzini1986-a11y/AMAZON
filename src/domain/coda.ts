@@ -58,6 +58,56 @@ export function perche(v: VoceCoda, gravita: Gravita, declassata: boolean, oggi:
   return `È qui per: ${p.join(" · ")}.`;
 }
 
+/** Controlli che la coda prende da altre fonti più precise (punti ciechi, totali, doppioni, contratti STD dai rinnovi). */
+const DA_ALTRE_FONTI = new Set(["punti-ciechi", "totali", "doppioni", "std-scadenza"]);
+/** L'id del controllo senza l'anno («forfait-2026» → «forfait»). */
+export const idControllo = (id: string) => id.replace(/-\d{4}$/, "");
+
+/**
+ * I controlli che diventano una voce (con casi aperti) e quanti sono senza dato. Un controllo senza dato non è un controllo a
+ * posto: con anche uno solo «niente da decidere» non si può dire senza dirlo. Non è una lettura fallita: alcuni il dato non
+ * ce l'hanno per natura (il MOG a rischio nei primi giorni del mese), quindi il risultato si tiene in cache lo stesso.
+ */
+export function controlliDellaCoda<S extends { id: string; livello: "ok" | "guarda" | "rosso" | "nd"; casi: number | null }>(ss: S[]): { aperti: S[]; senzaDato: number } {
+  const miei = ss.filter((s) => !DA_ALTRE_FONTI.has(idControllo(s.id)));
+  return { aperti: miei.filter((s) => s.livello !== "ok" && s.livello !== "nd" && !!s.casi), senzaDato: miei.filter((s) => s.livello === "nd").length };
+}
+
+const elenco = (xs: readonly string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+/** Una coda letta a metà ha un numero più basso del vero: lo dice, con le fonti che mancano. null = letta tutta. */
+export const possonoEsserePiu = (nonLette: readonly string[]) => (nonLette.length ? `possono essere di più: non riesco a leggere ${elenco(nonLette)}` : null);
+/** «Niente da decidere» quando qualche controllo è senza dato: quello che si sa e quello che non si sa, in una frase. */
+export const NIENTE_NEI_CONTROLLI_FATTI = "Nei controlli che ho potuto fare non c'è niente da decidere";
+export const sonoSenzaDato = (n: number) => (n === 1 ? "uno è senza dato" : `${n} sono senza dato`);
+
+/** La frase di un riquadro che ha contato le decisioni (panoramiche): «niente da decidere» solo se si è letto tutto. null = ci sono e si sono lette tutte. */
+export function fraseDecisioni(d: { totale: number; nonLette: readonly string[]; senzaDato: number } | null): string | null {
+  if (!d) return "Le decisioni non riesco a leggerle adesso.";
+  const piu = possonoEsserePiu(d.nonLette);
+  if (piu) return `Le decisioni ${piu}.`;
+  if (d.totale) return null;
+  return d.senzaDato ? `${NIENTE_NEI_CONTROLLI_FATTI}: ${sonoSenzaDato(d.senzaDato)}.` : "Niente da decidere, oggi.";
+}
+
+/** Il semaforo del portale guarda lo stesso buco del registro, ma il registro è più preciso (station e giorni) e scatta prima. */
+const MEGLIO_NEL_REGISTRO: Record<string, string> = { "portale-amazon": "portale" };
+
+/**
+ * Una voce sola per ogni cosa che manca: un controllo e un dato del registro che dicono lo stesso buco non fanno due schede.
+ * - Il controllo dice quali buchi copre (`copre`): quelli escono dai punti ciechi. Solo quelli: se manca anche un mese più
+ *   vecchio, il punto cieco resta per quel mese.
+ * - Per il portale Amazon è il contrario: resta il punto cieco e il controllo si salta.
+ * Si toglie solo quando l'altra voce c'è davvero: `controlli` sono quelli con casi aperti, `buchi` quelli letti dal registro;
+ * se uno dei due elenchi non si è potuto leggere (vuoto) l'altro resta intero.
+ */
+export function unaVocePerBuco<C extends { id: string; copre?: { dominio: string; mese?: string }[] }, B extends { dominio: string; mese: string }>(controlli: C[], buchi: B[]): { controlli: C[]; buchi: B[] } {
+  const coperto = (b: B) => controlli.some((c) => c.copre?.some((x) => x.dominio === b.dominio && (!x.mese || x.mese === b.mese)));
+  return {
+    controlli: controlli.filter((c) => !buchi.some((b) => b.dominio === MEGLIO_NEL_REGISTRO[c.id])),
+    buchi: buchi.filter((b) => !coperto(b)),
+  };
+}
+
 /** Applica le decisioni, ordina e taglia: le prime `MAX_VOCI` in vista, le altre in «altre», le messe da parte a parte. */
 export function coda(voci: VoceCoda[], dec: Decisione[], oggi: string) {
   const ultima = new Map<string, Decisione>();
