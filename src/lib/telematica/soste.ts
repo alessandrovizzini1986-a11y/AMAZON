@@ -2,14 +2,14 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getConfigNumber, getConfigStringArray } from "@/lib/config";
-import { SOGLIE_SOSTE, confrontaSoste, giorniGuardati, giornoTarga, sosteDaSalvare, sosteDeiGiorni, type GiroLog, type RigaPercorso, type SoglieSoste, type SostaSalvata } from "@/domain/telematicaSoste";
+import { SOGLIE_SOSTE, casaPersa, codiciStation, confrontaSoste, giorniDaRifare, giorniGuardati, giornoTarga, sosteDaSalvare, sosteDeiGiorni, type GiroLog, type RigaPercorso, type SoglieSoste, type SostaSalvata } from "@/domain/telematicaSoste";
 import { personeGlsNote } from "@/lib/gls/autisti";
 import { caseEOfficine } from "./giornata";
 import { mappaLuoghi } from "./mappa";
 import { targaPulita } from "./posizioni";
 
 /** Station dove si cercano le soste durante il giro (AppConfig telematica.soste.station): di base solo GLS. */
-export const stationSoste = () => getConfigStringArray("telematica.soste.station").catch(() => ["GLS"]);
+export const stationSoste = () => getConfigStringArray("telematica.soste.station").then(codiciStation).catch(() => ["GLS"]);
 export async function soglieSoste(): Promise<SoglieSoste> {
   const [casaMinuti, casaMetri, lungaMinuti] = await Promise.all((["casaMinuti", "casaMetri", "lungaMinuti"] as const).map((k) => getConfigNumber(`telematica.soste.${k}`).catch(() => SOGLIE_SOSTE[k])));
   return { casaMinuti, casaMetri, lungaMinuti };
@@ -47,22 +47,52 @@ export async function registraSoste(giorni: string[]): Promise<number> {
       for (const k of lette) viste.add(k);
       const mappa = casaDi.size && soglie.casaMetri > 0 ? await mappaLuoghi([...casaDi.values(), ...soste.flatMap((s) => (s.luogo && s.minuti >= soglie.casaMinuti ? [s.luogo] : []))]) : {};
       const trovate = sosteDaSalvare({ soste, parcheggi, giri, casaDi, nomeDi, mappa, soglie });
-      const salvate = (await db.sostaGiro.findMany({ where: { giorno: { in: [...chiesti] } } })) as SostaSalvata[];
-      const { nuove, cambiate, togli } = confrontaSoste(trovate, salvate, lette);
+      const [salvate, primaGiorni] = await Promise.all([
+        db.sostaGiro.findMany({ where: { giorno: { in: [...chiesti] } } }) as Promise<SostaSalvata[]>,
+        db.sostaGiroGiorno.findMany({ where: { station, giorno: { in: [...chiesti] } }, select: { giorno: true, conCasa: true } }),
+      ]);
+      const { nuove, cambiate, togli } = confrontaSoste(trovate, salvate, lette, casaPersa(giri, casaDi));
       if (togli.length) await db.sostaGiro.deleteMany({ where: { id: { in: togli }, stato: "DA_VERIFICARE" } });
       for (const c of cambiate) await db.sostaGiro.update({ where: { id: c.id }, data: { ...c.dati, station } });
       if (nuove.length) await db.sostaGiro.createMany({ data: nuove.map((s) => ({ ...s, station })), skipDuplicates: true });
-      for (const g of giorniGuardati(lette, giri, casaDi)) { const dati = { viste: g.viste, conCasa: g.conCasa, calcolatoIl: new Date() }; await db.sostaGiroGiorno.upsert({ where: { giorno_station: { giorno: g.giorno, station } }, create: { giorno: g.giorno, station, ...dati }, update: dati }); }
+      for (const g of giorniGuardati(lette, giri, casaDi, new Map(primaGiorni.map((g) => [g.giorno, g.conCasa])))) { const dati = { viste: g.viste, conCasa: g.conCasa, calcolatoIl: new Date() }; await db.sostaGiroGiorno.upsert({ where: { giorno_station: { giorno: g.giorno, station } }, create: { giorno: g.giorno, station, ...dati }, update: dati }); }
       n += trovate.length;
     }
   }
   return n;
 }
 
-/** Gli ultimi 7 giorni scaricati: ogni notte e a ogni log di GLS caricato, perché chi guidava si sa anche giorni dopo. */
+/**
+ * I giorni di GLS più vecchi di una settimana rimasti indietro, se hanno ancora i percorsi (120 giorni): il log è arrivato tardi,
+ * o è stato corretto e adesso di qualche uscita si sa chi guidava. (1) Le uscite che si possono guardare sono più di quelle
+ * guardate; (2) una sosta ancora da verificare ha un autista diverso da quello che dice il log; se adesso il
+ * nome non si riconosce più (un somministrato uscito dal file dell'agenzia) resta quello di prima. Rifatto il giorno, le due condizioni cadono:
+ * quindi non si rifà ogni notte. Lo conta il database: qui arrivano solo i giorni.
+ */
+async function giorniArretrati(oggi: string): Promise<string[]> {
+  if (!(await stationSoste()).includes("GLS")) return [];
+  const righe = await db.$queryRaw<{ giorno: string }[]>`
+    select l.data as giorno from "GlsLogGiro" l
+      where l.data < ${oggi} and exists (select 1 from "CasaLavoratore" c where c.station = 'GLS' and c.chiave = l.persona)
+        and exists (select 1 from "TelematicaGiorno" t where t.targa = l.targa and t.giorno = l.data and t.km >= 1 and t.tappe is not null)
+      group by l.data having count(*) > coalesce((select g."conCasa" from "SostaGiroGiorno" g where g.giorno = l.data and g.station = 'GLS'), 0)
+    union
+    select s.giorno from "SostaGiro" s join "GlsLogGiro" l on l.data = s.giorno and l.targa = s.targa
+      where s.station = 'GLS' and s.stato = 'DA_VERIFICARE' and s.giorno < ${oggi}
+        and exists (select 1 from "TelematicaGiorno" t where t.targa = s.targa and t.giorno = s.giorno and t.km >= 1 and t.tappe is not null)
+      group by s.id, s.giorno, s.persona
+      having case when s.persona is null then count(distinct l.persona) = 1 and count(l.persona) = count(*) else count(l.persona) = count(*) and not bool_or(l.persona = s.persona) end`;
+  return righe.map((r) => r.giorno);
+}
+
+/** Ogni notte e a ogni log di GLS caricato: gli ultimi 7 giorni scaricati (chi guidava si sa anche giorni dopo) e gli arretrati. */
 export async function registraSosteRecenti(oggi: string): Promise<number> {
-  const giorni = await db.telematicaScarico.findMany({ where: { giorno: { lt: oggi } }, orderBy: { giorno: "desc" }, take: 7, select: { giorno: true } });
-  return giorni.length ? registraSoste(giorni.map((g) => g.giorno)) : 0;
+  const [recenti, arretrati] = await Promise.all([
+    db.telematicaScarico.findMany({ where: { giorno: { lt: oggi } }, orderBy: { giorno: "desc" }, take: 7, select: { giorno: true } }),
+    giorniArretrati(oggi).catch(() => []),
+  ]);
+  const giorni = giorniDaRifare(recenti.map((g) => g.giorno), arretrati);
+  return giorni.length ? registraSoste(giorni) : 0;
 }
 
 export type GiornoSoste = {

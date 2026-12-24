@@ -176,10 +176,10 @@ Come fa il sito a saperlo:
 
 Cosa puoi fare:
 
-- **Giustifica / Conferma / Riapri**, con una nota, come per le notti. Le giustificate restano in elenco ma non contano nei numeri. Ogni cambio resta nel registro attività.
+- **Giustifica / Conferma / Riapri**, con una nota, come per le notti. Le giustificate restano in elenco ma non contano nei numeri. Ogni cambio resta nel registro attività. Una sosta già guardata resta di chi era quando l'hai guardata, anche se poi il log viene corretto: al massimo si aggiornano gli orari.
 - **Autista per autista**: quante soste, quanto tempo e in quanti giorni nel mese, con lo scarico in Excel.
-- Le soste si cercano ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Restano nel sito 24 mesi, anche quando la telematica cancella i percorsi (dopo 120 giorni). Non parte nessun avviso.
-- Minuti, metri e station si cambiano in [Configurazione](/config), «Soste del giro». Si possono aggiungere station Amazon, ma lì chi guidava non si sa: si trovano solo le soste lunghe.
+- Le soste si cercano ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Se il log arriva tardi, o correggi un nome e lo ricarichi, il sito rifà anche i giorni più vecchi, un mese per volta, finché ha i loro percorsi. Le soste restano nel sito 24 mesi, anche quando la telematica cancella i percorsi (dopo 120 giorni). Non parte nessun avviso.
+- Minuti, metri e station si cambiano in [Configurazione](/config), «Soste del giro». Si possono aggiungere station Amazon, ma lì chi guidava non si sa: si trovano solo le soste lunghe, e si contano a parte da quelle di GLS.
 
 Vale anche qui quello che è scritto sopra sulla **privacy**: prima di usare queste soste per una contestazione, verifica con HR o il consulente l'informativa ai lavoratori e l'accordo sui localizzatori.
 

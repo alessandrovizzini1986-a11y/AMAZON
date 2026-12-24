@@ -39,7 +39,7 @@ export default async function SosteGiroPage({ searchParams }: { searchParams: Pr
       </div>
       <SosteClient key={mese} righe={righe} mese={mese} conCasa={d.conCasa} sa={{ casa: d.giorni.some((g) => g.conCasa > 0), lunghe: d.cercate }} />
       <Esplodi id="ignoti" titolo="Autisti che non riconosco" riassunto={d.ignoti.length ? `${quante(d.ignoti.length, "uscita", "uscite")} del mese: nel log c'è un nome che non è di nessuno che conosco` : d.giorni.some((g) => g.note > 0) ? "nessuno: ho riconosciuto tutti i nomi del log" : "di questo mese non ho ancora riconosciuto nessuno"}>
-        <div className="mb-2 text-sm text-ink-muted">Il nome scritto nel log non lo salvo: per vedere chi era, apri il log di quel giorno alla riga di quella targa.<Guida cosa="Le uscite in cui il nome scritto nel log non è di nessun dipendente e di nessun somministrato di GLS che il sito conosce, o è di due persone." da={`${DA_LOG}, confrontato con le buste e con i contratti dei somministrati di GLS.`} come="Il nome deve avere le stesse parole, in qualunque ordine e senza badare agli accenti. Se è scritto sbagliato nel log, correggilo lì e ricarica il file." perche="Di queste uscite non so chi guidava, quindi non posso dire se si è fermato vicino a casa." /></div>
+        <div className="mb-2 text-sm text-ink-muted">Il nome scritto nel log non lo salvo: per vedere chi era, apri il log di quel giorno alla riga di quella targa.<Guida cosa="Le uscite in cui il nome scritto nel log non è di nessun dipendente e di nessun somministrato di GLS che il sito conosce, o è di due persone." da={`${DA_LOG}, confrontato con le buste e con i contratti dei somministrati di GLS.`} come="Il nome deve avere le stesse parole, in qualunque ordine e senza badare agli accenti. Se è scritto sbagliato nel log, correggilo lì e ricarica il file: rifaccio anche i giorni vecchi, finché ho i loro percorsi (120 giorni)." perche="Di queste uscite non so chi guidava, quindi non posso dire se si è fermato vicino a casa." /></div>
         {ignoti.length > 0 && (
           <div className="overflow-x-auto"><table className="table-base text-sm">
             <thead><tr>
@@ -60,7 +60,8 @@ export default async function SosteGiroPage({ searchParams }: { searchParams: Pr
           <li>La casa la conosco solo per i dipendenti, dalle buste: via e comune, senza numero civico. Dei somministrati vedo solo le soste lunghe.</li>
           <li>Chi guidava lo dice il log di GLS, non il GPS. Se quel giorno il furgone ha avuto due autisti, vale quello del giro in corso a quell&apos;ora; se non si capisce, la sosta resta senza nome.</li>
           {amazon.length > 0 && <li>Per {amazon.join(", ")} non so chi guidava: lì trovo solo le soste lunghe.</li>}
-          <li>Le cerco ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Le soste restano qui 24 mesi. Quelle che hai giustificato o confermato non cambiano.</li>
+          <li>Le cerco ogni notte negli ultimi 7 giorni, e di nuovo ogni volta che arriva il log di GLS. Se il log arriva tardi o viene corretto rifaccio anche i giorni più vecchi, un mese per volta, finché ho i loro percorsi (120 giorni). Le soste restano qui 24 mesi.</li>
+          <li>Di quelle che hai giustificato o confermato non cambio chi guidava, il posto, lo stato e la nota, nemmeno se poi il log viene corretto: al massimo aggiorno gli orari.</li>
           <li>Minuti e metri si cambiano in Impostazioni → Configurazione, «Soste del giro».</li>
         </ul>
       </Esplodi>

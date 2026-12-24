@@ -1,19 +1,20 @@
 // Cerca le soste del giro (SostaGiro) per tutti i giorni che hanno ancora i percorsi della telematica (richiesta n. 13):
 //   NEON_URL=… npx tsx scripts/registra-soste-neon.mts [applica]
 // Stesse regole di src/lib/telematica/soste.ts (registraSoste), ma senza il limite di tempo di una chiamata del sito. Prima va
-// lanciato scripts/abbina-autisti-gls-neon.mts, che dice chi guidava. Non tocca stato e nota delle soste già guardate; senza
+// lanciato scripts/abbina-autisti-gls-neon.mts, che dice chi guidava. Delle soste già guardate non tocca stato, nota e autista.
+// Una sosta «vicino a casa» di chi non ha più una casa nel sito (uscito da più di 30 giorni) resta: colonna «caseTolte». Senza
 // «applica» stampa solo i conteggi, senza nomi.
 import crypto from "node:crypto";
 import { neon, neonConfig } from "@neondatabase/serverless";
 import { ProxyAgent, fetch as uf } from "undici";
 import { chiaveLuogo, unisciNomi } from "../src/domain/telematicaCase.ts";
 import { personeGls } from "../src/domain/gls/autisti.ts";
-import { SOGLIE_SOSTE, confrontaSoste, giorniGuardati, giornoTarga, numeriSoste, sosteDaSalvare, sosteDeiGiorni, type GiroLog, type RigaPercorso, type SostaSalvata, type SostaTrovata } from "../src/domain/telematicaSoste.ts";
+import { SOGLIE_SOSTE, casaPersa, codiciStation, confrontaSoste, giorniGuardati, giornoTarga, numeriSoste, sosteDaSalvare, sosteDeiGiorni, type GiroLog, type RigaPercorso, type SostaSalvata, type SostaTrovata } from "../src/domain/telematicaSoste.ts";
 import type { Riquadro } from "../src/domain/telematicaVicine.ts";
 if (process.env.HTTPS_PROXY) { const agent = new ProxyAgent(process.env.HTTPS_PROXY); neonConfig.fetchFunction = (u: any, o: any) => uf(u, { ...o, dispatcher: agent }); }
 const sql = neon(process.env.NEON_URL!), applica = process.argv[2] === "applica";
 const cfg = Object.fromEntries((await sql`select key, value from "AppConfig" where key like 'telematica.soste.%'`).map((x) => [x.key.split(".").pop(), JSON.parse(x.value)]));
-const soglie = { ...SOGLIE_SOSTE, ...Object.fromEntries(Object.entries(cfg).filter(([k]) => k !== "station")) }, stations: string[] = cfg.station ?? ["GLS"];
+const soglie = { ...SOGLIE_SOSTE, ...Object.fromEntries(Object.entries(cfg).filter(([k]) => k !== "station")) }, stations = codiciStation(cfg.station ?? ["GLS"]);
 const mesi = (await sql`select distinct left(giorno, 7) as mese from "TelematicaGiorno" where tappe is not null order by 1`).map((x) => x.mese as string);
 const centri = await sql`select indirizzo, localita from "ServiceCenter"`;
 const mappa: Record<string, Riquadro[] | null> = {};
@@ -43,9 +44,11 @@ for (const station of [...stations].sort((a, b) => Number(b === "GLS") - Number(
     for (const k of lette) viste.add(k);
     const trovate = sosteDaSalvare({ soste, parcheggi, giri, casaDi, nomeDi, mappa, soglie });
     const salvate = (await sql`select id, giorno, targa, dalle, alle, minuti, luogo, tipo, persona, nome, "autistaIgnoto", metri, stato from "SostaGiro" where giorno = any(${[...giorni]})`) as unknown as SostaSalvata[];
-    const { nuove, cambiate, togli } = confrontaSoste(trovate, salvate, lette), guardati = giorniGuardati(lette, giri, casaDi);
+    const { nuove, cambiate, togli } = confrontaSoste(trovate, salvate, lette, casaPersa(giri, casaDi));
+    const prima = new Map((await sql`select giorno, "conCasa" from "SostaGiroGiorno" where station = ${station} and giorno = any(${[...giorni]})`).map((x) => [x.giorno as string, x.conCasa as number]));
+    const guardati = giorniGuardati(lette, giri, casaDi, prima);
     const num = numeriSoste(trovate.map((t) => ({ ...t, stato: "DA_VERIFICARE" })));
-    tabella.push({ station, mese, giorni: giorni.size, furgoni: lette.size, conCasaNota: guardati.reduce((t, g) => t + g.conCasa, 0), aCasa: num.casa, viaVicina: trovate.filter((t) => t.metri !== null).length, autisti: num.autisti, minuti: num.minuti, lunghe: num.lunghe, nuove: nuove.length, cambiate: cambiate.length, tolte: togli.length });
+    tabella.push({ station, mese, giorni: giorni.size, furgoni: lette.size, conCasaNota: guardati.reduce((t, g) => t + g.conCasa, 0), aCasa: num.casa, viaVicina: trovate.filter((t) => t.metri !== null).length, autisti: num.autisti, minuti: num.minuti, lunghe: num.lunghe, nuove: nuove.length, cambiate: cambiate.length, tolte: togli.length, caseTolte: salvate.filter(casaPersa(giri, casaDi)).length });
     if (!applica) continue;
     if (togli.length) await sql`delete from "SostaGiro" where id = any(${togli}) and stato = 'DA_VERIFICARE'`;
     const con = (s: SostaTrovata, id: string) => ({ ...s, id, station });

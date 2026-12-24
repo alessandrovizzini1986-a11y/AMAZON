@@ -5,11 +5,11 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: {} }));
 import type { Tappa } from "@/domain/telematica";
 import { chiaveLuogo } from "@/domain/telematicaCase";
-import { SENZA_AUTISTA, SOGLIE_SOSTE, autistaDellaSosta, classificaSosta, confrontaSoste, giorniGuardati, numeriSoste, riepilogoAutisti, sosteDaSalvare, sosteDeiGiorni, sosteDelGiro, type GiroLog, type SostaSalvata, type SostaTrovata } from "@/domain/telematicaSoste";
+import { SENZA_AUTISTA, SOGLIE_SOSTE, autistaDellaSosta, casaPersa, classificaSosta, codiciStation, confrontaSoste, giorniDaRifare, giorniGuardati, numeriSoste, riepilogoAutisti, sosteDaSalvare, sosteDeiGiorni, sosteDelGiro, type GiroLog, type SostaSalvata, type SostaTrovata } from "@/domain/telematicaSoste";
 import { abbinaAutista, autistaDaSalvare, autistiDelLog, personeGls } from "@/domain/gls/autisti";
 import { leggiLogGiornaliero, type Cella } from "@/domain/gls/lettoriXlsx";
 import { CONFIG_DEFAULTS } from "@/lib/config";
-import { fraseCopertura, fraseSoste, type DatiFrase } from "@/app/(app)/telematica/soste/sintesi";
+import { fraseCopertura, fraseSoste, riassuntoAutisti, type DatiFrase } from "@/app/(app)/telematica/soste/sintesi";
 import { SOLO_SUPER, bloccato, cercaPagine, pagineCercabili, schedeSezione, scrittaSopra, vociDelRuolo } from "@/components/navModel";
 import { nomeAzione } from "@/domain/azioni";
 import type { GiornoSoste } from "@/lib/telematica/soste";
@@ -97,8 +97,9 @@ describe("soste del giro: vicino a casa o lunga", () => {
   });
 });
 
-const sosta = (x: Partial<SostaSalvata> = {}): SostaSalvata => ({ id: "s1", giorno: "2031-03-04", targa: "AA111AA", dalle: "12:00", alle: "12:45", minuti: 45, luogo: "Via Delle Rose, Borgo", tipo: "CASA", persona: "SIC:1", nome: "PRIMO INVENTATO", autistaIgnoto: false, metri: null, stato: "DA_VERIFICARE", ...x });
-const trovata = (x: Partial<SostaTrovata> = {}): SostaTrovata => { const { id: _i, stato: _s, ...t } = sosta(); return { ...t, ...x }; };
+type Prova = SostaSalvata & { station: string };
+const sosta = (x: Partial<Prova> = {}): Prova => ({ id: "s1", station: "GLS", giorno: "2031-03-04", targa: "AA111AA", dalle: "12:00", alle: "12:45", minuti: 45, luogo: "Via Delle Rose, Borgo", tipo: "CASA", persona: "SIC:1", nome: "PRIMO INVENTATO", autistaIgnoto: false, metri: null, stato: "DA_VERIFICARE", ...x });
+const trovata = (x: Partial<SostaTrovata> = {}): SostaTrovata => { const { id: _i, stato: _s, station: _d, ...t } = sosta(); return { ...t, ...x }; };
 
 describe("soste del giro: il ricalcolo non perde quello che si è deciso", () => {
   const lette = new Set(["2031-03-04|AA111AA"]);
@@ -118,6 +119,44 @@ describe("soste del giro: il ricalcolo non perde quello che si è deciso", () =>
     expect(confrontaSoste([trovata({ dalle: "12:01" })], [sosta({ stato: "GIUSTIFICATO" })], lette)).toEqual({ nuove: [], cambiate: [{ id: "s1", dati: trovata({ dalle: "12:01" }) }], togli: [] });
     // più tardi, nello stesso posto: è un'altra sosta
     expect(confrontaSoste([trovata({ dalle: "15:00", alle: "15:30" })], [sosta({ stato: "GIUSTIFICATO" })], lette).nuove).toHaveLength(1);
+  });
+});
+
+describe("soste del giro: quello che si è deciso resta di quella persona, e le case tolte non cancellano lo storico", () => {
+  const lette = new Set(["2031-03-04|AA111AA"]), altra = trovata({ persona: "SIC:2", nome: "SECONDO INVENTATO", tipo: "LUNGA", minuti: 80, alle: "13:20" });
+  it("sosta confermata a cui cambia l'autista: restano persona, posto e tipo, si aggiornano solo gli orari", () => {
+    for (const stato of ["CONFERMATO", "GIUSTIFICATO"]) {
+      const r = confrontaSoste([altra], [sosta({ stato })], lette);
+      expect(r).toEqual({ nuove: [], cambiate: [{ id: "s1", dati: trovata({ minuti: 80, alle: "13:20" }) }], togli: [] });
+      expect(confrontaSoste([trovata({ persona: "SIC:2", nome: "SECONDO INVENTATO" })], [sosta({ stato })], lette)).toEqual({ nuove: [], cambiate: [], togli: [] });
+    }
+    // ancora da verificare: vale quello che dice il log adesso
+    expect(confrontaSoste([altra], [sosta()], lette).cambiate).toEqual([{ id: "s1", dati: altra }]);
+  });
+  const giri = (persona: string | null) => new Map([["2031-03-04|AA111AA", [{ persona, autistaIgnoto: false, u1: 480, e2: 1020 }]]]);
+  it("chi guidava non ha più una casa nel sito: la sosta non si toglie e non diventa «lunga»", () => {
+    const persa = casaPersa(giri("SIC:1"), new Map());
+    expect(confrontaSoste([], [sosta()], lette, persa)).toEqual({ nuove: [], cambiate: [], togli: [] });
+    expect(confrontaSoste([trovata({ tipo: "LUNGA" })], [sosta({ metri: 40 })], lette, persa)).toEqual({ nuove: [], cambiate: [], togli: [] });
+    // comincia un minuto dopo: è sempre lei, non una seconda sosta
+    expect(confrontaSoste([trovata({ tipo: "LUNGA", dalle: "12:01" })], [sosta()], lette, persa)).toEqual({ nuove: [], cambiate: [{ id: "s1", dati: trovata({ dalle: "12:01" }) }], togli: [] });
+    // la casa c'è ed è un'altra, o il log adesso dice che guidava un altro: si toglie come prima
+    expect(confrontaSoste([], [sosta()], lette, casaPersa(giri("SIC:1"), new Map([["SIC:1", "Via Nuova, Borgo"]]))).togli).toEqual(["s1"]);
+    expect(confrontaSoste([], [sosta()], lette, casaPersa(giri("SIC:2"), new Map())).togli).toEqual(["s1"]);
+  });
+  it("e il numero di uscite guardate non scende", () => {
+    const prima = new Map([["2031-03-04", 1]]);
+    expect(giorniGuardati(lette, giri("SIC:1"), new Map(), prima)).toEqual([{ giorno: "2031-03-04", viste: 1, conCasa: 1 }]);
+    expect(giorniGuardati(lette, giri(null), new Map(), prima)[0].conCasa).toBe(0); // il log è cambiato: non si sa più chi guidava
+    expect(giorniGuardati(lette, giri("STD:1"), new Map(), prima)[0].conCasa).toBe(0);
+  });
+  it("giorni rimasti indietro: tutti quelli dei mesi già da leggere, e un altro mese per volta", () => {
+    expect(giorniDaRifare(["2031-03-04", "2031-03-03"], [])).toEqual(["2031-03-03", "2031-03-04"]);
+    expect(giorniDaRifare(["2031-03-04"], ["2031-03-01", "2031-01-20", "2031-02-02", "2031-02-10", "2031-03-04"])).toEqual(["2031-02-02", "2031-02-10", "2031-03-01", "2031-03-04"]);
+    expect(giorniDaRifare([], ["2031-01-20"])).toEqual(["2031-01-20"]);
+  });
+  it("le station si leggono anche scritte in minuscolo", () => {
+    expect(codiciStation(["gls", " der2 ", "GLS", ""])).toEqual(["GLS", "DER2"]);
   });
 });
 
@@ -182,6 +221,23 @@ describe("la frase in testa", () => {
     expect(fraseSoste({ ...base, soste: due })).toBe("Ieri 2 furgoni si sono fermati vicino a casa di chi guidava, e un furgone ha fatto una sosta lunga altrove.");
     expect(fraseSoste({ ...base, soste: [sosta()] })).toBe("Ieri un furgone si è fermato vicino a casa di chi guidava.");
   });
+  it("solo giustificate: ci sono state, non si dice «nessuno»", () => {
+    const g = sosta({ stato: "GIUSTIFICATO" });
+    expect(fraseSoste({ ...base, soste: [g, { ...g, dalle: "15:00" }] })).toBe("Ieri un furgone si è fermato vicino a casa di chi guidava, ma è già giustificato.");
+    expect(fraseSoste({ ...base, soste: [g, { ...g, targa: "BB222BB" }, sosta({ targa: "CC333CC", tipo: "LUNGA" })] })).toBe("Ieri 2 furgoni si sono fermati vicino a casa di chi guidava, ma sono già giustificati. Un furgone ha fatto una sosta lunga altrove.");
+    const passato = { ...base, oggi: "2031-05-20" };
+    expect(fraseSoste({ ...passato, soste: [g] })).toBe("A marzo 2031 ho trovato una sola sosta vicino a casa di chi guidava, già giustificata.");
+    expect(fraseSoste({ ...passato, soste: [g, { ...g, dalle: "15:00" }] })).toBe("A marzo 2031 ho trovato 2 soste vicino a casa di chi guidava, tutte già giustificate.");
+    expect(riassuntoAutisti([g], true)).toBe("una sola sosta vicino a casa, già giustificata");
+    expect(riassuntoAutisti([g, sosta(), sosta({ dalle: "15:00" }), sosta({ tipo: "LUNGA", stato: "GIUSTIFICATO" })], true)).toBe("1 autista vicino a casa, 2 soste (più 1 giustificata)");
+    expect(riassuntoAutisti([sosta({ tipo: "LUNGA" })], true)).toContain("nessuno si è fermato"); expect(riassuntoAutisti([], false)).toBe("di questo mese non lo so dire");
+  });
+  it("mai Amazon e GLS in una cifra sola", () => {
+    const l = (targa: string, station: string) => sosta({ targa, station, tipo: "LUNGA", persona: null, nome: null }), xs = [l("AA", "GLS"), l("BB", "GLS"), l("CC", "DER2")];
+    expect(fraseSoste({ ...base, soste: xs })).toContain("2 furgoni di GLS e 1 di Amazon hanno fatto una sosta lunga altrove.");
+    expect(fraseSoste({ ...base, soste: xs.slice(2) })).toContain("Un furgone di Amazon ha fatto una sosta lunga altrove.");
+    expect(fraseSoste({ ...base, oggi: "2031-05-20", soste: xs })).toContain("Ho trovato anche 2 soste lunghe altrove di GLS e 1 di Amazon.");
+  });
   it("uno zero vale solo per le uscite che il sito può guardare", () => {
     expect(fraseSoste(base)).toBe("Ieri nessuno si è fermato vicino a casa, nelle 12 uscite di cui so chi guidava e dove abita.");
   });
@@ -203,10 +259,11 @@ describe("la frase in testa", () => {
     const x = { ...base, oggi: "2031-05-20" };
     expect(fraseSoste({ ...x, soste: [sosta(), sosta({ dalle: "15:00" }), sosta({ tipo: "LUNGA", targa: "ZZ" })] })).toBe("A marzo 2031 ho trovato 2 soste vicino a casa di chi guidava, di 1 autista, e 1 sosta lunga altrove.");
     expect(fraseSoste({ ...x, soste: [sosta()], giorni: [giorno({ daGuardare: 0, conCasa: 0 })] })).toContain("ho trovato 1 sosta");
+    expect(fraseSoste({ ...x, soste: [sosta({ tipo: "LUNGA" })] })).toBe("A marzo 2031 nessuno si è fermato vicino a casa, nelle 12 uscite di cui so chi guidava e dove abita. Ho trovato anche 1 sosta lunga altrove.");
     expect(fraseSoste(x)).toBe("A marzo 2031 nessuno si è fermato vicino a casa, nelle 12 uscite di cui so chi guidava e dove abita.");
   });
   it("la copertura si dice sempre", () => {
-    expect(fraseCopertura([giorno({}), giorno({ giorno: "2031-03-05", uscite: 60, viste: 24 })])).toBe("Il GPS vede 40 uscite su 100 di questo mese (40%): delle altre non so niente.");
+    expect(fraseCopertura([giorno({}), giorno({ giorno: "2031-03-05", uscite: 60, viste: 24 })])).toBe("Il GPS vede 40 uscite di GLS su 100 di questo mese (40%): delle altre non so niente.");
     expect(fraseCopertura([])).toContain("non lo so");
   });
 });
