@@ -1,5 +1,5 @@
 import { aMese, etichettaMese } from "@/lib/mesi";
-import type { RigaCruscotto, SettimanaRottaMax } from "@/domain/cruscotto";
+import type { MeseFuori, NonAttribuitoMese, RigaCruscotto, SettimanaRottaMax } from "@/domain/cruscotto";
 import { nonLettiInParole, type IdDominio, type StatoCella } from "@/domain/completezza";
 import type { Novita } from "@/lib/novita";
 
@@ -89,10 +89,35 @@ export function riassuntoFatturato(x: { mesePrec: string | null; meseCorr: strin
   return { testo: `${maiuscola(pezzi.join(", "))}.${x.meseCorr && x.controForecast !== null ? ` Rotte di ${mese(x.meseCorr)} contro il forecast: ${perc(x.controForecast)}.` : ""}` };
 }
 
-export function riassuntoCosti(t: Pick<RigaCruscotto, "mezziRotta" | "carbLordo" | "carbNetto" | "persTotRotta">, mesiSenzaPersonale = 0): Riassunto {
+/**
+ * I mesi con le fatture complete che restano fuori dalla media del personale e dei furgoni, e cosa manca (senza ripetere la
+ * station: «DER1: pedaggi», «DVN1: pedaggi» → pedaggi). null = nessuno.
+ */
+export function fraseMesiFuori(fuori: MeseFuori[]): string | null {
+  if (!fuori.length) return null;
+  const cosa = (m: MeseFuori) => { const v = [...new Set(m.mancanti.map((x) => x.replace(/^[^:]+: /, "")))]; return `${mese(m.mese).split(" ")[0]}${v.length ? ` (manca: ${v.join(", ")})` : ""}`; };
+  return `${fuori.length === 1 ? "Un mese resta" : `${fuori.length} mesi restano`} fuori dalla media di personale e furgoni, perché manca qualcosa: ${elenco(fuori.map(cosa))}.`;
+}
+
+/**
+ * I costi che la contabilità scrive senza una station, nei mesi della media: restano scritti, con il loro segno, e non entrano
+ * nel costo per rotta (titolare 15/12/2026: visibili, mai assegnati). null = non ce ne sono.
+ */
+export function fraseNonAttribuito(righe: NonAttribuitoMese[]): string | null {
+  const di = (voce: NonAttribuitoMese["voce"]) => {
+    const xs = righe.filter((r) => r.voce === voce);
+    if (!xs.length) return [];
+    const quali = xs.length === 1 ? mese(xs[0].mese).split(" ")[0] : xs.map((x) => `${mese(x.mese).split(" ")[0]} ${euro(x.importo)}`).join(", ");
+    return [`${voce} ${euro(xs.reduce((t, x) => t + x.importo, 0))} (${quali})`];
+  };
+  const pezzi = [...di("personale"), ...di("furgoni")];
+  return pezzi.length ? `Non attribuito, fuori dal costo per rotta: ${pezzi.join("; ")}. Sono costi registrati senza una station; con il segno meno abbassano la spesa.` : null;
+}
+
+export function riassuntoCosti(t: Pick<RigaCruscotto, "mezziRotta" | "carbLordo" | "carbNetto" | "persTotRotta">, mesiFuori = 0): Riassunto {
   const netto = t.carbNetto === null ? "" : t.carbNetto > 0 ? `, di cui ${euro(t.carbNetto, 2)} a tuo carico` : ", coperto dal rimborso di Amazon";
   return {
-    ...(mesiSenzaPersonale ? { avviso: `Manca il costo del personale di ${mesiSenzaPersonale === 1 ? "un mese" : `${mesiSenzaPersonale} mesi`}.`, tono: "warn" as const } : {}),
+    ...(mesiFuori ? { avviso: `${mesiFuori === 1 ? "Un mese è" : `${mesiFuori} mesi sono`} fuori dalla media: manca un dato.`, tono: "warn" as const } : {}),
     testo: `Per rotta: personale ${euro(t.persTotRotta, 2)}; furgoni ${euro(t.mezziRotta, 2)}; carburante ${euro(t.carbLordo, 2)}${netto}.`,
   };
 }

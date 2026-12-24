@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { riassuntoCapacita, riassuntoCosti, riassuntoFatturato, riassuntoPacco, riassuntoRottaMassima, riassuntoRotte, sottoForecast } from "@/app/(app)/cruscotto/sintesi";
+import { fraseMesiFuori, fraseNonAttribuito, riassuntoCapacita, riassuntoCosti, riassuntoFatturato, riassuntoPacco, riassuntoRottaMassima, riassuntoRotte, sottoForecast } from "@/app/(app)/cruscotto/sintesi";
 import { riassuntoSezioni } from "@/app/(app)/home/sintesi";
 import { riassuntoCarico } from "@/domain/carico";
 
@@ -56,8 +56,16 @@ describe("Cruscotto: le righe chiuse", () => {
   it("costi per rotta: cosa resta a carico e i mesi senza personale", () => {
     const t = { mezziRotta: 30, carbLordo: 9.5, carbNetto: 0.4, persTotRotta: 150 };
     expect(riassuntoCosti(t)).toEqual({ testo: "Per rotta: personale 150,00 €; furgoni 30,00 €; carburante 9,50 €, di cui 0,40 € a tuo carico." });
-    expect(riassuntoCosti({ ...t, carbNetto: -0.1 }, 2)).toEqual({ avviso: "Manca il costo del personale di 2 mesi.", tono: "warn", testo: "Per rotta: personale 150,00 €; furgoni 30,00 €; carburante 9,50 €, coperto dal rimborso di Amazon." });
+    expect(riassuntoCosti({ ...t, carbNetto: -0.1 }, 2)).toEqual({ avviso: "2 mesi sono fuori dalla media: manca un dato.", tono: "warn", testo: "Per rotta: personale 150,00 €; furgoni 30,00 €; carburante 9,50 €, coperto dal rimborso di Amazon." });
     expect(riassuntoCosti({ mezziRotta: null, carbLordo: null, carbNetto: null, persTotRotta: null }).testo).toBe("Per rotta: personale —; furgoni —; carburante —.");
+  });
+  it("costi per rotta: i mesi fuori dalla media e i costi senza una station", () => {
+    expect(fraseMesiFuori([])).toBeNull();
+    expect(fraseMesiFuori([{ mese: "2026-10", mancanti: ["AA1: pedaggi", "BB2: pedaggi", "BB2: carburante"] }])).toBe("Un mese resta fuori dalla media di personale e furgoni, perché manca qualcosa: ottobre (manca: pedaggi, carburante).");
+    expect(fraseMesiFuori([{ mese: "2026-09", mancanti: [] }, { mese: "2026-10", mancanti: ["AA1: pedaggi"] }])).toBe("2 mesi restano fuori dalla media di personale e furgoni, perché manca qualcosa: settembre e ottobre (manca: pedaggi).");
+    expect(fraseNonAttribuito([])).toBeNull();
+    expect(fraseNonAttribuito([{ voce: "furgoni", mese: "2026-09", importo: -900 }, { voce: "personale", mese: "2026-03", importo: -700 }, { voce: "personale", mese: "2026-10", importo: 400 }]))
+      .toBe("Non attribuito, fuori dal costo per rotta: personale -300 € (marzo -700 €, ottobre 400 €); furgoni -900 € (settembre). Sono costi registrati senza una station; con il segno meno abbassano la spesa.");
   });
   it("costo per pacco: quanto resta, o quanto ci rimettiamo", () => {
     const x = { mese: "2026-11", costo: 1.2, ricavo: 1.3, margine: 0.1 };

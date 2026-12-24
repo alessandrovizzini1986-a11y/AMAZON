@@ -77,15 +77,15 @@ describe("Cruscotto: una lettura non riuscita manca, non è zero", () => {
   it("fatture, carburante e contabilità: mancano, e il costo non si prende da una fonte di riserva senza dirlo", async () => {
     st.rotti = new Set(["amazonInvoiceLine.groupBy"]);
     const c = await datiCruscotto(OGGI);
-    expect(c.falliti).toEqual([LETTURE.fatture, LETTURE.carburante]);
+    expect([...c.falliti].sort()).toEqual([LETTURE.fatture, LETTURE.carburante, LETTURE.conto].sort());
     expect([c.totale.fattYtd, c.totale.fattPrec, c.totale.rotteYtd, c.totale.q8Ytd]).toEqual([null, null, null, null]);
     st.rotti = new Set(["consuntivoRiga.groupBy"]); st.v++;
     const d = await datiCruscotto(OGGI);
-    expect([...d.falliti].sort()).toEqual([LETTURE.costoFurgoni, LETTURE.personale].sort());
+    expect([...d.falliti].sort()).toEqual([LETTURE.conto, LETTURE.personale].sort());
     expect(d.totale.mezziRotta).toBeNull(); expect(d.totale.persTotRotta).toBeNull();
     // le fatture dei noleggiatori non lette: niente canoni al loro posto
     st.rotti = new Set(["noleggioFatturaRiga.groupBy"]); st.v++;
-    expect((await datiCruscotto(OGGI)).falliti).toEqual([LETTURE.costoFurgoni]);
+    expect((await datiCruscotto(OGGI)).falliti).toEqual([LETTURE.conto]);
   });
 
   it("il perché di un «—»: non si legge adesso, oppure il dato non c'è", async () => {
@@ -93,7 +93,7 @@ describe("Cruscotto: una lettura non riuscita manca, non è zero", () => {
     const c = await datiCruscotto(OGGI);
     expect(c.totale.rottaMax).toBeNull();
     expect(percheManca(c.falliti, "furgoniLiberi", "Serve il forecast.")).toBe("In questo momento non si legge.");
-    expect(percheManca(c.falliti, "furgoniRotta", "Servono i canoni.")).toBe("Servono i canoni.");
+    expect(percheManca(c.falliti, "furgoniRotta", "Serve un mese completo.")).toBe("Serve un mese completo.");
     // il costo per rotta ha bisogno anche delle rotte in fattura
     for (const n of ["furgoniRotta", "carburanteRotta", "personaleRotta"] as const) expect(percheManca([LETTURE.fatture], n, "Manca.", "non letto")).toBe("non letto");
   });

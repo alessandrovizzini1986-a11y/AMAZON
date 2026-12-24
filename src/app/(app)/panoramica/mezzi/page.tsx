@@ -10,7 +10,8 @@ import { BarreClassifica, BarrePezzi, VediNumeri } from "@/components/panoramica
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
 import { RiconsegneInEvidenza } from "@/components/RiconsegneInEvidenza";
-import { eur, ggmm, meseCorto, meseNome, num, ora, pct } from "../comune";
+import { eur, ggmm, num, ora, pct } from "../comune";
+import { periodoMesi } from "@/lib/mesi";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -37,7 +38,7 @@ export default async function PanoramicaMezziPage() {
   const stretta = [...m.flotta].filter((f) => f.liberi !== null).sort((a, b) => (a.liberi ?? 0) - (b.liberi ?? 0))[0];
   const sotto = m.flotta.filter((f) => (f.liberi ?? 0) < 0);
   const quotaMezzi = m.mezziRotta !== null && m.fattRottaMezzi ? (m.mezziRotta / m.fattRottaMezzi) * 100 : null;
-  const periodoMezzi = m.mesiMezzi.length ? (m.mesiMezzi.length === 1 ? meseNome(m.mesiMezzi[0]) : `${meseCorto(m.mesiMezzi[0])}–${meseCorto(m.mesiMezzi.at(-1)!)}`) : undefined;
+  const periodoMezzi = periodoMesi(m.mesiMezzi, true) || undefined;
   const totNol = m.perNoleggiatore.reduce((a, n) => a + n.mezzi, 0);
   // sostitutivi che prendono il posto di un mezzo segnato in officina: solo questi entrano nel numero
   const alPosto = m.totale.alPosto ?? 0, altriSostitutivi = (m.totale.sostitutivi ?? 0) - alPosto;
@@ -56,9 +57,9 @@ export default async function PanoramicaMezziPage() {
         {conForecast && <NumeroGrande etichetta="Liberi nel giorno più pieno" valore={num(m.totale.liberi)} info={m.totale.liberi !== null ? { stato: "stima", periodo: m.settimaneRottaMax.length ? `da oggi, settimane ${m.settimaneRottaMax.map((w) => w.week).join(", ")}` : undefined, fonte: "forecast e Mezzi" } : { stato: "mancante", nota: perRotte === null ? "L'elenco dei mezzi non si è letto." : percheManca(d.falliti, "furgoniLiberi", "Serve il forecast delle prossime settimane.") }}
           sotto={stretta ? <>La più stretta: {stretta.ds}, {num(stretta.liberi)} {(stretta.liberi ?? 0) < 0 ? "(non bastano)" : stretta.liberi === 1 ? "libero" : "liberi"}</> : undefined} href={titolare ? "/cruscotto#cap" : "/fatture-amazon/forecast/storico#furgoni"} vai="Apri la capacità"
           guida={<Guida cosa="Quanti furgoni restano liberi, sommando le station, nel giorno più pieno di ognuna, da oggi e per le prossime settimane." da="Forecast e Mezzi" come="Furgoni che possono uscire meno la rotta massima del forecast, station per station, poi sommati (come nel Cruscotto). I giorni già passati di questa settimana non contano. Negativo = i furgoni non bastano." perche="Dice se servono altri furgoni, o se se ne possono restituire." />} />}
-        {titolare && <><NumeroGrande etichetta="Costo dei furgoni per rotta" valore={eur(m.mezziRotta, 2)} info={m.mezziRotta !== null ? { stato: m.daContabilita ? "definitivo" : "stima", periodo: periodoMezzi, fonte: m.daContabilita ? "contabilità" : "canoni dell'anagrafica" } : { stato: "mancante", nota: percheManca(d.falliti, "furgoniRotta", "Servono i canoni o la contabilità di almeno un mese pieno.") }}
+        {titolare && <><NumeroGrande etichetta="Costo dei furgoni per rotta" valore={eur(m.mezziRotta, 2)} info={m.mezziRotta !== null ? { stato: m.mesiMezziStimati.length ? "stima" : "definitivo", periodo: periodoMezzi, fonte: m.mesiMezziStimati.length ? (m.mesiMezziStimati.length < m.mesiMezzi.length ? `contabilità, e canoni in ${periodoMesi(m.mesiMezziStimati)}` : "canoni dell'anagrafica") : "contabilità" } : { stato: "mancante", nota: percheManca(d.falliti, "furgoniRotta", "Serve almeno un mese con tutte le fatture e tutte le voci di costo.") }}
           sotto={quotaMezzi !== null ? <>{pct(quotaMezzi)} del fatturato per rotta degli stessi mesi</> : undefined} href="/cruscotto#cos" vai="Apri i costi per rotta"
-          guida={<Guida cosa="Quanto costano i furgoni per ogni rotta fatturata." da="Conto economico e fatture Amazon" come="Noleggi, lavaggi e servizi, danni e multe dei mesi pieni ÷ rotte fatturate degli stessi mesi. Dove c'è la contabilità vale quella, altrimenti i canoni dell'anagrafica." perche="Furgoni fermi o in più alzano questo numero." />} />
+          guida={<Guida cosa="Quanto costano i furgoni per ogni rotta fatturata." da="Conto economico e fatture Amazon" come="Noleggi, lavaggi e servizi, danni e multe ÷ rotte fatturate degli stessi mesi. I mesi sono quelli di «Quanto costa una rotta» (fatture complete e nessuna voce di costo che manca). Dove c'è la contabilità vale quella, altrimenti i canoni dell'anagrafica." perche="Furgoni fermi o in più alzano questo numero." />} />
         <NumeroGrande etichetta="Carburante per rotta, dopo il rimborso" valore={eur(m.carbNetto, 2)} info={m.carbNetto !== null ? { stato: "parziale", periodo: m.carbFinoAl ? `fino al ${ggmm(m.carbFinoAl)}` : undefined, fonte: "Q8 e fatture Amazon" } : { stato: "mancante", nota: percheManca(d.falliti, "carburanteRotta", "Servono rifornimenti Q8 e fatture degli stessi giorni.") }}
           sotto={<>Speso {eur(m.carbLordo, 2) ?? "—"} per rotta, prima del rimborso di Amazon</>} href="/fatture-amazon/carburante" vai="Apri Carburante e km"
           guida={<Guida cosa="Quanto carburante resta a nostro carico per ogni rotta, dopo il rimborso al km di Amazon." da="Carburante e km" come="(Spesa Q8 − rimborso carburante in fattura) ÷ rotte, solo sui giorni che hanno sia la fattura sia i rifornimenti. Negativo = il rimborso copre più della spesa." perche="Dice se il rimborso di Amazon basta." />} /></>}

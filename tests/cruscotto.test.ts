@@ -15,6 +15,7 @@ const base: Ingresso = {
   forecast: [{ ds: "PROVA1", data: "2030-11-05", rotte: 45 }, { ds: "PROVA1", data: "2030-11-12", rotte: 15 }, { ds: "PROVA1", data: "2030-11-28", rotte: 99 }],
   picchi: [{ ds: "PROVA1", settimana: "2030-12-01", week: 49, picco: 30, parziale: false }, { ds: "PROVA1", settimana: "2030-12-08", week: 50, picco: 42, parziale: false }, { ds: "PROVA2", settimana: "2030-12-01", week: 49, picco: 20, parziale: false }, { ds: "PROVA2", settimana: "2030-12-08", week: 50, picco: 5, parziale: false }],
   personale: [{ mese: "2030-10", pop: "SIC", ds: "PROVA1", importo: 15000, fonte: "consuntivo" }, { mese: "2030-10", pop: "STD", ds: "PROVA1", importo: 7500, fonte: "stima" }, { mese: "2030-11", pop: "SIC", ds: "PROVA1", importo: 99999, fonte: "stima" }, { mese: "2030-11", pop: "STD", ds: "PROVA1", importo: 99999, fonte: "stima" }],
+  mesiCosti: ["2030-10"], // i mesi buoni di «Quanto costa una rotta»: li decide il Conto economico, non il Cruscotto
   flotta: { PROVA1: { attivi: 35, officina: 3, sostitutivi: 2 }, PROVA2: { attivi: 10, officina: 0, sostitutivi: 0 } },
   sic: { PROVA1: 12, PROVA2: 4 }, std: { PROVA1: 20 },
 };
@@ -45,12 +46,12 @@ describe("cruscotto", () => {
     expect(p1.carbLordo).toBe(22.5);
     expect(p1.carbNetto).toBe(0.9);
   });
-  it("personale per rotta solo sui mesi completi", () => {
+  it("personale per rotta solo sui mesi della media", () => {
     expect(c.mesiPersonale).toEqual(["2030-10"]);
     expect(p1.rottePers).toBe(150);
     expect([p1.persSicRotta, p1.persStdRotta, p1.persTotRotta]).toEqual([100, 50, 150]);
     expect(c.fontiPersonale).toEqual(["SIC consuntivo", "STD stima"]);
-    expect(c.mesiSenzaPersonale).toEqual([]);
+    expect(c.mesiFuori).toEqual([]);
   });
   it("capacità: rotta massima e furgoni liberi", () => {
     expect(p1.rottaMax).toMatchObject({ valore: 42, week: 50 });
@@ -66,26 +67,35 @@ describe("cruscotto", () => {
     expect(senza.righe[0].rottaMax!.valore).toBe(42); expect(senza.totale.rottaMax).toBeNull(); expect(senza.totale.furgoniLiberi).toBeNull();
     expect(c.totale.sic).toBe(16);
   });
-  it("furgoni per rotta sui mesi completi e rotta massima settimana per settimana", () => {
-    const m = cruscotto({ ...base, mezzi: [{ mese: "2030-09", ds: "PROVA1", importo: 900 }, { mese: "2030-10", ds: "PROVA1", importo: 6000 }, { mese: "2030-11", ds: "PROVA1", importo: 6000 }, { mese: "2030-12", ds: "PROVA1", importo: 6000 }] });
-    expect(m.mesiMezzi).toEqual(["2030-10", "2030-11"]); // settembre ha i canoni incompleti, dicembre non ha fatture
-    expect(m.righe[0].mezzi).toBe(9200); // ottobre intero + novembre per 16 giorni su 30
-    expect(m.righe[0].mezziRotta).toBe(46); // ÷ 200 rotte
-    const vecchi = cruscotto({ ...base, mezzi: [{ mese: "2030-10", ds: "PROVA1", importo: 3000 }, { mese: "2030-11", ds: "PROVA1", importo: 6000 }] });
-    expect(vecchi.mesiMezzi).toEqual(["2030-11"]);
-    expect(vecchi.righe[0].mezziRotta).toBe(64); // 3200 ÷ 50 rotte di novembre
-    expect(c.righe[0].mezziRotta).toBeNull();
+  it("rotta massima settimana per settimana", () => {
     expect(c.rotteMax.map((w) => [w.week, w.perDs.PROVA1?.valore, w.perDs.PROVA2?.valore, w.totale])).toEqual([[49, 30, 20, 50], [50, 42, 5, 47]]);
   });
-  it("i costi della contabilità contano sempre nei mesi completi, anche se non ripartiti su una station", () => {
-    const m = cruscotto({ ...base, mezzi: [{ mese: "2030-10", ds: "PROVA1", importo: 3000, certo: true }, { mese: "2030-10", ds: "", importo: 600, certo: true }, { mese: "2030-11", ds: "PROVA1", importo: 9000, certo: true }],
+  // titolare 24/12/2026: personale e furgoni per rotta con gli stessi mesi e le stesse righe di «Quanto costa una rotta»
+  it("furgoni e personale per rotta: gli stessi mesi per tutte le station, interi, e il totale è la somma delle station", () => {
+    const m = cruscotto({ ...base, mesiCosti: ["2030-10", "2030-11"], personale: [...base.personale!, { mese: "2030-10", pop: "SIC", ds: "PROVA2", importo: 2500, fonte: "consuntivo" }],
+      mezzi: [{ mese: "2030-09", ds: "PROVA1", importo: 900 }, { mese: "2030-10", ds: "PROVA1", importo: 3000, certo: true }, { mese: "2030-11", ds: "PROVA1", importo: 6000 }, { mese: "2030-10", ds: "PROVA2", importo: 1000, certo: true }] });
+    expect(m.mesiMezzi).toEqual(["2030-10", "2030-11"]); expect(m.mesiPersonale).toEqual(m.mesiMezzi); expect(m.mesiMezziStimati).toEqual(["2030-11"]);
+    expect([m.righe[0].mezzi, m.righe[0].rotteMezzi, m.righe[0].mezziRotta]).toEqual([9000, 200, 45]); // mesi interi: niente quote di giorni
+    expect([m.totale.mezzi, m.totale.rotteMezzi, m.totale.rottePers]).toEqual([10000, 225, 225]);
+    expect(m.totale.mezziRotta).toBe(44.44);
+    expect(m.totale.persSic).toBe(117499);
+    expect(c.righe[0].mezziRotta).toBeNull(); // il costo dei furgoni non c'è
+  });
+  it("i costi senza una station restano scritti e non entrano nella media", () => {
+    const na = [{ voce: "furgoni" as const, mese: "2030-10", importo: -600 }, { voce: "personale" as const, mese: "2030-10", importo: 1700 }, { voce: "furgoni" as const, mese: "2030-11", importo: 50 }];
+    const m = cruscotto({ ...base, nonAttribuito: na, mezzi: [{ mese: "2030-10", ds: "PROVA1", importo: 3000, certo: true }, { mese: "2030-10", ds: "", importo: -600, certo: true }],
       personale: [{ mese: "2030-10", pop: "SIC", ds: "PROVA1", importo: 15000, fonte: "contabilità" }, { mese: "2030-10", pop: "SIC", ds: "", importo: 1700, fonte: "contabilità" }, { mese: "2030-10", pop: "STD", ds: "PROVA1", importo: 7500, fonte: "contabilità" }] });
-    expect(m.mesiMezzi).toEqual(["2030-10"]); // novembre non è completo
-    expect(m.righe[0].mezziRotta).toBe(20);
-    expect(m.totale.mezzi).toBe(3600); // nel totale entra anche la quota non ripartita
-    expect(m.totale.persSic).toBe(16700);
-    expect(m.righe[0].persSic).toBe(15000);
+    expect([m.righe[0].mezzi, m.totale.mezzi]).toEqual([3000, 3000]);
+    expect([m.righe[0].persSic, m.totale.persSic]).toEqual([15000, 15000]);
     expect(m.fontiPersonale).toEqual(["SIC contabilità", "STD contabilità"]);
+    expect(m.nonAttribuito).toEqual(na.slice(0, 2)); // solo i mesi della media
+  });
+  it("un mese con le fatture complete ma senza una voce resta fuori, e si dice cosa manca; senza Conto economico i numeri mancano", () => {
+    const m = cruscotto({ ...base, mesiCosti: [], mancanoAiMesi: { "2030-10": ["PROVA1: pedaggi"] } });
+    expect(m.mesiFuori).toEqual([{ mese: "2030-10", mancanti: ["PROVA1: pedaggi"] }]);
+    expect([m.totale.persTotRotta, m.totale.mezziRotta]).toEqual([null, null]);
+    const n = cruscotto({ ...base, mesiCosti: null, mezzi: null });
+    expect([n.totale.persTotRotta, n.totale.mezziRotta, n.mesiFuori]).toEqual([null, null, []]);
   });
   it("senza dati non si rompe", () => {
     const v = cruscotto({ ...base, fatture: [], q8: [], forecast: [], picchi: [], personale: [] });

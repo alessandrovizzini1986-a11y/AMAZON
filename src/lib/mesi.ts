@@ -6,6 +6,15 @@ export const etichettaMese = (m: string) => `${MESI_NOMI[Number(m.slice(5, 7)) -
 /** Il mese dentro una frase: «a novembre 2026», «ad aprile 2026». */
 export const aMese = (m: string) => { const n = etichettaMese(m).toLowerCase(); return `${n.startsWith("a") ? "ad" : "a"} ${n}`; };
 
+/** I mesi contati davvero, in parole: «gennaio–novembre»; con un mese saltato «gennaio–settembre e novembre». `corto`: «gen–nov». */
+export function periodoMesi(mesi: readonly string[], corto = false): string {
+  const tratti: string[][] = [];
+  for (const m of [...mesi].sort()) { const t = tratti.at(-1); if (t && meseSpostato(t.at(-1)!, 1) === m) t.push(m); else tratti.push([m]); }
+  const nome = (m: string) => { const n = MESI_NOMI[Number(m.slice(5, 7)) - 1].toLowerCase(); return corto && mesi.length > 1 ? n.slice(0, 3) : n; };
+  const pezzi = tratti.map((t) => (t.length === 1 ? nome(t[0]) : `${nome(t[0])}–${nome(t.at(-1)!)}`));
+  return pezzi.length > 1 ? `${pezzi.slice(0, -1).join(", ")} e ${pezzi.at(-1)}` : pezzi[0] ?? "";
+}
+
 export function meseSpostato(m: string, n: number): string {
   const [a, b] = m.split("-").map(Number);
   const t = a * 12 + (b - 1) + n;

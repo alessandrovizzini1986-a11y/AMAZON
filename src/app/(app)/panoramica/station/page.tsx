@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Guida } from "@/components/Guida";
-import { etichettaMese } from "@/lib/mesi";
+import { etichettaMese, periodoMesi } from "@/lib/mesi";
 import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { NOME_VOCE, costiDaDisegnare, mesePieno, partiCosto, posto, postoScritto, ultimiPieni, variazionePct } from "@/domain/panoramica";
@@ -11,7 +11,7 @@ import { BarraParti, BarrePezzi, LineeMese, StrisciaConfronto, VediNumeri, type 
 import { fmt, type Formato } from "@/components/panoramica/formati";
 import { COLORI } from "@/components/panoramica/colori";
 import { NumeroGrande, Porte, Riquadro, Testa, Variazione } from "@/components/panoramica/Pezzi";
-import { eur, ggmm, infoMese, margineScritto, meseCorto, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
+import { eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime } from "../comune";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -106,8 +106,8 @@ export default async function PanoramicaStationPage({ searchParams }: { searchPa
   const idSt = d.idStation[ds];
   const conto = (mese?: string | null) => `/conto-economico?${mese ? `mese=${mese}&` : ""}ds=${ds}`;
   const hrefMezzi = idSt ? `/vehicles?station=${idSt}` : "/vehicles";
-  const periodoPers = d.persone.mesiPersonale.length ? (d.persone.mesiPersonale.length === 1 ? meseNome(d.persone.mesiPersonale[0]) : `${meseCorto(d.persone.mesiPersonale[0])}–${meseCorto(d.persone.mesiPersonale.at(-1)!)}`) : undefined;
-  const periodoMezzi = d.mezzi.mesiMezzi.length ? (d.mezzi.mesiMezzi.length === 1 ? meseNome(d.mezzi.mesiMezzi[0]) : `${meseCorto(d.mezzi.mesiMezzi[0])}–${meseCorto(d.mezzi.mesiMezzi.at(-1)!)}`) : undefined;
+  const periodoPers = periodoMesi(d.persone.mesiPersonale, true) || undefined;
+  const periodoMezzi = periodoMesi(d.mezzi.mesiMezzi, true) || undefined;
   const cpp = s.costoPaccoDs[ds] ?? null;
 
   // dove sta la station tra le altre: una riga per misura, tutte le station sulla stessa linea

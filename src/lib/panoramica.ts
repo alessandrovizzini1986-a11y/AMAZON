@@ -154,7 +154,7 @@ async function calcola(oggi: string) {
       flotta, totale: { attivi: c.totale.flotta.attivi, alPosto: alPosto(c.totale.flotta), sostitutivi: c.totale.flotta.sostitutivi, officina: c.totale.flotta.officina, disponibili: c.totale.flotta.totale, liberi: c.totale.furgoniLiberi },
       gls: { ...c.gls.flotta, disponibili: c.gls.flotta.totale }, perNoleggiatore,
       scadenze: scadenze.filter((s) => s.scadenza <= fine8).map((s) => ({ tipo: s.tipo, scadenza: s.scadenza, station: s.station, passata: s.scadenza < oggi })),
-      mezziRotta: c.totale.mezziRotta, fattRottaMezzi: c.totale.fattRottaMezzi, mesiMezzi: c.mesiMezzi, daContabilita: c.mezziDaContabilita,
+      mezziRotta: c.totale.mezziRotta, fattRottaMezzi: c.totale.fattRottaMezzi, mesiMezzi: c.mesiMezzi, mesiMezziStimati: c.mesiMezziStimati,
       carbLordo: c.totale.carbLordo, carbNetto: c.totale.carbNetto, carbFinoAl: c.totale.carbFinoAl,
       settimaneRottaMax: c.rotteMax.map((w) => ({ week: w.week, settimana: w.settimana, totale: w.totale, parziale: w.parziale })),
     },

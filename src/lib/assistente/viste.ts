@@ -276,7 +276,7 @@ export const VISTE: Vista[] = [
         rotte_anno: r.rotteYtd, rotte_mese_in_corso: r.rotteCorr, rotte_forecast: r.rotteForecast,
         carburante_lordo_per_rotta: r.carbLordo, carburante_netto_per_rotta: r.carbNetto, pagato_q8_eur: r.q8Ytd, rimborso_amazon_eur: r.rimborsoYtd,
         furgoni_per_rotta: r.mezziRotta, personale_sic_per_rotta: r.persSicRotta, personale_std_per_rotta: r.persStdRotta, personale_totale_per_rotta: r.persTotRotta,
-        nota: `personale sui mesi ${c.mesiPersonale.join(", ")}; furgoni sui mesi ${c.mesiMezzi.join(", ")}`,
+        nota: `personale e furgoni per rotta sui mesi ${c.mesiPersonale.join(", ") || "—"} (gli stessi di «Quanto costa una rotta»)`,
       }));
     },
   },

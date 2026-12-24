@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nomeVoceRotta, meseBuono, perRotta, periodo, totaleCosti, type MeseCosti } from "@/domain/conto/perRotta";
+import { nomeVoceRotta, meseAmazon, meseBuono, perRotta, periodo, totaleCosti, type MeseCosti } from "@/domain/conto/perRotta";
+import { rigaConto, type Completezza, type RigaConto } from "@/domain/conto/economico";
 import { eEnergiaElettrica } from "@/domain/consuntivo/completo";
 
 const mese = (x: Partial<MeseCosti> & { mese: string }): MeseCosti => ({ rotte: 1000, intero: true, ricavi: 400_000, costi: { personale: 250_000, furgoni: 60_000, carburante: 18_000, elettricita: 600, pedaggi: 400, parcheggi: 0, altri: 5_000 }, elettriche: 100, normali: 900, mancanti: [], stime: [], ...x });
@@ -65,5 +66,20 @@ describe("costi per rotta (Amazon e GLS)", () => {
     expect(nomeVoceRotta("pedaggi", "amazon")).toBe("Pedaggi e Area C");
     expect(nomeVoceRotta("pedaggi", "gls")).toBe("Pedaggi");
     expect(nomeVoceRotta("furgoni", "amazon")).toBe(nomeVoceRotta("furgoni", "gls"));
+  });
+});
+
+describe("un mese di Amazon dal Conto economico (Quanto costa una rotta e Cruscotto)", () => {
+  const f = (valore: number | null) => ({ valore, fonte: "prova" });
+  const riga = (x: { ricavi?: number | null; pedaggi?: number | null; completezza?: Completezza }): RigaConto => rigaConto("Amazon", f(x.ricavi === undefined ? 400_000 : x.ricavi), { personale: f(250_000), mezzi: f(60_000), carburante: f(18_000), pedaggi: f(x.pedaggi === undefined ? 400 : x.pedaggi), parcheggi: f(0), altri: f(null) });
+  const con = (r: RigaConto, completezza: Completezza): RigaConto => ({ ...r, completezza });
+  const ok: Completezza = { stato: "stima", ricaviFinoAl: null, mancanti: [], stime: ["personale (stima)"] };
+  it("buono solo con le fatture di tutto il mese e nessuna voce che manca", () => {
+    const m = meseAmazon("2031-03", con(riga({}), ok), 1000)!;
+    expect(meseBuono(m)).toBe(true); expect(m.costi.furgoni).toBe(60_000); expect("altri" in m.costi).toBe(false);
+    expect(meseBuono(meseAmazon("2031-03", con(riga({}), { ...ok, stato: "parziale", ricaviFinoAl: "2031-03-15" }), 1000)!)).toBe(false);
+    expect(meseBuono(meseAmazon("2031-03", con(riga({ pedaggi: null }), { ...ok, stato: "mancante", mancanti: ["DER1: pedaggi"] }), 1000)!)).toBe(false);
+    expect(meseBuono(meseAmazon("2031-03", con(riga({}), ok), 0)!)).toBe(false);
+    expect(meseAmazon("2031-03", riga({ ricavi: null }), 0)).toBeNull();
   });
 });

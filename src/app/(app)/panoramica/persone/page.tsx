@@ -1,5 +1,5 @@
 import { Guida } from "@/components/Guida";
-import { MESI_NOMI } from "@/lib/mesi";
+import { MESI_NOMI, periodoMesi } from "@/lib/mesi";
 import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { LETTURE, percheManca } from "@/domain/cruscotto";
@@ -31,7 +31,7 @@ export default async function PanoramicaPersonePage() {
   const necessariDi = (ds: string) => { const m = p.mancano.find((x) => x.ds === ds); return m && m.mancano !== null ? m.necessari : null; };
   const ultimaBusta = p.inBusta.at(-1);
   const quotaPers = p.persTotRotta !== null && p.fattRottaPers ? (p.persTotRotta / p.fattRottaPers) * 100 : null;
-  const periodoPers = p.mesiPersonale.length ? (p.mesiPersonale.length === 1 ? meseNome(p.mesiPersonale[0]) : `${meseCorto(p.mesiPersonale[0])}–${meseCorto(p.mesiPersonale.at(-1)!)}`) : undefined;
+  const periodoPers = periodoMesi(p.mesiPersonale, true) || undefined;
   const rinnovi = p.mancano.reduce((a, m) => a + m.rinnovi, 0);
   const frase = `${inForza === null ? "In questo momento non riesco a contare tutte le persone in forza." : `Oggi sono in forza ${num(inForza)} persone su Amazon: ${num(p.sic)} dipendenti e ${num(p.std)} somministrati.`}${conDato.length ? (mancanoTot > 0 ? ` Per le rotte previste ne mancano ${num(mancanoTot)}, anche rinnovando tutti i contratti in scadenza${peggio ? `: il buco più grande è a ${peggio.ds}` : ""}.` : ` Bastano per le rotte previste nelle prossime settimane${rinnovi > 0 ? `, ma solo rinnovando almeno ${num(rinnovi)} contratti STD in scadenza` : ""}.`) : ""}`;
 
@@ -51,9 +51,9 @@ export default async function PanoramicaPersonePage() {
         <NumeroGrande etichetta="Contratti che finiscono in 8 settimane" valore={d.carico.length ? num(p.stdInScadenza + p.sicInScadenza) : null} info={d.carico.length ? { stato: "definitivo", periodo: "prossime 8 settimane", fonte: "file dell'agenzia e organico HR" } : { stato: "mancante" }}
           sotto={d.carico.length ? <>{num(p.stdInScadenza)} STD a fine contratto · {num(p.sicInScadenza)} SIC a termine</> : undefined} href="/home#carico" vai="Apri il carico delle scadenze"
           guida={<Guida cosa="I contratti che scadono nelle prossime 8 settimane: somministrati a fine contratto e dipendenti a tempo determinato." da="Da fare" come="Date di fine del file dell'agenzia e scadenze dei contratti a termine dell'organico HR." perche="Sono decisioni da prendere prima della data: rinnovare o no." />} />
-        <NumeroGrande etichetta="Costo del personale per rotta" valore={eur(p.persTotRotta, 2)} info={p.persTotRotta !== null ? { stato: p.fontiPersonale.some((f) => /stima/i.test(f)) ? "stima" : "definitivo", periodo: periodoPers, fonte: p.fontiPersonale.join(", ") } : { stato: "mancante", nota: percheManca(d.falliti, "personaleRotta", "Serve almeno un mese pieno con il costo di SIC e STD.") }}
+        <NumeroGrande etichetta="Costo del personale per rotta" valore={eur(p.persTotRotta, 2)} info={p.persTotRotta !== null ? { stato: p.fontiPersonale.some((f) => /stima/i.test(f)) ? "stima" : "definitivo", periodo: periodoPers, fonte: p.fontiPersonale.join(", ") } : { stato: "mancante", nota: percheManca(d.falliti, "personaleRotta", "Serve almeno un mese con tutte le fatture e tutte le voci di costo.") }}
           sotto={<>{quotaPers !== null ? <>{pct(quotaPers)} del fatturato per rotta · </> : null}SIC {eur(p.persSicRotta, 2) ?? "—"} · STD {eur(p.persStdRotta, 2) ?? "—"}</>} href="/cruscotto#cos" vai="Apri i costi per rotta"
-          guida={<Guida cosa="Quanto costa il personale per ogni rotta fatturata, nei mesi pieni dell'anno." da="Conto economico e fatture Amazon" come="Costo di SIC e STD dei mesi pieni ÷ rotte fatturate degli stessi mesi. La percentuale è sul fatturato per rotta degli stessi mesi." perche="Il personale è la voce più grande: qui si vede se pesa di più o di meno." />} />
+          guida={<Guida cosa="Quanto costa il personale per ogni rotta fatturata, nei mesi pieni dell'anno." da="Conto economico e fatture Amazon" come="Costo di SIC e STD ÷ rotte fatturate degli stessi mesi. I mesi sono quelli di «Quanto costa una rotta»: fatture complete e nessuna voce di costo che manca. La percentuale è sul fatturato per rotta degli stessi mesi." perche="Il personale è la voce più grande: qui si vede se pesa di più o di meno." />} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
