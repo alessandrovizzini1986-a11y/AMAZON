@@ -11,7 +11,7 @@ const it = (m: string) => m.split("-").reverse().join("/");
 const gm = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}` : "—");
 const eur = (v: number) => `${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const pl = (n: number, uno: string, piu: string) => `${n.toLocaleString("it-IT")} ${n === 1 ? uno : piu}`;
-const DA = "il conto del MOG che il sito salva da solo a ogni controllo delle presenze (settimanale e di fine mese) e le righe «INTEGRAZIONE MOG» dell'ADIT di Adecco";
+const DA = "il conto del MOG che il sito salva da solo a ogni controllo delle presenze dell'ufficio (Verifica tracking, settimanale e di fine mese) e le righe «INTEGRAZIONE MOG» dell'ADIT di Adecco";
 
 /**
  * Integrazioni MOG: il conto del sito contro la fattura di Adecco, mese per mese e persona per persona, e chi è a rischio
@@ -49,8 +49,8 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
             <TabellaCorta righe={pr.righe.length}><div className="overflow-x-auto">
               <table className="table text-sm" data-tabella-intera>
                 <thead><tr>
-                  <ThSpiegato cosa="la station" da="il conto del MOG dell'ultimo controllo di fine mese">Station</ThSpiegato>
-                  <ThSpiegato cosa="il somministrato" da="il conto del MOG dell'ultimo controllo di fine mese">Persona</ThSpiegato>
+                  <ThSpiegato cosa="la station" da="il conto del MOG dell'ultima Verifica tracking dell'ufficio, o dell'ultimo controllo di fine mese">Station</ThSpiegato>
+                  <ThSpiegato cosa="il somministrato" da="il conto del MOG dell'ultima Verifica tracking dell'ufficio, o dell'ultimo controllo di fine mese">Persona</ThSpiegato>
                   <ThSpiegato cosa="sotto MOG = meno ore del monte ore; zero ore = contratto attivo e nessuna riga nel tracking" da="il conto del MOG">Stato</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="le ore che mancano al monte ore del mese" come="monte ore meno ore del tracking (lavoro e assenze)" da="il conto del MOG">Ore mancanti</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="quanto Adecco addebita se il tracking parte così" come="ore mancanti × tariffa Standard" da="il conto del MOG e l'ultimo ADIT">Se parte così</ThSpiegato>
@@ -60,7 +60,7 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
               </table>
             </div></TabellaCorta>
           )}
-        </>) : <p className="text-sm text-ink-muted">Nessun mese chiuso in attesa di fattura. Il prossimo compare qui da solo quando fai il controllo di fine mese delle presenze: prima di mandare i tracking dice chi è sotto il monte ore.</p>}
+        </>) : <p className="text-sm text-ink-muted">Nessun mese chiuso in attesa di fattura. Il prossimo compare qui da solo quando fai la Verifica tracking fino all&apos;ultimo giorno del mese, o il controllo di fine mese: prima di mandare i tracking dice chi è sotto il monte ore.</p>}
       </div>
 
       <div id="mog-rischio" className="scroll-mt-28">
@@ -71,8 +71,8 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
             <TabellaCorta righe={r.righe.length}><div className="overflow-x-auto">
               <table className="table text-sm" data-tabella-intera>
                 <thead><tr>
-                  <ThSpiegato cosa="la station" da="il conto del MOG dell'ultimo controllo settimanale">Station</ThSpiegato>
-                  <ThSpiegato cosa="il somministrato" da="il conto del MOG dell'ultimo controllo settimanale">Persona</ThSpiegato>
+                  <ThSpiegato cosa="la station" da="il conto del MOG dell'ultima Verifica tracking dell'ufficio, o dell'ultimo controllo settimanale">Station</ThSpiegato>
+                  <ThSpiegato cosa="il somministrato" da="il conto del MOG dell'ultima Verifica tracking dell'ufficio, o dell'ultimo controllo settimanale">Persona</ThSpiegato>
                   <ThSpiegato cosa="a rischio = la proiezione a fine mese resta sotto il monte ore; zero ore = contratto attivo e nessuna ora nel tracking" da="il conto del MOG">Stato</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="le ore che mancano al monte ore, secondo la proiezione" come="monte ore del mese meno le ore previste a fine mese" da="il conto del MOG">Ore mancanti</ThSpiegato>
                   <ThSpiegato className="text-right" cosa="quanto Adecco fatturerebbe di integrazione" come="ore mancanti × tariffa Standard" da="il conto del MOG e l'ultimo ADIT">Stima</ThSpiegato>
@@ -82,7 +82,7 @@ export async function SezioneMog({ mese }: { mese: string | null }) {
               </table>
             </div></TabellaCorta>
           )}
-        </>) : <p className="text-sm text-ink-muted">Per {it(oggi.slice(0, 7))} il sito non ha ancora un conto del MOG: si salva da solo al primo controllo settimanale delle presenze fatto con i tracking STD del mese.</p>}
+        </>) : <p className="text-sm text-ink-muted">Per {it(oggi.slice(0, 7))} il sito non ha ancora un conto del MOG: si salva da solo quando l&apos;ufficio fa la Verifica tracking con i tracking dei somministrati del mese.</p>}
       </div>
       <h3 className="mb-1 mt-5 text-sm font-bold">Dopo la fattura: mese per mese</h3>
       <div className="overflow-x-auto">

@@ -119,6 +119,11 @@ export function ultimoGiornoCompilato(lavoratori: Pick<Lavoratore, "giorni">[]):
   return max;
 }
 
+/** Ultimo giorno, fino a `finoA` compreso, con ore di lavoro di qualcuno: ferie e assenze scritte in anticipo non contano. */
+export function ultimoGiornoLavorato(lavoratori: readonly Lavoratore[], finoA: string): string | null {
+  return lavoratori.flatMap((l) => Object.keys(l.giorni).filter((d) => d <= finoA && oreLavoro(l, d) > 0)).reduce<string | null>((max, d) => (!max || d > max ? d : max), null);
+}
+
 /** Tracking compilato solo in parte: manca più di un giorno alla fine del mese (AAAA-MM). */
 export function trackingIncompleto(fino: string | null, mese: string): boolean {
   if (!fino) return true;

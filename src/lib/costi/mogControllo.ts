@@ -62,7 +62,7 @@ export async function rischioMogMese(mese: string) {
 /**
  * Prima della fattura (il punto che interessa al titolare, 20/12/2026): l'ultimo mese chiuso di cui Adecco non ha ancora
  * mandato l'ADIT. Chi è sotto il monte ore lì si può ancora sistemare nel tracking (ferie o assenze non giustificate nei
- * giorni vuoti) prima di mandarlo; dopo, Adecco lo addebita. Le righe vengono dal conto dell'ultimo Fine mese.
+ * giorni vuoti) prima di mandarlo; dopo, Adecco lo addebita. Le righe vengono dall'ultimo conto salvato (Fine mese, o Verifica tracking dell'ufficio).
  */
 export async function mogPrimaDellInvio(mese: string) {
   const esiti = await esitiDelMese(mese);

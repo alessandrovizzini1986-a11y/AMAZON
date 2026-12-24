@@ -135,8 +135,8 @@ export const meseDelleVerifiche = (x: { oreSalvate: OreSalvate; zucchettiSalvato
 /**
  * Presenze: gli stessi passi delle schede (file, verifica, fine mese). Il fine mese sono due fatti diversi: le ore salvate
  * (14 combinazioni, come il semaforo e i solleciti) e il controllo con Zucchetti salvato. La verifica è fatta solo se quelle
- * salvate, messe insieme, coprono tutte le station fino al giorno che serve (`verificheSalvate`): quella di un operations vale per le sue. Il controllo settimanale è
- * facoltativo, ma le anomalie ancora aperte di uno salvato si vedono sempre.
+ * salvate, messe insieme, coprono tutte le station fino al giorno che serve (`verificheSalvate`): quella di un operations vale per le sue. Il controllo settimanale
+ * non è un passo: serve a guardare i giorni uno per uno, e le risposte delle station stanno solo nella verifica (titolare 24/12/2026).
  */
 export function percorsoPresenze(x: {
   /** il mese di cui si guardano i file e la verifica (`meseDelleVerifiche`) */ mese: string; stations: readonly string[];
@@ -144,10 +144,9 @@ export function percorsoPresenze(x: {
   /** le verifiche salvate del mese che contano (`verificheSalvate`) */ verifiche: { stations: readonly string[]; ultima: string | null; finoA: string };
   /** richieste della verifica ancora aperte, mese per mese: anche quelle del mese scorso, quando il Fine mese è già salvato */ richiesteAperte: readonly { mese: string; n: number }[];
   /** il mese scorso, quello del Fine mese */ meseFine: string; oreSalvate: OreSalvate; zucchettiSalvato: boolean;
-  /** la settimana scorsa, e il controllo salvato se c'è */ settimana: string; settimanale: { id: string; aperte: number } | null;
 }): Percorso {
   const ci = new Set(x.file.map((f) => `${f.station} ${f.tipo}`)), attesi = x.stations.flatMap((s) => [`${s} SIC`, `${s} STD`]);
-  const senzaFile = attesi.filter((k) => !ci.has(k)), senzaVerifica = x.stations.filter((s) => !x.verifiche.stations.includes(s)), sett = x.settimanale;
+  const senzaFile = attesi.filter((k) => !ci.has(k)), senzaVerifica = x.stations.filter((s) => !x.verifiche.stations.includes(s));
   // prima della prima domenica del mese non c'è un giorno da nominare
   const fino = x.verifiche.finoA.startsWith(x.mese) ? ` fino al ${ggmm(x.verifiche.finoA)}` : "", aperte = x.richiesteAperte.filter((r) => r.n > 0).sort((a, b) => a.mese.localeCompare(b.mese));
   return {
@@ -161,10 +160,6 @@ export function percorsoPresenze(x: {
       },
       { id: "ore", titolo: `Ore del mese ${it(x.meseFine)} salvate`, href: PASSO.fineMese().href, fatto: !x.oreSalvate.mancano.length, nota: mancanoSu(x.oreSalvate.mancano, x.oreSalvate.su) },
       { id: "fine-mese", ...PASSO.fineMese(x.meseFine), fatto: x.zucchettiSalvato, nota: x.zucchettiSalvato ? "salvato" : "è fatto quando premi «Salva esecuzione»" },
-      {
-        id: "settimanale", titolo: `Controllo settimanale con Amazon, settimana del ${it(x.settimana)}`, href: sett ? `/presenze/esecuzioni/${sett.id}` : "/presenze/settimanale", fatto: !!sett && !sett.aperte, facoltativo: true,
-        resta: sett?.aperte ? `${sett.aperte} ${sett.aperte === 1 ? "anomalia ancora aperta" : "anomalie ancora aperte"} nel controllo settimanale` : undefined,
-      },
     ]),
   };
 }

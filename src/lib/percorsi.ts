@@ -54,27 +54,24 @@ export async function percorsoFattureSettimana(): Promise<Percorso | null> {
 
 /**
  * Presenze: file e verifica del mese da chiudere (il mese scorso finché il suo Fine mese non è salvato, poi quello in corso),
- * ore e controllo con Zucchetti del mese scorso, e il controllo della settimana scorsa (domenica–sabato), che è facoltativo.
+ * ore e controllo con Zucchetti del mese scorso.
  * Solo schede e conteggi: i file non si aprono.
  */
 export async function percorsoPresenzeOra(oggi = oggiRoma()): Promise<Percorso | null> {
   return sicuro(async () => {
-    const D = new Date(`${oggi}T00:00:00Z`), dom = new Date(D.getTime() - (D.getUTCDay() + 7) * 864e5), sab = new Date(dom.getTime() + 6 * 864e5);
     const meseInCorso = oggi.slice(0, 7), M = mesePrec(meseInCorso), [a, m] = M.split("-").map(Number);
-    const [sett, fm, ore] = await Promise.all([
-      db.presenzeRun.findFirst({ where: { tipo: "SETTIMANALE", periodoDa: { lte: sab }, periodoA: { gte: dom } }, orderBy: { eseguitoIl: "desc" }, select: { id: true } }),
+    const [fm, ore] = await Promise.all([
       db.presenzeRun.count({ where: { tipo: "FINE_MESE", periodoDa: { lte: new Date(Date.UTC(a, m - 1, 28)) }, periodoA: { gte: new Date(Date.UTC(a, m - 1, 1)) } } }),
       db.trackingPersonaMese.groupBy({ by: ["station", "gruppo"], where: { mese: M } }),
     ]);
     const oreSalvate = statoOreSalvate(ore, STATION_ORDINE), zucchettiSalvato = fm > 0;
     const mese = meseDelleVerifiche({ oreSalvate, zucchettiSalvato, meseScorso: M, meseInCorso });
-    const [file, verifiche, richieste, aperte] = await Promise.all([
+    const [file, verifiche, richieste] = await Promise.all([
       db.presenzeFileCondiviso.findMany({ where: { kind: "TRACKING", mesi: { has: mese }, completo: true, eliminatoIl: null, scadeIl: { gt: new Date() } }, select: { station: true, tipo: true } }),
       // ogni «Fai la verifica» salvata lascia una riga nel registro, con il mese, le station controllate e fino a che giorno
       db.auditLog.findMany({ where: { entity: "PresenzeRichiesta", action: "presenze.verifica", createdAt: { gte: new Date(`${mese}-01T00:00:00Z`) }, meta: { path: ["mese"], equals: mese } }, orderBy: { createdAt: "desc" }, take: 500, select: { meta: true, createdAt: true } }),
       // anche quelle del mese scorso: chiuso il Fine mese, chi non ha ancora risposto si deve vedere lo stesso
       db.presenzeRichiesta.groupBy({ by: ["mese"], where: { mese: { in: [...new Set([M, mese])] }, stato: { in: ["DA_FARE", "RICHIESTA"] } }, _count: { _all: true } }),
-      sett ? db.presenzeRisultato.count({ where: { runId: sett.id, esitoOps: "aperto" } }) : 0,
     ]);
     const salvate = verifiche.map((v) => {
       const x = (v.meta ?? {}) as { stations?: unknown; intere?: unknown; finoA?: unknown };
@@ -82,7 +79,7 @@ export async function percorsoPresenzeOra(oggi = oggiRoma()): Promise<Percorso |
     });
     return percorsoPresenze({
       mese, stations: STATION_ORDINE, file, verifiche: verificheSalvate(salvate, mese, oggi), richiesteAperte: richieste.map((r) => ({ mese: r.mese, n: r._count._all })),
-      meseFine: M, oreSalvate, zucchettiSalvato, settimana: iso(dom), settimanale: sett ? { id: sett.id, aperte } : null,
+      meseFine: M, oreSalvate, zucchettiSalvato,
     });
   }, null);
 }

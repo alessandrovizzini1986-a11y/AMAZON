@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { EsitoOps } from "./EsitoOps";
 import { Guida } from "@/components/Guida";
+import { PASSO } from "@/domain/percorsi/percorso";
 
 export const dynamic = "force-dynamic";
 
@@ -22,21 +23,23 @@ export default async function EsecuzionePage({ params }: { params: Promise<{ id:
   const run = await db.presenzeRun.findUnique({ where: { id }, include: { risultati: { orderBy: [{ station: "asc" }, { categoria: "asc" }, { driver: "asc" }] } } });
   if (!run) notFound();
   const aperti = run.risultati.filter((r) => r.esitoOps === "aperto").length;
-  const back = run.tipo === "SETTIMANALE" ? "/presenze/settimanale" : "/presenze/fine-mese";
+  // un controllo settimanale salvato si rilegge e basta: le risposte delle station si segnano solo nella Verifica (titolare 24/12/2026)
+  const settimanale = run.tipo === "SETTIMANALE", back = settimanale ? "/presenze/settimanale" : "/presenze/fine-mese";
   return (
     <div>
       <PageHeader
         backHref={back}
         backLabel="Torna al controllo"
-        pagina="/presenze/esecuzioni" poi={run.tipo === "SETTIMANALE" ? "controllo settimanale salvato" : "controllo di fine mese salvato"}
+        pagina="/presenze/esecuzioni" poi={settimanale ? "controllo settimanale salvato" : "controllo di fine mese salvato"}
         title={`${run.station ?? "Tutte le station"} · ${ddmm(run.periodoDa)}–${ddmm(run.periodoA)}/${run.periodoA.getUTCFullYear()}`}
-        subtitle={`Eseguito da ${run.eseguitoDa} il ${fmtDateTime(run.eseguitoIl)} · ${run.risultati.length} righe, ${aperti} ancora aperte`}
+        subtitle={`Eseguito da ${run.eseguitoDa} il ${fmtDateTime(run.eseguitoIl)} · ${run.risultati.length} righe, ${aperti} ${settimanale ? "rimaste" : "ancora"} aperte`}
       />
+      {settimanale && <p className="mb-4 text-sm">Questo controllo si può solo rileggere. Le richieste alle station si segnano nella Verifica: <Link className="font-semibold text-brand underline" href={PASSO.verifica(run.periodoA.toISOString().slice(0, 7)).href}>apri la Verifica tracking</Link>.</p>}
       {run.risultati.length === 0 ? (
         <p className="card p-6 text-sm text-ink-muted">Nessuna anomalia in questa esecuzione.</p>
       ) : (
         <div className="card overflow-x-auto">
-          <h2 className="px-4 pt-4 text-[19px] font-semibold">Righe dell&apos;esecuzione<Guida cosa={`Una riga per ogni caso trovato e salvato. Tipo: ${Object.values(CAT_LABEL).join("; ")}.`} da="il controllo di Presenze eseguito e salvato" come="Nessun calcolo qui: sono le righe salvate al momento del controllo; l'esito Ops lo segnate voi." perche="Per seguire cosa hanno risposto le Ops caso per caso." /></h2>
+          <h2 className="px-4 pt-4 text-[19px] font-semibold">Righe dell&apos;esecuzione<Guida cosa={`Una riga per ogni caso trovato e salvato. Tipo: ${Object.values(CAT_LABEL).join("; ")}.`} da="il controllo di Presenze eseguito e salvato" come="Nessun calcolo qui: sono le righe salvate al momento del controllo; l'esito Ops l'avete segnato voi, o lo segnate qui se è un controllo di fine mese." perche="Per seguire cosa hanno risposto le Ops caso per caso." /></h2>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th>Esito</th><th>Tipo</th><th>Driver</th><th>ID</th><th>Giorni</th><th>Nota</th><th>Esito Ops</th></tr></thead>
             <tbody>
@@ -51,7 +54,7 @@ export default async function EsecuzionePage({ params }: { params: Promise<{ id:
                     <td className="font-mono text-xs">{r.driverId}</td>
                     <td className="max-w-[200px]">{giorni.join(", ")}</td>
                     <td className="min-w-[240px] text-ink-muted">{r.nota}</td>
-                    <td className="min-w-[260px]"><EsitoOps id={r.id} esito={r.esitoOps} nota={r.notaOps ?? ""} disabled={!can(user, "presenze.run")} /></td>
+                    <td className="min-w-[260px]"><EsitoOps id={r.id} esito={r.esitoOps} nota={r.notaOps ?? ""} disabled={settimanale || !can(user, "presenze.run")} /></td>
                   </tr>
                 );
               })}

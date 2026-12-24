@@ -10,9 +10,11 @@ import { ETICHETTA_STATO, ETICHETTA_TIPO, GRUPPI_TIPO, ORDINE_TIPO, gruppoDi, pe
 import { caricaDatiMese, giorniMandati } from "@/lib/presenze/carica";
 import { fraseMalattia, TIPO_MAL_AMAZON } from "@/domain/presenze/verificaMalattia";
 import { fraseMog, richiesteMog, sintesiMog, TIPO_MOG } from "@/domain/presenze/verificaMog";
-import { controlloMog, lavoratoriGls, type EsitoMog } from "@/domain/mog/mog";
-import { leggiLavoratori } from "@/domain/presenze/lavoratori";
-import { mogPerVerifica } from "../mogAction";
+import { controlloMog, lavoratoriGls } from "@/domain/mog/mog";
+import { fraseSalvataggioMog, MOG_NON_SALVATO, mogDaSalvare, type ContoMog } from "@/domain/mog/salvataggio";
+import { leggiLavoratori, ultimoGiornoLavorato } from "@/domain/presenze/lavoratori";
+import { salvaEsitiMog } from "../../costi/actions";
+import { caricaMog, mogPerVerifica } from "../mogAction";
 import { Esplodi } from "@/components/Esplodi";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
@@ -139,18 +141,22 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
       err.push(...pers.avvisi);
       // monte ore (MOG) dei somministrati: stesso conto del blocco MOG dell'ufficio, qui come righe da sistemare prima dell'invio
       setMsg("Controllo del monte ore (MOG)…");
-      const mogContate: Station[] = [];
-      let fraseDelMog = "";
+      const mogContate: Station[] = [], contiMog: ContoMog[] = [];
+      // l'ufficio salva anche il conto del monte ore: per questo legge il file MOG con la tariffa. Un operations no: né tariffa né salvataggio
+      const salvaMog = canRun && !ops;
+      let fraseDelMog = "", tariffa: number | undefined;
       try {
-        const file = await mogPerVerifica();
+        const file = salvaMog ? await caricaMog() : { ...(await mogPerVerifica()), tariffa: undefined };
+        tariffa = file.tariffa;
         const [anno, mm] = p.mese.split("-").map(Number);
-        const esiti: EsitoMog[] = [];
         if (file.versione) for (const t of dati.tracking.filter((x) => x.tipo === "STD")) {
           try {
-            esiti.push(...controlloMog({ station: t.station, mese: p.mese, lavoratori: leggiLavoratori(t.sheets, anno, mm).lavoratori, contratti: file.contratti, variazioni: file.variazioni, finoA: a, suGls: lavoratoriGls(t.sheets) }));
+            const lavoratori = leggiLavoratori(t.sheets, anno, mm).lavoratori;
+            contiMog.push({ station: t.station, fino: ultimoGiornoLavorato(lavoratori, a), esiti: controlloMog({ station: t.station, mese: p.mese, lavoratori, contratti: file.contratti, variazioni: file.variazioni, finoA: a, tariffa, suGls: lavoratoriGls(t.sheets) }) });
             mogContate.push(t.station);
           } catch { /* foglio del mese non leggibile: lo dicono già gli altri controlli */ }
         }
+        const esiti = contiMog.flatMap((c) => c.esiti);
         trovate.push(...richiesteMog(esiti, { mese: p.mese, finoA: a }));
         fraseDelMog = fraseMog(sintesiMog(esiti, { mese: p.mese, finoA: a, stations: mogContate, versione: file.versione }));
       } catch { fraseDelMog = "Monte ore (MOG): non sono riuscito a leggere il file MOG di Adecco, il conto non è stato fatto. Le righe già salvate restano come sono."; }
@@ -165,6 +171,12 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
         arrivata = "salvata";
         setRighe(s.richieste); setLettura("lette"); setMalattia(fraseMalattia(s.malattia, p.mese));
         setEsito(ops ? `Fatto: ${s.nuove} ${s.nuove === 1 ? "errore nuovo" : "errori nuovi"}, ${s.sparite} ${s.sparite === 1 ? "sparito" : "spariti"} perché il file è stato corretto, ${s.riaperte} ${s.riaperte === 1 ? "tornato aperto" : "tornati aperti"}.` : `Fatto: ${s.nuove} richieste nuove, ${s.sparite} sparite da sole (tracking corretto), ${s.riaperte} riaperte.`);
+        // il conto del monte ore va al sito come nel settimanale e nel Fine mese. Se non riesce la verifica resta fatta: si dice e basta
+        if (salvaMog && contiMog.length) try {
+          const m = mogDaSalvare(contiMog, { finoA: a, oggi: oggiIso(), tariffa: tariffa ?? 0 });
+          const salvate = m.righe.length ? (await salvaEsitiMog({ mese: p.mese, righe: m.righe, finoA: a, automatico: true })).salvate : 0;
+          setMog([fraseDelMog, fraseSalvataggioMog({ righe: m.righe.length, salvate, saltate: m.saltate, finoA: a })].filter(Boolean).join(" "));
+        } catch { setAvvisi((xs) => [...xs, MOG_NON_SALVATO]); }
       } else setEsito("Controllo fatto. Non hai il permesso di salvare le richieste.");
     } catch (x) {
       const errore = x instanceof Error ? x.message : "Errore nella lettura dei file";

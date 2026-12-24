@@ -418,7 +418,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "presenze_controlli", titolo: "Controlli presenze eseguiti", pagina: "/presenze",
-    descr: "Controlli settimanali e di fine mese salvati: chi li ha fatti, quando, periodo, numero di alert. Filtri: station, mese (del periodo).",
+    descr: "Controlli di fine mese salvati (e i settimanali fino al 24/12/2026: da allora le richieste alle station stanno solo nella Verifica tracking): chi li ha fatti, quando, periodo, numero di alert. Filtri: station, mese (del periodo).",
     mesi: async () => ultimiMesiDa((await db.presenzeRun.findMany({ select: { periodoDa: true }, orderBy: { periodoDa: "desc" }, take: 300 })).map((r) => r.periodoDa)),
     righe: async (f) => (await db.presenzeRun.findMany({ where: { periodoDa: intervalloMese(f.mese!), ...(f.station ? { station: f.station } : {}) }, orderBy: { eseguitoIl: "desc" }, take: 100 }))
       .map((r) => ({ tipo: r.tipo, station: r.station ?? "tutte", dal: d(r.periodoDa), al: d(r.periodoA), eseguito_da: r.eseguitoDa, eseguito_il: d(r.eseguitoIl), alert: r.nAlert })),

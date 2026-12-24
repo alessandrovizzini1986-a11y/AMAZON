@@ -80,7 +80,7 @@ export const GRUPPI: Gruppo[] = [
   },
   {
     id: "personale", label: "Persone", icon: "presenze", voci: [
-      { href: "/presenze", label: "Presenze", icon: "presenze", perm: "presenze.view", descr: "tracking, controllo settimanale e fine mese" },
+      { href: "/presenze", label: "Presenze", icon: "presenze", perm: "presenze.view", descr: "file del tracking, verifica e fine mese" },
       { href: "/personale-buste", label: "Buste paga", icon: "euro", perm: "users.manage", descr: "costo, straordinari, ferie e permessi, multe e danni" },
       { href: "/personale-assenze", label: "Assenze e infortuni", icon: "dashboard", perm: "users.manage", descr: "malattia e infortuni di SIC e STD: dove intervenire" },
       { href: "/personale-fabbisogno", label: "Persone per le rotte", short: "Per le rotte", icon: "presenze", perm: "users.manage", descr: "quante persone serviranno nelle prossime settimane, e i contratti da rinnovare" },
@@ -404,7 +404,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/personale-assenze/certificati", label: "Certificati di malattia", descr: "chi è assente oggi, malattie non ancora in busta, tracking contro certificati", perm: "users.manage", voce: "/personale-assenze" },
   { href: "/presenze/archivio", label: "Presenze: archivio dei file del tracking", descr: "passo 1, i file del tracking del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/verifica", label: "Presenze: verifica tracking", descr: "passo 2, controllo giorno per giorno", perm: "presenze.view", voce: "/presenze" },
-  { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "tracking contro le rotte Amazon, settimana per settimana", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
+  { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "i giorni di ogni driver uno per uno: tracking contro rotte Amazon, domeniche, giorni di fila", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/gls/zucchetti", label: "Compila lo Zucchetti di GLS", descr: "gli orari del mese prima riportati sul mese nuovo; si ferma se una persona è nuova", perm: "presenze.run", voce: "/presenze/gls", parole: "zucchetti gls orari standard castel maggiore compila autisti" },
   { href: "/presenze/configurazione", label: IMPOSTAZIONI_PRESENZE, descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze", parole: "configurazione sigle" },
