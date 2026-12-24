@@ -39,5 +39,7 @@ describe("Buste paga: il costo del Conto economico e la stima dalle buste", () =
     const c = readFileSync("src/app/(app)/personale-buste/BusteClient.tsx", "utf8"), p = readFileSync("src/app/(app)/personale-buste/page.tsx", "utf8");
     expect(c).toContain('!gls && g === "SIC" && dati.costoConto !== undefined');
     expect(p).toContain('serve("costo") && !gls ? costoPersonaleAmazon('); expect(p).toContain("{ rilancia: true }"); expect(p).toContain('x.pop === "SIC"');
+    // dove in testa c'è il Conto economico la pagina non manda a cercare un altro «costo vero»; per GLS il testo resta quello di prima
+    expect(c.match(/costo vero è/g)).toHaveLength(2); expect(c.match(/conConto \? "[iI]l costo è quello del Conto economico, qui sopra\." : "[iI]l costo vero è/g)).toHaveLength(2);
   });
 });

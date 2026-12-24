@@ -33,22 +33,24 @@ export function quotaCanone(m: MezzoFO, mese: string, station: string): number {
   return (m.canoneMese * giorni) / giorniMese(mese);
 }
 
-export type CellaNoleggio = { riga: number; station: string; importo: number; mezzi: number; societa: string[] };
+export type CellaNoleggio = { riga: number; station: string; importo: number; mezzi: number; /** mezzi diversi della riga, su tutte le DS: uno spostato nel mese conta una volta */ mezziRiga: number; societa: string[] };
 
 /** Noleggi del mese per riga (società) e DS. Un mezzo spostato nel mese sta nella riga di tutte e due le DS, ognuna per i suoi giorni. */
 export function noleggiFO(mezzi: MezzoFO[], mese: string): CellaNoleggio[] {
   const per = new Map<string, CellaNoleggio>();
+  const perRiga = new Map<number, Set<MezzoFO>>();
   for (const m of mezzi) for (const station of DS_FO) {
     const q = quotaCanone(m, mese, station);
     if (!q) continue;
     const riga = rigaNoleggio(m.leasingCompany);
+    (perRiga.get(riga) ?? perRiga.set(riga, new Set()).get(riga)!).add(m);
     const k = `${riga}|${station}`;
-    const c = per.get(k) ?? { riga, station, importo: 0, mezzi: 0, societa: [] };
+    const c = per.get(k) ?? { riga, station, importo: 0, mezzi: 0, mezziRiga: 0, societa: [] };
     c.importo += q; c.mezzi++;
     if (m.leasingCompany && !c.societa.includes(m.leasingCompany)) c.societa.push(m.leasingCompany);
     per.set(k, c);
   }
-  return [...per.values()].map((c) => ({ ...c, importo: Math.round(c.importo * 100) / 100 }));
+  return [...per.values()].map((c) => ({ ...c, mezziRiga: perRiga.get(c.riga)!.size, importo: Math.round(c.importo * 100) / 100 }));
 }
 /** Quanti mezzi diversi costano qualcosa alle 7 DS nel mese (uno spostato conta una volta). */
 export const mezziConCanoneFO = (mezzi: MezzoFO[], mese: string) => mezzi.filter((m) => DS_FO.some((d) => quotaCanone(m, mese, d) > 0)).length;

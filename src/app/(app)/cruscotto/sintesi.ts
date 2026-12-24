@@ -1,4 +1,5 @@
 import { aMese, etichettaMese } from "@/lib/mesi";
+import { ASPETTA_FATTURE } from "@/domain/conto/perRotta";
 import type { MeseFuori, NonAttribuitoMese, RigaCruscotto, SettimanaRottaMax } from "@/domain/cruscotto";
 import { nonLettiInParole, type IdDominio, type StatoCella } from "@/domain/completezza";
 import type { Novita } from "@/lib/novita";
@@ -89,14 +90,26 @@ export function riassuntoFatturato(x: { mesePrec: string | null; meseCorr: strin
   return { testo: `${maiuscola(pezzi.join(", "))}.${x.meseCorr && x.controForecast !== null ? ` Rotte di ${mese(x.meseCorr)} contro il forecast: ${perc(x.controForecast)}.` : ""}` };
 }
 
+/** Un mese a cui non manca niente: è fatturato tutto e aspetta solo la prima fattura del mese dopo. */
+const aspettaSolo = (m: MeseFuori) => m.mancanti.length > 0 && m.mancanti.every((x) => x === ASPETTA_FATTURE);
+/** I mesi fuori dalla media a cui manca davvero un dato: solo questi accendono l'avviso. */
+export const mesiCheMancano = (fuori: MeseFuori[]) => fuori.filter((m) => !aspettaSolo(m));
+
 /**
  * I mesi con le fatture complete che restano fuori dalla media del personale e dei furgoni, e cosa manca (senza ripetere la
  * station: «DER1: pedaggi», «DVN1: pedaggi» → pedaggi). null = nessuno.
  */
-export function fraseMesiFuori(fuori: MeseFuori[]): string | null {
+export function fraseMesiFuori(tutti: MeseFuori[]): string | null {
+  const fuori = mesiCheMancano(tutti);
   if (!fuori.length) return null;
-  const cosa = (m: MeseFuori) => { const v = [...new Set(m.mancanti.map((x) => x.replace(/^[^:]+: /, "")))]; return `${mese(m.mese).split(" ")[0]}${v.length ? ` (manca: ${v.join(", ")})` : ""}`; };
+  const cosa = (m: MeseFuori) => { const v = [...new Set(m.mancanti.filter((x) => x !== ASPETTA_FATTURE).map((x) => x.replace(/^[^:]+: /, "")))]; return `${mese(m.mese).split(" ")[0]}${v.length ? ` (manca: ${v.join(", ")})` : ""}`; };
   return `${fuori.length === 1 ? "Un mese resta" : `${fuori.length} mesi restano`} fuori dalla media di personale e furgoni, perché manca qualcosa: ${elenco(fuori.map(cosa))}.`;
+}
+
+/** Il mese fatturato fino all'ultimo giorno che entra nella media con la prima fattura del mese dopo: non manca niente. null = nessuno. */
+export function fraseMesiInAttesa(tutti: MeseFuori[]): string | null {
+  const mm = tutti.filter(aspettaSolo).map((m) => maiuscola(mese(m.mese).split(" ")[0]));
+  return mm.length ? `${elenco(mm)}: le fatture ci sono tutte, ma nella media di personale e furgoni ${mm.length === 1 ? "entra" : "entrano"} con la prima fattura del mese dopo, come in «Quanto costa una rotta».` : null;
 }
 
 /**

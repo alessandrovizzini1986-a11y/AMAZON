@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { capacitaInsieme } from "@/domain/flotta/capacita";
+import { SETTIMANE_ROTTA_MAX, capacitaInsieme, settimanaPiuPiena } from "@/domain/flotta/capacita";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { picchiDaOggi, storico, type Giorno, type RigaStorico } from "@/domain/forecast/storico";
 import { calibra } from "@/domain/forecast/tariffe";
@@ -15,6 +15,18 @@ describe("furgoni in tutto: la somma delle station", () => {
   it("se manca un pezzo manca il totale", () => {
     expect(capacitaInsieme([{ disponibili: 10, servono: null }, { disponibili: 5, servono: 4 }])).toEqual({ disponibili: 15, servono: null, liberi: null });
     expect(capacitaInsieme([])).toEqual({ disponibili: null, servono: null, liberi: null });
+  });
+  it("la settimana più piena: la più alta, a pari la prima; una parziale solo se non c'è altro", () => {
+    const s = (settimana: string, picco: number, parziale = false) => ({ settimana, picco, parziale });
+    expect(settimanaPiuPiena([s("2027-01-03", 60), s("2026-12-20", 60), s("2026-12-27", 90, true)])).toEqual(s("2026-12-20", 60));
+    expect(settimanaPiuPiena([s("2026-12-27", 9, true)])!.picco).toBe(9);
+    expect(settimanaPiuPiena([])).toBeNull();
+  });
+  it("Storico forecast: «Ne servono» guarda le stesse tre settimane del Cruscotto, «Max» dice quante ne guarda", () => {
+    expect(SETTIMANE_ROTTA_MAX).toBe(3);
+    const t = readFileSync("src/app/(app)/fatture-amazon/forecast/storico/StoricoClient.tsx", "utf8");
+    expect(t).toContain("addGiorni(S, 7 * SETTIMANE_ROTTA_MAX)"); expect(t).toContain("Ne servono, {SETTIMANE_ROTTA_MAX} sett."); expect(t).toContain("`Max ${settFut.length} sett.`");
+    expect(readFileSync("src/lib/cruscotto.ts", "utf8")).toContain("7 * SETTIMANE_ROTTA_MAX");
   });
   it("una regola sola: la usano Cruscotto, In breve, Totali a confronto e Storico forecast", () => {
     for (const f of ["src/domain/cruscotto.ts", "src/lib/inizio.ts", "src/lib/riconciliazione.ts", "src/app/(app)/fatture-amazon/forecast/storico/StoricoClient.tsx"]) expect(readFileSync(f, "utf8"), f).toContain("capacitaInsieme(");

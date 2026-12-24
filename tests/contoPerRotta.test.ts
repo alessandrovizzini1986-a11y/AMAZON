@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nomeVoceRotta, meseAmazon, meseBuono, perRotta, periodo, totaleCosti, type MeseCosti } from "@/domain/conto/perRotta";
+import { ASPETTA_FATTURE, nomeVoceRotta, meseAmazon, meseBuono, perRotta, periodo, totaleCosti, type MeseCosti } from "@/domain/conto/perRotta";
 import { rigaConto, type Completezza, type RigaConto } from "@/domain/conto/economico";
 import { eEnergiaElettrica } from "@/domain/consuntivo/completo";
 
@@ -81,5 +81,9 @@ describe("un mese di Amazon dal Conto economico (Quanto costa una rotta e Crusco
     expect(meseBuono(meseAmazon("2031-03", con(riga({ pedaggi: null }), { ...ok, stato: "mancante", mancanti: ["DER1: pedaggi"] }), 1000)!)).toBe(false);
     expect(meseBuono(meseAmazon("2031-03", con(riga({}), ok), 0)!)).toBe(false);
     expect(meseAmazon("2031-03", riga({ ricavi: null }), 0)).toBeNull();
+    // fatturato fino all'ultimo giorno: non mancano fatture del mese, si aspetta la prima di quello dopo
+    const fino = (d: string) => meseAmazon("2031-03", con(riga({}), { ...ok, stato: "parziale", ricaviFinoAl: d }), 1000)!;
+    expect(fino("2031-03-15").mancanti).toEqual(["fatture solo fino al 15/03/2031"]);
+    expect(fino("2031-03-31").mancanti).toEqual([ASPETTA_FATTURE]); expect(meseBuono(fino("2031-03-31"))).toBe(false);
   });
 });

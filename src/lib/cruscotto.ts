@@ -1,12 +1,13 @@
 import "server-only";
 import { versioneDati } from "@/lib/versioneDati";
 import { tieniSeCompleto } from "@/lib/tieniSeCompleto";
-import { contoEconomico } from "@/lib/conto/dati";
+import { contoUltimiMesi } from "@/lib/conto/ultimiMesi";
 import { meseAmazon, meseBuono } from "@/domain/conto/perRotta";
 import { rifornimentiConConsuntivo } from "@/domain/fatture/spesaCarburante";
 import { novita } from "@/lib/novita";
 import { db } from "@/lib/db";
 import { DS_FATTURATO, contaRotte, dsAmazon } from "@/domain/fatture/fatturato";
+import { SETTIMANE_ROTTA_MAX } from "@/domain/flotta/capacita";
 import { STATI_FURGONI_ROTTE } from "@/domain/flotta/stati";
 import { getConfigStringArray } from "@/lib/config";
 import { LETTURE, cruscotto, flottaMostrata, type Cruscotto, type Flotta, type FlottaMostrata, type Ingresso } from "@/domain/cruscotto";
@@ -18,7 +19,6 @@ import { versioniForecast } from "@/lib/forecastVersioni";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { recapBuste } from "@/domain/personale/recapBuste";
-import { costoPersonaleAmazon } from "@/lib/costi/personaleMese";
 import { inForzaPerStation } from "@/domain/personale/organico";
 
 export type DatiCruscotto = Cruscotto & {
@@ -40,9 +40,6 @@ export type DatiCruscotto = Cruscotto & {
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-/** Quante settimane di forecast guardare per la rotta massima (quella in corso e le due dopo). */
-export const SETTIMANE_ROTTA_MAX = 3;
-
 const oggiItalia = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 /**
  * Dati del Cruscotto: una quindicina di letture (fatture, Q8, forecast, flotta, contabilità, buste). Si tengono in cache
@@ -62,13 +59,12 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   // una lettura che non riesce non ferma la pagina: dà null (il numero manca, non è zero) e il suo nome finisce tra le fallite
   const falliti: string[] = [];
   const leggi = <T,>(nome: string, p: Promise<T>): Promise<T | null> => p.catch((e) => { console.error(`[cruscotto] ${nome}`, e); if (!falliti.includes(nome)) falliti.push(nome); return null; });
-  const [fatt, q8, personale, conto, veicoli, stations, vers, rotteFc, organico, std, consCarb, modCarb] = await Promise.all([
+  const [fatt, q8, conto12, veicoli, stations, vers, rotteFc, organico, std, consCarb, modCarb] = await Promise.all([
     leggi(LETTURE.fatture, db.amazonInvoiceLine.groupBy({ by: ["ds", "data", "classe"], where: { data: { gte: new Date(`${da}T00:00:00Z`) } }, _sum: { avere: true, quantita: true } })),
     leggi(LETTURE.carburante, db.q8Transazione.groupBy({ by: ["station", "giorno"], where: { giorno: { gte: `${anno}-01-01`, lte: oggi } }, _sum: { litri: true, importoNoIva: true } })),
-    // personale: stessa regola del Conto economico (contabilità, poi consuntivo riconciliato, poi stima), SIC e STD separati
-    leggi(LETTURE.personale, costoPersonaleAmazon(`${anno}-01`, oggi.slice(0, 7), { rilancia: true })),
-    // i mesi della media e il costo dei furgoni: quelli di «Quanto costa una rotta», cioè del Conto economico (titolare 24/12/2026)
-    leggi(LETTURE.conto, contoEconomico(`${anno}-01`, oggi.slice(0, 7), { rilancia: true })),
+    // i mesi della media, il personale (SIC e STD separati) e i furgoni: quelli di «Quanto costa una rotta», cioè del Conto
+    // economico (titolare 24/12/2026). La lettura è una sola, la stessa delle panoramiche
+    leggi(LETTURE.conto, contoUltimiMesi(oggi)),
     leggi(LETTURE.furgoni, db.vehicle.groupBy({ by: ["stationId", "stato"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } })),
     leggi(LETTURE.furgoni, db.station.findMany({ select: { id: true, code: true } })),
     leggi(LETTURE.forecast, versioniForecast()),
@@ -93,6 +89,8 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
     ]),
   ];
   // personale e furgoni per rotta: i mesi buoni di tutta Amazon, gli stessi di «Quanto costa una rotta», per tutte le station
+  const conto = conto12 && conto12.filter((c) => c.mese >= `${anno}-01`);
+  const personale = conto && conto.flatMap((c) => c.costoPersonale);
   const mesiConto = (conto ?? []).flatMap((c) => { const m = meseAmazon(c.mese, c.amazon, contaRotte((fatture ?? []).filter((f) => DS_FATTURATO.includes(f.ds) && f.data.startsWith(c.mese)))); return m ? [m] : []; });
   const mezzi = conto && conto.flatMap((c) => c.perStation.filter((r) => r.chiave !== "GLS").map((r) => ({ mese: c.mese, ds: r.chiave, importo: r.costi.mezzi.valore ?? 0, certo: r.costi.mezzi.fonte.startsWith("consuntivo") })));
   const nonAttribuito = (conto ?? []).flatMap((c) => [

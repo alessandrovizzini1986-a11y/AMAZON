@@ -12,6 +12,7 @@
  */
 
 import type { RigaConto } from "@/domain/conto/economico";
+import { fineMese } from "@/domain/fatture/carburanteKm";
 
 export const VOCI_ROTTA = ["personale", "furgoni", "carburante", "elettricita", "pedaggi", "parcheggi", "altri"] as const;
 export type VoceRotta = (typeof VOCI_ROTTA)[number];
@@ -40,6 +41,12 @@ export type MeseCosti = {
 };
 
 /**
+ * Un mese fatturato fino all'ultimo giorno conta come intero solo quando c'è già una fattura del mese dopo (regola del Conto
+ * economico): finché non arriva, del mese non manca niente e si scrive così, non «fatture solo fino al 31».
+ */
+export const ASPETTA_FATTURE = "le fatture del mese dopo (quelle del mese ci sono tutte)";
+
+/**
  * Un mese di Amazon (tutta, o una station) dal Conto economico, con le sue rotte fatturate. La usano «Quanto costa una rotta»
  * e il Cruscotto: così i mesi della media sono gli stessi (`meseBuono`). null = in quel mese non c'è niente.
  */
@@ -50,7 +57,7 @@ export function meseAmazon(mese: string, riga: RigaConto, rotte: number): MeseCo
     mese, rotte: rotte || null, intero: riga.ricavi.valore !== null && k?.stato !== "parziale" && !k?.ricaviFinoAl, ricavi: riga.ricavi.valore,
     costi: { personale: c.personale.valore, furgoni: c.mezzi.valore, carburante: c.carburante.valore, pedaggi: c.pedaggi.valore, parcheggi: c.parcheggi.valore, ...(c.altri.valore === null ? {} : { altri: c.altri.valore }) },
     elettriche: null, normali: null,
-    mancanti: [...(k?.mancanti ?? []), ...(k?.ricaviFinoAl ? [`fatture solo fino al ${k.ricaviFinoAl.split("-").reverse().join("/")}`] : [])], stime: k?.stime ?? [],
+    mancanti: [...(k?.mancanti ?? []), ...(k?.ricaviFinoAl ? [k.ricaviFinoAl >= fineMese(mese) ? ASPETTA_FATTURE : `fatture solo fino al ${k.ricaviFinoAl.split("-").reverse().join("/")}`] : [])], stime: k?.stime ?? [],
   };
 }
 

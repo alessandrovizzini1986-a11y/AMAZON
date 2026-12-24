@@ -44,7 +44,7 @@ describe("F.O.: foglio", () => {
   it("nome e formula del costo SIC: busta del mese ± accantonamenti, trasferte non sommate (già in busta)", () => {
     expect(foglioFO("2026-10")).toBe("AMZ Ott 2026");
     expect(mesePrima("2026-01")).toBe("2025-12");
-    const wb = excelFO({ mese: "2026-10", carburante: { DER1: 100 }, noleggi: [{ riga: 16, station: "DER2", importo: 500, mezzi: 1, societa: ["ALD"] }], telepass: { DER1: 50 }, ztl: { importo: 606.1, permessi: 38 },
+    const wb = excelFO({ mese: "2026-10", carburante: { DER1: 100 }, noleggi: [{ riga: 16, station: "DER2", importo: 500, mezzi: 1, mezziRiga: 1, societa: ["ALD"] }], telepass: { DER1: 50 }, ztl: { importo: 606.1, permessi: 38 },
       accStraord: { DER1: 10 }, accFerie: { DER1: 5 }, bustaSic: 1000, bustaNota: "", costoStd: 300, fatturato: 2000, fatturatoNota: "", wind: 1500, elmec: 119.9 });
     const ws = wb.getWorksheet("AMZ Ott 2026")!;
     expect([ws.getCell("D3").value, ws.getCell("E16").value, ws.getCell("D53").value, ws.getCell("E55").value, ws.getCell("D60").value, ws.getCell("D61").value]).toEqual([100, 500, 50, 606.1, 10, 5]);

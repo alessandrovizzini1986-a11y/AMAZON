@@ -5,7 +5,7 @@
  * Regola dei periodi: tutto si conta fino all'ultimo giorno fatturato di ogni station (taglioPerDs), così costi e
  * fatture coprono gli stessi giorni. Un mese è "completo" quando tutte le station sono fatturate fino all'ultimo giorno.
  */
-import { capacitaInsieme } from "@/domain/flotta/capacita";
+import { capacitaInsieme, settimanaPiuPiena } from "@/domain/flotta/capacita";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { contaRotte, DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { fineMese, taglioPerDs } from "@/domain/fatture/carburanteKm";
@@ -39,14 +39,14 @@ export type SettimanaRottaMax = { settimana: string; week: number; perDs: Record
  * panoramica (`contratti dei somministrati`, `Archivio buste`, `Conto economico`): la stessa lettura caduta due volte si dice una volta sola.
  */
 export const LETTURE = {
-  fatture: "fatture Amazon", carburante: "carburante", personale: "costo del personale", furgoni: "furgoni", conto: "Conto economico",
+  fatture: "fatture Amazon", carburante: "carburante", furgoni: "furgoni", conto: "Conto economico",
   forecast: "forecast", organico: "organico dei dipendenti", std: "contratti dei somministrati", buste: "Archivio buste", novita: "cosa è cambiato negli ultimi giorni",
 } as const;
 
 /** Le letture da cui dipende ogni numero: se una è caduta il numero manca per quello, non perché il dato non sia mai arrivato. */
 export const LETTURE_DI: Record<"furgoniLiberi" | "furgoniRotta" | "carburanteRotta" | "personaleRotta" | "fatturato", string[]> = {
   furgoniLiberi: [LETTURE.furgoni, LETTURE.forecast], furgoniRotta: [LETTURE.conto, LETTURE.fatture],
-  carburanteRotta: [LETTURE.carburante, LETTURE.fatture], personaleRotta: [LETTURE.conto, LETTURE.personale, LETTURE.fatture], fatturato: [LETTURE.fatture],
+  carburanteRotta: [LETTURE.carburante, LETTURE.fatture], personaleRotta: [LETTURE.conto, LETTURE.fatture], fatturato: [LETTURE.fatture],
 };
 /** Perché un numero manca: la lettura è caduta (`nonLetto`, si ricarica la pagina) oppure il dato non c'è (`nonCe`, va caricato). */
 export const percheManca = (falliti: string[], numero: keyof typeof LETTURE_DI, nonCe: string, nonLetto = "In questo momento non si legge."): string => (LETTURE_DI[numero].some((x) => falliti.includes(x)) ? nonLetto : nonCe);
@@ -212,8 +212,7 @@ export function cruscotto(x: Ingresso): Cruscotto {
     const fl = x.flotta && Object.entries(x.flotta).filter(([d]) => sel(d)).reduce((a, [, v]) => ({ attivi: a.attivi + v.attivi, officina: a.officina + v.officina, sostitutivi: a.sostitutivi + v.sostitutivi }), { attivi: 0, officina: 0, sostitutivi: 0 });
     const conta = (m: Record<string, number> | null) => m && Object.entries(m).filter(([d]) => sel(d)).reduce((s, [, v]) => s + v, 0);
     // rotta massima di una station: la settimana più alta tra le prossime (una parziale solo se non c'è altro)
-    const perSett = x.picchi.filter((p) => p.ds === ds).sort((a, b) => a.settimana.localeCompare(b.settimana)), buone = perSett.filter((w) => !w.parziale);
-    const top = (buone.length ? buone : perSett).reduce<PiccoSettimana | null>((m, w) => (!m || w.picco > m.picco ? w : m), null);
+    const top = settimanaPiuPiena(x.picchi.filter((p) => p.ds === ds));
     const rottaMax = top ? { valore: top.picco, week: top.week, settimana: top.settimana, parziale: top.parziale } : null;
     const tc = meseCorr ? dsList.filter(sel).map((d) => tagli[meseCorr][d]).filter((t): t is string => !!t).sort() : [];
     return {

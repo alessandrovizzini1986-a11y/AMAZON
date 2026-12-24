@@ -93,6 +93,9 @@ describe("(f) e (g): note, foglio F.O. e tabella danno lo stesso totale", () => 
     expect(Object.fromEntries(n.map((c) => [c.station, c.importo]))).toEqual({ DER2: 200, DLO4: 300, DVN1: 600, DER1: 100 }); // 20 € al giorno
     expect(n.find((c) => c.station === "DVN1")!.mezzi).toBe(2);
     expect(mezziConCanoneFO(fo, "2026-12")).toBe(4);
+    // la nota dell'Excel conta una volta il mezzo spostato, come la pagina
+    expect([...new Set(n.map((c) => c.riga))].reduce((t, r) => t + n.find((c) => c.riga === r)!.mezziRiga, 0)).toBe(4);
+    expect(n.reduce((t, c) => t + c.mezzi, 0)).toBe(5);
     expect(quotaCanone(fo[0], "2026-12", "GLS")).toBeCloseTo(420);
     // lo stesso totale del Conto economico e della tabella per noleggiatore
     const conto = canoniMese("2026-12", mezzi.flatMap((v) => periodiDelMezzo(v, st)));

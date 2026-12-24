@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { fraseMesiFuori, fraseNonAttribuito, riassuntoCapacita, riassuntoCosti, riassuntoFatturato, riassuntoPacco, riassuntoRottaMassima, riassuntoRotte, sottoForecast } from "@/app/(app)/cruscotto/sintesi";
+import { ASPETTA_FATTURE } from "@/domain/conto/perRotta";
+import { fraseMesiFuori, fraseMesiInAttesa, fraseNonAttribuito, mesiCheMancano, riassuntoCapacita, riassuntoCosti, riassuntoFatturato, riassuntoPacco, riassuntoRottaMassima, riassuntoRotte, sottoForecast } from "@/app/(app)/cruscotto/sintesi";
 import { riassuntoSezioni } from "@/app/(app)/home/sintesi";
 import { riassuntoCarico } from "@/domain/carico";
 
@@ -63,6 +64,11 @@ describe("Cruscotto: le righe chiuse", () => {
     expect(fraseMesiFuori([])).toBeNull();
     expect(fraseMesiFuori([{ mese: "2026-10", mancanti: ["AA1: pedaggi", "BB2: pedaggi", "BB2: carburante"] }])).toBe("Un mese resta fuori dalla media di personale e furgoni, perché manca qualcosa: ottobre (manca: pedaggi, carburante).");
     expect(fraseMesiFuori([{ mese: "2026-09", mancanti: [] }, { mese: "2026-10", mancanti: ["AA1: pedaggi"] }])).toBe("2 mesi restano fuori dalla media di personale e furgoni, perché manca qualcosa: settembre e ottobre (manca: pedaggi).");
+    // un mese fatturato fino al 31 che aspetta la prima fattura di quello dopo: non manca niente e non accende l'avviso
+    const attesa = { mese: "2026-10", mancanti: [ASPETTA_FATTURE] };
+    expect([fraseMesiFuori([attesa]), mesiCheMancano([attesa]), fraseMesiInAttesa([])]).toEqual([null, [], null]);
+    expect(fraseMesiInAttesa([attesa])).toBe("Ottobre: le fatture ci sono tutte, ma nella media di personale e furgoni entra con la prima fattura del mese dopo, come in «Quanto costa una rotta».");
+    expect(fraseMesiFuori([{ mese: "2026-10", mancanti: ["AA1: pedaggi", ASPETTA_FATTURE] }])).toContain("ottobre (manca: pedaggi).");
     expect(fraseNonAttribuito([])).toBeNull();
     expect(fraseNonAttribuito([{ voce: "furgoni", mese: "2026-09", importo: -900 }, { voce: "personale", mese: "2026-03", importo: -700 }, { voce: "personale", mese: "2026-10", importo: 400 }]))
       .toBe("Non attribuito, fuori dal costo per rotta: personale -300 € (marzo -700 €, ottobre 400 €); furgoni -900 € (settembre). Sono costi registrati senza una station; con il segno meno abbassano la spesa.");

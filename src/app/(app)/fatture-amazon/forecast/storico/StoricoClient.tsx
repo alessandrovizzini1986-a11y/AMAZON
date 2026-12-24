@@ -12,7 +12,7 @@ import { Spiega } from "@/components/Spiega";
 import { Aiuto } from "@/components/Aiuto";
 import { espandi, type PuntiCompatti } from "./compatta";
 import { storicoCompleto } from "./actions";
-import { capacitaInsieme } from "@/domain/flotta/capacita";
+import { SETTIMANE_ROTTA_MAX, capacitaInsieme, settimanaPiuPiena } from "@/domain/flotta/capacita";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { Esplodi } from "@/components/Esplodi";
 import { fraseErrore, fraseFiltri, riassuntoFurgoni } from "./sintesi";
@@ -180,8 +180,12 @@ export function StoricoClient(p0: Props) {
   /** Furgoni che servono nel giorno più pieno della settimana; di quella in corso, da oggi in avanti (come il Cruscotto). */
   const servono = (x: PuntoVersione) => (x.settimana === S ? p.daOggi[x.station] ?? x.piccoStessoGiorno : x.piccoStessoGiorno);
   const massimoDs = (s: string) => Math.max(0, ...settFut.map((w) => { const x = ult.get(`${s}|${w}`); return x && !x.parziale ? servono(x) : 0; }));
-  // in tutto: la somma del giorno più pieno di ogni station, la stessa regola del Cruscotto e di «In breve»
-  const insieme = capacitaInsieme(p.stations.map((s) => ({ disponibili: flottaDisp(s), servono: massimoDs(s) || null })));
+  // «Ne servono» = adesso: il giorno più pieno da oggi in avanti nelle stesse tre settimane di Cruscotto e «In breve»; più avanti guardano le altre colonne
+  const adesso = (s: string) => settimanaPiuPiena(settFut.filter((w) => w < addGiorni(S, 7 * SETTIMANE_ROTTA_MAX)).flatMap((w) => { const x = ult.get(`${s}|${w}`); return x ? [{ settimana: w, picco: servono(x), parziale: x.parziale }] : []; }));
+  const insieme = capacitaInsieme(p.stations.map((s) => ({ disponibili: flottaDisp(s), servono: adesso(s)?.picco ?? null })));
+  // lo stesso su tutte le settimane in tabella
+  const insiemeTutte = capacitaInsieme(p.stations.map((s) => ({ disponibili: flottaDisp(s), servono: massimoDs(s) || null })));
+  const colonnaMax = `Max ${settFut.length} sett.`;
 
   const excel = async () => {
     const t = await serveTutto();
@@ -362,22 +366,23 @@ export function StoricoClient(p0: Props) {
 
       <Esplodi id="furgoni" titolo="Furgoni necessari nelle prossime settimane" riassunto={riassuntoFurgoni(p.stations.map((s) => ({ ds: s, flotta: flottaDisp(s), max: massimoDs(s) })), { settimane: settFut.length, ultima: settFut.length ? wk(settFut[settFut.length - 1]) : "" })}>
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-ink-muted">nel giorno più carico: next (senza cargo bike) + il giro same day più grande dello stesso giorno · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Per ogni giorno: next con furgone (senza cargo bike) + il giro same day più grande tra A, B e C dello stesso giorno; si prende il giorno più alto della settimana (stesso conto del Cruscotto). Di questa settimana contano solo i giorni da oggi in avanti. Nel totale «Max» è la somma del giorno più pieno di ogni station. Il picco del next e quello del same day non si sommano se cadono in giorni diversi. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></p>
+          <p className="text-xs text-ink-muted">nel giorno più carico: next (senza cargo bike) + il giro same day più grande dello stesso giorno · flotta = mezzi in servizio (i sostitutivi coprono i guasti, non si sommano)<Guida cosa={"Quanti furgoni servono nel giorno più carico di ogni settimana, station per station, contro la flotta che hai."} da={"il file di forecast di Amazon e l'elenco dei mezzi del sito"} come={"Per ogni giorno: next con furgone (senza cargo bike) + il giro same day più grande tra A, B e C dello stesso giorno; si prende il giorno più alto della settimana. Di questa settimana contano solo i giorni da oggi in avanti. «Ne servono» è il giorno più pieno di questa settimana e delle due dopo: è il numero del Cruscotto e di «In breve». «Max» e «Delta al max» guardano invece tutte le settimane della tabella, quindi possono essere più alti. Nel totale sono la somma del giorno più pieno di ogni station. Il picco del next e quello del same day non si sommano se cadono in giorni diversi. Flotta = Furgoni disponibili = in servizio, più i sostitutivi solo se coprono un mezzo segnato in officina: il sostitutivo prende il posto di un furgone guasto, non si somma (81 in servizio e 15 sostitutivi = 81)."} perche={"In rosso le settimane in cui i furgoni non bastano: così li cerchi per tempo."} /></p>
         <div className="overflow-x-auto"><table className="table-base text-sm">
-          <thead><tr><th>DS</th><th className="text-right">Flotta</th><th className="text-right">In officina</th>{settFut.map((w) => <th key={w} className="text-right">{wk(w)}{w === S ? ", da oggi" : ""}</th>)}<th className="text-right">Max</th><th className="text-right">Delta al max</th></tr></thead>
+          <thead><tr><th>DS</th><th className="text-right">Flotta</th><th className="text-right">In officina</th><th className="text-right">Ne servono, {SETTIMANE_ROTTA_MAX} sett.</th>{settFut.map((w) => <th key={w} className="text-right">{wk(w)}{w === S ? ", da oggi" : ""}</th>)}<th className="text-right">{colonnaMax}</th><th className="text-right">Delta al max</th></tr></thead>
           <tbody>
             {p.stations.map((s) => {
               const xs = settFut.map((w) => ult.get(`${s}|${w}`) ?? null);
               const max = massimoDs(s);
-              const fl = flottaDisp(s), dmax = fl - max;
+              const fl = flottaDisp(s), dmax = fl - max, ora = adesso(s);
               return <tr key={s}><td className="font-semibold">{s}</td><td className="text-right font-mono">{fl}</td><td className="text-right font-mono text-ink-muted">{p.flotta[s]?.officina ?? 0}</td>
+                <td className={`text-right font-mono font-semibold ${ora && ora.picco > fl ? "bg-danger-soft text-danger" : ""}`}>{ora ? `${ora.picco}${ora.parziale ? "*" : ""}` : "—"}</td>
                 {xs.map((x, i) => { if (!x) return <td key={i} className="text-right text-ink-faint">—</td>; const n = servono(x), dl = fl - n, inCorso = x.settimana === S;
                   return <td key={i} className={`text-right font-mono ${x.parziale ? "text-ink-muted" : dl < 0 ? "bg-danger-soft text-danger" : ""}`} title={`giorno più carico${inCorso ? " da oggi in avanti" : ""}: next + same day dello stesso giorno = ${n}${inCorso && n !== x.piccoStessoGiorno ? `, su tutta la settimana ${x.piccoStessoGiorno}` : ""} (il next più alto della settimana da solo è ${x.piccoND}, il giro same day più grande da solo ${x.piccoSD}: se cadono in giorni diversi non escono insieme e non si sommano)${x.swaSimulate ? ` · SWA simulate ${x.swaSimulate}` : ""}${x.parziale ? " · parziale: next non ancora in forecast" : ""} · delta ${dl >= 0 ? "+" : ""}${dl}`}>{n}{x.parziale ? "*" : ""}</td>; })}
                 <td className="text-right font-mono font-semibold">{max || "—"}</td>
                 <td className={`text-right font-mono font-semibold ${max && dmax < 0 ? "bg-danger-soft text-danger" : max ? "bg-ok-soft text-ok" : ""}`}>{max ? `${dmax >= 0 ? "+" : ""}${dmax}` : "—"}</td></tr>;
             })}
-            <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{insieme.disponibili ?? "—"}</td><td className="text-right font-mono">{p.stations.reduce((t, s) => t + (p.flotta[s]?.officina ?? 0), 0)}</td>
-              {settFut.map((w) => { const xs = p.stations.map((s) => ult.get(`${s}|${w}`)).filter(Boolean) as PuntoVersione[]; return <td key={w} className="text-right font-mono">{xs.length ? xs.reduce((t, x) => t + servono(x), 0) : "—"}{xs.some((x) => x.parziale) ? "*" : ""}</td>; })}<td className="text-right font-mono">{insieme.servono ?? "—"}</td><td className={`text-right font-mono ${insieme.liberi !== null && insieme.liberi < 0 ? "bg-danger-soft text-danger" : ""}`}>{insieme.liberi === null ? "—" : `${insieme.liberi >= 0 ? "+" : ""}${insieme.liberi}`}</td></tr>
+            <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{insieme.disponibili ?? "—"}</td><td className="text-right font-mono">{p.stations.reduce((t, s) => t + (p.flotta[s]?.officina ?? 0), 0)}</td><td className="text-right font-mono">{insieme.servono ?? "—"}</td>
+              {settFut.map((w) => { const xs = p.stations.map((s) => ult.get(`${s}|${w}`)).filter(Boolean) as PuntoVersione[]; return <td key={w} className="text-right font-mono">{xs.length ? xs.reduce((t, x) => t + servono(x), 0) : "—"}{xs.some((x) => x.parziale) ? "*" : ""}</td>; })}<td className="text-right font-mono">{insiemeTutte.servono ?? "—"}</td><td className={`text-right font-mono ${insiemeTutte.liberi !== null && insiemeTutte.liberi < 0 ? "bg-danger-soft text-danger" : ""}`}>{insiemeTutte.liberi === null ? "—" : `${insiemeTutte.liberi >= 0 ? "+" : ""}${insiemeTutte.liberi}`}</td></tr>
           </tbody>
         </table></div>
         <p className="text-xs text-ink-muted">Rosso: mancano furgoni rispetto alla flotta della station. * parziale: settimana senza next nel forecast (solo same day e SWA simulate), esclusa dal massimo. Passa il mouse su una cella per il dettaglio.</p>

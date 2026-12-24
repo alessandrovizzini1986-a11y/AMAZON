@@ -6,7 +6,7 @@ import { oggiRoma } from "@/lib/compliance/dati";
 import { datiCruscotto } from "@/lib/cruscotto";
 import { LETTURE } from "@/domain/cruscotto";
 import { sommaIntera } from "@/domain/inizio";
-import { contoEconomico } from "@/lib/conto/dati";
+import { contoUltimiMesi } from "@/lib/conto/ultimiMesi";
 import { rotteDsMese } from "@/lib/conto/perche";
 import { semaforiTenuti } from "@/lib/semafori";
 import { codaDecisioni } from "@/lib/coda";
@@ -70,7 +70,7 @@ async function calcola(oggi: string) {
   const meseA = oggi.slice(0, 7), meseDa = meseSpostato(meseA, -11);
   const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual, stazioniDb] = await Promise.all([
     datiCruscotto(oggi),
-    tenta("Conto economico", () => contoEconomico(meseDa, meseA), []),
+    tenta("Conto economico", () => contoUltimiMesi(oggi), []), // la stessa lettura del Cruscotto, fatta una volta sola
     tenta("rotte fatturate", () => rotteDsMese(meseDa, meseA), new Map<string, number>()),
     tenta("Controlli", () => semaforiTenuti(), null),
     tenta("Da fare", () => codaDecisioni(oggi), null),
