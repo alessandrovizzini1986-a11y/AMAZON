@@ -39,7 +39,7 @@ export const AIUTO: Record<string, VoceAiuto> = {
   "telepass.excel": { fa: "Scarica l'Excel del mese nel formato di Alessandro e salva i totali per station.", prima: "Controlla l'anteprima, soprattutto le righe senza station.", dove: "FILE", nota: "I totali per station restano sul sito, l'Excel no." },
 
   // ── Fatture Amazon
-  "fatture.importa": { fa: "Legge i PDF delle fatture Amazon, controlla i numeri e le somme, e segna nel registro quelle nuove.", prima: "Le fatture nuove le porta il giro del portale: trascina qui un PDF solo se ne manca una.", dove: "SITO", nota: "I PDF non si salvano: restano numero, importi e righe." },
+  "fatture.importa": { fa: "Legge i PDF delle fatture Amazon e controlla i numeri e le somme. Quelle nuove entrano nel sito solo quando premi Scarica Excel o Copia righe.", prima: "Le fatture nuove le porta il giro del portale: trascina qui un PDF solo se ne manca una.", dove: "SITO", nota: "I PDF non si salvano: restano numero, importi e righe." },
   "fatture.excel": { fa: "Scarica le righe delle fatture importate, nel formato delle colonne di fatt_2026.", prima: "Importa prima i PDF.", dove: "FILE" },
   "fatture.copia": { fa: "Copia le righe negli appunti, pronte da incollare in fondo a fatt_2026.", prima: "Apri fatt_2026 e posizionati sulla prima riga vuota.", dove: "FILE", nota: "Dopo l'incolla fai Allinea, così il registro sa che sono in fatt_2026." },
   "fatture.annulla": { fa: "Toglie il segno \"esportata\" dalle fatture selezionate, per rifare l'Excel.", prima: "Usalo solo se l'Excel non è stato incollato in fatt_2026.", dove: "SITO" },
@@ -94,8 +94,8 @@ export const AIUTO: Record<string, VoceAiuto> = {
   "costi.mog.variazione": { fa: "Registra un aumento MOG comunicato da Adecco: dalla data indicata il MOG del mese si ricalcola con la nuova % (× 169 h).", prima: "Prendi nome, nuova % e data dal PDF \"Mog_Cambio…\" o dall'Excel \"Aumenti MOG PS\".", dove: "SITO" },
   "costi.mog.aumenti": { fa: "Legge gli aumenti MOG dal PDF \"Mog_Cambio_Lavoratore…\" (data e % prima/dopo) e dall'Excel \"Aumenti MOG PS\" (codice fiscale): trascinali insieme, li unisce per numero di contratto.", prima: "Carica prima il file MOG del mese: serve a riconoscere i lavoratori e controllare la % \"prima\".", dove: "TEMP" },
   "costi.mog.aumenti.salva": { fa: "Salva gli aumenti letti: dalla data di ognuno il controllo MOG usa la nuova % × 169 h.", prima: "Guarda la colonna Avvisi: se c'è qualcosa in giallo controllalo sul PDF.", dove: "SITO" },
-  "portali.importa": { fa: "Legge il foglio Portali (Portale, URL, Username, Password, Note) e salva gli accessi: le password vengono cifrate.", prima: "Usa il file del passaggio di consegne o un Excel con quelle colonne.", dove: "SITO" },
-  "portali.salva": { fa: "Salva un portale; se il nome esiste già lo aggiorna. La password viene cifrata.", prima: "Lascia la password vuota se non cambia.", dove: "SITO" },
+  "portali.importa": { fa: "Legge il foglio Portali (Portale, URL, Username, Password, Note) e mostra cosa cambierebbe: gli accessi si salvano solo con «Conferma e salva», con le password cifrate.", prima: "Usa il file del passaggio di consegne o un Excel con quelle colonne.", dove: "SITO" },
+  "portali.salva": { fa: "Salva il portale che stai scrivendo o cambiando. La password viene cifrata.", prima: "Per cambiarne uno che c'è già premi «Modifica» sulla sua riga; lascia la password vuota se non cambia.", dove: "SITO" },
   "costi.riconciliazione": { fa: "Salva il confronto stima/consuntivo del mese.", prima: "Leggi i delta rossi e annota il motivo.", dove: "SITO" },
   "costi.aggiorna": { fa: "Salva i coefficienti SIC ricalcolati dalla paga, validi dal mese successivo.", prima: "Premilo solo se Alessandro ha confermato i valori \"dopo\".", dove: "SITO" },
 

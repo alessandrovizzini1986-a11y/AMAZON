@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
-import { useAvvisoUscita } from "@/components/Percorso";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { leggiFoglio } from "@/lib/fatture/xlsxStream";
 import { contrattoDaRiga, isIntestazioneMog, type ConsolidamentoMog, type ContrattoMog } from "@/domain/mog/mog";
 import { aggiungiVariazioneMog, anteprimaMog, contrattiMogInUso, importaMog, importaVariazioniMog } from "../actions";
@@ -23,7 +23,7 @@ export function MogClient() {
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
   const [dati, setDati] = useState<{ nome: string; versione: string; righe: ContrattoMog[]; ante: Awaited<ReturnType<typeof anteprimaMog>> } | null>(null);
-  useAvvisoUscita(!!dati);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!dati);
 
   const leggi = async (files: File[]) => {
     const f = files[0];
@@ -58,8 +58,9 @@ export function MogClient() {
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {dati && (
-        <div className="rounded-control border border-line p-4 text-sm">
-          <h3 className="mb-2 font-semibold">{dati.nome} — chiusura payroll {it(dati.versione)}{dati.ante.esiste && <span className="ml-2 text-warn">(esiste già: verrà sostituito)</span>}<Guida cosa={"Quanti lavoratori ci sono nel file appena letto, per station, e cosa cambia rispetto al file prima."} da={"il file MOG di Adecco appena trascinato (non ancora salvato)"} perche={"Per controllare il file prima di salvarlo."} /></h3>
+        <div ref={daConfermare} tabIndex={-1} className="scroll-mt-24 rounded-control border-2 border-warn p-4 text-sm outline-none">
+          <NonAncoraSalvato bottone="Salva il file MOG" />
+          <h3 className="mb-2 mt-1 font-semibold">{dati.nome} — chiusura payroll {it(dati.versione)}{dati.ante.esiste && <span className="ml-2 text-warn">(esiste già: verrà sostituito)</span>}<Guida cosa={"Quanti lavoratori ci sono nel file appena letto, per station, e cosa cambia rispetto al file prima."} da={"il file MOG di Adecco appena trascinato (non ancora salvato)"} perche={"Per controllare il file prima di salvarlo."} /></h3>
           <p className="mb-2">{dati.righe.length} lavoratori: {Object.entries(per).sort().map(([s, n]) => `${s} ${n}`).join(" · ")}</p>
           {Object.keys(per).some((s) => s.startsWith("?")) && <p className="mb-2 text-warn">Alcuni siti non hanno una station: controlla la colonna Sito.</p>}
           {dati.ante.precedente ? <p>Rispetto al file del {it(dati.ante.precedente)}: <b>{dati.ante.nCambi}</b> % MOG cambiate (aumenti applicati), <b>{dati.ante.nuovi}</b> nuovi, <b>{dati.ante.usciti}</b> usciti.</p> : <p className="text-ink-muted">Primo file MOG: nessun confronto.</p>}
@@ -115,7 +116,7 @@ export function AumentiMog() {
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
   const [dati, setDati] = useState<{ file: string[]; righe: AumentoUnito[] } | null>(null);
-  useAvvisoUscita(!!dati);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!dati);
   const leggi = async (files: File[]) => {
     setLavoro(true); setErrore(null); setFatto(null); setDati(null);
     try {
@@ -154,8 +155,9 @@ export function AumentiMog() {
       {errore && <p className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
       {fatto && <p className="mt-2 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{fatto}</p>}
       {dati && (
-        <div className="card mt-3 p-3 text-sm">
-          <p className="font-semibold">{dati.righe.length} aumenti letti · {validi.length} pronti da salvare</p>
+        <div ref={daConfermare} tabIndex={-1} className="card mt-3 scroll-mt-24 border-2 border-warn p-3 text-sm outline-none">
+          <NonAncoraSalvato bottone="Salva gli aumenti" piu={dati.file.length > 1} />
+          <p className="mt-1 font-semibold">{dati.righe.length} aumenti letti · {validi.length} pronti da salvare</p>
           <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
             <thead><tr><th>DS</th><th>Lavoratore</th><th>Contratto</th><th className="text-right">% file MOG</th><th className="text-right">Da (lettera)</th><th className="text-right">Nuova %</th><th className="text-right">Nuovo MOG h</th><th>Dal</th><th>Fonti</th><th>Avvisi</th></tr></thead>
             <tbody>{dati.righe.map((r, i) => <tr key={i}><td>{r.station ?? "?"}</td><td>{r.nome}</td><td>{r.nContratto ?? ""}</td><td className="text-right font-mono">{r.pctFileMog ?? "—"}</td><td className="text-right font-mono">{r.pctPrima ?? "—"}</td><td className="text-right font-mono font-semibold">{r.pctNuova}</td><td className="text-right font-mono">{(Math.round(r.pctNuova / 100 * 169 * 10) / 10).toLocaleString("it-IT")}</td><td>{it(r.validaDal ?? "")}</td><td>{r.fonti.join(" + ")}</td><td className={r.avvisi.length ? "text-warn" : "text-ok"}>{r.avvisi.length ? r.avvisi.join("; ") : "ok"}</td></tr>)}</tbody>

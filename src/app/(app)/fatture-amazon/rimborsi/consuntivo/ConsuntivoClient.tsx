@@ -9,6 +9,7 @@ import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { annoDaNome, leggiConsuntivo, totaliMeseVoce, type RigaConsuntivo } from "@/domain/fatture/consuntivo";
 import { MESI_NOMI } from "@/lib/mesi";
 import { ETICHETTA_GRUPPO, FOGLI_CONSUNTIVO, GRUPPI, leggiConsuntivoCompleto, totaliMeseGruppo, type LetturaCons } from "@/domain/consuntivo/completo";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { consuntivoEsistente, salvaConsuntivo, salvaConsuntivoCompleto } from "./actions";
 
 const VOCI = ["CARBURANTE", "PEDAGGI", "PARCHEGGI"] as const;
@@ -26,6 +27,7 @@ export function ConsuntivoClient() {
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
+  const daConfermare = useDaConfermare<HTMLElement>(!!file);
 
   const calcola = async (m: unknown[][], a: number) => {
     const r = leggiConsuntivo(m as never, a);
@@ -35,7 +37,7 @@ export function ConsuntivoClient() {
   };
   const carica = async (files: File[]) => {
     const f = files[0]; if (!f) return;
-    setLavoro(true); setMsg(null); setFatto(null);
+    setLavoro(true); setMsg(null); setFatto(null); setFile(null);
     try {
       const buf = await f.arrayBuffer();
       const fogli = await fogliDelFile(buf);
@@ -45,8 +47,9 @@ export function ConsuntivoClient() {
       const letto = annoDaNome(f.name);
       const a = letto ?? anno;
       setAnnoIncerto(letto === null);
-      setAnno(a); setFile({ nome: f.name, m });
+      setAnno(a);
       await calcola(m, a);
+      setFile({ nome: f.name, m });
     } catch (e) { setMsg(`${f.name}: ${(e as Error).message}`); setRighe([]); setCompleto(null); } finally { setLavoro(false); }
   };
   const cambiaAnno = async (a: number) => { setAnno(a); setAnnoIncerto(false); if (file && a > 2019 && a < 2101) { setLavoro(true); try { await calcola(file.m, a); } finally { setLavoro(false); } } };
@@ -70,8 +73,9 @@ export function ConsuntivoClient() {
       {msg && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{msg}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ {fatto} <Link className="underline" href="/fatture-amazon/rimborsi">Apri Rimborsi</Link></p>}
       {file && (
-        <section className="card p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">Anteprima<Guida cosa={"Le somme lette dal file, mese per mese: carburante, pedaggi e parcheggi di Amazon, a fianco di quelle oggi sul sito."} da={"il consuntivo contabile appena trascinato (non è ancora salvato)"} come={"Somma degli importi di Amazon (CDC 5569) per mese e voce. In giallo i valori del sito che si scostano di più di 1 € da quelli del file."} perche={"Per controllare prima di salvare: salvando, i mesi del file sostituiscono quelli del sito."} /></h2>
+        <section ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 outline-none md:p-5">
+          <NonAncoraSalvato bottone={`Salva il consuntivo ${anno}`} />
+          <h2 className="mb-2 mt-1 text-[19px] font-semibold">Anteprima<Guida cosa={"Le somme lette dal file, mese per mese: carburante, pedaggi e parcheggi di Amazon, a fianco di quelle oggi sul sito."} da={"il consuntivo contabile appena trascinato (non è ancora salvato)"} come={"Somma degli importi di Amazon (CDC 5569) per mese e voce. In giallo i valori del sito che si scostano di più di 1 € da quelli del file."} perche={"Per controllare prima di salvare: salvando, i mesi del file sostituiscono quelli del sito."} /></h2>
           <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-2">Anno del file <input type="number" className="input w-24" value={anno} onChange={(e) => cambiaAnno(Number(e.target.value))} /></label>
             <span className="text-ink-muted">{file.nome} · {righe.length} importi (CDC 5569) · {scartate} righe senza DS o importo escluse</span>
@@ -81,6 +85,10 @@ export function ConsuntivoClient() {
               Nel nome del file non c&apos;è l&apos;anno. Sto proponendo il <b>{anno}</b>: se non è giusto correggilo qui sopra, altrimenti <button type="button" className="font-semibold underline" onClick={() => setAnnoIncerto(false)}>conferma il {anno}</button>. Salvando si sostituiscono i mesi di quell&apos;anno.
             </p>
           )}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-primary" disabled={lavoro || annoIncerto || (!righe.length && !completo?.righe.length)} onClick={salva}>Salva il consuntivo {anno}</button><Aiuto k="consuntivo.salva" />
+            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setFile(null); setRighe([]); setEsist(null); setCompleto(null); }}>Annulla</button>
+          </div>
           <p className="mb-3 text-sm text-ink-muted">Per ogni mese del file i costi del sito vengono sostituiti con questi. I mesi che non sono nel file restano come sono. {esist?.fonte.length ? `Oggi sul sito: ${esist.fonte.join(", ")}.` : "Oggi sul sito non c'è un consuntivo per quest'anno."}</p>
           <div className="overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Mese</th>{VOCI.map((v) => <th key={v} className="text-right">{v.toLowerCase()} file €</th>)}{VOCI.map((v) => <th key={`s${v}`} className="text-right">{v.toLowerCase()} sito €</th>)}</tr></thead>
@@ -101,9 +109,6 @@ export function ConsuntivoClient() {
             </div>
           ) : null; })}
           {completo && <p className="mt-2 text-xs text-ink-muted">Costo = accantonato + effettivo. Queste voci servono al Cruscotto (costi per rotta) e sostituiscono, per i mesi del file, quelle già salvate per il {anno}.{completo.altriCdc ? ` ${completo.altriCdc} righe di altri centri di costo ignorate.` : ""}</p>}
-          <div className="mt-3 flex items-center gap-2">
-            <button type="button" className="btn-primary" disabled={lavoro || annoIncerto || (!righe.length && !completo?.righe.length)} onClick={salva}>Salva il consuntivo {anno}</button><Aiuto k="consuntivo.salva" />
-          </div>
         </section>
       )}
     </div>

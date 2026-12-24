@@ -94,8 +94,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
           <button className="btn-secondary h-10">Cerca</button>
         </form>
       </div>
-      <CaricaHr />
-      {!versione ? <p className="text-sm text-ink-muted">Nessun file HR caricato.</p> : (
+      {!versione ? <><p className="text-sm text-ink-muted">Nessun file HR caricato: mettilo qui.</p><CaricaHr vuota /></> : (
         <>
           <div className="flex flex-wrap gap-1.5 print:hidden" role="group" aria-label="Station">
             <Link href={`${base}&station=tutte`} className={pill(!station)}>Tutte</Link>
@@ -127,6 +126,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
               </tbody>
             </table></div>
           </section>
+          <CaricaHr />
         </>
       )}
     </div>

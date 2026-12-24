@@ -19,7 +19,7 @@ import { CAMPI_ORE, NOME_CAMPO, isReportOreAdecco, leggiReportOre, type GiornoAd
 import type { RigaCDL } from "@/domain/costi/anagrafica";
 import { riferimentoPrima, aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaRiconciliazione } from "../actions";
 import { Aiuto } from "@/components/Aiuto";
-import { useAvvisoUscita } from "@/components/Percorso";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const it = (m: string) => m.split("-").reverse().join("/");
@@ -28,6 +28,9 @@ type Letto =
   | { tipo: "ADIT"; nome: string; meseFattura: string; righe: RigaAdit[]; altriCdc: number; esclusi: number }
   | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number; /** il file intero e quanti dipendenti GLS ha: la parte GLS si conserva in Costi GLS */ file: File; gls: number }
   | { tipo: "ORE"; nome: string; mese: string; giorni: GiornoAdecco[]; altriClienti: number };
+
+/** Il pulsante che salva dice sempre quale file e quale mese; la riga in testa all'anteprima lo chiama con lo stesso nome. */
+const bottone = (l: Letto) => (l.tipo === "ADIT" ? `Salva ADIT ${it(l.meseFattura)}` : l.tipo === "ORE" ? `Salva ore Adecco ${it(l.mese)}` : `Salva Costi del personale${l.mesePaga ? ` ${it(l.mesePaga)}` : ""}`);
 
 /** Import dal contenuto: estrazione ADIT, Report ore lavorate di Adecco o "Costi del personale PS". */
 export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean; /** può aprire Costi GLS, dove si conserva la parte GLS del payroll */ puoGls: boolean }) {
@@ -38,7 +41,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
   const [letto, setLetto] = useState<Letto | null>(null);
   const [fatto, setFatto] = useState<ReactNode>(null);
   const [parteGls, setParteGls] = useState<{ file: File; mese: string; dipendenti: number } | null>(null);
-  useAvvisoUscita(!!letto);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!letto);
   // lo stesso file, portato in Costi GLS già aperta sul suo mese: lì si carica da solo (come «Portalo lì e caricalo»)
   const portaInGls = async () => {
     if (!parteGls) return;
@@ -46,11 +49,12 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
     const [h] = await archivia([parteGls.file], zona!);
     router.push(h ? indirizzoConFile(pagina, h, zona!) : pagina);
   };
-  // il caricamento sta in fondo alla pagina: quando c'è qualcosa da leggere (lettura, anteprima da confermare, errore, esito)
-  // la zona si porta in vista da sola, anche se il file è arrivato da un'altra pagina («Portalo lì e caricalo»)
+  // il caricamento sta in fondo alla pagina: quando c'è qualcosa da leggere (lettura, errore, esito)
+  // la zona si porta in vista da sola, anche se il file è arrivato da un'altra pagina («Portalo lì e caricalo»).
+  // L'anteprima da confermare ci viene per conto suo (useDaConfermare)
   const zona = useRef<HTMLElement>(null);
-  const anteprima = !!letto, daVedere = lavoro || anteprima || !!errore || !!fatto;
-  useEffect(() => { if (daVedere) zona.current?.scrollIntoView({ block: "nearest" }); }, [daVedere, anteprima]);
+  const daVedere = !letto && (lavoro || !!errore || !!fatto);
+  useEffect(() => { if (daVedere) zona.current?.scrollIntoView({ block: "nearest" }); }, [daVedere]);
 
   const leggi = async (files: File[]) => {
     const f = files[0];
@@ -117,14 +121,14 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
         </div>
       )}
       {letto && (
-        <div className="card flex flex-col gap-3 border-2 border-brand p-4 md:p-5">
-          <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn"><b>Da confermare: il file è letto ma non ancora salvato.</b> Controlla i numeri qui sotto, poi premi Salva.</p>
+        <div ref={daConfermare} tabIndex={-1} className="card flex scroll-mt-24 flex-col gap-3 border-2 border-warn p-4 outline-none md:p-5">
+          <NonAncoraSalvato bottone={bottone(letto)} />
           {letto.tipo === "ADIT" && <AnteprimaAdit l={letto} />}
           {letto.tipo === "ORE" && <AnteprimaOre l={letto} />}
           {letto.tipo === "PAYROLL" && <AnteprimaPayroll l={letto} onMese={(m) => setLetto({ ...letto, mesePaga: m })} />}
           <ConfrontoConsuntivo l={letto} />
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{letto.tipo === "ADIT" ? `Salva ADIT ${it(letto.meseFattura)}` : letto.tipo === "ORE" ? `Salva ore Adecco ${it(letto.mese)}` : `Salva Costi del personale ${letto.mesePaga ? it(letto.mesePaga) : ""}`}</button> <Aiuto k="costi.consuntivo.salva" />
+            <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{bottone(letto)}</button> <Aiuto k="costi.consuntivo.salva" />
             <button type="button" className="btn-secondary" onClick={() => setLetto(null)}>Annulla</button>
           </div>
         </div>

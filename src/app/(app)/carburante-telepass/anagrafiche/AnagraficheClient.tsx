@@ -10,7 +10,7 @@ import { leggiFile, PAGINA } from "@/lib/telepass/riconosci";
 import { aggiornaCarta, aggiornaDispositivo, importaCarte, importaDispositivi, mostraPinCarta, type RisultatoImport } from "../actions";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
-import { useAvvisoUscita } from "@/components/Percorso";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
 type DispRiga = Dispositivo & { note: string | null; nonPiuInFile: boolean; aggiornatoIl: string; aggiornatoDa: string | null };
 type CartaRiga = Omit<Carta, "pin"> & { haPin: boolean; note: string | null; nonPiuInFile: boolean };
@@ -34,7 +34,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
   const [lavoro, setLavoro] = useState(false);
   const [errori, setErrori] = useState<React.ReactNode[]>([]);
   const [anteprime, setAnteprime] = useState<Anteprima[]>([]);
-  useAvvisoUscita(anteprime.length > 0);
+  const daConfermare = useDaConfermare<HTMLDivElement>(anteprime.length > 0);
   const [esiti, setEsiti] = useState<{ nome: string; r: RisultatoImport }[]>([]);
   const [vista, setVista] = useState<"TELEPASS" | "CARTE">("TELEPASS");
 
@@ -90,9 +90,10 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
 
       {errori.length > 0 && <ul className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{errori.map((e, i) => <li key={i}>• {e}</li>)}</ul>}
 
-      {anteprime.map((a) => (
-        <section key={a.hash} className="card border-brand p-4 md:p-5">
-          <h2 className="text-[19px] font-semibold">{a.tipo === "MAPPA" ? "Mappa Telepass" : "Censimento fuel card"}: {a.nome}<Guida cosa={"Il riepilogo di cosa cambierebbe con il file appena letto: quanti nuovi, aggiornati, invariati e spariti."} da={"il file della mappa Telepass o del censimento fuel card appena trascinato (non ancora salvato)"} come={"Ogni riga del file è confrontata con quella già sul sito. Chi non è più nel file non si cancella: viene segnato come non più nel file."} perche={"Per controllare prima di confermare l'import."} /></h2>
+      {anteprime.length > 0 && <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-6 outline-none">{anteprime.map((a) => (
+        <section key={a.hash} className="card border-2 border-warn p-4 md:p-5">
+          <NonAncoraSalvato bottone="Conferma import" />
+          <h2 className="mt-1 text-[19px] font-semibold">{a.tipo === "MAPPA" ? "Mappa Telepass" : "Censimento fuel card"}: {a.nome}<Guida cosa={"Il riepilogo di cosa cambierebbe con il file appena letto: quanti nuovi, aggiornati, invariati e spariti."} da={"il file della mappa Telepass o del censimento fuel card appena trascinato (non ancora salvato)"} come={"Ogni riga del file è confrontata con quella già sul sito. Chi non è più nel file non si cancella: viene segnato come non più nel file."} perche={"Per controllare prima di confermare l'import."} /></h2>
           <p className="mb-3 text-sm text-ink-muted">{a.righe.length} {a.tipo === "MAPPA" ? "dispositivi" : "carte"} nel file. Controlla il riepilogo e conferma: i record assenti dal file non si cancellano, vengono segnati &quot;non più nel file&quot;.</p>
           <Conteggi c={a.conteggi} />
           {a.conteggi.dettaglio.filter((d) => d.esito === "aggiornato").length > 0 && (
@@ -108,7 +109,7 @@ export function AnagraficheClient({ canEdit, puoPin, dispositivi, carte, imports
             <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAnteprime((x) => x.filter((y) => y !== a))}>Annulla</button>
           </div>
         </section>
-      ))}
+      ))}</div>}
 
       {esiti.map((x, i) => (
         <section key={i} className="card bg-ok-soft p-4 text-sm">

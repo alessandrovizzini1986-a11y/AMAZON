@@ -13,6 +13,8 @@ import { Dropzone } from "@/components/Dropzone";
 import { registraEsportazione, rottePagateMenoIn, verificaNumeri } from "./actions";
 import { fatturaDaRegistrare, lottiFatture, type FatturaDaRegistrare } from "@/domain/fatture/daRegistrare";
 import { Aiuto } from "@/components/Aiuto";
+import { useDaConfermare } from "@/components/InVista";
+import { fraseDaRegistrare, fraseNienteDaRegistrare, fraseRegistrate } from "./sintesi";
 
 const eur = (x: number | null) => (x === null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const isoD = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -86,9 +88,12 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
   const daSostituire = esiti.filter((e) => e.stato === "da sostituire").map((e) => e.numero!);
   const conteggi = (["nuova", "da sostituire", "già presente", "doppione nel caricamento", "errore"] as const).map((s) => [s, esiti.filter((e) => e.stato === s).length] as const);
 
-  /** Al primo Scarica / Copia: salva fatture e righe nel registro, a lotti di massimo 500 righe. */
-  const registra = async () => {
-    if (registrato || !nuove.length) return;
+  const daSalvare = righe.length > 0 && !registrato;
+  const daConfermare = useDaConfermare<HTMLDivElement>(daSalvare);
+
+  /** Al primo Scarica / Copia: salva fatture e righe nel registro, a lotti di massimo 500 righe. Dà la frase con quante ne ha registrate. */
+  const registra = async (): Promise<string> => {
+    if (registrato || !nuove.length) return "";
     const daInviare: FatturaDaRegistrare[] = nuove.map((e) => fatturaDaRegistrare(e.numero, e.fattura, e.file, e.sha256, righe.filter((r) => r.numero === e.numero), e.stato === "da sostituire"));
     const lotti = lottiFatture(daInviare);
     let reg = 0;
@@ -100,8 +105,10 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
     setRegistrato(true);
     // rotte pagate meno della tariffa nelle fatture appena registrate: vanno contestate subito
     try { const m = await rottePagateMenoIn(daInviare.map((f) => f.numero)); setMeno(m.casi || m.tariffe.length ? m : null); } catch { /* il controllo resta comunque in Fatture → Da contestare */ }
-    setMsg(`${reg} fatture registrate come esportate (${righe.length} righe)${daSostituire.length ? `, di cui ${daSostituire.length} sostituite: in fatt_2026 cancella prima le righe vecchie di ${daSostituire.join(", ")}` : ""}.`);
+    const fatte = fraseRegistrate(reg);
+    setMsg(`${fatte} Righe: ${righe.length}.${daSostituire.length ? ` ${daSostituire.length === 1 ? "Una è stata sostituita" : `${daSostituire.length} sono state sostituite`}: in fatt_2026 cancella prima le righe vecchie di ${daSostituire.join(", ")}.` : ""}`);
     router.refresh();
+    return fatte;
   };
 
   const excel = async () => {
@@ -126,7 +133,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
   const copia = async () => {
     setLavoro(true);
     try {
-      await registra();
+      const fatte = await registra();
       const testo = tsv(righe);
       try {
         await navigator.clipboard.writeText(testo);
@@ -138,7 +145,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
         document.execCommand("copy");
         ta.remove();
       }
-      setMsg(`${righe.length} righe copiate: incollale in fondo a fatt_2026 (prima colonna DS).${daSostituire.length ? ` Prima cancella in fatt_2026 le righe vecchie di ${daSostituire.join(", ")}.` : ""}`);
+      setMsg(`${fatte ? `${fatte} ` : ""}${righe.length} righe copiate: incollale in fondo a fatt_2026 (prima colonna DS).${daSostituire.length ? ` Prima cancella in fatt_2026 le righe vecchie di ${daSostituire.join(", ")}.` : ""}`);
     } catch (e) {
       setErrore(e instanceof Error ? e.message : String(e));
     } finally {
@@ -157,36 +164,45 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
 
       {esiti.length > 0 && (
-        <>
+        <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-6 outline-none">
+          <section className={`card p-4 md:p-5 ${daSalvare ? "border-2 border-warn" : ""}`}>
+            {daSalvare ? <p className="mb-3 text-sm font-semibold text-warn">{fraseDaRegistrare(nuove.length)}</p>
+              : !nuove.length && <p className="mb-3 text-sm text-ink-muted">{fraseNienteDaRegistrare(esiti.filter((e) => e.stato === "errore").length)}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> MICRO/MACROAREA precompilate</label>
+              <button type="button" className="btn-primary h-10" disabled={lavoro || !righe.length} onClick={excel}>Scarica Excel</button> <Aiuto k="fatture.excel" />
+              <button type="button" className="btn-secondary h-10" disabled={lavoro || !righe.length} onClick={copia}>Copia righe</button> <Aiuto k="fatture.copia" />
+            </div>
+            <div className="mt-3 empty:hidden">
+              {daSostituire.length > 0 && <p role="alert" className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn"><b>{daSostituire.length === 1 ? "1 fattura rivista" : `${daSostituire.length} fatture riviste`} da Amazon</b> ({daSostituire.join(", ")}): con Scarica o Copia il sito sostituisce righe e importi vecchi con quelli nuovi. In fatt_2026 cancella le righe vecchie di questi numeri prima di incollare le nuove, poi fai Allinea.</p>}
+              {msg && <p className="mb-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{msg}</p>}
+              {meno && meno.tariffe.length > 0 && (
+                <div className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm" role="status">
+                  <p className="font-semibold">Tariffe cambiate in queste fatture:</p>
+                  <ul className="mt-1 list-disc pl-5">{meno.tariffe.map((e) => <li key={e}>{e}</li>)}</ul>
+                  <Link href="/fatture-amazon/tariffe" className="mt-1 inline-block font-semibold underline">Apri le tariffe delle rotte</Link>
+                </div>
+              )}
+              {meno && meno.casi > 0 && (
+                <div className="mb-3 rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+                  <p className="font-semibold">Da contestare: {meno.casi} {meno.casi === 1 ? "gruppo di rotte pagate" : "gruppi di rotte pagate"} meno della tariffa, {meno.euro.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € in meno.</p>
+                  <ul className="mt-1 list-disc pl-5">{meno.esempi.map((e) => <li key={e}>{e}</li>)}</ul>
+                  <Link href="/fatture-amazon/contestare" className="mt-1 inline-block font-semibold underline">Apri l&apos;elenco con fatture, giorni e importi</Link>
+                </div>
+              )}
+              {nonMappate.length > 0 && <p className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">{nonMappate.length} descrizioni senza MICRO/MACROAREA nel mapping: restano vuote ({nonMappate.slice(0, 5).join("; ")}{nonMappate.length > 5 ? "…" : ""}).</p>}
+            </div>
+          </section>
+
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             {conteggi.map(([s, n]) => <div key={s} className="card p-4"><div className="text-xs font-medium text-ink-muted">{s}<Guida cosa={GUIDA_STATO[s]} da={"i PDF che hai appena trascinato, confrontati con il registro delle fatture"} come={"Ogni file è contato una volta sola, nello stato scritto in fondo al suo rigo, nella tabella qui sotto."} perche={"Per sapere subito quanti PDF portano righe nuove e quanti no."} /></div><div className="text-2xl font-bold">{n}</div></div>)}
             <div className="card p-4"><div className="text-xs font-medium text-ink-muted">Righe nuove<Guida cosa={"Quante righe di fattura verranno scaricate o copiate."} da={"i PDF appena trascinati"} come={"Somma delle righe delle fatture nuove e di quelle da sostituire."} perche={"Sono le righe da incollare in fondo a fatt_2026."} /></div><div className="text-2xl font-bold">{righe.length}</div></div>
           </section>
 
           <section className="card p-4 md:p-5">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-[19px] font-semibold">File caricati ({esiti.length})<Guida cosa={"Un rigo per ogni PDF trascinato: numero, station, periodo, importi e stato rispetto al registro."} da={"i PDF delle fatture Amazon appena trascinati (si leggono nel browser)"} come={"Delta = importo dovuto del PDF − somma delle righe: tra −3 e +3 € è normale."} perche={"Per controllare che ogni fattura sia stata letta bene prima di scaricare o copiare le righe."} /></h2>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> MICRO/MACROAREA precompilate</label>
-              <button type="button" className="btn-primary h-10" disabled={lavoro || !righe.length} onClick={excel}>Scarica Excel</button> <Aiuto k="fatture.excel" />
-              <button type="button" className="btn-secondary h-10" disabled={lavoro || !righe.length} onClick={copia}>Copia righe</button> <Aiuto k="fatture.copia" />
+            <div className="mb-3">
+              <h2 className="text-[19px] font-semibold">File letti ({esiti.length})<Guida cosa={"Un rigo per ogni PDF trascinato: numero, station, periodo, importi e stato rispetto al registro."} da={"i PDF delle fatture Amazon appena trascinati (si leggono nel browser)"} come={"Delta = importo dovuto del PDF − somma delle righe: tra −3 e +3 € è normale."} perche={"Per controllare che ogni fattura sia stata letta bene prima di scaricare o copiare le righe."} /></h2>
             </div>
-            {daSostituire.length > 0 && <p role="alert" className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn"><b>{daSostituire.length} fatture rivista da Amazon</b> ({daSostituire.join(", ")}): con Scarica o Copia il sito sostituisce righe e importi vecchi con quelli nuovi. In fatt_2026 cancella le righe vecchie di questi numeri prima di incollare le nuove, poi fai Allinea.</p>}
-            {msg && <p className="mb-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{msg}</p>}
-            {meno && meno.tariffe.length > 0 && (
-              <div className="mb-3 rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm" role="status">
-                <p className="font-semibold">Tariffe cambiate in queste fatture:</p>
-                <ul className="mt-1 list-disc pl-5">{meno.tariffe.map((e) => <li key={e}>{e}</li>)}</ul>
-                <Link href="/fatture-amazon/tariffe" className="mt-1 inline-block font-semibold underline">Apri le tariffe delle rotte</Link>
-              </div>
-            )}
-            {meno && meno.casi > 0 && (
-              <div className="mb-3 rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
-                <p className="font-semibold">Da contestare: {meno.casi} {meno.casi === 1 ? "gruppo di rotte pagate" : "gruppi di rotte pagate"} meno della tariffa, {meno.euro.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € in meno.</p>
-                <ul className="mt-1 list-disc pl-5">{meno.esempi.map((e) => <li key={e}>{e}</li>)}</ul>
-                <Link href="/fatture-amazon/contestare" className="mt-1 inline-block font-semibold underline">Apri l&apos;elenco con fatture, giorni e importi</Link>
-              </div>
-            )}
-            {nonMappate.length > 0 && <p className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">{nonMappate.length} descrizioni senza MICRO/MACROAREA nel mapping: restano vuote ({nonMappate.slice(0, 5).join("; ")}{nonMappate.length > 5 ? "…" : ""}).</p>}
             <div className="overflow-x-auto">
               <table className="table-base text-sm">
                 <thead><tr><th>File</th><th>Numero</th><th>DS</th><th>Tipo</th><th>Data fattura</th><th>Periodo</th><th className="text-right">Importo PDF</th><th className="text-right">Somma righe</th><th className="text-right">Delta</th><th>N righe</th><th>Stato</th></tr></thead>
@@ -220,7 +236,7 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
               {note.length === 0 && <p className="mt-2 text-xs text-ink-faint">Lo storico non è ancora caricato: le descrizioni &quot;nuove&quot; si vedono dopo il carica storico.</p>}
             </section>
           )}
-        </>
+        </div>
       )}
     </div>
   );

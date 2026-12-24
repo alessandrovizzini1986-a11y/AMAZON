@@ -11,7 +11,7 @@ import { cessato, dataDalNome, inScadenzaNelMese, leggiQueryStd, NOME_STATION_ST
 import { caricaQueryStd } from "./actions";
 import { spacchetta, type Pacco } from "./pacco";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
-import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
+import { NonAncoraSalvato, useDaConfermare, useInVista } from "@/components/InVista";
 
 type Filtro = "SCADONO" | "ATTIVI" | "CESSATI" | "TUTTI";
 const it = (d: string | null) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
@@ -67,6 +67,7 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
   // anteprima: il file letto, non ancora salvato, con il confronto con il file di prima (prompt «sito intelligente», fase 5)
   const [attesa, setAttesa] = useState<{ nomeFile: string; versione: string; daNome: boolean; righe: ContrattoStd[]; scartate: number } | null>(null);
   const daConfermare = useDaConfermare<HTMLDivElement>(!!attesa);
+  const esito = useInVista<HTMLParagraphElement>(!!msg);
   const carica = async (files: File[]) => {
     const f = files[0]; if (!f) return;
     setLavoro(true); setMsg(""); setAttesa(null);
@@ -106,26 +107,11 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
       <div>
         <h2 id="std-titolo" className="text-[17px] font-semibold">Somministrati STD{gls ? " · GLS Bologna" : ""}<Guida {...{ cosa: "I somministrati dell'agenzia: quanti sono attivi, usciti o in scadenza per station e, sotto, i contratti uno per uno.", da: "Il file dell'agenzia \"Query STD-SL\" che carichi qui ogni mese.", come: "Scadono questo mese = contratti non chiusi con la fine nel mese in corso. Usciti = contratti finiti alla data del file. Il costo orario medio pesa ogni contratto per le sue ore settimanali. Tocca un numero del testo (attivi, usciti, scadono) per l'elenco dei contratti qui sotto con quel filtro; passandoci sopra vedi i primi.", perche: "Per decidere in tempo le proroghe e tenere d'occhio il costo orario." }} /></h2>
         <p className="text-sm text-ink-muted">
-          {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: <Conta n={tot.attivi} f="ATTIVI" testo="attivi" />, <Conta n={tot.cessati} f="CESSATI" testo="usciti" />, <b><Conta n={tot.scadono} f="SCADONO" testo="scadono questo mese" /></b>.</> : "Carica il file mensile dell'agenzia (Query STD-SL)."}
+          {dati ? <>Dal file dell&apos;agenzia al <b>{it(dati.versione)}</b>: <Conta n={tot.attivi} f="ATTIVI" testo="attivi" />, <Conta n={tot.cessati} f="CESSATI" testo="usciti" />, <b><Conta n={tot.scadono} f="SCADONO" testo="scadono questo mese" /></b>.</> : "Manca il file mensile dell'agenzia (Query STD-SL): caricalo qui sotto."}
           {medie?.costo ? <> Costo orario medio {eur(medie.costo)} €/h (quello dell&apos;ADIT), pesato sulle ore settimanali.</> : null}
         </p>
-        {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato.</p>}
+        {vecchio && <p className="mt-1 text-sm text-warn">Il file è di più di un mese fa: chiedi all&apos;agenzia quello aggiornato e caricalo <a className="underline" href="#std-carica">qui in fondo</a>.</p>}
       </div>
-      <Dropzone compatta riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
-        testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
-      {msg && <p className="text-sm text-ink-muted">{msg}</p>}
-      {attesa && confronto && (
-        <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">
-          <NonAncoraSalvato bottone="Conferma e salva" />
-          <p className="text-sm"><b>{attesa.nomeFile}</b>: dati al {it(attesa.versione)}{attesa.daNome ? "" : " (data non trovata nel nome: uso oggi)"}, {attesa.righe.length} contratti di Amazon e GLS Bologna, {attesa.scartate} righe di altri clienti scartate. <b>Non ancora salvato.</b></p>
-          <ConfrontoPrima titolo={`Somministrati attivi per station${gls ? " (GLS)" : ""}: prima e adesso`} prima={dati ? `il file al ${it(dati.versione)}` : "prima (nessun file)"} adesso={`il file al ${it(attesa.versione)}`} righe={confronto.righe}
-            nota={`Per matricola: ${confronto.entrati} attivi nuovi rispetto al file di prima, ${confronto.usciti} attivi prima che ora non lo sono più.`} />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : "Conferma e salva"}</button>
-            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAttesa(null)}>Annulla</button>
-          </div>
-        </div>
-      )}
       {riep.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -178,6 +164,24 @@ export function Somministrati({ dati, oggi, gls }: { dati: { versione: string; c
           )}
         </>
       )}
+      {/* in fondo, in una riga: la pagina si apre per leggere, il file arriva una volta al mese (l'anteprima e l'esito vengono in vista da soli) */}
+      <div id="std-carica" className="flex scroll-mt-28 flex-col gap-3">
+        <Dropzone compatta riservato condividi={false} titolo="Trascina qui la Query STD-SL dell'agenzia" tipi={["std"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
+          testo={<>Il file &quot;Query STD-SL al …&quot; di ogni mese. Si tengono solo Amazon (CDC 5569) e GLS delivery Bologna (CDC 5565). Il file resta solo su questo computer: ha codici fiscali e indirizzi, che il sito non salva.</>} />
+        {msg && <p ref={esito} tabIndex={-1} role="status" className="scroll-mt-24 text-sm font-medium outline-none">{msg}</p>}
+        {attesa && confronto && (
+          <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">
+            <NonAncoraSalvato bottone="Conferma e salva" />
+            <p className="text-sm"><b>{attesa.nomeFile}</b>: dati al {it(attesa.versione)}{attesa.daNome ? "" : " (data non trovata nel nome: uso oggi)"}, {attesa.righe.length} contratti di Amazon e GLS Bologna, {attesa.scartate} righe di altri clienti scartate.</p>
+            <ConfrontoPrima titolo={`Somministrati attivi per station${gls ? " (GLS)" : ""}: prima e adesso`} prima={dati ? `il file al ${it(dati.versione)}` : "prima (nessun file)"} adesso={`il file al ${it(attesa.versione)}`} righe={confronto.righe}
+              nota={`Per matricola: ${confronto.entrati} attivi nuovi rispetto al file di prima, ${confronto.usciti} attivi prima che ora non lo sono più.`} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void salva()}>{lavoro ? "Salvo…" : "Conferma e salva"}</button>
+              <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAttesa(null)}>Annulla</button>
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

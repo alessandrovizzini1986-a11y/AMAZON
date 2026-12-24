@@ -5,8 +5,10 @@ import { useState } from "react";
 import { Dropzone } from "@/components/Dropzone";
 import { Aiuto } from "@/components/Aiuto";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
-import { meseDaNome, perStationRun, storicoQ8, storicoTelepass, type TotaliRun } from "@/domain/telepass/storico";
+import { cosaSiPerde, meseDaNome, perStationRun, storicoQ8, storicoTelepass, type TotaliRun } from "@/domain/telepass/storico";
 import { etichettaMese } from "@/lib/mesi";
+import { useAvvisoUscita } from "@/components/Percorso";
+import { NonAncoraSalvato, useInVista } from "@/components/InVista";
 import { runEsistenti, salvaStorico } from "./actions";
 
 type Voce = { tipo: "Q8" | "TELEPASS"; anno: number; mese: number; nomeFile: string; hash: string; righe: number; totale: number; totali: TotaliRun; perStation: Record<string, number>; salva: boolean };
@@ -26,6 +28,10 @@ export function StoricoClient() {
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string[]>([]);
   const [fatto, setFatto] = useState<string | null>(null);
+  // l'anteprima viene in vista comunque; l'avviso di uscita solo se c'è almeno un mese scelto da salvare
+  const daSalvare = voci.some((v) => v.salva);
+  useAvvisoUscita(daSalvare);
+  const anteprima = useInVista<HTMLElement>(voci.length > 0);
 
   const carica = async (files: File[]) => {
     setLavoro(true); setFatto(null);
@@ -69,10 +75,13 @@ export function StoricoClient() {
     setLavoro(true);
     try {
       await salvaStorico(s.map(({ tipo, anno, mese, nomeFile, hash, righe, totale, totali }) => ({ tipo, anno, mese, nomeFile, hash, righe, totale, totali })));
-      setFatto(`${s.length} mesi salvati: da ora valgono in Rimborsi, nel foglio F.O. e nello stato del mese.`);
+      setFatto(`${s.length === 1 ? "1 mese salvato: da ora vale" : `${s.length} mesi salvati: da ora valgono`} in Rimborsi, nel foglio F.O. e nello stato del mese.`);
       setVoci([]); setEsistenti({});
     } catch (e) { setMsg([(e as Error).message]); } finally { setLavoro(false); }
   };
+
+  const scelti = voci.filter((v) => v.salva).length;
+  const bottone = scelti === 1 ? "Salva 1 mese sul sito" : `Salva ${scelti} mesi sul sito`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -81,18 +90,24 @@ export function StoricoClient() {
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ {fatto}</p>}
       {voci.length > 0 && (
-        <section className="card p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">Anteprima<Guida cosa={"Per ogni mese trovato nei file il totale del file, quello già sul sito e la differenza."} da={"i file Q8 e Telepass già elaborati che hai appena trascinato"} come={"Totale file = somma dei totali per station. Differenza = totale file − totale sul sito; in giallo se supera 1 €."} perche={"Per decidere quali mesi salvare: quello che salvi diventa il dato che vale nel resto del sito."} /></h2>
+        <section ref={anteprima} tabIndex={-1} className={`card scroll-mt-24 p-4 outline-none md:p-5 ${daSalvare ? "border-2 border-warn" : ""}`}>
+          {daSalvare && <NonAncoraSalvato piu bottone={bottone} />}
+          <h2 className="mb-2 mt-1 text-[19px] font-semibold">Anteprima<Guida cosa={"Per ogni mese trovato nei file il totale del file, quello già sul sito e la differenza."} da={"i file Q8 e Telepass già elaborati che hai appena trascinato"} come={"Totale file = somma dei totali per station. Differenza = totale file − totale sul sito; in giallo se supera 1 €."} perche={"Per decidere quali mesi salvare: quello che salvi diventa il dato che vale nel resto del sito."} /></h2>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-primary" disabled={lavoro || !daSalvare} onClick={salva}>{bottone}</button><Aiuto k="telepass.storico.salva" />
+            <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setVoci([]); setEsistenti({}); setMsg([]); }}>Annulla</button>
+          </div>
           <p className="mb-3 text-sm text-ink-muted">Per ogni mese: il totale del file e quello già sul sito. Se il mese c&apos;è già è deselezionato: selezionalo solo se vuoi che valga il file (l&apos;elaborazione nuova si aggiunge e diventa quella che vale).</p>
           <div className="overflow-x-auto"><table className="table-base text-sm">
             <thead><tr><th>Salva</th><th>Tipo</th><th>Mese</th><th>File</th><th className="text-right">Totale file €</th><th className="text-right">Sul sito €</th><th className="text-right">Differenza</th><th>Per station (file)</th></tr></thead>
             <tbody>{voci.map((v) => {
               const e = esistenti[chiave(v)];
+              const perso = cosaSiPerde(v.tipo, e);
               const fileTot = Object.values(v.perStation).reduce((a, x) => a + x, 0);
               return (
                 <tr key={chiave(v)}>
                   <td><input type="checkbox" className="h-4 w-4" checked={v.salva} aria-label={`Salva ${v.tipo} ${mm(v)}`} onChange={(ev) => setVoci(voci.map((x) => (chiave(x) === chiave(v) ? { ...x, salva: ev.target.checked } : x)))} /></td>
-                  <td>{v.tipo === "Q8" ? "Carburante Q8" : "Telepass"}</td><td>{etichettaMese(mm(v))}</td><td className="text-xs">{v.nomeFile}</td>
+                  <td>{v.tipo === "Q8" ? "Carburante Q8" : "Telepass"}</td><td>{etichettaMese(mm(v))}{perso && <span className="block text-xs text-warn">{perso}</span>}</td><td className="text-xs">{v.nomeFile}</td>
                   <td className="text-right font-mono">{eur(fileTot)}</td>
                   <td className="text-right font-mono">{e ? eur(e.totale) : <span className="text-ink-muted">nessuna</span>}</td>
                   <td className={`text-right font-mono ${e && Math.abs(fileTot - e.totale) > 1 ? "text-warn" : ""}`}>{e ? eur(fileTot - e.totale) : "—"}</td>
@@ -101,9 +116,6 @@ export function StoricoClient() {
               );
             })}</tbody>
           </table></div>
-          <div className="mt-3 flex items-center gap-2">
-            <button type="button" className="btn-primary" disabled={lavoro || !voci.some((v) => v.salva)} onClick={salva}>Salva {voci.filter((v) => v.salva).length} mesi sul sito</button><Aiuto k="telepass.storico.salva" />
-          </div>
         </section>
       )}
     </div>

@@ -85,7 +85,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
       </div>
 
       {att.length === 0 ? (
-        <p className="card p-5 text-sm text-ink-muted">Nessuna riga per il {anno}. L&apos;admin carica lo storico da <Link className="underline" href="/fatture-amazon/allinea">Controllo con il tuo file</Link> → Carica storico righe; le fatture importate dai PDF si aggiungono da sole.</p>
+        <p className="card p-5 text-sm text-ink-muted">Nessuna riga per il {anno}. L&apos;admin carica lo storico da <Link className="underline" href="/fatture-amazon/allinea#storico">Controllo con il tuo file → Carica lo storico</Link>; le fatture importate dai PDF si aggiungono da sole.</p>
       ) : vista === "indicatori" ? (
         <section className="card overflow-x-auto p-4 md:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">

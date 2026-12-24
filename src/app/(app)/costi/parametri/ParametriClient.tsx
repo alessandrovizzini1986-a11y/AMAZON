@@ -10,7 +10,7 @@ import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { isAnagraficaCDL, leggiAnagraficaCDL, riepilogoCDL, type RigaCDL, type RiepilogoCDL } from "@/domain/costi/anagrafica";
 import { aggiungiFestivo, aggiungiParametro, aggiungiTariffa, anteprimaAnagrafica, eliminaFestivo, importaAnagrafica } from "../actions";
 import { Aiuto } from "@/components/Aiuto";
-import { useAvvisoUscita } from "@/components/Percorso";
+import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
 const eur = (v: number) => v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const numIt = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
@@ -85,7 +85,7 @@ export function AnagraficaCDLClient() {
   const [errore, setErrore] = useState<string | null>(null);
   const [dati, setDati] = useState<{ nome: string; mese: string; righe: RigaCDL[]; scartate: number; riep: RiepilogoCDL; ante: Anteprima } | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
-  useAvvisoUscita(!!dati);
+  const daConfermare = useDaConfermare<HTMLDivElement>(!!dati);
 
   const leggi = async (files: File[]) => {
     const f = files[0];
@@ -122,8 +122,9 @@ export function AnagraficaCDLClient() {
       {errore && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
       {dati && (
-        <div className="rounded-control border border-[#d5dbe3] p-4">
-          <h3 className="mb-2 font-semibold">Anteprima {dati.nome}<Guida cosa={"Per station quante persone e quanto costo mensile ci sono nel file appena letto, a fianco della versione prima."} da={"il file di HR DB_CDL_base appena trascinato (non ancora salvato)"} come={"Teste = persone. CDL = somma del costo mensile. Sotto: chi è entrato, chi è uscito e chi ha cambiato costo o station."} perche={"Per controllare il file prima di confermare la nuova versione."} /></h3>
+        <div ref={daConfermare} tabIndex={-1} className="scroll-mt-24 rounded-control border-2 border-warn p-4 outline-none">
+          <NonAncoraSalvato bottone="Conferma e salva la versione" />
+          <h3 className="mb-2 mt-1 font-semibold">Anteprima {dati.nome}<Guida cosa={"Per station quante persone e quanto costo mensile ci sono nel file appena letto, a fianco della versione prima."} da={"il file di HR DB_CDL_base appena trascinato (non ancora salvato)"} come={"Teste = persone. CDL = somma del costo mensile. Sotto: chi è entrato, chi è uscito e chi ha cambiato costo o station."} perche={"Per controllare il file prima di confermare la nuova versione."} /></h3>
           <label className="mb-3 flex flex-wrap items-end gap-2 text-sm"><SelettoreMese etichetta="Versione (mese)" value={dati.mese} onChange={(m) => setDati({ ...dati, mese: m })} ricorda={false} />
             {dati.ante.sovrascrive && <span className="text-warn">esiste già: verrà sostituita</span>}
           </label>

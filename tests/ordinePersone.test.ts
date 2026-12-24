@@ -210,6 +210,6 @@ describe("Organico: il numero «in forza» apre le persone che conta", () => {
     expect(DESTINAZIONI.std.pagina).toBe("Persone → Buste paga → Organico e somministrati");
     expect(readFileSync("src/lib/caricamenti.ts", "utf8")).toContain('percorsoMenu("/personale-buste", "Organico e somministrati")');
     expect(pagina("personale-buste/page.tsx")).toContain('["organico", "Organico e somministrati"');
-    expect(DESTINAZIONI.std.href).toBe("/personale-buste?scheda=organico#std");
+    expect(DESTINAZIONI.std.href).toBe("/personale-buste?scheda=organico#std-carica");
   });
 });

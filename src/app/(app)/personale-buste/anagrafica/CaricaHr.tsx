@@ -2,20 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
-import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
+import { NonAncoraSalvato, useDaConfermare, useInVista } from "@/components/InVista";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { leggiLeogruppo, versioneDaNome, type SchedaHr } from "@/domain/personale/schedaHr";
 import { salvaSchedeHr, schedeHrPrima } from "./actions";
 
-/** Carica il file HR "LeogruppoCompleto": il file non si salva, restano le schede. */
-export function CaricaHr() {
+/** Carica il file HR "LeogruppoCompleto": il file non si salva, restano le schede. `vuota` = non c'è ancora nessuna scheda: la zona è grande. */
+export function CaricaHr({ vuota = false }: { vuota?: boolean }) {
   const router = useRouter();
   const [pronto, setPronto] = useState<{ nome: string; versione: string; schede: SchedaHr[]; colonne: number; scartate: number } | null>(null);
   const [lavoro, setLavoro] = useState(false);
   const daConfermare = useDaConfermare<HTMLDivElement>(!!pronto);
   const [msg, setMsg] = useState<{ ok: boolean; testo: string } | null>(null);
+  // la zona sta in fondo alla pagina: errore ed esito vengono in vista come l'anteprima
+  const esito = useInVista<HTMLParagraphElement>(!!msg);
   const carica = async (files: File[]) => {
     const f = files[0]; if (!f) return;
     setLavoro(true); setMsg(null);
@@ -46,10 +48,10 @@ export function CaricaHr() {
   for (const x of pronto?.schede ?? []) adesso[x.station || "(senza station)"] = (adesso[x.station || "(senza station)"] ?? 0) + 1;
   const mm = (m: string) => m.split("-").reverse().join("/");
   return (
-    <div className="flex flex-col gap-3 print:hidden">
-      <Dropzone archivio={false} riservato titolo="Anagrafica HR completa (LeogruppoCompleto)" tipi={["leogruppo"]} accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
+    <div id="carica" className="flex scroll-mt-28 flex-col gap-3 print:hidden">
+      <Dropzone compatta={!vuota} archivio={false} riservato titolo="Anagrafica HR completa (LeogruppoCompleto)" tipi={["leogruppo"]} accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={carica}
         testo={<>Trascina <b>LeogruppoCompleto_MMAAAA_….xlsx</b>. Il file non si salva: il sito tiene le schede, che vedi solo tu. Qui si aggiorna l&apos;anagrafica: l&apos;organico, da cui viene il numero di chi è in forza, lo carica Claude in sessione.</>} />
-      {msg && <p className={`rounded-control px-4 py-3 text-sm ${msg.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{msg.testo}</p>}
+      {msg && <p ref={esito} tabIndex={-1} role={msg.ok ? "status" : "alert"} className={`scroll-mt-24 rounded-control outline-none px-4 py-3 text-sm ${msg.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{msg.testo}</p>}
       {pronto && (
         <div ref={daConfermare} tabIndex={-1} className="card flex scroll-mt-24 flex-wrap items-end gap-3 border-2 border-warn p-4 text-sm outline-none">
           <NonAncoraSalvato bottone="Salva le schede" />
