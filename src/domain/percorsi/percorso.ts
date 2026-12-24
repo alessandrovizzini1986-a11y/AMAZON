@@ -101,16 +101,16 @@ export function percorsoFileGls(giorni: readonly GiornoFile[]): Percorso {
 export function percorsoGls(x: {
   mese: string; zucchetti: StatoLavoro | null; verifica: StatoLavoro | null;
   /** i giorni attesi del mese senza mandato (le regole di File GLS) e la pagina in cui questa persona lo carica */ mandato: { mancano: readonly string[]; href: string } | null;
-  /** i costi salvati nel conto economico: il giorno dell'ultima volta, null se mai */ costi: { il: string | null } | null;
-  payroll: boolean | null;
+  /** i costi salvati nel conto economico: il giorno dell'ultima volta (null se mai) e se la busta era stimata */ costi: { il: string | null; bustaStimata: boolean } | null;
+  /** il payroll di GLS è già sul sito? E la pagina in cui questa persona lo carica */ payroll: { fatto: boolean; href: string } | null;
 }): Percorso | null {
   const m = it(x.mese), g = x.mandato ? [...x.mandato.mancano].sort() : [];
   const passi: PassoDef[] = [
     ...(x.zucchetti && x.zucchetti !== NON_SO ? [{ id: "zucchetti", titolo: `Zucchetti di GLS di ${m} compilato`, href: "/presenze/gls/zucchetti", ...x.zucchetti }] : []),
     ...(x.verifica && x.verifica !== NON_SO ? [{ id: "verifica", titolo: `Presenze GLS di ${m} verificate`, href: "/presenze/gls", ...x.verifica }] : []),
     ...(x.mandato ? [{ id: "mandato", titolo: `Mandato di ${m} con tutti i giorni`, href: x.mandato.href, fatto: !g.length, nota: !g.length ? undefined : g.length === 1 ? `manca il ${ggmm(g[0])}` : `mancano ${g.length} giorni, dal ${ggmm(g[0])} al ${ggmm(g[g.length - 1])}` }] : []),
-    ...(x.costi ? [{ id: "costi", titolo: `Costi GLS di ${m} salvati`, href: `/costi/gls?mese=${x.mese}`, fatto: !!x.costi.il, nota: x.costi.il ? `il ${it(x.costi.il)}` : undefined }] : []),
-    ...(x.payroll !== null ? [{ id: "payroll", titolo: `Payroll GLS di ${m}, quando arriva`, href: `/costi/gls?mese=${x.mese}`, fatto: x.payroll, facoltativo: true }] : []),
+    ...(x.costi ? [{ id: "costi", titolo: `Costi GLS di ${m} salvati`, href: `/costi/gls?mese=${x.mese}`, fatto: !!x.costi.il, nota: x.costi.il ? `il ${it(x.costi.il)}` : undefined, resta: x.costi.il && x.costi.bustaStimata && x.payroll?.fatto ? `i costi GLS di ${m} hanno la busta stimata, e adesso il payroll c'è: vanno salvati di nuovo` : undefined }] : []),
+    ...(x.payroll ? [{ id: "payroll", titolo: `Payroll GLS di ${m}, quando arriva`, href: x.payroll.href, fatto: x.payroll.fatto, facoltativo: true }] : []),
   ];
   if (!passi.length) return null;
   const parti = [...(x.zucchetti || x.verifica ? ["presenze"] : []), ...(x.mandato ? ["mandato"] : []), ...(x.costi ? ["costi"] : [])], nome = elenco(parti);

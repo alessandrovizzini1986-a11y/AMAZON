@@ -83,10 +83,25 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
 };
 
 /**
- * Chi non può aprire File GLS ma segue i costi carica il mandato nella zona di riserva di Mandati GLS: per lui la destinazione
- * è quella. Gli altri file di GLS del giorno restano a chi segue File GLS (`nonApribili` delle zone).
+ * Zone di riserva: chi non apre la pagina di un file, ma lo usa, lo carica qui. Il mandato in Mandati GLS (senza File GLS) e le
+ * timbrature in Costi GLS (senza Presenze GLS), dove la zona resta solo per loro.
  */
-export const senzaFileGls = <D extends Destinazione>(d: D): D => (d.id === "mandato-gls" ? { ...d, href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: percorsoMenu("/costi/gls/mandati") } : d);
+const RISERVA: Record<string, Pick<Destinazione, "href" | "zona" | "pagina">> = {
+  "mandato-gls": { href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: percorsoMenu("/costi/gls/mandati") },
+  "badgebox-gls": { href: "/costi/gls", zona: "File GLS del mese", pagina: percorsoMenu("/costi/gls") },
+};
+/** Una destinazione vista da una persona: `chiusa` = quella pagina non la può aprire, e non si propone di portarci il file. */
+export type PerLei<D extends Destinazione> = Omit<D, "anche"> & { chiusa: boolean; anche?: AncheQui & { chiusa: boolean } };
+/**
+ * Dove va un file per la persona che lo ha in mano: la pagina di sempre se la apre, se no la zona di riserva, se no nessuna.
+ * `apribili` = gli indirizzi delle pagine che apre (`pagineApribili`), null = non si sa: allora valgono tutte.
+ */
+export function perChi<D extends Destinazione & { anche?: AncheQui }>(d: D, apribili: readonly string[] | null): PerLei<D> {
+  const apre = (x: { href: string }) => !apribili || apribili.includes(x.href.split(/[?#]/)[0]);
+  const { anche, ...sola } = d, riserva = RISERVA[d.id];
+  const posto = apre(d) ? { chiusa: false } : riserva && apre(riserva) ? { ...riserva, chiusa: false } : { chiusa: true };
+  return { ...sola, ...posto, ...(anche ? { anche: { ...anche, chiusa: !apre(anche) } } : {}) };
+}
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const pad = (n: number) => String(n).padStart(2, "0");

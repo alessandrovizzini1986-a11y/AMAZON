@@ -7,6 +7,7 @@ import { Notifiche } from "@/components/Notifiche";
 import { nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
 import { chiaveNovita, passiNovita } from "@/content/novita";
 import { getConfigStringArray } from "@/lib/config";
+import { apreFileGls } from "@/lib/gls/accesso";
 import { chiaveTour, haTour, passiTour } from "@/content/tour";
 import { CHIAVE_TOUR_OPERATIONS, passiOperations } from "@/content/tourOperations";
 import { CASA_OPERATIONS, stationsOperations } from "@/domain/presenze/operations";
@@ -18,7 +19,7 @@ import { AVVISI_IN_PAGINA } from "@/domain/notifiche";
 export default async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
-    <AppShell user={user}>
+    <AppShell user={user} fileGls={await apreFileGls(user)}>
       <Suspense fallback={null}><AvvisiPersonali userId={user.id} /></Suspense>
       {children}
       {/* finché la password va cambiata si apre solo quella pagina: nessun giro guidato sopra il modulo */}

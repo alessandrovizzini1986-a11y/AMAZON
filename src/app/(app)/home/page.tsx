@@ -14,7 +14,7 @@ import { bloccato, menuPer, nascostiElenchi } from "@/components/navModel";
 import { percorsiCosti, percorsoFattureSettimana, percorsoGlsOra, percorsoMetaMeseOra, percorsoPresenzeOra, percorsoTelepassOra } from "@/lib/percorsi";
 import { percorsoFileGlsOra, percorsoGiroOggi } from "@/lib/percorsiGiorno";
 import { puoGiro } from "@/lib/portale-sync/server";
-import { puoCaricareGls } from "@/lib/gls/file";
+import { puoCaricareGls } from "@/lib/gls/accesso";
 import { daFare, type Percorso } from "@/domain/percorsi/percorso";
 import { allerteTariffe, etaMesi, versioniCDL, versioniMog } from "../costi/dati";
 import { Esplodi } from "@/components/Esplodi";
@@ -42,7 +42,7 @@ export default async function HomePage() {
     (can(user, "presenze.run") ? percorsoPresenzeOra() : Promise.resolve(undefined)).then((p) => ({ nome: "le presenze", href: "/presenze", p })),
     (can(user, "telepass.run") ? percorsoTelepassOra() : Promise.resolve(undefined)).then((p) => ({ nome: "Telepass e carburante", href: "/carburante-telepass/telepass", p })),
     (can(user, "costi.run") ? percorsiCosti() : Promise.resolve(undefined)).then((p) => ({ nome: "i costi", href: "/costi", p })),
-    (can(user, "costi.run") ? percorsoMetaMeseOra() : Promise.resolve(undefined)).then((p) => ({ nome: "la stima di metà mese", href: "/costi/meta-mese", p })),
+    percorsoMetaMeseOra(user).then((p) => ({ nome: "la stima di metà mese", href: "/costi/meta-mese", p })),
     // senza indirizzo: ha già solo i passi delle pagine che questa persona apre
     percorsoGlsOra(user).then((p) => ({ nome: "il mese di GLS", href: "", p })),
   ]);

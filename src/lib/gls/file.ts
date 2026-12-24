@@ -5,14 +5,13 @@ import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
-import { bloccato } from "@/components/navModel";
-import { getConfigStringArray } from "@/lib/config";
 import { audit } from "@/lib/audit";
 import { festiviAnno } from "@/domain/costi/festivi";
 import { classificaTesto, decodificaGls } from "@/domain/gls/lettoriTxt";
 import { CASELLE, DA_QUANDO_GLS, FRASE_NON_RICONOSCIUTO, FRASE_STAMPA_SBAGLIATA, FRASE_STATO_PARCO, NOME_TIPO, caselleDeiGiorni, chiaveAssente, eCumulativo, eDiUnGiorno, erroreAssente, fraseNomeDiverso, giorniAttesi, lunga, periodoScritto, ultimiGiorniAttesi, type Casella, type GiornoFile, type TipoFile, type Verdetto } from "@/domain/gls/fileGls";
 import { addGiorni } from "@/lib/costo-pacco/periods";
 import { mesiTra } from "@/lib/mesi";
+import { puoCaricareGls } from "./accesso";
 import { importaMandato } from "./mandati";
 import { leggiFileGls, type Letto } from "./leggiFile";
 import { personeGlsNote } from "./autisti";
@@ -25,13 +24,6 @@ import { personeGlsNote } from "./autisti";
  * entra nei numeri finché il titolare non lo conferma.
  */
 
-/** Chi carica i file di GLS: il titolare e gli utenti di AppConfig `gls.file.utenti` (deciso dal titolare il 23/12/2026). */
-export async function puoCaricareGls(user: Pick<SessionUser, "id" | "superAdmin">): Promise<boolean> {
-  if (user.superAdmin) return true;
-  return (await getConfigStringArray("gls.file.utenti").catch(() => [] as string[])).includes(user.id);
-}
-/** Può arrivarci da un collegamento o portarci un file: è tra chi carica e la pagina non gli è stata nascosta (chi non può tiene la zona dov'è). */
-export const apreFileGls = async (user: Pick<SessionUser, "id" | "superAdmin" | "nascosti">): Promise<boolean> => !bloccato("/gls/file", user.nascosti ?? []) && (await puoCaricareGls(user));
 export async function requireFileGls(): Promise<SessionUser> {
   const user = await requireUser();
   if (!(await puoCaricareGls(user))) redirect("/");

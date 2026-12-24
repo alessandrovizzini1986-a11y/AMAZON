@@ -49,12 +49,12 @@ export async function malattieGls(input: z.input<typeof Input>): Promise<EsitoMa
 const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const meseRe = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), conteggio = z.number().int().min(0).max(100000);
 const Traccia = z.object({
-  mese: meseRe, finoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), righe: conteggio, persone: conteggio, senzaLog: conteggio,
+  mese: meseRe, finoA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), righe: conteggio, persone: conteggio, badgebox: conteggio, senzaLog: conteggio,
   controlli: z.object({ giri: z.boolean(), malattie: z.boolean(), timbrature: z.boolean(), orario: z.boolean() }).strict(),
 }).strict();
 
 /**
- * La Verifica GLS è stata fatta: una riga di registro con il mese, fino a che giorno, quante righe da guardare e che cosa si è
+ * La Verifica GLS è stata fatta: una riga di registro con il mese, fino a che giorno, quante righe e quante persone da guardare e che cosa si è
  * potuto controllare (titolare 24/12/2026). Niente nomi: il controllo resta nel browser. Se l'ultima riga del mese dice già le
  * stesse cose non se ne scrive un'altra, così riaprire la pagina non riempie il registro.
  */

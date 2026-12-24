@@ -34,7 +34,7 @@ const ETICHETTA: Record<string, string> = {
   fontePdf: "PDF di origine", foglio: "foglio", senzaNumero: "senza numero", portale: "portale", tipo: "tipo", dismetti: "dismessi", allegati: "allegati",
   anomalie: "anomalie", aggiornati: "aggiornati", azione: "azione", giorni: "giorni", codice: "codice", messaggio: "messaggio", dove: "dove", anno: "anno",
   versione: "versione", valore: "valore", chiave: "chiave", motivo: "motivo",
-  finoA: "fino al", persone: "persone", orari: "orari scritti", controlli: "cosa si è potuto controllare", malattie: "malattie", timbrature: "timbrature", orario: "orario di contratto",
+  finoA: "fino al", persone: "persone", badgebox: "persone nel controllo Badgebox", orari: "orari scritti", controlli: "cosa si è potuto controllare", malattie: "malattie", timbrature: "timbrature", orario: "orario di contratto",
   mancano: "file che mancavano", destinatario: "a chi", segnato: "segnato",
 };
 

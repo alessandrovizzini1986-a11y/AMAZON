@@ -63,7 +63,7 @@ export function CaricaMandato() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo="Trascina qui il mandato GLS del mese" tipi={["mandato-gls"]} nonApribili={["file-gls"]} accept=".txt" lavoro={lavoro} onFiles={carica}
+      <Dropzone titolo="Trascina qui il mandato GLS del mese" tipi={["mandato-gls"]} accept=".txt" lavoro={lavoro} onFiles={carica}
         testo={<>Il file di testo «E3_AL_ggmmaa.txt»: {QUANDO_MANDATO}. Il sito lo controlla riga per riga prima di salvarlo: se un totale non torna, non entra. Un file più recente sostituisce i giorni di quello di prima.</>} />
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}
       {errori.length > 0 && (
@@ -122,7 +122,7 @@ export function CaricaLog({ finoAl }: { finoAl: string | null }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} nonApribili={["file-gls"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
+      <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file «GLS_Log_Giornaliero.xlsx» del deposito (foglio LOG_GIORNALIERO). Dice con che furgone è uscito ogni palmare ogni giorno: serve a sapere quali rotte sono fatte con un furgone elettrico. Al sito vanno solo giorno, codice del palmare e targa: i nomi restano nel file.{finoAl ? ` Oggi il sito arriva al ${it(finoAl)}.` : ""}</>} />
       <p className="text-sm text-ink-muted">Qui il log aggiorna solo quali rotte sono elettriche e quali normali. Per il controllo giornaliero e la giornata tipo lo deve caricare in File GLS chi segue quella pagina: aggiorna anche questa, e allora qui non serve.</p>
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}

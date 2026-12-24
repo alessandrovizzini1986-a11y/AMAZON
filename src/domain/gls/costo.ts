@@ -21,6 +21,8 @@ import { trovaCDL } from "@/domain/costi/anagrafica";
 import { attivoNel, totVoce, type PersonaAnagraficaGls, type PersonaGrigliaGls, type PresenzeGls } from "./presenze";
 
 export const STATION_GLS = "GLS";
+/** I costi di GLS sono stati salvati con la busta stimata? Lo dice la nota del salvataggio («payroll 11/2026» o «stima busta dalle presenze»); senza nota non si sa, e non si dice. */
+export const bustaStimata = (nota: string | null | undefined): boolean => !!nota && !/payroll/i.test(nota);
 export const CDC_GLS = 5565;
 
 const r2 = (x: number) => Math.round(x * 100) / 100;

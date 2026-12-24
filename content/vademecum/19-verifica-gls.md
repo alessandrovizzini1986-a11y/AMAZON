@@ -88,12 +88,12 @@ In testa alle pagine di GLS, e in [Da fare](/home), c'è una fascia con i passi 
 | 3 | Aprire [GLS → Presenze GLS](/presenze/gls): la risposta è in testa, i file si trascinano in fondo se non si sono già aperti da soli. Poi guardare le righe, nell'ordine sopra |
 | 4 | Mandare le domande alla sede: il file presenze **non si corregge da soli** |
 | 5 | Ricaricare il file corretto e rifare la verifica |
-| 6 | Controllare che il mandato copra tutti i giorni del mese ([Mandati GLS](/costi/gls/mandati)): la fascia dice quali mancano |
-| 7 | Salvare i costi e la fattura open book in [Costi GLS](/costi/gls), con i passi in [Costi del personale a fine mese](/vademecum/15-costi-fine-mese). Quando arriva, anche il payroll |
+| 6 | Controllare che il mandato copra tutti i giorni del mese: la fascia dice quali mancano. Si carica in [File GLS](/gls/file), con gli altri file del giorno; chi quella pagina non la apre lo carica in [Mandati GLS](/costi/gls/mandati) |
+| 7 | Salvare i costi e la fattura open book in [Costi GLS](/costi/gls), con i passi in [Costi del personale a fine mese](/vademecum/15-costi-fine-mese). Quando arriva, il payroll si carica in [Consuntivo](/costi/consuntivo), che salva insieme Amazon e GLS; chi quella pagina non la apre lo trascina in Costi GLS. Se i costi erano già salvati con la busta stimata, la fascia lo dice: si riapre Costi GLS e si salvano di nuovo |
 
-Il mandato e gli altri file del giorno si caricano in [File GLS](/gls/file); rotte e volumi si leggono in Mandati GLS.
+Rotte e volumi del mandato si leggono in Mandati GLS.
 
-**Che cosa ricorda il sito.** Il controllo resta nel tuo browser. Sul sito resta scritto solo che la verifica è stata fatta: il mese, fino a che giorno, quante righe c'erano da guardare, quali file c'erano e quanti giorni mancavano nel log. Per lo Zucchetti: il mese e quanti orari. Mai i nomi. La verifica conta come fatta quando le presenze arrivano in fondo al mese e il log arriva fin lì. Le righe da guardare, i giorni che nel log mancano in mezzo al mese e le malattie non ancora confrontate con i certificati non la fermano, ma restano dette. Se per quel mese il sito non sa se lo Zucchetti e la verifica sono stati fatti, la fascia scrive «Non so dirti…» e non dice mai «tutto fatto».
+**Che cosa ricorda il sito.** Il controllo resta nel tuo browser. Sul sito resta scritto solo che la verifica è stata fatta: il mese, fino a che giorno, quante righe c'erano da guardare, quante persone nel controllo Badgebox, quali file c'erano e quanti giorni mancavano nel log. Per lo Zucchetti: il mese e quanti orari. Mai i nomi. La verifica conta come fatta quando le presenze arrivano in fondo al mese e il log arriva fin lì. Le righe da guardare, le persone del controllo Badgebox, i giorni che nel log mancano in mezzo al mese e le malattie non ancora confrontate con i certificati non la fermano, ma restano dette. Se per quel mese il sito non sa se lo Zucchetti e la verifica sono stati fatti, la fascia scrive «Non so dirti…» e non dice mai «tutto fatto».
 
 ## Altre cose da ricordare
 

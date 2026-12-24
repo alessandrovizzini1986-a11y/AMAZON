@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { daFermare, daNonCaricare, daNonCaricareDentro, periodoDaNome, daPortareAltrove, riconosciLettura, senzaFileGls, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
-import { GRUPPI } from "@/components/navModel";
+import { daFermare, daNonCaricare, daNonCaricareDentro, periodoDaNome, daPortareAltrove, perChi, riconosciLettura, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
+import type { Role } from "@prisma/client";
+import { GRUPPI, pagineApribili, SOLO_SUPER } from "@/components/navModel";
 import type { SheetGrid } from "@/domain/presenze/grid";
 
 const foglio = (name: string, rows: unknown[][]): SheetGrid => ({ name, rows: rows as SheetGrid["rows"], formulas: new Set(), notes: new Map() });
@@ -152,16 +153,47 @@ describe("zone di caricamento e destinazioni", () => {
     expect(tipi.length).toBeGreaterThan(20);
     for (const t of tipi) expect(Object.keys(DESTINAZIONI)).toContain(t);
   });
-  it("le zone di GLS non mandano a File GLS chi non la può aprire", () => {
-    const gls = pagine.flatMap((s) => [...s.matchAll(/<Dropzone(?:(?!<Dropzone)[\s\S])*?tipi=\{([^}]*)\}([^\n]*)/g)].filter((m) => /"(?:gls-mese|gls-verifica|mandato-gls)"/.test(m[1])).map((m) => m[2]));
-    expect(gls.length).toBe(5); // Costi GLS, Verifica GLS, Metà mese e le due zone di riserva di Mandati
-    for (const x of gls) expect(x).toMatch(/nonApribili=\{[^\n]*"file-gls"/);
+  const utente = (role: Role, nascosti: string[] = [], fuoriMenu: string[] = []) => ({ role, nascosti: [...nascosti, ...SOLO_SUPER], fuoriMenu });
+  it("tutte le destinazioni sono pagine che il sito sa a chi si aprono: il titolare le apre tutte", () => {
+    const apre = pagineApribili({ role: "ADMIN", superAdmin: true }, true);
+    for (const d of Object.values(DESTINAZIONI)) expect(perChi(d, apre), d.id).toEqual({ ...d, chiusa: false });
+  });
+  it("chi non apre File GLS il mandato lo porta in Mandati GLS; i file del giorno restano a chi segue quella pagina", () => {
+    for (const u of [utente("ADMIN", [], ["/gls/file"]), utente("CONTROLLO")]) {
+      const apre = pagineApribili(u, false);
+      expect(perChi(DESTINAZIONI["mandato-gls"], apre)).toMatchObject({ id: "mandato-gls", href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: "GLS → Mandati GLS", chiusa: false });
+      expect(perChi(DESTINAZIONI["file-gls"], apre)).toEqual({ ...DESTINAZIONI["file-gls"], chiusa: true });
+    }
+    // chi è nell'elenco la apre, anche se la voce nel suo menu non c'è
+    expect(perChi(DESTINAZIONI["mandato-gls"], pagineApribili(utente("CONTROLLO"), true))).toEqual({ ...DESTINAZIONI["mandato-gls"], chiusa: false });
+  });
+  it("chi non apre le Presenze il Badgebox lo porta in Costi GLS; senza nemmeno quella, nessun pulsante", () => {
+    const badgebox = xlsx("export.xlsx", foglio("Timbrature verticali", [["Codice", "V"]]))!;
+    expect(perChi(badgebox, pagineApribili(utente("ADMIN", ["/presenze"]), false))).toMatchObject({ id: "badgebox-gls", href: "/costi/gls", zona: "File GLS del mese", pagina: "GLS → Costi GLS", perche: badgebox.perche, chiusa: false });
+    expect(perChi(badgebox, pagineApribili(utente("ADMIN", ["/presenze", "/costi/gls"]), false)).chiusa).toBe(true);
+  });
+  it("vale per ogni file: chi carica in Consuntivo non viene mandato in una pagina che lo rimanda indietro", () => {
+    const chiuse = (u: ReturnType<typeof utente>) => { const apre = pagineApribili(u, false); return Object.keys(DESTINAZIONI).filter((id) => perChi(DESTINAZIONI[id], apre).chiusa); };
+    // il consuntivo contabile vuole un permesso suo, anche se la voce sopra (Rimborsi) si apre
+    expect(chiuse(utente("CONTROLLO"))).toEqual(expect.arrayContaining(["consuntivo", "forecast", "lista-targhe", "certificati-malattia", "leogruppo", "std", "file-gls", "harmony"]));
+    expect(chiuse(utente("CONTROLLO"))).not.toEqual(expect.arrayContaining(["payroll"]));
+    expect(chiuse(utente("ADMIN", [], ["/gls/file", "/portale-amazon"])).sort()).toEqual(["certificati-malattia", "file-gls", "harmony", "leogruppo", "portale-json", "std"]);
+    // anche l'altra pagina dello stesso file
+    const log = xlsx("log.xlsx", foglio("LOG_GIORNALIERO", []))!;
+    expect(perChi(log, pagineApribili(utente("ADMIN", ["/presenze"]), true))).toMatchObject({ chiusa: false, anche: { id: "gls-verifica", chiusa: true } });
+  });
+  it("lo sa la Dropzone da sola, per tutte le zone: nessuna pagina lo deve ripetere", () => {
+    expect(pagine.filter((s) => s.includes("nonApribili"))).toEqual([]);
+    const zona = readFileSync("src/components/Dropzone.tsx", "utf8");
+    expect(zona).not.toContain("nonApribili"); expect(zona).toContain("perChi(e.r, apribili)");
+    expect(readFileSync("src/components/AppShell.tsx", "utf8")).toContain("apribili={pagineApribili(user, fileGls)}");
+    expect(readFileSync("src/app/(app)/layout.tsx", "utf8")).toContain("fileGls={await apreFileGls(user)}");
   });
   it("mandato e log si caricano in File GLS; in Mandati la zona resta solo a chi File GLS non la può aprire", () => {
     expect(DESTINAZIONI["mandato-gls"]).toMatchObject({ href: "/gls/file#carica", zona: "Trascina qui i file di GLS" });
-    expect(senzaFileGls(DESTINAZIONI["mandato-gls"])).toMatchObject({ id: "mandato-gls", href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: "GLS → Mandati GLS" });
-    expect(senzaFileGls(DESTINAZIONI["file-gls"])).toBe(DESTINAZIONI["file-gls"]);
-    expect(pagine.some((s) => s.includes(`"${senzaFileGls(DESTINAZIONI["mandato-gls"]).zona}"`))).toBe(true);
+    // le due zone di riserva esistono davvero
+    expect(pagine.some((s) => s.includes('<Dropzone titolo="Trascina qui il mandato GLS del mese"'))).toBe(true);
+    expect(readFileSync("src/app/(app)/costi/gls/GlsClient.tsx", "utf8")).toMatch(/titolo="File GLS del mese" tipi=\{p\.puoVerifica \? \[[^\]]*\] : \[[^\]]*"badgebox-gls"\]\}/);
     const mandati = readFileSync("src/app/(app)/costi/gls/mandati/page.tsx", "utf8");
     expect(mandati).toContain('const zonaQui = !puoFile && can(user, "costi.run")');
     expect(mandati.match(/<Carica(?:Mandato|Log)/g)).toHaveLength(2);

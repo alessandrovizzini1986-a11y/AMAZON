@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tracciaVerificaGls, type LettoVerificaGls } from "@/app/(app)/presenze/gls/sintesi";
+import { bustaStimata } from "@/domain/gls/costo";
 import { fraseInvio } from "@/app/(app)/presenze/fine-mese/sintesi";
 import { corso } from "@/content/corsi";
 import { festiviAnno } from "@/domain/costi/festivi";
@@ -24,7 +25,7 @@ describe("il mese di GLS in fila", () => {
   const festivi = festiviAnno(2031);
   // marzo 2031 finisce di lunedì
   const riga = (il: string, meta: object = {}): RigaLavoro => ({ il, meta });
-  const verifica = (il: string, x: { finoA?: string; righe?: number; senzaLog?: number; giri?: boolean; malattie?: boolean; orario?: boolean } = {}) => riga(il, { mese: "2031-03", finoA: x.finoA ?? "2031-03-31", righe: x.righe ?? 0, persone: 0, senzaLog: x.senzaLog ?? 0, controlli: { giri: x.giri ?? true, malattie: x.malattie ?? true, timbrature: false, orario: x.orario ?? false } });
+  const verifica = (il: string, x: { finoA?: string; righe?: number; badgebox?: number; senzaLog?: number; giri?: boolean; malattie?: boolean; orario?: boolean } = {}) => riga(il, { mese: "2031-03", finoA: x.finoA ?? "2031-03-31", righe: x.righe ?? 0, persone: 0, badgebox: x.badgebox ?? 0, senzaLog: x.senzaLog ?? 0, controlli: { giri: x.giri ?? true, malattie: x.malattie ?? true, timbrature: false, orario: x.orario ?? false } });
   const V = { mese: "2031-03", festivi, daQuando: "2031-01-10" };
 
   it("la verifica conta se arriva in fondo al mese e ha potuto guardare chi era in giro; le righe restano dette", () => {
@@ -44,6 +45,13 @@ describe("il mese di GLS in fila", () => {
     expect(di({ malattie: false })).toMatchObject({ fatto: true, resta: "le malattie, non ancora confrontate tutte con i certificati" });
     expect(di({ righe: 2, malattie: false }).resta).toBe("2 righe da guardare nella Verifica GLS del 03/04; le malattie, non ancora confrontate tutte con i certificati");
   });
+  it("le righe della verifica e le persone della tabella Badgebox si dicono a parte: una persona non è mai una riga", () => {
+    const di = (x: Parameters<typeof verifica>[1]) => sa(verificaGlsFatta({ ...V, verifiche: [verifica("2031-04-03", x)] })).resta;
+    expect(di({ righe: 3, badgebox: 4 })).toBe("3 righe da guardare nella Verifica GLS del 03/04; 4 persone da guardare nel controllo Badgebox, fatto il 03/04");
+    expect(di({ badgebox: 1 })).toBe("1 persona da guardare nel controllo Badgebox, fatto il 03/04");
+    // una riga del registro scritta prima, senza quel conto
+    expect(sa(verificaGlsFatta({ ...V, verifiche: [riga("2031-04-03", { finoA: "2031-03-31", righe: 2, controlli: { giri: true, malattie: true } })] })).resta).toBe("2 righe da guardare nella Verifica GLS del 03/04");
+  });
   it("quello che il sito non può sapere non si dice: né fatto né da fare", () => {
     // nessuna riga per nessun mese
     expect([verificaGlsFatta({ ...V, daQuando: null, verifiche: [] }), zucchettiGlsFatto({ mese: "2031-03", zucchetti: [], verifiche: [], daQuando: null })]).toEqual([NON_SO, NON_SO]);
@@ -60,15 +68,28 @@ describe("il mese di GLS in fila", () => {
   });
 
   const SI = { fatto: true };
-  const base = { mese: "2031-03", zucchetti: SI, verifica: SI, mandato: { mancano: [], href: "/gls/file?mese=2031-03#manca" }, costi: { il: "2031-04-04" }, payroll: false };
+  const base = { mese: "2031-03", zucchetti: SI, verifica: SI, mandato: { mancano: [], href: "/gls/file?mese=2031-03#manca" }, costi: { il: "2031-04-04", bustaStimata: false }, payroll: { fatto: false, href: "/costi/consuntivo#carica" } };
   it("cinque passi in fila; il payroll è facoltativo e non ferma", () => {
     const p = percorsoGls(base)!;
     expect(s(p)).toBe("zucchetti:fatto verifica:fatto mandato:fatto costi:fatto payroll:facoltativo");
     expect([p.titolo, completato(p), daFare([p])[0].obbligatori]).toEqual(["Mese di GLS 03/2031", true, 4]);
     expect(passo(p, "costi")).toMatchObject({ nota: "il 04/04/2031", href: "/costi/gls?mese=2031-03" });
   });
+  it("il payroll porta dove lo dice chi legge la pagina: Consuntivo per chi lo apre, che salva Amazon e GLS insieme", () => {
+    expect(passo(percorsoGls(base), "payroll").href).toBe("/costi/consuntivo#carica");
+    expect(corpo("src/lib/percorsi.ts", "percorsoGlsOra")).toMatch(/puoAprire\(user, "\/costi\/consuntivo"\) \? "\/costi\/consuntivo#carica" : `\/costi\/gls\?mese=\$\{mese\}`/);
+  });
+  it("costi salvati con la busta stimata e payroll arrivato dopo: il passo resta fatto e dice di salvarli di nuovo", () => {
+    const di = (bustaStimata: boolean, fatto: boolean, il: string | null = "2031-04-04") => cosaResta(percorsoGls({ ...base, costi: { il, bustaStimata }, payroll: { fatto, href: "" } })!);
+    expect(di(true, true)).toEqual(["i costi GLS di 03/2031 hanno la busta stimata, e adesso il payroll c'è: vanno salvati di nuovo"]);
+    expect([di(true, false), di(false, true), di(true, true, null)]).toEqual([[], [], []]);
+    expect(completato(percorsoGls({ ...base, costi: { il: "2031-04-04", bustaStimata: true }, payroll: { fatto: true, href: "" } })!)).toBe(true);
+    // la fonte della busta è quella scritta al salvataggio; senza, non si dice niente
+    expect(["stima busta dalle presenze", "payroll 03/2031", "", null].map(bustaStimata)).toEqual([true, false, false, false]);
+    expect(leggi("src/app/(app)/costi/gls/GlsClient.tsx")).toContain('"stima busta dalle presenze"');
+  });
   it("il mandato dice quali giorni mancano; i costi non salvati vengono dopo", () => {
-    const p = percorsoGls({ ...base, mandato: { mancano: ["2031-03-20", "2031-03-04"], href: "/costi/gls/mandati#carica" }, costi: { il: null } })!;
+    const p = percorsoGls({ ...base, mandato: { mancano: ["2031-03-20", "2031-03-04"], href: "/costi/gls/mandati#carica" }, costi: { il: null, bustaStimata: false } })!;
     expect(s(p)).toBe("zucchetti:fatto verifica:fatto mandato:ora costi:dopo payroll:facoltativo");
     expect(prossimo(p)).toMatchObject({ nota: "mancano 2 giorni, dal 04/03 al 20/03", href: "/costi/gls/mandati#carica" });
     expect(passo(percorsoGls({ ...base, mandato: { mancano: ["2031-03-20"], href: "" } }), "mandato").nota).toBe("manca il 20/03");
@@ -108,9 +129,10 @@ describe("quello che resta scritto della Verifica GLS", () => {
   const letto: LettoVerificaGls = { righe: 4, persone: 3, fino: "2031-03-31", presenzeFinoAl: "2031-03-31", log: { finoAl: "2031-03-31", dopo: [], mancano: [] }, conTimbrature: false, conOrari: true, malattia: { certificatiFinoAl: "2031-04-01", giudicatoFinoAl: "2031-03-31", nonGiudicabili: 0 } };
   it("mese, giorno e conteggi: nessun nome e nessun codice fiscale", () => {
     const t = tracciaVerificaGls("2031-03", letto)!;
-    expect(t).toEqual({ mese: "2031-03", finoA: "2031-03-31", righe: 4, persone: 3, senzaLog: 0, controlli: { giri: true, malattie: true, timbrature: false, orario: true } });
-    // le persone della tabella Badgebox tolgono il «Sì» in testa: restano da guardare anche nella fila di GLS
-    expect(tracciaVerificaGls("2031-03", { ...letto, conTimbrature: true, badgebox: 4 })!.righe).toBe(letto.righe + 4);
+    expect(t).toEqual({ mese: "2031-03", finoA: "2031-03-31", righe: 4, persone: 3, badgebox: 0, senzaLog: 0, controlli: { giri: true, malattie: true, timbrature: false, orario: true } });
+    // le persone della tabella Badgebox tolgono il «Sì» in testa: restano da guardare anche nella fila di GLS, contate a parte
+    const conta = (x: object) => { const y = tracciaVerificaGls("2031-03", { ...letto, ...x })!; return [y.righe, y.badgebox]; };
+    expect([conta({ conTimbrature: true, badgebox: 4 }), conta({ conTimbrature: true, badgebox: "no" }), conta({ badgebox: 4 })]).toEqual([[4, 4], [4, 0], [4, 0]]);
     expect(tracciaVerificaGls("2031-03", { ...letto, log: { finoAl: "2031-03-20", dopo: ["2031-03-21"], mancano: [] } })!.controlli.giri).toBe(false);
     expect(tracciaVerificaGls("2031-03", { ...letto, log: null, malattia: "no" })!.controlli).toMatchObject({ giri: false, malattie: false });
     // giorni che nel log mancano in mezzo al mese: si contano
@@ -126,6 +148,7 @@ describe("quello che resta scritto della Verifica GLS", () => {
     expect(stessaTraccia({ il: "2031-04-01", meta: JSON.parse(JSON.stringify(t)) }, t)).toBe(true);
     expect(stessaTraccia({ il: "2031-04-01", meta: { ...t, righe: 9 } }, t)).toBe(false);
     expect(stessaTraccia({ il: "2031-04-01", meta: { ...t, senzaLog: 2 } }, t)).toBe(false);
+    expect(stessaTraccia({ il: "2031-04-01", meta: { ...t, badgebox: 2 } }, t)).toBe(false);
     expect(stessaTraccia({ il: "2031-04-01", meta: { ...t, controlli: { ...t.controlli, giri: false } } }, t)).toBe(false);
   });
 });
@@ -178,7 +201,9 @@ describe("stima di metà mese", () => {
     expect(passo(percorsoMetaMese({ ...base, fogli: [{ il: "2031-04-18", giorno: 17, mancano: 0 }] }), "stima").nota).toBe("il foglio scaricato il 18/04 arriva al 17");
   });
   it("sta in Costi e in Da fare, e la pagina porta alla prima lezione del corso", () => {
-    expect(leggi("src/app/(app)/costi/layout.tsx")).toContain("percorsoMetaMeseOra()"); expect(leggi("src/app/(app)/home/page.tsx")).toContain("percorsoMetaMeseOra()");
+    expect(leggi("src/app/(app)/costi/layout.tsx")).toContain("percorsoMetaMeseOra(user)"); expect(leggi("src/app/(app)/home/page.tsx")).toContain("percorsoMetaMeseOra(user)");
+    // chi non apre la pagina non se lo vede proporre da nessuna parte: non potrebbe mai finirlo
+    expect(corpo("src/lib/percorsi.ts", "percorsoMetaMeseOra")).toContain('if (!can(user, "costi.run") || !puoAprire(user, "/costi/meta-mese")) return undefined;');
     // la prima lezione si apre sempre; quelle dopo no, finché non si è superata quella prima
     expect(corso("stima-meta-mese")!.lezioni[0].slug).toBe("la-giornata");
     expect(leggi("src/app/(app)/costi/meta-mese/page.tsx")).toContain('href="/corsi/stima-meta-mese/la-giornata"');

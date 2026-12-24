@@ -54,9 +54,11 @@ export type LettoVerificaGls = {
    */ badgebox?: number | "no";
   /** c'è un file presenze più recente che non si è aperto: la risposta è su quello di prima */ superato?: boolean;
 };
+/** Quante persone da guardare ha la tabella Badgebox: zero anche se le timbrature mancano o quel controllo non si è potuto fare (lo dice la nota). */
+const personeBadgebox = (x: LettoVerificaGls) => (x.conTimbrature && typeof x.badgebox === "number" ? x.badgebox : 0);
 export function rispostaVerificaGls(x: LettoVerificaGls): RispostaGls {
   const saltati = [x.log ? "" : "chi era in giro", x.malattia === "no" ? "le malattie con i certificati" : "", x.conTimbrature ? "" : "chi timbra", x.conTimbrature && x.badgebox === "no" ? "lo scarto delle ore timbrate nel mese" : "", x.conOrari ? "" : "l'orario di contratto"].filter(Boolean);
-  const daSede = x.conTimbrature && typeof x.badgebox === "number" ? x.badgebox : 0;
+  const daSede = personeBadgebox(x);
   const nota = [
     x.superato ? "Vale per il file presenze di prima: quello più recente non sono riuscito ad aprirlo." : "",
     x.presenzeFinoAl && x.presenzeFinoAl < x.fino ? `Nel file le presenze arrivano al ${ddmm(x.presenzeFinoAl)}: per i giorni dopo non lo so dire.` : "",
@@ -78,8 +80,7 @@ export function rispostaVerificaGls(x: LettoVerificaGls): RispostaGls {
  */
 export function tracciaVerificaGls(mese: string, x: LettoVerificaGls): TracciaVerificaGls | null {
   if (!x.presenzeFinoAl || x.superato || x.malattia === "attesa") return null;
-  // da guardare = le righe giorno per giorno e le persone della tabella Badgebox: sono quelle che tolgono il «Sì» in testa
-  const daGuardare = x.righe + (x.conTimbrature && typeof x.badgebox === "number" ? x.badgebox : 0);
+  // le persone della tabella Badgebox tolgono anche loro il «Sì» in testa, ma non sono righe: si contano a parte
   // «malattie» è vero solo se la pagina non ha niente da dire sui certificati: la stessa regola della nota sotto la risposta
-  return { mese, finoA: x.presenzeFinoAl, righe: daGuardare, persone: x.persone, senzaLog: x.log?.mancano.length ?? 0, controlli: { giri: !!x.log?.finoAl && !x.log.dopo.length, malattie: x.malattia !== "no" && !notaCertificati(x.malattia, x.presenzeFinoAl), timbrature: x.conTimbrature, orario: x.conOrari } };
+  return { mese, finoA: x.presenzeFinoAl, righe: x.righe, persone: x.persone, badgebox: personeBadgebox(x), senzaLog: x.log?.mancano.length ?? 0, controlli: { giri: !!x.log?.finoAl && !x.log.dopo.length, malattie: x.malattia !== "no" && !notaCertificati(x.malattia, x.presenzeFinoAl), timbrature: x.conTimbrature, orario: x.conOrari } };
 }

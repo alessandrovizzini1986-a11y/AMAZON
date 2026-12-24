@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
-import { apreFileGls } from "@/lib/gls/file";
+import { apreFileGls } from "@/lib/gls/accesso";
 import { PageHeader } from "@/components/ui";
 import { VerificaGlsClient } from "./VerificaGlsClient";
 

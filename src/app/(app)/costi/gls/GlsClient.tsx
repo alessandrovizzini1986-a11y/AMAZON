@@ -35,7 +35,7 @@ import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme, payrollConserva
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
 
 type Props = {
-  mese: string; fineMese: string; canRun: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean; /** può aprire la Verifica GLS, dove si controlla chi timbra: se no il controllo resta qui */ puoVerifica: boolean; /** può aprire Consuntivo, dove si carica il payroll: se no lo trascina qui */ puoConsuntivo: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
+  mese: string; fineMese: string; canRun: boolean; /** può aprire la Verifica GLS, dove si controlla chi timbra: se no il controllo resta qui */ puoVerifica: boolean; /** può aprire Consuntivo, dove si carica il payroll: se no lo trascina qui */ puoConsuntivo: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
   tariffeStd: TariffeStd | null; meseTariffe: string | null;
   /** fattura open book GLS stimata del mese (Conto economico); null se mancano i costi GLS salvati del mese prima */
   fatturaOb: number | null;
@@ -280,7 +280,7 @@ export function GlsClient(p: Props) {
         {!(presM && presP) && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non sono riuscito ad aprirlo: trascinalo qui sotto.</p>)}
       </section>
 
-      <Dropzone compatta riservato titolo="File GLS del mese" tipi={p.puoVerifica ? ["gls-mese", "cdl", "payroll"] : ["gls-mese", "cdl", "payroll", "badgebox-gls"]} nonApribili={[...(p.puoFile ? [] : ["file-gls"]), ...(p.puoVerifica ? [] : ["gls-verifica"])]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
+      <Dropzone compatta riservato titolo="File GLS del mese" tipi={p.puoVerifica ? ["gls-mese", "cdl", "payroll"] : ["gls-mese", "cdl", "payroll", "badgebox-gls"]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
         testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>{!p.puoVerifica && <>, l&apos;export <b>{NOME_BADGEBOX}</b></>}{!p.puoConsuntivo && <> e, se c&apos;è, il file dei <b>Costi del personale</b></>}. Il tipo si riconosce dal contenuto.{p.puoConsuntivo && <> I <b>Costi del personale</b> si caricano in Consuntivo, che salva anche la parte GLS: qui servono solo se quel mese lì non è stato caricato.</>}</>} />
       {msg.length > 0 && <ul ref={rifEsito} tabIndex={-1} className="scroll-mt-28 text-sm text-ink-muted outline-none [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {domanda && (

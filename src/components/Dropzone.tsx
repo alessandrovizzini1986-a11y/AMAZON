@@ -12,7 +12,8 @@ import { accetta, archivia, LIMITI, riprendi, tuttiMeta } from "@/lib/archivioFi
 import { doveRestaIlFile } from "@/domain/archivio/doveResta";
 import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 import { usePathname, useRouter } from "next/navigation";
-import { daFermare, senzaFileGls, stessaPagina, type DaNonCaricare, type Destinazione, type Riconosciuto } from "@/domain/riconosciFile";
+import { usePagineApribili } from "./FontiVisibili";
+import { daFermare, perChi, stessaPagina, type DaNonCaricare, type Destinazione, type PerLei, type Riconosciuto } from "@/domain/riconosciFile";
 import { condividi as mandaAlSito, MAX_CONDIVISO, scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
 
@@ -39,7 +40,7 @@ export function indirizzoConFile(href: string, hash: string, zona: string) {
   return `${path}?${p}${ancora ? `#${ancora}` : ""}`;
 }
 
-export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi, nonApribili = [], compatta = false }: {
+export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi, compatta = false }: {
   titolo: string; /** il titolo che si legge, se è diverso da `titolo` (che è la chiave dell'archivio e di «Portalo lì» e non si cambia) */ scritta?: string; testo: React.ReactNode; accept: string; multiple?: boolean; lavoro: boolean; onFiles: (f: File[]) => void;
   /** chiave di src/content/aiuto.ts: mostra "?" e dove finisce il dato */
   aiuto?: string;
@@ -53,18 +54,17 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
   condividi?: boolean | "a-parte";
   /**
    * I tipi di file che questa zona prende (id di src/domain/riconosciFile.ts). Se c'è, ogni file trascinato si riconosce
-   * prima di leggerlo: uno che va in un'altra pagina si ferma con «Portalo lì» o «Caricalo qui lo stesso».
+   * prima di leggerlo: uno che va in un'altra pagina si ferma con «Portalo lì» o «Caricalo qui lo stesso». Se quella pagina
+   * chi carica non la può aprire, il pulsante porta alla zona di riserva o non c'è (`perChi`): lo sa la zona da sola.
    */
   tipi?: string[];
-  /** Le destinazioni che chi usa la pagina non può aprire: il file si ferma lo stesso, ma senza il pulsante che lo rimanderebbe alla prima pagina. */
-  nonApribili?: string[];
   /**
    * Una riga sola con «Scegli il file», da usare dove il caricamento non è il motivo per cui si apre la pagina (titolare
    * 18/12/2026): si allarga da sola quando ci si trascina sopra un file, mentre legge, o toccando «Come si carica».
    */
   compatta?: boolean;
 }) {
-  const pagina = usePathname();
+  const pagina = usePathname(), apribili = usePagineApribili();
   const sulSito = archivio && !!condividi;
   const voceAiuto = aiuto ? AIUTO[aiuto] : undefined;
   const ilFile = doveRestaIlFile({ archivio, condividi, riservato, suoArchivio: voceAiuto?.dove === "CONDIVISO", giorniPc: LIMITI.giorni, mbPc: LIMITI.maxByte / 1024 / 1024, mbSito: MAX_CONDIVISO / 1024 / 1024 });
@@ -89,7 +89,7 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
   // chiesto al sito dopo che la pagina è pronta: sul telefono lento non allunga l'apertura
   useEffect(() => quandoLibero(aggiornaRecenti, 1500), [pagina, titolo, sulSito]); // eslint-disable-line react-hooks/exhaustive-deps
   const router = useRouter();
-  const [fermi, setFermi] = useState<{ file: File; r: Riconosciuto | null; nonServe: DaNonCaricare | null }[]>([]);
+  const [fermi, setFermi] = useState<{ file: File; r: PerLei<Riconosciuto> | null; nonServe: DaNonCaricare | null }[]>([]);
   const [controllo, setControllo] = useState(false);
   const procedi = (files: File[], giaArchiviati = false) => {
     if (archivio && files.length && !giaArchiviati) void archivia(files, titolo);
@@ -105,8 +105,7 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
       const daControllare = files.filter((f) => !(tipi.includes("fatture") && /\.(pdf|zip)$/i.test(f.name)));
       const esiti = await Promise.all(daControllare.map(riconosciFile));
       // si ferma solo quello che il sito riconosce con certezza come un file di un'altra pagina, o da non caricare
-      // chi non apre File GLS il mandato lo porta nella zona di riserva di Mandati GLS
-      const altrove = (nonApribili.includes("file-gls") ? esiti.map((e) => (e.r ? { ...e, r: senzaFileGls(e.r) } : e)) : esiti).filter((e) => e.nonServe || (e.r && daFermare(e.r, tipi, pagina)));
+      const altrove = esiti.map((e) => ({ ...e, r: e.r && perChi(e.r, apribili) })).filter((e) => e.nonServe || (e.r && daFermare(e.r, tipi, pagina)));
       setFermi(altrove);
       procedi(files.filter((f) => !altrove.some((e) => e.file === f)));
     } catch { procedi(files); } finally { setControllo(false); }
@@ -203,10 +202,10 @@ export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = f
           {fermi.map((e) => (
             <li key={`${e.file.name}${e.file.size}`} role="alert" className="rounded-control bg-warn-soft px-3 py-2 text-warn">
               <b className="break-all">{e.file.name}</b>{" "}
-              {e.nonServe ? e.nonServe.cosa : <>sembra il file <b>{e.r!.nome}</b> ({e.r!.perche}): va caricato in <b>{e.r!.pagina}</b>{nonApribili.includes(e.r!.id) ? ": lo carica chi segue quella pagina, che tu non puoi aprire" : stessaPagina(e.r!, pagina) ? ", in un altro punto di questa pagina" : ""}.{e.r!.anche && <> Va anche in <b>{e.r!.anche.pagina}</b>, {e.r!.anche.quando}.</>}</>}
+              {e.nonServe ? e.nonServe.cosa : <>sembra il file <b>{e.r!.nome}</b> ({e.r!.perche}): va caricato in <b>{e.r!.pagina}</b>{e.r!.chiusa ? ": lo carica chi segue quella pagina, che tu non puoi aprire" : stessaPagina(e.r!, pagina) ? ", in un altro punto di questa pagina" : ""}.{e.r!.anche && !e.r!.anche.chiusa && <> Va anche in <b>{e.r!.anche.pagina}</b>, {e.r!.anche.quando}.</>}</>}
               <span className="mt-1.5 flex flex-wrap gap-2">
-                {e.r && !nonApribili.includes(e.r.id) && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!)}>{e.r.zona ? "Portalo lì e caricalo" : stessaPagina(e.r, pagina) ? "Apri il punto giusto" : "Apri la pagina giusta"}</button>}
-                {e.r?.anche && !nonApribili.includes(e.r.anche.id) && <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!.anche!)}>{e.r.anche.zona ? "Portalo in" : "Apri"} {e.r.anche.pagina}</button>}
+                {e.r && !e.r.chiusa && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!)}>{e.r.zona ? "Portalo lì e caricalo" : stessaPagina(e.r, pagina) ? "Apri il punto giusto" : "Apri la pagina giusta"}</button>}
+                {e.r?.anche && !e.r.anche.chiusa && <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!.anche!)}>{e.r.anche.zona ? "Portalo in" : "Apri"} {e.r.anche.pagina}</button>}
                 <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => { setFermi(fermi.filter((x) => x !== e)); procedi([e.file]); }}>Caricalo qui lo stesso</button>
               </span>
             </li>

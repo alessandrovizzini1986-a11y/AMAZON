@@ -5,6 +5,7 @@ import type { SessionUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { bloccato, puoAprire } from "@/components/navModel";
 import { festiviAnno } from "@/domain/costi/festivi";
+import { bustaStimata } from "@/domain/gls/costo";
 import { mesePresenzeDalNome, PAGINE_PRESENZE_GLS } from "@/domain/gls/ultimiFile";
 import { foglioMeta, LAVORO, statoInvii, verificaGlsFatta, zucchettiGlsFatto } from "@/domain/percorsi/lavori";
 import { meseDelleVerifiche, percorsoConsuntivo, percorsoCostiFineMese, percorsoFatture, percorsoGls, percorsoMetaMese, percorsoPresenze, percorsoTelepass, type Percorso } from "@/domain/percorsi/percorso";
@@ -14,7 +15,8 @@ import { verificheSalvate, type VerificaSalvata } from "@/domain/presenze/verifi
 import { statoElaborazione } from "@/domain/telepass/elaborazione";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 import { elencoFileCondivisi } from "@/lib/fileCondivisiServer";
-import { giorniSenzaMandato, puoCaricareGls } from "@/lib/gls/file";
+import { puoCaricareGls } from "@/lib/gls/accesso";
+import { giorniSenzaMandato } from "@/lib/gls/file";
 import { inviiPerMese, lavoriGlsDaQuando, righeLavoro } from "@/lib/lavori";
 import { meseSpostato } from "@/lib/mesi";
 
@@ -131,7 +133,7 @@ export async function percorsoGlsOra(user: SessionUser, oggi = oggiRoma()): Prom
       presenze ? righeLavoro(LAVORO.verificaGls, mese) : [],
       presenze ? lavoriGlsDaQuando() : null,
       mandato ? giorniSenzaMandato(mese, oggi) : null,
-      costi ? db.stimaCosti.findFirst({ where: { mese, popolazione: "GLS" }, orderBy: { creataIl: "desc" }, select: { creataIl: true } }) : null,
+      costi ? db.stimaCosti.findFirst({ where: { mese, popolazione: "GLS" }, orderBy: { creataIl: "desc" }, select: { creataIl: true, versioneAnagrafica: true } }) : null,
       costi ? db.payrollGlsRiga.findFirst({ where: { mesePaga: mese }, select: { id: true } }) : null,
     ]);
     return percorsoGls({
@@ -139,14 +141,16 @@ export async function percorsoGlsOra(user: SessionUser, oggi = oggiRoma()): Prom
       zucchetti: daQuando && zucchettiGlsFatto({ mese, zucchetti, verifiche, daQuando: daQuando.zucchetti }),
       verifica: daQuando && verificaGlsFatta({ mese, verifiche, daQuando: daQuando.verifica, festivi: festiviAnno(Number(mese.slice(0, 4))) }),
       mandato: mandato && mancano ? { mancano, href: mandato === "file" ? `/gls/file?mese=${mese}#manca` : "/costi/gls/mandati#carica" } : null,
-      costi: costi ? { il: salvati ? oggiRoma(salvati.creataIl) : null } : null,
-      payroll: costi ? !!payroll : null,
+      costi: costi ? { il: salvati ? oggiRoma(salvati.creataIl) : null, bustaStimata: bustaStimata(salvati?.versioneAnagrafica) } : null,
+      // il payroll si carica in Consuntivo, che salva insieme Amazon e GLS; chi non lo apre lo trascina in Costi GLS
+      payroll: costi ? { fatto: !!payroll, href: puoAprire(user, "/costi/consuntivo") ? "/costi/consuntivo#carica" : `/costi/gls?mese=${mese}` } : null,
     }) ?? undefined;
   }, null);
 }
 
-/** La stima di metà mese. Undefined = non è il momento, o è già fatta: fuori da quei giorni non si legge niente. Null = la lettura non è riuscita. */
-export async function percorsoMetaMeseOra(oggi = oggiRoma()): Promise<Percorso | null | undefined> {
+/** La stima di metà mese, solo per chi apre quella pagina. Undefined = non è un lavoro suo, non è il momento, o è già fatta: fuori da quei giorni non si legge niente. Null = la lettura non è riuscita. */
+export async function percorsoMetaMeseOra(user: SessionUser, oggi = oggiRoma()): Promise<Percorso | null | undefined> {
+  if (!can(user, "costi.run") || !puoAprire(user, "/costi/meta-mese")) return undefined;
   const quando = metaMeseAperta(oggi);
   if (!quando) return undefined;
   return sicuro(async () => {

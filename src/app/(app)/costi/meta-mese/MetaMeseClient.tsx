@@ -31,7 +31,6 @@ const caricaDatiMese = async (...a: Parameters<typeof import("@/lib/presenze/car
 type Props = {
   mese: string; oggi: string; canRun: boolean; tariffe: ValorePerData[]; festivi: Festivo[];
   /** i tracking li carica in Presenze → Archivio file: chi non può aprirla li trascina ancora qui */ puoArchivio: boolean;
-  /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean;
 };
 type Ris = { sic: Record<string, OreMeta>; std: Record<string, OreMeta>; glsSic: OreMeta | null; glsStd: OreMeta | null; sesto: number; giorno: number; mancano: string[] };
 
@@ -233,7 +232,7 @@ export function MetaMeseClient(p: Props) {
         <p className="mt-2 text-ink-muted">Il file presenze GLS è <b>{nomePresenzeGls(p.mese)}</b> e si trova qui: <span className="font-mono text-[13px]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>. Serve solo il file <b>Delivery</b>, non il Magazzino.</p>
       </section>
 
-      <Dropzone riservato condividi="a-parte" titolo={ZONA} scritta={p.puoArchivio ? "File presenze GLS del mese" : undefined} tipi={p.puoArchivio ? ["gls-mese"] : undefined} nonApribili={p.puoFile ? [] : ["file-gls"]} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
+      <Dropzone riservato condividi="a-parte" titolo={ZONA} scritta={p.puoArchivio ? "File presenze GLS del mese" : undefined} tipi={p.puoArchivio ? ["gls-mese"] : undefined} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
         testo={p.puoArchivio ? <>Trascina qui il file <b>presenze GLS Delivery</b> di {it(p.mese)}: se qualcuno l&apos;ha già caricato e puoi vederlo, si apre da solo. I tracking si caricano in Presenze → Archivio file.</> : <>Trascina qui i <b>tracking SIC e STD</b> già verificati (se li hai caricati in Presenze sono già qui) e il file <b>presenze GLS Delivery</b> di {it(p.mese)} (anche questo si apre da solo, se qualcuno l&apos;ha già caricato e puoi vederlo). Il tipo si riconosce dal contenuto. {suSito ? "I tracking vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "I tracking restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} />
       {daRicalcolare && <p role="status" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I tracking in archivio sono cambiati dopo la stima: premi di nuovo «Calcola la stima».</p>}
       {nonPresi.length > 0 && <div role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato." : `${nonPresi.length} file non sono entrati.`}</p><ul className="mt-1">{nonPresi.map((m) => <li key={m} className="break-words">{m}</li>)}</ul></div>}

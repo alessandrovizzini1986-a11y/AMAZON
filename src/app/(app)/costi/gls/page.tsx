@@ -12,7 +12,6 @@ import { puoAprire } from "@/components/navModel";
 import { db } from "@/lib/db";
 import { contoEconomico } from "@/lib/conto/dati";
 import type { RigaPayroll } from "@/domain/costi/payroll";
-import { apreFileGls } from "@/lib/gls/file";
 import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +62,7 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
       </p>
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       <GlsClient
-        mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")} puoFile={await apreFileGls(user)} puoVerifica={puoVerifica} puoConsuntivo={puoConsuntivo}
+        mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")} puoVerifica={puoVerifica} puoConsuntivo={puoConsuntivo}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} festivi={[...festPrima, ...fest]}
         tariffeStd={tStd} meseTariffe={meseTariffe} fatturaOb={fatturaOb}
         payrollSalvato={paySalvato.length ? { righe: paySalvato.map((r) => ({ ...r, importo: Number(r.importo) })) as RigaPayroll[], dipendenti: new Set(paySalvato.map((r) => r.matr)).size } : null}

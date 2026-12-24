@@ -21,7 +21,7 @@ const it = (s: string) => s.split("-").reverse().join("/");
 export default async function CostiLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   if (!can(user, "costi.view")) redirect("/");
-  const [allerte, versioni, mog, percorsi, metaMese] = await Promise.all([allerteTariffe(), versioniCDL(), versioniMog(), can(user, "costi.run") ? percorsiCosti() : Promise.resolve([]), can(user, "costi.run") ? percorsoMetaMeseOra() : Promise.resolve(undefined)]);
+  const [allerte, versioni, mog, percorsi, metaMese] = await Promise.all([allerteTariffe(), versioniCDL(), versioniMog(), can(user, "costi.run") ? percorsiCosti() : Promise.resolve([]), percorsoMetaMeseOra(user)]);
   const ultima = versioni[0];
   const vecchia = ultima && etaMesi(ultima.mese) > 3;
   const schede = schedeCosti(user);

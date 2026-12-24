@@ -33,19 +33,19 @@ export type RigaLavoro = { il: string; meta: unknown };
 
 /** Che cosa la Verifica GLS ha potuto controllare davvero: `giri` = il log arriva fino all'ultimo giorno con ore del file presenze; `malattie` = i certificati bastano a giudicarle tutte. */
 export type ControlliGls = { giri: boolean; malattie: boolean; timbrature: boolean; orario: boolean };
-export type TracciaVerificaGls = { mese: string; /** l'ultimo giorno con ore nel file presenze */ finoA: string; righe: number; persone: number; /** giorni con ore lavorate che nel log mancano in mezzo */ senzaLog: number; controlli: ControlliGls };
+export type TracciaVerificaGls = { mese: string; /** l'ultimo giorno con ore nel file presenze */ finoA: string; /** righe da guardare, e di quante persone sono */ righe: number; persone: number; /** persone da guardare nella tabella Badgebox: si contano a parte, non sono righe */ badgebox: number; /** giorni con ore lavorate che nel log mancano in mezzo */ senzaLog: number; controlli: ControlliGls };
 
 /** Quello che la Verifica GLS lascia scritto è uguale all'ultima riga del mese? Allora non se ne scrive un'altra. */
 export function stessaTraccia(ultima: RigaLavoro, t: TracciaVerificaGls): boolean {
   const m = oggetto(ultima.meta), c = oggetto(m.controlli);
-  return m.mese === t.mese && m.finoA === t.finoA && m.righe === t.righe && m.persone === t.persone && m.senzaLog === t.senzaLog && (Object.keys(t.controlli) as (keyof ControlliGls)[]).every((k) => c[k] === t.controlli[k]);
+  return m.mese === t.mese && m.finoA === t.finoA && m.righe === t.righe && m.persone === t.persone && numero(m.badgebox) === t.badgebox && m.senzaLog === t.senzaLog && (Object.keys(t.controlli) as (keyof ControlliGls)[]).every((k) => c[k] === t.controlli[k]);
 }
 
 const oggetto = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 const numero = (x: unknown) => (typeof x === "number" ? x : 0);
 const verifica = (r: RigaLavoro) => {
   const m = oggetto(r.meta), c = oggetto(m.controlli);
-  return { il: r.il, finoA: typeof m.finoA === "string" ? m.finoA : "", righe: numero(m.righe), senzaLog: numero(m.senzaLog), giri: c.giri === true, malattie: c.malattie === true, orario: c.orario === true };
+  return { il: r.il, finoA: typeof m.finoA === "string" ? m.finoA : "", righe: numero(m.righe), badgebox: numero(m.badgebox), senzaLog: numero(m.senzaLog), giri: c.giri === true, malattie: c.malattie === true, orario: c.orario === true };
 };
 
 /**
@@ -61,7 +61,7 @@ export function zucchettiGlsFatto(x: { mese: string; zucchetti: readonly RigaLav
 
 /**
  * Le presenze di GLS del mese sono verificate? Solo se il controllo è arrivato in fondo al mese (l'ultimo giorno lavorativo) e
- * ha potuto guardare chi era in giro. Non lo fermano, ma restano detti: le righe trovate, i giorni che nel log mancano in mezzo
+ * ha potuto guardare chi era in giro. Non lo fermano, ma restano detti: le righe trovate, le persone del controllo Badgebox, i giorni che nel log mancano in mezzo
  * al mese e le malattie che i certificati non permettono di giudicare. `NON_SO` come sopra.
  */
 export function verificaGlsFatta(x: { mese: string; verifiche: readonly RigaLavoro[]; daQuando: string | null; festivi: Festivo[] }): StatoLavoro {
@@ -70,6 +70,7 @@ export function verificaGlsFatta(x: { mese: string; verifiche: readonly RigaLavo
   if (buona) {
     const resta = [
       buona.righe ? `${buona.righe} ${buona.righe === 1 ? "riga" : "righe"} da guardare nella Verifica GLS del ${ggmm(buona.il)}` : "",
+      buona.badgebox ? `${buona.badgebox} ${buona.badgebox === 1 ? "persona" : "persone"} da guardare nel controllo Badgebox, fatto il ${ggmm(buona.il)}` : "",
       buona.senzaLog ? `${buona.senzaLog} ${buona.senzaLog === 1 ? "giorno che nel log manca" : "giorni che nel log mancano"}, in cui non si è guardato chi era in giro` : "",
       buona.malattie ? "" : "le malattie, non ancora confrontate tutte con i certificati",
     ].filter(Boolean).join("; ");

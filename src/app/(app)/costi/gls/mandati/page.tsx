@@ -9,7 +9,7 @@ import { fileMandati, pdaFuori, rotteGls, statoLogMezzi } from "@/lib/gls/mandat
 import { volumiGls } from "@/lib/gls/controllo";
 import { puoAprire } from "@/components/navModel";
 import { divisioneNota, meseIntero } from "@/domain/gls/rotte";
-import { apreFileGls } from "@/lib/gls/file";
+import { apreFileGls } from "@/lib/gls/accesso";
 import { QUANDO_MANDATO } from "@/domain/gls/fileGls";
 import { utenteCosti } from "../../dati";
 import { CaricaLog, CaricaMandato } from "./Carica";

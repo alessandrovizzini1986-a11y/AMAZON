@@ -461,6 +461,13 @@ export function pagineCercabili(role: Role, nascosti: string[] = []): Pagina[] {
   return [...voci, ...interne, { href: "/account", label: "Il mio account", icon: "user", descr: "nome, password e dati di accesso", gruppo: "Account" }];
 }
 
+/**
+ * Gli indirizzi delle pagine che una persona apre davvero, per non proporle di portare un file dove verrebbe rimandata indietro:
+ * le stesse della ricerca. File GLS fa eccezione, perché la apre chi è in un elenco e non chi ha un permesso (`apreFileGls`).
+ */
+export const pagineApribili = (user: { role: Role; nascosti?: string[]; fuoriMenu?: string[]; superAdmin?: boolean }, fileGls: boolean): string[] =>
+  [...pagineCercabili(user.role, nascostiElenchi(user)).map((p) => p.href).filter((h) => h !== "/gls/file"), ...(fileGls ? ["/gls/file"] : [])];
+
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Cerca tra le pagine: tutte le parole devono comparire; prima chi ha la parola all'inizio del titolo
