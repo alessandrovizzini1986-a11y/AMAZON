@@ -85,8 +85,8 @@ Quante rotte stiamo facendo? Oggi abbiamo avuto penali? Perché?»). Stessa form
 - per rotta e per tipo di mezzo: spedizioni affidate, stop di consegna, stop di ritiro, stop in tutto, ritiri; rotte al giorno;
 - «meglio o peggio» sempre contro la settimana prima e il mese prima (un anno fa dal 2027);
 - penali: GLS le scrive **una volta al mese**, nel mandato del mese intero, tutte con la data del primo giorno (così in tutti i mandati
-  del 2026). «Oggi» non si può sapere: si dice, e si mostrano l'ultimo mese con i motivi e quello che ogni giorno è **a rischio**
-  (i ritiri rimasti senza esito, che nel file dei ritiri si vedono).
+  del 2026). «Oggi» non si può sapere: si dice, e si mostrano l'ultimo mese con i motivi e i ritiri del giorno rimasti **senza
+  esito**, da chiudere. Non sono penali: controllato sui file del 2026, sono circa 200 al mese contro 1–4 penali sui ritiri.
 
 ## Il menu
 
