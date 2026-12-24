@@ -8,11 +8,11 @@ import { Guida } from "@/components/Guida";
 import { fogliDelFile, matriceFoglio } from "@/lib/fatture/xlsxStream";
 import { leggiFattureAld, leggiFattureArval, leggiFattureAvis, leggiFattureEuropcar, leggiFattureHertz, leggiFattureNoleggiare, leggiListaAttivi, leggiListaCessati, type Matrice } from "@/lib/flotta/leggi";
 import type { CessatoRiga, FatturaRiga, ListaRiga } from "@/domain/flotta/riconcilia";
-import { leggiFatturaEuropcar } from "@/domain/flotta/fattureNoleggio";
+import { leggiFatturaEuropcar, meseDaNome } from "@/domain/flotta/fattureNoleggio";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { NonAncoraSalvato, useInVista } from "@/components/InVista";
-import { avvisoCostoMese, improntaFile, puntoFatture, puntoLista, restaDaSalvare, type Punto } from "./sintesi";
-import { anteprimaFlotta, applicaFlotta, salvaCanoniStimati, type AnteprimaFlotta } from "./actions";
+import { avvisoCostoMese, costoDellaFattura, improntaFile, puntoFatture, puntoLista, restaDaSalvare, type CostoSalvato, type Punto } from "./sintesi";
+import { anteprimaFlotta, applicaFlotta, fatturaNoleggioPrima, salvaCanoniStimati, type AnteprimaFlotta } from "./actions";
 
 type Esito = Awaited<ReturnType<typeof applicaFlotta>>;
 const eur = (v: number | null) => (v === null ? "—" : v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -32,6 +32,12 @@ function Tabella({ id, titolo, col, righe, vuoto }: { id?: string; titolo: strin
   );
 }
 
+/** Il sito ha già il costo del mese di questa fattura? null = non si sa (mese non scritto nel nome, o il sito non ha risposto). */
+async function costoGiaNelSito(mese: string | null): Promise<boolean | null> {
+  if (!mese) return null;
+  try { return (await fatturaNoleggioPrima({ mese }))?.stesso ?? false; } catch { return null; }
+}
+
 /** dal numero della tessera alla tabella con lo stesso nome: la apre (se chiusa) e ci porta */
 const apriTabella = (id: string) => {
   const el = document.getElementById(id);
@@ -41,10 +47,10 @@ const apriTabella = (id: string) => {
 
 const COLORE: Record<Punto["stato"], string> = { "da-caricare": "", letto: "font-semibold text-warn", fatto: "text-ok" };
 
-/** `riconsegne` e `costi`: le pagine del passo dopo che chi guarda può aprire. `costiSalvati`: le fatture già salvate come costo del mese. */
-export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }: { riconsegne: boolean; costi: boolean; costiSalvati: string[]; onCostoMese: (f: File) => void }) {
-  const [lista, setLista] = useState<{ nome: string; attivi: ListaRiga[]; cessati: CessatoRiga[] } | null>(null);
-  const [fatture, setFatture] = useState<{ nome: string; fornitore: string; righe: FatturaRiga[]; file: File; costoMese: boolean }[]>([]);
+/** `riconsegne` e `costi`: le pagine del passo dopo che chi guarda può aprire. `costiSalvati`: le fatture salvate come costo del mese da quando la pagina è aperta. */
+export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }: { riconsegne: boolean; costi: boolean; costiSalvati: CostoSalvato[]; onCostoMese: (f: File) => void }) {
+  const [lista, setLista] = useState<{ nome: string; attivi: ListaRiga[]; cessati: CessatoRiga[]; /** già applicata al sito con questa pagina aperta */ applicata: boolean } | null>(null);
+  const [fatture, setFatture] = useState<{ nome: string; fornitore: string; righe: FatturaRiga[]; file: File; costoMese: boolean; mese: string | null; nelSito: boolean | null; applicata: boolean }[]>([]);
   const [preferisciSito, setPreferisciSito] = useState(true);
   const [ante, setAnte] = useState<AnteprimaFlotta | null>(null);
   const [esito, setEsito] = useState<Esito | null>(null);
@@ -55,12 +61,14 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
   const [msg, setMsg] = useState<string[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
 
-  const lette = fatture.map((f) => ({ nome: f.nome, fornitore: f.fornitore, righe: f.righe.length, costoMese: f.costoMese, costoSalvato: costiSalvati.includes(improntaFile(f.file)) }));
-  const passoLista = puntoLista(lista?.nome ?? null, !!esito), passoFatture = puntoFatture(lette, !!esito);
-  const daCostoMese = fatture.filter((f, i) => lette[i].costoMese && !lette[i].costoSalvato);
+  const lette = fatture.map((f) => ({ nome: f.nome, fornitore: f.fornitore, righe: f.righe.length, mese: f.mese, applicata: f.applicata, costo: costoDellaFattura(f, improntaFile(f.file), costiSalvati) }));
+  const listaApplicata = !!lista?.applicata;
+  const passoLista = puntoLista(lista?.nome ?? null, listaApplicata), passoFatture = puntoFatture(lette, listaApplicata);
+  const tuttoApplicato = listaApplicata && lette.every((f) => f.applicata);
+  const daCostoMese = fatture.map((f, i) => ({ file: f.file, lettura: lette[i] })).filter((x) => x.lettura.costo !== "no" && x.lettura.costo !== "salvato");
   const stimeScelte = esito ? esito.stime.filter((s) => scelte.has(s.targa)).length : 0;
   // un avviso solo per tutta la parte: file letti e non applicati, poi canoni stimati scelti e non salvati
-  useAvvisoUscita(restaDaSalvare({ lista: !!lista, fatture: lette, applicata: !!esito, stimeScelte }));
+  useAvvisoUscita(restaDaSalvare({ lista: !!lista, listaApplicata, fatture: lette, stimeScelte }));
   const anteprimaInVista = useInVista<HTMLElement>(!!ante);
 
   const carica = async (files: File[]) => {
@@ -75,7 +83,7 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
         if (trova("attivi") && trova("cessati")) {
           const attivi = leggiListaAttivi(await matriceFoglio(buf, trova("attivi")!));
           const cessati = leggiListaCessati(await matriceFoglio(buf, trova("cessati")!));
-          setLista({ nome: f.name, attivi, cessati });
+          setLista({ nome: f.name, attivi, cessati, applicata: false });
           out.push(`${f.name}: Lista Targhe, ${attivi.length} attivi, ${cessati.length} righe nei Cessati`);
           continue;
         }
@@ -88,7 +96,9 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
           }
         }
         if (!best) throw new Error("non è una Lista Targhe né una fattura ALD, Arval, Avis o Europcar riconosciuta");
-        setFatture((x) => [...x.filter((y) => y.nome !== f.name), { nome: f.name, fornitore: best!.fornitore, righe: best!.righe, file: f, costoMese: costoMese && best!.fornitore === "EUROPCAR" }]);
+        const perIlMese = costoMese && best.fornitore === "EUROPCAR", mese = perIlMese ? meseDaNome(f.name) : null;
+        const nuova = { nome: f.name, fornitore: best.fornitore, righe: best.righe, file: f, costoMese: perIlMese, mese, nelSito: perIlMese ? await costoGiaNelSito(mese) : null, applicata: false };
+        setFatture((x) => [...x.filter((y) => y.nome !== f.name), nuova]);
         out.push(`${f.name}: fatture ${best.fornitore}, ${best.righe.length} righe`);
       } catch (e) { out.push(`${f.name}: ${(e as Error).message}`); }
     }
@@ -108,6 +118,7 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
     setLavoro(true); setErrore(null); setStato("Scrittura sul sito in una transazione…");
     try {
       const r = await applicaFlotta(payload(), ante.firma);
+      setLista((l) => l && { ...l, applicata: true }); setFatture((x) => x.map((f) => ({ ...f, applicata: true })));
       setEsito(r); setScelte(new Set(r.stime.filter((s) => s.canone !== null).map((s) => s.targa))); setAnte(null);
     } catch (e) { setErrore((e as Error).message); } finally { setLavoro(false); setStato(""); }
   };
@@ -140,12 +151,12 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
 
-      {daCostoMese.map((f) => (
-        <div key={improntaFile(f.file)} role="status" className="flex flex-wrap items-center gap-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
-          <span className="min-w-0 flex-1 basis-64"><b className="break-all">{f.nome}</b>: {avvisoCostoMese(!!esito)}</span>
-          <button type="button" className="btn-primary" disabled={lavoro} onClick={() => onCostoMese(f.file)}>Salvalo come costo del mese</button>
+      {daCostoMese.map(({ file, lettura }) => { const giaSalvato = lettura.costo === "nel-sito"; return (
+        <div key={improntaFile(file)} role="status" className={`flex flex-wrap items-center gap-3 rounded-control px-4 py-3 text-sm ${giaSalvato ? "border border-line" : "bg-warn-soft text-warn"}`}>
+          <span className="min-w-0 flex-1 basis-64"><b className="break-all">{lettura.nome}</b>: {avvisoCostoMese(lettura, listaApplicata)}</span>
+          <button type="button" className={giaSalvato ? "btn-secondary" : "btn-primary"} disabled={lavoro} onClick={() => onCostoMese(file)}>{giaSalvato ? "Salvalo di nuovo" : "Salvalo come costo del mese"}</button>
         </div>
-      ))}
+      ); })}
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn-primary" disabled={!lista || lavoro} onClick={anteprima}>Anteprima delle modifiche</button><Aiuto k="flotta.aggiorna.anteprima" />
@@ -154,8 +165,9 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
 
       {ante && c && (
         <section ref={anteprimaInVista} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-3 outline-none">
-          <div className="card flex flex-wrap items-center gap-2 border-2 border-warn p-4">
-            <NonAncoraSalvato bottone="Applica sul sito" piu={fatture.length > 0} />
+          <div className={`card flex flex-wrap items-center gap-2 p-4 ${tuttoApplicato ? "" : "border-2 border-warn"}`}>
+            {tuttoApplicato ? <p className="w-full text-sm">Questi file li hai già applicati al sito: premi di nuovo «Applica sul sito» solo se qui sotto vedi una modifica che vuoi.</p>
+              : <NonAncoraSalvato bottone="Applica sul sito" piu={fatture.length > 0} />}
             <button type="button" className="btn-primary" disabled={lavoro || ante.senzaStation.length > 0} onClick={applica}>Applica sul sito</button><Aiuto k="flotta.aggiorna.applica" />
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">

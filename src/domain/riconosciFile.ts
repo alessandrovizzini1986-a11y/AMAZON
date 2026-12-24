@@ -55,7 +55,7 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   "mog-aumenti": { id: "mog-aumenti", nome: "Aumenti MOG", href: "/costi/parametri#mog", zona: "Trascina qui gli aumenti MOG (PDF e/o Excel)", pagina: percorsoMenu("/costi/parametri", "Parametri e anagrafica") },
   std: { id: "std", nome: "Query STD-SL dell'agenzia", href: "/personale-buste?scheda=organico#std-carica", zona: "Trascina qui la Query STD-SL dell'agenzia", pagina: percorsoMenu("/personale-buste", "Organico e somministrati") },
   "certificati-malattia": { id: "certificati-malattia", nome: "Registro dei certificati di malattia", href: "/personale-assenze/certificati#carica", zona: null, pagina: percorsoMenu("/personale-assenze/certificati", "Certificati di malattia") },
-  leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica", zona: null, pagina: percorsoMenu("/personale-buste/anagrafica") },
+  leogruppo: { id: "leogruppo", nome: "Anagrafica HR completa (LeogruppoCompleto)", href: "/personale-buste/anagrafica#carica", zona: null, pagina: percorsoMenu("/personale-buste/anagrafica") },
   consuntivo: { id: "consuntivo", nome: "Consuntivo contabile (FO PER VALERIO)", href: "/fatture-amazon/rimborsi/consuntivo", zona: "Consuntivo contabile", pagina: percorsoMenu("/fatture-amazon/rimborsi", "Carica consuntivo contabile") },
   forecast: { id: "forecast", nome: "Forecast Amazon", href: "/fatture-amazon/forecast", zona: "Trascina qui i forecast Amazon", pagina: percorsoMenu("/fatture-amazon/forecast") },
   fatture: { id: "fatture", nome: "Fatture Amazon (PDF)", href: "/fatture-amazon/importa", zona: "Trascina qui i PDF delle fatture", pagina: percorsoMenu("/fatture-amazon/importa", "Importa PDF") },

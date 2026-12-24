@@ -27,7 +27,9 @@ export function ConsuntivoClient() {
   const [lavoro, setLavoro] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
-  const daConfermare = useDaConfermare<HTMLElement>(!!file);
+  // un file senza importi di Amazon e senza voci di GLS si vede lo stesso, ma non c'è niente da salvare e niente da perdere
+  const salvabile = righe.length > 0 || !!completo?.righe.length;
+  const daConfermare = useDaConfermare<HTMLElement>(!!file && salvabile, !!file);
 
   const calcola = async (m: unknown[][], a: number) => {
     const r = leggiConsuntivo(m as never, a);
@@ -73,20 +75,21 @@ export function ConsuntivoClient() {
       {msg && <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{msg}</p>}
       {fatto && <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ {fatto} <Link className="underline" href="/fatture-amazon/rimborsi">Apri Rimborsi</Link></p>}
       {file && (
-        <section ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 outline-none md:p-5">
-          <NonAncoraSalvato bottone={`Salva il consuntivo ${anno}`} />
+        <section ref={daConfermare} tabIndex={-1} className={`card scroll-mt-24 p-4 outline-none md:p-5 ${salvabile ? "border-2 border-warn" : ""}`}>
+          {salvabile ? <NonAncoraSalvato bottone={`Salva il consuntivo ${anno}`} />
+            : <p className="text-sm font-semibold text-warn">In questo file non c&apos;è niente da salvare: non ci sono importi di Amazon (CDC 5569) né voci di GLS (CDC 5565).</p>}
           <h2 className="mb-2 mt-1 text-[19px] font-semibold">Anteprima<Guida cosa={"Le somme lette dal file, mese per mese: carburante, pedaggi e parcheggi di Amazon, a fianco di quelle oggi sul sito."} da={"il consuntivo contabile appena trascinato (non è ancora salvato)"} come={"Somma degli importi di Amazon (CDC 5569) per mese e voce. In giallo i valori del sito che si scostano di più di 1 € da quelli del file."} perche={"Per controllare prima di salvare: salvando, i mesi del file sostituiscono quelli del sito."} /></h2>
           <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-2">Anno del file <input type="number" className="input w-24" value={anno} onChange={(e) => cambiaAnno(Number(e.target.value))} /></label>
             <span className="text-ink-muted">{file.nome} · {righe.length} importi (CDC 5569) · {scartate} righe senza DS o importo escluse</span>
           </div>
-          {annoIncerto && (
+          {annoIncerto && salvabile && (
             <p role="alert" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">
               Nel nome del file non c&apos;è l&apos;anno. Sto proponendo il <b>{anno}</b>: se non è giusto correggilo qui sopra, altrimenti <button type="button" className="font-semibold underline" onClick={() => setAnnoIncerto(false)}>conferma il {anno}</button>. Salvando si sostituiscono i mesi di quell&apos;anno.
             </p>
           )}
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-primary" disabled={lavoro || annoIncerto || (!righe.length && !completo?.righe.length)} onClick={salva}>Salva il consuntivo {anno}</button><Aiuto k="consuntivo.salva" />
+            <button type="button" className="btn-primary" disabled={lavoro || annoIncerto || !salvabile} onClick={salva}>Salva il consuntivo {anno}</button><Aiuto k="consuntivo.salva" />
             <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => { setFile(null); setRighe([]); setEsist(null); setCompleto(null); }}>Annulla</button>
           </div>
           <p className="mb-3 text-sm text-ink-muted">Per ogni mese del file i costi del sito vengono sostituiti con questi. I mesi che non sono nel file restano come sono. {esist?.fonte.length ? `Oggi sul sito: ${esist.fonte.join(", ")}.` : "Oggi sul sito non c'è un consuntivo per quest'anno."}</p>

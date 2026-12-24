@@ -86,7 +86,8 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
   const nonMappate = precompila ? [...new Set(righe.filter((r) => !r.macroarea).map((r) => r.descrizione))] : [];
   const descrizioni = useMemo(() => riepilogoDescrizioni(nuove.map((e) => e.fattura), new Set(note)), [nuove, note]);
   const daSostituire = esiti.filter((e) => e.stato === "da sostituire").map((e) => e.numero!);
-  const conteggi = (["nuova", "da sostituire", "già presente", "doppione nel caricamento", "errore"] as const).map((s) => [s, esiti.filter((e) => e.stato === s).length] as const);
+  const quanti = (s: EsitoFile["stato"]) => esiti.filter((e) => e.stato === s).length;
+  const conteggi = (["nuova", "da sostituire", "già presente", "doppione nel caricamento", "errore"] as const).map((s) => [s, quanti(s)] as const);
 
   const daSalvare = righe.length > 0 && !registrato;
   const daConfermare = useDaConfermare<HTMLDivElement>(daSalvare);
@@ -166,12 +167,13 @@ export function ImportaClient({ ultimo, prossimo, note, macro }: {
       {esiti.length > 0 && (
         <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-6 outline-none">
           <section className={`card p-4 md:p-5 ${daSalvare ? "border-2 border-warn" : ""}`}>
-            {daSalvare ? <p className="mb-3 text-sm font-semibold text-warn">{fraseDaRegistrare(nuove.length)}</p>
-              : !nuove.length && <p className="mb-3 text-sm text-ink-muted">{fraseNienteDaRegistrare(esiti.filter((e) => e.stato === "errore").length)}</p>}
+            {daSalvare ? <p className="mb-3 text-sm font-semibold text-warn">{fraseDaRegistrare(nuove.length, quanti("errore"))}</p>
+              : !nuove.length && <p className="mb-3 text-sm text-ink-muted">{fraseNienteDaRegistrare(quanti("già presente"), quanti("errore"))}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={precompila} onChange={(e) => setPrecompila(e.target.checked)} /> MICRO/MACROAREA precompilate</label>
               <button type="button" className="btn-primary h-10" disabled={lavoro || !righe.length} onClick={excel}>Scarica Excel</button> <Aiuto k="fatture.excel" />
               <button type="button" className="btn-secondary h-10" disabled={lavoro || !righe.length} onClick={copia}>Copia righe</button> <Aiuto k="fatture.copia" />
+              {daSalvare && <button type="button" className="btn-secondary h-10" disabled={lavoro} onClick={() => { setEsiti([]); setMsg(null); setMeno(null); setErrore(null); }}>Togli i file letti</button>}
             </div>
             <div className="mt-3 empty:hidden">
               {daSostituire.length > 0 && <p role="alert" className="mb-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn"><b>{daSostituire.length === 1 ? "1 fattura rivista" : `${daSostituire.length} fatture riviste`} da Amazon</b> ({daSostituire.join(", ")}): con Scarica o Copia il sito sostituisce righe e importi vecchi con quelli nuovi. In fatt_2026 cancella le righe vecchie di questi numeri prima di incollare le nuove, poi fai Allinea.</p>}

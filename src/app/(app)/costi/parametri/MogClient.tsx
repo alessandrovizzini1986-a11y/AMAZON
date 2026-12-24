@@ -116,7 +116,9 @@ export function AumentiMog() {
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
   const [dati, setDati] = useState<{ file: string[]; righe: AumentoUnito[] } | null>(null);
-  const daConfermare = useDaConfermare<HTMLDivElement>(!!dati);
+  const validi = dati?.righe.filter((r) => r.cf && r.validaDal) ?? [];
+  // senza neanche un aumento salvabile il riquadro si vede lo stesso, ma non c'è niente da perdere uscendo
+  const daConfermare = useDaConfermare<HTMLDivElement>(validi.length > 0, !!dati);
   const leggi = async (files: File[]) => {
     setLavoro(true); setErrore(null); setFatto(null); setDati(null);
     try {
@@ -140,7 +142,6 @@ export function AumentiMog() {
       if (letti.length) setDati({ file: files.map((f) => f.name), righe: unisciAumenti(letti, await contrattiMogInUso().catch(() => { throw new Error("Non riesco a leggere dal sito il file MOG in uso: controlla la connessione e trascina di nuovo i file."); }), dataDefault) });
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
-  const validi = dati?.righe.filter((r) => r.cf && r.validaDal) ?? [];
   const salva = async () => {
     if (!dati) return; setLavoro(true);
     try {
@@ -155,8 +156,9 @@ export function AumentiMog() {
       {errore && <p className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
       {fatto && <p className="mt-2 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{fatto}</p>}
       {dati && (
-        <div ref={daConfermare} tabIndex={-1} className="card mt-3 scroll-mt-24 border-2 border-warn p-3 text-sm outline-none">
-          <NonAncoraSalvato bottone="Salva gli aumenti" piu={dati.file.length > 1} />
+        <div ref={daConfermare} tabIndex={-1} className={`card mt-3 scroll-mt-24 p-3 text-sm outline-none ${validi.length ? "border-2 border-warn" : ""}`}>
+          {validi.length > 0 ? <NonAncoraSalvato bottone="Salva gli aumenti" piu={dati.file.length > 1} />
+            : <p className="font-semibold text-warn">{dati.file.length > 1 ? "In questi file" : "In questo file"} non c&apos;è niente da salvare: a ogni aumento letto manca il codice fiscale o la data.</p>}
           <p className="mt-1 font-semibold">{dati.righe.length} aumenti letti · {validi.length} pronti da salvare</p>
           <div className="mt-2 overflow-x-auto"><table className="table-base text-xs">
             <thead><tr><th>DS</th><th>Lavoratore</th><th>Contratto</th><th className="text-right">% file MOG</th><th className="text-right">Da (lettera)</th><th className="text-right">Nuova %</th><th className="text-right">Nuovo MOG h</th><th>Dal</th><th>Fonti</th><th>Avvisi</th></tr></thead>

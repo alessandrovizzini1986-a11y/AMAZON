@@ -14,7 +14,7 @@ import { fatturaNoleggioPrima, salvaFatturaNoleggio } from "./actions";
 const eur = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 
 /** Fattura del mese di Europcar come costo vero dei furgoni (Cruscotto, Conto economico, Situazione per stazione). */
-export function FatturaMese({ passata, onSalvata }: { /** la fattura letta tra i file della flotta, da salvare come costo del mese */ passata: { file: File } | null; onSalvata: (f: File) => void }) {
+export function FatturaMese({ passata, onSalvata }: { /** la fattura letta tra i file della flotta, da salvare come costo del mese */ passata: { file: File } | null; onSalvata: (f: File, mese: string) => void }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function FatturaMese({ passata, onSalvata }: { /** la fattura letta tra i
     try {
       const r = await salvaFatturaNoleggio({ mese: letto.mese, righe: letto.righe, file: letto.file.name });
       setFatto(`Fattura Europcar salvata: Amazon ${eur(r.amazon.canone)} € (${r.amazon.mezzi} targhe), GLS ${eur(r.gls.canone)} € (${r.gls.mezzi} targhe), altri clienti ${eur(r.altri)} € non contati.${r.nonNostre.length ? ` Targhe non trovate sul sito (contano nel totale ma non in una station): ${r.nonNostre.join(", ")}.` : ""}`);
-      onSalvata(letto.file); setLetto(null); router.refresh();
+      onSalvata(letto.file, letto.mese); setLetto(null); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); }
   };
   const tot = (a: string) => letto ? letto.righe.filter((r) => r.appalto === a).reduce((t, r) => t + r.importo, 0) : 0;

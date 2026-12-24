@@ -9,6 +9,7 @@ import { Dropzone } from "@/components/Dropzone";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { confrontaPortali, frasiPortali, nomeGiaPresente } from "@/domain/portali/confronto";
+import { riservato } from "@/lib/telematica/riservato";
 import { istruzioniToni, linkChiamata } from "@/domain/portali/telefono";
 import { PORTALE_GLS } from "../spedizioni-gls/accesso";
 import { eliminaPortale, mostraPassword, salvaPortali } from "./actions";
@@ -86,7 +87,7 @@ const inModulo = (p: Portale): Riga => ({ portale: p.portale, url: p.url, userna
 type Esito = { ok: boolean; testo: string } | null;
 const Messaggio = ({ e }: { e: Esito }) => (e ? <p role={e.ok ? "status" : "alert"} className={`mt-2 rounded-control px-3 py-2 text-sm ${e.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{e.testo}</p> : null);
 
-export function PortaliClient({ portali }: { portali: Portale[] }) {
+export function PortaliClient({ portali, superAdmin }: { portali: Portale[]; superAdmin: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [nuovo, setNuovo] = useState<Riga>(VUOTA);
@@ -96,7 +97,9 @@ export function PortaliClient({ portali }: { portali: Portale[] }) {
   const modulo = useRef<HTMLElement>(null);
   const [attesa, setAttesa] = useState<{ fonte: string; righe: Riga[] } | null>(null);
   const [esitoFile, setEsitoFile] = useState<Esito>(null);
-  const daConfermare = useDaConfermare<HTMLDivElement>(!!attesa);
+  const confronto = attesa && confrontaPortali(attesa.righe, portali, (p) => !superAdmin && riservato(p));
+  const salvabile = !!confronto && !confronto.riservati.length;
+  const daConfermare = useDaConfermare<HTMLDivElement>(salvabile, !!attesa);
   const giaCe = inModifica ? null : nomeGiaPresente(nuovo.portale, portali.map((p) => p.portale));
 
   const leggi = async (files: File[]) => {
@@ -185,13 +188,13 @@ export function PortaliClient({ portali }: { portali: Portale[] }) {
         <Dropzone compatta archivio={false} titolo="Trascina il file con il foglio Portali" accept=".xlsx" lavoro={lavoro} onFiles={leggi} aiuto="portali.importa"
           testo={<>Es. <code>Passaggio_Consegne_Mezzi.xlsx</code>, foglio Portali (colonne Portale, URL, Username, Password, Note). Il file si legge nel browser e non si salva; sul sito va solo la password cifrata.</>} />
         <Messaggio e={esitoFile} />
-        {attesa && (
+        {attesa && confronto && (
           <div ref={daConfermare} tabIndex={-1} className="card scroll-mt-24 border-2 border-warn p-4 text-sm outline-none">
-            <NonAncoraSalvato bottone="Conferma e salva" />
+            {salvabile && <NonAncoraSalvato bottone="Conferma e salva" />}
             <p className="mt-1"><b className="break-all">{attesa.fonte}</b></p>
-            <ul className="mt-1 list-disc pl-5">{frasiPortali(confrontaPortali(attesa.righe, portali)).map((f) => <li key={f}>{f}</li>)}</ul>
+            <ul className="mt-1 list-disc pl-5">{frasiPortali(confronto).map((f) => <li key={f}>{f}</li>)}</ul>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn-primary" disabled={lavoro} onClick={() => void confermaFile()}>Conferma e salva</button>
+              <button type="button" className="btn-primary" disabled={lavoro || !salvabile} onClick={() => void confermaFile()}>Conferma e salva</button>
               <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAttesa(null)}>Annulla</button>
             </div>
           </div>

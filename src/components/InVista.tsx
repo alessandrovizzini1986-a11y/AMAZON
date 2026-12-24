@@ -30,10 +30,12 @@ export function useInVista<T extends HTMLElement>(attivo: boolean) {
  * Un file letto che aspetta «Conferma e salva» (titolare 18/12/2026: «il processo deve essere sempre poka-yoke»): il
  * riquadro dell'anteprima viene in vista da solo e chi lascia la pagina senza salvare riceve l'avviso di uscita.
  * Ogni caricamento con un'anteprima da confermare lo usa: `ref` va sul riquadro dell'anteprima (con `tabIndex={-1}`).
+ * `attivo` = c'è qualcosa da salvare. `aperta` = il riquadro c'è: dove il file letto può non avere niente da salvare, il
+ * riquadro viene in vista lo stesso ma chi esce non riceve la domanda.
  */
-export function useDaConfermare<T extends HTMLElement>(attivo: boolean) {
+export function useDaConfermare<T extends HTMLElement>(attivo: boolean, aperta = attivo) {
   useAvvisoUscita(attivo);
-  return useInVista<T>(attivo);
+  return useInVista<T>(aperta);
 }
 
 /** La riga che ogni anteprima da confermare ha in testa: dice che il file non è salvato e quale pulsante lo salva. */

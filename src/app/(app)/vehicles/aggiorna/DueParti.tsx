@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AggiornaClient } from "./AggiornaClient";
 import { FatturaMese } from "./FatturaMese";
-import { improntaFile } from "./sintesi";
+import { improntaFile, type CostoSalvato } from "./sintesi";
 
 /**
  * Le due parti della pagina. La fattura Europcar serve a tutte e due: chi la mette tra i file della flotta la passa alla parte
@@ -11,12 +11,12 @@ import { improntaFile } from "./sintesi";
  */
 export function DueParti({ riconsegne, costi }: { riconsegne: boolean; costi: boolean }) {
   const [passata, setPassata] = useState<{ file: File } | null>(null);
-  const [salvate, setSalvate] = useState<string[]>([]);
+  const [salvate, setSalvate] = useState<CostoSalvato[]>([]);
   return (
     <>
       <h2 className="text-[19px] font-semibold">Quali targhe sono cambiate?</h2>
       <AggiornaClient riconsegne={riconsegne} costi={costi} costiSalvati={salvate} onCostoMese={(file) => setPassata({ file })} />
-      <FatturaMese passata={passata} onSalvata={(f) => setSalvate((x) => [...x, improntaFile(f)])} />
+      <FatturaMese passata={passata} onSalvata={(f, mese) => setSalvate((x) => [...x, { impronta: improntaFile(f), mese }])} />
     </>
   );
 }
