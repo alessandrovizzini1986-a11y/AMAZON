@@ -6,10 +6,9 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 import { BadgeDato } from "@/components/BadgeDato";
 import { fabbisognoPersone, SETTIMANE_AVANTI } from "@/lib/personale/fabbisogno";
-import { mancanoDs } from "@/domain/personale/fabbisogno";
 import { Esplodi } from "@/components/Esplodi";
 import { AssentiOggi } from "./AssentiOggi";
-import { rispostaPersone } from "./sintesi";
+import { caselleSenzaRotte, fraseScoperte, rispostaPersone, stationPersone } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Persone per le rotte — FleetDSP" };
@@ -29,8 +28,9 @@ export default async function FabbisognoPage() {
   const f = await fabbisognoPersone();
   const allarmi = f.ds.flatMap((d) => d.righe.filter((r) => r.allarme).map((r) => ({ ds: d.ds, ...r })));
   const ultimaSett = f.settimaneBase.at(-1)!;
-  const daRinnovare = f.ds.reduce((a, d) => a + (d.righe.find((r) => r.settimana === ultimaSett)?.daRinnovare ?? 0), 0);
-  const risposta = rispostaPersone(f.ds.map((d) => ({ ds: d.ds, ...mancanoDs(d.righe) })));
+  // senza i contratti dei somministrati (o senza nessuna station con il conto) il numero manca, non è zero
+  const daRinnovare = !f.stdLetto || !f.ds.some((d) => d.righe.length) ? null : f.ds.reduce((a, d) => a + (d.righe.find((r) => r.settimana === ultimaSett)?.daRinnovare ?? 0), 0);
+  const stazioni = f.ds.map((d) => stationPersone(d.ds, d.righe)), risposta = rispostaPersone(stazioni, f.stdLetto);
   const rinnoviMin = risposta.rinnovi;
   const falsi = f.ds.reduce((a, d) => a + d.falsiAllarmi, 0), mesiBt = f.ds.reduce((a, d) => a + d.backtest.length, 0);
   const da = "forecast di Amazon (rotte previste), fatture Amazon (rotte fatte), file HR dell'organico, file dell'agenzia «Query STD-SL», buste paga (prova sui mesi passati)";
@@ -39,17 +39,18 @@ export default async function FabbisognoPage() {
       <PageHeader pagina="/personale-fabbisogno" title="Persone per le rotte"
         subtitle={`Bastano le persone che ci sono per le rotte delle prossime ${SETTIMANE_AVANTI} settimane? È una stima, station per station: nessun avviso parte da solo finché non hai visto la prova sui mesi passati. La vedi solo tu.`} />
       <section aria-label="La risposta" className="card -mt-3 p-4 md:p-5">
-        <p className="text-[17px] leading-snug"><b className={risposta.stato === "no" ? "text-danger" : risposta.stato === "rinnovi" ? "text-warn" : risposta.stato === "si" ? "text-ok" : ""}>{risposta.parola}</b> {risposta.testo}
+        <p className="text-[17px] leading-snug"><b className={risposta.stato === "no" ? "text-danger" : risposta.stato === "rinnovi" ? "text-warn" : risposta.stato === "si" && !risposta.parziale ? "text-ok" : ""}>{risposta.parola}</b> {risposta.testo}
           <Guida cosa="Se le persone in forza bastano per le rotte previste, contando le station che hanno sia le rotte previste sia quelle fatte." da={da} come="Per ogni station vale la settimana peggiore, arrotondata in su; poi si sommano le station. Mancano davvero solo le persone che non si coprono nemmeno rinnovando tutti i contratti in scadenza, e solo oltre la soglia della station: sotto è l'errore del conto. È lo stesso numero di «In breve» e della panoramica." perche="È la domanda di questa pagina: il resto spiega da dove viene la risposta." /></p>
         {risposta.nota && <p className="mt-1 text-sm text-ink-muted">{risposta.nota}</p>}
+        {risposta.errore && <p className="mt-1 text-sm text-ink-muted">{risposta.errore}</p>}
       </section>
       <p className="-mt-2 text-sm"><BadgeDato info={{ stato: "stima", periodo: `settimane dal ${gm(f.settimaneBase[0])} al ${gm(f.settimaneBase.at(-1)!)}`, fonte: da, nota: "Persone per rotta di oggi × rotte previste dal forecast." }} /></p>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <NumeroDettaglio etichetta="Settimane scoperte" valore={risposta.stato === "non-so" ? "—" : allarmi.length} href="#tabella" tono={allarmi.length ? "danger" : risposta.stato === "non-so" ? undefined : "ok"} sotto="una per station e settimana, non sono persone" totaleRighe={allarmi.length}
+        <NumeroDettaglio etichetta="Settimane scoperte" valore={risposta.stato === "non-so" ? "—" : allarmi.length} href="#tabella" tono={allarmi.length ? "danger" : risposta.stato === "non-so" || risposta.parziale ? undefined : "ok"} sotto="una per station e settimana, non sono persone" totaleRighe={allarmi.length}
           anteprima={allarmi.length ? allarmi.map((a) => [`${a.ds} dal ${gm(a.settimana)}`, `${Math.ceil(a.mancanoConRinnovi)} persone`]) : undefined}
           guida={{ cosa: "Quante volte, contando ogni station e ogni settimana, mancano persone anche rinnovando tutti i contratti STD in scadenza.", da, come: "Necessari − (in forza − SIC che escono); si segnala solo oltre la soglia della station (il doppio dell'errore medio della prova sui mesi passati, almeno 3).", perche: "È la mancanza vera: servono nuove persone o spostamenti." }} />
-        <NumeroDettaglio etichetta={`STD in scadenza entro il ${gm(ultimaSett)}`} valore={daRinnovare} href="#tabella" tono={daRinnovare ? "warn" : undefined}
+        <NumeroDettaglio etichetta={`STD in scadenza entro il ${gm(ultimaSett)}`} valore={daRinnovare ?? "—"} href="#tabella" tono={daRinnovare ? "warn" : undefined}
           guida={{ cosa: "Contratti STD Amazon delle 7 DS che finiscono prima dell'ultima settimana guardata.", da: "il file dell'agenzia «Query STD-SL»", come: "Data reale di fine contratto prima della settimana." }} />
         <NumeroDettaglio etichetta="Rinnovi necessari (almeno)" valore={risposta.stato === "non-so" ? "—" : rinnoviMin} href="#tabella" tono={rinnoviMin ? "warn" : undefined}
           guida={{ cosa: "Quanti dei contratti in scadenza vanno rinnovati come minimo per coprire le rotte previste.", da, come: "Per ogni station il massimo, sulle settimane, di necessari − disponibili senza rinnovi (entro i contratti in scadenza)." }} />
@@ -59,7 +60,7 @@ export default async function FabbisognoPage() {
 
       <AssentiOggi />
 
-      <Esplodi id="tabella" titolo="Settimana per settimana, station per station" riassunto={`${f.settimaneBase.length} settimane, dal ${gm(f.settimaneBase[0])} al ${gm(ultimaSett)}: persone che servono, persone che ci sono e rinnovi. ${allarmi.length ? `In rosso ${allarmi.length === 1 ? "la settimana scoperta" : `le ${allarmi.length} settimane scoperte`}.` : "Nessuna settimana scoperta."}`}>
+      <Esplodi id="tabella" titolo="Settimana per settimana, station per station" riassunto={`${f.settimaneBase.length} settimane, dal ${gm(f.settimaneBase[0])} al ${gm(ultimaSett)}: persone che servono, persone che ci sono e rinnovi. ${fraseScoperte(risposta, allarmi.length, caselleSenzaRotte(stazioni))}`}>
         <p className="text-sm text-ink-muted">Sopra: persone che servono / persone che ci sono senza rinnovi.<Guida cosa="Per ogni station e settimana: rotte previste, persone necessarie, persone disponibili se nessun contratto in scadenza viene rinnovato, e quanti rinnovi servono come minimo." da={da}
           come="Persone per rotta = in forza oggi (SIC + STD) ÷ rotte fatturate a settimana nelle ultime 4 settimane chiuse. Necessari = rotte previste × persone per rotta. Disponibili = in forza oggi − chi esce prima della settimana (SIC con data di cessazione, STD a fine contratto). Rinnovi necessari = necessari − disponibili, al massimo i contratti in scadenza. Rosso = mancano anche rinnovando tutti."
           perche="Per rinnovare in tempo i contratti giusti e accorgersi prima di una mancanza vera." /></p>
@@ -70,21 +71,21 @@ export default async function FabbisognoPage() {
           </tr></thead>
           <tbody>{f.ds.map((d) => (
             <tr key={d.ds}>
-              <td className="font-semibold">{d.ds}<span className="block text-[11px] font-normal text-ink-muted">{d.k === null ? "senza rotte fatturate" : `${n1(d.k * 100)} persone ogni 100 rotte/sett.`}</span></td>
+              <td className="font-semibold">{d.ds}<span className="block text-[11px] font-normal text-ink-muted">{!f.stdLetto ? "senza i contratti dei somministrati" : d.k === null ? "senza rotte fatturate" : `${n1(d.k * 100)} persone ogni 100 rotte/sett.`}</span></td>
               {f.settimaneBase.map((w) => {
                 const r = d.righe.find((x) => x.settimana === w);
                 if (!r) return <td key={w} className="text-right text-ink-faint">—</td>;
                 return (
                   <td key={w} className={`text-right font-mono ${r.allarme ? "bg-danger-soft" : r.rinnoviNecessari ? "bg-warn-soft" : ""}`} title={`${r.rotte} rotte previste; ${r.escono} escono prima della settimana, di cui ${r.daRinnovare} STD a fine contratto`}>
                     {n1(r.necessari)} / {r.disponibili}
-                    <span className="block text-[11px]">{r.allarme ? `mancano ${Math.ceil(r.mancanoConRinnovi)}` : r.rinnoviNecessari ? `rinnovi ≥ ${r.rinnoviNecessari} su ${r.daRinnovare}` : r.rotte === 0 ? "nessun forecast" : "coperta"}</span>
+                    <span className="block text-[11px]">{r.allarme ? `mancano ${Math.ceil(r.mancanoConRinnovi)}` : r.rinnoviNecessari ? `rinnovi ≥ ${r.rinnoviNecessari} su ${r.daRinnovare}` : r.rotte === 0 ? "nessun forecast" : r.mancanoConRinnovi > 0 ? `${Math.ceil(r.mancanoConRinnovi)} in meno, nell'errore` : "coperta"}</span>
                   </td>
                 );
               })}
             </tr>
           ))}</tbody>
         </table></div>
-        <p className="mt-2 text-xs text-ink-muted">Rosso = mancano persone anche rinnovando tutti i contratti in scadenza; giallo = servono rinnovi; «coperta» = bastano le persone di oggi. Passa sopra una cella per rotte previste e uscite.</p>
+        <p className="mt-2 text-xs text-ink-muted">Rosso = mancano persone anche rinnovando tutti i contratti in scadenza; giallo = servono rinnovi; «coperta» = bastano le persone di oggi; «in meno, nell&apos;errore» = il conto ne dà qualcuna in meno, ma sotto la soglia della station. Passa sopra una cella per rotte previste e uscite.</p>
       </Esplodi>
 
       {allarmi.length > 0 && (
@@ -114,7 +115,7 @@ export default async function FabbisognoPage() {
             </tr>
           ))}</tbody>
         </table></div>
-        <p className="mt-2 text-xs text-ink-muted">Persone in forza oggi e costo medio di un STD: {f.ds.map((d) => `${d.ds} ${d.inForza.sic} SIC + ${d.inForza.std} STD, ${d.rotteSettimana ?? "—"} rotte a settimana${d.costoStdMese !== null ? `, STD ${eur(d.costoStdMese)}/mese` : ""}`).join(" · ")}. Le persone su più station non sono contate in nessuna. <Link className="text-brand underline" href="/personale-buste?scheda=organico#std">Somministrati</Link></p>
+        <p className="mt-2 text-xs text-ink-muted">Persone in forza oggi e costo medio di un STD: {f.ds.map((d) => `${d.ds} ${d.inForza.sic} SIC + ${f.stdLetto ? d.inForza.std : "—"} STD, ${d.rotteSettimana ?? "—"} rotte a settimana${d.costoStdMese !== null ? `, STD ${eur(d.costoStdMese)}/mese` : ""}`).join(" · ")}. Le persone su più station non sono contate in nessuna. <Link className="text-brand underline" href="/personale-buste?scheda=organico#std">Somministrati</Link></p>
       </Esplodi>
     </div>
   );

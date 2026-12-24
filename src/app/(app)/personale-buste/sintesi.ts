@@ -16,13 +16,18 @@ export function riferimento({ gls, gruppo, station, mesi }: { gls: boolean; grup
   return `${chi}${dove}: ${da === a ? `busta di ${nomeMese(a)}` : `buste da ${MESI_NOMI[Number(da.slice(5, 7)) - 1].toLowerCase()} a ${nomeMese(a)}`}`;
 }
 
-/** I mesi per i grafici: un mese in cui manca una station che il mese prima c'era non è pieno, e il suo totale non si confronta. */
-export function mesiPerGrafico(righe: { mese: string; station: string }[]): { chiave: string; etichetta: string; nome: string; pieno: boolean; nota?: string }[] {
-  const mesi = [...new Set(righe.map((r) => r.mese))].sort(), viste = new Set<string>();
+/**
+ * I mesi per i grafici, uno per ogni mese di `mesi` (le serie hanno un valore per ognuno: se qui ce ne fosse uno in meno il
+ * grafico si romperebbe). Un mese in cui manca una station che prima c'era non è pieno, e il suo totale non si confronta;
+ * non è pieno nemmeno un mese senza nessuna busta (la station scelta non era ancora partita, o manca il file).
+ */
+export function mesiPerGrafico(righe: { mese: string; station: string }[], mesi: string[]): { chiave: string; etichetta: string; nome: string; pieno: boolean; nota?: string }[] {
+  const tutte = [...new Set(righe.map((r) => r.station))].sort(), viste = new Set<string>();
   return mesi.map((m) => {
     const qui = new Set(righe.filter((r) => r.mese === m).map((r) => r.station));
-    const mancano = [...viste].filter((s) => !qui.has(s)).sort();
     for (const s of qui) viste.add(s);
+    if (!qui.size) return { chiave: m, etichetta: MESI_NOMI[Number(m.slice(5, 7)) - 1].slice(0, 3).toLowerCase(), nome: `Busta di ${nomeMese(m)}`, pieno: false, nota: `Non ci sono buste${tutte.length === 1 ? ` di ${tutte[0]}` : ""}.` };
+    const mancano = [...viste].filter((s) => !qui.has(s)).sort();
     return { chiave: m, etichetta: MESI_NOMI[Number(m.slice(5, 7)) - 1].slice(0, 3).toLowerCase(), nome: `Busta di ${nomeMese(m)}`, pieno: !mancano.length, ...(mancano.length ? { nota: `Mancano le buste di ${elenco(mancano)}.` } : {}) };
   });
 }
@@ -37,9 +42,23 @@ export function vociInTesta(voci: VoceMese[], mesi: string[], quante = 4): VoceI
   }).filter((v) => v.anno > 0).sort((a, b) => b.anno - a.anno).slice(0, quante);
 }
 
+/**
+ * Quanto si è pagato e quanto si è tolto da inizio anno: la somma delle righe della tabella delle voci, per il suo riassunto.
+ * Le assenze non pagate possono essere scritte con il meno (paga tolta): qui contano sempre come soldi tolti.
+ */
+export function pagatoETolto(voci: VoceMese[]): { pagato: number; tolto: number } | null {
+  const righe = voci.filter((v) => v.voce === "");
+  if (!righe.length) return null;
+  const somma = (tipo: "COMPETENZA" | "TRATTENUTA") => CATEGORIE.filter((c) => c.tipo === tipo).reduce((a, c) => {
+    const t = righe.filter((v) => v.categoria === c.id).reduce((x, v) => x + v.importo, 0);
+    return a + (c.id === "ASSENZE_NON_PAGATE" ? Math.abs(t) : t);
+  }, 0);
+  return { pagato: somma("COMPETENZA"), tolto: somma("TRATTENUTA") };
+}
+
 // ───────────────────────── dopo le buste: cosa guardare, in fila ─────────────────────────
 
-type SemaforoBreve = { id: string; titolo: string; casi: number | null; dettaglio: string; href: string };
+type SemaforoBreve = { id: string; titolo: string; casi: number | null; dettaglio: string; href: string; copertura?: string };
 /** `fatto`: true = il sito lo sa e non c'è niente da fare; false = c'è da guardare; null = il sito non lo sa (nessuna spunta). */
 export type PassoBuste = { titolo: string; testo: string; fatto: boolean | null; link: { href: string; testo: string }[] };
 export type DopoBuste = { riassunto: string; passi: PassoBuste[] };
@@ -47,22 +66,51 @@ export type DopoBuste = { riassunto: string; passi: PassoBuste[] };
 /** I controlli di Buste paga → Controlli che hanno un semaforo; a inizio anno e con casi vecchi l'id porta anche l'anno («forfait-2026»). */
 const CONTROLLI = ["forfait", "assenze", "anomalie", "carenza"];
 
-export type Arrivo = { mese: string | null; arrivate: number; attese: number; mancano: string[]; /** mesi dopo l'ultimo arrivato con la scadenza già passata */ inRitardo: string[] };
-/** L'ultimo mese di busta arrivato, dal registro di completezza (stesse scadenze): quante station e quali mancano. */
+export type Arrivo = {
+  /** `no` = mai arrivata una busta; `attesa` = non c'è ancora la prima che il registro guarda (a gennaio parte da dicembre); `non-letto` = lettura non riuscita */
+  stato: "ok" | "attesa" | "no" | "non-letto";
+  mese: string | null; arrivate: number; attese: number; mancano: string[];
+  /** la prima busta che si aspetta, quando non ce n'è nessuna */ prossima: string | null;
+  /** buste con la scadenza già passata, oltre a quelle dette da `mancano`: mesi e station (null = tutte) */
+  inRitardo: { mesi: string[]; station: string[] | null }[];
+};
+/** L'ultimo mese di busta arrivato, dal registro di completezza (stesse scadenze): quante station, quali mancano e cosa manca indietro. */
 export function arrivoBuste(registro: RigaRegistro[], dominio: "buste-sic" | "buste-std", dove: (station: string) => boolean): Arrivo {
-  const righe = registro.filter((r) => r.dominio === dominio && dove(r.station));
+  const tutte = registro.filter((r) => r.dominio === dominio), righe = tutte.filter((r) => dove(r.station));
   const mesi = [...new Set(righe.flatMap((r) => Object.keys(r.celle)))].sort();
   const con = (m: string) => righe.filter((r) => r.celle[m]?.stato === "ok");
   const mese = [...mesi].reverse().find((m) => con(m).length > 0) ?? null;
+  // «prima» = il primo caricamento è dentro i mesi guardati: se poi non risulta nessuna busta, è la lettura che è andata male
+  const celle = tutte.flatMap((r) => Object.values(r.celle)), nonLetto = celle.some((c) => c.stato === "prima") && !celle.some((c) => c.stato === "ok");
+  // stesse station = una frase sola, con tutti i loro mesi; il mese già detto da `mancano` non si ripete
+  const perStation = new Map<string, { mesi: string[]; station: string[] | null }>();
+  for (const m of mesi.filter((x) => x !== mese)) {
+    const st = righe.filter((r) => r.celle[m]?.stato === "mancante").map((r) => r.station);
+    if (!st.length) continue;
+    const k = st.join("|"), x = perStation.get(k) ?? { mesi: [], station: st.length === righe.length ? null : st };
+    x.mesi.push(m); perStation.set(k, x);
+  }
   return {
+    stato: mese ? "ok" : nonLetto ? "non-letto" : righe.every((r) => r.mai) ? "no" : "attesa",
     mese, attese: righe.length, arrivate: mese ? con(mese).length : 0,
-    mancano: mese ? righe.filter((r) => r.celle[mese]?.stato !== "ok").map((r) => r.station) : righe.map((r) => r.station),
-    inRitardo: mesi.filter((m) => (!mese || m > mese) && righe.some((r) => r.celle[m]?.stato === "mancante")),
+    mancano: mese ? righe.filter((r) => r.celle[mese]?.stato !== "ok").map((r) => r.station) : [],
+    prossima: mese ? null : mesi.find((m) => righe.some((r) => r.celle[m]?.stato !== "prima")) ?? null,
+    inRitardo: nonLetto ? [] : [...perStation.values()],
   };
 }
 
-const breve = (nome: string, a: Arrivo, gls: boolean) => (!a.mese ? `${nome}: nessuna busta` : gls ? `${nome}: ${nomeMese(a.mese)}` : `${nome}: ${nomeMese(a.mese)}, ${a.arrivate} station su ${a.attese}`);
-const perEsteso = (nome: string, a: Arrivo, gls: boolean) => `${breve(nome, a, gls)}.${a.mese && a.mancano.length ? ` ${a.mancano.length === 1 ? "Manca" : "Mancano"} ${elenco(a.mancano)}.` : ""}${a.inRitardo.length ? ` Le buste di ${elenco(a.inRitardo.map(nomeMese))} dovevano già esserci.` : ""}`;
+const breve = (nome: string, a: Arrivo, gls: boolean) => (a.stato === "non-letto" ? `${nome}: non riesco a leggerle` : a.stato === "no" ? `${nome}: nessuna busta`
+  : !a.mese ? `${nome}: ${a.prossima ? `${nomeMese(a.prossima)} non ancora arrivata` : "nessuna busta"}`
+  : `${nome}: ${nomeMese(a.mese)}${gls ? "" : `, ${a.arrivate} station su ${a.attese}`}${a.inRitardo.some((x) => x.mesi[0] < a.mese!) ? " (ne mancano di prima)" : ""}`);
+function perEsteso(nome: string, a: Arrivo, gls: boolean): string {
+  if (a.stato === "non-letto") return `${nome}: in questo momento non riesco a leggere le buste, riprova tra poco.`;
+  if (a.stato === "no") return `${nome}: nessuna busta.`;
+  const ritardo = a.inRitardo.map((x) => ` Le buste di ${elenco(x.mesi.map(nomeMese))}${x.station ? ` di ${elenco(x.station)}` : ""} dovevano già esserci.`).join("");
+  if (!a.mese) return `${nome}:${ritardo ? ritardo.replace(" Le", " le") : ` le buste di ${a.prossima ? nomeMese(a.prossima) : "questo mese"} non sono ancora arrivate.`}`;
+  return `${nome}: ${nomeMese(a.mese)}${gls ? "" : `, ${a.arrivate} station su ${a.attese}`}.${a.mancano.length ? ` ${a.mancano.length === 1 ? "Manca" : "Mancano"} ${elenco(a.mancano)}.` : ""}${ritardo}`;
+}
+/** Con un buco c'è da guardare; tutto arrivato = a posto; se si aspetta soltanto (o non si legge) il sito non lo sa. */
+const arrivoFatto = (a: Arrivo): boolean | null => (a.stato === "non-letto" ? null : a.inRitardo.length || a.mancano.length || a.stato === "no" ? false : a.stato === "attesa" ? null : true);
 
 /**
  * I passi dopo l'arrivo delle buste. SIC e STD possono essere a mesi diversi e si dicono separati. `null` = il sito non è
@@ -75,7 +123,7 @@ export function dopoLeBuste({ gls, registro, semafori }: { gls: boolean; registr
   const passi: PassoBuste[] = [];
 
   passi.push({ titolo: "Sono arrivate tutte?", testo: registro ? gruppi.map(([, n, a]) => perEsteso(n, a, gls)).join(" ") : attesa(registro),
-    fatto: registro ? gruppi.every(([, , a]) => !!a.mese && !a.mancano.length && !a.inRitardo.length) : null, link: [] });
+    fatto: !registro ? null : gruppi.some(([, , a]) => arrivoFatto(a) === false) ? false : gruppi.every(([, , a]) => arrivoFatto(a) === true) ? true : null, link: [] });
 
   const quadra = (g: "SIC" | "STD", mese?: string | null) => `/personale-buste/archivio?${new URLSearchParams({ ...(mese ? { mese } : {}), gruppo: g, ...(gls ? { station: "GLS" } : {}), vista: "persone", controllare: "1" })}#elenco`;
   passi.push({ titolo: "Cedolini che non quadrano", testo: "Sono quelli in cui la somma delle righe non torna con il totale: si guardano sul PDF.", fatto: null,
@@ -90,8 +138,14 @@ export function dopoLeBuste({ gls, registro, semafori }: { gls: boolean; registr
 
   if (!gls) {
     const t = semafori?.find((s) => s.id === "tracking");
-    passi.push({ titolo: "Ore del tracking contro ore pagate", testo: !semafori ? attesa(semafori) : !t || t.casi === null ? "Non posso confrontarle: mi manca un mese con il tracking e la busta insieme." : `${t.casi ? `${t.casi} ${t.casi === 1 ? "persona ha" : "persone hanno"} ore diverse` : "Tornano tutte"} (${t.dettaglio}).`,
-      fatto: t && t.casi !== null ? t.casi === 0 : null, link: [{ href: "/personale-buste?scheda=tracking", testo: "Tracking contro buste" }] });
+    // si confrontano solo le station con il tracking salvato: la spunta c'è se quel mese ce l'hanno tutte (dal registro)
+    const mm = /(\d{2})\/(\d{4})/.exec(t?.dettaglio ?? ""), meseTrack = mm ? `${mm[2]}-${mm[1]}` : null;
+    const pres = meseTrack ? (registro ?? []).filter((r) => r.dominio === "presenze-sic" && r.celle[meseTrack]) : [];
+    const senzaTracking = pres.filter((r) => r.celle[meseTrack!].stato !== "ok").map((r) => r.station), tutte = pres.length > 0 && !senzaTracking.length;
+    const su = t?.copertura?.split(";")[0].trim(); // «390 persone confrontate»
+    passi.push({ titolo: "Ore del tracking contro ore pagate", testo: !semafori ? attesa(semafori) : !t || t.casi === null ? "Non posso confrontarle: mi manca un dato o non riesco a leggerlo."
+      : `${t.casi ? `${t.casi} ${t.casi === 1 ? "persona ha" : "persone hanno"} ore diverse` : "Tornano tutte"}${su ? `, su ${su}` : ""} (${t.dettaglio}).${senzaTracking.length ? ` Manca il tracking di ${elenco(senzaTracking)}: lì non ho confrontato niente.` : tutte ? "" : " Non so se ci sono tutte le station."}`,
+      fatto: !t || t.casi === null ? null : t.casi > 0 ? false : tutte ? true : null, link: [{ href: "/personale-buste?scheda=tracking", testo: "Tracking contro buste" }] });
     passi.push({ titolo: "Cedolini ripuliti per il Compliance Tool", testo: "Te li dà Claude in sessione, un PDF per station. Se li hai già caricati sul portale qui non si vede: si segna in Compliance.", fatto: null, link: [{ href: "/compliance", testo: "Compliance Tool" }] });
   }
   return { riassunto: registro ? `${gruppi.map(([, n, a]) => breve(n, a, gls)).join(" · ")}${controlli ? ` · ${aperti || !senza ? casi : "controlli da completare"}` : ""}` : attesa(registro), passi };

@@ -21,7 +21,10 @@ export type FabbisognoDs = {
   /** mesi del backtest in cui l'allarme sarebbe scattato senza motivo (le rotte sono state fatte con meno persone) */
   falsiAllarmi: number;
 };
-export type Fabbisogno = { oggi: string; settimaneBase: string[]; ds: FabbisognoDs[]; mesiBacktest: string[] };
+export type Fabbisogno = {
+  /** false = il file dell'agenzia non c'è o non si è letto: mezza squadra è sconosciuta, quindi `righe` è vuoto e nessuno dice «bastano» */
+  stdLetto: boolean;
+  oggi: string; settimaneBase: string[]; ds: FabbisognoDs[]; mesiBacktest: string[] };
 
 /**
  * Persone per le rotte nelle prossime settimane, per DS (regole in src/domain/personale/fabbisogno.ts). Solo somme dal
@@ -29,8 +32,12 @@ export type Fabbisogno = { oggi: string; settimaneBase: string[]; ds: Fabbisogno
  */
 export async function fabbisognoPersone(oggi = oggiRoma()): Promise<Fabbisogno> {
   const v = await versioneDati();
-  return unstable_cache(() => calcola(oggi), ["fabbisogno", oggi, v], { revalidate: CACHE_MAX_SECONDI })();
+  try {
+    return await unstable_cache(async () => { const x = await calcola(oggi); if (!x.stdLetto) throw new SenzaStd(x); return x; }, ["fabbisogno", "2", oggi, v], { revalidate: CACHE_MAX_SECONDI })();
+  } catch (e) { if (e instanceof SenzaStd) return e.dati; throw e; }
 }
+/** Senza i somministrati il risultato si mostra, ma non si tiene in cache (un errore passeggero non deve durare un'ora). */
+class SenzaStd extends Error { constructor(public dati: Fabbisogno) { super("contratti dei somministrati non letti"); } }
 
 async function calcola(oggi: string): Promise<Fabbisogno> {
   const w0 = addGiorni(inizioSettimana(oggi), 7), fine = addGiorni(w0, 7 * SETTIMANE_AVANTI);
@@ -89,7 +96,8 @@ async function calcola(oggi: string): Promise<Fabbisogno> {
     for (let w = addGiorni(inizioSettimana(oggi), -7); w >= indietro && ultime.length < 4; w = addGiorni(w, -7)) { const r = settFatt.get(`${ds}|${w}`); if (r) ultime.push(r); }
     const rotteSettimana = ultime.length ? ultime.reduce((a, x) => a + x, 0) / ultime.length : null;
     const inForza = sic.length + stdDs.length;
-    const k = rotteSettimana ? personePerRotta(inForza, rotteSettimana) : null;
+    // senza i contratti dei somministrati le persone per rotta sarebbero dei soli dipendenti: il conto non si fa
+    const k = rotteSettimana && std ? personePerRotta(inForza, rotteSettimana) : null;
     const settimane = Array.from({ length: SETTIMANE_AVANTI }, (_, i) => addGiorni(w0, 7 * i)).map((s) => ({ settimana: s, rotte: prev.get(`${ds}|${s}`) ?? 0 }));
     const btDs = bt.filter((b) => b.ds === ds);
     const soglia = sogliaAllarme(btDs.map((b) => b.errore));
@@ -103,5 +111,5 @@ async function calcola(oggi: string): Promise<Fabbisogno> {
     const surplusAltre = out.filter((o) => o.ds !== d.ds).map((o) => { const x = o.righe.find((y) => y.settimana === r.settimana); return { ds: o.ds, persone: x && -x.mancanoConRinnovi >= o.soglia ? Math.floor(-x.mancanoConRinnovi - o.soglia) : 0 }; }).filter((s) => s.persone > 0);
     r.leve = leve({ mancano: r.mancanoConRinnovi, costoStdMese: d.costoStdMese, surplusAltre });
   }
-  return { oggi, settimaneBase: Array.from({ length: SETTIMANE_AVANTI }, (_, i) => addGiorni(w0, 7 * i)), ds: out, mesiBacktest: [...new Set(bt.map((b) => b.mese))].sort() };
+  return { stdLetto: std !== null, oggi, settimaneBase: Array.from({ length: SETTIMANE_AVANTI }, (_, i) => addGiorni(w0, 7 * i)), ds: out, mesiBacktest: [...new Set(bt.map((b) => b.mese))].sort() };
 }

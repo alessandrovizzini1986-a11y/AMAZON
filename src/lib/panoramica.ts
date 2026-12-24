@@ -99,6 +99,7 @@ async function calcola(oggi: string) {
   const amazonDi = (g: typeof sicMese, m: string) => (g.mesi.includes(m) ? g.stations.filter((st) => DS_FATTURATO.includes(dsAmazon(st))).reduce((a, st) => a + (g.celle[st]?.[m]?.teste ?? 0), 0) : null);
   const inBusta = mesiBuste.map((m) => ({ mese: m, sic: amazonDi(sicMese, m), std: amazonDi(stdMese, m) }));
   // chi manca: la stessa regola di Persone per le rotte (`mancanoDs`); null = station senza rotte previste, non «zero»
+  if (fabb && !fabb.stdLetto) falliti.push("contratti dei somministrati"); // `righe` vuote: «non so», e niente cache
   const mancano = (fabb?.ds ?? []).map((d) => ({ ds: d.ds, inForza: d.inForza.sic + d.inForza.std, ...mancanoDs(d.righe), soglia: d.soglia }));
   const fine8 = addGiorni(oggi, 56);
   const settimaneCarico = (carico?.righe ?? []).map((r) => ({ settimana: r.settimana, std: r.perTipo.std, sic: r.perTipo.sic, compliance: r.perTipo.compliance, mezzi: r.perTipo.mezzi, totale: r.totale, collo: r.collo }));
