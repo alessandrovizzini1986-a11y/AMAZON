@@ -109,6 +109,8 @@ describe("quello che resta scritto della Verifica GLS", () => {
   it("mese, giorno e conteggi: nessun nome e nessun codice fiscale", () => {
     const t = tracciaVerificaGls("2031-03", letto)!;
     expect(t).toEqual({ mese: "2031-03", finoA: "2031-03-31", righe: 4, persone: 3, senzaLog: 0, controlli: { giri: true, malattie: true, timbrature: false, orario: true } });
+    // le persone della tabella Badgebox tolgono il «Sì» in testa: restano da guardare anche nella fila di GLS
+    expect(tracciaVerificaGls("2031-03", { ...letto, conTimbrature: true, badgebox: 4 })!.righe).toBe(letto.righe + 4);
     expect(tracciaVerificaGls("2031-03", { ...letto, log: { finoAl: "2031-03-20", dopo: ["2031-03-21"], mancano: [] } })!.controlli.giri).toBe(false);
     expect(tracciaVerificaGls("2031-03", { ...letto, log: null, malattia: "no" })!.controlli).toMatchObject({ giri: false, malattie: false });
     // giorni che nel log mancano in mezzo al mese: si contano

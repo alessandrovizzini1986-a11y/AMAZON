@@ -78,6 +78,8 @@ export function rispostaVerificaGls(x: LettoVerificaGls): RispostaGls {
  */
 export function tracciaVerificaGls(mese: string, x: LettoVerificaGls): TracciaVerificaGls | null {
   if (!x.presenzeFinoAl || x.superato || x.malattia === "attesa") return null;
+  // da guardare = le righe giorno per giorno e le persone della tabella Badgebox: sono quelle che tolgono il «Sì» in testa
+  const daGuardare = x.righe + (x.conTimbrature && typeof x.badgebox === "number" ? x.badgebox : 0);
   // «malattie» è vero solo se la pagina non ha niente da dire sui certificati: la stessa regola della nota sotto la risposta
-  return { mese, finoA: x.presenzeFinoAl, righe: x.righe, persone: x.persone, senzaLog: x.log?.mancano.length ?? 0, controlli: { giri: !!x.log?.finoAl && !x.log.dopo.length, malattie: x.malattia !== "no" && !notaCertificati(x.malattia, x.presenzeFinoAl), timbrature: x.conTimbrature, orario: x.conOrari } };
+  return { mese, finoA: x.presenzeFinoAl, righe: daGuardare, persone: x.persone, senzaLog: x.log?.mancano.length ?? 0, controlli: { giri: !!x.log?.finoAl && !x.log.dopo.length, malattie: x.malattia !== "no" && !notaCertificati(x.malattia, x.presenzeFinoAl), timbrature: x.conTimbrature, orario: x.conOrari } };
 }
