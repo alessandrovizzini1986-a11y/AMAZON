@@ -9,7 +9,11 @@ const station = (n: number) => (n === 1 ? "1 station" : `${n} station`);
 /** «Perché si muove il margine», chiusa: in quante station sale e scende, in quante non si può dire, e la differenza più grande. */
 export function riassuntoPerche(perche: PercheDs[]): string {
   const con = perche.filter((x) => x.spiegazione), senza = perche.length - con.length;
-  if (!con.length) return "Non si può ancora dire: uno dei due mesi non è completo.";
+  if (!con.length) {
+    // il motivo vero, se è uno solo: non è sempre un mese incompleto (può mancare il mese prima, o le rotte in fattura)
+    const motivi = new Set(perche.map((x) => x.motivo)), motivo = motivi.size === 1 ? perche[0].motivo : null;
+    return `Non si può ancora dire: ${motivo ?? "apri per sapere perché"}.`;
+  }
   if (perche.length === 1) return con[0].spiegazione!.frase;
   const su = con.filter((x) => x.spiegazione!.delta >= 1).length, giu = con.filter((x) => x.spiegazione!.delta <= -1).length;
   const parti = [su ? `sale in ${station(su)}` : "", giu ? `scende in ${station(giu)}` : "", !su && !giu ? "resta uguale" : "", senza ? `in ${station(senza)} non si può ancora dire` : ""].filter(Boolean);

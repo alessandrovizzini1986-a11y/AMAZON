@@ -1,8 +1,8 @@
 import type { GruppoTagli } from "@/domain/fatture/tagli";
 
 const num = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions);
-/** «il 3,2%», «l'8%», «lo 0,5%». */
-const ilPct = (p: number) => { const t = (p * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }); return `${/^(8|11)(,|$)/.test(t) ? "l'" : t.startsWith("0") ? "lo " : "il "}${t}%`; };
+/** «il 3,2%», «l'1,4%», «l'8%», «lo 0,5%». */
+const ilPct = (p: number) => { const t = (p * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }); return `${/^(1|8|11)(,|$)/.test(t) ? "l'" : t.startsWith("0") ? "lo " : "il "}${t}%`; };
 const conArticolo = (giorno: string) => `${giorno === "domenica" ? "la" : "il"} ${giorno}`;
 
 /**

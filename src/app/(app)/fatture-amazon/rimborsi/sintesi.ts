@@ -1,5 +1,7 @@
 import type { Cella, IdDominio, RigaRegistro } from "@/domain/completezza";
 import { ETICHETTA_VOCE, type RecapVoce, type VoceRimborso } from "@/domain/fatture/rimborsi";
+import { fineMese } from "@/domain/fatture/carburanteKm";
+import { statoElaborazione, type Elaborazione } from "@/domain/telepass/elaborazione";
 import { aMese } from "@/lib/mesi";
 
 const eur = (x: number) => `${Math.round(Math.abs(x)).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`;
@@ -18,16 +20,31 @@ export function completoNelRegistro(reg: { righe: RigaRegistro[]; senzaTelepass:
   return attese.every((ds) => cella(ds)?.stato === "ok");
 }
 
-export type RispostaVoce = { voce: VoceRimborso; stato: "si" | "no" | "non-si-sa" | "niente"; testo: string; /** le station rimborsate meno del costo: solo quando la risposta è certa */ sotto: { ds: string; manca: number }[] };
+/**
+ * Perché il nostro costo di una voce non basta ancora per rispondere; null = basta. Il file dei contratti conta i nuovi solo fino
+ * alla sua data; un'elaborazione Telepass salvata prima della fine del mese ha solo una parte dei passaggi (`statoElaborazione`).
+ */
+export function costoIncompleto(voce: VoceRimborso, x: { mese: string; dsList: string[]; contabilita: boolean; /** data del file dei contratti, null = non c'è */ versioneContratti: string | null; telepass: Elaborazione; registro: Parameters<typeof completoNelRegistro>[0] }): string | null {
+  if (voce === "TRAINING") return x.versioneContratti && x.versioneContratti < fineMese(x.mese) ? `il file dei contratti, da cui si contano i nuovi, arriva solo al ${x.versioneContratti.split("-").reverse().join("/")}` : null;
+  if (voce === "PARCHEGGI" || x.contabilita) return null;
+  const [anno, m] = x.mese.split("-").map(Number);
+  if (voce === "PEDAGGI" && statoElaborazione(x.telepass, anno, m).stato === "PRIMA") return "l'elaborazione Telepass è stata fatta prima della fine del mese, quindi mancano dei passaggi";
+  if (!x.registro) return "non riesco a leggere se il nostro costo del mese è completo";
+  return completoNelRegistro(x.registro, voce === "PEDAGGI" ? "pedaggi" : "carburante", x.mese, x.dsList) ? null : "il nostro costo del mese non è completo";
+}
+
+export type RispostaVoce = { voce: VoceRimborso; stato: "si" | "no" | "non-si-sa" | "niente"; testo: string; /** le station rimborsate meno del costo: solo quando la risposta è certa */ sotto: { ds: string; manca: number }[]; /** cosa non si è riusciti a leggere: la risposta non c'è per questo */ nonLetto?: string };
 
 /**
  * Amazon ha rimborsato questa voce? «No» solo quando non può più cambiare: fatture del mese arrivate tutte e costo completo.
  * I parcheggi arrivano in una fattura del mese dopo: «No» solo quando anche quelle del mese dopo ci sono tutte.
- * Un rimborso non ancora arrivato è uno zero in tabella, non un «No».
+ * Anche i pedaggi possono arrivare in una fattura del mese dopo: se mancano dei soldi si aspettano quelle.
+ * Un rimborso non ancora arrivato è uno zero in tabella, non un «No»; una lettura non riuscita non è né un «Sì» né un «No».
  */
-export function rispostaVoce(r: RecapVoce, x: { /** fatture Amazon del mese arrivate fino all'ultimo giorno */ fattureMese: boolean; fattureMeseDopo: boolean; costoCompleto: boolean; /** costo preso dalla contabilità, per mese di registrazione */ contabilita?: boolean }): RispostaVoce {
+export function rispostaVoce(r: RecapVoce, x: { /** fatture Amazon del mese arrivate fino all'ultimo giorno */ fattureMese: boolean; fattureMeseDopo: boolean; /** perché il nostro costo non è completo (`costoIncompleto`) */ costoIncompleto?: string | null; /** costo preso dalla contabilità, per mese di registrazione */ contabilita?: boolean; /** cosa non si è riusciti a leggere */ nonLetto?: string | null }): RispostaVoce {
   const celle = Object.entries(r.perDs), t = r.totale;
   const nonSi = (perche: string): RispostaVoce => ({ voce: r.voce, stato: "non-si-sa", testo: `Non si può ancora dire: ${perche}.`, sotto: [] });
+  if (x.nonLetto) return { ...nonSi(`non riesco a leggere ${x.nonLetto}, riprova tra poco`), nonLetto: x.nonLetto };
   const senzaCosto = celle.filter(([, c]) => c.costo === null).map(([ds]) => ds);
   const sotto = celle.filter(([, c]) => c.differenza !== null && c.differenza < MANCA).map(([ds, c]) => ({ ds, manca: -c.differenza! })).sort((a, b) => b.manca - a.manca);
   // i parcheggi già rimborsati a tutte le station: non serve aspettare il mese dopo
@@ -39,7 +56,8 @@ export function rispostaVoce(r: RecapVoce, x: { /** fatture Amazon del mese arri
     if (senzaCosto.length) return nonSi(`manca il nostro costo di ${elenco(senzaCosto)}`);
     // in contabilità i pedaggi stanno di solito nel mese dopo il viaggio: mese contro mese non si confrontano
     if (x.contabilita && r.voce === "PEDAGGI") return nonSi("il costo viene dalla contabilità, che registra i pedaggi di solito un mese dopo");
-    if (!x.costoCompleto) return nonSi("il nostro costo del mese non è completo");
+    if (x.costoIncompleto) return nonSi(x.costoIncompleto);
+    if (r.voce === "PEDAGGI" && !x.fattureMeseDopo && (sotto.length || (t.differenza ?? 0) < MANCA)) return nonSi("il rimborso dei pedaggi può arrivare in una fattura del mese dopo, e quelle non ci sono ancora tutte");
   }
   if (!t.costo && !t.rimborsato) return { voce: r.voce, stato: "niente", testo: r.voce === "TRAINING" ? "Niente da rimborsare: nessun nuovo nel mese." : "Niente da rimborsare: nessuna spesa.", sotto: [] };
   const d = t.differenza!, quali = sotto.map((s) => `${s.ds} ${eur(s.manca)}`);
@@ -56,6 +74,8 @@ export function fraseRimborsi(risposte: RispostaVoce[], recap: RecapVoce[], mese
   // una voce che torna in totale ma non in tutte le station va detta: è lì che si contesta
   const parziali = si.filter((r) => r.sotto.length).map((r) => ` ${ETICHETTA_VOCE[r.voce]}: torna in totale, ma non a ${elenco(r.sotto.map((s) => s.ds))}.`).join("");
   if (no.length) return `No: ${quando} mancano ${elenco(no.map(manca))}.${parziali}${boh.length ? ` Di ${nomi(boh)} non si può ancora dire.` : ""}`;
+  const nonLetti = [...new Set(boh.map((r) => r.nonLetto).filter((x): x is string => !!x))];
+  if (boh.length === risposte.length && nonLetti.length) return `Non si può ancora dire: non riesco a leggere ${elenco(nonLetti)}. Riprova tra poco.`;
   if (boh.length === risposte.length) return `Non si può ancora dire: ${quando} le fatture o i costi non ci sono ancora tutti.`;
   if (boh.length) return si.length ? `Non si può ancora dire per tutto: ${quando} torna il rimborso di ${nomi(si)}, di ${nomi(boh)} non si sa ancora.${parziali}` : `Non si può ancora dire: ${quando} di ${nomi(boh)} non si sa ancora, il resto non ha spese.`;
   if (!si.length) return `Niente da rimborsare ${quando}: nessuna spesa e nessun rimborso.`;

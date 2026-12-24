@@ -20,7 +20,7 @@ import { puoAprire } from "@/components/navModel";
 import { stationUtente, utenteCon } from "../dati";
 import { ExportRimborsi } from "./ExportRimborsi";
 import { caricaRimborsi } from "./dati";
-import { ANCORA, completoNelRegistro, fraseRimborsi, rispostaVoce } from "./sintesi";
+import { ANCORA, costoIncompleto, fraseRimborsi, rispostaVoce } from "./sintesi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Rimborsi Amazon — FleetDSP" };
@@ -56,16 +56,16 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
   const solo = await stationUtente(user);
   const q = (await searchParams).mese;
   const mese = await meseScelto(q, mesePrec(new Date().toISOString().slice(0, 7)));
-  const [{ anno, dsList, tutti, tuttiPrec, qui, fatturato }, registro, ultimi] = await Promise.all([
+  const [{ anno, nonLette, telepass, versioneContratti, dsList, tutti, tuttiPrec, qui, fatturato }, registro, ultimi] = await Promise.all([
     caricaRimborsi(solo, mese), registroDi(mese),
-    db.amazonInvoiceLine.groupBy({ by: ["ds"], _max: { data: true } }).catch(() => []),
+    db.amazonInvoiceLine.groupBy({ by: ["ds"], _max: { data: true } }).catch(() => null),
   ]);
   // la risposta voce per voce: «No» solo a dati completi (rimborsi/sintesi.ts)
-  const ultimoFatturato = (ds: string) => ultimi.filter((u) => dsAmazon(u.ds) === ds).map((u) => u._max.data?.toISOString().slice(0, 10) ?? "").sort().at(-1) ?? "";
+  const ultimoFatturato = (ds: string) => (ultimi ?? []).filter((u) => dsAmazon(u.ds) === ds).map((u) => u._max.data?.toISOString().slice(0, 10) ?? "").sort().at(-1) ?? "";
   const fattureFinoA = (giorno: string) => dsList.every((ds) => ultimoFatturato(ds) >= giorno);
   const fattureMese = fattureFinoA(fineMese(mese)), fattureMeseDopo = fattureFinoA(fineMese(meseSpostato(mese, 1)));
-  const risposte = qui.map((r) => rispostaVoce(r, { fattureMese, fattureMeseDopo, contabilita: r.notaCosto.includes("consuntivo"),
-    costoCompleto: r.notaCosto.includes("consuntivo") || (r.voce !== "PEDAGGI" && r.voce !== "CARBURANTE") || completoNelRegistro(registro, r.voce === "PEDAGGI" ? "pedaggi" : "carburante", mese, dsList) }));
+  const risposte = qui.map((r) => { const contabilita = r.notaCosto.includes("consuntivo"); return rispostaVoce(r, { fattureMese, fattureMeseDopo, contabilita,
+    costoIncompleto: costoIncompleto(r.voce, { mese, dsList, contabilita, versioneContratti, telepass, registro }), nonLetto: nonLette[r.voce] ?? (ultimi ? null : "fino a che giorno arrivano le fatture Amazon") }); });
   // base delle percentuali: fatturato Amazon della stessa DS e dello stesso mese (tutte le DS della pagina per i totali)
   const fattDs = (m: string, ds: string) => fatturato[m]?.[ds] ?? null;
   const fattMese = (m: string) => (fatturato[m] ? dsList.reduce((s, ds) => s + (fatturato[m][ds] ?? 0), 0) : null);
@@ -80,10 +80,10 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
       <p className="text-[17px] font-semibold">{fraseRimborsi(risposte, qui, mese, solo)}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {qui.map((r, i) => { const x = risposte[i], incerto = x.stato === "non-si-sa"; return (
-          <NumeroDettaglio key={r.voce} etichetta={ETICHETTA_VOCE[r.voce]} valore={conSegno(r.totale.differenza)} href={`#${ANCORA[r.voce]}`} tono={x.stato === "no" ? "danger" : x.stato === "si" ? "ok" : undefined}
-            sotto={incerto ? <><BadgeDato info={{ stato: r.totale.costo === null ? "mancante" : "parziale", periodo: nomeMese, nota: x.testo }} /> non si può ancora dire</> : x.stato === "no" ? "No, mancano" : x.stato === "niente" ? "niente da rimborsare" : x.sotto.length ? `Sì in totale, ma non a ${x.sotto.map((q) => q.ds).join(", ")}` : "Sì, rimborsato"}
-            anteprima={dsList.length > 1 ? dsList.map((ds): [string, string] => [ds, conSegno(r.perDs[ds].differenza)]) : undefined}
-            guida={{ cosa: `Rimborsato da Amazon meno ${r.voce === "TRAINING" ? "atteso" : "nostro costo"} di ${ETICHETTA_VOCE[r.voce].toLowerCase()}, nel mese scelto.`, da: "le fatture Amazon e la fonte del costo scritta nella tabella", come: `«No» si dice solo quando le fatture del mese e il costo ci sono tutti${r.voce === "PARCHEGGI" ? "; i parcheggi arrivano in una fattura del mese dopo, quindi si aspettano anche quelle" : ""}. Fino ad allora il numero è parziale: un rimborso non ancora arrivato conta zero.`, perche: "Per sapere subito se c'è da contestare. Tocca il numero per la tabella station per station." }} />
+          <NumeroDettaglio key={r.voce} etichetta={ETICHETTA_VOCE[r.voce]} valore={nonLette[r.voce] ? "—" : conSegno(r.totale.differenza)} href={`#${ANCORA[r.voce]}`} tono={x.stato === "no" ? "danger" : x.stato === "si" ? "ok" : undefined}
+            sotto={incerto ? <><BadgeDato info={{ stato: r.totale.costo === null || nonLette[r.voce] ? "mancante" : "parziale", periodo: nomeMese, nota: x.testo }} /> non si può ancora dire</> : x.stato === "no" ? "No, mancano" : x.stato === "niente" ? "niente da rimborsare" : x.sotto.length ? `Sì in totale, ma non a ${x.sotto.map((q) => q.ds).join(", ")}` : "Sì, rimborsato"}
+            anteprima={dsList.length > 1 && !nonLette[r.voce] ? dsList.map((ds): [string, string] => [ds, conSegno(r.perDs[ds].differenza)]) : undefined}
+            guida={{ cosa: `Rimborsato da Amazon meno ${r.voce === "TRAINING" ? "atteso" : "nostro costo"} di ${ETICHETTA_VOCE[r.voce].toLowerCase()}, nel mese scelto.`, da: "le fatture Amazon e la fonte del costo scritta nella tabella", come: `«No» si dice solo quando le fatture del mese e il costo ci sono tutti${r.voce === "PARCHEGGI" ? "; i parcheggi arrivano in una fattura del mese dopo, quindi si aspettano anche quelle" : r.voce === "PEDAGGI" ? "; il rimborso dei pedaggi può arrivare in una fattura del mese dopo, quindi si aspettano anche quelle" : r.voce === "TRAINING" ? "; i nuovi si contano solo se il file dei contratti arriva alla fine del mese" : ""}. Fino ad allora il numero è parziale: un rimborso non ancora arrivato conta zero.`, perche: "Per sapere subito se c'è da contestare. Tocca il numero per la tabella station per station." }} />
         ); })}
       </div>
       <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -96,10 +96,10 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
       <SchedePagina schede={[{ id: "mese", label: `${nomeMese} per DS` }, { id: "andamento", label: `Andamento ${anno} e ${anno - 1}` }]} />
       {qui.map((r, i) => (
         <div key={r.voce} data-scheda="mese">
-        <Esplodi id={ANCORA[r.voce]} titolo={`${ETICHETTA_VOCE[r.voce]} — ${nomeMese}`} riassunto={<>{risposte[i].testo} {r.voce === "TRAINING" ? "Atteso" : "Nostro costo"} {r.totale.costo === null ? "—" : `${eur(r.totale.costo)} €`}, rimborsato {eur(r.totale.rimborsato)} €.</>}>
+        <Esplodi id={ANCORA[r.voce]} titolo={`${ETICHETTA_VOCE[r.voce]} — ${nomeMese}`} riassunto={nonLette[r.voce] ? risposte[i].testo : <>{risposte[i].testo} {r.voce === "TRAINING" ? "Atteso" : "Nostro costo"} {r.totale.costo === null ? "—" : `${eur(r.totale.costo)} €`}, rimborsato {eur(r.totale.rimborsato)} €.</>}>
           <p className="text-xs text-ink-muted"><Guida cosa={"Per ogni station quanto Amazon ha rimborsato in fattura per questa voce e quanto ci è costata, nel mese scelto. Il numero di ogni fattura apre la fattura nel registro."} da={"Il rimborsato dalle fatture Amazon (PDF importati). Il costo dalla fonte scritta sotto il titolo: consuntivo contabile, file Telepass del mese, fatture Q8 oppure Costo del personale → Parametri."} come={"Differenza = rimborsato − costo. Le note credito vanno nella voce della fattura che stornano. Per il training al posto del costo c'è l'atteso: nuovi somministrati del mese × l'importo per training. La percentuale in piccolo è l'importo sul fatturato Amazon della stessa station nello stesso mese (tutte le righe di fattura, come in Fatturato e nel Conto economico); nel totale, sul fatturato del mese di tutte le station della tabella. Se il mese non ha fatture non c'è percentuale."} perche={"In rosso dove Amazon ha rimborsato meno del costo: è da controllare o contestare."} /> {r.notaCosto}{(() => { const f = fonteCosto(r.voce, r.notaCosto, mese); return f && puoAprire(user, f.href.split("?")[0]) && <> · Fonte del costo: <Link className="underline" href={f.href}>{f.nome}</Link></>; })()}{r.voce === "CARBURANTE" && r.notaCosto.includes("consuntivo") && <> · Attenzione: <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}`}>Carburante e km</Link> usa sempre le fatture Q8 fino all&apos;ultimo giorno fatturato, quindi lì la differenza può essere diversa.</>} · In piccolo sotto gli importi: % del fatturato Amazon della stessa DS nel mese (nel totale, di tutte le DS).</p>
           {r.voce === "CARBURANTE" && <p className="mt-1 text-sm">Settimana per settimana, sugli stessi giorni fatturati: <Link className="underline" href={`/fatture-amazon/carburante?mese=${mese}&sezione=settimane`}>Carburante e km → Settimane</Link>.</p>}
-          <div className="mt-2 overflow-x-auto">
+          {nonLette[r.voce] ? <p className="mt-2 text-sm font-semibold text-danger">Non riesco a leggere {nonLette[r.voce]}: i numeri di questa voce sarebbero sbagliati, quindi non li mostro. Ricarica la pagina tra poco.</p> : <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>DS</th><th className="text-right">{r.voce === "TRAINING" ? "Atteso" : "Nostro costo"}</th><th className="text-right">Rimborsato</th><th className="text-right">Differenza</th>{r.voce === "TRAINING" && <th className="text-right">Giornate</th>}<th>Fatture</th></tr></thead>
               <tbody>
@@ -109,7 +109,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
                 <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{eur(r.totale.costo)}<Quota valore={r.totale.costo} base={fattMese(mese)} su="" className="block" /></td><td className="text-right font-mono">{eur(r.totale.rimborsato)}<Quota valore={r.totale.rimborsato} base={fattMese(mese)} su="" className="block" /></td><td className="text-right font-mono"><Diff v={r.totale.differenza} /><Quota valore={r.totale.differenza} base={fattMese(mese)} su="" className="block" /></td>{r.voce === "TRAINING" && <td className="text-right">{r.totale.quantita}</td>}<td /></tr>
               </tbody>
             </table>
-          </div>
+          </div>}
         </Esplodi>
         </div>
       ))}
@@ -118,6 +118,7 @@ export default async function RimborsiPage({ searchParams }: { searchParams: Pro
         <section key={y} data-scheda="andamento" className="card p-4 md:p-5">
           <h2 className="text-[19px] font-semibold">Andamento {y} (tutte le DS)<Guida cosa={"Mese per mese costo, rimborso e differenza di parcheggi, pedaggi, carburante e training, sommando tutte le station."} da={"Il rimborsato dalle fatture Amazon (PDF importati). I costi dal consuntivo contabile dove c'è; altrimenti dal file Telepass, dalle fatture Q8 e da Costo del personale → Parametri."} come={"Il mese è quello della data della riga in fattura. Differenza = rimborsato − costo. La differenza dell'anno conta solo i mesi che hanno un costo. La percentuale in piccolo è l'importo sul fatturato Amazon del mese di tutte le station (tutte le righe di fattura, come in Fatturato e nel Conto economico); nella riga Anno, sul fatturato dei mesi che entrano nel numero (per costo e differenza solo i mesi con un costo)."} perche={"Per capire se una voce è rimborsata poco tutti i mesi o solo ogni tanto."} /></h2>
           <p className="mt-1 text-xs text-ink-muted">In piccolo sotto gli importi: % del fatturato Amazon del mese, di tutte le DS (nella riga Anno, dei mesi che entrano nel numero).</p>
+          {Object.keys(nonLette).length > 0 && <p className="mt-1 text-sm font-semibold text-danger">Non riesco a leggere {[...new Set(Object.values(nonLette))].join(", ")}: i numeri qui sotto possono essere sbagliati. Ricarica la pagina tra poco.</p>}
           <div className="mt-2 overflow-x-auto">
             <table className="table-base text-sm">
               <thead><tr><th>Mese</th>{VOCI_RIMBORSO.map((v) => <th key={v} colSpan={3} className="text-center">{ETICHETTA_VOCE[v]}</th>)}</tr>

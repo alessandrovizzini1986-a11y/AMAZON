@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { riassuntoNonAttribuito, riassuntoPerche, stimaDaContabilita } from "../src/app/(app)/conto-economico/sintesi";
-import { rispostaCarburante, senzaSpesaQ8 } from "../src/app/(app)/fatture-amazon/carburante/sintesi";
+import { rispostaCarburante, senzaSpesaQ8, vistaCarburante } from "../src/app/(app)/fatture-amazon/carburante/sintesi";
 import { testaFatturato } from "../src/app/(app)/fatture-amazon/fatturato/sintesi";
-import { completoNelRegistro, fraseRimborsi, rispostaVoce } from "../src/app/(app)/fatture-amazon/rimborsi/sintesi";
+import { completoNelRegistro, costoIncompleto, fraseRimborsi, rispostaVoce } from "../src/app/(app)/fatture-amazon/rimborsi/sintesi";
 import { fraseTagli } from "../src/app/(app)/fatture-amazon/tagli/sintesi";
 import { rigaAvvisi, type Cella, type RigaRegistro, type StatoCella } from "@/domain/completezza";
 import { carburanteKm, type RigaFattura } from "@/domain/fatture/carburanteKm";
@@ -36,7 +36,11 @@ describe("Conto economico: le sezioni chiuse", () => {
   const p = (ds: string, delta: number | null): PercheDs => ({ ds, stima: false, motivo: delta === null ? "questo mese non è completo" : null, spiegazione: delta === null ? null : { prima: 0, dopo: delta, delta, pezzi: [], frase: `frase ${ds}` } });
   it("dice dove sale, dove scende, dove non si può dire e la differenza più grande", () => {
     expect(riassuntoPerche([p("AA1", 1000), p("BB2", -2500), p("CC3", null)])).toBe("Il margine sale in 1 station, scende in 1 station, in 1 station non si può ancora dire. La differenza più grande è a BB2: −2.500 €.");
-    expect(riassuntoPerche([p("AA1", null)])).toBe("Non si può ancora dire: uno dei due mesi non è completo.");
+    expect(riassuntoPerche([p("AA1", null)])).toBe("Non si può ancora dire: questo mese non è completo.");
+    const m = (ds: string, motivo: string): PercheDs => ({ ...p(ds, null), motivo });
+    expect(riassuntoPerche([m("AA1", "senza rotte fatturate in uno dei due mesi")])).toBe("Non si può ancora dire: senza rotte fatturate in uno dei due mesi.");
+    expect(riassuntoPerche([m("AA1", "manca il mese prima"), m("BB2", "manca il mese prima")])).toBe("Non si può ancora dire: manca il mese prima.");
+    expect(riassuntoPerche([m("AA1", "manca il mese prima"), p("BB2", null)])).toBe("Non si può ancora dire: apri per sapere perché.");
     expect(riassuntoPerche([p("AA1", 5)])).toBe("frase AA1");
   });
   it("non attribuito: un mese senza righe non è zero euro", () => {
@@ -86,11 +90,11 @@ describe("Rimborsi: «No» solo a dati completi", () => {
   const DS = ["DER1", "DLO2"], M = "2026-11";
   const riga = (voce: VoceRimborso, ds: string, avere: number): RigaClassificata => ({ numero: "INV-X", ds, data: `${M}-05`, descrizione: "", quantita: 1, avere, voce, mese: M, storno: false });
   const recap = (voce: VoceRimborso, rimborsi: number[], costi: (number | null)[]) => recapVoce(voce, M, rimborsi.map((x, i) => riga(voce, DS[i], x)), (ds) => costi[DS.indexOf(ds)], "", DS);
-  const tutto = { fattureMese: true, fattureMeseDopo: true, costoCompleto: true };
+  const tutto = { fattureMese: true, fattureMeseDopo: true };
   it("un rimborso non ancora arrivato non è un «No»", () => {
     const r = recap("PEDAGGI", [0, 0], [500, 300]);
     expect(rispostaVoce(r, { ...tutto, fattureMese: false }).stato).toBe("non-si-sa");
-    expect(rispostaVoce(r, { ...tutto, costoCompleto: false }).stato).toBe("non-si-sa");
+    expect(rispostaVoce(r, { ...tutto, costoIncompleto: "il nostro costo del mese non è completo" }).testo).toBe("Non si può ancora dire: il nostro costo del mese non è completo.");
     expect(rispostaVoce(r, tutto)).toMatchObject({ stato: "no", testo: "No, mancano 800 € (DER1 500 € e DLO2 300 €)." });
   });
   it("i parcheggi aspettano le fatture del mese dopo, a meno che siano già rimborsati a tutti", () => {
@@ -104,6 +108,36 @@ describe("Rimborsi: «No» solo a dati completi", () => {
     expect(rispostaVoce(recap("CARBURANTE", [100, 50], [90, null]), tutto).testo).toBe("Non si può ancora dire: manca il nostro costo di DLO2.");
     expect(rispostaVoce(recap("TRAINING", [100, 50], [null, null]), tutto).stato).toBe("non-si-sa");
     expect(rispostaVoce(recap("PEDAGGI", [0, 0], [10, 10]), { ...tutto, contabilita: true }).stato).toBe("non-si-sa");
+  });
+  it("i pedaggi che mancano aspettano le fatture del mese dopo; se tornano dappertutto è già «Sì»", () => {
+    const prima = { ...tutto, fattureMeseDopo: false };
+    expect(rispostaVoce(recap("PEDAGGI", [0, 0], [500, 300]), prima).testo).toContain("in una fattura del mese dopo");
+    expect(rispostaVoce(recap("PEDAGGI", [500, 0], [100, 50]), prima).stato).toBe("non-si-sa");
+    expect(rispostaVoce(recap("PEDAGGI", [500, 60], [100, 50]), prima).stato).toBe("si");
+    expect(rispostaVoce(recap("CARBURANTE", [0, 0], [500, 300]), prima).stato).toBe("no");
+  });
+  it("il nostro costo basta? file dei contratti fino a fine mese, Telepass elaborato dopo la fine del mese, registro letto", () => {
+    const c: Cella = { stato: "ok", finoAl: null, scadenza: "", nota: "" };
+    const registro = { senzaTelepass: [], righe: DS.flatMap((station) => (["pedaggi", "carburante"] as const).map((dominio): RigaRegistro => ({ dominio, station, celle: { [M]: c }, mancaDal: null, mai: false }))) };
+    const x = { mese: M, dsList: DS, contabilita: false, versioneContratti: "2026-10-31" as string | null, telepass: { il: "2026-12-02T09:00:00Z" }, registro };
+    expect(costoIncompleto("TRAINING", x)).toContain("arriva solo al 31/10/2026");
+    expect(costoIncompleto("TRAINING", { ...x, versioneContratti: "2026-11-30" })).toBeNull();
+    // senza nuovi nel file vecchio non si dice «niente da rimborsare»
+    expect(rispostaVoce(recap("TRAINING", [0, 0], [0, 0]), { ...tutto, costoIncompleto: costoIncompleto("TRAINING", x) }).stato).toBe("non-si-sa");
+    expect(costoIncompleto("PEDAGGI", x)).toBeNull();
+    expect(costoIncompleto("PEDAGGI", { ...x, telepass: { il: "2026-11-25T09:00:00Z" } })).toContain("prima della fine del mese");
+    expect(costoIncompleto("PEDAGGI", { ...x, contabilita: true, registro: null })).toBeNull();
+    expect(costoIncompleto("CARBURANTE", { ...x, registro: null })).toContain("non riesco a leggere");
+    expect(costoIncompleto("CARBURANTE", { ...x, registro: { ...registro, righe: [] } })).toBe("il nostro costo del mese non è completo");
+    expect(costoIncompleto("PARCHEGGI", { ...x, registro: null })).toBeNull();
+  });
+  it("una lettura non riuscita non è né «Sì» né «No» né «niente da rimborsare»", () => {
+    const rr = [recap("PARCHEGGI", [100, 60], [0, 0]), recap("PEDAGGI", [0, 0], [500, 300])];
+    const risp = rr.map((r) => rispostaVoce(r, { ...tutto, nonLetto: "le fatture Amazon" }));
+    expect(risp.map((x) => x.stato)).toEqual(["non-si-sa", "non-si-sa"]);
+    expect(fraseRimborsi(risp, rr, M, null)).toBe("Non si può ancora dire: non riesco a leggere le fatture Amazon. Riprova tra poco.");
+    const d = pagina("fatture-amazon/rimborsi/dati.ts");
+    expect(d).not.toMatch(/catch\(\(\) => \[\]\)/);
   });
   it("sì in totale ma non dappertutto si dice; zero spesa e zero rimborso non è né sì né no", () => {
     expect(rispostaVoce(recap("PEDAGGI", [500, 0], [100, 50]), tutto)).toMatchObject({ stato: "si", sotto: [{ ds: "DLO2", manca: 50 }] });
@@ -131,7 +165,8 @@ describe("Rimborsi: «No» solo a dati completi", () => {
 describe("Carburante e km: la risposta", () => {
   const fuel = (ds: string, giorno: number, euro: number): RigaFattura => ({ ds, data: `2030-11-${String(giorno).padStart(2, "0")}`, classe: "EXTRA_CARBURANTE", descrizione: "FuelAllowance", quantita: 1000, avere: euro });
   const q8 = (ds: string, giorno: number, euro: number) => ({ ds, giorno: `2030-11-${String(giorno).padStart(2, "0")}`, litri: 100, euro });
-  const conto = (f: RigaFattura[], q: ReturnType<typeof q8>[], ds = ["DER1", "DLO2"]) => { const c = carburanteKm("2030-11", f, q, [], {}, ds); return rispostaCarburante(c, senzaSpesaQ8(c, q), ds.length === 1 ? ds[0] : null, "2030-11-30"); };
+  const fino = (q: { giorno: string }[]) => q.map((x) => x.giorno).sort().at(-1) ?? null;
+  const conto = (f: RigaFattura[], q: ReturnType<typeof q8>[], ds = ["DER1", "DLO2"]) => { const c = carburanteKm("2030-11", f, q, [], {}, ds); return rispostaCarburante(c, senzaSpesaQ8(c, fino(q)), ds.length === 1 ? ds[0] : null, "2030-11-30"); };
   it("no, sì e fino a che giorno", () => {
     // 20/11/2030 è un mercoledì: il taglio è sabato 23
     expect(conto([fuel("DER1", 20, 100), fuel("DLO2", 20, 100)], [q8("DER1", 22, 150), q8("DLO2", 22, 150)])).toEqual({ stato: "no", testo: "No: a novembre 2030 il rimborso non copre la spesa Q8, mancano 100 €. Conto fatto fino al 23/11, ultimo giorno in fattura." });
@@ -139,7 +174,27 @@ describe("Carburante e km: la risposta", () => {
   });
   it("senza spesa Q8, o con il file fermo prima, niente «Sì» falso", () => {
     expect(conto([fuel("DER1", 20, 100), fuel("DLO2", 20, 100)], []).testo).toBe("Non lo so ancora: a novembre 2030 manca la spesa Q8.");
-    expect(conto([fuel("DER1", 20, 100), fuel("DLO2", 20, 100)], [q8("DER1", 22, 10), q8("DLO2", 10, 10)]).testo).toContain("manca la spesa Q8 di DLO2");
+    expect(conto([fuel("DER1", 20, 100), fuel("DLO2", 20, 100)], [q8("DER1", 22, 10)]).testo).toContain("manca la spesa Q8 di DLO2");
+    expect(conto([fuel("DER1", 20, 100), fuel("DLO2", 20, 100)], [q8("DER1", 20, 10), q8("DLO2", 10, 10)]).testo).toBe("Non lo so ancora: a novembre 2030 manca la spesa Q8, tutta o in parte.");
+  });
+  it("una station che non fa rifornimenti negli ultimi giorni non è una spesa che manca, se il file arriva in fondo", () => {
+    expect(conto([fuel("DER1", 20, 100), fuel("DLO2", 20, 100)], [q8("DER1", 22, 10), q8("DLO2", 10, 10)]).stato).toBe("si");
+  });
+  it("dove la spesa manca non resta nessun avanzo: né nel perché, né nelle settimane, né nell'Excel", () => {
+    // settimane 10–16 e 17–23 novembre; il file Q8 si ferma al 15
+    const f = [fuel("DER1", 12, 100), fuel("DER1", 20, 100), fuel("DLO2", 12, 100)], q = [q8("DER1", 15, 60), q8("DLO2", 15, 30)];
+    const c = carburanteKm("2030-11", f, q, [], {}, ["DER1", "DLO2"]), senza = senzaSpesaQ8(c, fino(q)), v = vistaCarburante(c, senza, fino(q));
+    expect(senza).toEqual(["DER1"]);
+    expect(v.righe[0]).toMatchObject({ differenza: null, litri100: null, q8EuroKm: null, q8Euro: 60, motivi: ["La spesa Q8 non è completa: non si può dire se il rimborso la copre."] });
+    expect(v.righe[1]).toEqual(c.righe[1]);
+    expect(v.totale).toMatchObject({ differenza: null, litri100: null });
+    expect(v.settimane.map((w) => [w.diff, w.perDs.DER1.diff, w.perDs.DLO2.diff])).toEqual([[110, 40, 70], [null, null, null]]);
+    // spesa completa: identico al conto
+    const q2 = [...q, q8("DER1", 22, 50)], c2 = carburanteKm("2030-11", f, q2, [], {}, ["DER1", "DLO2"]), v2 = vistaCarburante(c2, senzaSpesaQ8(c2, fino(q2)), fino(q2));
+    expect(v2.righe).toEqual(c2.righe); expect(v2.totale).toEqual(c2.totale); expect(v2.settimane.map((w) => w.diff)).toEqual(c2.settimane.map((w) => w.diff));
+    // nessun rifornimento: anche la spesa è un trattino, non zero
+    const c3 = carburanteKm("2030-11", f, [], [], {}, ["DER1", "DLO2"]), v3 = vistaCarburante(c3, senzaSpesaQ8(c3, null), null);
+    expect(v3.righe[0]).toMatchObject({ q8Euro: null, q8Litri: null, differenza: null }); expect(v3.settimane.every((w) => w.diff === null)).toBe(true);
   });
   it("senza fatture non si risponde; con giorni diversi per station niente «fino al» unico", () => {
     expect(conto([], [q8("DER1", 22, 10)]).stato).toBe("non-so");
@@ -152,6 +207,8 @@ describe("Carburante e km: la risposta", () => {
     expect(s.indexOf("{risposta.testo}")).toBeLessThan(s.indexOf("<MeseIncompleto "));
     expect(s.indexOf("<MeseIncompleto ")).toBeLessThan(s.indexOf("<SelettoreMese "));
     expect(s).toContain('id="rimborso-q8"');
+    // pagina ed Excel leggono la stessa vista; cambiando mese o unità la station e l'unità restano
+    expect(s).toContain("<ExportCarburanteKm dati={v} />"); expect(s).toContain("ds={scelta} />"); expect(s).toContain('kml && "unita=kml"');
   });
 });
 
@@ -161,6 +218,7 @@ describe("Tagli della mattina: la frase e le tabelle chiuse", () => {
     expect(fraseTagli({ anno: 2026, tot: g("Totale", 1234, 0.032), giorno: g("lunedì", 400, 0.05), station: null })).toBe("Nel 2026 Amazon ha tagliato la mattina 1.234 rotte, il 3,2% delle rotte. Il giorno in cui taglia di più è il lunedì.");
     expect(fraseTagli({ anno: null, tot: g("Totale", 1, 0.08), giorno: g("domenica", 1, 0.1), station: "DER1" })).toBe("In tutti gli anni Amazon ha tagliato la mattina 1 rotta a DER1, l'8% delle rotte. Il giorno in cui taglia di più è la domenica.");
     expect(fraseTagli({ anno: 2026, tot: g("Totale", 10, 0.004), giorno: null, station: null })).toContain(", lo 0,4% delle rotte.");
+    for (const [p, t] of [[0.014, "l'1,4%"], [0.01, "l'1%"], [0.11, "l'11%"], [0.12, "il 12%"], [0.1, "il 10%"]] as const) expect(fraseTagli({ anno: 2026, tot: g("Totale", 10, p), giorno: null, station: null })).toContain(`, ${t} delle rotte.`);
     expect(pagina("fatture-amazon/tagli/page.tsx")).not.toMatch(/previste/);
   });
   it("i quattro numeri prima dei pulsanti; le ancore sulle sezioni con il grafico in vista", () => {
