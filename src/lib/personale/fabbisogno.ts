@@ -10,7 +10,7 @@ import { ultimaQueryStd } from "@/lib/personale/std";
 import { cessato } from "@/domain/personale/std";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { CACHE_MAX_SECONDI, versioneDati } from "@/lib/versioneDati";
-import { backtestPersone, fabbisogno, falsiAllarmi, leve, personePerRotta, sogliaAllarme, type Leva, type PuntoStorico, type RigaFabbisogno, type Uscita } from "@/domain/personale/fabbisogno";
+import { fattureDal, backtestPersone, fabbisogno, falsiAllarmi, leve, personePerRotta, sogliaAllarme, type Leva, type PuntoStorico, type RigaFabbisogno, type Uscita } from "@/domain/personale/fabbisogno";
 
 export const SETTIMANE_AVANTI = 6;
 
@@ -45,7 +45,7 @@ async function calcola(oggi: string): Promise<Fabbisogno> {
   const [vers, fc, linee, orgV, std, recap] = await Promise.all([
     versioniForecast(),
     db.forecastRoute.findMany({ where: { data: { gte: new Date(`${w0}T00:00:00Z`), lt: new Date(`${fine}T00:00:00Z`) } }, select: { fileId: true, data: true, station: true, cycle: true, classe: true, routes: true } }),
-    db.amazonInvoiceLine.groupBy({ by: ["ds", "data", "classe"], where: { data: { gte: new Date(`${oggi.slice(0, 4)}-01-01T00:00:00Z`) } }, _sum: { quantita: true } }),
+    db.amazonInvoiceLine.groupBy({ by: ["ds", "data", "classe"], where: { data: { gte: new Date(`${fattureDal(oggi)}T00:00:00Z`) } }, _sum: { quantita: true } }),
     db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }),
     ultimaQueryStd().catch(() => null),
     righeRecapBuste().catch(() => []),
