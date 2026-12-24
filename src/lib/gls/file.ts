@@ -14,6 +14,7 @@ import { addGiorni } from "@/lib/costo-pacco/periods";
 import { mesiTra } from "@/lib/mesi";
 import { importaMandato } from "./mandati";
 import { leggiFileGls, type Letto } from "./leggiFile";
+import { personeGlsNote } from "./autisti";
 
 /**
  * I file di GLS E3 caricati in GLS → File GLS (docs/gls/SPECIFICA.md, punti 3 e 4). Il file arriva intero (compresso,
@@ -49,6 +50,12 @@ async function daSostituire(tx: Prisma.TransactionClient, l: Letto, fileId: stri
   if (eDiUnGiorno(l.tipo) && l.dal) return tx.glsFile.findMany({ where: { tipo: l.tipo, stato: "VALIDO", dal: l.dal, id: { not: fileId } }, select: { id: true, righe: true, nome: true } });
   return [];
 }
+
+/**
+ * Le persone GLS per riconoscere chi guidava: solo per il log, e prima di cominciare a scrivere. Se in quel momento non si
+ * leggono il log entra lo stesso, con gli autisti «non riconosciuti»: il log del giorno dopo li rimette tutti a posto.
+ */
+const personePerLog = (l: Letto) => (l.tipo === "LOG_GIORNALIERO" ? personeGlsNote().catch(() => []) : Promise.resolve([]));
 
 /**
  * Riconosce, rilegge, controlla e salva un file arrivato per intero. `fileId` è la riga di `GlsFile` in cui stanno le sue
@@ -96,10 +103,11 @@ export async function elaboraFileGls(bytes: Uint8Array, nome: string, utente: Pi
     await db.glsFile.update({ where: { id: fileId }, data: { ...base, stato: "DA_VERIFICARE" } });
     return verdetto({ esito: "DA_VERIFICARE", nome, tipo: letto.tipo, dal: letto.dal, al: letto.al, giorni: letto.giorni.length, righe: letto.righe, frasi: [`${testa} È in archivio, ma non entra nei numeri finché il titolare non lo conferma:`, ...letto.falliti, ...coda] });
   }
+  const persone = await personePerLog(letto);
   const prima = await db.$transaction(async (tx) => {
     const vecchi = await daSostituire(tx, letto, fileId);
     if (vecchi.length) await tx.glsFile.updateMany({ where: { id: { in: vecchi.map((v) => v.id) } }, data: { stato: "SOSTITUITO" } });
-    await letto.scrivi(tx, fileId);
+    await letto.scrivi(tx, fileId, persone);
     await tx.glsFile.update({ where: { id: fileId }, data: { ...base, stato: "VALIDO" } });
     return vecchi;
   }, { timeout: 55_000, maxWait: 10_000 });
@@ -157,10 +165,11 @@ export async function confermaFileGls(id: string): Promise<{ ok: true } | { ok: 
   if (typeof l === "string") return { ok: false, errore: "Questo file non è di un tipo che entra nei numeri." };
   const letto = l;
   if (!letto.giorni.length) return { ok: false, errore: "Nel file non trovo il giorno: non posso farlo entrare nei numeri." };
+  const persone = await personePerLog(letto);
   await db.$transaction(async (tx) => {
     const vecchi = await daSostituire(tx, letto, f.id);
     if (vecchi.length) await tx.glsFile.updateMany({ where: { id: { in: vecchi.map((v) => v.id) } }, data: { stato: "SOSTITUITO" } });
-    await letto.scrivi(tx, f.id);
+    await letto.scrivi(tx, f.id, persone);
     await tx.glsFile.update({ where: { id: f.id }, data: { stato: "VALIDO", dal: letto.dal, al: letto.al, giorni: letto.giorni, righe: letto.righe } });
   }, { timeout: 55_000, maxWait: 10_000 });
   return { ok: true };
@@ -202,7 +211,8 @@ async function leggiCaselle(da: string, a: string) {
   for (const r of report) presenti.REPORT_GIORNALIERO.add(r.data);
   return { presenti, conFile: new Set(CASELLE.flatMap((c) => [...presenti[c]])), assenti };
 }
-const festiviGls = (anno: number) => new Set(festiviAnno(anno).filter((f) => (f.station === "TUTTE" || f.station === "GLS") && !/semifestiv/i.test(f.descrizione)).map((f) => f.data));
+/** I festivi in cui GLS non esce (i semifestivi sì). */
+export const festiviGls = (anno: number) => new Set(festiviAnno(anno).filter((f) => (f.station === "TUTTE" || f.station === "GLS") && !/semifestiv/i.test(f.descrizione)).map((f) => f.data));
 
 /** Le caselle degli ultimi 7 giorni attesi, anche a cavallo di due mesi, per Da fare: le stesse regole della pagina, con meno letture. */
 export async function ultimiFileGls(oggi: string): Promise<GiornoFile[]> {

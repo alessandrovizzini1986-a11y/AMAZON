@@ -27,3 +27,11 @@ Casa: almeno 20 minuti, entro 100 m (lo stesso raggio della sera). Sosta lunga: 
 - È un segnale, non una colpa: a metà giornata può essere la pausa. La pagina lo dice e mostra l'ora.
 - Solo super admin, come «A casa». Nessun avviso automatico.
 - Del log si salva solo la chiave della persona riconosciuta (SIC:/STD:), mai il nome scritto nel file.
+
+## Fatto (24/12/2026)
+- Regole pure: `src/domain/telematicaSoste.ts` (soste, chi guidava, tipo, ricalcolo, numeri) e `src/domain/gls/autisti.ts` (nome del
+  log → chiave della persona, solo sul server). Letture: `src/lib/telematica/soste.ts`. Pagina: `/telematica/soste`. Prove:
+  `tests/telematicaSoste.test.ts`.
+- Dopo la migrazione `20270206090000_soste_giro`, dalla sessione, in quest'ordine: `scripts/abbina-autisti-gls-neon.mts` (chi
+  guidava, per il log già in archivio) e `scripts/registra-soste-neon.mts` (tutti i giorni con i percorsi); prima la prova, poi
+  `applica`.

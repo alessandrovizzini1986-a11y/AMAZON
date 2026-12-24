@@ -1,6 +1,6 @@
 /** Giornata di consegna di una station: ogni furgone con telematica, cosa ha fatto quel giorno e cosa c'è da guardare. */
 import { db } from "@/lib/db";
-import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Avviso, type Rifornimento, type Tappa } from "@/domain/telematica";
+import { avvisiMezzo, basiDelMese, giornataMezzo, mediana, type Avviso, type Rifornimento, type Tappa } from "@/domain/telematica";
 import { targaPulita } from "./posizioni";
 import { chiaveLuogo, parcheggiConCivico, tappeConParcheggi, unisciNomi } from "@/domain/telematicaCase";
 import { parcheggiDelMese, type CasaVicina } from "@/domain/telematicaVicine";
@@ -79,9 +79,8 @@ export async function datiGiornata(station: string, giorno: string, { cerca = 0 
   const conCivico = parcheggiConCivico(luoghi), segnati = luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo);
   const delGiorno = delGiorno0.map((r) => ({ ...r, tappe: tappeConParcheggi(r.tappe as Tappa[] | null, conCivico) }));
   const delMese = delMese0.map((r) => ({ ...r, tappe: tappeConParcheggi(r.tappe as Tappa[] | null, conCivico) }));
-  const partenze = delMese.map((r) => { const t = tappeDelGiorno(r.tappe as Tappa[] | null); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
   // base = dove partono i furgoni nel mese + i parcheggi segnati a mano; le officine sono a parte
-  const basiStation = [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
+  const basiStation = basiDelMese(delMese, luoghi, officine, case_);
   const medianaKm = mediana(delGiorno.filter((r) => r.km >= 1).map((r) => r.km));
   const gg = delGiorno.map((r) => giornataMezzo(r.tappe as Tappa[] | null, basiStation));
   // via vicina a una casa: solo per i posti della sera e del mattino che non sono basi, officine o già case

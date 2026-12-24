@@ -186,6 +186,15 @@ export function basi(partenze: (string | null)[]): string[] {
   return [...n.entries()].filter(([, c]) => tot > 0 && c / tot >= 0.1).sort((a, b) => b[1] - a[1]).map(([l]) => l);
 }
 
+/**
+ * Le basi di una station in un mese: da dove partono i suoi furgoni (non un'officina né la casa di qualcuno) più i parcheggi
+ * segnati a mano. `righe` = i giorni del mese con i percorsi (un giorno solo è troppo poco).
+ */
+export function basiDelMese(righe: { km: number; tappe: Tappa[] | null }[], luoghi: { luogo: string; tipo: string }[], officine: string[], case_: Record<string, string>): string[] {
+  const partenze = righe.filter((r) => r.km >= 1).map((r) => { const t = tappeDelGiorno(r.tappe); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
+  return [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
+}
+
 /** `info` = da sapere ma non da controllare (per esempio il furgone è in officina) */
 export type Avviso = { codice: "FUORI_BASE_SERA" | "FUORI_BASE_MATTINA" | "RIPARTE" | "VELOCITA" | "KM_ALTI" | "NOTTE" | "FERMO_ACCESO" | "OFFICINA" | "CASA_DRIVER"; testo: string; info?: boolean };
 export type GiornataMezzo = {

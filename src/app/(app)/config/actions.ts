@@ -69,6 +69,11 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
       const fuori = conMetri.filter((x) => (x.metri ?? 0) > b).length;
       righe.push(b < a ? `Delle ${n(tutte)} notti degli ultimi 60 giorni, ${n(fuori)} erano in una via vicina più lontana di ${n(b)} m: con il valore nuovo non conterebbero più.` : `Le notti degli ultimi 60 giorni restano le stesse (${n(tutte)}); quelle nuove in vie fino a ${n(b)} m compaiono dal prossimo controllo della sera o con «Ricalcola».`);
     }
+    if (key.startsWith("telematica.soste.")) {
+      const minuti = key.endsWith("Minuti");
+      if (b < (minuti ? 5 : 0)) return { errore: minuti ? "scrivi almeno 5 minuti: più corte sono le consegne normali" : "i metri non possono essere meno di zero", righe: [] };
+      righe.push("Vale dal prossimo giro della notte, che rifà gli ultimi 7 giorni: le soste dei giorni prima restano com'erano.");
+    }
     if (key === "portale.sogliaPacchi") {
       const da = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
       const [ca, cb] = await Promise.all([a, b].map((s) => db.rottaGiorno.count({ where: { data: { gte: da }, pacchiConsegnati: { gt: s } } }).catch(() => 0)));

@@ -62,7 +62,7 @@ describe("ogni tabella ha la sua riga Totale", () => {
     "personale-buste/controlli/page.tsx": 0, "personale-buste/tredicesime/page.tsx": 0,
     "personale-malattia/MalattiaClient.tsx": 0, "costo-pacco/collegamento/page.tsx": 0, "costo-pacco/driver/page.tsx": 0,
     "presenze/verifica/VerificaClient.tsx": 0, "presenze/fine-mese/FineMeseClient.tsx": 0, "presenze/settimanale/SettimanaleClient.tsx": 0, "presenze/BloccoMog.tsx": 0, "presenze/BloccoAdecco.tsx": 0, "presenze/configurazione/page.tsx": 0,
-    "telematica/giornata/GiornataClient.tsx": 0, "uso/page.tsx": 0, "orders/page.tsx": 0,
+    "telematica/giornata/GiornataClient.tsx": 0, "telematica/soste/SosteClient.tsx": 0, "telematica/soste/page.tsx": 0, "uso/page.tsx": 0, "orders/page.tsx": 0,
     "telefoni/censimento/page.tsx": 1, // il gattino: lo stato di una persona, niente da sommare
   };
   /** Un piede, oppure una cella il cui testo comincia con «Totale»: il nome di un campo (`p.totale`) non basta. */

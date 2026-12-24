@@ -28,6 +28,7 @@ const REGOLE: [RegExp, string, string][] = [
   [/telematica|portal[ei] targa|flottaweb/i, "/telematica/giornata", "Telematica"],
   [/lista targhe|anagrafica dei veicoli|flotta del sito|mezzi del sito|canon/i, "/vehicles", "Mezzi"],
   [/case dei lavoratori|notti a casa/i, "/telematica/furgoni-casa", "Furgoni la notte a casa"],
+  [/log (giornaliero )?di gls/i, "/gls/file", "File GLS"],
   [/registro compliance|compliance/i, "/compliance", "Registro Compliance"],
   [/telefoni|\bsim\b|file wind/i, "/telefoni", "Telefoni e SIM"],
   [/centri autorizzati|ayvens/i, "/officine", "Officine"],

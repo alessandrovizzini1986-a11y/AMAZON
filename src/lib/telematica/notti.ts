@@ -84,8 +84,11 @@ export async function furgoniACasaRecenti(ora = new Date()) {
   return { giorno, etichetta: giorno === oggi ? "stasera" : "ieri sera", notti: notti.filter((n) => n.giorno === giorno) };
 }
 
-/** Pulizia: case di chi è uscito da più di 30 giorni, notti più vecchie di 24 mesi. */
+/** Pulizia: case di chi è uscito da più di 30 giorni, notti e soste durante il giro più vecchie di 24 mesi. */
 export async function puliziaCase(ora = new Date()) {
   await db.casaLavoratore.deleteMany({ where: { cessatoIl: { lt: new Date(ora.getTime() - 30 * 864e5) } } });
-  await db.notteFuoriBase.deleteMany({ where: { giorno: { lt: new Date(ora.getTime() - 730 * 864e5).toISOString().slice(0, 10) } } });
+  const vecchie = { giorno: { lt: new Date(ora.getTime() - 730 * 864e5).toISOString().slice(0, 10) } };
+  await db.notteFuoriBase.deleteMany({ where: vecchie });
+  await db.sostaGiro.deleteMany({ where: vecchie });
+  await db.sostaGiroGiorno.deleteMany({ where: vecchie });
 }

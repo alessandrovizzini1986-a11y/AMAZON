@@ -8,7 +8,7 @@
  * Lavorano su un foglio già letto come matrice di celle (`matriceFoglio`: le date sono il numero seriale di Excel, le ore
  * la frazione di giorno). Ogni lettore si ferma con un errore chiaro se l'intestazione non è quella attesa: meglio
  * fermarsi che leggere la colonna sbagliata. Una cella vuota è null (dato mancante), mai zero.
- * **Il nome dell'autista del log non esce da qui.** Puro.
+ * **Il nome dell'autista del log non esce da qui**: lo legge solo `autisti.ts`, che ne tiene la chiave della persona. Puro.
  */
 
 export type Cella = string | number | boolean | null | undefined;
@@ -122,22 +122,22 @@ const LOG_COLONNE = ["DATA", "COD", "DRIVER", "TARGA", "COD.ZONA", "GIRO", "ENTR
 export type RigaLog = { data: string; pda: number; giro: number; targa: string | null; zona: string | null; e1: number | null; u1: number | null; e2: number | null; u2: number | null; km: number | null };
 export type LogGiornaliero = { tipo: "LOG_GIORNALIERO"; righe: RigaLog[]; anomalie: { senza_targa: number; orari_non_validi: number; cod_non_numerico: number } };
 
-/** Le durate NON si leggono dal file (lì sono formule): si ricalcolano dagli orari. */
-export function leggiLogGiornaliero(m: readonly Cella[][]): LogGiornaliero {
+/** Le righe del log con una data, dopo aver controllato l'intestazione; `pda` null = il codice non è un numero (riga da saltare). */
+export function corpoLog(m: readonly Cella[][]): { data: string; pda: number | null; targa: string | null; celle: Cella[] }[] {
   const ih = m.slice(0, 10).findIndex((r) => norm(r[0]) === "DATA" && norm(r[1]) === "COD");
   if (ih < 0) throw new Error("LOG: non trovo la riga delle intestazioni (DATA, COD, …) nelle prime 10 righe");
   const h = LOG_COLONNE.map((_, i) => norm(m[ih][i]));
   if (h.join("|") !== LOG_COLONNE.join("|")) throw new Error(`LOG: le colonne non sono quelle attese (trovo ${h.filter(Boolean).slice(0, 14).join(", ")})`);
+  return m.slice(ih + 1).flatMap((celle) => { const data = dataCella(celle[0]); return data ? [{ data, pda: interoCella(celle[1]), targa: norm(celle[3]).replace(/[^A-Z0-9]/g, "") || null, celle }] : []; });
+}
+/** Le durate NON si leggono dal file (lì sono formule): si ricalcolano dagli orari. */
+export function leggiLogGiornaliero(m: readonly Cella[][]): LogGiornaliero {
   const out: LogGiornaliero = { tipo: "LOG_GIORNALIERO", righe: [], anomalie: { senza_targa: 0, orari_non_validi: 0, cod_non_numerico: 0 } };
-  for (const r of m.slice(ih + 1)) {
-    const d = dataCella(r[0]);
-    if (!d) continue;
-    const cod = interoCella(r[1]);
-    if (cod === null) { out.anomalie.cod_non_numerico++; continue; }
-    const targa = norm(r[3]).replace(/[^A-Z0-9]/g, "") || null;
+  for (const { data, pda, targa, celle: r } of corpoLog(m)) {
+    if (pda === null) { out.anomalie.cod_non_numerico++; continue; }
     if (!targa) out.anomalie.senza_targa++;
     const ora = (i: number) => { const v = oraCella(r[i]); if (r[i] !== null && r[i] !== undefined && r[i] !== "" && v === null) out.anomalie.orari_non_validi++; return v; };
-    out.righe.push({ data: d, pda: cod, giro: interoCella(r[5]) || 1, targa, zona: norm(r[4]) || null, e1: ora(6), u1: ora(7), e2: ora(8), u2: ora(9), km: interoCella(r[13]) });
+    out.righe.push({ data, pda, giro: interoCella(r[5]) || 1, targa, zona: norm(r[4]) || null, e1: ora(6), u1: ora(7), e2: ora(8), u2: ora(9), km: interoCella(r[13]) });
   }
   return out;
 }

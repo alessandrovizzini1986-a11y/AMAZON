@@ -13,7 +13,7 @@ export const NOME_DATO: Record<string, string> = {
   FleetOrder: "Ordine", Export: "Esportazione", Riconciliazione: "Riconciliazione", GlsBollettino: "Bollettino GLS", TelepassRun: "Elaborazione Telepass",
   TelepassDispositivo: "Dispositivo Telepass", Assignment: "Assegnazione", SimCensimento: "Censimento delle SIM", AditRiga: "Riga ADIT", ForecastClasseMap: "Classi del forecast",
   Parametro: "Parametro dei costi", PresenzeRun: "Elaborazione delle presenze", Q8Run: "Elaborazione Q8", AzioneAssistente: "Azione dell'assistente",
-  AnagraficaCDL: "Anagrafica CDL", Pagina: "Pagina", ReplacementCase: "Sostituzione di un mezzo", NotteFuoriBase: "Notte fuori base", FlottaCostoMese: "Costo della flotta del mese",
+  AnagraficaCDL: "Anagrafica CDL", Pagina: "Pagina", ReplacementCase: "Sostituzione di un mezzo", NotteFuoriBase: "Notte fuori base", SostaGiro: "Sosta del giro", FlottaCostoMese: "Costo della flotta del mese",
   CorsoBlocco: "Blocco di un corso", MogEsito: "Esito MOG", Damage: "Danno", MogVariazione: "Variazione MOG", TelematicaLuogo: "Luogo della telematica", MogContratto: "Contratto MOG",
   Festivo: "Festivo", PresenzeReferente: "Referente delle presenze", PayrollRiga: "Riga del payroll", Q8Transazione: "Rifornimento Q8", Telefono: "Telefono",
   AppConfig: "Impostazione", Segnalibro: "Segnalibro", DecisioneCoda: "Decisione della coda", NoleggioFatturaRiga: "Riga di fattura del noleggio",

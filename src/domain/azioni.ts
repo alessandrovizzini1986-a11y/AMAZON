@@ -25,7 +25,7 @@ const PAROLE: Record<string, string> = {
   riconciliazione: "riconciliazione", stima: "stima", tariffa: "tariffa", anagrafica: "anagrafica", adit: "tariffe ADIT",
   aumenti: "aumenti", variazione: "variazione", ordine: "ordine", form: "modulo", allinea: "allineamento", annulla: "annullamento",
   esporta: "esportazione", mappa: "abbinamento", schedeHr: "anagrafica HR", std: "somministrati", sviluppo: "nuova richiesta",
-  testi: "testi", censimento: "censimento", codici: "codici", situazione: "situazione", luogo: "luogo", notte: "notte",
+  testi: "testi", censimento: "censimento", codici: "codici", situazione: "situazione", luogo: "luogo", notte: "notte", sosta: "sosta del giro",
   prova: "prova", scarica: "scaricamento", areac: "Area C", rmpp: "RMPP", ztl: "ZTL", carta: "carta", dispositivo: "dispositivo",
   extra: "corso extra", dispatcher: "dispatcher", esitoOps: "esito Ops", giustificativo: "giustificativo",
   mog: "MOG", oreTracking: "ore tracking", referenti: "referenti", richieste: "richieste", verifica: "verifica", pin: "PIN",

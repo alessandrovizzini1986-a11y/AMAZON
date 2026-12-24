@@ -4,7 +4,7 @@
 // Non tocca stato e nota delle notti già guardate; senza "applica" stampa solo i conteggi.
 import crypto from "node:crypto";
 import { neon, neonConfig } from "@neondatabase/serverless"; import { ProxyAgent, fetch as uf } from "undici";
-import { avvisiMezzo, basi, giornataMezzo, luogo, mediana, tappeDelGiorno, type Tappa } from "../src/domain/telematica";
+import { avvisiMezzo, basiDelMese, giornataMezzo, mediana, type Tappa } from "../src/domain/telematica";
 import { chiaveLuogo, parcheggiConCivico, tappeConParcheggi, unisciNomi } from "../src/domain/telematicaCase";
 import { GIORNI_NON_TROVATA, RAGGIO_CASA_METRI, parcheggiDelMese, pezziDaPhoton, testoDaCercare, vieVicine, type Riquadro } from "../src/domain/telematicaVicine";
 if (process.env.HTTPS_PROXY) { const agent = new ProxyAgent(process.env.HTTPS_PROXY); neonConfig.fetchFunction = (u: any, o: any) => uf(u, { ...o, dispatcher: agent }); }
@@ -49,8 +49,7 @@ for (const station of stations) {
   for (const mese of [...new Set(giorni.map((g) => g.slice(0, 7)))]) {
     const conCivico = parcheggiConCivico(luoghi as any), segnati = luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => String(l.luogo));
     const righe = (await sql`select giorno, targa, km, "velMax", "fermoMotoreAccSec", autista, tappe from "TelematicaGiorno" where giorno like ${mese + "-%"} and targa = any(${targhe}) order by giorno, targa`).map((r) => ({ ...r, tappe: tappeConParcheggi(r.tappe as Tappa[] | null, conCivico) }));
-    const partenze = righe.filter((r) => r.km >= 1).map((r) => { const t = tappeDelGiorno(r.tappe as Tappa[] | null); const i = t.findIndex((x) => x.t === "G"); return i <= 0 ? null : luogo(t[i - 1].dove); });
-    const basiStation = [...new Set([...basi(partenze).filter((b) => !officine.includes(b) && !(b in case_)), ...luoghi.filter((l) => l.tipo === "PARCHEGGIO").map((l) => l.luogo)])];
+    const basiStation = basiDelMese(righe as any, luoghi as any, officine, case_);
     await suMappa(Object.keys(case_).filter((l) => !l.includes("|")));
     const parcheggi = parcheggiDelMese(righe as any);
     for (const giorno of giorni.filter((g) => g.startsWith(mese))) {

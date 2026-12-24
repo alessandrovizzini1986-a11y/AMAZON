@@ -240,7 +240,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
     for (const f of ["orders", "officine", "controlli"]) expect(readFileSync(`src/app/(app)/${f}/layout.tsx`, "utf8"), f).toContain("<SchedeSezione");
   });
   it("Telematica e Telepass: collegamento GPS nelle Impostazioni, «Telepass del mese» prima scheda; ferie fuori dai costi", () => {
-    expect(schedeSezione("ADMIN", [], "telematica").map((v) => v.href)).toEqual(["/telematica/mappa", "/telematica/giornata", "/telematica/mese", "/telematica/furgoni-casa"]);
+    expect(schedeSezione("ADMIN", [], "telematica").map((v) => v.href)).toEqual(["/telematica/mappa", "/telematica/giornata", "/telematica/mese", "/telematica/furgoni-casa", "/telematica/soste"]);
     expect(menuPer("ADMIN").find((g) => g.id === "gestione")!.items.find((v) => v.href === "/telematica")?.label).toBe("Collegamento GPS (Targa e FlottaWeb)");
     expect(gruppoAttivo("/telematica", menuPer("ADMIN"))?.id).toBe("gestione");
     expect(gruppoAttivo("/telematica/mappa", menuPer("ADMIN"))?.id).toBe("flotta");
