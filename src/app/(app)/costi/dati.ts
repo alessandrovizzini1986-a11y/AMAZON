@@ -77,10 +77,19 @@ export async function zucchettiControllato(mese: string) {
   return r ? { il: r.eseguitoIl.toISOString(), da: r.eseguitoDa } : null;
 }
 
+/** Come `stimaSalvata`, ma se il database non risponde dà errore: null vuol dire davvero «non c'è» (per le pagine che lo scrivono). */
+export async function leggiStimaSalvata(mese: string, popolazione: "STD" | "SIC") {
+  const ultima = await db.stimaCosti.findFirst({ where: { mese, popolazione }, orderBy: { creataIl: "desc" }, select: { creataIl: true } });
+  return ultima ? righeStima(mese, popolazione, ultima) : null;
+}
+
 /** Stima salvata più recente del mese per popolazione: righe station × voce. */
 export async function stimaSalvata(mese: string, popolazione: "STD" | "SIC") {
   const ultima = await db.stimaCosti.findFirst({ where: { mese, popolazione }, orderBy: { creataIl: "desc" }, select: { creataIl: true } }).catch(() => null);
-  if (!ultima) return null;
+  return ultima ? righeStima(mese, popolazione, ultima) : null;
+}
+
+async function righeStima(mese: string, popolazione: "STD" | "SIC", ultima: { creataIl: Date }) {
   const r = await db.stimaCosti.findMany({ where: { mese, popolazione, creataIl: ultima.creataIl } });
   return { creataIl: ultima.creataIl.toISOString(), righe: r.map((x) => ({ station: x.station, voce: x.voce, quantita: x.quantita === null ? null : Number(x.quantita), importo: Number(x.importo) })), versioneAnagrafica: r[0]?.versioneAnagrafica ?? null, versioneParametri: r[0]?.versioneParametri ?? null };
 }
@@ -88,11 +97,12 @@ export async function stimaSalvata(mese: string, popolazione: "STD" | "SIC") {
 /**
  * Stima della busta SIC pagata nel mese (27/M). Con la regola nuova è la stima SIC di M (base di M + istituti di M-1,
  * versione marcata MARCA_SIC_MESE); le stime salvate prima erano "busta del mese dopo", quindi vale quella di M-1.
+ * `leggi`: con `leggiStimaSalvata` una lettura non riuscita dà errore invece di sembrare una stima che non c'è.
  */
-export async function stimaSicPagataNel(mesePaga: string) {
-  const s = await stimaSalvata(mesePaga, "SIC");
+export async function stimaSicPagataNel(mesePaga: string, leggi: typeof stimaSalvata = stimaSalvata) {
+  const s = await leggi(mesePaga, "SIC");
   if (s?.versioneParametri?.includes(MARCA_SIC_MESE)) return s;
-  const vecchia = await stimaSalvata(mesePrec(mesePaga), "SIC");
+  const vecchia = await leggi(mesePrec(mesePaga), "SIC");
   return vecchia && !vecchia.versioneParametri?.includes(MARCA_SIC_MESE) ? vecchia : null;
 }
 
@@ -106,8 +116,10 @@ export async function anagraficaRighe(versione: string) {
   }));
 }
 
-export async function mesiPayroll(stazioni?: string[]) {
-  const r = await db.payrollRiga.groupBy({ by: ["mesePaga"], where: { componente: { notIn: ["RECLASS", "GLS"] }, ...(stazioni ? { station: { in: stazioni } } : {}) }, _sum: { importo: true }, _count: { _all: true } }).catch(() => []);
+/** Costo del personale per mese di paga (riclassifiche e GLS esclusi). Con `leggiMesiPayroll` una lettura non riuscita dà errore, con `mesiPayroll` un elenco vuoto. */
+export const mesiPayroll = (stazioni?: string[]) => leggiMesiPayroll(stazioni).catch(() => []);
+export async function leggiMesiPayroll(stazioni?: string[]) {
+  const r = await db.payrollRiga.groupBy({ by: ["mesePaga"], where: { componente: { notIn: ["RECLASS", "GLS"] }, ...(stazioni ? { station: { in: stazioni } } : {}) }, _sum: { importo: true }, _count: { _all: true } });
   return r.map((x) => ({ mese: x.mesePaga, importo: Number(x._sum.importo ?? 0), righe: x._count._all })).sort((a, b) => b.mese.localeCompare(a.mese));
 }
 

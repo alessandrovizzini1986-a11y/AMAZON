@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { colonnaSalvata, fraseSalvata, fraseStima, scartoScritto, totaleConfrontabile, ultimoVero, type RigaStima } from "../src/app/(app)/costi/sintesi";
+import { colonnaSalvata, fraseNonLetti, fraseSalvata, fraseStima, scartoScritto, totaleConfrontabile, ultimoVero, type RigaStima } from "../src/app/(app)/costi/sintesi";
 import { fraseMalattia, nelPayroll } from "../src/app/(app)/personale-malattia/sintesi";
 import { fraseRotta, infoRotta } from "../src/app/(app)/personale-rotta/sintesi";
 import { leggiZtl, nonEFileZtl } from "@/domain/costi/fo";
@@ -27,6 +27,26 @@ describe("Costo del personale: di quanto abbiamo sbagliato la stima", () => {
     expect(scartoScritto(null, 100)).toBe("—");
     expect(scartoScritto(100, null)).toBe("—");
   });
+  it("una lettura non riuscita non diventa «non c'è»", () => {
+    expect(fraseStima(righe, "STD", "", { vero: true })).toBe("Somministrati: non riesco a leggere le fatture dell'agenzia, quindi non so di quanto avevamo sbagliato. Ricarica la pagina tra poco.");
+    expect(fraseStima([], "SIC", "DER1", { vero: true })).toContain("Dipendenti di DER1: non riesco a leggere la paga dei dipendenti");
+    const soloVero = [riga("2026-09", [null, 90000], [null, 40000])];
+    expect(fraseStima(soloVero, "STD", "", { stima: true })).toBe("Somministrati, settembre 2026: la fattura dell'agenzia è 90.000 €. Non riesco a leggere la stima di quel mese. Ricarica la pagina tra poco.");
+    // se la stima di quel mese c'è, un altro mese non letto non cambia la frase
+    expect(fraseStima(righe, "STD", "", { stima: true })).toBe(fraseStima(righe, "STD"));
+    expect(fraseNonLetti({ STD: {}, SIC: { stima: false, vero: false } })).toBeNull();
+    expect(fraseNonLetti({ STD: { stima: true, vero: true }, SIC: { vero: true } })).toBe("Non riesco a leggere le stime dei somministrati, le fatture dell'agenzia e la paga dei dipendenti, per questo qui quei numeri mancano. Ricarica la pagina tra poco.");
+  });
+  it("una stima senza una station lo dice accanto allo scarto", () => {
+    const r = riga("2026-11", [86000, 100000], [40000, 50000]);
+    r.STD.mancano = ["DLZ2"]; r.SIC.mancano = ["DLO2", "DLZ2"];
+    expect(fraseStima([r], "STD")).toMatch(/troppo bassa \(-14 %\), ma in quella stima mancava DLZ2\.$/);
+    expect(fraseStima([r], "SIC")).toMatch(/troppo bassa \(-20 %\), ma in quella stima mancavano DLO2, DLZ2\.$/);
+  });
+  it("la nota della riga Totale resta fuori dalla striscia in basso", () => {
+    expect(pagina("costi/page.tsx")).toContain("<td>Totale<span data-quota");
+    expect(pagina("costi/fine-mese/page.tsx")).toContain("&& <> <span");
+  });
   it("il totale conta solo i mesi con tutti e due i numeri, e la quota solo se ogni mese ha il fatturato", () => {
     expect(totaleConfrontabile(righe, "STD")).toEqual({ mesi: 2, stima: 205000, vero: 200000, fatturato: null });
     expect(totaleConfrontabile(righe.slice(0, 2), "STD")).toEqual({ mesi: 1, stima: 95000, vero: 100000, fatturato: 400000 });
@@ -47,6 +67,11 @@ describe("Costi a fine mese: quanto fa la stima salvata", () => {
     expect(colonnaSalvata(senza)).toEqual({ totale: 6000, mancano: ["DLZ2"] });
     expect(fraseSalvata("2026-11", colonnaSalvata(senza), null, false)).toBe("Somministrati di novembre 2026: 6.000 € (senza DLZ2). Dipendenti: per novembre 2026 non trovo una stima salvata.");
     expect(fraseSalvata("2026-12", null, null, false)).toBe("Per dicembre 2026 non trovo una stima salvata.");
+  });
+  it("una stima non letta non è una stima che non c'è", () => {
+    expect(fraseSalvata("2026-11", undefined, undefined, false)).toBe("Non riesco a leggere le stime salvate di novembre 2026. Ricarica la pagina tra poco.");
+    expect(fraseSalvata("2026-11", undefined, colonnaSalvata(tutte), true)).toBe("Somministrati: non riesco a leggere la stima di novembre 2026. Ricarica la pagina tra poco. Busta dei dipendenti pagata il 27 novembre: 7.000 €.");
+    expect(fraseSalvata("2026-11", null, undefined, false)).toBe("Somministrati: per novembre 2026 non trovo una stima salvata. Dipendenti: non riesco a leggere la stima di novembre 2026. Ricarica la pagina tra poco.");
   });
 });
 
@@ -94,6 +119,8 @@ describe("Costo per rotta", () => {
       expect(posti, f).not.toContain(-1);
       expect(posti, f).toEqual([...posti].sort((a, b) => a - b));
       expect(t.match(/>Totale<\/td>/g)?.length, f).toBeGreaterThanOrEqual(2);
+      // chi non ha una station ha una riga sua: la tabella torna con il numero in testa
+      expect(t, f).toContain('|| "Senza station"}</td>');
     }
   });
 });

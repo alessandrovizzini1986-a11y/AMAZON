@@ -66,8 +66,9 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
   const pesoRotta = (v: number | null | undefined, b = baseTot) => fmtQuota(quota(v, b?.perRotta), PER_ROTTA);
   const medFT = mediana(filtrate.filter((r) => !r.pctPt && r.costoRotta != null).map((r) => r.costoRotta!));
   const medPT = mediana(filtrate.filter((r) => r.pctPt && r.costoRotta != null).map((r) => r.costoRotta!));
-  const perStation = useMemo(() => stations.map((s) => ({ s, ...somma(delPeriodo.filter((r) => r.station === s)) })).sort((a, b) => (b.costoRotta ?? 0) - (a.costoRotta ?? 0)), [delPeriodo, stations]);
-  const totStation = somma(delPeriodo.filter((r) => r.station));
+  // chi non ha una station ha una riga sua, in fondo: così il totale della tabella è lo stesso dei numeri in testa
+  const perStation = useMemo(() => [...stations, ...(delPeriodo.some((r) => !r.station) ? [""] : [])].map((s) => ({ s, ...somma(delPeriodo.filter((r) => (r.station || "") === s)) })).sort((a, b) => Number(!a.s) - Number(!b.s) || (b.costoRotta ?? 0) - (a.costoRotta ?? 0)), [delPeriodo, stations]);
+  const totStation = somma(delPeriodo);
   const stimate = filtrate.filter((r) => r.rotteStimate).length;
   const inTabella = tipo ? ordinate.filter((r) => (tipo === "PT" ? !!r.pctPt : !r.pctPt)) : ordinate;
   const totTabella = somma(inTabella);
@@ -89,7 +90,7 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
     ], ordinate.map((r) => [r.nome, r.matr, r.station, r.fonte === "payroll" ? "payroll" : r.fonte === "buste" ? "buste (stima)" : "payroll + buste", r.pctPt || 100, r.mese, r.costo, r.rotte, r.rotteStimate ? "SI" : "", r.ggMalattia, r.ggInfortunio, r.ggAltre, r.ggFerieRol, r.costoRotta, r.costoRottaSenzaAssenze, r.costoAssenze]));
     tabella(wb.addWorksheet("Station"), "Station", [
       { name: "Station" }, { name: "Driver" }, { name: "Costo €", numFmt: e }, { name: "Rotte" }, { name: "Costo per rotta €", numFmt: e }, { name: "Senza assenze €", numFmt: e }, { name: "Costo delle assenze €", numFmt: e }, { name: "Rotte perse %", numFmt: "0.0%" },
-    ], perStation.map((s) => [s.s, s.driver, s.costo, s.rotte, s.costoRotta, s.senza, s.ass, s.perse]));
+    ], perStation.map((s) => [s.s || "Senza station", s.driver, s.costo, s.rotte, s.costoRotta, s.senza, s.ass, s.perse]));
     await scarica(wb, `Costo_per_rotta_${mese === "TUTTI" ? "tutti" : mese}${station ? `_${station}` : ""}.xlsx`);
   };
 
@@ -147,13 +148,13 @@ export function RottaClient({ compatte, mesi, mesiPayroll, mesiBuste, esclusi, f
       </div>
 
       <section className="card flex flex-col gap-2 p-4">
-        <h2 className="text-base font-semibold">Per station<Guida {...{ cosa: "Costo, rotte e costo per rotta dei driver SIC station per station, dalla più cara. Cliccando una riga filtri l'elenco dei driver.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo per rotta = costo dei driver della station diviso le loro rotte. Senza assenze = costo diviso rotte più giorni di assenza. Rotte perse = giorni di assenza diviso rotte più giorni di assenza. In piccolo: sotto il costo, il peso sul fatturato Amazon della DS negli stessi mesi (imponibile delle fatture); sotto costo per rotta e senza assenze, il peso sul fatturato per rotta della DS (fatturato diviso le rotte fatturate, contate come in Fatturato e nel Cruscotto); sotto il costo delle assenze, la quota sul costo della station. Se un mese non è fatturato, o la station non è una DS, la percentuale sul fatturato non c'è.", perche: "Dice in quali station una rotta costa di più e quanto dipende dalle assenze." }} /></h2>
+        <h2 className="text-base font-semibold">Per station<Guida {...{ cosa: "Costo, rotte e costo per rotta dei driver SIC station per station, dalla più cara. Cliccando una riga filtri l'elenco dei driver.", da: "Il costo viene dal report payroll \"Costi del personale PS\" e, nei mesi in cui manca, dalle buste paga (LUL). Rotte e assenze vengono dal calendario presenze delle buste.", come: "Costo per rotta = costo dei driver della station diviso le loro rotte. Senza assenze = costo diviso rotte più giorni di assenza. Rotte perse = giorni di assenza diviso rotte più giorni di assenza. In piccolo: sotto il costo, il peso sul fatturato Amazon della DS negli stessi mesi (imponibile delle fatture); sotto costo per rotta e senza assenze, il peso sul fatturato per rotta della DS (fatturato diviso le rotte fatturate, contate come in Fatturato e nel Cruscotto); sotto il costo delle assenze, la quota sul costo della station. Se un mese non è fatturato, o la station non è una DS, la percentuale sul fatturato non c'è. I driver che nel payroll non hanno una station sono nella riga «Senza station».", perche: "Dice in quali station una rotta costa di più e quanto dipende dalle assenze." }} /></h2>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr><th className={th}>Station</th><th className={thn}>Driver</th><th className={thn}>Costo</th><th className={thn}>Rotte</th><th className={thn}>Costo per rotta</th><th className={thn}>Senza assenze</th><th className={thn}>Costo delle assenze</th><th className={thn}>Rotte perse</th></tr></thead>
           <tbody>{perStation.map((s) => (
-            <tr key={s.s} className={`cursor-pointer hover:bg-slate-50 ${station === s.s ? "bg-brand-light" : ""}`} onClick={() => setStation(station === s.s ? "" : s.s)}>
-              <td className={td + " font-medium"}>{s.s}</td><td className={tdn}>{s.driver}</td><td className={tdn}>{eur(s.costo)}<Quota valore={s.costo} base={base(s.s)?.fatturato} su="del fatturato" className="block" /></td><td className={tdn}>{s.rotte}</td>
-              <td className={tdn + " font-semibold"}>{s.costoRotta != null ? eur(s.costoRotta) : "—"}<Quota valore={s.costoRotta} base={base(s.s)?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{s.senza != null ? eur(s.senza) : "—"}<Quota valore={s.senza} base={base(s.s)?.perRotta} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{eur(s.ass)}<Quota valore={s.ass || null} base={s.costo} su="del costo" className="block" /></td><td className={tdn}>{Math.round(s.perse * 100)}%</td>
+            <tr key={s.s} className={s.s ? `cursor-pointer hover:bg-slate-50 ${station === s.s ? "bg-brand-light" : ""}` : ""} onClick={s.s ? () => setStation(station === s.s ? "" : s.s) : undefined}>
+              <td className={td + " font-medium"}>{s.s || "Senza station"}</td><td className={tdn}>{s.driver}</td><td className={tdn}>{eur(s.costo)}<Quota valore={s.costo} base={s.s ? base(s.s)?.fatturato : null} su="del fatturato" className="block" /></td><td className={tdn}>{s.rotte}</td>
+              <td className={tdn + " font-semibold"}>{s.costoRotta != null ? eur(s.costoRotta) : "—"}<Quota valore={s.costoRotta} base={s.s ? base(s.s)?.perRotta : null} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{s.senza != null ? eur(s.senza) : "—"}<Quota valore={s.senza} base={s.s ? base(s.s)?.perRotta : null} su="del fatt. per rotta" className="block" /></td><td className={tdn}>{eur(s.ass)}<Quota valore={s.ass || null} base={s.costo} su="del costo" className="block" /></td><td className={tdn}>{Math.round(s.perse * 100)}%</td>
             </tr>
           ))}</tbody>
           <tfoot><tr className="font-semibold">
