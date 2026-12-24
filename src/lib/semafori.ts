@@ -19,6 +19,7 @@ import { datiOreAdecco } from "@/lib/personale/oreAdecco";
 import { scadenzeMezzi } from "@/lib/flotta/scadenze";
 import { giorniA, NOME_SCADENZA } from "@/domain/flotta/scadenze";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
+import { finestraRolExf } from "@/domain/personale/buste";
 import { righe as righeCompliance, oggiRoma } from "@/lib/compliance/dati";
 import { chiaveCaso, statoPerChiave, type ControlloCaso } from "@/domain/casi";
 import { statiCasi } from "@/lib/casi";
@@ -190,8 +191,8 @@ export async function semafori(anno = Number(oggiRoma().slice(0, 4)), { soloAnno
     dettaglio: compliance ? `${compliance.length} documenti nel registro del ${anno}${(() => { const v = compliance.filter((r) => inValidazioneOltre(r, r.workflow, oggi)).length; return v ? `; ${v} caricati e ancora in validazione oltre la scadenza (non contano: solo da aspettare)` : ""; })()}` : "", href: "/compliance",
     copertura: compliance ? `${compliance.length} documenti nel registro del ${anno}` : undefined,
     guida: { cosa: "Documenti del registro Compliance oltre la scadenza del portale che mancano ancora.", da: "il registro Compliance del sito", come: "Scadenza del portale passata e documento non caricato o respinto. I caricati che aspettano la validazione di Amazon non contano: sono a parte nel dettaglio.", perche: "Amazon controlla il portale: un documento scaduto è una non conformità." } });
-  metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : rolExf === null ? 0 : null,
-    dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
+  metti({ id: "rolexf", gruppo: "Persone", titolo: "ROL ed ex festività da far godere", casi: rolExf ? rolExf.totali.persone : finestraRolExf(oggi) ? null : 0,
+    dettaglio: rolExf ? `entro il ${rolExf.scadenza.split("-").reverse().join("/")}: valore ${euro(rolExf.totali.valore)}` : finestraRolExf(oggi) ? "non sono riuscito a leggere i saldi" : "fuori dal periodo dicembre–marzo: niente da fare ora", href: "/personale-buste?scheda=ferie",
     guida: { cosa: "Persone che hanno ancora ROL o ex festività dell'anno da godere entro il 31 marzo.", da: "i saldi in busta, aggiornati con il tracking", come: "Residuo dell'anno meno il goduto; il valore usa il costo orario della persona.", perche: "Quello che resta al 31 marzo va pagato in busta." } });
   const INCROCI = "l'organico HR (ultimo file) incrociato con telefoni, SIM e anagrafica dei costi";
   metti({ id: "ritiro", gruppo: "Persone", titolo: "Telefoni e SIM a nome di chi è uscito", casi: incroci ? incroci.daRitirare.length : null, grave: true,

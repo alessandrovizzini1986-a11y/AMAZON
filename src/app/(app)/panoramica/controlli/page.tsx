@@ -4,6 +4,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
 import { BarreClassifica, BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
+import { fraseDecisioni } from "@/domain/coda";
 import { eur, ggmm, meseCorto, num, ora } from "../comune";
 
 export const dynamic = "force-dynamic";
@@ -47,8 +48,8 @@ export default async function PanoramicaControlliPage() {
         <NumeroGrande etichetta="Soldi in gioco nei controlli" valore={liv ? eur(soldi) : null} info={liv ? { stato: "stima", periodo: "casi aperti", fonte: "Controlli" } : { stato: "mancante" }}
           sotto={conSoldi.length ? <>Il più grande: {conSoldi[0].titolo}</> : liv ? "Nessun controllo aperto ha un importo calcolabile." : undefined} href="/home" vai="Apri le decisioni di oggi"
           guida={<Guida cosa="La somma degli importi in gioco nei controlli aperti: pagati in più, da recuperare, da contestare." da="Controlli" come="Solo i controlli che sanno calcolare un importo; gli altri non entrano nella somma." perche="Mette in ordine le cose da fare per quanto valgono." />} />
-        <NumeroGrande etichetta="Decisioni che aspettano te" valore={c.decisioni ? num(c.decisioni.totale) : null} info={c.decisioni ? { stato: "definitivo", periodo: "oggi", fonte: "Da fare" } : { stato: "mancante" }}
-          sotto={c.decisioni ? <>{num(c.decisioni.urgenti)} urgenti · ci sono dentro anche i controlli aperti</> : undefined} href="/home" vai="Apri Da fare"
+        <NumeroGrande etichetta="Decisioni che aspettano te" valore={c.decisioni ? num(c.decisioni.totale) : null} info={c.decisioni ? { stato: c.decisioni.nonLette.length ? "parziale" : "definitivo", periodo: "oggi", fonte: "Da fare" } : { stato: "mancante" }}
+          sotto={c.decisioni ? <>{num(c.decisioni.urgenti)} urgenti · ci sono dentro anche i controlli aperti{c.decisioni.nonLette.length > 0 && <>. {fraseDecisioni(c.decisioni)}</>}</> : undefined} href="/home" vai="Apri Da fare"
           guida={<Guida cosa="Le voci della coda delle decisioni di oggi." da="Da fare" come="Una voce per ogni caso: semafori, dati che mancano, eccezioni dei totali, anomalie, persone per le rotte, doppioni. I controlli rossi e gialli sono già compresi: non si sommano ai numeri qui accanto." perche="Sono le cose che non si sistemano da sole." />} />
         <NumeroGrande etichetta="Dati che mancano oltre la scadenza" valore={num(c.puntiCiechi)} info={c.puntiCiechi !== null ? { stato: "definitivo", periodo: "oggi", fonte: "Registro di completezza" } : { stato: "mancante" }}
           sotto={mancaOra.length ? <>Il più indietro: {mancaOra[0].nome}</> : c.puntiCiechi === 0 ? "Tutti i dati dovuti ci sono." : undefined} href="/caricamenti?sezione=registro" vai="Apri il Registro di completezza"
@@ -96,7 +97,7 @@ export default async function PanoramicaControlliPage() {
           </p>
         </Riquadro>
 
-        <Riquadro className="xl:col-span-2" domanda="Cosa devo decidere per primo?" risposta={c.coda.length ? "Le prime voci della coda di oggi, in ordine di gravità e di soldi in gioco." : "Niente da decidere, oggi."}
+        <Riquadro className="xl:col-span-2" domanda="Cosa devo decidere per primo?" risposta={[c.coda.length ? "Le prime voci della coda di oggi, in ordine di gravità e di soldi in gioco." : null, fraseDecisioni(c.decisioni)].filter(Boolean).join(" ")}
           guida={<Guida cosa="Le prime decisioni della coda di Da fare." da="Da fare" come="Ordine: gravità, scadenza passata, soldi in gioco, scadenza. Il sito propone, tu decidi." perche="È il punto da cui partire la mattina." />}
           approfondisci={[{ href: "/home", testo: "Tutte le decisioni" }]}>
           <ol className="flex flex-col">

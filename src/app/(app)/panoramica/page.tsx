@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
+import { fraseDecisioni } from "@/domain/coda";
 import { costiDaDisegnare, fraseAzienda, salute, ultimiPieni, variazionePct, type Salute } from "@/domain/panoramica";
 import { LineeMese, Scintilla, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
@@ -111,7 +112,8 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
           guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da="Dati Amazon" come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
         <NumeroGrande etichetta="Decisioni che aspettano te" valore={dec ? num(dec.totale) : null}
           variazione={dec && dec.urgenti > 0 ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-danger"><span aria-hidden className="inline-block h-2 w-2 rounded-full bg-danger" />{dec.urgenti} urgenti</span> : undefined}
-          sotto={dec?.prime.length ? <>La prima: {dec.prime[0].titolo}</> : dec ? "Niente da decidere." : "Dato non disponibile."} href="/home" vai="Apri Da fare"
+          info={dec?.nonLette.length ? { stato: "parziale", periodo: "oggi", fonte: "Da fare" } : undefined}
+          sotto={dec?.prime.length ? <>La prima: {dec.prime[0].titolo}{dec.nonLette.length > 0 && <>. {fraseDecisioni(dec)}</>}</> : fraseDecisioni(dec)} href="/home" vai="Apri Da fare"
           guida={<Guida cosa="Quante voci ha la coda delle decisioni di oggi, e quante sono urgenti." da="Da fare" come="Semafori rossi e gialli, dati che mancano, eccezioni dei totali, anomalie, persone per le rotte, doppioni: una voce per caso." perche="Sono le cose che non si sistemano da sole." />} />
       </div>
 

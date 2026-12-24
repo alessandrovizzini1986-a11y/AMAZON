@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { BottoniDecisione } from "@/components/BottoniDecisione";
 import type { CodaLetta } from "@/lib/coda";
-import { MAX_VOCI, GIORNI_NON_SERVE, NON_SERVE_PER_DECLASSARE, type VoceMostrata } from "@/domain/coda";
+import { MAX_VOCI, GIORNI_NON_SERVE, NON_SERVE_PER_DECLASSARE, NIENTE_NEI_CONTROLLI_FATTI, sonoSenzaDato, type VoceMostrata } from "@/domain/coda";
 
 const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const ETICHETTA = { alta: "Urgente", media: "Importante", bassa: "Quando puoi" } as const;
@@ -40,7 +40,7 @@ function Voce({ v, oggi }: { v: VoceMostrata; oggi: string }) {
  */
 export function CodaDecisioni({ oggi, c }: { oggi: string; c: CodaLetta }) {
   return (
-    <section aria-labelledby="decisioni-titolo" id="decisioni" data-tour="decisioni" className="scroll-mt-4">
+    <section aria-labelledby="decisioni-titolo" id="decisioni" data-tour="decisioni" className="scroll-mt-28">
       <h2 id="decisioni-titolo" className="mb-3 text-[19px] font-semibold">Decisioni di oggi {c.inVista.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{c.inVista.length + c.altre.length}</span>}
         <Guida cosa="Le cose che chiedono una tua decisione, ognuna con il contesto, chi la deve fare, entro quando, i soldi in gioco e cosa succede con ogni scelta."
           da="Quello che il sito sa già: semafori dei Controlli, registro di completezza (punti ciechi), Totali a confronto, anomalie per rotta, persone per le rotte, carico delle scadenze e doppioni."
@@ -48,11 +48,14 @@ export function CodaDecisioni({ oggi, c }: { oggi: string; c: CodaLetta }) {
           perche="Per partire ogni giorno da poche decisioni, le più importanti, invece che da tutte le pagine." />
       </h2>
       {c.nonLette.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere: {c.nonLette.join(", ")}. Le decisioni che vengono da lì non ci sono: riprova tra poco.</p>}
-      {c.inVista.length === 0 ? c.nonLette.length > 0 ? null : (
+      {c.inVista.length === 0 ? c.nonLette.length > 0 ? null : c.senzaDato > 0 ? (
+        <p className="rounded-control bg-surface px-4 py-3 text-sm">{NIENTE_NEI_CONTROLLI_FATTI}: <Link href="/controlli" className="text-brand underline">{sonoSenzaDato(c.senzaDato)}</Link>{c.parte.length ? ` (${c.parte.length} messe da parte)` : ""}.</p>
+      ) : (
         <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">✓ Niente da decidere oggi{c.parte.length ? ` (${c.parte.length} messe da parte)` : ""}.</p>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">{c.inVista.map((v) => <Voce key={v.chiave} v={v} oggi={oggi} />)}</div>
       )}
+      {c.senzaDato > 0 && (c.inVista.length > 0 || c.nonLette.length > 0) && <p className="mt-3 text-sm text-ink-muted">Dei controlli, <Link href="/controlli" className="underline">{sonoSenzaDato(c.senzaDato)}</Link>: lì non so se c&apos;è qualcosa da decidere.</p>}
       {c.altre.length > 0 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-sm font-semibold">Altre {c.altre.length} da decidere, meno urgenti</summary>

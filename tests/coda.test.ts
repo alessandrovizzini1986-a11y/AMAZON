@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coda, tipiDeclassati, unaVocePerBuco, MAX_VOCI, type Decisione, type VoceCoda } from "@/domain/coda";
+import { coda, controlliDellaCoda, fraseDecisioni, tipiDeclassati, unaVocePerBuco, MAX_VOCI, type Decisione, type VoceCoda } from "@/domain/coda";
 
 const voce = (x: Partial<VoceCoda> & { chiave: string }): VoceCoda => ({ tipo: "t", titolo: x.chiave, contesto: "", gravita: "media", impattoEuro: null, impattoTesto: "", scadenza: null, responsabile: "Ruolo", href: "/", opzioni: [], impronta: "1", ...x });
 const dec = (x: Partial<Decisione> & { chiave: string; azione: Decisione["azione"] }): Decisione => ({ tipo: "t", motivo: "m", finoAl: null, impronta: "1", creataIl: "2026-12-10T10:00:00Z", ...x });
@@ -53,6 +53,22 @@ describe("coda delle decisioni", () => {
   it("la riga «perché è qui» dice gravità, soldi e scadenza", () => {
     const r = coda([voce({ chiave: "x", impattoEuro: 1234, scadenza: "2026-12-10" })], [], OGGI);
     expect(r.inVista[0].perche).toBe("È qui per: gravità media · in gioco ≈ 1234 € · in ritardo di 5 giorni.");
+  });
+});
+
+describe("i controlli della coda e quelli senza dato", () => {
+  const c = (id: string, livello: "ok" | "guarda" | "rosso" | "nd", casi: number | null) => ({ id, livello, casi });
+  it("prende quelli con casi aperti e conta quelli senza dato, fuori quelli che arrivano da altre fonti", () => {
+    const r = controlliDellaCoda([c("forfait-2026", "rosso", 2), c("tariffe", "ok", 0), c("notti", "nd", null), c("assenze-2025", "nd", null), c("totali", "nd", null), c("std-scadenza", "guarda", 4)]);
+    expect(r.aperti.map((x) => x.id)).toEqual(["forfait-2026"]);
+    expect(r.senzaDato).toBe(2);
+  });
+  it("le panoramiche dicono «niente da decidere» solo se si è letto tutto", () => {
+    expect(fraseDecisioni({ totale: 0, nonLette: [], senzaDato: 0 })).toBe("Niente da decidere, oggi.");
+    expect(fraseDecisioni({ totale: 0, nonLette: [], senzaDato: 1 })).toBe("Nei controlli che ho potuto fare non c'è niente da decidere: uno è senza dato.");
+    expect(fraseDecisioni({ totale: 4, nonLette: ["i doppioni", "i totali tra le pagine"], senzaDato: 0 })).toBe("Le decisioni possono essere di più: non riesco a leggere i doppioni e i totali tra le pagine.");
+    expect(fraseDecisioni({ totale: 4, nonLette: [], senzaDato: 2 })).toBeNull();
+    expect(fraseDecisioni(null)).toMatch(/non riesco a leggerle/);
   });
 });
 

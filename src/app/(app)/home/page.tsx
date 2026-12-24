@@ -67,7 +67,7 @@ export default async function HomePage() {
   const nome = user.name.split(" ")[0];
   const coda = await codaLetta;
   const frase = rispostaDaFare({
-    decisioni: coda && { quante: coda.inVista.length + coda.altre.length, urgenti: [...coda.inVista, ...coda.altre].filter((v) => v.gravitaVera === "alta").length, nonLette: coda.nonLette },
+    decisioni: coda && { quante: coda.inVista.length + coda.altre.length, urgenti: [...coda.inVista, ...coda.altre].filter((v) => v.gravitaVera === "alta").length, nonLette: coda.nonLette, senzaDato: coda.senzaDato },
     lavoriAperti: aperti.length, lavoriNonLetti: nonLetti.length > 0, resta: chiusi.some((x) => x.resta.length > 0), avvisiUrgenti: avvisiVisti.filter((a) => a.grave).length,
   });
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
@@ -76,14 +76,14 @@ export default async function HomePage() {
     <div className="flex flex-col gap-8">
       <div>
         <PageHeader eyebrow={`Oggi · Da fare · ${oggi}`} title={`Ciao ${nome}, ecco cosa c'è da fare`} />
-        <p className="-mt-4 text-base font-semibold">{frase.map((x, i) => x.href ? <a key={i} href={x.href} className={`underline ${x.urgente ? "text-danger" : "text-brand"}`}>{x.testo}</a> : <span key={i} className={x.urgente ? "text-danger" : ""}>{x.testo}</span>)}</p>
+        <p className="-mt-4 text-base font-semibold">{frase.map((x, i) => x.href?.startsWith("/") ? <Link key={i} href={x.href} className="text-brand underline">{x.testo}</Link> : x.href ? <a key={i} href={x.href} className={`underline ${x.urgente ? "text-danger" : "text-brand"}`}>{x.testo}</a> : <span key={i} className={x.urgente ? "text-danger" : ""}>{x.testo}</span>)}</p>
       </div>
       {/* coda delle decisioni (prompt «sito intelligente», fase 4): prima di tutto, solo per il super admin; i dati mancanti
           sono voci della coda (punti ciechi), per questo qui non c'è l'avviso dei dati mancanti di Cruscotto e Controlli */}
       {coda && <CodaDecisioni oggi={giorno} c={coda} />}
 
       <section aria-labelledby="dafare" data-tour="dafare">
-        <h2 id="dafare" className="mb-3 text-[19px] font-semibold">Lavori di oggi, della settimana e del mese {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori di oggi, della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito, e si aggiorna da solo: giro del portale, file di GLS, fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti. Per i file di GLS si guardano solo gli ultimi 7 giorni di lavoro." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
+        <h2 id="dafare" className="mb-3 scroll-mt-28 text-[19px] font-semibold">Lavori di oggi, della settimana e del mese {aperti.length > 0 && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 align-middle text-xs font-semibold text-white">{aperti.length}</span>}<Guida cosa="I lavori di oggi, della settimana e del mese: quanti passi hai già fatto e qual è il prossimo." da="Quello che è già stato caricato nel sito, e si aggiorna da solo: giro del portale, file di GLS, fatture, presenze, Telepass e carburante, costi. Vedi solo i lavori delle pagine che usi." come="Per ogni lavoro si contano i passi obbligatori fatti sul totale; quelli facoltativi non contano. Il numero accanto al titolo è quanti lavori sono ancora aperti. Per i file di GLS si guardano solo gli ultimi 7 giorni di lavoro." perche="Per sapere da dove cominciare: «Vai» porta dritto al passo da fare." /></h2>
         {nonLetti.length > 0 && <p role="status" className="mb-3 rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Non riesco a leggere a che punto {nonLetti.length === 1 ? "è questo lavoro" : "sono questi lavori"}: {nonLetti.join(", ")}. Riprova tra poco.</p>}
         {lista.length === 0 ? nonLetti.length > 0 ? null : (
           <p className="rounded-control bg-surface px-4 py-3 text-sm text-ink-muted">Nessun lavoro a scadenza tra le pagine che usi.</p>
@@ -115,7 +115,7 @@ export default async function HomePage() {
 
       {avvisiVisti.length > 0 && (
         <section aria-labelledby="avvisi" data-tour="avvisi">
-          <h2 id="avvisi" className="mb-3 text-[19px] font-semibold">Avvisi<Guida cosa="Tre cose dei costi: una tariffa che sta per cambiare, l'anagrafica CDL che manca o ha più di 3 mesi, il file MOG di Adecco con più di 40 giorni." da="Costo del personale → Parametri: le tariffe, l'anagrafica CDL e il file MOG caricati nel sito." come="Si ricalcolano ogni volta che apri la pagina: rosso = urgente, giallo = da tenere d'occhio. L'anagrafica CDL vecchia, se vedi il lavoro «Chiusura costi», è il suo primo passo e qui non si ripete." perche="Per non scoprire una scadenza quando è già passata: «Apri» porta alla pagina dove si sistema." /></h2>
+          <h2 id="avvisi" className="mb-3 scroll-mt-28 text-[19px] font-semibold">Avvisi<Guida cosa="Tre cose dei costi: una tariffa che sta per cambiare, l'anagrafica CDL che manca o ha più di 3 mesi, il file MOG di Adecco con più di 40 giorni." da="Costo del personale → Parametri: le tariffe, l'anagrafica CDL e il file MOG caricati nel sito." come="Si ricalcolano ogni volta che apri la pagina: rosso = urgente, giallo = da tenere d'occhio. L'anagrafica CDL vecchia, se vedi il lavoro «Chiusura costi», è il suo primo passo e qui non si ripete." perche="Per non scoprire una scadenza quando è già passata: «Apri» porta alla pagina dove si sistema." /></h2>
           <ul className="flex flex-col gap-2">
             {avvisiVisti.map((a, i) => (
               <li key={i} className={`flex flex-wrap items-center justify-between gap-2 rounded-control px-4 py-3 text-sm ${a.grave ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>

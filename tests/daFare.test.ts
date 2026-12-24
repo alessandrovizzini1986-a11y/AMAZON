@@ -4,7 +4,7 @@ import { contoAvvisi } from "@/domain/notifiche";
 
 const base = { lavoriAperti: 0, lavoriNonLetti: false, resta: false, avvisiUrgenti: 0 };
 const frase = (x: Partial<Parameters<typeof rispostaDaFare>[0]>) => rispostaDaFare({ ...base, ...x }).map((p) => p.testo).join("");
-const dec = (quante: number, urgenti = 0, nonLette: string[] = []) => ({ quante, urgenti, nonLette });
+const dec = (quante: number, urgenti = 0, nonLette: string[] = [], senzaDato = 0) => ({ quante, urgenti, nonLette, senzaDato });
 
 describe("Da fare: la frase in testa", () => {
   it("al titolare dice decisioni, urgenti, lavori e avvisi, ognuno con il suo collegamento", () => {
@@ -22,6 +22,14 @@ describe("Da fare: la frase in testa", () => {
     expect(frase({ decisioni: dec(5) })).toBe("Hai 5 cose da decidere. Nessun lavoro aperto.");
     expect(frase({ avvisiUrgenti: 1 })).toBe("Hai un avviso urgente.");
     expect(frase({ resta: true })).toBe("I lavori sono fatti, ma resta qualcosa di aperto.");
+  });
+  it("un controllo senza dato non è un controllo a posto: «niente da decidere» non si dice", () => {
+    expect(frase({ decisioni: dec(0, 0, [], 3) })).toBe("Nessun lavoro aperto. Nei controlli che ho potuto fare non c'è niente da decidere: 3 sono senza dato.");
+    expect(frase({ decisioni: dec(0, 0, [], 1), lavoriAperti: 2 })).toBe("Hai 2 lavori aperti. Nei controlli che ho potuto fare non c'è niente da decidere: uno è senza dato.");
+    expect(rispostaDaFare({ ...base, decisioni: dec(0, 0, [], 3) }).flatMap((p) => p.href ?? [])).toEqual(["/controlli"]);
+    // con una fonte non letta basta quella frase, e accanto a un avviso urgente nessuno zero
+    expect(frase({ decisioni: dec(0, 0, ["i doppioni"], 3) })).not.toContain("niente da decidere");
+    expect(frase({ decisioni: dec(0, 0, [], 3), avvisiUrgenti: 1 })).toBe("Hai un avviso urgente.");
   });
   it("quello che non si è letto si dice e non diventa zero", () => {
     const senzaCoda = rispostaDaFare({ ...base, decisioni: null, lavoriAperti: 2 });

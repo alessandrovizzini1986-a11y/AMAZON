@@ -169,6 +169,16 @@ export function responsabili(righe: string[]): Partial<Record<IdDominio, string>
 }
 
 /** `mai` = il sito non ha mai ricevuto questo dato: manca da sempre, non da un mese preciso. */
+/** I dati la cui pagina sa aprirsi sul mese che manca (`?mese=`): senza, un buco del mese scorso aprirebbe il mese in corso. */
+const APRE_IL_MESE = new Set<IdDominio>(["telematica", "presenze-sic", "presenze-std"]);
+/** Dove si rimedia a un dato che manca, sul mese che manca se la pagina lo legge. */
+export function hrefBuco(id: IdDominio, mese?: string | null): string {
+  const { href } = DOMINIO[id];
+  if (!mese || !APRE_IL_MESE.has(id)) return href;
+  const [pagina, ancora] = href.split("#");
+  return `${pagina}?mese=${mese}${ancora ? `#${ancora}` : ""}`;
+}
+
 export type RigaRegistro = { dominio: IdDominio; station: string; celle: Record<string, Cella>; mancaDal: string | null; mai: boolean };
 
 /** Punti ciechi: righe (dato × station) con almeno un mese mancante. Zero problemi solo se zero punti ciechi. */
