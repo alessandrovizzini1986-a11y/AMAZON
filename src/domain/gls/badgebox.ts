@@ -116,12 +116,6 @@ export function controlloBadgebox(griglia: PersonaGrigliaGls[], anag: PersonaAna
   return out.sort((a, b) => Number(b.maiTimbra) - Number(a.maiTimbra) || b.giorniSenzaTimbratura.length - a.giorniSenzaTimbratura.length || Math.abs(b.scarto) - Math.abs(a.scarto));
 }
 
-/**
- * Quante persone questo controllo segnala e la Verifica giorno per giorno no: più di `soglia` ore di scarto nel mese, o
- * timbrano nel gruppo GLS senza essere nel file presenze. Servono alla risposta in testa alla Verifica GLS.
- */
-export const soloNelBadgebox = (e: EsitoBadgebox[], soglia = 8) => e.filter((x) => x.nonNelFile || Math.abs(x.scarto) > soglia).length;
-
 export function riepilogoBadgebox(e: EsitoBadgebox[], soglia = 8) {
   const mai = e.filter((x) => x.maiTimbra);
   const senza = e.filter((x) => x.giorniSenzaTimbratura.length);

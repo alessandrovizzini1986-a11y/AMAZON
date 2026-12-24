@@ -63,6 +63,16 @@ export function ztlDelMese(permessi: PermessoZtl[], mese: string) {
   return { permessi: r.length, importo: Math.round(r.reduce((s, p) => s + (p.importo ?? 0), 0) * 100) / 100, senzaImporto: permessi.filter((p) => p.richiesta?.startsWith(mese) && !(p.importo && p.importo > 0)).length };
 }
 
+/** I permessi ZTL come li dà il sito: null = il file non c'è, "non-letto" = la lettura non è riuscita (non vuol dire che manca). */
+export type ZtlSito = { nome: string; permessi: PermessoZtl[] } | null | "non-letto";
+/** La riga dello ZTL in Costi a fine mese. `altrove` = il file si carica in Telepass del mese, non nella zona della pagina. */
+export function fraseZtl(ztl: ZtlSito, mese: string, altrove: boolean): string {
+  if (ztl === "non-letto") return "non riesco a leggere i permessi salvati, e il foglio F.O. uscirebbe senza. Premi di nuovo «Calcola costi»";
+  if (!ztl) return altrove ? "il file TARGHE_ZTL non c'è ancora" : "carica il file TARGHE_ZTL qui sotto (resta salvato)";
+  const z = ztlDelMese(ztl.permessi, mese);
+  return `${z.permessi === 1 ? "1 permesso richiesto" : `${z.permessi} permessi richiesti`} nel mese = ${z.importo.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € (${ztl.nome})`;
+}
+
 /** Lettura del file TARGHE_ZTL (foglio con intestazione ZTL, TARGA, DATA RICHIESTA, DAL, AL, NOTE). */
 export function leggiZtl(righe: unknown[][]): PermessoZtl[] {
   const t = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());

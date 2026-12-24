@@ -35,7 +35,7 @@ import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme, payrollConserva
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
 
 type Props = {
-  mese: string; fineMese: string; canRun: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean; /** può aprire la Verifica GLS, dove si controlla chi timbra: se no il controllo resta qui */ puoVerifica: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
+  mese: string; fineMese: string; canRun: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean; /** può aprire la Verifica GLS, dove si controlla chi timbra: se no il controllo resta qui */ puoVerifica: boolean; /** può aprire Consuntivo, dove si carica il payroll: se no lo trascina qui */ puoConsuntivo: boolean; payrollSalvato: { righe: RigaPayroll[]; dipendenti: number } | null; tariffe: ValorePerData[]; parametri: ValorePerData[]; festivi: Festivo[];
   tariffeStd: TariffeStd | null; meseTariffe: string | null;
   /** fattura open book GLS stimata del mese (Conto economico); null se mancano i costi GLS salvati del mese prima */
   fatturaOb: number | null;
@@ -272,7 +272,7 @@ export function GlsClient(p: Props) {
           <Semaforo ok={p.fo.autostrade !== null} warn>Telepass di {it(p.mese)} {p.fo.autostrade !== null ? `— ${eur(p.fo.autostrade)} €${pesoTesto(p.fo.autostrade, p.fatturaOb)}` : "non elaborato"}</Semaforo>
           <Semaforo ok={p.fatturaOb !== null} warn>Fattura open book GLS stimata di {it(p.mese)} {p.fatturaOb !== null ? `— ${eur(p.fatturaOb)} €: è la base delle percentuali «della fattura» della pagina` : "— mancano i costi GLS salvati del mese prima: niente percentuali sulla fattura"}</Semaforo>
           {!p.puoVerifica && <Semaforo ok={!!bb} warn>{NOME_BADGEBOX} {bb ? `— ${bb.nome}` : "(facoltativo: controllo di chi timbra)"}</Semaforo>}
-          <Semaforo ok={!!pay} warn>Payroll del mese {pay ? `— ${pay.nome}` : <>(facoltativo: se c&apos;è, la busta vera sostituisce la stima; si carica in <Link className="underline" href="/costi/consuntivo#carica">Consuntivo</Link>, che salva insieme Amazon e GLS)</>}</Semaforo>
+          <Semaforo ok={!!pay} warn>Payroll del mese {pay ? `— ${pay.nome}` : <>(facoltativo: se c&apos;è, la busta vera sostituisce la stima; {p.puoConsuntivo ? <>si carica in <Link className="underline" href="/costi/consuntivo#carica">Consuntivo</Link>, che salva insieme Amazon e GLS</> : "si trascina qui sotto"})</>}</Semaforo>
         </ul>
         {p.puoVerifica && <p className="mt-3 text-sm">Chi timbra e chi no: <Link className="font-semibold text-brand underline" href="/presenze/gls">Verifica presenze GLS</Link>, con l&apos;export {NOME_BADGEBOX} e la tabella da mandare alla sede.</p>}
         {ripresa.cerco && !(presM && presP) && <p className="mt-2 text-sm text-ink-muted" role="status">Cerco i file presenze tra quelli già caricati…</p>}
@@ -281,7 +281,7 @@ export function GlsClient(p: Props) {
       </section>
 
       <Dropzone compatta riservato titolo="File GLS del mese" tipi={p.puoVerifica ? ["gls-mese", "cdl", "payroll"] : ["gls-mese", "cdl", "payroll", "badgebox-gls"]} nonApribili={[...(p.puoFile ? [] : ["file-gls"]), ...(p.puoVerifica ? [] : ["gls-verifica"])]} aiuto="costi.gls.file" multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>{!p.puoVerifica && <>, l&apos;export <b>{NOME_BADGEBOX}</b></>}. Il tipo si riconosce dal contenuto. I <b>Costi del personale</b> si caricano in Consuntivo, che salva anche la parte GLS: qui servono solo se quel mese lì non è stato caricato.</>} />
+        testo={<>Trascina qui insieme: <b>presenze Castel Maggiore</b> di {it(p.mese)} e {it(mPrec)}, il <b>DB_CDL_base</b>{!p.puoVerifica && <>, l&apos;export <b>{NOME_BADGEBOX}</b></>}{!p.puoConsuntivo && <> e, se c&apos;è, il file dei <b>Costi del personale</b></>}. Il tipo si riconosce dal contenuto.{p.puoConsuntivo && <> I <b>Costi del personale</b> si caricano in Consuntivo, che salva anche la parte GLS: qui servono solo se quel mese lì non è stato caricato.</>}</>} />
       {msg.length > 0 && <ul ref={rifEsito} tabIndex={-1} className="scroll-mt-28 text-sm text-ink-muted outline-none [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
       {domanda && (
         <div ref={rifDomanda} tabIndex={-1} className="flex scroll-mt-28 flex-col gap-2 rounded-control border-2 border-warn bg-warn-soft px-4 py-3 text-sm outline-none [overflow-wrap:anywhere]">

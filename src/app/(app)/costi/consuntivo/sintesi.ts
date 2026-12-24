@@ -31,6 +31,9 @@ export function esitoPayroll(x: PartiPayroll, mesePaga: string): string {
   return `Costi del personale ${m}: Amazon salvato, ${eur(amazon.totale)} €. Nel file non c'è nessuna riga di GLS: quella parte resta com'era.`;
 }
 
-/** Amazon è entrato e GLS no: si dice che cosa è già salvato e che si può premere di nuovo lo stesso pulsante. */
+/**
+ * Il salvataggio di GLS si è interrotto: si dice che cosa è già salvato e che si può premere di nuovo lo stesso pulsante. Il
+ * primo blocco toglie il mese prima di riscriverlo, quindi quello che c'era può non esserci più, o esserci solo in parte.
+ */
 export const parteGlsNonSalvata = (mesePaga: string, amazonSalvato: boolean, perche: string) =>
-  `${amazonSalvato ? `La parte Amazon di ${it(mesePaga)} è salvata, quella GLS no` : `La parte GLS di ${it(mesePaga)} non è salvata`}: ${perche.replace(/\.$/, "")}. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.`;
+  `${amazonSalvato ? `La parte Amazon di ${it(mesePaga)} è salvata, quella GLS no` : `La parte GLS di ${it(mesePaga)} non è salvata`}: ${perche.replace(/\.$/, "")}. Per quel mese il payroll di GLS adesso può essere vuoto o a metà: non usare Costi GLS finché non è salvato. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.`;

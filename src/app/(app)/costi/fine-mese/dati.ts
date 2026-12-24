@@ -1,12 +1,13 @@
 import "server-only";
-import { mezziConCanoneFO, noleggiFO } from "@/domain/costi/fo";
+import { mezziConCanoneFO, noleggiFO, type ZtlSito } from "@/domain/costi/fo";
 import { calcolaForecast } from "../../fatture-amazon/forecast/dati";
-import { permessiZtl } from "../../carburante-telepass/dati";
+import { leggiPermessiZtl } from "../../carburante-telepass/dati";
 import { anagraficaRighe, contrattiMog, datiFO, oggiIso, variazioniMog } from "../dati";
 
-/** Del file ZTL salvato servono solo i permessi chiesti nel mese (è quello che conta ztlDelMese). Null = il file non c'è, o non si legge. */
-export async function ztlDelSito(mese: string) {
-  const ztl = await permessiZtl();
+/** Del file ZTL salvato servono solo i permessi chiesti nel mese (è quello che conta ztlDelMese). Null = il file non c'è; "non-letto" = non lo so. */
+export async function ztlDelSito(mese: string): Promise<ZtlSito> {
+  const ztl = await leggiPermessiZtl().catch(() => "non-letto" as const);
+  if (ztl === "non-letto") return ztl;
   return ztl && { nome: ztl.nome, permessi: ztl.permessi.filter((x) => x.richiesta?.startsWith(mese)) };
 }
 

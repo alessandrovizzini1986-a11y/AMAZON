@@ -5,7 +5,7 @@ import { Guida } from "@/components/Guida";
 import { Dropzone } from "@/components/Dropzone";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, type PresenzeGls } from "@/domain/gls/presenze";
-import { controlloBadgebox, isBadgebox, leggiBadgebox, NOME_BADGEBOX, soloNelBadgebox } from "@/domain/gls/badgebox";
+import { controlloBadgebox, isBadgebox, leggiBadgebox, NOME_BADGEBOX } from "@/domain/gls/badgebox";
 import { ControlloBadgebox } from "@/components/gls/ControlloBadgebox";
 import { giorniGls, type EsitoMalattiaGls } from "@/domain/gls/malattia";
 import { fraseCertificato } from "@/domain/personale/malattiaTracking";
@@ -197,7 +197,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
   const nLog = copLog && fino ? notaLog(copLog, fino) : null;
   const risposta = esito && fino && rispostaVerificaGls({
     righe: esito.richieste.length, persone: new Set(esito.richieste.map((r) => r.cf)).size, fino, presenzeFinoAl: lavorati[lavorati.length - 1] ?? null, superato: nonAperti.some((x) => x.presenze),
-    log: copLog, conTimbrature: esito.conTimbrature, badgebox: badgebox ? soloNelBadgebox(badgebox) : "no", conOrari: esito.conZucchetti && f.zucchetti!.dati.persone.some((p) => Object.keys(p.giorni).length > 0),
+    log: copLog, conTimbrature: esito.conTimbrature, badgebox: badgebox ? badgebox.length : "no", conOrari: esito.conZucchetti && f.zucchetti!.dati.persone.some((p) => Object.keys(p.giorni).length > 0),
     malattia: mal.stato === "ok" && mal.esito ? mal.esito : mal.stato === "negato" || mal.stato === "errore" ? "no" : "attesa",
   });
 

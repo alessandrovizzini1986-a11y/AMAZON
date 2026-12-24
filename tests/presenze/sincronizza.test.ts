@@ -86,6 +86,15 @@ describe("tracking ritrascinato dalle pagine dei Costi (solo i tracking del mese
     expect(mondo.sito.get("x")!.tolto).toBeUndefined();
     expect(mondo.qui.has("x")).toBe(true);
   });
+  it("un file del sito che non si scarica si dice (nonLetti): la pagina non deve scrivere che manca", async () => {
+    mondo.sito.set("y", sulSito("y"));
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 500 }));
+    expect(await sincronizza({ solo: SOLO })).toMatchObject({ scaricati: 0, nonLetti: true, errore: expect.stringContaining("y.xlsx") });
+    vi.stubGlobal("indexedDB", undefined);
+    expect((await sincronizza({ solo: SOLO })).nonLetti).toBe(true);
+    vi.stubGlobal("indexedDB", {}); mondo.sito.clear();
+    expect((await sincronizza({ solo: SOLO })).nonLetti).toBeUndefined();
+  });
   it("due richieste senza file nuovi condividono la stessa sincronizzazione", async () => {
     await Promise.all([sincronizza({ solo: SOLO }), sincronizza({ solo: SOLO })]);
     expect(mondo.elenchi).toBe(1);

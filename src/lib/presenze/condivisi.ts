@@ -11,9 +11,9 @@ import { fileDiOperations } from "@/domain/presenze/operations";
 import { comprimi, comprimibile, decomprimi } from "@/lib/compressione";
 
 export type SulSito = { hash: string; nome: string; caricatoDa: string; caricatoIl: string; scadeIl: string };
-export type EsitoSync = { scaricati: number; caricati: number; tolti: number; sito: SulSito[]; errore?: string; /** file appena trascinati che il sito non ha preso (tolti a mano dall'ufficio): nomi */ rifiutati?: string[]; /** chi è entrato può mettere file sul sito (assente = il sito non ha risposto) */ puoCaricare?: boolean };
+export type EsitoSync = { scaricati: number; caricati: number; tolti: number; sito: SulSito[]; errore?: string; /** file appena trascinati che il sito non ha preso (tolti a mano dall'ufficio): nomi */ rifiutati?: string[]; /** chi è entrato può mettere file sul sito (assente = il sito non ha risposto) */ puoCaricare?: boolean; /** il sito non si è letto, o un suo file non si è scaricato: quello che manca su questo PC può esserci di là */ nonLetti?: boolean };
 
-const vuoto = (errore: string): EsitoSync => ({ scaricati: 0, caricati: 0, tolti: 0, sito: [], errore });
+const vuoto = (errore: string): EsitoSync => ({ scaricati: 0, caricati: 0, tolti: 0, sito: [], errore, nonLetti: true });
 const schede = (file: { hash: string; nome: string; caricatoDa: string; caricatoIl: string; scadeIl: string }[]): SulSito[] =>
   file.map(({ hash, nome, caricatoDa, caricatoIl, scadeIl }) => ({ hash, nome, caricatoDa, caricatoIl, scadeIl }));
 
@@ -84,6 +84,7 @@ async function esegui(progress?: (msg: string) => void, solo?: SoloCondivisi, ap
       esito.scaricati++;
     } catch (e) {
       esito.errore = `${f.nome}: ${e instanceof Error ? e.message : "non scaricato"}`;
+      esito.nonLetti = true;
     }
   }
 

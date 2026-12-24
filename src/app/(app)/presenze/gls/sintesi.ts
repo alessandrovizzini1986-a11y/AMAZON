@@ -46,8 +46,9 @@ export function rispostaVerificaGls(x: {
   /** lo Zucchetti è del mese giusto e ha degli orari scritti */ conOrari: boolean;
   /** «no» = il confronto non si è potuto fare */ malattia: "attesa" | "no" | CoperturaCertificati;
   /**
-   * il controllo Badgebox sul mese intero (`soloNelBadgebox`): quante persone segnala che le righe giorno per giorno non
-   * dicono. «no» = le timbrature ci sono ma quel controllo non si è potuto fare; senza timbrature non si passa
+   * quante persone ha la tabella Badgebox per la sede (`controlloBadgebox`), tutte: conta il mese intero, le timbrature come
+   * sono e le ore scritte dall'app, quindi può segnalare giorni che le righe giorno per giorno danno per buoni.
+   * «no» = le timbrature ci sono ma quel controllo non si è potuto fare; senza timbrature non si passa
    */ badgebox?: number | "no";
   /** c'è un file presenze più recente che non si è aperto: la risposta è su quello di prima */ superato?: boolean;
 }): RispostaGls {

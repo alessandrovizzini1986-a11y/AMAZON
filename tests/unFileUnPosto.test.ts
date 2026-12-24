@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { bottonePayroll, esitoPayroll, parteGlsNonSalvata, righePayroll, type PartiPayroll } from "@/app/(app)/costi/consuntivo/sintesi";
 import { rispostaVerificaGls } from "@/app/(app)/presenze/gls/sintesi";
 import { firmaTracking, statoTracking } from "@/domain/costi/trackingArchivio";
-import { soloNelBadgebox, type EsitoBadgebox } from "@/domain/gls/badgebox";
+import { controlloBadgebox, type Badgebox } from "@/domain/gls/badgebox";
+import type { PersonaGrigliaGls } from "@/domain/gls/presenze";
+import { verificaGls, type GiornoGls, type Timbratura } from "@/domain/gls/verifica";
+import { fraseZtl } from "@/domain/costi/fo";
 import { STATIONS_COSTI } from "@/domain/costi/festivi";
 import { STATION_ORDINE } from "@/lib/costi/stimaPersonale";
 
@@ -34,7 +37,7 @@ describe("payroll: un caricamento solo salva Amazon e GLS", () => {
     expect(c).toMatch(/for \(let i = 0; i < gls\.length; i \+= 4000\)[^\n]*salvaPayrollGls\(\{ mese: m,/); // GLS: zero righe = nessuna chiamata, e il mese è quello dell'anteprima
   });
   it("se GLS non si salva si legge che cosa è già entrato", () => {
-    expect(parteGlsNonSalvata("2031-03", true, "connessione persa.")).toBe("La parte Amazon di 03/2031 è salvata, quella GLS no: connessione persa. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.");
+    expect(parteGlsNonSalvata("2031-03", true, "connessione persa.")).toBe("La parte Amazon di 03/2031 è salvata, quella GLS no: connessione persa. Per quel mese il payroll di GLS adesso può essere vuoto o a metà: non usare Costi GLS finché non è salvato. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.");
     expect(parteGlsNonSalvata("2031-03", false, "x")).toMatch(/^La parte GLS di 03\/2031 non è salvata: x\./);
   });
   it("il titolo della zona non cambia, e nessuno chiede più di ricaricare il file in Costi GLS", () => {
@@ -63,6 +66,28 @@ describe("tracking nei Costi: lo stato e il collegamento, non una seconda zona",
     expect(firmaTracking(tutti)).toBe(firmaTracking([...tutti].reverse()));
     expect(firmaTracking(tutti)).not.toBe(firmaTracking([{ ...tutti[0], hash: "versione nuova" }, ...tutti.slice(1)]));
   });
+  it("se i file del sito non si sono letti tutti non si dice che mancano: si dice che non si è riusciti a leggerli", () => {
+    const x = statoTracking([], STATIONS_COSTI, true);
+    expect(x).toMatchObject({ ci: 0, incerto: true, frase: "Tracking: ne vedo 0 su 14, ma non sono riuscito a leggere tutti i file del sito. Gli altri possono esserci già: ricarica la pagina" });
+    expect(statoTracking(tutti.slice(1), STATIONS_COSTI, true).frase).not.toMatch(/manca|nessuno/);
+    // se ci sono tutti l'errore è su altro
+    expect(statoTracking(tutti, STATIONS_COSTI, true)).toMatchObject({ incerto: false, frase: "Tracking 14 su 14: ci sono tutti" });
+    expect(statoTracking([], STATIONS_COSTI).incerto).toBe(false);
+    expect(leggi("src/app/(app)/costi/fine-mese/FineMeseClient.tsx")).toContain("statoTracking(archivio, STATIONS_COSTI, nonLetti)");
+    expect(leggi("src/app/(app)/costi/meta-mese/MetaMeseClient.tsx")).toContain("statoTracking(archivio, STATION_ORDINE, sito.nonLetti)");
+  });
+  it("in Costi a fine mese contano anche i tracking dei dipendenti del mese prima: la stima SIC li usa", () => {
+    const fine = leggi("src/app/(app)/costi/fine-mese/FineMeseClient.tsx");
+    expect(fine).toContain("firmaTracking([...archivio, ...archivioPrima]) !== calcolatoCon");
+    expect(fine).toContain("setCalcolatoCon(firmaTracking([...usati.mese, ...usati.prima]))");
+  });
+  it("ZTL: «non c'è» e «non riesco a leggerlo» sono due frasi diverse", () => {
+    const p = (richiesta: string) => ({ ztl: "RIMINI", targa: "AA000AA", richiesta, dal: null, al: null, importo: 10 });
+    expect(fraseZtl(null, "2031-03", true)).toBe("il file TARGHE_ZTL non c'è ancora");
+    expect(fraseZtl(null, "2031-03", false)).toMatch(/^carica il file TARGHE_ZTL qui sotto/);
+    for (const altrove of [true, false]) { const f = fraseZtl("non-letto", "2031-03", altrove); expect(f).toMatch(/^non riesco a leggere/); expect(f).not.toMatch(/non c'è|carica il file/); }
+    expect(fraseZtl({ nome: "ztl.xlsx", permessi: [p("2031-03-02"), p("2031-04-01")] }, "2031-03", true)).toBe("1 permesso richiesto nel mese = 10,00 € (ztl.xlsx)");
+  });
   it("la zona resta solo a chi non può aprire la casa del file, e tornando sulla pagina l'archivio si rilegge", () => {
     const fine = leggi("src/app/(app)/costi/fine-mese/FineMeseClient.tsx"), meta = leggi("src/app/(app)/costi/meta-mese/MetaMeseClient.tsx");
     expect(fine).toMatch(/!p\.puoArchivio && <div className="mt-4"><Dropzone/);
@@ -78,13 +103,35 @@ describe("tracking nei Costi: lo stato e il collegamento, non una seconda zona",
 });
 
 describe("chi timbra a GLS: un controllo solo, nella Verifica", () => {
-  const e = (x: Partial<EsitoBadgebox>): EsitoBadgebox => ({ cf: "A", nome: "PROVA UNO", tipo: "SIC", oreFile: 0, oreBadgebox: 0, scarto: 0, nonNelFile: 0, maiTimbra: false, giorniSenzaTimbratura: [], giorniSenzaOre: [], timbratureDispari: [], ...x });
-  it("conta solo quello che le righe giorno per giorno non dicono: scarto oltre 8 ore e chi non è nel file", () => {
-    expect(soloNelBadgebox([e({ maiTimbra: true }), e({ giorniSenzaTimbratura: ["2031-03-03"] }), e({ scarto: 8 })])).toBe(0);
-    expect(soloNelBadgebox([e({ scarto: 8.1 }), e({ scarto: -9 }), e({ nonNelFile: 2 })])).toBe(3);
+  const base = { righe: 0, persone: 0, fino: "2031-03-15", presenzeFinoAl: "2031-03-15", log: { finoAl: "2031-03-15", dopo: [], mancano: [] }, conTimbrature: true, conOrari: true, malattia: { certificatiFinoAl: "2031-03-20", giudicatoFinoAl: "2031-03-19", nonGiudicabili: 0 } };
+  /** una persona, due giorni da 7,8 ore: le stesse timbrature lette dai due controlli */
+  const prova = (timbrature: Record<string, [number, "E" | "U"][]>, oreApp: Record<string, number>) => {
+    const cf = "AAAAAA00A00A000A", nome = "PROVA UNO", date = Object.keys(timbrature), persona = <T,>(giorni: T) => ({ cf, nome, giorni });
+    const griglia: PersonaGrigliaGls[] = [{ cf, nome, mansione: "", voci: { Ordinarie: Object.fromEntries(date.map((d) => [d, 7.8])) } }];
+    const bb: Badgebox = { persone: [{ cf, nome, gruppo: "GLS", ore: oreApp }], timbrature: new Map([[cf, Object.fromEntries(date.map((d) => [d, timbrature[d].map(([, v]) => v)]))]]), altriGruppi: 0 };
+    const giorni = date.map((data): GiornoGls => ({ tipo: "SIC", pct: 1, oreGiorno: 7.8, data, cf, nome, e1: 480, u1: 720, e2: 780, u2: 1008, oreLavorate: 7.8, oreExtra: 0, giustificativi: {}, festivo: false, checkRiposo: "", cessato: false }) as GiornoGls);
+    const tim = Object.fromEntries(date.map((d) => [d, timbrature[d].map(([min, verso]): Timbratura => ({ min, verso, nota: "" }))]));
+    return { sede: controlloBadgebox(griglia, [], bb), righe: verificaGls({ giornaliero: { mese: "2031-03", giorni, date }, timbrature: { mese: "2031-03", persone: [persona(tim)] } }).richieste };
+  };
+  it("entrata, uscita, uscita: per le righe giorno per giorno è a posto, per la tabella della sede no. La risposta non è «Sì»", () => {
+    const x = prova({ "2031-03-03": [[480, "E"], [1008, "U"], [1010, "U"]], "2031-03-04": [[480, "E"], [1008, "U"]] }, { "2031-03-03": 7.8, "2031-03-04": 7.8 });
+    expect(x.righe).toEqual([]);
+    expect(x.sede.map((e) => e.timbratureDispari)).toEqual([["2031-03-03"]]);
+    expect(rispostaVerificaGls({ ...base, badgebox: x.sede.length }).tono).toBe("forse");
+  });
+  it("un giorno timbrato con zero ore dell'app: lo stesso", () => {
+    const x = prova({ "2031-03-03": [[480, "E"], [1008, "U"]], "2031-03-04": [[480, "E"], [1008, "U"]] }, { "2031-03-03": 7.8 });
+    expect(x.righe).toEqual([]);
+    expect(x.sede.map((e) => e.giorniSenzaTimbratura)).toEqual([["2031-03-04"]]);
+    expect(rispostaVerificaGls({ ...base, badgebox: x.sede.length })).toMatchObject({ tono: "forse", nota: expect.stringContaining("c'è una persona da guardare") });
+  });
+  it("tutto a posto nei due controlli: «Sì». E la pagina conta tutte le persone della tabella", () => {
+    const x = prova({ "2031-03-03": [[480, "E"], [1008, "U"]] }, { "2031-03-03": 7.8 });
+    expect([x.righe, x.sede]).toEqual([[], []]);
+    expect(rispostaVerificaGls({ ...base, badgebox: x.sede.length }).tono).toBe("si");
+    expect(leggi("src/app/(app)/presenze/gls/VerificaGlsClient.tsx")).toContain('badgebox: badgebox ? badgebox.length : "no"');
   });
   it("la risposta in testa non è «Sì» se la tabella per la sede ha persone da guardare, o se quel controllo non si è fatto", () => {
-    const base = { righe: 0, persone: 0, fino: "2031-03-15", presenzeFinoAl: "2031-03-15", log: { finoAl: "2031-03-15", dopo: [], mancano: [] }, conTimbrature: true, conOrari: true, malattia: { certificatiFinoAl: "2031-03-20", giudicatoFinoAl: "2031-03-19", nonGiudicabili: 0 } };
     expect(rispostaVerificaGls({ ...base, badgebox: 0 }).tono).toBe("si");
     expect(rispostaVerificaGls({ ...base, badgebox: 2 })).toEqual({ tono: "forse", frase: "Nelle righe giorno per giorno non trovo niente da correggere", nota: "Nel controllo Badgebox (timbrature), che conta il mese intero, ci sono 2 persone da guardare." });
     expect(rispostaVerificaGls({ ...base, badgebox: "no" })).toMatchObject({ tono: "forse", nota: "Non ho controllato lo scarto delle ore timbrate nel mese." });
@@ -97,5 +144,11 @@ describe("chi timbra a GLS: un controllo solo, nella Verifica", () => {
     expect(leggi("src/app/(app)/costi/gls/page.tsx")).toContain('const puoVerifica = puoAprire(user, "/presenze/gls")');
     expect(costi).toMatch(/if \(p\.puoVerifica\) throw new Error/);
     for (const s of [costi, verifica]) { expect(s).toContain("controlloBadgebox("); expect(s).toContain("<ControlloBadgebox "); }
+  });
+  it("chi non può aprire Consuntivo non trova il collegamento: il payroll lo trascina in Costi GLS", () => {
+    const costi = leggi("src/app/(app)/costi/gls/GlsClient.tsx");
+    expect(leggi("src/app/(app)/costi/gls/page.tsx")).toContain('const puoConsuntivo = puoAprire(user, "/costi/consuntivo")');
+    expect(costi).toMatch(/p\.puoConsuntivo \? <>si carica in <Link/);
+    expect(costi.match(/\/costi\/consuntivo/g)).toHaveLength(1);
   });
 });
