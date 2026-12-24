@@ -13,9 +13,9 @@ export type DatiStorico = {
   oggi: string; settimanaCorrente: string; versioneInUso: { nd: string | null; sd: string | null };
   punti: PuntoVersione[]; reale: Record<string, { eur: number; rotte: number; eurND: number; rotteND: number; eurSD: number; rotteSD: number; giorniND: number[]; giorniSD: number[] }>; precisione: Precisione[];
   flotta: Record<string, { attivi: number; sostitutivi: number; officina: number }>; stations: string[];
-  /** furgoni che servono nel giorno più pieno di questa settimana, da oggi in avanti, per station (ultima versione del forecast, ritiri SWA stimati compresi); null = il forecast finisce prima */
+  /** furgoni che servono nel giorno più pieno di questa settimana, da oggi in avanti, per station (ultima versione del forecast, ritiri SWA stimati compresi); null = le next finiscono prima */
   daOggi: Record<string, number | null>;
-  /** «Ne servono», per station: il numero del Cruscotto, senza ritiri stimati; una station che non c'è = non si sa */
+  /** «Ne servono», per station: il numero del Cruscotto, senza ritiri stimati; una station che non c'è = non si sa; parziale = da oggi in avanti c'è solo il same day */
   servono: Record<string, { picco: number; parziale: boolean }>;
 };
 

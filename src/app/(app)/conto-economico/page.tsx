@@ -112,7 +112,7 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
   const ds = dsScelta(sp.ds);
   const mese = await meseScelto(sp.mese, meseSpostato(new Date().toISOString().slice(0, 7), -1));
   const anno = mese.slice(0, 4);
-  const [conti, senzaDs] = await Promise.all([contoEconomico(`${anno}-01`, `${anno}-12`), nonAttribuito(Number(anno)).catch(() => [])]);
+  const [conti, senzaDs] = await Promise.all([contoEconomico(`${anno}-01`, `${anno}-12`), nonAttribuito(Number(anno)).catch(() => null)]);
   const qui = conti.find((c) => c.mese === mese)!;
   const fuoriConto = righeNonAttribuite(senzaDs, conti);
   // perché si muove il margine di ogni DS rispetto al mese prima (a gennaio serve dicembre dell'anno prima)
@@ -196,11 +196,12 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
         </Esplodi>
         </div>
       )}
-      {fuoriConto.length > 0 && (
+      {(fuoriConto.length > 0 || senzaDs === null) && (
         <div data-scheda="mese">
-        <Esplodi id="non-attribuito" titolo={`Non attribuito: costi Amazon senza una station (${anno})`} riassunto={riassuntoNonAttribuito(fuoriConto, mese)}>
+        <Esplodi id="non-attribuito" titolo={`Non attribuito: costi Amazon senza una station (${anno})`} riassunto={riassuntoNonAttribuito(fuoriConto, mese, senzaDs !== null)}>
           <p className="text-xs text-ink-muted"><Guida cosa="I costi Amazon che non hanno una station: non entrano in nessuna riga qui sopra né nel totale Amazon." da="Il consuntivo contabile caricato in Rimborsi (CDC 5569, righe senza DS); nei mesi in cui il personale non viene da lì, il consuntivo o la stima di Costo del personale, per le persone senza una station." come="Contabilità: somma di accantonato ed effettivo delle righe senza DS, mese per mese; Agicom non c'è, si divide già sulle 7 station. «Di cui personale» e «di cui furgoni» sono le cifre che il Cruscotto scrive in «Non attribuito»; il resto della riga sono altri costi." perche="Restano visibili, senza assegnarle d'ufficio a una DS (titolare 15/12/2026): sono soldi veri che il conto per DS non vede." /> Costi veri che non hanno una station: il sito li mostra e non li assegna.</p>
-          <div className="overflow-x-auto">
+          {senzaDs === null && <p className="mt-2 text-sm text-danger">In questo momento la contabilità non si legge: l&apos;importo delle sue righe manca e può mancare qualche mese. Ricarica la pagina.</p>}
+          {fuoriConto.length > 0 && <div className="overflow-x-auto">
           <table className="table-base mt-2 text-sm">
             <thead><tr><th>Mese</th><th>Da dove arriva</th><th className="text-right">Importo</th><th className="text-right">Di cui personale</th><th className="text-right">Di cui furgoni</th><th className="text-right">Righe</th><th>Cosa c&apos;è dentro</th></tr></thead>
             <tbody>{fuoriConto.map((x, i) => (
@@ -209,10 +210,10 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
                 <td className="text-right font-mono">{euro2(x.importo)}</td><td className="text-right font-mono">{euro2(x.personale)}</td><td className="text-right font-mono">{euro2(x.furgoni)}</td><td className="text-right font-mono">{x.righe ?? "—"}</td>
                 <td className="text-xs">{x.pop === null ? x.tipologie.join(", ") || "—" : `${x.pop === "SIC" ? "dipendenti" : "somministrati"} senza una station: completa l'anagrafica dei costi`}</td></tr>
             ))}
-              <tr className="font-semibold"><td>Totale {anno}</td><td /><td className="text-right font-mono">{euro2(fuoriConto.reduce((t, x) => t + x.importo, 0))}</td><td className="text-right font-mono">{euro2(fuoriConto.reduce((t, x) => t + x.personale, 0))}</td><td className="text-right font-mono">{euro2(fuoriConto.reduce((t, x) => t + (x.furgoni ?? 0), 0))}</td><td className="text-right font-mono">{fuoriConto.reduce((t, x) => t + (x.righe ?? 0), 0)}</td><td /></tr>
+              <tr className="font-semibold"><td>Totale {anno}</td><td /><td className="text-right font-mono">{euro2(senzaDs === null ? null : fuoriConto.reduce((t, x) => t + (x.importo ?? 0), 0))}</td><td className="text-right font-mono">{euro2(fuoriConto.reduce((t, x) => t + x.personale, 0))}</td><td className="text-right font-mono">{euro2(fuoriConto.reduce((t, x) => t + (x.furgoni ?? 0), 0))}</td><td className="text-right font-mono">{senzaDs === null ? "—" : fuoriConto.reduce((t, x) => t + (x.righe ?? 0), 0)}</td><td /></tr>
             </tbody>
           </table>
-          </div>
+          </div>}
         </Esplodi>
         </div>
       )}

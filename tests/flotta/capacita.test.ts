@@ -85,6 +85,29 @@ describe("Storico forecast: «Ne servono» è il numero del Cruscotto", () => {
   it("senza forecast da oggi in avanti la station manca, non vale zero", () => {
     expect(fc.servonoAdesso(files, righe.filter((x) => x.data <= "2026-12-23"), oggi)).toEqual({});
   });
+  // i due file sono separati: le next finiscono il 23/12, il same day arriva al 9/1
+  it("se resta solo il same day il numero è parziale: non si dice che i furgoni bastano", () => {
+    const due = [...files, { id: "s", linea: "SD", versione: "2026-12-20", caricatoIl: "2026-12-18" }];
+    const same = (d: string): RigaStorico => ({ fileId: "s", data: d, station: "DER1", cycle: "CYCLE_SD_A", classe: "SD_A", routes: 10 });
+    const giorniTutti = Array.from({ length: 21 }, (_, i) => addGiorni("2026-12-20", i));
+    const conta = (ultimaNext: string, senza: string[] = []) => {
+      const rr = giorniTutti.flatMap((d) => [...(d <= ultimaNext && !senza.includes(d) ? [r(d, "ND_STANDARD", 60)] : []), ...(senza.includes(d) ? [] : [same(d)])]);
+      const picchi = picchiDaOggi(fc.giorni(fc.statoAlla(due, rr, "9999-12-31")), oggi, "2027-01-10").map((w) => ({ ds: w.station, settimana: w.settimana, week: w.week, picco: w.piccoStessoGiorno, parziale: w.parziale }));
+      const c = cruscotto({ oggi, fatture: [], q8: [], forecast: [], picchi, personale: [], mezzi: [], flotta: { DER1: { attivi: 80, officina: 0, sostitutivi: 0 } }, sic: {}, std: {} } as never);
+      return { servono: fc.servonoAdesso(due, rr, oggi).DER1, daOggi: storico(due, rr, () => calibra([], {}), oggi)[0].piccoDaOggi, riga: c.righe.find((x) => x.ds === "DER1")! };
+    };
+    const fermo = conta("2026-12-23");
+    expect(fermo.servono).toEqual({ picco: 10, parziale: true });
+    expect(fermo.daOggi).toBeNull();
+    expect(fermo.riga.rottaMax).toMatchObject({ valore: 10, parziale: true });
+    expect(fermo.riga.furgoniLiberi).toBeNull();
+    // un festivo con le next nelle settimane dopo resta uno zero vero
+    const festa = conta("2027-01-09", ["2026-12-24", "2026-12-25", "2026-12-26"]);
+    expect([festa.servono, festa.daOggi, festa.riga.furgoniLiberi]).toEqual([{ picco: 70, parziale: false }, 0, 10]);
+  });
+  it("In breve e panoramiche: una rotta massima parziale manca", () => {
+    expect(readFileSync("src/lib/panoramica.ts", "utf8")).toContain("r.rottaMax && !r.rottaMax.parziale ? r.rottaMax.valore : null");
+  });
   it("la pagina lo prende da lì", () => {
     expect(readFileSync("src/app/(app)/fatture-amazon/forecast/storico/dati.ts", "utf8")).toContain("servonoAdesso(vers, righeFc, oggi)");
     expect(readFileSync("src/app/(app)/fatture-amazon/forecast/storico/StoricoClient.tsx", "utf8")).toContain("p.servono[s]");

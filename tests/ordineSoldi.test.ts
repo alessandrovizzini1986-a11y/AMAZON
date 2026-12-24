@@ -72,6 +72,15 @@ describe("Conto economico: le sezioni chiuse", () => {
     expect(righeNonAttribuite([], conti.slice(0, 1))).toMatchObject([{ importo: -790, personale: -700, furgoni: -90, righe: null }]);
     expect(righeNonAttribuite([], conti.slice(1, 2))).toEqual([]);
   });
+  it("non attribuito: se la contabilità non si legge il suo importo manca, non è la somma di personale e furgoni", () => {
+    const conti = [{ mese: "2026-03", personaleFuori: [{ ds: "", pop: "SIC" as const, fonte: "contabilità", importo: -700 }], mezziFuori: -90 }];
+    const righe = righeNonAttribuite(null, conti);
+    expect(righe).toMatchObject([{ importo: null, personale: -700, furgoni: -90, righe: null }]);
+    const frase = riassuntoNonAttribuito(righe, "2026-03", false);
+    expect(frase).toContain("la contabilità non si legge"); expect(frase).not.toMatch(/\d/);
+    const s = pagina("conto-economico/page.tsx");
+    expect(s).toContain("riassuntoNonAttribuito(fuoriConto, mese, senzaDs !== null)"); expect(s).toContain("fuoriConto.length > 0 || senzaDs === null");
+  });
   it("la sezione del Conto economico usa quelle righe, e il Cruscotto ci arriva con il mese giusto", () => {
     expect(pagina("conto-economico/page.tsx")).toContain("righeNonAttribuite(senzaDs, conti)");
     expect(pagina("cruscotto/page.tsx")).toMatch(/\/conto-economico\?mese=\$\{[^}]+\}#non-attribuito/);

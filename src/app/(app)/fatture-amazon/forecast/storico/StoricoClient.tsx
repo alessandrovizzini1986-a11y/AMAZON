@@ -177,7 +177,7 @@ export function StoricoClient(p0: Props) {
   const nomeLinea = linea === "TUTTE" ? "next day e same day" : linea === "ND" ? "solo next day" : "solo same day";
   const flottaDisp = (s: string) => furgoniDisponibili(p.flotta[s] ?? { attivi: 0, officina: 0, sostitutivi: 0 });
 
-  /** Furgoni che servono nel giorno più pieno della settimana; di quella in corso, da oggi in avanti (null = il forecast finisce prima). Con i ritiri SWA stimati. */
+  /** Furgoni che servono nel giorno più pieno della settimana; di quella in corso, da oggi in avanti (null = le next del forecast finiscono prima). Con i ritiri SWA stimati. */
   const servono = (x: PuntoVersione): number | null => (x.settimana === S ? p.daOggi[x.station] ?? null : x.piccoStessoGiorno);
   const massimoDs = (s: string) => Math.max(0, ...settFut.map((w) => { const x = ult.get(`${s}|${w}`); return x && !x.parziale ? servono(x) ?? 0 : 0; }));
   // «Ne servono» = adesso: il conto del Cruscotto, fatto dal server senza i ritiri stimati; più avanti guardano le altre colonne
@@ -376,12 +376,12 @@ export function StoricoClient(p0: Props) {
               const fl = flottaDisp(s), dmax = fl - max, ora = adesso(s);
               return <tr key={s}><td className="font-semibold">{s}</td><td className="text-right font-mono">{fl}</td><td className="text-right font-mono text-ink-muted">{p.flotta[s]?.officina ?? 0}</td>
                 <td className={`text-right font-mono font-semibold ${ora && ora.picco > fl ? "bg-danger-soft text-danger" : ""}`}>{ora ? `${ora.picco}${ora.parziale ? "*" : ""}` : "—"}</td>
-                {xs.map((x, i) => { if (!x) return <td key={i} className="text-right text-ink-faint">—</td>; const n = servono(x); if (n === null) return <td key={i} className="text-right text-ink-faint" title="il forecast di questa station finisce prima di oggi: non si sa">—</td>; const dl = fl - n, inCorso = x.settimana === S;
+                {xs.map((x, i) => { if (!x) return <td key={i} className="text-right text-ink-faint">—</td>; const n = servono(x); if (n === null) return <td key={i} className="text-right text-ink-faint" title="nel forecast di questa station le next finiscono prima di oggi: non si sa">—</td>; const dl = fl - n, inCorso = x.settimana === S;
                   return <td key={i} className={`text-right font-mono ${x.parziale ? "text-ink-muted" : dl < 0 ? "bg-danger-soft text-danger" : ""}`} title={`giorno più carico${inCorso ? " da oggi in avanti" : ""}: next + same day dello stesso giorno = ${n}${inCorso && n !== x.piccoStessoGiorno ? `, su tutta la settimana ${x.piccoStessoGiorno}` : ""} (il next più alto della settimana da solo è ${x.piccoND}, il giro same day più grande da solo ${x.piccoSD}: se cadono in giorni diversi non escono insieme e non si sommano)${x.swaSimulate ? ` · SWA simulate ${x.swaSimulate}` : ""}${x.parziale ? " · parziale: next non ancora in forecast" : ""} · delta ${dl >= 0 ? "+" : ""}${dl}`}>{n}{x.parziale ? "*" : ""}</td>; })}
                 <td className="text-right font-mono font-semibold">{max || "—"}</td>
                 <td className={`text-right font-mono font-semibold ${max && dmax < 0 ? "bg-danger-soft text-danger" : max ? "bg-ok-soft text-ok" : ""}`}>{max ? `${dmax >= 0 ? "+" : ""}${dmax}` : "—"}</td></tr>;
             })}
-            <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{insieme.disponibili ?? "—"}</td><td className="text-right font-mono">{p.stations.reduce((t, s) => t + (p.flotta[s]?.officina ?? 0), 0)}</td><td className="text-right font-mono">{insieme.servono ?? "—"}</td>
+            <tr className="font-semibold"><td>Totale</td><td className="text-right font-mono">{insieme.disponibili ?? "—"}</td><td className="text-right font-mono">{p.stations.reduce((t, s) => t + (p.flotta[s]?.officina ?? 0), 0)}</td><td className="text-right font-mono">{insieme.servono ?? "—"}{insieme.servono !== null && p.stations.some((s) => adesso(s)?.parziale) ? "*" : ""}</td>
               {settFut.map((w) => { const xs = p.stations.map((s) => ult.get(`${s}|${w}`)).filter(Boolean) as PuntoVersione[]; return <td key={w} className="text-right font-mono">{xs.length && xs.every((x) => servono(x) !== null) ? xs.reduce((t, x) => t + (servono(x) ?? 0), 0) : "—"}{xs.some((x) => x.parziale) ? "*" : ""}</td>; })}<td className="text-right font-mono">{insiemeTutte.servono ?? "—"}</td><td className={`text-right font-mono ${insiemeTutte.liberi !== null && insiemeTutte.liberi < 0 ? "bg-danger-soft text-danger" : ""}`}>{insiemeTutte.liberi === null ? "—" : `${insiemeTutte.liberi >= 0 ? "+" : ""}${insiemeTutte.liberi}`}</td></tr>
           </tbody>
         </table></div>

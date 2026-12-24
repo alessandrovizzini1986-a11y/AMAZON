@@ -211,12 +211,13 @@ export function cruscotto(x: Ingresso): Cruscotto {
     const mezzi = mesiMezzi.length ? r2(mezziIn.filter((z) => conStation(z.ds) && mesiMezzi.includes(z.mese)).reduce((s, z) => s + z.importo, 0)) : null;
     const fl = x.flotta && Object.entries(x.flotta).filter(([d]) => sel(d)).reduce((a, [, v]) => ({ attivi: a.attivi + v.attivi, officina: a.officina + v.officina, sostitutivi: a.sostitutivi + v.sostitutivi }), { attivi: 0, officina: 0, sostitutivi: 0 });
     const conta = (m: Record<string, number> | null) => m && Object.entries(m).filter(([d]) => sel(d)).reduce((s, [, v]) => s + v, 0);
-    // rotta massima di una station: la settimana più alta tra le prossime (una parziale solo se non c'è altro)
+    // rotta massima di una station: la settimana più alta tra le prossime (una parziale solo se non c'è altro: senza le next
+    // il numero è più basso di quello vero, quindi quanti furgoni restano liberi non si sa)
     const top = settimanaPiuPiena(x.picchi.filter((p) => p.ds === ds));
     const rottaMax = top ? { valore: top.picco, week: top.week, settimana: top.settimana, parziale: top.parziale } : null;
     const tc = meseCorr ? dsList.filter(sel).map((d) => tagli[meseCorr][d]).filter((t): t is string => !!t).sort() : [];
     return {
-      ds, flotta: flottaMostrata(fl), rottaMax, furgoniLiberi: rottaMax && fl ? furgoniDisponibili(fl) - rottaMax.valore : null,
+      ds, flotta: flottaMostrata(fl), rottaMax, furgoniLiberi: rottaMax && !rottaMax.parziale && fl ? furgoniDisponibili(fl) - rottaMax.valore : null,
       sic: conta(x.sic), std: conta(x.std),
       fattPrec: mesePrec ? r2(somma(f.filter((r) => r.data.startsWith(mesePrec)), "avere")) : seFatture(0),
       fattCorr: meseCorr && corr.length ? r2(somma(corr, "avere")) : null, fattPrecStessiGiorni: stessi.length ? r2(somma(stessi, "avere")) : null, taglioCorr: tc.at(-1) ?? null,
@@ -252,7 +253,7 @@ function insieme(totale: RigaCruscotto, righe: RigaCruscotto[]): RigaCruscotto {
   const c = capacitaInsieme(righe.map((r) => ({ disponibili: r.flotta.totale, servono: r.rottaMax?.valore ?? null })));
   const max = righe.flatMap((r) => (r.rottaMax ? [r.rottaMax] : [])), stessa = new Set(max.map((m) => m.settimana)).size === 1;
   return {
-    ...totale, flotta: { ...totale.flotta, totale: c.disponibili }, furgoniLiberi: c.liberi,
+    ...totale, flotta: { ...totale.flotta, totale: c.disponibili }, furgoniLiberi: max.some((m) => m.parziale) ? null : c.liberi,
     rottaMax: c.servono === null ? null : { valore: c.servono, week: stessa ? max[0].week : null, settimana: stessa ? max[0].settimana : null, parziale: max.some((m) => m.parziale) },
   };
 }

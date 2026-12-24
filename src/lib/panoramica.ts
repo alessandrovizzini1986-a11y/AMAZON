@@ -111,7 +111,7 @@ async function calcola(oggi: string) {
   // sostitutivi che prendono il posto di un mezzo segnato in officina: solo questi entrano nei furgoni che possono uscire
   const alPosto = (f: { totale: number | null; attivi: number | null }) => (f.totale === null || f.attivi === null ? null : f.totale - f.attivi);
   // ── Mezzi: flotta per DS con la rotta massima, noleggiatori, scadenze ──
-  const flotta = [...c.righe.map((r) => ({ ds: r.ds, attivi: r.flotta.attivi, alPosto: alPosto(r.flotta), sostitutivi: r.flotta.sostitutivi, officina: r.flotta.officina, disponibili: r.flotta.totale, rottaMax: r.rottaMax?.valore ?? null, liberi: r.furgoniLiberi, mezziRotta: r.mezziRotta, fattRottaMezzi: r.fattRottaMezzi }))];
+  const flotta = [...c.righe.map((r) => ({ ds: r.ds, attivi: r.flotta.attivi, alPosto: alPosto(r.flotta), sostitutivi: r.flotta.sostitutivi, officina: r.flotta.officina, disponibili: r.flotta.totale, rottaMax: r.rottaMax && !r.rottaMax.parziale ? r.rottaMax.valore : null, liberi: r.furgoniLiberi, mezziRotta: r.mezziRotta, fattRottaMezzi: r.fattRottaMezzi }))];
   const perNome = new Map<string, number>();
   for (const n of noleggiatori) { const nome = (n.leasingCompany ?? "").trim() || "Senza noleggiatore"; perNome.set(nome, (perNome.get(nome) ?? 0) + n._count._all); }
   const perNoleggiatore = [...perNome].map(([nome, mezzi]) => ({ nome, mezzi })).sort((a, b) => b.mezzi - a.mezzi);

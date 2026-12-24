@@ -271,7 +271,7 @@ export const VISTE: Vista[] = [
     righe: async () => {
       const c = await datiCruscotto();
       return [...c.righe, c.totale].map((r) => ({
-        station: r.ds, furgoni: r.flotta.totale, rotta_massima: r.rottaMax?.valore ?? null, furgoni_liberi: r.furgoniLiberi, persone_sic: r.sic, persone_std: r.std,
+        station: r.ds, furgoni: r.flotta.totale, rotta_massima: r.rottaMax && !r.rottaMax.parziale ? r.rottaMax.valore : null, furgoni_liberi: r.furgoniLiberi, persone_sic: r.sic, persone_std: r.std,
         [`fatturato_${c.mesePrec ?? "mese_completo"}_eur`]: r.fattPrec, [`fatturato_${c.meseCorr ?? "mese_in_corso"}_fino_al_${c.taglioCorrMax ?? ""}_eur`]: r.fattCorr,
         rotte_anno: r.rotteYtd, rotte_mese_in_corso: r.rotteCorr, rotte_forecast: r.rotteForecast,
         carburante_lordo_per_rotta: r.carbLordo, carburante_netto_per_rotta: r.carbNetto, pagato_q8_eur: r.q8Ytd, rimborso_amazon_eur: r.rimborsoYtd,
