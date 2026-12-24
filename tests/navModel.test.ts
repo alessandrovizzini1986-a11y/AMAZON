@@ -243,9 +243,9 @@ describe("menu dopo il giro del 18/12/2026", () => {
     expect(paginaIniziale("STAGISTA", ["/corsi", "/vehicles"])).toBe("/account");
   });
   it("Mezzi e «File e controlli»: poche voci nel menu, le altre pagine sono schede della sezione", () => {
-    expect(menu("flotta").map((v) => v.label)).toEqual(["Bastano i furgoni?", "Elenco dei furgoni", "Furgoni da restituire", "Dove sono i furgoni", "Telefoni e SIM"]);
-    expect(menu("flotta").slice(0, 3).map((v) => v.href)).toEqual(["/panoramica/mezzi", "/vehicles", "/vehicles/riconsegne"]);
-    expect(schedeSezione("ADMIN", [], "mezzi").map((v) => [v.href, v.short ?? v.label])).toEqual([["/vehicles", "Elenco"], ["/orders", "In arrivo"], ["/officine", "Officine"], ["/vehicles/listini", "Listini"], ["/vehicles/costi", "Costo per noleggiatore"], ["/vehicles/aggiorna", "Aggiorna da Lista Targhe"]]);
+    expect(menu("flotta").map((v) => v.label)).toEqual(["Bastano i furgoni?", "Elenco dei furgoni", "Stima costi dei mezzi", "Furgoni da restituire", "Dove sono i furgoni", "Telefoni e SIM"]);
+    expect(menu("flotta").slice(0, 4).map((v) => v.href)).toEqual(["/panoramica/mezzi", "/vehicles", "/vehicles/costi", "/vehicles/riconsegne"]);
+    expect(schedeSezione("ADMIN", [], "mezzi").map((v) => [v.href, v.short ?? v.label])).toEqual([["/vehicles", "Elenco"], ["/orders", "In arrivo"], ["/officine", "Officine"], ["/vehicles/listini", "Listini"], ["/vehicles/aggiorna", "Aggiorna da Lista Targhe"]]);
     expect(menu("controlli").map((v) => v.label)).toEqual(["Carica un file", "Cosa non torna", "File già caricati"]);
     expect(schedeSezione("ADMIN", [], "controlli").map((v) => v.href)).toEqual(["/controlli", "/controlli/anomalie", "/controlli/totali"]);
     expect(schedeSezione("ADMIN", [], "buste").map((v) => [v.href, v.short ?? v.label])).toEqual([["/personale-buste", "Costi, ferie e multe"], ["/personale-buste/archivio", "Cedolini"], ["/personale-buste/controlli", "Controlli"]]);
@@ -255,7 +255,7 @@ describe("menu dopo il giro del 18/12/2026", () => {
     // la scheda di un mezzo resta sotto l'elenco; le schede della sezione sono solo nelle pagine che sono schede
     const voci = menuPer("ADMIN").flatMap((x) => x.items);
     expect(voceAttiva("/vehicles/abc123", voci)?.href).toBe("/vehicles");
-    expect(readFileSync("src/app/(app)/vehicles/layout.tsx", "utf8")).toContain('soloSu={["/vehicles", "/vehicles/listini", "/vehicles/costi", "/vehicles/aggiorna"]}');
+    expect(readFileSync("src/app/(app)/vehicles/layout.tsx", "utf8")).toContain('soloSu={["/vehicles", "/vehicles/listini", "/vehicles/aggiorna"]}');
     for (const f of ["orders", "officine", "controlli", "personale-buste"]) expect(readFileSync(`src/app/(app)/${f}/layout.tsx`, "utf8"), f).toContain("<SchedeSezione");
   });
   it("Telematica e Telepass: il collegamento GPS appartiene alle Impostazioni, «Telepass del mese» prima scheda; ferie fuori dai costi", () => {
@@ -429,7 +429,7 @@ describe("ordine del sito: un modo solo di dire dove sta una pagina", () => {
     expect(percorsoMenu("/fatture-amazon/fatturato")).toBe("Amazon → Fatturato, fatture e rimborsi → Fatturato");
   });
   it("la scritta sopra il titolo è «Gruppo · voce»", () => {
-    expect(scrittaSopra("/vehicles/costi")).toBe("Mezzi · Elenco dei furgoni");
+    expect(scrittaSopra("/vehicles/costi")).toBe("Mezzi · Stima costi dei mezzi");
     expect(scrittaSopra("/officine")).toBe("Mezzi · Elenco dei furgoni");
     expect(scrittaSopra("/fatture-amazon/rimborsi")).toBe("Amazon · Fatturato, fatture e rimborsi");
     expect(scrittaSopra("/gls/giornata")).toBe("GLS · Com'è andata GLS");

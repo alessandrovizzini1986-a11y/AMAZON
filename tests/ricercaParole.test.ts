@@ -23,6 +23,9 @@ describe("la ricerca capisce le parole di chi cerca", () => {
     ["telepass e area c", "/carburante-telepass/area-c"], ["telepass, fuel card e area c", "/carburante-telepass/anagrafiche"], ["fatture e fatturato", "/fatture-amazon/fatturato"], ["fatturato, fatture e rimborsi", "/fatture-amazon/fatturato"],
     ["conto economico", "/conto-economico"], ["dati amazon", "/portale-amazon"], ["caricamenti", "/caricamenti"], ["giri guidati", "/giri"], ["mandati gls", "/costi/gls/mandati"], ["compliance tool", "/compliance"], ["archivio buste", "/personale-buste/archivio"],
   ])("il nome di prima o della sezione, «%s», porta a %s", (q, href) => { expect(primi(q, 5), primi(q, 8).join(" ")).toContain(href); });
+  // titolare 24/12/2026: la pagina c'era, ma con le sue parole non usciva
+  it.each(["stima costi", "stima costi mezzi", "stima costi dei mezzi", "dashboard mezzi", "costi van", "mail costi", "costi mezzi", "costo per noleggiatore"])("«%s» apre la stima costi dei mezzi", (q) => { expect(primi(q, 1)).toEqual(["/vehicles/costi"]); });
+  it("«dashboard» trova la stima costi dei mezzi e il Cruscotto", () => { expect(primi("dashboard", 5)).toEqual(expect.arrayContaining(["/vehicles/costi", "/cruscotto"])); });
   it("un nome e cognome o una targa con gli spazi non aprono una pagina", () => {
     for (const q of ["rossi mario", "costa anna", "conti marco", "testa marco", "hassan ali", "GL 123 AB", "bruni luca"]) expect(cercaPagine(q, pagine).map((p) => p.href), q).toEqual([]);
   });

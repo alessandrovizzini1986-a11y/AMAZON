@@ -131,6 +131,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
     { href: "/portale-amazon", titolo: "Le rotte, giorno per giorno", descr: "quante ne abbiamo fatte e quante ne aveva previste Amazon" },
     { href: "/fatture-amazon/tagli", titolo: "Quando tagliano la mattina", descr: "i giorni, le settimane e i mesi peggiori" },
     { href: "/vehicles", titolo: "I furgoni, uno per uno", descr: "elenco, scadenze, officina" },
+    ...(user.role === "ADMIN" ? [{ href: "/vehicles/costi", titolo: "Devo mandare la stima costi dei mezzi", descr: "la tabella per noleggiatore, da copiare nella mail" }] : []),
     { href: "/panoramica/persone", titolo: "Le persone", descr: "chi c'è, chi manca, ferie e malattie" },
     { href: "/panoramica/soldi", titolo: "Quanto guadagniamo?", descr: "ricavi, costi e margine, mese per mese" },
     { href: "/controlli", titolo: "Cosa non torna?", descr: "tutti i controlli, con il semaforo" },

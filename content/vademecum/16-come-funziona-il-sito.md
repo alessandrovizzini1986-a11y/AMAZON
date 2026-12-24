@@ -49,7 +49,8 @@ Dal 24/12/2026 molte voci hanno un nome più semplice. Gli indirizzi delle pagin
 | **Persone** | Scheda dei dipendenti | I dati di ogni persona | Anagrafica HR completa |
 | **Persone** | Divise e DPI | Cosa c'è in magazzino e cosa ordinare | uguale |
 | **Mezzi** | Bastano i furgoni? | Quanti ne servono e quanti ne abbiamo | Panoramica dei mezzi, che era in Oggi |
-| **Mezzi** | Elenco dei furgoni | Targa, noleggiatore, scadenza. Nelle schede: In arrivo, Officine, Listini, Costo per noleggiatore, Aggiorna da Lista Targhe | Mezzi |
+| **Mezzi** | Elenco dei furgoni | Targa, noleggiatore, scadenza. Nelle schede: In arrivo, Officine, Listini, Aggiorna da Lista Targhe | Mezzi |
+| **Mezzi** | Stima costi dei mezzi | La tabella da mandare via mail: Amazon e GLS, per noleggiatore | Costo per noleggiatore |
 | **Mezzi** | Furgoni da restituire | Cosa torna ai noleggiatori, giorno per giorno | Riconsegne, che era una scheda di Mezzi |
 | **Mezzi** | Dove sono i furgoni | Schede: Mappa, Giornata, Il mese, A casa, Soste del giro | Telematica |
 | **Mezzi** | Telefoni e SIM | A chi sono | uguale |
