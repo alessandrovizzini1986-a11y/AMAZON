@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CONFIG_DEFAULTS, ensureConfigDefaults } from "@/lib/config";
 import { perGruppo } from "@/domain/impostazioni";
-import { puoAprire } from "@/components/navModel";
+import { IMPOSTAZIONI_PRESENZE, puoAprire } from "@/components/navModel";
 import { Esplodi } from "@/components/Esplodi";
 import Link from "next/link";
 import { PageHeader, SourceNote } from "@/components/ui";
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 /** Le impostazioni che si cambiano dove si usano: qui solo il collegamento, per chi quella pagina la può aprire. */
 const ALTROVE: { href: string; nome: string; cosa: string; soloSuper?: boolean }[] = [
-  { href: "/presenze/configurazione", nome: "Impostazioni delle presenze", cosa: "giustificativi, dispatcher, referenti" },
+  { href: "/presenze/configurazione", nome: IMPOSTAZIONI_PRESENZE, cosa: "giustificativi, dispatcher, referenti" },
   { href: "/costi/parametri", nome: "Costo del personale", cosa: "tariffe, coefficienti, festivi, file MOG, anagrafica CDL" },
   { href: "/incentivi-peak#impostazioni", nome: "Incentivi Peak", cosa: "regole della stagione, CR e correzioni", soloSuper: true },
   { href: "/compliance?vista=GESTIONE", nome: "Compliance Tool", cosa: "elenco dei documenti, chi li fornisce, scadenze" },

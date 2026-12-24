@@ -38,7 +38,7 @@ Ognuno vede solo le pagine che può usare. Il **mese** si sceglie sempre allo st
 
 ### Dove finisce un dato: le cinque etichette
 
-Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: toccalo per leggere cosa fa, cosa fare prima e **dove finisce il dato**. Le etichette sono sempre queste cinque e parlano dei **dati letti**; dove resta il **file** che hai trascinato lo dice la riga sotto, in ogni zona di caricamento.
+Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: toccalo per leggere cosa fa, cosa fare prima e **dove finisce il dato**. Le etichette sono sempre queste cinque e parlano dei **dati letti** (solo «Sul sito per qualche settimana» parla del file); dove resta il **file** che hai trascinato lo dice la riga sotto, in ogni zona di caricamento.
 
 | Etichetta | Cosa vuol dire | La volta dopo lo ritrovi? |
 |---|---|---|
@@ -48,14 +48,14 @@ Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: t
 | **Temporaneo: salva o scarica** | Il risultato esiste solo mentre la pagina è aperta. | No, se non premi **Salva** o non scarichi l'Excel. Se provi a uscire, il sito ti avvisa. |
 | **Scarichi un file** | Il file va nella cartella Download di questo PC. | Il sito non ne tiene copia: per riaverlo rifai il passo. |
 
-**Archivio file.** I file (PDF, Excel, CSV) si leggono nel browser: tra i dati il sito tiene solo quelli che servono. Il file che trascini resta nel browser di questo PC per 120 giorni dall'ultimo uso e, di solito, va anche nell'archivio del sito per 90 giorni; fanno eccezione quelli della tabella qui sotto e i file oltre 25 MB, che restano solo sul PC. Sotto la zona di trascinamento leggi chi ha caricato gli ultimi file di quella pagina e quando; con **Dall'archivio** riprendi un file tuo o di un collega senza ritrascinarlo. In [Archivio file](/archivio) vedi tutti i file sul sito (con chi li ha caricati e fino a quando restano), li riscarichi o li togli.
+**Archivio file.** I file (PDF, Excel, CSV) si leggono nel browser: tra i dati il sito tiene solo quelli che servono. Il file che trascini resta nel browser di questo PC per 120 giorni dall'ultimo uso e, di solito, va anche nell'archivio del sito per 90 giorni; fanno eccezione i file delle ultime due righe della tabella qui sotto, e i tracking delle Presenze e i File GLS, che hanno il loro archivio. Un file oltre 25 MB resta solo sul PC; oltre 40 MB non resta nemmeno lì: tieni la tua copia. Sotto la zona di trascinamento leggi chi ha caricato gli ultimi file di quella pagina e quando; con **Dall'archivio** riprendi un file tuo o di un collega senza ritrascinarlo. In [Archivio file](/archivio) vedi tutti i file sul sito (con chi li ha caricati e fino a quando restano), li riscarichi o li togli.
 
 | File | Chi li vede sul sito |
 |---|---|
 | Fatture, forecast, Q8, Telepass, Area C, ZTL, RMPP, flotta | Chi può aprire la pagina da cui sono stati caricati |
 | 🔒 Riservati: costi del personale, anagrafica CDL, MOG, file GLS, consuntivo rimborsi, DPI | Solo il super admin e le persone che sceglie lui in Archivio file |
 | Telefoni (PIN e PUK), censimento SIM, somministrati (Query STD-SL), ZIP di Harmony | Nessuno: restano solo su questo PC |
-| Portali (credenziali), Anagrafica HR completa, registro dei certificati, Zucchetti GLS da compilare | Nessuno: non restano da nessuna parte |
+| Portali (credenziali), Anagrafica HR completa, registro dei certificati, Zucchetti GLS da compilare, log dei furgoni in Mandati GLS, file del vecchio estrattore del portale | Nessuno: non restano da nessuna parte |
 
 Dopo 90 giorni il file si cancella dal sito; restano i riepiloghi che ogni pagina ha salvato (totali, righe, fatture).
 

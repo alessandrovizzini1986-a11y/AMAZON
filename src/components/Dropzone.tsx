@@ -67,7 +67,7 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
   const pagina = usePathname();
   const sulSito = archivio && !!condividi;
   const voceAiuto = aiuto ? AIUTO[aiuto] : undefined;
-  const ilFile = doveRestaIlFile({ archivio, condividi, riservato, suoArchivio: voceAiuto?.dove === "CONDIVISO", giorniPc: LIMITI.giorni, mbSito: MAX_CONDIVISO / 1024 / 1024 });
+  const ilFile = doveRestaIlFile({ archivio, condividi, riservato, suoArchivio: voceAiuto?.dove === "CONDIVISO", giorniPc: LIMITI.giorni, mbPc: LIMITI.maxByte / 1024 / 1024, mbSito: MAX_CONDIVISO / 1024 / 1024 });
   const [drag, setDrag] = useState(false);
   const [larga, setLarga] = useState(false);
   useAvvisoUscita(lavoro);
@@ -185,7 +185,7 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
         <>
           <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{titolo}{aiuto && <Aiuto k={aiuto} file={ilFile} />}</p>
           <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
-          {voceAiuto && <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-ink-muted">I dati letti: <DoveFinisce tipo={voceAiuto.dove} /></p>}
+          {voceAiuto && <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-ink-muted">{voceAiuto.dove === "CONDIVISO" ? "Il file:" : "I dati letti:"} <DoveFinisce tipo={voceAiuto.dove} /></p>}
           {ilFile && <p className="max-w-xl text-xs text-ink-muted">Il file {ilFile}</p>}
         </>
       )}

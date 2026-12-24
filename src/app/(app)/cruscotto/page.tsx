@@ -25,6 +25,7 @@ import { dsAmazon } from "@/domain/fatture/fatturato";
 import { rotteForecastSettimana } from "@/lib/portale-sync/server";
 import { BadgeDato } from "@/components/BadgeDato";
 import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
+import { PERSONE_PER_MESE } from "@/domain/personale/recapBuste";
 import type { InfoDato } from "@/domain/statoDato";
 import { senzaNottiGiaMostrate } from "./sintesi";
 
@@ -181,7 +182,7 @@ export default async function CruscottoPage() {
         <Link href="/home" className="btn-secondary">Da fare</Link>
         <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
         <Link href="/fatture-amazon/carburante" className="btn-secondary">Carburante e km</Link>
-        <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">Persone in busta, mese per mese</Link>
+        <Link href="/personale-buste/archivio?vista=recap" className="btn-secondary">{PERSONE_PER_MESE}</Link>
       </div>
 
       {rvfTot && rvfTot.tutte.forecast > 0 && (
@@ -249,9 +250,9 @@ export default async function CruscottoPage() {
             <span className="block">Il giorno con più furgoni fuori insieme nelle prossime {c.settimaneForecast.length || 3} settimane di forecast{sett ? ` (${sett})` : ""}: rotte next con furgone più il giro same day più grande. Nel totale si sommano le station nella stessa settimana.</span>
           </Tessera>
           <Tessera titolo="Persone SIC" badge={c.versioneOrganico ? { stato: "definitivo", periodo: `organico al ${fineMeseGm(c.versioneOrganico)}`, fonte: "file HR dell'organico", nota: "In forza nelle 7 DS Amazon. Buste paga → Organico e somministrati conta tutte le station del file: vedi Controlli → Totali a confronto." } : { stato: "mancante", fonte: "file HR dell'organico" }} valore={num(t.sic)} href="/personale-buste?scheda=organico" sotto={c.versioneOrganico ? `organico HR di ${nomeMese(c.versioneOrganico)}` : nonLetto(LETTURE.organico) ? NON_LETTO : "organico HR non caricato"}><span className="block">Dipendenti in forza nell&apos;ultimo file HR dell&apos;organico (Amazon), senza chi è già uscito.</span>
-            {c.inBusta.SIC && <RigheSuggerimento righe={[[`Con una busta a ${nomeMese(c.inBusta.SIC.mese)}`, num(c.inBusta.SIC.totale)]]} nota="Dall'Archivio buste: il recap mese per mese è in Buste paga → Recap." />}</Tessera>
+            {c.inBusta.SIC && <RigheSuggerimento righe={[[`Con una busta a ${nomeMese(c.inBusta.SIC.mese)}`, num(c.inBusta.SIC.totale)]]} nota={`Dall'Archivio buste. Mese per mese: Archivio buste → ${PERSONE_PER_MESE}.`} />}</Tessera>
           <Tessera titolo="Persone STD" badge={c.versioneStd ? { stato: "definitivo", periodo: `file al ${ggmm(c.versioneStd)}`, fonte: "Query STD-SL dell'agenzia", nota: "Attivi nelle 7 DS Amazon. Buste paga → Organico e somministrati conta anche i contratti su più station o senza station: vedi Controlli → Totali a confronto." } : { stato: "mancante", fonte: "Query STD-SL dell'agenzia" }} valore={num(t.std)} href="/personale-buste?scheda=organico#std" sotto={c.versioneStd ? `file agenzia al ${ggmm(c.versioneStd)} · GLS ${num(c.gls.std)}` : nonLetto(LETTURE.std) ? NON_LETTO : "file dell'agenzia non caricato"}><span className="block">Somministrati con contratto attivo nell&apos;ultimo file &quot;Query STD-SL&quot; dell&apos;agenzia, per station Amazon.</span>
-            {c.inBusta.STD && <RigheSuggerimento righe={[[`Con una busta a ${nomeMese(c.inBusta.STD.mese)}`, num(c.inBusta.STD.totale)]]} nota="Dall'Archivio buste: il recap mese per mese è in Buste paga → Recap." />}</Tessera>
+            {c.inBusta.STD && <RigheSuggerimento righe={[[`Con una busta a ${nomeMese(c.inBusta.STD.mese)}`, num(c.inBusta.STD.totale)]]} nota={`Dall'Archivio buste. Mese per mese: Archivio buste → ${PERSONE_PER_MESE}.`} />}</Tessera>
         </div>
       </section>
 

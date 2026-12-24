@@ -7,13 +7,11 @@ import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
-/** Station con buste in archivio: le DS Amazon e GLS (autisti e coordinatori; gli addetti movimentazione non si caricano). */
-const STATION_BUSTE = [...DS_FATTURATO, "GLS"];
 import { nomeRateo, perSezione, type CalendarioCedolino, type TotaleVoce, type VoceCedolino, SEZIONI, posto } from "@/domain/personale/cedolino";
 import { ExportArchivio } from "./ExportArchivio";
-import { doveArchivio } from "./filtro";
-import { diCosaSono, PERSONE_PER_MESE } from "./sintesi";
-import { recapBuste, type RecapGruppo } from "@/domain/personale/recapBuste";
+import { doveArchivio, STATION_BUSTE } from "./filtro";
+import { diCosaSono, fraseSenzaBuste } from "./sintesi";
+import { PERSONE_PER_MESE, recapBuste, type RecapGruppo } from "@/domain/personale/recapBuste";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { quante, sommaDi, totaliPerAppalto } from "@/domain/righeTotale";
 
@@ -175,7 +173,7 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   const filtro = { mese, gruppo, station, q, ...(codiceEsatto ? { codice: codiceEsatto, gruppoCodice } : {}) }, dove = doveArchivio(filtro); // lo stesso filtro lo usa l'Excel, che legge i cedolini al clic
   const [righe, mesi] = await Promise.all([
     db.bustaCedolino.findMany({ where: dove, select: sel, orderBy: q ? [{ nome: "asc" }, { meseBusta: "asc" }] : [{ station: "asc" }, { nome: "asc" }], take: 1500 }) as Promise<Riga[]>,
-    db.bustaCedolino.groupBy({ by: ["meseBusta", "gruppo"], _count: { _all: true }, orderBy: { meseBusta: "asc" } }),
+    db.bustaCedolino.groupBy({ by: ["meseBusta", "gruppo", "station"], _count: { _all: true }, orderBy: { meseBusta: "asc" } }),
   ]);
   const cond = Prisma.sql`c."meseBusta" = ${mese} and c.gruppo = ${gruppo} ${station ? Prisma.sql`and c.station = ${station}` : Prisma.empty}`;
   const voci = sp.vista === "voci" && !q ? await db.$queryRaw<TotaleVoce[]>`
@@ -199,15 +197,14 @@ export default async function ArchivioBustePage({ searchParams }: { searchParams
   const hrefTutte = conFiltri({ tutte: "1", ...(soloDaContr ? { controllare: "1" } : {}) });
   const hrefDaContr = `${conFiltri({ vista: "persone", controllare: "1" })}#elenco`;
   const hrefTogli = `${conFiltri({})}#elenco`;
-  const mesiCon = new Set(mesi.filter((m) => m.gruppo === gruppo).map((m) => m.meseBusta));
-  // il mese non è in archivio: i numeri mancano, non sono zero
-  const vuoto = !q && !mesiCon.has(mese);
+  // nessun cedolino per il mese, il gruppo e la station scelti: i numeri mancano, non sono zero
+  const vuoto = !q && righe.length === 0;
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/personale-buste/archivio" title="Archivio buste"
         subtitle="Tutti i cedolini caricati, voce per voce: righe, totali, ratei e calendario. Li vedi solo tu. I PDF non servono più: i dati restano qui." />
-      {vuoto && <p role="note" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nomeMese(mese)} non ci sono cedolini {gruppo} in archivio. Mesi presenti: {[...mesiCon].map((m) => MESI[Number(m.slice(5, 7))]).join(", ") || "nessuno"}.</p>}
+      {vuoto && <p role="note" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{fraseSenzaBuste({ mese, gruppo, station, mesi })}</p>}
       <section className="flex flex-col gap-2" aria-label="I numeri dell'elenco">
         <p className="text-[15px] font-semibold">{diCosaSono({ q, gruppo, station, mese: nomeMese(mese) })}</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">

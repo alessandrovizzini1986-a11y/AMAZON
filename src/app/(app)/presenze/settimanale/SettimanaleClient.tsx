@@ -17,6 +17,7 @@ import { salvaEsecuzione } from "../actions";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { IMPOSTAZIONI_PRESENZE, percorsoMenu } from "@/components/navModel";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { BloccoMog } from "../BloccoMog";
 import { quante, sommaDi } from "@/domain/righeTotale";
@@ -200,7 +201,7 @@ export function SettimanaleClient({ utente, giustificativi, dispatcher, mezzi, r
 
           {messaggi.length > 0 && (
             <section>
-              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da verificare, con la tabella dei casi." da="Il controllo appena eseguito. Il nome nel saluto viene da Presenze → Configurazione." come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
+              <h2 className="mb-3 text-[19px] font-semibold">Messaggi Teams per gli Ops<Guida cosa="Un messaggio già scritto per ogni station che ha righe da verificare, con la tabella dei casi." da={`Il controllo appena eseguito. Il nome nel saluto viene da ${percorsoMenu("/presenze/configurazione", IMPOSTAZIONI_PRESENZE)}.`} come="Entrano solo le station con almeno un'anomalia. La risposta è chiesta entro 2 giorni lavorativi da oggi." perche="Per chiedere agli Ops senza riscrivere nulla: copi e incolli in Teams." /></h2>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </section>
           )}

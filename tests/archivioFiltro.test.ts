@@ -17,5 +17,10 @@ describe("doveArchivio", () => {
   });
   it("senza ricerca filtra mese, gruppo e station", () => {
     expect(doveArchivio(base)).toEqual({ meseBusta: "2026-03", gruppo: "SIC" });
+    expect(doveArchivio({ ...base, station: "DER1" })).toEqual({ meseBusta: "2026-03", gruppo: "SIC", station: "DER1" });
+  });
+  it("GLS è una station come le altre: prima il filtro la ignorava e mostrava i cedolini di tutte", () => {
+    expect(doveArchivio({ ...base, station: "GLS" })).toEqual({ meseBusta: "2026-03", gruppo: "SIC", station: "GLS" });
+    expect(doveArchivio({ ...base, station: "tutte" })).toEqual({ meseBusta: "2026-03", gruppo: "SIC" });
   });
 });

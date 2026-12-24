@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { IMPOSTAZIONI_PRESENZE } from "@/components/navModel";
 import { Tabs } from "../fatture-amazon/Tabs";
 
 const TABS = [
@@ -34,7 +35,7 @@ export function BarraOperations() {
 
 export function PresenzeTabs({ config }: { config: boolean }) {
   const p = usePathname();
-  const tabs = config ? [...TABS, { href: "/presenze/configurazione", label: "Impostazioni delle presenze" }] : TABS;
+  const tabs = config ? [...TABS, { href: "/presenze/configurazione", label: IMPOSTAZIONI_PRESENZE }] : TABS;
   // sul telefono una riga sola che scorre, come in tutte le altre sezioni: il titolo e la risposta salgono
   return <Tabs schede={tabs} etichetta="Sezioni presenze" attiva={p.startsWith("/presenze/esecuzioni") ? "/presenze/settimanale" : undefined} />;
 }

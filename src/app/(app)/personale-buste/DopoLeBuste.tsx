@@ -3,11 +3,12 @@ import { Esplodi } from "@/components/Esplodi";
 import { Guida } from "@/components/Guida";
 import { registroCompletezza } from "@/lib/completezza";
 import { semaforiTenuti } from "@/lib/semafori";
+import { PERSONE_PER_MESE } from "@/domain/personale/recapBuste";
 import { dopoLeBuste, type DopoBuste } from "./sintesi";
 
 /** Le pagine che partono dalle buste e non sono un passo da fare: prima erano la riga «Cerchi altro?» in fondo. */
 const ALTRE: [string, string][] = [
-  ["/personale-buste/archivio?vista=persone", "Archivio buste"], ["/personale-buste/archivio?vista=recap", "Persone in busta, mese per mese"],
+  ["/personale-buste/archivio?vista=persone", "Archivio buste"], ["/personale-buste/archivio?vista=recap", PERSONE_PER_MESE],
   ["/personale-buste/tredicesime", "Tredicesime"], ["/personale-buste/anagrafica", "Anagrafica HR completa"],
 ];
 

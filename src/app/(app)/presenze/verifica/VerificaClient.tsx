@@ -17,6 +17,7 @@ import { Esplodi } from "@/components/Esplodi";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
+import { IMPOSTAZIONI_PRESENZE, percorsoMenu } from "@/components/navModel";
 import { CopiaMessaggio } from "../CopiaMessaggio";
 import { aggiornaRichieste, richiesteDelMese, sincronizzaRichieste, type RichiestaVista } from "../actions";
 import { STATO_PER_OPERATIONS } from "@/domain/presenze/operations";
@@ -362,7 +363,7 @@ export function VerificaClient({ mese: meseChiesto, utente, giustificativi, sigl
 
           {!ops && messaggi.length > 0 && (
             <Esplodi aperto titolo={`Messaggi pronti per ${messaggi.length === 1 ? "una station" : `${messaggi.length} station`}`} riassunto={`Solo le righe da chiedere: ${messaggi.map((m) => m.station).join(", ")}.`}>
-              <p className="mb-3 text-sm text-ink-muted">Copia il messaggio, incollalo in Teams e poi premi «Segna come chieste» filtrando la station: così al prossimo giro non le rimandi.<Guida cosa="Un messaggio già scritto per ogni station, con le sole richieste ancora da mandare." da="Le richieste di questa pagina nello stato «Da chiedere». Il nome nel saluto viene da Presenze → Configurazione." perche="Copi, incolli in Teams e poi segni le righe come chieste: così non le rimandi due volte." /></p>
+              <p className="mb-3 text-sm text-ink-muted">Copia il messaggio, incollalo in Teams e poi premi «Segna come chieste» filtrando la station: così al prossimo giro non le rimandi.<Guida cosa="Un messaggio già scritto per ogni station, con le sole richieste ancora da mandare." da={`Le richieste di questa pagina nello stato «Da chiedere». Il nome nel saluto viene da ${percorsoMenu("/presenze/configurazione", IMPOSTAZIONI_PRESENZE)}.`} perche="Copi, incolli in Teams e poi segni le righe come chieste: così non le rimandi due volte." /></p>
               <div className="grid gap-3 lg:grid-cols-2">{messaggi.map((m) => <CopiaMessaggio key={m.station} m={m} />)}</div>
             </Esplodi>
           )}

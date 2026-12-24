@@ -13,10 +13,11 @@ import {
   eliminaDispatcher, eliminaGiustificativo, salvaReferenti,
 } from "./actions";
 import { DecidiSigla } from "./DecidiSigla";
+import { IMPOSTAZIONI_PRESENZE } from "@/components/navModel";
 import { sintesiConfigurazione } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Impostazioni delle presenze — FleetDSP" };
+export const metadata = { title: `${IMPOSTAZIONI_PRESENZE} — FleetDSP` };
 
 /** Un numero della testa: tutto il riquadro porta alla sezione che lo spiega (un collegamento a una sezione chiusa la apre). */
 function Numero({ etichetta, valore, unita, sotto, href, porta }: { etichetta: string; valore: string; unita?: string; sotto?: React.ReactNode; href: string; porta: string }) {
@@ -52,7 +53,7 @@ export default async function ConfigurazionePresenzePage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         pagina="/presenze/configurazione"
-        title="Impostazioni delle presenze"
+        title={IMPOSTAZIONI_PRESENZE}
         subtitle="Referenti da salutare nei messaggi Teams, dispatcher esclusi dagli alert e codici della riga RIPOSO che giustificano il giorno. Le modifiche valgono dal prossimo controllo."
       />
 

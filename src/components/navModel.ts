@@ -297,6 +297,9 @@ function postoNelMenu(href: string): { gruppo: string; voce: string; scheda: str
   return null;
 }
 
+/** Il nome della scheda /presenze/configurazione, uguale nella scheda, nel titolo e nei testi che ci mandano («Configurazione» è un'altra pagina). */
+export const IMPOSTAZIONI_PRESENZE = "Impostazioni delle presenze";
+
 /**
  * Il percorso per arrivare a una pagina, da scrivere nei testi: «GLS → Mandati GLS», «Soldi → Carburante → Spesa Q8 del mese».
  * Si legge dal menu vero, così non resta scritto un posto di prima. `poi` = il pezzo che nel menu non c'è («Consuntivo»).
@@ -399,7 +402,7 @@ export const PAGINE_INTERNE: Interna[] = [
   { href: "/presenze/settimanale", label: "Presenze: controllo settimanale", descr: "tracking contro le rotte Amazon, settimana per settimana", perm: "presenze.view", voce: "/presenze", parole: "settimana" },
   { href: "/presenze/fine-mese", label: "Presenze: fine mese", descr: "passo 3, chiusura e invio del mese", perm: "presenze.view", voce: "/presenze" },
   { href: "/presenze/gls/zucchetti", label: "Compila lo Zucchetti di GLS", descr: "gli orari del mese prima riportati sul mese nuovo; si ferma se una persona è nuova", perm: "presenze.run", voce: "/presenze/gls", parole: "zucchetti gls orari standard castel maggiore compila autisti" },
-  { href: "/presenze/configurazione", label: "Impostazioni delle presenze", descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze", parole: "configurazione sigle" },
+  { href: "/presenze/configurazione", label: IMPOSTAZIONI_PRESENZE, descr: "giustificativi, dispatcher, referenti", perm: "presenze.config", voce: "/presenze", parole: "configurazione sigle" },
   { href: "/costi/meta-mese", label: "Costi: stima di metà mese", descr: "quanto costa il personale a metà mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/fine-mese", label: "Costi: fine mese", descr: "stima completa del mese", perm: "costi.view", voce: "/costi" },
   { href: "/costi/consuntivo", label: "Costi: consuntivo", descr: "stima contro buste e fattura agenzia", perm: "costi.view", voce: "/costi", parole: "adecco std adit payroll mog report ore" },
