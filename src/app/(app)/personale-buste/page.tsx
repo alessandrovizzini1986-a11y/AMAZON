@@ -1,4 +1,5 @@
 import { ricaviPerDsMese } from "@/lib/fatture/ricaviMese";
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -7,6 +8,8 @@ import { Guida } from "@/components/Guida";
 import { costo, feriePerStation, fineAnno, orePerStation, ultimiRatei, type Gruppo, type TipoAddebito, type OrePersona, type RateiCompleti, type RateiPersona, type VoceMese } from "@/domain/personale/buste";
 import { COLONNE_FINE_ANNO, conChiave, fineAnnoInRighe, impacca } from "./pacco";
 import type { ContrattoStd } from "@/domain/personale/std";
+import { Tabs } from "../fatture-amazon/Tabs";
+import { DopoLeBuste, DopoLeBusteAttesa } from "./DopoLeBuste";
 import { BusteClient, type SchedaBuste, type DatiBuste } from "./BusteClient";
 import { Incroci } from "./Incroci";
 import { Confronto } from "./Confronto";
@@ -22,6 +25,8 @@ import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { dsAmazon } from "@/domain/fatture/fatturato";
 
 export const dynamic = "force-dynamic";
+// la riga «Dopo le buste» usa i controlli tenuti in memoria: se vanno rifatti possono volerci parecchi secondi (la pagina intanto si vede)
+export const maxDuration = 60;
 
 /** Le schede: [indirizzo, nome, cosa c'è]. Ognuna legge solo i suoi dati. */
 const SCHEDE = [
@@ -112,18 +117,17 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
   const conRolExf = !!rolExf?.persone.some((p) => (p.station === "GLS") === gls);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={(gls ? "Autisti GLS. " : "SIC e STD per station. ") + "Costo, voci variabili, ore e straordinari, ferie residue: tutto letto dalle buste paga, mese per mese. La vedi solo tu."} />
-      <nav aria-label="Schede di Buste paga" className="flex flex-col gap-2 print:hidden">
+      <PageHeader pagina="/personale-buste" title={gls ? "Buste paga · GLS" : "Buste paga · Amazon"} subtitle={`${gls ? "Autisti GLS" : "SIC e STD per station"}: tutto letto dalle buste paga, mese per mese. La vedi solo tu.`} />
+      <Suspense fallback={<DopoLeBusteAttesa gls={gls} />}><DopoLeBuste gls={gls} /></Suspense>
+      <div className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Link className={gls ? "btn-secondary" : "btn-primary"} href={`/personale-buste?scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>Amazon</Link>
           <Link className={gls ? "btn-primary" : "btn-secondary"} href={`/personale-buste?cliente=gls&scheda=${SOLO_AMAZON.includes(scheda) ? "costo" : scheda}`}>GLS</Link>
           <a className="btn-secondary ml-auto" href={`/api/personale/buste${gls ? "?cliente=gls" : ""}`}>Scarica Excel</a>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {SCHEDE.filter(([id]) => !(gls && SOLO_AMAZON.includes(id))).map(([id, nome, descr]) => <Link key={id} href={url({ scheda: id })} title={descr} aria-current={scheda === id ? "page" : undefined} className={pill(scheda === id)}>{nome}</Link>)}
-        </div>
+        <div className="[&>nav]:!mb-0"><Tabs etichetta="Schede di Buste paga" attiva={url({ scheda })} schede={SCHEDE.filter(([id]) => !(gls && SOLO_AMAZON.includes(id))).map(([id, nome]) => ({ href: url({ scheda: id }), label: nome }))} /></div>
         {anni.length > 1 && SCHEDA_CLIENT[scheda] && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Anno"><span className="mr-1 text-xs font-semibold text-ink-muted">Anno</span>{anni.map((a) => <Link key={a} href={url({ anno: a })} className={pill(anno === a)}>{a}</Link>)}</div>}
-      </nav>
+      </div>
       <h2 className="text-[22px] font-bold">{attiva[1]} <span className="text-base font-normal text-ink-muted">· {attiva[2]}{SCHEDA_CLIENT[scheda] ? ` · ${anno}` : ""}</span><Guida {...GUIDE[scheda]} /></h2>
       {/* «Ferie, ROL ed ex festività» non è più una voce di menu (giro del sito del 18/12/2026): stessi conti, ci si arriva da qui */}
       {scheda === "ferie" && (
@@ -148,7 +152,6 @@ export default async function PersonaleBustePage({ searchParams }: { searchParam
       {scheda === "tracking" && oreAdecco && <ConfrontoAdecco d={oreAdecco} url={(m) => `${url({ adecco: m })}#adecco`} />}
       {SCHEDA_CLIENT[scheda] && (tot.length === 0 ? <p className="card p-4 text-sm text-slate-600">Non ci sono ancora buste caricate.</p> : <BusteClient key={`${gls ? "gls" : "amazon"}-${scheda}`} dati={dati} gls={gls} scheda={SCHEDA_CLIENT[scheda]} />)}
       {scheda === "ferie" && rolExf && <RolExf d={rolExf} gls={gls} tutte={q.tutte === "1"} hrefTutte={`${url({ tutte: "1" })}#rol-exf`} />}
-      <p className="text-sm text-ink-muted print:hidden">Cerchi altro? <Link className="text-brand underline" href="/personale-buste/controlli?vista=forfait">Controlli sulle buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=persone">Archivio buste</Link> · <Link className="text-brand underline" href="/personale-buste/archivio?vista=recap">Persone per mese</Link> · <Link className="text-brand underline" href="/personale-buste/anagrafica">Anagrafica HR completa</Link></p>
     </div>
   );
 }

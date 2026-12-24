@@ -10,6 +10,7 @@ import { semaforiTenuti } from "@/lib/semafori";
 import { codaDecisioni } from "@/lib/coda";
 import { registroCompletezza } from "@/lib/completezza";
 import { fabbisognoPersone } from "@/lib/personale/fabbisogno";
+import { mancanoDs } from "@/domain/personale/fabbisogno";
 import { righeRecapBuste } from "@/lib/personale/archivioBuste";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { caricoScadenze } from "@/lib/carico";
@@ -97,17 +98,8 @@ async function calcola(oggi: string) {
   // solo le 7 station Amazon (DVN5, DVN6 e DLZ3 dentro le loro): i totali del recap comprendono anche GLS
   const amazonDi = (g: typeof sicMese, m: string) => (g.mesi.includes(m) ? g.stations.filter((st) => DS_FATTURATO.includes(dsAmazon(st))).reduce((a, st) => a + (g.celle[st]?.[m]?.teste ?? 0), 0) : null);
   const inBusta = mesiBuste.map((m) => ({ mese: m, sic: amazonDi(sicMese, m), std: amazonDi(stdMese, m) }));
-  // chi manca: come Persone per le rotte. Contano solo le settimane in allarme (oltre la soglia della pagina), arrotondate
-  // in su; una DS senza forecast nelle prossime settimane non ha il dato (null), non «zero persone che mancano».
-  const mancano = (fabb?.ds ?? []).map((d) => {
-    const conRotte = d.righe.filter((r) => r.rotte > 0), inAllarme = conRotte.filter((r) => r.allarme);
-    const peggio = [...(inAllarme.length ? inAllarme : conRotte)].sort((x, y) => y.mancanoConRinnovi - x.mancanoConRinnovi || y.necessari - x.necessari)[0] ?? null;
-    return {
-      ds: d.ds, inForza: d.inForza.sic + d.inForza.std, settimana: peggio?.settimana ?? null, necessari: peggio ? Math.ceil(peggio.necessari) : null, disponibili: peggio?.disponibili ?? null,
-      mancano: !conRotte.length ? null : inAllarme.length ? Math.max(...inAllarme.map((r) => Math.ceil(r.mancanoConRinnovi))) : 0,
-      allarme: inAllarme.length > 0, rinnovi: conRotte.reduce((m, r) => Math.max(m, r.rinnoviNecessari), 0), soglia: d.soglia,
-    };
-  });
+  // chi manca: la stessa regola di Persone per le rotte (`mancanoDs`); null = station senza rotte previste, non «zero»
+  const mancano = (fabb?.ds ?? []).map((d) => ({ ds: d.ds, inForza: d.inForza.sic + d.inForza.std, ...mancanoDs(d.righe), soglia: d.soglia }));
   const fine8 = addGiorni(oggi, 56);
   const settimaneCarico = (carico?.righe ?? []).map((r) => ({ settimana: r.settimana, std: r.perTipo.std, sic: r.perTipo.sic, compliance: r.perTipo.compliance, mezzi: r.perTipo.mezzi, totale: r.totale, collo: r.collo }));
 

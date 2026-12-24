@@ -4,7 +4,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
-import { eta } from "@/domain/personale/schedaHr";
+import { eta, inForzaScheda } from "@/domain/personale/schedaHr";
 import { CaricaHr } from "./CaricaHr";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 
@@ -23,7 +23,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
   const versione = versioni.find((v) => v.versione === sp.versione)?.versione ?? versioni[0]?.versione ?? "";
   const station = DS_FATTURATO.includes(sp.station ?? "") ? sp.station! : "";
   const q = (sp.q ?? "").trim().slice(0, 60);
-  const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  const adesso = new Date(), oggi = adesso.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const base = `/personale-buste/anagrafica?versione=${versione}`;
   const pill = (attivo: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${attivo ? "border-brand bg-brand text-white" : "border-[#d5dbe3] bg-surface-raised text-ink hover:border-brand hover:text-brand"}`;
 
@@ -55,14 +55,19 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
   const tutti = righe.map((r) => ({ r, d: r.dati as Dati }));
   // filtri delle tessere: ogni numero apre l'elenco delle persone che conta
   const FILTRI: Record<string, { nome: string; f: (d: Dati) => boolean }> = {
+    // «in forza» come in Buste paga → Organico e somministrati (inForzaAl): da lì ci si arriva toccando il numero
+    forza: { nome: "In forza", f: (d) => inForzaScheda(s(d, "Data Cessazione"), adesso) },
     pieno: { nome: "Tempo pieno", f: (d) => s(d, "Tipo Part Time") === "FULL TIME" },
     pt: { nome: "Part-time", f: (d) => s(d, "Tipo Part Time") !== "FULL TIME" && s(d, "Tipo Part Time") !== "" },
-    autisti: { nome: "Autisti", f: (d) => /AUTIST/i.test(s(d, "Mansione: descrizione")) },
+    autisti: { nome: "Autisti in forza", f: (d) => inForzaScheda(s(d, "Data Cessazione"), adesso) && /AUTIST/i.test(s(d, "Mansione: descrizione")) },
     cessati: { nome: "Usciti", f: (d) => s(d, "Data Cessazione") !== "" },
     termine: { nome: "A termine", f: (d) => /DETERMINATO/.test(s(d, "Tipo Contratto")) && !/INDETERMINATO/.test(s(d, "Tipo Contratto")) },
   };
   const filtro = FILTRI[sp.filtro ?? ""] ? sp.filtro! : "";
   const perEta = sp.ordine === "eta";
+  // i numeri di chi è in forza vengono dall'organico, un'altra tabella: se il mese è diverso i due conti possono non coincidere
+  const organico = filtro === "forza" || filtro === "autisti" ? await db.organicoPersona.findFirst({ orderBy: { versione: "desc" }, select: { versione: true } }).catch(() => null) : null;
+  const nomeMese = (v: string) => `${MESI[Number(v.slice(5, 7))]} ${v.slice(0, 4)}`;
   const scade = (d: Dati) => s(d, "Data Scadenza T/D");
   const giorniA = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? Math.round((Date.parse(`${v}T00:00:00Z`) - Date.parse(`${oggi}T00:00:00Z`)) / 864e5) : null);
   let dati = filtro ? tutti.filter((x) => FILTRI[filtro].f(x.d)) : tutti;
@@ -96,8 +101,9 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
             <Link href={`${base}&station=tutte`} className={pill(!station)}>Tutte</Link>
             {DS_FATTURATO.map((ds) => <Link key={ds} href={`${base}&station=${ds}`} className={pill(station === ds)}>{ds}</Link>)}
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             <NumeroDettaglio etichetta="Persone" valore={tutti.length} href={link({})} attivo={!filtro && !perEta} guida={{ cosa: "Persone nel file HR della versione e station scelte.", da: fonte, come: "Una riga del file per persona. Tocca il numero per l'elenco completo.", perche: "Per avere il quadro dell'organico prima dell'elenco." }} />
+            <NumeroDettaglio etichetta="In forza" valore={conta(FILTRI.forza.f)} href={link({ filtro: "forza" })} attivo={filtro === "forza"} sotto={`oggi, sul file di ${nomeMese(versione)}`} guida={{ cosa: "Persone del file che oggi sono ancora in azienda.", da: fonte, come: "Chi non ha una data di cessazione, o ce l'ha dopo oggi: la stessa regola di Buste paga → Organico e somministrati. Tocca il numero per l'elenco.", perche: "Il file ha anche chi è appena uscito: qui si contano solo quelli che ci sono." }} />
             {(() => { const a = anteprima(FILTRI.pieno.f, (d) => s(d, "Mansione: descrizione")); return <NumeroDettaglio etichetta="Tempo pieno" valore={a.n} href={link({ filtro: "pieno" })} attivo={filtro === "pieno"} anteprima={a.righe} totaleRighe={a.n} guida={{ cosa: "Persone a tempo pieno.", da: fonte, come: "«Tipo Part Time» = FULL TIME. Tocca il numero per l'elenco.", perche: "Per sapere quante persone lavorano a orario pieno." }} />; })()}
             {(() => { const a = anteprima(FILTRI.pt.f, (d) => `${s(d, "% Part Time")} %`); return <NumeroDettaglio etichetta="Part-time" valore={a.n} href={link({ filtro: "pt" })} attivo={filtro === "pt"} anteprima={a.righe} totaleRighe={a.n} guida={{ cosa: "Persone part-time, con la percentuale.", da: fonte, come: "«Tipo Part Time» compilato e diverso da FULL TIME. Tocca il numero per l'elenco.", perche: "Per sapere quante persone lavorano a orario ridotto." }} />; })()}
             <NumeroDettaglio etichetta="A termine" valore={termine.n} href={link({ filtro: "termine" })} attivo={filtro === "termine"} anteprima={termine.righe} totaleRighe={termine.n} tono={termine.righe.some(([, d]) => { const g = giorniA(d.replace("scade ", "").split("/").reverse().join("-")); return g !== null && g <= 60; }) ? "warn" : undefined} guida={{ cosa: "Persone con contratto a tempo determinato e la data in cui scade.", da: fonte, come: "«Tipo Contratto» a tempo determinato; scadenza = «Data Scadenza T/D». In giallo se una scade entro 60 giorni. Tocca il numero per l'elenco ordinato per scadenza.", perche: "Per decidere in tempo proroghe o sostituzioni." }} />
@@ -105,6 +111,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
           </div>
           <section className="card p-4 md:p-5">
             <h2 className="text-[19px] font-semibold">{station || "Tutte le station"}{filtro ? ` · ${FILTRI[filtro].nome}` : ""}{perEta ? " · dal più anziano" : ""} — {dati.length} persone{(filtro || perEta) && <Link href={link({})} className="ml-3 text-sm font-normal text-brand underline">togli il filtro</Link>}<Guida cosa={`Le persone del file HR di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)} (la versione scelta in alto), per station.`} da={"il file HR \"LeogruppoCompleto\" che carichi qui ogni mese"} come={"Nessun calcolo: una riga per persona del file."} perche={"Per trovare una persona e aprire la sua scheda completa. La vedi solo tu."} /></h2>
+            {organico && organico.versione !== versione && <p className="mt-1 text-sm text-warn">L&apos;elenco è del file di {nomeMese(versione)}; il numero di Buste paga viene dal file di {nomeMese(organico.versione)}: possono non coincidere.</p>}
             <div className="mt-2 overflow-x-auto"><table className="table-base text-sm">
               <thead><tr><th>Nome</th><th>Station</th><th>Mansione</th><th>Livello</th><th>Contratto</th><th>Scade il</th><th className="text-right">Part-time %</th><th>Assunto il</th><th className="text-right">Età</th><th>Email</th><th>Cellulare</th></tr></thead>
               <tbody>

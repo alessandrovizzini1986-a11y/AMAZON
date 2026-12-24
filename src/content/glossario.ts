@@ -101,7 +101,7 @@ export const GLOSSARIO: VoceGlossario[] = [
   { sigla: "BT", nome: "Noleggio a breve termine", spiega: "Noleggio di giorni o settimane, il più caro al giorno: per le emergenze.", tema: "Mezzi e spese" },
   { sigla: "Sostitutivo", nome: "Mezzo sostitutivo", spiega: "Il furgone dato dal noleggiatore mentre il nostro è in officina: non si paga.", tema: "Mezzi e spese" },
   { sigla: "Canone", nome: "Costo mensile del noleggio", spiega: "Quanto si paga al mese per un furgone a noleggio; dalla fattura del noleggiatore, altrimenti stimato.", tema: "Mezzi e spese" },
-  { sigla: "Rischio", nome: "Punteggio di rischio delle assenze", spiega: "Da 0 a 100: 50 = come il network, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste.", tema: "Persone e costi" },
+  { sigla: "Rischio", nome: "Punteggio di rischio delle assenze", spiega: "Da 0 a 100: 50 = come tutte le station insieme, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste.", tema: "Persone e costi" },
   { sigla: "Audit", nome: "Registro delle modifiche", spiega: "Chi ha fatto cosa e quando sul sito: ogni salvataggio importante lascia una riga.", tema: "Sito" },
   { sigla: "Anteprima", nome: "Prova prima di salvare", spiega: "Il sito mostra cosa cambierebbe: nulla si scrive finché non premi Applica o Salva.", tema: "Sito" },
 ];

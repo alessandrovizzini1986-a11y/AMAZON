@@ -44,7 +44,7 @@ Le sigle e le parole che si incontrano nel sito e nei file. Nel sito, le sigle s
 | **Tracking** | Fogli presenze delle station | I file con ore e giornate di ogni autista, SIC e STD separati: base delle stime dei costi. |
 | **Badgebox** | Timbrature GLS | L'app con cui il personale GLS timbra: il sito la confronta con le presenze per trovare chi non timbra. |
 | **Teste** | Persone | Numero di persone (per contratto o station), da non confondere con le ore o le giornate. |
-| **Rischio** | Punteggio di rischio delle assenze | Da 0 a 100: 50 = come il network, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste. |
+| **Rischio** | Punteggio di rischio delle assenze | Da 0 a 100: 50 = come tutte le station insieme, 100 = il doppio o più. Media pesata di malattia (50%), numero di infortuni (25%) e durata degli infortuni (25%), dalle buste. |
 
 ### Sito
 

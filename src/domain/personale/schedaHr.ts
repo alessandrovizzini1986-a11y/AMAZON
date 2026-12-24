@@ -2,6 +2,8 @@
  * Anagrafica completa dei dipendenti dal file HR "LeogruppoCompleto_MMAAAA_….xlsx" (un foglio, una riga per persona).
  * Si tengono tutti i campi così come sono nel file. Le colonne "Descrizione" prendono il nome della colonna prima.
  */
+import { inForzaAl } from "./organico";
+
 type Cella = string | number | boolean | Date | null | undefined;
 export type SchedaHr = { cf: string; matricola: string; cognome: string; nome: string; station: string; dati: Record<string, string | number> };
 
@@ -59,3 +61,6 @@ export function eta(nascita: string | null | undefined, al: string): number | nu
   const a = Number(al.slice(0, 4)) - Number(nascita.slice(0, 4));
   return al.slice(5, 10) < nascita.slice(5, 10) ? a - 1 : a;
 }
+
+/** In forza secondo la scheda HR: la data di cessazione è scritta AAAA-MM-GG. La regola è quella dell'organico, `inForzaAl`. */
+export const inForzaScheda = (cessazione: string, al: Date) => inForzaAl({ dataCessazione: /^\d{4}-\d{2}-\d{2}$/.test(cessazione) ? new Date(`${cessazione}T00:00:00Z`) : null }, al);
