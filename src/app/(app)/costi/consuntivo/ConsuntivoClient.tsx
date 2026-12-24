@@ -7,17 +7,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { useRouter } from "next/navigation";
-import { Dropzone, indirizzoConFile } from "@/components/Dropzone";
-import { archivia } from "@/lib/archivioFile";
-import { DESTINAZIONI } from "@/domain/riconosciFile";
+import { Dropzone } from "@/components/Dropzone";
 import { CDC_GLS } from "@/domain/gls/costo";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { aggregaAdit, isAdit, leggiAdit, VOCI_ORE, type RigaAdit } from "@/domain/costi/adit";
-import { componentiPerStation, isPayroll, leggiPayroll, meseDaNomePayroll, nomeKey, stationPerDipendente, type RigaPayroll } from "@/domain/costi/payroll";
+import { componentiPerStation, isPayroll, leggiPayroll, meseDaNomePayroll, nomeKey, stationPerDipendente, totalePayroll, type RigaPayroll } from "@/domain/costi/payroll";
 import { bucket } from "@/domain/costi/sic";
 import { CAMPI_ORE, NOME_CAMPO, isReportOreAdecco, leggiReportOre, type GiornoAdecco } from "@/domain/personale/oreAdecco";
 import type { RigaCDL } from "@/domain/costi/anagrafica";
-import { riferimentoPrima, aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaRiconciliazione } from "../actions";
+import { riferimentoPrima, aggiornaParametri, concludiImportOreAdecco, importaOreAdecco, concludiImportAdit, concludiImportPayroll, importaAdit, importaPayroll, salvaPayrollGls, salvaRiconciliazione } from "../actions";
+import { bottonePayroll, esitoPayroll, parteGlsNonSalvata, righePayroll, type PartiPayroll } from "./sintesi";
 import { Aiuto } from "@/components/Aiuto";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 
@@ -26,29 +25,27 @@ const it = (m: string) => m.split("-").reverse().join("/");
 
 type Letto =
   | { tipo: "ADIT"; nome: string; meseFattura: string; righe: RigaAdit[]; altriCdc: number; esclusi: number }
-  | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number; /** il file intero e quanti dipendenti GLS ha: la parte GLS si conserva in Costi GLS */ file: File; gls: number }
+  | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number; /** la parte GLS (CDC 5565) dello stesso file: si salva insieme, in una tabella sua */ gls: { righe: RigaPayroll[]; dipendenti: number } }
   | { tipo: "ORE"; nome: string; mese: string; giorni: GiornoAdecco[]; altriClienti: number };
 
+/** Quanto c'è nel file per ogni appalto: due totali, mai sommati. */
+const parti = (l: Extract<Letto, { tipo: "PAYROLL" }>): PartiPayroll => ({
+  amazon: { righe: l.righe.length, dipendenti: l.dipendenti, totale: totalePayroll(l.righe) },
+  gls: { righe: l.gls.righe.length, dipendenti: l.gls.dipendenti, totale: totalePayroll(l.gls.righe) },
+});
+
 /** Il pulsante che salva dice sempre quale file e quale mese; la riga in testa all'anteprima lo chiama con lo stesso nome. */
-const bottone = (l: Letto) => (l.tipo === "ADIT" ? `Salva ADIT ${it(l.meseFattura)}` : l.tipo === "ORE" ? `Salva ore Adecco ${it(l.mese)}` : `Salva Costi del personale${l.mesePaga ? ` ${it(l.mesePaga)}` : ""}`);
+const bottone = (l: Letto) => (l.tipo === "ADIT" ? `Salva ADIT ${it(l.meseFattura)}` : l.tipo === "ORE" ? `Salva ore Adecco ${it(l.mese)}` : bottonePayroll(parti(l), l.mesePaga));
 
 /** Import dal contenuto: estrazione ADIT, Report ore lavorate di Adecco o "Costi del personale PS". */
-export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean; /** può aprire Costi GLS, dove si conserva la parte GLS del payroll */ puoGls: boolean }) {
+export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean; /** può aprire Costi GLS, che usa la parte GLS del payroll */ puoGls: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [stato, setStato] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [letto, setLetto] = useState<Letto | null>(null);
   const [fatto, setFatto] = useState<ReactNode>(null);
-  const [parteGls, setParteGls] = useState<{ file: File; mese: string; dipendenti: number } | null>(null);
   const daConfermare = useDaConfermare<HTMLDivElement>(!!letto);
-  // lo stesso file, portato in Costi GLS già aperta sul suo mese: lì si carica da solo (come «Portalo lì e caricalo»)
-  const portaInGls = async () => {
-    if (!parteGls) return;
-    const { zona } = DESTINAZIONI["gls-mese"], pagina = `/costi/gls?mese=${parteGls.mese}`;
-    const [h] = await archivia([parteGls.file], zona!);
-    router.push(h ? indirizzoConFile(pagina, h, zona!) : pagina);
-  };
   // il caricamento sta in fondo alla pagina: quando c'è qualcosa da leggere (lettura, errore, esito)
   // la zona si porta in vista da sola, anche se il file è arrivato da un'altra pagina («Portalo lì e caricalo»).
   // L'anteprima da confermare ci viene per conto suo (useDaConfermare)
@@ -59,7 +56,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
   const leggi = async (files: File[]) => {
     const f = files[0];
     if (!f) return;
-    setLavoro(true); setErrore(null); setLetto(null); setFatto(null); setParteGls(null); setStato(`Lettura ${f.name}…`);
+    setLavoro(true); setErrore(null); setLetto(null); setFatto(null); setStato(`Lettura ${f.name}…`);
     try {
       const g = await workbookToGrids(await f.arrayBuffer());
       if (isAdit(g)) setLetto({ tipo: "ADIT", nome: f.name, ...leggiAdit(g) });
@@ -73,7 +70,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
           if (istituto === "STR") { const c = contr.get(nomeKey(r.dipe)); const b = c === undefined ? null : bucket(c); istituto = b === null ? "STR_ND" : b === "CTI FT" || b === "DISPATCHER" ? "STR_FT" : "STR_PT"; }
           return { ...r, istituto, station: st.get(r.dipe) ?? null };
         });
-        setLetto({ tipo: "PAYROLL", nome: f.name, mesePaga: meseDaNomePayroll(f.name) ?? "", righe, dipendenti: p.dipendenti, altriCdc: p.altriCdc, file: f, gls: leggiPayroll(g, CDC_GLS).dipendenti });
+        setLetto({ tipo: "PAYROLL", nome: f.name, mesePaga: meseDaNomePayroll(f.name) ?? "", righe, dipendenti: p.dipendenti, altriCdc: p.altriCdc, gls: leggiPayroll(g, CDC_GLS) });
       } else throw new Error("file non riconosciuto: servono l'estrazione ADIT (foglio \"Estrazione…\"), il Report ore lavorate di Adecco o i Costi del personale PS (foglio \"det\")");
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); setStato(""); }
   };
@@ -94,12 +91,17 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
         setFatto(<>Ore Adecco di {it(letto.mese)} salvate: {persone} persone. Il confronto con il tracking è <Link className="underline" href={`/presenze/fine-mese?mese=${letto.mese}`}>giorno per giorno in Presenze → Fine mese</Link> (si apre su {it(letto.mese)}: premi «Esegui controllo», poi apri «Ore pagate da Adecco contro il tracking STD»){vedeBuste ? <> e <Link className="underline" href={`/personale-buste?scheda=tracking&adecco=${letto.mese}#adecco`}>per tutto il mese in Buste paga → Tracking</Link></> : " e, per tutto il mese, in Buste paga → Tracking"}.</>);
       } else {
         if (!/^\d{4}-\d{2}$/.test(letto.mesePaga)) throw new Error("indica il mese di paga");
-        for (let i = 0; i < letto.righe.length; i += 4000) { setStato(`Invio ${Math.min(i + 4000, letto.righe.length)}/${letto.righe.length}…`); await importaPayroll({ mesePaga: letto.mesePaga, righe: letto.righe.slice(i, i + 4000).map(({ station, ...r }) => ({ ...r, station })), primo: i === 0 }); }
-        const per = componentiPerStation(letto.righe);
-        const totale = Math.round(Object.values(per).reduce((a, x) => a + x.TOTALE, 0) * 100) / 100;
-        await concludiImportPayroll({ mesePaga: letto.mesePaga, file: letto.nome, righe: letto.righe.length, totale, dipendenti: letto.dipendenti, nonInAnagrafica: per["(non in anagrafica)"]?.dipendenti ?? 0 });
-        setFatto(`Costi del personale ${it(letto.mesePaga)} salvati: ${eur(totale)} €.`);
-        if (letto.gls) setParteGls({ file: letto.file, mese: letto.mesePaga, dipendenti: letto.gls });
+        const x = parti(letto), m = letto.mesePaga, gls = letto.gls.righe;
+        if (!x.amazon.righe && !x.gls.righe) throw new Error("nel file non c'è nessuna riga di Amazon né di GLS: non ho niente da salvare");
+        // una parte che nel file non c'è non si tocca: il mese già salvato resta
+        if (x.amazon.righe) {
+          for (let i = 0; i < letto.righe.length; i += 4000) { setStato(`Amazon: invio ${Math.min(i + 4000, letto.righe.length)}/${letto.righe.length}…`); await importaPayroll({ mesePaga: m, righe: letto.righe.slice(i, i + 4000).map(({ station, ...r }) => ({ ...r, station })), primo: i === 0 }); }
+          await concludiImportPayroll({ mesePaga: m, file: letto.nome, righe: letto.righe.length, totale: x.amazon.totale, dipendenti: letto.dipendenti, nonInAnagrafica: componentiPerStation(letto.righe)["(non in anagrafica)"]?.dipendenti ?? 0 });
+        }
+        try {
+          for (let i = 0; i < gls.length; i += 4000) { setStato(`GLS: invio ${Math.min(i + 4000, gls.length)}/${gls.length}…`); await salvaPayrollGls({ mese: m, righe: gls.slice(i, i + 4000), primo: i === 0 }); }
+        } catch (e) { throw new Error(parteGlsNonSalvata(m, x.amazon.righe > 0, e instanceof Error ? e.message : String(e))); }
+        setFatto(<>{esitoPayroll(x, m)}{x.gls.righe > 0 && <> {puoGls ? <Link className="underline" href={`/costi/gls?mese=${m}`}>Costi GLS di {it(m)}</Link> : <>Costi GLS di {it(m)}</>} adesso usa la busta vera; nel Conto economico va quando lì si preme «Salva nel conto economico».</>}</>);
       }
       setLetto(null); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); setStato(""); }
@@ -110,16 +112,10 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
       <h2 className="text-[17px] font-semibold">Carica consuntivo<Guida cosa={"Il punto dove trascini i file del costo vero: la fattura dell'agenzia o il report delle paghe."} da={"l'ADIT (fattura dell'agenzia) e il report payroll \"Costi del personale PS\""} perche={"Senza il costo vero la pagina non può confrontare la stima."} /></h2>
       <p className="text-sm text-ink-muted">Le fatture ADIT arrivano circa 5 settimane dopo il mese; con la stessa mail di Adecco arriva il Report ore lavorate, da caricare qui (serve al confronto con il tracking). I Costi del personale PS arrivano dopo il 27. Il sito confronta la stima STD del mese con l&apos;ADIT dello stesso mese, e la stima SIC del mese con la paga del mese dopo.</p>
       <Dropzone compatta riservato titolo="Trascina qui la fattura ADIT o i Costi del personale PS" tipi={["adit", "ore-adecco", "payroll"]} aiuto="costi.consuntivo" accept=".xlsx" lavoro={lavoro} onFiles={leggi}
-        testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD), <code>Report ore lavorate MM AAAA.xlsx</code> (ore pagate da Adecco giorno per giorno) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto. Tra i dati il sito tiene solo le righe dei nostri appalti.</>} />
+        testo={<><code>MMAA_Doc._emessi_ADIT_STD-SL_*.xlsx</code> (STD), <code>Report ore lavorate MM AAAA.xlsx</code> (ore pagate da Adecco giorno per giorno) o <code>Costi_del_Personale_PS_MMAA_*.xlsx</code> (SIC, dopo il 27): riconosciuti dal contenuto. Dei Costi del personale il sito salva Amazon e GLS insieme, in due parti separate; tra i dati tiene solo le righe dei nostri appalti.</>} />
       {stato && <p className="text-sm text-ink-muted" role="status">{stato}</p>}
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p role="status" className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
-      {parteGls && (
-        <div role="status" className="flex flex-col gap-2 rounded-control bg-warn-soft px-4 py-3 text-sm">
-          <p><b>Nel file c&apos;è anche GLS ({parteGls.dipendenti} {parteGls.dipendenti === 1 ? "dipendente" : "dipendenti"}): qui non l&apos;ho conservato.</b> Del payroll questa pagina salva solo la parte Amazon. Quella di GLS si conserva in GLS → Costi GLS, con lo stesso file.</p>
-          {puoGls ? <button type="button" className="btn-primary self-start" onClick={() => void portaInGls()}>Portalo in Costi GLS, {it(parteGls.mese)}</button> : <p className="text-ink-muted">Lo fa chi può aprire Costi GLS.</p>}
-        </div>
-      )}
       {letto && (
         <div ref={daConfermare} tabIndex={-1} className="card flex scroll-mt-24 flex-col gap-3 border-2 border-warn p-4 outline-none md:p-5">
           <NonAncoraSalvato bottone={bottone(letto)} />
@@ -182,9 +178,11 @@ function AnteprimaPayroll({ l, onMese }: { l: Extract<Letto, { tipo: "PAYROLL" }
   const tot = st.reduce((a, s) => a + per[s].TOTALE, 0);
   return (
     <div className="rounded-control border border-[#d5dbe3] p-4">
-      <h3 className="mb-2 font-semibold">Costi del personale PS — {l.nome}<Guida cosa={"Cosa c'è nel report delle paghe appena letto: il costo per componente e per station."} da={"il report payroll \"Costi del personale PS\" appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per componente. La station di ogni persona viene dall'anagrafica CDL, cercata per nome. Sotto ogni importo, in piccolo, la quota sul costo: di ogni componente sul TOTALE della sua station (nella colonna Totale, sul totale del file), del TOTALE di ogni station sul totale del file. Il file non è ancora salvato: il peso sul fatturato lo vedi dopo, nella tabella SIC del mese."} perche={"Per controllare il file e il mese di paga prima di salvarlo."} /></h3>
+      <h3 className="mb-2 font-semibold">Costi del personale PS — {l.nome}<Guida cosa={"Cosa c'è nel report delle paghe appena letto: il totale di Amazon e quello di GLS, che si salvano insieme ma non si sommano, e per Amazon il costo per componente e per station."} da={"il report payroll \"Costi del personale PS\" appena trascinato (non ancora salvato)"} come={"Somma delle righe di Amazon (CDC 5569) per componente. La station di ogni persona viene dall'anagrafica CDL, cercata per nome. Sotto ogni importo, in piccolo, la quota sul costo: di ogni componente sul TOTALE della sua station (nella colonna Totale, sul totale del file), del TOTALE di ogni station sul totale del file. Il file non è ancora salvato: il peso sul fatturato lo vedi dopo, nella tabella SIC del mese."} perche={"Per controllare il file e il mese di paga prima di salvarlo."} /></h3>
       <div className="mb-2 flex flex-wrap items-end gap-2 text-sm"><SelettoreMese etichetta="Mese di paga" value={l.mesePaga} onChange={onMese} ricorda={false} /> <span className="pb-3 text-ink-muted">(confronta con la stima SIC del mese prima)</span></div>
-      <p className="mb-2 text-sm text-ink-muted">CDC 5569, conti 6*: {eur(tot)} € · {l.dipendenti} dipendenti · {per["(non in anagrafica)"]?.dipendenti ?? 0} non trovati nell&apos;anagrafica CDL per nome · riclassifiche a somma zero (Cod1 = 6, tredicesime e liquidazioni) tenute ma non contate</p>
+      <ul className="mb-2 flex flex-col gap-0.5 text-sm">{righePayroll(parti(l)).map((x) => <li key={x.appalto} className="font-semibold">{x.frase}</li>)}</ul>
+      {l.righe.length > 0 && (<>
+      <p className="mb-2 text-sm text-ink-muted">Nella tabella c&apos;è solo Amazon (CDC 5569, conti 6*) · {per["(non in anagrafica)"]?.dipendenti ?? 0} non trovati nell&apos;anagrafica CDL per nome · riclassifiche a somma zero (Cod1 = 6, tredicesime e liquidazioni) tenute ma non contate</p>
       <div className="overflow-x-auto"><table className="table-base text-xs">
         <thead><tr><th>Componente</th>{st.map((s) => <th key={s} className="text-right">{s}</th>)}<th className="text-right">Totale</th></tr></thead>
         <tbody>
@@ -193,6 +191,7 @@ function AnteprimaPayroll({ l, onMese }: { l: Extract<Letto, { tipo: "PAYROLL" }
           <tr><td>Dipendenti</td>{st.map((s) => <td key={s} className="text-right font-mono">{per[s].dipendenti}</td>)}<td /></tr>
         </tbody>
       </table></div>
+      </>)}
     </div>
   );
 }
@@ -224,27 +223,40 @@ export function AggiornaParametri({ validaDal, valori, fonte }: { validaDal: str
   );
 }
 
-/** Prima di salvare: il file nuovo per station contro lo stesso mese già salvato (che sostituisce) o l'ultimo mese prima. */
+/** Prima di salvare: il file nuovo per station contro lo stesso mese già salvato (che sostituisce) o l'ultimo mese prima. Il payroll ha due confronti, Amazon e GLS. */
 function ConfrontoConsuntivo({ l }: { l: Letto }) {
-  const meseL = l.tipo === "ADIT" ? l.meseFattura : l.tipo === "ORE" ? l.mese : l.mesePaga;
-  const [rif, setRif] = useState<Awaited<ReturnType<typeof riferimentoPrima>> | undefined>(undefined);
-  useEffect(() => {
-    setRif(undefined);
-    if (!/^\d{4}-\d{2}$/.test(meseL)) return;
-    riferimentoPrima({ tipo: l.tipo, mese: meseL }).then(setRif).catch(() => setRif(null));
-  }, [l.tipo, meseL]);
   const adesso: Record<string, number> = {};
   const metti = (st: string | null, v: number) => { const k = st ?? "(senza station)"; adesso[k] = (adesso[k] ?? 0) + v; };
   if (l.tipo === "ADIT") l.righe.forEach((r) => metti(r.station, r.costo));
   else if (l.tipo === "ORE") l.giorni.forEach((g) => metti(g.station, g.lavoro));
   else l.righe.forEach((r) => metti(r.station, r.importo));
-  if (rif === undefined) return <p className="text-sm text-ink-muted">{/^\d{4}-\d{2}$/.test(meseL) ? "Cerco il caricamento di prima per il confronto…" : "Indica il mese per il confronto con il caricamento di prima."}</p>;
-  if (rif === null) return <p className="text-sm text-ink-muted">Nessun caricamento di prima con cui confrontare: è il primo.</p>;
-  const stazioni = [...new Set([...Object.keys(rif.perStation), ...Object.keys(adesso)])].sort();
-  const cosa = l.tipo === "ADIT" ? "Costo ADIT" : l.tipo === "ORE" ? "Ore lavorate pagate da Adecco" : "Costo del payroll";
+  if (l.tipo === "ADIT") return <Confronto tipo="ADIT" mese={l.meseFattura} titolo="Costo ADIT per station" adesso={adesso} />;
+  if (l.tipo === "ORE") return <Confronto tipo="ORE" mese={l.mese} titolo="Ore lavorate pagate da Adecco per station" adesso={adesso} />;
   return (
-    <ConfrontoPrima titolo={`${cosa} per station: prima e adesso`} unita={l.tipo === "ORE" ? "h" : "€"}
-      prima={rif.stesso ? `${it(rif.mese)} già salvato` : it(rif.mese)} adesso={`file ${/^\d{4}-\d{2}$/.test(meseL) ? it(meseL) : ""}`}
+    <>
+      {l.righe.length > 0 && <Confronto tipo="PAYROLL" mese={l.mesePaga} titolo="Costo del payroll Amazon per station" adesso={adesso} />}
+      {l.gls.righe.length > 0 && <Confronto tipo="PAYROLL_GLS" mese={l.mesePaga} titolo="Costo del payroll GLS" adesso={{ GLS: totalePayroll(l.gls.righe) }} />}
+    </>
+  );
+}
+
+function Confronto({ tipo, mese, titolo, adesso }: { tipo: Parameters<typeof riferimentoPrima>[0]["tipo"]; mese: string; titolo: string; adesso: Record<string, number> }) {
+  const ok = /^\d{4}-\d{2}$/.test(mese);
+  // undefined = lo sto cercando, "errore" = lettura non riuscita: non è «non c'è»
+  const [rif, setRif] = useState<Awaited<ReturnType<typeof riferimentoPrima>> | undefined | "errore">(undefined);
+  useEffect(() => {
+    let vivo = true;
+    setRif(undefined);
+    if (ok) riferimentoPrima({ tipo, mese }).then((x) => { if (vivo) setRif(x); }).catch(() => { if (vivo) setRif("errore"); });
+    return () => { vivo = false; };
+  }, [tipo, mese, ok]);
+  if (rif === undefined) return <p className="text-sm text-ink-muted">{ok ? `${titolo}: cerco il caricamento di prima per il confronto…` : `${titolo}: indica il mese per il confronto con il caricamento di prima.`}</p>;
+  if (rif === "errore") return <p className="text-sm text-ink-muted">{titolo}: non riesco a leggere il caricamento di prima, quindi il confronto non c&apos;è. Puoi salvare lo stesso.</p>;
+  if (rif === null) return <p className="text-sm text-ink-muted">{titolo}: nessun caricamento di prima con cui confrontare, è il primo.</p>;
+  const stazioni = [...new Set([...Object.keys(rif.perStation), ...Object.keys(adesso)])].sort();
+  return (
+    <ConfrontoPrima titolo={`${titolo}: prima e adesso`} unita={tipo === "ORE" ? "h" : "€"}
+      prima={rif.stesso ? `${it(rif.mese)} già salvato` : it(rif.mese)} adesso={`file ${ok ? it(mese) : ""}`}
       righe={stazioni.map((st) => ({ voce: st, prima: rif.perStation[st] ?? null, adesso: adesso[st] !== undefined ? Math.round(adesso[st] * 100) / 100 : null }))}
       nota={rif.stesso ? "Il mese è già salvato: salvando, il file nuovo lo sostituisce. Le differenze sono quello che cambia." : "Confronto con l'ultimo mese salvato: a fine anno (tredicesime, conguagli) le differenze grandi possono essere normali."} />
   );

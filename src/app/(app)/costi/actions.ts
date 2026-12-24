@@ -333,7 +333,7 @@ export async function concludiImportOreAdecco(c: { mese: string; file: string; r
  * Il caricamento con cui confrontare un file prima di salvarlo (prompt «sito intelligente», fase 5): lo stesso mese se è
  * già salvato (il file nuovo lo sostituisce), altrimenti l'ultimo mese prima. Solo somme per station fatte dal database.
  */
-export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL"; mese: string }): Promise<{ mese: string; stesso: boolean; perStation: Record<string, number> } | null> {
+export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL" | "PAYROLL_GLS"; mese: string }): Promise<{ mese: string; stesso: boolean; perStation: Record<string, number> } | null> {
   const user = await requireUser();
   assertCan(user, "costi.run");
   const m = mese.parse(input.mese);
@@ -349,6 +349,13 @@ export async function riferimentoPrima(input: { tipo: "ADIT" | "ORE" | "PAYROLL"
     if (!rif) return null;
     const g = await db.adeccoOreGiorno.groupBy({ by: ["station"], where: { mese: rif }, _sum: { lavoro: true } });
     return { mese: rif, stesso: rif === m, perStation: somma(g.map((x) => ({ station: x.station, v: x._sum.lavoro ?? 0 }))) };
+  }
+  // la parte GLS del payroll: un totale solo, senza le riclassifiche (lo stesso di Costi GLS)
+  if (input.tipo === "PAYROLL_GLS") {
+    const rif = (await db.payrollGlsRiga.findFirst({ where: { mesePaga: { lte: m } }, orderBy: { mesePaga: "desc" }, select: { mesePaga: true } }))?.mesePaga;
+    if (!rif) return null;
+    const t = await db.payrollGlsRiga.aggregate({ where: { mesePaga: rif, componente: { notIn: ["RECLASS", "GLS"] } }, _sum: { importo: true } });
+    return { mese: rif, stesso: rif === m, perStation: somma([{ station: "GLS", v: Number(t._sum.importo ?? 0) }]) };
   }
   const rif = (await db.payrollRiga.findFirst({ where: { mesePaga: { lte: m } }, orderBy: { mesePaga: "desc" }, select: { mesePaga: true } }))?.mesePaga;
   if (!rif) return null;

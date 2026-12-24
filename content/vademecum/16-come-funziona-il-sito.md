@@ -55,7 +55,7 @@ Accanto a ogni zona di caricamento e a ogni pulsante importante c'è un **?**: t
 | Fatture, forecast, Q8, Telepass, Area C, ZTL, RMPP, flotta | Chi può aprire la pagina da cui sono stati caricati |
 | 🔒 Riservati: costi del personale, anagrafica CDL, MOG, file GLS, consuntivo rimborsi, DPI | Solo il super admin e le persone che sceglie lui in Archivio file |
 | Telefoni (PIN e PUK), censimento SIM, somministrati (Query STD-SL), ZIP di Harmony | Nessuno: restano solo su questo PC |
-| Portali (credenziali), Anagrafica HR completa, registro dei certificati, Zucchetti GLS da compilare, log dei furgoni in Mandati GLS, file del vecchio estrattore del portale | Nessuno: non restano da nessuna parte |
+| Portali (credenziali), Anagrafica HR completa, registro dei certificati, Zucchetti GLS da compilare, file del vecchio estrattore del portale | Nessuno: non restano da nessuna parte |
 
 Dopo 90 giorni il file si cancella dal sito; restano i riepiloghi che ogni pagina ha salvato (totali, righe, fatture).
 

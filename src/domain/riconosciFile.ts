@@ -20,7 +20,7 @@ import { isTelepassCsv } from "@/domain/telepass/telepass";
 import { isAreaC } from "@/domain/telepass/areaC";
 import { leggiFatturaEuropcar } from "@/domain/flotta/fattureNoleggio";
 import { isPresenzeGls } from "@/domain/gls/presenze";
-import { isBadgebox } from "@/domain/gls/badgebox";
+import { isBadgebox, NOME_BADGEBOX } from "@/domain/gls/badgebox";
 import { isGiornalieroGls, isTimbrature, isZucchetti, leggiZucchetti } from "@/domain/gls/verifica";
 import { classificaTesto } from "@/domain/gls/lettoriTxt";
 import { classificaXlsx, type Cella } from "@/domain/gls/lettoriXlsx";
@@ -66,11 +66,13 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   "lista-targhe": { id: "lista-targhe", nome: "Lista Targhe", href: "/vehicles/aggiorna", zona: "File della flotta", pagina: percorsoMenu("/vehicles/aggiorna") },
   "fattura-europcar": { id: "fattura-europcar", nome: "Fattura del mese di Europcar", href: "/vehicles/aggiorna", zona: "Trascina qui la fattura Europcar del mese", pagina: percorsoMenu("/vehicles/aggiorna") },
   wind: { id: "wind", nome: "File Wind delle SIM", href: "/telefoni", zona: "File Wind e file delle station", pagina: percorsoMenu("/telefoni") },
-  "gls-mese": { id: "gls-mese", nome: "File GLS del mese (presenze, Badgebox)", href: "/costi/gls", zona: "File GLS del mese", pagina: percorsoMenu("/costi/gls") },
-  "mandato-gls": { id: "mandato-gls", nome: "Mandato GLS E3 (E3_AL_ggmmaa.txt)", href: "/costi/gls/mandati", zona: "Trascina qui il mandato GLS del mese", pagina: percorsoMenu("/costi/gls/mandati") },
+  "gls-mese": { id: "gls-mese", nome: "File presenze GLS del mese", href: "/costi/gls", zona: "File GLS del mese", pagina: percorsoMenu("/costi/gls") },
+  "mandato-gls": { id: "mandato-gls", nome: "Mandato GLS E3 (E3_AL_ggmmaa.txt)", href: "/gls/file#carica", zona: "Trascina qui i file di GLS", pagina: percorsoMenu("/gls/file") },
   // zona nulla: consegne e ritiri hanno i nomi dei destinatari, non devono passare dall'archivio del PC. Si trascinano lì.
   "file-gls": { id: "file-gls", nome: "File di GLS del giorno (consegne, ritiri, pannello, log, report, forecast)", href: "/gls/file#carica", zona: null, pagina: percorsoMenu("/gls/file") },
   "gls-verifica": { id: "gls-verifica", nome: "File GLS da verificare (Zucchetti, timbrature, log)", href: "/presenze/gls", zona: "File GLS del mese", pagina: percorsoMenu("/presenze/gls") },
+  // chi timbra si controlla in un posto solo, la Verifica GLS (titolare 24/12/2026); un id suo, così Costi GLS lo tiene solo per chi quella pagina non la apre
+  "badgebox-gls": { id: "badgebox-gls", nome: `${NOME_BADGEBOX} di GLS`, href: "/presenze/gls", zona: "File GLS del mese", pagina: percorsoMenu("/presenze/gls") },
   "zucchetti-gls": { id: "zucchetti-gls", nome: "Zucchetti di GLS vuoto, da compilare", href: "/presenze/gls/zucchetti", zona: null, pagina: percorsoMenu("/presenze/gls", "Compila lo Zucchetti") },
   rmpp: { id: "rmpp", nome: "File RMPP del mese (mancati pagamenti di pedaggio)", href: "/carburante-telepass/telepass", zona: "File RMPP del mese (facoltativo)", pagina: percorsoMenu("/carburante-telepass/telepass") },
   "dpi-form": { id: "dpi-form", nome: "Form di inventario di divise e DPI", href: "/divise-dpi#carica", zona: "Trascina qui l'export del form di inventario", pagina: percorsoMenu("/divise-dpi") },
@@ -79,6 +81,12 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   harmony: { id: "harmony", nome: "Report settimanale di Harmony (rotte e km pagati)", href: "/portale-amazon#harmony", zona: ZONA_HARMONY, pagina: percorsoMenu("/portale-amazon") },
   "portale-json": { id: "portale-json", nome: "File dell'estrattore del portale Amazon", href: "/portale-amazon#file", zona: null, pagina: percorsoMenu("/portale-amazon") },
 };
+
+/**
+ * Chi non può aprire File GLS ma segue i costi carica il mandato nella zona di riserva di Mandati GLS: per lui la destinazione
+ * è quella. Gli altri file di GLS del giorno restano a chi segue File GLS (`nonApribili` delle zone).
+ */
+export const senzaFileGls = <D extends Destinazione>(d: D): D => (d.id === "mandato-gls" ? { ...d, href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: percorsoMenu("/costi/gls/mandati") } : d);
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -180,11 +188,12 @@ export function riconosciLettura(l: Lettura): Riconosciuto | null {
   if (haFoglio(f, "attivi", "cessati")) return r("lista-targhe", "ha i fogli Attivi e Cessati della Lista Targhe");
   if (si(() => f.some((s) => leggiFatturaEuropcar(righe(s) as never).length > 0))) return r("fattura-europcar", "ha le colonne Fattura, TARGA, Imponibile e CDC della fattura Europcar");
   if (haFoglio(f, "mobile ricaricabile") || haFoglio(f, "terminali")) return r("wind", "ha i fogli del file Wind (mobile ricaricabile, terminali)");
-  if (si(() => isPresenzeGls(f) || isBadgebox(f))) {
-    const x = r("gls-mese", isBadgebox(f) ? "è l'export Badgebox di GLS" : "ha il foglio anagrafica e i fogli dei mesi delle presenze GLS");
-    return si(() => isGiornalieroGls(f) || isTimbrature(f)) ? { ...x, anche: anche("gls-verifica", "se devi controllare le presenze di GLS: per i costi e per il controllo il file è lo stesso") } : x;
+  if (si(() => isPresenzeGls(f))) {
+    const x = r("gls-mese", "ha il foglio anagrafica e i fogli dei mesi delle presenze GLS");
+    return si(() => isGiornalieroGls(f)) ? { ...x, anche: anche("gls-verifica", "se devi controllare le presenze di GLS: per i costi e per il controllo il file è lo stesso") } : x;
   }
-  if (si(() => isGiornalieroGls(f) || isTimbrature(f))) return r("gls-verifica", "è un file GLS del giornaliero o delle timbrature");
+  if (si(() => isBadgebox(f) || isTimbrature(f))) return r("badgebox-gls", "ha i fogli delle timbrature dell'app Badgebox");
+  if (si(() => isGiornalieroGls(f))) return r("gls-verifica", "è un file presenze GLS con le righe giorno per giorno");
   if (si(() => f.some((s) => isRegistroMalattie(righe(s))))) return r("certificati-malattia", "ha le colonne Num. Cert., APPALTO e Iniz./Cont./Ricad./Ricovero del registro dei certificati");
   if (si(() => f.some((s) => leggiQueryStd(righe(s)).mancano[0] !== "intestazione con CDC e Matricola"))) return r("std", "ha le colonne CDC e Matricola della Query STD-SL");
   if (si(() => !!leggiRmpp(f)?.righe.length)) return r("rmpp", "ha le colonne N. RAPPORTO e TARGA dei mancati pagamenti di pedaggio", meseRmpp(l.nome, leggiRmpp(f)!.foglio));

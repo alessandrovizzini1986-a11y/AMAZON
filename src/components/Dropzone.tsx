@@ -12,7 +12,7 @@ import { accetta, archivia, LIMITI, riprendi, tuttiMeta } from "@/lib/archivioFi
 import { doveRestaIlFile } from "@/domain/archivio/doveResta";
 import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 import { usePathname, useRouter } from "next/navigation";
-import { daFermare, stessaPagina, type DaNonCaricare, type Destinazione, type Riconosciuto } from "@/domain/riconosciFile";
+import { daFermare, senzaFileGls, stessaPagina, type DaNonCaricare, type Destinazione, type Riconosciuto } from "@/domain/riconosciFile";
 import { condividi as mandaAlSito, MAX_CONDIVISO, scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
 
@@ -39,8 +39,8 @@ export function indirizzoConFile(href: string, hash: string, zona: string) {
   return `${path}?${p}${ancora ? `#${ancora}` : ""}`;
 }
 
-export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi, nonApribili = [], compatta = false }: {
-  titolo: string; testo: React.ReactNode; accept: string; multiple?: boolean; lavoro: boolean; onFiles: (f: File[]) => void;
+export function Dropzone({ titolo, scritta = titolo, testo, accept, multiple = false, lavoro, onFiles, aiuto, archivio = true, riservato = false, condividi = true, tipi, nonApribili = [], compatta = false }: {
+  titolo: string; /** il titolo che si legge, se è diverso da `titolo` (che è la chiave dell'archivio e di «Portalo lì» e non si cambia) */ scritta?: string; testo: React.ReactNode; accept: string; multiple?: boolean; lavoro: boolean; onFiles: (f: File[]) => void;
   /** chiave di src/content/aiuto.ts: mostra "?" e dove finisce il dato */
   aiuto?: string;
   archivio?: boolean;
@@ -105,7 +105,8 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
       const daControllare = files.filter((f) => !(tipi.includes("fatture") && /\.(pdf|zip)$/i.test(f.name)));
       const esiti = await Promise.all(daControllare.map(riconosciFile));
       // si ferma solo quello che il sito riconosce con certezza come un file di un'altra pagina, o da non caricare
-      const altrove = esiti.filter((e) => e.nonServe || (e.r && daFermare(e.r, tipi, pagina)));
+      // chi non apre File GLS il mandato lo porta nella zona di riserva di Mandati GLS
+      const altrove = (nonApribili.includes("file-gls") ? esiti.map((e) => (e.r ? { ...e, r: senzaFileGls(e.r) } : e)) : esiti).filter((e) => e.nonServe || (e.r && daFermare(e.r, tipi, pagina)));
       setFermi(altrove);
       procedi(files.filter((f) => !altrove.some((e) => e.file === f)));
     } catch { procedi(files); } finally { setControllo(false); }
@@ -178,12 +179,12 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
     >
       {stretta ? (
         <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left text-sm">
-          <span className="font-semibold">{titolo}</span>
+          <span className="font-semibold">{scritta}</span>
           <button type="button" className="text-brand underline" onClick={() => setLarga(true)} aria-expanded={false}>Come si carica</button>
         </p>
       ) : (
         <>
-          <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{titolo}{aiuto && <Aiuto k={aiuto} file={ilFile} />}</p>
+          <p className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold">{scritta}{aiuto && <Aiuto k={aiuto} file={ilFile} />}</p>
           <p className="max-w-xl text-sm text-ink-muted">{testo}</p>
           {voceAiuto && <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-ink-muted">{voceAiuto.dove === "CONDIVISO" ? "Il file:" : "I dati letti:"} <DoveFinisce tipo={voceAiuto.dove} /></p>}
           {ilFile && <p className="max-w-xl text-xs text-ink-muted">Il file {ilFile}</p>}

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Guida } from "@/components/Guida";
 import { Dropzone } from "@/components/Dropzone";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
-import { mesePresenzeGls } from "@/domain/gls/presenze";
+import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, type PresenzeGls } from "@/domain/gls/presenze";
+import { controlloBadgebox, isBadgebox, leggiBadgebox, NOME_BADGEBOX, soloNelBadgebox } from "@/domain/gls/badgebox";
+import { ControlloBadgebox } from "@/components/gls/ControlloBadgebox";
 import { giorniGls, type EsitoMalattiaGls } from "@/domain/gls/malattia";
 import { fraseCertificato } from "@/domain/personale/malattiaTracking";
 import { useInVista } from "@/components/InVista";
@@ -26,7 +28,7 @@ const giorno = (iso: string) => `${["dom", "lun", "mar", "mer", "gio", "ven", "s
 const AREE: { id: AreaGls; titolo: string; cosa: string; guida: { cosa: string; da: string; come?: string; perche?: string } }[] = [
   { id: "LOG", titolo: "Chi era in giro: log giornaliero e file presenze", cosa: "Chi nel log è uscito in giro ma nel file presenze quel giorno non ha ore. Il driver si riconosce dal nome.", guida: { cosa: "Chi è uscito in giro senza ore nel file presenze, e chi ha ore senza essere uscito.", da: "Il log giornaliero GLS e il file presenze del mese, trascinati in questa pagina. Il driver si riconosce dal nome.", perche: "Per trovare giornate lavorate e non segnate, o segnate e non lavorate." } },
   { id: "MALATTIA", titolo: "Malattia e certificati", cosa: "La malattia scritta nel file presenze dei dipendenti, confrontata giorno per giorno con i certificati arrivati all'azienda.", guida: { cosa: "I giorni in cui il file presenze e i certificati di malattia non vanno d'accordo: ore di lavoro o ferie in un giorno coperto da un certificato, oppure malattia senza certificato.", da: "Il file presenze GLS del mese (il controllo si fa in questo browser: al confronto vanno solo le lettere dei giorni) e il registro dei certificati di malattia caricato dal titolare.", come: "Stesso confronto di Amazon. «Malattia senza certificato» compare solo per i giorni di cui i certificati sono già arrivati. Il giorno in cui una malattia comincia non si segnala se ci sono ore di lavoro. Vale per i dipendenti, non per i somministrati.", perche: "Per correggere il file presenze prima di mandarlo, e per chiedere i certificati che mancano. La pagina non mostra mai il certificato." } },
-  { id: "TIMBRATURE", titolo: "Timbrature", cosa: "Chi non timbra, e dove le ore del file non corrispondono al tempo tra entrata e uscita.", guida: { cosa: "Chi ha giorni lavorati senza timbratura, e dove le ore del file non tornano con quelle timbrate.", da: "L'export delle timbrature e il file presenze del mese, trascinati in questa pagina.", come: "Le ore timbrate sono il tempo tra entrata e uscita, pausa compresa.", perche: "Per sapere chi non timbra e in quali giorni." } },
+  { id: "TIMBRATURE", titolo: NOME_BADGEBOX, cosa: "Chi non timbra, e dove le ore del file non corrispondono al tempo tra entrata e uscita.", guida: { cosa: "Chi ha giorni lavorati senza timbratura, e dove le ore del file non tornano con quelle timbrate.", da: "L'export Badgebox (timbrature) e il file presenze del mese, trascinati in questa pagina.", come: "Le ore timbrate sono il tempo tra entrata e uscita, pausa compresa.", perche: "Per sapere chi non timbra e in quali giorni." } },
   { id: "PRESENZE", titolo: "Presenze e orario di contratto", cosa: "Le ore scritte nel file presenze, confrontate con l'orario standard dello Zucchetti.", guida: { cosa: "I giorni in cui le ore scritte nel file presenze non tornano con l'orario di contratto.", da: "Il file presenze GLS del mese e lo Zucchetti con gli orari standard, trascinati in questa pagina.", perche: "Per trovare le ore da correggere prima di chiudere il mese." } },
   { id: "ZUCCHETTI", titolo: "Zucchetti", cosa: "Chi manca da una parte o dall'altra e chi ha un part-time diverso tra i due file.", guida: { cosa: "Le persone che sono in un file e non nell'altro, e quelle con un part-time diverso tra i due.", da: "Il file presenze GLS e lo Zucchetti del mese, trascinati in questa pagina.", perche: "Se i due file non parlano delle stesse persone, i controlli sulle ore non valgono per tutti." } },
 ];
@@ -66,7 +68,7 @@ const oggiIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 600
 const ultimoDelMese = (mese: string) => { const [y, m] = mese.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 const gma = (iso: string) => iso.split("-").reverse().join("/");
 
-type Caricati = { presenze?: { nome: string; dati: GiornalieroGls; chi?: string }; zucchetti?: { nome: string; dati: Zucchetti; chi?: string }; timbrature?: { nome: string; grids: SheetGrid[]; chi?: string }; log?: { nome: string; grids: SheetGrid[]; chi?: string } };
+type Caricati = { presenze?: { nome: string; dati: GiornalieroGls; /** la griglia del mese dello stesso file, per il controllo Badgebox; null = quel foglio non c'è o non si legge */ mese: PresenzeGls | null; chi?: string }; zucchetti?: { nome: string; dati: Zucchetti; chi?: string }; timbrature?: { nome: string; grids: SheetGrid[]; chi?: string }; log?: { nome: string; grids: SheetGrid[]; chi?: string } };
 
 export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /** può aprire «Compila lo Zucchetti» (chi fa i controlli delle presenze) */ puoCompilare?: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile?: boolean }) {
   const [f, setF] = useState<Caricati>({});
@@ -85,13 +87,15 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
       const m = mesePresenzeGls(g);
       if (!m) throw new Error("non riconosco il mese del file presenze (manca il foglio col nome del mese)");
       const dati = leggiGiornalieroGls(g, m);
-      return { pezzo: { presenze: { nome: file.name, dati, chi } }, detto: `${file.name}: presenze di ${it(m)}, ${new Set(dati.giorni.map((x) => x.cf)).size} persone` };
+      let griglia: PresenzeGls | null = null;
+      try { if (isPresenzeGls(g)) griglia = leggiPresenzeGls(g, m); } catch { /* senza il foglio del mese il controllo Badgebox non si fa, e la pagina lo dice */ }
+      return { pezzo: { presenze: { nome: file.name, dati, mese: griglia, chi } }, detto: `${file.name}: presenze di ${it(m)}, ${new Set(dati.giorni.map((x) => x.cf)).size} persone` };
     }
     if (isZucchetti(g)) {
       const dati = leggiZucchetti(g);
       return { pezzo: { zucchetti: { nome: file.name, dati, chi } }, detto: `${file.name}: Zucchetti di ${it(dati.mese)}, ${dati.persone.length} dipendenti${dati.persone.every((p) => !Object.keys(p.giorni).length) ? " (ancora vuoto: nessun orario scritto)" : ""}` };
     }
-    if (isTimbrature(g)) return { pezzo: { timbrature: { nome: file.name, grids: g, chi } }, detto: `${file.name}: export delle timbrature` };
+    if (isTimbrature(g)) return { pezzo: { timbrature: { nome: file.name, grids: g, chi } }, detto: `${file.name}: ${NOME_BADGEBOX}` };
     if (isLogGls(g)) return { pezzo: { log: { nome: file.name, grids: g, chi } }, detto: `${file.name}: log giornaliero` };
     return null;
   };
@@ -103,7 +107,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
       try {
         const x = await leggi(file);
         if (x) { nuovo = { ...nuovo, ...x.pezzo }; out.push(x.detto); }
-        else err.push(`${file.name}: non lo riconosco. Servono il file presenze GLS, lo Zucchetti (foglio ORARI), il log giornaliero e l'export delle timbrature.`);
+        else err.push(`${file.name}: non lo riconosco. Servono il file presenze GLS, lo Zucchetti (foglio ORARI), il log giornaliero e l'export ${NOME_BADGEBOX}.`);
       } catch (e) { err.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`); }
     }
     setF(nuovo); setMsg(out); setErrori(err); setNonAperti((v) => (nuovo.presenze !== f.presenze ? v.filter((x) => !x.presenze) : v)); setLavoro(false); setFinoA(null); setApertura("");
@@ -143,7 +147,11 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
   const [conOre, setConOre] = useState(false);
   const compilatoFinoA = useMemo(() => (f.presenze ? ultimoGiornoCompilatoGls(f.presenze.dati, oggiIso()) : null), [f.presenze]);
   const fino = mese ? (finoA && finoA.startsWith(mese) ? finoA : compilatoFinoA ?? ultimoDelMese(mese)) : null;
-  const timbrature = useMemo<Timbrature | null>(() => { try { return mese && f.timbrature ? leggiTimbrature(f.timbrature.grids, mese) : null; } catch { return null; } }, [f.timbrature, mese]);
+  // un export di un altro mese (la pagina apre da sola l'ultimo caricato) non ha timbrature di questo: senza, «non timbra mai» uscirebbe per tutti
+  const letteTimbrature = useMemo<Timbrature | null>(() => { try { return mese && f.timbrature ? leggiTimbrature(f.timbrature.grids, mese) : null; } catch { return null; } }, [f.timbrature, mese]);
+  const timbrature = letteTimbrature?.persone.length ? letteTimbrature : null;
+  // chi timbra sul mese intero, per la sede: stesso conto che stava in Costi GLS. null = manca un file o un foglio
+  const badgebox = useMemo(() => { try { const p = f.presenze?.mese; return p && f.timbrature && isBadgebox(f.timbrature.grids) ? controlloBadgebox(p.griglia, p.anagrafica, leggiBadgebox(f.timbrature.grids, p.mese)) : null; } catch { return null; } }, [f.presenze, f.timbrature]);
   const log = useMemo<LogGls | null>(() => { try { return mese && f.log ? leggiLogGls(f.log.grids, mese) : null; } catch { return null; } }, [f.log, mese]);
   const base = useMemo(() => (f.presenze && fino ? verificaGls({ giornaliero: f.presenze.dati, zucchetti: f.zucchetti?.dati, timbrature, log }, { finoA: fino, confrontaOre: conOre }) : null), [f.presenze, f.zucchetti, timbrature, log, fino, conOre]);
   // malattia: i giorni del file presenze vanno al sito, che li confronta con i certificati e rimanda solo le righe
@@ -189,7 +197,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
   const nLog = copLog && fino ? notaLog(copLog, fino) : null;
   const risposta = esito && fino && rispostaVerificaGls({
     righe: esito.richieste.length, persone: new Set(esito.richieste.map((r) => r.cf)).size, fino, presenzeFinoAl: lavorati[lavorati.length - 1] ?? null, superato: nonAperti.some((x) => x.presenze),
-    log: copLog, conTimbrature: esito.conTimbrature, conOrari: esito.conZucchetti && f.zucchetti!.dati.persone.some((p) => Object.keys(p.giorni).length > 0),
+    log: copLog, conTimbrature: esito.conTimbrature, badgebox: badgebox ? soloNelBadgebox(badgebox) : "no", conOrari: esito.conZucchetti && f.zucchetti!.dati.persone.some((p) => Object.keys(p.giorni).length > 0),
     malattia: mal.stato === "ok" && mal.esito ? mal.esito : mal.stato === "negato" || mal.stato === "errore" ? "no" : "attesa",
   });
 
@@ -203,7 +211,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
       )}
       {zAltroMese && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Lo Zucchetti è di {it(f.zucchetti!.dati.mese)}, il file presenze di {it(mese!)}: i controlli sull&apos;orario di contratto non partono finché i mesi non coincidono.</p>}
       {f.log && mese && (!log || !log.giri.length) && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Nel log giornaliero non trovo righe di {it(mese)}.</p>}
-      {timbrature === null && f.timbrature && mese && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">Non riesco a leggere le timbrature di {it(mese)} da questo file.</p>}
+      {timbrature === null && f.timbrature && mese && <p role="alert" className="rounded-control bg-orange-50 px-3 py-2 text-sm text-orange-800">{letteTimbrature ? `Nel file ${NOME_BADGEBOX} non trovo nessuna timbratura di ${it(mese)}: è di un altro mese, e chi timbra non l'ho controllato.` : `Non riesco a leggere le timbrature di ${it(mese)} dal file ${NOME_BADGEBOX}.`}</p>}
 
       {esito && risposta && (
         <>
@@ -247,6 +255,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
                   <h2 className="text-[17px] font-semibold">{a.titolo}<Guida {...a.guida} /></h2>
                   <p className="text-sm text-ink-muted">{a.cosa}</p>
                 </div>
+                {a.id === "TIMBRATURE" && badgebox && <p className="text-sm"><a href="#badgebox" className="text-brand underline">Chi timbra sul mese intero, con la tabella da mandare alla sede ↓</a></p>}
                 {a.id === "LOG" && nLog && <p className="text-sm font-semibold">{nLog}</p>}
                 {a.id === "MALATTIA" && <p className="text-sm">{mal.esito ? <><b>{mal.esito.certificatiFinoAl ? `Certificati arrivati fino al ${gma(mal.esito.certificatiFinoAl)}.` : "Certificati di malattia: non ne è ancora arrivato nessuno."}</b>{" "}<span className="text-ink-muted">{mal.esito.persone} dipendenti confrontati, {mal.esito.conMalattia} con almeno un giorno di malattia nel file.{mal.esito.nonGiudicabili > 0 && ` ${mal.esito.nonGiudicabili} ${mal.esito.nonGiudicabili === 1 ? "giorno di malattia non si può" : "giorni di malattia non si possono"} ancora giudicare: i certificati di quei giorni non sono arrivati.`}</span></> : null}</p>}
                 {a.id === "MALATTIA" && mal.stato !== "ok" && <p className="card p-3 text-sm text-ink-muted">{mal.stato === "negato" ? "Il confronto con i certificati lo vede solo chi fa i controlli delle presenze." : mal.stato === "errore" ? "Non sono riuscito a fare il confronto con i certificati: ricarica la pagina." : "Confronto con i certificati in corso…"}</p>}
@@ -279,7 +288,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
           {esito.conTimbrature && (
             <section className="card overflow-x-auto p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-[17px] font-semibold">Ore del file e ore timbrate, persona per persona<Guida cosa="Per ogni persona: giorni lavorati, giorni timbrati, giorni senza timbratura, ore nel file presenze e ore timbrate." da="Il file presenze e l'export delle timbrature del mese, trascinati in questa pagina." come="Ore timbrate = tempo tra entrata e uscita, pausa compresa. Differenza = ore timbrate meno ore del file: è in rosso se le timbrate sono più di un'ora sotto." perche="Se le ore timbrate sono meno di quelle del file, nel file ci sono ore non coperte da timbrature." /></h2>
+                <h2 className="text-[17px] font-semibold">Ore del file e ore timbrate, persona per persona<Guida cosa="Per ogni persona: giorni lavorati, giorni timbrati, giorni senza timbratura, ore nel file presenze e ore timbrate." da="Il file presenze e l'export Badgebox (timbrature) del mese, trascinati in questa pagina." come="Ore timbrate = tempo tra entrata e uscita, pausa compresa. Differenza = ore timbrate meno ore del file: è in rosso se le timbrate sono più di un'ora sotto." perche="Se le ore timbrate sono meno di quelle del file, nel file ci sono ore non coperte da timbrature." /></h2>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={soloPersone} onChange={(e) => setSoloPersone(e.target.checked)} /> solo chi ha giorni senza timbratura</label>
               </div>
               <p className="mb-2 text-sm text-ink-muted">Le ore timbrate sono il tempo tra entrata e uscita, pausa compresa: è normale che siano un po&apos; più delle ore del file. Se sono meno, nel file ci sono ore non coperte dalle timbrature.</p>
@@ -299,6 +308,9 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
               </table>
             </section>
           )}
+          {esito.conTimbrature && (badgebox ? (
+            <ControlloBadgebox esiti={badgebox} mese={esito.mese} nota="Conta tutto il mese dei due file, non solo fino al giorno scelto in alto. Le ore timbrate qui sono quelle scritte dall'app nel foglio Quantità verticali: nella tabella sopra sono il tempo tra entrata e uscita, pausa compresa, quindi i due numeri non sono uguali." />
+          ) : <p id="badgebox" className="card scroll-mt-28 p-3 text-sm text-ink-muted">Il controllo di chi timbra sul mese intero non si può fare: {f.presenze?.mese ? "nell'export mancano il foglio «Quantità verticali» o la sua colonna Gruppo." : "nel file presenze non riesco a leggere il foglio Anagrafica o quello del mese."}</p>)}
         </>
       )}
       {!esito && apertura !== "cerco" && !lavoro && <p className="card p-4 text-sm text-ink-muted">Carica almeno il file presenze del mese.</p>}
@@ -307,14 +319,14 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
           alla vista (`order`): smontarla farebbe perdere un file che sta arrivando */}
       <section id="file" aria-label="I file della verifica" className={`flex scroll-mt-28 flex-col gap-4 ${inFondo ? "" : "order-first"}`}>
         <Dropzone compatta={inFondo}
-          titolo={ZONA} tipi={["gls-verifica", "gls-mese"]} nonApribili={puoFile ? [] : ["file-gls"]} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} riservato
-          testo={<>Quattro file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) <b>log giornaliero</b> (<code className="break-all">GLS_Log_Giornaliero.xlsx</code>, foglio LOG_GIORNALIERO) e <b>timbrature</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri aggiungono i loro controlli.</>}
+          titolo={ZONA} tipi={["gls-verifica", "gls-mese", "badgebox-gls"]} nonApribili={puoFile ? [] : ["file-gls"]} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi} riservato
+          testo={<>Quattro file, riconosciuti dal contenuto: <b>presenze</b> (<code className="break-all">GLS_Castel_Maggiore_-_Presenze_…_Delivery.xlsx</code>), <b>Zucchetti</b> (<code className="break-all">GLS_AAAA_MM_Castelmaggiore__Autisti.xlsm</code>) <b>log giornaliero</b> (<code className="break-all">GLS_Log_Giornaliero.xlsx</code>, foglio LOG_GIORNALIERO) e <b>{NOME_BADGEBOX}</b> (l&apos;export con i fogli «Quantità verticali» e «Timbrature verticali»). Basta il file presenze per cominciare: gli altri aggiungono i loro controlli.</>}
         />
         {msg.length > 0 && <ul className="rounded-control bg-green-50 px-3 py-2 text-sm text-green-800 [overflow-wrap:anywhere]">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
         {msg.length > 0 && esito && <p className="text-sm"><a href="#risposta" className="font-semibold text-brand underline">Torna al risultato ↑</a></p>}
         {apertura === "fatto" && <p className="text-sm text-ink-muted">Ho aperto da solo gli ultimi file caricati. Se ne trascini uno nuovo, prende il posto del suo.</p>}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {([["presenze", "File presenze", "obbligatorio"], ["zucchetti", "Zucchetti", "orario di contratto"], ["log", "Log giornaliero", "chi è uscito in giro"], ["timbrature", "Timbrature", "chi timbra e quanto"]] as const).map(([k, t, d]) => (
+          {([["presenze", "File presenze", "obbligatorio"], ["zucchetti", "Zucchetti", "orario di contratto"], ["log", "Log giornaliero", "chi è uscito in giro"], ["timbrature", NOME_BADGEBOX, "chi timbra e quanto"]] as const).map(([k, t, d]) => (
             <div key={k} className="card min-w-0 p-3">
               <div className="text-xs text-ink-muted">{t} · {d}</div>
               <div className={`mt-1 text-sm font-semibold ${f[k] ? "text-green-700" : "text-ink-faint"}`}>{f[k] ? "caricato" : "manca"}</div>

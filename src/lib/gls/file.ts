@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser, type SessionUser } from "@/lib/auth";
+import { bloccato } from "@/components/navModel";
 import { getConfigStringArray } from "@/lib/config";
 import { audit } from "@/lib/audit";
 import { festiviAnno } from "@/domain/costi/festivi";
@@ -29,6 +30,8 @@ export async function puoCaricareGls(user: Pick<SessionUser, "id" | "superAdmin"
   if (user.superAdmin) return true;
   return (await getConfigStringArray("gls.file.utenti").catch(() => [] as string[])).includes(user.id);
 }
+/** Può arrivarci da un collegamento o portarci un file: è tra chi carica e la pagina non gli è stata nascosta (chi non può tiene la zona dov'è). */
+export const apreFileGls = async (user: Pick<SessionUser, "id" | "superAdmin" | "nascosti">): Promise<boolean> => !bloccato("/gls/file", user.nascosti ?? []) && (await puoCaricareGls(user));
 export async function requireFileGls(): Promise<SessionUser> {
   const user = await requireUser();
   if (!(await puoCaricareGls(user))) redirect("/");

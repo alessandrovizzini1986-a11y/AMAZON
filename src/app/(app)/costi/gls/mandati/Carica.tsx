@@ -2,27 +2,27 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Dropzone } from "@/components/Dropzone";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { fogliDiFile } from "@/lib/telepass/ztl";
-import { controlliMandato, decodificaMandato, leggiMandato, valoriControllo, type Mandato } from "@/domain/gls/mandato";
-import { eRotta, leggiLogMezzi, type MezzoGiorno } from "@/domain/gls/rotte";
+import { leggiLogMezzi, type MezzoGiorno } from "@/domain/gls/rotte";
+import { sintesiMandato, type SintesiMandato } from "@/domain/gls/anteprimaMandati";
+import { QUANDO_MANDATO } from "@/domain/gls/fileGls";
+import { RiepilogoMandato } from "../../../gls/file/AnteprimaMandato";
 import type { AnteprimaMandato } from "@/lib/gls/mandati";
 import { anteprimaDelMandato, salvaLog, salvaMandato } from "./actions";
 
 const it = (d: string | null | undefined) => (d ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
-const corto = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const n = (x: number) => x.toLocaleString("it-IT", { useGrouping: "always" } as unknown as Intl.NumberFormatOptions);
-const elenco = (g: string[]) => (g.length <= 8 ? g.map(corto).join(", ") : `dal ${corto(g[0])} al ${corto(g[g.length - 1])}`);
 
-type Attesa = { file: File; valori: ReturnType<typeof valoriControllo>; rotte: number; ant: AnteprimaMandato };
+type Attesa = { file: File; sintesi: SintesiMandato; ant: AnteprimaMandato };
 
 /**
- * Carica un mandato GLS. Il file si legge e si controlla nel browser per l'anteprima (stesse regole del sito); salvando, il
+ * Carica un mandato GLS: la zona di riserva, per chi segue i costi ma non può aprire File GLS, che è la casa di questi file
+ * (titolare 24/12/2026). Il file si legge e si controlla nel browser per l'anteprima (stesse regole del sito); salvando, il
  * sito lo rilegge e lo ricontrolla da capo. Un file che non passa i controlli non entra: resta scritto perché.
  */
-export function CaricaMandato({ puoCaricare, puoFile }: { puoCaricare: boolean; /** può aprire File GLS (chi carica i file del giorno) */ puoFile: boolean }) {
+export function CaricaMandato() {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false), [msg, setMsg] = useState(""), [errori, setErrori] = useState<string[]>([]);
   const [attesa, setAttesa] = useState<Attesa | null>(null);
@@ -36,19 +36,16 @@ export function CaricaMandato({ puoCaricare, puoFile }: { puoCaricare: boolean; 
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
-      let o: Mandato | null = null, sbagli: string[] = [];
-      try { o = leggiMandato(decodificaMandato(bytes).testo, f.name); sbagli = controlliMandato(o).errori; }
-      catch (e) { sbagli = [`C0: ${e instanceof Error ? e.message : "il file non si legge"}`]; }
-      if (!o || sbagli.length) {
+      const letto = sintesiMandato(bytes, f.name);
+      if ("errori" in letto) {
         // il sito registra che questo file non è entrato e perché (non scrive nessun dato)
         const r = await manda(f).catch(() => null);
-        setErrori([`«${f.name}» non è entrato: nel sito resta tutto com'era.`, ...(r?.esito === "ERRORE" ? r.errori : sbagli)]);
+        setErrori([`«${f.name}» non è entrato: nel sito resta tutto com'era.`, ...(r?.esito === "ERRORE" ? r.errori : letto.errori)]);
         return;
       }
-      const giorni = [...new Set([...o.righe.map((r) => r.data), ...o.sanzioni.map((r) => r.data), ...o.magazzino.righe.map((r) => r.data)])].sort();
-      const ant = await anteprimaDelMandato(sha, giorni, o.periodo_al!);
+      const ant = await anteprimaDelMandato(sha, letto.sintesi.giorni, letto.sintesi.periodoAl);
       if (ant.giaCaricato) { setMsg(`«${f.name}» è già stato caricato: è lo stesso identico file, non c'è niente da fare.`); return; }
-      setAttesa({ file: f, valori: valoriControllo(o), rotte: o.righe.filter((r) => eRotta(r)).length, ant });
+      setAttesa({ file: f, sintesi: letto.sintesi, ant });
     } catch { setErrori([`Non riesco a leggere «${f.name}».`]); } finally { setLavoro(false); }
   };
 
@@ -64,12 +61,10 @@ export function CaricaMandato({ puoCaricare, puoFile }: { puoCaricare: boolean; 
     } catch { setErrori(["Non sono riuscito a salvare: riprova."]); } finally { setLavoro(false); }
   };
 
-  if (!puoCaricare) return <p className="text-sm text-ink-muted">Per caricare un mandato serve il permesso di eseguire i costi.</p>;
-  const v = attesa?.valori, a = attesa?.ant;
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone titolo="Trascina qui il mandato GLS del mese" tipi={["mandato-gls"]} nonApribili={puoFile ? [] : ["file-gls"]} accept=".txt" lavoro={lavoro} onFiles={carica}
-        testo={<>Il file di testo «E3_AL_ggmmaa.txt» che GLS emette per il mese (e riemette durante il mese con più giorni). Il sito lo controlla riga per riga prima di salvarlo: se un totale non torna, non entra. Un file più recente sostituisce i giorni di quello di prima.</>} />
+      <Dropzone titolo="Trascina qui il mandato GLS del mese" tipi={["mandato-gls"]} nonApribili={["file-gls"]} accept=".txt" lavoro={lavoro} onFiles={carica}
+        testo={<>Il file di testo «E3_AL_ggmmaa.txt»: {QUANDO_MANDATO}. Il sito lo controlla riga per riga prima di salvarlo: se un totale non torna, non entra. Un file più recente sostituisce i giorni di quello di prima.</>} />
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}
       {errori.length > 0 && (
         <div className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
@@ -77,24 +72,14 @@ export function CaricaMandato({ puoCaricare, puoFile }: { puoCaricare: boolean; 
           {errori.length > 1 && <ul className="mt-1 list-disc pl-5">{errori.slice(1).map((e) => <li key={e}>{e}</li>)}</ul>}
         </div>
       )}
-      {attesa && v && a && (
+      {attesa && (
         <div ref={daConfermare} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-control border-2 border-warn bg-surface p-3 outline-none">
           <NonAncoraSalvato bottone="Conferma e salva" />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary" disabled={lavoro} onClick={salva}>{lavoro ? "Salvo…" : "Conferma e salva"}</button>
             <button type="button" className="btn-secondary" disabled={lavoro} onClick={() => setAttesa(null)}>Annulla</button>
           </div>
-          <p className="text-sm"><b>{attesa.file.name}</b>: mandato dal <b>{it(v.dal)}</b> al <b>{it(v.al)}</b>. Tutti i controlli sono passati: i totali di ogni blocco, della società, delle sanzioni e del magazzino tornano con le righe.</p>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm sm:grid-cols-3">
-            <li><b>{n(attesa.rotte)}</b> rotte</li><li><b>{n(v.cons_affid)}</b> spedizioni affidate</li><li><b>{n(v.cons_fatte + v.cons_shop)}</b> consegnate</li>
-            <li><b>{n(v.rit_fatti)}</b> ritiri fatti</li><li><b>{v.n_sanzioni}</b> sanzioni ({n(v.tot_sanzioni)} €)</li><li><b>{n(v.righe)}</b> righe, {v.giorni} giorni</li>
-          </ul>
-          <p className="text-sm">
-            {a.nuovi.length > 0 && <>Giorni nuovi: <b>{a.nuovi.length}</b> ({elenco(a.nuovi)}). </>}
-            {a.sostituiti.length > 0 && <>Giorni che <b>sostituiscono</b> quelli già caricati: <b>{a.sostituiti.length}</b> ({elenco(a.sostituiti)}). </>}
-            {a.saltati.length > 0 && <>Giorni che <b>non tocco</b>, perché li ho già da un file con il periodo più lungo: <b>{a.saltati.length}</b> ({elenco(a.saltati)}). </>}
-            {a.nuovi.length + a.sostituiti.length === 0 && <b>Non c&apos;è niente di nuovo: salvando si registra solo che il file è stato caricato.</b>}
-          </p>
+          <RiepilogoMandato nome={attesa.file.name} sintesi={attesa.sintesi} effetto={attesa.ant} />
         </div>
       )}
     </div>
@@ -105,9 +90,9 @@ type AttesaLog = { nome: string; righe: MezzoGiorno[]; scartate: number; giorni:
 
 /**
  * Carica il «GLS Log Giornaliero»: si legge nel browser e al sito vanno solo giorno, PDA e targa (i nomi restano nel file).
- * La casa del log è File GLS, che salva anche giri e orari: qui si dice, con il collegamento a chi può aprirla (`puoFile`).
+ * La casa del log è File GLS, che salva anche giri e orari: questa zona è solo per chi quella pagina non la può aprire.
  */
-export function CaricaLog({ puoCaricare, finoAl, puoFile }: { puoCaricare: boolean; finoAl: string | null; puoFile: boolean }) {
+export function CaricaLog({ finoAl }: { finoAl: string | null }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false), [msg, setMsg] = useState(""), [errore, setErrore] = useState("");
   const [attesa, setAttesa] = useState<AttesaLog | null>(null);
@@ -135,12 +120,11 @@ export function CaricaLog({ puoCaricare, finoAl, puoFile }: { puoCaricare: boole
     } catch { setErrore("Non sono riuscito a salvare: riprova."); } finally { setLavoro(false); }
   };
 
-  if (!puoCaricare) return null;
   return (
     <div className="flex flex-col gap-3">
-      <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} nonApribili={puoFile ? [] : ["file-gls"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
+      <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} nonApribili={["file-gls"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file «GLS_Log_Giornaliero.xlsx» del deposito (foglio LOG_GIORNALIERO). Dice con che furgone è uscito ogni palmare ogni giorno: serve a sapere quali rotte sono fatte con un furgone elettrico. Al sito vanno solo giorno, codice del palmare e targa: i nomi restano nel file.{finoAl ? ` Oggi il sito arriva al ${it(finoAl)}.` : ""}</>} />
-      <p className="text-sm text-ink-muted">Qui il log aggiorna solo quali rotte sono elettriche e quali normali. Per il controllo giornaliero e la giornata tipo va caricato anche in {puoFile ? <Link className="text-brand underline" href="/gls/file#carica">File GLS</Link> : "File GLS"}, che aggiorna anche questa pagina: se lo carichi lì, qui non serve.</p>
+      <p className="text-sm text-ink-muted">Qui il log aggiorna solo quali rotte sono elettriche e quali normali. Per il controllo giornaliero e la giornata tipo lo deve caricare in File GLS chi segue quella pagina: aggiorna anche questa, e allora qui non serve.</p>
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}
       {errore && <p className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{errore}</p>}
       {attesa && (

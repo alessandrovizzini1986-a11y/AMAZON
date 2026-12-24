@@ -8,6 +8,8 @@ import { at, num, text, type Cell, type SheetGrid } from "@/domain/presenze/grid
 import { normCf } from "@/domain/costi/anagrafica";
 import { totVoce, type PersonaAnagraficaGls, type PersonaGrigliaGls } from "./presenze";
 
+/** Il nome di questo file in tutto il sito: l'app si chiama Badgebox, dentro ci sono le timbrature (ordine del sito, 24/12/2026). */
+export const NOME_BADGEBOX = "Badgebox (timbrature)";
 export const GRUPPO_GLS = "GLS - Castel Maggiore (BO)";
 
 export type PersonaBadgebox = { cf: string; nome: string; gruppo: string; ore: Record<string, number> };
@@ -113,6 +115,12 @@ export function controlloBadgebox(griglia: PersonaGrigliaGls[], anag: PersonaAna
   }
   return out.sort((a, b) => Number(b.maiTimbra) - Number(a.maiTimbra) || b.giorniSenzaTimbratura.length - a.giorniSenzaTimbratura.length || Math.abs(b.scarto) - Math.abs(a.scarto));
 }
+
+/**
+ * Quante persone questo controllo segnala e la Verifica giorno per giorno no: più di `soglia` ore di scarto nel mese, o
+ * timbrano nel gruppo GLS senza essere nel file presenze. Servono alla risposta in testa alla Verifica GLS.
+ */
+export const soloNelBadgebox = (e: EsitoBadgebox[], soglia = 8) => e.filter((x) => x.nonNelFile || Math.abs(x.scarto) > soglia).length;
 
 export function riepilogoBadgebox(e: EsitoBadgebox[], soglia = 8) {
   const mai = e.filter((x) => x.maiTimbra);

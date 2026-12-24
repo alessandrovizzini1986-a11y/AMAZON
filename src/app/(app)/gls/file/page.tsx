@@ -5,7 +5,7 @@ import { Esplodi } from "@/components/Esplodi";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { etichettaMese } from "@/lib/mesi";
 import { requireFileGls, statoFileGls, type FileInArchivio } from "@/lib/gls/file";
-import { CASELLE, NOME_TIPO, SIGLA_TIPO, fraseManca, lunga, periodoScritto, type TipoFile } from "@/domain/gls/fileGls";
+import { CASELLE, NOME_TIPO, QUANDO_MANDATO, SIGLA_TIPO, fraseManca, lunga, periodoScritto, type TipoFile } from "@/domain/gls/fileGls";
 import { CaricaFileGls } from "./CaricaFileGls";
 import { Conferma } from "./Conferma";
 import { NonCe } from "./NonCe";
@@ -58,7 +58,7 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section id="manca" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Che cosa manca a {nomeMese}<Guida cosa="Per ogni giorno lavorato fino a ieri, quali dei sei file ci sono e quali no." da="I file caricati qui sopra." come="Si guardano i giorni da lunedì a venerdì, senza i festivi, più i sabati in cui c'è almeno un file. Il sabato le stampe di consegne e ritiri non si aspettano. Un file che per un giorno non esiste si segna «Non c'è» e non conta più tra i mancanti (si può rimettere). Mandato, consegne e ritiri: c'è il file di quel giorno. Log e report sono un file solo che cresce: la casella è verde se l'ultimo caricato ha la riga di quel giorno compilata." perche="Con un giorno incompleto il controllo giornaliero di GLS ha dei buchi: meglio saperlo subito, con il nome del file da cercare." /></h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Che cosa manca a {nomeMese}<Guida cosa="Per ogni giorno lavorato fino a ieri, quali dei sei file ci sono e quali no." da="I file caricati qui sopra." come={`Si guardano i giorni da lunedì a venerdì, senza i festivi, più i sabati in cui c'è almeno un file. Il sabato le stampe di consegne e ritiri non si aspettano. Il mandato: ${QUANDO_MANDATO}. Un file che per un giorno non esiste si segna «Non c'è» e non conta più tra i mancanti (si può rimettere). Mandato, consegne e ritiri: c'è il file di quel giorno. Log e report sono un file solo che cresce: la casella è verde se l'ultimo caricato ha la riga di quel giorno compilata.`} perche="Con un giorno incompleto il controllo giornaliero di GLS ha dei buchi: meglio saperlo subito, con il nome del file da cercare." /></h2>
         {s.giorni.length === 0 ? <p className="text-sm text-ink-muted">A {nomeMese} non c&apos;è ancora nessun giorno da controllare.</p> : conBuchi.length === 0 ? (
           <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">A {nomeMese} non manca niente: tutti i {n(s.giorni.length)} giorni fino a ieri hanno i file attesi.</p>
         ) : (

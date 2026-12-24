@@ -9,7 +9,8 @@ import { fileMandati, pdaFuori, rotteGls, statoLogMezzi } from "@/lib/gls/mandat
 import { volumiGls } from "@/lib/gls/controllo";
 import { puoAprire } from "@/components/navModel";
 import { divisioneNota, meseIntero } from "@/domain/gls/rotte";
-import { puoCaricareGls } from "@/lib/gls/file";
+import { apreFileGls } from "@/lib/gls/file";
+import { QUANDO_MANDATO } from "@/domain/gls/fileGls";
 import { utenteCosti } from "../../dati";
 import { CaricaLog, CaricaMandato } from "./Carica";
 import { ROTTA_GLS, pulsantiGls } from "../../../schedeGls";
@@ -25,7 +26,9 @@ const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome",
 
 export default async function MandatiGlsPage() {
   const user = await utenteCosti("costi.view");
-  const [rotte, volumi, file, log, fuori, puoFile] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), puoCaricareGls(user)]);
+  const [rotte, volumi, file, log, fuori, puoFile] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), apreFileGls(user)]);
+  // mandato e log si caricano in File GLS (titolare 24/12/2026); chi segue i costi ma quella pagina non la può aprire tiene qui le sue zone
+  const zonaQui = !puoFile && can(user, "costi.run");
   const puoControllo = puoAprire(user, "/gls/controllo");
   const ultimo = rotte.reduce((m, r) => (r.ultimo > m ? r.ultimo : m), "");
   const vol = new Map(volumi.map((v) => [v.mese, v]));
@@ -36,12 +39,12 @@ export default async function MandatiGlsPage() {
   const totV = volumi.reduce((s, v) => ({ aff: s.aff + v.affidate, cons: s.cons + v.consegnate, rf: s.rf + v.ritiriFatti, rn: s.rn + v.ritiriNonFatti, sanz: s.sanz + v.sanzioni, ns: s.ns + v.nSanzioni }), { aff: 0, cons: 0, rf: 0, rn: 0, sanz: 0, ns: 0 });
   const ultimoMese = rotte[rotte.length - 1];
   const okFile = file.filter((f) => f.esito === "OK"), koFile = file.filter((f) => f.esito !== "OK");
-  const pulsanti = pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/costi/gls", nome: "Costi GLS" }, ...(puoFile ? [{ href: "/gls/file", nome: "File GLS del giorno: cosa manca" }] : [])]);
+  const pulsanti = pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/costi/gls", nome: "Costi GLS" }]);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/costi/gls/mandati" title="Mandati GLS: rotte e volumi"
-        subtitle="Il mandato è il file che GLS emette ogni mese per il deposito di Castel Maggiore: per ogni palmare e ogni giorno dice consegne, ritiri, fermate e sanzioni. Da qui il sito conta le rotte di GLS, che servono al costo per rotta." />
+        subtitle={`Il mandato è il file di GLS per il deposito di Castel Maggiore (${QUANDO_MANDATO}): per ogni palmare e ogni giorno dice consegne, ritiri, fermate e sanzioni. Da qui il sito conta le rotte di GLS, che servono al costo per rotta.`} />
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
 
       {rotte.length === 0 ? (
@@ -54,16 +57,21 @@ export default async function MandatiGlsPage() {
           <a href="#furgoni" className="card flex flex-col gap-0.5 p-4 hover:border-brand"><span className="text-sm font-semibold text-ink-muted">Furgoni delle rotte fino al</span><span className="text-[26px] font-bold leading-tight">{it(log.al)}</span><span className="text-xs text-ink-muted">{log.dal ? `dal ${it(log.dal)}: serve a sapere quali rotte sono elettriche` : "il log dei furgoni non è caricato"}</span></a>
         </div>
       )}
-      {buchi.length > 0 && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Manca il mandato di <b>{buchi.map((b) => etichettaMese(b).toLowerCase()).join(" e di ")}</b>: per quei mesi il sito non ha le rotte di GLS e il costo per rotta non si calcola. Caricali qui sotto: non devono essere in ordine.</p>}
+      {buchi.length > 0 && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Manca il mandato di <b>{buchi.map((b) => etichettaMese(b).toLowerCase()).join(" e di ")}</b>: per quei mesi il sito non ha le rotte di GLS e il costo per rotta non si calcola. {puoFile ? <>Caricali in <Link className="underline" href="/gls/file#carica">File GLS</Link>: non devono essere in ordine.</> : zonaQui ? "Caricali qui sotto: non devono essere in ordine." : "Li carica chi segue i file di GLS."}</p>}
 
       <section id="carica" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Carica un mandato<Guida cosa="La zona dove trascinare il file di testo del mandato." da="Il file «E3_AL_ggmmaa.txt» che arriva da GLS." come="Il sito legge ogni colonna dall'intestazione, rifà le somme di ogni blocco, della società, delle sanzioni e del magazzino e le confronta con i totali scritti nel file: se una non torna, o c'è una riga che non riconosce, il file non entra. Lo stesso file non si carica due volte. Per ogni giorno vale il file con il periodo più lungo." perche="Un mandato letto male darebbe rotte sbagliate senza che nessuno se ne accorga." /></h2>
-        <CaricaMandato puoCaricare={can(user, "costi.run")} puoFile={puoFile} />
+        <h2 className="mb-2 text-[19px] font-semibold">{zonaQui ? "Carica un mandato" : "Dove si carica il mandato"}<Guida cosa="Dove si trascina il file di testo del mandato." da="Il file «E3_AL_ggmmaa.txt» che arriva da GLS." come="Il sito legge ogni colonna dall'intestazione, rifà le somme di ogni blocco, della società, delle sanzioni e del magazzino e le confronta con i totali scritti nel file: se una non torna, o c'è una riga che non riconosce, il file non entra. Lo stesso file non si carica due volte. Per ogni giorno vale il file con il periodo più lungo." perche="Un mandato letto male darebbe rotte sbagliate senza che nessuno se ne accorga." /></h2>
+        {zonaQui ? <CaricaMandato /> : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="min-w-0 text-sm">Mandati fino al <b>{it(ultimo || null)}</b>, furgoni fino al <b>{it(log.al)}</b>: si caricano in File GLS, con gli altri file del giorno.{!puoFile && " Lo fa chi segue quella pagina."}</p>
+            {puoFile && <Link href="/gls/file#carica" className="btn-primary">Vai a File GLS e caricali</Link>}
+          </div>
+        )}
       </section>
 
       {rotte.length > 0 && (
         <section id="mesi" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, spedizioni, ritiri e sanzioni." da="I mandati caricati qui; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}); dentro taskforce, dedicati e city depot. Spedizioni e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali del controllo giornaliero e del costo per pacco. Consegnate = fatte più lasciate allo shop. Le sanzioni sono della nostra società.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
+          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, spedizioni, ritiri e sanzioni." da="I mandati caricati; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}); dentro taskforce, dedicati e city depot. Spedizioni e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali del controllo giornaliero e del costo per pacco. Consegnate = fatte più lasciate allo shop. Le sanzioni sono della nostra società.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
           <p className="mb-3 text-xs text-ink-muted">Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte: negli altri c&apos;è «—», non zero.{puoControllo && " Tocca un mese per vederlo giorno per giorno nel Controllo giornaliero."}</p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>
@@ -98,14 +106,14 @@ export default async function MandatiGlsPage() {
       )}
 
       <section id="furgoni" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Con che furgone è uscita ogni rotta<Guida cosa="Fin dove il sito sa con che furgone è uscito ogni palmare, e la zona per aggiornarlo." da="Il «GLS Log Giornaliero» del deposito, foglio LOG_GIORNALIERO." come="Si salvano solo giorno, codice del palmare e targa. Elettrico o no lo dice la scheda del mezzo." perche="Il carburante si divide solo sulle rotte normali e l'elettricità solo su quelle elettriche." /></h2>
+        <h2 className="mb-2 text-[19px] font-semibold">Con che furgone è uscita ogni rotta<Guida cosa="Fin dove il sito sa con che furgone è uscito ogni palmare." da="Il «GLS Log Giornaliero» del deposito, foglio LOG_GIORNALIERO." come="Si salvano solo giorno, codice del palmare e targa. Elettrico o no lo dice la scheda del mezzo." perche="Il carburante si divide solo sulle rotte normali e l'elettricità solo su quelle elettriche." /></h2>
         <p className="mb-3 text-sm">{log.righe ? <>Il sito ha il furgone di <b>{n(log.righe)}</b> uscite, dal <b>{it(log.dal)}</b> al <b>{it(log.al)}</b>.{log.dal && mesi.length && log.dal.slice(0, 7) > mesi[0] ? ` Prima del ${it(log.dal)} il log non c'era: per quei mesi quante rotte sono elettriche non si sa.` : ""}</> : "Il log dei furgoni non è ancora caricato: quante rotte sono elettriche non si sa."}</p>
-        <CaricaLog puoCaricare={can(user, "costi.run")} finoAl={log.al} puoFile={puoFile} />
+        {zonaQui ? <CaricaLog finoAl={log.al} /> : puoFile && <p className="text-sm text-ink-muted">Il «GLS Log Giornaliero» si carica in <Link className="text-brand underline" href="/gls/file#carica">File GLS</Link>: aggiorna anche questa pagina.</p>}
       </section>
 
       <Esplodi id="file" titolo="File caricati" riassunto={`${okFile.length} entrati${koFile.length ? `, ${koFile.length} fermati dai controlli` : ""}`}>
         <div className="overflow-x-auto px-4 pb-4 md:px-5">
-          <p className="mb-2 flex items-center text-xs text-ink-muted">Ogni file trascinato qui, anche quelli che i controlli hanno fermato.<Guida cosa="L'elenco dei mandati caricati, con il periodo, chi li ha caricati e com'è andata." da="Il registro dei caricamenti dei mandati." come="Un file fermato dai controlli non ha scritto nessun dato: nel dettaglio c'è quale controllo non è passato." perche="Per sapere da quale file viene ogni giorno e perché un file non è entrato." /></p>
+          <p className="mb-2 flex items-center text-xs text-ink-muted">Ogni mandato caricato, da File GLS o da qui, anche quelli che i controlli hanno fermato.<Guida cosa="L'elenco dei mandati caricati, con il periodo, chi li ha caricati e com'è andata." da="Il registro dei caricamenti dei mandati." come="Un file fermato dai controlli non ha scritto nessun dato: nel dettaglio c'è quale controllo non è passato." perche="Per sapere da quale file viene ogni giorno e perché un file non è entrato." /></p>
           {file.length === 0 ? <p className="text-sm text-ink-muted">Nessun file.</p> : (
             <table className="table-base text-sm" data-tabella-intera>
               <thead><tr><th>File</th><th>Periodo</th><th>Com&apos;è andata</th><th>Caricato</th><th>Dettaglio</th></tr></thead>

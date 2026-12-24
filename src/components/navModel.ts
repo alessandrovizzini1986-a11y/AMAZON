@@ -53,7 +53,7 @@ export const GRUPPI: Gruppo[] = [
       { href: "/gls/giornata", label: "Giornata tipo dell'autista GLS", short: "Giornata tipo", icon: "dashboard", perm: "users.manage", descr: "a che ora arriva, parte, consegna, ritira e rientra un autista di GLS, per tipo di mezzo", sez: "gls" },
       { href: "/gls/file", label: "File GLS", short: "File", icon: "import", perm: "forecast.view", descr: "carica i file del giorno di Castel Maggiore (mandato, consegne, ritiri, pannello, log, report, forecast): cosa manca e l'archivio degli originali" },
       { href: "/costi/gls/mandati", label: "Mandati GLS", short: "Mandati", icon: "receipt", perm: "costi.view", descr: "il mandato E3 del mese: rotte, giri, consegne, ritiri e sanzioni di GLS" },
-      { href: "/costi/gls", label: "Costi GLS", short: "Costi", icon: "euro", perm: "costi.view", descr: "appalto Castel Maggiore e Badgebox" },
+      { href: "/costi/gls", label: "Costi GLS", short: "Costi", icon: "euro", perm: "costi.view", descr: "quanto costa il personale di Castel Maggiore nel mese, e i fogli da mandare" },
       // titolare 23/12/2026: «quanto mi costa un pacco GLS? Affidato e consegnato, le stesse cose che vedo con Amazon»
       { href: "/gls/pacco", label: "Costo per pacco GLS", short: "Costo per pacco", icon: "euro", perm: "costi.view", descr: "quanto costa e quanto rende un pacco affidato e un pacco consegnato di GLS, mese per mese" },
       { href: "/presenze/gls", label: "Presenze GLS", short: "Presenze", icon: "presenze", perm: "presenze.view", descr: "file presenze, Zucchetti, log e timbrature (badge, Badgebox) di Castel Maggiore; malattie e certificati" },

@@ -2,7 +2,7 @@
 
 import { Guida } from "@/components/Guida";
 import { avvisa } from "@/lib/avvisi";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dropzone } from "@/components/Dropzone";
 import { SelettoreMese } from "@/components/SelettoreMese";
@@ -22,13 +22,15 @@ import { caricaZtl } from "../../carburante-telepass/ztl";
 import { blocchiDaCalcolo, nomeFoglio, tipoStd } from "@/lib/costi/stimaPersonale";
 import { foglioFO, mesePrima, nonEFileZtl, ztlDelMese, type PermessoZtl } from "@/domain/costi/fo";
 import type { DatiCalcolo } from "./dati";
-import { datiCalcoloFineMese } from "./actions";
+import { datiCalcoloFineMese, ztlSalvatoMese } from "./actions";
 import { scarica } from "@/lib/presenze/excelUtil";
 import { salvaStima } from "../actions";
 import { controlloMog, lavoratoriGls } from "@/domain/mog/mog";
 import { Aiuto, Motivo } from "@/components/Aiuto";
 import { useAvvisoUscita } from "@/components/Percorso";
 import { FILE_RIFIUTATO } from "@/domain/presenze/condivisi";
+import { useAlRitorno } from "@/components/useAlRitorno";
+import { firmaTracking, statoTracking, type TrackingArchivio } from "@/domain/costi/trackingArchivio";
 
 // codice di lettura dei file (papaparse, tracking, sincronizzazione): si carica quando serve, dopo il primo disegno
 const sincronizzaCondivisi = async (...a: Parameters<typeof import("@/lib/presenze/condivisi").sincronizzaCondivisi>) => (await import("@/lib/presenze/condivisi")).sincronizzaCondivisi(...a);
@@ -46,6 +48,8 @@ type Props = {
   sicMesePrima?: { mese: string; il: string; perStation: Record<string, Record<string, { importo: number; quantita: number | null }>> } | null; meseTariffe: string | null; aditCtrl: AggregatoAdit; meseCtrl: string | null;
   anagrafica: { mese: string; eta: number } | null; zucchetti: { il: string; da: string } | null; oreLavoroPrec: Record<string, number> | null;
   aditDwh: { station: string; voce: string; quantita: number; costo: number; teste: number }[]; utente: string;
+  /** i tracking li carica in Presenze → Archivio file, il file ZTL in Telepass del mese: chi non può aprire quelle pagine tiene qui le zone */
+  puoArchivio: boolean; puoTelepass: boolean;
   /** versione del file MOG in uso (null = nessun file): i contratti si leggono al clic su «Calcola costi» */
   versioneMog: string | null;
 };
@@ -72,7 +76,9 @@ function Semaforo({ ok, warn, children }: { ok: boolean; warn?: boolean; childre
 
 export function FineMeseClient(p: Props) {
   const router = useRouter();
-  const [archivio, setArchivio] = useState<{ station: string; tipo: string; nome: string }[]>([]);
+  const [archivio, setArchivio] = useState<TrackingArchivio[]>([]);
+  /** l'archivio del mese si è già letto: prima non si dice «non ce n'è nessuno» */
+  const [archivioLetto, setArchivioLetto] = useState(false);
   const [lavoro, setLavoro] = useState(false);
   const [stato, setStato] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
@@ -98,13 +104,22 @@ export function FineMeseClient(p: Props) {
     const e = await sincronizzaCondivisi({ forza, solo: soloTracking, appena, progress: (m) => setSync({ testo: m }) });
     if (e.puoCaricare !== undefined) setSuSito(e.puoCaricare);
     setSync(e.errore ? { testo: "", errore: e.errore } : e.scaricati ? { testo: `${e.scaricati} file scaricati dal sito` } : null);
-    const f = await elencoFile().catch(() => []);
-    setArchivio(f.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, nome: x.nome })));
+    setArchivio(await trackingQui()); setArchivioLetto(true);
     return e;
   };
-  useEffect(() => { aggiorna(); }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** i tracking del mese che sono in questo browser */
+  const trackingQui = async (): Promise<TrackingArchivio[]> => (await elencoFile().catch(() => [])).filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, hash: x.hash }));
+  useEffect(() => { setArchivioLetto(false); aggiorna(); }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
   // cambiando mese il risultato e i dati letti al clic (foglio F.O., ZTL) sono del mese di prima: si tolgono, così non compaiono sotto il mese nuovo
   useEffect(() => { setRis(null); setDc(null); setSalvata(null); setSalvataSic(null); setTeams(null); setErroreZtl(null); }, [p.mese]);
+  // tornando da un'altra scheda (Presenze → Archivio file, Telepass del mese) tracking e permessi ZTL si rileggono da soli
+  const daTelepass = useRef(false);
+  useAlRitorno(() => {
+    if (lavoro) return;
+    void aggiorna();
+    // se non si legge, o il file non c'è, resta quello di prima
+    if (dc && daTelepass.current) void ztlSalvatoMese(p.mese).then((z) => { if (z) setDc((d) => d && { ...d, ztlSalvato: z }); }).catch(() => null);
+  });
 
   const aggiungi = async (files: File[]) => {
     setLavoro(true); setErrore(null); setAvvisi([]); setNonPresi([]);
@@ -122,8 +137,10 @@ export function FineMeseClient(p: Props) {
   };
 
   const stdPresenti = new Set(archivio.filter((a) => a.tipo === "STD").map((a) => a.station));
-  const sicPresenti = new Set(archivio.filter((a) => a.tipo === "SIC").map((a) => a.station));
-  const nTracking = stdPresenti.size + sicPresenti.size;
+    const tracking = statoTracking(archivio, STATIONS_COSTI), indirizzoArchivio = `/presenze/archivio?mese=${p.mese}`;
+  // i tracking con cui è fatto il calcolo a schermo: se poi in archivio ce ne sono altri, va rifatto
+  const [calcolatoCon, setCalcolatoCon] = useState("");
+  const daRicalcolare = !!ris && !lavoro && firmaTracking(archivio) !== calcolatoCon;
 
   // le voci "SIC mm/aaaa" della copertura sono i tracking del mese prima (istituti): si giudicano sul loro mese
   const meseCopertura = (c: { tipo: string }) => (c.tipo.startsWith("SIC ") ? mesePrima(p.mese) : p.mese);
@@ -169,7 +186,7 @@ export function FineMeseClient(p: Props) {
           rapporti: rapportiAdit(o, p.aditCtrl[t.station]), mesePrec: rapportoMesePrec(oreL, p.oreLavoroPrec?.[t.station] ?? null),
         });
       }
-      if (!ore.length) throw new Error("nessun tracking STD del mese nell'archivio: trascinali qui sopra");
+      if (!ore.length) throw new Error(`nessun tracking STD del mese nell'archivio: ${p.puoArchivio ? "si caricano in Presenze → Archivio file" : "aggiungili con la zona qui sopra"}`);
       let sic: Sic | null = null;
       const trkSic = dati.tracking.filter((x) => x.tipo === "SIC").sort((a, b) => a.station.localeCompare(b.station));
       if (trkSic.length && dc.righeCdl.length) {
@@ -217,6 +234,8 @@ export function FineMeseClient(p: Props) {
           sic.daStimaSalvata.push(s);
         }
       }
+      const usati = await trackingQui();
+      setArchivio(usati); setCalcolatoCon(firmaTracking(usati));
       setDc(dc);
       setRis({ copertura, ore, stime, ctrl, sic, testeStd, mogPer });
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setStato(""); setLavoro(false); }
@@ -391,19 +410,20 @@ export function FineMeseClient(p: Props) {
       <section className="card p-4 md:p-5">
         <h2 className="mb-3 text-[19px] font-semibold">Prerequisiti {it(p.mese)}<Guida cosa={"L'elenco di quello che serve per calcolare i costi del mese, con il semaforo di cosa c'è e cosa manca."} da={"i tracking delle presenze in archivio, il controllo Zucchetti di Presenze, l'anagrafica CDL di HR e l'ultimo ADIT caricato"} perche={"Con un prerequisito mancante la stima esce incompleta o non si può calcolare."} /></h2>
         <ul className="flex flex-col gap-1.5 text-sm">
-          <Semaforo ok={nTracking === 14} warn={nTracking > 0}>Tracking nell&apos;archivio: <b>{nTracking}/14</b> (STD {stdPresenti.size}/7, SIC {sicPresenti.size}/7){sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· qualcosa non è andato con i file sul sito: {sync.errore}</span>}{nTracking < 14 && <> — mancano {STATIONS_COSTI.filter((s) => !stdPresenti.has(s)).map((s) => `${s} STD`).concat(STATIONS_COSTI.filter((s) => !sicPresenti.has(s)).map((s) => `${s} SIC`)).join(", ")}</>}</Semaforo>
+          <Semaforo ok={archivioLetto && !tracking.mancano.length} warn={!archivioLetto || tracking.ci > 0}><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono"}</b>.{sync?.testo && <span className="ml-1 text-ink-muted">· {sync.testo}</span>}{sync?.errore && <span className="ml-1 text-danger">· qualcosa non è andato con i file sul sito: {sync.errore}</span>}{p.puoArchivio && archivioLetto && <> {tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={indirizzoArchivio} target="_blank" rel="noopener">Presenze → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda: quando torni qui rileggo l&apos;archivio da solo)</span></>}</Semaforo>
           <Semaforo ok={!!p.zucchetti} warn>Controllo Zucchetti di fine mese: {p.zucchetti ? <>eseguito il {new Date(p.zucchetti.il).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} da {p.zucchetti.da}</> : <>non ancora eseguito (Presenze → Fine mese)</>}</Semaforo>
           <Semaforo ok={!!p.anagrafica && p.anagrafica.eta <= 3} warn={!!p.anagrafica}>Anagrafica CDL: {p.anagrafica ? <>versione {it(p.anagrafica.mese)} ({p.anagrafica.eta} mesi){p.anagrafica.eta > 3 && " — più di 3 mesi, chiedi a HR quella nuova"}</> : "nessuna (serve per la stima SIC)"}</Semaforo>
           <Semaforo ok={!!p.tariffeStd}>Tariffe STD dall&apos;ADIT: {p.meseTariffe ? <>ADIT {it(p.meseTariffe)}{p.adeguamento ? ` adeguate ${pct(p.adeguamento.fattore)}` : ""} (Standard {eur(p.tariffeStd!.STANDARD)} · MAGG50 {eur(p.tariffeStd!.MAGG50)} · STR30 {eur(p.tariffeStd!.STR30)} · SUPP18 {eur(p.tariffeStd!.SUPP18)} · STR65 {eur(p.tariffeStd!.STR65)} €/h)</> : <>nessun ADIT fino al mese precedente: caricalo in <a className="underline" href="/costi/consuntivo">Consuntivo</a></>}</Semaforo>
           {p.tariffeAgenzia && <li className="list-none pl-6 text-xs text-ink-muted">Confronto: costo orario medio dal file dell&apos;agenzia al {it(p.tariffeAgenzia.versione)} (colonna Costo, contratti attivi, pesato sulle ore) · {p.tariffeAgenzia.perStation.map((x) => `${x.station === "GLS" ? "GLS Bologna" : x.station} ${eur(x.costo ?? 0)}`).join(" · ")} €/h{p.tariffeStd ? <> · Standard ADIT {eur(p.adeguamento?.standardAdit ?? p.tariffeStd.STANDARD)} €/h</> : null}. La stima usa l&apos;ADIT, che ha anche maggiorazioni, festività e carenza{p.adeguamento ? null : <>; se il costo del file si scosta di più dell&apos;1% dall&apos;ora ordinaria dell&apos;ADIT, le tariffe si adeguano da sole</>}.</li>}
           {p.adeguamento && <Semaforo ok={false} warn>Prezzo dell&apos;ora cambiato: il file dell&apos;agenzia del {it(p.adeguamento.versione)} ha {eur(p.adeguamento.costoFile)} €/h, l&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : ""} {eur(p.adeguamento.standardAdit)} €/h ({pct(p.adeguamento.fattore)}). La stima sposta tutte le tariffe a ore della stessa percentuale (carenza e contributo Dignità restano come sono).</Semaforo>}
         </ul>
-        <div className="mt-4"><Dropzone condividi={false} titolo="Aggiungi tracking all'archivio" aiuto={suSito ? "costi.tracking" : "costi.tracking.pc"} accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
-          testo={<>Gli stessi file del modulo Presenze: se li hai già caricati lì non serve. {suSito ? "Vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "Restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} /></div>
+        {!p.puoArchivio && <div className="mt-4"><Dropzone condividi={false} titolo="Aggiungi tracking all'archivio" aiuto={suSito ? "costi.tracking" : "costi.tracking.pc"} accept=".xlsx,.xlsm" multiple lavoro={lavoro} onFiles={aggiungi}
+          testo={<>Gli stessi file del modulo Presenze: se li hai già caricati lì non serve. {suSito ? "Vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "Restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} /></div>}
         {nonPresi.length > 0 && <div role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato in archivio." : `${nonPresi.length} file non sono entrati in archivio.`}</p><ul className="mt-1">{nonPresi.map((a) => <li key={a} className="break-words">{a}</li>)}</ul></div>}
         {avvisi.length > 0 && <ul className="mt-3 text-sm text-ink-muted">{avvisi.map((a) => <li key={a}>• {a}</li>)}</ul>}
         {p.canRun && <><button type="button" className="btn-primary mt-4" disabled={lavoro || !p.tariffeStd || stdPresenti.size === 0} onClick={calcola}>Calcola costi</button> <Aiuto k="costi.calcola" /></>}
-        {p.canRun && <Motivo testo={!p.tariffeStd ? "Calcola costi è spento: carica prima l'ADIT del mese precedente in Consuntivo." : stdPresenti.size === 0 ? "Calcola costi è spento: aggiungi qui sopra i tracking STD del mese." : null} href={!p.tariffeStd ? "/costi/consuntivo" : undefined} />}
+        {p.canRun && <Motivo testo={!p.tariffeStd ? "Calcola costi è spento: carica prima l'ADIT del mese precedente in Consuntivo." : stdPresenti.size === 0 ? (p.puoArchivio ? "Calcola costi è spento: mancano i tracking STD del mese, che si caricano in Presenze → Archivio file." : "Calcola costi è spento: aggiungi qui sopra i tracking STD del mese.") : null} href={!p.tariffeStd ? "/costi/consuntivo" : p.puoArchivio ? indirizzoArchivio : undefined} />}
+        {daRicalcolare && <p role="status" className="mt-3 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I tracking in archivio sono cambiati dopo il calcolo: premi di nuovo «Calcola costi» prima di salvare.</p>}
         {stato && <p className="mt-2 text-sm text-ink-muted">{stato}</p>}
         {errore && <p className="mt-3 rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       </section>
@@ -496,9 +516,9 @@ export function FineMeseClient(p: Props) {
                 <li>Noleggi: {dc ? dc.fo.nMezzi : "—"} mezzi a noleggio nel mese, ognuno per i suoi giorni e nella station in cui era: gli stessi conti della tabella per noleggiatore. Sostitutivi esclusi</li>
                 <li>Busta SIC pagata nel mese: {dc?.fo.bustaSic ? `${eur(dc.fo.bustaSic.importo)} € ${dc.fo.bustaSic.fonte === "payroll" ? "dal payroll del mese" : `dalla stima SIC di ${it(dc.fo.bustaSic.meseStima ?? p.mese)} salvata il ${new Date(dc.fo.bustaSic.il!).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`} (trasferte e straordinari del mese prima già dentro)` : <span className="text-warn">manca: carica il payroll del mese o salva la stima SIC di {it(p.mese)}</span>}</li>
                 <li>Fatturato stimato: {dc?.fatturatoStimato ? `${eur(dc.fatturatoStimato.totale)} €` : <span className="text-warn">non disponibile</span>}</li>
-                <li>ZTL Rimini/Cesena (DER2): {ztl ? (() => { const z = ztlDelMese(ztl.permessi, p.mese); return `${z.permessi} permessi richiesti nel mese = ${eur(z.importo)} € (${ztl.nome})`; })() : "carica il file TARGHE_ZTL qui sotto (resta salvato)"}</li>
+                <li>ZTL Rimini/Cesena (DER2): {ztl ? (() => { const z = ztlDelMese(ztl.permessi, p.mese); return `${z.permessi} permessi richiesti nel mese = ${eur(z.importo)} € (${ztl.nome})`; })() : p.puoTelepass ? "il file TARGHE_ZTL non c'è ancora" : "carica il file TARGHE_ZTL qui sotto (resta salvato)"}{p.puoTelepass && <>. <a className="font-semibold text-brand underline" href="/carburante-telepass/telepass#ztl" target="_blank" rel="noopener" onClick={() => { daTelepass.current = true; }}>{ztl ? "Aggiornalo" : "Caricalo"} in Telepass del mese</a></>}</li>
               </ul>
-              <div className="mt-2"><Dropzone compatta titolo="File ZTL Rimini/Cesena (facoltativo)" testo={<>TARGHE_ZTL_RIMINI_CESENA.xlsx: conta i permessi con data di richiesta nel mese.</>} accept=".xlsx" lavoro={false} onFiles={leggiFileZtl} aiuto="costi.ztl" />{erroreZtl && <p role="alert" className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{erroreZtl}</p>}</div>
+              {!p.puoTelepass && <div className="mt-2"><Dropzone compatta titolo="File ZTL Rimini/Cesena (facoltativo)" testo={<>TARGHE_ZTL_RIMINI_CESENA.xlsx: conta i permessi con data di richiesta nel mese.</>} accept=".xlsx" lavoro={false} onFiles={leggiFileZtl} aiuto="costi.ztl" />{erroreZtl && <p role="alert" className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{erroreZtl}</p>}</div>}
             </div>
             {teams && <><p className="text-sm text-ok">Copiato negli appunti: incollalo nella chat Teams (se non è stato copiato, selezionalo qui sotto).</p><textarea className="input h-56 w-full font-mono text-xs" readOnly value={teams} /></>}
           </section>

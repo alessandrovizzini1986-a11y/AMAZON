@@ -6,6 +6,7 @@ import { versioneParametri } from "@/domain/costi/parametri";
 import { aditMese, etaMesi, festivi, leggiStimaSalvata, mesePrec, oggiIso, parametri, stimaSalvata, tariffe, ultimaVersioneMog, ultimoAdit, utenteCosti, versioniCDL, zucchettiControllato } from "../dati";
 import { FineMeseClient } from "./FineMeseClient";
 import Link from "next/link";
+import { puoAprire } from "@/components/navModel";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { colonnaSalvata, fraseSalvata, senzaStation } from "../sintesi";
@@ -75,6 +76,7 @@ export default async function FineMesePage({ searchParams }: { searchParams: Pro
       </section>
       <FineMeseClient
         mese={mese} fineMese={fineMese} canRun={can(user, "costi.run")}
+        puoArchivio={can(user, "presenze.run") && puoAprire(user, "/presenze/archivio")} puoTelepass={can(user, "telepass.run") && puoAprire(user, "/carburante-telepass/telepass")}
         tariffe={tar} parametri={par.map((p) => ({ voce: p.chiave, validaDal: p.validaDal, valore: p.valore }))} versioneParametri={versioneParametri(par, fineMese)}
         festivi={fest} tariffeStd={tStd} meseTariffe={meseTariffe} aditCtrl={ctrl} meseCtrl={meseCtrl}
         anagrafica={anag ? { mese: anag.mese, eta: etaMesi(anag.mese, fineMese) } : null} zucchetti={zuc} oreLavoroPrec={oreLavoroPrec} aditDwh={aditDwh} utente={user.name} versioneMog={versioneMog} tariffeAgenzia={tQuery} sicMesePrima={sicMesePrima} adeguamento={adeguamento}

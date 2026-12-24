@@ -28,6 +28,9 @@ export const COSA_E: Record<TipoFile, string> = {
   FORECAST_GLS: "è il file Excel «Previsione Volumi per data prevista consegna» che manda GLS",
 };
 
+/** Ogni quanto arriva il mandato: la stessa frase in File GLS, in Mandati GLS e in Caricamenti. */
+export const QUANDO_MANDATO = "GLS lo emette ogni giorno e, a fine mese, per tutto il mese";
+
 const gma = (d: string, sep: string) => `${d.slice(8, 10)}${sep}${d.slice(5, 7)}${sep}${d.slice(2, 4)}`;
 /** Il nome che il file di quel giorno di solito ha (log e report sono un file solo, che cresce). */
 export function nomeAtteso(tipo: TipoFile, giorno: string): string {

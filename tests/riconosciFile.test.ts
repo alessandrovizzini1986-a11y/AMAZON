@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { daFermare, daNonCaricare, daNonCaricareDentro, periodoDaNome, daPortareAltrove, riconosciLettura, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
+import { daFermare, daNonCaricare, daNonCaricareDentro, periodoDaNome, daPortareAltrove, riconosciLettura, senzaFileGls, stessaPagina, DESTINAZIONI } from "@/domain/riconosciFile";
 import { GRUPPI } from "@/components/navModel";
 import type { SheetGrid } from "@/domain/presenze/grid";
 
@@ -46,7 +46,8 @@ describe("riconoscimento dei file", () => {
   });
   it("il posto dove si carica è scritto con i nomi del menu di oggi", () => {
     const pagina = (id: string) => DESTINAZIONI[id].pagina;
-    expect(pagina("mandato-gls")).toBe("GLS → Mandati GLS");
+    expect(pagina("mandato-gls")).toBe("GLS → File GLS");
+    expect(pagina("badgebox-gls")).toBe("GLS → Presenze GLS");
     expect(pagina("gls-verifica")).toBe("GLS → Presenze GLS");
     expect(pagina("gls-mese")).toBe("GLS → Costi GLS");
     expect(pagina("adit")).toBe("Soldi → Costo del personale → Consuntivo");
@@ -97,8 +98,11 @@ describe("file GLS che servono in due pagine", () => {
   const log = xlsx("log.xlsx", foglio("LOG_GIORNALIERO", []))!;
   const badgebox = xlsx("export.xlsx", foglio("Quantità verticali", [["Gruppo"]]), foglio("Timbrature verticali", [["Codice", "V"]]))!;
   const zucchetti = (e1: unknown) => xlsx("GLS_2031_03_Castelmaggiore__Autisti.xlsm", foglio("ORARI", [["MATR", "CODICE FISCALE", "COGNOME NOME", "%PT", "VERSO", "2031-03-03"], ["1", "AAAAAA00A00A000A", "PROVA UNO", "", "E1", e1], ["1", "AAAAAA00A00A000A", "PROVA UNO", "", "U1", e1 === null ? null : 0.7]]))!;
-  it("Badgebox: Costi GLS, e la verifica delle presenze", () => {
-    expect([badgebox.id, badgebox.anche?.id, badgebox.anche?.zona]).toEqual(["gls-mese", "gls-verifica", "File GLS del mese"]);
+  it("Badgebox (timbrature): solo la verifica delle presenze, dove si controlla chi timbra", () => {
+    expect(badgebox).toMatchObject({ id: "badgebox-gls", nome: "Badgebox (timbrature) di GLS", href: "/presenze/gls", zona: "File GLS del mese" });
+    expect(badgebox.anche).toBeUndefined();
+    // anche l'export con le sole timbrature, senza il foglio delle ore
+    expect(xlsx("t.xlsx", foglio("Timbrature verticali", [["Codice", "V"]]))?.id).toBe("badgebox-gls");
     // le presenze senza il foglio che la verifica legge vanno solo nei costi; con quel foglio in tutte e due
     const pres = [foglio("Anagrafica", [["CODICE FISCALE"]]), foglio("MARZO", [])];
     expect(xlsx("p.xlsx", ...pres)).toMatchObject({ id: "gls-mese" });
@@ -112,13 +116,16 @@ describe("file GLS che servono in due pagine", () => {
     expect(xlsx("Amazon_2031_03_Rimini.xlsx", foglio("ORARI", [["MATR", "VERSO"]]))?.id).toBe("presenze");
   });
   it("una zona ferma un file di un'altra pagina, ma non uno che serve anche lì", () => {
-    const verifica = ["gls-verifica", "gls-mese"], costi = ["gls-mese", "cdl", "payroll"];
+    const verifica = ["gls-verifica", "gls-mese", "badgebox-gls"], costi = ["gls-mese", "cdl", "payroll"];
     expect(daFermare(log, verifica, "/presenze/gls")).toBe(false);
     expect(daFermare(log, ["gls-verifica"], "/costi/gls/mandati")).toBe(false);
     expect(daFermare(badgebox, verifica, "/presenze/gls")).toBe(false);
     expect(daFermare(riconosciLettura({ nome: "c.txt", csv: "Stampa PDX Autista" })!, verifica, "/presenze/gls")).toBe(true);
     expect([log, zucchetti(null)].map((r) => daFermare(r, costi, "/costi/gls"))).toEqual([true, true]);
-    for (const ok of [badgebox, xlsx("b.xlsx", foglio("Det", [["CDC", "IMPORTO"]]))!, xlsx("c.xlsx", foglio("SIC Amazon TR", [["x"]]))!]) expect(daFermare(ok, costi, "/costi/gls"), ok.id).toBe(false);
+    // in Costi GLS il Badgebox si ferma e si porta nella Verifica; lo prende ancora la zona di chi la Verifica non la apre
+    expect(daFermare(badgebox, costi, "/costi/gls")).toBe(true);
+    expect(daFermare(badgebox, [...costi, "badgebox-gls"], "/costi/gls")).toBe(false);
+    for (const ok of [xlsx("b.xlsx", foglio("Det", [["CDC", "IMPORTO"]]))!, xlsx("c.xlsx", foglio("SIC Amazon TR", [["x"]]))!]) expect(daFermare(ok, costi, "/costi/gls"), ok.id).toBe(false);
   });
 });
 
@@ -146,8 +153,19 @@ describe("zone di caricamento e destinazioni", () => {
     for (const t of tipi) expect(Object.keys(DESTINAZIONI)).toContain(t);
   });
   it("le zone di GLS non mandano a File GLS chi non la può aprire", () => {
-    const gls = pagine.flatMap((s) => [...s.matchAll(/<Dropzone[^>]*?tipi=\{\[[^\]]*"(?:gls-mese|gls-verifica|mandato-gls)"[^\]]*\]\}([^\n]*)/g)].map((m) => m[1]));
-    expect(gls.length).toBe(4);
-    for (const x of gls) expect(x).toMatch(/nonApribili=\{(p\.)?puoFile \? \[\] : \["file-gls"\]\}/);
+    const gls = pagine.flatMap((s) => [...s.matchAll(/<Dropzone(?:(?!<Dropzone)[\s\S])*?tipi=\{([^}]*)\}([^\n]*)/g)].filter((m) => /"(?:gls-mese|gls-verifica|mandato-gls)"/.test(m[1])).map((m) => m[2]));
+    expect(gls.length).toBe(5); // Costi GLS, Verifica GLS, Metà mese e le due zone di riserva di Mandati
+    for (const x of gls) expect(x).toMatch(/nonApribili=\{[^\n]*"file-gls"/);
+  });
+  it("mandato e log si caricano in File GLS; in Mandati la zona resta solo a chi File GLS non la può aprire", () => {
+    expect(DESTINAZIONI["mandato-gls"]).toMatchObject({ href: "/gls/file#carica", zona: "Trascina qui i file di GLS" });
+    expect(senzaFileGls(DESTINAZIONI["mandato-gls"])).toMatchObject({ id: "mandato-gls", href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: "GLS → Mandati GLS" });
+    expect(senzaFileGls(DESTINAZIONI["file-gls"])).toBe(DESTINAZIONI["file-gls"]);
+    expect(pagine.some((s) => s.includes(`"${senzaFileGls(DESTINAZIONI["mandato-gls"]).zona}"`))).toBe(true);
+    const mandati = readFileSync("src/app/(app)/costi/gls/mandati/page.tsx", "utf8");
+    expect(mandati).toContain('const zonaQui = !puoFile && can(user, "costi.run")');
+    expect(mandati.match(/<Carica(?:Mandato|Log)/g)).toHaveLength(2);
+    expect(mandati).toMatch(/zonaQui \? <CaricaMandato \/>/); expect(mandati).toMatch(/zonaQui \? <CaricaLog /);
+    for (const id of ["carica", "furgoni"]) expect(mandati).toContain(`id="${id}"`);
   });
 });

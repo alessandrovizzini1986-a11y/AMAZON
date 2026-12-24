@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { effettoInsieme, effettoMandati, giorniMandato, sintesiMandato } from "@/domain/gls/anteprimaMandati";
 import { controlliMandato, decodificaMandato, giorniDaScrivere, leggiMandato, numIt, valoriControllo } from "@/domain/gls/mandato";
 import { COPERTURA_MINIMA, PDA_FUORI, divisioneNota, eRotta, leggiLogMezzi, meseIntero, rotteMese, targaPulita, tipoRotta } from "@/domain/gls/rotte";
 import { mandatoFinto, type OpzioniFinto } from "./mandatoFinto";
@@ -82,10 +84,42 @@ describe("mandato GLS: lettura (docs/gls/MANDATI_E3_formato.md)", () => {
   });
 });
 
+describe("mandato GLS: cosa cambia caricandolo, prima di caricarlo", () => {
+  const bytes = (o: OpzioniFinto) => new TextEncoder().encode(mandatoFinto(o));
+  it("legge i numeri del file e i giorni che tocca; un file rotto dice perché e non ha anteprima", () => {
+    const x = sintesiMandato(bytes(BASE), "prova.txt");
+    if (!("sintesi" in x)) throw new Error("doveva passare i controlli");
+    const o = leggiMandato(mandatoFinto(BASE));
+    expect(x.sintesi).toMatchObject({ rotte: 6, periodoAl: o.periodo_al, valori: valoriControllo(o) });
+    expect(x.sintesi.giorni).toEqual(giorniMandato(o));
+    expect(x.sintesi.giorni).toEqual([...x.sintesi.giorni].sort());
+    expect(sintesiMandato(bytes({ ...BASE, dal: "2031-03-04" }), "prova.txt")).toMatchObject({ errori: expect.arrayContaining([expect.stringMatching(/^C5/)]) });
+    expect("errori" in sintesiMandato(new TextEncoder().encode("testo qualsiasi"), "x.txt")).toBe(true);
+  });
+  it("più mandati insieme: ognuno tiene conto di quelli caricati prima di lui", () => {
+    const giorno = { giorni: ["2031-03-03"], periodoAl: "2031-03-03" }, decade = { giorni: ["2031-03-03", "2031-03-04"], periodoAl: "2031-03-10" };
+    expect(effettoMandati([giorno, decade], new Map())).toEqual([{ nuovi: ["2031-03-03"], sostituiti: [], saltati: [] }, { nuovi: ["2031-03-04"], sostituiti: ["2031-03-03"], saltati: [] }]);
+    // nell'ordine opposto il file di un giorno non tocca quello già entrato con la decade
+    expect(effettoMandati([decade, giorno], new Map())[1]).toEqual({ nuovi: [], sostituiti: [], saltati: ["2031-03-03"] });
+    // rispetto a com'è il sito adesso, ogni giorno conta una volta sola
+    expect(effettoInsieme(effettoMandati([giorno, decade], new Map([["2031-03-04", "2031-03-04"]])))).toEqual({ nuovi: ["2031-03-03"], sostituiti: ["2031-03-04"], saltati: [] });
+    const gia = new Map([["2031-03-03", "2031-03-31"]]);
+    expect(effettoInsieme(effettoMandati([giorno, decade], gia))).toEqual({ nuovi: ["2031-03-04"], sostituiti: [], saltati: ["2031-03-03"] });
+    expect([...gia]).toEqual([["2031-03-03", "2031-03-31"]]); // la mappa del sito non si tocca
+  });
+  it("File GLS chiede i giorni prima di caricare, e la stessa anteprima è in Mandati", () => {
+    const leggi = (p: string) => readFileSync(p, "utf8"), file = leggi("src/app/(app)/gls/file/CaricaFileGls.tsx"), carica = leggi("src/app/(app)/costi/gls/mandati/Carica.tsx");
+    expect(file.indexOf("await giorniMandatiNelSito(")).toBeGreaterThan(0);
+    expect(file.indexOf("await giorniMandatiNelSito(")).toBeLessThan(file.indexOf("await caricaParteGls("));
+    for (const s of [file, carica]) expect(s).toContain("<RiepilogoMandato");
+    expect(leggi("src/app/(app)/gls/file/actions.ts")).toMatch(/giorniMandatiNelSito[^\n]*\n\s*await requireFileGls\(\)/);
+  });
+});
+
 describe("mandato GLS: il sito lo riconosce da cosa c'è dentro", () => {
-  it("un testo che comincia con «MANDATO DI PAGAMENTO» va in Costi → Mandati GLS, qualunque nome abbia", () => {
+  it("un testo che comincia con «MANDATO DI PAGAMENTO» va in File GLS, qualunque nome abbia", () => {
     const r = riconosciLettura({ nome: "file senza nome.txt", csv: mandatoFinto(BASE).slice(0, 65536) });
-    expect([r?.id, r?.href]).toEqual(["mandato-gls", "/costi/gls/mandati"]);
+    expect([r?.id, r?.href]).toEqual(["mandato-gls", "/gls/file#carica"]);
     expect(riconosciLettura({ nome: "E3_AL_310331.txt", csv: "Colonna;Altra\n1;2" })).toBeNull();
   });
   it("il log GLS resta il log anche se dentro ha un foglio con l'export Q8", () => {

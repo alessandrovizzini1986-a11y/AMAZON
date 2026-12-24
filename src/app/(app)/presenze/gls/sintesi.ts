@@ -45,18 +45,25 @@ export function rispostaVerificaGls(x: {
   conTimbrature: boolean;
   /** lo Zucchetti è del mese giusto e ha degli orari scritti */ conOrari: boolean;
   /** «no» = il confronto non si è potuto fare */ malattia: "attesa" | "no" | CoperturaCertificati;
+  /**
+   * il controllo Badgebox sul mese intero (`soloNelBadgebox`): quante persone segnala che le righe giorno per giorno non
+   * dicono. «no» = le timbrature ci sono ma quel controllo non si è potuto fare; senza timbrature non si passa
+   */ badgebox?: number | "no";
   /** c'è un file presenze più recente che non si è aperto: la risposta è su quello di prima */ superato?: boolean;
 }): RispostaGls {
-  const saltati = [x.log ? "" : "chi era in giro", x.malattia === "no" ? "le malattie con i certificati" : "", x.conTimbrature ? "" : "chi timbra", x.conOrari ? "" : "l'orario di contratto"].filter(Boolean);
+  const saltati = [x.log ? "" : "chi era in giro", x.malattia === "no" ? "le malattie con i certificati" : "", x.conTimbrature ? "" : "chi timbra", x.conTimbrature && x.badgebox === "no" ? "lo scarto delle ore timbrate nel mese" : "", x.conOrari ? "" : "l'orario di contratto"].filter(Boolean);
+  const daSede = x.conTimbrature && typeof x.badgebox === "number" ? x.badgebox : 0;
   const nota = [
     x.superato ? "Vale per il file presenze di prima: quello più recente non sono riuscito ad aprirlo." : "",
     x.presenzeFinoAl && x.presenzeFinoAl < x.fino ? `Nel file le presenze arrivano al ${ddmm(x.presenzeFinoAl)}: per i giorni dopo non lo so dire.` : "",
     x.log ? notaLog(x.log, x.fino) : "",
     x.malattia === "attesa" ? "Sto ancora confrontando le malattie con i certificati." : x.malattia === "no" ? "" : notaCertificati(x.malattia, x.fino),
     saltati.length ? `Non ho controllato ${elenco(saltati)}.` : "",
+    daSede ? `Nel controllo Badgebox (timbrature), che conta il mese intero, ${daSede === 1 ? "c'è una persona" : `ci sono ${daSede} persone`} da guardare.` : "",
   ].filter(Boolean).join(" ") || null;
   if (x.righe) return { tono: "no", frase: `No, ${x.righe === 1 ? "c'è una riga" : `ci sono ${x.righe} righe`} da guardare${x.persone ? `, di ${x.persone === 1 ? "una persona" : `${x.persone} persone`}` : ""}`, nota };
   if (!x.presenzeFinoAl) return { tono: "forse", frase: "Non so dirlo: fino a quel giorno nel file presenze non ci sono ore lavorate", nota: null };
+  if (daSede) return { tono: "forse", frase: "Nelle righe giorno per giorno non trovo niente da correggere", nota };
   if (nota) return { tono: "forse", frase: "Per ora non trovo niente da correggere", nota };
   return { tono: "si", frase: "Sì, tornano: non c'è niente da correggere", nota: null };
 }

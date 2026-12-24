@@ -29,7 +29,7 @@ export const CORSO_GLS: Corso = {
 | **Zucchetti** | L'orario **standard** di ogni dipendente, giorno per giorno: quando dovrebbe lavorare da contratto | Noi, ogni mese |
 | **File presenze** | Cosa è stato **scritto** per ogni persona e ogni giorno: ore lavorate e giustificativi | La sede di Castel Maggiore |
 | **Log giornaliero** | Chi è **uscito in giro** con il furgone, a che ora, per quanto | La sede, giorno per giorno |
-| **Timbrature** | Chi ha **timbrato** entrata e uscita, e a che ora | Il lettore dei badge |
+| **Badgebox (timbrature)** | Chi ha **timbrato** entrata e uscita, e a che ora | Il lettore dei badge |
 
 Nessuno dei quattro basta da solo. Il file presenze è quello che diventa busta paga, quindi è lui che si controlla: gli altri tre servono a capire se dice il vero.
 
@@ -308,9 +308,9 @@ Basta il file presenze per cominciare. Ogni altro file che aggiungi accende i su
 | Presenze e orario di contratto | Zucchetti | Giorni vuoti, ore mancanti, part-time fuori giorno |
 | Zucchetti | Zucchetti | Chi manca da una parte o dall'altra, part-time diverso |
 | Log giornaliero | Log | In giro senza ore, ore senza giro, durata del giro |
-| Timbrature | Timbrature | Chi non timbra, ore sopra o sotto il timbrato |
+| Badgebox (timbrature) | Timbrature | Chi non timbra, ore sopra o sotto il timbrato |
 
-In fondo c'è una tabella con tutte le persone: ore del file, ore timbrate, giorni senza timbratura.
+Dopo le aree c'è una tabella con tutte le persone: ore del file, ore timbrate, giorni senza timbratura. Sotto, **chi timbra sul mese intero**, con l'Excel da mandare al referente di sede.
 
 **Da dove cominciare**
 
@@ -336,7 +336,7 @@ Zucchetti compilato, quattro file caricati, righe guardate, domande alla sede, f
 
 **Regola da ricordare:** il sito trova le righe. Il motivo lo sa la sede, e la domanda la fai tu.`,
       esercizi: [
-        g("a", scelta("Carichi solo il file presenze. L'area Timbrature dice «Carica il file per fare questo controllo». Vuol dire che le timbrature sono a posto?", ["Sì", "No: quel controllo non è stato fatto", "Sì, se il mese è chiuso"], 1, "Un'area spenta non ha controllato niente: serve il file delle timbrature.")),
+        g("a", scelta("Carichi solo il file presenze. L'area «Badgebox (timbrature)» dice «Carica il file per fare questo controllo». Vuol dire che le timbrature sono a posto?", ["Sì", "No: quel controllo non è stato fatto", "Sì, se il mese è chiuso"], 1, "Un'area spenta non ha controllato niente: serve il file delle timbrature.")),
         g("b", scelta("Quale di queste righe guardi per prima?", ["Chi non timbra mai", "In giro nel log, senza ore nel file presenze", "Riposo da controllare"], 1, "Chi è uscito in giro senza ore ha lavorato e non è pagato, o ha un giustificativo falso: è la più urgente."),
           scelta("Una persona compare sia tra «in giro senza ore» sia tra «timbrature senza ore», lo stesso giorno. Come lo leggi?", ["Sono due errori diversi", "È quasi certo che ha lavorato: due file dicono lo stesso", "È un doppione da ignorare"], 1, "Quando log e timbrature concordano, il file presenze è quasi sicuramente quello sbagliato.")),
         g("c", scelta("Hai trovato un giorno di contratto vuoto. Cosa fai?", ["Scrivo io le ferie nel file", "Chiedo alla sede il giustificativo", "Lo ignoro"], 1, "Il file presenze non si corregge da soli: il motivo lo conosce la sede.")),
