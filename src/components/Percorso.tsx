@@ -33,7 +33,8 @@ export function Percorso({ p }: { p: P }) {
             {ora.href && <Link href={ora.href} className="btn-primary px-3 py-1.5 text-xs">Vai</Link>}
           </>
         ) : <span className="text-ok">✓ {resta.length ? "passi fatti" : "tutto fatto"}</span>}
-        {resta.length > 0 && <span className="text-ink-muted">Resta aperto: {resta.join(", ")}.</span>}
+        {/* sul telefono, se c'è un passo da fare, quello che resta degli altri si legge aprendo i passi */}
+        {resta.length > 0 && <span className={`text-ink-muted ${ora ? "max-sm:hidden" : ""}`}>Resta aperto: {resta.join(", ")}.</span>}
         <button type="button" onClick={cambia} aria-expanded={aperto} className="ml-auto text-xs font-semibold text-brand underline">{aperto ? "Nascondi i passi" : "Mostra i passi"}</button>
       </div>
       {aperto && (
