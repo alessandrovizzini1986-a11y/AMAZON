@@ -4,7 +4,7 @@ import { previsteGiorno } from "@/domain/forecast/previsteGiorno";
 import type { FileVersione, RigaStorico } from "@/domain/forecast/storico";
 import { costoDaElaborazioni } from "@/domain/telepass/costoStation";
 import { recapVoce, type RecapVoce, type RigaClassificata, type VoceRimborso } from "@/domain/fatture/rimborsi";
-import { notaParziale, righeRecapExcel, rispostaVoce, vocePerAnno } from "@/app/(app)/fatture-amazon/rimborsi/sintesi";
+import { assenteNelTelepass, contoInBreve, notaParziale, righeRecapExcel, rispostaVoce, vocePerAnno } from "@/app/(app)/fatture-amazon/rimborsi/sintesi";
 import { volumiPerMese } from "@/domain/gls/volumi";
 import { pacchiPerMese } from "@/domain/gls/perPacco";
 import { puoAprire, SOLO_SUPER } from "@/components/navModel";
@@ -70,6 +70,12 @@ describe("Pedaggi: Rimborsi e Conto economico con la stessa regola", () => {
     expect(notaParziale(parz)).toBe("Il totale è parziale: mancano i pedaggi di BB2, che nel Telepass del mese non c'è (il dato manca, non è zero). La differenza confronta solo le altre station: 90 € rimborsati contro 80 € spesi.");
     expect(rispostaVoce(parz, { fattureMese: true, fattureMeseDopo: true }).testo).toBe("Non si può ancora dire: manca il nostro costo di BB2.");
   });
+  it("nella riga a sezione chiusa costo e rimborsato sono delle stesse station, come la differenza", () => {
+    expect(contoInBreve(parz)).toBe("Nostro costo 80,00 €, rimborsato 90,00 € (conto senza BB2).");
+    expect(contoInBreve(recap("PEDAGGI", "2030-05", [90, 40, 0], [80, 50, 0], true))).toBe("Nostro costo 130,00 €, rimborsato 130,00 €.");
+    expect(contoInBreve(recap("CARBURANTE", "2030-06", [90, 40, 0], [80, null, 0], false))).toBe("Nostro costo 80,00 €, rimborsato 130,00 €.");
+    expect(contoInBreve(recap("TRAINING", "2030-06", [80, 0, 0], [null, null, null], false))).toBe("Atteso —, rimborsato 80,00 €.");
+  });
   it("tutte con il costo, o nessuna: niente parziale", () => {
     const tutte = recap("PEDAGGI", "2030-05", [90, 40, 0], [80, 50, 0], true);
     expect(tutte.parziale).toBeUndefined();
@@ -95,6 +101,15 @@ describe("Pedaggi: Rimborsi e Conto economico con la stessa regola", () => {
     expect(righe[1].slice(2, 6)).toEqual(["BB2", null, 40, null]);
     expect(righe[1][7]).toBe("Telepass: x.csv — BB2 non c'è nell'elaborazione del mese: il costo manca, non è zero");
     expect(righe[0][7]).toBe("Telepass: x.csv");
+  });
+  it("il perché c'è anche per chi vede una station sola, dove il totale non può essere parziale", () => {
+    const una = recap("PEDAGGI", "2030-06", [40], [null], true, ["BB2"]);
+    expect(una.parziale).toBeUndefined();
+    expect(righeRecapExcel([{ mese: "2030-06", recap: [una], nonLette: {} }]).righe[0].slice(2)).toEqual(["BB2", null, 40, null, "INV-0", "Telepass: x.csv — BB2 non c'è nell'elaborazione del mese: il costo manca, non è zero"]);
+    // mese non elaborato: la fonte lo dice già da sola; le altre voci non c'entrano
+    expect(assenteNelTelepass({ ...una, notaCosto: "Telepass del mese non elaborato" }, "BB2")).toBe(false);
+    expect(assenteNelTelepass({ ...una, voce: "CARBURANTE" }, "BB2")).toBe(false);
+    expect(assenteNelTelepass(parz, "AA1")).toBe(false);
   });
 });
 
