@@ -47,7 +47,7 @@ export function GraficoTocca({ colonne, scelta, tocca, nome }: { colonne: Colonn
                 {c.stato === "in corso" && c.fatto !== null && c.ora ? <span className="absolute inset-x-0 bottom-0 bg-brand" style={{ height: `${Math.min(100, (c.fatto / c.ora) * 100)}%` }} /> : null}
               </span>
             </span>
-            <span className={`mt-1.5 block text-center text-[10.5px] leading-[1.15] tracking-[-0.03em] sm:text-[12px] sm:tracking-normal lg:text-[13px] ${su ? "font-bold text-brand" : "font-semibold"}`}>{c.sopra}<span className="block font-normal text-ink-muted">{c.sotto}</span></span>
+            <span className={`mt-1.5 block text-center text-[10.5px] leading-[1.15] tracking-[-0.03em] sm:text-[12px] sm:tracking-normal lg:text-[13px] ${su ? "font-bold text-brand" : "font-semibold"}`}>{c.sopra}<span className="-mx-1 block whitespace-nowrap font-normal text-ink-muted">{c.sotto}</span></span>
           </button>
         );
       })}

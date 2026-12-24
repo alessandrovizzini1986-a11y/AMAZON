@@ -26,6 +26,7 @@ describe("le frasi da leggere in riunione", () => {
   it("un confronto che manca sparisce, non diventa zero", () => {
     expect(testo(p({ rotte: { previste: null, annoFa: null }, massime: { ora: null }, euro: { ora: null } }), -1)).toBe("La settimana scorsa abbiamo fatto 100 rotte.");
     expect(frasiAmazon(p({ rotte: { ora: null } }), 1).length).toBe(1);
+    expect(differenza(66.96, 61.62, { d: 1 })).toEqual({ t: "5,4 in più", tono: "su" }); // 67,0 − 61,6
     expect(differenza(5, null)).toBeNull(); expect(scarto(3, 0)).toEqual({ diff: 3, pct: null });
   });
   it("gli euro come si dicono a voce, le date con l'apostrofo giusto", () => {
@@ -53,7 +54,7 @@ describe("furgoni dopo le riconsegne", () => {
     expect(furgoniInsieme(f)).toMatchObject({ ho: 60, servono: 38, dopo: 57, avanzaDopo: 19 });
   });
   it("il totale basta ma una station resta corta: la frase lo dice", () => {
-    expect(inTesto(fraseFurgoni(furgoniInsieme(f), f, null, true))).toBe("Oggi sì. Ne servono 38 e ne abbiamo 60: 22 in più. Finite le riconsegne in programma ne restano 57: 19 in più. Ma ne mancano 3 a DER1.");
+    expect(inTesto(fraseFurgoni(furgoniInsieme(f), f, null, true))).toBe("Oggi sì. Nel giorno più pieno delle prossime tre settimane ne servono 38 e ne abbiamo 60: 22 in più. Finite le riconsegne in programma ne restano 57: 19 in più. Ma ne mancano 3 a DER1.");
   });
   it("manca un numero: non si inventa", () => {
     const g = furgoniRiunione([{ ds: "DER1", ho: null, servono: 5 }, flotta[1]], [], "2031-03-10");

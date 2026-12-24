@@ -31,7 +31,8 @@ export const quanto = (n: number, euro = false, d = 0) => (euro ? (Math.abs(n) >
 /** «134 in più» in verde, «189 in meno» in rosso, sempre con la parola; null se manca uno dei due. */
 export function differenza(ora: number | null, allora: number | null, o: { euro?: boolean; d?: number } = {}): Pezzo | null {
   const s = scarto(ora, allora); if (!s) return null;
-  const t = 10 ** (o.d ?? 0), n = o.euro ? Math.round(s.diff / 1000) * 1000 : Math.round(s.diff * t) / t;
+  // la differenza è quella dei due numeri come si leggono: chi rifà il conto a mano deve trovarla uguale
+  const passo = o.euro ? 1000 : 1 / 10 ** (o.d ?? 0), arr = (x: number) => Math.round(x / passo), n = Math.round((arr(ora!) - arr(allora!)) * passo * 1e6) / 1e6;
   return n === 0 ? "uguale" : { t: `${quanto(n, o.euro, o.d)} in ${n > 0 ? "più" : "meno"}`, tono: n > 0 ? "su" : "giu" };
 }
 export function percento(ora: number | null, allora: number | null): string {
@@ -85,10 +86,9 @@ export function riga(p: PeriodoAmazon): Pezzo[] {
 }
 
 export function fraseFurgoni(f: Omit<FurgoniDs, "ds" | "peggio">, per: readonly FurgoniDs[], ds: string | null, conRiconsegne: boolean): Pezzo[] {
-  const di = ds ? `A ${ds} ne` : "Ne";
   if (f.ho === null || f.servono === null) return ["Non te lo so dire: mi manca ", forte(f.ho === null ? "il numero dei furgoni" : "il forecast del giorno più pieno"), "."];
   const ok = f.avanza! >= 0;
-  const testa: Pezzo[] = [forte(ok ? "Oggi sì. " : "No. "), `${di} servono `, forte(num(f.servono)), " e ne abbiamo ", forte(num(f.ho)), ": ", f.avanza === 0 ? "giusti." : { t: `${num(Math.abs(f.avanza!))} in ${ok ? "più" : "meno"}`, tono: ok ? "su" : "giu" }, f.avanza === 0 ? "" : "."];
+  const testa: Pezzo[] = [forte(ok ? "Oggi sì. " : "No. "), `${ds ? `A ${ds}, nel` : "Nel"} giorno più pieno delle prossime tre settimane ne servono `, forte(num(f.servono)), " e ne abbiamo ", forte(num(f.ho)), ": ", f.avanza === 0 ? "giusti." : { t: `${num(Math.abs(f.avanza!))} in ${ok ? "più" : "meno"}`, tono: ok ? "su" : "giu" }, f.avanza === 0 ? "" : "."];
   if (!conRiconsegne) return [...testa, " Non riesco a leggere le riconsegne: quanti ne restano dopo non lo so dire."];
   if (!f.daRestituire && !f.senzaEsito && !f.arrivi) return testa;
   const giu = ds ? [] : per.filter((x) => (x.avanzaDopo ?? 0) < 0);
