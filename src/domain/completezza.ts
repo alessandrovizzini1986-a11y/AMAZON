@@ -11,10 +11,19 @@
  * - mancante: rosso, scadenza passata. È un punto cieco;
  * - prima: il sito non raccoglieva ancora questo dato (mesi prima del primo caricamento): non è un buco.
  */
-export type StatoCella = "ok" | "parziale" | "utile" | "atteso" | "mancante" | "prima";
-export type Cella = { stato: StatoCella; finoAl: string | null; scadenza: string; nota: string };
+import { CASELLE, DA_QUANDO_GLS, GIORNI_LAVORATIVI_GLS, NOME_TIPO, dovutoFinoGls, dovutoIlGls, type Casella, type GiornoFile } from "@/domain/gls/fileGls";
+import { etichettaMese } from "@/lib/mesi";
 
-export type IdDominio = "presenze-sic" | "presenze-std" | "presenze-gls" | "buste-sic" | "buste-std" | "fatturato" | "portale" | "carburante" | "pedaggi" | "telematica" | "consuntivo" | "adit" | "payroll" | "harmony" | "incentivi" | "certificati";
+export type StatoCella = "ok" | "parziale" | "utile" | "atteso" | "mancante" | "prima";
+export type Cella = { stato: StatoCella; finoAl: string | null; scadenza: string; nota: string;
+  /** manca qualcosa in mezzo, ma l'ultimo giorno dovuto c'è: il file non è indietro, ha un buco più vecchio */
+  buco?: true;
+  /** quando doveva arrivare il primo giorno che manca, se non si ricava dal ritardo del dato (giorni lavorativi) */
+  dovutoIl?: string;
+  /** file del giorno di GLS: per ogni file che manca, da che giorno, quanti giorni, e se è solo un buco più vecchio */
+  perFile?: Partial<Record<Casella, { dal: string; giorni: number; buco: boolean }>> };
+
+export type IdDominio = "presenze-sic" | "presenze-std" | "presenze-gls" | "buste-sic" | "buste-std" | "fatturato" | "portale" | "carburante" | "pedaggi" | "telematica" | "consuntivo" | "adit" | "payroll" | "harmony" | "incentivi" | "certificati" | "mandati-gls" | "file-gls" | "ore-adecco";
 
 export type Dominio = {
   id: IdDominio; nome: string; gruppo: "Persone" | "Soldi" | "Mezzi";
@@ -48,6 +57,8 @@ export const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(
  * I tipi di dato del registro. Scadenze decise dal titolare il 15/12/2026, tutte confermate: tracking entro il 5 del mese dopo,
  * buste entro il 27 del mese dopo, ADIT entro 5 settimane, fatture entro 7 giorni, Q8 entro il 7 del mese dopo, Telepass entro
  * la fine del mese dopo, consuntivo entro la fine del secondo mese dopo, payroll entro il 10 del secondo mese dopo, portale 3 giorni, telematica 2.
+ * Il 24/12/2026 ha deciso: queste scadenze valgono in tutto il sito (anche per «è in ritardo» in Caricamenti, `statoArrivo`),
+ * mandato e file del giorno di GLS entro 3 giorni lavorativi, Report ore di Adecco entro 5 settimane come l'ADIT.
  */
 export const DOMINI: Dominio[] = [
   { id: "presenze-sic", nome: "Presenze SIC (tracking)", gruppo: "Persone", ruolo: "Operations della station, poi Fine mese in Presenze", href: "/presenze/fine-mese", tipo: "mese",
@@ -103,9 +114,20 @@ export const DOMINI: Dominio[] = [
   { id: "adit", nome: "ADIT (fattura Adecco)", gruppo: "Soldi", ruolo: "Titolare (mail di Adecco)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di competenza", scadenza: (m) => giornoSpostato(ultimoGiorno(m), 35), regola: "entro 5 settimane dalla fine del mese",
     blocca: ["costo vero degli STD (Costo del personale → Consuntivo)", "costo per pacco degli STD"] },
+  { id: "ore-adecco", nome: "Report ore di Adecco", gruppo: "Soldi", ruolo: "Titolare (mail di Adecco)", href: "/costi/consuntivo", tipo: "mese",
+    mese: "mese di lavoro", scadenza: (m) => giornoSpostato(ultimoGiorno(m), 35), regola: "entro 5 settimane dalla fine del mese, come l'ADIT: arriva nella stessa mail",
+    blocca: ["confronto tra le ore pagate da Adecco e il tracking (Fine mese e Buste paga)", "costo per pacco degli STD nei mesi senza ADIT"] },
   { id: "payroll", nome: "Payroll Amazon (Costi del personale PS)", gruppo: "Soldi", ruolo: "Titolare (report payroll)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di paga", scadenza: (m) => giornoDel(meseSpostato(m, 2), 10), regola: "entro il 10 del secondo mese dopo",
     blocca: ["costo vero dei SIC", "costo della malattia", "costo per rotta nei mesi senza busta"] },
+  // GLS (titolare 24/12/2026): giorno per giorno con le stesse caselle di File GLS (`caselleDeiGiorni`), quindi senza le stampe
+  // del sabato e senza i file segnati «non c'è». La cella la fa `cellaFileGls`, non `cellaGiorni`.
+  { id: "mandati-gls", nome: "Mandati GLS", gruppo: "Soldi", ruolo: "Chi carica i file di GLS", href: "/gls/file#manca", tipo: "giorno",
+    mese: "giorni del mese", regola: "ogni giorno entro 3 giorni lavorativi (da lunedì a sabato, senza i festivi); si conta dal 1° dicembre 2026",
+    blocca: ["rotte e pacchi del controllo giornaliero di GLS", "costo di una rotta e di un pacco di GLS"] },
+  { id: "file-gls", nome: "File del giorno di GLS", gruppo: "Soldi", ruolo: "Chi carica i file di GLS", href: "/gls/file#manca", tipo: "giorno",
+    mese: "giorni del mese", regola: "ogni giorno entro 3 giorni lavorativi (da lunedì a sabato, senza i festivi), per consegne, ritiri con l'orario, pannello, log e report; il sabato le stampe di consegne e ritiri non si aspettano; si conta dal 1° dicembre 2026",
+    blocca: ["giornata tipo dell'autista di GLS", "divisione per mezzo del controllo giornaliero di GLS"] },
 ];
 
 export const DOMINIO = Object.fromEntries(DOMINI.map((d) => [d.id, d])) as Record<IdDominio, Dominio>;
@@ -127,9 +149,10 @@ export function cellaMese(d: Dominio, mese: string, oggi: string, presente: bool
 
 /**
  * Dato a giorni: ogni giorno è dovuto `ritardo` giorni dopo. `finoAl` = ultimo giorno del mese con dati (null = nessuno).
+ * `ha` = i giorni che ci sono, dove `finoAl` si ferma al primo buco (telematica): dice se l'ultimo giorno dovuto c'è.
  * `dopo` = ci sono già dati dei mesi seguenti: il mese è chiuso anche se l'ultimo giorno non ha righe (nessun rifornimento il 31).
  */
-export function cellaGiorni(d: Dominio, mese: string, oggi: string, finoAl: string | null, opz: { inizio?: string | null; dopo?: boolean } = {}): Cella {
+export function cellaGiorni(d: Dominio, mese: string, oggi: string, finoAl: string | null, opz: { inizio?: string | null; dopo?: boolean; ha?: ReadonlySet<string> } = {}): Cella {
   const fine = ultimoGiorno(mese);
   // dati a giorni con una scadenza per tutto il mese (Q8): prima della scadenza non è dovuto nessun giorno, dopo tutti
   const dovutoFino = d.scadenza ? (oggi > d.scadenza(mese) ? fine : giornoSpostato(`${mese}-01`, -1)) : [fine, giornoSpostato(oggi, -(d.ritardo ?? 0))].sort()[0];
@@ -142,7 +165,33 @@ export function cellaGiorni(d: Dominio, mese: string, oggi: string, finoAl: stri
   }
   if (finoAl && finoAl >= dovutoFino) return { stato: "parziale", finoAl, scadenza, nota: `fino al ${gma(finoAl)}: in regola (ogni giorno entro ${d.ritardo} giorni)` };
   const dal = finoAl ? giornoSpostato(finoAl, 1) : `${mese}-01`;
-  return { stato: "mancante", finoAl, scadenza, nota: `manca dal ${gma(dal)}: i giorni fino al ${gma(dovutoFino)} dovevano già esserci` };
+  return { stato: "mancante", finoAl, scadenza, nota: `manca dal ${gma(dal)}: i giorni fino al ${gma(dovutoFino)} dovevano già esserci`, ...(opz.ha?.has(dovutoFino) ? { buco: true as const } : {}) };
+}
+
+/** I file di GLS che ogni dato del registro guarda. */
+export const CASELLE_GLS: Record<"mandati-gls" | "file-gls", readonly Casella[]> = { "mandati-gls": ["MANDATO"], "file-gls": CASELLE.filter((c) => c !== "MANDATO") };
+/**
+ * I file di GLS di un mese, dalle caselle di File GLS (`giorni`: i giorni attesi, con quello che manca davvero). Manca se un
+ * giorno già dovuto non ha uno dei suoi file; `finoAl` = l'ultimo giorno completo prima del primo buco.
+ */
+export function cellaFileGls(mese: string, oggi: string, giorni: readonly GiornoFile[], caselle: readonly Casella[], festivi: ReadonlySet<string>): Cella {
+  const fine = ultimoGiorno(mese), scadenza = dovutoIlGls(fine, festivi), dovutoFino = dovutoFinoGls(oggi, festivi);
+  if (fine < DA_QUANDO_GLS) return { stato: "prima", finoAl: null, scadenza, nota: `questi file si contano dal ${gma(DA_QUANDO_GLS)}` };
+  const delMese = giorni.filter((g) => g.giorno >= DA_QUANDO_GLS && meseDi(g.giorno) === mese), dovuti = delMese.filter((g) => g.giorno <= dovutoFino);
+  const mancano = (g: GiornoFile) => caselle.filter((c) => g.manca.includes(c));
+  const primo = delMese.findIndex((g) => mancano(g).length > 0), finoAl = (primo < 0 ? delMese : delMese.slice(0, primo)).at(-1)?.giorno ?? null;
+  if (!dovuti.length) return { stato: "atteso", finoAl, scadenza, nota: `ogni giorno è dovuto entro ${GIORNI_LAVORATIVI_GLS} giorni lavorativi: per ora nessuno` };
+  const conBuchi = dovuti.filter((g) => mancano(g).length > 0);
+  if (!conBuchi.length) return primo < 0 && fine < oggi ? { stato: "ok", finoAl, scadenza, nota: "c'è tutto il mese" } : { stato: "parziale", finoAl, scadenza, nota: `fino al ${gma(finoAl!)}: in regola (ogni giorno entro ${GIORNI_LAVORATIVI_GLS} giorni lavorativi)` };
+  const perFile: Cella["perFile"] = {};
+  for (const c of caselle) {
+    const senza = dovuti.filter((g) => g.manca.includes(c));
+    // l'ultimo giorno dovuto in cui quel file si aspettava: se c'è, il file non è indietro
+    if (senza.length) perFile[c] = { dal: senza[0].giorno, giorni: senza.length, buco: !!dovuti.filter((g) => g.ha[c] || g.manca.includes(c)).at(-1)?.ha[c] };
+  }
+  const file = conBuchi.reduce((t, g) => t + mancano(g).length, 0), dal = conBuchi[0].giorno;
+  const quali = (Object.keys(perFile) as Casella[]).map((c) => NOME_TIPO[c].toLowerCase()).join(", ");
+  return { stato: "mancante", finoAl, scadenza, dovutoIl: dovutoIlGls(dal, festivi), perFile, nota: `${file === 1 ? `manca un file, del ${gma(dal)}` : conBuchi.length === 1 ? `mancano ${file} file del ${gma(dal)}` : `mancano ${file} file in ${conBuchi.length} giorni, dal ${gma(dal)}`}: ${quali}` };
 }
 
 /** Il peggiore tra più celle, per i riepiloghi: mancante > utile > atteso > parziale > ok > prima. */
@@ -168,9 +217,12 @@ export function responsabili(righe: string[]): Partial<Record<IdDominio, string>
   return out;
 }
 
+/** La scadenza in poche parole, senza la spiegazione che segue: «ogni giorno entro 7 giorni», «entro il 27 del mese dopo». */
+export const scadenzaBreve = (id: IdDominio) => DOMINIO[id].regola.split(/[;:(]/)[0].split(", ")[0].trim();
+
 /** `mai` = il sito non ha mai ricevuto questo dato: manca da sempre, non da un mese preciso. */
 /** I dati la cui pagina sa aprirsi sul mese che manca (`?mese=`): senza, un buco del mese scorso aprirebbe il mese in corso. */
-const APRE_IL_MESE = new Set<IdDominio>(["telematica", "presenze-sic", "presenze-std"]);
+const APRE_IL_MESE = new Set<IdDominio>(["telematica", "presenze-sic", "presenze-std", "mandati-gls", "file-gls"]);
 /** Dove si rimedia a un dato che manca, sul mese che manca se la pagina lo legge. */
 export function hrefBuco(id: IdDominio, mese?: string | null): string {
   const { href } = DOMINIO[id];
@@ -223,4 +275,41 @@ export function rigaAvvisi(nomeMese: string, frasi: { testo: string; stato: Stat
   const inOrdine = [...frasi.filter((f) => f.stato === "mancante"), ...frasi.filter((f) => f.stato !== "mancante")].map((f) => f.testo);
   const resto = inOrdine.length - 3;
   return { testo: `${nomeMese} non è completo: ${inOrdine.slice(0, 3).join(" · ")}${resto > 0 ? ` e ${resto === 1 ? "un altro dato" : `altri ${resto} dati`}` : ""}${extra ? ` · ${extra}` : ""}.`, rosso };
+}
+
+const elenco = (xs: readonly string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+/** Come si chiama ogni dato quando un file ne riempie due (il tracking salvato con Fine mese). */
+const PARTE: Partial<Record<IdDominio, string>> = { "presenze-sic": "dipendenti", "presenze-std": "somministrati" };
+export type Arrivo = { indietro: boolean; nota: string | null };
+
+/**
+ * «È in ritardo» in Caricamenti, nel Cruscotto e nei Controlli, con le scadenze del registro (titolare 24/12/2026: una regola
+ * sola). Si guarda **solo l'ultimo periodo dovuto** di ogni station: basta una station senza, e la nota dice quale e cosa manca.
+ * Un buco più vecchio non fa di un file un file indietro: la nota lo dice e manda al registro. `file` = un file solo dei file
+ * del giorno di GLS. null = il registro non ha quel dato: non si può dire.
+ */
+export function statoArrivo(righe: readonly RigaRegistro[], domini: readonly IdDominio[], oggi: string, file?: Casella): Arrivo | null {
+  const mie = righe.filter((r) => domini.includes(r.dominio));
+  if (!mie.length) return null;
+  const manca = (c: Cella) => c.stato === "mancante" && (!file || !!c.perFile?.[file]);
+  const dovuta = (d: Dominio, c: Cella) => c.stato !== "prima" && (d.tipo === "mese" || d.scadenza ? oggi > c.scadenza : c.stato !== "atteso");
+  const note: string[] = [];
+  let vecchi = false;
+  for (const id of domini) {
+    const d = DOMINIO[id], sue = mie.filter((r) => r.dominio === id), perche = new Map<string, string[]>();
+    for (const r of sue) {
+      const mesi = Object.keys(r.celle).sort().reverse(), ultimo = mesi.find((m) => dovuta(d, r.celle[m])), c = ultimo ? r.celle[ultimo] : null;
+      if (!c || !manca(c) || (file ? c.perFile![file]!.buco : c.buco)) { vecchi ||= mesi.some((m) => manca(r.celle[m])); continue; }
+      const pf = file && c.perFile![file]!;
+      // dati a giorni: dove si ferma davvero, anche se è un mese prima
+      const fermo = d.tipo === "giorno" ? mesi.filter((m) => m <= ultimo!).map((m) => r.celle[m].finoAl).find((x) => !!x) : null;
+      const t = pf ? (pf.giorni === 1 ? `manca quello del ${gma(pf.dal)}` : `mancano ${pf.giorni} giorni, dal ${gma(pf.dal)}`)
+        : c.dovutoIl ? c.nota : fermo ? `manca dal ${gma(giornoSpostato(fermo, 1))}` : `manca ${etichettaMese(ultimo!).toLowerCase()}`;
+      perche.set(t, [...(perche.get(t) ?? []), r.station]);
+    }
+    const parti = [...perche].map(([t, st]) => (st.length === sue.length ? `${t}${st.length > 1 ? " in tutte le station" : ""}` : `${t} per ${elenco(st)}`));
+    if (parti.length) note.push(`${domini.length > 1 && PARTE[id] ? `${PARTE[id]}: ` : ""}${parti.join("; ")}`);
+  }
+  if (note.length) return { indietro: true, nota: note.join(" · ") };
+  return { indietro: false, nota: vecchi ? "arriva fin dove deve, ma prima manca qualcosa: vedi il Registro di completezza" : null };
 }

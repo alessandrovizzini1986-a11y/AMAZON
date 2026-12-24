@@ -32,12 +32,12 @@ export function RegistroCompletezza({ r, s, aperto }: { r: Registro; s: SintesiR
   const corrente = r.mostrati.at(-1)!;
   // nel codice solo il ruolo; il nome arriva dalla configurazione (completezza.responsabili)
   const chi = (id: keyof typeof DOMINIO) => r.responsabili[id] ? `${DOMINIO[id].ruolo} — ${r.responsabili[id]}` : DOMINIO[id].ruolo;
-  const da = "le tabelle che ogni caricamento riempie (tracking, buste, fatture, portale, Q8, Telepass, telematica, contabilità, ADIT, payroll)";
+  const da = "le tabelle che ogni caricamento riempie (tracking, buste, fatture, portale, Q8, Telepass, telematica, contabilità, ADIT, Report ore di Adecco, payroll, mandati e file del giorno di GLS)";
   const primoCieco = ciechi.filter((x) => !x.mai && x.mancaDal).map((x) => x.mancaDal!).sort()[0];
   return (
     <section id="registro" className="flex scroll-mt-28 flex-col gap-3">
       <h2 className="text-[19px] font-semibold">Registro di completezza<Guida cosa="Per ogni dato del sito, station per station e mese per mese: c'è, è atteso (non ancora dovuto) o manca (la scadenza è passata). Con chi lo deve dare e quali conti restano bloccati."
-        da={da} come="Dati a mese: c'è se il mese è salvato; se no è atteso fino alla scadenza e poi manca. Dati a giorni (fatture, Q8, portale, telematica): ogni giorno è dovuto pochi giorni dopo; «fino al» = arrivati fino a quel giorno e in regola. Giallo «atteso, utile»: il tracking del mese in corso dal 20, perché serve alla stima di metà mese. «—» = mese prima che il sito raccogliesse quel dato."
+        da={da} come="Dati a mese: c'è se il mese è salvato; se no è atteso fino alla scadenza e poi manca. Dati a giorni (fatture, Q8, portale, telematica): ogni giorno è dovuto pochi giorni dopo; «fino al» = arrivati fino a quel giorno e in regola. I file di GLS si contano con le stesse caselle di File GLS, dal 1° dicembre 2026, e sono dovuti entro 3 giorni lavorativi. Giallo «atteso, utile»: il tracking del mese in corso dal 20, perché serve alla stima di metà mese. «—» = mese prima che il sito raccogliesse quel dato."
         perche="Per sapere cosa il sito non sa prima di leggere un numero: un dato che manca non vale zero, e i conti che ne dipendono sono stime o restano bloccati." /></h2>
 
       <Esplodi id="punti-ciechi" aperto={aperto} titolo="Punti ciechi: i dati che mancano"

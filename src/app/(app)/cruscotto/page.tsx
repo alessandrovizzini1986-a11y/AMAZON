@@ -179,7 +179,7 @@ export default async function CruscottoPage() {
       <details className={`rounded-card border px-4 py-3 text-sm ${datiMancanti ? "border-danger/40 bg-danger-soft" : datiParziali ? "border-warn/40 bg-warn-soft" : "border-line bg-surface-raised"}`}>
         <summary className="cursor-pointer font-semibold">{datiMancanti ? `Dati: ${datiMancanti} ${datiMancanti === 1 ? "manca" : "mancano"} oltre la scadenza in questi due mesi` : datiParziali ? "Dati: alcuni numeri di questi due mesi sono parziali o stimati" : "Dati in regola"}<span className="font-normal text-ink-muted"> · apri per vedere cosa manca e come leggere i numeri</span></summary>
         <div className="mt-3 flex flex-col gap-3">
-          <AvvisoDatiMancanti />
+          <AvvisoDatiMancanti registro={registro} />
           <MeseIncompleto mesi={mesiAvviso} domini={dominiAvviso} cosa="i numeri del Cruscotto per quel mese" />
           <p className="text-xs text-ink-muted">Ogni numero grande ha il suo periodo e il suo stato: <span className="badge-ok">definitivo</span> <span className="badge-warn">parziale</span> (mese in corso, solo i giorni già fatturati) <span className="badge-info">stima</span> <span className="badge-danger">manca</span>. Non confrontare un numero parziale con uno di un mese intero. Persone e mezzi si contano in modo diverso nelle varie pagine: <Link className="text-brand underline" href="/controlli/totali">Totali a confronto</Link>.</p>
         </div>

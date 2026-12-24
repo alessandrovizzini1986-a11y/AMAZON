@@ -107,7 +107,7 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Chi deve dare ogni dato", gruppo: "Chi fa cosa",
     value: "[]",
     type: "string[]",
-    description: "Registro di completezza: chi deve dare ogni dato, una riga «id: nome» (id: presenze-sic, presenze-std, presenze-gls, buste-sic, buste-std, fatturato, portale, carburante, pedaggi, telematica, consuntivo, adit, payroll). Il giro del portale, se manca, è di chi è in portale.utenti",
+    description: "Registro di completezza: chi deve dare ogni dato, una riga «id: nome» (id: presenze-sic, presenze-std, presenze-gls, buste-sic, buste-std, fatturato, portale, carburante, pedaggi, telematica, consuntivo, adit, payroll, harmony, incentivi, certificati, ore-adecco, mandati-gls, file-gls). Il giro del portale, se manca, è di chi è in portale.utenti",
   },
   "presenze.solleciti.utenti": {
     nome: "Solleciti del tracking", gruppo: "Chi riceve gli avvisi",
