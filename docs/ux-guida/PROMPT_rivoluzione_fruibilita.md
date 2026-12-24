@@ -86,7 +86,8 @@ Quante rotte stiamo facendo? Oggi abbiamo avuto penali? Perché?»). Stessa form
 - «meglio o peggio» sempre contro la settimana prima e il mese prima (un anno fa dal 2027);
 - penali: GLS le scrive **una volta al mese**, nel mandato del mese intero, tutte con la data del primo giorno (così in tutti i mandati
   del 2026). «Oggi» non si può sapere: si dice, e si mostrano l'ultimo mese con i motivi e i ritiri del giorno rimasti **senza
-  esito**, da chiudere. Non sono penali: controllato sui file del 2026, sono circa 200 al mese contro 1–4 penali sui ritiri.
+  esito**, da chiudere. Non sono penali: controllato sui file del 2026, sono circa 200 al mese contro 1–4 penali sui ritiri. Titolare, 24/12/2026: «GLS non mi manda nulla, ho solo il file
+  mandato»: non c'è un'altra fonte, non richiederla.
 
 ## Il menu
 
