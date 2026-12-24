@@ -118,7 +118,7 @@ describe("Costo per rotta", () => {
       const t = pagina(f), posti = [frase, "md:grid-cols-5", 'aria-label="Station"', "Per station<Guida", 'id="come-si-calcola"'].map((x) => t.indexOf(x));
       expect(posti, f).not.toContain(-1);
       expect(posti, f).toEqual([...posti].sort((a, b) => a - b));
-      expect(t.match(/>Totale<\/td>/g)?.length, f).toBeGreaterThanOrEqual(2);
+      expect(t.match(/<tfoot/g)?.length, f).toBeGreaterThanOrEqual(2);
       // chi non ha una station ha una riga sua: la tabella torna con il numero in testa
       expect(t, f).toContain('|| "Senza station"}</td>');
     }
