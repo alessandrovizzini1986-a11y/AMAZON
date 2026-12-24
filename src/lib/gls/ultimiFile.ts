@@ -35,10 +35,13 @@ export async function riprendiPresenzeGls(mesi: string[], ancora: () => boolean 
   if (!mesi.length) return out;
   const sito = await elencoFileCondivisi(PAGINE_PRESENZE_GLS);
   const letti = new Map<string, PresenzeGls | null>();
+  // un file senza mese nel nome si prova per tutti e due i mesi: se non si apre non si riscarica, e si dice una volta sola
+  const falliti = new Set<string>();
   let scaricati = 0;
   for (const mese of mesi) {
     for (const x of candidatiPresenze(sito, mese)) {
       if (!ancora()) return out;
+      if (falliti.has(x.hash)) break;
       try {
         if (!letti.has(x.hash)) {
           let file = await dalPc(x);
@@ -51,7 +54,7 @@ export async function riprendiPresenzeGls(mesi: string[], ancora: () => boolean 
           const m = isPresenzeGls(g) ? mesePresenzeGls(g) : null;
           letti.set(x.hash, m ? leggiPresenzeGls(g, m) : null);
         }
-      } catch { out.nonAperti.push(x.nome); break; }
+      } catch { falliti.add(x.hash); if (!out.nonAperti.includes(x.nome)) out.nonAperti.push(x.nome); break; }
       const dati = letti.get(x.hash);
       if (dati?.mese === mese) { out.trovati[mese] = { nome: x.nome, dati, chi: quandoChi(x) }; break; }
     }

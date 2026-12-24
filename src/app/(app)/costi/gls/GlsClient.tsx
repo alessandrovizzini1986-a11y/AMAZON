@@ -21,7 +21,7 @@ import type { ParametriSic } from "@/domain/costi/sic";
 import { valoreAlla, type ValorePerData } from "@/domain/costi/tariffe";
 import { isPresenzeGls, leggiPresenzeGls, mesePresenzeGls, testeAttive, attivoNel, type PresenzeGls } from "@/domain/gls/presenze";
 import { controlloBadgebox, isBadgebox, leggiBadgebox, riepilogoBadgebox, type Badgebox } from "@/domain/gls/badgebox";
-import { accantonamentiGls, bustaGls, CDC_GLS, festiviGls, mesePrecGls, oreGls, stimaStdGls, testeStdGls } from "@/domain/gls/costo";
+import { accantonamentiGls, bustaGls, CDC_GLS, festiviGls, mesePrecGls, oreGls, presenzeFermeAl, stimaStdGls, testeStdGls } from "@/domain/gls/costo";
 import type { CellaNoleggioGls } from "@/lib/costi/excelFOGls";
 import { foglioFOGls } from "@/lib/costi/stimaPersonale";
 import { bloccoOre } from "@/lib/costi/stimaPersonale";
@@ -29,7 +29,7 @@ import type { Bucket } from "@/domain/costi/sic";
 import { trovaCDL } from "@/domain/costi/anagrafica";
 import { salvaCostiGls, salvaPayrollGls } from "../actions";
 import { OPEN_BOOK } from "@/domain/conto/economico";
-import { domandaPayrollGls, esitoPayrollGls } from "./sintesi";
+import { domandaPayrollGls, esitoPayrollGls, frasePresenzeFerme } from "./sintesi";
 import { riprendiPresenzeGls } from "@/lib/gls/ultimiFile";
 import { GIORNI_CONDIVISI } from "@/domain/archivio/condivisi";
 
@@ -169,6 +169,9 @@ export function GlsClient(p: Props) {
 
   const daDove = (m: string) => `${pres[m].nome}${pres[m].chi ? `, caricato ${pres[m].chi}` : ""}`;
 
+  // un file presenze caricato a metà mese (per la stima) si apre da solo anche qui: va detto, sopra e accanto a «Salva»
+  const [fermaM, fermaP] = useMemo(() => [presM, presP].map((x) => (x ? frasePresenzeFerme(x.mese, presenzeFermeAl(x, p.festivi)) : "")), [presM, presP, p.festivi]);
+
   const payTot = pay ? totalePayroll(pay.righe) : null;
   const bustaSic = payTot ?? ris?.busta?.totali.totale ?? null;
 
@@ -272,8 +275,8 @@ export function GlsClient(p: Props) {
           <span className="pb-3 text-ink-muted">busta SIC pagata il 27/{p.mese.slice(5, 7)} con le variabili di {it(mPrec)}</span>
         </div>
         <ul className="mt-3 flex flex-col gap-1 text-sm">
-          <Semaforo ok={!!presM}>Presenze di {it(p.mese)} {presM ? `— ${daDove(p.mese)}` : "— servono per STD, accantonamenti, teste del foglio _ft e Badgebox"}</Semaforo>
-          <Semaforo ok={!!presP}>Presenze di {it(mPrec)} {presP ? `— ${daDove(mPrec)}` : "— servono per le variabili della busta del mese"}</Semaforo>
+          <Semaforo ok={!!presM && !fermaM} warn={!!fermaM}>Presenze di {it(p.mese)} {presM ? `— ${daDove(p.mese)}${fermaM ? `. ${fermaM}` : ""}` : "— servono per STD, accantonamenti, teste del foglio _ft e Badgebox"}</Semaforo>
+          <Semaforo ok={!!presP && !fermaP} warn={!!fermaP}>Presenze di {it(mPrec)} {presP ? `— ${daDove(mPrec)}${fermaP ? `. ${fermaP}` : ""}` : "— servono per le variabili della busta del mese"}</Semaforo>
           <Semaforo ok={!!cdl}>CDL GLS (DB_CDL_base, foglio SIC GLS BO) {cdl ? `— ${cdl.nome}` : ""}</Semaforo>
           <Semaforo ok={!!p.tariffeStd} warn>Tariffe STD dall&apos;ADIT {p.meseTariffe ? it(p.meseTariffe) : "— non caricato"} (Amazon, finché non arriva l&apos;ADIT CDC 5565)</Semaforo>
           <Semaforo ok={p.fo.carburante !== null} warn>Q8 di {it(p.mese)} {p.fo.carburante !== null ? `— ${eur(p.fo.carburante)} €${pesoTesto(p.fo.carburante, p.fatturaOb)}` : "non elaborato"}</Semaforo>
@@ -346,6 +349,8 @@ export function GlsClient(p: Props) {
             <button type="button" className="btn-secondary" disabled={!cdl || !p.tariffeStd} onClick={scaricaPersonale}>Foglio GLS_{MESI3[Number(p.mese.slice(5, 7)) - 1]}_{p.mese.slice(2, 4)} (Stima costo personale)</button><Aiuto k="costi.gls.personale" />
             {p.canRun && <><button type="button" className="btn-secondary" disabled={lavoro || bustaSic === null} onClick={salvaConto}>Salva nel conto economico</button><Aiuto k="costi.gls.conto" /></>}
           </div>
+          {/* le presenze del mese prima servono solo alla busta stimata: con il payroll non contano */}
+          {[fermaM, pay ? "" : fermaP].filter(Boolean).map((x) => <p key={x} role="alert" className="mt-2 text-sm text-warn">{x}</p>)}
           {p.canRun && bustaSic !== null && !ris.acc && <p className="mt-2 text-sm text-warn">Manca il CDL GLS: se salvi adesso, gli accantonamenti di straordinari e ferie restano a zero.</p>}
           {salvato && <p className="mt-2 text-sm text-ok">✓ {salvato} <a className="underline" href={`/conto-economico?mese=${p.mese}`}>Apri</a></p>}
         </section>

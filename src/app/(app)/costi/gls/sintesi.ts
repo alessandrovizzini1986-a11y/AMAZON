@@ -51,3 +51,9 @@ export function fraseCostiGls(x: {
   const busta = !x.salvati.nota ? "" : /payroll/i.test(x.salvati.nota) ? ", con la busta presa dal payroll" : ", con la busta stimata";
   return { salvati: true, frase: `Sì, i costi di GLS di ${m} sono già salvati: il ${f({ day: "2-digit", month: "2-digit", year: "numeric" })} alle ${f({ hour: "2-digit", minute: "2-digit" })}${x.salvati.da ? ` da ${x.salvati.da}` : ""}${busta}.${cont}` };
 }
+
+/** Il file presenze aperto si ferma prima della fine del mese (`presenzeFermeAl`): la frase, per il semaforo e accanto a «Salva». Vuota se arriva in fondo. */
+export function frasePresenzeFerme(mese: string, fermeAl: string | null): string {
+  if (fermeAl === null) return "";
+  return `Il file delle presenze di ${it(mese)} ${fermeAl ? `arriva solo al ${fermeAl.slice(8, 10)}/${fermeAl.slice(5, 7)}` : "non ha ancora ore lavorate"}: i costi escono più bassi del vero. Trascina quello completo.`;
+}

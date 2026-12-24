@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SheetGrid } from "@/domain/presenze/grid";
-import { candidatiPresenze, daAprireInVerifica, mesePresenzeDalNome } from "@/domain/gls/ultimiFile";
-import { rispostaVerificaGls } from "@/app/(app)/presenze/gls/sintesi";
-import { fraseCostiGls } from "@/app/(app)/costi/gls/sintesi";
+import { apriPerVerifica, candidatiPresenze, daAprireInVerifica, mesePresenzeDalNome, type TipoFileGls } from "@/domain/gls/ultimiFile";
+import { coperturaLog, rispostaVerificaGls } from "@/app/(app)/presenze/gls/sintesi";
+import { fraseCostiGls, frasePresenzeFerme } from "@/app/(app)/costi/gls/sintesi";
+import { presenzeFermeAl } from "@/domain/gls/costo";
+import { festiviAnno } from "@/domain/costi/festivi";
 
 // Un sito e un PC finti: quali file ci sono, quali sono già su questo PC, quanti se ne scaricano
 type Finto = { hash: string; nome: string; pagina: string; sezione: string; caricatoIl: string; caricatoDa: string; mio: boolean; dentro: string };
@@ -70,6 +72,17 @@ describe("Costi GLS e Metà mese: il file presenze si riapre da solo", () => {
     m.rotti = new Set(["h1"]);
     expect(await riprendiPresenzeGls(["2026-11"])).toEqual({ trovati: {}, nonAperti: [nome("NOVEMBRE")] });
   });
+  it("un file senza mese nel nome che non si apre si scarica una volta sola e si dice una volta sola", async () => {
+    m.sito = [file("Presenze GLS definitivo.xlsx", "presenze 2026-11"), file(nome("OTTOBRE"), "presenze 2026-10")];
+    m.rotti = new Set(["h1"]);
+    const r = await riprendiPresenzeGls(["2026-11", "2026-10"]);
+    expect(r.nonAperti).toEqual(["Presenze GLS definitivo.xlsx"]);
+    expect(Object.keys(r.trovati)).toEqual(["2026-10"]);
+    expect(m.scaricati).toEqual(["h1", "h2"]);
+    m.scaricati = []; m.sito = m.sito.slice(0, 1);
+    expect(await riprendiPresenzeGls(["2026-11", "2026-10"])).toEqual({ trovati: {}, nonAperti: ["Presenze GLS definitivo.xlsx"] });
+    expect(m.scaricati).toEqual(["h1"]);
+  });
   it("chi non vede i file riservati (elenco vuoto), o chi ha già i mesi, trova la pagina di sempre", async () => {
     expect(await riprendiPresenzeGls(["2026-11"])).toEqual({ trovati: {}, nonAperti: [] });
     m.sito = [file(nome("NOVEMBRE"), "presenze 2026-11")];
@@ -87,26 +100,79 @@ describe("Verifica GLS: quali file aprire", () => {
   const apre = (xs: Finto[]) => daAprireInVerifica(xs, "/presenze/gls", "File GLS del mese", 8).map((x) => x.hash);
   it("i suoi, più un file presenze di un'altra pagina solo se è più avanti; mai payroll e anagrafica", () => {
     const payroll = file("Costi del personale PS.xlsx", "", "/costi/gls"), dicembre = file(nome("DICEMBRE"), "", "/costi/gls"), novembre = file(nome("NOVEMBRE"), "", "/costi/gls"), log = file("GLS_Log_Giornaliero.xlsx", ""), mio = file(nome("NOVEMBRE"), "");
-    expect(apre([payroll, dicembre, novembre, log, mio])).toEqual([dicembre.hash, log.hash, mio.hash]);
+    expect(apre([payroll, dicembre, novembre, log, mio])).toEqual([log.hash, dicembre.hash, mio.hash]);
     // stesso mese ma più nuovo: vale quello
-    expect(apre([payroll, novembre, log, mio])).toEqual([novembre.hash, log.hash, mio.hash]);
+    expect(apre([payroll, novembre, log, mio])).toEqual([log.hash, novembre.hash, mio.hash]);
   });
   it("un file di un mese prima trascinato dopo in Costi GLS non riporta indietro la verifica", () => {
     const ottobre = file(nome("OTTOBRE"), "", "/costi/gls"), mio = file(nome("NOVEMBRE"), "");
     expect(apre([ottobre, mio])).toEqual([mio.hash]);
   });
+  it("quello di un'altra pagina non resta fuori se nella zona ci sono tanti file", () => {
+    const tanti = Array.from({ length: 10 }, (_, i) => file(`Delivery ${i}.xlsx`, "")), altro = file(nome("DICEMBRE"), "", "/costi/gls");
+    expect(apre([...tanti, altro])).toEqual([...tanti.slice(0, 7).map((x) => x.hash), altro.hash]);
+  });
+
+  // il contenuto finto: «presenze 2026-12», «zucchetti 2026-12», «log», «timbrature»
+  const apri = async (xs: Finto[], rotti: string[] = []) => {
+    const letti: string[] = [];
+    const r = await apriPerVerifica(daAprireInVerifica(xs, "/presenze/gls", "File GLS del mese", 8), "/presenze/gls", async (x) => {
+      letti.push(x.hash);
+      if (rotti.includes(x.hash)) throw new Error("errore 500");
+      const [tipo, mese] = x.dentro.split(" ");
+      return tipo ? { tipo: tipo as TipoFileGls, mese: mese ?? null } : null;
+    });
+    return { letti, presi: r!.presi.map((y) => y.x.hash), nonAperti: r!.nonAperti.map((y) => y.x.hash) };
+  };
+  it("un file con un nome qualunque vale per quello che c'è dentro: novembre di Costi GLS non scavalca dicembre", async () => {
+    const dic = file("Delivery dicembre definitivo.xlsx", "presenze 2026-12"), nov = file(nome("NOVEMBRE"), "presenze 2026-11", "/costi/gls");
+    expect(await apri([dic, nov])).toEqual({ letti: [dic.hash], presi: [dic.hash], nonAperti: [] });
+    // e al contrario: nella zona c'è novembre con un nome qualunque, in Costi GLS dicembre
+    const novMio = file("Delivery novembre definitivo.xlsx", "presenze 2026-11"), dicCosti = file(nome("DICEMBRE"), "presenze 2026-12", "/costi/gls");
+    expect((await apri([novMio, dicCosti])).presi).toEqual([dicCosti.hash]);
+    // anche con un vecchio file riconosciuto nella zona
+    const nov2 = file(nome("NOVEMBRE"), "presenze 2026-11", "/costi/gls"), vecchio = file(nome("NOVEMBRE"), "presenze 2026-11");
+    expect((await apri([dic, nov2, vecchio])).presi).toEqual([dic.hash]);
+  });
+  it("lo Zucchetti è quello del mese del file presenze, anche se si legge prima; il file presenze più vecchio non si scarica", async () => {
+    const zNov = file("z1.xlsm", "zucchetti 2026-11"), zDic = file("z2.xlsm", "zucchetti 2026-12"), dic = file(nome("DICEMBRE"), "presenze 2026-12", "/costi/gls"), mio = file(nome("NOVEMBRE"), "presenze 2026-11"), log = file("log.xlsx", "log");
+    expect(await apri([zNov, zDic, dic, mio, log])).toEqual({ letti: [zNov.hash, zDic.hash, dic.hash, log.hash], presi: [zDic.hash, dic.hash, log.hash], nonAperti: [] });
+  });
+  it("se il file presenze più recente non si apre lo dice; uno più vecchio che non serve no", async () => {
+    const nuovo = file(nome("DICEMBRE"), "presenze 2026-12"), vecchio = file(nome("DICEMBRE"), "presenze 2026-12");
+    expect(await apri([nuovo, vecchio], [nuovo.hash])).toEqual({ letti: [nuovo.hash, vecchio.hash], presi: [vecchio.hash], nonAperti: [nuovo.hash] });
+    expect((await apri([nuovo, vecchio], [vecchio.hash])).nonAperti).toEqual([]);
+  });
+  it("chi trascina un file mentre la pagina cerca ferma la ricerca", async () => {
+    expect(await apriPerVerifica([file(nome("DICEMBRE"), "")], "/presenze/gls", async () => ({ tipo: "presenze" as const, mese: "2026-12" }), () => false)).toBeNull();
+  });
 });
 
 describe("la risposta in testa alla Verifica GLS", () => {
-  const tutto = { righe: 0, persone: 0, compilato: true, conLog: true, conTimbrature: true, conOrari: true, malattia: "ok" as const };
+  const FINO = "2026-12-19";
+  const logPieno = { finoAl: FINO, dopo: [], mancano: [] }, certificati = { certificatiFinoAl: "2026-12-22", giudicatoFinoAl: "2026-12-21", nonGiudicabili: 0 };
+  const tutto = { righe: 0, persone: 0, fino: FINO, presenzeFinoAl: FINO as string | null, log: logPieno as typeof logPieno | null, conTimbrature: true, conOrari: true, malattia: certificati as Parameters<typeof rispostaVerificaGls>[0]["malattia"] };
+  /** mai un «Sì» quando qualcosa non si è potuto controllare */
+  const forse = (x: Partial<Parameters<typeof rispostaVerificaGls>[0]>) => { const r = rispostaVerificaGls({ ...tutto, ...x }); expect(r.tono).toBe("forse"); expect(r.frase).not.toMatch(/^Sì/); return r.nota; };
   it("«Sì» solo quando sono stati fatti tutti i controlli", () => {
     expect(rispostaVerificaGls(tutto)).toEqual({ tono: "si", frase: "Sì, tornano: non c'è niente da correggere", nota: null });
-    for (const x of [{ conLog: false }, { conTimbrature: false }, { conOrari: false }, { malattia: "no" as const }, { malattia: "attesa" as const }]) {
-      const r = rispostaVerificaGls({ ...tutto, ...x });
-      expect(r.tono).toBe("forse"); expect(r.nota).not.toBeNull(); expect(r.frase).not.toMatch(/^Sì/);
-    }
-    expect(rispostaVerificaGls({ ...tutto, conLog: false, conTimbrature: false }).nota).toBe("Non ho controllato chi era in giro e chi timbra.");
-    expect(rispostaVerificaGls({ ...tutto, compilato: false }).frase).toMatch(/^Non so dirlo/);
+    for (const x of [{ log: null }, { conTimbrature: false }, { conOrari: false }, { malattia: "no" as const }, { malattia: "attesa" as const }, { superato: true }]) expect(forse(x)).not.toBeNull();
+    expect(forse({ log: null, conTimbrature: false })).toBe("Non ho controllato chi era in giro e chi timbra.");
+    expect(rispostaVerificaGls({ ...tutto, presenzeFinoAl: null }).frase).toMatch(/^Non so dirlo/);
+    expect(forse({ presenzeFinoAl: "2026-12-18" })).toBe("Nel file le presenze arrivano al 18/12: per i giorni dopo non lo so dire.");
+  });
+  it("il log che si ferma prima, che comincia dopo o che ha dei buchi non dà un «Sì»", () => {
+    const lavorati = ["2026-12-01", "2026-12-02", "2026-12-10", "2026-12-18", FINO];
+    expect(coperturaLog(lavorati, [...lavorati, "2026-12-22"], FINO)).toEqual(logPieno);
+    expect(forse({ log: coperturaLog(lavorati, ["2026-12-01", "2026-12-02", "2026-12-10"], FINO) as never })).toBe("Il log arriva al 10/12: i giorni dopo non li ho controllati.");
+    expect(forse({ log: coperturaLog(lavorati, ["2026-12-21"], FINO) as never })).toBe("Nel log non c'è nessun giro fino al 19/12: chi era in giro non l'ho controllato.");
+    expect(forse({ log: coperturaLog(lavorati, ["2026-12-10", "2026-12-18", FINO], FINO) as never })).toBe("Nel log mancano i giorni 01/12 e 02/12: lì non ho controllato chi era in giro.");
+  });
+  it("i certificati che non arrivano fino al giorno scelto non danno un «Sì», e la frase dice fino a che giorno arrivano", () => {
+    expect(forse({ malattia: { certificatiFinoAl: "2026-12-18", giudicatoFinoAl: "2026-12-17", nonGiudicabili: 1 } })).toBe("I certificati arrivano al 18/12: le malattie cominciate dopo il 17/12 non le posso ancora giudicare.");
+    expect(forse({ malattia: { ...certificati, nonGiudicabili: 2 } })).toBe("I certificati arrivano al 22/12, ma 2 giorni di malattia non li posso giudicare: mancano i certificati di quei giorni.");
+    expect(forse({ malattia: { certificatiFinoAl: null, giudicatoFinoAl: null, nonGiudicabili: 0 } })).toBe("Non è ancora arrivato nessun certificato: le malattie non le ho potute controllare.");
+    expect(forse({ malattia: { certificatiFinoAl: "2026-11-28", giudicatoFinoAl: null, nonGiudicabili: 0 } })).toMatch(/^I certificati arrivano al 28\/11/);
   });
   it("«No» con quante righe e di quante persone, al singolare e al plurale", () => {
     expect(rispostaVerificaGls({ ...tutto, righe: 12, persone: 5 }).frase).toBe("No, ci sono 12 righe da guardare, di 5 persone");
@@ -140,5 +206,24 @@ describe("Costi GLS: il mese è già salvato?", () => {
     expect(pagina).toContain('popolazione: "GLS" }, orderBy: { creataIl: "desc" }');
     expect(pagina).not.toContain("restano in questo browser"); expect(aiuto).not.toContain("I file non si salvano, tranne le righe GLS");
     expect(fs.readFileSync("src/app/(app)/costi/actions.ts", "utf8")).toContain('revalidatePath("/conto-economico"); revalidatePath("/costi/gls");');
+  });
+});
+
+describe("Costi GLS: un file presenze fermo a metà mese non passa per completo", () => {
+  const festivi = festiviAnno(2026);
+  const pres = (mese: string, giorni: string[]) => ({ mese, griglia: [{ cf: "AAAAAA00A00A000A", nome: "Persona di prova", mansione: "", voci: { Ordinarie: Object.fromEntries(giorni.map((d) => [`${mese}-${d}`, 7.8])), FERIE: { [`${mese}-28`]: 7.8 } } }] });
+  it("dice fino a che giorno arriva; il fine settimana e i festivi in fondo al mese non contano, le ferie nemmeno", () => {
+    expect(presenzeFermeAl(pres("2026-11", ["02", "13"]), festivi)).toBe("2026-11-13");
+    expect(presenzeFermeAl(pres("2026-11", ["02", "30"]), festivi)).toBeNull();
+    expect(presenzeFermeAl(pres("2026-10", ["30"]), festivi)).toBeNull(); // il 31 è sabato
+    expect(presenzeFermeAl(pres("2026-12", ["30"]), festivi)).toBeNull(); // il 31 è semifestivo
+    expect(presenzeFermeAl(pres("2026-11", []), festivi)).toBe("");
+  });
+  it("la frase è nel semaforo e accanto a «Salva nel conto economico»", () => {
+    expect(frasePresenzeFerme("2026-11", "2026-11-13")).toBe("Il file delle presenze di 11/2026 arriva solo al 13/11: i costi escono più bassi del vero. Trascina quello completo.");
+    expect(frasePresenzeFerme("2026-11", null)).toBe("");
+    const t = fs.readFileSync("src/app/(app)/costi/gls/GlsClient.tsx", "utf8");
+    expect(t.indexOf("fermaM, pay ?")).toBeGreaterThan(t.indexOf("Salva nel conto economico</button>"));
+    expect(t).toContain("ok={!!presM && !fermaM}"); expect(t).toContain("ok={!!presP && !fermaP}");
   });
 });

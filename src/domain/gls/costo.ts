@@ -39,6 +39,23 @@ export const mesePrecGls = (mese: string) => { const [a, m] = mese.split("-").ma
 export const festiviGls = (festivi: Festivo[], mese: string) =>
   [...new Set(festivi.filter((f) => f.data.startsWith(mese) && (f.station === "TUTTE" || f.station === STATION_GLS) && !/semifestiv/i.test(f.descrizione)).map((f) => f.data))].sort();
 
+/**
+ * Il file presenze si ferma prima della fine del mese? L'ultimo giorno con ore lavorate, se dopo ci sono ancora giorni
+ * lavorativi (dal lunedì al venerdì, senza festivi e semifestivi); null se arriva in fondo. «» = nessuna ora lavorata. Un file
+ * caricato a metà mese fa uscire i costi più bassi del vero.
+ */
+export function presenzeFermeAl(p: Pick<PresenzeGls, "mese" | "griglia">, festivi: Festivo[]): string | null {
+  const voci = ["Ordinarie", "Notturno", "Straordinari", "Straordinari notturni"] as const;
+  let ultimo = "";
+  for (const x of p.griglia) for (const v of voci) for (const [d, ore] of Object.entries(x.voci[v] ?? {})) if (ore > 0 && d > ultimo) ultimo = d;
+  const chiusi = new Set(festivi.filter((f) => f.station === "TUTTE" || f.station === STATION_GLS).map((f) => f.data));
+  for (let g = Number(ultimoGiorno(p.mese).slice(8)); g > 0; g--) {
+    const d = `${p.mese}-${String(g).padStart(2, "0")}`;
+    if (!isWeekend(d) && !chiusi.has(d)) return ultimo >= d ? null : ultimo;
+  }
+  return null;
+}
+
 const lavoraIl = (p: PersonaGrigliaGls | undefined, d: string) => !!p && ((p.voci.Ordinarie?.[d] ?? 0) + (p.voci.Straordinari?.[d] ?? 0) + (p.voci["Straordinari notturni"]?.[d] ?? 0)) > 0;
 
 export type BustaGls = {
