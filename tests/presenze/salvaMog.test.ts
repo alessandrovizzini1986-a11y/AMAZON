@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { controlloMog, type ContrattoMog } from "@/domain/mog/mog";
 import { fraseSalvataggioMog, mogDaSalvare, righeEsitiMog, type ContoMog } from "@/domain/mog/salvataggio";
-import { siFermaPrima } from "@/domain/presenze/copertura";
+import { arrivaFinoA, siFermaPrima } from "@/domain/presenze/copertura";
 import { ultimoGiornoLavorato, type Lavoratore } from "@/domain/presenze/lavoratori";
 
 // Titolare 24/12/2026: la Verifica dell'ufficio salva il conto del monte ore, e le risposte delle station stanno solo lì.
@@ -44,6 +44,16 @@ describe("la Verifica dell'ufficio salva il conto del monte ore", () => {
     // la domenica in fondo non conta: il 29/11/2026 è domenica
     expect(mogDaSalvare([conto("DER1", A, 28, 4, "2026-11-29")], { ...x, finoA: "2026-11-29" }).saltate).toEqual([]);
   });
+  it("un giorno solo di lavoro che manca basta a lasciarla fuori: quelle ore sembrerebbero un'integrazione", () => {
+    // il 29/11/2026 è domenica: manca solo lunedì 30
+    for (const a of [28, 29]) expect(mogDaSalvare([conto("DER1", A, a, 4)], x)).toEqual({ righe: [], saltate: ["DER1"] });
+    // 31 dicembre: semifestivo, ma si lavora
+    expect([arrivaFinoA("2026-12-30", "2026-12-31", "DER1"), arrivaFinoA("2026-12-31", "2026-12-31", "DER1")]).toEqual([false, true]);
+    // domeniche, feste nazionali e patrono della station in fondo non contano; il patrono di un'altra station sì
+    expect([arrivaFinoA("2026-12-24", "2026-12-27", "DER1"), arrivaFinoA("2026-10-10", "2026-10-11", "DER1"), arrivaFinoA("2026-09-28", "2026-09-29", "DER2"), arrivaFinoA("2026-09-28", "2026-09-29", "DER1")]).toEqual([true, true, true, false]);
+    // i pacchi di Amazon tengono la loro regola: un giorno solo in fondo non conta
+    expect(siFermaPrima("2026-12-30", "2026-12-31", "DER1")).toBe(false);
+  });
   it("fino a un giorno che deve ancora venire non si salva: le ore di domani non sono monte ore mancato", () => {
     expect(mogDaSalvare([conto("DER1", A, 30, 4)], { ...x, oggi: "2026-11-20" })).toEqual({ righe: [], saltate: ["DER1"] });
   });
@@ -56,9 +66,9 @@ describe("la Verifica dell'ufficio salva il conto del monte ore", () => {
     expect([siFermaPrima("2026-12-24", "2026-12-27", "DER1"), siFermaPrima("2026-12-23", "2026-12-27", "DER1"), siFermaPrima("2026-12-18", "2026-12-20", "DER1"), siFermaPrima("2026-12-19", "2026-12-20", "DER1")]).toEqual([false, true, true, false]);
   });
   it("la frase dice cosa è stato salvato e cosa no", () => {
-    expect(fraseSalvataggioMog({ righe: 5, salvate: 5, saltate: [], finoA: "2026-11-30" })).toBe("Il conto è salvato: lo leggono i controlli e i costi.");
+    expect(fraseSalvataggioMog({ righe: 5, salvate: 5, saltate: [], finoA: "2026-11-30" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG».");
     expect(fraseSalvataggioMog({ righe: 5, salvate: 0, saltate: [], finoA: "2026-11-15" })).toBe("Resta il conto già salvato, che arriva più avanti nel mese.");
-    expect(fraseSalvataggioMog({ righe: 5, salvate: 3, saltate: ["DER1", "DLO2"], finoA: "2026-11-30" })).toBe("Il conto è salvato: lo leggono i controlli e i costi. Per qualche station resta il conto già salvato, che arriva più avanti nel mese. Per DER1 e DLO2 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
+    expect(fraseSalvataggioMog({ righe: 5, salvate: 3, saltate: ["DER1", "DLO2"], finoA: "2026-11-30" })).toBe("Il conto è salvato: lo trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG». Per qualche station resta il conto già salvato, che arriva più avanti nel mese. Per DER1 e DLO2 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
     expect(fraseSalvataggioMog({ righe: 0, salvate: 0, saltate: ["DER1"], finoA: "2026-11-30" })).toBe("Per DER1 non l'ho salvato: il tracking dei somministrati non arriva ancora fino al 30/11.");
   });
   it("solo l'ufficio: un operations non riceve la tariffa e non salva; un errore non fa sembrare fallita la verifica", () => {

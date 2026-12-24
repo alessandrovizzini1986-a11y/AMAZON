@@ -73,6 +73,7 @@ I controlli settimanali salvati prima si aprono ancora, in fondo alla pagina, ma
 2. Ricarica il nuovo tracking nell'archivio (il più recente sostituisce il vecchio per lo stesso mese).
 3. Rilancia il controllo sullo stesso periodo: devono restare solo gli alert non ancora spiegati.
 4. Le risposte delle station segnale nella **Verifica tracking**, nella colonna Stato. Per il fine mese segna l'esito di ogni riga nel controllo salvato.
+5. A fine settimana manda al titolare il riepilogo per station (Trasferte, Rotte Amazon, +1, −1, H, A, € +1), che trovi nell'Excel del [Controllo settimanale](/presenze/settimanale), e le righe ancora aperte della Verifica tracking.
 
 **Simboli del controllo settimanale** (una riga per driver, una colonna per giorno)
 

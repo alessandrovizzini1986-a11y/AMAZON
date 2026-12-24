@@ -74,7 +74,7 @@ function BloccoMogConDati({ mese, finoA, tracking, mog, modo, canSave }: { mese:
   };
   const salva = async () => {
     await salvaEsitiMog({ mese, righe: righeEsitiMog(esiti), finoA: finoAEff });
-    setSalvato("Esiti MOG salvati: la riga Integrazione MOG dei costi li userà.");
+    setSalvato("Esiti MOG salvati: li trovi in Controlli e in Costi → Consuntivo, «Integrazioni MOG».");
     avvisa("Esiti MOG salvati");
   };
   const riga = (e: EsitoMog) => (
