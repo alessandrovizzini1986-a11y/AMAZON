@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, StatusBadge, SourceNote } from "@/components/ui";
 import { createUserAction, toggleUserActiveAction, resetUserPasswordAction, changeUserRoleAction, setUserPasswordAction, setUserMenuAction } from "./actions";
-import { vociDelRuolo } from "@/components/navModel";
+import { nascosteFuoriMenu, vociDelRuolo } from "@/components/navModel";
 import { Aiuto } from "@/components/Aiuto";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
@@ -40,7 +40,7 @@ export default async function UsersPage({
 
   return (
     <div>
-      <PageHeader pagina="/users" title="Utenti" subtitle="Gestione account per ruolo: puoi cambiare ruolo e impostare una password a scelta. Il super admin decide, con le spunte in «Menu che vede», quali voci vede ogni persona. Le password sono salvate cifrate, quindi nessuno può rileggerle: se una persona la dimentica, gliene imposti una nuova." action={<a href="#crea" className="btn-secondary">Crea un utente</a>} />
+      <PageHeader pagina="/users" title="Utenti e accessi" subtitle="Gestione account per ruolo: puoi cambiare ruolo e impostare una password a scelta. Il super admin decide, con le spunte in «Menu che vede», quali voci vede ogni persona. Le password sono salvate cifrate, quindi nessuno può rileggerle: se una persona la dimentica, gliene imposti una nuova." action={<a href="#crea" className="btn-secondary">Crea un utente</a>} />
 
       {params.error && <p className="mb-4 text-sm text-danger bg-danger-soft rounded-control px-3 py-2">{params.error}{params.nuovo === "1" && <> <a href="#crea" className="font-semibold underline">Torna al modulo</a></>}</p>}
       {params.ok && <p className="mb-4 text-sm bg-ok-soft text-ok rounded-control px-3 py-2">{params.ok}</p>}
@@ -53,8 +53,8 @@ export default async function UsersPage({
         cosa="Chi può entrare nel sito, con ruolo, stazione e stato. Da ogni riga cambi ruolo, disattivi, imposti una password e, se sei super admin, scegli le voci di menu che quella persona vede."
         da="Gli account creati in fondo a questa pagina («Crea un utente») o con l'import iniziale."
         come="Ordinati per ruolo e cognome. La ricerca guarda nome, cognome ed email; il filtro tiene un solo ruolo."
-        perche="Per gestire gli accessi in un posto solo. Ogni modifica resta nel registro attività."
-        fonte={{ href: "/audit?entity=User", nome: "Registro attività degli utenti" }}
+        perche="Per gestire gli accessi in un posto solo. Ogni modifica resta scritta in «Chi ha fatto cosa»."
+        fonte={{ href: "/audit?entity=User", nome: "Chi ha fatto cosa, solo gli utenti" }}
       /></div>
       <form method="get" className="mb-3 flex flex-wrap gap-2">
         <input className="input max-w-60" name="q" defaultValue={cerca ?? ""} placeholder="Cerca nome o email" />
@@ -125,6 +125,14 @@ export default async function UsersPage({
                             </div>
                           </fieldset>
                         ))}
+                        {nascosteFuoriMenu(u.menuNascosti).length > 0 && (
+                          <fieldset>
+                            <legend className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Pagine fuori dal menu, chiuse a questa persona</legend>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1">
+                              {nascosteFuoriMenu(u.menuNascosti).map((i) => <label key={i.href} className="flex items-center gap-1.5 text-xs"><input type="checkbox" name="v" value={i.href} />{i.label}</label>)}
+                            </div>
+                          </fieldset>
+                        )}
                         <div><button className="btn-primary py-1 px-3 text-xs">Salva menu</button></div>
                       </form>
                     </details>

@@ -30,7 +30,7 @@ export default async function RegistroPage({ searchParams }: { searchParams: Pro
   const stato = (p.stato && p.stato in STATI ? p.stato : "tutte") as keyof typeof STATI;
   const where: Prisma.AmazonInvoiceWhereInput = {
     // una station comprende i codici accorpati (DVN1 → DVN5, DVN6); con «solo incentivo» vale la DS scritta sulla fattura
-    // (gli incentivi di DVN5, DVN6 e DLZ3 sono separati: link dalla pagina Incentivi Peak)
+    // (gli incentivi di DVN5, DVN6 e DLZ3 sono separati: link dalla pagina Premi di Natale da Amazon)
     ...(p.ds ? (p.incentivi === "1" ? { OR: [{ dsFattura: p.ds }, { dsFattura: null, ds: { in: codiciDs(p.ds) } }] } : { ds: { in: codiciDs(p.ds) } }) : {}),
     ...(p.q ? { numero: { contains: p.q.trim().toUpperCase() } } : {}),
     // solo le fatture «Incentivo stagionale» (titolare 16/12/2026: dal pagato degli Incentivi Peak si arriva qui già filtrati)

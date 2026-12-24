@@ -157,7 +157,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
           <div>
             <h2 className="text-[15px] font-semibold text-ink-muted">{etichettaMese(mese)}: torna tutto con Zucchetti?<Guida
               cosa="Per ogni station, se le ore del tracking dei dipendenti e quelle del cartellino Zucchetti sono uguali, giorno per giorno."
-              da="I tracking SIC e gli export Zucchetti del mese, caricati in Presenze → Archivio file."
+              da="I tracking SIC e gli export Zucchetti del mese, caricati in Presenze Amazon → Archivio file."
               come="Torna tutto quando non c'è nessun giorno con ore diverse e nessuna persona che compare da una parte sola. Dove manca uno dei due file il confronto non si può fare e la risposta non è mai «sì»."
               perche="Le buste si fanno con Zucchetti: una differenza qui diventa una busta sbagliata." /></h2>
             <p className={`mt-1 text-[19px] font-semibold leading-snug ${TONO[tutte.tono]}`}>{tutte.testo}</p>
@@ -200,7 +200,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
           )}
 
           <Esplodi id="giorni-diversi" titolo="Giorni con ore diverse" riassunto={esito.delta.length ? <b>{quanti(esito.delta.length, "giorno", "giorni")}, {quanti(personeDelta, "persona", "persone")}</b> : "Nessun giorno diverso dove il confronto si è potuto fare."}>
-            <p className="mb-2 text-sm text-ink-muted">Persona per persona, i giorni in cui tracking e Zucchetti non hanno le stesse ore.<Guida cosa="I giorni in cui le ore del tracking e quelle di Zucchetti non coincidono, per i dipendenti SIC." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Delta = ore del tracking (lavoro e assenze) meno ore di Zucchetti. «Manca su Zucchetti» = ore solo nel tracking; «manca su tracking» = ore solo su Zucchetti; negli altri casi «ore diverse»." perche="Ogni differenza va chiarita con la station prima di chiudere il mese." /></p>
+            <p className="mb-2 text-sm text-ink-muted">Persona per persona, i giorni in cui tracking e Zucchetti non hanno le stesse ore.<Guida cosa="I giorni in cui le ore del tracking e quelle di Zucchetti non coincidono, per i dipendenti SIC." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze Amazon → Archivio file." come="Delta = ore del tracking (lavoro e assenze) meno ore di Zucchetti. «Manca su Zucchetti» = ore solo nel tracking; «manca su tracking» = ore solo su Zucchetti; negli altri casi «ore diverse»." perche="Ogni differenza va chiarita con la station prima di chiudere il mese." /></p>
             {esito.delta.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="table-base text-sm">
@@ -220,7 +220,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
           </Esplodi>
 
           <Esplodi id="non-abbinati" titolo="Persone che ci sono da una parte sola" riassunto={esito.nonAbbinati.length ? <b>{quanti(esito.nonAbbinati.length, "persona", "persone")}</b> : "Nessuna: sono tutte abbinate."}>
-            <p className="mb-2 text-sm text-ink-muted">Chi compare solo nel tracking o solo in Zucchetti.<Guida cosa="Chi compare solo nel tracking o solo in Zucchetti." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="Le persone si abbinano per matricola e, se non basta, per nome. Chi resta fuori finisce qui con le sue ore del mese." perche="Chi non è abbinato non viene confrontato: può essere un nuovo assunto, un cessato o un nome scritto in modo diverso." /></p>
+            <p className="mb-2 text-sm text-ink-muted">Chi compare solo nel tracking o solo in Zucchetti.<Guida cosa="Chi compare solo nel tracking o solo in Zucchetti." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze Amazon → Archivio file." come="Le persone si abbinano per matricola e, se non basta, per nome. Chi resta fuori finisce qui con le sue ore del mese." perche="Chi non è abbinato non viene confrontato: può essere un nuovo assunto, un cessato o un nome scritto in modo diverso." /></p>
             {esito.nonAbbinati.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="table-base text-sm">
@@ -239,7 +239,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
                   {esito.riepilogo.map((r) => <option key={r.station}>{r.station}</option>)}
                 </select>
               </label>
-              <p className="min-w-0 flex-1 text-sm text-ink-muted">Solo i lavoratori con almeno un giorno diverso ({conDelta.length} su {perLav.size}). Per ogni giorno: ore tracking / ore Zucchetti.<Guida cosa="Per la station scelta, giorno per giorno, le ore del tracking e quelle di Zucchetti di chi ha almeno una differenza." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze → Archivio file." come="In ogni cella: ore tracking / ore Zucchetti. Rosso = il tracking ha più ore; giallo = ne ha meno; grigio = coincidono." perche="Per vedere a colpo d'occhio in quali giorni cade la differenza di ogni persona." /></p>
+              <p className="min-w-0 flex-1 text-sm text-ink-muted">Solo i lavoratori con almeno un giorno diverso ({conDelta.length} su {perLav.size}). Per ogni giorno: ore tracking / ore Zucchetti.<Guida cosa="Per la station scelta, giorno per giorno, le ore del tracking e quelle di Zucchetti di chi ha almeno una differenza." da="I tracking SIC delle station e gli export Zucchetti del mese, caricati in Presenze Amazon → Archivio file." come="In ogni cella: ore tracking / ore Zucchetti. Rosso = il tracking ha più ore; giallo = ne ha meno; grigio = coincidono." perche="Per vedere a colpo d'occhio in quali giorni cade la differenza di ogni persona." /></p>
             </div>
             {conDelta.length > 0 && (
               <div className="overflow-x-auto">
@@ -289,7 +289,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
 
       {esito && (
         <Esplodi id="giorni-di-fila" titolo="Giorni di fila e domeniche" riassunto={<>{nConsec ? <b className="text-danger">{quanti(nConsec, "persona", "persone")} con 7 o più giorni di fila</b> : "Nessuno con 7 o più giorni di fila"} · 6° giorno di domenica: {quanti(seiDom.length, "caso", "casi")}</>}>
-          <h3 className="mb-2 text-[15px] font-semibold">7 o più giorni consecutivi ({nConsec})<Guida cosa="L'elenco dei lavoratori con 7 o più giorni di fila, con le date della serie e quanti giorni sono." da="I file di tracking SIC e STD caricati dalle station in Presenze → Archivio file." come="Per ognuno è la serie più lunga di giorni con ore di lavoro nel mese." perche="Per sapere chi sono e in quali giorni, e chiederne conto agli Ops." /></h3>
+          <h3 className="mb-2 text-[15px] font-semibold">7 o più giorni consecutivi ({nConsec})<Guida cosa="L'elenco dei lavoratori con 7 o più giorni di fila, con le date della serie e quanti giorni sono." da="I file di tracking SIC e STD caricati dalle station in Presenze Amazon → Archivio file." come="Per ognuno è la serie più lunga di giorni con ore di lavoro nel mese." perche="Per sapere chi sono e in quali giorni, e chiederne conto agli Ops." /></h3>
           {nConsec === 0 ? <p className="text-sm text-ink-muted">Nessuno.</p> : (
             <div className="overflow-x-auto">
               <table className="table-base text-sm">
@@ -299,7 +299,7 @@ export function FineMeseClient({ mese: meseChiesto, referenti, runs, ore, invii,
               </table>
             </div>
           )}
-          <h3 className="mb-2 mt-5 text-[15px] font-semibold">6° giorno di domenica (SIC): 5 giorni + la domenica ({seiDom.length})<Guida cosa="Chi ha lavorato la domenica come sesto giorno, e in quale domenica." da="I file di tracking SIC caricati dalle station in Presenze → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="Per avere i nomi dietro al numero del riquadro in alto." /></h3>
+          <h3 className="mb-2 mt-5 text-[15px] font-semibold">6° giorno di domenica (SIC): 5 giorni + la domenica ({seiDom.length})<Guida cosa="Chi ha lavorato la domenica come sesto giorno, e in quale domenica." da="I file di tracking SIC caricati dalle station in Presenze Amazon → Archivio file." come="Per ogni domenica si guardano i 7 giorni che finiscono con quella domenica: è un caso se i giorni lavorati sono 6 e la domenica è tra questi." perche="Per avere i nomi dietro al numero del riquadro in alto." /></h3>
           {seiDom.length === 0 ? <p className="text-sm text-ink-muted">Nessun caso.</p> : (
             <div className="overflow-x-auto">
               <table className="table-base text-sm">

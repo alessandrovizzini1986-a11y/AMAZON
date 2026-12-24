@@ -2,6 +2,7 @@ import { MESI_NOMI } from "@/lib/mesi";
 import type { InfoDato } from "@/domain/statoDato";
 import type { MeseConto } from "@/domain/panoramica";
 import type { PuntoMese } from "@/components/panoramica/Grafici";
+import { nomeVoce, percorsoMenu, scrittaSopra } from "@/components/navModel";
 
 /** Formati e piccole regole comuni alle quattro panoramiche. */
 export const num = (x: number | null | undefined, d = 0) => (x === null || x === undefined || !Number.isFinite(x) ? null : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions));
@@ -11,6 +12,18 @@ export const meseNome = (m: string | null | undefined) => (m ? MESI_NOMI[Number(
 export const meseCorto = (m: string) => MESI_NOMI[Number(m.slice(5, 7)) - 1].slice(0, 3).toLowerCase();
 export const ggmm = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 export const ora = (isoString: string) => new Date(isoString).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+
+/** La scritta sopra il titolo: gruppo e voce del menu, e la scheda in cui si è. */
+export const sopra = (href: string, scheda?: string) => scrittaSopra(href, scheda) ?? "";
+/** «Da dove arriva» delle panoramiche: il nome della pagina è quello del menu, così non resta scritto quello di prima. */
+export const DA = {
+  conto: `Il conto economico del sito (${percorsoMenu("/conto-economico")})`,
+  rotte: `La pagina «${nomeVoce("/portale-amazon")}»`,
+  giudizio: `La pagina «${nomeVoce("/qualita-amazon")}»`,
+  persone: `La pagina «${nomeVoce("/personale-fabbisogno")}»`,
+  registro: `Il Registro di completezza (${percorsoMenu("/caricamenti")})`,
+  carburante: `Il confronto tra rimborso di Amazon e spesa Q8 (${percorsoMenu("/fatture-amazon/carburante")})`,
+};
 
 /** Un mese del Conto economico come punto di un grafico: pieno o no, con la nota che lo spiega. */
 export function puntoMese(m: Pick<MeseConto, "mese" | "stato" | "ricaviFinoAl" | "ricavi"> & { stime?: string[]; mancanti?: string[] }): PuntoMese {

@@ -229,7 +229,7 @@ export function AggiornaClient({ riconsegne, costi, costiSalvati, onCostoMese }:
           {(riconsegne || costi) && (
             <div className="card flex flex-wrap items-center gap-2 p-4 text-sm">
               <span className="mr-auto font-semibold">{esito.stime.length > 0 ? "Salvati i canoni che ti servono, il passo dopo:" : "Il passo dopo:"}</span>
-              {riconsegne && <Link href="/vehicles/riconsegne" className="btn-secondary">Guarda le riconsegne</Link>}
+              {riconsegne && <Link href="/vehicles/riconsegne" className="btn-secondary">Guarda i furgoni da restituire</Link>}
               {costi && <Link href="/vehicles/costi" className="btn-secondary">Guarda il costo del mese</Link>}
             </div>
           )}

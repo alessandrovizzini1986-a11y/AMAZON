@@ -21,7 +21,7 @@ import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-export const metadata = { title: "Quanto costa un pacco GLS? — FleetDSP" };
+export const metadata = { title: "Costo di un pacco GLS — FleetDSP" };
 
 /** Gli stessi colori di «Quanto costa una rotta»: una voce ha sempre lo stesso colore. */
 const COLORE_VOCE: Record<VoceRotta, string> = { personale: COLORI.blu, furgoni: COLORI.arancio, carburante: COLORI.acqua, elettricita: COLORI.giallo, pedaggi: COLORI.rosa, parcheggi: COLORI.verde, altri: "#8b95a3" };
@@ -124,21 +124,21 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/gls/pacco" title="Quanto costa un pacco GLS?"
+      <PageHeader pagina="/gls/pacco" title="Costo di un pacco GLS"
         subtitle="Quanto ci costa un pacco che GLS ci affida e un pacco che consegniamo, quanto ci rende e quanto resta. Gli stessi cinque numeri del costo per pacco di Amazon." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link href={`/gls/pacco?anno=${Number(anno) - 1}`} className="btn-secondary">← {Number(anno) - 1}</Link>
         {anno < oggi && <Link href={`/gls/pacco?anno=${Number(anno) + 1}`} className="btn-secondary">{Number(anno) + 1} →</Link>}
         <span className="ml-auto flex flex-wrap gap-2">
           {pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
-          <Link href="/costo-pacco" className="btn-secondary">Costo per pacco di Amazon</Link>
+          <Link href="/costo-pacco" className="btn-secondary">Costo di un pacco Amazon</Link>
         </span>
       </div>
 
       <AnnoPrima vuoto={vuoto} anno={anno} href={`/gls/pacco?anno=${vuoto}`} />
 
       {!media ? (
-        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per GLS nel {anno} non c&apos;è ancora un mese con il mandato di tutto il mese e tutti i costi: il costo per pacco non si può dire. I pacchi vengono dai mandati: <Link className="underline" href="/costi/gls/mandati">Mandati GLS</Link>.</p>
+        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per GLS nel {anno} non c&apos;è ancora un mese con il mandato di tutto il mese e tutti i costi: il costo per pacco non si può dire. I pacchi vengono dai mandati, che trovi in <Link className="underline" href="/costi/gls/mandati">Penali e mandati GLS</Link>.</p>
       ) : (
         <>
           <nav aria-label="Media dell'anno o un mese" className="flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -164,7 +164,7 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
             </div>
             {!scelto && notaRicavo && <p className="text-xs text-ink-muted">{notaRicavo}</p>}
             <p className="flex items-center text-xs text-ink-muted">I ritiri non sono pacchi consegnati: non entrano nel conto{vista && tot && !scelto ? ` (nel periodo ${num(tot.ritiri)} ritiri fatti)` : rigaScelta?.p ? ` (nel mese ${num(rigaScelta.p.ritiri)} ritiri fatti)` : ""}.
-              <Guida cosa="I cinque numeri del costo per pacco di GLS: costo per pacco affidato e consegnato, ricavo per pacco affidato e consegnato, e quanto resta." da="Costi e ricavi: il Conto economico di GLS (contabilità, e dove manca le stime di Costi GLS), gli stessi di «Quanto costa una rotta». Pacchi: i mandati GLS, gli stessi totali del controllo giornaliero." come="Costi del mese ÷ pacchi affidati e ÷ pacchi consegnati (consegnati a mano più GLS Point). Lo stesso per i ricavi. Resta = ricavo − costo per pacco consegnato. La media è costi sommati ÷ pacchi sommati dei mesi buoni, non la media delle medie." perche="Per sapere se un pacco di GLS si paga da solo, e per confrontarlo con un pacco di Amazon con gli stessi cinque numeri." />
+              <Guida cosa="I cinque numeri del costo per pacco di GLS: costo per pacco affidato e consegnato, ricavo per pacco affidato e consegnato, e quanto resta." da="Costi e ricavi: il conto economico di GLS (contabilità, e dove manca le stime di Costo del personale GLS), gli stessi di «Quanto costa una rotta». Pacchi: i mandati GLS, gli stessi totali di «Com'è andata GLS»." come="Costi del mese ÷ pacchi affidati e ÷ pacchi consegnati (consegnati a mano più GLS Point). Lo stesso per i ricavi. Resta = ricavo − costo per pacco consegnato. La media è costi sommati ÷ pacchi sommati dei mesi buoni, non la media delle medie." perche="Per sapere se un pacco di GLS si paga da solo, e per confrontarlo con un pacco di Amazon con gli stessi cinque numeri." />
             </p>
           </section>
 
@@ -179,7 +179,7 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
           </section>
 
           <section id="voci" className="card scroll-mt-28 p-4 md:p-5">
-            <h2 className="mb-2 flex items-center text-[17px] font-semibold">Di cosa è fatto il costo di un pacco consegnato<Guida cosa="Il costo di un pacco consegnato di GLS diviso nelle sue voci: la media dei mesi buoni e, scegliendo in alto, ogni mese." da="Le voci del Conto economico di GLS, le stesse di «Quanto costa una rotta», divise per i pacchi consegnati dello stesso mese." come="Ogni voce in euro per pacco consegnato. «Altri costi» si apre e dice di cosa è fatto, per tipologia della contabilità." perche="Per vedere quale voce pesa di più su un pacco: quasi sempre il personale, poi i furgoni." /></h2>
+            <h2 className="mb-2 flex items-center text-[17px] font-semibold">Di cosa è fatto il costo di un pacco consegnato<Guida cosa="Il costo di un pacco consegnato di GLS diviso nelle sue voci: la media dei mesi buoni e, scegliendo in alto, ogni mese." da="Le voci del conto economico di GLS, le stesse di «Quanto costa una rotta», divise per i pacchi consegnati dello stesso mese." come="Ogni voce in euro per pacco consegnato. «Altri costi» si apre e dice di cosa è fatto, per tipologia della contabilità." perche="Per vedere quale voce pesa di più su un pacco: quasi sempre il personale, poi i furgoni." /></h2>
             <CostoPerMese periodi={periodiBarra} fornitori="/costi/consuntivo#fornitori" cosa="un pacco consegnato" per="pacco consegnato" />
           </section>
         </>
@@ -187,20 +187,20 @@ export default async function CostoPaccoGlsPage({ searchParams }: { searchParams
 
       <Esplodi id="mesi" titolo="Mese per mese, tutti i numeri" riassunto={media ? `${media.mesi.length} mesi buoni su ${d.mesi.length}: ${num(media.affidati)} pacchi affidati, ${num(media.consegnati)} consegnati, ${eur2(media.costoConsegnato)} € a pacco consegnato` : "nessun mese buono"} aperto={!!scelto}>
         <div className="space-y-3 px-4 pb-4 md:px-5 md:pb-5">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted"><span>Un mese entra nella media solo se ha il mandato di tutto il mese e nessuna voce di costo mancante.<Guida cosa={`Per ogni mese del ${anno}: i pacchi, i costi e i ricavi di GLS e i cinque numeri del costo per pacco.`} da="Mandati GLS per i pacchi; Conto economico di GLS per costi e ricavi." come="Ogni numero per pacco è l'importo del mese ÷ i pacchi del mese. Nel totale: importi sommati ÷ pacchi sommati dei mesi buoni; ricavo e margine solo sui mesi che hanno il ricavo." perche="È il dettaglio da cui vengono i numeri in testa: sommando le righe si rifà il totale." /></span>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted"><span>Un mese entra nella media solo se ha il mandato di tutto il mese e nessuna voce di costo mancante.<Guida cosa={`Per ogni mese del ${anno}: i pacchi, i costi e i ricavi di GLS e i cinque numeri del costo per pacco.`} da="I mandati di GLS per i pacchi; il conto economico di GLS per costi e ricavi." come="Ogni numero per pacco è l'importo del mese ÷ i pacchi del mese. Nel totale: importi sommati ÷ pacchi sommati dei mesi buoni; ricavo e margine solo sui mesi che hanno il ricavo." perche="È il dettaglio da cui vengono i numeri in testa: sommando le righe si rifà il totale." /></span>
             <ScaricaExcel file={`Costo per pacco GLS ${anno} mese per mese`} colonne={colonne} formati={[...formati]} righe={rigaExcel} totale={totaleExcel} nota={[notaFuori, notaRicavo].filter(Boolean).join(" ") || undefined} /></p>
           <div className="relative overflow-x-auto">
             <table className="table-base text-sm" data-tabella="larga" data-tabella-intera>
               <thead><tr>
                 <th>Mese</th>
-                <ThSpiegato className="text-right" cosa="Pacchi che GLS ci ha dato da consegnare nel mese." da="Mandati GLS (colonna delle consegne affidate), gli stessi del controllo giornaliero.">Affidati</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Pacchi consegnati: a mano più quelli lasciati al GLS Point." da="Mandati GLS.">Consegnati</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Pacchi che GLS ci ha dato da consegnare nel mese." da="I mandati di GLS (colonna delle consegne affidate), gli stessi di «Com'è andata GLS».">Affidati</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Pacchi consegnati: a mano più quelli lasciati al GLS Point." da="I mandati di GLS.">Consegnati</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Quanti pacchi affidati sono stati consegnati." come="Consegnati ÷ affidati.">Cons. %</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Ritiri fatti nel mese. Non entrano nel costo per pacco." da="Mandati GLS.">Ritiri</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Tutti i costi di GLS nel mese, senza IVA." da="Conto economico di GLS.">Costi €</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Ritiri fatti nel mese. Non entrano nel costo per pacco." da="I mandati di GLS.">Ritiri</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Tutti i costi di GLS nel mese, senza IVA." da="Il conto economico di GLS.">Costi €</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Costo di un pacco affidato." come="Costi ÷ pacchi affidati.">€ / affidato</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Costo di un pacco consegnato." come="Costi ÷ pacchi consegnati.">€ / consegnato</ThSpiegato>
-                <ThSpiegato className="text-right" cosa="Ricavi di GLS nel mese." da="Conto economico di GLS: contabilità, e dove manca la fattura open book stimata.">Ricavi €</ThSpiegato>
+                <ThSpiegato className="text-right" cosa="Ricavi di GLS nel mese." da="Il conto economico di GLS: contabilità, e dove manca la fattura open book stimata.">Ricavi €</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Ricavo di un pacco consegnato." come="Ricavi ÷ pacchi consegnati.">Ricavo / cons.</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Quanto resta su un pacco consegnato." come="Ricavo − costo per pacco consegnato.">Resta</ThSpiegato>
                 <ThSpiegato className="text-right" cosa="Margine sui ricavi." come="(Ricavi − costi) ÷ ricavi.">Margine</ThSpiegato>

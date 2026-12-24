@@ -142,7 +142,7 @@ describe("File ZTL e parcheggi", () => {
     expect(t.indexOf("if (!permessi?.length)")).toBeGreaterThan(0);
     expect(t.indexOf("if (!permessi?.length)")).toBeLessThan(t.indexOf("setZtl({ nome: f.name, permessi })"));
   });
-  it("Conto economico e Rimborsi aprono i parcheggi, che nei Parametri hanno la loro ancora", () => {
+  it("Quanto ci resta e Rimborsi aprono i parcheggi, che nei Parametri hanno la loro ancora", () => {
     expect(pagina("conto-economico/page.tsx")).toContain('"/costi/parametri#parcheggi"');
     expect(pagina("fatture-amazon/rimborsi/page.tsx")).toContain('"/costi/parametri#parcheggi"');
     expect(pagina("costi/parametri/page.tsx")).toMatch(/id=\{k === primoParcheggio \? "parcheggi"/);

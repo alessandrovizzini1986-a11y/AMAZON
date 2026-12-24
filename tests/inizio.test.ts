@@ -89,8 +89,8 @@ describe("in breve: tagli, foto e «bastano?»", () => {
 
 describe("in breve: cosa si avvisa e quando si scatta la foto", () => {
   it("un pezzo della panoramica che la pagina non usa non si nomina", () => {
-    expect(pezziCheServono(["scorecard di Amazon", "Conto economico", "ROL ed ex festività"])).toEqual([]);
-    expect(pezziCheServono(["scorecard di Amazon", "Persone per le rotte", "contratti dei somministrati"])).toEqual(["Persone per le rotte", "contratti dei somministrati"]);
+    expect(pezziCheServono(["scorecard di Amazon", "conto economico", "ROL ed ex festività"])).toEqual([]);
+    expect(pezziCheServono(["scorecard di Amazon", "persone che servono per le rotte", "contratti dei somministrati"])).toEqual(["persone che servono per le rotte", "contratti dei somministrati"]);
     // i nomi sono quelli che usa davvero la panoramica: se là cambiano, l'avviso sparirebbe in silenzio
     // (o il Cruscotto, le cui letture non riuscite la panoramica aggiunge alle sue)
     const t = readFileSync("src/lib/panoramica.ts", "utf8"), delCruscotto: string[] = Object.values(LETTURE);
@@ -104,10 +104,10 @@ describe("in breve: cosa si avvisa e quando si scatta la foto", () => {
   });
   it("«Non so dirlo» dice la causa vera: non li conto, non leggo quanti ne servono, oppure le rotte previste mancano", () => {
     // organico o somministrati non letti: mancano le persone, non le rotte previste
-    for (const x of [LETTURE.organico, LETTURE.std]) expect(nonSo("le persone", null, [x, "Persone per le rotte"])).toBe("Non so dirlo: adesso non riesco a contare le persone.");
+    for (const x of [LETTURE.organico, LETTURE.std]) expect(nonSo("le persone", null, [x, "persone che servono per le rotte"])).toBe("Non so dirlo: adesso non riesco a contare le persone.");
     expect(nonSo("i furgoni", null, [LETTURE.furgoni])).toBe("Non so dirlo: adesso non riesco a contare i furgoni.");
     // le persone si contano, il conto di quante ne servono no
-    expect(nonSo("le persone", 210, ["Persone per le rotte"])).toBe("Non so dirlo: adesso non riesco a leggere quante ne servono.");
+    expect(nonSo("le persone", 210, ["persone che servono per le rotte"])).toBe("Non so dirlo: adesso non riesco a leggere quante ne servono.");
     expect(nonSo("i furgoni", 90, [LETTURE.forecast])).toBe("Non so dirlo: adesso non riesco a leggere quanti ne servono.");
     // letto tutto: le rotte previste non ci sono davvero (una lettura delle persone non c'entra con i furgoni)
     expect(nonSo("le persone", 210, [])).toMatch(/mi mancano le rotte previste/); expect(nonSo("i furgoni", 90, [LETTURE.organico])).toMatch(/mi mancano le rotte previste/);

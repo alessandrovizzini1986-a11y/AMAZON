@@ -60,14 +60,14 @@ export async function doppioni(): Promise<Trovato[]> {
     spiegazione: "Un somministrato con due contratti nel mese ha due cedolini dell'agenzia: è normale.", proposta: "Niente da fare: il recap lo dice già («Uno stesso somministrato con due contratti nel mese ha due cedolini»).",
     href: "/personale-buste/archivio", righe: stdDoppi.map((c) => `${nomeMese(c.mese)} · ${c.station} · codici ${c.codici.join(" e ")}`) });
   out.push({ id: "tracking-versioni", titolo: "Più versioni dello stesso tracking o Zucchetti nel mese", quanti: versioni[0]?.n ?? 0, stato: (versioni[0]?.n ?? 0) ? "gestito" : "ok",
-    spiegazione: "Le station mandano il tracking più volte nel mese: ogni invio è un file nuovo.", proposta: "Niente da fare: Presenze usa una sola versione per station e mese (quella compilata più avanti) e lo scrive negli avvisi.",
+    spiegazione: "Le station mandano il tracking più volte nel mese: ogni invio è un file nuovo.", proposta: "Niente da fare: Presenze Amazon usa una sola versione per station e mese (quella compilata più avanti) e lo scrive negli avvisi.",
     href: "/presenze/archivio", righe: [] });
   out.push({ id: "csv-amazon", titolo: "CSV Amazon dello stesso giorno caricati più volte", quanti: flex[0]?.n ?? 0, stato: (flex[0]?.n ?? 0) ? "gestito" : "ok",
     spiegazione: "Lo stesso giorno scaricato due volte dal portale.", proposta: "Niente da fare: le righe uguali (station, driver, giorno) si contano una volta sola.",
     href: "/presenze/archivio", righe: [] });
   out.push({ id: "consuntivo-senza-ds", titolo: "Righe della contabilità Amazon senza DS", quanti: consSenzaDs.reduce((a, c) => a + c.n, 0), stato: consSenzaDs.length ? "gestito" : "ok",
     spiegazione: "Sono nel consuntivo Amazon ma non in nessuna DS. Agicom non c'è: si divide già sulle 7 station.",
-    proposta: "Decisione del titolare (15/12/2026): restano «non attribuito», visibili nel Conto economico, senza assegnarle d'ufficio a una DS.",
+    proposta: "Decisione del titolare (15/12/2026): restano «non attribuito», visibili in «Quanto ci resta», senza assegnarle d'ufficio a una DS.",
     href: "/conto-economico#non-attribuito", righe: consSenzaDs.map((c) => `${nomeMese(`${c.anno}-${String(c.mese).padStart(2, "0")}`)} · ${c.n} ${c.n === 1 ? "riga" : "righe"} · ${eur(c.tot)} · ${c.tip.filter(Boolean).join(", ") || "senza tipologia"}`) });
   const dsFuori = dsFatt.filter((d) => !DS_FATTURATO.includes(d.ds));
   out.push({ id: "fatture-ds", titolo: "Fatture con una DS fuori dalle 7", quanti: dsFuori.reduce((a, d) => a + d._count._all, 0), stato: dsFuori.length ? (dsFuori.every((d) => DS_FATTURATO.includes(dsAmazon(d.ds))) ? "gestito" : "guardare") : "ok",

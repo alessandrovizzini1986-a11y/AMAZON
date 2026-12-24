@@ -2,7 +2,7 @@
  * "Report ore lavorate MM AAAA" di Adecco: una riga per persona, giorno e voce pagata (Stipendio, straordinari,
  * ferie, malattia…), per tutti i clienti dell'agenzia. Si tengono Amazon (CDC 5569) e GLS solo con il progetto
  * "GLS - Servizi di distribuzione Bologna" (come per il file dei somministrati), e si sommano per persona e giorno.
- * Poi si confrontano con il tracking: giorno per giorno (Presenze → Fine mese, dove il tracking è aperto)
+ * Poi si confrontano con il tracking: giorno per giorno (Presenze Amazon → Fine mese, dove il tracking è aperto)
  * e mese per mese (le ore del tracking salvate in TrackingPersonaMese).
  */
 import { text, type Cell, type SheetGrid } from "@/domain/presenze/grid";

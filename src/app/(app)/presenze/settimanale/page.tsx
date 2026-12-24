@@ -13,7 +13,7 @@ export default async function SettimanalePage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Persone · Presenze · controllo settimanale (facoltativo)"
+        pagina="/presenze/settimanale" poi="controllo settimanale (facoltativo)"
         title="Controllo settimanale: tracking vs Amazon"
         subtitle="Usa i file dell'archivio (anche quelli caricati da un altro PC). Scegli periodo e station, esegui il controllo e guarda i giorni uno per uno: rotte, domeniche, giorni di fila, ore e monte ore."
       />

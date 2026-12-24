@@ -72,7 +72,7 @@ export async function inputExcel(oggi: string, generatoDa: string) {
     tracciabilita: [
       { dato: "Rotte consuntive", fonte: `fatture settimanali Amazon del sito (righe per giorno, DS della fattura), fino al ${d.consuntivoFinoA ?? "—"} per tutte le DS`, trasformazione: "servizi idonei → ND/SD, note di credito sommate", puntoDebole: "fatture in revisione o riemesse: il calcolo è giusto solo sulla versione definitiva" },
       { dato: "Rotte non ancora fatturate", fonte: "Harmony (rotte pagate), poi rotte del giro delle 14", trasformazione: "per tipo di servizio; giro contato come lo paga Amazon", puntoDebole: "Harmony solo per le station caricate; giro senza le rotte sotto 10 pacchi" },
-      { dato: "Rotte future", fonte: "forecast PROF next/same in uso (stessa regola della pagina Forecast)", trasformazione: "per linea; station fuori perimetro scartate", puntoDebole: "errore di volume del forecast: ±10% di rotte muove l'incentivo di circa −30%/+50%" },
+      { dato: "Rotte future", fonte: "forecast PROF next/same in uso (stessa regola della pagina Rotte previste)", trasformazione: "per linea; station fuori perimetro scartate", puntoDebole: "errore di volume del forecast: ±10% di rotte muove l'incentivo di circa −30%/+50%" },
       { dato: "CR giornaliera", fonte: d.cr.length ? "inserita a mano nel sito" : "nessuna", trasformazione: "100% dove manca", puntoDebole: "non verificata: un giorno sotto 100% costa il P1 del giorno e metà P2" },
       { dato: "Pagato", fonte: "righe «Incentivo stagionale» delle fatture", trasformazione: "somma per domenica × DS", puntoDebole: "P1 e P2 non distinguibili; data di emissione solo dalle fatture lette dal PDF" },
     ],

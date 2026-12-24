@@ -39,7 +39,7 @@ export function spesaCarburanteMese(p: {
     const costo = q8FinoAlTaglio(delMese, taglio, m);
     const t = [...new Set(Object.values(taglio).filter(Boolean))];
     const nota = t.length === 1 && Object.values(taglio).every(Boolean) ? `Q8 dal 1° al ${etichettaTaglio(t[0])}, ultimo giorno in fattura` : `Q8 fino all'ultimo giorno in fattura di ogni DS: ${dsList.map((d) => `${d} ${etichettaTaglio(taglio[d])}`).join(", ")}`;
-    return { perDs: Object.fromEntries(dsList.map((ds) => [ds, costo[ds] ?? null])), fonte: "q8-taglio", nota: `${nota} (dettaglio in Carburante e km)` };
+    return { perDs: Object.fromEntries(dsList.map((ds) => [ds, costo[ds] ?? null])), fonte: "q8-taglio", nota: `${nota} (dettaglio in Gasolio: spesa e rimborso)` };
   }
   if (p.run) {
     const tot = totaliRun(p.run.totaliJson, dsList);

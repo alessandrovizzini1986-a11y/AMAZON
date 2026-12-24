@@ -38,7 +38,7 @@ const parti = (l: Extract<Letto, { tipo: "PAYROLL" }>): PartiPayroll => ({
 const bottone = (l: Letto) => (l.tipo === "ADIT" ? `Salva ADIT ${it(l.meseFattura)}` : l.tipo === "ORE" ? `Salva ore Adecco ${it(l.mese)}` : bottonePayroll(parti(l), l.mesePaga));
 
 /** Import dal contenuto: estrazione ADIT, Report ore lavorate di Adecco o "Costi del personale PS". */
-export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean; /** può aprire Costi GLS, che usa la parte GLS del payroll */ puoGls: boolean }) {
+export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean; /** può aprire Costo del personale GLS, che usa la parte GLS del payroll */ puoGls: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [stato, setStato] = useState("");
@@ -88,7 +88,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
         for (let i = 0; i < letto.giorni.length; i += 4000) { setStato(`Invio ${Math.min(i + 4000, letto.giorni.length)}/${letto.giorni.length}…`); await importaOreAdecco({ mese: letto.mese, righe: letto.giorni.slice(i, i + 4000), primo: i === 0 }); }
         const persone = new Set(letto.giorni.map((g) => g.cf)).size;
         await concludiImportOreAdecco({ mese: letto.mese, file: letto.nome, righe: letto.giorni.length, persone });
-        setFatto(<>Ore Adecco di {it(letto.mese)} salvate: {persone} persone. Il confronto con il tracking è <Link className="underline" href={`/presenze/fine-mese?mese=${letto.mese}`}>giorno per giorno in Presenze → Fine mese</Link> (si apre su {it(letto.mese)}: premi «Esegui controllo», poi apri «Ore pagate da Adecco contro il tracking STD»){vedeBuste ? <> e <Link className="underline" href={`/personale-buste?scheda=tracking&adecco=${letto.mese}#adecco`}>per tutto il mese in Buste paga → Tracking</Link></> : " e, per tutto il mese, in Buste paga → Tracking"}.</>);
+        setFatto(<>Ore Adecco di {it(letto.mese)} salvate: {persone} persone. Il confronto con il tracking è <Link className="underline" href={`/presenze/fine-mese?mese=${letto.mese}`}>giorno per giorno in Presenze Amazon → Fine mese</Link> (si apre su {it(letto.mese)}: premi «Esegui controllo», poi apri «Ore pagate da Adecco contro il tracking STD»){vedeBuste ? <> e <Link className="underline" href={`/personale-buste?scheda=tracking&adecco=${letto.mese}#adecco`}>per tutto il mese in Buste paga → Tracking</Link></> : " e, per tutto il mese, in Buste paga → Tracking"}.</>);
       } else {
         if (!/^\d{4}-\d{2}$/.test(letto.mesePaga)) throw new Error("indica il mese di paga");
         const x = parti(letto), m = letto.mesePaga, gls = letto.gls.righe;
@@ -101,7 +101,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pi
         try {
           for (let i = 0; i < gls.length; i += 4000) { setStato(`GLS: invio ${Math.min(i + 4000, gls.length)}/${gls.length}…`); await salvaPayrollGls({ mese: m, righe: gls.slice(i, i + 4000), primo: i === 0 }); }
         } catch (e) { throw new Error(parteGlsNonSalvata(m, x.amazon.righe > 0, e instanceof Error ? e.message : String(e))); }
-        setFatto(<>{esitoPayroll(x, m)}{x.gls.righe > 0 && <> {puoGls ? <Link className="underline" href={`/costi/gls?mese=${m}`}>Costi GLS di {it(m)}</Link> : <>Costi GLS di {it(m)}</>} adesso usa la busta vera; nel Conto economico va quando lì si preme «Salva nel conto economico».</>}</>);
+        setFatto(<>{esitoPayroll(x, m)}{x.gls.righe > 0 && <> {puoGls ? <Link className="underline" href={`/costi/gls?mese=${m}`}>Costo del personale GLS di {it(m)}</Link> : <>Costo del personale GLS di {it(m)}</>} adesso usa la busta vera; nel conto economico va quando lì si preme «Salva nel conto economico».</>}</>);
       }
       setLetto(null); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); setStato(""); }

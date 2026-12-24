@@ -172,7 +172,7 @@ function Storico() {
   return (
     <Esplodi id="storico" titolo="Carica lo storico (una volta sola)" riassunto="Serve solo se nel sito mancano le righe delle fatture vecchie: non fa parte del controllo di ogni settimana.">
       <div className="flex flex-col gap-4 pt-1">
-        <p className="text-sm text-ink-muted">Importa tutte le righe di fatt_2026 (e, se vuoi, fatt_2025) per il Fatturato e le tariffe del Forecast. Le fatture registrate da PDF non vengono toccate; reimportare lo stesso file non crea doppioni.</p>
+        <p className="text-sm text-ink-muted">Importa tutte le righe di fatt_2026 (e, se vuoi, fatt_2025) per il Fatturato e le tariffe di Rotte previste. Le fatture registrate da PDF non vengono toccate; reimportare lo stesso file non crea doppioni.</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={con2025} onChange={(e) => setCon2025(e.target.checked)} /> anche il foglio fatt_2025 (sceglilo prima di trascinare il file)</label>
         <Dropzone compatta titolo="File AGGREGATO per lo storico" aiuto="fatture.storico" accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={leggi}
           testo={<>Lo stesso <code>AGGREGATO DETTAGLI FATTURA_conto_economico.xlsx</code>: si legge qui nel browser, poi vedi quante righe ci sono e confermi.</>} />

@@ -2,12 +2,13 @@ import Link from "next/link";
 import { caricamenti } from "@/lib/caricamenti";
 import { registroCompletezza, type Registro } from "@/lib/completezza";
 import { dataLeggibile } from "@/domain/semafori";
+import { percorsoMenu } from "./navModel";
 
 const RIQUADRO = "rounded-control border border-warn bg-warn-soft px-4 py-3 text-sm text-warn";
 
 /**
  * Un avviso solo per i dati mancanti o vecchi (review del 15/12/2026: «alert unico per dati mancanti critici»): i file che
- * non sono mai arrivati o sono in ritardo, dalla stessa regola di Archivio → Caricamenti (le scadenze del registro di
+ * non sono mai arrivati o sono in ritardo, dalla stessa regola di File e controlli → Carica un file (le scadenze del registro di
  * completezza). I numeri che dipendono da questi file sono parziali o stimati: lo dicono i loro badge.
  * `registro` = quello che la pagina ha già letto (null = non è riuscita); senza, lo legge qui.
  */
@@ -35,7 +36,7 @@ export async function AvvisoDatiMancanti({ registro }: { registro?: Registro | n
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs">Elenco completo con le date in <Link className="underline" href="/caricamenti">Archivio → Caricamenti</Link>.</p>
+      <p className="mt-2 text-xs">Elenco completo con le date in <Link className="underline" href="/caricamenti">{percorsoMenu("/caricamenti")}</Link>.</p>
     </details>
     </>
   );

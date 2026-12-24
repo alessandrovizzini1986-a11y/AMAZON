@@ -125,7 +125,7 @@ describe("telematica: giorno e mese", () => {
   });
 });
 
-import { bloccato, menuPer, paginaIniziale } from "@/components/navModel";
+import { bloccato, nascosteFuoriMenu, nascostiDaSalvare, menuPer, paginaIniziale } from "@/components/navModel";
 import { riservato } from "@/lib/telematica/riservato";
 
 describe("menu per utente (flag del super admin)", () => {
@@ -133,13 +133,30 @@ describe("menu per utente (flag del super admin)", () => {
   it("le voci nascoste spariscono dal menu, le altre restano", () => {
     const tutte = menuPer("ADMIN").flatMap((g) => g.items.map((i) => i.href));
     const sue = menuPer("ADMIN", TELE).flatMap((g) => g.items.map((i) => i.href));
-    expect(tutte).toEqual(expect.arrayContaining(TELE));
+    // il collegamento GPS dal 24/12/2026 non è più una voce: resta tra le nascoste di chi l'aveva nascosto
+    const voci = TELE.filter((h) => h !== "/telematica");
+    expect(tutte).toEqual(expect.arrayContaining(voci)); expect(tutte).not.toContain("/telematica");
     expect(sue.filter((h) => h.startsWith("/telematica"))).toEqual([]);
-    expect(sue).toContain("/portali"); expect(sue.length).toBe(tutte.length - TELE.length);
+    expect(sue).toContain("/portali"); expect(sue.length).toBe(tutte.length - voci.length);
   });
   it("le pagine nascoste e le loro chiamate non si aprono", () => {
     for (const p of ["/telematica", "/telematica/mappa", "/telematica/mese", "/telematica/giornata", "/api/telematica/posizioni", "/api/telematica/mese"]) expect(bloccato(p, TELE)).toBe(true);
     for (const p of ["/home", "/portali", "/presenze/verifica", "/account", "/"]) expect(bloccato(p, TELE)).toBe(false);
+  });
+  it("il collegamento GPS tolto dal menu resta chiuso a chi l'aveva nascosto, e la mappa non dipende dalla Configurazione", () => {
+    // le voci nascoste salvate prima del 24/12/2026 hanno ancora «/telematica»: la pagina non deve riaprirsi da sola
+    expect(bloccato("/telematica", ["/telematica"])).toBe(true);
+    // la mappa chiede le posizioni a /api/telematica/posizioni: chi ha nascosta solo la Configurazione deve vederla come prima
+    expect(bloccato("/telematica/mappa", ["/config"])).toBe(false);
+    expect(bloccato("/api/telematica/posizioni", ["/config"])).toBe(false);
+  });
+  it("salvando il menu di una persona le pagine uscite dal menu restano chiuse, e si possono riaprire apposta", () => {
+    const visibili = new Set(["/home"]), dopo = nascostiDaSalvare("ADMIN", ["/telematica", "/corsi"], visibili);
+    expect(dopo).toContain("/telematica"); expect(bloccato("/telematica", dopo)).toBe(true);
+    expect(nascosteFuoriMenu(["/telematica", "/corsi"]).map((p) => p.href)).toEqual(["/telematica"]);
+    expect(nascostiDaSalvare("ADMIN", ["/telematica"], new Set(["/telematica"]))).not.toContain("/telematica");
+    expect(nascostiDaSalvare("ADMIN", [], visibili)).not.toContain("/telematica");
+    expect(bloccato("/api/telematica/posizioni", ["/telematica"])).toBe(true); // come prima
   });
   it("vale la voce più precisa: nascondere una sezione non nasconde la sua sorella", () => {
     expect(bloccato("/costi/gls", ["/costi"])).toBe(false); expect(bloccato("/costi/meta-mese", ["/costi"])).toBe(true);

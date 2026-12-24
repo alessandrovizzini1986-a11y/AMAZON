@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { AnnoPrima } from "@/components/AnnoPrima";
+import { percorsoMenu } from "@/components/navModel";
 import { annoScelto, apriAnno } from "@/domain/annoDaAprire";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { ThSpiegato } from "@/components/ThSpiegato";
@@ -24,7 +25,7 @@ import { ROTTA_GLS, SchedeGls, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-export const metadata = { title: "Quanto costa una rotta? — FleetDSP" };
+export const metadata = { title: "Quanto costa una rotta — FleetDSP" };
 
 /**
  * Ogni voce ha il suo colore, sempre lo stesso in tutti i grafici della pagina e per i due clienti (titolare 21/12/2026: niente
@@ -90,7 +91,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
   const fuori = d.mesi.filter((m) => !meseBuono(m));
   const parziali = voci.filter((v) => p.voci[v] && p.voci[v]!.mesi < p.mesi.length);
   const quando = p.mesi.length ? `${tratti(p.mesi)} ${anno}` : "";
-  const fonteRotte = cliente === "gls" ? "i mandati di GLS (quali ci sono e quali mancano si vede in GLS → Mandati GLS)" : "le rotte fatturate da Amazon (regola di Fatturato)";
+  const fonteRotte = cliente === "gls" ? `i mandati di GLS (quali ci sono e quali mancano si vede in ${percorsoMenu("/costi/gls/mandati")})` : "le rotte fatturate da Amazon (regola di Fatturato)";
 
   // I grafici mese per mese: gli stessi numeri delle tabelle. Un mese fuori dalla media non si disegna (manca, non è zero).
   const righe = d.mesi.map((m) => ({ m, x: perRotta(m), ok: meseBuono(m) }));
@@ -131,7 +132,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
     {/* è l'ultima scheda di GLS: arrivando da lì la riga resta, e si torna alle altre pagine di GLS */}
     {cliente === "gls" && <SchedeGls attiva={ROTTA_GLS} />}
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/conto-economico/rotta" title="Quanto costa una rotta?"
+      <PageHeader pagina="/conto-economico/rotta" title="Quanto costa una rotta"
         subtitle="I costi del Conto economico divisi per le rotte dello stesso mese, voce per voce. Scegli Amazon o GLS: le voci sono le stesse, così si confrontano." />
       <div className="flex flex-wrap items-center gap-2">
         <Link href={qs({ cliente: "amazon", anno: annoChiesto })} className={pill(cliente === "amazon")} aria-current={cliente === "amazon" ? "page" : undefined}>Amazon</Link>
@@ -139,15 +140,15 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
         <span className="ml-auto flex flex-wrap gap-2 text-sm">
           <Link href={qs({ anno: String(Number(anno) - 1) })} className="btn-secondary">← {Number(anno) - 1}</Link>
           {anno < oggi && <Link href={qs({ anno: String(Number(anno) + 1) })} className="btn-secondary">{Number(anno) + 1} →</Link>}
-          <Link href="/conto-economico" className="btn-secondary">Conto economico</Link>
-          {cliente === "gls" && pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Mandati GLS" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
+          <Link href="/conto-economico" className="btn-secondary">Quanto ci resta</Link>
+          {cliente === "gls" && pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Penali e mandati GLS" }]).map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}
         </span>
       </div>
       {cliente === "amazon" && <FiltroDs base="/conto-economico/rotta" parametri={{ cliente: "amazon", anno: annoChiesto }} attiva={ds} />}
       <AnnoPrima vuoto={vuoto} anno={anno} href={qs({ anno: vuoto ?? undefined })} />
 
       {p.mesi.length === 0 ? (
-        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nome} nel {anno} non c&apos;è ancora un mese con le rotte di tutto il mese e tutti i costi: il costo per rotta non si può dire.{cliente === "gls" && <> Le rotte di GLS vengono dai mandati: <Link className="underline" href="/costi/gls/mandati">guarda quali mancano in Mandati GLS</Link>.</>}</p>
+        <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">Per {nome} nel {anno} non c&apos;è ancora un mese con le rotte di tutto il mese e tutti i costi: il costo per rotta non si può dire.{cliente === "gls" && <> Le rotte di GLS vengono dai mandati: <Link className="underline" href="/costi/gls/mandati">guarda quali mancano</Link>.</>}</p>
       ) : (
         <>
           <p className="text-[17px] leading-snug">
@@ -198,7 +199,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>
               <th>Mese</th>
-              <ThSpiegato className="text-right" cosa="Rotte fatte con un furgone che non è elettrico." come="Tutte le rotte meno quelle elettriche: dentro ci sono anche le poche di cui nel log manca la targa." da="Mandati GLS e log dei furgoni.">Rotte normali</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Rotte fatte con un furgone che non è elettrico." come="Tutte le rotte meno quelle elettriche: dentro ci sono anche le poche di cui nel log manca la targa." da="I mandati di GLS e il log dei furgoni.">Rotte normali</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Il carburante del mese, in euro senza IVA." da="Conto economico di GLS: contabilità, e dove manca il file Q8 del mese.">Carburante €</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Carburante di una rotta normale." come="Carburante ÷ rotte normali.">€ a rotta</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Rotte in cui il palmare è uscito con un furgone elettrico." da="Log dei furgoni e alimentazione nella scheda del mezzo.">Rotte elettriche</ThSpiegato>
@@ -266,7 +267,7 @@ export default async function CostiPerRottaPage({ searchParams }: { searchParams
         <table className="table-base text-sm" data-tabella-intera>
           <thead><tr>
             <th>Mese</th>
-            <ThSpiegato className="text-right" cosa="Le rotte del mese." da={cliente === "gls" ? "Mandati GLS: un palmare che in un giorno ha fatto la giornata (GG maggiore di zero) è una rotta; mezza giornata vale una rotta." : "Rotte fatturate da Amazon, con la regola di Fatturato."}>Rotte</ThSpiegato>
+            <ThSpiegato className="text-right" cosa="Le rotte del mese." da={cliente === "gls" ? "I mandati di GLS: un palmare che in un giorno ha fatto la giornata (GG maggiore di zero) è una rotta; mezza giornata vale una rotta." : "Rotte fatturate da Amazon, con la regola di Fatturato."}>Rotte</ThSpiegato>
             <ThSpiegato className="text-right" cosa="Quanto rende una rotta." come="Ricavi del mese ÷ rotte.">Ricavo</ThSpiegato>
             {voci.map((v) => <ThSpiegato key={v} className="text-right" cosa={`${nomeVoce(v)} per rotta.`} come={`${nomeVoce(v)} del mese ÷ tutte le rotte del mese.`} da={v === "elettricita" ? "Energia per i furgoni elettrici (Gewiss, JoinOn) dalla contabilità GLS: tolta dai furgoni e messa a parte." : v === "furgoni" ? "I «mezzi» del Conto economico: noleggi, servizi, danni e multe." : v === "pedaggi" && cliente === "amazon" ? "Tutto il totale Telepass del mese: pedaggi, Area C e le altre voci pagate con il Telepass, come nel Conto economico." : "Conto economico."}>{nomeVoce(v)}</ThSpiegato>)}
             <ThSpiegato className="text-right" cosa="Il costo di una rotta." come="Tutti i costi del mese ÷ rotte.">Costo</ThSpiegato>

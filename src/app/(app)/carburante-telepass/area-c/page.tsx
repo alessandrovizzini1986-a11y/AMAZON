@@ -39,7 +39,7 @@ export default async function AreaCPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Soldi · Telepass, fuel card e Area C"
+        pagina="/carburante-telepass/area-c"
         title="Area C"
         subtitle="Quante volte entriamo nell'Area C di Milano, quanto costa e quali targhe sono da sistemare sul portale Telepass."
       />

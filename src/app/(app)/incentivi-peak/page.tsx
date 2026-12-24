@@ -13,7 +13,7 @@ import { FormCrCorrezione, FormRegole, FormRicorso } from "./Moduli";
 import { addGiorni } from "@/lib/costo-pacco/periods";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Incentivi Peak — FleetDSP" };
+export const metadata = { title: "Premi di Natale da Amazon — FleetDSP" };
 
 const eur = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${Math.round(n).toLocaleString("it-IT")} €`);
 const segno = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n > 0 ? "+" : ""}${Math.round(n).toLocaleString("it-IT")} €`);
@@ -74,7 +74,7 @@ export default async function IncentiviPeakPage({ searchParams }: { searchParams
   const scadenza = k.primaScadenza ? `prima scadenza ${gma(k.primaScadenza)} (${k.giorniAllaScadenza === 0 ? "oggi" : `tra ${k.giorniAllaScadenza} giorni`})` : k.senzaScadenza ? `${k.senzaScadenza} senza data di emissione` : "nessun ricorso aperto";
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/incentivi-peak" title="Incentivi Peak" subtitle={`${p.nome}: quanto vale, quanto ha pagato Amazon e cosa contestare.`} />
+      <PageHeader pagina="/incentivi-peak" title="Premi di Natale da Amazon" subtitle={`${p.nome}: quanto vale, quanto ha pagato Amazon e cosa contestare.`} />
 
       {(k.righeDaContestare > 0 || k.fattureMancanti > 0) && (
         <a href="#verifica" className="rounded-control bg-danger-soft px-4 py-2.5 text-sm text-danger hover:underline">

@@ -35,7 +35,7 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Il nome nel saluto del messaggio", gruppo: "Riconsegne dei furgoni",
     value: "",
     type: "string",
-    description: "Riconsegne dei furgoni (Mezzi → Riconsegne): il nome di chi segue le restituzioni, messo nel saluto del messaggio WhatsApp («Ciao …»). Vuoto = saluto senza nome",
+    description: "Riconsegne dei furgoni (Mezzi → Furgoni da restituire): il nome di chi segue le restituzioni, messo nel saluto del messaggio WhatsApp («Ciao …»). Vuoto = saluto senza nome",
   },
   "flotta.riconsegne.whatsapp": {
     nome: "Il numero WhatsApp di chi segue le restituzioni", gruppo: "Riconsegne dei furgoni",
@@ -47,7 +47,7 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Promemoria del forecast, ogni venerdì", gruppo: "Chi riceve gli avvisi",
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Amazon → Forecast",
+    description: "Utenti (id) che ogni venerdì ricevono l'avviso di scaricare i forecast Next e Same, salvarli su SharePoint e caricarli in Amazon → Rotte previste",
   },
   "telematica.case.station": {
     nome: "Station controllate", gruppo: "Furgoni la notte a casa",
@@ -65,7 +65,7 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Station controllate durante il giro", gruppo: "Soste del giro",
     value: "[\"GLS\"]",
     type: "string[]",
-    description: "Station dove si cercano le soste durante il giro (Mezzi → Telematica → Soste). Solo per GLS si sa chi guidava, dal log giornaliero: per una station Amazon si trovano solo le soste lunghe, senza autista",
+    description: "Station dove si cercano le soste durante il giro (Mezzi → Dove sono i furgoni → Soste del giro). Solo per GLS si sa chi guidava, dal log giornaliero: per una station Amazon si trovano solo le soste lunghe, senza autista",
   },
   "telematica.soste.casaMinuti": {
     nome: "Sosta vicino a casa: da quanti minuti", gruppo: "Soste del giro",
@@ -95,7 +95,7 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Chi fa il giro", gruppo: "Giro del portale Amazon",
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) che, oltre al super admin, fanno il giro del portale Amazon dal sito (pagina Dati Amazon) e ricevono il promemoria",
+    description: "Utenti (id) che, oltre al super admin, fanno il giro del portale Amazon dal sito (pagina Rotte fatte) e ricevono il promemoria",
   },
   "portale.orarioGiro": {
     nome: "Ora del promemoria", gruppo: "Giro del portale Amazon",
@@ -119,7 +119,7 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Rotte e km pagati (Harmony) nel giro", gruppo: "Giro del portale Amazon",
     value: "prova",
     type: "string",
-    description: "Harmony nel giro del portale Amazon (ZIP dell'Esportazione settimanale, rotte e km pagati): prova = il giro lo legge e mostra i numeri in Dati Amazon senza salvarli; attivo = li salva da solo; spento = non lo legge (resta il caricamento a mano)",
+    description: "Harmony nel giro del portale Amazon (ZIP dell'Esportazione settimanale, rotte e km pagati): prova = il giro lo legge e mostra i numeri in Rotte fatte senza salvarli; attivo = li salva da solo; spento = non lo legge (resta il caricamento a mano)",
   },
   "portale.stazioni": {
     nome: "Station da scaricare", gruppo: "Giro del portale Amazon",
@@ -143,7 +143,7 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Giro delle novità del sito", gruppo: "Chi riceve gli avvisi",
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) a cui il giro delle novità del sito parte da solo al prossimo accesso, oltre al super admin e a chi fa il giro del portale (portale.utenti). Tutti lo possono rifare da Aiuto → Giri guidati",
+    description: "Utenti (id) a cui il giro delle novità del sito parte da solo al prossimo accesso, oltre al super admin e a chi fa il giro del portale (portale.utenti). Tutti lo possono rifare da Aiuto → Tour del sito",
   },
   "richieste.utenti": {
     nome: "Chi può chiedere modifiche al sito", gruppo: "Chi fa cosa",
@@ -155,19 +155,19 @@ export const CONFIG_DEFAULTS: Record<
     nome: "Palmari che non contano come rotte", gruppo: "GLS e gli altri appalti",
     value: "[770,775,780]",
     type: "number[]",
-    description: "Rotte GLS dai mandati: i PDA (codici dei palmari) che non contano come rotte. Di base le motrici di terzi; il PDA 0 è fuori comunque. Cambia le rotte del controllo giornaliero e i costi per rotta di GLS",
+    description: "Rotte GLS dai mandati: i PDA (codici dei palmari) che non contano come rotte. Di base le motrici di terzi; il PDA 0 è fuori comunque. Cambia le rotte di «Com'è andata GLS» e i costi per rotta di GLS",
   },
   "gls.mezzi.furgoni": {
     nome: "Targhe da contare come furgoni", gruppo: "GLS e gli altri appalti",
     value: "[]",
     type: "string[]",
-    description: "Targhe uscite con un palmare di GLS che non sono nell'anagrafica dei mezzi e che il titolare ha detto di contare come furgoni (controllo giornaliero GLS, divisione per mezzo)",
+    description: "Targhe uscite con un palmare di GLS che non sono nell'anagrafica dei mezzi e che il titolare ha detto di contare come furgoni («Com'è andata GLS», divisione per mezzo)",
   },
   "gls.file.utenti": {
     nome: "Chi carica i file di GLS", gruppo: "GLS e gli altri appalti",
     value: "[]",
     type: "string[]",
-    description: "Utenti (id) che, oltre al super admin, caricano ogni giorno i file di GLS (mandato, consegne, ritiri, log, report) in GLS → File GLS",
+    description: "Utenti (id) che, oltre al super admin, caricano ogni giorno i file di GLS (mandato, consegne, ritiri, log, report) in GLS → Carica i file GLS",
   },
   "widget.attivo": {
     nome: "Widget acceso o spento", gruppo: "Widget del telefono",

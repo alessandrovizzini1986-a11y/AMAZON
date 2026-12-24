@@ -8,8 +8,8 @@ import type { Corso, Esercizio, Gruppo } from "@/domain/corsi/corsi";
 const scelta = (domanda: string, opzioni: string[], giusta: number, perche: string): Esercizio => ({ tipo: "scelta", domanda, opzioni, giusta, perche });
 const numeri = (domanda: string, campi: [string, number][], perche: string): Esercizio => ({ tipo: "numeri", domanda, campi: campi.map(([nome, valore]) => ({ nome, valore })), perche });
 const g = (id: string, ...alternative: Esercizio[]): Gruppo => ({ id, alternative });
-const PAGINA = { href: "/presenze/gls", label: "Apri la Verifica GLS" };
-const VADEMECUM = { href: "/vademecum/19-verifica-gls", label: "Vademecum: Verifica GLS" };
+const PAGINA = { href: "/presenze/gls", label: "Apri Presenze GLS" };
+const VADEMECUM = { href: "/vademecum/19-verifica-gls", label: "Istruzioni: Verifica GLS" };
 
 export const CORSO_GLS: Corso = {
   id: "controllo-gls",

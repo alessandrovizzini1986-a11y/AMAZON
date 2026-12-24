@@ -50,14 +50,14 @@ export default async function AnomaliePage() {
                   <td className="text-right font-mono">{eur(a.valore)}</td>
                   <td className="text-right font-mono">{eur(a.storico)} <span className="block text-[11px] text-ink-muted">{pct(a.scostStorico)}</span></td>
                   <td className="text-right font-mono">{eur(a.altre)} <span className="block text-[11px] text-ink-muted">{pct(a.scostAltre)}</span></td>
-                  <td className="text-xs">{a.perche} <Link className="text-brand underline" href={`/conto-economico?mese=${m}#per-ds`}>Conto economico</Link></td>
+                  <td className="text-xs">{a.perche} <Link className="text-brand underline" href={`/conto-economico?mese=${m}#per-ds`}>Quanto ci resta</Link></td>
                 </tr>
               ))}</tbody>
             </table></div>
           );
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli · Tutti i controlli" title="Anomalie dei numeri per rotta"
+      <PageHeader pagina="/controlli/anomalie" title="Anomalie dei numeri per rotta"
         subtitle="Costi e ricavi per rotta che escono dal solito della station e insieme da quello delle altre station, con il perché in una riga e i numeri che lo reggono. Il sito segnala, non decide: le soglie sono proposte e nessun avviso parte da solo finché non le hai confermate. La vedi solo tu." />
       <p className="-mt-3 text-base font-semibold">{fraseAnomalie(ultimo ? { mese: etichettaMese(ultimo).toLowerCase(), quante: r.perMese[ultimo].length, giudicate, nonGiudicate: DS_FATTURATO.length - giudicate } : null)}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">

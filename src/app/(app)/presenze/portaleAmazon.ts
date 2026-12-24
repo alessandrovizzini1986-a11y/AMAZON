@@ -9,7 +9,7 @@ import { accessoLettura } from "@/lib/presenze/accesso";
 
 /**
  * Le stesse righe del CSV Amazon "Addetti alla consegna" (driver, giorno, pacchi consegnati e spediti), prese dal portale
- * Amazon che arriva in Amazon → Dati Amazon. Le Presenze le usano per i giorni e le station senza CSV.
+ * Amazon che arriva in Amazon → Rotte fatte. Le Presenze le usano per i giorni e le station senza CSV.
  */
 async function righe(where: { data: { gte: string; lte: string }; stazione?: string }): Promise<FlexRow[]> {
   const user = await requireUser();

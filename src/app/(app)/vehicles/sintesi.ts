@@ -1,7 +1,7 @@
 import { giorniA, scadenzeDeiMezzi, type MezzoConDate, type ScadenzaMezzo } from "@/domain/flotta/scadenze";
 
 /**
- * Sintesi in testa a Mezzi → Elenco (titolare 18/12/2026: «prima la sintesi, il resto si apre»).
+ * Sintesi in testa a Mezzi → Elenco dei furgoni (titolare 18/12/2026: «prima la sintesi, il resto si apre»).
  * Nessun conto nuovo: si lavora sui mezzi che la pagina ha già letto per l'elenco.
  */
 

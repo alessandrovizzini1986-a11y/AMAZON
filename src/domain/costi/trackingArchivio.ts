@@ -2,7 +2,7 @@ import type { EsitoSync } from "@/lib/presenze/condivisi";
 
 /**
  * I tracking che servono ai costi (Fine mese e Metà mese): quanti ci sono nell'archivio delle Presenze e quali mancano. Si
- * caricano in un posto solo, Presenze → Archivio file (titolare 24/12/2026): qui c'è lo stato, non una seconda porta.
+ * caricano in un posto solo, Presenze Amazon → Archivio file (titolare 24/12/2026): qui c'è lo stato, non una seconda porta.
  */
 export type TrackingArchivio = { station: string; tipo: string; hash: string };
 export const TIPI_TRACKING = ["SIC", "STD"] as const;

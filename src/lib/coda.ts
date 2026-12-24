@@ -64,7 +64,7 @@ const OPZIONI_SEMAFORO: Record<string, (s: Semaforo) => Opzione[]> = {
 };
 const opzioniGeneriche = (s: Semaforo): Opzione[] => [
   { etichetta: "Apri i casi e decidi uno per uno", conseguenza: "quelli a posto li segni gestiti: escono dal conto", href: s.href },
-  { etichetta: "Lascia così", conseguenza: "il controllo resta acceso nei Controlli" },
+  { etichetta: "Lascia così", conseguenza: "il controllo resta acceso in Cosa non torna" },
 ];
 
 function daSemafori(ss: Semaforo[], oggi: string): VoceCoda[] {
@@ -145,7 +145,7 @@ async function calcolaVoci(oggi: string): Promise<Voci> {
     chiave: `anomalia:${a.ds}:${a.mese}:${a.metrica}`, tipo: "anomalia", titolo: `${a.ds}, ${nomeMese(a.mese)}: ${NOME_METRICA[a.metrica].toLowerCase()} fuori norma`,
     contesto: a.perche, gravita: "media", impattoEuro: a.impattoMese || null, impattoTesto: `≈ ${eur(a.impattoMese)} nel mese rispetto alla storia della DS`,
     scadenza: null, responsabile: "Titolare", href: "/controlli/anomalie#ultimo",
-    opzioni: [{ etichetta: "Apri il Conto economico della DS", conseguenza: "vedi le voci di costo e le rotte del mese", href: `/conto-economico?mese=${a.mese}&ds=${a.ds}` }, { etichetta: "È un caso noto", conseguenza: "segna «non serve» con il motivo: la voce torna solo se i numeri cambiano" }],
+    opzioni: [{ etichetta: "Apri «Quanto ci resta» di quella DS", conseguenza: "vedi le voci di costo e le rotte del mese", href: `/conto-economico?mese=${a.mese}&ds=${a.ds}` }, { etichetta: "È un caso noto", conseguenza: "segna «non serve» con il motivo: la voce torna solo se i numeri cambiano" }],
     impronta: `${Math.round(a.valore)}`,
   });
 

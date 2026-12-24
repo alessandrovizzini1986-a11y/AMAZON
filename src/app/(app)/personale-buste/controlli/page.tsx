@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { Guida } from "@/components/Guida";
+import { percorsoMenu } from "@/components/navModel";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 /** Station con buste in archivio: le DS Amazon e GLS (autisti e coordinatori; gli addetti movimentazione non si caricano). */
 const STATION_BUSTE = [...DS_FATTURATO, "GLS"];
@@ -23,7 +24,7 @@ const mm = (m: string) => `${MESI[Number(m.slice(5, 7))]} ${m.slice(2, 4)}`;
 const casi = (n: number, gestiti: number) => `${quante(n, "caso", "casi")}${gestiti ? `, di cui ${gestiti} già ${gestiti === 1 ? "gestito" : "gestiti"}` : ""}`;
 const num = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const data = (s: string | null) => (s ? s.split("-").reverse().join("/") : "—");
-const ARCHIVIO = "l'Archivio buste: le voci e il calendario di ogni cedolino letto dai PDF dei LUL";
+const ARCHIVIO = "l'archivio dei cedolini: le voci e il calendario di ogni cedolino letto dai PDF dei LUL";
 /** Righe mostrate subito nelle tabelle lunghe. */
 const RIGHE_SUBITO = 60;
 const VISTE = [
@@ -129,7 +130,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const a = diQui(await datiAssenze(anno));
     const sa = stato("ASSENZE"), ka = (x: { codice: string; famiglia: string }) => chiaveCaso.assenza(x, anno);
     const segTutti = primaAperti(a.filter((x) => x.segnale), (x) => sa.gestito(ka(x))), seg = segTutti.filter((x) => !sa.gestito(ka(x))), mai = seg.filter((x) => x.segnale === "mai trattenuta");
-    const da = "l'Archivio buste: il calendario del LUL per le ore di assenza e le voci del cedolino per le trattenute";
+    const da = "l'archivio dei cedolini: il calendario del LUL per le ore di assenza e le voci del cedolino per le trattenute";
     const come = "Per persona e tipo di assenza si sommano, su tutto l'anno, le ore segnate in calendario e gli euro trattenuti in busta. Si guarda l'anno intero perché la trattenuta a volte arriva nella busta del mese dopo. \"Stima da recuperare\" = ore × valore di un'ora della persona (la voce \"Retribuzione\" più alta delle sue buste dell'anno ÷ 176, cioè 22 giorni da 8 ore, come fa la busta) meno quanto trattenuto. Se in busta non c'è la voce Retribuzione si usa il valore mediano di un'ora trattenuta negli altri casi dello stesso tipo.";
     const codici = Object.values(ASSENZE_NON_RETRIBUITE).map((f) => `${f.nome} (${f.codici.join(", ")})`).join("; ");
     const mesi = (codice: string, xs: string[]) => xs.map((m, i) => <span key={m}>{i > 0 && ", "}<Link className="underline hover:text-brand" href={hrefBusta(codice, m, "SIC")}>{mm(m)}</Link></span>);
@@ -206,7 +207,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const segTutti = primaAperti(c.filter((x) => x.segnale), (x) => sk.gestito(kc(x))), seg = segTutti.filter((x) => !sk.gestito(kc(x)));
     const pot = c.filter((x) => x.potenziale > 0.5), potTot = pot.reduce((a, x) => a + x.potenziale, 0);
     const attive = riep.attive.join(", ") || "nessuna";
-    const da = "l'Archivio buste: le voci di carenza dei cedolini, che portano le date del certificato nella nota; i calendari dei LUL per i giorni di riposo; dove c'è, il registro dei certificati di malattia";
+    const da = "l'archivio dei cedolini: le voci di carenza dei cedolini, che portano le date del certificato nella nota; i calendari dei LUL per i giorni di riposo; dove c'è, il registro dei certificati di malattia";
     const regola = "Regola del contratto (CCNL Logistica, art. 54 bis): per le malattie che iniziano il giorno prima o il giorno dopo una giornata non lavorativa, i primi tre giorni si pagano al 75% al quarto evento dell'anno, al 50% al quinto, al 25% al sesto e niente dal settimo. Non vale per ricoveri e patologie gravi né per le malattie con prognosi iniziale di almeno 7 giorni.";
     const nonDaSola = "La riduzione non scatta da sola: l'articolo la lega a una verifica fatta in azienda con i sindacati del territorio (commi 3 e 4), e i soldi trattenuti vanno redistribuiti con gli accordi dell'art. 38. Dove non è applicata, pagare al 100% è corretto; dove è applicata, quello che si trattiene non è un risparmio dell'azienda.";
     const come = "Un evento è una voce di carenza della busta, con le date del certificato scritte nella nota (voci con date attaccate = un evento). La regola lo conta se comincia accanto a un giorno di riposo del calendario, dura meno di 7 giorni e non è una continuazione o una ricaduta; dove c'è il certificato valgono il suo tipo e la sua prognosi. Dal quarto evento contato si confronta la percentuale dovuta con quella pagata. " + regola;
@@ -262,7 +263,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
             {c.length > 0 && <tfoot><tr className="font-bold"><td>Totale</td><td>{c.length} persone</td><td className="text-right font-mono">{c.reduce((a, x) => a + x.eventi, 0)}</td><td className="text-right font-mono">{c.reduce((a, x) => a + x.aRidosso, 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.giorniPieni, 0), 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.giorniRidotti, 0), 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.pagatoPieno, 0), 0)}</td><td className="text-right font-mono">{num(c.reduce((a, x) => a + x.pagatoRidotto, 0), 0)}</td></tr></tfoot>}
           </table>
         </Sezione>
-        <p className="text-sm">I certificati (tipo, prognosi, chi è assente oggi) sono in <Link className="font-semibold text-brand underline" href="/personale-assenze/certificati">Assenze e infortuni → Certificati di malattia</Link>.</p>
+        <p className="text-sm">I certificati (tipo, prognosi, chi è assente oggi) sono in <Link className="font-semibold text-brand underline" href="/personale-assenze/certificati">Malattie e infortuni → Certificati di malattia</Link>.</p>
       </>
     );
   } else if (vista === "std") {
@@ -270,7 +271,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
     const righe = diQui(s.righe), sm = diQui(s.stationMese);
     const tot = sm.reduce((a, x) => ({ c: a.c + x.costo, l: a.l + x.competenze, g: a.g + x.giorni }), { c: 0, l: 0, g: 0 });
     const perSt = (station ? [station] : STATION_BUSTE).map((d) => { const xs = s.stationMese.filter((x) => x.station === d); return { d, c: xs.reduce((a, x) => a + x.costo, 0), l: xs.reduce((a, x) => a + x.competenze, 0), g: xs.reduce((a, x) => a + x.giorni, 0), n: s.righe.filter((x) => x.station === d).length }; });
-    const da = "il consuntivo contabile (fatture dell'agenzia per station e mese) e l'Archivio buste degli STD";
+    const da = "il consuntivo contabile (fatture dell'agenzia per station e mese) e l'archivio dei cedolini degli STD";
     const come = "Il costo dell'agenzia di ogni station e mese si divide tra i somministrati in proporzione al lordo della loro busta; poi si divide per i giorni lavorati del calendario.";
     nExcel = righe.length;
     corpo = (
@@ -281,7 +282,7 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
           <Tessera l="Giorni lavorati" href="#std-station" v={num(tot.g, 0)} g={{ cosa: "Le rotte: i giorni con più di 4 ore nel calendario delle buste STD.", da: "i calendari dei LUL dell'agenzia", come: "Un giorno lavorato = una rotta." }} />
           <Tessera l="Costo medio per rotta" href="#std-station" v={tot.g ? `${num(tot.c / tot.g)} €` : "—"} g={{ cosa: "Quanto costa in media una rotta fatta da un somministrato.", da, come: "Costo dell'agenzia ÷ giorni lavorati.", perche: "Da confrontare con il costo per rotta dei SIC e con il ricavo per rotta." }} />
         </div>
-        <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">Mesi contati: {s.mesi.map(mm).join(", ") || "nessuno"}.{s.senzaCalendario.length ? ` Esclusi perché le buste non hanno il calendario: ${s.senzaCalendario.map(mm).join(", ")}.` : ""} I mesi senza consuntivo contabile non si contano: si aggiungono caricandolo in Amazon → Rimborsi.</p>
+        <p role="note" className="rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">Mesi contati: {s.mesi.map(mm).join(", ") || "nessuno"}.{s.senzaCalendario.length ? ` Esclusi perché le buste non hanno il calendario: ${s.senzaCalendario.map(mm).join(", ")}.` : ""} I mesi senza consuntivo contabile non si contano: si aggiungono caricandolo in {percorsoMenu("/fatture-amazon/rimborsi")}.</p>
         <Sezione id="std-station" titolo="Per station" g={{ cosa: "Il costo degli STD di ogni station e il costo per rotta.", da, come: "\"Costo ÷ lordo\" dice quante volte il costo dell'agenzia vale il lordo delle buste.", perche: "Per vedere quale station ha i somministrati più cari per rotta." }}>
           <table className="table-base text-sm">
             <thead><tr><th>Station</th><th className="text-right">Persone</th><th className="text-right">Costo agenzia €</th><th className="text-right">Lordo delle buste €</th><th className="text-right">Costo ÷ lordo</th><th className="text-right">Giorni lavorati</th><th className="text-right">Costo per rotta €</th></tr></thead>
@@ -333,7 +334,6 @@ export default async function ControlliBustePage({ searchParams }: { searchParam
       <PageHeader pagina="/personale-buste/controlli" title="Controlli sulle buste" subtitle="Sei controlli fatti sui cedolini in archivio, senza altri file. Scegli il controllo, poi la station. Tocca la “i” accanto a un titolo o a un numero per sapere cosa stai guardando, da dove arriva e come è calcolato. Li vedi solo tu." />
       <nav aria-label="Controlli" className="flex flex-col gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link href="/personale-buste" className="btn-secondary">← Buste paga</Link>
           {VISTE.map(([v, l, d]) => <Link key={v} href={url({ vista: v })} title={d} aria-current={vista === v ? "page" : undefined} className={pill(vista === v)}>{l}</Link>)}
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Station">

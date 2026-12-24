@@ -7,7 +7,7 @@ const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europ
 
 /**
  * Fino a che giorno il giro del portale ha i pacchi per driver del mese, per DS: giorni con righe (somma fatta dal database) o
- * letti dal giro anche se vuoti (registro). Poche righe: serve alla griglia di Presenze → Archivio file e al nome del file.
+ * letti dal giro anche se vuoti (registro). Poche righe: serve alla griglia di Presenze Amazon → Archivio file e al nome del file.
  */
 export async function coperturaPortaleMese(mese: string, oggi = oggiRoma()): Promise<CoperturaMese> {
   const tra = { gte: `${mese}-01`, lte: `${mese}-31` };

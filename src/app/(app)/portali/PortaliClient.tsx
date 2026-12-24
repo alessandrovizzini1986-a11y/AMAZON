@@ -156,7 +156,7 @@ export function PortaliClient({ portali, superAdmin, spedizioni }: { portali: Po
               <td><span className="flex flex-wrap gap-2"><button type="button" className="btn-secondary" onClick={() => modifica(p)}>Modifica</button><button type="button" className="btn-secondary" onClick={(e) => { if (inModifica === p.portale) svuota(); const rimetti = nascondi(e.currentTarget); conAnnulla({ testo: `${p.portale} eliminato`, ripristina: rimetti, esegui: () => eliminaPortale(p.id), dopo: () => router.refresh() }); }}>Elimina</button></span></td>
             </tr>))}</tbody>
         </table></div>
-        <p className="mt-2 text-xs text-ink-muted">La password resta visibile 30 secondi, poi si nasconde da sola. Ogni visualizzazione (e ogni tentativo sbagliato) resta scritta nel registro attività.</p>
+        <p className="mt-2 text-xs text-ink-muted">La password resta visibile 30 secondi, poi si nasconde da sola. Ogni visualizzazione (e ogni tentativo sbagliato) resta scritta in «Chi ha fatto cosa».</p>
       </section>
 
       <section ref={modulo} id="modulo" tabIndex={-1} className={`card scroll-mt-24 p-4 outline-none md:p-5 ${inModifica ? "border-2 border-brand" : ""}`}>

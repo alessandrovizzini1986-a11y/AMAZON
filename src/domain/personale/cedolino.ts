@@ -1,5 +1,5 @@
 /**
- * Archivio dei cedolini (tabella BustaCedolino): tipi e piccoli calcoli puri per la pagina Buste paga → Archivio.
+ * Archivio dei cedolini (tabella BustaCedolino): tipi e piccoli calcoli puri per la pagina Buste paga → Cedolini.
  * Le righe arrivano dal lettore dei LUL (scripts/leggi_lul.py), una per voce stampata sul cedolino.
  */
 export type VoceCedolino = {

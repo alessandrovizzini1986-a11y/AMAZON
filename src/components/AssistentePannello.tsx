@@ -134,7 +134,7 @@ export function AssistentePannello({ aperto, chiudi, riduci, onRisposta }: { ape
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void aggiungi([...e.dataTransfer.files]); }}
       className={`fixed inset-0 z-[100] flex h-[100dvh] flex-col border-line bg-surface-raised shadow-2xl md:inset-auto md:bottom-4 md:right-4 md:rounded-2xl md:border ${grande ? "md:h-[calc(100dvh-96px)] md:w-[min(720px,calc(100vw-32px))]" : "md:h-[min(620px,calc(100dvh-96px))] md:w-[420px]"}`}>
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-        <div className="min-w-0"><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="truncate text-xs text-ink-muted">Legge vademecum, dati e file con i tuoi permessi. Cambia un dato solo se confermi.</p></div>
+        <div className="min-w-0"><p className="font-semibold">✦ Assistente <span className="badge-info ml-1">prova</span></p><p className="truncate text-xs text-ink-muted">Legge istruzioni, dati e file con i tuoi permessi. Cambia un dato solo se confermi.</p></div>
         <div className="flex shrink-0 items-center gap-1">
           {msg.length > 0 && <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => { setMsg([]); setPronti([]); }}>Nuova</button>}
           <button type="button" className="hidden h-9 w-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface md:flex" onClick={() => setGrande(!grande)} aria-label={grande ? "Rimpicciolisci" : "Ingrandisci"} title={grande ? "Rimpicciolisci" : "Ingrandisci"}>{grande ? "⤡" : "⤢"}</button>

@@ -53,7 +53,7 @@ export async function proponiSigla(input: z.input<typeof proposta>): Promise<Sig
   try {
     const capi = await db.user.findMany({ where: { superAdmin: true, active: true }, select: { id: true } });
     await db.notificaUtente.createMany({ data: capi.map((c) => ({ userId: c.id, creataDa: user.name, titolo: `Sigla nuova nei tracking da approvare: ${s}`, testo: `${user.name} dice che «${s}» vuol dire: ${p.significato}. ${p.giustifica ? "Secondo lui spiega una giornata di lavoro senza rotta." : "Secondo lui non spiega una giornata senza rotta."} Finché non decidi il sito non la usa.`, href: "/presenze/configurazione#sigle", etichetta: "Approva o rifiuta" })) });
-  } catch { /* l'avviso è in più: la sigla resta in elenco in Presenze → Impostazioni delle presenze */ }
+  } catch { /* l'avviso è in più: la sigla resta in elenco in Presenze Amazon → Impostazioni delle presenze */ }
   return vista(r);
 }
 

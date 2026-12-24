@@ -9,7 +9,7 @@ import { CaricaHr } from "./CaricaHr";
 import { NumeroDettaglio } from "@/components/NumeroDettaglio";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Anagrafica HR — FleetDSP" };
+export const metadata = { title: "Scheda dei dipendenti — FleetDSP" };
 
 type Dati = Record<string, string | number>;
 const s = (d: Dati, k: string) => (d[k] === undefined ? "" : String(d[k]));
@@ -35,7 +35,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
     const buste = await db.bustaCedolino.findMany({ where: { cf: p.cf }, orderBy: { meseBusta: "asc" }, select: { id: true, meseBusta: true, netto: true, station: true } }).catch(() => []);
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader eyebrow={`Anagrafica HR · file di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)}`} title={`${p.cognome} ${p.nome}`} subtitle={`${s(d, "Mansione: descrizione")} · ${p.station || "—"} · matricola ${p.matricola}`} />
+        <PageHeader eyebrow={`Scheda dei dipendenti · file di ${MESI[Number(versione.slice(5, 7))]} ${versione.slice(0, 4)}`} title={`${p.cognome} ${p.nome}`} subtitle={`${s(d, "Mansione: descrizione")} · ${p.station || "—"} · matricola ${p.matricola}`} />
         <div className="flex flex-wrap gap-2 text-sm print:hidden">
           <Link href={`${base}&station=${station || "tutte"}`} className="btn-secondary">← Elenco</Link>
           {buste.map((b) => <Link key={b.id} href={`/personale-buste/archivio?id=${b.id}`} className="inline-flex h-9 items-center rounded-full border border-[#d5dbe3] bg-surface-raised px-3 text-xs font-semibold hover:border-brand">busta {MESI[Number(b.meseBusta.slice(5, 7))].slice(0, 3)}</Link>)}
@@ -83,7 +83,7 @@ export default async function AnagraficaHrPage({ searchParams }: { searchParams:
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-buste/anagrafica" title="Anagrafica HR completa"
+      <PageHeader pagina="/personale-buste/anagrafica" title="Scheda dei dipendenti"
         subtitle="La scheda completa di ogni dipendente dal file HR del mese: contratto, livello, part-time, anzianità, contatti, dati di nascita, collocamento obbligatorio. La vedi solo tu."
         action={versione ? <a href="#carica" className="btn-secondary print:hidden">Carica il file nuovo</a> : undefined} />
       <div className="flex flex-wrap items-end gap-3 text-sm print:hidden">

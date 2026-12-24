@@ -23,7 +23,7 @@ import { ImportaClient as FileEstrattore } from "../costo-pacco/importa/ImportaC
 import { daRiprovare, passiChiusi, riassuntoDati, riassuntoScadenze, rispostaGiro, ultimiGiri, ultimoFatturato, versionePreferito, vociResta } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Dati Amazon — FleetDSP" };
+export const metadata = { title: "Rotte fatte — FleetDSP" };
 
 const giorno = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
 const segno = (n: number) => (n > 0 ? `+${n.toLocaleString("it-IT")}` : n.toLocaleString("it-IT"));
@@ -41,16 +41,16 @@ const SETTIMANALI: Record<string, string> = {
 const RECAP: { href: string; label: string; descr: string; perm?: Action; superAdmin?: boolean }[] = [
   { href: "#forecast", label: "Rotte contro forecast", descr: "questa settimana, per DS e giorno (in questa pagina)" },
   { href: "#harmony", label: "Rotte e km pagati", descr: "da Harmony, per DS e giorno (in questa pagina)" },
-  { href: "/incentivi-peak", label: "Incentivi Peak", descr: "P1 e P2 calcolati, pagato, ricorsi e stima" },
-  { href: "/qualita-amazon", label: "Qualità e sicurezza", descr: "scorecard di Amazon per station e settimana" },
-  { href: "/costo-pacco", label: "Costo per pacco", descr: "costo, ricavo e margine per pacco, per DS e mese", perm: "costi.view" },
+  { href: "/incentivi-peak", label: "Premi di Natale da Amazon", descr: "P1 e P2 calcolati, pagato, ricorsi e stima" },
+  { href: "/qualita-amazon", label: "Come ci giudica Amazon", descr: "scorecard di Amazon per station e settimana" },
+  { href: "/costo-pacco", label: "Costo di un pacco Amazon", descr: "costo, ricavo e margine per pacco, per DS e mese", perm: "costi.view" },
   { href: "/costo-pacco/driver", label: "Driver", descr: "pacchi, DNR e costo per driver", perm: "costi.view", superAdmin: true },
   { href: "/costo-pacco/qualita", label: "Dati del portale: tornano?", descr: "cosa non torna, giorni coperti, rotte del portale contro fattura", perm: "costi.view" },
   { href: "/fatture-amazon/registro", label: "Fatture", descr: "registro delle fatture, anche quelle arrivate dal giro", perm: "fatture.registro" },
   { href: "/fatture-amazon/fatturato", label: "Fatturato", descr: "per mese, DS e classe", perm: "fatturato.view" },
   { href: "/fatture-amazon/contestare", label: "Rotte da contestare", descr: "rotte pagate meno della tariffa", perm: "fatturato.view" },
-  { href: "/fatture-amazon/forecast", label: "Forecast", descr: "rotte previste e stima del mese", perm: "forecast.view" },
-  { href: "/presenze", label: "Presenze", descr: "pacchi del portale nei giorni senza CSV", perm: "presenze.view" },
+  { href: "/fatture-amazon/forecast", label: "Rotte previste", descr: "le prossime settimane e la stima del mese", perm: "forecast.view" },
+  { href: "/presenze", label: "Presenze Amazon", descr: "pacchi del portale nei giorni senza CSV", perm: "presenze.view" },
 ];
 
 /** I giorni confrontati di una DS (o di tutte), tipo per tipo: la riga Totale è il totale della DS nella tabella per station. */
@@ -61,7 +61,7 @@ function tabellaGiorni(x: ConfrontoStazione, oggi: OggiProvvisorio | null = null
                     <tr><ThSpiegato rowSpan={2} cosa="Giorno confrontato (chiuso, con le rotte scaricate).">Giorno</ThSpiegato>{[...CATEGORIE, "tutte" as const].map((c) => <th key={c} colSpan={3}>{c === "tutte" ? "Totale" : NOMI_CATEGORIA[c]}</th>)}<ThSpiegato rowSpan={2} cosa="Da dove vengono le rotte del giorno." come="Harmony = rotte pagate da Amazon; giro = rotte eseguite lette dal portale; Harmony e giro = alcune DS con l'una, altre con l'altro.">Fonte</ThSpiegato></tr>
                     <tr>{[...CATEGORIE, "tutte" as const].flatMap((c) => [
                       <ThSpiegato key={`${c}r`} cosa="Rotte date da Amazon nel giorno." da="Harmony o giro">Rotte</ThSpiegato>,
-                      <ThSpiegato key={`${c}f`} cosa="Rotte del forecast dello stesso giorno, per le stesse DS." da="file PROF next/same, pagina Forecast">Forecast</ThSpiegato>,
+                      <ThSpiegato key={`${c}f`} cosa="Rotte del forecast dello stesso giorno, per le stesse DS." da="file PROF next/same, pagina Rotte previste">Forecast</ThSpiegato>,
                       <ThSpiegato key={`${c}d`} cosa="Rotte meno forecast, in valore e in percentuale sul forecast." come="Rotte − forecast; % = differenza ÷ forecast.">Δ</ThSpiegato>,
                     ])}</tr>
                   </thead>
@@ -131,11 +131,11 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
   const recap = RECAP.filter((r) => (!r.perm || can(user, r.perm)) && (!r.superAdmin || user.superAdmin));
   const vai = (href: string, label: string) => recap.some((r) => r.href === href) ? <Link key={href} className="underline" href={href}>{label}</Link> : null;
   const tipi: { nome: string; guida: string; da: string; a: string; righe: number; usi: (React.ReactNode | null)[] }[] = [
-    { nome: "Pacchi, DNR e resi per station e giorno", guida: "spediti, consegnati, DNR, resi e rotte del portale, per station", da: gg(dati.stazione.da), a: gg(dati.stazione.a), righe: dati.stazione.righe, usi: [vai("/costo-pacco", "Costo per pacco"), vai("/presenze", "Presenze")] },
-    { nome: "Pacchi e DNR per driver e giorno", guida: "gli stessi numeri per driver (i nomi stanno solo nell'anagrafica dei driver)", da: gg(dati.driver.da), a: gg(dati.driver.a), righe: dati.driver.righe, usi: [vai("/costo-pacco/driver", "Driver"), vai("/costo-pacco", "Costo per pacco"), can(user, "presenze.view") ? <Link key="csv" className="underline" href="/presenze/archivio#csv-amazon">Scarica il CSV del mese</Link> : null] },
+    { nome: "Pacchi, DNR e resi per station e giorno", guida: "spediti, consegnati, DNR, resi e rotte del portale, per station", da: gg(dati.stazione.da), a: gg(dati.stazione.a), righe: dati.stazione.righe, usi: [vai("/costo-pacco", "Costo di un pacco Amazon"), vai("/presenze", "Presenze Amazon")] },
+    { nome: "Pacchi e DNR per driver e giorno", guida: "gli stessi numeri per driver (i nomi stanno solo nell'anagrafica dei driver)", da: gg(dati.driver.da), a: gg(dati.driver.a), righe: dati.driver.righe, usi: [vai("/costo-pacco/driver", "Driver"), vai("/costo-pacco", "Costo di un pacco Amazon"), can(user, "presenze.view") ? <Link key="csv" className="underline" href="/presenze/archivio#csv-amazon">Scarica il CSV del mese</Link> : null] },
     { nome: "Rotte per giorno", guida: "una riga per rotta: driver, stop, pacchi, durata (il portale le tiene 92 giorni)", da: gg(dati.rotte.da), a: gg(dati.rotte.a), righe: dati.rotte.righe, usi: [vai("#forecast", "Rotte contro forecast"), vai("/costo-pacco/qualita", "Dati del portale: tornano?")] },
     { nome: "Rotte di oggi (provvisorie)", guida: "le rotte del giorno lette dall'ultimo giro: si sostituiscono a ogni giro e spariscono quando arrivano quelle definitive", da: "oggi", a: dati.live.ultimo ? `giro delle ${quando(dati.live.ultimo).slice(-5)}` : "—", righe: dati.live.righe, usi: [vai("#forecast", "Rotte contro forecast")] },
-    ...dati.settimanali.map((x) => ({ nome: SETTIMANALI[x.fonte] ?? NOMI[x.fonte] ?? x.fonte, guida: /qualita|sicurezza/.test(x.fonte) ? "dato settimanale salvato così come lo dà il portale: lo mostra la pagina Qualità e sicurezza" : "dato settimanale che il giro non scarica più dal 17/12/2026: nessuna pagina lo usava (gli stessi pacchi ci sono già giorno per giorno). Le righe salvate fino ad allora restano", da: gg(x.da), a: gg(x.a), righe: x.righe, usi: [/qualita|sicurezza/.test(x.fonte) ? vai("/qualita-amazon", "Qualità e sicurezza") : "non più scaricato"] })),
+    ...dati.settimanali.map((x) => ({ nome: SETTIMANALI[x.fonte] ?? NOMI[x.fonte] ?? x.fonte, guida: /qualita|sicurezza/.test(x.fonte) ? "dato settimanale salvato così come lo dà il portale: lo mostra la pagina Come ci giudica Amazon" : "dato settimanale che il giro non scarica più dal 17/12/2026: nessuna pagina lo usava (gli stessi pacchi ci sono già giorno per giorno). Le righe salvate fino ad allora restano", da: gg(x.da), a: gg(x.a), righe: x.righe, usi: [/qualita|sicurezza/.test(x.fonte) ? vai("/qualita-amazon", "Come ci giudica Amazon") : "non più scaricato"] })),
     { nome: "Rotte e km pagati (Harmony)", guida: "una riga per rotta pagata: tipo, km pagati da Amazon, pacchi e se è provvisoria; dallo ZIP settimanale di Harmony, scaricato dal giro o caricato a mano in questa pagina", da: gg(har.da), a: gg(har.a), righe: har.righe, usi: [vai("#harmony", "Rotte e km pagati")] },
     { nome: "Fatture", guida: `l'ultima fattura del registro${dati.fatture.inRevisione ? `; sul portale ${dati.fatture.inRevisione} in revisione da Amazon al ${gg(dati.fatture.revisioneAl)} (non si importano finché non sono definitive)` : ""}`, da: dati.fatture.ultima ?? "—", a: gg(dati.fatture.finoAl), righe: 0, usi: [vai("/fatture-amazon/registro", "Fatture"), vai("/fatture-amazon/fatturato", "Fatturato"), vai("/fatture-amazon/contestare", "Rotte da contestare")] },
   ];
@@ -162,7 +162,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
         <li>Apri il portale: <a className="font-semibold underline" href={`${PORTALE}/performance`} target="_blank" rel="noopener noreferrer">logistics.amazon.it</a> e fai il login come sempre (password e 2FA solo lì).</li>
         <li>Sulla pagina del portale premi il preferito <b>«FleetDSP – Giro portale»</b>: si apre una finestra del sito con la barra di avanzamento. Tieni aperte tutte e due finché non dice «Giro finito».</li>
       </ol>
-      <p className="mb-3 text-ink-muted">Non c&apos;è altro da fare né da scegliere: cosa leggere lo decide il sito. Le fatture nuove le trovi poi in Fatture → Importa, riquadro «Arrivate dal giro del portale» (i PDF vanno da soli in archivio); il CSV dei driver di qualsiasi mese si scarica da Presenze → Archivio file.</p>
+      <p className="mb-3 text-ink-muted">Non c&apos;è altro da fare né da scegliere: cosa leggere lo decide il sito. Le fatture nuove le trovi poi in Fatture → Importa, riquadro «Arrivate dal giro del portale» (i PDF vanno da soli in archivio); il CSV dei driver di qualsiasi mese si scarica da Presenze Amazon → Archivio file.</p>
       <Segnalibro />
       <div className="mt-3">
         <Esplodi dentro id="telefono" titolo="Fare il giro dal telefono" riassunto="Stesso preferito: sul telefono il giro gira in un riquadro sopra la pagina di Amazon, in una scheda sola">
@@ -186,7 +186,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
   );
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/portale-amazon" title="Dati Amazon" subtitle="Il giro del portale di ogni giorno, le rotte contro il forecast e tutto quello che il sito prende da Amazon." />
+      <PageHeader pagina="/portale-amazon" title="Rotte fatte" subtitle="Il giro del portale di ogni giorno, le rotte contro il forecast e tutto quello che il sito prende da Amazon." />
 
       <section id="giro" className="card scroll-mt-20 p-4 text-sm md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Il giro di oggi è fatto?<Guida
@@ -214,7 +214,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
       <section id="forecast" className="card scroll-mt-20 p-4 md:p-5">
         <h2 id="rotte-forecast" className="mb-1 scroll-mt-4 text-[19px] font-semibold">{rf.inCorso ? "Rotte di questa settimana contro il forecast" : `Rotte della settimana ${rf.settimana} contro il forecast`}<Guida
           cosa="Quante rotte Amazon ci ha dato questa settimana (domenica-sabato) rispetto al forecast, solo nei giorni per cui le rotte sono già scaricate: mele con mele."
-          da="Una fonte sola per ogni giorno e DS: le rotte che Amazon paga secondo Harmony (Rotte e km pagati, più sotto) dove ci sono già; dove mancano, le rotte eseguite lette dal giro di ogni giorno. Forecast: i file PROF next/same caricati in Forecast."
+          da="Una fonte sola per ogni giorno e DS: le rotte che Amazon paga secondo Harmony (Rotte e km pagati, più sotto) dove ci sono già; dove mancano, le rotte eseguite lette dal giro di ogni giorno. Forecast: i file PROF next/same caricati in Rotte previste."
           come={`Per ogni DS entrano solo i giorni chiusi (fino a ieri) con le rotte scaricate, e il forecast degli stessi giorni. Le rotte si contano come le paga Amazon: next day = rotte a blocco pieno con più di ${soglia} pacchi consegnati; SWA/Micro = i ritiri MFN (ogni rotta: i pickup non consegnano pacchi) più la micro cargo di DLO4 (cargo bike, 2 blocchi = 1 rotta, e Micro Oversize), che ha una tariffa sua e sta fuori dalle next; same day = ciclo del mattino più il maggiore dei due cicli del pomeriggio (A + max(B, C), come fatture e forecast). Tipi come nel file forecast. Verificato sulle fatture: stesse rotte o quasi. Forecast: ultima versione per DS e giorno, come nella pagina Forecast. Oggi sta a parte: le rotte di metà giornata sono provvisorie.`}
           perche="Per sapere se Amazon ci dà più o meno rotte del previsto senza aspettare le fatture, e senza falsi allarmi nei giorni non ancora scaricati." /></h2>
         <div className="mb-2 flex flex-wrap gap-2 text-sm print:hidden">
@@ -245,7 +245,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
                       <ThSpiegato rowSpan={2} cosa="Da dove vengono le rotte della DS e, nei giorni di Harmony, quante ne ha viste il giro." come="Harmony = rotte che Amazon paga, contate come la fattura. Giro = rotte eseguite, contate con la regola dei pacchi. Eseguite più delle pagate = rotte fatte e non (ancora) pagate: di solito SWA chieste e non ancora entrate." da="Rotte e km pagati (Harmony) e rotte del giro">Fonte</ThSpiegato></tr>
                     <tr>{[...CATEGORIE, "tutte" as const].flatMap((c) => [
                       <ThSpiegato key={`${c}r`} cosa={`Rotte ${c === "tutte" ? "di tutti i tipi" : NOMI_CATEGORIA[c]} date da Amazon nei giorni confrontati della DS.`} come={c === "mfn" ? "Ogni ritiro MFN (SWA) con un driver, più la micro cargo di DLO4: cargo bike, 2 blocchi = 1 rotta, e Micro Oversize." : c === "tutte" ? "Somma dei tre tipi." : c === "same" ? "Ciclo del mattino + il maggiore dei cicli del pomeriggio (A + max(B, C))." : `Rotte con più di ${soglia} pacchi consegnati; cargo bike 2 blocchi = 1 rotta.`} da="portale Amazon, rotte">Rotte</ThSpiegato>,
-                      <ThSpiegato key={`${c}f`} cosa="Rotte del forecast negli stessi giorni." da="file PROF next/same, pagina Forecast">Forecast</ThSpiegato>,
+                      <ThSpiegato key={`${c}f`} cosa="Rotte del forecast negli stessi giorni." da="file PROF next/same, pagina Rotte previste">Forecast</ThSpiegato>,
                       <ThSpiegato key={`${c}d`} cosa="Rotte meno forecast, in valore e in percentuale sul forecast." come="Rotte − forecast; % = differenza ÷ forecast.">Δ</ThSpiegato>,
                     ])}</tr>
                   </thead>
@@ -321,7 +321,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
               </div>
             </details>
           </>
-        ) : <p className="text-sm text-ink-muted">{rf.totale.mancanti.length ? "Le rotte di questa settimana non sono ancora scaricate: fate il giro." : <>Nessun forecast per questa settimana: caricalo in <Link className="underline" href="/fatture-amazon/forecast">Forecast</Link>.</>}</p>}
+        ) : <p className="text-sm text-ink-muted">{rf.totale.mancanti.length ? "Le rotte di questa settimana non sono ancora scaricate: fate il giro." : <>Nessun forecast per questa settimana: caricalo in <Link className="underline" href="/fatture-amazon/forecast">Rotte previste</Link>.</>}</p>}
         {rf.oggi && (
           <p className="mt-3 text-sm"><b>Oggi, {giorno(rf.oggi.data)}</b> <span className="text-ink-muted">(giro delle {quando(rf.ultimoLive!).slice(-5)}, provvisorio, fuori dal totale)</span>: {(() => {
             const senza = rf.oggi.perStazione.reduce((t, x) => t + (x.daAssegnare ?? 0), 0), r = rf.oggi.perStazione.reduce((t, x) => t + x.rotte.next + x.rotte.same + x.rotte.mfn, 0), f = rf.oggi.perStazione.reduce((t, x) => t + x.forecast.next + x.forecast.same + x.forecast.mfn, 0);
@@ -332,12 +332,12 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
       </section>
 
       {peak && (
-        <Esplodi id="incentivi" titolo="Incentivi Peak di questa settimana" aperto={!!peak.kpi.righeDaContestare}
+        <Esplodi id="incentivi" titolo="Premi di Natale (incentivi Peak) di questa settimana" aperto={!!peak.kpi.righeDaContestare}
           riassunto={<>{livelliOra.length ? `Vicine a un cambio di livello: ${livelliOra.map((l) => l.chiave).join(", ")}` : "Nessuna DS vicina a un cambio di livello"}{peak.kpi.righeDaContestare ? <span className="text-danger"> · {peak.kpi.daContestare.toLocaleString("it-IT")} € da contestare</span> : null}</>}>
           <div className="text-sm">
           <p className="mb-2 text-ink-muted">Dove poche rotte in più o in meno cambiano il livello.<Guida
             cosa="Dove la settimana in corso è a poche rotte da un cambio di livello del P2, e cosa resta da contestare."
-            da="La pagina Incentivi Peak: rotte di fatture, Harmony e giro fino a ieri, forecast per i giorni dopo."
+            da="La pagina Premi di Natale da Amazon: rotte di fatture, Harmony e giro fino a ieri, forecast per i giorni dopo."
             come="Livello = media di rotte al giorno sopra la baseline, arrotondata; il valore è circa incrementali × prezzo del livello nuovo − P2 di oggi (CR 100%)."
             perche="Accettare o rifiutare rotte extra, o coprire un buco, in queste DS vale migliaia di euro." /></p>
           {livelliOra.length ? (
@@ -345,7 +345,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
               <li key={l.chiave}><b>{l.chiave}</b>, livello {l.livello}: {l.su !== null && l.su <= 10 ? <>con <b>{l.su}</b> rotte in più sale al {l.livello + 1} (circa {l.valoreSu !== null ? `+${l.valoreSu.toLocaleString("it-IT")} €` : "—"})</> : null}{l.su !== null && l.su <= 10 && l.giu !== null && l.giu <= 10 ? "; " : null}{l.giu !== null && l.giu <= 10 ? <span className="text-warn">perdendo <b>{l.giu}</b> rotte scende al {l.livello - 1} (circa {l.valoreGiu !== null ? `${l.valoreGiu.toLocaleString("it-IT")} €` : "—"})</span> : null}</li>
             ))}</ul>
           ) : <p className="text-ink-muted">Nessuna DS a meno di 10 rotte da un cambio di livello questa settimana.</p>}
-          <p className="mt-2">{peak.kpi.righeDaContestare ? <span className="text-danger">{peak.kpi.daContestare.toLocaleString("it-IT")} € da contestare{peak.kpi.primaScadenza ? ` entro il ${peak.kpi.primaScadenza.split("-").reverse().join("/")}` : ""}. </span> : null}<Link className="underline" href="/incentivi-peak">Apri Incentivi Peak</Link></p>
+          <p className="mt-2">{peak.kpi.righeDaContestare ? <span className="text-danger">{peak.kpi.daContestare.toLocaleString("it-IT")} € da contestare{peak.kpi.primaScadenza ? ` entro il ${peak.kpi.primaScadenza.split("-").reverse().join("/")}` : ""}. </span> : null}<Link className="underline" href="/incentivi-peak">Apri Premi di Natale da Amazon</Link></p>
           </div>
         </Esplodi>
       )}
@@ -447,7 +447,7 @@ export default async function PortaleAmazonPage({ searchParams }: { searchParams
       <Esplodi titolo="Cosa c'è nel sito" riassunto={riassuntoDati({ pacchi: gg(dati.stazione.a), rotte: gg(dati.rotte.a), fatturate: gg(ultimoFatturato(fatturato)) })}>
         <p className="mb-2 text-sm text-ink-muted">Per ogni dato del portale, da quando a quando è salvato e quali pagine lo usano.<Guida
           cosa="Per ogni dato del portale Amazon: da quando a quando è salvato nel sito e quali pagine lo usano."
-          da="Le tabelle riempite dal giro del portale (e dal file dell'estrattore del 9/12): le stesse che leggono Costo per pacco, Presenze, Fatture e il confronto con il forecast."
+          da="Le tabelle riempite dal giro del portale (e dal file dell'estrattore del 9/12): le stesse che leggono il costo per pacco, le presenze, le fatture e il confronto con il forecast."
           come="Dal e Al = primo e ultimo giorno (o settimana Amazon) salvato; righe = quante righe ci sono. Per le fatture: l'ultima del registro e fino a che giorno copre."
           perche="Per vedere in un colpo d'occhio se manca qualcosa, senza aprire le pagine una per una." /></p>
         <div className="overflow-x-auto">

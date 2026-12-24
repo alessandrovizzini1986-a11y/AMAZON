@@ -61,15 +61,15 @@ export const gma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(
  * mandato e file del giorno di GLS entro 3 giorni lavorativi, Report ore di Adecco entro 5 settimane come l'ADIT.
  */
 export const DOMINI: Dominio[] = [
-  { id: "presenze-sic", nome: "Presenze SIC (tracking)", gruppo: "Persone", ruolo: "Operations della station, poi Fine mese in Presenze", href: "/presenze/fine-mese", tipo: "mese",
+  { id: "presenze-sic", nome: "Presenze SIC (tracking)", gruppo: "Persone", ruolo: "Operations della station, poi Fine mese in Presenze Amazon", href: "/presenze/fine-mese", tipo: "mese",
     mese: "mese di lavoro", scadenza: (m) => giornoDel(meseSpostato(m, 1), 5), regola: "entro il 5 del mese dopo; dal 20 del mese in corso è giallo, perché serve alla stima di metà mese",
-    blocca: ["stima del costo SIC del mese (Costi)", "personale del mese nel Conto economico e nel Cruscotto", "saldi di ferie e permessi prima della busta"] },
-  { id: "presenze-std", nome: "Presenze STD (tracking)", gruppo: "Persone", ruolo: "Operations della station, poi Fine mese in Presenze", href: "/presenze/fine-mese", tipo: "mese",
+    blocca: ["stima del costo SIC del mese (Costo del personale Amazon)", "personale del mese in «Quanto ci resta» e nel Cruscotto", "saldi di ferie e permessi prima della busta"] },
+  { id: "presenze-std", nome: "Presenze STD (tracking)", gruppo: "Persone", ruolo: "Operations della station, poi Fine mese in Presenze Amazon", href: "/presenze/fine-mese", tipo: "mese",
     mese: "mese di lavoro", scadenza: (m) => giornoDel(meseSpostato(m, 1), 5), regola: "entro il 5 del mese dopo; dal 20 del mese in corso è giallo, perché serve alla stima di metà mese",
-    blocca: ["stima del costo STD del mese (Costi)", "confronto con le ore pagate da Adecco", "personale del mese nel Conto economico e nel Cruscotto"] },
-  { id: "presenze-gls", nome: "Presenze GLS (Castel Maggiore)", gruppo: "Persone", ruolo: "Chi segue GLS, in Costi GLS", href: "/costi/gls", tipo: "mese",
-    mese: "mese di lavoro (costi GLS salvati nel mese dopo)", scadenza: (m) => giornoDel(meseSpostato(m, 1), 5), regola: "entro il 5 del mese dopo, come il tracking: c'è quando in Costi GLS sono salvati i costi del mese dopo, che si fanno dalle presenze di questo",
-    blocca: ["costi GLS del mese dopo", "fattura open book GLS stimata", "GLS nel Conto economico"] },
+    blocca: ["stima del costo STD del mese (Costo del personale Amazon)", "confronto con le ore pagate da Adecco", "personale del mese in «Quanto ci resta» e nel Cruscotto"] },
+  { id: "presenze-gls", nome: "Presenze GLS (Castel Maggiore)", gruppo: "Persone", ruolo: "Chi segue GLS, in Costo del personale GLS", href: "/costi/gls", tipo: "mese",
+    mese: "mese di lavoro (costi GLS salvati nel mese dopo)", scadenza: (m) => giornoDel(meseSpostato(m, 1), 5), regola: "entro il 5 del mese dopo, come il tracking: c'è quando in Costo del personale GLS sono salvati i costi del mese dopo, che si fanno dalle presenze di questo",
+    blocca: ["costi GLS del mese dopo", "fattura open book GLS stimata", "GLS in «Quanto ci resta»"] },
   { id: "buste-sic", nome: "Buste paga SIC", gruppo: "Persone", ruolo: "Sessione di Claude, dai PDF del titolare", href: "/personale-buste/archivio?vista=persone", tipo: "mese",
     mese: "mese della busta", scadenza: (m) => giornoDel(meseSpostato(m, 1), 27), regola: "entro il 27 del mese dopo",
     blocca: ["costo per rotta dei SIC", "controlli sulle buste", "saldi di ferie, ROL ed ex festività", "case dei lavoratori per la telematica (DER2 e GLS)"] },
@@ -80,10 +80,10 @@ export const DOMINI: Dominio[] = [
   // 22/12/2026 («porta la soglia a 8 giorni»; prima 4): è la stessa soglia oltre cui «chi è in malattia oggi» non si può più dire
   { id: "certificati", nome: "Certificati di malattia", gruppo: "Persone", ruolo: "Titolare (file «Malattie» dell'azienda)", href: "/personale-assenze/certificati#carica", tipo: "giorno", ritardo: 8,
     mese: "giorni di rilascio dei certificati", regola: "ogni giorno entro 8 giorni: il file arriva una volta a settimana",
-    blocca: ["chi è in malattia oggi (Persone per le rotte)", "tracking contro certificati, prima di Fine mese", "controllo della carenza di malattia con i certificati"] },
+    blocca: ["chi è in malattia oggi (Autisti e contratti in scadenza)", "tracking contro certificati, prima di Fine mese", "controllo della carenza di malattia con i certificati"] },
   { id: "fatturato", nome: "Fatture Amazon", gruppo: "Soldi", ruolo: "Ufficio (Importa PDF) o giro del portale", href: "/fatture-amazon/importa", tipo: "giorno", ritardo: 7,
     mese: "giorni di servizio del mese", regola: "ogni giorno entro 7 giorni",
-    blocca: ["fatturato e rotte (Cruscotto, Fatturato)", "ricavi del Conto economico", "rimborso carburante", "ricavo per pacco"] },
+    blocca: ["fatturato e rotte (Cruscotto, Fatturato)", "ricavi di «Quanto ci resta»", "rimborso carburante", "ricavo per pacco"] },
   { id: "portale", nome: "Portale Amazon (pacchi e rotte)", gruppo: "Soldi", ruolo: "Giro del portale delle 14", href: "/portale-amazon", tipo: "giorno", ritardo: 3,
     mese: "giorni del mese", regola: "ogni giorno entro 3 giorni (il giro si fa ogni giorno alle 14)",
     blocca: ["costo, ricavo e margine per pacco", "DNR dei driver", "rotte contro forecast"] },
@@ -101,10 +101,10 @@ export const DOMINI: Dominio[] = [
     // il file Q8 arriva una volta al mese: tutto il mese entro il 7 del mese dopo (titolare 15/12/2026: «un rosso permanente non è un allarme»)
     scadenza: (m) => giornoDel(meseSpostato(m, 1), 7),
     mese: "giorni del mese", regola: "tutto il mese entro il 7 del mese dopo (il file arriva una volta al mese)",
-    blocca: ["carburante lordo e netto per rotta (Cruscotto)", "carburante nel Conto economico", "Carburante e km"] },
+    blocca: ["carburante lordo e netto per rotta (Cruscotto)", "carburante in «Quanto ci resta»", "Gasolio: spesa e rimborso"] },
   { id: "pedaggi", nome: "Telepass (pedaggi e Area C)", gruppo: "Mezzi", ruolo: "Ufficio (CSV Telepass)", href: "/carburante-telepass/telepass", tipo: "mese",
     mese: "mese dei passaggi", scadenza: (m) => ultimoGiorno(meseSpostato(m, 1)), regola: "entro la fine del mese dopo",
-    blocca: ["pedaggi e parcheggi nel Conto economico", "Rimborsi"] },
+    blocca: ["pedaggi e parcheggi in «Quanto ci resta»", "Rimborsi"] },
   { id: "telematica", nome: "Telematica dei furgoni", gruppo: "Mezzi", ruolo: "Automatica, ogni notte", href: "/telematica/mese#scarico", tipo: "giorno", ritardo: 2,
     mese: "giorni del mese", regola: "ogni giorno entro 2 giorni: si scarica da sola",
     blocca: ["furgoni la notte a casa", "giornata di consegna", "km e rifornimenti visti dai furgoni"] },
@@ -113,21 +113,21 @@ export const DOMINI: Dominio[] = [
     blocca: ["costi veri del personale e dei furgoni per rotta (Cruscotto): dove manca vale la stima", "Rimborsi con i costi registrati"] },
   { id: "adit", nome: "ADIT (fattura Adecco)", gruppo: "Soldi", ruolo: "Titolare (mail di Adecco)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di competenza", scadenza: (m) => giornoSpostato(ultimoGiorno(m), 35), regola: "entro 5 settimane dalla fine del mese",
-    blocca: ["costo vero degli STD (Costo del personale → Consuntivo)", "costo per pacco degli STD"] },
+    blocca: ["costo vero degli STD (Costo del personale Amazon → Consuntivo)", "costo per pacco degli STD"] },
   { id: "ore-adecco", nome: "Report ore di Adecco", gruppo: "Soldi", ruolo: "Titolare (mail di Adecco)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di lavoro", scadenza: (m) => giornoSpostato(ultimoGiorno(m), 35), regola: "entro 5 settimane dalla fine del mese, come l'ADIT: arriva nella stessa mail",
     blocca: ["confronto tra le ore pagate da Adecco e il tracking (Fine mese e Buste paga)", "costo per pacco degli STD nei mesi senza ADIT"] },
   { id: "payroll", nome: "Payroll Amazon (Costi del personale PS)", gruppo: "Soldi", ruolo: "Titolare (report payroll)", href: "/costi/consuntivo", tipo: "mese",
     mese: "mese di paga", scadenza: (m) => giornoDel(meseSpostato(m, 2), 10), regola: "entro il 10 del secondo mese dopo",
     blocca: ["costo vero dei SIC", "costo della malattia", "costo per rotta nei mesi senza busta"] },
-  // GLS (titolare 24/12/2026): giorno per giorno con le stesse caselle di File GLS (`caselleDeiGiorni`), quindi senza le stampe
+  // GLS (titolare 24/12/2026): giorno per giorno con le stesse caselle di «Carica i file GLS» (`caselleDeiGiorni`), quindi senza le stampe
   // del sabato e senza i file segnati «non c'è». La cella la fa `cellaFileGls`, non `cellaGiorni`.
   { id: "mandati-gls", nome: "Mandati GLS", gruppo: "Soldi", ruolo: "Chi carica i file di GLS", href: "/gls/file#manca", tipo: "giorno",
     mese: "giorni del mese", regola: "ogni giorno entro 3 giorni lavorativi (da lunedì a sabato, senza i festivi); si conta dal 1° dicembre 2026",
-    blocca: ["rotte e pacchi del controllo giornaliero di GLS", "costo di una rotta e di un pacco di GLS"] },
+    blocca: ["rotte e pacchi di «Com'è andata GLS»", "costo di una rotta e di un pacco di GLS"] },
   { id: "file-gls", nome: "File del giorno di GLS", gruppo: "Soldi", ruolo: "Chi carica i file di GLS", href: "/gls/file#manca", tipo: "giorno",
     mese: "giorni del mese", regola: "ogni giorno entro 3 giorni lavorativi (da lunedì a sabato, senza i festivi), per consegne, ritiri con l'orario, pannello, log e report; il sabato le stampe di consegne e ritiri non si aspettano; si conta dal 1° dicembre 2026",
-    blocca: ["giornata tipo dell'autista di GLS", "divisione per mezzo del controllo giornaliero di GLS"] },
+    blocca: ["giornata tipo dell'autista di GLS", "divisione per mezzo in «Com'è andata GLS»"] },
 ];
 
 export const DOMINIO = Object.fromEntries(DOMINI.map((d) => [d.id, d])) as Record<IdDominio, Dominio>;
@@ -141,7 +141,7 @@ export function cellaMese(d: Dominio, mese: string, oggi: string, presente: bool
   const tracking = d.id === "presenze-sic" || d.id === "presenze-std";
   if (tracking && mese === meseDi(oggi) && Number(oggi.slice(8, 10)) >= 20) {
     return opz.fileCaricato
-      ? { stato: "parziale", finoAl: null, scadenza, nota: `file del tracking caricato in Presenze; il Fine mese si fa entro il ${gma(scadenza)}` }
+      ? { stato: "parziale", finoAl: null, scadenza, nota: `file del tracking caricato in Presenze Amazon; il Fine mese si fa entro il ${gma(scadenza)}` }
       : { stato: "utile", finoAl: null, scadenza, nota: `atteso entro il ${gma(scadenza)}, ma già utile per la stima di metà mese` };
   }
   return { stato: "atteso", finoAl: null, scadenza, nota: `atteso entro il ${gma(scadenza)}` };

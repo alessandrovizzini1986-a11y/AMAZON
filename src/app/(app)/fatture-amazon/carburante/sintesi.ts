@@ -39,7 +39,7 @@ export function vistaCarburante(c: CarburanteKm, senzaQ8: string[], fileFinoAl: 
   return { mese: c.mese, righe, totale: senzaQ8.length || !c.taglioMax ? vuota(c.totale) : c.totale, settimane };
 }
 
-/** La risposta in testa a Carburante e km: il rimborso copre la spesa Q8? `station` = la sola station che la pagina mostra. */
+/** La risposta in testa a «Gasolio: spesa e rimborso»: il rimborso copre la spesa Q8? `station` = la sola station che la pagina mostra. */
 export function rispostaCarburante(c: CarburanteKm, senzaQ8: string[], station: string | null, fineMese: string, nonLetto: string | null = null): { stato: "si" | "no" | "non-so"; testo: string } {
   const dove = `${station ? `a ${station}, ` : ""}${aMese(c.mese)}`;
   if (nonLetto) return { stato: "non-so", testo: `Non te lo so dire: non riesco a leggere ${nonLetto}. Ricarica la pagina tra poco.` };

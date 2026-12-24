@@ -45,7 +45,7 @@ export default async function CarburanteTelepassPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Soldi · Telepass, fuel card e Area C"
+        pagina="/carburante-telepass"
         title="Stato del mese: Telepass e carburante"
       />
       <p className="-mt-4 text-[19px] font-semibold leading-snug">{frase}</p>

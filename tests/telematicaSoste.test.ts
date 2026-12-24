@@ -276,11 +276,11 @@ describe("soste del giro: chi le vede e dove stanno", () => {
     expect(readFileSync("src/app/(app)/telematica/soste/page.tsx", "utf8")).toMatch(/SosteGiroPage[^\n]*\n\s*await requireSuperAdmin\(\);/);
     expect(readFileSync("src/app/(app)/telematica/soste/actions.ts", "utf8")).toMatch(/segnaSosta[^\n]*\n\s*const user = await requireSuperAdmin\(\);/);
   });
-  it("scheda della Telematica subito dopo «A casa», e si trova cercandola", () => {
+  it("scheda di «Dove sono i furgoni» subito dopo «A casa», e si trova cercandola", () => {
     const s = schedeSezione("ADMIN", [], "telematica").map((v) => v.short ?? v.label);
     expect(s.indexOf("Soste del giro")).toBe(s.indexOf("A casa") + 1);
     expect(cercaPagine("soste del giro", pagineCercabili("ADMIN"))[0].href).toBe("/telematica/soste");
-    expect(scrittaSopra("/telematica/soste")).toContain("Telematica"); expect(nomeAzione("telematica.sosta")).toBe("Telematica: sosta del giro");
+    expect(scrittaSopra("/telematica/soste")).toBe("Mezzi · Dove sono i furgoni"); expect(nomeAzione("telematica.sosta")).toBe("Telematica: sosta del giro");
   });
   it("le soglie in Configurazione sono quelle delle regole", () => {
     for (const k of ["casaMinuti", "casaMetri", "lungaMinuti"] as const) expect(Number(CONFIG_DEFAULTS[`telematica.soste.${k}`].value), k).toBe(SOGLIE_SOSTE[k]);

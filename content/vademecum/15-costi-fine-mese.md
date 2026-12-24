@@ -5,7 +5,7 @@ category: "Soldi"
 updated: "2026-12-24"
 ---
 
-A fine mese il sito stima quanto costa il personale delle sette station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), prima che arrivino le fatture. Si fa tutto nella sezione **Costo del personale**. A metà mese c'è anche la stima parziale, con GLS: è il primo capitolo qui sotto.
+A fine mese il sito stima quanto costa il personale delle sette station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), prima che arrivino le fatture. Si fa tutto nella sezione **Costo del personale Amazon**. A metà mese c'è anche la stima parziale, con GLS: è il primo capitolo qui sotto.
 
 Le popolazioni sono due:
 
@@ -22,12 +22,12 @@ Il **terzo lunedì del mese**, dopo la [Verifica tracking](/vademecum/13-presenz
 
 | File | Dove si trova |
 |---|---|
-| Tracking SIC e STD delle 7 station, già verificati | Sono già nell'archivio se tu o un collega avete fatto la Verifica tracking. Se ne manca uno si carica in [Presenze → Archivio file](/presenze/archivio) |
+| Tracking SIC e STD delle 7 station, già verificati | Sono già nell'archivio se tu o un collega avete fatto la Verifica tracking. Se ne manca uno si carica in [Presenze Amazon → Archivio file](/presenze/archivio) |
 | Presenze GLS del mese, **solo il file Delivery** | `Adecco › IT_ADECCO-Outsourcing_OPS-Industrial-Logistic - GLS - CASTEL MAGGIORE › 04-PRESENZE`, file `GLS Castel Maggiore - Presenze MESE_ANNO_Delivery` |
 
 **I passi**
 
-1. Scegli il **mese** e guarda il riquadro **Cosa serve**: deve dire «Tracking 14 su 14» (7 SIC e 7 STD). Se ne manca uno dice quale, con il collegamento a Presenze → Archivio file: quando torni, la pagina rilegge l'archivio da sola.
+1. Scegli il **mese** e guarda il riquadro **Cosa serve**: deve dire «Tracking 14 su 14» (7 SIC e 7 STD). Se ne manca uno dice quale, con il collegamento a Presenze Amazon → Archivio file: quando torni, la pagina rilegge l'archivio da sola.
 2. Trascina il file **presenze GLS Delivery**. Se qualcuno l'ha già caricato e puoi vederlo, si apre da solo: controlla la data. Il file Magazzino viene rifiutato: per ora non serve.
 3. In **Stima fino al giorno** scrivi l'ultimo giorno che i tracking coprono per intero, di solito la domenica appena passata. Non la data di oggi.
 4. Premi **Calcola la stima**. Escono i tre totali (Amazon SIC, Amazon STD, GLS) e le ore per station. Se compare **Stima incompleta**, manca un file: aggiungilo e ricalcola.
@@ -58,7 +58,7 @@ Per impararlo passo per passo c'è il corso **La stima di metà mese** in [Corsi
 ### Il giorno di chiusura ([/costi/fine-mese](/costi/fine-mese))
 
 1. Scegli il **mese di competenza** e guarda il **semaforo**:
-   - i 14 tracking del mese (7 STD e 7 SIC) nell'archivio, gli stessi del modulo Presenze (arrivano anche quelli caricati da un altro PC): se ne mancano, il semaforo dice quali e ti porta a [Presenze → Archivio file](/presenze/archivio), dove si caricano. Quando torni la pagina rilegge l'archivio da sola;
+   - i 14 tracking del mese (7 STD e 7 SIC) nell'archivio, gli stessi del modulo Presenze (arrivano anche quelli caricati da un altro PC): se ne mancano, il semaforo dice quali e ti porta a [Presenze Amazon → Archivio file](/presenze/archivio), dove si caricano. Quando torni la pagina rilegge l'archivio da sola;
    - il controllo Zucchetti di fine mese fatto;
    - l'anagrafica CDL con al massimo 3 mesi;
    - l'ADIT del mese prima caricato, da cui si prendono le tariffe STD.
@@ -97,11 +97,11 @@ Per impararlo passo per passo c'è il corso **La stima di metà mese** in [Corsi
   - i **coefficienti con storico**;
   - i **festivi**: nazionali, 24/12 e 31/12, e il patrono di ogni station.
 
-### GLS Castel Maggiore ([/costi/gls](/costi/gls))
+### GLS Castel Maggiore ([/costi/gls](/costi/gls), GLS → Costo del personale GLS)
 
 L'appalto GLS (CDC **5565**) è **open book**: ogni mese si fatturano a GLS i costi del mese prima più le percentuali del contratto. Le ore non vengono dai tracking ma dal **file presenze di Castel Maggiore** compilato in sede.
 
-1. Trascina insieme nella scheda **GLS**: le presenze di Castel Maggiore del **mese** e del **mese prima** e il **DB_CDL_base** (il sito legge il foglio **SIC GLS BO**). Il **Costi del personale** del mese non va trascinato qui: si carica in [Consuntivo](/costi/consuntivo), che salva anche la parte GLS. Le presenze già caricate da qualcuno (qui, in Presenze GLS o in Metà mese) si aprono da sole, se puoi vederle: la pagina dice chi le ha caricate e quando. Se il file si ferma prima della fine del mese (per esempio quello della stima di metà mese) lo dice: i costi uscirebbero più bassi del vero, e va trascinato quello completo. Il sito riconosce i file dal contenuto; quelli che trascini restano 90 giorni nell'archivio del sito, dove li vedono chi li ha caricati, il titolare e chi sceglie lui. Se un mese il Costi del personale non è stato caricato in Consuntivo, si può ancora trascinare qui: la parte GLS si conserva per il mese della pagina, e se il nome del file non dice il mese, o ne dice un altro, il sito te lo chiede prima.
+1. Trascina insieme nella pagina: le presenze di Castel Maggiore del **mese** e del **mese prima** e il **DB_CDL_base** (il sito legge il foglio **SIC GLS BO**). Il **Costi del personale** del mese non va trascinato qui: si carica in [Consuntivo](/costi/consuntivo), che salva anche la parte GLS. Le presenze già caricate da qualcuno (qui, in Presenze GLS o in Metà mese) si aprono da sole, se puoi vederle: la pagina dice chi le ha caricate e quando. Se il file si ferma prima della fine del mese (per esempio quello della stima di metà mese) lo dice: i costi uscirebbero più bassi del vero, e va trascinato quello completo. Il sito riconosce i file dal contenuto; quelli che trascini restano 90 giorni nell'archivio del sito, dove li vedono chi li ha caricati, il titolare e chi sceglie lui. Se un mese il Costi del personale non è stato caricato in Consuntivo, si può ancora trascinare qui: la parte GLS si conserva per il mese della pagina, e se il nome del file non dice il mese, o ne dice un altro, il sito te lo chiede prima.
 2. **Busta SIC pagata il 27**: CDL dei SIC attivi nel mese + variabili del mese prima (trasferte, straordinari, festività non godute, malattia netta della carenza, assenze non pagate, ferie/ROL/ExF godute). Stesse regole e parametri di Amazon. Su settembre 2026 la stima (circa 297.900 €) era a +2,2 % dal payroll vero (291.633 €). La trasferta GLS è 25 € al giorno, anche la domenica (che non si lavora). Se il payroll del mese c'è, nel F.O. va la busta vera.
 3. **STD**: ore degli STD del file presenze × tariffe ADIT (oggi quelle Amazon, finché il sito non legge anche il CDC 5565 dell'ADIT).
 4. Scarica i fogli **MM_AA** e **MMAA_ft** per il file **GLS_Costi_F.O.** e il foglio **GLS_MMM_AA** per **Stima_Costo_personale**, e spostali nei tuoi file con *Sposta o copia*.

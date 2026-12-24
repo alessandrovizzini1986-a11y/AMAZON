@@ -13,7 +13,7 @@ import { pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-export const metadata = { title: "File GLS — FleetDSP" };
+export const metadata = { title: "Carica i file GLS — FleetDSP" };
 
 const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -33,11 +33,11 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
   const s = await statoFileGls(mese, oggi);
   const conBuchi = s.giorni.filter((g) => g.manca.length).reverse();
   const nomeMese = etichettaMese(mese).toLowerCase();
-  const pulsanti = pulsantiGls(user, [...(user.superAdmin ? [{ href: "/costi/gls/mandati", nome: "Mandati GLS: rotte e volumi" }] : []), { href: "/presenze/gls", nome: "Verifica presenze GLS" }]);
+  const pulsanti = pulsantiGls(user, [...(user.superAdmin ? [{ href: "/costi/gls/mandati", nome: "Penali e mandati GLS" }] : []), { href: "/presenze/gls", nome: "Presenze GLS" }]);
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/gls/file" title="File GLS"
+      <PageHeader pagina="/gls/file" title="Carica i file GLS"
         subtitle="Ogni giorno il deposito di Castel Maggiore produce sei file: mandato, consegne, due stampe dei ritiri, log e report. Qui si vede quali mancano e si caricano. Il sito li riconosce da quello che c'è dentro e ne tiene l'originale." />
       <div className="flex flex-wrap items-end gap-3">
         <SelettoreMese value={mese} href="/gls/file" da="2026-01" mesiAvanti={0} ricorda={false} />
@@ -58,7 +58,7 @@ export default async function FileGlsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section id="manca" className="card scroll-mt-28 p-4 md:p-5">
-        <h2 className="mb-1 text-[19px] font-semibold">Che cosa manca a {nomeMese}<Guida cosa="Per ogni giorno lavorato fino a ieri, quali dei sei file ci sono e quali no." da="I file caricati qui sopra." come={`Si guardano i giorni da lunedì a venerdì, senza i festivi, più i sabati in cui c'è almeno un file. Il sabato le stampe di consegne e ritiri non si aspettano. Il mandato: ${QUANDO_MANDATO}. Un file che per un giorno non esiste si segna «Non c'è» e non conta più tra i mancanti (si può rimettere). Mandato, consegne e ritiri: c'è il file di quel giorno. Log e report sono un file solo che cresce: la casella è verde se l'ultimo caricato ha la riga di quel giorno compilata.`} perche="Con un giorno incompleto il controllo giornaliero di GLS ha dei buchi: meglio saperlo subito, con il nome del file da cercare." /></h2>
+        <h2 className="mb-1 text-[19px] font-semibold">Che cosa manca a {nomeMese}<Guida cosa="Per ogni giorno lavorato fino a ieri, quali dei sei file ci sono e quali no." da="I file caricati qui sopra." come={`Si guardano i giorni da lunedì a venerdì, senza i festivi, più i sabati in cui c'è almeno un file. Il sabato le stampe di consegne e ritiri non si aspettano. Il mandato: ${QUANDO_MANDATO}. Un file che per un giorno non esiste si segna «Non c'è» e non conta più tra i mancanti (si può rimettere). Mandato, consegne e ritiri: c'è il file di quel giorno. Log e report sono un file solo che cresce: la casella è verde se l'ultimo caricato ha la riga di quel giorno compilata.`} perche="Con un giorno incompleto la pagina «Com'è andata GLS» ha dei buchi: meglio saperlo subito, con il nome del file da cercare." /></h2>
         {s.giorni.length === 0 ? <p className="text-sm text-ink-muted">A {nomeMese} non c&apos;è ancora nessun giorno da controllare.</p> : conBuchi.length === 0 ? (
           <p className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">A {nomeMese} non manca niente: tutti i {n(s.giorni.length)} giorni fino a ieri hanno i file attesi.</p>
         ) : (

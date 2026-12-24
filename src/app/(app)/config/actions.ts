@@ -79,7 +79,7 @@ export async function anteprimaConfig(key: string, value: string): Promise<{ err
     if (key === "portale.sogliaPacchi") {
       const da = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
       const [ca, cb] = await Promise.all([a, b].map((s) => db.rottaGiorno.count({ where: { data: { gte: da }, pacchiConsegnati: { gt: s } } }).catch(() => 0)));
-      righe.push(`Rotte del portale degli ultimi 28 giorni con più pacchi consegnati della soglia: ${n(ca)} oggi, ${n(cb)} con il valore nuovo (${cb - ca >= 0 ? "+" : ""}${n(cb - ca)}). Cambia il confronto rotte contro forecast in Dati Amazon.`);
+      righe.push(`Rotte del portale degli ultimi 28 giorni con più pacchi consegnati della soglia: ${n(ca)} oggi, ${n(cb)} con il valore nuovo (${cb - ca >= 0 ? "+" : ""}${n(cb - ca)}). Cambia il confronto rotte contro forecast in Rotte fatte.`);
     }
     return { errore: null, righe };
   }

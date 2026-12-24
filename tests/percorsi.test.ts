@@ -163,7 +163,7 @@ describe("Telepass", () => {
     const p = percorsoTelepass(base);
     expect(s(p)).toBe("anagrafiche:facoltativo telepass:fatto q8:ora");
     expect(passo(p, "anagrafiche").nota).toBe("Telepass del 03/12/2026, fuel card del 01/08/2026");
-    expect(passo(p, "q8").nota).toMatch(/^sta in Soldi → Carburante/);
+    expect(passo(p, "q8").nota).toBe("sta in Soldi → Gasolio → Spesa Q8 del mese");
     expect(daFare([p])[0]).toMatchObject({ fatti: 1, obbligatori: 2 });
   });
   it("un'elaborazione salvata prima della fine del mese va rifatta, come dice Stato del mese", () => {

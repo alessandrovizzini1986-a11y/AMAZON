@@ -25,7 +25,7 @@ const rett = (e: HTMLElement): Rett => { const r = e.getBoundingClientRect(); re
 
 /**
  * Tour di benvenuto: un riquadro al centro per il benvenuto, poi le tappe illuminano gli elementi veri della pagina
- * (data-tour) con il resto in ombra. Parte da solo al primo accesso con un ruolo (auto) o da Aiuto → Giri guidati (?tour=1).
+ * (data-tour) con il resto in ombra. Parte da solo al primo accesso con un ruolo (auto) o da Aiuto → Tour del sito (?tour=1).
  * "Più tardi" lo ripropone al prossimo accesso; finirlo o "Non mostrarlo più" lo segna sul sito per quell'utente.
  * Tastiera: frecce per muoversi, Esc per rimandare; il fuoco resta nel riquadro.
  */
@@ -203,7 +203,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
 
           {benvenuto && (
             <ul className="mt-3 grid gap-1 text-[13px] sm:mt-4 sm:grid-cols-3 sm:gap-2">
-              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Decidere", "le poche cose di oggi"], ["2", "Caricare", "il file va dove deve"], ["3", "Leggere", "numeri con stato e perché"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
+              {(operations ? [["1", "Carica", "i tracking delle tue station"], ["2", "Verifica", "il sito trova gli errori"], ["3", "Correggi", "e a fine mese controlla Zucchetti"]] : novita ? [["1", "Il menu", "un gruppo per riga"], ["2", "I nomi", "dicono cosa trovi"], ["3", "La ricerca", "trova anche i nomi vecchi"]] : [["1", "La Home", "cosa c'è da fare oggi"], ["2", "Le sezioni", "cosa trovi e quando serve"], ["3", "L'aiuto", "come non sbagliare"]]).map(([n, a, b]) => (
                 <li key={n} className="flex items-center gap-2.5 rounded-control py-0.5 sm:flex-col sm:items-start sm:gap-1.5 sm:border sm:border-line sm:px-3 sm:py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{n}</span>
                   <span><span className="font-semibold sm:block">{a}</span><span className="text-ink-muted"><span className="sm:hidden">: </span>{b}</span></span>
@@ -232,15 +232,15 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
           {passo.tipo === "fine" && novita && (
             <ol className="mt-3 flex flex-col gap-2 text-sm">
               {[
-                { n: 1, testo: <>Apri <b>Da fare</b> e guarda cosa c&apos;è da decidere oggi.</> },
-                { n: 2, testo: <>Al prossimo file da caricare prova <Link href="/caricamenti" className="font-semibold text-brand underline" onClick={() => segna("completato")}>Archivio → Caricamenti</Link>: trascinalo lì e lascia fare al sito.</> },
-                { n: 3, testo: <>Se un numero ti sembra strano, apri la sua <b>i</b>: dice periodo, fonte e stato.</> },
+                { n: 1, testo: <>Apri il menu e leggi le righe sotto i nomi: bastano due minuti.</> },
+                { n: 2, testo: <>Se una pagina non è più dov&apos;era, <b>cercala</b>: sul telefono nella casella in cima al Menu, sul computer con la lente. Il nome di prima vale ancora.</> },
+                { n: 3, testo: <>Se un numero ti sembra strano, apri la sua <b>i</b>: dice cosa conta e da dove viene.</> },
               ].map((x) => (
                 <li key={x.n} className="flex items-start gap-2.5 rounded-control border border-line px-3 py-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>
                 </li>
               ))}
-              <li className="list-none text-[13px] text-ink-muted">Puoi rifare questo giro quando vuoi: menu <b>Aiuto</b> → <b>Giri guidati</b>.</li>
+              <li className="list-none text-[13px] text-ink-muted">Puoi rifare questo giro quando vuoi: menu <b>Aiuto</b> → <b>Tour del sito</b>.</li>
             </ol>
           )}
 
@@ -272,7 +272,7 @@ export function Tour({ passi, chiave, auto, home, variante = "benvenuto" }: { pa
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">{x.n}</span><span>{x.testo}</span>
                 </li>
               ))}
-              <li className="list-none text-[13px] text-ink-muted">Puoi rifare il tour quando vuoi: menu <b>Aiuto</b> → <b>Giri guidati</b>.</li>
+              <li className="list-none text-[13px] text-ink-muted">Puoi rifare il tour quando vuoi: menu <b>Aiuto</b> → <b>Tour del sito</b>.</li>
             </ol>
           )}
 

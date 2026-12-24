@@ -13,7 +13,7 @@ export async function mesiAdecco(): Promise<string[]> {
 }
 
 /**
- * Confronto del mese tra ore pagate da Adecco e ore del tracking salvato (Presenze → Fine mese), solo STD Amazon.
+ * Confronto del mese tra ore pagate da Adecco e ore del tracking salvato (Presenze Amazon → Fine mese), solo STD Amazon.
  * Il mese è l'ultimo che ha entrambi, se non indicato.
  */
 export async function datiOreAdecco(chiesto?: string): Promise<{ mesi: string[]; mese: string | null; righe: RigaMeseAdecco[]; trackingSalvatoIl: string | null }> {

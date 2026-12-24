@@ -5,7 +5,7 @@ category: "Soldi"
 updated: "2026-12-24"
 ---
 
-Ogni mese i pedaggi, l'Area C e i parcheggi dei furgoni (**Telepass**) e i rifornimenti con le carte carburante (**Q8**) vanno attribuiti a una delivery station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), a GLS o alla SEDE. Si fa tutto dal sito, nella sezione **Telepass e carburante**: trascini il file, controlli l'anteprima e scarichi l'Excel del mese, già nel formato che usa il titolare.
+Ogni mese i pedaggi, l'Area C e i parcheggi dei furgoni (**Telepass**) e i rifornimenti con le carte carburante (**Q8**) vanno attribuiti a una delivery station (DER1, DER2, DLO2, DLO4, DLO5, DLZ2, DVN1), a GLS o alla SEDE. Si fa tutto dal sito, nel gruppo **Soldi** del menu: il Telepass in **Telepass e Area C**, il Q8 in **Gasolio**. Trascini il file, controlli l'anteprima e scarichi l'Excel del mese, già nel formato che usa il titolare.
 
 Con **Salva elaborazione** il sito tiene i totali per station; per il Q8 anche i rifornimenti uno per uno, per il Telepass anche gli accessi Area C con giorno e targa. I file che trascini restano su questo PC e, per 90 giorni, nell'archivio del sito.
 

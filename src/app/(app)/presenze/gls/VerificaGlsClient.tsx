@@ -346,7 +346,7 @@ export function VerificaGlsClient({ puoCompilare = false, puoFile = false }: { /
             </div>
           ))}
         </div>
-        <p className="text-sm text-ink-muted"><b className="text-ink">Il log giornaliero va anche in {puoFile ? <a href="/gls/file#carica" className="text-brand underline">File GLS</a> : "File GLS"}.</b> Qui resta tra i file GLS del mese e serve a questo controllo; il controllo giornaliero e la giornata tipo lo leggono solo da lì.</p>
+        <p className="text-sm text-ink-muted"><b className="text-ink">Il log giornaliero va anche in {puoFile ? <a href="/gls/file#carica" className="text-brand underline">Carica i file GLS</a> : "Carica i file GLS"}.</b> Qui resta tra i file GLS del mese e serve a questo controllo; le pagine «Com&apos;è andata GLS» e «Giornata tipo» lo leggono solo da lì.</p>
         {puoCompilare && <p className="text-sm"><a href="/presenze/gls/zucchetti" className="font-semibold text-brand underline">Compila lo Zucchetti del mese nuovo dagli orari del mese prima →</a></p>}
       </section>
     </div>

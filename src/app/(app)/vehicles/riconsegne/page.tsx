@@ -6,10 +6,10 @@ import { pianoRiconsegne } from "@/lib/flotta/riconsegne";
 import { Vista } from "./Vista";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Furgoni da riconsegnare — FleetDSP" };
+export const metadata = { title: "Furgoni da restituire — FleetDSP" };
 
 /**
- * Mezzi → Riconsegne (titolare 19/12/2026): il ramp down dei furgoni giorno per giorno. Qui si controlla chi entra e si
+ * Mezzi → Furgoni da restituire (titolare 19/12/2026): il ramp down dei furgoni giorno per giorno. Qui si controlla chi entra e si
  * leggono i dati; il disegno è tutto in ./Vista.tsx.
  */
 export default async function RiconsegnePage() {

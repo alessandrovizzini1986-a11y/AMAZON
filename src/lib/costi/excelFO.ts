@@ -64,14 +64,14 @@ export function excelFO(x: InputFO): ExcelJS.Workbook {
   set("B3", "Fleet Management"); set("B58", "Devices"); set("B60", "Accantonamenti");
   for (const [r, l] of ETICHETTE) set(`C${r}`, l);
 
-  perDs(3, x.carburante, "Q8: imponibile delle transazioni del mese per DS (Telepass e carburante → Q8)");
+  perDs(3, x.carburante, "Q8: imponibile delle transazioni del mese per DS (Gasolio → Spesa Q8 del mese)");
   set("L3", f("SUM(D3:J3)"), eur);
   for (const riga of [6, 9, 10, 11, 12, 13, 14, 15, 16, 17]) {
     const celle = x.noleggi.filter((c) => c.riga === riga);
     for (const c of celle) set(`${COL[DS_FO.indexOf(c.station as never)]}${riga}`, c.importo, eur, true);
     if (celle.length) set(`K${riga}`, `flotta: canone €/mese per i giorni a noleggio nella station, sostitutivi esclusi (${celle[0].mezziRiga} mezzi${riga === 17 ? ": " + [...new Set(celle.flatMap((c) => c.societa))].join(", ") : ""})`);
   }
-  perDs(53, x.telepass, "Telepass: pedaggi, parcheggi e Area C del mese per DS (Telepass e carburante → Telepass)");
+  perDs(53, x.telepass, "Telepass: pedaggi, parcheggi e Area C del mese per DS (Telepass e Area C → Telepass del mese)");
   if (x.ztl) { set("E55", x.ztl.importo, eur, true); set("K55", `ZTL Rimini/Cesena su DER2: ${x.ztl.permessi} permessi richiesti nel mese`); }
   else set("K55", x.ztlNonLetto ? "ZTL Rimini/Cesena: il sito non è riuscito a leggere i permessi salvati. Rifai il foglio" : "ZTL Rimini/Cesena: carica il file TARGHE_ZTL per compilarla");
   DS_FO.forEach((_, i) => { set(`${COL[i]}58`, x.wind, eur, true); set(`${COL[i]}59`, x.elmec, eur, true); });

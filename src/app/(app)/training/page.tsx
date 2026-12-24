@@ -37,7 +37,7 @@ export default async function TrainingHome({ searchParams }: { searchParams: Pro
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {stagiste.length ? stagiste.map((s) => (
             <Link key={s.id} href={`/training?u=${s.id}`} className={`rounded-control border px-3 py-2 ${s.id === sogg.id ? "border-info bg-info-soft font-semibold text-info" : "border-line bg-surface-raised"}`}>{s.nome}</Link>
-          )) : <span className="text-ink-muted">Nessun utente STAGISTA: vedi il tuo percorso di prova. Crealo in Utenti.</span>}
+          )) : <span className="text-ink-muted">Nessun utente STAGISTA: vedi il tuo percorso di prova. Crealo in Utenti e accessi.</span>}
           <Link href={`/training/admin${q}`} className="btn-secondary ml-auto">Pannello admin</Link>
         </div>
       )}
@@ -51,7 +51,7 @@ export default async function TrainingHome({ searchParams }: { searchParams: Pro
           </div>
           <div className="flex flex-wrap gap-3 px-5 py-4 md:px-8">
             <Link href={`/training/1${q}`} className="btn-primary">Guarda il giorno 1</Link>
-            {g1.sezioni[0] && <Link href={`/vademecum/${g1.sezioni[0]}`} className="btn-secondary">Inizia dal vademecum</Link>}
+            {g1.sezioni[0] && <Link href={`/vademecum/${g1.sezioni[0]}`} className="btn-secondary">Inizia dalle istruzioni</Link>}
           </div>
         </section>
       ) : (

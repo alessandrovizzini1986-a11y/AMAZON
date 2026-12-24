@@ -60,8 +60,8 @@ export default async function AuditPage({
     <div>
       <PageHeader
         pagina="/audit"
-        title="Registro attività"
-        subtitle="Chi ha fatto cosa e quando: ogni operazione fatta sul sito è scritta qui. Lo vede solo chi amministra il sito."
+        title="Chi ha fatto cosa"
+        subtitle="Il registro delle attività: ogni operazione fatta sul sito è scritta qui, con il nome e l'ora. Lo vede solo chi amministra il sito."
       />
 
       <form className="mb-4 flex flex-wrap gap-2" method="get">

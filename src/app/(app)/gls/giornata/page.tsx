@@ -67,8 +67,8 @@ export default async function GiornataTipoPage({ searchParams }: { searchParams:
       <div className="flex flex-wrap items-end gap-3">
         <SelettoreMese value={mese} href="/gls/giornata" da={mesi[0]?.mese ?? "2026-03"} mesiAvanti={0} ricorda={false} />
         <div className="flex flex-wrap gap-2 text-sm">
-          <Link href={`/gls/controllo?mese=${mese}&mezzi=1`} className="btn-secondary">Controllo giornaliero del mese</Link>
-          <Link href={`/gls/file?mese=${mese}`} className="btn-secondary">File GLS: cosa manca</Link>
+          <Link href={`/gls/controllo?mese=${mese}&mezzi=1`} className="btn-secondary">Com&apos;è andata il mese</Link>
+          <Link href={`/gls/file?mese=${mese}`} className="btn-secondary">Quali file mancano</Link>
         </div>
       </div>
 
@@ -133,7 +133,7 @@ export default async function GiornataTipoPage({ searchParams }: { searchParams:
         </section>
 
         <Esplodi id="mesi" titolo="Che cosa c'è, mese per mese" riassunto={<>{n(mesi.filter((m) => m.consegne > 0).length)} mesi con le stampe delle consegne, {n(mesi.filter((m) => m.log > 0).length)} con il log.</>}>
-          <p className="mb-2 text-sm text-ink-muted">Quanti giorni di ogni mese hanno il log e le consegne nel sito: la giornata tipo di un mese vale quanto i giorni che ha.<Guida cosa="Per ogni mese, i giorni che hanno il log giornaliero e quelli che hanno la stampa delle consegne." da="I file caricati in File GLS." come="Si contano i giorni distinti." perche="Per sapere di quali mesi la giornata tipo è completa e di quali mancano le stampe." /></p>
+          <p className="mb-2 text-sm text-ink-muted">Quanti giorni di ogni mese hanno il log e le consegne nel sito: la giornata tipo di un mese vale quanto i giorni che ha.<Guida cosa="Per ogni mese, i giorni che hanno il log giornaliero e quelli che hanno la stampa delle consegne." da="I file di GLS caricati in «Carica i file GLS»." come="Si contano i giorni distinti." perche="Per sapere di quali mesi la giornata tipo è completa e di quali mancano le stampe." /></p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr><ThSpiegato cosa="Il mese; toccandolo si apre la sua giornata tipo.">Mese</ThSpiegato><ThSpiegato className="text-right" cosa="Giorni del mese con il log giornaliero.">Giorni con il log</ThSpiegato><ThSpiegato className="text-right" cosa="Giorni del mese con la stampa delle consegne.">Giorni con le consegne</ThSpiegato></tr></thead>
             <tbody>{mesi.map((m) => <tr key={m.mese} className={m.mese === mese ? "font-semibold" : ""}><td><Link href={href(m.mese)} className="text-brand underline">{etichettaMese(m.mese)}</Link></td><td className="text-right">{n(m.log)}</td><td className="text-right">{n(m.consegne)}</td></tr>)}</tbody>

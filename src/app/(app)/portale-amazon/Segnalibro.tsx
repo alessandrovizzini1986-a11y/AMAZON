@@ -8,7 +8,7 @@ const NOMI = { giro: "FleetDSP – Giro portale", file: "FleetDSP – Recupero (
 function paginaHtml(nome: string, codice: string, modo: "giro" | "file") {
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   const cosa = modo === "file"
-    ? "Giro di recupero: legge dal portale Amazon tutti i dati che mancano al sito e alla fine scarica un file (recupero_portale_….json.gz). Il file non va caricato subito: prima si manda per il controllo, poi si carica in Dati Amazon."
+    ? "Giro di recupero: legge dal portale Amazon tutti i dati che mancano al sito e alla fine scarica un file (recupero_portale_….json.gz). Il file non va caricato subito: prima si manda per il controllo, poi si carica in Rotte fatte."
     : "Giro di ogni giorno: legge dal portale Amazon i dati che mancano al sito e li salva da solo.";
   return `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${esc(nome)}</title><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="font-family:Arial,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;line-height:1.5">

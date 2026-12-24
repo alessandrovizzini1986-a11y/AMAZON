@@ -134,7 +134,7 @@ export default async function FatturatoPage({ searchParams }: { searchParams: Pr
               guida={guidaTesta("Lo stesso mese dell'anno prima, per capire se si cresce.", "Differenza = (ultimo mese chiuso − stesso mese dell'anno prima) ÷ anno prima.")} />
           </div>
           {/* il Conto economico conta anche gli incentivi maturati e non pagati: senza dirlo i due ricavi sembrano sbagliati */}
-          {!annoChiuso && <p className="text-sm text-ink-muted">Qui c&apos;è solo quello che Amazon ha già fatturato: gli incentivi Peak non ancora pagati non ci sono.{puoAprire(user, "/conto-economico") && <> Nel <Link className="underline" href="/conto-economico">Conto economico</Link> sì, come stima: per questo lì i ricavi possono essere più alti.</>}</p>}
+          {!annoChiuso && <p className="text-sm text-ink-muted">Qui c&apos;è solo quello che Amazon ha già fatturato: gli incentivi Peak non ancora pagati non ci sono.{puoAprire(user, "/conto-economico") && <> In <Link className="underline" href="/conto-economico">Quanto ci resta</Link> sì, come stima: per questo lì i ricavi possono essere più alti.</>}</p>}
         </>
       )}
       {anni.length > 1 && (

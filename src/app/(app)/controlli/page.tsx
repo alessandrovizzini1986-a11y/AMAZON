@@ -9,7 +9,7 @@ import { AvvisoDatiMancanti } from "@/components/AvvisoDatiMancanti";
 import { fraseControlli } from "./sintesi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Controlli — FleetDSP" };
+export const metadata = { title: "Tutti i controlli — FleetDSP" };
 
 const LIVELLI = { rosso: "Da sistemare", guarda: "Da guardare", ok: "A posto", nd: "Senza dato" } as const;
 type LivelloFiltro = keyof typeof LIVELLI;
@@ -31,7 +31,7 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
     { l: "rosso", v: n("rosso"), t: "danger", g: { cosa: "Controlli gravi con almeno un caso aperto.", da: "le sezioni del sito che fanno ogni controllo", come: "Conta i controlli segnati come gravi (soldi pagati in più, mezzi usati senza permesso, documenti scaduti) con casi sopra zero." + tocca, perche: "Sono le cose da guardare per prime." } },
     { l: "guarda", v: n("guarda"), t: "warn", g: { cosa: "Controlli con casi aperti che sono segnali, non errori certi.", da: "le sezioni del sito che fanno ogni controllo", come: "Conta i controlli non gravi con casi sopra zero." + tocca, perche: "Vanno aperti e valutati caso per caso." } },
     { l: "ok", v: n("ok"), t: "ok", g: { cosa: "Controlli senza nessun caso aperto.", da: "le sezioni del sito che fanno ogni controllo", come: "Conta i controlli con zero casi." + tocca } },
-    { l: "nd", v: n("nd"), g: { cosa: "Controlli che non si possono fare perché manca un file o un dato.", da: "le sezioni del sito che fanno ogni controllo", come: "Conta i controlli il cui dato non è stato trovato." + tocca, perche: "Guarda in Caricamenti del mese cosa manca." } },
+    { l: "nd", v: n("nd"), g: { cosa: "Controlli che non si possono fare perché manca un file o un dato.", da: "le sezioni del sito che fanno ogni controllo", come: "Conta i controlli il cui dato non è stato trovato." + tocca, perche: "Quale file manca lo vedi in «Carica un file»." } },
   ];
   return (
     <div className="flex flex-col gap-5">
@@ -63,7 +63,7 @@ export default async function ControlliPage({ searchParams }: { searchParams: Pr
           </table>
         </div>
       </section>
-      <p className="text-sm text-ink-muted">Un controllo è grigio? Guarda in <Link className="text-brand underline" href="/caricamenti">Caricamenti del mese</Link> quale file manca.</p>
+      <p className="text-sm text-ink-muted">Un controllo è grigio? Quale file manca lo vedi in <Link className="text-brand underline" href="/caricamenti">Carica un file</Link>.</p>
     </div>
   );
 }

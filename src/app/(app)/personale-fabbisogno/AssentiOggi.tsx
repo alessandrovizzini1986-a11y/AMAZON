@@ -14,7 +14,7 @@ const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 export async function AssentiOggi() {
   const oggi = oggiRoma();
   const a = await assentiOggi(oggi).catch(() => null);
-  const guida = <Guida cosa="le persone delle nostre station con un certificato di malattia in corso oggi, e quante rientrano entro tre giorni" da="il registro dei certificati di malattia (Assenze e infortuni → Certificati di malattia)" come="per ogni persona vale l'ultimo certificato che copre oggi; «rientrano» = il certificato finisce entro tre giorni (può arrivare una continuazione)" perche="le persone «in forza» di questa pagina comprendono chi oggi è in malattia: qui vedi quante ne mancano davvero adesso" />;
+  const guida = <Guida cosa="le persone delle nostre station con un certificato di malattia in corso oggi, e quante rientrano entro tre giorni" da="il registro dei certificati di malattia (Malattie e infortuni → Certificati di malattia)" come="per ogni persona vale l'ultimo certificato che copre oggi; «rientrano» = il certificato finisce entro tre giorni (può arrivare una continuazione)" perche="le persone «in forza» di questa pagina comprendono chi oggi è in malattia: qui vedi quante ne mancano davvero adesso" />;
   if (!a) return (
     <section className="card p-4 text-sm text-ink-muted md:p-5">
       <h2 className="text-[17px] font-semibold text-ink">In malattia oggi{guida}</h2>

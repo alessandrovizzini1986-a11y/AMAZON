@@ -93,7 +93,7 @@ export function MappaClient({ flotta, iniziale = "TUTTE", superAdmin = false }: 
           <summary className="cursor-pointer">
             <b>Sulla mappa {copertura.viste} dei {copertura.flotta} mezzi in flotta{station === "TUTTE" ? "" : ` di ${station}`} ({Math.round((copertura.viste / copertura.flotta) * 100)}% della flotta)</b>
             {copertura.fuori.length ? `: gli altri ${copertura.fuori.length} non trasmettono a Targa né a FlottaWeb, quindi qui non ci sono. Tocca per l'elenco.` : ": la telematica li vede tutti."}
-            <Guida cosa="Quanti mezzi della flotta la mappa vede davvero." da="La flotta del sito (Mezzi, senza dismessi e sostitutivi) e le posizioni lette adesso da Targa e FlottaWeb." come="Mezzi in flotta con la stessa targa tra le posizioni lette, diviso i mezzi in flotta (della station scelta)." perche="Una mappa con pochi mezzi non vuol dire pochi furgoni in strada: i mezzi senza telematica non ci sono." />
+            <Guida cosa="Quanti mezzi della flotta la mappa vede davvero." da="La flotta del sito (Elenco dei furgoni, senza dismessi e sostitutivi) e le posizioni lette adesso da Targa e FlottaWeb." come="Mezzi in flotta con la stessa targa tra le posizioni lette, diviso i mezzi in flotta (della station scelta)." perche="Una mappa con pochi mezzi non vuol dire pochi furgoni in strada: i mezzi senza telematica non ci sono." />
           </summary>
           {copertura.fuori.length > 0 && <p className="mt-2 font-mono text-xs">{copertura.fuori.join(" · ")}</p>}
         </details>

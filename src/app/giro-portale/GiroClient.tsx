@@ -109,7 +109,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         esito.versionePreferito = await saluta();
         // l'app si è collegata: il sito lo segna (con la versione) e, se nel sito ce n'è una più nuova, a fine giro lo dice
         if (inApp && esito.versionePreferito) { setAppVecchia(appDaAggiornare(versioneApp, ultimaApp)); void registraApp("aperta", versioneApp).catch(() => {}); }
-        if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Amazon → Dati Amazon nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
+        if (esito.versionePreferito < VERSIONE_MINIMA) throw new Error("Il preferito che hai premuto è di una versione vecchia. Apri Amazon → Rotte fatte nel sito, trascina di nuovo il pulsante «FleetDSP – Giro portale» nella barra dei preferiti (togli quello vecchio) e riprova.");
         // un preferito di prima fa il giro di sempre: gli mancano solo le letture nuove (Harmony), e alla fine si dice come rifarlo
         const preferitoVecchio = esito.versionePreferito < VERSIONE_COMPLETA;
         if (preferitoVecchio && !modoFile) { setVecchio(true); log("Il preferito è di una versione vecchia: faccio il giro di sempre, senza le rotte e i km pagati di Harmony."); }
@@ -233,7 +233,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
           fraseRiprovate(riprovateBene),
           piano.giaFattoAlle && esito.errori ? `${esito.errori === 1 ? "1 lettura non riuscita: si riprova" : `${esito.errori} letture non riuscite: si riprovano`} al prossimo giro.` : "",
           `Fatture nuove: ${f.nuove}${f.nuove ? " (le trovi in Fatture → Importa, riquadro «Arrivate dal giro del portale»)" : ""}${f.errori ? `, ${f.errori} da caricare a mano (vedi le righe rosse qui sotto)` : ""}${f.rimandate ? `, ${f.rimandate} al prossimo giro` : ""}.`,
-          h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in Dati Amazon)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (si riprova)" : `${h.errori} non letti (si riprovano)`}` : ""}${h.fermato ? `. Amazon ha fermato Harmony (${h.fermato}): il resto del giro è salvo` : ""}.` : "",
+          h && h.modo !== "spento" && (h.letti || h.errori || h.fermato) ? `Rotte e km pagati (Harmony): ${h.letti === 1 ? "1 file letto" : `${h.letti} file letti`}, ${h.giorni} giorni${h.modo === "prova" ? " in prova (non salvati: i numeri sono in «Rotte fatte»)" : " salvati"}${h.errori ? `, ${h.errori === 1 ? "1 non letto (si riprova)" : `${h.errori} non letti (si riprovano)`}` : ""}${h.fermato ? `. Amazon ha fermato Harmony (${h.fermato}): il resto del giro è salvo` : ""}.` : "",
           preferitoVecchio ? "Il tuo preferito è vecchio: rifallo (un minuto) per avere anche le rotte e i km pagati di Harmony." : "",
           telefono ? "Premi «Chiudi» per tornare al portale." : inApp ? "Tocca «Chiudi» in alto: il giro di oggi è fatto." : "Puoi chiudere questa finestra.",
         ];
@@ -261,8 +261,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
       <div className="h-3 w-full overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-all" style={{ width: `${pct}%` }} /></div>
       {telefonoVecchio && (
         <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
-          <b>Sei sul telefono con il preferito di prima.</b> Qui il giro si può fermare a metà, perché il telefono mette in pausa la scheda di Amazon. Rifai il preferito (Dati Amazon → «Fare il giro dal telefono»): quello nuovo fa il giro in una scheda sola.{" "}
-          <a className="font-semibold underline" href="/portale-amazon#telefono" target="_blank" rel="noopener">Apri Dati Amazon</a>
+          <b>Sei sul telefono con il preferito di prima.</b> Qui il giro si può fermare a metà, perché il telefono mette in pausa la scheda di Amazon. Rifai il preferito (Rotte fatte → «Fare il giro dal telefono»): quello nuovo fa il giro in una scheda sola.{" "}
+          <a className="font-semibold underline" href="/portale-amazon#telefono" target="_blank" rel="noopener">Apri Rotte fatte</a>
         </p>
       )}
       <p className="text-sm font-semibold">{totali ? `${Math.min(fatte, totali)} di ${totali} letture (${pct}%)` : "Preparazione del giro…"}</p>
@@ -272,20 +272,20 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
       </ul>
       {fine && vecchio && (
         <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm">
-          <b>Rifai il preferito (un minuto, una volta sola).</b> In Dati Amazon trascina di nuovo «FleetDSP – Giro portale» nella barra dei preferiti e cancella quello vecchio: da domani il giro prende anche le rotte e i km pagati di Harmony.{" "}
-          <a className="font-semibold underline" href="/portale-amazon#giro" target="_blank" rel="noopener">Apri Dati Amazon</a>
+          <b>Rifai il preferito (un minuto, una volta sola).</b> In «Rotte fatte» trascina di nuovo «FleetDSP – Giro portale» nella barra dei preferiti e cancella quello vecchio: da domani il giro prende anche le rotte e i km pagati di Harmony.{" "}
+          <a className="font-semibold underline" href="/portale-amazon#giro" target="_blank" rel="noopener">Apri Rotte fatte</a>
         </p>
       )}
       {fine && appVecchia && (
         <p className="rounded-control border border-warn bg-warn-soft px-3 py-2 text-sm" id="app-vecchia">
-          <b>C&apos;è una versione nuova dell&apos;app.</b> Questa funziona lo stesso. Per aggiornarla apri il sito dal browser del telefono: Dati Amazon → «Il giro dal telefono» → «Scarica l&apos;app», e installala sopra questa. Non devi togliere niente e non devi rientrare in Amazon.
+          <b>C&apos;è una versione nuova dell&apos;app.</b> Questa funziona lo stesso. Per aggiornarla apri il sito dal browser del telefono: Amazon → Rotte fatte → «Il giro dal telefono» → «Scarica l&apos;app», e installala sopra questa. Non devi togliere niente e non devi rientrare in Amazon.
         </p>
       )}
       {fine && telefono && <button type="button" className="btn-primary self-start" onClick={() => window.parent.postMessage({ tipo: "chiudi" }, PORTALE)}>Chiudi e torna al portale</button>}
       {fine && !app && (
         <div className="flex flex-wrap gap-2">
           {fattureArrivate > 0 && importa && !telefono && <a className="btn-primary" href="/fatture-amazon/importa" target="_blank" rel="noopener">{fattureArrivate === 1 ? "Prendi la fattura nuova" : `Prendi le ${fattureArrivate} fatture nuove`} (Fatture → Importa)</a>}
-          <a className="btn-secondary" href="/portale-amazon" target="_blank" rel="noopener">Apri Dati Amazon</a>
+          <a className="btn-secondary" href="/portale-amazon" target="_blank" rel="noopener">Apri Rotte fatte</a>
         </div>
       )}
     </div>

@@ -36,11 +36,11 @@ export type SettimanaRottaMax = { settimana: string; week: number; perDs: Record
 
 /**
  * Le letture del Cruscotto, con il nome che si legge in testa alla pagina quando una non riesce. Tre nomi sono quelli della
- * panoramica (`contratti dei somministrati`, `Archivio buste`, `Conto economico`): la stessa lettura caduta due volte si dice una volta sola.
+ * panoramica (`contratti dei somministrati`, `cedolini in archivio`, `conto economico`): la stessa lettura caduta due volte si dice una volta sola.
  */
 export const LETTURE = {
-  fatture: "fatture Amazon", carburante: "carburante", furgoni: "furgoni", conto: "Conto economico",
-  forecast: "forecast", organico: "organico dei dipendenti", std: "contratti dei somministrati", buste: "Archivio buste", novita: "cosa è cambiato negli ultimi giorni",
+  fatture: "fatture Amazon", carburante: "carburante", furgoni: "furgoni", conto: "conto economico",
+  forecast: "forecast", organico: "organico dei dipendenti", std: "contratti dei somministrati", buste: "cedolini in archivio", novita: "cosa è cambiato negli ultimi giorni",
 } as const;
 
 /** Le letture da cui dipende ogni numero: se una è caduta il numero manca per quello, non perché il dato non sia mai arrivato. */

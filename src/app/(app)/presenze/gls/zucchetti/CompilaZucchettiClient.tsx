@@ -293,7 +293,7 @@ export function CompilaZucchettiClient({ festivi }: { festivi: string[] }) {
             {piano.pronto ? <p className="mt-1 text-sm text-ok">È tutto deciso: {n1(piano.persone.reduce((a, p) => a + p.oreMese, 0))} ore per {piano.persone.length} persone.</p>
               : <ul className="mt-1 text-sm text-danger">{piano.manca.filter((m) => !m.startsWith("manca lo Zucchetti") || piano.daDecidere > 0).map((m) => <li key={m}>• Prima di scaricare: {m}.</li>)}</ul>}
             <p className="mt-3"><button type="button" className="btn-primary h-11" disabled={!piano.pronto || lavoro} onClick={scarica}>{lavoro ? "Sto scrivendo il file…" : "Scarica lo Zucchetti compilato"}</button></p>
-            {fatto && <p className="mt-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Scaricato «{fatto.nome}»: {fatto.celle.toLocaleString("it-IT")} orari scritti, riletto e controllato. {fatto.sulSito ? "L'ho messo anche tra i file GLS del sito: la Verifica GLS userà questo, e il mese prossimo gli orari si prendono da qui." : "Non sono riuscito a metterlo tra i file GLS del sito: caricalo tu nella Verifica GLS."}</p>}
+            {fatto && <p className="mt-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">✓ Scaricato «{fatto.nome}»: {fatto.celle.toLocaleString("it-IT")} orari scritti, riletto e controllato. {fatto.sulSito ? "L'ho messo anche tra i file GLS del sito: la pagina Presenze GLS userà questo, e il mese prossimo gli orari si prendono da qui." : "Non sono riuscito a metterlo tra i file GLS del sito: caricalo tu in Presenze GLS."}</p>}
           </section>
         </>
       )}

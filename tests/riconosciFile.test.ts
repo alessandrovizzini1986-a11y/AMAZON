@@ -47,13 +47,13 @@ describe("riconoscimento dei file", () => {
   });
   it("il posto dove si carica è scritto con i nomi del menu di oggi", () => {
     const pagina = (id: string) => DESTINAZIONI[id].pagina;
-    expect(pagina("mandato-gls")).toBe("GLS → File GLS");
+    expect(pagina("mandato-gls")).toBe("GLS → Carica i file GLS");
     expect(pagina("badgebox-gls")).toBe("GLS → Presenze GLS");
     expect(pagina("gls-verifica")).toBe("GLS → Presenze GLS");
-    expect(pagina("gls-mese")).toBe("GLS → Costi GLS");
-    expect(pagina("adit")).toBe("Soldi → Costo del personale → Consuntivo");
-    expect(pagina("consuntivo")).toBe("Amazon → Fatture e fatturato → Rimborsi → Carica consuntivo contabile");
-    expect(pagina("lista-targhe")).toBe("Mezzi → Aggiorna da Lista Targhe");
+    expect(pagina("gls-mese")).toBe("GLS → Costo del personale GLS");
+    expect(pagina("adit")).toBe("Soldi → Costo del personale Amazon → Consuntivo");
+    expect(pagina("consuntivo")).toBe("Amazon → Fatturato, fatture e rimborsi → Rimborsi → Carica consuntivo contabile");
+    expect(pagina("lista-targhe")).toBe("Mezzi → Elenco dei furgoni → Aggiorna da Lista Targhe");
     // ogni destinazione comincia con un gruppo del menu
     const gruppi = GRUPPI.map((g) => g.label);
     for (const d of Object.values(DESTINAZIONI)) { expect(gruppi, d.id).toContain(d.pagina.split(" → ")[0]); expect(d.pagina.split(" → ").length, d.id).toBeGreaterThan(1); }
@@ -74,12 +74,12 @@ describe("riconoscimento dei file", () => {
 });
 
 // dati inventati: nessuna persona, targa o numero veri
-describe("i file di GLS del giorno vanno in File GLS", () => {
+describe("i file di GLS del giorno vanno in Carica i file GLS", () => {
   const testo = (nome: string, csv: string) => riconosciLettura({ nome, csv });
   it("consegne, ritiri con l'orario e pannello: dal testo, senza passare dall'archivio del PC", () => {
     const r = [testo("consegne 03.03.31.txt", "GLS  Stampa PDX Autista\nriga"), testo("a.txt", "Stampa Ritiri del Giorno\nN.Ritiro       Rag. Sociale   x"), testo("b.txt", "Stampa Pannello di Gestione\nx")];
     expect(r.map((x) => [x?.id, x?.nome])).toEqual([["file-gls", "Consegne di GLS"], ["file-gls", "Ritiri con l'orario di GLS"], ["file-gls", "Pannello dei ritiri di GLS"]]);
-    expect(r[0]).toMatchObject({ periodo: "2031-03-03", station: "GLS", zona: null, pagina: "GLS → File GLS" });
+    expect(r[0]).toMatchObject({ periodo: "2031-03-03", station: "GLS", zona: null, pagina: "GLS → Carica i file GLS" });
     expect(r[0]?.anche).toBeUndefined();
   });
   it("report e forecast: dalle intestazioni del primo foglio", () => {
@@ -123,7 +123,7 @@ describe("file GLS che servono in due pagine", () => {
     expect(daFermare(badgebox, verifica, "/presenze/gls")).toBe(false);
     expect(daFermare(riconosciLettura({ nome: "c.txt", csv: "Stampa PDX Autista" })!, verifica, "/presenze/gls")).toBe(true);
     expect([log, zucchetti(null)].map((r) => daFermare(r, costi, "/costi/gls"))).toEqual([true, true]);
-    // in Costi GLS il Badgebox si ferma e si porta nella Verifica; lo prende ancora la zona di chi la Verifica non la apre
+    // in Costo del personale GLS il Badgebox si ferma e si porta nella Verifica; lo prende ancora la zona di chi la Verifica non la apre
     expect(daFermare(badgebox, costi, "/costi/gls")).toBe(true);
     expect(daFermare(badgebox, [...costi, "badgebox-gls"], "/costi/gls")).toBe(false);
     for (const ok of [xlsx("b.xlsx", foglio("Det", [["CDC", "IMPORTO"]]))!, xlsx("c.xlsx", foglio("SIC Amazon TR", [["x"]]))!]) expect(daFermare(ok, costi, "/costi/gls"), ok.id).toBe(false);
@@ -158,31 +158,31 @@ describe("zone di caricamento e destinazioni", () => {
     const apre = pagineApribili({ role: "ADMIN", superAdmin: true }, true);
     for (const d of Object.values(DESTINAZIONI)) expect(perChi(d, apre), d.id).toEqual({ ...d, chiusa: false });
   });
-  it("chi non apre File GLS il mandato lo porta in Mandati GLS; i file del giorno restano a chi segue quella pagina", () => {
+  it("chi non apre Carica i file GLS il mandato lo porta in Penali e mandati GLS; i file del giorno restano a chi segue quella pagina", () => {
     for (const u of [utente("ADMIN", [], ["/gls/file"]), utente("CONTROLLO")]) {
       const apre = pagineApribili(u, false);
-      expect(perChi(DESTINAZIONI["mandato-gls"], apre)).toMatchObject({ id: "mandato-gls", href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: "GLS → Mandati GLS", chiusa: false });
+      expect(perChi(DESTINAZIONI["mandato-gls"], apre)).toMatchObject({ id: "mandato-gls", href: "/costi/gls/mandati#carica", zona: "Trascina qui il mandato GLS del mese", pagina: "GLS → Penali e mandati GLS", chiusa: false });
       expect(perChi(DESTINAZIONI["file-gls"], apre)).toEqual({ ...DESTINAZIONI["file-gls"], chiusa: true });
     }
     // chi è nell'elenco la apre, anche se la voce nel suo menu non c'è
     expect(perChi(DESTINAZIONI["mandato-gls"], pagineApribili(utente("CONTROLLO"), true))).toEqual({ ...DESTINAZIONI["mandato-gls"], chiusa: false });
   });
-  it("chi non apre le Presenze il Badgebox lo porta in Costi GLS; senza nemmeno quella, nessun pulsante", () => {
+  it("chi non apre le Presenze il Badgebox lo porta in Costo del personale GLS; senza nemmeno quella, nessun pulsante", () => {
     const badgebox = xlsx("export.xlsx", foglio("Timbrature verticali", [["Codice", "V"]]))!;
-    expect(perChi(badgebox, pagineApribili(utente("ADMIN", ["/presenze"]), false))).toMatchObject({ id: "badgebox-gls", href: "/costi/gls", zona: "File GLS del mese", pagina: "GLS → Costi GLS", perche: badgebox.perche, chiusa: false });
+    expect(perChi(badgebox, pagineApribili(utente("ADMIN", ["/presenze"]), false))).toMatchObject({ id: "badgebox-gls", href: "/costi/gls", zona: "File GLS del mese", pagina: "GLS → Costo del personale GLS", perche: badgebox.perche, chiusa: false });
     expect(perChi(badgebox, pagineApribili(utente("ADMIN", ["/presenze", "/costi/gls"]), false)).chiusa).toBe(true);
   });
-  it("chi non apre «Costo del personale» porta payroll e anagrafica CDL in Costi GLS; senza nemmeno quella, nessun pulsante", () => {
+  it("chi non apre «Costo del personale Amazon» porta payroll e anagrafica CDL in Costo del personale GLS; senza nemmeno quella, nessun pulsante", () => {
     for (const id of ["payroll", "cdl"]) for (const ruolo of ["ADMIN", "CONTROLLO"] as const) {
-      expect(perChi(DESTINAZIONI[id], pagineApribili(utente(ruolo, ["/costi"]), false)), `${id} ${ruolo}`).toEqual({ ...DESTINAZIONI[id], href: "/costi/gls", zona: "File GLS del mese", pagina: "GLS → Costi GLS", chiusa: false });
+      expect(perChi(DESTINAZIONI[id], pagineApribili(utente(ruolo, ["/costi"]), false)), `${id} ${ruolo}`).toEqual({ ...DESTINAZIONI[id], href: "/costi/gls", zona: "File GLS del mese", pagina: "GLS → Costo del personale GLS", chiusa: false });
       expect(perChi(DESTINAZIONI[id], pagineApribili(utente(ruolo, ["/costi", "/costi/gls"]), false)), `${id} ${ruolo}`).toEqual({ ...DESTINAZIONI[id], chiusa: true });
       // chi la apre va nella pagina di sempre
       expect(perChi(DESTINAZIONI[id], pagineApribili(utente(ruolo), false))).toEqual({ ...DESTINAZIONI[id], chiusa: false });
     }
-    // la zona di Costi GLS li prende tutti e due, per chiunque
+    // la zona di Costo del personale GLS li prende tutti e due, per chiunque
     expect(readFileSync("src/app/(app)/costi/gls/GlsClient.tsx", "utf8").match(/\["gls-mese", "cdl", "payroll"/g)).toHaveLength(2);
   });
-  it("chi non apre Costi GLS porta il file presenze di GLS in Presenze GLS, che lo prende anche lei", () => {
+  it("chi non apre Costo del personale GLS porta il file presenze di GLS in Presenze GLS, che lo prende anche lei", () => {
     expect(perChi(DESTINAZIONI["gls-mese"], pagineApribili(utente("ADMIN", ["/costi/gls"]), false))).toEqual({ ...DESTINAZIONI["gls-mese"], href: "/presenze/gls", zona: "File GLS del mese", pagina: "GLS → Presenze GLS", chiusa: false });
     expect(perChi(DESTINAZIONI["gls-mese"], pagineApribili(utente("ADMIN", ["/costi/gls", "/presenze"]), false)).chiusa).toBe(true);
     expect(readFileSync("src/app/(app)/presenze/gls/VerificaGlsClient.tsx", "utf8")).toMatch(/titolo=\{ZONA\} tipi=\{\[[^\]]*"gls-mese"/);

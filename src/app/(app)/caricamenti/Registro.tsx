@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { Esplodi } from "@/components/Esplodi";
-import { DOMINI, DOMINIO, ETICHETTA_CELLA, gm, gma, hrefBuco, nonLettiInParole, puntiCiechi, type Cella, type StatoCella } from "@/domain/completezza";
+import { DOMINI, DOMINIO, ETICHETTA_CELLA, gm, gma, hrefBuco, nonLettiInParole, puntiCiechi, type Cella, type IdDominio, type StatoCella } from "@/domain/completezza";
 import type { Registro } from "@/lib/completezza";
-import { eAltri, GRUPPI_REGISTRO, mancantiNelMese, pl, type SintesiRegistro } from "./sintesi";
+import { eAltri, gruppiConDati, mancantiNelMese, pl, type SintesiRegistro } from "./sintesi";
 
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const nomeMese = (m: string) => `${MESI[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
@@ -26,31 +26,34 @@ function Casella({ c }: { c: Cella | undefined }) {
  * Registro di completezza (fase 1 del prompt «sito intelligente»): ogni dato, station e mese, con chi lo deve dare e cosa blocca.
  * I numeri di sintesi stanno in testa alla pagina; qui ci sono le sezioni da aprire (titolare 18/12/2026): i punti ciechi e,
  * per ogni parte del sito, la griglia dei mesi. `aperto` = la pagina è stata aperta sul registro (`?sezione=registro`).
+ * `r` e `visibili` sono già quelli di chi guarda (`registroVisibile`, `dominiVisibili`): per il titolare, tutti.
  */
-export function RegistroCompletezza({ r, s, aperto }: { r: Registro; s: SintesiRegistro; aperto: boolean }) {
+export function RegistroCompletezza({ r, s, aperto, visibili, titolare }: { r: Registro; s: SintesiRegistro; aperto: boolean; visibili: IdDominio[]; titolare: boolean }) {
   const ciechi = puntiCiechi(r.righe), nonLetti = nonLettiInParole(r.nonLetti);
   const corrente = r.mostrati.at(-1)!;
   // nel codice solo il ruolo; il nome arriva dalla configurazione (completezza.responsabili)
   const chi = (id: keyof typeof DOMINIO) => r.responsabili[id] ? `${DOMINIO[id].ruolo} — ${r.responsabili[id]}` : DOMINIO[id].ruolo;
-  const da = "le tabelle che ogni caricamento riempie (tracking, buste, fatture, portale, Q8, Telepass, telematica, contabilità, ADIT, Report ore di Adecco, payroll, mandati e file del giorno di GLS)";
+  const da = titolare ? "le tabelle che ogni caricamento riempie (tracking, buste, fatture, portale, Q8, Telepass, telematica, contabilità, ADIT, Report ore di Adecco, payroll, mandati e file del giorno di GLS)" : "le tabelle che ogni caricamento riempie";
+  // chi non è il titolare vede una parte dei dati: «ci sono tutti» vale solo per quelli
+  const tutti = titolare ? "tutti i dati dovuti ci sono" : "i dati dovuti delle pagine che apri ci sono";
   const primoCieco = ciechi.filter((x) => !x.mai && x.mancaDal).map((x) => x.mancaDal!).sort()[0];
   return (
     <section id="registro" className="flex scroll-mt-28 flex-col gap-3">
-      <h2 className="text-[19px] font-semibold">Registro di completezza<Guida cosa="Per ogni dato del sito, station per station e mese per mese: c'è, è atteso (non ancora dovuto) o manca (la scadenza è passata). Con chi lo deve dare e quali conti restano bloccati."
-        da={da} come="Dati a mese: c'è se il mese è salvato; se no è atteso fino alla scadenza e poi manca. Dati a giorni (fatture, Q8, portale, telematica): ogni giorno è dovuto pochi giorni dopo; «fino al» = arrivati fino a quel giorno e in regola. I file di GLS si contano con le stesse caselle di File GLS, dal 1° dicembre 2026, e sono dovuti entro 3 giorni lavorativi. Giallo «atteso, utile»: il tracking del mese in corso dal 20, perché serve alla stima di metà mese. «—» = mese prima che il sito raccogliesse quel dato."
+      <h2 className="text-[19px] font-semibold">Registro di completezza<Guida cosa={`Per ogni dato ${titolare ? "del sito" : "delle pagine che apri"}, station per station e mese per mese: c'è, è atteso (non ancora dovuto) o manca (la scadenza è passata). Con chi lo deve dare e quali conti restano bloccati.`}
+        da={da} come="Dati a mese: c'è se il mese è salvato; se no è atteso fino alla scadenza e poi manca. Dati a giorni (fatture, Q8, portale, telematica): ogni giorno è dovuto pochi giorni dopo; «fino al» = arrivati fino a quel giorno e in regola. I file di GLS si contano con le stesse caselle di «Carica i file GLS», dal 1° dicembre 2026, e sono dovuti entro 3 giorni lavorativi. Giallo «atteso, utile»: il tracking del mese in corso dal 20, perché serve alla stima di metà mese. «—» = mese prima che il sito raccogliesse quel dato."
         perche="Per sapere cosa il sito non sa prima di leggere un numero: un dato che manca non vale zero, e i conti che ne dipendono sono stime o restano bloccati." /></h2>
 
       <Esplodi id="punti-ciechi" aperto={aperto} titolo="Punti ciechi: i dati che mancano"
-        riassunto={ciechi.length === 0 ? (nonLetti ? `Non lo so: adesso non riesco a leggere ${nonLetti}.` : "Nessuno: tutti i dati dovuti ci sono.") : <>{pl(ciechi.length, "riga", "righe")} oltre la scadenza · {s.datiCiechi.slice(0, 3).join(" · ")}{eAltri(s.datiCiechi.length - 3)}{primoCieco ? <> · il più vecchio da {meseLungo(primoCieco)}</> : null}</>}>
+        riassunto={ciechi.length === 0 ? (nonLetti ? `Non lo so: adesso non riesco a leggere ${nonLetti}.` : `Nessuno: ${tutti}.`) : <>{pl(ciechi.length, "riga", "righe")} oltre la scadenza · {s.datiCiechi.slice(0, 3).join(" · ")}{eAltri(s.datiCiechi.length - 3)}{primoCieco ? <> · il più vecchio da {meseLungo(primoCieco)}</> : null}</>}>
         <p className="mb-2 text-sm text-ink-muted">Ogni dato che doveva già esserci e non c&apos;è: da quando, chi lo deve dare e quali conti blocca.<Guida cosa="Ogni dato che manca, da quando, chi lo deve dare e quali conti blocca." da={da} come="Le righe del registro con almeno un mese oltre la scadenza; «da» = il primo mese mancante da dicembre dell'anno scorso." perche="È la lista delle cose da recuperare: dopo il caricamento la riga sparisce da sola." /></p>
         {nonLetti && <p className="mb-2 text-sm text-warn">Adesso non riesco a leggere: {nonLetti}. Qui non ci sono: riprova tra qualche minuto.</p>}
-        {ciechi.length === 0 ? <p className={`text-sm ${nonLetti ? "text-ink-muted" : "text-ok"}`}>{nonLetti ? "Tra i dati che ho letto non ne manca nessuno." : "Nessun punto cieco: tutti i dati dovuti ci sono."}</p> : (
+        {ciechi.length === 0 ? <p className={`text-sm ${nonLetti ? "text-ink-muted" : "text-ok"}`}>{nonLetti ? "Tra i dati che ho letto non ne manca nessuno." : `Nessun punto cieco: ${tutti}.`}</p> : (
           <table className="table-base text-sm">
             <thead><tr>
               <ThSpiegato cosa="Il dato che manca." da="il registro qui sotto">Dato</ThSpiegato>
               <ThSpiegato cosa="La station (o «tutte» per i dati che non sono per station)." da="il registro">Station</ThSpiegato>
               <ThSpiegato cosa="Il primo mese in ritardo." come="Primo mese rosso da dicembre dell'anno scorso; «mai» = il sito non l'ha mai ricevuto." da="il registro">Da</ThSpiegato>
-              <ThSpiegato cosa="Chi lo deve dare: il ruolo, e il nome se è scritto in Configurazione (completezza.responsabili)." da="le regole del registro e la configurazione">Chi</ThSpiegato>
+              <ThSpiegato cosa={titolare ? "Chi lo deve dare: il ruolo, e il nome se è scritto in Configurazione (completezza.responsabili)." : "Chi lo deve dare."} da={titolare ? "le regole del registro e la configurazione" : "le regole del registro"}>Chi</ThSpiegato>
               <ThSpiegato cosa="I conti che restano stimati o bloccati finché manca." da="le regole del registro">Cosa blocca</ThSpiegato>
               <th />
             </tr></thead>
@@ -75,10 +78,9 @@ export function RegistroCompletezza({ r, s, aperto }: { r: Registro; s: SintesiR
       </Esplodi>
 
       <div id="registro-tabelle" className="flex scroll-mt-28 flex-col gap-3">
-        {GRUPPI_REGISTRO.map((gr) => {
-          const domini = DOMINI.filter((d) => d.gruppo === gr);
+        {gruppiConDati(s).map((n) => {
+          const gr = n.gruppo, domini = DOMINI.filter((d) => d.gruppo === gr && visibili.includes(d.id));
           const righeGr = r.righe.filter((x) => DOMINIO[x.dominio]?.gruppo === gr);
-          const n = s.perGruppo.find((x) => x.gruppo === gr)!;
           return (
             <Esplodi key={gr} id={`registro-${gr.toLowerCase()}`} aperto={aperto} titolo={`${gr}: dati per mese`}
               riassunto={<>{pl(domini.length, "dato", "dati")}, {pl(n.righe, "riga", "righe")} · {n.ciechi ? <b className="text-danger">{pl(n.ciechi, "manca", "mancano")} oltre la scadenza</b> : n.nonLetti ? "non lo so: qualche dato adesso non si legge" : "niente manca"} · {pl(n.attesi, "atteso", "attesi")} per {nomeMese(corrente)}</>}>

@@ -17,7 +17,7 @@ export default async function MeseTelematicaPage({ searchParams }: { searchParam
   const perGiorno = kmPerGiorno(d.giorni, d.stationDi);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Mezzi · Telematica" title="Furgoni: il mese" subtitle="Come sono andati i furgoni nel mese." />
+      <PageHeader pagina="/telematica/mese" title="Furgoni: il mese" subtitle="Come sono andati i furgoni nel mese." />
       <MeseClient mese={mese} giorniMese={giorniDelMese(mese)} riepilogo={d.riepilogo} perGiorno={perGiorno} calendario={d.calendario} spazioMb={d.spazioMb} rifSenzaDettaglio={d.rifSenzaDettaglio} />
     </div>
   );

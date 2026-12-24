@@ -2,7 +2,7 @@ import { bustaStimata } from "@/domain/gls/costo";
 import { etichettaMese } from "@/lib/mesi";
 
 /**
- * Cosa succede alla parte GLS del payroll trascinato in Costi GLS: si conserva da sola solo se il nome del file dice il mese
+ * Cosa succede alla parte GLS del payroll trascinato in Costo del personale GLS: si conserva da sola solo se il nome del file dice il mese
  * della pagina. Se il nome non dice il mese, o ne dice un altro, lo decide chi carica (`domandaPayrollGls`). La pagina lo
  * dice sempre, e se non l'ha conservato dice perché; se ne ha sostituito uno dice di quale mese.
  */
@@ -37,7 +37,7 @@ export function domandaPayrollGls(x: { nome: string; meseFile: string | null; me
 }
 
 /**
- * La riga in testa a Costi GLS: i costi del mese sono già salvati? Nessun totale fatto qui (le voci salvate non sono tutto il
+ * La riga in testa a Costo del personale GLS: i costi del mese sono già salvati? Nessun totale fatto qui (le voci salvate non sono tutto il
  * costo di GLS): quello è nel Conto economico. `salvati` null = non ci sono, undefined = il sito non è riuscito a leggerlo.
  */
 export function fraseCostiGls(x: {

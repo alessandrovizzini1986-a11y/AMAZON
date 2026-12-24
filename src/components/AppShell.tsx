@@ -67,7 +67,7 @@ export function AppShell({ user, fileGls, children }: { user: SessionUser; /** a
           <nav data-tour="menu" className="hidden flex-1 items-center gap-1 xl:flex" aria-label="Menu principale">
             <Passa>
             {operativi.map((g) => <GruppoMenu key={g.id} gruppi={[comeVoceMenu(g)]} etichetta={g.label} tutti={gruppi} />)}
-            {destra.length > 0 && <><span aria-hidden className="mx-2 h-6 w-px bg-line" />{destra.map((g) => <GruppoMenu key={g.id} gruppi={[g]} etichetta={g.label} tutti={gruppi} allineaDestra />)}</>}
+            {destra.length > 0 && <><span aria-hidden className="mx-2 h-6 w-px bg-line" />{destra.map((g) => <GruppoMenu key={g.id} gruppi={[comeVoceMenu(g)]} etichetta={g.label} tutti={gruppi} allineaDestra />)}</>}
             </Passa>
           </nav>
           <nav data-tour="menu" className="hidden flex-1 items-center gap-1 md:flex xl:hidden" aria-label="Menu principale">

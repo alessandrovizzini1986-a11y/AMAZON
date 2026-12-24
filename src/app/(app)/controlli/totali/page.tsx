@@ -34,7 +34,7 @@ export default async function TotaliPage() {
   const diffTot = rh.righe.reduce((a, r) => a + r.differenza, 0);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Controlli · Tutti i controlli" title="Totali a confronto"
+      <PageHeader pagina="/controlli/totali" title="Totali a confronto"
         subtitle="Persone e mezzi si contano in modo diverso nelle varie pagine. Per ogni cosa c'è un totale di riferimento; ogni altro totale è raccordato a quello con pezzi che hanno un nome. Quello che i dati non spiegano diventa un'eccezione, con la causa probabile e cosa fare. La vedi solo tu." />
       <p className={`-mt-3 text-base font-semibold ${risposta.tono === "ok" ? "text-ok" : risposta.tono === "danger" ? "text-danger" : ""}`}>{risposta.testo}</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -138,7 +138,7 @@ export default async function TotaliPage() {
       <Esplodi id="rotte-harmony" titolo="Rotte: Harmony contro fattura" riassunto={rh.righe.length === 0 ? "manca il dato: nessuna settimana ha ancora sia Harmony sia la fattura" : fraseRotteHarmony(rh.righe.length, diverse.length)}>
         <p className="flex items-center text-sm text-ink-muted">Come si legge<Guida
           cosa="Per ogni settimana già fatturata e ogni DS: le rotte che Harmony mostrava il giorno dopo, contro le rotte che Amazon ha messo in fattura."
-          da="Harmony (Dati Amazon → Rotte e km pagati, letto dal giro) e le righe delle fatture Amazon."
+          da="Harmony (Rotte fatte → Rotte e km pagati, letto dal giro) e le righe delle fatture Amazon."
           come="Solo i giorni che hanno tutti e due. Stessa regola da una parte e dall'altra: next day a blocco pieno, SWA/Micro (i ritiri MFN più la micro cargo: cargo bike 2 blocchi = 1 rotta, e Micro Oversize), same day = A + il maggiore tra B e C. Differenza = fattura − Harmony: negativa = Amazon ha pagato meno rotte di quelle che Harmony mostrava."
           perche="Harmony è il dato del giorno dopo, la fattura il consuntivo: se non coincidono o Harmony non è affidabile per quella DS, o c'è una rotta da contestare." /></p>
         {rh.righe.length === 0 ? (

@@ -15,7 +15,7 @@ import type { RigaPayroll } from "@/domain/costi/payroll";
 import { ROTTA_GLS, pulsantiGls } from "../../schedeGls";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Costi GLS — FleetDSP" };
+export const metadata = { title: "Costo del personale GLS — FleetDSP" };
 
 export default async function CostiGlsPage({ searchParams }: { searchParams: Promise<{ mese?: string }> }) {
   const user = await utenteCosti("costi.view");
@@ -49,16 +49,16 @@ export default async function CostiGlsPage({ searchParams }: { searchParams: Pro
   const fineMese = `${mese}-${String(new Date(Date.UTC(anno, Number(mese.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
   // chi timbra si controlla nella Verifica GLS; chi non la può aprire tiene qui il controllo
   const puoVerifica = puoAprire(user, "/presenze/gls");
-  // il payroll si carica in Consuntivo; chi non lo può aprire (la voce «Costo del personale» nascosta) lo trascina qui
+  // il payroll si carica in Consuntivo; chi non lo può aprire (la voce «Costo del personale Amazon» nascosta) lo trascina qui
   const puoConsuntivo = puoAprire(user, "/costi/consuntivo");
-  const pulsanti = pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Mandati GLS: rotte e volumi" }, { href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/gls/pacco", nome: "Quanto costa un pacco di GLS" }]);
+  const pulsanti = pulsantiGls(user, [{ href: "/costi/gls/mandati", nome: "Penali e mandati GLS" }, { href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/gls/pacco", nome: "Costo di un pacco GLS" }]);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader pagina="/costi/gls" title="Costi GLS"
+      <PageHeader pagina="/costi/gls" title="Costo del personale GLS"
         subtitle={`Quanto costa il personale di GLS nel mese. Servono le presenze di Castel Maggiore del mese e del mese prima (se qualcuno le ha già caricate e puoi vederle, si aprono da sole) e il DB_CDL_base con il foglio SIC GLS BO. Il payroll del mese, se è già stato caricato${puoConsuntivo ? " in Consuntivo" : ""}, c'è già.`} />
       <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control px-4 py-3 text-[17px] font-semibold ${stato.salvati ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
         <span className="min-w-0">{stato.frase}</span>
-        {stato.salvati && puoAprire(user, "/conto-economico") && <Link href={`/conto-economico?mese=${mese}`} className="text-sm underline">Apri il Conto economico</Link>}
+        {stato.salvati && puoAprire(user, "/conto-economico") && <Link href={`/conto-economico?mese=${mese}`} className="text-sm underline">Vedi quanto ci resta</Link>}
       </p>
       {pulsanti.length > 0 && <div className="flex flex-wrap gap-2 text-sm">{pulsanti.map((p) => <Link key={p.href} href={p.href} className="btn-secondary">{p.nome}</Link>)}</div>}
       <GlsClient

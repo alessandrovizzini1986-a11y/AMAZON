@@ -14,11 +14,11 @@ export function Confronto({ d }: { d: { mesi: string[]; mese: string | null; rig
   if (!d.mese) {
     return (
       <section id="confronto" className="card flex flex-col gap-1 p-4 md:p-5">
-        <h2 className="text-[17px] font-semibold">Tracking contro buste<Guida {...{ cosa: "Il confronto tra le ore scritte dalla station nel tracking e quelle pagate in busta. Per ora manca un mese con tutti e due.", da: "Il tracking delle presenze scritto dalle station (si salva quando esegui Presenze → Fine mese) e le buste paga dei SIC (ore del calendario e voci di straordinario).", perche: "Serve a trovare le ore pagate in modo diverso da come sono state segnate." }} /></h2>
+        <h2 className="text-[17px] font-semibold">Tracking contro buste<Guida {...{ cosa: "Il confronto tra le ore scritte dalla station nel tracking e quelle pagate in busta. Per ora manca un mese con tutti e due.", da: "Il tracking delle presenze scritto dalle station (si salva quando esegui Presenze Amazon → Fine mese) e le buste paga dei SIC (ore del calendario e voci di straordinario).", perche: "Serve a trovare le ore pagate in modo diverso da come sono state segnate." }} /></h2>
         <p className="text-sm text-ink-muted">
           {d.soloTracking.length
             ? `Ho il tracking di ${d.soloTracking.map(nome).join(", ")}, ma la busta con quel mese di lavoro non è ancora arrivata (per i SIC è la busta del mese dopo).`
-            : <>Non c&apos;è ancora un mese con tutti e due. Le ore del tracking si salvano da sole quando esegui <Link className="underline" href="/presenze/fine-mese">Presenze → Fine mese</Link>.</>}
+            : <>Non c&apos;è ancora un mese con tutti e due. Le ore del tracking si salvano da sole quando esegui <Link className="underline" href="/presenze/fine-mese">Presenze Amazon → Fine mese</Link>.</>}
         </p>
       </section>
     );
@@ -30,7 +30,7 @@ export function Confronto({ d }: { d: { mesi: string[]; mese: string | null; rig
     <section id="confronto" className="card flex flex-col gap-4 p-4 md:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-[17px] font-semibold">Tracking contro buste · lavoro di {nome(d.mese)}<Guida {...{ cosa: "Per ogni station quante persone combaciano e quante no; sotto, solo le persone con differenze, voce per voce.", da: "Il tracking delle presenze scritto dalle station (si salva quando esegui Presenze → Fine mese) e le buste paga dei SIC (ore del calendario e voci di straordinario).", come: "Per ogni persona e per ogni voce si confrontano le ore del tracking con quelle della busta dello stesso mese di lavoro. Differenze sotto un quarto d'ora non contano. Se il totale torna ma sotto un'altra voce, è segnato come voce diversa.", perche: "Trova gli errori prima che diventino soldi o saldi di ferie sbagliati." }} /></h2>
+          <h2 className="text-[17px] font-semibold">Tracking contro buste · lavoro di {nome(d.mese)}<Guida {...{ cosa: "Per ogni station quante persone combaciano e quante no; sotto, solo le persone con differenze, voce per voce.", da: "Il tracking delle presenze scritto dalle station (si salva quando esegui Presenze Amazon → Fine mese) e le buste paga dei SIC (ore del calendario e voci di straordinario).", come: "Per ogni persona e per ogni voce si confrontano le ore del tracking con quelle della busta dello stesso mese di lavoro. Differenze sotto un quarto d'ora non contano. Se il totale torna ma sotto un'altra voce, è segnato come voce diversa.", perche: "Trova gli errori prima che diventino soldi o saldi di ferie sbagliati." }} /></h2>
           <p className="max-w-3xl text-sm text-ink-muted">Le ore che la station ha scritto nel tracking contro quelle che l&apos;ufficio paghe ha messo in busta, persona per persona (SIC). Differenze sotto un quarto d&apos;ora non contano. Se le ore tornano ma sotto un&apos;altra voce (ROL al posto di ferie, supplementare al posto di straordinario) lo dice.</p>
         </div>
         {d.mesi.length > 1 && <div className="flex flex-wrap gap-1.5 text-sm">{d.mesi.map((m) => <Link key={m} href={`/personale-buste?scheda=tracking&confronto=${m}`} className={m === d.mese ? "btn-primary" : "btn-secondary"}>{MESI[Number(m.slice(5)) - 1].slice(0, 3)}</Link>)}</div>}

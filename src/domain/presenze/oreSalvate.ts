@@ -1,5 +1,5 @@
 /**
- * Le ore del mese salvate con Presenze → Fine mese: una combinazione per station e popolazione (dipendenti e somministrati),
+ * Le ore del mese salvate con Presenze Amazon → Fine mese: una combinazione per station e popolazione (dipendenti e somministrati),
  * 14 per le 7 station. È lo stesso fatto che guardano il semaforo «Presenze del mese scorso salvate» e i solleciti; qui la
  * risposta pronta per le pagine («N su 14», e quali mancano). Non è il controllo con Zucchetti salvato: quello è un'altra cosa.
  */

@@ -53,8 +53,8 @@ const ST = (f: Filtri) => f.station ?? undefined;
 export const VISTE: Vista[] = [
   // ── solo il titolare (super admin): archivio completo delle buste, anagrafica HR, contabilità, cruscotto
   {
-    id: "cedolini", titolo: "Archivio buste: un cedolino per persona e mese (competenze, trattenute, netto)", pagina: "/personale-buste",
-    descr: "Tutti i cedolini SIC e STD in archivio (mese = mese della busta): station, gruppo, nome, codice, qualifica, livello, date di assunzione e cessazione, ore e giorni lavorati, totale competenze, trattenute, netto. Filtri: station, mese, cerca (nome o codice). Per le righe di un cedolino usa cedolino_voci.",
+    id: "cedolini", titolo: "Cedolini: uno per persona e mese (competenze, trattenute, netto)", pagina: "/personale-buste",
+    descr: "Tutti i cedolini SIC e STD in archivio, gli stessi di Persone → Buste paga → Cedolini (mese = mese della busta): station, gruppo, nome, codice, qualifica, livello, date di assunzione e cessazione, ore e giorni lavorati, totale competenze, trattenute, netto. Filtri: station, mese, cerca (nome o codice). Per le righe di un cedolino usa cedolino_voci.",
     mesi: async () => distinti((await db.bustaCedolino.findMany({ distinct: ["meseBusta"], select: { meseBusta: true } })).map((r) => r.meseBusta)),
     righe: async (f) => (await db.bustaCedolino.findMany({
       where: { meseBusta: f.mese!, station: ST(f), ...(f.cerca ? { OR: [{ nome: like(f.cerca) }, { codice: like(f.cerca) }] } : {}) },
@@ -64,7 +64,7 @@ export const VISTE: Vista[] = [
     somma: ["competenze_eur", "trattenute_eur", "netto_eur"], per: "station",
   },
   {
-    id: "cedolino_voci", titolo: "Archivio buste: le voci dei cedolini, riga per riga", pagina: "/personale-buste",
+    id: "cedolino_voci", titolo: "Cedolini: le voci, riga per riga", pagina: "/personale-buste",
     descr: "Con cerca (nome o codice della persona): tutte le righe dei suoi cedolini del mese (sezione, codice voce, descrizione, ore o giorni, importo unitario, competenza, trattenuta, nota con i periodi di malattia) più ratei e calendario in una riga di riepilogo. Senza cerca: il totale di ogni voce su tutti i cedolini del mese (persone, quantità, competenze, trattenute). Filtri: station, mese, cerca.",
     mesi: async () => distinti((await db.bustaCedolino.findMany({ distinct: ["meseBusta"], select: { meseBusta: true } })).map((r) => r.meseBusta)),
     righe: async (f) => {
@@ -132,7 +132,7 @@ export const VISTE: Vista[] = [
     somma: ["persone", "entrati", "usciti", "competenze_eur"], per: "mese",
   },
   {
-    id: "anagrafica_hr", titolo: "Anagrafica HR completa dei dipendenti (file Leogruppo)", pagina: "/personale-buste",
+    id: "anagrafica_hr", titolo: "Scheda dei dipendenti: anagrafica HR completa (file Leogruppo)", pagina: "/personale-buste",
     descr: "Scheda completa di ogni dipendente dall'ultimo file HR (mese = versione): mansione, livello, contratto, part-time, assunzione, anzianità, cessazione, età, sesso, email e cellulare personali, sede, collocamento obbligatorio. Con cerca (cognome, nome o matricola) dà tutti i campi del file. Filtri: station, mese, cerca. Dati riservati al titolare.",
     mesi: async () => distinti((await db.organicoScheda.findMany({ distinct: ["versione"], select: { versione: true } })).map((r) => r.versione)),
     righe: async (f) => (await db.organicoScheda.findMany({ where: { versione: f.mese!, station: ST(f), ...(f.cerca ? { OR: [{ cognome: like(f.cerca) }, { nome: like(f.cerca) }, { matricola: like(f.cerca) }] } : {}) }, orderBy: [{ station: "asc" }, { cognome: "asc" }] }))
@@ -163,7 +163,7 @@ export const VISTE: Vista[] = [
   // ── costo per pacco (portale Amazon): stesse funzioni delle pagine /costo-pacco
   {
     id: "costo_pacco", titolo: "Costo per pacco Amazon per DS: costi, ricavo e margine per pacco, pacchi e rotte", pagina: "/costo-pacco",
-    descr: "Gli stessi numeri di Amazon → Costo per pacco, vista Mese: per ogni DS e il Totale del mese scelto pacchi spediti e consegnati (portale Amazon), rotte fatturate, pacchi a rotta, costi in euro con le voci (personale, mezzi, carburante, pedaggi, parcheggi, altri, dal Conto economico), costo per pacco spedito e consegnato, ricavo per pacco (fatture), margine per pacco e stato del periodo (completo, periodo incompleto, costi incompleti, fatture da arrivare: ricavo, rotte e margine sono vuoti finché le fatture non coprono il mese). DLZ3 è in DLZ2, DVN5 e DVN6 in DVN1. Filtri: mese, station.",
+    descr: "Gli stessi numeri di Amazon → Costo di un pacco Amazon, vista Mese: per ogni DS e il Totale del mese scelto pacchi spediti e consegnati (portale Amazon), rotte fatturate, pacchi a rotta, costi in euro con le voci (personale, mezzi, carburante, pedaggi, parcheggi, altri, le stesse di Soldi → Quanto ci resta), costo per pacco spedito e consegnato, ricavo per pacco (fatture), margine per pacco e stato del periodo (completo, periodo incompleto, costi incompleti, fatture da arrivare: ricavo, rotte e margine sono vuoti finché le fatture non coprono il mese). DLZ3 è in DLZ2, DVN5 e DVN6 in DVN1. Filtri: mese, station.",
     mesi: async () => { const { copertura } = await import("@/lib/costoPacco/dati"); const c = await copertura(); if (!c) return []; const out: string[] = []; for (let m = c.a.slice(0, 7); m >= c.da.slice(0, 7) && out.length < 18; ) { out.push(m); const [a, b] = m.split("-").map(Number); m = b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, "0")}`; } return out; },
     righe: async (f) => {
       const { vistaStazioni } = await import("@/lib/costoPacco/dati");
@@ -190,7 +190,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "costo_pacco_driver", titolo: "Costo per pacco per driver Amazon: pacchi, DNR, costo della persona", pagina: "/costo-pacco/driver",
-    descr: "Gli stessi numeri di Costo per pacco → Driver, per il mese scelto: nome del driver nel portale, DS, persona collegata (SIC:codice busta o STD:matricola) e fonte del costo (SIC = payroll o buste; STD fattura = fattura Adecco ADIT; STD ore = ore del Report Adecco × tariffe), pacchi spediti e consegnati, DNR e DNR ogni mille, costo della persona, quota di furgoni e spese della DS (in proporzione ai pacchi), costo per pacco diretto (persona ÷ pacchi) e pieno (persona + furgoni e spese ÷ pacchi). Ordinati dal costo per pacco pieno più alto. Filtri: mese, station, cerca (nome del driver).",
+    descr: "Gli stessi numeri di Costo di un pacco Amazon → Driver, per il mese scelto: nome del driver nel portale, DS, persona collegata (SIC:codice busta o STD:matricola) e fonte del costo (SIC = payroll o buste; STD fattura = fattura Adecco ADIT; STD ore = ore del Report Adecco × tariffe), pacchi spediti e consegnati, DNR e DNR ogni mille, costo della persona, quota di furgoni e spese della DS (in proporzione ai pacchi), costo per pacco diretto (persona ÷ pacchi) e pieno (persona + furgoni e spese ÷ pacchi). Ordinati dal costo per pacco pieno più alto. Filtri: mese, station, cerca (nome del driver).",
     mesi: async () => distinti((await db.volumeDriverGiorno.findMany({ distinct: ["data"], select: { data: true }, orderBy: { data: "desc" }, take: 400 })).map((r) => r.data.slice(0, 7))),
     righe: async (f) => {
       const { vistaDriver } = await import("@/lib/costoPacco/dati");
@@ -214,7 +214,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "portale_amazon", titolo: "Dati del portale Amazon caricati: copertura, ultimo caricamento, driver collegati", pagina: "/costo-pacco/qualita",
-    descr: "Stato dei dati del portale Amazon (Costo per pacco): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Arriva dal giro del portale di ogni giorno (preferito «FleetDSP – Giro portale», pagina Amazon → Dati Amazon). Nessun filtro.",
+    descr: "Stato dei dati del portale Amazon (Costo di un pacco Amazon → Dati del portale: tornano?): per ogni codice station del portale il primo e l'ultimo giorno con pacchi, i giorni coperti e i pacchi spediti; in più una riga con l'ultimo caricamento (data e periodo) e quanti driver Amazon sono collegati a una persona del sito. Arriva dal giro del portale di ogni giorno (preferito «FleetDSP – Giro portale», pagina Amazon → Rotte fatte). Nessun filtro.",
     righe: async () => {
       const [st, imp, tot, coll] = await Promise.all([
         db.volumeStazioneGiorno.groupBy({ by: ["stazione"], _min: { data: true }, _max: { data: true }, _count: { _all: true }, _sum: { spediti: true } }),
@@ -418,14 +418,14 @@ export const VISTE: Vista[] = [
   },
   {
     id: "presenze_controlli", titolo: "Controlli presenze eseguiti", pagina: "/presenze",
-    descr: "Controlli di fine mese salvati (e i settimanali fino al 24/12/2026: da allora le richieste alle station stanno solo nella Verifica tracking): chi li ha fatti, quando, periodo, numero di alert. Filtri: station, mese (del periodo).",
+    descr: "Controlli di fine mese salvati (e i settimanali fino al 24/12/2026: da allora le richieste alle station stanno solo in Persone → Presenze Amazon → Verifica tracking): chi li ha fatti, quando, periodo, numero di alert. Filtri: station, mese (del periodo).",
     mesi: async () => ultimiMesiDa((await db.presenzeRun.findMany({ select: { periodoDa: true }, orderBy: { periodoDa: "desc" }, take: 300 })).map((r) => r.periodoDa)),
     righe: async (f) => (await db.presenzeRun.findMany({ where: { periodoDa: intervalloMese(f.mese!), ...(f.station ? { station: f.station } : {}) }, orderBy: { eseguitoIl: "desc" }, take: 100 }))
       .map((r) => ({ tipo: r.tipo, station: r.station ?? "tutte", dal: d(r.periodoDa), al: d(r.periodoA), eseguito_da: r.eseguitoDa, eseguito_il: d(r.eseguitoIl), alert: r.nAlert })),
   },
   {
     id: "ore_tracking", titolo: "Ore del tracking per persona (fine mese)", pagina: "/presenze",
-    descr: "Ore di lavoro, straordinari, ferie, ROL, malattia dal tracking del mese, salvate con Presenze → Fine mese. Filtri: station, mese, cerca (nome).",
+    descr: "Ore di lavoro, straordinari, ferie, ROL, malattia dal tracking del mese, salvate con Persone → Presenze Amazon → Fine mese. Filtri: station, mese, cerca (nome).",
     mesi: async () => distinti((await db.trackingPersonaMese.findMany({ distinct: ["mese"], select: { mese: true } })).map((r) => r.mese)),
     righe: async (f) => (await db.trackingPersonaMese.findMany({ where: { mese: f.mese!, station: ST(f), nome: like(f.cerca) }, orderBy: [{ station: "asc" }, { nome: "asc" }] }))
       .map((r) => ({ station: r.station, gruppo: r.gruppo, nome: r.nome, contratto: r.contratto, ore_lavoro: r.oreLavoro, ore_straord: r.oreStraord, ore_suppl: r.oreSuppl, gg_ferie: r.ggFerie, ore_rol: r.oreRol, ore_malattia: r.oreMalattia, ore_infortunio: r.oreInfortunio })),
@@ -434,7 +434,7 @@ export const VISTE: Vista[] = [
   // ── costi
   {
     id: "costi_stima", titolo: "Stima del costo del personale (ultima salvata del mese)", pagina: "/costi",
-    descr: "Stima salvata in Costi (metà o fine mese) per popolazione (SIC/STD/GLS…), station e voce. Filtri: station, mese, cerca (voce).",
+    descr: "Stima salvata in Soldi → Costo del personale Amazon (metà o fine mese) per popolazione (SIC/STD/GLS…), station e voce. Filtri: station, mese, cerca (voce).",
     mesi: async () => distinti((await db.stimaCosti.findMany({ distinct: ["mese"], select: { mese: true } })).map((r) => r.mese)),
     righe: async (f) => {
       const tutte = await db.stimaCosti.findMany({ where: { mese: f.mese!, station: ST(f), voce: like(f.cerca) }, orderBy: [{ creataIl: "desc" }] });
@@ -447,7 +447,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "costi_consuntivo", titolo: "Costi consuntivi per station (ADIT e altri)", pagina: "/costi",
-    descr: "Costi veri caricati in Costo del personale → Consuntivo, per DS (station) e voce. Filtri: station, mese.",
+    descr: "Costi veri caricati in Soldi → Costo del personale Amazon → Consuntivo, per DS (station) e voce. Filtri: station, mese.",
     mesi: async () => distinti((await db.costoConsuntivo.findMany({ distinct: ["anno", "mese"], select: { anno: true, mese: true } })).map((r) => meseDi(r.anno, r.mese))),
     righe: async (f) => { const [a, m] = f.mese!.split("-").map(Number); return (await db.costoConsuntivo.findMany({ where: { anno: a, mese: m, ds: ST(f) }, orderBy: [{ ds: "asc" }, { voce: "asc" }] })).map((r) => ({ station: r.ds, voce: r.voce, importo_eur: n(r.importo), fonte: r.fonte })); },
     somma: ["importo_eur"], per: "station",
@@ -610,7 +610,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "costo_flotta", titolo: "Costo della flotta per mese (canoni per noleggiatore)", pagina: "/vehicles/costi",
-    descr: "Canoni del mese per appalto (Amazon, GLS) e compagnia di noleggio, con il numero di mezzi. Da dicembre 2026 ogni mezzo conta per i giorni in cui è stato a noleggio nel mese (canone ÷ giorni del mese × giorni a noleggio): chi arriva o è riconsegnato a metà mese paga solo i suoi giorni ('di_cui_in_parte' dice quanti), chi passa da GLS ad Amazon costa a ognuno per i suoi giorni. Fino a novembre 2026: canone intero di chi era in flotta. La tabella è in Mezzi → Costo per noleggiatore e in fondo a Situazione per stazione; la vede l'ufficio. Filtri: mese.",
+    descr: "Canoni del mese per appalto (Amazon, GLS) e compagnia di noleggio, con il numero di mezzi. Da dicembre 2026 ogni mezzo conta per i giorni in cui è stato a noleggio nel mese (canone ÷ giorni del mese × giorni a noleggio): chi arriva o è riconsegnato a metà mese paga solo i suoi giorni ('di_cui_in_parte' dice quanti), chi passa da GLS ad Amazon costa a ognuno per i suoi giorni. Fino a novembre 2026: canone intero di chi era in flotta. La tabella è in Mezzi → Elenco dei furgoni → Costo per noleggiatore e in fondo a Situazione per stazione; la vede l'ufficio. Filtri: mese.",
     mesi: async () => distinti((await db.flottaCostoMese.findMany({ distinct: ["mese"], select: { mese: true } })).map((r) => r.mese)),
     righe: async (f) => (await db.flottaCostoMese.findMany({ where: { mese: f.mese! }, orderBy: [{ appalto: "asc" }, { compagnia: "asc" }] }))
       .map((r) => ({ appalto: r.appalto, compagnia: r.compagnia, mezzi: r.mezzi, di_cui_in_parte: r.parziali, canone_eur: n(r.canone), fonte: r.fonte })),
@@ -665,7 +665,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "compliance", titolo: "Documenti del Compliance Tool del mese", pagina: "/compliance",
-    descr: "Documenti da caricare sul portale Compliance Tool: entità, area, documento, stato, scadenze, chi l'ha caricato. Filtri: mese, cerca (documento o entità).",
+    descr: "Documenti da caricare sul portale Compliance Tool (nel sito: Amazon → Documenti da mandare): entità, area, documento, stato, scadenze, chi l'ha caricato. Filtri: mese, cerca (documento o entità).",
     mesi: async () => distinti((await db.complianceRiga.findMany({ distinct: ["anno", "mese"], select: { anno: true, mese: true } })).map((r) => meseDi(r.anno, r.mese))),
     righe: async (f) => { const [a, m] = f.mese!.split("-").map(Number); return (await db.complianceRiga.findMany({ where: { anno: a, mese: m, ...(f.cerca ? { template: { OR: [{ documento: like(f.cerca) }, { entita: like(f.cerca) }] } } : {}) }, include: { template: { select: { entita: true, area: true, documento: true } } }, orderBy: { scadenzaPortale: "asc" } }))
       .map((r) => ({ entita: r.template.entita, area: r.template.area, documento: r.template.documento, stato: r.stato, scadenza_portale: d(r.scadenzaPortale), scadenza_interna: d(r.scadenzaInterna), caricato_da: r.caricatoDa, caricato_il: d(r.caricatoIl), motivo_rifiuto: r.motivoRifiuto })); },

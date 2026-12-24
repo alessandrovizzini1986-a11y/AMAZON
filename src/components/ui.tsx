@@ -5,8 +5,9 @@ import { ConSigle } from "./Sigle";
 export function PageHeader({
   pagina,
   poi,
-  eyebrow = pagina ? scrittaSopra(pagina, poi) : undefined,
   title,
+  // la voce non si ripete se è già il titolo: «Soldi» sopra «Quanto ci resta», non «Soldi · Quanto ci resta»
+  eyebrow = pagina ? scrittaSopra(pagina, poi)?.split(" · ").filter((x) => x !== title).join(" · ") || undefined : undefined,
   subtitle,
   action,
   backHref,

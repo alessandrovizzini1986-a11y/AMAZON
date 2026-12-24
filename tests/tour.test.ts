@@ -29,9 +29,17 @@ describe("tour di benvenuto", () => {
     expect(passiTour({ role: "ADMIN", nome: "Prova" })[0].testo.join(" ")).toContain("Hai il ruolo Admin");
     // Spedizioni GLS e Telefoni: nominati solo a chi ha le voci nel menu
     expect(passi.find((p) => p.id === "gruppo-aiuto")!.testo.join(" ")).toContain("Spedizioni GLS");
-    expect(passi.find((p) => p.id === "gruppo-archivio")!.testo.join(" ")).not.toContain("Spedizioni GLS");
+    expect(passi.find((p) => p.id === "gruppo-controlli")!.testo.join(" ")).not.toContain("Spedizioni GLS");
     expect(passiTour({ role: "CONTROLLO", nome: "X" }).flatMap((p) => p.testo).join(" ")).not.toMatch(/Spedizioni GLS|Telefoni/);
     // il testo non promette voci che il ruolo non vede
     expect(passiTour({ role: "CONTROLLO", nome: "X" }).find((p) => p.id === "gruppo-personale")!.testo.join(" ")).not.toContain("Telefoni e SIM");
+    expect(passiTour({ role: "CONTROLLO", nome: "X" }).find((p) => p.id === "gruppo-controlli")!.testo).toEqual([expect.stringContaining("File già caricati")]);
+  });
+  it("chi fa solo i controlli delle presenze non legge di pagine che non apre", () => {
+    expect(passiTour({ role: "CONTROLLO", nome: "X" }).flatMap((p) => p.testo).join(" ")).not.toMatch(/da contestare|fatturato per mese|Gasolio/);
+  });
+  it("usa i nomi del menu nuovo (24/12/2026), non quelli di prima", () => {
+    const tutto = RUOLI.filter(haTour).flatMap((role) => passiTour({ role, nome: "X" })).flatMap((p) => [p.titolo, ...p.testo, p.quando ?? ""]).join(" ");
+    expect(tutto).not.toMatch(/Giri guidati|Vademecum|Conto economico|Mandati GLS|Dati Amazon|Compliance Tool|Incentivi Peak|Caricamenti del mese|Strumenti e portali|Registro attività|Assenze e infortuni|undefined/);
   });
 });

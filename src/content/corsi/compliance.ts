@@ -8,7 +8,7 @@ const scelta = (domanda: string, opzioni: string[], giusta: number, perche: stri
 /** Domanda a scelta con un fac-simile del portale da guardare prima di rispondere. */
 const conFac = (file: string, domanda: string, opzioni: string[], giusta: number, perche: string): Esercizio => ({ tipo: "scelta", domanda, opzioni, giusta, perche, facSimile: file });
 const g = (id: string, ...alternative: Esercizio[]): Gruppo => ({ id, alternative });
-const REGISTRO = { href: "/compliance", label: "Apri il Compliance Tool" };
+const REGISTRO = { href: "/compliance", label: "Apri il registro: Documenti da mandare" };
 
 export const CORSO_COMPLIANCE: Corso = {
   id: "compliance-tool",
@@ -42,7 +42,7 @@ I documenti di Adecco li chiediamo ad Adecco, quelli di Professional Solutions a
 
 Quindi ogni cosa si fa **due volte**: carichi il file sul portale, poi lo segni nel registro. Se salti la seconda, il registro dice che manca ancora.
 
-**Dove sta il registro.** Menu **Controlli → Compliance Tool**. Si apre sulla vista **Situazione**: le urgenze in alto, un anello per ogni mese e tre colonne (manca, in validazione, a posto).
+**Dove sta il registro.** Menu **Amazon → Documenti da mandare**. Si apre sulla vista **Situazione**: le urgenze in alto, un anello per ogni mese e tre colonne (manca, in validazione, a posto).
 
 **Le password.** Utente e password del portale non si scrivono nel sito, non si mandano in chat e non si mettono nelle mail. Ognuno entra con le sue.
 

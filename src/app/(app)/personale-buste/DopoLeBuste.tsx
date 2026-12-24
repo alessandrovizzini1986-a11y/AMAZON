@@ -9,8 +9,8 @@ import { dopoLeBuste, type DopoBuste } from "./sintesi";
 
 /** Le pagine che partono dalle buste e non sono un passo da fare: prima erano la riga «Cerchi altro?» in fondo. */
 const ALTRE: [string, string][] = [
-  ["/personale-buste/archivio?vista=persone", "Archivio buste"], ["/personale-buste/archivio?vista=recap", PERSONE_PER_MESE],
-  ["/personale-buste/tredicesime", "Tredicesime"], ["/personale-buste/anagrafica", "Anagrafica HR completa"],
+  ["/personale-buste/archivio?vista=persone", "Cedolini"], ["/personale-buste/archivio?vista=recap", PERSONE_PER_MESE],
+  ["/personale-buste/tredicesime", "Tredicesime"], ["/personale-buste/anagrafica", "Scheda dei dipendenti"],
 ];
 
 function Passi({ x }: { x: DopoBuste }) {

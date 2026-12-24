@@ -9,12 +9,12 @@ import { LineeMese, Scintilla, VediNumeri } from "@/components/panoramica/Grafic
 import { COLORI } from "@/components/panoramica/colori";
 import { RottePrevisione } from "@/components/panoramica/RottePrevisione";
 import { NumeroGrande, Riquadro, StatoArea, Testa, Variazione } from "@/components/panoramica/Pezzi";
-import { eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime } from "./comune";
+import { DA, eur, ggmm, infoMese, margineScritto, meseNome, num, ora, pct, puntoMese, rigaStime, sopra } from "./comune";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
 export const maxDuration = 60;
-export const metadata = { title: "Panoramica — FleetDSP" };
+export const metadata = { title: "Tutta l'azienda — FleetDSP" };
 
 /**
  * Tutta l'azienda in una schermata (titolare 16/12/2026: «poche cose e chiare, e la possibilità di approfondire»).
@@ -61,7 +61,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
       grafico: <Scintilla valori={d.persone.inBusta.map((m) => (m.sic === null || m.std === null ? null : m.sic + m.std))} colore={COLORI.acqua} />,
     },
     {
-      titolo: "Mezzi", href: "/panoramica/mezzi", salute: salutePer(["Mezzi"], "Mezzi"), domanda: "Ho i furgoni che servono?",
+      titolo: "Mezzi", href: "/panoramica/mezzi", salute: salutePer(["Mezzi"], "Mezzi"), domanda: "Bastano i furgoni?",
       righe: [
         { nome: "Furgoni per le rotte", valore: num(furgoni) },
         { nome: "Liberi nel giorno più pieno", valore: num(d.mezzi.totale.liberi) },
@@ -85,12 +85,11 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Oggi · Panoramica" domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
+      <Testa area={sopra("/panoramica")} domanda="Come sta andando?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
       <RottePrevisione vista={sp.rv} ds={sp.rds} tipo={sp.rt} rotte={sp.rc} misura={sp.rm} furgoni={d.mezzi.totale.disponibili === null ? null : Object.fromEntries(d.mezzi.flotta.map((f) => [f.ds, f.disponibili ?? 0]))} />
 
       {/* è la pagina d'ingresso del titolare (17/12/2026): Cruscotto e Da fare restano a un tocco */}
       <div className="-mt-2 flex flex-wrap gap-2 text-sm print:hidden">
-        <Link href="/cruscotto" className="btn-secondary">Cruscotto, station per station</Link>
         <Link href="/home" className="btn-secondary">Da fare</Link>
       </div>
 
@@ -99,8 +98,8 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
           info={ultimo ? infoMese(ultimo) : { stato: "mancante", nota: "Nessun mese pieno nell'anno." }}
           variazione={ultimo && prima && ultimo.marginePct !== null && prima.marginePct !== null ? <span className="text-[13px] text-ink-muted">{meseNome(prima.mese)}: <b className="font-semibold text-ink">{pct(prima.marginePct)}</b></span> : undefined}
           sotto={ultimo ? <>{eur(ultimo.margine)} su {eur(ultimo.ricavi)} di ricavi{rigaStime(ultimo) ? <span className="mt-0.5 block text-xs">{rigaStime(ultimo)}</span> : null}</> : "Serve un mese con le fatture fino all'ultimo giorno e tutti i costi."}
-          href={ultimo ? `/conto-economico?mese=${ultimo.mese}` : "/conto-economico"} vai="Apri il Conto economico"
-          guida={<Guida cosa="Il margine di Amazon nell'ultimo mese pieno: ricavi meno costi, in percentuale dei ricavi." da="Conto economico" come="Ricavi delle fatture Amazon meno personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese. Vale l'ultimo mese con le fatture fino all'ultimo giorno e senza voci mancanti." perche="È il numero che dice se il mese ha guadagnato." />} />
+          href={ultimo ? `/conto-economico?mese=${ultimo.mese}` : "/conto-economico"} vai="Vedi quanto ci resta"
+          guida={<Guida cosa="Il margine di Amazon nell'ultimo mese pieno: ricavi meno costi, in percentuale dei ricavi." da={DA.conto} come="Ricavi delle fatture Amazon meno personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese. Vale l'ultimo mese con le fatture fino all'ultimo giorno e senza voci mancanti." perche="È il numero che dice se il mese ha guadagnato." />} />
         <NumeroGrande etichetta={s.meseCorr ? `Fatturato Amazon di ${meseNome(s.meseCorr)}` : "Fatturato Amazon del mese"} valore={eur(s.fattCorr)}
           info={s.meseCorr && s.fattCorr !== null ? { stato: "parziale", periodo: s.taglioCorrMin === s.taglioCorrMax ? `01–${ggmm(s.taglioCorrMax)}` : `fino al ${ggmm(s.taglioCorrMin)}–${ggmm(s.taglioCorrMax)}`, fonte: "fatture Amazon" } : { stato: "mancante", nota: percheManca(d.falliti, "fatturato", "Nessuna fattura del mese in corso.") }}
           variazione={<Variazione pct={variazionePct(s.fattCorr, s.fattPrecStessiGiorni)} rispetto={`su ${meseNome(s.mesePrec)}, stessi giorni`} />}
@@ -110,7 +109,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
           info={d.rotte ? { stato: "parziale", periodo: `${ggmm(d.rotte.giorni[0])}–${ggmm(d.rotte.giorni.at(-1))}`, fonte: "giro del portale, Harmony e forecast" } : { stato: "mancante", nota: "Nessun giorno chiuso con le rotte scaricate." }}
           sotto={d.rotte ? <>{num(d.rotte.rotte)} rotte contro {num(d.rotte.forecast)} previste, negli stessi giorni, tutti i tipi insieme</> : "Si riempie dopo il giro del portale."}
           href="/portale-amazon#forecast" vai="Apri Rotte contro forecast"
-          guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da="Dati Amazon" come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
+          guida={<Guida cosa="Le rotte fatte nella settimana Amazon in corso contro quelle del forecast, negli stessi giorni." da={DA.rotte} come="Solo i giorni chiusi con le rotte scaricate, contate come le paga Amazon; dove c'è Harmony valgono le rotte pagate." perche="È il primo segnale di una settimana sotto o sopra le attese." />} />
         <NumeroGrande etichetta="Decisioni che aspettano te" valore={dec ? num(dec.totale) : null}
           variazione={dec && dec.urgenti > 0 ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-danger"><span aria-hidden className="inline-block h-2 w-2 rounded-full bg-danger" />{dec.urgenti} urgenti</span> : undefined}
           info={dec?.nonLette.length ? { stato: "parziale", periodo: "oggi", fonte: "Da fare" } : undefined}
@@ -119,8 +118,8 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
       </div>
 
       <Riquadro domanda="I ricavi coprono i costi, mese per mese?" risposta="Amazon: lo spazio tra le due linee è il margine. Un mese con il pallino vuoto non è pieno: si vedono solo i ricavi fatturati finora."
-        guida={<Guida cosa="Ricavi e costi di Amazon per ogni mese dell'anno." da="Conto economico" come="Ricavi = fatture Amazon del mese. Costi = personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese, dalla contabilità dove c'è e dalla stima dove manca." perche="Fa vedere subito un mese in cui i costi salgono più dei ricavi." />}
-        approfondisci={[{ href: "/panoramica/soldi", testo: "Panoramica dei soldi" }, { href: "/conto-economico", testo: "Conto economico" }]}>
+        guida={<Guida cosa="Ricavi e costi di Amazon per ogni mese dell'anno." da={DA.conto} come="Ricavi = fatture Amazon del mese. Costi = personale, furgoni, carburante, pedaggi, parcheggi e altri costi dello stesso mese, dalla contabilità dove c'è e dalla stima dove manca." perche="Fa vedere subito un mese in cui i costi salgono più dei ricavi." />}
+        approfondisci={[{ href: "/panoramica/soldi", testo: "Panoramica dei soldi" }, { href: "/conto-economico", testo: "Quanto ci resta" }]}>
         <LineeMese mesi={mesi} formato="euro" descrizione="Ricavi e costi di Amazon per mese"
           serie={[{ nome: "Ricavi", colore: COLORI.blu, valori: s.amazon.map((m) => m.ricavi) }, { nome: "Costi", colore: COLORI.arancio, valori: costiDaDisegnare(s.amazon) }]}
           extra={[{ nome: "Margine", valori: s.amazon.map(margineScritto) }]} />
@@ -144,7 +143,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
             </Link>
           ))}
         </div>
-        <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">Controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon nella scorecard.</p>
+        <p className="mt-3 text-xs text-ink-muted">Il pallino viene dai semafori dei <Link href="/controlli" className="underline hover:text-brand">controlli</Link> e dai dati che mancano nel <Link href="/caricamenti?sezione=registro" className="underline hover:text-brand">Registro di completezza</Link>: rosso se c&apos;è un controllo grave, giallo se c&apos;è qualcosa da guardare o un dato che manca. Per «Rotte e qualità» vale il giudizio di Amazon nella scorecard.</p>
       </section>
 
       <section aria-label="Le station">

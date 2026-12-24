@@ -5,7 +5,7 @@ import { datiPanoramica } from "@/lib/panoramica";
 import { BarreClassifica, BarrePezzi, VediNumeri } from "@/components/panoramica/Grafici";
 import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
 import { fraseDecisioni } from "@/domain/coda";
-import { eur, ggmm, meseCorto, num, ora } from "../comune";
+import { DA, eur, ggmm, meseCorto, num, ora, sopra } from "../comune";
 
 export const dynamic = "force-dynamic";
 // a freddo (dopo un caricamento) rifà i conti di Cruscotto, Controlli e Da fare insieme: gli si dà tempo
@@ -39,7 +39,7 @@ export default async function PanoramicaControlliPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Testa area="Controlli e dati · Panoramica" domanda="C'è qualcosa che non va?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
+      <Testa area={sopra("/panoramica/controlli", "Controlli e dati")} domanda="C'è qualcosa che non va?" frase={frase} alle={ora(d.calcolatoAlle)} falliti={d.falliti} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumeroGrande grande etichetta="Controlli rossi" valore={liv ? num(liv.rosso) : null} unita={liv ? `su ${c.semafori.length}` : undefined} info={liv ? { stato: "definitivo", periodo: "adesso", fonte: "Controlli" } : { stato: "mancante" }}
@@ -53,7 +53,7 @@ export default async function PanoramicaControlliPage() {
           guida={<Guida cosa="Le voci della coda delle decisioni di oggi." da="Da fare" come="Una voce per ogni caso: semafori, dati che mancano, eccezioni dei totali, anomalie, persone per le rotte, doppioni. I controlli rossi e gialli sono già compresi: non si sommano ai numeri qui accanto." perche="Sono le cose che non si sistemano da sole." />} />
         <NumeroGrande etichetta="Dati che mancano oltre la scadenza" valore={num(c.puntiCiechi)} info={c.puntiCiechi !== null ? { stato: c.datiNonLetti ? "parziale" : "definitivo", periodo: "oggi", fonte: "Registro di completezza" } : { stato: "mancante" }}
           sotto={mancaOra.length ? <>Il più indietro: {mancaOra[0].nome}</> : c.datiNonLetti ? `Adesso non riesco a leggere ${c.datiNonLetti}.` : c.puntiCiechi === 0 ? "Tutti i dati dovuti ci sono." : undefined} href="/caricamenti?sezione=registro" vai="Apri il Registro di completezza"
-          guida={<Guida cosa="Quante coppie dato e station hanno almeno un mese mancante con la scadenza passata: sono i punti ciechi." da="Caricamenti" come="Per ogni dato c'è una scadenza decisa dal titolare; passata quella, se il dato non c'è è un punto cieco." perche="I numeri che dipendono da quei dati sono parziali o stimati." />} />
+          guida={<Guida cosa="Quante coppie dato e station hanno almeno un mese mancante con la scadenza passata: sono i punti ciechi." da={DA.registro} come="Per ogni dato c'è una scadenza decisa dal titolare; passata quella, se il dato non c'è è un punto cieco." perche="I numeri che dipendono da quei dati sono parziali o stimati." />} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -75,8 +75,8 @@ export default async function PanoramicaControlliPage() {
 
       <div className="grid gap-4 xl:grid-cols-5">
         <Riquadro className="xl:col-span-3" domanda="Quali dati ho, mese per mese?" risposta="Una riga per dato, una colonna per mese. Il numero rosso dice quante station non hanno il dato, con la scadenza passata."
-          guida={<Guida cosa="Il Registro di completezza in piccolo: per ogni dato che il sito riceve e per gli ultimi mesi, se c'è, se è atteso o se manca." da="Caricamenti" come="✓ = c'è per tutte le station; ✓· = c'è per alcune e le altre non sono ancora dovute; … = atteso, non ancora dovuto; numero rosso = station senza il dato dopo la scadenza." perche="Un numero rosso qui spiega perché altrove un numero è parziale o stimato." />}
-          approfondisci={[{ href: "/caricamenti?sezione=registro", testo: "Registro di completezza" }, { href: "/caricamenti", testo: "Caricamenti" }]}>
+          guida={<Guida cosa="Il Registro di completezza in piccolo: per ogni dato che il sito riceve e per gli ultimi mesi, se c'è, se è atteso o se manca." da={DA.registro} come="✓ = c'è per tutte le station; ✓· = c'è per alcune e le altre non sono ancora dovute; … = atteso, non ancora dovuto; numero rosso = station senza il dato dopo la scadenza." perche="Un numero rosso qui spiega perché altrove un numero è parziale o stimato." />}
+          approfondisci={[{ href: "/caricamenti?sezione=registro", testo: "Registro di completezza" }, { href: "/caricamenti", testo: "Carica un file" }]}>
           {/* griglia fatta di riquadri e non una tabella: sul telefono le tabelle diventano schede, e questa deve restare una griglia */}
           <div role="table" aria-label="Dati per mese" className="grid items-center gap-x-1 gap-y-1 text-sm" style={{ gridTemplateColumns: `minmax(7.25rem, 1fr) repeat(${c.mesiRegistro.length}, minmax(1.4rem, 2.75rem))` }}>
             <div role="row" className="contents">
@@ -122,22 +122,22 @@ export default async function PanoramicaControlliPage() {
         ] },
         { domanda: "Le buste e i documenti sono a posto?", porte: [
           { href: "/personale-buste/controlli", titolo: "Controlli sulle buste", descr: "forfait, assenze non retribuite, trattenute, carenza" },
-          { href: "/compliance", titolo: "Compliance Tool", descr: "documenti da caricare sul portale: chi, entro quando" },
+          { href: "/compliance", titolo: "Documenti da mandare", descr: "cosa caricare sul portale di Amazon: chi, entro quando" },
           { href: "/fatture-amazon/contestare", titolo: "Rotte da contestare", descr: "pagate meno della tariffa" },
         ] },
         { domanda: "I numeri tornano tra le pagine?", porte: [
           { href: "/controlli/totali", titolo: "Totali a confronto", descr: "persone, mezzi e rotte contati nelle varie pagine" },
           { href: "/uso", titolo: "Uso del sito", descr: "quali pagine si usano davvero" },
-          { href: "/audit", titolo: "Registro attività", descr: "chi ha fatto cosa, e quando" },
+          { href: "/audit", titolo: "Chi ha fatto cosa", descr: "il registro delle attività del sito" },
         ] },
         { domanda: "Che dati ho, e cosa manca?", porte: [
-          { href: "/caricamenti", titolo: "Caricamenti", descr: "ogni file: caricato fino a quando, e dove si carica" },
+          { href: "/caricamenti", titolo: "Carica un file", descr: "ogni file: caricato fino a quando, e dove si carica" },
           { href: "/caricamenti?sezione=registro", titolo: "Registro di completezza", descr: "dato per dato, station per station, mese per mese" },
-          { href: "/portale-amazon", titolo: "Dati Amazon", descr: "il giro del portale e cosa c'è nel sito" },
+          { href: "/portale-amazon", titolo: "Rotte fatte", descr: "il giro del portale e cosa c'è nel sito" },
         ] },
         { domanda: "Dove sono i file?", porte: [
-          { href: "/personale-buste/archivio", titolo: "Archivio buste", descr: "tutti i cedolini, voce per voce" },
-          { href: "/archivio", titolo: "Archivio file", descr: "i file trascinati, chi li ha caricati" },
+          { href: "/personale-buste/archivio", titolo: "Cedolini", descr: "tutti i cedolini, voce per voce" },
+          { href: "/archivio", titolo: "File già caricati", descr: "i file trascinati, chi li ha caricati" },
         ] },
       ]} />
     </div>

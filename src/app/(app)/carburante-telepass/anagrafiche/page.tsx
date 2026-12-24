@@ -6,7 +6,7 @@ import { ultimiImport } from "../dati";
 import { AnagraficheClient } from "./AnagraficheClient";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Anagrafiche Telepass e fuel card — FleetDSP" };
+export const metadata = { title: "Fuel card e Telepass — FleetDSP" };
 
 export default async function AnagrafichePage() {
   const user = await requireUser();
@@ -18,7 +18,7 @@ export default async function AnagrafichePage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Soldi · Telepass, fuel card e Area C"
+        pagina="/carburante-telepass/anagrafiche"
         title="Fuel card e Telepass"
         subtitle="Da qui dipende la STATION di ogni transazione. Aggiornale ogni volta che arriva una mail di nuovo dispositivo, nuova carta o cambio station: trascina il file aggiornato, controlla il riepilogo e conferma."
       />

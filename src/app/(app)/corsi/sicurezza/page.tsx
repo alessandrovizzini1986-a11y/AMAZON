@@ -39,7 +39,7 @@ export default async function GiroSicuroPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader eyebrow="Aiuto · Corsi" title={P.titolo} subtitle={`${P.descrizione} Circa ${minuti} minuti in tutto, anche a pezzi.`} backHref="/corsi" backLabel="Tutti i corsi" />
+      <PageHeader pagina="/corsi/sicurezza" title={P.titolo} subtitle={`${P.descrizione} Circa ${minuti} minuti in tutto, anche a pezzi.`} backHref="/corsi" backLabel="Tutti i corsi" />
       <p className="rounded-control bg-surface-sunken px-4 py-3 text-sm">
         Viene dalla riunione QHSE del 17 dicembre 2026 e dalle sei Golden Rule nuove. <b>Non sostituisce la formazione obbligatoria</b> né la spiegazione a voce in squadra: serve a far restare in mente le cose che contano.
       </p>

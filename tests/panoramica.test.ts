@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contaLivelli, costiDaDisegnare, corto, fraseAzienda, meseDaRiga, mesePieno, partiCosto, posto, postoScritto, salute, tacche, ultimiPieni, variazionePct, versoRotta } from "@/domain/panoramica";
 import { rigaConto, type Fonte, type VoceCosto } from "@/domain/conto/economico";
-import { GRUPPI, PANORAMICA_DI, SEZIONI, SOLO_SUPER, destinazioneGruppo, gruppoAttivo, menuPer, panoramicaDi, vociBarra } from "@/components/navModel";
+import { GRUPPI, PANORAMICA_DI, SEZIONI, SOLO_SUPER, comeVoceMenu, destinazioneGruppo, gruppoAttivo, menuPer, panoramicaDi, schedeSezione, vociBarra } from "@/components/navModel";
 
 const f = (valore: number | null): Fonte => ({ valore, fonte: "prova" });
 const costi = (x: Partial<Record<VoceCosto, number | null>>) => ({ personale: f(x.personale ?? null), mezzi: f(x.mezzi ?? null), carburante: f(x.carburante ?? null), pedaggi: f(x.pedaggi ?? null), parcheggi: f(x.parcheggi ?? null), altri: f(x.altri ?? null) });
@@ -157,12 +157,16 @@ describe("panoramiche: porte", () => {
 });
 
 describe("panoramiche: menu", () => {
-  it("una voce sola nel menu (sezione); in Oggi prima «In breve» (dal 20/12/2026), poi la Riunione (24/12/2026)", () => {
+  it("una voce sola nel menu, «Tutta l'azienda» con il Cruscotto davanti (24/12/2026); in Oggi prima «Come va», poi i numeri per la riunione", () => {
     const voci = GRUPPI.find((g) => g.id === "home")!.voci;
     expect(voci.slice(0, 2).map((v) => v.href)).toEqual(["/inizio", "/riunione"]);
     const pan = voci.filter((v) => v.sez === "panoramica").map((v) => v.href);
-    expect(pan).toEqual(["/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/mezzi", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station"]);
-    expect(SEZIONI.panoramica).toBeTruthy();
+    expect(pan).toEqual(["/cruscotto", "/panoramica", "/panoramica/soldi", "/panoramica/persone", "/panoramica/amazon", "/panoramica/controlli", "/panoramica/station"]);
+    expect(SEZIONI.panoramica.label).toBe("Tutta l'azienda");
+    expect(comeVoceMenu(menuPer("ADMIN").find((g) => g.id === "home")!).items.map((v) => v.label)).toEqual(["Come va", "Numeri per la riunione", "Da fare", "Tutta l'azienda", "Situazione per stazione"]);
+    // quella dei Mezzi ha la sua voce nel gruppo dei Mezzi, e resta una scheda delle altre
+    expect(GRUPPI.find((g) => g.id === "flotta")!.voci.filter((v) => v.sez === "panoramica").map((v) => v.href)).toEqual(["/panoramica/mezzi"]);
+    expect(schedeSezione("ADMIN", [], "panoramica")).toHaveLength(8);
   });
   it("sul telefono i gruppi aprono la loro panoramica; chi non la vede apre la prima voce, come prima", () => {
     const tutti = menuPer("ADMIN"), di = (id: string, g = tutti) => destinazioneGruppo(g.find((x) => x.id === id)!, g);
@@ -171,7 +175,7 @@ describe("panoramiche: menu", () => {
     expect(di("flotta")).toBe("/panoramica/mezzi");
     expect(di("soldi")).toBe("/panoramica/soldi");
     expect(di("amazon")).toBe("/panoramica/amazon");
-    // GLS non ha una panoramica: apre il controllo giornaliero
+    // GLS non ha una panoramica: apre «Com'è andata GLS»
     expect(di("gls")).toBe("/gls/controllo");
     expect(vociBarra("ADMIN").barra.map((b) => b.href)).toEqual(["/inizio", "/panoramica/amazon", "/gls/controllo", "/panoramica/soldi"]);
     // un admin che non è il titolare: solo i Mezzi hanno la panoramica
@@ -182,21 +186,23 @@ describe("panoramiche: menu", () => {
     // la panoramica di un gruppo accende quel gruppo nel menu
     expect(gruppoAttivo("/panoramica/soldi", tutti)?.id).toBe("soldi");
     expect(gruppoAttivo("/panoramica", tutti)?.id).toBe("home");
+    expect(gruppoAttivo("/cruscotto", tutti)?.id).toBe("home");
   });
   it("costo del personale e carburante: una sezione sola ciascuno, con dentro le pagine spostate (stessi indirizzi)", () => {
     const soldi = GRUPPI.find((g) => g.id === "soldi")!.voci;
-    // «Costi GLS» dal 23/12/2026 sta nel gruppo GLS (resta tra le schede della pagina, che sono un elenco a parte)
+    // il costo del personale di GLS dal 23/12/2026 sta nel gruppo GLS (resta tra le schede della pagina, che sono un elenco a parte)
     expect(soldi.filter((v) => v.sez === "costi").map((v) => v.href)).toEqual(["/costi", "/personale-rotta", "/personale-malattia"]);
     expect(soldi.filter((v) => v.sez === "carburante").map((v) => v.href)).toEqual(["/fatture-amazon/carburante", "/carburante-telepass/q8", "/telematica/carburante"]);
     expect(GRUPPI.find((g) => g.id === "personale")!.voci.some((v) => v.href === "/personale-malattia")).toBe(false);
     expect(GRUPPI.find((g) => g.id === "flotta")!.voci.some((v) => v.href === "/telematica/carburante")).toBe(false);
     expect(SEZIONI.carburante).toBeTruthy();
   });
-  it("«In una schermata» porta a una panoramica che esiste, e compare solo a chi la vede", () => {
+  it("il pulsante di un gruppo sul telefono porta a una panoramica che esiste, solo per chi la vede; nel menu la riga «In una schermata» non c'è più", () => {
     const tutte = GRUPPI.flatMap((g) => g.voci.map((v) => v.href));
     for (const [gruppo, href] of Object.entries(PANORAMICA_DI)) { expect(GRUPPI.some((g) => g.id === gruppo)).toBe(true); expect(tutte).toContain(href); }
     expect(panoramicaDi("soldi", menuPer("ADMIN"))).toBe("/panoramica/soldi");
     expect(panoramicaDi("soldi", menuPer("ADMIN", SOLO_SUPER))).toBeNull();
     expect(panoramicaDi("aiuto", menuPer("ADMIN"))).toBeNull();
+    expect(readFileSync("src/components/MenuMobile.tsx", "utf8")).not.toMatch(/In una schermata|panoramicaDi/);
   });
 });

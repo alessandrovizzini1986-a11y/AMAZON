@@ -1,7 +1,7 @@
 import { STATIONS_COSTI } from "@/domain/costi/festivi";
 import { etichettaMese, meseSpostato } from "@/lib/mesi";
 
-/** Le frasi in testa a «Costo del personale» e a «Costi a fine mese»: solo numeri che le pagine hanno già, nessun conto nuovo. */
+/** Le frasi in testa a «Costo del personale Amazon» e a «Costi a fine mese»: solo numeri che le pagine hanno già, nessun conto nuovo. */
 export type GruppoCosto = "STD" | "SIC";
 /** Un mese della tabella: stima salvata e costo vero di ogni gruppo (null = non c'è), fatturato Amazon dello stesso mese. */
 export type RigaStima = { mese: string; STD: DatiGruppo; SIC: DatiGruppo; fatturato: number | null };

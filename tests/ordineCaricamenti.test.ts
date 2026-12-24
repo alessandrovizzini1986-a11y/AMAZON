@@ -120,7 +120,7 @@ describe("le zone in fondo dove la pagina si apre per leggere", () => {
   it("il caricamento viene dopo i numeri e dopo l'elenco, mai dentro una sezione chiusa", () => {
     const hr = pagina("personale-buste/anagrafica/page.tsx");
     expect(hr.indexOf("<CaricaHr />")).toBeGreaterThan(hr.indexOf("Nessuna persona."));
-    // la zona è in fondo: chi arriva da Caricamenti o dalla testa della pagina ci va dritto
+    // la zona è in fondo: chi arriva da Carica un file o dalla testa della pagina ci va dritto
     expect(DESTINAZIONI.leogruppo.href).toBe("/personale-buste/anagrafica#carica");
     expect(hr).toContain('href="#carica"');
     const std = pagina("personale-buste/Somministrati.tsx");

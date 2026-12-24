@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
 import { Tour } from "@/components/Tour";
 import { Notifiche } from "@/components/Notifiche";
-import { nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
+import { bloccato, nascostiElenchi, nascostiMenu, paginaIniziale, pagineCercabili } from "@/components/navModel";
 import { chiaveNovita, passiNovita } from "@/content/novita";
 import { getConfigStringArray } from "@/lib/config";
 import { apreFileGls } from "@/lib/gls/accesso";
@@ -77,14 +77,15 @@ async function TourDiBenvenuto({ user }: { user: Awaited<ReturnType<typeof requi
       promosso = !!m && m.a === user.role && m.da !== user.role;
     }
   } catch { /* senza database il sito resta usabile: niente tour automatico */ }
+  // le tappe indicano le cose di «Da fare»: il giro sta lì, non sulla pagina d'ingresso
   const nome = user.name.trim().split(/\s+/)[0] || user.name;
-  return <Tour passi={passiTour({ role: user.role, nome, promosso, nascosti: nascostiMenu(user) })} chiave={chiave} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
+  return <Tour passi={passiTour({ role: user.role, nome, promosso, nascosti: nascostiMenu(user) })} chiave={chiave} auto={auto} home={bloccato("/home", user.nascosti ?? []) ? paginaIniziale(user.role, user.nascosti, user.superAdmin) : "/home"} />;
 }
 
 /**
  * Giro delle novità del sito (src/content/novita.ts). Parte da solo una volta per il super admin e per chi è in
  * portale.utenti o tour.novita.utenti, ma solo dopo il benvenuto (i due tour non si sovrappongono); per gli altri c'è
- * solo da Aiuto → Giri guidati.
+ * solo da Aiuto → Tour del sito.
  */
 async function TourDelleNovita({ user }: { user: Awaited<ReturnType<typeof requireUser>> }) {
   let auto = false, solleciti = !!user.superAdmin;
@@ -104,6 +105,6 @@ async function TourDelleNovita({ user }: { user: Awaited<ReturnType<typeof requi
     }
   } catch { /* senza database niente giro automatico: resta quello dal menu Aiuto */ }
   const nome = user.name.trim().split(/\s+/)[0] || user.name;
-  const pagine = new Set(pagineCercabili(user.role, user.nascosti).map((p) => p.href.split(/[?#]/)[0]));
+  const pagine = new Set(pagineCercabili(user.role, nascostiElenchi(user)).map((p) => p.href.split(/[?#]/)[0]));
   return <Tour variante="novita" passi={passiNovita({ nome, superAdmin: !!user.superAdmin, pagine, solleciti: !!solleciti })} chiave={chiaveNovita()} auto={auto} home={paginaIniziale(user.role, user.nascosti, user.superAdmin)} />;
 }

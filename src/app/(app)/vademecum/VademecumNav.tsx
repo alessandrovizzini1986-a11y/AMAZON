@@ -25,7 +25,7 @@ export function VademecumNav({ groups }: { groups: NavGroup[] }) {
         </select>
       </label>
 
-      <nav aria-label="Pagine del vademecum" className="hidden flex-col gap-5 lg:flex">
+      <nav aria-label="Pagine delle istruzioni" className="hidden flex-col gap-5 lg:flex">
         {groups.map((g) => (
           <div key={g.category}>
             <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{g.category}</div>

@@ -37,7 +37,7 @@ NEON_URL=… node scripts/app-android-neon.mjs carica /cartella/FleetDSP-Giro-<v
 
 ## Dove si scarica
 
-Nel sito: Soldi → Amazon → Dati Amazon → «Il giro dal telefono» (`/portale-amazon/telefono`), pulsante «Scarica l'app per Android» (`/portale-amazon/telefono/app`, chi può fare il giro). Il file sta nella tabella `AppAndroid` (riga `apk`); la riga `chiave` non la legge nessuna pagina.
+Nel sito: Amazon → Rotte fatte → «Il giro dal telefono» (`/portale-amazon/telefono`), pulsante «Scarica l'app per Android» (`/portale-amazon/telefono/app`, chi può fare il giro). Il file sta nella tabella `AppAndroid` (riga `apk`); la riga `chiave` non la legge nessuna pagina.
 
 ## Provarla
 

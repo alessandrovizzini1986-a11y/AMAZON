@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser, requireSuperAdmin, hashPassword, type SessionUser } from "@/lib/auth";
-import { vociDelRuolo } from "@/components/navModel";
+import { nascostiDaSalvare } from "@/components/navModel";
 import { assertCan } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { stationsOperations } from "@/domain/presenze/operations";
@@ -126,8 +126,7 @@ export async function setUserMenuAction(userId: string, formData: FormData) {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   if (user.superAdmin) errore("Il super admin vede sempre tutto.");
   const visibili = new Set(formData.getAll("v").map(String));
-  const possibili = vociDelRuolo(user.role).flatMap((g) => g.items.map((i) => i.href));
-  const nascosti = possibili.filter((h) => !visibili.has(h));
+  const nascosti = nascostiDaSalvare(user.role, user.menuNascosti, visibili);
   await db.user.update({ where: { id: userId }, data: { menuNascosti: nascosti } });
   await audit({ userId: admin.id, action: "user.menu", entity: "User", entityId: userId, meta: { email: user.email, nascosti } });
   revalidatePath("/users");

@@ -30,7 +30,7 @@ export default async function PreferitoTelefonoPage() {
     <div className="max-w-2xl">
       <PageHeader title="Il giro dal telefono" subtitle="Un passo alla volta: quello dopo si apre quando quello prima è fatto" />
       <Installa app={infoApp} stato={stato} />
-      <p className="mt-4 text-sm"><Link className="underline" href="/portale-amazon">← Torna a Dati Amazon</Link></p>
+      <p className="mt-4 text-sm"><Link className="underline" href="/portale-amazon">← Torna a Rotte fatte</Link></p>
     </div>
   );
 }

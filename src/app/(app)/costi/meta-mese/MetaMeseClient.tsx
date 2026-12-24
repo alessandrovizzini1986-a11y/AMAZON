@@ -30,7 +30,7 @@ const caricaDatiMese = async (...a: Parameters<typeof import("@/lib/presenze/car
 
 type Props = {
   mese: string; oggi: string; canRun: boolean; tariffe: ValorePerData[]; festivi: Festivo[];
-  /** i tracking li carica in Presenze → Archivio file: chi non può aprirla li trascina ancora qui */ puoArchivio: boolean;
+  /** i tracking li carica in Presenze Amazon → Archivio file: chi non può aprirla li trascina ancora qui */ puoArchivio: boolean;
 };
 type Ris = { sic: Record<string, OreMeta>; std: Record<string, OreMeta>; glsSic: OreMeta | null; glsStd: OreMeta | null; sesto: number; giorno: number; mancano: string[] };
 
@@ -65,7 +65,7 @@ export function MetaMeseClient(p: Props) {
   const [costi, setCosti] = useState<CostiOra>(base);
 
   useEffect(() => { setGiorno(proposto); setRis(null); setGls(null); }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
-  // il file presenze GLS del mese si riapre da solo se qualcuno l'ha già caricato (qui, in Presenze GLS o in Costi GLS): i
+  // il file presenze GLS del mese si riapre da solo se qualcuno l'ha già caricato (qui, in Presenze GLS o in Costo del personale GLS): i
   // tracking hanno il loro archivio e arrivano come sempre. Un file trascinato a mano vince
   useEffect(() => {
     let vivo = true;
@@ -97,7 +97,7 @@ export function MetaMeseClient(p: Props) {
   };
   /** i tracking del mese che sono in questo browser; null = l'archivio del browser non si legge */
   const trackingQui = async (): Promise<TrackingArchivio[] | null> => (await elencoFile().catch(() => null))?.filter((x) => x.kind === "TRACKING" && x.mesi.includes(p.mese)).map((x) => ({ station: x.station!, tipo: x.tipo!, hash: x.hash })) ?? null;
-  // tornando da Presenze → Archivio file, aperta in un'altra scheda, i tracking si rileggono da soli
+  // tornando da Presenze Amazon → Archivio file, aperta in un'altra scheda, i tracking si rileggono da soli
   useAlRitorno(() => { if (!lavoro) void aggiorna(); });
   useEffect(() => { setArchivioLetto(false); aggiorna(); }, [p.mese]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -152,7 +152,7 @@ export function MetaMeseClient(p: Props) {
         const r = oreMetaStation(t.station, lavoratori, p.festivi, p.tariffe, { mese: p.mese, finoA, dispatcherTrasferta: t.tipo !== "SIC" });
         (t.tipo === "SIC" ? sic : std)[t.station] = r.ore; sesto += r.sestoFestivo;
       }
-      if (!Object.keys(sic).length && !Object.keys(std).length) throw new Error(tracking.incerto ? `non sono riuscito a leggere dal sito i tracking di ${it(p.mese)}: ricarica la pagina e riprova` : `nessun tracking di ${it(p.mese)} nell'archivio: ${p.puoArchivio ? "si caricano in Presenze → Archivio file" : "trascinali nella zona qui sopra"}`);
+      if (!Object.keys(sic).length && !Object.keys(std).length) throw new Error(tracking.incerto ? `non sono riuscito a leggere dal sito i tracking di ${it(p.mese)}: ricarica la pagina e riprova` : `nessun tracking di ${it(p.mese)} nell'archivio: ${p.puoArchivio ? "si caricano in Presenze Amazon → Archivio file" : "trascinali nella zona qui sopra"}`);
       const mancano = [...STATION_ORDINE.filter((s) => !sic[s]).map((s) => `${s} SIC`), ...STATION_ORDINE.filter((s) => !std[s]).map((s) => `${s} STD`), ...(gls ? [] : ["presenze GLS"])];
       const usati = (await trackingQui()) ?? archivio;
       setArchivio(usati); setCalcolatoCon(firmaTracking(usati));
@@ -215,11 +215,11 @@ export function MetaMeseClient(p: Props) {
       </section>
 
       <section className="card p-4 text-sm">
-        <h2 className="text-[19px] font-semibold">Cosa serve<Guida cosa={"Quali file ci sono già e quali mancano per fare la stima di metà mese."} da={p.puoArchivio ? "i tracking caricati in Presenze → Archivio file, e il file presenze GLS" : "i tracking già caricati in Presenze o trascinati qui, e il file presenze GLS"} perche={"Se manca una station la stima esce più bassa del vero."} /></h2>
+        <h2 className="text-[19px] font-semibold">Cosa serve<Guida cosa={"Quali file ci sono già e quali mancano per fare la stima di metà mese."} da={p.puoArchivio ? "i tracking caricati in Presenze Amazon → Archivio file, e il file presenze GLS" : "i tracking già caricati in Presenze Amazon o trascinati qui, e il file presenze GLS"} perche={"Se manca una station la stima esce più bassa del vero."} /></h2>
         <h3 className="mt-2 font-semibold">1. I tracking, dopo la verifica</h3>
         <ul className="mt-1 flex flex-col gap-1">
           <li className="flex items-start gap-2"><span className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${!archivioLetto ? "bg-warn" : !tracking.mancano.length ? "bg-ok" : tracking.ci ? "bg-warn" : "bg-danger"}`} aria-hidden />
-            <span className="min-w-0"><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono"}</b>.{archivioLetto && sito.errore && <span className="text-danger [overflow-wrap:anywhere]"> Qualcosa non è andato con i file sul sito: {sito.errore}.</span>}{p.puoArchivio && archivioLetto && <> {tracking.incerto ? "Quali ci sono si vede in" : tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={`/presenze/archivio?mese=${p.mese}`} target="_blank" rel="noopener">Presenze → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda: quando torni qui rileggo l&apos;archivio da solo)</span></>}</span></li>
+            <span className="min-w-0"><b>{archivioLetto ? tracking.frase : "Tracking: guardo quali ci sono"}</b>.{archivioLetto && sito.errore && <span className="text-danger [overflow-wrap:anywhere]"> Qualcosa non è andato con i file sul sito: {sito.errore}.</span>}{p.puoArchivio && archivioLetto && <> {tracking.incerto ? "Quali ci sono si vede in" : tracking.mancano.length ? "Caricali in" : "Per cambiarne uno:"} <a className="font-semibold text-brand underline" href={`/presenze/archivio?mese=${p.mese}`} target="_blank" rel="noopener">Presenze Amazon → Archivio file</a> <span className="text-ink-muted">(si apre in un&apos;altra scheda: quando torni qui rileggo l&apos;archivio da solo)</span></>}</span></li>
         </ul>
         <p className="mt-1 text-ink-muted">Se non l&apos;hai ancora fatta, prima c&apos;è la <Link className="underline" href={PASSO.verifica(p.mese).href}>Verifica tracking</Link>: un errore nel tracking diventa un errore nella stima.</p>
         <h3 className="mt-3 font-semibold">2. Le presenze GLS</h3>
@@ -228,12 +228,12 @@ export function MetaMeseClient(p: Props) {
         </ul>
         {gls?.chi && <p className="mt-2 text-ink-muted">Le presenze GLS le ho aperte da solo: se trascini un file nuovo dello stesso mese, prende il loro posto.</p>}
         {!gls && ripresa.nonAperti.map((x) => <p key={x} role="alert" className="mt-2 text-warn [overflow-wrap:anywhere]">C&apos;è già il file «{x}», ma non sono riuscito ad aprirlo: trascinalo qui sotto.</p>)}
-        <p className="mt-2 text-ink-muted">Questo elenco vale solo per la stima di metà mese: sono i file del mese scelto, quindi a mese in corso è normale che manchino. Il tracking dei mesi chiusi si salva con Presenze → Fine mese e il suo stato è nei Controlli («Presenze del mese scorso salvate»).</p>
+        <p className="mt-2 text-ink-muted">Questo elenco vale solo per la stima di metà mese: sono i file del mese scelto, quindi a mese in corso è normale che manchino. Il tracking dei mesi chiusi si salva con Presenze Amazon → Fine mese e il suo stato è in «Cosa non torna» («Presenze del mese scorso salvate»).</p>
         <p className="mt-2 text-ink-muted">Il file presenze GLS è <b>{nomePresenzeGls(p.mese)}</b> e si trova qui: <span className="font-mono text-[13px]">{PERCORSO_PRESENZE_GLS.join(" › ")}</span>. Serve solo il file <b>Delivery</b>, non il Magazzino.</p>
       </section>
 
       <Dropzone riservato condividi="a-parte" titolo={ZONA} scritta={p.puoArchivio ? "File presenze GLS del mese" : undefined} tipi={p.puoArchivio ? ["gls-mese"] : undefined} multiple accept=".xlsx,.xlsm" lavoro={lavoro} onFiles={aggiungi}
-        testo={p.puoArchivio ? <>Trascina qui il file <b>presenze GLS Delivery</b> di {it(p.mese)}: se qualcuno l&apos;ha già caricato e puoi vederlo, si apre da solo. I tracking si caricano in Presenze → Archivio file.</> : <>Trascina qui i <b>tracking SIC e STD</b> già verificati (se li hai caricati in Presenze sono già qui) e il file <b>presenze GLS Delivery</b> di {it(p.mese)} (anche questo si apre da solo, se qualcuno l&apos;ha già caricato e puoi vederlo). Il tipo si riconosce dal contenuto. {suSito ? "I tracking vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "I tracking restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} />
+        testo={p.puoArchivio ? <>Trascina qui il file <b>presenze GLS Delivery</b> di {it(p.mese)}: se qualcuno l&apos;ha già caricato e puoi vederlo, si apre da solo. I tracking si caricano in Presenze Amazon → Archivio file.</> : <>Trascina qui i <b>tracking SIC e STD</b> già verificati (se li hai caricati in Presenze Amazon sono già qui) e il file <b>presenze GLS Delivery</b> di {it(p.mese)} (anche questo si apre da solo, se qualcuno l&apos;ha già caricato e puoi vederlo). Il tipo si riconosce dal contenuto. {suSito ? "I tracking vanno anche sul sito, come in Presenze, e prendono il posto di quelli della stessa station e degli stessi mesi." : "I tracking restano solo in questo browser: per metterli sul sito serve chi può caricare i file."}</>} />
       {daRicalcolare && <p role="status" className="rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">I tracking in archivio sono cambiati dopo la stima: premi di nuovo «Calcola la stima».</p>}
       {nonPresi.length > 0 && <div role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"><p className="font-semibold">{nonPresi.length === 1 ? "Un file non è entrato." : `${nonPresi.length} file non sono entrati.`}</p><ul className="mt-1">{nonPresi.map((m) => <li key={m} className="break-words">{m}</li>)}</ul></div>}
       {msg.length > 0 && <ul className="text-sm text-ink-muted">{msg.map((m) => <li key={m}>{m}</li>)}</ul>}
@@ -286,7 +286,7 @@ export function MetaMeseClient(p: Props) {
           </section>
 
           <section className="card p-4 md:p-5">
-            <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del tuo foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costo del personale → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
+            <h2 className="text-[19px] font-semibold">Costo orario usato<Guida cosa={"Il costo di un'ora per ogni voce (e di una trasferta) usato per trasformare le ore in euro."} da={"I valori del tuo foglio di stima, che puoi cambiare qui; le trasferte vengono dalle tariffe di Costo del personale Amazon → Parametri."} perche={"Se un costo orario cambia lo correggi qui e i totali si aggiornano."} /></h2>
             <p className="text-sm text-ink-muted">Sono i valori del tuo foglio di ottobre. Se li cambi valgono solo su questo computer. Le trasferte vengono dalle tariffe del sito (GLS: {eur(costi.trasfGls)} €).</p>
             <div className="mt-2 flex flex-wrap gap-3">
               {VOCI_COSTO.map((v) => (

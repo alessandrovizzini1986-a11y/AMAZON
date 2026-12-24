@@ -28,7 +28,7 @@ export default async function PersonaleAssenzePage({ searchParams }: { searchPar
   const coperti = ultimo && <p className="text-sm text-ink-muted"><BadgeDato info={{ stato: "definitivo", periodo: `${MESI_NOMI[0].toLowerCase()}–${etichettaMese(ultimo.mese).toLowerCase()}`, fonte: "calendari delle buste paga (mese di lavoro)", nota: "Il mese di lavoro dopo arriva con le buste del mese seguente: vedi il registro di completezza." }} /> Mesi di lavoro coperti dalle buste caricate.</p>;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader pagina="/personale-assenze" title={gls ? "Assenze e infortuni · GLS" : "Assenze e infortuni · Amazon"} subtitle={gls ? "Malattia, infortuni e altre assenze degli autisti GLS, dalle buste paga. Gli addetti alla movimentazione merci non sono contati. La vedi solo tu." : "Malattia e infortuni di SIC e STD per station, dalle buste paga: dove intervenire, chi migliora, chi peggiora e chi pesa di più sul totale. La vedi solo tu."} />
+      <PageHeader pagina="/personale-assenze" title={gls ? "Malattie e infortuni · GLS" : "Malattie e infortuni · Amazon"} subtitle={gls ? "Malattia, infortuni e altre assenze degli autisti GLS, dalle buste paga. Gli addetti alla movimentazione merci non sono contati. La vedi solo tu." : "Malattia e infortuni di SIC e STD per station, dalle buste paga: dove intervenire, chi migliora, chi peggiora e chi pesa di più sul totale. La vedi solo tu."} />
       <div className="flex flex-wrap gap-2 text-sm">
         <Link className={gls ? "btn-secondary" : "btn-primary"} href="/personale-assenze">Amazon</Link>
         <Link className={gls ? "btn-primary" : "btn-secondary"} href="/personale-assenze?cliente=gls">GLS</Link>

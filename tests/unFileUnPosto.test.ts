@@ -37,7 +37,7 @@ describe("payroll: un caricamento solo salva Amazon e GLS", () => {
     expect(c).toMatch(/for \(let i = 0; i < gls\.length; i \+= 4000\)[^\n]*salvaPayrollGls\(\{ mese: m,/); // GLS: zero righe = nessuna chiamata, e il mese è quello dell'anteprima
   });
   it("se GLS non si salva si legge che cosa è già entrato", () => {
-    expect(parteGlsNonSalvata("2031-03", true, "connessione persa.")).toBe("La parte Amazon di 03/2031 è salvata, quella GLS no: connessione persa. Per quel mese il payroll di GLS adesso può essere vuoto o a metà: non usare Costi GLS finché non è salvato. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.");
+    expect(parteGlsNonSalvata("2031-03", true, "connessione persa.")).toBe("La parte Amazon di 03/2031 è salvata, quella GLS no: connessione persa. Per quel mese il payroll di GLS adesso può essere vuoto o a metà: non usare «Costo del personale GLS» finché non è salvato. Premi di nuovo il pulsante: riscrive tutto da capo, senza doppioni.");
     expect(parteGlsNonSalvata("2031-03", false, "x")).toMatch(/^La parte GLS di 03\/2031 non è salvata: x\./);
   });
   it("il titolo della zona non cambia, e nessuno chiede più di ricaricare il file in Costi GLS", () => {

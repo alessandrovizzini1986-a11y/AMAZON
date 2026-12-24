@@ -32,7 +32,7 @@ export default async function FurgoniCasaPage({ searchParams }: { searchParams: 
   const conta = (st: string) => (case_.find((c) => c.station === st)?._count._all ?? 0) + (manuali.find((c) => c.station === st)?._count._all ?? 0);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader eyebrow="Mezzi · Telematica" title="Furgoni la notte a casa" subtitle="Chi la sera si porta a casa il furgone, quante volte e quando. La vedi solo tu." />
+      <PageHeader pagina="/telematica/furgoni-casa" title="Furgoni la notte a casa" subtitle="Chi la sera si porta a casa il furgone, quante volte e quando. La vedi solo tu." />
       <NottiClient persone={persone} notti={righe} giorno={q.giorno ?? null} primoGiorno={tappe?.giorno ?? null} oggi={oggi}>
         <div className="flex flex-col gap-1 text-sm text-ink-muted">
           <p>Sono i furgoni che la sera si fermano nella via di un lavoratore (case dalle buste o segnate a mano). Officine e centri autorizzati non contano.</p>
