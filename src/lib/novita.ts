@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { casiComparsi, CONTROLLI_CASO, type ControlloCaso } from "@/domain/casi";
 
-export type Novita = { giorno: string; testo: string; href: string; tipo: "controllo" | "file" };
+export type Novita = { giorno: string; testo: string; href: string; tipo: "controllo" | "file"; /** solo per le notti a casa: serve a non ripetere quelle già scritte altrove nella stessa pagina */ targa?: string };
 const giornoIt = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const prova = async <T,>(f: () => Promise<T>, vuoto: T): Promise<T> => { try { return await f(); } catch { return vuoto; } };
 
@@ -33,7 +33,7 @@ export async function novita(giorni = 3): Promise<Novita[]> {
   for (const c of Object.keys(CONTROLLI_CASO) as ControlloCaso[]) for (const [g, q] of conta(nuovi.filter((x) => x.controllo === c), (x) => giornoIt(new Date(x.vistoIl!))))
     n.push({ giorno: g, tipo: "controllo", testo: `${CONTROLLI_CASO[c]}: ${q} ${q === 1 ? "caso nuovo" : "casi nuovi"}`, href: hrefCaso[c] });
   // in rosso solo le notti ancora da verificare: quelle giustificate o confermate sono già chiuse
-  for (const x of notti) n.push({ giorno: x.giorno, tipo: x.stato === "DA_VERIFICARE" ? "controllo" : "file", testo: `Furgone ${x.targa} la notte a casa di ${x.persona}${x.stato === "GIUSTIFICATO" ? " (giustificata)" : x.stato === "CONFERMATO" ? " (confermata)" : ""}`, href: `/telematica/furgoni-casa?giorno=${x.giorno}` });
+  for (const x of notti) n.push({ giorno: x.giorno, tipo: x.stato === "DA_VERIFICARE" ? "controllo" : "file", testo: `Furgone ${x.targa} la notte a casa di ${x.persona}${x.stato === "GIUSTIFICATO" ? " (giustificata)" : x.stato === "CONFERMATO" ? " (confermata)" : ""}`, href: `/telematica/furgoni-casa?giorno=${x.giorno}`, targa: x.targa });
   for (const [g, q] of conta(forecast, (x) => giornoIt(x.caricatoIl))) n.push({ giorno: g, tipo: "file", testo: `Forecast caricato${q > 1 ? ` (${q} file)` : ""}`, href: "/fatture-amazon/forecast" });
   for (const [g, q] of conta(fatture, (x) => giornoIt(x.createdAt))) n.push({ giorno: g, tipo: "file", testo: `${q} ${q === 1 ? "fattura Amazon importata" : "fatture Amazon importate"}`, href: "/fatture-amazon/registro" });
   const mese = (a: number, m: number) => `${String(m).padStart(2, "0")}/${a}`;

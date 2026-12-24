@@ -31,6 +31,17 @@ export function meseDaRiga(mese: string, r: RigaConto): MeseConto {
 /** Un mese è «pieno» se si può leggere come mese intero: ricavi di tutto il mese e nessuna voce mancante (può avere stime). */
 export const mesePieno = (m: Pick<MeseConto, "stato" | "ricavi">) => m.ricavi !== null && (m.stato === "definitivo" || m.stato === "stima");
 
+/**
+ * Dalla panoramica a «Quanto costa una rotta?», dove i numeri sono mese per mese: la pagina non ha un mese da scegliere, quindi
+ * si porta l'anno di quel mese (e la station) e si arriva ai mesi, dove c'è la sua riga. Senza mese l'anno lo sceglie la pagina.
+ */
+export function versoRotta(mese: string | null | undefined, ds: string | null = null): string {
+  const q = new URLSearchParams({ cliente: "amazon" });
+  if (ds) q.set("ds", ds);
+  if (mese) q.set("anno", mese.slice(0, 4));
+  return `/conto-economico/rotta?${q}#mesi`;
+}
+
 /** L'ultimo mese pieno e quello pieno subito prima (per il confronto alla pari). */
 export function ultimiPieni<T extends Pick<MeseConto, "stato" | "ricavi">>(mesi: T[]): { ultimo: T | null; prima: T | null } {
   const pieni = mesi.filter(mesePieno);

@@ -84,6 +84,24 @@ export function fotoDel(foto: Foto[], ds: string, giorno: string, tolleranza = T
   return scelta;
 }
 
+/** I pezzi della panoramica che «In breve» mostra davvero: quante persone mancano per le rotte. Furgoni e persone di oggi vengono dal Cruscotto. */
+export const PEZZI_PANORAMICA = ["Persone per le rotte", "contratti dei somministrati"];
+/** Tra le letture non riuscite della panoramica, solo quelle che servono a «In breve»: della scorecard o del Conto economico qui non c'è niente. */
+export const pezziCheServono = (falliti: string[]): string[] => falliti.filter((x) => PEZZI_PANORAMICA.includes(x));
+/** Le letture che servono solo alla scheda «persone», che vede solo il titolare: agli altri non si nominano. */
+export const PEZZI_PERSONE = [...PEZZI_PANORAMICA, "persone di un anno fa"];
+
+/**
+ * La foto di oggi si scatta solo se è completa. Il Cruscotto, quando una lettura non riesce, mette zero senza dirlo: contare
+ * le station non basta, le righe ci sono sempre. Quindi ogni station deve avere furgoni e persone, i file di organico e
+ * somministrati devono esserci, e un gruppo a zero in tutte le station vuol dire che non si è letto.
+ */
+export function fotoCompleta(righe: Foto[], stations: readonly string[], file: { organico: string | null; std: string | null }): boolean {
+  if (!stations.length || file.organico === null || file.std === null) return false;
+  const perStation = stations.every((ds) => { const r = righe.find((x) => x.ds === ds); return !!r && r.attivi > 0 && r.sic + r.std > 0; });
+  return perStation && righe.some((r) => r.sic > 0) && righe.some((r) => r.std > 0);
+}
+
 /** «Bastano?»: quello che ho contro quello che serve. Se uno dei due manca non si risponde. */
 export type Bastano = { stato: "bastano" | "mancano" | "non-so"; /** quanti in più (positivo) o in meno (negativo) */ differenza: number | null };
 export function bastano(ho: number | null, servono: number | null): Bastano {

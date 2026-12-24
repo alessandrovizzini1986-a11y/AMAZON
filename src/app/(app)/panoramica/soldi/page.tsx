@@ -4,7 +4,7 @@ import { BadgeDato } from "@/components/BadgeDato";
 import { etichettaMese, isMese } from "@/lib/mesi";
 import { requireSuperAdmin } from "@/lib/auth";
 import { datiPanoramica } from "@/lib/panoramica";
-import { NOME_VOCE, costiDaDisegnare, mesePieno, partiCosto, ultimiPieni, variazionePct } from "@/domain/panoramica";
+import { NOME_VOCE, costiDaDisegnare, mesePieno, partiCosto, ultimiPieni, variazionePct, versoRotta } from "@/domain/panoramica";
 import type { VoceCosto } from "@/domain/conto/economico";
 import { BarraParti, BarreClassifica, LineeMese, VediNumeri } from "@/components/panoramica/Grafici";
 import { COLORI } from "@/components/panoramica/colori";
@@ -89,7 +89,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
         <NumeroGrande etichetta={ultimo ? `Resta per ogni rotta, ${meseNome(ultimo.mese)}` : "Resta per ogni rotta"} valore={eur(resta(iUlt), 2)} info={ultimo && pieno ? infoMese(ultimo) : { stato: "mancante", nota: "Si calcola solo sui mesi pieni: in un mese parziale i costi sono del mese intero e le rotte no." }}
           variazione={resta(iUlt) !== null && resta(iPrima) !== null ? <Variazione pct={variazionePct(resta(iUlt), resta(iPrima))} rispetto={`su ${meseNome(prima!.mese)}`} /> : undefined}
           sotto={resta(iUlt) !== null ? <>Ricavo {eur(ricRotta[iUlt], 2) ?? "—"} · costo {eur(cosRotta[iUlt], 2) ?? "—"} · {num(ultimo!.rotte) ?? "—"} rotte</> : undefined}
-          href="/controlli/anomalie" vai="Apri i numeri per rotta"
+          href={versoRotta(ultimo?.mese, ds)} vai="Apri Quanto costa una rotta"
           guida={<Guida cosa="Quanto resta di ogni rotta fatturata dopo aver pagato tutti i costi." da="Conto economico e fatture Amazon" come="(Ricavi − costi del mese) ÷ rotte fatturate nello stesso mese." perche="Toglie l'effetto del numero di rotte: dice se una rotta rende più o meno di prima." />} />
         <NumeroGrande etichetta="Costo per pacco consegnato" valore={cpp ? eur(cpp.costoPacco, 3) : null} info={cpp?.mese && cpp.costoPacco !== null ? { stato: "definitivo", periodo: meseNome(cpp.mese), fonte: "Costo per pacco" } : { stato: "mancante", nota: "Serve un mese con pacchi, costi e fatture fino all'ultimo giorno." }}
           sotto={cpp ? <>Ricavo {eur(cpp.ricavoPacco, 3) ?? "—"} · margine {eur(cpp.marginePacco, 3) ?? "—"} per pacco</> : undefined}
@@ -126,7 +126,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
 
         <Riquadro domanda="Una rotta rende più o meno di prima?" risposta={`${chi}: ricavo e costo per rotta fatturata, solo nei mesi pieni. Toglie l'effetto del numero di rotte.`}
           guida={<Guida cosa="Quanto si incassa e quanto si spende per ogni rotta fatturata, per mese." da="Conto economico e fatture Amazon" come="Ricavi del mese ÷ rotte fatturate e costi del mese ÷ rotte fatturate. Le rotte si contano come nel Fatturato." perche="Se le due linee si avvicinano, il margine si sta stringendo anche se il fatturato sale." />}
-          approfondisci={[{ href: "/fatture-amazon/tariffe", testo: "Tariffe delle rotte" }, { href: "/personale-rotta", testo: "Costo del personale per rotta" }]}>
+          approfondisci={[{ href: versoRotta(ultimo?.mese, ds), testo: "Quanto costa una rotta" }, { href: "/fatture-amazon/tariffe", testo: "Tariffe delle rotte" }, { href: "/personale-rotta", testo: "Costo del personale per rotta" }]}>
           <LineeMese mesi={mesi} formato="euro2" descrizione={`Ricavo e costo per rotta di ${chi}, per mese`} altezza={220} daZero={false} scelto={ultimo?.mese ?? null}
             serie={[{ nome: "Ricavo per rotta", colore: COLORI.blu, valori: ricRotta }, { nome: "Costo per rotta", colore: COLORI.arancio, valori: cosRotta }]}
             extra={[{ nome: "Rotte fatturate", valori: serieMesi.map((m) => num(m.rotte)) }]} />
@@ -147,6 +147,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
       <Porte gruppi={[
         { domanda: "Quanto guadagno?", porte: [
           { href: "/conto-economico", titolo: "Conto economico", descr: "ricavi, costi e margine per cliente, mese e DS" },
+          { href: `/conto-economico/rotta?cliente=amazon${ds ? `&ds=${ds}` : ""}`, titolo: "Quanto costa una rotta", descr: "voce per voce e mese per mese, Amazon e GLS" },
           { href: "/costo-pacco", titolo: "Costo per pacco", descr: "costo, ricavo e margine per pacco, per DS e driver" },
           { href: "/controlli/anomalie", titolo: "Anomalie dei numeri per rotta", descr: "costi e ricavi per rotta fuori dal solito, con il perché" },
         ] },
@@ -171,7 +172,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
           { href: "/costi/gls", titolo: "Costi GLS", descr: "l'appalto di Castel Maggiore" },
         ] },
         { domanda: "Carburante, pedaggi e fornitori", porte: [
-          { href: "/carburante-telepass", titolo: "Telepass e carburante: stato del mese", descr: "cosa manca per chiudere il mese" },
+          { href: "/caricamenti?sezione=registro#registro-mezzi", titolo: "Cosa manca questo mese", descr: "Telepass, Q8 e telematica in Caricamenti, station per station" },
           { href: "/carburante-telepass/telepass", titolo: "Telepass del mese", descr: "pedaggi, Area C e altro, per station" },
           { href: "/carburante-telepass/q8", titolo: "Carburante Q8 del mese", descr: "la spesa per station" },
           { href: "/costi/consuntivo#fornitori", titolo: "Costi per fornitore", descr: "ogni fornitore, per mese e DS" },
