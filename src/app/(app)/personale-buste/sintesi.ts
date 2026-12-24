@@ -1,6 +1,7 @@
 import { CATEGORIE, type Gruppo, type VoceMese } from "@/domain/personale/buste";
 import type { RigaRegistro } from "@/domain/completezza";
 import { MESI_NOMI } from "@/lib/mesi";
+import { sommaDi } from "@/domain/righeTotale";
 
 const nomeMese = (m: string) => `${MESI_NOMI[Number(m.slice(5, 7)) - 1].toLowerCase()} ${m.slice(0, 4)}`;
 const elenco = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs.at(-1)}`);
@@ -54,6 +55,20 @@ export function pagatoETolto(voci: VoceMese[]): { pagato: number; tolto: number 
     return a + (c.id === "ASSENZE_NON_PAGATE" ? Math.abs(t) : t);
   }, 0);
   return { pagato: somma("COMPETENZA"), tolto: somma("TRATTENUTA") };
+}
+
+/** Le due righe di totale della tabella delle voci: quello che si paga e quello che si toglie, per mese e da inizio anno (gli stessi del riassunto). */
+export function totaliVoci(voci: VoceMese[], mesi: string[]): { nome: string; perMese: (number | null)[]; anno: number }[] {
+  const anno = pagatoETolto(voci);
+  if (!anno) return [];
+  const per = mesi.map((m) => pagatoETolto(voci.filter((v) => v.mese === m)));
+  return [{ nome: "Totale pagato in busta", perMese: per.map((x) => x?.pagato ?? null), anno: anno.pagato }, { nome: "Totale tolto dalla busta", perMese: per.map((x) => x?.tolto ?? null), anno: anno.tolto }];
+}
+
+/** Ferie residue di tutte le station, busta per busta; oltre soglia e saldo negativo sono dell'ultima busta. Un mese senza righe manca, non è zero. */
+export function totaleAndamentoFerie(righe: { mese: string; ferie: number; oltre: number; negativi: number }[], mesi: string[], ultima: string | undefined) {
+  const di = (m: string | undefined, f: (r: (typeof righe)[number]) => number) => { const r = righe.filter((x) => x.mese === m); return r.length ? sommaDi(r, f) : null; };
+  return { perMese: mesi.map((m) => di(m, (r) => r.ferie)), oltre: di(ultima, (r) => r.oltre), negativi: di(ultima, (r) => r.negativi) };
 }
 
 // ───────────────────────── dopo le buste: cosa guardare, in fila ─────────────────────────
