@@ -26,8 +26,9 @@ export function NumeroGrande({ etichetta, valore, unita, info, variazione, sotto
   etichetta: string; valore: string | null; unita?: string; info?: InfoDato; variazione?: React.ReactNode; sotto?: React.ReactNode;
   href: string; vai: string; guida?: React.ReactNode; grafico?: React.ReactNode; grande?: boolean;
 }) {
-  return (
-    <Link href={href} className="card group relative flex min-h-[148px] flex-col p-5 transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-lift">
+  const riquadro = { href, className: "card group relative flex min-h-[148px] flex-col p-5 transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-lift" };
+  const dentro = (
+    <>
       <div className="flex items-start justify-between gap-2">
         <div className="text-[13px] font-semibold leading-snug text-ink-muted">{etichetta}{guida && <span className="ml-1 align-middle">{guida}</span>}</div>
         {grafico}
@@ -38,8 +39,10 @@ export function NumeroGrande({ etichetta, valore, unita, info, variazione, sotto
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">{variazione}{info && <BadgeDato info={info} />}</div>
       {sotto && <div className="mt-1.5 text-[13px] leading-snug text-ink-muted">{sotto}</div>}
       <div className="mt-auto pt-3 text-xs font-semibold text-brand opacity-80 transition-opacity group-hover:opacity-100">{vai} <span aria-hidden>→</span></div>
-    </Link>
+    </>
   );
+  // un punto della stessa pagina è un collegamento normale: solo così la sezione chiusa in cui sta si apre da sola (come in NumeroDettaglio)
+  return href.startsWith("#") ? <a {...riquadro}>{dentro}</a> : <Link {...riquadro}>{dentro}</Link>;
 }
 
 /** Riquadro con una domanda per titolo: sotto, il grafico che risponde; in fondo, dove approfondire. */

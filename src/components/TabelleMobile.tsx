@@ -104,7 +104,8 @@ let ancoraSeguita: string | null = null;
  * Una volta sola per indirizzo: si riprova finché il punto non c'è (contenuto che arriva dopo), poi basta.
  */
 function apriAncora(ev?: Event) {
-  if (location.hash.length < 2) return;
+  // senza ancora si dimentica l'ultima: chi torna alla stessa sezione da un'altra pagina la ritrova aperta
+  if (location.hash.length < 2) { ancoraSeguita = null; return; }
   if (!ev && ancoraSeguita === location.href) return;
   let el: HTMLElement | null = null;
   try { el = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return; }

@@ -7,6 +7,11 @@ import { NIENTE_NEI_CONTROLLI_FATTI, possonoEsserePiu, sonoSenzaDato } from "@/d
 export type PezzoFrase = { testo: string; href?: string; urgente?: boolean };
 
 const n = (x: number) => x.toLocaleString("it-IT");
+/** La riga chiusa di «Tutte le sezioni»: quante pagine ci sono dentro, tra quelle che la persona può aprire. */
+export const riassuntoSezioni = (gruppi: { items: unknown[] }[]) => {
+  const pagine = gruppi.reduce((a, g) => a + g.items.length, 0);
+  return `${pagine === 1 ? "Una pagina che puoi" : `Le ${n(pagine)} pagine che puoi`} aprire, in ${gruppi.length === 1 ? "un gruppo" : `${n(gruppi.length)} gruppi`}, come nel menu.`;
+};
 const conta = (x: number, uno: string, piu: string) => (x === 1 ? uno : `${n(x)} ${piu}`);
 
 export function rispostaDaFare(x: {
