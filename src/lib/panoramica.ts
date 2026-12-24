@@ -65,8 +65,6 @@ async function calcola(oggi: string) {
   const falliti: string[] = [], tenta = tentaCon(falliti);
   // gli ultimi 12 mesi, non l'anno solare: a gennaio si vedono ancora i mesi dell'anno prima (altrimenti nessun mese pieno)
   const meseA = oggi.slice(0, 7), meseDa = meseSpostato(meseA, -11);
-  // il costo per pacco è per anno: vale l'anno dell'ultimo mese chiuso (a gennaio, l'anno prima)
-  const annoCpp = meseSpostato(meseA, -1).slice(0, 4);
   const [c, conti, rotteMese, sem, coda, registro, fabb, recap, rol, carico, scadenze, rvf, cpp, noleggiatori, qual, stazioniDb] = await Promise.all([
     datiCruscotto(oggi),
     tenta("Conto economico", () => contoEconomico(meseDa, meseA), []),
@@ -80,7 +78,7 @@ async function calcola(oggi: string) {
     tenta("carico delle scadenze", () => caricoScadenze(oggi), null),
     tenta("scadenze dei mezzi", () => scadenzeMezzi(), []),
     tenta("rotte contro forecast", () => rotteForecastSettimana(oggi), null),
-    tenta("Costo per pacco", () => riassuntoCruscotto(annoCpp), null),
+    tenta("Costo per pacco", () => riassuntoCruscotto(oggi), null),
     tenta("noleggiatori", () => db.vehicle.groupBy({ by: ["leasingCompany"], where: { stato: { in: [...STATI_FURGONI_ROTTE] } }, _count: { _all: true } }), []),
     tenta("scorecard di Amazon", () => qualitaStazioni(8), null),
     // per i collegamenti alle pagine che filtrano per id della station (Mezzi, Situazione per stazione, Telematica)

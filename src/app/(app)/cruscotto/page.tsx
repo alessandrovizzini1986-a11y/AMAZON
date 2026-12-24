@@ -16,6 +16,7 @@ import { datiCruscotto } from "@/lib/cruscotto";
 import type { RigaCruscotto } from "@/domain/cruscotto";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
 import { riassuntoCruscotto } from "@/lib/costoPacco/dati";
+import { AnnoPrima } from "@/components/AnnoPrima";
 import { furgoniACasaRecenti } from "@/lib/telematica/notti";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
 import { SPIEGA_DISPONIBILI, furgoniDisponibili } from "@/domain/flotta/stati";
@@ -92,7 +93,7 @@ export default async function CruscottoPage() {
   const idStation = (ds: string) => (stazioni.find((s) => s.code === ds) ?? stazioni.find((s) => dsAmazon(s.code) === ds))?.id;
   const hrefFlotta = (ds: string) => { const id = ds === "Totale" ? undefined : idStation(ds); return id ? `/vehicles?station=${id}` : "/vehicles"; };
   const tot = (ds: string) => ds === "Totale";
-  const cpp = await riassuntoCruscotto(String(c.anno)).catch(() => null);
+  const cpp = await riassuntoCruscotto(oggiRoma()).catch(() => null);
   const e3 = (x: number | null | undefined) => (x == null ? "—" : `${x.toLocaleString("it-IT", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €`);
   // ultimo mese completo contro la media dell'anno: per i costi, più alto è peggio
   const mesePrima = (mese: number | null, annoV: number | null, allaPari = true) => {
@@ -295,6 +296,7 @@ export default async function CruscottoPage() {
       {cpp?.totale && (
         <section aria-labelledby="cpp">
           <h2 id="cpp" className="mb-3 text-[19px] font-semibold">Costo per pacco · {nomeMese(cpp.mese!)}<Guida cosa="Quanto costa e quanto rende un pacco Amazon nell'ultimo mese completo; sotto ogni numero, lo stesso conto da inizio anno." da="Pacchi: il portale Amazon. Costi: il Conto economico. Ricavi e rotte: le fatture Amazon." come="Costi del mese ÷ pacchi spediti; ricavo = imponibile delle fatture dei giorni del mese ÷ pacchi spediti; margine = ricavo − costo. Mese completo = pacchi, costi e fatture fino all'ultimo giorno: un mese con le fatture ancora da arrivare avrebbe il ricavo troppo basso, per questo vale il mese prima. Da inizio anno = somma dei soli mesi completi. DLZ3 è in DLZ2, DVN5 e DVN6 in DVN1." perche="Il pacco è l'unità che Amazon paga davvero: dice se ogni consegna ci fa guadagnare. Tocca un numero per scegliere il mese." fonte={{ href: "/costo-pacco", nome: "Costo per pacco" }} /></h2>
+          <AnnoPrima vuoto={cpp.vuoto} anno={cpp.anno} href={`/costo-pacco?anno=${cpp.vuoto}`} className="mb-3" />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tessera titolo="Costo per pacco assegnato" peso={fmtQuota(quota(cpp.totale.costo, cpp.totale.ricavo), "del fatturato")} valore={e3(cpp.totale.cppSpediti)} href={`/costo-pacco?mese=${cpp.mese}`} sotto={<>consegnato: <b>{e3(cpp.totale.cppConsegnati)}</b>{cpp.ytd ? <> · da inizio anno {e3(cpp.ytd.cpp)}</> : null}</>}><RigheSuggerimento righe={cpp.perDs.map((r) => [r.stazione, `${e3(r.cppSpediti)} · ${fmtQuota(quota(r.costo, r.ricavo), "fatt.")}`] as [string, string])} nota="Il mese, per DS: costo per pacco spedito e peso sul fatturato." /></Tessera>
             <Tessera titolo="Fatturato per pacco spedito" valore={e3(cpp.totale.ricavoPerPacco)} href={`/costo-pacco?mese=${cpp.mese}`} sotto={<>per consegnato: <b>{e3(cpp.totale.consegnati ? cpp.totale.ricavo / cpp.totale.consegnati : null)}</b>{cpp.ytd ? <> · da inizio anno {e3(cpp.ytd.ricavoPerPacco)}</> : null}</>}><RigheSuggerimento righe={cpp.perDs.map((r) => [r.stazione, e3(r.ricavoPerPacco)] as [string, string])} nota="Il mese, per DS." /></Tessera>

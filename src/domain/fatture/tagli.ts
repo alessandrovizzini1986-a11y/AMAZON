@@ -97,3 +97,10 @@ export function peggiore(gruppi: GruppoTagli[]): GruppoTagli | null {
   const conTagli = gruppi.filter((g) => g.tagliate > 0);
   return conTagli.length ? conTagli.reduce((a, b) => (b.tagliate > a.tagliate || (b.tagliate === a.tagliate && (b.pct ?? 0) > (a.pct ?? 0)) ? b : a)) : null;
 }
+
+/** Perché la pagina non ha tagli da mostrare: senza rotte in fattura non si sa (il dato manca), con le rotte in fattura è uno zero vero. */
+export function fraseSenzaTagli(giorniInFattura: number, anno: number | null, corrente: number, station: string | null = null): string {
+  if (giorniInFattura > 0) return "Nessuna rotta tagliata nelle fatture di questo periodo.";
+  const quando = anno === null ? "Nel sito" : `Nel ${anno}`, ancora = anno !== null && anno >= corrente ? "ancora " : "";
+  return `${quando} non c'è ${ancora}nessuna rotta in fattura${station ? ` per ${station}` : ""}: non si può dire se Amazon ha tagliato.`;
+}
