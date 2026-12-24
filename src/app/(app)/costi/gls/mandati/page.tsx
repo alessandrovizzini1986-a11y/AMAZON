@@ -7,6 +7,7 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { etichettaMese } from "@/lib/mesi";
 import { fileMandati, pdaFuori, rotteGls, statoLogMezzi, volumiGls } from "@/lib/gls/mandati";
 import { divisioneNota, meseIntero } from "@/domain/gls/rotte";
+import { puoCaricareGls } from "@/lib/gls/file";
 import { utenteCosti } from "../../dati";
 import { CaricaLog, CaricaMandato } from "./Carica";
 import { ROTTA_GLS, pulsantiGls } from "../../../schedeGls";
@@ -22,7 +23,7 @@ const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome",
 
 export default async function MandatiGlsPage() {
   const user = await utenteCosti("costi.view");
-  const [rotte, volumi, file, log, fuori] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori()]);
+  const [rotte, volumi, file, log, fuori, puoFile] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), puoCaricareGls(user)]);
   const ultimo = rotte.reduce((m, r) => (r.ultimo > m ? r.ultimo : m), "");
   const vol = new Map(volumi.map((v) => [v.mese, v]));
   // i mesi tra il primo e l'ultimo caricato che non hanno il mandato: mancano, non sono a zero
@@ -32,7 +33,7 @@ export default async function MandatiGlsPage() {
   const totV = volumi.reduce((s, v) => ({ aff: s.aff + v.affidate, cons: s.cons + v.consegnate, rf: s.rf + v.ritiriFatti, rn: s.rn + v.ritiriNonFatti, sanz: s.sanz + v.sanzioni, ns: s.ns + v.nSanzioni }), { aff: 0, cons: 0, rf: 0, rn: 0, sanz: 0, ns: 0 });
   const ultimoMese = rotte[rotte.length - 1];
   const okFile = file.filter((f) => f.esito === "OK"), koFile = file.filter((f) => f.esito !== "OK");
-  const pulsanti = pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/costi/gls", nome: "Costi GLS" }, { href: "/gls/file", nome: "File GLS del giorno: cosa manca" }]);
+  const pulsanti = pulsantiGls(user, [{ href: ROTTA_GLS, nome: "Quanto costa una rotta di GLS" }, { href: "/costi/gls", nome: "Costi GLS" }, ...(puoFile ? [{ href: "/gls/file", nome: "File GLS del giorno: cosa manca" }] : [])]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -96,7 +97,7 @@ export default async function MandatiGlsPage() {
       <section id="furgoni" className="card scroll-mt-28 p-4 md:p-5">
         <h2 className="mb-2 text-[19px] font-semibold">Con che furgone è uscita ogni rotta<Guida cosa="Fin dove il sito sa con che furgone è uscito ogni palmare, e la zona per aggiornarlo." da="Il «GLS Log Giornaliero» del deposito, foglio LOG_GIORNALIERO." come="Si salvano solo giorno, codice del palmare e targa. Elettrico o no lo dice la scheda del mezzo." perche="Il carburante si divide solo sulle rotte normali e l'elettricità solo su quelle elettriche." /></h2>
         <p className="mb-3 text-sm">{log.righe ? <>Il sito ha il furgone di <b>{n(log.righe)}</b> uscite, dal <b>{it(log.dal)}</b> al <b>{it(log.al)}</b>.{log.dal && mesi.length && log.dal.slice(0, 7) > mesi[0] ? ` Prima del ${it(log.dal)} il log non c'era: per quei mesi quante rotte sono elettriche non si sa.` : ""}</> : "Il log dei furgoni non è ancora caricato: quante rotte sono elettriche non si sa."}</p>
-        <CaricaLog puoCaricare={can(user, "costi.run")} finoAl={log.al} />
+        <CaricaLog puoCaricare={can(user, "costi.run")} finoAl={log.al} puoFile={puoFile} />
       </section>
 
       <Esplodi id="file" titolo="File caricati" riassunto={`${okFile.length} entrati${koFile.length ? `, ${koFile.length} fermati dai controlli` : ""}`}>

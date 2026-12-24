@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Dropzone } from "@/components/Dropzone";
 import { NonAncoraSalvato, useDaConfermare } from "@/components/InVista";
 import { fogliDiFile } from "@/lib/telepass/ztl";
@@ -102,8 +103,11 @@ export function CaricaMandato({ puoCaricare }: { puoCaricare: boolean }) {
 
 type AttesaLog = { nome: string; righe: MezzoGiorno[]; scartate: number; giorni: number; dal: string; al: string };
 
-/** Carica il «GLS Log Giornaliero»: si legge nel browser e al sito vanno solo giorno, PDA e targa (i nomi restano nel file). */
-export function CaricaLog({ puoCaricare, finoAl }: { puoCaricare: boolean; finoAl: string | null }) {
+/**
+ * Carica il «GLS Log Giornaliero»: si legge nel browser e al sito vanno solo giorno, PDA e targa (i nomi restano nel file).
+ * La casa del log è File GLS, che salva anche giri e orari: qui si dice, con il collegamento a chi può aprirla (`puoFile`).
+ */
+export function CaricaLog({ puoCaricare, finoAl, puoFile }: { puoCaricare: boolean; finoAl: string | null; puoFile: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false), [msg, setMsg] = useState(""), [errore, setErrore] = useState("");
   const [attesa, setAttesa] = useState<AttesaLog | null>(null);
@@ -136,6 +140,7 @@ export function CaricaLog({ puoCaricare, finoAl }: { puoCaricare: boolean; finoA
     <div className="flex flex-col gap-3">
       <Dropzone compatta riservato archivio={false} condividi={false} titolo="Trascina qui il GLS Log Giornaliero" tipi={["gls-verifica"]} accept=".xlsx" lavoro={lavoro} onFiles={carica}
         testo={<>Il file «GLS_Log_Giornaliero.xlsx» del deposito (foglio LOG_GIORNALIERO). Dice con che furgone è uscito ogni palmare ogni giorno: serve a sapere quali rotte sono fatte con un furgone elettrico. Al sito vanno solo giorno, codice del palmare e targa: i nomi restano nel file.{finoAl ? ` Oggi il sito arriva al ${it(finoAl)}.` : ""}</>} />
+      <p className="text-sm text-ink-muted">Qui il log aggiorna solo quali rotte sono elettriche e quali normali. Per il controllo giornaliero e la giornata tipo va caricato anche in {puoFile ? <Link className="text-brand underline" href="/gls/file#carica">File GLS</Link> : "File GLS"}, che aggiorna anche questa pagina: se lo carichi lì, qui non serve.</p>
       {msg && <p className="rounded-control border border-ok/40 bg-ok-soft px-3 py-2 text-sm">{msg}</p>}
       {errore && <p className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{errore}</p>}
       {attesa && (

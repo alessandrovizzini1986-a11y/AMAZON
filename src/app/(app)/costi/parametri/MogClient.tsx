@@ -149,7 +149,7 @@ export function AumentiMog() {
   };
   return (
     <div className="mt-3">
-      <Dropzone riservato titolo="Trascina qui gli aumenti MOG (PDF e/o Excel)" accept=".pdf,.xlsx" multiple lavoro={lavoro} onFiles={leggi} aiuto="costi.mog.aumenti"
+      <Dropzone riservato titolo="Trascina qui gli aumenti MOG (PDF e/o Excel)" tipi={["mog-aumenti"]} accept=".pdf,.xlsx" multiple lavoro={lavoro} onFiles={leggi} aiuto="costi.mog.aumenti"
         testo={<>PDF <code>Mog_Cambio_Lavoratore_AAAA_MM_PS.pdf</code> e Excel <code>Aumenti MOG PS.xlsx</code>, anche insieme: si leggono nel browser e non si salvano.</>} />
       {errore && <p className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{errore}</p>}
       {fatto && <p className="mt-2 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{fatto}</p>}

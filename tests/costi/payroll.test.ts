@@ -63,3 +63,25 @@ describe("maggiorazione festiva", () => {
     expect(cl("5", "VOCI", "Maggiorazione 50%")).toEqual({ componente: "STR_SUPP_MAGG", istituto: "MAGG" });
   });
 });
+
+import { meseDaNomePayroll } from "@/domain/costi/payroll";
+import { esitoPayrollGls } from "@/app/(app)/costi/gls/sintesi";
+describe("parte GLS del payroll: si dice sempre se è conservata", () => {
+  const base = { righe: 120, dipendenti: 40, mesePagina: "2031-03", puoSalvare: true, cera: false };
+  it("il mese di paga dal nome del file", () => {
+    expect(meseDaNomePayroll("Costi_del_Personale_PS_0331_prova.xlsx")).toBe("2031-03");
+    expect(meseDaNomePayroll("costi marzo.xlsx")).toBeNull();
+  });
+  it("mese giusto: si conserva, e se ne sostituisce uno lo dice", () => {
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-03" })).toMatchObject({ conserva: true, chiedi: false });
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-03" }).frase).not.toMatch(/preso il posto/);
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-03", cera: true }).frase).toMatch(/Ha preso il posto di quello di 03\/2031/);
+  });
+  it("negli altri casi non si conserva e si legge perché", () => {
+    expect(esitoPayrollGls({ ...base, meseFile: null })).toEqual({ conserva: false, chiedi: true, frase: "Non l'ho conservato: nel nome del file non c'è il mese." });
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-02" }).frase).toMatch(/02\/2031.*03\/2031/);
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-03", righe: 0, cera: true })).toMatchObject({ conserva: false, chiedi: false });
+    expect(esitoPayrollGls({ ...base, meseFile: "2031-03", puoSalvare: false })).toMatchObject({ conserva: false, chiedi: false });
+    for (const x of [{ meseFile: null }, { meseFile: "2031-02" }, { meseFile: "2031-03", righe: 0 }]) expect(esitoPayrollGls({ ...base, ...x }).frase).toMatch(/^Non (l'ho|ho) conservato/);
+  });
+});

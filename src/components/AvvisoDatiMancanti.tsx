@@ -9,7 +9,7 @@ import { dataLeggibile } from "@/domain/semafori";
  */
 export async function AvvisoDatiMancanti() {
   const tutti = await caricamenti().catch(() => []);
-  const mancano = tutti.filter((c) => c.stato === "nd" || c.stato === "guarda" || c.stato === "rosso");
+  const mancano = tutti.filter((c) => !c.senzaScadenza && (c.stato === "nd" || c.stato === "guarda" || c.stato === "rosso"));
   if (!mancano.length) return null;
   return (
     <details className="rounded-control border border-warn bg-warn-soft px-4 py-3 text-sm text-warn">

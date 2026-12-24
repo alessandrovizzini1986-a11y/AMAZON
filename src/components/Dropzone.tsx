@@ -10,7 +10,7 @@ import { Aiuto, DoveFinisce } from "./Aiuto";
 import { AIUTO } from "@/content/aiuto";
 import { accetta, archivia, riprendi, tuttiMeta } from "@/lib/archivioFile";
 import { usePathname, useRouter } from "next/navigation";
-import { daPortareAltrove, stessaPagina, type DaNonCaricare, type Riconosciuto } from "@/domain/riconosciFile";
+import { daFermare, stessaPagina, type DaNonCaricare, type Destinazione, type Riconosciuto } from "@/domain/riconosciFile";
 import { condividi as mandaAlSito, scaricaCondiviso } from "@/lib/fileCondivisi";
 import { elencoFileCondivisi, type FileSulSito } from "@/lib/fileCondivisiServer";
 
@@ -98,12 +98,12 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
       const daControllare = files.filter((f) => !(tipi.includes("fatture") && /\.(pdf|zip)$/i.test(f.name)));
       const esiti = await Promise.all(daControllare.map(riconosciFile));
       // si ferma solo quello che il sito riconosce con certezza come un file di un'altra pagina, o da non caricare
-      const altrove = esiti.filter((e) => e.nonServe || (e.r && !tipi.includes(e.r.id) && daPortareAltrove(e.r, pagina)));
+      const altrove = esiti.filter((e) => e.nonServe || (e.r && daFermare(e.r, tipi, pagina)));
       setFermi(altrove);
       procedi(files.filter((f) => !altrove.some((e) => e.file === f)));
     } catch { procedi(files); } finally { setControllo(false); }
   };
-  const portaLi = async (f: File, r: Riconosciuto) => {
+  const portaLi = async (f: File, r: Destinazione) => {
     if (!r.zona) {
       const ancora = r.href.split("#")[1];
       if (!ancora || !stessaPagina(r, pagina)) return router.push(r.href);
@@ -194,9 +194,10 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
           {fermi.map((e) => (
             <li key={`${e.file.name}${e.file.size}`} role="alert" className="rounded-control bg-warn-soft px-3 py-2 text-warn">
               <b className="break-all">{e.file.name}</b>{" "}
-              {e.nonServe ? e.nonServe.cosa : <>sembra il file <b>{e.r!.nome}</b> ({e.r!.perche}): va caricato in <b>{e.r!.pagina}</b>{stessaPagina(e.r!, pagina) ? ", in un altro punto di questa pagina" : ""}.</>}
+              {e.nonServe ? e.nonServe.cosa : <>sembra il file <b>{e.r!.nome}</b> ({e.r!.perche}): va caricato in <b>{e.r!.pagina}</b>{stessaPagina(e.r!, pagina) ? ", in un altro punto di questa pagina" : ""}.{e.r!.anche && <> Va anche in <b>{e.r!.anche.pagina}</b>, {e.r!.anche.quando}.</>}</>}
               <span className="mt-1.5 flex flex-wrap gap-2">
                 {e.r && <button type="button" className="btn-primary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!)}>{e.r.zona ? "Portalo lì e caricalo" : stessaPagina(e.r, pagina) ? "Apri il punto giusto" : "Apri la pagina giusta"}</button>}
+                {e.r?.anche && <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => void portaLi(e.file, e.r!.anche!)}>{e.r.anche.zona ? "Portalo in" : "Apri"} {e.r.anche.pagina}</button>}
                 <button type="button" className="btn-secondary px-3 py-1 text-sm" onClick={() => { setFermi(fermi.filter((x) => x !== e)); procedi([e.file]); }}>Caricalo qui lo stesso</button>
               </span>
             </li>

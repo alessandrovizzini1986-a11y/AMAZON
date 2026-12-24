@@ -34,7 +34,7 @@ export function CaricaCensimento() {
   };
   return (
     <div className="flex flex-col gap-2">
-      <Dropzone compatta condividi={false} titolo="File del censimento compilato" testo="Trascina qui il file scaricato da SharePoint (anche a metà lavoro: si può ricaricare quante volte vuoi)" accept=".xlsx" lavoro={lavoro} onFiles={leggi} />
+      <Dropzone compatta condividi={false} titolo="File del censimento compilato" tipi={["censimento-sim"]} testo="Trascina qui il file scaricato da SharePoint (anche a metà lavoro: si può ricaricare quante volte vuoi)" accept=".xlsx" lavoro={lavoro} onFiles={leggi} />
       {msg && <p className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">{msg}</p>}
       {err && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{err}</p>}
       {problemi.length > 0 && (

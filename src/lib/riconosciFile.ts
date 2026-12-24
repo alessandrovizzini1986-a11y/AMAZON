@@ -2,12 +2,32 @@
  * Lettura nel browser di un file trascinato, per riconoscerlo (regole in src/domain/riconosciFile.ts): il file non lascia il PC.
  * Solo quanto basta: i fogli Excel, l'inizio di un CSV, la prima pagina di un PDF, un JSON piccolo.
  */
-import { DESTINAZIONI, daNonCaricare, riconosciLettura, type DaNonCaricare, type Lettura, type Riconosciuto } from "@/domain/riconosciFile";
+import { DESTINAZIONI, daNonCaricare, daNonCaricareDentro, riconosciLettura, type DaNonCaricare, type Lettura, type Riconosciuto } from "@/domain/riconosciFile";
+import { classificaXlsx } from "@/domain/gls/lettoriXlsx";
+import type { SheetGrid } from "@/domain/presenze/grid";
 
 /** File troppo grandi per una seconda lettura: si riconoscono dalla pagina, come prima. */
 const MASSIMO = 25 * 1024 * 1024;
 
 export type Esito = { file: File; r: Riconosciuto | null; nonServe: DaNonCaricare | null; errore?: string };
+
+/**
+ * I fogli di un Excel. Il log di GLS (un foglio da un milione di righe) e lo «Stato parco» (ha i PIN delle carte) si
+ * riconoscono dal nome dei fogli: il contenuto non si apre. Se la lettura solita non riesce (i file passati da SharePoint
+ * hanno commenti che non sempre legge) si leggono le celle direttamente, come fa la pagina del censimento SIM.
+ */
+async function fogliExcel(buf: ArrayBuffer): Promise<SheetGrid[]> {
+  const { fogliDelFile, matriceFoglio } = await import("@/lib/fatture/xlsxStream");
+  const nomi = await fogliDelFile(buf);
+  const foglio = (name: string, rows: SheetGrid["rows"]): SheetGrid => ({ name, rows, formulas: new Set(), notes: new Map() });
+  if (classificaXlsx(nomi, [])) return nomi.map((n) => foglio(n, []));
+  try {
+    const { workbookToGrids } = await import("@/lib/presenze/excelGrid");
+    return await workbookToGrids(buf);
+  } catch {
+    return Promise.all(nomi.map(async (n) => foglio(n, await matriceFoglio(buf, n))));
+  }
+}
 
 export async function riconosciFile(file: File): Promise<Esito> {
   const nonServe = daNonCaricare(file.name);
@@ -20,8 +40,7 @@ export async function riconosciFile(file: File): Promise<Esito> {
     const pdf = String.fromCharCode(...testa) === "%PDF-";
     const l: Lettura = { nome: file.name };
     if (zip && /\.(xlsx|xlsm)$/i.test(file.name)) {
-      const { workbookToGrids } = await import("@/lib/presenze/excelGrid");
-      l.fogli = await workbookToGrids(buf);
+      l.fogli = await fogliExcel(buf);
     } else if (pdf) {
       const { pagineDaPdf } = await import("@/lib/fatture/pdf");
       l.pdf = (await pagineDaPdf(buf)).slice(0, 2).map((p) => p.map((x) => x.str).join(" ")).join("\n");
@@ -36,7 +55,8 @@ export async function riconosciFile(file: File): Promise<Esito> {
     } else {
       l.csv = new TextDecoder("utf-8").decode(buf.slice(0, 65536));
     }
-    return { file, r: riconosciLettura(l), nonServe: null };
+    const scarto = daNonCaricareDentro(l);
+    return { file, r: scarto ? null : riconosciLettura(l), nonServe: scarto };
   } catch {
     return { file, r: null, nonServe: null, errore: "il file non si legge (non è un Excel, un CSV, un PDF o un JSON valido)" };
   }

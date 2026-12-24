@@ -7,10 +7,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ConfrontoPrima } from "@/components/ConfrontoPrima";
 import { useRouter } from "next/navigation";
-import { Dropzone } from "@/components/Dropzone";
+import { Dropzone, indirizzoConFile } from "@/components/Dropzone";
+import { archivia } from "@/lib/archivioFile";
+import { DESTINAZIONI } from "@/domain/riconosciFile";
+import { CDC_GLS } from "@/domain/gls/costo";
 import { workbookToGrids } from "@/lib/presenze/excelGrid";
 import { aggregaAdit, isAdit, leggiAdit, VOCI_ORE, type RigaAdit } from "@/domain/costi/adit";
-import { componentiPerStation, isPayroll, leggiPayroll, nomeKey, stationPerDipendente, type RigaPayroll } from "@/domain/costi/payroll";
+import { componentiPerStation, isPayroll, leggiPayroll, meseDaNomePayroll, nomeKey, stationPerDipendente, type RigaPayroll } from "@/domain/costi/payroll";
 import { bucket } from "@/domain/costi/sic";
 import { CAMPI_ORE, NOME_CAMPO, isReportOreAdecco, leggiReportOre, type GiornoAdecco } from "@/domain/personale/oreAdecco";
 import type { RigaCDL } from "@/domain/costi/anagrafica";
@@ -23,18 +26,26 @@ const it = (m: string) => m.split("-").reverse().join("/");
 
 type Letto =
   | { tipo: "ADIT"; nome: string; meseFattura: string; righe: RigaAdit[]; altriCdc: number; esclusi: number }
-  | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number }
+  | { tipo: "PAYROLL"; nome: string; mesePaga: string; righe: (RigaPayroll & { station: string | null })[]; dipendenti: number; altriCdc: number; /** il file intero e quanti dipendenti GLS ha: la parte GLS si conserva in Costi GLS */ file: File; gls: number }
   | { tipo: "ORE"; nome: string; mese: string; giorni: GiornoAdecco[]; altriClienti: number };
 
 /** Import dal contenuto: estrazione ADIT, Report ore lavorate di Adecco o "Costi del personale PS". */
-export function ConsuntivoClient({ righeCdl, vedeBuste }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean }) {
+export function ConsuntivoClient({ righeCdl, vedeBuste, puoGls }: { righeCdl: Pick<RigaCDL, "cognome" | "nome" | "station" | "contratto">[]; /** Buste paga la apre solo il titolare */ vedeBuste: boolean; /** può aprire Costi GLS, dove si conserva la parte GLS del payroll */ puoGls: boolean }) {
   const router = useRouter();
   const [lavoro, setLavoro] = useState(false);
   const [stato, setStato] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [letto, setLetto] = useState<Letto | null>(null);
   const [fatto, setFatto] = useState<ReactNode>(null);
+  const [parteGls, setParteGls] = useState<{ file: File; mese: string; dipendenti: number } | null>(null);
   useAvvisoUscita(!!letto);
+  // lo stesso file, portato in Costi GLS già aperta sul suo mese: lì si carica da solo (come «Portalo lì e caricalo»)
+  const portaInGls = async () => {
+    if (!parteGls) return;
+    const { zona } = DESTINAZIONI["gls-mese"], pagina = `/costi/gls?mese=${parteGls.mese}`;
+    const [h] = await archivia([parteGls.file], zona!);
+    router.push(h ? indirizzoConFile(pagina, h, zona!) : pagina);
+  };
   // il caricamento sta in fondo alla pagina: quando c'è qualcosa da leggere (lettura, anteprima da confermare, errore, esito)
   // la zona si porta in vista da sola, anche se il file è arrivato da un'altra pagina («Portalo lì e caricalo»)
   const zona = useRef<HTMLElement>(null);
@@ -44,7 +55,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste }: { righeCdl: Pick<RigaC
   const leggi = async (files: File[]) => {
     const f = files[0];
     if (!f) return;
-    setLavoro(true); setErrore(null); setLetto(null); setFatto(null); setStato(`Lettura ${f.name}…`);
+    setLavoro(true); setErrore(null); setLetto(null); setFatto(null); setParteGls(null); setStato(`Lettura ${f.name}…`);
     try {
       const g = await workbookToGrids(await f.arrayBuffer());
       if (isAdit(g)) setLetto({ tipo: "ADIT", nome: f.name, ...leggiAdit(g) });
@@ -58,8 +69,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste }: { righeCdl: Pick<RigaC
           if (istituto === "STR") { const c = contr.get(nomeKey(r.dipe)); const b = c === undefined ? null : bucket(c); istituto = b === null ? "STR_ND" : b === "CTI FT" || b === "DISPATCHER" ? "STR_FT" : "STR_PT"; }
           return { ...r, istituto, station: st.get(r.dipe) ?? null };
         });
-        const mm = /_(\d{2})(\d{2})_/.exec(f.name);
-        setLetto({ tipo: "PAYROLL", nome: f.name, mesePaga: mm ? `20${mm[2]}-${mm[1]}` : "", righe, dipendenti: p.dipendenti, altriCdc: p.altriCdc });
+        setLetto({ tipo: "PAYROLL", nome: f.name, mesePaga: meseDaNomePayroll(f.name) ?? "", righe, dipendenti: p.dipendenti, altriCdc: p.altriCdc, file: f, gls: leggiPayroll(g, CDC_GLS).dipendenti });
       } else throw new Error("file non riconosciuto: servono l'estrazione ADIT (foglio \"Estrazione…\"), il Report ore lavorate di Adecco o i Costi del personale PS (foglio \"det\")");
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); setStato(""); }
   };
@@ -85,6 +95,7 @@ export function ConsuntivoClient({ righeCdl, vedeBuste }: { righeCdl: Pick<RigaC
         const totale = Math.round(Object.values(per).reduce((a, x) => a + x.TOTALE, 0) * 100) / 100;
         await concludiImportPayroll({ mesePaga: letto.mesePaga, file: letto.nome, righe: letto.righe.length, totale, dipendenti: letto.dipendenti, nonInAnagrafica: per["(non in anagrafica)"]?.dipendenti ?? 0 });
         setFatto(`Costi del personale ${it(letto.mesePaga)} salvati: ${eur(totale)} €.`);
+        if (letto.gls) setParteGls({ file: letto.file, mese: letto.mesePaga, dipendenti: letto.gls });
       }
       setLetto(null); router.refresh();
     } catch (e) { setErrore(e instanceof Error ? e.message : String(e)); } finally { setLavoro(false); setStato(""); }
@@ -99,6 +110,12 @@ export function ConsuntivoClient({ righeCdl, vedeBuste }: { righeCdl: Pick<RigaC
       {stato && <p className="text-sm text-ink-muted" role="status">{stato}</p>}
       {errore && <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger">{errore}</p>}
       {fatto && <p role="status" className="rounded-control bg-ok-soft px-4 py-3 text-sm text-ok">{fatto}</p>}
+      {parteGls && (
+        <div role="status" className="flex flex-col gap-2 rounded-control bg-warn-soft px-4 py-3 text-sm">
+          <p><b>Nel file c&apos;è anche GLS ({parteGls.dipendenti} {parteGls.dipendenti === 1 ? "dipendente" : "dipendenti"}): qui non l&apos;ho conservato.</b> Del payroll questa pagina salva solo la parte Amazon. Quella di GLS si conserva in GLS → Costi GLS, con lo stesso file.</p>
+          {puoGls ? <button type="button" className="btn-primary self-start" onClick={() => void portaInGls()}>Portalo in Costi GLS, {it(parteGls.mese)}</button> : <p className="text-ink-muted">Lo fa chi può aprire Costi GLS.</p>}
+        </div>
+      )}
       {letto && (
         <div className="card flex flex-col gap-3 border-2 border-brand p-4 md:p-5">
           <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn"><b>Da confermare: il file è letto ma non ancora salvato.</b> Controlla i numeri qui sotto, poi premi Salva.</p>

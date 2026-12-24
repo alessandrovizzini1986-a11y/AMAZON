@@ -126,7 +126,7 @@ export function TelepassClient({ mappa, runs, canRun, ztl: ztlSalvato, rmpp: rmp
       )}
       {msgZtl && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgZtl}</p>}
       {canRun && (
-        <Dropzone compatta titolo="File RMPP del mese (facoltativo)" aiuto="telepass.rmpp" accept=".xlsx" lavoro={false} onFiles={caricaFileRmpp}
+        <Dropzone compatta titolo="File RMPP del mese (facoltativo)" tipi={["rmpp"]} aiuto="telepass.rmpp" accept=".xlsx" lavoro={false} onFiles={caricaFileRmpp}
           testo={<>RMPP_&lt;MESE&gt;_&lt;AA&gt;.xlsx, anche più mesi insieme: il mese si legge dal nome del file. Resta salvato; ricaricare un mese lo sostituisce. {rmpp.length ? <>Salvati: {rmpp.slice(0, 6).map((x) => `${x.mese.slice(5)}/${x.mese.slice(0, 4)} (${x.righe.length})`).join(", ")}{rmpp.length > 6 ? "…" : ""}.</> : rmppLetto ? "Nessun mese salvato." : "Non riesco a leggere i mesi salvati: ricarica la pagina."}</>} />
       )}
       {msgRmpp && <p className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn">{msgRmpp}</p>}

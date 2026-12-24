@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Cella, RigaRegistro, StatoCella } from "@/domain/completezza";
-import { mancantiNelMese, sintesiFile, sintesiRegistro, statoFile } from "@/app/(app)/caricamenti/sintesi";
+import { mancantiNelMese, sintesiFile, sintesiRegistro, statoDi, statoFile } from "@/app/(app)/caricamenti/sintesi";
+import { giornoUltimaLista } from "@/domain/flotta/ultimaLista";
 import { ancoraSeQui, quando, scadenzeElenco, type MezzoConDate } from "@/app/(app)/vehicles/sintesi";
 
 // dati inventati: nessuna station, targa o data vera
@@ -43,8 +44,27 @@ describe("sintesi di Archivio → Caricamenti (titolare 18/12/2026: prima la sin
     expect([statoFile("ok"), statoFile("guarda"), statoFile("nd"), statoFile("rosso")]).toEqual(["ok", "indietro", "mai", "ok"]);
     const f = sintesiFile([{ gruppo: "Persone", stato: "ok" }, { gruppo: "Persone", stato: "guarda" }, { gruppo: "Mezzi", stato: "nd" }, { gruppo: "Mezzi", stato: "ok" }, { gruppo: "Mezzi", stato: "ok" }]);
     expect(f).toMatchObject({ tutti: 5, ok: 3, indietro: 1, mai: 1 });
-    expect(f.perGruppo).toEqual([{ gruppo: "Persone", tutti: 2, ok: 1, indietro: 1, mai: 0 }, { gruppo: "Mezzi", tutti: 3, ok: 2, indietro: 0, mai: 1 }]);
+    expect(f.perGruppo).toEqual([{ gruppo: "Persone", tutti: 2, conScadenza: 2, ok: 1, indietro: 1, mai: 0, senza: 0 }, { gruppo: "Mezzi", tutti: 3, conScadenza: 3, ok: 2, indietro: 0, mai: 1, senza: 0 }]);
     expect(sintesiFile([])).toMatchObject({ tutti: 0, ok: 0, indietro: 0, mai: 0, perGruppo: [] });
+  });
+  it("un file senza scadenza si conta a parte: mai indietro, mai «mai caricato», mai «a posto»", () => {
+    const senza = { gruppo: "Mezzi", stato: "ok", senzaScadenza: true } as const;
+    const f = sintesiFile([{ gruppo: "Mezzi", stato: "guarda" }, { gruppo: "Mezzi", stato: "ok" }, senza, senza]);
+    expect(f).toMatchObject({ tutti: 4, conScadenza: 2, ok: 1, indietro: 1, mai: 0, senza: 2 });
+    expect(f.ok + f.indietro + f.mai).toBe(f.conScadenza);
+    expect([statoDi(senza), statoDi({ stato: "nd", senzaScadenza: true }), statoDi({ stato: "nd" })]).toEqual(["senza", "senza", "mai"]);
+  });
+});
+
+describe("quando è stata letta l'ultima Lista Targhe", () => {
+  const g = (d: string) => new Date(`${d}T10:00:00Z`);
+  it("la riga più recente del registro che ha applicato una Lista, dalla pagina o dalla sessione", () => {
+    expect(giornoUltimaLista([{ action: "flotta.aggiorna", meta: { fonte: "Lista Targhe di prova.xlsx" }, createdAt: g("2031-03-03") }, { action: "flotta.riconciliazione", meta: { lista: "Lista.xlsx" }, createdAt: g("2031-03-10") }])).toEqual(g("2031-03-10"));
+  });
+  it("una riga senza il nome della Lista non conta; senza righe non si sa", () => {
+    expect(giornoUltimaLista([{ action: "flotta.riconciliazione", meta: { crea: 0 }, createdAt: g("2031-03-10") }, { action: "flotta.aggiorna", meta: { fonte: "Lista.xlsx" }, createdAt: g("2031-03-03") }])).toEqual(g("2031-03-03"));
+    expect(giornoUltimaLista([{ action: "flotta.aggiorna", meta: null, createdAt: g("2031-03-10") }])).toBeNull();
+    expect(giornoUltimaLista([])).toBeNull();
   });
 });
 

@@ -42,6 +42,12 @@ const num = (v: Cell) => (typeof v === "number" ? v : Number(String(v ?? "").rep
 const foglio = (s: SheetGrid[]) => s.find((x) => x.name.trim().toLowerCase() === "det" && x.rows.slice(0, 5).some((r) => r.some((v) => text(v).trim() === "IMPORTO")));
 export const isPayroll = (s: SheetGrid[]) => !!foglio(s);
 
+/** Il mese di paga scritto nel nome del file («Costi_del_Personale_PS_1126_…» → 2026-11); null se il nome non lo dice. */
+export function meseDaNomePayroll(nome: string): string | null {
+  const m = /_(\d{2})(\d{2})_/.exec(nome);
+  return m ? `20${m[2]}-${m[1]}` : null;
+}
+
 /**
  * `dipendenti` = matricole con almeno una riga del CDC (anche fuori dai conti 6*, es. solo debiti).
  * `cdc`: 5569 Amazon (default) o 5565 GLS Castel Maggiore; per GLS le voci "_gls" (indennità di trasferta GLS)
