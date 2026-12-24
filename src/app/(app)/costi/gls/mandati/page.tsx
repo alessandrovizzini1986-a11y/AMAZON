@@ -5,7 +5,9 @@ import { Guida } from "@/components/Guida";
 import { Esplodi } from "@/components/Esplodi";
 import { ThSpiegato } from "@/components/ThSpiegato";
 import { etichettaMese } from "@/lib/mesi";
-import { fileMandati, pdaFuori, rotteGls, statoLogMezzi, volumiGls } from "@/lib/gls/mandati";
+import { fileMandati, pdaFuori, rotteGls, statoLogMezzi } from "@/lib/gls/mandati";
+import { volumiGls } from "@/lib/gls/controllo";
+import { puoAprire } from "@/components/navModel";
 import { divisioneNota, meseIntero } from "@/domain/gls/rotte";
 import { puoCaricareGls } from "@/lib/gls/file";
 import { utenteCosti } from "../../dati";
@@ -24,6 +26,7 @@ const quando = (d: Date) => d.toLocaleString("it-IT", { timeZone: "Europe/Rome",
 export default async function MandatiGlsPage() {
   const user = await utenteCosti("costi.view");
   const [rotte, volumi, file, log, fuori, puoFile] = await Promise.all([rotteGls(), volumiGls(), fileMandati(), statoLogMezzi(), pdaFuori(), puoCaricareGls(user)]);
+  const puoControllo = puoAprire(user, "/gls/controllo");
   const ultimo = rotte.reduce((m, r) => (r.ultimo > m ? r.ultimo : m), "");
   const vol = new Map(volumi.map((v) => [v.mese, v]));
   // i mesi tra il primo e l'ultimo caricato che non hanno il mandato: mancano, non sono a zero
@@ -60,8 +63,8 @@ export default async function MandatiGlsPage() {
 
       {rotte.length > 0 && (
         <section id="mesi" className="card scroll-mt-28 overflow-x-auto p-4 md:p-5">
-          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, spedizioni, ritiri e sanzioni." da="I mandati caricati qui; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}); dentro taskforce, dedicati e city depot. Consegnate = fatte più lasciate allo shop.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
-          <p className="mb-3 text-xs text-ink-muted">Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte: negli altri c&apos;è «—», non zero.</p>
+          <h2 className="mb-1 text-[19px] font-semibold">Mese per mese<Guida cosa="Per ogni mese caricato: giorni lavorati, rotte, quante con un furgone elettrico, spedizioni, ritiri e sanzioni." da="I mandati caricati qui; il furgone di ogni rotta dal «GLS Log Giornaliero»." come={`Rotta = un palmare che in un giorno ha fatto la giornata (colonna GG maggiore di zero; mezza giornata vale una rotta), della nostra società. Fuori le motrici di terzi (${fuori.join(", ")}); dentro taskforce, dedicati e city depot. Spedizioni e ritiri contano tutte le righe del mandato, anche quelle dei terzi: sono gli stessi totali del controllo giornaliero e del costo per pacco. Consegnate = fatte più lasciate allo shop. Le sanzioni sono della nostra società.`} perche="Sono le rotte che dividono i costi di GLS in Quanto costa una rotta." /></h2>
+          <p className="mb-3 text-xs text-ink-muted">Le rotte elettriche si contano solo nei mesi in cui il log dei furgoni copre almeno il 90% delle rotte: negli altri c&apos;è «—», non zero.{puoControllo && " Tocca un mese per vederlo giorno per giorno nel Controllo giornaliero."}</p>
           <table className="table-base text-sm" data-tabella-intera>
             <thead><tr>
               <th>Mese</th>
@@ -69,7 +72,7 @@ export default async function MandatiGlsPage() {
               <ThSpiegato className="text-right" cosa="Le rotte del mese." come="Righe del mandato con GG maggiore di zero, nel perimetro." da="Mandato.">Rotte</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Rotte fatte con un furgone elettrico." come="Il palmare quel giorno è uscito con una targa che nella scheda del mezzo è elettrica." da="Log dei furgoni e scheda del mezzo.">Elettriche</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Rotte di cui nel log non c'è la targa." da="Log dei furgoni.">Senza targa</ThSpiegato>
-              <ThSpiegato className="text-right" cosa="Spedizioni affidate in consegna." da="Mandato, colonna Cons. Affid.">Affidate</ThSpiegato>
+              <ThSpiegato className="text-right" cosa="Spedizioni affidate in consegna." come="Somma di tutte le righe del mese con un palmare, anche dei terzi: lo stesso numero del controllo giornaliero." da="Mandato, colonna Cons. Affid.">Affidate</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Quota di spedizioni consegnate." come="(Fatte + shop) ÷ affidate.">Resa</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Ritiri fatti sul totale dei ritiri." come="Fatti ÷ (fatti + non fatti).">Ritiri fatti</ThSpiegato>
               <ThSpiegato className="text-right" cosa="Sanzioni scritte nel mandato del mese, in euro." da="Mandato, tabella delle sanzioni: per data della riga.">Sanzioni €</ThSpiegato>
@@ -77,7 +80,7 @@ export default async function MandatiGlsPage() {
             <tbody>
               {rotte.map((r) => { const v = vol.get(r.mese), intero = meseIntero(r.mese, r.ultimo, ultimo), nota = divisioneNota(r); return (
                 <tr key={r.mese}>
-                  <td className="whitespace-nowrap">{etichettaMese(r.mese)}{!intero && <span className="badge-neutral ml-1">fino al {it(r.ultimo).slice(0, 5)}</span>}</td>
+                  <td className="whitespace-nowrap">{puoControllo ? <Link href={`/gls/controllo?mese=${r.mese}`} className="underline" title="Giorno per giorno, nel Controllo giornaliero">{etichettaMese(r.mese)}</Link> : etichettaMese(r.mese)}{!intero && <span className="badge-neutral ml-1">fino al {it(r.ultimo).slice(0, 5)}</span>}</td>
                   <td className="text-right font-mono">{r.giorni}</td><td className="text-right font-mono font-semibold">{n(r.rotte)}</td>
                   <td className="text-right font-mono">{nota ? n(r.elettriche) : "—"}</td><td className="text-right font-mono">{nota ? n(r.senzaTarga) : "—"}</td>
                   <td className="text-right font-mono">{n(v?.affidate)}</td><td className="text-right font-mono">{v ? pct(v.consegnate, v.affidate) : "—"}</td>

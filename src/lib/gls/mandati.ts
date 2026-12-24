@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getConfigNumberArray } from "@/lib/config";
 import { NUM_DIST, NUM_MAG, controlliMandato, decodificaMandato, giorniDaScrivere, leggiMandato, valoriControllo, type Mandato } from "@/domain/gls/mandato";
-import { PDA_FUORI, SOCIETA_NOSTRA, SOCIETA_NOSTRE, rotteMese, type MezzoGiorno, type RotteMese, type TipoRotta } from "@/domain/gls/rotte";
+import { PDA_FUORI, SOCIETA_NOSTRE, rotteMese, type MezzoGiorno, type RotteMese, type TipoRotta } from "@/domain/gls/rotte";
 
 /**
  * Mandati GLS E3 nel database (docs/gls/MANDATI_E3_formato.md, sezione 10): un file che non passa i controlli non scrive
@@ -118,20 +118,6 @@ export async function rotteGls(da?: string, a?: string): Promise<RotteMese[]> {
     select left(r.data, 7) as mese, count(distinct r.data)::int as giorni, min(r.data) as primo, max(r.data) as ultimo
     from "MandatoRiga" r where r.societa_cod in (${Prisma.join(SOCIETA_NOSTRE)}) and r.pda <> 0 and r.gg > 0 and r.data >= ${dal} and r.data <= ${al} ${fuoriSql} group by 1`;
   return rotteMese(righe, new Map(giorni.map((g) => [g.mese, g])));
-}
-
-export type VolumiMese = { mese: string; affidate: number; consegnate: number; nonConsegnate: number; ritiriFatti: number; ritiriNonFatti: number; gg: number; sanzioni: number; nSanzioni: number };
-/** Volumi del mandato mese per mese, tutta la società nostra (definizioni della specifica, sezione 11.2). */
-export async function volumiGls(): Promise<VolumiMese[]> {
-  const [v, s] = await Promise.all([
-    db.$queryRaw<{ mese: string; affidate: number; consegnate: number; non: number; rf: number; rn: number; gg: number }[]>`
-      select left(data, 7) as mese, sum(cons_affid)::int as affidate, sum(cons_fatte + cons_shop)::int as consegnate, sum(cons_non_fatte)::int as non,
-             sum(rit_fatti)::int as rf, sum(rit_non_fatti)::int as rn, sum(gg)::float8 as gg
-      from "MandatoRiga" where societa_cod = ${SOCIETA_NOSTRA} group by 1 order by 1`,
-    db.$queryRaw<{ mese: string; tot: number; n: number }[]>`select left(data, 7) as mese, sum(totale)::float8 as tot, count(*)::int as n from "MandatoSanzione" where "societaCod" = ${SOCIETA_NOSTRA} group by 1`,
-  ]);
-  const sz = new Map(s.map((x) => [x.mese, x]));
-  return v.map((x) => ({ mese: x.mese, affidate: x.affidate, consegnate: x.consegnate, nonConsegnate: x.non, ritiriFatti: x.rf, ritiriNonFatti: x.rn, gg: x.gg, sanzioni: Math.round((sz.get(x.mese)?.tot ?? 0) * 100) / 100, nSanzioni: sz.get(x.mese)?.n ?? 0 }));
 }
 
 /** I file caricati, dal più recente (senza il testo). */

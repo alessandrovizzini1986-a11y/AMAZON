@@ -1,7 +1,8 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { SOCIETA_NOSTRE } from "@/domain/gls/rotte";
+import { SOCIETA_NOSTRA, SOCIETA_NOSTRE } from "@/domain/gls/rotte";
+import { volumiPerMese, type VolumiMese } from "@/domain/gls/volumi";
 import { pdaFuori } from "@/lib/gls/mandati";
 import { getConfigStringArray } from "@/lib/config";
 import { giornateAutista } from "@/domain/gls/giornataTipo";
@@ -23,6 +24,15 @@ export async function totaliMandato(): Promise<TotaleMandato[]> {
       sum(cons_affid)::int as affidate, sum(cons_fatte + cons_shop)::int as consegnate, sum(cons_non_fatte)::int as "nonConsegnate",
       sum(rit_fatti)::int as "ritiriFatti", sum(rit_non_fatti)::int as "ritiriNonFatti", sum(cons_stop_tot)::int as "stopConsegne", sum(rit_stop_tot)::int as "stopRitiri"
     from "MandatoRiga" where pda <> 0 group by data order by data`;
+}
+
+/** I volumi mese per mese della pagina Mandati: gli stessi totali giornalieri di qui sopra; le sanzioni della nostra società. */
+export async function volumiGls(): Promise<VolumiMese[]> {
+  const [giorni, sanzioni] = await Promise.all([
+    totaliMandato(),
+    db.$queryRaw<{ mese: string; tot: number; n: number }[]>`select left(data, 7) as mese, sum(totale)::float8 as tot, count(*)::int as n from "MandatoSanzione" where "societaCod" = ${SOCIETA_NOSTRA} group by 1`,
+  ]);
+  return volumiPerMese(giorni, sanzioni);
 }
 
 export type DatiControlloGls = {

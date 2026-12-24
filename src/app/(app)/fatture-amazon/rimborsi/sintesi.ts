@@ -65,6 +65,27 @@ export function rispostaVoce(r: RecapVoce, x: { /** fatture Amazon del mese arri
   return { voce: r.voce, stato: "si", testo: sotto.length ? `Sì in totale, ma non dappertutto: mancano ${elenco(sotto.map((s) => `${eur(s.manca)} a ${s.ds}`))}.` : "Sì, Amazon ha rimborsato almeno quanto speso.", sotto };
 }
 
+/** Il totale di una voce non comprende tutte le station: chi manca e che cosa confronta. null = il totale è di tutte. */
+export function notaParziale(r: RecapVoce): string | null {
+  if (!r.parziale) return null;
+  const q = r.parziale.mancano;
+  return `Il totale è parziale: mancano i pedaggi di ${elenco(q)}, che nel Telepass del mese non ${q.length === 1 ? "c'è" : "ci sono"} (il dato manca, non è zero). La differenza confronta solo le altre station: ${eur(r.parziale.rimborsato)} rimborsati contro ${eur(r.totale.costo ?? 0)} spesi.`;
+}
+
+/**
+ * Una voce sull'anno, da un recap per mese. Costo e differenza contano solo i mesi con un costo e, nei mesi parziali, solo le
+ * station che ce l'hanno; il rimborsato conta tutto. `parziali`: i mesi in cui manca qualche station.
+ */
+export function vocePerAnno(recap: RecapVoce[]): { costo: number | null; rimborsato: number; differenza: number | null; parziali: { mese: string; mancano: string[] }[] } {
+  const c = recap.filter((r) => r.totale.costo !== null), somma = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const costo = somma(c.map((r) => r.totale.costo!));
+  return {
+    costo: c.length ? costo : null, rimborsato: somma(recap.map((r) => r.totale.rimborsato)),
+    differenza: c.length ? Math.round((somma(c.map((r) => r.parziale?.rimborsato ?? r.totale.rimborsato)) - costo) * 100) / 100 : null,
+    parziali: c.filter((r) => r.parziale).map((r) => ({ mese: r.mese, mancano: r.parziale!.mancano })),
+  };
+}
+
 /** La frase in testa ai Rimborsi, dalle quattro risposte. */
 export function fraseRimborsi(risposte: RispostaVoce[], recap: RecapVoce[], mese: string, station: string | null): string {
   const quando = `${station ? `a ${station}, ` : ""}${aMese(mese)}`;
@@ -94,7 +115,7 @@ export function righeRecapExcel(mesi: { mese: string; recap: RecapVoce[]; nonLet
   const righe = mesi.flatMap((m) => m.recap.flatMap((v) => Object.entries(v.perDs).map(([ds, c]): RigaExcel => {
     const nonLetto = m.nonLette[v.voce];
     return nonLetto ? [m.mese, ETICHETTA_VOCE[v.voce], ds, null, null, null, null, `Manca: non sono riuscito a leggere ${nonLetto}`]
-      : [m.mese, ETICHETTA_VOCE[v.voce], ds, c.costo, c.rimborsato, c.differenza, c.fatture.join(", "), v.notaCosto];
+      : [m.mese, ETICHETTA_VOCE[v.voce], ds, c.costo, c.rimborsato, c.differenza, c.fatture.join(", "), v.parziale?.mancano.includes(ds) ? `${v.notaCosto} — ${ds} non c'è nell'elaborazione del mese: il costo manca, non è zero` : v.notaCosto];
   })));
   const cosa = [...new Set(mesi.flatMap((m) => Object.values(m.nonLette)))];
   return { righe, avviso: cosa.length ? `Attenzione: non sono riuscito a leggere ${elenco(cosa)}. Le celle vuote mancano, non sono zero: riscarica il file tra poco.` : null };

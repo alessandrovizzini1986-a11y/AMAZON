@@ -14,7 +14,7 @@
  * Puro.
  */
 
-/** La nostra società nel mandato (Professional Solutions): serve ai volumi e alle sanzioni del mese. */
+/** La nostra società nel mandato (Professional Solutions): serve alle sanzioni del mese (i volumi contano tutte le righe, anche dei terzi). */
 export const SOCIETA_NOSTRA = 91;
 /** Le società le cui giornate sono rotte nostre: 91 Professional Solutions e 94 (la taskforce del 2026). */
 export const SOCIETA_NOSTRE: readonly number[] = [91, 94];
