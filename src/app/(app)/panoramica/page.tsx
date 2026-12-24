@@ -64,7 +64,7 @@ export default async function PanoramicaPage({ searchParams }: { searchParams: P
       titolo: "Mezzi", href: "/panoramica/mezzi", salute: salutePer(["Mezzi"], "Mezzi"), domanda: "Ho i furgoni che servono?",
       righe: [
         { nome: "Furgoni per le rotte", valore: num(furgoni) },
-        { nome: "Liberi nella settimana più carica", valore: num(d.mezzi.totale.liberi) },
+        { nome: "Liberi nel giorno più pieno", valore: num(d.mezzi.totale.liberi) },
       ],
     },
     {

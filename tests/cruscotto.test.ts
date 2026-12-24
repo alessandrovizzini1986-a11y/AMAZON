@@ -56,7 +56,14 @@ describe("cruscotto", () => {
     expect(p1.rottaMax).toMatchObject({ valore: 42, week: 50 });
     expect(p1.furgoniLiberi).toBe(-5); // 35 in servizio + 2 sostitutivi che coprono 2 dei 3 in officina − 42
     expect(p1.flotta.totale).toBe(37); // disponibili: i sostitutivi coprono i guasti, non si sommano
-    expect(c.totale.rottaMax).toMatchObject({ valore: 50, week: 49 }); // somma delle station nella stessa settimana
+    // in tutto servono 42 + 20: il giorno più pieno di ogni station, anche in settimane diverse (nella stessa settimana sarebbero 50)
+    expect(c.totale.rottaMax).toEqual({ valore: 62, week: null, settimana: null, parziale: false });
+    expect(c.totale.flotta.totale).toBe(47); expect(c.totale.furgoniLiberi).toBe(-15);
+    // tutte nella stessa settimana: la settimana si dice
+    expect(cruscotto({ ...base, picchi: base.picchi.filter((p) => p.week === 50) }).totale.rottaMax).toMatchObject({ valore: 47, week: 50, settimana: "2030-12-08" });
+    // di una station manca il forecast: il totale manca, non è la somma delle altre
+    const senza = cruscotto({ ...base, picchi: base.picchi.filter((p) => p.ds === "PROVA1") });
+    expect(senza.righe[0].rottaMax!.valore).toBe(42); expect(senza.totale.rottaMax).toBeNull(); expect(senza.totale.furgoniLiberi).toBeNull();
     expect(c.totale.sic).toBe(16);
   });
   it("furgoni per rotta sui mesi completi e rotta massima settimana per settimana", () => {

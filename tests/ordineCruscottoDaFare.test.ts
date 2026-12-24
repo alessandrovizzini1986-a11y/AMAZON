@@ -15,8 +15,9 @@ describe("Cruscotto: le righe chiuse", () => {
     expect([sottoForecast(-5), sottoForecast(-4.9), sottoForecast(null)]).toEqual([true, false, false]);
   });
   it("capacità: quello che manca è «—», non zero", () => {
-    expect(riassuntoCapacita({ flotta: flotta(120), rottaMax: { valore: 100, week: 52, settimana: "2026-12-20", parziale: false }, sic: 80, std: 40 }).testo).toBe("120 furgoni, rotta massima 100 nella settimana 52, 80 dipendenti e 40 somministrati.");
-    expect(riassuntoCapacita({ flotta: flotta(null), rottaMax: null, sic: null, std: 0 }).testo).toBe("— furgoni, rotta massima —, — dipendenti e 0 somministrati.");
+    expect(riassuntoCapacita({ flotta: flotta(120), rottaMax: { valore: 100, week: 52, settimana: "2026-12-20", parziale: false }, sic: 80, std: 40 }).testo).toBe("120 furgoni, da oggi ne servono al massimo 100 (settimana 52), 80 dipendenti e 40 somministrati.");
+    expect(riassuntoCapacita({ flotta: flotta(120), rottaMax: { valore: 100, week: null, settimana: null, parziale: true }, sic: 80, std: 40 }).testo).toBe("120 furgoni, da oggi ne servono al massimo 100 (ogni station nel suo giorno più pieno, forecast parziale), 80 dipendenti e 40 somministrati.");
+    expect(riassuntoCapacita({ flotta: flotta(null), rottaMax: null, sic: null, std: 0 }).testo).toBe("— furgoni, quanti ne servono —, — dipendenti e 0 somministrati.");
   });
   it("rotta massima: dice dove i furgoni non bastano, e «bastano» solo se c'è tutto", () => {
     const righe = [{ ds: "AA1", flotta: flotta(50) }, { ds: "BB2", flotta: flotta(20) }];

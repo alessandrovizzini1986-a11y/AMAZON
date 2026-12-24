@@ -5,6 +5,7 @@
  * Regola dei periodi: tutto si conta fino all'ultimo giorno fatturato di ogni station (taglioPerDs), così costi e
  * fatture coprono gli stessi giorni. Un mese è "completo" quando tutte le station sono fatturate fino all'ultimo giorno.
  */
+import { capacitaInsieme } from "@/domain/flotta/capacita";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { contaRotte, DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { fineMese, taglioPerDs } from "@/domain/fatture/carburanteKm";
@@ -14,7 +15,7 @@ export type FattGiorno = { ds: string; data: string; classe: string; quantita: n
 export type Q8Giorno = { ds: string; giorno: string; litri: number; euro: number };
 /** Rotte previste dal forecast per station e giorno (next + same A + il maggiore tra B e C, come la pagina Forecast). */
 export type ForecastGiorno = { ds: string; data: string; rotte: number };
-/** Rotta massima prevista per station e settimana (domenica). */
+/** Rotta massima prevista per station e settimana (domenica): il giorno più pieno, da oggi in avanti (`picchiDaOggi`). */
 export type DettaglioPicco = { data: string; next: number; cargo: number; same: number };
 export type PiccoSettimana = { ds: string; settimana: string; week: number; picco: number; parziale: boolean; dettaglio?: DettaglioPicco | null };
 /** Costo del personale di un mese intero per station. */
@@ -26,7 +27,7 @@ export const FLOTTA_NON_LETTA: FlottaMostrata = { attivi: null, officina: null, 
 export const flottaMostrata = (f: Flotta | null): FlottaMostrata => (f ? { ...f, totale: furgoniDisponibili(f) } : FLOTTA_NON_LETTA);
 /** Canoni di noleggio dei furgoni di un mese intero per station. */
 export type CostoMezzi = { mese: string; ds: string; importo: number; /** dalla contabilità: il mese conta sempre, senza la soglia dei canoni */ certo?: boolean };
-/** Rotta massima di una settimana, station per station. */
+/** Rotta massima di una settimana, station per station (quella in corso: da oggi in avanti); `totale` = la somma delle station. */
 export type SettimanaRottaMax = { settimana: string; week: number; perDs: Record<string, { valore: number; parziale: boolean; dettaglio?: DettaglioPicco | null } | null>; totale: number; parziale: boolean };
 
 /**
@@ -65,12 +66,17 @@ export type Ingresso = {
   dsList?: string[];
 };
 
+export type RottaMax = { valore: number; week: number | null; settimana: string | null; parziale: boolean };
 export type RigaCruscotto = {
   ds: string;
   flotta: FlottaMostrata;
-  /** rotta massima delle prossime settimane (null = nessun forecast) */
-  rottaMax: { valore: number; week: number; settimana: string; parziale: boolean } | null;
-  /** furgoni (attivi + sostitutivi, senza quelli in officina) meno rotta massima */
+  /**
+   * furgoni che servono nel giorno più pieno, da oggi e per le prossime settimane (null = nessun forecast). Nel totale è la
+   * somma del giorno più pieno di ogni station (`capacitaInsieme`): `week` e `settimana` sono null se le station non lo hanno
+   * tutte nella stessa settimana.
+   */
+  rottaMax: RottaMax | null;
+  /** furgoni che possono uscire meno quelli che servono */
   furgoniLiberi: number | null;
   sic: number | null; std: number | null;
   fattPrec: number | null;
@@ -199,11 +205,10 @@ export function cruscotto(x: Ingresso): Cruscotto {
     const rotteMezzi = rotte(f.filter((r) => mesiMezzi.includes(r.data.slice(0, 7))));
     const fl = x.flotta && Object.entries(x.flotta).filter(([d]) => sel(d)).reduce((a, [, v]) => ({ attivi: a.attivi + v.attivi, officina: a.officina + v.officina, sostitutivi: a.sostitutivi + v.sostitutivi }), { attivi: 0, officina: 0, sostitutivi: 0 });
     const conta = (m: Record<string, number> | null) => m && Object.entries(m).filter(([d]) => sel(d)).reduce((s, [, v]) => s + v, 0);
-    // rotta massima: la settimana più alta tra le prossime; per il totale si sommano le station settimana per settimana
-    const perSett = [...new Set(S)].map((w) => { const ps = x.picchi.filter((p) => sel(p.ds) && p.settimana === w); return { settimana: w, week: ps[0]?.week ?? 0, valore: ps.reduce((s, p) => s + p.picco, 0), parziale: ps.some((p) => p.parziale), n: ps.length }; }).filter((w) => w.n > 0);
-    const buone = perSett.filter((w) => !w.parziale);
-    const top = (buone.length ? buone : perSett).reduce<(typeof perSett)[number] | null>((m, w) => (!m || w.valore > m.valore ? w : m), null);
-    const rottaMax = top ? { valore: top.valore, week: top.week, settimana: top.settimana, parziale: top.parziale } : null;
+    // rotta massima di una station: la settimana più alta tra le prossime (una parziale solo se non c'è altro)
+    const perSett = x.picchi.filter((p) => p.ds === ds).sort((a, b) => a.settimana.localeCompare(b.settimana)), buone = perSett.filter((w) => !w.parziale);
+    const top = (buone.length ? buone : perSett).reduce<PiccoSettimana | null>((m, w) => (!m || w.picco > m.picco ? w : m), null);
+    const rottaMax = top ? { valore: top.picco, week: top.week, settimana: top.settimana, parziale: top.parziale } : null;
     const tc = meseCorr ? dsList.filter(sel).map((d) => tagli[meseCorr][d]).filter((t): t is string => !!t).sort() : [];
     return {
       ds, flotta: flottaMostrata(fl), rottaMax, furgoniLiberi: rottaMax && fl ? furgoniDisponibili(fl) - rottaMax.valore : null,
@@ -222,7 +227,7 @@ export function cruscotto(x: Ingresso): Cruscotto {
     };
   };
   const righe = dsList.map((ds) => riga(ds, (d) => d === ds));
-  const totale = riga("Totale", (d) => d === "" || dsList.includes(d));
+  const totale = insieme(riga("Totale", (d) => d === "" || dsList.includes(d)), righe);
   const tc = righe.map((r) => r.taglioCorr).filter((t): t is string => !!t).sort();
   const ultimi = dsList.flatMap((d) => mesi.filter(delAnno).map((m) => tagli[m][d])).filter((t): t is string => !!t).sort();
   return {
@@ -234,6 +239,16 @@ export function cruscotto(x: Ingresso): Cruscotto {
       const perDs = Object.fromEntries(dsList.map((d) => { const p = ps.find((y) => y.ds === d); return [d, p ? { valore: p.picco, parziale: p.parziale, dettaglio: p.dettaglio ?? null } : null]; }));
       return { settimana: w, week: ps[0]?.week ?? 0, perDs, totale: ps.reduce((s, p) => s + p.picco, 0), parziale: ps.some((p) => p.parziale) };
     }),
+  };
+}
+
+/** La riga del totale con i furgoni sommati station per station: quanti possono uscire e quanti ne servono. */
+function insieme(totale: RigaCruscotto, righe: RigaCruscotto[]): RigaCruscotto {
+  const c = capacitaInsieme(righe.map((r) => ({ disponibili: r.flotta.totale, servono: r.rottaMax?.valore ?? null })));
+  const max = righe.flatMap((r) => (r.rottaMax ? [r.rottaMax] : [])), stessa = new Set(max.map((m) => m.settimana)).size === 1;
+  return {
+    ...totale, flotta: { ...totale.flotta, totale: c.disponibili }, furgoniLiberi: c.liberi,
+    rottaMax: c.servono === null ? null : { valore: c.servono, week: stessa ? max[0].week : null, settimana: stessa ? max[0].settimana : null, parziale: max.some((m) => m.parziale) },
   };
 }
 

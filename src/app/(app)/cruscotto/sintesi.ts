@@ -39,8 +39,11 @@ export function riassuntoRotte(x: { rotte: number; forecast: number; differenzaP
     : { testo: `${testo}${x.differenzaPct === null ? "" : `: ${perc(x.differenzaPct)}`}.` };
 }
 
+/** Quando cade la rotta massima: le station insieme possono avere il giorno più pieno in settimane diverse. */
+export const quandoMassima = (m: { week: number | null; parziale: boolean }): string => `${m.week === null ? "ogni station nel suo giorno più pieno" : `settimana ${m.week}`}${m.parziale ? " (forecast parziale)" : ""}`;
+
 export function riassuntoCapacita(t: Pick<RigaCruscotto, "flotta" | "rottaMax" | "sic" | "std">): Riassunto {
-  const max = t.rottaMax ? `rotta massima ${n(t.rottaMax.valore)} nella settimana ${t.rottaMax.week}${t.rottaMax.parziale ? " (forecast parziale)" : ""}` : "rotta massima —";
+  const max = t.rottaMax ? `da oggi ne servono al massimo ${n(t.rottaMax.valore)} (${quandoMassima({ ...t.rottaMax, parziale: false })}${t.rottaMax.parziale ? ", forecast parziale" : ""})` : "quanti ne servono —";
   return { testo: `${n(t.flotta.totale)} furgoni, ${max}, ${n(t.sic)} dipendenti e ${n(t.std)} somministrati.` };
 }
 

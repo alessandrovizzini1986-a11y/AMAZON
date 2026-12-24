@@ -267,7 +267,7 @@ export const VISTE: Vista[] = [
   },
   {
     id: "cruscotto", titolo: "Cruscotto del titolare: capacità, fatturato, rotte e costi per rotta per station", pagina: "/cruscotto",
-    descr: "Gli stessi numeri della pagina Cruscotto, una riga per station più il Totale: furgoni, rotta massima delle prossime settimane, persone SIC e STD, fatturato dell'ultimo mese completo e del mese in corso, rotte dell'anno, rotte del mese contro il forecast, costo per rotta di carburante (lordo = pagato a Q8; netto = meno il rimborso Amazon), furgoni e personale (SIC, STD, totale). Nessun filtro.",
+    descr: "Gli stessi numeri della pagina Cruscotto, una riga per station più il Totale: furgoni che possono uscire, rotta massima (il giorno più pieno da oggi in avanti, tre settimane; nel Totale è la somma delle station), persone SIC e STD, fatturato dell'ultimo mese completo e del mese in corso, rotte dell'anno, rotte del mese contro il forecast, costo per rotta di carburante (lordo = pagato a Q8; netto = meno il rimborso Amazon), furgoni e personale (SIC, STD, totale). Nessun filtro.",
     righe: async () => {
       const c = await datiCruscotto();
       return [...c.righe, c.totale].map((r) => ({

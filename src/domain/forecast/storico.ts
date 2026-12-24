@@ -175,14 +175,29 @@ export function settimane(gs: Giorno[]): Settimana[] {
   }).sort((a, b) => a.settimana.localeCompare(b.settimana) || a.station.localeCompare(b.station));
 }
 
-export type PuntoVersione = Settimana & { versione: string; versioneWeek: number; anticipo: number; eur: number; eurND: number; eurSD: number };
+/**
+ * Quanti furgoni servono adesso: per ogni station e settimana il giorno più pieno tra quelli **da oggi in avanti** (oggi
+ * compreso) e prima di `fine` (titolare 24/12/2026: i giorni già passati della settimana non chiedono più furgoni). Se una
+ * settimana è parziale lo dicono tutti i suoi giorni, anche quelli passati. Una settimana in corso a cui restano solo giorni
+ * senza rotte (un festivo) ha bisogno di zero furgoni: è uno zero vero.
+ */
+export function picchiDaOggi(gs: Giorno[], oggi: string, fine: string): Settimana[] {
+  const intere = settimane(gs.filter((g) => g.data >= inizioSettimana(oggi) && g.data < fine));
+  const resto = new Map(settimane(gs.filter((g) => g.data >= oggi && g.data < fine)).map((w) => [`${w.station}|${w.settimana}`, w]));
+  return intere.map((w) => ({ ...(resto.get(`${w.station}|${w.settimana}`) ?? { ...w, piccoStessoGiorno: 0, giornoPicco: null }), parziale: w.parziale }));
+}
+
+export type PuntoVersione = Settimana & { versione: string; versioneWeek: number; anticipo: number; eur: number; eurND: number; eurSD: number;
+  /** solo per la settimana in corso, se si passa `oggi`: il giorno più pieno da oggi in avanti */
+  piccoDaOggi?: number };
 
 /**
  * Per ogni versione: stato del forecast, SWA simulate, rotte/furgoni e € per station × settimana
  * target (solo target ≥ versione: anticipo = settimane tra versione e target).
- * `calPer(settimana)` dà la calibrazione da usare per quella settimana target.
+ * `calPer(settimana)` dà la calibrazione da usare per quella settimana target. Con `oggi` la settimana in corso ha anche il
+ * suo giorno più pieno da oggi in avanti (`piccoDaOggi`), per dire quanti furgoni servono adesso.
  */
-export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (settimana: string) => Calibrazione): PuntoVersione[] {
+export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (settimana: string) => Calibrazione, oggi?: string): PuntoVersione[] {
   const versioni = [...new Set(files.map((f) => f.versione))].sort();
   const out: PuntoVersione[] = [];
   // Indici fatti una volta sola (stesso risultato di statoAlla per ogni versione, senza ripassare le stringhe di tutte le rotte):
@@ -224,6 +239,8 @@ export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (se
     const sim = simulaSwa(giorni(stato), fino, nd ? righeFile.get(nd.id) ?? [] : []);
     const tutte = [...stato, ...sim.righe].filter((r) => sett0(r.data) >= v);
     const sett = settimane(sim.giorni.filter((g) => sett0(g.data) >= v));
+    const inCorso = oggi ? sett0(oggi) : null;
+    const daOggi = new Map(oggi && inCorso ? settimane(sim.giorni.filter((g) => g.data >= oggi && sett0(g.data) === inCorso)).map((w) => [w.station, w.piccoStessoGiorno]) : []);
     const perW = new Map<string, RigaForecast[]>();
     for (const r of tutte) { const w = sett0(r.data); if (!perW.has(w)) perW.set(w, []); perW.get(w)!.push({ data: r.data, station: r.station, classe: r.classe, routes: r.routes }); }
     const eur = new Map<string, { t: number; nd: number; sd: number }>();
@@ -233,7 +250,7 @@ export function storico(files: FileVersione[], righe: RigaStorico[], calPer: (se
     }
     for (const s of sett) {
       const e = eur.get(`${s.station}|${s.settimana}`) ?? { t: 0, nd: 0, sd: 0 };
-      out.push({ ...s, versione: v, versioneWeek: numeroSettimana(v), anticipo: Math.round((Date.parse(s.settimana) - Date.parse(v)) / (7 * 864e5)), eur: e.t, eurND: e.nd, eurSD: e.sd });
+      out.push({ ...s, ...(s.settimana === inCorso ? { piccoDaOggi: daOggi.get(s.station) ?? 0 } : {}), versione: v, versioneWeek: numeroSettimana(v), anticipo: Math.round((Date.parse(s.settimana) - Date.parse(v)) / (7 * 864e5)), eur: e.t, eurND: e.nd, eurSD: e.sd });
     }
   }
   return out;

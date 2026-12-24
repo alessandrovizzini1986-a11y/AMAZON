@@ -5,6 +5,7 @@ import { DS_FATTURATO, dsAmazon } from "@/domain/fatture/fatturato";
 import { PERSONE_PER_MESE } from "@/domain/personale/recapBuste";
 import { inForzaAl } from "@/domain/personale/organico";
 import { inScadenzaNelMese, riepilogoStd } from "@/domain/personale/std";
+import { capacitaInsieme } from "@/domain/flotta/capacita";
 import { furgoniDisponibili } from "@/domain/flotta/stati";
 import { ultimaQueryStd } from "@/lib/personale/std";
 import { rolExfInScadenza } from "@/lib/personale/rolExf";
@@ -196,7 +197,8 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
   const glsFlotta = per((c, a) => a && !amazon(c), FLOTTA), amzFlotta = per((c, a) => a && amazon(c), FLOTTA);
   const fuoriDsVivi = per((c) => !inDs(c), VIVI);
   const dsUff = per(inDs, ["UFFICIO"]), dsSost = per(inDs, ["SOSTITUTIVO"]), dsOff = per(inDs, ["IN_OFFICINA"]), dsAtt = per(inDs, ["ATTIVO"]);
-  const disp = furgoniDisponibili({ attivi: dsAtt, officina: dsOff, sostitutivi: dsSost });
+  // station per station, come nel Cruscotto: un sostitutivo non copre un guasto di un'altra station
+  const disp = capacitaInsieme(DS_FATTURATO.map((ds) => { const di = (stato: string) => per((c) => amazon(c) && dsAmazon(c) === ds, [stato]); return { disponibili: furgoniDisponibili({ attivi: di("ATTIVO"), officina: di("IN_OFFICINA"), sostitutivi: di("SOSTITUTIVO") }), servono: null }; })).disponibili ?? 0;
   blocchi.push({
     id: "mezzi", titolo: "Mezzi", periodo: "oggi, anagrafica dei mezzi",
     voci: [
@@ -211,7 +213,7 @@ export async function totaliAConfronto(): Promise<Blocco[]> {
         pezzi: [{ testo: "sostitutivi", valore: -sost }, { testo: "mezzi in station non attive", valore: -nonAttive }, { testo: "mezzi Amazon", valore: -amzFlotta }] },
       { pagina: "Telematica → Mappa", href: "/telematica/mappa", etichetta: "mezzi in flotta", valore: per(tutti, FLOTTA), regola: "Tutte le station, fuori sostitutivi e dismessi: la base della copertura della mappa.",
         pezzi: [{ testo: "sostitutivi", valore: -sost }] },
-      { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Furgoni Amazon", valore: disp, regola: "Furgoni per le rotte nelle 7 DS: in servizio + i sostitutivi solo se coprono un mezzo in officina. Fuori uffici, dismessi e GLS.",
+      { pagina: "Cruscotto", href: "/cruscotto", etichetta: "Furgoni Amazon", valore: disp, regola: "Furgoni per le rotte nelle 7 DS, sommati station per station: in servizio + i sostitutivi solo se coprono un mezzo in officina della stessa DS. Fuori uffici, dismessi e GLS.",
         pezzi: [
           { testo: "mezzi fuori dalle 7 DS (GLS e altre station)", valore: -fuoriDsVivi },
           { testo: "uffici nelle 7 DS", valore: -dsUff },

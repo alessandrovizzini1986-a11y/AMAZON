@@ -4,6 +4,7 @@ import { calibra, finestra, type Calibrazione } from "@/domain/forecast/tariffe"
 import { reale, realeGiorni } from "@/domain/forecast/previsione";
 import { addGiorni, chiusa, fatturataTutta, inizioSettimana, numeroSettimana } from "@/domain/forecast/settimane";
 import { precisione, storico, ultimaVersione, type PuntoVersione, type Precisione } from "@/domain/forecast/storico";
+import { dsAmazon } from "@/domain/fatture/fatturato";
 import { versioniForecast } from "@/lib/forecastVersioni";
 import { lettureForecast } from "@/lib/forecast/letture";
 import { calibraPrima, righePerSettimana } from "../dati";
@@ -12,6 +13,8 @@ export type DatiStorico = {
   oggi: string; settimanaCorrente: string; versioneInUso: { nd: string | null; sd: string | null };
   punti: PuntoVersione[]; reale: Record<string, { eur: number; rotte: number; eurND: number; rotteND: number; eurSD: number; rotteSD: number; giorniND: number[]; giorniSD: number[] }>; precisione: Precisione[];
   flotta: Record<string, { attivi: number; sostitutivi: number; officina: number }>; stations: string[];
+  /** furgoni che servono nel giorno più pieno di questa settimana, da oggi in avanti, per station (ultima versione del forecast) */
+  daOggi: Record<string, number>;
 };
 
 /** Tutte le versioni dei forecast caricati, con € calcolati con la calibrazione adatta a ogni settimana target. */
@@ -35,7 +38,7 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
     if (!cache.has(w)) cache.set(w, calibraPrima(sett, n, oggi, w));
     return cache.get(w)!;
   };
-  const punti = storico(vers, righeFc, calPer);
+  const punti = storico(vers, righeFc, calPer, oggi);
   // giorni con fattura per DS: la settimana conta come fatturata appena ci sono tutti e 7 (o comunque dopo 14 giorni)
   const giorniDs = new Map<string, Set<string>>();
   for (const r of righe) { if (!giorniDs.has(r.ds)) giorniDs.set(r.ds, new Set()); giorniDs.get(r.ds)!.add(r.data); }
@@ -52,7 +55,7 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
   const code = new Map(stationsDb.map((s) => [s.id, s.code]));
   const flotta: DatiStorico["flotta"] = {};
   for (const v of veicoli) {
-    const c = code.get(v.stationId) ?? "?";
+    const c = dsAmazon(code.get(v.stationId) ?? "?"); // DLZ3 sta in DLZ2, DVN5 e DVN6 in DVN1: come le rotte e come il Cruscotto
     const f = (flotta[c] ??= { attivi: 0, sostitutivi: 0, officina: 0 });
     if (v.stato === "ATTIVO") f.attivi += v._count._all; else if (v.stato === "SOSTITUTIVO") f.sostitutivi += v._count._all; else f.officina += v._count._all;
   }
@@ -62,5 +65,6 @@ export async function calcolaStorico(n: number, oggi: string): Promise<DatiStori
     oggi, settimanaCorrente: inizioSettimana(oggi), punti, reale: realeMap, precisione: prec, flotta,
     versioneInUso: { nd: nd ? `wk ${numeroSettimana(nd.versione)} · ${nd.nome}` : null, sd: sd ? `wk ${numeroSettimana(sd.versione)} · ${sd.nome}` : null },
     stations: [...new Set(punti.map((p) => p.station))].sort(),
+    daOggi: Object.fromEntries(ultimaVersione(punti).filter((p) => p.piccoDaOggi !== undefined).map((p) => [p.station, p.piccoDaOggi!])),
   };
 }

@@ -15,7 +15,7 @@ import { canoniMese, type PeriodoMezzo } from "@/domain/conto/economico";
 import { lettoreStation, periodiDelMezzo } from "@/domain/flotta/spostamenti";
 import { gruppoDi } from "@/domain/consuntivo/completo";
 import { mesiTra } from "@/lib/mesi";
-import { giorni, rotteGiorno, settimane, statoAlla } from "@/domain/forecast/storico";
+import { giorni, picchiDaOggi, rotteGiorno, statoAlla } from "@/domain/forecast/storico";
 import { addGiorni, inizioSettimana } from "@/domain/forecast/settimane";
 import { riepilogoStd } from "@/domain/personale/std";
 import { versioniForecast } from "@/lib/forecastVersioni";
@@ -56,8 +56,8 @@ const oggiItalia = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Eur
  */
 export async function datiCruscotto(oggi = oggiItalia()): Promise<DatiCruscotto & { calcolatoAlle: string }> {
   const v = await versioneDati();
-  // il «2» cambia quando cambia la forma del risultato: la copia in cache sopravvive alle pubblicazioni
-  return tieniSeCompleto(["cruscotto", "2", oggi, v], async () => ({ ...(await calcolaCruscotto(oggi)), calcolatoAlle: new Date().toISOString() }), (c) => !c.falliti.length, ["cruscotto"]);
+  // il «3» cambia quando cambia la forma del risultato o la regola dei conti: la copia in cache sopravvive alle pubblicazioni
+  return tieniSeCompleto(["cruscotto", "3", oggi, v], async () => ({ ...(await calcolaCruscotto(oggi)), calcolatoAlle: new Date().toISOString() }), (c) => !c.falliti.length, ["cruscotto"]);
 }
 
 async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
@@ -126,7 +126,8 @@ async function calcolaCruscotto(oggi: string): Promise<DatiCruscotto> {
   const stato = statoAlla(vers ?? [], (vers && rotteFc ? rotteFc : []).map((r) => ({ fileId: r.fileId, data: iso(r.data), station: dsAmazon(r.station), cycle: r.cycle, classe: r.classe, routes: r.routes })), "9999-12-31");
   const gg = giorni(stato).filter((g) => DS_FATTURATO.includes(g.station));
   const fine = addGiorni(S, 7 * SETTIMANE_ROTTA_MAX);
-  const picchi = settimane(gg.filter((g) => g.data >= S && g.data < fine)).map((w) => ({ ds: w.station, settimana: w.settimana, week: w.week, picco: w.piccoStessoGiorno, parziale: w.parziale, dettaglio: w.giornoPicco }));
+  // quanti furgoni servono: il giorno più pieno da oggi in avanti, non quelli già passati di questa settimana
+  const picchi = picchiDaOggi(gg, oggi, fine).map((w) => ({ ds: w.station, settimana: w.settimana, week: w.week, picco: w.piccoStessoGiorno, parziale: w.parziale, dettaglio: w.giornoPicco }));
 
   // carburante: consuntivo contabile nei mesi in cui c'è, altrimenti i rifornimenti Q8 (fino all'ultimo giorno fatturato, come prima)
   const carb = rifornimentiConConsuntivo(
