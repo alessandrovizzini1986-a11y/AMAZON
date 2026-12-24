@@ -34,7 +34,7 @@ export function completezzaInsieme(righe: { chiave: string; completezza?: Comple
   return {
     stato: statoPeggiore(c.map((r) => r.completezza!.stato)), ricaviFinoAl: fino[0] ?? null,
     mancanti: c.flatMap((r) => r.completezza!.mancanti.map((m) => `${r.chiave}: ${m}`)),
-    stime: [...new Set(c.flatMap((r) => r.completezza!.stime))],
+    stime: unisciStime(c.flatMap((r) => r.completezza!.stime)),
   };
 }
 /** Il margine di una riga si legge come definitivo solo se il mese è completo (definitivo o con sole stime). */
@@ -95,4 +95,16 @@ export function fatturaOpenBook(x: { lavoroPrec: number | null; mezziPrec: numbe
   const base = x.lavoroPrec + x.mezziPrec + x.carburantePrec + x.pedaggiPrec2 + x.teste * (OPEN_BOOK.accessoriPerTesta + OPEN_BOOK.attrezzaturePerTesta);
   const conStruttura = base * (1 + OPEN_BOOK.struttura);
   return r2(conStruttura * (1 + OPEN_BOOK.margine));
+}
+
+/** Le voci stimate di più station in un elenco solo: la stessa voce una volta, con gli euro sommati se ogni station ha i suoi. */
+export function unisciStime(stime: string[]): string[] {
+  const m = new Map<string, number | null>();
+  for (const x of stime) {
+    const e = /^(.*) \(([\d.]+) €\)$/.exec(x);
+    const nome = e ? e[1] : x;
+    if (e) m.set(nome, (m.get(nome) ?? 0) + Number(e[2].replace(/\./g, "")));
+    else if (!m.has(nome)) m.set(nome, null);
+  }
+  return [...m].map(([nome, euro]) => (euro === null ? nome : `${nome} (${euro.toLocaleString("it-IT", { useGrouping: true })} €)`));
 }
