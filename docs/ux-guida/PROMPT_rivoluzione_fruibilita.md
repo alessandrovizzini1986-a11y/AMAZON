@@ -51,6 +51,43 @@ Ogni pagina si giudica su queste, nell'ordine in cui la testa se le fa. Se la pe
 - **Troppe scelte = nessuna scelta.** Dieci schede uguali fanno chiudere il telefono.
 - **L'allarme continuo diventa muto.** Se tutto è giallo niente è giallo.
 
+## La prova della riunione (la prima di tutte)
+
+*Titolare, 24 dicembre 2026: «Visualizzo il forecast in una pagina e poi la previsione delle rotte sta tutt'altra parte e quella del
+fatturato in un'altra ancora. Se io in riunione voglio sapere al volo com'è andata la settimana, cosa è previsto la prossima e come
+siamo andati l'anno prima, cosa mi aspetto nel prossimo mese anche rispetto all'anno prima, per trovare tutte le info impazzisco e
+faccio scena muta. Io invece dovrei poter dire puntualmente tutto.»*
+
+È la causa di fondo in un esempio solo: **il sito è diviso per tipo di dato, la testa ragiona per domanda e per tempo**. Chi guida un
+lavoro pensa «la settimana scorsa, questa, la prossima, il mese che viene, e un anno fa?»; il sito risponde «il forecast sta qui, le
+rotte là, i soldi da un'altra parte».
+
+- Ogni informazione che serve alla **stessa domanda** sta nella **stessa schermata**, anche se nasce da fonti diverse. La pagina del
+  dato (il forecast, le fatture) resta, ma è il posto dove si va ad approfondire, non quello dove si risponde.
+- Ogni numero di una settimana o di un mese ha accanto i suoi tre confronti, sempre nello stesso ordine: quanto era previsto, il
+  periodo prima, un anno fa.
+- La risposta si può **leggere ad alta voce così com'è**: una frase detta da una persona, con il numero dentro e senza sigle.
+- Prova: telefono in mano, otto domande di fila in due minuti, senza cambiare pagina e senza dire «aspetta che lo cerco».
+- Vale per tutto il sito: prima di fare una pagina si chiede «in quale conversazione serve?», non «che dato è?».
+
+**La riunione di ogni settimana** (titolare, stesso giorno: «ogni settimana faccio una riunione dove vedo appunto quanto ti ho appena
+detto, i furgoni necessari, le teste necessarie, se ho furgoni e teste in più, e prendiamo decisioni»). Quindi nella stessa pagina:
+
+- furgoni: quanti ne servono, quanti ne ho, quanti ne restano **dopo le riconsegne già in programma**, station per station;
+- teste: quante ne servono e quante ne ho **se non rinnovo nessun contratto**, e il minimo di rinnovi, settimana per settimana;
+- dove manca e dove avanza, una vicino all'altra: è da lì che nasce lo spostamento;
+- le decisioni prese, scritte lì, che la settimana dopo si rileggono in testa («avevamo deciso…: fatto?»).
+
+**La riunione di GLS** («per GLS mi viene chiesto: quanto carichiamo mediamente, cioè le spedizioni affidate? Come sta andando, meglio
+o peggio? Quanti stop medi per consegne, per ritiri e totale? Quanti ritiri mediamente? Ovviamente diviso per categoria di mezzo.
+Quante rotte stiamo facendo? Oggi abbiamo avuto penali? Perché?»). Stessa forma, scheda sua, mai sommata ad Amazon:
+
+- per rotta e per tipo di mezzo: spedizioni affidate, stop di consegna, stop di ritiro, stop in tutto, ritiri; rotte al giorno;
+- «meglio o peggio» sempre contro la settimana prima e il mese prima (un anno fa dal 2027);
+- penali: GLS le scrive **una volta al mese**, nel mandato del mese intero, tutte con la data del primo giorno (così in tutti i mandati
+  del 2026). «Oggi» non si può sapere: si dice, e si mostrano l'ultimo mese con i motivi e quello che ogni giorno è **a rischio**
+  (i ritiri rimasti senza esito, che nel file dei ritiri si vedono).
+
 ## Il menu
 
 È la prima cosa che si guarda e l'ultima che si capisce. Si giudica con le persone, non a gusto.
