@@ -30,7 +30,7 @@ const pill = (attivo: boolean) => `inline-flex min-h-10 shrink-0 items-center wh
 /** Un numero grande della testa: tutto il riquadro porta alla sezione che lo spiega (un collegamento a una sezione chiusa la apre). */
 function Numero({ etichetta, valore, sotto, href, tono = "" }: { etichetta: string; valore: string; sotto?: React.ReactNode; href: string; tono?: string }) {
   return (
-    <a href={href} className="rounded-control border border-line bg-surface p-3 hover:bg-surface-sunken">
+    <a href={href} className="min-w-0 break-words rounded-control border border-line bg-surface p-3 hover:bg-surface-sunken">
       <span className="block text-xs font-semibold leading-snug text-ink-muted">{etichetta}</span>
       <span className={`block text-[26px] font-semibold leading-tight tracking-tight tabular-nums ${tono}`}>{valore}</span>
       {sotto && <span className="block text-xs text-ink-muted">{sotto}</span>}

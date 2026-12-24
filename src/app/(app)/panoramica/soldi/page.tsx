@@ -59,6 +59,8 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
   const classifica = [...dsUlt].filter((x) => x.m && mesePieno(x.m) && x.m.marginePct !== null).sort((a, b) => (b.m!.marginePct ?? 0) - (a.m!.marginePct ?? 0));
   const corr = ds ? s.corrDs[ds] : { fattCorr: s.fattCorr, fattPrecStessiGiorni: s.fattPrecStessiGiorni, taglioCorr: s.taglioCorrMin === s.taglioCorrMax ? s.taglioCorrMax : null, fattYtd: s.fattYtd };
   const cpp = ds ? s.costoPaccoDs[ds] ?? null : s.costoPacco;
+  // il costo per pacco è fatto con i costi del Conto economico: se lì il mese è una stima, lo è anche qui
+  const meseCpp = serieMesi.find((m) => m.mese === cpp?.mese) ?? null;
   const posto = ds ? classifica.findIndex((x) => x.ds === ds) : -1;
   const frase = !ultimo ? "Non c'è ancora un mese pieno nell'anno: i numeri qui sotto sono parziali."
     : !pieno ? `${etichettaMese(ultimo.mese)} non è un mese pieno per ${chi}: i suoi numeri sono provvisori e non si confrontano con gli altri mesi.`
@@ -92,7 +94,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
           sotto={resta(iUlt) !== null ? <>Ricavo {eur(ricRotta[iUlt], 2) ?? "—"} · costo {eur(cosRotta[iUlt], 2) ?? "—"} · {num(ultimo!.rotte) ?? "—"} rotte</> : undefined}
           href={versoRotta(ultimo?.mese, ds)} vai="Apri Quanto costa una rotta"
           guida={<Guida cosa="Quanto resta di ogni rotta fatturata dopo aver pagato tutti i costi." da="Conto economico e fatture Amazon" come="(Ricavi − costi del mese) ÷ rotte fatturate nello stesso mese." perche="Toglie l'effetto del numero di rotte: dice se una rotta rende più o meno di prima." />} />
-        <NumeroGrande etichetta="Costo per pacco consegnato" valore={cpp ? eur(cpp.costoPacco, 3) : null} info={cpp?.mese && cpp.costoPacco !== null ? { stato: "definitivo", periodo: meseNome(cpp.mese), fonte: "Costo per pacco" } : { stato: "mancante", nota: "Serve un mese con pacchi, costi e fatture fino all'ultimo giorno." }}
+        <NumeroGrande etichetta="Costo per pacco consegnato" valore={cpp ? eur(cpp.costoPacco, 3) : null} info={cpp?.mese && cpp.costoPacco !== null ? (meseCpp ? { ...infoMese(meseCpp), periodo: meseNome(cpp.mese), fonte: "Costo per pacco, con i costi del Conto economico" } : { stato: "stima", periodo: meseNome(cpp.mese), fonte: "Costo per pacco", nota: "Lo stato dei costi di questo mese non si legge." }) : { stato: "mancante", nota: "Serve un mese con pacchi, costi e fatture fino all'ultimo giorno." }}
           sotto={cpp ? <>Ricavo {eur(cpp.ricavoPacco, 3) ?? "—"} · margine {eur(cpp.marginePacco, 3) ?? "—"} per pacco</> : undefined}
           href="/costo-pacco" vai="Apri Costo per pacco"
           guida={<Guida cosa="Quanto costa consegnare un pacco, nell'ultimo mese completo del portale." da="Costo per pacco" come="Costi del mese ÷ pacchi consegnati dello stesso mese, dal portale Amazon." perche="È il numero che Amazon guarda per confrontare i fornitori." />} />
@@ -101,7 +103,7 @@ export default async function PanoramicaSoldiPage({ searchParams }: { searchPara
       <div className="grid gap-4 xl:grid-cols-5">
         <Riquadro className="xl:col-span-3" domanda="I ricavi coprono i costi, mese per mese?" risposta={`${chi}. Lo spazio tra le due linee è il margine; un mese con il pallino vuoto non è pieno: si vedono solo i ricavi fatturati finora. Tocca un mese per vederlo in tutta la pagina.`}
           guida={<Guida cosa="Ricavi e costi per ogni mese dell'anno, di tutta Amazon o della station scelta." da="Conto economico" come="Ricavi = fatture del mese. Costi = tutte le voci del Conto economico, dalla contabilità dove c'è e dalla stima dove manca." perche="Fa vedere un mese in cui i costi salgono più dei ricavi." />}
-          approfondisci={[{ href: conto(ultimo?.mese), testo: "Conto economico" }, { href: "/conto-economico#perche", testo: "Perché si muove il margine" }]}>
+          approfondisci={[{ href: conto(ultimo?.mese), testo: "Conto economico" }, { href: `${conto(ultimo?.mese)}#perche`, testo: "Perché si muove il margine" }]}>
           <LineeMese mesi={mesi} formato="euro" descrizione={`Ricavi e costi di ${chi} per mese`} vaiA={qui({ mese: "{mese}" }).replace("%7Bmese%7D", "{mese}")} scelto={ultimo?.mese ?? null}
             serie={[{ nome: "Ricavi", colore: COLORI.blu, valori: serieMesi.map((m) => m.ricavi) }, { nome: "Costi", colore: COLORI.arancio, valori: costiGrafico }]}
             extra={[{ nome: "Margine", valori: serieMesi.map(margineScritto) }]} />

@@ -14,10 +14,11 @@ import { puoAprire } from "@/components/navModel";
 import { nonAttribuito } from "@/lib/consuntivo/nonAttribuito";
 import { SelettoreMese } from "@/components/SelettoreMese";
 import { SchedePagina } from "@/components/SchedePagina";
-import { contoEconomico } from "@/lib/conto/dati";
+import { contoEconomico, type ContoMese } from "@/lib/conto/dati";
+import { oggiRoma } from "@/lib/compliance/dati";
 import { percheMargine } from "@/lib/conto/perche";
 import { Spiega } from "@/components/Spiega";
-import { VOCI_COSTO, margineProvvisorio, type Fonte, type RigaConto } from "@/domain/conto/economico";
+import { VOCI_COSTO, margineProvvisorio, ultimoMeseIntero, type Fonte, type RigaConto } from "@/domain/conto/economico";
 import { BadgeDato } from "@/components/BadgeDato";
 import { periodoMese, type InfoDato } from "@/domain/statoDato";
 import { riassuntoNonAttribuito, riassuntoPerche, righeNonAttribuite, stimaDaContabilita } from "./sintesi";
@@ -110,9 +111,22 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
   const sp = await searchParams;
   // ?ds=: la tabella del mese mostra quella DS (con il totale Amazon per confronto) e l'andamento dell'anno è della DS
   const ds = dsScelta(sp.ds);
-  const mese = await meseScelto(sp.mese, meseSpostato(new Date().toISOString().slice(0, 7), -1));
+  // senza un mese scelto si apre l'ultimo in cui il margine si legge davvero, non sempre quello appena finito
+  const scelto = await meseScelto(sp.mese, ""), appenaFinito = meseSpostato(oggiRoma().slice(0, 7), -1);
+  const riga = (c: ContoMese) => (ds ? c.perStation.find((x) => x.chiave === ds) : c.amazon);
+  const annoPrimo = (scelto || appenaFinito).slice(0, 4);
+  let conti = await contoEconomico(`${annoPrimo}-01`, `${annoPrimo}-12`), mese = scelto;
+  if (!mese) {
+    mese = ultimoMeseIntero(conti.map((c) => ({ mese: c.mese, riga: riga(c) })), appenaFinito) ?? "";
+    // a inizio anno l'ultimo mese intero può essere dell'anno prima
+    if (!mese) {
+      const prec = String(Number(annoPrimo) - 1), contiPrec = await contoEconomico(`${prec}-01`, `${prec}-12`).catch(() => []);
+      mese = ultimoMeseIntero(contiPrec.map((c) => ({ mese: c.mese, riga: riga(c) })), appenaFinito) ?? "";
+      if (mese) conti = contiPrec; else mese = appenaFinito;
+    }
+  }
   const anno = mese.slice(0, 4);
-  const [conti, senzaDs] = await Promise.all([contoEconomico(`${anno}-01`, `${anno}-12`), nonAttribuito(Number(anno)).catch(() => null)]);
+  const senzaDs = await nonAttribuito(Number(anno)).catch(() => null);
   const qui = conti.find((c) => c.mese === mese)!;
   const fuoriConto = righeNonAttribuite(senzaDs, conti);
   // perché si muove il margine di ogni DS rispetto al mese prima (a gennaio serve dicembre dell'anno prima)
@@ -126,6 +140,9 @@ export default async function ContoEconomicoPage({ searchParams }: { searchParam
     <div className="flex flex-col gap-5">
       <PageHeader pagina="/conto-economico" title="Conto economico"
         subtitle="Quanto resta con Amazon e con GLS: i ricavi del mese meno i costi. È una vista di controllo: i numeri ufficiali restano quelli dei file F.O." />
+      {!scelto && mese < appenaFinito && (
+        <p className="text-sm">Ti mostro <b>{etichettaMese(mese).toLowerCase()}</b>, l&apos;ultimo mese con tutti i ricavi e tutti i costi. {etichettaMese(appenaFinito)} non è ancora completo: <Link href={`/conto-economico?mese=${appenaFinito}${ds ? `&ds=${ds}` : ""}`} className="font-semibold text-brand underline">vedilo lo stesso</Link>.</p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <Kpi titolo={`Amazon · ${etichettaMese(mese)}`} r={qui.amazon} mese={mese} righe={qui.perStation.filter((x) => x.chiave !== "GLS")} carica={carica} nota="Ricavi = imponibile delle fatture Amazon caricate nel mese." />
         <Kpi titolo={`GLS · ${etichettaMese(mese)}`} r={qui.gls} mese={mese} righe={[]} carica={carica} nota={qui.gls.ricavi.fonte.startsWith("consuntivo") ? "Ricavi e costi dal consuntivo contabile GLS (CDC 5565), staff escluso." : "Ricavi = fattura open book stimata (costi del mese prima + accessori + 7 % + 6,5 %): per questo mese non c'è il consuntivo contabile GLS."} />

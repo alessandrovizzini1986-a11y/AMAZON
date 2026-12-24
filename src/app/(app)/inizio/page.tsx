@@ -78,6 +78,9 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
   const mia = !tutte && user.stationId ? dsAmazon((await db.station.findUnique({ where: { id: user.stationId }, select: { code: true } }))?.code ?? "") : null;
   const scelta = mia ?? (sp.ds && d.ds.includes(sp.ds.toUpperCase()) ? sp.ds.toUpperCase() : null);
   const dove = scelta ? ` a ${scelta}` : "";
+  // «Vedi i furgoni» porta la station con sé: da «113 pronti a DER2» non si deve finire su «tutti i mezzi»
+  const idScelta = scelta ? (await db.station.findUnique({ where: { code: scelta }, select: { id: true } }).catch(() => null))?.id ?? null : null;
+  const hrefMezzi = idScelta ? `/vehicles?station=${idScelta}` : "/vehicles";
   const s = d.settimana, periodo = dalAl(s.domenica, s.finoAl ?? s.sabato);
   const rDs = scelta ? d.rotte.perDs.find((x) => x.ds === scelta)! : null;
   const r = rDs ?? d.rotte.totale;
@@ -201,7 +204,7 @@ export default async function InizioPage({ searchParams }: { searchParams: Promi
 
       <div className={`grid gap-4 lg:grid-cols-2 ${vedeRotte ? "mt-4" : ""}`}>
         {vedeFurgoni && (
-          <Scheda id="furgoni" domanda="Abbiamo abbastanza furgoni?" numero={num(f.disponibili)} unita={`furgoni pronti a uscire oggi${dove}`} href="/vehicles" vai="Vedi i furgoni"
+          <Scheda id="furgoni" domanda="Abbiamo abbastanza furgoni?" numero={num(f.disponibili)} unita={`furgoni pronti a uscire oggi${dove}`} href={hrefMezzi} vai="Vedi i furgoni"
             guida={<Guida cosa="quanti furgoni possono uscire oggi, e quanti ne servono nel giorno più pieno, da oggi in avanti" da="l'elenco dei mezzi del sito: quelli attivi, più i sostitutivi che coprono quelli fermi in officina. Quanti ne servono viene dalle rotte previste da Amazon" come="il giorno più pieno è quello con più rotte insieme, da oggi in avanti, in questa settimana e nelle due dopo: i giorni già passati non contano. Il totale è la somma delle station, ognuna con il suo giorno più pieno, perché ognuna deve avere i suoi furgoni. Sono gli stessi numeri del Cruscotto" perche="per sapere se si può restituire un furgone o se ne va cercato uno" />}
             risposta={f.stato === "non-so" ? nonSo("i furgoni", f.disponibili, d.falliti)
               : f.stato === "bastano" ? <><b>Sì.</b> Da oggi, nel giorno più pieno{!scelta ? " di ogni station" : ""}, ne servono <span className="tabular-nums">{num(f.servono)}</span>: {f.differenza === 0 ? "sono giusti giusti" : <>ne avanzano {num(f.differenza)}</>}.{!scelta && furgoniCorti.length > 0 && <> Però <b className="text-danger">{furgoniCorti.map((x) => `a ${x.ds} ne mancano ${num(-(x.differenza ?? 0))}`).join(", ")}</b>.</>}</>

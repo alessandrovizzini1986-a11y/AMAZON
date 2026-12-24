@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Guida } from "@/components/Guida";
 import { oggiRoma } from "@/lib/compliance/dati";
 import { assentiOggi } from "@/lib/personale/certificati";
-import { STATION_CERTIFICATI } from "@/domain/personale/certificati";
+import { fraseAssenti, STATION_CERTIFICATI } from "@/domain/personale/certificati";
 
 const it = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 
@@ -25,7 +25,8 @@ export async function AssentiOggi() {
   const st = STATION_CERTIFICATI.map((s) => ({ s, n: a.assenti.filter((x) => x.station === s).length, r: a.assenti.filter((x) => x.station === s && x.fino && x.fino <= tra3).length }));
   return (
     <section id="malattia-oggi" className="card scroll-mt-4 p-4 md:p-5">
-      <h2 className="text-[17px] font-semibold">In malattia oggi: {a.fresco ? `${a.assenti.length} ${a.assenti.length === 1 ? "persona" : "persone"}` : "il registro è fermo"}{guida}</h2>
+      <h2 className="text-[17px] font-semibold">In malattia oggi{a.fresco ? "" : ": il registro è fermo"}{guida}</h2>
+      {a.fresco && <p className="mt-1 text-sm" data-risposta>{fraseAssenti(a.assenti.length, a.finoAl, oggi)}</p>}
       {!a.fresco && <p className="mt-1 rounded-control border border-warn/40 bg-warn-soft p-2 text-sm">Il registro dei certificati arriva al {it(a.finoAl)} ({a.giorni} giorni fa): i numeri qui sotto sono incompleti. <Link className="font-semibold text-brand underline" href="/personale-assenze/certificati#carica">Carica il file più recente</Link>.</p>}
       <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
         {st.map((x) => <li key={x.s} className="flex items-baseline gap-2"><b className="w-11">{x.s}</b><span className="text-[17px] font-bold tabular-nums">{x.n}</span>{x.r > 0 && <span className="text-xs text-ink-muted">{x.r} rientr{x.r === 1 ? "a" : "ano"} entro 3 giorni</span>}</li>)}

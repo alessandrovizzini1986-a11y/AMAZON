@@ -344,7 +344,12 @@ body {
   main nav a, header a, header button { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
   header [role="menu"] a { display: flex; justify-content: flex-start; }
   /* link a forma di pulsante o pillola (filtri, mesi, template) */
-  main a[class*="rounded"], main a[class*="btn"] { min-height: 44px; display: inline-flex; align-items: center; }
+  main a[class*="rounded"], main a[class*="btn"] { min-height: 44px; }
+  /* solo se è una pillola: un riquadro intero che si tocca (blocchi dentro, o un suo display) tiene la sua forma. Prima la regola
+     lo metteva in riga e al centro, e i numeri si accavallavano. Le classi si scrivono tra parentesi quadre: con il punto Tailwind
+     copierebbe questa regola in ogni @apply che le usa */
+  main a[class*="btn"],
+  main a[class*="rounded"]:not([class~="block"], [class~="flex"], [class~="grid"], [class~="card"], :has(> :is(div, p, ul, ol, dl, h2, h3, h4, table, [class~="block"]))) { display: inline-flex; align-items: center; }
 }
 /* tabelle larghe su schermi stretti: prima colonna fissa e bordo destro sfumato finché si può scorrere */
 @media (max-width: 1023px) {

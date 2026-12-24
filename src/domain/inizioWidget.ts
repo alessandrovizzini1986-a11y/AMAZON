@@ -26,10 +26,15 @@ export type VistaWidget = {
   /** oggi: il giorno; settimana: l'ultimo giorno chiuso (null = settimana appena cominciata) */ giorno: string | null;
   righe: RigaWidget[]; totale: RigaWidget;
   /** oggi: l'ora dell'ultimo giro (ISO); settimana: quanti giorni chiusi sono dentro */ alle?: string | null; giorniChiusi?: number;
+  /** le station senza numero: finché ce ne sono il totale è di una parte sola, e la risposta non è «sì» né «no» */ mancano: string[];
+  /** settimana: le station a cui manca qualche giorno già chiuso (i loro giorni restano fuori anche dalle previste) */ indietro?: string[];
   /** oggi: quante delle rotte contate non avevano ancora l'autista sul portale quando il giro le ha lette */ daAssegnare?: number;
 };
 
 const NIENTE = (ds: string): RigaWidget => ({ ds, next: null, previste: null, differenza: null, pct: null, same: null, swa: null, altre: null, totale: null, annullate: null, colore: null });
+const senzaNumero = (righe: RigaWidget[]) => righe.filter((r) => r.totale === null).map((r) => r.ds);
+/** Con una station che manca il semaforo del totale si spegne: sarebbe il giudizio di una parte. */
+const giudica = (t: RigaWidget, mancano: string[]): RigaWidget => (mancano.length ? { ...t, colore: null } : t);
 const sogliaNext = (s: SogliaConNext | undefined): Soglia | null => s?.next ?? null;
 
 function riga(ds: string, x: { rotte: number | null; lateCancel: number | null; tipi: TipiRotte }, soglia: SogliaConNext | undefined): RigaWidget {
@@ -46,15 +51,18 @@ export function visteWidget(w: RotteWidget, solo: string | null = null, daAssegn
   const tieni = <T extends { ds: string }>(xs: T[]) => (solo ? xs.filter((x) => x.ds === solo) : xs);
   const s = w.soglie;
   const settRighe = tieni(w.settimana.ds).map((x) => riga(x.ds, x, s?.settimana.ds.find((y) => y.ds === x.ds)));
+  const settMancano = w.settimana.finoAl ? senzaNumero(settRighe) : [];
   const settimana: VistaWidget = {
-    chi: "settimana", giorno: w.settimana.finoAl, righe: settRighe,
-    totale: solo ? { ...(settRighe[0] ?? NIENTE(solo)) } : riga("Totale", w.settimana.totale, s?.settimana.totale),
+    chi: "settimana", giorno: w.settimana.finoAl, righe: settRighe, mancano: settMancano,
+    indietro: tieni(w.settimana.ds).filter((x) => x.giorni > 0 && x.giorniMancanti > 0).map((x) => x.ds),
+    totale: solo ? { ...(settRighe[0] ?? NIENTE(solo)) } : giudica(riga("Totale", w.settimana.totale, s?.settimana.totale), settMancano),
     giorniChiusi: Math.max(0, ...tieni(w.settimana.ds).map((x) => x.giorni)),
   };
   if (!w.oggi) return { oggi: null, settimana };
   const oggiRighe = tieni(w.oggi.ds).map((x) => riga(x.ds, x, s?.giorno.ds.find((y) => y.ds === x.ds)));
   const senzaAutista = oggiRighe.reduce((t, x) => t + (x.totale === null ? 0 : daAssegnare[x.ds] ?? 0), 0);
-  const oggi: VistaWidget = { chi: "oggi", giorno: w.oggi.data, alle: w.oggi.alle, daAssegnare: senzaAutista, righe: oggiRighe, totale: solo ? { ...(oggiRighe[0] ?? NIENTE(solo)) } : riga("Totale", w.oggi.totale, s?.giorno.totale) };
+  const oggiMancano = senzaNumero(oggiRighe);
+  const oggi: VistaWidget = { chi: "oggi", giorno: w.oggi.data, alle: w.oggi.alle, daAssegnare: senzaAutista, righe: oggiRighe, mancano: oggiMancano, totale: solo ? { ...(oggiRighe[0] ?? NIENTE(solo)) } : giudica(riga("Totale", w.oggi.totale, s?.giorno.totale), oggiMancano) };
   // la station di chi guarda non è stata letta oggi: per lui «oggi» non c'è
   return { oggi: solo && oggi.totale.totale === null ? null : oggi, settimana };
 }
@@ -86,7 +94,8 @@ export type PuntoAndamento = { domenica: string; rotte: number | null; previste:
  * stessi giorni (`rotteSettimana`, gli stessi conti del riquadro di prima) e fatte nella stessa settimana di un anno fa.
  * Un anno fa è la settimana intera di 52 settimane prima, per le stesse station: settimana piena contro settimana piena
  * (lo storico di allora sono le fatture: un giorno senza righe è un giorno senza rotte). Se una station allora non c'era,
- * il confronto manca e la linea si interrompe: non è «zero rotte».
+ * il confronto manca e la linea si interrompe: non è «zero rotte». Lo stesso se a una station mancano le rotte di giorni in cui
+ * Amazon ne aveva previste: la somma delle altre sembrerebbe un crollo.
  */
 export function andamentoRotte(storico: GiornoStorico[], oggi: string, ds: readonly string[], n = 12): PuntoAndamento[] {
   const questa = inizioSettimana(oggi), out: PuntoAndamento[] = [];
@@ -96,10 +105,17 @@ export function andamentoRotte(storico: GiornoStorico[], oggi: string, ds: reado
     const senza = ds.filter((d) => !per.has(d));
     return { rotte: senza.length ? null : [...per.values()].reduce((t, x) => t + x, 0), senza };
   };
+  const senzaRotte = (dom: string) => {
+    const a = addGiorni(dom, 6), giorni = new Map<string, number>();
+    for (const g of storico) if (g.data >= dom && g.data <= a && g.rotte === null && (g.uso ?? 0) > 0 && ds.includes(g.ds)) giorni.set(g.ds, (giorni.get(g.ds) ?? 0) + 1);
+    return ds.filter((d) => giorni.has(d)).map((d) => `${d} (${giorni.get(d) === 1 ? "un giorno" : `${giorni.get(d)} giorni`})`);
+  };
   for (let i = n; i >= 1; i--) {
     const dom = addGiorni(questa, -7 * i), t = rotteSettimana(storico, dom, oggi, ds).totale;
     const giorni = t.forecast.attese; // giorni-station con le rotte
     if (!giorni) { out.push({ domenica: dom, rotte: null, previste: null, unAnnoFa: null, nota: "Per questa settimana non ho le rotte." }); continue; }
+    const buchi = senzaRotte(dom);
+    if (buchi.length) { out.push({ domenica: dom, rotte: null, previste: null, unAnnoFa: null, nota: `Non la disegno: mancano le rotte di ${buchi.join(", ")}.` }); continue; }
     const tuttoPrevisto = t.forecast.coppie === giorni, allora = annoFa(dom);
     const note = [tuttoPrevisto ? null : "le rotte previste da Amazon non coprono tutti i giorni", allora.rotte !== null ? null : `di un anno fa non ho le rotte${allora.senza.length < ds.length ? ` di ${allora.senza.join(", ")}` : ""}`].filter(Boolean);
     out.push({ domenica: dom, rotte: t.rotte, previste: tuttoPrevisto ? Math.round(t.forecast.allora ?? 0) : null, unAnnoFa: allora.rotte, nota: note.length ? `Non disegno tutto: ${note.join("; ")}.` : null });

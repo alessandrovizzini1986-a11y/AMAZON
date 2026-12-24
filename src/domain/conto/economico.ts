@@ -37,6 +37,15 @@ export function completezzaInsieme(righe: { chiave: string; completezza?: Comple
     stime: unisciStime(c.flatMap((r) => r.completezza!.stime)),
   };
 }
+/**
+ * Il mese su cui si apre il Conto economico quando nessuno ne ha scelto uno: l'ultimo, fino a `fino`, in cui il margine di quella
+ * riga si legge davvero (ricavi di tutto il mese e nessuna voce mancante). Aprire sul mese prima di oggi mostrava, a inizio mese,
+ * una perdita finta: costi di tutto il mese contro ricavi a metà. null = nessun mese così.
+ */
+export function ultimoMeseIntero(conti: { mese: string; riga: RigaConto | undefined }[], fino: string): string | null {
+  return conti.filter((c) => c.mese <= fino && c.riga && c.riga.margine !== null && c.riga.completezza && !margineProvvisorio(c.riga)).map((c) => c.mese).sort().at(-1) ?? null;
+}
+
 /** Il margine di una riga si legge come definitivo solo se il mese è completo (definitivo o con sole stime). */
 export const margineProvvisorio = (r: RigaConto) => !!r.completezza && (r.completezza.stato === "parziale" || r.completezza.stato === "mancante");
 
