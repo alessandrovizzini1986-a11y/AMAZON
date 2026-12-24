@@ -89,6 +89,37 @@ export function andamento(ora: number | null, prima: number | null, meglio: "alt
   return { differenza: d, verso: d === 0 ? "uguale" : (d > 0) === (meglio === "alto") ? "meglio" : "peggio" };
 }
 
+type Punteggio = Pick<ScorecardSettimana, "stazione" | "settimana" | "punteggio">;
+/**
+ * Il punteggio di una station e la media delle altre, settimana per settimana, per il grafico. Nelle settimane con la sola
+ * sicurezza (dopo `qualitaFinoA`) il punteggio non è quello complessivo: lì manca, come dove Amazon non l'ha dato. La media è
+ * delle station che quella settimana hanno il punteggio (`quante`).
+ */
+export function stationControAltre(righe: Punteggio[], settimane: string[], stazioni: readonly string[], ds: string, qualitaFinoA: string | null): { settimana: string; suo: number | null; altre: number | null; quante: number }[] {
+  return settimane.map((w) => {
+    if (!qualitaFinoA || w > qualitaFinoA) return { settimana: w, suo: null, altre: null, quante: 0 };
+    const di = (st: string) => righe.find((r) => r.stazione === st && r.settimana === w)?.punteggio ?? null;
+    const altri = stazioni.filter((st) => st !== ds).map(di).filter((x): x is number => x !== null);
+    return { settimana: w, suo: di(ds), altre: altri.length ? Math.round((altri.reduce((t, x) => t + x, 0) / altri.length) * 10) / 10 : null, quante: altri.length };
+  });
+}
+
+const BASSO: (Giudizio | null)[] = ["Fair", "Poor"];
+/**
+ * Il riassunto delle metriche: quali sono Fair o Poor secondo Amazon, e dove. Con una station scelta parla solo di lei. Si
+ * contano le metriche che hanno un giudizio: una senza dato non è «a posto».
+ */
+export function riassuntoMetriche(righe: { st: string; metriche: Record<string, ValoreMetrica> | null }[], ds: string | null): string {
+  const guardate = ds ? righe.filter((r) => r.st === ds) : righe;
+  const voci = METRICHE.map((m) => ({ m, giudicate: guardate.filter((r) => r.metriche?.[m.id]?.giudizio), basse: guardate.filter((r) => BASSO.includes(r.metriche?.[m.id]?.giudizio ?? null)) })).filter((x) => x.giudicate.length);
+  const dove = ds ? `${ds}: ` : "";
+  if (!voci.length) return `${dove}Amazon non ha ancora dato i giudizi di questa settimana`;
+  const quante = voci.length === 1 ? "1 metrica con un giudizio" : `${voci.length} metriche con un giudizio`;
+  const basse = voci.filter((x) => x.basse.length);
+  if (!basse.length) return `${dove}${quante}, nessuna Fair o Poor`;
+  return `${dove}${quante}, ${basse.length} Fair o Poor: ${basse.map((x) => (ds ? `${x.m.sigla} (${x.basse[0].metriche![x.m.id].giudizio})` : `${x.m.sigla} (${x.basse.map((r) => r.st).join(", ")})`)).join(", ")}`;
+}
+
 export type DriverSettimana = {
   transporterId: string; stazione: string; consegnati: number | null; spediti: number | null;
   dcr: number | null; dnr: number | null; dnrDpmo: number | null; dscDpmo: number | null; cdfDpmo: number | null; pod: number | null; cc: number | null; reclami: number | null;

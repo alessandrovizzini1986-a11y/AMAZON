@@ -418,7 +418,7 @@ export const PAGINE_INTERNE: Interna[] = [
   // `pagineCercabili` si guarda anche l'indirizzo della pagina stessa
   { href: "/costo-pacco/driver", label: "Costo per pacco: driver", descr: "pacchi, DNR e costo per pacco di ogni driver Amazon", perm: "costi.view", voce: "/costo-pacco", parole: "autisti" },
   { href: "/costo-pacco/collegamento", label: "Costo per pacco: collegamento driver", descr: "ogni driver di Amazon collegato alla persona del sito", perm: "costi.view", voce: "/costo-pacco", parole: "autisti transporter" },
-  { href: "/costo-pacco/qualita", label: "Costo per pacco: qualità dei dati", descr: "quali giorni e quali station sono coperti dal portale Amazon", perm: "costi.view", voce: "/costo-pacco" },
+  { href: "/costo-pacco/qualita", label: "Dati del portale: tornano?", descr: "cosa non torna nei dati di Amazon, fino a che giorno arrivano e quali station sono coperte", perm: "costi.view", voce: "/costo-pacco", parole: "qualità dei dati costo per pacco copertura giorni" },
   { href: "/personale-buste/tredicesime", label: "Tredicesime", descr: "chi l'ha ricevuta, lordo e netto per station, cedolino voce per voce", perm: "users.manage", voce: "/personale-buste/archivio", parole: "tredicesima mensilità dicembre" },
   { href: "/corsi/sicurezza", label: "Il giro sicuro", descr: "il percorso sulla sicurezza, a fermate", perm: "vademecum.view", voce: "/corsi", parole: "sicurezza hse qhse golden rule corso" },
   // tolte dal menu il 18/12/2026 (giro del sito, deciso dal titolare): l'indirizzo è lo stesso, si trovano dalla ricerca e da un

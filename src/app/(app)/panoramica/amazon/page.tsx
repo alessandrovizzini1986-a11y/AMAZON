@@ -5,6 +5,7 @@ import { datiPanoramica } from "@/lib/panoramica";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 import { METRICHE } from "@/domain/qualitaAmazon";
 import { BarreClassifica, VediNumeri } from "@/components/panoramica/Grafici";
+import { GrigliaPunteggi } from "@/components/panoramica/GrigliaPunteggi";
 import { NumeroGrande, Porte, Riquadro, Testa } from "@/components/panoramica/Pezzi";
 import { eur, ggmm, num, ora, pct } from "../comune";
 
@@ -13,8 +14,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export const metadata = { title: "Panoramica di rotte e qualità — FleetDSP" };
 
-// i giudizi sono quelli di Amazon: il colore accompagna sempre il punteggio scritto e la legenda con le parole
-const TINTA: Record<string, string> = { "Fantastic+": "bg-ok-soft text-ok", Fantastic: "bg-ok-soft text-ok", Great: "bg-info-soft text-info", Fair: "bg-warn-soft text-warn", Poor: "bg-danger-soft text-danger font-semibold" };
 const BASSI = ["Fair", "Poor"];
 const sett = (w: string) => w.replace(/^\d{4}-W?/, "");
 
@@ -35,7 +34,6 @@ export default async function PanoramicaAmazonPage() {
   // la settimana dei numeri di sintesi è l'ultima con la QUALITÀ e almeno un giudizio scritto (la sicurezza arriva una
   // settimana prima, e da sola darebbe un giudizio che non è quello complessivo)
   const ultimaConPunteggio = q?.settimanaGiudizi ?? null;
-  const soloSicurezza = (w: string) => !!q && (!q.qualitaFinoA || w > q.qualitaFinoA);
   const oggiQ = ultimaConPunteggio ? stazioni.map((ds) => di(ds, ultimaConPunteggio)).filter((x): x is NonNullable<typeof x> => !!x && x.giudizio !== null) : [];
   const alti = oggiQ.filter((x) => !BASSI.includes(x.giudizio!)), bassi = oggiQ.filter((x) => BASSI.includes(x.giudizio!));
   // solo le metriche che in quella settimana hanno un giudizio: una metrica senza dato non è «in ordine»
@@ -63,7 +61,7 @@ export default async function PanoramicaAmazonPage() {
           guida={<Guida cosa="Quante station hanno dalla scorecard di Amazon il giudizio Great, Fantastic o Fantastic+ nell'ultima settimana scaricata." da="Qualità e sicurezza" come="Il giudizio è quello che scrive Amazon: il sito non lo ricalcola e non mette soglie sue." perche="Il giudizio pesa sui rapporti con Amazon e sugli incentivi." />} />
         <NumeroGrande etichetta="Metriche con station Fair o Poor" valore={ultimaConPunteggio ? num(perMetrica.length) : null} unita={ultimaConPunteggio ? `su ${metrichePresenti.length}` : undefined}
           info={ultimaConPunteggio ? { stato: "definitivo", periodo: `settimana ${sett(ultimaConPunteggio)}`, fonte: "scorecard di Amazon" } : { stato: "mancante" }}
-          sotto={perMetrica.length ? <>La più diffusa: {perMetrica[0].m.sigla}, in {perMetrica[0].ds.length} station</> : ultimaConPunteggio ? `Nessuna delle ${metrichePresenti.length} metriche con un giudizio è Fair o Poor.` : undefined} href="/qualita-amazon" vai="Apri le metriche"
+          sotto={perMetrica.length ? <>La più diffusa: {perMetrica[0].m.sigla}, in {perMetrica[0].ds.length} station</> : ultimaConPunteggio ? `Nessuna delle ${metrichePresenti.length} metriche con un giudizio è Fair o Poor.` : undefined} href="/qualita-amazon#metriche" vai="Apri le metriche"
           guida={<Guida cosa="In quante metriche della scorecard almeno una station ha il giudizio Fair o Poor." da="Qualità e sicurezza" come="Per ogni metrica si guarda il giudizio che Amazon dà a ogni station nell'ultima settimana." perche="Dice su cosa lavorare: una metrica bassa in molte station è un problema di metodo, non di una station." />} />
         <NumeroGrande etichetta="Controlli Amazon aperti" valore={d.controlli.livelli ? num(amazonAperti.length) : null} info={d.controlli.livelli ? { stato: "definitivo", periodo: "adesso", fonte: "Controlli" } : { stato: "mancante" }}
           sotto={amazonAperti.length ? <>{amazonAperti[0].titolo}{amazonAperti[0].euro ? <> · {eur(amazonAperti[0].euro)} in gioco</> : null}</> : d.controlli.livelli ? "Tariffe, incentivi e dati del portale in ordine." : undefined} href="/controlli" vai="Apri i controlli"
@@ -81,42 +79,15 @@ export default async function PanoramicaAmazonPage() {
 
         <Riquadro domanda="Su cosa perdo punti?" risposta={ultimaConPunteggio ? (perMetrica.length ? `Settimana ${sett(ultimaConPunteggio)}: per ogni metrica, quante station hanno da Amazon il giudizio Fair o Poor.` : `Settimana ${sett(ultimaConPunteggio)}: nessuna metrica è Fair o Poor in nessuna station.`) : "La scorecard non è ancora stata scaricata."}
           guida={<Guida cosa="Le metriche della scorecard in cui almeno una station ha il giudizio Fair o Poor, dalla più diffusa." da="Qualità e sicurezza" come="Si contano le station con giudizio Fair o Poor per ogni metrica, nell'ultima settimana scaricata. I giudizi sono di Amazon." perche="Separa un problema di una station da un problema di tutta l'azienda." />}
-          approfondisci={[{ href: "/qualita-amazon", testo: "Tutte le metriche, per station" }, { href: "/costo-pacco", testo: "DNR per driver" }]}>
-          <BarreClassifica nomeSopra formato="numero" descrizione="Station Fair o Poor per metrica" colore="#d99400" righe={perMetrica.map((x) => ({ nome: `${x.m.sigla}${x.m.nome !== x.m.sigla ? ` · ${x.m.nome}` : ""}`, valore: x.ds.length, dopo: x.ds.join(", "), href: "/qualita-amazon", nota: x.m.cosa || undefined }))} />
+          approfondisci={[{ href: "/qualita-amazon#metriche", testo: "Tutte le metriche, per station" }, { href: "/costo-pacco", testo: "DNR per driver" }]}>
+          <BarreClassifica nomeSopra formato="numero" descrizione="Station Fair o Poor per metrica" colore="#d99400" righe={perMetrica.map((x) => ({ nome: `${x.m.sigla}${x.m.nome !== x.m.sigla ? ` · ${x.m.nome}` : ""}`, valore: x.ds.length, dopo: x.ds.join(", "), href: "/qualita-amazon#metriche", nota: x.m.cosa || undefined }))} />
         </Riquadro>
       </div>
 
       <Riquadro domanda="Come giudica Amazon ogni station, settimana per settimana?" risposta={q ? "Il numero è il punteggio di Amazon (da 0 a 100); il colore è il suo giudizio. Una casella vuota vuol dire che Amazon non ha ancora dato il punteggio." : "La scorecard non è ancora stata scaricata dal giro del portale."}
         guida={<Guida cosa="Il punteggio complessivo della scorecard di Amazon per ogni station, nelle ultime settimane." da="Qualità e sicurezza" come="Punteggio e giudizio sono quelli di Amazon, letti dal giro del portale: il sito non li ricalcola. Quello che manca resta vuoto, mai zero." perche="In una riga si vede se una station migliora o peggiora, e in una colonna se una settimana è andata male per tutti." />}
         approfondisci={[{ href: "/qualita-amazon", testo: "Qualità e sicurezza" }, { href: "/incentivi-peak", testo: "Incentivi Peak" }]}>
-        {q && (
-          <>
-            {/* griglia fatta di riquadri e non una tabella: sul telefono le tabelle diventano schede */}
-            <div role="table" aria-label="Punteggio della scorecard per station e settimana" className="grid items-center gap-1 text-sm" style={{ gridTemplateColumns: `3.5rem repeat(${q.settimane.length}, minmax(1.7rem, 1fr))` }}>
-              <div role="row" className="contents">
-                <span role="columnheader" className="text-xs font-semibold uppercase tracking-wide text-ink-muted">DS</span>
-                {q.settimane.map((w) => <span role="columnheader" key={w} className="text-center text-xs font-semibold text-ink-muted" title={soloSicurezza(w) ? "Solo sicurezza: la qualità non è ancora arrivata" : undefined}>{sett(w)}{soloSicurezza(w) ? "*" : ""}</span>)}
-              </div>
-              {stazioni.map((ds) => (
-                <div role="row" key={ds} className="contents">
-                  <span role="rowheader" className="text-sm font-semibold text-ink">{ds}</span>
-                  {q.settimane.map((w) => {
-                    const x = di(ds, w), g = x?.giudizio ?? null, solo = soloSicurezza(w), c = x?.punteggio !== null && x?.punteggio !== undefined;
-                    return <span role="cell" key={w}><Link href={`/qualita-amazon?settimana=${w}`} title={`${ds}, settimana ${sett(w)}: ${c ? `punteggio ${num(x!.punteggio, 1)}` : "punteggio non ancora dato"}${g ? `, ${g}` : ""}${solo ? " (solo sicurezza: la qualità non è ancora arrivata)" : ""}`} className={`flex h-8 items-center justify-center rounded-[5px] text-[13px] tabular-nums ${g ? TINTA[g] : "bg-surface-sunken text-ink-faint"} ${solo ? "opacity-60" : ""}`}>{c ? num(x!.punteggio, x!.punteggio! % 1 ? 1 : 0) : ""}</Link></span>;
-                  })}
-                </div>
-              ))}
-            </div>
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
-              <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-ok-soft align-middle" />Fantastic o Fantastic+</span>
-              <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-info-soft align-middle" />Great</span>
-              <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-warn-soft align-middle" />Fair</span>
-              <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-danger-soft align-middle" />Poor</span>
-              <span><span className="mr-1 inline-block h-3 w-4 rounded-[3px] bg-surface-sunken align-middle" />non ancora dato</span>
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">Qualità scaricata fino alla settimana {q.qualitaFinoA ? sett(q.qualitaFinoA) : "—"}, sicurezza fino alla {q.sicurezzaFinoA ? sett(q.sicurezzaFinoA) : "—"}.{q.settimane.some(soloSicurezza) ? " Le settimane con * hanno solo la sicurezza: punteggio e giudizio sono quelli della sicurezza, più chiari finché non arriva la qualità." : ""}</p>
-          </>
-        )}
+        {q && <GrigliaPunteggi settimane={q.settimane} stazioni={stazioni} di={di} vai={(_, w) => `/qualita-amazon?settimana=${w}`} qualitaFinoA={q.qualitaFinoA} sicurezzaFinoA={q.sicurezzaFinoA} />}
       </Riquadro>
 
       <Porte gruppi={[

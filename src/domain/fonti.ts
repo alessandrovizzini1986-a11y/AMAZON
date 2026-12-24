@@ -9,7 +9,7 @@ export type Fonte = { href: string; nome: string };
 const REGOLE: [RegExp, string, string][] = [
   [/archivio buste|cedolin|\blul\b|buste paga|\bbust[ae]\b/i, "/personale-buste/archivio?vista=persone", "Archivio buste"],
   [/fattur[ae] (di )?amazon|fuel allowance|file aggregato|registro delle fatture/i, "/fatture-amazon/registro", "Registro delle fatture Amazon"],
-  [/portale amazon|estrattore/i, "/costo-pacco/qualita", "Dati del portale Amazon"],
+  [/portale amazon|estrattore/i, "/costo-pacco/qualita", "Dati del portale: tornano?"],
   [/costo per pacco/i, "/costo-pacco", "Costo per pacco"],
   [/forecast/i, "/fatture-amazon/forecast", "Forecast Amazon"],
   [/\bq8\b|fuel card|carte carburante/i, "/carburante-telepass/q8", "Carburante Q8"],

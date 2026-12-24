@@ -31,7 +31,7 @@ const AZIONI_SITO: AzioniGiro = { pianoGiro, salvaLottoGiro, chiudiGiro, fatture
  * Dal telefono (`telefono`) questa pagina è un riquadro dentro la pagina di Amazon: il portale è la pagina che la contiene
  * e le azioni passano con il biglietto (`azioni`), il resto è lo stesso giro.
  */
-export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp = null }: { telefono?: boolean; azioni?: AzioniGiro; /** versione dell'app Android che si scarica dal sito */ ultimaApp?: number | null }) {
+export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp = null, importa = false }: { telefono?: boolean; azioni?: AzioniGiro; /** versione dell'app Android che si scarica dal sito */ ultimaApp?: number | null; /** chi guarda può aprire Fatture → Importa: a fine giro ha il collegamento alle fatture arrivate */ importa?: boolean }) {
   const [righe, setRighe] = useState<Riga[]>([]);
   const [fatte, setFatte] = useState(0);
   const [totali, setTotali] = useState(0);
@@ -43,6 +43,8 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
   const [app, setApp] = useState(false);
   /** L'app aperta è più vecchia di quella che si scarica dal sito: a fine giro lo si dice. */
   const [appVecchia, setAppVecchia] = useState(false);
+  /** Fatture arrivate con questo giro: dal computer, a fine giro, il collegamento porta a prenderle. */
+  const [fattureArrivate, setFattureArrivate] = useState(0);
   const partito = useRef(false);
   const log = (testo: string, tipo: Riga["tipo"] = "info") => setRighe((x) => [...x.slice(-40), { testo, tipo }]);
 
@@ -205,6 +207,7 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         // fatture: per ultime, perché i PDF sono le letture più pesanti
         log("Fatture: controllo sul portale…");
         const f = await giroFatture(async (r) => { const x = await leggi(r); esito.chiamate++; setFatte((y) => y + 1); return x; }, log, (n) => setTotali((x) => x + n), azioni, !telefono);
+        setFattureArrivate(f.nuove);
         esito.fatture = { nuove: f.nuove, errori: f.errori, inRevisione: f.inRevisione };
         if (f.fermato) { esito.fermato = f.fermato; throw new Error(BLOCCHI[f.fermato]); }
         // Harmony: per ultimo, così se Amazon lo ferma il resto del giro è già salvato
@@ -279,7 +282,12 @@ export function GiroClient({ telefono = false, azioni = AZIONI_SITO, ultimaApp =
         </p>
       )}
       {fine && telefono && <button type="button" className="btn-primary self-start" onClick={() => window.parent.postMessage({ tipo: "chiudi" }, PORTALE)}>Chiudi e torna al portale</button>}
-      {fine && !app && <a className="btn-secondary self-start" href="/portale-amazon" target="_blank" rel="noopener">Apri Dati Amazon</a>}
+      {fine && !app && (
+        <div className="flex flex-wrap gap-2">
+          {fattureArrivate > 0 && importa && !telefono && <a className="btn-primary" href="/fatture-amazon/importa" target="_blank" rel="noopener">{fattureArrivate === 1 ? "Prendi la fattura nuova" : `Prendi le ${fattureArrivate} fatture nuove`} (Fatture → Importa)</a>}
+          <a className="btn-secondary" href="/portale-amazon" target="_blank" rel="noopener">Apri Dati Amazon</a>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAvvisoUscita } from "./Percorso";
 import { quandoLibero } from "./quandoLibero";
+import { apriSezioni } from "./InVista";
 import { proponiNotifiche, segnalaPronto } from "@/lib/avvisi";
 import Link from "next/link";
 import { Aiuto, DoveFinisce } from "./Aiuto";
@@ -121,6 +122,7 @@ export function Dropzone({ titolo, testo, accept, multiple = false, lavoro, onFi
     const h = sp.get("file");
     if (!h || sp.get("zona") !== titolo) return;
     arrivato.current = true;
+    apriSezioni(input.current); // la zona può stare in una sezione chiusa (lo ZIP di Harmony in Dati Amazon): così si vede cosa succede
     sp.delete("file"); sp.delete("zona");
     window.history.replaceState(null, "", `${window.location.pathname}${sp.size ? `?${sp}` : ""}${window.location.hash}`);
     riprendi([h], titolo).then(async (out) => {

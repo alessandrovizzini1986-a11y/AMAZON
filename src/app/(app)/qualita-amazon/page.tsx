@@ -5,7 +5,11 @@ import { ThSpiegato } from "@/components/ThSpiegato";
 import { BadgeDato } from "@/components/BadgeDato";
 import { requireGiro } from "@/lib/portale-sync/server";
 import { qualitaDriver, qualitaStazioni } from "@/lib/portale-sync/qualita";
-import { andamento, METRICHE, numeroSettimana, type Giudizio, type Metrica, type ScorecardSettimana, type ValoreMetrica } from "@/domain/qualitaAmazon";
+import { andamento, METRICHE, numeroSettimana, riassuntoMetriche, stationControAltre, type Giudizio, type Metrica, type ValoreMetrica } from "@/domain/qualitaAmazon";
+import { Esplodi } from "@/components/Esplodi";
+import { GrigliaPunteggi } from "@/components/panoramica/GrigliaPunteggi";
+import { LineeSerie, VediNumeri } from "@/components/panoramica/Grafici";
+import { COLORI } from "@/components/panoramica/colori";
 import { DS_FATTURATO } from "@/domain/fatture/fatturato";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +52,9 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
     if (!a || a.verso === "uguale") return null;
     return <span className={`ml-1 text-xs ${a.verso === "meglio" ? "text-ok" : "text-danger"}`} title={`dalla settimana prima: ${a.differenza > 0 ? "+" : ""}${n(a.differenza, dec)}`}>{a.differenza > 0 ? "▲" : "▼"}</span>;
   };
+  // dalla più vecchia alla più recente, come si legge un grafico
+  const cronologia = [...dati.settimane].reverse();
+  const linee = ds ? stationControAltre(dati.righe, cronologia, DS_FATTURATO, ds, dati.qualitaFinoA) : [];
   const conPunteggio = righe.filter((r) => r.ora?.punteggio !== null && r.ora?.punteggio !== undefined);
   const peggiori = righe.filter((r) => r.ora?.giudizio === "Poor" || r.ora?.giudizio === "Fair");
 
@@ -90,12 +97,32 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
         {righe.some((r) => r.ora?.punteggio === 0 && (r.ora.qualita.valore ?? 0) > 0) && <p className="mt-2 text-xs text-ink-muted">Un punteggio 0 con qualità e sicurezza sopra zero è così nel dato di Amazon: il motivo lo dice la scorecard PDF della station, il sito non lo conosce.</p>}
       </section>
 
-      <section id="metriche" className="card scroll-mt-20 p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Le metriche, station per station<Guida
+      <section id="andamento" className="card scroll-mt-20 p-4 md:p-5">
+        <h2 className="mb-1 text-[19px] font-semibold">{ds ? `Come va ${ds}, settimana per settimana?` : "Come vanno le station, settimana per settimana?"}<Guida
+          cosa={ds ? `Il punteggio della scorecard di ${ds} nelle ultime settimane, accanto alla media delle altre station.` : "Il punteggio della scorecard di ogni station nelle ultime settimane."}
+          da="Il portale Amazon, letto dal giro ogni settimana."
+          come={ds ? "La linea blu è il punteggio di Amazon della station, la grigia la media semplice dei punteggi delle altre station nella stessa settimana. Le settimane che hanno solo la sicurezza non si disegnano: lì il punteggio non è ancora quello complessivo." : "Una colonna per settimana. Il colore è il giudizio di Amazon di quella settimana. Il clic su una casella apre le metriche della station in quella settimana."}
+          perche="Una settimana storta capita; tre di fila sono una tendenza. Qui si vede la differenza." /></h2>
+        <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><span className="text-ink-muted">Station:</span>
+          <Link className={ds ? "underline" : "font-bold"} href={`/qualita-amazon?${new URLSearchParams({ settimana: scelta })}#andamento`}>tutte</Link>
+          {DS_FATTURATO.map((x) => <Link key={x} className={`font-mono ${x === ds ? "font-bold" : "underline"}`} href={`${q({ ds: x })}#andamento`}>{x}</Link>)}</p>
+        {ds ? (
+          <LineeSerie descrizione={`Punteggio di ${ds} e media delle altre station per settimana`} formato="numero1"
+            periodi={linee.map((x) => ({ chiave: x.settimana, etichetta: sett(x.settimana), stretta: sett(x.settimana).replace("sett. ", ""), nome: settLunga(x.settimana), nota: x.quante ? `Media delle altre: ${x.quante} station con il punteggio.` : "Punteggio complessivo non ancora dato." }))}
+            serie={[{ nome: "Media delle altre station", colore: COLORI.grigio, valori: linee.map((x) => x.altre) }, { nome: ds, colore: COLORI.blu, valori: linee.map((x) => x.suo) }]} />
+        ) : (
+          <GrigliaPunteggi settimane={cronologia} stazioni={DS_FATTURATO} di={di} vai={(st, w) => `/qualita-amazon?${new URLSearchParams({ settimana: w, ds: st })}#metriche`} qualitaFinoA={dati.qualitaFinoA} sicurezzaFinoA={dati.sicurezzaFinoA} />
+        )}
+        <VediNumeri file="Punteggio scorecard Amazon per settimana" colonne={["DS", ...cronologia.map(sett)]} nota="Punteggio di Amazon da 0 a 100 con il suo giudizio. «—» = non c'è."
+          righe={DS_FATTURATO.map((st) => [st, ...cronologia.map((s) => { const x = di(st, s); return !x || x.punteggio === null ? null : `${n(x.punteggio, 1)}${x.giudizio ? ` ${x.giudizio}` : ""}`; })])} />
+      </section>
+
+      <Esplodi id="metriche" titolo="Le metriche, station per station" aperto={!!ds} riassunto={riassuntoMetriche(righe.map((r) => ({ st: r.st, metriche: r.ora?.metriche ?? null })), ds)}>
+        <p className="mb-2 text-sm text-ink-muted">Il giudizio di ogni metrica è quello di Amazon.<Guida
           cosa="Ogni metrica della scorecard per ogni station, con il giudizio di Amazon e l'andamento dalla settimana prima."
           da="Il portale Amazon, letto dal giro: qualità (consegne) e sicurezza (furgoni)."
           come="Il colore è il giudizio di Amazon per quella metrica. ▲ e ▼ dicono se il valore è salito o sceso; verde se è un miglioramento, rosso se è un peggioramento (per i DPMO scendere è un bene)."
-          perche="Il punteggio dice quanto va male; le metriche dicono dove: è da qui che si capisce su cosa lavorare con la station." /></h2>
+          perche="Il punteggio dice quanto va male; le metriche dicono dove: è da qui che si capisce su cosa lavorare con la station." /></p>
         <div className="overflow-x-auto">
           <table className="table-base text-sm">
             <thead><tr>
@@ -113,33 +140,16 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
           </table>
         </div>
         <p className="mt-2 text-xs text-ink-muted"><span className="text-ok">verde</span> = Fantastic · nero = Great · <span className="text-warn">giallo</span> = Fair · <span className="text-danger">rosso</span> = Poor, secondo Amazon. «—» = il dato non c&apos;è per quella station e settimana.</p>
-      </section>
-
-      <section className="card p-4 md:p-5">
-        <h2 className="mb-2 text-[19px] font-semibold">Andamento del punteggio<Guida
-          cosa="Il punteggio della scorecard di ogni station nelle ultime settimane."
-          da="Il portale Amazon, letto dal giro ogni settimana."
-          come="Una colonna per settimana, dalla più recente. Il colore è il giudizio di Amazon di quella settimana. Il clic sulla settimana apre le sue metriche."
-          perche="Una settimana storta capita; tre di fila sono una tendenza. Qui si vede la differenza." /></h2>
-        <div className="overflow-x-auto">
-          <table className="table-base text-sm">
-            <thead><tr><ThSpiegato cosa="La station.">DS</ThSpiegato>{dati.settimane.map((s) => <ThSpiegato key={s} className="text-right" cosa={`Punteggio della ${settLunga(s)}.`} come="Da 0 a 100, come lo dà Amazon.">{sett(s)}</ThSpiegato>)}</tr></thead>
-            <tbody>{DS_FATTURATO.map((st) => (
-              <tr key={st}><td className="font-mono font-semibold">{st}</td>
-                {dati.settimane.map((s) => { const x: ScorecardSettimana | null = di(st, s); return <td key={s} className={`text-right tabular-nums ${x?.giudizio ? TESTO[x.giudizio] : ""}`} title={x?.giudizio ?? "manca"}><Link className="hover:underline" href={`/qualita-amazon?${new URLSearchParams({ settimana: s, ds: st })}#metriche`}>{x ? n(x.punteggio, 1) : "—"}</Link></td>; })}
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-      </section>
+      </Esplodi>
 
       {user.superAdmin && (
-        <section id="driver" className="card scroll-mt-20 p-4 md:p-5">
-          <h2 className="mb-2 text-[19px] font-semibold">I driver{ds ? ` di ${ds}` : ""}, {settLunga(scelta)}<Guida
+        <Esplodi id="driver" titolo={`I driver${ds ? ` di ${ds}` : ""}, ${settLunga(scelta)}`} aperto={!!ds}
+          riassunto={!ds ? "Scegli una station per vederli" : driver.length === 0 ? "Per questa settimana il giro non ha la qualità per driver" : `${driver.length} driver, ${driver.filter((d) => (d.dnr ?? 0) >= 3).length} con 3 o più DNR nella settimana`}>
+          <p className="mb-2 text-sm text-ink-muted">Li vede solo il super admin.<Guida
             cosa="Le stesse metriche di qualità, driver per driver, per la station scelta. Li vede solo il super admin."
             da="Il portale Amazon (qualità per driver), letto dal giro; i nomi sono quelli del portale."
             come="Una riga per driver nella settimana. Con pochi pacchi una sola consegna contestata muove molto il DPMO: guarda sempre anche i pacchi consegnati."
-            perche="La scorecard della station la fanno i driver: qui si vede chi tira su e chi tira giù, per parlare con le persone giuste." /></h2>
+            perche="La scorecard della station la fanno i driver: qui si vede chi tira su e chi tira giù, per parlare con le persone giuste." /></p>
           {!ds ? <p className="text-sm text-ink-muted">Scegli una station: {DS_FATTURATO.map((s) => <Link key={s} className="mr-2 font-mono underline" href={`${q({ ds: s })}#driver`}>{s}</Link>)}</p> : driver.length === 0 ? <p className="text-sm text-ink-muted">Per {ds} e questa settimana il giro non ha la qualità per driver: manca, non è zero.</p> : (
             <>
               <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
@@ -180,7 +190,7 @@ export default async function QualitaAmazonPage({ searchParams }: { searchParams
               <p className="mt-2 text-xs text-ink-muted">In rosso il DNR DPMO di chi ha 3 o più DNR nella settimana (con uno o due casi il DPMO inganna). Costo e pacchi per driver sul mese: <Link className="underline" href={`/costo-pacco/driver?ds=${ds}`}>Costo per pacco → Driver</Link>.</p>
             </>
           )}
-        </section>
+        </Esplodi>
       )}
     </div>
   );
