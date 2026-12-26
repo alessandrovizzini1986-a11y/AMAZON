@@ -3142,6 +3142,25 @@ model GlsConsegneGiorno {
   @@id([data, pda])
 }
 
+// Dove e quando è successa ogni penale di GLS: il numero scritto nella nota del mandato, cercato nelle stampe di ogni giorno
+// (titolare 26/12/2026; regole in src/domain/gls/penali.ts). Mai nomi. giorno null = cercata e non trovata.
+model GlsPenaleTrovata {
+  chiave      String   @id // «E7 661980704»: sigla della sede e numero
+  tipo        String // CONSEGNA | RITIRO
+  mandato     String // AAAA-MM
+  giorno      String?
+  pda         Int?
+  zona        String?
+  fatto       Boolean?
+  motivo      String?
+  ora         Int?
+  ultimo      String?
+  ultimoFatto Boolean?
+  ultimaOra   Int?
+  volte       Int      @default(0)
+  cercataIl   DateTime @default(now())
+}
+
 // Ritiri per giorno e zona, dalla «Stampa Ritiri del Giorno»: quanti, quanti fatti, e le ore degli esiti (minuti).
 model GlsRitiriZona {
   data   String

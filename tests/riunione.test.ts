@@ -124,7 +124,7 @@ describe("GLS", () => {
   it("le penali: di oggi non si sa, si dice l'ultimo mese e perché", () => {
     const x = penaliPerMese([{ mese: "2031-02", causale: "NAP INCONGRUENTE", quante: 1, euro: -25 }, { mese: "2031-02", causale: "nap incongruente", quante: 1, euro: -25 }, { mese: "2031-02", causale: "EXCHANGE NON EFFETTUATO", quante: 1, euro: -100 }]);
     expect(x[0]).toMatchObject({ quante: 3, euro: 150 }); expect(x[0].motivi.map((m) => m.causale)).toEqual(["Exchange non effettuato", "NAP incongruente"]);
-    const t = inTesto(frasePenali(x, "2031-03")); expect(t).toContain("Di oggi non si può sapere"); expect(t).toContain("Quelle di marzo non sono ancora arrivate. L'ultimo mese è febbraio: 3 penali, 150 euro");
+    const t = inTesto(frasePenali(x, "2031-03")); expect(t).toContain("Quelle di oggi non le so ancora"); expect(t).not.toContain("In media"); expect(inTesto(frasePenali(x, "2031-03", { alGiorno: 40.9, daArrivare: 1300 }))).toContain("In media ci costano 41 euro al giorno, e ne devono ancora arrivare circa 1.300 euro."); expect(t).toContain("Quelle di marzo non sono ancora arrivate. L'ultimo mese è febbraio: 3 penali, 150 euro");
   });
   it("la giornata: quante, quante no, e quante perché non c'era nessuno", () => {
     expect(inTesto(fraseGiornata({ dal: "2031-03-04", al: "2031-03-04", consegne: { da: 10, fatte: 7, perche: [{ nome: "Nessuno in casa, primo passaggio", quanti: 2, daGuardare: false }] }, ritiri: null }, "Martedì 4 marzo"))).toBe("Martedì 4 marzo avevamo 10 consegne e ne abbiamo fatte 7: ne sono rimaste indietro 3, 2 perché non c'era nessuno in casa.");
